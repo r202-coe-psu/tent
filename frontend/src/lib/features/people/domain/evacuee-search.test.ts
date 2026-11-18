@@ -86,8 +86,21 @@ describe('parseEvacueeSearchQuery', () => {
 		[`EVACUEE:${ULID}`],
 		[ULID],
 		[ULID.toLowerCase()]
-	])('classifies scan input %j as a scan of the uppercase evacuee id', (q) => {
-		expect(plan(q)).toEqual({ kind: 'scan', id: `evacuee:${ULID}` });
+	])('classifies scan input %j as a scan trying the uppercase evacuee id first', (q) => {
+		const p = plan(q);
+		expect(p.kind).toBe('scan');
+		expect(p.kind === 'scan' && p.ids[0]).toBe(`evacuee:${ULID}`);
+	});
+
+	it('keeps an upper-case scan to a single candidate id', () => {
+		expect(plan(`evacuee:${ULID}`)).toEqual({ kind: 'scan', ids: [`evacuee:${ULID}`] });
+	});
+
+	it('also tries the id exactly as scanned, for case-sensitive non-ULID ids', () => {
+		expect(plan('evacuee:seed-st:sh001:0000')).toEqual({
+			kind: 'scan',
+			ids: ['evacuee:SEED-ST:SH001:0000', 'evacuee:seed-st:sh001:0000']
+		});
 	});
 
 	it('does not treat an ordinary 26-letter-or-short word as a scan', () => {
@@ -99,7 +112,7 @@ describe('parseEvacueeSearchQuery', () => {
 describe('evacueeSearchClauses', () => {
 	it('issues no clause for empty and scan plans', () => {
 		expect(evacueeSearchClauses({ kind: 'empty' })).toEqual([]);
-		expect(evacueeSearchClauses({ kind: 'scan', id: `evacuee:${ULID}` })).toEqual([]);
+		expect(evacueeSearchClauses({ kind: 'scan', ids: [`evacuee:${ULID}`] })).toEqual([]);
 	});
 
 	it('starts every prefix range at the lowercase form so a whole word typed in capitals still finds mixed-case names', () => {
@@ -198,8 +211,11 @@ describe('matchesEvacueeSearchPlan', () => {
 		).toBe(false);
 	});
 
-	it('matches a scan only by the exact id and never an empty plan', () => {
+	it('matches a scan only by a candidate id and never an empty plan', () => {
 		expect(matches(ev(), ULID)).toBe(true);
+		expect(matches(ev({ _id: 'evacuee:seed-st:sh001:0000' }), 'evacuee:seed-st:sh001:0000')).toBe(
+			true
+		);
 		expect(matches(ev({ _id: 'evacuee:01J8Z3K4M5N6P7Q8R9S0T1V2W4' }), ULID)).toBe(false);
 		const empty: EvacueeSearchPlan = { kind: 'empty' };
 		expect(matchesEvacueeSearchPlan(ev(), empty)).toBe(false);

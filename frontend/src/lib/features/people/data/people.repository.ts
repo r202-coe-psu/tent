@@ -199,6 +199,15 @@ export interface PeopleRepository {
 	/**
 	 * Server-side (Mango) staff search, paged by CouchDB bookmark — never loads the shelter.
 	 * Pass the previous page's `nextCursor` to continue; `nextCursor: null` means exhausted.
+	 *
+	 * Page contract a caller must handle (CR-229):
+	 * - `pageSize` is per clause, not per page: a query that fans out to several indexes (one word
+	 *   → first/last/nickname, a phone → phone/emergency phone) returns up to clauses × pageSize.
+	 * - A page can be short or empty while `nextCursor` is still set, because the literal
+	 *   post-filter drops index rows after exhaustion is judged on the raw count. Keep fetching
+	 *   until enough rows or `nextCursor: null`.
+	 * - Duplicates are removed within a page only; an evacuee matching several clauses can come
+	 *   back on different pages. De-duplicate by `_id` when merging pages.
 	 */
 	searchEvacueesPage(
 		query: string,

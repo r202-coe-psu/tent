@@ -714,6 +714,17 @@ describe('PeopleRemoteRepository', () => {
 			expect(find).not.toHaveBeenCalled();
 		});
 
+		it('finds a case-sensitive non-ULID id after the upper-case GET misses', async () => {
+			await memoryRepo.put({ ...passport, _id: 'evacuee:seed-st:sh001:0000', _rev: undefined });
+			const get = vi.spyOn(memoryRepo, 'get');
+			const page = await repo.searchEvacueesPage('evacuee:seed-st:sh001:0000');
+			expect(page.items.map((e) => e._id)).toEqual(['evacuee:seed-st:sh001:0000']);
+			expect(get.mock.calls.map(([id]) => id)).toEqual([
+				'evacuee:SEED-ST:SH001:0000',
+				'evacuee:seed-st:sh001:0000'
+			]);
+		});
+
 		it('answers an unknown scan with no items', async () => {
 			const page = await repo.searchEvacueesPage('01J8Z3K4M5N6P7Q8R9S0T1V2W3');
 			expect(page).toEqual({ items: [], nextCursor: null });
