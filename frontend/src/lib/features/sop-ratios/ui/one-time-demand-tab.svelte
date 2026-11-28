@@ -337,7 +337,9 @@
 			</Card.Content>
 		</Card.Root>
 	{:else}
-		<Card.Root class="gap-0 py-0">
+		<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
+		     reader, or the browser clamps the scroll and the filters jump out of view. -->
+		<Card.Root class="min-h-dvh gap-0 py-0">
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4">
 				<div class="relative w-full sm:w-80">
 					<Search

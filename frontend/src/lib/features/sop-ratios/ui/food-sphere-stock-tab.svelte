@@ -482,9 +482,9 @@
 		</section>
 	{/if}
 
-	<div
-		class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-	>
+	<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
+	     reader, or the browser clamps the scroll and the filters jump out of view. -->
+	<div class="flex min-h-dvh flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		{#if !tableData.error}
 			<!-- Filters -->
 			<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
