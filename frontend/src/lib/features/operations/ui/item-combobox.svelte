@@ -19,6 +19,7 @@
 	import { partitionInStockFirst, sortInStockFirstByName } from '../domain/stock-availability-sort';
 	import {
 		filterStockFormItems,
+		hasExactItemMatch,
 		toStockFormItems,
 		type StockFormItem
 	} from '../domain/stock-form-items';
@@ -101,6 +102,8 @@
 	const canCreate = $derived(
 		allowCreate && !!shelterCode && canWriteShelterCatalog(authStore.user?.roles ?? [])
 	);
+	// The typed text is already an item: offer to pick it, not to create a twin.
+	const showCreate = $derived(canCreate && !hasExactItemMatch(items, query));
 
 	const hasNameMatch = $derived.by(() => {
 		const needle = query.toLowerCase();
@@ -124,7 +127,7 @@
 			label: item.name,
 			disabled: isItemDisabled(item)
 		})),
-		...(canCreate ? [{ value: CREATE_VALUE, label: createLabel, disabled: false }] : [])
+		...(showCreate ? [{ value: CREATE_VALUE, label: createLabel, disabled: false }] : [])
 	]);
 
 	function balanceOf(item: StockFormItem): string {
@@ -410,10 +413,10 @@
 							{/snippet}
 						</Combobox.Item>
 					{/each}
-					{#if filteredItems.length === 0 && !canCreate}
+					{#if filteredItems.length === 0 && !showCreate}
 						<div class="p-3 text-xs text-muted-foreground">{emptyText}</div>
 					{/if}
-					{#if canCreate}
+					{#if showCreate}
 						{#if filteredItems.length > 0}
 							<div class="my-1 h-px bg-border" role="separator"></div>
 						{:else}
