@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as Sheet from '$lib/components/ui/sheet';
 	import * as Tabs from '$lib/components/ui/tabs';
+	import * as Tooltip from '$lib/components/ui/tooltip';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -9,6 +10,8 @@
 	import ArrowUpFromLine from '@lucide/svelte/icons/arrow-up-from-line';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Boxes from '@lucide/svelte/icons/boxes';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Info from '@lucide/svelte/icons/info';
 	import type { LotPriorityItem } from '../domain/lot-priority';
 	import { qtyGt } from '$lib/utils/qty';
 	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
@@ -62,9 +65,16 @@
 	const unitLabel = (code: string) =>
 		formatUnit(code, unitsQuery.data ?? [], langState.current) || code;
 	const LOT_EXPIRY_CLASS = {
-		expired: 'text-red-700',
-		expiring: 'text-amber-700',
+		expired: 'font-semibold text-red-700',
+		expiring: 'font-semibold text-amber-800',
 		ok: 'text-slate-500'
+	};
+	const BADGE_BASE = 'rounded-full border px-2 py-0.5 text-xs font-semibold';
+	const BADGE = {
+		critical: `${BADGE_BASE} border-red-200 bg-red-50 text-red-900`,
+		warning: `${BADGE_BASE} border-amber-200 bg-amber-50 text-amber-900`,
+		next: `${BADGE_BASE} border-primary/30 bg-primary-muted text-primary`,
+		info: `${BADGE_BASE} border-sky-200 bg-sky-50 text-sky-900`
 	};
 
 	const lotRows = $derived(
@@ -86,6 +96,9 @@
 			.map((lot, index) => ({ lot, order: index + 1 }))
 			.filter(({ lot }) => !selfOnly || lot.isSelfPurchased)
 	);
+
+	const TAB_TRIGGER_CLASS =
+		'min-h-8 text-sm font-semibold text-primary hover:bg-white/70 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs';
 
 	const ACTIONS = [
 		{ kind: 'receive', label: 'รับเข้า', icon: ArrowDownToLine },
@@ -183,10 +196,10 @@
 
 			{#key row._id}
 				<Tabs.Root value="lots" class="flex min-h-0 flex-1 flex-col gap-0">
-					<Tabs.List class="mx-4 mt-3 h-11 w-auto shrink-0 self-stretch">
-						<Tabs.Trigger value="lots" class="min-h-9">ล็อต</Tabs.Trigger>
-						<Tabs.Trigger value="history" class="min-h-9">ประวัติ</Tabs.Trigger>
-						<Tabs.Trigger value="settings" class="min-h-9">ตั้งค่าเกณฑ์</Tabs.Trigger>
+					<Tabs.List class="mx-4 mt-3 h-10 w-auto shrink-0 self-stretch bg-primary-muted p-1">
+						<Tabs.Trigger value="lots" class={TAB_TRIGGER_CLASS}>ล็อต</Tabs.Trigger>
+						<Tabs.Trigger value="history" class={TAB_TRIGGER_CLASS}>ประวัติ</Tabs.Trigger>
+						<Tabs.Trigger value="settings" class={TAB_TRIGGER_CLASS}>ตั้งค่าเกณฑ์</Tabs.Trigger>
 					</Tabs.List>
 
 					<div class="min-h-0 flex-1 overflow-y-auto p-4">
@@ -206,94 +219,147 @@
 									{selfOnly ? 'ไม่มีล็อตที่ซื้อเอง' : 'ไม่มีล็อตคงเหลือ'}
 								</p>
 							{:else}
-								<ul class="space-y-2.5">
+								<ul class="space-y-2">
 									{#each shownLots as { lot, order } (lot.lotRef)}
+										{@const blocked = lot.isExpired || lot.isNegative}
 										<li
-											class="rounded-xl border p-3 {lot.isExpired || lot.isNegative
-												? 'border-red-200 bg-red-50/40'
-												: 'border-slate-200/80 bg-white'}"
+											class="rounded-xl border bg-white p-3 shadow-2xs {blocked
+												? 'border-red-200'
+												: lot.isNext
+													? 'border-primary/40'
+													: 'border-slate-200/80'}"
 										>
-											<div class="flex flex-wrap items-center justify-between gap-2">
-												<p class="flex items-baseline gap-1.5">
-													<span class="text-lg font-bold text-slate-900 tabular-nums"
-														>{lot.qty}</span
+											<div class="flex items-start gap-2.5">
+												{#if blocked}
+													<span
+														class="flex size-7 shrink-0 items-center justify-center rounded-full border border-red-200 bg-red-50 text-red-700"
 													>
-													<span class="text-sm text-slate-500">{unitLabel(lot.unit)}</span>
-												</p>
-												<div class="flex flex-wrap items-center justify-end gap-1.5">
+														<TriangleAlert class="size-4" aria-hidden="true" />
+														<span class="sr-only">ห้ามเบิกจากล็อตนี้</span>
+													</span>
+												{:else}
+													<span
+														class="flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums {lot.isNext
+															? 'bg-primary text-primary-foreground'
+															: 'bg-primary-muted text-primary'}"
+													>
+														<span class="sr-only">ลำดับเบิกที่</span>{order}
+													</span>
+												{/if}
+
+												<div class="min-w-0 flex-1">
+													<div class="flex flex-wrap items-start justify-between gap-2">
+														<div>
+															<p class="flex items-baseline gap-1.5">
+																<span class="text-base font-bold text-slate-900 tabular-nums"
+																	>{lot.qty}</span
+																>
+																<span class="text-xs text-slate-500">{unitLabel(lot.unit)}</span>
+															</p>
+															<p class="text-xs font-semibold text-slate-600 tabular-nums">
+																{lot.lotNo ?? 'ไม่มีเลขล็อต'}
+															</p>
+														</div>
+														<div class="flex flex-wrap items-center justify-end gap-1.5">
+															{#if lot.isNegative}
+																<span class={BADGE.critical}>ยอดติดลบ ต้องแก้ยอด</span>
+															{:else if lot.isExpired}
+																<span class={BADGE.critical}>หมดอายุ ต้องปรับยอดออก</span>
+															{:else if lot.isNext}
+																<Tooltip.Provider delayDuration={200}>
+																	<Tooltip.Root>
+																		<Tooltip.Trigger>
+																			{#snippet child({ props })}
+																				<button
+																					{...props}
+																					type="button"
+																					class="{BADGE.next} inline-flex cursor-help items-center gap-1 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
+																				>
+																					เบิกถัดไป
+																					<Info class="size-3.5" aria-hidden="true" />
+																				</button>
+																			{/snippet}
+																		</Tooltip.Trigger>
+																		<Tooltip.Content
+																			side="bottom"
+																			class="max-w-64 text-sm leading-relaxed"
+																		>
+																			ถ้ากดเบิกตอนนี้ ระบบจะตัดของจากล็อตนี้ก่อน
+																			ถ้าจำนวนเกินที่ล็อตนี้มี จะตัดต่อจากล็อตลำดับถัดไป
+																			<span class="mt-1 block opacity-80"
+																				>ล็อตที่ใกล้หมดอายุหรืออยู่ในคลังนานกว่าจะได้ออกก่อน
+																				ส่วนล็อตที่หมดอายุแล้วระบบจะไม่เบิกให้</span
+																			>
+																		</Tooltip.Content>
+																	</Tooltip.Root>
+																</Tooltip.Provider>
+															{/if}
+															{#if lot.expiryState === 'expiring' && !blocked}
+																<span class={BADGE.warning}>ใกล้หมดอายุ</span>
+															{/if}
+															{#if lot.isSelfPurchased}
+																<span class={BADGE.info}>ซื้อเอง</span>
+															{/if}
+														</div>
+													</div>
+
+													<dl
+														class="mt-2 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1 text-sm text-slate-700"
+													>
+														<dt class="text-xs text-slate-500">วันหมดอายุ</dt>
+														<dd class="tabular-nums">
+															{#if lot.expiry}
+																<span class="font-semibold text-slate-900">{lot.expiry}</span>
+																{#if lot.expiryRelative}
+																	<span class="ml-1 {LOT_EXPIRY_CLASS[lot.expiryState ?? 'ok']}"
+																		>({lot.expiryRelative})</span
+																	>
+																{/if}
+															{:else}
+																<span class="text-slate-500">ไม่ระบุ</span>
+															{/if}
+														</dd>
+
+														{#if lot.inStock}
+															<dt class="text-xs text-slate-500">อยู่ในคลัง</dt>
+															<dd class="tabular-nums">{lot.inStock}</dd>
+														{/if}
+
+														{#if lot.producedDate}
+															<dt class="text-xs text-slate-500">วันผลิต</dt>
+															<dd class="tabular-nums">{lot.producedDate}</dd>
+														{/if}
+
+														{#if lot.storageName}
+															<dt class="text-xs text-slate-500">จุดเก็บ</dt>
+															<dd>
+																{lot.storageName}
+																{#if lot.storageTypes}
+																	<span class="block text-xs text-slate-500"
+																		>เก็บได้: {lot.storageTypes}</span
+																	>
+																{/if}
+															</dd>
+														{/if}
+
+														{#if !blocked && !lot.expiry}
+															<dt class="text-xs text-slate-500">ลำดับเพราะ</dt>
+															<dd class="text-primary">{lot.reason}</dd>
+														{/if}
+													</dl>
+
 													{#if lot.isNegative}
-														<span
-															class="rounded-full bg-red-100 px-2.5 py-1 text-xs font-semibold text-red-800 ring-1 ring-red-300"
-														>
-															ล็อตนี้ยอดติดลบ — ต้องแก้ยอด
-														</span>
-													{:else if lot.isNext}
-														<span
-															class="rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-900 ring-1 ring-teal-200"
-														>
-															เบิกถัดไป
-														</span>
-													{:else if lot.isExpired || lot.expiryState === 'expired'}
-														<span
-															class="rounded-full bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-800 ring-1 ring-red-200"
-														>
-															หมดอายุ — ปรับยอดออก
-														</span>
+														<p class="mt-1.5 text-xs font-medium text-red-800">{lot.reason}</p>
 													{/if}
-													{#if lot.expiryState === 'expiring' && !lot.isNegative}
-														<span
-															class="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200"
-														>
-															ใกล้หมดอายุ
-														</span>
-													{/if}
-													{#if lot.isSelfPurchased}
-														<span
-															class="rounded-full bg-sky-50 px-2.5 py-1 text-xs font-semibold text-sky-900 ring-1 ring-sky-200"
-														>
-															ซื้อเอง
-														</span>
+
+													{#if canChange && !lot.isNegative}
+														{@const balance = balanceByLotRef.get(lot.lotRef)}
+														{#if balance}
+															<LotFractionWriteOff lot={balance} {offline} />
+														{/if}
 													{/if}
 												</div>
 											</div>
-											<p class="mt-1.5 text-sm text-slate-700">
-												{#if lot.lotNo}<span class="font-semibold text-slate-900 tabular-nums"
-														>{lot.lotNo}</span
-													>{:else}<span class="text-slate-500">ไม่มีเลขล็อต</span>{/if}
-												<span class="text-slate-400" aria-hidden="true">·</span>
-												{#if lot.expiry}หมดอายุ <span class="tabular-nums">{lot.expiry}</span
-													>{#if lot.expiryRelative}
-														<span
-															class="text-xs font-medium {LOT_EXPIRY_CLASS[
-																lot.expiryState ?? 'ok'
-															]}">({lot.expiryRelative})</span
-														>{/if}{:else}
-													<span class="text-slate-500">ไม่ระบุวันหมดอายุ</span>
-												{/if}
-												{#if lot.storageName}
-													<span class="text-slate-400" aria-hidden="true">·</span>
-													{lot.storageName}
-												{/if}
-											</p>
-											{#if lot.storageTypes}
-												<p class="mt-0.5 text-xs text-slate-500">เก็บได้: {lot.storageTypes}</p>
-											{/if}
-											{#if lot.clockLine}
-												<p class="mt-0.5 text-xs text-slate-500">{lot.clockLine}</p>
-											{/if}
-											<p
-												class="mt-1 text-xs font-medium {lot.isExpired || lot.isNegative
-													? 'text-red-800'
-													: 'text-teal-900'}"
-											>
-												{lot.isExpired || lot.isNegative ? '' : `ลำดับที่ ${order}: `}{lot.reason}
-											</p>
-											{#if canChange && !lot.isNegative}
-												{@const balance = balanceByLotRef.get(lot.lotRef)}
-												{#if balance}
-													<LotFractionWriteOff lot={balance} {offline} />
-												{/if}
-											{/if}
 										</li>
 									{/each}
 								</ul>

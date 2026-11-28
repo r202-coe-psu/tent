@@ -190,7 +190,7 @@ test.describe('Self-purchased lots (/back-office/supply)', TAGS, () => {
 		const lots = sheet.getByRole('listitem');
 		await expect(lots.filter({ hasText: LOT_B })).toHaveCount(1);
 		await expect(lots.filter({ hasText: LOT_A })).toHaveCount(0);
-		await expect(lots.filter({ hasText: LOT_B })).toContainText('ลำดับที่ 2');
+		await expect(lots.filter({ hasText: LOT_B })).toContainText('ลำดับเบิกที่2');
 		await expect(lots.filter({ hasText: 'เบิกถัดไป' })).toHaveCount(0);
 
 		// Switch off: both lots, and A (earlier expiry) is the one to issue next.

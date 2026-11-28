@@ -273,12 +273,12 @@ test.describe(
 			const past = lots.filter({ hasText: dateRe(YESTERDAY) });
 
 			await expect(today).toContainText('เบิกถัดไป');
-			await expect(today).not.toContainText('หมดอายุ — ปรับยอดออก');
+			await expect(today).not.toContainText('หมดอายุ ต้องปรับยอดออก');
 			await expect(today).not.toContainText('หมดอายุแล้ว');
 			await expect(today).toContainText('10');
 
-			await expect(past).toContainText('หมดอายุ — ปรับยอดออก');
-			await expect(past).toContainText('หมดอายุแล้ว — ปรับยอดออก');
+			await expect(past).toContainText('หมดอายุ ต้องปรับยอดออก');
+			await expect(past).toContainText('หมดอายุแล้ว');
 			await expect(past).not.toContainText('เบิกถัดไป');
 			await expect(past).toContainText('8');
 		});
@@ -422,7 +422,7 @@ test.describe(
 			const today = lots.filter({ hasText: dateRe(TODAY) });
 			await expect(today).toContainText('7');
 			await expect(lots.filter({ hasText: dateRe(YESTERDAY) })).toContainText('3');
-			await expect(today).not.toContainText('หมดอายุ — ปรับยอดออก');
+			await expect(today).not.toContainText('หมดอายุ ต้องปรับยอดออก');
 		});
 
 		test('boundary: 23:59 today is still usable, 00:00:30 tomorrow is expired', async ({
