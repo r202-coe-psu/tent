@@ -30,6 +30,7 @@
 	} from '../domain/operations';
 	import DispatchConfirmDialog from './dispatch-confirm-dialog.svelte';
 	import TransferDetailSheet from './transfer-detail-sheet.svelte';
+	import TruncatedText from './truncated-text.svelte';
 	import { STATUS_LABEL, statusBadgeClass } from './transfer-status';
 	import Truck from '@lucide/svelte/icons/truck';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
@@ -50,14 +51,16 @@
 	const resumeMutation = useResumeTransfer();
 
 	const ownShelter = getShelterCode();
+	const OWN_SHELTER_LABEL = 'ศูนย์นี้';
 
-	// Codes alone mean nothing to floor staff — name each shelter, and call our own one "เรา".
+	// Codes alone mean nothing to floor staff — name each shelter, and call our own one "ศูนย์นี้"
+	// (the page heading's word for it).
 	const destinationsQuery = useTransferDestinations();
 	const shelterNames = $derived(
 		new Map((destinationsQuery.data ?? []).map((s) => [s.code, s.name]))
 	);
 	function shelterLabel(code: string): string {
-		if (code === ownShelter) return 'เรา';
+		if (code === ownShelter) return OWN_SHELTER_LABEL;
 		return shelterNames.get(code) ?? code;
 	}
 
@@ -256,14 +259,12 @@
 	}
 </script>
 
-{#snippet route(t: StockTransfer)}
-	<div class="max-w-64 min-w-0">
-		<p
-			class="truncate text-sm font-semibold"
-			title="{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}"
-		>
-			{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}
-		</p>
+{#snippet route(t: StockTransfer, inTable = false)}
+	<div class={['min-w-0', inTable && 'max-w-64']}>
+		<TruncatedText
+			class="text-sm font-semibold"
+			text="{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}"
+		/>
 		<p class="font-mono text-[11px] text-muted-foreground">{t.from_shelter} → {t.to_shelter}</p>
 	</div>
 {/snippet}
@@ -338,7 +339,7 @@
 									disabled={receiveMutation.isPending || offline}
 									class={buttonVariants({ size: 'sm' })}
 								>
-									<PackageCheck class="mr-1 h-3.5 w-3.5" />ตรวจรับ
+									<PackageCheck class="size-3.5 translate-y-px" aria-hidden="true" />ตรวจรับ
 								</button>
 							</li>
 						{/each}
@@ -391,7 +392,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', class: 'col-span-2' })}
 										>
-											<Truck class="mr-1 h-3.5 w-3.5" />ยืนยันส่ง
+											<Truck class="size-3.5 translate-y-px" aria-hidden="true" />ยืนยันส่ง
 										</button>
 										<button
 											type="button"
@@ -399,7 +400,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', variant: 'outline' })}
 										>
-											<CirclePause class="mr-1 h-3.5 w-3.5" />ระงับ
+											<CirclePause class="size-3.5 translate-y-px" aria-hidden="true" />ระงับ
 										</button>
 										<button
 											type="button"
@@ -407,7 +408,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', variant: 'destructive' })}
 										>
-											<Ban class="mr-1 h-3.5 w-3.5" />ยกเลิก
+											<Ban class="size-3.5 translate-y-px" aria-hidden="true" />ยกเลิก
 										</button>
 									{:else if t.status === 'disputed'}
 										<button
@@ -416,7 +417,10 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', class: 'col-span-2' })}
 										>
-											<CirclePlay class="mr-1 h-3.5 w-3.5" />กลับมาดำเนินการต่อ
+											<CirclePlay
+												class="size-3.5 translate-y-px"
+												aria-hidden="true"
+											/>กลับมาดำเนินการต่อ
 										</button>
 									{/if}
 								</div>
@@ -457,7 +461,7 @@
 								onclick={() => openDetail(t)}
 							>
 								<Table.Cell>
-									{@render route(t)}
+									{@render route(t, true)}
 								</Table.Cell>
 								<Table.Cell class="text-xs">
 									{#each t.items as item (item.item_id)}
@@ -490,7 +494,7 @@
 										}}
 										class={buttonVariants({ size: 'sm', variant: 'outline' })}
 									>
-										<Eye class="mr-1 h-3.5 w-3.5" />รายละเอียด
+										<Eye class="size-3.5 translate-y-px" aria-hidden="true" />รายละเอียด
 									</button>
 								</Table.Cell>
 							</Table.Row>
