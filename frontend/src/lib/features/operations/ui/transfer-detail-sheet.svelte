@@ -10,13 +10,13 @@
 	let {
 		open = $bindable(false),
 		transfer,
-		ownShelter,
+		shelterLabel = (code: string) => code,
 		namesById,
 		formatUnitLabel = (u: string) => u
 	}: {
 		open?: boolean;
 		transfer: StockTransfer | null;
-		ownShelter: string;
+		shelterLabel?: (code: string) => string;
 		namesById: ReadonlyMap<string, string>;
 		formatUnitLabel?: (unit: string) => string;
 	} = $props();
@@ -42,9 +42,12 @@
 	<Sheet.Content side="right" class="w-full gap-0 overflow-y-auto p-0 sm:max-w-md">
 		{#if transfer}
 			<Sheet.Header class="space-y-2 border-b border-border/60 p-4 pr-12 text-left">
-				<Sheet.Title class="font-mono text-base font-bold">
-					{transfer.from_shelter} → {transfer.to_shelter}
+				<Sheet.Title class="text-base font-bold">
+					{shelterLabel(transfer.from_shelter)} → {shelterLabel(transfer.to_shelter)}
 				</Sheet.Title>
+				<p class="font-mono text-xs text-muted-foreground">
+					{transfer.from_shelter} → {transfer.to_shelter}
+				</p>
 				<Sheet.Description class="sr-only">รายละเอียดการโอนย้ายสินค้า</Sheet.Description>
 				<div class="flex flex-wrap items-center gap-2">
 					<span
@@ -53,11 +56,6 @@
 						)}"
 					>
 						{STATUS_LABEL[transfer.status]}
-					</span>
-					<span
-						class="rounded-md border border-border/60 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
-					>
-						{transfer.from_shelter === ownShelter ? 'ต้นทาง (เรา)' : 'ปลายทาง (เรา)'}
 					</span>
 				</div>
 				<p class="font-mono text-[11px] break-all text-muted-foreground">{transfer._id}</p>

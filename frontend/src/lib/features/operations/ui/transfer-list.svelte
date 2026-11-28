@@ -12,7 +12,8 @@
 		useReceiveTransfer,
 		useCancelTransfer,
 		useDisputeTransfer,
-		useResumeTransfer
+		useResumeTransfer,
+		useTransferDestinations
 	} from '../application/queries';
 	import { isTransferPending } from '../domain/transfer-pending';
 	import { transferItemLabel, transferItemNames } from '../domain/transfer-item-label';
@@ -50,6 +51,16 @@
 
 	const ownShelter = getShelterCode();
 
+	// Codes alone mean nothing to floor staff — name each shelter, and call our own one "เรา".
+	const destinationsQuery = useTransferDestinations();
+	const shelterNames = $derived(
+		new Map((destinationsQuery.data ?? []).map((s) => [s.code, s.name]))
+	);
+	function shelterLabel(code: string): string {
+		if (code === ownShelter) return 'เรา';
+		return shelterNames.get(code) ?? code;
+	}
+
 	// Unfiltered catalog (not `useStockFormItems`): history must name deactivated/merged items too.
 	const supplyItemsQuery = useSupplyItems();
 	const itemMastersQuery = useItemMasters(() => getShelterCode());
@@ -82,7 +93,9 @@
 	let reasonText = $state('');
 
 	const dispatchRoute = $derived(
-		dispatchTarget ? `${dispatchTarget.from_shelter} → ${dispatchTarget.to_shelter}` : ''
+		dispatchTarget
+			? `${shelterLabel(dispatchTarget.from_shelter)} → ${shelterLabel(dispatchTarget.to_shelter)}`
+			: ''
 	);
 
 	const reasonCopy = $derived(
@@ -142,10 +155,6 @@
 			(t) => t.from_shelter === ownShelter && (t.status === 'requested' || t.status === 'disputed')
 		)
 	);
-
-	function isOutgoing(t: StockTransfer): boolean {
-		return t.from_shelter === ownShelter;
-	}
 
 	function errorMessage(err: unknown): string {
 		return err instanceof Error ? err.message : 'เกิดข้อผิดพลาด';
@@ -247,6 +256,18 @@
 	}
 </script>
 
+{#snippet route(t: StockTransfer)}
+	<div class="max-w-64 min-w-0">
+		<p
+			class="truncate text-sm font-semibold"
+			title="{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}"
+		>
+			{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}
+		</p>
+		<p class="font-mono text-[11px] text-muted-foreground">{t.from_shelter} → {t.to_shelter}</p>
+	</div>
+{/snippet}
+
 <div class="@container flex flex-col gap-4">
 	{#if listUnavailable}
 		<!-- Without this the three cards read "nothing to receive / send / no transfers". -->
@@ -308,9 +329,7 @@
 								class="flex flex-col gap-3 rounded-xl border border-sky-200/80 bg-sky-50/40 p-3 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div class="min-w-0 space-y-1">
-									<p class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</p>
+									{@render route(t)}
 									<p class="truncate text-xs text-muted-foreground">{itemsSummary(t)}</p>
 								</div>
 								<button
@@ -350,9 +369,7 @@
 								class="@container/card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3"
 							>
 								<div class="min-w-0 space-y-1">
-									<p class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</p>
+									{@render route(t)}
 									<p class="truncate text-xs text-muted-foreground">{itemsSummary(t)}</p>
 									<span
 										class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {statusBadgeClass(
@@ -440,14 +457,7 @@
 								onclick={() => openDetail(t)}
 							>
 								<Table.Cell>
-									<span class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</span>
-									<span
-										class="mt-1 block w-fit rounded-md border border-border/60 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
-									>
-										{isOutgoing(t) ? 'ต้นทาง (เรา)' : 'ปลายทาง (เรา)'}
-									</span>
+									{@render route(t)}
 								</Table.Cell>
 								<Table.Cell class="text-xs">
 									{#each t.items as item (item.item_id)}
@@ -471,7 +481,9 @@
 								<Table.Cell class="text-right">
 									<button
 										type="button"
-										aria-label="ดูรายละเอียดการโอน {t.from_shelter} → {t.to_shelter}"
+										aria-label="ดูรายละเอียดการโอน {shelterLabel(t.from_shelter)} → {shelterLabel(
+											t.to_shelter
+										)}"
 										onclick={(e) => {
 											e.stopPropagation();
 											openDetail(t);
@@ -500,7 +512,7 @@
 <TransferDetailSheet
 	bind:open={detailOpen}
 	transfer={detailTransfer}
-	{ownShelter}
+	{shelterLabel}
 	{namesById}
 	formatUnitLabel={unitLabel}
 />
