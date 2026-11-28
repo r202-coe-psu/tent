@@ -1,7 +1,13 @@
 import { formatThaiShortDate } from '$lib/utils/date';
 import { qtyGt } from '$lib/utils/qty';
 import { EXPIRING_SOON_DAYS } from '../../domain/stock-summary';
-import { formatLotClockLine, formatTimeUntilExpiry, timeUntilExpiryMs } from '../../domain/lot-age';
+import {
+	enteredProducedAt,
+	formatAgeInStock,
+	formatLotClockLine,
+	formatTimeUntilExpiry,
+	timeUntilExpiryMs
+} from '../../domain/lot-age';
 import { lotStorageName, type StoragePointRef } from '../../domain/lot-storage';
 import { isLotExpired, lotPriorityReason, type LotPriorityItem } from '../../domain/lot-priority';
 import {
@@ -42,13 +48,17 @@ export interface LotRow {
 	storageTypes: string | null;
 	/** Buddhist-era short date, or null when the lot has no expiry. */
 	expiry: string | null;
-	/** Time left ("อีก 12 วัน") or time past ("หมดแล้ว 2 วัน"); null without `lot.expiry`. */
+	/** Time left ("อีก 12 วัน") or time past ("หมดอายุแล้ว 2 วัน"); null without `lot.expiry`. */
 	expiryRelative: string | null;
 	/** Expiry badge state; null without `lot.expiry` (never inferred from shelf life). */
 	expiryState: LotExpiryState | null;
 	isExpired: boolean;
 	/** "ในคลัง 3 วัน · หมดอายุใน 5 วัน" */
 	clockLine: string;
+	/** Time since receipt, whole days once a day has passed ("10 วัน"); null if unreadable. */
+	inStock: string | null;
+	/** Buddhist-era production date staff entered; null when only the receive time was filled in. */
+	producedDate: string | null;
 	/** Why the lot sits here in the issue order, e.g. "หมดอายุอีก 3 วัน" (CR-143 FR-A6). */
 	reason: string;
 	/** The lot a direct distribute would draw from first. */
@@ -57,6 +67,15 @@ export interface LotRow {
 	isNegative: boolean;
 	/** The shelter bought this lot itself ("ซื้อเอง", schema_v 7). */
 	isSelfPurchased: boolean;
+}
+
+/** In-stock age and entered production date for the lot card. */
+function lotClocks(lot: StockLotBalance, now: number): Pick<LotRow, 'inStock' | 'producedDate'> {
+	const producedAt = enteredProducedAt(lot);
+	return {
+		inStock: formatAgeInStock(lot.received_at, now),
+		producedDate: producedAt ? formatThaiShortDate(producedAt) : null
+	};
 }
 
 /** Type labels of the configured point a lot sits in; null for a deleted point or no point. */
@@ -98,6 +117,7 @@ export function buildLotRows(
 		...lotExpiryInfo(lot.lot?.expiry ?? null, false, now),
 		isExpired: false,
 		clockLine: formatLotClockLine(lot, now),
+		...lotClocks(lot, now),
 		reason: 'ล็อตนี้ยอดติดลบ — ต้องแก้ยอด (ห้ามเบิกจากล็อตนี้)',
 		isNext: false,
 		isNegative: true,
@@ -119,6 +139,7 @@ export function buildLotRows(
 			...lotExpiryInfo(expiry, isExpired, now),
 			isExpired,
 			clockLine: formatLotClockLine(lot, now),
+			...lotClocks(lot, now),
 			reason: lotPriorityReason(lot, itemsById?.get(lot.item_id), now),
 			isNext,
 			isNegative: false,
