@@ -88,7 +88,7 @@
 			rows.set(code, {
 				code,
 				label: option?.label ?? value,
-				description: option?.description ?? 'ทักษะควบคุมที่ต้องตรวจสอบก่อนรับรอง',
+				description: option?.description ?? 'ทักษะที่ต้องตรวจใบรับรองก่อนรับงาน',
 				status: skillVerificationStatus(volunteer, code),
 				...acceptedSkill(code)
 			});
@@ -216,7 +216,7 @@
 	const decisionLabel = $derived(
 		decision === 'controlled'
 			? controlledSkills.length > 0
-				? 'รับรองคุณสมบัติและทักษะควบคุม'
+				? 'รับรองคุณสมบัติและใบรับรองทักษะ'
 				: 'ยืนยันตัวตนและอนุมัติ'
 			: decision === 'operational'
 				? 'อนุมัติระดับอาสาทั่วไป'
@@ -387,7 +387,7 @@
 			<section class="space-y-3 rounded-xl border border-border p-4">
 				<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
 					<span class="h-2.5 w-2.5 rounded-full bg-violet-600"></span>
-					2. ทักษะวิชาชีพ/ควบคุมที่ยื่นขอ (CONTROLLED SKILLS &amp; LICENSES)
+					2. ทักษะที่ต้องตรวจใบรับรองที่ยื่นขอ (CONTROLLED SKILLS &amp; LICENSES)
 				</h3>
 				{#if controlledSkills.length > 0}
 					<div class="space-y-2">
@@ -465,7 +465,7 @@
 						class="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-sm text-sky-900"
 					>
 						<BadgeCheck class="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
-						<span>ไม่พบคำขอทักษะควบคุม — ตรวจตัวตนและพิจารณาระดับอาสาทั่วไปได้</span>
+						<span>ไม่มีทักษะที่ต้องตรวจใบรับรอง — ตรวจตัวตนและพิจารณาระดับอาสาทั่วไปได้</span>
 					</div>
 				{/if}
 			</section>
@@ -492,7 +492,7 @@
 							<span class="flex flex-wrap items-center gap-2 font-semibold text-foreground">
 								<span class="h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
 								{controlledSkills.length > 0
-									? 'อนุมัติผ่านเกณฑ์ทักษะวิชาชีพ/ควบคุม'
+									? 'อนุมัติพร้อมใบรับรองทักษะ'
 									: 'ยืนยันตัวตนและอนุมัติ'}
 								<Badge class="bg-emerald-100 text-emerald-700 hover:bg-emerald-100"
 									>รับรองทักษะอาชีพแล้ว</Badge
@@ -500,7 +500,7 @@
 							</span>
 							<span class="mt-1 block text-xs text-muted-foreground">
 								{controlledSkills.length > 0
-									? 'ผ่านการรับรองทักษะควบคุมเรียบร้อย และสามารถพิจารณามอบหมายงานที่ตรงทักษะได้'
+									? 'ตรวจใบรับรองทักษะผ่านแล้ว และสามารถพิจารณามอบหมายงานที่ตรงทักษะได้'
 									: 'ยืนยันตัวตนแล้ว พร้อมเข้าสู่ขั้นตอนพิจารณางาน'}
 							</span>
 						</span>
@@ -524,7 +524,7 @@
 								อนุมัติระดับอาสาทั่วไป (Operational Only)
 							</span>
 							<span class="mt-1 block text-xs text-muted-foreground"
-								>ไม่รับรองทักษะควบคุม แต่สามารถช่วยเหลืองานทั่วไปได้</span
+								>ไม่รับรองทักษะที่ต้องมีใบรับรอง แต่สามารถช่วยเหลืองานทั่วไปได้</span
 							>
 						</span>
 					</label>
