@@ -945,7 +945,7 @@ export function createLegacyFlow2StockLedger(
 export const receiveSourceSchema = z.enum([
 	'donation', // บริจาค (ประชาชน / เอกชน / มูลนิธิ)
 	'transfer_in', // โอนมาจากศูนย์อื่น
-	'manual' // กรอกเอง / ปรับปรุงสต๊อก
+	'manual' // กรอกเอง / ปรับปรุงสต็อก
 ]);
 export type ReceiveSource = z.infer<typeof receiveSourceSchema>;
 

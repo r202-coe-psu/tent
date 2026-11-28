@@ -283,7 +283,7 @@
 						>
 					</span>
 					<span class="whitespace-nowrap">
-						จิตอาสา <span class="font-semibold tabular-nums"
+						อาสาสมัคร <span class="font-semibold tabular-nums"
 							>{formatQty(peopleQuery.data.volunteers)}</span
 						>
 					</span>
