@@ -521,7 +521,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		await test.step('รับเข้า — "other" into the water shelf, a walk-in donation into the main store', async () => {
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
 			const sheet = await openMovement(page, 'รับเข้า', 'รับเข้า');
-			await expect(sheet.getByRole('radio', { name: /รับเข้าอื่นๆ/ })).toHaveAttribute(
+			await expect(sheet.getByRole('radio', { name: /รับเข้าจากแหล่งอื่น/ })).toHaveAttribute(
 				'aria-checked',
 				'true'
 			);
@@ -554,7 +554,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 
 		await test.step('เพิ่มของใหม่ — create a shelter item from the receive form', async () => {
 			const sheet = await openMovement(page, 'รับเข้า', 'รับเข้า');
-			await sheet.getByRole('radio', { name: /รับเข้าอื่นๆ/ }).click();
+			await sheet.getByRole('radio', { name: /รับเข้าจากแหล่งอื่น/ }).click();
 			await receiveNewItem(page, sheet, {
 				name: kit,
 				category: /^ชุดพัสดุยังชีพรวม/,
@@ -643,7 +643,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expect(page).toHaveURL(/tab=movements/);
 			const rows = page.getByRole('row').filter({ hasText: WATER });
 			await expect(rows).toHaveCount(5);
-			// "รับเข้าอื่นๆ" is booked as an adjust/found (CR-143 §C, CR-156 FR-C7).
+			// "รับเข้าจากแหล่งอื่น" is booked as an adjust/found (CR-143 §C, CR-156 FR-C7).
 			await expect(rows.filter({ hasText: /\+120 ขวด.*พบของเพิ่ม/ })).toBeVisible();
 			await expect(rows.filter({ hasText: /รับบริจาค.*\+30 ขวด.*ผู้บริจาค/ })).toBeVisible();
 			await expect(

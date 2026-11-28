@@ -623,9 +623,9 @@
 				>
 					<span class="flex items-center gap-2 text-sm font-bold">
 						<Package class="h-4 w-4 shrink-0" aria-hidden="true" />
-						รับเข้าอื่นๆ
+						รับเข้าจากแหล่งอื่น
 					</span>
-					<span class="text-xs font-medium text-muted-foreground">รับเข้าคลังทั่วไป</span>
+					<span class="text-xs font-medium text-muted-foreground">ไม่ผ่านการบริจาค</span>
 				</button>
 			</div>
 		</div>
