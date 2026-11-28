@@ -111,17 +111,17 @@
 
 	function tabClass(active: boolean) {
 		return [
-			'-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3.5 text-base transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none md:px-4',
+			'-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3.5 text-base transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none md:px-4',
 			active
-				? 'border-[#0A2647] font-bold text-[#0A2647]'
-				: 'border-transparent font-semibold text-slate-600 hover:text-slate-900'
+				? 'border-primary font-bold text-primary'
+				: 'border-transparent font-semibold text-slate-600 hover:border-primary/30 hover:text-primary'
 		].join(' ');
 	}
 
 	function secondaryClass(active: boolean) {
 		return [
-			'inline-flex min-h-11 shrink-0 items-center rounded px-1 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none',
-			active ? 'text-[#0A2647] underline underline-offset-4' : 'text-sky-700 hover:text-sky-900'
+			'inline-flex min-h-9 shrink-0 items-center rounded-md px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none',
+			active ? 'bg-primary text-primary-foreground shadow-xs' : 'text-primary hover:bg-white/70'
 		].join(' ');
 	}
 </script>
@@ -181,7 +181,7 @@
 					โอนย้าย
 					{#if pendingCount > 0}
 						<span
-							class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#0284C7] px-1.5 text-xs font-bold text-white tabular-nums"
+							class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums"
 						>
 							{pendingCount}
 							<span class="sr-only">รายการรอดำเนินการ</span>
@@ -202,7 +202,7 @@
 		</nav>
 
 		<nav
-			class="flex min-w-0 scrollbar-none items-center gap-5 overflow-x-auto"
+			class="mb-2 flex min-w-0 scrollbar-none items-center gap-1 overflow-x-auto rounded-lg bg-primary-muted p-1"
 			aria-label="เครื่องมือเพิ่มเติม"
 		>
 			{#each SECONDARY_TABS as tab (tab.key)}
