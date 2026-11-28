@@ -1,7 +1,7 @@
 ---
-id: draft
+id: CR-268
 title: Daily SOP — เพิ่ม Role "จุดแจกจ่าย" (DST) ให้ distribution_staff ประเมินงานของตนเอง (amend CR-153)
-status: proposed
+status: approved
 date: 2026-11-23
 updated: 2026-11-29
 requested_by: "@Fishcanwalk — ทดสอบมือ #1422 ข้อ 7 (2026-11-22): distribution_staff เปิด /back-office/dailysop แล้วไม่มีแบบประเมินให้ทำ"
@@ -21,7 +21,7 @@ affects:
   - docs/changes/03-C-supply/CR-263-sop-parameters-page-guard.md FR-5 (บรรทัด 39: "SA/SM เห็นครบ 9 role" → 10 role; แก้เฉพาะตัวเลขตอนปิด CR นี้ ส่วนหลักการ `/back-office/dailysop` เปิดได้ทุก role ไม่เพิ่ม guard คงเดิม)
 ---
 
-# draft — Daily SOP: Role "จุดแจกจ่าย" (DST) สำหรับ distribution_staff
+# CR-268: Daily SOP — Role "จุดแจกจ่าย" (DST) สำหรับ distribution_staff
 
 > **สรุป (TL;DR):**
 >
@@ -137,3 +137,4 @@ affects:
 - 2026-11-29 — kong เปลี่ยนจากให้รับ "ครอบครัว" คำเดียว เป็นให้ทะเบียน v1 รับ D-SC-09 ได้ทั้ง "ครัวเรือน" และ "ครอบครัว" (FR-4, AC-15); ผู้ร่างกำหนดเพิ่มว่า snapshot เปลี่ยนไม่ได้จึงห้ามแก้ข้ามคำ และ D-DST-02 ใน v2 ใช้ "ครอบครัว" คำเดียว
 - 2026-11-29 — แก้ตามรีวิว #1508 รอบสาม: เพิ่ม FR-17 / AC-16 ให้ทุกจุดฝั่งหน้าเว็บที่เลือกชุดคำถามของ Role รับรุ่นของเอกสาร เพื่อให้เอกสาร SC v1 (10 ข้อ) เปิดและแก้ได้หลังมี v2; แก้ Impact ที่เคยเขียนว่าหน้า dailysop ไม่น่าต้องแก้
 - 2026-11-29 — แก้ตามรีวิว #1508: แก้ข้อเท็จจริงว่า #1422 merge แล้ว (ระบุ `portal-menu.ts`) และเพิ่ม FR-15 / AC-12 ว่าเอกสารที่ไม่ระบุ `question_set_version` ถือเป็น v1 เสมอ เพื่อไม่ให้คำว่า "ชุดปัจจุบัน" ใน CR-153 ตีความเป็น v2; FR-13 ระบุว่าเช็กตามศูนย์ที่เลือก (AC-13); FR-14 แตกเป็น 14a/14b/14c โดยเพิ่มแถว DST ใน §1.1 (13 → 14 บทบาท) และระบุแหล่งค่าของคอลัมน์ DST; `affects` เพิ่ม CR-263 FR-5 (แก้เฉพาะตัวเลข 9 → 10 role)
+- 2026-11-29 — approved (kong); รันเลข CR-268 จาก `draft-daily-sop-distribution-role` เก็บในหมวด 07-B-sop; PR #1508 ผ่านรีวิวแล้ว (VDU เป็น stable core)
