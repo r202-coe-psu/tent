@@ -71,7 +71,7 @@
 
 	const STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
+		standby: 'รอเข้ากะ',
 		checked_in: 'ปฏิบัติหน้าที่อยู่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',

@@ -244,7 +244,7 @@ export function shiftRoster(
 /** Thai label for a roster entry's `status` — used by the shift card's roster list. */
 export const SHIFT_ASSIGNMENT_STATUS_LABEL: Record<ShiftAssignmentStatus, string> = {
 	assigned: 'มอบหมายแล้ว',
-	standby: 'สแตนด์บาย',
+	standby: 'รอเข้ากะ',
 	checked_in: 'เช็คอินแล้ว',
 	completed: 'ปฏิบัติงานเสร็จแล้ว',
 	no_show: 'ไม่มาตามนัด',

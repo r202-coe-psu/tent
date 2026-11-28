@@ -92,7 +92,7 @@
 
 	const STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
+		standby: 'รอเข้ากะ',
 		checked_in: 'ปฏิบัติหน้าที่อยู่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',
@@ -216,7 +216,7 @@
 			{#if blockedByIdentity}
 				<Badge variant="outline" class="gap-1 text-[11px] text-muted-foreground">
 					<Lock class="h-3 w-3" />
-					รอสแตนด์บาย
+					ยังเข้ากะไม่ได้
 				</Badge>
 			{:else if assignment.status === 'checked_in'}
 				<Badge
