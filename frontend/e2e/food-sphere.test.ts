@@ -20,11 +20,20 @@ import {
 	SA_ROLES,
 	STAFF_SH001_ROLES
 } from './helpers/couch';
-import { injectSession, clearSession } from './helpers/login';
+import { injectSession, clearSession, routeBrowserCouchThroughApp } from './helpers/login';
+import { pinActiveShelter } from './helpers/staff-ui';
 
 const BASE = process.env.PLAYWRIGHT_TEST_BASE_URL ?? 'http://localhost:4173';
 const SOP_PATH = '/system-management/sop-parameters';
 const BACK_OFFICE_SOP_PATH = '/back-office/sop-parameters';
+const FOOD_SPHERE_ANALYSIS_PATH = '/back-office/supply?tab=food-sphere';
+const FOOD_SPHERE_STATUSES = [
+	'เสี่ยงขาดของ',
+	'ควรจัดหาเพิ่ม',
+	'เพียงพอ',
+	'ของเกินจำเป็น',
+	'ยังไม่ตั้งนโยบาย'
+];
 
 const RUN_ID = Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
 const SA = {
@@ -63,6 +72,19 @@ test.afterEach(async ({ page }) => {
 async function selectOption(page: Page, label: RegExp, option: RegExp) {
 	await page.getByLabel(label).click();
 	await page.getByRole('option', { name: option }).click();
+}
+
+async function openFoodSphereAnalysis(page: Page) {
+	await routeBrowserCouchThroughApp(page);
+	await injectSession(page, SA, sessions[SA.name]);
+	await pinActiveShelter(page, 'SH001');
+	await page.goto(`${BASE}${FOOD_SPHERE_ANALYSIS_PATH}`);
+	await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible({
+		timeout: 30_000
+	});
+	await expect(
+		page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์เสบียงอาหาร/ })
+	).toHaveCount(0, { timeout: 30_000 });
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -581,3 +603,41 @@ test('TC-E2E-07: blocks submit when min_doc_days >= Standard Reorder Days', asyn
 	).toBeVisible();
 	expect(policies).toHaveLength(0);
 });
+
+for (const status of FOOD_SPHERE_STATUSES) {
+	test(`TC-E2E-08: shows the "${status}" badge on matching supply rows`, async ({ page }) => {
+		await openFoodSphereAnalysis(page);
+
+		const card = page
+			.getByRole('region', { name: 'สรุปสถานะเสบียง' })
+			.getByRole('button', { name: new RegExp(`^${status}`) });
+		await expect(card).toContainText(status);
+		const cardText = (await card.innerText()).replace(/\s+/g, ' ');
+		const cardCountMatch = cardText.match(new RegExp(`${status} (\\d+)`));
+		expect(cardCountMatch, `read count from "${status}" status card`).not.toBeNull();
+		const count = Number(cardCountMatch![1]);
+
+		await card.click();
+		await expect(card).toHaveAttribute('aria-pressed', 'true');
+		await expect
+			.poll(async () => {
+				const text = await page
+					.locator('p', { hasText: /กำลังแสดง/ })
+					.first()
+					.innerText();
+				return Number(text.replace(/\s+/g, ' ').match(/กำลังแสดง (\d+) รายการ/)?.[1]);
+			})
+			.toBe(count);
+		if (count === 0) {
+			await expect(page.getByText('ไม่พบรายการเสบียงตามเงื่อนไขที่เลือก')).toBeVisible();
+			return;
+		}
+
+		await page.getByRole('button', { name: 'ขยายทั้งหมด' }).click();
+		const badges = page.locator('[data-testid^="doc-badge-"]:visible');
+		await expect(badges).toHaveCount(count);
+		for (const badgeText of await badges.allInnerTexts()) {
+			expect(badgeText, `visible badge in "${status}" filter`).toContain(status);
+		}
+	});
+}
