@@ -60,14 +60,14 @@
 	} = $props();
 
 	const SORT_OPTIONS: { value: StockSort; label: string }[] = [
-		{ value: 'urgency', label: 'เร่งด่วนก่อน' },
+		{ value: 'expiry', label: 'วันหมดอายุ' },
 		{ value: 'name', label: 'ชื่อ ก–ฮ' },
 		{ value: 'qty', label: 'คงเหลือน้อยก่อน' }
 	];
 
 	const catLabel = $derived(categories.find((o) => o.value === cat)?.label ?? 'ทั้งหมด');
 	const locLabel = $derived(locations.find((o) => o.value === loc)?.label ?? 'ทุกจุด');
-	const sortLabel = $derived(SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'เร่งด่วนก่อน');
+	const sortLabel = $derived(SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'วันหมดอายุ');
 
 	// Typing is debounced into the URL; the box itself stays responsive.
 	const SEARCH_DEBOUNCE_MS = 300;
@@ -155,7 +155,7 @@
 		</div>
 
 		<div class={FIELD_CLASS}>
-			<label for="stock-sort-filter" class={LABEL_CLASS}>เรียง</label>
+			<label for="stock-sort-filter" class={LABEL_CLASS}>เรียงตาม</label>
 			<Select.Root
 				type="single"
 				value={sort}
@@ -164,7 +164,7 @@
 					if (next) onchange({ sort: next.value });
 				}}
 			>
-				<Select.Trigger id="stock-sort-filter" class={TRIGGER_CLASS} aria-label="เรียงลำดับ">
+				<Select.Trigger id="stock-sort-filter" class={TRIGGER_CLASS} aria-label="เรียงตาม">
 					<span class="truncate">{sortLabel}</span>
 				</Select.Trigger>
 				<Select.Content>

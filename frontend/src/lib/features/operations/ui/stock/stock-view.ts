@@ -6,16 +6,12 @@ import type { IncomingItemTotal, IncomingRow } from '../../domain/incoming-stock
 import type { StockLotBalance } from '../../domain/operations';
 import { formatTimeUntilExpiry } from '../../domain/lot-age';
 import { DEFAULT_STORAGE_LABEL, type StoragePointRef } from '../../domain/lot-storage';
-import {
-	stockUrgencyRank,
-	type StockExpiryState,
-	type StockQtyStatus
-} from '../../domain/stock-summary';
+import type { StockExpiryState, StockQtyStatus } from '../../domain/stock-summary';
 
 /** A card / filter value: which kind of "needs attention" row to show. */
 export type StockStatusFilter = 'expired' | 'empty' | 'low' | 'expiring' | 'has_expiry';
 
-export type StockSort = 'urgency' | 'name' | 'qty';
+export type StockSort = 'expiry' | 'name' | 'qty';
 
 export type StockBadgeTone = 'critical' | 'warning' | 'ok';
 
@@ -259,7 +255,7 @@ function byEarliestExpiry(a: StockRowBase, b: StockRowBase): number {
 	return expiryInstant(a.earliestExpiry) - expiryInstant(b.earliestExpiry);
 }
 
-/** Sort a copy. `urgency` = rank, then earliest expiry, then name; `qty` = least first. */
+/** Sort a copy. `expiry` = earliest expiry (none last), then name; `qty` = least first. */
 export function sortRows<T extends StockRowBase>(rows: readonly T[], sort: StockSort): T[] {
 	const copy = [...rows];
 	switch (sort) {
@@ -271,13 +267,8 @@ export function sortRows<T extends StockRowBase>(rows: readonly T[], sort: Stock
 					(qtyGt(a.qtyOnHand, b.qtyOnHand) ? 1 : qtyGt(b.qtyOnHand, a.qtyOnHand) ? -1 : 0) ||
 					byName(a, b)
 			);
-		case 'urgency':
-			return copy.sort(
-				(a, b) =>
-					stockUrgencyRank(a.status, a.expiryState) - stockUrgencyRank(b.status, b.expiryState) ||
-					byEarliestExpiry(a, b) ||
-					byName(a, b)
-			);
+		case 'expiry':
+			return copy.sort((a, b) => byEarliestExpiry(a, b) || byName(a, b));
 	}
 }
 
@@ -316,7 +307,7 @@ export function statusBadges(row: Pick<StockRowBase, 'status' | 'expiryState'>):
 export interface ExpiryLabel {
 	/** "—" when no remaining lot has an expiry. */
 	text: string;
-	/** Relative clock, e.g. "หมดแล้ว 1 วัน" or "2 วัน". */
+	/** Relative clock, e.g. "หมดอายุแล้ว 1 วัน" or "2 วัน". */
 	relative: string | null;
 	tone: 'critical' | 'warning' | 'muted';
 }

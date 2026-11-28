@@ -719,7 +719,7 @@
 										เกณฑ์สั่งเพิ่ม
 									</span>
 								</Table.Head>
-								<Table.Head class="px-3 py-3 lg:px-4">หมดอายุเร็วสุด</Table.Head>
+								<Table.Head class="px-3 py-3 lg:px-4">วันหมดอายุ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 xl:table-cell">ที่เก็บ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 lg:table-cell">สถานะ</Table.Head>
 								<Table.Head class="px-3 py-3 lg:px-4"
