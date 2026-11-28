@@ -344,7 +344,7 @@ async function receiveNewItem(
 	await create.getByRole('button', { name: 'สร้างแล้วใช้ในรายการนี้' }).click();
 	await expect(create).toBeHidden();
 	await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill(item.qty);
-	await sheet.getByRole('button', { name: '+7ว' }).click();
+	await sheet.getByRole('button', { name: /^7 วัน/ }).click();
 	await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 	await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 }
@@ -528,7 +528,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('120');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await selectOption(
 				page,
 				sheet.getByRole('button', { name: /สถานที่จัดเก็บ/ }),
@@ -543,7 +543,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('30');
-			await sheet.getByRole('button', { name: '+6ด' }).click();
+			await sheet.getByRole('button', { name: /^6 เดือน/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await closeSheet(page, sheet);
@@ -653,7 +653,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expect(rows.filter({ hasText: /-1 ขวด.*นับไม่ตรง/ })).toBeVisible();
 			await expect(rows.first()).toContainText(sourceStaff.user.name);
 
-			const typeFilter = page.getByRole('combobox', { name: 'ประเภทรายการ' });
+			const typeFilter = page.getByRole('button', { name: 'ประเภทรายการ' });
 			await typeFilter.click();
 			await page.getByRole('option', { name: /^ปรับยอด/ }).click();
 			await expect(rows).toHaveCount(3);
@@ -746,7 +746,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
 			await expectOnHand(page, WATER, 117);
 			await page.goto('/back-office/supply?tab=movements');
-			await page.getByRole('combobox', { name: 'ประเภทรายการ' }).click();
+			await page.getByRole('button', { name: 'ประเภทรายการ' }).click();
 			await page.getByRole('option', { name: /^โอน/ }).click();
 			await expect(page.getByRole('row').filter({ hasText: WATER })).toHaveCount(1);
 			await expect(page.getByRole('row').filter({ hasText: WATER })).toContainText('-20 ขวด');
@@ -827,17 +827,17 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('600');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), rice);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('20');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), salt);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('200');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await closeSheet(page, sheet);
