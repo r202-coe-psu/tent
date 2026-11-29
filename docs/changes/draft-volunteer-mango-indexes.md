@@ -81,16 +81,21 @@ query ที่กรองสถานะอย่างเดียว (ปิ
 
 ### Query ที่ต้องใช้ index (ตรวจด้วย `_explain` บน CouchDB ในเครื่อง 2026-11-29)
 
-| selector                                              | index ที่ CouchDB เลือก                                                                           |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `{type: 'shift_assignment', date}`                    | `volunteer-type-date`                                                                             |
-| `{type: 'shift_assignment', date, status}`            | `volunteer-assignment-type-date-status`                                                           |
-| `{type: 'shift_assignment', status: 'checked_in'}`    | `referral-type-status-idx`                                                                        |
-| `{type: 'shift_assignment', volunteer_id, status}`    | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
-| `{type: 'shift_assignment', job_id, shift_id: {$in}}` | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', job_id, status}`           | `volunteer-application-type-job-status`                                                           |
-| `{type: 'job_application', job_id, status: {$in}}`    | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', volunteer_id}`             | `volunteer-type-volunteer`                                                                        |
+| selector                                                                | index ที่ CouchDB เลือก                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `{type: 'shift_assignment', date}`                                      | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', date, status}`                              | `volunteer-assignment-type-date-status`                                                           |
+| `{type: 'shift_assignment', status: 'checked_in'}`                      | `referral-type-status-idx`                                                                        |
+| `{type: 'shift_assignment', volunteer_id, status}`                      | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
+| `{type: 'shift_assignment', job_id, shift_id: {$in}}`                   | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id, status}`                             | `volunteer-application-type-job-status`                                                           |
+| `{type: 'job_application', job_id, status: {$in}}`                      | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', volunteer_id}`                               | `volunteer-type-volunteer`                                                                        |
+| `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย)                 | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', job_id: {$in}}` (กระดานงาน, ตัวเลือกกะ)     | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id: {$in}}` (กระดานงาน)                  | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', status: 'pending_review'}` (ตัวเลขบนหัว hub) | `referral-type-status-idx`                                                                        |
+| `{type: 'volunteer', status: 'active'}` + `fields` (ตัวเลขบนหัว hub)    | `referral-type-status-idx`                                                                        |
 
 โค้ดไม่ใช้ `use_index` / `allow_fallback: false` (ต่างจากหน้า "รับแล้ว" #821) เพราะ selector ของ `list()` ประกอบตามตัวกรอง
 ที่ส่งมาหลายแบบ การบังคับ index ตัวเดียวจะทำให้บางแบบตอบ 400 ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ
@@ -129,3 +134,4 @@ query ที่กรองสถานะอย่างเดียว (ปิ
 - 2026-11-29 — เคาะ (kong): ผู้ approve = kong; ศูนย์ใหม่ไม่ warm-up (FR-4a); ระบุ `ddoc` ทุก index (FR-7); selector/sort ให้ผู้ทำตัดสินใจใน PR โค้ด
 - 2026-11-29 — แก้ตาม review: ระบุ `provisioner.ts` เป็นจุดสร้างศูนย์ใหม่ (และเรื่องศูนย์ External), รวม index `(type, job_id)` ที่ซ้ำกันเป็น `volunteer-type-job`
 - 2026-11-29 — แก้ตาม review รอบ 2 (@fishcanwalk, PR #1556) และรวม CR นี้เข้า PR #1520 พร้อมโค้ด: เพิ่ม `(type, date)` และ `(type, volunteer_id)` ตาม query จริงของ #1605, ไม่เพิ่ม `(type, status)` เพราะซ้ำกับ `referral-type-status-idx`, Acceptance ตรวจด้วย `_explain`, ไม่ใช้ `allow_fallback: false`, Migration บอกลำดับ deploy (index ก่อนโค้ด, central ก่อน edge), แก้ตัวอย่าง ddoc เป็น `donation-received-phone`, FR-4a อ้าง `provisioner.ts`
+- 2026-11-29 — #1605 ส่วนที่เหลือ: กระดานงาน ตัวเลือกกะ หน้ามอบหมาย และตัวเลขบนหัว hub อ่านด้วย `$in` หรือสถานะ เพิ่มแถวในตาราง query (ใช้ index ชุดนี้และ `referral-type-status-idx` ไม่เพิ่ม index)
