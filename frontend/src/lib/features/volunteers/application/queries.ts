@@ -39,7 +39,11 @@ import {
 } from '../domain/skill-catalog';
 import type { Job, JobInput } from '../domain/job.schema';
 import type { JobApplicationInput, JobApplicationStatus } from '../domain/job-application.schema';
-import type { CheckInMethod, ShiftAssignmentInput } from '../domain/shift-assignment.schema';
+import type {
+	CheckInMethod,
+	ShiftAssignment,
+	ShiftAssignmentInput
+} from '../domain/shift-assignment.schema';
 import type { Volunteer, VolunteerInput } from '../domain/volunteer.schema';
 import type { AcceptedFrom, VerificationStatus } from '../domain/verification';
 import { jobRepository } from '../data/job.remote';
@@ -596,6 +600,22 @@ export const useCheckOut = (queryClient: QueryClient) =>
 		}) =>
 			shiftAssignmentRepository().checkOut(id, authStore.user?.name ?? 'unknown', method, reason),
 		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
+		}
+	}));
+
+/**
+ * Closes check-ins left open a day past the shift's end (`closeStaleCheckIns`, draft CR).
+ * Run by the back-office hub when it opens; same fan-out as a check-out when anything closed.
+ */
+export const useCloseStaleCheckIns = (queryClient: QueryClient) =>
+	createMutation(() => ({
+		mutationFn: () => shiftAssignmentRepository().closeStaleCheckIns(),
+		onSuccess: (closed: ShiftAssignment[]) => {
+			if (closed.length === 0) return;
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
