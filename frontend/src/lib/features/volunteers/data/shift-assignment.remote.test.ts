@@ -549,6 +549,38 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		expect((await assignments.list({ status: 'assigned' })).length).toBe(1);
 		expect((await assignments.list({ status: 'completed' })).length).toBe(0);
 	});
+
+	it('list() with a filter asks CouchDB for the matching rows instead of every assignment (#1605)', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+		const allByType = vi.spyOn(memoryRepo, 'allByType');
+		const findPage = vi.spyOn(memoryRepo, 'findPage');
+
+		await assignments.list({ date: '2026-08-27' });
+		expect(allByType).not.toHaveBeenCalled();
+		expect(findPage.mock.calls[0][0].selector).toEqual({
+			type: 'shift_assignment',
+			date: '2026-08-27'
+		});
+
+		await assignments.list();
+		expect(allByType).toHaveBeenCalledOnce();
+	});
+
+	it('list() filters by duty window in CouchDB with the same bounds as before', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+
+		expect(
+			await assignments.list({
+				dutyWindowStart: '2026-08-27T08:00:00.000Z',
+				dutyWindowEnd: '2026-08-27T16:00:00.000Z'
+			})
+		).toHaveLength(1);
+		expect(await assignments.list({ dutyWindowStart: '2026-08-27T08:00:00.001Z' })).toEqual([]);
+		expect(await assignments.list({ dutyWindowEnd: '2026-08-27T15:59:59.999Z' })).toEqual([]);
+	});
+
 	it('closeStaleCheckIns() checks out only check-ins left open a day past the shift end', async () => {
 		const { jobs, volunteers, assignments, job, volunteer } = await setup();
 		const otherJob = await jobs.create({ ...jobInput, title: 'งานกะล่าสุด' }, ctx);

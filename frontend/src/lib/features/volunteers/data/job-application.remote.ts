@@ -1,3 +1,4 @@
+import { findAllDocs } from './find-all';
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterDb } from '$lib/db/shelter';
 import { touch, type AuthorContext } from '$lib/db/model';
@@ -124,11 +125,17 @@ export class JobApplicationRemoteRepository implements JobApplicationRepository 
 	}
 
 	async list(filter?: JobApplicationFilter): Promise<JobApplication[]> {
-		let all = await this.repo.allByType('job_application', isJobApplication);
-		if (filter?.jobId) all = all.filter((a) => a.job_id === filter.jobId);
-		if (filter?.status) all = all.filter((a) => a.status === filter.status);
-		if (filter?.volunteerId) all = all.filter((a) => a.volunteer_id === filter.volunteerId);
-		return all;
+		const selector: Record<string, unknown> = {};
+		if (filter?.jobId) selector.job_id = filter.jobId;
+		if (filter?.status) selector.status = filter.status;
+		if (filter?.volunteerId) selector.volunteer_id = filter.volunteerId;
+		if (Object.keys(selector).length === 0) {
+			return this.repo.allByType('job_application', isJobApplication);
+		}
+		// Filtered in CouchDB (#1605) instead of reading every application of the shelter.
+		return findAllDocs(this.repo, { type: 'job_application', ...selector }, (d) =>
+			isJobApplication(d) ? d : null
+		);
 	}
 
 	async pageForJob(query: JobApplicationPageQuery): Promise<JobApplicationPage> {

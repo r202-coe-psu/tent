@@ -1,3 +1,4 @@
+import { findAllDocs } from './find-all';
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterDb } from '$lib/db/shelter';
 import { normalizeThaiPhone, touch, type AuthorContext } from '$lib/db/model';
@@ -56,12 +57,17 @@ export class VolunteerRemoteRepository implements VolunteerRepository {
 	}
 
 	async list(filter?: VolunteerFilter): Promise<Volunteer[]> {
-		let all = await this.repo.allByType('volunteer', isVolunteer);
-		if (filter?.status) all = all.filter((v) => v.status === filter.status);
-		if (filter?.source) all = all.filter((v) => v.source === filter.source);
-		if (filter?.checkedIn !== undefined) {
-			all = all.filter((v) => v.checked_in === filter.checkedIn);
-		}
+		const selector: Record<string, unknown> = {};
+		if (filter?.status) selector.status = filter.status;
+		if (filter?.source) selector.source = filter.source;
+		if (filter?.checkedIn !== undefined) selector.checked_in = filter.checkedIn;
+		// Field filters run in CouchDB (#1605); free-text search has no index and stays here.
+		let all =
+			Object.keys(selector).length === 0
+				? await this.repo.allByType('volunteer', isVolunteer)
+				: await findAllDocs(this.repo, { type: 'volunteer', ...selector }, (d) =>
+						isVolunteer(d) ? d : null
+					);
 		const q = filter?.search?.trim().toLowerCase();
 		if (q) {
 			all = all.filter((v) =>

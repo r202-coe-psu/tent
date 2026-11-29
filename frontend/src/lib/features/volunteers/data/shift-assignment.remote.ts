@@ -119,21 +119,15 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 	}
 
 	async list(filter?: ShiftAssignmentFilter): Promise<ShiftAssignment[]> {
-		let all = (await this.repo.allByType('shift_assignment', isShiftAssignment)).map(
-			normalizeLegacyShiftAssignment
-		);
-		if (filter?.volunteerId) all = all.filter((a) => a.volunteer_id === filter.volunteerId);
-		if (filter?.jobId) all = all.filter((a) => a.job_id === filter.jobId);
-		if (filter?.date) all = all.filter((a) => a.date === filter.date);
-		if (filter?.shift) all = all.filter((a) => a.shift === filter.shift);
-		if (filter?.status) all = all.filter((a) => a.status === filter.status);
-		if (filter?.dutyWindowStart) {
-			all = all.filter((a) => a.duty_window.start_ts >= filter.dutyWindowStart!);
+		const selector = shiftAssignmentSelector(filter);
+		// No filter: the whole history is what the caller asked for (#1605 moves those callers).
+		if (!selector) {
+			return (await this.repo.allByType('shift_assignment', isShiftAssignment)).map(
+				normalizeLegacyShiftAssignment
+			);
 		}
-		if (filter?.dutyWindowEnd) {
-			all = all.filter((a) => a.duty_window.end_ts <= filter.dutyWindowEnd!);
-		}
-		return all;
+		// Filtered in CouchDB (#1605): only the matching rows leave the server.
+		return this.findAll(selector);
 	}
 
 	/** Read every page of a `_find` (bookmark paging; a short page is the last one). */
@@ -460,4 +454,23 @@ export function createShiftAssignmentRepositoryForTest(
 	dbName: string
 ): ShiftAssignmentRemoteRepository {
 	return new ShiftAssignmentRemoteRepository(dbName);
+}
+
+/**
+ * The `_find` selector for a `list()` filter, or `null` when nothing is filtered. Every filter
+ * field is stored as-is (`normalizeLegacyShiftAssignment` only fills check-out defaults), so the
+ * DB match equals the in-memory match it replaces.
+ */
+export function shiftAssignmentSelector(
+	filter?: ShiftAssignmentFilter
+): Record<string, unknown> | null {
+	const selector: Record<string, unknown> = {};
+	if (filter?.volunteerId) selector.volunteer_id = filter.volunteerId;
+	if (filter?.jobId) selector.job_id = filter.jobId;
+	if (filter?.date) selector.date = filter.date;
+	if (filter?.shift) selector.shift = filter.shift;
+	if (filter?.status) selector.status = filter.status;
+	if (filter?.dutyWindowStart) selector['duty_window.start_ts'] = { $gte: filter.dutyWindowStart };
+	if (filter?.dutyWindowEnd) selector['duty_window.end_ts'] = { $lte: filter.dutyWindowEnd };
+	return Object.keys(selector).length === 0 ? null : { type: 'shift_assignment', ...selector };
 }
