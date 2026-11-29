@@ -662,7 +662,7 @@
 					<Form.Field {form} name="sku" class={fieldClass}>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class="text-sm font-semibold">รหัสสินค้า</Form.Label>
+								<Form.Label class="text-sm font-semibold">รหัสสินค้า (SKU)</Form.Label>
 								<Input
 									{...props}
 									bind:value={$formData.sku}
