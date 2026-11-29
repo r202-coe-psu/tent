@@ -3,7 +3,7 @@ id: CR-240
 title: รับอาหารแทนสมาชิกครัวเรือน — distribution_log รายสมาชิก + collected_by_recipient_id
 status: approved
 date: 2026-11-05
-updated: 2026-11-11
+updated: 2026-11-27
 requested_by: feedback อบรมระบบ 2026-11-03 (#1154)
 decided_by: kong
 layer: volatile
@@ -51,7 +51,7 @@ migration: >
 | # | กติกา |
 | --- | --- |
 | R1 | ผู้รับไม่มี `household_id` → แจกรายคนแบบเดิม (`qty: "1"`) |
-| R2 | ผู้รับมี `household_id` → แสดงรายการสมาชิกครัวเรือนที่ "อยู่ในศูนย์" (`IN_SHELTER_STATUSES`: `active`, `room_confirmed`). สมาชิก `checked_out` / `temporary_leave` / `arriving` ไม่อยู่ในรายการ |
+| R2 | ผู้รับมี `household_id` → แสดงรายการสมาชิกครัวเรือนที่ "รับอาหารได้" (`MEAL_PICKUP_STAY_STATUSES`): อยู่ในศูนย์ (`active`, `room_confirmed`) หรือรอเข้าพัก (`kiosk_registered`, `arriving` — แสดงป้าย "รอเข้าพัก"). สมาชิกสถานะอื่น (`pre_registered`, `temporary_leave`, `transferred`, `checked_out`, `deceased`, `cancelled`, ไม่มี `current_stay`) ไม่อยู่ในรายการที่เลือกได้ แต่แสดงแยกเป็น "รับไม่ได้ N คน" พร้อมเหตุผลรายคน. Workflow `recordHouseholdMealPickup` ใช้ชุดสถานะเดียวกันตรวจซ้ำก่อนบันทึก. ชุดนี้ใช้เฉพาะการรับอาหารที่โต๊ะแจก — ยอดคนในศูนย์ (`IN_SHELTER_STATUSES`, draft-in-shelter-headcount) ไม่เปลี่ยน |
 | R3 | ผู้มารับ = สมาชิกคนใดก็ได้ในครัวเรือน (ไม่จำกัดหัวหน้า) |
 | R4 | สมาชิกที่ยังไม่รับมื้อนี้ (วันเดียวกันตามเวลาไทย, ไม่นับ log `voided`) ถูกเลือกไว้ล่วงหน้า — ยกเว้นสมาชิกที่ต้อง override อยู่แล้ว (รับแล้วตาม R5, แพ้ตาม R7, เมนูไม่ตรงกลุ่ม) ที่ไม่ถูกเลือกไว้ และแสดงเหตุผลรายคน |
 | R5 | สมาชิกที่รับมื้อนี้แล้ว ไม่ถูกเลือกไว้ + แสดงเวลาที่รับ; เลือกได้โดย override พร้อมเหตุผลรายคน (ไม่บล็อก — FR-MQW-05) |
@@ -78,6 +78,18 @@ migration: >
 - UI `FoodDistributionCard`: stepper → รายการเลือกสมาชิก (`useHouseholdMembers`).
 - Worker/projection: ไม่กระทบ (`distribution_log` ไม่ project ไป public plane).
 
+### Impact ของ R2 ฉบับแก้ 2026-11-27 (คนรอเข้าพักรับอาหารได้)
+
+| ส่วนของเว็บ | ผลกระทบ |
+| --- | --- |
+| `/onsite/distribution` แจกอาหาร (`HouseholdMealPickupPanel`) | สมาชิก `kiosk_registered` / `arriving` เลือกได้ + ป้าย "รอเข้าพัก"; สมาชิกที่รับไม่ได้แสดงพร้อมเหตุผล |
+| Workflow `recordHouseholdMealPickup` | ยอมรับ 2 สถานะใหม่; สถานะอื่นยัง throw `WorkflowValidationError` เหมือนเดิม |
+| ผู้รับรายคน (R1, ไม่มี `household_id`) | ไม่เปลี่ยน — เดิมไม่ได้ตรวจสถานะการพักอยู่แล้ว |
+| รายงานความครอบคลุมมื้ออาหาร (meal coverage) | ตัวหารยังนับเฉพาะคนที่อยู่ในศูนย์ทั้งวัน → log ของคนรอเข้าพักจะไม่ถูกนับเป็นผู้พักที่ได้รับ (อาจเห็นจำนวนแจกจริงมากกว่าผู้พักที่ได้รับ). ไม่แก้ใน CR นี้ |
+| ครัว / meal plan / SOP / ยอดคนในศูนย์ / EXT-005, EXT-007 | ไม่เปลี่ยน — ยังใช้ `IN_SHELTER_STATUSES`; ครัวจึงไม่ได้วางแผนเผื่อคนรอเข้าพัก |
+| In-Hand ของตั๋ว (R9) | ลดตามจำนวน log ที่บันทึกจริงเหมือนเดิม — รวมคนรอเข้าพัก |
+| Schema / VDU / worker | ไม่กระทบ — ไม่มี field ใหม่ ไม่ bump `schema_v` |
+
 ## Migration
 
 N/A — additive optional field, ไม่ bump `schema_v`, ไม่ backfill.
@@ -87,4 +99,5 @@ N/A — additive optional field, ไม่ bump `schema_v`, ไม่ backfill.
 - 2026-11-05 — grill สรุปใน #1154 (D1–D8); owner เลือก track แบบไฟล์ CR
 - 2026-11-05 — proposed
 - 2026-11-08 — approved (kong); รันเลข CR-240, ย้ายไป `03-C-supply/`; เพิ่มแถวใน `_index.md`; แก้ schema.md §2.30 กับ CR-121 FR-DST-02/AC-DST-02.1/หน้าจอ 14; ปรับ AC-DST-02.1, immutable, R6 `household_id`, R8 วิธี retry ตามรีวิว PR #1184
+- 2026-11-27 — แก้ R2: ให้สมาชิกรอเข้าพัก (`kiosk_registered`, `arriving`) รับอาหารได้ + แสดงเหตุผลของสมาชิกที่รับไม่ได้ (feedback หน้ารับข้าว); ทีมเสนอ รอ PO ยืนยัน; เพิ่มตาราง impact
 - 2026-11-11 — เพิ่ม R10 (ร่องรอย QR หมดอายุลงเฉพาะ log ของผู้สแกน ตาม CR-233 A1) ตามรีวิว PR #1208; ยืนยันการตีความ (จดเฉพาะ log ของผู้สแกน) แล้วเมื่อ 2026-11-11; ไม่เปลี่ยนพฤติกรรมโค้ด
