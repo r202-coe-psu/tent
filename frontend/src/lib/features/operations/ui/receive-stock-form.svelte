@@ -406,7 +406,8 @@
 		isDonationDropdownOpen = false;
 	}
 
-	const expiryToday = todayLocalIso();
+	// Refreshed on each preset click, so a form left open past midnight counts from the new day.
+	let expiryToday = $state(todayLocalIso());
 	const activeExpiryPreset = $derived(matchingExpiryPreset(expiryToday, expiry.value));
 
 	/** "27 พ.ค. 70" — the year matters once a preset crosses into next year. */
@@ -416,6 +417,7 @@
 	}
 
 	function setQuickExpiry(preset: ExpiryPreset) {
+		expiryToday = todayLocalIso();
 		setExpiryDate(expiryPresetDate(expiryToday, preset));
 	}
 

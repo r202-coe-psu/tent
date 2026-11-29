@@ -86,7 +86,7 @@ export type ExpiryPreset = {
 	years?: number;
 };
 
-/** Quick expiry shortcuts on the receive form, counted from the receive date. */
+/** Quick expiry shortcuts on the receive form, counted from today (the day staff fill it in). */
 export const EXPIRY_PRESETS: readonly ExpiryPreset[] = [
 	{ id: '7d', label: '7 วัน', days: 7 },
 	{ id: '6m', label: '6 เดือน', months: 6 },
