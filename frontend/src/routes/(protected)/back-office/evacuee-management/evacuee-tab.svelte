@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import Users from '@lucide/svelte/icons/users';
 	import Search from '@lucide/svelte/icons/search';
+	import LogIn from '@lucide/svelte/icons/log-in';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import UserX from '@lucide/svelte/icons/user-x';
 	import {
@@ -556,6 +557,7 @@
 										onclick={() => handleCheckIn(e)}
 										disabled={checkIn.isPending}
 									>
+										<LogIn class="h-3.5 w-3.5" />
 										เช็คอิน
 									</Button>
 								{/if}
@@ -653,6 +655,7 @@
 											onclick={() => handleCheckIn(e)}
 											disabled={checkIn.isPending}
 										>
+											<LogIn class="h-3.5 w-3.5" />
 											เช็คอิน
 										</Button>
 									{/if}
