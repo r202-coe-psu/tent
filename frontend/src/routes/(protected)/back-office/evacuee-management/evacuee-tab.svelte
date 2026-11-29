@@ -593,7 +593,7 @@
 						<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
 						<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
 						<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
-						<Table.Head class="text-center font-semibold text-foreground">จัดการ</Table.Head>
+						<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -636,7 +636,16 @@
 								<StayStatusBadge status={e.current_stay.status} size="sm" />
 							</Table.Cell>
 							<Table.Cell class="text-center">
-								<div class="flex justify-center gap-1.5">
+								<div class="flex justify-start gap-1.5">
+									<Button
+										variant="outline"
+										size="sm"
+										onclick={() =>
+											goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
+									>
+										<Pencil class="h-3.5 w-3.5" />
+										แก้ไข
+									</Button>
 									{#if canCheckInEvacuee(e)}
 										<Button
 											variant="outline"
@@ -647,16 +656,6 @@
 											เช็คอิน
 										</Button>
 									{/if}
-
-									<Button
-										variant="outline"
-										size="sm"
-										onclick={() =>
-											goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
-									>
-										<Pencil class="h-3.5 w-3.5" />
-										แก้ไข
-									</Button>
 								</div>
 							</Table.Cell>
 						</Table.Row>
