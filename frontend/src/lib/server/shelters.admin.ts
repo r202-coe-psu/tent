@@ -29,7 +29,8 @@ import {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 import {
 	buildRegistryDesignDoc,
@@ -61,7 +62,8 @@ export {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 
 export interface ViewResult {
@@ -516,6 +518,20 @@ export async function deployReferralMangoIndexes(db: string): Promise<void> {
 /** Idempotent deploy of the kiosk lookup Mango indexes on a shelter DB. */
 export async function deployKioskLookupMangoIndexes(db: string): Promise<void> {
 	for (const def of KIOSK_LOOKUP_MANGO_INDEXES) {
+		const res = await adminRaw(`/${db}/_index`, 'POST', def);
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+	}
+}
+
+/** Idempotent deploy of the volunteer roster / applicant Mango indexes (#1534, #1605). */
+export async function deployVolunteerMangoIndexes(db: string): Promise<void> {
+	for (const def of VOLUNTEER_MANGO_INDEXES) {
 		const res = await adminRaw(`/${db}/_index`, 'POST', def);
 		if (res.status >= 400) {
 			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
