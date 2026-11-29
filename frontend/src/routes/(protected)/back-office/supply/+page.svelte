@@ -163,7 +163,7 @@
 				aria-current={activeTab === 'movements' ? 'page' : undefined}
 				class={tabClass(activeTab === 'movements')}
 			>
-				ความเคลื่อนไหว
+				ประวัติคลัง
 			</button>
 			{#if canChange}
 				<button

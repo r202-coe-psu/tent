@@ -642,8 +642,8 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expectOnHand(page, WATER, 137);
 		});
 
-		await test.step('ความเคลื่อนไหว — every movement, filters and CSV export', async () => {
-			await stockTabs(page).getByRole('button', { name: 'ความเคลื่อนไหว' }).click();
+		await test.step('ประวัติคลัง — every movement, filters and CSV export', async () => {
+			await stockTabs(page).getByRole('button', { name: 'ประวัติคลัง' }).click();
 			await expect(page).toHaveURL(/tab=movements/);
 			const rows = page.getByRole('row').filter({ hasText: WATER });
 			await expect(rows).toHaveCount(5);
