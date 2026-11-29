@@ -90,7 +90,7 @@ describe('Zod qty schemas', () => {
 		['', 'กรุณาระบุจำนวน'],
 		['  ', 'กรุณาระบุจำนวน'],
 		[0, 'จำนวนต้องมากกว่า 0'],
-		['abc', 'จำนวนไม่ถูกต้อง (ทศนิยมได้ไม่เกิน 4 ตำแหน่ง)']
+		['abc', 'กรุณากรอกจำนวนเป็นตัวเลข']
 	])('explains a rejected form qty %j in Thai', (input, message) => {
 		const r = qtyStrCoercePositiveSchema.safeParse(input);
 		expect(r.success).toBe(false);

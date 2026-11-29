@@ -164,14 +164,16 @@ export const qtyStrCoerceSchema = z
 				ctx.addIssue({ code: 'custom', message: 'กรุณาระบุจำนวน' });
 				return z.NEVER;
 			}
+			// More than 4 decimals is rounded by `persistQty`, not rejected: what fails here is text
+			// that is not a number at all.
 			const out = persistQty(raw);
 			if (!QTY_STR_RE.test(out)) {
-				ctx.addIssue({ code: 'custom', message: 'จำนวนไม่ถูกต้อง (ทศนิยมได้ไม่เกิน 4 ตำแหน่ง)' });
+				ctx.addIssue({ code: 'custom', message: 'กรุณากรอกจำนวนเป็นตัวเลข' });
 				return z.NEVER;
 			}
 			return out;
 		} catch {
-			ctx.addIssue({ code: 'custom', message: 'จำนวนไม่ถูกต้อง (ทศนิยมได้ไม่เกิน 4 ตำแหน่ง)' });
+			ctx.addIssue({ code: 'custom', message: 'กรุณากรอกจำนวนเป็นตัวเลข' });
 			return z.NEVER;
 		}
 	});
