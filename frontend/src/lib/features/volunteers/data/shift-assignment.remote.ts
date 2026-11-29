@@ -12,6 +12,11 @@ import {
 	type ShiftAssignmentInput
 } from '../domain/shift-assignment.schema';
 import {
+	AUTO_CHECK_OUT_ACTOR,
+	AUTO_CHECK_OUT_REASON,
+	isStaleCheckIn
+} from '../domain/stale-check-in';
+import {
 	activeAssignmentCountForShift,
 	jobQuotaUsageFromAssignments
 } from '../domain/shift-roster';
@@ -20,6 +25,9 @@ import type { Job as VolunteerJob } from '../domain/job.schema';
 import { jobRepository } from './job.remote';
 import { volunteerRepository } from './volunteer.remote';
 import type { ShiftAssignmentFilter, ShiftAssignmentRepository } from './volunteer.repository';
+
+/** `_find` page size for the bookmark loop in `findAll`. */
+const FIND_PAGE_SIZE = 200;
 
 /**
  * Remote CouchDB repository for the volunteers feature (`shift_assignment` doc
@@ -116,6 +124,47 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			all = all.filter((a) => a.duty_window.end_ts <= filter.dutyWindowEnd!);
 		}
 		return all;
+	}
+
+	/** Read every page of a `_find` (bookmark paging; a short page is the last one). */
+	private async findAll(selector: Record<string, unknown>): Promise<ShiftAssignment[]> {
+		const out: ShiftAssignment[] = [];
+		let bookmark: string | undefined;
+		for (;;) {
+			const page = await this.repo.findPage<unknown>({
+				selector,
+				limit: FIND_PAGE_SIZE,
+				...(bookmark ? { bookmark } : {})
+			});
+			for (const doc of page.docs) {
+				const normalized = normalizeLegacyShiftAssignment(doc);
+				if (isShiftAssignment(normalized)) out.push(normalized);
+			}
+			if (page.docs.length < FIND_PAGE_SIZE || !page.bookmark) return out;
+			bookmark = page.bookmark;
+		}
+	}
+
+	async closeStaleCheckIns(nowMs: number = Date.now()): Promise<ShiftAssignment[]> {
+		const open = await this.findAll({ type: 'shift_assignment', status: 'checked_in' });
+		const closed: ShiftAssignment[] = [];
+		for (const assignment of open.filter((a) => isStaleCheckIn(a, nowMs))) {
+			try {
+				closed.push(
+					await this.checkOut(
+						assignment._id,
+						AUTO_CHECK_OUT_ACTOR,
+						'manual_override',
+						AUTO_CHECK_OUT_REASON,
+						// The shift's end, not now: the volunteer did not work a day past it.
+						assignment.duty_window.end_ts
+					)
+				);
+			} catch {
+				// Someone checked them out meanwhile (or a 409): the next open retries what is left.
+			}
+		}
+		return closed;
 	}
 
 	async get(id: string): Promise<ShiftAssignment | null> {
@@ -256,7 +305,8 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 		id: string,
 		actor: string,
 		method: CheckInMethod = 'qr',
-		reason?: string | null
+		reason?: string | null,
+		at?: string
 	): Promise<ShiftAssignment> {
 		const latest = await this.repo.get<ShiftAssignment>(id);
 		if (!latest) throw new Error(`ไม่พบตารางเข้าเวร: ${id}`);
@@ -271,7 +321,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			touch({
 				...latest,
 				status: 'completed' as const,
-				check_out_at: new Date().toISOString(),
+				check_out_at: at ?? new Date().toISOString(),
 				check_out_by: actor,
 				check_out_method: method,
 				check_out_reason: method === 'manual_override' ? (reason ?? null) : null
