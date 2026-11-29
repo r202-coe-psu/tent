@@ -337,6 +337,9 @@
 		return `ต้องการปิดใช้งาน "${name}" หรือไม่? หากยังไม่มีประวัติในคลัง ระบบจะลบรายการออกถาวร แต่ถ้ามีการใช้ไปแล้วจะเปลี่ยนเป็นปิดใช้งานแทน`;
 	});
 
+	const VIEW_TAB =
+		'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs';
+
 	const confirmButtonLabel = $derived.by(() => {
 		if (!pendingAction) return 'ยืนยัน';
 		return pendingAction.kind === 'reset' ? 'ยืนยันคืนค่า' : 'ยืนยันปิดใช้งาน';
@@ -346,9 +349,11 @@
 <div class="space-y-4 pb-20 md:pb-0">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 		<Tabs.Root bind:value={view}>
-			<Tabs.List class="h-11 w-full sm:w-auto">
-				<Tabs.Trigger value="items" class="min-h-9 px-4">รายการสินค้า</Tabs.Trigger>
-				<Tabs.Trigger value="categories" class="min-h-9 px-4">หมวดสินค้า</Tabs.Trigger>
+			<Tabs.List
+				class="h-11 w-full gap-1 border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto"
+			>
+				<Tabs.Trigger value="items" class={VIEW_TAB}>รายการสินค้า</Tabs.Trigger>
+				<Tabs.Trigger value="categories" class={VIEW_TAB}>หมวดสินค้า</Tabs.Trigger>
 			</Tabs.List>
 		</Tabs.Root>
 		{#if canWrite && view === 'items'}
