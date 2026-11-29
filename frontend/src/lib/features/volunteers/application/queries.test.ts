@@ -51,6 +51,8 @@ vi.mock('../data/shift-assignment.remote', () => ({
 
 const volunteerRepo = {
 	list: vi.fn(),
+	activeIdentityFlags: vi.fn(),
+	getMany: vi.fn(),
 	get: vi.fn(),
 	getByTrackingToken: vi.fn(),
 	listByPhoneHash: vi.fn(),
@@ -190,7 +192,7 @@ describe('useHubMetrics', () => {
 		const volunteers = [{ status: 'active', identity_verified: true }];
 		const applications = [{ status: 'pending_review' }];
 		const assignments = [{ volunteer_id: 'volunteer:1', date: '2026-08-26', status: 'checked_in' }];
-		volunteerRepo.list.mockResolvedValue(volunteers);
+		volunteerRepo.activeIdentityFlags.mockResolvedValue(volunteers);
 		jobApplicationRepo.list.mockResolvedValue(applications);
 		shiftAssignmentRepo.list.mockResolvedValue(assignments);
 		vi.useFakeTimers();
@@ -200,6 +202,9 @@ describe('useHubMetrics', () => {
 		await result.queryFn();
 
 		expect(shiftAssignmentRepo.list).toHaveBeenCalledWith({ date: '2026-08-26' });
+		// Only what the counters read (#1605), never every volunteer or application.
+		expect(volunteerRepo.list).not.toHaveBeenCalled();
+		expect(jobApplicationRepo.list).toHaveBeenCalledWith({ status: 'pending_review' });
 		expect(computeHubMetrics).toHaveBeenCalledWith({
 			volunteers,
 			assignments,
@@ -209,7 +214,7 @@ describe('useHubMetrics', () => {
 	});
 
 	it('resolves "today" in Asia/Bangkok, not UTC (D1)', async () => {
-		volunteerRepo.list.mockResolvedValue([]);
+		volunteerRepo.activeIdentityFlags.mockResolvedValue([]);
 		jobApplicationRepo.list.mockResolvedValue([]);
 		shiftAssignmentRepo.list.mockResolvedValue([]);
 		vi.useFakeTimers();

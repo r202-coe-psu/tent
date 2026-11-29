@@ -119,6 +119,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 	}
 
 	async list(filter?: ShiftAssignmentFilter): Promise<ShiftAssignment[]> {
+		if (filter?.jobIds?.length === 0 || filter?.dates?.length === 0) return [];
 		const selector = shiftAssignmentSelector(filter);
 		// No filter: the whole history is what the caller asked for (#1605 moves those callers).
 		if (!selector) {
@@ -472,5 +473,7 @@ export function shiftAssignmentSelector(
 	if (filter?.status) selector.status = filter.status;
 	if (filter?.dutyWindowStart) selector['duty_window.start_ts'] = { $gte: filter.dutyWindowStart };
 	if (filter?.dutyWindowEnd) selector['duty_window.end_ts'] = { $lte: filter.dutyWindowEnd };
+	if (filter?.jobIds) selector.job_id = { $in: [...new Set(filter.jobIds)] };
+	if (filter?.dates) selector.date = { $in: [...new Set(filter.dates)] };
 	return Object.keys(selector).length === 0 ? null : { type: 'shift_assignment', ...selector };
 }

@@ -11,7 +11,9 @@ export const FIND_ALL_PAGE_SIZE = 200;
 export async function findAllDocs<T>(
 	repo: Pick<Repository, 'findPage'>,
 	selector: Record<string, unknown>,
-	accept: (doc: unknown) => T | null
+	accept: (doc: unknown) => T | null,
+	/** Project these fields only (CouchDB `fields`), for reads that need a few of them. */
+	fields?: readonly string[]
 ): Promise<T[]> {
 	const out: T[] = [];
 	let bookmark: string | undefined;
@@ -19,6 +21,7 @@ export async function findAllDocs<T>(
 		const page = await repo.findPage<unknown>({
 			selector,
 			limit: FIND_ALL_PAGE_SIZE,
+			...(fields ? { fields: [...fields] } : {}),
 			...(bookmark ? { bookmark } : {})
 		});
 		for (const doc of page.docs) {

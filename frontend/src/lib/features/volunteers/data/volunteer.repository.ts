@@ -133,6 +133,13 @@ export type VolunteerFilter = {
 export interface VolunteerRepository {
 	list(filter?: VolunteerFilter): Promise<Volunteer[]>;
 	get(id: string): Promise<Volunteer | null>;
+	/**
+	 * `identity_verified` of every active volunteer, projected in CouchDB — all the hub counters
+	 * need (#1605), instead of every full profile.
+	 */
+	activeIdentityFlags(): Promise<Pick<Volunteer, 'status' | 'identity_verified'>[]>;
+	/** Full documents of the given ids, read by `_id` (missing ids are omitted). */
+	getMany(ids: readonly string[]): Promise<Volunteer[]>;
 	getByTrackingToken(token: string): Promise<Volunteer | null>;
 	listByPhoneHash(phoneHash: string): Promise<Volunteer[]>;
 	/**
@@ -249,6 +256,8 @@ export interface JobRepository {
 
 export type JobApplicationFilter = {
 	jobId?: string;
+	/** Any of these jobs (`job_id $in`). An empty list matches nothing. */
+	jobIds?: readonly string[];
 	status?: JobApplicationStatus;
 	volunteerId?: string;
 };
@@ -323,6 +332,10 @@ export type ShiftAssignmentFilter = {
 	 */
 	dutyWindowStart?: string;
 	dutyWindowEnd?: string;
+	/** Any of these jobs (`job_id $in`). An empty list matches nothing. */
+	jobIds?: readonly string[];
+	/** Any of these calendar dates (`date $in`). An empty list matches nothing. */
+	dates?: readonly string[];
 };
 
 export interface ShiftAssignmentRepository {

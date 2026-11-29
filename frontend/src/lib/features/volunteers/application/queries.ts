@@ -129,6 +129,9 @@ export const volunteerKeys = {
 	/** Nested under `volunteersAll(shelterCode)` so volunteer mutations also refresh looked-up names. */
 	volunteerNames: (ids: readonly string[], shelterCode?: string) =>
 		[...volunteerKeys.volunteersAll(shelterCode), 'names', ids] as const,
+	/** Nested under `volunteersAll()` so volunteer mutations refetch the rows on screen. */
+	volunteersByIds: (ids: readonly string[]) =>
+		[...volunteerKeys.volunteersAll(), 'by-ids', ids] as const,
 	volunteersDetails: () => [...volunteerKeys.volunteersAll(), 'detail'] as const,
 	volunteerDetail: (id: string) => [...volunteerKeys.volunteersDetails(), id] as const,
 
@@ -161,10 +164,12 @@ export const useHubMetrics = () =>
 		queryKey: volunteerKeys.hubMetrics(),
 		queryFn: async () => {
 			const today = todayDateString();
+			// Only what the counters read (#1605): active volunteers' identity flag, today's
+			// assignments and the applications awaiting review — not every document of each type.
 			const [volunteers, assignments, applications] = await Promise.all([
-				volunteerRepository().list(),
+				volunteerRepository().activeIdentityFlags(),
 				shiftAssignmentRepository().list({ date: today }),
-				jobApplicationRepository().list()
+				jobApplicationRepository().list({ status: 'pending_review' })
 			]);
 			return computeHubMetrics({ volunteers, assignments, applications, today });
 		}
@@ -222,6 +227,21 @@ export const useJobApplications = (filter?: JobApplicationFilter) =>
 		queryKey: volunteerKeys.jobApplicationsList(filter),
 		queryFn: () => jobApplicationRepository().list(filter)
 	}));
+
+/** Applications matching a live filter, read in CouchDB (#1605). See `useShiftAssignmentsWhere`. */
+export const useJobApplicationsWhere = (
+	filter: () => JobApplicationFilter,
+	enabled: () => boolean = () => true
+) =>
+	createQuery(() => {
+		const current = filter();
+		return {
+			queryKey: volunteerKeys.jobApplicationsList(current),
+			queryFn: () => jobApplicationRepository().list(current),
+			enabled: enabled(),
+			placeholderData: keepPreviousData
+		};
+	});
 
 export const useJobApplicationByToken = (
 	token: () => string,
@@ -333,11 +353,34 @@ export const useVolunteerPageAssignments = (
 		enabled: !!jobId() && volunteerIds().length > 0
 	}));
 
-export const useShiftAssignments = (filter?: ShiftAssignmentFilter) =>
+export const useShiftAssignments = (
+	filter?: ShiftAssignmentFilter,
+	enabled: () => boolean = () => true
+) =>
 	createQuery(() => ({
 		queryKey: volunteerKeys.shiftAssignmentsList(filter),
-		queryFn: () => shiftAssignmentRepository().list(filter)
+		queryFn: () => shiftAssignmentRepository().list(filter),
+		enabled: enabled()
 	}));
+
+/**
+ * Assignments matching a live filter, read in CouchDB (#1605). `filter` is a getter, so a filter
+ * built from the jobs or shift on screen re-keys when they change; the previous rows stay visible
+ * while the new ones load. Use it instead of the unfiltered `useShiftAssignments()`.
+ */
+export const useShiftAssignmentsWhere = (
+	filter: () => ShiftAssignmentFilter,
+	enabled: () => boolean = () => true
+) =>
+	createQuery(() => {
+		const current = filter();
+		return {
+			queryKey: volunteerKeys.shiftAssignmentsList(current),
+			queryFn: () => shiftAssignmentRepository().list(current),
+			enabled: enabled(),
+			placeholderData: keepPreviousData
+		};
+	});
 
 /**
  * Roster & attendance for one calendar date — defaults to "today" in
@@ -383,6 +426,22 @@ export const useVolunteerNames = (ids: () => string[], shelterCode: () => string
 		return {
 			queryKey: volunteerKeys.volunteerNames(wanted, code),
 			queryFn: () => getVolunteerNamesByIds(wanted, code),
+			enabled: wanted.length > 0,
+			placeholderData: keepPreviousData
+		};
+	});
+
+/**
+ * Full documents of the given volunteers, read by `_id` — for tabs that show only the people on
+ * their rows instead of the whole roster (#1605). Disabled for an empty list; the previous rows
+ * stay visible while a changed id list loads.
+ */
+export const useVolunteersByIds = (ids: () => readonly string[]) =>
+	createQuery(() => {
+		const wanted = [...new Set(ids())].sort();
+		return {
+			queryKey: volunteerKeys.volunteersByIds(wanted),
+			queryFn: () => volunteerRepository().getMany(wanted),
 			enabled: wanted.length > 0,
 			placeholderData: keepPreviousData
 		};

@@ -581,6 +581,25 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		expect(await assignments.list({ dutyWindowEnd: '2026-08-27T15:59:59.999Z' })).toEqual([]);
 	});
 
+	it('list() reads a set of jobs or dates with $in, and an empty set reads nothing', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+		const findPage = vi.spyOn(memoryRepo, 'findPage');
+
+		expect(await assignments.list({ jobIds: [job._id, 'job:other'] })).toHaveLength(1);
+		expect(await assignments.list({ dates: ['2026-08-26', '2026-08-27'] })).toHaveLength(1);
+		expect(await assignments.list({ dates: ['2026-08-26'] })).toEqual([]);
+		expect(findPage.mock.calls[0][0].selector).toEqual({
+			type: 'shift_assignment',
+			job_id: { $in: [job._id, 'job:other'] }
+		});
+
+		findPage.mockClear();
+		expect(await assignments.list({ jobIds: [] })).toEqual([]);
+		expect(await assignments.list({ dates: [] })).toEqual([]);
+		expect(findPage).not.toHaveBeenCalled();
+	});
+
 	it('closeStaleCheckIns() checks out only check-ins left open a day past the shift end', async () => {
 		const { jobs, volunteers, assignments, job, volunteer } = await setup();
 		const otherJob = await jobs.create({ ...jobInput, title: 'งานกะล่าสุด' }, ctx);

@@ -125,8 +125,10 @@ export class JobApplicationRemoteRepository implements JobApplicationRepository 
 	}
 
 	async list(filter?: JobApplicationFilter): Promise<JobApplication[]> {
+		if (filter?.jobIds?.length === 0) return [];
 		const selector: Record<string, unknown> = {};
 		if (filter?.jobId) selector.job_id = filter.jobId;
+		if (filter?.jobIds) selector.job_id = { $in: [...new Set(filter.jobIds)] };
 		if (filter?.status) selector.status = filter.status;
 		if (filter?.volunteerId) selector.volunteer_id = filter.volunteerId;
 		if (Object.keys(selector).length === 0) {

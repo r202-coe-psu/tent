@@ -40,6 +40,9 @@ function mintTrackingToken(): string {
  * Writes go to the active shelter DB (`getShelterDb()`) via cookie-authenticated
  * HTTP — mirrors `people.remote.ts` / `operations.remote.ts`.
  */
+/** Ids per `_find` in `getMany` (bounded so one request stays small). */
+const GET_MANY_CHUNK = 200;
+
 export class VolunteerRemoteRepository implements VolunteerRepository {
 	private readonly repo: Repository;
 
@@ -54,6 +57,36 @@ export class VolunteerRemoteRepository implements VolunteerRepository {
 	 */
 	private save(doc: Volunteer): Promise<Volunteer> {
 		return this.repo.put(volunteerSchema.parse(doc) as Volunteer);
+	}
+
+	async activeIdentityFlags(): Promise<Pick<Volunteer, 'status' | 'identity_verified'>[]> {
+		return findAllDocs(
+			this.repo,
+			{ type: 'volunteer', status: 'active' },
+			(doc) => {
+				if (!doc || typeof doc !== 'object') return null;
+				const d = doc as { status?: unknown; identity_verified?: unknown };
+				return d.status === 'active'
+					? { status: 'active' as const, identity_verified: d.identity_verified === true }
+					: null;
+			},
+			['status', 'identity_verified']
+		);
+	}
+
+	async getMany(ids: readonly string[]): Promise<Volunteer[]> {
+		const wanted = [...new Set(ids)].filter((id) => id.startsWith('volunteer:')).sort();
+		const out: Volunteer[] = [];
+		for (let i = 0; i < wanted.length; i += GET_MANY_CHUNK) {
+			const chunk = wanted.slice(i, i + GET_MANY_CHUNK);
+			// `$gte`/`$lte` bound the `_all_docs` range; `$in` alone would scan from the start.
+			const docs = await this.repo.find<unknown>({
+				selector: { _id: { $gte: chunk[0], $lte: chunk.at(-1), $in: chunk } },
+				limit: chunk.length
+			});
+			for (const doc of docs) if (isVolunteer(doc)) out.push(doc);
+		}
+		return out;
 	}
 
 	async list(filter?: VolunteerFilter): Promise<Volunteer[]> {
