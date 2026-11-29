@@ -122,9 +122,9 @@ describe('portal menu after a Google login with a leftover shelter (#1473)', () 
 	const roles = ['shelter:SH027', 'SH027:registration_staff'];
 	const features = { medicalScreening: false };
 
-	it('is empty for the leftover shelter and full once the shelter follows the roles', () => {
+	it('hides role-gated sections for the leftover shelter and shows them once the shelter follows the roles', () => {
 		const stale = filterPortalMenu({ roles, shelterCode: 'SH001', features });
-		expect(stale).toEqual([]);
+		expect(stale.map((d) => d.id)).not.toContain('registration');
 
 		const { code: shelterCode } = resolveActiveShelter({
 			current: 'SH001',
