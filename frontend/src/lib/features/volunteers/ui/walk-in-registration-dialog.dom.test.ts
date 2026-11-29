@@ -90,7 +90,7 @@ vi.mock('../application/queries', () => ({
 	useCheckIn: () => ({ mutateAsync: vi.fn(), isPending: false }),
 	useSkillOptions: () => ({ options: [] }),
 	useJobs: () => ({ data: [] }),
-	useShiftAssignments: () => ({ data: [] }),
+	useShiftAssignmentsWhere: () => ({ data: [] }),
 	todayDateString: () => '2026-11-02',
 	fetchVolunteer: (_qc: unknown, id: string) => mocks.fetchVolunteer(id)
 }));

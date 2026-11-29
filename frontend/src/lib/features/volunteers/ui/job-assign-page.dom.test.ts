@@ -84,7 +84,7 @@ vi.mock('../application/queries', () => ({
 		},
 		isLoading: false
 	}),
-	useShiftAssignments: () => ({
+	useShiftAssignmentsWhere: () => ({
 		get data() {
 			return mocks.assignments;
 		},

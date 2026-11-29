@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	assignmentDatesForShifts,
 	buildAssignRoster,
 	countAssignable,
 	filterAssignRoster,
@@ -384,5 +385,17 @@ describe('shiftKindFor', () => {
 	it('falls back to custom for any other span', () => {
 		expect(shiftKindFor(HEAVY)).toBe('custom');
 		expect(shiftKindFor(shift({ start_time: '08:00', end_time: '17:00' }))).toBe('custom');
+	});
+});
+
+describe('assignmentDatesForShifts (#1605)', () => {
+	it('covers each shift day, its end day and the day before, once each', () => {
+		expect(
+			assignmentDatesForShifts([
+				{ date: '2026-03-01', end_date: '2026-03-01' },
+				{ date: '2026-03-01', end_date: '2026-03-02' }
+			])
+		).toEqual(['2026-02-28', '2026-03-01', '2026-03-02']);
+		expect(assignmentDatesForShifts([])).toEqual([]);
 	});
 });

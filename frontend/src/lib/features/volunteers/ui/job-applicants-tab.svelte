@@ -53,14 +53,13 @@
 		useSkillOptions,
 		useStaffAssignmentPage,
 		useVolunteerPageAssignments,
-		useVolunteers
+		useVolunteersByIds
 	} from '../application/queries';
 	import { createMinuteClock } from './minute-clock.svelte';
 
 	let { job }: { job: Job } = $props();
 
 	const summaryQuery = useApplicantSummary(() => job._id);
-	const volunteersQuery = useVolunteers();
 	const skillCatalog = useSkillOptions();
 
 	// Each applicant's system account and role here, with the same give / edit / revoke button as
@@ -77,12 +76,10 @@
 	);
 	const accounts = $derived(canReadAccounts ? accountsQuery.data : undefined);
 
-	const loading = $derived(summaryQuery.isPending || volunteersQuery.isPending);
 	// #885 — "รอยืนยันการเข้างาน" turns on as time passes, so the clock ticks every minute;
 	// `today` rides the same clock so it rolls over at Bangkok midnight with the page open.
 	const { now } = createMinuteClock();
 	const today = $derived(todayDateString(now));
-	const volunteerById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 	// People are counted once however many shifts they applied for or were assigned to; the
 	// other tiles count shifts (#716).
 	const counts = $derived(
@@ -235,6 +232,12 @@
 		() => pageVolunteerIds
 	);
 	const assignments = $derived(assignmentsQuery.data ?? []);
+	// Only the people on the rows on screen (#1605), not the shelter's whole roster.
+	const volunteersQuery = useVolunteersByIds(() => pageVolunteerIds);
+	const volunteerById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
+	const loading = $derived(
+		summaryQuery.isPending || (pageVolunteerIds.length > 0 && volunteersQuery.isPending)
+	);
 
 	const view = $derived(
 		filterApplicantBoard(

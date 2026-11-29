@@ -61,6 +61,7 @@
 	} from '../domain/bulk-assign';
 	import type { JobShift } from '../domain/job.schema';
 	import {
+		assignmentDatesForShifts,
 		buildAssignRoster,
 		countAssignable,
 		filterAssignRoster,
@@ -74,7 +75,7 @@
 		useAssignVolunteers,
 		useJob,
 		useJobs,
-		useShiftAssignments,
+		useShiftAssignmentsWhere,
 		useSkillOptions,
 		useVolunteers
 	} from '../application/queries';
@@ -92,18 +93,26 @@
 	const assignMutation = useAssignVolunteers(queryClient);
 
 	/**
-	 * The lists are fetched unfiltered on purpose. `useVolunteers(filter)` & co.
-	 * capture their filter once at setup, so a filter derived from the selected
-	 * shift would freeze to whichever shift rendered first. Narrowing happens
-	 * below, against the live selection.
+	 * Volunteers are fetched unfiltered on purpose: every active volunteer is a
+	 * candidate. Narrowing to the selected shift happens below.
 	 */
 	const jobQuery = useJob(() => jobId);
 	const skillCatalog = useSkillOptions();
 	const volunteersQuery = useVolunteers();
-	const assignmentsQuery = useShiftAssignments();
 	const jobsQuery = useJobs();
 
 	const job = $derived(jobQuery.data ?? null);
+
+	/**
+	 * Every assignment dated on one of this job's shift days (#1605): the job's own seats plus
+	 * any other job's shift that can overlap them — the same days, the end day of a shift crossing
+	 * midnight, and the day before (another job's overnight shift is filed under its start day).
+	 */
+	const assignmentDates = $derived(assignmentDatesForShifts(job?.shifts ?? []));
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ dates: assignmentDates }),
+		() => job !== null
+	);
 	const shelterQuery = useShelter(() => job?.shelter_code ?? '');
 	const shelterLabel = $derived(shelterQuery.data?.name ?? job?.shelter_code ?? '—');
 

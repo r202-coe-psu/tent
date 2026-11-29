@@ -57,7 +57,7 @@
 		todayDateString,
 		useTodayAttendance,
 		useShiftAssignments,
-		useVolunteers,
+		useVolunteersByIds,
 		useJobs,
 		useShelterVolunteerAccounts
 	} from '../application/queries';
@@ -91,9 +91,26 @@
 
 	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance(() => dateFilter);
-	const allAssignmentsQuery = useShiftAssignments();
-	const volunteersQuery = useVolunteers();
 	const jobsQuery = useJobs();
+
+	let auditDialogOpen = $state(false);
+	let auditPresetVolunteerId = $state<string | null>(null);
+	/**
+	 * The audit trail spans every assignment the shelter has, so it is read only while its
+	 * dialog is open (#1605), not on every visit to the roster.
+	 */
+	const allAssignmentsQuery = useShiftAssignments(undefined, () => auditDialogOpen);
+
+	/** Only the volunteers on this day's rows (plus the audit trail's, while it is open). */
+	const volunteerIds = $derived(
+		[
+			...new Set([
+				...(attendanceQuery.data ?? []).map((a) => a.volunteer_id),
+				...(auditDialogOpen ? (allAssignmentsQuery.data ?? []) : []).map((a) => a.volunteer_id)
+			])
+		].sort()
+	);
+	const volunteersQuery = useVolunteersByIds(() => volunteerIds);
 
 	const volunteersById = $derived.by(() => {
 		const map = new Map(volunteersQuery.data?.map((v) => [v._id, v]) ?? []);
@@ -168,10 +185,10 @@
 	const safePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
 	const paginatedRows = $derived(rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE));
 
-	const isLoading = $derived(attendanceQuery.isPending || volunteersQuery.isPending);
+	const isLoading = $derived(
+		attendanceQuery.isPending || (volunteerIds.length > 0 && volunteersQuery.isPending)
+	);
 
-	let auditDialogOpen = $state(false);
-	let auditPresetVolunteerId = $state<string | null>(null);
 	function openAudit(volunteerId: string | null = null) {
 		auditPresetVolunteerId = volunteerId;
 		auditDialogOpen = true;
@@ -219,7 +236,7 @@
 			</Button>
 			<Button variant="outline" class="gap-1.5" onclick={() => openAudit(null)}>
 				<History class="h-4 w-4" />
-				ประวัติ Audit Trail ({auditEventCount})
+				ประวัติ Audit Trail{allAssignmentsQuery.data ? ` (${auditEventCount})` : ''}
 			</Button>
 		</div>
 	</div>
@@ -317,4 +334,7 @@
 	assignments={allAssignmentsQuery.data ?? []}
 	{volunteersById}
 	initialVolunteerId={auditPresetVolunteerId}
+	loading={allAssignmentsQuery.isPending ||
+		(volunteerIds.length > 0 && volunteersQuery.isPending) ||
+		volunteersQuery.isPlaceholderData}
 />

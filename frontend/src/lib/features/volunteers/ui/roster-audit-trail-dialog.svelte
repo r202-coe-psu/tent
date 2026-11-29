@@ -48,9 +48,12 @@
 		open = $bindable(false),
 		assignments,
 		volunteersById,
-		initialVolunteerId = null
+		initialVolunteerId = null,
+		loading = false
 	}: {
 		open?: boolean;
+		/** The assignments are still being read (the roster loads them only when this opens). */
+		loading?: boolean;
 		assignments: readonly ShiftAssignment[];
 		volunteersById: ReadonlyMap<string, Volunteer>;
 		initialVolunteerId?: string | null;
@@ -206,7 +209,9 @@
 		</div>
 
 		<div class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
-			{#if filteredEvents.length === 0}
+			{#if loading}
+				<p class="py-10 text-center text-sm text-muted-foreground">กำลังโหลดประวัติ…</p>
+			{:else if filteredEvents.length === 0}
 				<p class="py-10 text-center text-sm text-muted-foreground">
 					ไม่มีประวัติการเช็คอิน/เช็คเอาต์
 				</p>

@@ -112,16 +112,24 @@
 			{/each}
 		</Tabs.List>
 
+		<!-- Only the open tab is mounted (#1605): each tab reads its own lists, so a hidden tab
+		     must not load the shelter's whole roster on every visit. -->
 		<Tabs.Content value="jobs" class="pt-4">
-			<JobBoardTab />
+			{#if activeTab === 'jobs'}
+				<JobBoardTab />
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="roster" class="pt-4">
-			<RosterAttendanceTab />
+			{#if activeTab === 'roster'}
+				<RosterAttendanceTab />
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="people" class="pt-4">
-			<PeopleTab />
+			{#if activeTab === 'people'}
+				<PeopleTab />
+			{/if}
 		</Tabs.Content>
 	</Tabs.Root>
 </div>

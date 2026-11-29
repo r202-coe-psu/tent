@@ -42,7 +42,7 @@
 		useJobShiftAssignments,
 		useUnassignVolunteer,
 		useUpdateJob,
-		useVolunteers
+		useVolunteersByIds
 	} from '../application/queries';
 
 	let { job }: { job: Job } = $props();
@@ -51,9 +51,6 @@
 	const updateMutation = useUpdateJob(queryClient);
 	const unassignMutation = useUnassignVolunteer(queryClient);
 	const saving = $derived(updateMutation.isPending);
-
-	const volunteersQuery = useVolunteers();
-	const volunteersById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 
 	/** New shifts being built as cards; written to the job only on "บันทึก". */
 	let draftShifts = $state<JobShift[]>([]);
@@ -100,6 +97,9 @@
 		() => pagedShifts.map((s) => s.id)
 	);
 	const pageAssignments = $derived(pageAssignmentsQuery.data ?? []);
+	// Only the people assigned to the shifts on this page (#1605).
+	const volunteersQuery = useVolunteersByIds(() => pageAssignments.map((a) => a.volunteer_id));
+	const volunteersById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 	const rows = $derived(
 		pagedShifts.map((shift, i) => ({
 			shift,
