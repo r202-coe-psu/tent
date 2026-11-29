@@ -140,6 +140,40 @@ describe('Food Sphere Table Domain Logic', () => {
 	});
 
 	describe('buildFoodSphereTable', () => {
+		it('ignores mappings from an inactive group when checking duplicates', () => {
+			const original = DEFAULT_REQUIREMENT_GROUPS[0];
+			const inactive = {
+				...original,
+				_id: 'requirement_group:inactive',
+				status: 'inactive' as const
+			};
+			expect(() =>
+				buildFoodSphereTable({
+					itemMasters: [],
+					balance: new Map(),
+					requirementGroups: [original, inactive],
+					standards: [],
+					policies: [],
+					headcounts: {}
+				})
+			).not.toThrow();
+		});
+
+		it('rejects duplicate item mappings before calculating stock', () => {
+			const original = DEFAULT_REQUIREMENT_GROUPS[0];
+			const duplicate = { ...original, _id: 'requirement_group:duplicate', name: 'ซ้ำ' };
+			expect(() =>
+				buildFoodSphereTable({
+					itemMasters: [],
+					balance: new Map(),
+					requirementGroups: [original, duplicate],
+					standards: [],
+					policies: [],
+					headcounts: {}
+				})
+			).toThrow(/ซ้ำในกลุ่ม/);
+		});
+
 		it('builds grouped items and computes demand and DoC correctly', () => {
 			// Headcount: 10 people
 			// FOOD_ENERGY baseline for ALL = 2100 kcal -> totalGroupDemand = 21000 kcal

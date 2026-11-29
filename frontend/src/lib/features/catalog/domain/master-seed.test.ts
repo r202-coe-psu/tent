@@ -518,30 +518,8 @@ describe('food sphere seed parameters', () => {
 
 		const writtenDocs = couch.putDoc.mock.calls.map(([, doc]) => doc as Record<string, unknown>);
 
-		// Verify FOOD_PROTEIN maps each non-halal protein item once and preserves _rev.
-		const proteinGroup = writtenDocs.find((d) => d._id === 'requirement_group:FOOD_PROTEIN');
-		expect(proteinGroup).toBeDefined();
-		expect(proteinGroup?._rev).toBe('5-rev-existing-protein');
-		expect(proteinGroup?.item_maps).toEqual([
-			{
-				item_id: 'item_master:01HXYZ1234567890ABCDEFGH04',
-				base_uom: 'g',
-				conversion_factor: '1',
-				share_percent: '25'
-			},
-			{
-				item_id: 'item_master:01HXYZ1234567890ABCDEFGH05',
-				base_uom: 'g',
-				conversion_factor: '1',
-				share_percent: '25'
-			},
-			{
-				item_id: 'item_master:01HXYZ1234567890ABCDEFGH03',
-				base_uom: 'can',
-				conversion_factor: '17',
-				share_percent: '50'
-			}
-		]);
+		// Legacy groups remain untouched for the one-time migration; seed must not overwrite them.
+		expect(writtenDocs.some((doc) => doc.type === 'requirement_group')).toBe(false);
 
 		// Verify standard and policy preserved _rev
 		const proteinStandard = writtenDocs.find(
@@ -554,21 +532,47 @@ describe('food sphere seed parameters', () => {
 		);
 		expect(energyPolicy?._rev).toBe('1-rev-existing-policy');
 
-		// New documents without prior existence should not have _rev
-		const halalProtein = writtenDocs.find((d) => d._id === 'requirement_group:FOOD_PROTEIN_HALAL');
-		expect(halalProtein?._rev).toBeUndefined();
-		expect(halalProtein?.item_maps).toContainEqual({
-			item_id: 'item_master:01HXYZ1234567890ABCDEFGH02',
-			base_uom: 'egg',
-			conversion_factor: '6.3',
-			share_percent: '30'
-		});
+		expect(couch.ensureDb).not.toHaveBeenCalledWith('central_ops');
+	});
 
-		const mappedIds = writtenDocs
-			.filter((doc) => doc.type === 'requirement_group')
-			.flatMap((doc) =>
-				((doc.item_maps as Array<{ item_id: string }> | undefined) ?? []).map((m) => m.item_id)
-			);
-		expect(new Set(mappedIds).size).toBe(mappedIds.length);
+	it('seeds baseline groups to central_ops when no legacy catalog groups need migration', async () => {
+		couch.request.mockImplementation(async (_method: string, path: string) => {
+			if (path === '/_all_dbs') return { status: 200, data: ['catalog', 'central_ops'] };
+			if (path === '/catalog/_all_docs?include_docs=true') {
+				return { status: 200, data: { rows: [] } };
+			}
+			return { status: 404, data: { error: 'not_found' } };
+		});
+		couch.putDoc.mockResolvedValue({ ok: true });
+
+		await seedCatalogFoodSphereParameters();
+
+		const configCall = couch.putDoc.mock.calls.find(([db]) => db === 'central_ops');
+		expect(configCall).toBeDefined();
+		expect(configCall?.[1]).toMatchObject({
+			_id: 'requirement_group_configuration:central',
+			type: 'requirement_group_configuration',
+			schema_v: 1,
+			baseline: expect.arrayContaining([
+				expect.objectContaining({ _id: 'requirement_group:FOOD_PROTEIN' })
+			]),
+			overrides: {}
+		});
+		expect(
+			couch.putDoc.mock.calls.some(
+				([, doc]) => (doc as { type?: string }).type === 'requirement_group'
+			)
+		).toBe(false);
+	});
+
+	it('does not seed central configuration when shelter databases may contain legacy overrides', async () => {
+		couch.request.mockImplementation(async (_method: string, path: string) => {
+			if (path === '/catalog/_all_docs?include_docs=true')
+				return { status: 200, data: { rows: [] } };
+			if (path === '/_all_dbs') return { status: 200, data: ['catalog', 'shelter_sh001'] };
+			return { status: 404, data: {} };
+		});
+		await expect(seedCatalogFoodSphereParameters()).rejects.toThrow('migrate requirement groups');
+		expect(couch.putDoc.mock.calls.some(([db]) => db === 'central_ops')).toBe(false);
 	});
 });

@@ -29,6 +29,7 @@
 		requirementGroups = [],
 		isEdit = false,
 		shelterCode = '',
+		centralAvailable = true,
 		onsuccess,
 		oncancel
 	}: {
@@ -36,6 +37,7 @@
 		requirementGroups?: RequirementGroup[];
 		isEdit?: boolean;
 		shelterCode?: string;
+		centralAvailable?: boolean;
 		onsuccess?: () => void;
 		oncancel?: () => void;
 	} = $props();
@@ -61,6 +63,7 @@
 	};
 	let formItemMaps = $state<FormItemMap[]>([]);
 	let formErrors = $state<Record<string, string>>({});
+	let expectedGroup: RequirementGroup | null = null;
 
 	const itemMasters = $derived(itemMastersQuery.data ?? []);
 	const itemOptions = $derived.by(() => {
@@ -110,6 +113,7 @@
 	const showShareWarning = $derived(formItemMaps.length > 0 && isShareSumOff(validShares));
 
 	$effect(() => {
+		expectedGroup = group ? JSON.parse(JSON.stringify(group)) : null;
 		if (group) {
 			formGroupId = group._id.replace(/^requirement_group:/, '');
 			formName = group.name;
@@ -237,6 +241,7 @@
 			await saveMutation.mutateAsync({
 				id: fullId,
 				input: parsedInput.data,
+				expectedGroup,
 				shelterCode: computedSource === 'SHELTER_OVERRIDE' ? shelterCode : undefined
 			});
 			toast.success(
@@ -544,7 +549,7 @@
 		</Button>
 		<Button
 			type="submit"
-			disabled={saveMutation.isPending}
+			disabled={!centralAvailable || saveMutation.isPending}
 			class="flex items-center gap-1.5 rounded-xl bg-[#002f6c] px-7 py-6 text-sm font-bold text-white shadow-md shadow-[#002f6c]/10 hover:bg-[#00204d] dark:shadow-none"
 		>
 			{#if saveMutation.isPending}

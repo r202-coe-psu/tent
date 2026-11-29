@@ -108,6 +108,7 @@
 			reqGroupsQuery.isLoading ||
 			policiesQuery.isLoading
 	);
+	const centralAvailable = $derived(reqGroupsQuery.isSuccess && !reqGroupsQuery.isError);
 
 	// ─── Filters & Search State ───────────────────────────────────────────────
 	let searchQuery = $state('');
@@ -452,6 +453,18 @@
 			</Button>
 		</div>
 	</div>
+	{#if reqGroupsQuery.isError}
+		<p
+			class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+			role="status"
+		>
+			{#if reqGroupsQuery.data}
+				ระบบกลางยังไม่พร้อม กำลังใช้ข้อมูลกลุ่มที่โหลดไว้ก่อนหน้า การแก้ไขกลุ่มถูกระงับชั่วคราว
+			{:else}
+				อ่านข้อมูลกลุ่มจากระบบกลางไม่ได้ การแก้ไขกลุ่มถูกระงับชั่วคราว
+			{/if}
+		</p>
+	{/if}
 
 	{#if !tableData.error}
 		<!-- Summary cards: same look as the stock page's attention cards -->
@@ -663,6 +676,7 @@
 								<Button
 									variant="outline"
 									size="sm"
+									disabled={!centralAvailable}
 									onclick={() => openGroupEditor(group.id)}
 									aria-label={`แก้ไขกลุ่ม ${group.name}`}
 									class="mr-3 min-h-11 shrink-0 gap-1 rounded-lg border-slate-300 text-sm font-semibold sm:mr-5"

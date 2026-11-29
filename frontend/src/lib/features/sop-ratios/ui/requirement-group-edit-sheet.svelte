@@ -19,6 +19,7 @@
 
 	const groupsQuery = useRequirementGroups(() => shelterCode);
 	const policiesQuery = useReplenishmentPolicies(() => shelterCode);
+	const centralAvailable = $derived(groupsQuery.isSuccess && !groupsQuery.isError);
 
 	const group = $derived(
 		(groupsQuery.data ?? []).find((g) => g._id === `requirement_group:${groupId}`) ?? null
@@ -45,6 +46,11 @@
 			</Sheet.Description>
 		</Sheet.Header>
 		<div class="min-w-0 space-y-6 p-4">
+			{#if groupsQuery.isError}
+				<p class="text-sm text-amber-800" role="status">
+					ระบบกลางยังไม่พร้อม{groupsQuery.data ? ' กำลังแสดงข้อมูลที่โหลดไว้ก่อนหน้า' : ''} จึงระงับการแก้ไขกลุ่มชั่วคราว
+				</p>
+			{/if}
 			{#if group}
 				<section class="space-y-3">
 					<h3 class="text-sm font-bold">กลุ่มสำหรับการคำนวณ</h3>
@@ -53,6 +59,7 @@
 						requirementGroups={groupsQuery.data ?? []}
 						isEdit
 						{shelterCode}
+						{centralAvailable}
 						oncancel={close}
 					/>
 				</section>

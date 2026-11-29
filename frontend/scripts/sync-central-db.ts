@@ -199,6 +199,9 @@ async function syncCatalogAccessDesign(
   if (userCtx.roles.indexOf('_admin') !== -1) {
     return;
   }
+  if (newDoc.type === 'requirement_group' || (oldDoc && oldDoc.type === 'requirement_group')) {
+    throw({ forbidden: 'requirement_group is managed through the central service' });
+  }
   if (oldDoc && oldDoc.type === 'item_category' && oldDoc.is_protected === true) {
     if (newDoc._deleted === true) {
       throw({ forbidden: 'Cannot delete system protected category: ' + oldDoc._id });

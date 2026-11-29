@@ -1,21 +1,20 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
-	assertUniqueRequirementGroupItemMaps,
 	requirementGroupKeys,
-	useSaveRequirementGroup
+	useSaveRequirementGroup,
+	useSetRequirementGroupStatus
 } from './requirement-group-queries';
-import type { RequirementGroup } from '../domain/requirement-group';
 
-vi.mock('$lib/stores/auth.svelte', () => ({
-	authStore: { user: { name: 'sa', roles: ['system_admin'] } }
+const mockAuthStore = vi.hoisted(() => ({ user: { name: 'sa', roles: ['system_admin'] } }));
+const mockRepository = vi.hoisted(() => ({
+	save: vi.fn().mockResolvedValue({ ok: true }),
+	setStatus: vi.fn().mockResolvedValue(null)
 }));
 
-vi.mock('svelte-sonner', () => ({
-	toast: { success: vi.fn(), error: vi.fn() }
-}));
-
+vi.mock('$lib/stores/auth.svelte', () => ({ authStore: mockAuthStore }));
+vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../data/requirement-group.remote', () => ({
-	requirementGroupRepository: () => ({ save: vi.fn().mockResolvedValue({ ok: true }) })
+	requirementGroupRepository: () => mockRepository
 }));
 
 const mockInvalidateQueries = vi.fn();
@@ -25,31 +24,10 @@ vi.mock('@tanstack/svelte-query', () => ({
 	createMutation: (fn: () => Record<string, unknown>) => fn()
 }));
 
-type SaveOptions = { onSuccess: () => unknown };
-
-function group(
-	id: string,
-	itemIds: string[],
-	source: RequirementGroup['source'] = 'SPHERE_BASELINE'
-): RequirementGroup {
-	return {
-		_id: `requirement_group:${id}`,
-		type: 'requirement_group',
-		schema_v: 2,
-		name: id,
-		standard_uom: 'gram',
-		status: 'active',
-		item_maps: itemIds.map((item_id) => ({
-			item_id,
-			base_uom: 'g',
-			conversion_factor: '1'
-		})),
-		source,
-		created_at: '2026-01-01T00:00:00.000Z',
-		updated_at: '2026-01-01T00:00:00.000Z',
-		created_by: 'tester'
-	};
-}
+type SaveOptions = {
+	onSuccess: () => unknown;
+	mutationFn: (variables: unknown) => Promise<unknown>;
+};
 
 const input = (source: 'SPHERE_BASELINE' | 'SHELTER_OVERRIDE') => ({
 	name: 'candidate',
@@ -59,17 +37,21 @@ const input = (source: 'SPHERE_BASELINE' | 'SHELTER_OVERRIDE') => ({
 	item_maps: [{ item_id: 'item_master:egg', base_uom: 'g', conversion_factor: '1' }]
 });
 
-describe('useSaveRequirementGroup', () => {
-	beforeEach(() => mockInvalidateQueries.mockReset());
+describe('requirement group queries', () => {
+	beforeEach(() => {
+		mockInvalidateQueries.mockReset();
+		mockRepository.save.mockReset().mockResolvedValue({ ok: true });
+		mockRepository.setStatus.mockReset().mockResolvedValue(null);
+		mockAuthStore.user = { name: 'sa', roles: ['system_admin'] };
+	});
 
-	it('hands back the list refetch so mutateAsync waits for it before the form closes', async () => {
+	it('waits for the list refetch before the form closes', async () => {
 		let refetched = false;
 		mockInvalidateQueries.mockImplementation(async () => {
 			await Promise.resolve();
 			refetched = true;
 		});
 		const options = useSaveRequirementGroup() as unknown as SaveOptions;
-
 		const result = options.onSuccess();
 
 		expect(mockInvalidateQueries).toHaveBeenCalledWith({ queryKey: requirementGroupKeys.all });
@@ -77,89 +59,41 @@ describe('useSaveRequirementGroup', () => {
 		await result;
 		expect(refetched).toBe(true);
 	});
-});
 
-describe('assertUniqueRequirementGroupItemMaps (#1282)', () => {
-	it('checks override candidates against that shelter effective config', async () => {
-		const repository = {
-			listAll: vi.fn(),
-			listAllStrict: vi.fn().mockResolvedValue([group('EXISTING', ['item_master:egg'])])
-		};
-
+	it('keeps a friendly system-admin guard before saving a baseline group', async () => {
+		mockAuthStore.user = { name: 'staff', roles: [] };
+		const options = useSaveRequirementGroup() as unknown as SaveOptions;
 		await expect(
-			assertUniqueRequirementGroupItemMaps(
-				'requirement_group:NEW',
-				input('SHELTER_OVERRIDE'),
-				'SH001',
-				{
-					repository: repository as never,
-					listShelters: vi.fn()
-				}
-			)
-		).rejects.toThrow('item_master:egg อยู่ในกลุ่ม "EXISTING" ของศูนย์ SH001');
-		expect(repository.listAllStrict).toHaveBeenCalledWith('SH001');
+			options.mutationFn({ id: 'requirement_group:NEW', input: input('SPHERE_BASELINE') })
+		).rejects.toThrow('ต้องเป็นผู้ดูแลระบบเพื่อแก้ไขกลุ่มความต้องการส่วนกลาง');
+		expect(mockRepository.save).not.toHaveBeenCalled();
 	});
 
-	it('checks baseline changes against every shelter effective config', async () => {
-		const repository = {
-			listAll: vi.fn().mockResolvedValue([]),
-			listAllStrict: vi.fn().mockResolvedValue([group('EXISTING', ['item_master:egg'])])
-		};
-
-		await expect(
-			assertUniqueRequirementGroupItemMaps(
-				'requirement_group:NEW',
-				input('SPHERE_BASELINE'),
-				undefined,
-				{
-					repository: repository as never,
-					listShelters: async () => [{ code: 'SH001' }, { code: 'SH002' }]
-				}
-			)
-		).rejects.toThrow('item_master:egg อยู่ในกลุ่ม "EXISTING" ของศูนย์ SH001');
-		expect(repository.listAllStrict).toHaveBeenCalledTimes(2);
+	it('sends overrides to the central-backed repository with their shelter scope', async () => {
+		mockAuthStore.user = { name: 'staff', roles: ['shelter:SH001', 'SH001:warehouse_staff'] };
+		const options = useSaveRequirementGroup() as unknown as SaveOptions;
+		await options.mutationFn({
+			id: 'requirement_group:NEW',
+			input: input('SHELTER_OVERRIDE'),
+			shelterCode: 'SH001',
+			expectedGroup: null
+		});
+		expect(mockRepository.save).toHaveBeenCalledWith(
+			'requirement_group:NEW',
+			input('SHELTER_OVERRIDE'),
+			{ shelterCode: 'SH001', expectedGroup: null }
+		);
 	});
 
-	it('ignores baseline candidates hidden by a same-ID shelter override', async () => {
-		const repository = {
-			listAll: vi.fn().mockResolvedValue([]),
-			listAllStrict: vi
-				.fn()
-				.mockResolvedValue([
-					group('NEW', ['item_master:rice'], 'SHELTER_OVERRIDE'),
-					group('EXISTING', ['item_master:egg'])
-				])
+	it('delegates status changes to the server serialization point', async () => {
+		const options = useSetRequirementGroupStatus() as unknown as {
+			mutationFn: (variables: {
+				id: string;
+				status: 'active' | 'inactive';
+				shelterCode?: string;
+			}) => Promise<void>;
 		};
-
-		await expect(
-			assertUniqueRequirementGroupItemMaps(
-				'requirement_group:NEW',
-				input('SPHERE_BASELINE'),
-				undefined,
-				{
-					repository: repository as never,
-					listShelters: async () => [{ code: 'SH001' }]
-				}
-			)
-		).resolves.toBeUndefined();
-	});
-
-	it('fails closed if an effective shelter configuration cannot be read', async () => {
-		const repository = {
-			listAll: vi.fn().mockResolvedValue([]),
-			listAllStrict: vi.fn().mockRejectedValue(new Error('forbidden'))
-		};
-
-		await expect(
-			assertUniqueRequirementGroupItemMaps(
-				'requirement_group:NEW',
-				input('SPHERE_BASELINE'),
-				undefined,
-				{
-					repository: repository as never,
-					listShelters: async () => [{ code: 'SH001' }]
-				}
-			)
-		).rejects.toThrow('forbidden');
+		await options.mutationFn({ id: 'requirement_group:X', status: 'active', shelterCode: 'SH001' });
+		expect(mockRepository.setStatus).toHaveBeenCalledWith('requirement_group:X', 'active', 'SH001');
 	});
 });

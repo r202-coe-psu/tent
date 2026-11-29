@@ -80,6 +80,7 @@ export interface RequirementGroup extends CatalogDoc {
 	item_maps?: ItemMap[];
 	source: FoodSphereSource;
 	shelter_code?: string;
+	updated_by?: string;
 }
 
 export const requirementGroupInputSchema = z

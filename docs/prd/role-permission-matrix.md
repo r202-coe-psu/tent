@@ -156,6 +156,8 @@ affects:
 
 > **CR-235 (2026-11-06, approved โดย kong, #1189)** — แถว Stock Parameter Overrides: `WS` ในคอลัมน์ SC = เฉพาะ `{code}:warehouse_staff` (`supply_coordinator` ทำไม่ได้) สร้าง/แก้/ปิด override ของ `replenishment_policy`, `requirement_group`, `food_sphere_standard` ของศูนย์ตน และบังคับที่ `validate_doc_update` ของ shelter DB (role อื่นเขียนหรือลบไม่ได้); `sop_override` คงเป็น SA/SM แต่บังคับที่ `validate_doc_update` ด้วย และ master คงเป็น SA.
 
+> **Draft `draft-centralized-requirement-groups`:** สิทธิ์ SA / SM / WS ในแถวนี้ไม่เปลี่ยน; เฉพาะ `requirement_group` ย้ายไปเขียนผ่าน central BFF และ CouchDB revision เดียว. Legacy records เป็น read-only; `replenishment_policy` / `food_sphere_standard` ยังใช้ VDU เดิม.
+
 > **CR-230 (2026-11-06, approved โดย kong, #1186)** — แถว Shelter Storage Points: `WS` ในคอลัมน์ SC = เฉพาะ `{code}:warehouse_staff` (`supply_coordinator` ทำไม่ได้) เพิ่ม/แก้/ลบ `common_areas.sub_storage[]` ของศูนย์ตนผ่าน endpoint เฉพาะ (ลบไม่ได้ถ้ายังมี lot คงเหลือ → 409); field อื่นของ shelter doc ยังแก้ได้เฉพาะ SM/SA.
 
 > **CR-204 (2026-10-27, approved)** — แถว Stock Distribution: `WS` ในคอลัมน์ SC = เฉพาะ `{code}:warehouse_staff`; `supply_coordinator` ดูสต็อกและรับเข้าได้แต่เบิกจ่ายไม่ได้ (คง [CR-156](../changes/03-C-supply/CR-156-stock-redesign-amendment.md) §H FR-H1); SM ของศูนย์เบิกจ่ายได้ (GitHub #837)
