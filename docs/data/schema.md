@@ -186,9 +186,9 @@ implement — ไม่กระทบ migration นี้
 | Field                  | ชนิด                                                                                                                            | req | หมายเหตุ                                                                                                                                                                                          |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `label`                | str                                                                                                                             | req | ชื่อเรียก — Station 1 สร้างอัตโนมัติ เช่น `ครอบครัวสมชาย` (CR-106)                                                                                                                                |
-| `head_evacuee_id`      | str\|null                                                                                                                       | opt | หัวหน้าครัวเรือน                                                                                                                                                                                  |
-| `status`               | enum(`pre-registered`,`arriving`,`checked-in`,`checked-out`,`cancelled`)                                                        | req | **derived** จากสมาชิก Evacuee (SoT = stay ของสมาชิก) — compatibility เท่านั้น; UI ห้ามเลือกสถานะ household อิสระ (CR-112)                                                                         |
-| `checkout_destination` | {`type`:enum(`returned_home`,`transferred_shelter`,`referred_facility`,`other`,`shelter_closed`), `destination_name`:str?, `notes`:str?} \| null | opt | ปลายทางหลังเช็คเอาต์ — บังคับเมื่อ `status = 'checked-out'`                                                                                                                                       |
+| `head_evacuee_id`      | str\|null                                                                                                                       | opt | ผู้ติดต่อหลัก (Primary Contact)                                                                                                                                                                                  |
+| `status`               | enum(`pre_registered`,`arriving`,`checked_in`,`checked_out`,`cancelled`,`merged`)                                               | req | **derived** จากสมาชิก Evacuee (SoT = stay ของสมาชิก) — compatibility เท่านั้น; UI ห้ามเลือกสถานะ household อิสระ (CR-112) · `merged` = ครอบครัวต้นทางที่ถูกรวมเข้าครอบครัวอื่นแล้ว (ย้ายสมาชิกออกหมด)                                                                         |
+| `checkout_destination` | {`type`:enum(`returned_home`,`transferred_shelter`,`referred_facility`,`other`,`shelter_closed`), `destination_name`:str?, `notes`:str?} \| null | opt | ปลายทางหลังเช็คเอาต์ — บังคับเมื่อ `status = 'checked_out'`                                                                                                                                       |
 | `housing_type`         | enum(`owned_house`,`rented_house`,`condo`,`apartment_dorm`,`homeless`) \| null                                                  | opt | code จาก master `housing_type` (CR-112)                                                                                                                                                           |
 | `residence_landmark`   | str\|null                                                                                                                       | opt | จุดสังเกต / ที่อยู่โดยประมาณเมื่อไม่มีบ้านเลขที่ (CR-112)                                                                                                                                         |
 | `dorm_name`            | str\|null                                                                                                                       | opt | ชื่อหอพัก/อะพาร์ตเมนต์ — **บังคับเมื่อ `housing_type = apartment_dorm`**; เปลี่ยนประเภทอื่น → `null` (CR-148)                                                                                     |
@@ -213,11 +213,13 @@ implement — ไม่กระทบ migration นี้
 **Household status derive (CR-112):**
 
 1. if no members OR every member `cancelled` → `cancelled`
-2. else if any member Present (`active` \| `room_confirmed` \| `temporary_leave`) → `checked-in`
+2. else if any member Present (`active` \| `room_confirmed` \| `temporary_leave`) → `checked_in`
 3. else if any member `arriving` → `arriving`
-4. else if any member `pre_registered` \| `kiosk_registered` → `pre-registered` (`kiosk_registered` remains a distinct evacuee stay status; household status is compatibility-derived)
-5. else if any member in `checked_out` \| `transferred` \| `deceased` → `checked-out`
+4. else if any member `pre_registered` \| `kiosk_registered` → `pre_registered` (`kiosk_registered` remains a distinct evacuee stay status; household status is compatibility-derived)
+5. else if any member in `checked_out` \| `transferred` \| `deceased` → `checked_out`
 6. else → `cancelled`
+
+`merged` ไม่ได้มาจากกฎ derive ข้างบน — ตั้งโดย flow รวมครอบครัวเท่านั้น (ย้ายสมาชิกทั้งหมดไปครอบครัวปลายทาง) และเป็นสถานะสุดท้าย
 
 **Migration (schema_v 1 → 2):** ลบ `zone`; field ใหม่ทั้งหมด optional → doc เดิมไม่ต้อง backfill.
 **Migration (schema_v 2 → 3):** `assets`/`vehicles` optional/default-empty — doc เดิมไม่ต้อง backfill; ไม่มีข้อมูล production ณ วันที่ bump จึง ignore `vehicle` เดี่ยว (ถ้ามี) แล้วเริ่มต้น `vehicles: []`.
@@ -2061,7 +2063,7 @@ Authorization และ Bangkok current-day write rule ถูกบังคั�
 (writer ปฏิเสธ; back-office แสดง read-only; SA จัดการที่ `/system-management/master-data`). ค่าที่ `shelter.site_kind` (§3.1) อ้าง.
 ปิดใช้ item ได้ (`status: inactive`) แต่ห้ามลบออกจาก `items` — code ที่ศูนย์อ้างอยู่ต้อง resolve label ได้เสมอ.
 `evacuation_center` (default), `host_house` — code เดิมจาก CR-067 ·
-`test_center` ("ศูนย์ทดสอบ" — decision sync 2026-11-24): ประเภทปกติ ไม่มีพฤติกรรมพิเศษ — ไม่ถูกซ่อนจาก public / Partner API / summary;
+`test_center` ("ศูนย์ทดสอบ" — decision sync 2026-11-24): ประเภทปกติ ไม่มีพฤติกรรมพิเศษ — ไม่ถูกซ่อนจาก public / summary; **Partner API EXT-002/003 ส่งเฉพาะ `evacuation_center` / `host_house`** (decision sync 2026-11-27, partner-api v3.4) จึงไม่ส่ง `test_center`;
 seed เปิดเป็น `active` ใหม่ทุกครั้งที่รัน `seed:master`
 (labels: [`docs/master-data/README.md`](../master-data/README.md) §1.3)
 
