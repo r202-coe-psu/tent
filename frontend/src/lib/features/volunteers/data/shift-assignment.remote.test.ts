@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AUTO_CHECK_OUT_ACTOR, AUTO_CHECK_OUT_REASON } from '../domain/stale-check-in';
 import { createInMemoryRepository } from '$lib/db/in-memory-repository';
 import type { AuthorContext } from '$lib/db/model';
 
@@ -548,40 +547,5 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		expect((await assignments.list({ date: '2026-08-27' })).length).toBe(1);
 		expect((await assignments.list({ status: 'assigned' })).length).toBe(1);
 		expect((await assignments.list({ status: 'completed' })).length).toBe(0);
-	});
-	it('closeStaleCheckIns() checks out only check-ins left open a day past the shift end', async () => {
-		const { jobs, volunteers, assignments, job, volunteer } = await setup();
-		const otherJob = await jobs.create({ ...jobInput, title: 'งานกะล่าสุด' }, ctx);
-		const stale = await assignments.assign(assignmentInput(job._id, volunteer._id), ctx);
-		const recent = await assignments.assign(
-			{
-				...assignmentInput(otherJob._id, volunteer._id),
-				date: '2026-08-28',
-				duty_window: {
-					start_ts: '2026-08-28T08:00:00.000Z',
-					end_ts: '2026-08-28T16:00:00.000Z'
-				}
-			},
-			ctx
-		);
-		await assignments.checkIn(stale._id, 'staff-1');
-		await assignments.checkIn(recent._id, 'staff-1');
-
-		// A day and a minute after the first shift ended; the second ended a minute ago.
-		const now = Date.parse('2026-08-28T16:01:00.000Z');
-		const closed = await assignments.closeStaleCheckIns(now);
-
-		expect(closed.map((a) => a._id)).toEqual([stale._id]);
-		const reloaded = await assignments.get(stale._id);
-		expect(reloaded?.status).toBe('completed');
-		expect(reloaded?.check_out_at).toBe('2026-08-27T16:00:00.000Z');
-		expect(reloaded?.check_out_method).toBe('manual_override');
-		expect(reloaded?.check_out_reason).toBe(AUTO_CHECK_OUT_REASON);
-		expect(reloaded?.check_out_by).toBe(AUTO_CHECK_OUT_ACTOR);
-		expect((await assignments.get(recent._id))?.status).toBe('checked_in');
-		// The other shift is still open, so the volunteer stays checked in.
-		expect((await volunteers.get(volunteer._id))?.checked_in).toBe(true);
-
-		expect(await assignments.closeStaleCheckIns(now)).toEqual([]);
 	});
 });

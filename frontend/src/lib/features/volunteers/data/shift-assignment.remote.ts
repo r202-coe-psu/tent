@@ -12,11 +12,6 @@ import {
 	type ShiftAssignmentInput
 } from '../domain/shift-assignment.schema';
 import {
-	AUTO_CHECK_OUT_ACTOR,
-	AUTO_CHECK_OUT_REASON,
-	isStaleCheckIn
-} from '../domain/stale-check-in';
-import {
 	activeAssignmentCountForShift,
 	jobQuotaUsageFromAssignments
 } from '../domain/shift-roster';
@@ -153,28 +148,6 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			if (page.docs.length < FIND_PAGE_SIZE || !page.bookmark) return out;
 			bookmark = page.bookmark;
 		}
-	}
-
-	async closeStaleCheckIns(nowMs: number = Date.now()): Promise<ShiftAssignment[]> {
-		const open = await this.findAll({ type: 'shift_assignment', status: 'checked_in' });
-		const closed: ShiftAssignment[] = [];
-		for (const assignment of open.filter((a) => isStaleCheckIn(a, nowMs))) {
-			try {
-				closed.push(
-					await this.checkOut(
-						assignment._id,
-						AUTO_CHECK_OUT_ACTOR,
-						'manual_override',
-						AUTO_CHECK_OUT_REASON,
-						// The shift's end, not now: the volunteer did not work a day past it.
-						assignment.duty_window.end_ts
-					)
-				);
-			} catch {
-				// Someone checked them out meanwhile (or a 409): the next open retries what is left.
-			}
-		}
-		return closed;
 	}
 
 	async listForJob(jobId: string): Promise<ShiftAssignment[]> {
@@ -365,8 +338,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 		id: string,
 		actor: string,
 		method: CheckInMethod = 'qr',
-		reason?: string | null,
-		at?: string
+		reason?: string | null
 	): Promise<ShiftAssignment> {
 		const latest = await this.repo.get<ShiftAssignment>(id);
 		if (!latest) throw new Error(`ไม่พบตารางเข้าเวร: ${id}`);
@@ -381,7 +353,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			touch({
 				...latest,
 				status: 'completed' as const,
-				check_out_at: at ?? new Date().toISOString(),
+				check_out_at: new Date().toISOString(),
 				check_out_by: actor,
 				check_out_method: method,
 				check_out_reason: method === 'manual_override' ? (reason ?? null) : null

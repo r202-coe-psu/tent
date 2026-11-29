@@ -381,16 +381,8 @@ export interface ShiftAssignmentRepository {
 		id: string,
 		actor: string,
 		method?: CheckInMethod,
-		reason?: string | null,
-		/** ISO time to record as `check_out_at`; defaults to now. */
-		at?: string
+		reason?: string | null
 	): Promise<ShiftAssignment>;
-	/**
-	 * Check out every row still `checked_in` a day after its shift ended (`isStaleCheckIn`),
-	 * recording the shift's end as `check_out_at`, `manual_override` and `AUTO_CHECK_OUT_REASON`.
-	 * Returns the rows it closed; a row someone else closed meanwhile is skipped.
-	 */
-	closeStaleCheckIns(nowMs?: number): Promise<ShiftAssignment[]>;
 	/**
 	 * SM removes a volunteer from a shift before they've worked it — the
 	 * "ลบออกจากกะ" affordance on the job detail shifts tab.
