@@ -89,7 +89,7 @@ describe('filterRows', () => {
 		expect(filterRows([merged, rice], { ...NO_FILTER, q: 'nothing' })).toEqual([]);
 	});
 
-	it('hides catalog-only items by default so they are not counted as "หมด"', () => {
+	it('hides catalog-only items by default so they are not counted as "ของหมด"', () => {
 		expect(filterRows(rows, NO_FILTER).map((r) => r._id)).not.toContain('soap');
 		expect(hiddenCatalogCount(rows)).toBe(1);
 	});
@@ -240,11 +240,11 @@ describe('paging', () => {
 
 describe('statusBadges', () => {
 	it('shows both an expiry and a qty badge when both apply', () => {
-		expect(statusBadges(milk).map((b) => b.label)).toEqual(['หมดอายุ', 'ใกล้หมด']);
+		expect(statusBadges(milk).map((b) => b.label)).toEqual(['หมดอายุแล้ว', 'เหลือน้อย']);
 	});
 
 	it('shows a single badge otherwise, "ปกติ" when nothing is wrong', () => {
-		expect(statusBadges(rice).map((b) => b.label)).toEqual(['หมด']);
+		expect(statusBadges(rice).map((b) => b.label)).toEqual(['ของหมด']);
 		expect(statusBadges(noodles)).toEqual([{ label: 'ปกติ', tone: 'ok' }]);
 	});
 });

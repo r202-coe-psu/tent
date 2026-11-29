@@ -485,7 +485,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expect(page.getByRole('heading', { name: 'คลังของศูนย์' })).toBeVisible();
 			await expect(page.getByText('ศูนย์นี้ยังไม่เคยรับสินค้าเข้าคลัง')).toBeVisible();
 			const cards = page.getByRole('region', { name: 'สรุปสิ่งที่ต้องจัดการ' });
-			for (const label of ['หมดอายุ', 'หมด', 'ใกล้หมด', 'ใกล้หมดอายุ']) {
+			for (const label of ['ของหมด', 'เหลือน้อย', 'หมดอายุแล้ว', 'ใกล้หมดอายุ']) {
 				await expect(cards.getByRole('button', { name: new RegExp(`^${label} 0 `) })).toBeVisible();
 			}
 		});

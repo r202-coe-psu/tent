@@ -297,9 +297,9 @@ export interface StockBadge {
  */
 export function statusBadges(row: Pick<StockRowBase, 'status' | 'expiryState'>): StockBadge[] {
 	const badges: StockBadge[] = [];
-	if (row.expiryState === 'expired') badges.push({ label: 'หมดอายุ', tone: 'critical' });
-	if (row.status === 'empty') badges.push({ label: 'หมด', tone: 'critical' });
-	else if (row.status === 'low') badges.push({ label: 'ใกล้หมด', tone: 'warning' });
+	if (row.expiryState === 'expired') badges.push({ label: 'หมดอายุแล้ว', tone: 'critical' });
+	if (row.status === 'empty') badges.push({ label: 'ของหมด', tone: 'critical' });
+	else if (row.status === 'low') badges.push({ label: 'เหลือน้อย', tone: 'warning' });
 	if (row.expiryState === 'expiring') badges.push({ label: 'ใกล้หมดอายุ', tone: 'warning' });
 	return badges.length > 0 ? badges : [{ label: 'ปกติ', tone: 'ok' }];
 }

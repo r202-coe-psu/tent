@@ -74,9 +74,15 @@ function stockRow(page: Page, name: string): Locator {
 	return page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
 }
 
-/** The exact "หมดอายุ" status badge (not "ใกล้หมดอายุ", not the date caption). */
+/**
+ * The "หมดอายุแล้ว" status badge: not "ใกล้หมดอายุ", and not the expiry caption, which reads the
+ * same text inside a <p> when the lot expired less than a minute ago.
+ */
 const expiredBadge = (scope: Locator) =>
-	scope.getByText('หมดอายุ', { exact: true }).filter({ visible: true });
+	scope
+		.getByText('หมดอายุแล้ว', { exact: true })
+		.and(scope.locator('span'))
+		.filter({ visible: true });
 
 /**
  * The item combobox opens on key input, not on `fill()`, and keys sent while it re-renders on
