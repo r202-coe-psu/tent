@@ -62,6 +62,7 @@
 		useShelterVolunteerAccounts
 	} from '../application/queries';
 	import { ASSIGNED_STATUSES } from '../domain/hub-metrics';
+	import { sortAttendance } from '../domain/attendance-order';
 	import { accountsByVolunteer, rosterAccessStatus } from '../domain/volunteer-access-status';
 	import { toast } from 'svelte-sonner';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -138,17 +139,6 @@
 		return !!v && matchesVolunteerSearch(volunteerSearchFields(v), term);
 	}
 
-	// Priority order roughly matching the owner-approved mockup: on-site first,
-	// then still-expected, then wrapped-up/no-show/cancelled last.
-	const STATUS_PRIORITY: Record<ShiftAssignmentStatus, number> = {
-		checked_in: 0,
-		assigned: 1,
-		standby: 1,
-		completed: 2,
-		no_show: 3,
-		cancelled: 4
-	};
-
 	const rows = $derived.by(() => {
 		let list = (attendanceQuery.data ?? []).filter((a) => volunteersById.has(a.volunteer_id));
 		if (tileFilter) {
@@ -158,7 +148,8 @@
 		if (shiftFilter) list = list.filter((a) => a.shift === shiftFilter);
 		if (statusFilter) list = list.filter((a) => a.status === statusFilter);
 		if (search) list = list.filter((a) => matchesSearch(a, search));
-		return [...list].sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
+		// Checked in/out on top, then the shift closest to now (re-sorts every minute).
+		return sortAttendance(list, now.getTime());
 	});
 
 	const PAGE_SIZE = 10;
