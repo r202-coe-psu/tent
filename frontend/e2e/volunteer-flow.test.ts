@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
 import { createCouchUser, deleteCouchUser, couchLogin, SM_SH001_ROLES } from './helpers/couch';
 import { injectSession, clearSession } from './helpers/login';
+import { mockJobsSummary } from './helpers/volunteer-portal';
 
 /**
  * Full volunteer lifecycle E2E — one continuous flow rather than independent
@@ -98,7 +99,7 @@ const SECOND_JOB = {
 	updated_at: '2026-09-01T00:00:00.000Z',
 	created_by: 'volunteer-flow-e2e',
 	title: `งานอาสา E2E จุดลงทะเบียนหน้างาน ${RUN_ID}`,
-	description: 'ช่วยลงทะเบียนผู้ประสบภัยที่จุดคัดกรอง',
+	description: 'ช่วยลงทะเบียนผู้พักพิงที่จุดคัดกรอง',
 	tier: 'operational' as const,
 	required_roles: [],
 	skills_required: [],
@@ -409,6 +410,7 @@ async function mockPublicApi(page: Page, world: World): Promise<void> {
 		route.fulfill(json({ volunteerSkills: SKILL_ITEMS }))
 	);
 
+	await mockJobsSummary(page);
 	await page.route('**/api/public/v1/volunteer/jobs*', async (route) => {
 		if (route.request().method() !== 'GET') {
 			await route.fallback();

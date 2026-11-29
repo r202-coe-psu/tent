@@ -4,6 +4,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { toast } from 'svelte-sonner';
+	import { ServiceRequestError } from '$lib/api/service';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import {
@@ -14,7 +15,7 @@
 	} from '$lib/guards/auth';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { roleDisplayLabel } from '$lib/auth/roles';
-	import { fetchAuthStatus, invalidateAuthStatusRequest, submitConsent } from '$lib/features/users';
+	import { fetchAuthStatus, submitConsent } from '$lib/features/users';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -53,8 +54,17 @@
 			currentUsername = status.name;
 			currentUserRoles = status.roles ?? [];
 			currentPersonnelType = status.personnel_type ?? null;
-		} catch {
-			await goto(resolve(LOGIN_ROUTE));
+		} catch (err) {
+			// Session expired: flag it so /login lets the user re-authenticate instead of bouncing
+			// them to /portal (and back here via a known consent gate).
+			if (err instanceof ServiceRequestError && err.status === 401) {
+				authStore.markNeedsReauth();
+				await goto(resolve(LOGIN_ROUTE));
+				return;
+			}
+			// Otherwise stay here: /login would bounce an authed user to /portal, whose guard sends
+			// a known consent gate straight back here — a redirect loop while the BFF is down (#476).
+			toast.error('ตรวจสอบสถานะไม่สำเร็จ กรุณาลองใหม่');
 		}
 	});
 
@@ -63,7 +73,6 @@
 		loading = true;
 		try {
 			await submitConsent(true);
-			invalidateAuthStatusRequest();
 			toast.success('บันทึกความยินยอมและเข้าสู่ระบบเรียบร้อย');
 			await goto(resolve(LANDING_ROUTE));
 		} catch {
@@ -155,11 +164,11 @@
 									ข้อที่ 1
 								</Badge>
 								<h3 class="text-sm font-semibold text-slate-900">
-									ข้อตกลงไม่เปิดเผยข้อมูลผู้ประสบภัย (NDA)
+									ข้อตกลงไม่เปิดเผยข้อมูลผู้พักพิง (NDA)
 								</h3>
 							</div>
 							<p class="text-xs leading-relaxed text-slate-600 sm:text-sm">
-								ข้อมูลผู้ประสบภัย ข้อมูลทางการแพทย์ ความต้องการพิเศษ และประวัติครอบครัวในระบบ
+								ข้อมูลผู้พักพิง ข้อมูลทางการแพทย์ ความต้องการพิเศษ และประวัติครอบครัวในระบบ
 								เป็นข้อมูลส่วนบุคคลที่มีความอ่อนไหวสูง ข้าพเจ้าสัญญาว่าจะรักษาเป็นความลับสูงสุด
 								จะไม่คัดลอก ถ่ายภาพ หรือเผยแพร่แก่บุคคลภายนอกหรือสื่อสังคมออนไลน์โดยเด็ดขาด
 								เว้นแต่เป็นการปฏิบัติหน้าที่ตามที่ได้รับมอบหมาย
@@ -179,7 +188,7 @@
 								class="mt-0.5 size-4 rounded border-slate-300 text-[#0A2647] focus:ring-[#0A2647]"
 							/>
 							<span class="leading-snug"
-								>ข้าพเจ้าเข้าใจและยอมรับข้อตกลงการรักษาความลับ ไม่เผยแพร่ข้อมูลผู้ประสบภัย</span
+								>ข้าพเจ้าเข้าใจและยอมรับข้อตกลงการรักษาความลับ ไม่เผยแพร่ข้อมูลผู้พักพิง</span
 							>
 						</label>
 					</div>
