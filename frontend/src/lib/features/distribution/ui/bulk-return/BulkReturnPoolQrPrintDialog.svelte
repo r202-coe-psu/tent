@@ -90,8 +90,14 @@
 
 <style>
 	@media print {
-		:global(body:has(.pool-qr-label) *) {
+		/* `:where()` keeps this at zero class specificity so the label rule below wins (#1129). */
+		:global(body:where(:has(.pool-qr-label)) *) {
 			visibility: hidden;
+			transition: none !important;
+		}
+		/* `visibility: hidden` keeps layout height and can print a trailing blank page. */
+		:global(body:where(:has(.pool-qr-label)) > *:not(:has(.pool-qr-label))) {
+			display: none !important;
 		}
 		:global(.pool-qr-label),
 		:global(.pool-qr-label *) {
@@ -101,6 +107,7 @@
 			position: absolute !important;
 			inset: 0 auto auto 0 !important;
 			transform: none !important;
+			translate: none !important;
 			max-width: none !important;
 			width: 100% !important;
 			max-height: none !important;
