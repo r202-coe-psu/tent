@@ -93,17 +93,18 @@
 					createdBy: authStore.user?.name ?? 'unknown'
 				};
 
-				const submitData = {
-					...validated.data
-				};
+				// An emptied description is dropped from the doc, not stored as ''.
+				const { description, ...formFields } = validated.data;
+				const submitData = description ? { ...formFields, description } : formFields;
 				if (isEdit) {
 					if (!itemRecipeQuery.data) {
 						toast.error('ไม่พบข้อมูลมาสเตอร์ต้นทาง');
 						return;
 					}
 					if (basePath.includes('back-office') && !itemRecipeQuery.data.shelter_code) {
-						const { _rev, ...recipeData } = itemRecipeQuery.data;
+						const { _rev, description: previousDescription, ...recipeData } = itemRecipeQuery.data;
 						void _rev;
+						void previousDescription;
 						const overrideDoc = {
 							...recipeData,
 							...submitData,
@@ -118,8 +119,10 @@
 							onError: (err: Error) => toast.error(err.message)
 						});
 					} else {
+						const { description: previousDescription, ...currentDoc } = itemRecipeQuery.data;
+						void previousDescription;
 						const updatedDoc: Recipe = {
-							...itemRecipeQuery.data,
+							...currentDoc,
 							...submitData
 						};
 						updateMutation.mutate(updatedDoc, {

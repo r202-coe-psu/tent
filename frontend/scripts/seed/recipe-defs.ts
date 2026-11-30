@@ -37,7 +37,7 @@ export function splitNonWholeCountIngredients(def: RecipeSeedDef): RecipeSeedDef
 		if (!wholeQtyError(ing.quantity, resolveUnitDimension(ing.uom))) {
 			kept.push(ing);
 		} else if (ing.uom === 'bottle') {
-			const ml = (Number(ing.quantity) * ML_PER_BOTTLE).toFixed(2).replace(/\.?0+$/, '');
+			const ml = String(Number((Number(ing.quantity) * ML_PER_BOTTLE).toFixed(2)));
 			notes.push(`${ing.name} ${ml} มล.`);
 		} else {
 			notes.push(`${ing.name} ${ing.quantity} ${formatUnit(ing.uom)}`);
