@@ -1,12 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { langState } from '$lib/states/i18n.svelte';
 import CheckoutReasonPresets from './checkout-reason-presets.svelte';
 
 let app: ReturnType<typeof mount> | null = null;
+let previousLanguage = langState.current;
 afterEach(() => {
 	if (app) unmount(app);
 	app = null;
+	langState.current = previousLanguage;
+	previousLanguage = langState.current;
 	document.body.innerHTML = '';
 });
 
@@ -21,6 +25,14 @@ function render(props: { error?: string | null } = {}) {
 }
 
 describe('CheckoutReasonPresets (#1493)', () => {
+	it('shows translated preset labels while preserving Thai radio values', () => {
+		previousLanguage = langState.current;
+		langState.current = 'en';
+		const { target, radio } = render();
+		expect(target.querySelector('label[for="co-กลับบ้าน"]')?.textContent).toContain('Return home');
+		expect(radio('กลับบ้าน').getAttribute('data-reason')).toBe('กลับบ้าน');
+	});
+
 	it('offers four presets plus อื่นๆ as one radio group', () => {
 		const { target } = render();
 		const labels = [...target.querySelectorAll('[role="radio"]')].map((r) => r.id);

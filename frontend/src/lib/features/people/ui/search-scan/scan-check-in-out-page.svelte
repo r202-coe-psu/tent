@@ -30,7 +30,6 @@
 		useCheckOutEvacuee,
 		useEvacuees,
 		formatPersonName,
-		normalizeCheckoutRemark,
 		composeCheckoutReason,
 		type CheckoutReasonChoice,
 		peopleLabels,
@@ -316,14 +315,7 @@
 				composed.error === 'choice_required' ? msg.choiceRequired : msg.detailRequired;
 			return;
 		}
-		let reason: string;
-		try {
-			reason = normalizeCheckoutRemark(composed.reason);
-		} catch {
-			// The domain only rejects an empty remark; show that in the staff language.
-			checkoutReasonError = t.toast.checkoutReasonRequired;
-			return;
-		}
+		const reason = composed.reason;
 		checkoutDialogOpen = false;
 		const ctx = { shelterCode: getShelterCode(), createdBy: authStore.user?.name ?? 'staff' };
 		const targets = eligibleFamilyMembers.filter((e) => selectedMemberIds.includes(e._id));

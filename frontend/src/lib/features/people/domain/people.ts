@@ -2455,7 +2455,6 @@ function resolveNormalStatusChangeAction(
 	}
 }
 
-/** Trim and validate a checkout remark (CR-112 nonempty reason/notes). */
 /** #1493: common checkout reasons staff pick from; the movement `reason` stays free text (stored in Thai). */
 export const CHECKOUT_REASON_PRESETS = [
 	'กลับบ้าน',
@@ -2486,6 +2485,7 @@ export function composeCheckoutReason(
 	return { ok: true, reason: note ? `${choice} — ${note}` : choice };
 }
 
+/** Trim and validate a checkout remark (CR-112 nonempty reason/notes). */
 export function normalizeCheckoutRemark(reason: string | null | undefined): string {
 	const remark = (reason ?? '').trim();
 	if (!remark) {

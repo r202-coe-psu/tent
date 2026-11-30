@@ -1,5 +1,13 @@
+import type { CheckoutReasonPreset } from '../../domain/people';
+
 const th = {
 	reasonLabel: 'เหตุผล',
+	presets: {
+		กลับบ้าน: 'กลับบ้าน',
+		'ไปพักกับญาติ/คนรู้จัก': 'ไปพักกับญาติ/คนรู้จัก',
+		ย้ายไปศูนย์พักพิงอื่น: 'ย้ายไปศูนย์พักพิงอื่น',
+		ส่งโรงพยาบาล: 'ส่งโรงพยาบาล'
+	} satisfies Record<CheckoutReasonPreset, string>,
 	other: 'อื่นๆ',
 	detailLabel: 'รายละเอียดเพิ่มเติม',
 	optional: '(ไม่บังคับ)',
@@ -10,6 +18,12 @@ const th = {
 
 const en: typeof th = {
 	reasonLabel: 'Reason',
+	presets: {
+		กลับบ้าน: 'Return home',
+		'ไปพักกับญาติ/คนรู้จัก': 'Stay with family or friends',
+		ย้ายไปศูนย์พักพิงอื่น: 'Move to another shelter',
+		ส่งโรงพยาบาล: 'Transfer to a hospital'
+	},
 	other: 'Other',
 	detailLabel: 'More details',
 	optional: '(optional)',

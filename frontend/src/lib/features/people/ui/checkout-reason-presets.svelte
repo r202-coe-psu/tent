@@ -30,7 +30,7 @@
 
 	const t = $derived(getTranslation(CHECKOUT_REASON_I18N, langState.current));
 	const options = $derived([
-		...CHECKOUT_REASON_PRESETS.map((value) => ({ value, label: value })),
+		...CHECKOUT_REASON_PRESETS.map((value) => ({ value, label: t.presets[value] })),
 		{ value: 'other' as const, label: t.other }
 	]);
 	const detailRequired = $derived(choice === 'other');
@@ -64,7 +64,11 @@
 					for="{idPrefix}-{option.value}"
 					class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-border bg-background px-3 py-2 text-sm font-medium has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-primary/5"
 				>
-					<RadioGroup.Item id="{idPrefix}-{option.value}" value={option.value} />
+					<RadioGroup.Item
+						id="{idPrefix}-{option.value}"
+						value={option.value}
+						data-reason={option.value}
+					/>
 					{option.label}
 				</Label>
 			{/each}

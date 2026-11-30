@@ -370,7 +370,18 @@ export async function checkOutByScan(
 	await scanAndSelectOnly(page, id, others);
 	await page.getByRole('button', { name: 'เช็คเอาต์', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: 'เหตุผลการเช็คเอาต์' });
-	await dialog.getByLabel('เหตุผลการเช็คเอาต์').fill(reason);
+	let matchedPreset = false;
+	for (const radio of await dialog.getByRole('radio').all()) {
+		if ((await radio.getAttribute('data-reason')) === reason) {
+			await radio.click();
+			matchedPreset = true;
+			break;
+		}
+	}
+	if (!matchedPreset) {
+		await dialog.locator('[data-reason="other"]').click();
+		await dialog.getByLabel(/รายละเอียดเพิ่มเติม/).fill(reason);
+	}
 	await dialog.getByRole('button', { name: 'ยืนยันเช็คเอาต์' }).click();
 	await expect(page.getByText('เช็คเอาต์สำเร็จ 1 คน')).toBeVisible({ timeout: 15_000 });
 }
