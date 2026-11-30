@@ -8,7 +8,7 @@
 	import ChefHat from '@lucide/svelte/icons/chef-hat';
 	import PackageCheck from '@lucide/svelte/icons/package-check';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
-	import Truck from '@lucide/svelte/icons/truck';
+	import Send from '@lucide/svelte/icons/send';
 	import PackageX from '@lucide/svelte/icons/package-x';
 	import Lock from '@lucide/svelte/icons/lock';
 	import { resolve } from '$app/paths';
@@ -114,7 +114,7 @@
 	const STEP_ICON = {
 		PENDING_PICK: Clock,
 		READY_FOR_DISPATCH: PackageCheck,
-		IN_TRANSIT: Truck,
+		IN_TRANSIT: Send,
 		COMPLETED: CheckCircle2
 	} as const;
 	const currentStep = $derived(ticket ? STEPS.findIndex((s) => s.status === ticket.status) : -1);
@@ -391,7 +391,7 @@
 						{:else if ticket.status === 'READY_FOR_DISPATCH'}
 							<PackageCheck class="h-4 w-4" />
 						{:else}
-							<Truck class="h-4 w-4" />
+							<Send class="h-4 w-4" />
 						{/if}
 						{TICKET_STATUS_LABELS[ticket.status]}
 					</span>
@@ -479,7 +479,7 @@
 				</Card.Header>
 				<Card.Content class="space-y-4 pt-4">
 					<div class="flex flex-wrap items-center gap-2 text-base font-semibold text-slate-900">
-						<Truck class="h-4 w-4 text-slate-500" />
+						<Send class="h-4 w-4 text-slate-500" />
 						<span>{locationLabel(ticket.source_location)}</span>
 						<ArrowRight class="h-4 w-4 text-slate-400" />
 						<span>{locationLabel(ticket.destination_location)}</span>
@@ -823,7 +823,7 @@
 								disabled={dispatch.isPending || !canDispatch}
 								onclick={handleDispatch}
 							>
-								<Truck class="h-4 w-4" />
+								<Send class="h-4 w-4" />
 								{dispatch.isPending ? 'กำลังปล่อยของ...' : 'ปล่อยของและตัดยอดคลัง'}
 							</Button>
 						{:else if actions.canReceive}
