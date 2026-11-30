@@ -169,6 +169,7 @@ describe('VolunteerCard account badge when the role here ended', () => {
 		expect(badge).toContain('เคยเป็น เจ้าหน้าที่คลัง');
 		expect(badge).toContain('ถูกถอนเพราะปิดโปรไฟล์');
 		expect(badge).not.toContain('vol@example.com');
+		expect(byTestId('volunteer-account-ended')!.className).toContain('text-red-700');
 	});
 });
 

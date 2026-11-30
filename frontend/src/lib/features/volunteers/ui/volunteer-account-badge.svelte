@@ -51,7 +51,8 @@
 				สิทธิ์สิ้นสุดแล้ว
 			</Badge>
 			{#if ended && status.lastEnded}
-				<p class="w-full text-[11px] text-muted-foreground">
+				<!-- Red: the role here ended, so staff do not take this person for someone with access. -->
+				<p class="w-full text-[11px] text-red-700" data-testid="volunteer-account-ended">
 					{ended.role ? `${ended.role} · ` : ''}{ended.how} · {formatThaiShortDate(
 						status.lastEnded.at
 					)}
