@@ -1,0 +1,253 @@
+services:
+  couchdb:
+    container_name: tent-couchdb-production
+    restart: unless-stopped
+    image: couchdb:3.5
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    volumes:
+      - ../deployment/tent/data:/opt/couchdb/data
+      - ./couchdb-session.ini:/opt/couchdb/etc/local.d/session.ini
+    ports:
+      - "${COUCHDB_BIND_IP:-127.0.0.1}:${COUCHDB_PORT:-5984}:5984"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5984/_up"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # Creates system DBs (_users, _replicator, _global_changes). Idempotent.
+  couchdb-init:
+    container_name: tent-couchdb-init-production
+    image: curlimages/curl:latest
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        CODE=$$(curl -s -o /tmp/couch-init.out -w '%{http_code}' -X POST \
+          "http://$${COUCHDB_USER}:$${COUCHDB_PASSWORD}@couchdb:5984/_cluster_setup" \
+          -H "Content-Type: application/json" \
+          -d "{\"action\":\"enable_single_node\",\"bind_address\":\"0.0.0.0\",\"username\":\"$${COUCHDB_USER}\",\"password\":\"$${COUCHDB_PASSWORD}\",\"port\":5984}")
+        cat /tmp/couch-init.out || true
+        case "$$CODE" in
+          200|201) echo "CouchDB single-node setup OK" ;;
+          400|409) echo "CouchDB already set up (HTTP $$CODE) — skipping" ;;
+          *) echo "CouchDB cluster setup failed (HTTP $$CODE)"; exit 1 ;;
+        esac
+
+  mongodb:
+    container_name: tent-mongodb-production
+    restart: unless-stopped
+    image: mongo:8.0
+    # Workaround: kernel ≥6.19 + MongoDB 8 TCMalloc rseq crash (exit 139).
+    environment:
+      - GLIBC_TUNABLES=glibc.pthread.rseq=1
+    volumes:
+      - ../deployment/tent/mongodb/data:/data/db
+    # No host port — internal Docker network only
+    healthcheck:
+      # mongosh is a ~150 MB Node process per probe; stalled probes piled up to 4.5 GB and
+      # caused the 2026-11-08 staging OOM. A TCP connect costs a few MB.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/27017"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    container_name: tent-worker-production
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    environment:
+      AUDIT_DIFF_ENABLED: ${AUDIT_DIFF_ENABLED:-false}
+      COUCHDB_PUBLIC_WRITER_USER: ${COUCHDB_PUBLIC_WRITER_USER:-public_writer}
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+      DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
+      # M5 referral sync tick (draft CR — referral M5 §1): worker → FastAPI only.
+      FASTAPI_INTERNAL_URL: http://fastapi:9000
+      EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET}
+      M5_SYNC_INTERVAL_S: ${M5_SYNC_INTERVAL_S:-45}
+      M6_SYNC_INTERVAL_S: ${M6_SYNC_INTERVAL_S:-45}
+      COUCH_FEED_MAX_CONNECTIONS: ${COUCH_FEED_MAX_CONNECTIONS:-500}
+      # Print housekeeping task (CR-222 FR-17) — POSTs the frontend internal endpoint every 30 s
+      PRINT_HOUSEKEEPING_URL: http://frontend:3000
+      PRINT_HOUSEKEEPING_TOKEN: ${PRINT_HOUSEKEEPING_TOKEN:?PRINT_HOUSEKEEPING_TOKEN is required}
+      PRINT_HOUSEKEEPING_INTERVAL_MS: ${PRINT_HOUSEKEEPING_INTERVAL_MS:-}
+    restart: unless-stopped
+
+  edge-users-copy:
+    container_name: tent-edge-users-copy-production
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    command: ["uv", "run", "--project", "worker", "edge-users-copy"]
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    mem_limit: 256m
+    restart: unless-stopped
+
+  fastapi:
+    container_name: tent-fastapi-production
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    # Host-only bind — donation routes require EXTERNAL_API_SECRET (BFF); do not
+    # publish 0.0.0.0 or captcha on the SvelteKit BFF is bypassable.
+    ports:
+      - "${FASTAPI_BIND_IP:-127.0.0.1}:${FASTAPI_PORT:-9000}:9000"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      APP_ENV: prod
+      DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
+      SECRET_KEY: ${SECRET_KEY}
+      EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET}
+      M5_BASE_URL: ${M5_BASE_URL:-}
+      M5_CLIENT_ID: ${M5_CLIENT_ID:-}
+      M5_CLIENT_SECRET: ${M5_CLIENT_SECRET:-}
+      M6_BASE_URL: ${M6_BASE_URL:-}
+      M6_CLIENT_ID: ${M6_CLIENT_ID:-}
+      M6_CLIENT_SECRET: ${M6_CLIENT_SECRET:-}
+      THIRDPARTY_JWT_SIGNING_KEY: ${THIRDPARTY_JWT_SIGNING_KEY}
+      THIRDPARTY_SECRET_SALT: ${THIRDPARTY_SECRET_SALT}
+      COUCHDB_URL: ${COUCHDB_URL:-http://couchdb:5984}
+      FASTAPI_WORKERS: ${FASTAPI_WORKERS:-4}
+    restart: unless-stopped
+
+  frontend:
+    container_name: tent-frontend-production
+    image: tent/frontend:latest
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.prod
+      args:
+        PUBLIC_APP_TITLE: ${PUBLIC_APP_TITLE:-Tent}
+        PUBLIC_COUCHDB_URL: ${PUBLIC_ORIGIN:-http://localhost}
+        PUBLIC_COUCH_PROXY: /couch
+        PUBLIC_RECAPTCHA_SITE_KEY: ${PUBLIC_RECAPTCHA_SITE_KEY}
+    ports:
+      - "${FRONTEND_BIND_IP:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
+    environment:
+      # adapter-node requires ORIGIN in production
+      ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
+      # Kiosk banner uploads are JSON base64 (2 MB image ≈ 2.7 MB body); adapter-node default is 512K
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-4M}
+      # Client IP for getClientAddress (reCAPTCHA remote IP, logs, X-Real-IP sent to
+      # FastAPI for audit): the reverse proxy in front (container nginx, or host nginx in
+      # the no-nginx variants) appends $remote_addr to X-Forwarded-For, so depth 1 = the
+      # address that proxy saw. Spoofed entries a client sends sit further left and are
+      # ignored. Without this every request shows the proxy's IP. Rate limiting itself
+      # is nginx limit_req (CR-188).
+      ADDRESS_HEADER: ${ADDRESS_HEADER:-X-Forwarded-For}
+      XFF_DEPTH: ${XFF_DEPTH:-1}
+      # node:cluster workers for BFF/SPA (clamped to CPUs); see .env.example scale map
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-3}
+      # Server-only — never bundled into the browser
+      COUCHDB_ADMIN_URL: http://${COUCHDB_USER}:${COUCHDB_PASSWORD}@couchdb:5984
+      SHELTER_IMPORT_WORKER_TOKEN: ${SHELTER_IMPORT_WORKER_TOKEN:?SHELTER_IMPORT_WORKER_TOKEN is required}
+      SHELTER_CLOSE_WORKER_TOKEN: ${SHELTER_CLOSE_WORKER_TOKEN:?SHELTER_CLOSE_WORKER_TOKEN is required}
+      SHELTER_CLOSE_CHUNK_BUDGET_MS: ${SHELTER_CLOSE_CHUNK_BUDGET_MS:-20000}
+      SHELTER_CLOSE_LEASE_MS: ${SHELTER_CLOSE_LEASE_MS:-60000}
+      SHELTER_CLOSE_MAX_ATTEMPTS: ${SHELTER_CLOSE_MAX_ATTEMPTS:-5}
+      SHELTER_CLOSE_MAX_FAILURES: ${SHELTER_CLOSE_MAX_FAILURES:-50}
+      SHELTER_CLOSE_STALE_MS: ${SHELTER_CLOSE_STALE_MS:-600000}
+      # Roleless writer for anonymous public writes (CR-070 booking, CR-052
+      # courier PATCH). putAsPublicWriter fails closed without it outside dev.
+      COUCHDB_PUBLIC_WRITER_URL: http://${COUCHDB_PUBLIC_WRITER_USER:-public_writer}:${COUCHDB_PUBLIC_WRITER_PASSWORD}@couchdb:5984
+      COUCHDB_PRINTING_SERVICE_URL: http://${COUCHDB_PRINTING_SERVICE_USER:-printing_service}:${COUCHDB_PRINTING_SERVICE_PASSWORD:-}@couchdb:5984
+      PRINT_HOUSEKEEPING_TOKEN: ${PRINT_HOUSEKEEPING_TOKEN:?PRINT_HOUSEKEEPING_TOKEN is required}
+      # BFF donations/needs → FastAPI on the compose network (not localhost)
+      FASTAPI_INTERNAL_URL: http://fastapi:9000
+      EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET}
+      # Site key also at runtime for $env/dynamic/public; secret is verify-only
+      PUBLIC_RECAPTCHA_SITE_KEY: ${PUBLIC_RECAPTCHA_SITE_KEY}
+      RECAPTCHA_PROJECT_ID: ${RECAPTCHA_PROJECT_ID:-smart-shelter-508719}
+      GOOGLE_APPLICATION_CREDENTIALS: /app/secrets/gcp-recaptcha-key.json
+      # Staff Google step-up MFA (CR-124) — server-only; never PUBLIC_*
+      GOOGLE_OAUTH_CLIENT_ID: ${GOOGLE_OAUTH_CLIENT_ID:-}
+      GOOGLE_OAUTH_CLIENT_SECRET: ${GOOGLE_OAUTH_CLIENT_SECRET:-}
+      # Step-up MFA after password login (/mfa-challenge) — hidden unless "true"
+      MFA_STEPUP_ENABLED: ${MFA_STEPUP_ENABLED:-false}
+      # Staff ThaID step-up MFA & linked login (BORA Digital ID) — server-only; never PUBLIC_*
+      THAID_OAUTH_CLIENT_ID: ${THAID_OAUTH_CLIENT_ID:-}
+      THAID_OAUTH_CLIENT_SECRET: ${THAID_OAUTH_CLIENT_SECRET:-}
+      THAID_OAUTH_AUTH_URL: ${THAID_OAUTH_AUTH_URL:-https://imauthsbx.bora.dopa.go.th/api/v2/oauth2/auth/}
+      THAID_OAUTH_TOKEN_URL: ${THAID_OAUTH_TOKEN_URL:-https://imauthsbx.bora.dopa.go.th/api/v2/oauth2/token/}
+      THAID_OAUTH_REDIRECT_URI: ${THAID_OAUTH_REDIRECT_URI:-${PUBLIC_ORIGIN:-http://localhost}${THAID_OAUTH_CALLBACK_PATH:-/api/v1/auth/oauth/thaid/callback}}
+    volumes:
+      - ./secrets:/app/secrets:ro
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      couchdb-init:
+        condition: service_completed_successfully
+      fastapi:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
+  import-worker:
+    container_name: tent-import-worker-production
+    image: tent/frontend:latest
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      SHELTER_IMPORT_WORKER_URL: http://frontend:3000
+      SHELTER_IMPORT_WORKER_TOKEN: ${SHELTER_IMPORT_WORKER_TOKEN:?SHELTER_IMPORT_WORKER_TOKEN is required}
+    command: ["pnpm", "import-worker"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  shelter-close-worker:
+    container_name: tent-shelter-close-worker-production
+    image: tent/frontend:latest
+    depends_on:
+      frontend:
+        condition: service_healthy
+    environment:
+      SHELTER_CLOSE_WORKER_URL: http://frontend:3000
+      SHELTER_CLOSE_WORKER_TOKEN: ${SHELTER_CLOSE_WORKER_TOKEN:?SHELTER_CLOSE_WORKER_TOKEN is required}
+      SHELTER_CLOSE_WORKER_POLL_MS: ${SHELTER_CLOSE_WORKER_POLL_MS:-30000}
+      SHELTER_CLOSE_WORKER_TIMEOUT_MS: ${SHELTER_CLOSE_WORKER_TIMEOUT_MS:-30000}
+      SHELTER_CLOSE_CHUNK_BUDGET_MS: ${SHELTER_CLOSE_CHUNK_BUDGET_MS:-20000}
+      SHELTER_CLOSE_LEASE_MS: ${SHELTER_CLOSE_LEASE_MS:-60000}
+      SHELTER_CLOSE_STALE_MS: ${SHELTER_CLOSE_STALE_MS:-600000}
+    command: ["pnpm", "shelter-close-worker"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped

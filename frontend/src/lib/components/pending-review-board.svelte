@@ -1,0 +1,503 @@
+<script lang="ts">
+	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import Search from '@lucide/svelte/icons/search';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Info from '@lucide/svelte/icons/info';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Pagination from '$lib/components/ui/pagination/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import type { Snippet } from 'svelte';
+	import {
+		DONATION_QUEUE_FILTERS,
+		donationActionRef,
+		donationRefLabel,
+		donationStatusLabel,
+		filterDonationQueue,
+		isM6Donation,
+		M6SourceBadge,
+		queueGroupOf,
+		type DonationQueueFilter,
+		type PendingDonationRow
+	} from '$lib/features/donations';
+	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
+	import { langState } from '$lib/states/i18n.svelte';
+	import BoardSectionHeader from '$lib/components/board-section-header.svelte';
+
+	/**
+	 * "รายการของบริจาค" (#617) — every booking still in the shelter's hands: waiting for
+	 * review and waiting to be dropped off, in one list with a status filter. Review and
+	 * scan used to be two tabs showing largely the same rows.
+	 */
+	let {
+		requests = [],
+		loading = false,
+		filter = $bindable('all'),
+		error = null,
+		onRetry,
+		actions,
+		received,
+		onViewDetails
+	}: {
+		requests: PendingDonationRow[];
+		loading?: boolean;
+		/** The list could not be loaded — said as such, never as an empty queue. */
+		error?: string | null;
+		onRetry?: () => void;
+		filter?: DonationQueueFilter;
+		/** Top-right of the list — the scan and walk-in entry points. */
+		actions?: Snippet;
+		/** Body of the "รับแล้ว" filter (#821) — loaded page by page, so not part of `requests`. */
+		received?: Snippet;
+		onViewDetails: (request: PendingDonationRow) => void;
+	} = $props();
+
+	const STATUS_BADGE: Record<'pending' | 'awaiting' | 'received', string> = {
+		received: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+		pending: 'border-amber-200 bg-amber-50 text-amber-900',
+		awaiting: 'border-sky-200 bg-sky-50 text-sky-900'
+	};
+	const unitsQuery = useUnitsOfMeasure();
+	const units = $derived(unitsQuery.data ?? []);
+
+	const uid = $props.id();
+	const sourceId = `${uid}-source`;
+	const sortId = `${uid}-sort`;
+
+	let searchQuery = $state('');
+	let sourceFilter = $state('all');
+	let sortOrder = $state<'newest' | 'oldest'>('newest');
+
+	const SOURCE_OPTIONS = [
+		{ value: 'all', label: 'ทั้งหมด' },
+		{ value: 'unsolicited', label: 'รายการไม่อยู่ในประกาศ' },
+		{ value: 'solicited', label: 'รายการตามประกาศ' }
+	];
+	const SORT_OPTIONS = [
+		{ value: 'newest', label: 'ใหม่สุดก่อน' },
+		{ value: 'oldest', label: 'เก่าสุดก่อน' }
+	] as const;
+
+	const sourceLabel = $derived(
+		SOURCE_OPTIONS.find((o) => o.value === sourceFilter)?.label ?? sourceFilter
+	);
+	const sortLabel = $derived(SORT_OPTIONS.find((o) => o.value === sortOrder)?.label ?? sortOrder);
+
+	function itemsSummary(req: PendingDonationRow): string {
+		if (req.items.length === 0) return '—';
+		return req.items
+			.map(
+				(it) =>
+					`${it.free_text ?? it.item_id ?? 'ไม่ระบุ'} ${it.qty} ${formatUnit(it.unit, units, langState.current)}`
+			)
+			.join(', ');
+	}
+
+	/**
+	 * How long the request has been waiting. Returns an em dash rather than a made-up
+	 * duration when the doc carries no `declared_at` — staff prioritise this queue by
+	 * age, so a placeholder time would be read as fact.
+	 */
+	function formatRelativeTime(dateStr?: string | null): string {
+		if (!dateStr) return '—';
+		const parsed = Date.parse(dateStr);
+		if (Number.isNaN(parsed)) return '—';
+		const diffMins = Math.floor((Date.now() - parsed) / 60000);
+		if (diffMins < 1) return 'ส่งเมื่อสักครู่';
+		if (diffMins < 60) return `ส่งเมื่อ ${diffMins} นาทีที่แล้ว`;
+		const diffHours = Math.floor(diffMins / 60);
+		if (diffHours < 24) return `ส่งเมื่อ ${diffHours} ชั่วโมงที่แล้ว`;
+		return `ส่งเมื่อ ${Math.floor(diffHours / 24)} วันที่แล้ว`;
+	}
+
+	/**
+	 * Why this booking needs a human before it can be received.
+	 *
+	 * Since CR-052 §1.4 EVERY public booking opens in `pending_review`, so "it is in
+	 * this queue" is not by itself an unsolicited-goods flag — the two branches used to
+	 * return the same sentence, labelling every request as unsolicited.
+	 */
+	function getTriggerReason(req: PendingDonationRow): string {
+		if (isM6Donation(req)) {
+			return req.status === 'received'
+				? 'รับของจากคลังกลางแล้ว'
+				: 'ของจากคลังกลางกำลังเดินทาง — เปิดเพื่อตรวจรับเมื่อของมาถึง';
+		}
+		if (queueGroupOf(req.status) === 'awaiting') {
+			return 'อนุมัติแล้ว — รอผู้บริจาคนำของมาส่ง (เปิดเพื่อตรวจรับ)';
+		}
+		if (req.is_unsolicited) {
+			return 'สิ่งของนอกเหนือรายการแจ้งความต้องการ (Unsolicited Donation)';
+		}
+		return 'รายการตามประกาศ — รอเจ้าหน้าที่ยืนยันก่อนเข้าขั้นตรวจรับ';
+	}
+
+	const filteredRequests = $derived.by(() => {
+		let list = filterDonationQueue(requests, filter);
+
+		if (searchQuery.trim()) {
+			const q = searchQuery.toLowerCase().trim();
+			list = list.filter((r) => {
+				const nameMatch = r.donor_name?.toLowerCase().includes(q);
+				const refMatch =
+					r.booking_ref?.toLowerCase().includes(q) ||
+					r.m6?.request_code.toLowerCase().includes(q) ||
+					r.m6?.source_warehouse_name?.toLowerCase().includes(q);
+				const itemMatch = r.items?.some(
+					(it) => it.free_text?.toLowerCase().includes(q) || it.item_id?.toLowerCase().includes(q)
+				);
+				return nameMatch || refMatch || itemMatch;
+			});
+		}
+
+		if (sourceFilter === 'unsolicited') {
+			list = list.filter((r) => r.is_unsolicited);
+		} else if (sourceFilter === 'solicited') {
+			list = list.filter((r) => !r.is_unsolicited);
+		}
+
+		list.sort((a, b) => {
+			const dateA = a.declared_at ?? '';
+			const dateB = b.declared_at ?? '';
+			return sortOrder === 'newest' ? dateB.localeCompare(dateA) : dateA.localeCompare(dateB);
+		});
+
+		return list;
+	});
+
+	const PAGE_SIZE = 10;
+	let currentPage = $state(1);
+	// A filter change can leave the view past the last page — fall back to the last
+	// real page rather than render an empty queue over requests that do exist.
+	const pageCount = $derived(Math.max(1, Math.ceil(filteredRequests.length / PAGE_SIZE)));
+	const safePage = $derived(Math.min(currentPage, pageCount));
+	const pagedRequests = $derived(
+		filteredRequests.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+	);
+</script>
+
+{#snippet loadError()}
+	<div
+		class="flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-white p-6 text-center"
+		role="alert"
+	>
+		<p class="text-base font-semibold text-red-900">โหลดรายการของบริจาคไม่สำเร็จ</p>
+		<p class="text-sm text-slate-600">{error}</p>
+		{#if onRetry}
+			<Button type="button" variant="outline" class="min-h-11" onclick={onRetry}>ลองใหม่</Button>
+		{/if}
+	</div>
+{/snippet}
+
+<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
+	<BoardSectionHeader
+		icon={ClipboardCheck}
+		title="รายการของบริจาค"
+		description="ใบจองที่รอประเมินและรอมาส่ง — เปิดใบรอประเมินเพื่ออนุมัติหรือปฏิเสธ เปิดใบรอมาส่งเพื่อตรวจรับเข้าคลัง"
+		{actions}
+	/>
+
+	<!-- Status filter (#617) -->
+	<div
+		class="flex flex-wrap gap-2 border-b border-border/60 bg-card px-4 pt-4 pb-3"
+		role="group"
+		aria-label="กรองตามสถานะ"
+	>
+		{#each DONATION_QUEUE_FILTERS as option (option.value)}
+			{@const count =
+				option.value === 'received'
+					? null
+					: option.value === 'all'
+						? requests.length
+						: requests.filter((r) => queueGroupOf(r.status) === option.value).length}
+			<Button
+				type="button"
+				size="sm"
+				variant={filter === option.value ? 'default' : 'outline'}
+				aria-pressed={filter === option.value}
+				class="min-h-10 rounded-full px-4 text-xs font-bold"
+				onclick={() => (filter = option.value)}
+			>
+				{option.label}
+				{#if count !== null}
+					<span class="tabular-nums opacity-80">({count})</span>
+				{/if}
+			</Button>
+		{/each}
+	</div>
+
+	{#if filter === 'received'}
+		{@render received?.()}
+	{:else}
+		<!-- Filter Bar -->
+		<div class="border-b border-border/60 bg-card p-4">
+			<div class="flex flex-col gap-3 md:flex-row md:items-end">
+				<!-- Search input -->
+				<div class="relative flex-1">
+					<Search
+						class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+					/>
+					<Input
+						type="text"
+						placeholder="ค้นหาชื่อผู้บริจาค, รหัสคำขอ, หรือรายการสิ่งของ..."
+						bind:value={searchQuery}
+						class="h-9 rounded-xl pl-9 text-xs"
+					/>
+				</div>
+
+				<!-- Filter dropdowns -->
+				<div class="flex flex-wrap items-end gap-2">
+					<div class="space-y-1">
+						<Label
+							id="{sourceId}-label"
+							for={sourceId}
+							class="text-xs font-semibold text-slate-600"
+						>
+							ที่มา
+						</Label>
+						<Select.Root type="single" bind:value={sourceFilter}>
+							<!-- Label + own text, so a screen reader also hears the selected value. -->
+							<Select.Trigger
+								id={sourceId}
+								aria-labelledby="{sourceId}-label {sourceId}"
+								class="h-9 rounded-xl text-xs data-[size=default]:h-9"
+							>
+								{sourceLabel}
+							</Select.Trigger>
+							<Select.Content>
+								{#each SOURCE_OPTIONS as option (option.value)}
+									<Select.Item value={option.value} label={option.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+
+					<div class="space-y-1">
+						<Label id="{sortId}-label" for={sortId} class="text-xs font-semibold text-slate-600">
+							เรียง
+						</Label>
+						<Select.Root type="single" bind:value={sortOrder}>
+							<Select.Trigger
+								id={sortId}
+								aria-labelledby="{sortId}-label {sortId}"
+								class="h-9 rounded-xl text-xs data-[size=default]:h-9"
+							>
+								{sortLabel}
+							</Select.Trigger>
+							<Select.Content>
+								{#each SORT_OPTIONS as option (option.value)}
+									<Select.Item value={option.value} label={option.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Mobile cards (< md) -->
+		<div class="space-y-3 p-4 md:hidden">
+			{#if loading}
+				<div
+					class="rounded-xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500 shadow-2xs"
+				>
+					กำลังโหลดข้อมูล...
+				</div>
+			{:else if error}
+				{@render loadError()}
+			{:else if filteredRequests.length === 0}
+				<div
+					class="rounded-xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500 shadow-2xs"
+				>
+					ไม่มีรายการของบริจาคในสถานะนี้
+				</div>
+			{:else}
+				{#each pagedRequests as req (donationActionRef(req) ?? req.declared_at)}
+					<article class="space-y-3 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+						<div>
+							{#if isM6Donation(req)}
+								<M6SourceBadge row={req} showCode={false} />
+							{:else}
+								<div class="text-base font-bold text-slate-900">
+									{req.donor_name || 'ไม่ระบุชื่อ'}
+								</div>
+							{/if}
+							<div class="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
+								<Badge
+									variant="outline"
+									class="text-xs font-bold {STATUS_BADGE[queueGroupOf(req.status)]}"
+								>
+									{donationStatusLabel(req.status)}
+								</Badge>
+								<span class="font-semibold text-slate-500">{donationRefLabel(req)}</span>
+								<span class="text-slate-400">·</span>
+								<span class="text-slate-500">{formatRelativeTime(req.declared_at)}</span>
+							</div>
+						</div>
+
+						<div class="rounded-lg border border-slate-200/80 bg-slate-50/80 p-3">
+							<p class="text-xs font-semibold text-slate-500">รายการที่เสนอ</p>
+							<p class="mt-1 text-sm font-medium text-slate-800">{itemsSummary(req)}</p>
+						</div>
+
+						<div
+							class="inline-flex items-start gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-medium text-sky-900"
+						>
+							<Info class="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+							<span>{getTriggerReason(req)}</span>
+						</div>
+
+						<Button
+							variant="outline"
+							type="button"
+							onclick={() => onViewDetails(req)}
+							class="min-h-11 w-full gap-1.5 rounded-xl border-sky-200 bg-sky-50 px-3.5 text-sm font-bold text-sky-900 hover:bg-sky-100"
+						>
+							<SlidersHorizontal class="h-4 w-4" />
+							จัดการ
+						</Button>
+					</article>
+				{/each}
+			{/if}
+		</div>
+
+		<!-- Desktop table (md+) -->
+		<div class="hidden overflow-x-auto md:block">
+			<Table.Root class="w-full border-collapse text-left">
+				<Table.Header>
+					<Table.Row
+						class="border-b border-border bg-muted/15 text-xs font-bold text-muted-foreground"
+					>
+						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
+							>ผู้ส่งและรหัสคำขอ (DONOR INFO)</Table.Head
+						>
+						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
+							>รายการที่เสนอ (ITEMS PROPOSED)</Table.Head
+						>
+						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
+							>ประเด็นการตรวจสอบ (TRIGGER REASON)</Table.Head
+						>
+						<Table.Head class="px-6 py-4 text-right text-xs font-bold text-foreground/80"
+							>การจัดการคำขอ (ACTION)</Table.Head
+						>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body class="divide-y divide-border/60 text-xs">
+					{#if loading}
+						<Table.Row>
+							<Table.Cell colspan={4} class="px-6 py-12 text-center text-muted-foreground">
+								กำลังโหลดข้อมูล...
+							</Table.Cell>
+						</Table.Row>
+					{:else if error}
+						<Table.Row>
+							<Table.Cell colspan={4} class="px-6 py-8">{@render loadError()}</Table.Cell>
+						</Table.Row>
+					{:else if filteredRequests.length === 0}
+						<Table.Row>
+							<Table.Cell colspan={4} class="px-6 py-12 text-center text-muted-foreground">
+								ไม่มีรายการของบริจาคในสถานะนี้
+							</Table.Cell>
+						</Table.Row>
+					{:else}
+						{#each pagedRequests as req (donationActionRef(req) ?? req.declared_at)}
+							<Table.Row class="transition-colors hover:bg-muted/10">
+								<!-- Donor Info & Ref -->
+								<Table.Cell class="min-w-[240px] px-6 py-4">
+									{#if isM6Donation(req)}
+										<M6SourceBadge row={req} showCode={false} />
+									{:else}
+										<div class="text-sm font-bold text-foreground">
+											{req.donor_name || 'ไม่ระบุชื่อ'}
+										</div>
+									{/if}
+									<div class="mt-1.5 flex flex-wrap items-center gap-2 text-2xs">
+										<Badge
+											variant="outline"
+											class="text-2xs font-bold {STATUS_BADGE[queueGroupOf(req.status)]}"
+										>
+											{donationStatusLabel(req.status)}
+										</Badge>
+										<span class="font-semibold text-muted-foreground">
+											{donationRefLabel(req)}
+										</span>
+										<span class="text-muted-foreground">·</span>
+										<span class="text-muted-foreground">
+											{formatRelativeTime(req.declared_at)}
+										</span>
+									</div>
+								</Table.Cell>
+
+								<!-- Items Proposed -->
+								<Table.Cell class="min-w-[260px] px-6 py-4 text-xs font-medium text-foreground">
+									{itemsSummary(req)}
+								</Table.Cell>
+
+								<!-- Trigger Reason -->
+								<Table.Cell class="min-w-[300px] px-6 py-4">
+									<div
+										class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-medium text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
+									>
+										<Info class="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
+										<span>{getTriggerReason(req)}</span>
+									</div>
+								</Table.Cell>
+
+								<!-- Action Button -->
+								<Table.Cell class="px-6 py-4 text-right">
+									<Button
+										variant="outline"
+										type="button"
+										onclick={() => onViewDetails(req)}
+										class="h-9 gap-1.5 rounded-xl border-blue-200 bg-blue-50/80 px-3.5 text-xs font-bold text-blue-700 hover:bg-blue-100 hover:text-blue-800 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
+									>
+										<SlidersHorizontal class="h-3.5 w-3.5" />
+										จัดการ
+									</Button>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					{/if}
+				</Table.Body>
+			</Table.Root>
+		</div>
+
+		{#if filteredRequests.length > PAGE_SIZE}
+			<div
+				class="flex flex-col items-center justify-between gap-3 border-t border-border/60 p-4 sm:flex-row"
+			>
+				<p class="text-2xs text-muted-foreground">
+					แสดง {(safePage - 1) * PAGE_SIZE + 1}–{Math.min(
+						safePage * PAGE_SIZE,
+						filteredRequests.length
+					)}
+					จาก {filteredRequests.length} คำขอ
+				</p>
+				<Pagination.Root
+					bind:page={currentPage}
+					count={filteredRequests.length}
+					perPage={PAGE_SIZE}
+				>
+					{#snippet children({ pages })}
+						<Pagination.Content>
+							<Pagination.Previous />
+							{#each pages as p, i (p.type === 'page' ? `page-${p.value}` : `ellipsis-${i}`)}
+								<Pagination.Item>
+									{#if p.type === 'page'}
+										<Pagination.Link page={p} isActive={p.value === safePage} />
+									{:else}
+										<Pagination.Ellipsis />
+									{/if}
+								</Pagination.Item>
+							{/each}
+							<Pagination.Next />
+						</Pagination.Content>
+					{/snippet}
+				</Pagination.Root>
+			</div>
+		{/if}
+	{/if}
+</div>

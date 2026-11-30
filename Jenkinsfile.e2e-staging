@@ -1,0 +1,141 @@
+// Manual review (decision 2026-10-09): no GitHub commit status; humans read the Staging E2E Report before promoting to main.
+pipeline {
+    agent { label 'mgmt' }
+
+    options {
+        skipDefaultCheckout(true)
+        disableConcurrentBuilds(abortPrevious: true)
+        buildDiscarder(logRotator(numToKeepStr: '20', daysToKeepStr: '14'))
+        // @critical + @smoke remote set ran past 30 min in build #64 (playwright globalTimeout 2h);
+        // this pipeline timeout also covers image build, health check and post actions.
+        timeout(time: 135, unit: 'MINUTES')
+        timestamps()
+    }
+
+    parameters {
+        string(name: 'DEPLOY_COMMIT', defaultValue: '', description: 'Exact commit deployed to Staging')
+        string(name: 'STAGING_URL', defaultValue: 'https://shelter.importstar.dev', description: 'Staging base URL')
+    }
+
+    stages {
+        stage('Validate and Checkout Deployed Commit') {
+            steps {
+                checkout scm
+                script {
+                    if (!(params.DEPLOY_COMMIT ==~ /[0-9a-f]{40}/)) {
+                        error('DEPLOY_COMMIT must be a full 40-character lowercase Git SHA')
+                    }
+                    if (!(params.STAGING_URL ==~ /https:\/\/[^\s\/]+\/?/)) {
+                        error('STAGING_URL must be an HTTPS origin without a path')
+                    }
+                }
+                withEnv(["DEPLOY_COMMIT=${params.DEPLOY_COMMIT}"]) {
+                    sh '''
+                        set -eu
+                        git fetch --no-tags origin +refs/heads/staging:refs/remotes/origin/staging
+                        git cat-file -e "${DEPLOY_COMMIT}^{commit}"
+                        git merge-base --is-ancestor "$DEPLOY_COMMIT" origin/staging
+                        git checkout --detach "$DEPLOY_COMMIT"
+                        test "$(git rev-parse HEAD)" = "$DEPLOY_COMMIT"
+                    '''
+                }
+            }
+        }
+
+        stage('Wait for Staging Readiness') {
+            steps {
+                withEnv(["STAGING_URL=${params.STAGING_URL.replaceAll('/+$', '')}"]) {
+                    sh '''
+                        set -eu
+                        health_body="$(mktemp)"
+                        trap 'rm -f "$health_body"' EXIT
+                        deadline=$(( $(date +%s) + 120 ))
+
+                        while [ "$(date +%s)" -lt "$deadline" ]; do
+                            status="$(curl --silent --show-error --output "$health_body" --write-out '%{http_code}' --max-time 10 "$STAGING_URL/api/health" || true)"
+                            body="$(tr -d '\r\n' < "$health_body")"
+                            if [ "$status" = '200' ] && [ "$body" = '{"ok":true,"service":"frontend"}' ]; then
+                                echo 'Staging health check passed.'
+                                exit 0
+                            fi
+                            sleep 5
+                        done
+
+                        echo 'Staging did not return the expected health payload within 120 seconds.' >&2
+                        exit 1
+                    '''
+                }
+            }
+        }
+
+        // @critical (live-write) journeys only run when the tent-staging-e2e-env
+        // credential itself sets ALLOW_REMOTE_WRITES=true (see e2e/.env.example and
+        // CAN_WRITE in e2e/helpers/e2e-env.ts) — never hardcoded here, so flipping
+        // it is a credential change the owner controls, not a pipeline code change.
+        stage('Run Staging E2E (@critical + @smoke)') {
+            steps {
+                withCredentials([
+                    file(credentialsId: 'tent-staging-e2e-env', variable: 'E2E_ENV_FILE')
+                ]) {
+                    withEnv([
+                        'CI=true',
+                        "E2E_BASE_URL=${params.STAGING_URL.replaceAll('/+$', '')}"
+                    ]) {
+                        sh 'scripts/run-staging-e2e.sh'
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            junit allowEmptyResults: true, testResults: 'frontend/test-results/staging/junit.xml'
+            publishHTML(target: [
+                allowMissing: true,
+                alwaysLinkToLastBuild: true,
+                keepAll: true,
+                reportDir: 'frontend/playwright-report/staging',
+                reportFiles: 'index.html',
+                reportName: 'Staging E2E Report'
+            ])
+            archiveArtifacts allowEmptyArchive: true, artifacts: 'frontend/test-results/staging/**/*,frontend/playwright-report/staging/**/*', fingerprint: false
+            // Discord notification (ci/README.md), every result: the root deploy job triggers this
+            // job without waiting, so this is the only place the E2E result is reported. Never
+            // fails the build; if the job failed before checkout, the script is absent and the
+            // notification is skipped.
+            script {
+                try {
+                    if (fileExists('ci/discord-notify.sh')) {
+                        withCredentials([string(credentialsId: 'tent-discord-webhook-ci', variable: 'DISCORD_WEBHOOK_URL')]) {
+                            withEnv([
+                                'NOTIFY_KIND=e2e',
+                                'NOTIFY_USERNAME=Tent E2E',
+                                "NOTIFY_RESULT=${currentBuild.currentResult}",
+                                "NOTIFY_JOB=${env.JOB_NAME ?: ''}",
+                                "NOTIFY_BRANCH=${env.BRANCH_NAME ?: ''}",
+                                "NOTIFY_BUILD_NUMBER=${env.BUILD_NUMBER ?: ''}",
+                                "NOTIFY_BUILD_URL=${env.BUILD_URL ?: ''}",
+                                "NOTIFY_COMMIT=${params.DEPLOY_COMMIT ?: ''}",
+                                "NOTIFY_DURATION=${currentBuild.durationString.replace(' and counting', '')}",
+                                // publishHTML serves reportName 'Staging E2E Report' at Staging_20E2E_20Report/.
+                                "NOTIFY_DETAIL=Report: ${env.BUILD_URL ?: ''}Staging_20E2E_20Report/ · ${params.STAGING_URL ?: ''}"
+                            ]) {
+                                def rc = sh(script: './ci/discord-notify.sh', returnStatus: true)
+                                if (rc != 0) {
+                                    echo "WARNING: Discord notification failed (exit ${rc}); ignoring."
+                                }
+                            }
+                        }
+                    }
+                } catch (err) {
+                    echo "WARNING: Discord notification skipped: ${err.message}"
+                }
+            }
+            cleanWs(cleanWhenNotBuilt: false,
+                    deleteDirs: true,
+                    disableDeferredWipeout: true,
+                    notFailBuild: true)
+        }
+    }
+}

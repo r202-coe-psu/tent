@@ -1,0 +1,195 @@
+<script lang="ts">
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
+	import * as Table from '$lib/components/ui/table';
+	import { Skeleton } from '$lib/components/ui/skeleton';
+	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
+	import AlertCircle from '@lucide/svelte/icons/alert-circle';
+	import { AGE_BUCKET_LABELS } from '$lib/features/dashboard';
+	import {
+		overviewFiltersSchema,
+		type OverviewFilters,
+		type PreRegistrationListItem
+	} from '../domain';
+	import { usePreRegistrations } from '../application/queries';
+	import { formatThaiDateTime } from '$lib/utils/date';
+	import { getCountryName } from '$lib/utils/country';
+	import OverviewFilterBar from './overview-filter-bar.svelte';
+
+	const PAGE_SIZE = 20;
+
+	let filters = $state<OverviewFilters>(overviewFiltersSchema.parse({ limit: PAGE_SIZE }));
+
+	const listQuery = usePreRegistrations(() => filters);
+
+	const items = $derived(listQuery.data?.items ?? []);
+	const total = $derived(listQuery.data?.total ?? 0);
+	const limit = $derived(filters.limit);
+	// The server snaps to the last page when the total shrinks; show the offset it actually used.
+	const offset = $derived(
+		listQuery.isPlaceholderData ? filters.offset : (listQuery.data?.offset ?? filters.offset)
+	);
+	const pageStart = $derived(total === 0 ? 0 : offset + 1);
+	const pageEnd = $derived(Math.min(offset + limit, total));
+	const currentPage = $derived(Math.floor(offset / limit) + 1);
+
+	function onFiltersChange(next: OverviewFilters) {
+		const resetOffset =
+			next.site_kind !== filters.site_kind ||
+			next.operation_status !== filters.operation_status ||
+			next.stay_bucket !== filters.stay_bucket ||
+			next.source !== filters.source ||
+			next.household_id !== filters.household_id ||
+			next.q !== filters.q ||
+			next.limit !== filters.limit;
+		filters = resetOffset ? { ...next, offset: 0 } : next;
+	}
+
+	function formatWhen(value: string | null): string {
+		if (!value) return '—';
+		return formatThaiDateTime(value) || value;
+	}
+
+	function countryLabel(item: PreRegistrationListItem): string {
+		return item.country ? getCountryName(item.country) : '—';
+	}
+
+	function originLabel(item: PreRegistrationListItem): string {
+		return [item.province, item.district, item.subdistrict].filter(Boolean).join(' / ') || '—';
+	}
+	import PreRegStatusBadge from './prereg-status-badge.svelte';
+	import PreRegShelterCell from './prereg-shelter-cell.svelte';
+	import PreRegNameLink from './prereg-name-link.svelte';
+</script>
+
+{#snippet household(item: PreRegistrationListItem)}
+	{#if item.household_name}
+		<span title={item.household_id ?? undefined}>{item.household_name}</span>
+	{:else if item.household_id}
+		<span class="font-mono text-xs text-slate-500">{item.household_id}</span>
+	{:else}
+		<span class="text-slate-400">—</span>
+	{/if}
+{/snippet}
+
+<StaffPageShell
+	title="ลงทะเบียนล่วงหน้า"
+	description="ตรวจสอบผู้ลงทะเบียนล่วงหน้าทั้งหมด สถานะการเข้าศูนย์ และศูนย์พักพิงปลายทาง"
+>
+	<OverviewFilterBar
+		{filters}
+		onChange={onFiltersChange}
+		showHouseholdFilter={true}
+		showExternalOption={false}
+	/>
+
+	{#if listQuery.isError}
+		<Alert variant="destructive">
+			<AlertCircle class="h-4 w-4" />
+			<AlertTitle>เกิดข้อผิดพลาด</AlertTitle>
+			<AlertDescription>ไม่สามารถโหลดรายการลงทะเบียนล่วงหน้าได้</AlertDescription>
+		</Alert>
+	{/if}
+
+	<div class="space-y-3">
+		<div
+			class="transition-opacity {listQuery.isPlaceholderData ? 'opacity-60' : ''}"
+			aria-busy={listQuery.isPlaceholderData}
+		>
+			{#if listQuery.isPending && items.length === 0}
+				<Skeleton class="h-48 w-full rounded-xl" />
+			{:else if items.length === 0}
+				<p class="py-8 text-center text-sm text-slate-500">ไม่พบรายการ</p>
+			{:else}
+				<ul
+					role="list"
+					class="divide-y rounded-xl border border-slate-200/80 bg-white md:hidden"
+					data-testid="prereg-cards"
+				>
+					{#each items as item (item.id)}
+						<li class="space-y-2 p-3 text-sm">
+							<div class="flex flex-wrap items-start justify-between gap-2">
+								<div class="min-w-0"><PreRegNameLink {item} /></div>
+								<PreRegStatusBadge {item} />
+							</div>
+							<!-- Phones: label above value (the long address label no longer squeezes the value
+							column); from sm up: fixed label column + value. -->
+							<dl
+								class="grid grid-cols-1 gap-y-0.5 text-slate-700 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-1 [&>dd]:mb-1.5 sm:[&>dd]:mb-0"
+							>
+								<dt class="text-slate-500">ครอบครัว</dt>
+								<dd class="break-words">{@render household(item)}</dd>
+								<dt class="text-slate-500">ศูนย์พักพิง</dt>
+								<dd class="break-words"><PreRegShelterCell {item} /></dd>
+								<dt class="text-slate-500">ที่อยู่ (จังหวัด / อำเภอ / ตำบล)</dt>
+								<dd class="break-words">{originLabel(item)}</dd>
+								<dt class="text-slate-500">ประเทศ</dt>
+								<dd>{countryLabel(item)}</dd>
+								<dt class="text-slate-500">ช่วงอายุ</dt>
+								<dd>{AGE_BUCKET_LABELS[item.age_band] ?? item.age_band}</dd>
+								<dt class="text-slate-500">ลงทะเบียน</dt>
+								<dd class="tabular-nums">{formatWhen(item.registered_at)}</dd>
+							</dl>
+						</li>
+					{/each}
+				</ul>
+				<div class="hidden overflow-x-auto rounded-xl border border-slate-200/80 bg-white md:block">
+					<Table.Root>
+						<Table.Header>
+							<Table.Row>
+								<Table.Head>ชื่อ</Table.Head>
+								<Table.Head>ครอบครัว</Table.Head>
+								<Table.Head>สถานะการเข้าศูนย์</Table.Head>
+								<Table.Head>ศูนย์พักพิง</Table.Head>
+								<Table.Head>ที่อยู่ (จังหวัด / อำเภอ / ตำบล)</Table.Head>
+								<Table.Head>ประเทศ</Table.Head>
+								<Table.Head>ช่วงอายุ</Table.Head>
+								<Table.Head>เวลาลงทะเบียน</Table.Head>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each items as item (item.id)}
+								<Table.Row>
+									<Table.Cell>
+										<PreRegNameLink {item} />
+									</Table.Cell>
+									<Table.Cell class="text-sm font-medium text-slate-800">
+										{@render household(item)}
+									</Table.Cell>
+									<Table.Cell>
+										<PreRegStatusBadge {item} />
+									</Table.Cell>
+									<Table.Cell>
+										<PreRegShelterCell {item} />
+									</Table.Cell>
+									<Table.Cell class="text-sm text-slate-700">{originLabel(item)}</Table.Cell>
+									<Table.Cell class="text-sm text-slate-700">{countryLabel(item)}</Table.Cell>
+									<Table.Cell class="text-sm text-slate-700">
+										{AGE_BUCKET_LABELS[item.age_band] ?? item.age_band}
+									</Table.Cell>
+									<Table.Cell class="text-sm text-slate-700 tabular-nums">
+										{formatWhen(item.registered_at)}
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+				</div>
+			{/if}
+		</div>
+		{#if total > limit}
+			<div class="flex flex-col gap-2 px-1 sm:flex-row sm:items-center sm:justify-between">
+				<div class="text-xs text-slate-500 tabular-nums">
+					แสดง {pageStart.toLocaleString('th-TH')} - {pageEnd.toLocaleString('th-TH')} จาก
+					{total.toLocaleString('th-TH')} รายการ
+				</div>
+				<PaginationControls
+					bind:page={() => currentPage, (p) => (filters = { ...filters, offset: (p - 1) * limit })}
+					count={total}
+					perPage={limit}
+					class="h-7 min-w-7 text-xs"
+				/>
+			</div>
+		{/if}
+	</div>
+</StaffPageShell>

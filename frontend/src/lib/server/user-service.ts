@@ -1,0 +1,1907 @@
+import { randomBytes } from 'node:crypto';
+import {
+	activeManagerShelter,
+	adminRaw,
+	bootstrapAdminName,
+	isProtectedBootstrapAdmin
+} from '$lib/server/couch-admin';
+import { ServiceError, serviceErrorFromCouch, type Caller } from '$lib/server/couch-admin';
+import {
+	SHELTER_MANAGER,
+	STAFF_CAPABILITIES,
+	VOLUNTEER_COORDINATOR,
+	capabilitiesForShelter,
+	compoundCapabilityRole,
+	hasCapabilityInShelter,
+	hasShelterScope,
+	isAppSystemAdmin,
+	isLastAppSystemAdmin,
+	isSystemAdmin,
+	mergeEdgeShelters,
+	managerShelterCodes,
+	mergeShelterAssignment,
+	rolesFromAssignments,
+	shelterCodeFromRoles,
+	shelterCodesFromRoles
+} from '$lib/auth/roles';
+import { normalizeThaiPhone, THAI_MOBILE_PHONE_MESSAGE } from '$lib/db/model';
+import {
+	grantFor,
+	isCoordinatorGrantableRole,
+	pruneRoleGrants,
+	withoutGrantedRole,
+	type RoleGrant
+} from '$lib/auth/role-grants';
+import { assertUsersWritable, isEdgeMode } from '$lib/server/edge-mode';
+import { recordRoleGrantAudit } from '$lib/server/role-grant-audit';
+import { validatePassword, validateProvisionedPassword } from '$lib/server/password-policy';
+import {
+	hashSecurityAnswer,
+	verifySecurityAnswer,
+	getSecurityQuestionLabel
+} from '$lib/server/security-questions';
+import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
+import { mintStaffTokenHash } from '$lib/server/staff-card-token';
+import { isValidStaffTokenHash } from '$lib/features/users/server';
+import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
+import { createAuditEntry } from '$lib/features/shared';
+
+/**
+ * User service — the ONLY module that writes CouchDB `_users` with admin creds.
+ * `/api/v1/users` (role-gated) calls it. `/api/register` used to call it for
+ * public self-signup; that endpoint now answers 404 (#474). This keeps a
+ * single audited admin-write surface that mirrors the
+ * future FastAPI route boundary. Authorization happens in the handlers
+ * (couch-admin.authorizeUserWrite / assertCanGrant) BEFORE these run.
+ *
+ * Uses `adminRaw` (status, no throw) so failures map to contract
+ * {@link ServiceError} codes with a safe `description` (no admin URL).
+ */
+
+const USER_PREFIX = 'org.couchdb.user:';
+
+/** MFA IdP — Google OIDC (CR-124) and ThaID Digital ID BORA (CR-ThaID). */
+export type MfaProviderType = 'google' | 'thaid';
+
+export interface MfaProvider {
+	type: MfaProviderType;
+	/** OIDC `sub` — stable identity; never use email or citizen ID as primary. */
+	subject: string;
+	/** Display-only (Google email). */
+	email?: string | null;
+	/** Display-only (ThaID full name in Thai). */
+	name?: string | null;
+	/** Display-only (ThaID masked citizen ID: 1-xxxx-xxxxx-12-3). */
+	pid_masked?: string | null;
+	linked_at: string;
+	verified_at?: string | null;
+}
+
+export interface UserMfa {
+	providers: MfaProvider[];
+}
+
+export interface UserSummary {
+	name: string;
+	roles: string[];
+	display_name?: string | null;
+	shelter_id?: string | null;
+	personnel_type?: 'staff' | 'volunteer';
+	organization?: string | null;
+	position?: string | null;
+	phone?: string | null;
+	email?: string | null;
+	notes?: string | null;
+	volunteer_id?: string | null;
+	duty_window?: {
+		start_ts: string;
+		end_ts: string;
+	} | null;
+	active?: boolean;
+	must_change_password?: boolean;
+	has_security_question?: boolean;
+	/** True when a staff card token hash is stored; the hash itself is never returned. */
+	has_staff_card: boolean;
+	affiliation_tags?: string[];
+	/** Time-limited roles issued by a volunteer coordinator (#955). Absent = none. */
+	role_grants?: RoleGrant[];
+	/** True when at least one MFA provider (Google or ThaID) is linked. */
+	mfa_enrolled?: boolean;
+	/** CR-124 — linked Google email for display (admin / me). */
+	mfa_google_email?: string | null;
+	/** CR-ThaID — linked ThaID name for display. */
+	mfa_thaid_name?: string | null;
+	/** CR-ThaID — linked ThaID masked PID for display. */
+	mfa_thaid_pid_masked?: string | null;
+}
+
+export async function getCurrentUserProfile(
+	name: string
+): Promise<Pick<UserSummary, 'name' | 'display_name'>> {
+	try {
+		const user = toSummary(await readUserDoc(name, 'read current user'));
+		return { name: user.name, display_name: user.display_name };
+	} catch (e) {
+		// Session can exist without a `_users` profile doc (bootstrap CouchDB
+		// admin). Match `/api/v1/auth/me` — fall back to username, don't 422.
+		if (e instanceof ServiceError && e.code === 'VALIDATION') {
+			return { name, display_name: name };
+		}
+		throw e;
+	}
+}
+
+export interface CouchUserDoc {
+	_id: string;
+	_rev?: string;
+	name: string;
+	roles: string[];
+	type: string;
+	display_name?: string | null;
+	shelter_id?: string | null;
+	personnel_type?: 'staff' | 'volunteer';
+	organization?: string | null;
+	position?: string | null;
+	phone?: string | null;
+	email?: string | null;
+	notes?: string | null;
+	volunteer_id?: string | null;
+	staff_token_hash?: string;
+	duty_window?: {
+		start_ts: string;
+		end_ts: string;
+	} | null;
+	active?: boolean;
+	must_change_password?: boolean;
+	security_question?: {
+		question_id: string;
+		answer_hash: string;
+		salt: string;
+		set_at: string;
+	} | null;
+	affiliation_tags?: string[];
+	/** Time-limited roles issued by a volunteer coordinator (#955); the worker revokes them. */
+	role_grants?: RoleGrant[];
+	/** CR-124 — null / missing = not enrolled for Google step-up. */
+	mfa?: UserMfa | null;
+	/** CouchDB password salt — required to mint AuthSession (Phase 2). */
+	salt?: string;
+	/** CR-171 — every shelter code the user ever held `shelter:{code}` for (append-only; replication routing only). */
+	edge_shelters?: string[];
+	/** CR-171 — soft-delete timestamp; null / missing = live account. */
+	deleted_at?: string | null;
+	/** CR-171 — `_users` name of whoever soft-deleted the account. */
+	deleted_by?: string | null;
+	/** PDPA & Non-disclosure agreement consent status (issue #1246). */
+	consent?: UserConsentStatus | null;
+}
+
+/** CR-171 FR-5 — a soft-deleted account is not a user for any management / login path. */
+export function isDeletedUserDoc(doc: { deleted_at?: string | null } | null | undefined): boolean {
+	return Boolean(doc?.deleted_at);
+}
+
+/**
+ * CR-171 FR-1 — `edge_shelters` after a roles change: existing ∪ shelters in the OLD roles ∪ the
+ * new roles. Folding in the old roles matters for docs written before the backfill — otherwise the
+ * shelter being removed is never recorded and its edge never receives the revocation.
+ */
+function nextEdgeShelters(doc: CouchUserDoc, nextRoles: readonly string[]): string[] {
+	return mergeEdgeShelters(mergeEdgeShelters(doc.edge_shelters, doc.roles ?? []), nextRoles);
+}
+
+/**
+ * #1298 FR-5 — per-shelter edge replication accounts (`repl_<code>_<suffix>`, role `repl:<CODE>`)
+ * are provisioned by `scripts/central-repl-user.sh`, never through user management. Treated as not
+ * found by every read / list / update / reset / delete path here.
+ */
+export function isReplUserDoc(doc: { roles?: readonly string[] } | null | undefined): boolean {
+	return (doc?.roles ?? []).some((role) => role.startsWith('repl:'));
+}
+
+function userDocId(name: string): string {
+	return `${USER_PREFIX}${encodeURIComponent(name)}`;
+}
+
+/** Return the Google MFA provider on a `_users` doc, or null. */
+export function getGoogleMfa(doc: CouchUserDoc): MfaProvider | null {
+	const providers = doc.mfa?.providers;
+	if (!providers?.length) return null;
+	return providers.find((p) => p.type === 'google') ?? null;
+}
+
+/** Return the ThaID MFA provider on a `_users` doc, or null. */
+export function getThaidMfa(doc: CouchUserDoc): MfaProvider | null {
+	const providers = doc.mfa?.providers;
+	if (!providers?.length) return null;
+	return providers.find((p) => p.type === 'thaid') ?? null;
+}
+
+function toSummary(doc: CouchUserDoc): UserSummary {
+	const google = getGoogleMfa(doc);
+	const thaid = getThaidMfa(doc);
+	return {
+		name: doc.name,
+		roles: doc.roles ?? [],
+		display_name: doc.display_name ?? null,
+		shelter_id: doc.shelter_id ?? null,
+		personnel_type: doc.personnel_type ?? 'staff',
+		organization: doc.organization ?? null,
+		position: doc.position ?? null,
+		phone: doc.phone ?? null,
+		email: doc.email ?? null,
+		notes: doc.notes ?? null,
+		volunteer_id: doc.volunteer_id ?? null,
+		duty_window: doc.duty_window ?? null,
+		active: doc.active ?? true,
+		must_change_password: doc.must_change_password ?? false,
+		has_security_question: Boolean(doc.security_question?.answer_hash),
+		has_staff_card: isValidStaffTokenHash(doc.staff_token_hash),
+		affiliation_tags: doc.affiliation_tags ?? [],
+		role_grants: doc.role_grants ?? [],
+		mfa_enrolled: Boolean(google || thaid),
+		mfa_google_email: google?.email ?? null,
+		mfa_thaid_name: thaid?.name ?? null,
+		mfa_thaid_pid_masked: thaid?.pid_masked ?? null
+	};
+}
+
+function logBlockedBootstrapAdmin(caller: string, target: string, action: string): void {
+	console.warn(`[users] blocked ${action} of bootstrap admin "${target}" by "${caller}"`);
+}
+
+function rejectBootstrapMutation(caller: Caller, target: string, action: string): never {
+	logBlockedBootstrapAdmin(caller.name, target, action);
+	throw new ServiceError('FORBIDDEN', 'Cannot modify the system bootstrap admin');
+}
+
+async function fetchAllUserDocs(): Promise<CouchUserDoc[]> {
+	const res = await adminRaw('/_users/_all_docs?include_docs=true', 'GET');
+	if (res.status >= 400) throw serviceErrorFromCouch('list users', res.status, res.data);
+	const rows = (res.data as { rows?: { id: string; doc: CouchUserDoc }[] })?.rows ?? [];
+	// Soft-deleted accounts (CR-171) and repl:* replication accounts (#1298) are invisible to list /
+	// SA count / phone + OAuth lookups.
+	return rows
+		.filter(
+			(r) =>
+				r.id.startsWith(USER_PREFIX) && r.doc && !isDeletedUserDoc(r.doc) && !isReplUserDoc(r.doc)
+		)
+		.map((r) => r.doc);
+}
+
+/**
+ * `display_name` per user name for the given names (CR-192 Amendment 2 rank). Names with no
+ * user doc or no display name are left out — callers fall back to the name itself. Returns
+ * nothing else from the user doc.
+ */
+export async function getDisplayNames(names: readonly string[]): Promise<Map<string, string>> {
+	const out = new Map<string, string>();
+	const unique = [...new Set(names)].filter(Boolean);
+	if (unique.length === 0) return out;
+	const res = await adminRaw('/_users/_all_docs?include_docs=true', 'POST', {
+		keys: unique.map((n) => `${USER_PREFIX}${n}`)
+	});
+	if (res.status >= 400) throw serviceErrorFromCouch('read display names', res.status, res.data);
+	const rows = (res.data as { rows?: { doc?: CouchUserDoc | null }[] })?.rows ?? [];
+	for (const row of rows) {
+		const doc = row.doc;
+		if (
+			doc?.name &&
+			!isDeletedUserDoc(doc) &&
+			typeof doc.display_name === 'string' &&
+			doc.display_name.trim()
+		) {
+			out.set(doc.name, doc.display_name.trim());
+		}
+	}
+	return out;
+}
+
+async function countAppSystemAdmins(): Promise<number> {
+	const docs = await fetchAllUserDocs();
+	return docs.filter((d) => isAppSystemAdmin(d.roles ?? [])).length;
+}
+
+async function assertNotLastAppSa(targetRoles: readonly string[]): Promise<void> {
+	const count = await countAppSystemAdmins();
+	if (isLastAppSystemAdmin(targetRoles, count)) {
+		throw new ServiceError('FORBIDDEN', 'Cannot remove the last system admin');
+	}
+}
+
+/** CR-171 FR-6 — CONFLICT for a username reserved by a soft-deleted account. */
+class DeletedNameConflictError extends ServiceError {
+	constructor() {
+		super('CONFLICT', 'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว กรุณาใช้ชื่ออื่น');
+		this.name = 'DeletedNameConflictError';
+	}
+}
+
+/** Exact name match wins; otherwise the one whose name differs only in case. Skips soft-deleted docs (CR-171). */
+function findUserDocIgnoringCase(docs: CouchUserDoc[], name: string): CouchUserDoc | undefined {
+	const lower = name.toLowerCase();
+	const live = docs.filter((d) => !isDeletedUserDoc(d));
+	return live.find((d) => d.name === name) ?? live.find((d) => d.name?.toLowerCase() === lower);
+}
+
+/** The `name` an account is actually stored under (legacy accounts may be mixed case). */
+async function storedUserName(name: string): Promise<string> {
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	// A soft-deleted exact match (CR-171) is not "stored": fall through to a live case-variant.
+	if (got.status !== 404 && !(got.status === 200 && isDeletedUserDoc(got.data as CouchUserDoc))) {
+		return name;
+	}
+	return findUserDocIgnoringCase(await fetchAllUserDocs(), name)?.name ?? name;
+}
+
+/** Read a LIVE user; a soft-deleted doc (CR-171) is reported as not found. */
+async function readUserDoc(name: string, action: string): Promise<CouchUserDoc> {
+	const doc = await readUserDocIncludingDeleted(name, action);
+	if (isDeletedUserDoc(doc) || isReplUserDoc(doc))
+		throw new ServiceError('VALIDATION', `User "${name}" not found`);
+	return doc;
+}
+
+async function readUserDocIncludingDeleted(name: string, action: string): Promise<CouchUserDoc> {
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	if (got.status === 404) {
+		const body = got.data as { reason?: string } | null;
+		if (body?.reason === 'Database does not exist.') {
+			throw serviceErrorFromCouch(action, got.status, got.data);
+		}
+		throw new ServiceError('VALIDATION', `User "${name}" not found`);
+	}
+	if (got.status >= 400) throw serviceErrorFromCouch(action, got.status, got.data);
+	return got.data as CouchUserDoc;
+}
+
+/** Account phone = a 10-digit mobile that also signs in (CR-210 — landlines no longer accepted). */
+const PHONE_LOGIN_RE = /^0\d{9}$/;
+
+function normalizePhone(value: string | null | undefined): string | null {
+	if (value == null) return null;
+	const normalized = normalizeThaiPhone(value);
+	return normalized.length > 0 ? normalized : null;
+}
+
+/**
+ * A set phone must be a 10-digit mobile. It signs in (`resolveLoginName`), so it must be unique
+ * across `_users.phone` and must not collide with another account's CouchDB `name` (FR-5).
+ */
+async function assertPhoneAvailable(
+	phone: string | null,
+	excludeName?: string
+): Promise<string | null> {
+	const normalized = normalizePhone(phone);
+	if (!normalized) return null;
+	if (!PHONE_LOGIN_RE.test(normalized)) {
+		throw new ServiceError('VALIDATION', THAI_MOBILE_PHONE_MESSAGE);
+	}
+
+	const docs = await fetchAllUserDocs();
+	for (const doc of docs) {
+		if (excludeName && doc.name === excludeName) continue;
+		if (doc.name === normalized) {
+			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ชนกับ username ของบัญชีอื่น`);
+		}
+		if (doc.phone === normalized) {
+			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ถูกใช้โดยบัญชีอื่นแล้ว`);
+		}
+	}
+	return normalized;
+}
+
+/** Resolve a login identifier to CouchDB `name` (username or contact phone). */
+export async function resolveLoginName(identifier: string): Promise<string> {
+	const raw = identifier.trim();
+	if (!raw) return raw;
+
+	try {
+		await readUserDoc(raw, 'resolve login');
+		return raw;
+	} catch (e) {
+		if (!(e instanceof ServiceError) || e.code !== 'VALIDATION') throw e;
+	}
+
+	if (!PHONE_LOGIN_RE.test(raw)) return raw;
+
+	const docs = await fetchAllUserDocs();
+	const match = docs.find((d) => d.phone === raw);
+	return match?.name ?? raw;
+}
+
+/** Find CouchDB username whose contact `phone` matches (or null). */
+export async function findUserNameByPhone(phone: string): Promise<string | null> {
+	const normalized = normalizePhone(phone);
+	if (!normalized || !PHONE_LOGIN_RE.test(normalized)) return null;
+	const docs = await fetchAllUserDocs();
+	return docs.find((d) => d.phone === normalized)?.name ?? null;
+}
+
+/** Create a `_users` login. Caller authorization + role validation happen first. */
+export async function createUser(input: {
+	name: string;
+	password: string;
+	display_name: string;
+	roles: string[];
+	personnel_type?: 'staff' | 'volunteer';
+	organization?: string | null;
+	position?: string | null;
+	phone?: string | null;
+	email?: string | null;
+	notes?: string | null;
+	volunteer_id?: string | null;
+	duty_window?: {
+		start_ts: string;
+		end_ts: string;
+	} | null;
+	active?: boolean;
+	must_change_password?: boolean;
+	security_question?: {
+		question_id: string;
+		answer_hash: string;
+		salt: string;
+		set_at: string;
+	} | null;
+	affiliation_tags?: string[];
+	role_grants?: RoleGrant[];
+}): Promise<void> {
+	assertUsersWritable();
+	const {
+		name,
+		display_name,
+		roles,
+		personnel_type = 'staff',
+		organization,
+		position,
+		phone,
+		email,
+		notes,
+		volunteer_id,
+		duty_window,
+		active = true,
+		must_change_password = false,
+		security_question,
+		affiliation_tags,
+		role_grants
+	} = input;
+	const bootstrap = bootstrapAdminName();
+	if (isProtectedBootstrapAdmin({ name, roles }, bootstrap)) {
+		throw new ServiceError('FORBIDDEN', 'Cannot create a user with the bootstrap admin name');
+	}
+	const password = validateProvisionedPassword(input.password, {
+		phone,
+		personnelType: personnel_type,
+		mustChangePassword: must_change_password
+	});
+	const normalizedPhone = await assertPhoneAvailable(phone ?? null, name);
+	const newDoc = {
+		name,
+		password,
+		display_name,
+		roles,
+		type: 'user',
+		shelter_id: shelterCodeFromRoles(roles),
+		personnel_type,
+		organization: organization ?? null,
+		position: position ?? null,
+		phone: normalizedPhone,
+		email: email ?? null,
+		notes: notes ?? null,
+		volunteer_id: volunteer_id ?? null,
+		...(volunteer_id || personnel_type === 'volunteer'
+			? {}
+			: { staff_token_hash: await mintStaffTokenHash() }),
+		duty_window: duty_window ?? null,
+		active,
+		must_change_password,
+		security_question: security_question ?? null,
+		affiliation_tags: affiliation_tags ?? [],
+		edge_shelters: mergeEdgeShelters(null, roles),
+		deleted_at: null,
+		deleted_by: null,
+		...(role_grants?.length ? { role_grants } : {})
+	};
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', newDoc);
+	if (res.status === 409) {
+		// CR-171 FR-6 — never overwrite an existing doc. A soft-deleted name stays reserved.
+		const existing = await readUserDocIncludingDeleted(name, 'read user');
+		if (isDeletedUserDoc(existing)) throw new DeletedNameConflictError();
+		throw new ServiceError('CONFLICT', `User "${name}" already exists`);
+	}
+	if (res.status >= 400) throw serviceErrorFromCouch('create user', res.status, res.data);
+}
+
+/**
+ * Create a user, or if the username already exists and the caller is a manager,
+ * merge the caller's shelter assignment into the existing account (add from outside).
+ */
+export type UserWriteResult = {
+	before: CouchUserDoc | null;
+	after: CouchUserDoc | null;
+};
+
+export type UserDeleteResult = UserWriteResult & { deleted: boolean };
+
+export type UserCreateResult = UserWriteResult & { merged: boolean };
+
+/**
+ * One volunteer profile, one account: refuse to create or merge `name` for a profile already
+ * linked to a different live account in any shelter. The client checks only the accounts of the
+ * shelter it works in (#477), so this is the guard that sees every shelter. Thrown before the
+ * create, so its CONFLICT never reaches the add-from-outside merge.
+ */
+async function assertVolunteerProfileUnlinked(
+	name: string,
+	volunteerId: string | null | undefined
+): Promise<void> {
+	if (!volunteerId) return;
+	const lower = name.toLowerCase();
+	const other = (await fetchAllUserDocs()).find(
+		(d) => d.volunteer_id === volunteerId && d.name.toLowerCase() !== lower
+	);
+	if (other) {
+		throw new ServiceError(
+			'CONFLICT',
+			`อาสาสมัครนี้มีบัญชี ${other.name} แล้ว กรุณาจัดการผ่านหน้าผู้ใช้งาน`
+		);
+	}
+}
+
+export async function createOrMergeUser(
+	input: Parameters<typeof createUser>[0],
+	caller: Caller,
+	options: VolunteerRoleOptions
+): Promise<UserCreateResult> {
+	assertUsersWritable();
+	if (input.personnel_type === 'volunteer') {
+		for (const code of shelterCodesFromRoles(input.roles)) {
+			if (capabilitiesForShelter(input.roles, code).length === 0) {
+				throw new ServiceError(
+					'VALIDATION',
+					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+				);
+			}
+		}
+		const issued = addedShelterRoles([], input.roles);
+		if (issued.length > 0) {
+			if (!input.volunteer_id) {
+				throw new ServiceError('VALIDATION', 'อาสาสมัครต้องยืนยันตัวตนก่อนจึงจะออกสิทธิ์ได้');
+			}
+			const shelters = [...new Set(issued.map((r) => r.shelter_code))];
+			await options.verifyVolunteerRoles(shelters, input.volunteer_id);
+		}
+	}
+	await assertVolunteerProfileUnlinked(input.name, input.volunteer_id);
+	try {
+		await createUser(input);
+		if (input.personnel_type === 'volunteer') {
+			try {
+				await auditPermanentRoles(input.name, addedShelterRoles([], input.roles), caller.name);
+			} catch (auditErr) {
+				// Rollback newly created user doc so we never leave an account with permanent roles
+				// that was not audited (W1 / fail-closed / retry-safe).
+				const doc = await readUserDoc(input.name, 'rollback unaudited user');
+				await adminRaw(`/_users/${userDocId(input.name)}?rev=${doc._rev}`, 'DELETE');
+				throw auditErr;
+			}
+		}
+		return { merged: false, before: null, after: null };
+	} catch (e) {
+		if (!(e instanceof ServiceError) || e.code !== 'CONFLICT' || caller.isSA) throw e;
+		if (e instanceof DeletedNameConflictError) throw e; // reserved name: never merge into a deleted account
+		const code = activeManagerShelter(caller);
+		if (!code) throw e;
+		const caps = capabilitiesForShelter(input.roles, code);
+		if (caps.length === 0) throw e;
+		// The account named must be the one the request means: a volunteer profile only merges
+		// into its own active volunteer account (CR-221 A1-4), never another person's.
+		if (input.volunteer_id || input.personnel_type === 'volunteer') {
+			const existing = await readUserDoc(input.name, 'read user');
+			if (
+				(existing.volunteer_id ?? null) !== (input.volunteer_id ?? null) ||
+				existing.personnel_type !== 'volunteer' ||
+				existing.active === false
+			) {
+				throw new ServiceError(
+					'FORBIDDEN',
+					'อีเมลนี้มีบัญชีอยู่แล้วหรือสิทธิ์ไม่ตรงกัน กรุณาจัดการผ่านหน้าผู้ใช้งาน'
+				);
+			}
+		}
+		// A manager's merge gives the role for good: a coordinator grant of the same role becomes
+		// permanent instead of lapsing or being replaced later (CR-221 A1).
+		const merged = await updateUser(
+			input.name,
+			{
+				roles: input.roles,
+				permanent_roles: caps.map((cap) => compoundCapabilityRole(code, cap))
+			},
+			caller,
+			options
+		);
+		return { merged: true, ...merged };
+	}
+}
+
+/**
+ * A grant or revoke is a read-modify-write on the `_rev` it read: a 409 means the account changed
+ * meanwhile (another coordinator, or the worker sweep). Nothing was written, so answer CONFLICT
+ * ("try again") rather than an opaque 500.
+ */
+function assertGrantWritten(action: string, res: { status: number; data: unknown }): void {
+	if (res.status === 409) {
+		throw new ServiceError('CONFLICT', 'ข้อมูลบัญชีเพิ่งถูกเปลี่ยนโดยผู้อื่น กรุณาลองอีกครั้ง');
+	}
+	if (res.status >= 400) throw serviceErrorFromCouch(action, res.status, res.data);
+}
+
+/**
+ * An existing account a coordinator may extend (draft-coordinator-limited-access-grant FR-7):
+ * the volunteer's own active volunteer account, never a system admin, a shelter manager or a
+ * coordinator in any shelter, and never the caller's own account. 403 and no write otherwise.
+ */
+function assertGrantableTarget(existing: CouchUserDoc, volunteerId: string, actor: string): void {
+	const roles = existing.roles ?? [];
+	if (
+		existing.name === actor ||
+		existing.volunteer_id !== volunteerId ||
+		existing.personnel_type !== 'volunteer' ||
+		existing.active === false ||
+		isProtectedBootstrapAdmin(existing, bootstrapAdminName()) ||
+		isSystemAdmin(roles) ||
+		hasCapabilityInShelter(roles, null, SHELTER_MANAGER) ||
+		hasCapabilityInShelter(roles, null, VOLUNTEER_COORDINATOR)
+	) {
+		throw new ServiceError(
+			'FORBIDDEN',
+			'บัญชีนี้ออกสิทธิ์ผ่านผู้ประสานงานไม่ได้ กรุณาให้ผู้จัดการศูนย์จัดการผ่านหน้าผู้ใช้งาน'
+		);
+	}
+}
+
+/**
+ * Give a volunteer one time-limited staff role on their account (#955). Creates the account on
+ * first grant; on a re-grant it renews or shortens the grant of the same role, or replaces the
+ * coordinator grants in this shelter with the new role (#1044), and never touches the password.
+ * A role the account already holds without a grant (given by a shelter manager) is left alone.
+ * Who may grant, and what, is decided by the caller except the target-account rules, which are
+ * enforced here before any write. The audit is written after the `_users` write succeeds
+ * (FR-14).
+ */
+export async function grantCoordinatorRole(input: {
+	name: string;
+	password: string;
+	display_name: string;
+	organization: string | null;
+	phone: string | null;
+	volunteer_id: string;
+	/** `volunteer.user_name` of the profile, when it is already linked to an account. */
+	linked_user_name: string | null;
+	grant: RoleGrant;
+}): Promise<{ created: boolean; unchanged: boolean; name: string }> {
+	assertUsersWritable();
+	const { volunteer_id, grant } = input;
+	const code = grant.shelter_code;
+	const actor = grant.granted_by;
+	if (!isCoordinatorGrantableRole(grant.role)) {
+		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
+	}
+	const docs = await fetchAllUserDocs();
+	// A legacy mixed-case account is found by any casing; its stored name is the doc id.
+	const existing = findUserDocIgnoringCase(docs, input.name);
+	const name = existing?.name ?? input.name;
+	if (existing) assertGrantableTarget(existing, volunteer_id, actor);
+	const otherLinked = docs.find(
+		(d) =>
+			d.volunteer_id === volunteer_id && d.name !== name && hasShelterScope(d.roles ?? [], code)
+	);
+	if (
+		otherLinked ||
+		(input.linked_user_name &&
+			input.linked_user_name !== name &&
+			docs.some((d) => d.name === input.linked_user_name))
+	) {
+		throw new ServiceError(
+			'CONFLICT',
+			'อาสาสมัครนี้มีบัญชีอื่นแล้ว กรุณาให้ผู้จัดการศูนย์จัดการผ่านหน้าผู้ใช้งาน'
+		);
+	}
+
+	if (!existing) {
+		await createUser({
+			name,
+			password: input.password,
+			display_name: input.display_name,
+			roles: rolesFromAssignments([{ shelter_code: code, capabilities: [grant.role] }]),
+			personnel_type: 'volunteer',
+			organization: input.organization,
+			phone: input.phone,
+			email: name,
+			volunteer_id,
+			must_change_password: true,
+			role_grants: [grant]
+		});
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: 'role_grant.issued',
+			role: grant.role,
+			expires_at: grant.expires_at,
+			actor,
+			verified_by: grant.verified_by
+		});
+		return { created: true, unchanged: false, name };
+	}
+
+	const roles = existing.roles ?? [];
+	const previous = grantFor(existing.role_grants, code, grant.role);
+	const hasRole = hasCapabilityInShelter(roles, code, grant.role);
+	// A role a manager gave here (no grant) stays the manager's (CR-221 A1-2): a grant of the same
+	// role would share its compound role, and its expiry would take the permanent role with it.
+	// Other roles may still be granted beside it.
+	if (hasRole && previous === null) {
+		throw new ServiceError('FORBIDDEN', 'ตำแหน่งนี้ผู้จัดการศูนย์ให้ไว้แล้ว');
+	}
+	// Any coordinator of the shelter may renew or shorten any grant here (CR-221 FR-17); the issuer
+	// stays on the grant and the audit records the caller as `actor`.
+	const shortened =
+		previous !== null && Date.parse(grant.expires_at) < Date.parse(previous.expires_at);
+	// A volunteer holds one coordinator grant per shelter (CR-221 FR-18, A1-1): picking another
+	// role replaces the coordinator grants here in this same write, so the shelter scope never
+	// lapses in between. Roles a manager gave (no grant) stay as they are.
+	const replaced = (existing.role_grants ?? []).filter(
+		(g) => g.shelter_code === code && g.role !== grant.role
+	);
+	const replacedRoles = new Set(replaced.map((g) => g.role));
+	const keptCapabilities = capabilitiesForShelter(roles, code).filter(
+		(cap) => !replacedRoles.has(cap)
+	);
+	const nextRoles =
+		hasRole && replaced.length === 0
+			? roles
+			: mergeShelterAssignment(roles, code, [
+					...keptCapabilities.filter((cap) => cap !== grant.role),
+					grant.role
+				]);
+	// Editing a grant needs no new identity check (CR-221 FR-3), so `grant` may carry none: the
+	// grant keeps the verification it was issued under.
+	const inheritedVerification = previous?.verified_by ?? replaced[0]?.verified_by;
+	const base = {
+		...grant,
+		...(grant.verified_by || !inheritedVerification ? {} : { verified_by: inheritedVerification })
+	};
+	const role_grants = [
+		...(existing.role_grants ?? []).filter((g) => g.shelter_code !== code),
+		previous ? { ...base, granted_by: previous.granted_by, granted_at: previous.granted_at } : base
+	];
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
+		...existing,
+		roles: nextRoles,
+		shelter_id: shelterCodeFromRoles(nextRoles),
+		role_grants,
+		edge_shelters: nextEdgeShelters(existing, nextRoles) // CR-171 FR-1
+	});
+	assertGrantWritten('grant volunteer role', res);
+	for (const old of replaced) {
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: 'role_grant.revoked',
+			role: old.role,
+			expires_at: old.expires_at,
+			actor,
+			granted_by: old.granted_by
+		});
+	}
+	await recordRoleGrantAudit({
+		shelter_code: code,
+		user_name: name,
+		reason: !previous
+			? 'role_grant.issued'
+			: shortened
+				? 'role_grant.shortened'
+				: 'role_grant.renewed',
+		role: grant.role,
+		expires_at: grant.expires_at,
+		...(previous ? { previous_expires_at: previous.expires_at } : {}),
+		actor,
+		...(previous ? { granted_by: previous.granted_by } : {}),
+		verified_by: base.verified_by
+	});
+	return { created: false, unchanged: false, name };
+}
+
+/**
+ * A coordinator takes back any coordinator grant in their shelter (CR-221 FR-17), not only one
+ * they issued: the role and its grant go, and the shelter scope with the last role there, as the
+ * worker sweep does for an expiry. A role without a grant (given by a manager) is 403 and stays.
+ * The audit records the caller as `actor` and the original issuer as `granted_by`. The account
+ * and password stay.
+ */
+export async function revokeCoordinatorGrant(input: {
+	name: string;
+	volunteer_id: string;
+	shelter_code: string;
+	role: string;
+	actor: string;
+}): Promise<void> {
+	assertUsersWritable();
+	const { volunteer_id, shelter_code: code, role, actor } = input;
+	if (!isCoordinatorGrantableRole(role)) {
+		throw new ServiceError('FORBIDDEN', 'A coordinator may not revoke this role');
+	}
+	const doc = await readUserDoc(await storedUserName(input.name), 'read user');
+	const name = doc.name;
+	const grant = grantFor(doc.role_grants, code, role);
+	if (doc.volunteer_id !== volunteer_id || !grant) {
+		throw new ServiceError('FORBIDDEN', 'ไม่พบสิทธิ์ที่ผู้ประสานงานถอนได้ในศูนย์นี้');
+	}
+	const next = withoutGrantedRole(doc.roles ?? [], doc.role_grants, code, role);
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
+		...doc,
+		roles: next.roles,
+		role_grants: next.role_grants,
+		shelter_id: shelterCodeFromRoles(next.roles),
+		edge_shelters: nextEdgeShelters(doc, next.roles) // CR-171 FR-1
+	});
+	assertGrantWritten('revoke volunteer role', res);
+	await recordRoleGrantAudit({
+		shelter_code: code,
+		user_name: name,
+		reason: 'role_grant.revoked',
+		role,
+		expires_at: grant.expires_at,
+		actor,
+		granted_by: grant.granted_by
+	});
+}
+
+/**
+ * What the coordinator dialog may know about the account linked to a volunteer, in one shelter
+ * (FR-8, #1044): whether it exists, its grants there, and the roles a manager gave there (no
+ * grant). Never the account doc. A missing account, or one linked to another volunteer, counts as
+ * none.
+ */
+export async function readVolunteerAccount(input: {
+	name: string;
+	volunteer_id: string;
+	shelter_code: string;
+}): Promise<{ exists: boolean; grants: RoleGrant[]; permanent_roles: string[] }> {
+	const none = { exists: false, grants: [], permanent_roles: [] };
+	const got = await adminRaw(`/_users/${userDocId(input.name)}`, 'GET');
+	if (got.status === 404) return none;
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (doc.volunteer_id !== input.volunteer_id || isDeletedUserDoc(doc)) return none; // CR-171 FR-5
+	const grants = (doc.role_grants ?? []).filter((g) => g.shelter_code === input.shelter_code);
+	const granted = new Set(grants.map((g) => g.role));
+	return {
+		exists: true,
+		grants,
+		permanent_roles: capabilitiesForShelter(doc.roles ?? [], input.shelter_code).filter(
+			(role) => !granted.has(role)
+		)
+	};
+}
+
+/** One volunteer account as the shelter's volunteer table shows it (#1044). */
+export type ShelterVolunteerAccount = {
+	volunteer_id: string;
+	name: string;
+	active: boolean;
+	/** Coordinator grants in this shelter, each with its expiry and who issued it. */
+	grants: { role: string; expires_at: string; granted_by: string }[];
+	/** Roles a manager gave in this shelter (no expiry). */
+	permanent_roles: string[];
+};
+
+/** The only `_users` fields `ShelterVolunteerAccount` is built from; never a hash, salt or key. */
+const SHELTER_ACCOUNT_FIELDS = [
+	'_id',
+	'name',
+	'personnel_type',
+	'volunteer_id',
+	'active',
+	'roles',
+	'role_grants',
+	'deleted_at'
+];
+
+/**
+ * The accounts linked to a shelter's volunteer profiles, read in one request (#1044). A profile
+ * whose `user_name` points at no account, or at an account linked to another volunteer, is left
+ * out. Kept even when it holds nothing in the shelter any more: that is the "expired" state.
+ *
+ * `narrow` reads only `SHELTER_ACCOUNT_FIELDS` (`_find` + `fields`) instead of whole user docs:
+ * for the anonymous portal path, so a password hash or salt is never loaded for a phone-number
+ * request. The back-office keeps the whole-doc read.
+ */
+export async function readShelterVolunteerAccounts(
+	links: readonly { volunteer_id: string; name: string }[],
+	shelterCode: string,
+	opts: { narrow?: boolean } = {}
+): Promise<ShelterVolunteerAccount[]> {
+	if (links.length === 0) return [];
+	// `_all_docs` keys are raw doc ids; `userDocId` is URL-encoded for paths.
+	const idOf = (name: string) => `${USER_PREFIX}${name}`;
+	const ids = [...new Set(links.map((link) => idOf(link.name)))];
+	let docs: Map<string, CouchUserDoc>;
+	if (opts.narrow) {
+		const res = await adminRaw('/_users/_find', 'POST', {
+			selector: { _id: { $in: ids } },
+			fields: SHELTER_ACCOUNT_FIELDS,
+			limit: ids.length
+		});
+		if (res.status >= 400) throw serviceErrorFromCouch('read users', res.status, res.data);
+		const found = (res.data as { docs?: CouchUserDoc[] } | null)?.docs ?? [];
+		docs = new Map(found.map((doc) => [doc._id, doc] as const));
+	} else {
+		const res = await adminRaw('/_users/_all_docs?include_docs=true', 'POST', { keys: ids });
+		if (res.status >= 400) throw serviceErrorFromCouch('read users', res.status, res.data);
+		const rows = (res.data as { rows?: { key: string; doc?: CouchUserDoc | null }[] })?.rows ?? [];
+		docs = new Map(rows.flatMap((row) => (row.doc ? [[row.key, row.doc] as const] : [])));
+	}
+	return links.flatMap((link) => {
+		const doc = docs.get(idOf(link.name));
+		// Only the volunteer's own volunteer account counts (CR-221 FR-6, FR-7), as in
+		// `readVolunteerAccount`: never a staff account a profile's `user_name` happens to name.
+		if (
+			!doc ||
+			isDeletedUserDoc(doc) || // CR-171 FR-5
+			doc.personnel_type !== 'volunteer' ||
+			doc.volunteer_id !== link.volunteer_id
+		) {
+			return [];
+		}
+		const grants = (doc.role_grants ?? []).filter((g) => g.shelter_code === shelterCode);
+		const granted = new Set(grants.map((g) => g.role));
+		return [
+			{
+				volunteer_id: link.volunteer_id,
+				name: doc.name,
+				active: doc.active ?? true,
+				grants: grants.map((g) => ({
+					role: g.role,
+					expires_at: g.expires_at,
+					granted_by: g.granted_by
+				})),
+				permanent_roles: capabilitiesForShelter(doc.roles ?? [], shelterCode).filter(
+					(role) => !granted.has(role)
+				)
+			}
+		];
+	});
+}
+
+/** List users, scoped: SA sees all; a manager sees the users of the shelter they work in (#477). */
+export async function listUsers(caller: Caller): Promise<UserSummary[]> {
+	const bootstrap = bootstrapAdminName();
+	const all = (await fetchAllUserDocs())
+		.filter((d) => !isProtectedBootstrapAdmin(d, bootstrap))
+		.map(toSummary);
+	if (caller.isSA) return all;
+	// The shelter the manager works in (#477), not every shelter they manage.
+	const active = activeManagerShelter(caller);
+	const codes = active ? [active] : [];
+	return all.filter((u) => codes.some((code) => hasShelterScope(u.roles, code)));
+}
+
+/** Minimal colleague entry — enough to pick a handover target, no contact/PII fields. */
+export interface StaffDirectoryEntry {
+	name: string;
+	display_name: string | null;
+}
+
+/**
+ * Active staff of a shelter (incident handover picker, IL-P5): holds at least one shelter
+ * capability for `code` and is not a volunteer account (`personnel_type = volunteer`).
+ * Optional `capabilities` narrows to staff holding at least one of them in `code`.
+ * Callers are gated by `requireShelterScopeOrSA` — colleagues' names only, no contact/PII.
+ */
+export async function listShelterStaffDirectory(
+	code: string,
+	opts?: { capabilities?: readonly string[] }
+): Promise<StaffDirectoryEntry[]> {
+	const wanted = opts?.capabilities;
+	const bootstrap = bootstrapAdminName();
+	return (await fetchAllUserDocs())
+		.filter((d) => !isProtectedBootstrapAdmin(d, bootstrap))
+		.filter((d) => (d.active ?? true) && d.personnel_type !== 'volunteer')
+		.filter((d) => {
+			const caps = capabilitiesForShelter(d.roles ?? [], code);
+			return wanted ? caps.some((c) => wanted.includes(c)) : caps.length > 0;
+		})
+		.map((d) => ({ name: d.name, display_name: toSummary(d).display_name ?? null }))
+		.sort((a, b) => (a.display_name ?? a.name).localeCompare(b.display_name ?? b.name, 'th'));
+}
+
+function managerMayMutateTarget(caller: Caller, targetRoles: readonly string[]): string {
+	if (isAppSystemAdmin(targetRoles)) {
+		throw new ServiceError('FORBIDDEN', 'A manager may not modify a system admin');
+	}
+	const code = activeManagerShelter(caller);
+	if (!code) {
+		throw new ServiceError('FORBIDDEN', 'Manager has no shelter scope');
+	}
+	// Never a manager of ANY shelter, not only one this caller manages: the write can change the
+	// password, reset it or unlink MFA, so a manager of SH002 must not take over an SH001 manager
+	// who is merely staff in SH002 (PR #1523 review). Only a system admin edits managers.
+	if (managerShelterCodes(targetRoles).length > 0) {
+		throw new ServiceError('FORBIDDEN', 'A manager may not modify another shelter manager');
+	}
+	// Allow add-from-outside: target need not already be in this shelter.
+	const capsHere = capabilitiesForShelter(targetRoles, code);
+	const staff = STAFF_CAPABILITIES as readonly string[];
+	if (capsHere.some((c) => !staff.includes(c))) {
+		throw new ServiceError('FORBIDDEN', 'A manager may only manage staff users in their shelter');
+	}
+	return code;
+}
+
+/** Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain. */
+export async function deleteUser(name: string, caller: Caller): Promise<UserDeleteResult> {
+	assertUsersWritable();
+	const doc = await readUserDoc(name, 'read user');
+
+	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		rejectBootstrapMutation(caller, name, 'delete');
+	}
+
+	if (!caller.isSA) {
+		const code = managerMayMutateTarget(caller, doc.roles ?? []);
+		if (!hasShelterScope(doc.roles ?? [], code)) {
+			throw new ServiceError('FORBIDDEN', 'A manager may only remove users in their own shelter');
+		}
+		const remaining = mergeShelterAssignment(doc.roles ?? [], code, []);
+		if (remaining.length > 0) {
+			// The shelter's grants go with its roles, or a later permanent re-grant would expire.
+			const roleGrants = pruneRoleGrants(doc.role_grants, remaining);
+			const updatedDoc = {
+				...doc,
+				...(doc.role_grants !== undefined ? { role_grants: roleGrants } : {}),
+				roles: remaining,
+				shelter_id: shelterCodeFromRoles(remaining),
+				edge_shelters: nextEdgeShelters(doc, remaining)
+			};
+			const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+			if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
+			await auditDroppedGrants(name, doc.role_grants, roleGrants, remaining, [], caller.name);
+			return { deleted: false, before: doc, after: updatedDoc as CouchUserDoc };
+		}
+	} else {
+		await assertNotLastAppSa(doc.roles ?? []);
+	}
+
+	// CR-171 FR-3 — never DELETE: a tombstone has no `roles`, so the filtered edge replica would
+	// never receive it. Soft delete keeps `edge_shelters`, so the new revision still replicates.
+	const softDeleted = {
+		...doc,
+		roles: [],
+		shelter_id: null,
+		active: false,
+		password: randomBytes(32).toString('hex'),
+		deleted_at: new Date().toISOString(),
+		deleted_by: caller.name,
+		edge_shelters: nextEdgeShelters(doc, [])
+	} as CouchUserDoc & { password?: string; password_sha?: string };
+	delete softDeleted.password_sha;
+	delete softDeleted.salt;
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', softDeleted);
+	if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
+	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
+}
+
+/** How a save checks roles it newly gives a volunteer account (CR-221 A1-7). Required: no default. */
+export type VolunteerRoleOptions = {
+	/**
+	 * Checks the linked profile is verified in these shelters, before anything is written; throws to
+	 * refuse. Lives with the volunteers feature, so callers pass it in.
+	 */
+	verifyVolunteerRoles: (shelterCodes: string[], volunteerId: string) => Promise<void>;
+};
+
+/** Update an existing user. Managers merge roles for their shelter only. */
+export async function updateUser(
+	name: string,
+	input: {
+		password?: string;
+		display_name?: string;
+		roles?: string[];
+		personnel_type?: 'staff' | 'volunteer';
+		organization?: string | null;
+		position?: string | null;
+		phone?: string | null;
+		email?: string | null;
+		notes?: string | null;
+		volunteer_id?: string | null;
+		duty_window?: {
+			start_ts: string;
+			end_ts: string;
+		} | null;
+		active?: boolean;
+		must_change_password?: boolean;
+		affiliation_tags?: string[];
+		/** Compound roles (`SHxxx:<role>`) to make permanent: their coordinator grant is removed. */
+		permanent_roles?: string[];
+	},
+	caller: Caller,
+	options: VolunteerRoleOptions
+): Promise<UserWriteResult> {
+	assertUsersWritable();
+	const doc = await readUserDoc(name, 'read user');
+
+	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		rejectBootstrapMutation(caller, name, 'update');
+	}
+
+	// A volunteer account is closed whole by a system admin only (CR-221 FR-23); a manager takes the
+	// volunteer's role in the shelter back instead. An unchanged `active` echoed by a form is fine.
+	if (
+		!caller.isSA &&
+		input.active !== undefined &&
+		doc.personnel_type === 'volunteer' &&
+		input.active !== (doc.active ?? true)
+	) {
+		throw new ServiceError('FORBIDDEN', 'บัญชีจิตอาสาใช้การถอนสิทธิ์ในศูนย์แทนการปิดบัญชี');
+	}
+
+	// One volunteer profile, one account (CR FR-5b) — also when an edit relinks the profile.
+	if (input.volunteer_id && input.volunteer_id !== doc.volunteer_id) {
+		await assertVolunteerProfileUnlinked(name, input.volunteer_id);
+	}
+
+	let nextRoles = input.roles;
+
+	if (!caller.isSA) {
+		const code = managerMayMutateTarget(caller, doc.roles ?? []);
+		if (!hasShelterScope(doc.roles ?? [], code)) {
+			// Add-from-outside: a target not yet in this shelter may only be pulled in via `roles`.
+			// Allow-list (not deny-list) so any other/new field is rejected by default; a mixed
+			// request (roles + any other field) is rejected whole, never partially applied.
+			// `permanent_roles` rides with a merge's roles and is limited to the manager's shelter below.
+			const extra = Object.entries(input).filter(
+				([k, v]) => k !== 'roles' && k !== 'permanent_roles' && v !== undefined
+			);
+			if (!input.roles || extra.length > 0) {
+				throw new ServiceError(
+					'FORBIDDEN',
+					'A manager may only edit users in their own shelter (outside users: roles only)'
+				);
+			}
+		}
+		if (input.roles) {
+			const { assertCanGrant } = await import('./couch-admin');
+			assertCanGrant(caller, input.roles);
+			const caps = capabilitiesForShelter(input.roles, code);
+			nextRoles = mergeShelterAssignment(doc.roles ?? [], code, caps);
+		}
+	} else {
+		if (input.roles) {
+			const { assertCanGrant } = await import('./couch-admin');
+			assertCanGrant(caller, input.roles);
+			if (isAppSystemAdmin(doc.roles ?? []) && !isAppSystemAdmin(input.roles)) {
+				await assertNotLastAppSa(doc.roles ?? []);
+			}
+			nextRoles = input.roles;
+		}
+	}
+
+	const permanentRoles = input.permanent_roles ?? [];
+	if (!caller.isSA) {
+		const code = activeManagerShelter(caller);
+		if (permanentRoles.some((role) => !code || !role.startsWith(`${code}:`))) {
+			throw new ServiceError('FORBIDDEN', 'A manager may only change grants in their own shelter');
+		}
+	}
+	// A grant lives only as long as its role: keep it when a save keeps the role (#955). A grant
+	// whose role was already gone is stale; a manager re-adding that role gives it for good (FR-9).
+	const roleGrants = pruneRoleGrants(
+		pruneRoleGrants(doc.role_grants, doc.roles ?? []),
+		nextRoles ?? doc.roles ?? [],
+		permanentRoles
+	);
+	// A role newly given to a volunteer account is permanent, so it needs the identity check a
+	// coordinator grant needs, and leaves an audit (CR-221 A1-7, A1-8). Keeping, removing or making
+	// a role permanent adds nothing. Switching the account to or from volunteer in the same save
+	// does not slip past it: becoming a volunteer issues every role it keeps (CR-221 A1).
+	const volunteerBefore = doc.personnel_type === 'volunteer';
+	const volunteerAfter = (input.personnel_type ?? doc.personnel_type) === 'volunteer';
+	if (volunteerAfter && (nextRoles !== undefined || !volunteerBefore)) {
+		const rawRoles = nextRoles ?? doc.roles ?? [];
+		for (const code of shelterCodesFromRoles(rawRoles)) {
+			if (capabilitiesForShelter(rawRoles, code).length === 0) {
+				throw new ServiceError(
+					'VALIDATION',
+					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+				);
+			}
+		}
+	}
+	const issued =
+		volunteerBefore || volunteerAfter
+			? addedShelterRoles(volunteerBefore ? (doc.roles ?? []) : [], nextRoles ?? doc.roles ?? [])
+			: [];
+	// The profile the account is linked to before the save counts too, so clearing or swapping
+	// `volunteer_id` in the same save cannot skip the check (fail-closed).
+	const profileIds = [doc.volunteer_id, input.volunteer_id].filter(
+		(id, i, all): id is string =>
+			typeof id === 'string' && id.trim() !== '' && all.indexOf(id) === i
+	);
+	if (issued.length > 0) {
+		if (profileIds.length === 0) {
+			throw new ServiceError('VALIDATION', 'อาสาสมัครต้องยืนยันตัวตนก่อนจึงจะออกสิทธิ์ได้');
+		}
+		const shelters = [...new Set(issued.map((r) => r.shelter_code))];
+		for (const volunteerId of profileIds) await options.verifyVolunteerRoles(shelters, volunteerId);
+	}
+
+	const updatedDoc = {
+		...doc,
+		...(doc.role_grants !== undefined ? { role_grants: roleGrants } : {}),
+		...(input.display_name !== undefined ? { display_name: input.display_name } : {}),
+		...(nextRoles
+			? {
+					roles: nextRoles,
+					shelter_id: shelterCodeFromRoles(nextRoles),
+					edge_shelters: nextEdgeShelters(doc, nextRoles)
+				}
+			: {}),
+		...(input.personnel_type !== undefined ? { personnel_type: input.personnel_type } : {}),
+		...(input.organization !== undefined ? { organization: input.organization } : {}),
+		...(input.position !== undefined ? { position: input.position } : {}),
+		...(input.phone !== undefined ? { phone: await assertPhoneAvailable(input.phone, name) } : {}),
+		...(input.email !== undefined ? { email: input.email } : {}),
+		...(input.notes !== undefined ? { notes: input.notes } : {}),
+		...(input.volunteer_id !== undefined ? { volunteer_id: input.volunteer_id } : {}),
+		...(input.duty_window !== undefined ? { duty_window: input.duty_window } : {}),
+		...(input.active !== undefined ? { active: input.active } : {}),
+		...(input.must_change_password !== undefined
+			? { must_change_password: input.must_change_password }
+			: {}),
+		...(input.affiliation_tags ? { affiliation_tags: input.affiliation_tags } : {})
+	} as CouchUserDoc & { password?: string; password_sha?: string; salt?: string };
+
+	if (input.password) {
+		const password = validatePassword(input.password);
+		updatedDoc.password = password;
+		delete updatedDoc.password_sha;
+		delete updatedDoc.salt;
+	}
+
+	// Permanent roles leave an audit record before giving the role in _users (W1 / fail-closed / retry-safe).
+	await auditPermanentRoles(name, issued, caller.name);
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	assertGrantWritten('update user', res);
+
+	await auditDroppedGrants(
+		name,
+		doc.role_grants,
+		roleGrants,
+		nextRoles ?? doc.roles ?? [],
+		permanentRoles,
+		caller.name
+	);
+
+	return { before: doc, after: updatedDoc as CouchUserDoc };
+}
+
+/** The roles `after` holds in a shelter that `before` did not hold there (compound or legacy flat). */
+function addedShelterRoles(
+	before: readonly string[],
+	after: readonly string[]
+): { shelter_code: string; role: string }[] {
+	return shelterCodesFromRoles(after).flatMap((code) => {
+		const held = new Set<string>(capabilitiesForShelter(before, code));
+		return capabilitiesForShelter(after, code)
+			.filter((role) => !held.has(role))
+			.map((role) => ({ shelter_code: code, role }));
+	});
+}
+
+/** One `role_grant.permanent_issued` audit per role a manager newly gave a volunteer (A1-8). Fail-closed so an audit failure prevents giving the role without an audit record (W1). */
+async function auditPermanentRoles(
+	name: string,
+	issued: readonly { shelter_code: string; role: string }[],
+	actor: string
+): Promise<void> {
+	for (const { shelter_code, role } of issued) {
+		const ok = await recordRoleGrantAudit({
+			shelter_code,
+			user_name: name,
+			reason: 'role_grant.permanent_issued',
+			role,
+			expires_at: null,
+			actor
+		});
+		if (!ok) {
+			throw new ServiceError(
+				'INTERNAL',
+				`ไม่สามารถบันทึกประวัติการออกสิทธิ์ถาวรในศูนย์ ${shelter_code} ได้ กรุณาลองใหม่อีกครั้ง`
+			);
+		}
+	}
+}
+
+/** Audit every grant a manager save dropped: made permanent on purpose, or revoked with its role. */
+async function auditDroppedGrants(
+	name: string,
+	before: readonly RoleGrant[] | undefined,
+	after: readonly RoleGrant[],
+	finalRoles: readonly string[],
+	permanentRoles: readonly string[],
+	actor: string
+): Promise<void> {
+	for (const dropped of (before ?? []).filter(
+		(g) => grantFor(after, g.shelter_code, g.role) === null
+	)) {
+		const compound = compoundCapabilityRole(dropped.shelter_code, dropped.role);
+		await recordRoleGrantAudit({
+			shelter_code: dropped.shelter_code,
+			user_name: name,
+			reason:
+				permanentRoles.includes(compound) && finalRoles.includes(compound)
+					? 'role_grant.made_permanent'
+					: 'role_grant.revoked',
+			role: dropped.role,
+			expires_at: dropped.expires_at,
+			actor
+		});
+	}
+}
+
+/** Fields a logged-in staff member may change on their own `_users` doc (no roles/password/MFA). */
+export type OwnProfileFields = {
+	display_name?: string;
+	phone?: string | null;
+	email?: string | null;
+	organization?: string | null;
+	position?: string | null;
+};
+
+const OWN_PROFILE_KEYS = new Set<string>([
+	'display_name',
+	'phone',
+	'email',
+	'organization',
+	'position'
+]);
+
+function normalizeOptionalText(value: unknown): string | null {
+	if (value === null || value === undefined) return null;
+	if (typeof value !== 'string') {
+		throw new ServiceError('VALIDATION', 'Profile fields must be strings or null');
+	}
+	const trimmed = value.trim();
+	return trimmed.length > 0 ? trimmed : null;
+}
+
+/**
+ * Self-service profile update for the session user only.
+ * Does not call {@link updateUser} / manager authorization — any authenticated staff may
+ * update these soft fields on their own doc. Rejects unknown keys and empty display_name.
+ */
+export async function updateOwnProfile(
+	name: string,
+	fields: OwnProfileFields & Record<string, unknown>
+): Promise<UserSummary> {
+	assertUsersWritable();
+	const keys = Object.keys(fields);
+	const rejected = keys.filter((k) => !OWN_PROFILE_KEYS.has(k));
+	if (rejected.length > 0) {
+		throw new ServiceError('VALIDATION', `Cannot update restricted fields: ${rejected.join(', ')}`);
+	}
+	if (keys.length === 0) {
+		throw new ServiceError('VALIDATION', 'No profile fields to update');
+	}
+
+	const doc = await readUserDoc(name, 'read own profile');
+
+	const patch: Partial<CouchUserDoc> = {};
+
+	if ('display_name' in fields) {
+		const displayName = normalizeOptionalText(fields.display_name);
+		if (!displayName) {
+			throw new ServiceError('VALIDATION', 'ชื่อที่แสดงต้องไม่ว่าง');
+		}
+		patch.display_name = displayName;
+	}
+	if ('phone' in fields) {
+		patch.phone = await assertPhoneAvailable(normalizeOptionalText(fields.phone), name);
+	}
+	if ('email' in fields) {
+		patch.email = normalizeOptionalText(fields.email);
+	}
+	if ('organization' in fields) {
+		patch.organization = normalizeOptionalText(fields.organization);
+	}
+	if ('position' in fields) {
+		patch.position = normalizeOptionalText(fields.position);
+	}
+
+	const updatedDoc = { ...doc, ...patch };
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('update own profile', res.status, res.data);
+
+	const summary = toSummary(updatedDoc);
+	// Do not fall back phone→username for self-profile (admin list still uses toSummary).
+	return {
+		...summary,
+		phone: updatedDoc.phone ?? null,
+		email: updatedDoc.email ?? null,
+		organization: updatedDoc.organization ?? null,
+		position: updatedDoc.position ?? null
+	};
+}
+
+/** Admin resets user password to a memorable temporary passphrase. */
+export async function resetUserPasswordByAdmin(
+	name: string,
+	caller: Caller
+): Promise<{ temporary_password: string; user: CouchUserDoc }> {
+	assertUsersWritable();
+	const doc = await readUserDoc(name, 'read user');
+
+	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		rejectBootstrapMutation(caller, name, 'reset password');
+	}
+
+	if (!caller.isSA) {
+		const code = managerMayMutateTarget(caller, doc.roles ?? []);
+		if (!hasShelterScope(doc.roles ?? [], code)) {
+			throw new ServiceError('FORBIDDEN', 'A manager may only reset users in their own shelter');
+		}
+	}
+
+	const temporary_password = generateTemporaryPassphrase();
+	const validPassword = validatePassword(temporary_password);
+
+	const updatedDoc = {
+		...doc,
+		password: validPassword,
+		must_change_password: true
+	} as CouchUserDoc & { password?: string; password_sha?: string; salt?: string };
+
+	delete updatedDoc.password_sha;
+	delete updatedDoc.salt;
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('admin reset password', res.status, res.data);
+
+	return { temporary_password, user: doc };
+}
+
+/** Get security question challenge for a user by phone/username */
+export async function getSecurityQuestionChallenge(phoneOrUsername: string): Promise<{
+	found: boolean;
+	question_id?: string;
+	question_label?: string;
+}> {
+	const name = await resolveLoginName(phoneOrUsername);
+	try {
+		const doc = await readUserDoc(name, 'get security question');
+		if (!doc.security_question?.question_id) {
+			return { found: true, question_id: undefined, question_label: undefined };
+		}
+		const label = getSecurityQuestionLabel(doc.security_question.question_id);
+		return {
+			found: true,
+			question_id: doc.security_question.question_id,
+			question_label: label ?? undefined
+		};
+	} catch (e) {
+		if (e instanceof ServiceError && e.code === 'VALIDATION') {
+			return { found: false };
+		}
+		throw e;
+	}
+}
+
+/** Verify security question answer and update user password directly (Self-Service) */
+export async function verifySecurityQuestionAndResetPassword(
+	phoneOrUsername: string,
+	question_id: string,
+	rawAnswer: string,
+	newPassword: string
+): Promise<void> {
+	assertUsersWritable();
+	const name = await resolveLoginName(phoneOrUsername);
+	const doc = await readUserDoc(name, 'verify security question');
+
+	if (!doc.security_question || doc.security_question.question_id !== question_id) {
+		throw new ServiceError('VALIDATION', 'คำถามความปลอดภัยไม่ถูกต้องหรือไม่พบบัญชีนี้');
+	}
+
+	const isValid = verifySecurityAnswer(
+		rawAnswer,
+		doc.security_question.salt,
+		doc.security_question.answer_hash
+	);
+
+	if (!isValid) {
+		throw new ServiceError('VALIDATION', 'คำตอบความปลอดภัยไม่ถูกต้อง');
+	}
+
+	const validPassword = validatePassword(newPassword);
+	const updatedDoc = {
+		...doc,
+		password: validPassword,
+		must_change_password: false
+	} as CouchUserDoc & { password?: string; password_sha?: string; salt?: string };
+
+	delete updatedDoc.password_sha;
+	delete updatedDoc.salt;
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('reset password', res.status, res.data);
+}
+
+/** First-time login / Force setup: set security question and optionally update password */
+export async function setupSecurityQuestionAndResetPassword(input: {
+	username: string;
+	new_password?: string;
+	question_id: string;
+	raw_answer: string;
+}): Promise<void> {
+	assertUsersWritable();
+	const { username, new_password, question_id, raw_answer } = input;
+	const doc = await readUserDoc(username, 'setup security question');
+
+	const { answer_hash, salt } = hashSecurityAnswer(raw_answer);
+
+	const updatedDoc = {
+		...doc,
+		must_change_password: false,
+		security_question: {
+			question_id,
+			answer_hash,
+			salt,
+			set_at: new Date().toISOString()
+		}
+	} as CouchUserDoc & { password?: string; password_sha?: string; salt?: string };
+
+	if (new_password) {
+		const validPassword = validatePassword(new_password);
+		updatedDoc.password = validPassword;
+		delete updatedDoc.password_sha;
+		delete updatedDoc.salt;
+	}
+
+	const res = await adminRaw(`/_users/${userDocId(username)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('force setup', res.status, res.data);
+}
+
+/**
+ * Find the single `_users` doc with a Google MFA provider matching `subject` (CR-124 Phase 2).
+ * Returns null when not enrolled / unknown. Uniqueness is enforced at link time.
+ */
+export async function findUserByGoogleSubject(subject: string): Promise<CouchUserDoc | null> {
+	const trimmed = subject.trim();
+	if (!trimmed) return null;
+
+	const all = await fetchAllUserDocs();
+	for (const doc of all) {
+		const linked = getGoogleMfa(doc);
+		if (linked && linked.subject === trimmed) {
+			return doc;
+		}
+	}
+	return null;
+}
+
+/**
+ * Link a Google OIDC identity as step-up MFA (CR-124).
+ * Enforces one Google per user and global uniqueness of `subject`.
+ */
+export async function linkGoogleMfa(
+	name: string,
+	input: { subject: string; email?: string | null }
+): Promise<void> {
+	assertUsersWritable();
+	const subject = input.subject.trim();
+	if (!subject) {
+		throw new ServiceError('VALIDATION', 'Google subject is required');
+	}
+
+	const all = await fetchAllUserDocs();
+	for (const other of all) {
+		const linked = getGoogleMfa(other);
+		if (linked && linked.subject === subject && other.name !== name) {
+			throw new ServiceError('CONFLICT', 'Google account is already linked to another user');
+		}
+	}
+
+	const doc = await readUserDoc(name, 'link google mfa');
+	if (getGoogleMfa(doc)) {
+		throw new ServiceError('CONFLICT', 'User already has a Google MFA provider linked');
+	}
+
+	const now = new Date().toISOString();
+	const provider: MfaProvider = {
+		type: 'google',
+		subject,
+		email: input.email ?? null,
+		linked_at: now,
+		verified_at: now
+	};
+
+	const updatedDoc: CouchUserDoc = {
+		...doc,
+		mfa: { providers: [...(doc.mfa?.providers ?? []).filter((p) => p.type !== 'google'), provider] }
+	};
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('link google mfa', res.status, res.data);
+}
+
+/** Clear Google MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
+export async function unlinkGoogleMfa(name: string, caller?: Caller): Promise<void> {
+	assertUsersWritable();
+	const doc = await readUserDoc(name, 'unlink google mfa');
+
+	if (caller) {
+		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+			rejectBootstrapMutation(caller, name, 'unlink google mfa');
+		}
+		if (!caller.isSA) {
+			const code = managerMayMutateTarget(caller, doc.roles ?? []);
+			if (!hasShelterScope(doc.roles ?? [], code)) {
+				throw new ServiceError(
+					'FORBIDDEN',
+					'A manager may only unlink MFA for users in their own shelter'
+				);
+			}
+		}
+	}
+
+	if (!getGoogleMfa(doc)) {
+		return;
+	}
+
+	const remaining = (doc.mfa?.providers ?? []).filter((p) => p.type !== 'google');
+	const updatedDoc: CouchUserDoc = {
+		...doc,
+		mfa: remaining.length > 0 ? { providers: remaining } : null
+	};
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('unlink google mfa', res.status, res.data);
+}
+
+/** Update `verified_at` on the linked Google provider after a successful step-up. */
+export async function touchGoogleMfaVerified(name: string): Promise<void> {
+	if (isEdgeMode()) return;
+	const doc = await readUserDoc(name, 'touch google mfa verified');
+	const google = getGoogleMfa(doc);
+	if (!google) {
+		throw new ServiceError('VALIDATION', 'User is not enrolled in Google MFA');
+	}
+
+	const now = new Date().toISOString();
+	const providers = (doc.mfa?.providers ?? []).map((p) =>
+		p.type === 'google' ? { ...p, verified_at: now } : p
+	);
+	const updatedDoc: CouchUserDoc = { ...doc, mfa: { providers } };
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch('touch google mfa verified', res.status, res.data);
+	}
+}
+
+/**
+ * Find the single `_users` doc with a ThaID MFA provider matching `subject`.
+ * Returns null when not enrolled / unknown. Uniqueness is enforced at link time.
+ */
+export async function findUserByThaidSubject(subject: string): Promise<CouchUserDoc | null> {
+	const trimmed = subject.trim();
+	if (!trimmed) return null;
+
+	const all = await fetchAllUserDocs();
+	for (const doc of all) {
+		const linked = getThaidMfa(doc);
+		if (linked && linked.subject === trimmed) {
+			return doc;
+		}
+	}
+	return null;
+}
+
+/**
+ * Link a ThaID (DOPA BORA) identity as step-up MFA.
+ * Enforces one ThaID per user and global uniqueness of `subject`.
+ */
+export async function linkThaidMfa(
+	name: string,
+	input: { subject: string; name?: string | null; pid_masked?: string | null }
+): Promise<void> {
+	assertUsersWritable();
+	const subject = input.subject.trim();
+	if (!subject) {
+		throw new ServiceError('VALIDATION', 'ThaID subject is required');
+	}
+
+	const all = await fetchAllUserDocs();
+	for (const other of all) {
+		const linked = getThaidMfa(other);
+		if (linked && linked.subject === subject && other.name !== name) {
+			throw new ServiceError('CONFLICT', 'ThaID account is already linked to another user');
+		}
+	}
+
+	const doc = await readUserDoc(name, 'link thaid mfa');
+	if (getThaidMfa(doc)) {
+		throw new ServiceError('CONFLICT', 'User already has a ThaID MFA provider linked');
+	}
+
+	const now = new Date().toISOString();
+	const provider: MfaProvider = {
+		type: 'thaid',
+		subject,
+		name: input.name ?? null,
+		pid_masked: input.pid_masked ?? null,
+		linked_at: now,
+		verified_at: now
+	};
+
+	const updatedDoc: CouchUserDoc = {
+		...doc,
+		mfa: { providers: [...(doc.mfa?.providers ?? []).filter((p) => p.type !== 'thaid'), provider] }
+	};
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('link thaid mfa', res.status, res.data);
+}
+
+/** Clear ThaID MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
+export async function unlinkThaidMfa(name: string, caller?: Caller): Promise<void> {
+	assertUsersWritable();
+	const doc = await readUserDoc(name, 'unlink thaid mfa');
+
+	if (caller) {
+		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+			rejectBootstrapMutation(caller, name, 'unlink thaid mfa');
+		}
+		if (!caller.isSA) {
+			const code = managerMayMutateTarget(caller, doc.roles ?? []);
+			if (!hasShelterScope(doc.roles ?? [], code)) {
+				throw new ServiceError(
+					'FORBIDDEN',
+					'A manager may only unlink MFA for users in their own shelter'
+				);
+			}
+		}
+	}
+
+	if (!getThaidMfa(doc)) {
+		return;
+	}
+
+	const remaining = (doc.mfa?.providers ?? []).filter((p) => p.type !== 'thaid');
+	const updatedDoc: CouchUserDoc = {
+		...doc,
+		mfa: remaining.length > 0 ? { providers: remaining } : null
+	};
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) throw serviceErrorFromCouch('unlink thaid mfa', res.status, res.data);
+}
+
+/** Update `verified_at` on the linked ThaID provider after a successful step-up or login. */
+export async function touchThaidMfaVerified(name: string): Promise<void> {
+	if (isEdgeMode()) return;
+	const doc = await readUserDoc(name, 'touch thaid mfa verified');
+	const thaid = getThaidMfa(doc);
+	if (!thaid) {
+		throw new ServiceError('VALIDATION', 'User is not enrolled in ThaID MFA');
+	}
+
+	const now = new Date().toISOString();
+	const providers = (doc.mfa?.providers ?? []).map((p) =>
+		p.type === 'thaid' ? { ...p, verified_at: now } : p
+	);
+	const updatedDoc: CouchUserDoc = { ...doc, mfa: { providers } };
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch('touch thaid mfa verified', res.status, res.data);
+	}
+}
+
+/** Why a `_users` doc may / may not be linked from `/login/link` (CR-141 FR-16). */
+export type LinkEligibility =
+	'ok' | 'bootstrap' | 'deleted' | 'not_new' | 'has_provider' | 'missing_salt';
+
+/**
+ * Pure eligibility check for link-on-first-login (CR-141).
+ *
+ * Only a fresh, admin-provisioned account qualifies: still on its temporary password
+ * (`must_change_password`) and with no provider linked yet. That keeps an attacker who
+ * learns an active user's password from permanently binding their own OAuth identity.
+ */
+export function assessLinkEligibility(
+	doc: CouchUserDoc,
+	bootstrapName: string = bootstrapAdminName()
+): LinkEligibility {
+	if (isProtectedBootstrapAdmin(doc, bootstrapName)) return 'bootstrap';
+	if (isDeletedUserDoc(doc)) return 'deleted'; // CR-171 FR-8
+	if (doc.must_change_password !== true) return 'not_new';
+	if (doc.mfa?.providers?.length) return 'has_provider';
+	if (typeof doc.salt !== 'string' || !doc.salt) return 'missing_salt';
+	return 'ok';
+}
+
+/** Read a `_users` doc for link-on-first-login; null when it does not exist. */
+export async function readUserDocForLink(name: string): Promise<CouchUserDoc | null> {
+	try {
+		return await readUserDoc(name, 'read user for link');
+	} catch (e) {
+		if (e instanceof ServiceError && e.code === 'VALIDATION') return null;
+		throw e;
+	}
+}
+
+/** Record user PDPA and NDA consent acceptance with audit trail (issue #1246). */
+export async function recordUserConsent(
+	username: string
+): Promise<{ ok: true; consent: UserConsentStatus }> {
+	const userRes = await adminRaw(`/_users/${userDocId(username)}`, 'GET');
+	if (userRes.status !== 200 || !userRes.data) {
+		throw new ServiceError('NOT_FOUND', 'User profile doc not found');
+	}
+	const doc = userRes.data as CouchUserDoc;
+	if (isDeletedUserDoc(doc)) {
+		throw new ServiceError('NOT_FOUND', 'User profile doc not found');
+	}
+	const previousConsent = doc.consent;
+	const nowIso = new Date().toISOString();
+	const consent: UserConsentStatus = {
+		agreed: true,
+		agreed_at: nowIso,
+		version: CURRENT_CONSENT_VERSION
+	};
+	doc.consent = consent;
+
+	const saveRes = await adminRaw(`/_users/${userDocId(username)}`, 'PUT', doc);
+	if (saveRes.status !== 200 && saveRes.status !== 201) {
+		throw new ServiceError('INTERNAL', 'Failed to update user consent');
+	}
+
+	// Record audit entry in central_ops
+	const auditDoc = createAuditEntry(
+		{
+			action: 'privacy_change',
+			target_type: 'user',
+			target_id: `org.couchdb.user:${username}`,
+			reason: 'PDPA and Non-disclosure Agreement accepted',
+			context: {
+				version: CURRENT_CONSENT_VERSION,
+				personnel_type: doc.personnel_type ?? null,
+				roles: doc.roles ?? []
+			},
+			occurred_at: nowIso
+		},
+		{ shelterCode: 'central', createdBy: username, roles: doc.roles ?? [] }
+	);
+
+	try {
+		const auditRes = await adminRaw(`/central_ops/${auditDoc._id}`, 'PUT', auditDoc);
+		if (auditRes.status !== 200 && auditRes.status !== 201) {
+			throw new Error(`Audit HTTP ${auditRes.status}`);
+		}
+	} catch {
+		// Rollback consent update on user doc to stay fail-closed and retry-safe
+		try {
+			const rollbackDoc = await readUserDocIncludingDeleted(username, 'rollback unaudited consent');
+			rollbackDoc.consent = previousConsent ?? null;
+			await adminRaw(`/_users/${userDocId(username)}`, 'PUT', rollbackDoc);
+		} catch {
+			// ignore rollback error, primary error takes precedence
+		}
+		throw new ServiceError('INTERNAL', 'Failed to record consent audit entry');
+	}
+
+	return { ok: true, consent };
+}

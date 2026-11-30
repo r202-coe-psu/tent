@@ -1,0 +1,167 @@
+<script lang="ts">
+	import Car from '@lucide/svelte/icons/car';
+	import type { SuperFormData } from 'sveltekit-superforms/client';
+	import { effectiveParkingVehicles } from '../domain/schema';
+	import type { Shelter, ParkingRule } from '../domain/schema';
+	import { VEHICLE_TYPE_I18N, vehicleLabel } from '$lib/constants/i18n';
+	import { parkingRuleLabels } from '../domain/policy-labels';
+	import { applyParkingAvailability } from '../domain/feature-flag-policy-sync';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+
+	let {
+		formData,
+		disabled = false
+	}: {
+		formData: SuperFormData<Shelter>;
+		disabled?: boolean;
+	} = $props();
+
+	const parkingRules: { value: ParkingRule; label: string }[] = Object.entries(
+		parkingRuleLabels
+	).map(([value, label]) => ({ value: value as ParkingRule, label }));
+
+	function ensurePolicy() {
+		if (!$formData.parking_policy) {
+			$formData.parking_policy = {
+				availability: null,
+				supported_vehicles: [],
+				rules: [],
+				rules_other: null
+			};
+		}
+	}
+
+	function setAvailability(value: 'none' | 'available') {
+		const next = applyParkingAvailability($formData, value);
+		$formData.feature_flags = next.feature_flags;
+		$formData.parking_policy = next.parking_policy;
+	}
+
+	function toggleRule(rule: ParkingRule, checked: boolean) {
+		ensurePolicy();
+		const cur = $formData.parking_policy!.rules ?? [];
+		$formData.parking_policy!.rules = checked
+			? [...new Set([...cur, rule])]
+			: cur.filter((r) => r !== rule);
+	}
+
+	const availability = $derived($formData.parking_policy?.availability ?? null);
+	const effectiveVehicles = $derived(effectiveParkingVehicles($formData));
+</script>
+
+<section
+	id="parking-policy"
+	class="shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8"
+>
+	<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+		<div
+			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
+		>
+			<Car class="h-5 w-5" />
+		</div>
+		<div>
+			<div class="flex items-center gap-2">
+				<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 9</span>
+			</div>
+			<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">
+				นโยบายยานพาหนะและการจอดรถ (Vehicle &amp; Parking Policy)
+			</h2>
+		</div>
+	</div>
+
+	<!-- 8.1 Master parking policy -->
+	<div class="space-y-3">
+		<h3 class="text-sm font-bold text-slate-800">
+			1. นโยบายหลักพื้นที่จอดรถ (Master Parking Policy)
+		</h3>
+		<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-2xs">
+			<label class="flex cursor-pointer items-center space-x-3 text-sm font-medium text-slate-800">
+				<input
+					type="radio"
+					name="parking-availability"
+					value="none"
+					checked={availability === 'none'}
+					onchange={() => setAvailability('none')}
+					{disabled}
+					class="h-4 w-4 accent-[#0A2647]"
+				/>
+				<span>ไม่มีพื้นที่จอดรถ (No Parking Available)</span>
+			</label>
+			<label class="flex cursor-pointer items-center space-x-3 text-sm font-medium text-slate-800">
+				<input
+					type="radio"
+					name="parking-availability"
+					value="available"
+					checked={availability === 'available'}
+					onchange={() => setAvailability('available')}
+					{disabled}
+					class="h-4 w-4 accent-[#0A2647]"
+				/>
+				<span>มีพื้นที่จอดรถ (Parking Available)</span>
+			</label>
+		</div>
+	</div>
+
+	{#if availability === 'available'}
+		<!-- 8.2 Supported vehicles -->
+		<div class="space-y-3">
+			<h3 class="text-sm font-bold text-slate-800">
+				2. ประเภทรถที่รองรับและจำนวน (Supported Vehicles &amp; Capacity)
+			</h3>
+			<div
+				class="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-2xs"
+				data-testid="effective-vehicles"
+			>
+				{#each effectiveVehicles as v (v.type)}
+					<div class="flex items-center justify-between text-sm text-slate-800">
+						<span>{vehicleLabel(v.type)}</span>
+						<span class="font-semibold">
+							{v.max_capacity == null
+								? VEHICLE_TYPE_I18N.th.capacityUnset
+								: `${v.max_capacity} ${v.type === 'boat' ? VEHICLE_TYPE_I18N.th.unitBoat : VEHICLE_TYPE_I18N.th.unitVehicle}`}
+						</span>
+					</div>
+				{:else}
+					<p class="text-sm text-muted-foreground">ยังไม่ได้ระบุประเภทรถ</p>
+				{/each}
+				<p class="pt-1 text-xs text-muted-foreground">
+					ค่านี้แก้ได้ที่ส่วนที่ 10 "จุดจอดรถ" (ศูนย์ที่ยังไม่ระบุรถรายจุดแสดงค่าเดิม)
+				</p>
+			</div>
+		</div>
+
+		<!-- 8.3 Parking rules -->
+		<div class="space-y-3">
+			<h3 class="text-sm font-bold text-slate-800">
+				3. เงื่อนไขและกฎการจอดรถ (Parking Rules &amp; Disclaimers)
+			</h3>
+			<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-2xs">
+				{#each parkingRules as rule (rule.value)}
+					<label
+						class="flex cursor-pointer items-start space-x-3 text-sm font-medium text-slate-800"
+					>
+						<Checkbox
+							checked={($formData.parking_policy?.rules ?? []).includes(rule.value)}
+							onCheckedChange={(v) => toggleRule(rule.value, v === true)}
+							{disabled}
+						/>
+						<span>{rule.label}</span>
+					</label>
+				{/each}
+				<div class="flex items-center gap-2 pt-1">
+					<span class="shrink-0 text-sm font-medium text-slate-600">อื่นๆ (โปรดระบุ):</span>
+					<Input
+						value={$formData.parking_policy?.rules_other ?? ''}
+						oninput={(e) => {
+							ensurePolicy();
+							$formData.parking_policy!.rules_other = e.currentTarget.value || null;
+						}}
+						{disabled}
+						class="flex-1 bg-white"
+					/>
+				</div>
+			</div>
+		</div>
+	{/if}
+</section>

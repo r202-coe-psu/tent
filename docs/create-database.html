@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="lofi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CouchDB Lab — ขั้นตอนสร้าง Database</title>
+
+  <!-- daisyUI (lofi default theme) + Tailwind utilities, all via CDN -->
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.10/dist/full.min.css" rel="stylesheet" type="text/css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    html { scroll-behavior: smooth; }
+    body { font-family: 'Noto Sans Thai', ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    section[id] { scroll-margin-top: 5rem; }
+    .spec-body :is(h2) { font-size: 1.5rem; font-weight: 700; margin: 2.5rem 0 1rem; display: flex; align-items: center; gap: .6rem; }
+    .spec-body :is(h3) { font-size: 1.15rem; font-weight: 600; margin: 1.75rem 0 .75rem; }
+    .spec-body p { line-height: 1.7; margin: .75rem 0; }
+    .spec-body ul, .spec-body ol { line-height: 1.7; margin: .75rem 0 .75rem 1.25rem; list-style: revert; }
+    .spec-body code:not(pre code) { background: oklch(var(--b2)); padding: .1rem .35rem; border-radius: .3rem; font-size: .85em; }
+    .spec-body pre { background: oklch(var(--b2)); padding: 1rem; border-radius: .6rem; overflow-x: auto; margin: 1rem 0; }
+
+    /* ---- mermaid inline pan/zoom (mouse-driven, no modal) ---- */
+    .diagram { margin: 1.5rem 0; }
+    .diagram-cap { font-size: .8rem; color: oklch(var(--bc) / .6); margin-bottom: .4rem; }
+    .mermaid-zoom {
+      position: relative;
+      border: 1px solid oklch(var(--b3));
+      border-radius: .6rem;
+      background: oklch(var(--b1));
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+    }
+    .mermaid-zoom.grabbing { cursor: grabbing; }
+    .mermaid-zoom pre.mermaid {
+      margin: 0; padding: 0; background: none;
+      transform-origin: 0 0; will-change: transform;
+      display: inline-block;
+    }
+    .mermaid-zoom pre.mermaid svg { max-width: none !important; display: block; }
+    .zoom-tools { position: absolute; top: .5rem; right: .5rem; display: flex; gap: .25rem; z-index: 2; }
+    .zoom-tools button {
+      width: 2rem; height: 2rem; border-radius: .4rem;
+      background: oklch(var(--b2)); border: 1px solid oklch(var(--b3));
+      color: oklch(var(--bc)); font-size: 1rem; line-height: 1; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .zoom-tools button:hover { background: oklch(var(--b3)); }
+    .zoom-hint {
+      position: absolute; bottom: .5rem; left: 50%; transform: translateX(-50%);
+      background: oklch(var(--b2) / .9); border: 1px solid oklch(var(--b3));
+      border-radius: 1rem; padding: .2rem .7rem; font-size: .7rem;
+      color: oklch(var(--bc) / .65); pointer-events: none; z-index: 2; white-space: nowrap;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      .drawer-side { display: none !important; }
+      .drawer-content { margin: 0 !important; }
+    }
+  </style>
+</head>
+<body>
+<div class="drawer lg:drawer-open">
+  <input id="nav-drawer" type="checkbox" class="drawer-toggle" />
+
+  <!-- ===================== CONTENT ===================== -->
+  <div class="drawer-content flex flex-col min-h-screen">
+
+    <div class="navbar bg-base-100 border-b border-base-300 sticky top-0 z-30 no-print lg:hidden">
+      <div class="flex-none">
+        <label for="nav-drawer" aria-label="Open menu" class="btn btn-square btn-ghost">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </label>
+      </div>
+      <div class="flex-1 px-2 truncate font-semibold">CouchDB Lab — สร้าง Database</div>
+    </div>
+
+    <main class="flex-1 w-full max-w-4xl mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
+
+      <header class="mb-10">
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight mb-3">ขั้นตอนสร้าง Database ใน CouchDB</h1>
+        <div class="flex flex-wrap items-center gap-2 mb-4">
+          <span class="badge badge-neutral">How-to</span>
+          <span class="badge badge-outline">CouchDB 3.5</span>
+          <span class="badge badge-ghost">2026-06-10</span>
+        </div>
+        <p class="text-base-content/70 text-lg">คู่มือทีละขั้น ตาม pattern จริงในโปรเจคนี้ — สร้าง DB → ตั้งสิทธิ์ → design doc → user → grant access</p>
+      </header>
+
+      <div class="spec-body">
+
+        <section id="intro" data-title="ภาพรวม">
+          <h2>ภาพรวม</h2>
+          <p>
+            CouchDB เป็น REST API ล้วน — สร้าง database = ส่ง HTTP request ไม่มี schema
+            ไม่ต้อง migration ทุกอย่างคุยผ่าน HTTP method (<code>PUT</code> / <code>GET</code> /
+            <code>DELETE</code>) ตรงไปยัง URL ของ resource
+          </p>
+          <div role="alert" class="alert alert-info my-4">
+            <span>
+              <strong>หลักสำคัญ:</strong> ทุก privileged call ต้องผ่าน admin client ฝั่ง server
+              (<code>web/src/lib/server/couch-admin.ts</code>) เพื่อไม่ให้ admin password หลุดไปฝั่ง browser
+              โค้ดในเอกสารนี้อ้างอิงจาก <code>api/register/+server.ts</code> และ
+              <code>api/admin/demo/+server.ts</code>
+            </span>
+          </div>
+        </section>
+
+        <section id="prereq" data-title="ก่อนเริ่ม — Admin Client">
+          <h2>ก่อนเริ่ม — Admin Client</h2>
+          <p>
+            admin URL พร้อม credential เก็บใน private env var <code>COUCHDB_ADMIN_URL</code>
+            ไม่ถูก bundle ไป browser มี helper 2 ตัว:
+          </p>
+          <div class="overflow-x-auto my-4">
+            <table class="table table-zebra">
+              <thead><tr><th>Helper</th><th>พฤติกรรม</th><th>ใช้ตอน</th></tr></thead>
+              <tbody>
+                <tr><td><code>adminRaw(path, method, body?)</code></td><td>คืน <code>{ status, data }</code> ไม่ throw แม้ HTTP error</td><td>ต้องเช็ค status เอง (เช่น 412 = มีอยู่แล้ว)</td></tr>
+                <tr><td><code>adminFetch&lt;T&gt;(path, init?)</code></td><td>parse JSON แล้ว throw reason ของ CouchDB ถ้า error</td><td>อยากให้ fail ทันทีเมื่อพลาด</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <pre><code>// ทุก step ข้างล่างเรียกผ่านสองตัวนี้
+import { adminRaw, adminFetch } from '$lib/server/couch-admin';</code></pre>
+        </section>
+
+        <section id="flow" data-title="ภาพรวม Flow">
+          <h2>ภาพรวม Flow</h2>
+          <p>ลำดับการ setup ทั้งระบบ — จากสร้าง DB จนพร้อมใช้งาน (อ้างอิง <code>setupDemo()</code>)</p>
+          <figure class="diagram">
+            <figcaption class="diagram-cap">รูปที่ 1 — ลำดับการสร้างและตั้งค่า database</figcaption>
+            <div class="mermaid-zoom">
+              <pre class="mermaid">
+flowchart TB
+    A["PUT /{db}&lt;br/&gt;สร้าง database"] --&gt; B["PUT /{db}/_security&lt;br/&gt;ตั้งว่าใครเข้าได้"]
+    B --&gt; C["PUT /{db}/_design/{name}&lt;br/&gt;validate_doc_update (optional)"]
+    C --&gt; D["PUT /_users/org.couchdb.user:{name}&lt;br/&gt;สร้าง user"]
+    D --&gt; E["อ่าน _security เดิม&lt;br/&gt;เพิ่มชื่อ user เข้า members.names"]
+    E --&gt; F["PUT /{db}/{docId}&lt;br/&gt;seed เอกสารตั้งต้น"]
+    classDef db fill:#134e4a,stroke:#5eead4,color:#e6e9ef;
+    classDef sec fill:#1e3a5f,stroke:#7dd3fc,color:#e6e9ef;
+    classDef usr fill:#3b3052,stroke:#c4b5fd,color:#e6e9ef;
+    class A,F db;
+    class B,C,E sec;
+    class D usr;
+              </pre>
+              <div class="zoom-tools">
+                <button type="button" data-zoom-act="out" title="ซูมออก">−</button>
+                <button type="button" data-zoom-act="reset" title="รีเซ็ต">⤢</button>
+                <button type="button" data-zoom-act="in" title="ซูมเข้า">+</button>
+              </div>
+              <span class="zoom-hint">ล้อเมาส์ = ซูม · ลาก = แพน · ดับเบิลคลิก = รีเซ็ต</span>
+            </div>
+          </figure>
+        </section>
+
+        <section id="step1" data-title="1 · สร้าง Database">
+          <h2><span class="badge badge-neutral badge-lg">1</span>สร้าง Database</h2>
+          <p><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{dbname}</code> — แค่นี้ database ก็เกิด</p>
+          <pre><code>const { status, data } = await adminRaw('/notes', 'PUT');
+// status 201 → สร้างสำเร็จ
+// status 412 → มีอยู่แล้ว (Precondition Failed) → ข้ามได้
+// อื่นๆ        → error, ดู data.reason</code></pre>
+          <div role="alert" class="alert alert-info my-4">
+            <span>
+              <strong>ชื่อ database:</strong> ตัวพิมพ์เล็ก เริ่มด้วยตัวอักษร ใช้ได้แค่
+              <code>a-z 0-9 _ $ ( ) + - /</code> ชื่อขึ้นต้น <code>_</code> สงวนไว้ให้ระบบ
+              (เช่น <code>_users</code>, <code>_replicator</code>)
+            </span>
+          </div>
+        </section>
+
+        <section id="step2" data-title="2 · ตั้ง _security">
+          <h2><span class="badge badge-neutral badge-lg">2</span>ตั้ง _security — ใครเข้าได้</h2>
+          <p>
+            <span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{dbname}/_security</code> —
+            database เปล่าใครก็เข้าได้ ต้องตั้ง <code>_security</code> เพื่อจำกัดสิทธิ์
+          </p>
+          <pre><code>const sec = {
+  admins:  { names: [], roles: [] },
+  members: { names: [], roles: ['team:alpha'] }
+};
+await adminRaw('/demo_alpha/_security', 'PUT', sec);</code></pre>
+          <ul>
+            <li><code>members.names</code> — รายชื่อ user ที่เข้าได้ (รายคน)</li>
+            <li><code>members.roles</code> — role ที่เข้าได้ (เช่น <code>team:alpha</code>)</li>
+            <li><code>admins</code> — ใครแก้ design doc / security ของ DB นี้ได้</li>
+            <li>ปล่อยว่างทั้งหมด → ใครก็เข้าได้</li>
+          </ul>
+          <div role="alert" class="alert alert-warning my-4">
+            <span>
+              <strong>ระวัง:</strong> ชื่อที่ไม่อยู่ใน <code>members</code> โดน CouchDB reject <code>403</code>
+              ทันทีตั้งแต่ชั้น API — ก่อนถึง frontend ด้วยซ้ำ
+            </span>
+          </div>
+        </section>
+
+        <section id="step3" data-title="3 · Design Doc">
+          <h2><span class="badge badge-neutral badge-lg">3</span>Design Doc — Validation (optional)</h2>
+          <p>
+            <span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{dbname}/_design/{name}</code> —
+            ใส่ <code>validate_doc_update</code> เพื่อบังคับกฎตอนเขียนทุก doc
+            (เช่น กันเขียนข้าม team)
+          </p>
+          <pre><code>const validateFn = `function(newDoc, oldDoc, userCtx) {
+  if (userCtx.roles.indexOf('_admin') !== -1) return;
+  var team = newDoc.team;
+  if (!team) throw({ forbidden: 'team field required' });
+  if (userCtx.roles.indexOf('team:' + team) === -1)
+    throw({ forbidden: 'Access denied: requires role team:' + team });
+}`;
+
+// update ต้องแนบ _rev เดิม → GET ก่อน
+const { data: existing } = await adminRaw('/demo_shared/_design/access', 'GET');
+const rev = existing?._rev;
+await adminRaw('/demo_shared/_design/access', 'PUT', {
+  _id: '_design/access',
+  ...(rev ? { _rev: rev } : {}),
+  validate_doc_update: validateFn
+});</code></pre>
+          <div role="alert" class="alert alert-info my-4">
+            <span>
+              <strong>เมื่อไหร่ใช้:</strong> ข้ามได้ถ้าคุม access ระดับ DB ด้วย <code>_security</code> พอแล้ว
+              ใช้ design doc เมื่อต้องการกฎ <em>ภายใน</em> DB (เช่น 1 DB หลาย team)
+            </span>
+          </div>
+        </section>
+
+        <section id="step4" data-title="4 · สร้าง User">
+          <h2><span class="badge badge-neutral badge-lg">4</span>สร้าง User</h2>
+          <p>
+            user เก็บใน database พิเศษ <code>_users</code> — doc id ต้องขึ้นต้น
+            <code>org.couchdb.user:</code>
+          </p>
+          <pre><code>await adminFetch(
+  `/_users/org.couchdb.user:${encodeURIComponent(username)}`,
+  {
+    method: 'PUT',
+    body: JSON.stringify({
+      name: username,
+      password,           // CouchDB hash ให้เอง
+      roles: [],          // เช่น ['team:alpha']
+      type: 'user'        // ต้องมี
+    })
+  }
+);</code></pre>
+          <div role="alert" class="alert alert-warning my-4">
+            <span>
+              <strong>ต้องครบ:</strong> <code>name</code>, <code>type: 'user'</code>, และ doc id
+              ที่ขึ้นต้น <code>org.couchdb.user:</code> ขาดอย่างใดอย่างหนึ่ง CouchDB reject
+            </span>
+          </div>
+        </section>
+
+        <section id="step5" data-title="5 · Grant Access">
+          <h2><span class="badge badge-neutral badge-lg">5</span>Grant Access — ให้ User เข้า DB</h2>
+          <p>
+            เพิ่ม user เข้า DB ที่มีอยู่แล้ว = อ่าน <code>_security</code> เดิม → push ชื่อ →
+            PUT กลับ (อ้างอิง <code>grantNotesAccess()</code>)
+          </p>
+          <pre><code>async function grantNotesAccess(username) {
+  const security = await adminFetch('/notes/_security');
+  security.members ??= { names: [], roles: [] };
+  security.members.names ??= [];
+  if (!security.members.names.includes(username)) {
+    security.members.names.push(username);
+  }
+  await adminFetch('/notes/_security', {
+    method: 'PUT',
+    body: JSON.stringify(security)
+  });
+}</code></pre>
+          <div role="alert" class="alert alert-info my-4">
+            <span>
+              <strong>Pattern read-modify-write:</strong> อ่านของเดิมมาก่อนเสมอ แล้วแก้เฉพาะ field
+              ที่ต้องการ — ไม่งั้นจะเขียนทับ members เดิมหาย
+            </span>
+          </div>
+        </section>
+
+        <section id="rev" data-title="เรื่อง _rev">
+          <h2>เรื่อง _rev — กฎเหล็ก</h2>
+          <p>
+            CouchDB ใช้ MVCC — ทุก document มี <code>_rev</code> การ <strong>แก้</strong> หรือ
+            <strong>ลบ</strong> doc ที่มีอยู่แล้ว <em>ต้องแนบ</em> <code>_rev</code> ล่าสุด
+            ไม่งั้นได้ <code>409 Conflict</code>
+          </p>
+          <pre><code>// แก้ doc → GET เอา _rev ก่อนเสมอ
+const { data } = await adminRaw('/db/doc-id', 'GET');
+await adminRaw('/db/doc-id', 'PUT', { ...body, _rev: data._rev });
+
+// ลบ doc → ส่ง rev เป็น query param
+await adminRaw(`/db/doc-id?rev=${data._rev}`, 'DELETE');</code></pre>
+          <div role="alert" class="alert alert-error my-4">
+            <span>
+              <strong>สร้างใหม่ vs แก้:</strong> สร้าง doc ครั้งแรก = ไม่ต้องมี <code>_rev</code> ·
+              แก้ของเดิม = ต้องมี <code>_rev</code> — โค้ดในโปรเจค GET ก่อนทุกครั้งเพื่อรองรับทั้งสองกรณี
+              (<code>rev ? { _rev: rev } : {}</code>)
+            </span>
+          </div>
+        </section>
+
+        <section id="status" data-title="Status Codes">
+          <h2>Status Codes ที่เจอบ่อย</h2>
+          <div class="overflow-x-auto my-4">
+            <table class="table table-zebra">
+              <thead><tr><th>Code</th><th>ความหมาย</th><th>ทำยังไง</th></tr></thead>
+              <tbody>
+                <tr><td><code>201</code></td><td>สร้าง DB / doc สำเร็จ</td><td>ผ่าน</td></tr>
+                <tr><td><code>200</code></td><td>อ่าน / อัปเดตสำเร็จ</td><td>ผ่าน</td></tr>
+                <tr><td><code>412</code></td><td>DB มีอยู่แล้ว (สร้างซ้ำ)</td><td>ข้ามได้ — ถือว่า idempotent</td></tr>
+                <tr><td><code>409</code></td><td>Conflict — <code>_rev</code> ไม่ตรง/ขาด</td><td>GET เอา <code>_rev</code> ล่าสุดมาใหม่</td></tr>
+                <tr><td><code>401</code></td><td>ไม่ได้ auth</td><td>เช็ค <code>COUCHDB_ADMIN_URL</code> / cookie</td></tr>
+                <tr><td><code>403</code></td><td>ไม่มีสิทธิ์ (_security กัน)</td><td>เพิ่มชื่อใน members หรือใช้ admin</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="cheatsheet" data-title="Cheat Sheet">
+          <h2>Cheat Sheet</h2>
+          <div class="overflow-x-auto my-4">
+            <table class="table table-zebra">
+              <thead><tr><th>ต้องการ</th><th>Method + Path</th></tr></thead>
+              <tbody>
+                <tr><td>สร้าง database</td><td><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{db}</code></td></tr>
+                <tr><td>ลบ database</td><td><span class="badge badge-error badge-sm font-mono">DELETE</span> <code>/{db}</code></td></tr>
+                <tr><td>เช็ค DB / ดู info</td><td><span class="badge badge-info badge-sm font-mono">GET</span> <code>/{db}</code></td></tr>
+                <tr><td>ตั้งสิทธิ์</td><td><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{db}/_security</code></td></tr>
+                <tr><td>ดูสิทธิ์</td><td><span class="badge badge-info badge-sm font-mono">GET</span> <code>/{db}/_security</code></td></tr>
+                <tr><td>design doc</td><td><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{db}/_design/{name}</code></td></tr>
+                <tr><td>สร้าง/แก้ doc</td><td><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/{db}/{docId}</code></td></tr>
+                <tr><td>สร้าง user</td><td><span class="badge badge-success badge-sm font-mono">PUT</span> <code>/_users/org.couchdb.user:{name}</code></td></tr>
+                <tr><td>เช็ค session ปัจจุบัน</td><td><span class="badge badge-info badge-sm font-mono">GET</span> <code>/_session</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+
+      <footer class="mt-16 pt-6 border-t border-base-300 text-sm text-base-content/60">
+        Generated spec · last built <span id="gen-date"></span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ===================== SIDEBAR ===================== -->
+  <div class="drawer-side z-40 no-print">
+    <label for="nav-drawer" aria-label="Close menu" class="drawer-overlay"></label>
+    <aside class="bg-base-200 w-72 min-h-full flex flex-col">
+      <div class="p-4 border-b border-base-300">
+        <div class="font-bold text-lg leading-tight">CouchDB Lab</div>
+        <div class="text-xs text-base-content/60 mt-1">สร้าง Database</div>
+        <a href="./architecture.html" class="link link-hover text-xs text-base-content/70 mt-2 inline-block">← กลับไป Architecture</a>
+      </div>
+      <ul class="menu p-3 gap-1 flex-1 overflow-y-auto flex-nowrap" id="toc"></ul>
+    </aside>
+  </div>
+</div>
+
+<script>
+  // Vanilla JS — builds the sidebar TOC from sections and tracks the active one.
+  (function () {
+    const main = document.querySelector('main .spec-body');
+    const toc = document.getElementById('toc');
+    const drawerToggle = document.getElementById('nav-drawer');
+    const sections = Array.from(main.querySelectorAll('section[id]'));
+    const linkById = {};
+
+    sections.forEach(function (sec) {
+      const title = sec.dataset.title || (sec.querySelector('h2, h3') || {}).textContent || sec.id;
+      const li = document.createElement('li');
+      const a = document.createElement('a');
+      a.href = '#' + sec.id;
+      a.textContent = title;
+      li.appendChild(a);
+      toc.appendChild(li);
+      linkById[sec.id] = a;
+      a.addEventListener('click', function () {
+        if (window.matchMedia('(max-width: 1023px)').matches) drawerToggle.checked = false;
+      });
+    });
+
+    if ('IntersectionObserver' in window && sections.length) {
+      const observer = new IntersectionObserver(function (entries) {
+        entries.forEach(function (entry) {
+          if (entry.isIntersecting) {
+            Object.values(linkById).forEach(function (a) { a.classList.remove('active'); });
+            const active = linkById[entry.target.id];
+            if (active) active.classList.add('active');
+          }
+        });
+      }, { rootMargin: '-10% 0px -80% 0px', threshold: 0 });
+      sections.forEach(function (s) { observer.observe(s); });
+    }
+
+    const d = document.getElementById('gen-date');
+    if (d) d.textContent = new Date().toISOString().slice(0, 10);
+  })();
+</script>
+
+<script type="module">
+  // Render mermaid, then give every diagram inline mouse pan/zoom (no modal).
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'neutral',
+    flowchart: { curve: 'basis', htmlLabels: true },
+    securityLevel: 'loose',
+    fontFamily: "'Noto Sans Thai', ui-sans-serif, sans-serif"
+  });
+  await mermaid.run({ querySelector: 'pre.mermaid' });
+
+  document.querySelectorAll('.mermaid-zoom').forEach(setupZoom);
+
+  function setupZoom(box) {
+    const pre = box.querySelector('pre.mermaid');
+    const svg = pre && pre.querySelector('svg');
+    if (!svg) return;
+
+    const natW = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.width) || svg.getBoundingClientRect().width;
+    const natH = (svg.viewBox && svg.viewBox.baseVal && svg.viewBox.baseVal.height) || svg.getBoundingClientRect().height;
+    svg.removeAttribute('width');
+    svg.removeAttribute('height');
+    svg.style.width = natW + 'px';
+    svg.style.height = natH + 'px';
+
+    let scale = 1, tx = 0, ty = 0;
+    const MIN = 0.2, MAX = 8;
+
+    function apply() { pre.style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')'; }
+    function fit() {
+      const bw = box.clientWidth;
+      scale = natW > bw ? bw / natW : 1;
+      box.style.height = (natH * scale) + 'px';
+      tx = (bw - natW * scale) / 2;
+      ty = 0;
+      apply();
+    }
+    function zoomAt(px, py, factor) {
+      const ns = Math.min(Math.max(scale * factor, MIN), MAX);
+      tx = px - (px - tx) * (ns / scale);
+      ty = py - (py - ty) * (ns / scale);
+      scale = ns;
+      apply();
+    }
+
+    box.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      const r = box.getBoundingClientRect();
+      zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.12 : 1 / 1.12);
+    }, { passive: false });
+
+    let drag = false, sx = 0, sy = 0;
+    box.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('.zoom-tools')) return;
+      drag = true; sx = e.clientX - tx; sy = e.clientY - ty;
+      box.classList.add('grabbing'); box.setPointerCapture(e.pointerId);
+    });
+    box.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      tx = e.clientX - sx; ty = e.clientY - sy; apply();
+    });
+    function endDrag() { drag = false; box.classList.remove('grabbing'); }
+    box.addEventListener('pointerup', endDrag);
+    box.addEventListener('pointercancel', endDrag);
+    box.addEventListener('dblclick', fit);
+
+    box.querySelectorAll('[data-zoom-act]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const a = b.dataset.zoomAct;
+        if (a === 'reset') return fit();
+        zoomAt(box.clientWidth / 2, box.clientHeight / 2, a === 'in' ? 1.3 : 1 / 1.3);
+      });
+    });
+
+    let raf = null;
+    window.addEventListener('resize', function () {
+      if (raf) cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(fit);
+    });
+
+    fit();
+  }
+</script>
+</body>
+</html>

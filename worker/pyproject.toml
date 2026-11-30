@@ -1,0 +1,33 @@
+[project]
+name = "sync-worker"
+version = "0.1.0"
+requires-python = ">=3.14"
+dependencies = [
+    "tent-model",
+    "httpx>=0.27",
+    "python-dateutil>=2.8.2",
+]
+
+[tool.uv.sources]
+tent-model = { workspace = true }
+
+[project.scripts]
+sync-worker = "worker.main:main"
+donation-quota = "worker.cli.donation_quota:main"
+e2e-partner-janitor = "worker.cli.e2e_partner_janitor:main"
+edge-users-copy = "worker.cli.edge_users_copy:main"
+worker-healthcheck = "worker.printing.healthcheck:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/worker"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]

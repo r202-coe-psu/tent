@@ -1,0 +1,611 @@
+<script lang="ts">
+	import PawPrint from '@lucide/svelte/icons/paw-print';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Loader2 from '@lucide/svelte/icons/loader-2';
+	import Camera from '@lucide/svelte/icons/camera';
+	import X from '@lucide/svelte/icons/x';
+	import { onDestroy, untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import { authStore } from '$lib/stores/auth.svelte';
+	import { getShelterCode } from '$lib/db/shelter';
+	import { useSaveImage } from '$lib/features/images';
+	import {
+		uploadShelterBookingPhoto,
+		uploadUnassignedPhoto
+	} from '$lib/features/public-register/data/public-register.api';
+	import { compressImage } from '$lib/utils/image-compress';
+	import { langState } from '$lib/states/i18n.svelte';
+	import { getTranslation } from '$lib/utils/i18n';
+	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
+	import { PETS_MAX_COUNT, isMeaningfulOtherPetNotes } from '../../domain/people';
+	import type { UnifiedRegistrationChannel } from '../../domain/unified-registration';
+	import {
+		forgetPhotoPreview,
+		rememberPhotoPreview,
+		resolvePhotoPreviewUrl
+	} from './registration-photo-preview';
+	import * as Accordion from '$lib/components/ui/accordion/index.js';
+	import { createPetCard, type PetCardItem } from './unified-registration-pets';
+
+	let {
+		petItems = $bindable<PetCardItem[]>(),
+		pending = false,
+		showPetPhotoUpload = false,
+		channel = 'onsite',
+		enableUnassignedPhoto = false,
+		shelterCode = '',
+		existingPets = [],
+		petErrors = {},
+		validationSeq = 0,
+		onsync
+	}: {
+		petItems: PetCardItem[];
+		pending?: boolean;
+		showPetPhotoUpload?: boolean;
+		channel?: UnifiedRegistrationChannel;
+		enableUnassignedPhoto?: boolean;
+		shelterCode?: string;
+		existingPets?: Array<{ species: string; name?: string; count?: number; details?: string }>;
+		/** Pet card index → message (species missing for「อื่นๆ」). */
+		petErrors?: Record<number, string>;
+		/** Bumped on every failed submit so the collapsed section re-opens when it holds an error. */
+		validationSeq?: number;
+		onsync?: () => void;
+	} = $props();
+
+	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
+	const totalPetCount = $derived(petItems.length);
+	const existingPetCount = $derived(
+		existingPets.reduce((sum, p) => sum + (Number(p.count) || 1), 0)
+	);
+	const petSlotsFull = $derived(existingPetCount + petItems.length >= PETS_MAX_COUNT);
+	const familyPetTotal = $derived(existingPetCount + totalPetCount);
+	/** Public numbers pets across the whole family (already registered + new). */
+	const petSequenceOffset = $derived(channel === 'public' ? existingPetCount : 0);
+	const petSequenceTotal = $derived(channel === 'public' ? familyPetTotal : totalPetCount);
+
+	let nextPetId = untrack(() => Math.max(0, ...petItems.map((p) => p.id), 0) + 1);
+	let uploadingPetId = $state<number | null>(null);
+	let accordionValue = $state<string[]>(untrack(() => (petItems.length > 0 ? ['pets'] : [])));
+
+	const hasPetError = $derived(Object.values(petErrors).some(Boolean));
+	$effect(() => {
+		void validationSeq;
+		if (hasPetError && !untrack(() => accordionValue).includes('pets')) {
+			accordionValue = [...untrack(() => accordionValue), 'pets'];
+		}
+	});
+
+	function safeQuery<T>(fn: () => T, fallback: T): T {
+		try {
+			return fn();
+		} catch {
+			return fallback;
+		}
+	}
+
+	const saveImage = safeQuery(() => useSaveImage(), {
+		mutateAsync: async () => {
+			throw new Error('image upload unavailable');
+		}
+	} as unknown as ReturnType<typeof useSaveImage>);
+
+	function notifySync() {
+		onsync?.();
+	}
+
+	function revokePetPreview(pet: PetCardItem) {
+		if (pet.previewUrl?.startsWith('blob:') && pet.image_url) {
+			// Session cache owns the blob for remount restore.
+			pet.previewUrl = null;
+			return;
+		}
+		if (pet.previewUrl?.startsWith('blob:')) {
+			URL.revokeObjectURL(pet.previewUrl);
+		}
+		pet.previewUrl = null;
+	}
+
+	$effect(() => {
+		const mode = channel === 'onsite' ? 'pet-onsite' : 'pet-public';
+		for (const pet of petItems) {
+			if (!pet.image_url || pet.previewUrl) continue;
+			const id = pet.image_url;
+			void resolvePhotoPreviewUrl(id, mode).then((url) => {
+				const target = petItems.find((p) => p.id === pet.id && p.image_url === id);
+				if (target && url) {
+					target.previewUrl = url;
+					petItems = [...petItems];
+				}
+			});
+		}
+	});
+
+	onDestroy(() => {
+		// Cached preview blobs are kept for remount; drop only unbound local blobs.
+		for (const p of petItems) {
+			if (p.previewUrl?.startsWith('blob:') && !p.image_url) {
+				URL.revokeObjectURL(p.previewUrl);
+			}
+		}
+	});
+
+	function addPet(species: 'dog' | 'cat' | 'other') {
+		if (pending) return;
+		if (petSlotsFull) {
+			toast.error(t.petMaxReached);
+			return;
+		}
+		if (!accordionValue.includes('pets')) {
+			accordionValue = [...accordionValue, 'pets'];
+		}
+		const maxExisting = petItems.reduce((m, p) => Math.max(m, p.id), 0);
+		const id = Math.max(nextPetId, maxExisting + 1);
+		nextPetId = id + 1;
+		petItems = [...petItems, createPetCard(species, id)];
+		notifySync();
+	}
+
+	function removePet(id: number) {
+		if (pending) return;
+		const removed = petItems.find((p) => p.id === id);
+		if (removed) {
+			forgetPhotoPreview(removed.image_url);
+			revokePetPreview(removed);
+		}
+		petItems = petItems.filter((p) => p.id !== id);
+		notifySync();
+	}
+
+	async function onPetPhotoChange(petId: number, e: Event) {
+		if (pending || !showPetPhotoUpload) return;
+		const input = e.currentTarget as HTMLInputElement;
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+
+		const pet = petItems.find((p) => p.id === petId);
+		if (!pet) return;
+
+		if (pet.species === 'other' && !isMeaningfulOtherPetNotes(pet.customSpecies)) {
+			toast.error(t.petSpeciesRequiredBeforePhoto);
+			return;
+		}
+
+		uploadingPetId = petId;
+		try {
+			const localPreview = URL.createObjectURL(file);
+			let photoId: string;
+			if (channel === 'onsite') {
+				const ctx = {
+					shelterCode: getShelterCode(),
+					createdBy: authStore.user?.name ?? 'unknown'
+				};
+				const res = await saveImage.mutateAsync({ file, ctx });
+				photoId = res._id;
+			} else {
+				const compressed = await compressImage(file);
+				const contentType = compressed.full.type || 'image/webp';
+				const filename = file.name || 'pet.webp';
+				const form = new FormData();
+				form.append('full', compressed.full, filename);
+				form.append('thumb', compressed.thumbnail, 'thumb.webp');
+				form.append('filename', filename);
+				form.append('content_type', contentType);
+				form.append('width', String(compressed.width));
+				form.append('height', String(compressed.height));
+				form.append('original_size', String(compressed.originalSize));
+				form.append('compressed_size', String(compressed.compressedSize));
+				form.append('thumbnail_size', String(compressed.thumbnailSize));
+				const res = enableUnassignedPhoto
+					? await uploadUnassignedPhoto(form)
+					: await uploadShelterBookingPhoto(shelterCode.trim(), form);
+				photoId = res.photo_id;
+			}
+			if (pet.image_url && pet.image_url !== photoId) {
+				forgetPhotoPreview(pet.image_url);
+			}
+			revokePetPreview(pet);
+			pet.previewUrl = localPreview;
+			pet.image_url = photoId;
+			rememberPhotoPreview(photoId, localPreview);
+			notifySync();
+			toast.success(t.petPhotoUploadOk);
+		} catch {
+			toast.error(t.petPhotoUploadFail);
+		} finally {
+			uploadingPetId = null;
+		}
+	}
+
+	function clearPetPhoto(petId: number) {
+		if (pending || uploadingPetId === petId) return;
+		const pet = petItems.find((p) => p.id === petId);
+		if (!pet) return;
+		forgetPhotoPreview(pet.image_url);
+		revokePetPreview(pet);
+		pet.image_url = null;
+		notifySync();
+	}
+
+	function petSpeciesLabel(item: PetCardItem): string {
+		if (item.species === 'dog') return t.dogTitle;
+		if (item.species === 'cat') return t.catTitle;
+		return item.customSpecies.trim() || t.otherPetTitle;
+	}
+</script>
+
+<section
+	id="unified-pets"
+	data-surface="dark"
+	class="unified-reg-band unified-reg-scroll-mt max-sm:border-y"
+>
+	<Accordion.Root type="multiple" bind:value={accordionValue} class="w-full">
+		<Accordion.Item
+			value="pets"
+			class="unified-reg-band-flat overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/70 shadow-2xs"
+		>
+			<Accordion.Trigger
+				class="flex w-full items-center justify-between p-4 transition-colors hover:bg-slate-50/50 hover:no-underline sm:p-5"
+			>
+				<div class="flex items-center gap-2.5 text-left">
+					<div
+						class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"
+					>
+						<PawPrint class="size-5" />
+					</div>
+					<div>
+						<div class="flex items-center gap-2">
+							<h2 class="text-base font-bold text-foreground sm:text-lg">{t.sectionPets}</h2>
+							{#if totalPetCount > 0}
+								<span
+									class="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+								>
+									{t.petsBadge(totalPetCount)}
+								</span>
+							{:else}
+								<span
+									class="rounded-full bg-muted px-2 py-0.5 text-2xs font-normal text-muted-foreground"
+								>
+									{t.optionalIfAny}
+								</span>
+							{/if}
+						</div>
+						<p class="mt-0.5 text-xs text-muted-foreground">
+							{totalPetCount > 0 ? t.petsSavedCount(totalPetCount) : t.sectionPetsDesc}
+						</p>
+					</div>
+				</div>
+			</Accordion.Trigger>
+
+			<Accordion.Content class="border-t border-slate-100 p-4 pt-3 sm:p-5">
+				{#if existingPets && existingPets.length > 0}
+					<div class="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4">
+						<div class="flex items-center gap-2">
+							<PawPrint class="size-4 text-primary" />
+							<span class="text-xs font-semibold text-foreground sm:text-sm">
+								{t.existingPetsTitle(existingPets.length)}
+							</span>
+							<span class="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+								{t.existingPetsBadge}
+							</span>
+						</div>
+						<p class="mt-1 text-xs text-muted-foreground">
+							{t.existingPetsHint}
+						</p>
+						<div class="mt-2.5 flex flex-wrap gap-2">
+							{#each existingPets as ep, i (i)}
+								<div
+									class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background px-2.5 py-1 text-xs shadow-2xs"
+								>
+									<span class="font-medium text-foreground">
+										{ep.species === 'dog'
+											? t.dogTitle
+											: ep.species === 'cat'
+												? t.catTitle
+												: ep.species === 'other'
+													? t.otherPetTitle
+													: ep.species}
+										{#if ep.name}· {ep.name}{/if}
+									</span>
+									{#if ep.count && ep.count > 1}
+										<span class="text-muted-foreground">{t.petCountParen(ep.count)}</span>
+									{/if}
+									{#if ep.details}
+										<span class="text-muted-foreground">· {ep.details}</span>
+									{/if}
+								</div>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<div
+					class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3"
+				>
+					<span class="text-xs font-medium text-foreground">
+						{totalPetCount > 0 ? t.petListTitle(totalPetCount) : t.addPetsTitle}
+						{#if petSlotsFull}
+							<span class="ml-1 font-normal text-amber-800">· {t.petMaxReached}</span>
+						{/if}
+					</span>
+					<div class="flex flex-wrap items-center gap-1.5">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={pending || petSlotsFull}
+							onclick={() => addPet('dog')}
+							class="h-8 gap-1 text-xs"
+						>
+							<Plus class="size-3.5" />
+							{t.addDog}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={pending || petSlotsFull}
+							onclick={() => addPet('cat')}
+							class="h-8 gap-1 text-xs"
+						>
+							<Plus class="size-3.5" />
+							{t.addCat}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={pending || petSlotsFull}
+							onclick={() => addPet('other')}
+							class="h-8 gap-1 text-xs"
+						>
+							<Plus class="size-3.5" />
+							{t.addOtherPet}
+						</Button>
+					</div>
+				</div>
+
+				{#if petItems.length === 0}
+					<div
+						class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 bg-white p-4 text-center"
+					>
+						<PawPrint class="size-6 text-muted-foreground/50" />
+						<p class="text-sm font-medium text-foreground">{t.sectionPetsEmpty}</p>
+						<p class="text-xs text-muted-foreground">{t.sectionPetsEmptyHint}</p>
+						<div class="mt-1 flex flex-wrap justify-center gap-2">
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={pending || petSlotsFull}
+								onclick={() => addPet('dog')}
+								class="h-8 gap-1 text-xs"
+							>
+								<Plus class="size-3.5" />
+								{t.addDogFull}
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={pending || petSlotsFull}
+								onclick={() => addPet('cat')}
+								class="h-8 gap-1 text-xs"
+							>
+								<Plus class="size-3.5" />
+								{t.addCatFull}
+							</Button>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								disabled={pending || petSlotsFull}
+								onclick={() => addPet('other')}
+								class="h-8 gap-1 text-xs"
+							>
+								<Plus class="size-3.5" />
+								{t.addOtherPetFull}
+							</Button>
+						</div>
+					</div>
+				{:else}
+					<div class="space-y-2">
+						{#each petItems as pet, petIndex (pet.id)}
+							<div
+								id="unified-pet-card-{pet.id}"
+								data-registration-item={channel === 'public' && familyPetTotal > 1
+									? 'pet'
+									: undefined}
+								data-registration-index={existingPetCount + petIndex + 1}
+								data-registration-total={familyPetTotal}
+								class="rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs sm:p-3"
+							>
+								<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+									<div class="flex min-w-0 items-center gap-2">
+										<span
+											class="inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-semibold
+								{pet.species === 'dog'
+												? 'border-amber-200 bg-amber-50 text-amber-900'
+												: pet.species === 'cat'
+													? 'border-sky-200 bg-sky-50 text-sky-900'
+													: 'border-emerald-200 bg-emerald-50 text-emerald-900'}"
+										>
+											{petSpeciesLabel(pet)}
+										</span>
+										<span class="truncate text-sm font-semibold text-foreground tabular-nums">
+											{`${t.petIndexSuffix} ${petSequenceOffset + petIndex + 1}/${petSequenceTotal}`}
+										</span>
+									</div>
+
+									<Button
+										type="button"
+										variant="ghost"
+										size="sm"
+										disabled={pending}
+										onclick={() => removePet(pet.id)}
+										class="h-7 shrink-0 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+									>
+										<Trash2 class="mr-1 size-3.5" />
+										{t.removeBtn}
+									</Button>
+								</div>
+
+								<div
+									class="flex flex-col gap-2.5 {showPetPhotoUpload
+										? 'sm:flex-row sm:items-start'
+										: ''}"
+								>
+									{#if showPetPhotoUpload}
+										<div class="flex shrink-0 items-start gap-2 sm:w-32 sm:flex-col">
+											<div
+												class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 sm:size-16"
+											>
+												{#if uploadingPetId === pet.id}
+													<Loader2 class="size-5 animate-spin text-primary" />
+												{:else if pet.previewUrl}
+													<img
+														src={pet.previewUrl}
+														alt={t.petPhotoLabel}
+														class="size-full object-cover"
+													/>
+												{:else}
+													<Camera class="size-5 text-muted-foreground/50" />
+												{/if}
+											</div>
+											<div
+												class="flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:w-full sm:flex-col sm:items-stretch"
+											>
+												<span class="text-2xs text-muted-foreground sm:text-center">
+													({t.optionalIfAny})
+												</span>
+												<label
+													for="pet-photo-{pet.id}"
+													class="inline-flex min-h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted {pending ||
+													uploadingPetId === pet.id
+														? 'pointer-events-none opacity-60'
+														: ''}"
+												>
+													<Camera class="size-3.5 shrink-0 text-primary" />
+													<span class="min-w-0 text-center leading-tight break-words">
+														{pet.previewUrl || pet.image_url ? t.petPhotoChange : t.petPhotoPick}
+													</span>
+												</label>
+												<input
+													id="pet-photo-{pet.id}"
+													type="file"
+													accept="image/*"
+													class="sr-only"
+													disabled={pending || uploadingPetId === pet.id}
+													onchange={(e) => void onPetPhotoChange(pet.id, e)}
+												/>
+												{#if pet.previewUrl || pet.image_url}
+													<Button
+														type="button"
+														variant="ghost"
+														size="sm"
+														disabled={pending || uploadingPetId === pet.id}
+														onclick={() => clearPetPhoto(pet.id)}
+														class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+														aria-label={t.petPhotoRemove}
+													>
+														<X class="size-3.5" />
+														{t.petPhotoRemove}
+													</Button>
+												{/if}
+											</div>
+										</div>
+									{/if}
+
+									<div class="min-w-0 flex-1 space-y-2">
+										<div
+											class="grid grid-cols-1 gap-2 {pet.species === 'other'
+												? 'sm:grid-cols-2'
+												: ''}"
+										>
+											{#if pet.species === 'other'}
+												<div class="space-y-1">
+													<Label
+														for="pet-species-{pet.id}"
+														class="text-xs font-semibold text-foreground"
+													>
+														{t.petSpeciesCustomLabel} <span class="text-destructive">*</span>
+													</Label>
+													<Input
+														id="pet-species-{pet.id}"
+														placeholder={t.petSpeciesCustomPlaceholder}
+														bind:value={pet.customSpecies}
+														disabled={pending}
+														aria-invalid={petErrors[petIndex] ? true : undefined}
+														aria-describedby={petErrors[petIndex]
+															? `pet-species-${pet.id}-error`
+															: undefined}
+														class="h-9 text-sm"
+														oninput={notifySync}
+													/>
+													{#if petErrors[petIndex]}
+														<p id="pet-species-{pet.id}-error" class="text-2xs text-destructive">
+															{petErrors[petIndex]}
+														</p>
+													{/if}
+												</div>
+											{/if}
+
+											<div class="space-y-1">
+												<Label class="text-xs font-semibold text-foreground">
+													{t.petNameLabel}
+												</Label>
+												<Input
+													placeholder={t.petNamePlaceholder}
+													bind:value={pet.name}
+													disabled={pending}
+													class="h-9 text-sm"
+													oninput={notifySync}
+												/>
+											</div>
+										</div>
+
+										<div class="space-y-1">
+											<Label class="text-xs font-semibold text-foreground">
+												{t.petExtraLabel}
+											</Label>
+											<Textarea
+												placeholder={t.petExtraPlaceholder}
+												bind:value={pet.details}
+												disabled={pending}
+												rows={1}
+												class="min-h-9 resize-y text-sm"
+												oninput={notifySync}
+											/>
+										</div>
+
+										<label
+											class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-foreground select-none"
+										>
+											<Checkbox
+												checked={pet.has_cage}
+												onCheckedChange={(v) => {
+													pet.has_cage = v === true;
+													notifySync();
+												}}
+												disabled={pending}
+												class="size-4"
+											/>
+											<span>{t.petHasCage}</span>
+										</label>
+									</div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				{/if}
+			</Accordion.Content>
+		</Accordion.Item>
+	</Accordion.Root>
+</section>

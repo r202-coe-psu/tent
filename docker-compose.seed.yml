@@ -1,0 +1,192 @@
+# Seed / reset helpers — merge with a base compose that provides `couchdb` (+ `mongodb` for wipe/bootstrap).
+#
+# Staging seed (CouchDB — ~1k people + ops):
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml run --rm seed
+#
+# Master only (platform init — no people/shelters):
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml --profile master run --rm seed-master
+#
+# One-shots:
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml run --rm unseed
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml run --rm mongo-wipe
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml run --rm bootstrap
+#
+# Full reset (stop the long-running worker first so it does not rewrite Mongo mid-wipe):
+#   docker compose -f docker-compose.yml stop worker
+#   docker compose -f docker-compose.yml -f docker-compose.seed.yml --profile reset run --rm reset
+#   docker compose -f docker-compose.yml start worker
+
+# Runs the host's already-installed tsx (frontend/node_modules). Needs `pnpm install`
+# and `svelte-kit sync` on the host once so node_modules and .svelte-kit/tsconfig.json exist.
+x-node-seed: &node-seed
+  image: node:24-slim
+  working_dir: /app
+  entrypoint: ["node_modules/.bin/tsx", "--tsconfig", ".svelte-kit/tsconfig.json"]
+  volumes:
+    - ./frontend:/app
+  environment:
+    COUCHDB_ADMIN_URL: http://${COUCHDB_USER}:${COUCHDB_PASSWORD}@${COUCHDB_HOST:-couchdb}:${COUCHDB_PORT:-5984}
+    # Seed creates this _users doc and grants it on each shelter _security.
+    COUCHDB_PUBLIC_WRITER_URL: http://${COUCHDB_PUBLIC_WRITER_USER:-public_writer}:${COUCHDB_PUBLIC_WRITER_PASSWORD}@${COUCHDB_HOST:-couchdb}:${COUCHDB_PORT:-5984}
+    COUCHDB_PRINTING_SERVICE_URL: http://${COUCHDB_PRINTING_SERVICE_USER:-printing_service}:${COUCHDB_PRINTING_SERVICE_PASSWORD:-}@${COUCHDB_HOST:-couchdb}:${COUCHDB_PORT:-5984}
+
+x-worker-bootstrap: &worker-bootstrap
+  build:
+    context: .
+    dockerfile: worker/Dockerfile
+  environment:
+    COUCHDB_URL: http://${COUCHDB_HOST:-couchdb}:${COUCHDB_PORT:-5984}
+    COUCHDB_USER: ${COUCHDB_USER:-admin}
+    COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:-password}
+    DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
+  restart: "no"
+  command: ["uv", "run", "--project", "worker", "sync-worker", "--bootstrap-only"]
+
+services:
+  couchdb-init:
+    image: curlimages/curl:latest
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+      COUCHDB_HOST: ${COUCHDB_HOST:-couchdb}
+      COUCHDB_PORT: ${COUCHDB_PORT:-5984}
+    restart: on-failure
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        sh -c '
+        CODE=$$(curl -s -o /dev/null -w "%{http_code}" -X POST http://${COUCHDB_USER}:${COUCHDB_PASSWORD}@${COUCHDB_HOST:-couchdb}:${COUCHDB_PORT:-5984}/_cluster_setup -H "Content-Type: application/json" -d "{\"action\":\"enable_single_node\",\"bind_address\":\"0.0.0.0\",\"username\":\"${COUCHDB_USER}\",\"password\":\"${COUCHDB_PASSWORD}\",\"port\":${COUCHDB_PORT:-5984}}")
+        echo "CouchDB setup response code: $$CODE"
+        if [ "$$CODE" = "200" ] || [ "$$CODE" = "201" ] || [ "$$CODE" = "400" ] || [ "$$CODE" = "409" ]; then
+          exit 0
+        else
+          exit 1
+        fi
+        '
+
+  unseed:
+    <<: *node-seed
+    profiles: ["reset", "unseed"]
+    container_name: tent-unseed
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    restart: "no"
+    command: ["scripts/unseed.ts", "--confirm"]
+
+  unseed-master-data:
+    <<: *node-seed
+    profiles: ["unseed-master-data"]
+    container_name: tent-unseed-master-data
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    restart: "no"
+    command: ["scripts/unseed.ts", "--master-data", "--confirm"]
+
+  unseed-master:
+    <<: *node-seed
+    profiles: ["unseed-master", "master"]
+    container_name: tent-unseed-master
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    restart: "no"
+    command: ["scripts/unseed.ts", "--master", "--confirm"]
+
+  mongo-wipe:
+    profiles: ["reset", "mongo-wipe"]
+    container_name: tent-mongo-wipe
+    image: mongo:8.0
+    environment:
+      DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        mongosh --quiet "$$DATABASE_URI" --eval 'db.dropDatabase(); print("Dropped " + db.getName())'
+
+  seed:
+    <<: *node-seed
+    container_name: tent-seed
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      couchdb-init:
+        condition: service_completed_successfully
+    restart: "no"
+    command: ["scripts/seed-staging.ts"]
+
+  seed-master:
+    <<: *node-seed
+    profiles: ["master"]
+    container_name: tent-seed-master
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      couchdb-init:
+        condition: service_completed_successfully
+    restart: "no"
+    command: ["scripts/seed-master.ts"]
+
+  # Project current CouchDB docs into Mongo, then exit (no continuous sync).
+  bootstrap:
+    <<: *worker-bootstrap
+    profiles: ["bootstrap"]
+    container_name: tent-bootstrap
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  # Same as seed, but ordered after unseed + mongo-wipe (reset profile only).
+  reset-seed:
+    <<: *node-seed
+    profiles: ["reset"]
+    container_name: tent-reset-seed
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      couchdb-init:
+        condition: service_completed_successfully
+      unseed:
+        condition: service_completed_successfully
+      mongo-wipe:
+        condition: service_completed_successfully
+    restart: "no"
+    command: ["scripts/seed-staging.ts"]
+
+  reset-bootstrap:
+    <<: *worker-bootstrap
+    profiles: ["reset"]
+    container_name: tent-reset-bootstrap
+    depends_on:
+      reset-seed:
+        condition: service_completed_successfully
+      couchdb:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+
+  # One-shot full reset: unseed Couch → wipe Mongo → seed Couch → bootstrap Mongo.
+  reset:
+    profiles: ["reset"]
+    container_name: tent-reset
+    image: alpine:3.21
+    depends_on:
+      reset-bootstrap:
+        condition: service_completed_successfully
+    restart: "no"
+    command:
+      [
+        "echo",
+        "Reset complete (Couch re-seeded, Mongo bootstrapped). Start/restart worker for continuous sync."
+      ]

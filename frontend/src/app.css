@@ -1,0 +1,860 @@
+@import 'tailwindcss';
+
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* Kiosk 24" portrait (1080×1920) — must match KIOSK_PORTRAIT_MEDIA in features/kiosk/domain/kiosk-layout.ts */
+@custom-variant kiosk-portrait {
+	@media screen and (orientation: portrait) and (min-height: 1200px) {
+		@slot;
+	}
+}
+
+/* Kiosk 10.1" 1024×600 panel — must match KIOSK_COMPACT_MEDIA in features/kiosk/domain/kiosk-layout.ts */
+@custom-variant kiosk-compact {
+	@media (max-height: 650px) {
+		@slot;
+	}
+}
+
+:root {
+	/* Fixed system banner (bottom). 0 until +layout.svelte sets `data-system-banner` on <html>. */
+	--testing-banner-height: 0px;
+	--app-shell-height: calc(100svh - var(--testing-banner-height));
+	/*
+	 * Sticky offset for registration section headers (under app / shelter chrome).
+	 * Layouts override: public navbar ≈ 4rem; onsite ShelterNavbar ≈ 3.25rem.
+	 * Unified form section jump actions live in the bottom chrome dock (not top).
+	 */
+	--registration-sticky-top: 4rem;
+	--registration-scroll-mt: calc(var(--registration-sticky-top) + 0.5rem);
+	/*
+	 * Staff portal (`/portal`) sticky chip bar: sits directly under the protected-layout app header
+	 * (`h-14` = 3.5rem, sticky top-0). Keep in sync with `(protected)/+layout.svelte`.
+	 */
+	--portal-sticky-top: 3.5rem;
+	/*
+	 * Shelter form sticky offset: BO chrome (`--bo-sticky-top`) + form title bar (~4rem).
+	 * Form title bar uses `top-[var(--bo-sticky-top)]` under the BO page header.
+	 */
+	--shelter-form-sticky-top: calc(var(--bo-sticky-top) + 4rem);
+	--shelter-form-scroll-mt: calc(var(--shelter-form-sticky-top) + 0.5rem);
+	/*
+	 * Back-office sticky chrome offsets (consumers: `top-[var(--bo-sticky-top)]`).
+	 *
+	 * --bo-mobile-nav-height: hamburger bar (h-16 / 4rem) + notch safe-area.
+	 *   Page header sticks below this on < lg; unused for positioning at lg+ (sidebar).
+	 * --bo-page-header-height: title-only bar (h-16 / 4rem). Shelter select lives in
+	 *   the sidebar / mobile Sheet; offline/reauth banner is conditional and not
+	 *   included in this offset. Keep in sync with back-office/+layout.svelte.
+	 * --bo-sticky-top: cumulative sticky chrome above page subheaders (evacuee tabs,
+	 *   shelter form title bar, etc.). Mobile = nav + header; lg+ = header only.
+	 */
+	--bo-mobile-nav-height: calc(4rem + env(safe-area-inset-top, 0px));
+	--bo-page-header-height: 4rem;
+	--bo-sticky-top: calc(var(--bo-mobile-nav-height) + var(--bo-page-header-height));
+	--radius: 0.5rem;
+	--background: oklch(0.985 0.003 240);
+	--foreground: oklch(0.147 0.004 49.25);
+	--card: oklch(1 0 0);
+	--card-foreground: oklch(0.147 0.004 49.25);
+	--popover: oklch(1 0 0);
+	--popover-foreground: oklch(0.147 0.004 49.25);
+	/* Primary = SmartShelter brand blue #0A2647 */
+	--primary: oklch(39.035% 0.11534 256.004);
+	--primary-dark: oklch(0.2675 0.0701 255.6);
+	--primary-foreground: oklch(0.985 0.001 106.423);
+	--primary-muted: oklch(0.95 0.025 255.6);
+	--primary-strong: oklch(0.45 0.12 255.6);
+	--secondary: oklch(0.97 0.001 106.424);
+	--secondary-foreground: oklch(0.216 0.006 56.043);
+	--muted: oklch(0.968 0.007 247.9);
+	--muted-foreground: oklch(0.553 0.013 58.071);
+	--accent: oklch(0.97 0.001 106.424);
+	--accent-foreground: oklch(0.216 0.006 56.043);
+	--destructive: oklch(0.577 0.245 27.325);
+	--destructive-foreground: oklch(0.985 0 0);
+	--border: oklch(0.929 0.013 255.5);
+	--input: oklch(0.88 0.015 255.5);
+	--ring: oklch(0.5 0.08 255.6);
+	--chart-1: oklch(0.646 0.222 41.116);
+	--chart-2: oklch(0.6 0.118 184.704);
+	--chart-3: oklch(0.398 0.07 227.392);
+	--chart-4: oklch(0.828 0.189 84.429);
+	--chart-5: oklch(0.769 0.188 70.08);
+	--sidebar: oklch(0.985 0.001 106.423);
+	--sidebar-foreground: oklch(0.147 0.004 49.25);
+	--sidebar-primary: oklch(0.216 0.006 56.043);
+	--sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+	--sidebar-accent: oklch(0.97 0.001 106.424);
+	--sidebar-accent-foreground: oklch(0.216 0.006 56.043);
+	--sidebar-border: oklch(0.923 0.003 48.717);
+	--sidebar-ring: oklch(0.709 0.01 56.259);
+
+	/* Accent — EOC (Emergency Operations Center) purple */
+	--accent-purple: oklch(0.558 0.288 302.321);
+	--accent-purple-muted: oklch(0.977 0.014 308.299);
+
+	/* Danger — emergency / alert red (distinct from --destructive) */
+	--danger: oklch(0.637 0.237 25.331);
+	--danger-foreground: oklch(0.985 0.001 106.423);
+	--danger-muted: oklch(0.971 0.013 17.38);
+	--danger-subtle: oklch(0.704 0.191 22.216);
+	--danger-border: oklch(0.936 0.032 17.717);
+
+	/* Success — operational status (green) */
+	--success: oklch(60.35% 0.1905 139.079);
+	--success-dark: oklch(28.809% 0.08753 137.159);
+	--success-foreground: oklch(0.985 0.001 106.423);
+	--success-muted: oklch(0.971 0.013 137.38);
+	--success-subtle: oklch(0.704 0.191 132.216);
+	--success-border: oklch(0.936 0.032 137.717);
+
+	/* Warning — offline mode banner, pet-friendly zone, etc. (amber) */
+	--warning: oklch(82.233% 0.17032 79.874);
+	--warning-dark: oklch(73.738% 0.16072 68.971);
+	--warning-foreground: oklch(0.147 0.004 49.25);
+	--warning-muted: oklch(0.408 0.123 63.95);
+	--warning-subtle: oklch(0.882 0.057 95.617);
+	--warning-border: oklch(0.408 0.123 63.95);
+
+	/* Info — system banner / neutral advisories (sky) */
+	--info: oklch(0.685 0.169 237.323);
+	--info-foreground: oklch(0.985 0.001 106.423);
+	--info-muted: oklch(0.977 0.013 236.62);
+	--info-subtle: oklch(0.746 0.16 232.661);
+	--info-border: oklch(0.901 0.058 230.902);
+
+	/* Shelter Specific Colors */
+	--shelter-bg: oklch(0.982 0.009 239);
+	--shelter-border: oklch(0.923 0.003 48.717);
+	--shelter-accent-blue-bg: oklch(0.95 0.02 250);
+	--shelter-accent-blue-text: oklch(0.45 0.2 260);
+	--shelter-accent-purple-bg: oklch(0.95 0.02 300);
+	--shelter-accent-purple-text: oklch(0.55 0.25 300);
+	--shelter-accent-amber-bg: oklch(0.96 0.04 80);
+	--shelter-accent-amber-text: oklch(0.6 0.18 70);
+	--shelter-accent-emerald-bg: oklch(0.95 0.03 145);
+	--shelter-accent-emerald-text: oklch(0.45 0.2 140);
+	--shelter-accent-rose-bg: oklch(0.95 0.04 15);
+	--shelter-accent-rose-text: oklch(0.55 0.22 15);
+
+	/* Civic Light Standard: Brand Foundations */
+	--brand-primary: #0a2647;
+	--brand-primary-hover: #051930;
+	--brand-primary-subtle: #f0f4f8;
+	--brand-primary-border: #cbd5e1;
+
+	/* Civic Light Standard: Secondary, Accent & Operations */
+	--brand-secondary: #0284c7;
+	--brand-secondary-hover: #0369a1;
+	--brand-secondary-subtle: #f0f9ff;
+	--brand-secondary-border: #bae6fd;
+	--brand-secondary-text: #075985;
+
+	--brand-destructive: #dc2626;
+	--brand-destructive-hover: #b91c1c;
+	--brand-destructive-subtle: #fef2f2;
+	--brand-destructive-border: #fecaca;
+	--brand-destructive-text: #991b1b;
+
+	--brand-accent: #0284c7;
+	--brand-accent-bg: #f0f9ff;
+	--brand-accent-border: #bae6fd;
+	--brand-accent-text: #0369a1;
+
+	/* DEPRECATED(domain-color-tokens): use colors.domain.<id> / --domain-<id> — remove after usages migrate */
+	--ops-kitchen: var(--domain-kitchen);
+	--ops-kitchen-bg: var(--domain-kitchen-subtle);
+	--ops-kitchen-border: var(--domain-kitchen-border);
+	--ops-kitchen-text: var(--domain-kitchen-text);
+
+	--ops-family: #e11d48;
+	--ops-family-bg: #fff1f2;
+	--ops-family-border: #fecdd3;
+	--ops-family-text: #9f1239;
+
+	--ops-donor: var(--domain-donation);
+	--ops-donor-bg: var(--domain-donation-subtle);
+	--ops-donor-border: var(--domain-donation-border);
+	--ops-donor-text: var(--domain-donation-text);
+
+	--ops-volunteer: var(--domain-volunteer);
+	--ops-volunteer-bg: var(--domain-volunteer-subtle);
+	--ops-volunteer-border: var(--domain-volunteer-border);
+	--ops-volunteer-text: var(--domain-volunteer-text);
+
+	--ops-inventory: var(--domain-donation);
+	--ops-inventory-bg: var(--domain-donation-subtle);
+	--ops-inventory-border: var(--domain-donation-border);
+	--ops-inventory-text: var(--domain-donation-text);
+
+	/* Domain colour families (one work domain = one family; keep in sync with baseDomain in
+	   $lib/tokens/colors.ts — unit-tested). Light theme only. Domain colours never express status. */
+	--domain-registration: var(--primary);
+	--domain-registration-strong: var(--primary);
+	--domain-registration-subtle: #e4f0ff;
+	--domain-registration-border: #bfd4f2;
+	--domain-registration-text: #0b2647;
+
+	--domain-donation: #ff5c00;
+	--domain-donation-strong: #c2410c;
+	--domain-donation-subtle: #fff3eb;
+	--domain-donation-border: #fed7aa;
+	--domain-donation-text: #9a3412;
+
+	--domain-volunteer: #295f8e;
+	--domain-volunteer-strong: #1e4a71;
+	--domain-volunteer-subtle: #f0f5fa;
+	--domain-volunteer-border: #c2d5e5;
+	--domain-volunteer-text: #11304a;
+
+	--domain-kitchen: #db2777;
+	--domain-kitchen-strong: #be185d;
+	--domain-kitchen-subtle: #fdf2f8;
+	--domain-kitchen-border: #fbcfe8;
+	--domain-kitchen-text: #9d174d;
+
+	--domain-facility: #0d9488;
+	--domain-facility-strong: #0f766e;
+	--domain-facility-subtle: #f0fdfa;
+	--domain-facility-border: #99f6e4;
+	--domain-facility-text: #134e4a;
+
+	--domain-security: #7c3aed;
+	--domain-security-strong: #6d28d9;
+	--domain-security-subtle: #f5f3ff;
+	--domain-security-border: #ddd6fe;
+	--domain-security-text: #5b21b6;
+
+	--domain-admin: #475569;
+	--domain-admin-strong: #334155;
+	--domain-admin-subtle: #f1f5f9;
+	--domain-admin-border: #cbd5e1;
+	--domain-admin-text: #1e293b;
+
+	--domain-pr: #ca8a04;
+	--domain-pr-strong: #a16207;
+	--domain-pr-subtle: #fefce8;
+	--domain-pr-border: #fef08a;
+	--domain-pr-text: #713f12;
+
+	/* Onsite station families — station PAGES only (portal tiles keep the department colour).
+	   Keep in sync with baseStation in $lib/tokens/colors.ts — unit-tested. Never a status colour. */
+	--station-1: #124481;
+	--station-1-strong: #124481;
+	--station-1-subtle: #e4f0ff;
+	--station-1-border: #bfd4f2;
+	--station-1-text: #0b2647;
+
+	--station-2: #0d9488;
+	--station-2-strong: #0f766e;
+	--station-2-subtle: #f0fdfa;
+	--station-2-border: #99f6e4;
+	--station-2-text: #134e4a;
+
+	--station-3: #7c3aed;
+	--station-3-strong: #6d28d9;
+	--station-3-subtle: #f5f3ff;
+	--station-3-border: #ddd6fe;
+	--station-3-text: #5b21b6;
+}
+
+/* lg+: sidebar chrome — only the page header sticks; drop mobile-nav from offset */
+@media (min-width: 1024px) {
+	:root {
+		--bo-sticky-top: var(--bo-page-header-height);
+	}
+}
+
+:root[data-system-banner] {
+	--testing-banner-height: 1.625rem;
+}
+
+/*
+ * PSU cookie consent (app.html) pins its banner and edit button to the viewport bottom above
+ * every z-index — lift both over the fixed system banner. `:root` outranks the library's
+ * runtime-injected single-class rules.
+ */
+:root .psu-consent-banner-bottom,
+:root .psu-consent-banner-bottom-left,
+:root .psu-consent-banner-bottom-right {
+	bottom: var(--testing-banner-height);
+}
+
+:root .psu-consent-edit-button-bottom-left,
+:root .psu-consent-edit-button-bottom-center,
+:root .psu-consent-edit-button-bottom-right {
+	bottom: calc(1rem + var(--testing-banner-height));
+}
+
+.dark {
+	--background: oklch(0.147 0.004 49.25);
+	--foreground: oklch(0.985 0.001 106.423);
+	--card: oklch(0.216 0.006 56.043);
+	--card-foreground: oklch(0.985 0.001 106.423);
+	--popover: oklch(0.216 0.006 56.043);
+	--popover-foreground: oklch(0.985 0.001 106.423);
+	/* Primary = SmartShelter brand blue (dark mode) */
+	--primary: oklch(0.623 0.214 259.815);
+	--primary-foreground: oklch(0.147 0.004 49.25);
+	--primary-muted: oklch(0.282 0.087 267.935);
+	--primary-strong: oklch(0.809 0.105 251.813);
+	--secondary: oklch(0.268 0.007 34.298);
+	--secondary-foreground: oklch(0.985 0.001 106.423);
+	--muted: oklch(0.268 0.007 34.298);
+	--muted-foreground: oklch(0.709 0.01 56.259);
+	--accent: oklch(0.268 0.007 34.298);
+	--accent-foreground: oklch(0.985 0.001 106.423);
+	--destructive: oklch(0.704 0.191 22.216);
+	--destructive-foreground: oklch(0.985 0 0);
+	--border: oklch(1 0 0 / 10%);
+	--input: oklch(1 0 0 / 15%);
+	--ring: oklch(0.553 0.013 58.071);
+	--chart-1: oklch(0.488 0.243 264.376);
+	--chart-2: oklch(0.696 0.17 162.48);
+	--chart-3: oklch(0.769 0.188 70.08);
+	--chart-4: oklch(0.627 0.265 303.9);
+	--chart-5: oklch(0.645 0.246 16.439);
+	--sidebar: oklch(0.216 0.006 56.043);
+	--sidebar-foreground: oklch(0.985 0.001 106.423);
+	--sidebar-primary: oklch(0.488 0.243 264.376);
+	--sidebar-primary-foreground: oklch(0.985 0.001 106.423);
+	--sidebar-accent: oklch(0.268 0.007 34.298);
+	--sidebar-accent-foreground: oklch(0.985 0.001 106.423);
+	--sidebar-border: oklch(1 0 0 / 10%);
+	--sidebar-ring: oklch(0.553 0.013 58.071);
+
+	/* Accent — EOC purple (dark mode) */
+	--accent-purple: oklch(0.627 0.265 303.9);
+	--accent-purple-muted: oklch(0.282 0.087 292.589);
+
+	/* Danger — emergency red (dark mode) */
+	--danger: oklch(0.704 0.191 22.216);
+	--danger-foreground: oklch(0.147 0.004 49.25);
+	--danger-muted: oklch(0.271 0.105 24.938);
+	--danger-subtle: oklch(0.637 0.237 25.331);
+	--danger-border: oklch(0.271 0.105 24.938);
+
+	/* Warning — offline / amber (dark mode) */
+	--warning: oklch(82.233% 0.17032 79.874);
+	--warning-foreground: oklch(0.147 0.004 49.25);
+	--warning-muted: oklch(0.408 0.123 63.95);
+	--warning-subtle: oklch(0.882 0.057 95.617);
+	--warning-border: oklch(0.408 0.123 63.95);
+	--warning-dark: oklch(77.085% 0.16457 71.779);
+
+	/* Info — system banner / neutral advisories (sky, dark mode) */
+	--info: oklch(0.685 0.169 237.323);
+	--info-foreground: oklch(0.147 0.004 49.25);
+	--info-muted: oklch(0.293 0.066 243.157);
+	--info-subtle: oklch(0.828 0.111 230.318);
+	--info-border: oklch(0.293 0.066 243.157);
+
+	/* Shelter Specific Colors (Dark Mode) */
+	--shelter-bg: oklch(0.18 0.005 240);
+	--shelter-border: oklch(1 0 0 / 12%);
+	--shelter-accent-blue-bg: oklch(0.28 0.087 267.935 / 30%);
+	--shelter-accent-blue-text: oklch(0.8 0.1 260);
+	--shelter-accent-purple-bg: oklch(0.28 0.087 292.589 / 30%);
+	--shelter-accent-purple-text: oklch(0.85 0.12 300);
+	--shelter-accent-amber-bg: oklch(0.408 0.123 63.95 / 30%);
+	--shelter-accent-amber-text: oklch(0.88 0.1 90);
+	--shelter-accent-emerald-bg: oklch(0.25 0.1 145 / 30%);
+	--shelter-accent-emerald-text: oklch(0.8 0.12 145);
+	--shelter-accent-rose-bg: oklch(0.271 0.105 24.938 / 30%);
+	--shelter-accent-rose-text: oklch(0.85 0.12 25);
+}
+
+@theme inline {
+	--font-sans:
+		'Noto Sans Thai Looped', 'IBM Plex Sans Thai Looped', 'IBM Plex Sans Thai', -apple-system,
+		BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+	--font-mono: 'Geist Mono', 'Fira Code', 'SF Mono', Consolas, monospace;
+
+	--text-3xs: 0.5rem;
+	--text-3xs--line-height: 1.2;
+	--text-2xs: 0.625rem;
+	--text-2xs--line-height: 1.3;
+
+	--radius-sm: calc(var(--radius) - 4px);
+	--radius-md: calc(var(--radius) - 2px);
+	--radius-lg: var(--radius);
+	--radius-xl: calc(var(--radius) + 4px);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card: var(--card);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-dark: var(--primary-dark);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-muted: var(--primary-muted);
+	--color-primary-strong: var(--primary-strong);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-accent: var(--accent);
+	--color-accent-foreground: var(--accent-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
+	--color-chart-1: var(--chart-1);
+	--color-chart-2: var(--chart-2);
+	--color-chart-3: var(--chart-3);
+	--color-chart-4: var(--chart-4);
+	--color-chart-5: var(--chart-5);
+	--color-sidebar: var(--sidebar);
+	--color-sidebar-foreground: var(--sidebar-foreground);
+	--color-sidebar-primary: var(--sidebar-primary);
+	--color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+	--color-sidebar-accent: var(--sidebar-accent);
+	--color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+	--color-sidebar-border: var(--sidebar-border);
+	--color-sidebar-ring: var(--sidebar-ring);
+
+	/* Micro-shadow overrides for crisp, non-floating cards */
+	--shadow-2xs: 0 1px 2px 0 rgb(15 23 42 / 0.03);
+	--shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+	--shadow-sm: 0 1px 3px 0 rgb(15 23 42 / 0.05), 0 1px 2px -1px rgb(15 23 42 / 0.05);
+	--shadow-md: 0 4px 6px -1px rgb(15 23 42 / 0.05), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+	--shadow-lg: 0 10px 15px -3px rgb(15 23 42 / 0.05), 0 4px 6px -4px rgb(15 23 42 / 0.05);
+	--shadow-xl: 0 20px 25px -5px rgb(15 23 42 / 0.05), 0 8px 10px -6px rgb(15 23 42 / 0.05);
+
+	/* Domain colour families → bg-domain-<id>[-strong|-subtle], text-/border-domain-<id>[-border|-text] */
+	--color-domain-registration: var(--domain-registration);
+	--color-domain-registration-strong: var(--domain-registration-strong);
+	--color-domain-registration-subtle: var(--domain-registration-subtle);
+	--color-domain-registration-border: var(--domain-registration-border);
+	--color-domain-registration-text: var(--domain-registration-text);
+	--color-domain-donation: var(--domain-donation);
+	--color-domain-donation-strong: var(--domain-donation-strong);
+	--color-domain-donation-subtle: var(--domain-donation-subtle);
+	--color-domain-donation-border: var(--domain-donation-border);
+	--color-domain-donation-text: var(--domain-donation-text);
+	--color-domain-volunteer: var(--domain-volunteer);
+	--color-domain-volunteer-strong: var(--domain-volunteer-strong);
+	--color-domain-volunteer-subtle: var(--domain-volunteer-subtle);
+	--color-domain-volunteer-border: var(--domain-volunteer-border);
+	--color-domain-volunteer-text: var(--domain-volunteer-text);
+	--color-domain-kitchen: var(--domain-kitchen);
+	--color-domain-kitchen-strong: var(--domain-kitchen-strong);
+	--color-domain-kitchen-subtle: var(--domain-kitchen-subtle);
+	--color-domain-kitchen-border: var(--domain-kitchen-border);
+	--color-domain-kitchen-text: var(--domain-kitchen-text);
+	--color-domain-facility: var(--domain-facility);
+	--color-domain-facility-strong: var(--domain-facility-strong);
+	--color-domain-facility-subtle: var(--domain-facility-subtle);
+	--color-domain-facility-border: var(--domain-facility-border);
+	--color-domain-facility-text: var(--domain-facility-text);
+	--color-domain-security: var(--domain-security);
+	--color-domain-security-strong: var(--domain-security-strong);
+	--color-domain-security-subtle: var(--domain-security-subtle);
+	--color-domain-security-border: var(--domain-security-border);
+	--color-domain-security-text: var(--domain-security-text);
+	--color-domain-admin: var(--domain-admin);
+	--color-domain-admin-strong: var(--domain-admin-strong);
+	--color-domain-admin-subtle: var(--domain-admin-subtle);
+	--color-domain-admin-border: var(--domain-admin-border);
+	--color-domain-admin-text: var(--domain-admin-text);
+	--color-domain-pr: var(--domain-pr);
+	--color-domain-pr-strong: var(--domain-pr-strong);
+	--color-domain-pr-subtle: var(--domain-pr-subtle);
+	--color-domain-pr-border: var(--domain-pr-border);
+	--color-domain-pr-text: var(--domain-pr-text);
+	--color-station-1: var(--station-1);
+	--color-station-1-strong: var(--station-1-strong);
+	--color-station-1-subtle: var(--station-1-subtle);
+	--color-station-1-border: var(--station-1-border);
+	--color-station-1-text: var(--station-1-text);
+	--color-station-2: var(--station-2);
+	--color-station-2-strong: var(--station-2-strong);
+	--color-station-2-subtle: var(--station-2-subtle);
+	--color-station-2-border: var(--station-2-border);
+	--color-station-2-text: var(--station-2-text);
+	--color-station-3: var(--station-3);
+	--color-station-3-strong: var(--station-3-strong);
+	--color-station-3-subtle: var(--station-3-subtle);
+	--color-station-3-border: var(--station-3-border);
+	--color-station-3-text: var(--station-3-text);
+
+	/* Brand colors (SOP / SmartShelter) */
+	--color-brand: #013365;
+	--color-brand-hover: #002244;
+
+	/* Accent (EOC) */
+	--color-accent-purple: var(--accent-purple);
+	--color-accent-purple-muted: var(--accent-purple-muted);
+
+	/* Danger (emergency / alert — distinct from --destructive) */
+	--color-danger: var(--danger);
+	--color-danger-foreground: var(--danger-foreground);
+	--color-danger-muted: var(--danger-muted);
+	--color-danger-subtle: var(--danger-subtle);
+	--color-danger-border: var(--danger-border);
+
+	/* Success (operational status) */
+	--color-success: var(--success);
+	--color-success-dark: var(--success-dark);
+	--color-success-foreground: var(--success-foreground);
+	--color-success-muted: var(--success-muted);
+	--color-success-subtle: var(--success-subtle);
+	--color-success-border: var(--success-border);
+
+	/* Warning (offline / amber) */
+	--color-warning: var(--warning);
+	--color-warning-dark: var(--warning-dark);
+	--color-warning-foreground: var(--warning-foreground);
+	--color-warning-muted: var(--warning-muted);
+	--color-warning-subtle: var(--warning-subtle);
+	--color-warning-border: var(--warning-border);
+
+	--color-info: var(--info);
+	--color-info-foreground: var(--info-foreground);
+	--color-info-muted: var(--info-muted);
+	--color-info-subtle: var(--info-subtle);
+	--color-info-border: var(--info-border);
+
+	/* Shelter Colors theme bindings */
+	--color-shelter-bg: var(--shelter-bg);
+	--color-shelter-border: var(--shelter-border);
+	--color-shelter-blue-bg: var(--shelter-accent-blue-bg);
+	--color-shelter-blue-text: var(--shelter-accent-blue-text);
+	--color-shelter-purple-bg: var(--shelter-accent-purple-bg);
+	--color-shelter-purple-text: var(--shelter-accent-purple-text);
+	--color-shelter-amber-bg: var(--shelter-accent-amber-bg);
+	--color-shelter-amber-text: var(--shelter-accent-amber-text);
+	--color-shelter-emerald-bg: var(--shelter-accent-emerald-bg);
+	--color-shelter-emerald-text: var(--shelter-accent-emerald-text);
+	--color-shelter-rose-bg: var(--shelter-accent-rose-bg);
+	--color-shelter-rose-text: var(--shelter-accent-rose-text);
+}
+
+@layer base {
+	html {
+		font-size: 18px;
+		scrollbar-gutter: stable;
+		font-family: var(--font-sans);
+	}
+	* {
+		@apply border-border outline-ring/50;
+	}
+	body {
+		@apply bg-background font-sans text-base text-foreground antialiased;
+		font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+	}
+
+	/* Browser Autofill Styling - maintain theme tones across light & dark modes */
+	input:-webkit-autofill,
+	input:-webkit-autofill:hover,
+	input:-webkit-autofill:focus,
+	input:-webkit-autofill:active,
+	textarea:-webkit-autofill,
+	textarea:-webkit-autofill:hover,
+	textarea:-webkit-autofill:focus,
+	textarea:-webkit-autofill:active,
+	select:-webkit-autofill,
+	select:-webkit-autofill:hover,
+	select:-webkit-autofill:focus,
+	select:-webkit-autofill:active {
+		-webkit-text-fill-color: var(--foreground) !important;
+		-webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+		box-shadow: 0 0 0 1000px var(--card) inset !important;
+		caret-color: var(--foreground) !important;
+		font-family: inherit !important;
+		transition: background-color 5000s ease-in-out 0s;
+	}
+
+	input:autofill,
+	textarea:autofill,
+	select:autofill {
+		-webkit-text-fill-color: var(--foreground) !important;
+		-webkit-box-shadow: 0 0 0 1000px var(--card) inset !important;
+		box-shadow: 0 0 0 1000px var(--card) inset !important;
+		caret-color: var(--foreground) !important;
+		font-family: inherit !important;
+	}
+
+	.bg-background input:-webkit-autofill,
+	.bg-background textarea:-webkit-autofill,
+	input.bg-background:-webkit-autofill,
+	textarea.bg-background:-webkit-autofill {
+		-webkit-box-shadow: 0 0 0 1000px var(--background) inset !important;
+		box-shadow: 0 0 0 1000px var(--background) inset !important;
+	}
+
+	.bg-muted input:-webkit-autofill,
+	.bg-muted textarea:-webkit-autofill,
+	input.bg-muted:-webkit-autofill,
+	textarea.bg-muted:-webkit-autofill {
+		-webkit-box-shadow: 0 0 0 1000px var(--muted) inset !important;
+		box-shadow: 0 0 0 1000px var(--muted) inset !important;
+	}
+}
+
+@layer utilities {
+	/* Full 360-degree Status Card Framing (Civic Light Standard) */
+	.card-status-operational {
+		@apply border-2 border-emerald-200 bg-white transition-all hover:border-emerald-300 hover:bg-emerald-50/20;
+	}
+	.card-status-warning {
+		@apply border-2 border-amber-200 bg-white transition-all hover:border-amber-300 hover:bg-amber-50/20;
+	}
+	.card-status-critical {
+		@apply border-2 border-red-200 bg-white transition-all hover:border-red-300 hover:bg-red-50/20;
+	}
+	.card-status-supply {
+		@apply border-2 border-sky-200 bg-white transition-all hover:border-sky-300 hover:bg-sky-50/20;
+	}
+
+	/* High-Contrast Civic Status Badges */
+	.badge-status-critical {
+		@apply border border-red-300 bg-red-100 font-bold text-red-900;
+	}
+	.badge-status-warning {
+		@apply border border-amber-300 bg-amber-100 font-bold text-amber-950;
+	}
+	.badge-status-adequate {
+		@apply border border-emerald-300 bg-emerald-100 font-bold text-emerald-950;
+	}
+	.badge-status-overstock {
+		@apply border border-sky-300 bg-sky-100 font-bold text-sky-950;
+	}
+	.badge-status-unconfigured {
+		@apply border border-slate-300 bg-slate-100 font-medium text-slate-700;
+	}
+
+	/* Status Badge Indicator Dots */
+	.badge-dot-critical {
+		@apply animate-pulse bg-red-600;
+	}
+	.badge-dot-warning {
+		@apply bg-amber-500;
+	}
+	.badge-dot-adequate {
+		@apply bg-emerald-600;
+	}
+	.badge-dot-overstock {
+		@apply bg-sky-600;
+	}
+	.badge-dot-unconfigured {
+		@apply bg-slate-400;
+	}
+
+	/* Touch-friendly form controls (mobile/tablet ≥ 48px, desktop 40px) */
+	.touch-target {
+		@apply min-h-12 touch-manipulation sm:min-h-10;
+	}
+	.form-control-touch {
+		@apply h-12 text-base sm:h-10 sm:text-sm;
+	}
+	.form-section-card {
+		@apply rounded-xl border border-border/60 bg-card p-4 shadow-xs sm:p-5;
+	}
+	.form-section-muted {
+		@apply rounded-xl border border-border bg-muted/30 p-4 sm:p-5;
+	}
+	.unified-reg-sticky {
+		top: var(--registration-sticky-top);
+	}
+	.unified-reg-scroll-mt {
+		scroll-margin-top: var(--registration-scroll-mt);
+	}
+	.shelter-form-scroll-mt {
+		scroll-margin-top: var(--shelter-form-scroll-mt);
+	}
+	.unified-reg-section-header {
+		/* Do not set `top` here: with `relative` it offsets headers into the body on mobile. */
+		/* Mobile: stack title block + actions so long join-family copy doesn't cramp. */
+		@apply relative flex flex-col gap-3 rounded-xl border border-border/60 bg-card p-3.5 shadow-xs sm:sticky sm:z-20 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-3 sm:bg-card/95 sm:p-4 sm:backdrop-blur-md;
+	}
+	.unified-reg-section-header-main {
+		@apply flex min-w-0 flex-1 items-start gap-2.5;
+	}
+	.unified-reg-section-header-actions {
+		@apply flex w-full flex-wrap items-center gap-1.5 sm:w-auto sm:justify-end sm:self-center;
+	}
+	@media (min-width: 640px) {
+		.unified-reg-section-header {
+			top: calc(var(--registration-sticky-top) + var(--registration-indicator-height, 0px));
+		}
+	}
+	.unified-reg-bottom-chrome {
+		@apply sticky z-30 -mx-1 border-t border-border bg-background/95 px-3 py-2 backdrop-blur-sm sm:space-y-2 sm:px-4 sm:pt-2.5 sm:pb-3;
+		/* Sit above the system testing banner when present (0px when absent). */
+		bottom: var(--testing-banner-height);
+		padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+	}
+	.shelter-form-bottom-chrome {
+		@apply fixed inset-x-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2.5 shadow-lg backdrop-blur-sm sm:px-6;
+		bottom: var(--testing-banner-height);
+		padding-left: max(1rem, env(safe-area-inset-left));
+		padding-right: max(1rem, env(safe-area-inset-right));
+		padding-bottom: max(0.625rem, env(safe-area-inset-bottom));
+	}
+	.sticky-section-nav {
+		/* Top scroll-spy chips (registration-shell / ewar) — not used by unified form */
+		@apply sticky z-30 -mx-1 mb-4 flex gap-2 overflow-x-auto border-b border-border bg-background px-1 py-2;
+		top: var(--registration-sticky-top, 0px);
+		scrollbar-width: none;
+	}
+	.sticky-section-nav::-webkit-scrollbar {
+		display: none;
+	}
+
+	/* Civic Button Variants */
+	.btn-primary-brand {
+		background-color: var(--brand-primary, #0a2647);
+		color: #ffffff;
+		@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold shadow-2xs transition-all active:scale-[0.98];
+	}
+	.btn-primary-brand:hover {
+		background-color: var(--brand-primary-hover, #051930);
+	}
+	.btn-secondary-brand {
+		background-color: var(--brand-secondary, #0284c7);
+		color: #ffffff;
+		@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold shadow-2xs transition-all active:scale-[0.98];
+	}
+	.btn-secondary-brand:hover {
+		background-color: var(--brand-secondary-hover, #0369a1);
+	}
+	.btn-secondary-outline {
+		@apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-2xs transition-all hover:border-slate-400 hover:bg-slate-50 active:scale-[0.98];
+	}
+	.btn-destructive-brand {
+		background-color: var(--brand-destructive, #dc2626);
+		color: #ffffff;
+		@apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold shadow-2xs transition-all active:scale-[0.98];
+	}
+	.btn-destructive-brand:hover {
+		background-color: var(--brand-destructive-hover, #b91c1c);
+	}
+
+	/* Civic Functional Badges */
+	.badge-accent {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900;
+	}
+	.badge-warning-advisory {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900;
+	}
+	.badge-muted {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700;
+	}
+
+	/* Domain colour badges / 360° cards — one family per work domain */
+	.badge-domain-registration {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text;
+	}
+	.card-domain-registration {
+		@apply border-2 border-domain-registration-border bg-white transition-all hover:border-domain-registration;
+	}
+	.badge-domain-donation {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-donation-border bg-domain-donation-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-donation-text;
+	}
+	.card-domain-donation {
+		@apply border-2 border-domain-donation-border bg-white transition-all hover:border-domain-donation;
+	}
+	.badge-domain-volunteer {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-volunteer-border bg-domain-volunteer-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-volunteer-text;
+	}
+	.card-domain-volunteer {
+		@apply border-2 border-domain-volunteer-border bg-white transition-all hover:border-domain-volunteer;
+	}
+	.badge-domain-kitchen {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-kitchen-border bg-domain-kitchen-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-kitchen-text;
+	}
+	.card-domain-kitchen {
+		@apply border-2 border-domain-kitchen-border bg-white transition-all hover:border-domain-kitchen;
+	}
+	.badge-domain-facility {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-facility-border bg-domain-facility-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-facility-text;
+	}
+	.card-domain-facility {
+		@apply border-2 border-domain-facility-border bg-white transition-all hover:border-domain-facility;
+	}
+	.badge-domain-security {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-security-border bg-domain-security-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-security-text;
+	}
+	.card-domain-security {
+		@apply border-2 border-domain-security-border bg-white transition-all hover:border-domain-security;
+	}
+	.badge-domain-admin {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-admin-border bg-domain-admin-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-admin-text;
+	}
+	.card-domain-admin {
+		@apply border-2 border-domain-admin-border bg-white transition-all hover:border-domain-admin;
+	}
+	.badge-domain-pr {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-pr-border bg-domain-pr-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-pr-text;
+	}
+	.card-domain-pr {
+		@apply border-2 border-domain-pr-border bg-white transition-all hover:border-domain-pr;
+	}
+
+	/* DEPRECATED(domain-color-tokens): use .badge-domain-<id> / .card-domain-<id> — remove after usages migrate (.badge-family / .card-ops-family stay) */
+	.badge-kitchen {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-kitchen-border bg-domain-kitchen-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-kitchen-text;
+	}
+	.badge-family {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-2.5 py-0.5 text-xs font-semibold text-rose-900;
+	}
+	.badge-donor {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-donation-border bg-domain-donation-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-donation-text;
+	}
+	.badge-volunteer {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-volunteer-border bg-domain-volunteer-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-volunteer-text;
+	}
+	.badge-inventory {
+		@apply inline-flex items-center gap-1.5 rounded-full border border-domain-donation-border bg-domain-donation-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-donation-text;
+	}
+
+	/* Domain 360° Card Framing */
+	.card-ops-kitchen {
+		@apply border-2 border-domain-kitchen-border bg-white transition-all hover:border-domain-kitchen;
+	}
+	.card-ops-family {
+		@apply border-2 border-rose-200 bg-white transition-all hover:border-rose-300 hover:bg-rose-50/20;
+	}
+	.card-ops-donor {
+		@apply border-2 border-domain-donation-border bg-white transition-all hover:border-domain-donation;
+	}
+	.card-ops-volunteer {
+		@apply border-2 border-domain-volunteer-border bg-white transition-all hover:border-domain-volunteer;
+	}
+	.card-ops-inventory {
+		@apply border-2 border-domain-donation-border bg-white transition-all hover:border-domain-donation;
+	}
+}
+
+/* reCAPTCHA v3 — hide badge; branding text shown in booking/donations forms instead */
+.grecaptcha-badge {
+	visibility: hidden;
+}
+
+/*
+ * Public pre-register — mobile only: section bands go edge-to-edge (no side offset) and
+ * alternate light / solid surfaces. Unlayered so it overrides the per-section tone utilities.
+ */
+@media (max-width: 639px) {
+	.unified-reg-bleed .unified-reg-band {
+		@apply -mx-4 mb-0 rounded-none border-x-0 border-slate-200 shadow-none;
+	}
+	.unified-reg-bleed .unified-reg-band[data-surface='light'] {
+		@apply bg-card;
+	}
+	.unified-reg-bleed .unified-reg-band[data-surface='dark'] {
+		@apply bg-slate-200/70;
+	}
+	/* Flatten nested chrome so the band itself is the only container. */
+	.unified-reg-bleed .unified-reg-band .unified-reg-section-header,
+	.unified-reg-bleed .unified-reg-band > .form-section-card,
+	.unified-reg-bleed .unified-reg-band-flat {
+		@apply rounded-none border-0 bg-transparent p-0 shadow-none;
+	}
+}
