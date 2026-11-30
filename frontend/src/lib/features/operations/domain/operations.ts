@@ -199,12 +199,18 @@ export const stockLotSchema = z
 		path: ['storage_zone']
 	});
 
-/** `YYMMDD` of a date, in the caller's local time (the lot label is read by staff on site). */
+const BANGKOK_DATE_PARTS = new Intl.DateTimeFormat('en-GB', {
+	timeZone: 'Asia/Bangkok',
+	year: '2-digit',
+	month: '2-digit',
+	day: '2-digit'
+});
+
+/** `YYMMDD` of a date on the Asia/Bangkok calendar — independent of the host TZ (server is UTC). */
 export function lotDateStamp(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0');
-	const mm = String(date.getMonth() + 1).padStart(2, '0');
-	const dd = String(date.getDate()).padStart(2, '0');
-	return `${yy}${mm}${dd}`;
+	const part = (type: string) =>
+		BANGKOK_DATE_PARTS.formatToParts(date).find((p) => p.type === type)?.value ?? '';
+	return `${part('year')}${part('month')}${part('day')}`;
 }
 
 /** `lot_counter` doc `_id` for a day stamp (`YYMMDD`) — CR-244 FR-1. */
