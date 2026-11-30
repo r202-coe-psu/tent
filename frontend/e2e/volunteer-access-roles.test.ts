@@ -516,18 +516,20 @@ test.describe('Volunteer access: every staff role', { tag: TAGS }, () => {
 			const page = await openAs(browser, roleUser(row.role));
 			await page.goto('/portal');
 			const screeningOff = row.needsMedicalScreening && !(await medicalScreeningEnabled());
-			await expect
-				.poll(() => portalDepartments(page), { message: 'portal departments' })
-				.toEqual(
-					screeningOff
-						? row.portalDepartments.filter((id) => id !== 'registration')
-						: row.portalDepartments
-				);
+			const expected = screeningOff
+				? row.portalDepartments.filter((id) => id !== 'registration')
+				: row.portalDepartments;
 			// #845: every role is offered the daily assessment tab, always as the last department.
-			const allDepartments = await page
-				.locator('h2[id^="portal-dept-"]')
-				.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', '')));
-			expect(allDepartments.at(-1), 'last portal department').toBe('dailysop');
+			// Poll including `dailysop` so roles with `portalDepartments: []` still wait for `/portal` to render.
+			await expect
+				.poll(
+					() =>
+						page
+							.locator('h2[id^="portal-dept-"]')
+							.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', ''))),
+					{ message: 'portal departments' }
+				)
+				.toEqual([...expected, 'dailysop']);
 			for (const url of row.allowed) await expectLoads(page, url);
 			for (const url of row.forbidden) await expectBouncedToPortal(page, url);
 			// #1037: the sidebar offers exactly the back-office pages the guards let this role open.

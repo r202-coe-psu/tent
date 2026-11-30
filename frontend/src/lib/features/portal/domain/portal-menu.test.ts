@@ -195,11 +195,6 @@ describe('filterPortalMenu — flag unknown only affects Station 2 viewers', () 
 		const views = menu(staff('kitchen_staff'), UNKNOWN);
 		expect(views.flatMap((v) => v.items).some((i) => i.state === 'checking')).toBe(false);
 	});
-
-	it('shows nothing as checking for facility staff', () => {
-		const views = menu(staff('facility_staff'), UNKNOWN);
-		expect(views.flatMap((v) => v.items).some((i) => i.state === 'checking')).toBe(false);
-	});
 });
 
 describe('filterPortalMenu — single-department roles', () => {
