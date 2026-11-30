@@ -36,6 +36,7 @@
 	import { applicationEntry, historyBreakdown, staffEntry } from '../domain/applicant-board';
 	import { groupApplicationsByApplicant, pendingPersonPage } from '../domain/applicant-queue';
 	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import { assignmentCountForShift } from '../domain/shift-roster';
 	import { volunteerSearchFields } from '../domain/volunteer-search';
 	import {
 		EMPTY_APPLICANT_FILTERS,
@@ -351,6 +352,30 @@
 	 * stores the concrete `shift_id` plus a date/time snapshot, so the label
 	 * is a best-effort match and is simply omitted when nothing lines up.
 	 */
+	// Seats held per shift over the whole job (#1520), so a pending row says a shift is full before
+	// anyone presses approve. Same count the job form and the assign page use.
+	const seatsByShift = $derived.by(() => {
+		const all = summaryQuery.data?.assignments ?? [];
+		return new Map(
+			job.shifts.map((s) => [
+				s.id,
+				{ held: assignmentCountForShift(s, job._id, all), quota: s.quota }
+			])
+		);
+	});
+	function seatsFor(application: JobApplication): { held: number; quota: number } | null {
+		const id = application.shift_id ?? application.selected_shift.shift_id;
+		const shift =
+			(id ? job.shifts.find((s) => s.id === id) : undefined) ??
+			job.shifts.find(
+				(s) =>
+					s.date === application.selected_shift.date &&
+					s.start_time === application.selected_shift.start_time &&
+					s.end_time === application.selected_shift.end_time
+			);
+		return shift ? (seatsByShift.get(shift.id) ?? null) : null;
+	}
+
 	function shiftLabelFor(application: JobApplication): string | null {
 		const index = job.shifts.findIndex(
 			(s) =>
@@ -552,6 +577,7 @@
 										{volunteer}
 										volunteerCode={volunteer?.volunteer_code ?? null}
 										shiftLabelOf={shiftLabelFor}
+										seatsOf={seatsFor}
 										requiredSkills={job.skills_required ?? []}
 										skillOptions={skillCatalog.options}
 										{assignments}
