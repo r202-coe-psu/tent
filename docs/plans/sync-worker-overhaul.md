@@ -59,7 +59,7 @@ flowchart LR
     SDB[("shelter DB × N")]
   end
 
-  subgraph SW["container: sync-worker (1 process)"]
+  subgraph SW["sync-worker · 1 process"]
     MAIN["main.py<br/>สร้าง task ด้วยมือ 11 ตัว<br/>ไม่มี supervision (M1)"]
     BOOT["maybe_bootstrap()<br/>บล็อกทุก task จนจบ (M3)"]
     LIS["listeners/registry.py<br/>1 long-poll feed ต่อศูนย์ (O4)"]
@@ -141,7 +141,7 @@ flowchart LR
     SDB[("shelter DB × N")]
   end
 
-  subgraph SW["container: sync-worker (1 process)"]
+  subgraph SW["sync-worker · 1 process"]
     RUN["runtime/JobRunner (2)<br/>loop แยกต่อ job · restart เมื่อ crash<br/>heartbeat ต่อ job"]
 
     subgraph PJ["projection"]
