@@ -37,11 +37,19 @@ const item = {
 describe.each(Object.entries(VDUS))('catalog VDU (%s) — CR-227 donation_staff', (_name, vdu) => {
 	it('blocks app sessions from writing legacy requirement_group docs', () => {
 		const group = { _id: 'requirement_group:FOOD_ENERGY', type: 'requirement_group' };
+		// VDUs throw a plain `{ forbidden }`, so read the reason rather than an Error message.
+		const reason = (run: () => void) => {
+			try {
+				run();
+			} catch (e) {
+				return (e as { forbidden?: string }).forbidden;
+			}
+			return null;
+		};
+		const rule = 'requirement_group is managed through the central service';
 		for (const user of [DON, WS, SA]) {
-			expect(() => vdu(group, null, user)).toThrow(/managed through the central service/);
-			expect(() => vdu({ _id: group._id, _deleted: true }, group, user)).toThrow(
-				/managed through the central service/
-			);
+			expect(reason(() => vdu(group, null, user))).toBe(rule);
+			expect(reason(() => vdu({ _id: group._id, _deleted: true }, group, user))).toBe(rule);
 		}
 		expect(() => vdu(group, null, { name: 'admin', roles: ['_admin'] })).not.toThrow();
 	});
