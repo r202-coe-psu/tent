@@ -412,7 +412,7 @@
 										<option value={null} disabled>เลือกวัตถุดิบ...</option>
 										{#if currentUnresolved}
 											<option value={row.itemId}>
-												{itemLabel(row.itemId ?? '')} — ยังไม่เชื่อมสต็อกจริง (เลือกใหม่เพื่อแก้)
+												{itemLabel(row.itemId ?? '')} — ยังไม่เชื่อมกับคลัง (เลือกใหม่เพื่อแก้)
 											</option>
 										{/if}
 										{#each foodSupplyItems as item (item._id)}
@@ -643,7 +643,7 @@
 					{/each}
 					{#if sourceMode === 'recipe' && preview.recipes.some( (r) => r.recipe_id.startsWith('item_master:') )}
 						<p class="text-xs text-amber-600">
-							⚠ สูตรนี้มีวัตถุดิบที่ยังไม่เชื่อมกับสต็อกจริง (ชื่อในสูตรกับชื่อในคลังไม่ตรงกัน) —
+							⚠ สูตรนี้มีวัตถุดิบที่ยังไม่เชื่อมกับรายการในคลัง (ชื่อในสูตรกับชื่อในคลังไม่ตรงกัน) —
 							แผนนี้จะเบิกวัตถุดิบไม่ได้จนกว่าจะแก้ชื่อให้ตรงกัน
 						</p>
 					{/if}

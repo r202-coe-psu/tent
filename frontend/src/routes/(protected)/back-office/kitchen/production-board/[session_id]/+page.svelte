@@ -787,7 +787,7 @@
 			return {
 				icon: CheckCircle2,
 				dotClass: 'bg-emerald-100 text-emerald-600',
-				title: 'คลังตรวจรับเข้าสต็อกเรียบร้อยแล้ว',
+				title: 'คลังตรวจรับเรียบร้อยแล้ว',
 				description: 'ผลผลิตถูกนำเข้ารายการคลังสินค้าแล้ว — จบขั้นตอนการส่งมอบ'
 			};
 		}
@@ -795,9 +795,9 @@
 			return {
 				icon: CheckCircle2,
 				dotClass: 'bg-amber-100 text-amber-600',
-				title: 'บันทึกผลผลิตแล้ว รอคลังตรวจรับเข้าสต็อก',
+				title: 'บันทึกผลผลิตแล้ว รอคลังตรวจรับ',
 				description:
-					'บันทึกจำนวนที่ปรุงได้จริงและแจกจ่ายเรียบร้อยแล้ว ระบบตัดสต็อกวัตถุดิบและเพิ่มผลผลิตเข้าสต็อกให้อัตโนมัติ'
+					'บันทึกจำนวนที่ปรุงได้จริงและแจกจ่ายเรียบร้อยแล้ว ระบบตัดยอดคลังวัตถุดิบและเพิ่มผลผลิตเข้าคลังให้อัตโนมัติ'
 			};
 		}
 		if (cookingStarted) {
@@ -882,7 +882,7 @@
 			<div>
 				<BackLink
 					href={resolve('/back-office/kitchen')}
-					label="กลับไปครัวกลางและอาหาร"
+					label="กลับไปครัวและอาหาร"
 					class="-ml-3 text-white/80 hover:bg-white/10 hover:text-white"
 				/>
 				<h1 class="mt-2 text-xl font-extrabold tracking-tight sm:text-2xl">
@@ -1146,7 +1146,7 @@
 					<div class="flex items-center justify-between">
 						<Card.Title class="flex items-center gap-2 text-sm font-bold">
 							<PackageCheck class="h-4 w-4 text-emerald-600" />
-							2. คำนวณวัตถุดิบ & สต็อกในคลัง
+							2. คำนวณวัตถุดิบและยอดในคลัง
 						</Card.Title>
 						{#if isIngredientsManuallyEdited}
 							<Button
@@ -1230,7 +1230,7 @@
 												<span
 													class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-red-900"
 												>
-													ขาดสต็อก
+													ของในคลังไม่พอ
 												</span>
 											{:else}
 												<span
@@ -1347,7 +1347,7 @@
 					{/if}
 
 					<p class="text-xs text-muted-foreground">
-						* หากสต็อกในคลังไม่พอ คลังสินค้าสามารถตัดจ่ายบางส่วนในขั้นตอนอนุมัติได้
+						* หากของในคลังไม่พอ คลังสินค้าสามารถตัดจ่ายบางส่วนในขั้นตอนอนุมัติได้
 					</p>
 				</Card.Content>
 			</Card.Root>
@@ -1476,7 +1476,7 @@
 						<div class="flex-1">
 							<h4 class="font-bold">คลังปล่อยของแล้ว พร้อมยืนยันรับวัตถุดิบ</h4>
 							<p class="mt-1 text-xs text-green-700">
-								ปล่อยของโดย: {activeTicket.dispatched_by} · ตัดสต็อกวัตถุดิบแล้ว
+								ปล่อยของโดย: {activeTicket.dispatched_by} · ตัดยอดคลังวัตถุดิบแล้ว
 							</p>
 							<div class="mt-2.5">
 								<Button

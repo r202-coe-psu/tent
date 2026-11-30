@@ -246,7 +246,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 		items: [
 			{
 				id: 'kitchen-hub',
-				label: 'ครัวกลางและอาหาร',
+				label: 'ครัวและอาหาร',
 				desc: 'แผนมื้ออาหารและการบริการ',
 				icon: 'utensils-crossed',
 				href: '/back-office/kitchen',

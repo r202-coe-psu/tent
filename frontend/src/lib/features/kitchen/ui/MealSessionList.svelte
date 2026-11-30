@@ -156,7 +156,7 @@
 			if (receiptConfirmed) {
 				return { label: 'รับเข้าคลังแล้ว', className: 'bg-emerald-100 text-emerald-800' };
 			}
-			return { label: 'รอคลังตรวจรับเข้าสต็อก', className: 'bg-amber-100 text-amber-800' };
+			return { label: 'รอคลังตรวจรับ', className: 'bg-amber-100 text-amber-800' };
 		}
 		if (plan.cooking_started_at) {
 			return { label: 'กำลังปรุงอาหาร', className: 'bg-orange-100 text-orange-800' };

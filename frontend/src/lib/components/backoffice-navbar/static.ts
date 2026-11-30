@@ -274,7 +274,7 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 				]
 			},
 			{
-				label: 'ครัวกลางและอาหาร',
+				label: 'ครัวและอาหาร',
 				href: resolve('/back-office/kitchen'),
 				icon: ForkSpoon,
 				visibleTo: ({ roles, shelterCode }) => canAccessKitchen(roles, shelterCode)

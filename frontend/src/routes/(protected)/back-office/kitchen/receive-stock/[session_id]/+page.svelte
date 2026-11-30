@@ -172,7 +172,7 @@
 		try {
 			await confirmYieldMutation.mutateAsync({ service: activeService, input, ctx: ctx() });
 			clearYieldDraft(activeService._id);
-			toast.success('ยืนยันตรวจรับเข้าสต็อกแล้ว');
+			toast.success('ยืนยันตรวจรับเข้าคลังแล้ว');
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'ยืนยันตรวจรับไม่สำเร็จ');
 		}
@@ -350,7 +350,7 @@
 						/>
 						{#if !canReceiveStock}
 							<p class="text-xs font-semibold text-amber-800">
-								เฉพาะเจ้าหน้าที่คลังหรือผู้จัดการศูนย์เท่านั้นที่ตรวจรับเข้าสต็อกได้
+								เฉพาะเจ้าหน้าที่คลังหรือผู้จัดการศูนย์เท่านั้นที่ตรวจรับเข้าคลังได้
 							</p>
 						{/if}
 						<Button
@@ -361,7 +361,7 @@
 							<PackageCheck class="h-4 w-4" />
 							{confirmYieldMutation.isPending
 								? 'กำลังยืนยัน...'
-								: `ยืนยันตรวจรับเข้าสต็อก (รวม ${receivedTotal})`}
+								: `ยืนยันตรวจรับเข้าคลัง (รวม ${receivedTotal})`}
 						</Button>
 						{#if !showRejectForm}
 							<Button

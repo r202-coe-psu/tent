@@ -159,7 +159,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
 	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', 'คลังสินค้า', 'พารามิเตอร์'];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
-	const kitchen = 'ครัวกลางและอาหาร';
+	const kitchen = 'ครัวและอาหาร';
 	const managerOnly = [
 		'การประเมินความพร้อมศูนย์',
 		'จัดการศูนย์พักพิง',
@@ -190,7 +190,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		...managerOnly
 	];
 	const withIncidents = (labels: string[]): string[] => {
-		const at = labels.indexOf('ครัวกลางและอาหาร') + 1;
+		const at = labels.indexOf('ครัวและอาหาร') + 1;
 		return [...labels.slice(0, at), incidentLog, auditLog, ...labels.slice(at)];
 	};
 	const scannerDevices = 'จัดการอุปกรณ์';
