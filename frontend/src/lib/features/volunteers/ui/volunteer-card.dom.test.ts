@@ -51,7 +51,11 @@ async function settle() {
 	flushSync();
 }
 
-async function render(accessStatus: VolunteerAccessStatus, volunteerOverride?: Partial<Volunteer>) {
+async function render(
+	accessStatus: VolunteerAccessStatus,
+	volunteerOverride?: Partial<Volunteer>,
+	extra: Record<string, unknown> = {}
+) {
 	// The row is a <tr>: give it a table to live in.
 	const table = document.createElement('table');
 	const body = document.createElement('tbody');
@@ -64,7 +68,8 @@ async function render(accessStatus: VolunteerAccessStatus, volunteerOverride?: P
 			shelterName: 'ศูนย์ 1',
 			shelterType: null,
 			todayAssignment: null,
-			accessStatus
+			accessStatus,
+			...extra
 		}
 	});
 	await settle();
@@ -159,10 +164,11 @@ describe('VolunteerCard account badge when the role here ended', () => {
 			}
 		});
 		const badge = byTestId('volunteer-account-status')!.textContent!;
-		expect(badge).toContain('สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว');
+		// Compact in the people tab (#1520): one badge, then role · how · date on one line.
+		expect(badge).toContain('สิทธิ์สิ้นสุดแล้ว');
 		expect(badge).toContain('เคยเป็น เจ้าหน้าที่คลัง');
 		expect(badge).toContain('ถูกถอนเพราะปิดโปรไฟล์');
-		expect(badge).toContain('· เมื่อ');
+		expect(badge).not.toContain('vol@example.com');
 	});
 });
 
@@ -184,17 +190,40 @@ describe('VolunteerCard wording (#1571)', () => {
 		identity_verification: { status: 'pending' }
 	} as unknown as Partial<Volunteer>;
 
-	it('says a verified volunteer off shift is ready for work', async () => {
-		await render({ kind: 'none' });
-		expect(document.body.textContent).toContain('พร้อมรับงาน');
+	it('says a verified volunteer can take more shifts (#1520)', async () => {
+		await render({ kind: 'none' }, undefined, { nextShift: null });
+		expect(byTestId('volunteer-shift-readiness')!.textContent).toContain('รับกะเพิ่มได้');
+		expect(document.body.textContent).toContain('ยังไม่มีกะที่จะถึง');
 		expect(document.body.textContent).not.toContain('รอสแตนด์บาย');
 	});
 
-	it('shows no standby badge before identity is checked, only what staff must do', async () => {
+	it('says why an unverified volunteer cannot take a shift yet (#1520)', async () => {
 		await render({ kind: 'none' }, unverified);
-		expect(document.body.textContent).not.toContain('รอสแตนด์บาย');
-		expect(document.body.textContent).not.toContain('พร้อมรับงาน');
-		expect(document.body.textContent).toContain('ต้องให้เจ้าหน้าที่ตรวจบัตรประชาชนก่อนเข้ากะ');
+		const cell = byTestId('volunteer-shift-readiness')!.textContent!;
+		expect(cell).toContain('ยังรับกะไม่ได้');
+		expect(cell).toContain('ต้องให้เจ้าหน้าที่ตรวจบัตรประชาชนก่อน');
+		expect(cell).not.toContain('รับกะเพิ่มได้');
+	});
+
+	it('shows a checked-in volunteer on duty with the next shift under it (#1520)', async () => {
+		await render(
+			{ kind: 'none' },
+			{ checked_in: true },
+			{
+				nextShift: {
+					duty_window: {
+						start_ts: '2026-12-02T01:00:00.000Z',
+						end_ts: '2026-12-02T09:00:00.000Z'
+					}
+				},
+				moreShifts: 2
+			}
+		);
+		const cell = byTestId('volunteer-shift-readiness')!.textContent!;
+		expect(cell).toContain('กำลังปฏิบัติหน้าที่');
+		expect(byTestId('volunteer-next-shift')!.textContent).toContain('กะถัดไป');
+		expect(byTestId('volunteer-next-shift')!.textContent).toContain('08:00');
+		expect(cell).toContain('อีก 2 กะ');
 	});
 
 	it('shows the shelter type label it is given, not a code', async () => {

@@ -237,7 +237,7 @@ export const accessPortalI18n: Record<LanguageCode, AccessPortalTranslations> = 
 		unverified: 'ยังไม่ยืนยันตัวตน',
 		verifiedBadge: '🟢 ยืนยันตัวตนแล้ว',
 		unverifiedBadge: '🟡 ยังไม่ยืนยันตัวตน',
-		onDutyBadge: '🟢 ปฏิบัติหน้าที่อยู่',
+		onDutyBadge: '🟢 กำลังปฏิบัติหน้าที่',
 		offDutyBadge: '⚪ ยังไม่ปฏิบัติหน้าที่',
 		benefitsNote:
 			'คุณสามารถรับสิทธิสวัสดิการ อาหารร้อน น้ำดื่ม และเวชภัณฑ์ที่เจ้าหน้าที่จัดเตรียมไว้ โดยใช้บัตรนี้แสดงต่อเจ้าหน้าที่ ณ จุดแจกจ่าย',
@@ -256,7 +256,7 @@ export const accessPortalI18n: Record<LanguageCode, AccessPortalTranslations> = 
 		defaultName: 'อาสาสมัคร',
 		defaultAvatar: 'อา',
 		defaultRole: 'อาสาสมัคร',
-		statusOnDuty: 'ปฏิบัติหน้าที่อยู่',
+		statusOnDuty: 'กำลังปฏิบัติหน้าที่',
 		statusReady: 'พร้อมปฏิบัติงาน',
 		statusAwaiting: 'รอการมอบหมาย',
 

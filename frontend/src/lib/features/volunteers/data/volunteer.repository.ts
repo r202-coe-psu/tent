@@ -332,6 +332,8 @@ export type ShiftAssignmentFilter = {
 	jobIds?: readonly string[];
 	/** Any of these calendar dates (`date $in`). An empty list matches nothing. */
 	dates?: readonly string[];
+	/** Any of these volunteers (`volunteer_id $in`). An empty list matches nothing. */
+	volunteerIds?: readonly string[];
 };
 
 export interface ShiftAssignmentRepository {

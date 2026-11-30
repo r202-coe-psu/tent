@@ -37,8 +37,12 @@
 		useShelterVolunteerAccounts,
 		useVolunteers,
 		useTodayAttendance,
-		useSkillOptions
+		useShiftAssignmentsWhere,
+		useSkillOptions,
+		todayDateString
 	} from '../application/queries';
+	import { upcomingShifts, upcomingWindowStart } from '../domain/shift-readiness';
+	import { createMinuteClock } from './minute-clock.svelte';
 	import { hasPendingControlledSkill, identityVerificationStatus } from '../domain/verification';
 	import { skillMatches } from '../domain/skill-catalog';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -175,6 +179,20 @@
 		filteredVolunteers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 	);
 
+	// The next shift of each person on this page (#1520), read by `volunteer_id` for these ten
+	// only, from shifts starting yesterday on (yesterday: an overnight shift may still be running).
+	const { now } = createMinuteClock();
+	const sinceIso = $derived(upcomingWindowStart(todayDateString(now)));
+	const pageVolunteerIds = $derived(paginatedVolunteers.map((v) => v._id).sort());
+	const upcomingQuery = useShiftAssignmentsWhere(
+		() => ({ volunteerIds: pageVolunteerIds, dutyWindowStart: sinceIso }),
+		() => pageVolunteerIds.length > 0
+	);
+	function upcomingFor(volunteerId: string) {
+		if (!upcomingQuery.data) return { next: undefined, more: 0 };
+		return upcomingShifts(upcomingQuery.data, volunteerId, now.getTime());
+	}
+
 	let walkInDialogOpen = $state(false);
 
 	const cardSkeletonKeys = [0, 1, 2, 3];
@@ -269,7 +287,7 @@
 							สังกัดศูนย์ (SHELTER)
 						</Table.Head>
 						<Table.Head class="w-[22%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							สถานะยืนยันตัวตน &amp; กะงาน
+							การรับกะ &amp; บัญชีระบบ
 						</Table.Head>
 						<Table.Head class="w-[18%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
 							จัดการ (ACTIONS)
@@ -284,6 +302,8 @@
 							shelterName={shelterQuery.data?.name}
 							shelterType={shelterTypeLabel}
 							todayAssignment={attendanceByVolunteer.get(volunteer._id)}
+							nextShift={upcomingFor(volunteer._id).next}
+							moreShifts={upcomingFor(volunteer._id).more}
 							accessStatus={volunteerAccessStatus(volunteer, accounts)}
 						/>
 					{/each}

@@ -594,8 +594,12 @@ describe('ShiftAssignmentRemoteRepository', () => {
 			job_id: { $in: [job._id, 'job:other'] }
 		});
 
+		expect(await assignments.list({ volunteerIds: [volunteer._id] })).toHaveLength(1);
+		expect(await assignments.list({ volunteerIds: ['volunteer:other'] })).toEqual([]);
+
 		findPage.mockClear();
 		expect(await assignments.list({ jobIds: [] })).toEqual([]);
+		expect(await assignments.list({ volunteerIds: [] })).toEqual([]);
 		expect(await assignments.list({ dates: [] })).toEqual([]);
 		expect(findPage).not.toHaveBeenCalled();
 	});

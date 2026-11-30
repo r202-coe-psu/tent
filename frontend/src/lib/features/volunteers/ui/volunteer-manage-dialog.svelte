@@ -276,7 +276,7 @@
 								? 'bg-emerald-500'
 								: 'bg-muted-foreground/50'}"
 						></span>
-						{currentVolunteer.checked_in ? 'ปฏิบัติหน้าที่อยู่' : 'ไม่ได้ปฏิบัติหน้าที่'}
+						{currentVolunteer.checked_in ? 'กำลังปฏิบัติหน้าที่' : 'ไม่ได้ปฏิบัติหน้าที่'}
 					</Badge>
 				</div>
 				<p class="text-xs text-muted-foreground">สังกัดศูนย์: {shelterLine}</p>

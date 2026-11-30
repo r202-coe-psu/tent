@@ -556,7 +556,7 @@ export function shiftStatusLabel(status: string, lang: LanguageCode = 'th'): str
 		case 'standby':
 			return 'รอเข้ากะ';
 		case 'checked_in':
-			return 'ปฏิบัติหน้าที่อยู่';
+			return 'กำลังปฏิบัติหน้าที่';
 		case 'completed':
 		case 'done':
 			return 'เช็คเอาต์แล้ว';
