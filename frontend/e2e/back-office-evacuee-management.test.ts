@@ -199,7 +199,7 @@ test.describe(
 
 			const zoneCard = page
 				.locator('div.rounded-xl')
-				.filter({ has: page.getByRole('heading', { name: 'ความเต็มรายโซน' }) });
+				.filter({ has: page.getByRole('heading', { name: 'ความจุแต่ละโซน' }) });
 
 			await page.goto('/back-office/overview/evacuees');
 			await expect(zoneCard.getByText('ศูนย์นี้ยังไม่มีโซน')).toBeVisible({ timeout: 30_000 });
