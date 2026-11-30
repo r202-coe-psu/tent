@@ -107,7 +107,8 @@
 			position: absolute !important;
 			inset: 0 auto auto 0 !important;
 			transform: none !important;
-			translate: none !important;
+			--tw-translate-x: 0px !important;
+			--tw-translate-y: 0px !important;
 			max-width: none !important;
 			width: 100% !important;
 			max-height: none !important;
