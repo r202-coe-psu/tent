@@ -1,13 +1,14 @@
 <!-- src/lib/features/catalog/ui/recipe-form.svelte -->
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Form from '$lib/components/ui/form/index.js';
 	import * as Field from '$lib/components/ui/field/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
-	import { recipeInputSchema, type Recipe } from '../domain/catalog';
+	import { RECIPE_DESCRIPTION_MAX_LENGTH, recipeInputSchema, type Recipe } from '../domain/catalog';
 	import {
 		useRecipe,
 		useCreateRecipe,
@@ -75,6 +76,7 @@
 				ingredients: [{ item_master_id: '', quantity: '1', uom: '' }],
 				standard_portions: '100',
 				standard_duration_hours: '1',
+				description: '',
 				deactivated: false
 			}
 		}),
@@ -171,6 +173,7 @@
 			$formData.ingredients = item.ingredients ? JSON.parse(JSON.stringify(item.ingredients)) : [];
 			$formData.standard_portions = item.standard_portions;
 			$formData.standard_duration_hours = item.standard_duration_hours;
+			$formData.description = item.description ?? '';
 			$formData.deactivated = item.deactivated ?? false;
 		}
 	});
@@ -403,6 +406,26 @@
 						</Form.Field>
 					</div>
 				</section>
+
+				<!-- SECTION: รายละเอียดสูตร (Description) -->
+				<Form.Field {form} name="description">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class="text-sm font-semibold">รายละเอียดสูตร</Form.Label>
+							<Textarea
+								{...props}
+								bind:value={$formData.description}
+								maxlength={RECIPE_DESCRIPTION_MAX_LENGTH}
+								rows={4}
+								placeholder="เช่น เครื่องปรุงที่ไม่ตัดสต็อก: น้ำมันพืช 15 มล., น้ำปลา 5 มล."
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.Description>
+						บันทึกเพิ่มเติมของสูตร เช่น ส่วนผสมที่ไม่นับเป็นจำนวนเต็มและไม่ตัดสต็อก
+					</Form.Description>
+					<Form.FieldErrors class="text-xs font-semibold text-destructive" />
+				</Form.Field>
 
 				{#if isEdit}
 					<!-- SECTION: สถานะการใช้งาน (Status) -->
