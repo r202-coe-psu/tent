@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveUnitDimension, wholeQtyError } from '$lib/features/catalog';
+import { resolveUnitDimension, wholeQtyError } from '$lib/features/catalog/domain/unit-quantity';
 import { RECIPE_DEFS, splitNonWholeCountIngredients } from './recipe-defs';
 
 describe('splitNonWholeCountIngredients', () => {

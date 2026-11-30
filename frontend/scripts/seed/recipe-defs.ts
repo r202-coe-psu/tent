@@ -12,7 +12,8 @@
  * oil 0.015 bottle or half a lime is not a recipe ingredient: it goes to the recipe's
  * `description` instead (bottles as ml, assuming a 1 L bottle).
  */
-import { formatUnit, resolveUnitDimension, wholeQtyError } from '$lib/features/catalog';
+import { formatUnit } from '$lib/features/catalog/domain/unit-of-measure';
+import { resolveUnitDimension, wholeQtyError } from '$lib/features/catalog/domain/unit-quantity';
 
 export interface RecipeSeedIngredient {
 	name: string;
