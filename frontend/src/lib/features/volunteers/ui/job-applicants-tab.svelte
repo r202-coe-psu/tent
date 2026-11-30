@@ -18,7 +18,6 @@
 	import Search from '@lucide/svelte/icons/search';
 	import Users from '@lucide/svelte/icons/users';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
-	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -33,8 +32,14 @@
 	import JobApplicantRow from './job-applicant-row.svelte';
 	import JobApplicantReviewDialog from './job-applicant-review-dialog.svelte';
 	import StaffAssignmentRow from './staff-assignment-row.svelte';
-	import { applicationEntry, historyBreakdown, staffEntry } from '../domain/applicant-board';
-	import { groupApplicationsByApplicant, pendingPersonPage } from '../domain/applicant-queue';
+	import ApplicantCompactRow from './applicant-compact-row.svelte';
+	import { applicantAttendance, assignmentAttendance } from '../domain/applicant-attendance';
+	import { applicationEntry, staffEntry } from '../domain/applicant-board';
+	import {
+		APPLICATION_STATUS_META,
+		groupApplicationsByApplicant,
+		pendingPersonPage
+	} from '../domain/applicant-queue';
 	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
 	import { assignmentCountForShift } from '../domain/shift-roster';
 	import { volunteerSearchFields } from '../domain/volunteer-search';
@@ -167,6 +172,22 @@
 	const showReviewed = $derived(
 		statusFilter === 'all' || statusFilter === 'confirmed' || statusFilter === 'declined'
 	);
+	// One list at a time (#1520): the three lists stacked ran to ten screens on a busy job.
+	const LIST_TABS: { key: Section; label: string }[] = [
+		{ key: 'pending', label: 'รอพิจารณา' },
+		{ key: 'reviewed', label: 'พิจารณาแล้ว' },
+		{ key: 'staff', label: 'มอบหมายโดยเจ้าหน้าที่' }
+	];
+	let listTab = $state<Section>('pending');
+	const activeList = $derived.by<Section>(() => {
+		const allowed: Record<Section, boolean> = {
+			pending: showPending,
+			reviewed: showReviewed,
+			staff: showStaff
+		};
+		if (allowed[listTab]) return listTab;
+		return (['pending', 'reviewed', 'staff'] as const).find((s) => allowed[s]) ?? 'pending';
+	});
 	const showStaff = $derived(
 		statusFilter === 'all' || statusFilter === 'staff' || statusFilter === 'declined'
 	);
@@ -206,11 +227,11 @@
 	const pendingPage = $derived(
 		pendingPersonPage(filtered.pending, pagerOf('pending').index, PENDING_PEOPLE_PER_PAGE)
 	);
-	const pendingIds = $derived(showPending ? pendingPage.ids : []);
+	const pendingIds = $derived(showPending && activeList === 'pending' ? pendingPage.ids : []);
 	const pendingQuery = useApplicationsByIds(() => pendingIds);
 
 	const reviewedIds = $derived(
-		showReviewed
+		showReviewed && activeList === 'reviewed'
 			? filtered.reviewed
 					.slice(pagerOf('reviewed').index * PAGE_SIZE, (pagerOf('reviewed').index + 1) * PAGE_SIZE)
 					.map((a) => a._id)
@@ -224,7 +245,7 @@
 	// paging so page 1 leads with them.
 	const staffRows = $derived(sortStaffAssignments(filtered.staff, now.getTime()));
 	const staffIds = $derived(
-		showStaff
+		showStaff && activeList === 'staff'
 			? staffRows
 					.slice(pagerOf('staff').index * PAGE_SIZE, (pagerOf('staff').index + 1) * PAGE_SIZE)
 					.map((a) => a._id)
@@ -288,7 +309,6 @@
 			.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
 	});
 	const viewPendingShifts = $derived(view.pending.reduce((n, g) => n + g.applications.length, 0));
-	const viewHistory = $derived(historyBreakdown(view.history));
 	const listsLoading = $derived(
 		(showPending && pendingIds.length > 0 && pendingQuery.isPending) ||
 			(showReviewed && reviewedIds.length > 0 && reviewedQuery.isPending) ||
@@ -547,13 +567,53 @@
 					<Skeleton class="h-32 w-full rounded-xl" />
 				</div>
 			{:else}
-				<!-- Two sections so the queue still waiting for a decision is never mixed in with the
-				     history (#1520): pending first, everything already decided below. -->
-				{#if showPending}
+				<!-- Sub-tabs (#1520): one list on screen at a time, each with its whole-job count. -->
+				<div
+					role="tablist"
+					aria-label="รายการผู้สมัคร"
+					class="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-muted/50 p-1"
+				>
+					{#each LIST_TABS as tab (tab.key)}
+						{@const enabled =
+							tab.key === 'pending'
+								? showPending
+								: tab.key === 'reviewed'
+									? showReviewed
+									: showStaff}
+						<button
+							type="button"
+							role="tab"
+							aria-selected={activeList === tab.key}
+							disabled={!enabled}
+							data-testid="applicants-list-tab-{tab.key}"
+							class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-40 {activeList ===
+							tab.key
+								? 'bg-background text-foreground shadow-xs'
+								: 'text-muted-foreground hover:text-foreground'}"
+							onclick={() => (listTab = tab.key)}
+						>
+							{tab.label}
+							<span
+								class="rounded-full px-1.5 text-[11px] tabular-nums {tab.key === 'pending' &&
+								pendingPage.people > 0
+									? 'bg-amber-500 text-white'
+									: 'bg-muted text-muted-foreground'}"
+							>
+								{tab.key === 'pending'
+									? `${pendingPage.people} คน`
+									: tab.key === 'reviewed'
+										? `${filtered.reviewed.length} กะ`
+										: `${staffRows.length} กะ`}
+							</span>
+						</button>
+					{/each}
+				</div>
+
+				{#if activeList === 'pending' && showPending}
 					<section
 						data-testid="applicants-pending-section"
 						aria-labelledby="applicants-pending-heading"
-						class="mt-4 rounded-xl border border-amber-200 bg-amber-50/40 p-3 sm:p-4"
+						class="mt-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3 sm:p-4"
 					>
 						<div class="flex flex-wrap items-center justify-between gap-2">
 							<h4
@@ -602,95 +662,119 @@
 							onnext={() => goNext('pending', null)}
 						/>
 					</section>
-				{/if}
-
-				{#if showReviewed || showStaff}
+				{:else if activeList === 'reviewed' && showReviewed}
 					<section
 						data-testid="applicants-reviewed-section"
-						aria-labelledby="applicants-reviewed-heading"
-						class="mt-4 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
+						aria-label="พิจารณาแล้ว"
+						class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
 					>
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h4
-								id="applicants-reviewed-heading"
-								class="inline-flex items-center gap-2 text-sm font-bold text-foreground"
-							>
-								<CircleCheck class="h-4 w-4 text-emerald-600" />
-								พิจารณาแล้ว
-							</h4>
-							<span class="text-2xs text-muted-foreground">
-								ทั้งหมด: อนุมัติ {counts.confirmed} · ปฏิเสธ/ยกเลิก {counts.declined} · มอบหมายโดยเจ้าหน้าที่
-								{counts.staffAssigned} กะ
-							</span>
-						</div>
-
-						{#if reviewedView.length === 0 && staffView.length === 0}
+						<p class="text-2xs text-muted-foreground">
+							ทั้งหมด: อนุมัติ {counts.confirmed} · ปฏิเสธ/ยกเลิก {counts.declined} · เรียงตามวันที่พิจารณาล่าสุด
+						</p>
+						{#if reviewedView.length > 0}
+							<ul class="mt-2 space-y-2">
+								{#each reviewedView as entry (entry.key)}
+									{#if entry.kind === 'application'}
+										{@const app = entry.application}
+										{@const meta = APPLICATION_STATUS_META[app.status]}
+										<ApplicantCompactRow
+											name={entry.person.name}
+											code={entry.person.code}
+											shiftLine={`${formatThaiShortDate(app.selected_shift.date)} · ${app.selected_shift.start_time} - ${app.selected_shift.end_time} น. · ${shiftLabelFor(app) ?? 'กะถูกลบแล้ว'}`}
+											chip={{ label: meta.label, class: meta.chipClass }}
+											attendance={applicantAttendance(
+												app,
+												assignments,
+												entry.volunteer?.identity_verified ?? false,
+												today
+											)}
+											volunteer={entry.volunteer}
+										>
+											{#snippet details()}
+												<JobApplicantRow
+													applications={[app]}
+													volunteer={entry.volunteer}
+													volunteerCode={entry.person.code}
+													shiftLabelOf={shiftLabelFor}
+													requiredSkills={job.skills_required ?? []}
+													skillOptions={skillCatalog.options}
+													{assignments}
+													{today}
+													onreview={openReview}
+													accessStatus={entry.volunteer
+														? volunteerAccessStatus(entry.volunteer, accounts)
+														: null}
+													{shelterLine}
+												/>
+											{/snippet}
+										</ApplicantCompactRow>
+									{/if}
+								{/each}
+							</ul>
+						{:else}
 							<p class="mt-3 text-center text-xs text-muted-foreground">
 								{filtersActive
 									? 'ไม่มีรายการที่พิจารณาแล้วตามตัวกรอง'
 									: 'ยังไม่มีรายการที่พิจารณาแล้ว'}
 							</p>
 						{/if}
-
-						{#if reviewedView.length > 0}
-							<p class="mt-3 text-2xs text-muted-foreground">
-								ในหน้านี้: อนุมัติ {viewHistory.confirmed} · ปฏิเสธ/ยกเลิก {viewHistory.declined}
-							</p>
-							<ul class="mt-2 space-y-3">
-								{#each reviewedView as entry (entry.key)}
-									{#if entry.kind === 'application'}
-										<JobApplicantRow
-											applications={[entry.application]}
+						<BookmarkPager
+							page={pagerOf('reviewed').index + 1}
+							hasNext={(pagerOf('reviewed').index + 1) * PAGE_SIZE < filtered.reviewed.length}
+							pending={reviewedQuery.isFetching}
+							onprev={() => goPrev('reviewed')}
+							onnext={() => goNext('reviewed', null)}
+						/>
+					</section>
+				{:else if activeList === 'staff' && showStaff}
+					<section
+						data-testid="applicants-staff-section"
+						aria-label="มอบหมายโดยเจ้าหน้าที่"
+						class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
+					>
+						<p class="text-2xs text-muted-foreground">
+							เจ้าหน้าที่ใส่เข้ากะเองโดยไม่มีใบสมัคร · เรียง ต้องเช็คอิน → ต้องเช็คเอาต์ →
+							กะที่จะถึง → ผ่านไปแล้ว
+						</p>
+						{#if staffView.length > 0}
+							<ul class="mt-2 space-y-2">
+								{#each staffView as entry (entry.key)}
+									{#if entry.kind === 'staff'}
+										{@const shift = staffShiftFor(entry.shiftId)}
+										<ApplicantCompactRow
+											name={entry.person.name}
+											code={entry.person.code}
+											shiftLine={`${formatThaiShortDate(entry.assignment.date)} · ${shift ? `${shift.start_time} - ${shift.end_time} น. · ${shift.label}` : 'กะถูกลบแล้ว'}`}
+											chip={{
+												label: 'มอบหมายโดยเจ้าหน้าที่',
+												class: 'bg-sky-50 text-sky-700 ring-sky-200'
+											}}
+											attendance={assignmentAttendance(
+												entry.assignment,
+												entry.volunteer?.identity_verified ?? false,
+												today
+											)}
 											volunteer={entry.volunteer}
-											volunteerCode={entry.person.code}
-											shiftLabelOf={shiftLabelFor}
-											requiredSkills={job.skills_required ?? []}
-											skillOptions={skillCatalog.options}
-											{assignments}
-											{today}
-											onreview={openReview}
-											accessStatus={entry.volunteer
-												? volunteerAccessStatus(entry.volunteer, accounts)
-												: null}
-											{shelterLine}
-										/>
+										>
+											{#snippet details()}
+												<StaffAssignmentRow {entry} {shift} {today} />
+											{/snippet}
+										</ApplicantCompactRow>
 									{/if}
 								{/each}
 							</ul>
+						{:else}
+							<p class="mt-3 text-center text-xs text-muted-foreground">
+								{filtersActive ? 'ไม่มีการมอบหมายตามตัวกรอง' : 'ยังไม่มีการมอบหมายโดยเจ้าหน้าที่'}
+							</p>
 						{/if}
-						{#if showReviewed}
-							<BookmarkPager
-								page={pagerOf('reviewed').index + 1}
-								hasNext={(pagerOf('reviewed').index + 1) * PAGE_SIZE < filtered.reviewed.length}
-								pending={reviewedQuery.isFetching}
-								onprev={() => goPrev('reviewed')}
-								onnext={() => goNext('reviewed', null)}
-							/>
-						{/if}
-
-						{#if staffView.length > 0}
-							<div class="mt-4 border-t border-border pt-3">
-								<h5 class="text-xs font-bold text-foreground">
-									มอบหมายโดยเจ้าหน้าที่ ({staffRows.length} กะ)
-								</h5>
-								<ul class="mt-2 space-y-3">
-									{#each staffView as entry (entry.key)}
-										{#if entry.kind === 'staff'}
-											<StaffAssignmentRow {entry} shift={staffShiftFor(entry.shiftId)} {today} />
-										{/if}
-									{/each}
-								</ul>
-							</div>
-						{/if}
-						{#if showStaff}
-							<BookmarkPager
-								page={pagerOf('staff').index + 1}
-								hasNext={(pagerOf('staff').index + 1) * PAGE_SIZE < staffRows.length}
-								pending={staffQuery.isFetching}
-								onprev={() => goPrev('staff')}
-								onnext={() => goNext('staff', null)}
-							/>
-						{/if}
+						<BookmarkPager
+							page={pagerOf('staff').index + 1}
+							hasNext={(pagerOf('staff').index + 1) * PAGE_SIZE < staffRows.length}
+							pending={staffQuery.isFetching}
+							onprev={() => goPrev('staff')}
+							onnext={() => goNext('staff', null)}
+						/>
 					</section>
 				{/if}
 			{/if}
