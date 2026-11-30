@@ -3,7 +3,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import CircleDashed from '@lucide/svelte/icons/circle-dashed';
+	import Clock from '@lucide/svelte/icons/clock';
 	import Ban from '@lucide/svelte/icons/ban';
 	import ChefHat from '@lucide/svelte/icons/chef-hat';
 	import PackageCheck from '@lucide/svelte/icons/package-check';
@@ -104,13 +104,19 @@
 
 	// Lifecycle shown as a stepper; `who` tells staff whose turn each step is.
 	// `who` is split into phrases that never break mid-word: Thai has no spaces, so the browser
-	// would otherwise cut a word like "ตัดสต็อก" in two at narrow widths.
+	// would otherwise cut a word like "ตัดยอดคลัง" in two at narrow widths.
 	const STEPS: { status: Exclude<TicketStatus, 'CANCELLED'>; who: string[] }[] = [
 		{ status: 'PENDING_PICK', who: ['คลังจัดของและอนุมัติ'] },
-		{ status: 'READY_FOR_DISPATCH', who: ['คลังเลือก lot', 'ปล่อยของ', 'ตัดสต็อก'] },
+		{ status: 'READY_FOR_DISPATCH', who: ['คลังเลือก lot', 'ปล่อยของ', 'ตัดยอดคลัง'] },
 		{ status: 'IN_TRANSIT', who: ['ครัวยืนยันรับ'] },
 		{ status: 'COMPLETED', who: ['ครัวได้รับวัตถุดิบแล้ว'] }
 	];
+	const STEP_ICON = {
+		PENDING_PICK: Clock,
+		READY_FOR_DISPATCH: PackageCheck,
+		IN_TRANSIT: Truck,
+		COMPLETED: CheckCircle2
+	} as const;
 	const currentStep = $derived(ticket ? STEPS.findIndex((s) => s.status === ticket.status) : -1);
 
 	// Which controls this user sees. Mirrors the VDU kitchen carve-out (rule 11); same shelter
@@ -301,7 +307,7 @@
 				lotsByItem[item.item_id] = lotSelection(item.item_id)?.allocations ?? [];
 			}
 			await dispatch.mutateAsync({ ticket, lotsByItem, ctx: ctx() });
-			toast.success('ปล่อยของแล้ว ตัดสต็อกเรียบร้อย');
+			toast.success('ปล่อยของแล้ว ตัดยอดคลังเรียบร้อย');
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'ปล่อยของไม่สำเร็จ');
 		}
@@ -380,8 +386,12 @@
 							<Ban class="h-4 w-4" />
 						{:else if ticket.status === 'COMPLETED'}
 							<CheckCircle2 class="h-4 w-4" />
+						{:else if ticket.status === 'PENDING_PICK'}
+							<Clock class="h-4 w-4" />
+						{:else if ticket.status === 'READY_FOR_DISPATCH'}
+							<PackageCheck class="h-4 w-4" />
 						{:else}
-							<CircleDashed class="h-4 w-4" />
+							<Truck class="h-4 w-4" />
 						{/if}
 						{TICKET_STATUS_LABELS[ticket.status]}
 					</span>
@@ -392,47 +402,55 @@
 						class="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 p-3 text-sm font-semibold text-slate-600"
 					>
 						<Ban class="h-4 w-4" />
-						ตั๋วนี้ถูกยกเลิกแล้ว ไม่มีการตัดสต็อก
+						ตั๋วนี้ถูกยกเลิกแล้ว ไม่มีการตัดยอดคลัง
 					</div>
 				{:else}
 					<ol
-						class="grid grid-cols-[repeat(2,minmax(0,1fr))] gap-3 sm:grid-cols-[repeat(4,minmax(0,1fr))]"
+						class="flex flex-col gap-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:flex-row sm:justify-between sm:gap-0 sm:p-5"
 						aria-label="ขั้นตอนของตั๋ว"
 					>
 						{#each STEPS as step, i (step.status)}
 							{@const done = i < currentStep || ticket.status === 'COMPLETED'}
 							{@const active = i === currentStep && ticket.status !== 'COMPLETED'}
+							{@const StepIcon = STEP_ICON[step.status]}
 							<li
-								class="flex min-w-0 items-start gap-2.5 rounded-xl border p-3 {active
-									? 'border-sky-200 bg-sky-50'
-									: 'border-slate-200/80 bg-white'}"
+								class="relative flex flex-1 items-center gap-3 sm:flex-col sm:gap-2 sm:text-center"
 								aria-current={active ? 'step' : undefined}
 							>
+								{#if i > 0}
+									<div
+										class="absolute top-4.5 left-[calc(-50%+1.125rem)] hidden h-0.5 w-[calc(100%-2.25rem)] -translate-y-1/2 sm:block {done ||
+										active
+											? 'bg-emerald-500'
+											: 'bg-slate-200'}"
+										aria-hidden="true"
+									></div>
+								{/if}
 								<span
-									class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums {done
-										? 'bg-emerald-600 text-white'
+									class="relative z-10 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 {done
+										? 'border-emerald-600 bg-emerald-600 text-white shadow-2xs'
 										: active
-											? 'bg-sky-600 text-white'
-											: 'bg-slate-100 text-slate-500'}"
+											? 'border-[#0A2647] bg-[#0A2647] text-white shadow-xs ring-4 ring-[#dde1e7]'
+											: 'border-slate-300 bg-slate-50 text-slate-400'}"
 								>
 									{#if done}
-										<Check class="h-3.5 w-3.5" />
+										<Check class="h-4 w-4" aria-hidden="true" />
 										<span class="sr-only">เสร็จแล้ว</span>
 									{:else}
-										{i + 1}
+										<StepIcon class="h-4 w-4" aria-hidden="true" />
 									{/if}
 								</span>
-								<div class="min-w-0">
+								<div class="min-w-0 sm:mt-1">
 									<p
-										class="text-sm font-semibold {active
-											? 'text-sky-900'
+										class="text-xs leading-tight font-bold {active
+											? 'text-[#0A2647]'
 											: done
-												? 'text-slate-900'
-												: 'text-slate-500'}"
+												? 'text-slate-800'
+												: 'text-slate-400'}"
 									>
 										{TICKET_STATUS_LABELS[step.status]}
 									</p>
-									<p class="hidden flex-wrap gap-x-1 text-xs text-slate-500 sm:flex">
+									<p class="mt-0.5 flex flex-wrap gap-x-1 text-xs text-slate-500 sm:justify-center">
 										{#each step.who as phrase (phrase)}
 											<span class="whitespace-nowrap">{phrase}</span>
 										{/each}
@@ -558,7 +576,7 @@
 										<p class="mt-0.5 flex items-center gap-1 text-sm font-semibold text-red-800">
 											<CircleAlert class="h-4 w-4 shrink-0" />
 											<span class="tabular-nums"
-												>สต็อกไม่พอ ขาด {stockShort} {unitLabel(item.unit)}</span
+												>ของในคลังไม่พอ ขาด {stockShort} {unitLabel(item.unit)}</span
 											>
 										</p>
 									{/if}
@@ -598,7 +616,7 @@
 										{#if stock.isPending}
 											<span class="text-sm text-slate-400">กำลังโหลด...</span>
 										{:else if !stockReady}
-											<span class="text-sm text-slate-500">โหลดสต็อกไม่สำเร็จ</span>
+											<span class="text-sm text-slate-500">โหลดยอดคลังไม่สำเร็จ</span>
 										{:else}
 											<span
 												class="text-base tabular-nums {stockShort
@@ -743,17 +761,17 @@
 									และห้ามใช้ lot ที่หมดอายุ
 								</span>
 							{:else}
-								ปล่อยของแล้วระบบจะตัดสต็อกตาม lot ที่เลือก
+								ปล่อยของแล้วระบบจะตัดยอดคลังตาม lot ที่เลือก
 							{/if}
 						{:else if actions.canAllocateApprove || actions.canDispatch}
 							{#if stock.isPending}
-								กำลังตรวจสต็อกคงเหลือ...
+								กำลังตรวจยอดคงเหลือในคลัง...
 							{:else if !stockReady}
-								โหลดสต็อกคงเหลือไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองใหม่
+								โหลดยอดคงเหลือในคลังไม่สำเร็จ ตรวจสอบการเชื่อมต่อแล้วลองใหม่
 							{:else if shortStockCount > 0}
 								<span class="inline-flex items-center gap-1.5 font-semibold text-red-800">
 									<CircleAlert class="h-4 w-4" />
-									สต็อกไม่พอ {shortStockCount} รายการ
+									ของในคลังไม่พอ {shortStockCount} รายการ
 									{ticket.status === 'PENDING_PICK'
 										? 'แก้จำนวนหรือรับของเข้าคลังก่อน'
 										: 'รับของเข้าคลังก่อนปล่อยของ'}
@@ -767,7 +785,7 @@
 									กดอนุมัติเพื่อบันทึกจำนวนและส่งให้คลังปล่อยของ
 								{/if}
 							{:else}
-								ปล่อยของแล้วระบบจะตัดสต็อกตามจำนวนที่คลังจัดให้
+								ปล่อยของแล้วระบบจะตัดยอดคลังตามจำนวนที่คลังจัดให้
 							{/if}
 						{:else if actions.canReceive}
 							คลังปล่อยของแล้ว กดยืนยันเมื่อได้รับวัตถุดิบ
@@ -806,7 +824,7 @@
 								onclick={handleDispatch}
 							>
 								<Truck class="h-4 w-4" />
-								{dispatch.isPending ? 'กำลังปล่อยของ...' : 'ปล่อยของและตัดสต็อก'}
+								{dispatch.isPending ? 'กำลังปล่อยของ...' : 'ปล่อยของและตัดยอดคลัง'}
 							</Button>
 						{:else if actions.canReceive}
 							<Button
@@ -837,7 +855,7 @@
 		<AlertDialog.Header>
 			<AlertDialog.Title>ยกเลิกตั๋ว {ticket?.ticket_no ?? ''}?</AlertDialog.Title>
 			<AlertDialog.Description>
-				ตั๋วที่ยกเลิกแล้วจะกู้คืนไม่ได้ และจะไม่มีการตัดสต็อก
+				ตั๋วที่ยกเลิกแล้วจะกู้คืนไม่ได้ และจะไม่มีการตัดยอดคลัง
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<AlertDialog.Footer>

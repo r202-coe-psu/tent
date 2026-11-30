@@ -259,9 +259,9 @@ async function findSessionCard(page: Page) {
 }
 
 async function findTicketRow(page: Page, text: string | RegExp) {
-	await expect(
-		page.getByRole('heading', { name: /จัดการคำร้องโรงครัวและเสบียงอาหาร/ })
-	).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByRole('heading', { name: /เบิกวัตถุดิบครัว/ })).toBeVisible({
+		timeout: 15_000
+	});
 	const row = page.getByRole('row').filter({ hasText: text });
 	await expect(row).toBeVisible({ timeout: 15_000 });
 	return row;
@@ -375,7 +375,7 @@ async function approveBatch(warehouse: Page, batch: Batch, onHand: number): Prom
 	// dispatched) and the allocation defaults to what the kitchen asked for (recipe: 1 kg per
 	// 10 dishes), so nothing is short and approve is enabled.
 	await expect(riceLine).toContainText(String(onHand));
-	await expect(riceLine).not.toContainText('สต็อกไม่พอ');
+	await expect(riceLine).not.toContainText('ของในคลังไม่พอ');
 	await expect(warehouse.getByLabel(`จำนวนที่คลังจัดให้ ${RICE}`)).toHaveValue(
 		String(batch.target / REGULAR_HEADCOUNT)
 	);
@@ -405,10 +405,10 @@ async function approveBatch(warehouse: Page, batch: Batch, onHand: number): Prom
 	// Scope to the dialog — the action bar also has "ยกเลิกตั๋ว".
 	await warehouse.getByRole('dialog').getByRole('button', { name: 'ยกเลิก', exact: true }).click();
 	await expect(warehouse.getByRole('dialog')).toBeHidden();
-	const dispatch = warehouse.getByRole('button', { name: 'ปล่อยของและตัดสต็อก' });
+	const dispatch = warehouse.getByRole('button', { name: 'ปล่อยของและตัดยอดคลัง' });
 	await expect(dispatch).toBeEnabled({ timeout: 15_000 });
 	await dispatch.click();
-	await expect(toast(warehouse, 'ปล่อยของแล้ว ตัดสต็อกเรียบร้อย')).toBeVisible({
+	await expect(toast(warehouse, 'ปล่อยของแล้ว ตัดยอดคลังเรียบร้อย')).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(warehouse.getByText('รอครัวยืนยันรับวัตถุดิบ')).toBeVisible();
