@@ -151,7 +151,7 @@
 			return;
 		}
 		if (!isQtyValid) {
-			localSubmitError = 'จำนวนที่ระบุเกินยอดคงเหลือ';
+			localSubmitError = 'จำนวนที่ระบุเกินยอดคงเหลือในมือ';
 			return;
 		}
 
