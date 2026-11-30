@@ -778,9 +778,7 @@
 		if (serviceRejected) {
 			return {
 				icon: XCircle,
-				badgeClass: 'bg-red-100 text-red-800',
 				dotClass: 'bg-red-100 text-red-600',
-				badgeLabel: 'ถูกตีกลับจากคลัง',
 				title: 'คลังปฏิเสธการรับมอบ ต้องบันทึกผลผลิตใหม่',
 				description: `เหตุผล: ${activeServiceReceipt?.reason ?? '-'}`
 			};
@@ -788,9 +786,7 @@
 		if (serviceReceiptConfirmed) {
 			return {
 				icon: CheckCircle2,
-				badgeClass: 'bg-emerald-100 text-emerald-800',
 				dotClass: 'bg-emerald-100 text-emerald-600',
-				badgeLabel: 'รับเข้าคลังแล้ว',
 				title: 'คลังตรวจรับเข้าสต็อกเรียบร้อยแล้ว',
 				description: 'ผลผลิตถูกนำเข้ารายการคลังสินค้าแล้ว — จบขั้นตอนการส่งมอบ'
 			};
@@ -798,9 +794,7 @@
 		if (activeService) {
 			return {
 				icon: CheckCircle2,
-				badgeClass: 'bg-amber-100 text-amber-800',
 				dotClass: 'bg-amber-100 text-amber-600',
-				badgeLabel: 'รอคลังตรวจรับเข้าสต็อก',
 				title: 'บันทึกผลผลิตแล้ว รอคลังตรวจรับเข้าสต็อก',
 				description:
 					'บันทึกจำนวนที่ปรุงได้จริงและแจกจ่ายเรียบร้อยแล้ว ระบบตัดสต็อกวัตถุดิบและเพิ่มผลผลิตเข้าสต็อกให้อัตโนมัติ'
@@ -809,18 +803,14 @@
 		if (cookingStarted) {
 			return {
 				icon: Flame,
-				badgeClass: 'bg-orange-100 text-orange-800',
 				dotClass: 'bg-orange-100 text-orange-600',
-				badgeLabel: 'กำลังปรุงอาหาร',
 				title: 'กำลังปรุงอาหารอยู่',
 				description: 'ระบุจำนวนผลผลิตจริง แล้วกดบันทึกผลผลิตด้านล่าง'
 			};
 		}
 		return {
 			icon: CheckCircle2,
-			badgeClass: 'bg-sky-100 text-sky-800',
 			dotClass: 'bg-sky-100 text-sky-600',
-			badgeLabel: 'วัตถุดิบพร้อมปรุง',
 			title: 'วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว',
 			description:
 				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กด "เริ่มปรุงอาหาร" เมื่อเริ่มทำ แล้วกรอกจำนวนที่ปรุงได้จริงเมื่อเสร็จ'
@@ -1592,11 +1582,6 @@
 				</div>
 
 				<div class="flex flex-col items-start gap-1.5 sm:items-end">
-					<span
-						class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold {stageCInfo.badgeClass}"
-					>
-						{stageCInfo.badgeLabel}
-					</span>
 					<span class="text-xs text-muted-foreground">
 						สูตร: {activePlan?.label ?? 'เมนูประกอบอาหาร'} ({activePlan?.allocated_target ??
 							allocatedTarget} กล่อง)
