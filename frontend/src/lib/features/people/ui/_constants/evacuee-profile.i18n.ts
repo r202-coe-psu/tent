@@ -103,7 +103,7 @@ const th = {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 			checked_in: 'เช็คอินแล้ว',
-			checked_out: 'เช็คเอาต์แล้ว',
+			checked_out: 'ออกจากศูนย์แล้ว',
 			cancelled: 'ยกเลิก',
 			merged: 'รวมแล้ว'
 		} as Record<string, string>,
@@ -115,7 +115,7 @@ const th = {
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 			temporary_leave: 'ออกชั่วคราว',
 			transferred: 'ย้ายศูนย์',
-			checked_out: 'เช็คเอาต์',
+			checked_out: 'ออกจากศูนย์แล้ว',
 			deceased: 'เสียชีวิต',
 			cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 		} as Record<string, string>
@@ -225,7 +225,7 @@ const th = {
 			},
 			temporary_leave: { label: 'ออกชั่วคราว (Temporary Leave)', shortLabel: 'ออกชั่วคราว' },
 			transferred: { label: 'ย้ายศูนย์ (Transferred)', shortLabel: 'ย้ายศูนย์' },
-			checked_out: { label: 'เช็คเอาต์ (Checked-out)', shortLabel: 'เช็คเอาต์' },
+			checked_out: { label: 'ออกจากศูนย์แล้ว', shortLabel: 'ออกจากศูนย์' },
 			deceased: { label: 'เสียชีวิต (Deceased)', shortLabel: 'เสียชีวิต' },
 			cancelled: { label: 'ยกเลิกการลงทะเบียนล่วงหน้า', shortLabel: 'ยกเลิก' }
 		} as Record<string, { label: string; shortLabel: string }>,

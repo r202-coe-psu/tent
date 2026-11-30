@@ -17,7 +17,7 @@ export const EVACUEE_SEARCH_I18N = {
 			room_confirmed: 'ยืนยันถึงโซนแล้ว',
 			temporary_leave: 'ออกชั่วคราว',
 			transferred: 'ย้ายศูนย์',
-			checked_out: 'เช็คเอาต์',
+			checked_out: 'ออกจากศูนย์แล้ว',
 			deceased: 'เสียชีวิต',
 			cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 		},
