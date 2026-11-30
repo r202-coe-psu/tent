@@ -313,3 +313,55 @@ describe('jobShiftAttention (#1521)', () => {
 		expect(counts.met).toBe(1);
 	});
 });
+
+describe('jobShiftAttention by today (#1520)', () => {
+	const row = (id: string, date: string, start = '08:00', end_date?: string) => ({
+		id,
+		date,
+		end_date,
+		start_time: start,
+		end_time: '12:00',
+		quota: 5,
+		confirmed: id === 'full' ? 5 : 0
+	});
+
+	it('puts today first, then what is to come, then the past newest first', () => {
+		const { rows } = jobShiftAttention(
+			[
+				row('past-old', '2026-11-20'),
+				row('next-2', '2026-12-05'),
+				row('today-late', '2026-11-30', '18:00'),
+				row('past-new', '2026-11-29'),
+				row('next-1', '2026-12-01'),
+				row('full', '2026-11-30', '08:00')
+			],
+			10,
+			'2026-11-30'
+		);
+		expect(rows.map((r) => r.id)).toEqual([
+			'full',
+			'today-late',
+			'next-1',
+			'next-2',
+			'past-new',
+			'past-old'
+		]);
+		expect(rows.map((r) => r.timing)).toEqual([
+			'today',
+			'today',
+			'upcoming',
+			'upcoming',
+			'past',
+			'past'
+		]);
+	});
+
+	it('counts a shift that started yesterday and ends today as today', () => {
+		const { rows } = jobShiftAttention(
+			[row('night', '2026-11-29', '22:00', '2026-11-30')],
+			10,
+			'2026-11-30'
+		);
+		expect(rows[0].timing).toBe('today');
+	});
+});

@@ -4,23 +4,18 @@
 	 *
 	 * Dark `primary-dark` slab in the same visual language as
 	 * `volunteer-hub-header.svelte`, per the approved mockup 2026-08-27:
-	 * status/urgent badges, title + description, then the job-level personnel
-	 * summary.
-	 *
-	 * The former 3-colour "Multi-State Quota" block is gone (owner decision
-	 * 2026-09-02): the bar counts APPROVED volunteers only — 🟢 ยืนยันแล้ว
-	 * (`slots_confirmed`) against ⚪ ยังขาดอีก — matching the job board card and
-	 * the sub-shift cards, so an offer nobody has accepted yet is not read as
-	 * staffing anywhere in the UI.
-	 *
-	 * The split is still read from `domain/quota.ts#computeQuota`, so the job's
-	 * quota invariant is validated here and no counter is derived locally.
+	 * status/urgent badges, title + description, then the head count of today's
+	 * shifts (or the next shift day's), one shift at a time (#1520). APPROVED
+	 * volunteers only, like the job board card, so an offer nobody has accepted
+	 * yet is not read as staffing.
 	 */
 	import Flame from '@lucide/svelte/icons/flame';
 	import ChartColumn from '@lucide/svelte/icons/chart-column';
 	import Users from '@lucide/svelte/icons/users';
-	import { computeQuota } from '../domain/quota';
-	import { assignmentCountForJob } from '../domain/shift-roster';
+	import { jobShiftAttention, jobShiftCapacities } from '../domain/capacity';
+	import { todayDateString } from '../application/queries';
+	import { createMinuteClock } from './minute-clock.svelte';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import type { Job, JobStatus } from '../domain/job.schema';
 	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 
@@ -52,13 +47,43 @@
 	};
 
 	const statusDisplay = $derived(STATUS_DISPLAY[job.status]);
-	const quota = $derived(computeQuota(job));
-	const rosterCount = $derived(
-		assignments ? assignmentCountForJob(job, assignments) : quota.confirmed
-	);
-	const missing = $derived(Math.max(job.quota - rosterCount, 0));
-	/** Guard the divide-by-zero: a stored job always has `quota > 0`, but a bar must never render NaN%. */
-	const total = $derived(job.quota > 0 ? job.quota : 1);
+	/**
+	 * Per shift, not summed (#1520): a total over every shift counts a volunteer once per shift
+	 * and reads as people, so the hero shows the shifts of today — or of the next shift day — each
+	 * with its own head count, plus how many shifts have met their target.
+	 */
+	const { now } = createMinuteClock();
+	const today = $derived(todayDateString(now));
+	const attention = $derived.by(() => {
+		const capacities = jobShiftCapacities(job, assignments);
+		return jobShiftAttention(
+			job.shifts.map((shift, i) => ({
+				id: shift.id,
+				date: shift.date,
+				end_date: shift.end_date,
+				start_time: shift.start_time,
+				end_time: shift.end_time,
+				quota: shift.quota,
+				confirmed: capacities[i]?.confirmed ?? 0
+			})),
+			job.shifts.length,
+			today
+		);
+	});
+	const focus = $derived.by(() => {
+		const todays = attention.rows.filter((r) => r.timing === 'today');
+		if (todays.length > 0) return { title: 'กำลังคนกะวันนี้', rows: todays };
+		const next = attention.rows.find((r) => r.timing === 'upcoming');
+		if (next) {
+			return {
+				title: `กำลังคนกะถัดไป · ${formatThaiShortDate(next.date)}`,
+				rows: attention.rows.filter((r) => r.timing === 'upcoming' && r.date === next.date)
+			};
+		}
+		return { title: 'ทุกกะผ่านไปแล้ว', rows: [] };
+	});
+	const barWidth = (confirmed: number, target: number) =>
+		target > 0 ? (Math.min(Math.max(confirmed, 0), target) / target) * 100 : 0;
 </script>
 
 <section
@@ -110,34 +135,38 @@
 
 		<div class="mt-5 border-t border-white/10 pt-4">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 class="text-xs font-bold text-amber-300 sm:text-sm">สรุปกำลังพลรวมทุกกะ</h2>
-				<p class="text-sm font-bold tabular-nums">
-					{rosterCount} / {job.quota} <span class="font-medium text-white/60">คน</span>
+				<h2 class="text-xs font-bold text-amber-300 sm:text-sm">{focus.title}</h2>
+				<p class="text-[11px] text-white/60 tabular-nums" data-testid="hero-shifts-met">
+					ครบเป้า {attention.counts.met} จาก {attention.total} กะ
 				</p>
 			</div>
 
-			<div class="mt-2 flex h-2.5 w-full overflow-hidden rounded-full bg-white/12">
-				<div
-					class="h-full bg-emerald-400"
-					style:width="{(Math.min(rosterCount, job.quota) / total) * 100}%"
-				></div>
-			</div>
-
-			<div class="mt-3 flex flex-wrap items-center gap-2">
-				<span
-					class="inline-flex items-center gap-1.5 rounded-full bg-white/6 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/10"
-				>
-					<span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-					จัดอยู่ในกะแล้ว: <span class="font-bold tabular-nums">{rosterCount}</span>
-				</span>
-				<span
-					class="inline-flex items-center gap-1.5 rounded-full bg-white/6 px-2.5 py-1 text-[11px] font-medium ring-1 ring-white/10"
-				>
-					<span class="h-2 w-2 rounded-full bg-white/40"></span>
-					ยังขาดอีก: <span class="font-bold tabular-nums">{missing}</span>
-				</span>
-				<span class="ml-auto text-[11px] text-white/45">(เป้า {job.quota} คน)</span>
-			</div>
+			{#if focus.rows.length > 0}
+				<ul class="mt-3 space-y-2.5" data-testid="hero-focus-shifts">
+					{#each focus.rows as row (row.id)}
+						<li>
+							<div class="flex items-baseline justify-between gap-2 text-xs">
+								<span class="tabular-nums">{row.start_time}–{row.end_time} น.</span>
+								<span class="font-bold tabular-nums">
+									{row.confirmed} / {row.target}
+									<span class="font-medium text-white/60">คน</span>
+									{#if row.missing > 0}
+										<span class="ml-1 font-medium text-amber-300">ขาด {row.missing}</span>
+									{/if}
+								</span>
+							</div>
+							<div class="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-white/12">
+								<div
+									class="h-full bg-emerald-400"
+									style:width="{barWidth(row.confirmed, row.target)}%"
+								></div>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="mt-2 text-xs text-white/60">ไม่มีกะวันนี้หรือกะที่จะถึง ดูย้อนหลังได้ที่แท็บกะ</p>
+			{/if}
 		</div>
 	</div>
 </section>

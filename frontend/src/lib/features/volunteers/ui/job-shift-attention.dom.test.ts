@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import JobShiftAttention from './job-shift-attention.svelte';
 import type { Job } from '../domain/job.schema';
@@ -32,6 +32,7 @@ async function render(j: Job) {
 }
 
 afterEach(() => {
+	vi.useRealTimers();
 	if (instance) unmount(instance);
 	instance = null;
 	document.body.innerHTML = '';
@@ -51,18 +52,32 @@ describe('JobShiftAttention (#1521)', () => {
 		expect(document.body.textContent).not.toContain(`0/${n * 5}`);
 	});
 
-	it('says what each shift lacks, emptiest first', async () => {
-		// 5, 5, 2, 0, 0 confirmed → the two empty shifts lead, the two full ones trail.
+	it('puts today first, then what is to come, then the past, each under its heading (#1520)', async () => {
+		// Shifts on 1–5 Dec, 5, 5, 2, 0, 0 confirmed; today is 3 Dec in Bangkok.
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-12-03T05:00:00.000Z'));
 		await render(job(5, 12));
-		const rows = Array.from(document.querySelectorAll('[data-testid="shift-attention-row"]')).map(
-			(e) => (e.textContent ?? '').replace(/\s+/g, ' ')
-		);
-		expect(rows.map((r) => r.match(/12:00\s*(\d+\/\d+(?: \(ขาด \d+\))?)/)?.[1])).toEqual([
-			'0/5 (ขาด 5)',
-			'0/5 (ขาด 5)',
-			'2/5 (ขาด 3)',
-			'5/5',
-			'5/5'
+		const rows = Array.from(document.querySelectorAll('[data-testid="shift-attention-row"]'));
+		expect(rows.map((r) => r.getAttribute('data-shift-id'))).toEqual([
+			's2',
+			's3',
+			's4',
+			's1',
+			's0'
 		]);
+		expect(rows.map((r) => r.getAttribute('data-timing'))).toEqual([
+			'today',
+			'upcoming',
+			'upcoming',
+			'past',
+			'past'
+		]);
+		const text = rows.map((e) => (e.textContent ?? '').replace(/\s+/g, ' '));
+		expect(text[0]).toContain('2/5 (ขาด 3)');
+		expect(
+			Array.from(document.querySelectorAll('[data-testid="shift-attention-group"]')).map((e) =>
+				e.textContent?.trim()
+			)
+		).toEqual(['วันนี้', 'กะที่จะถึง', 'ผ่านมาแล้ว']);
 	});
 });
