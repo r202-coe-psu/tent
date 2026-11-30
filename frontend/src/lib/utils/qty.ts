@@ -133,22 +133,22 @@ export function parseQtyInput(raw: string): string | null {
 /** Zod: transactional qty string (allows zero; signed). */
 export const qtyStrSchema = z
 	.string()
-	.regex(QTY_STR_RE, 'Quantity must be a decimal string with ≤4 fractional digits')
+	.regex(QTY_STR_RE, 'กรุณากรอกจำนวนเป็นตัวเลข (ทศนิยมไม่เกิน 4 ตำแหน่ง)')
 	.transform((s) => persistQty(s));
 
 /** Zod: positive qty string (≠ 0 and > 0). */
 export const qtyStrPositiveSchema = qtyStrSchema.refine((s) => qtyGt(s, 0), {
-	message: 'Quantity must be greater than 0'
+	message: 'จำนวนต้องมากกว่า 0'
 });
 
 /** Zod: non-negative qty string (≥ 0). */
 export const qtyStrNonNegativeSchema = qtyStrSchema.refine((s) => qtyGte(s, 0), {
-	message: 'Quantity must be ≥ 0'
+	message: 'จำนวนต้องไม่ติดลบ'
 });
 
 /** Zod: signed nonzero qty (ledger deltas). */
 export const qtyStrSignedNonZeroSchema = qtyStrSchema.refine((s) => !qtyIsZero(s), {
-	message: 'Quantity cannot be zero'
+	message: 'จำนวนต้องไม่เป็น 0'
 });
 
 /**
