@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sortAttendance } from './attendance-order';
+import { sortAttendance, sortStaffAssignments } from './attendance-order';
 import type { ShiftAssignment } from './shift-assignment.schema';
 
 const NOW = Date.parse('2026-11-29T05:00:00Z');
@@ -66,5 +66,48 @@ describe('sortAttendance', () => {
 			})
 		];
 		expect(sortAttendance(rows, NOW).map((r) => r.id)).toEqual(['later', 'earlier']);
+	});
+});
+
+describe('sortStaffAssignments (#1520)', () => {
+	const NOW = Date.parse('2026-12-01T05:00:00.000Z');
+	const at = (id: string, start: string, end: string, extra: Record<string, unknown> = {}) =>
+		({
+			id,
+			status: 'standby',
+			duty_window: { start_ts: start, end_ts: end },
+			check_in_at: null,
+			check_out_at: null,
+			...extra
+		}) as never;
+
+	it('orders needs check-in, needs check-out, upcoming soonest, then past newest', () => {
+		const rows = [
+			at('later', '2026-12-03T01:00:00.000Z', '2026-12-03T09:00:00.000Z'),
+			at('cancelled', '2026-11-28T01:00:00.000Z', '2026-11-28T09:00:00.000Z', {
+				status: 'cancelled'
+			}),
+			at('out', '2026-11-30T01:00:00.000Z', '2026-11-30T09:00:00.000Z', {
+				status: 'completed',
+				check_in_at: '2026-11-30T01:00:00.000Z',
+				check_out_at: '2026-11-30T09:00:00.000Z'
+			}),
+			at('missed', '2026-11-29T01:00:00.000Z', '2026-11-29T09:00:00.000Z'),
+			at('soon', '2026-12-02T01:00:00.000Z', '2026-12-02T09:00:00.000Z'),
+			at('due-in', '2026-12-01T02:00:00.000Z', '2026-12-01T10:00:00.000Z'),
+			at('due-out', '2026-12-01T01:00:00.000Z', '2026-12-01T09:00:00.000Z', {
+				status: 'checked_in',
+				check_in_at: '2026-12-01T01:05:00.000Z'
+			})
+		];
+		expect(sortStaffAssignments(rows, NOW).map((r: { id: string }) => r.id)).toEqual([
+			'due-in',
+			'due-out',
+			'soon',
+			'later',
+			'out',
+			'missed',
+			'cancelled'
+		]);
 	});
 });

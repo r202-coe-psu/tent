@@ -49,7 +49,11 @@ const SUMMARY_FIELDS = [
 	'shift_id',
 	'date',
 	'status',
-	'created_at'
+	'created_at',
+	// For the staff-assigned list order (#1520): checked in, checked out, then upcoming.
+	'duty_window',
+	'check_in_at',
+	'check_out_at'
 ];
 
 export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepository {

@@ -118,7 +118,7 @@
 			>
 				<span class="inline-flex items-center gap-1.5">
 					<ChartColumn class="h-3.5 w-3.5 text-sky-300" />
-					{job.shifts.length} กะปฏิบัติงาน
+					{job.shifts.length} กะ
 				</span>
 				<span aria-hidden="true" class="h-1 w-1 rounded-full bg-white/30"></span>
 				<span class="inline-flex items-center gap-1.5">

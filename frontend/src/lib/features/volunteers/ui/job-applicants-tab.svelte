@@ -55,6 +55,7 @@
 		useVolunteerPageAssignments,
 		useVolunteersByIds
 	} from '../application/queries';
+	import { sortStaffAssignments } from '../domain/attendance-order';
 	import { createMinuteClock } from './minute-clock.svelte';
 
 	let { job }: { job: Job } = $props();
@@ -194,8 +195,9 @@
 	// Staff-assigned rows are what no confirmed application accounts for, so the summary (which
 	// sees every application and assignment of the job) names them; only this page's documents
 	// are then read.
+	// Checked in, checked out, then upcoming (#1520); sorted before paging so page 1 leads with them.
 	const staffRows = $derived(
-		(summaryQuery.data?.staff ?? []).filter((a) => {
+		sortStaffAssignments(summaryQuery.data?.staff ?? [], now.getTime()).filter((a) => {
 			if (statusFilter === 'staff' && a.status === 'cancelled') return false;
 			if (statusFilter === 'declined' && a.status !== 'cancelled') return false;
 			const crit = shiftCriterion;
@@ -253,7 +255,13 @@
 		)
 	);
 	const reviewedView = $derived(view.history.filter((e) => e.kind === 'application'));
-	const staffView = $derived(view.history.filter((e) => e.kind === 'staff'));
+	// Keep the page's order (checked in, checked out, upcoming), not the history's by-date order.
+	const staffView = $derived.by(() => {
+		const order = new Map(staffIds.map((id, i) => [id, i]));
+		return view.history
+			.filter((e) => e.kind === 'staff')
+			.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
+	});
 	const viewPendingShifts = $derived(view.pending.reduce((n, g) => n + g.applications.length, 0));
 	const viewHistory = $derived(historyBreakdown(view.history));
 	const listsLoading = $derived(
