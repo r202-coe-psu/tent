@@ -26,6 +26,7 @@
 		isGroup,
 		canSeeNavNode,
 		activeNavHref,
+		navPathFor,
 		navLeafHrefs,
 		type BackofficeNavbarNode
 	} from './backoffice-navbar/static';
@@ -63,10 +64,7 @@
 
 	// Longest-match wins so a nested page (e.g. /kiosks/banners) never lights its parent (/kiosks).
 	const activeHref = $derived.by(() => {
-		let path = normalize(page.url.pathname);
-		if (path.startsWith('/back-office/households')) {
-			path = '/back-office/evacuee-management';
-		}
+		const path = navPathFor(normalize(page.url.pathname));
 		const fullPath = path + (page.url.search || '');
 		return activeNavHref(fullPath, navHrefs);
 	});

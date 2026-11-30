@@ -435,6 +435,23 @@ export function navLeafHrefs(
  * Also supports query-bearing nav targets (e.g. `/back-office/supply?tab=catalog`) by prioritizing
  * an exact match against the full path including search parameters.
  */
+/**
+ * Maps a drill-down page onto the nav entry it belongs to, so the sidebar highlight and the
+ * page header agree. Ticket detail and receive-stock are reached from the kitchen ticket queue.
+ */
+export function navPathFor(pathname: string): string {
+	if (pathname.startsWith('/back-office/households')) return '/back-office/evacuee-management';
+	if (pathname.startsWith('/back-office/kitchen/receive-stock'))
+		return '/back-office/tickets/kitchen';
+	if (
+		pathname.startsWith('/back-office/tickets/') &&
+		!pathname.startsWith('/back-office/tickets/kitchen')
+	) {
+		return '/back-office/tickets/kitchen';
+	}
+	return pathname;
+}
+
 export function activeNavHref(path: string, hrefs: readonly string[]): string | null {
 	const current = stripTrailingSlash(path);
 	// 1. Exact match against full URL (including query string if present)

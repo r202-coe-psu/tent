@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import Users from '@lucide/svelte/icons/users';
 import {
+	navPathFor,
 	activeNavHref,
 	isBackofficeHome,
 	backofficeNavbarGroups,
@@ -483,5 +484,21 @@ describe('isBackofficeHome (#1517)', () => {
 		expect(isBackofficeHome('/portals')).toBe(false);
 		expect(isBackofficeHome('/me')).toBe(false);
 		expect(isBackofficeHome('/back-office/kitchen')).toBe(false);
+	});
+});
+
+describe('navPathFor', () => {
+	it('maps kitchen ticket drill-downs onto the kitchen ticket queue', () => {
+		expect(navPathFor('/back-office/tickets/requisition_ticket%3A01ABC')).toBe(
+			'/back-office/tickets/kitchen'
+		);
+		expect(navPathFor('/back-office/kitchen/receive-stock/s1')).toBe(
+			'/back-office/tickets/kitchen'
+		);
+	});
+
+	it('leaves the queue itself and other pages untouched', () => {
+		expect(navPathFor('/back-office/tickets/kitchen')).toBe('/back-office/tickets/kitchen');
+		expect(navPathFor('/back-office/supply')).toBe('/back-office/supply');
 	});
 });
