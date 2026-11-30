@@ -228,7 +228,13 @@ export function applicantSummary(input: {
 	jobId: string;
 	applications: readonly JobApplication[];
 	assignments: readonly ShiftAssignment[];
-}): { counts: ApplicantBoard['counts']; applicationTotal: number; staff: ShiftAssignment[] } {
+}): {
+	counts: ApplicantBoard['counts'];
+	applicationTotal: number;
+	staff: ShiftAssignment[];
+	/** Every pending application of the job (slim), oldest first — the pending list pages these by person. */
+	pending: JobApplication[];
+} {
 	const { jobId } = input;
 	const queue = partitionApplicantQueue(input.applications, jobId);
 	const staff = staffAssignments(
@@ -243,6 +249,7 @@ export function applicantSummary(input: {
 	return {
 		applicationTotal: queue.pending.length + queue.reviewed.length,
 		staff,
+		pending: queue.pending,
 		counts: {
 			people: people.size,
 			pending: queue.pending.length,

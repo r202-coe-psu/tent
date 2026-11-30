@@ -334,6 +334,15 @@ export const useJobApplicationPage = (
 		enabled: enabled()
 	}));
 
+/** Full documents of one page of pending applications (the people on it, #1520). */
+export const useApplicationsByIds = (ids: () => readonly string[]) =>
+	createQuery(() => ({
+		queryKey: [...volunteerKeys.applicantBoardAll(), 'applications', ids()] as const,
+		queryFn: () => jobApplicationRepository().getMany(ids()),
+		enabled: ids().length > 0,
+		placeholderData: keepPreviousData
+	}));
+
 /** Full documents of one page of staff-assigned rows. */
 export const useStaffAssignmentPage = (ids: () => readonly string[]) =>
 	createQuery(() => ({

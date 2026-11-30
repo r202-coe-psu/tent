@@ -34,7 +34,7 @@
 	import JobApplicantReviewDialog from './job-applicant-review-dialog.svelte';
 	import StaffAssignmentRow from './staff-assignment-row.svelte';
 	import { applicationEntry, historyBreakdown, staffEntry } from '../domain/applicant-board';
-	import { groupApplicationsByApplicant } from '../domain/applicant-queue';
+	import { groupApplicationsByApplicant, pendingPersonPage } from '../domain/applicant-queue';
 	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
 	import {
 		EMPTY_APPLICANT_FILTERS,
@@ -51,6 +51,7 @@
 		useJobApplicationPage,
 		useShelterVolunteerAccounts,
 		useSkillOptions,
+		useApplicationsByIds,
 		useStaffAssignmentPage,
 		useVolunteerPageAssignments,
 		useVolunteersByIds
@@ -136,7 +137,9 @@
 
 	// Each list is one DB page of PAGE_SIZE. The bookmarks seen so far are kept per list and per
 	// filter choice, so changing a filter starts again at page 1 without any reset code.
-	const PAGE_SIZE = 20;
+	// Pending is paged by person (6 a page, #1520); the decided lists by row (10 a page).
+	const PENDING_PEOPLE_PER_PAGE = 6;
+	const PAGE_SIZE = 10;
 	type Section = 'pending' | 'reviewed' | 'staff';
 	let pagers = $state<Record<string, { marks: (string | null)[]; index: number }>>({});
 	const pagerKey = (section: Section) => `${section}|${statusFilter}|${shiftChoice}`;
@@ -171,16 +174,26 @@
 				: (['confirmed', 'rejected', 'cancelled'] as const)
 	);
 
-	const pendingQuery = useJobApplicationPage(
-		() => ({
-			jobId: job._id,
-			statuses: ['pending_review'],
-			shift: shiftCriterion,
-			bookmark: pagerOf('pending').marks[pagerOf('pending').index],
-			limit: PAGE_SIZE
-		}),
-		() => showPending
+	// The summary holds every pending application (slim); a page is 6 people with all of their
+	// pending shifts, then only those documents are read in full.
+	function matchesShift(application: JobApplication): boolean {
+		const crit = shiftCriterion;
+		if (!crit) return true;
+		if (crit.id) {
+			return application.shift_id === crit.id || application.selected_shift?.shift_id === crit.id;
+		}
+		return application.selected_shift?.date === crit.date;
+	}
+	const pendingPage = $derived(
+		pendingPersonPage(
+			summaryQuery.data?.pending ?? [],
+			pagerOf('pending').index,
+			PENDING_PEOPLE_PER_PAGE,
+			matchesShift
+		)
 	);
+	const pendingIds = $derived(showPending ? pendingPage.ids : []);
+	const pendingQuery = useApplicationsByIds(() => pendingIds);
 	const reviewedQuery = useJobApplicationPage(
 		() => ({
 			jobId: job._id,
@@ -218,7 +231,10 @@
 		return staffIds.map((id) => byId.get(id)).filter((a) => a !== undefined);
 	});
 
-	const pendingItems = $derived(showPending ? (pendingQuery.data?.items ?? []) : []);
+	const pendingItems = $derived.by(() => {
+		const byId = new Map((pendingQuery.data ?? []).map((a) => [a._id, a]));
+		return pendingIds.map((id) => byId.get(id)).filter((a) => a !== undefined);
+	});
 	const reviewedItems = $derived(showReviewed ? (reviewedQuery.data?.items ?? []) : []);
 
 	// The check-in actions on a row need that volunteer's assignments; read just those.
@@ -265,7 +281,7 @@
 	const viewPendingShifts = $derived(view.pending.reduce((n, g) => n + g.applications.length, 0));
 	const viewHistory = $derived(historyBreakdown(view.history));
 	const listsLoading = $derived(
-		(showPending && pendingQuery.isPending) ||
+		(showPending && pendingIds.length > 0 && pendingQuery.isPending) ||
 			(showReviewed && reviewedQuery.isPending) ||
 			(showStaff && staffIds.length > 0 && staffQuery.isPending)
 	);
@@ -516,7 +532,7 @@
 									({view.pending.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
 							</h4>
 							<span class="text-2xs text-muted-foreground"
-								>ทั้งหมด {counts.pending} กะ · เรียงตามวันที่สมัคร</span
+								>ทั้งหมด {pendingPage.people} คน · {counts.pending} กะ · เรียงตามวันที่สมัคร</span
 							>
 						</div>
 						{#if view.pending.length > 0}
@@ -545,10 +561,11 @@
 						{/if}
 						<BookmarkPager
 							page={pagerOf('pending').index + 1}
-							hasNext={(pendingQuery.data?.items.length ?? 0) === PAGE_SIZE}
+							hasNext={(pagerOf('pending').index + 1) * PENDING_PEOPLE_PER_PAGE <
+								pendingPage.people}
 							pending={pendingQuery.isFetching}
 							onprev={() => goPrev('pending')}
-							onnext={() => goNext('pending', pendingQuery.data?.bookmark ?? null)}
+							onnext={() => goNext('pending', null)}
 						/>
 					</section>
 				{/if}

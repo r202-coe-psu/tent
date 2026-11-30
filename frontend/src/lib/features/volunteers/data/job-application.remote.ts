@@ -173,6 +173,15 @@ export class JobApplicationRemoteRepository implements JobApplicationRepository 
 		}
 	}
 
+	async getMany(ids: readonly string[]): Promise<JobApplication[]> {
+		if (ids.length === 0) return [];
+		const found = await this.repo.find<unknown>({
+			selector: { _id: { $in: [...ids] } },
+			limit: ids.length
+		});
+		return found.filter(isJobApplication);
+	}
+
 	async get(id: string): Promise<JobApplication | null> {
 		const doc = await this.repo.get<JobApplication>(id);
 		if (doc === null) return null;

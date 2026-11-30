@@ -134,3 +134,29 @@ export const APPLICATION_STATUS_META: Record<
 		chipClass: 'bg-muted text-muted-foreground ring-border'
 	}
 };
+
+/**
+ * One page of the pending list by person (#1520): applicants in the order of their first
+ * application, `perPage` people a page, every pending application of each. `matches` narrows to
+ * the chosen shift. Returns the application ids to read and how many people there are in all.
+ */
+export function pendingPersonPage(
+	pending: readonly JobApplication[],
+	pageIndex: number,
+	perPage: number,
+	matches: (application: JobApplication) => boolean = () => true
+): { ids: string[]; people: number } {
+	const byPerson = new Map<string, string[]>();
+	for (const application of pending) {
+		if (!matches(application)) continue;
+		const key = applicantKey(application);
+		const ids = byPerson.get(key);
+		if (ids) ids.push(application._id);
+		else byPerson.set(key, [application._id]);
+	}
+	const people = [...byPerson.values()];
+	return {
+		ids: people.slice(pageIndex * perPage, (pageIndex + 1) * perPage).flat(),
+		people: people.length
+	};
+}

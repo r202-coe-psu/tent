@@ -283,6 +283,8 @@ export interface JobApplicationRepository {
 	 * for the tiles and staff rows. Not for display: the documents are partial.
 	 */
 	summaryForJob(jobId: string): Promise<JobApplication[]>;
+	/** Full documents of the given ids, read by `_id` (missing ids are omitted). */
+	getMany(ids: readonly string[]): Promise<JobApplication[]>;
 	get(id: string): Promise<JobApplication | null>;
 	getByTrackingToken(token: string): Promise<JobApplication | null>;
 	/**
