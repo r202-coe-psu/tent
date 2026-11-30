@@ -66,7 +66,7 @@
 	type PrimaryTabKey = (typeof PRIMARY_TABS)[number];
 	// Reached by link, not by tab: their `?tab=` URLs keep working.
 	const SECONDARY_TABS = [
-		{ key: 'catalog', label: 'สินค้า (Master)' },
+		{ key: 'catalog', label: 'สินค้า' },
 		{ key: 'sphere', label: 'วิเคราะห์ความต้องการ' },
 		{ key: 'food-sphere', label: 'วิเคราะห์เสบียงอาหาร' },
 		{ key: 'one-time', label: 'วิเคราะห์เสบียงสิ่งของ' }

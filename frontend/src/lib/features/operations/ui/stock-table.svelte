@@ -634,9 +634,7 @@
 			<div class="flex flex-1 flex-col items-center justify-center p-12 text-center">
 				<Boxes class="mb-4 h-12 w-12 text-slate-300" aria-hidden="true" />
 				<h3 class="text-base font-semibold text-slate-900">ยังไม่มีรายการพัสดุในระบบ</h3>
-				<p class="mt-1 text-sm text-slate-500">
-					เพิ่มของใหม่ หรือเปิดแท็บสินค้า (Master) เพื่อเริ่มต้น
-				</p>
+				<p class="mt-1 text-sm text-slate-500">เพิ่มของใหม่ หรือเปิดแท็บสินค้าเพื่อเริ่มต้น</p>
 			</div>
 		{:else}
 			<p
