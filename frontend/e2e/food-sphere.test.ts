@@ -78,6 +78,64 @@ async function openFoodSphereAnalysis(page: Page) {
 	await routeBrowserCouchThroughApp(page);
 	await injectSession(page, SA, sessions[SA.name]);
 	await pinActiveShelter(page, 'SH001');
+	const ids = ['critical', 'warning', 'adequate', 'overstock', 'unconfigured'];
+	const docs: Record<string, Record<string, unknown>[]> = {
+		requirement_group: ids.map((id) => ({
+			_id: `requirement_group:${id}`,
+			type: 'requirement_group',
+			name: id,
+			standard_uom: 'piece',
+			source: 'SPHERE_BASELINE',
+			item_maps: [
+				{
+					item_id: `item_master:${id}`,
+					base_uom: 'piece',
+					conversion_factor: '1',
+					share_percent: '100'
+				}
+			]
+		})),
+		food_sphere_standard: ids.map((id) => ({
+			_id: `food_sphere_standard:ALL:${id}`,
+			type: 'food_sphere_standard',
+			target_segment: 'ALL',
+			req_group_id: id,
+			daily_demand: '1',
+			source: 'SPHERE_BASELINE'
+		})),
+		replenishment_policy: ids.slice(0, 4).map((id) => ({
+			_id: `replenishment_policy:REQUIREMENT_GROUP:${id}`,
+			type: 'replenishment_policy',
+			scope_type: 'REQUIREMENT_GROUP',
+			target_id: id,
+			lead_time_days: 2,
+			review_period_days: 2,
+			safety_days: 1,
+			min_doc_days: 1,
+			max_doc_days: 10,
+			source: 'SPHERE_BASELINE'
+		})),
+		stock_ledger: [1, 4, 8, 20].map((qty, i) => ({
+			_id: `stock_ledger:${ids[i]}`,
+			type: 'stock_ledger',
+			item_id: `item_master:${ids[i]}`,
+			qty: String(qty),
+			occurred_at: '2026-01-01T00:00:00.000Z'
+		})),
+		evacuee: [],
+		volunteer: [],
+		item_master: [],
+		item: []
+	};
+	await page.route('**/api/v1/shelters/SH001/staff*', (route) =>
+		route.fulfill({ json: [{ name: 'fixture-staff' }] })
+	);
+	await page.route('**/_all_docs?**', async (route) => {
+		const start = new URL(route.request().url()).searchParams.get('startkey') ?? '';
+		const type = Object.keys(docs).find((key) => start.includes(`${key}:`));
+		if (!type) return route.fallback();
+		return route.fulfill({ json: { rows: docs[type].map((doc) => ({ id: doc._id, doc })) } });
+	});
 	await page.goto(`${BASE}${FOOD_SPHERE_ANALYSIS_PATH}`);
 	await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible({
 		timeout: 30_000
@@ -628,10 +686,7 @@ for (const status of FOOD_SPHERE_STATUSES) {
 				return Number(text.replace(/\s+/g, ' ').match(/กำลังแสดง (\d+) รายการ/)?.[1]);
 			})
 			.toBe(count);
-		if (count === 0) {
-			await expect(page.getByText('ไม่พบรายการเสบียงตามเงื่อนไขที่เลือก')).toBeVisible();
-			return;
-		}
+		expect(count).toBe(1);
 
 		await page.getByRole('button', { name: 'ขยายทั้งหมด' }).click();
 		const badges = page.locator('[data-testid^="doc-badge-"]:visible');
