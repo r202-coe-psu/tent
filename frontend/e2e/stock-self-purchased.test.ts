@@ -209,7 +209,8 @@ test.describe('Self-purchased lots (/back-office/supply)', TAGS, () => {
 		await expect(rows.filter({ hasText: LOT_A })).toContainText('รับบริจาค');
 
 		// The type filter keeps only the self-purchased group and lands in the URL.
-		await page.getByRole('button', { name: 'ซื้อเอง', exact: true }).click();
+		await page.getByRole('button', { name: 'ประเภทรายการ' }).click();
+		await page.getByRole('option', { name: /^ซื้อเอง/ }).click();
 		await expect(page).toHaveURL(/type=self_purchased/);
 		await expect(rows).toHaveCount(1);
 		await expect(rows.first()).toContainText(LOT_B);
