@@ -225,7 +225,7 @@ const th = {
 			},
 			temporary_leave: { label: 'ออกชั่วคราว (Temporary Leave)', shortLabel: 'ออกชั่วคราว' },
 			transferred: { label: 'ย้ายศูนย์ (Transferred)', shortLabel: 'ย้ายศูนย์' },
-			checked_out: { label: 'ออกจากศูนย์แล้ว', shortLabel: 'ออกจากศูนย์' },
+			checked_out: { label: 'ออกจากศูนย์แล้ว', shortLabel: 'ออกจากศูนย์แล้ว' },
 			deceased: { label: 'เสียชีวิต (Deceased)', shortLabel: 'เสียชีวิต' },
 			cancelled: { label: 'ยกเลิกการลงทะเบียนล่วงหน้า', shortLabel: 'ยกเลิก' }
 		} as Record<string, { label: string; shortLabel: string }>,

@@ -76,7 +76,7 @@ const th = {
 			room_confirmed: 'ยืนยันถึงโซนแล้ว',
 			temporary_leave: 'ออกชั่วคราว',
 			transferred: 'ย้ายศูนย์',
-			checked_out: 'ออกจากศูนย์แล้ว',
+			checked_out: 'ออกจากศูนย์',
 			deceased: 'เสียชีวิต',
 			cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 		}
