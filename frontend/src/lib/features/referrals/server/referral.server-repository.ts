@@ -95,8 +95,6 @@ const UPDATE_MAX_ATTEMPTS = 3;
 const ACTIVE_LOOKUP_PAGE_SIZE = 500;
 /** A referral in any other status blocks a new one for the same evacuee (FR-002). */
 const INACTIVE_REFERRAL_STATUSES = ['closed', 'rejected'];
-/** Upper bound on ids per `activeReferralEvacueeIds` request at the BFF. */
-export const ACTIVE_LOOKUP_MAX_IDS = 200;
 
 let centralOpsDbCreated = false;
 async function ensureCentralDb() {

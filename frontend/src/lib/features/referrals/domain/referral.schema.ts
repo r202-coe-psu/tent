@@ -23,6 +23,12 @@ export type ReferralType = z.infer<typeof referralTypeSchema>;
 export const referralStatusSchema = z.enum(['draft', 'sent', 'accepted', 'rejected', 'closed']);
 export type ReferralStatus = z.infer<typeof referralStatusSchema>;
 
+/**
+ * Max evacuee ids in one active-referral lookup (#555). The BFF rejects more; the client splits
+ * longer lists into chunks of this size.
+ */
+export const ACTIVE_LOOKUP_MAX_IDS = 200;
+
 export const referralUrgencySchema = z.enum(['normal', 'urgent']);
 export type ReferralUrgency = z.infer<typeof referralUrgencySchema>;
 

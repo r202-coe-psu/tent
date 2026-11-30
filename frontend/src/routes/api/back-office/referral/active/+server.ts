@@ -1,11 +1,10 @@
+/* eslint-disable no-restricted-imports */
 import { error, json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
 import { authorizeReferral, resolveShelterCode, handleEndpointError } from '../_auth';
-import {
-	ACTIVE_LOOKUP_MAX_IDS,
-	CouchDbReferralServerRepository
-} from '$lib/features/referrals/server/referral.server-repository';
+import { ACTIVE_LOOKUP_MAX_IDS } from '$lib/features/referrals/domain/referral.schema';
+import { CouchDbReferralServerRepository } from '$lib/features/referrals/server/referral.server-repository';
 import { adminRaw } from '$lib/server/couch-admin';
 
 export const prerender = false;

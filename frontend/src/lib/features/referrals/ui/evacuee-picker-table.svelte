@@ -59,6 +59,8 @@
 	let query = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
+	$effect(() => () => clearTimeout(timer));
+
 	function onSearchInput(value: string) {
 		searchText = value;
 		clearTimeout(timer);

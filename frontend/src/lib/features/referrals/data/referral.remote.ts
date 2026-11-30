@@ -1,6 +1,7 @@
 import { type AuthorContext } from '$lib/db/model';
 import { getShelterCode } from '$lib/db/shelter';
 import {
+	ACTIVE_LOOKUP_MAX_IDS,
 	isReferral,
 	type Referral,
 	type ReferralFilter,
@@ -14,9 +15,6 @@ import type {
 	ReferralRepository,
 	ReferralSubmitIntent
 } from './referral.repository';
-
-/** Matches the BFF's `ACTIVE_LOOKUP_MAX_IDS` (server-only module, so not imported). */
-const ACTIVE_LOOKUP_CHUNK = 200;
 
 /**
  * Every referral transition (capacity and non-capacity) goes through the BFF, which applies the
@@ -155,13 +153,13 @@ export class ReferralRemoteRepository implements ReferralRepository {
 		if (evacueeIds.length === 0) return [];
 		const qs = new URLSearchParams({ shelter_code: getShelterCode() });
 		const found: string[] = [];
-		// The BFF caps one request at ACTIVE_LOOKUP_MAX_IDS; larger lists go in chunks.
-		for (let i = 0; i < evacueeIds.length; i += ACTIVE_LOOKUP_CHUNK) {
+		// The BFF rejects more than ACTIVE_LOOKUP_MAX_IDS per request; larger lists go in chunks.
+		for (let i = 0; i < evacueeIds.length; i += ACTIVE_LOOKUP_MAX_IDS) {
 			const res = await fetch(`/api/back-office/referral/active?${qs}`, {
 				method: 'POST',
 				credentials: 'include',
 				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-				body: JSON.stringify({ evacuee_ids: evacueeIds.slice(i, i + ACTIVE_LOOKUP_CHUNK) })
+				body: JSON.stringify({ evacuee_ids: evacueeIds.slice(i, i + ACTIVE_LOOKUP_MAX_IDS) })
 			});
 			const payload: unknown = await res.json().catch(() => null);
 			const ids =

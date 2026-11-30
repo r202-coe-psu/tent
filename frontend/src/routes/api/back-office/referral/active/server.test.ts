@@ -30,7 +30,6 @@ const mockLookup = vi.fn();
 const constructed: unknown[][] = [];
 
 vi.mock('$lib/features/referrals/server/referral.server-repository', () => ({
-	ACTIVE_LOOKUP_MAX_IDS: 200,
 	CouchDbReferralServerRepository: class {
 		constructor(...args: unknown[]) {
 			constructed.push(args);
