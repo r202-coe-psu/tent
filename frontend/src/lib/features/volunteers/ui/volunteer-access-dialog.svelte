@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actorLabel, isSystemActor } from '../domain/actor-label';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -361,7 +362,9 @@
 							{lastEndedParts.how}เมื่อ {formatThaiShortDate(standing.lastEnded.at)}
 							{#if standing.lastEnded.reason === 'revoked' && standing.lastEnded.by}
 								<!-- The sweep revokes as `worker`; staff read that as the system. -->
-								โดย{standing.lastEnded.by === 'worker' ? 'ระบบ' : ` ${standing.lastEnded.by}`}
+								โดย{isSystemActor(standing.lastEnded.by)
+									? actorLabel(standing.lastEnded.by)
+									: ` ${standing.lastEnded.by}`}
 							{/if}
 						</p>
 					{/if}

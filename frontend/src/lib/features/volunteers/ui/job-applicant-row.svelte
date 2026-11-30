@@ -33,6 +33,7 @@
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { applicantAttendance } from '../domain/applicant-attendance';
+	import { actorLabel } from '../domain/actor-label';
 	import { APPLICATION_STATUS_META, isHeldForInactiveProfile } from '../domain/applicant-queue';
 	import ShiftAttendanceAction from './shift-attendance-action.svelte';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
@@ -378,7 +379,7 @@
 	{#if !isPending && !several && (latest.reviewed_by || latest.reviewed_at || latest.review_notes)}
 		<p class="text-2xs text-muted-foreground">
 			{#if latest.reviewed_by || latest.reviewed_at}
-				พิจารณาโดย {latest.reviewed_by ?? '—'}{latest.reviewed_at
+				พิจารณาโดย {actorLabel(latest.reviewed_by) ?? '—'}{latest.reviewed_at
 					? ` · ${formatThaiShortDate(latest.reviewed_at)}`
 					: ''}
 			{/if}
