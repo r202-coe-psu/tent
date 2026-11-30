@@ -18,23 +18,25 @@
 	}
 </script>
 
-<Tooltip.Provider delayDuration={200}>
-	<Tooltip.Root disabled={!truncated}>
-		<Tooltip.Trigger>
-			{#snippet child({ props })}
-				<!-- A button (the tooltip's usual trigger) so keyboard users can open the full text too;
-					it joins the tab order only while the line is cut off. -->
-				<button
-					{...props}
-					{@attach watchOverflow}
-					type="button"
-					tabindex={truncated ? 0 : -1}
-					class="block w-full cursor-default truncate rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {className}"
-				>
-					{text}
-				</button>
-			{/snippet}
-		</Tooltip.Trigger>
-		<Tooltip.Content side="top" class="max-w-80 text-sm leading-relaxed">{text}</Tooltip.Content>
-	</Tooltip.Root>
-</Tooltip.Provider>
+{#if truncated}
+	<Tooltip.Provider delayDuration={200}>
+		<Tooltip.Root>
+			<Tooltip.Trigger>
+				{#snippet child({ props })}
+					<!-- Only a cut-off line becomes a focusable trigger, so keyboard users can read it. -->
+					<button
+						{...props}
+						{@attach watchOverflow}
+						type="button"
+						class="block w-full cursor-default truncate rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {className}"
+					>
+						{text}
+					</button>
+				{/snippet}
+			</Tooltip.Trigger>
+			<Tooltip.Content side="top" class="max-w-80 text-sm leading-relaxed">{text}</Tooltip.Content>
+		</Tooltip.Root>
+	</Tooltip.Provider>
+{:else}
+	<span {@attach watchOverflow} class="block truncate {className}">{text}</span>
+{/if}

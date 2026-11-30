@@ -564,7 +564,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await closeSheet(page, sheet);
 			await expectOnHand(page, kit, 12);
 			// The new item is in the shelter's own catalog too.
-			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า', exact: true }).click();
 			await page.getByLabel('ค้นหาชื่อหรือ SKU').fill(kit);
 			await expect(page.getByRole('button', { name: kit, exact: true })).toBeVisible();
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
@@ -724,7 +724,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await cancel.getByRole('button', { name: /ยืนยัน/ }).click();
 			await expect(toast(page, 'ยกเลิกคำร้องสำเร็จ')).toBeVisible();
 			await expect(historyRow('5')).toContainText('ยกเลิก');
-			await expect(historyRow('5').getByRole('button')).toHaveCount(1);
+			await expect(historyRow('5').getByRole('button', { name: /รายละเอียด/ })).toHaveCount(1);
 			await expect(outgoingRoutes).toHaveCount(1);
 
 			// Dispatch the 20-bottle request: stock leaves the source at once.
@@ -802,7 +802,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		await page.goto('/back-office/supply');
 
 		await test.step('เพิ่มสินค้า — create a shelter item in the catalog', async () => {
-			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า', exact: true }).click();
 			await expect(page).toHaveURL(/tab=catalog/);
 			await page.getByRole('button', { name: 'เพิ่มสินค้า' }).click();
 			const sheet = page.getByRole('dialog');
