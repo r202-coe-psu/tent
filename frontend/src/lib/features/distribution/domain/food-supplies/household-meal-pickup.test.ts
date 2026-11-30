@@ -75,7 +75,7 @@ describe('evaluateHouseholdMealPickup', () => {
 				member('evacuee:01J0000000000000000000000E', null)
 			])
 		).toEqual([
-			{ evacuee_id: B, reason: 'เช็คเอาต์ออกจากศูนย์แล้ว' },
+			{ evacuee_id: B, reason: 'ออกจากศูนย์แล้ว' },
 			{ evacuee_id: C, reason: 'ออกจากศูนย์ชั่วคราว' },
 			{
 				evacuee_id: 'evacuee:01J0000000000000000000000D',

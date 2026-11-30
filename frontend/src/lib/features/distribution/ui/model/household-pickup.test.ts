@@ -204,7 +204,7 @@ describe('awaiting admission at the food desk (CR-240 R2)', () => {
 				evacueeId: C,
 				label: 'ค ใจดี (ต้น)',
 				isCollector: true,
-				reason: 'เช็คเอาต์ออกจากศูนย์แล้ว'
+				reason: 'ออกจากศูนย์แล้ว'
 			},
 			{ evacueeId: B, label: 'ข ใจดี', isCollector: false, reason: 'ออกจากศูนย์ชั่วคราว' }
 		]);

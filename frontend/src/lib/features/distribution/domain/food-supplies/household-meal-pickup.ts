@@ -33,7 +33,7 @@ const BLOCK_REASONS: Record<string, string> = {
 	pre_registered: 'ลงทะเบียนล่วงหน้า ยังไม่มารายงานตัวที่ศูนย์',
 	temporary_leave: 'ออกจากศูนย์ชั่วคราว',
 	transferred: 'ย้ายไปศูนย์อื่นแล้ว',
-	checked_out: 'เช็คเอาต์ออกจากศูนย์แล้ว',
+	checked_out: 'ออกจากศูนย์แล้ว',
 	deceased: 'เสียชีวิต',
 	cancelled: 'ยกเลิกการลงทะเบียนแล้ว'
 };
