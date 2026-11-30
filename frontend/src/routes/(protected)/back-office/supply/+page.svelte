@@ -17,8 +17,6 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { endpointStore } from '$lib/stores/endpoint.svelte';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { ResourceNeedsDashboard } from '$lib/features/resource-calc';
 	import { FoodSphereStockTab, OneTimeDemandTab } from '$lib/features/sop-ratios/components';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -64,17 +62,19 @@
 		mergeOpen = true;
 	}
 
-	const ROW_TABS = ['inventory', 'movements', 'transfer', 'storage', 'catalog'] as const;
-	// The three reports share one "วิเคราะห์" menu so the tab row stays one line.
-	const ANALYSIS_TABS = [
+	const PRIMARY_TABS = ['inventory', 'movements', 'transfer', 'storage'] as const;
+	type PrimaryTabKey = (typeof PRIMARY_TABS)[number];
+	// Reached by link, not by tab: their `?tab=` URLs keep working.
+	const SECONDARY_TABS = [
+		{ key: 'catalog', label: 'สินค้า (Master)' },
 		{ key: 'sphere', label: 'วิเคราะห์ความต้องการ' },
 		{ key: 'food-sphere', label: 'วิเคราะห์เสบียงอาหาร' },
 		{ key: 'one-time', label: 'วิเคราะห์เสบียงสิ่งของ' }
 	] as const;
-	type AnalysisTabKey = (typeof ANALYSIS_TABS)[number]['key'];
-	type TabKey = (typeof ROW_TABS)[number] | AnalysisTabKey;
+	type SecondaryTabKey = (typeof SECONDARY_TABS)[number]['key'];
+	type TabKey = PrimaryTabKey | SecondaryTabKey;
 
-	const KNOWN_TABS: readonly TabKey[] = [...ROW_TABS, ...ANALYSIS_TABS.map((t) => t.key)];
+	const KNOWN_TABS: readonly TabKey[] = [...PRIMARY_TABS, ...SECONDARY_TABS.map((t) => t.key)];
 
 	const activeTab = $derived<TabKey>(
 		KNOWN_TABS.find(
@@ -91,13 +91,10 @@
 		storageLedgerQuery.data ? projectLotsByItem(storageLedgerQuery.data).lots : []
 	);
 
-	const analysisActive = $derived(ANALYSIS_TABS.some((t) => t.key === activeTab));
-
-	function setTab(tab: TabKey) {
+	function setTab(tab: PrimaryTabKey) {
 		const params = new SvelteURLSearchParams(page.url.searchParams);
 		params.set('tab', tab);
 		params.delete('action');
-		if (tab !== 'catalog') params.delete('edit');
 		if (tab !== 'inventory') {
 			for (const key of STOCK_PARAM_KEYS) params.delete(key);
 		}
@@ -114,10 +111,17 @@
 
 	function tabClass(active: boolean) {
 		return [
-			'-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3.5 text-base transition-colors focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none md:px-4',
+			'-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3.5 text-base transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none md:px-4',
 			active
-				? 'border-primary font-bold text-primary'
-				: 'border-transparent font-semibold text-slate-600 hover:border-primary/30 hover:text-primary'
+				? 'border-[#0A2647] font-bold text-[#0A2647]'
+				: 'border-transparent font-semibold text-slate-600 hover:text-slate-900'
+		].join(' ');
+	}
+
+	function secondaryClass(active: boolean) {
+		return [
+			'inline-flex min-h-11 shrink-0 items-center rounded px-1 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none',
+			active ? 'text-[#0A2647] underline underline-offset-4' : 'text-sky-700 hover:text-sky-900'
 		].join(' ');
 	}
 </script>
@@ -144,7 +148,9 @@
 		<p class="text-base text-slate-600 sm:text-lg">ยอดคงเหลือและเคลื่อนไหวสต็อกของศูนย์นี้</p>
 	</header>
 
-	<div class="border-b border-slate-200">
+	<div
+		class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-slate-200"
+	>
 		<nav
 			class="flex min-w-0 scrollbar-none items-center gap-1 overflow-x-auto"
 			aria-label="แท็บคลัง"
@@ -175,7 +181,7 @@
 					โอนย้าย
 					{#if pendingCount > 0}
 						<span
-							class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground tabular-nums"
+							class="inline-flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-[#0284C7] px-1.5 text-xs font-bold text-white tabular-nums"
 						>
 							{pendingCount}
 							<span class="sr-only">รายการรอดำเนินการ</span>
@@ -193,38 +199,21 @@
 					จัดการคลัง
 				</button>
 			{/if}
-			<button
-				type="button"
-				onclick={() => setTab('catalog')}
-				aria-current={activeTab === 'catalog' ? 'page' : undefined}
-				class={tabClass(activeTab === 'catalog')}
-			>
-				สินค้า
-			</button>
-			<DropdownMenu.Root>
-				<DropdownMenu.Trigger
-					aria-current={analysisActive ? 'page' : undefined}
-					class={tabClass(analysisActive)}
+		</nav>
+
+		<nav
+			class="flex min-w-0 scrollbar-none items-center gap-5 overflow-x-auto"
+			aria-label="เครื่องมือเพิ่มเติม"
+		>
+			{#each SECONDARY_TABS as tab (tab.key)}
+				<a
+					href={resolve(`/back-office/supply?tab=${tab.key}` as '/back-office/supply')}
+					aria-current={activeTab === tab.key ? 'page' : undefined}
+					class={secondaryClass(activeTab === tab.key)}
 				>
-					วิเคราะห์
-					<ChevronDown class="size-4" aria-hidden="true" />
-				</DropdownMenu.Trigger>
-				<DropdownMenu.Content align="start" class="min-w-60 p-1.5">
-					<DropdownMenu.RadioGroup
-						value={analysisActive ? activeTab : ''}
-						onValueChange={(key) => {
-							const tab = ANALYSIS_TABS.find((t) => t.key === key);
-							if (tab) setTab(tab.key);
-						}}
-					>
-						{#each ANALYSIS_TABS as tab (tab.key)}
-							<DropdownMenu.RadioItem value={tab.key} class="min-h-11 text-base font-semibold">
-								{tab.label}
-							</DropdownMenu.RadioItem>
-						{/each}
-					</DropdownMenu.RadioGroup>
-				</DropdownMenu.Content>
-			</DropdownMenu.Root>
+					{tab.label}
+				</a>
+			{/each}
 		</nav>
 	</div>
 

@@ -59,7 +59,7 @@ async function routeBrowserCouchThroughApp(page: Page): Promise<void> {
 	});
 }
 
-/** Master data lives in the "สินค้า" tab of the shelter supply page. */
+/** Master data lives in the "สินค้า (Master)" tab of the shelter supply page. */
 const CATALOG_URL = '/back-office/supply?tab=catalog';
 
 /**

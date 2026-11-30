@@ -382,11 +382,7 @@ async function seedOccupancy(code: string, count: number): Promise<void> {
 // ─── More page helpers ─────────────────────────────────────────────────────────
 
 const stockTabs = (page: Page) => page.getByRole('navigation', { name: 'แท็บคลัง' });
-/** The three analysis views sit in the tab row's "วิเคราะห์" menu. */
-async function openAnalysis(page: Page, name: string) {
-	await stockTabs(page).getByRole('button', { name: 'วิเคราะห์' }).click();
-	await page.getByRole('menuitemradio', { name }).click();
-}
+const moreTools = (page: Page) => page.getByRole('navigation', { name: 'เครื่องมือเพิ่มเติม' });
 
 /**
  * Run `action` (a save/delete click) and wait until the storage-points snapshot has been
@@ -568,7 +564,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await closeSheet(page, sheet);
 			await expectOnHand(page, kit, 12);
 			// The new item is in the shelter's own catalog too.
-			await stockTabs(page).getByRole('button', { name: 'สินค้า', exact: true }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
 			await page.getByLabel('ค้นหาชื่อหรือ SKU').fill(kit);
 			await expect(page.getByRole('button', { name: kit, exact: true })).toBeVisible();
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
@@ -806,7 +802,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		await page.goto('/back-office/supply');
 
 		await test.step('เพิ่มสินค้า — create a shelter item in the catalog', async () => {
-			await stockTabs(page).getByRole('button', { name: 'สินค้า', exact: true }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
 			await expect(page).toHaveURL(/tab=catalog/);
 			await page.getByRole('button', { name: 'เพิ่มสินค้า' }).click();
 			const sheet = page.getByRole('dialog');
@@ -856,7 +852,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		const headcount = RESIDENTS + 1;
 		const perDay = (n: number) => n.toLocaleString('en-US');
 		const openFoodSphere = async () => {
-			await openAnalysis(page, 'วิเคราะห์เสบียงอาหาร');
+			await moreTools(page).getByRole('link', { name: 'วิเคราะห์เสบียงอาหาร' }).click();
 			await expect(page).toHaveURL(/tab=food-sphere/);
 			await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible();
 			await expect(page.getByRole('button', { name: /^ทั้งหมด \d+ คน$/ }).first()).toBeVisible();
