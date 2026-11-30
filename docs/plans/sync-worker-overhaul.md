@@ -50,6 +50,48 @@ note: แผน implement ราย phase — phase 0–3 เป็น refactor 
 - **B. Inbound** — loop poll Mongo buffer ทุก 3–15 วิ แล้วเขียนลง CouchDB (`worker/src/worker/inbound/*`: donations, donation_photos, volunteer_*, shift_responses, external_bookings, search_audit, m5_transfers, m6_withdrawals)
 - **C. Scheduled** — retention ทุก 300 วิ (retention, quota expiry, photo sweep, role grants) · M5/M6 sync tick → FastAPI · print housekeeping → SvelteKit
 
+**Diagram A — as-is: process `sync-worker`** (เส้นแดง = จุด overhead/ดูแลยาก)
+
+```mermaid
+flowchart LR
+  subgraph COUCH["CouchDB central"]
+    REG[("registry")]
+    SDB[("shelter DB × N")]
+  end
+
+  subgraph SW["container: sync-worker (1 process)"]
+    MAIN["main.py<br/>สร้าง task ด้วยมือ 11 ตัว<br/>ไม่มี supervision (M1)"]
+    BOOT["maybe_bootstrap()<br/>บล็อกทุก task จนจบ (M3)"]
+    LIS["listeners/registry.py<br/>1 long-poll feed ต่อศูนย์ (O4)"]
+    PROC["couch/processor.py<br/>process_change if/elif (M4)"]
+    REF["refresh_* ต่อ change<br/>occupancy · occupants · on_hand<br/>quota · stock · needs"]
+    CP["checkpoint<br/>save ทุก change (O3)"]
+    INB["inbound/* 9 loop<br/>โครงซ้ำกัน (M5)"]
+    SCH["retention / quota expiry<br/>photo sweep / role grants<br/>m5/m6 tick / print housekeeping"]
+  end
+
+  MONGO[("MongoDB<br/>public_* + buffer")]
+  FAPI["FastAPI"]
+  SK["SvelteKit<br/>/api/internal/*"]
+  HC["Docker HEALTHCHECK<br/>worker-healthcheck<br/>ดูแค่ print OK file (M2)"]
+
+  MAIN --> BOOT --> LIS & INB & SCH
+  REG -- "_changes" --> LIS
+  SDB -- "_changes" --> LIS
+  LIS --> PROC --> REF
+  REF -- "_all_docs ทั้ง DB<br/>2–6 รอบต่อ change (O1)" --> SDB
+  REF -- "upsert ทีละแถว (O2)" --> MONGO
+  PROC --> CP --> MONGO
+  INB -- "poll 3–15 วิ" --> MONGO
+  INB -- "put" --> SDB
+  SCH --> SDB
+  SCH --> FAPI
+  SCH --> SK
+  HC -.-> SCH
+
+  linkStyle 8,9,10 stroke:#d33,stroke-width:2px
+```
+
 ### 3.1 Overhead
 
 | # | ต้นเหตุ | หลักฐาน | ผลกระทบ |
@@ -89,6 +131,109 @@ worker/src/worker/
 ```
 
 การย้ายไฟล์ทำในแต่ละ phase ที่เกี่ยวข้อง ไม่ทำ big-bang move
+
+**Diagram B — target: process `sync-worker` หลัง phase 1–3** (ตัวเลขในวงเล็บ = phase ที่สร้าง)
+
+```mermaid
+flowchart LR
+  subgraph COUCH["CouchDB central"]
+    REG[("registry")]
+    SDB[("shelter DB × N")]
+  end
+
+  subgraph SW["container: sync-worker (1 process)"]
+    RUN["runtime/JobRunner (2)<br/>loop แยกต่อ job · restart เมื่อ crash<br/>heartbeat ต่อ job"]
+
+    subgraph PJ["projection"]
+      FEED["couch/feeds<br/>_changes ต่อศูนย์<br/>(phase 4: _db_updates + pool)"]
+      GATE["gate.py (3)<br/>cancelled · external · closed · audit"]
+      HND["handlers/ (3)<br/>@handles(doc type)<br/>คืน effects"]
+      DIRTY["dirty set (1)<br/>shelter → {occupancy, occupants,<br/>on_hand, quota_settle, stock, needs}"]
+      RFR["refresher.py (1)<br/>flush ทุก ~1–2 วิ<br/>สแกน 1 รอบ/ศูนย์ · cache catalog"]
+      PRJ["projectors/<br/>pure (คงเดิม)"]
+      SINK["sinks/ (1)<br/>bulk_write · occupants diff"]
+      CPB["checkpoint batch (2)<br/>ทุก N change / T วิ"]
+    end
+
+    BOOT["bootstrap job (2)<br/>รันคู่ขนาน ไม่บล็อก"]
+    DRAIN["inbound/BufferDrain (2)<br/>handler ต่อ buffer"]
+    SCH["scheduled/<br/>retention · quota expiry<br/>photo sweep · role grants · m5/m6 tick"]
+    HEALTH["runtime/health (2)<br/>heartbeat สด + feed lag ≤ เกณฑ์"]
+  end
+
+  MONGO[("MongoDB<br/>public_* + buffer")]
+  FAPI["FastAPI"]
+  HC["Docker HEALTHCHECK"]
+
+  RUN --> FEED & BOOT & DRAIN & SCH
+  REG & SDB -- "_changes" --> FEED
+  FEED --> GATE --> HND
+  HND -- "upsert/delete" --> SINK
+  HND -- "mark dirty" --> DIRTY --> RFR
+  RFR -- "_all_docs 1 รอบ/ศูนย์/flush" --> SDB
+  RFR --> PRJ --> SINK --> MONGO
+  FEED --> CPB --> MONGO
+  DRAIN -- "poll (index synced_to_couch)" --> MONGO
+  DRAIN -- "put" --> SDB
+  SCH --> SDB
+  SCH --> FAPI
+  RUN -.-> HEALTH
+  HC -.-> HEALTH
+```
+
+**Diagram C — phase 1: coalesce ต่อศูนย์** (ตัวอย่าง bulk check-in 300 คนในศูนย์เดียว)
+
+```mermaid
+sequenceDiagram
+  participant F as _changes feed
+  participant H as handler (evacuee)
+  participant D as dirty set
+  participant R as refresher
+  participant C as shelter DB
+  participant M as MongoDB
+
+  loop 300 changes ภายในช่วง flush
+    F->>H: change
+    H->>M: upsert projection ของ doc นั้น
+    H->>D: mark shelter {occupancy, occupants}
+  end
+  Note over D: dedupe — ศูนย์เดียว = 1 entry
+  R->>D: ทุก ~1–2 วิ: ดึงศูนย์ที่ dirty
+  R->>C: _all_docs?include_docs (1 รอบ)
+  R->>R: on_hand → quota settle → stock → needs<br/>(เฉพาะ aggregate ที่ถูก mark)
+  R->>M: bulk_write (occupants แบบ diff)
+  Note over F,M: เดิม: 300 × 2 = 600 full scan · ใหม่: 1 full scan ต่อรอบ flush
+```
+
+**Diagram D — container ต่อ environment** (ปัจจุบัน → หลัง phase 5)
+
+```mermaid
+flowchart TB
+  subgraph NOW["ปัจจุบัน (central)"]
+    direction LR
+    A1["sync-worker<br/>Python<br/>projection + inbound + scheduled<br/>+ print housekeeping"]
+    A2["edge-users-copy<br/>Python"]
+    A3["import-worker<br/>Node timer"]
+    A4["shelter-close-worker<br/>Node timer"]
+  end
+
+  subgraph NEXT["หลัง phase 5 (central)"]
+    direction LR
+    B1["sync-worker<br/>Python<br/>projection + inbound + scheduled"]
+    B2["edge-users-copy<br/>Python (คงเดิม, D3)"]
+    B3["jobs-worker<br/>Python · JobRunner<br/>import-shelter · shelter-close<br/>print-housekeeping"]
+  end
+
+  SK["SvelteKit<br/>/api/internal/* (คงเดิม)<br/>lease/chunk CR-243 · import CR-123/126"]
+
+  A3 & A4 -- "POST" --> SK
+  A1 -- "POST housekeeping" --> SK
+  B3 -- "POST + token" --> SK
+  NOW ==> NEXT
+```
+
+- worker image เดียวกัน (`worker/Dockerfile`) ใช้ 3 entrypoint: `sync-worker`, `edge-users-copy`, `jobs-worker`
+- ที่ edge: `JOBS_ENABLED=false` → `jobs-worker` ไม่รัน job
 
 ## 5. Requirements ราย phase
 
