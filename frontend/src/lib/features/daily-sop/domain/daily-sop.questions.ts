@@ -1,4 +1,5 @@
-export const DAILY_SOP_ROLE_QUESTION_VERSION = 'daily-sop-role-v1' as const;
+export const DAILY_SOP_ROLE_QUESTION_VERSION = 'daily-sop-role-v2' as const;
+export type DailySopQuestionVersion = 'daily-sop-role-v1' | 'daily-sop-role-v2';
 
 export const DAILY_SOP_ROLE_QUESTION_IDS = {
 	SM: [
@@ -471,3 +472,16 @@ export const DAILY_SOP_ROLE_QUESTIONS = [
 	role: 'SM' | 'REG' | 'TRG' | 'MED' | 'KS' | 'SC' | 'VC' | 'SO' | 'FAC';
 	text: string;
 }[];
+
+export const DAILY_SOP_ROLE_V2_QUESTIONS = [
+	...DAILY_SOP_ROLE_QUESTIONS.filter(
+		(question) => !['D-SC-08', 'D-SC-09', 'D-SC-10'].includes(question.id)
+	),
+	...DAILY_SOP_ROLE_QUESTIONS.filter((question) =>
+		['D-SC-08', 'D-SC-09', 'D-SC-10'].includes(question.id)
+	).map((question, index) => ({
+		...question,
+		id: `D-DST-0${index + 1}`,
+		role: 'DST' as const
+	}))
+];

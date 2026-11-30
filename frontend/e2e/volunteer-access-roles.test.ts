@@ -45,6 +45,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, READ_ONLY_REASON, appBaseUrl } from './helpers/e2e-env';
 import { SHELTER_DB } from './helpers/households';
+import { DAILY_SOP_ROLES } from '../src/lib/features/daily-sop/domain/daily-sop';
 import { openAsShelterStaff } from './helpers/onsite';
 
 const TAGS = ['@volunteers', '@critical', '@release'];
@@ -522,11 +523,13 @@ test.describe('Volunteer access: every staff role', { tag: TAGS }, () => {
 						? row.portalDepartments.filter((id) => id !== 'registration')
 						: row.portalDepartments
 				);
-			// #845: every role is offered the daily assessment tab, always as the last department.
-			const allDepartments = await page
-				.locator('h2[id^="portal-dept-"]')
-				.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', '')));
-			expect(allDepartments.at(-1), 'last portal department').toBe('dailysop');
+			// #845 + CR-268 D5: the daily assessment tile is offered only to roles that have an
+			// assessment position (donation/kiosk/pr_staff do not). Link-based: a one-department
+			// portal uses the focused layout, which has no department headings.
+			const dailyLink = page.locator('a[href="/back-office/dailysop"]');
+			if (DAILY_SOP_ROLES.some((r) => (r.capabilities as readonly string[]).includes(row.role)))
+				await expect(dailyLink, 'daily assessment tile').toBeVisible();
+			else await expect(dailyLink, 'no daily assessment tile').toHaveCount(0);
 			for (const url of row.allowed) await expectLoads(page, url);
 			for (const url of row.forbidden) await expectBouncedToPortal(page, url);
 			// #1037: the sidebar offers exactly the back-office pages the guards let this role open.

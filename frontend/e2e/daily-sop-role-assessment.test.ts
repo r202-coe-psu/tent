@@ -3,8 +3,8 @@
  *
  * One suite, own `E2E` shelter per run (never SH001). Setup goes through the staff UI (shelter)
  * and CouchDB `_users` (one single-capability account per position + an SA and a no-position
- * account). Covers, for all nine positions:
- *   - visibility: an account lists only the positions it may assess (SM and SA see all nine; SC
+ * account). Covers, for all ten positions:
+ *   - visibility: an account lists only the positions it may assess (SM and SA see all ten; SC
  *     includes `warehouse_staff`; no position → an empty-state message)
  *   - owner positive: a partial save is `InProgress`, completing it is `Completed` (success dialog);
  *     the "last saved by" line shows only on answered questions
@@ -131,7 +131,7 @@ async function provisionAccounts(code: string): Promise<void> {
 		})),
 		{ key: 'warehouse', roles: [`shelter:${code}`, 'warehouse_staff'], ownRole: 'SC', all: false },
 		{ key: 'sa', roles: ['system_admin'], ownRole: null, all: true },
-		{ key: 'none', roles: [`shelter:${code}`, 'distribution_staff'], ownRole: null, all: false }
+		{ key: 'none', roles: [`shelter:${code}`, 'donation_staff'], ownRole: null, all: false }
 	];
 	accounts = [];
 	for (const spec of specs) {
@@ -428,7 +428,7 @@ test.describe(
 			});
 			recordCreatedShelter(shelterCode, LEDGER_SUITE);
 			await provisionAccounts(shelterCode);
-			// SA, nine positions, the SC alias (warehouse_staff) and a no-position account.
+			// SA, ten positions, the SC alias (warehouse_staff) and a no-position account.
 			expect(accounts).toHaveLength(DAILY_SOP_ROLES.length + 3);
 		});
 

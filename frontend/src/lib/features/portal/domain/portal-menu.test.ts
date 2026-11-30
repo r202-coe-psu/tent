@@ -392,9 +392,12 @@ describe('daily assessment department (#845)', () => {
 		expect(department.items[0].href).toBe('/back-office/dailysop');
 	});
 
-	it('shows for every authenticated user with a role, including single-role staff', () => {
+	it('shows only for users who can assess a role in the selected shelter', () => {
 		expect(daily([])).toBeUndefined();
-		expect(daily(['foo'])).toBeDefined();
+		expect(daily(['foo'])).toBeUndefined();
+		for (const capability of ['donation_staff', 'kiosk_staff', 'pr_staff'])
+			expect(daily(staff(capability))).toBeUndefined();
+		expect(daily(['SH002:distribution_staff'])).toBeUndefined();
 		expect(daily(staff('distribution_staff'))).toBeDefined();
 		expect(daily(staff('kitchen_staff'))).toBeDefined();
 		expect(daily(SA)).toBeDefined();
@@ -414,7 +417,7 @@ describe('daily assessment department (#845)', () => {
 			filterPortalMenu({ roles, shelterCode: 'SH001', features: ON }).at(-1)?.id;
 		expect(last(SA)).toBe('dailysop');
 		expect(last(staff('shelter_manager'))).toBe('dailysop');
-		expect(last(staff('pr_staff'))).toBe('dailysop');
+		expect(last(staff('pr_staff'))).not.toBe('dailysop');
 	});
 });
 

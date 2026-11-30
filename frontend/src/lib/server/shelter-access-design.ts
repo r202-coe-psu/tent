@@ -9,8 +9,7 @@ import { SOP_RATIO_KEYS, SOP_RATIO_KIND } from '$lib/features/sop-ratios/server'
 import {
 	DAILY_SOP_ROLE_METRIC_CONTRACTS,
 	DAILY_SOP_ROLES,
-	DAILY_SOP_ROLE_QUESTION_VERSION,
-	DAILY_SOP_ROLE_QUESTIONS
+	questionsForRole
 } from '$lib/features/daily-sop/server';
 import { consentVduClause } from '$lib/features/consent/server';
 
@@ -164,22 +163,32 @@ export const DONATION_PHOTO_ORPHAN_MANGO_INDEX = {
 	type: 'json' as const
 };
 
-const DAILY_SOP_ROLE_VDU_CONTRACT = JSON.stringify({
-	version: DAILY_SOP_ROLE_QUESTION_VERSION,
-	roles: DAILY_SOP_ROLES.map((role) => ({
-		code: role.code,
-		key: role.key,
-		label: role.label,
-		capabilities: [...role.capabilities],
-		questions: DAILY_SOP_ROLE_QUESTIONS.filter((question) => question.role === role.code).map(
-			(question) => ({
-				id: question.id,
-				text: question.text,
-				metric: DAILY_SOP_ROLE_METRIC_CONTRACTS[question.id] ?? null
-			})
-		)
-	}))
-});
+const DAILY_SOP_ROLE_VDU_CONTRACT = JSON.stringify(
+	Object.fromEntries(
+		(['daily-sop-role-v1', 'daily-sop-role-v2'] as const).map((version) => [
+			version,
+			{
+				version,
+				roles: DAILY_SOP_ROLES.filter(
+					(role) => version !== 'daily-sop-role-v1' || role.code !== 'DST'
+				).map((role) => ({
+					code: role.code,
+					key: role.key,
+					label:
+						version === 'daily-sop-role-v1' && role.code === 'SC'
+							? 'คลัง พัสดุ และการแจกจ่าย'
+							: role.label,
+					capabilities: [...role.capabilities],
+					questions: questionsForRole(role.code, version).map((question) => ({
+						id: question.id,
+						text: question.text,
+						metric: DAILY_SOP_ROLE_METRIC_CONTRACTS[question.id] ?? null
+					}))
+				}))
+			}
+		])
+	)
+);
 
 /**
  * Mango indexes for kiosk pre-registration lookup and report-in (FR-KPC-62..65), and for the
@@ -1196,7 +1205,11 @@ ${consentVduClause()}
   // Each role assessment is checked against the embedded CR v1 contract. Keep
   // this self-contained: CouchDB must not need external configuration at write time.
   if (newDoc.type === 'daily_sop_role_assessment') {
-    var contract = ${dailySopRoleContract};
+    var version = typeof newDoc.question_set_version === 'undefined' ? 'daily-sop-role-v1' : newDoc.question_set_version;
+    if (version !== 'daily-sop-role-v1' && version !== 'daily-sop-role-v2') {
+      throw { forbidden: 'Daily SOP question set is invalid' };
+    }
+    var contract = ${dailySopRoleContract}[version];
     var roles = contract.roles;
     var role = null;
     for (var roleIndex = 0; roleIndex < roles.length; roleIndex++) {
@@ -1275,7 +1288,7 @@ ${consentVduClause()}
           (typeof control.checked_by_name !== 'undefined' && !nonEmpty(control.checked_by_name))) return false;
       if (control.status === 'Pending' && !control.notes.trim()) return false;
       if (question.metric === null) {
-        return control.question === question.text && control.metric_spec === null &&
+        return (control.question === question.text || (contract.version === 'daily-sop-role-v1' && question.id === 'D-SC-09' && control.question === question.text.replace('ครอบครัว', 'ครัวเรือน'))) && control.metric_spec === null &&
           exactKeys(control.measured_values, []);
       }
       var definition = question.metric;
