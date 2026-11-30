@@ -528,7 +528,7 @@ test.describe('Tab 2 — ready-meal handover (plan §4.4)', { tag: DESK_TAGS }, 
 
 		// CR-241 R5: "ทุกวัน" brings the older open ticket back.
 		await page.locator('#food-day').click();
-		await page.getByRole('dialog').getByRole('button', { name: 'ทุกวัน' }).click();
+		await page.getByRole('button', { name: 'ทุกวัน', exact: true }).click();
 		await expect(page.locator('#food-day')).toHaveText('ทุกวัน');
 		await page.locator('#food-ticket').click();
 		await expect(options.getByRole('button', { name: new RegExp(older.ticketNo) })).toBeVisible();

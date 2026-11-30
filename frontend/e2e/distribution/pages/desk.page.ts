@@ -46,6 +46,13 @@ export function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** The selected-recipient card shows the name, not the id (the id was dropped from the UI). */
+export function recipientNamePattern(
+	recipient: Pick<SeededRecipient, 'firstName' | 'lastName'>
+): RegExp {
+	return new RegExp(`${escapeRegExp(recipient.firstName)}.*${escapeRegExp(recipient.lastName)}`);
+}
+
 export class DeskPage {
 	constructor(readonly page: Page) {}
 
@@ -171,7 +178,7 @@ export class DeskPage {
 
 	selectedRecipientCard(recipient: SeededRecipient): Locator {
 		return this.page
-			.getByText(recipient.recipientId, { exact: true })
+			.getByText(recipientNamePattern(recipient))
 			.locator('xpath=ancestor::div[contains(@class, "rounded-lg")][1]');
 	}
 

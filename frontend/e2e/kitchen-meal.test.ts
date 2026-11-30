@@ -259,7 +259,8 @@ async function findSessionCard(page: Page) {
 }
 
 async function findTicketRow(page: Page, text: string | RegExp) {
-	await expect(page.getByRole('heading', { name: /เบิกวัตถุดิบครัว/ })).toBeVisible({
+	// The top bar repeats the page title, so take the page's own heading (the last one).
+	await expect(page.getByRole('heading', { name: /เบิกวัตถุดิบครัว/ }).last()).toBeVisible({
 		timeout: 15_000
 	});
 	const row = page.getByRole('row').filter({ hasText: text });

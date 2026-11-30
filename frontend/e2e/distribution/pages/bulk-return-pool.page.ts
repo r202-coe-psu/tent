@@ -13,7 +13,7 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { SeededItem, SeededRecipient } from '../distribution';
-import { DeskPage, escapeRegExp } from './desk.page';
+import { DeskPage, escapeRegExp, recipientNamePattern } from './desk.page';
 
 export const POOL_COPY = {
 	boardHeading: 'กองรับคืน',
@@ -323,7 +323,7 @@ export class BulkReturnPoolBoard {
 		const last = escapeRegExp(recipient.lastName);
 		await dialog.locator('#recipient-search-input').fill(recipient.firstName);
 		await dialog.getByRole('button', { name: new RegExp(`${first}.*${last}`) }).click();
-		await expect(dialog.getByText(recipient.recipientId, { exact: true })).toBeVisible();
+		await expect(dialog.getByText(recipientNamePattern(recipient)).first()).toBeVisible();
 	}
 
 	async fillAddDialog(dialog: Locator, options: AddEntriesOptions): Promise<void> {
