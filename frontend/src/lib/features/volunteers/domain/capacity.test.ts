@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	jobShiftAttention,
+	orderShiftsForDisplay,
 	shiftFillRate,
 	bucketFillRate,
 	overallBookingRate,
@@ -363,5 +364,31 @@ describe('jobShiftAttention by today (#1520)', () => {
 			'2026-11-30'
 		);
 		expect(rows[0].timing).toBe('today');
+	});
+});
+
+describe('orderShiftsForDisplay (#1520)', () => {
+	const s = (id: string, date: string, start = '08:00', end_date?: string) => ({
+		id,
+		date,
+		end_date: end_date ?? date,
+		start_time: start
+	});
+
+	it('keeps today and upcoming first in date order, and puts the past at the back newest first', () => {
+		const rows = [
+			s('past-old', '2026-11-20'),
+			s('next', '2026-12-03'),
+			s('today', '2026-12-01', '18:00'),
+			s('past-new', '2026-11-30'),
+			s('night', '2026-11-30', '22:00', '2026-12-01')
+		];
+		expect(orderShiftsForDisplay(rows, '2026-12-01').map((r) => r.id)).toEqual([
+			'night',
+			'today',
+			'next',
+			'past-new',
+			'past-old'
+		]);
 	});
 });

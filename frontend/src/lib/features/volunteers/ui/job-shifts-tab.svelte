@@ -32,7 +32,8 @@
 	import JobShiftCard from './job-shift-card.svelte';
 	import JobShiftEditDialog from './job-shift-edit-dialog.svelte';
 	import JobShiftRosterDialog from './job-shift-roster-dialog.svelte';
-	import { jobShiftQuotaSplits } from '../domain/capacity';
+	import { jobShiftQuotaSplits, orderShiftsForDisplay } from '../domain/capacity';
+	import { createMinuteClock } from './minute-clock.svelte';
 	import { shiftRoster, type ShiftRosterEntry } from '../domain/shift-roster';
 	import { totalShiftQuota, type Job, type JobShift } from '../domain/job.schema';
 	import { firstShiftCardError, shiftCardErrors } from '../domain/shift-draft';
@@ -42,7 +43,8 @@
 		useJobShiftAssignments,
 		useUnassignVolunteer,
 		useUpdateJob,
-		useVolunteersByIds
+		useVolunteersByIds,
+		todayDateString
 	} from '../application/queries';
 
 	let { job }: { job: Job } = $props();
@@ -73,12 +75,19 @@
 	 * so it has to be handed the chronological order, or a shift added later for
 	 * an earlier date would be shown as unfilled while a later one holds seats.
 	 */
-	const orderedShifts = $derived(
+	const chronologicalShifts = $derived(
 		[...job.shifts].sort((a, b) =>
 			`${a.date}T${a.start_time}`.localeCompare(`${b.date}T${b.start_time}`)
 		)
 	);
-	const splits = $derived(jobShiftQuotaSplits({ ...job, shifts: orderedShifts }));
+	const splitById = $derived.by(() => {
+		const splits = jobShiftQuotaSplits({ ...job, shifts: chronologicalShifts });
+		return new Map(chronologicalShifts.map((s, i) => [s.id, splits[i]]));
+	});
+	// Shown with today's and upcoming shifts first and the past ones at the back (#1520); the seat
+	// split above still runs in date order.
+	const { now } = createMinuteClock();
+	const orderedShifts = $derived(orderShiftsForDisplay(chronologicalShifts, todayDateString(now)));
 
 	// A job can carry up to 180 shifts; one page keeps the grid readable. 12 fills 2, 3 and 4 columns.
 	// The page is cut from the job's own `shifts[]` (it lives in the job document, so there is
@@ -101,9 +110,9 @@
 	const volunteersQuery = useVolunteersByIds(() => pageAssignments.map((a) => a.volunteer_id));
 	const volunteersById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 	const rows = $derived(
-		pagedShifts.map((shift, i) => ({
+		pagedShifts.map((shift) => ({
 			shift,
-			split: splits[pageStart + i],
+			split: splitById.get(shift.id)!,
 			roster: shiftRoster(shift, job._id, pageAssignments, volunteersById)
 		}))
 	);

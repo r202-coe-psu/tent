@@ -46,7 +46,7 @@
 				บัญชีถูกปิดใช้งาน
 			</Badge>
 		{:else if status.kind === 'lapsed'}
-			<Badge variant="outline" class="{wrap} border-amber-300 bg-amber-50 text-amber-800">
+			<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
 				<KeyRound class="h-3 w-3 shrink-0" />
 				สิทธิ์สิ้นสุดแล้ว
 			</Badge>
@@ -85,7 +85,7 @@
 			บัญชีถูกปิดใช้งาน
 		</Badge>
 	{:else if status.kind === 'lapsed'}
-		<Badge variant="outline" class="{wrap} border-amber-300 bg-amber-50 text-amber-800">
+		<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
 			<KeyRound class="h-3 w-3 shrink-0" />
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
@@ -93,7 +93,7 @@
 			<!-- Two deliberate lines (role, then how · when) rather than wrapping mid-phrase. -->
 			<Badge
 				variant="outline"
-				class="{wrap} flex-col items-start gap-0 border-amber-200 bg-background text-amber-900"
+				class="{wrap} flex-col items-start gap-0 border-red-200 bg-background text-red-800"
 			>
 				{#if ended.role}
 					<span>{ended.role}</span>

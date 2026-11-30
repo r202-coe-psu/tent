@@ -292,3 +292,20 @@ export function jobShiftAttention(
 		totalConfirmed: rows.reduce((sum, r) => sum + Math.max(r.confirmed, 0), 0)
 	};
 }
+
+/**
+ * The shifts tab's order (#1520): today's and the ones still to come first, earliest first, then
+ * the past ones at the back, newest first. `today` is `YYYY-MM-DD` in Bangkok.
+ */
+export function orderShiftsForDisplay<
+	T extends { date: string; end_date?: string; start_time: string }
+>(shifts: readonly T[], today: string): T[] {
+	const key = (s: T) => `${s.date}T${s.start_time}`;
+	const past = (s: T) => shiftTiming(s.date, s.end_date, today) === 'past';
+	return [...shifts].sort((a, b) => {
+		const pa = past(a);
+		const pb = past(b);
+		if (pa !== pb) return pa ? 1 : -1;
+		return pa ? key(b).localeCompare(key(a)) : key(a).localeCompare(key(b));
+	});
+}
