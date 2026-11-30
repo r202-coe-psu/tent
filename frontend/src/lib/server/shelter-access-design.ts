@@ -282,12 +282,6 @@ export const VOLUNTEER_MANGO_INDEXES = [
 		ddoc: 'volunteer-type-job',
 		name: 'volunteer-type-job',
 		type: 'json' as const
-	},
-	{
-		index: { fields: ['type', 'job_id', 'status'] },
-		ddoc: 'volunteer-application-type-job-status',
-		name: 'volunteer-application-type-job-status',
-		type: 'json' as const
 	}
 ];
 
@@ -309,12 +303,7 @@ export const VOLUNTEER_MANGO_WARMUP_SELECTORS: Readonly<Record<string, Record<st
 		shift: '__warmup__'
 	},
 	'volunteer-type-volunteer': { type: 'shift_assignment', volunteer_id: '__warmup__' },
-	'volunteer-type-job': { type: 'shift_assignment', job_id: '__warmup__' },
-	'volunteer-application-type-job-status': {
-		type: 'job_application',
-		job_id: '__warmup__',
-		status: '__warmup__'
-	}
+	'volunteer-type-job': { type: 'shift_assignment', job_id: '__warmup__' }
 };
 
 /** Mango index definitions required by stock_transfer list/find (CR-059). */

@@ -270,22 +270,8 @@ export type JobApplicationFilter = {
 	volunteerId?: string;
 };
 
-/** One page of a job's applications read with `_find` (bookmark paging, never `skip`). */
-export type JobApplicationPageQuery = {
-	jobId: string;
-	/** Omit for every status. */
-	statuses?: readonly JobApplicationStatus[];
-	/** The applicant board's shift/date choice; matched on the application's chosen shift. */
-	shift?: { id: string | null; date: string } | null;
-	bookmark?: string | null;
-	limit: number;
-};
-export type JobApplicationPage = { items: JobApplication[]; bookmark: string | null };
-
 export interface JobApplicationRepository {
 	list(filter?: JobApplicationFilter): Promise<JobApplication[]>;
-	/** A page of one job's applications, filtered by status and shift in the DB selector. */
-	pageForJob(query: JobApplicationPageQuery): Promise<JobApplicationPage>;
 	/**
 	 * Slim projection of every application of one job (just the fields `applicantSummary` reads),
 	 * for the tiles and staff rows. Not for display: the documents are partial.

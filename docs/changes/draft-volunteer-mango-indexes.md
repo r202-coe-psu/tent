@@ -2,7 +2,7 @@
 id: draft # draft (ตอน proposed) -> เปลี่ยนเป็น CR-NNN เมื่อเจ้าของโครงการ approve
 title: Mango index ของงานอาสา (shift_assignment, job_application) สำหรับการอ่านแบบกรองจาก DB
 status: proposed
-updated: 2026-11-29
+updated: 2026-11-30
 date: 2026-11-24
 requested_by: "@mhapong (#1534, #1605, PR #1520)"
 decided_by: kong (รอ approve)
@@ -24,7 +24,7 @@ affects:
 
 > **สรุป (TL;DR):**
 >
-> - **เปลี่ยนอะไร:** เพิ่ม Mango index 6 ตัว (`volunteer-*`) ใน DB `shelter_*` สำหรับ `shift_assignment` และ `job_application`
+> - **เปลี่ยนอะไร:** เพิ่ม Mango index 5 ตัว (`volunteer-*`) ใน DB `shelter_*` สำหรับ `shift_assignment` และ `job_application`
 > - **ทำไม:** หน้าจิตอาสาหลังบ้านเปลี่ยนจากโหลดเอกสารทั้งชนิดมากรองใน browser เป็น `_find` ที่กรองใน CouchDB (#1605) และจะแบ่งหน้าจาก DB (#1534) `_find` ที่ไม่มี index รองรับจะอ่านเอกสารทั้ง DB
 > - **dev ต้องทำ:** ประกาศ index ใน `shelter-access-design.ts` ให้ทุกเส้นทาง deploy (`provisioner.ts`, `redeploy-access.ts`, seed) สร้าง, warm-up ใน `redeploy-access.ts`, รันบน staging/production **ก่อน** โค้ดที่ใช้ index ขึ้น
 > - **กระทบ schema/scope:** แก้รายการ index ใน `docs/data/schema.md` §2.9, §2.18, §7 เท่านั้น ไม่มี field ใหม่ ไม่ bump `schema_v`
@@ -35,7 +35,7 @@ affects:
 
 | ID    | ข้อกำหนด                                                                                                                                                                                                                                                                                                                            |
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| FR-1  | DB `shelter_*` ทุกใบต้องมี index ทั้ง 6 ตัวในตาราง Change (ศูนย์ External ได้จาก `redeploy-access.ts` ตาม FR-2)                                                                                                                                                                                                                     |
+| FR-1  | DB `shelter_*` ทุกใบต้องมี index ทั้ง 5 ตัวในตาราง Change (ศูนย์ External ได้จาก `redeploy-access.ts` ตาม FR-2)                                                                                                                                                                                                                     |
 | FR-2  | ศูนย์ที่สร้างใหม่ต้องได้ index ครบตั้งแต่ provisioning (`provisioner.ts` เรียก `deployVolunteerMangoIndexes` ใน `shelters.admin.ts`) และ seed (`registry-shelters.ts`) ยกเว้นศูนย์ External ที่ `provisioner.ts` สร้างเป็น DB เปล่าตาม CR-252 FR-11 ไม่มี index ตอนสร้าง `redeploy-access.ts` จะสร้างให้ภายหลังเหมือน index ชุดอื่น |
 | FR-3  | ศูนย์ที่มีอยู่แล้วต้องได้ index ครบเมื่อรัน `redeploy-access.ts` การรันซ้ำต้องไม่ error (`POST /_index` ตอบ `exists`)                                                                                                                                                                                                               |
 | FR-4  | ทุก index ต้องมี warm-up selector ใน `VOLUNTEER_MANGO_WARMUP_SELECTORS` และ `redeploy-access.ts` ต้อง warm-up ครบทุกตัวหลังสร้าง (ลูป `warmUpVolunteerMangoIndexes` แบบเดียวกับ `warmUpKioskLookupMangoIndexes` ของ CR-229)                                                                                                         |
@@ -60,14 +60,13 @@ index ของ CouchDB ใช้ได้ก็ต่อเมื่อ selecto
 
 เพิ่ม index ใน DB `shelter_*` (ชนิด `json`, `ddoc` = `name`):
 
-| ชื่อ                                    | fields                     | ใช้กับ                                                                                             |
-| --------------------------------------- | -------------------------- | -------------------------------------------------------------------------------------------------- |
-| `volunteer-type-date`                   | `type`, `date`             | ตัวเลขบนหัว hub และตารางกะรายวัน: `list({ date })`                                                 |
-| `volunteer-assignment-type-date-status` | `type`, `date`, `status`   | ตารางกะ: กรองวันที่ + สถานะ, นับต่อสถานะ (tile)                                                    |
-| `volunteer-assignment-type-date-shift`  | `type`, `date`, `shift`    | ตารางกะ: กรองวันที่ + ช่วงกะ                                                                       |
-| `volunteer-type-volunteer`              | `type`, `volunteer_id`     | เช็คเอาต์ (หากะอื่นที่คนเดียวกันยังเช็คอินอยู่), กะและใบสมัครของอาสาหนึ่งคน (ใช้ร่วมสองชนิดเอกสาร) |
-| `volunteer-type-job`                    | `type`, `job_id`           | assignment และใบสมัครทั้งหมดของงานหนึ่ง (ใช้ร่วมสองชนิดเอกสาร)                                     |
-| `volunteer-application-type-job-status` | `type`, `job_id`, `status` | แท็บผู้สมัคร: กรองตามสถานะ, นับต่อสถานะ                                                            |
+| ชื่อ                                    | fields                   | ใช้กับ                                                                                             |
+| --------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `volunteer-type-date`                   | `type`, `date`           | ตัวเลขบนหัว hub และตารางกะรายวัน: `list({ date })`                                                 |
+| `volunteer-assignment-type-date-status` | `type`, `date`, `status` | ตารางกะ: กรองวันที่ + สถานะ, นับต่อสถานะ (tile)                                                    |
+| `volunteer-assignment-type-date-shift`  | `type`, `date`, `shift`  | ตารางกะ: กรองวันที่ + ช่วงกะ                                                                       |
+| `volunteer-type-volunteer`              | `type`, `volunteer_id`   | เช็คเอาต์ (หากะอื่นที่คนเดียวกันยังเช็คอินอยู่), กะและใบสมัครของอาสาหนึ่งคน (ใช้ร่วมสองชนิดเอกสาร) |
+| `volunteer-type-job`                    | `type`, `job_id`         | assignment และใบสมัครทั้งหมดของงานหนึ่ง (ใช้ร่วมสองชนิดเอกสาร)                                     |
 
 ไม่เพิ่ม `(type, status)`: index `referral-type-status-idx` (ชุด `REFERRAL_MANGO_INDEXES`) มี fields นี้อยู่แล้วในทุก DB `shelter_*`
 query ที่กรองสถานะอย่างเดียว (ปิดกะอัตโนมัติ `{type: 'shift_assignment', status: 'checked_in'}`, #1604) ใช้ตัวนั้น
@@ -81,21 +80,20 @@ query ที่กรองสถานะอย่างเดียว (ปิ
 
 ### Query ที่ต้องใช้ index (ตรวจด้วย `_explain` บน CouchDB ในเครื่อง 2026-11-29)
 
-| selector                                                                | index ที่ CouchDB เลือก                                                                           |
-| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `{type: 'shift_assignment', date}`                                      | `volunteer-type-date`                                                                             |
-| `{type: 'shift_assignment', date, status}`                              | `volunteer-assignment-type-date-status`                                                           |
-| `{type: 'shift_assignment', status: 'checked_in'}`                      | `referral-type-status-idx`                                                                        |
-| `{type: 'shift_assignment', volunteer_id, status}`                      | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
-| `{type: 'shift_assignment', job_id, shift_id: {$in}}`                   | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', job_id, status}`                             | `volunteer-application-type-job-status`                                                           |
-| `{type: 'job_application', job_id, status: {$in}}`                      | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', volunteer_id}`                               | `volunteer-type-volunteer`                                                                        |
-| `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย)                 | `volunteer-type-date`                                                                             |
-| `{type: 'shift_assignment', job_id: {$in}}` (กระดานงาน, ตัวเลือกกะ)     | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', job_id: {$in}}` (กระดานงาน)                  | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', status: 'pending_review'}` (ตัวเลขบนหัว hub) | `referral-type-status-idx`                                                                        |
-| `{type: 'volunteer', status: 'active'}` + `fields` (ตัวเลขบนหัว hub)    | `referral-type-status-idx`                                                                        |
+| selector                                                                       | index ที่ CouchDB เลือก                                                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `{type: 'shift_assignment', date}`                                             | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', date, status}`                                     | `volunteer-assignment-type-date-status`                                                           |
+| `{type: 'shift_assignment', status: 'checked_in'}`                             | `referral-type-status-idx`                                                                        |
+| `{type: 'shift_assignment', volunteer_id, status}`                             | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
+| `{type: 'shift_assignment', job_id, shift_id: {$in}}`                          | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id}` + `fields` (แท็บผู้สมัคร: ข้อมูลย่อของงาน) | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', volunteer_id}`                                      | `volunteer-type-volunteer`                                                                        |
+| `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย)                        | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', job_id: {$in}}` (กระดานงาน, ตัวเลือกกะ)            | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id: {$in}}` (กระดานงาน)                         | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', status: 'pending_review'}` (ตัวเลขบนหัว hub)        | `referral-type-status-idx`                                                                        |
+| `{type: 'volunteer', status: 'active'}` + `fields` (ตัวเลขบนหัว hub)           | `referral-type-status-idx`                                                                        |
 
 โค้ดไม่ใช้ `use_index` / `allow_fallback: false` (ต่างจากหน้า "รับแล้ว" #821) เพราะ selector ของ `list()` ประกอบตามตัวกรอง
 ที่ส่งมาหลายแบบ การบังคับ index ตัวเดียวจะทำให้บางแบบตอบ 400 ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ
@@ -105,16 +103,16 @@ query ที่กรองสถานะอย่างเดียว (ปิ
 
 - `_explain` ของทุก selector ในตาราง "Query ที่ต้องใช้ index" ชี้ index ตามตาราง (ไม่ใช่ `_all_docs`) และ `_find` ไม่มี `warning`
 - `shelter-access-design.test.ts` ผ่าน: ทุก index ขึ้นต้น `volunteer-`, `ddoc` = `name`, warm-up selector ครบทุก index และ fields ตรงกับ index
-- `shelters.admin.test.ts` ผ่าน: `deployVolunteerMangoIndexes` POST ครบ 6 ตัว และ error ระบุชื่อ index
+- `shelters.admin.test.ts` ผ่าน: `deployVolunteerMangoIndexes` POST ครบ 5 ตัว และ error ระบุชื่อ index
 - `provisioner.test.ts` ผ่าน: ศูนย์ปกติมีขั้น `volunteer-mango`, ศูนย์ External ไม่มีขั้น `*-mango`
-- รัน `redeploy-access.ts --write --confirm` ซ้ำบนศูนย์เดิมแล้ว exit 0 และรายงาน `0 created, 6 existing`
+- รัน `redeploy-access.ts --write --confirm` ซ้ำบนศูนย์เดิมแล้ว exit 0 และรายงาน `0 created, 5 existing`
 
 ## Impact
 
 - **Doc:** `docs/data/schema.md` §2.9, §2.18 (บรรทัด `**Index:**`) และ §7 แถว `shelter_*`
 - **Code:** `shelter-access-design.ts`, `shelters.admin.ts`, `provisioner.ts`, `redeploy-access.ts`, `seed/registry-shelters.ts`
 - **Test:** `shelter-access-design.test.ts`, `shelters.admin.test.ts`, `provisioner.test.ts`
-- **Runtime:** ศูนย์ละ 6 index เพิ่ม ใช้ดิสก์และเวลาเขียนเพิ่มเล็กน้อย การสร้างครั้งแรกบน DB ใหญ่ใช้เวลา (warm-up ทำให้เสร็จก่อนผู้ใช้เข้ามา)
+- **Runtime:** ศูนย์ละ 5 index เพิ่ม ใช้ดิสก์และเวลาเขียนเพิ่มเล็กน้อย การสร้างครั้งแรกบน DB ใหญ่ใช้เวลา (warm-up ทำให้เสร็จก่อนผู้ใช้เข้ามา)
 - **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, สิทธิ์, UI
 
 ## Migration
@@ -135,3 +133,4 @@ query ที่กรองสถานะอย่างเดียว (ปิ
 - 2026-11-29 — แก้ตาม review: ระบุ `provisioner.ts` เป็นจุดสร้างศูนย์ใหม่ (และเรื่องศูนย์ External), รวม index `(type, job_id)` ที่ซ้ำกันเป็น `volunteer-type-job`
 - 2026-11-29 — แก้ตาม review รอบ 2 (@fishcanwalk, PR #1556) และรวม CR นี้เข้า PR #1520 พร้อมโค้ด: เพิ่ม `(type, date)` และ `(type, volunteer_id)` ตาม query จริงของ #1605, ไม่เพิ่ม `(type, status)` เพราะซ้ำกับ `referral-type-status-idx`, Acceptance ตรวจด้วย `_explain`, ไม่ใช้ `allow_fallback: false`, Migration บอกลำดับ deploy (index ก่อนโค้ด, central ก่อน edge), แก้ตัวอย่าง ddoc เป็น `donation-received-phone`, FR-4a อ้าง `provisioner.ts`
 - 2026-11-29 — #1605 ส่วนที่เหลือ: กระดานงาน ตัวเลือกกะ หน้ามอบหมาย และตัวเลขบนหัว hub อ่านด้วย `$in` หรือสถานะ เพิ่มแถวในตาราง query (ใช้ index ชุดนี้และ `referral-type-status-idx` ไม่เพิ่ม index)
+- 2026-11-30 — ตัด `volunteer-application-type-job-status` `(type, job_id, status)` เหลือ 5 index: แท็บผู้สมัครเปลี่ยนไปกรองและแบ่งหน้าจากข้อมูลย่อของงาน (`{type, job_id}` → `volunteer-type-job`) ไม่มี query ใดกรอง `job_id` + `status` แล้ว (FR-8) และลบ `pageForJob` ที่ไม่มีผู้เรียก ถ้าต้องกลับไปแบ่งหน้าใน DB ให้เพิ่มคืนผ่าน CR

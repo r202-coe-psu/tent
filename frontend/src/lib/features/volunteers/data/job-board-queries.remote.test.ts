@@ -118,75 +118,20 @@ describe('assignment reads by job (DB _find)', () => {
 	});
 });
 
-describe('JobApplicationRemoteRepository.pageForJob (DB _find)', () => {
+describe('JobApplicationRemoteRepository.getMany (#1520)', () => {
 	beforeEach(() => {
 		memoryRepo = createInMemoryRepository();
 	});
 
-	async function seed() {
-		const docs = [
-			application(1, { status: 'pending_review' }),
-			application(2, { status: 'pending_review', shift_id: 's2' }),
-			application(3, { status: 'confirmed' }),
-			application(4, { status: 'rejected' }),
-			application(5, { status: 'pending_review', job_id: 'job:B' })
-		];
-		docs[1].selected_shift.shift_id = 's2';
-		for (const doc of docs) await memoryRepo.put(doc);
-		return createJobApplicationRepositoryForTest('shelter_sh001');
-	}
-
-	it('filters by job and status in the selector', async () => {
-		const repo = await seed();
-
-		const pending = await repo.pageForJob({ jobId: JOB, statuses: ['pending_review'], limit: 10 });
-		const declined = await repo.pageForJob({
-			jobId: JOB,
-			statuses: ['rejected', 'cancelled'],
-			limit: 10
-		});
-
-		expect(pending.items.map((a) => a._id)).toEqual(['job_application:001', 'job_application:002']);
-		expect(declined.items.map((a) => a._id)).toEqual(['job_application:004']);
-	});
-
-	it('filters by shift id, or by date when no shift id is given', async () => {
-		const repo = await seed();
-
-		const byShift = await repo.pageForJob({
-			jobId: JOB,
-			shift: { id: 's2', date: '2026-08-10' },
-			limit: 10
-		});
-		const byDate = await repo.pageForJob({
-			jobId: JOB,
-			shift: { id: null, date: '2026-08-10' },
-			limit: 10
-		});
-		const otherDate = await repo.pageForJob({
-			jobId: JOB,
-			shift: { id: null, date: '2026-08-11' },
-			limit: 10
-		});
-
-		expect(byShift.items.map((a) => a._id)).toEqual(['job_application:002']);
-		expect(byDate.items).toHaveLength(4);
-		expect(otherDate.items).toEqual([]);
-	});
-
-	it('continues with the bookmark of the previous page', async () => {
-		const repo = await seed();
-
-		const first = await repo.pageForJob({ jobId: JOB, limit: 3 });
-		const second = await repo.pageForJob({ jobId: JOB, limit: 3, bookmark: first.bookmark });
-
-		expect(first.items).toHaveLength(3);
-		expect(second.items.map((a) => a._id)).toEqual(['job_application:004']);
-	});
-
-	it('summaryForJob covers every application of the job', async () => {
-		const repo = await seed();
-
-		expect(await repo.summaryForJob(JOB)).toHaveLength(4);
+	it('reads only the asked applications, by id, and nothing for an empty list', async () => {
+		await memoryRepo.bulkDocs([application(1), application(2), application(3)]);
+		const repo = createJobApplicationRepositoryForTest('shelter_sh001');
+		const rows = await repo.getMany([
+			'job_application:001',
+			'job_application:003',
+			'job_application:404'
+		]);
+		expect(rows.map((a) => a._id).sort()).toEqual(['job_application:001', 'job_application:003']);
+		expect(await repo.getMany([])).toEqual([]);
 	});
 });

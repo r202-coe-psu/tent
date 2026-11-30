@@ -18,12 +18,7 @@ import { shiftKindFor } from '../domain/assign-roster';
 import { jobRepository } from './job.remote';
 import { shiftAssignmentRepository } from './shift-assignment.remote';
 import type { ShiftAssignment, ShiftAssignmentInput } from '../domain/shift-assignment.schema';
-import type {
-	JobApplicationFilter,
-	JobApplicationPage,
-	JobApplicationPageQuery,
-	JobApplicationRepository
-} from './volunteer.repository';
+import type { JobApplicationFilter, JobApplicationRepository } from './volunteer.repository';
 
 /**
  * Remote CouchDB repository for the volunteers feature (`job_application` doc
@@ -142,23 +137,6 @@ export class JobApplicationRemoteRepository implements JobApplicationRepository 
 		return findAllDocs(this.repo, { type: 'job_application', ...selector }, (d) =>
 			isJobApplication(d) ? d : null
 		);
-	}
-
-	async pageForJob(query: JobApplicationPageQuery): Promise<JobApplicationPage> {
-		const selector: Record<string, unknown> = { type: 'job_application', job_id: query.jobId };
-		if (query.statuses && query.statuses.length > 0) selector.status = { $in: [...query.statuses] };
-		const shift = query.shift;
-		if (shift?.id) {
-			selector.$or = [{ shift_id: shift.id }, { 'selected_shift.shift_id': shift.id }];
-		} else if (shift) {
-			selector['selected_shift.date'] = shift.date;
-		}
-		const page = await this.repo.findPage<unknown>({
-			selector,
-			limit: query.limit,
-			...(query.bookmark ? { bookmark: query.bookmark } : {})
-		});
-		return { items: page.docs.filter(isJobApplication), bookmark: page.bookmark };
 	}
 
 	async summaryForJob(jobId: string): Promise<JobApplication[]> {

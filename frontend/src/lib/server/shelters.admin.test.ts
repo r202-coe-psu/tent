@@ -201,7 +201,7 @@ describe('deployVolunteerMangoIndexes', () => {
 				index: { fields: ['type', 'date'] }
 			})
 		);
-		expect(adminRawMock).toHaveBeenCalledTimes(6);
+		expect(adminRawMock).toHaveBeenCalledTimes(5);
 	});
 
 	it('fails, naming the index, when CouchDB refuses it', async () => {

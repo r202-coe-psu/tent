@@ -58,7 +58,6 @@ import {
 } from './volunteer-access';
 import type {
 	JobApplicationFilter,
-	JobApplicationPageQuery,
 	JobFilter,
 	ShiftAssignmentFilter,
 	VolunteerFilter,
@@ -106,7 +105,6 @@ export const volunteerKeys = {
 	applicantBoardAll: () => [...volunteerKeys.all, 'applicantBoard', getShelterCode()] as const,
 	applicantSummary: (jobId: string) =>
 		[...volunteerKeys.applicantBoardAll(), 'summary', jobId] as const,
-	applicantPage: (q: object) => [...volunteerKeys.applicantBoardAll(), 'page', q] as const,
 	staffPage: (ids: readonly string[]) =>
 		[...volunteerKeys.applicantBoardAll(), 'staff', ids] as const,
 	pageAssignments: (jobId: string, volunteerIds: readonly string[]) =>
@@ -321,17 +319,6 @@ export const useApplicantSummary = (jobId: () => string) =>
 			return applicantSummary({ jobId: jobId(), applications, assignments });
 		},
 		enabled: !!jobId()
-	}));
-
-/** One DB page of a job's applications (status + shift in the selector, bookmark paging). */
-export const useJobApplicationPage = (
-	query: () => JobApplicationPageQuery,
-	enabled: () => boolean
-) =>
-	createQuery(() => ({
-		queryKey: volunteerKeys.applicantPage(query()),
-		queryFn: () => jobApplicationRepository().pageForJob(query()),
-		enabled: enabled()
 	}));
 
 /** Full documents of one page of pending applications (the people on it, #1520). */
