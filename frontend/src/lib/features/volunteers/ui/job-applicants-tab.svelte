@@ -36,9 +36,11 @@
 	import { applicationEntry, historyBreakdown, staffEntry } from '../domain/applicant-board';
 	import { groupApplicationsByApplicant, pendingPersonPage } from '../domain/applicant-queue';
 	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import { volunteerSearchFields } from '../domain/volunteer-search';
 	import {
 		EMPTY_APPLICANT_FILTERS,
 		filterApplicantBoard,
+		filterJobApplicants,
 		hasActiveApplicantFilters,
 		type ApplicantAttendanceFilter,
 		type ApplicantStatusFilter
@@ -48,12 +50,12 @@
 	import {
 		todayDateString,
 		useApplicantSummary,
-		useJobApplicationPage,
 		useShelterVolunteerAccounts,
 		useSkillOptions,
 		useApplicationsByIds,
 		useStaffAssignmentPage,
 		useVolunteerPageAssignments,
+		useVolunteerSearchFields,
 		useVolunteersByIds
 	} from '../application/queries';
 	import { sortStaffAssignments } from '../domain/attendance-order';
@@ -142,7 +144,8 @@
 	const PAGE_SIZE = 10;
 	type Section = 'pending' | 'reviewed' | 'staff';
 	let pagers = $state<Record<string, { marks: (string | null)[]; index: number }>>({});
-	const pagerKey = (section: Section) => `${section}|${statusFilter}|${shiftChoice}`;
+	const pagerKey = (section: Section) =>
+		`${section}|${statusFilter}|${shiftChoice}|${attendanceFilter}|${search.trim()}`;
 	const pagerOf = (section: Section) => pagers[pagerKey(section)] ?? { marks: [null], index: 0 };
 	function goNext(section: Section, bookmark: string | null) {
 		const pager = pagerOf(section);
@@ -166,58 +169,59 @@
 	const showStaff = $derived(
 		statusFilter === 'all' || statusFilter === 'staff' || statusFilter === 'declined'
 	);
-	const reviewedStatuses = $derived(
-		statusFilter === 'confirmed'
-			? (['confirmed'] as const)
-			: statusFilter === 'declined'
-				? (['rejected', 'cancelled'] as const)
-				: (['confirmed', 'rejected', 'cancelled'] as const)
+	// Every filter runs over the whole job (#1520) on the summary's slim rows, then each list is
+	// paged and only that page is read in full. Names, nicknames and codes of the job's volunteers
+	// are read only while something is searched.
+	const summaryVolunteerIds = $derived.by(() => {
+		const data = summaryQuery.data;
+		if (!data) return [];
+		return [
+			...data.pending.map((a) => a.volunteer_id),
+			...data.reviewed.map((a) => a.volunteer_id),
+			...data.staff.map((a) => a.volunteer_id)
+		].filter((id): id is string => !!id);
+	});
+	const searchFieldsQuery = useVolunteerSearchFields(
+		() => summaryVolunteerIds,
+		() => search.trim() !== ''
+	);
+	const people = $derived(
+		new Map((searchFieldsQuery.data ?? []).map((v) => [v._id, volunteerSearchFields(v)]))
+	);
+	const filtered = $derived(
+		filterJobApplicants(
+			{
+				pending: summaryQuery.data?.pending ?? [],
+				reviewed: summaryQuery.data?.reviewed ?? [],
+				staff: summaryQuery.data?.staff ?? [],
+				assignments: summaryQuery.data?.assignments ?? []
+			},
+			filters,
+			{ people, today, now }
+		)
 	);
 
-	// The summary holds every pending application (slim); a page is 6 people with all of their
-	// pending shifts, then only those documents are read in full.
-	function matchesShift(application: JobApplication): boolean {
-		const crit = shiftCriterion;
-		if (!crit) return true;
-		if (crit.id) {
-			return application.shift_id === crit.id || application.selected_shift?.shift_id === crit.id;
-		}
-		return application.selected_shift?.date === crit.date;
-	}
+	// Pending: 6 people a page with all of their pending shifts.
 	const pendingPage = $derived(
-		pendingPersonPage(
-			summaryQuery.data?.pending ?? [],
-			pagerOf('pending').index,
-			PENDING_PEOPLE_PER_PAGE,
-			matchesShift
-		)
+		pendingPersonPage(filtered.pending, pagerOf('pending').index, PENDING_PEOPLE_PER_PAGE)
 	);
 	const pendingIds = $derived(showPending ? pendingPage.ids : []);
 	const pendingQuery = useApplicationsByIds(() => pendingIds);
-	const reviewedQuery = useJobApplicationPage(
-		() => ({
-			jobId: job._id,
-			statuses: reviewedStatuses,
-			shift: shiftCriterion,
-			bookmark: pagerOf('reviewed').marks[pagerOf('reviewed').index],
-			limit: PAGE_SIZE
-		}),
-		() => showReviewed
+
+	const reviewedIds = $derived(
+		showReviewed
+			? filtered.reviewed
+					.slice(pagerOf('reviewed').index * PAGE_SIZE, (pagerOf('reviewed').index + 1) * PAGE_SIZE)
+					.map((a) => a._id)
+			: []
 	);
+	const reviewedQuery = useApplicationsByIds(() => reviewedIds);
 
 	// Staff-assigned rows are what no confirmed application accounts for, so the summary (which
 	// sees every application and assignment of the job) names them; only this page's documents
-	// are then read.
-	// Checked in, checked out, then upcoming (#1520); sorted before paging so page 1 leads with them.
-	const staffRows = $derived(
-		sortStaffAssignments(summaryQuery.data?.staff ?? [], now.getTime()).filter((a) => {
-			if (statusFilter === 'staff' && a.status === 'cancelled') return false;
-			if (statusFilter === 'declined' && a.status !== 'cancelled') return false;
-			const crit = shiftCriterion;
-			if (!crit) return true;
-			return crit.id && a.shift_id ? crit.id === a.shift_id : crit.date === a.date;
-		})
-	);
+	// are then read. Needs check-in, needs check-out, upcoming, then past (#1520); sorted before
+	// paging so page 1 leads with them.
+	const staffRows = $derived(sortStaffAssignments(filtered.staff, now.getTime()));
 	const staffIds = $derived(
 		showStaff
 			? staffRows
@@ -235,7 +239,10 @@
 		const byId = new Map((pendingQuery.data ?? []).map((a) => [a._id, a]));
 		return pendingIds.map((id) => byId.get(id)).filter((a) => a !== undefined);
 	});
-	const reviewedItems = $derived(showReviewed ? (reviewedQuery.data?.items ?? []) : []);
+	const reviewedItems = $derived.by(() => {
+		const byId = new Map((reviewedQuery.data ?? []).map((a) => [a._id, a]));
+		return reviewedIds.map((id) => byId.get(id)).filter((a) => a !== undefined);
+	});
 
 	// The check-in actions on a row need that volunteer's assignments; read just those.
 	const pageVolunteerIds = $derived.by(() => {
@@ -266,7 +273,8 @@
 					...staffDocs.map((a) => staffEntry(a, volunteerById))
 				].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || a.key.localeCompare(b.key))
 			},
-			{ status: 'all', shift: null, search, attendance: attendanceFilter },
+			// Already filtered over the whole job above; this only builds the rows.
+			EMPTY_APPLICANT_FILTERS,
 			{ assignments, volunteers: volunteerById, today, now }
 		)
 	);
@@ -282,7 +290,7 @@
 	const viewHistory = $derived(historyBreakdown(view.history));
 	const listsLoading = $derived(
 		(showPending && pendingIds.length > 0 && pendingQuery.isPending) ||
-			(showReviewed && reviewedQuery.isPending) ||
+			(showReviewed && reviewedIds.length > 0 && reviewedQuery.isPending) ||
 			(showStaff && staffIds.length > 0 && staffQuery.isPending)
 	);
 
@@ -532,7 +540,7 @@
 									({view.pending.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
 							</h4>
 							<span class="text-2xs text-muted-foreground"
-								>ทั้งหมด {pendingPage.people} คน · {counts.pending} กะ · เรียงตามวันที่สมัคร</span
+								>ทั้งหมด {pendingPage.people} คน · {filtered.pending.length} กะ · เรียงตามวันที่สมัคร</span
 							>
 						</div>
 						{#if view.pending.length > 0}
@@ -627,10 +635,10 @@
 						{#if showReviewed}
 							<BookmarkPager
 								page={pagerOf('reviewed').index + 1}
-								hasNext={(reviewedQuery.data?.items.length ?? 0) === PAGE_SIZE}
+								hasNext={(pagerOf('reviewed').index + 1) * PAGE_SIZE < filtered.reviewed.length}
 								pending={reviewedQuery.isFetching}
 								onprev={() => goPrev('reviewed')}
-								onnext={() => goNext('reviewed', reviewedQuery.data?.bookmark ?? null)}
+								onnext={() => goNext('reviewed', null)}
 							/>
 						{/if}
 

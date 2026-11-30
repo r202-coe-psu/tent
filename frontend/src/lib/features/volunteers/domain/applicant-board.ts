@@ -234,12 +234,17 @@ export function applicantSummary(input: {
 	staff: ShiftAssignment[];
 	/** Every pending application of the job (slim), oldest first — the pending list pages these by person. */
 	pending: JobApplication[];
+	/** Every decided application (slim), newest decision first. */
+	reviewed: JobApplication[];
+	/** Every assignment of the job (slim), for the attendance filter over the whole job. */
+	assignments: ShiftAssignment[];
 } {
 	const { jobId } = input;
 	const queue = partitionApplicantQueue(input.applications, jobId);
+	const jobAssignments = input.assignments.filter((a) => a.job_id === jobId);
 	const staff = staffAssignments(
 		queue.reviewed.filter((a) => a.status === 'confirmed'),
-		input.assignments.filter((a) => a.job_id === jobId)
+		jobAssignments
 	).sort((a, b) => b.created_at.localeCompare(a.created_at) || a._id.localeCompare(b._id));
 	const people = new Set([
 		...queue.pending.map(applicantKey),
@@ -250,6 +255,8 @@ export function applicantSummary(input: {
 		applicationTotal: queue.pending.length + queue.reviewed.length,
 		staff,
 		pending: queue.pending,
+		reviewed: queue.reviewed,
+		assignments: jobAssignments,
 		counts: {
 			people: people.size,
 			pending: queue.pending.length,

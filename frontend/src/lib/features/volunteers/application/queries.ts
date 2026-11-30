@@ -441,6 +441,21 @@ export const useVolunteerNames = (ids: () => string[], shelterCode: () => string
 	});
 
 /**
+ * Name, nickname, phone and code of the given volunteers (#1520), for a search over a whole job.
+ * Off until `enabled` (something is typed), so an idle tab reads nothing extra.
+ */
+export const useVolunteerSearchFields = (ids: () => readonly string[], enabled: () => boolean) =>
+	createQuery(() => {
+		const wanted = [...new Set(ids())].sort();
+		return {
+			queryKey: [...volunteerKeys.volunteersAll(), 'search-fields', wanted] as const,
+			queryFn: () => volunteerRepository().searchFieldsByIds(wanted),
+			enabled: enabled() && wanted.length > 0,
+			placeholderData: keepPreviousData
+		};
+	});
+
+/**
  * Full documents of the given volunteers, read by `_id` — for tabs that show only the people on
  * their rows instead of the whole roster (#1605). Disabled for an empty list; the previous rows
  * stay visible while a changed id list loads.

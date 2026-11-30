@@ -122,6 +122,12 @@ export const VOLUNTEER_MANGO_INDEXES = [
 // volunteer
 // ---------------------------------------------------------------------------
 
+/** The fields a name/phone/code search reads, projected in CouchDB (#1520). */
+export type VolunteerSearchRecord = Pick<
+	Volunteer,
+	'_id' | 'first_name' | 'last_name' | 'nickname' | 'phone' | 'volunteer_code'
+> & { occupation?: string | null };
+
 export type VolunteerFilter = {
 	status?: VolunteerStatus;
 	source?: VolunteerSource;
@@ -140,6 +146,8 @@ export interface VolunteerRepository {
 	activeIdentityFlags(): Promise<Pick<Volunteer, 'status' | 'identity_verified'>[]>;
 	/** Full documents of the given ids, read by `_id` (missing ids are omitted). */
 	getMany(ids: readonly string[]): Promise<Volunteer[]>;
+	/** Only the fields a name/phone search reads, of the given ids (#1520). */
+	searchFieldsByIds(ids: readonly string[]): Promise<VolunteerSearchRecord[]>;
 	getByTrackingToken(token: string): Promise<Volunteer | null>;
 	listByPhoneHash(phoneHash: string): Promise<Volunteer[]>;
 	/**

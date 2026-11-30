@@ -20,7 +20,11 @@ import {
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import { nextVolunteerCode } from '../domain/volunteer-code';
 import type { AcceptedFrom, VerificationStatus } from '../domain/verification';
-import type { VolunteerFilter, VolunteerRepository } from './volunteer.repository';
+import type {
+	VolunteerFilter,
+	VolunteerRepository,
+	VolunteerSearchRecord
+} from './volunteer.repository';
 
 /** `phone_hash` for a stored phone; null when the phone is missing or blank. */
 async function phoneHashOf(phone: string | null | undefined): Promise<string | null> {
@@ -85,6 +89,29 @@ export class VolunteerRemoteRepository implements VolunteerRepository {
 				limit: chunk.length
 			});
 			for (const doc of docs) if (isVolunteer(doc)) out.push(doc);
+		}
+		return out;
+	}
+
+	async searchFieldsByIds(ids: readonly string[]): Promise<VolunteerSearchRecord[]> {
+		const wanted = [...new Set(ids)].filter((id) => id.startsWith('volunteer:')).sort();
+		const out: VolunteerSearchRecord[] = [];
+		for (let i = 0; i < wanted.length; i += GET_MANY_CHUNK) {
+			const chunk = wanted.slice(i, i + GET_MANY_CHUNK);
+			const docs = await this.repo.find<VolunteerSearchRecord>({
+				selector: { _id: { $gte: chunk[0], $lte: chunk.at(-1), $in: chunk } },
+				fields: [
+					'_id',
+					'first_name',
+					'last_name',
+					'nickname',
+					'phone',
+					'volunteer_code',
+					'occupation'
+				],
+				limit: chunk.length
+			});
+			for (const doc of docs) if (typeof doc?._id === 'string') out.push(doc);
 		}
 		return out;
 	}

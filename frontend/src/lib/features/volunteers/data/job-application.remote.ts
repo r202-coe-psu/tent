@@ -54,7 +54,11 @@ const SUMMARY_FIELDS = [
 	'reviewed_at',
 	'selected_shift.shift_id',
 	'selected_shift.date',
-	'applicant.phone_hash'
+	'applicant.phone_hash',
+	// Searching the whole job by name or phone (#1520).
+	'applicant.first_name',
+	'applicant.last_name',
+	'applicant.phone'
 ];
 const SUMMARY_PAGE_SIZE = 500;
 
