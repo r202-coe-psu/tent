@@ -176,7 +176,8 @@ const ROLE_ACCESS: RoleAccess[] = [
 	},
 	{
 		role: 'facility_staff',
-		portalDepartments: ['facility'],
+		// Facility department temporarily removed from the portal; zoning stays reachable by URL.
+		portalDepartments: [],
 		allowed: ['/onsite/zoning'],
 		forbidden: ['/back-office/supply']
 	},

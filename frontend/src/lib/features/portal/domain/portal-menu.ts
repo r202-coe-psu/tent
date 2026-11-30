@@ -156,7 +156,8 @@ const SC = 'supply_coordinator';
 const WH = 'warehouse_staff';
 const VC = 'volunteer_coordinator';
 const SO = 'security_officer';
-const FAC = 'facility_staff';
+// Temporarily removed: facility department is out of the portal for now — restore with the `facility` block below.
+// const FAC = 'facility_staff';
 const DST = 'distribution_staff';
 const DON = 'donation_staff';
 const KIO = 'kiosk_staff';
@@ -366,25 +367,26 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 			}
 		]
 	},
-	{
-		id: 'facility',
-		label: 'ฝ่ายอาคารสถานที่',
-		desc: 'โซน เต็นท์ และสาธารณูปโภค',
-		domain: 'facility',
-		icon: 'building-2',
-		items: [
-			{
-				id: 'zone-settings',
-				label: 'ตั้งค่าโซน',
-				desc: 'กำหนดโซน ความจุ ประเภท เปิด/ปิด',
-				icon: 'tent',
-				// Owner decision: placeholder until the zone configuration screen ships.
-				href: null,
-				scope: 'shelter',
-				roles: [FAC]
-			}
-		]
-	},
+	// Temporarily removed: facility department (zone-settings placeholder) — uncomment to restore.
+	// {
+	// 	id: 'facility',
+	// 	label: 'ฝ่ายอาคารสถานที่',
+	// 	desc: 'โซน เต็นท์ และสาธารณูปโภค',
+	// 	domain: 'facility',
+	// 	icon: 'building-2',
+	// 	items: [
+	// 		{
+	// 			id: 'zone-settings',
+	// 			label: 'ตั้งค่าโซน',
+	// 			desc: 'กำหนดโซน ความจุ ประเภท เปิด/ปิด',
+	// 			icon: 'tent',
+	// 			// Owner decision: placeholder until the zone configuration screen ships.
+	// 			href: null,
+	// 			scope: 'shelter',
+	// 			roles: [FAC]
+	// 		}
+	// 	]
+	// },
 	{
 		id: 'management',
 		label: 'ฝ่ายบริหารศูนย์',

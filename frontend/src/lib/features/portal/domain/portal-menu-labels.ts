@@ -22,7 +22,7 @@ const departmentsEn: Record<PortalDepartment['id'], PortalText> = {
 	supply: { label: 'Supplies and Warehouse', desc: 'Warehouse, donations and distribution' },
 	volunteer: { label: 'Volunteers', desc: 'Volunteer work, shifts and check-in' },
 	security: { label: 'Security', desc: 'Incidents and entry/exit points' },
-	facility: { label: 'Facilities', desc: 'Zones, tents and utilities' },
+	// facility: { label: 'Facilities', desc: 'Zones, tents and utilities' }, // temporarily removed with the department
 	management: {
 		label: 'Shelter Management',
 		desc: 'Overview, users and shelter settings'
@@ -92,10 +92,11 @@ const itemsEn: Record<string, PortalText> = {
 		desc: 'Handle arrivals at the shelter entrance'
 	},
 	'security-incidents': { label: 'Security and Incidents', desc: 'Log unsafe events' },
-	'zone-settings': {
-		label: 'Zone Settings',
-		desc: 'Set zones, capacity, type and open/closed status'
-	},
+	// Temporarily removed with the facility department.
+	// 'zone-settings': {
+	// 	label: 'Zone Settings',
+	// 	desc: 'Set zones, capacity, type and open/closed status'
+	// },
 	'system-overview': { label: 'System Overview', desc: 'Evacuee and food distribution overview' },
 	'shelter-manage': {
 		label: 'Manage Shelter and Zones',

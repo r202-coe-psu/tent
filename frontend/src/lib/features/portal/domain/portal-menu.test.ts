@@ -45,7 +45,6 @@ const ORDER = [
 	'supply',
 	'volunteer',
 	'security',
-	'facility',
 	'management',
 	'onedata',
 	'pr',
@@ -204,12 +203,8 @@ describe('filterPortalMenu — flag unknown only affects Station 2 viewers', () 
 });
 
 describe('filterPortalMenu — single-department roles', () => {
-	it('facility_staff sees only the facility placeholder, no Station 3 tile', () => {
-		const views = menu(staff('facility_staff'), ON);
-		expect(deptIds(views)).toEqual(['facility']);
-		expect(itemIds(dept(views, 'facility'))).toEqual(['zone-settings']);
-		expect(stateOf(views, 'zone-settings')).toBe('soon');
-		expect(itemIds(dept(views, 'registration'))).toEqual([]);
+	it('facility_staff sees no department while the facility menu is hidden', () => {
+		expect(menu(staff('facility_staff'), ON)).toEqual([]);
 	});
 
 	it('triage_staff sees only Station 2 under registration (flag on)', () => {
@@ -452,7 +447,7 @@ describe('portal data integrity', () => {
 			.filter((i) => i.state === 'soon')
 			.map((i) => i.item.id);
 		expect(soon.sort()).toEqual(noRoute.sort());
-		expect(noRoute.sort()).toEqual(['zone-settings']);
+		expect(noRoute).toEqual([]);
 	});
 
 	it('only the central item is system scope', () => {
@@ -481,7 +476,6 @@ describe('portal department colours', () => {
 			supply: 'donation',
 			volunteer: 'volunteer',
 			security: 'security',
-			facility: 'facility',
 			management: 'admin',
 			onedata: 'admin',
 			dailysop: 'admin',
