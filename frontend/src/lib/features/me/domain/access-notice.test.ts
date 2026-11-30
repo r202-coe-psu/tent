@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest';
+import { accessNoticeText, holdsNoShelterRole } from './access-notice';
+
+const label = (role: string) => (role === 'kitchen_staff' ? 'ฝ่ายครัว' : role);
+const date = () => '20 พ.ย. 69';
+
+describe('holdsNoShelterRole (#1077)', () => {
+	it('is true only without any shelter role and without system admin', () => {
+		expect(holdsNoShelterRole([])).toBe(true);
+		expect(holdsNoShelterRole(['shelter:SH001', 'SH001:kitchen_staff'])).toBe(false);
+		expect(holdsNoShelterRole(['system_admin'])).toBe(false);
+	});
+});
+
+describe('accessNoticeText (#1077)', () => {
+	it('tells an account that never had a role whom to ask', () => {
+		expect(accessNoticeText({ kind: 'none' }, label, date).title).toBe(
+			'บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้งานในศูนย์ใด'
+		);
+	});
+
+	it('says when and where an expired grant ended', () => {
+		const text = accessNoticeText(
+			{
+				kind: 'ended',
+				shelter_code: 'SH001',
+				shelter_name: 'ศูนย์หนึ่ง',
+				role: 'kitchen_staff',
+				reason: 'expired',
+				ended_at: '2026-11-20T00:00:00.000Z'
+			},
+			label,
+			date
+		);
+		expect(text.title).toBe('สิทธิ์ใช้งานระบบของคุณหมดอายุแล้ว');
+		expect(text.body).toContain('ฝ่ายครัว');
+		expect(text.body).toContain('ศูนย์หนึ่ง');
+		expect(text.body).toContain('20 พ.ย. 69');
+		expect(text.body).toContain('ติดต่อผู้ประสานงานอาสาสมัคร');
+	});
+
+	it('names a revoked grant as revoked', () => {
+		const text = accessNoticeText(
+			{
+				kind: 'ended',
+				shelter_code: 'SH001',
+				shelter_name: 'ศูนย์หนึ่ง',
+				role: '',
+				reason: 'revoked',
+				ended_at: '2026-11-20T00:00:00.000Z'
+			},
+			label,
+			date
+		);
+		expect(text.title).toBe('สิทธิ์ใช้งานระบบของคุณถูกเพิกถอนแล้ว');
+		expect(text.body).toContain('สิทธิ์ที่ศูนย์หนึ่ง');
+	});
+});

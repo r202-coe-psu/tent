@@ -1,5 +1,6 @@
 <script lang="ts" module>
-	export type AccountFilter = '' | 'has_account' | 'no_account';
+	import type { AccountAccessFilter } from '../domain/volunteer-access-status';
+	export type AccountFilter = AccountAccessFilter;
 </script>
 
 <script lang="ts">
@@ -92,7 +93,8 @@
 
 	const accountOptions: { value: AccountFilter; label: string }[] = [
 		{ value: '', label: 'บัญชีใช้งาน: ทั้งหมด' },
-		{ value: 'has_account', label: 'มีบัญชีแล้ว' },
+		{ value: 'has_access', label: 'มีบัญชี มีสิทธิ์ใช้งาน' },
+		{ value: 'no_access', label: 'มีบัญชี แต่สิทธิ์หมดอายุหรือไม่มีสิทธิ์' },
 		{ value: 'no_account', label: 'ยังไม่มีบัญชี' }
 	];
 

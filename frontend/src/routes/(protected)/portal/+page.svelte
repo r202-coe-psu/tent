@@ -30,7 +30,7 @@
 		type PortalFeatures,
 		type PortalPreviewState
 	} from '$lib/features/portal';
-	import { MyCardDialog } from '$lib/features/me';
+	import { MyAccessNotice, MyCardDialog, holdsNoShelterRole } from '$lib/features/me';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as Select from '$lib/components/ui/select';
@@ -124,6 +124,10 @@
 		return labels.length > 0 ? labels : [t.generalUserRole];
 	});
 </script>
+
+{#snippet accessNotice()}
+	<MyAccessNotice />
+{/snippet}
 
 <svelte:head>
 	<title>SmartShelter</title>
@@ -270,6 +274,7 @@
 				selectedShelterCode={selectedCode}
 				features={menu.features}
 				{username}
+				emptyNotice={holdsNoShelterRole(roles) ? accessNotice : undefined}
 			/>
 		</main>
 	</div>

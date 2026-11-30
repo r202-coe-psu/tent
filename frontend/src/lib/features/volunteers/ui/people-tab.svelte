@@ -40,7 +40,7 @@
 	import { hasPendingControlledSkill, identityVerificationStatus } from '../domain/verification';
 	import { skillMatches } from '../domain/skill-catalog';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
-	import { hasVolunteerAccount, volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import { matchesAccountFilter, volunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { PersonnelType, Volunteer, VolunteerSource } from '../domain/volunteer.schema';
 	import type { ShiftAssignment, ShiftAssignmentStatus } from '../domain/shift-assignment.schema';
 
@@ -133,8 +133,9 @@
 		if (sourceFilter) list = list.filter((v) => v.source === sourceFilter);
 		if (personnelTypeFilter) list = list.filter((v) => v.personnel_type === personnelTypeFilter);
 		if (accountFilter) {
-			const want = accountFilter === 'has_account';
-			list = list.filter((v) => hasVolunteerAccount(volunteerAccessStatus(v, accounts)) === want);
+			list = list.filter((v) =>
+				matchesAccountFilter(volunteerAccessStatus(v, accounts), accountFilter)
+			);
 		}
 		if (shiftStatusFilter) {
 			list = list.filter((v) => attendanceByVolunteer.get(v._id)?.status === shiftStatusFilter);
