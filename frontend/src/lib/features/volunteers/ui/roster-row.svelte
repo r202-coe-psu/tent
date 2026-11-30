@@ -29,6 +29,7 @@
 	 * button as the people and applicants tabs.
 	 */
 	import History from '@lucide/svelte/icons/history';
+	import { formatThaiTime } from '$lib/utils/date';
 	import LogIn from '@lucide/svelte/icons/log-in';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Lock from '@lucide/svelte/icons/lock';
@@ -113,11 +114,7 @@
 	const phoneLast4 = $derived(volunteer.phone ? volunteer.phone.slice(-4) : null);
 
 	function formatTime(ts: string): string {
-		return new Date(ts).toLocaleTimeString('th-TH', {
-			hour: '2-digit',
-			minute: '2-digit',
-			timeZone: 'Asia/Bangkok'
-		});
+		return formatThaiTime(ts);
 	}
 
 	const dutyWindowLabel = $derived(
