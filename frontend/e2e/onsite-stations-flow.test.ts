@@ -273,6 +273,10 @@ test.describe(
 
 				await checkInByScan(desk, ids[head.firstName], others, ZONE_CODE);
 				await expectStay(desk, head, STAY_STATUS.active, ZONE_NAME);
+
+				// Preset reason (data-reason "กลับบ้าน"), as opposed to the free-text "other" above.
+				await checkOutByScan(desk, ids[member.firstName], [head.firstName], 'กลับบ้าน');
+				await expectStay(desk, member, STAY_STATUS.checkedOut);
 			});
 
 			await desk.context().close();
