@@ -37,7 +37,8 @@
 	const assignmentsQuery = useJobAssignments(() => jobId);
 
 	const job = $derived(jobQuery.data ?? null);
-	const applicantCount = $derived(summaryQuery.data?.applicationTotal ?? 0);
+	// People, not applications: one person may apply for several shifts (#716).
+	const applicantCount = $derived(summaryQuery.data?.counts.people ?? 0);
 	/** Drives the "N รออนุมัติ" chip — the tab's one call to action. */
 	const pendingCount = $derived(summaryQuery.data?.counts.pending ?? 0);
 
@@ -143,11 +144,7 @@
 					<Users class="h-4 w-4 shrink-0" />
 					<span class="whitespace-nowrap">ผู้สมัคร</span>
 					<span class="hidden whitespace-nowrap sm:inline">(Applicants &amp; Queue)</span>
-					<span
-						class="grid h-5 min-w-5 place-items-center rounded-full bg-primary-dark px-1.5 text-[11px] font-bold text-white tabular-nums"
-					>
-						{applicantCount}
-					</span>
+					<!-- One chip: what needs a decision (#1520). The totals are the tiles inside the tab. -->
 					{#if pendingCount > 0}
 						<span
 							class="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white tabular-nums"
