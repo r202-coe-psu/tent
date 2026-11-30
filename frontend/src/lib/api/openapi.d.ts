@@ -1273,6 +1273,23 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/public/v1/jobs/summary': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/** Jobs Summary */
+		get: operations['jobs_summary_public_v1_jobs_summary_get'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/public/v1/jobs': {
 		parameters: {
 			query?: never;
@@ -2717,12 +2734,74 @@ export interface components {
 			/** Occupancy Total */
 			occupancy_total: number;
 			/**
+			 * Site Kind
+			 * @description master_data:site_kind code, e.g. evacuation_center, host_house, test_center
+			 */
+			site_kind: string;
+			/**
+			 * Project Level
+			 * @description community | lao | provincial
+			 */
+			project_level?: string | null;
+			/**
+			 * Occupancy Forecast
+			 * @description Forecast head-count (pre_registered, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
+			 */
+			occupancy_forecast?: number | null;
+			/**
+			 * Capacity Available
+			 * @description max(0, capacity - occupancy_forecast); null for external shelters
+			 */
+			capacity_available?: number | null;
+			/**
+			 * Parking Vehicle Types
+			 * @description motorcycle | car | truck | boat
+			 */
+			parking_vehicle_types?: string[];
+			/**
 			 * Updated At
 			 * Format: date-time
 			 */
 			updated_at: string;
 			/** Facilities */
 			facilities: string[];
+			/** External Url */
+			external_url?: string | null;
+			/** Parking Points */
+			parking_points?: components['schemas']['ParkingPoint'][];
+			/** Donation Points */
+			donation_points?: components['schemas']['DonationPoint'][];
+			/** Area M2 */
+			area_m2?: number | null;
+			/** Area Type */
+			area_type?: string | null;
+			/** Power Source */
+			power_source?: string | null;
+			/** Water Source */
+			water_source?: string | null;
+			/** Communications */
+			communications?: string[];
+			/** Vhf Channel */
+			vhf_channel?: string | null;
+			/** Central Kitchen */
+			central_kitchen?: boolean | null;
+			/** Helipad */
+			helipad?: boolean | null;
+			/** Logistics Area M2 */
+			logistics_area_m2?: number | null;
+			toilets?: components['schemas']['ProfileToilets'] | null;
+			/** Showers */
+			showers?: number | null;
+			risk?: components['schemas']['ProfileRisk'] | null;
+			/**
+			 * Vulnerable Groups
+			 * @description The shelter's stored supported vulnerable groups, as entered (no inference)
+			 */
+			vulnerable_groups?: string[];
+			pet_policy?: components['schemas']['ProfilePetPolicy'] | null;
+			luggage_policy?: components['schemas']['ProfileLuggagePolicy'] | null;
+			/** Zones */
+			zones?: components['schemas']['LocationZone'][];
 		};
 		/** LocationErrorDetail */
 		LocationErrorDetail: {
@@ -2788,6 +2867,31 @@ export interface components {
 			is_external: boolean;
 			/** Occupancy Total */
 			occupancy_total: number;
+			/**
+			 * Site Kind
+			 * @description master_data:site_kind code, e.g. evacuation_center, host_house, test_center
+			 */
+			site_kind: string;
+			/**
+			 * Project Level
+			 * @description community | lao | provincial
+			 */
+			project_level?: string | null;
+			/**
+			 * Occupancy Forecast
+			 * @description Forecast head-count (pre_registered, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
+			 */
+			occupancy_forecast?: number | null;
+			/**
+			 * Capacity Available
+			 * @description max(0, capacity - occupancy_forecast); null for external shelters
+			 */
+			capacity_available?: number | null;
+			/**
+			 * Parking Vehicle Types
+			 * @description motorcycle | car | truck | boat
+			 */
+			parking_vehicle_types?: string[];
 			/**
 			 * Updated At
 			 * Format: date-time
@@ -2866,6 +2970,28 @@ export interface components {
 			updated_at: string;
 			/** Items */
 			items: components['schemas']['StockItem'][];
+		};
+		/** LocationZone */
+		LocationZone: {
+			/** Code */
+			code?: string | null;
+			/** Name */
+			name?: string | null;
+			/** Type */
+			type: string;
+			/** Capacity */
+			capacity?: number | null;
+			/**
+			 * Status
+			 * @default active
+			 * @enum {string}
+			 */
+			status: 'active' | 'closed';
+			/**
+			 * Present
+			 * @description Present head-count in the zone; null until the row is re-projected
+			 */
+			present?: number | null;
 		};
 		/** M5ActionRequest */
 		M5ActionRequest: {
@@ -3942,6 +4068,51 @@ export interface components {
 			/** Image Url */
 			image_url?: string | null;
 		};
+		/** ProfileLuggagePolicy */
+		ProfileLuggagePolicy: {
+			/** Limitation */
+			limitation?: string | null;
+			/** Max Per Family */
+			max_per_family?: number | null;
+			/** Rules */
+			rules?: string[];
+			/** Rules Other */
+			rules_other?: string | null;
+		};
+		/** ProfilePetCategory */
+		ProfilePetCategory: {
+			/** Category */
+			category: string;
+			/** Conditions */
+			conditions?: string[];
+			/** Max Capacity */
+			max_capacity?: number | null;
+		};
+		/** ProfilePetPolicy */
+		ProfilePetPolicy: {
+			/** Policy */
+			policy?: string | null;
+			/** Categories */
+			categories?: components['schemas']['ProfilePetCategory'][];
+		};
+		/** ProfileRisk */
+		ProfileRisk: {
+			/** Elevation M */
+			elevation_m?: number | null;
+			/** Constraints */
+			constraints?: string | null;
+			/** Secondary Muster Point */
+			secondary_muster_point?: string | null;
+		};
+		/** ProfileToilets */
+		ProfileToilets: {
+			/** Male */
+			male?: number | null;
+			/** Female */
+			female?: number | null;
+			/** Accessible */
+			accessible?: number | null;
+		};
 		/**
 		 * PublicAnnouncement
 		 * @description Public snapshot of a system announcement, stored in MongoDB `public_announcements`.
@@ -4036,6 +4207,23 @@ export interface components {
 			success: boolean;
 			/** Jobs */
 			jobs?: components['schemas']['PublicJobItem'][];
+			/**
+			 * Total
+			 * @default 0
+			 */
+			total: number;
+			/** Shelters */
+			shelters?: components['schemas']['PublicJobShelter'][];
+		};
+		/** PublicJobShelter */
+		PublicJobShelter: {
+			/** Code */
+			code: string;
+			/**
+			 * Name
+			 * @default
+			 */
+			name: string;
 		};
 		/**
 		 * PublicJobShift
@@ -4088,6 +4276,42 @@ export interface components {
 			 * @default 0
 			 */
 			applicants_count: number;
+		};
+		/**
+		 * PublicJobSummaryResponse
+		 * @description Board-wide counts, independent of any filter or page (CR-265 FR-9).
+		 */
+		PublicJobSummaryResponse: {
+			/**
+			 * Success
+			 * @default true
+			 */
+			success: boolean;
+			/**
+			 * Total
+			 * @default 0
+			 */
+			total: number;
+			/**
+			 * Open
+			 * @default 0
+			 */
+			open: number;
+			/**
+			 * Near Full
+			 * @default 0
+			 */
+			near_full: number;
+			/**
+			 * Controlled
+			 * @default 0
+			 */
+			controlled: number;
+			/**
+			 * As Of
+			 * Format: date-time
+			 */
+			as_of: string;
 		};
 		/**
 		 * PublicSearchRequest
@@ -7423,6 +7647,8 @@ export interface operations {
 				include_inactive?: boolean;
 				/** @description Filter by the accepts_booking rule (EXT-008): true = bookable, false = not bookable. Only the lowercase strings `true` / `false` are accepted; anything else is 422. */
 				accepts_booking?: ('true' | 'false') | null;
+				/** @description Filter by site_kind. Only `evacuation_center` and `host_house` are exposed; omit to get both. Anything else is 422. */
+				site_kind?: ('evacuation_center' | 'host_house') | null;
 				/** @description Page number */
 				page?: number;
 				/** @description Items per page */
@@ -8338,11 +8564,35 @@ export interface operations {
 			};
 		};
 	};
+	jobs_summary_public_v1_jobs_summary_get: {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Successful Response */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['PublicJobSummaryResponse'];
+				};
+			};
+		};
+	};
 	list_jobs_public_v1_jobs_get: {
 		parameters: {
 			query?: {
 				shelter_code?: string | null;
-				skill?: string | null;
+				skill?: string[] | null;
+				q?: string | null;
+				status?: ('open' | 'near_full' | 'controlled') | null;
+				page?: number;
+				page_size?: number | null;
 			};
 			header?: never;
 			path?: never;

@@ -4,11 +4,11 @@
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
+	import { resolveManagedShelterCode } from '$lib/db/shelter';
 	import {
 		isAppSystemAdmin,
 		isStaffOnly,
 		isSystemAdmin,
-		shelterCodeFromRoles,
 		shelterCodesFromRoles,
 		SYSTEM_ADMIN,
 		rolesFromAssignments,
@@ -16,6 +16,7 @@
 		type ShelterAssignment
 	} from '$lib/auth/roles';
 	import UserForm from './user-form.svelte';
+	import { EntityHistory } from '$lib/features/audit-log';
 	import { useUsers, useUpdateUser } from '../application/queries';
 	import type { EditUserInput, ShelterAssignmentInput } from '../domain/schema';
 	import { safeReturnPath } from '../domain/user-edit-path';
@@ -38,11 +39,17 @@
 
 	const roles = $derived(authStore.user?.roles ?? []);
 	const isSA = $derived(isSystemAdmin(roles));
-	const ownShelterCode = $derived(shelterCodeFromRoles(roles));
+	// The shelter being worked in (#477): the selected one, else the first one this user manages.
+	const activeShelterCode = $derived(resolveManagedShelterCode());
 	const effectiveLock = $derived(
-		lockedShelterCode || (!isSA ? (ownShelterCode ?? undefined) : undefined)
+		lockedShelterCode || (!isSA ? (activeShelterCode ?? undefined) : undefined)
 	);
-	const usersQuery = useUsers();
+	// Sent as `?shelter_code=`: the BFF checks the manager role there. SA names none.
+	const requestShelter = $derived(isSA ? undefined : effectiveLock);
+	const usersQuery = useUsers(
+		() => true,
+		() => requestShelter
+	);
 	const updateMutation = useUpdateUser();
 
 	let demoteDialogOpen = $state(false);
@@ -123,7 +130,8 @@
 			volunteer_id: input.volunteer_id,
 			duty_window: input.duty_window,
 			affiliation_tags: input.affiliation_tags,
-			permanent_roles: input.permanent_roles
+			permanent_roles: input.permanent_roles,
+			shelterCode: requestShelter
 		});
 		toast.success(`อัปเดตข้อมูลผู้ใช้งาน "${target.name}" สำเร็จ`);
 		demoteDialogOpen = false;
@@ -211,6 +219,15 @@
 			/>
 		{/if}
 	</div>
+	{#if selectedUser && !outOfScope && (isSA || effectiveLock)}
+		<div class="mt-6">
+			<EntityHistory
+				entityType="user"
+				entityId={selectedUser.name}
+				shelterCode={isSA ? null : (effectiveLock ?? null)}
+			/>
+		</div>
+	{/if}
 </div>
 
 <Dialog.Root bind:open={demoteDialogOpen}>
