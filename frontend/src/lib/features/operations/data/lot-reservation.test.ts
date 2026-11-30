@@ -8,7 +8,7 @@ import {
 	type LotCounterRecord
 } from './lot-reservation';
 
-const when = new Date(2026, 10, 2); // 261102
+const when = new Date('2026-11-02T05:00:00Z'); // noon in Bangkok → 261102
 const ctx = { shelterCode: 'SH001', createdBy: 'tester' };
 const id = 'lot_counter:L-261102';
 
@@ -249,5 +249,36 @@ describe('reserveLotNos', () => {
 			(e) => e
 		);
 		expect(exhausted.status).toBe(503);
+	});
+
+	it('#1310: 00:00-07:00 Bangkok on a UTC host uses the Bangkok day for id and numbers', async () => {
+		// 01:00 on 11 Nov in Bangkok = 18:00Z on 10 Nov — a UTC server must not stamp 261110.
+		const f = fakeConnector({ seed: 0 });
+		const nos = await reserveLotNos({
+			...base,
+			when: new Date('2026-11-10T18:00:00Z'),
+			connector: f.connector,
+			count: 2
+		});
+		expect(nos).toEqual(['L-261111-001', 'L-261111-002']);
+		expect(f.doc()?._id).toBe('lot_counter:L-261111');
+	});
+
+	it('#1310: the Bangkok day rolls exactly at 17:00Z', async () => {
+		const before = fakeConnector({ seed: 0 });
+		const after = fakeConnector({ seed: 0 });
+		const [a] = await reserveLotNos({
+			...base,
+			when: new Date('2026-11-10T16:59:59Z'),
+			connector: before.connector,
+			count: 1
+		});
+		const [b] = await reserveLotNos({
+			...base,
+			when: new Date('2026-11-10T17:00:00Z'),
+			connector: after.connector,
+			count: 1
+		});
+		expect([a, b]).toEqual(['L-261110-001', 'L-261111-001']);
 	});
 });
