@@ -93,12 +93,13 @@
 	const assignMutation = useAssignVolunteers(queryClient);
 
 	/**
-	 * Volunteers are fetched unfiltered on purpose: every active volunteer is a
-	 * candidate. Narrowing to the selected shift happens below.
+	 * Every active volunteer is a candidate; a closed profile is never offered
+	 * (it can be reopened only from the people tab). Narrowing to the selected
+	 * shift happens below.
 	 */
 	const jobQuery = useJob(() => jobId);
 	const skillCatalog = useSkillOptions();
-	const volunteersQuery = useVolunteers();
+	const volunteersQuery = useVolunteers({ status: 'active' });
 	const jobsQuery = useJobs();
 
 	const job = $derived(jobQuery.data ?? null);

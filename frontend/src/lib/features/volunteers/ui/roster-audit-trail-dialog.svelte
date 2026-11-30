@@ -114,7 +114,10 @@
 
 	const volunteerOptions = $derived.by(() => {
 		const ids = new Set(events.map((e) => e.volunteerId));
-		return Array.from(ids).map((id) => ({ value: id, label: volunteerName(id) }));
+		// A closed profile is not offered as a choice; its events stay in the full list.
+		return Array.from(ids)
+			.filter((id) => volunteersById.get(id)?.status !== 'inactive')
+			.map((id) => ({ value: id, label: volunteerName(id) }));
 	});
 
 	let volunteerFilter = $state('');

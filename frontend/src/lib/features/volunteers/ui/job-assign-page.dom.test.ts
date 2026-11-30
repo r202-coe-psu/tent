@@ -53,6 +53,7 @@ const mocks = vi.hoisted(() => ({
 	assignments: [] as ShiftAssignment[],
 	jobSkillsRequired: [] as string[],
 	volunteers: null as Volunteer[] | null,
+	volunteersFilter: undefined as unknown,
 	skillOptions: [
 		{
 			code: 'cooking',
@@ -91,12 +92,15 @@ vi.mock('../application/queries', () => ({
 		isLoading: false
 	}),
 	useSkillOptions: () => ({ options: mocks.skillOptions, controlledValues: [] }),
-	useVolunteers: () => ({
-		get data() {
-			return mocks.volunteers ?? [A, B];
-		},
-		isLoading: false
-	})
+	useVolunteers: (filter?: unknown) => {
+		mocks.volunteersFilter = filter;
+		return {
+			get data() {
+				return mocks.volunteers ?? [A, B];
+			},
+			isLoading: false
+		};
+	}
 }));
 
 let instance: ReturnType<typeof mount> | null = null;
@@ -136,6 +140,13 @@ afterEach(async () => {
 	// bits-ui body-scroll-lock cleans up on a 24ms timer; let it run before the env tears down.
 	await new Promise((resolve) => setTimeout(resolve, 50));
 	document.body.innerHTML = '';
+});
+
+describe('JobAssignPage — closed profiles', () => {
+	it('offers only active volunteers as candidates', async () => {
+		await render();
+		expect(mocks.volunteersFilter).toEqual({ status: 'active' });
+	});
 });
 
 describe('JobAssignPage — several shifts at once (#1164)', () => {
