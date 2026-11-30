@@ -823,7 +823,7 @@
 			badgeLabel: 'วัตถุดิบพร้อมปรุง',
 			title: 'วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว',
 			description:
-				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กดปุ่ม "เริ่มปรุงอาหาร" ด้านล่างเพื่อเปลี่ยนสถานะเป็นกำลังผลิตจริง หรือระบุจำนวนผลผลิตจริงเมื่อประกอบอาหารเสร็จ'
+				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กด "เริ่มปรุงอาหาร" เมื่อเริ่มทำ แล้วกรอกจำนวนที่ปรุงได้จริงเมื่อเสร็จ'
 		};
 	});
 
@@ -1632,14 +1632,20 @@
 						{/if}
 
 						{#if !isServiceFinalized && !cookingStarted}
-							<Button
-								class="w-full gap-2 bg-orange-600 font-semibold text-white hover:bg-orange-700"
-								disabled={startCookingMutation.isPending}
-								onclick={handleStartCooking}
+							<div
+								class="flex flex-col gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
-								<Flame class="h-4 w-4" />
-								{startCookingMutation.isPending ? 'กำลังเริ่มปรุง...' : 'เริ่มปรุงอาหาร'}
-							</Button>
+								<p class="text-sm text-orange-950">วัตถุดิบครบแล้ว กดเริ่มเมื่อครัวลงมือปรุง</p>
+								<Button
+									size="lg"
+									class="h-12 gap-2 bg-orange-600 px-6 text-base font-semibold text-white shadow-sm hover:bg-orange-700"
+									disabled={startCookingMutation.isPending}
+									onclick={handleStartCooking}
+								>
+									<Flame class="size-5" />
+									{startCookingMutation.isPending ? 'กำลังเริ่มปรุง...' : 'เริ่มปรุงอาหาร'}
+								</Button>
+							</div>
 						{/if}
 
 						<div
@@ -1777,12 +1783,11 @@
 								>
 									✓ บันทึกผลผลิตเรียบร้อยแล้ว
 								</span>
-							{:else}
+							{:else if cookingStarted}
 								<Button
 									class="gap-1.5 bg-primary shadow-sm"
 									onclick={handleRecordService}
-									disabled={recordServiceMutation.isPending || !cookingStarted || !serviceFormValid}
-									title={!cookingStarted ? 'กดเริ่มปรุงอาหารก่อน' : undefined}
+									disabled={recordServiceMutation.isPending || !serviceFormValid}
 								>
 									<Check class="h-4 w-4" />
 									{recordServiceMutation.isPending
