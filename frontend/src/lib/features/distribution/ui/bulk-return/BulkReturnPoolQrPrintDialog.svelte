@@ -64,7 +64,6 @@
 					สร้าง QR ไม่สำเร็จ
 				</p>
 			{/await}
-			<p class="font-mono text-[10px] break-all text-slate-500">{pool._id}</p>
 		</div>
 
 		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

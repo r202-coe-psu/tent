@@ -95,9 +95,17 @@
 		initialPoolId?: string | null;
 		/** Fired whenever the open pool changes (`null` = closed), so the host can sync the URL. */
 		onSelectedPoolChange?: (poolId: string | null) => void;
+		/** The host page renders "เปิดกองใหม่" in its own header and calls `openNewPool()`. */
+		hostOpensPool?: boolean;
 	}
 
-	let { shelterCode, lifecycleActions, initialPoolId, onSelectedPoolChange }: Props = $props();
+	let {
+		shelterCode,
+		lifecycleActions,
+		initialPoolId,
+		onSelectedPoolChange,
+		hostOpensPool = false
+	}: Props = $props();
 
 	const activeShelterCode = $derived(
 		shelterCode ?? shelterStore.selectedShelterCode ?? getShelterCode()
@@ -138,6 +146,11 @@
 	let storageFilter = $state('all');
 	let needsAttention = $state(false);
 	let openDialogVisible = $state(false);
+
+	/** Opens the "เปิดกองใหม่" dialog; for hosts that set `hostOpensPool`. */
+	export function openNewPool() {
+		openDialogVisible = true;
+	}
 	let addDialogOpen = $state(false);
 	let addPoolId = $state<string | undefined>(undefined);
 	// Writable derived: follows `initialPoolId` (deep link / URL), local selections override it.
@@ -359,7 +372,7 @@
 				</p>
 			</div>
 		</div>
-		{#if canManage || (canWriteEntry && hasOpenPool)}
+		{#if (canManage && !hostOpensPool) || (canWriteEntry && hasOpenPool)}
 			<div class="flex flex-col gap-2 sm:flex-row">
 				{#if canWriteEntry && hasOpenPool}
 					<Button
@@ -371,7 +384,7 @@
 						รับของเข้ากอง
 					</Button>
 				{/if}
-				{#if canManage}
+				{#if canManage && !hostOpensPool}
 					<Button
 						type="button"
 						variant={canWriteEntry && hasOpenPool ? 'outline' : 'default'}

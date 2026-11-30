@@ -6,6 +6,7 @@
 	import {
 		canCreateTicket,
 		canDispatchTicket,
+		canManageBulkReturnPool,
 		canReceiveWarehouseReturns,
 		canPerformFrontlineDistribution
 	} from '../../application/food-supplies/auth';
@@ -220,6 +221,8 @@
 		}
 	});
 	const userCanCreate = $derived(authorContext ? canCreateTicket(authorContext) : false);
+	const userCanOpenPool = $derived(authorContext ? canManageBulkReturnPool(authorContext) : false);
+	let poolBoard = $state<ReturnType<typeof BulkReturnPoolBoard>>();
 	const followUpStatuses = $derived(
 		authorContext
 			? followUpStatusesFor({
@@ -388,9 +391,11 @@
 				<Truck class="h-6 w-6" />
 			</div>
 			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-slate-900">ระบบเบิกจ่ายพัสดุและอาหาร</h1>
+				<h2 class="text-2xl font-bold tracking-tight text-slate-900">
+					จัดการเบิกจ่ายพัสดุและอาหาร
+				</h2>
 				<p class="text-xs text-slate-500">
-					ศูนย์ควบคุมตั๋วเบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม • ศูนย์: {shelterCode}
+					ศูนย์ควบคุมตั๋วเบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม
 				</p>
 			</div>
 		</div>
@@ -401,10 +406,19 @@
 				<Button
 					type="button"
 					onclick={() => (isCreateOpen = true)}
-					class="h-auto shrink-0 gap-2 rounded-xl bg-[#0A2647] px-4 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#051930]"
+					class="h-auto shrink-0 gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90"
 				>
 					<Plus class="h-4 w-4" />
 					<span>สร้างใบเบิกจ่าย</span>
+				</Button>
+			{:else if activeView === 'bulk_pools' && userCanOpenPool}
+				<Button
+					type="button"
+					onclick={() => poolBoard?.openNewPool()}
+					class="h-auto shrink-0 gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90"
+				>
+					<Plus class="h-4 w-4" />
+					<span>เปิดกองใหม่</span>
 				</Button>
 			{/if}
 
@@ -415,13 +429,13 @@
 				>
 					<Tabs.Trigger
 						value="tickets"
-						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-[#0A2647] data-[state=active]:text-white data-[state=active]:shadow-none"
+						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
 					>
 						จัดการใบเบิกจ่าย
 					</Tabs.Trigger>
 					<Tabs.Trigger
 						value="bulk_pools"
-						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-violet-700 data-[state=active]:text-white data-[state=active]:shadow-none"
+						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
 					>
 						กองรับคืนพัสดุ
 					</Tabs.Trigger>
@@ -432,6 +446,8 @@
 
 	{#if activeView === 'bulk_pools'}
 		<BulkReturnPoolBoard
+			bind:this={poolBoard}
+			hostOpensPool
 			{shelterCode}
 			initialPoolId={poolUrl.pool}
 			onSelectedPoolChange={(pool) => updatePoolParams({ view: 'bulk_pools', pool })}
