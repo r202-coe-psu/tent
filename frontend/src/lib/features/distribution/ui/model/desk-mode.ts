@@ -10,16 +10,16 @@ export const DEFAULT_DESK_MODE: DeskMode = 'food';
 
 export const DESK_MODES: Record<DeskMode, { label: string; steps: readonly StationTab[] }> = {
 	food: { label: 'อาหาร', steps: ['receive', 'food', 'reconciliation'] },
-	supplies: { label: 'สิ่งของ', steps: ['receive', 'supplies', 'returns', 'reconciliation'] }
+	supplies: { label: 'พัสดุ', steps: ['receive', 'supplies', 'returns', 'reconciliation'] }
 };
 
 export const DESK_MODE_IDS = Object.keys(DESK_MODES) as DeskMode[];
 
 export const STEP_TITLES: Record<StationTab, { title: string; subtitle: string }> = {
-	receive: { title: 'รับของถึงจุดแจก', subtitle: 'Confirm Cargo Arrival' },
+	receive: { title: 'ตรวจรับพัสดุ', subtitle: 'Confirm Cargo Arrival' },
 	food: { title: 'แจกอาหารปรุงสุก', subtitle: 'Ready Meal Handover' },
-	supplies: { title: 'จ่ายพัสดุ & ยืม-คืน', subtitle: 'Supplies & Loans' },
-	returns: { title: 'รับคืนสิ่งของ', subtitle: 'Loan Return Counter' },
+	supplies: { title: 'แจกจ่าย & ให้ยืมพัสดุ', subtitle: 'Supplies & Loans' },
+	returns: { title: 'รับคืนสิ่งของที่ยืม', subtitle: 'Loan Return Counter' },
 	reconciliation: { title: 'ปิดรอบ & คืนของ', subtitle: 'Shift Close & Returns' }
 };
 

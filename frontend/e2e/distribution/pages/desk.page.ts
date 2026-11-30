@@ -17,10 +17,10 @@ export type DeskTab = 'receive' | 'food' | 'supplies' | 'returns' | 'reconciliat
 export type DeskMode = 'food' | 'supplies';
 
 const TAB_NAME: Record<DeskTab, RegExp> = {
-	receive: /^\d\. รับของถึงจุดแจก/,
+	receive: /^\d\. ตรวจรับพัสดุ/,
 	food: /^\d\. แจกอาหารปรุงสุก/,
-	supplies: /^\d\. จ่ายพัสดุ/,
-	returns: /^\d\. รับคืนสิ่งของ/,
+	supplies: /^\d\. แจกจ่าย & ให้ยืมพัสดุ/,
+	returns: /^\d\. รับคืนสิ่งของที่ยืม/,
 	reconciliation: /^\d\. ปิดรอบ/
 };
 
@@ -32,7 +32,7 @@ const TAB_MODE: Partial<Record<DeskTab, DeskMode>> = {
 
 const MODE_NAME: Record<DeskMode, RegExp> = {
 	food: /^อาหาร/,
-	supplies: /^สิ่งของ/
+	supplies: /^พัสดุ/
 };
 
 /** Trigger id of each tab's searchable ticket picker (TicketPicker). */

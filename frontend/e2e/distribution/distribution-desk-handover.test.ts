@@ -514,7 +514,7 @@ test.describe('Tab 2 — ready-meal handover (plan §4.4)', { tag: DESK_TAGS }, 
 		await desk.goto();
 		await desk.openTab('food');
 		await desk.selectPoint(scenarioPoint(scenario));
-		await expect(page.getByRole('group', { name: 'วันที่แจก' })).toBeVisible();
+		await expect(page.locator('#food-day')).toBeVisible();
 
 		// Today is the default day: both of today's tickets are offered, the older one is not.
 		await page.locator('#food-ticket').click();
@@ -527,8 +527,9 @@ test.describe('Tab 2 — ready-meal handover (plan §4.4)', { tag: DESK_TAGS }, 
 		await page.keyboard.press('Escape');
 
 		// CR-241 R5: "ทุกวัน" brings the older open ticket back.
-		const dayFilter = page.getByRole('group', { name: 'วันที่แจก' });
-		await dayFilter.getByRole('button', { name: 'ทุกวัน' }).click();
+		await page.locator('#food-day').click();
+		await page.getByRole('dialog').getByRole('button', { name: 'ทุกวัน' }).click();
+		await expect(page.locator('#food-day')).toHaveText('ทุกวัน');
 		await page.locator('#food-ticket').click();
 		await expect(options.getByRole('button', { name: new RegExp(older.ticketNo) })).toBeVisible();
 		await page.keyboard.press('Escape');
@@ -617,7 +618,7 @@ test.describe('Tab 2 — ready-meal handover (plan §4.4)', { tag: DESK_TAGS }, 
 		await desk.chooseRecipientBySearch(recipient);
 		await desk.fillFoodQty('2');
 		await desk.modeButton('supplies').click();
-		const confirm = page.getByRole('alertdialog', { name: /สลับไปโหมดสิ่งของ/ });
+		const confirm = page.getByRole('alertdialog', { name: /สลับไปโหมดพัสดุ/ });
 		await expect(confirm).toBeVisible();
 		await confirm.getByRole('button', { name: 'อยู่โหมดเดิม' }).click();
 		await expect(confirm).toBeHidden();

@@ -571,39 +571,39 @@
 				</h1>
 			</div>
 		</div>
+
+		<!-- Mode switch: food and supplies work never share a screen -->
+		<div
+			role="group"
+			aria-label="โหมดงานของโต๊ะแจก"
+			class="grid w-full shrink-0 grid-cols-2 gap-1 rounded-xl border border-slate-300 bg-slate-100/70 p-1 sm:w-80"
+		>
+			{#each DESK_MODE_IDS as id (id)}
+				{@const isActive = mode === id}
+				{@const pending = isActive ? 0 : modePendingCount(allTickets, id)}
+				<button
+					type="button"
+					aria-pressed={isActive}
+					onclick={() => selectMode(id)}
+					class="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-all {isActive
+						? 'bg-primary text-primary-foreground shadow-xs'
+						: 'text-slate-600 hover:bg-white/60'}"
+				>
+					{DESK_MODES[id].label}
+					{#if pending > 0}
+						<span
+							class="rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-bold whitespace-nowrap text-amber-900"
+						>
+							มีงาน {pending}
+						</span>
+					{/if}
+				</button>
+			{/each}
+		</div>
 	</header>
 
 	<!-- Lands with the tab strip just under the sticky shelter header, detail right below it -->
 	<div bind:this={contentEl} class="-mt-6 flow-root h-0 scroll-mt-10" aria-hidden="true"></div>
-
-	<!-- Mode switch: food and supplies work never share a screen -->
-	<div
-		role="group"
-		aria-label="โหมดงานของโต๊ะแจก"
-		class="grid grid-cols-2 gap-1 rounded-xl border border-slate-200 bg-slate-100/70 p-1 sm:max-w-sm"
-	>
-		{#each DESK_MODE_IDS as id (id)}
-			{@const isActive = mode === id}
-			{@const pending = isActive ? 0 : modePendingCount(allTickets, id)}
-			<button
-				type="button"
-				aria-pressed={isActive}
-				onclick={() => selectMode(id)}
-				class="flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-bold transition-all {isActive
-					? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
-					: 'text-slate-600 hover:bg-white/60'}"
-			>
-				{DESK_MODES[id].label}
-				{#if pending > 0}
-					<span
-						class="rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-bold whitespace-nowrap text-amber-900"
-					>
-						มีงาน {pending}
-					</span>
-				{/if}
-			</button>
-		{/each}
-	</div>
 
 	<!-- Station Tabs: the steps of the current mode; every step stays visible on a phone -->
 	<div
@@ -619,7 +619,7 @@
 				type="button"
 				onclick={() => selectTab(tab)}
 				aria-pressed={isActive}
-				class="flex min-h-14 min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none lg:p-3.5 {i ===
+				class="relative flex min-h-14 min-w-0 items-center gap-2 rounded-xl border p-2.5 text-left transition-all focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none lg:p-3.5 {i ===
 					steps.length - 1 && steps.length % 2 === 1
 					? 'col-span-2 lg:col-span-1'
 					: ''} {isActive ? meta.active : 'border-slate-200 bg-white hover:border-slate-300'}"
@@ -641,7 +641,7 @@
 				</div>
 				{#if badge}
 					<span
-						class="shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold whitespace-nowrap {meta.badge} {badge.pulse
+						class="absolute -top-2 right-2 rounded-full px-2 py-0.5 text-2xs font-bold whitespace-nowrap shadow-2xs {meta.badge} {badge.pulse
 							? 'animate-pulse'
 							: ''}"
 					>
@@ -719,43 +719,45 @@
 		<div class="space-y-4">
 			{#if showPointFilter || distributingFoodTickets.length > 0}
 				<div class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-					<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-						{#if showPointFilter}
-							{@render pointSelect()}
-						{/if}
-						{#if distributingFoodTickets.length > 0}
-							{@const allDays = foodDay === ALL_SERVICE_DAYS}
-							<div class="space-y-2">
-								<Label
-									id="food-day-label"
-									for="food-day"
-									class="text-sm font-semibold text-slate-700"
-								>
-									วันที่แจก
-								</Label>
-								<div class="flex gap-2" role="group" aria-labelledby="food-day-label">
+					<div class="space-y-3">
+						<p class="text-sm font-bold text-slate-900">กรองตาม</p>
+						<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+							{#if showPointFilter}
+								{@render pointSelect()}
+							{/if}
+							{#if distributingFoodTickets.length > 0}
+								{@const allDays = foodDay === ALL_SERVICE_DAYS}
+								<div class="space-y-2">
+									<Label for="food-day" class="text-sm font-semibold text-slate-700">
+										วันที่แจก
+									</Label>
 									<DatePicker
 										id="food-day"
-										class="!h-12 min-w-0 flex-1 rounded-lg bg-white text-sm font-medium text-slate-900 shadow-2xs"
+										placeholder="ทุกวัน"
+										class="!h-12 rounded-lg bg-white text-sm font-medium text-slate-900 shadow-2xs"
 										format={(iso) => formatServiceDay(iso, thailandCalendarDay())}
 										bind:value={
 											() => (allDays ? '' : foodDay), (v) => (pickedFoodDay = v || ALL_SERVICE_DAYS)
 										}
-									/>
-									<Button
-										type="button"
-										variant="outline"
-										aria-pressed={allDays}
-										onclick={() => (pickedFoodDay = ALL_SERVICE_DAYS)}
-										class="h-12 shrink-0 rounded-lg px-4 text-sm font-semibold shadow-2xs {allDays
-											? 'border-sky-500 bg-sky-50 text-sky-900 hover:bg-sky-50 hover:text-sky-900'
-											: 'bg-white text-slate-700'}"
 									>
-										ทุกวัน
-									</Button>
+										{#snippet footer(close)}
+											<Button
+												type="button"
+												variant={allDays ? 'secondary' : 'ghost'}
+												aria-pressed={allDays}
+												class="w-full justify-center text-sm font-semibold"
+												onclick={() => {
+													pickedFoodDay = ALL_SERVICE_DAYS;
+													close();
+												}}
+											>
+												ทุกวัน
+											</Button>
+										{/snippet}
+									</DatePicker>
 								</div>
-							</div>
-						{/if}
+							{/if}
+						</div>
 					</div>
 					{#if visibleFoodTickets.length > 1}
 						<TicketPicker
