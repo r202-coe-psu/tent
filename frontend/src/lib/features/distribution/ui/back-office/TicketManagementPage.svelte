@@ -306,62 +306,52 @@
 		{
 			id: 'all',
 			label: 'ทั้งหมด',
-			hint: 'รวมทุกสถานะ',
+			hint: 'ทุกสถานะ',
 			icon: ClipboardList,
 			border: 'border-slate-200/80',
-			activeClass: 'border-slate-500 ring-slate-500',
+			activeClass: 'border-slate-500',
 			focusClass: 'focus-visible:ring-slate-500',
-			labelClass: 'text-slate-500',
-			iconClass: 'text-slate-400',
-			hintClass: 'text-slate-400'
+			iconClass: 'text-slate-400'
 		},
 		{
 			id: 'pending_ready',
 			label: 'รอจัด / พร้อมส่ง',
-			hint: 'รอจัดของ • พร้อมส่งออก',
+			hint: 'รอจัดของและพร้อมส่งออก',
 			icon: Clock,
 			border: 'border-amber-200',
-			activeClass: 'border-amber-500 ring-amber-500',
+			activeClass: 'border-amber-500',
 			focusClass: 'focus-visible:ring-amber-500',
-			labelClass: 'text-amber-800',
-			iconClass: 'text-amber-600',
-			hintClass: 'text-amber-700'
+			iconClass: 'text-amber-600'
 		},
 		{
 			id: 'in_progress',
 			label: 'กำลังดำเนินการ',
-			hint: 'นำส่ง • แจกจ่าย • ปิดรอบ',
+			hint: 'กำลังนำส่ง แจกจ่าย หรือปิดรอบ',
 			icon: Send,
 			border: 'border-blue-200',
-			activeClass: 'border-blue-600 ring-blue-600',
+			activeClass: 'border-blue-600',
 			focusClass: 'focus-visible:ring-blue-600',
-			labelClass: 'text-blue-800',
-			iconClass: 'text-blue-600',
-			hintClass: 'text-blue-700'
+			iconClass: 'text-blue-600'
 		},
 		{
 			id: 'returns_closeout',
 			label: 'รับคืน / รอปิดงาน',
-			hint: 'รอตรวจรับคืน • ตรวจรับแล้ว',
+			hint: 'รอตรวจรับคืนและรอปิดงาน',
 			icon: RotateCcw,
 			border: 'border-orange-200',
-			activeClass: 'border-orange-500 ring-orange-500',
+			activeClass: 'border-orange-500',
 			focusClass: 'focus-visible:ring-orange-500',
-			labelClass: 'text-orange-800',
-			iconClass: 'text-orange-600',
-			hintClass: 'text-orange-700'
+			iconClass: 'text-orange-600'
 		},
 		{
 			id: 'completed',
 			label: 'เสร็จสมบูรณ์',
-			hint: 'สมบูรณ์ • ยกเลิก',
+			hint: 'รวมตั๋วที่ยกเลิก',
 			icon: CheckCircle2,
 			border: 'border-slate-200/80',
-			activeClass: 'border-emerald-600 ring-emerald-600',
+			activeClass: 'border-emerald-600',
 			focusClass: 'focus-visible:ring-emerald-600',
-			labelClass: 'text-slate-700',
-			iconClass: 'text-emerald-600',
-			hintClass: 'text-slate-400'
+			iconClass: 'text-emerald-600'
 		}
 	] as const satisfies readonly {
 		id: TicketWorkflowGroupId;
@@ -371,9 +361,7 @@
 		border: string;
 		activeClass: string;
 		focusClass: string;
-		labelClass: string;
 		iconClass: string;
-		hintClass: string;
 	}[];
 </script>
 
@@ -394,9 +382,7 @@
 				<h2 class="text-2xl font-bold tracking-tight text-slate-900">
 					จัดการเบิกจ่ายพัสดุและอาหาร
 				</h2>
-				<p class="text-xs text-slate-500">
-					ศูนย์ควบคุมตั๋วเบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม
-				</p>
+				<p class="text-xs text-slate-500">เบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม</p>
 			</div>
 		</div>
 
@@ -463,18 +449,20 @@
 					type="button"
 					aria-pressed={isActive}
 					onclick={() => handleSelectGroup(card.id)}
-					class="cursor-pointer rounded-xl border bg-white p-4 text-left shadow-2xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:outline-none {card.focusClass} {isActive
-						? `ring-1 ${card.activeClass}`
+					class="min-h-11 cursor-pointer rounded-xl border-2 bg-white p-4 text-left shadow-2xs focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none {card.focusClass} {isActive
+						? card.activeClass
 						: card.border}"
 				>
-					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold {card.labelClass}">{card.label}</span>
-						<card.icon class="h-4 w-4 {card.iconClass}" />
+					<div class="flex items-center justify-between gap-2">
+						<span class="truncate text-sm font-semibold text-slate-700" title={card.label}
+							>{card.label}</span
+						>
+						<card.icon class="size-5 shrink-0 {card.iconClass}" aria-hidden="true" />
 					</div>
-					<div class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+					<div class="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
 						{groupCounts[card.id]}
 					</div>
-					<p class="mt-0.5 text-xs {card.hintClass}">{card.hint}</p>
+					<p class="mt-0.5 truncate text-sm text-slate-500" title={card.hint}>{card.hint}</p>
 				</button>
 			{/each}
 		</div>
