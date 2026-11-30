@@ -185,6 +185,12 @@ describe('summarizeItemLotAge', () => {
 		).toBe('ในคลัง 1 วัน · หมดอายุใน 5 วัน');
 	});
 
+	it('reads a lot received just now as เพิ่งเข้าคลัง, not ในคลัง เพิ่งเข้า', () => {
+		expect(formatLotClockLine({ received_at: new Date(now - 30_000).toISOString() }, now)).toBe(
+			'เพิ่งเข้าคลัง'
+		);
+	});
+
 	it('shows an expired lot without the "หมดอายุใน" prefix', () => {
 		expect(
 			formatLotClockLine(

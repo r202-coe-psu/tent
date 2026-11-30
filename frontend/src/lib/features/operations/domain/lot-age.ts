@@ -164,7 +164,7 @@ export function formatLotClockLine(
 ): string {
 	const parts: string[] = [];
 	const inStock = formatAgeInStock(lot.received_at, now);
-	if (inStock) parts.push(`ในคลัง ${inStock}`);
+	if (inStock) parts.push(inStock === 'เพิ่งเข้า' ? 'เพิ่งเข้าคลัง' : `ในคลัง ${inStock}`);
 	const producedAt = enteredProducedAt(lot);
 	const produced = producedAt ? formatTimeSinceProduced(producedAt, now) : null;
 	if (produced) parts.push(`จากผลิต ${produced}`);

@@ -4,7 +4,6 @@ import { EXPIRING_SOON_DAYS } from '../../domain/stock-summary';
 import {
 	enteredProducedAt,
 	formatAgeInStock,
-	formatLotClockLine,
 	formatTimeUntilExpiry,
 	timeUntilExpiryMs
 } from '../../domain/lot-age';
@@ -53,8 +52,6 @@ export interface LotRow {
 	/** Expiry badge state; null without `lot.expiry` (never inferred from shelf life). */
 	expiryState: LotExpiryState | null;
 	isExpired: boolean;
-	/** "ในคลัง 3 วัน · หมดอายุใน 5 วัน" */
-	clockLine: string;
 	/** Time since receipt, whole days once a day has passed ("10 วัน"); null if unreadable. */
 	inStock: string | null;
 	/** Buddhist-era production date staff entered; null when only the receive time was filled in. */
@@ -116,7 +113,6 @@ export function buildLotRows(
 		expiry: lot.lot?.expiry ? formatThaiShortDate(lot.lot.expiry) : null,
 		...lotExpiryInfo(lot.lot?.expiry ?? null, false, now),
 		isExpired: false,
-		clockLine: formatLotClockLine(lot, now),
 		...lotClocks(lot, now),
 		reason: 'ล็อตนี้ยอดติดลบ — ต้องแก้ยอด (ห้ามเบิกจากล็อตนี้)',
 		isNext: false,
@@ -138,7 +134,6 @@ export function buildLotRows(
 			expiry: expiry ? formatThaiShortDate(expiry) : null,
 			...lotExpiryInfo(expiry, isExpired, now),
 			isExpired,
-			clockLine: formatLotClockLine(lot, now),
 			...lotClocks(lot, now),
 			reason: lotPriorityReason(lot, itemsById?.get(lot.item_id), now),
 			isNext,
