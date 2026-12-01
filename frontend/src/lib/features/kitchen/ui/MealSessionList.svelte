@@ -462,7 +462,7 @@
 					bind:value={search}
 					placeholder="ค้นหาชื่อมื้อ หรือวันที่..."
 					aria-label="ค้นหาชื่อมื้อ หรือวันที่"
-					class="h-10 w-full rounded-lg pl-9 text-sm shadow-2xs"
+					class="h-11 w-full rounded-lg pl-9 text-sm shadow-2xs sm:h-10"
 				/>
 			</div>
 			<div class="flex flex-wrap items-end gap-3">
@@ -473,7 +473,7 @@
 					<Select.Root type="single" bind:value={statusFilter}>
 						<Select.Trigger
 							id="session-status-filter"
-							class="h-10 w-full rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-52"
+							class="h-11 w-full rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-11 sm:h-10 sm:w-52 sm:data-[size=default]:h-10"
 							><Select.Value placeholder="ทั้งหมด"
 								>{STATUS_FILTER_LABELS[statusFilter]}</Select.Value
 							></Select.Trigger
@@ -493,7 +493,7 @@
 					<Select.Root type="single" bind:value={dateRange}>
 						<Select.Trigger
 							id="session-date-range-filter"
-							class="h-10 w-full rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-52"
+							class="h-11 w-full rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-11 sm:h-10 sm:w-52 sm:data-[size=default]:h-10"
 							><Select.Value placeholder="ทั้งหมด">{DATE_RANGE_LABELS[dateRange]}</Select.Value
 							></Select.Trigger
 						>

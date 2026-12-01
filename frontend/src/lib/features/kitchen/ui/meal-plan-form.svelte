@@ -360,7 +360,7 @@
 					<Input
 						id="mp-date"
 						type="date"
-						class="h-10 rounded-lg shadow-2xs"
+						class="h-11 rounded-lg shadow-2xs sm:h-10"
 						bind:value={date}
 						required
 						disabled={isEdit}
@@ -372,7 +372,7 @@
 						id="mp-meal"
 						bind:value={meal}
 						disabled={isEdit}
-						class="flex h-10 w-full rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-2xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50"
+						class="flex h-11 w-full rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-2xs focus:ring-1 focus:ring-ring focus:outline-none disabled:opacity-50 sm:h-10"
 					>
 						{#each Object.entries(MEAL_PERIOD_LABELS) as [value, label] (value)}
 							<option {value}>{label}</option>
@@ -412,7 +412,7 @@
 									<select
 										bind:value={row.itemId}
 										onchange={() => onCustomItemPick(row)}
-										class="flex h-10 min-w-0 flex-1 rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-2xs focus:ring-1 focus:ring-ring focus:outline-none"
+										class="flex h-11 min-w-0 flex-1 rounded-lg border border-input bg-white px-3 py-1 text-sm shadow-2xs focus:ring-1 focus:ring-ring focus:outline-none sm:h-10"
 									>
 										<option value={null} disabled>เลือกวัตถุดิบ...</option>
 										{#if currentUnresolved}
@@ -430,7 +430,7 @@
 											type="number"
 											min="0"
 											step={qtyInputStep(rowDim)}
-											class="h-10 w-full rounded-lg shadow-2xs sm:w-28"
+											class="h-11 w-full rounded-lg shadow-2xs sm:h-10 sm:w-28"
 											placeholder="ต่อคน"
 											aria-label="ปริมาณต่อคน"
 											aria-invalid={!!qtyMessage}
@@ -543,7 +543,7 @@
 						id="mp-halal"
 						type="number"
 						min="0"
-						class="h-10 rounded-lg shadow-2xs"
+						class="h-11 rounded-lg shadow-2xs sm:h-10"
 						bind:value={halal}
 						aria-invalid={subCountErrors.halal !== null}
 						aria-describedby={subCountErrors.halal ? 'mp-halal-error' : undefined}
@@ -557,7 +557,7 @@
 						id="mp-soft"
 						type="number"
 						min="0"
-						class="h-10 rounded-lg shadow-2xs"
+						class="h-11 rounded-lg shadow-2xs sm:h-10"
 						bind:value={softFood}
 						aria-invalid={subCountErrors.softFood !== null}
 						aria-describedby={subCountErrors.softFood ? 'mp-soft-error' : undefined}
@@ -571,7 +571,7 @@
 						id="mp-infant"
 						type="number"
 						min="0"
-						class="h-10 rounded-lg shadow-2xs"
+						class="h-11 rounded-lg shadow-2xs sm:h-10"
 						bind:value={infant}
 						aria-invalid={subCountErrors.infant !== null}
 						aria-describedby={subCountErrors.infant ? 'mp-infant-error' : undefined}
