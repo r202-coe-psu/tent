@@ -15,13 +15,8 @@
 	 * (`applicantSummary`); each list below is one DB page — status and shift go into the selector,
 	 * `bookmark` pages it — and the name search and attendance filters narrow the rows on screen.
 	 */
-	import Search from '@lucide/svelte/icons/search';
-	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Users from '@lucide/svelte/icons/users';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
@@ -29,6 +24,8 @@
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
+	import ApplicantsToolbar from './applicants-toolbar.svelte';
+	import FilterChips from './filter-chips.svelte';
 	import BookmarkPager from './bookmark-pager.svelte';
 	import JobApplicantRow from './job-applicant-row.svelte';
 	import JobApplicantReviewDialog from './job-applicant-review-dialog.svelte';
@@ -300,9 +297,6 @@
 		attendanceFilter = EMPTY_APPLICANT_FILTERS.attendance;
 	}
 
-	const selectTriggerClass =
-		'h-10 data-[size=default]:h-10 w-full min-w-0 rounded-xl bg-background px-3 shadow-xs';
-
 	const tiles = $derived([
 		{
 			key: 'total',
@@ -493,56 +487,14 @@
 				{/each}
 			</div>
 
-			<!-- One toolbar for every tab (#1520): same controls, same place, so nothing jumps when the
-				tab changes. Attendance belongs to the on-shift list and sits inside it. -->
-			<div
-				role="search"
-				aria-label="ค้นหาและกรองผู้สมัคร"
-				class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
-				data-testid="applicants-toolbar"
-			>
-				<div class="relative min-w-0 flex-1">
-					<Search
-						class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-					/>
-					<Input
-						type="search"
-						placeholder="ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx"
-						aria-label="ค้นหาผู้สมัคร"
-						bind:value={search}
-						class="h-10 rounded-xl bg-background pl-9 shadow-xs"
-					/>
-				</div>
-				<div class="flex items-center gap-2">
-					<div class="min-w-0 flex-1 sm:w-72 sm:flex-none">
-						<Select.Root type="single" bind:value={shiftChoice}>
-							<Select.Trigger class={selectTriggerClass} aria-label="กรองตามกะ / วันที่">
-								<span class="inline-flex min-w-0 items-center gap-2">
-									<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" />
-									<span class="truncate">
-										{(shiftOptions.find((o) => o.value === shiftChoice) ?? shiftOptions[0]).label}
-									</span>
-								</span>
-							</Select.Trigger>
-							<Select.Content>
-								{#each shiftOptions as opt (opt.value)}
-									<Select.Item value={opt.value} label={opt.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						class="h-10 shrink-0"
-						disabled={!anyFilterSet}
-						onclick={clearFilters}
-					>
-						ล้างตัวกรอง
-					</Button>
-				</div>
-			</div>
+			<!-- One toolbar for every tab (#1520); attendance belongs to the on-shift list. -->
+			<ApplicantsToolbar
+				bind:search
+				bind:shift={shiftChoice}
+				{shiftOptions}
+				canClear={anyFilterSet}
+				onclear={clearFilters}
+			/>
 
 			{#if listsLoading}
 				<div class="mt-3 space-y-3">
@@ -608,25 +560,13 @@
 					class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
 				>
 					{#if activeList === 'on_shift'}
-						<div
-							role="group"
-							aria-label="กรองตามสถานะการเข้างาน"
-							class="mb-2 flex flex-wrap gap-1.5"
-							data-testid="applicants-attendance-filter"
-						>
-							{#each ATTENDANCE_OPTIONS as opt (opt.value)}
-								<button
-									type="button"
-									aria-pressed={attendanceFilter === opt.value}
-									class="min-h-8 rounded-full border px-3 text-xs font-medium transition-colors {attendanceFilter ===
-									opt.value
-										? 'border-primary bg-primary text-primary-foreground'
-										: 'border-border bg-background text-muted-foreground hover:text-foreground'}"
-									onclick={() => (attendanceFilter = opt.value)}
-								>
-									{opt.label}
-								</button>
-							{/each}
+						<div class="mb-2">
+							<FilterChips
+								bind:value={attendanceFilter}
+								options={ATTENDANCE_OPTIONS}
+								label="กรองตามสถานะการเข้างาน"
+								testid="applicants-attendance-filter"
+							/>
 						</div>
 					{/if}
 					<p class="text-2xs text-muted-foreground">
