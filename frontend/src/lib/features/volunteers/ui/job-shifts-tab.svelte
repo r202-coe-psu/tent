@@ -113,7 +113,13 @@
 		pagedShifts.map((shift) => ({
 			shift,
 			split: splitById.get(shift.id)!,
-			roster: shiftRoster(shift, job._id, pageAssignments, volunteersById)
+			roster: shiftRoster(
+				shift,
+				job._id,
+				// A closed profile is shown only where it can be reopened (#1520).
+				pageAssignments.filter((a) => volunteersById.get(a.volunteer_id)?.status !== 'inactive'),
+				volunteersById
+			)
 		}))
 	);
 

@@ -157,7 +157,12 @@
 	}
 
 	const rows = $derived.by(() => {
-		let list = (attendanceQuery.data ?? []).filter((a) => volunteersById.has(a.volunteer_id));
+		// A closed profile is shown only where it can be reopened (#1520), not on the roster.
+		let list = (attendanceQuery.data ?? []).filter(
+			(a) =>
+				volunteersById.has(a.volunteer_id) &&
+				volunteersById.get(a.volunteer_id)?.status !== 'inactive'
+		);
 		if (tileFilter) {
 			const statuses = TILE_STATUS_GROUPS[tileFilter];
 			list = list.filter((a) => statuses.has(a.status));

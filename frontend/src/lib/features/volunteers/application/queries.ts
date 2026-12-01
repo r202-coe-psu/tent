@@ -29,6 +29,7 @@ import {
 import { authStore } from '$lib/stores/auth.svelte';
 import { useMasterData } from '$lib/features/master-data';
 import { applicantSummary } from '../domain/applicant-board';
+import { withdrawFromUpcoming } from './withdraw-volunteer';
 import { bangkokDateString } from '../domain/duty-window';
 import { computeHubMetrics } from '../domain/hub-metrics';
 import { parseVolunteerScanCode } from '../domain/scan-code';
@@ -741,12 +742,26 @@ export const useUpdateVolunteer = (queryClient: QueryClient) =>
 	}));
 
 /** Soft-deactivates a volunteer profile and refreshes roster-derived metrics. */
+/**
+ * Closes a volunteer profile, then takes back every shift of theirs that has not started and
+ * cancels their pending applications (#1520). Returns how many were withdrawn.
+ */
 export const useDeactivateVolunteer = (queryClient: QueryClient) =>
 	createMutation(() => ({
-		mutationFn: (id: string) => volunteerRepository().deactivate(id),
+		mutationFn: async (id: string) => {
+			await volunteerRepository().deactivate(id);
+			return withdrawFromUpcoming(id, authStore.user?.name ?? 'unknown', Date.now(), {
+				assignments: shiftAssignmentRepository(),
+				applications: jobApplicationRepository()
+			});
+		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 		}
 	}));
 

@@ -347,11 +347,25 @@ describe('mutation invalidation map', () => {
 			keys: () => [volunteerKeys.jobsAll()]
 		},
 		{
-			name: 'useDeactivateVolunteer invalidates volunteers + hubMetrics',
-			seed: () => volunteerRepo.deactivate.mockResolvedValue({ status: 'inactive' }),
+			name: 'useDeactivateVolunteer withdraws upcoming work and invalidates what it touched (#1520)',
+			seed: () => {
+				volunteerRepo.deactivate.mockResolvedValue({ status: 'inactive' });
+				shiftAssignmentRepo.list.mockResolvedValue([]);
+				jobApplicationRepo.list.mockResolvedValue([]);
+			},
 			run: (qc) => useDeactivateVolunteer(qc).mutate('volunteer:1'),
-			afterRun: () => expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1'),
-			keys: () => [volunteerKeys.volunteersAll(), volunteerKeys.hubMetrics()]
+			afterRun: () => {
+				expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1');
+				expect(shiftAssignmentRepo.list).toHaveBeenCalledWith({ volunteerId: 'volunteer:1' });
+			},
+			keys: () => [
+				volunteerKeys.volunteersAll(),
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.shiftAssignmentsAll(),
+				volunteerKeys.jobApplicationsAll(),
+				volunteerKeys.applicantBoardAll(),
+				volunteerKeys.jobsAll()
+			]
 		},
 		{
 			name: 'useReactivateVolunteer invalidates volunteers + hubMetrics',

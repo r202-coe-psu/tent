@@ -160,9 +160,18 @@
 	function confirmDeactivate(event: MouseEvent) {
 		event.preventDefault();
 		deactivateMutation.mutate(volunteer._id, {
-			onSuccess: () => {
+			onSuccess: (result) => {
 				deleteDialogOpen = false;
-				toast.success(`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว`);
+				const withdrawn = [
+					result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
+					result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
+				].filter(Boolean);
+				toast.success(
+					`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว${withdrawn.length > 0 ? ` · ${withdrawn.join(' · ')}` : ''}`
+				);
+				if (result.failed > 0) {
+					toast.error(`ยกเลิกไม่สำเร็จ ${result.failed} รายการ กรุณาตรวจในหน้างานนั้น`);
+				}
 			},
 			onError: (error) => {
 				toast.error(error instanceof Error ? error.message : 'ปิดใช้งานอาสาสมัครไม่สำเร็จ');
