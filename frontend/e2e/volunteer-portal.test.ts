@@ -198,7 +198,7 @@ async function signIn(page: Page, value: string) {
 
 /** Sign in with a ticket code, on the portal's second login tab. */
 async function signInWithToken(page: Page, value: string) {
-	await page.getByRole('button', { name: /สแกน QR ตั๋ว \/ รหัส Token/ }).click();
+	await page.getByRole('button', { name: /สแกน QR ตั๋ว \/ รหัสตั๋ว/ }).click();
 	await page.locator('#volunteer-token-input').fill(value);
 	await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
 }
@@ -231,7 +231,7 @@ test.describe('Volunteer Access Portal (CR-092 หน้าจอ 6)', () => {
 			await openPortalTab(page);
 			await signIn(page, PHONE);
 
-			const card = page.getByRole('heading', { name: 'บัตรอาสาสมัครอัจฉริยะ (QR Role Card)' });
+			const card = page.getByRole('heading', { name: 'บัตรอาสาสมัคร' });
 			const list = page.getByRole('heading', { name: 'รายการงานอาสาสมัครของฉัน' });
 			await expect(card).toBeVisible();
 			await expect(list).toBeVisible();

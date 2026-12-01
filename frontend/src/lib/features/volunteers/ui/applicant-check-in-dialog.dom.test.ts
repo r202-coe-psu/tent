@@ -249,7 +249,7 @@ describe('ApplicantCheckInDialog in check_out mode (#1089)', () => {
 			reason: undefined
 		});
 		expect(mutateAsync).not.toHaveBeenCalled();
-		expect(toast.success).toHaveBeenCalledWith('เช็คเอาต์ออกงาน สมชาย ใจดี แล้ว');
+		expect(toast.success).toHaveBeenCalledWith('เช็คเอาต์ สมชาย ใจดี แล้ว');
 	});
 
 	it('shows who, the code, the shift and when they checked in', async () => {
