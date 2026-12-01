@@ -29,7 +29,7 @@
  *   PLAYWRIGHT_TEST_BASE_URL=http://localhost:4173 pnpm exec playwright test \
  *     e2e/daily-sop-role-assessment.test.ts
  */
-import { test, expect, type Browser, type Page } from '@playwright/test';
+import { test, expect, errors, type Browser, type Page } from '@playwright/test';
 import {
 	bootstrapAdminSession,
 	COUCH_BASE,
@@ -204,16 +204,32 @@ const saveButton = (page: Page) =>
 const radio = (page: Page, questionId: string, value: 'Pass' | 'Fail' | 'Pending') =>
 	page.locator(`input[name="daily-sop-${questionId}"][value="${value}"]`);
 
-/** Open `path` in the E2E shelter: pin it, and redo the visit if the app wandered to another. */
+/**
+ * Open `path` in the E2E shelter: pin it, and redo the visit if the app wandered to another, or if
+ * the page never finished loading. This suite makes far more full page loads than any other, and on
+ * staging about one in a few hundred stalls on an asset: a blank page whose `load` never fires
+ * (builds 117–120, a different position each time). A fresh visit loads it.
+ */
 async function gotoInOurShelter(
 	page: Page,
 	path: string,
 	ready: () => Promise<void>
 ): Promise<void> {
+	let stalled = 0;
 	for (let attempt = 1; attempt <= 3; attempt++) {
 		strayShelterRequests = 0;
 		await pinActiveShelter(page, shelterCode!);
-		await page.goto(path);
+		const loaded = await page.goto(path).then(
+			() => true,
+			(error) => {
+				if (!(error instanceof errors.TimeoutError)) throw error;
+				return false;
+			}
+		);
+		if (!loaded) {
+			stalled += 1;
+			continue;
+		}
 		const ok = await ready().then(
 			() => true,
 			(error) => {
@@ -224,7 +240,11 @@ async function gotoInOurShelter(
 		);
 		if (ok && strayShelterRequests === 0) return;
 	}
-	throw new Error(`the app kept leaving the E2E shelter ${shelterCode} (${path})`);
+	throw new Error(
+		stalled === 3
+			? `${path} never finished loading (3 tries)`
+			: `the app kept leaving the E2E shelter ${shelterCode} (${path})`
+	);
 }
 
 async function openRole(page: Page, role: DailySopRoleCode, date = TODAY): Promise<void> {
