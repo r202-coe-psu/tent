@@ -300,7 +300,8 @@
 		attendanceFilter = EMPTY_APPLICANT_FILTERS.attendance;
 	}
 
-	const selectTriggerClass = 'h-10 w-full min-w-0 rounded-xl bg-background px-3 shadow-xs';
+	const selectTriggerClass =
+		'h-10 data-[size=default]:h-10 w-full min-w-0 rounded-xl bg-background px-3 shadow-xs';
 
 	const tiles = $derived([
 		{
