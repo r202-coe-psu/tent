@@ -3,7 +3,7 @@ id: CR-240
 title: รับอาหารแทนสมาชิกครัวเรือน — distribution_log รายสมาชิก + collected_by_recipient_id
 status: approved
 date: 2026-11-05
-updated: 2026-11-27
+updated: 2026-12-01
 requested_by: feedback อบรมระบบ 2026-11-03 (#1154)
 decided_by: kong
 layer: volatile
@@ -99,5 +99,6 @@ N/A — additive optional field, ไม่ bump `schema_v`, ไม่ backfill.
 - 2026-11-05 — grill สรุปใน #1154 (D1–D8); owner เลือก track แบบไฟล์ CR
 - 2026-11-05 — proposed
 - 2026-11-08 — approved (kong); รันเลข CR-240, ย้ายไป `03-C-supply/`; เพิ่มแถวใน `_index.md`; แก้ schema.md §2.30 กับ CR-121 FR-DST-02/AC-DST-02.1/หน้าจอ 14; ปรับ AC-DST-02.1, immutable, R6 `household_id`, R8 วิธี retry ตามรีวิว PR #1184
-- 2026-11-27 — แก้ R2: ให้สมาชิกรอเข้าพัก (`kiosk_registered`, `arriving`) รับอาหารได้ + แสดงเหตุผลของสมาชิกที่รับไม่ได้ (feedback หน้ารับข้าว); ทีมเสนอ รอ team lead approve; เพิ่มตาราง impact
+- 2026-11-27 — แก้ R2: ให้สมาชิกรอเข้าพัก (`kiosk_registered`, `arriving`) รับอาหารได้ + แสดงเหตุผลของสมาชิกที่รับไม่ได้ (feedback หน้ารับข้าว); ทีมเสนอ; เพิ่มตาราง impact
+- 2026-12-01 — approved (kong): R2 สมาชิกรอเข้าพัก (`kiosk_registered`, `arriving`) รับอาหารได้ ตามที่แก้ใน PR #1598 และรับทราบผลกระทบตามตาราง impact (meal coverage นับคนรอเข้าพักไม่ครบ ไม่แก้ใน CR นี้)
 - 2026-11-11 — เพิ่ม R10 (ร่องรอย QR หมดอายุลงเฉพาะ log ของผู้สแกน ตาม CR-233 A1) ตามรีวิว PR #1208; ยืนยันการตีความ (จดเฉพาะ log ของผู้สแกน) แล้วเมื่อ 2026-11-11; ไม่เปลี่ยนพฤติกรรมโค้ด
