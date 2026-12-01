@@ -11,16 +11,17 @@
 	 * and re-query the server; `skill` and `shiftStatus` filter the already-
 	 * fetched list client-side (there is no server-side index for either).
 	 *
-	 * "ทุกศูนย์พักพิง" stays single-option/disabled — flagged for a CR, not
-	 * wired: `volunteerRepository().list()` only ever reads the *active*
-	 * shelter's CouchDB (`getShelterDb()`, per CONTRIBUTING.md §4 remote-first
-	 * model) — there is no cross-shelter roster query to back a shelter
-	 * picker here.
+	 * The roster only reads the active shelter (remote-first, CONTRIBUTING.md §4), so there is
+	 * no shelter picker; the disabled "ทุกศูนย์พักพิง" placeholder was dropped (#1520).
+	 *
+	 * Laid out like a job's applicants toolbar (#1520): search and "ล้างตัวกรอง" on one row,
+	 * the pickers in one even grid, every control the same height and always on screen.
 	 *
 	 * "บุคลากร" (personnel type) filters on `volunteer.personnel_type`
 	 * (CR-095, schema_v 3) client-side, same pattern as `source`.
 	 */
 	import Search from '@lucide/svelte/icons/search';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { useSkillOptions } from '../application/queries';
@@ -96,97 +97,129 @@
 		{ value: 'no_account', label: 'ยังไม่มีบัญชี' }
 	];
 
-	const selectTriggerClass = 'h-11 w-full min-w-0 rounded-xl bg-background px-3 shadow-xs';
+	const anySet = $derived(
+		search.trim() !== '' ||
+			skill !== '' ||
+			shiftStatus !== '' ||
+			source !== '' ||
+			personnelType !== '' ||
+			account !== ''
+	);
+	function clearAll() {
+		search = '';
+		skill = '';
+		shiftStatus = '';
+		source = '';
+		personnelType = '';
+		account = '';
+	}
+
+	// `data-[size=default]:h-10` beats the trigger's own default height (#1520).
+	const selectTriggerClass =
+		'h-10 data-[size=default]:h-10 w-full min-w-0 rounded-xl bg-background px-3 shadow-xs';
 </script>
 
-<div class="space-y-3">
-	<div class="relative">
-		<Search
-			class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-		/>
-		<Input
-			type="search"
-			placeholder="ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส..."
-			bind:value={search}
-			class="h-11 rounded-xl bg-background pl-9 shadow-xs"
-		/>
+<div role="search" aria-label="ค้นหาและกรองอาสา" class="space-y-2" data-testid="people-toolbar">
+	<div class="flex items-center gap-2">
+		<div class="relative min-w-0 flex-1">
+			<Search
+				class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+			/>
+			<Input
+				type="search"
+				placeholder="ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx"
+				aria-label="ค้นหาอาสา"
+				bind:value={search}
+				class="h-10 rounded-xl bg-background pl-9 shadow-xs"
+			/>
+		</div>
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="h-10 shrink-0"
+			disabled={!anySet}
+			onclick={clearAll}
+		>
+			ล้างตัวกรอง
+		</Button>
 	</div>
 
-	<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-		<Select.Root type="single" value="" disabled>
-			<Select.Trigger class={selectTriggerClass} aria-label="ศูนย์พักพิง">
-				<span class="truncate">ทุกศูนย์พักพิง</span>
-			</Select.Trigger>
-			<Select.Content>
-				<Select.Item value="" label="ทุกศูนย์พักพิง" />
-			</Select.Content>
-		</Select.Root>
+	<div class="grid grid-cols-2 gap-2 lg:grid-cols-5">
+		<div class="min-w-0">
+			<Select.Root type="single" bind:value={skill}>
+				<Select.Trigger class={selectTriggerClass} aria-label="ทักษะ">
+					<span class="truncate">
+						{skillOptions.find((o) => o.value === skill)?.label ?? 'ทุกทักษะ'}
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each skillOptions as opt (opt.value)}
+						<Select.Item value={opt.value} label={opt.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
 
-		<Select.Root type="single" bind:value={skill}>
-			<Select.Trigger class={selectTriggerClass} aria-label="ทักษะ">
-				<span class="truncate">
-					{skillOptions.find((o) => o.value === skill)?.label ?? 'ทุกทักษะ'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each skillOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<div class="min-w-0">
+			<Select.Root type="single" bind:value={shiftStatus}>
+				<Select.Trigger class={selectTriggerClass} aria-label="สถานะกะ">
+					<span class="truncate">
+						{shiftStatusOptions.find((o) => o.value === shiftStatus)?.label ?? 'ทุกสถานะกะ'}
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each shiftStatusOptions as opt (opt.value)}
+						<Select.Item value={opt.value} label={opt.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
 
-		<Select.Root type="single" bind:value={shiftStatus}>
-			<Select.Trigger class={selectTriggerClass} aria-label="สถานะกะ">
-				<span class="truncate">
-					{shiftStatusOptions.find((o) => o.value === shiftStatus)?.label ?? 'ทุกสถานะกะ'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each shiftStatusOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
-	</div>
+		<div class="min-w-0">
+			<Select.Root type="single" bind:value={source}>
+				<Select.Trigger class={selectTriggerClass} aria-label="แหล่งที่มา">
+					<span class="truncate">
+						{sourceOptions.find((o) => o.value === source)?.label ?? 'แหล่งที่มา: ทั้งหมด'}
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each sourceOptions as opt (opt.value)}
+						<Select.Item value={opt.value} label={opt.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
 
-	<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-		<Select.Root type="single" bind:value={source}>
-			<Select.Trigger class={selectTriggerClass} aria-label="แหล่งที่มา">
-				<span class="truncate">
-					{sourceOptions.find((o) => o.value === source)?.label ?? 'แหล่งที่มา: ทั้งหมด'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each sourceOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<div class="min-w-0">
+			<Select.Root type="single" bind:value={personnelType}>
+				<Select.Trigger class={selectTriggerClass} aria-label="บุคลากร">
+					<span class="truncate">
+						{personnelTypeOptions.find((o) => o.value === personnelType)?.label ??
+							'บุคลากร: ทั้งหมด'}
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each personnelTypeOptions as opt (opt.value)}
+						<Select.Item value={opt.value} label={opt.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
 
-		<Select.Root type="single" bind:value={personnelType}>
-			<Select.Trigger class={selectTriggerClass} aria-label="บุคลากร">
-				<span class="truncate">
-					{personnelTypeOptions.find((o) => o.value === personnelType)?.label ?? 'บุคลากร: ทั้งหมด'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each personnelTypeOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
-
-		<Select.Root type="single" bind:value={account}>
-			<Select.Trigger class={selectTriggerClass} aria-label="บัญชีใช้งานระบบ">
-				<span class="truncate">
-					{accountOptions.find((o) => o.value === account)?.label ?? 'บัญชีใช้งาน: ทั้งหมด'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each accountOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<div class="col-span-2 min-w-0 lg:col-span-1">
+			<Select.Root type="single" bind:value={account}>
+				<Select.Trigger class={selectTriggerClass} aria-label="บัญชีใช้งานระบบ">
+					<span class="truncate">
+						{accountOptions.find((o) => o.value === account)?.label ?? 'บัญชีใช้งาน: ทั้งหมด'}
+					</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each accountOptions as opt (opt.value)}
+						<Select.Item value={opt.value} label={opt.label} />
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
 	</div>
 </div>

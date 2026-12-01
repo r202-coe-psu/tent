@@ -208,19 +208,26 @@
 </script>
 
 <div class="space-y-4">
-	<div class="flex items-center gap-2">
-		<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-			<UsersRound class="h-4.5 w-4.5" />
+	<!-- Same shape as a job's applicants list (#1520): title and action, tabs, then one toolbar
+		that stays put whichever tab is open. -->
+	<div class="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h2 class="inline-flex items-center gap-2 text-lg font-bold text-foreground">
+				<span
+					class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+				>
+					<UsersRound class="h-4.5 w-4.5" />
+				</span>
+				รายชื่อและการอนุมัติ
+			</h2>
+			<Button class="gap-1.5" onclick={() => (walkInDialogOpen = true)}>
+				<Zap class="h-4 w-4" />
+				ลงทะเบียนอาสา Walk-in
+			</Button>
 		</div>
-		<h2 class="text-lg font-bold text-foreground">รายชื่อและการอนุมัติ</h2>
-	</div>
-	<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+
 		{#if volunteersQuery.isPending}
-			<div class="flex gap-2">
-				{#each [0, 1, 2] as key (key)}
-					<Skeleton class="h-10 w-28 rounded-xl" />
-				{/each}
-			</div>
+			<Skeleton class="h-11 w-full rounded-xl" />
 		{:else}
 			<VolunteerStatPills
 				total={volunteers.length}
@@ -230,31 +237,24 @@
 			/>
 		{/if}
 
-		<div class="flex flex-wrap items-center gap-2">
-			<Button class="gap-1.5" onclick={() => (walkInDialogOpen = true)}>
-				<Zap class="h-4 w-4" />
-				ลงทะเบียนอาสา Walk-in
-			</Button>
-		</div>
-	</div>
-
-	<VolunteerFilterBar
-		bind:search
-		bind:skill={skillFilter}
-		bind:shiftStatus={shiftStatusFilter}
-		bind:source={sourceFilter}
-		bind:personnelType={personnelTypeFilter}
-		bind:account={accountFilter}
-	/>
-
-	{#if statFilter === 'pending'}
-		<VolunteerApprovalChips
-			countAll={pendingCount}
-			countIdentity={pendingIdentityCount}
-			countSkillCert={pendingSkillCount}
-			bind:selected={approvalChip}
+		<VolunteerFilterBar
+			bind:search
+			bind:skill={skillFilter}
+			bind:shiftStatus={shiftStatusFilter}
+			bind:source={sourceFilter}
+			bind:personnelType={personnelTypeFilter}
+			bind:account={accountFilter}
 		/>
-	{/if}
+
+		{#if statFilter === 'pending'}
+			<VolunteerApprovalChips
+				countAll={pendingCount}
+				countIdentity={pendingIdentityCount}
+				countSkillCert={pendingSkillCount}
+				bind:selected={approvalChip}
+			/>
+		{/if}
+	</div>
 
 	{#if volunteersQuery.isPending}
 		<div class="space-y-3">

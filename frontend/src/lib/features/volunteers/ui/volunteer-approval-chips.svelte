@@ -37,22 +37,25 @@
 	]);
 </script>
 
-<div class="flex flex-wrap items-center gap-2 rounded-xl bg-muted/60 p-2">
-	<span class="inline-flex items-center gap-1 px-1 text-xs font-semibold text-muted-foreground">
-		กรองย่อย:
-	</span>
+<div
+	role="group"
+	aria-label="กรองตามสิ่งที่ต้องตรวจ"
+	class="flex flex-wrap gap-1.5"
+	data-testid="people-approval-chips"
+>
 	{#each chips as chip (chip.key)}
 		<button
 			type="button"
 			disabled={chip.disabled}
 			aria-pressed={selected === chip.key}
 			onclick={() => (selected = chip.key)}
-			class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {selected ===
+			class="min-h-8 rounded-full border px-3 text-xs font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 {selected ===
 			chip.key
 				? 'border-primary bg-primary text-primary-foreground'
-				: 'border-border bg-background text-foreground hover:bg-muted'}"
+				: 'border-border bg-background text-muted-foreground hover:text-foreground'}"
 		>
-			{chip.label} ({chip.value})
+			{chip.label}
+			<span class="tabular-nums">({chip.value})</span>
 		</button>
 	{/each}
 </div>
