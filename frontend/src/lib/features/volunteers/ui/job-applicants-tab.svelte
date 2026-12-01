@@ -16,6 +16,7 @@
 	 * `bookmark` pages it — and the name search and attendance filters narrow the rows on screen.
 	 */
 	import Search from '@lucide/svelte/icons/search';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Users from '@lucide/svelte/icons/users';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -108,7 +109,7 @@
 	let attendanceFilter = $state<ApplicantAttendanceFilter>('all');
 
 	const ATTENDANCE_OPTIONS: { value: ApplicantAttendanceFilter; label: string }[] = [
-		{ value: 'all', label: 'ทุกสถานะการเข้างาน' },
+		{ value: 'all', label: 'ทั้งหมด' },
 		{ value: 'not_checked_in', label: 'ยังไม่เช็คอิน' },
 		{ value: 'awaiting_confirmation', label: 'รอยืนยันการเข้างาน' },
 		{ value: 'working', label: 'กำลังปฏิบัติงาน' },
@@ -146,6 +147,9 @@
 		attendance: attendanceApplies ? attendanceFilter : ('all' as ApplicantAttendanceFilter)
 	});
 	const filtersActive = $derived(hasActiveApplicantFilters(filters));
+	// The clear button also sees the attendance choice kept for the on-shift tab, so it can be
+	// cleared from any tab.
+	const anyFilterSet = $derived(filtersActive || attendanceFilter !== 'all');
 
 	// Pending is paged by person (6 a page); the decided lists by row (10 a page). The page index
 	// is kept per list and per filter choice, so changing a filter starts again at page 1.
@@ -453,32 +457,70 @@
 				</p>
 			</div>
 		{:else}
-			<div class="mt-3 space-y-2">
-				<span id="applicant-filter-search" class="block text-xs font-medium text-muted-foreground"
-					>ค้นหาผู้สมัคร</span
-				>
-				<div class="relative">
+			<!-- Sub-tabs (#1520): one list on screen at a time, each with its whole-job count. -->
+			<div
+				role="tablist"
+				aria-label="รายการผู้สมัคร"
+				class="mt-3 flex flex-wrap gap-1.5 rounded-xl bg-muted/50 p-1"
+			>
+				{#each LIST_TABS as tab (tab.key)}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={activeList === tab.key}
+						data-testid="applicants-list-tab-{tab.key}"
+						class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors {activeList ===
+						tab.key
+							? 'bg-background text-foreground shadow-xs'
+							: 'text-muted-foreground hover:text-foreground'}"
+						onclick={() => (activeList = tab.key)}
+					>
+						{tab.label}
+						<span
+							class="rounded-full px-1.5 text-[11px] tabular-nums {tab.key === 'pending' &&
+							pendingPage.people > 0
+								? 'bg-amber-500 text-white'
+								: 'bg-muted text-muted-foreground'}"
+						>
+							{tab.key === 'pending'
+								? `${pendingPage.people} คน`
+								: tab.key === 'on_shift'
+									? `${onShiftItems.length} กะ`
+									: `${cancelledItems.length} กะ`}
+						</span>
+					</button>
+				{/each}
+			</div>
+
+			<!-- One toolbar for every tab (#1520): same controls, same place, so nothing jumps when the
+				tab changes. Attendance belongs to the on-shift list and sits inside it. -->
+			<div
+				role="search"
+				aria-label="ค้นหาและกรองผู้สมัคร"
+				class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
+				data-testid="applicants-toolbar"
+			>
+				<div class="relative min-w-0 flex-1">
 					<Search
 						class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
 					/>
 					<Input
 						type="search"
-						placeholder="ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส V-xxx"
-						aria-labelledby="applicant-filter-search"
+						placeholder="ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx"
+						aria-label="ค้นหาผู้สมัคร"
 						bind:value={search}
 						class="h-10 rounded-xl bg-background pl-9 shadow-xs"
 					/>
 				</div>
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-					<div class="min-w-0 space-y-1">
-						<span
-							id="applicant-filter-shift"
-							class="block text-xs font-medium text-muted-foreground">กะ / วันที่</span
-						>
+				<div class="flex items-center gap-2">
+					<div class="min-w-0 flex-1 sm:w-72 sm:flex-none">
 						<Select.Root type="single" bind:value={shiftChoice}>
-							<Select.Trigger class={selectTriggerClass} aria-labelledby="applicant-filter-shift">
-								<span class="truncate">
-									{(shiftOptions.find((o) => o.value === shiftChoice) ?? shiftOptions[0]).label}
+							<Select.Trigger class={selectTriggerClass} aria-label="กรองตามกะ / วันที่">
+								<span class="inline-flex min-w-0 items-center gap-2">
+									<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" />
+									<span class="truncate">
+										{(shiftOptions.find((o) => o.value === shiftChoice) ?? shiftOptions[0]).label}
+									</span>
 								</span>
 							</Select.Trigger>
 							<Select.Content>
@@ -488,226 +530,191 @@
 							</Select.Content>
 						</Select.Root>
 					</div>
-					{#if attendanceApplies}
-						<div class="min-w-0 space-y-1">
-							<span
-								id="applicant-filter-attendance"
-								class="block text-xs font-medium text-muted-foreground"
-								>สถานะการเข้างาน (เช็คอิน)</span
-							>
-							<Select.Root type="single" bind:value={attendanceFilter}>
-								<Select.Trigger
-									class={selectTriggerClass}
-									aria-labelledby="applicant-filter-attendance"
-								>
-									<span class="truncate">
-										{ATTENDANCE_OPTIONS.find((o) => o.value === attendanceFilter)?.label}
-									</span>
-								</Select.Trigger>
-								<Select.Content>
-									{#each ATTENDANCE_OPTIONS as opt (opt.value)}
-										<Select.Item value={opt.value} label={opt.label} />
-									{/each}
-								</Select.Content>
-							</Select.Root>
-						</div>
-					{/if}
-				</div>
-				{#if filtersActive}
-					<Button type="button" variant="outline" size="sm" onclick={clearFilters}>
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						class="h-10 shrink-0"
+						disabled={!anyFilterSet}
+						onclick={clearFilters}
+					>
 						ล้างตัวกรอง
 					</Button>
-				{/if}
+				</div>
 			</div>
 
 			{#if listsLoading}
-				<div class="mt-4 space-y-3">
+				<div class="mt-3 space-y-3">
 					<Skeleton class="h-32 w-full rounded-xl" />
 					<Skeleton class="h-32 w-full rounded-xl" />
 				</div>
-			{:else}
-				<!-- Sub-tabs (#1520): one list on screen at a time, each with its whole-job count. -->
-				<div
-					role="tablist"
-					aria-label="รายการผู้สมัคร"
-					class="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-muted/50 p-1"
+			{:else if activeList === 'pending'}
+				<section
+					data-testid="applicants-pending-section"
+					aria-labelledby="applicants-pending-heading"
+					class="mt-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3 sm:p-4"
 				>
-					{#each LIST_TABS as tab (tab.key)}
-						<button
-							type="button"
-							role="tab"
-							aria-selected={activeList === tab.key}
-							data-testid="applicants-list-tab-{tab.key}"
-							class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors {activeList ===
-							tab.key
-								? 'bg-background text-foreground shadow-xs'
-								: 'text-muted-foreground hover:text-foreground'}"
-							onclick={() => (activeList = tab.key)}
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h4
+							id="applicants-pending-heading"
+							class="inline-flex items-center gap-2 text-sm font-bold text-foreground"
 						>
-							{tab.label}
-							<span
-								class="rounded-full px-1.5 text-[11px] tabular-nums {tab.key === 'pending' &&
-								pendingPage.people > 0
-									? 'bg-amber-500 text-white'
-									: 'bg-muted text-muted-foreground'}"
-							>
-								{tab.key === 'pending'
-									? `${pendingPage.people} คน`
-									: tab.key === 'on_shift'
-										? `${onShiftItems.length} กะ`
-										: `${cancelledItems.length} กะ`}
-							</span>
-						</button>
-					{/each}
-				</div>
-
-				{#if activeList === 'pending'}
-					<section
-						data-testid="applicants-pending-section"
-						aria-labelledby="applicants-pending-heading"
-						class="mt-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3 sm:p-4"
-					>
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h4
-								id="applicants-pending-heading"
-								class="inline-flex items-center gap-2 text-sm font-bold text-foreground"
-							>
-								<Hourglass class="h-4 w-4 text-amber-600" />
-								รอพิจารณา{#if pendingGroups.length > 0}
-									({pendingGroups.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
-							</h4>
-							<span class="text-2xs text-muted-foreground"
-								>ทั้งหมด {pendingPage.people} คน · {filtered.pending.length} กะ · เรียงตามวันที่สมัคร</span
-							>
-						</div>
-						{#if pendingGroups.length > 0}
-							<ul class="mt-3 space-y-3">
-								{#each pendingGroups as group (group.key)}
-									{@const volunteer = volunteerFor(group.applications[0])}
-									<JobApplicantRow
-										applications={group.applications}
-										{volunteer}
-										volunteerCode={volunteer?.volunteer_code ?? null}
-										shiftLabelOf={shiftLabelFor}
-										seatsOf={seatsFor}
-										requiredSkills={job.skills_required ?? []}
-										skillOptions={skillCatalog.options}
-										{assignments}
-										{today}
-										onreview={openReview}
-										accessStatus={volunteer ? volunteerAccessStatus(volunteer, accounts) : null}
-										{shelterLine}
-									/>
-								{/each}
-							</ul>
-						{:else}
-							<p class="mt-3 text-center text-xs text-muted-foreground">
-								{filtersActive ? 'ไม่มีผู้รอพิจารณาตามตัวกรอง' : 'ไม่มีผู้รอพิจารณา'}
-							</p>
-						{/if}
-						<BookmarkPager
-							page={pagerOf('pending').index + 1}
-							hasNext={(pagerOf('pending').index + 1) * PENDING_PEOPLE_PER_PAGE <
-								pendingPage.people}
-							pending={pendingQuery.isFetching}
-							onprev={() => goPrev('pending')}
-							onnext={() => goNext('pending', null)}
-						/>
-					</section>
-				{:else}
-					<section
-						data-testid="applicants-{activeList}-section"
-						aria-label={activeList === 'on_shift' ? 'อนุมัติ/มอบหมายแล้ว' : 'ปฏิเสธ/ยกเลิก'}
-						class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
-					>
-						<p class="text-2xs text-muted-foreground">
-							{#if activeList === 'on_shift'}
-								อนุมัติใบสมัคร {counts.confirmed} · มอบหมายโดยเจ้าหน้าที่ {counts.staffAssigned} กะ ·
-								เรียง ต้องเช็คอิน → ต้องเช็คเอาต์ → กะที่จะถึง → ผ่านไปแล้ว
-							{:else}
-								ปฏิเสธ/ยกเลิกทั้งหมด {counts.declined} กะ · ล่าสุดก่อน
-							{/if}
+							<Hourglass class="h-4 w-4 text-amber-600" />
+							รอพิจารณา{#if pendingGroups.length > 0}
+								({pendingGroups.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
+						</h4>
+						<span class="text-2xs text-muted-foreground"
+							>ทั้งหมด {pendingPage.people} คน · {filtered.pending.length} กะ · เรียงตามวันที่สมัคร</span
+						>
+					</div>
+					{#if pendingGroups.length > 0}
+						<ul class="mt-3 space-y-3">
+							{#each pendingGroups as group (group.key)}
+								{@const volunteer = volunteerFor(group.applications[0])}
+								<JobApplicantRow
+									applications={group.applications}
+									{volunteer}
+									volunteerCode={volunteer?.volunteer_code ?? null}
+									shiftLabelOf={shiftLabelFor}
+									seatsOf={seatsFor}
+									requiredSkills={job.skills_required ?? []}
+									skillOptions={skillCatalog.options}
+									{assignments}
+									{today}
+									onreview={openReview}
+									accessStatus={volunteer ? volunteerAccessStatus(volunteer, accounts) : null}
+									{shelterLine}
+								/>
+							{/each}
+						</ul>
+					{:else}
+						<p class="mt-3 text-center text-xs text-muted-foreground">
+							{filtersActive ? 'ไม่มีผู้รอพิจารณาตามตัวกรอง' : 'ไม่มีผู้รอพิจารณา'}
 						</p>
-						{#if decidedEntries.length > 0}
-							<ul class="mt-2 space-y-2">
-								{#each decidedEntries as entry (entry.key)}
-									{#if entry.kind === 'application'}
-										{@const app = entry.application}
-										{@const meta = APPLICATION_STATUS_META[app.status]}
-										<ApplicantCompactRow
-											name={entry.person.name}
-											code={entry.person.code}
-											shiftLine={`${formatThaiShortDate(app.selected_shift.date)} · ${app.selected_shift.start_time} - ${app.selected_shift.end_time} น. · ${shiftLabelFor(app) ?? 'กะถูกลบแล้ว'}`}
-											chip={{ label: meta.label, class: meta.chipClass }}
-											attendance={applicantAttendance(
-												app,
-												assignments,
-												entry.volunteer?.identity_verified ?? false,
-												today
-											)}
-											volunteer={entry.volunteer}
-										>
-											{#snippet details()}
-												<JobApplicantRow
-													applications={[app]}
-													volunteer={entry.volunteer}
-													volunteerCode={entry.person.code}
-													shiftLabelOf={shiftLabelFor}
-													requiredSkills={job.skills_required ?? []}
-													skillOptions={skillCatalog.options}
-													{assignments}
-													{today}
-													onreview={openReview}
-													accessStatus={entry.volunteer
-														? volunteerAccessStatus(entry.volunteer, accounts)
-														: null}
-													{shelterLine}
-												/>
-											{/snippet}
-										</ApplicantCompactRow>
-									{:else}
-										{@const shift = staffShiftFor(entry.shiftId)}
-										<ApplicantCompactRow
-											name={entry.person.name}
-											code={entry.person.code}
-											shiftLine={`${formatThaiShortDate(entry.assignment.date)} · ${shift ? `${shift.start_time} - ${shift.end_time} น. · ${shift.label}` : 'กะถูกลบแล้ว'}`}
-											chip={entry.assignment.status === 'cancelled'
-												? {
-														label: 'ยกเลิกการมอบหมาย',
-														class: 'bg-rose-50 text-rose-700 ring-rose-200'
-													}
-												: {
-														label: 'มอบหมายโดยเจ้าหน้าที่',
-														class: 'bg-sky-50 text-sky-700 ring-sky-200'
-													}}
-											attendance={assignmentAttendance(
-												entry.assignment,
-												entry.volunteer?.identity_verified ?? false,
-												today
-											)}
-											volunteer={entry.volunteer}
-										>
-											{#snippet details()}
-												<StaffAssignmentRow {entry} {shift} {today} />
-											{/snippet}
-										</ApplicantCompactRow>
-									{/if}
-								{/each}
-							</ul>
+					{/if}
+					<BookmarkPager
+						page={pagerOf('pending').index + 1}
+						hasNext={(pagerOf('pending').index + 1) * PENDING_PEOPLE_PER_PAGE < pendingPage.people}
+						pending={pendingQuery.isFetching}
+						onprev={() => goPrev('pending')}
+						onnext={() => goNext('pending', null)}
+					/>
+				</section>
+			{:else}
+				<section
+					data-testid="applicants-{activeList}-section"
+					aria-label={activeList === 'on_shift' ? 'อนุมัติ/มอบหมายแล้ว' : 'ปฏิเสธ/ยกเลิก'}
+					class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
+				>
+					{#if activeList === 'on_shift'}
+						<div
+							role="group"
+							aria-label="กรองตามสถานะการเข้างาน"
+							class="mb-2 flex flex-wrap gap-1.5"
+							data-testid="applicants-attendance-filter"
+						>
+							{#each ATTENDANCE_OPTIONS as opt (opt.value)}
+								<button
+									type="button"
+									aria-pressed={attendanceFilter === opt.value}
+									class="min-h-8 rounded-full border px-3 text-xs font-medium transition-colors {attendanceFilter ===
+									opt.value
+										? 'border-primary bg-primary text-primary-foreground'
+										: 'border-border bg-background text-muted-foreground hover:text-foreground'}"
+									onclick={() => (attendanceFilter = opt.value)}
+								>
+									{opt.label}
+								</button>
+							{/each}
+						</div>
+					{/if}
+					<p class="text-2xs text-muted-foreground">
+						{#if activeList === 'on_shift'}
+							อนุมัติใบสมัคร {counts.confirmed} · มอบหมายโดยเจ้าหน้าที่ {counts.staffAssigned} กะ · เรียง
+							ต้องเช็คอิน → ต้องเช็คเอาต์ → กะที่จะถึง → ผ่านไปแล้ว
 						{:else}
-							<p class="mt-3 text-center text-xs text-muted-foreground">
-								{filtersActive ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ'}
-							</p>
+							ปฏิเสธ/ยกเลิกทั้งหมด {counts.declined} กะ · ล่าสุดก่อน
 						{/if}
-						<BookmarkPager
-							page={pagerOf(activeList).index + 1}
-							hasNext={(pagerOf(activeList).index + 1) * PAGE_SIZE < decidedTotal}
-							pending={reviewedQuery.isFetching || staffQuery.isFetching}
-							onprev={() => goPrev(activeList)}
-							onnext={() => goNext(activeList, null)}
-						/>
-					</section>
-				{/if}
+					</p>
+					{#if decidedEntries.length > 0}
+						<ul class="mt-2 space-y-2">
+							{#each decidedEntries as entry (entry.key)}
+								{#if entry.kind === 'application'}
+									{@const app = entry.application}
+									{@const meta = APPLICATION_STATUS_META[app.status]}
+									<ApplicantCompactRow
+										name={entry.person.name}
+										code={entry.person.code}
+										shiftLine={`${formatThaiShortDate(app.selected_shift.date)} · ${app.selected_shift.start_time} - ${app.selected_shift.end_time} น. · ${shiftLabelFor(app) ?? 'กะถูกลบแล้ว'}`}
+										chip={{ label: meta.label, class: meta.chipClass }}
+										attendance={applicantAttendance(
+											app,
+											assignments,
+											entry.volunteer?.identity_verified ?? false,
+											today
+										)}
+										volunteer={entry.volunteer}
+									>
+										{#snippet details()}
+											<JobApplicantRow
+												applications={[app]}
+												volunteer={entry.volunteer}
+												volunteerCode={entry.person.code}
+												shiftLabelOf={shiftLabelFor}
+												requiredSkills={job.skills_required ?? []}
+												skillOptions={skillCatalog.options}
+												{assignments}
+												{today}
+												onreview={openReview}
+												accessStatus={entry.volunteer
+													? volunteerAccessStatus(entry.volunteer, accounts)
+													: null}
+												{shelterLine}
+											/>
+										{/snippet}
+									</ApplicantCompactRow>
+								{:else}
+									{@const shift = staffShiftFor(entry.shiftId)}
+									<ApplicantCompactRow
+										name={entry.person.name}
+										code={entry.person.code}
+										shiftLine={`${formatThaiShortDate(entry.assignment.date)} · ${shift ? `${shift.start_time} - ${shift.end_time} น. · ${shift.label}` : 'กะถูกลบแล้ว'}`}
+										chip={entry.assignment.status === 'cancelled'
+											? {
+													label: 'ยกเลิกการมอบหมาย',
+													class: 'bg-rose-50 text-rose-700 ring-rose-200'
+												}
+											: {
+													label: 'มอบหมายโดยเจ้าหน้าที่',
+													class: 'bg-sky-50 text-sky-700 ring-sky-200'
+												}}
+										attendance={assignmentAttendance(
+											entry.assignment,
+											entry.volunteer?.identity_verified ?? false,
+											today
+										)}
+										volunteer={entry.volunteer}
+									>
+										{#snippet details()}
+											<StaffAssignmentRow {entry} {shift} {today} />
+										{/snippet}
+									</ApplicantCompactRow>
+								{/if}
+							{/each}
+						</ul>
+					{:else}
+						<p class="mt-3 text-center text-xs text-muted-foreground">
+							{filtersActive ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ'}
+						</p>
+					{/if}
+					<BookmarkPager
+						page={pagerOf(activeList).index + 1}
+						hasNext={(pagerOf(activeList).index + 1) * PAGE_SIZE < decidedTotal}
+						pending={reviewedQuery.isFetching || staffQuery.isFetching}
+						onprev={() => goPrev(activeList)}
+						onnext={() => goNext(activeList, null)}
+					/>
+				</section>
 			{/if}
 		{/if}
 	</div>
