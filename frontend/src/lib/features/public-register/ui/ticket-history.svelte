@@ -12,7 +12,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import BookingTicketView from './booking-ticket.svelte';
 	import type { BookingTicket } from '../application/booking-store.svelte';
-	import { getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
+	import { clearStoredTickets, getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
 	import { checkTicketStatus } from '../data/public-register.api';
 	import { syncStoredTicketStatuses } from '../application/ticket-sync';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -59,6 +59,15 @@
 			}
 			onTicketsChange?.();
 		}
+	}
+
+	function handleClearDevice() {
+		if (!confirm(copy.confirmClearDevice)) return;
+		clearStoredTickets();
+		tickets = [];
+		selectedTicket = null;
+		onTicketsChange?.();
+		toast.success(copy.clearedDeviceToast);
 	}
 
 	function handleConfirmVerified(code: string, e?: MouseEvent) {
@@ -150,7 +159,20 @@
 					<p class="text-xs text-muted-foreground">
 						{copy.subtitle}
 					</p>
+					<p class="mt-0.5 text-2xs text-muted-foreground" data-testid="ticket-retention-note">
+						{copy.retentionNote}
+					</p>
 				</div>
+				<Button
+					type="button"
+					variant="ghost"
+					size="sm"
+					class="h-9 min-h-9 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
+					onclick={handleClearDevice}
+				>
+					<Trash2 class="size-4" />
+					<span>{copy.clearDevice}</span>
+				</Button>
 				{#if onNewBooking}
 					<Button
 						size="sm"

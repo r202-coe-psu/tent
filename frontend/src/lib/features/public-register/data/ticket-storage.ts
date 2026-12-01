@@ -10,7 +10,21 @@ import type { BookingTicket } from '../application/booking-store.svelte';
 const STORAGE_KEY = 'smartshelter_public_booking_tickets';
 const MAX_TICKETS = 20;
 
-export function getStoredTickets(): BookingTicket[] {
+/**
+ * How long a ticket stays on the device after it was booked (#1516). A ticket holds the
+ * citizen's first and last name, so it should not sit in the browser indefinitely; a booking
+ * still unused a month later is no longer the way in.
+ */
+export const TICKET_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Whether a stored ticket is past its time on this device. An unreadable `booked_at` is kept. */
+export function isTicketExpired(ticket: Pick<BookingTicket, 'booked_at'>, now: number): boolean {
+	const bookedAt = Date.parse(ticket.booked_at);
+	return Number.isFinite(bookedAt) && now - bookedAt > TICKET_TTL_MS;
+}
+
+/** The stored tickets still in date; expired ones are dropped from storage as they are read. */
+export function getStoredTickets(now: number = Date.now()): BookingTicket[] {
 	if (typeof localStorage === 'undefined') {
 		return [];
 	}
@@ -19,7 +33,12 @@ export function getStoredTickets(): BookingTicket[] {
 		if (!raw) return [];
 		const parsed = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return [];
-		return parsed;
+		const kept = (parsed as BookingTicket[]).filter((t) => !isTicketExpired(t, now));
+		if (kept.length !== parsed.length) {
+			if (kept.length === 0) localStorage.removeItem(STORAGE_KEY);
+			else localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
+		}
+		return kept;
 	} catch (e) {
 		console.warn('Failed to read booking tickets from localStorage:', e);
 		return [];
