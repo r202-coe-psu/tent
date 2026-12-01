@@ -45,7 +45,6 @@
 	import { volunteerSearchFields } from '../domain/volunteer-search';
 	import {
 		EMPTY_APPLICANT_FILTERS,
-		filterApplicantBoard,
 		filterJobApplicants,
 		hasActiveApplicantFilters,
 		type ApplicantAttendanceFilter,
@@ -64,7 +63,7 @@
 		useVolunteerSearchFields,
 		useVolunteersByIds
 	} from '../application/queries';
-	import { sortStaffAssignments } from '../domain/attendance-order';
+	import { cancelledList, onShiftList } from '../domain/applicant-lists';
 	import { createMinuteClock } from './minute-clock.svelte';
 
 	let { job }: { job: Job } = $props();
@@ -102,19 +101,12 @@
 		}
 	);
 
-	// Filters narrow the lists only; the tiles above keep counting everything (#849).
-	let statusFilter = $state<ApplicantStatusFilter>('all');
+	// Filters narrow the lists only; the tiles above keep counting everything (#849). The list
+	// tabs replace the old status filter (#1520), so a filter never contradicts the open tab.
 	let shiftChoice = $state('all'); // 'all' | 'today' | a `job.shifts[].id`
 	let search = $state('');
 	let attendanceFilter = $state<ApplicantAttendanceFilter>('all');
 
-	const STATUS_OPTIONS: { value: ApplicantStatusFilter; label: string }[] = [
-		{ value: 'all', label: 'ทุกสถานะการพิจารณา' },
-		{ value: 'pending', label: 'รอพิจารณา' },
-		{ value: 'confirmed', label: 'อนุมัติแล้ว' },
-		{ value: 'declined', label: 'ปฏิเสธ/ยกเลิก' },
-		{ value: 'staff', label: 'มอบหมายโดยเจ้าหน้าที่' }
-	];
 	const ATTENDANCE_OPTIONS: { value: ApplicantAttendanceFilter; label: string }[] = [
 		{ value: 'all', label: 'ทุกสถานะการเข้างาน' },
 		{ value: 'not_checked_in', label: 'ยังไม่เช็คอิน' },
@@ -135,23 +127,33 @@
 		const shift = job.shifts.find((s) => s.id === shiftChoice);
 		return shift ? { id: shift.id, date: shift.date } : null;
 	});
+
+	// One list at a time (#1520). Approved and staff-assigned are both people on a shift, so they
+	// share a tab; what was rejected or cancelled has its own.
+	type Section = 'pending' | 'on_shift' | 'cancelled';
+	const LIST_TABS: { key: Section; label: string }[] = [
+		{ key: 'pending', label: 'รอพิจารณา' },
+		{ key: 'on_shift', label: 'อนุมัติ/มอบหมายแล้ว' },
+		{ key: 'cancelled', label: 'ปฏิเสธ/ยกเลิก' }
+	];
+	let activeList = $state<Section>('pending');
+	// Attendance only means something for people on a shift: the filter shows on that tab only.
+	const attendanceApplies = $derived(activeList === 'on_shift');
 	const filters = $derived({
-		status: statusFilter,
+		status: 'all' as ApplicantStatusFilter,
 		shift: shiftCriterion,
 		search,
-		attendance: attendanceFilter
+		attendance: attendanceApplies ? attendanceFilter : ('all' as ApplicantAttendanceFilter)
 	});
 	const filtersActive = $derived(hasActiveApplicantFilters(filters));
 
-	// Each list is one DB page of PAGE_SIZE. The bookmarks seen so far are kept per list and per
-	// filter choice, so changing a filter starts again at page 1 without any reset code.
-	// Pending is paged by person (6 a page, #1520); the decided lists by row (10 a page).
+	// Pending is paged by person (6 a page); the decided lists by row (10 a page). The page index
+	// is kept per list and per filter choice, so changing a filter starts again at page 1.
 	const PENDING_PEOPLE_PER_PAGE = 6;
 	const PAGE_SIZE = 10;
-	type Section = 'pending' | 'reviewed' | 'staff';
 	let pagers = $state<Record<string, { marks: (string | null)[]; index: number }>>({});
 	const pagerKey = (section: Section) =>
-		`${section}|${statusFilter}|${shiftChoice}|${attendanceFilter}|${search.trim()}`;
+		`${section}|${shiftChoice}|${attendanceApplies ? attendanceFilter : 'all'}|${search.trim()}`;
 	const pagerOf = (section: Section) => pagers[pagerKey(section)] ?? { marks: [null], index: 0 };
 	function goNext(section: Section, bookmark: string | null) {
 		const pager = pagerOf(section);
@@ -165,32 +167,6 @@
 		pagers[pagerKey(section)] = { ...pager, index: Math.max(0, pager.index - 1) };
 	}
 
-	// Pending applications have no attendance to match, so any attendance filter hides them.
-	const showPending = $derived(
-		(statusFilter === 'all' || statusFilter === 'pending') && attendanceFilter === 'all'
-	);
-	const showReviewed = $derived(
-		statusFilter === 'all' || statusFilter === 'confirmed' || statusFilter === 'declined'
-	);
-	// One list at a time (#1520): the three lists stacked ran to ten screens on a busy job.
-	const LIST_TABS: { key: Section; label: string }[] = [
-		{ key: 'pending', label: 'รอพิจารณา' },
-		{ key: 'reviewed', label: 'พิจารณาแล้ว' },
-		{ key: 'staff', label: 'มอบหมายโดยเจ้าหน้าที่' }
-	];
-	let listTab = $state<Section>('pending');
-	const activeList = $derived.by<Section>(() => {
-		const allowed: Record<Section, boolean> = {
-			pending: showPending,
-			reviewed: showReviewed,
-			staff: showStaff
-		};
-		if (allowed[listTab]) return listTab;
-		return (['pending', 'reviewed', 'staff'] as const).find((s) => allowed[s]) ?? 'pending';
-	});
-	const showStaff = $derived(
-		statusFilter === 'all' || statusFilter === 'staff' || statusFilter === 'declined'
-	);
 	// Every filter runs over the whole job (#1520) on the summary's slim rows, then each list is
 	// paged and only that page is read in full. Names, nicknames and codes of the job's volunteers
 	// are read only while something is searched.
@@ -210,47 +186,54 @@
 	const people = $derived(
 		new Map((searchFieldsQuery.data ?? []).map((v) => [v._id, volunteerSearchFields(v)]))
 	);
+	const summaryRows = $derived({
+		pending: summaryQuery.data?.pending ?? [],
+		reviewed: summaryQuery.data?.reviewed ?? [],
+		staff: summaryQuery.data?.staff ?? [],
+		assignments: summaryQuery.data?.assignments ?? []
+	});
+	// Counted for every tab with the shift + search choice; attendance narrows the on-shift tab only.
 	const filtered = $derived(
-		filterJobApplicants(
-			{
-				pending: summaryQuery.data?.pending ?? [],
-				reviewed: summaryQuery.data?.reviewed ?? [],
-				staff: summaryQuery.data?.staff ?? [],
-				assignments: summaryQuery.data?.assignments ?? []
-			},
-			filters,
-			{ people, today, now }
-		)
+		filterJobApplicants(summaryRows, { ...filters, attendance: 'all' }, { people, today, now })
+	);
+	const filteredOnShift = $derived(
+		attendanceApplies && attendanceFilter !== 'all'
+			? filterJobApplicants(summaryRows, filters, { people, today, now })
+			: filtered
+	);
+	const onShiftItems = $derived(
+		onShiftList({ ...filteredOnShift, assignments: summaryRows.assignments }, now.getTime())
+	);
+	const cancelledItems = $derived(
+		cancelledList({ ...filtered, assignments: summaryRows.assignments })
 	);
 
 	// Pending: 6 people a page with all of their pending shifts.
 	const pendingPage = $derived(
 		pendingPersonPage(filtered.pending, pagerOf('pending').index, PENDING_PEOPLE_PER_PAGE)
 	);
-	const pendingIds = $derived(showPending && activeList === 'pending' ? pendingPage.ids : []);
+	const pendingIds = $derived(activeList === 'pending' ? pendingPage.ids : []);
 	const pendingQuery = useApplicationsByIds(() => pendingIds);
 
+	// The decided tab on screen: its page of items, split into the two document types to read.
+	const decidedPage = $derived.by(() => {
+		const items =
+			activeList === 'on_shift' ? onShiftItems : activeList === 'cancelled' ? cancelledItems : [];
+		const index = pagerOf(activeList).index;
+		return items.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE);
+	});
+	const decidedTotal = $derived(
+		activeList === 'on_shift'
+			? onShiftItems.length
+			: activeList === 'cancelled'
+				? cancelledItems.length
+				: 0
+	);
 	const reviewedIds = $derived(
-		showReviewed && activeList === 'reviewed'
-			? filtered.reviewed
-					.slice(pagerOf('reviewed').index * PAGE_SIZE, (pagerOf('reviewed').index + 1) * PAGE_SIZE)
-					.map((a) => a._id)
-			: []
+		decidedPage.filter((i) => i.kind === 'application').map((i) => i.id)
 	);
+	const staffIds = $derived(decidedPage.filter((i) => i.kind === 'staff').map((i) => i.id));
 	const reviewedQuery = useApplicationsByIds(() => reviewedIds);
-
-	// Staff-assigned rows are what no confirmed application accounts for, so the summary (which
-	// sees every application and assignment of the job) names them; only this page's documents
-	// are then read. Needs check-in, needs check-out, upcoming, then past (#1520); sorted before
-	// paging so page 1 leads with them.
-	const staffRows = $derived(sortStaffAssignments(filtered.staff, now.getTime()));
-	const staffIds = $derived(
-		showStaff && activeList === 'staff'
-			? staffRows
-					.slice(pagerOf('staff').index * PAGE_SIZE, (pagerOf('staff').index + 1) * PAGE_SIZE)
-					.map((a) => a._id)
-			: []
-	);
 	const staffQuery = useStaffAssignmentPage(() => staffIds);
 	const staffDocs = $derived.by(() => {
 		const byId = new Map((staffQuery.data ?? []).map((a) => [a._id, a]));
@@ -286,37 +269,28 @@
 		summaryQuery.isPending || (pageVolunteerIds.length > 0 && volunteersQuery.isPending)
 	);
 
-	const view = $derived(
-		filterApplicantBoard(
-			{
-				pending: groupApplicationsByApplicant(pendingItems),
-				history: [
-					...reviewedItems.map((a) => applicationEntry(a, volunteerById)),
-					...staffDocs.map((a) => staffEntry(a, volunteerById))
-				].sort((a, b) => b.decidedAt.localeCompare(a.decidedAt) || a.key.localeCompare(b.key))
-			},
-			// Already filtered over the whole job above; this only builds the rows.
-			EMPTY_APPLICANT_FILTERS,
-			{ assignments, volunteers: volunteerById, today, now }
-		)
-	);
-	const reviewedView = $derived(view.history.filter((e) => e.kind === 'application'));
-	// Keep the page's order (checked in, checked out, upcoming), not the history's by-date order.
-	const staffView = $derived.by(() => {
-		const order = new Map(staffIds.map((id, i) => [id, i]));
-		return view.history
-			.filter((e) => e.kind === 'staff')
-			.sort((a, b) => (order.get(a.key) ?? 0) - (order.get(b.key) ?? 0));
+	const pendingGroups = $derived(groupApplicationsByApplicant(pendingItems));
+	const viewPendingShifts = $derived(pendingGroups.reduce((n, g) => n + g.applications.length, 0));
+	// The decided page's rows, in the page's order (needs check-in first, or newest first).
+	const decidedEntries = $derived.by(() => {
+		const apps = new Map(reviewedItems.map((a) => [a._id, a]));
+		const staff = new Map(staffDocs.map((a) => [a._id, a]));
+		return decidedPage.flatMap((item) => {
+			if (item.kind === 'application') {
+				const doc = apps.get(item.id);
+				return doc ? [applicationEntry(doc, volunteerById)] : [];
+			}
+			const doc = staff.get(item.id);
+			return doc ? [staffEntry(doc, volunteerById)] : [];
+		});
 	});
-	const viewPendingShifts = $derived(view.pending.reduce((n, g) => n + g.applications.length, 0));
 	const listsLoading = $derived(
-		(showPending && pendingIds.length > 0 && pendingQuery.isPending) ||
-			(showReviewed && reviewedIds.length > 0 && reviewedQuery.isPending) ||
-			(showStaff && staffIds.length > 0 && staffQuery.isPending)
+		(pendingIds.length > 0 && pendingQuery.isPending) ||
+			(reviewedIds.length > 0 && reviewedQuery.isPending) ||
+			(staffIds.length > 0 && staffQuery.isPending)
 	);
 
 	function clearFilters() {
-		statusFilter = EMPTY_APPLICANT_FILTERS.status;
 		shiftChoice = 'all';
 		search = EMPTY_APPLICANT_FILTERS.search;
 		attendanceFilter = EMPTY_APPLICANT_FILTERS.attendance;
@@ -327,7 +301,7 @@
 	const tiles = $derived([
 		{
 			key: 'total',
-			status: 'all' as ApplicantStatusFilter,
+			list: null as Section | null,
 			label: 'ผู้สมัครทั้งหมด',
 			value: counts.people,
 			unit: 'คน',
@@ -335,7 +309,7 @@
 		},
 		{
 			key: 'pending',
-			status: 'pending' as ApplicantStatusFilter,
+			list: 'pending' as Section | null,
 			label: 'รอพิจารณา',
 			value: counts.pending,
 			unit: 'กะ',
@@ -343,7 +317,7 @@
 		},
 		{
 			key: 'confirmed',
-			status: 'confirmed' as ApplicantStatusFilter,
+			list: 'on_shift' as Section | null,
 			label: 'อนุมัติใบสมัครแล้ว',
 			value: counts.confirmed,
 			unit: 'กะ',
@@ -351,7 +325,7 @@
 		},
 		{
 			key: 'declined',
-			status: 'declined' as ApplicantStatusFilter,
+			list: 'cancelled' as Section | null,
 			label: '✕ ปฏิเสธ/ยกเลิก',
 			value: counts.declined,
 			unit: 'กะ',
@@ -359,7 +333,7 @@
 		},
 		{
 			key: 'staff',
-			status: 'staff' as ApplicantStatusFilter,
+			list: 'on_shift' as Section | null,
 			label: 'มอบหมายโดยเจ้าหน้าที่',
 			value: counts.staffAssigned,
 			unit: 'กะ',
@@ -436,11 +410,13 @@
 		{#each tiles as tile (tile.key)}
 			<button
 				type="button"
-				aria-pressed={statusFilter === tile.status}
-				onclick={() => (statusFilter = tile.status)}
+				aria-pressed={tile.list !== null && activeList === tile.list}
+				onclick={() => {
+					if (tile.list) activeList = tile.list;
+				}}
 				class={[
 					'rounded-2xl border p-3.5 text-left transition-shadow focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-					statusFilter === tile.status && 'ring-2 ring-primary',
+					tile.list !== null && activeList === tile.list && 'ring-2 ring-primary',
 					tile.tone
 				]}
 			>
@@ -493,26 +469,7 @@
 						class="h-10 rounded-xl bg-background pl-9 shadow-xs"
 					/>
 				</div>
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-					<div class="min-w-0 space-y-1">
-						<span
-							id="applicant-filter-status"
-							class="block text-xs font-medium text-muted-foreground"
-							>สถานะการพิจารณา (เจ้าหน้าที่)</span
-						>
-						<Select.Root type="single" bind:value={statusFilter}>
-							<Select.Trigger class={selectTriggerClass} aria-labelledby="applicant-filter-status">
-								<span class="truncate">
-									{STATUS_OPTIONS.find((o) => o.value === statusFilter)?.label}
-								</span>
-							</Select.Trigger>
-							<Select.Content>
-								{#each STATUS_OPTIONS as opt (opt.value)}
-									<Select.Item value={opt.value} label={opt.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 					<div class="min-w-0 space-y-1">
 						<span
 							id="applicant-filter-shift"
@@ -531,28 +488,30 @@
 							</Select.Content>
 						</Select.Root>
 					</div>
-					<div class="min-w-0 space-y-1">
-						<span
-							id="applicant-filter-attendance"
-							class="block text-xs font-medium text-muted-foreground"
-							>สถานะการเข้างาน (เช็คอิน)</span
-						>
-						<Select.Root type="single" bind:value={attendanceFilter}>
-							<Select.Trigger
-								class={selectTriggerClass}
-								aria-labelledby="applicant-filter-attendance"
+					{#if attendanceApplies}
+						<div class="min-w-0 space-y-1">
+							<span
+								id="applicant-filter-attendance"
+								class="block text-xs font-medium text-muted-foreground"
+								>สถานะการเข้างาน (เช็คอิน)</span
 							>
-								<span class="truncate">
-									{ATTENDANCE_OPTIONS.find((o) => o.value === attendanceFilter)?.label}
-								</span>
-							</Select.Trigger>
-							<Select.Content>
-								{#each ATTENDANCE_OPTIONS as opt (opt.value)}
-									<Select.Item value={opt.value} label={opt.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
+							<Select.Root type="single" bind:value={attendanceFilter}>
+								<Select.Trigger
+									class={selectTriggerClass}
+									aria-labelledby="applicant-filter-attendance"
+								>
+									<span class="truncate">
+										{ATTENDANCE_OPTIONS.find((o) => o.value === attendanceFilter)?.label}
+									</span>
+								</Select.Trigger>
+								<Select.Content>
+									{#each ATTENDANCE_OPTIONS as opt (opt.value)}
+										<Select.Item value={opt.value} label={opt.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+					{/if}
 				</div>
 				{#if filtersActive}
 					<Button type="button" variant="outline" size="sm" onclick={clearFilters}>
@@ -574,23 +533,16 @@
 					class="mt-4 flex flex-wrap gap-1.5 rounded-xl bg-muted/50 p-1"
 				>
 					{#each LIST_TABS as tab (tab.key)}
-						{@const enabled =
-							tab.key === 'pending'
-								? showPending
-								: tab.key === 'reviewed'
-									? showReviewed
-									: showStaff}
 						<button
 							type="button"
 							role="tab"
 							aria-selected={activeList === tab.key}
-							disabled={!enabled}
 							data-testid="applicants-list-tab-{tab.key}"
-							class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors disabled:opacity-40 {activeList ===
+							class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors {activeList ===
 							tab.key
 								? 'bg-background text-foreground shadow-xs'
 								: 'text-muted-foreground hover:text-foreground'}"
-							onclick={() => (listTab = tab.key)}
+							onclick={() => (activeList = tab.key)}
 						>
 							{tab.label}
 							<span
@@ -601,15 +553,15 @@
 							>
 								{tab.key === 'pending'
 									? `${pendingPage.people} คน`
-									: tab.key === 'reviewed'
-										? `${filtered.reviewed.length} กะ`
-										: `${staffRows.length} กะ`}
+									: tab.key === 'on_shift'
+										? `${onShiftItems.length} กะ`
+										: `${cancelledItems.length} กะ`}
 							</span>
 						</button>
 					{/each}
 				</div>
 
-				{#if activeList === 'pending' && showPending}
+				{#if activeList === 'pending'}
 					<section
 						data-testid="applicants-pending-section"
 						aria-labelledby="applicants-pending-heading"
@@ -621,16 +573,16 @@
 								class="inline-flex items-center gap-2 text-sm font-bold text-foreground"
 							>
 								<Hourglass class="h-4 w-4 text-amber-600" />
-								รอพิจารณา{#if view.pending.length > 0}
-									({view.pending.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
+								รอพิจารณา{#if pendingGroups.length > 0}
+									({pendingGroups.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
 							</h4>
 							<span class="text-2xs text-muted-foreground"
 								>ทั้งหมด {pendingPage.people} คน · {filtered.pending.length} กะ · เรียงตามวันที่สมัคร</span
 							>
 						</div>
-						{#if view.pending.length > 0}
+						{#if pendingGroups.length > 0}
 							<ul class="mt-3 space-y-3">
-								{#each view.pending as group (group.key)}
+								{#each pendingGroups as group (group.key)}
 									{@const volunteer = volunteerFor(group.applications[0])}
 									<JobApplicantRow
 										applications={group.applications}
@@ -662,18 +614,23 @@
 							onnext={() => goNext('pending', null)}
 						/>
 					</section>
-				{:else if activeList === 'reviewed' && showReviewed}
+				{:else}
 					<section
-						data-testid="applicants-reviewed-section"
-						aria-label="พิจารณาแล้ว"
+						data-testid="applicants-{activeList}-section"
+						aria-label={activeList === 'on_shift' ? 'อนุมัติ/มอบหมายแล้ว' : 'ปฏิเสธ/ยกเลิก'}
 						class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
 					>
 						<p class="text-2xs text-muted-foreground">
-							ทั้งหมด: อนุมัติ {counts.confirmed} · ปฏิเสธ/ยกเลิก {counts.declined} · เรียงตามวันที่พิจารณาล่าสุด
+							{#if activeList === 'on_shift'}
+								อนุมัติใบสมัคร {counts.confirmed} · มอบหมายโดยเจ้าหน้าที่ {counts.staffAssigned} กะ ·
+								เรียง ต้องเช็คอิน → ต้องเช็คเอาต์ → กะที่จะถึง → ผ่านไปแล้ว
+							{:else}
+								ปฏิเสธ/ยกเลิกทั้งหมด {counts.declined} กะ · ล่าสุดก่อน
+							{/if}
 						</p>
-						{#if reviewedView.length > 0}
+						{#if decidedEntries.length > 0}
 							<ul class="mt-2 space-y-2">
-								{#each reviewedView as entry (entry.key)}
+								{#each decidedEntries as entry (entry.key)}
 									{#if entry.kind === 'application'}
 										{@const app = entry.application}
 										{@const meta = APPLICATION_STATUS_META[app.status]}
@@ -708,47 +665,21 @@
 												/>
 											{/snippet}
 										</ApplicantCompactRow>
-									{/if}
-								{/each}
-							</ul>
-						{:else}
-							<p class="mt-3 text-center text-xs text-muted-foreground">
-								{filtersActive
-									? 'ไม่มีรายการที่พิจารณาแล้วตามตัวกรอง'
-									: 'ยังไม่มีรายการที่พิจารณาแล้ว'}
-							</p>
-						{/if}
-						<BookmarkPager
-							page={pagerOf('reviewed').index + 1}
-							hasNext={(pagerOf('reviewed').index + 1) * PAGE_SIZE < filtered.reviewed.length}
-							pending={reviewedQuery.isFetching}
-							onprev={() => goPrev('reviewed')}
-							onnext={() => goNext('reviewed', null)}
-						/>
-					</section>
-				{:else if activeList === 'staff' && showStaff}
-					<section
-						data-testid="applicants-staff-section"
-						aria-label="มอบหมายโดยเจ้าหน้าที่"
-						class="mt-3 rounded-xl border border-border bg-muted/20 p-3 sm:p-4"
-					>
-						<p class="text-2xs text-muted-foreground">
-							เจ้าหน้าที่ใส่เข้ากะเองโดยไม่มีใบสมัคร · เรียง ต้องเช็คอิน → ต้องเช็คเอาต์ →
-							กะที่จะถึง → ผ่านไปแล้ว
-						</p>
-						{#if staffView.length > 0}
-							<ul class="mt-2 space-y-2">
-								{#each staffView as entry (entry.key)}
-									{#if entry.kind === 'staff'}
+									{:else}
 										{@const shift = staffShiftFor(entry.shiftId)}
 										<ApplicantCompactRow
 											name={entry.person.name}
 											code={entry.person.code}
 											shiftLine={`${formatThaiShortDate(entry.assignment.date)} · ${shift ? `${shift.start_time} - ${shift.end_time} น. · ${shift.label}` : 'กะถูกลบแล้ว'}`}
-											chip={{
-												label: 'มอบหมายโดยเจ้าหน้าที่',
-												class: 'bg-sky-50 text-sky-700 ring-sky-200'
-											}}
+											chip={entry.assignment.status === 'cancelled'
+												? {
+														label: 'ยกเลิกการมอบหมาย',
+														class: 'bg-rose-50 text-rose-700 ring-rose-200'
+													}
+												: {
+														label: 'มอบหมายโดยเจ้าหน้าที่',
+														class: 'bg-sky-50 text-sky-700 ring-sky-200'
+													}}
 											attendance={assignmentAttendance(
 												entry.assignment,
 												entry.volunteer?.identity_verified ?? false,
@@ -765,15 +696,15 @@
 							</ul>
 						{:else}
 							<p class="mt-3 text-center text-xs text-muted-foreground">
-								{filtersActive ? 'ไม่มีการมอบหมายตามตัวกรอง' : 'ยังไม่มีการมอบหมายโดยเจ้าหน้าที่'}
+								{filtersActive ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ'}
 							</p>
 						{/if}
 						<BookmarkPager
-							page={pagerOf('staff').index + 1}
-							hasNext={(pagerOf('staff').index + 1) * PAGE_SIZE < staffRows.length}
-							pending={staffQuery.isFetching}
-							onprev={() => goPrev('staff')}
-							onnext={() => goNext('staff', null)}
+							page={pagerOf(activeList).index + 1}
+							hasNext={(pagerOf(activeList).index + 1) * PAGE_SIZE < decidedTotal}
+							pending={reviewedQuery.isFetching || staffQuery.isFetching}
+							onprev={() => goPrev(activeList)}
+							onnext={() => goNext(activeList, null)}
 						/>
 					</section>
 				{/if}

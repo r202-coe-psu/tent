@@ -154,7 +154,16 @@
 			list = list.filter((v) => attendanceByVolunteer.get(v._id)?.status === shiftStatusFilter);
 		}
 
-		return list;
+		// Whoever staff must check or approve comes first (#1520), closed profiles last; the order
+		// is otherwise kept (stable sort).
+		const rank = (v: Volunteer) =>
+			v.status === 'inactive'
+				? 2
+				: identityVerificationStatus(v) !== 'verified' ||
+					  hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
+					? 0
+					: 1;
+		return [...list].sort((a, b) => rank(a) - rank(b));
 	});
 
 	const PAGE_SIZE = 10;

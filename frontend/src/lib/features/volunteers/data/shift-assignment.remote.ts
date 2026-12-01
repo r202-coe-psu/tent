@@ -50,6 +50,7 @@ const SUMMARY_FIELDS = [
 	'date',
 	'status',
 	'created_at',
+	'updated_at',
 	// For the staff-assigned list order (#1520): checked in, checked out, then upcoming.
 	'duty_window',
 	'check_in_at',
