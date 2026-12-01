@@ -11,7 +11,7 @@
 
 <script lang="ts">
 	/**
-	 * "ค้นหาคนในศูนย์" — optional shortcut at the top of the walk-in dialog (#1062).
+	 * "ค้นหาผู้พักพิงในศูนย์" — optional shortcut at the top of the walk-in dialog (#1062).
 	 *
 	 * An evacuee who comes to volunteer is looked up in the ACTIVE shelter's own roster
 	 * (`useSearchEvacuees` reads only the active shelter's CouchDB; its query key carries the
@@ -110,8 +110,8 @@
 
 <div class="space-y-2 rounded-xl border border-dashed border-border bg-muted/20 p-3">
 	<Label for="walk-in-evacuee-search" class="text-sm font-semibold">
-		ค้นหาคนในศูนย์{shelterLabel ? ` ${shelterLabel}` : ''}
-		<span class="font-normal text-muted-foreground">(ทางเลือก / Optional)</span>
+		ค้นหาผู้พักพิงในศูนย์{shelterLabel ? ` ${shelterLabel}` : ''}
+		<span class="font-normal text-muted-foreground">(ไม่บังคับ)</span>
 	</Label>
 	<div class="relative">
 		<Search

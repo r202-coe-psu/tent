@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * On-Site Check-In — "ค้นหาด่วน (Search Fallback)" card. Free-text search over
+	 * On-Site Check-In — "ค้นหาด้วยชื่อหรือเบอร์โทร" card. Free-text search over
 	 * the already-loaded volunteer list (same "fetch once, filter client-side"
 	 * convention as `people-tab.svelte`/`roster-attendance-tab.svelte`) — matches
 	 * name/nickname, `volunteer_code`, or phone, all synchronously.
@@ -77,13 +77,13 @@
 	<Card.Content class="space-y-3">
 		<div class="flex items-center gap-2">
 			<Search class="size-4 text-muted-foreground" />
-			<h3 class="text-sm font-bold text-foreground">ค้นหาด่วน (Search Fallback)</h3>
-			<span class="ml-auto text-[11px] text-muted-foreground">กรณีแบตหมด / ไม่มีตั๋ว</span>
+			<h3 class="text-sm font-bold text-foreground">ค้นหาด้วยชื่อหรือเบอร์โทร</h3>
+			<span class="ml-auto text-[11px] text-muted-foreground">กรณีมือถือแบตหมด / ไม่มีตั๋ว</span>
 		</div>
 		<p class="text-[11px] text-muted-foreground">
 			พิมพ์ <span class="font-semibold text-foreground">เบอร์โทร</span>,
 			<span class="font-semibold text-foreground">ชื่อ</span>, หรือ
-			<span class="font-semibold text-foreground">Token</span>:
+			<span class="font-semibold text-foreground">รหัสตั๋ว</span>:
 		</p>
 		<div class="relative">
 			<Search
@@ -91,7 +91,7 @@
 			/>
 			<Input
 				type="text"
-				placeholder="พิมพ์เบอร์โทร, ชื่อ, ชื่อเล่น, รหัส หรือ Token..."
+				placeholder="พิมพ์เบอร์โทร ชื่อ ชื่อเล่น รหัสอาสา หรือรหัสตั๋ว..."
 				bind:value={searchQuery}
 				class="h-11 pl-9"
 			/>

@@ -150,7 +150,7 @@ describe('ApplicantCheckInDialog', () => {
 				method: 'manual_override',
 				reason: 'ลืมโทรศัพท์'
 			});
-			expect(toast.success).toHaveBeenCalledWith('เช็คอินเข้างาน สมชาย ใจดี แล้ว');
+			expect(toast.success).toHaveBeenCalledWith('เช็คอิน สมชาย ใจดี แล้ว');
 		});
 
 		it('reports a failed check-in without claiming success', async () => {
@@ -177,7 +177,7 @@ describe('ApplicantCheckInDialog', () => {
 				method: 'qr',
 				reason: undefined
 			});
-			expect(toast.success).toHaveBeenCalledWith('เช็คอินเข้างาน สมชาย ใจดี แล้ว');
+			expect(toast.success).toHaveBeenCalledWith('เช็คอิน สมชาย ใจดี แล้ว');
 		});
 
 		it('refuses a QR of another volunteer and names whose it is', async () => {

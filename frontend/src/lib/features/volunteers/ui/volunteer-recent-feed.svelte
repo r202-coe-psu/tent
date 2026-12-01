@@ -1,5 +1,5 @@
 <script lang="ts">
-	/** On-Site Check-In — "ประวัติการเช็คอินล่าสุด (Recent Check-in Live Feed)" card. */
+	/** On-Site Check-In — "เช็คอิน/เช็คเอาต์ล่าสุด" card. */
 	import History from '@lucide/svelte/icons/history';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -39,13 +39,11 @@
 		<div class="flex items-center justify-between">
 			<div class="flex items-center gap-2">
 				<History class="size-4 text-muted-foreground" />
-				<h3 class="text-sm font-bold text-foreground">
-					ประวัติการเช็คอินล่าสุด (Recent Check-in Live Feed)
-				</h3>
+				<h3 class="text-sm font-bold text-foreground">เช็คอิน/เช็คเอาต์ล่าสุด</h3>
 			</div>
 			<Badge variant="outline" class="gap-1 text-[10px] text-muted-foreground">
 				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-				อัปเดต Real-Time
+				อัปเดตทันที
 			</Badge>
 		</div>
 		{#if isPending}
@@ -64,18 +62,18 @@
 								? 'bg-emerald-100 text-emerald-700'
 								: 'bg-slate-100 text-slate-600'}"
 						>
-							{event.kind === 'in' ? 'IN' : 'OUT'}
+							{event.kind === 'in' ? 'เข้า' : 'ออก'}
 						</span>
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-xs font-bold text-foreground">{fullName(event.volunteer)}</p>
 							<p class="truncate text-[11px] text-muted-foreground">
-								{jobsById.get(event.assignment.job_id)?.title ?? event.assignment.station} • จุดสแกนหน้างาน
+								{jobsById.get(event.assignment.job_id)?.title ?? 'งานอาสา'}
 							</p>
 						</div>
 						<div class="shrink-0 text-right">
 							<p class="text-xs font-bold text-foreground">{formatTime(event.at)} น.</p>
 							<p class="text-[10px] text-muted-foreground">
-								{event.kind === 'in' ? 'เข้างาน' : 'ออกงาน'}
+								{event.kind === 'in' ? 'เช็คอิน' : 'เช็คเอาต์'}
 							</p>
 						</div>
 					</div>

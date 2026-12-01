@@ -188,7 +188,7 @@ describe('WalkInRegistrationDialog — search shelter evacuees (#1062)', () => {
 	it('shows the optional search box above the form fields', async () => {
 		await render();
 		expect(searchBox()).not.toBeNull();
-		expect(document.body.textContent).toContain('ค้นหาคนในศูนย์');
+		expect(document.body.textContent).toContain('ค้นหาผู้พักพิงในศูนย์');
 		expect(field('first_name')).toBeTruthy();
 	});
 
@@ -448,7 +448,7 @@ describe('WalkInRegistrationDialog — who may search evacuees (#1062)', () => {
 		mocks.roles = roles;
 		await render();
 		expect(searchBox()).toBeNull();
-		expect(document.body.textContent).not.toContain('ค้นหาคนในศูนย์');
+		expect(document.body.textContent).not.toContain('ค้นหาผู้พักพิงในศูนย์');
 		expect(mocks.hookCalls).toBe(0);
 		expect(mocks.gate).toBeNull();
 		expect(mocks.enabledReads).toHaveLength(0);

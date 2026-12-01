@@ -58,7 +58,7 @@
 			<span
 				class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900 tabular-nums"
 			>
-				มีอาสาถือที่นั่ง {minQuota} คน
+				มีอาสาอยู่ในกะแล้ว {minQuota} คน
 			</span>
 		{/if}
 	</div>
@@ -75,7 +75,9 @@
 
 	<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 		<div class="col-span-2 space-y-1.5 lg:col-span-1">
-			<Label for="{fieldId}-date" class="text-sm font-semibold text-slate-700">วันที่ทำงาน</Label>
+			<Label for="{fieldId}-date" class="text-sm font-semibold text-slate-700"
+				>วันที่ปฏิบัติงาน</Label
+			>
 			<DatePicker
 				id="{fieldId}-date"
 				{disabled}
@@ -99,9 +101,7 @@
 			/>
 		</div>
 		<div class="col-span-2 space-y-1.5 lg:col-span-1">
-			<Label for="{fieldId}-quota" class="text-sm font-semibold text-slate-700">
-				จำนวนรับ (คน)
-			</Label>
+			<Label for="{fieldId}-quota" class="text-sm font-semibold text-slate-700">จำนวนคนต่อกะ</Label>
 			<Input
 				id="{fieldId}-quota"
 				type="number"
