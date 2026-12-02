@@ -250,7 +250,7 @@ describe('StockTable "ซื้อเอง" filter (#1187)', () => {
 		// The sheet starts with its own "ซื้อเอง" switch on, so lot A is hidden but L-B keeps place 2.
 		expect(sheet).toContain('L-B');
 		expect(sheet).not.toContain('L-A');
-		expect(sheet).toContain('ลำดับที่ 2');
+		expect(sheet).toContain('ลำดับเบิกที่2');
 		expect(sheet).not.toContain('เบิกถัดไป');
 		// The header keeps the total next to the self-purchased part.
 		expect(sheet).toContain('210');

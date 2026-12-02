@@ -35,7 +35,7 @@ describe('parseStockParams', () => {
 	it('falls back to defaults for invalid values', () => {
 		const s = parseStockParams(params('status=bogus&sort=zzz&page=-4&all=yes&incoming=true'));
 		expect(s.status).toBe('all');
-		expect(s.sort).toBe('urgency');
+		expect(s.sort).toBe('expiry');
 		expect(s.page).toBe(1);
 		expect(s.all).toBe(false);
 		expect(s.incoming).toBe(false);

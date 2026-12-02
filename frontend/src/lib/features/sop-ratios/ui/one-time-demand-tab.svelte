@@ -283,7 +283,7 @@
 						>
 					</span>
 					<span class="whitespace-nowrap">
-						จิตอาสา <span class="font-semibold tabular-nums"
+						อาสาสมัคร <span class="font-semibold tabular-nums"
 							>{formatQty(peopleQuery.data.volunteers)}</span
 						>
 					</span>
@@ -337,7 +337,9 @@
 			</Card.Content>
 		</Card.Root>
 	{:else}
-		<Card.Root class="gap-0 py-0">
+		<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
+		     reader, or the browser clamps the scroll and the filters jump out of view. -->
+		<Card.Root class="min-h-dvh gap-0 py-0">
 			<div class="flex flex-wrap items-center justify-between gap-3 p-4">
 				<div class="relative w-full sm:w-80">
 					<Search
@@ -346,7 +348,7 @@
 					/>
 					<Input
 						type="search"
-						class="pl-9"
+						class="h-10 rounded-lg pl-9 shadow-2xs"
 						placeholder="ค้นหาชื่อสินค้า (เช่น เต็นท์, มุ้ง)..."
 						aria-label="ค้นหาสินค้า"
 						bind:value={search}

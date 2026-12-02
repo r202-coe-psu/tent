@@ -940,7 +940,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 			}
 		},
 		{
-			name: 'น้ำตาลปิ๊บ',
+			name: 'น้ำตาลปี๊บ',
 			category: 'item_category:food',
 			base_unit: 'g',
 			type_class: 'CONSUMABLE',
@@ -1656,7 +1656,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				{ name: 'เนื้อไก่สด', quantity: '0.2', uom: 'kg' },
 				{ name: 'ซีอิ๊วดำ', quantity: '5', uom: 'ml' },
 				{ name: 'ซีอิ๊วขาว', quantity: '5', uom: 'ml' },
-				{ name: 'น้ำตาลปิ๊บ', quantity: '4', uom: 'g' },
+				{ name: 'น้ำตาลปี๊บ', quantity: '4', uom: 'g' },
 				{ name: 'ผงพะโล้', quantity: '1.25', uom: 'g' },
 				{ name: 'กระเทียม', quantity: '10', uom: 'g' }
 			]
@@ -1767,7 +1767,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 			]
 		},
 		{
-			label: 'ข้าวผัดกระหล่ำปลีน้ำปลา',
+			label: 'ข้าวผัดกะหล่ำปลีน้ำปลา',
 			ingredients: [
 				{ name: 'ข้าวสาร', quantity: '0.1', uom: 'kg' },
 				{ name: 'กะหล่ำปลี', quantity: '120', uom: 'g' },
@@ -1820,7 +1820,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				{ name: 'ข้าวสาร', quantity: '0.1', uom: 'kg' },
 				{ name: 'ไข่ไก่', quantity: '2', uom: 'egg' },
 				{ name: 'น้ำมะขามเปียก', quantity: '15', uom: 'ml' },
-				{ name: 'น้ำตาลปิ๊บ', quantity: '15', uom: 'g' },
+				{ name: 'น้ำตาลปี๊บ', quantity: '15', uom: 'g' },
 				{ name: 'น้ำปลา', quantity: '0.01', uom: 'bottle' },
 				{ name: 'หอมเจียว', quantity: '5', uom: 'g' },
 				{ name: 'พริกแห้งทอด', quantity: '1', uom: 'g' },

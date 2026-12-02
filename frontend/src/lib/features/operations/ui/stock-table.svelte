@@ -387,7 +387,9 @@
 			const negative = negativeLots(lots);
 			if (negative.length === 0) return [];
 			const name = items.find((item) => item._id === itemId)?.name ?? itemId;
-			return [`${name} (${negative.map((l) => `${l.qty} ${l.unit}`).join(', ')})`];
+			return [
+				`${name} (${negative.map((l) => `${l.qty} ${formatUnit(l.unit, units, langState.current) || l.unit}`).join(', ')})`
+			];
 		})
 	);
 
@@ -574,9 +576,9 @@
 		onselect={(status) => updateUrl({ status })}
 	/>
 
-	<div
-		class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-	>
+	<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
+	     reader, or the browser clamps the scroll and the filters jump out of view. -->
+	<div class="flex min-h-dvh flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		<StockFilters
 			q={urlState.q}
 			cat={urlState.cat}
@@ -632,9 +634,7 @@
 			<div class="flex flex-1 flex-col items-center justify-center p-12 text-center">
 				<Boxes class="mb-4 h-12 w-12 text-slate-300" aria-hidden="true" />
 				<h3 class="text-base font-semibold text-slate-900">ยังไม่มีรายการพัสดุในระบบ</h3>
-				<p class="mt-1 text-sm text-slate-500">
-					เพิ่มของใหม่ หรือเปิดแท็บสินค้า (Master) เพื่อเริ่มต้น
-				</p>
+				<p class="mt-1 text-sm text-slate-500">เพิ่มของใหม่ หรือเปิดแท็บสินค้าเพื่อเริ่มต้น</p>
 			</div>
 		{:else}
 			<p
@@ -717,7 +717,7 @@
 										เกณฑ์สั่งเพิ่ม
 									</span>
 								</Table.Head>
-								<Table.Head class="px-3 py-3 lg:px-4">หมดอายุเร็วสุด</Table.Head>
+								<Table.Head class="px-3 py-3 lg:px-4">วันหมดอายุ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 xl:table-cell">ที่เก็บ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 lg:table-cell">สถานะ</Table.Head>
 								<Table.Head class="px-3 py-3 lg:px-4"
@@ -848,7 +848,9 @@
 		<div
 			class={[
 				'min-h-0 flex-1',
-				quickActionKind === 'distribute' ? 'flex flex-col' : 'overflow-y-auto p-4 sm:p-6'
+				quickActionKind === 'distribute' || quickActionKind === 'count'
+					? 'flex flex-col'
+					: 'overflow-y-auto p-4 sm:p-6'
 			]}
 		>
 			{#if quickActionKind === 'receive'}
