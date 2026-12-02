@@ -55,6 +55,7 @@ affects:
   - **การแปลง:** วัตถุดิบหน่วยนับ (`dimension: count`) ที่ `quantity` ไม่เป็นจำนวนเต็ม → ลบออกจาก `ingredients` แล้วต่อบรรทัด `<ชื่อ item> <quantity> <หน่วย>` ท้าย `description` (trim, ≤ 2000).
   - **ความปลอดภัย:** ค่าเริ่มต้นเป็น dry-run; เขียนจริงต้องใส่ `--write --confirm` · รันซ้ำได้ (idempotent) · เขียนด้วย `_rev` ล่าสุด.
   - **ข้ามแล้วรายงานให้คนแก้เอง:** ลบแล้ว `ingredients` ว่าง · `description` จะยาวเกิน 2000 · หา `item_master` ไม่เจอ.
+  - **นอกขอบเขต:** recipe ที่ศูนย์สร้างเอง (ไม่ใช่ `override`) ใน `shelter_*` ที่มีเศษของหน่วยนับ ถูก**รายงานอย่างเดียว ไม่เขียน** ให้คนแก้เอง.
   - **Test:** ตรรกะแปลงข้อมูลแยกเป็น pure function และมี unit test.
 
 ## Acceptance
@@ -100,10 +101,11 @@ Staff แปลงสูตรที่พบบนอินเทอร์เ�
 - **ข้อมูล (FR-7):**
   1. รัน `pnpm migrate:recipe-whole-qty` (dry-run) แล้วตรวจรายการที่จะเปลี่ยนและรายการที่ถูกข้าม.
   2. รัน `pnpm migrate:recipe-whole-qty --write --confirm`.
-  3. แก้รายการที่ script รายงานว่าข้ามด้วยมือ.
+  3. แก้รายการที่ script รายงานว่าข้ามหรืออยู่นอกขอบเขตด้วยมือ.
 
 ## Decision log
 
 - 2026-11-30 — proposed (รอเจ้าของโครงการยืนยัน)
 - 2026-12-01 — เจ้าของโครงการตอบ Q1–Q3 (Q3 → FR-7)
 - 2026-12-02 — ปรับข้อความ FR-5/FR-6/Impact ให้ตรงกับ implementation ใน #1622 (`maxlength` ไม่มีตัวนับ, seed ย้ายไป `recipe-defs.ts`, แสดง `description` ใน sheet รายละเอียดสูตร)
+- 2026-12-02 — FR-7: recipe ที่ศูนย์สร้างเอง (ไม่ใช่ override) รายงานอย่างเดียว ไม่เขียน (ตาม implementation ใน #1622)
