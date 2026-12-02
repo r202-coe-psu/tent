@@ -1,5 +1,5 @@
 /**
- * Pure planning for the recipe whole-qty migration (CR draft-recipe-description-field FR-7, #1553).
+ * Pure planning for the recipe whole-qty migration (CR-269 FR-7, #1553).
  *
  * A count-unit ingredient whose quantity is not a whole number (e.g. 0.015 bottle of oil) breaks
  * recipe edits and makes `meal-calc` round each meal up to a full unit. The migration moves each
@@ -8,14 +8,22 @@
  */
 
 // The catalog barrel re-exports .svelte components, which plain `tsx` (the migrate script) cannot load.
-/* eslint-disable no-restricted-imports */
 import { RECIPE_DESCRIPTION_MAX_LENGTH, type Recipe } from '$lib/features/catalog/domain/catalog';
 import { formatUnit, type FallbackUnitDef } from '$lib/features/catalog/domain/unit-of-measure';
 import { resolveUnitDimension, wholeQtyError } from '$lib/features/catalog/domain/unit-quantity';
-/* eslint-enable no-restricted-imports */
 
 /** Writer stamped in `updated_by` on every recipe the migration rewrites. */
 export const MIGRATION_UPDATED_BY = 'system:migrate-recipe-whole-qty';
+
+/** The `description` line for an ingredient moved out of `ingredients`; the seed uses it too. */
+export function movedIngredientLine(
+	name: string,
+	quantity: string | number,
+	uom: string,
+	units?: readonly FallbackUnitDef[]
+): string {
+	return `${name} ${String(quantity).trim()} ${formatUnit(uom, units)}`;
+}
 
 export type MigrationArgs = { ok: true; write: boolean } | { ok: false; error: string };
 
@@ -71,9 +79,8 @@ export function planRecipeMigration(
 		.map((ing) => ing.item_master_id);
 	if (missing.length > 0) return { kind: 'skip', reason: 'item_not_found', detail: missing };
 
-	const moved = fractional.map(
-		(ing) =>
-			`${ctx.itemName(ing.item_master_id)} ${String(ing.quantity).trim()} ${formatUnit(ing.uom, ctx.units)}`
+	const moved = fractional.map((ing) =>
+		movedIngredientLine(ctx.itemName(ing.item_master_id) ?? '', ing.quantity, ing.uom, ctx.units)
 	);
 	const kept = recipe.ingredients.filter((ing) => !fractional.includes(ing));
 	if (kept.length === 0) return { kind: 'skip', reason: 'ingredients_empty', detail: moved };

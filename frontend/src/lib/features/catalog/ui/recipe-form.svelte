@@ -102,9 +102,8 @@
 						return;
 					}
 					if (basePath.includes('back-office') && !itemRecipeQuery.data.shelter_code) {
-						const { _rev, description: previousDescription, ...recipeData } = itemRecipeQuery.data;
+						const { _rev, ...recipeData } = withoutDescription(itemRecipeQuery.data);
 						void _rev;
-						void previousDescription;
 						const overrideDoc = {
 							...recipeData,
 							...submitData,
@@ -119,10 +118,8 @@
 							onError: (err: Error) => toast.error(err.message)
 						});
 					} else {
-						const { description: previousDescription, ...currentDoc } = itemRecipeQuery.data;
-						void previousDescription;
 						const updatedDoc: Recipe = {
-							...currentDoc,
+							...withoutDescription(itemRecipeQuery.data),
 							...submitData
 						};
 						updateMutation.mutate(updatedDoc, {
@@ -149,6 +146,13 @@
 		}
 	);
 	const { form: formData, submitting } = form;
+
+	/** Lets a cleared description field remove the stored one instead of keeping it. */
+	function withoutDescription<T extends { description?: string }>(doc: T): Omit<T, 'description'> {
+		const rest: T = { ...doc };
+		delete rest.description;
+		return rest;
+	}
 
 	// Same look as the stock item form (item-master-form.svelte).
 	const sectionClass = $derived(
@@ -411,24 +415,26 @@
 				</section>
 
 				<!-- SECTION: รายละเอียดสูตร (Description) -->
-				<Form.Field {form} name="description">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="text-sm font-semibold">รายละเอียดสูตร</Form.Label>
-							<Textarea
-								{...props}
-								bind:value={$formData.description}
-								maxlength={RECIPE_DESCRIPTION_MAX_LENGTH}
-								rows={4}
-								placeholder="เช่น เครื่องปรุงที่ไม่ตัดสต็อก: น้ำมันพืช 15 มล., น้ำปลา 5 มล."
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.Description>
-						บันทึกเพิ่มเติมของสูตร เช่น ส่วนผสมที่ไม่นับเป็นจำนวนเต็มและไม่ตัดสต็อก
-					</Form.Description>
-					<Form.FieldErrors class="text-xs font-semibold text-destructive" />
-				</Form.Field>
+				<section class={sectionClass}>
+					<Form.Field {form} name="description">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="text-sm font-semibold">รายละเอียดสูตร</Form.Label>
+								<Textarea
+									{...props}
+									bind:value={$formData.description}
+									maxlength={RECIPE_DESCRIPTION_MAX_LENGTH}
+									rows={4}
+									placeholder="เช่น เครื่องปรุงที่ไม่ตัดสต็อก: น้ำมันพืช 15 มล., น้ำปลา 5 มล."
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.Description>
+							บันทึกเพิ่มเติมของสูตร เช่น ส่วนผสมที่ไม่นับเป็นจำนวนเต็มและไม่ตัดสต็อก
+						</Form.Description>
+						<Form.FieldErrors class="text-xs font-semibold text-destructive" />
+					</Form.Field>
+				</section>
 
 				{#if isEdit}
 					<!-- SECTION: สถานะการใช้งาน (Status) -->

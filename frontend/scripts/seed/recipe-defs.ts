@@ -8,12 +8,12 @@
  * are per 1 plate. Water/broth are omitted (not stocked); "หมู/ไก่" and "สะโพก/อกไก่" map to
  * เนื้อไก่สด.
  *
- * Count units (bottle, can, fruit…) must be whole numbers (#1553), so a fractional amount such as
- * oil 0.015 bottle or half a lime is not a recipe ingredient: it goes to the recipe's
- * `description` instead (bottles as ml, assuming a 1 L bottle).
+ * Count units (bottle, can, fruit…) must be whole numbers (#1553, CR-269), so a fractional amount
+ * such as oil 0.015 bottle or half a lime is not a recipe ingredient: it goes to the recipe's
+ * `description` instead, one line per ingredient in the same format the migration writes.
  */
-import { formatUnit } from '$lib/features/catalog/domain/unit-of-measure';
 import { resolveUnitDimension, wholeQtyError } from '$lib/features/catalog/domain/unit-quantity';
+import { movedIngredientLine } from '../migrations/recipe-whole-qty';
 
 export interface RecipeSeedIngredient {
 	name: string;
@@ -28,28 +28,22 @@ export interface RecipeSeedDef {
 	description?: string;
 }
 
-const ML_PER_BOTTLE = 1000;
-
-/** Drops ingredients a count unit cannot hold (e.g. 0.015 bottle) and notes them as ml. */
+/**
+ * Moves ingredients a count unit cannot hold (e.g. 0.015 bottle) into `description`. Quantities
+ * stay as written, so they are per recipe (`portions`), like the ingredients they came from.
+ */
 export function splitNonWholeCountIngredients(def: RecipeSeedDef): RecipeSeedDef {
 	const kept: RecipeSeedIngredient[] = [];
-	const notes: string[] = [];
+	const moved: string[] = [];
 	for (const ing of def.ingredients) {
-		if (!wholeQtyError(ing.quantity, resolveUnitDimension(ing.uom))) {
-			kept.push(ing);
-		} else if (ing.uom === 'bottle') {
-			const ml = String(Number((Number(ing.quantity) * ML_PER_BOTTLE).toFixed(2)));
-			notes.push(`${ing.name} ${ml} มล.`);
+		if (wholeQtyError(ing.quantity, resolveUnitDimension(ing.uom))) {
+			moved.push(movedIngredientLine(ing.name, ing.quantity, ing.uom));
 		} else {
-			notes.push(`${ing.name} ${ing.quantity} ${formatUnit(ing.uom)}`);
+			kept.push(ing);
 		}
 	}
-	if (notes.length === 0) return def;
-	return {
-		...def,
-		ingredients: kept,
-		description: `ส่วนผสมที่ไม่ตัดสต็อก (ต่อจาน โดยประมาณ): ${notes.join(', ')}`
-	};
+	if (moved.length === 0) return def;
+	return { ...def, ingredients: kept, description: moved.join('\n') };
 }
 
 const RAW_RECIPE_DEFS: RecipeSeedDef[] = [

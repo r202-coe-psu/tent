@@ -1,7 +1,7 @@
 /**
  * One-off, re-runnable migration: move count-unit ingredients with a non-whole quantity
  * (e.g. 0.015 bottle of oil) out of recipe `ingredients` into `description`
- * (CR draft-recipe-description-field FR-7; GitHub #1553).
+ * (CR-269 FR-7; GitHub #1553).
  *
  * Usage (from frontend/):
  *   pnpm migrate:recipe-whole-qty                    # dry-run (default): report only
@@ -30,7 +30,7 @@ import {
 	parseMigrationArgs,
 	planRecipeMigration,
 	type RecipeMigrationContext
-} from '$lib/server/recipe-whole-qty-migration';
+} from './migrations/recipe-whole-qty';
 
 function loadEnv(): Record<string, string> {
 	const envPath = resolve(process.cwd(), '.env');

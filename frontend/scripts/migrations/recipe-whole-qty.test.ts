@@ -5,7 +5,7 @@ import {
 	parseMigrationArgs,
 	planRecipeMigration,
 	type RecipeMigrationContext
-} from './recipe-whole-qty-migration';
+} from './recipe-whole-qty';
 
 const NOW = '2026-12-02T00:00:00.000Z';
 const ITEMS: Record<string, string> = {
