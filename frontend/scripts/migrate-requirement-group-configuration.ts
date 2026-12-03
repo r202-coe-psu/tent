@@ -1,6 +1,8 @@
 /** One-time cutover: move catalog baselines and shelter overrides into one central CAS document.
- * Freeze requirement-group editing and deploy the legacy write guards before applying this script.
- * Dry-run by default; use --write --confirm to create central_ops/requirement_group_configuration:central.
+ * Dry-run by default (read-only; run it BEFORE deploying the guards so duplicates can still be fixed through the app).
+ * --write --confirm creates central_ops/requirement_group_configuration:central with a plain PUT, so it is refused if the
+ * document exists. Before --write: editing is frozen, a backup exists and the legacy write guards are live; the script does
+ * not check the guards, the operator must (a session write to a legacy requirement_group must return 403).
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
