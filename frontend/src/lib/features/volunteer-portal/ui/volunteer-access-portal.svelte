@@ -452,8 +452,14 @@
 
 	function timeRange(activity: PortalActivity): string {
 		if (!activity.startTs) return activity.date || t.noDate;
-		const time = shiftTimeFormatted(activity);
-		return time ? `${activity.date} • ${time}` : activity.date || t.noDate;
+		const start = parsePortalTimestamp(activity.startTs);
+		if (Number.isNaN(start.getTime())) return activity.date || t.noDate;
+		const opts = { hour: '2-digit', minute: '2-digit', timeZone: PORTAL_TIME_ZONE } as const;
+		const from = start.toLocaleTimeString('th-TH', opts);
+		const end = activity.endTs ? parsePortalTimestamp(activity.endTs) : null;
+		const to =
+			end && !Number.isNaN(end.getTime()) ? ` - ${end.toLocaleTimeString('th-TH', opts)}` : '';
+		return `${activity.date} • ${from}${to}`;
 	}
 
 	function toPortalVolunteer(

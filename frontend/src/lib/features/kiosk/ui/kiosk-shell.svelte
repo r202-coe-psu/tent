@@ -14,7 +14,7 @@
 	import { KIOSK_COMMON_I18N } from './_constants/kiosk-common.i18n';
 	import { KIOSK_LANGUAGE_I18N } from './_constants/kiosk-language.i18n';
 	import KioskFlag from './kiosk-flag.svelte';
-	import { DISPLAY_LOCALE, DISPLAY_TIME_ZONE, formatThaiTime } from '$lib/utils/date';
+	import { DISPLAY_LOCALE, DISPLAY_TIME_ZONE } from '$lib/utils/date';
 
 	interface Props {
 		shelterName: string;
@@ -78,7 +78,13 @@
 		buildKioskContextQuery(readKioskDisplayQuery(page.url.searchParams))
 	);
 
-	const timeString = $derived(formatThaiTime(now.toISOString()));
+	const timeString = $derived(
+		now.toLocaleTimeString(DISPLAY_LOCALE, {
+			timeZone: DISPLAY_TIME_ZONE,
+			hour: '2-digit',
+			minute: '2-digit'
+		})
+	);
 	const dateString = $derived(
 		now.toLocaleDateString(DISPLAY_LOCALE, {
 			timeZone: DISPLAY_TIME_ZONE,
