@@ -177,7 +177,8 @@ const ROLE_ACCESS: RoleAccess[] = [
 	},
 	{
 		role: 'facility_staff',
-		portalDepartments: ['facility'],
+		// Facility department temporarily removed from the portal; zoning stays reachable by URL.
+		portalDepartments: [],
 		allowed: ['/onsite/zoning'],
 		forbidden: ['/back-office/supply']
 	},
@@ -516,20 +517,24 @@ test.describe('Volunteer access: every staff role', { tag: TAGS }, () => {
 			const page = await openAs(browser, roleUser(row.role));
 			await page.goto('/portal');
 			const screeningOff = row.needsMedicalScreening && !(await medicalScreeningEnabled());
+			const expected = screeningOff
+				? row.portalDepartments.filter((id) => id !== 'registration')
+				: row.portalDepartments;
+			// #845 + CR-268 D5: the daily assessment tile is offered only to roles that have an
+			// assessment position (donation/kiosk/pr_staff do not). Link-based, so it does not hang on
+			// the department headings. A role with a position first waits for its tile (a role with no
+			// department of its own, facility_staff after #1620, would otherwise pass an empty
+			// department list before /portal has rendered); a role without one waits for its own
+			// departments before the absence check, so that never runs against a blank page.
+			const dailyLink = page.locator('a[href="/back-office/dailysop"]');
+			const hasDailySop = DAILY_SOP_ROLES.some((r) =>
+				(r.capabilities as readonly string[]).includes(row.role)
+			);
+			if (hasDailySop) await expect(dailyLink, 'daily assessment tile').toBeVisible();
 			await expect
 				.poll(() => portalDepartments(page), { message: 'portal departments' })
-				.toEqual(
-					screeningOff
-						? row.portalDepartments.filter((id) => id !== 'registration')
-						: row.portalDepartments
-				);
-			// #845 + CR-268 D5: the daily assessment tile is offered only to roles that have an
-			// assessment position (donation/kiosk/pr_staff do not). Link-based: a one-department
-			// portal uses the focused layout, which has no department headings.
-			const dailyLink = page.locator('a[href="/back-office/dailysop"]');
-			if (DAILY_SOP_ROLES.some((r) => (r.capabilities as readonly string[]).includes(row.role)))
-				await expect(dailyLink, 'daily assessment tile').toBeVisible();
-			else await expect(dailyLink, 'no daily assessment tile').toHaveCount(0);
+				.toEqual(expected);
+			if (!hasDailySop) await expect(dailyLink, 'no daily assessment tile').toHaveCount(0);
 			for (const url of row.allowed) await expectLoads(page, url);
 			for (const url of row.forbidden) await expectBouncedToPortal(page, url);
 			// #1037: the sidebar offers exactly the back-office pages the guards let this role open.

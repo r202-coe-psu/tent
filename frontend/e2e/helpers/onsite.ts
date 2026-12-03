@@ -15,7 +15,7 @@ export const STAY_STATUS = {
 	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 	active: 'เข้าพักแล้ว',
 	roomConfirmed: 'ยืนยันถึงโซนแล้ว',
-	checkedOut: 'เช็คเอาต์'
+	checkedOut: 'ออกจากศูนย์แล้ว'
 } as const;
 
 export interface OnsitePerson {
