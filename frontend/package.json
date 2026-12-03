@@ -64,6 +64,7 @@
 		"migrate:prod-cleanup": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/prod-readiness-cleanup.ts",
 		"migrate:volunteer-reapply": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-volunteer-reapply.ts",
 		"migrate:requirement-groups": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-requirement-group-configuration.ts",
+		"migrate:recipe-whole-qty": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-recipe-whole-qty.ts",
 		"redeploy:access": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/redeploy-access.ts",
 		"deploy:shelter-views": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/deploy-shelter-views.ts",
 		"sync:central": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/sync-central-db.ts",

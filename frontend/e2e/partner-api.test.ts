@@ -41,6 +41,7 @@ import {
 } from '@playwright/test';
 import {
 	SCOPE_LABEL,
+	SCOPE_SHORT_LABEL,
 	type ThirdPartyClient
 } from '../src/lib/features/third-party-clients/domain/third-party-client';
 import { bootstrapAdminSession, couchReq } from './helpers/couch';
@@ -270,11 +271,28 @@ const bookClosedShelter = (
 /** Row of the API Keys list for `clientId` (client ids are unique, names are not). */
 const clientRow = (page: Page, clientId: string) => page.locator('tr', { hasText: clientId });
 
+/** The page's "create key" button (the empty list shows a second one, hence `first()`). */
+const createKeyButton = (page: Page) => page.getByRole('button', { name: 'สร้างคีย์' }).first();
+
 async function openApiKeys(page: Page) {
 	await page.goto(API_KEYS_PATH);
-	await expect(page.getByRole('button', { name: 'Create client' }).first()).toBeVisible({
-		timeout: 30_000
-	});
+	await expect(createKeyButton(page)).toBeVisible({ timeout: 30_000 });
+}
+
+/**
+ * Narrow the paged list (10 per page) to `clientId` with the search box, so the row is on
+ * screen however many clients other runs left behind.
+ */
+async function findClientRow(page: Page, clientId: string) {
+	await page.getByRole('textbox', { name: 'ค้นหาคีย์พันธมิตร' }).fill(clientId);
+	return clientRow(page, clientId);
+}
+
+/** Open the row's "จัดการ" menu and pick `action` (actions moved off the row into a menu). */
+async function rowAction(page: Page, clientId: string, action: string) {
+	const row = await findClientRow(page, clientId);
+	await row.getByRole('button', { name: /^จัดการ / }).click();
+	await page.getByRole('menuitem', { name: action, exact: true }).click();
 }
 
 /**
@@ -440,7 +458,7 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		// Name first: if the run dies before the id is known, teardown still finds this client.
 		ledger.add('clientNames', CLIENT_NAME);
 
-		await page.getByRole('button', { name: 'Create client' }).first().click();
+		await createKeyButton(page).click();
 		const form = page.getByRole('dialog');
 		await form.locator('#tpc-name').fill(CLIENT_NAME);
 		for (const scope of PARTNER_SCOPES) {
@@ -482,12 +500,13 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		r.clientId = clientId;
 		r.secret = secret;
 
-		const row = clientRow(page, clientId);
+		const row = await findClientRow(page, clientId);
 		await expect(row).toBeVisible();
 		await expect(row).toContainText(CLIENT_NAME);
-		await expect(row.getByText('Active', { exact: true })).toBeVisible();
+		await expect(row.getByText('ใช้งานอยู่', { exact: true })).toBeVisible();
+		// The row tags each scope with its short Thai label, not the scope code.
 		for (const scope of PARTNER_SCOPES)
-			await expect(row.getByText(scope, { exact: true })).toBeVisible();
+			await expect(row.getByText(SCOPE_SHORT_LABEL[scope], { exact: true })).toBeVisible();
 		expect(created!.allowed_scopes.slice().sort()).toEqual([...PARTNER_SCOPES].sort());
 	});
 
@@ -954,7 +973,7 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		expect((await call(r, tOld, byExt('EXT-010'))).status).toBe(200);
 
 		await openApiKeys(r.page);
-		await clientRow(r.page, r.clientId).getByRole('button', { name: 'Edit scopes' }).click();
+		await rowAction(r.page, r.clientId, 'แก้ไขสิทธิ์');
 		const dialog = r.page.getByRole('dialog').filter({ hasText: 'Edit scopes' });
 		await expect(dialog).toBeVisible();
 		await dialog
@@ -964,7 +983,7 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		await expect(r.page.getByText('Scopes updated')).toBeVisible();
 		await expect(dialog).toBeHidden();
 		await expect(
-			clientRow(r.page, r.clientId).getByText('booking-write', { exact: true })
+			clientRow(r.page, r.clientId).getByText(SCOPE_SHORT_LABEL['booking-write'], { exact: true })
 		).toHaveCount(0);
 
 		const fresh = await mintMain(r);
@@ -982,11 +1001,11 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		const tOld = (await mintMain(r)).access_token;
 
 		await openApiKeys(r.page);
-		await clientRow(r.page, r.clientId).getByRole('button', { name: 'Revoke' }).click();
+		await rowAction(r.page, r.clientId, 'เพิกถอน');
 		await r.page.getByRole('alertdialog').getByRole('button', { name: 'Revoke client' }).click();
 		await expect(r.page.getByText('Third-party client revoked')).toBeVisible();
 		const row = clientRow(r.page, r.clientId);
-		await expect(row.getByText('Revoked', { exact: true })).toBeVisible();
+		await expect(row.getByText('เพิกถอนแล้ว', { exact: true })).toBeVisible();
 
 		expectExtError(
 			await postToken(r.api, {
@@ -1006,7 +1025,7 @@ test.describe('Partner API', { tag: ['@partner-api', '@critical'] }, () => {
 		test.setTimeout(120_000);
 		const r = state();
 		await openApiKeys(r.page);
-		await clientRow(r.page, r.clientId).getByRole('button', { name: 'Delete' }).click();
+		await rowAction(r.page, r.clientId, 'ลบ');
 		await r.page.getByRole('alertdialog').getByRole('button', { name: 'Delete client' }).click();
 		await expect(r.page.getByText('Third-party client deleted')).toBeVisible();
 		await expect(clientRow(r.page, r.clientId)).toHaveCount(0);

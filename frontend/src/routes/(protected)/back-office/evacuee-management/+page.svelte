@@ -61,7 +61,7 @@
 					: 'border-transparent text-muted-foreground hover:border-border hover:text-foreground'}"
 			>
 				<Home class="h-4 w-4" />
-				รายชื่อครอบครัว
+				รายการครอบครัว
 			</button>
 		</nav>
 	</div>

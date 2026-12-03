@@ -601,7 +601,8 @@ export async function openInScanStation(page: Page, bookingRef: string) {
 	await page.getByRole('tab', { name: /รายการของบริจาค/ }).click();
 	await page.getByRole('button', { name: 'สแกนรับเข้าคลัง' }).click();
 	await page.getByRole('textbox', { name: 'รหัสการจอง' }).fill(bookingRef);
-	await page.getByRole('button', { name: 'ค้นหา' }).click();
+	// exact: the sidebar's "ค้นหาและสแกนผู้พักพิง" button also contains "ค้นหา".
+	await page.getByRole('button', { name: 'ค้นหา', exact: true }).click();
 	await expect(
 		page.getByRole('heading', { name: `${bookingRef} - ตรวจรับพัสดุบริจาค` })
 	).toBeVisible();
