@@ -113,7 +113,7 @@ export async function setRequirementGroupConfigurationStatus(
 	shelterCode: string | undefined,
 	canEditBaseline: boolean,
 	updatedBy: string
-): Promise<void> {
+): Promise<{ before: RequirementGroup; after: RequirementGroup }> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const current = await getRequirementGroupConfiguration();
 		const override = shelterCode
@@ -125,10 +125,11 @@ export async function setRequirementGroupConfigurationStatus(
 			throw new ServiceError('FORBIDDEN', 'เฉพาะผู้ดูแลระบบที่แก้กลุ่มเสบียงส่วนกลางได้');
 		}
 		let next: RequirementGroupConfiguration;
+		const after = { ...group, status, updated_at: now(), updated_by: updatedBy };
 		try {
 			next = updateRequirementGroupConfiguration(
 				current,
-				{ ...group, status, updated_at: now(), updated_by: updatedBy },
+				after,
 				group.source === 'SHELTER_OVERRIDE' ? shelterCode : undefined
 			);
 		} catch (error) {
@@ -147,7 +148,7 @@ export async function setRequirementGroupConfigurationStatus(
 		if (result.status < 200 || result.status >= 300) {
 			throw new ServiceError('DEPENDENCY_UNAVAILABLE', 'ไม่สามารถบันทึกกลุ่มเสบียงที่ระบบกลาง');
 		}
-		return;
+		return { before: group, after };
 	}
 	throw new ServiceError('CONFLICT', 'มีการแก้ไขพร้อมกัน กรุณาลองใหม่');
 }

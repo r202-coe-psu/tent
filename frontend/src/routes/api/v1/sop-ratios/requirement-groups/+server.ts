@@ -3,6 +3,8 @@ import type { RequestHandler } from './$types';
 import { serviceError, ServiceError, authorizeSession } from '$lib/server/couch-admin';
 import { canEditStockParameters, hasShelterScope } from '$lib/auth/roles';
 import { now } from '$lib/db/model';
+import { AUDIT_EVENTS, computeAuditChanges } from '$lib/features/audit-log/server';
+import { recordAudit } from '$lib/server/audit-log';
 import { persistQty } from '$lib/utils/qty';
 import {
 	requirementGroupInputSchema,
@@ -16,6 +18,36 @@ import {
 } from '$lib/features/sop-ratios/server/requirement-group-configuration.server';
 
 export const prerender = false;
+
+/**
+ * CR-260: `requirement_group` is an audited type, but its groups live in `central_ops`, which the
+ * worker does not diff, so the BFF records the event once, after the write was applied. A failed
+ * audit write is logged by `recordAudit` and never undoes the write (CR-259).
+ * `occurred_at` is the `updated_at` of the persisted group (FR-C19), not the time the event is written.
+ */
+function auditGroupWrite(
+	actor: string,
+	before: RequirementGroup | null,
+	after: RequirementGroup
+): Promise<boolean> {
+	const statusChanged = !!before && (before.status ?? 'active') !== (after.status ?? 'active');
+	const [event, action] = !before
+		? ([AUDIT_EVENTS.requirementGroupCreated, 'create'] as const)
+		: statusChanged
+			? ([AUDIT_EVENTS.requirementGroupStatusChanged, 'status_change'] as const)
+			: ([AUDIT_EVENTS.requirementGroupUpdated, 'update'] as const);
+	const changes = before ? computeAuditChanges('requirement_group', before, after) : undefined;
+	if (changes && changes.length === 0) return Promise.resolve(false);
+	return recordAudit({
+		actor,
+		action,
+		event,
+		entity: { type: 'requirement_group', id: after._id, label: null },
+		shelterCode: after.source === 'SHELTER_OVERRIDE' ? (after.shelter_code ?? null) : null,
+		changes,
+		occurredAt: after.updated_at
+	});
+}
 
 async function authorizeCentralSession(cookie: string | null) {
 	try {
@@ -116,6 +148,8 @@ export const PUT: RequestHandler = async ({ request }) => {
 			throw new ServiceError('FORBIDDEN', 'เฉพาะผู้ดูแลระบบที่แก้กลุ่มเสบียงส่วนกลางได้');
 		}
 
+		// The group the winning attempt replaced in this scope; none = a new entry for the scope.
+		const replaced: { group: RequirementGroup | null } = { group: null };
 		const group = await saveRequirementGroupConfiguration(
 			(config) => {
 				const current = isOverride
@@ -125,6 +159,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 					current ?? (isOverride ? config.baseline.find((group) => group._id === id) : undefined);
 				if (JSON.stringify(effective ?? null) !== JSON.stringify(body.expectedGroup))
 					throw new ServiceError('CONFLICT', 'กลุ่มนี้ถูกแก้ไขแล้ว กรุณาโหลดข้อมูลใหม่');
+				replaced.group = current ?? null;
 				const timestamp = now();
 				return {
 					_id: id,
@@ -150,6 +185,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 			},
 			isOverride ? shelterCode : undefined
 		);
+		await auditGroupWrite(caller.name, replaced.group, group);
 		return json({ group });
 	} catch (error) {
 		return serviceError(error);
@@ -174,13 +210,14 @@ export const PATCH: RequestHandler = async ({ request }) => {
 		if (shelterCode && !caller.isSA && !canEditStockParameters(caller.roles, shelterCode)) {
 			throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์แก้กลุ่มเสบียงของศูนย์นี้');
 		}
-		await setRequirementGroupConfigurationStatus(
+		const { before, after } = await setRequirementGroupConfigurationStatus(
 			id,
 			body.status,
 			shelterCode,
 			caller.isSA,
 			caller.name
 		);
+		await auditGroupWrite(caller.name, before, after);
 		return json({ ok: true });
 	} catch (error) {
 		return serviceError(error);
