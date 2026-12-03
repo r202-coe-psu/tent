@@ -248,7 +248,7 @@ flowchart TB
 
 ![Diagram E](assets/worker-containers-shared.png)
 
-**Diagram F — ส่วนที่เปลี่ยนใน phase 5 (#1641):** ตัวตั้งเวลาที่เรียก `frontend` รวมเป็น `jobs-worker` ตัวเดียว · `import-worker`, `shelter-close-worker` ถูกลบทั้ง container · print housekeeping ย้ายออกจาก `worker` เฉพาะ task — `worker` (sync-worker) ยังรันต่อ
+**Diagram F — ส่วนที่เปลี่ยนใน phase 5 (#1641):** ตัวตั้งเวลาที่เรียก `frontend` รวมเป็น `jobs-worker` ตัวเดียว · `import-worker`, `shelter-close-worker` ถูกลบทั้ง container · print housekeeping ย้ายออกจาก `sync-worker` เฉพาะ task — `sync-worker` (compose service `worker`) ยังรันต่อ
 
 ![Diagram F](assets/worker-containers-jobs.png)
 
