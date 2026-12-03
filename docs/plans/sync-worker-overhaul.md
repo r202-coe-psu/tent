@@ -240,6 +240,25 @@ flowchart TB
 - worker image เดียวกัน (`worker/Dockerfile`) ใช้ 3 entrypoint: `sync-worker`, `edge-users-copy`, `jobs-worker`
 - ที่ edge: `JOBS_ENABLED=false` → `jobs-worker` ไม่รัน job
 
+### 4.1 Container บน production + ช่องทางเชื่อมต่อ
+
+อ้างอิง `docker-compose.production.yml` + `nginx/nginx.conf` บน `develop` · ซ้าย = ingress, ขวา = ลึก · เลขบนเส้นอธิบายในตารางใต้ภาพ
+
+**Diagram E — ส่วนที่เหมือนเดิมทั้งก่อนและหลัง phase 5** (phase 0–4 ไม่เพิ่ม/ลด container)
+
+![Diagram E](assets/worker-containers-shared.png)
+
+**Diagram F — ส่วนที่เปลี่ยนใน phase 5 (#1641):** ตัวตั้งเวลาที่เรียก `frontend` รวมเป็น `jobs-worker` ตัวเดียว · `import-worker`, `shelter-close-worker` ถูกลบทั้ง container · print housekeeping ย้ายออกจาก `worker` เฉพาะ task — `worker` (sync-worker) ยังรันต่อ
+
+![Diagram F](assets/worker-containers-jobs.png)
+
+| | ก่อน | หลัง phase 5 |
+| --- | --- | --- |
+| container ที่รันตลอด (`docker-compose.production.yml`) | 9 | 8 |
+| container ที่รันตลอด (`docker-compose.production.no-nginx.yml`) | 8 | 7 |
+
+ไม่นับ `couchdb-init` (`restart: "no"`, รันครั้งเดียว)
+
 ## 5. Requirements ราย phase
 
 ### Phase 0 — baseline
