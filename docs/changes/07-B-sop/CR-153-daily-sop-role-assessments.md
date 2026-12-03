@@ -4,7 +4,7 @@ title: แบบประเมิน Daily SOP ประจำวันแย�
 status: approved
 date: 2026-09-26
 created: 2026-09-26
-updated: 2026-10-25
+updated: 2026-12-03
 requested_by: Team D
 decided_by: kong — อนุมัติ 2026-10-05
 decision_date: 2026-10-05
@@ -22,7 +22,7 @@ note: แก้ไข 2026-10-25 — Pass/Fail ไม่บังคับ notes
 
 # CR-153: แบบประเมิน Daily SOP ประจำวันแยกตามหน้าที่
 
-> **สรุป:** แยกแบบประเมิน Daily SOP เป็น 9 Role รวม 79 ข้อ และบันทึกหนึ่งเอกสารต่อศูนย์/วัน/Role; กำหนด schema, authorization, Bangkok-date rules และ index สำหรับ implementation ในงานถัดไป โดยไม่แปลงเอกสาร Legacy. D-SC-01 ตรวจทั้งคลังด้วยสถานะและไม่บันทึกตัวเลขรวมข้ามหน่วย
+> **สรุป:** แยกแบบประเมิน Daily SOP เป็น 9 Role รวม 79 ข้อ (ทะเบียน v1; ทะเบียน v2 มี 10 Role ตาม CR-268) และบันทึกหนึ่งเอกสารต่อศูนย์/วัน/Role; กำหนด schema, authorization, Bangkok-date rules และ index สำหรับ implementation ในงานถัดไป โดยไม่แปลงเอกสาร Legacy. D-SC-01 ตรวจทั้งคลังด้วยสถานะและไม่บันทึกตัวเลขรวมข้ามหน่วย
 
 ## Why
 
@@ -98,7 +98,7 @@ CR-153 (PR #326) เปลี่ยนเฉพาะ CR ฉบับนี้; 
 | schema_v | integer 1 | ใช่ | ไม่เปลี่ยนหลังสร้าง |
 | shelter_code | string | ใช่ | ต้องตรงกับ shelter database ปลายทาง; immutable |
 | assessment_date | valid YYYY-MM-DD | ใช่ | วันที่ปฏิทิน Bangkok; ต้องเป็นวันจริง; immutable |
-| role_code | enum SM, REG, TRG, MED, KS, SC, VC, SO, FAC | ใช่ | immutable และใช้ derive _id |
+| role_code | enum SM, REG, TRG, MED, KS, SC, VC, SO, FAC, DST | ใช่ | immutable และใช้ derive _id |
 | role_key | canonical role string | ใช่ | ต้องตรงกับ role_code; immutable |
 | role_label | string | ใช่ | label ตาม role mapping; immutable snapshot |
 | question_set_version | `daily-sop-role-v1` หรือ `daily-sop-role-v2` | ไม่ | omit หมายถึง v1; null และรุ่นอื่นไม่ถูกต้อง; รุ่นและการ omit เปลี่ยนภายหลังไม่ได้ |
@@ -149,6 +149,7 @@ Identity, creation metadata และ question/metric snapshots ต้องไ�
 | VC | อาสาสมัครและกำลังคน | volunteer_coordinator | volunteer_coordinator |
 | SO | ความปลอดภัย | security_officer | security_officer |
 | FAC | สถานที่ พื้นที่พัก และสาธารณูปโภค | facility_staff | facility_staff |
+| DST | จุดแจกจ่าย (v2 เท่านั้น, CR-268) | distribution_staff | distribution_staff |
 
 `role_key` คือ canonical key ที่เก็บคู่กับ `role_code`; คอลัมน์ Capability กำหนดสิทธิ์ authorization และอาจมีหลาย capability ต่อ Role. สำหรับ SC คง `role_key: supply_coordinator` แต่ทั้ง `supply_coordinator` และ `warehouse_staff` มีสิทธิ์ประเมิน SC ตาม helper `isWarehouseStaff`. `system_admin` เป็น application authorization role ไม่ใช่ Daily SOP Role. `security_officer` คือ canonical name; ไม่ใช้ `security_staff`.
 
@@ -244,7 +245,7 @@ CouchDB มี default limit 25 และ use_index เป็น hint เว้�
 - `_admin` ข้ามได้เฉพาะ current-day และ actor-equality checks; วันที่ที่ไม่มีจริง, controls ไม่ครบ/ผิด version, metric ไม่สอดคล้อง, counts ผิด และ identity ผิดต้องถูกปฏิเสธ
 - เมื่อ create ชนกันจากสอง session ต้องไม่เขียน draft เก่าทับค่าของผู้ชนะ; เมื่อ update จาก base `_rev` เก่าต้องแจ้ง conflict และรักษา draft ไว้ให้ผู้ใช้รวมกับฉบับล่าสุด
 - ผู้ใช้ต่าง Role ใน shelter เดียวกันอ่านเอกสารได้ทุก Role ในระดับ DB ตาม DB security (UI จำกัดการแสดงตามข้อด้านล่าง); UI และคำแนะนำต้องห้ามข้อมูลส่วนบุคคล/สุขภาพ/คุ้มครองใน notes และ observations
-- UI แสดงเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA ครบ 9); สร้าง/แก้ไขเฉพาะ Role ที่ capability อนุญาต และห้ามเปิดฟอร์มแก้ไขย้อนหลัง
+- UI แสดงเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA ครบทุก Role: v1 9, v2 10); สร้าง/แก้ไขเฉพาะ Role ที่ capability อนุญาต และห้ามเปิดฟอร์มแก้ไขย้อนหลัง
 - Pending ที่ notes เป็น "" หรือ "   " ถูกปฏิเสธ; Pending พร้อมข้อความผ่าน; Pass หรือ Fail พร้อม notes: "" ผ่าน; การ omit field notes ไม่ผ่านทุกสถานะ; null ผ่านเฉพาะในฐานะ unanswered และ summary/status ต้องสอดคล้อง. ข้อที่ขาด SOP Parameter ยังต้องเป็น Pending พร้อม notes
 - ปุ่มบันทึกกดได้เมื่อมีข้อมูลที่กรอก; หากมี Pending ที่ไม่มี notes ระบบไม่ส่ง request, เปิดรายละเอียดของข้อนั้น, focus ช่องข้อมูลที่ยังรอ พร้อมกรอบแดงและข้อความแจ้งเตือนตามภาคผนวก B
 - สำหรับ unanswered control (`status: null`) ยังต้องมี `checked_by` และ `checked_at` ซึ่งชี้ถึงผู้สร้าง/ผู้บันทึก snapshot ล่าสุด; UI แสดงเป็น audit การบันทึก ไม่สื่อว่าได้ตรวจหน้างานแล้ว
@@ -265,8 +266,9 @@ CouchDB มี default limit 25 และ use_index เป็น hint เว้�
   | ผู้ถือตำแหน่ง REG | REG | ปฏิเสธ |
   | REG + MED | REG, MED | ปฏิเสธสำหรับ Role อื่น |
   | `warehouse_staff` | SC | ปฏิเสธสำหรับ Role อื่น |
-  | shelter_manager ของ shelter นี้ | ครบ 9 | อนุญาต |
-  | app system_admin | ครบ 9 | อนุญาต |
+  | `distribution_staff` | DST (v2) | ปฏิเสธสำหรับ Role อื่น |
+  | shelter_manager ของ shelter นี้ | ครบทุก Role (v1 9, v2 10) | อนุญาต |
+  | app system_admin | ครบทุก Role (v1 9, v2 10) | อนุญาต |
   | ไม่มีตำแหน่ง | ไม่มี (แสดง empty state) | ปฏิเสธ |
   | เจ้าหน้าที่ของ shelter อื่น | ไม่มี | ปฏิเสธ |
 
@@ -550,3 +552,4 @@ schema_v 1 ไม่เก็บยอดคงเหลือและยอด
 - 2026-10-20 — ปรับถ้อยคำของคำถาม 19 ข้อให้อ่านเข้าใจง่ายและตรงเจตนาของข้อ (D-SM-04, D-SM-09, D-SM-10, D-TRG-02, D-TRG-05, D-TRG-06, D-MED-03, D-MED-06, D-MED-09, D-MED-10, D-KS-04, D-KS-07, D-SC-04, D-SC-06, D-SC-07, D-VC-05, D-VC-08, D-SO-10, D-FAC-12); ไม่เปลี่ยน id, จำนวน 79 ข้อ, placeholder, `metric_spec` และ `schema_v`; ถ้อยคำ D-SM-03 คงเดิม
 - 2026-10-24 — kong อนุมัติ: จำกัดการแสดงผลใน UI ให้เห็นเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA เห็นครบ 9; SC รวม `warehouse_staff`) แทนการเห็นครบ 9 Role ทุกคน; เพิ่ม acceptance matrix, History contract และเงื่อนไขเมื่อเสียสิทธิ์ใน Acceptance criteria. เป็น UI-only: การอ่านเอกสารใน CouchDB ยังเป็น shelter-wide; หากต้องห้ามดึงผลของ Role อื่นจริงต้องยกเป็น scope change แยก. ไม่เปลี่ยน data contract, schema, กฎเขียน VDU, Question Bank, id, `schema_v` (ไม่มี migration); ติดตามด้วย CR-153 + Decision log (ไม่เปิด CR ใหม่)
 - 2026-10-25 — kong อนุมัติ: Pass และ Fail ไม่บังคับ notes; Pending ยังบังคับ notes ที่ trim แล้วไม่ว่าง (รวมข้อที่ขาด SOP Parameter). ปรับถ้อยคำคำถามทั้ง 79 ข้อและชื่อช่องตัวเลข 19 ข้อในภาคผนวก A ให้อ่านเข้าใจง่ายโดยคงความหมาย; เพิ่มภาคผนวก B (ข้อความหน้าจอ ข้อความผลตรวจสอบจากตัวเลข และค่าที่ควรเหลือของ D-KS-10 ไม่ persist); UI ไม่แสดงรหัสคำถามกับสูตรเกณฑ์. ไม่เปลี่ยน id, จำนวนข้อ, placeholder, field keys, หน่วย, step, threshold, `question_set_version` และ `schema_v`; snapshot เดิมไม่ถูกแก้ย้อนหลัง. ต้อง redeploy `_design/access` ก่อนเปิด UI ใหม่ เพราะ VDU ตรวจถ้อยคำ canonical ชุดใหม่และผ่อนกฎ notes ของ Fail. เพิ่ม acceptance ของปุ่มบันทึก ปุ่มรายการยอดสต็อก และข้อความหน้าจอ
+- 2026-12-03 — แก้ตามรีวิว #1619: เติม `DST` (v2 เท่านั้น, ตาม CR-268) ในตารางฟิลด์ `role_code`, ตาราง Role mapping และ acceptance matrix; "ครบ 9" ของ SM/SA เป็น "ครบทุก Role (v1 9, v2 10)". ไม่เปลี่ยน Question Bank v1, จำนวนข้อ, id, `question_set_version` หรือ `schema_v`; บรรทัดสรุปและประวัติของ v1 คงเดิม
