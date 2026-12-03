@@ -4,7 +4,7 @@ status: draft for review
 created: 2026-11-30
 updated: 2026-12-04
 issue: "#1602"
-related: "#1479 (phase 5), docs/data/couchdb-mongodb-sync.md"
+related: "#1641 (phase 5, issue ข.), #1479 (ปิด — not planned), docs/data/couchdb-mongodb-sync.md"
 note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. O1–O4 (phase 0–4, 6) · issue ข. O5 (phase 5, หลัง phase 2) · phase 0, 3, 6 เป็น refactor ภายใน worker · phase 1, 2, 4, 5 แตะ stable core (กลไก sync / compose) ต้องบันทึกก่อนเริ่ม
 ---
 
@@ -25,7 +25,7 @@ note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. 
 | 2 | runtime กลาง + healthcheck (M1–M3, M5, O3) | M | **stable core** — checkpoint §3.1, §8 (บันทึกต่อ change → batch) | **ใช่** — แก้ spec ตาม §5.0 |
 | 3 | แยก processor (M4) | M | ภายใน worker | ไม่ |
 | 4 | ลด connection ของ feed (O4) | L | **stable core** — กลไก sync §3.1 | **ใช่** — คำถามเปิด (D8) |
-| 5 | container `jobs-worker` (O5) | M | **stable core** — compose/runtime | **ใช่** — บันทึกของ #1479 · issue ข. |
+| 5 | container `jobs-worker` (O5) | M | **stable core** — compose/runtime | **ใช่** — issue ข. #1641 |
 | 6 | parity TS ↔ Python (M6) | S–M | ภายใน worker + test | ไม่ |
 
 - 1 phase = 1 PR ขึ้นไป · ขนาดเป็นค่าประมาณ
@@ -42,7 +42,7 @@ note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. 
 | D2 | 2026-12-03 | ความล่าช้าจาก coalesce (phase 1) | **ยอมรับ** — aggregate บน public plane (occupancy, occupants, on_hand, เพดาน quota, stock, needs) ล่าช้าเพิ่มได้ไม่เกิน ช่วง flush + เวลา 1 รอบ flush (ปกติ ~1–2 วิ, วัดตาม AC-1.8) · ไม่แยก quota ไป flush ทันที |
 | D3 | 2026-12-03 | `edge-users-copy` | **คงเป็น container แยก** ไม่ย้ายเข้า `sync-worker` หรือ `jobs-worker` |
 | D4 | 2026-12-03 | วิธี track | **เลือกหลังเคาะสเปคใน PR นี้** · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §9 |
-| D5 | 2026-12-03 | phase 5 | ใช้ container Python **`jobs-worker`** แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — **แทนที่** แนวทางใน #1479 ทั้งหมด (container ใหม่, internal route + token คงไว้ — ดู §5 phase 5) · ต้องแก้ body #1479 / #1602 ให้ตรงก่อนเริ่ม issue ข. (§10) — ดู §6 |
+| D5 | 2026-12-03 | phase 5 | ใช้ container Python **`jobs-worker`** แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — **แทนที่** แนวทางใน #1479 ทั้งหมด (container ใหม่, internal route + token คงไว้ — ดู §5 phase 5) · #1479 ปิดแบบ not planned · งานอยู่ที่ issue ข. #1641 — ดู §6 |
 | D6 | 2026-12-03 | checkpoint vs flush (FR-1.10) | **(a)** checkpoint ขยับได้ถึง seq ที่ aggregate ซึ่ง mark ไว้ flush สำเร็จแล้วเท่านั้น — worker ตายระหว่างรอ flush = replay change เดิมหลัง restart |
 | D7 | 2026-12-03 | เกณฑ์ healthcheck + checkpoint batch (phase 2) | **ตั้งค่าเริ่มต้นไปก่อน** (ดู FR-2.11) · ค่าอ่านจาก env · ที่ประกาศค่าต้องมี comment ในโค้ดว่าเป็นค่าชั่วคราว รอปรับจากตัวเลข phase 0 |
 | D8 | 2026-12-03 | phase 4 (O4) | **คำถามเปิด** ไว้ discuss ภายหลัง · ไม่อยู่ในลำดับงานตอนนี้ · ทางเลือกที่ research ไว้อยู่ใน §5 phase 4 |
@@ -384,7 +384,7 @@ flowchart TB
 
 ### Phase 5 — container `jobs-worker` (O5) · stable core (D5)
 
-issue ข. (D1) · เริ่มหลัง phase 2 merge แล้ว · แทนแนว "loop ใน SvelteKit" ของ #1479 ฉบับ 2026-11-25
+issue ข. #1641 (D1) · เริ่มหลัง phase 2 merge แล้ว · แทนแนว "loop ใน SvelteKit" ของ #1479 ฉบับ 2026-11-25
 
 - **FR-5.1** — container ใหม่ `jobs-worker`: Python, ใช้ package `worker/` และ `worker/Dockerfile` เดียวกับ `sync-worker` / `edge-users-copy` · entrypoint ใหม่ `uv run --project worker jobs-worker`
 - **FR-5.2** — รับ 3 job: `import-shelter`, `shelter-close`, `print-housekeeping` · loop แยกต่อ job บน `JobRunner` (phase 2)
@@ -457,8 +457,8 @@ issue ข. (D1) · เริ่มหลัง phase 2 merge แล้ว · แ
 
 - [ ] รีวิวแผน (Jackyzaz)
 - [ ] เลือกที่บันทึก D1–D8 แล้วบันทึก (§9)
-- [ ] แก้ body #1479 ให้ชี้มาแผนนี้ (D5 แทนที่ loop ใน SvelteKit, internal route คงไว้) และแก้ตาราง phase 5 ใน #1602
-- [ ] เปิด issue ก. (O1–O4) และ issue ข. (O5)
+- [x] ปิด #1479 (not planned) · แก้ body #1602 ให้ชี้มาแผนนี้และ #1641
+- [ ] เปิด issue ก. (O1–O4) · issue ข. (O5) = #1641
 - **issue ก.**
   - [ ] Phase 0 — baseline + ตารางผลใน #1602
   - [ ] Phase 1 — แก้ spec §5.0 + dirty set + refresher + occupants diff/`bulk_write` + checkpoint หลัง flush
@@ -471,7 +471,7 @@ issue ข. (D1) · เริ่มหลัง phase 2 merge แล้ว · แ
 
 ## 11. อ้างอิง
 
-- #1602 — issue ต้นทาง · #1479 — phase 5 · #1492 — CR เดิม (ปิดแล้ว ไม่ใช้)
+- #1602 — issue ต้นทาง · #1641 — phase 5 (issue ข.) · #1479 — แนว loop ใน SvelteKit (ปิด, not planned) · #1492 — CR เดิม (ปิดแล้ว ไม่ใช้)
 - branch `feat/1479-jobs-worker` — `jobs/runner.py` ใช้ต่อใน phase 2
 - `docs/data/couchdb-mongodb-sync.md` — spec ของ sync (phase 4 แตะ §3.1)
 - `docs/change-management.md` — นโยบายการบันทึกการเปลี่ยนแปลง
