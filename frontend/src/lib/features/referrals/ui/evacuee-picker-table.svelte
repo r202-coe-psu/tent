@@ -32,6 +32,7 @@
 		pickableEvacuees,
 		resolvePickerScan,
 		selectLoaded,
+		type PickerScanDeps,
 		toggleEvacuee
 	} from './evacuee-picker.helpers';
 
@@ -64,7 +65,43 @@
 	function onSearchInput(value: string) {
 		searchText = value;
 		clearTimeout(timer);
-		timer = setTimeout(() => (query = value.trim()), SEARCH_DEBOUNCE_MS);
+		typedGuard.cancel();
+		qrChecking = false;
+		timer = setTimeout(() => void applyTyped(value), SEARCH_DEBOUNCE_MS);
+	}
+
+	// Typed or pasted text is a Person QR read point too (CR-233 FR-EQR-30): a code shaped like
+	// `evacuee:{ULID}[@hash6]` or a handover-slip path is checked before it searches, so pasting an
+	// expired card's code cannot pick anyone. Plain text searches as typed, without waiting.
+	let typedError = $state<string | null>(null);
+	let qrChecking = $state(false);
+	const typedGuard = createReadGuard();
+
+	const scanDeps: PickerScanDeps = {
+		parse: extractScanPersonQr,
+		check: (parsed) => checkPersonQr(parsed),
+		message: (verdict) => staffPersonQrRejectionMessage(verdict)
+	};
+
+	async function applyTyped(value: string) {
+		const isLatest = typedGuard.begin();
+		typedError = null;
+		if (!extractScanPersonQr(value)) {
+			query = value.trim();
+			return;
+		}
+		query = '';
+		qrChecking = true;
+		try {
+			const outcome = await resolvePickerScan(value, scanDeps);
+			if (!isLatest()) return;
+			if (outcome.kind === 'rejected') typedError = outcome.message;
+			else query = outcome.query;
+		} catch {
+			if (isLatest()) typedError = 'ตรวจสอบ QR ไม่สำเร็จ กรุณาลองใหม่ หรือค้นหาด้วยชื่อแทน';
+		} finally {
+			if (isLatest()) qrChecking = false;
+		}
 	}
 
 	const SCAN_FORMATS = [Html5QrcodeSupportedFormats.QR_CODE, Html5QrcodeSupportedFormats.CODE_128];
@@ -82,18 +119,18 @@
 		scanBusy = true;
 		scanError = null;
 		try {
-			const outcome = await resolvePickerScan(code, {
-				parse: extractScanPersonQr,
-				check: (parsed) => checkPersonQr(parsed),
-				message: (verdict) => staffPersonQrRejectionMessage(verdict)
-			});
+			const outcome = await resolvePickerScan(code, scanDeps);
 			if (!isLatest()) return;
 			if (outcome.kind === 'rejected') {
 				scanError = outcome.message;
 				return;
 			}
 			clearTimeout(timer);
-			searchText = outcome.query;
+			typedGuard.cancel();
+			qrChecking = false;
+			typedError = null;
+			// Show the code as scanned: editing it re-checks the same QR, not a hash-less id.
+			searchText = code.trim();
 			query = outcome.query;
 		} catch {
 			if (isLatest()) scanError = 'ตรวจสอบ QR ไม่สำเร็จ กรุณาลองใหม่ หรือค้นหาด้วยชื่อแทน';
@@ -230,7 +267,20 @@
 	{/if}
 
 	<div class="overflow-hidden rounded-lg border border-border/80">
-		{#if !query}
+		{#if qrChecking}
+			<div class="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
+				<Loader2 class="h-6 w-6 animate-spin text-primary" />
+				<span class="text-sm">กำลังตรวจสอบ QR...</span>
+			</div>
+		{:else if typedError}
+			<div
+				role="alert"
+				class="flex flex-col items-center justify-center gap-2 px-4 py-10 text-center"
+			>
+				<TriangleAlert class="h-6 w-6 text-red-600" />
+				<p class="text-sm font-medium text-foreground">{typedError}</p>
+			</div>
+		{:else if !query}
 			<div class="px-4 py-10 text-center text-sm text-muted-foreground">
 				พิมพ์คำค้นเพื่อค้นหาผู้เข้าพัก
 			</div>

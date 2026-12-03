@@ -8,14 +8,22 @@ const state = vi.hoisted(() => ({
 	hasNextPage: false,
 	blocked: new Set<string>(),
 	searchQueries: [] as Array<() => string>,
-	lookupIds: [] as Array<() => readonly string[]>
+	lookupIds: [] as Array<() => readonly string[]>,
+	qrVerdict: { status: 'valid' } as { status: string },
+	checkPersonQr: vi.fn()
 }));
+
+const QR_ID = 'evacuee:01JABCDEFGHJKMNPQRSTVWXYZ0';
 
 vi.mock('$lib/features/people', () => ({
 	zoneLabel: () => 'A',
-	extractScanPersonQr: () => null,
-	checkPersonQr: vi.fn(),
-	staffPersonQrRejectionMessage: () => '',
+	// Only `evacuee:…@hash6` counts as a Person QR here; the real parser has its own tests.
+	extractScanPersonQr: (raw: string) => {
+		const m = /^(evacuee:[0-9A-Z]{26})@([0-9a-f]{6})$/.exec(raw.trim());
+		return m ? { evacuee_id: m[1], hash6: m[2] } : null;
+	},
+	checkPersonQr: state.checkPersonQr,
+	staffPersonQrRejectionMessage: (v: { status: string }) => `QR ${v.status} — ลองค้นหาด้วยชื่อแทน`,
 	useEvacueeServerSearch: (q: () => string) => {
 		state.searchQueries.push(q);
 		return {
@@ -62,11 +70,20 @@ afterEach(() => {
 	state.blocked = new Set();
 	state.searchQueries.length = 0;
 	state.lookupIds.length = 0;
+	state.checkPersonQr.mockReset();
 	vi.useRealTimers();
 });
 
 function mountPicker(props: Record<string, unknown> = {}) {
 	instance = mount(EvacueePickerTable, { target: document.body, props });
+	flushSync();
+}
+
+async function typeQueryAsync(value: string) {
+	const input = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;
+	input.value = value;
+	input.dispatchEvent(new Event('input', { bubbles: true }));
+	await vi.advanceTimersByTimeAsync(400);
 	flushSync();
 }
 
@@ -123,5 +140,47 @@ describe('EvacueePickerTable (#555)', () => {
 			.click();
 		flushSync();
 		expect(document.body.textContent).toMatch(/เลือกแล้ว\s*1\s*คน/);
+	});
+
+	describe('typed or pasted Person QR (CR-233 FR-EQR-27/30)', () => {
+		it('refuses a pasted expired code and never searches it', async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockResolvedValue({ status: 'expired' });
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@000000`);
+
+			expect(state.checkPersonQr).toHaveBeenCalledWith({ evacuee_id: QR_ID, hash6: '000000' });
+			expect(state.searchQueries[0]()).toBe('');
+			expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('QR expired');
+		});
+
+		it('searches the evacuee id once a pasted code passes the rule', async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockResolvedValue({ status: 'valid' });
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@a1b2c3`);
+
+			expect(state.searchQueries[0]()).toBe(QR_ID);
+			expect(document.body.querySelector('[role="alert"]')).toBeNull();
+		});
+
+		it('shows an error instead of searching when the check fails', async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockRejectedValue(new Error('offline'));
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@a1b2c3`);
+
+			expect(state.searchQueries[0]()).toBe('');
+			expect(document.body.textContent).toContain('ตรวจสอบ QR ไม่สำเร็จ');
+		});
+
+		it('searches plain text as typed without a QR check', () => {
+			vi.useFakeTimers();
+			mountPicker();
+			typeQuery('สมชาย');
+
+			expect(state.searchQueries[0]()).toBe('สมชาย');
+			expect(state.checkPersonQr).not.toHaveBeenCalled();
+		});
 	});
 });
