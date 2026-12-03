@@ -322,6 +322,8 @@ export interface Recipe extends CatalogDoc {
 	ingredients: Ingredient[];
 	standard_portions: string; // qty_str
 	standard_duration_hours: string; // qty_str
+	/** Free-text notes for the recipe (e.g. seasonings not tracked as stock). */
+	description?: string;
 	deactivated?: boolean;
 	shelter_code?: string;
 	override?: boolean;
@@ -794,6 +796,8 @@ export const itemMasterUpdateInputSchema = itemMasterFieldsSchema.superRefine((d
 export type ItemMasterInput = z.input<typeof itemMasterInputSchema>;
 export type ItemMasterUpdateInput = z.input<typeof itemMasterUpdateInputSchema>;
 
+export const RECIPE_DESCRIPTION_MAX_LENGTH = 2000;
+
 export const recipeInputSchema = z.object({
 	label: z.string().trim().min(1, 'Name is required'),
 	ingredients: z
@@ -807,6 +811,7 @@ export const recipeInputSchema = z.object({
 		.default([]),
 	standard_portions: qtyStrCoercePositiveSchema,
 	standard_duration_hours: qtyStrCoercePositiveSchema,
+	description: z.string().trim().max(RECIPE_DESCRIPTION_MAX_LENGTH).optional(),
 	deactivated: z.boolean().optional(),
 	override: z.boolean().optional()
 });
@@ -939,6 +944,7 @@ export function createRecipe(input: RecipeInput, ctx: AuthorContext, shelterCode
 			})),
 			standard_portions: persistQty(d.standard_portions),
 			standard_duration_hours: persistQty(d.standard_duration_hours),
+			...(d.description ? { description: d.description } : {}),
 			deactivated: d.deactivated ?? false,
 			...(shelterCode ? { shelter_code: shelterCode } : {}),
 			...(d.override ? { override: d.override } : {})

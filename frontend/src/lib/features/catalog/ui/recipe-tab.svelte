@@ -491,6 +491,12 @@
 			</Sheet.Header>
 
 			<div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+				{#if selected.description}
+					<section class="space-y-1 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
+						<h3 class="text-sm font-bold text-slate-600">รายละเอียดสูตร</h3>
+						<p class="text-sm whitespace-pre-line text-slate-800">{selected.description}</p>
+					</section>
+				{/if}
 				<h3 class="text-sm font-bold text-slate-600">
 					วัตถุดิบ ({selected.ingredients.length}) · สำหรับ {selected.standard_portions} ที่ ต่อรอบ
 				</h3>
