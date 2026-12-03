@@ -535,6 +535,22 @@ test.describe('Volunteer access: every staff role', { tag: TAGS }, () => {
 				.poll(() => portalDepartments(page), { message: 'portal departments' })
 				.toEqual(expected);
 			if (!hasDailySop) await expect(dailyLink, 'no daily assessment tile').toHaveCount(0);
+			// #845 ordering: the daily assessment is the last department a role is offered, and a role
+			// with no position is not offered it at all. Both portal layouts (focused: up to 2
+			// departments, overview: 3 or more) render a heading per department, so this covers both.
+			const headings = await page
+				.locator('h2[id^="portal-dept-"]')
+				.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', '')));
+			if (hasDailySop) expect(headings.at(-1), 'last portal department').toBe('dailysop');
+			else expect(headings, 'no daily assessment department').not.toContain('dailysop');
+			// CR-268 AC-9, direct URL: donation_staff still opens the page and sees the empty state;
+			// kiosk_staff and pr_staff are confined by #930 (FR-SBO-29) and go back to the portal.
+			if (row.role === 'donation_staff') {
+				await page.goto('/back-office/dailysop');
+				await expect(page.getByTestId('daily-sop-no-roles')).toBeVisible({ timeout: 30_000 });
+			} else if (row.role === 'kiosk_staff' || row.role === 'pr_staff') {
+				await expectBouncedToPortal(page, '/back-office/dailysop');
+			}
 			for (const url of row.allowed) await expectLoads(page, url);
 			for (const url of row.forbidden) await expectBouncedToPortal(page, url);
 			// #1037: the sidebar offers exactly the back-office pages the guards let this role open.
