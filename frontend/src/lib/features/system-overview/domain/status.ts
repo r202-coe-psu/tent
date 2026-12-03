@@ -65,7 +65,7 @@ export function getPreRegStatusInfo(
 
 	if (raw === 'checked_out') {
 		return {
-			label: 'เช็คเอาต์',
+			label: 'ออกจากศูนย์แล้ว',
 			className: 'border-slate-200 bg-slate-100 text-slate-600',
 			dotColor: 'bg-slate-400',
 			isEntered: true,

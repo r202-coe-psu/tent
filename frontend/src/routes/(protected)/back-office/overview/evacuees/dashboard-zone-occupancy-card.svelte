@@ -49,7 +49,7 @@
 	<div class="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-6">
 		<div class="mb-4 flex items-center gap-2">
 			<LayoutGrid class="h-4 w-4 text-primary" />
-			<h3 class="leading-none font-semibold tracking-tight">ความเต็มรายโซน</h3>
+			<h3 class="leading-none font-semibold tracking-tight">ความจุแต่ละโซน</h3>
 		</div>
 
 		{#if status === 'error'}
@@ -57,7 +57,7 @@
 				<AlertCircle class="h-4 w-4" />
 				<AlertTitle>เกิดข้อผิดพลาด</AlertTitle>
 				<AlertDescription
-					>ไม่สามารถโหลดข้อมูลความเต็มรายโซนได้ กรุณาลองใหม่อีกครั้ง</AlertDescription
+					>ไม่สามารถโหลดข้อมูลความจุแต่ละโซนได้ กรุณาลองใหม่อีกครั้ง</AlertDescription
 				>
 			</Alert>
 		{:else if status === 'pending'}

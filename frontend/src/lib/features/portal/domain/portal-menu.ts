@@ -31,7 +31,6 @@ export type PortalDepartmentId =
 	| 'supply'
 	| 'volunteer'
 	| 'security'
-	| 'facility'
 	| 'management'
 	| 'pr'
 	| 'onedata'
@@ -156,7 +155,6 @@ const SC = 'supply_coordinator';
 const WH = 'warehouse_staff';
 const VC = 'volunteer_coordinator';
 const SO = 'security_officer';
-const FAC = 'facility_staff';
 const DST = 'distribution_staff';
 const DON = 'donation_staff';
 const KIO = 'kiosk_staff';
@@ -363,25 +361,6 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				href: '/back-office/incidents',
 				scope: 'shelter',
 				roles: [SO] // SM sees every shelter-scoped item
-			}
-		]
-	},
-	{
-		id: 'facility',
-		label: 'ฝ่ายอาคารสถานที่',
-		desc: 'โซน เต็นท์ และสาธารณูปโภค',
-		domain: 'facility',
-		icon: 'building-2',
-		items: [
-			{
-				id: 'zone-settings',
-				label: 'ตั้งค่าโซน',
-				desc: 'กำหนดโซน ความจุ ประเภท เปิด/ปิด',
-				icon: 'tent',
-				// Owner decision: placeholder until the zone configuration screen ships.
-				href: null,
-				scope: 'shelter',
-				roles: [FAC]
 			}
 		]
 	},

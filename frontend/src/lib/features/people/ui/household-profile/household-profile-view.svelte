@@ -125,7 +125,7 @@
 			dotClass: 'bg-amber-500'
 		},
 		checked_out: {
-			label: 'เช็คเอาต์ (Checked-out)',
+			label: 'ออกจากศูนย์แล้ว',
 			colorClass:
 				'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
 			dotClass: 'bg-slate-400'
