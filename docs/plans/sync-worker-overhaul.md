@@ -2,10 +2,10 @@
 title: Sync-worker overhaul — ลดการสแกนซ้ำ, runtime กลาง, แยก processor
 status: draft for review
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-03
 issue: "#1602"
-related: "#1479 (phase 5), #1492 (CR ที่ใช้บันทึก decision sync — PR ปิดแล้ว 2026-11-29), docs/data/couchdb-mongodb-sync.md"
-note: แผน implement ราย phase — phase 0–3 เป็น refactor ภายใน worker ไม่เปลี่ยน spec · phase 4–5 แตะ stable core (กลไก sync / compose) ต้องมี decision sync ก่อนเริ่ม
+related: "#1479 (phase 5), docs/data/couchdb-mongodb-sync.md"
+note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. O1–O4 (phase 0–4, 6) · issue ข. O5 (phase 5, หลัง phase 2) · phase 0–3 เป็น refactor ภายใน worker ไม่เปลี่ยน spec · phase 4–5 แตะ stable core ต้องบันทึกก่อนเริ่ม
 ---
 
 # Sync-worker overhaul
@@ -14,33 +14,38 @@ note: แผน implement ราย phase — phase 0–3 เป็น refactor 
 > - **เปลี่ยนอะไร:** refactor `sync-worker` (`worker/`) ทีละ phase — (1) เลิกสแกน shelter DB ทั้งก้อนทุก change → coalesce ต่อศูนย์แล้วสแกนรอบเดียว, (2) runtime กลาง `JobRunner` + healthcheck ที่ตรวจงาน sync จริง, (3) แยก gate/handler ออกจาก `process_change`
 > - **ทำไม:** bulk import / check-in / รับของเป็น O(N²) (ศูนย์ 3,000 คน = สแกนหลายพันรอบ) และ healthcheck ปัจจุบันไม่รู้ว่า feed ค้าง
 > - **dev build:** phase 0 metric → phase 1 dirty set + refresher → phase 2 `JobRunner` + healthcheck + checkpoint batch + `BufferDrain` → phase 3 `gate.py` + handler registry · test เดิมใน `worker/tests/` ต้องผ่านทุก phase
-> - **กระทบ spec:** phase 0–3 **ไม่กระทบ** (ไม่เปลี่ยน Mongo shape, ไม่ bump `PROJECTION_VERSION`) · phase 4 แตะ `couchdb-mongodb-sync.md` §3.1 · phase 5 แตะ compose (container `jobs-worker`) → ทั้งสองต้องมี decision sync ก่อนเริ่ม
+> - **กระทบ spec:** phase 0–3 **ไม่กระทบ** (ไม่เปลี่ยน Mongo shape, ไม่ bump `PROJECTION_VERSION`) · phase 4 แตะ `couchdb-mongodb-sync.md` §3.1 · phase 5 แตะ compose (container `jobs-worker`) → ทั้งสองต้องบันทึกก่อนเริ่ม · phase 4 เป็นคำถามเปิด (D8)
 
 ## 1. ขอบเขต & การจัดชั้น
 
 | Phase | งาน | ขนาด | ชั้น (change-management §1) | ต้องบันทึกก่อนเริ่ม |
 | --- | --- | --- | --- | --- |
 | 0 | วัด baseline | S | ภายใน worker | ไม่ |
-| 1 | ตัดการสแกนซ้ำ (O1, O2) | M | ภายใน worker — ความล่าช้า aggregate ≤ ช่วง flush (ข้อตัดสินใจ D2) | ไม่ (บันทึกรวมใน decision sync ของแผน) |
+| 1 | ตัดการสแกนซ้ำ (O1, O2) | M | ภายใน worker — ความล่าช้า aggregate ≤ ช่วง flush (ข้อตัดสินใจ D2) | ไม่ (บันทึกรวมกับ D1–D8, §8) |
 | 2 | runtime กลาง + healthcheck (M1–M3, M5, O3) | M | ภายใน worker | ไม่ |
 | 3 | แยก processor (M4) | M | ภายใน worker | ไม่ |
-| 4 | feed `_db_updates` (O4) | L | **stable core** — กลไก sync §3.1 | **ใช่** — decision sync เพิ่มเติม |
-| 5 | container `jobs-worker` (O5) | M | **stable core** — compose/runtime | **ใช่** — CR ของ #1479 |
+| 4 | ลด connection ของ feed (O4) | L | **stable core** — กลไก sync §3.1 | **ใช่** — คำถามเปิด (D8) |
+| 5 | container `jobs-worker` (O5) | M | **stable core** — compose/runtime | **ใช่** — บันทึกของ #1479 · issue ข. |
 | 6 | parity TS ↔ Python (M6) | S–M | ภายใน worker + test | ไม่ |
 
 - 1 phase = 1 PR ขึ้นไป · ขนาดเป็นค่าประมาณ
-- ลำดับ: **0 → 1 → 2 → 3** แล้วตัดสินใจ 4 และ 5 จากตัวเลขของ phase 0/1 · phase 5 ต้องหลัง phase 2 (ใช้ `JobRunner`) · phase 6 ทำได้ทุกเมื่อ
+- **แยก 2 issue (D1):**
+  - **issue ก. — O1–O4 + ดูแลยาก (M1–M4, M6):** phase 0 → 1 → 2 → 3 → (4 ถ้าเคาะ, ดู §5 phase 4) · phase 6 ทำได้ทุกเมื่อ
+  - **issue ข. — O5:** phase 5 · เริ่มหลัง phase 2 ของ issue ก. merge แล้ว (ใช้ `JobRunner`)
 - `sync-worker` ยังเป็น process เดียว · ไม่ rewrite ทั้งก้อน
 
 ## 2. ข้อตัดสินใจ (owner)
 
 | # | วันที่ | เรื่อง | ตัดสินใจ |
 | --- | --- | --- | --- |
-| D1 | 2026-11-29 | ลำดับ | phase 0 → 1 → 2 → 3 แล้ว**ดูตัวเลข phase 0/1 ก่อน**ตัดสินใจ phase 4, 5 |
-| D2 | 2026-11-29 | ความล่าช้าจาก coalesce (phase 1) | **ยอมรับ** — aggregate บน public plane (occupancy, occupants, on_hand, เพดาน quota, stock, needs) ล่าช้าได้ไม่เกินช่วง flush (~1–2 วิ) · ไม่แยก quota ไป flush ทันที |
-| D3 | 2026-11-29 | `edge-users-copy` | **คงเป็น container แยก** ไม่ย้ายเข้า `sync-worker` หรือ `jobs-worker` |
-| D4 | 2026-11-29 | วิธี track | **decision sync ใน CR ของ #1492** (ไม่เปิด CR ไฟล์ใหม่) — ดู §8 |
-| D5 | 2026-11-29 | phase 5 | ใช้ container Python **`jobs-worker`** (ข้อเสนอ Jackyzaz ใน #1602, owner เห็นด้วย) แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — ดู §6 |
+| D1 | 2026-12-03 | ลำดับ / การแยกงาน | **แยก 2 issue** — ก. O1–O4 (phase 0 → 1 → 2 → 3, phase 4 เป็นคำถามเปิด D8) · ข. O5 (phase 5) **รอ phase 2 เสร็จ** แล้วทำตามลำดับ |
+| D2 | 2026-12-03 | ความล่าช้าจาก coalesce (phase 1) | **ยอมรับ** — aggregate บน public plane (occupancy, occupants, on_hand, เพดาน quota, stock, needs) ล่าช้าได้ไม่เกินช่วง flush (~1–2 วิ) · ไม่แยก quota ไป flush ทันที |
+| D3 | 2026-12-03 | `edge-users-copy` | **คงเป็น container แยก** ไม่ย้ายเข้า `sync-worker` หรือ `jobs-worker` |
+| D4 | 2026-12-03 | วิธี track | **เลือกหลังเคาะสเปคใน PR นี้** · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §8 |
+| D5 | 2026-12-03 | phase 5 | ใช้ container Python **`jobs-worker`** แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — ดู §6 |
+| D6 | 2026-12-03 | checkpoint vs flush (FR-1.10) | **(a)** checkpoint ขยับได้ถึง seq ที่ aggregate ซึ่ง mark ไว้ flush สำเร็จแล้วเท่านั้น — worker ตายระหว่างรอ flush = replay change เดิมหลัง restart |
+| D7 | 2026-12-03 | เกณฑ์ healthcheck + checkpoint batch (phase 2) | **ตั้งค่าเริ่มต้นไปก่อน** (ดู FR-2.11) · ค่าอ่านจาก env · ที่ประกาศค่าต้องมี comment ในโค้ดว่าเป็นค่าชั่วคราว รอปรับจากตัวเลข phase 0 |
+| D8 | 2026-12-03 | phase 4 (O4) | **คำถามเปิด** ไว้ discuss ภายหลัง · ไม่อยู่ในลำดับงานตอนนี้ · ทางเลือกที่ research ไว้อยู่ใน §5 phase 4 |
 
 ## 3. สภาพปัจจุบัน (as-is, `develop` @ `88b169509`)
 
@@ -262,9 +267,8 @@ flowchart TB
 - **FR-1.7** — ครอบคลุม path: change ปกติ, delete (id prefix), ศูนย์ปิด (`_process_closed_shelter_change`)
 - **FR-1.8** — `_reproject_shelter_database` และ bootstrap ไม่เปลี่ยนพฤติกรรม
 - **FR-1.9** — Mongo output shape ไม่เปลี่ยน → **ไม่ bump `PROJECTION_VERSION`**
-- **FR-1.10** — ก่อน checkpoint ข้าม seq ใด aggregate ที่ change นั้น mark ไว้ต้อง flush สำเร็จแล้ว (หรือถูก replay ได้หลัง restart) — กัน aggregate ค้างเมื่อ process ตายระหว่างรอ flush
-
-> [NEEDS DECISION: FR-1.10 — เลือกระหว่าง (a) เลื่อน checkpoint ไปหลัง flush ของ batch นั้น หรือ (b) ยอมให้ restart ทำ re-project ทั้งศูนย์ที่ไม่แน่ใจ · issue ไม่ได้ระบุ]
+- **FR-1.10** (D6) — checkpoint ของ DB หนึ่งขยับได้ถึง seq ที่ aggregate ทุกตัวซึ่ง change ≤ seq นั้น mark ไว้ **flush สำเร็จแล้ว** เท่านั้น · worker ตายระหว่างรอ flush → restart แล้ว replay change เดิม → mark dirty ใหม่ → flush · dirty set อยู่ใน memory ได้ ไม่ต้อง persist
+- **FR-1.11** — ศูนย์ที่ flush error (FR-1.6) ทำให้ checkpoint ของ DB นั้นไม่ขยับจน flush สำเร็จ · log warning ทุกรอบที่ยังค้าง
 
 **ไม่อยู่ใน phase นี้:** สแกนเฉพาะ type ผ่าน Mango index (ต้องแก้ provisioner ของ shelter DB)
 
@@ -274,6 +278,7 @@ flowchart TB
 - [ ] AC-1.3 test ลำดับ `on_hand` → quota settle → `stock` → `needs`
 - [ ] AC-1.4 test ศูนย์ A error → ศูนย์ B ยัง flush สำเร็จ และ A ยัง dirty
 - [ ] AC-1.5 test occupants diff: ไม่มีการเปลี่ยน = 0 write
+- [ ] AC-1.7 test FR-1.10: process หยุดหลัง mark dirty ก่อน flush → checkpoint ยังไม่ข้าม seq นั้น · restart แล้ว aggregate ถูกต้อง
 - [ ] AC-1.6 ตัวเลข scan ต่อ change และเวลา bulk import เทียบ baseline โพสต์ใน #1602
 
 ### Phase 2 — runtime กลาง + healthcheck (M1, M2, M3, M5, O3)
@@ -288,9 +293,13 @@ flowchart TB
 - **FR-2.8** — `BufferDrain` base สำหรับ inbound loop (หาแถวค้าง → apply → mark synced) · ย้าย inbound ทุกตัวมาใช้
 - **FR-2.9** — ทุก buffer collection ต้องมี index บน `synced_to_couch`
 - **FR-2.10** — phase 2 ต้อง merge **ก่อนหรือพร้อม** การถอด print housekeeping ออกจาก `sync-worker` (phase 5) — กัน healthcheck ว่าง
+- **FR-2.11** (D7) — ค่าเริ่มต้นชั่วคราว อ่านจาก env · ที่ประกาศค่าในโค้ดต้องมี comment ว่า "ค่าชั่วคราว — ปรับจากตัวเลข phase 0 (#1602)":
 
-> [NEEDS DECISION: เกณฑ์ healthcheck — heartbeat staleness (เช่น 3× period ของ job) และ checkpoint lag สูงสุด (จำนวน seq หรือวินาที) · ใช้ตัวเลข phase 0 เสนอ]
-> [NEEDS DECISION: ค่า N / T ของ checkpoint batch]
+| ค่า | ค่าเริ่มต้น | ความหมาย |
+| --- | --- | --- |
+| heartbeat staleness | 3× period ของ job (ขั้นต่ำ 60 วิ) | job ไม่ส่ง heartbeat นานเกินนี้ = unhealthy |
+| feed stall | 300 วิ | DB ที่ checkpoint lag > 0 และ checkpoint ไม่ขยับนานเกินนี้ = unhealthy · ใช้เวลาแทนจำนวน seq เพราะ bulk import ทำให้ lag พุ่งได้ตามปกติ |
+| checkpoint batch N / T | 100 change / 5 วิ | บันทึก checkpoint เมื่อถึงอย่างใดอย่างหนึ่งก่อน (ภายใต้ FR-1.10) |
 
 **Acceptance (phase 2)**
 - [ ] AC-2.1 test runner: job crash → restart · heartbeat อัปเดตทุกรอบ · shutdown cancel ครบ
@@ -310,19 +319,28 @@ flowchart TB
 - [ ] AC-3.1 test เดิมผ่านทั้งหมดโดยไม่แก้ assertion
 - [ ] AC-3.2 handler test ได้โดยไม่ mock I/O (assert บน effects)
 
-### Phase 4 — feed `_db_updates` (O4) · stable core
+### Phase 4 — ลด connection ของ feed (O4) · stable core · **คำถามเปิด (D8)**
 
-เริ่ม**เฉพาะเมื่อ** ตัวเลข phase 0/1 แสดงว่าจำนวนศูนย์ใกล้ cap หรือ connection เป็นปัญหา และมี decision sync แล้ว
+ยังไม่อยู่ในลำดับงาน — เก็บไว้ discuss ภายหลัง · เมื่อเคาะแล้วต้องบันทึกก่อนเริ่ม และแก้ `docs/data/couchdb-mongodb-sync.md` §3.1 ก่อนโค้ด
 
-- **FR-4.1** — `_db_updates` 1 feed + worker pool จำกัดขนาด (เช่น 8) ดึง `_changes?feed=normal&since=` เฉพาะ DB ที่เปลี่ยน · connection ~500 → ~10
-- **FR-4.2** — ก่อนเริ่ม: ตรวจว่า `_db_updates` ใช้ได้กับ CouchDB ที่ deploy (อาจต้องมี `_global_changes`)
-- **FR-4.3** — แก้ `docs/data/couchdb-mongodb-sync.md` §3.1 ก่อนโค้ด
+**สภาพตอนนี้:** `tail_database` (`couch/changes.py`) เปิด `_changes` แบบ continuous 1 connection ค้างต่อ DB · ฟังเฉพาะศูนย์ที่ยังมีคนบน public plane (`list_listened_shelters`, CR-183) + `registry` (+ `catalog` ถ้าเปิด audit diff) · เกิน 80% ของ `COUCH_FEED_MAX_CONNECTIONS=500` มี log warning · change เข้ามาก็ประมวลผลทันที (ปกติไม่ถึงวินาที)
 
-> [NEEDS DECISION: เกณฑ์ที่ trigger phase 4 (เช่น จำนวนศูนย์ ≥ x% ของ `COUCH_FEED_MAX_CONNECTIONS`)]
+**คำถามที่ต้องตอบ:** (1) ใช้เงื่อนไขอะไรสั่งเริ่ม เช่น จำนวนศูนย์ที่ฟัง ≥ x% ของ cap หรือ RAM ของ worker จาก phase 0 เกิน y · (2) เลือกทางไหนจากตารางด้านล่าง
+
+| ทาง | วิธี | connection | latency ปกติ | ต้นทุนตอนว่าง | ความเสี่ยง / ต้องตรวจ |
+| --- | --- | --- | --- | --- | --- |
+| A. `_db_updates` + pool | 1 feed `_db_updates` บอกว่า DB ไหนเปลี่ยน → pool (เช่น 8) ดึง `_changes?feed=normal&since=` เฉพาะ DB นั้น | ~10 | ใกล้เดิม | ~0 | ต้องตรวจว่าใช้ได้บน `couchdb:3.5` single node (อาจต้องมี `_global_changes`) · ถ้า feed นี้หลุด ต้อง rescan ทุก DB |
+| B. sequential (round-robin) | loop เดียววนทุก DB ที่ฟัง เรียก `_changes?feed=normal&since=<checkpoint>&limit=N` ทีละ DB แล้วนอนสั้นๆ | 1 (หรือ pool เล็ก) | ∝ จำนวนศูนย์ × RTT ต่อรอบ | N request ต่อรอบ แม้ไม่มี change | โค้ดง่ายสุด ไม่ต้องพึ่ง feature พิเศษ · ศูนย์เยอะ = รอบยาว ศูนย์ที่ bulk import อาจกินเวลารอบ (ต้องจำกัด `limit`) |
+| C. sequential + `_dbs_info` | เหมือน B แต่ต้นรอบยิง `POST /_dbs_info` (≤100 DB ต่อ request, ค่า `max_db_number_for_dbs_info_req`) เทียบ `update_seq` กับ checkpoint → ดึง `_changes` เฉพาะ DB ที่เปลี่ยน | 1 (หรือ pool เล็ก) | ∝ จำนวนศูนย์ ÷ 100 + DB ที่เปลี่ยน | ~N/100 request ต่อรอบ | ต้องตรวจว่า `update_seq` จาก `_dbs_info` เทียบกับ `last_seq` จาก `_changes` ได้ตรงบน single node (บน cluster seq เป็น opaque string) |
+| D. hybrid | continuous feed เฉพาะศูนย์ที่ active (มี change ใน X นาที) · ศูนย์เงียบใช้ B/C | ∝ ศูนย์ active | เดิมสำหรับศูนย์ active | ต่ำ | 2 กลไกคู่กัน · logic ย้ายศูนย์ระหว่าง 2 โหมด |
+| E. ไม่เปลี่ยนกลไก | เพิ่ม cap / `nofile` หรือแยก worker เป็นหลาย process ตามช่วงศูนย์ | เท่าเดิม | เดิม | เดิม | ไม่แตะ stable core · RAM โตตามจำนวนศูนย์เหมือนเดิม |
+
+- ทุกทางต้องคง FR-1.10 (checkpoint ต่อ DB) และ gate/handler เดิม — เปลี่ยนเฉพาะชั้น `couch/feeds`
+- phase 0 FR-0.4 (จำนวน feed) + FR-0.5 (RAM) คือข้อมูลที่ใช้ตัดสิน
 
 ### Phase 5 — container `jobs-worker` (O5) · stable core (D5)
 
-ตามข้อเสนอที่ owner เห็นด้วยใน #1602 (2026-11-29) — แทนแนว "loop ใน SvelteKit" ของ #1479 ฉบับ 2026-11-25
+issue ข. (D1) · เริ่มหลัง phase 2 merge แล้ว · แทนแนว "loop ใน SvelteKit" ของ #1479 ฉบับ 2026-11-25
 
 - **FR-5.1** — container ใหม่ `jobs-worker`: Python, ใช้ package `worker/` และ `worker/Dockerfile` เดียวกับ `sync-worker` / `edge-users-copy` · entrypoint ใหม่ `uv run --project worker jobs-worker`
 - **FR-5.2** — รับ 3 job: `import-shelter`, `shelter-close`, `print-housekeeping` · loop แยกต่อ job บน `JobRunner` (phase 2)
@@ -352,7 +370,9 @@ flowchart TB
 ## 6. Why
 
 - **phase 1 มาก่อน:** ต้นทุนหลักคือการสแกนทั้ง DB ต่อ change (O1) ไม่ใช่จำนวน container — แก้ตรงนี้ได้ผลมากสุดและไม่แตะ spec
-- **phase 4/5 รอตัวเลข:** เปลี่ยนกลไก feed / compose เป็น stable core ความเสี่ยงสูง — ทำเมื่อข้อมูลบอกว่าคุ้ม
+- **phase 4 เป็นคำถามเปิด:** เปลี่ยนกลไก feed เป็น stable core ความเสี่ยงสูง — ทำเมื่อข้อมูลบอกว่าคุ้ม
+- **phase 5 รอ phase 2:** ใช้ `JobRunner` + healthcheck ของ phase 2 · แยกเป็น issue ข. ให้ review/merge ได้อิสระ
+- **checkpoint หลัง flush (D6):** replay change เดิมถูกต้องเสมอเพราะ handler idempotent (FR-2.7) — ไม่ต้อง persist dirty set และไม่ต้อง re-project ทั้งศูนย์ตอน restart
 - **`jobs-worker` แทน loop ใน SvelteKit (D5):**
 
 | | loop ใน SvelteKit (#1479 ฉบับ 2026-11-25) | `jobs-worker` (เลือก) |
@@ -374,27 +394,26 @@ flowchart TB
 
 ## 8. การติดตาม (D4)
 
-บันทึกเป็น **decision sync ใน CR ของ #1492** โดยเพิ่ม entry ใน `updated:` frontmatter (รูปแบบเดียวกับ CR-151):
-
-> 2026-11-29 decision sync (#1602): แผนยกเครื่อง sync-worker — ลำดับ phase 0→1→2→3 แล้ววัดผลก่อนตัดสินใจ phase 4 (feed `_db_updates`) และ phase 5 · ยอมให้ aggregate บน public plane (occupancy / occupants / on_hand / เพดาน quota / stock / needs) ล่าช้าได้ไม่เกินช่วง flush ~1–2 วิ · `edge-users-copy` คงเป็น container แยก · phase 5 ใช้ container Python `jobs-worker` (ไม่รวม `edge-users-copy`) · phase 4 ต้องมี decision sync เพิ่มก่อนเริ่ม — decided_by `net-lynx`
-
-> [NEEDS DECISION: PR #1492 ถูกปิดเมื่อ 2026-11-29 และไฟล์ CR (`draft-jobs-worker-consolidation.md` / `draft-background-jobs-in-sveltekit.md`) ไม่อยู่บน `develop` — ต้องเคาะว่า (a) เปิด draft CR ใหม่ของ #1479 ตามแนว `jobs-worker` (D5) แล้วใส่ entry นี้ หรือ (b) เปลี่ยนที่บันทึก]
+ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) · **ที่บันทึกและรูปแบบเลือกหลังเคาะสเปคใน PR นี้** แล้วเปิดบันทึกใหม่ · เนื้อหาที่ต้องบันทึก = §2 D1–D8
 
 ## 9. Checklist
 
 - [ ] รีวิวแผน (Jackyzaz)
-- [ ] เขียน #1479 + draft CR ใหม่ตามแนว `jobs-worker` แล้วเพิ่ม decision sync (§8)
-- [ ] Phase 0 — baseline + ตารางผลใน #1602
-- [ ] Phase 1 — dirty set + refresher + occupants diff/`bulk_write`
-- [ ] Phase 2 — `JobRunner` + healthcheck + bootstrap ไม่บล็อก + checkpoint batch + `BufferDrain`
-- [ ] Phase 3 — `gate.py` + handler registry
-- [ ] ตัดสินใจ phase 4 จากตัวเลข (ถ้าทำ → decision sync ก่อนเริ่ม)
-- [ ] Phase 5 — `jobs-worker` (หลัง phase 2)
-- [ ] Phase 6 — golden fixture parity
+- [ ] เลือกที่บันทึก D1–D8 แล้วบันทึก (§8)
+- [ ] เปิด issue ก. (O1–O4) และ issue ข. (O5)
+- **issue ก.**
+  - [ ] Phase 0 — baseline + ตารางผลใน #1602
+  - [ ] Phase 1 — dirty set + refresher + occupants diff/`bulk_write` + checkpoint หลัง flush
+  - [ ] Phase 2 — `JobRunner` + healthcheck + bootstrap ไม่บล็อก + checkpoint batch + `BufferDrain`
+  - [ ] Phase 3 — `gate.py` + handler registry
+  - [ ] Phase 4 — discuss คำถามเปิด D8 (ถ้าทำ → บันทึกก่อนเริ่ม)
+  - [ ] Phase 6 — golden fixture parity
+- **issue ข.**
+  - [ ] Phase 5 — `jobs-worker` (หลัง phase 2)
 
 ## 10. อ้างอิง
 
-- #1602 — issue ต้นทาง · #1479 — phase 5 · #1492 — CR (ปิดแล้ว)
+- #1602 — issue ต้นทาง · #1479 — phase 5 · #1492 — CR เดิม (ปิดแล้ว ไม่ใช้)
 - branch `feat/1479-jobs-worker` — `jobs/runner.py` ใช้ต่อใน phase 2
 - `docs/data/couchdb-mongodb-sync.md` — spec ของ sync (phase 4 แตะ §3.1)
 - `docs/change-management.md` — นโยบายการบันทึกการเปลี่ยนแปลง
