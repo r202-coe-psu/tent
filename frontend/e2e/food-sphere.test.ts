@@ -130,6 +130,18 @@ async function openFoodSphereAnalysis(page: Page) {
 	await page.route('**/api/v1/shelters/SH001/staff*', (route) =>
 		route.fulfill({ json: [{ name: 'fixture-staff' }] })
 	);
+	// Without this the page reads SH001's real age groups from the database: demand is multiplied
+	// by that headcount (~280 people), so every group with a policy falls to "เสี่ยงขาดของ" — the
+	// counts read 1 for ~100 ms and then settle on 4/0/0/0/1 instead of the fixture's one per status.
+	await page.route('**/api/back-office/shelter/SH001/dashboard/demographics', (route) =>
+		route.fulfill({
+			json: {
+				shelter_code: 'SH001',
+				age_groups: { '<1': 0, '1-5': 0, '6-11': 0, '12-19': 0, '20-59': 0, '60+': 0, unknown: 0 },
+				countries: { UNKNOWN: 0 }
+			}
+		})
+	);
 	await page.route('**/_all_docs?**', async (route) => {
 		const start = new URL(route.request().url()).searchParams.get('startkey') ?? '';
 		const type = Object.keys(docs).find((key) => start.includes(`${key}:`));
