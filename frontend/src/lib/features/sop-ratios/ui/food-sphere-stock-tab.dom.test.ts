@@ -87,3 +87,64 @@ it('blocks results on invalid data, identifies the field, and recovers when corr
 	expect(document.querySelector('[role="alert"]')).toBeNull();
 	expect(document.querySelector('[aria-label="สรุปสถานะเสบียง"]')).not.toBeNull();
 });
+
+it('shows and filters the badge for each stock status', async () => {
+	const statuses = [
+		['CRITICAL', 'เสี่ยงขาดของ'],
+		['WARNING_REORDER', 'ควรจัดหาเพิ่ม'],
+		['ADEQUATE', 'เพียงพอ'],
+		['OVERSTOCK', 'ของเกินจำเป็น'],
+		['UNCONFIGURED', 'ยังไม่ตั้งนโยบาย']
+	] as const;
+	state.build.mockReturnValueOnce({
+		groups: [
+			{
+				id: 'GENERAL',
+				name: 'รายการทั่วไป',
+				standardUom: 'piece',
+				totalGroupDemand: 0,
+				items: statuses.map(([status]) => ({
+					itemId: status,
+					name: status,
+					status,
+					baseUom: 'piece',
+					category: 'food',
+					itemDailyDemand: 1,
+					physicalStock: 1,
+					conversionFactor: 1,
+					sharePercent: 100,
+					reqGroupId: 'GENERAL',
+					docDays: 1,
+					reorderLevel: 1
+				}))
+			}
+		],
+		summary: {
+			totalItems: 5,
+			criticalCount: 1,
+			warningCount: 1,
+			adequateCount: 1,
+			overstockCount: 1,
+			unconfiguredCount: 1
+		}
+	} as never);
+	await render();
+	for (const [status, label] of statuses) {
+		const card = [
+			...document.querySelectorAll<HTMLButtonElement>(
+				'section[aria-label="สรุปสถานะเสบียง"] button'
+			)
+		].find((button) => button.textContent?.includes(label))!;
+		card.click();
+		flushSync();
+		await tick();
+		expect(card.getAttribute('aria-pressed')).toBe('true');
+		const badges = document.querySelectorAll(`[data-testid="doc-badge-${status}"]`);
+		expect(badges.length).toBeGreaterThan(0);
+		for (const badge of badges) expect(badge.textContent).toContain(label);
+		for (const [other] of statuses) {
+			if (other !== status)
+				expect(document.querySelector(`[data-testid="doc-badge-${other}"]`)).toBeNull();
+		}
+	}
+});
