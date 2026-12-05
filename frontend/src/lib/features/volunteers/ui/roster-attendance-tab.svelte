@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Tab 2 — "ตารางกะและเช็คอินจิตอาสา (Roster & Live Attendance)"
+	 * Tab 2 — "ตารางกะและเช็คอินอาสาสมัคร (Roster & Live Attendance)"
 	 * (owner-approved mockup, 2026-08-29). Composes the Today's Live Attendance
 	 * Bar, the Fast Scan & Live Roster search/filter bar, and the roster list;
 	 * owns the Check-In Audit Trail dialog.
@@ -57,11 +57,12 @@
 		todayDateString,
 		useTodayAttendance,
 		useShiftAssignments,
-		useVolunteers,
+		useVolunteersByIds,
 		useJobs,
 		useShelterVolunteerAccounts
 	} from '../application/queries';
 	import { ASSIGNED_STATUSES } from '../domain/hub-metrics';
+	import { sortAttendance } from '../domain/attendance-order';
 	import { accountsByVolunteer, rosterAccessStatus } from '../domain/volunteer-access-status';
 	import { toast } from 'svelte-sonner';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -90,9 +91,26 @@
 
 	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance(() => dateFilter);
-	const allAssignmentsQuery = useShiftAssignments();
-	const volunteersQuery = useVolunteers();
 	const jobsQuery = useJobs();
+
+	let auditDialogOpen = $state(false);
+	let auditPresetVolunteerId = $state<string | null>(null);
+	/**
+	 * The audit trail spans every assignment the shelter has, so it is read only while its
+	 * dialog is open (#1605), not on every visit to the roster.
+	 */
+	const allAssignmentsQuery = useShiftAssignments(undefined, () => auditDialogOpen);
+
+	/** Only the volunteers on this day's rows (plus the audit trail's, while it is open). */
+	const volunteerIds = $derived(
+		[
+			...new Set([
+				...(attendanceQuery.data ?? []).map((a) => a.volunteer_id),
+				...(auditDialogOpen ? (allAssignmentsQuery.data ?? []) : []).map((a) => a.volunteer_id)
+			])
+		].sort()
+	);
+	const volunteersQuery = useVolunteersByIds(() => volunteerIds);
 
 	const volunteersById = $derived.by(() => {
 		const map = new Map(volunteersQuery.data?.map((v) => [v._id, v]) ?? []);
@@ -138,19 +156,13 @@
 		return !!v && matchesVolunteerSearch(volunteerSearchFields(v), term);
 	}
 
-	// Priority order roughly matching the owner-approved mockup: on-site first,
-	// then still-expected, then wrapped-up/no-show/cancelled last.
-	const STATUS_PRIORITY: Record<ShiftAssignmentStatus, number> = {
-		checked_in: 0,
-		assigned: 1,
-		standby: 1,
-		completed: 2,
-		no_show: 3,
-		cancelled: 4
-	};
-
 	const rows = $derived.by(() => {
-		let list = (attendanceQuery.data ?? []).filter((a) => volunteersById.has(a.volunteer_id));
+		// A closed profile is shown only where it can be reopened (#1520), not on the roster.
+		let list = (attendanceQuery.data ?? []).filter(
+			(a) =>
+				volunteersById.has(a.volunteer_id) &&
+				volunteersById.get(a.volunteer_id)?.status !== 'inactive'
+		);
 		if (tileFilter) {
 			const statuses = TILE_STATUS_GROUPS[tileFilter];
 			list = list.filter((a) => statuses.has(a.status));
@@ -158,7 +170,8 @@
 		if (shiftFilter) list = list.filter((a) => a.shift === shiftFilter);
 		if (statusFilter) list = list.filter((a) => a.status === statusFilter);
 		if (search) list = list.filter((a) => matchesSearch(a, search));
-		return [...list].sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
+		// Checked in/out on top, then the shift closest to now (re-sorts every minute).
+		return sortAttendance(list, now.getTime());
 	});
 
 	const PAGE_SIZE = 10;
@@ -177,10 +190,10 @@
 	const safePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
 	const paginatedRows = $derived(rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE));
 
-	const isLoading = $derived(attendanceQuery.isPending || volunteersQuery.isPending);
+	const isLoading = $derived(
+		attendanceQuery.isPending || (volunteerIds.length > 0 && volunteersQuery.isPending)
+	);
 
-	let auditDialogOpen = $state(false);
-	let auditPresetVolunteerId = $state<string | null>(null);
 	function openAudit(volunteerId: string | null = null) {
 		auditPresetVolunteerId = volunteerId;
 		auditDialogOpen = true;
@@ -203,9 +216,7 @@
 				<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<CalendarDays class="h-4.5 w-4.5" />
 				</div>
-				<h2 class="text-lg font-bold text-foreground">
-					ตารางกะและเช็คอินจิตอาสา (Roster &amp; Live Attendance)
-				</h2>
+				<h2 class="text-lg font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
 			</div>
 			<Badge
 				variant="outline"
@@ -215,8 +226,8 @@
 				Live On-Site Tracking
 			</Badge>
 			<p class="mt-1.5 max-w-2xl text-xs text-muted-foreground">
-				ติดตามสถานะรายงานตัวเข้ากะสดประจำวัน เช็คอิน/เช็คเอาต์ด้วยการสแกน QR ของอาสาสมัคร
-				หรือโดยไม่สแกนพร้อมระบุเหตุผล (Manual Override) ที่มี Audit Trail สมบูรณ์
+				ติดตามสถานะรายงานตัวเข้ากะประจำวัน เช็คอิน/เช็คเอาต์ด้วยการสแกน QR ของอาสาสมัคร
+				หรือโดยไม่สแกนพร้อมระบุเหตุผล
 			</p>
 		</div>
 
@@ -230,7 +241,7 @@
 			</Button>
 			<Button variant="outline" class="gap-1.5" onclick={() => openAudit(null)}>
 				<History class="h-4 w-4" />
-				ประวัติ Audit Trail ({auditEventCount})
+				ประวัติ Audit Trail{allAssignmentsQuery.data ? ` (${auditEventCount})` : ''}
 			</Button>
 		</div>
 	</div>
@@ -328,4 +339,7 @@
 	assignments={allAssignmentsQuery.data ?? []}
 	{volunteersById}
 	initialVolunteerId={auditPresetVolunteerId}
+	loading={allAssignmentsQuery.isPending ||
+		(volunteerIds.length > 0 && volunteersQuery.isPending) ||
+		volunteersQuery.isPlaceholderData}
 />

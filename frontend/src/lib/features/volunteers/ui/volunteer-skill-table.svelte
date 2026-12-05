@@ -87,7 +87,7 @@
 									class="inline-flex items-center gap-1.5 rounded-full border-warning/30 bg-warning/15 px-2.5 py-1 text-2xs font-bold text-warning-foreground"
 								>
 									<ShieldAlert class="h-3 w-3 shrink-0" />
-									ทักษะควบคุม
+									ต้องตรวจใบรับรอง
 								</Badge>
 							{:else}
 								<Badge

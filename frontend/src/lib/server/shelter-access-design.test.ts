@@ -36,7 +36,9 @@ import {
 	PEOPLE_MANGO_INDEXES,
 	REFERRAL_MANGO_INDEXES,
 	REQUISITION_TICKET_MANGO_INDEXES,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_WARMUP_SELECTORS
 } from './shelter-access-design';
 
 const validRatios = {
@@ -355,6 +357,30 @@ describe('buildValidateDocUpdate', () => {
 		);
 	});
 
+	it('gives every volunteer index its own ddoc and a warm-up selector on its fields', () => {
+		for (const { name, ddoc, index } of VOLUNTEER_MANGO_INDEXES) {
+			expect(name.startsWith('volunteer-'), name).toBe(true);
+			expect(ddoc, name).toBe(name);
+			const selector = VOLUNTEER_MANGO_WARMUP_SELECTORS[name];
+			expect(selector, name).toBeDefined();
+			expect(Object.keys(selector).sort(), name).toEqual([...index.fields].sort());
+		}
+		expect(Object.keys(VOLUNTEER_MANGO_WARMUP_SELECTORS).sort()).toEqual(
+			VOLUNTEER_MANGO_INDEXES.map(({ name }) => name).sort()
+		);
+	});
+
+	it('indexes a date alone, a volunteer and a job for the volunteer reads (#1605)', () => {
+		const fields = VOLUNTEER_MANGO_INDEXES.map(({ index }) => index.fields.join(','));
+		expect(fields).toEqual(
+			expect.arrayContaining(['type,date', 'type,volunteer_id', 'type,job_id'])
+		);
+		// The stale check-in close reads by status alone through the referral index.
+		expect(REFERRAL_MANGO_INDEXES.map(({ index }) => index.fields.join(','))).toContain(
+			'type,status'
+		);
+	});
+
 	it('gives a shared index name one identical definition across every shelter DB list', () => {
 		// CouchDB dedupes by definition, so two same-named lists that diverge would
 		// silently create a second index under the same name.
@@ -372,7 +398,8 @@ describe('buildValidateDocUpdate', () => {
 			[DONATION_BOOKING_REF_MANGO_INDEX],
 			[STOCK_LEDGER_LOT_NO_MANGO_INDEX],
 			[DONATION_PHOTO_ORPHAN_MANGO_INDEX],
-			[ROLE_GRANT_AUDIT_MANGO_INDEX]
+			[ROLE_GRANT_AUDIT_MANGO_INDEX],
+			VOLUNTEER_MANGO_INDEXES
 		];
 		const byName = new Map<string, string>();
 		for (const { name, index } of lists.flat()) {

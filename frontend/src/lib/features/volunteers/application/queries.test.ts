@@ -51,6 +51,8 @@ vi.mock('../data/shift-assignment.remote', () => ({
 
 const volunteerRepo = {
 	list: vi.fn(),
+	activeIdentityFlags: vi.fn(),
+	getMany: vi.fn(),
 	get: vi.fn(),
 	getByTrackingToken: vi.fn(),
 	listByPhoneHash: vi.fn(),
@@ -190,7 +192,7 @@ describe('useHubMetrics', () => {
 		const volunteers = [{ status: 'active', identity_verified: true }];
 		const applications = [{ status: 'pending_review' }];
 		const assignments = [{ volunteer_id: 'volunteer:1', date: '2026-08-26', status: 'checked_in' }];
-		volunteerRepo.list.mockResolvedValue(volunteers);
+		volunteerRepo.activeIdentityFlags.mockResolvedValue(volunteers);
 		jobApplicationRepo.list.mockResolvedValue(applications);
 		shiftAssignmentRepo.list.mockResolvedValue(assignments);
 		vi.useFakeTimers();
@@ -200,6 +202,9 @@ describe('useHubMetrics', () => {
 		await result.queryFn();
 
 		expect(shiftAssignmentRepo.list).toHaveBeenCalledWith({ date: '2026-08-26' });
+		// Only what the counters read (#1605), never every volunteer or application.
+		expect(volunteerRepo.list).not.toHaveBeenCalled();
+		expect(jobApplicationRepo.list).toHaveBeenCalledWith({ status: 'pending_review' });
 		expect(computeHubMetrics).toHaveBeenCalledWith({
 			volunteers,
 			assignments,
@@ -209,7 +214,7 @@ describe('useHubMetrics', () => {
 	});
 
 	it('resolves "today" in Asia/Bangkok, not UTC (D1)', async () => {
-		volunteerRepo.list.mockResolvedValue([]);
+		volunteerRepo.activeIdentityFlags.mockResolvedValue([]);
 		jobApplicationRepo.list.mockResolvedValue([]);
 		shiftAssignmentRepo.list.mockResolvedValue([]);
 		vi.useFakeTimers();
@@ -342,11 +347,25 @@ describe('mutation invalidation map', () => {
 			keys: () => [volunteerKeys.jobsAll()]
 		},
 		{
-			name: 'useDeactivateVolunteer invalidates volunteers + hubMetrics',
-			seed: () => volunteerRepo.deactivate.mockResolvedValue({ status: 'inactive' }),
+			name: 'useDeactivateVolunteer withdraws upcoming work and invalidates what it touched (#1520)',
+			seed: () => {
+				volunteerRepo.deactivate.mockResolvedValue({ status: 'inactive' });
+				shiftAssignmentRepo.list.mockResolvedValue([]);
+				jobApplicationRepo.list.mockResolvedValue([]);
+			},
 			run: (qc) => useDeactivateVolunteer(qc).mutate('volunteer:1'),
-			afterRun: () => expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1'),
-			keys: () => [volunteerKeys.volunteersAll(), volunteerKeys.hubMetrics()]
+			afterRun: () => {
+				expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1');
+				expect(shiftAssignmentRepo.list).toHaveBeenCalledWith({ volunteerId: 'volunteer:1' });
+			},
+			keys: () => [
+				volunteerKeys.volunteersAll(),
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.shiftAssignmentsAll(),
+				volunteerKeys.jobApplicationsAll(),
+				volunteerKeys.applicantBoardAll(),
+				volunteerKeys.jobsAll()
+			]
 		},
 		{
 			name: 'useReactivateVolunteer invalidates volunteers + hubMetrics',
@@ -362,7 +381,8 @@ describe('mutation invalidation map', () => {
 			keys: () => [
 				volunteerKeys.jobsAll(),
 				volunteerKeys.shiftAssignmentsAll(),
-				volunteerKeys.hubMetrics()
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.applicantBoardAll()
 			]
 		},
 		{
@@ -374,7 +394,8 @@ describe('mutation invalidation map', () => {
 				volunteerKeys.jobApplicationsAll(),
 				volunteerKeys.jobsAll(),
 				volunteerKeys.shiftAssignmentsAll(),
-				volunteerKeys.hubMetrics()
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.applicantBoardAll()
 			]
 		},
 		{
@@ -384,7 +405,8 @@ describe('mutation invalidation map', () => {
 			keys: () => [
 				volunteerKeys.shiftAssignmentsAll(),
 				volunteerKeys.volunteersAll(),
-				volunteerKeys.hubMetrics()
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.applicantBoardAll()
 			]
 		},
 		{
@@ -394,7 +416,8 @@ describe('mutation invalidation map', () => {
 			keys: () => [
 				volunteerKeys.shiftAssignmentsAll(),
 				volunteerKeys.volunteersAll(),
-				volunteerKeys.hubMetrics()
+				volunteerKeys.hubMetrics(),
+				volunteerKeys.applicantBoardAll()
 			]
 		},
 		{
@@ -487,10 +510,12 @@ describe('startVolunteersLiveQuery', () => {
 		expect(keysForType('job')).toEqual([volunteerKeys.jobsAll(), volunteerKeys.hubMetrics()]);
 		expect(keysForType('job_application')).toEqual([
 			volunteerKeys.jobApplicationsAll(),
+			volunteerKeys.applicantBoardAll(),
 			volunteerKeys.hubMetrics()
 		]);
 		expect(keysForType('shift_assignment')).toEqual([
 			volunteerKeys.shiftAssignmentsAll(),
+			volunteerKeys.applicantBoardAll(),
 			volunteerKeys.hubMetrics()
 		]);
 		expect(keysForType('volunteer')).toEqual([

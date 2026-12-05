@@ -11,7 +11,10 @@
 	 * Roster & Live Attendance — `roster-attendance-tab.svelte` — and People)
 	 * are built.
 	 */
+	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import { toast } from 'svelte-sonner';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
@@ -23,7 +26,8 @@
 		JobBoardTab,
 		RosterAttendanceTab,
 		PeopleTab,
-		useHubMetrics
+		useHubMetrics,
+		useCloseStaleCheckIns
 	} from '$lib/features/volunteers';
 
 	type TabKey = 'jobs' | 'roster' | 'people';
@@ -38,6 +42,19 @@
 	// not recompute its own count (CR-094 FR-VOL-08.2 / AC-094-09).
 	const hubMetrics = useHubMetrics();
 	const pendingIdentity = $derived(hubMetrics.data?.pendingIdentity ?? 0);
+
+	// Check-ins left open a day past the shift's end are closed as completed (draft CR):
+	// once per hub visit, the closed rows' check-out is the shift's end.
+	const closeStale = useCloseStaleCheckIns(useQueryClient());
+	onMount(() => {
+		closeStale.mutate(undefined, {
+			onSuccess: (closed) => {
+				if (closed.length > 0) {
+					toast.info(`ปิดกะที่เช็คอินค้างเกิน 1 วันหลังจบกะ ${closed.length} รายการ`);
+				}
+			}
+		});
+	});
 
 	const tabs = $derived.by(() => [
 		{
@@ -95,16 +112,24 @@
 			{/each}
 		</Tabs.List>
 
+		<!-- Only the open tab is mounted (#1605): each tab reads its own lists, so a hidden tab
+		     must not load the shelter's whole roster on every visit. -->
 		<Tabs.Content value="jobs" class="pt-4">
-			<JobBoardTab />
+			{#if activeTab === 'jobs'}
+				<JobBoardTab />
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="roster" class="pt-4">
-			<RosterAttendanceTab />
+			{#if activeTab === 'roster'}
+				<RosterAttendanceTab />
+			{/if}
 		</Tabs.Content>
 
 		<Tabs.Content value="people" class="pt-4">
-			<PeopleTab />
+			{#if activeTab === 'people'}
+				<PeopleTab />
+			{/if}
 		</Tabs.Content>
 	</Tabs.Root>
 </div>

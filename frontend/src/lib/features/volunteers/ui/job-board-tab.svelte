@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
@@ -15,46 +16,50 @@
 	import JobCapacitySummary from './job-capacity-summary.svelte';
 	import JobFilterChips, { type JobBoardStatusFilter } from './job-filter-chips.svelte';
 	import JobCard from './job-card.svelte';
-	import { useJobs, useJobApplications, useShiftAssignments } from '../application/queries';
+	import {
+		useJobs,
+		useJobApplicationsWhere,
+		useShiftAssignmentsWhere
+	} from '../application/queries';
 	import type { FillBucket } from '../domain/capacity';
 	import { shiftFillRate, bucketFillRate, jobShiftCapacities } from '../domain/capacity';
 	import type { Job } from '../domain/job.schema';
 
 	const jobsQuery = useJobs();
-	const applicationsQuery = useJobApplications();
-	const assignmentsQuery = useShiftAssignments();
-
 	const jobs = $derived(jobsQuery.data ?? []);
-
-	const applicantCounts = $derived.by(() => {
-		const counts = new SvelteMap<string, number>();
-		for (const app of applicationsQuery.data ?? []) {
-			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
-		}
-		return counts;
-	});
-
-	const pendingApplicantCounts = $derived.by(() => {
-		const counts = new SvelteMap<string, number>();
-		for (const app of applicationsQuery.data ?? []) {
-			if (app.status !== 'pending_review') continue;
-			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
-		}
-		return counts;
-	});
 
 	let statusFilter = $state<JobBoardStatusFilter>('all');
 	let excludeClosed = $state(true);
 	let urgentOnly = $state(false);
 	let kpiFilter = $state<FillBucket | null>(null);
 
+	/** The board's status chips only; the KPI filter below narrows this further. */
+	const statusFilteredJobs = $derived.by<Job[]>(() => {
+		if (statusFilter !== 'all') return jobs.filter((j) => j.status === statusFilter);
+		if (excludeClosed) return jobs.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
+		return jobs;
+	});
+
+	/**
+	 * Assignments of the jobs the board can show or count (#1605): every job still running (the
+	 * capacity summary) plus whatever the status chips list. Closed jobs' history stays in the DB
+	 * until a chip asks for it.
+	 */
+	const assignmentJobIds = $derived(
+		[
+			...new Set([
+				...jobs.filter((j) => j.status !== 'closed' && j.status !== 'cancelled').map((j) => j._id),
+				...statusFilteredJobs.map((j) => j._id)
+			])
+		].sort()
+	);
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ jobIds: assignmentJobIds }),
+		() => jobsQuery.data !== undefined
+	);
+
 	const filteredJobs = $derived.by<Job[]>(() => {
-		let list = jobs;
-		if (statusFilter !== 'all') {
-			list = list.filter((j) => j.status === statusFilter);
-		} else if (excludeClosed) {
-			list = list.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
-		}
+		let list = statusFilteredJobs;
 		if (urgentOnly) list = list.filter((j) => j.is_urgent);
 		if (kpiFilter) {
 			// A job qualifies when ANY of its sub-shifts falls in the clicked bucket
@@ -88,6 +93,29 @@
 		filteredJobs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 	);
 
+	/** Applicant counts are shown on the cards only, so read the applications of this page. */
+	const applicationsQuery = useJobApplicationsWhere(
+		() => ({ jobIds: paginatedJobs.map((j) => j._id).sort() }),
+		() => jobsQuery.data !== undefined
+	);
+
+	const applicantCounts = $derived.by(() => {
+		const counts = new SvelteMap<string, number>();
+		for (const app of applicationsQuery.data ?? []) {
+			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
+		}
+		return counts;
+	});
+
+	const pendingApplicantCounts = $derived.by(() => {
+		const counts = new SvelteMap<string, number>();
+		for (const app of applicationsQuery.data ?? []) {
+			if (app.status !== 'pending_review') continue;
+			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
+		}
+		return counts;
+	});
+
 	function openCreate() {
 		void goto(resolve('/back-office/volunteers/jobs/new'));
 	}
@@ -101,6 +129,12 @@
 </script>
 
 <div class="space-y-4">
+	<div class="flex items-center gap-2">
+		<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+			<BriefcaseBusiness class="h-4.5 w-4.5" />
+		</div>
+		<h2 class="text-lg font-bold text-foreground">จัดการงานอาสา</h2>
+	</div>
 	{#if jobsQuery.isPending}
 		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 			{#each kpiSkeletonKeys as key (key)}
@@ -116,8 +150,10 @@
 		/>
 	{/if}
 
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
+	<div class="flex flex-wrap items-center gap-3">
+		<div class="min-w-0 flex-1">
+			<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
+		</div>
 		<Button onclick={openCreate} class="gap-1.5">
 			<Plus class="h-4 w-4" />
 			ประกาศงานอาสาสมัครใหม่

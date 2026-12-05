@@ -35,7 +35,7 @@
 	import {
 		useJobs,
 		todayDateString,
-		useShiftAssignments,
+		useShiftAssignmentsWhere,
 		useSkillOptions
 	} from '../application/queries';
 	import { shiftDutyWindow } from '../domain/duty-window';
@@ -88,16 +88,22 @@
 	}
 
 	const jobsQuery = useJobs();
-	const assignmentsQuery = useShiftAssignments();
+	const openJobs = $derived(
+		(jobsQuery.data ?? []).filter((j) => j.tier === 'operational' && j.status === 'open')
+	);
+	// Only the open jobs' assignments (#1605), not the shelter's whole history.
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ jobIds: openJobs.map((j) => j._id).sort() }),
+		() => jobsQuery.data !== undefined
+	);
 
 	const assignableShifts = $derived.by<AssignableShift[]>(() => {
 		// Fail closed until the exact roster is available. Showing a projection
-		// here could let a walk-in flow offer a shift that is already full.
-		if (!assignmentsQuery.data) return [];
+		// here could let a walk-in flow offer a shift that is already full; rows
+		// kept from a previous job list are not the exact roster either.
+		if (!assignmentsQuery.data || assignmentsQuery.isPlaceholderData) return [];
 		const assignments = assignmentsQuery.data;
-		const jobs = (jobsQuery.data ?? []).filter(
-			(j) => j.tier === 'operational' && j.status === 'open'
-		);
+		const jobs = openJobs;
 		const out: AssignableShift[] = [];
 		for (const job of jobs) {
 			const required = job.skills_required ?? [];

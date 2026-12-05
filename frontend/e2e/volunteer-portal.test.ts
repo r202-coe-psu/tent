@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockJobsSummary } from './helpers/volunteer-portal';
 
 /**
- * Volunteer Access Portal + ตารางทำงานจิตอาสา (CR-092 หน้าจอ 2 + 6).
+ * Volunteer Access Portal + ตารางทำงานอาสาสมัคร (CR-092 หน้าจอ 2 + 6).
  *
  * A volunteer has no account: they sign in with the phone number they applied with, or
  * with their tracking token. These tests cover that entry point, the schedule it opens,
@@ -901,7 +901,7 @@ test.describe('Booking a mission from the board (CR-092 FR-VOL-02)', () => {
 		await expect(page.getByRole('heading', { name: 'งานนับยอด' })).toBeVisible();
 		// One job came back, yet the pills carry the whole board's figures.
 		await expect(page.getByRole('button', { name: /ใกล้เต็ม.*\(6\)/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /ทักษะวิชาชีพ\/ควบคุม.*\(9\)/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /ต้องมีใบรับรองทักษะ.*\(9\)/ })).toBeVisible();
 	});
 
 	test('picking another page takes the reader to its first job', async ({ page }) => {

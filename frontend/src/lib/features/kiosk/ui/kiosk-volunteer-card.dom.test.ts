@@ -168,7 +168,7 @@ describe('KioskVolunteerCard wording on a kiosk without a printer', () => {
 			}
 		});
 		flushSync();
-		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR อาสาสมัคร'));
 		await printVolunteer('แสดง QR');
 		await vi.waitFor(() => expect(printVolunteerLabel).toHaveBeenCalledTimes(1));
 
@@ -182,14 +182,14 @@ describe('KioskVolunteerCard wording on a kiosk without a printer', () => {
 	it('words the heading as showing the QR, not printing it', async () => {
 		mountCard({ kind: 'screen', labels: ['cG5nLTE='] });
 
-		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR อาสาสมัคร'));
 		expect(bodyText()).not.toContain('พิมพ์');
 		expect(document.querySelector('a')?.getAttribute('aria-label')).toBe('กลับไปเลือกวิธีแสดง QR');
 	});
 
 	it('words the failed screen without printing wording when rendering fails on a no-printer kiosk', async () => {
 		mountCard({ kind: 'error', message: 'สร้าง QR Code ไม่สำเร็จ', labels: [] });
-		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR อาสาสมัคร'));
 		await printVolunteer('แสดง QR');
 		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR ไม่สำเร็จ'));
 
@@ -199,7 +199,7 @@ describe('KioskVolunteerCard wording on a kiosk without a printer', () => {
 
 	it('words the confirm button as showing the QR, not printing it', async () => {
 		mountCard({ kind: 'screen', labels: ['cG5nLTE='] });
-		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR อาสาสมัคร'));
 		await toConfirm();
 
 		expect(buttonByText('แสดง QR')).toBeDefined();
@@ -222,7 +222,7 @@ describe('KioskVolunteerCard wording on a kiosk without a printer', () => {
 				finishPrint = resolve;
 			})
 		);
-		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('แสดง QR อาสาสมัคร'));
 		await printVolunteer('แสดง QR');
 		await vi.waitFor(() => expect(deps.print).toHaveBeenCalledTimes(1));
 
@@ -236,7 +236,7 @@ describe('KioskVolunteerCard wording on a kiosk without a printer', () => {
 describe('KioskVolunteerCard wording on a kiosk with a printer', () => {
 	it('keeps the print wording on the heading and the confirm button', async () => {
 		mountCard({ kind: 'printed', printed: 1 });
-		await vi.waitFor(() => expect(bodyText()).toContain('พิมพ์ QR จิตอาสา'));
+		await vi.waitFor(() => expect(bodyText()).toContain('พิมพ์ QR อาสาสมัคร'));
 		await toConfirm();
 
 		expect(buttonByText('พิมพ์ QR')).toBeDefined();

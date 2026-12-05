@@ -12,6 +12,12 @@ import {
 	type ShiftAssignmentInput
 } from '../domain/shift-assignment.schema';
 import {
+	AUTO_CHECK_OUT_ACTOR,
+	AUTO_CHECK_OUT_REASON,
+	isStaleCheckIn,
+	autoCheckOutAt
+} from '../domain/stale-check-in';
+import {
 	activeAssignmentCountForShift,
 	jobQuotaUsageFromAssignments
 } from '../domain/shift-roster';
@@ -34,6 +40,27 @@ import type { ShiftAssignmentFilter, ShiftAssignmentRepository } from './volunte
  * order is deliberate (no inverse quota transition exists to "give back" a
  * consumed slot).
  */
+/** One `_find` page; Mango's default of 25 would silently truncate a roster. */
+const FIND_PAGE_SIZE = 200;
+/** The fields `applicantSummary` reads from an assignment. */
+const SUMMARY_FIELDS = [
+	'_id',
+	'job_id',
+	'volunteer_id',
+	'shift_id',
+	'date',
+	'status',
+	'created_at',
+	'updated_at',
+	// For the staff-assigned list order (#1520): checked in, checked out, then upcoming.
+	'duty_window',
+	'check_in_at',
+	'check_out_at',
+	// The attendance filter over the whole job (#1520).
+	'shift',
+	'dispatch_status'
+];
+
 export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepository {
 	private readonly repo: Repository;
 
@@ -101,21 +128,113 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 	}
 
 	async list(filter?: ShiftAssignmentFilter): Promise<ShiftAssignment[]> {
-		let all = (await this.repo.allByType('shift_assignment', isShiftAssignment)).map(
-			normalizeLegacyShiftAssignment
-		);
-		if (filter?.volunteerId) all = all.filter((a) => a.volunteer_id === filter.volunteerId);
-		if (filter?.jobId) all = all.filter((a) => a.job_id === filter.jobId);
-		if (filter?.date) all = all.filter((a) => a.date === filter.date);
-		if (filter?.shift) all = all.filter((a) => a.shift === filter.shift);
-		if (filter?.status) all = all.filter((a) => a.status === filter.status);
-		if (filter?.dutyWindowStart) {
-			all = all.filter((a) => a.duty_window.start_ts >= filter.dutyWindowStart!);
+		if (
+			filter?.jobIds?.length === 0 ||
+			filter?.dates?.length === 0 ||
+			filter?.volunteerIds?.length === 0
+		) {
+			return [];
 		}
-		if (filter?.dutyWindowEnd) {
-			all = all.filter((a) => a.duty_window.end_ts <= filter.dutyWindowEnd!);
+		const selector = shiftAssignmentSelector(filter);
+		// No filter: the whole history is what the caller asked for (#1605 moves those callers).
+		if (!selector) {
+			return (await this.repo.allByType('shift_assignment', isShiftAssignment)).map(
+				normalizeLegacyShiftAssignment
+			);
 		}
-		return all;
+		// Filtered in CouchDB (#1605): only the matching rows leave the server.
+		return this.findAll(selector);
+	}
+
+	/** Read every page of a `_find` (bookmark paging; a short page is the last one). */
+	private async findAll(selector: Record<string, unknown>): Promise<ShiftAssignment[]> {
+		const out: ShiftAssignment[] = [];
+		let bookmark: string | undefined;
+		for (;;) {
+			const page = await this.repo.findPage<unknown>({
+				selector,
+				limit: FIND_PAGE_SIZE,
+				...(bookmark ? { bookmark } : {})
+			});
+			for (const doc of page.docs) {
+				const normalized = normalizeLegacyShiftAssignment(doc);
+				if (isShiftAssignment(normalized)) out.push(normalized);
+			}
+			if (page.docs.length < FIND_PAGE_SIZE || !page.bookmark) return out;
+			bookmark = page.bookmark;
+		}
+	}
+
+	async closeStaleCheckIns(nowMs: number = Date.now()): Promise<ShiftAssignment[]> {
+		const open = await this.findAll({ type: 'shift_assignment', status: 'checked_in' });
+		const closed: ShiftAssignment[] = [];
+		for (const assignment of open.filter((a) => isStaleCheckIn(a, nowMs))) {
+			try {
+				closed.push(
+					await this.checkOut(
+						assignment._id,
+						AUTO_CHECK_OUT_ACTOR,
+						'manual_override',
+						AUTO_CHECK_OUT_REASON,
+						// The shift's end, not now: the volunteer did not work a day past it.
+						autoCheckOutAt(assignment)
+					)
+				);
+			} catch {
+				// Someone checked them out meanwhile (or a 409): the next open retries what is left.
+			}
+		}
+		return closed;
+	}
+
+	async listForJob(jobId: string): Promise<ShiftAssignment[]> {
+		return this.findAll({ type: 'shift_assignment', job_id: jobId });
+	}
+
+	async listForJobShifts(jobId: string, shiftIds: readonly string[]): Promise<ShiftAssignment[]> {
+		if (shiftIds.length === 0) return [];
+		const [onShifts, legacy] = await Promise.all([
+			this.findAll({ type: 'shift_assignment', job_id: jobId, shift_id: { $in: [...shiftIds] } }),
+			this.findAll({ type: 'shift_assignment', job_id: jobId, shift_id: { $exists: false } })
+		]);
+		return [...new Map([...onShifts, ...legacy].map((a) => [a._id, a])).values()];
+	}
+
+	async listForJobVolunteers(
+		jobId: string,
+		volunteerIds: readonly string[]
+	): Promise<ShiftAssignment[]> {
+		if (volunteerIds.length === 0) return [];
+		return this.findAll({
+			type: 'shift_assignment',
+			job_id: jobId,
+			volunteer_id: { $in: [...volunteerIds] }
+		});
+	}
+
+	async summaryForJob(jobId: string): Promise<ShiftAssignment[]> {
+		const out: ShiftAssignment[] = [];
+		let bookmark: string | undefined;
+		for (;;) {
+			const page = await this.repo.findPage<ShiftAssignment>({
+				selector: { type: 'shift_assignment', job_id: jobId },
+				fields: SUMMARY_FIELDS,
+				limit: FIND_PAGE_SIZE,
+				...(bookmark ? { bookmark } : {})
+			});
+			out.push(...page.docs);
+			if (page.docs.length < FIND_PAGE_SIZE || !page.bookmark) return out;
+			bookmark = page.bookmark;
+		}
+	}
+
+	async getMany(ids: readonly string[]): Promise<ShiftAssignment[]> {
+		if (ids.length === 0) return [];
+		const found = await this.repo.find<unknown>({
+			selector: { _id: { $in: [...ids] } },
+			limit: ids.length
+		});
+		return found.map(normalizeLegacyShiftAssignment).filter(isShiftAssignment);
 	}
 
 	async get(id: string): Promise<ShiftAssignment | null> {
@@ -256,7 +375,8 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 		id: string,
 		actor: string,
 		method: CheckInMethod = 'qr',
-		reason?: string | null
+		reason?: string | null,
+		at?: string
 	): Promise<ShiftAssignment> {
 		const latest = await this.repo.get<ShiftAssignment>(id);
 		if (!latest) throw new Error(`ไม่พบตารางเข้าเวร: ${id}`);
@@ -271,7 +391,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			touch({
 				...latest,
 				status: 'completed' as const,
-				check_out_at: new Date().toISOString(),
+				check_out_at: at ?? new Date().toISOString(),
 				check_out_by: actor,
 				check_out_method: method,
 				check_out_reason: method === 'manual_override' ? (reason ?? null) : null
@@ -350,4 +470,26 @@ export function createShiftAssignmentRepositoryForTest(
 	dbName: string
 ): ShiftAssignmentRemoteRepository {
 	return new ShiftAssignmentRemoteRepository(dbName);
+}
+
+/**
+ * The `_find` selector for a `list()` filter, or `null` when nothing is filtered. Every filter
+ * field is stored as-is (`normalizeLegacyShiftAssignment` only fills check-out defaults), so the
+ * DB match equals the in-memory match it replaces.
+ */
+export function shiftAssignmentSelector(
+	filter?: ShiftAssignmentFilter
+): Record<string, unknown> | null {
+	const selector: Record<string, unknown> = {};
+	if (filter?.volunteerId) selector.volunteer_id = filter.volunteerId;
+	if (filter?.jobId) selector.job_id = filter.jobId;
+	if (filter?.date) selector.date = filter.date;
+	if (filter?.shift) selector.shift = filter.shift;
+	if (filter?.status) selector.status = filter.status;
+	if (filter?.dutyWindowStart) selector['duty_window.start_ts'] = { $gte: filter.dutyWindowStart };
+	if (filter?.dutyWindowEnd) selector['duty_window.end_ts'] = { $lte: filter.dutyWindowEnd };
+	if (filter?.jobIds) selector.job_id = { $in: [...new Set(filter.jobIds)] };
+	if (filter?.dates) selector.date = { $in: [...new Set(filter.dates)] };
+	if (filter?.volunteerIds) selector.volunteer_id = { $in: [...new Set(filter.volunteerIds)] };
+	return Object.keys(selector).length === 0 ? null : { type: 'shift_assignment', ...selector };
 }
