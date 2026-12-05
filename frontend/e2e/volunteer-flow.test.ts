@@ -1135,17 +1135,17 @@ test.describe('Volunteer end-to-end operational flow', () => {
 		await search.fill('v013');
 		await expect(search).toHaveValue('v013');
 		// A non-search filter is changed too, so the reset below covers every filter, not just search.
-		const statusFilter = page.getByRole('button', { name: 'สถานะการพิจารณา (เจ้าหน้าที่)' });
-		const statusDefault = await statusFilter.innerText();
-		await statusFilter.click();
+		const shiftFilter = page.getByRole('combobox', { name: 'กรองตามกะ / วันที่' });
+		const shiftDefault = await shiftFilter.innerText();
+		await shiftFilter.click();
 		await page.getByRole('option').nth(1).click();
-		await expect(statusFilter).not.toHaveText(statusDefault);
+		await expect(shiftFilter).not.toHaveText(shiftDefault);
 
 		await followLink(jobUrl(jobB));
 		await expect(page.getByRole('heading', { name: jobB.title })).toBeVisible();
 		await openApplicants();
 		await expect(search).toHaveValue('');
-		await expect(statusFilter).toHaveText(statusDefault);
+		await expect(shiftFilter).toHaveText(shiftDefault);
 	});
 
 	test('the assign roster search finds a volunteer by code with or without the dash (#1087)', async ({
@@ -1269,7 +1269,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 		// One card for the person, all three shifts on it.
 		await expect(page.getByText(FULL_NAME)).toHaveCount(1);
-		await expect(page.getByText('รอพิจารณา (1 คน · 3 กะ)')).toBeVisible();
+		await expect(page.getByText('รอพิจารณา (1 คน · 3 กะในหน้านี้)')).toBeVisible();
 		await expect(page.getByRole('list', { name: 'กะที่สมัคร' }).getByRole('listitem')).toHaveCount(
 			3
 		);

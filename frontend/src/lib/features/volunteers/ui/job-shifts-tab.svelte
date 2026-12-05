@@ -116,8 +116,14 @@
 			roster: shiftRoster(
 				shift,
 				job._id,
-				// A closed profile is shown only where it can be reopened (#1520).
-				pageAssignments.filter((a) => volunteersById.get(a.volunteer_id)?.status !== 'inactive'),
+				// A closed profile drops off the roster, unless it still holds a seat: profiles closed
+				// before closing withdrew shifts (#1520) keep theirs until staff remove them here.
+				pageAssignments.filter(
+					(a) =>
+						volunteersById.get(a.volunteer_id)?.status !== 'inactive' ||
+						a.status === 'assigned' ||
+						a.status === 'standby'
+				),
 				volunteersById
 			)
 		}))
@@ -277,7 +283,8 @@
 					phone: volunteer?.phone ?? null,
 					station: a.station,
 					checkInAt: a.check_in_at ?? null,
-					checkOutAt: a.check_out_at ?? null
+					checkOutAt: a.check_out_at ?? null,
+					profileClosed: volunteer?.status === 'inactive'
 				};
 			});
 		return { needed, candidates };

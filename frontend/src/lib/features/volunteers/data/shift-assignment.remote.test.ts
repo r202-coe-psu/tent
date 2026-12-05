@@ -619,8 +619,15 @@ describe('ShiftAssignmentRemoteRepository', () => {
 			},
 			ctx
 		);
-		await assignments.checkIn(stale._id, 'staff-1');
-		await assignments.checkIn(recent._id, 'staff-1');
+		// Both checked in during their shifts.
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-08-27T09:00:00.000Z') });
+		try {
+			await assignments.checkIn(stale._id, 'staff-1');
+			vi.setSystemTime(Date.parse('2026-08-28T09:00:00.000Z'));
+			await assignments.checkIn(recent._id, 'staff-1');
+		} finally {
+			vi.useRealTimers();
+		}
 
 		// A day and a minute after the first shift ended; the second ended a minute ago.
 		const now = Date.parse('2026-08-28T16:01:00.000Z');
@@ -638,5 +645,20 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		expect((await volunteers.get(volunteer._id))?.checked_in).toBe(true);
 
 		expect(await assignments.closeStaleCheckIns(now)).toEqual([]);
+	});
+
+	it('closeStaleCheckIns() never writes a check-out before the check-in (#1520)', async () => {
+		const { assignments, job, volunteer } = await setup();
+		const late = await assignments.assign(assignmentInput(job._id, volunteer._id), ctx);
+		// Checked in after the shift ended (a row edited in the DB; the screen blocks this).
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-08-27T18:00:00.000Z') });
+		try {
+			await assignments.checkIn(late._id, 'staff-1');
+		} finally {
+			vi.useRealTimers();
+		}
+
+		await assignments.closeStaleCheckIns(Date.parse('2026-08-29T00:00:00.000Z'));
+		expect((await assignments.get(late._id))?.check_out_at).toBe('2026-08-27T18:00:00.000Z');
 	});
 });

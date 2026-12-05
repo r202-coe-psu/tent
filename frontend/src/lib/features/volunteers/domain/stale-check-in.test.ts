@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStaleCheckIn } from './stale-check-in';
+import { autoCheckOutAt, isStaleCheckIn } from './stale-check-in';
 import type { ShiftAssignment } from './shift-assignment.schema';
 
 const END = '2026-11-27T09:00:00Z';
@@ -35,5 +35,19 @@ describe('isStaleCheckIn', () => {
 	it('leaves a row with an unreadable end alone', () => {
 		const broken = { ...row(), duty_window: { start_ts: '', end_ts: 'not-a-date' } };
 		expect(isStaleCheckIn(broken, end + 48 * HOUR)).toBe(false);
+	});
+});
+
+describe('autoCheckOutAt (#1520)', () => {
+	const window = { start_ts: '2026-11-27T01:00:00Z', end_ts: END };
+
+	it('closes at the shift end', () => {
+		expect(autoCheckOutAt({ duty_window: window, check_in_at: '2026-11-27T01:05:00Z' })).toBe(END);
+		expect(autoCheckOutAt({ duty_window: window, check_in_at: null })).toBe(END);
+	});
+
+	it('never closes before the check-in', () => {
+		const late = '2026-11-27T10:00:00Z';
+		expect(autoCheckOutAt({ duty_window: window, check_in_at: late })).toBe(late);
 	});
 });

@@ -7,8 +7,8 @@ const a = (id: string, status: string, start: string) =>
 
 describe('withdrawFromUpcoming (#1520)', () => {
 	it('takes back shifts not started yet and cancels pending applications only', async () => {
-		const unassign = vi.fn(async () => ({}) as never);
-		const cancel = vi.fn(async () => ({}) as never);
+		const unassign = vi.fn<(id: string) => Promise<never>>(async () => ({}) as never);
+		const cancel = vi.fn<(id: string, actor: string) => Promise<never>>(async () => ({}) as never);
 		const result = await withdrawFromUpcoming('volunteer:1', 'admin', NOW, {
 			assignments: {
 				list: async () => [

@@ -145,7 +145,7 @@ export function pendingPersonPage(
 	pageIndex: number,
 	perPage: number,
 	matches: (application: JobApplication) => boolean = () => true
-): { ids: string[]; people: number } {
+): { ids: string[]; people: number; pageIndex: number } {
 	const byPerson = new Map<string, string[]>();
 	for (const application of pending) {
 		if (!matches(application)) continue;
@@ -155,8 +155,11 @@ export function pendingPersonPage(
 		else byPerson.set(key, [application._id]);
 	}
 	const people = [...byPerson.values()];
+	// A page past the end (the list shrank under it) shows the last page instead (#1520).
+	const index = Math.max(0, Math.min(pageIndex, Math.ceil(people.length / perPage) - 1));
 	return {
-		ids: people.slice(pageIndex * perPage, (pageIndex + 1) * perPage).flat(),
-		people: people.length
+		ids: people.slice(index * perPage, (index + 1) * perPage).flat(),
+		people: people.length,
+		pageIndex: index
 	};
 }

@@ -45,6 +45,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, READ_ONLY_REASON, appBaseUrl } from './helpers/e2e-env';
 import { SHELTER_DB } from './helpers/households';
+import { DAILY_SOP_ROLES } from '../src/lib/features/daily-sop/domain/daily-sop';
 import { openAsShelterStaff } from './helpers/onsite';
 
 const TAGS = ['@volunteers', '@critical', '@release'];
@@ -446,12 +447,15 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 	}) => {
 		const page = await openAs(browser, manager);
 		await page.goto('/back-office/volunteers?tab=people');
-		await page.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...').fill(firstName);
+		await page
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
+			.fill(firstName);
 
-		// Access follows the identity check (#1044): until then the button opens that check.
+		// Access follows the identity check (#1044): until then the row offers only that check (#1520).
 		await expect(page.getByTestId('volunteer-account-status')).toContainText('ยังไม่มีบัญชีระบบ');
-		await page.getByRole('button', { name: 'ยืนยันตัวตนก่อนออกสิทธิ์' }).click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
+		await expect(page.getByRole('dialog')).toContainText('ตรวจสอบคุณสมบัติ & อนุมัติการเข้าฐาน');
 		await page.keyboard.press('Escape');
 		const unverified = await getDocument(SHELTER_DB, volunteerId);
 		await putDocument(SHELTER_DB, {
@@ -461,7 +465,9 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 			identity_verification: { status: 'verified', reviewed_by: manager.name }
 		});
 		await page.reload();
-		await page.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...').fill(firstName);
+		await page
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
+			.fill(firstName);
 
 		await grantDistributionStaff(page);
 		await expect(page.getByText(`สร้างบัญชี (${email}) และออกสิทธิ์แล้ว`)).toBeVisible();
@@ -478,7 +484,7 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
 		// The row says what the account may do here: a manager's role has no expiry.
 		await expect(page.getByTestId('volunteer-account-status')).toContainText(
-			/เจ้าหน้าที่แจกจ่าย\s*· ถาวร/
+			/เจ้าหน้าที่แจกจ่าย\s*\(ถาวร\)/
 		);
 		await page.context().close();
 
@@ -519,17 +525,37 @@ test.describe('Volunteer access: every staff role', { tag: TAGS }, () => {
 			const expected = screeningOff
 				? row.portalDepartments.filter((id) => id !== 'registration')
 				: row.portalDepartments;
-			// #845: every role is offered the daily assessment tab, always as the last department.
-			// Poll including `dailysop` so roles with `portalDepartments: []` still wait for `/portal` to render.
+			// #845 + CR-268 D5: the daily assessment tile is offered only to roles that have an
+			// assessment position (donation/kiosk/pr_staff do not). Link-based, so it does not hang on
+			// the department headings. A role with a position first waits for its tile (a role with no
+			// department of its own, facility_staff after #1620, would otherwise pass an empty
+			// department list before /portal has rendered); a role without one waits for its own
+			// departments before the absence check, so that never runs against a blank page.
+			const dailyLink = page.locator('a[href="/back-office/dailysop"]');
+			const hasDailySop = DAILY_SOP_ROLES.some((r) =>
+				(r.capabilities as readonly string[]).includes(row.role)
+			);
+			if (hasDailySop) await expect(dailyLink, 'daily assessment tile').toBeVisible();
 			await expect
-				.poll(
-					() =>
-						page
-							.locator('h2[id^="portal-dept-"]')
-							.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', ''))),
-					{ message: 'portal departments' }
-				)
-				.toEqual([...expected, 'dailysop']);
+				.poll(() => portalDepartments(page), { message: 'portal departments' })
+				.toEqual(expected);
+			if (!hasDailySop) await expect(dailyLink, 'no daily assessment tile').toHaveCount(0);
+			// #845 ordering: the daily assessment is the last department a role is offered, and a role
+			// with no position is not offered it at all. Both portal layouts (focused: up to 2
+			// departments, overview: 3 or more) render a heading per department, so this covers both.
+			const headings = await page
+				.locator('h2[id^="portal-dept-"]')
+				.evaluateAll((els) => els.map((el) => el.id.replace('portal-dept-', '')));
+			if (hasDailySop) expect(headings.at(-1), 'last portal department').toBe('dailysop');
+			else expect(headings, 'no daily assessment department').not.toContain('dailysop');
+			// CR-268 AC-9, direct URL: donation_staff still opens the page and sees the empty state;
+			// kiosk_staff and pr_staff are confined by #930 (FR-SBO-29) and go back to the portal.
+			if (row.role === 'donation_staff') {
+				await page.goto('/back-office/dailysop');
+				await expect(page.getByTestId('daily-sop-no-roles')).toBeVisible({ timeout: 30_000 });
+			} else if (row.role === 'kiosk_staff' || row.role === 'pr_staff') {
+				await expectBouncedToPortal(page, '/back-office/dailysop');
+			}
 			for (const url of row.allowed) await expectLoads(page, url);
 			for (const url of row.forbidden) await expectBouncedToPortal(page, url);
 			// #1037: the sidebar offers exactly the back-office pages the guards let this role open.
@@ -669,7 +695,7 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		const page = await openAs(browser, coordinator);
 		await page.goto('/back-office/volunteers?tab=people');
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EV${RUN_ID}`);
 		await page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' }).click();
 
@@ -757,25 +783,25 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		const page = await openAs(browser, coordinator);
 		await page.goto('/back-office/volunteers?tab=people');
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EV${RUN_ID}`);
 		const status = page.getByTestId('volunteer-account-status');
-		await expect(status).toContainText('มีบัญชีแล้ว');
+		await expect(status).toContainText('มีบัญชี');
 		await expect(status).toContainText('เจ้าหน้าที่ครัว');
-		await expect(status).toContainText('· ถึง');
+		await expect(status).toContainText(/เจ้าหน้าที่ครัว ถึง /);
 		await page.getByRole('button', { name: 'แก้ไขสิทธิ์ใช้งาน' }).click();
 		await expect(
 			page.getByRole('dialog').getByRole('radio', { name: 'เจ้าหน้าที่ครัว', exact: true })
 		).toBeChecked();
 		await page.keyboard.press('Escape');
 
-		// Not verified here: the button opens the identity check instead of the grant (#1044).
+		// Not verified here: the row offers the identity check, never the grant (#1044, #1520).
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EU${RUN_ID}`);
 		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
-		await page.getByRole('button', { name: 'ยืนยันตัวตนก่อนออกสิทธิ์' }).click();
-		await expect(page.getByText('ต้องยืนยันตัวตนอาสาสมัครก่อนจึงจะออกสิทธิ์ได้')).toBeVisible();
+		await page.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
+		await expect(page.getByRole('dialog')).toContainText('ตรวจสอบคุณสมบัติ & อนุมัติการเข้าฐาน');
 		await page.context().close();
 	});
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * Previous / next for a list the DB pages with a Mango `bookmark`. A bookmark only continues
-	 * forward, so there is no jump-to-page: the owner keeps the bookmark of every page it has seen.
+	 * Previous / next under a paged list, with the page number between them. The owner keeps the
+	 * page index and clamps it to the last page.
 	 */
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
