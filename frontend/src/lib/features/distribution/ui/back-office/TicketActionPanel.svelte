@@ -303,7 +303,7 @@
 						<strong>เปิดแจกจ่ายแล้ว</strong>
 						<p class="mt-0.5 text-slate-600">
 							สินค้าพร้อมแจกจ่ายที่จุดบริการ <strong>{ticket.destination_location}</strong>
-							การแจกจ่ายดำเนินการที่หน้าจุดแจกจ่ายหน้างาน (Onsite)
+							การแจกจ่ายดำเนินการที่หน้าจุดแจกจ่ายหน้างาน
 						</p>
 					</div>
 				</div>
@@ -314,7 +314,7 @@
 						variant="outline"
 						class="border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
 					>
-						<span>ไปยังหน้าจุดแจกจ่าย (Onsite)</span>
+						<span>ไปยังหน้าจุดแจกจ่าย</span>
 						<ArrowRight class="h-3.5 w-3.5" />
 					</Button>
 				</div>
