@@ -58,7 +58,12 @@ import {
 } from './helpers/couch';
 import { acceptFullConsent } from './helpers/consent';
 import { injectSession } from './helpers/login';
-import { decodeQrImage, fillAllergyTags, fillConditionTags } from './helpers/onsite';
+import {
+	checkOutByScan,
+	decodeQrImage,
+	fillAllergyTags,
+	fillConditionTags
+} from './helpers/onsite';
 
 // ─── Run identity ──────────────────────────────────────────────────────────────
 
@@ -567,21 +572,6 @@ async function scanAndSelectOnly(page: Page, payload: string, others: string[]):
 		const box = page.locator('label', { hasText: other }).locator('input[type=checkbox]');
 		if (await box.isEnabled()) await box.uncheck();
 	}
-}
-
-/** Check out through the scan page; the reason goes in the check-out dialog. */
-async function checkOutByScan(
-	page: Page,
-	id: string,
-	others: string[],
-	reason: string
-): Promise<void> {
-	await scanAndSelectOnly(page, id, others);
-	await page.getByRole('button', { name: 'เช็คเอาต์', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'เหตุผลการเช็คเอาต์' });
-	await dialog.getByLabel('เหตุผลการเช็คเอาต์').fill(reason);
-	await dialog.getByRole('button', { name: 'ยืนยันเช็คเอาต์' }).click();
-	await expect(page.getByText('เช็คเอาต์สำเร็จ 1 คน')).toBeVisible({ timeout: 15_000 });
 }
 
 /** Check in through the scan page; someone with no zone to return to gets the zone dialog. */
