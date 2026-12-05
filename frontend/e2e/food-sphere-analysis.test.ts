@@ -44,8 +44,10 @@ import {
 	createCouchUser,
 	deleteCouchUser,
 	getDocument,
+	putDocument,
 	seedSecurityQuestion,
 	SA_ROLES,
+	type CouchDocument,
 	type TestUser
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID as RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
@@ -414,6 +416,32 @@ const cudSessions: Record<string, string> = {};
 const cudDb = () => `shelter_${cudShelter!.toLowerCase()}`;
 const groupDocId = (id: string) => `requirement_group:${id}`;
 
+// Requirement groups live in ONE central document (draft CR centralized-requirement-groups):
+// the baseline plus every shelter's override. The legacy per-shelter / catalog documents are
+// read-only, so each assertion about a saved group reads this document.
+const CENTRAL_DB = 'central_ops';
+const CENTRAL_ID = 'requirement_group_configuration:central';
+type CentralGroups = { baseline?: CouchDocument[]; overrides?: Record<string, CouchDocument[]> };
+const readCentral = async () =>
+	(await getDocument(CENTRAL_DB, CENTRAL_ID)) as (CouchDocument & CentralGroups) | null;
+const overrideGroup = async (id: string) =>
+	(await readCentral())?.overrides?.[cudShelter!]?.find((g) => g._id === groupDocId(id)) ?? null;
+const baselineGroup = async (id: string) =>
+	(await readCentral())?.baseline?.find((g) => g._id === groupDocId(id)) ?? null;
+
+/** Remove this run's shelter from the central document so a run leaves no override behind. */
+async function dropCentralOverrides(code: string): Promise<void> {
+	const central = await readCentral();
+	if (!central?.overrides || !(code in central.overrides)) return;
+	const rest = { ...central.overrides };
+	delete rest[code];
+	const res = await couchReq('PUT', `/${CENTRAL_DB}/${encodeURIComponent(CENTRAL_ID)}`, {
+		...central,
+		overrides: rest
+	});
+	if (res.status >= 400) throw new Error(`Could not drop the central overrides of ${code}`);
+}
+
 const toast = (page: Page, text: string) =>
 	page.locator('[data-sonner-toast]').filter({ hasText: text });
 
@@ -459,7 +487,10 @@ test.describe(
 		// accounts so a red run leaves nothing behind. Idempotent after Z.
 		test.afterAll(async () => {
 			test.setTimeout(240_000);
-			if (cudShelter) await teardownShelter(cudShelter);
+			if (cudShelter) {
+				await dropCentralOverrides(cudShelter);
+				await teardownShelter(cudShelter);
+			}
 			for (const user of [cudWarehouse, cudSupply]) if (user) await deleteCouchUser(user.name);
 			cudShelter = undefined;
 		});
@@ -496,7 +527,7 @@ test.describe(
 				await seedSecurityQuestion(user.name);
 				cudSessions[user.name] = await couchLogin(user.name, user.password);
 			}
-			expect(await getDocument(cudDb(), groupDocId(GROUP_ID)), 'no override yet').toBeNull();
+			expect(await overrideGroup(GROUP_ID), 'no override yet').toBeNull();
 		});
 
 		test('C1: create — warehouse_staff adds a new group to the shelter', async ({ page }) => {
@@ -516,14 +547,18 @@ test.describe(
 			await expect(row).toContainText(FRESH_NAME);
 			await expect(row).toContainText('เฉพาะศูนย์พักพิงนี้');
 
-			const doc = await getDocument(cudDb(), groupDocId(FRESH_ID));
+			const doc = await overrideGroup(FRESH_ID);
 			expect(doc).toMatchObject({
 				name: FRESH_NAME,
 				source: 'SHELTER_OVERRIDE',
 				shelter_code: cudShelter,
 				created_by: cudWarehouse!.name
 			});
-			expect(await getDocument('catalog', groupDocId(FRESH_ID)), 'catalog untouched').toBeNull();
+			expect(await baselineGroup(FRESH_ID), 'central baseline untouched').toBeNull();
+			expect(
+				await getDocument(cudDb(), groupDocId(FRESH_ID)),
+				'the legacy shelter document is not written'
+			).toBeNull();
 		});
 
 		test('C2: update — editing a central group saves a shelter override, catalog stays', async ({
@@ -547,15 +582,14 @@ test.describe(
 			await expect(row).toContainText(RENAMED);
 			await expect(row).toContainText('เฉพาะศูนย์พักพิงนี้');
 
-			expect(await getDocument(cudDb(), groupDocId(GROUP_ID))).toMatchObject({
+			expect(await overrideGroup(GROUP_ID)).toMatchObject({
 				name: RENAMED,
 				source: 'SHELTER_OVERRIDE',
 				shelter_code: cudShelter
 			});
-			expect(
-				(await getDocument('catalog', groupDocId(GROUP_ID)))?.name,
-				'the central group is not modified'
-			).toBe(GROUP_NAME);
+			expect((await baselineGroup(GROUP_ID))?.name, 'the central group is not modified').toBe(
+				GROUP_NAME
+			);
 
 			// Clearing a previously saved value must remove it, not retain 40.
 			await row.getByRole('button', { name: 'แก้ไข' }).click();
@@ -565,11 +599,8 @@ test.describe(
 			await expect
 				.poll(
 					async () =>
-						(
-							(await getDocument(cudDb(), groupDocId(GROUP_ID)))?.item_maps as Array<
-								Record<string, unknown>
-							>
-						)?.[0]?.share_percent
+						((await overrideGroup(GROUP_ID))?.item_maps as Array<Record<string, unknown>>)?.[0]
+							?.share_percent
 				)
 				.toBeUndefined();
 			await row.getByRole('button', { name: 'แก้ไข' }).click();
@@ -584,7 +615,7 @@ test.describe(
 
 		test('C3: update — a second edit changes the same override', async ({ page }) => {
 			await openCudAnalysis(page, cudWarehouse!);
-			const before = await getDocument(cudDb(), groupDocId(GROUP_ID));
+			const before = await readCentral();
 			const sheet = await openSheet(page, 'กลุ่มสำหรับการคำนวณ');
 
 			await groupRow(sheet, GROUP_ID).getByRole('button', { name: 'แก้ไข' }).click();
@@ -592,12 +623,12 @@ test.describe(
 			await sheet.getByRole('button', { name: 'บันทึกการแก้ไข' }).click();
 			await expect(toast(page, 'บันทึกกลุ่มความต้องการสำเร็จ')).toBeVisible();
 
-			const after = await getDocument(cudDb(), groupDocId(GROUP_ID));
-			expect(after?.name).toBe(RENAMED_AGAIN);
-			expect(after?._rev, 'a new revision of the same document').not.toBe(before?._rev);
+			const after = await readCentral();
+			expect((await overrideGroup(GROUP_ID))?.name).toBe(RENAMED_AGAIN);
+			expect(after?._rev, 'a new revision of the same central document').not.toBe(before?._rev);
 			expect(
-				(await allDocuments(cudDb())).filter((d) => d._id === groupDocId(GROUP_ID)),
-				'still one document'
+				(after?.overrides?.[cudShelter!] ?? []).filter((g) => g._id === groupDocId(GROUP_ID)),
+				'still one group entry'
 			).toHaveLength(1);
 			await closeSheet(page);
 			await expect(groupHeader(page, RENAMED_AGAIN)).toBeVisible();
@@ -619,9 +650,9 @@ test.describe(
 			const row = groupRow(sheet, GROUP_ID);
 			await expect(row).toContainText('ปิดใช้งาน');
 			await expect(row.getByRole('button', { name: 'เปิดใช้งาน' })).toBeVisible();
-			expect((await getDocument(cudDb(), groupDocId(GROUP_ID)))?.status).toBe('inactive');
-			// soft delete: the document and the central group both remain
-			expect(await getDocument('catalog', groupDocId(GROUP_ID))).not.toBeNull();
+			expect((await overrideGroup(GROUP_ID))?.status).toBe('inactive');
+			// soft delete: the override entry and the central group both remain
+			expect(await baselineGroup(GROUP_ID)).not.toBeNull();
 
 			await closeSheet(page);
 			await expect(groupHeader(page, RENAMED_AGAIN)).toHaveCount(0);
@@ -632,7 +663,7 @@ test.describe(
 			await expect(
 				groupRow(reopened, GROUP_ID).getByRole('button', { name: 'ปิดใช้งาน' })
 			).toBeVisible();
-			expect((await getDocument(cudDb(), groupDocId(GROUP_ID)))?.status).toBe('active');
+			expect((await overrideGroup(GROUP_ID))?.status).toBe('active');
 			await closeSheet(page);
 			await expect(groupHeader(page, RENAMED_AGAIN)).toBeVisible();
 		});
@@ -646,7 +677,7 @@ test.describe(
 			await groupRow(sheet, FRESH_ID).getByRole('button', { name: 'ปิดใช้งาน' }).click();
 			await page.getByRole('alertdialog').getByRole('button', { name: 'ยืนยันปิดใช้งาน' }).click();
 			await expect(toast(page, 'ปิดใช้งานกลุ่มความต้องการสำเร็จ')).toBeVisible();
-			expect((await getDocument(cudDb(), groupDocId(FRESH_ID)))?.status).toBe('inactive');
+			expect((await overrideGroup(FRESH_ID))?.status).toBe('inactive');
 		});
 
 		test('C6: update — a replenishment policy is edited into a shelter override', async ({
@@ -674,7 +705,9 @@ test.describe(
 			});
 		});
 
-		test('C7: supply_coordinator is refused by CouchDB for every write (CR-235)', async () => {
+		test('C7: supply_coordinator is refused for every requirement-group write (CR-235)', async ({
+			request
+		}) => {
 			const cookie = `AuthSession=${cudSessions[cudSupply!.name]}`;
 			const send = (method: string, id: string, body?: Record<string, unknown>, query = '') =>
 				fetch(`${COUCH_BASE}/${cudDb()}/${encodeURIComponent(id)}${query}`, {
@@ -683,7 +716,18 @@ test.describe(
 					body: body ? JSON.stringify(body) : undefined
 				});
 
-			const existing = (await getDocument(cudDb(), groupDocId(GROUP_ID)))!;
+			// A legacy shelter document (kept read-only after cutover) gives update/delete a target.
+			const LEGACY = groupDocId('E2E_LEGACY');
+			await putDocument(cudDb(), {
+				_id: LEGACY,
+				type: 'requirement_group',
+				schema_v: 2,
+				name: 'E2E legacy',
+				standard_uom: 'gram',
+				source: 'SHELTER_OVERRIDE',
+				shelter_code: cudShelter
+			});
+			const existing = (await getDocument(cudDb(), LEGACY))!;
 			const create = await send('PUT', groupDocId('E2E_SC_REFUSED'), {
 				type: 'requirement_group',
 				name: 'E2E refused',
@@ -692,13 +736,36 @@ test.describe(
 				shelter_code: cudShelter
 			});
 			expect(create.status, 'create').toBe(403);
-			const update = await send('PUT', groupDocId(GROUP_ID), { ...existing, name: 'E2E refused' });
+			const update = await send('PUT', LEGACY, { ...existing, name: 'E2E refused' });
 			expect(update.status, 'update').toBe(403);
-			const remove = await send('DELETE', groupDocId(GROUP_ID), undefined, `?rev=${existing._rev}`);
+			const remove = await send('DELETE', LEGACY, undefined, `?rev=${existing._rev}`);
 			expect(remove.status, 'delete').toBe(403);
 
-			const after = await getDocument(cudDb(), groupDocId(GROUP_ID));
-			expect(after?.name, 'nothing changed').toBe(RENAMED_AGAIN);
+			// The central write path refuses the same caller (create/update and deactivate).
+			const api = '/api/v1/sop-ratios/requirement-groups';
+			const headers = { Cookie: cookie, 'Content-Type': 'application/json' };
+			const override = (await overrideGroup(GROUP_ID))!;
+			const bffUpdate = await request.put(api, {
+				headers,
+				data: {
+					id: groupDocId(GROUP_ID),
+					shelterCode: cudShelter,
+					expectedGroup: override,
+					input: { ...override, name: 'E2E refused' }
+				}
+			});
+			expect(bffUpdate.status(), 'central update').toBe(403);
+			const bffDeactivate = await request.patch(api, {
+				headers,
+				data: { id: groupDocId(GROUP_ID), shelterCode: cudShelter, status: 'inactive' }
+			});
+			expect(bffDeactivate.status(), 'central deactivate').toBe(403);
+
+			expect((await getDocument(cudDb(), LEGACY))?.name, 'legacy document unchanged').toBe(
+				'E2E legacy'
+			);
+			expect((await overrideGroup(GROUP_ID))?.name, 'nothing changed').toBe(RENAMED_AGAIN);
+			expect((await overrideGroup(GROUP_ID))?.status, 'still active').toBe('active');
 			expect(await getDocument(cudDb(), groupDocId('E2E_SC_REFUSED'))).toBeNull();
 		});
 
@@ -706,11 +773,13 @@ test.describe(
 			test.setTimeout(240_000);
 			const code = cudShelter;
 			test.skip(!code, 'the shelter was never created');
+			await dropCentralOverrides(code!);
 			await teardownShelter(code!);
 			for (const user of [cudWarehouse, cudSupply]) if (user) await deleteCouchUser(user.name);
 			cudShelter = undefined;
 
 			expect((await couchReq('GET', `/shelter_${code!.toLowerCase()}`)).status).toBe(404);
+			expect((await readCentral())?.overrides?.[code!], 'no central override left').toBeUndefined();
 			for (const user of [cudWarehouse, cudSupply]) {
 				const res = await couchReq(
 					'GET',

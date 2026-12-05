@@ -2721,6 +2721,10 @@ VDU ไม่ตรวจ field ของ doc นี้ (เงื่อนไ�
 
 ### 4.7 `requirement_group` — `requirement_group:{group_id}` · **schema_v 2**
 
+> **Draft `draft-centralized-requirement-groups` (PR #1600):** fields below describe each group stored inside `central_ops/requirement_group_configuration:central`; `source` selects `baseline` or `overrides[shelter_code]` and no longer names a CouchDB database. The old per-document records in `catalog` and `shelter_*` remain read-only during and after cutover.
+
+> **Decision sync 2026-11-08 (#1282, kong):** ใน effective config ของแต่ละศูนย์ (baseline รวม shelter override) `item_id` หนึ่งรายการอยู่ได้ในกลุ่มที่ active ไม่เกินหนึ่งกลุ่ม; กลุ่ม inactive ไม่นับและ `status` ที่ไม่มีค่าอ่านเป็น active. ไม่เปลี่ยนรูปร่างเอกสารหรือ `schema_v`.
+
 > **schema_v 2 (CR-238)** — `conversion_factor` / `share_percent` เป็น qty_str (ดู Migration ด้านล่าง)  
 > **schema_v 1** — กลุ่มความต้องการสารอาหารหลักและเกณฑ์การแปลงหน่วยสินค้าเข้าสู่มาตรฐานโภชนาการ (CR-058, CR-095)  
 > **ID Pattern:** ใช้ prefix `requirement_group:` (เช่น `requirement_group:FOOD_ENERGY`)
@@ -2747,6 +2751,7 @@ VDU ไม่ตรวจ field ของ doc นี้ (เงื่อนไ�
 - `base_uom`: `str (req)` — หน่วยนับพื้นฐานของสินค้า (Read-only อ้างอิงจาก `item_master`)
 - `conversion_factor`: `qty_str>0 (req)` — ตัวคูณแปลงจาก Base UOM ไปเป็น Standard UOM
 - `share_percent`: `qty_str (opt)` — สัดส่วนเป้าหมายในเมนู (0–100%); validation warning เมื่อผลรวมในกลุ่ม ≠ 100% แต่ไม่บล็อก save
+- **ความไม่ซ้ำของสินค้า (decision sync #1282):** ภายในกลุ่มเดียวกันห้ามมี `item_id` ซ้ำ; ใน effective config ของแต่ละศูนย์ `item_id` ต้องไม่อยู่ในกลุ่ม active อื่นด้วย (baseline และ override รวมกัน; `status` ที่ไม่มีค่าอ่านเป็น active). คนละศูนย์ตั้งค่าไม่เหมือนกันได้. บังคับตอนบันทึกและตอนเปิดใช้กลุ่ม; แถว inactive ไม่ขัดกัน.
 
 **Soft-delete & Dropdown rules (`status`):**
 
@@ -2856,6 +2861,21 @@ VDU ไม่ตรวจ field ของ doc นี้ (เงื่อนไ�
 ---
 
 ## 5. DB `central_ops` (central เท่านั้น)
+
+### 5.0 `requirement_group_configuration` — `requirement_group_configuration:central` · singleton
+
+> **Draft `draft-centralized-requirement-groups` (PR #1600):** one CouchDB revision serializes baseline and shelter override changes.
+
+| Field | ชนิด | req | หมายเหตุ |
+| --- | --- | --- | --- |
+| `_id` | str | req | `requirement_group_configuration:central` |
+| `_rev` | str | sys | MVCC revision ใช้ compare-and-set สำหรับทุก write |
+| `type` | str | req | `requirement_group_configuration` |
+| `schema_v` | int | req | `1` |
+| `baseline` | `requirement_group[]` | req | กลุ่ม `SPHERE_BASELINE` |
+| `overrides` | `Record<shelter_code, requirement_group[]>` | req | กลุ่ม `SHELTER_OVERRIDE` แยกตามศูนย์ |
+
+การแก้ไขต้องตรวจความไม่ซ้ำใน baseline และ effective configuration ของทุกศูนย์ภายใน CAS เดียวกัน; เมื่อ central ใช้งานไม่ได้ API ตอบ 503 และ UI ระงับการแก้ไข พร้อมแสดง stale notice ให้ข้อมูลจาก query cache ที่โหลดไว้ก่อนหน้า
 
 ### 5.1 `search_audit` — `search_audit:{ulid}` · **append-only**
 
@@ -3222,10 +3242,12 @@ idempotent โดย `pnpm seed` และ `pnpm redeploy:access` (แบบเ�
 | `shelter_*` | evacuee kiosk lookup: (type, phone), (type, person_id.number), (type, household_id), (type, card_snapshot.address_no), (type, first_name), (type, last_name), (type, nickname), (type, emergency_contact.phone) — CR-229 · movement: (evacuee_id, occurred_at) · screening: (evacuee_id, screened_at) · `station_log`: (evacuee_id, station, occurred_at) — CR-192 · stock_ledger: (item_id, occurred_at), (type, lot.lot_no) — ddoc `stock-ledger-lot-no` (ค้นใบบริจาคด้วยเลขล็อต; #821) · `fuel_cylinder`: (item_master_id, cylinder_code) · `gas_ledger`: (cylinder_id, occurred_at) · `requisition_ticket`: (status, requisition_type, ticket_no) · `distribution_log`: (ticket_id, item_id, recipient_id, status), (recipient_id, status) · `bulk_return_pool`: (item_id, status) (legacy v1/v2 — frozen) · `bulk_return_entry`: (type, pool_id) · `bulk_return_entry_move`: (type, to_pool_id) (CR-193) · donation: status, tracking_token_hash, campaign_id, (logistics.slot.date), (type, status, received_at) — ddoc `donation-received-list` (รายการ "รับแล้ว"), (type, status, donor.phone_hash, received_at) — ddoc `donation-received-phone` (ค้นด้วยเบอร์; #821), (type, booking_ref) — ddoc `donation-booking-ref` (ค้นด้วยเลขใบ; #821) · donation_slot: (date), (date, from) · medical: evacuee_id · shift_assignment: (job_id, shift_id), (volunteer_id, status), (status) · volunteer: (phone), (phone_hash), (tracking_token_hash), (status), (personnel_type), (checked_in) · job: (status), (tier, status) · job_application: (job_id, status), (tracking_token) · sop_override: (active) · food_sphere_standard: (target_segment, req_group_id, effective_date) · requirement_group: (name) · replenishment_policy: (scope_type, target_id) | `occupancy` (count evacuees by stay status) · `demographics_by_age` (count in-shelter evacuees — `active` + `room_confirmed`, CR-170 — by birth year; dynamic age-bucket in API) · `demographics_by_country` (count in-shelter evacuees by country) · `registrations_by_date_status` (count check-in/out movements by date + `preregister`: evacuees with `registered_via` ∈ web/kiosk/api, not cancelled, by `created_at` date — CR-170 amend) · `station_logs_by_station` (raw `station_log` events, no reduce — key `[YYYY-MM-DD(+07) ของ occurred_at, station, channel, evacuee_id]` → `{action, occurred_at, actor}` (`actor` = `device_id` for kiosk, `created_by` for staff — CR-192 amendment 2); BFF pairs start/complete and ranks per actor — CR-192, view manifest v5) · `stock_balance` (client Decimal sum qty_str by item; CR-038) · `gas_balance` (client Decimal sum gas_ledger.qty_kg by active cylinder) · `latest_screening` · `meals_served` (sum by date+meal) · `needs_open` · `slot_availability` · `bulk_return_pool_item_totals` (`_sum` — [qty, count] ต่อ pool/item/entry จาก entry + move และหักยอด void; `_design/app` เวอร์ชัน 7 — v4 เป็นของ CR-170 amend, v5 ของ CR-192, v6 ของ CR-193 (#658); CR-193, §2.31.3) · `donation_received_by_name` (emit เฉพาะ `donation` ที่ `status = received` มี `donor.name`: key `[ชื่อ normalize แล้ว (NFKC · lowercase · trim · ยุบช่องว่าง) ทั้งก้อน, received_at]` และ `[แต่ละคำ, received_at]` — แต่ละ key ไม่เกินครั้งเดียวต่อใบ, value `null`) · `donation_received_by_item` (ใบเดียวกัน: key `[item_id, received_at]` ต่อ `item_id` ที่ไม่ซ้ำในใบ, value `null`) — ค้นใบที่รับแล้ว (CR-214, #821, view manifest v7) |
 | `registry` | shelter: status · shelter: code (unique) · location_district: (province_id) · location_subdistrict: (district_id) · kiosk_banner: (type, shelter_code) — index เดียวกันนี้ใช้กับ `kiosk_banner_group` ด้วย (selector `type` + `shelter_code` · ไม่เพิ่ม index ใหม่ — 2026-10-21) · kiosk_banner_group: (type, tv_code) `kiosk-banner-group-by-tv-code` (2026-11-10 · CR-162 #1299 · ทีมเสนอ / รอ PO ยืนยัน) | — |
 | `catalog` | item_master: (category, distribution_type, type_class) · item_category: (system_key, is_protected) · recipe: (deactivated) · sop_profile: active · food_sphere_standard: (target_segment, req_group_id, effective_date) · requirement_group: (name) · replenishment_policy: (scope_type, target_id) | — |
-| `central_ops` | export_job: (status, requested_by) · search_audit: occurred_at | — |
+| `central_ops` | export_job: (status, requested_by) · search_audit: occurred_at · singleton `requirement_group_configuration:central` (no Mango index) | — |
 | `audit_log` | — | `_design/audit` ([CR-259](../changes/01-core/CR-259-audit-log.md)): `by_occurred_at` · `by_shelter` (`shelter_code`, `occurred_at`) · `by_entity` (`entity.type`, `entity.id`, `occurred_at`) · `by_actor` (`actor.name`, `occurred_at`) — อ่านเรียงใหม่ → เก่า (`descending=true`) |
 | `printing_devices` | print_device: (type, shelter_code) · (type) — ดู §10.5 ([CR-222](../changes/14-kiosk/CR-222-station-print-server.md)) · registry `printing_db:*` อ่านด้วย `_all_docs` | — |
 | `printing_{code}` | print_job: (printer_id, status, created_at) · (printer_id, created_at) · (status, finished_at) · (status, lease_until) · (status, expires_at) — ดู §10.5 · design doc `_design/print_access` มีแค่ VDU (ไม่มี view) | — |
+
+> **Draft `draft-centralized-requirement-groups`:** `requirement_group:(name)` ใน `catalog` และ `shelter_*` เป็น legacy index ระหว่าง cutover; singleton ใน `central_ops` ใช้ `_id` เดียวและไม่ต้องมี Mango index.
 
 ## 8. Validation rules (สรุปที่ `validate_doc_update` ต้องบังคับ)
 
@@ -3241,7 +3263,7 @@ CR-059 ไม่เพิ่ม Central→Edge fallback หรือ local write
 6. required fields ครบ + enum ถูกต้อง (โครงสร้างลึกตรวจฝั่ง client/Zod — validate_doc_update ตรวจเท่าที่จำเป็นกัน doc พัง ไม่ duplicate ทุก rule)
 7. master `sop_profile` (catalog) เขียน/แก้ไขได้เฉพาะบทบาท `system_admin` เท่านั้น (replicate ลงเครื่องแบบ read-only)
 8. `sop_override` (shelter_*) ต้องเขียนโดยบทบาท `shelter_manager` ที่มี `shelter_code` ตรงกับ database และเซสชันการทำงาน
-9. `food_sphere_standard`, `requirement_group`, `replenishment_policy` ใน `catalog` (`source=SPHERE_BASELINE`) เขียน/แก้ไขได้เฉพาะบทบาท `system_admin`; ใน `shelter_*` (`source=SHELTER_OVERRIDE`) เขียน/แก้ไขได้เฉพาะบทบาท `shelter_manager` ที่มี `shelter_code` ตรงกับ database
+9. `food_sphere_standard`, `replenishment_policy` ใน `catalog` (`source=SPHERE_BASELINE`) เขียน/แก้ไขได้เฉพาะบทบาท `system_admin`; ใน `shelter_*` (`source=SHELTER_OVERRIDE`) เขียน/แก้ไขได้เฉพาะบทบาท `shelter_manager` ที่มี `shelter_code` ตรงกับ database. **Draft `draft-centralized-requirement-groups`:** legacy `requirement_group` ในสอง DB เป็น read-only สำหรับ session/replication users; แก้ผ่าน BFF ไป `central_ops` เท่านั้น โดย SA เขียน baseline และ SM/WH เขียน override ของศูนย์ตน.
 10. CR-059 request/batch บังคับ role และ transition graph ตาม §2.21–2.22; `distribution_issue` และ `distribution_issue_idempotency` เป็น append-only. Coordination record ตรวจ identity และโครงสร้าง `pending_claims` ตามชนิดเอกสาร
 11. `item_category` ที่ `is_protected=true` ห้ามลบ; `system_key` และ `is_protected` immutable และแก้ `name`/`description`/`default_class` ได้เฉพาะ `system_admin` ตาม CR-119 (แก้ไข `default_class` ให้แก้ไขได้)
 12. `unit_of_measure` ใน `catalog`: `code` เป็น immutable สำหรับทุกเอกสาร; เอกสารที่ `is_protected=true` ห้ามลบ, ห้ามแก้ `dimension` และห้ามเปลี่ยน `is_protected` จาก `true` เป็น `false` (ตรวจตรงเงื่อนไข `oldDoc.type === 'unit_of_measure' && oldDoc.is_protected === true && newDoc.is_protected !== true`). การเขียน master ทำได้เฉพาะบทบาท `system_admin` ที่ระดับ Application (CouchDB transport อนุญาต role `system_admin` หรือ `_admin` bypass) ตาม CR-125 unit-of-measure-master-data; ฐานข้อมูล `shelter_*` ไม่อนุญาตให้เขียน `unit_of_measure` เด็ดขาด

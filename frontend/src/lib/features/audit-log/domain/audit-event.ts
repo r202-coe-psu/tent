@@ -45,7 +45,10 @@ export const AUDIT_EVENTS = {
 	thirdpartyClientCreated: 'thirdparty_client.created',
 	thirdpartyClientUpdated: 'thirdparty_client.updated',
 	thirdpartyClientDeleted: 'thirdparty_client.deleted',
-	thirdpartyClientSecretViewed: 'thirdparty_client.secret_viewed'
+	thirdpartyClientSecretViewed: 'thirdparty_client.secret_viewed',
+	requirementGroupCreated: 'requirement_group.created',
+	requirementGroupUpdated: 'requirement_group.updated',
+	requirementGroupStatusChanged: 'requirement_group.status_changed'
 } as const;
 export type AuditEventName = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
 
@@ -103,6 +106,15 @@ export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly str
 	thirdparty_client: ['name', 'status', 'allowed_scopes']
 };
 
+/**
+ * Types whose BFF-recorded changes keep `from`/`to` for every field, like the worker's
+ * `worker_diff` (CR-260 FR-C17): `requirement_group` moved to `central_ops`, which the worker does
+ * not diff, and the CR lists it with no value denylist. A value over `MAX_AUDIT_VALUE_JSON_CHARS`
+ * keeps only the field name.
+ */
+export const AUDIT_FULL_VALUE_TYPES: readonly AuditEntityType[] = ['requirement_group'];
+const MAX_AUDIT_VALUE_JSON_CHARS = 2000;
+
 const IGNORED_FIELDS = new Set([
 	'_id',
 	'_rev',
@@ -137,6 +149,10 @@ function isLoggableValue(value: unknown): boolean {
 	return Array.isArray(value) && value.every((v) => typeof v === 'string');
 }
 
+function isShortJson(value: unknown): boolean {
+	return JSON.stringify(value ?? null).length <= MAX_AUDIT_VALUE_JSON_CHARS;
+}
+
 export function computeAuditChanges(
 	entityType: AuditEntityType,
 	before: object | null | undefined,
@@ -145,6 +161,7 @@ export function computeAuditChanges(
 	const prev = (before ?? {}) as Record<string, unknown>;
 	const next = (after ?? {}) as Record<string, unknown>;
 	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType] ?? []);
+	const fullValues = AUDIT_FULL_VALUE_TYPES.includes(entityType);
 	const fields = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
 		.filter((f) => !IGNORED_FIELDS.has(f))
 		.sort();
@@ -153,7 +170,11 @@ export function computeAuditChanges(
 		const from = prev[field];
 		const to = next[field];
 		if (canonical(from) === canonical(to)) continue;
-		if (allowlist.has(field) && isLoggableValue(from) && isLoggableValue(to)) {
+		if (
+			fullValues
+				? isShortJson(from) && isShortJson(to)
+				: allowlist.has(field) && isLoggableValue(from) && isLoggableValue(to)
+		) {
 			changes.push({ field, from: from ?? null, to: to ?? null });
 		} else {
 			changes.push({ field });

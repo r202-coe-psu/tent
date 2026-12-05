@@ -251,10 +251,10 @@ export function canDistributeStock(roles: readonly string[], shelterCode: string
 export const STOCK_PARAMETER_EDITOR_CAPABILITIES = [SHELTER_MANAGER, WAREHOUSE_STAFF] as const;
 
 /**
- * True when the user may create, edit and deactivate the SHELTER_OVERRIDE docs of
- * `replenishment_policy`, `requirement_group` and `food_sphere_standard` in `shelterCode`
- * (SA, or its shelter_manager / warehouse_staff; supply_coordinator may not, CR-235). Mirrors the shelter DB
- * `validate_doc_update`. A missing shelter code is never "any shelter" (SA only).
+ * True when the user may edit stock parameters in `shelterCode` (SA, or its shelter_manager /
+ * warehouse_staff; supply_coordinator may not, CR-235). Requirement groups use this capability
+ * at the central BFF; legacy shelter documents remain read-only. A missing shelter code is never
+ * "any shelter" (SA only).
  */
 export function canEditStockParameters(
 	roles: readonly string[],

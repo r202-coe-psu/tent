@@ -1621,7 +1621,7 @@ describe('buildValidateDocUpdate', () => {
 	});
 
 	describe('stock parameter role gate (CR-235)', () => {
-		const TYPES = ['replenishment_policy', 'requirement_group', 'food_sphere_standard'] as const;
+		const TYPES = ['replenishment_policy', 'food_sphere_standard'] as const;
 		const param = (type: string, over: Doc = {}): Doc => ({
 			...envelope,
 			schema_v: 1,
@@ -1683,6 +1683,22 @@ describe('buildValidateDocUpdate', () => {
 				() => compile()(param('item_category'), param('requirement_group'), KITCHEN),
 				/Cannot change type/
 			);
+		});
+
+		it('makes legacy requirement_group documents read-only outside CouchDB admin', () => {
+			const group = param('requirement_group');
+			for (const user of [WAREHOUSE, MANAGER, ADMIN, SUPPLY]) {
+				expectForbidden(() => compile()(group, null, user), /managed through the central service/);
+				expectForbidden(
+					() => compile()({ ...group, status: 'inactive' }, group, user),
+					/managed through the central service/
+				);
+				expectForbidden(
+					() => compile()(tombstone('requirement_group'), group, user),
+					/managed through the central service/
+				);
+			}
+			expect(() => compile()(group, null, COUCH_ADMIN)).not.toThrow();
 		});
 
 		describe('sop_override', () => {
