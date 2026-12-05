@@ -108,7 +108,7 @@ describe('ProfileEditDialog', () => {
 		expect(text).toContain('ทักษะของฉัน');
 		expect(text).toContain('เลือกแล้ว 1 ทักษะ');
 		expect(text).toContain('ทำอาหาร');
-		expect(text).toContain('(ควบคุม)');
+		expect(text).toContain('(ต้องตรวจใบรับรอง)');
 		expect(text).toContain('บันทึกการเปลี่ยนแปลง');
 	});
 

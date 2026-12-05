@@ -237,7 +237,7 @@
 			// not run `reset()`, so the conflict profile above survives until the dialog reopens.
 			open = false;
 		} else {
-			toast.error('ไม่พบข้อมูลโปรไฟล์ดังกล่าว');
+			toast.error('ไม่พบข้อมูลอาสาสมัครคนนี้');
 		}
 	}
 
@@ -352,7 +352,7 @@
 					<Form.Field {form} name="phone">
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label>เบอร์มือถือ (ทางเลือก / Optional)</Form.Label>
+								<Form.Label>เบอร์มือถือ (ไม่บังคับ)</Form.Label>
 								<Input
 									{...props}
 									bind:value={$formData.phone}
@@ -389,7 +389,7 @@
 					<Form.Field {form} name="nickname">
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label>ชื่อเล่น (ทางเลือก / Optional)</Form.Label>
+								<Form.Label>ชื่อเล่น (ไม่บังคับ)</Form.Label>
 								<Input
 									{...props}
 									bind:value={$formData.nickname}
@@ -404,7 +404,7 @@
 				<Form.Field {form} name="email">
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label>อีเมล (ทางเลือก / Optional)</Form.Label>
+							<Form.Label>อีเมล (ไม่บังคับ)</Form.Label>
 							<Input
 								{...props}
 								type="email"
@@ -419,7 +419,7 @@
 				<Form.Field {form} name="national_id">
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label>เลขบัตร ปชช. (13 หลัก) (ทางเลือก / Optional)</Form.Label>
+							<Form.Label>เลขบัตรประชาชน 13 หลัก (ไม่บังคับ)</Form.Label>
 							<Input
 								{...props}
 								bind:value={$formData.national_id}
@@ -438,7 +438,7 @@
 				<Form.Field {form} name="occupation">
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label>อาชีพ (ทางเลือก / Optional)</Form.Label>
+							<Form.Label>อาชีพ (ไม่บังคับ)</Form.Label>
 							<Input
 								{...props}
 								bind:value={$formData.occupation}
@@ -501,7 +501,7 @@
 								{skill.label}
 								<Badge variant="outline" class="gap-1 border-amber-300 text-[10px] text-amber-700">
 									<Lock class="h-2.5 w-2.5" />
-									ต้องรอรับรอง
+									รอตรวจใบรับรอง
 								</Badge>
 							</span>
 							<span class="mt-0.5 block text-[11px] text-muted-foreground">
