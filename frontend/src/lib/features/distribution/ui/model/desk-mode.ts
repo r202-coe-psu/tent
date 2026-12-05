@@ -15,12 +15,12 @@ export const DESK_MODES: Record<DeskMode, { label: string; steps: readonly Stati
 
 export const DESK_MODE_IDS = Object.keys(DESK_MODES) as DeskMode[];
 
-export const STEP_TITLES: Record<StationTab, { title: string; subtitle: string }> = {
-	receive: { title: 'ตรวจรับพัสดุ', subtitle: 'Confirm Cargo Arrival' },
-	food: { title: 'แจกอาหารปรุงสุก', subtitle: 'Ready Meal Handover' },
-	supplies: { title: 'แจกจ่าย & ให้ยืมพัสดุ', subtitle: 'Supplies & Loans' },
-	returns: { title: 'รับคืนสิ่งของที่ยืม', subtitle: 'Loan Return Counter' },
-	reconciliation: { title: 'ปิดรอบ & คืนของ', subtitle: 'Shift Close & Returns' }
+export const STEP_TITLES: Record<StationTab, { title: string }> = {
+	receive: { title: 'ตรวจรับพัสดุ' },
+	food: { title: 'แจกอาหารปรุงสุก' },
+	supplies: { title: 'แจกจ่าย & ให้ยืมพัสดุ' },
+	returns: { title: 'รับคืนสิ่งของที่ยืม' },
+	reconciliation: { title: 'ปิดรอบ & คืนของ' }
 };
 
 export function isDeskMode(value: unknown): value is DeskMode {

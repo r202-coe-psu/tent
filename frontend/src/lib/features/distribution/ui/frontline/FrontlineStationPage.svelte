@@ -37,7 +37,6 @@
 	import {
 		DESK_MODES,
 		DESK_MODE_IDS,
-		STEP_TITLES,
 		modePendingCount,
 		isDeskMode,
 		resolveInitialMode,
@@ -636,7 +635,6 @@
 						<p class="text-sm leading-snug font-bold text-slate-900 lg:text-xs">
 							{stepLabel(mode, tab)}
 						</p>
-						<p class="hidden text-2xs text-slate-500 lg:block">{STEP_TITLES[tab].subtitle}</p>
 					</div>
 				</div>
 				{#if badge}
