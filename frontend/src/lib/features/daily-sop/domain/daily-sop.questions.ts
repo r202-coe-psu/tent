@@ -482,6 +482,11 @@ export const DAILY_SOP_ROLE_V2_QUESTIONS = [
 	).map((question, index) => ({
 		...question,
 		id: `D-DST-0${index + 1}`,
-		role: 'DST' as const
+		role: 'DST' as const,
+		// D-DST-03 asks about ease of reporting; D-SC-10 (v1) keeps its original wording.
+		text:
+			question.id === 'D-SC-10'
+				? 'ผู้พักพิงมีช่องทางแจ้งว่าไม่ได้รับสิ่งของหรือได้รับไม่ครบ โดยแจ้งได้อย่างสะดวกหรือไม่?'
+				: question.text
 	}))
 ];
