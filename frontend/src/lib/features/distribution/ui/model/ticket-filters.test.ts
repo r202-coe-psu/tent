@@ -11,7 +11,6 @@ import {
 	sortRequisitionTickets,
 	filterAndSortRequisitionTickets,
 	filterDeskTickets,
-	followUpStatusesFor,
 	constrainStatusesToGroup,
 	statusesForGroup
 } from './ticket-filters';
@@ -511,20 +510,6 @@ describe('ticket filter extensions', () => {
 				})
 			)
 		).toEqual(['01', '02']);
-	});
-
-	it('followUpStatusesFor unions warehouse and frontline statuses', () => {
-		expect(followUpStatusesFor({ canWarehouse: false, canFrontline: false })).toEqual([]);
-		expect(followUpStatusesFor({ canWarehouse: false, canFrontline: true })).toEqual([
-			'IN_TRANSIT'
-		]);
-		expect(followUpStatusesFor({ canWarehouse: true, canFrontline: false })).toEqual([
-			'PENDING_PICK',
-			'READY_FOR_DISPATCH',
-			'RETURN_PENDING_RECEIPT',
-			'RETURN_COMPLETED'
-		]);
-		expect(followUpStatusesFor({ canWarehouse: true, canFrontline: true })).toHaveLength(5);
 	});
 
 	it('constrainStatusesToGroup drops statuses outside the group', () => {

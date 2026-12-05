@@ -3,19 +3,12 @@
 		useRequisitionTickets,
 		resolveAuthenticatedAuthorContext
 	} from '../../application/queries';
-	import {
-		canCreateTicket,
-		canDispatchTicket,
-		canManageBulkReturnPool,
-		canReceiveWarehouseReturns,
-		canPerformFrontlineDistribution
-	} from '../../application/food-supplies/auth';
+	import { canCreateTicket, canManageBulkReturnPool } from '../../application/food-supplies/auth';
 	import {
 		type TicketWorkflowGroupId,
 		computeTicketGroupCounts,
 		constrainStatusesToGroup,
 		filterAndSortRequisitionTickets,
-		followUpStatusesFor,
 		statusesForGroup
 	} from '../model/ticket-filters';
 	import {
@@ -154,7 +147,6 @@
 	const selectedStatuses = $derived(urlState.status);
 	const createdFrom = $derived(urlState.from);
 	const createdTo = $derived(urlState.to);
-	const followUp = $derived(urlState.follow);
 	const sortDirection = $derived(urlState.sort);
 	// Local copy so typing is never delayed by navigation; written through to `?q=`.
 	let searchQuery = $state(untrack(() => urlState.q));
@@ -223,15 +215,6 @@
 	const userCanCreate = $derived(authorContext ? canCreateTicket(authorContext) : false);
 	const userCanOpenPool = $derived(authorContext ? canManageBulkReturnPool(authorContext) : false);
 	let poolBoard = $state<ReturnType<typeof BulkReturnPoolBoard>>();
-	const followUpStatuses = $derived(
-		authorContext
-			? followUpStatusesFor({
-					canWarehouse:
-						canDispatchTicket(authorContext) || canReceiveWarehouseReturns(authorContext),
-					canFrontline: canPerformFrontlineDistribution(authorContext)
-				})
-			: []
-	);
 	const statusOptions = $derived(statusesForGroup(activeGroup));
 
 	// Group counts derived from the shared mapping
@@ -250,12 +233,8 @@
 
 	// Filtered & sorted tickets (default: created_at newest-first)
 	const filteredTickets = $derived.by(() => {
-		const base =
-			followUp && followUpStatuses.length > 0
-				? tickets.filter((t) => followUpStatuses.includes(t.status))
-				: tickets;
 		return filterAndSortRequisitionTickets(
-			base,
+			tickets,
 			{
 				groupId: activeGroup,
 				requisitionType: selectedType,
@@ -291,8 +270,7 @@
 			group: 'all',
 			status: [],
 			from: '',
-			to: '',
-			follow: false
+			to: ''
 		});
 	}
 
@@ -489,9 +467,6 @@
 				{createdTo}
 				onCreatedFromChange={(from) => updateFilters({ from })}
 				onCreatedToChange={(to) => updateFilters({ to })}
-				followUpAvailable={followUpStatuses.length > 0}
-				{followUp}
-				onFollowUpChange={(follow) => updateFilters({ follow })}
 			/>
 
 			<!-- Content: Loading, Error, or Table -->
