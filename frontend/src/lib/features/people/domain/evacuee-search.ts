@@ -9,7 +9,12 @@ import { extractScanLookupToken, toCouchEvacueeId } from './scan-lookup';
 
 export type EvacueeSearchPlan =
 	| { kind: 'empty' }
-	| { kind: 'scan'; id: string }
+	/**
+	 * Candidate ids in lookup order: the upper-case form first (real ids are ULIDs, so a scan typed
+	 * or decoded in lower case still hits on the first GET), then the id exactly as scanned (ids
+	 * that are not ULIDs, e.g. seed ids, are case-sensitive and stored lower case).
+	 */
+	| { kind: 'scan'; ids: readonly string[] }
 	| { kind: 'card'; numbers: readonly string[] }
 	| { kind: 'phone'; prefix: string }
 	/** `last: null` is the single-word query: the word may start any of first/last/nickname. */
@@ -23,6 +28,7 @@ export type EvacueeSearchClause = { key: string; selector: Record<string, unknow
 /** Clause key → CouchDB bookmark, for the clauses that still have rows to give. */
 export type EvacueeSearchCursor = Readonly<Record<string, string>>;
 
+/** One page of results; see `PeopleRepository.searchEvacueesPage` for the paging contract. */
 export type EvacueeSearchPage = { items: Evacuee[]; nextCursor: EvacueeSearchCursor | null };
 
 const SCAN_SHAPE_RE = /\/onsite\/zoning\/|\/onsite\/medical-screening\/|evacuee_id=|^evacuee:/i;
@@ -41,8 +47,10 @@ function scanPlan(trimmed: string): PlanOf<'scan'> | null {
 	if (!SCAN_SHAPE_RE.test(trimmed) && !BARE_ULID_RE.test(trimmed)) return null;
 	const token = extractScanLookupToken(trimmed);
 	if (!token) return null;
-	const [prefix, ...rest] = toCouchEvacueeId(token).split(':');
-	return { kind: 'scan', id: `${prefix}:${rest.join(':').toUpperCase()}` };
+	const asScanned = toCouchEvacueeId(token);
+	const [prefix, ...rest] = asScanned.split(':');
+	const upper = `${prefix}:${rest.join(':').toUpperCase()}`;
+	return { kind: 'scan', ids: [...new Set([upper, asScanned])] };
 }
 
 function phonePlan(trimmed: string): PlanOf<'phone'> | null {
@@ -120,7 +128,7 @@ export function evacueeSearchClauses(plan: EvacueeSearchPlan): readonly EvacueeS
  */
 const MATCHERS: { [K in EvacueeSearchPlan['kind']]: (e: Evacuee, plan: PlanOf<K>) => boolean } = {
 	empty: () => false,
-	scan: (e, { id }) => e._id === id,
+	scan: (e, { ids }) => ids.includes(e._id),
 	card: (e, { numbers }) => numbers.includes(e.person_id?.number ?? ''),
 	phone: (e, { prefix }) =>
 		[e.phone, e.emergency_contact?.phone].some((p) =>

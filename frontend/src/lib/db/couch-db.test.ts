@@ -8,7 +8,8 @@ import {
 	bulkDocs,
 	takePageWithCursor,
 	allDocsByTypePage,
-	countDocsByType
+	countDocsByType,
+	findDocsPage
 } from './couch-db';
 import { CouchAuthError, CouchDocumentPolicyError, ConflictError } from '$lib/utils/errors';
 
@@ -391,5 +392,45 @@ describe('couch-db', () => {
 		const calledUrl = new URL(calledUrlStr);
 		expect(calledUrl.searchParams.has('conflicts')).toBe(false);
 		expect((res as { _conflicts?: unknown })._conflicts).toBeUndefined();
+	});
+});
+
+describe('findDocsPage', () => {
+	function stubFind(response: Record<string, unknown>) {
+		const calls: { url: string; method: string; body: unknown }[] = [];
+		vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+			calls.push({
+				url: input.toString(),
+				method: init?.method ?? 'GET',
+				body: JSON.parse((init?.body as string) ?? 'null')
+			});
+			return Promise.resolve(new Response(JSON.stringify(response), { status: 200 }));
+		});
+		return calls;
+	}
+
+	it('POSTs the query to _find and returns the docs with the bookmark', async () => {
+		const calls = stubFind({ docs: [{ _id: 'evacuee:A' }], bookmark: 'g1AAAA' });
+		const query = {
+			selector: { type: 'evacuee', first_name: { $gte: 'สม', $lt: 'สม\ufff0' } },
+			limit: 20,
+			bookmark: 'prev'
+		};
+
+		const page = await findDocsPage<{ _id: string }>('testdb', query);
+
+		expect(page).toEqual({ docs: [{ _id: 'evacuee:A' }], bookmark: 'g1AAAA' });
+		expect(calls).toHaveLength(1);
+		expect(new URL(calls[0].url).pathname).toMatch(/\/testdb\/_find$/);
+		expect(calls[0].method).toBe('POST');
+		expect(calls[0].body).toEqual(query);
+	});
+
+	it('returns a null bookmark when CouchDB omits it', async () => {
+		stubFind({ docs: [] });
+		expect(await findDocsPage('testdb', { selector: { type: 'evacuee' } })).toEqual({
+			docs: [],
+			bookmark: null
+		});
 	});
 });

@@ -495,8 +495,11 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const plan = parseEvacueeSearchQuery(query);
 		if (plan.kind === 'empty') return { items: [], nextCursor: null };
 		if (plan.kind === 'scan') {
-			const doc = await this.repo.get<Evacuee>(plan.id);
-			return { items: isEvacuee(doc) ? [doc] : [], nextCursor: null };
+			for (const id of plan.ids) {
+				const doc = await this.repo.get<Evacuee>(id);
+				if (isEvacuee(doc)) return { items: [doc], nextCursor: null };
+			}
+			return { items: [], nextCursor: null };
 		}
 
 		const pageSize = Math.min(

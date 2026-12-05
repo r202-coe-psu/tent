@@ -11,6 +11,12 @@
  * Order per environment (CR-229): `pnpm redeploy:access --write --confirm` first (indexes), then
  * this script — at central before edge.
  *
+ * Edge: run at central only and let replication carry the rewritten docs to each edge. Every
+ * rewrite stamps a new `updated_at`, so running at central and an edge before replication has
+ * caught up edits the same doc on both sides and leaves CouchDB a conflict to pick a winner for.
+ * Run it at an edge only when that edge holds docs central does not (it was cut off), and only
+ * after replication from central has caught up; a dry-run there should then report 0.
+ *
  * - `phone`, `emergency_contact.phone` → `0XXXXXXXXX` (only when that yields a 10-digit mobile)
  * - `person_id.number` (`national_id`) → digits only (only when that yields 13 digits)
  * - `person_id.number` (other types, never `anonymous`) → upper case, no whitespace
