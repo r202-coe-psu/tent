@@ -21,3 +21,15 @@ export function isStaleCheckIn(
 	const end = Date.parse(assignment.duty_window?.end_ts ?? '');
 	return Number.isFinite(end) && nowMs >= end + STALE_CHECK_IN_AFTER_HOURS * 3_600_000;
 }
+
+/**
+ * The check-out time an automatic close writes: the shift's end, or the check-in when that came
+ * later (a row edited in the DB), so worked time is never negative (#1520).
+ */
+export function autoCheckOutAt(
+	assignment: Pick<ShiftAssignment, 'duty_window' | 'check_in_at'>
+): string {
+	const end = assignment.duty_window.end_ts;
+	const checkIn = assignment.check_in_at;
+	return checkIn && Date.parse(checkIn) > Date.parse(end) ? checkIn : end;
+}

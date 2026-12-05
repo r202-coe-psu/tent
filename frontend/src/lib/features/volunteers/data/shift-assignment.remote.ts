@@ -14,7 +14,8 @@ import {
 import {
 	AUTO_CHECK_OUT_ACTOR,
 	AUTO_CHECK_OUT_REASON,
-	isStaleCheckIn
+	isStaleCheckIn,
+	autoCheckOutAt
 } from '../domain/stale-check-in';
 import {
 	activeAssignmentCountForShift,
@@ -176,7 +177,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 						'manual_override',
 						AUTO_CHECK_OUT_REASON,
 						// The shift's end, not now: the volunteer did not work a day past it.
-						assignment.duty_window.end_ts
+						autoCheckOutAt(assignment)
 					)
 				);
 			} catch {

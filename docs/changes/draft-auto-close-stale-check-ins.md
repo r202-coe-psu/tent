@@ -3,7 +3,7 @@ id: draft
 title: ปิดกะอัตโนมัติเมื่อเช็คอินค้างเกิน 1 วันหลังจบกะ (`checked_in` → `completed`)
 status: proposed
 date: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-05
 requested_by: "@mhapong (#1604, PR #1520)"
 decided_by: <รอ @fishcanwalk>
 layer: volatile
@@ -23,7 +23,7 @@ affects:
 > **สรุป (TL;DR):**
 >
 > - อาสาสมัครที่เช็คอินแล้วแต่ไม่มีใครเช็คเอาต์ และกะจบไปแล้ว **ตั้งแต่ 24 ชั่วโมง** ขึ้นไป ระบบเขียน `status: completed` ลง CouchDB
-> - เวลาเช็คเอาต์ที่บันทึก = เวลาจบกะ (`duty_window.end_ts`) ไม่ใช่เวลาที่ระบบปิด
+> - เวลาเช็คเอาต์ที่บันทึก = เวลาจบกะ (`duty_window.end_ts`) ไม่ใช่เวลาที่ระบบปิด (ถ้า `check_in_at` ช้ากว่าเวลาจบกะ ใช้ `check_in_at` แทน)
 > - ไม่เปลี่ยนฟิลด์ ไม่ bump `schema_v` · ไม่แตะคนที่ไม่ได้เช็คอิน (ยังเป็น "รอยืนยันการเข้างาน" ตาม CR-207)
 
 ## Why
@@ -39,7 +39,7 @@ affects:
 - FR-1 — แถว `shift_assignment` ที่ `status = checked_in`, `shift ≠ flex` และ `now ≥ duty_window.end_ts + 24h` ถือว่า "เช็คอินค้าง"
 - FR-2 — แถวที่เช็คอินค้างถูกเช็คเอาต์ด้วยค่า:
   - `status: completed`
-  - `check_out_at: duty_window.end_ts`
+  - `check_out_at: duty_window.end_ts` หรือ `check_in_at` ถ้าช้ากว่า (ชั่วโมงทำงานไม่ติดลบ)
   - `check_out_method: manual_override`
   - `check_out_reason: "ปิดกะอัตโนมัติ: ไม่ได้เช็คเอาต์ภายใน 1 วันหลังจบกะ"`
   - `check_out_by: "system:auto-close"`
@@ -68,3 +68,4 @@ N/A — ไม่เปลี่ยนรูปเอกสาร แถวท�
 ## Decision log
 
 - 2026-11-29 — proposed (@mhapong): ใช้กับคนที่เช็คอินแล้วเท่านั้น · เขียนลง DB · track เป็น CR draft ใน PR #1520
+- 2026-12-05 — แก้ตาม review #1520: `check_out_at` ใช้ `check_in_at` แทนเวลาจบกะเมื่อเช็คอินช้ากว่า

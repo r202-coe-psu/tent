@@ -12,8 +12,8 @@
 	 *
 	 * Everything is read from CouchDB with `_find` scoped to this job (#1520), not by loading every
 	 * application and assignment of the shelter. The tiles come from slim field projections
-	 * (`applicantSummary`); each list below is one DB page — status and shift go into the selector,
-	 * `bookmark` pages it — and the name search and attendance filters narrow the rows on screen.
+	 * (`applicantSummary`); every filter runs over those rows, each list is paged from them, and only
+	 * the documents of the page on screen are read in full by id.
 	 */
 	import Users from '@lucide/svelte/icons/users';
 	import Hourglass from '@lucide/svelte/icons/hourglass';
@@ -26,7 +26,7 @@
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import ApplicantsToolbar from './applicants-toolbar.svelte';
 	import FilterChips from './filter-chips.svelte';
-	import BookmarkPager from './bookmark-pager.svelte';
+	import ListPager from './list-pager.svelte';
 	import JobApplicantRow from './job-applicant-row.svelte';
 	import JobApplicantReviewDialog from './job-applicant-review-dialog.svelte';
 	import StaffAssignmentRow from './staff-assignment-row.svelte';
@@ -152,20 +152,14 @@
 	// is kept per list and per filter choice, so changing a filter starts again at page 1.
 	const PENDING_PEOPLE_PER_PAGE = 6;
 	const PAGE_SIZE = 10;
-	let pagers = $state<Record<string, { marks: (string | null)[]; index: number }>>({});
+	// The index asked for; each list clamps it to its last page, so a list that shrinks (the last
+	// one on a page was approved) shows its new last page instead of an empty one.
+	let pageIndexes = $state<Record<string, number>>({});
 	const pagerKey = (section: Section) =>
 		`${section}|${shiftChoice}|${attendanceApplies ? attendanceFilter : 'all'}|${search.trim()}`;
-	const pagerOf = (section: Section) => pagers[pagerKey(section)] ?? { marks: [null], index: 0 };
-	function goNext(section: Section, bookmark: string | null) {
-		const pager = pagerOf(section);
-		pagers[pagerKey(section)] = {
-			marks: [...pager.marks.slice(0, pager.index + 1), bookmark],
-			index: pager.index + 1
-		};
-	}
-	function goPrev(section: Section) {
-		const pager = pagerOf(section);
-		pagers[pagerKey(section)] = { ...pager, index: Math.max(0, pager.index - 1) };
+	const requestedPage = (section: Section) => pageIndexes[pagerKey(section)] ?? 0;
+	function goToPage(section: Section, index: number) {
+		pageIndexes[pagerKey(section)] = Math.max(0, index);
 	}
 
 	// Every filter runs over the whole job (#1520) on the summary's slim rows, then each list is
@@ -211,24 +205,21 @@
 
 	// Pending: 6 people a page with all of their pending shifts.
 	const pendingPage = $derived(
-		pendingPersonPage(filtered.pending, pagerOf('pending').index, PENDING_PEOPLE_PER_PAGE)
+		pendingPersonPage(filtered.pending, requestedPage('pending'), PENDING_PEOPLE_PER_PAGE)
 	);
 	const pendingIds = $derived(activeList === 'pending' ? pendingPage.ids : []);
 	const pendingQuery = useApplicationsByIds(() => pendingIds);
 
 	// The decided tab on screen: its page of items, split into the two document types to read.
-	const decidedPage = $derived.by(() => {
-		const items =
-			activeList === 'on_shift' ? onShiftItems : activeList === 'cancelled' ? cancelledItems : [];
-		const index = pagerOf(activeList).index;
-		return items.slice(index * PAGE_SIZE, (index + 1) * PAGE_SIZE);
-	});
-	const decidedTotal = $derived(
-		activeList === 'on_shift'
-			? onShiftItems.length
-			: activeList === 'cancelled'
-				? cancelledItems.length
-				: 0
+	const decidedItems = $derived(
+		activeList === 'on_shift' ? onShiftItems : activeList === 'cancelled' ? cancelledItems : []
+	);
+	const decidedTotal = $derived(decidedItems.length);
+	const decidedIndex = $derived(
+		Math.max(0, Math.min(requestedPage(activeList), Math.ceil(decidedTotal / PAGE_SIZE) - 1))
+	);
+	const decidedPage = $derived(
+		decidedItems.slice(decidedIndex * PAGE_SIZE, (decidedIndex + 1) * PAGE_SIZE)
 	);
 	const reviewedIds = $derived(
 		decidedPage.filter((i) => i.kind === 'application').map((i) => i.id)
@@ -545,12 +536,12 @@
 							{filtersActive ? 'ไม่มีผู้รอพิจารณาตามตัวกรอง' : 'ไม่มีผู้รอพิจารณา'}
 						</p>
 					{/if}
-					<BookmarkPager
-						page={pagerOf('pending').index + 1}
-						hasNext={(pagerOf('pending').index + 1) * PENDING_PEOPLE_PER_PAGE < pendingPage.people}
+					<ListPager
+						page={pendingPage.pageIndex + 1}
+						hasNext={(pendingPage.pageIndex + 1) * PENDING_PEOPLE_PER_PAGE < pendingPage.people}
 						pending={pendingQuery.isFetching}
-						onprev={() => goPrev('pending')}
-						onnext={() => goNext('pending', null)}
+						onprev={() => goToPage('pending', pendingPage.pageIndex - 1)}
+						onnext={() => goToPage('pending', pendingPage.pageIndex + 1)}
 					/>
 				</section>
 			{:else}
@@ -648,12 +639,12 @@
 							{filtersActive ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ'}
 						</p>
 					{/if}
-					<BookmarkPager
-						page={pagerOf(activeList).index + 1}
-						hasNext={(pagerOf(activeList).index + 1) * PAGE_SIZE < decidedTotal}
+					<ListPager
+						page={decidedIndex + 1}
+						hasNext={(decidedIndex + 1) * PAGE_SIZE < decidedTotal}
 						pending={reviewedQuery.isFetching || staffQuery.isFetching}
-						onprev={() => goPrev(activeList)}
-						onnext={() => goNext(activeList, null)}
+						onprev={() => goToPage(activeList, decidedIndex - 1)}
+						onnext={() => goToPage(activeList, decidedIndex + 1)}
 					/>
 				</section>
 			{/if}
