@@ -17,6 +17,7 @@
  * and carry no colour of their own (see {@link portalDepartmentCssVars}).
  */
 import type { Pathname } from '$app/types';
+import { assessableRoles } from '$lib/features/daily-sop';
 import { domainVar, type DomainId } from '$lib/tokens';
 import {
 	hasCapabilityInShelter,
@@ -528,8 +529,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				icon: 'clipboard-list',
 				href: '/back-office/dailysop',
 				scope: 'shelter',
-				roles: [],
-				everyone: true
+				roles: []
 			}
 		]
 	}
@@ -593,6 +593,8 @@ export function isPortalItemVisible(
 	selectedShelterCode: string | null | undefined
 ): boolean {
 	if (roles.length === 0) return false;
+	if (item.id === 'daily-sop')
+		return Boolean(selectedShelterCode && assessableRoles(roles, selectedShelterCode).length);
 	if (item.everyone) return true;
 	if (isSystemAdmin(roles)) return true;
 	if (item.scope === 'system') return false;

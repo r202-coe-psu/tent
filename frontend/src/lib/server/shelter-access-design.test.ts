@@ -149,10 +149,15 @@ const dailyResults = SOP_RATIO_KEYS.map((key, ordinal) => ({
 	as_of: asOf
 }));
 
-function makeRoleAssessment(roleCode: DailySopRoleCode, date: string, user: string): Doc {
+function makeRoleAssessment(
+	roleCode: DailySopRoleCode,
+	date: string,
+	user: string,
+	version: 'daily-sop-role-v1' | 'daily-sop-role-v2' = 'daily-sop-role-v2'
+): Doc {
 	const role = DAILY_SOP_ROLES.find((item) => item.code === roleCode)!;
 	const timestamp = `${date}T10:00:00.000Z`;
-	const controls = questionsForRole(roleCode).map((question) => {
+	const controls = questionsForRole(roleCode, version).map((question) => {
 		const metric = metricForQuestion(question.id, validRatios);
 		return {
 			id: question.id,
@@ -183,8 +188,11 @@ function makeRoleAssessment(roleCode: DailySopRoleCode, date: string, user: stri
 		assessment_date: date,
 		role_code: roleCode,
 		role_key: role.key,
-		role_label: role.label,
-		question_set_version: 'daily-sop-role-v1',
+		role_label:
+			version === 'daily-sop-role-v1' && roleCode === 'SC'
+				? 'คลัง พัสดุ และการแจกจ่าย'
+				: role.label,
+		question_set_version: version,
 		assessed_at: timestamp,
 		assessor_name: user,
 		status: 'Completed',
@@ -197,6 +205,12 @@ function makeRoleAssessment(roleCode: DailySopRoleCode, date: string, user: stri
 		updated_at: timestamp,
 		created_by: user
 	};
+}
+
+function withoutVersion(doc: Doc): Doc {
+	const copy = { ...doc };
+	delete copy.question_set_version;
+	return copy;
 }
 
 function controlsOf(doc: Doc): Doc[] {
@@ -683,6 +697,60 @@ describe('buildValidateDocUpdate', () => {
 				}
 			}
 		}
+	});
+
+	it('accepts both historic SC question texts without permitting snapshot changes', () => {
+		const validate = compile();
+		const original = makeRoleAssessment('SC', '2026-09-25', 'admin', 'daily-sop-role-v1');
+		const alternate = structuredClone(original);
+		const control = controlsOf(alternate).find((item) => item.id === 'D-SC-09')!;
+		control.question = (control.question as string).replace('ครอบครัว', 'ครัวเรือน');
+		const admin = { name: 'admin', roles: ['_admin'] };
+		expect(() => validate(original, null, admin)).not.toThrow();
+		expect(() => validate(alternate, null, admin)).not.toThrow();
+		expectForbidden(() => validate(alternate, original, admin), /snapshots cannot change/);
+	});
+
+	it('CR-268: DST ownership, question-set versions and labels in the VDU', () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-09-25T05:00:00.000Z'));
+		const validate = compile();
+		const date = '2026-09-25';
+		const dstUser = { name: 'dst', roles: ['SH001:distribution_staff'] };
+		const scUser = { name: 'sc', roles: ['SH001:supply_coordinator'] };
+		const dst = makeRoleAssessment('DST', date, 'dst');
+		expect(controlsOf(dst).map((c) => c.id)).toEqual(['D-DST-01', 'D-DST-02', 'D-DST-03']);
+		expect(() => validate(dst, null, dstUser)).not.toThrow();
+		expect(() =>
+			validate(dst, null, { name: 'dst', roles: ['shelter:SH001', 'distribution_staff'] })
+		).not.toThrow();
+		expect(() => validate(makeRoleAssessment('DST', date, 'sm'), null, MANAGER)).not.toThrow();
+		expectForbidden(() => validate({ ...dst, created_by: 'sc' }, null, scUser), /role owner/);
+		expectForbidden(() => validate(dst, null, KITCHEN), /role owner/);
+		const sc = makeRoleAssessment('SC', date, 'dst');
+		expect(controlsOf(sc)).toHaveLength(7);
+		expectForbidden(() => validate(sc, null, dstUser), /role owner/);
+		// v1 has no DST; v2 must not carry the v1 SC set or label; omitted version means v1
+		expectForbidden(
+			() => validate({ ...dst, question_set_version: 'daily-sop-role-v1' }, null, dstUser),
+			/./
+		);
+		const unversionedDst = withoutVersion(dst);
+		expectForbidden(() => validate(unversionedDst, null, dstUser), /./);
+		const v1Sc = makeRoleAssessment('SC', date, 'sc', 'daily-sop-role-v1');
+		expect(controlsOf(v1Sc)).toHaveLength(10);
+		expect(() => validate(v1Sc, null, scUser)).not.toThrow();
+		const unversionedV1Sc = withoutVersion(v1Sc);
+		expect(() => validate(unversionedV1Sc, null, scUser)).not.toThrow();
+		const unversionedSc7 = withoutVersion(makeRoleAssessment('SC', date, 'sc'));
+		expectForbidden(() => validate(unversionedSc7, null, scUser), /./);
+		expectForbidden(
+			() => validate({ ...v1Sc, question_set_version: 'daily-sop-role-v2' }, null, scUser),
+			/./
+		);
+		const v2Sc = makeRoleAssessment('SC', date, 'sc');
+		expectForbidden(() => validate({ ...v2Sc, role_label: v1Sc.role_label }, null, scUser), /./);
+		expectForbidden(() => validate({ ...v1Sc, role_label: v2Sc.role_label }, null, scUser), /./);
 	});
 
 	it('validates Daily SOP assessments against the complete CR role and snapshot contract', () => {
