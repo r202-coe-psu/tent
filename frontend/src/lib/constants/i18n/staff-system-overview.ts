@@ -75,7 +75,7 @@ const th = {
 		present: 'อยู่ในศูนย์',
 		forecast: 'คาดการณ์',
 		pre_registered: 'ลงทะเบียนล่วงหน้า',
-		checked_out: 'ออกแล้ว'
+		checked_out: 'ออกจากศูนย์แล้ว'
 	} as Record<string, string>,
 	source: {
 		unassigned: 'ยังไม่ได้เลือกศูนย์',
