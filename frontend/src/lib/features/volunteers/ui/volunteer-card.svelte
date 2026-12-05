@@ -429,10 +429,14 @@
 			<AlertDialog.Title>ยืนยันการปิดใช้งานอาสาสมัคร?</AlertDialog.Title>
 			<AlertDialog.Description>
 				โปรไฟล์ <span class="font-semibold text-foreground">{fullName}</span>
-				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะเปลี่ยนสถานะเป็น
-				<code class="text-xs">inactive</code> และเก็บประวัติไว้ในระบบ อาสาสมัครจะไม่สามารถรับงานใหม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
+				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะถูกปิดใช้งาน
+				ประวัติยังเก็บไว้ในระบบ และรับงานใหม่ไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
 			</AlertDialog.Description>
 		</AlertDialog.Header>
+		<p class="text-sm font-medium text-amber-800" data-testid="close-withdraws-upcoming">
+			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที
+			เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
+		</p>
 		{#if closeNotice.revokesGrants}
 			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">
 				ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ

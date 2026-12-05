@@ -741,7 +741,6 @@ export const useUpdateVolunteer = (queryClient: QueryClient) =>
 		}
 	}));
 
-/** Soft-deactivates a volunteer profile and refreshes roster-derived metrics. */
 /**
  * Closes a volunteer profile, then takes back every shift of theirs that has not started and
  * cancels their pending applications (#1520). Returns how many were withdrawn.
