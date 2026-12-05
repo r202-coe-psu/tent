@@ -901,7 +901,7 @@ test.describe('Booking a mission from the board (CR-092 FR-VOL-02)', () => {
 		await expect(page.getByRole('heading', { name: 'งานนับยอด' })).toBeVisible();
 		// One job came back, yet the pills carry the whole board's figures.
 		await expect(page.getByRole('button', { name: /ใกล้เต็ม.*\(6\)/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /ทักษะวิชาชีพ\/ควบคุม.*\(9\)/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /ต้องมีใบรับรองทักษะ.*\(9\)/ })).toBeVisible();
 	});
 
 	test('picking another page takes the reader to its first job', async ({ page }) => {
