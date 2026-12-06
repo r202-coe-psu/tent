@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -87,6 +88,7 @@
 	const units = $derived(unitsQuery.data ?? []);
 
 	let view = $state<'items' | 'categories'>('items');
+	let categoriesPanel = $state<ReturnType<typeof MasterCategories>>();
 
 	// —— filters (local state: the supply page owns the query string) ——
 	let q = $state('');
@@ -356,7 +358,16 @@
 				<Tabs.Trigger value="categories" class={VIEW_TAB}>หมวดสินค้า</Tabs.Trigger>
 			</Tabs.List>
 		</Tabs.Root>
-		{#if canWrite && view === 'items'}
+		{#if canWrite && view === 'categories'}
+			<Button
+				type="button"
+				class="min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930]"
+				onclick={() => categoriesPanel?.openCreate()}
+			>
+				<Plus class="h-4 w-4" aria-hidden="true" />
+				เพิ่มหมวด
+			</Button>
+		{:else if canWrite && view === 'items'}
 			<Button
 				type="button"
 				class="hidden min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930] md:inline-flex"
@@ -370,6 +381,7 @@
 
 	{#if view === 'categories'}
 		<MasterCategories
+			bind:this={categoriesPanel}
 			{categories}
 			{items}
 			isLoading={categoriesQuery.isLoading}
@@ -380,9 +392,7 @@
 			{canWrite}
 		/>
 	{:else}
-		<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
-		     reader, or the browser clamps the scroll and the filters jump out of view. -->
-		<div class="flex min-h-dvh flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+		<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 			<MasterFilterBar
 				bind:q
 				bind:showDeactivated
@@ -442,13 +452,15 @@
 						<span>ซ่อน {hiddenCount} รายการที่ปิดใช้งาน</span>
 					{/if}
 					{#if filtersActive}
-						<button
+						<Button
 							type="button"
+							variant="outline"
 							onclick={clearFilters}
-							class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+							class="h-9 px-2.5 text-xs font-medium"
 						>
+							<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 							ล้างตัวกรอง
-						</button>
+						</Button>
 					{/if}
 				</p>
 

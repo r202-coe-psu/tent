@@ -183,9 +183,7 @@
 				{/if}
 			</div>
 
-			<div
-				class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-			>
+			<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 				<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
 					<div class="relative w-full">
 						<Search

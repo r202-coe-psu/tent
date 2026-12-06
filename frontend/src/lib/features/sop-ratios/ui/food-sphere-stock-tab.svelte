@@ -47,7 +47,7 @@
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import Info from '@lucide/svelte/icons/info';
 	import Boxes from '@lucide/svelte/icons/boxes';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import Settings2 from '@lucide/svelte/icons/settings-2';
 
@@ -482,13 +482,11 @@
 		</section>
 	{/if}
 
-	<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
-	     reader, or the browser clamps the scroll and the filters jump out of view. -->
-	<div class="flex min-h-dvh flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+	<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		{#if !tableData.error}
 			<!-- Filters -->
-			<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
-				<div class="relative w-full">
+			<div class="flex flex-wrap items-end gap-3 border-b border-slate-200/80 p-3 md:p-4">
+				<div class="relative min-w-[240px] flex-1 basis-full lg:basis-0">
 					<Search
 						class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
 						aria-hidden="true"
@@ -511,59 +509,56 @@
 					{/if}
 				</div>
 
-				<div class="flex flex-wrap items-end gap-3">
-					<div class="flex min-w-[160px] flex-1 flex-col gap-1.5 md:flex-none">
-						<label for="stock-category-filter" class="text-xs font-semibold text-slate-600">
-							หมวด
-						</label>
-						<select
-							id="stock-category-filter"
-							bind:value={categoryFilter}
-							aria-label="กรองหมวดหมู่"
-							class="h-10 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm shadow-2xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none md:w-56"
-						>
-							<option value="ALL_GROUPS">ทั้งหมด ({tableData.groups.length} กลุ่ม)</option>
-							{#each tableData.groups as g (g.id)}
-								<option value={g.id}>{g.name} ({g.items.length})</option>
-							{/each}
-						</select>
-					</div>
-
-					<div class="flex min-w-[160px] flex-1 flex-col gap-1.5 md:flex-none">
-						<label for="stock-risk-filter" class="text-xs font-semibold text-slate-600">
-							สถานะ
-						</label>
-						<select
-							id="stock-risk-filter"
-							bind:value={riskFilter}
-							aria-label="กรองสถานะ"
-							class="h-10 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm shadow-2xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none md:w-56"
-						>
-							<option value="ALL">ทั้งหมด ({tableData.summary.totalItems})</option>
-							<option value="CRITICAL">เสี่ยงขาดของ ({tableData.summary.criticalCount})</option>
-							<option value="WARNING_REORDER"
-								>ควรจัดหาเพิ่ม ({tableData.summary.warningCount})</option
-							>
-							<option value="ADEQUATE">เพียงพอ ({tableData.summary.adequateCount})</option>
-							<option value="OVERSTOCK">ของเกินจำเป็น ({tableData.summary.overstockCount})</option>
-							<option value="UNCONFIGURED">
-								ยังไม่ตั้งนโยบาย ({tableData.summary.unconfiguredCount})
-							</option>
-						</select>
-					</div>
-
-					{#if searchQuery || categoryFilter !== 'ALL_GROUPS' || riskFilter !== 'ALL'}
-						<Button
-							type="button"
-							variant="outline"
-							onclick={clearFilters}
-							class="h-10 gap-1.5 px-2.5 text-xs font-medium"
-						>
-							<RefreshCw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
-							ล้างตัวกรอง
-						</Button>
-					{/if}
+				<div class="flex min-w-[160px] flex-1 flex-col gap-1.5 md:flex-none">
+					<label for="stock-category-filter" class="text-xs font-semibold text-slate-600">
+						หมวด
+					</label>
+					<select
+						id="stock-category-filter"
+						bind:value={categoryFilter}
+						aria-label="กรองหมวดหมู่"
+						class="h-10 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm shadow-2xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none md:w-56"
+					>
+						<option value="ALL_GROUPS">ทั้งหมด ({tableData.groups.length} กลุ่ม)</option>
+						{#each tableData.groups as g (g.id)}
+							<option value={g.id}>{g.name} ({g.items.length})</option>
+						{/each}
+					</select>
 				</div>
+
+				<div class="flex min-w-[160px] flex-1 flex-col gap-1.5 md:flex-none">
+					<label for="stock-risk-filter" class="text-xs font-semibold text-slate-600">
+						สถานะ
+					</label>
+					<select
+						id="stock-risk-filter"
+						bind:value={riskFilter}
+						aria-label="กรองสถานะ"
+						class="h-10 w-full min-w-0 rounded-lg border border-input bg-white px-3 text-sm shadow-2xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none md:w-56"
+					>
+						<option value="ALL">ทั้งหมด ({tableData.summary.totalItems})</option>
+						<option value="CRITICAL">เสี่ยงขาดของ ({tableData.summary.criticalCount})</option>
+						<option value="WARNING_REORDER">ควรจัดหาเพิ่ม ({tableData.summary.warningCount})</option
+						>
+						<option value="ADEQUATE">เพียงพอ ({tableData.summary.adequateCount})</option>
+						<option value="OVERSTOCK">ของเกินจำเป็น ({tableData.summary.overstockCount})</option>
+						<option value="UNCONFIGURED">
+							ยังไม่ตั้งนโยบาย ({tableData.summary.unconfiguredCount})
+						</option>
+					</select>
+				</div>
+
+				{#if searchQuery || categoryFilter !== 'ALL_GROUPS' || riskFilter !== 'ALL'}
+					<Button
+						type="button"
+						variant="outline"
+						onclick={clearFilters}
+						class="h-10 gap-1.5 px-2.5 text-xs font-medium"
+					>
+						<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+						ล้างตัวกรอง
+					</Button>
+				{/if}
 			</div>
 
 			<p

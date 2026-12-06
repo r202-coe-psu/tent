@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -576,9 +577,7 @@
 		onselect={(status) => updateUrl({ status })}
 	/>
 
-	<!-- At least a screen tall: a filter that leaves few rows must not shrink the page under the
-	     reader, or the browser clamps the scroll and the filters jump out of view. -->
-	<div class="flex min-h-dvh flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+	<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		<StockFilters
 			q={urlState.q}
 			cat={urlState.cat}
@@ -650,13 +649,15 @@
 					<span>ซ่อน {hiddenCount} รายการในแคตตาล็อกที่ศูนย์นี้ไม่เคยรับเข้า</span>
 				{/if}
 				{#if filtersActive}
-					<button
+					<Button
 						type="button"
+						variant="outline"
 						onclick={clearFilters}
-						class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+						class="h-9 px-2.5 text-xs font-medium"
 					>
+						<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 						ล้างตัวกรอง
-					</button>
+					</Button>
 				{/if}
 			</p>
 
@@ -670,7 +671,7 @@
 							class="min-h-11 rounded-lg border-slate-300 text-sm font-semibold"
 							onclick={() => updateUrl({ all: true })}
 						>
-							ดูทั้งแคตตาล็อก
+							แสดงสินค้าที่ไม่เคยรับเข้า
 						</Button>
 					{:else}
 						<p class="text-sm font-medium text-slate-500">ไม่พบรายการที่ตรงเงื่อนไข</p>

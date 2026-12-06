@@ -79,8 +79,8 @@
 	const LABEL_CLASS = 'text-xs font-semibold text-slate-600';
 </script>
 
-<div class="flex flex-col gap-3 border-b border-slate-200/80 p-3 md:p-4">
-	<div class="relative w-full">
+<div class="flex flex-wrap items-end gap-3 border-b border-slate-200/80 p-3 md:p-4">
+	<div class="relative min-w-[240px] flex-1 basis-full lg:basis-0">
 		<Search
 			class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
 			aria-hidden="true"
@@ -97,99 +97,97 @@
 		/>
 	</div>
 
-	<div class="flex flex-wrap items-end gap-3">
-		<div class="flex flex-col gap-1.5">
-			<label for="ledger-range-filter" class={LABEL_CLASS}>ช่วงเวลา</label>
-			<Select.Root
-				type="single"
-				value={filter.range}
-				onValueChange={(v) => v && onchange({ range: v as LedgerRangePreset })}
-			>
-				<Select.Trigger
-					id="ledger-range-filter"
-					class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-52"
-					aria-label="ช่วงเวลา"
-				>
-					<span class="truncate">{LEDGER_RANGE_LABELS[filter.range]}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each RANGES as range (range)}
-						<Select.Item value={range} label={LEDGER_RANGE_LABELS[range]}>
-							{LEDGER_RANGE_LABELS[range]}
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-
-		<div class="flex flex-col gap-1.5">
-			<label for="ledger-type-filter" class={LABEL_CLASS}>ประเภท</label>
-			<Select.Root
-				type="single"
-				value={filter.type}
-				onValueChange={(v) => v && onchange({ type: v as LedgerTypeFilter, reason: 'all' })}
-			>
-				<Select.Trigger
-					id="ledger-type-filter"
-					class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-48"
-					aria-label="ประเภทรายการ"
-				>
-					<span class="truncate">{typeLabel}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each TYPES as type (type.value)}
-						<Select.Item value={type.value} label={type.label}>{type.label}</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-
-		{#if filter.type === 'adjust'}
-			<div class="flex flex-col gap-1.5">
-				<label for="ledger-reason-filter" class={LABEL_CLASS}>เหตุผล</label>
-				<Select.Root
-					type="single"
-					value={filter.reason}
-					onValueChange={(v) => v && onchange({ reason: v as LedgerReasonFilter })}
-				>
-					<Select.Trigger
-						id="ledger-reason-filter"
-						class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-48"
-						aria-label="เหตุผลการปรับยอด"
-					>
-						<span class="truncate">{reasonLabel}</span>
-					</Select.Trigger>
-					<Select.Content>
-						{#each REASONS as reason (reason.value)}
-							<Select.Item value={reason.value} label={reason.label}>{reason.label}</Select.Item>
-						{/each}
-					</Select.Content>
-				</Select.Root>
-			</div>
-		{/if}
-
-		{#if filter.range === 'custom'}
-			<div class="flex flex-col gap-1.5">
-				<label for="ledger-date-range" class={LABEL_CLASS}>ช่วงวันที่</label>
-				<DateRangePicker
-					id="ledger-date-range"
-					ariaLabel="ช่วงวันที่"
-					from={filter.from}
-					to={filter.to}
-					class={DATE_CLASS}
-					onRangeChange={(next) => onchange({ from: next.from, to: next.to })}
-				/>
-			</div>
-		{/if}
-
-		<Button
-			type="button"
-			variant="outline"
-			onclick={onexport}
-			class="ml-auto h-10 gap-2 rounded-lg border-input bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-2xs"
+	<div class="flex flex-col gap-1.5">
+		<label for="ledger-range-filter" class={LABEL_CLASS}>ช่วงเวลา</label>
+		<Select.Root
+			type="single"
+			value={filter.range}
+			onValueChange={(v) => v && onchange({ range: v as LedgerRangePreset })}
 		>
-			<Download class="h-4 w-4" aria-hidden="true" />
-			ส่งออก CSV
-		</Button>
+			<Select.Trigger
+				id="ledger-range-filter"
+				class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-52"
+				aria-label="ช่วงเวลา"
+			>
+				<span class="truncate">{LEDGER_RANGE_LABELS[filter.range]}</span>
+			</Select.Trigger>
+			<Select.Content>
+				{#each RANGES as range (range)}
+					<Select.Item value={range} label={LEDGER_RANGE_LABELS[range]}>
+						{LEDGER_RANGE_LABELS[range]}
+					</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
 	</div>
+
+	<div class="flex flex-col gap-1.5">
+		<label for="ledger-type-filter" class={LABEL_CLASS}>ประเภท</label>
+		<Select.Root
+			type="single"
+			value={filter.type}
+			onValueChange={(v) => v && onchange({ type: v as LedgerTypeFilter, reason: 'all' })}
+		>
+			<Select.Trigger
+				id="ledger-type-filter"
+				class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-48"
+				aria-label="ประเภทรายการ"
+			>
+				<span class="truncate">{typeLabel}</span>
+			</Select.Trigger>
+			<Select.Content>
+				{#each TYPES as type (type.value)}
+					<Select.Item value={type.value} label={type.label}>{type.label}</Select.Item>
+				{/each}
+			</Select.Content>
+		</Select.Root>
+	</div>
+
+	{#if filter.type === 'adjust'}
+		<div class="flex flex-col gap-1.5">
+			<label for="ledger-reason-filter" class={LABEL_CLASS}>เหตุผล</label>
+			<Select.Root
+				type="single"
+				value={filter.reason}
+				onValueChange={(v) => v && onchange({ reason: v as LedgerReasonFilter })}
+			>
+				<Select.Trigger
+					id="ledger-reason-filter"
+					class="h-10 w-full rounded-lg border-input bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10 sm:w-48"
+					aria-label="เหตุผลการปรับยอด"
+				>
+					<span class="truncate">{reasonLabel}</span>
+				</Select.Trigger>
+				<Select.Content>
+					{#each REASONS as reason (reason.value)}
+						<Select.Item value={reason.value} label={reason.label}>{reason.label}</Select.Item>
+					{/each}
+				</Select.Content>
+			</Select.Root>
+		</div>
+	{/if}
+
+	{#if filter.range === 'custom'}
+		<div class="flex flex-col gap-1.5">
+			<label for="ledger-date-range" class={LABEL_CLASS}>ช่วงวันที่</label>
+			<DateRangePicker
+				id="ledger-date-range"
+				ariaLabel="ช่วงวันที่"
+				from={filter.from}
+				to={filter.to}
+				class={DATE_CLASS}
+				onRangeChange={(next) => onchange({ from: next.from, to: next.to })}
+			/>
+		</div>
+	{/if}
+
+	<Button
+		type="button"
+		variant="outline"
+		onclick={onexport}
+		class="ml-auto h-10 gap-2 rounded-lg border-input bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-2xs"
+	>
+		<Download class="h-4 w-4" aria-hidden="true" />
+		ส่งออก CSV
+	</Button>
 </div>

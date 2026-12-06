@@ -101,22 +101,22 @@
 </script>
 
 <div class="flex flex-col gap-3 border-b border-slate-200/80 p-3 md:p-4">
-	<div class="relative w-full">
-		<Search
-			class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
-			aria-hidden="true"
-		/>
-		<Input
-			type="search"
-			value={text}
-			oninput={(e) => onSearchInput(e.currentTarget.value)}
-			placeholder="ค้นหาชื่อ / SKU / สแกนบาร์โค้ด"
-			aria-label="ค้นหาชื่อ, SKU หรือบาร์โค้ด"
-			class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
-		/>
-	</div>
-
 	<div class="flex flex-wrap items-end gap-3">
+		<div class="relative min-w-[240px] flex-1 basis-full lg:basis-0">
+			<Search
+				class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
+				aria-hidden="true"
+			/>
+			<Input
+				type="search"
+				value={text}
+				oninput={(e) => onSearchInput(e.currentTarget.value)}
+				placeholder="ค้นหาชื่อ / SKU / สแกนบาร์โค้ด"
+				aria-label="ค้นหาชื่อ, SKU หรือบาร์โค้ด"
+				class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
+			/>
+		</div>
+
 		<div class={FIELD_CLASS}>
 			<label for="stock-category-filter" class={LABEL_CLASS}>หมวด</label>
 			<Select.Root type="single" value={cat} onValueChange={(v) => v && onchange({ cat: v })}>
@@ -183,7 +183,7 @@
 				for="stock-all-catalog"
 				class="cursor-pointer text-sm whitespace-nowrap text-slate-700"
 			>
-				ทั้งแคตตาล็อก
+				แสดงสินค้าที่ไม่เคยรับเข้า
 			</Label>
 		</div>
 
@@ -197,7 +197,7 @@
 				for="stock-self-purchased"
 				class="cursor-pointer text-sm whitespace-nowrap text-slate-700"
 			>
-				ซื้อเอง
+				เฉพาะของที่ศูนย์ซื้อเอง
 			</Label>
 		</div>
 
@@ -221,7 +221,7 @@
 						? 'cursor-not-allowed text-slate-400'
 						: 'cursor-pointer text-slate-700'}"
 				>
-					รวมของที่กำลังมา
+					นับรวมของที่กำลังส่งมา
 				</Label>
 			</div>
 		</DisabledReason>
@@ -233,17 +233,17 @@
 				onCheckedChange={(v) => onchange({ status: v ? 'has_expiry' : 'all' })}
 			/>
 			<Label for="stock-has-expiry" class="cursor-pointer text-sm whitespace-nowrap text-slate-700">
-				มีวันหมดอายุ
+				เฉพาะของที่มีวันหมดอายุ
 			</Label>
 		</div>
-	</div>
 
-	{#if canShowOverall}
-		<div class="flex min-h-11 items-center gap-2.5 px-1">
-			<Checkbox id="show-overall" bind:checked={showOverall} />
-			<Label for="show-overall" class="cursor-pointer text-sm font-semibold text-slate-700">
-				แสดงยอดรวมทุกศูนย์
-			</Label>
-		</div>
-	{/if}
+		{#if canShowOverall}
+			<div class="flex min-h-11 items-center gap-2.5 px-1">
+				<Checkbox id="show-overall" bind:checked={showOverall} />
+				<Label for="show-overall" class="cursor-pointer text-sm font-semibold text-slate-700">
+					แสดงยอดรวมทุกศูนย์
+				</Label>
+			</div>
+		{/if}
+	</div>
 </div>
