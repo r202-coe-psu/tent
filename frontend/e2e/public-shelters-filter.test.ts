@@ -47,6 +47,11 @@ const FIXTURE = sheltersFixture();
 const GPS_URL_TIMEOUT_MS = 45_000;
 const { marker: MARKER, evacNear: EVAC_NEAR, hostHidden: HOST_HIDDEN, evacFar: EVAC_FAR } = FIXTURE;
 const USER_LOCATION = { latitude: 7.0086, longitude: 100.4968 };
+/**
+ * The GPS position as URL params. A visit without them asks for GPS, and a fix that lands while a
+ * filter click is still loading rebuilds the URL from the params before the click, undoing it.
+ */
+const AT_USER = `user_lat=${USER_LOCATION.latitude}&user_lng=${USER_LOCATION.longitude}`;
 
 let codes: string[] = [];
 
@@ -198,7 +203,7 @@ test.describe(
 		});
 
 		test('filters by shelter type radio', async ({ page }) => {
-			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10`);
+			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10&${AT_USER}`);
 			await expect(page.getByRole('heading', { name: MARKER })).toHaveCount(2);
 
 			// "Evacuation centres" (in this system) starts chosen, so the URL carries no group flag
@@ -228,7 +233,7 @@ test.describe(
 		});
 
 		test('never shows a host house, and has no option for one (#1419)', async ({ page }) => {
-			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10`);
+			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10&${AT_USER}`);
 			await expect(page.getByRole('heading', { name: EVAC_NEAR.name })).toBeVisible();
 			await expect(page.getByRole('heading', { name: EVAC_FAR.name })).toBeVisible();
 			await expect(page.getByRole('heading', { name: HOST_HIDDEN.name })).toHaveCount(0);
@@ -237,7 +242,9 @@ test.describe(
 			await expect(page.getByRole('radio', { name: 'บ้านพี่เลี้ยง' })).toHaveCount(0);
 
 			// A stale link from before the option was removed gives the same list, not an error.
-			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&hide_host_house=on&distance=10`);
+			await page.goto(
+				`/shelters?q=${encodeURIComponent(MARKER)}&hide_host_house=on&distance=10&${AT_USER}`
+			);
 			await expect(page.getByRole('heading', { name: EVAC_NEAR.name })).toBeVisible();
 			await expect(page.getByRole('heading', { name: HOST_HIDDEN.name })).toHaveCount(0);
 			await expect(page).not.toHaveURL(/hide_host_house=on&hide_host_house/);
@@ -246,7 +253,7 @@ test.describe(
 		test('cascades province → district → subdistrict and opens the detail page', async ({
 			page
 		}) => {
-			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10`);
+			await page.goto(`/shelters?q=${encodeURIComponent(MARKER)}&distance=10&${AT_USER}`);
 			await expect(page.getByRole('heading', { name: MARKER })).toHaveCount(2);
 
 			await page.getByRole('button', { name: 'ตัวกรองขั้นสูง' }).click();

@@ -17,6 +17,7 @@
  * and carry no colour of their own (see {@link portalDepartmentCssVars}).
  */
 import type { Pathname } from '$app/types';
+import { assessableRoles } from '$lib/features/daily-sop';
 import { domainVar, type DomainId } from '$lib/tokens';
 import {
 	hasCapabilityInShelter,
@@ -31,7 +32,6 @@ export type PortalDepartmentId =
 	| 'supply'
 	| 'volunteer'
 	| 'security'
-	| 'facility'
 	| 'management'
 	| 'pr'
 	| 'onedata'
@@ -156,7 +156,6 @@ const SC = 'supply_coordinator';
 const WH = 'warehouse_staff';
 const VC = 'volunteer_coordinator';
 const SO = 'security_officer';
-const FAC = 'facility_staff';
 const DST = 'distribution_staff';
 const DON = 'donation_staff';
 const KIO = 'kiosk_staff';
@@ -367,25 +366,6 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 		]
 	},
 	{
-		id: 'facility',
-		label: 'ฝ่ายอาคารสถานที่',
-		desc: 'โซน เต็นท์ และสาธารณูปโภค',
-		domain: 'facility',
-		icon: 'building-2',
-		items: [
-			{
-				id: 'zone-settings',
-				label: 'ตั้งค่าโซน',
-				desc: 'กำหนดโซน ความจุ ประเภท เปิด/ปิด',
-				icon: 'tent',
-				// Owner decision: placeholder until the zone configuration screen ships.
-				href: null,
-				scope: 'shelter',
-				roles: [FAC]
-			}
-		]
-	},
-	{
 		id: 'management',
 		label: 'ฝ่ายบริหารศูนย์',
 		desc: 'ภาพรวม ผู้ใช้ และการตั้งค่าของศูนย์',
@@ -549,8 +529,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				icon: 'clipboard-list',
 				href: '/back-office/dailysop',
 				scope: 'shelter',
-				roles: [],
-				everyone: true
+				roles: []
 			}
 		]
 	}
@@ -614,6 +593,8 @@ export function isPortalItemVisible(
 	selectedShelterCode: string | null | undefined
 ): boolean {
 	if (roles.length === 0) return false;
+	if (item.id === 'daily-sop')
+		return Boolean(selectedShelterCode && assessableRoles(roles, selectedShelterCode).length);
 	if (item.everyone) return true;
 	if (isSystemAdmin(roles)) return true;
 	if (item.scope === 'system') return false;
