@@ -246,9 +246,9 @@
 
 		<!-- Filter Bar -->
 		<div class="border-b border-border/60 bg-card p-4">
-			<div class="space-y-3">
+			<div class="flex flex-col gap-3 md:flex-row md:items-end">
 				<!-- Search input -->
-				<div class="relative w-full">
+				<div class="relative w-full md:flex-1">
 					<Search class="absolute top-2.5 left-3 h-4 w-4 text-slate-400" aria-hidden="true" />
 					<Input
 						type="text"
@@ -260,7 +260,7 @@
 				</div>
 
 				<!-- Filter dropdowns -->
-				<div class="flex flex-wrap items-end gap-3">
+				<div class="flex shrink-0 flex-wrap items-end gap-3">
 					<div class="flex flex-col gap-1.5">
 						<Label
 							id="{statusId}-label"
@@ -464,32 +464,37 @@
 					<Table.Row
 						class="border-b border-border bg-muted/15 text-xs font-bold text-muted-foreground"
 					>
-						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
+						<Table.Head class="px-4 py-3 text-xs font-bold text-foreground/80"
 							>รายการพัสดุ / ประกาศพิเศษ</Table.Head
 						>
-						<Table.Head class="px-3 py-4 text-center text-xs font-bold text-foreground/80"
+						<Table.Head
+							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
 							>ยอดจองบริจาคแล้ว</Table.Head
 						>
-						<Table.Head class="px-3 py-4 text-center text-xs font-bold text-foreground/80"
+						<Table.Head
+							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
 							>ยอดในคลัง</Table.Head
 						>
-						<Table.Head class="px-3 py-4 text-center text-xs font-bold text-foreground/80"
+						<Table.Head
+							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
 							>ยอดจองเป้าหมาย</Table.Head
 						>
-						<Table.Head class="px-3 py-4 text-center text-xs font-bold text-foreground/80"
+						<Table.Head
+							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
 							>คงเหลือรับได้</Table.Head
 						>
-						<Table.Head class="min-w-[220px] px-6 py-4 text-xs font-bold text-foreground/80">
+						<Table.Head class="w-40 px-3 py-3 text-xs font-bold text-foreground/80">
 							<span
 								title="ความคืบหน้าคิดจาก (ยอดจอง + ยอดในคลัง) ÷ เป้าหมาย — เกณฑ์เดียวกับที่ระบบใช้ปิดรับอัตโนมัติ (T-22)"
 							>
 								ความคืบหน้า
 							</span>
 						</Table.Head>
-						<Table.Head class="px-6 py-4 text-center text-xs font-bold text-foreground/80"
-							>สถานะโปรโมตหน้า public</Table.Head
+						<Table.Head
+							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
+							>แสดงบนหน้า public</Table.Head
 						>
-						<Table.Head class="px-6 py-4 text-right text-xs font-bold text-foreground/80"
+						<Table.Head class="px-4 py-3 text-right text-xs font-bold text-foreground/80"
 							>การจัดการ</Table.Head
 						>
 					</Table.Row>
@@ -509,7 +514,7 @@
 									: ''}"
 							>
 								<!-- Item Title & Shelter -->
-								<Table.Cell class="min-w-[240px] px-6 py-4">
+								<Table.Cell class="min-w-[200px] px-4 py-3">
 									<div class="flex items-center gap-2 text-sm font-bold text-foreground">
 										{#if row.state === 'reached'}
 											<Badge
@@ -545,7 +550,9 @@
 								</Table.Cell>
 
 								<!-- Reserved Pledged -->
-								<Table.Cell class="px-3 py-4 text-center font-bold text-foreground">
+								<Table.Cell
+									class="px-2 py-3 text-center font-bold whitespace-nowrap text-foreground"
+								>
 									<Badge variant="secondary" class="px-2.5 text-xs">
 										{formatQty(row.reserved || '0')}
 										{formatUnit(row.unit, units, langState.current)}
@@ -553,7 +560,9 @@
 								</Table.Cell>
 
 								<!-- On-hand -->
-								<Table.Cell class="px-3 py-4 text-center font-bold text-foreground">
+								<Table.Cell
+									class="px-2 py-3 text-center font-bold whitespace-nowrap text-foreground"
+								>
 									<Badge variant="secondary" class="px-2.5 text-xs">
 										{formatQty(row.onHand || '0')}
 										{formatUnit(row.unit, units, langState.current)}
@@ -561,7 +570,9 @@
 								</Table.Cell>
 
 								<!-- Target -->
-								<Table.Cell class="px-3 py-4 text-center font-bold text-foreground">
+								<Table.Cell
+									class="px-2 py-3 text-center font-bold whitespace-nowrap text-foreground"
+								>
 									{formatQty(row.target || '0')}
 									<span class="ml-1 text-2xs font-medium text-muted-foreground"
 										>{formatUnit(row.unit, units, langState.current)}</span
@@ -569,7 +580,9 @@
 								</Table.Cell>
 
 								<!-- Remaining: what donors can still book -->
-								<Table.Cell class="px-3 py-4 text-center font-bold text-foreground">
+								<Table.Cell
+									class="px-2 py-3 text-center font-bold whitespace-nowrap text-foreground"
+								>
 									{formatQty(row.remaining || '0')}
 									<span class="ml-1 text-2xs font-medium text-muted-foreground"
 										>{formatUnit(row.unit, units, langState.current)}</span
@@ -577,7 +590,7 @@
 								</Table.Cell>
 
 								<!-- Progress -->
-								<Table.Cell class="min-w-[220px] px-6 py-4">
+								<Table.Cell class="w-40 px-3 py-3">
 									<div class="flex items-center gap-3">
 										<div class="relative h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
 											<div
@@ -597,9 +610,9 @@
 								</Table.Cell>
 
 								<!-- Show on home -->
-								<Table.Cell class="px-6 py-4 text-center">
+								<Table.Cell class="px-2 py-3 text-center">
 									<label
-										class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2.5 has-disabled:cursor-not-allowed"
+										class="inline-flex min-h-11 cursor-pointer flex-col items-center justify-center gap-1 has-disabled:cursor-not-allowed"
 										title={row.state === 'open'
 											? 'เปิด/ปิดการแสดงประกาศนี้บนหน้าเว็บสาธารณะ'
 											: 'ประกาศที่ปิดรับแล้วแสดงบนหน้าเว็บไม่ได้'}
@@ -627,8 +640,10 @@
 								</Table.Cell>
 
 								<!-- Actions -->
-								<Table.Cell class="px-6 py-4 text-right">
-									<div class="flex items-center justify-end gap-2">
+								<Table.Cell class="px-4 py-3 text-right">
+									<div
+										class="flex flex-col items-end gap-1.5 xl:flex-row xl:items-center xl:justify-end"
+									>
 										{#if onEdit && row.itemId}
 											<Button
 												variant="outline"
