@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import Users from '@lucide/svelte/icons/users';
 import {
+	navPathFor,
 	activeNavHref,
 	isBackofficeHome,
 	backofficeNavbarGroups,
@@ -158,7 +159,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
 	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', 'คลังสินค้า', 'พารามิเตอร์'];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
-	const kitchen = 'ครัวกลางและอาหาร';
+	const kitchen = 'ครัวและอาหาร';
 	const managerOnly = [
 		'การประเมินความพร้อมศูนย์',
 		'จัดการศูนย์พักพิง',
@@ -189,7 +190,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		...managerOnly
 	];
 	const withIncidents = (labels: string[]): string[] => {
-		const at = labels.indexOf('ครัวกลางและอาหาร') + 1;
+		const at = labels.indexOf('ครัวและอาหาร') + 1;
 		return [...labels.slice(0, at), incidentLog, auditLog, ...labels.slice(at)];
 	};
 	const scannerDevices = 'จัดการอุปกรณ์';
@@ -483,5 +484,21 @@ describe('isBackofficeHome (#1517)', () => {
 		expect(isBackofficeHome('/portals')).toBe(false);
 		expect(isBackofficeHome('/me')).toBe(false);
 		expect(isBackofficeHome('/back-office/kitchen')).toBe(false);
+	});
+});
+
+describe('navPathFor', () => {
+	it('maps kitchen ticket drill-downs onto the kitchen ticket queue', () => {
+		expect(navPathFor('/back-office/tickets/requisition_ticket%3A01ABC')).toBe(
+			'/back-office/tickets/kitchen'
+		);
+		expect(navPathFor('/back-office/kitchen/receive-stock/s1')).toBe(
+			'/back-office/tickets/kitchen'
+		);
+	});
+
+	it('leaves the queue itself and other pages untouched', () => {
+		expect(navPathFor('/back-office/tickets/kitchen')).toBe('/back-office/tickets/kitchen');
+		expect(navPathFor('/back-office/supply')).toBe('/back-office/supply');
 	});
 });
