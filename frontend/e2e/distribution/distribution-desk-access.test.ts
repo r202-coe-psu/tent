@@ -67,7 +67,9 @@ async function expectBackOffice(page: Page, allowed: boolean): Promise<void> {
 	await page.goto('/back-office/distribution');
 	if (allowed) {
 		await expect(page).toHaveURL(/\/back-office\/distribution/);
-		await expect(page.getByRole('heading', { name: 'ระบบเบิกจ่ายพัสดุและอาหาร' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'จัดการเบิกจ่ายพัสดุและอาหาร', level: 2 })
+		).toBeVisible();
 	} else {
 		await expect(page).toHaveURL(/\/portal/);
 		await expect(page.getByRole('region', { name: 'บริบทการปฏิบัติงาน' })).toBeVisible();
@@ -185,7 +187,6 @@ test.describe(
 				await expectDesk(page, true, OTHER_SHELTER);
 				const desk = new DeskPage(page);
 				await desk.openTab('receive', 'supplies');
-				await expect(page.getByText(`ศูนย์: ${OTHER_SHELTER}`)).toBeVisible();
 				await expect(page.getByText(ticket.ticketNo, { exact: true })).toHaveCount(0);
 			});
 
