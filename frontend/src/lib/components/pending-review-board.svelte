@@ -24,6 +24,8 @@
 		type PendingDonationRow
 	} from '$lib/features/donations';
 	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
+	import { useStockFormItems } from '$lib/features/operations';
+	import { resolveShelterCode } from '$lib/db/shelter';
 	import { langState } from '$lib/states/i18n.svelte';
 	import BoardSectionHeader from '$lib/components/board-section-header.svelte';
 
@@ -62,6 +64,11 @@
 	};
 	const unitsQuery = useUnitsOfMeasure();
 	const units = $derived(unitsQuery.data ?? []);
+	// Catalog lines carry only `item_id`: name them from the item master, not the raw id.
+	const stockItems = useStockFormItems(() => resolveShelterCode() ?? '');
+	const itemNameById = $derived(new Map(stockItems.items.map((item) => [item._id, item.name])));
+	const lineName = (it: { free_text?: string; item_id?: string }) =>
+		it.free_text ?? (it.item_id && itemNameById.get(it.item_id)) ?? it.item_id ?? 'ไม่ระบุ';
 
 	const uid = $props.id();
 	const sourceId = `${uid}-source`;
@@ -89,10 +96,7 @@
 	function itemsSummary(req: PendingDonationRow): string {
 		if (req.items.length === 0) return '—';
 		return req.items
-			.map(
-				(it) =>
-					`${it.free_text ?? it.item_id ?? 'ไม่ระบุ'} ${it.qty} ${formatUnit(it.unit, units, langState.current)}`
-			)
+			.map((it) => `${lineName(it)} ${it.qty} ${formatUnit(it.unit, units, langState.current)}`)
 			.join(', ');
 	}
 
@@ -146,9 +150,7 @@
 					r.booking_ref?.toLowerCase().includes(q) ||
 					r.m6?.request_code.toLowerCase().includes(q) ||
 					r.m6?.source_warehouse_name?.toLowerCase().includes(q);
-				const itemMatch = r.items?.some(
-					(it) => it.free_text?.toLowerCase().includes(q) || it.item_id?.toLowerCase().includes(q)
-				);
+				const itemMatch = r.items?.some((it) => lineName(it).toLowerCase().includes(q));
 				return nameMatch || refMatch || itemMatch;
 			});
 		}
