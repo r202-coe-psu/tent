@@ -34,7 +34,7 @@ export const STOCK_URL_DEFAULTS: StockUrlState = {
 	cat: 'all',
 	loc: 'all',
 	status: 'all',
-	sort: 'urgency',
+	sort: 'expiry',
 	page: 1,
 	all: false,
 	incoming: false,
@@ -48,7 +48,7 @@ const STATUSES: readonly StockStatusFilter[] = [
 	'expiring',
 	'has_expiry'
 ];
-const SORTS: readonly StockSort[] = ['urgency', 'name', 'qty'];
+const SORTS: readonly StockSort[] = ['expiry', 'name', 'qty'];
 
 /** Read the stock table state; unknown or malformed values fall back to the defaults. */
 export function parseStockParams(params: URLSearchParams): StockUrlState {

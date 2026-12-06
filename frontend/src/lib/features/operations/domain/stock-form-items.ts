@@ -151,3 +151,16 @@ export function filterStockFormItems(
 	if (!scanned) return ranked;
 	return [scanned, ...ranked.filter((item) => item._id !== scanned._id)];
 }
+
+/**
+ * The query names an item that already exists: its whole name or SKU (any case), or one of its
+ * barcodes. The picker then hides "สร้างสินค้าใหม่" so staff pick the item instead of a twin.
+ */
+export function hasExactItemMatch(items: readonly StockFormItem[], query: string): boolean {
+	const needle = query.trim().toLowerCase();
+	if (!needle) return false;
+	if (findItemByBarcode(items, query.trim())) return true;
+	return items.some(
+		(item) => item.name.trim().toLowerCase() === needle || item.sku?.trim().toLowerCase() === needle
+	);
+}

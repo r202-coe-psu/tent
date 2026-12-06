@@ -63,7 +63,7 @@ describe('PeopleTotalTooltip', () => {
 			const text = squash(breakdown());
 			expect(text).toContain('ผู้พักพิง282คน');
 			expect(text).toContain('เจ้าหน้าที่6คน');
-			expect(text).toContain('จิตอาสา2คน');
+			expect(text).toContain('อาสาสมัคร2คน');
 		});
 		expect(trigger.dataset.state).not.toBe('closed');
 	});
@@ -106,7 +106,7 @@ describe('PeopleTotalTooltip', () => {
 			const text = squash(breakdown());
 			expect(text).toContain('ผู้พักพิง282คน');
 			expect(text).toContain('เจ้าหน้าที่—');
-			expect(text).toContain('จิตอาสา—');
+			expect(text).toContain('อาสาสมัคร—');
 			expect(text).toContain('ต่ำกว่าความเป็นจริง');
 		});
 		expect(squash(breakdown())).not.toContain('เจ้าหน้าที่0คน');

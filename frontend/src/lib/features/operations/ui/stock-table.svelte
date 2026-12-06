@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
@@ -387,7 +388,9 @@
 			const negative = negativeLots(lots);
 			if (negative.length === 0) return [];
 			const name = items.find((item) => item._id === itemId)?.name ?? itemId;
-			return [`${name} (${negative.map((l) => `${l.qty} ${l.unit}`).join(', ')})`];
+			return [
+				`${name} (${negative.map((l) => `${l.qty} ${formatUnit(l.unit, units, langState.current) || l.unit}`).join(', ')})`
+			];
 		})
 	);
 
@@ -574,9 +577,7 @@
 		onselect={(status) => updateUrl({ status })}
 	/>
 
-	<div
-		class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-	>
+	<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		<StockFilters
 			q={urlState.q}
 			cat={urlState.cat}
@@ -632,9 +633,7 @@
 			<div class="flex flex-1 flex-col items-center justify-center p-12 text-center">
 				<Boxes class="mb-4 h-12 w-12 text-slate-300" aria-hidden="true" />
 				<h3 class="text-base font-semibold text-slate-900">ยังไม่มีรายการพัสดุในระบบ</h3>
-				<p class="mt-1 text-sm text-slate-500">
-					เพิ่มของใหม่ หรือเปิดแท็บสินค้า (Master) เพื่อเริ่มต้น
-				</p>
+				<p class="mt-1 text-sm text-slate-500">เพิ่มของใหม่ หรือเปิดแท็บสินค้าเพื่อเริ่มต้น</p>
 			</div>
 		{:else}
 			<p
@@ -650,13 +649,15 @@
 					<span>ซ่อน {hiddenCount} รายการในแคตตาล็อกที่ศูนย์นี้ไม่เคยรับเข้า</span>
 				{/if}
 				{#if filtersActive}
-					<button
+					<Button
 						type="button"
+						variant="outline"
 						onclick={clearFilters}
-						class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+						class="h-9 px-2.5 text-xs font-medium"
 					>
+						<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 						ล้างตัวกรอง
-					</button>
+					</Button>
 				{/if}
 			</p>
 
@@ -670,7 +671,7 @@
 							class="min-h-11 rounded-lg border-slate-300 text-sm font-semibold"
 							onclick={() => updateUrl({ all: true })}
 						>
-							ดูทั้งแคตตาล็อก
+							แสดงสินค้าที่ไม่เคยรับเข้า
 						</Button>
 					{:else}
 						<p class="text-sm font-medium text-slate-500">ไม่พบรายการที่ตรงเงื่อนไข</p>
@@ -717,7 +718,7 @@
 										เกณฑ์สั่งเพิ่ม
 									</span>
 								</Table.Head>
-								<Table.Head class="px-3 py-3 lg:px-4">หมดอายุเร็วสุด</Table.Head>
+								<Table.Head class="px-3 py-3 lg:px-4">วันหมดอายุ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 xl:table-cell">ที่เก็บ</Table.Head>
 								<Table.Head class="hidden px-4 py-3 lg:table-cell">สถานะ</Table.Head>
 								<Table.Head class="px-3 py-3 lg:px-4"
@@ -848,7 +849,9 @@
 		<div
 			class={[
 				'min-h-0 flex-1',
-				quickActionKind === 'distribute' ? 'flex flex-col' : 'overflow-y-auto p-4 sm:p-6'
+				quickActionKind === 'distribute' || quickActionKind === 'count'
+					? 'flex flex-col'
+					: 'overflow-y-auto p-4 sm:p-6'
 			]}
 		>
 			{#if quickActionKind === 'receive'}
