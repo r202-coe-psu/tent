@@ -65,32 +65,17 @@
 </script>
 
 <div class="space-y-3">
-	<!-- Search + reset -->
-	<div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-		<div class="relative min-w-0 flex-1">
-			<Search class="absolute top-2.5 left-3 h-4 w-4 text-slate-400" aria-hidden="true" />
-			<Input
-				type="text"
-				id="ticket-search-input"
-				value={search}
-				oninput={(e) => onSearchChange(e.currentTarget.value)}
-				placeholder="ค้นหาเลขที่ตั๋ว, ผู้ร้องขอ, จุดหมาย..."
-				aria-label="ค้นหาเลขที่ตั๋ว, ผู้ร้องขอ, จุดหมาย"
-				class="h-10 w-full rounded-lg pl-9 text-sm shadow-2xs placeholder:text-slate-400"
-			/>
-		</div>
-
-		{#if hasActiveFilters && onResetFilters}
-			<Button
-				type="button"
-				variant="outline"
-				onclick={onResetFilters}
-				class="h-10 shrink-0 rounded-lg px-3 text-sm font-medium"
-			>
-				<RotateCcw class="h-3.5 w-3.5 text-slate-400" />
-				ล้างตัวกรอง
-			</Button>
-		{/if}
+	<div class="relative w-full">
+		<Search class="absolute top-2.5 left-3 h-4 w-4 text-slate-400" aria-hidden="true" />
+		<Input
+			type="text"
+			id="ticket-search-input"
+			value={search}
+			oninput={(e) => onSearchChange(e.currentTarget.value)}
+			placeholder="ค้นหาเลขที่ตั๋ว, ผู้ร้องขอ, จุดหมาย..."
+			aria-label="ค้นหาเลขที่ตั๋ว, ผู้ร้องขอ, จุดหมาย"
+			class="h-10 w-full rounded-lg pl-9 text-sm shadow-2xs placeholder:text-slate-400"
+		/>
 	</div>
 
 	<!-- Filters fill every row: 2 cols on phones, 3 on tablets, one row of 4 on desktop -->
@@ -214,4 +199,18 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if hasActiveFilters && onResetFilters}
+		<div class="flex justify-end">
+			<Button
+				type="button"
+				variant="outline"
+				onclick={onResetFilters}
+				class="h-9 w-full rounded-lg px-3 text-sm font-medium sm:w-auto"
+			>
+				<RotateCcw class="h-3.5 w-3.5 text-slate-400" />
+				ล้างตัวกรอง
+			</Button>
+		</div>
+	{/if}
 </div>
