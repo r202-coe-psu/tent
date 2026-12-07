@@ -116,11 +116,18 @@ export async function setRequirementGroupConfigurationStatus(
 ): Promise<{ before: RequirementGroup; after: RequirementGroup }> {
 	for (let attempt = 0; attempt < 3; attempt++) {
 		const current = await getRequirementGroupConfiguration();
-		const override = shelterCode
-			? (current.overrides[shelterCode] ?? []).find((group) => group._id === id)
-			: undefined;
-		const group = override ?? current.baseline.find((entry) => entry._id === id);
-		if (!group) throw new ServiceError('NOT_FOUND', 'ไม่พบกลุ่มความต้องการ');
+		// The scope is explicit: a shelter code names only that shelter's override, never the baseline.
+		const group = shelterCode
+			? (current.overrides[shelterCode] ?? []).find((entry) => entry._id === id)
+			: current.baseline.find((entry) => entry._id === id);
+		if (!group) {
+			if (shelterCode && current.baseline.some((entry) => entry._id === id)) {
+				if (!canEditBaseline)
+					throw new ServiceError('FORBIDDEN', 'เฉพาะผู้ดูแลระบบที่แก้กลุ่มเสบียงส่วนกลางได้');
+				throw new ServiceError('VALIDATION', 'กลุ่มส่วนกลางต้องเปลี่ยนสถานะโดยไม่ระบุศูนย์');
+			}
+			throw new ServiceError('NOT_FOUND', 'ไม่พบกลุ่มความต้องการ');
+		}
 		if (group.source === 'SPHERE_BASELINE' && !canEditBaseline) {
 			throw new ServiceError('FORBIDDEN', 'เฉพาะผู้ดูแลระบบที่แก้กลุ่มเสบียงส่วนกลางได้');
 		}

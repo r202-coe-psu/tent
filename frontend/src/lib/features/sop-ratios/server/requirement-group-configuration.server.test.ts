@@ -21,7 +21,10 @@ vi.mock('$lib/server/couch-admin', () => ({
 		return { status: 201, data: null };
 	}
 }));
-import { saveRequirementGroupConfiguration } from './requirement-group-configuration.server';
+import {
+	saveRequirementGroupConfiguration,
+	setRequirementGroupConfigurationStatus
+} from './requirement-group-configuration.server';
 
 beforeEach(() => {
 	store.revision = 1;
@@ -43,4 +46,15 @@ it('rechecks uniqueness after a concurrent revision conflict', async () => {
 	]);
 	expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
 	expect(results.filter((result) => result.status === 'rejected')).toHaveLength(1);
+});
+
+it('a shelter-scoped status change never falls back to the baseline group', async () => {
+	const group = { ...DEFAULT_REQUIREMENT_GROUPS[0], _id: 'requirement_group:a' };
+	await saveRequirementGroupConfiguration(group);
+	await expect(
+		setRequirementGroupConfigurationStatus(group._id, 'inactive', 'SH001', true, 'sa')
+	).rejects.toMatchObject({ code: 'VALIDATION' });
+	const stored = store.current as RequirementGroupConfiguration;
+	expect(stored.baseline[0].status ?? 'active').toBe('active');
+	expect(stored.overrides).toEqual({});
 });
