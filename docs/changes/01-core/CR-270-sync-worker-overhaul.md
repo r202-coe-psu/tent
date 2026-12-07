@@ -1,11 +1,11 @@
 ---
-id: draft
+id: CR-270
 title: Sync-worker overhaul — ลดการสแกนซ้ำ, runtime กลาง, แยก processor, container jobs-worker
-status: proposed
+status: approved
 date: 2026-11-30
 updated: 2026-12-07
 requested_by: ทีม (issue #1602 — overhead + ดูแลยากของ sync-worker)
-decided_by:
+decided_by: Soravit Sukkarn (Team Lead) — approved 2026-12-07
 layer: stable
 affects:
   - docs/data/couchdb-mongodb-sync.md §3.1 (กลไก projection ต่อ change → coalesce ต่อศูนย์, checkpoint) · §8 (checkpoint, sync worker runtime) — แก้ตาม §5.0 ก่อนโค้ดของ phase 1–2
@@ -17,7 +17,7 @@ related: "#1641 (phase 5, issue ข.), #1479 (ปิด — not planned), docs/d
 note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. O1–O4 (phase 0–4, 6) · issue ข. O5 (phase 5, หลัง phase 2) · phase 0, 3, 6 เป็น refactor ภายใน worker · phase 1, 2, 4, 5 แตะ stable core (กลไก sync / compose) — บันทึกด้วย CR นี้ (D4)
 ---
 
-# draft-sync-worker-overhaul — Sync-worker overhaul
+# CR-270 — Sync-worker overhaul
 
 > **สรุป (TL;DR)**
 > - **เปลี่ยนอะไร:** refactor `sync-worker` (`worker/`) ทีละ phase — (1) เลิกสแกน shelter DB ทั้งก้อนทุก change → coalesce ต่อศูนย์แล้วสแกนรอบเดียว, (2) runtime กลาง `JobRunner` + healthcheck ที่ตรวจงาน sync จริง, (3) แยก gate/handler ออกจาก `process_change`
@@ -50,7 +50,7 @@ note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. 
 | D1 | 2026-12-03 | ลำดับ / การแยกงาน | **แยก 2 issue** — ก. O1–O4 (phase 0 → 1 → 2 → 3, phase 4 เป็นคำถามเปิด D8) · ข. O5 (phase 5) **รอ phase 2 เสร็จ** แล้วทำตามลำดับ |
 | D2 | 2026-12-03 | ความล่าช้าจาก coalesce (phase 1) | **ยอมรับ** — aggregate บน public plane (occupancy, occupants, on_hand, เพดาน quota, stock, needs) ล่าช้าเพิ่มได้ไม่เกิน ช่วง flush + เวลา 1 รอบ flush (ปกติ ~1–2 วิ, วัดตาม AC-1.8) · ไม่แยก quota ไป flush ทันที |
 | D3 | 2026-12-03 | `edge-users-copy` | **คงเป็น container แยก** ไม่ย้ายเข้า `sync-worker` หรือ `jobs-worker` |
-| D4 | 2026-12-07 | วิธี track | **CR ไฟล์** — เอกสารนี้คือ draft CR (`draft-sync-worker-overhaul`) · รันเลข `CR-NNN` เมื่อ approve · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §9 |
+| D4 | 2026-12-07 | วิธี track | **CR ไฟล์** — CR-270 (ร่างเดิม `draft-sync-worker-overhaul`) · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §9 |
 | D5 | 2026-12-03 | phase 5 | ใช้ container Python **`jobs-worker`** แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — **แทนที่** แนวทางใน #1479 ทั้งหมด (container ใหม่, internal route + token คงไว้ — ดู §5 phase 5) · #1479 ปิดแบบ not planned · งานอยู่ที่ issue ข. #1641 — ดู §6 |
 | D6 | 2026-12-03 | checkpoint vs flush (FR-1.10) | **(a)** checkpoint ขยับได้ถึง seq ที่ aggregate ซึ่ง mark ไว้ flush สำเร็จแล้วเท่านั้น — worker ตายระหว่างรอ flush = replay change เดิมหลัง restart |
 | D7 | 2026-12-03 | เกณฑ์ healthcheck + checkpoint batch (phase 2) | **ตั้งค่าเริ่มต้นไปก่อน** (ดู FR-2.11) · ค่าอ่านจาก env · ที่ประกาศค่าต้องมี comment ในโค้ดว่าเป็นค่าชั่วคราว รอปรับจากตัวเลข phase 0 |
@@ -460,18 +460,18 @@ issue ข. #1641 (D1) · เริ่มหลัง phase 2 merge แล้ว 
 
 ## 9. การติดตาม (D4)
 
-- บันทึกด้วย **CR ไฟล์นี้** (`docs/changes/draft-sync-worker-overhaul.md`) · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว)
+- บันทึกด้วย **CR ไฟล์นี้** (`docs/changes/01-core/CR-270-sync-worker-overhaul.md`) · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว)
 - ขอบเขตที่ CR นี้ครอบ = §2 D1–D8 + การแก้ spec ใน §5.0 (phase 1–2) + compose ของ phase 5
-- เมื่อ approve: รันเลข `CR-NNN` จาก `docs/changes/_index.md` บน `develop` → rename เป็น `docs/changes/01-core/CR-NNN-sync-worker-overhaul.md` (ย้าย `assets/worker-*.png` ตาม) → `id: CR-NNN`, `status: approved` → เพิ่มแถวใน `_index.md`
+- approve แล้ว 2026-12-07: รันเลข CR-270 จาก `docs/changes/_index.md` บน `develop` · ย้ายเป็น `docs/changes/01-core/CR-270-sync-worker-overhaul.md` (diagram อยู่ `01-core/assets/worker-*.png`) · ลงแถวใน `_index.md` หมวด 01-core แล้ว
 - PR ของแต่ละ phase อ้าง CR นี้ · แก้ `couchdb-mongodb-sync.md` ตาม §5.0 ใน PR ของ phase 1 / 2 พร้อมอัปเดต `updated:`
 - phase 4 (D8) เคาะแล้ว → เพิ่มแถว Decision log + แก้ §5 phase 4 ใน CR นี้ก่อนเริ่ม
 - ปิด CR (`status: done`) เมื่อ phase ที่อยู่ในลำดับงาน (0–3, 5, 6) merge ครบ
 
 ## 10. Checklist
 
-- [ ] รีวิว CR (Jackyzaz)
+- [x] รีวิว CR (Jackyzaz)
 - [x] เลือกวิธี track = CR ไฟล์ (D4, 2026-12-07)
-- [ ] approve → รันเลข CR-NNN + ลง `_index.md` (§9)
+- [x] approve → CR-270 + ลง `_index.md` (2026-12-07)
 - [x] ปิด #1479 (not planned) · แก้ body #1602 ให้ชี้มาแผนนี้และ #1641
 - [ ] เปิด issue ก. (O1–O4) · issue ข. (O5) = #1641
 - **issue ก.**
@@ -500,3 +500,4 @@ N/A — ไม่ bump `schema_v` / `PROJECTION_VERSION` · shape ของ `_sy
 - 2026-11-30 — ร่างแผนใน `docs/plans/sync-worker-overhaul.md` (#1602)
 - 2026-12-03 — owner เคาะ D1–D3, D5–D8 (ดู §2)
 - 2026-12-07 — D4: track ด้วย CR ไฟล์ · ย้ายแผนเป็น `docs/changes/draft-sync-worker-overhaul.md` · status `proposed`
+- 2026-12-07 — **approved** โดย Soravit Sukkarn (Team Lead) · รันเลข CR-270 จาก `draft-sync-worker-overhaul` · ย้ายเข้าหมวด 01-core
