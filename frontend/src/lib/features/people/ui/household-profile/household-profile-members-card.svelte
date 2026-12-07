@@ -61,7 +61,7 @@
 								arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 								temporary_leave: 'ออกชั่วคราว',
 								transferred: 'ย้ายศูนย์',
-								checked_out: 'เช็คเอาต์',
+								checked_out: 'ออกจากศูนย์แล้ว',
 								deceased: 'เสียชีวิต',
 								cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 							}[m.current_stay.status] ?? m.current_stay.status}

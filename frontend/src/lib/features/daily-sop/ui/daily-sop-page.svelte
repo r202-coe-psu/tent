@@ -188,6 +188,11 @@
 		historyNeedsMorePages(historyRows, availableRoles, Boolean(historyQuery.hasNextPage))
 	);
 	const activeAssessment = $derived(selectedQuery.data ?? null);
+	const questionVersion = $derived(
+		activeAssessment
+			? (activeAssessment.question_set_version ?? 'daily-sop-role-v1')
+			: 'daily-sop-role-v2'
+	);
 	const stockShelterCode = $derived(activeAssessment?.shelter_code ?? shelterCode);
 	const stockQuery = useDailySopStockStatus(
 		() => stockShelterCode,
@@ -207,13 +212,15 @@
 		}));
 	});
 	const progress = $derived(
-		selectedRole ? roleAssessmentProgress(effectiveDraft, selectedRole.code) : null
+		selectedRole ? roleAssessmentProgress(effectiveDraft, selectedRole.code, questionVersion) : null
 	);
 	const counts = $derived(
-		selectedRole ? summarizeRoleDraft(effectiveDraft, selectedRole.code) : null
+		selectedRole ? summarizeRoleDraft(effectiveDraft, selectedRole.code, questionVersion) : null
 	);
 	const isComplete = $derived(
-		Boolean(selectedRole && canCompleteRoleDraft(effectiveDraft, selectedRole.code))
+		Boolean(
+			selectedRole && canCompleteRoleDraft(effectiveDraft, selectedRole.code, questionVersion)
+		)
 	);
 	const canSave = $derived(
 		Boolean(
@@ -254,7 +261,7 @@
 		if (!selectedRole || !latestConflictAssessment) return [];
 		const latestDraft = roleDraftFromAssessment(latestConflictAssessment);
 		const initialDraft = baseDraft ?? createEmptyRoleDraft(selectedRole.code);
-		return questionsForRole(selectedRole.code).flatMap((question) => {
+		return questionsForRole(selectedRole.code, questionVersion).flatMap((question) => {
 			const initial = initialDraft[question.id];
 			const local = draft[question.id];
 			const server = latestDraft[question.id];
@@ -475,7 +482,7 @@
 		const initial = baseDraft ?? createEmptyRoleDraft(selectedRole.code);
 		const server = roleDraftFromAssessment(latestConflictAssessment);
 		const merged = cloneRoleDraft(server);
-		for (const question of questionsForRole(selectedRole.code)) {
+		for (const question of questionsForRole(selectedRole.code, questionVersion)) {
 			const baseAnswer = initial[question.id];
 			const localAnswer = draft[question.id];
 			const serverAnswer = server[question.id];
@@ -565,13 +572,13 @@
 			return;
 		}
 		const saveContextKey = formContextKey;
-		if (!hasRoleDraftInput(effectiveDraft, selectedRole.code)) {
+		if (!hasRoleDraftInput(effectiveDraft, selectedRole.code, questionVersion)) {
 			toast.error('กรุณาบันทึกผลประเมินหรือค่าที่ประเมินได้อย่างน้อยหนึ่งข้อ');
 			return;
 		}
 		const draftBeforeSave = cloneRoleDraft(effectiveDraft);
 		const suggestions = Object.fromEntries(
-			questionsForRole(selectedRole.code).map((question) => [
+			questionsForRole(selectedRole.code, questionVersion).map((question) => [
 				question.id,
 				systemMetricValuesForQuestion(question.id)
 			])
@@ -581,7 +588,8 @@
 			baseDraft ?? createEmptyRoleDraft(selectedRole.code),
 			selectedRole.code,
 			suggestions,
-			sopRatios ?? undefined
+			sopRatios ?? undefined,
+			questionVersion
 		);
 		isSaving = true;
 		try {
@@ -606,7 +614,7 @@
 			const savedDraft = cloneRoleDraft(roleDraftFromAssessment(saved));
 			baseDraft = savedDraft;
 			if (
-				questionsForRole(selectedRole.code).every((question) =>
+				questionsForRole(selectedRole.code, questionVersion).every((question) =>
 					sameControlAnswer(draftBeforeSave[question.id], draft[question.id])
 				)
 			) {
