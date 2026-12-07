@@ -265,14 +265,14 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 	},
 	{
 		id: 'supply',
-		label: 'ฝ่ายพัสดุและคลัง',
+		label: 'ฝ่ายคลัง',
 		desc: 'คลัง ของบริจาค และการแจกจ่าย',
 		domain: 'donation',
 		icon: 'package',
 		items: [
 			{
 				id: 'warehouse',
-				label: 'คลังพัสดุและสต็อก',
+				label: 'คลัง',
 				desc: 'รับ จ่าย และตรวจนับ',
 				icon: 'package',
 				href: '/back-office/supply',

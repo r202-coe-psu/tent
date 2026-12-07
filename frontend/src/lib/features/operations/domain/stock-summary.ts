@@ -204,18 +204,6 @@ export function deriveStockQtyStatus(onHand: string, threshold: string | null): 
 	return 'normal';
 }
 
-/**
- * Sort rank — lower needs attention first:
- * expired → empty → low → expiring soon → normal.
- */
-export function stockUrgencyRank(status: StockQtyStatus, expiry: StockExpiryState): number {
-	if (expiry === 'expired') return 0;
-	if (status === 'empty') return 1;
-	if (status === 'low') return 2;
-	if (expiry === 'expiring') return 3;
-	return 4;
-}
-
 /** Item ids that have at least one ledger row — "ever stocked" at this shelter. */
 export function everStockedItemIds(ledger: readonly Pick<StockLedger, 'item_id'>[]): Set<string> {
 	return new Set(ledger.map((e) => e.item_id));

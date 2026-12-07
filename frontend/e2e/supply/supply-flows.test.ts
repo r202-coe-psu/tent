@@ -344,7 +344,7 @@ async function receiveNewItem(
 	await create.getByRole('button', { name: 'สร้างแล้วใช้ในรายการนี้' }).click();
 	await expect(create).toBeHidden();
 	await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill(item.qty);
-	await sheet.getByRole('button', { name: '+7ว' }).click();
+	await sheet.getByRole('button', { name: /^7 วัน/ }).click();
 	await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 	await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 }
@@ -481,7 +481,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expect(page.getByRole('heading', { name: 'คลังของศูนย์' })).toBeVisible();
 			await expect(page.getByText('ศูนย์นี้ยังไม่เคยรับสินค้าเข้าคลัง')).toBeVisible();
 			const cards = page.getByRole('region', { name: 'สรุปสิ่งที่ต้องจัดการ' });
-			for (const label of ['หมดอายุ', 'หมด', 'ใกล้หมด', 'ใกล้หมดอายุ']) {
+			for (const label of ['ของหมด', 'เหลือน้อย', 'หมดอายุแล้ว', 'ใกล้หมดอายุ']) {
 				await expect(cards.getByRole('button', { name: new RegExp(`^${label} 0 `) })).toBeVisible();
 			}
 		});
@@ -521,14 +521,14 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		await test.step('รับเข้า — "other" into the water shelf, a walk-in donation into the main store', async () => {
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
 			const sheet = await openMovement(page, 'รับเข้า', 'รับเข้า');
-			await expect(sheet.getByRole('radio', { name: /รับเข้าอื่นๆ/ })).toHaveAttribute(
+			await expect(sheet.getByRole('radio', { name: /รับเข้าจากแหล่งอื่น/ })).toHaveAttribute(
 				'aria-checked',
 				'true'
 			);
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('120');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await selectOption(
 				page,
 				sheet.getByRole('button', { name: /สถานที่จัดเก็บ/ }),
@@ -543,7 +543,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('30');
-			await sheet.getByRole('button', { name: '+6ด' }).click();
+			await sheet.getByRole('button', { name: /^6 เดือน/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await closeSheet(page, sheet);
@@ -554,7 +554,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 
 		await test.step('เพิ่มของใหม่ — create a shelter item from the receive form', async () => {
 			const sheet = await openMovement(page, 'รับเข้า', 'รับเข้า');
-			await sheet.getByRole('radio', { name: /รับเข้าอื่นๆ/ }).click();
+			await sheet.getByRole('radio', { name: /รับเข้าจากแหล่งอื่น/ }).click();
 			await receiveNewItem(page, sheet, {
 				name: kit,
 				category: /^ชุดพัสดุยังชีพรวม/,
@@ -564,7 +564,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await closeSheet(page, sheet);
 			await expectOnHand(page, kit, 12);
 			// The new item is in the shelter's own catalog too.
-			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า', exact: true }).click();
 			await page.getByLabel('ค้นหาชื่อหรือ SKU').fill(kit);
 			await expect(page.getByRole('button', { name: kit, exact: true })).toBeVisible();
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
@@ -638,12 +638,12 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expectOnHand(page, WATER, 137);
 		});
 
-		await test.step('ความเคลื่อนไหว — every movement, filters and CSV export', async () => {
-			await stockTabs(page).getByRole('button', { name: 'ความเคลื่อนไหว' }).click();
+		await test.step('ประวัติคลัง — every movement, filters and CSV export', async () => {
+			await stockTabs(page).getByRole('button', { name: 'ประวัติคลัง' }).click();
 			await expect(page).toHaveURL(/tab=movements/);
 			const rows = page.getByRole('row').filter({ hasText: WATER });
 			await expect(rows).toHaveCount(5);
-			// "รับเข้าอื่นๆ" is booked as an adjust/found (CR-143 §C, CR-156 FR-C7).
+			// "รับเข้าจากแหล่งอื่น" is booked as an adjust/found (CR-143 §C, CR-156 FR-C7).
 			await expect(rows.filter({ hasText: /\+120 ขวด.*พบของเพิ่ม/ })).toBeVisible();
 			await expect(rows.filter({ hasText: /รับบริจาค.*\+30 ขวด.*ผู้บริจาค/ })).toBeVisible();
 			await expect(
@@ -653,10 +653,12 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await expect(rows.filter({ hasText: /-1 ขวด.*นับไม่ตรง/ })).toBeVisible();
 			await expect(rows.first()).toContainText(sourceStaff.user.name);
 
-			const types = page.getByRole('group', { name: 'ประเภทรายการ' });
-			await types.getByRole('button', { name: /^ปรับยอด/ }).click();
+			const typeFilter = page.getByRole('button', { name: 'ประเภทรายการ' });
+			await typeFilter.click();
+			await page.getByRole('option', { name: /^ปรับยอด/ }).click();
 			await expect(rows).toHaveCount(3);
-			await types.getByRole('button', { name: /^ทั้งหมด/ }).click();
+			await typeFilter.click();
+			await page.getByRole('option', { name: /^ทั้งหมด/ }).click();
 			await expect(rows).toHaveCount(5);
 
 			// The one distribution list left two ledger rows, one per item, with one destination.
@@ -722,7 +724,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await cancel.getByRole('button', { name: /ยืนยัน/ }).click();
 			await expect(toast(page, 'ยกเลิกคำร้องสำเร็จ')).toBeVisible();
 			await expect(historyRow('5')).toContainText('ยกเลิก');
-			await expect(historyRow('5').getByRole('button')).toHaveCount(1);
+			await expect(historyRow('5').getByRole('button', { name: /รายละเอียด/ })).toHaveCount(1);
 			await expect(outgoingRoutes).toHaveCount(1);
 
 			// Dispatch the 20-bottle request: stock leaves the source at once.
@@ -744,10 +746,8 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await stockTabs(page).getByRole('button', { name: 'สต็อก' }).click();
 			await expectOnHand(page, WATER, 117);
 			await page.goto('/back-office/supply?tab=movements');
-			await page
-				.getByRole('group', { name: 'ประเภทรายการ' })
-				.getByRole('button', { name: /^โอน/ })
-				.click();
+			await page.getByRole('button', { name: 'ประเภทรายการ' }).click();
+			await page.getByRole('option', { name: /^โอน/ }).click();
 			await expect(page.getByRole('row').filter({ hasText: WATER })).toHaveCount(1);
 			await expect(page.getByRole('row').filter({ hasText: WATER })).toContainText('-20 ขวด');
 
@@ -802,7 +802,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		await page.goto('/back-office/supply');
 
 		await test.step('เพิ่มสินค้า — create a shelter item in the catalog', async () => {
-			await moreTools(page).getByRole('link', { name: 'สินค้า (Master)' }).click();
+			await moreTools(page).getByRole('link', { name: 'สินค้า', exact: true }).click();
 			await expect(page).toHaveURL(/tab=catalog/);
 			await page.getByRole('button', { name: 'เพิ่มสินค้า' }).click();
 			const sheet = page.getByRole('dialog');
@@ -827,17 +827,17 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), WATER);
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('600');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), rice);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('20');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), salt);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('200');
-			await sheet.getByRole('button', { name: '+1ปี' }).click();
+			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
 			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
 			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
 			await closeSheet(page, sheet);
