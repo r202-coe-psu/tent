@@ -28,8 +28,6 @@ pre-push:
   # branch's own commits since its last push, minus commits already on origin/develop (so a
   # merge of develop does not re-test develop; conflict-resolved files still count).
   # glob is matched relative to `root`; a job is skipped when no listed file matches.
-  # Git exports GIT_DIR to hooks; in a linked worktree `git rev-parse --show-toplevel` then
-  # answers the job's `root`, so `files:` drops it before finding the script.
   # svelte-check (`pnpm check`) and the full `pnpm test` are manual before a PR.
   # Frontend runs only the test files whose import graph reaches a listed file; deleted/renamed
   # files and config/lockfile/setup changes re-run everything (frontend/scripts/test-changed.sh).
@@ -39,17 +37,17 @@ pre-push:
     worker-test:
       root: worker/
       glob: "**/*.{py,toml,lock}"
-      files: sh "$(env -u GIT_DIR -u GIT_WORK_TREE git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
+      files: sh "$(git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
       run: uv run pytest tests
 
     backend-test:
       root: backend/
       glob: "**/*.{py,toml,lock}"
-      files: sh "$(env -u GIT_DIR -u GIT_WORK_TREE git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
+      files: sh "$(git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
       run: uv run pytest tests
 
     frontend-test:
       root: frontend/
       glob: "**/*.{ts,js,svelte,json,css,yaml}"
-      files: sh "$(env -u GIT_DIR -u GIT_WORK_TREE git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
+      files: sh "$(git rev-parse --show-toplevel)/scripts/hooks/own-push-files.sh"
       run: pnpm test:changed
