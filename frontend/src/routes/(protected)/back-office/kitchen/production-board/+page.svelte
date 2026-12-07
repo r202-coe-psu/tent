@@ -14,7 +14,7 @@
 </svelte:head>
 
 <div class="flex min-h-full flex-col p-10">
-	<BackLink href={resolve('/back-office/kitchen')} label="กลับไปครัวกลางและอาหาร" class="-ml-3" />
+	<BackLink href={resolve('/back-office/kitchen')} label="กลับไปครัวและอาหาร" class="-ml-3" />
 	<div class="flex flex-1 flex-col items-center justify-center gap-4 text-center">
 		<div class="rounded-full bg-muted p-4">
 			<Hammer class="h-8 w-8 text-muted-foreground" />

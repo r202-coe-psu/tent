@@ -60,7 +60,7 @@ Out of scope and risks:
 - Back office: `/back-office/distribution`; guard allows SA/SM/WH/SC, DST is redirected. The board
   is the `Tabs.Trigger` "กองรับคืนพัสดุ" (no URL param).
 - Onsite: `/onsite/distribution`; guard allows SA/SM/DST, WH cannot reach it. The board sits in
-  tab "4. รับคืนสิ่งของ" under `LoanReturnCard`. DST sees add / move / void only.
+  tab "3. รับคืนสิ่งของที่ยืม" under `LoanReturnCard`. DST sees add / move / void only.
   `LoanReturnCard` has "คืนเข้ากองรับคืน" on active loans (opens the add dialog prefilled).
 - Board flags `canManage` / `canWriteEntry` come from the session, not a surface prop; SM on
   onsite therefore also sees the manage actions. The UI helpers also admit `system_admin`
@@ -134,7 +134,7 @@ Out of scope and risks:
 ### 3.4 Page object `BulkReturnPoolBoard`
 
 Works on both surfaces (constructed with the page; the host differs only in how the board is
-reached: tab "กองรับคืนพัสดุ" at back-office, tab "4. รับคืนสิ่งของ" onsite).
+reached: tab "กองรับคืนพัสดุ" at back-office, tab "3. รับคืนสิ่งของที่ยืม" onsite).
 Covers: board and cards, detail sheet, and the open / edit / add / move / void / cancel / submit /
 receive dialogs.
 

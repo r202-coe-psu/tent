@@ -170,6 +170,14 @@ export function rankLotsForIssue<
 	return scored.map(({ lot }) => lot);
 }
 
+/**
+ * Whole days left as the lot's own expiry line reads them (`formatTimeUntilExpiry` floors),
+ * so one card never shows 364 next to 365; under a day still reads "1 วัน".
+ */
+function displayDaysLeft(daysLeft: number): number {
+	return Math.max(1, Math.floor(daysLeft));
+}
+
 /** FR-A6: the short Thai reason a lot sits where it does in the issue order. */
 export function lotPriorityReason(
 	lot: Pick<StockLotBalance, 'received_at' | 'lot'>,
@@ -185,8 +193,7 @@ export function lotPriorityReason(
 		? 0
 		: Math.max(0, Math.floor((now - receivedMs) / MS_DAY));
 	const inStock = inStockDays >= 1 ? `อยู่ในคลัง ${inStockDays} วัน` : null;
-	// Same raw value `isUrgent` uses; shown rounded up so 0 < daysLeft < 1 reads "1 วัน".
-	const daysLeft = Math.ceil(s.daysLeft);
+	const daysLeft = displayDaysLeft(s.daysLeft);
 
 	if (s.daysLeftSource === 'expiry') {
 		const left = `หมดอายุอีก ${daysLeft} วัน`;
@@ -216,7 +223,7 @@ export function lotExpiryLabel(
 ): string {
 	const s = scoreLot(lot, item, now);
 	if (s.isExpired) return 'หมดอายุแล้ว';
-	const daysLeft = Math.ceil(s.daysLeft);
+	const daysLeft = displayDaysLeft(s.daysLeft);
 	if (s.daysLeftSource === 'expiry') {
 		const date = EXPIRY_DATE_FORMAT.format(new Date(parseMs(lot.lot?.expiry)));
 		return `หมดอายุ ${date} (อีก ${daysLeft} วัน)`;

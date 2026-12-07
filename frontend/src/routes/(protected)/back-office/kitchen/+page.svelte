@@ -42,14 +42,14 @@
 
 <svelte:head>
 	<title
-		>{activeTab === 'recipes' ? 'สูตรอาหาร (BOM)' : 'รายการมื้ออาหาร'} · ครัวกลางและอาหาร · SmartShelter</title
+		>{activeTab === 'recipes' ? 'สูตรอาหาร (BOM)' : 'รายการมื้ออาหาร'} · ครัวและอาหาร · SmartShelter</title
 	>
 </svelte:head>
 
 <div class="flex w-full flex-1 flex-col gap-4 bg-[#F8FAFC] p-3.5 sm:gap-6 sm:p-6">
 	<header class="space-y-1">
 		<h1 class="text-2xl font-bold tracking-tight text-[var(--brand-primary)] sm:text-3xl">
-			ครัวกลางและอาหาร
+			ครัวและอาหาร
 		</h1>
 		<p class="text-base text-muted-foreground sm:text-lg">
 			บริหารจัดการเป้าหมายการผลิตอาหารและสูตรอาหารมาตรฐานของศูนย์

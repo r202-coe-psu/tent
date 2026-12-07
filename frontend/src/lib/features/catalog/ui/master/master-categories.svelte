@@ -4,7 +4,6 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
-	import Plus from '@lucide/svelte/icons/plus';
 	import Lock from '@lucide/svelte/icons/lock';
 	import {
 		canShelterDeleteCatalogDoc,
@@ -55,7 +54,8 @@
 	let sheetMode = $state<'create' | 'edit'>('create');
 	let editingId = $state('');
 
-	function openCreate() {
+	/** Opened from the "+ เพิ่มหมวด" button in the panel header (`bind:this`). */
+	export function openCreate() {
 		editingId = '';
 		sheetMode = 'create';
 		sheetOpen = true;
@@ -104,24 +104,12 @@
 </script>
 
 <div class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-	<div
-		class="flex flex-col gap-3 border-b border-slate-200/80 p-4 sm:flex-row sm:items-center sm:justify-between"
-	>
+	<div class="border-b border-slate-200/80 p-4">
 		<p class="text-sm text-slate-600">
 			หมวดที่ใช้จัดกลุ่มสินค้า และกรองในหน้ารายการ · <span class="tabular-nums">
 				{categories.length}
 			</span> หมวด
 		</p>
-		{#if canWrite}
-			<Button
-				type="button"
-				class="min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930]"
-				onclick={openCreate}
-			>
-				<Plus class="h-4 w-4" aria-hidden="true" />
-				เพิ่มหมวด
-			</Button>
-		{/if}
 	</div>
 
 	{#if isLoading}
