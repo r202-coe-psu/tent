@@ -1,20 +1,29 @@
 ---
-title: Sync-worker overhaul — ลดการสแกนซ้ำ, runtime กลาง, แยก processor
-status: draft for review
-created: 2026-11-30
-updated: 2026-12-04
+id: draft
+title: Sync-worker overhaul — ลดการสแกนซ้ำ, runtime กลาง, แยก processor, container jobs-worker
+status: proposed
+date: 2026-11-30
+updated: 2026-12-07
+requested_by: ทีม (issue #1602 — overhead + ดูแลยากของ sync-worker)
+decided_by:
+layer: stable
+affects:
+  - docs/data/couchdb-mongodb-sync.md §3.1 (กลไก projection ต่อ change → coalesce ต่อศูนย์, checkpoint) · §8 (checkpoint, sync worker runtime) — แก้ตาม §5.0 ก่อนโค้ดของ phase 1–2
+  - no schema_v bump · no PROJECTION_VERSION bump (Mongo `public_*` และ `_sync_checkpoints` shape คงเดิม)
+  - worker/src/worker/** (main.py, couch/processor.py, couch/checkpoint.py, couch/bootstrap.py, listeners/registry.py, mongo/shelter.py, mongo/occupant.py, inbound/*, printing/*) · worker/Dockerfile HEALTHCHECK · worker/tests/**
+  - phase 5 (#1641) — docker-compose.yml, .staging, .staging.no-nginx, .production, .production.no-nginx · .env.example · frontend/server/shelter-import-worker.mjs · shelter-close-worker.mjs
 issue: "#1602"
 related: "#1641 (phase 5, issue ข.), #1479 (ปิด — not planned), docs/data/couchdb-mongodb-sync.md"
-note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. O1–O4 (phase 0–4, 6) · issue ข. O5 (phase 5, หลัง phase 2) · phase 0, 3, 6 เป็น refactor ภายใน worker · phase 1, 2, 4, 5 แตะ stable core (กลไก sync / compose) ต้องบันทึกก่อนเริ่ม
+note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. O1–O4 (phase 0–4, 6) · issue ข. O5 (phase 5, หลัง phase 2) · phase 0, 3, 6 เป็น refactor ภายใน worker · phase 1, 2, 4, 5 แตะ stable core (กลไก sync / compose) — บันทึกด้วย CR นี้ (D4)
 ---
 
-# Sync-worker overhaul
+# draft-sync-worker-overhaul — Sync-worker overhaul
 
 > **สรุป (TL;DR)**
 > - **เปลี่ยนอะไร:** refactor `sync-worker` (`worker/`) ทีละ phase — (1) เลิกสแกน shelter DB ทั้งก้อนทุก change → coalesce ต่อศูนย์แล้วสแกนรอบเดียว, (2) runtime กลาง `JobRunner` + healthcheck ที่ตรวจงาน sync จริง, (3) แยก gate/handler ออกจาก `process_change`
 > - **ทำไม:** bulk import / check-in / รับของเป็น O(N²) (ศูนย์ 3,000 คน = สแกนหลายพันรอบ) และ healthcheck ปัจจุบันไม่รู้ว่า feed ค้าง
 > - **dev build:** phase 0 metric → phase 1 dirty set + refresher → phase 2 `JobRunner` + healthcheck + checkpoint batch + `BufferDrain` → phase 3 `gate.py` + handler registry · test เดิมใน `worker/tests/` ต้องผ่านทุก phase
-> - **กระทบ spec:** ไม่มี phase ใดเปลี่ยน Mongo shape (ไม่ bump `PROJECTION_VERSION`) · แต่ phase 1–2 เปลี่ยน**กลไก** sync ที่ `couchdb-mongodb-sync.md` §3.1, §8 บรรยายไว้ (ดู §5.0) · phase 4 แตะ §3.1 · phase 5 แตะ compose → phase 1, 2, 4, 5 ต้องบันทึก + แก้ spec ก่อนเริ่ม · phase 4 เป็นคำถามเปิด (D8)
+> - **กระทบ spec:** ไม่มี phase ใดเปลี่ยน Mongo shape (ไม่ bump `PROJECTION_VERSION`) · แต่ phase 1–2 เปลี่ยน**กลไก** sync ที่ `couchdb-mongodb-sync.md` §3.1, §8 บรรยายไว้ (ดู §5.0) · phase 4 แตะ §3.1 · phase 5 แตะ compose → phase 1, 2, 4, 5 บันทึกด้วย CR นี้ + แก้ spec ก่อนเริ่ม · phase 4 เป็นคำถามเปิด (D8) ต้องแก้ CR นี้เมื่อเคาะ
 
 ## 1. ขอบเขต & การจัดชั้น
 
@@ -41,7 +50,7 @@ note: แผน implement ราย phase แยก 2 issue (D1) — issue ก. 
 | D1 | 2026-12-03 | ลำดับ / การแยกงาน | **แยก 2 issue** — ก. O1–O4 (phase 0 → 1 → 2 → 3, phase 4 เป็นคำถามเปิด D8) · ข. O5 (phase 5) **รอ phase 2 เสร็จ** แล้วทำตามลำดับ |
 | D2 | 2026-12-03 | ความล่าช้าจาก coalesce (phase 1) | **ยอมรับ** — aggregate บน public plane (occupancy, occupants, on_hand, เพดาน quota, stock, needs) ล่าช้าเพิ่มได้ไม่เกิน ช่วง flush + เวลา 1 รอบ flush (ปกติ ~1–2 วิ, วัดตาม AC-1.8) · ไม่แยก quota ไป flush ทันที |
 | D3 | 2026-12-03 | `edge-users-copy` | **คงเป็น container แยก** ไม่ย้ายเข้า `sync-worker` หรือ `jobs-worker` |
-| D4 | 2026-12-03 | วิธี track | **เลือกหลังเคาะสเปคใน PR นี้** · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §9 |
+| D4 | 2026-12-07 | วิธี track | **CR ไฟล์** — เอกสารนี้คือ draft CR (`draft-sync-worker-overhaul`) · รันเลข `CR-NNN` เมื่อ approve · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) — ดู §9 |
 | D5 | 2026-12-03 | phase 5 | ใช้ container Python **`jobs-worker`** แทน loop ใน SvelteKit ของ #1479 ฉบับ 2026-11-25 — **แทนที่** แนวทางใน #1479 ทั้งหมด (container ใหม่, internal route + token คงไว้ — ดู §5 phase 5) · #1479 ปิดแบบ not planned · งานอยู่ที่ issue ข. #1641 — ดู §6 |
 | D6 | 2026-12-03 | checkpoint vs flush (FR-1.10) | **(a)** checkpoint ขยับได้ถึง seq ที่ aggregate ซึ่ง mark ไว้ flush สำเร็จแล้วเท่านั้น — worker ตายระหว่างรอ flush = replay change เดิมหลัง restart |
 | D7 | 2026-12-03 | เกณฑ์ healthcheck + checkpoint batch (phase 2) | **ตั้งค่าเริ่มต้นไปก่อน** (ดู FR-2.11) · ค่าอ่านจาก env · ที่ประกาศค่าต้องมี comment ในโค้ดว่าเป็นค่าชั่วคราว รอปรับจากตัวเลข phase 0 |
@@ -263,7 +272,7 @@ flowchart TB
 
 ### 5.0 spec ที่ต้องแก้ก่อนเริ่ม phase 1–2
 
-ข้อความใน `docs/data/couchdb-mongodb-sync.md` ที่จะไม่ตรงกับพฤติกรรมหลัง phase 1–2 · แก้ใน PR ของ phase นั้น (ก่อนโค้ด) พร้อมบันทึกตาม §9:
+ข้อความใน `docs/data/couchdb-mongodb-sync.md` ที่จะไม่ตรงกับพฤติกรรมหลัง phase 1–2 · แก้ใน PR ของ phase นั้น (ก่อนโค้ด) โดยอ้าง CR นี้ (§9):
 
 | ที่ | ข้อความปัจจุบัน | แก้เป็น | phase |
 | --- | --- | --- | --- |
@@ -365,7 +374,7 @@ flowchart TB
 
 ### Phase 4 — ลด connection ของ feed (O4) · stable core · **คำถามเปิด (D8)**
 
-ยังไม่อยู่ในลำดับงาน — เก็บไว้ discuss ภายหลัง · เมื่อเคาะแล้วต้องบันทึกก่อนเริ่ม และแก้ `docs/data/couchdb-mongodb-sync.md` §3.1 ก่อนโค้ด
+ยังไม่อยู่ในลำดับงาน — เก็บไว้ discuss ภายหลัง · เมื่อเคาะแล้วต้องบันทึกใน CR นี้ (Decision log + แก้ §5 phase 4) ก่อนเริ่ม และแก้ `docs/data/couchdb-mongodb-sync.md` §3.1 ก่อนโค้ด
 
 **สภาพตอนนี้:** `tail_database` (`couch/changes.py`) เปิด `_changes` แบบ continuous 1 connection ค้างต่อ DB · ฟังเฉพาะศูนย์ที่ยังมีคนบน public plane (`list_listened_shelters`, CR-183) + `registry` (+ `catalog` ถ้าเปิด audit diff) · เกิน 80% ของ `COUCH_FEED_MAX_CONNECTIONS=500` มี log warning · change เข้ามาก็ประมวลผลทันที (ปกติไม่ถึงวินาที)
 
@@ -451,12 +460,18 @@ issue ข. #1641 (D1) · เริ่มหลัง phase 2 merge แล้ว 
 
 ## 9. การติดตาม (D4)
 
-ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว) · **ที่บันทึกและรูปแบบเลือกหลังเคาะสเปคใน PR นี้** แล้วเปิดบันทึกใหม่ · เนื้อหาที่ต้องบันทึก = §2 D1–D8 + การแก้ spec ใน §5.0 (phase 1–2)
+- บันทึกด้วย **CR ไฟล์นี้** (`docs/changes/draft-sync-worker-overhaul.md`) · ไม่ใช้ CR ของ #1492 (PR ปิดแล้ว)
+- ขอบเขตที่ CR นี้ครอบ = §2 D1–D8 + การแก้ spec ใน §5.0 (phase 1–2) + compose ของ phase 5
+- เมื่อ approve: รันเลข `CR-NNN` จาก `docs/changes/_index.md` บน `develop` → rename เป็น `docs/changes/01-core/CR-NNN-sync-worker-overhaul.md` (ย้าย `assets/worker-*.png` ตาม) → `id: CR-NNN`, `status: approved` → เพิ่มแถวใน `_index.md`
+- PR ของแต่ละ phase อ้าง CR นี้ · แก้ `couchdb-mongodb-sync.md` ตาม §5.0 ใน PR ของ phase 1 / 2 พร้อมอัปเดต `updated:`
+- phase 4 (D8) เคาะแล้ว → เพิ่มแถว Decision log + แก้ §5 phase 4 ใน CR นี้ก่อนเริ่ม
+- ปิด CR (`status: done`) เมื่อ phase ที่อยู่ในลำดับงาน (0–3, 5, 6) merge ครบ
 
 ## 10. Checklist
 
-- [ ] รีวิวแผน (Jackyzaz)
-- [ ] เลือกที่บันทึก D1–D8 แล้วบันทึก (§9)
+- [ ] รีวิว CR (Jackyzaz)
+- [x] เลือกวิธี track = CR ไฟล์ (D4, 2026-12-07)
+- [ ] approve → รันเลข CR-NNN + ลง `_index.md` (§9)
 - [x] ปิด #1479 (not planned) · แก้ body #1602 ให้ชี้มาแผนนี้และ #1641
 - [ ] เปิด issue ก. (O1–O4) · issue ข. (O5) = #1641
 - **issue ก.**
@@ -475,3 +490,13 @@ issue ข. #1641 (D1) · เริ่มหลัง phase 2 merge แล้ว 
 - branch `feat/1479-jobs-worker` — `jobs/runner.py` ใช้ต่อใน phase 2
 - `docs/data/couchdb-mongodb-sync.md` — spec ของ sync (phase 4 แตะ §3.1)
 - `docs/change-management.md` — นโยบายการบันทึกการเปลี่ยนแปลง
+
+## Migration
+
+N/A — ไม่ bump `schema_v` / `PROJECTION_VERSION` · shape ของ `_sync_checkpoints` และ `public_*` คงเดิม · phase 2 เพิ่ม index `synced_to_couch` บน buffer collection (additive) · rollback ราย phase ดู §7
+
+## Decision log
+
+- 2026-11-30 — ร่างแผนใน `docs/plans/sync-worker-overhaul.md` (#1602)
+- 2026-12-03 — owner เคาะ D1–D3, D5–D8 (ดู §2)
+- 2026-12-07 — D4: track ด้วย CR ไฟล์ · ย้ายแผนเป็น `docs/changes/draft-sync-worker-overhaul.md` · status `proposed`
