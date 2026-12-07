@@ -63,7 +63,10 @@
 	};
 	let formItemMaps = $state<FormItemMap[]>([]);
 	let formErrors = $state<Record<string, string>>({});
-	let expectedGroup: RequirementGroup | null = null;
+	// CAS snapshot of the group as loaded; the server rejects the save if it changed since.
+	const expectedGroup = $derived<RequirementGroup | null>(
+		group ? JSON.parse(JSON.stringify(group)) : null
+	);
 
 	const itemMasters = $derived(itemMastersQuery.data ?? []);
 	const itemOptions = $derived.by(() => {
@@ -113,7 +116,6 @@
 	const showShareWarning = $derived(formItemMaps.length > 0 && isShareSumOff(validShares));
 
 	$effect(() => {
-		expectedGroup = group ? JSON.parse(JSON.stringify(group)) : null;
 		if (group) {
 			formGroupId = group._id.replace(/^requirement_group:/, '');
 			formName = group.name;
