@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import BookingTicketView from './booking-ticket.svelte';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { clearStoredTickets, getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
@@ -32,6 +33,7 @@
 	let tickets = $state<BookingTicket[]>([]);
 	let selectedTicket = $state<BookingTicket | null>(null);
 	let checkingCode = $state<string | null>(null);
+	let clearDialogOpen = $state(false);
 
 	onMount(() => {
 		tickets = getStoredTickets();
@@ -62,7 +64,7 @@
 	}
 
 	function handleClearDevice() {
-		if (!confirm(copy.confirmClearDevice)) return;
+		clearDialogOpen = false;
 		clearStoredTickets();
 		tickets = [];
 		selectedTicket = null;
@@ -163,26 +165,28 @@
 						{copy.retentionNote}
 					</p>
 				</div>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					class="h-9 min-h-9 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
-					onclick={handleClearDevice}
-				>
-					<Trash2 class="size-4" />
-					<span>{copy.clearDevice}</span>
-				</Button>
-				{#if onNewBooking}
+				<div class="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
 					<Button
+						type="button"
+						variant="ghost"
 						size="sm"
-						onclick={onNewBooking}
-						class="h-9 min-h-9 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
+						class="h-9 min-h-9 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
+						onclick={() => (clearDialogOpen = true)}
 					>
-						<Plus class="size-4" />
-						<span>{copy.newBooking}</span>
+						<Trash2 class="size-4" />
+						<span>{copy.clearDevice}</span>
 					</Button>
-				{/if}
+					{#if onNewBooking}
+						<Button
+							size="sm"
+							onclick={onNewBooking}
+							class="h-9 min-h-9 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
+						>
+							<Plus class="size-4" />
+							<span>{copy.newBooking}</span>
+						</Button>
+					{/if}
+				</div>
 			</div>
 			<div class="grid gap-3">
 				{#each tickets as t (t.code)}
@@ -278,3 +282,21 @@
 		</div>
 	{/if}
 </div>
+
+<AlertDialog.Root bind:open={clearDialogOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>{copy.clearDeviceTitle}</AlertDialog.Title>
+			<AlertDialog.Description>{copy.clearDeviceDesc}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{copy.clearDeviceCancel}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class="bg-destructive text-white hover:bg-destructive/90"
+				onclick={handleClearDevice}
+			>
+				{copy.clearDeviceConfirm}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
