@@ -215,9 +215,7 @@
 		{/if}
 	</div>
 
-	<div
-		class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-	>
+	<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		<MasterFilterBar
 			bind:q
 			bind:showDeactivated
@@ -256,13 +254,15 @@
 					<span>ซ่อน {hiddenDeactivatedCount} สูตรที่ปิดใช้งาน</span>
 				{/if}
 				{#if filtersActive}
-					<button
+					<Button
 						type="button"
+						variant="outline"
 						onclick={clearFilters}
-						class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+						class="h-9 px-2.5 text-xs font-medium"
 					>
+						<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 						ล้างตัวกรอง
-					</button>
+					</Button>
 				{/if}
 			</p>
 

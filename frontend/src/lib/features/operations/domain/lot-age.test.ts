@@ -45,7 +45,12 @@ describe('age / produced / expiry helpers', () => {
 
 	it('formats age in stock from received_at', () => {
 		expect(formatAgeInStock('2026-09-23T12:00:00.000Z', now)).toBe('3 วัน');
-		expect(formatAgeInStock('2026-09-26T10:55:00.000Z', now)).toBe('1 ชม. 5 นาที');
+		expect(formatAgeInStock('2026-09-26T10:55:00.000Z', now)).toBe('1 ชม.');
+	});
+
+	it('drops hours from age in stock once a day has passed', () => {
+		expect(formatAgeInStock('2026-09-23T07:00:00.000Z', now)).toBe('3 วัน');
+		expect(formatAgeInStock('2026-09-25T14:34:00.000Z', now)).toBe('21 ชม.');
 	});
 
 	it('formats time since produced', () => {
@@ -54,8 +59,22 @@ describe('age / produced / expiry helpers', () => {
 
 	it('formats time until expiry and expired state', () => {
 		expect(formatTimeUntilExpiry('2026-10-08T12:00:00.000Z', now)).toBe('12 วัน');
-		expect(formatTimeUntilExpiry('2026-09-25T12:00:00.000Z', now)).toBe('หมดแล้ว 1 วัน');
+		expect(formatTimeUntilExpiry('2026-09-25T12:00:00.000Z', now)).toBe('หมดอายุแล้ว 1 วัน');
 		expect(timeUntilExpiryMs('2026-09-25T12:00:00.000Z', now)).toBe(-DAY);
+	});
+
+	it('counts whole days once a day or more is left or past, dropping the hours', () => {
+		const at = (ms: number) => new Date(now + ms).toISOString();
+		expect(formatTimeUntilExpiry(at(336 * DAY + 21 * HOUR), now)).toBe('336 วัน');
+		expect(formatTimeUntilExpiry(at(-(26 * DAY + 20 * HOUR)), now)).toBe('หมดอายุแล้ว 26 วัน');
+	});
+
+	it('keeps hours or minutes when less than a day is left or past', () => {
+		const at = (ms: number) => new Date(now + ms).toISOString();
+		expect(formatTimeUntilExpiry(at(6 * HOUR + 30 * 60_000), now)).toBe('6 ชม.');
+		expect(formatTimeUntilExpiry(at(-5 * HOUR), now)).toBe('หมดอายุแล้ว 5 ชม.');
+		expect(formatTimeUntilExpiry(at(40 * 60_000), now)).toBe('40 นาที');
+		expect(formatTimeUntilExpiry(at(-30_000), now)).toBe('หมดอายุแล้ว');
 	});
 
 	it('returns null for invalid timestamps', () => {
@@ -126,7 +145,7 @@ describe('summarizeItemLotAge', () => {
 		);
 
 		expect(summary.inStock).toBe('6 วัน');
-		expect(summary.untilExpiry).toBe('4 วัน 12 ชม.');
+		expect(summary.untilExpiry).toBe('4 วัน');
 		expect(summary.sinceProduced).toBe('8 วัน');
 	});
 
@@ -152,5 +171,33 @@ describe('summarizeItemLotAge', () => {
 				now
 			)
 		).toBe('ในคลัง 5 ชม. · จากผลิต 2 วัน · หมดอายุใน 5 วัน');
+	});
+
+	it('leaves out "จากผลิต" when the produced date is only the receive time filled in', () => {
+		expect(
+			formatLotClockLine(
+				{
+					received_at: '2026-09-25T12:00:00.000Z',
+					lot: { produced_at: '2026-09-25T12:00:00.000Z', expiry: '2026-10-01T12:00:00.000Z' }
+				},
+				now
+			)
+		).toBe('ในคลัง 1 วัน · หมดอายุใน 5 วัน');
+	});
+
+	it('reads a lot received just now as เพิ่งเข้าคลัง, not ในคลัง เพิ่งเข้า', () => {
+		expect(formatLotClockLine({ received_at: new Date(now - 30_000).toISOString() }, now)).toBe(
+			'เพิ่งเข้าคลัง'
+		);
+	});
+
+	it('shows an expired lot without the "หมดอายุใน" prefix', () => {
+		expect(
+			formatLotClockLine(
+				{ received_at: '2026-09-26T07:00:00.000Z', lot: { expiry: '2026-09-20T12:00:00.000Z' } },
+				now
+			)
+		).toBe('ในคลัง 5 ชม. · หมดอายุแล้ว 6 วัน');
+		expect(formatItemAgeLine({ untilExpiry: 'หมดอายุแล้ว 6 วัน' })).toBe('หมดอายุแล้ว 6 วัน');
 	});
 });

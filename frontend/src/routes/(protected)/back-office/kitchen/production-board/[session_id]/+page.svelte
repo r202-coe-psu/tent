@@ -778,9 +778,7 @@
 		if (serviceRejected) {
 			return {
 				icon: XCircle,
-				badgeClass: 'bg-red-100 text-red-800',
 				dotClass: 'bg-red-100 text-red-600',
-				badgeLabel: 'ถูกตีกลับจากคลัง',
 				title: 'คลังปฏิเสธการรับมอบ ต้องบันทึกผลผลิตใหม่',
 				description: `เหตุผล: ${activeServiceReceipt?.reason ?? '-'}`
 			};
@@ -788,42 +786,34 @@
 		if (serviceReceiptConfirmed) {
 			return {
 				icon: CheckCircle2,
-				badgeClass: 'bg-emerald-100 text-emerald-800',
 				dotClass: 'bg-emerald-100 text-emerald-600',
-				badgeLabel: 'รับเข้าคลังแล้ว',
-				title: 'คลังตรวจรับเข้าสต็อกเรียบร้อยแล้ว',
+				title: 'คลังตรวจรับเรียบร้อยแล้ว',
 				description: 'ผลผลิตถูกนำเข้ารายการคลังสินค้าแล้ว — จบขั้นตอนการส่งมอบ'
 			};
 		}
 		if (activeService) {
 			return {
 				icon: CheckCircle2,
-				badgeClass: 'bg-amber-100 text-amber-800',
 				dotClass: 'bg-amber-100 text-amber-600',
-				badgeLabel: 'รอคลังตรวจรับเข้าสต็อก',
-				title: 'บันทึกผลผลิตแล้ว รอคลังตรวจรับเข้าสต็อก',
+				title: 'บันทึกผลผลิตแล้ว รอคลังตรวจรับ',
 				description:
-					'บันทึกจำนวนที่ปรุงได้จริงและแจกจ่ายเรียบร้อยแล้ว ระบบตัดสต็อกวัตถุดิบและเพิ่มผลผลิตเข้าสต็อกให้อัตโนมัติ'
+					'บันทึกจำนวนที่ปรุงได้จริงและแจกจ่ายเรียบร้อยแล้ว ระบบตัดยอดคลังวัตถุดิบและเพิ่มผลผลิตเข้าคลังให้อัตโนมัติ'
 			};
 		}
 		if (cookingStarted) {
 			return {
 				icon: Flame,
-				badgeClass: 'bg-orange-100 text-orange-800',
 				dotClass: 'bg-orange-100 text-orange-600',
-				badgeLabel: 'กำลังปรุงอาหาร',
 				title: 'กำลังปรุงอาหารอยู่',
 				description: 'ระบุจำนวนผลผลิตจริง แล้วกดบันทึกผลผลิตด้านล่าง'
 			};
 		}
 		return {
 			icon: CheckCircle2,
-			badgeClass: 'bg-sky-100 text-sky-800',
 			dotClass: 'bg-sky-100 text-sky-600',
-			badgeLabel: 'วัตถุดิบพร้อมปรุง',
 			title: 'วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว',
 			description:
-				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กดปุ่ม "เริ่มปรุงอาหาร" ด้านล่างเพื่อเปลี่ยนสถานะเป็นกำลังผลิตจริง หรือระบุจำนวนผลผลิตจริงเมื่อประกอบอาหารเสร็จ'
+				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กด "เริ่มปรุงอาหาร" เมื่อเริ่มทำ แล้วกรอกจำนวนที่ปรุงได้จริงเมื่อเสร็จ'
 		};
 	});
 
@@ -892,7 +882,7 @@
 			<div>
 				<BackLink
 					href={resolve('/back-office/kitchen')}
-					label="กลับไปครัวกลางและอาหาร"
+					label="กลับไปครัวและอาหาร"
 					class="-ml-3 text-white/80 hover:bg-white/10 hover:text-white"
 				/>
 				<h1 class="mt-2 text-xl font-extrabold tracking-tight sm:text-2xl">
@@ -1156,7 +1146,7 @@
 					<div class="flex items-center justify-between">
 						<Card.Title class="flex items-center gap-2 text-sm font-bold">
 							<PackageCheck class="h-4 w-4 text-emerald-600" />
-							2. คำนวณวัตถุดิบ & สต็อกในคลัง
+							2. คำนวณวัตถุดิบและยอดในคลัง
 						</Card.Title>
 						{#if isIngredientsManuallyEdited}
 							<Button
@@ -1240,7 +1230,7 @@
 												<span
 													class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-red-900"
 												>
-													ขาดสต็อก
+													ของในคลังไม่พอ
 												</span>
 											{:else}
 												<span
@@ -1357,7 +1347,7 @@
 					{/if}
 
 					<p class="text-xs text-muted-foreground">
-						* หากสต็อกในคลังไม่พอ คลังสินค้าสามารถตัดจ่ายบางส่วนในขั้นตอนอนุมัติได้
+						* หากของในคลังไม่พอ คลังสินค้าสามารถตัดจ่ายบางส่วนในขั้นตอนอนุมัติได้
 					</p>
 				</Card.Content>
 			</Card.Root>
@@ -1486,7 +1476,7 @@
 						<div class="flex-1">
 							<h4 class="font-bold">คลังปล่อยของแล้ว พร้อมยืนยันรับวัตถุดิบ</h4>
 							<p class="mt-1 text-xs text-green-700">
-								ปล่อยของโดย: {activeTicket.dispatched_by} · ตัดสต็อกวัตถุดิบแล้ว
+								ปล่อยของโดย: {activeTicket.dispatched_by} · ตัดยอดคลังวัตถุดิบแล้ว
 							</p>
 							<div class="mt-2.5">
 								<Button
@@ -1592,11 +1582,6 @@
 				</div>
 
 				<div class="flex flex-col items-start gap-1.5 sm:items-end">
-					<span
-						class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold {stageCInfo.badgeClass}"
-					>
-						{stageCInfo.badgeLabel}
-					</span>
 					<span class="text-xs text-muted-foreground">
 						สูตร: {activePlan?.label ?? 'เมนูประกอบอาหาร'} ({activePlan?.allocated_target ??
 							allocatedTarget} กล่อง)
@@ -1632,14 +1617,20 @@
 						{/if}
 
 						{#if !isServiceFinalized && !cookingStarted}
-							<Button
-								class="w-full gap-2 bg-orange-600 font-semibold text-white hover:bg-orange-700"
-								disabled={startCookingMutation.isPending}
-								onclick={handleStartCooking}
+							<div
+								class="flex flex-col gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4 sm:flex-row sm:items-center sm:justify-between"
 							>
-								<Flame class="h-4 w-4" />
-								{startCookingMutation.isPending ? 'กำลังเริ่มปรุง...' : 'เริ่มปรุงอาหาร'}
-							</Button>
+								<p class="text-sm text-orange-950">วัตถุดิบครบแล้ว กดเริ่มเมื่อครัวลงมือปรุง</p>
+								<Button
+									size="lg"
+									class="h-12 gap-2 bg-orange-600 px-6 text-base font-semibold text-white shadow-sm hover:bg-orange-700"
+									disabled={startCookingMutation.isPending}
+									onclick={handleStartCooking}
+								>
+									<Flame class="size-5" />
+									{startCookingMutation.isPending ? 'กำลังเริ่มปรุง...' : 'เริ่มปรุงอาหาร'}
+								</Button>
+							</div>
 						{/if}
 
 						<div
@@ -1777,12 +1768,11 @@
 								>
 									✓ บันทึกผลผลิตเรียบร้อยแล้ว
 								</span>
-							{:else}
+							{:else if cookingStarted}
 								<Button
 									class="gap-1.5 bg-primary shadow-sm"
 									onclick={handleRecordService}
-									disabled={recordServiceMutation.isPending || !cookingStarted || !serviceFormValid}
-									title={!cookingStarted ? 'กดเริ่มปรุงอาหารก่อน' : undefined}
+									disabled={recordServiceMutation.isPending || !serviceFormValid}
 								>
 									<Check class="h-4 w-4" />
 									{recordServiceMutation.isPending
