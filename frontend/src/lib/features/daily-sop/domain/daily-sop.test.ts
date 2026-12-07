@@ -41,7 +41,8 @@ import {
 	visibleHistoryDates,
 	type DailySopRoleAssessment,
 	type DailySopRoleCode,
-	type DailySopRoleStatus
+	type DailySopRoleStatus,
+	dailySopRoleFormSchema
 } from './daily-sop';
 import { SOP_RATIO_KEYS } from '$lib/features/sop-ratios/domain/sop-ratio';
 import { validRatios } from '$lib/features/sop-ratios/domain/sop-ratio.fixture';
@@ -709,5 +710,45 @@ describe('Daily SOP page helpers', () => {
 		expect(daySummaryStatus({ recordedRoles: 9, completedRoles: 9, roleCount: 9 })).toBe(
 			'Completed'
 		);
+	});
+});
+
+describe('dailySopRoleFormSchema', () => {
+	const answer = {
+		status: 'Pass' as const,
+		notes: '',
+		observations: '',
+		measured_values: { occupants: 10 as number | null }
+	};
+
+	it('accepts a valid answer and empty measured values', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: { q1: answer, q2: { ...answer, measured_values: { occupants: null } } }
+		});
+		expect(result.success).toBe(true);
+	});
+
+	it('rejects non-numeric and negative measured values', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: {
+				q1: { ...answer, measured_values: { occupants: Number.NaN } },
+				q2: { ...answer, measured_values: { occupants: -1 } }
+			}
+		});
+		expect(result.success).toBe(false);
+		const paths = result.error?.issues.map((item) => item.path.join('.'));
+		expect(paths).toEqual(
+			expect.arrayContaining([
+				'answers.q1.measured_values.occupants',
+				'answers.q2.measured_values.occupants'
+			])
+		);
+	});
+
+	it('requires notes when status is Pending', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: { q1: { ...answer, status: 'Pending', notes: '  ' } }
+		});
+		expect(result.error?.issues[0]?.path).toEqual(['answers', 'q1', 'notes']);
 	});
 });
