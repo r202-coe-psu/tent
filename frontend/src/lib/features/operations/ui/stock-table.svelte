@@ -646,7 +646,7 @@
 				</span>
 				{#if hiddenCount > 0}
 					<span aria-hidden="true" class="text-slate-400">·</span>
-					<span>ซ่อน {hiddenCount} รายการในแคตตาล็อกที่ศูนย์นี้ไม่เคยรับเข้า</span>
+					<span>ซ่อน {hiddenCount} รายการที่ศูนย์นี้ไม่เคยรับเข้า</span>
 				{/if}
 				{#if filtersActive}
 					<Button

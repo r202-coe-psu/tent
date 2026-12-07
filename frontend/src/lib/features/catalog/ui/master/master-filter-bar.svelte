@@ -33,22 +33,23 @@
 	}
 </script>
 
-<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
-	<div class="relative w-full">
-		<Search
-			class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
-			aria-hidden="true"
-		/>
-		<Input
-			type="search"
-			bind:value={q}
-			placeholder={searchPlaceholder}
-			aria-label={searchLabel}
-			class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
-		/>
-	</div>
-
+<div class="border-b border-slate-200/80 p-3 md:p-4">
+	<!-- One wrapping row: search takes what the filters leave on desktop, a full row on narrow screens. -->
 	<div class="flex flex-wrap items-end gap-3">
+		<div class="relative min-w-[240px] flex-1 basis-full lg:basis-0">
+			<Search
+				class="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400"
+				aria-hidden="true"
+			/>
+			<Input
+				type="search"
+				bind:value={q}
+				placeholder={searchPlaceholder}
+				aria-label={searchLabel}
+				class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
+			/>
+		</div>
+
 		{#each selects as filter (filter.id)}
 			<div class="flex min-w-[140px] flex-1 flex-col gap-1.5 md:w-56 md:flex-none">
 				<label for="{switchId}-{filter.id}" class="text-xs font-semibold text-slate-600">
