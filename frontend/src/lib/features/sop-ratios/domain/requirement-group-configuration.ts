@@ -27,20 +27,20 @@ export function updateRequirementGroupConfiguration(
 				[shelterCode]: replace(configuration.overrides[shelterCode] ?? [])
 			}
 		: configuration.overrides;
-	const scopes = [
-		baseline,
-		...Object.values(overrides).map((local) => {
+	const scopes: [string, RequirementGroup[]][] = [
+		['ส่วนกลาง', baseline],
+		...Object.entries(overrides).map(([code, local]): [string, RequirementGroup[]] => {
 			const effective = new Map(baseline.map((entry) => [entry._id, entry]));
 			for (const entry of local) effective.set(entry._id, entry);
-			return [...effective.values()];
+			return [`ศูนย์ ${code}`, [...effective.values()]];
 		})
 	];
-	for (const groups of scopes) {
+	for (const [scope, groups] of scopes) {
 		for (const candidate of groups) {
 			const conflict = findActiveItemMapConflicts(candidate, groups)[0];
 			if (conflict)
 				throw new Error(
-					`สินค้า ${conflict.item_id} ซ้ำในกลุ่ม ${candidate.name} และ ${conflict.group_name}`
+					`สินค้า ${conflict.item_id} ซ้ำในกลุ่ม ${candidate.name} และ ${conflict.group_name} (${scope})`
 				);
 		}
 	}
