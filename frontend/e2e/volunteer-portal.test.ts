@@ -1045,7 +1045,9 @@ test.describe('Digital Pass (CR-092 หน้าจอ 2)', () => {
 		);
 		await page.goto(`/volunteer/ticket/${TRACKING_TOKEN}`);
 
-		await expect(page.getByRole('button', { name: /ขอยกเลิกการสมัครล่วงหน้า/ })).toBeVisible();
+		await expect(
+			page.getByRole('button', { name: /ยกเลิกการสมัคร \(คืนที่ว่างให้ผู้อื่น\)/ })
+		).toBeVisible();
 	});
 
 	test('says so when the token does not resolve', async ({ page }) => {

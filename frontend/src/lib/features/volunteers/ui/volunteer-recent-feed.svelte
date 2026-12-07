@@ -67,7 +67,8 @@
 						<div class="min-w-0 flex-1">
 							<p class="truncate text-xs font-bold text-foreground">{fullName(event.volunteer)}</p>
 							<p class="truncate text-[11px] text-muted-foreground">
-								{jobsById.get(event.assignment.job_id)?.title ?? 'งานอาสา'}
+								{jobsById.get(event.assignment.job_id)?.title ??
+									(event.assignment.station || 'งานอาสา')}
 							</p>
 						</div>
 						<div class="shrink-0 text-right">
