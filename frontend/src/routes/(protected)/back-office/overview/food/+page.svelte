@@ -2,7 +2,16 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { MealCoveragePanel } from '$lib/features/distribution';
+	import { KioskBannerCallDialog, type CallBannerPrefill } from '$lib/features/kiosk-banners';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
+
+	let callOpen = $state(false);
+	let callPrefill = $state<CallBannerPrefill | null>(null);
+
+	function openCall(prefill: CallBannerPrefill) {
+		callPrefill = prefill;
+		callOpen = true;
+	}
 </script>
 
 <svelte:head>
@@ -14,6 +23,24 @@
 		<MealCoveragePanel
 			shelterCode={shelterStore.selectedShelterCode ?? undefined}
 			onOpenPerson={(id) => goto(resolve(`/back-office/evacuee-management/edit/evacuee/${id}`))}
+			onCallBanner={openCall}
 		/>
+		{#if shelterStore.selectedShelterCode}
+			<KioskBannerCallDialog
+				bind:open={callOpen}
+				shelterCode={shelterStore.selectedShelterCode}
+				prefill={callPrefill}
+				onconfirm={({ groupId, screen, prefill }) => {
+					callOpen = false;
+					// Names stay out of the URL: the prefill rides in history state.
+					goto(
+						resolve(
+							`/back-office/kiosks/banners/new?group=${encodeURIComponent(groupId)}&screen=${screen}`
+						),
+						{ state: { bannerPrefill: prefill } }
+					);
+				}}
+			/>
+		{/if}
 	{/key}
 </div>
