@@ -1,0 +1,46 @@
+import { toBangkokLocalInput } from './kiosk-banner-datetime';
+import { KIOSK_BANNER_TEMPLATE_LIMITS } from './kiosk-banner-template';
+
+export const CALL_BANNER_HEADING = 'เรียกพบเจ้าหน้าที่';
+
+const CALL_BANNER_INTRO = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร';
+const NAME_SEPARATOR = ' • ';
+
+export type CallBannerPrefill = {
+	template: { heading: string; body: string };
+	/** Asia/Bangkok `YYYY-MM-DDTHH:mm`, the value `KioskBannerForm` holds. */
+	start_at: string;
+	end_at: string;
+};
+
+export type CallBannerPrefillResult =
+	| { ok: true; prefill: CallBannerPrefill }
+	| { ok: false; reason: 'empty' }
+	| { ok: false; reason: 'too_long'; length: number };
+
+/**
+ * Prefill for a "call to the food point" banner: template text listing the (display-ready) names,
+ * shown from `now` until 23:59 of the same Asia/Bangkok day.
+ */
+export function buildCallBannerPrefill(
+	names: readonly string[],
+	now: Date
+): CallBannerPrefillResult {
+	const usable = names.map((name) => name.trim()).filter((name) => name !== '');
+	if (usable.length === 0) return { ok: false, reason: 'empty' };
+
+	const body = `${CALL_BANNER_INTRO}\n${usable.join(NAME_SEPARATOR)}`;
+	if (body.length > KIOSK_BANNER_TEMPLATE_LIMITS.bodyMax) {
+		return { ok: false, reason: 'too_long', length: body.length };
+	}
+
+	const start = toBangkokLocalInput(now.toISOString());
+	return {
+		ok: true,
+		prefill: {
+			template: { heading: CALL_BANNER_HEADING, body },
+			start_at: start,
+			end_at: `${start.slice(0, 10)}T23:59`
+		}
+	};
+}

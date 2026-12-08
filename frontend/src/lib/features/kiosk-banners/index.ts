@@ -49,6 +49,11 @@ export {
 	detectBannerImageMime
 } from './domain/kiosk-banner-image';
 export type { DecodeBannerImageResult, KioskBannerImageMime } from './domain/kiosk-banner-image';
+export { CALL_BANNER_HEADING, buildCallBannerPrefill } from './domain/kiosk-banner-call-prefill';
+export type {
+	CallBannerPrefill,
+	CallBannerPrefillResult
+} from './domain/kiosk-banner-call-prefill';
 export { fromBangkokLocalInput, toBangkokLocalInput } from './domain/kiosk-banner-datetime';
 export { readBannerFile, validateBannerFile } from './data/kiosk-banner-file';
 export type { BannerImagePayload } from './data/kiosk-banner-file';
