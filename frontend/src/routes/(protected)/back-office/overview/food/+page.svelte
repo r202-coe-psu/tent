@@ -6,7 +6,8 @@
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 
 	let callOpen = $state(false);
-	let callPrefill = $state<CallBannerPrefill | null>(null);
+	// Raw, not a deep proxy: it goes into `history.pushState`, which cannot clone a proxy.
+	let callPrefill = $state.raw<CallBannerPrefill | null>(null);
 
 	function openCall(prefill: CallBannerPrefill) {
 		callPrefill = prefill;
