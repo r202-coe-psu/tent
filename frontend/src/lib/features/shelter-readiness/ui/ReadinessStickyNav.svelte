@@ -29,15 +29,17 @@
 <div
 	class="sticky top-16 z-20 w-full space-y-2.5 rounded-2xl border border-slate-200/90 bg-white/95 p-3 shadow-2xs backdrop-blur-xs sm:p-4"
 >
-	<!-- บรรทัดที่ 1: หมวดหมู่คำถาม (Section Nav) + ปุ่มบันทึกแบบร่าง -->
+	<!-- บรรทัดที่ 1: หมวดหมู่คำถาม + ปุ่มบันทึกแบบร่าง -->
 	<div class="flex flex-wrap items-center justify-between gap-2.5">
 		<!-- Section Jump Buttons -->
 		<div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
 			{#each READINESS_SECTIONS as section, idx (section.id)}
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="sm"
 					onclick={() => onScrollToSection(section.id)}
-					class="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
+					class="h-auto cursor-pointer gap-1.5 rounded-lg border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
 				>
 					<span
 						class="flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-3xs font-bold text-slate-700"
@@ -45,7 +47,7 @@
 						{idx + 1}
 					</span>
 					<span>{section.shortLabel}</span>
-				</button>
+				</Button>
 			{/each}
 		</div>
 
@@ -72,7 +74,7 @@
 	<!-- เส้นแบ่งบางๆ ให้ดูเป็นสัดส่วน -->
 	<div class="border-t border-slate-100"></div>
 
-	<!-- บรรทัดที่ 2: สรุปยอดผลการตรวจ (Tallies) + แถบความคืบหน้า (Progress) -->
+	<!-- บรรทัดที่ 2: สรุปยอดผลการตรวจ + แถบความคืบหน้า -->
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<!-- Tally Badges -->
 		<div class="flex flex-wrap items-center gap-1.5 text-2xs font-medium">

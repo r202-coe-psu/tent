@@ -3,6 +3,7 @@
 	import ReadinessStatusBadge from './ReadinessStatusBadge.svelte';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import { Button } from '$lib/components/ui/button';
+	import * as Table from '$lib/components/ui/table';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import PlusCircle from '@lucide/svelte/icons/plus-circle';
 	import { formatThaiDateTime } from '$lib/utils/date';
@@ -37,28 +38,10 @@
 
 <StaffPageShell
 	title="การประเมินความพร้อมศูนย์"
-	description="{shelterName} · ประวัติการตรวจประเมินตามมาตรฐานศูนย์พักพิงอัจฉริยะ"
+	description={shelterName !== shelterCode
+		? `${shelterName} · มาตรฐานศูนย์พักพิงอัจฉริยะ`
+		: 'ตามมาตรฐานศูนย์พักพิงอัจฉริยะ'}
 >
-	{#snippet meta()}
-		<div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-			<span class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-				>{shelterCode}</span
-			>
-			<span
-				>ตรวจแล้ว <span class="font-semibold text-foreground tabular-nums"
-					>{assessments.length}</span
-				> รอบ</span
-			>
-			{#if latestSubmitted}
-				<span>· ล่าสุด</span>
-				<ReadinessStatusBadge
-					verdict={latestSubmitted.verdict}
-					status={latestSubmitted.status}
-					size="sm"
-				/>
-			{/if}
-		</div>
-	{/snippet}
 	{#snippet actions()}
 		<Button onclick={onOpenStartModal} class="min-h-11 gap-2 px-4 text-sm font-semibold">
 			<PlusCircle class="size-4" aria-hidden="true" />
@@ -71,7 +54,96 @@
 			ยังไม่มีประวัติการตรวจประเมิน กด “เริ่มทำแบบประเมิน” เพื่อเริ่มรอบแรก
 		</div>
 	{:else}
-		<div class="overflow-hidden rounded-xl border bg-card">
+		<dl class="mb-4 grid gap-3 sm:grid-cols-3">
+			<div class="space-y-1.5 rounded-xl border bg-card p-4">
+				<dt class="text-xs font-medium text-muted-foreground">สถานะความพร้อมล่าสุด</dt>
+				<dd>
+					{#if latestSubmitted}
+						<ReadinessStatusBadge
+							verdict={latestSubmitted.verdict}
+							status={latestSubmitted.status}
+							size="sm"
+						/>
+					{:else}
+						<span class="text-sm text-muted-foreground">ยังไม่มีรอบที่ส่งผลแล้ว</span>
+					{/if}
+				</dd>
+			</div>
+			<div class="space-y-1.5 rounded-xl border bg-card p-4">
+				<dt class="text-xs font-medium text-muted-foreground">จำนวนรอบที่ตรวจ</dt>
+				<dd class="text-lg font-bold text-foreground tabular-nums">{assessments.length} รอบ</dd>
+			</div>
+			<div class="space-y-1.5 rounded-xl border bg-card p-4">
+				<dt class="text-xs font-medium text-muted-foreground">ผู้ตรวจรอบล่าสุด</dt>
+				<dd class="truncate text-sm font-semibold text-foreground">
+					{latestSubmitted?.submitted_by ?? latestSubmitted?.created_by ?? '-'}
+				</dd>
+			</div>
+		</dl>
+
+		<div class="hidden overflow-hidden rounded-xl border bg-card md:block">
+			<Table.Root>
+				<Table.Header>
+					<Table.Row class="bg-muted/50 hover:bg-muted/50">
+						<Table.Head class="px-5 text-left">วันที่ตรวจ</Table.Head>
+						<Table.Head class="text-center">ระดับ</Table.Head>
+						<Table.Head class="text-center">ผู้ประเมิน</Table.Head>
+						<Table.Head class="text-center">สรุปการประเมิน</Table.Head>
+						<Table.Head class="text-center">ความครบถ้วน</Table.Head>
+						<Table.Head class="text-center">ผลการประเมิน</Table.Head>
+						<Table.Head class="px-5 text-right"><span class="sr-only">การจัดการ</span></Table.Head>
+					</Table.Row>
+				</Table.Header>
+				<Table.Body>
+					{#each assessments as doc (doc._id)}
+						<Table.Row>
+							<Table.Cell class="px-5 text-left font-semibold tabular-nums">
+								{formatDate(doc.submitted_at ?? doc.created_at)}
+							</Table.Cell>
+							<Table.Cell class="text-center">
+								<span
+									class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
+									>{tierLabel(doc.tier)}</span
+								>
+							</Table.Cell>
+							<Table.Cell class="max-w-40 truncate text-center text-muted-foreground">
+								{doc.submitted_by ?? doc.header.assessor_name ?? doc.created_by}
+							</Table.Cell>
+							<Table.Cell class="text-center text-xs tabular-nums">
+								<span class="font-semibold text-emerald-700"
+									>มีครบ {doc.summary.fully_ready_count}</span
+								>
+								<span class="text-muted-foreground">·</span>
+								<span class="font-semibold text-amber-700">บางส่วน {doc.summary.partial_count}</span
+								>
+								<span class="text-muted-foreground">·</span>
+								<span class="font-semibold text-rose-700">ไม่มี {doc.summary.none_count}</span>
+							</Table.Cell>
+							<Table.Cell class="text-center font-medium tabular-nums">
+								{percentReady(doc)}%
+							</Table.Cell>
+							<Table.Cell class="text-center">
+								<ReadinessStatusBadge verdict={doc.verdict} status={doc.status} size="sm" />
+							</Table.Cell>
+							<Table.Cell class="px-5 text-right">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									class="gap-1.5 border-primary/25 font-semibold text-primary hover:bg-primary/5 hover:text-primary"
+									onclick={() => onSelectAssessment(doc)}
+								>
+									{doc.status === 'draft' ? 'ทำต่อ' : 'ดูผล'}
+									<ClipboardCheck class="size-3.5" aria-hidden="true" />
+								</Button>
+							</Table.Cell>
+						</Table.Row>
+					{/each}
+				</Table.Body>
+			</Table.Root>
+		</div>
+
+		<div class="overflow-hidden rounded-xl border bg-card md:hidden">
 			{#each assessments as doc (doc._id)}
 				{@const percent = percentReady(doc)}
 				<article
@@ -118,14 +190,15 @@
 							ผู้ประเมิน {doc.submitted_by ?? doc.header.assessor_name ?? doc.created_by}
 						</p>
 					</div>
-					<button
-						class="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-primary/25 px-4 text-sm font-semibold whitespace-nowrap text-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:w-auto"
+					<Button
 						type="button"
+						variant="outline"
+						class="min-h-11 w-full gap-2 border-primary/25 px-4 text-sm font-semibold whitespace-nowrap text-primary hover:bg-primary/5 hover:text-primary sm:w-auto"
 						onclick={() => onSelectAssessment(doc)}
 					>
-						{doc.status === 'draft' ? 'ทำต่อ (Draft)' : 'ดูผลการตรวจ'}
+						{doc.status === 'draft' ? 'ทำต่อ' : 'ดูผลการตรวจ'}
 						<ClipboardCheck class="size-4" aria-hidden="true" />
-					</button>
+					</Button>
 				</article>
 			{/each}
 		</div>

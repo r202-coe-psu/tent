@@ -1,9 +1,12 @@
 <script lang="ts">
 	import type { Component } from 'svelte';
+	import type { SuperForm } from 'sveltekit-superforms';
 	import type { ReadinessSummaryTally, ReadinessVerdict } from '../domain/readiness.types';
+	import type { ReadinessAssessmentFormValues } from '../domain/readiness.form';
 	import * as Card from '$lib/components/ui/card';
+	import * as Form from '$lib/components/ui/form';
 	import { Button } from '$lib/components/ui/button';
-	import { Label } from '$lib/components/ui/label';
+	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
@@ -13,26 +16,20 @@
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 
 	interface Props {
+		form: SuperForm<ReadinessAssessmentFormValues>;
 		summary: ReadinessSummaryTally;
-		selectedVerdict: ReadinessVerdict | null;
-		justificationNote: string;
 		submitting?: boolean;
 		readOnly?: boolean;
-		onSelectVerdict: (verdict: ReadinessVerdict) => void;
-		onChangeNote: (note: string) => void;
 		onSubmitVerdict: () => void;
 	}
 
-	let {
-		summary,
-		selectedVerdict,
-		justificationNote = $bindable(''),
-		submitting = false,
-		readOnly = false,
-		onSelectVerdict,
-		onChangeNote,
-		onSubmitVerdict
-	}: Props = $props();
+	let { form, summary, submitting = false, readOnly = false, onSubmitVerdict }: Props = $props();
+
+	// The form instance is created once by the page and never swapped.
+	// svelte-ignore state_referenced_locally
+	const { form: formData } = form;
+
+	const selectedVerdict = $derived($formData.verdict);
 
 	const verdictOptions: {
 		id: ReadinessVerdict;
@@ -45,7 +42,7 @@
 	}[] = [
 		{
 			id: 'ready',
-			label: 'พร้อมเปิดใช้งาน (Ready)',
+			label: 'พร้อมเปิดใช้งาน',
 			subtext: 'องค์ประกอบจำเป็นมีครบถ้วน สามารถรองรับผู้เข้าพักได้อย่างปลอดภัย',
 			icon: CheckCircle2,
 			borderClass: 'border-emerald-300',
@@ -54,7 +51,7 @@
 		},
 		{
 			id: 'conditional_pass',
-			label: 'พร้อมแบบมีเงื่อนไข (Conditional)',
+			label: 'พร้อมแบบมีเงื่อนไข',
 			subtext: 'มีบางส่วนที่ต้องบริหารจัดการชดเชย แต่สามารถเปิดบริการขั้นต้นได้',
 			icon: AlertTriangle,
 			borderClass: 'border-amber-300',
@@ -63,7 +60,7 @@
 		},
 		{
 			id: 'not_ready',
-			label: 'ยังไม่พร้อมเปิดใช้งาน (Not Ready)',
+			label: 'ยังไม่พร้อมเปิดใช้งาน',
 			subtext: 'ขาดองค์ประกอบสำคัญด้านความปลอดภัยขั้นพื้นฐาน ไม่ควรเปิดรับผู้พักพิง',
 			icon: XCircle,
 			borderClass: 'border-rose-300',
@@ -80,19 +77,13 @@
 			textActive: 'text-blue-700'
 		}
 	];
-
-	const canSubmit = $derived(
-		selectedVerdict !== null && justificationNote.trim().length > 0 && !submitting
-	);
 </script>
 
 <Card.Root class="border-2 border-slate-300 bg-white shadow-sm">
 	<Card.Header class="border-b border-slate-100 bg-slate-50/60 pb-3">
 		<div class="flex items-center gap-2 text-slate-800">
 			<ShieldCheck class="size-5 text-primary" />
-			<Card.Title class="text-base font-bold">
-				การสรุปและตัดสินผลการตรวจประเมินความพร้อม (Final Verdict)
-			</Card.Title>
+			<Card.Title class="text-base font-bold">การสรุปและตัดสินผลการตรวจประเมินความพร้อม</Card.Title>
 		</div>
 		<Card.Description class="text-xs text-slate-500">
 			ผู้ตรวจประเมินเป็นผู้ตัดสินใจเลือกผลลัพธ์สุดท้าย
@@ -142,47 +133,61 @@
 		{/if}
 
 		<!-- Verdict Options Selection -->
-		<div class="space-y-2">
-			<Label class="text-xs font-bold text-slate-800">
+		<Form.Fieldset {form} name="verdict" class="space-y-2">
+			<Form.Legend class="text-xs font-bold text-slate-800">
 				ผลการตัดสินความพร้อมศูนย์พักพิง (เลือก 1 รายการ)
-			</Label>
+			</Form.Legend>
 
-			<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+			<RadioGroup.Root
+				disabled={readOnly}
+				bind:value={
+					() => $formData.verdict ?? '', (v) => ($formData.verdict = v as ReadinessVerdict)
+				}
+				class="grid grid-cols-1 gap-2.5 sm:grid-cols-2"
+			>
 				{#each verdictOptions as opt (opt.id)}
 					{@const Icon = opt.icon}
 					{@const isSelected = selectedVerdict === opt.id}
-					<button
-						type="button"
-						disabled={readOnly}
-						onclick={() => onSelectVerdict(opt.id)}
-						class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all {isSelected
+					<label
+						class="flex items-start gap-3 rounded-xl border p-3.5 text-left transition-all {readOnly
+							? 'cursor-default'
+							: 'cursor-pointer'} {isSelected
 							? opt.bgActive
 							: 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50'}"
 					>
+						<RadioGroup.Item value={opt.id} class="mt-0.5" aria-label={opt.label} />
 						<Icon class="size-5 shrink-0 pt-0.5 {opt.textActive}" />
 						<div class="space-y-0.5">
 							<span class="block text-xs font-bold text-slate-900">{opt.label}</span>
 							<span class="block text-2xs leading-relaxed text-slate-600">{opt.subtext}</span>
 						</div>
-					</button>
+					</label>
 				{/each}
-			</div>
-		</div>
+			</RadioGroup.Root>
+			<Form.FieldErrors class="text-xs" />
+		</Form.Fieldset>
 
 		<!-- Justification Note Textarea -->
-		<div class="space-y-1.5">
-			<Label class="text-xs font-bold text-slate-800">
-				เหตุผลประกอบการตัดสินใจ / มาตรการชดเชยรองรับความเสี่ยง <span class="text-rose-500">*</span>
-			</Label>
-			<Textarea
-				disabled={readOnly}
-				value={justificationNote}
-				oninput={(e) => onChangeNote((e.currentTarget as HTMLTextAreaElement).value)}
-				placeholder="ระบุข้อเท็จจริงหน้างาน เหตุผลที่ตัดสินผ่านหรือมีเงื่อนไข เช่น 'ได้รับการสนับสนุนเครื่องปั่นไฟสำรองจาก อปท. ข้างเคียงแล้ว กำลังเดินทางมาถึงก่อนเริ่มรับผู้เข้าพัก'..."
-				rows={3}
-				class="text-xs"
-			/>
-		</div>
+		<Form.Field {form} name="justification_note" class="space-y-1.5">
+			<Form.Control>
+				{#snippet children({ props })}
+					<Form.Label class="text-xs font-bold text-slate-800">
+						เหตุผลประกอบการตัดสินใจ / มาตรการชดเชยรองรับความเสี่ยง <span class="text-rose-500"
+							>*</span
+						>
+					</Form.Label>
+					<Textarea
+						{...props}
+						disabled={readOnly}
+						bind:value={$formData.justification_note}
+						placeholder="ระบุข้อเท็จจริงหน้างาน เหตุผลที่ตัดสินผ่านหรือมีเงื่อนไข เช่น 'ได้รับการสนับสนุนเครื่องปั่นไฟสำรองจาก อปท. ข้างเคียงแล้ว กำลังเดินทางมาถึงก่อนเริ่มรับผู้เข้าพัก'..."
+						rows={3}
+						class="text-xs"
+					/>
+				{/snippet}
+			</Form.Control>
+			<Form.FieldErrors class="text-xs" />
+		</Form.Field>
 	</Card.Content>
 
 	<!-- Action Footer -->
@@ -196,7 +201,7 @@
 
 			<Button
 				onclick={onSubmitVerdict}
-				disabled={!canSubmit}
+				disabled={submitting}
 				class="min-h-10 gap-2 bg-primary px-5 text-xs font-bold text-primary-foreground shadow-2xs hover:bg-primary-dark"
 			>
 				{#if submitting}
@@ -204,7 +209,7 @@
 					กำลังยืนยันผล...
 				{:else}
 					<ShieldCheck class="size-4" />
-					ยืนยันผลการประเมิน (Submit Verdict)
+					ยืนยันผลการประเมิน
 				{/if}
 			</Button>
 		</Card.Footer>

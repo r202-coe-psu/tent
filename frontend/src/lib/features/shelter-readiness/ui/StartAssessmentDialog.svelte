@@ -3,6 +3,8 @@
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
+	import * as Select from '$lib/components/ui/select/index.js';
+	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import PlusCircle from '@lucide/svelte/icons/plus-circle';
 	import CopyPlus from '@lucide/svelte/icons/copy-plus';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
@@ -23,6 +25,12 @@
 		onStartPrefilled,
 		onCancel
 	}: Props = $props();
+
+	const tierOptions: { value: ReadinessTier; label: string }[] = [
+		{ value: 'community', label: 'ระดับชุมชน (10+ คน / บ้านพัก 1-2 ชั้น)' },
+		{ value: 'local_admin', label: 'ระดับ อปท. (50–500 คน / วัด โรงเรียน มัสยิด)' },
+		{ value: 'city', label: 'ระดับเมือง (5,000+ คน / มหาวิทยาลัย ศูนย์ประชุม)' }
+	];
 
 	let startMode = $state<'new' | 'prefill'>('new');
 	let selectedTier = $state<ReadinessTier>('local_admin');
@@ -61,7 +69,7 @@
 			</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="space-y-4 py-3">
+		<RadioGroup.Root bind:value={startMode} class="gap-4 py-3">
 			<!-- Option 1: คัดลอกจากรอบล่าสุด (ถ้ามี) -->
 			{#if latestAssessment}
 				<label
@@ -70,14 +78,7 @@
 						? 'border-primary bg-primary/5 ring-2 ring-primary/30'
 						: 'border-slate-200 bg-white hover:border-slate-300'}"
 				>
-					<input
-						type="radio"
-						name="startMode"
-						value="prefill"
-						checked={startMode === 'prefill'}
-						onchange={() => (startMode = 'prefill')}
-						class="mt-1"
-					/>
+					<RadioGroup.Item value="prefill" class="mt-1" />
 					<div class="space-y-1">
 						<div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
 							<CopyPlus class="size-4 text-primary" />
@@ -105,14 +106,7 @@
 					? 'border-primary bg-primary/5 ring-2 ring-primary/30'
 					: 'border-slate-200 bg-white hover:border-slate-300'}"
 			>
-				<input
-					type="radio"
-					name="startMode"
-					value="new"
-					checked={startMode === 'new'}
-					onchange={() => (startMode = 'new')}
-					class="mt-1"
-				/>
+				<RadioGroup.Item value="new" class="mt-1" />
 				<div class="flex-1 space-y-2">
 					<div class="flex items-center gap-1.5 text-xs font-bold text-slate-900">
 						<PlusCircle class="size-4 text-slate-700" />
@@ -126,23 +120,25 @@
 					{#if startMode === 'new'}
 						<div class="space-y-1.5 border-t border-slate-200/80 pt-2">
 							<Label class="text-2xs font-bold text-slate-700">
-								เลือกระดับมาตรฐานของศูนย์พักพิง (Tier):
+								เลือกระดับมาตรฐานของศูนย์พักพิง:
 							</Label>
-							<select
-								bind:value={selectedTier}
-								class="w-full rounded-lg border border-slate-300 bg-white p-2 text-xs font-semibold text-slate-800 shadow-2xs focus:border-primary focus:outline-hidden"
-							>
-								<option value="community">ระดับชุมชน (10+ คน / บ้านพัก 1-2 ชั้น)</option>
-								<option value="local_admin">ระดับ อปท. (50–500 คน / วัด โรงเรียน มัสยิด)</option>
-								<option value="city">ระดับเมือง (5,000+ คน / มหาวิทยาลัย ศูนย์ประชุม)</option>
-							</select>
+							<Select.Root type="single" bind:value={selectedTier}>
+								<Select.Trigger class="w-full text-xs font-semibold text-slate-800">
+									{tierOptions.find((o) => o.value === selectedTier)?.label}
+								</Select.Trigger>
+								<Select.Content>
+									{#each tierOptions as opt (opt.value)}
+										<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 						</div>
 					{/if}
 				</div>
 			</label>
-		</div>
+		</RadioGroup.Root>
 
-		<Dialog.Footer class="gap-2 sm:gap-0">
+		<Dialog.Footer class="gap-2 sm:gap-2">
 			<Button variant="outline" size="sm" onclick={onCancel}>ยกเลิก</Button>
 			<Button
 				size="sm"
