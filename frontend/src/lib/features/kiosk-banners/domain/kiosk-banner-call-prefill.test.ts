@@ -11,6 +11,7 @@ describe('buildCallBannerPrefill', () => {
 		expect(result).toEqual({
 			ok: true,
 			prefill: {
+				title: 'เรียกพบเจ้าหน้าที่',
 				template: {
 					heading: 'เรียกพบเจ้าหน้าที่',
 					body: 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร\nสมชาย ก. • สมหญิง ข. • มานี ค.'

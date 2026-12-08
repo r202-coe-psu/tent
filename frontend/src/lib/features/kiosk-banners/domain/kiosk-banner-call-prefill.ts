@@ -7,6 +7,7 @@ const CALL_BANNER_INTRO = 'ขอเชิญผู้มีรายชื่�
 const NAME_SEPARATOR = ' • ';
 
 export type CallBannerPrefill = {
+	title: string;
 	template: { heading: string; body: string };
 	/** Asia/Bangkok `YYYY-MM-DDTHH:mm`, the value `KioskBannerForm` holds. */
 	start_at: string;
@@ -38,6 +39,7 @@ export function buildCallBannerPrefill(
 	return {
 		ok: true,
 		prefill: {
+			title: CALL_BANNER_HEADING,
 			template: { heading: CALL_BANNER_HEADING, body },
 			start_at: start,
 			end_at: `${start.slice(0, 10)}T23:59`

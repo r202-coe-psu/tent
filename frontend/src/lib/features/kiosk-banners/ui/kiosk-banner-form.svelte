@@ -93,6 +93,7 @@
 					...(prefill
 						? {
 								source: 'template' as const,
+								title: prefill.title,
 								template: { ...empty.template, ...prefill.template },
 								start_at: prefill.start_at,
 								end_at: prefill.end_at

@@ -774,6 +774,7 @@ describe('KioskBannerForm', () => {
 
 	describe('prefill', () => {
 		const prefill: CallBannerPrefill = {
+			title: 'เรียกพบเจ้าหน้าที่',
 			template: { heading: 'เรียกพบเจ้าหน้าที่', body: 'ขอเชิญผู้มีรายชื่อ\nสมชาย ใจดี' },
 			start_at: '2026-12-08T09:30',
 			end_at: '2026-12-08T23:59'
@@ -783,6 +784,7 @@ describe('KioskBannerForm', () => {
 			render(undefined, undefined, { defaultGroupId: GROUP_A, prefill });
 
 			expect(q('label[for="banner-image"]')).toBeNull();
+			expect(field('title').value).toBe('เรียกพบเจ้าหน้าที่');
 			expect(q<HTMLInputElement>('#banner-template-heading')?.value).toBe('เรียกพบเจ้าหน้าที่');
 			expect(q<HTMLTextAreaElement>('#banner-template-body')?.value).toBe(
 				'ขอเชิญผู้มีรายชื่อ\nสมชาย ใจดี'
@@ -797,7 +799,6 @@ describe('KioskBannerForm', () => {
 		it('keeps the prefilled text editable and saves it with the chosen group and screen', async () => {
 			render(undefined, 'portrait', { defaultGroupId: GROUP_B, prefill });
 			type(q<HTMLInputElement>('#banner-template-heading') as HTMLInputElement, 'เรียกพบด่วน');
-			type(field('title'), 'เรียกพบเจ้าหน้าที่');
 
 			await submit();
 
