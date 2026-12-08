@@ -8,9 +8,12 @@
 	import { toast } from 'svelte-sonner';
 	import { Alert, AlertDescription } from '$lib/components/ui/alert/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { buildCallBannerPrefill, type CallBannerPrefill } from '$lib/features/kiosk-banners';
 	import { useMealServiceReceipts, useMealServices } from '$lib/features/kitchen';
 	import { useEvacuees, useMovements, zoneLabel } from '$lib/features/people';
+	import { maskedMemberName } from '$lib/features/public-register';
 	import { useShelter } from '$lib/features/shelters';
 	import { downloadCsv } from '$lib/utils/download-csv';
 	import { useDistributionLogsByRange } from '../../application/queries';
@@ -42,6 +45,7 @@
 		coverageResidents,
 		coverageZones,
 		filterCoverageRows,
+		isShortOfMeals,
 		pageSlice,
 		sortCoverageRows,
 		thaiToday,
@@ -64,9 +68,14 @@
 		shelterCode?: string;
 		/** When set, each name opens that person's record (the host page decides where). */
 		onOpenPerson?: (id: string) => void;
+		/**
+		 * When set, people short of meals can be ticked and called to the food point: the host gets
+		 * the banner prefill (masked names) and decides where to take it.
+		 */
+		onCallBanner?: (prefill: CallBannerPrefill) => void;
 	}
 
-	let { shelterCode, onOpenPerson }: Props = $props();
+	let { shelterCode, onOpenPerson, onCallBanner }: Props = $props();
 
 	const PAGE_SIZE = 20;
 
@@ -190,6 +199,20 @@
 		coverageZones(allRows).map((code) => ({ value: code, label: zoneLabel(code, shelterZones) }))
 	);
 	const paged = $derived(pageSlice(rows, pickedPage, PAGE_SIZE));
+
+	// Ticks belong to one shelter: another shelter's list starts with none.
+	let ticks = $state<{ shelter: string | undefined; ids: string[] }>({
+		shelter: undefined,
+		ids: []
+	});
+	const pickedIds = $derived(new Set(ticks.shelter === shelterCode ? ticks.ids : []));
+	const tickable = $derived(rows.filter(isShortOfMeals));
+	const ticked = $derived(tickable.filter((r) => pickedIds.has(r.id)));
+	const allTicked = $derived(tickable.length > 0 && ticked.length === tickable.length);
+	// Names go on a kiosk screen anyone can read: first name and masked surname, as in public search.
+	const callNames = $derived(ticked.map((r) => maskedMemberName(r.firstName, r.lastName)));
+	const callCheck = $derived(buildCallBannerPrefill(callNames, new Date()));
+	const callTooLong = $derived(!callCheck.ok && callCheck.reason === 'too_long');
 	const emptyReasons = $derived(
 		coverageEmptyReasons({
 			single,
@@ -216,6 +239,17 @@
 		query = '';
 		zone = ALL_ZONES;
 		pickedPage = 1;
+	}
+	function setTicked(ids: readonly string[], picked: boolean) {
+		const current = ticks.shelter === shelterCode ? ticks.ids : [];
+		const next = picked
+			? [...new Set([...current, ...ids])]
+			: current.filter((id) => !ids.includes(id));
+		ticks = { shelter: shelterCode, ids: next };
+	}
+	function callToBanner() {
+		const result = buildCallBannerPrefill(callNames, new Date());
+		if (result.ok) onCallBanner?.(result.prefill);
 	}
 	function exportCsv() {
 		downloadCsv(
@@ -430,6 +464,36 @@
 					<Button variant="outline" class="h-11 sm:h-10" onclick={clearFilters}>ล้างตัวกรอง</Button>
 				</div>
 			{:else}
+				{#if onCallBanner}
+					<div
+						class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-3"
+					>
+						<label class="flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+							<Checkbox
+								aria-label="เลือกทั้งหมดที่รับไม่ถึง {MIN_MEALS_PER_DAY} มื้อ"
+								disabled={tickable.length === 0}
+								checked={allTicked}
+								indeterminate={ticked.length > 0 && !allTicked}
+								onCheckedChange={(v) =>
+									setTicked(
+										tickable.map((r) => r.id),
+										v === true
+									)}
+							/>
+							เลือกทั้งหมดที่รับไม่ถึง {MIN_MEALS_PER_DAY} มื้อ ({tickable.length} คน)
+						</label>
+						<div class="flex flex-wrap items-center justify-end gap-3">
+							{#if callTooLong}
+								<p class="text-sm font-semibold text-red-700" role="status">
+									รายชื่อยาวเกินแบนเนอร์ — ลดจำนวนคน
+								</p>
+							{/if}
+							<Button class="h-11 sm:h-10" disabled={!callCheck.ok} onclick={callToBanner}>
+								เรียกพบ ({ticked.length})
+							</Button>
+						</div>
+					</div>
+				{/if}
 				<MealCoverageTable
 					{paged}
 					total={rows.length}
@@ -438,6 +502,9 @@
 					{multiDay}
 					{zoneName}
 					{onOpenPerson}
+					selection={onCallBanner
+						? { ids: pickedIds, onToggle: (id, picked) => setTicked([id], picked) }
+						: undefined}
 					onPageChange={(next) => (pickedPage = next)}
 				/>
 			{/if}

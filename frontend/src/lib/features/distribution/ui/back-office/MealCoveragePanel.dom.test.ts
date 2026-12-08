@@ -448,6 +448,119 @@ describe('MealCoveragePanel', () => {
 	});
 });
 
+describe('call banner', () => {
+	const INTRO = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร';
+	const onCallBanner = vi.fn();
+	const mountWithCall = () => {
+		cmp = mount(MealCoveragePanel, {
+			target: document.body,
+			props: { shelterCode: 'SH001', onCallBanner }
+		});
+		flushSync();
+		typeDay('2026-11-09');
+	};
+	const rowBox = (index: number) =>
+		document.querySelectorAll('tbody tr')[index]?.querySelector('[role="checkbox"]') as
+			HTMLButtonElement | undefined;
+	const selectAll = () =>
+		document.querySelector('[aria-label="เลือกทั้งหมดที่รับไม่ถึง 2 มื้อ"]') as HTMLButtonElement;
+	const callButton = () =>
+		Array.from(document.querySelectorAll('button')).find((b) =>
+			b.textContent?.trim().startsWith('เรียกพบ')
+		) as HTMLButtonElement | undefined;
+
+	beforeEach(() => {
+		onCallBanner.mockReset();
+		env.evacuees.data = [
+			person('evacuee:A', 'สมชาย'),
+			person('evacuee:B', 'สมศรี'),
+			person('evacuee:C', 'กนก'),
+			person('evacuee:D', 'สมหญิง')
+		];
+		// A has 1 meal, B has 2 (complete), C and D have none.
+		env.logs.data = {
+			items: [
+				log('evacuee:A', 'breakfast'),
+				log('evacuee:B', 'breakfast'),
+				log('evacuee:B', 'lunch')
+			],
+			skipped: []
+		};
+	});
+
+	it('shows no checkboxes and no call button without onCallBanner', () => {
+		render();
+		expect(document.querySelectorAll('tbody [role="checkbox"]')).toHaveLength(0);
+		expect(callButton()).toBeUndefined();
+	});
+
+	it('lets a row that already has 2 meals not be ticked', () => {
+		mountWithCall();
+		// rows: กนก (none), สมหญิง (none), สมชาย (1 meal), สมศรี (complete)
+		expect(rowTexts()[3]).toContain('สมศรี');
+		expect(rowBox(3)?.disabled).toBe(true);
+		expect(rowBox(0)?.disabled).toBe(false);
+	});
+
+	it('calls the banner with the masked names of the people ticked, joined after the intro', () => {
+		mountWithCall();
+		expect(callButton()?.disabled).toBe(true);
+		click(rowBox(0));
+		click(rowBox(2));
+		expect(callButton()?.textContent).toContain('เรียกพบ (2)');
+		click(callButton());
+		expect(onCallBanner).toHaveBeenCalledOnce();
+		expect(onCallBanner.mock.calls[0][0]).toEqual({
+			title: 'เรียกพบเจ้าหน้าที่',
+			template: { heading: 'เรียกพบเจ้าหน้าที่', body: `${INTRO}\nกนก ใ**** • สมชาย ใ****` },
+			start_at: '2026-11-10T12:00',
+			end_at: '2026-11-10T23:59'
+		});
+	});
+
+	it('does not call when nothing is ticked', () => {
+		mountWithCall();
+		expect(callButton()?.textContent?.trim()).toBe('เรียกพบ (0)');
+		click(callButton());
+		expect(onCallBanner).not.toHaveBeenCalled();
+	});
+
+	it('selects everyone short in the search result and unselects them on a second press', () => {
+		mountWithCall();
+		search('สม');
+		click(selectAll());
+		expect(callButton()?.textContent).toContain('เรียกพบ (2)');
+		click(callButton());
+		expect(onCallBanner.mock.calls[0][0].template.body).toBe(
+			`${INTRO}\nสมหญิง ใ**** • สมชาย ใ****`
+		);
+		click(selectAll());
+		expect(callButton()?.textContent).toContain('เรียกพบ (0)');
+	});
+
+	it('selects the short people of every page, not only the visible one', () => {
+		env.evacuees.data = Array.from({ length: 25 }, (_, i) =>
+			person(`evacuee:${i}`, `ชื่อ${String(i).padStart(2, '0')}`)
+		);
+		env.logs.data = { items: [], skipped: [] };
+		mountWithCall();
+		expect(rowTexts()).toHaveLength(20);
+		click(selectAll());
+		expect(callButton()?.textContent).toContain('เรียกพบ (25)');
+	});
+
+	it('disables the call and says why when the names do not fit one banner', () => {
+		env.evacuees.data = Array.from({ length: 45 }, (_, i) =>
+			person(`evacuee:${i}`, `ชื่อ${String(i).padStart(2, '0')}`)
+		);
+		env.logs.data = { items: [], skipped: [] };
+		mountWithCall();
+		click(selectAll());
+		expect(callButton()?.disabled).toBe(true);
+		expect(bodyText()).toContain('รายชื่อยาวเกินแบนเนอร์ — ลดจำนวนคน');
+	});
+});
+
 const todayLog = (id: string, meal: string) => ({
 	...log(id, meal),
 	distributed_at: '2026-11-10T01:00:00Z'

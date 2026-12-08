@@ -94,6 +94,8 @@ export type {
 	PublicBookingMember
 } from './domain/booking';
 
+export { maskedMemberName } from './domain/residence-mask';
+
 export {
 	toUnassignedRegistrationPayload,
 	unassignedRegistrationErrorMessage,
