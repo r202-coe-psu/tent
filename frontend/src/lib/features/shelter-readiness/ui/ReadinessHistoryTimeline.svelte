@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ShelterReadinessAssessmentDoc } from '../domain/readiness.types';
+	import { readinessTierLabel } from '../domain/readiness.utils';
 	import ReadinessStatusBadge from './ReadinessStatusBadge.svelte';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import { Button } from '$lib/components/ui/button';
@@ -25,9 +26,6 @@
 		if (!isoStr) return '-';
 		return formatThaiDateTime(isoStr) || isoStr;
 	}
-
-	const tierLabel = (tier: ShelterReadinessAssessmentDoc['tier']) =>
-		tier === 'community' ? 'ระดับชุมชน' : tier === 'local_admin' ? 'ระดับ อปท.' : 'ระดับเมือง';
 
 	function percentReady(doc: ShelterReadinessAssessmentDoc): number {
 		const { fully_ready_count: a, partial_count: b, none_count: c } = doc.summary;
@@ -103,11 +101,11 @@
 							<Table.Cell class="text-center">
 								<span
 									class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-									>{tierLabel(doc.tier)}</span
+									>{readinessTierLabel(doc.tier)}</span
 								>
 							</Table.Cell>
 							<Table.Cell class="max-w-40 truncate text-center text-muted-foreground">
-								{doc.submitted_by ?? doc.header.assessor_name ?? doc.created_by}
+								{doc.submitted_by || doc.header.assessor_name || doc.created_by}
 							</Table.Cell>
 							<Table.Cell class="text-center text-xs tabular-nums">
 								<span class="font-semibold text-emerald-700"
@@ -156,7 +154,7 @@
 							</h2>
 							<span
 								class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary"
-								>{tierLabel(doc.tier)}</span
+								>{readinessTierLabel(doc.tier)}</span
 							>
 							<ReadinessStatusBadge verdict={doc.verdict} status={doc.status} size="sm" />
 						</div>
@@ -187,7 +185,7 @@
 							<div class="h-full rounded-full bg-primary" style:width="{percent}%"></div>
 						</div>
 						<p class="mt-2 text-xs text-muted-foreground">
-							ผู้ประเมิน {doc.submitted_by ?? doc.header.assessor_name ?? doc.created_by}
+							ผู้ประเมิน {doc.submitted_by || doc.header.assessor_name || doc.created_by}
 						</p>
 					</div>
 					<Button

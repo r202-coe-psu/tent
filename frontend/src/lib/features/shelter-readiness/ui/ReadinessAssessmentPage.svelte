@@ -18,6 +18,7 @@
 		buildInitialAnswersFromCatalog,
 		createAssessmentDocPrefilledFromLatest,
 		createNewAssessmentDoc,
+		readinessTierLabel,
 		tallyAssessmentSummary
 	} from '../domain/readiness.utils';
 	import {
@@ -84,7 +85,10 @@
 
 	/** Which button started the current submit: `form.submit()` runs `onUpdate` for both. */
 	let intent = $state<'draft' | 'submit'>('draft');
-	/** Set by `onUpdate` once the verdict is submitted; the view switches in `onUpdated`. */
+	/**
+	 * Set by `onUpdate` once the verdict is submitted; the view switches in `onUpdated`.
+	 * Plain `let` on purpose: a hand-off between two callbacks, nothing renders from it.
+	 */
 	let verdictSubmitted = false;
 
 	// Modals state
@@ -248,9 +252,7 @@
 			})
 		);
 		view = 'form';
-		toast.info(
-			`เปิดแบบประเมินฉบับใหม่ (${tier === 'community' ? 'ระดับชุมชน' : tier === 'local_admin' ? 'ระดับ อปท.' : 'ระดับเมือง'})`
-		);
+		toast.info(`เปิดแบบประเมินฉบับใหม่ (${readinessTierLabel(tier)})`);
 	}
 
 	function handleStartPrefilled(latest: ShelterReadinessAssessmentDoc) {
@@ -447,11 +449,7 @@
 	<!-- Modal 2: ยืนยันการรีเซ็ตคำตอบเมื่อเปลี่ยน Tier กลางคัน -->
 	<ResetTierConfirmModal
 		bind:open={resetModalOpen}
-		targetTierLabel={pendingTier === 'community'
-			? 'ระดับชุมชน'
-			: pendingTier === 'local_admin'
-				? 'ระดับ อปท.'
-				: 'ระดับเมือง'}
+		targetTierLabel={pendingTier ? readinessTierLabel(pendingTier) : ''}
 		onConfirm={confirmResetTier}
 		onCancel={() => {
 			pendingTier = null;

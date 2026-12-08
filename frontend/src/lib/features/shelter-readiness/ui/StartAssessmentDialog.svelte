@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { ReadinessTier, ShelterReadinessAssessmentDoc } from '../domain/readiness.types';
+	import { readinessTierLabel } from '../domain/readiness.utils';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button';
 	import { Label } from '$lib/components/ui/label';
@@ -88,11 +89,7 @@
 							ดึงผลการตรวจรอบวันที่ <strong
 								>{formatDate(latestAssessment.submitted_at ?? latestAssessment.created_at)}</strong
 							>
-							({latestAssessment.tier === 'community'
-								? 'ระดับชุมชน'
-								: latestAssessment.tier === 'local_admin'
-									? 'ระดับ อปท.'
-									: 'ระดับเมือง'}) มาเป็นค่าเริ่มต้น
+							({readinessTierLabel(latestAssessment.tier)}) มาเป็นค่าเริ่มต้น
 							เพื่อให้เดินตรวจปรับปรุงเฉพาะข้อที่มีการเปลี่ยนแปลงได้รวดเร็ว
 						</p>
 					</div>

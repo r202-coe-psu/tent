@@ -8,6 +8,7 @@ import {
 import {
 	createAssessmentDocPrefilledFromLatest,
 	createNewAssessmentDoc,
+	readinessTierLabel,
 	tallyAssessmentSummary
 } from './readiness.utils';
 import { ShelterReadinessAssessmentDocSchema } from './readiness.schemas';
@@ -309,5 +310,13 @@ describe('readiness.form', () => {
 		expect(next.verdict).toBe('ready');
 		expect(next._id).toBe(doc._id);
 		expect(doc.items[0].status).toBe('unassessed');
+	});
+});
+
+describe('readiness.utils - readinessTierLabel', () => {
+	it('maps every tier to its short Thai label', () => {
+		expect(readinessTierLabel('community')).toBe('ระดับชุมชน');
+		expect(readinessTierLabel('local_admin')).toBe('ระดับ อปท.');
+		expect(readinessTierLabel('city')).toBe('ระดับเมือง');
 	});
 });
