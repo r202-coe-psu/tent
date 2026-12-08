@@ -33,15 +33,12 @@
 		{ value: 'city', label: 'ระดับเมือง (5,000+ คน / มหาวิทยาลัย ศูนย์ประชุม)' }
 	];
 
-	let startMode = $state<'new' | 'prefill'>('new');
-	let selectedTier = $state<ReadinessTier>('local_admin');
-
-	$effect(() => {
-		if (open) {
-			startMode = latestAssessment ? 'prefill' : 'new';
-			selectedTier = latestAssessment?.tier ?? 'local_admin';
-		}
-	});
+	// Writable deriveds: re-seeded each time the dialog opens (reading `open`), then the
+	// RadioGroup / Select override them through `bind:value`.
+	let startMode = $derived<'new' | 'prefill'>(open && latestAssessment ? 'prefill' : 'new');
+	let selectedTier = $derived<ReadinessTier>(
+		open ? (latestAssessment?.tier ?? 'local_admin') : 'local_admin'
+	);
 
 	function handleConfirm() {
 		if (startMode === 'prefill' && latestAssessment) {
