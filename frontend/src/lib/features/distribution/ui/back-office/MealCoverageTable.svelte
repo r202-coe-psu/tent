@@ -39,8 +39,6 @@
 		selection,
 		onPageChange
 	}: Props = $props();
-
-	const isShort = isShortOfMeals;
 </script>
 
 {#snippet personName(row: CoverageViewRow)}
@@ -61,7 +59,7 @@
 	{#if selection}
 		<Checkbox
 			aria-label="เลือก {row.name}"
-			disabled={!isShort(row)}
+			disabled={!isShortOfMeals(row)}
 			checked={selection.ids.has(row.id)}
 			onCheckedChange={(v) => selection.onToggle(row.id, v === true)}
 		/>
@@ -90,7 +88,7 @@
 <ul class="space-y-3 p-3 lg:hidden">
 	{#each paged.items as row (row.id)}
 		<li
-			class="space-y-3 rounded-xl border p-4 shadow-2xs {isShort(row)
+			class="space-y-3 rounded-xl border p-4 shadow-2xs {isShortOfMeals(row)
 				? 'border-amber-200 bg-amber-50/40'
 				: 'border-slate-200/80 bg-white'}"
 		>
@@ -149,7 +147,9 @@
 		<Table.Body class="divide-y divide-slate-100">
 			{#each paged.items as row (row.id)}
 				<Table.Row
-					class={isShort(row) ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50/80'}
+					class={isShortOfMeals(row)
+						? 'bg-amber-50/40 hover:bg-amber-50/70'
+						: 'hover:bg-slate-50/80'}
 				>
 					{#if selection}
 						<Table.Cell class="w-10 px-4 py-3">{@render pick(row)}</Table.Cell>

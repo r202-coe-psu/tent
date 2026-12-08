@@ -26,7 +26,8 @@
 			onOpenPerson={(id) => goto(resolve(`/back-office/evacuee-management/edit/evacuee/${id}`))}
 			onCallBanner={openCall}
 		/>
-		{#if shelterStore.selectedShelterCode}
+		<!-- Mounted on the first call only, so the page does not load kiosk groups and devices up front. -->
+		{#if shelterStore.selectedShelterCode && callPrefill}
 			<KioskBannerCallDialog
 				bind:open={callOpen}
 				shelterCode={shelterStore.selectedShelterCode}
