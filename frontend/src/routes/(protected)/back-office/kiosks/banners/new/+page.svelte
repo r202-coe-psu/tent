@@ -35,7 +35,7 @@
 		screenParam.success ? screenParam.data : undefined
 	);
 
-	/** From the food dashboard's 「เรียกพบ」 via `goto` state; gone on reload, the form then starts empty. */
+	/** From the food dashboard's 「สร้างประกาศ」 via `goto` state; gone on reload, the form then starts empty. */
 	const prefill = page.state.bannerPrefill;
 
 	/** A failed call is already toasted by the mutation hook. */

@@ -1,12 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import type { CallBannerPrefill } from '$lib/features/kiosk-banners';
+import type { CallBannerCandidate, CallBannerPrefill } from '$lib/features/kiosk-banners';
 import Page from './+page.svelte';
 
-type PanelProps = { onCallBanner?: (prefill: CallBannerPrefill) => void };
+type PanelProps = { onCallBanner?: (candidates: CallBannerCandidate[]) => void };
 type DialogProps = {
-	prefill: CallBannerPrefill | null;
+	candidates: CallBannerCandidate[];
 	onconfirm: (choice: { groupId: string; screen: string; prefill: CallBannerPrefill }) => void;
 };
 
@@ -31,9 +31,13 @@ vi.mock('$lib/features/kiosk-banners', () => ({
 
 const { goto } = await import('$app/navigation');
 
+const candidates: CallBannerCandidate[] = [{ id: 'evacuee:A', name: 'สมชาย ใ****' }];
 const prefill: CallBannerPrefill = {
-	title: 'เรียกพบเจ้าหน้าที่',
-	template: { heading: 'เรียกพบเจ้าหน้าที่', body: 'ขอเชิญผู้มีรายชื่อ\nสมชาย ใ****' },
+	title: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร',
+	template: {
+		heading: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร',
+		body: 'ขอเชิญผู้มีรายชื่อ\nสมชาย ใ****'
+	},
 	start_at: '2026-12-08T09:30',
 	end_at: '2026-12-08T23:59'
 };
@@ -53,12 +57,11 @@ describe('food overview call banner', () => {
 		instance = mount(Page, { target: document.body });
 		flushSync();
 
-		seen.panel?.onCallBanner?.(prefill);
+		seen.panel?.onCallBanner?.(candidates);
 		flushSync();
 		const dialog = seen.dialog as DialogProps;
-		expect(dialog.prefill).toEqual(prefill);
-		// The dialog hands back the prefill it was given, as the real one does.
-		dialog.onconfirm({ groupId: 'kiosk_banner_group:G1', screen: 'tv', prefill: dialog.prefill! });
+		expect(dialog.candidates).toEqual(candidates);
+		dialog.onconfirm({ groupId: 'kiosk_banner_group:G1', screen: 'tv', prefill });
 
 		expect(goto).toHaveBeenCalledTimes(1);
 		const [url, opts] = vi.mocked(goto).mock.calls[0];

@@ -1,15 +1,10 @@
 <script lang="ts">
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
-	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import type { MealPeriod } from '../../domain/food-supplies';
 	import { MIN_MEALS_PER_DAY } from '../../domain/food-supplies/meal-coverage';
 	import { distributedByLabel } from '../model/meal-coverage-csv';
-	import {
-		isShortOfMeals,
-		type CoverageViewRow,
-		type pageSlice
-	} from '../model/meal-coverage-view';
+	import type { CoverageViewRow, pageSlice } from '../model/meal-coverage-view';
 	import MealCoverageBadges from './MealCoverageBadges.svelte';
 	import MealCoveragePartDayBadge from './MealCoveragePartDayBadge.svelte';
 	import MealCoverageStatusBadge from './MealCoverageStatusBadge.svelte';
@@ -23,8 +18,6 @@
 		multiDay: boolean;
 		zoneName: (code: string | null) => string;
 		onOpenPerson?: (id: string) => void;
-		/** When set, each short row gets a checkbox (complete rows a disabled one). */
-		selection?: { ids: ReadonlySet<string>; onToggle: (id: string, picked: boolean) => void };
 		onPageChange: (page: number) => void;
 	}
 
@@ -36,9 +29,11 @@
 		multiDay,
 		zoneName,
 		onOpenPerson,
-		selection,
 		onPageChange
 	}: Props = $props();
+
+	/** Only judged rows can fall short: someone there part of the day is never highlighted. */
+	const isShort = (row: CoverageViewRow) => row.judgedDays > 0 && !row.complete;
 </script>
 
 {#snippet personName(row: CoverageViewRow)}
@@ -52,17 +47,6 @@
 		</button>
 	{:else}
 		{row.name}
-	{/if}
-{/snippet}
-
-{#snippet pick(row: CoverageViewRow)}
-	{#if selection}
-		<Checkbox
-			aria-label="เลือก {row.name}"
-			disabled={!isShortOfMeals(row)}
-			checked={selection.ids.has(row.id)}
-			onCheckedChange={(v) => selection.onToggle(row.id, v === true)}
-		/>
 	{/if}
 {/snippet}
 
@@ -88,15 +72,12 @@
 <ul class="space-y-3 p-3 lg:hidden">
 	{#each paged.items as row (row.id)}
 		<li
-			class="space-y-3 rounded-xl border p-4 shadow-2xs {isShortOfMeals(row)
+			class="space-y-3 rounded-xl border p-4 shadow-2xs {isShort(row)
 				? 'border-amber-200 bg-amber-50/40'
 				: 'border-slate-200/80 bg-white'}"
 		>
 			<!-- Status sits top right; it wraps below the name only when the name would get under 8rem. -->
 			<div class="flex flex-wrap items-start justify-between gap-2">
-				{#if selection}
-					<span class="pt-1">{@render pick(row)}</span>
-				{/if}
 				<div class="min-w-0 flex-1 basis-[8rem]">
 					<p class="text-base font-bold text-slate-900">{@render personName(row)}</p>
 					<p class="mt-0.5 text-sm text-slate-500">{zoneName(row.zone) || '–'}</p>
@@ -125,11 +106,6 @@
 		<Table.Caption class="sr-only">รายชื่อผู้พักพิงและบันทึกรับอาหาร</Table.Caption>
 		<Table.Header class="border-b border-slate-200 bg-slate-50/75 text-xs text-slate-600">
 			<Table.Row>
-				{#if selection}
-					<Table.Head scope="col" class="w-10 px-4 py-3"
-						><span class="sr-only">เลือก</span></Table.Head
-					>
-				{/if}
 				<Table.Head scope="col" class="px-4 py-3 font-semibold">ชื่อ</Table.Head>
 				<Table.Head scope="col" class="px-3 py-3 font-semibold">โซน</Table.Head>
 				{#if multiDay}
@@ -147,13 +123,8 @@
 		<Table.Body class="divide-y divide-slate-100">
 			{#each paged.items as row (row.id)}
 				<Table.Row
-					class={isShortOfMeals(row)
-						? 'bg-amber-50/40 hover:bg-amber-50/70'
-						: 'hover:bg-slate-50/80'}
+					class={isShort(row) ? 'bg-amber-50/40 hover:bg-amber-50/70' : 'hover:bg-slate-50/80'}
 				>
-					{#if selection}
-						<Table.Cell class="w-10 px-4 py-3">{@render pick(row)}</Table.Cell>
-					{/if}
 					<Table.Cell class="px-4 py-3 font-medium text-slate-900">
 						{@render personName(row)}
 					</Table.Cell>
