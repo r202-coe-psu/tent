@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { toast } from 'svelte-sonner';
 import type { KioskBannerSummary } from '../data/kiosk-banner.repository';
+import type { CallBannerPrefill } from '../domain/kiosk-banner-call-prefill';
 import KioskBannerForm from './kiosk-banner-form.svelte';
 import { TemplateExportError, exportTemplatePng } from './kiosk-banner-template-export';
 import { prepareTemplateLogo } from './kiosk-banner-template-logo';
@@ -52,7 +53,11 @@ const revokeObjectURL = vi.fn();
 function render(
 	banner?: KioskBannerSummary,
 	defaultScreen?: 'compact' | 'portrait',
-	extra: { groups?: { _id: string; name: string }[]; defaultGroupId?: string } = {
+	extra: {
+		groups?: { _id: string; name: string }[];
+		defaultGroupId?: string;
+		prefill?: CallBannerPrefill;
+	} = {
 		defaultGroupId: GROUP_A
 	}
 ) {
@@ -764,6 +769,48 @@ describe('KioskBannerForm', () => {
 
 			useTemplate();
 			expect(heading().value).toBe('ประกาศสำคัญ');
+		});
+	});
+
+	describe('prefill', () => {
+		const prefill: CallBannerPrefill = {
+			template: { heading: 'เรียกพบเจ้าหน้าที่', body: 'ขอเชิญผู้มีรายชื่อ\nสมชาย ใจดี' },
+			start_at: '2026-12-08T09:30',
+			end_at: '2026-12-08T23:59'
+		};
+
+		it('opens in template mode with the prefilled text and times, nothing saved yet', () => {
+			render(undefined, undefined, { defaultGroupId: GROUP_A, prefill });
+
+			expect(q('label[for="banner-image"]')).toBeNull();
+			expect(q<HTMLInputElement>('#banner-template-heading')?.value).toBe('เรียกพบเจ้าหน้าที่');
+			expect(q<HTMLTextAreaElement>('#banner-template-body')?.value).toBe(
+				'ขอเชิญผู้มีรายชื่อ\nสมชาย ใจดี'
+			);
+			expect(field('start_at').value).toBe('08/12/2026');
+			expect(q('#banner-start_at-time')?.textContent).toContain('09:30');
+			expect(field('end_at').value).toBe('08/12/2026');
+			expect(q('#banner-end_at-time')?.textContent).toContain('23:59');
+			expect(onsave).not.toHaveBeenCalled();
+		});
+
+		it('keeps the prefilled text editable and saves it with the chosen group and screen', async () => {
+			render(undefined, 'portrait', { defaultGroupId: GROUP_B, prefill });
+			type(q<HTMLInputElement>('#banner-template-heading') as HTMLInputElement, 'เรียกพบด่วน');
+			type(field('title'), 'เรียกพบเจ้าหน้าที่');
+
+			await submit();
+
+			expect(onsave).toHaveBeenCalledTimes(1);
+			const { input } = onsave.mock.calls[0][0];
+			expect(input.group_id).toBe(GROUP_B);
+			expect(input.screen_type).toBe('portrait');
+			expect(input.template).toMatchObject({
+				heading: 'เรียกพบด่วน',
+				body: 'ขอเชิญผู้มีรายชื่อ\nสมชาย ใจดี'
+			});
+			expect(input.start_at).toBe('2026-12-08T02:30:00.000Z');
+			expect(input.end_at).toBe('2026-12-08T16:59:00.000Z');
 		});
 	});
 });

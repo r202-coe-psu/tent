@@ -38,6 +38,7 @@
 		TEMPLATE_IMAGE_ATTACHMENT,
 		type KioskBannerTemplate
 	} from '../domain/kiosk-banner-template';
+	import type { CallBannerPrefill } from '../domain/kiosk-banner-call-prefill';
 	import type { KioskBannerSlide } from '$lib/features/kiosk';
 	import KioskBannerPreviewDialog from './kiosk-banner-preview-dialog.svelte';
 	import KioskBannerTemplateCanvas from './kiosk-banner-template-canvas.svelte';
@@ -58,6 +59,7 @@
 		defaultScreen,
 		groups,
 		defaultGroupId,
+		prefill,
 		onsave
 	}: {
 		shelterCode: string;
@@ -69,6 +71,8 @@
 		groups: { _id: string; name: string }[];
 		/** Create mode only: the group the form starts on (the page's `?group=`). */
 		defaultGroupId?: string;
+		/** Create mode only: opens in template mode with this text and these times (call-to-meet). */
+		prefill?: CallBannerPrefill;
 		onsave: (payload: KioskBannerSavePayload) => Promise<void>;
 	} = $props();
 
@@ -80,11 +84,22 @@
 	// svelte-ignore state_referenced_locally
 	const initialValues = banner
 		? bannerToFormValues(banner)
-		: {
-				...emptyKioskBannerForm(),
-				...(defaultScreen ? { screen_type: defaultScreen } : {}),
-				...(defaultGroupId ? { group_id: defaultGroupId } : {})
-			};
+		: (() => {
+				const empty = emptyKioskBannerForm();
+				return {
+					...empty,
+					...(defaultScreen ? { screen_type: defaultScreen } : {}),
+					...(defaultGroupId ? { group_id: defaultGroupId } : {}),
+					...(prefill
+						? {
+								source: 'template' as const,
+								template: { ...empty.template, ...prefill.template },
+								start_at: prefill.start_at,
+								end_at: prefill.end_at
+							}
+						: {})
+				};
+			})();
 	const isUngrouped = isEdit && initialValues.group_id === '';
 	// svelte-ignore state_referenced_locally
 	const currentImageUrl = banner
