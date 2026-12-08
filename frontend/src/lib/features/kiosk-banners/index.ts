@@ -103,5 +103,6 @@ export { default as KioskBannerGroupDevicePicker } from './ui/kiosk-banner-group
 export { default as KioskBannerScreenCard } from './ui/kiosk-banner-screen-card.svelte';
 export { default as KioskBannerScreenManager } from './ui/kiosk-banner-screen-manager.svelte';
 export { default as KioskBannerPreviewDialog } from './ui/kiosk-banner-preview-dialog.svelte';
+export { default as KioskBannerCallDialog } from './ui/kiosk-banner-call-dialog.svelte';
 export { buildListPreviewSlides } from './ui/kiosk-banner-preview-slides';
 export type { KioskBannerSavePayload } from './ui/kiosk-banner-save';
