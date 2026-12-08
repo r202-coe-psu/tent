@@ -31,9 +31,15 @@
 	const occupancyQuery = useDashboardOccupancy(() => shelterCode);
 	const demographicsQuery = useDashboardDemographics(() => shelterCode);
 
-	const isLoading = $derived(occupancyQuery.isPending || demographicsQuery.isPending);
-
-	const isError = $derived(occupancyQuery.isError || demographicsQuery.isError);
+	// Branch on `status`, not the isPending/isError flags: those alone never re-render the cards
+	// once both queries settle, leaving the skeleton up until a refresh (#1114, same as #1313).
+	const status = $derived(
+		occupancyQuery.status === 'error' || demographicsQuery.status === 'error'
+			? 'error'
+			: occupancyQuery.status === 'pending' || demographicsQuery.status === 'pending'
+				? 'pending'
+				: 'success'
+	);
 
 	// Date range shared by the registration chart and the station-times section (CR-170 / CR-192).
 	// The page keys this tab per shelter, so it resets when the shelter changes.
@@ -48,13 +54,13 @@
 		<DashboardExportButton {shelterCode} params={rangeParams} />
 	</div>
 
-	{#if isError}
+	{#if status === 'error'}
 		<Alert variant="destructive">
 			<AlertCircle class="h-4 w-4" />
 			<AlertTitle>เกิดข้อผิดพลาด</AlertTitle>
 			<AlertDescription>ไม่สามารถโหลดข้อมูลสถิติได้ กรุณาลองใหม่อีกครั้ง</AlertDescription>
 		</Alert>
-	{:else if isLoading}
+	{:else if status === 'pending'}
 		<Skeleton class="h-40 w-full" />
 	{:else if occupancyQuery.data}
 		<DashboardKpiCards occupancy={occupancyQuery.data} />
@@ -69,12 +75,12 @@
 		params={rangeParams}
 	/>
 
-	{#if isLoading}
+	{#if status === 'pending'}
 		<div class="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
 			<Skeleton class="h-[300px] w-full" />
 			<Skeleton class="h-[300px] w-full" />
 		</div>
-	{:else if !isError}
+	{:else if status === 'success'}
 		<div class="grid min-w-0 grid-cols-1 gap-6 md:grid-cols-2">
 			<!-- Age Range -->
 			<div class="min-w-0 rounded-xl border bg-card p-4 shadow-sm sm:p-6">
