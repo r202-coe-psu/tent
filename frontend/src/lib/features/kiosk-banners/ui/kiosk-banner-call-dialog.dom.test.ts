@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
-import type { CallBannerPrefill } from '../domain/kiosk-banner-call-prefill';
+import type { CallBannerCandidate } from '../domain/kiosk-banner-call-prefill';
 import KioskBannerCallDialog from './kiosk-banner-call-dialog.svelte';
 
 const mocks = vi.hoisted(() => ({
@@ -28,46 +28,54 @@ vi.mock('$lib/features/kiosk-devices', () => ({
 
 const GROUP_A = 'kiosk_banner_group:aaa';
 const GROUP_B = 'kiosk_banner_group:bbb';
+const INTRO = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร';
 
-const prefill: CallBannerPrefill = {
-	title: 'เรียกพบเจ้าหน้าที่',
-	template: { heading: 'เรียกพบเจ้าหน้าที่', body: 'สมชาย ใจดี • สมหญิง รักสงบ' },
-	start_at: '2026-12-08T10:00',
-	end_at: '2026-12-08T23:59'
-};
+const candidates: CallBannerCandidate[] = [
+	{ id: 'evacuee:A', name: 'สมชาย ใ****' },
+	{ id: 'evacuee:B', name: 'สมหญิง ร****' }
+];
 
 let instance: ReturnType<typeof mount> | null = null;
 let onconfirm: Mock<(choice: unknown) => void>;
 
-function render(props: { prefill?: CallBannerPrefill | null } = {}) {
+function render(list: CallBannerCandidate[] = candidates) {
 	instance = mount(KioskBannerCallDialog, {
 		target: document.body,
-		props: {
-			open: true,
-			shelterCode: 'SH001',
-			prefill: 'prefill' in props ? props.prefill! : prefill,
-			onconfirm
-		}
+		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm }
 	});
 	flushSync();
 }
 
 const body = () => document.body.textContent ?? '';
+const button = (label: string) =>
+	[...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+		(b) => b.textContent?.trim() === label
+	) as HTMLButtonElement;
 const radio = (label: string) =>
 	[...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find((el) =>
-		(el.closest('label')?.textContent ?? el.getAttribute('aria-label') ?? '').includes(label)
+		(el.closest('label')?.textContent ?? '').includes(label)
 	) as HTMLElement;
-const confirmButton = () =>
-	[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-		b.textContent?.includes('ไปสร้างแบนเนอร์')
-	) as HTMLButtonElement;
+const checkbox = (label: string) =>
+	[...document.body.querySelectorAll<HTMLElement>('[role="checkbox"]')].find((el) =>
+		(el.closest('label')?.textContent ?? '').includes(label)
+	) as HTMLElement;
 
 function click(el: HTMLElement) {
 	el.click();
 	flushSync();
 }
 
+function tickAll() {
+	click(checkbox('เลือกทั้งหมด'));
+}
+
+function toTarget() {
+	click(button('ถัดไป'));
+}
+
 beforeEach(() => {
+	vi.useFakeTimers({ toFake: ['Date'] });
+	vi.setSystemTime(new Date('2026-12-08T03:00:00Z'));
 	onconfirm = vi.fn();
 	mocks.groups = [
 		{ _id: GROUP_A, name: 'โถงทางเข้า', device_ids: ['kiosk-1', 'kiosk-2'] },
@@ -84,23 +92,110 @@ afterEach(() => {
 	if (instance) unmount(instance);
 	instance = null;
 	document.body.innerHTML = '';
+	vi.useRealTimers();
 });
 
-describe('KioskBannerCallDialog', () => {
+describe('KioskBannerCallDialog — step 1, people', () => {
+	it('starts with nobody ticked, so the next step waits for a pick', () => {
+		render();
+
+		expect(body()).toContain('เลือกทั้งหมด (0/2 คน)');
+		expect(button('ถัดไป').disabled).toBe(true);
+	});
+
+	it('ticks everyone with select all and shows the body length', () => {
+		render();
+		tickAll();
+
+		expect(body()).toContain('เลือกทั้งหมด (2/2 คน)');
+		expect(body()).toContain(
+			`ข้อความ ${`${INTRO}\nสมชาย ใ**** • สมหญิง ร****`.length}/600 ตัวอักษร`
+		);
+		expect(button('ถัดไป').disabled).toBe(false);
+	});
+
+	it('unticks everyone on a second select all', () => {
+		render();
+		tickAll();
+		tickAll();
+
+		expect(body()).toContain('เลือกทั้งหมด (0/2 คน)');
+		expect(button('ถัดไป').disabled).toBe(true);
+	});
+
+	it('blocks the next step and says why when the names do not fit one banner', () => {
+		render(
+			Array.from({ length: 45 }, (_, i) => ({
+				id: `evacuee:${i}`,
+				name: `ชื่อ${String(i).padStart(2, '0')} ใ****`
+			}))
+		);
+		tickAll();
+
+		expect(body()).toContain('รายชื่อยาวเกินแบนเนอร์');
+		expect(button('ถัดไป').disabled).toBe(true);
+	});
+
+	it('says there is nobody to announce for an empty list', () => {
+		render([]);
+
+		expect(body()).toContain('ไม่มีผู้ที่ยังรับอาหารไม่ครบ');
+		expect(button('ถัดไป').disabled).toBe(true);
+	});
+});
+
+describe('KioskBannerCallDialog — search', () => {
+	function search(text: string) {
+		const input = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;
+		input.value = text;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	}
+
+	it('narrows the list to names that match', () => {
+		render();
+		search('สมหญิง');
+
+		expect(body()).toContain('สมหญิง ร****');
+		expect(body()).not.toContain('สมชาย ใ****');
+	});
+
+	it('select all ticks only the matches and keeps earlier ticks', () => {
+		render();
+		click(checkbox('สมชาย'));
+		search('สมหญิง');
+		click(checkbox('เลือกทั้งหมดที่ค้นพบ'));
+
+		expect(body()).toContain('เลือกแล้ว 2 จาก 2 คน');
+	});
+
+	it('says nothing matched', () => {
+		render();
+		search('ไม่มีชื่อนี้');
+
+		expect(body()).toContain('ไม่พบชื่อที่ค้นหา');
+	});
+});
+
+describe('KioskBannerCallDialog — step 2, group and screen', () => {
 	it('keeps confirm disabled until a group is picked', () => {
 		render();
+		tickAll();
+		toTarget();
 
 		expect(body()).toContain('โถงทางเข้า');
 		expect(body()).toContain('ห้องพยาบาล');
-		expect(confirmButton().disabled).toBe(true);
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
 
 		click(radio('โถงทางเข้า'));
 
-		expect(confirmButton().disabled).toBe(false);
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(false);
 	});
 
 	it('names the devices of the picked group only', () => {
 		render();
+		tickAll();
+		toTarget();
 
 		click(radio('โถงทางเข้า'));
 
@@ -111,38 +206,70 @@ describe('KioskBannerCallDialog', () => {
 
 	it('warns about a group without devices but still lets it be confirmed', () => {
 		render();
+		tickAll();
+		toTarget();
 
 		click(radio('ห้องพยาบาล'));
 
 		expect(body()).toContain('กลุ่มนี้ยังไม่มีเครื่อง แบนเนอร์จะยังไม่ขึ้นจอ');
-		expect(confirmButton().disabled).toBe(false);
-	});
-
-	it('confirms once with the picked group, the compact screen by default and the prefill', () => {
-		render();
-
-		click(radio('โถงทางเข้า'));
-		click(confirmButton());
-
-		expect(onconfirm).toHaveBeenCalledTimes(1);
-		expect(onconfirm).toHaveBeenCalledWith({ groupId: GROUP_A, screen: 'compact', prefill });
-	});
-
-	it('confirms with the screen type that was chosen', () => {
-		render();
-
-		click(radio('ห้องพยาบาล'));
-		click(radio('ตู้ใหญ่'));
-		click(confirmButton());
-
-		expect(onconfirm).toHaveBeenCalledWith({ groupId: GROUP_B, screen: 'portrait', prefill });
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(false);
 	});
 
 	it('points to creating a group first when the shelter has none', () => {
 		mocks.groups = [];
 		render();
+		tickAll();
+		toTarget();
 
 		expect(body()).toContain('ยังไม่มีกลุ่มแบนเนอร์ กรุณาสร้างกลุ่มก่อน');
-		expect(confirmButton().disabled).toBe(true);
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
+	});
+
+	it('goes back to the people with the ticks kept', () => {
+		render();
+		click(checkbox('สมชาย'));
+		toTarget();
+
+		click(button('ย้อนกลับ'));
+
+		expect(body()).toContain('เลือกทั้งหมด (1/2 คน)');
+	});
+});
+
+describe('KioskBannerCallDialog — confirm', () => {
+	it('confirms once with the group, the compact screen by default and the prefill of the ticked names', () => {
+		render();
+		click(checkbox('สมชาย'));
+		toTarget();
+		click(radio('โถงทางเข้า'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		expect(onconfirm).toHaveBeenCalledTimes(1);
+		expect(onconfirm).toHaveBeenCalledWith({
+			groupId: GROUP_A,
+			screen: 'compact',
+			prefill: {
+				title: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
+				template: {
+					heading: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
+					body: `${INTRO}\nสมชาย ใ****`
+				},
+				start_at: '2026-12-08T10:00',
+				end_at: '2026-12-08T23:59'
+			}
+		});
+	});
+
+	it('confirms with the screen type that was chosen', () => {
+		render();
+		tickAll();
+		toTarget();
+		click(radio('ห้องพยาบาล'));
+		click(radio('ตู้ใหญ่'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		expect(onconfirm).toHaveBeenCalledWith(
+			expect.objectContaining({ groupId: GROUP_B, screen: 'portrait' })
+		);
 	});
 });
