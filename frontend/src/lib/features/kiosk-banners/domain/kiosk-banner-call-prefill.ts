@@ -1,10 +1,20 @@
 import { toBangkokLocalInput } from './kiosk-banner-datetime';
 import { KIOSK_BANNER_TEMPLATE_LIMITS } from './kiosk-banner-template';
 
-export const CALL_BANNER_HEADING = 'เรียกพบเจ้าหน้าที่';
+export const CALL_BANNER_HEADING = 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร';
 
 const CALL_BANNER_INTRO = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร';
 const NAME_SEPARATOR = ' • ';
+// The banner runs for one Bangkok day, so its heading names that day, e.g. "8 ธ.ค. 2569".
+const BANNER_DAY = new Intl.DateTimeFormat('th-TH', {
+	day: 'numeric',
+	month: 'short',
+	year: 'numeric',
+	timeZone: 'Asia/Bangkok'
+});
+
+/** A person who can be listed on the banner; `name` is already display-ready (masked). */
+export type CallBannerCandidate = { id: string; name: string };
 
 export type CallBannerPrefill = {
 	title: string;
@@ -20,8 +30,9 @@ export type CallBannerPrefillResult =
 	| { ok: false; reason: 'too_long'; length: number };
 
 /**
- * Prefill for a "call to the food point" banner: template text listing the (display-ready) names,
- * shown from `now` until 23:59 of the same Asia/Bangkok day.
+ * Prefill for the "people short of meals" announcement banner: template text listing the
+ * (display-ready) names, headed with the Asia/Bangkok day of `now` and shown from `now` until 23:59
+ * of that day.
  */
 export function buildCallBannerPrefill(
 	names: readonly string[],
@@ -36,11 +47,12 @@ export function buildCallBannerPrefill(
 	}
 
 	const start = toBangkokLocalInput(now.toISOString());
+	const heading = `${CALL_BANNER_HEADING} ประจำวันที่ ${BANNER_DAY.format(now)}`;
 	return {
 		ok: true,
 		prefill: {
-			title: CALL_BANNER_HEADING,
-			template: { heading: CALL_BANNER_HEADING, body },
+			title: heading,
+			template: { heading, body },
 			start_at: start,
 			end_at: `${start.slice(0, 10)}T23:59`
 		}

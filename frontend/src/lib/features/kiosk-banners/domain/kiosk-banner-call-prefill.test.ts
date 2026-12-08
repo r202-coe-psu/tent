@@ -11,16 +11,16 @@ describe('buildCallBannerPrefill', () => {
 		expect(result).toEqual({
 			ok: true,
 			prefill: {
-				title: 'เรียกพบเจ้าหน้าที่',
+				title: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
 				template: {
-					heading: 'เรียกพบเจ้าหน้าที่',
+					heading: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
 					body: 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร\nสมชาย ก. • สมหญิง ข. • มานี ค.'
 				},
 				start_at: '2026-12-08T10:15',
 				end_at: '2026-12-08T23:59'
 			}
 		});
-		expect(CALL_BANNER_HEADING).toBe('เรียกพบเจ้าหน้าที่');
+		expect(CALL_BANNER_HEADING).toBe('ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร');
 	});
 
 	it('uses the Bangkok calendar day when it is ahead of the UTC date', () => {
@@ -28,7 +28,11 @@ describe('buildCallBannerPrefill', () => {
 
 		expect(result).toMatchObject({
 			ok: true,
-			prefill: { start_at: '2026-12-09T01:30', end_at: '2026-12-09T23:59' }
+			prefill: {
+				title: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 9 ธ.ค. 2569',
+				start_at: '2026-12-09T01:30',
+				end_at: '2026-12-09T23:59'
+			}
 		});
 	});
 

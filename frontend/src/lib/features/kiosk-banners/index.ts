@@ -51,6 +51,7 @@ export {
 export type { DecodeBannerImageResult, KioskBannerImageMime } from './domain/kiosk-banner-image';
 export { CALL_BANNER_HEADING, buildCallBannerPrefill } from './domain/kiosk-banner-call-prefill';
 export type {
+	CallBannerCandidate,
 	CallBannerPrefill,
 	CallBannerPrefillResult
 } from './domain/kiosk-banner-call-prefill';
