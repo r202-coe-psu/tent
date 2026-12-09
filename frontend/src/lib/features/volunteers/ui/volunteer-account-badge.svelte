@@ -64,10 +64,14 @@
 			มีบัญชีแล้ว
 		</Badge>
 		{#each status.roles ?? [] as access (access.role)}
-			<Badge variant="outline" class="{wrap} border-emerald-300 bg-background text-emerald-800">
-				{access.label}
-				<span class="font-normal text-muted-foreground">
-					{access.expiresAt ? `· ถึง ${formatThaiShortDate(access.expiresAt)}` : '· ถาวร'}
+			<!-- Role, then until when, each on its own line rather than wrapping mid-phrase. -->
+			<Badge
+				variant="outline"
+				class="{wrap} flex-col items-start gap-0 border-emerald-300 bg-background text-emerald-800"
+			>
+				<span>{access.label}</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					{access.expiresAt ? `ถึง ${formatThaiShortDate(access.expiresAt)}` : 'ถาวร'}
 				</span>
 			</Badge>
 		{/each}
