@@ -1,10 +1,10 @@
 ---
 id: draft # draft (ตอน proposed) -> CR-NNN เมื่อเจ้าของโครงการ approve
-title: กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP) และหน้าเคลื่อนไหวคลัง
+title: กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP), หน้าเคลื่อนไหวคลัง และหน้าจิตอาสา
 status: proposed
 date: 2026-12-09
 updated: 2026-12-09
-requested_by: "@mhapong (#1549, #1550, #1545 — sub-issue ของ #1502)"
+requested_by: "@mhapong (#1549, #1550, #1545 — sub-issue ของ #1502; #1534, #1605, #1635 — หน้าจิตอาสา)"
 decided_by: <รอ @Jackyzaz>
 layer: volatile
 affects:
@@ -43,29 +43,55 @@ affects:
   - frontend/src/lib/features/operations/application/queries.ts
   - frontend/src/lib/features/operations/ui/ledger/ledger-movements.svelte, self-purchased-summary.svelte, ledger-filters.svelte
   - ไม่เพิ่ม field ไม่ bump `schema_v` (`stock_ledger` คง schema_v 7)
+  # ส่วน D (#1534, #1605)
+  - docs/data/schema.md §7 (แถว `shelter_*` — index ของ shift_assignment และ job_application)
+  - docs/data/schema.md §2.9, §2.18 (บรรทัด `**Index:**` ให้ตรงกับ index ที่ deploy จริง)
+  - frontend/src/lib/server/shelter-access-design.ts (`VOLUNTEER_MANGO_INDEXES` + `VOLUNTEER_MANGO_WARMUP_SELECTORS`)
+  - frontend/src/lib/server/shelter-access-design.test.ts (ddoc ชื่อเดียวกับ index, warm-up ครบทุก index)
+  - frontend/src/lib/server/shelters.admin.ts (`deployVolunteerMangoIndexes`) + shelters.admin.test.ts
+  - frontend/src/lib/features/shelters/server/provisioner.ts (เรียก deploy ตอนสร้างศูนย์ใหม่) + provisioner.test.ts
+  - frontend/scripts/redeploy-access.ts (สร้าง + warm-up index ให้ศูนย์ที่มีอยู่)
+  - frontend/scripts/seed/registry-shelters.ts (seed)
+  - frontend/src/lib/features/volunteers/data/*.remote.ts (query ที่ใช้ index ชุดนี้ — #1605)
+  - ไม่ bump schema_v (ไม่มี field ใหม่ รูป doc เดิม)
+  # ส่วน E (#1635)
+  - docs/data/schema.md §2.8 (บรรทัด view ของ volunteer), §7 (ตาราง view ของ `shelter_*`)
+  - view manifest `_design/app` v9 → v10 (เพิ่ม view `volunteer_people`)
+  - frontend/src/lib/features/shelters/domain/views.ts, view-manifest.ts
+  - frontend/src/lib/features/volunteers/data/volunteer.repository.ts, volunteer.remote.ts (+ test)
+  - frontend/src/lib/features/volunteers/application/queries.ts
+  - frontend/src/lib/features/volunteers/ui/people-tab.svelte, volunteer-stat-pills.svelte, volunteer-approval-chips.svelte
+  - frontend/src/lib/features/volunteers/data/volunteer.remote.ts create/update (เติม `skill_verifications` pending)
+  - worker/src/worker/inbound/volunteer_profile_updates.py (เติม `skill_verifications` pending)
+  - หน้าแก้ catalog `volunteer_skills` (เติม pending หลังบันทึก, E-FR-2d)
+  - worker: handler บน `_changes` feed เดิมของเอกสาร `config:volunteer_skills` (ลบ pending เมื่อเลิกควบคุม, E-FR-2e)
+  - frontend/scripts/backfill-volunteer-skill-review.ts (ใหม่)
+  - ไม่เพิ่ม field ไม่ bump `schema_v` (`skill_verifications` มีอยู่แล้วตั้งแต่ CR-094)
 ---
 
-# กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ (3 หน้า)
+# กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ (ส่วน A–E)
 
 > **สรุป (TL;DR):**
 >
-> - **เปลี่ยน:** 3 หน้าเลิกอ่าน `distribution_log` / `stock_ledger` ทั้งศูนย์มาที่ browser — อ่านทีละหน้าด้วย Mango index + `bookmark` และนับ/รวมด้วย view
+> - **เปลี่ยน:** หน้าแจกของ คลัง และจิตอาสาเลิกอ่าน `distribution_log` / `stock_ledger` / `shift_assignment` / `job_application` / `volunteer` ทั้งศูนย์มาที่ browser — อ่านทีละหน้าด้วย Mango index + `bookmark` และนับ/รวมด้วย view
 > - **เพื่อ:** ศูนย์ 2,000 คน 60 วันมี `distribution_log` ~360,000 เอกสาร และ `stock_ledger` ~4,000–6,000 แถวที่โตไม่หยุด (ผลวัดในคอมเมนต์ของ #1549, #1550, #1545)
-> - **dev ต้อง build:** Mango index 2 ตัว + view 3 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository/query/UI ของแต่ละหน้าตามส่วน A–C
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ `schema.md` §2.30 และ §7 (index/view)
+> - **dev ต้อง build:** Mango index 7 ตัว + view 4 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository/query/UI ของแต่ละหน้าตามส่วน A–C
+> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ `schema.md` §2.8, §2.9, §2.18, §2.30 และ §7 (index/view)
 
 | ส่วน | หน้า | issue | index / view ใหม่ |
 | --- | --- | --- | --- |
 | A | แผงประวัติการแจกของตั๋ว | #1549 | index `(type, ticket_id, distributed_at)` · view `distribution_log_by_ticket` (`_count`) |
 | B | แท็บของแจกครั้งเดียว (SOP) | #1550 | view `distribution_log_by_item_recipient` (`_sum`) · ใช้ view `occupancy` เดิมนับคน |
 | C | หน้าเคลื่อนไหวคลัง (ledger) | #1545 | index `(type, occurred_at, _id)` · view `stock_ledger_movements` (`_count`) |
+| D | หน้าจิตอาสา: ผู้สมัคร ตารางกะ กระดานงาน | #1534, #1605 | Mango index `volunteer-*` 5 ตัวของ `shift_assignment` / `job_application` |
+| E | แท็บรายชื่อและการอนุมัติอาสา | #1635 | view `volunteer_people` (`_count`) |
 
-## ส่วนร่วมของทั้ง 3 หน้า
+## ส่วนร่วมของทุกส่วน
 
 | ID | ข้อกำหนด |
 | --- | --- |
-| G-FR-1 | view ใหม่ทั้ง 3 ตัว (A, B, C) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement (#1651 จอง v10 ไว้) — เลข manifest ที่อ้างในส่วน A–C หมายถึงการ bump ครั้งนี้ |
-| G-FR-2 | index ใหม่ (A, C) สร้างผ่านทางเดียวกับ index เดิมของ `shelter_*` (provisioner / `redeploy:access` / seed) และอ่านด้วย `_find` + `limit` + `bookmark` ห้ามใช้ `skip` |
+| G-FR-1 | view ใหม่ทั้ง 4 ตัว (A, B, C, E) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement — เลข manifest ที่อ้างในส่วน A–E (v10, v10/v11) หมายถึงการ bump ครั้งนี้ |
+| G-FR-2 | index ใหม่ (A, C, D) สร้างผ่านทางเดียวกับ index เดิมของ `shelter_*` (provisioner / `redeploy:access` / seed) และอ่านด้วย `_find` + `limit` + `bookmark` ห้ามใช้ `skip` |
 | G-FR-3 | ทุก query คืนเฉพาะ field ที่หน้าแสดง (`fields`) และไม่เก็บผลลง web storage |
 | G-FR-4 | หน้าที่วัดแล้วไม่ต้องย้าย (#1544, #1546, #1547, #1548) ไม่อยู่ใน CR นี้ |
 
@@ -320,7 +346,7 @@ affects:
 
 > [NEEDS DECISION: `_sum` ของ `qty_units` (จำนวนเต็ม × 10^4) ใน view ขัดกับแนว CR-038 "client Decimal sum qty_str" หรือไม่ — ถ้าต้องคง qty_str ใน view ทางเลือกคือ emit `qty` เป็นสตริง + `_count` แล้วรวมยอดด้วย `reduce=false` ต่อสินค้า (ได้ 1 แถวต่อ log กลับมา ประหยัดน้อยลงแต่ไม่มี `recipient_id` ถ้า emit value เป็น `qty` อย่างเดียว)]
 >
-> [NEEDS DECISION: ลำดับเลข view manifest — draft #1635 / PR #1651 จองไว้ v10; CR นี้ใช้เลขถัดไป ณ ตอน merge (v10 หรือ v11) และ deploy view ทั้งสองรอบเดียวได้ถ้า merge ใกล้กัน]
+> ลำดับเลข view manifest: ตาม G-FR-1 (view ของส่วน A, B, C, E เข้าใน bump ครั้งเดียว)
 
 ### Acceptance (TDD — เขียนเทสต์ให้ fail ก่อน แล้วจึงเขียนโค้ด)
 
@@ -532,9 +558,227 @@ affects:
 - ถ้าโค้ดขึ้นก่อน index: `_find` ที่มี `sort` ตอบ error รายการแสดงข้อความผิดพลาด ถ้าโค้ดขึ้นก่อน view: การ์ดแสดง "—" (C-FR-25)
 - เลข manifest: develop ตอนนี้ v9, #1651 ขอ v10 ใครเข้าก่อนได้ v10 อีกตัว rebase เป็น v11
 
+## ส่วน D — หน้าจิตอาสา: ผู้สมัคร ตารางกะ กระดานงาน (Mango index) (#1534, #1605): Mango index ของงานอาสาสำหรับการอ่านแบบกรองจาก DB
+
+> **สรุป (TL;DR):**
+>
+> - **เปลี่ยนอะไร:** เพิ่ม Mango index 5 ตัว (`volunteer-*`) ใน DB `shelter_*` สำหรับ `shift_assignment` และ `job_application`
+> - **ทำไม:** หน้าจิตอาสาหลังบ้านเปลี่ยนจากโหลดเอกสารทั้งชนิดมากรองใน browser เป็น `_find` ที่กรองใน CouchDB (#1605) และจะแบ่งหน้าจาก DB (#1534) `_find` ที่ไม่มี index รองรับจะอ่านเอกสารทั้ง DB
+> - **dev ต้องทำ:** ประกาศ index ใน `shelter-access-design.ts` ให้ทุกเส้นทาง deploy (`provisioner.ts`, `redeploy-access.ts`, seed) สร้าง, warm-up ใน `redeploy-access.ts`, รันบน staging/production **ก่อน** โค้ดที่ใช้ index ขึ้น
+> - **กระทบ schema/scope:** แก้รายการ index ใน `docs/data/schema.md` §2.9, §2.18, §7 เท่านั้น ไม่มี field ใหม่ ไม่ bump `schema_v`
+
+
+### Requirements
+
+| ID    | ข้อกำหนด                                                                                                                                                                                                                                                                                                                            |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D-FR-1  | DB `shelter_*` ทุกใบต้องมี index ทั้ง 5 ตัวในตาราง Change (ศูนย์ External ได้จาก `redeploy-access.ts` ตาม D-FR-2)                                                                                                                                                                                                                     |
+| D-FR-2  | ศูนย์ที่สร้างใหม่ต้องได้ index ครบตั้งแต่ provisioning (`provisioner.ts` เรียก `deployVolunteerMangoIndexes` ใน `shelters.admin.ts`) และ seed (`registry-shelters.ts`) ยกเว้นศูนย์ External ที่ `provisioner.ts` สร้างเป็น DB เปล่าตาม CR-252 FR-11 ไม่มี index ตอนสร้าง `redeploy-access.ts` จะสร้างให้ภายหลังเหมือน index ชุดอื่น |
+| D-FR-3  | ศูนย์ที่มีอยู่แล้วต้องได้ index ครบเมื่อรัน `redeploy-access.ts` การรันซ้ำต้องไม่ error (`POST /_index` ตอบ `exists`)                                                                                                                                                                                                               |
+| D-FR-4  | ทุก index ต้องมี warm-up selector ใน `VOLUNTEER_MANGO_WARMUP_SELECTORS` และ `redeploy-access.ts` ต้อง warm-up ครบทุกตัวหลังสร้าง (ลูป `warmUpVolunteerMangoIndexes` แบบเดียวกับ `warmUpKioskLookupMangoIndexes` ของ CR-229)                                                                                                         |
+| D-FR-4a | `provisioner.ts` (ผ่าน `deployVolunteerMangoIndexes` ใน `shelters.admin.ts`) และ `registry-shelters.ts` ไม่ต้อง warm-up หลังสร้าง เพราะ DB ที่เพิ่งสร้างยังว่าง (ตรงกับ CR-229 ที่ warm-up เฉพาะ `redeploy-access.ts`)                                                                                                              |
+| D-FR-5  | ชื่อ index ต้องขึ้นต้นด้วย `volunteer-` ไม่ชนกับชื่อ index เดิม                                                                                                                                                                                                                                                                     |
+| D-FR-6  | ไม่ลบหรือเปลี่ยน index เดิมของ DB และไม่สร้าง index ที่ fields ซ้ำกับ index เดิม                                                                                                                                                                                                                                                    |
+| D-FR-7  | ทุก index ต้องระบุ `ddoc` เอง ใช้ 1 ddoc ต่อ 1 index และตั้งชื่อเดียวกับ `name` เพื่อให้ rollback ระบุเป้าหมายได้                                                                                                                                                                                                                   |
+| D-FR-8  | ทุก query ในตาราง "Query ที่ต้องใช้ index" ต้องได้ index ที่ไม่ใช่ `_all_docs` เมื่อตรวจด้วย `_explain`                                                                                                                                                                                                                             |
+
+### Why
+
+หน้าจิตอาสาหลังบ้านเคยเรียก `allByType('shift_assignment')` และ `allByType('job_application')` แล้วกรองใน browser
+ทุกครั้งที่เปิดหน้า ทั้งตัวเลขบนหัว hub ตารางกะรายวัน หน้าเช็คอิน และแท็บผู้สมัคร (#1534, #1605)
+
+##1605 เปลี่ยน `list()` ที่มีตัวกรองเป็น Mango `_find` แต่ `_find` ที่ไม่มี index ตรงกับ selector CouchDB จะอ่านเอกสารทั้ง DB
+แล้วตอบสำเร็จพร้อม `warning` เท่านั้น (ไม่ error) การกรองใน DB จึงไม่เร็วขึ้นจนกว่าจะมี index
+
+index ของ CouchDB ใช้ได้ก็ต่อเมื่อ selector มี field นำหน้าของ index ครบ index `(type, date, status)` จึงใช้กับคำถาม
+"วันที่อย่างเดียว" ไม่ได้ ชุด index นี้จึงต้องมี `(type, date)` แยก
+
+### Change
+
+เพิ่ม index ใน DB `shelter_*` (ชนิด `json`, `ddoc` = `name`):
+
+| ชื่อ                                    | fields                   | ใช้กับ                                                                                             |
+| --------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
+| `volunteer-type-date`                   | `type`, `date`           | ตัวเลขบนหัว hub และตารางกะรายวัน: `list({ date })`                                                 |
+| `volunteer-assignment-type-date-status` | `type`, `date`, `status` | ตารางกะ: กรองวันที่ + สถานะ, นับต่อสถานะ (tile)                                                    |
+| `volunteer-assignment-type-date-shift`  | `type`, `date`, `shift`  | ตารางกะ: กรองวันที่ + ช่วงกะ                                                                       |
+| `volunteer-type-volunteer`              | `type`, `volunteer_id`   | เช็คเอาต์ (หากะอื่นที่คนเดียวกันยังเช็คอินอยู่), กะและใบสมัครของอาสาหนึ่งคน (ใช้ร่วมสองชนิดเอกสาร) |
+| `volunteer-type-job`                    | `type`, `job_id`         | assignment และใบสมัครทั้งหมดของงานหนึ่ง (ใช้ร่วมสองชนิดเอกสาร)                                     |
+
+ไม่เพิ่ม `(type, status)`: index `referral-type-status-idx` (ชุด `REFERRAL_MANGO_INDEXES`) มี fields นี้อยู่แล้วในทุก DB `shelter_*`
+query ที่กรองสถานะอย่างเดียว (ปิดกะอัตโนมัติ `{type: 'shift_assignment', status: 'checked_in'}`, #1604) ใช้ตัวนั้น
+
+กลไกสร้าง index ใช้ของเดิม: ประกาศเป็น `VOLUNTEER_MANGO_INDEXES` ใน `shelter-access-design.ts` (คู่กับ `KIOSK_LOOKUP_MANGO_INDEXES`)
+แล้วให้ `deployVolunteerMangoIndexes` ใน `shelters.admin.ts` (เรียกจาก `provisioner.ts`), `redeploy-access.ts`, `registry-shelters.ts`
+อ่านไปสร้าง warm-up อยู่ใน `redeploy-access.ts` เท่านั้น (`warmUpVolunteerMangoIndexes` ยิง `_find` ที่ `use_index` ชี้ index นั้น)
+
+แต่ละ index ระบุ `ddoc` เองเป็นชื่อเดียวกับ `name` (1 ddoc ต่อ 1 index) แบบเดียวกับ `donation-received-phone`
+ถ้าไม่ระบุ CouchDB จะตั้งชื่อ ddoc เป็น hash ทำให้ rollback ตาม Migration ระบุเป้าหมายไม่ได้
+
+#### Query ที่ต้องใช้ index (ตรวจด้วย `_explain` บน CouchDB ในเครื่อง 2026-11-29)
+
+| selector                                                                       | index ที่ CouchDB เลือก                                                                           |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
+| `{type: 'shift_assignment', date}`                                             | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', date, status}`                                     | `volunteer-assignment-type-date-status`                                                           |
+| `{type: 'shift_assignment', status: 'checked_in'}`                             | `referral-type-status-idx`                                                                        |
+| `{type: 'shift_assignment', volunteer_id, status}`                             | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
+| `{type: 'shift_assignment', job_id, shift_id: {$in}}`                          | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id}` + `fields` (แท็บผู้สมัคร: ข้อมูลย่อของงาน) | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', volunteer_id}`                                      | `volunteer-type-volunteer`                                                                        |
+| `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย)                        | `volunteer-type-date`                                                                             |
+| `{type: 'shift_assignment', job_id: {$in}}` (กระดานงาน, ตัวเลือกกะ)            | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', job_id: {$in}}` (กระดานงาน)                         | `volunteer-type-job`                                                                              |
+| `{type: 'job_application', status: 'pending_review'}` (ตัวเลขบนหัว hub)        | `referral-type-status-idx`                                                                        |
+| `{type: 'volunteer', status: 'active'}` + `fields` (ตัวเลขบนหัว hub)           | `referral-type-status-idx`                                                                        |
+
+โค้ดไม่ใช้ `use_index` / `allow_fallback: false` (ต่างจากหน้า "รับแล้ว" #821) เพราะ selector ของ `list()` ประกอบตามตัวกรอง
+ที่ส่งมาหลายแบบ การบังคับ index ตัวเดียวจะทำให้บางแบบตอบ 400 ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ
+ให้แก้รายการ index ใน CR นี้และตาราง query ข้างบนใน PR เดียวกัน
+
+### Acceptance
+
+- `_explain` ของทุก selector ในตาราง "Query ที่ต้องใช้ index" ชี้ index ตามตาราง (ไม่ใช่ `_all_docs`) และ `_find` ไม่มี `warning`
+- `shelter-access-design.test.ts` ผ่าน: ทุก index ขึ้นต้น `volunteer-`, `ddoc` = `name`, warm-up selector ครบทุก index และ fields ตรงกับ index
+- `shelters.admin.test.ts` ผ่าน: `deployVolunteerMangoIndexes` POST ครบ 5 ตัว และ error ระบุชื่อ index
+- `provisioner.test.ts` ผ่าน: ศูนย์ปกติมีขั้น `volunteer-mango`, ศูนย์ External ไม่มีขั้น `*-mango`
+- รัน `redeploy-access.ts --write --confirm` ซ้ำบนศูนย์เดิมแล้ว exit 0 และรายงาน `0 created, 5 existing`
+
+### Impact
+
+- **Doc:** `docs/data/schema.md` §2.9, §2.18 (บรรทัด `**Index:**`) และ §7 แถว `shelter_*`
+- **Code:** `shelter-access-design.ts`, `shelters.admin.ts`, `provisioner.ts`, `redeploy-access.ts`, `seed/registry-shelters.ts`
+- **Test:** `shelter-access-design.test.ts`, `shelters.admin.test.ts`, `provisioner.test.ts`
+- **Runtime:** ศูนย์ละ 5 index เพิ่ม ใช้ดิสก์และเวลาเขียนเพิ่มเล็กน้อย การสร้างครั้งแรกบน DB ใหญ่ใช้เวลา (warm-up ทำให้เสร็จก่อนผู้ใช้เข้ามา)
+- **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, สิทธิ์, UI
+
+### Migration
+
+- `schema_v`: ไม่ bump
+- **ลำดับ deploy:**
+  1. รัน `redeploy-access.ts --write --confirm` ให้ index ขึ้นครบ **ก่อน** deploy โค้ดของ #1605/#1534 ถ้าโค้ดขึ้นก่อน หน้าจิตอาสาจะอ่านทั้ง DB จนกว่า index จะมี
+  2. รันที่ central ก่อน edge (แบบ CR-229): edge ได้ ddoc ของ index ผ่าน replication และไม่มี warm-up query แรกบน edge จะรอ CouchDB สร้าง index
+- ศูนย์ที่มีอยู่: `POST /_index` ซ้ำได้ ถ้ามีแล้วตอบ `exists`
+- Dev: index ชุดเดิมที่สร้างมือบน CouchDB ของ dev (ddoc เป็น hash และมี `volunteer-assignment-type-job` / `volunteer-application-type-job` ที่ซ้ำกัน) ต้องลบแล้วรัน `redeploy-access.ts` ใหม่ เพื่อไม่ให้ index ซ้ำกัน (D-FR-6 ไม่นับ index ที่สร้างมือชุดนี้) ทำแล้วบน CouchDB ในเครื่องของผู้ทำ (9 DB) ยังไม่ได้ทำบน dev ที่ใช้ร่วมกัน
+- Rollback: `DELETE /{db}/_index/_design/{ddoc}/json/{name}` โดย `{ddoc}` = `{name}` ตาม D-FR-7 ถ้าลบ index โค้ดยังทำงานได้ แต่อ่านทั้ง DB เหมือนก่อน CR นี้
+
+## ส่วน E — แท็บรายชื่อและการอนุมัติอาสา (#1635): แบ่งหน้าแท็บ "รายชื่อและการอนุมัติ" จาก CouchDB ด้วย view
+
+> **สรุป (TL;DR):**
+>
+> - **เปลี่ยน:** แท็บ "รายชื่อและการอนุมัติ" เลิกโหลดโปรไฟล์อาสาทั้งศูนย์ (`useVolunteers()`) ตัวเลขบนแท็บ ลำดับ และการแบ่งหน้ามาจาก view `volunteer_people` ใน `_design/app` เบราว์เซอร์อ่านเอกสารเต็มเฉพาะ 10 คนในหน้าที่แสดง
+> - **ความปลอดภัยข้อมูลเป็นหลัก:** view เก็บแค่ `_id` กับกลุ่ม ไม่มีชื่อ เบอร์ เลขบัตร หรือ token ตัวกรองอื่นส่งกลับแค่ `_id` ข้อมูลส่วนบุคคลออกจาก DB เฉพาะคนที่แสดงบนหน้าจอ
+> - **dev ต้อง build:** view ใหม่ (manifest v10), เมธอดอ่าน view/อ่านตาม id ใน repository, แท็บรายชื่ออ่านแบบแบ่งหน้า, ทุกจุดที่เขียน `skills` เติม `skill_verifications` pending ให้ทักษะควบคุม + สคริปต์เติมของเดิม
+> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` เพิ่ม view 1 ตัว เติมค่า `skill_verifications` ที่ขาดในเอกสารเดิม
+
+### Requirements
+
+#### View
+
+| ID   | ข้อกำหนด                                                                                                                                                                                                                                                                                                                                                |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| E-FR-1 | เพิ่ม view `volunteer_people` ใน `_design/app` (manifest v9 → v10) ใช้เฉพาะเอกสาร `type = volunteer` reduce `_count`                                                                                                                                                                                                                                      |
+| E-FR-2 | "ต้องตรวจ" ของเอกสารหนึ่ง = สถานะตัวตนไม่ใช่ `verified` (`identity_verification.status` หรือ `identity_verified` ถ้าไม่มี) **หรือ** มี entry ใน `skill_verifications` ที่ `status = pending`                                                                                                                                                                         |
+| E-FR-3 | key ของแต่ละแถวมีแค่ ชื่อกลุ่ม ตัวเลขลำดับ และ `_id` ห้ามมีค่าอื่นจากเอกสาร value = `null`                                                                                                                                                                                                                                                                           |
+| E-FR-4 | แต่ละเอกสาร emit แถวตามกลุ่มที่อยู่: `['all', rank, _id]` ทุกคน (rank 0 = ต้องตรวจและ active, 1 = พร้อมและ active, 2 = ปิดใช้งาน) · `['pending', closed, _id]` ถ้าต้องตรวจ · `['ready', closed, _id]` ถ้าไม่ต้องตรวจ · `['pending:identity', closed, _id]` ถ้าตัวตนยังไม่ผ่าน · `['pending:skill', closed, _id]` ถ้ามีทักษะรอตรวจ (`closed` = 1 เมื่อ `status = inactive` ไม่งั้น 0) |
+| E-FR-5 | ตัวเลขบนแท็บและชิปทั้งหมดอ่านด้วยคำขอเดียว `group_level=1`                                                                                                                                                                                                                                                                                                     |
+
+#### ทักษะรอตรวจบนเอกสาร
+
+view อ่าน catalog ทักษะไม่ได้ จึงต้องให้ `skill_verifications` บนเอกสารเป็นที่มาของ "ทักษะรอตรวจ" ทุกกรณี วันนี้ entry `pending` ถูกสร้างเฉพาะตอนสมัครผ่านหน้าสาธารณะ (`public-application.ts`) และ worker รับใบสมัคร (`volunteer_applications.py`) อาสา walk-in ที่เจ้าหน้าที่ลงทะเบียน และการเพิ่มทักษะจากหลังบ้าน/พอร์ทัล ไม่มี entry นี้
+
+| ID     | ข้อกำหนด                                                                                                                                                                                                                                           |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E-FR-2a  | เมื่อเขียน `skills` ทักษะที่เป็นทักษะควบคุมตาม catalog ของศูนย์ (`volunteer_skills`, category `controlled`) และยังไม่มี entry ใน `skill_verifications` ต้องได้ entry `{ status: 'pending' }` ในการเขียนครั้งเดียวกัน entry เดิม (`verified`/`rejected`/`pending`) ไม่แตะ |
+| E-FR-2b  | จุดที่ต้องทำตาม E-FR-2a: `VolunteerRemoteRepository.create` และ `.update` (walk-in, ลงทะเบียนโดยเจ้าหน้าที่, dialog จัดการข้อมูล) และ worker `volunteer_profile_updates.py` (อาสาแก้ทักษะจากพอร์ทัล) จุดที่ทำอยู่แล้วคงเดิม                                                |
+| E-FR-2c  | สคริปต์ `pnpm backfill:volunteer-skill-review` เติม entry ตาม E-FR-2a ให้เอกสารเดิมทุกศูนย์ แบบ dry-run เป็นค่าเริ่มต้น `--write` จึงเขียน รันซ้ำได้ (รอบสองไม่มีอะไรเปลี่ยน) เขียนด้วย read-modify-write ตาม `_rev` และไม่แตะฟิลด์อื่น                                          |
+| E-FR-2d  | หน้าแก้ catalog `volunteer_skills` เติม entry ตาม E-FR-2a ทันทีหลังบันทึกสำเร็จ เมื่อการบันทึกเพิ่มทักษะเข้าหมวดควบคุม ทำเฉพาะศูนย์ที่ catalog นั้นมีผลและผู้ใช้มีสิทธิ์เขียน                                                                                                        |
+| E-FR-2d1 | หาเฉพาะเอกสารที่มีทักษะที่เพิ่งเป็นทักษะควบคุมด้วย `_find` (`skills` `$elemMatch` `$in` รายการทักษะนั้น) ทีละไม่เกิน 50 เอกสาร เขียนด้วย `_bulk_docs` ตาม `_rev` เอกสารอื่นไม่อ่าน                                                                                        |
+| E-FR-2d2 | เอกสารที่อ่านมาใช้เขียนเท่านั้น: ไม่เก็บใน cache ของ TanStack Query, ไม่เก็บใน web storage, ไม่แสดงบนหน้าจอ ทิ้งหลังเขียนแต่ละชุด                                                                                                                                     |
+| E-FR-2d3 | หน้าแสดงความคืบหน้า (เติมแล้ว n จาก m คน) ถ้าล้มกลางทาง (ปิดหน้า, เน็ตหลุด, `409`) ต้องแจ้งด้วย toast และมีปุ่ม "เติมต่อ" ที่รันซ้ำได้โดยไม่ซ้ำ entry (E-FR-2a ไม่แตะ entry เดิม) สคริปต์ E-FR-2c ใช้เก็บตกได้เหมือนเดิม                                                                 |
+| E-FR-2e  | ทักษะที่ถูกเลิกเป็นทักษะควบคุม: worker ลบ entry `skill_verifications` ของทักษะนั้นที่ `status = pending` ออก entry `verified`/`rejected` คงไว้เป็นประวัติ และเขียน audit log ต่อเอกสารว่าลบเพราะ catalog เปลี่ยน (ระบุ code ทักษะ ไม่มีข้อมูลส่วนบุคคล)                         |
+| E-FR-2e1 | E-FR-2e ทำใน worker process เดิมเท่านั้น: เป็น handler บน `_changes` feed ที่ worker อ่านอยู่แล้ว เมื่อเห็นเอกสาร `config:volunteer_skills` เปลี่ยน ไม่เพิ่ม container, process หรือ `_changes` feed ใหม่                                                                |
+| E-FR-2e2 | handler ประมวลผลทีละไม่เกิน 50 เอกสาร (`_find` เฉพาะเอกสารที่มี entry `pending` ของทักษะนั้น, `_bulk_docs` ตาม `_rev`) ไม่โหลดเอกสารทั้งศูนย์เข้าหน่วยความจำ รันซ้ำได้โดยไม่เปลี่ยนอะไร (entry ที่ลบแล้วไม่มีให้ลบอีก)                                                         |
+
+#### แท็บรายชื่อ
+
+| ID    | ข้อกำหนด                                                                                                                                                                                                                                                                        |
+| ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| E-FR-6  | ไม่มีตัวกรองอื่น (ค้นหา ทักษะ ช่องทาง ประเภท บัญชี กะวันนี้): อ่านหน้าจาก view ด้วย `startkey`/`endkey` ของแท็บ, `limit = 10`, `skip = (หน้า − 1) × 10`, `reduce=false` แล้วอ่านเอกสารเต็มของ `_id` ในหน้าด้วย `_all_docs` `keys`                                                                     |
+| E-FR-7  | ลำดับ = ลำดับ key ของ view: ต้องตรวจก่อน ปิดใช้งานท้ายสุด ในกลุ่มเดียวกันเรียงตาม `_id` (ULID = ลำดับที่สร้าง) ตรงกับลำดับปัจจุบัน                                                                                                                                                                   |
+| E-FR-8  | มีตัวกรองอื่น: อ่าน `_id` ทั้งหมดของแท็บจาก view (`reduce=false` ไม่ `include_docs`) แล้วตัดด้วย `_id` ที่ตรงตัวกรองอื่น (E-FR-9–E-FR-11) คงลำดับของ view แบ่งหน้าจากรายการ `_id` นั้น แล้วอ่านเอกสารเต็มเฉพาะหน้า                                                                                           |
+| E-FR-9  | ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร: `_find` selector `type = volunteer` ร่วมกับเงื่อนไขของตัวกรอง (`source`, `personnel_type`, `skills $elemMatch`, ค้นข้อความด้วย `$or` ของ `$regex` บน `first_name` `last_name` `nickname` `phone` `volunteer_code` `occupation`) โดยตั้ง `fields: ['_id']` |
+| E-FR-10 | ข้อความค้นหา: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษของ regex ทุกตัวก่อนใส่ `$regex` (กัน regex injection/ReDoS) ไม่ส่ง regex ที่ผู้ใช้พิมพ์ตรง ๆ คำค้น V-xxx และเบอร์โทรยังตรงแบบเดิม (ไม่สนขีด/ช่องว่าง)                                                                                          |
+| E-FR-11 | ตัวกรองบัญชีใช้ `_id` จากรายการบัญชีที่หน้าอ่านอยู่แล้ว (`useShelterVolunteerAccounts`) ตัวกรองกะวันนี้ใช้ `volunteer_id` จากกะของวันนี้ (`useTodayAttendance`) ไม่อ่านโปรไฟล์เพิ่ม                                                                                                                      |
+| E-FR-12 | เอกสารที่อ่านมาแสดงในตาราง ใช้ `fields` ไม่รวม `national_id`, `national_id_hash`, `phone_hash`, `tracking_token`, `tracking_token_hash` dialog ที่ต้องใช้ค่าเหล่านี้อ่านเอกสารเต็มของคนนั้นตอนเปิดเท่านั้น                                                                                          |
+| E-FR-13 | หน้าที่เกินหน้าสุดท้าย (รายการหดระหว่างดู) แสดงหน้าสุดท้ายแทนหน้าว่าง เปลี่ยนตัวกรองแล้วกลับหน้า 1                                                                                                                                                                                                 |
+| E-FR-14 | ตัวเลข ตัวกรอง และลำดับบนหน้าจอเท่าเดิม ยกเว้นกรณีใน "พฤติกรรมที่เปลี่ยน"                                                                                                                                                                                                                   |
+
+#### ความปลอดภัยข้อมูล
+
+| ID    | ข้อกำหนด                                                                                                                |
+| ----- | ---------------------------------------------------------------------------------------------------------------------- |
+| E-SEC-1 | เปิดแท็บรายชื่อแล้ว response จาก CouchDB มีข้อมูลส่วนบุคคลเฉพาะคนในหน้าที่แสดง (ไม่เกิน 10 คน) ตรวจด้วย e2e ที่ดัก network                |
+| E-SEC-2 | view index ไม่เก็บข้อมูลส่วนบุคคล (E-FR-3) ลบหรือแก้เอกสารแล้วแถวใน view หายเมื่อ index อัปเดตครั้งถัดไป ไม่ต้องตามลบจากที่อื่นเมื่อมีคำขอลบข้อมูล |
+| E-SEC-3 | สิทธิ์อ่าน view = สิทธิ์อ่าน DB ของศูนย์เดิม (`_security` members) ไม่เปิด endpoint ใหม่ ไม่ใช้ admin credential ฝั่ง client             |
+| E-SEC-4 | ไม่เก็บรายชื่อหรือผลค้นหาไว้ใน `localStorage`/`sessionStorage` cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น                   |
+
+### Why
+
+- #1635: แท็บรายชื่อโหลดโปรไฟล์อาสาทั้งศูนย์แล้วกรองในเบราว์เซอร์ ศูนย์ที่มีอาสาหลายพันคนช้า และส่งชื่อ เบอร์ เลขบัตรของทุกคนไปที่เครื่องเจ้าหน้าที่ทุกครั้งที่เปิดหน้า แม้จะดูแค่ 10 คน
+- ใช้ view แทนการเก็บ flag บนเอกสาร (ตัดสินใจ 2026-12-05) เพราะ:
+  - เอกสาร `volunteer` ถูกเขียนจากอย่างน้อย 7 จุด (repository ฝั่งหน้าเว็บ, BFF สมัครงานสาธารณะ, BFF เช็คอินพอร์ทัล, worker Python 3 ตัว, seed/สคริปต์ migrate) flag บนเอกสารต้องคำนวณให้ตรงกันทุกจุด
+  - "ทักษะที่ต้องมีใบรับรอง" มาจาก master data `volunteer_skills` ของแต่ละศูนย์ ซึ่ง SM แก้ได้ทุกเมื่อ flag ที่เก็บไว้จะเก่าทันทีที่ catalog เปลี่ยน
+  - view คำนวณกลุ่มจากเอกสารเองใน DB ไม่ต้องเพิ่ม field ส่วนทักษะรอตรวจต้องให้ entry `pending` บนเอกสารครบ (E-FR-2a–2d) ซึ่งเป็น field ที่มีอยู่แล้ว
+- Mango จัดเรียงตามค่าที่คำนวณข้ามฟิลด์ (E-FR-2) และนับจำนวนไม่ได้ จึงใช้ view สำหรับกลุ่ม ลำดับ และตัวเลข
+
+### พฤติกรรมที่เปลี่ยน
+
+- **ทักษะรอตรวจ:** ตอนนี้หน้าเทียบ `skills` กับ catalog ณ ตอนเปิดหน้า หลังเปลี่ยนใช้ entry `pending` บนเอกสาร (E-FR-2a–2d ทำให้ตรงกันในกรณีปกติ) ป้าย "รอตรวจใบรับรองทักษะ" บนการ์ดยังเทียบ catalog เหมือนเดิม
+- **ค้นหา:** ทำใน DB ด้วย `$regex` ที่ escape แล้ว ผลเหมือนเดิมสำหรับชื่อ ชื่อเล่น อาชีพ รหัส V-xxx และเบอร์โทร
+
+>
+
+### นอก CR นี้
+
+หน้ามอบหมายงาน หน้าบัญชีอาสา หน้าเช็คอินหน้างาน และ Audit Trail ในแท็บตารางกะ (#1635 ข้อ 3–4) ยังโหลดโปรไฟล์ทั้งศูนย์ จะเสนอแยกหลัง CR นี้ใช้งานได้ หน้าเหล่านี้ใช้ view และวิธีค้นหาใน CR นี้ซ้ำได้
+
+### Acceptance
+
+- unit: map function ของ view ให้แถวตาม E-FR-4 ครบทุกกรณี (ตัวตนยังไม่ผ่าน, ทักษะรอตรวจ, ทั้งสอง, พร้อม, ปิดใช้งาน, เอกสารที่ไม่ใช่ volunteer ไม่ emit) และไม่มีค่าอื่นนอกจากกลุ่ม ตัวเลข `_id` ใน key
+- unit: E-FR-2a ที่ create/update และ worker (ทักษะควบคุมใหม่ได้ `pending`, entry เดิมไม่เปลี่ยน, ทักษะทั่วไปไม่ได้ entry) และสคริปต์ E-FR-2c รันซ้ำไม่เปลี่ยนอะไร
+- unit: E-FR-2d เติมเฉพาะเอกสารที่มีทักษะที่เพิ่งเป็นทักษะควบคุม ทีละไม่เกิน 50, ล้มกลางทางแล้วกด "เติมต่อ" ได้ผลเท่ากับรันรอบเดียว, ไม่มีเอกสารอาสาค้างใน query cache หลังเติมเสร็จ
+- pytest: E-FR-2e ลบเฉพาะ entry `pending` ของทักษะที่เลิกควบคุม, `verified`/`rejected` คงเดิม, มี audit ต่อเอกสาร, รันซ้ำไม่เปลี่ยนอะไร, ทำงานบน `_changes` feed เดิม (ไม่มี task/feed ใหม่ใน `main.py`)
+- unit: escape ข้อความค้นหา (อักขระพิเศษ regex ทุกตัว, ยาวเกิน 100, V-xxx มี/ไม่มีขีด, เบอร์มีขีด)
+- e2e: เปิดแท็บรายชื่อในศูนย์ที่มีอาสามากกว่า 10 คน response ไม่มีโปรไฟล์ของคนนอกหน้าที่แสดง (E-SEC-1) ตัวเลขบนแท็บ ชิป และลำดับเท่ากับก่อนเปลี่ยน
+- deploy view แล้ว `tent_view.version = 10` บนทุกศูนย์
+
+### Impact
+
+- `_design/app` สร้าง index ใหม่ครั้งแรกตอน deploy (ผ่าน view lifecycle candidate/warm/promote เดิม) ศูนย์ที่มีเอกสารมากใช้เวลา build index ตอน warm
+- worker: `volunteer_profile_updates.py` ต้องอ่าน catalog `volunteer_skills` ของศูนย์ (E-FR-2b) และมี handler ใหม่บน `_changes` feed เดิมสำหรับ E-FR-2e ไม่เพิ่ม process/container จึงไม่เพิ่ม RAM ตอน deploy นอกจากชุดละ 50 เอกสารขณะทำงาน
+- หน้าแก้ catalog: หลังบันทึกที่เพิ่มทักษะควบคุม เบราว์เซอร์ของ SM/SA อ่านและเขียนเอกสารอาสาที่มีทักษะนั้น (E-FR-2d) ข้อมูลไม่แสดงบนหน้าจอและไม่ถูกเก็บ
+- ไม่กระทบ FastAPI, public plane, VDU
+
+### Migration
+
+- ไม่ bump `schema_v` แต่มีการเติมค่าในเอกสารเดิม: รัน E-FR-2c `--write` ทุกศูนย์ก่อนโค้ดแท็บรายชื่อขึ้น ถ้าไม่รัน อาสา walk-in ที่มีทักษะควบคุมจะไม่ขึ้นในแท็บ "ต้องตรวจ"
+- deploy: `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view manifest v10) บน staging ก่อน production และ central ก่อน edge ก่อนโค้ดแท็บรายชื่อขึ้น ถ้าโค้ดขึ้นก่อน view guard จะแจ้งว่า view เวอร์ชันไม่ตรง
+
 ## Decision log
 
+- 2026-12-09 — รวมร่าง #1643 (ส่วน D) และ #1651 (ส่วน E) เข้า CR นี้ตามที่ผู้ใช้สั่ง ("รวมทั้ง 3 ตัวเลย") · ID ของส่วน D/E ใส่ prefix `D-` / `E-` · ข้อตัดสินเดิมของสองร่างยกมาไว้ใน log ด้านล่างครบ
 - 2026-12-09 — รวมร่าง 3 ฉบับ (#1666, #1667, #1668) เป็น CR เดียวตามที่ผู้ใช้สั่ง ("เรื่องเดียวกันแต่คนละหน้าให้รวม CR เดียว") · ID ของ requirement ใส่ prefix ตามส่วน (A-, B-, C-) และส่วนร่วม (G-)
-- [A] 2026-12-09 — proposed (#1549) หลังวัดขนาดข้อมูลใน comment ของ issue · รอ @Jackyzaz ตัดสิน NEEDS DECISION 3 ข้อ (FR-10 ค้นชื่อจิตอาสา, FR-18 ตัวเลข "คน", ขอบเขตการ์ดแจกบนหน้าเดียวกัน)
+- [A] 2026-12-09 — proposed (#1549) หลังวัดขนาดข้อมูลใน comment ของ issue · รอ @Jackyzaz ตัดสิน NEEDS DECISION 3 ข้อ (A-FR-10 ค้นชื่อจิตอาสา, A-FR-18 ตัวเลข "คน", ขอบเขตการ์ดแจกบนหน้าเดียวกัน)
 - [B] 2026-12-09 — proposed (#1550, sub-issue ของ #1502); ผลวัดเปลี่ยนขอบเขตจากแบ่งหน้ารายการเป็นอ่าน `distribution_log` ตาม `item_id`; เลือก view `_sum` แทน Mango index เพราะแท็บต้องการยอดรวมและผู้รับ distinct ต่อสินค้า และไม่ส่ง id ผู้รับที่ย้ายออกกลับมา; นับผู้พักพิงด้วย view `occupancy` ที่มีอยู่; รอ @Jackyzaz approve
 - [C] 2026-12-09 — proposed (#1545); ผลวัดในคอมเมนต์ issue: ต้องย้ายไป DB · เลือก index `(type, occurred_at, _id)` ตัวเดียว ตัวกรองอื่นอยู่ใน selector · reduce view เฉพาะการ์ด/ยอดรวม · สรุปซื้อเองใช้ประวัติรายสินค้าแทน `_sum` · track เป็น draft CR ใน PR เอกสารแยก ให้ @Jackyzaz approve
+- [D] 2026-11-24 — proposed (จากงานแบ่งหน้าแท็บผู้สมัครและตารางกะจาก DB, #1534)
+- [D] 2026-11-27 — แก้ตาม review: warm-up เป็นงานใหม่, เพิ่ม Acceptance, `affects` ครบ, ทำเครื่องหมายประเด็นที่รอเจ้าของตัดสิน
+- [D] 2026-11-29 — เคาะ (kong): ผู้ approve = kong; ศูนย์ใหม่ไม่ warm-up (D-FR-4a); ระบุ `ddoc` ทุก index (D-FR-7); selector/sort ให้ผู้ทำตัดสินใจใน PR โค้ด
+- [D] 2026-11-29 — แก้ตาม review: ระบุ `provisioner.ts` เป็นจุดสร้างศูนย์ใหม่ (และเรื่องศูนย์ External), รวม index `(type, job_id)` ที่ซ้ำกันเป็น `volunteer-type-job`
+- [D] 2026-11-29 — แก้ตาม review รอบ 2 (@fishcanwalk, PR #1556) และรวม CR นี้เข้า PR #1520 พร้อมโค้ด: เพิ่ม `(type, date)` และ `(type, volunteer_id)` ตาม query จริงของ #1605, ไม่เพิ่ม `(type, status)` เพราะซ้ำกับ `referral-type-status-idx`, Acceptance ตรวจด้วย `_explain`, ไม่ใช้ `allow_fallback: false`, Migration บอกลำดับ deploy (index ก่อนโค้ด, central ก่อน edge), แก้ตัวอย่าง ddoc เป็น `donation-received-phone`, D-FR-4a อ้าง `provisioner.ts`
+- [D] 2026-11-29 — #1605 ส่วนที่เหลือ: กระดานงาน ตัวเลือกกะ หน้ามอบหมาย และตัวเลขบนหัว hub อ่านด้วย `$in` หรือสถานะ เพิ่มแถวในตาราง query (ใช้ index ชุดนี้และ `referral-type-status-idx` ไม่เพิ่ม index)
+- [D] 2026-11-30 — ตัด `volunteer-application-type-job-status` `(type, job_id, status)` เหลือ 5 index: แท็บผู้สมัครเปลี่ยนไปกรองและแบ่งหน้าจากข้อมูลย่อของงาน (`{type, job_id}` → `volunteer-type-job`) ไม่มี query ใดกรอง `job_id` + `status` แล้ว (D-FR-8) และลบ `pageForJob` ที่ไม่มีผู้เรียก ถ้าต้องกลับไปแบ่งหน้าใน DB ให้เพิ่มคืนผ่าน CR
+- [D] 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
+- [E] 2026-12-05 — proposed (#1635); ผู้ใช้เลือก: ใช้ view แทนการเก็บ flag บนเอกสาร, ยึดความปลอดภัยข้อมูลเป็นหลัก, track เป็น draft CR ใน PR เอกสารแยก ให้ @fishcanwalk approve · ตอนร่างพบว่า walk-in/แก้ทักษะไม่สร้าง entry `pending` จึงเพิ่ม E-FR-2a–2e
+- [E] 2026-12-07 — ผู้ใช้ตัดสิน NEEDS DECISION 2 ข้อ: (1) E-FR-2d ให้หน้าเว็บเติม entry `pending` ทันทีหลังบันทึก catalog (ไม่ต้องรอรันสคริปต์) (2) E-FR-2e ให้ worker ลบ entry `pending` ของทักษะที่เลิกควบคุม โดยต้องอยู่ใน worker ตัวเดิมตัวเดียว ไม่เพิ่ม process/container เพื่อไม่ให้กิน RAM ตอน deploy · เพิ่ม E-FR-2d1–2d3, E-FR-2e1–2e2 ให้ทำเป็นชุดละ 50 เอกสาร
