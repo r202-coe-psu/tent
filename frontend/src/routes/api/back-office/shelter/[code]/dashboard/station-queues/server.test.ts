@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { error } from '@sveltejs/kit';
 import { GET } from './+server';
-import { requireShelterScopeOrSA, adminRaw, ServiceError } from '$lib/server/couch-admin';
+import { requireShelterScopeOrSA, adminRaw } from '$lib/server/couch-admin';
 import { findMasterByCode } from '$lib/server/shelters.admin';
 import type { ShelterMaster } from '$lib/features/shelters';
 import type { RequestEvent } from './$types';
@@ -91,12 +92,58 @@ describe('GET /api/back-office/shelter/[code]/dashboard/station-queues', () => {
 		expect(body.station3).toBe(1);
 	});
 
-	it('rejects a caller outside the shelter scope', async () => {
-		vi.mocked(requireShelterScopeOrSA).mockRejectedValue(new ServiceError('FORBIDDEN', 'no'));
+	it('skips the screening scan when medical screening is off', async () => {
+		vi.mocked(findMasterByCode).mockResolvedValue({
+			feature_flags: { enable_medical_screening: false }
+		} as unknown as ShelterMaster);
+		mockDocs([evacuee('C', 'arriving')], [screening('C')]);
+
+		await GET(event());
+
+		const paths = vi.mocked(adminRaw).mock.calls.map(([path]) => decodeURIComponent(path));
+		expect(paths.some((p) => p.includes('"screening:"'))).toBe(false);
+	});
+
+	it('rejects a caller outside the shelter scope with 403 FORBIDDEN', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockImplementation(async () => {
+			error(403, 'Caller is not in shelter "SH001" scope');
+		});
 
 		const res = await GET(event());
 
 		expect(res.status).toBe(403);
+		expect((await res.json()).error.code).toBe('FORBIDDEN');
 		expect(adminRaw).not.toHaveBeenCalled();
+	});
+
+	it('returns 401 UNAUTHENTICATED when there is no session', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockImplementation(async () => {
+			error(401, 'Authentication required');
+		});
+
+		const res = await GET(event());
+
+		expect(res.status).toBe(401);
+		expect((await res.json()).error.code).toBe('UNAUTHENTICATED');
+		expect(adminRaw).not.toHaveBeenCalled();
+	});
+
+	it('looks up the shelter master by the upper-cased code', async () => {
+		vi.mocked(findMasterByCode).mockResolvedValue(null);
+		mockDocs([], []);
+
+		await GET(event('sh001'));
+
+		expect(findMasterByCode).toHaveBeenCalledWith('SH001');
+	});
+
+	it('returns 500 INTERNAL when CouchDB cannot be read', async () => {
+		vi.mocked(findMasterByCode).mockResolvedValue(null);
+		vi.mocked(adminRaw).mockResolvedValue({ status: 500, data: null });
+
+		const res = await GET(event());
+
+		expect(res.status).toBe(500);
+		expect((await res.json()).error.code).toBe('INTERNAL');
 	});
 });

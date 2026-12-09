@@ -14,7 +14,7 @@ import type { RequestHandler } from './$types';
 import {
 	adminRaw,
 	requireShelterScopeOrSA,
-	serviceError,
+	serviceOrHttpError,
 	ServiceError
 } from '$lib/server/couch-admin';
 import { StationQueuesPayloadSchema } from '$lib/features/dashboard';
@@ -30,7 +30,10 @@ async function docsByPrefix(db: string, prefix: string): Promise<unknown[]> {
 	const range =
 		`startkey=${encodeURIComponent(JSON.stringify(prefix))}` +
 		`&endkey=${encodeURIComponent(JSON.stringify(prefix + HIGH))}`;
-	const res = await adminRaw(`/${db}/_all_docs?include_docs=true&${range}`, 'GET');
+	const res = await adminRaw(
+		`/${encodeURIComponent(db)}/_all_docs?include_docs=true&${range}`,
+		'GET'
+	);
 	if (res.status >= 400) {
 		throw new ServiceError('INTERNAL', `Could not read ${prefix} docs (${res.status})`);
 	}
@@ -44,19 +47,21 @@ export const GET: RequestHandler = async ({ params, request }) => {
 		await requireShelterScopeOrSA(request.headers.get('cookie'), code);
 
 		const db = `shelter_${code.toLowerCase()}`;
-		const [evacueeDocs, screeningDocs, master] = await Promise.all([
+		const [evacueeDocs, master] = await Promise.all([
 			docsByPrefix(db, 'evacuee:'),
-			docsByPrefix(db, 'screening:'),
-			findMasterByCode(code)
+			findMasterByCode(code.toUpperCase())
 		]);
+		const enableMedicalScreening = master?.feature_flags?.enable_medical_screening ?? false;
 
+		// Screening docs only matter when Station 2 is on — skip the scan otherwise.
+		const screeningDocs = enableMedicalScreening ? await docsByPrefix(db, 'screening:') : [];
 		const screened = new Set(screeningDocs.filter(isScreening).map((s) => s.evacuee_id));
 		const queues = countStationQueues(evacueeDocs.filter(isEvacuee), screened, {
-			enableMedicalScreening: master?.feature_flags?.enable_medical_screening ?? false
+			enableMedicalScreening
 		});
 
 		return json(StationQueuesPayloadSchema.parse({ shelter_code: code, ...queues }));
 	} catch (e) {
-		return serviceError(e);
+		return serviceOrHttpError(e);
 	}
 };
