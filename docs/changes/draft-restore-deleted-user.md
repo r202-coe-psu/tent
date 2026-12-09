@@ -9,10 +9,13 @@ decided_by: <รอ @Jackyzaz>
 layer: stable
 amends: CR-171 FR-6 (ชื่อที่ถูกลบถูกจองถาวร → จองไว้กับบัญชีเดิม กู้คืนได้โดย SA)
 affects:
-  - docs/data/schema.md §6 (`_users` — กฎการลบ/กู้คืน; ไม่มี field ใหม่, ไม่ bump `schema_v` เพราะ `_users` ไม่มี envelope)
+  - docs/data/schema.md §6 (`_users` — กฎการลบ/กู้คืน; field ใหม่ `deleted_reason`, `deletion_history` (opt, additive); ไม่ bump `schema_v` เพราะ `_users` ไม่มี envelope)
   - docs/changes/01-core/CR-171-users-edge-shelters-soft-delete.md (FR-6 — note amendment เมื่อ approve)
   - docs/changes/01-core/CR-259-audit-log.md (event ใหม่ `user.restored`)
-  - frontend/src/lib/server/user-service.ts (`restoreUser`, `readDeletedUser`, ข้อความ `DeletedNameConflictError`)
+  - frontend/src/lib/server/user-service.ts (`restoreUser`, `readDeletedUser`, ข้อความ `DeletedNameConflictError`, `deleteUser` รับ `reason`)
+  - frontend/src/routes/api/v1/users/+server.ts (`DELETE` บังคับ `reason`)
+  - `_users/_design/tent_guard` (`USERS_GUARD_DESIGN_VERSION` 2 → 3 — guard `deleted_reason`, `deletion_history`)
+  - frontend/src/lib/features/users/ui/user-management-page.svelte (ช่องเหตุผลในหน้ายืนยันการลบ) + user-edit-page.svelte (section ประวัติการปิดบัญชี)
   - frontend/src/routes/api/v1/users/restore/+server.ts (ใหม่ — `GET` สถานะ + `POST` กู้คืน, SA เท่านั้น)
   - frontend/src/lib/features/audit-log/domain/audit-event.ts (`userRestored`)
   - frontend/src/lib/features/users/data (client ของ restore endpoint) + barrel
@@ -31,7 +34,8 @@ related:
 > - SA กู้คืนบัญชีที่ถูกลบ (soft delete ตาม CR-171) ได้ โดยคงชื่อเดิม — ไม่ต้องตั้งชื่อใหม่ audit trail เดิมยังอ้างคนเดิม
 > - กู้คืน = PUT doc เดิมในครั้งเดียว: ล้าง `deleted_at`/`deleted_by`, `active: true`, ใส่ `roles` ที่ SA เลือก, ตั้งรหัสผ่านใหม่ + บังคับเปลี่ยนตอนเข้าครั้งแรก
 > - หน้าออกสิทธิ์อาสา (`volunteer-access-dialog`) บอก SA ว่าบัญชีเดิมถูกลบ และมีปุ่ม "กู้คืนบัญชีและออกสิทธิ์"
-> - ไม่มี field ใหม่ · ไม่ bump `schema_v` · เพิ่ม audit event `user.restored` · แก้ CR-171 FR-6 (layer stable — ต้อง review)
+> - **เก็บประวัติการปิดบัญชี:** ลบบัญชีต้องใส่เหตุผล · กู้คืนแล้วข้อมูล "ปิดเมื่อไหร่ ใครปิด เพราะอะไร ใครกู้คืน" ย้ายเข้า `deletion_history` (append-only) ไม่หาย · SA เห็นประวัติในหน้าแก้ไขผู้ใช้และแถบกู้คืน
+> - field ใหม่ `deleted_reason`, `deletion_history` (opt) · ไม่ bump `schema_v` · audit `user.deleted` มี `reason` + event ใหม่ `user.restored` · แก้ CR-171 FR-6 (layer stable — ต้อง review)
 
 ## ปัญหาที่พบ
 
@@ -39,11 +43,13 @@ related:
 - `deleteUser` (`user-service.ts`) ไม่ได้ลบ doc แต่ soft delete ตาม CR-171 FR-3 · `createUser` ตอบ `CONFLICT` ให้ชื่อที่ doc มี `deleted_at` ตาม FR-6 ("ชื่อที่ถูกลบถูกจองถาวร, กู้คืนบัญชี = ฟีเจอร์แยก ไม่อยู่ใน CR นี้") — ฟีเจอร์กู้คืนยังไม่มี
 - หน้าออกสิทธิ์ของ SA ถือว่ามีบัญชีจาก `volunteer.user_name` ของโปรไฟล์ (`volunteer-access-dialog.svelte:103`) ซึ่งยังชี้บัญชีที่ถูกลบ จึงแสดง username แบบแก้ไม่ได้ แล้วพยายามสร้างชื่อเดิม → SA ไม่มีทางออกผ่าน UI
 - การ์ดอาสาแสดง "ยังไม่มีบัญชีระบบ" (บัญชีที่ถูกลบไม่นับ — ถูกต้องตาม FR-5) ผู้ใช้จึงไม่รู้ว่าติดเพราะบัญชีเดิมถูกลบ
+- ตอนลบเก็บแค่ `deleted_at` / `deleted_by` ไม่มีเหตุผล (`deleteUser`, `user-management-page.svelte` หน้า "ยืนยันการลบผู้ใช้งาน" ไม่มีช่องเหตุผล) · audit `user.deleted` เป็น `action: delete` จึงไม่บันทึก changes และไม่มี `reason` · ถ้ากู้คืนแล้วล้างสองค่านี้ บน doc จะไม่เหลือร่องรอยว่าบัญชีเคยถูกปิด
 
 ## ทำไมต้องแก้
 
 - **อาสาที่ถูกลบบัญชีกลับมาทำงานไม่ได้:** ลบผิดหรืออาสากลับมาช่วยรอบใหม่ เกิดได้บ่อยในงานอาสา แต่ตอนนี้ต้องตั้ง username ใหม่ และ SA ทำในหน้านี้ไม่ได้เลย
 - **ชื่อใหม่ทำให้ประวัติแตกเป็นสองคน:** audit log, `role_grant` และ `shift_assignment` อ้างบัญชีด้วย `name` — ออกบัญชีชื่อใหม่ให้คนเดิม ประวัติของคนเดียวกันจะแยกเป็นสองบัญชี ซึ่งเป็นเหตุผลเดียวกับที่ CR-171 จองชื่อไว้
+- **SA ต้องรู้ว่าบัญชีถูกปิดเพราะอะไรก่อนกู้คืน:** บัญชีที่ถูกปิดเพราะทำผิดหรือเลิกเป็นอาสาไม่ควรถูกกู้คืนโดยไม่รู้ตัว และต้องตรวจย้อนหลังได้ว่าใครปิด ใครเปิดคืน
 - **CR-171 ตั้งใจให้กู้คืนเป็นฟีเจอร์แยกอยู่แล้ว:** ตัวกู้คืนแก้ทั้งสองข้อโดยไม่ต้องยอมให้ชื่อที่ถูกลบถูกเอาไปใช้กับคนอื่น
 
 ### เหตุผลที่เลือกแนวทางนี้
@@ -51,6 +57,7 @@ related:
 - **กู้คืน ไม่ใช่ปล่อยชื่อคืน:** ถ้าปล่อยให้สร้างชื่อเดิมใหม่ (ทับ doc) audit ที่อ้างชื่อนั้นจะชี้คนละคนได้ — กู้คืนคงความหมายเดิม: ชื่อนี้ = คนนี้
 - **SA เท่านั้น:** บัญชีหนึ่งถือ role ได้หลายศูนย์ และ doc ที่ถูกลบยังเก็บ PII ของคนนั้น การกู้คืนทั้งบัญชีจึงเป็นงานระดับระบบ (ผู้จัดการศูนย์เปิด → ดู OD-2)
 - **กู้คืนพร้อม roles ในครั้งเดียว:** บัญชีที่กลับมาแบบ `roles: []` เข้าระบบได้แต่ใช้อะไรไม่ได้ และอาสาที่ไม่มี capability ผิดกติกา CR-221 — PUT เดียวไม่มีช่วงที่บัญชีค้างกลางทาง
+- **ประวัติอยู่บน doc ของบัญชี ไม่ใช่ใน audit log อย่างเดียว:** audit log แยกตามศูนย์และต้องค้นตาม entity · ประวัติบน doc ติดไปกับบัญชี แสดงในหน้าผู้ใช้ได้ทันที และ replicate ไป edge พร้อมบัญชี · audit ยังบันทึกคู่กันเพื่อให้ตรวจข้ามระบบได้
 - **รหัสผ่านใหม่ + บังคับเปลี่ยน:** รหัสเดิมถูกสุ่มทิ้งตอนลบ (FR-3) และไม่ควรมีใครรู้ — ใช้กติกาเดียวกับสร้างบัญชีใหม่
 
 ## Change
@@ -72,14 +79,14 @@ related:
   - `phone` ของ doc ถูกบัญชีที่ยังใช้งานอยู่ใช้แล้ว (`assertPhoneAvailable` — ระหว่างที่ถูกลบ เบอร์ไม่ถูกจอง ตาม CR-171 FR-7)
   - `volunteer_id` ของ doc ผูกกับบัญชีอื่นที่ยังใช้งานอยู่แล้ว (`assertVolunteerProfileUnlinked`)
 - **FR-6** เขียนด้วย PUT เดียวบน doc เดิม (`_rev` ล่าสุด, 409 → ตอบ `CONFLICT` ให้ลองใหม่):
-  - `deleted_at: null`, `deleted_by: null`, `active: true`
+  - ประวัติตาม FR-21 แล้ว `deleted_at: null`, `deleted_by: null`, `deleted_reason: null`, `active: true`
   - `roles` ตาม FR-3, `shelter_id` = `shelterCodeFromRoles(roles)`, `edge_shelters` = `mergeEdgeShelters` (CR-171 FR-1/FR-2)
   - `password` ตาม FR-4, `must_change_password: true`, `security_question: null` (ตั้งใหม่ใน `/force-setup`)
   - `mfa: null` — ผูก Google / ThaiD ใหม่หลังเข้าระบบ (ดู OD-3)
   - บัญชี staff (ไม่มี `volunteer_id` และ `personnel_type ≠ volunteer`): `staff_token_hash` ใหม่จาก `mintStaffTokenHash` — บัตร QR ใบเก่าใช้ไม่ได้
   - field อื่น (`name`, `display_name`, `personnel_type`, `volunteer_id`, `phone`, `email`, `consent`, …) คงเดิม
 - **FR-7** อาสาที่กู้คืนพร้อม role ประจำศูนย์ บันทึก `auditPermanentRoles` เหมือนการสร้าง (fail-closed: audit ไม่สำเร็จ → PUT doc กลับเป็นสถานะถูกลบ แล้วโยน error)
-- **FR-8** `readDeletedUser(name, caller)` — SA เท่านั้น · คืน `{ name, display_name, personnel_type, volunteer_id, deleted_at, deleted_by }` ของ doc ที่ถูกลบ หรือ `null` ถ้าไม่ได้ถูกลบ / ไม่มี · ไม่คืน PII อื่น
+- **FR-8** `readDeletedUser(name, caller)` — SA เท่านั้น · คืน `{ name, display_name, personnel_type, volunteer_id, deleted_at, deleted_by, deleted_by_display_name, deleted_reason }` ของ doc ที่ถูกลบ หรือ `null` ถ้าไม่ได้ถูกลบ / ไม่มี · ไม่คืน PII อื่น
 - **FR-9** `EDGE_MODE=true` → ทั้ง `restoreUser` และ endpoint ตอบ 403 เหมือนเส้นเขียน `_users` อื่น (CR-171 FR-13/FR-15)
 - **FR-10** ข้อความ `DeletedNameConflictError` เปลี่ยนเป็น "ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว ให้ผู้ดูแลระบบกู้คืนบัญชี หรือใช้ชื่ออื่น" (ยังเป็น `CONFLICT`, ยังไม่ merge)
 
@@ -87,13 +94,24 @@ related:
 
 - **FR-11** `GET /api/v1/users/restore?name=` → `{ deleted: null | { … FR-8 } }` · non-SA → 403
 - **FR-12** `POST /api/v1/users/restore` body `{ name, roles, password }` → `{ ok: true }` · non-SA → 403 · error map ตาม `serviceError` เดิม
-- **FR-13** กู้คืนสำเร็จ → `recordAuditedWrites` event ใหม่ `user.restored` (`action: 'update'`, `entityType: 'user'`, `entityId: name`, before/after ไม่มี `password`/`salt`/`derived_key`) · shelter codes = `auditShelterCodesFromRoles(roles)`
+- **FR-13** กู้คืนสำเร็จ → `recordAuditedWrites` event ใหม่ `user.restored` (`action: 'update'`, `entityType: 'user'`, `entityId: name`, before/after ไม่มี `password`/`salt`/`derived_key`; `reason` = `deleted_reason` ของรอบที่กู้คืน) · shelter codes = `auditShelterCodesFromRoles(roles)`
+
+### Requirements — ประวัติการปิดบัญชี
+
+- **FR-17** `DELETE /api/v1/users` ต้องมี `reason` (string, trim แล้ว 5–500 ตัวอักษร) · ไม่มี / สั้นหรือยาวเกิน → `VALIDATION` (400) และไม่เขียนอะไร · `deleteUser(name, caller, reason)`
+- **FR-18** หน้า "ยืนยันการลบผู้ใช้งาน" (`user-management-page.svelte`) มีช่อง "เหตุผลที่ลบ" บังคับ · ปุ่มลบกดได้เมื่อกรอกครบตาม FR-17 · ใต้ช่องบอกว่า "ไม่ต้องใส่ข้อมูลส่วนบุคคลหรือข้อมูลสุขภาพ"
+- **FR-19** soft delete (CR-171 FR-3) เขียน `deleted_reason: reason` คู่กับ `deleted_at` / `deleted_by` ใน PUT เดียวกัน · ผู้จัดการถอดศูนย์ที่ยังเหลือศูนย์อื่น (ไม่ soft delete) → ไม่เขียน field นี้บน doc
+- **FR-20** audit ของการลบ (`user.deleted` และ `user.roles_changed` จากการถอดศูนย์) ใส่ `reason` (field `reason` ของ `audit_event` §11 ที่มีอยู่แล้ว)
+- **FR-21** กู้คืน (FR-6) ต่อท้าย `deletion_history` ด้วย `{ deleted_at, deleted_by, deleted_reason, restored_at, restored_by }` ของรอบนั้น ก่อนล้าง `deleted_*` — ใน PUT เดียวกับ FR-6 · `restored_at` = เวลาเซิร์ฟเวอร์, `restored_by` = `caller.name` · บัญชีที่ลบก่อน CR นี้ (`deleted_reason` ไม่มี) → `deleted_reason: null`
+- **FR-22** `deletion_history` เป็น **append-only**: ทุกเส้นใน `user-service` ต้องคงรายการเดิมครบ (เหมือน `edge_shelters`, CR-171 FR-2) · `_users/_design/tent_guard` v3 ปฏิเสธ non-admin ที่แก้ `deleted_reason` หรือ `deletion_history` (`USERS_GUARD_DESIGN_VERSION` 2 → 3)
+- **FR-23** หน้าแก้ไขผู้ใช้ `/system-management/users/[name]` (SA) มี section "ประวัติการปิดบัญชี" เมื่อ `deletion_history` ไม่ว่าง · เรียงใหม่ → เก่า · แต่ละรายการ: ปิดเมื่อ (วันที่ พ.ศ. + เวลา), ปิดโดย (`display_name`, ไม่มี → `name`), เหตุผล (`null` → "ไม่ได้บันทึกเหตุผล"), กู้คืนเมื่อ, กู้คืนโดย · ไม่มีประวัติ → ไม่แสดง section
+- **FR-24** API ที่คืนข้อมูลผู้ใช้ให้หน้าแก้ไข คืน `deletion_history` เฉพาะเมื่อผู้เรียกเป็น SA (ดู OD-4) · ไม่ใส่ใน `listUsers`
 
 ### Requirements — หน้าออกสิทธิ์อาสา (SA)
 
 - **FR-14** SA เปิดหน้าออกสิทธิ์ของอาสาที่ `volunteer.user_name` ไม่ว่าง → เรียก FR-11 · ถ้าบัญชีนั้นถูกลบ:
   - ไม่แสดง "บัญชีนี้มีอยู่แล้ว การออกสิทธิ์ไม่เปลี่ยนรหัสผ่านเดิม"
-  - แสดงแถบ "บัญชี `<name>` ถูกลบเมื่อ `<วันที่ พ.ศ.>` — กู้คืนบัญชีเดิมแล้วออกสิทธิ์"
+  - แสดงแถบ "บัญชี `<name>` ถูกปิดเมื่อ `<วันที่ พ.ศ.>` โดย `<ชื่อผู้ปิด>` · เหตุผล: `<deleted_reason>` — กู้คืนบัญชีเดิมแล้วออกสิทธิ์" (ไม่มีเหตุผล → "ไม่ได้บันทึกเหตุผล")
   - username แสดงแบบอ่านอย่างเดียว (ชื่อเดิม) · มีช่องรหัสผ่านเริ่มต้น (ค่าเริ่ม = เบอร์มือถือ ตามกติกาเดิมของหน้า)
   - ปุ่มบันทึกเป็น "กู้คืนบัญชีและออกสิทธิ์" → เรียก FR-12 ด้วย `roles` ของศูนย์นี้ + role ที่เลือก
 - **FR-15** กู้คืนสำเร็จ → toast "กู้คืนบัญชี (`<name>`) และออกสิทธิ์แล้ว" · โหลดสถานะการ์ดใหม่ (ขึ้นสถานะมีสิทธิ์)
@@ -107,11 +125,17 @@ related:
 - เบอร์ของบัญชีที่ถูกลบถูกบัญชีอื่นใช้แล้ว → `CONFLICT` และ doc ไม่เปลี่ยน
 - กู้คืนบัญชีที่ยังใช้งานอยู่ → `CONFLICT`
 - Audit Trail มี `user.restored` พร้อมผู้ทำ
+- ลบผู้ใช้โดยไม่กรอกเหตุผล → ปุ่มลบกดไม่ได้ · เรียก `DELETE` ตรงโดยไม่มี `reason` → 400 และ doc ไม่เปลี่ยน
+- ลบพร้อมเหตุผล → doc มี `deleted_at`, `deleted_by`, `deleted_reason` · Audit Trail `user.deleted` แสดงเหตุผล
+- กู้คืน → `deletion_history` มี 1 รายการ (ปิดเมื่อ / โดย / เหตุผล / กู้คืนเมื่อ / โดย) และ `deleted_*` เป็น `null` · หน้าแก้ไขผู้ใช้ของ SA แสดง section "ประวัติการปิดบัญชี"
+- ลบ → กู้คืน → ลบ → กู้คืน อีกรอบ → `deletion_history` มี 2 รายการ รายการแรกไม่เปลี่ยน
+- non-admin พยายาม PUT `_users` doc ตัวเองโดยแก้ `deletion_history` → guard ปฏิเสธ
 - `EDGE_MODE=true` → 403
 
 ## Impact
 
-- ข้อมูล: แก้ doc `_users` ที่มีอยู่ ไม่มี field ใหม่ · edge ได้ revision ใหม่ตามปกติ (`edge_shelters` ไม่ลด)
+- ข้อมูล: field ใหม่ใน `_users` — `deleted_reason` (str|null), `deletion_history` ([object], append-only) · edge ได้ revision ใหม่ตามปกติ (`edge_shelters` ไม่ลด) · guard v3 ต้อง redeploy design doc ของ `_users`
+- API: `DELETE /api/v1/users` ต้องมี `reason` — client เดิมที่ไม่ส่งจะได้ 400 (มีผู้เรียกเดียวคือหน้าผู้ใช้งาน แก้พร้อมกัน)
 - ความปลอดภัย: บัญชีที่ถูกลบกลับมาเข้าระบบได้ แต่เฉพาะเมื่อ SA กู้คืน และต้องเปลี่ยนรหัสก่อนใช้งาน · OAuth ไม่กลับมาเอง (FR-6 `mfa: null`) · บัตร QR เก่าของ staff ใช้ไม่ได้
 - schema.md §6: แก้ bullet "ชื่อของบัญชีที่ถูกลบถูกจองถาวร" → จองไว้กับบัญชีเดิม กู้คืนได้โดย SA
 - CR-259: event `user.restored` เพิ่มในรายการ event ของ entity `user`
@@ -119,7 +143,7 @@ related:
 
 ## Migration
 
-N/A — ไม่เปลี่ยนรูปเอกสาร · บัญชีที่ถูกลบอยู่แล้วกู้คืนได้ทันทีหลัง deploy
+ไม่ต้อง backfill — field ใหม่เป็น opt (ไม่มี = `null` / `[]`) · บัญชีที่ถูกลบก่อน deploy กู้คืนได้ทันที ได้รายการประวัติที่ `deleted_reason: null` · redeploy `_users/_design/tent_guard` v3 พร้อม deploy
 
 ## Open decisions
 
@@ -127,6 +151,10 @@ N/A — ไม่เปลี่ยนรูปเอกสาร · บัญ�
 - **OD-2** ผู้จัดการศูนย์กู้คืนได้ไหม (เฉพาะบัญชีที่ `edge_shelters` มีศูนย์ตน) — **เสนอ:** ไม่ได้ SA เท่านั้น · ผู้จัดการเห็นข้อความ FR-10
 - **OD-3** `mfa` ตอนกู้คืน: ล้างทั้งหมด หรือคงไว้เฉพาะ `subject` ที่ไม่ถูกบัญชีอื่นผูกแล้ว — **เสนอ:** ล้างทั้งหมด (ระหว่างถูกลบ subject เดิมอาจถูกผูกกับบัญชีอื่น ตาม CR-171 FR-8 → คงไว้เสี่ยง subject ซ้ำสองบัญชี)
 
+- **OD-4** ใครเห็นประวัติการปิดบัญชี — **เสนอ:** SA เท่านั้น (เหตุผลอาจพาดพิงตัวบุคคล) · ผู้จัดการศูนย์ยังเห็นเหตุการณ์ใน Audit Trail ของศูนย์ตนตามสิทธิ์เดิม
+- **OD-5** เหตุผลเป็นข้อความอิสระ หรือเลือกจากรายการ (เช่น ลบผิด / เลิกเป็นอาสา / ละเมิดกติกา / อื่น ๆ + ข้อความ) — **เสนอ:** ข้อความอิสระ 5–500 ตัวอักษรก่อน ถ้าต้องการสถิติค่อยเพิ่มรายการใน CR ถัดไป
+
 ## Decision log
 
 - 2026-12-09 — proposed (@mhapong, #1681): เลือก "กู้คืนบัญชีเดิม" แทน "ให้ SA ตั้ง username ใหม่" เพื่อคงประวัติของคนเดิมไว้ใต้ชื่อเดียว · track เป็น draft CR ใน PR docs
+- 2026-12-09 — @mhapong: บัญชีที่กู้คืนต้องมี log ว่าเคยถูกปิดเมื่อไหร่ เพราะอะไร ใครปิด → เพิ่ม FR-17–FR-24 (เหตุผลบังคับตอนลบ, `deletion_history` append-only, section ประวัติในหน้าแก้ไขผู้ใช้) + OD-4, OD-5
