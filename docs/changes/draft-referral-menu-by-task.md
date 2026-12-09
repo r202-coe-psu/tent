@@ -6,14 +6,17 @@ date: 2026-11-29
 updated: 2026-12-09
 requested_by: Dev Team B (แผน A 2026-11-20, issue #1251)
 decided_by: 
-layer: volatile # เปลี่ยนโครงเมนู / route / ข้อความ / query param ของ BFF list — ไม่แตะ envelope, auth, sync, `_id` และไม่เปลี่ยน role/permission
+layer: volatile # เปลี่ยนโครงเมนู / route / ข้อความ / query param ของ BFF list + สิทธิ์ `donation_staff` รับของ M6 (D-2a) — แตะการบังคับสิทธิ์ฝั่ง server (`validate_doc_update` ของ shelter DB — D-2b) ต้อง review ก่อน implement · ไม่แตะ envelope, auth (`_session`), sync, `_id`
 affects:
   - docs/sitemap.md §2.8 (แถว `/referrals` — รวมแก้คำอธิบาย "SM เท่านั้น" ที่ล้าสมัย (`medical_staff` เข้าได้ตาม D8/D16 ของ CR M5), `/back-office/onedata/m5*`, `/back-office/onedata/m6`)
-  - docs/prd/role-permission-matrix.md §3 (ชื่อ/ลิงก์ของแถว Referral — medical-emergency, Referral — capacity / resource, Central Warehouse (M6); ไม่เปลี่ยนสิทธิ์)
+  - docs/prd/role-permission-matrix.md §3 (ชื่อ/ลิงก์ของแถว Referral — medical-emergency, Referral — capacity / resource (`resource` ย้ายไปหน้าขอของจากคลังกลาง — D-1; สิทธิ์คงเดิม SA, SM — D-1b), Central Warehouse (M6) · **เปลี่ยนสิทธิ์**: การรับของ / ปิดใบ donation `channel: m6` ย้ายจากแถว Donation มาอยู่แถว Central Warehouse (M6) — SA, SM, WS; `donation_staff` ไม่ได้ (D-2a) · แก้หมายเหตุ CR M6 D2 ใต้ตาราง)
+  - docs/data/api-contract.md (Back-office ใบ `channel = m6` — `POST /api/back-office/donations/[query]`, `…/close` ของใบ `m6` ตอบ `403` เมื่อผู้เรียกไม่ใช่ SA / SM / WS ของศูนย์ · รายการ back-office ของหน้า "บริจาค" ไม่คืนใบ `m6`)
   - docs/changes/draft-referral-m5-hospital-integration.md (D17 — superseded บางส่วน)
   - docs/changes/draft-central-warehouse-m6-withdrawal.md (D18 — superseded บางส่วน)
   - docs/data/api-contract.md §2.10 (`GET /api/back-office/referral` — query `dispatch_mode` รับ `tracking` เพิ่ม + query ใหม่ `referral_type` ตาม FR-4a · ลบการอ้างหน้า `/back-office/onedata/m5`)
-  - docs/data/api-contract.md §2.11 — ไม่เปลี่ยน (path หน้า `/back-office/onedata/m6` และ BFF `/api/back-office/central-warehouse/*` คงเดิม — ผลตัดสินข้อ 4)
+  - docs/data/api-contract.md §2.11 — ไม่เปลี่ยน (path หน้า `/back-office/onedata/m6` และ BFF `/api/back-office/central-warehouse/*` คงเดิม — D-4)
+  - docs/data/schema.md (ส่วน authorization / `validate_doc_update` ของ shelter DB — กฎใหม่ของ donation `channel: m6` และ `stock_ledger` ของ M6 — D-2b)
+  - frontend/src/lib/server/shelter-access-design.ts (+ shelter-access-design.test.ts) — `validate_doc_update` ของ shelter DB (FR-16, D-2b)
   - schema_v — ไม่เปลี่ยน (referral ยัง `schema_v` 3, ไม่เพิ่ม/ลบ field)
   - frontend/src/lib/components/backoffice-navbar/static.ts (+ static.test.ts, static.guards.test.ts)
   - frontend/src/lib/features/portal/domain/portal-menu.ts, portal-menu-labels.ts (+ portal-menu.test.ts, portal-menu-labels.test.ts)
@@ -22,7 +25,8 @@ affects:
   - frontend/src/lib/features/referrals/server/referral.server-repository.ts (`listPage` — selector ของ `dispatch_mode=tracking`, FR-4a)
   - frontend/src/lib/features/referrals/domain/referral.schema.ts (`referralListQuerySchema` — `dispatch_mode` จาก `z.literal('m5')` เป็น enum `m5`/`tracking` + `referral_type`) · data/application ของ referral list (ส่งตัวกรองไป BFF)
   - frontend/src/lib/features/referrals/ui (referral-create-form, medical-referral-form, capacity-referral-form, resource-referral-form, m5-referral-create, m5-referral-form, m5-gate-alert, referral-list, referral.m5.ui.ts, referral.ui-helpers)
-  - frontend/src/lib/features/donations (ป้าย channel `m6` มีอยู่แล้วที่ `ui/m6-source-badge.svelte` — ตามข้อ FR-8)
+  - frontend/src/routes/api/back-office/donations (`+server.ts`, `[query]/+server.ts`, `[query]/close/+server.ts`, `received/search`) — ตรวจสิทธิ์ใบ `m6` (FR-16) และกรอง `m6` ออกจากรายการของหน้า "บริจาค" (FR-8)
+  - frontend/src/lib/features/donations/ui (+ `index.ts` barrel) ← ย้าย component จาก frontend/src/routes/(protected)/back-office/stock-donations/components (`received-donations-list`, `scan-station`, `close-m6-empty-dialog`) เพื่อให้หน้า `onedata/m6` ใช้ได้ (FR-8, FR-17, D-2)
   - frontend/e2e/referrals.test.ts, frontend/e2e/volunteer-access-roles.test.ts (อ้างเมนู/URL เก่า)
 ---
 
@@ -32,8 +36,8 @@ affects:
 
 - **เปลี่ยนอะไร:** จัดเมนูส่งต่อและ OneData ใหม่ให้ชื่อและตำแหน่งเมนูตรงกับ**งานที่ผู้ใช้ทำ** ไม่ตรงกับระบบที่เชื่อมต่อ (M5 / M6) ตอนนี้งานเดียวกันมีหลายทางเข้า
 - **เพื่อใคร/ทำไม:** เจ้าหน้าที่หน้างาน (SM, `medical_staff`, `warehouse_staff`, `supply_coordinator`) สับสนเพราะ "ส่งผู้ป่วยไป รพ." มี 2 เมนู, "ขอของ" มี 3 ทาง และชื่อเมนูมีรหัส M5/M6 ที่ไม่รู้จัก
-- **dev ต้อง build:** เมนูส่งต่อเหลือ 2 ทาง · รายการส่งต่อรวมเป็นรายการเดียว + ตัวกรอง · หน้ารายละเอียดชุดเหลือ URL เดียว · ย้าย "ขอของจากคลังกลาง" ไปเมนู 2 ข้างคลัง · ตัดประเภท "ขอสนับสนุนทรัพยากร" ออกจากเมนูส่งต่อ · เหลือ M5/M6 เป็นตัวหนังสือรอง
-- **กระทบ:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่เปลี่ยนสิทธิ์ใคร · เปลี่ยน nav, route, ข้อความ UI, query param ของ BFF list referral (`api-contract.md` §2.10), `sitemap.md`, ชื่อแถวใน `role-permission-matrix.md` · **supersede D17 (CR M5) และ D18 (CR M6)** · มี 3 เรื่องที่ owner ยังไม่ตัดสิน (ข้อ 1, 2, 5) (ดู "เรื่องที่ต้องตัดสิน")
+- **dev ต้อง build:** เมนูส่งต่อเหลือ 2 ทาง · รายการส่งต่อรวมเป็นรายการเดียว + ตัวกรอง · หน้ารายละเอียดชุดเหลือ URL เดียว · ย้าย "ขอของจากคลังกลาง" ไปเมนู 2 ข้างคลัง · ย้ายประเภท "ขอสนับสนุนทรัพยากร" จากเมนูส่งต่อไปไว้ในหน้าขอของจากคลังกลาง · เหลือ M5/M6 เป็นตัวหนังสือรอง
+- **กระทบ:** ไม่มี field ใหม่ ไม่ bump `schema_v` · **เปลี่ยนสิทธิ์ 1 จุด:** `donation_staff` รับของ M6 ไม่ได้อีก (D-2a) บังคับที่ BFF + กฎใหม่ใน `validate_doc_update` ของ shelter DB (D-2b — ต้อง review ก่อน implement) · เปลี่ยน nav, route, ข้อความ UI, query param ของ BFF list referral (`api-contract.md` §2.10), `sitemap.md`, ชื่อแถวใน `role-permission-matrix.md` · **supersede D17 (CR M5) และ D18 (CR M6)** · owner ตัดสินครบทุกข้อแล้ว (ดู "เรื่องที่ต้องตัดสิน") — รอ approve
 
 ## Why
 
@@ -64,7 +68,7 @@ affects:
 
 | ทางเข้า (ชื่อบนเมนู/การ์ด) | งาน | ประเภท referral | ช่องทาง (`dispatch_mode`) |
 | --- | --- | --- | --- |
-| **ส่งผู้ป่วยไปโรงพยาบาล** | ส่งผู้ป่วยฉุกเฉินไป รพ. | `medical-emergency` | `m5` (ทางหลัก) · `tracking` (ทางสำรอง — ใช้เมื่อ health gate ≠ `ready`; การเลือก `tracking` เองเมื่อ gate = `ready` ดู "เรื่องที่ต้องตัดสิน" ข้อ 5) |
+| **ส่งผู้ป่วยไปโรงพยาบาล** | ส่งผู้ป่วยฉุกเฉินไป รพ. | `medical-emergency` | `m5` (ทางหลัก) · `tracking` (ทางสำรอง — ใช้เมื่อ OneData ไม่พร้อม (health gate ≠ `ready`) หรือเมื่อเจ้าหน้าที่ประสาน รพ. เอง — D-5) |
 | **ย้ายไปศูนย์อื่น** | ย้ายผู้เข้าพักไปศูนย์อื่นเพราะศูนย์เต็ม | `capacity` | — |
 
 - ทางเข้าทั้งสองเป็น **การ์ด 2 ใบในหน้า `/back-office/referrals/new`** · navbar คงรายการเดียวในเมนู 1 ชี้ไปรายการส่งต่อ `/back-office/referrals`
@@ -85,11 +89,12 @@ affects:
   - `m5` → `m5-referral-create` (เลือกผู้ป่วยหลายคน = 1 ชุด ผูกด้วย `batch_id`)
   - `tracking` → `referral-create-form` + `medical-referral-form` (เลือกผู้ป่วยหลายคน = 1 ใบต่อคน ไม่มี `batch_id`, ไม่เขียน `dispatch_mode` — ไม่มีค่า = `tracking`)
 - ตัดกล่องแนะนำ "ไปที่ OneData (M5)" ออกจากฟอร์ม `tracking`
+- **D17 ของ CR M5 ถูกแทนที่** ตามแผน A ใน #1251 (เดิม: M5 แยกเมนู OneData และฟอร์มส่งต่อเดิมบันทึก `tracking` อย่างเดียว) · **D3 ของ CR M5 คงเดิม** (เจ้าหน้าที่เลือกโหมดเองทีละใบ)
 - ค่า `dispatch_mode`, กฎ transition, health gate และ field ของ referral **คงเดิมทั้งหมด** (D3, D5, D9, D11 ของ CR M5 ไม่เปลี่ยน)
 
 ### 2. รายการและหน้ารายละเอียด — เหลืออย่างละหนึ่ง
 
-- `/back-office/referrals` เป็นรายการส่งต่อเดียว แสดงทั้งใบ `tracking` และชุด `m5` พร้อมตัวกรอง **ประเภท** (`medical-emergency` / `capacity`) และ **ช่องทาง** (`m5` / `tracking`)
+- `/back-office/referrals` เป็นรายการส่งต่อเดียว แสดงทั้งใบ `tracking` และชุด `m5` พร้อมตัวกรอง **ประเภท** (`medical-emergency` / `capacity` — ไม่แสดงใบ `resource`, D-1c) และ **ช่องทาง** (`m5` / `tracking`)
 - ตัวกรองต้องทำที่ BFF (รายการแบ่งหน้าด้วย `bookmark` — กรองฝั่ง client แล้วหน้าแสดงไม่ครบ) · ก่อนเปลี่ยน: `GET /api/back-office/referral` รับ `dispatch_mode` ค่าเดียวคือ `m5` (ค่าอื่นตอบ `400`) และไม่มี query ประเภท (ประเภทกรองจากบทบาทผู้ใช้อย่างเดียว) · หลังเปลี่ยน: ดู FR-4a
 - หน้ารายละเอียดชุดเหลือ URL เดียวคือ `/back-office/referrals/[id]/batch` · `/back-office/onedata/m5/[id]` redirect ไป URL นี้ด้วย `id` เดิม (ทั้งสอง route ใช้ `ReferralBatchView` กับ `id` ชุดเดียวกันอยู่แล้ว — D-3)
 - `/back-office/onedata/m5` (รายการแยก) ถูกยุบ — เปิด URL เก่าต้อง redirect ไปรายการส่งต่อพร้อมตัวกรองช่องทาง `m5`
@@ -100,10 +105,14 @@ affects:
 - กลุ่มเมนู "4. OneData Platform" ถูกลบ (ไม่เหลือรายการ) ลำดับเลขของกลุ่มถัดไป ("5. ตั้งค่าระบบ") เปลี่ยนเป็น 4
 - สิทธิ์เข้าเมนูคงเดิม (SA, SM, `warehouse_staff`; **ไม่รวม** `supply_coordinator` — D2 ของ CR M6)
 
-### 4. ตัดประเภท "ขอสนับสนุนทรัพยากร" ออกจากเมนูส่งต่อ
+### 4. ย้ายประเภท "ขอสนับสนุนทรัพยากร" ไปไว้กับขอของจากคลังกลาง (M6)
 
 - ตัวเลือก `resource` ถูกเอาออกจากฟอร์มสร้างและการ์ดเลือกประเภทในเมนูส่งต่อ
-- ใบ `resource` ที่มีอยู่แล้วต้องยังเปิดดูได้ (อ่านอย่างเดียว หรือคงสถานะเดิม) — วิธีจัดการ: ดู "เรื่องที่ต้องตัดสิน" ข้อ 1
+- ย้ายไปเป็นอีกส่วนในหน้าขอของจากคลังกลาง `/back-office/onedata/m6` (D-1) — หน้านี้จึงมี 2 งาน: "ขอของจากคลังกลาง" (M6) และ "ขอสนับสนุนจากองค์กรภายนอก" (`resource`)
+- ข้อมูลไม่เปลี่ยน: ยังเป็น doc `referral` `referral_type: resource` เดิม (field, กฎ transition, `schema_v` เท่าเดิม) สร้างผ่าน BFF `POST /api/back-office/referral` เดิม · ใช้ `resource-referral-form.svelte` เดิม (เลือกผู้เข้าพัก + หน่วยงานปลายทาง + ความเร่งด่วน + เหตุผล)
+- ไม่ส่งข้อมูลเข้า M6 — แค่อยู่หน้าเดียวกัน ใบ `resource` ยังเป็นการประสานองค์กรภายนอกเอง
+- ใครใช้ส่วนนี้ได้: SA, SM ของศูนย์ (สิทธิ์เดิมของ `resource` — D-1b) · `warehouse_staff` เข้าหน้า M6 ได้แต่ไม่เห็นส่วนนี้ · BFF referral (`_auth.ts`) ไม่เปลี่ยน
+- ใบ `resource` แสดงในรายการเฉพาะที่หน้า M6 (ของศูนย์ตัวเอง) — รายการส่งต่อ `/back-office/referrals` ไม่แสดง `resource` · หน้ารายละเอียดใช้ `/back-office/referrals/[id]` เดิม (D-1c)
 
 ### 5. ชื่อเมนูใช้ชื่องาน รหัส M5/M6 เป็นตัวหนังสือรอง
 
@@ -114,36 +123,42 @@ affects:
 
 ### 6. ของจาก M6 — แสดงที่ไหน
 
-ยังไม่ตัดสิน — ดู "เรื่องที่ต้องตัดสิน" ข้อ 2 · สถานะปัจจุบัน: หน้า "บริจาค" มีป้ายแหล่งที่มา M6 อยู่แล้ว (`donations/ui/m6-source-badge.svelte`)
+- ของที่รับจาก M6 (donation `channel: m6`) ย้ายไปแสดงและรับเข้าที่หน้าขอของจากคลังกลาง `/back-office/onedata/m6` (D-2) และไม่แสดงในหน้า "บริจาค" `/back-office/stock-donations` อีก
+- ก่อนเปลี่ยน: รายการ, การรับของ (scan station) และ "ปิดใบ — ไม่ได้รับของ" (`close-m6-empty-dialog`, D20 ของ CR M6) อยู่ในหน้า "บริจาค"
+- ข้อมูลไม่เปลี่ยน: ยังเป็น doc `donation` `channel: m6` เดิม (`_id`, field, `schema_v` เท่าเดิม) และ worker ยังสร้างเหมือนเดิม — ย้ายเฉพาะหน้าจอ
+- ใครรับของ M6 ได้หลังย้าย: SA, SM, `warehouse_staff` ของศูนย์ (สิทธิ์เดียวกับหน้า M6) · `donation_staff` รับของ M6 ไม่ได้อีก (D-2a — เปลี่ยนสิทธิ์)
 
 ## Requirements
 
 | id | ข้อกำหนด |
 | --- | --- |
 | FR-1 | หน้า `/back-office/referrals/new` ต้องมีทางเข้าเพียง 2 ทาง (การ์ด): "ส่งผู้ป่วยไปโรงพยาบาล" และ "ย้ายไปศูนย์อื่น" · URL ของแต่ละขั้นตามตาราง §1 · navbar มีรายการส่งต่อรายการเดียว |
-| FR-2 | "ส่งผู้ป่วยไปโรงพยาบาล" ต้องใช้ `dispatch_mode: m5` เป็นค่าเริ่มต้นเมื่อ health gate = `ready` |
-| FR-3 | เมื่อ health gate ≠ `ready` ต้องยังบันทึกแบบ `tracking` ได้ และแสดงว่าเป็นทางสำรอง (กรณี gate = `ready`: ตามผลตัดสินข้อ 5) |
-| FR-4 | `/back-office/referrals` ต้องแสดงใบทุกประเภท/ช่องทางในรายการเดียว พร้อมตัวกรองประเภทและช่องทาง ค่าตัวกรองอยู่ใน URL |
-| FR-4a | `GET /api/back-office/referral` ต้องรับ `dispatch_mode` = `m5` หรือ `tracking` (`tracking` = ใบที่ไม่มี `dispatch_mode` หรือมีค่า `tracking`) และ query `referral_type` (`medical-emergency` / `capacity` / `resource`) · ค่านอกนี้ตอบ `400` · `referral_type` ต้องตัดกับประเภทที่บทบาทผู้ใช้เห็นได้ (`medical_staff` ขอ `capacity` = รายการว่าง ไม่ใช่เห็นข้อมูล) · แก้ `api-contract.md` §2.10 ในงานเดียวกัน · `listPage` (`referral.server-repository.ts`): `tracking` ต้องจับทั้งใบที่ไม่มี field (`$exists: false`) และค่า `tracking` และรวมกับ `$or` ของศูนย์ที่มีอยู่ด้วย `$and` (ห้ามเขียนทับ `selector.$or`) · ประเภทใช้ `referral_types` ที่ repo รองรับอยู่แล้ว |
+| FR-2 | ขั้นเลือกช่องทางของ "ส่งผู้ป่วยไปโรงพยาบาล" ต้องเลือก `m5` ไว้ก่อนเมื่อ OneData พร้อม (health gate = `ready`) และเจ้าหน้าที่เปลี่ยนเป็น `tracking` ได้เอง · เมื่อ OneData ไม่พร้อม ระบบบังคับเป็น `tracking` สำหรับการส่ง — ปิดเฉพาะการส่งเข้า M5 ฟอร์ม M5 ยังบันทึกร่างได้ (D-5b, D3 ของ CR M5) |
+| FR-3 | ต้องบันทึกแบบ `tracking` ได้เมื่อ OneData ไม่พร้อม หรือเมื่อเจ้าหน้าที่ประสาน รพ. เอง และแสดงว่าเป็นทางสำรอง · ไม่บังคับใส่เหตุผลเมื่อเลือก `tracking` ตอน OneData พร้อม (D-5a) |
+| FR-4 | `/back-office/referrals` ต้องแสดงใบ `medical-emergency` และ `capacity` ทุกช่องทางในรายการเดียว (ไม่แสดง `resource` — D-1c) พร้อมตัวกรองประเภทและช่องทาง ค่าตัวกรองอยู่ใน URL |
+| FR-4a | `GET /api/back-office/referral` ต้องรับ `dispatch_mode` = `m5` หรือ `tracking` (`tracking` = ใบที่ไม่มี `dispatch_mode` หรือมีค่า `tracking`) และ query `referral_type` (`medical-emergency` / `capacity` / `resource`) · ค่านอกนี้ตอบ `400` · `referral_type` ต้องตัดกับประเภทที่บทบาทผู้ใช้เห็นได้ (`medical_staff` ขอ `capacity` = รายการว่าง ไม่ใช่เห็นข้อมูล) · แก้ `api-contract.md` §2.10 ในงานเดียวกัน · `listPage` (`referral.server-repository.ts`): `tracking` ต้องจับทั้งใบที่ไม่มี field (`$exists: false`) และค่า `tracking` และรวมกับ `$or` ของศูนย์ที่มีอยู่ด้วย `$and` (ห้ามเขียนทับ `selector.$or`) · ประเภทใช้ `referral_types` ที่ repo รองรับอยู่แล้ว · ไม่ส่ง `referral_type` = คืนเฉพาะ `medical-emergency` / `capacity` (รายการส่งต่อ — D-1c) · หน้า M6 ขอ `referral_type=resource` |
 | FR-5 | หน้ารายละเอียดชุดต้องมี URL เดียว URL อีกตัวต้อง redirect ด้วย `redirect()` ใน `load` ของ `+page.ts` / `+layout.ts` (แอปเป็น SPA `ssr = false` ไม่มี HTTP redirect ฝั่ง server) |
 | FR-6 | redirect ของ route M5 เดิม: `/back-office/onedata/m5` → `/back-office/referrals?dispatch_mode=m5` · `/back-office/onedata/m5/new` → `/back-office/referrals/new?task=hospital&dispatch_mode=m5` · `/back-office/onedata/m5/[id]` → `/back-office/referrals/[id]/batch` (FR-5) |
 | FR-7 | หน้าขอของจากคลังกลาง (M6) ต้องอยู่ในเมนู 2 ข้าง "คลัง" และกลุ่ม "OneData Platform" ต้องถูกลบจาก navbar และ portal menu |
-| FR-8 | ของที่รับจาก M6 (donation `channel: m6`) ต้องแสดงตามผลตัดสินข้อ 2 ใน "เรื่องที่ต้องตัดสิน" |
-| FR-9 | path หน้า `/back-office/onedata/m6` และ BFF `/api/back-office/central-warehouse/*`, `/api/back-office/referral/**` ต้องคงเดิม (D-4) · การเปลี่ยน BFF ที่มีในร่างนี้มีเฉพาะ query ของ list ตาม FR-4a |
-| FR-10 | ประเภท `resource` ต้องหายจากฟอร์มสร้างและการ์ดเลือกประเภทในเมนูส่งต่อ (รายละเอียดตามผลตัดสินข้อ 1) · `referral-create-form` ต้องไม่มีการ์ดเลือกประเภท ประเภทถูกกำหนดจาก `task` ตาม §1 และเปลี่ยนในฟอร์มไม่ได้ |
+| FR-8 | donation `channel: m6` ต้องแสดงในหน้า `/back-office/onedata/m6` (รายการ + รับของ + ปิดใบไม่ได้รับของ) และต้องไม่แสดงในรายการ/scan station ของหน้า "บริจาค" (D-2) · สิทธิ์รับของตาม FR-16 |
+| FR-9 | path หน้า `/back-office/onedata/m6` และ BFF `/api/back-office/central-warehouse/*`, `/api/back-office/referral/**` ต้องคงเดิม (D-4) · path ไม่เปลี่ยน แต่พฤติกรรม BFF เปลี่ยน 3 จุด: query ของ referral list (FR-4a), donations BFF กรอง `m6` ออกจากรายการของหน้า "บริจาค" (FR-8) และตอบ `403` ใบ `m6` (FR-16) |
+| FR-10 | ประเภท `resource` ต้องหายจากฟอร์มสร้างและการ์ดเลือกประเภทในเมนูส่งต่อ และสร้างได้จากหน้า `/back-office/onedata/m6` ส่วน "ขอสนับสนุนจากองค์กรภายนอก" (D-1) · ข้อมูลและกฎ transition ของ `resource` ไม่เปลี่ยน · ส่วนนี้แสดงและใช้ได้เฉพาะ SA, SM (D-1b) · รายการใบ `resource` อยู่เฉพาะหน้า M6 และรายการส่งต่อไม่แสดง `resource` (D-1c) · `referral-create-form` ต้องไม่มีการ์ดเลือกประเภท ประเภทถูกกำหนดจาก `task` ตาม §1 และเปลี่ยนในฟอร์มไม่ได้ |
 | FR-11 | ชื่อหลักของทุกเมนู/หน้าที่ระบุใน §5 ต้องไม่ใช้รหัส "M5"/"M6" เป็นข้อความหลัก |
-| FR-12 | สิทธิ์เข้าแต่ละเมนู/route ต้องไม่เปลี่ยนจากเดิม (ดู "สิทธิ์" ด้านล่าง) |
+| FR-12 | สิทธิ์เข้าแต่ละเมนู/route ต้องไม่เปลี่ยนจากเดิม (ดู "สิทธิ์" ด้านล่าง) ยกเว้นการรับของ M6 ตาม FR-16 |
 | FR-13 | `medical_staff` ต้องเห็นทางเข้าเกี่ยวกับ "ส่งผู้ป่วยไปโรงพยาบาล" เพียงทางเดียว และไม่เห็น "ย้ายไปศูนย์อื่น" (คงกฎ D8/D16 ของ CR M5: เห็นเฉพาะ `medical-emergency`) |
 | FR-14 | ข้อความ UI ของงานขอของจากคลังกลาง (เมนู, หัวหน้า, แท็บ, ปุ่ม) ต้องไม่ใช้คำว่า "เบิก" — "เบิก" ใช้เฉพาะคำร้องเบิกจ่ายในศูนย์ |
-| FR-15 | ทางเข้า "ส่งผู้ป่วยไปโรงพยาบาล" ต้องให้เลือกช่องทาง (`m5` / `tracking`) ก่อนเข้าฟอร์ม และเปิดฟอร์มตาม D-6 · การแสดงตัวเลือก `tracking` เมื่อ gate = `ready` ตามผลตัดสินข้อ 5 · ฟอร์มทั้งสองไม่เปลี่ยนรูปแบบข้อมูลที่บันทึก · ฟอร์มของ `task=hospital` สร้างได้เฉพาะ `medical-emergency` และฟอร์มของ `task=transfer` สร้างได้เฉพาะ `capacity` |
+| FR-15 | ทางเข้า "ส่งผู้ป่วยไปโรงพยาบาล" ต้องให้เลือกช่องทาง (`m5` / `tracking`) ก่อนเข้าฟอร์ม และเปิดฟอร์มตาม D-6 · ตัวเลือก `tracking` แสดงเสมอ (D-5) · ฟอร์มทั้งสองไม่เปลี่ยนรูปแบบข้อมูลที่บันทึก · ฟอร์มของ `task=hospital` สร้างได้เฉพาะ `medical-emergency` และฟอร์มของ `task=transfer` สร้างได้เฉพาะ `capacity` |
+| FR-16 | การรับของ / ปิดใบ donation `channel: m6` ทำได้เฉพาะ SA, SM, `warehouse_staff` ของศูนย์ (D-2a) · บังคับที่ BFF `POST /api/back-office/donations/[query]` และ `…/close` (ใบ `m6` + ผู้เรียกไม่ใช่ 3 บทบาทนี้ → `403`) ไม่ใช่แค่ซ่อน UI · **และ** บังคับที่ `validate_doc_update` ของ shelter DB (D-2b) เพราะผู้ใช้เขียน CouchDB ตรงได้ (remote-first): (1) แก้ doc `donation` ที่ `oldDoc.channel = m6` ได้เฉพาะ SA, SM, `warehouse_staff` · (2) `stock_ledger` ที่ `ref_id` ขึ้นต้นด้วย `donation:m6-` เขียนได้เฉพาะ SA, SM, `warehouse_staff` (ข้อยกเว้น `donation_staff` ของ CR-227 ไม่ใช้กับ M6) · กฎทั้งสองต้องวาง**หลัง** bypass ของ `_admin` / `repl:{code}` (`isCouchAdmin` ใน `shelter-access-design.ts`) — donations BFF เขียนด้วย admin (`adminRaw`), worker สร้างใบ `m6` ด้วย admin และ edge replicate ด้วย `repl:{code}` ทั้งสามต้องผ่านเหมือนเดิม · ใบ channel อื่นคงสิทธิ์แถว Donation เดิม (รวม `donation_staff`) |
+| FR-17 | component รับของ M6 (`received-donations-list`, `scan-station`, `close-m6-empty-dialog`) ต้องย้ายจาก `routes/(protected)/back-office/stock-donations/components` ไป `$lib/features/donations/ui` และ export ผ่าน barrel `$lib/features/donations` · หน้า `stock-donations` และ `onedata/m6` import ผ่าน barrel เท่านั้น (กฎ layering — ไม่ import ข้าม route) |
 
-### สิทธิ์ (ไม่เปลี่ยน)
+### สิทธิ์
 
 | เมนู / หน้า | บทบาท |
 | --- | --- |
 | ส่งผู้ป่วยไปโรงพยาบาล | SA, SM, `medical_staff` ของศูนย์ |
 | ย้ายไปศูนย์อื่น | SA, SM |
-| ขอของจากคลังกลาง | SA, SM, `warehouse_staff` (ไม่รวม `supply_coordinator`) |
+| ขอของจากคลังกลาง | SA, SM, `warehouse_staff` (ไม่รวม `supply_coordinator`) — ไม่เปลี่ยน |
+| รับของ / ปิดใบ donation `channel: m6` | **ก่อน:** SA, SM, WS, `donation_staff` (แถว Donation) → **หลัง:** SA, SM, `warehouse_staff` (D-2a) |
 
 ## Acceptance
 
@@ -155,25 +170,29 @@ affects:
 | AC-3a | `server.test.ts` ของ BFF referral: `dispatch_mode=tracking` คืนเฉพาะใบ tracking (รวมใบเก่าที่ไม่มี field) · `referral_type` ทำงาน · ค่าผิดตอบ `400` · `medical_staff` + `referral_type=capacity` ได้รายการว่าง |
 | AC-4 | เปิด `/back-office/onedata/m5/[id]` → ไปที่ `/back-office/referrals/[id]/batch` ด้วย `id` เดิม · เปิด `/back-office/onedata/m5` → รายการส่งต่อที่กรอง `dispatch_mode=m5` · เปิด `/back-office/onedata/m5/new` → `/back-office/referrals/new?task=hospital&dispatch_mode=m5` · เปิด `/back-office/onedata/m6` → หน้าขอของจากคลังกลางตามเดิม |
 | AC-5 | `warehouse_staff` เห็น "ขอของจากคลังกลาง" ในเมนู 2 · `supply_coordinator` ไม่เห็นและเข้า route ไม่ได้ |
-| AC-6 | ฟอร์มส่งต่อไม่มีตัวเลือก "ขอสนับสนุนทรัพยากร" · ใบ `resource` เดิมยังเปิดดูได้ · ในขั้น `task=transfer` และ `task=hospital&dispatch_mode=tracking` ไม่มีการ์ดเลือกประเภท และใบที่สร้างมีประเภทตรงกับ `task` |
+| AC-6 | ฟอร์มส่งต่อไม่มีตัวเลือก "ขอสนับสนุนทรัพยากร" · SM สร้างใบ `resource` จากหน้า `/back-office/onedata/m6` ได้ และใบที่ได้มีรูปแบบเดียวกับใบเดิม · `warehouse_staff` เปิดหน้า M6 ไม่เห็นส่วนนี้ · ใบ `resource` (รวมใบเดิม) อยู่ในรายการของหน้า M6 ไม่อยู่ในรายการส่งต่อ และเปิดหน้ารายละเอียดได้ · ในขั้น `task=transfer` และ `task=hospital&dispatch_mode=tracking` ไม่มีการ์ดเลือกประเภท และใบที่สร้างมีประเภทตรงกับ `task` |
+| AC-6a | donation `channel: m6` ที่ worker สร้าง: เห็นและรับของได้ที่ `/back-office/onedata/m6` · ไม่โผล่ในหน้า "บริจาค" · ปิดใบ "ไม่ได้รับของ" ได้จากหน้า M6 |
+| AC-6b | `donation_staff` เรียก `POST /api/back-office/donations/[query]` หรือ `…/close` กับใบ `m6` → `403` และไม่มีอะไรถูกเขียน · ใบ channel อื่นยังรับได้ตามเดิม (BFF test) · `shelter-access-design.test.ts`: `donation_staff` PUT ตรงไป CouchDB — แก้ donation `channel: m6` → `forbidden` · เขียน `stock_ledger` `ref_id: donation:m6-…` → `forbidden` · `stock_ledger` `reason: donation` ของใบ channel อื่น → ผ่าน · `warehouse_staff` / SM ทำทั้งสองอย่างได้ · `_admin` และ `repl:{code}` ของศูนย์นั้นเขียนทั้งสองอย่างได้ (BFF / worker / edge replication ไม่ถูกปฏิเสธ) |
 | AC-7 | ค่า `label` / `title` ของ navbar (`static.ts`) และ portal menu (`portal-menu-labels.ts`) ไม่มี "M5" / "M6" / "OneData" — ตรวจด้วย unit test ที่วนทุกรายการเมนู (ไม่ใช้ `rg` ทั้งไฟล์ เพราะจะเจอ comment และชื่อ test) · รหัสระบบอยู่ได้เฉพาะ field ข้อความรอง |
 | AC-7a | หน้าขอของจากคลังกลางไม่มีคำว่า "เบิก" ในข้อความ UI (FR-14) |
-| AC-8 | health gate ≠ `ready`: ปุ่มส่งเข้า M5 / แจ้งรถออก / ถอนชุด ถูกปิด แต่ฟอร์ม M5 ยังบันทึกร่างได้ (D3 ของ CR M5) · บันทึก `tracking` ได้ — พฤติกรรมเดิมของ CR M5 ไม่เปลี่ยน |
+| AC-8 | health gate ≠ `ready` (D-5b): ปุ่มส่งเข้า M5 / แจ้งรถออก / ถอนชุด ถูกปิด แต่ฟอร์ม M5 ยังบันทึกร่างได้ (D3 ของ CR M5) · บันทึก `tracking` ได้ — พฤติกรรมเดิมของ CR M5 ไม่เปลี่ยน |
+| AC-8a | OneData พร้อม: ขั้นเลือกช่องทางเลือก `m5` ไว้ก่อน · เปลี่ยนเป็น `tracking` แล้วบันทึกได้ (FR-2, FR-3) |
 | AC-9 | ตรวจหน้าจอจริงใน browser ครบทุก role ที่กระทบ: SA, SM, `medical_staff`, `warehouse_staff`, `supply_coordinator` |
-| AC-10 | `static.test.ts`, `static.guards.test.ts`, `portal-menu.test.ts`, `portal-menu-labels.test.ts`, `referral.ui-helpers.test.ts`, BFF referral `server.test.ts` ผ่าน · `e2e/referrals.test.ts`, `e2e/volunteer-access-roles.test.ts` อัปเดตตามเมนู/URL ใหม่และผ่าน · `pnpm check` และ `svelte-autofixer` ของ `.svelte` ที่แก้ผ่าน |
+| AC-10 | `static.test.ts`, `static.guards.test.ts`, `portal-menu.test.ts`, `portal-menu-labels.test.ts`, `referral.ui-helpers.test.ts`, BFF referral `server.test.ts`, test ของ donations BFF, `shelter-access-design.test.ts` ผ่าน · `e2e/referrals.test.ts`, `e2e/volunteer-access-roles.test.ts` อัปเดตตามเมนู/URL ใหม่และผ่าน · `pnpm check` และ `svelte-autofixer` ของ `.svelte` ที่แก้ผ่าน |
 
 ## Impact
 
 | ส่วน | สิ่งที่ต้องแก้ |
 | --- | --- |
-| docs | `sitemap.md` §2.8 (ย้าย/ยุบแถว, redirect, แก้คำอธิบาย `/referrals` "SM เท่านั้น" ที่ล้าสมัย) · `role-permission-matrix.md` §3 (ชื่อแถว + ลิงก์ CR, สิทธิ์คงเดิม) · `api-contract.md` §2.10 (query ของ list — FR-4a) · CR M5 D17 และ CR M6 D18 → เมื่อร่างนี้ approve ให้เพิ่มบันทึก "superseded บางส่วนโดย CR นี้" ใน Decision log ของทั้งสองฉบับ (D-0) |
+| docs | `sitemap.md` §2.8 (ย้าย/ยุบแถว, redirect, แก้คำอธิบาย `/referrals` "SM เท่านั้น" ที่ล้าสมัย) · `role-permission-matrix.md` §3 (ชื่อแถว + ลิงก์ CR · **เปลี่ยนสิทธิ์**: รับของ / ปิดใบ M6 ย้ายจากแถว Donation ไปแถว Central Warehouse (M6) — `donation_staff` ไม่ได้ (D-2a) · สิทธิ์อื่นคงเดิม) · `schema.md` (กฎ VDU ใหม่ — D-2b) · `api-contract.md` §2.10 (query ของ list — FR-4a) · CR M5 D17 และ CR M6 D18 → เมื่อร่างนี้ approve ให้เพิ่มบันทึก "superseded บางส่วนโดย CR นี้" ใน Decision log ของทั้งสองฉบับ (D-0) |
 | nav | `static.ts` (ลบกลุ่ม 4, ย้าย M6 ไปเมนู 2, เปลี่ยนชื่อ), `portal-menu.ts` + `portal-menu-labels.ts` |
 | routes | `referrals/**` (ตัวกรอง, ทางเข้า 2 ทาง, query `task` / `dispatch_mode` ของ `/new`), `onedata/m5/**` (เปลี่ยนเป็น redirect — FR-6), `onedata/m6` (path คงเดิม; แก้เฉพาะชื่อหัวหน้าและข้อความ) · `onedata/+layout.svelte` คงเดิม |
-| BFF | `routes/api/back-office/referral/+server.ts` (`parseListQuery`) + `referral.schema.ts` (`referralListQuerySchema`) + `referral.server-repository.ts` (`listPage` selector) — FR-4a · path BFF คงเดิม |
-| UI | `referral-create-form.svelte` (เอาการ์ดเลือกประเภทและ `selectedType` ภายในออก รับประเภทจาก `task` ผ่าน prop, เอา `resource` ออก, ตัดกล่องแนะนำ OneData ที่ชี้ไปอีกเมนู) · `referrals/new/+page.svelte` (อ่าน `task` / `dispatch_mode` แล้วเลือกขั้น/ฟอร์ม), หน้าเลือกช่องทางของ "ส่งผู้ป่วยไปโรงพยาบาล" (FR-15) · `medical-referral-form.svelte` / `m5-referral-create.svelte` / `m5-referral-form.svelte` คงฟอร์มเดิม แก้เฉพาะข้อความ/ลิงก์ (D-6), `resource-referral-form.svelte` (ตามผลตัดสินข้อ 1), `referral-list.svelte` (ตัวกรอง), `m5-gate-alert.svelte` (ข้อความอ้างเมนู "การส่งต่อผู้เข้าพัก"), `referral.m5.ui.ts`, `referral.ui-helpers.ts` · หน้าขอของจากคลังกลาง (คำว่า "เบิก" — FR-14) |
-| donation | ป้าย `channel: m6` ตามผลตัดสินข้อ 2 (มี `m6-source-badge.svelte` อยู่แล้ว) |
-| test | unit test ของ nav/portal/guards/ui-helpers · BFF referral `server.test.ts` · `e2e/referrals.test.ts`, `e2e/volunteer-access-roles.test.ts` |
-| ไม่กระทบ | schema, `validate_doc_update`, worker, FastAPI, path ของ BFF, guard/สิทธิ์ (`roles.ts`, `guards/auth.ts`), `api-contract.md` §2.11 |
+| BFF | `routes/api/back-office/referral/+server.ts` (`parseListQuery`) + `referral.schema.ts` (`referralListQuerySchema`) + `referral.server-repository.ts` (`listPage` selector) — FR-4a · donations BFF (`[query]/+server.ts`, `[query]/close/+server.ts`) ตรวจสิทธิ์ใบ `m6` (FR-16) + รายการ/search ของหน้า "บริจาค" กรอง `m6` ออก (FR-8) · path BFF คงเดิม |
+| UI | `referral-create-form.svelte` (เอาการ์ดเลือกประเภทและ `selectedType` ภายในออก รับประเภทจาก `task` ผ่าน prop, เอา `resource` ออก, ตัดกล่องแนะนำ OneData ที่ชี้ไปอีกเมนู) · `referrals/new/+page.svelte` (อ่าน `task` / `dispatch_mode` แล้วเลือกขั้น/ฟอร์ม), หน้าเลือกช่องทางของ "ส่งผู้ป่วยไปโรงพยาบาล" (FR-15) · `medical-referral-form.svelte` / `m5-referral-create.svelte` / `m5-referral-form.svelte` คงฟอร์มเดิม แก้เฉพาะข้อความ/ลิงก์ (D-6), `resource-referral-form.svelte` (ย้ายไปใช้ในหน้า `onedata/m6` — export ผ่าน barrel `$lib/features/referrals`; D-1) · `onedata/m6/+page.svelte` (เพิ่มส่วน "ขอสนับสนุนจากองค์กรภายนอก"), `referral-list.svelte` (ตัวกรอง), `m5-gate-alert.svelte` (ข้อความอ้างเมนู "การส่งต่อผู้เข้าพัก"), `referral.m5.ui.ts`, `referral.ui-helpers.ts` · หน้าขอของจากคลังกลาง (คำว่า "เบิก" — FR-14) |
+| donation | ย้าย `received-donations-list`, `scan-station`, `close-m6-empty-dialog` จาก route `stock-donations/components` ไป `$lib/features/donations/ui` + export ผ่าน barrel (FR-17) · หน้า `stock-donations` กรอง `channel: m6` ออก · หน้า `onedata/m6` ใช้ component เหล่านี้รับของ M6 (D-2) · BFF/query ของ donation ต้องกรองตาม channel ได้ · `role-permission-matrix.md` หมายเหตุ CR M6 D2 ("การรับของ M6 ใช้สิทธิ์แถว Donation") (D-2a) |
+| VDU | `shelter-access-design.ts` — กฎใหม่ของ donation `channel: m6` และ `stock_ledger` `ref_id: donation:m6-*` (FR-16, D-2b) · deploy design doc ใหม่ไปทุก shelter DB ตามกลไกเดิมของ `shelter-access-design` |
+| test | unit test ของ nav/portal/guards/ui-helpers · BFF referral `server.test.ts` · donations BFF test · `shelter-access-design.test.ts` (AC-6b) · `e2e/referrals.test.ts`, `e2e/volunteer-access-roles.test.ts` |
+| ไม่กระทบ | รูปร่าง doc / `schema_v`, worker, FastAPI, path ของ BFF, route guard (`roles.ts`, `guards/auth.ts` — หน้า M6 ใช้ `requireCentralWarehouseAccess` เดิม), `api-contract.md` §2.11 |
 
 ## Migration
 
@@ -184,26 +203,22 @@ N/A — ไม่เปลี่ยนรูปร่าง doc ที่ persis
 ### ตัดสินแล้ว
 
 - **D-0 — วิธี track** ✅ (2026-12-08): บันทึกในไฟล์ CR นี้ (`docs/changes/draft-referral-menu-by-task.md`) เป็น CR แยก · เมื่อ approve ให้เพิ่มบันทึก "superseded บางส่วน" ใน Decision log ของ CR M5 (D17) และ CR M6 (D18) · ตัวเลือกที่ไม่เลือก: แก้ D17/D18 ในร่างเดิมโดยตรง, Notion / `decision sync` note
+- **D-1 — "ขอสนับสนุนทรัพยากร" (`resource`)** ✅ (2026-12-09): **(ข) รวมเข้า M6** — เอาออกจากเมนูส่งต่อ ย้ายไปเป็นส่วน "ขอสนับสนุนจากองค์กรภายนอก" ในหน้าขอของจากคลังกลาง · ข้อมูลยังเป็น referral `resource` เดิม ไม่ส่งเข้า M6 · ตัวเลือกที่ไม่เลือก: (ก) ตัดทิ้ง (งานขอจากองค์กรภายนอกจะไม่มีทางเข้าในระบบ)
+- **D-1b — ใครใช้ส่วน "ขอสนับสนุนจากองค์กรภายนอก"** ✅ (2026-12-09): **(ก) คงสิทธิ์เดิม SA, SM** · `warehouse_staff` ไม่เห็นส่วนนี้ · สิทธิ์ไม่เปลี่ยน · ตัวเลือกที่ไม่เลือก: (ข) เพิ่ม `warehouse_staff`
+- **D-1c — ใบ `resource` แสดงในรายการที่ไหน** ✅ (2026-12-09): **(ก) เฉพาะหน้า M6** · รายการส่งต่อไม่แสดง `resource` · หน้ารายละเอียด `/back-office/referrals/[id]` เดิม · ตัวเลือกที่ไม่เลือก: (ข) แสดงทั้งสองที่
+- **D-2 — ของที่รับจาก M6 แสดงที่ไหน** ✅ (2026-12-09): **(ข) ย้ายไปไว้กับหน้าขอของจากคลังกลาง** `/back-office/onedata/m6` · ไม่แสดงในหน้า "บริจาค" · ข้อมูลไม่เปลี่ยน (FR-8, AC-6a) · ตัวเลือกที่ไม่เลือก: (ก) คงไว้ในหน้า "บริจาค" แล้วติดป้าย
+- **D-2a — ใครรับของ M6 ได้** ✅ (2026-12-09): **(ข) เฉพาะ SA, SM, `warehouse_staff`** · `donation_staff` รับของ M6 ไม่ได้อีก — **เปลี่ยนสิทธิ์** (FR-12, FR-16, AC-6b, `role-permission-matrix.md` §3) · ตัวเลือกที่ไม่เลือก: (ก) คงสิทธิ์เดิมโดยเปิดส่วนรับของในหน้า M6 ให้ `donation_staff`
+- **D-2b — บังคับ FR-16 ที่ไหน** ✅ (2026-12-09): **(ก) BFF + `validate_doc_update`** ของ shelter DB — ปิดช่องเขียน CouchDB ตรงของ `donation_staff` (FR-16, AC-6b) · ต้อง review ก่อน implement (การบังคับสิทธิ์ฝั่ง server) · ตัวเลือกที่ไม่เลือก: (ข) กั้นแค่ BFF แล้วบันทึกข้อจำกัด
 - **D-3 — URL รายละเอียดชุด** ✅ (2026-12-08): คง **`/back-office/referrals/[id]/batch`** · `/back-office/onedata/m5/[id]` redirect มา (FR-5, FR-6) · ตัวเลือกที่ไม่เลือก: คง `/back-office/onedata/m5/[id]`
 - **D-4 — path หน้า M6** ✅ (2026-12-08): คง **`/back-office/onedata/m6`** · ย้ายเฉพาะรายการเมนูไปเมนู 2 และเปลี่ยนชื่อ (FR-7, FR-9) · ตัวเลือกที่ไม่เลือก: ย้ายไป path ใต้ทรัพยากร (เช่น `/back-office/supply/central-warehouse`)
+- **D-5 — ใครเลือกช่องทาง M5 / tracking** ✅ (2026-12-09): **(ก)** ระบบเลือก `m5` ไว้ก่อน เจ้าหน้าที่เปลี่ยนเป็น `tracking` ได้เอง · OneData ไม่พร้อม = บังคับ `tracking` · ครอบทั้ง 2 กรณีใน #1251 แผน A ("ทางสำรองตอน OneData ใช้ไม่ได้หรือประสาน รพ. เอง") และคง D3 ของ CR M5 · ที่มา: แผน A ที่ owner เลือก 2026-11-20 + review บน PR #1608 · ตัวเลือกที่ไม่เลือก: (ข) ระบบเลือกตามสถานะ OneData อย่างเดียว (ไม่ครอบกรณีประสาน รพ. เอง และต้องแก้ D3)
+- **D-5a — เหตุผลเมื่อเลือก `tracking` ตอน OneData พร้อม** ✅ (2026-12-09): **ไม่บังคับ** · ไม่เพิ่ม field ไม่เปลี่ยน `schema_v` · ตัวเลือกที่ไม่เลือก: บังคับใส่เหตุผล (ต้องเพิ่ม field ใน referral + bump `schema_v`)
+- **D-5b — ขอบเขตของ "บังคับ `tracking`" ตอน OneData ไม่พร้อม** ✅ (2026-12-09): **ปิดเฉพาะการส่งเข้า M5** ฟอร์ม M5 ยังบันทึกร่างได้ (คง D3 ของ CR M5, AC-8) · ตัวเลือกที่ไม่เลือก: ปิดตัวเลือก `m5` ทั้งหมด
 - **D-6 — ฟอร์มของ "ส่งผู้ป่วยไปโรงพยาบาล"** ✅ (2026-12-08): **คง 2 ฟอร์มเดิม** เลือกช่องทางก่อนเข้าฟอร์ม (§1, FR-15) · ตัวเลือกที่ไม่เลือก: ฟอร์มเดียวสลับช่องทาง (ให้ `tracking` สร้างชุดได้ หรือคงใบต่อคน)
 
 ### ยังไม่ตัดสิน
 
-> **[NEEDS DECISION 1] "ขอสนับสนุนทรัพยากร" (`resource`) — ตัดทิ้ง หรือรวมเข้ากับ M6**
-> - (ก) ตัดออกจากเมนูส่งต่อเฉย ๆ — งานขอของใช้หน้าขอของจากคลังกลาง (M6) ทางเดียว · ข้อควรตัดสิน: ใบ `resource` เดิมให้อ่านอย่างเดียวหรือคงสถานะเดิม
-> - (ข) รวมเข้า M6 — ฟอร์ม `resource` กลายเป็นอีกช่องทางในหน้าขอของ · ต้องกำหนดว่าขอจาก "องค์กรภายนอก" (ที่ฟอร์ม `resource` รองรับอยู่) ยังทำได้ที่ไหน
-> - ข้อสังเกตจาก #1251: M6 ครอบคลุมเฉพาะคลังกลาง ถ้า `resource` ใช้ขอจากองค์กรภายนอกอื่น การตัดทิ้ง (ก) จะทำให้ใช้งานส่วนนั้นไม่ได้
->
-> **[NEEDS DECISION 2] ของที่รับจาก M6 (donation `channel: m6`) แสดงที่ไหน**
-> - (ก) คงไว้ในเมนู "บริจาค" แต่ติดป้ายชัดว่ามาจากคลังกลาง
-> - (ข) แยกไปไว้กับหน้าขอของจากคลังกลาง
-> - หมายเหตุ: หน้า "บริจาค" มีป้าย `m6-source-badge` อยู่แล้ว — (ก) อาจเหลือแค่ปรับข้อความป้าย
->
-> **[NEEDS DECISION 5] เลือก `tracking` เองเมื่อ health gate = `ready`** — §1 เดิมเขียนว่า `tracking` ใช้ได้ "เมื่อประสาน รพ. เอง" แต่ FR-3 ครอบเฉพาะ gate ≠ `ready`
-> - (ก) เลือกได้เสมอ — ขั้นเลือกช่องทาง (FR-15) แสดงทั้ง `m5` และ `tracking` · ค่าเริ่มต้น `m5`
-> - (ข) ได้เฉพาะเมื่อ gate ≠ `ready` — gate `ready` แสดงแค่ `m5` · gate ≠ `ready` แสดง `tracking` เพิ่ม และ `m5` ยังเข้าได้เพื่อบันทึกร่าง (ปิดเฉพาะการส่ง — AC-8)
-> - สถานะปัจจุบัน: `tracking` ใช้ได้เสมอ (เมนู "การส่งต่อผู้เข้าพัก" ไม่ดู gate) — (ข) จะเป็นการจำกัดเพิ่มจากเดิม
+ไม่มี — ตัดสินครบแล้ว
 
 ## Decision log
 
@@ -214,3 +229,12 @@ N/A — ไม่เปลี่ยนรูปร่าง doc ที่ persis
 - 2026-12-08 — owner ตัดสิน D-6 (คง 2 ฟอร์ม เลือกช่องทางก่อน) · ข้อ 5 ยังรอ · แก้ข้อมูลเดิมในร่าง: ฟอร์ม `tracking` เลือกผู้ป่วยได้หลายคน (1 ใบต่อคน) ไม่ใช่ทีละคน
 - 2026-12-08 — review รอบ 2: กำหนด URL ของทางเข้า/ขั้นเลือกช่องทางเป็น query บน `/back-office/referrals/new` (§1, FR-1, FR-6, AC-1, AC-4) — ข้อเสนอของร่าง รอ owner ยืนยันตอน approve · เพิ่ม `referral.server-repository.ts` และกฎ selector ของ `tracking` ใน FR-4a · AC-8 / ข้อ 5: gate ≠ `ready` ปิดเฉพาะการส่ง M5 ยังบันทึกร่างได้ · เรียงเลข FR / D
 - 2026-12-09 — review รอบ 3: `referral-create-form` เอาการ์ดเลือกประเภทออก ประเภทมาจาก `task` (§1, FR-10, FR-15, AC-6, Impact)
+- 2026-12-09 — D-5 = (ก) ตามแผน A ใน #1251 (owner เลือก 2026-11-20: "ทางสำรองตอน OneData ใช้ไม่ได้หรือประสาน รพ. เอง") และ review บน PR #1608 · แก้ FR-2, FR-3, FR-15, §1 · ระบุว่า D17 ถูกแทนที่ และ D3 คงเดิม · เพิ่มข้อ 5a (เหตุผลเมื่อเลือก tracking) และ 5b (ขอบเขตของการบังคับ tracking — FR-2 ขัดกับ AC-8 / D3)
+- 2026-12-09 — owner ตัดสิน D-5a (ไม่บังคับเหตุผล) และ D-5b (ปิดเฉพาะการส่ง M5 ยังบันทึกร่างได้) · แก้ FR-2, FR-3, AC-8 · เหลือข้อ 1, 2
+- 2026-12-09 — owner ตัดสิน D-2 = (ข) ของที่รับจาก M6 ย้ายไปหน้าขอของจากคลังกลาง · เพิ่มข้อ 2a (สิทธิ์ `donation_staff` รับของ M6) · แก้ §6, FR-8, AC-6a, Impact, `affects`
+- 2026-12-09 — owner ตัดสิน D-2a = (ข) รับของ M6 เฉพาะ SA, SM, `warehouse_staff` — `donation_staff` ไม่ได้ (เปลี่ยนสิทธิ์) · เพิ่ม FR-16, AC-6b · แก้ FR-12, ตารางสิทธิ์, `layer`, `affects` (role matrix + api-contract + donations BFF) · เหลือข้อ 1
+- 2026-12-09 — owner ตัดสิน D-1 = (ก) ตัด `resource` ทิ้ง · เพิ่มข้อ 1a (ใบเดิมเปลี่ยนสถานะต่อได้ไหม) · แก้ §4, FR-10, AC-6, Impact
+- 2026-12-09 — owner เปลี่ยน D-1 จาก (ก) ตัดทิ้ง เป็น **(ข) รวมเข้า M6** · ลบข้อ 1a (ไม่ต้องใช้แล้ว เพราะ `resource` ยังใช้งานได้) · เพิ่มข้อ 1b (สิทธิ์) และ 1c (ที่แสดงรายการ) · แก้ TL;DR, §4, FR-10, AC-6, Impact, `affects`
+- 2026-12-09 — owner ตัดสิน D-1b = (ก) คงสิทธิ์ SA, SM และ D-1c = (ก) ใบ `resource` แสดงเฉพาะหน้า M6 · ตัดสินครบทุกข้อ รอ approve
+- 2026-12-09 — review รอบ 4: owner ตัดสิน D-2b = (ก) บังคับ FR-16 ที่ BFF + `validate_doc_update` (VDU เดิมยอมให้ `donation_staff` เขียน donation / `stock_ledger` `reason: donation` ตรง) · เพิ่ม FR-17 (ย้าย component รับของ M6 เข้า feature barrel) · แก้ FR-9, FR-16, AC-6b, Impact (role matrix ไม่ใช่ "สิทธิ์คงเดิม", แถว VDU), `affects`, `layer` · เรียงลำดับ AC
+- 2026-12-09 — review รอบ 5: FR-16 ระบุให้กฎ VDU ใหม่อยู่หลัง bypass ของ `_admin` / `repl:{code}` · AC-6b เพิ่มเคส admin / edge replication · TL;DR พูดถึงกฎ VDU (D-2b)
