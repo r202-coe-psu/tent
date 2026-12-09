@@ -239,7 +239,7 @@
 				>
 					<Plus class="h-4 w-4" />
 					<span class="sm:hidden">สร้างประกาศเอง</span>
-					<span class="hidden sm:inline">สร้างประกาศแบบกำหนดเอง (Special Request)</span>
+					<span class="hidden sm:inline">สร้างประกาศแบบกำหนดเอง</span>
 				</Button>
 			{/snippet}
 		</BoardSectionHeader>
@@ -349,7 +349,7 @@
 									class="mt-1 h-auto border border-sky-200 bg-sky-50 py-0.5 text-xs font-bold whitespace-normal text-sky-900"
 									title="หน้าบริจาคสาธารณะรวมทุกประกาศที่ขอสิ่งของเดียวกันเป็นการ์ดใบเดียว"
 								>
-									รวมกับอีก {row.sharedCampaigns - 1} ประกาศบนหน้า public · รวม {formatQty(
+									รวมกับอีก {row.sharedCampaigns - 1} ประกาศบนหน้าเว็บสาธารณะ · รวม {formatQty(
 										row.publicTotal
 									)}
 									{formatUnit(row.unit, units, langState.current)}
@@ -447,7 +447,7 @@
 											? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
 											: 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100'}"
 									>
-										{row.isManualClosed ? 'เปิดรับบริจาค (Restore)' : 'ปิดรับบริจาคด่วน'}
+										{row.isManualClosed ? 'เปิดรับบริจาคอีกครั้ง' : 'ปิดรับบริจาคด่วน'}
 									</Button>
 								{/if}
 							{/if}
@@ -492,7 +492,7 @@
 						</Table.Head>
 						<Table.Head
 							class="px-2 py-3 text-center text-xs leading-tight font-bold whitespace-normal text-foreground/80"
-							>แสดงบนหน้า public</Table.Head
+							>แสดงบนหน้าเว็บสาธารณะ</Table.Head
 						>
 						<Table.Head class="px-4 py-3 text-right text-xs font-bold text-foreground/80"
 							>การจัดการ</Table.Head
@@ -541,7 +541,7 @@
 											class="mt-1.5 h-auto bg-blue-50 py-0.5 text-2xs font-bold whitespace-normal text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"
 											title="หน้าบริจาคสาธารณะรวมทุกประกาศที่ขอสิ่งของเดียวกันเป็นการ์ดใบเดียว"
 										>
-											รวมกับอีก {row.sharedCampaigns - 1} ประกาศบนหน้า public · รวม {formatQty(
+											รวมกับอีก {row.sharedCampaigns - 1} ประกาศบนหน้าเว็บสาธารณะ · รวม {formatQty(
 												row.publicTotal
 											)}
 											{formatUnit(row.unit, units, langState.current)}
@@ -676,7 +676,7 @@
 														? 'border-emerald-200 bg-emerald-50 text-emerald-600 hover:bg-emerald-100 hover:text-emerald-700 dark:border-emerald-900/30 dark:bg-emerald-950/20 dark:text-emerald-400'
 														: 'border-rose-200 bg-rose-50/80 text-rose-600 hover:bg-rose-100 hover:text-rose-700 dark:border-rose-900/40 dark:bg-rose-950/30 dark:text-rose-400'}"
 												>
-													{row.isManualClosed ? 'เปิดรับบริจาค (Restore)' : 'ปิดรับบริจาคด่วน'}
+													{row.isManualClosed ? 'เปิดรับบริจาคอีกครั้ง' : 'ปิดรับบริจาคด่วน'}
 												</Button>
 											{/if}
 										{/if}

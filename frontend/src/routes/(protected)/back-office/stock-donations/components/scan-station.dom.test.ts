@@ -166,6 +166,16 @@ describe('scan-station walk-in form validation', () => {
 	};
 	const qtyError = () => document.querySelector('[data-testid="walkin-qty-error"]');
 
+	it('does not submit when Enter is pressed in a text field', async () => {
+		await render();
+		const enter = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+		document.getElementById('donor-name-input')!.dispatchEvent(enter);
+		await settle();
+
+		expect(enter.defaultPrevented).toBe(true);
+		expect(document.getElementById('donor-name-error')?.textContent?.trim() ?? '').toBe('');
+	});
+
 	it('names the missing donor, focuses the field and sends nothing', async () => {
 		const fetchMock = vi.fn();
 		vi.stubGlobal('fetch', fetchMock);

@@ -479,6 +479,15 @@
 		cameraOpen = true;
 	}
 
+	/** Enter in a text field would submit the whole walk-in form and book stock in; only the save button submits. */
+	function blockEnterSubmit(form: HTMLFormElement) {
+		const onKeydown = (e: KeyboardEvent) => {
+			if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault();
+		};
+		form.addEventListener('keydown', onKeydown);
+		return () => form.removeEventListener('keydown', onKeydown);
+	}
+
 	/** Manual entry — the box next to the camera, not a stand-in for it. */
 	function lookupTyped() {
 		const ref = searchQuery.trim();
@@ -2126,7 +2135,7 @@
 						<ClipboardCheck class="h-5 w-5" />
 					</div>
 					<h2 class="text-base font-bold text-white md:text-lg">
-						บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์ (Walk-in Register)
+						บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์
 					</h2>
 				</div>
 				<p class="mt-1 text-xs text-blue-100/80">
@@ -2136,7 +2145,13 @@
 			</div>
 
 			<!-- Walk-in Form Body -->
-			<form method="post" use:walkinEnhance novalidate class="space-y-8 bg-card p-6 md:p-8">
+			<form
+				method="post"
+				use:walkinEnhance
+				novalidate
+				{@attach blockEnterSubmit}
+				class="space-y-8 bg-card p-6 md:p-8"
+			>
 				<!-- Section 1: ข้อมูลผู้บริจาค (Donor Information) -->
 				<div>
 					<h3 class="mb-4 flex items-center gap-2 text-sm font-bold text-foreground md:text-base">

@@ -188,7 +188,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await expect(cells.nth(4)).toHaveText(/^\s*0\s*กระป๋อง\s*$/);
 
 			// ── Reopen: no reason asked ─────────────────────────────────────────────
-			await row.getByRole('button', { name: 'เปิดรับบริจาค (Restore)' }).click();
+			await row.getByRole('button', { name: 'เปิดรับบริจาคอีกครั้ง' }).click();
 			await expect(page.getByText(`เปิดรับบริจาคสำหรับ "${CAMPAIGN_ITEM}" อีกครั้ง`)).toBeVisible();
 			await expect.poll(async () => (await boardLine(request))?.status, SYNC).toBe('open');
 		});
@@ -484,7 +484,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await openBackOffice(page, staff);
 			await page.getByRole('button', { name: 'รับบริจาคหน้าเคาน์เตอร์' }).click();
 			await expect(
-				page.getByRole('heading', { name: 'บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์ (Walk-in Register)' })
+				page.getByRole('heading', { name: 'บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์' })
 			).toBeVisible();
 
 			const save = page.getByRole('button', { name: 'บันทึกและตรวจรับพัสดุ' });

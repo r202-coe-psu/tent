@@ -142,7 +142,7 @@ describe('needs board row state (#816 / #817)', () => {
 		expect(bar(card).className).toContain('bg-red-600');
 		expect(bar(tableRows()[0]).className).toContain('bg-rose-500');
 
-		buttonByText(card, 'เปิดรับบริจาค (Restore)')!.click();
+		buttonByText(card, 'เปิดรับบริจาคอีกครั้ง')!.click();
 		expect(callbacks.onToggleCutOff).toHaveBeenCalledWith('c1', 'item:rice');
 	});
 
@@ -251,7 +251,7 @@ describe('needs board row state (#816 / #817)', () => {
 			campaign('c2', [{ itemId: 'item:rice', name: 'ข้าว', closeState: 'open' }])
 		]);
 
-		expect(text(cards()[0])).toContain('รวมกับอีก 1 ประกาศบนหน้า public');
+		expect(text(cards()[0])).toContain('รวมกับอีก 1 ประกาศบนหน้าเว็บสาธารณะ');
 	});
 });
 
@@ -291,16 +291,14 @@ describe('Special Request button (#818)', () => {
 	it('wraps instead of clipping and has a short label below sm', async () => {
 		await render([]);
 
-		const button = buttons(document.body).find((b) =>
-			text(b).includes('สร้างประกาศแบบกำหนดเอง (Special Request)')
-		)!;
+		const button = buttons(document.body).find((b) => text(b).includes('สร้างประกาศแบบกำหนดเอง'))!;
 		const classes = button.className.split(/\s+/);
 		expect(classes).toEqual(expect.arrayContaining(['h-auto', 'min-h-11', 'whitespace-normal']));
 		expect(classes).not.toContain('whitespace-nowrap');
 		expect(classes).not.toContain('h-11');
 		expect(text(button.querySelector('span.sm\\:hidden')!)).toBe('สร้างประกาศเอง');
 		expect(button.querySelector('span.hidden.sm\\:inline')?.textContent).toContain(
-			'(Special Request)'
+			'สร้างประกาศแบบกำหนดเอง'
 		);
 
 		button.click();
