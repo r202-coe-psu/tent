@@ -14,9 +14,10 @@ affects:
   - docs/changes/01-core/CR-259-audit-log.md (event ใหม่ `user.restored`)
   - frontend/src/lib/server/user-service.ts (`restoreUser`, `readDeletedUser`, ข้อความ `DeletedNameConflictError`, `deleteUser` รับ `reason`)
   - frontend/src/routes/api/v1/users/+server.ts (`DELETE` บังคับ `reason`)
-  - `_users/_design/tent_guard` (`USERS_GUARD_DESIGN_VERSION` 2 → 3 — guard `deleted_reason`, `deletion_history`)
+  - `_users/_design/tent_guard` (`USERS_GUARD_DESIGN_VERSION` 3 → 4 — guard `deleted_reason`, `deletion_history`; develop อยู่ที่ v3 แล้วจาก `consent`)
   - frontend/src/lib/features/users/ui/user-management-page.svelte (ช่องเหตุผลในหน้ายืนยันการลบ) + user-edit-page.svelte (section ประวัติการปิดบัญชี)
   - frontend/src/routes/api/v1/users/restore/+server.ts (ใหม่ — `GET` สถานะ + `POST` กู้คืน, SA / ผู้จัดการศูนย์ตามขอบเขต FR-1)
+  - frontend/src/routes/api/v1/users/deletion-history/+server.ts (ใหม่ — `GET` ประวัติการปิดบัญชีของบัญชีที่ใช้งานอยู่, FR-24)
   - frontend/src/lib/features/audit-log/domain/audit-event.ts (`userRestored`)
   - frontend/src/lib/features/users/data (client ของ restore endpoint) + barrel
   - frontend/src/lib/features/volunteers/ui/volunteer-access-dialog.svelte + application/volunteer-access.ts (ทางกู้คืนในหน้าออกสิทธิ์)
@@ -102,14 +103,14 @@ related:
 
 ### Requirements — ประวัติการปิดบัญชี
 
-- **FR-17** `DELETE /api/v1/users` ต้องมี `reason` (string, trim แล้ว 5–500 ตัวอักษร) · ไม่มี / สั้นหรือยาวเกิน → `VALIDATION` (400) และไม่เขียนอะไร · `deleteUser(name, caller, reason)`
+- **FR-17** `DELETE /api/v1/users` ต้องมี `reason` ใน body JSON (ไม่ใส่ใน URL เพื่อไม่ให้ proxy log เหตุผล; string, trim แล้ว 5–500 ตัวอักษร) · ไม่มี / สั้นหรือยาวเกิน → `VALIDATION` (400) และไม่เขียนอะไร · `deleteUser(name, caller, reason)`
 - **FR-18** หน้า "ยืนยันการลบผู้ใช้งาน" (`user-management-page.svelte`) มีช่อง "เหตุผลที่ลบ" บังคับ · ปุ่มลบกดได้เมื่อกรอกครบตาม FR-17 · ใต้ช่องบอกว่า "ไม่ต้องใส่ข้อมูลส่วนบุคคลหรือข้อมูลสุขภาพ"
 - **FR-19** soft delete (CR-171 FR-3) เขียน `deleted_reason: reason` คู่กับ `deleted_at` / `deleted_by` ใน PUT เดียวกัน · ผู้จัดการถอดศูนย์ที่ยังเหลือศูนย์อื่น (ไม่ soft delete) → ไม่เขียน field นี้บน doc
 - **FR-20** audit ของการลบ (`user.deleted` และ `user.roles_changed` จากการถอดศูนย์) ใส่ `reason` (field `reason` ของ `audit_event` §11 ที่มีอยู่แล้ว)
 - **FR-21** กู้คืน (FR-6) ต่อท้าย `deletion_history` ด้วย `{ deleted_at, deleted_by, deleted_reason, restored_at, restored_by }` ของรอบนั้น ก่อนล้าง `deleted_*` — ใน PUT เดียวกับ FR-6 · `restored_at` = เวลาเซิร์ฟเวอร์, `restored_by` = `caller.name` · บัญชีที่ลบก่อน CR นี้ (`deleted_reason` ไม่มี) → `deleted_reason: null`
-- **FR-22** `deletion_history` เป็น **append-only**: ทุกเส้นใน `user-service` ต้องคงรายการเดิมครบ (เหมือน `edge_shelters`, CR-171 FR-2) · `_users/_design/tent_guard` v3 ปฏิเสธ non-admin ที่แก้ `deleted_reason` หรือ `deletion_history` (`USERS_GUARD_DESIGN_VERSION` 2 → 3)
+- **FR-22** `deletion_history` เป็น **append-only**: ทุกเส้นใน `user-service` ต้องคงรายการเดิมครบ (เหมือน `edge_shelters`, CR-171 FR-2) · `_users/_design/tent_guard` v4 ปฏิเสธ non-admin ที่แก้ `deleted_reason` หรือ `deletion_history` (`USERS_GUARD_DESIGN_VERSION` 3 → 4)
 - **FR-23** หน้าแก้ไขผู้ใช้ `/system-management/users/[name]` (SA) และ `/back-office/users/[name]` (ผู้จัดการศูนย์ ตามบัญชีที่หน้านั้นเปิดได้อยู่แล้ว = มี role ในศูนย์ตน) มี section "ประวัติการปิดบัญชี" เมื่อ `deletion_history` ไม่ว่าง · เรียงใหม่ → เก่า · แต่ละรายการ: ปิดเมื่อ (วันที่ พ.ศ. + เวลา), ปิดโดย (`display_name`, ไม่มี → `name`), เหตุผล (`null` → "ไม่ได้บันทึกเหตุผล"), กู้คืนเมื่อ, กู้คืนโดย · ไม่มีประวัติ → ไม่แสดง section
-- **FR-24** API ที่คืนข้อมูลผู้ใช้ให้หน้าแก้ไข คืน `deletion_history` เมื่อผู้เรียกเป็น SA หรือผู้จัดการศูนย์ที่บัญชีมี role ในศูนย์ตน (ดู OD-4) · ผู้ใช้อื่น (รวมเจ้าของบัญชีเองและผู้ประสานงาน) ไม่ได้ · ไม่ใส่ใน `listUsers`
+- **FR-24** `GET /api/v1/users/deletion-history?name=` คืน `deletion_history` (ใหม่ → เก่า พร้อมชื่อที่แสดงของผู้ปิด / ผู้กู้คืน) เมื่อผู้เรียกเป็น SA หรือผู้จัดการศูนย์ที่บัญชีมี role ในศูนย์ตน (ดู OD-4) · ผู้ใช้อื่น (รวมเจ้าของบัญชีเองและผู้ประสานงาน) ไม่ได้ · ไม่ใส่ใน `listUsers`
 
 ### Requirements — หน้าออกสิทธิ์อาสา (SA / ผู้จัดการศูนย์)
 
@@ -141,7 +142,7 @@ related:
 
 ## Impact
 
-- ข้อมูล: field ใหม่ใน `_users` — `deleted_reason` (str|null), `deletion_history` ([object], append-only) · edge ได้ revision ใหม่ตามปกติ (`edge_shelters` ไม่ลด) · guard v3 ต้อง redeploy design doc ของ `_users`
+- ข้อมูล: field ใหม่ใน `_users` — `deleted_reason` (str|null), `deletion_history` ([object], append-only) · edge ได้ revision ใหม่ตามปกติ (`edge_shelters` ไม่ลด) · guard v4 ต้อง redeploy design doc ของ `_users`
 - API: `DELETE /api/v1/users` ต้องมี `reason` — client เดิมที่ไม่ส่งจะได้ 400 (มีผู้เรียกเดียวคือหน้าผู้ใช้งาน แก้พร้อมกัน)
 - ความปลอดภัย: บัญชีที่ถูกลบกลับมาเข้าระบบได้ แต่เฉพาะเมื่อ SA หรือผู้จัดการศูนย์ที่บัญชีเคยอยู่กู้คืน (role ได้เฉพาะศูนย์ตน) และต้องเปลี่ยนรหัสก่อนใช้งาน · OAuth ไม่กลับมาเอง (FR-6 `mfa: null`) · บัตร QR เก่าของ staff ใช้ไม่ได้
 - schema.md §6: แก้ bullet "ชื่อของบัญชีที่ถูกลบถูกจองถาวร" → จองไว้กับบัญชีเดิม กู้คืนได้โดย SA / ผู้จัดการศูนย์ที่บัญชีเคยอยู่
@@ -150,7 +151,7 @@ related:
 
 ## Migration
 
-ไม่ต้อง backfill — field ใหม่เป็น opt (ไม่มี = `null` / `[]`) · บัญชีที่ถูกลบก่อน deploy กู้คืนได้ทันที ได้รายการประวัติที่ `deleted_reason: null` · redeploy `_users/_design/tent_guard` v3 พร้อม deploy
+ไม่ต้อง backfill — field ใหม่เป็น opt (ไม่มี = `null` / `[]`) · บัญชีที่ถูกลบก่อน deploy กู้คืนได้ทันที ได้รายการประวัติที่ `deleted_reason: null` · redeploy `_users/_design/tent_guard` v4 พร้อม deploy
 
 ## Open decisions
 

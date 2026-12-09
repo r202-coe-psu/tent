@@ -3212,7 +3212,7 @@ idempotent โดย `pnpm seed` และ `pnpm redeploy:access` (แบบเ�
 
 - ห้าม `DELETE` doc ใน `_users` (tombstone ไม่ผ่าน selector ของ edge → edge ไม่รู้ว่าถูกลบ)
 - ลบ = PUT doc เดิมด้วย `roles: []`, `shelter_id: null`, `active: false`, `password` สุ่มใหม่, `deleted_at`, `deleted_by`, `deleted_reason` — field อื่นรวม PII และ `edge_shelters` คงเดิม
-- `edge_shelters`, `deleted_at`, `deleted_by` ถูก guard ใน `_users/_design/tent_guard` v2 (v3 เพิ่ม `deleted_reason`, `deletion_history` — draft CR restore-deleted-user) — non-admin แก้ไม่ได้ และ non-admin `DELETE` doc user ไม่ได้ (CR-171 FR-12)
+- `edge_shelters`, `deleted_at`, `deleted_by` ถูก guard ใน `_users/_design/tent_guard` (v4 เพิ่ม `deleted_reason`, `deletion_history` — draft CR restore-deleted-user) — non-admin แก้ไม่ได้ และ non-admin `DELETE` doc user ไม่ได้ (CR-171 FR-12)
 - doc ที่ `deleted_at` ไม่ว่างไม่ใช่ user สำหรับ management API / login ด้วยเบอร์ / OAuth login · ชื่อของบัญชีที่ถูกลบถูกจองไว้กับบัญชีเดิม — สร้างชื่อเดิมซ้ำได้ `CONFLICT` (ห้ามเขียนทับ doc เดิม)
 - **กู้คืน** (draft CR restore-deleted-user, #1681): SA (ทุกบัญชี) หรือผู้จัดการศูนย์ (เฉพาะบัญชีที่ `edge_shelters` มีศูนย์ตน, role เฉพาะศูนย์ตน) ผ่าน `POST /api/v1/users/restore` — PUT doc เดิมครั้งเดียว: ต่อท้าย `deletion_history` ด้วยรอบที่ถูกลบ (ปิดเมื่อ / โดย / เหตุผล / กู้คืนเมื่อ / โดย) แล้ว `deleted_at`/`deleted_by`/`deleted_reason` → `null`, `active: true`, `roles` ใหม่ (ห้ามว่าง), รหัสผ่านใหม่ + `must_change_password: true`, `security_question: null`, `mfa: null`, staff ได้ `staff_token_hash` ใหม่ · ปฏิเสธถ้า `phone` หรือ `volunteer_id` ถูกบัญชีที่ใช้งานอยู่ใช้แล้ว · audit `user.restored`
 
