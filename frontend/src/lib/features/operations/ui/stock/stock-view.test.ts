@@ -89,7 +89,7 @@ describe('filterRows', () => {
 		expect(filterRows([merged, rice], { ...NO_FILTER, q: 'nothing' })).toEqual([]);
 	});
 
-	it('hides catalog-only items by default so they are not counted as "หมด"', () => {
+	it('hides catalog-only items by default so they are not counted as "ของหมด"', () => {
 		expect(filterRows(rows, NO_FILTER).map((r) => r._id)).not.toContain('soap');
 		expect(hiddenCatalogCount(rows)).toBe(1);
 	});
@@ -181,16 +181,20 @@ describe('locationOptions', () => {
 });
 
 describe('sortRows', () => {
-	it('orders by urgency: expired, empty, low, expiring, normal', () => {
-		const sorted = sortRows([noodles, eggs, bread, rice, milk], 'urgency').map((r) => r._id);
-		expect(sorted).toEqual(['milk', 'rice', 'bread', 'eggs', 'noodles']);
+	it('orders by earliest expiry regardless of stock status, with no-expiry last', () => {
+		const a = row({ _id: 'a', name: 'ก', status: 'empty' });
+		const b = row({ _id: 'b', name: 'ข', status: 'normal', earliestExpiry: iso(30) });
+		const c = row({ _id: 'c', name: 'ค', status: 'low', earliestExpiry: iso(10) });
+		const d = row({ _id: 'd', name: 'ง', status: 'normal', earliestExpiry: iso(-5) });
+		expect(sortRows([a, b, c, d], 'expiry').map((r) => r._id)).toEqual(['d', 'c', 'b', 'a']);
 	});
 
-	it('breaks urgency ties by earliest expiry, then name, with no-expiry last', () => {
-		const a = row({ _id: 'a', name: 'ก', status: 'low' });
-		const b = row({ _id: 'b', name: 'ข', status: 'low', earliestExpiry: iso(30) });
-		const c = row({ _id: 'c', name: 'ค', status: 'low', earliestExpiry: iso(10) });
-		expect(sortRows([a, b, c], 'urgency').map((r) => r._id)).toEqual(['c', 'b', 'a']);
+	it('breaks expiry ties by name', () => {
+		const a = row({ _id: 'a', name: 'ข', earliestExpiry: iso(10) });
+		const b = row({ _id: 'b', name: 'ก', earliestExpiry: iso(10) });
+		const c = row({ _id: 'c', name: 'ค' });
+		const d = row({ _id: 'd', name: 'ก' });
+		expect(sortRows([a, b, c, d], 'expiry').map((r) => r._id)).toEqual(['b', 'a', 'd', 'c']);
 	});
 
 	it('AC-X9: orders a bare-date expiry after an earlier instant on the same Bangkok day', () => {
@@ -201,8 +205,8 @@ describe('sortRows', () => {
 			status: 'low',
 			earliestExpiry: '2026-10-23T12:00:00+07:00'
 		});
-		expect(sortRows([dateOnly, noon], 'urgency').map((r) => r._id)).toEqual(['b', 'a']);
-		expect(sortRows([noon, dateOnly], 'urgency').map((r) => r._id)).toEqual(['b', 'a']);
+		expect(sortRows([dateOnly, noon], 'expiry').map((r) => r._id)).toEqual(['b', 'a']);
+		expect(sortRows([noon, dateOnly], 'expiry').map((r) => r._id)).toEqual(['b', 'a']);
 	});
 
 	it('sorts by name in Thai order and by least stock first', () => {
@@ -214,7 +218,7 @@ describe('sortRows', () => {
 
 	it('does not mutate its input', () => {
 		const input = [noodles, milk];
-		sortRows(input, 'urgency');
+		sortRows(input, 'expiry');
 		expect(input).toEqual([noodles, milk]);
 	});
 });
@@ -236,11 +240,11 @@ describe('paging', () => {
 
 describe('statusBadges', () => {
 	it('shows both an expiry and a qty badge when both apply', () => {
-		expect(statusBadges(milk).map((b) => b.label)).toEqual(['หมดอายุ', 'ใกล้หมด']);
+		expect(statusBadges(milk).map((b) => b.label)).toEqual(['หมดอายุแล้ว', 'เหลือน้อย']);
 	});
 
 	it('shows a single badge otherwise, "ปกติ" when nothing is wrong', () => {
-		expect(statusBadges(rice).map((b) => b.label)).toEqual(['หมด']);
+		expect(statusBadges(rice).map((b) => b.label)).toEqual(['ของหมด']);
 		expect(statusBadges(noodles)).toEqual([{ label: 'ปกติ', tone: 'ok' }]);
 	});
 });
@@ -263,7 +267,7 @@ describe('expiryLabel', () => {
 	it('flags an expired lot as critical with how long ago', () => {
 		const label = expiryLabel(iso(-1), 'expired', NOW);
 		expect(label.tone).toBe('critical');
-		expect(label.relative).toMatch(/^หมดแล้ว /);
+		expect(label.relative).toMatch(/^หมดอายุแล้ว /);
 	});
 
 	it('flags an expiring lot as warning with the time left', () => {
@@ -339,7 +343,7 @@ describe('incoming stock (#1153)', () => {
 		// in-stock fields are what counts, badges and sorting read — attaching leaves them alone
 		const key = (r: StockRowBase) => [r._id, r.qtyOnHand, r.status, r.expiryState];
 		expect(withInc.map(key)).toEqual(base.map(key));
-		for (const sort of ['urgency', 'name', 'qty'] as const) {
+		for (const sort of ['expiry', 'name', 'qty'] as const) {
 			const plain = sortRows(filterRows(base, NO_FILTER), sort).map((r) => r._id);
 			const merged = sortRows(
 				filterRows(withInc, NO_FILTER).filter((r) => r._id !== 'soap'),

@@ -55,7 +55,7 @@ describe('ReceivedByTypeTooltip', () => {
 		await vi.waitFor(() => {
 			expect(content()).toContain('ผู้พักพิง4คน');
 			expect(content()).toContain('เจ้าหน้าที่2คน');
-			expect(content()).toContain('จิตอาสา1คน');
+			expect(content()).toContain('อาสาสมัคร1คน');
 		});
 	});
 

@@ -6,7 +6,6 @@ import {
 	everStockedItemIds,
 	groupLotsByItem,
 	resolveReorderThreshold,
-	stockUrgencyRank,
 	summarizeItemStock
 } from './stock-summary';
 import type { StockLotBalance } from './operations';
@@ -202,24 +201,12 @@ describe('dailyConsumption / daysOfCover', () => {
 	});
 });
 
-describe('deriveStockQtyStatus / stockUrgencyRank', () => {
+describe('deriveStockQtyStatus', () => {
 	it('derives empty, low and normal', () => {
 		expect(deriveStockQtyStatus('0', '40')).toBe('empty');
 		expect(deriveStockQtyStatus('40', '40')).toBe('low');
 		expect(deriveStockQtyStatus('41', '40')).toBe('normal');
 		expect(deriveStockQtyStatus('5', null)).toBe('normal');
-	});
-
-	it('orders expired → empty → low → expiring → normal', () => {
-		const ranks = [
-			stockUrgencyRank('normal', 'ok'),
-			stockUrgencyRank('normal', 'expiring'),
-			stockUrgencyRank('low', 'none'),
-			stockUrgencyRank('empty', 'none'),
-			stockUrgencyRank('normal', 'expired')
-		];
-		expect(ranks).toEqual([4, 3, 2, 1, 0]);
-		expect(stockUrgencyRank('low', 'expired')).toBe(0);
 	});
 });
 

@@ -16,6 +16,7 @@
 	} from '../../application/food-supplies/auth';
 	import { isTicketReadyForApproval } from '../model/ticket-lifecycle';
 	import { formatDistributionError } from '../model/distribution-error';
+	import { onsiteHandoutHref } from '../model/pool-url-state';
 	import TicketAllocationDialog from './TicketAllocationDialog.svelte';
 	import CancelTicketDialog from './CancelTicketDialog.svelte';
 	import DispatchTicketDialog from './DispatchTicketDialog.svelte';
@@ -268,7 +269,7 @@
 								<span>กำลังบันทึกการรับของ...</span>
 							{:else}
 								<PackageCheck class="h-4 w-4" />
-								<span>ยืนยันรับของถึงจุดแจก</span>
+								<span>ยืนยันตรวจรับพัสดุ</span>
 							{/if}
 						</Button>
 					{/if}
@@ -302,18 +303,18 @@
 						<strong>เปิดแจกจ่ายแล้ว</strong>
 						<p class="mt-0.5 text-slate-600">
 							สินค้าพร้อมแจกจ่ายที่จุดบริการ <strong>{ticket.destination_location}</strong>
-							การแจกจ่ายดำเนินการที่หน้าจุดแจกจ่ายหน้างาน (Onsite)
+							การแจกจ่ายดำเนินการที่หน้าจุดแจกจ่ายหน้างาน
 						</p>
 					</div>
 				</div>
 
 				<div class="flex items-center justify-end gap-3">
 					<Button
-						href="/onsite/distribution"
+						href={onsiteHandoutHref(ticket.requisition_type)}
 						variant="outline"
 						class="border-emerald-300 text-xs font-semibold text-emerald-800 hover:bg-emerald-50 hover:text-emerald-800"
 					>
-						<span>ไปยังหน้าจุดแจกจ่าย (Onsite)</span>
+						<span>ไปยังหน้าจุดแจกจ่าย</span>
 						<ArrowRight class="h-3.5 w-3.5" />
 					</Button>
 				</div>

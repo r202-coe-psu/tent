@@ -133,51 +133,59 @@ export function parseQtyInput(raw: string): string | null {
 /** Zod: transactional qty string (allows zero; signed). */
 export const qtyStrSchema = z
 	.string()
-	.regex(QTY_STR_RE, 'Quantity must be a decimal string with ≤4 fractional digits')
+	.regex(QTY_STR_RE, 'กรุณากรอกจำนวนเป็นตัวเลข (ทศนิยมไม่เกิน 4 ตำแหน่ง)')
 	.transform((s) => persistQty(s));
 
 /** Zod: positive qty string (≠ 0 and > 0). */
 export const qtyStrPositiveSchema = qtyStrSchema.refine((s) => qtyGt(s, 0), {
-	message: 'Quantity must be greater than 0'
+	message: 'จำนวนต้องมากกว่า 0'
 });
 
 /** Zod: non-negative qty string (≥ 0). */
 export const qtyStrNonNegativeSchema = qtyStrSchema.refine((s) => qtyGte(s, 0), {
-	message: 'Quantity must be ≥ 0'
+	message: 'จำนวนต้องไม่ติดลบ'
 });
 
 /** Zod: signed nonzero qty (ledger deltas). */
 export const qtyStrSignedNonZeroSchema = qtyStrSchema.refine((s) => !qtyIsZero(s), {
-	message: 'Quantity cannot be zero'
+	message: 'จำนวนต้องไม่เป็น 0'
 });
 
 /**
  * Accept string | number from forms/legacy, coerce to persist qty_str.
  * Prefer raw strings from UI; numbers are accepted only at boundaries.
  */
-export const qtyStrCoerceSchema = z.union([z.string(), z.number()]).transform((v, ctx) => {
-	try {
-		const raw = typeof v === 'number' ? String(v) : v.trim();
-		const out = persistQty(raw);
-		if (!QTY_STR_RE.test(out)) {
-			ctx.addIssue({ code: 'custom', message: 'Invalid quantity' });
+export const qtyStrCoerceSchema = z
+	.union([z.string(), z.number()], { error: 'กรุณาระบุจำนวน' })
+	.transform((v, ctx) => {
+		try {
+			const raw = typeof v === 'number' ? String(v) : v.trim();
+			if (raw === '') {
+				ctx.addIssue({ code: 'custom', message: 'กรุณาระบุจำนวน' });
+				return z.NEVER;
+			}
+			// More than 4 decimals is rounded by `persistQty`, not rejected: what fails here is text
+			// that is not a number at all.
+			const out = persistQty(raw);
+			if (!QTY_STR_RE.test(out)) {
+				ctx.addIssue({ code: 'custom', message: 'กรุณากรอกจำนวนเป็นตัวเลข' });
+				return z.NEVER;
+			}
+			return out;
+		} catch {
+			ctx.addIssue({ code: 'custom', message: 'กรุณากรอกจำนวนเป็นตัวเลข' });
 			return z.NEVER;
 		}
-		return out;
-	} catch {
-		ctx.addIssue({ code: 'custom', message: 'Invalid quantity' });
-		return z.NEVER;
-	}
-});
+	});
 
 export const qtyStrCoercePositiveSchema = qtyStrCoerceSchema.refine((s) => qtyGt(s, 0), {
-	message: 'Quantity must be greater than 0'
+	message: 'จำนวนต้องมากกว่า 0'
 });
 
 export const qtyStrCoerceNonNegativeSchema = qtyStrCoerceSchema.refine((s) => qtyGte(s, 0), {
-	message: 'Quantity must be ≥ 0'
+	message: 'จำนวนต้องไม่ติดลบ'
 });
 
 export const qtyStrCoerceSignedNonZeroSchema = qtyStrCoerceSchema.refine((s) => !qtyIsZero(s), {
-	message: 'Quantity cannot be zero'
+	message: 'จำนวนต้องไม่เป็น 0'
 });

@@ -169,6 +169,29 @@ describe('catalog domain', () => {
 		expect(isRecipe(doc)).toBe(true);
 	});
 
+	describe('recipe description (#1553)', () => {
+		const base = {
+			label: 'ข้าวกะเพรา',
+			ingredients: [{ item_master_id: 'item_master_rice_123', quantity: '1', uom: 'kg' }],
+			standard_portions: '10',
+			standard_duration_hours: '1'
+		};
+
+		it('persists a trimmed description', () => {
+			const doc = createRecipe({ ...base, description: '  น้ำมันพืช 15 มล.  ' }, ctx);
+			expect(doc.description).toBe('น้ำมันพืช 15 มล.');
+		});
+
+		it('omits the field when blank or missing', () => {
+			expect('description' in createRecipe(base, ctx)).toBe(false);
+			expect('description' in createRecipe({ ...base, description: '   ' }, ctx)).toBe(false);
+		});
+
+		it('rejects a description over 2000 characters', () => {
+			expect(() => recipeInputSchema.parse({ ...base, description: 'ก'.repeat(2001) })).toThrow();
+		});
+	});
+
 	it('should validate conversions multiplier > 0 and allow fractions like 0.5', () => {
 		const baseInput = {
 			name: 'น้ำดื่ม',
@@ -353,7 +376,7 @@ describe('catalog domain', () => {
 				distribution_type: 'recurring' as const,
 				type_class: 'CONSUMABLE' as const
 			})
-		).toThrow(/Base unit must be a valid lowercase English code/);
+		).toThrow(/หน่วยฐานต้องเป็นรหัสภาษาอังกฤษตัวพิมพ์เล็ก/);
 
 		expect(() =>
 			itemMasterInputSchema.parse({
@@ -362,7 +385,7 @@ describe('catalog domain', () => {
 				distribution_type: 'recurring' as const,
 				type_class: 'CONSUMABLE' as const
 			})
-		).toThrow(/Base unit must be a valid lowercase English code/);
+		).toThrow(/หน่วยฐานต้องเป็นรหัสภาษาอังกฤษตัวพิมพ์เล็ก/);
 
 		// For Consumable/Durable, distribution_type is required
 		expect(() =>
@@ -398,7 +421,7 @@ describe('catalog domain', () => {
 				distribution_type: 'recurring' as const,
 				type_class: 'CONSUMABLE' as const
 			})
-		).toThrow(/Base unit must be a valid lowercase English code/);
+		).toThrow(/หน่วยฐานต้องเป็นรหัสภาษาอังกฤษตัวพิมพ์เล็ก/);
 	});
 });
 

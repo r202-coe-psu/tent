@@ -74,6 +74,16 @@ export function onsiteDeskHref(state: {
 		: base;
 }
 
+/**
+ * Desk opened on the hand-out step of a ticket's own mode (food → food, supplies → supplies), so a
+ * link from a distributing ticket never lands in the other mode. Other types get the bare desk.
+ */
+export function onsiteHandoutHref(requisitionType: string): OnsiteDistributionHref {
+	return isDeskMode(requisitionType)
+		? onsiteDeskHref({ mode: requisitionType, tab: requisitionType })
+		: ONSITE_DISTRIBUTION_PATH;
+}
+
 /** Desk returns step (supplies mode), with `pool` appended when a pool id is given. */
 export function onsiteReturnsHref(poolId: string | null): OnsiteDistributionHref {
 	return onsiteDeskHref({ mode: 'supplies', tab: 'returns', pool: poolId });
