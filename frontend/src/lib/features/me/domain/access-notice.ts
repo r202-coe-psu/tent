@@ -23,6 +23,18 @@ export function holdsNoShelterRole(roles: readonly string[]): boolean {
 
 export type AccessNoticeText = { title: string; body: string };
 
+/** While the answer is on its way: says nothing about why, so no account reads the wrong reason. */
+export const ACCESS_NOTICE_PENDING: AccessNoticeText = {
+	title: 'กำลังตรวจสอบสิทธิ์ใช้งานของคุณ…',
+	body: ''
+};
+
+/** The answer could not be read: whom to ask still holds whatever the reason is. */
+export const ACCESS_NOTICE_FAILED: AccessNoticeText = {
+	title: 'ตรวจสอบสิทธิ์ใช้งานของคุณไม่สำเร็จ',
+	body: 'ลองอีกครั้ง หรือติดต่อผู้ประสานงานอาสาสมัครหรือผู้จัดการศูนย์ที่คุณช่วยงาน'
+};
+
 const ENDED_TITLE: Record<Extract<MyAccessNotice, { kind: 'ended' }>['reason'], string> = {
 	expired: 'สิทธิ์ใช้งานระบบของคุณหมดอายุแล้ว',
 	revoked: 'สิทธิ์ใช้งานระบบของคุณถูกเพิกถอนแล้ว',
