@@ -33,13 +33,13 @@
 
 	// Branch on `status`, not the isPending/isError flags: those alone never re-render the cards
 	// once both queries settle, leaving the skeleton up until a refresh (#1114, same as #1313).
-	const status = $derived(
-		occupancyQuery.status === 'error' || demographicsQuery.status === 'error'
-			? 'error'
-			: occupancyQuery.status === 'pending' || demographicsQuery.status === 'pending'
-				? 'pending'
-				: 'success'
-	);
+	const status = $derived.by(() => {
+		const occ = occupancyQuery.status;
+		const demo = demographicsQuery.status;
+		if (occ === 'error' || demo === 'error') return 'error';
+		if (occ === 'pending' || demo === 'pending') return 'pending';
+		return 'success';
+	});
 
 	// Date range shared by the registration chart and the station-times section (CR-170 / CR-192).
 	// The page keys this tab per shelter, so it resets when the shelter changes.
