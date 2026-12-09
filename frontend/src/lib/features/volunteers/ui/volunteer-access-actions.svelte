@@ -53,6 +53,19 @@
 		isManager && status.kind !== 'none' && (status.kind !== 'lapsed' || isSystemAdmin(roles))
 	);
 	const managerCannotReach = $derived(isManager && !managesOnUsersPage && status.kind === 'lapsed');
+	// The shelter users page is locked to the selected shelter, where a lapsed account no longer
+	// has a role, so it would answer "not found" (#1679). SA opens it on the unlocked page instead.
+	const manageAccountHref = $derived(
+		status.kind === 'none'
+			? null
+			: status.kind === 'lapsed'
+				? resolve(
+						`/system-management/users/${encodeURIComponent(status.loginName)}` as '/system-management/users'
+					)
+				: resolve(
+						`/back-office/users/${encodeURIComponent(status.loginName)}` as '/back-office/users'
+					)
+	);
 	// A closed profile is reopened first (card button "เปิดใช้งานอีกครั้ง"): no access button
 	// (CR-221 FR-9, FR-21). An account an admin disabled gives a coordinator nothing to press:
 	// a save would be refused (FR-9, FR-23).
@@ -89,15 +102,8 @@
 
 {#if canGrant}
 	<div class="flex flex-col gap-1 {className}">
-		{#if managesOnUsersPage && status.kind !== 'none'}
-			<Button
-				size="sm"
-				variant="outline"
-				class="gap-1.5"
-				href={resolve(
-					`/back-office/users/${encodeURIComponent(status.loginName)}` as '/back-office/users'
-				)}
-			>
+		{#if managesOnUsersPage && manageAccountHref}
+			<Button size="sm" variant="outline" class="gap-1.5" href={manageAccountHref}>
 				<KeyRound class="h-3.5 w-3.5" />
 				จัดการบัญชีผู้ใช้
 			</Button>
