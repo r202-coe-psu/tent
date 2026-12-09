@@ -22,7 +22,11 @@ const ID_PREFIX = 'seed-bulk';
 const DELETE_CHUNK = 500;
 const DOC_KINDS = ['evacuee', 'household', 'movement'] as const;
 
-/** Bulk seed evacuees (`evacuee:{ULID}` in the bulk window) of one shelter DB. */
+/**
+ * Bulk seed evacuees (`evacuee:{ULID}` in the bulk window) of one shelter DB. The window is shared
+ * by every shelter: this stays per-shelter only because each shelter's bulk volume is written to
+ * its own `shelter_{code}` DB, so the range read never sees another shelter's people.
+ */
 async function findBulkSeedEvacuees(
 	db: string,
 	req: CouchReq

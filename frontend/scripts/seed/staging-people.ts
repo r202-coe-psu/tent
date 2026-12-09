@@ -4,9 +4,9 @@
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import type { PeopleDoc } from '$lib/features/people/domain/people';
 import { bulkDocsBatched, couchReq } from './couch';
-import { initStagingFaker } from './people-faker';
-import { assertNoLegacySeedEvacuees, legacyEvacueePrefix } from './legacy-seed-ids';
+import { assertNoLegacySeedEvacuees, legacyEvacueePrefix, type CouchGet } from './legacy-seed-ids';
 import { buildPeople } from './people-builder';
+import { initStagingFaker } from './people-faker';
 import { seedEvacueeIdRange } from './seed-ulid';
 import {
 	masterCodes,
@@ -29,12 +29,17 @@ const SHELTER_VOLUMES: ShelterVolume[] = [
 	{ code: SH003_CODE, count: STAGING_VOLUME.SH003, zones: ['Z1', 'Z2'] }
 ];
 
+/** How to clear an old (pre-#1678) staging volume before seeding again. */
+export const STAGING_UNSEED_HINT =
+	'`pnpm unseed --confirm` then `pnpm seed` ' +
+	'(docker: `docker compose -f docker-compose.yml -f docker-compose.seed.yml --profile reset run --rm reset`)';
+
 /** Any evacuee in the staging ULID window means this shelter's volume is already written. */
-async function alreadySeeded(db: string): Promise<boolean> {
+export async function alreadySeeded(db: string, req: CouchGet = couchReq): Promise<boolean> {
 	const range = seedEvacueeIdRange('staging');
 	const startkey = encodeURIComponent(JSON.stringify(range.startkey));
 	const endkey = encodeURIComponent(JSON.stringify(range.endkey));
-	const { status, data } = await couchReq(
+	const { status, data } = await req(
 		'GET',
 		`/${db}/_all_docs?startkey=${startkey}&endkey=${endkey}&limit=5`
 	);
@@ -77,7 +82,7 @@ export async function seedStagingPeople(master: MasterLookup): Promise<void> {
 		await assertNoLegacySeedEvacuees(
 			db,
 			legacyEvacueePrefix('seed-st'),
-			'`pnpm unseed --confirm`, then `pnpm seed` again',
+			STAGING_UNSEED_HINT,
 			couchReq
 		);
 		if (await alreadySeeded(db)) {

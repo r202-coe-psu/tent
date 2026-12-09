@@ -18,7 +18,7 @@ import { shelterDbName } from '$lib/server/shelter-access-design';
 import { isLargeVolume, LARGE_VOLUME_WARNING } from './seed/bulk-volume';
 import { assertLocalCouch, bulkDocsBatched, couchReq, displayCouchUrl } from './seed/couch';
 import { assertNoLegacySeedEvacuees, legacyEvacueePrefix } from './seed/legacy-seed-ids';
-import { buildPeople } from './seed/people-builder';
+import { buildPeople, type PeopleBuildConfig } from './seed/people-builder';
 import { initStagingFaker } from './seed/people-faker';
 import { SEED_ULID_MAX_INDEX, seedEvacueeId } from './seed/seed-ulid';
 import { SH001_CODE, SH002_CODE } from './seed/types';
@@ -114,10 +114,10 @@ async function main(): Promise<void> {
 	console.log(`\nAdding ${count} evacuees to ${db} → ${displayCouchUrl()}\n`);
 	if (isLargeVolume(count)) console.log(`${LARGE_VOLUME_WARNING}\n`);
 	const vgCodes = await loadVulnerableGroupCodes();
-	const config = {
+	const config: PeopleBuildConfig = {
 		shelterCode: shelter,
 		idPrefix: ID_PREFIX,
-		idKind: 'bulk' as const,
+		idKind: 'bulk',
 		padWidth: PAD_WIDTH,
 		zones: ZONES,
 		faker: initStagingFaker(FAKER_SEED),
