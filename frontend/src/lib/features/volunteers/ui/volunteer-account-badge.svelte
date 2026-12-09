@@ -44,7 +44,7 @@
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
 		{#if ended && status.lastEnded}
-			<!-- Two deliberate lines (role, then how · when) rather than wrapping mid-phrase. -->
+			<!-- Deliberate lines (role, how, when) rather than wrapping mid-phrase. -->
 			<Badge
 				variant="outline"
 				class="{wrap} flex-col items-start gap-0 border-amber-200 bg-background text-amber-900"
@@ -52,11 +52,9 @@
 				{#if ended.role}
 					<span>{ended.role}</span>
 				{/if}
-				<span>
-					{ended.how}
-					<span class="font-normal whitespace-nowrap text-muted-foreground">
-						· เมื่อ {formatThaiShortDate(status.lastEnded.at)}
-					</span>
+				<span>{ended.how}</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 				</span>
 			</Badge>
 		{/if}
