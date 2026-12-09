@@ -13,7 +13,14 @@ import {
 	shelterScopeRole
 } from '$lib/auth/roles';
 import { normalizeThaiPhone } from '$lib/db/model';
-import { createUser, listUsers, updateUser } from '$lib/features/users';
+import {
+	createUser,
+	listUsers,
+	readDeletedUser,
+	restoreUser,
+	updateUser,
+	type DeletedUserInfo
+} from '$lib/features/users';
 import { volunteerRepositoryFor } from '../data/volunteer.remote';
 import type { VolunteerRepository } from '../data/volunteer.repository';
 import { isVolunteerMobile } from '../domain/phone';
@@ -166,6 +173,53 @@ export async function grantVolunteerAccess(
 	}
 	await linkVolunteerProfile(repository, volunteer, profile, accountName, created);
 	return { created, roleAdded };
+}
+
+/** The deleted account `volunteer.user_name` names, if the caller may restore it (#1681 FR-14). */
+export async function fetchDeletedVolunteerAccount(
+	volunteer: Pick<Volunteer, 'user_name' | 'shelter_code'>
+): Promise<DeletedUserInfo | null> {
+	if (!volunteer.user_name) return null;
+	return readDeletedUser(volunteer.user_name, volunteer.shelter_code);
+}
+
+/** True when `deleted` is this volunteer's own account, so the dialog offers to restore it. */
+export function isRestorableVolunteerAccount(
+	deleted: DeletedUserInfo | null | undefined,
+	volunteer: Pick<Volunteer, '_id'>
+): deleted is DeletedUserInfo {
+	return Boolean(
+		deleted && deleted.personnel_type === 'volunteer' && deleted.volunteer_id === volunteer._id
+	);
+}
+
+/**
+ * Restore the volunteer's deleted account under its own name with the picked role in this shelter
+ * (#1681 FR-14). The profile already names the account, so nothing is relinked; the password is a
+ * new start the volunteer must change on first login.
+ */
+export async function restoreVolunteerAccess(
+	volunteer: Volunteer,
+	deleted: DeletedUserInfo,
+	input: { password: string; role: (typeof STAFF_CAPABILITIES)[number] }
+): Promise<void> {
+	if (!isRestorableVolunteerAccount(deleted, volunteer)) {
+		throw new Error('บัญชีที่ถูกลบไม่ใช่บัญชีของอาสาสมัครนี้ กรุณาจัดการผ่านหน้าผู้ใช้งาน');
+	}
+	if (hasInvalidAccessPhone(volunteer.phone)) throw new Error(VOLUNTEER_ACCESS_PHONE_MESSAGE);
+	const password = input.password.trim();
+	const passwordError = volunteerPasswordError(password, accountPhone(volunteer.phone));
+	if (passwordError) throw new Error(passwordError);
+	await restoreUser(
+		{
+			name: deleted.name,
+			roles: rolesFromAssignments([
+				{ shelter_code: volunteer.shelter_code, capabilities: [input.role] }
+			]),
+			password
+		},
+		volunteer.shelter_code
+	);
 }
 
 /** Point the volunteer profile at the account. Retryable: the account is already provisioned. */

@@ -48,6 +48,7 @@ import { volunteerRepository, volunteerRepositoryFor } from '../data/volunteer.r
 import { getVolunteerNamesByIds, uniqueVolunteerIds } from '../data/volunteer-names.remote';
 import {
 	fetchCrossShelterVerifications,
+	fetchDeletedVolunteerAccount,
 	fetchShelterVolunteerAccounts,
 	fetchVolunteerGrants
 } from './volunteer-access';
@@ -166,6 +167,20 @@ export const useVolunteerGrants = (
 		queryKey: volunteerKeys.grants(volunteer().shelter_code, volunteer()._id),
 		queryFn: () => fetchVolunteerGrants(volunteer()),
 		enabled: enabled()
+	}));
+
+/**
+ * The deleted account the profile's `user_name` still names, when the caller (SA / SM) may restore
+ * it (#1681 FR-14); `null` otherwise. Keyed under `users` so a save's refresh reads it again.
+ */
+export const useDeletedVolunteerAccount = (
+	volunteer: () => Pick<Volunteer, 'user_name' | 'shelter_code'>,
+	enabled: () => boolean
+) =>
+	createQuery(() => ({
+		queryKey: ['users', 'deleted', volunteer().shelter_code, volunteer().user_name ?? ''] as const,
+		queryFn: () => fetchDeletedVolunteerAccount(volunteer()),
+		enabled: enabled() && Boolean(volunteer().user_name)
 	}));
 
 /** Other shelters' in-person results for this profile (CR-228). Not retried: a 503 hides the panel. */
