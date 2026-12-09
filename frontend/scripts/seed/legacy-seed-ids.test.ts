@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { assertNoLegacySeedEvacuees, legacyEvacueePrefix } from './legacy-seed-ids';
+import { assertNoLegacySeedEvacuees, legacyEvacueePrefix, type CouchGet } from './legacy-seed-ids';
 
 describe('legacyEvacueePrefix', () => {
 	it('builds the pre-#1678 evacuee id prefix, optionally per shelter', () => {
@@ -12,11 +12,11 @@ describe('assertNoLegacySeedEvacuees (#1678)', () => {
 	const prefix = 'evacuee:seed-st:';
 
 	it('passes when no old seed evacuee exists, asking for one row of that prefix only', async () => {
-		const req = vi.fn(async () => ({ status: 200, data: { rows: [] } }));
+		const req = vi.fn<CouchGet>(async () => ({ status: 200, data: { rows: [] } }));
 		await expect(
 			assertNoLegacySeedEvacuees('shelter_sh001', prefix, 'pnpm unseed', req)
 		).resolves.toBeUndefined();
-		const path = req.mock.calls[0][1] as string;
+		const path = req.mock.calls[0][1];
 		expect(path.startsWith('/shelter_sh001/_all_docs?')).toBe(true);
 		expect(decodeURIComponent(path)).toContain('startkey="evacuee:seed-st:"');
 		expect(path).toContain('limit=1');
