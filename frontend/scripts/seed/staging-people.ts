@@ -3,10 +3,11 @@
  */
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import type { PeopleDoc } from '$lib/features/people/domain/people';
-import { prefixRangeEnd } from '../t31-seed-support';
 import { bulkDocsBatched, couchReq } from './couch';
 import { initStagingFaker } from './people-faker';
+import { assertNoLegacySeedEvacuees, legacyEvacueePrefix } from './legacy-seed-ids';
 import { buildPeople } from './people-builder';
+import { seedEvacueeIdRange } from './seed-ulid';
 import {
 	masterCodes,
 	SH001_CODE,
@@ -28,10 +29,11 @@ const SHELTER_VOLUMES: ShelterVolume[] = [
 	{ code: SH003_CODE, count: STAGING_VOLUME.SH003, zones: ['Z1', 'Z2'] }
 ];
 
+/** Any evacuee in the staging ULID window means this shelter's volume is already written. */
 async function alreadySeeded(db: string): Promise<boolean> {
-	const prefix = 'evacuee:seed-st:';
-	const startkey = encodeURIComponent(JSON.stringify(prefix));
-	const endkey = encodeURIComponent(JSON.stringify(prefixRangeEnd(prefix)));
+	const range = seedEvacueeIdRange('staging');
+	const startkey = encodeURIComponent(JSON.stringify(range.startkey));
+	const endkey = encodeURIComponent(JSON.stringify(range.endkey));
 	const { status, data } = await couchReq(
 		'GET',
 		`/${db}/_all_docs?startkey=${startkey}&endkey=${endkey}&limit=5`
@@ -51,6 +53,7 @@ function buildShelterPeople(
 		{
 			shelterCode: shelter.code,
 			idPrefix: 'seed-st',
+			idKind: 'staging',
 			padWidth: 4,
 			zones: shelter.zones,
 			faker,
@@ -71,6 +74,12 @@ export async function seedStagingPeople(master: MasterLookup): Promise<void> {
 
 	for (const shelter of SHELTER_VOLUMES) {
 		const db = shelterDbName(shelter.code);
+		await assertNoLegacySeedEvacuees(
+			db,
+			legacyEvacueePrefix('seed-st'),
+			'`pnpm unseed --confirm`, then `pnpm seed` again',
+			couchReq
+		);
 		if (await alreadySeeded(db)) {
 			console.log(`  ✓ ${db}: staging volume already present, skipping`);
 			offset += shelter.count;
