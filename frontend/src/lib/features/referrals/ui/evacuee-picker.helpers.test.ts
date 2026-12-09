@@ -5,6 +5,7 @@ import {
 	loadedSelectionState,
 	pickableEvacuees,
 	resolvePickerScan,
+	scannedPersonLabel,
 	type PickerScanDeps,
 	selectLoaded,
 	toggleEvacuee
@@ -64,10 +65,11 @@ describe('resolvePickerScan (CR-233 FR-EQR-27/30)', () => {
 		message: (v) => `rejected:${v.status}`
 	});
 
-	it('searches the evacuee id of a valid Person QR', async () => {
+	it('searches the evacuee id of a valid Person QR and marks it as a person scan', async () => {
 		await expect(resolvePickerScan(`${ID}@a1b2c3`, deps('valid'))).resolves.toEqual({
 			kind: 'search',
-			query: ID
+			query: ID,
+			personId: ID
 		});
 	});
 
@@ -97,5 +99,17 @@ describe('resolvePickerScan (CR-233 FR-EQR-27/30)', () => {
 	it('lets a prints-log read error propagate rather than treating the QR as valid', async () => {
 		const d = { ...deps('valid'), check: async () => Promise.reject(new Error('offline')) };
 		await expect(resolvePickerScan(`${ID}@a1b2c3`, d)).rejects.toThrow('offline');
+	});
+});
+
+describe('scannedPersonLabel', () => {
+	const format = (e: Evacuee) => `name:${e._id}`;
+
+	it('shows the scanned person once the search has loaded them', () => {
+		expect(scannedPersonLabel('b', [ev('a'), ev('b')], format)).toBe('name:b');
+	});
+
+	it('shows nothing, never the id, while the person is not loaded', () => {
+		expect(scannedPersonLabel('b', [ev('a')], format)).toBe('');
 	});
 });

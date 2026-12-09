@@ -164,6 +164,44 @@ describe('EvacueePickerTable (#555)', () => {
 			expect(document.body.querySelector('[role="alert"]')).toBeNull();
 		});
 
+		it("shows the scanned person's name in the search box, not the code or id", async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockResolvedValue({ status: 'valid' });
+			state.pages = [{ items: [ev(QR_ID, 'สมชาย')], nextCursor: null }];
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@a1b2c3`);
+
+			const input = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;
+			expect(input.value).toBe('สมชาย ทดสอบ');
+			expect(input.value).not.toContain('evacuee:');
+		});
+
+		it('says the scanned person was not found without echoing the id', async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockResolvedValue({ status: 'valid' });
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@a1b2c3`);
+
+			const input = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;
+			expect(input.value).toBe('');
+			expect(document.body.textContent).toContain('ไม่พบผู้เข้าพักจาก QR ที่สแกน');
+			expect(document.body.textContent).not.toContain(QR_ID);
+		});
+
+		it('returns to plain typing once the shown name is edited', async () => {
+			vi.useFakeTimers();
+			state.checkPersonQr.mockResolvedValue({ status: 'valid' });
+			state.pages = [{ items: [ev(QR_ID, 'สมชาย')], nextCursor: null }];
+			mountPicker();
+			await typeQueryAsync(`${QR_ID}@a1b2c3`);
+			typeQuery('สมหญิง');
+
+			expect(state.searchQueries[0]()).toBe('สมหญิง');
+			expect(document.body.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe(
+				'สมหญิง'
+			);
+		});
+
 		it('shows an error instead of searching when the check fails', async () => {
 			vi.useFakeTimers();
 			state.checkPersonQr.mockRejectedValue(new Error('offline'));

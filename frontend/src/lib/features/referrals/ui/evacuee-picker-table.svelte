@@ -31,6 +31,7 @@
 		loadedSelectionState,
 		pickableEvacuees,
 		resolvePickerScan,
+		scannedPersonLabel,
 		selectLoaded,
 		type PickerScanDeps,
 		toggleEvacuee
@@ -58,12 +59,16 @@
 	const SEARCH_DEBOUNCE_MS = 300;
 	let searchText = $state('');
 	let query = $state('');
+	// Set after a valid Person QR (camera or a hand scanner typing into the box): the box then
+	// shows that person's name, not the scanned code or id. Any edit returns to plain typing.
+	let scannedId = $state<string | null>(null);
 	let timer: ReturnType<typeof setTimeout> | undefined;
 
 	$effect(() => () => clearTimeout(timer));
 
 	function onSearchInput(value: string) {
 		searchText = value;
+		scannedId = null;
 		clearTimeout(timer);
 		typedGuard.cancel();
 		qrChecking = false;
@@ -95,8 +100,12 @@
 		try {
 			const outcome = await resolvePickerScan(value, scanDeps);
 			if (!isLatest()) return;
-			if (outcome.kind === 'rejected') typedError = outcome.message;
-			else query = outcome.query;
+			if (outcome.kind === 'rejected') {
+				typedError = outcome.message;
+				return;
+			}
+			query = outcome.query;
+			if (outcome.personId) scannedId = outcome.personId;
 		} catch {
 			if (isLatest()) typedError = 'ตรวจสอบ QR ไม่สำเร็จ กรุณาลองใหม่ หรือค้นหาด้วยชื่อแทน';
 		} finally {
@@ -129,8 +138,14 @@
 			typedGuard.cancel();
 			qrChecking = false;
 			typedError = null;
-			// Show the code as scanned: editing it re-checks the same QR, not a hash-less id.
-			searchText = code.trim();
+			if (outcome.personId) {
+				searchText = '';
+				scannedId = outcome.personId;
+			} else {
+				// Not a Person QR (e.g. an ID-card barcode): show what was read, it is the search.
+				searchText = code.trim();
+				scannedId = null;
+			}
 			query = outcome.query;
 		} catch {
 			if (isLatest()) scanError = 'ตรวจสอบ QR ไม่สำเร็จ กรุณาลองใหม่ หรือค้นหาด้วยชื่อแทน';
@@ -151,6 +166,9 @@
 
 	const search = useEvacueeServerSearch(() => query);
 	const loaded = $derived(pickableEvacuees(search.data?.pages ?? []));
+	const inputValue = $derived(
+		scannedId ? scannedPersonLabel(scannedId, loaded, formatEvacueeFullName) : searchText
+	);
 
 	// Ask only for the ids on screen plus the ones already picked — never the whole shelter.
 	const lookupIds = $derived([
@@ -199,7 +217,7 @@
 				id={inputId}
 				type="search"
 				placeholder="พิมพ์ชื่อ เบอร์โทร หรือสแกน QR..."
-				value={searchText}
+				value={inputValue}
 				oninput={(e) => onSearchInput(e.currentTarget.value)}
 				class="h-11 pl-9 md:h-9 {errorMessage ? 'border-destructive' : ''}"
 				autocomplete="off"
@@ -311,6 +329,8 @@
 				<div class="px-4 py-10 text-center text-sm text-muted-foreground">
 					{#if search.hasNextPage}
 						ยังไม่พบผู้ที่พักอยู่ในศูนย์ในผลที่โหลดแล้ว
+					{:else if scannedId}
+						ไม่พบผู้เข้าพักจาก QR ที่สแกนในศูนย์นี้
 					{:else}
 						ไม่พบผู้เข้าพักที่ตรงกับคำค้น «{query}»
 					{/if}

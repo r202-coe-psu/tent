@@ -52,9 +52,13 @@ export function loadedSelectionState(
 	return count === pickable.length ? 'all' : 'some';
 }
 
-/** What a scanned code becomes in the picker: a search for one person, or a refusal to show. */
+/**
+ * What a scanned code becomes in the picker: a search for one person, or a refusal to show.
+ * `personId` is set when the code was a valid Person QR, so the search box can show that
+ * person's name instead of the raw code or id.
+ */
 export type PickerScanOutcome =
-	{ kind: 'search'; query: string } | { kind: 'rejected'; message: string };
+	{ kind: 'search'; query: string; personId?: string } | { kind: 'rejected'; message: string };
 
 export type PickerScanDeps = {
 	/** Person QR carried by the code (`evacuee:{ULID}[@hash6]`, handover-slip URL), else `null`. */
@@ -77,5 +81,18 @@ export async function resolvePickerScan(
 	if (!personQr) return { kind: 'search', query: code };
 	const verdict = await deps.check(personQr);
 	if (verdict.status !== 'valid') return { kind: 'rejected', message: deps.message(verdict) };
-	return { kind: 'search', query: personQr.evacuee_id };
+	return { kind: 'search', query: personQr.evacuee_id, personId: personQr.evacuee_id };
+}
+
+/**
+ * Name to show in the search box after a Person QR is scanned: the scanned person once the
+ * search has loaded them, else `''` (never the id).
+ */
+export function scannedPersonLabel(
+	personId: string,
+	loaded: readonly Evacuee[],
+	format: (e: Evacuee) => string
+): string {
+	const hit = loaded.find((e) => e._id === personId);
+	return hit ? format(hit) : '';
 }
