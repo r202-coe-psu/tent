@@ -301,7 +301,7 @@
 	<header class="space-y-1">
 		<h1 class="text-2xl font-bold tracking-tight text-[#0A2647] sm:text-3xl">งานรับบริจาค</h1>
 		<p class="text-base text-slate-600 sm:text-lg">
-			ตรวจรับของบริจาค ประกาศความต้องการ และจัดช่วงเวลารับของของศูนย์นี้
+			ตรวจรับของบริจาค ประกาศความต้องการ และจัดช่วงเวลารับของ
 		</p>
 	</header>
 
