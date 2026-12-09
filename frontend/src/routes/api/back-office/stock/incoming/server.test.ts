@@ -66,7 +66,7 @@ const donationDoc = {
 	]
 };
 
-function mockCouch(transfers: unknown[]) {
+function mockCouch(transfers: unknown[], donations: unknown[] = [donationDoc]) {
 	vi.mocked(fetchDocs).mockImplementation((async (db: string, prefix: string) => {
 		if (prefix === 'item_master:' && db === 'catalog')
 			return [
@@ -76,16 +76,23 @@ function mockCouch(transfers: unknown[]) {
 					conversions: [{ uom_name: 'sack', multiplier: '25' }]
 				}
 			];
-		if (prefix === 'donation:' && db === 'shelter_sh001') return [donationDoc];
 		return [];
 	}) as never);
-	vi.mocked(adminRaw).mockImplementation((async (_path: string, _m: string, body?: unknown) => {
+	vi.mocked(adminRaw).mockImplementation((async (path: string, _m: string, body?: unknown) => {
+		if (path === '/shelter_sh001/_find') {
+			const { selector } = body as { selector: { status: string } };
+			const docs = (donations as { status?: string }[]).filter((d) => d.status === selector.status);
+			return { status: 200, data: { docs } };
+		}
+		if (path !== '/central_ops/_find') return { status: 404, data: {} };
 		const { bookmark } = (body ?? {}) as { bookmark?: string };
 		const start = bookmark ? Number(bookmark) : 0;
 		const docs = transfers.slice(start, start + PAGE);
 		return { status: 200, data: { docs, bookmark: String(start + PAGE) } };
 	}) as never);
 }
+
+const callsTo = (path: string) => vi.mocked(adminRaw).mock.calls.filter(([p]) => p === path);
 
 describe('GET /api/back-office/stock/incoming', () => {
 	beforeEach(() => {
@@ -151,8 +158,7 @@ describe('GET /api/back-office/stock/incoming', () => {
 		expect(body.unmatched).toHaveLength(1);
 		expect(body.unmatched[0]).toMatchObject({ reason: 'free_text', label: 'blankets' });
 
-		const sent = vi.mocked(adminRaw).mock.calls[0];
-		expect(sent[0]).toBe('/central_ops/_find');
+		const sent = callsTo('/central_ops/_find')[0];
 		expect(sent[2]).toMatchObject({
 			selector: { type: 'stock_transfer', to_shelter: 'SH001', status: 'shipped' }
 		});
@@ -190,7 +196,7 @@ describe('GET /api/back-office/stock/incoming', () => {
 		mockCouch(transfers);
 		const body = await (await GET(event())).json();
 		expect(body.rows.filter((r: { source: string }) => r.source === 'transfer')).toHaveLength(450);
-		const calls = vi.mocked(adminRaw).mock.calls;
+		const calls = callsTo('/central_ops/_find');
 		expect(calls).toHaveLength(3);
 		expect(calls[1][2]).toMatchObject({ bookmark: '200' });
 		expect(calls[2][2]).toMatchObject({ bookmark: '400' });
@@ -201,12 +207,15 @@ describe('GET /api/back-office/stock/incoming', () => {
 		mockCouch([transferDoc(1, 'SH002')]);
 		const body = await (await GET(event())).json();
 		const donationReads = vi
-			.mocked(fetchDocs)
-			.mock.calls.filter(([, prefix]) => prefix === 'donation:')
-			.map(([db]) => db);
-		expect(donationReads).toEqual(['shelter_sh001', 'shelter_sh002']);
-		expect(adminRaw).toHaveBeenCalledTimes(1);
-		const selector = (vi.mocked(adminRaw).mock.calls[0][2] as { selector: Record<string, unknown> })
+			.mocked(adminRaw)
+			.mock.calls.map(([p]) => p)
+			.filter((p) => p.startsWith('/shelter_'));
+		expect([...new Set(donationReads)].sort()).toEqual([
+			'/shelter_sh001/_find',
+			'/shelter_sh002/_find'
+		]);
+		expect(callsTo('/central_ops/_find')).toHaveLength(1);
+		const selector = (callsTo('/central_ops/_find')[0][2] as { selector: Record<string, unknown> })
 			.selector;
 		expect(selector).toEqual({ type: 'stock_transfer', status: 'shipped' });
 		expect(body.rows.find((r: { source: string }) => r.source === 'transfer').shelter_code).toBe(
@@ -219,7 +228,7 @@ describe('GET /api/back-office/stock/incoming', () => {
 		mockCouch([]);
 		const res = await GET(event({ shelter_code: 'SH001' }));
 		expect(res.status).toBe(200);
-		expect(vi.mocked(adminRaw).mock.calls[0][2]).toMatchObject({
+		expect(callsTo('/central_ops/_find')[0][2]).toMatchObject({
 			selector: { to_shelter: 'SH001' }
 		});
 	});
@@ -228,6 +237,55 @@ describe('GET /api/back-office/stock/incoming', () => {
 		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
 		mockCouch([]);
 		vi.mocked(adminRaw).mockResolvedValue({ status: 500, data: {} } as never);
+		expect((await GET(event())).status).toBe(502);
+	});
+
+	it('asks CouchDB for open donations only, never closed ones (#1280)', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
+		mockCouch([]);
+		await GET(event());
+		const bodies = callsTo('/shelter_sh001/_find').map(
+			([, , b]) => b as { selector: Record<string, unknown>; fields: string[] }
+		);
+		// one equality query per open status, so the (type, status) index range is exact
+		expect(bodies.map((b) => b.selector)).toEqual([
+			{ type: 'donation', status: 'declared' },
+			{ type: 'donation', status: 'pending_review' },
+			{ type: 'donation', status: 'verifying' }
+		]);
+		const { fields } = bodies[0];
+		expect(fields).not.toContain('donor');
+		expect(fields).not.toContain('logistics');
+		expect(fetchDocs).not.toHaveBeenCalledWith(expect.anything(), 'donation:');
+	});
+
+	it('reads every page of open donations', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
+		mockCouch([]);
+		const page = (n: number, from: number) =>
+			Array.from({ length: n }, (_, i) => ({ ...donationDoc, _id: `donation:P${from + i}` }));
+		const base = vi.mocked(adminRaw).getMockImplementation()!;
+		vi.mocked(adminRaw).mockImplementation((async (path: string, m: string, body?: unknown) => {
+			if (path !== '/shelter_sh001/_find') return base(path, m as never, body as never);
+			const { bookmark, selector } = body as { bookmark?: string; selector: { status: string } };
+			if (selector.status !== 'verifying') return { status: 200, data: { docs: [] } };
+			return bookmark
+				? { status: 200, data: { docs: page(3, 500), bookmark: 'b2' } }
+				: { status: 200, data: { docs: page(500, 0), bookmark: 'b1' } };
+		}) as never);
+		const res = await (await GET(event())).json();
+		expect(res.rows.filter((r: { source: string }) => r.source === 'donation')).toHaveLength(503);
+		expect(callsTo('/shelter_sh001/_find')).toHaveLength(4);
+	});
+
+	it('surfaces a shelter donation read failure as 502', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
+		mockCouch([]);
+		const base = vi.mocked(adminRaw).getMockImplementation()!;
+		vi.mocked(adminRaw).mockImplementation((async (path: string, m: string, body?: unknown) =>
+			path === '/shelter_sh001/_find'
+				? { status: 500, data: {} }
+				: base(path, m as never, body as never)) as never);
 		expect((await GET(event())).status).toBe(502);
 	});
 });
