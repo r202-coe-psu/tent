@@ -2,7 +2,7 @@ import { addQty, qtyGt } from '$lib/utils/qty';
 import { canAccessDonations, canChangeStock } from '$lib/auth/roles';
 import { formatThaiShortDate } from '$lib/utils/date';
 import { expiryInstant } from '../../domain/expiry-instant';
-import type { IncomingItemTotal, IncomingRow } from '../../domain/incoming-stock';
+import type { IncomingItemSummary, IncomingRow } from '../../domain/incoming-stock';
 import type { StockLotBalance } from '../../domain/operations';
 import { formatTimeUntilExpiry } from '../../domain/lot-age';
 import { DEFAULT_STORAGE_LABEL, type StoragePointRef } from '../../domain/lot-storage';
@@ -17,11 +17,13 @@ export type StockBadgeTone = 'critical' | 'warning' | 'ok';
 
 /** Incoming goods (#1153) of one item, attached to a row only while the switch is on. */
 export interface RowIncoming {
-	/** Sum of base-unit qty of `rows`. */
+	/** Sum of base-unit qty over every incoming row, not only `rows`. */
 	qty: string;
 	/** Earliest dated row (Bangkok `YYYY-MM-DD`); null when none is dated. */
 	earliestDate: string | null;
+	/** The first rows only (#1280) — `rowCount` says how many the total covers. */
 	rows: IncomingRow[];
+	rowCount: number;
 }
 
 /** What the view logic needs to know about one stock row. */
@@ -143,13 +145,20 @@ export function incomingAvailable(loc: string, selfPurchased = false): boolean {
  */
 export function attachIncoming<T extends StockRowBase>(
 	rows: readonly T[],
-	totals: readonly IncomingItemTotal[]
+	totals: readonly IncomingItemSummary[]
 ): T[] {
 	const byItem = new Map(totals.filter((t) => qtyGt(t.qty, 0)).map((t) => [t.item_id, t]));
 	if (byItem.size === 0) return [...rows];
 	return rows.map((r) => {
 		const t = byItem.get(r._id);
-		return t ? { ...r, incoming: { qty: t.qty, earliestDate: t.earliest_date, rows: t.rows } } : r;
+		if (!t) return r;
+		const incoming = {
+			qty: t.qty,
+			earliestDate: t.earliest_date,
+			rows: t.rows,
+			rowCount: t.row_count
+		};
+		return { ...r, incoming };
 	});
 }
 
@@ -189,6 +198,23 @@ export function incomingRowHref(row: IncomingRow, roles: readonly string[]): str
 		return canAccessDonations(roles, row.shelter_code) ? '/back-office/stock-donations' : null;
 	}
 	return canChangeStock(roles, row.shelter_code) ? '/back-office/supply?tab=transfer' : null;
+}
+
+/** How many incoming rows the popover does not list (#1280); 0 when it lists them all. */
+export function incomingHiddenCount(incoming: Pick<RowIncoming, 'rows' | 'rowCount'>): number {
+	return Math.max(0, incoming.rowCount - incoming.rows.length);
+}
+
+/**
+ * Where "และอีก N รายการ" links: the donation list, when the user may open it for the shelter the
+ * goods go to. null otherwise.
+ */
+export function incomingMoreHref(
+	incoming: Pick<RowIncoming, 'rows'>,
+	roles: readonly string[]
+): string | null {
+	const shelter = incoming.rows[0]?.shelter_code;
+	return shelter && canAccessDonations(roles, shelter) ? '/back-office/stock-donations' : null;
 }
 
 /**

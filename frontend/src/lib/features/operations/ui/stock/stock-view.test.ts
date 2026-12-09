@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
 	attachIncoming,
+	incomingHiddenCount,
+	incomingMoreHref,
 	displayQty,
 	formatIncomingDay,
 	incomingAvailable,
@@ -23,7 +25,7 @@ import {
 } from './stock-view';
 import type { StockLotBalance } from '../../domain/operations';
 import { formatTimeUntilExpiry } from '../../domain/lot-age';
-import type { IncomingItemTotal, IncomingRow } from '../../domain/incoming-stock';
+import type { IncomingItemSummary, IncomingRow } from '../../domain/incoming-stock';
 
 const DAY = 86_400_000;
 const NOW = Date.parse('2026-10-02T00:00:00.000Z');
@@ -296,11 +298,12 @@ describe('incoming stock (#1153)', () => {
 		shelter_code: 'SH001',
 		...over
 	});
-	const total = (item_id: string, qty: string, date: string | null): IncomingItemTotal => ({
+	const total = (item_id: string, qty: string, date: string | null): IncomingItemSummary => ({
 		item_id,
 		qty,
 		earliest_date: date,
-		rows: [incRow({ item_id, qty, date })]
+		rows: [incRow({ item_id, qty, date })],
+		row_count: 1
 	});
 
 	it('attaches totals by item without touching in-stock fields', () => {
@@ -308,7 +311,8 @@ describe('incoming stock (#1153)', () => {
 		expect(out[0].incoming).toEqual({
 			qty: '100',
 			earliestDate: '2026-11-12',
-			rows: [incRow({ item_id: 'rice', qty: '100' })]
+			rows: [incRow({ item_id: 'rice', qty: '100' })],
+			rowCount: 1
 		});
 		expect(out[0].qtyOnHand).toBe('0');
 		expect(out[0].status).toBe('empty');
@@ -439,5 +443,32 @@ describe('narrowToSelfPurchased / sumLotQty', () => {
 
 	it('subtracts an overdrawn lot', () => {
 		expect(sumLotQty([lot('A', 'x', '10'), lot('B', 'x', '-3')])).toBe('7');
+	});
+});
+
+describe('incoming popover overflow (#1280)', () => {
+	const line = (shelter_code = 'SH001'): IncomingRow => ({
+		source: 'donation',
+		ref: 'R',
+		doc_id: 'd',
+		item_id: 'rice',
+		qty: '1',
+		date: null,
+		overdue: false,
+		shelter_code
+	});
+
+	it('counts the rows the popover does not list', () => {
+		expect(incomingHiddenCount({ rows: [line(), line()], rowCount: 25 })).toBe(23);
+		expect(incomingHiddenCount({ rows: [line()], rowCount: 1 })).toBe(0);
+	});
+
+	it('links to the donation list only for a user who may open it', () => {
+		const incoming = { rows: [line('SH001')] };
+		expect(incomingMoreHref(incoming, ['shelter:SH001', 'donation_staff'])).toBe(
+			'/back-office/stock-donations'
+		);
+		expect(incomingMoreHref(incoming, ['shelter:SH001', 'kitchen_staff'])).toBeNull();
+		expect(incomingMoreHref({ rows: [] }, ['system_admin'])).toBeNull();
 	});
 });

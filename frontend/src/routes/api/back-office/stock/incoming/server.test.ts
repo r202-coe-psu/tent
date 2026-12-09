@@ -92,6 +92,9 @@ function mockCouch(transfers: unknown[], donations: unknown[] = [donationDoc]) {
 	}) as never);
 }
 
+type Item = { item_id: string; qty: string; row_count: number; rows: Record<string, unknown>[] };
+const allRows = (body: { items: Item[] }) => body.items.flatMap((i) => i.rows);
+
 const callsTo = (path: string) => vi.mocked(adminRaw).mock.calls.filter(([p]) => p === path);
 
 describe('GET /api/back-office/stock/incoming', () => {
@@ -145,18 +148,25 @@ describe('GET /api/back-office/stock/incoming', () => {
 		expect((await GET(event({ shelter_code: '../x' }))).status).toBe(400);
 	});
 
-	it('returns converted rows and unmatched for the own shelter, scoped to to_shelter server-side', async () => {
+	it('returns per-item totals and the unmatched count for the own shelter, scoped to to_shelter server-side', async () => {
 		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
 		mockCouch([transferDoc(1)]);
 		const res = await GET(event());
 		expect(res.status).toBe(200);
 		const body = await res.json();
-		expect(body.rows.map((r: { source: string; qty: string }) => [r.source, r.qty])).toEqual([
-			['donation', '50'],
-			['transfer', '1']
+		expect(body.items).toHaveLength(1);
+		expect(body.items[0]).toMatchObject({
+			item_id: 'item_master:rice',
+			qty: '51',
+			row_count: 2,
+			earliest_date: '2026-11-05'
+		});
+		expect(allRows(body).map((r) => [r.source, r.qty])).toEqual([
+			['transfer', '1'],
+			['donation', '50']
 		]);
-		expect(body.unmatched).toHaveLength(1);
-		expect(body.unmatched[0]).toMatchObject({ reason: 'free_text', label: 'blankets' });
+		expect(body.unmatched_count).toBe(1);
+		expect(body).not.toHaveProperty('unmatched');
 
 		const sent = callsTo('/central_ops/_find')[0];
 		expect(sent[2]).toMatchObject({
@@ -172,6 +182,16 @@ describe('GET /api/back-office/stock/incoming', () => {
 			expect(text).not.toContain(secret);
 		}
 		const body = JSON.parse(text);
+		expect(Object.keys(body).sort()).toEqual(['items', 'unmatched_count']);
+		for (const item of body.items) {
+			expect(Object.keys(item).sort()).toEqual([
+				'earliest_date',
+				'item_id',
+				'qty',
+				'row_count',
+				'rows'
+			]);
+		}
 		const allowed = new Set([
 			'source',
 			'ref',
@@ -180,12 +200,9 @@ describe('GET /api/back-office/stock/incoming', () => {
 			'qty',
 			'date',
 			'overdue',
-			'shelter_code',
-			'label',
-			'unit',
-			'reason'
+			'shelter_code'
 		]);
-		for (const r of [...body.rows, ...body.unmatched]) {
+		for (const r of allRows(body)) {
 			for (const k of Object.keys(r)) expect(allowed.has(k)).toBe(true);
 		}
 	});
@@ -195,7 +212,8 @@ describe('GET /api/back-office/stock/incoming', () => {
 		const transfers = Array.from({ length: 450 }, (_, i) => transferDoc(i));
 		mockCouch(transfers);
 		const body = await (await GET(event())).json();
-		expect(body.rows.filter((r: { source: string }) => r.source === 'transfer')).toHaveLength(450);
+		// 450 transfers + the one donation line, all rice: one item, every row counted
+		expect(body.items[0]).toMatchObject({ qty: '500', row_count: 451 });
 		const calls = callsTo('/central_ops/_find');
 		expect(calls).toHaveLength(3);
 		expect(calls[1][2]).toMatchObject({ bookmark: '200' });
@@ -218,9 +236,7 @@ describe('GET /api/back-office/stock/incoming', () => {
 		const selector = (callsTo('/central_ops/_find')[0][2] as { selector: Record<string, unknown> })
 			.selector;
 		expect(selector).toEqual({ type: 'stock_transfer', status: 'shipped' });
-		expect(body.rows.find((r: { source: string }) => r.source === 'transfer').shelter_code).toBe(
-			'SH002'
-		);
+		expect(allRows(body).find((r) => r.source === 'transfer')?.shelter_code).toBe('SH002');
 	});
 
 	it('lets SA name one shelter', async () => {
@@ -274,7 +290,7 @@ describe('GET /api/back-office/stock/incoming', () => {
 				: { status: 200, data: { docs: page(500, 0), bookmark: 'b1' } };
 		}) as never);
 		const res = await (await GET(event())).json();
-		expect(res.rows.filter((r: { source: string }) => r.source === 'donation')).toHaveLength(503);
+		expect(res.items[0].row_count).toBe(503);
 		expect(callsTo('/shelter_sh001/_find')).toHaveLength(4);
 	});
 
@@ -287,5 +303,20 @@ describe('GET /api/back-office/stock/incoming', () => {
 				? { status: 500, data: {} }
 				: base(path, m as never, body as never)) as never);
 		expect((await GET(event())).status).toBe(502);
+	});
+
+	it('sends at most 20 rows per item while the total covers every booking (#1280)', async () => {
+		vi.mocked(requireShelterScopeOrSA).mockResolvedValue(warehouse('SH001'));
+		const donations = Array.from({ length: 30 }, (_, i) => ({
+			...donationDoc,
+			_id: `donation:N${i}`,
+			booking_ref: `DN-${String(i).padStart(3, '0')}`,
+			items: [{ item_id: 'item_master:rice', qty: '1', unit: 'kg', review_status: 'approved' }]
+		}));
+		mockCouch([], donations);
+		const body = await (await GET(event())).json();
+		expect(body.items).toHaveLength(1);
+		expect(body.items[0]).toMatchObject({ qty: '30', row_count: 30 });
+		expect(body.items[0].rows).toHaveLength(20);
 	});
 });

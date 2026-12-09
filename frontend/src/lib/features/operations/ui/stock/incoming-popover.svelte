@@ -7,6 +7,8 @@
 	import {
 		formatIncomingDay,
 		incomingCaption,
+		incomingHiddenCount,
+		incomingMoreHref,
 		incomingRowHref,
 		INCOMING_SOURCE_LABEL,
 		type StockRowBase
@@ -25,6 +27,8 @@
 
 	const caption = $derived(incomingCaption(row));
 	const lines = $derived(row.incoming?.rows ?? []);
+	const hidden = $derived(row.incoming ? incomingHiddenCount(row.incoming) : 0);
+	const moreHref = $derived(row.incoming ? incomingMoreHref(row.incoming, roles) : null);
 </script>
 
 {#if caption && row.incoming}
@@ -82,6 +86,22 @@
 					</li>
 				{/each}
 			</ul>
+			{#if hidden > 0}
+				<p
+					class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-sm text-slate-600"
+				>
+					<span>และอีก <span class="font-semibold tabular-nums">{hidden}</span> รายการ</span>
+					{#if moreHref}
+						<a
+							href={resolve(moreHref as '/back-office/stock-donations')}
+							class="inline-flex min-h-11 items-center gap-1 rounded text-xs font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none md:min-h-8"
+						>
+							ดูทั้งหมดที่หน้าใบบริจาค
+							<ExternalLink class="h-3 w-3" aria-hidden="true" />
+						</a>
+					{/if}
+				</p>
+			{/if}
 		</Popover.Content>
 	</Popover.Root>
 {/if}

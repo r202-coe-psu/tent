@@ -3,6 +3,7 @@ import { error, json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { authorizeTransfer, handleEndpointError } from '../../transfer/_auth';
 import { readIncomingStock } from '$lib/features/operations/data/incoming-stock.server';
+import { summarizeIncoming, type IncomingStockResponse } from '$lib/features/operations/server';
 
 export const prerender = false;
 
@@ -12,8 +13,10 @@ const SHELTER_CODE = /^[A-Za-z0-9_-]{1,32}$/;
  * GET /api/back-office/stock/incoming?shelter_code=
  *
  * "Incoming stock" for the stock page (#1153): approved lines of open donation bookings and
- * `shipped` transfers addressed to the shelter, as base-unit rows plus the lines that cannot be
- * matched to a catalog item. Read-only; no donor PII in the response.
+ * `shipped` transfers addressed to the shelter, summed per item in the base unit. Each item carries
+ * its total over every row but only the first `INCOMING_ROWS_PER_ITEM` rows, so the body grows
+ * with the number of items, not bookings (#1280). Lines that cannot be matched to a catalog item
+ * are sent as a count. Read-only; no donor PII in the response.
  *
  * Gate = the warehouse side of the shelter (`authorizeTransfer`: SA, shelter_manager,
  * warehouse_staff / supply_coordinator of the caller's own shelter) — deliberately NOT the
@@ -39,7 +42,11 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		}
 
 		const { rows, unmatched } = await readIncomingStock(shelterCode);
-		return json({ rows, unmatched });
+		const body: IncomingStockResponse = {
+			items: summarizeIncoming(rows),
+			unmatched_count: unmatched.length
+		};
+		return json(body);
 	} catch (e: unknown) {
 		return handleEndpointError(e, 'Incoming stock API GET');
 	}
