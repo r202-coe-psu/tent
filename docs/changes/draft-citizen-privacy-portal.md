@@ -3,6 +3,7 @@ id: draft
 title: Citizen privacy portal — ประชาชน login ด้วย ThaID เพื่อจัดการความยินยอม ขอลบข้อมูล และร้องเรียน PDPA
 status: proposed
 date: 2026-12-08
+updated: 2026-12-09 # review PR #1661: แก้ as-is ให้ตรง develop
 requested_by: feedback (issue #764, #765)
 decided_by: <เจ้าของโครงการ + DPO>
 layer: stable
@@ -12,7 +13,7 @@ affects:
   - docs/prd/role-permission-matrix.md (บทบาท DPO / ผู้ดูแลคำร้อง)
   - docs/features/pdpa-consent-block-spec.md §1 (หน้าถอน/เปลี่ยนความยินยอมที่อยู่นอกขอบเขต)
   - docs/sitemap.md (`/consent-portal`, `/contact`)
-  - frontend/src/lib/server/thaid-oauth.ts (mode `consent_portal`, citizen claim cookie)
+  - frontend/src/lib/server/thaid-oauth.ts (mode `citizen_portal`, citizen session cookie)
   - frontend/src/routes/api/v1/auth/oauth/thaid/{start,callback}
   - frontend/src/routes/(public)/{consent-portal,contact}
   - T-43 (ลบ/anonymize ตามคำร้อง)
@@ -26,7 +27,7 @@ migration: N/A (doc type ใหม่ ไม่แตะ doc เดิม — �
 >
 > - **เปลี่ยนอะไร:** เพิ่มหน้า public 2 หน้าที่ต้อง login ด้วย ThaID: `/consent-portal` (ดู/สลับสถานะความยินยอม, ถอนและขอลบข้อมูล — #764) และ `/contact` (ส่งเรื่องร้องเรียน PDPA พร้อมเลขอ้างอิง — #765)
 > - **ทำไม layer = stable:** เพิ่มทางเข้าแบบไม่ใช่ staff ที่อ่าน/เขียน CouchDB ของทุกศูนย์ด้วยสิทธิ์ admin, auth mode ใหม่ของ ThaID และ doc type ใหม่ — ต้อง review ก่อน
-> - **สถานะโค้ด:** มี implementation เดิมบน branch `feat/issue-764-citizen-consent-portal` (`67323ef59`) และ `feat/issue-765-thaid-contact-us` (`b1e6e3bb7`) ทำเมื่อ 2026-10-27 ก่อน FR-34 / CR-194 และก่อนลบ BFF rate limiter (#627) — **ไม่ rebase ต่อ** จะออกแบบใหม่ตามที่ CR นี้ approve
+> - **สถานะโค้ด:** มี implementation เดิมบน branch `feat/issue-764-citizen-consent-portal` (`67323ef59`) และ `feat/issue-765-thaid-contact-us` (`b1e6e3bb7`) ทำเมื่อ 2026-10-27 (ไม่มีบน GitHub) ก่อน FR-34 / CR-194 และก่อนลบ BFF rate limiter (#627) — **ไม่ rebase ต่อ** จะออกแบบใหม่ตามที่ CR นี้ approve
 > - **พึ่ง:** draft-consent-retention-choice (#763) สำหรับการสลับชั่วคราว ↔ ถาวร
 
 ## Why
@@ -39,7 +40,7 @@ migration: N/A (doc type ใหม่ ไม่แตะ doc เดิม — �
 
 | ส่วน | ทำอย่างไร | ปัญหาเมื่อเทียบกับ develop |
 | --- | --- | --- |
-| Auth | ThaID mode `consent_portal` → cookie `thaid_citizen_claim` (HMAC, อายุ 5 นาที) ใช้แบบ peek ไม่ consume | อายุ 5 นาทีคือ "session" ทั้งหมด · ไม่มี logout/rotate · ยังไม่มี spec ว่า citizen session ต่างจาก staff `_session` อย่างไร |
+| Auth | ThaID mode `consent_portal` (ชื่อเดิม — CR นี้เสนอ `citizen_portal`) → cookie `thaid_citizen_claim` (HMAC, อายุ 5 นาที) ใช้แบบ peek ไม่ consume | อายุ 5 นาทีคือ "session" ทั้งหมด · ไม่มี logout/rotate · ยังไม่มี spec ว่า citizen session ต่างจาก staff `_session` อย่างไร |
 | หาผู้อพยพ | วนทุก shelter DB ด้วย `adminRaw` + `_find` `person_id.number` | ใช้ admin credentials จาก public endpoint · N คำขอต่อศูนย์ · ต้องมี index · คนเดียวอยู่หลายศูนย์ได้ |
 | สลับความยินยอม | เขียน `consent_type` ระดับบนสุด | ขัดกับ `evacuee.consent` (FR-34) |
 | คำร้องลบ | doc `pdpa_deletion_request` ใน shelter DB, `due_at` = +90 วัน | doc type ไม่อยู่ใน schema/VDU (เขียนด้วย admin จึงข้าม VDU) · ไม่มีหน้า staff/DPO รับเรื่อง · ไม่ผูกกับ T-43 |
@@ -55,7 +56,7 @@ migration: N/A (doc type ใหม่ ไม่แตะ doc เดิม — �
    - `POST /api/public/v1/citizen/deletion-request` — สร้างคำร้อง `due_at` = +90 วัน
    - `POST /api/public/v1/citizen/complaints` — สร้างเรื่องร้องเรียน + เลขอ้างอิง `CMP-xxxxxxxx`
 3. **Doc type ใหม่** (ฐานข้อมูลตาม Q-2): `privacy_request` (`kind`: `erasure` | `complaint` · `status`: `pending` | `in_progress` | `done` | `rejected` · `due_at` · `ref` · `citizen_id_masked` · ช่องติดต่อ) + VDU
-4. **ฝั่ง staff:** หน้ารายการคำร้องสำหรับ DPO (Q-5) — ไม่มีหน้านี้ คำร้องจะไม่มีใครเห็น
+4. **ฝั่ง staff:** หน้ารายการคำร้องสำหรับ DPO (Q-5) — ไม่มีหน้านี้ คำร้องจะไม่มีใครเห็น · พิจารณาวางต่อจาก `/admin/consent` ที่ sitemap วางไว้แล้ว (FR-52, ยังไม่มี route)
 5. **กันสแปม:** reCAPTCHA gate ที่มีอยู่ (`$lib/server/security/recaptcha-gate.ts`) + จำกัดจำนวนคำร้องเปิดต่อ citizen id (แทน IP rate limiter ที่ถูกลบ)
 
 ## คำถามที่ต้องตัดสินก่อน approve
@@ -79,3 +80,4 @@ N/A — doc type ใหม่
 ## Decision log
 
 - 2026-12-08 — proposed (rebase branch #764/#765 พบว่าขัดกับ develop จึงหยุดและเปิด CR ก่อนเขียนโค้ดใหม่)
+- 2026-12-09 — review PR #1661: แก้ข้อเท็จจริง as-is ให้ตรงกับ develop (ข้อความ policy/terms, `notice_version`, ชื่อ ThaID mode, affects) และระบุว่า commit ของ branch เดิมไม่มีบน GitHub
