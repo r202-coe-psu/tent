@@ -36,6 +36,7 @@ export const AUDIT_EVENTS = {
 	userUpdated: 'user.updated',
 	userRolesChanged: 'user.roles_changed',
 	userDeleted: 'user.deleted',
+	userRestored: 'user.restored',
 	userPasswordReset: 'user.password_reset',
 	userStaffCardRotated: 'user.staff_card_rotated',
 	masterDataUpdated: 'master_data.updated',

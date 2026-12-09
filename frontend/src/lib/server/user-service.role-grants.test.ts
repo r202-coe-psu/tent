@@ -567,7 +567,7 @@ describe('coordinator role grants on _users (#955)', () => {
 				roles: [...granted, 'shelter:SH002', 'SH002:kitchen_staff'],
 				role_grants: [grant(), grant('facility_staff'), other]
 			});
-			await deleteUser(EMAIL, sm);
+			await deleteUser(EMAIL, sm, 'ออกจากโครงการ');
 			expect(db[key(EMAIL)].roles).toEqual(['shelter:SH002', 'SH002:kitchen_staff']);
 			expect(db[key(EMAIL)].role_grants).toEqual([other]);
 			expect(audits()).toMatchObject([
