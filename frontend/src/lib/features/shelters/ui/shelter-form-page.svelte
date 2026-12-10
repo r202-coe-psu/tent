@@ -219,10 +219,10 @@
 		} as ShelterForm;
 	}
 
-	const SHELTER_CONFLICT_MESSAGE =
-		'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง';
+	const SHELTER_CLOSED_CONFLICT_MESSAGE =
+		'ปิดศูนย์แล้ว แต่การแก้ไขอื่นในฟอร์มยังไม่ถูกบันทึก เพราะจุดเก็บของถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขอีกครั้ง';
 	const SHELTER_CLOSE_CONFLICT_MESSAGE =
-		'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กรุณาตรวจสอบข้อมูลล่าสุดแล้วบันทึกอีกครั้ง';
+		'จุดเก็บของถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กด "โหลดข้อมูลล่าสุด" แล้วแก้ไขอีกครั้งก่อนปิดศูนย์';
 
 	/** True when this form edits points that someone else changed in `fresh` since it loaded. */
 	function subStorageConflicts(data: ShelterForm, fresh: ShelterDoc | undefined): boolean {
@@ -289,7 +289,7 @@
 		// it was loaded with, so compare those with the fresh doc.
 		const fresh = await shelterQuery.refetch();
 		if (subStorageConflicts(data, fresh.data)) {
-			toast.error(SHELTER_CONFLICT_MESSAGE);
+			toast.error(SHELTER_CLOSED_CONFLICT_MESSAGE);
 			reloadFromLatest();
 			return;
 		}

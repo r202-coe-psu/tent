@@ -869,7 +869,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 
 		await expect(
 			page.getByText(
-				'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กรุณาตรวจสอบข้อมูลล่าสุดแล้วบันทึกอีกครั้ง'
+				'จุดเก็บของถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กด "โหลดข้อมูลล่าสุด" แล้วแก้ไขอีกครั้งก่อนปิดศูนย์'
 			)
 		).toBeVisible();
 		await expect(page.getByLabel('พิมพ์ข้อความต่อไปนี้เพื่อยืนยัน')).toHaveCount(0);
@@ -908,7 +908,9 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await page.getByRole('button', { name: 'เช็คเอาต์ทั้งหมดและปิดศูนย์' }).click();
 
 		await expect(
-			page.getByText('ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง')
+			page.getByText(
+				'ปิดศูนย์แล้ว แต่การแก้ไขอื่นในฟอร์มยังไม่ถูกบันทึก เพราะจุดเก็บของถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขอีกครั้ง'
+			)
 		).toBeVisible();
 		expect(closes).toHaveLength(1);
 		expect(patches).toHaveLength(0);
