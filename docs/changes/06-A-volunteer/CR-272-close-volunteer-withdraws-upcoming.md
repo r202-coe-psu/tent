@@ -1,11 +1,12 @@
 ---
-id: draft # draft (ตอน proposed) -> เปลี่ยนเป็น CR-NNN เมื่อเจ้าของโครงการ approve
+id: CR-272
 title: ปิดใช้งานอาสาแล้วยกเลิกกะที่ยังไม่เริ่มและใบสมัครที่รอ และไม่แสดงในหน้าอื่น
-status: proposed
+status: approved
 date: 2026-12-01
 updated: 2026-12-10
 requested_by: "@mhapong (PR #1520)"
-decided_by: <รอ @fishcanwalk>
+decided_by: kong
+decision_date: 2026-12-10
 layer: volatile
 affects:
   - frontend/src/lib/features/volunteers/application/withdraw-volunteer.ts (ใหม่) + test
@@ -79,3 +80,4 @@ why: ปิดใช้งานอาสาแล้วกะที่จะถ
 - 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
 - 2026-12-09 — เพิ่ม "ปัญหาที่พบ" และ "ทำไมต้องแก้" (ตรวจกับโค้ดบน develop) ก่อน Requirements แทนหัวข้อ Why เดิม เนื้อหาข้อกำหนดไม่เปลี่ยน
 - 2026-12-10 — แก้ตามรีวิว PR #1649: FR-7 และ Acceptance ให้ตรง Migration (แถวที่ยังจองที่นั่งแสดงพร้อมป้ายและปุ่มลบ) · Migration ระบุใบสมัครที่รอของโปรไฟล์ที่ปิดก่อนหน้า · อ้างอิง CR-212/220/221 · เพิ่ม `why:` ข้อกำหนดอื่นไม่เปลี่ยน
+- 2026-12-10 — approved (kong, PR #1649) รันเลข CR-272 จาก `draft-close-volunteer-withdraws-upcoming` ย้ายเข้าหมวด 06-A-volunteer
