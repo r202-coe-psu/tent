@@ -3,11 +3,11 @@ id: draft
 title: ปิดกะอัตโนมัติเมื่อเช็คอินค้างเกิน 1 วันหลังจบกะ (`checked_in` → `completed`)
 status: proposed
 date: 2026-11-29
-updated: 2026-12-09
+updated: 2026-12-10
 requested_by: "@mhapong (#1604, PR #1520)"
 decided_by: <รอ @fishcanwalk>
 layer: volatile
-amends: CR-108 (check-out), CR-207 FR-1 (ไม่เปลี่ยน — ใช้กับคนที่ไม่ได้เช็คอินเหมือนเดิม)
+amends: CR-116 (check-out), CR-207 FR-1 (ไม่เปลี่ยน — ใช้กับคนที่ไม่ได้เช็คอินเหมือนเดิม)
 affects:
   - docs/data/schema.md §2.9 shift_assignment (กฎเพิ่ม ไม่เปลี่ยนฟิลด์ ไม่ bump `schema_v`)
   - frontend/src/lib/features/volunteers/domain/stale-check-in.ts (ใหม่)
@@ -68,7 +68,7 @@ affects:
 
 - ข้อมูล: เขียนสถานะลง DB (ไม่ใช่แค่แสดงผล) ด้วยฟิลด์เดิมทั้งหมด
 - ขึ้นกับการมีเจ้าหน้าที่เปิด hub: ถ้าไม่มีใครเปิด แถวจะค้างจนกว่าจะมีคนเปิด (ไม่มี job ฝั่ง server)
-- `_find` `{type: shift_assignment, status: checked_in}` ยังไม่มี Mango index เฉพาะ ผลลัพธ์มีน้อย (เฉพาะคนที่เช็คอินอยู่)
+- `_find` `{type: shift_assignment, status: checked_in}` ไม่มี index เฉพาะ ใช้ `referral-type-status-idx` `(type, status)` ที่ deploy ทุก DB `shelter_*` (ไม่รวม external ตาม CR-252 FR-11) ผลลัพธ์มีน้อย (เฉพาะคนที่เช็คอินอยู่)
 
 ## Migration
 
@@ -80,3 +80,4 @@ N/A — ไม่เปลี่ยนรูปเอกสาร แถวท�
 - 2026-12-05 — แก้ตาม review #1520: `check_out_at` ใช้ `check_in_at` แทนเวลาจบกะเมื่อเช็คอินช้ากว่า
 - 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
 - 2026-12-09 — เพิ่ม "ปัญหาที่พบ" และ "ทำไมต้องแก้" (ตรวจกับโค้ดบน develop) แทนหัวข้อ Why เดิม เนื้อหาข้อกำหนดไม่เปลี่ยน
+- 2026-12-10 — แก้ตาม review #1648: `amends` ชี้ CR-116 (CR-108 เป็นเรื่อง public pre-registration) และระบุ index `referral-type-status-idx` ที่ใช้จริงใน Impact เนื้อหาข้อกำหนดไม่เปลี่ยน
