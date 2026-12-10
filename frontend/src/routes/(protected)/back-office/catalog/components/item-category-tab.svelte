@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { isSystemAdmin, isShelterManager, isWarehouseStaff } from '$lib/auth/roles';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	// Component
 	import { Input } from '$lib/components/ui/input/index.js';
@@ -21,6 +21,7 @@
 	// Feature
 	import {
 		useItemCategories,
+		canManageShelterCatalog,
 		ItemCategoryForm,
 		useDeleteItemCategory,
 		useUpdateItemCategory,
@@ -40,8 +41,7 @@
 	const shelterCode = $derived(basePath.includes('system-management') ? null : getShelterCode());
 
 	const canWrite = $derived(
-		isSA ||
-			(basePath.includes('back-office') && (isShelterManager(roles) || isWarehouseStaff(roles)))
+		isSA || (basePath.includes('back-office') && canManageShelterCatalog(roles, shelterCode))
 	);
 
 	function canModifyCategory(cat: ItemCategory) {
