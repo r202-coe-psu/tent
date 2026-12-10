@@ -13,7 +13,8 @@
 	import Eye from '@lucide/svelte/icons/eye';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import FileDown from '@lucide/svelte/icons/file-down';
-	import Scale from '@lucide/svelte/icons/scale';
+	import Search from '@lucide/svelte/icons/search';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { RATIO_LABELS, isVisibleSopRatioKey } from '$lib/features/sop-ratios';
 	import type { SopRatioKey } from '$lib/features/sop-ratios';
 	import { useDailyCalc } from '../application/use-daily-calc';
@@ -122,76 +123,46 @@
 	);
 	const sevOrder: Severity[] = ['crit', 'watch', 'ok', 'constraint', 'nodata'];
 
-	// ─── KPI tiles ──────────────────────────────────────────────────────────────
+	// ─── KPI tiles (same look as the food-sphere summary cards) ─────────────────
+	// The three status cards double as the status filter, like the food-sphere ones.
 	const kpis = $derived([
 		{
-			key: 'occ',
-			label: 'ยอดผู้พักพิง',
-			value: occupancy,
-			unit: 'คน',
-			icon: Users,
-			tint: 'primary',
-			foot: '14 วันล่าสุด',
-			spark: true
-		},
-		{
-			key: 'crit',
+			key: 'crit' as const,
 			label: 'ต้องเร่งจัดหา',
 			value: summary.crit,
-			unit: 'รายการ',
 			icon: AlertTriangle,
-			tint: 'danger',
-			foot: 'คงเหลือ < 3 วัน / ขาดมาก',
-			spark: false
+			iconClass: 'text-red-600',
+			numberClass: summary.crit > 0 ? 'text-red-700' : 'text-slate-900',
+			hint: 'คงเหลือ < 3 วัน / ขาดมาก'
 		},
 		{
-			key: 'watch',
+			key: 'watch' as const,
 			label: 'เฝ้าระวัง',
 			value: summary.watch,
-			unit: 'รายการ',
 			icon: Eye,
-			tint: 'warning',
-			foot: 'คงเหลือ 3–7 วัน',
-			spark: false
+			iconClass: 'text-amber-600',
+			numberClass: summary.watch > 0 ? 'text-amber-700' : 'text-slate-900',
+			hint: 'คงเหลือ 3–7 วัน'
 		},
 		{
-			key: 'ok',
+			key: 'ok' as const,
 			label: 'เพียงพอ',
 			value: summary.ok,
-			unit: 'รายการ',
 			icon: CheckCircle2,
-			tint: 'success',
-			foot: `+ รอ sync ${summary.nodata} · มาตรฐาน ${summary.constraint}`,
-			spark: false
+			iconClass: 'text-emerald-600',
+			numberClass: 'text-emerald-700',
+			hint: `+ รอ sync ${summary.nodata} · มาตรฐาน ${summary.constraint}`
 		}
-	] as const);
+	]);
 
-	const tileClass: Record<string, string> = {
-		primary: 'from-primary/5 [&_.ic]:border-primary/20 [&_.ic]:bg-primary/10 [&_.ic]:text-primary',
-		danger: 'from-danger/5 [&_.ic]:border-danger/20 [&_.ic]:bg-danger-muted [&_.ic]:text-danger',
-		warning:
-			'from-warning/5 [&_.ic]:border-warning/20 [&_.ic]:bg-warning-muted [&_.ic]:text-warning-subtle',
-		success:
-			'from-success/5 [&_.ic]:border-success/20 [&_.ic]:bg-success-muted [&_.ic]:text-success'
-	};
-	const valueClass = $derived<Record<string, string>>({
-		primary: 'text-foreground',
-		danger: summary.crit > 0 ? 'text-danger' : 'text-foreground',
-		warning: summary.watch > 0 ? 'text-warning-subtle' : 'text-foreground',
-		success: 'text-foreground'
-	});
-	const sparkColor: Record<string, string> = {
-		primary: 'text-primary',
-		danger: 'text-danger',
-		warning: 'text-warning',
-		success: 'text-success'
-	};
+	const CARD_IDLE = 'border border-slate-200/80 bg-white shadow-2xs';
+	const CARD_SELECTED = 'border-2 border-[#0284C7] bg-sky-50';
 
 	// active/idle classes for a filter chip
 	const chip = (active: boolean) =>
 		active
-			? 'border-primary/40 bg-primary/10 text-primary'
-			: 'border-border bg-card text-muted-foreground hover:bg-muted hover:text-foreground';
+			? 'border-[#0284C7] bg-sky-50 text-sky-900'
+			: 'border-slate-200 bg-white text-slate-700 hover:border-slate-300';
 
 	function exportCsv() {
 		if (sorted.length === 0) {
@@ -230,200 +201,222 @@
 	}
 </script>
 
-<div class="flex w-full flex-col gap-6 p-6">
-	<!-- Header -->
-	<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-		<div>
-			<h2 class="flex items-center gap-2 text-2xl font-extrabold tracking-tight text-foreground">
-				<Scale class="h-7 w-7 text-primary" />
-				วิเคราะห์ความต้องการเสบียง
-			</h2>
-			<p class="mt-1.5 max-w-2xl text-sm text-muted-foreground">
+<div class="space-y-4">
+	<!-- Header (same pattern as the food-sphere tab) -->
+	<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+		<div class="space-y-1">
+			<h2 class="text-lg font-bold text-slate-900 sm:text-xl">วิเคราะห์ความต้องการเสบียง</h2>
+			<p class="max-w-2xl text-sm text-slate-600">
 				ประเมินความต้องการทรัพยากรตามมาตรฐาน Sphere แบบรายวัน — คำนวณจากยอดผู้พักพิงและอัตราส่วน SOP
 			</p>
-			<div class="mt-3 flex flex-wrap items-center gap-2 text-xs">
-				<label class="flex items-center gap-1.5 text-muted-foreground">
-					วันที่
-					<input
-						type="date"
-						bind:value={date}
-						class="rounded-lg border border-border bg-background px-2 py-1 text-foreground"
-					/>
-				</label>
-				{#if snapshot}
-					<span class="rounded-full bg-muted px-2.5 py-1 font-medium text-muted-foreground">
-						สูตร {snapshot.formula_v}
-					</span>
-					<span class="rounded-full bg-muted px-2.5 py-1 font-medium text-muted-foreground">
-						SOP v{snapshot.sop_profile_version}
-					</span>
-					<span class="rounded-full bg-primary/10 px-2.5 py-1 font-medium text-primary">
-						ผู้พักพิง {nf.format(occupancy)} คน
-					</span>
-				{/if}
-			</div>
 		</div>
 		<CalcStatusBadge {date} />
 	</div>
 
 	{#if record.isPending}
-		<p class="py-16 text-center text-sm text-muted-foreground">กำลังโหลดข้อมูล…</p>
+		<p class="py-16 text-center text-sm text-slate-500">กำลังโหลดข้อมูล…</p>
 	{:else if record.isError}
-		<p class="py-16 text-center text-sm text-danger">
+		<p class="py-16 text-center text-sm text-red-700">
 			โหลดข้อมูลไม่สำเร็จ: {record.error?.message}
 		</p>
-	{:else if !snapshot}
-		<div
-			class="rounded-2xl border border-dashed border-border bg-card/50 px-4 py-16 text-center text-sm text-muted-foreground"
-		>
-			ยังไม่มีผลคำนวณสำหรับวันที่ {date} — กดปุ่ม "คำนวณใหม่" ด้านบนเพื่อสร้างสแนปช็อต
-		</div>
 	{:else}
-		<!-- KPI tiles -->
-		<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-			{#each kpis as k (k.key)}
-				<div
-					class="relative flex flex-col justify-between overflow-hidden rounded-2xl border border-border/80 bg-gradient-to-br via-background to-card p-5 shadow-sm {tileClass[
-						k.tint
-					]}"
-				>
-					<div class="flex items-start justify-between">
-						<span class="block text-xs font-bold tracking-wider text-muted-foreground uppercase">
-							{k.label}
-						</span>
-						<div class="ic rounded-xl border p-2.5">
-							<k.icon class="h-4.5 w-4.5" />
-						</div>
-					</div>
-					<div class="mt-2 flex items-end gap-1">
-						<strong class="font-mono text-3xl font-extrabold {valueClass[k.tint]}">
-							{nf.format(k.value)}
-						</strong>
-						<small class="mb-1 text-xs text-muted-foreground">{k.unit}</small>
-					</div>
-					<div class="mt-1 flex items-end justify-between gap-2">
-						<span class="text-2xs text-muted-foreground">{k.foot}</span>
-						{#if k.spark && spark}
-							<svg
-								class="h-8 w-24 shrink-0 {sparkColor[k.tint]}"
-								viewBox="0 0 {SPARK_W} {SPARK_H}"
-								preserveAspectRatio="none"
-								aria-hidden="true"
-							>
-								<path d={spark.area} fill="currentColor" class="opacity-15" />
-								<path
-									d={spark.line}
-									fill="none"
-									stroke="currentColor"
-									stroke-width="1.6"
-									stroke-linejoin="round"
-									stroke-linecap="round"
-								/>
-								<circle
-									cx={spark.last[0].toFixed(1)}
-									cy={spark.last[1].toFixed(1)}
-									r="2.4"
-									fill="currentColor"
-								/>
-							</svg>
-						{/if}
-					</div>
-				</div>
-			{/each}
-		</div>
-
-		<!-- Urgent callout -->
-		{#if critLabels.length > 0}
+		<section
+			aria-label="สรุปสถานะความต้องการ"
+			class="grid grid-cols-2 gap-2.5 xl:grid-cols-4 xl:gap-3"
+		>
 			<div
-				class="flex items-start gap-3 rounded-2xl border border-danger-border bg-danger-muted px-4 py-3"
+				class="flex min-h-[72px] flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 xl:min-h-28 xl:gap-1 xl:px-4 xl:py-3.5 {CARD_IDLE}"
 			>
-				<AlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-danger" />
+				<span class="flex w-full items-center justify-between gap-2">
+					<span class="text-sm font-semibold text-slate-700">ยอดผู้พักพิง</span>
+					<Users class="h-4 w-4 shrink-0 text-slate-500" aria-hidden="true" />
+				</span>
+				<span class="flex w-full items-end justify-between gap-2">
+					<span class="text-2xl font-bold text-slate-900 tabular-nums xl:text-3xl">
+						{nf.format(occupancy)}
+						<span class="text-sm font-medium text-slate-500">คน</span>
+					</span>
+					{#if spark}
+						<svg
+							class="h-8 w-24 shrink-0 text-sky-600"
+							viewBox="0 0 {SPARK_W} {SPARK_H}"
+							preserveAspectRatio="none"
+							aria-hidden="true"
+						>
+							<path d={spark.area} fill="currentColor" class="opacity-15" />
+							<path
+								d={spark.line}
+								fill="none"
+								stroke="currentColor"
+								stroke-width="1.6"
+								stroke-linejoin="round"
+								stroke-linecap="round"
+							/>
+							<circle
+								cx={spark.last[0].toFixed(1)}
+								cy={spark.last[1].toFixed(1)}
+								r="2.4"
+								fill="currentColor"
+							/>
+						</svg>
+					{/if}
+				</span>
+				<span class="text-xs text-slate-500">14 วันล่าสุด</span>
+			</div>
+			{#each kpis as k (k.key)}
+				{@const isSelected = status === k.key}
+				<button
+					type="button"
+					aria-pressed={isSelected}
+					disabled={!snapshot}
+					onclick={() => (status = isSelected ? 'all' : k.key)}
+					class="flex min-h-[72px] flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 xl:min-h-28 xl:gap-1 xl:px-4 xl:py-3.5 {isSelected
+						? CARD_SELECTED
+						: `${CARD_IDLE} hover:border-slate-300`}"
+				>
+					<span class="flex w-full items-center justify-between gap-2">
+						<span class="text-sm font-semibold text-slate-700">{k.label}</span>
+						<k.icon class="h-4 w-4 shrink-0 {k.iconClass}" aria-hidden="true" />
+					</span>
+					<span class="text-2xl font-bold tabular-nums xl:text-3xl {k.numberClass}">
+						{nf.format(k.value)}
+						<span class="text-sm font-medium text-slate-500">รายการ</span>
+					</span>
+					<span class="text-xs text-slate-500">{k.hint}</span>
+				</button>
+			{/each}
+		</section>
+
+		{#if critLabels.length > 0}
+			<div class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+				<AlertTriangle class="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
 				<div class="text-sm">
-					<span class="font-bold text-danger">ต้องเร่งจัดหา {critLabels.length} รายการ:</span>
-					<span class="text-foreground">{critLabels.slice(0, 5).join(' · ')}</span>
+					<span class="font-bold text-red-700">ต้องเร่งจัดหา {critLabels.length} รายการ:</span>
+					<span class="text-slate-900">{critLabels.slice(0, 5).join(' · ')}</span>
 					{#if critLabels.length > 5}
-						<span class="text-muted-foreground">และอีก {critLabels.length - 5} รายการ</span>
+						<span class="text-slate-500">และอีก {critLabels.length - 5} รายการ</span>
 					{/if}
 				</div>
 			</div>
 		{/if}
 
-		<!-- Toolbar -->
-		<div class="flex flex-col gap-3">
-			<!-- category chips -->
-			<div class="flex flex-wrap items-center gap-1.5">
-				<button
-					type="button"
-					onclick={() => (category = 'all')}
-					class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors {chip(
-						category === 'all'
-					)}"
-				>
-					ทุกหมวดหมู่
-					<span class="rounded-full bg-muted px-1.5 text-2xs text-muted-foreground">
-						{results.length}
-					</span>
-				</button>
-				{#each cats as c (c)}
-					<button
-						type="button"
-						onclick={() => (category = c)}
-						class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors {chip(
-							category === c
-						)}"
-					>
-						{CATEGORY_LABELS[c]}
-						<span class="rounded-full bg-muted px-1.5 text-2xs text-muted-foreground">
-							{catCounts[c]}
-						</span>
-					</button>
-				{/each}
-			</div>
-
-			<!-- status segments + search + export -->
-			<div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-				<div class="flex flex-wrap items-center gap-1">
-					<button
-						type="button"
-						onclick={() => (status = 'all')}
-						class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors {chip(
-							status === 'all'
-						)}"
-					>
-						ทุกสถานะ
-					</button>
-					{#each sevOrder as s (s)}
-						<button
-							type="button"
-							onclick={() => (status = s)}
-							class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors {chip(
-								status === s
-							)}"
-						>
-							<span class="h-2 w-2 rounded-full {severityBar(s)}"></span>
-							{SEVERITY_LABEL[s]}
-							<span class="text-2xs text-muted-foreground">{summary[s]}</span>
-						</button>
-					{/each}
-				</div>
-				<div class="flex items-center gap-2">
-					<input
-						type="search"
-						bind:value={search}
-						placeholder="ค้นหารายการ…"
-						class="rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground"
-					/>
+		<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+			<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
+				<div class="flex flex-wrap items-end gap-3">
+					<div class="flex flex-col gap-1.5">
+						<label for="resource-needs-date" class="text-xs font-semibold text-slate-600">
+							วันที่
+						</label>
+						<input
+							id="resource-needs-date"
+							type="date"
+							bind:value={date}
+							class="h-10 rounded-lg border border-input bg-white px-3 text-sm text-slate-900 shadow-2xs"
+						/>
+					</div>
+					<div class="relative min-w-[220px] flex-1">
+						<Search
+							class="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400"
+							aria-hidden="true"
+						/>
+						<Input
+							type="search"
+							bind:value={search}
+							placeholder="ค้นหารายการ"
+							aria-label="ค้นหารายการความต้องการ"
+							class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
+						/>
+					</div>
 					<button
 						type="button"
 						onclick={exportCsv}
-						class="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+						disabled={!snapshot}
+						class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
 					>
-						<FileDown class="h-4 w-4" /> ส่งออกรายงาน
+						<FileDown class="h-4 w-4" aria-hidden="true" /> ส่งออกรายงาน
 					</button>
 				</div>
-			</div>
-		</div>
 
-		<ResourceNeedsTable rows={sorted} />
+				{#if snapshot}
+					<div class="flex flex-wrap items-center gap-1.5" aria-label="กรองหมวดหมู่">
+						<button
+							type="button"
+							aria-pressed={category === 'all'}
+							onclick={() => (category = 'all')}
+							class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors {chip(
+								category === 'all'
+							)}"
+						>
+							ทุกหมวดหมู่
+							<span class="text-xs text-slate-500 tabular-nums">{results.length}</span>
+						</button>
+						{#each cats as c (c)}
+							<button
+								type="button"
+								aria-pressed={category === c}
+								onclick={() => (category = c)}
+								class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors {chip(
+									category === c
+								)}"
+							>
+								{CATEGORY_LABELS[c]}
+								<span class="text-xs text-slate-500 tabular-nums">{catCounts[c]}</span>
+							</button>
+						{/each}
+					</div>
+
+					<div class="flex flex-wrap items-center gap-1.5" aria-label="กรองสถานะ">
+						<button
+							type="button"
+							aria-pressed={status === 'all'}
+							onclick={() => (status = 'all')}
+							class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors {chip(
+								status === 'all'
+							)}"
+						>
+							ทุกสถานะ
+						</button>
+						{#each sevOrder as s (s)}
+							<button
+								type="button"
+								aria-pressed={status === s}
+								onclick={() => (status = s)}
+								class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors {chip(
+									status === s
+								)}"
+							>
+								<span class="h-2 w-2 rounded-full {severityBar(s)}" aria-hidden="true"></span>
+								{SEVERITY_LABEL[s]}
+								<span class="text-xs text-slate-500 tabular-nums">{summary[s]}</span>
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
+
+			{#if snapshot}
+				<p
+					class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-sm text-slate-600"
+				>
+					<span>
+						กำลังแสดง <strong class="font-semibold text-slate-900 tabular-nums"
+							>{sorted.length}</strong
+						>
+						จาก {results.length} รายการ
+					</span>
+					<span aria-hidden="true" class="text-slate-400">·</span>
+					<span>ผู้พักพิง {nf.format(occupancy)} คน</span>
+					<span aria-hidden="true" class="text-slate-400">·</span>
+					<span>สูตร {snapshot.formula_v} · SOP v{snapshot.sop_profile_version}</span>
+				</p>
+				<ResourceNeedsTable rows={sorted} />
+			{:else}
+				<div
+					class="flex flex-1 items-center justify-center p-12 text-center text-sm text-slate-500"
+				>
+					ยังไม่มีผลคำนวณสำหรับวันที่ {date} — กดปุ่ม "คำนวณใหม่" ด้านบนเพื่อสร้างสแนปช็อต
+				</div>
+			{/if}
+		</div>
 	{/if}
 </div>

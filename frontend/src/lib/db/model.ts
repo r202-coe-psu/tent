@@ -178,6 +178,23 @@ export const thaiMobilePhoneSchema = z
 	);
 
 /**
+ * Optional contact phone for a place / office (not a person's registration number): blank → `''`;
+ * otherwise normalized (`+66…` → `0…`, separators dropped) and required to be a 10-digit mobile
+ * `0XXXXXXXXX` or a 9-digit landline `0XXXXXXXX`. Output stays a string, so a doc field typed
+ * `string` keeps its shape. Use it in form schemas only — validate on save, never when parsing
+ * stored docs, which may hold older free-text numbers.
+ */
+export const THAI_CONTACT_PHONE_MESSAGE = 'เบอร์โทรต้องเป็นตัวเลข 9–10 หลัก ขึ้นต้นด้วย 0';
+const THAI_CONTACT_PHONE_RE = /^0\d{8,9}$/;
+
+export const thaiContactPhoneSchema = z
+	.string({ error: THAI_CONTACT_PHONE_MESSAGE })
+	.transform(normalizeThaiPhone)
+	.refine((value) => value === '' || THAI_CONTACT_PHONE_RE.test(value), {
+		error: THAI_CONTACT_PHONE_MESSAGE
+	});
+
+/**
  * Reusable enum for the registration channel.
  *
  * `kiosk` = Smart Card Kiosk walk-in.

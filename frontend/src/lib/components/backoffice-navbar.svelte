@@ -1,3 +1,11 @@
+<script lang="ts" module>
+	/**
+	 * `/back-office` and `/onsite` mount separate sidebar instances, so crossing between them
+	 * (e.g. the two distribution links) remounts the list. Keep its scroll across remounts.
+	 */
+	let savedNavScrollTop = 0;
+</script>
+
 <script lang="ts">
 	import { page } from '$app/state';
 	import House from '@lucide/svelte/icons/house';
@@ -18,6 +26,7 @@
 		isGroup,
 		canSeeNavNode,
 		activeNavHref,
+		navPathFor,
 		navLeafHrefs,
 		type BackofficeNavbarNode
 	} from './backoffice-navbar/static';
@@ -55,10 +64,7 @@
 
 	// Longest-match wins so a nested page (e.g. /kiosks/banners) never lights its parent (/kiosks).
 	const activeHref = $derived.by(() => {
-		let path = normalize(page.url.pathname);
-		if (path.startsWith('/back-office/households')) {
-			path = '/back-office/evacuee-management';
-		}
+		const path = navPathFor(normalize(page.url.pathname));
 		const fullPath = path + (page.url.search || '');
 		return activeNavHref(fullPath, navHrefs);
 	});
@@ -109,6 +115,13 @@
 		setCollapsed(false);
 	}
 
+	function keepNavScroll(el: HTMLElement) {
+		el.scrollTop = savedNavScrollTop;
+		const save = () => (savedNavScrollTop = el.scrollTop);
+		el.addEventListener('scroll', save, { passive: true });
+		return () => el.removeEventListener('scroll', save);
+	}
+
 	// Reactive through closure on `navContext` ($derived) — only called from template blocks
 	function canSee(node: BackofficeNavbarNode): boolean {
 		return canSeeNavNode(node, navContext);
@@ -145,7 +158,7 @@
 		<SidebarCollapseToggle {collapsed} onToggle={() => setCollapsed(!collapsed)} />
 	</div>
 
-	<div class="no-scrollbar flex-1 overflow-y-auto">
+	<div class="no-scrollbar flex-1 overflow-y-auto" {@attach keepNavScroll}>
 		<div class="sticky top-0 z-10 bg-card p-4 pb-2">
 			<a
 				href={backofficeHomePath}
