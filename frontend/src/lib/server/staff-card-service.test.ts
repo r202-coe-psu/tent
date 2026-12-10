@@ -167,6 +167,21 @@ describe('resolveStaffCard', () => {
 		expect(err).toMatchObject({ code: 'FORBIDDEN', message: 'บัญชีถูกปิดใช้งาน' });
 	});
 
+	it('answers a card of a soft-deleted account exactly like an unknown card', async () => {
+		usersDb['org.couchdb.user:somchai@x.com'] = userDoc('somchai@x.com', {
+			staff_token_hash: HASH_A,
+			roles: [],
+			active: false,
+			deleted_at: '2026-12-01T00:00:00.000Z'
+		});
+
+		const err = await rejection(
+			resolveStaffCard(distributionStaff, `TKT-STF-HASH-${HASH_A}`, 'SH001')
+		);
+
+		expect(err).toMatchObject({ code: 'NOT_FOUND', message: 'ไม่พบบัตรเจ้าหน้าที่นี้' });
+	});
+
 	it('answers a card of staff from another shelter exactly like an unknown card', async () => {
 		usersDb['org.couchdb.user:somchai@x.com'] = userDoc('somchai@x.com', {
 			staff_token_hash: HASH_A,
@@ -572,6 +587,20 @@ describe('staff card administration', () => {
 			expect(puts).toEqual([]);
 		});
 
+		it('rejects a soft-deleted user as NOT_FOUND without writing', async () => {
+			usersDb['org.couchdb.user:gone@x.com'] = staffUser('gone@x.com', {
+				roles: [],
+				active: false,
+				deleted_at: '2026-12-01T00:00:00.000Z',
+				staff_token_hash: HASH_A
+			});
+
+			const err = await rejection(rotateStaffCard(systemAdmin, 'gone@x.com'));
+
+			expect(err.code).toBe('NOT_FOUND');
+			expect(puts).toEqual([]);
+		});
+
 		it('rejects a user with a volunteer profile as CONFLICT without writing', async () => {
 			usersDb['org.couchdb.user:vol@x.com'] = staffUser('vol@x.com', {
 				volunteer_id: 'volunteer:01HZXVOL011',
@@ -735,6 +764,19 @@ describe('staff card administration', () => {
 
 		it('rejects a target user that does not exist as NOT_FOUND', async () => {
 			const err = await rejection(getStaffCardForAdmin(systemAdmin, 'ghost@x.com'));
+
+			expect(err.code).toBe('NOT_FOUND');
+		});
+
+		it('rejects a soft-deleted user as NOT_FOUND', async () => {
+			usersDb['org.couchdb.user:gone@x.com'] = staffUser('gone@x.com', {
+				roles: [],
+				active: false,
+				deleted_at: '2026-12-01T00:00:00.000Z',
+				staff_token_hash: HASH_A
+			});
+
+			const err = await rejection(getStaffCardForAdmin(systemAdmin, 'gone@x.com'));
 
 			expect(err.code).toBe('NOT_FOUND');
 		});
