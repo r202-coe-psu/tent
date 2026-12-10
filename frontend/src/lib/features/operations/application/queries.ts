@@ -1,4 +1,5 @@
 import {
+	createInfiniteQuery,
 	createMutation,
 	createQuery,
 	keepPreviousData,
@@ -33,7 +34,13 @@ import { catalogKeys } from '$lib/features/catalog';
 import type { MergeItemsInput } from '../domain/item-merge';
 import type { DonationBatchLine } from '../domain/donation-batch';
 import type { CycleCountSubmission } from '../domain/cycle-count';
-import { countPendingTransfers } from '../domain/transfer-pending';
+import {
+	countPendingTransfers,
+	isTransferPending,
+	nextTransferSkip,
+	PENDING_TRANSFER_STATUSES,
+	TRANSFER_PAGE_SIZE
+} from '../domain/transfer-pending';
 import { buildDonationLotRows } from '../domain/donation-lots';
 import { labelledLedgerRefIds, ledgerRefLabels } from '../domain/ledger-ref';
 import { digestRefIds, resolveLedgerRefLabels, type LedgerRefLabels } from './ledger-ref-labels';
@@ -67,6 +74,8 @@ export const operationsKeys = {
 		[...operationsKeys.all, 'incomingStock', scope] as const,
 	transfers: () => [...operationsKeys.all, 'transfers', getShelterCode()] as const,
 	transfersFiltered: (filter: TransferFilter) => [...operationsKeys.transfers(), filter] as const,
+	transferHistory: () => [...operationsKeys.transfers(), 'history'] as const,
+	transfersPending: () => [...operationsKeys.transfers(), 'pending'] as const,
 	transfer: (id: string) => [...operationsKeys.transfers(), id] as const,
 	transferDestinations: () =>
 		[...operationsKeys.all, 'transferDestinations', getShelterCode()] as const
@@ -482,14 +491,58 @@ export const useTransfers = (filter?: TransferFilter) =>
 	}));
 
 /**
- * Number of transfers waiting on THIS shelter (tab badge). Shares `useTransfers`'
- * cache entry (same key, unfiltered), so it adds no request beside `TransferList`.
+ * Transfer history, newest first, one `TRANSFER_PAGE_SIZE` page at a time (#949) —
+ * `fetchNextPage` backs the "โหลดเพิ่ม" button.
+ */
+export const useTransferHistory = () =>
+	createInfiniteQuery(() => ({
+		queryKey: operationsKeys.transferHistory(),
+		queryFn: ({ pageParam }) =>
+			operationsRepository().listTransfers({ limit: TRANSFER_PAGE_SIZE, skip: pageParam }),
+		initialPageParam: 0,
+		getNextPageParam: (lastPage: StockTransfer[], allPages: StockTransfer[][]) =>
+			nextTransferSkip(lastPage, allPages),
+		retry: retryUnlessForbidden
+	}));
+
+/** Max per status the BFF allows; pending transfers are a working set, far below this. */
+const PENDING_TRANSFER_LIMIT = 1000;
+
+/** Every transfer waiting on THIS shelter, however old — not capped by history paging (#949). */
+export async function listPendingTransfers(
+	listTransfers: (filter: TransferFilter) => Promise<StockTransfer[]>,
+	ownShelter: string
+): Promise<StockTransfer[]> {
+	const lists = await Promise.all(
+		PENDING_TRANSFER_STATUSES.map((status) =>
+			listTransfers({ status, limit: PENDING_TRANSFER_LIMIT })
+		)
+	);
+	return lists.flat().filter((t) => isTransferPending(t, ownShelter));
+}
+
+const fetchPendingTransfers = () => {
+	const repo = operationsRepository();
+	return listPendingTransfers((f) => repo.listTransfers(f), getShelterCode());
+};
+
+export const usePendingTransfers = (enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		enabled: enabled(),
+		queryKey: operationsKeys.transfersPending(),
+		queryFn: fetchPendingTransfers,
+		retry: retryUnlessForbidden
+	}));
+
+/**
+ * Number of transfers waiting on THIS shelter (tab badge). Shares `usePendingTransfers`'
+ * cache entry, so it adds no request beside `TransferList`.
  */
 export const usePendingTransferCount = (enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		enabled: enabled(),
-		queryKey: operationsKeys.transfers(),
-		queryFn: () => operationsRepository().listTransfers(),
+		queryKey: operationsKeys.transfersPending(),
+		queryFn: fetchPendingTransfers,
 		retry: retryUnlessForbidden,
 		select: (transfers: StockTransfer[]) => countPendingTransfers(transfers, getShelterCode())
 	}));

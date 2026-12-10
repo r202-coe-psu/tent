@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { countPendingTransfers, isTransferPending } from './transfer-pending';
+import {
+	countPendingTransfers,
+	isTransferPending,
+	nextTransferSkip,
+	TRANSFER_PAGE_SIZE
+} from './transfer-pending';
 import type { TransferStatus } from './operations';
 
 const t = (from: string, to: string, status: TransferStatus) => ({
@@ -45,5 +50,21 @@ describe('countPendingTransfers', () => {
 
 	it('is 0 for none', () => {
 		expect(countPendingTransfers([], 'A')).toBe(0);
+	});
+});
+
+describe('nextTransferSkip (#949)', () => {
+	it('skips past every loaded row while pages come back full', () => {
+		const page = Array.from({ length: 3 }, (_, i) => i);
+		expect(nextTransferSkip(page, [page, page], 3)).toBe(6);
+	});
+
+	it('stops after a short page', () => {
+		expect(nextTransferSkip([1], [[1, 2, 3], [1]], 3)).toBeUndefined();
+	});
+
+	it('defaults to the 50-row page', () => {
+		const full = Array.from({ length: TRANSFER_PAGE_SIZE }, (_, i) => i);
+		expect(nextTransferSkip(full, [full])).toBe(50);
 	});
 });

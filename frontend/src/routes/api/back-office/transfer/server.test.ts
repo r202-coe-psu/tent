@@ -219,8 +219,40 @@ describe('BFF Transfer List and Create Endpoints', () => {
 
 			const data = await res.json();
 			expect(data).toEqual(mockTransfers);
-			expect(mockList).toHaveBeenCalledWith({ status: 'requested' });
+			expect(mockList).toHaveBeenCalledWith({ status: 'requested', limit: 50, skip: 0 });
 		});
+
+		it('passes limit and skip through to the repository (#949)', async () => {
+			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+				name: 'ws_user',
+				roles: ['warehouse_staff', 'shelter:SH001'],
+				isSA: false,
+				shelterCode: 'SH001'
+			});
+			mockList.mockResolvedValue([]);
+
+			const res = await GET(createMockEvent({ limit: '50', skip: '100' }));
+
+			expect(res.status).toBe(200);
+			expect(mockList).toHaveBeenCalledWith({ status: undefined, limit: 50, skip: 100 });
+		});
+
+		it.each([['abc'], ['0'], ['1001'], ['-1']])(
+			'rejects invalid limit %s with 400 (#949)',
+			async (limit) => {
+				vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+					name: 'ws_user',
+					roles: ['warehouse_staff', 'shelter:SH001'],
+					isSA: false,
+					shelterCode: 'SH001'
+				});
+
+				const res = await GET(createMockEvent({ limit }));
+
+				expect(res.status).toBe(400);
+				expect(mockList).not.toHaveBeenCalled();
+			}
+		);
 
 		it('passes repeated id params through as an ids filter (#811)', async () => {
 			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
