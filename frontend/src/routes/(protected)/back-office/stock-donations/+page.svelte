@@ -292,15 +292,18 @@
 </script>
 
 <svelte:head>
-	<title>กระดานรับบริจาค · SmartShelter</title>
+	<title>งานรับบริจาค · SmartShelter</title>
 </svelte:head>
 
-<div class="flex w-full flex-1 flex-col gap-4 p-4 md:gap-6 md:p-6">
-	<!-- Title with Accent Line — same header treatment as /back-office/supply, so the
-	     two halves of the stock domain read as one screen family. -->
-	<div class="flex items-center gap-3 border-l-4 border-primary pl-3">
-		<h2 class="text-xl font-bold text-foreground">คลังทรัพยากร (Stock &amp; Donations)</h2>
-	</div>
+<div class="flex w-full flex-1 flex-col gap-4 bg-[#F8FAFC] p-3.5 sm:gap-6 sm:p-6">
+	<!-- Same header as /back-office/supply, so the two halves of the stock domain read
+	     as one screen family. -->
+	<header class="space-y-1">
+		<h1 class="text-2xl font-bold tracking-tight text-[#0A2647] sm:text-3xl">งานรับบริจาค</h1>
+		<p class="text-base text-slate-600 sm:text-lg">
+			ตรวจรับของบริจาค ประกาศความต้องการ และจัดช่วงเวลารับของ
+		</p>
+	</header>
 
 	<Tabs.Root value={activeSubTab} onValueChange={switchTab} class="gap-4 md:gap-6">
 		<!-- Segmented pills, matching /back-office/supply so the two halves of the stock
@@ -311,7 +314,7 @@
 		     behind a scrollbar the donor-desk staff can't see. -->
 		<div class="flex w-full scrollbar-none overflow-x-auto pb-1 sm:pb-0">
 			<Tabs.List
-				class="grid h-auto w-full grid-cols-3 rounded-xl border border-border/40 bg-muted/60 p-1 shadow-sm sm:inline-flex sm:w-auto sm:min-w-max sm:justify-start"
+				class="grid h-auto w-full grid-cols-3 rounded-xl border border-slate-300 bg-muted/60 p-1 shadow-sm sm:inline-flex sm:w-auto sm:min-w-max sm:justify-start"
 			>
 				<Tabs.Trigger
 					value="list"
@@ -407,7 +410,7 @@
 							class="min-h-11 gap-2 rounded-xl text-sm font-bold"
 						>
 							<User class="h-4 w-4" />
-							ลงทะเบียน Walk-in
+							รับบริจาคหน้าเคาน์เตอร์
 						</Button>
 					{/snippet}
 				</PendingReviewBoard>
