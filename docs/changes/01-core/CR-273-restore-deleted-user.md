@@ -1,16 +1,17 @@
 ---
-id: draft
+id: CR-273
 title: กู้คืนบัญชีผู้ใช้ที่ถูกลบ (soft delete) โดย SA / ผู้จัดการศูนย์ — แก้ CR-171 FR-6
-status: proposed
+status: approved
 date: 2026-12-09
 updated: 2026-12-11
 requested_by: "@mhapong (#1681 — พบบน production)"
-decided_by: <รอ @fishcanwalk>
+decided_by: kong
+decision_date: 2026-12-11
 layer: stable
 amends: CR-171 FR-6 (ชื่อที่ถูกลบถูกจองถาวร → จองไว้กับบัญชีเดิม กู้คืนได้โดย SA หรือผู้จัดการศูนย์ที่บัญชีเคยอยู่)
 affects:
   - docs/data/schema.md §6 (`_users` — กฎการลบ/กู้คืน; field ใหม่ `deleted_reason`, `deletion_history` (opt, additive); ไม่ bump `schema_v` เพราะ `_users` ไม่มี envelope)
-  - docs/changes/01-core/CR-171-users-edge-shelters-soft-delete.md (FR-6 — note amendment เมื่อ approve)
+  - docs/changes/01-core/CR-171-users-edge-shelters-soft-delete.md (FR-6 — note amendment)
   - docs/changes/01-core/CR-259-audit-log.md (event ใหม่ `user.restored`)
   - frontend/src/lib/server/user-service.ts (`restoreUser`, `readDeletedUser`, ข้อความ `DeletedNameConflictError`, `deleteUser` รับ `reason`)
   - frontend/src/routes/api/v1/users/+server.ts (`DELETE` บังคับ `reason`)
@@ -179,3 +180,4 @@ related:
 - 2026-12-09 — @mhapong แก้ OD-4: ประวัติการปิดบัญชีให้ทั้ง SA และผู้จัดการศูนย์ (เฉพาะบัญชีในศูนย์ตน) เห็น · FR-8 คืน `deletion_history` · FR-23 เพิ่ม section ใน `/back-office/users/[name]`
 - 2026-12-11 — kong ตัดสินตอน review PR #1682: เก็บ `deletion_history` บน doc `_users` ต่อไป และกันเจ้าของบัญชีที่ระดับแอป (ไม่ส่งใน `/auth/me`, `listUsers`, สถานะบัญชีอาสาของผู้ประสานงาน) ไม่ย้ายไป DB แยก (FR-24)
 - 2026-12-11 — แก้ตามรีวิว PR #1682 (ไม่ใช่การตัดสินใหม่): FR-1 รับ `options` ตัวตรวจอาสา · FR-3 ใช้ `assertCanGrant` ผู้จัดการให้ `shelter_manager` ไม่ได้ · FR-7 ย้อนกลับด้วยการคืนเอกสารก่อนกู้คืนทั้งก้อน · FR-12 `roles` ว่างหรือผิดรูป → 400 · เพิ่ม Acceptance 5 ข้อและขอบความยาวเหตุผล · จัดลำดับ FR ใหม่ (1–13, 14–16, 17–24)
+- 2026-12-11 — kong อนุมัติ CR นี้ (PR #1682) · รันเลข CR-273 จาก `draft-restore-deleted-user` · หมวด 01-core (แก้ CR-171) · note amendment ใน CR-171 FR-6 · schema.md §6 ชี้มา CR-273

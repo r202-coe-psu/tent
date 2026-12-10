@@ -3173,8 +3173,8 @@ CouchDB `_users` DB ไม่ใช่ operational doc ธรรมดา — �
 | `edge_shelters` | [str] | opt | CR-171 — รหัสศูนย์ (`SH001`) ทุกศูนย์ที่ user **เคย** มี `shelter:{code}` · **append-only** (ห้ามลบค่าออก แม้ถอด role หรือลบ user) · ใช้เป็น selector ของ filtered `_users` replica ไป edge เท่านั้น — **ไม่ให้สิทธิ์ใด ๆ** (สิทธิ์ดูจาก `roles`) · doc ที่เขียนผ่าน `user-service` ต้องมีเสมอ |
 | `deleted_at` | ts\|null | opt | CR-171 — เวลาที่ soft delete · `null`/ไม่มี = บัญชีปกติ |
 | `deleted_by` | str\|null | opt | CR-171 — `_users` name ของผู้ลบ |
-| `deleted_reason` | str\|null | opt | draft CR restore-deleted-user (#1681) — เหตุผลที่ลบ (trim 5–500 ตัวอักษร, บังคับตอนลบ) · `null` เมื่อไม่ได้ถูกลบ |
-| `deletion_history` | [object] | opt | draft CR restore-deleted-user (#1681) — **append-only** ต่อท้ายทุกครั้งที่กู้คืน: `{ deleted_at, deleted_by, deleted_reason, restored_at, restored_by }` · ไม่มี = `[]` · guard v4 ห้าม non-admin แก้ · **ห้ามอยู่ใน response ของ `/api/v1/auth/me`, `listUsers` (`toSummary`) และ API ผู้ใช้ทั่วไป** (เจ้าของบัญชีไม่เห็น — กันที่ระดับแอป) |
+| `deleted_reason` | str\|null | opt | CR-273 (#1681) — เหตุผลที่ลบ (trim 5–500 ตัวอักษร, บังคับตอนลบ) · `null` เมื่อไม่ได้ถูกลบ |
+| `deletion_history` | [object] | opt | CR-273 (#1681) — **append-only** ต่อท้ายทุกครั้งที่กู้คืน: `{ deleted_at, deleted_by, deleted_reason, restored_at, restored_by }` · ไม่มี = `[]` · guard v4 ห้าม non-admin แก้ · **ห้ามอยู่ใน response ของ `/api/v1/auth/me`, `listUsers` (`toSummary`) และ API ผู้ใช้ทั่วไป** (เจ้าของบัญชีไม่เห็น — กันที่ระดับแอป) |
 | `consent` | object\|null | opt | ข้อมูลการยินยอม PDPA และสัญญาไม่เปิดเผยข้อมูลผู้ประสบภัย (`{ agreed: bool, agreed_at: ISO, version: str }`) บังคับสำหรับทุกบัญชีผู้ใช้บุคคล (`staff`, `volunteer`, `system_admin`) ก่อนเข้าสู่ระบบ ยกเว้น technical account `_admin` (#1246) |
 
 **`mfa` (CR-124 Google MFA & CR-ThaID Staff ThaID Digital ID BORA):**
@@ -3212,9 +3212,9 @@ idempotent โดย `pnpm seed` และ `pnpm redeploy:access` (แบบเ�
 
 - ห้าม `DELETE` doc ใน `_users` (tombstone ไม่ผ่าน selector ของ edge → edge ไม่รู้ว่าถูกลบ)
 - ลบ = PUT doc เดิมด้วย `roles: []`, `shelter_id: null`, `active: false`, `password` สุ่มใหม่, `deleted_at`, `deleted_by`, `deleted_reason` — field อื่นรวม PII และ `edge_shelters` คงเดิม
-- `edge_shelters`, `deleted_at`, `deleted_by` ถูก guard ใน `_users/_design/tent_guard` (v4 เพิ่ม `deleted_reason`, `deletion_history` — draft CR restore-deleted-user) — non-admin แก้ไม่ได้ และ non-admin `DELETE` doc user ไม่ได้ (CR-171 FR-12)
+- `edge_shelters`, `deleted_at`, `deleted_by` ถูก guard ใน `_users/_design/tent_guard` (v4 เพิ่ม `deleted_reason`, `deletion_history` — CR-273) — non-admin แก้ไม่ได้ และ non-admin `DELETE` doc user ไม่ได้ (CR-171 FR-12)
 - doc ที่ `deleted_at` ไม่ว่างไม่ใช่ user สำหรับ management API / login ด้วยเบอร์ / OAuth login · ชื่อของบัญชีที่ถูกลบถูกจองไว้กับบัญชีเดิม — สร้างชื่อเดิมซ้ำได้ `CONFLICT` (ห้ามเขียนทับ doc เดิม)
-- **กู้คืน** (draft CR restore-deleted-user, #1681): SA (ทุกบัญชี) หรือผู้จัดการศูนย์ (เฉพาะบัญชีที่ `edge_shelters` มีศูนย์ตน, role เฉพาะศูนย์ตนและเป็น capability เจ้าหน้าที่เท่านั้น ห้าม `shelter_manager`) ผ่าน `POST /api/v1/users/restore` — PUT doc เดิมครั้งเดียว: ต่อท้าย `deletion_history` ด้วยรอบที่ถูกลบ (ปิดเมื่อ / โดย / เหตุผล / กู้คืนเมื่อ / โดย) แล้ว `deleted_at`/`deleted_by`/`deleted_reason` → `null`, `active: true`, `roles` ใหม่ (ห้ามว่าง), รหัสผ่านใหม่ + `must_change_password: true`, `security_question: null`, `mfa: null`, staff ได้ `staff_token_hash` ใหม่ · ปฏิเสธถ้า `phone` หรือ `volunteer_id` ถูกบัญชีที่ใช้งานอยู่ใช้แล้ว · audit `user.restored`
+- **กู้คืน** (CR-273, #1681): SA (ทุกบัญชี) หรือผู้จัดการศูนย์ (เฉพาะบัญชีที่ `edge_shelters` มีศูนย์ตน, role เฉพาะศูนย์ตนและเป็น capability เจ้าหน้าที่เท่านั้น ห้าม `shelter_manager`) ผ่าน `POST /api/v1/users/restore` — PUT doc เดิมครั้งเดียว: ต่อท้าย `deletion_history` ด้วยรอบที่ถูกลบ (ปิดเมื่อ / โดย / เหตุผล / กู้คืนเมื่อ / โดย) แล้ว `deleted_at`/`deleted_by`/`deleted_reason` → `null`, `active: true`, `roles` ใหม่ (ห้ามว่าง), รหัสผ่านใหม่ + `must_change_password: true`, `security_question: null`, `mfa: null`, staff ได้ `staff_token_hash` ใหม่ · ปฏิเสธถ้า `phone` หรือ `volunteer_id` ถูกบัญชีที่ใช้งานอยู่ใช้แล้ว · audit `user.restored`
 
 ---
 
