@@ -793,7 +793,59 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		expect(body.common_areas.sub_storage[0].name).toBe('โรงยิม 2');
 	});
 
-	test('closing is refused when points edited here changed in the doc since load (#1224)', async ({
+	async function routeSaveAndClose(page: Page, code: string, onClose: () => void) {
+		const patches: unknown[] = [];
+		const closes: unknown[] = [];
+		await page.route(`**/api/back-office/shelter/${code}`, async (route) => {
+			if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON());
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({ ok: true, code, rev: '9-e2e' })
+			});
+		});
+		await page.route(`**/api/back-office/shelter/${code}/close`, async (route) => {
+			const started = route.request().method() === 'POST';
+			if (started) closes.push(route.request().postDataJSON());
+			await route.fulfill({
+				status: started ? 202 : 200,
+				contentType: 'application/json',
+				body: JSON.stringify(started ? { job_id: 'JOB-E2E' } : { total: 0, by_status: {} })
+			});
+		});
+		// CR-243: the close runs as a job; it is done (and the doc rewritten) on the first poll.
+		await page.route(`**/api/back-office/shelter/${code}/close/jobs/*`, async (route) => {
+			onClose();
+			await route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify({
+					job_id: 'JOB-E2E',
+					shelter_code: code,
+					mode: 'close',
+					status: 'completed',
+					phase: 'done',
+					sweep_round: 0,
+					counters: { checked_out: 0, cancelled: 0, households_repaired: 0, failed: 0 },
+					preview: { by_status: {}, total: 0 },
+					failures: [],
+					closed: true,
+					created_at: '2026-12-10T00:00:00.000Z',
+					updated_at: '2026-12-10T00:00:00.000Z'
+				})
+			});
+		});
+		return { patches, closes };
+	}
+
+	async function chooseClosedAndSave(page: Page) {
+		await sectionNav(page, BASIC_INFO_HEADING).click();
+		await page.getByRole('button', { name: 'สถานะการปฏิบัติการ (Operating Status)' }).click();
+		await page.getByRole('option', { name: 'ปิดศูนย์ (Closed)' }).click();
+		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+	}
+
+	test('closing is refused before the dialog when points edited here changed since load (#1235)', async ({
 		page
 	}) => {
 		const CODE = 'SH918';
@@ -801,28 +853,8 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		const added = { id: 'sp-2', name: 'โกดังคลัง', types: ['general'], area_m2: null };
 		let served: Served = { rev: E2E_REV, name: NAME, points: [gym] };
 		const refresh = await serveWithFeed(page, CODE, () => served);
-		const patches: unknown[] = [];
-		await page.route(`**/api/back-office/shelter/${CODE}`, async (route) => {
-			if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON());
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify({ ok: true, code: CODE, rev: '9-e2e' })
-			});
-		});
-		await page.route(`**/api/back-office/shelter/${CODE}/close`, async (route) => {
-			const closed = route.request().method() === 'POST';
-			// The close route rewrites the doc (new `_rev`, closed) but not the points.
-			if (closed) served = { ...served, rev: '7-e2e', status: 'closed' };
-			await route.fulfill({
-				status: 200,
-				contentType: 'application/json',
-				body: JSON.stringify(
-					closed
-						? { closed: true, checked_out: 0, cancelled: 0, failed: [] }
-						: { total: 0, by_status: {} }
-				)
-			});
+		const { patches, closes } = await routeSaveAndClose(page, CODE, () => {
+			served = { ...served, rev: '7-e2e', status: 'closed' };
 		});
 		await openStorage(page, CODE);
 		const pointNames = page.locator('input[name^="common_areas.sub_storage["][name$=".name"]');
@@ -832,23 +864,53 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		served = { rev: '5-e2e', name: NAME, points: [gym, added] };
 		await refresh();
 		await expect(page.getByText('มีข้อมูลใหม่')).toBeVisible();
-		await expect(pointNames).toHaveCount(1);
 
-		await sectionNav(page, BASIC_INFO_HEADING).click();
-		await page.getByRole('button', { name: 'สถานะการปฏิบัติการ (Operating Status)' }).click();
-		await page.getByRole('option', { name: 'ปิดศูนย์ (Closed)' }).click();
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await chooseClosedAndSave(page);
+
+		await expect(
+			page.getByText(
+				'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กรุณาตรวจสอบข้อมูลล่าสุดแล้วบันทึกอีกครั้ง'
+			)
+		).toBeVisible();
+		await expect(page.getByLabel('พิมพ์ข้อความต่อไปนี้เพื่อยืนยัน')).toHaveCount(0);
+		// The shelter stays open and the typed edit stays, with the newer-doc notice.
+		expect(closes).toHaveLength(0);
+		expect(patches).toHaveLength(0);
+		await expect(pointNames).toHaveCount(1);
+		await expect(pointNames.nth(0)).toHaveValue('โรงยิม (แก้ไข)');
+		await expect(page.getByText('มีข้อมูลใหม่')).toBeVisible();
+	});
+
+	test('points changed while the close dialog is open: closed, but nothing saved over them (#1235)', async ({
+		page
+	}) => {
+		const CODE = 'SH921';
+		const NAME = 'ศูนย์พักพิงจุดเก็บของ';
+		const added = { id: 'sp-2', name: 'โกดังคลัง', types: ['general'], area_m2: null };
+		let served: Served = { rev: E2E_REV, name: NAME, points: [gym] };
+		await serveWithFeed(page, CODE, () => served);
+		const { patches, closes } = await routeSaveAndClose(page, CODE, () => {
+			// The close route rewrites the doc (new `_rev`, closed) but not the points.
+			served = { ...served, rev: '7-e2e', status: 'closed' };
+		});
+		await openStorage(page, CODE);
+		const pointNames = page.locator('input[name^="common_areas.sub_storage["][name$=".name"]');
+		await page.getByLabel('ชื่อจุดเก็บของ').fill('โรงยิม (แก้ไข)');
+
+		await chooseClosedAndSave(page);
 		const confirmInput = page.getByLabel('พิมพ์ข้อความต่อไปนี้เพื่อยืนยัน');
 		await expect(confirmInput).toBeVisible();
-		// The form must not have been reseeded from the newer doc on the way to the modal.
 		await expect(pointNames.nth(0)).toHaveValue('โรงยิม (แก้ไข)');
+
+		// The warehouse adds a point while the dialog is open (no feed refresh reaches the form).
+		served = { rev: '5-e2e', name: NAME, points: [gym, added] };
 		await confirmInput.fill(`${CODE} ${NAME}`);
 		await page.getByRole('button', { name: 'เช็คเอาต์ทั้งหมดและปิดศูนย์' }).click();
 
 		await expect(
 			page.getByText('ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง')
 		).toBeVisible();
-		// Nothing was written over the new point, and the form now shows the latest doc.
+		expect(closes).toHaveLength(1);
 		expect(patches).toHaveLength(0);
 		await expect(pointNames).toHaveCount(2);
 		await expect(pointNames.nth(0)).toHaveValue('โรงยิม');

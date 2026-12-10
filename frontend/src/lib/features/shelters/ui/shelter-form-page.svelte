@@ -221,6 +221,20 @@
 
 	const SHELTER_CONFLICT_MESSAGE =
 		'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง';
+	const SHELTER_CLOSE_CONFLICT_MESSAGE =
+		'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น ยังไม่ได้ปิดศูนย์ กรุณาตรวจสอบข้อมูลล่าสุดแล้วบันทึกอีกครั้ง';
+
+	/** True when this form edits points that someone else changed in `fresh` since it loaded. */
+	function subStorageConflicts(data: ShelterForm, fresh: ShelterDoc | undefined): boolean {
+		return (
+			editsSubStorage(data) &&
+			!!fresh &&
+			!sameSubStorage(
+				fresh.common_areas?.sub_storage,
+				data._loaded_sub_storage as SubStorageItem[] | undefined
+			)
+		);
+	}
 
 	/**
 	 * Replace the form with `doc`. `untaint-all` makes the doc the clean baseline, so `isTainted`
@@ -274,14 +288,7 @@
 		// form must not land over points someone else changed meanwhile: `data` carries the points
 		// it was loaded with, so compare those with the fresh doc.
 		const fresh = await shelterQuery.refetch();
-		if (
-			editsSubStorage(data) &&
-			fresh.data &&
-			!sameSubStorage(
-				fresh.data.common_areas?.sub_storage,
-				data._loaded_sub_storage as SubStorageItem[] | undefined
-			)
-		) {
+		if (subStorageConflicts(data, fresh.data)) {
 			toast.error(SHELTER_CONFLICT_MESSAGE);
 			reloadFromLatest();
 			return;
@@ -339,12 +346,19 @@
 			const data = validated.data;
 
 			if (isEdit && needsShelterCloseModal(storedStatus, data.operation_status)) {
-				pendingCloseData = data;
-				closeDialogOpen = true;
 				// Nothing is saved yet: a result superforms applies would untaint the form, and the
 				// seed effect would then replace the user's edits with a newer doc before the modal
 				// even opens. Cancelled, the form keeps its data and its taint for the whole flow.
 				cancel();
+				// #1235: refuse before closing when points edited here changed since load; the edits
+				// and the newer-doc notice stay. `handleCloseFinish` still checks after the close.
+				const fresh = await shelterQuery.refetch();
+				if (subStorageConflicts(data, fresh.data)) {
+					toast.error(SHELTER_CLOSE_CONFLICT_MESSAGE);
+					return;
+				}
+				pendingCloseData = data;
+				closeDialogOpen = true;
 				return;
 			}
 
