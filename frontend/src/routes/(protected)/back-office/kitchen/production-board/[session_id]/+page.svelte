@@ -842,7 +842,8 @@
 					external: {
 						volunteers: Number(extVolunteers || 0),
 						outside_evacuees: Number(extOutside || 0)
-					}
+					},
+					notes: serviceNotes.trim() || undefined
 				},
 				ctx: {
 					shelterCode: getShelterCode(),

@@ -117,6 +117,7 @@ Endpoint ของ device เลือกตาม precedence และมี **
 | ค้นหา/QR (FR-10,13)        | Mango query ที่ active endpoint (ชื่อ หรือ evacuee ULID จาก QR — Person QR = `evacuee:{ULID}` หรือ `evacuee:{ULID}@{hash6}` ตรวจกับ log `evacuee_qr:{ULID}` ตาม CR-233; ดู §2.1.4) |
 | dashboard (FR-14)          | query views `occupancy`, `stock_balance`, ... ที่ active endpoint                                                |
 | dashboard รายโซน (CR-226)  | BFF `GET /api/back-office/shelter/{code}/dashboard/zones` → view `occupancy_by_zone?group=true`; คืน `{zone, status, count}[]` ไม่มี PII |
+| dashboard คิวรายจุด (CR-192 FR-STL-23) | BFF `GET /api/back-office/shelter/{code}/dashboard/station-queues` (scope ศูนย์หรือ SA) → นับจาก `evacuee:*` (+ `screening:*` เมื่อเปิด `enable_medical_screening`) ฝั่ง server; คืน `{shelter_code, station1: {preRegistered, kioskRegistered}, station2: number \| null, station3}` นับอย่างเดียว ไม่มี PII; 401/403 ตาม §2 |
 | stock/donation/kitchen/ฯลฯ | put doc ตาม type ใน data-model.md §3.2                                                                           |
 
 ## 2. Service plane `/api/v1` — conventions
