@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Info from '@lucide/svelte/icons/info';
@@ -233,6 +234,12 @@
 		zone = ALL_ZONES;
 		pickedPage = 1;
 	}
+	let rosterHeading = $state<HTMLElement>();
+	function jumpToRoster() {
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		rosterHeading?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+		rosterHeading?.focus({ preventScroll: true });
+	}
 	function exportCsv() {
 		downloadCsv(
 			coverageCsvFilename(shelterCode ?? 'shelter', logRange.from, logRange.to),
@@ -257,6 +264,12 @@
 			<p class="text-sm text-slate-500">
 				นับจากบันทึกการแจกทุกช่องทาง (สแกน QR, ค้นชื่อ, บุคคลภายนอก)
 			</p>
+			{#if range && !isLoading && !isError}
+				<Button size="sm" class="mt-1 h-11 sm:h-9" onclick={jumpToRoster}>
+					<ArrowDown aria-hidden="true" />
+					ดูรายชื่อผู้พักพิง
+				</Button>
+			{/if}
 		</div>
 		<MealCoverageRangePicker
 			bind:preset={
@@ -376,7 +389,11 @@
 		<MealCoverageOtherRecipientsCard meals={otherRecipients} />
 
 		<div class="space-y-1 pt-2">
-			<h4 class="text-base font-bold text-slate-900 sm:text-lg">
+			<h4
+				bind:this={rosterHeading}
+				tabindex="-1"
+				class="scroll-mt-6 text-base font-bold text-slate-900 focus:outline-none sm:text-lg"
+			>
 				รายชื่อผู้พักพิงและบันทึกรับอาหาร
 			</h4>
 			<p class="text-sm break-words text-slate-500">
