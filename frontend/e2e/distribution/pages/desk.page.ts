@@ -17,10 +17,10 @@ export type DeskTab = 'receive' | 'food' | 'supplies' | 'returns' | 'reconciliat
 export type DeskMode = 'food' | 'supplies';
 
 const TAB_NAME: Record<DeskTab, RegExp> = {
-	receive: /^\d\. รับของถึงจุดแจก/,
+	receive: /^\d\. ตรวจรับพัสดุ/,
 	food: /^\d\. แจกอาหารปรุงสุก/,
-	supplies: /^\d\. จ่ายพัสดุ/,
-	returns: /^\d\. รับคืนสิ่งของ/,
+	supplies: /^\d\. แจกจ่าย & ให้ยืมพัสดุ/,
+	returns: /^\d\. รับคืนสิ่งของที่ยืม/,
 	reconciliation: /^\d\. ปิดรอบ/
 };
 
@@ -32,7 +32,7 @@ const TAB_MODE: Partial<Record<DeskTab, DeskMode>> = {
 
 const MODE_NAME: Record<DeskMode, RegExp> = {
 	food: /^อาหาร/,
-	supplies: /^สิ่งของ/
+	supplies: /^พัสดุ/
 };
 
 /** Trigger id of each tab's searchable ticket picker (TicketPicker). */
@@ -44,6 +44,13 @@ const TICKET_PICKER_ID: Partial<Record<DeskTab, string>> = {
 
 export function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** The selected-recipient card shows the name, not the id (the id was dropped from the UI). */
+export function recipientNamePattern(
+	recipient: Pick<SeededRecipient, 'firstName' | 'lastName'>
+): RegExp {
+	return new RegExp(`${escapeRegExp(recipient.firstName)}.*${escapeRegExp(recipient.lastName)}`);
 }
 
 export class DeskPage {
@@ -171,7 +178,7 @@ export class DeskPage {
 
 	selectedRecipientCard(recipient: SeededRecipient): Locator {
 		return this.page
-			.getByText(recipient.recipientId, { exact: true })
+			.getByText(recipientNamePattern(recipient))
 			.locator('xpath=ancestor::div[contains(@class, "rounded-lg")][1]');
 	}
 

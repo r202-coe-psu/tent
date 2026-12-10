@@ -17,7 +17,7 @@
 	const config = $derived.by(() => {
 		if (status === 'draft') {
 			return {
-				label: 'แบบร่าง (Draft)',
+				label: 'แบบร่าง',
 				icon: Clock,
 				classes: 'bg-slate-100 text-slate-700 border-slate-300'
 			};
@@ -26,19 +26,19 @@
 		switch (verdict) {
 			case 'ready':
 				return {
-					label: 'พร้อมเปิดใช้งาน (Ready)',
+					label: 'พร้อมเปิดใช้งาน',
 					icon: CheckCircle2,
 					classes: 'bg-emerald-50 text-emerald-800 border-emerald-300'
 				};
 			case 'conditional_pass':
 				return {
-					label: 'พร้อมแบบมีเงื่อนไข (Conditional)',
+					label: 'พร้อมแบบมีเงื่อนไข',
 					icon: AlertTriangle,
 					classes: 'bg-amber-50 text-amber-800 border-amber-300'
 				};
 			case 'not_ready':
 				return {
-					label: 'ยังไม่พร้อมเปิดใช้งาน (Not Ready)',
+					label: 'ยังไม่พร้อมเปิดใช้งาน',
 					icon: XCircle,
 					classes: 'bg-rose-50 text-rose-800 border-rose-300'
 				};
@@ -50,7 +50,7 @@
 				};
 			default:
 				return {
-					label: 'ยังไม่ได้ประเมิน (Unassessed)',
+					label: 'ยังไม่ได้ประเมิน',
 					icon: HelpCircle,
 					classes: 'bg-slate-100 text-slate-600 border-slate-300'
 				};
@@ -61,10 +61,10 @@
 
 	const sizeClasses = $derived(
 		size === 'sm'
-			? 'text-xs px-2 py-0.5 gap-1'
+			? 'text-xs h-6 px-2 gap-1'
 			: size === 'lg'
-				? 'text-sm font-semibold px-3 py-1.5 gap-2'
-				: 'text-xs font-medium px-2.5 py-1 gap-1.5'
+				? 'text-sm font-semibold h-8 px-3 gap-2'
+				: 'text-xs font-medium h-7 px-2.5 gap-1.5'
 	);
 </script>
 
@@ -72,5 +72,5 @@
 	class="inline-flex items-center rounded-full border {config.classes} {sizeClasses} tabular-nums"
 >
 	<Icon class="size-3.5 shrink-0" />
-	<span>{config.label}</span>
+	<span class="-translate-y-px leading-normal">{config.label}</span>
 </span>

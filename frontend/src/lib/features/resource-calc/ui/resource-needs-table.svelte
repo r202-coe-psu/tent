@@ -22,25 +22,19 @@
 	const barPct = (dos: number) => Math.max(4, Math.min(100, (dos / 14) * 100));
 </script>
 
-<div class="overflow-x-auto rounded-2xl border border-border/80 bg-card">
+<div class="overflow-x-auto">
 	<Table.Root>
-		<Table.Header class="bg-muted/50">
+		<Table.Header class="border-b border-slate-200/80 bg-slate-50">
 			<Table.Row>
-				<Table.Head class="text-2xs font-bold tracking-wider text-foreground uppercase">
-					หมวดหมู่ / ความต้องการ
-				</Table.Head>
-				<Table.Head class="text-right text-2xs font-bold tracking-wider text-foreground uppercase">
+				<Table.Head class="text-xs font-semibold text-slate-600">หมวดหมู่ / ความต้องการ</Table.Head>
+				<Table.Head class="text-right text-xs font-semibold text-slate-600">
 					เป้าหมายใช้/วัน
 				</Table.Head>
-				<Table.Head class="text-right text-2xs font-bold tracking-wider text-foreground uppercase">
+				<Table.Head class="text-right text-xs font-semibold text-slate-600">
 					สต็อกปัจจุบัน
 				</Table.Head>
-				<Table.Head class="text-2xs font-bold tracking-wider text-foreground uppercase">
-					ความคงเหลือ
-				</Table.Head>
-				<Table.Head class="text-2xs font-bold tracking-wider text-foreground uppercase">
-					สถานะ
-				</Table.Head>
+				<Table.Head class="text-xs font-semibold text-slate-600">ความคงเหลือ</Table.Head>
+				<Table.Head class="text-xs font-semibold text-slate-600">สถานะ</Table.Head>
 			</Table.Row>
 		</Table.Header>
 		<Table.Body>
@@ -64,7 +58,7 @@
 					<!-- daily target (need) -->
 					<Table.Cell class="text-right">
 						{#if r.need != null}
-							<span class="font-mono text-sm font-semibold text-foreground tabular-nums">
+							<span class="text-sm font-semibold text-slate-900 tabular-nums">
 								{fmtQty(r.need)}
 							</span>
 							<span class="ml-1 text-xs text-muted-foreground">{unit(r.key)}</span>
@@ -76,7 +70,7 @@
 					<!-- current stock (have) -->
 					<Table.Cell class="text-right">
 						{#if r.have != null}
-							<span class="font-mono text-sm text-foreground tabular-nums">{fmtQty(r.have)}</span>
+							<span class="text-sm text-slate-900 tabular-nums">{fmtQty(r.have)}</span>
 						{:else}
 							<span class="text-xs text-muted-foreground">รอสต็อก</span>
 						{/if}
@@ -119,6 +113,6 @@
 	</Table.Root>
 
 	{#if rows.length === 0}
-		<div class="px-4 py-10 text-center text-sm text-muted-foreground">ไม่มีรายการตรงกับตัวกรอง</div>
+		<div class="px-4 py-10 text-center text-sm text-slate-500">ไม่มีรายการตรงกับตัวกรอง</div>
 	{/if}
 </div>

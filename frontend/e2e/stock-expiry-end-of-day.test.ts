@@ -74,9 +74,15 @@ function stockRow(page: Page, name: string): Locator {
 	return page.getByRole('row').filter({ has: page.getByRole('button', { name, exact: true }) });
 }
 
-/** The exact "หมดอายุ" status badge (not "ใกล้หมดอายุ", not the date caption). */
+/**
+ * The "หมดอายุแล้ว" status badge: not "ใกล้หมดอายุ", and not the expiry caption, which reads the
+ * same text inside a <p> when the lot expired less than a minute ago.
+ */
 const expiredBadge = (scope: Locator) =>
-	scope.getByText('หมดอายุ', { exact: true }).filter({ visible: true });
+	scope
+		.getByText('หมดอายุแล้ว', { exact: true })
+		.and(scope.locator('span'))
+		.filter({ visible: true });
 
 /**
  * The item combobox opens on key input, not on `fill()`, and keys sent while it re-renders on
@@ -273,12 +279,12 @@ test.describe(
 			const past = lots.filter({ hasText: dateRe(YESTERDAY) });
 
 			await expect(today).toContainText('เบิกถัดไป');
-			await expect(today).not.toContainText('หมดอายุ — ปรับยอดออก');
+			await expect(today).not.toContainText('หมดอายุ ต้องปรับยอดออก');
 			await expect(today).not.toContainText('หมดอายุแล้ว');
 			await expect(today).toContainText('10');
 
-			await expect(past).toContainText('หมดอายุ — ปรับยอดออก');
-			await expect(past).toContainText('หมดอายุแล้ว — ปรับยอดออก');
+			await expect(past).toContainText('หมดอายุ ต้องปรับยอดออก');
+			await expect(past).toContainText('หมดอายุแล้ว');
 			await expect(past).not.toContainText('เบิกถัดไป');
 			await expect(past).toContainText('8');
 		});
@@ -422,7 +428,7 @@ test.describe(
 			const today = lots.filter({ hasText: dateRe(TODAY) });
 			await expect(today).toContainText('7');
 			await expect(lots.filter({ hasText: dateRe(YESTERDAY) })).toContainText('3');
-			await expect(today).not.toContainText('หมดอายุ — ปรับยอดออก');
+			await expect(today).not.toContainText('หมดอายุ ต้องปรับยอดออก');
 		});
 
 		test('boundary: 23:59 today is still usable, 00:00:30 tomorrow is expired', async ({

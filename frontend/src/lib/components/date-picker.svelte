@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { langState } from '$lib/states/i18n.svelte';
+	import type { Snippet } from 'svelte';
 
 	let {
 		value = $bindable(''),
@@ -25,6 +26,7 @@
 		invalid = false,
 		describedby,
 		format = (iso: string) => iso,
+		footer,
 		class: className = ''
 	}: {
 		/** `YYYY-MM-DD`, or `''` when nothing is chosen. */
@@ -39,6 +41,8 @@
 		describedby?: string;
 		/** How the chosen day reads on the button; defaults to `YYYY-MM-DD`. */
 		format?: (iso: string) => string;
+		/** Extra controls under the calendar (e.g. a "no day" choice); `close` shuts the popover. */
+		footer?: Snippet<[close: () => void]>;
 		class?: string;
 	} = $props();
 
@@ -94,5 +98,8 @@
 				open = false;
 			}}
 		/>
+		{#if footer}
+			<div class="border-t p-2">{@render footer(() => (open = false))}</div>
+		{/if}
 	</Popover.Content>
 </Popover.Root>
