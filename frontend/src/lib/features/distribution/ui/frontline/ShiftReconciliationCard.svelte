@@ -257,12 +257,6 @@
 			>
 				<TicketCardHeader {ticket}>
 					{#snippet badges()}
-						<span
-							class="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-2.5 py-0.5 text-xs font-semibold text-teal-900"
-						>
-							<Lock class="size-3.5" aria-hidden="true" />
-							ปิดรอบและส่งคืน
-						</span>
 						<TicketStatusBadge status={ticket.status} />
 						{#if hasOutstandingLoans && loanSummary}
 							<span

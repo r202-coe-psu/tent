@@ -16,7 +16,6 @@ export const TICKET_PARAM_KEYS = [
 	'status',
 	'from',
 	'to',
-	'follow',
 	'sort'
 ] as const;
 
@@ -28,7 +27,6 @@ export interface TicketUrlState {
 	status: RequisitionTicketStatus[];
 	from: string;
 	to: string;
-	follow: boolean;
 	sort: TicketSortDirection;
 }
 
@@ -40,7 +38,6 @@ export const TICKET_URL_DEFAULTS: TicketUrlState = {
 	status: [],
 	from: '',
 	to: '',
-	follow: false,
 	sort: 'desc'
 };
 
@@ -80,7 +77,6 @@ export function parseTicketParams(params: URLSearchParams): TicketUrlState {
 		status: constrainStatusesToGroup(statuses, group),
 		from: parseDay(params.get('from')),
 		to: parseDay(params.get('to')),
-		follow: params.get('follow') === '1',
 		sort: params.get('sort') === 'asc' ? 'asc' : TICKET_URL_DEFAULTS.sort
 	};
 }
@@ -95,7 +91,6 @@ export function serializeTicketParams(state: TicketUrlState): URLSearchParams {
 	if (state.status.length > 0) out.set('status', state.status.join(','));
 	if (state.from) out.set('from', state.from);
 	if (state.to) out.set('to', state.to);
-	if (state.follow) out.set('follow', '1');
 	if (state.sort !== TICKET_URL_DEFAULTS.sort) out.set('sort', state.sort);
 	return out;
 }

@@ -6,6 +6,7 @@ import {
 	STAFF_LIVE_QUERY_STARTERS,
 	startStaffCouchSync
 } from './staff-couch-sync';
+import { startDashboardLiveQuery } from '$lib/features/dashboard';
 import { startDistributionLiveQuery } from '$lib/features/distribution';
 
 const probe = vi.fn();
@@ -153,5 +154,9 @@ describe('invalidateQueriesAfterReauth', () => {
 
 		expect(invalidateQueries).toHaveBeenCalledTimes(1);
 		expect(invalidateQueries).toHaveBeenCalledWith();
+	});
+
+	it('registers startDashboardLiveQuery so station queue counts refetch on evacuee changes', () => {
+		expect(STAFF_LIVE_QUERY_STARTERS).toContain(startDashboardLiveQuery);
 	});
 });

@@ -17,6 +17,7 @@
  * and carry no colour of their own (see {@link portalDepartmentCssVars}).
  */
 import type { Pathname } from '$app/types';
+import { assessableRoles } from '$lib/features/daily-sop';
 import { domainVar, type DomainId } from '$lib/tokens';
 import {
 	hasCapabilityInShelter,
@@ -244,7 +245,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 		items: [
 			{
 				id: 'kitchen-hub',
-				label: 'ครัวกลางและอาหาร',
+				label: 'ครัวและอาหาร',
 				desc: 'แผนมื้ออาหารและการบริการ',
 				icon: 'utensils-crossed',
 				href: '/back-office/kitchen',
@@ -264,14 +265,14 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 	},
 	{
 		id: 'supply',
-		label: 'ฝ่ายพัสดุและคลัง',
+		label: 'ฝ่ายคลัง',
 		desc: 'คลัง ของบริจาค และการแจกจ่าย',
 		domain: 'donation',
 		icon: 'package',
 		items: [
 			{
 				id: 'warehouse',
-				label: 'คลังพัสดุและสต็อก',
+				label: 'คลัง',
 				desc: 'รับ จ่าย และตรวจนับ',
 				icon: 'package',
 				href: '/back-office/supply',
@@ -528,8 +529,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				icon: 'clipboard-list',
 				href: '/back-office/dailysop',
 				scope: 'shelter',
-				roles: [],
-				everyone: true
+				roles: []
 			}
 		]
 	}
@@ -593,6 +593,8 @@ export function isPortalItemVisible(
 	selectedShelterCode: string | null | undefined
 ): boolean {
 	if (roles.length === 0) return false;
+	if (item.id === 'daily-sop')
+		return Boolean(selectedShelterCode && assessableRoles(roles, selectedShelterCode).length);
 	if (item.everyone) return true;
 	if (isSystemAdmin(roles)) return true;
 	if (item.scope === 'system') return false;
