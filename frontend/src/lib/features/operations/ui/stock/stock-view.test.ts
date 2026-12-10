@@ -369,11 +369,11 @@ describe('incoming stock (#1153)', () => {
 			[row({ _id: 'a', qtyOnHand: '20' })],
 			[total('a', '30', '2026-11-12')]
 		);
-		expect(incomingCaption(r)).toBe(
-			`ในคลัง 20 · กำลังมา 30 (เร็วสุด ${formatIncomingDay('2026-11-12')})`
+		expect(incomingCaption(r, 'กิโลกรัม')).toBe(
+			`ในคลังมี 20 กิโลกรัม · กำลังมาอีก 30 กิโลกรัม (เร็วสุด ${formatIncomingDay('2026-11-12')})`
 		);
 		const [u] = attachIncoming([row({ _id: 'a', qtyOnHand: '20' })], [total('a', '30', null)]);
-		expect(incomingCaption(u)).toBe('ในคลัง 20 · กำลังมา 30');
+		expect(incomingCaption(u)).toBe('ในคลังมี 20 · กำลังมาอีก 30');
 		expect(incomingCaption(milk)).toBeNull();
 	});
 

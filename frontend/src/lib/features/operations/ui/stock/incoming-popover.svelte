@@ -25,7 +25,7 @@
 		roles?: readonly string[];
 	} = $props();
 
-	const caption = $derived(incomingCaption(row));
+	const caption = $derived(incomingCaption(row, unitLabel));
 	const lines = $derived(row.incoming?.rows ?? []);
 	const hidden = $derived(row.incoming ? incomingHiddenCount(row.incoming) : 0);
 	const moreHref = $derived(row.incoming ? incomingMoreHref(row.incoming, roles) : null);

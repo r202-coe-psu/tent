@@ -321,7 +321,7 @@ test.describe('Incoming stock switch (/back-office/supply)', TAGS, () => {
 	}) => {
 		await page.goto(`/back-office/supply?q=${search}&incoming=1`);
 		await expect(stockRow(page)).toContainText('55 กิโลกรัม', { timeout: 15_000 });
-		await expect(stockRow(page)).toContainText('ในคลัง 20 · กำลังมา 35');
+		await expect(stockRow(page)).toContainText('ในคลังมี 20 กิโลกรัม · กำลังมาอีก 35 กิโลกรัม');
 		// The free-text line cannot be added to any row, so it is counted apart.
 		await expect(page.getByText('ยังไม่จับคู่')).toBeVisible();
 	});
@@ -353,7 +353,7 @@ test.describe('Incoming stock switch (/back-office/supply)', TAGS, () => {
 		await page.goto(`/back-office/supply?q=${encodeURIComponent(manyItemName)}&incoming=1`);
 		// 1 kg in stock + 23 bookings x 2 kg
 		await expect(manyRow).toContainText('47 กิโลกรัม', { timeout: 15_000 });
-		await expect(manyRow).toContainText('ในคลัง 1 · กำลังมา 46');
+		await expect(manyRow).toContainText('ในคลังมี 1 กิโลกรัม · กำลังมาอีก 46 กิโลกรัม');
 		await page
 			.getByRole('button', { name: `รายการของที่กำลังมา ${manyItemName}` })
 			.first()

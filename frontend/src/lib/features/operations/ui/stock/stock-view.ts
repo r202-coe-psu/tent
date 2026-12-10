@@ -175,13 +175,17 @@ export function formatIncomingDay(date: string): string {
 	return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
-/** "ในคลัง X · กำลังมา Y (เร็วสุด d MMM)" — the line under the bar (#1153 FR-16). */
-export function incomingCaption(row: Pick<StockRowBase, 'qtyOnHand' | 'incoming'>): string | null {
+/** "ในคลังมี X กก. · กำลังมาอีก Y กก. (เร็วสุด d MMM)" — the line under the bar (#1153 FR-16). */
+export function incomingCaption(
+	row: Pick<StockRowBase, 'qtyOnHand' | 'incoming'>,
+	unitLabel = ''
+): string | null {
 	if (!row.incoming) return null;
 	const earliest = row.incoming.earliestDate
 		? ` (เร็วสุด ${formatIncomingDay(row.incoming.earliestDate)})`
 		: '';
-	return `ในคลัง ${row.qtyOnHand} · กำลังมา ${row.incoming.qty}${earliest}`;
+	const unit = unitLabel ? ` ${unitLabel}` : '';
+	return `ในคลังมี ${row.qtyOnHand}${unit} · กำลังมาอีก ${row.incoming.qty}${unit}${earliest}`;
 }
 
 export const INCOMING_SOURCE_LABEL: Record<IncomingRow['source'], string> = {
