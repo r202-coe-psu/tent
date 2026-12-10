@@ -1,11 +1,12 @@
 ---
-id: draft
+id: CR-271
 title: ปิดกะอัตโนมัติเมื่อเช็คอินค้างเกิน 1 วันหลังจบกะ (`checked_in` → `completed`)
-status: proposed
+status: approved
 date: 2026-11-29
 updated: 2026-12-10
 requested_by: "@mhapong (#1604, PR #1520)"
-decided_by: <รอ @fishcanwalk>
+decided_by: kong
+decision_date: 2026-12-10
 layer: volatile
 amends: CR-116 (check-out), CR-207 FR-1 (ไม่เปลี่ยน — ใช้กับคนที่ไม่ได้เช็คอินเหมือนเดิม)
 affects:
@@ -81,3 +82,4 @@ N/A — ไม่เปลี่ยนรูปเอกสาร แถวท�
 - 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
 - 2026-12-09 — เพิ่ม "ปัญหาที่พบ" และ "ทำไมต้องแก้" (ตรวจกับโค้ดบน develop) แทนหัวข้อ Why เดิม เนื้อหาข้อกำหนดไม่เปลี่ยน
 - 2026-12-10 — แก้ตาม review #1648: `amends` ชี้ CR-116 (CR-108 เป็นเรื่อง public pre-registration) และระบุ index `referral-type-status-idx` ที่ใช้จริงใน Impact เนื้อหาข้อกำหนดไม่เปลี่ยน
+- 2026-12-10 — approved (kong): รันเลข CR-271 จาก `draft-auto-close-stale-check-ins` อยู่หมวด 06-A-volunteer
