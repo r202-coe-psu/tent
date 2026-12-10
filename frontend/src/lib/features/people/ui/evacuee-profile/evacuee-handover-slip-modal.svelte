@@ -272,9 +272,9 @@
 						<p class="mt-2.5 text-xs font-semibold text-foreground">
 							{t.scanInstruction}
 						</p>
-						<p class="mt-1 font-mono text-[10px] text-muted-foreground">
+						<!-- <p class="mt-1 font-mono text-[10px] text-muted-foreground">
 							{deepLink}
-						</p>
+						</p> -->
 					</div>
 				</div>
 			</div>
