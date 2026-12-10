@@ -4,6 +4,7 @@
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { useScannerDevices } from '$lib/features/kiosk-devices';
 	import { KIOSK_SCREENS, KIOSK_SCREEN_TYPES } from '$lib/features/shared';
@@ -11,14 +12,17 @@
 	import { useKioskBannerGroups } from '../application/kiosk-banner.queries';
 	import {
 		buildCallBannerPrefill,
+		CALL_BANNER_DEFAULT_POINT,
+		CALL_BANNER_INVITE,
+		CALL_BANNER_POINT_MAX,
 		type CallBannerCandidate,
 		type CallBannerPrefill
 	} from '../domain/kiosk-banner-call-prefill';
 	import { KIOSK_BANNER_TEMPLATE_LIMITS } from '../domain/kiosk-banner-template';
 
 	/**
-	 * 「สร้างประกาศ」 before the banner form, in two steps: tick the people to list, then pick the
-	 * banner group (= a set of kiosks) and the screen type. Confirming hands the choice and the
+	 * 「สร้างประกาศ」 before the banner form, in two steps: tick the people to list, then name the
+	 * meeting point and pick the banner group (= a set of kiosks) and the screen type. Confirming hands the choice and the
 	 * prefill to the caller.
 	 */
 	let {
@@ -46,6 +50,8 @@
 	let query = $state('');
 	let groupId = $state('');
 	let screen = $state<KioskScreenType>('compact');
+	let meetingPoint = $state(CALL_BANNER_DEFAULT_POINT);
+	const pointMissing = $derived(meetingPoint.trim() === '');
 
 	const picked = $derived(candidates.filter((c) => pickedIds.includes(c.id)));
 	// Search narrows the list only: ticks outside it are kept, and select all acts on what is shown.
@@ -55,10 +61,12 @@
 	const selectAllLabel = $derived(
 		`${query.trim() ? 'เลือกทั้งหมดที่ค้นพบ' : 'เลือกทั้งหมด'} (${shownPicked.length}/${shown.length} คน)`
 	);
+	// The point only shapes the heading; step 1 checks the body, so a cleared point never blocks it.
 	const check = $derived(
 		buildCallBannerPrefill(
 			picked.map((c) => c.name),
-			new Date()
+			new Date(),
+			pointMissing ? CALL_BANNER_DEFAULT_POINT : meetingPoint
 		)
 	);
 	const bodyLength = $derived(
@@ -86,7 +94,8 @@
 		// Built again so the window starts at the moment of confirming, not when the list was ticked.
 		const result = buildCallBannerPrefill(
 			picked.map((c) => c.name),
-			new Date()
+			new Date(),
+			meetingPoint
 		);
 		if (!group || !result.ok) return;
 		onconfirm({ groupId: group._id, screen, prefill: result.prefill });
@@ -100,7 +109,7 @@
 			<Dialog.Description class="text-sm text-slate-600">
 				{step === 'people'
 					? 'ขั้นที่ 1 จาก 2 · เลือกรายชื่อที่จะประกาศ'
-					: 'ขั้นที่ 2 จาก 2 · เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ'}
+					: 'ขั้นที่ 2 จาก 2 · ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ'}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -169,6 +178,32 @@
 				{/if}
 			</section>
 		{:else}
+			<section class="flex flex-col gap-2">
+				<Label for="call-banner-point" class="font-semibold text-slate-900">
+					จุดเรียกพบ <span class="text-red-600" aria-hidden="true">*</span>
+				</Label>
+				<Input
+					id="call-banner-point"
+					bind:value={meetingPoint}
+					maxlength={CALL_BANNER_POINT_MAX}
+					required
+					aria-invalid={pointMissing}
+					aria-describedby="call-banner-point-hint"
+					placeholder="เช่น จุดแจกอาหาร, โต๊ะลงทะเบียน"
+					class="h-11"
+				/>
+				<p
+					id="call-banner-point-hint"
+					class="text-sm break-words {pointMissing
+						? 'font-semibold text-red-700'
+						: 'text-slate-600'}"
+				>
+					{pointMissing
+						? 'กรุณาระบุจุดเรียกพบ'
+						: `หัวข้อประกาศ: ${CALL_BANNER_INVITE}${meetingPoint.trim()}`}
+				</p>
+			</section>
+
 			<section class="flex flex-col gap-2">
 				<h3 id="call-banner-group-label" class="font-semibold text-slate-900">กลุ่มแบนเนอร์</h3>
 				{#if groupsQuery.isPending}
@@ -241,7 +276,9 @@
 				<Button disabled={!check.ok} onclick={() => (step = 'target')}>ถัดไป</Button>
 			{:else}
 				<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
-				<Button disabled={!group || !check.ok} onclick={confirm}>ไปสร้างแบนเนอร์</Button>
+				<Button disabled={!group || !check.ok || pointMissing} onclick={confirm}
+					>ไปสร้างแบนเนอร์</Button
+				>
 			{/if}
 		</Dialog.Footer>
 	</Dialog.Content>

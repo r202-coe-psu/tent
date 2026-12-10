@@ -28,7 +28,8 @@ vi.mock('$lib/features/kiosk-devices', () => ({
 
 const GROUP_A = 'kiosk_banner_group:aaa';
 const GROUP_B = 'kiosk_banner_group:bbb';
-const INTRO = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อจุดแจกอาหาร';
+const INTRO = 'ประจำวันที่ 8 ธ.ค. 2569';
+const HEADING = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อที่จุดแจกอาหาร';
 
 const candidates: CallBannerCandidate[] = [
 	{ id: 'evacuee:A', name: 'สมชาย ใ****' },
@@ -249,15 +250,51 @@ describe('KioskBannerCallDialog — confirm', () => {
 			groupId: GROUP_A,
 			screen: 'compact',
 			prefill: {
-				title: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
+				title: HEADING,
 				template: {
-					heading: 'ประกาศรายชื่อผู้ยังไม่ได้รับอาหาร ประจำวันที่ 8 ธ.ค. 2569',
+					heading: HEADING,
 					body: `${INTRO}\nสมชาย ใ****`
 				},
 				start_at: '2026-12-08T10:00',
 				end_at: '2026-12-08T23:59'
 			}
 		});
+	});
+
+	it('invites people to the meeting point that was typed', () => {
+		render();
+		click(checkbox('สมชาย'));
+		toTarget();
+		const point = document.querySelector<HTMLInputElement>('#call-banner-point')!;
+		point.value = '  โต๊ะลงทะเบียน  ';
+		point.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		click(radio('โถงทางเข้า'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		const heading = 'ขอเชิญผู้มีรายชื่อต่อไปนี้ติดต่อที่โต๊ะลงทะเบียน';
+		expect(onconfirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				prefill: expect.objectContaining({
+					title: heading,
+					template: { heading, body: `${INTRO}\nสมชาย ใ****` }
+				})
+			})
+		);
+	});
+
+	it('blocks confirming while the meeting point is blank', () => {
+		render();
+		click(checkbox('สมชาย'));
+		toTarget();
+		click(radio('โถงทางเข้า'));
+		const point = document.querySelector<HTMLInputElement>('#call-banner-point')!;
+		point.value = '   ';
+		point.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+
+		expect(body()).toContain('กรุณาระบุจุดเรียกพบ');
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
 	});
 
 	it('confirms with the screen type that was chosen', () => {
