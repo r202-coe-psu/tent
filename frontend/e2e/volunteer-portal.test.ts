@@ -311,7 +311,7 @@ test.describe('Volunteer Access Portal (CR-092 หน้าจอ 6)', () => {
 		await openPortalTab(page);
 		await signInWithToken(page, 'V-1001');
 
-		await expect(page.getByText(/ต้องขึ้นต้นด้วย TKT-VOL-/)).toBeVisible();
+		await expect(page.locator('#volunteer-token-error')).toContainText(/ต้องขึ้นต้นด้วย TKT-VOL-/);
 		await expect(signOutButton(page)).toHaveCount(0);
 	});
 

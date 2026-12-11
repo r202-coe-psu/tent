@@ -74,7 +74,7 @@
 		>
 			<ArrowLeft class="h-4 w-4 shrink-0" />
 			<span class="sm:hidden">ย้อนกลับ</span>
-			<span class="hidden sm:inline">ย้อนกลับไปหน้ากระดานควบคุมงานอาสา (Volunteer Job Board)</span>
+			<span class="hidden sm:inline">ย้อนกลับไปหน้ากระดานควบคุมงานอาสา</span>
 		</Button>
 
 		<div class="flex flex-wrap items-center gap-3">

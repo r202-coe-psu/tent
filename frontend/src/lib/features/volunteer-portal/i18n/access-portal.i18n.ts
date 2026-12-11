@@ -494,9 +494,9 @@ export const accessPortalI18n: Record<LanguageCode, AccessPortalTranslations> = 
 		rulesTitle: 'Shift rules',
 		rule1: 'Please report in (check-in) as soon as you arrive at the shelter',
 		rule2:
-			'When your volunteer work for the shift is finished, press Check-out so your hours are recorded and resources are returned',
+			'When your volunteer work for the shift is finished, press "Check out of the job" so your hours are recorded',
 		rule3:
-			'In an emergency, or if you cannot make your shift, send a cancellation request for the shelter manager to review',
+			'In an emergency, or if you cannot make your shift, press "Cancel" on that shift or tell the shelter staff',
 		rule4: 'Personal data of evacuees is never shared, to keep the system safe',
 
 		withdrawTitle: 'Confirm leave and withdraw from shift',
