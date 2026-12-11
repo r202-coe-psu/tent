@@ -142,6 +142,18 @@
 	// `open` then snapped a section the user had opened shut while they typed in it.
 	const openSections = new SvelteSet<SectionId>(['area']);
 
+	// The tab bar is pinned from `sm` up. Once it is stuck (the zero-height marker placed right
+	// before it has scrolled above it), its tabs turn into whole cards with a rule under the bar,
+	// so the content scrolling beneath does not run into tabs that were drawn to join the panel.
+	let tabBarMarker = $state<HTMLElement | null>(null);
+	let tabBarEl = $state<HTMLElement | null>(null);
+	let tabBarStuck = $state(false);
+	function measureTabBarStuck() {
+		if (!tabBarMarker || !tabBarEl) return;
+		tabBarStuck =
+			tabBarMarker.getBoundingClientRect().top < tabBarEl.getBoundingClientRect().top - 1;
+	}
+
 	// See the page header effect below `superForm`.
 	const pageHeader = usePageHeader();
 	let pendingClose = $state.raw<{ tab: ShelterTabId; data: ShelterForm } | null>(null);
@@ -743,6 +755,8 @@
 	</details>
 {/snippet}
 
+<svelte:window onscroll={measureTabBarStuck} onresize={measureTabBarStuck} />
+
 <main
 	class="min-h-screen max-w-full overflow-x-clip bg-white text-slate-800 antialiased"
 	style:--shelter-title-h="{titleBarHeight}px"
@@ -898,9 +912,14 @@
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form id="shelter-form" method="POST" use:enhance onkeydown={onFormKeydown}>
 				{#if visibleTabs.length > 1}
+					<div bind:this={tabBarMarker} aria-hidden="true"></div>
 					<div
+						bind:this={tabBarEl}
 						bind:clientHeight={tabBarHeight}
-						class="z-10 bg-white pt-2 sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]"
+						class={[
+							'z-10 bg-white pt-2 transition-shadow sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]',
+							tabBarStuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm'
+						]}
 					>
 						<div
 							role="tablist"
@@ -921,7 +940,8 @@
 									aria-controls="panel-{tab}"
 									onclick={() => selectTab(tab)}
 									class={[
-										'relative flex items-center gap-3 rounded-t-xl border border-b-0 px-4 py-3 text-left text-sm font-semibold transition',
+										'relative flex items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
+										tabBarStuck ? 'rounded-xl' : 'rounded-t-xl border-b-0',
 										isActive
 											? `${meta.active} border-slate-200 text-[#0A2647]`
 											: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
