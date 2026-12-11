@@ -15,7 +15,7 @@ import {
 import { ensureRoleCardToken } from '$lib/features/volunteers/server/public-schedule-action';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
-import type { CouchUserDoc } from '$lib/server/user-service';
+import { isDeletedUserDoc, type CouchUserDoc } from '$lib/server/user-service';
 import {
 	isValidStaffTokenHash,
 	parseStaffCardPayload,
@@ -47,7 +47,8 @@ const STAFF_CARD_LOOKUP_FIELDS = [
 	'personnel_type',
 	'display_name',
 	'position',
-	'staff_token_hash'
+	'staff_token_hash',
+	'deleted_at'
 ];
 
 async function findUsersByStaffTokenHash(hash: string): Promise<CouchUserDoc[]> {
@@ -71,7 +72,10 @@ export async function resolveStaffCard(
 	}
 	const parsed = parseStaffCardPayload(payload);
 	if (!parsed) throw new ServiceError('VALIDATION', 'QR ไม่ใช่บัตรเจ้าหน้าที่');
-	const matches = await findUsersByStaffTokenHash(parsed.hash);
+	// CR-171 FR-5 — a soft-deleted account keeps its hash but must scan like an unknown card.
+	const matches = (await findUsersByStaffTokenHash(parsed.hash)).filter(
+		(doc) => !isDeletedUserDoc(doc)
+	);
 	if (matches.length === 0) throw new ServiceError('NOT_FOUND', STAFF_CARD_NOT_FOUND);
 	if (matches.length > 1) {
 		console.warn(`[staff-card] hash shared by ${matches.length} users; rejecting scan`);
@@ -231,6 +235,7 @@ function isPrivilegedTarget(doc: CouchUserDoc): boolean {
 
 async function readStaffTarget(name: string): Promise<CouchUserDoc> {
 	const doc = await readTarget(name);
+	if (isDeletedUserDoc(doc)) throw new ServiceError('NOT_FOUND', 'ไม่พบผู้ใช้'); // CR-171 FR-5
 	if (doc.volunteer_id || doc.personnel_type === 'volunteer') {
 		throw new ServiceError('CONFLICT', 'ผู้ใช้นี้ใช้บัตรจิตอาสา');
 	}
