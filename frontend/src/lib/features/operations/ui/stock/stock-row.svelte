@@ -93,7 +93,7 @@
 		</div>
 	</Table.Cell>
 
-	<!-- หมดอายุเร็วสุด -->
+	<!-- วันหมดอายุ (ล็อตแรก) -->
 	<Table.Cell class="w-32 px-3 py-3.5 lg:px-4 xl:w-40">
 		<p
 			class="text-sm font-semibold tabular-nums {expiry.relative && expiry.tone === 'muted'
