@@ -716,9 +716,7 @@
 {/snippet}
 
 <main class="min-h-screen max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 antialiased">
-	<header
-		class="relative z-20 border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm sm:sticky sm:top-[var(--bo-sticky-top)]"
-	>
+	<header class="relative border-b border-slate-200 bg-white shadow-xs">
 		<div class="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
 			<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
 				<div class="min-w-0">
