@@ -1,11 +1,12 @@
 ---
-id: draft
+id: CR-276 # renumbered from draft-user-write-active-shelter
 title: จัดการผู้ใช้ (User Management) ตรวจสิทธิ์ SM ในศูนย์ที่ทำงานอยู่ แทนศูนย์แรก
-status: proposed
+status: approved
 date: 2026-11-11
 updated: 2026-12-11
 requested_by: RBAC audit follow-ups (#473 → #477 ส่วน user management; #1560 reset-password / staff-card / MFA unlink)
-decided_by: <รอเจ้าของโครงการ>
+decided_by: "Soravit Sukkarn (Team Lead)"
+decision_date: 2026-12-11
 layer: stable # เปลี่ยน authz ของ BFF (ไม่เปลี่ยน _session/envelope) — owner ยืนยัน 2026-11-28
 affects:
   - docs/prd/role-permission-matrix.md §3 แถว User Management (ไม่เปลี่ยนตาราง — ดู "Why")
@@ -76,7 +77,7 @@ affects:
 - **FR-11** — `getStaffCardForAdmin` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` ไม่มี → `404` (FR-14); เป้าหมายเป็น SA/SM ของศูนย์ใด → `403` (เดิม: อยู่ในศูนย์ใดก็ได้ที่ caller ดูแล)
   - **เปลี่ยนสิทธิ์ (ลดลง):** แคบกว่า CR-211 FR-SQR-11 / matrix §3.1 / api-contract §2.5 ที่ให้ SM ดูบัตรของผู้ใช้ในศูนย์ใดก็ได้ที่ตนดูแล — ตัดสิน 2026-12-11 ให้ตรงกับ route อื่นของหน้า users (ทำงานในศูนย์ไหนก็เห็นคนของศูนย์นั้น) แก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1 และ api-contract §2.5 ใน PR นี้
 - **FR-12** — `rotateStaffCard` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` ไม่มี → `404` (FR-14); ทุกศูนย์ของเป้าหมายต้องเป็นศูนย์ที่ caller ถือ `shelter_manager` และไม่เป็น SA/SM ของศูนย์ใด ไม่ผ่าน → `403`
-  - **ที่มา:** กติกา "ดูแลทุกศูนย์ของ user" ตัดสินแล้วใน [CR-211](./03-C-supply/CR-211-staff-qr-card.md) (FR-SQR-12, FR-SQR-30, decision log 2026-10-29) เพราะ QR ใช้ข้ามศูนย์ การออกใหม่ทำให้บัตรเดิมใช้ไม่ได้ในทุกศูนย์ — ตรงกับ matrix §3.1 และ `staff-card-service.ts` ปัจจุบัน CR นี้คงกติกาเดิม และเพิ่มแค่เงื่อนไข `shelter:{ศูนย์ที่ resolve}`
+  - **ที่มา:** กติกา "ดูแลทุกศูนย์ของ user" ตัดสินแล้วใน [CR-211](../03-C-supply/CR-211-staff-qr-card.md) (FR-SQR-12, FR-SQR-30, decision log 2026-10-29) เพราะ QR ใช้ข้ามศูนย์ การออกใหม่ทำให้บัตรเดิมใช้ไม่ได้ในทุกศูนย์ — ตรงกับ matrix §3.1 และ `staff-card-service.ts` ปัจจุบัน CR นี้คงกติกาเดิม และเพิ่มแค่เงื่อนไข `shelter:{ศูนย์ที่ resolve}`
   - **trade-off (ยอมรับตาม CR-211):** SM ที่ดูแลศูนย์เดียวออก QR ใหม่ให้ staff ที่ทำงานหลายศูนย์ไม่ได้ ต้องให้ SA หรือ SM ที่ดูแลครบทุกศูนย์ของ staff คนนั้นทำ
 - **FR-13** — client: `adminResetPassword`, `getStaffCard`, `rotateStaffCard`, `unlinkGoogleMfa`, `unlinkThaidMfa` (`features/users/data/users.api.ts`, export ผ่าน barrel `features/users/index.ts`) ต้องรับ `shelterCode` และส่งเป็น `?shelter_code=` เมื่อมีค่า; `user-management-page` ส่งศูนย์เดียวกับที่ใช้กับ `/api/v1/users` (`requestShelter`); SA ไม่ส่ง
 - **FR-14** — non-SA บน 5 route ของ FR-9 (เฉพาะกรณีกระทำต่อผู้อื่น): เป้าหมาย**ไม่พบ** (ไม่มี doc, ถูก soft-delete หรือเป็น repl user — รวมการตรวจ `isDeletedUserDoc`/`isReplUserDoc` ใน `staff-card-service.ts`) กับเป้าหมาย**ไม่มี `shelter:{ศูนย์ที่ resolve}`** ต้องตอบ `404 NOT_FOUND` แบบเดียวกัน (status, `code` และข้อความเหมือนกัน ไม่บอกว่ามีบัญชีอยู่) — **ตรวจก่อนเงื่อนไขอื่นทั้งหมด** รวมทั้ง `isProtectedBootstrapAdmin` (`403` ใน `user-service.ts`) และ `409 CONFLICT` ของบัญชีจิตอาสา (`readStaffTarget` ใน `staff-card-service.ts`); เงื่อนไขที่เหลือ (เป็น SA/SM, มีศูนย์ที่ caller ไม่ได้ดูแล, หรือเป็นบัญชีจิตอาสาในศูนย์ที่ resolve) ค่อยตอบ `403`/`409` ตามเดิม เพราะเป้าหมายอยู่ในศูนย์ของ caller ซึ่งเห็นในรายชื่ออยู่แล้ว ไม่ได้เปิดเผยอะไรเพิ่ม
@@ -146,3 +147,4 @@ N/A — ไม่เปลี่ยนรูป doc ที่ persist; ไม่
 - 2026-12-09 — แก้ตาม review PR #1650 (ส่วนที่ไม่ต้องรอ owner): FR-5 ระบุว่าโค้ดยังไม่ตรวจ prefix ของ `{code}:<capability>` และเป็น requirement ที่ต้อง build; FR-12 ตัด NEEDS DECISION อ้าง CR-211 (FR-SQR-12/30) พร้อม trade-off; เพิ่มบรรทัดสถานะใน TL;DR; เติม `affects` (matrix §3.1, api-contract §2.5/§3, password-policy §2, barrel users); เพิ่มนิยามคำ, fixture ลำดับ roles, กรณีแก้ไขตัวเอง, Acceptance ของ FR-5; ระบุ route `back-office/*/_auth.ts` อยู่นอก scope; แก้ลิงก์เสียและอ้าง §1.2; จัดหัวข้อตาม `_template.md` (`## Change`) — Blocker 1 / Warning 2 / Warning 4 แยกเป็น Open questions รอ owner
 - 2026-12-11 — Jackyzaz ตัดสิน Open questions ใน PR #1650: (1) ก — reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย (FR-10 ข้อ 3) · (2) นอกศูนย์ตอบ `404` รวมกับไม่พบ (FR-14 ใหม่) · (3) ก — FR-11 แคบลงเหลือศูนย์ที่ resolve และแก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1, api-contract §2.5 ใน PR นี้ · (4) ถอด SM คนสุดท้ายไม่ทำใน CR นี้; ตัด NEEDS DECISION และ Open questions ออก แทนด้วยผลการตัดสิน
 - 2026-12-11 — แก้ตาม review รอบ 2 ของ PR #1650: ปิดช่องยึดบัญชีข้ามศูนย์คู่กันบน `PUT /api/v1/users` (`updateUser` ของ non-SA ห้ามส่ง `password`/`must_change_password` → `403`, ใช้ `reset-password` ตาม FR-10 ทางเดียว); ขยาย FR-14 ให้ชัดว่าตรวจ `404` (รวม soft-delete/repl user ใน `staff-card-service.ts`) ก่อน `isProtectedBootstrapAdmin` (`403`) และ `409 CONFLICT` บัญชีจิตอาสา; แก้เลขข้อ `FR-8..14` ที่ตกหล่นใน TL;DR, FR-8, Acceptance และระบุสถานะเอกสารที่เหลือใน `affects`
+- 2026-12-11 — **approved (Soravit Sukkarn, Team Lead)** — อนุมัติ CR ใน PR #1650, รันเลข `CR-276` จาก `draft-user-write-active-shelter`, ย้ายเข้าหมวด `01-core/`

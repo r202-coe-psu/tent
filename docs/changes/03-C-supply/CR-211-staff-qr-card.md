@@ -3,7 +3,7 @@ id: CR-211 # renumbered from draft-staff-qr-card
 title: Staff QR card — permanent staff_token_hash in _users + recipient_type staff at distribution
 status: approved
 date: 2026-10-28
-updated: 2026-12-11 # A3 (Jackyzaz, 2026-12-11, PR #1650) — ดู/ออก QR ใหม่ให้ user อื่นตรวจกับศูนย์ที่ทำงานอยู่ (`?shelter_code=`) · นอกศูนย์/ไม่พบ → 404 ตาม draft CR user-write-active-shelter · คำในปุ่ม "หมุน QR" → "ออก QR ใหม่" (copy only, suthinan) · A2 approved (kong, 2026-10-31) — บัตรแสดง "เจ้าหน้าที่" แทนรายการ role, PNG = ป้าย 80×60 เดียวกับพิมพ์ · approved (kong); ส่วนที่ปรับ A1 approved (kong, 2026-10-30) — payload case, affects, role ของ resolve (ไม่มี rate limit ในแอป ตาม CR-188), createUser ตัวไหน, e2e AC
+updated: 2026-12-11 # A3 (Jackyzaz, 2026-12-11, PR #1650) — ดู/ออก QR ใหม่ให้ user อื่นตรวจกับศูนย์ที่ทำงานอยู่ (`?shelter_code=`) · นอกศูนย์/ไม่พบ → 404 ตาม CR-276 · คำในปุ่ม "หมุน QR" → "ออก QR ใหม่" (copy only, suthinan) · A2 approved (kong, 2026-10-31) — บัตรแสดง "เจ้าหน้าที่" แทนรายการ role, PNG = ป้าย 80×60 เดียวกับพิมพ์ · approved (kong); ส่วนที่ปรับ A1 approved (kong, 2026-10-30) — payload case, affects, role ของ resolve (ไม่มี rate limit ในแอป ตาม CR-188), createUser ตัวไหน, e2e AC
 requested_by: ทีม (issue #893)
 decided_by: kong
 decision_date: 2026-10-29
@@ -57,7 +57,7 @@ migration: one-off backfill `staff_token_hash` ให้ `_users` เดิม�
 > 4. **หน้าแจกไม่เปลี่ยน:** `resolve` ยังคืน `role_label` ตาม scoped role (FR-SQR-23) ให้คนแจกเทียบตัวตนตาม R1
 
 > **ส่วนที่ปรับ 2026-12-11 (A3) — ตัดสินโดย Jackyzaz ใน review PR #1650 (#1560)** — ศูนย์ที่ทำงานอยู่ของ SM หลายศูนย์
-> แก้ FR-SQR-11/12 · เพิ่ม FR-SQR-46 · รายละเอียดและ build อยู่ใน [draft CR user-write-active-shelter](../draft-user-write-active-shelter.md) FR-9..14 · ไม่แตะ token, payload, `resolve` หรือ schema
+> แก้ FR-SQR-11/12 · เพิ่ม FR-SQR-46 · รายละเอียดและ build อยู่ใน [CR-276](../01-core/CR-276-user-write-active-shelter.md) FR-9..14 · ไม่แตะ token, payload, `resolve` หรือ schema
 >
 > 1. **ดูบัตรของ user อื่น (FR-SQR-11) แคบลง:** SM ดูได้เฉพาะ user ที่มี `shelter:{ศูนย์ที่ทำงานอยู่}` (ค่า `?shelter_code=` ที่ผ่าน `authorizeUserWrite`) — เดิม user ในศูนย์ใดก็ได้ที่ SM ดูแล · ให้ตรงกับ route อื่นของหน้า users
 > 2. **ออก QR ใหม่ (FR-SQR-12):** คงกติกา "ดูแล**ทุก**ศูนย์ของ user" และเพิ่มเงื่อนไขว่า user ต้องมี `shelter:{ศูนย์ที่ทำงานอยู่}`
@@ -171,7 +171,7 @@ migration: one-off backfill `staff_token_hash` ให้ `_users` เดิม�
 
 ### 3.8 ส่วนที่ปรับ A3 (ตัดสิน Jackyzaz 2026-12-11 · PR #1650)
 
-- **FR-SQR-46** — `staff-card` และ `rotate` ของ manager (ไม่ใช่ `system_admin`): user ที่ไม่พบ (ไม่มี doc, ถูก soft-delete หรือเป็น repl user) กับ user ที่ไม่มี `shelter:{ศูนย์ที่ทำงานอยู่}` ตอบ `404 NOT_FOUND` แบบเดียวกัน (ไม่บอกว่ามีบัญชีอยู่) — **ตรวจก่อนเงื่อนไขอื่นทั้งหมด** รวมทั้ง `409 CONFLICT` ของบัญชีจิตอาสา (`readStaffTarget`) · ผ่านแล้วแต่ไม่เข้าเงื่อนไขอื่นของ FR-SQR-11/12 (user เป็น SA/SM, มีศูนย์ที่ manager ไม่ได้ดูแล, หรือเป็นบัญชีจิตอาสาในศูนย์นี้) ค่อยตอบ `403`/`409` ตามเดิม · SM หลายศูนย์ไม่ส่ง `shelter_code` → `422` (`VALIDATION`) — กติกาเต็มใน [draft CR user-write-active-shelter](../draft-user-write-active-shelter.md) FR-9, FR-11, FR-12, FR-14
+- **FR-SQR-46** — `staff-card` และ `rotate` ของ manager (ไม่ใช่ `system_admin`): user ที่ไม่พบ (ไม่มี doc, ถูก soft-delete หรือเป็น repl user) กับ user ที่ไม่มี `shelter:{ศูนย์ที่ทำงานอยู่}` ตอบ `404 NOT_FOUND` แบบเดียวกัน (ไม่บอกว่ามีบัญชีอยู่) — **ตรวจก่อนเงื่อนไขอื่นทั้งหมด** รวมทั้ง `409 CONFLICT` ของบัญชีจิตอาสา (`readStaffTarget`) · ผ่านแล้วแต่ไม่เข้าเงื่อนไขอื่นของ FR-SQR-11/12 (user เป็น SA/SM, มีศูนย์ที่ manager ไม่ได้ดูแล, หรือเป็นบัญชีจิตอาสาในศูนย์นี้) ค่อยตอบ `403`/`409` ตามเดิม · SM หลายศูนย์ไม่ส่ง `shelter_code` → `422` (`VALIDATION`) — กติกาเต็มใน [CR-276](../01-core/CR-276-user-write-active-shelter.md) FR-9, FR-11, FR-12, FR-14
 
 ---
 
@@ -247,4 +247,4 @@ migration: one-off backfill `staff_token_hash` ให้ `_users` เดิม�
 - 2026-10-31 — ข้อเสนอทีม (A2, proposed): บัตรแสดง "เจ้าหน้าที่" ตัวใหญ่แทนรายการ role (รวม admin) เพราะ user หลาย role ทำให้ป้ายรก · ไม่แสดง `position` บนบัตร · PNG เป็นป้าย 80×60 เดียวกับพิมพ์ · `resolve`/หน้าแจกยังแสดง role ตามเดิม (R1) · รอ approve
 - 2026-10-31 — **A2 approved (kong)** — รับข้อเสนอ A2 ทุกข้อตามที่เขียน (แก้ FR-SQR-26/27/29 และ AC-04, เพิ่ม FR-SQR-44/45 และ AC-17): บัตรแสดง "เจ้าหน้าที่" / "จิตอาสา" แทนรายการ role และไม่แสดง `position` · PNG เป็นป้าย 80×60 เดียวกับที่พิมพ์ · `resolve` และหน้าแจกยังแสดง role ตามเดิม (R1) — ไม่แตะ token, endpoint หรือ schema
 - 2026-11-07 — เปลี่ยนคำในปุ่ม (suthinan, decision sync): "หมุน QR" → **"ออก QR ใหม่"** ในหน้าจัดการ user, dialog ยืนยัน, toast และข้อความ error จาก server (FR-SQR-29/30) เพราะ "หมุน" อ่านเหมือนหมุนรูป ไม่สื่อว่าออกบัตรใหม่และบัตรเดิมใช้ไม่ได้ · เปลี่ยนเฉพาะข้อความที่ผู้ใช้เห็น — endpoint `/api/v1/users/staff-card/rotate`, ชื่อในโค้ด, สิทธิ์ และ schema คงเดิม · `role-permission-matrix.md` และ `api-contract.md` ยังใช้คำว่า "หมุน" ในความหมายทางเทคนิค ไม่ได้แก้ในรอบนี้
-- 2026-12-11 — **A3 (Jackyzaz, review PR #1650 / #1560)** — FR-SQR-11 แคบลง: SM ดูบัตรได้เฉพาะ user ในศูนย์ที่ทำงานอยู่ (`?shelter_code=`) แทนศูนย์ใดก็ได้ที่ดูแล ให้ตรงกับ route อื่นของหน้า users · FR-SQR-12 คงกติกาทุกศูนย์และเพิ่มเงื่อนไขศูนย์ที่ทำงานอยู่ · FR-SQR-46 นอกศูนย์ตอบ `404` แบบเดียวกับไม่พบ · AC-18 · build ใน draft CR user-write-active-shelter (#1560)
+- 2026-12-11 — **A3 (Jackyzaz, review PR #1650 / #1560)** — FR-SQR-11 แคบลง: SM ดูบัตรได้เฉพาะ user ในศูนย์ที่ทำงานอยู่ (`?shelter_code=`) แทนศูนย์ใดก็ได้ที่ดูแล ให้ตรงกับ route อื่นของหน้า users · FR-SQR-12 คงกติกาทุกศูนย์และเพิ่มเงื่อนไขศูนย์ที่ทำงานอยู่ · FR-SQR-46 นอกศูนย์ตอบ `404` แบบเดียวกับไม่พบ · AC-18 · build ใน CR-276 (#1560)
