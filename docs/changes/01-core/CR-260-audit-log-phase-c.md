@@ -95,7 +95,7 @@ migration: >
 
 - FR-C23 — API อ่านและหน้า `/back-office/audit-log` ใช้ของ CR-259 ไม่เปลี่ยน · เพิ่ม label ไทยของ entity type / event ใหม่ · ตัวกรอง "ประเภทข้อมูล" มี type ใหม่
 - FR-C24 — แถบ "ประวัติการแก้ไข" (`EntityHistory`) เพิ่มในหน้าครัวเรือน (`/back-office/households/edit/{id}`) และหน้าแก้ไข catalog (`/back-office/catalog/{entity}/edit/{id}`)
-  - _ส่วนที่ปรับ 2026-12-12 — เสนอโดยทีม (proposed, PR #1694):_ เอาแถบนี้ออกจาก `EvacueeProfileView` ซึ่งใช้ร่วม 4 หน้า (`/back-office/evacuee-management/edit/evacuee/{id}`, `/onsite/people/evacuee-profile-view/{id}`, `/onsite/people/{id}/report-in`, `/system-management/pre-registrations/evacuee/{shelter}/{evacueeId}`) · เหตุผล: `AUDIT_DIFF_ENABLED` default `false` แถบจึงว่างตลอดและดูซ้ำกับกล่อง "บันทึกการตรวจสอบ (Audit Log)" · event ของผู้อพยพยังเขียนลง `audit_log` และดูได้ที่ `/back-office/audit-log` · ถ้าจะให้กลับมาเมื่อเปิด flag ต้องปรับ CR นี้อีกครั้ง
+  - _ส่วนที่ปรับ 2026-12-12 — เสนอโดยทีม (proposed, PR #1697):_ เอาแถบนี้ออกจาก `EvacueeProfileView` ซึ่งใช้ร่วม 4 หน้า (`/back-office/evacuee-management/edit/evacuee/{id}`, `/onsite/people/evacuee-profile-view/{id}`, `/onsite/people/{id}/report-in`, `/system-management/pre-registrations/evacuee/{shelter}/{evacueeId}`) · เหตุผล: `AUDIT_DIFF_ENABLED` default `false` แถบจึงว่างตลอดและดูซ้ำกับกล่อง "บันทึกการตรวจสอบ (Audit Log)" · event ของผู้อพยพยังเขียนลง `audit_log` และดูได้ที่ `/back-office/audit-log` · ถ้าจะให้กลับมาเมื่อเปิด flag ต้องปรับ CR นี้อีกครั้ง
 - FR-C25 — สิทธิ์ตาม CR-259 FR-35 ไม่เปลี่ยน: SA ทุกศูนย์รวมรายการกลางของ catalog · SM เฉพาะ event ที่ `shelter_code` เป็นศูนย์ตน (ไม่เห็นการแก้ catalog กลาง)
 
 ---
@@ -183,4 +183,4 @@ migration: >
 - 2026-11-18 — approved โดย PM · Q1–Q4 ตามข้อเสนอ · รันเลข CR-260 (CR-259 อยู่ใน PR #1453)
 - 2026-11-26 — FR-C21 (PM, review PR #1456): ล้มเหลวชั่วคราวค้าง checkpoint แบบ `copy_audit_doc` · 4xx ถาวรไปต่อ · compaction = `changes_unknown`
 - 2026-11-28 — review PR #1456: value allowlist → value denylist ของ `worker_diff` (FR-C17, §Change) และ FR-C22 ต้องกำหนด denylist ก่อนเพิ่ม type · actor ไม่ fallback `created_by` (FR-C16) · FR-C6 → actor ประจำ request + `prepareAdminWrite` (FR-C6a/FR-C6b) · FR-C9 จำกัด DB · FR-C12 ไม่มีเลข version + ยกเว้น allowlist ของ `daily_sop_role_assessment` · เพิ่ม FR-C29 (FastAPI `couch_birth`) · allowlist ของ event ฝั่ง BFF (CR-259 FR-30) ไม่เปลี่ยน
-- 2026-12-12 — proposed (ทีม, PR #1694): เอาแถบ "ประวัติการแก้ไข" ออกจากหน้าผู้อพยพทั้ง 4 หน้าที่ใช้ `EvacueeProfileView` (FR-C24, Acceptance) · รอ PM ตัดสินว่าลบถาวรหรือซ่อนจนกว่าจะเปิด `AUDIT_DIFF_ENABLED`
+- 2026-12-12 — proposed (ทีม, PR #1697): เอาแถบ "ประวัติการแก้ไข" ออกจากหน้าผู้อพยพทั้ง 4 หน้าที่ใช้ `EvacueeProfileView` (FR-C24, Acceptance) · รอ PM ตัดสินว่าลบถาวรหรือซ่อนจนกว่าจะเปิด `AUDIT_DIFF_ENABLED`
