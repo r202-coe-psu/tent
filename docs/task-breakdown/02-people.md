@@ -192,7 +192,7 @@ pre-registered  ──(check-in)──→  arriving  ──(confirm)──→  c
 - CRUD โซน + ประเภทโซน + capacity ต่อโซน ภายใน shelter scope (ประเภทขยายเพิ่มได้)
 - แก้ capacity แล้วยอดคงเหลือ (capacity − occupied) คำนวณใหม่ถูกต้อง
 - `pre-registered` household ที่ assign zone ไว้ล่วงหน้านับเป็น "reserved" แยกจาก "occupied" จนกว่าจะ check-in จริง
-- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server — draft CR `draft-shelter-capacity-from-zones`, #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง, PRD FR-25)
+- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server — [CR-275](../changes/00-baseline/CR-275-shelter-capacity-from-zones.md), #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง, PRD FR-25)
 - โซนที่ปิดไม่รับ allocation ใหม่ และไม่ลบประวัติการเข้าพักเดิม
 - UI แสดง capacity / occupied / reserved แยกกันชัดเจน
 - Test + demo สร้างผังโซนของศูนย์ตัวอย่างครบ

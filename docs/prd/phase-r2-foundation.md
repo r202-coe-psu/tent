@@ -125,7 +125,7 @@ System Admin / Shelter Manager กำหนดโซนของศูนย์ 
 **Consequences (testable):**
 
 - โซนรองรับประเภท: ครอบครัว, ชาย, หญิง, สัตว์เลี้ยง, กลุ่มเปราะบาง (ขยายได้)
-- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server; ทุกศูนย์ internal มีโซนอย่างน้อย 1 โซน — draft CR `draft-shelter-capacity-from-zones`, #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง)
+- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server; ทุกศูนย์ internal มีโซนอย่างน้อย 1 โซน — [CR-275](../changes/00-baseline/CR-275-shelter-capacity-from-zones.md), #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง)
 - โซนที่ปิดไม่รับ allocation ใหม่
 
 #### FR-26: Assign Person/Household to Zone

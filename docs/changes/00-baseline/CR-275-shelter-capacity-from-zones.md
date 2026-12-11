@@ -1,10 +1,10 @@
 ---
-id: draft
+id: CR-275
 title: Shelter — ความจุศูนย์ = ผลรวมความจุโซนที่เปิด, มี「โซนปกติ」อัตโนมัติ, เลิกกรอก Max Capacity
-status: draft
+status: approved
 date: 2026-12-11
 requested_by: ดีไซน์ Shelter Setting ใหม่ (5 แท็บ) — GitHub #1658
-decided_by:
+decided_by: "Soravit Sukkarn (Team Lead)"
 layer: volatile
 amends: CR-039 คอลัมน์ 17「ความจุสูงสุด (คน)」(บังคับ → ใช้เฉพาะศูนย์ภายนอก; ศูนย์อื่น derive จากโซน)
 affects:
@@ -22,7 +22,7 @@ affects:
   - docs/data/schema.md §9.1 `public_shelters.capacity`
 ---
 
-# draft-shelter-capacity-from-zones — ความจุศูนย์คำนวณจากโซน
+# CR-275 — ความจุศูนย์คำนวณจากโซน
 
 > **สรุป (TL;DR):**
 >
@@ -43,8 +43,8 @@ affects:
 
 - FR-1 — `zones[].is_default`: `bool?` (optional). `true` = โซนปกติที่ระบบสร้าง; ไม่มี key อ่านเป็น `false` (ไม่ backfill).
 - FR-2 — ศูนย์ที่ `is_external = false` ต้องมี `zones` ≥ 1 โซน. ฟอร์มไม่มีโซน → ระบบเติมโซนปกติ: `name = โซนปกติ`, `short_name = ปกติ`, `type = general`, `status = active`, `is_default = true`, `capacity = 0`, `code` = `Z{n}` ตัวถัดไปที่ยังว่าง.
-- FR-3 — โซน `is_default = true` เปลี่ยนชื่อ/ประเภท/ความจุได้ แต่**ลบไม่ได้** (ปุ่มลบปิด).
-- FR-4 — `capacity` ของศูนย์ (ไม่ใช่ external) = Σ `zones[].capacity` ที่ `status ≠ closed`. ค่านี้เป็น derived: server เขียนทับค่าที่ client ส่งมาเสมอเมื่อมี `zones` ในคำขอ.
+- FR-3 — โซน `is_default = true` เปลี่ยนชื่อ/ประเภท/ความจุได้ แต่**ลบไม่ได้** (บังคับที่ UI — ปุ่มลบปิด; ฝั่ง server บังคับ `zones ≥ 1` ตาม FR-9).
+- FR-4 — `capacity` ของศูนย์ (ไม่ใช่ external) = Σ `zones[].capacity` ที่ `status ≠ closed`. ค่านี้เป็น derived: server ไม่รับค่า `capacity` ที่ client ส่งมา — เขียนทับจากผลรวมโซนเมื่อมี `zones` ในคำขอ และทิ้งค่าที่ client ส่งมาเมื่อไม่มี `zones`.
 - FR-5 — `capacity` ตรวจแบบ `int ≥ 0` ใน schema ฐาน (เพื่อให้ปิดทุกโซนแล้วเป็น `0` ได้); `POST` สร้างศูนย์และ import ยังต้อง `capacity > 0` (= ต้องมีโซนที่เปิดและมีความจุรวม > 0). `capacity ≤ 0` ของศูนย์ internal ที่สร้างใหม่ถูกปฏิเสธ.
 - FR-6 — ความจุของแต่ละโซนในฟอร์มต้อง `> 0` (เหมือนเดิม).
 - FR-7 — invariant เดิม「ผลรวม zone capacity ≤ `capacity`」ยกเลิก (ทั้งสองค่าเป็นผลรวมเดียวกันโดยนิยาม). ข้อความแนะนำความจุ/m² ต่อโซน (`capacity-guide`) เลิกใช้.
@@ -52,8 +52,8 @@ affects:
 
 **BFF (staff, `/api/back-office/shelter`)**
 
-- FR-8 — `POST` สร้างศูนย์: ตรวจ `zones ≥ 1` (ไม่ผ่าน → `VALIDATION` 422 `ศูนย์ต้องมีโซนที่พักอย่างน้อย 1 โซน`) แล้วตั้ง `capacity = Σ open zone capacity` ก่อนเขียน.
-- FR-9 — `PATCH /{code}`: ถ้าคำขอมี `zones` (ศูนย์ internal) → ตรวจ `zones ≥ 1` แล้วตั้ง `capacity = Σ open zone capacity` ใน mutator เดียวกัน (atomic กับการเขียนโซน). ถ้าไม่มี `zones` ไม่แตะ `capacity` ที่ derive.
+- FR-8 — `POST` สร้างศูนย์: สำหรับศูนย์ internal ตรวจ `zones ≥ 1` (ไม่ผ่าน → `VALIDATION` 422 `ศูนย์ต้องมีโซนที่พักอย่างน้อย 1 โซน`), คำนวณ `capacity = Σ open zone capacity` (ไม่ใช้ค่าที่ client ส่งมา) และตรวจว่าค่าที่คำนวณได้ต้อง `> 0` (ไม่ผ่าน → `VALIDATION` 422) ก่อนเขียน.
+- FR-9 — `PATCH /{code}`: สำหรับศูนย์ internal ถ้าคำขอมี `zones` → ตรวจ `zones ≥ 1` แล้วตั้ง `capacity = Σ open zone capacity` ใน mutator เดียวกัน (atomic กับการเขียนโซน); ถ้าไม่มี `zones` → ทิ้ง `capacity` ที่ client ส่งมา (strip/ignore) และคงค่า `capacity` เดิมใน doc.
 - FR-10 — close/reopen โซน (`applyZoneTransition`): patch เขียน `zones` + `capacity` ใหม่พร้อมกัน.
 
 **Staff UI (Shelter Setting)**
@@ -82,8 +82,8 @@ affects:
 
 ## Acceptance
 
-- [ ] สร้างศูนย์ที่ไม่มีโซน → ถูกปฏิเสธ (422); ฟอร์มสร้างศูนย์มีโซนปกติให้อัตโนมัติ.
-- [ ] แก้ความจุโซน/เพิ่ม/ลบโซนแล้วบันทึกแท็บทั่วไป → `capacity` ของ doc = Σ โซนที่เปิด (แม้ client ส่ง `capacity` อื่นมา).
+- [ ] สร้างศูนย์ที่ไม่มีโซน หรือมีแต่โซนที่ปิด (`Σ open zone capacity = 0`) → ถูกปฏิเสธ (422) แม้ client ส่ง `capacity > 0` มา; ฟอร์มสร้างศูนย์มีโซนปกติให้อัตโนมัติ.
+- [ ] แก้ความจุโซน/เพิ่ม/ลบโซนแล้วบันทึกแท็บทั่วไป → `capacity` ของ doc = Σ โซนที่เปิด (แม้ client ส่ง `capacity` อื่นมา); `PATCH` ศูนย์ internal ที่ไม่มี `zones` แต่ส่ง `capacity` มา → server ทิ้ง `capacity` และคงค่าเดิมใน doc.
 - [ ] ปิดโซน → `capacity` ลดลงเท่าความจุโซนนั้นทันที; เปิดโซนกลับ → เพิ่มคืน; ปิดทุกโซน → `capacity = 0` และบันทึกได้.
 - [ ] ลบโซนปกติไม่ได้; ลบโซนอื่นได้ตราบที่ยังเหลือ ≥ 1 โซน.
 - [ ] ศูนย์ external ยังกรอก `capacity` เองได้และ BFF ไม่เขียนทับ.
@@ -100,7 +100,7 @@ affects:
 ## Migration
 
 - CouchDB: ไม่มี batch และไม่ bump `schema_v` — `is_default` เป็น optional, doc เดิมที่ไม่มี key อ่านเป็น `false`. ศูนย์เดิมที่มีโซนอยู่แล้วไม่ถูกแก้จนกว่าจะมีการบันทึกครั้งถัดไป (ตอนนั้น `capacity` ถูก derive ใหม่ — ค่าอาจเปลี่ยนถ้าเดิมกรอกไม่ตรงผลรวมโซน).
-- ศูนย์ที่มี `zones = []` อยู่แล้ว (import ก่อน CR นี้): ฟอร์มเติมโซนปกติ (`capacity = 0`) ตอนเปิดแก้ไข และต้องกรอกความจุโซนก่อนบันทึก. import หลัง CR นี้ได้โซนปกติตาม FR-14.
+- ศูนย์ที่มี `zones = []` อยู่แล้ว (import ก่อน CR นี้): ฟอร์มเติมโซนปกติ (`capacity = 0`) ตอนเปิดแก้ไข และต้องกรอกความจุโซนก่อนบันทึก. import หลัง CR นี้ได้โซนปกติตาม FR-14 — หมายเหตุ: หากใช้ import แบบอัปเดตกับศูนย์เดิมที่ `zones = []` โดยไฟล์ไม่มีแถวโซน FR-17 จะเติมโซนปกติ (10 คน) และแทนที่ `capacity` เดิมของศูนย์นั้นเป็น `10`.
 - Public / Mongo: bump `PROJECTION_VERSION` 25 → 26 → worker full bootstrap ครั้งเดียวหลัง deploy เพื่อ re-project `public_shelters.capacity` (FR-18).
 - **Backfill ความจุของศูนย์เดิม: เลื่อนไปทำทีหลัง** (คำตอบรีวิว) — ระหว่างนี้ศูนย์เดิมถูก derive ตอนบันทึกครั้งถัดไป; หน้าสาธารณะของศูนย์ที่ไม่มีโซนแสดงตาม FR-18 bullet สุดท้าย.
 - Seed: รัน `pnpm seed` ใหม่หลัง merge เพื่อยก SH001–SH004 ที่เป็น `schema_v: 1` (FR-20). ข้อมูลที่หายไปแล้วจากการบันทึก doc v1 ไม่ถูกกู้อัตโนมัติ — seed ซ้ำจะเขียน field ที่ seed กำหนดกลับให้.
@@ -113,7 +113,8 @@ affects:
 
 ## Decision log
 
+- 2026-12-11 — approved โดย Soravit Sukkarn (Team Lead) · รันเลขจาก `draft-shelter-capacity-from-zones` เป็น `CR-275` (หมวด `00-baseline`) · แก้ไข Blocker/Warning จากรีวิว PR #1691 (FR-3, FR-4, FR-8, FR-9, Migration, `schema.md` §3.1)
 - 2026-12-11 — รีวิว PR #1691 ตอบคำถามที่เปิดไว้ 3 ข้อ (ดูหัวข้อด้านบน) → เพิ่ม FR-14..FR-20; FR-15 (คอลัมน์ความจุใช้เฉพาะศูนย์ภายนอก) และ FR-17 (คงโซนเดิมตอน import อัปเดต) เป็นผลตามจาก FR-4 + FR-14 ที่ทีมเสนอ รอยืนยันในรีวิว
 
-- 2026-12-11 — spec แก้ใน branch เดียวกับ CR: `schema.md` §3.1 (`capacity` derived, `zones[].is_default`, decision-sync note) · PRD R2 และ task-breakdown 02-people (กติกาผลรวมโซน) — ทุกจุดอ้างกลับมาที่ draft นี้
+- 2026-12-11 — spec แก้ใน branch เดียวกับ CR: `schema.md` §3.1 (`capacity` derived, `zones[].is_default`, decision-sync note) · PRD R2 และ task-breakdown 02-people (กติกาผลรวมโซน) — ทุกจุดอ้างกลับมาที่ CR นี้
 - 2026-12-11 — draft (โค้ดทำก่อนตามที่เจ้าของโครงการตกลง; CR เขียนตามหลังจากรายการ delta) — รอเจ้าของโครงการ review และ approve ก่อนรันเลข CR
