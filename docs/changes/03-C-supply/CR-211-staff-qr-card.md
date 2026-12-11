@@ -171,7 +171,7 @@ migration: one-off backfill `staff_token_hash` ให้ `_users` เดิม�
 
 ### 3.8 ส่วนที่ปรับ A3 (ตัดสิน Jackyzaz 2026-12-11 · PR #1650)
 
-- **FR-SQR-46** — `staff-card` และ `rotate` ของ manager (ไม่ใช่ `system_admin`): user ที่ไม่พบ กับ user ที่ไม่มี `shelter:{ศูนย์ที่ทำงานอยู่}` ตอบ `404 NOT_FOUND` แบบเดียวกัน (ไม่บอกว่ามีบัญชีอยู่) · ผ่านแล้วแต่ไม่เข้าเงื่อนไขอื่นของ FR-SQR-11/12 (user เป็น SA/SM, มีศูนย์ที่ manager ไม่ได้ดูแล) ยังตอบ `403` · SM หลายศูนย์ไม่ส่ง `shelter_code` → `422` (`VALIDATION`) — กติกาเต็มใน [draft CR user-write-active-shelter](../draft-user-write-active-shelter.md) FR-9, FR-11, FR-12, FR-14
+- **FR-SQR-46** — `staff-card` และ `rotate` ของ manager (ไม่ใช่ `system_admin`): user ที่ไม่พบ (ไม่มี doc, ถูก soft-delete หรือเป็น repl user) กับ user ที่ไม่มี `shelter:{ศูนย์ที่ทำงานอยู่}` ตอบ `404 NOT_FOUND` แบบเดียวกัน (ไม่บอกว่ามีบัญชีอยู่) — **ตรวจก่อนเงื่อนไขอื่นทั้งหมด** รวมทั้ง `409 CONFLICT` ของบัญชีจิตอาสา (`readStaffTarget`) · ผ่านแล้วแต่ไม่เข้าเงื่อนไขอื่นของ FR-SQR-11/12 (user เป็น SA/SM, มีศูนย์ที่ manager ไม่ได้ดูแล, หรือเป็นบัญชีจิตอาสาในศูนย์นี้) ค่อยตอบ `403`/`409` ตามเดิม · SM หลายศูนย์ไม่ส่ง `shelter_code` → `422` (`VALIDATION`) — กติกาเต็มใน [draft CR user-write-active-shelter](../draft-user-write-active-shelter.md) FR-9, FR-11, FR-12, FR-14
 
 ---
 
@@ -195,7 +195,7 @@ migration: one-off backfill `staff_token_hash` ให้ `_users` เดิม�
 - [ ] **AC-16** (A1) `resolve` จาก `warehouse_staff` / `supply_coordinator` หรือ role ของศูนย์อื่น → 403 · hash ที่ไม่มีกับ user ศูนย์อื่น → 404 เหมือนกัน
 - [ ] **AC-14** unit test: token/payload parser, menu matching, scan routing, map user ที่มี `volunteer_id` · server test: mint ใน `createUser`, backfill, `me/card`, `staff-card`, `rotate`, `resolve` ทุก branch · VDU test รับ/ปฏิเสธ `staff` · `.svelte` ที่แตะผ่าน `svelte-autofixer`
 
-- [ ] **AC-18** (A3) SM ของ SH001 + SH002 ส่ง `shelter_code=SH002`: ดูบัตร / ออก QR ใหม่ให้ staff ที่อยู่ SH001 อย่างเดียว → `404` เหมือน user ที่ไม่มี · staff ของ SH002 อย่างเดียว → สำเร็จ
+- [ ] **AC-18** (A3) SM ของ SH001 + SH002 ส่ง `shelter_code=SH002`: ดูบัตร / ออก QR ใหม่ให้ staff หรือบัญชีจิตอาสาที่อยู่ SH001 อย่างเดียว (หรือถูก soft-delete) → `404` เหมือน user ที่ไม่มี (ไม่ตอบ `409`) · staff ของ SH002 อย่างเดียว → สำเร็จ
 ---
 
 ## 5. Risks ที่ยอมรับ (kong รับ 2026-10-29)
