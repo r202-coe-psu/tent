@@ -3,7 +3,7 @@ id: CR-171
 title: "`_users.edge_shelters` + soft delete — ถอดสิทธิ์/ลบ user ที่ central ต้องตามไปถึง edge"
 status: approved
 date: 2026-10-17
-updated: 2026-11-09
+updated: 2026-12-11
 requested_by: ทีม (review PR #348 edge replication — ข้อจำกัด A ใน docs/couchdb-replication/README.md §7)
 decided_by: "@net-lynx (project owner) — อนุมัติ 2026-10-18 · amendment #1179: kong — อนุมัติ 2026-11-09"
 layer: stable
@@ -88,6 +88,7 @@ related:
 - **FR-6** `createUser` เมื่อ `_users/{name}` มีอยู่แล้ว → `CONFLICT` เสมอ (ห้ามเขียนทับ doc เดิม). ถ้า doc เดิม
   `deleted_at` ไม่ว่าง ข้อความต้องบอกว่า "ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว กรุณาใช้ชื่ออื่น" (แยกจาก "มีอยู่แล้ว" ของบัญชีที่ใช้งาน)
   เพราะบัญชีที่ถูกลบไม่อยู่ในรายการ user. ชื่อที่ถูกลบถูกจองถาวร (กู้คืนบัญชี = ฟีเจอร์แยก ไม่อยู่ใน CR นี้).
+  *(แก้โดย [CR-273](CR-273-restore-deleted-user.md) — ชื่อที่ถูกลบจองไว้กับบัญชีเดิม SA / ผู้จัดการศูนย์กู้คืนบัญชีได้ (คงชื่อ) · สร้างชื่อเดิมซ้ำยังเป็น `CONFLICT` แต่ข้อความชี้ทางกู้คืน — CR-273 FR-10)*
 - **FR-7** ตรวจเบอร์ซ้ำ (`assertPhoneAvailable`) และ login ด้วยเบอร์ (`resolveLoginName` / `findUserNameByPhone`)
   ไม่นับบัญชีที่ถูกลบ.
 - **FR-8** OAuth login (Google, ThaiD) ต้องไม่ mint session ให้ doc ที่ `deleted_at` ไม่ว่าง → ถือเป็นยังไม่ผูก
@@ -211,3 +212,4 @@ user ที่ถูก `DELETE` ไปก่อน CR นี้ (tombstone) ไ
   - guard อยู่ที่ service (`assertUsersWritable`) ไม่ใช่ที่ route — กัน route ใหม่หลุด.
   - แก้รายการเส้นใน issue: `updateOwnProfile` = `PATCH /api/v1/auth/me` (ไม่ใช่เส้นแยก), grant/revoke coordinator เข้าผ่าน `/api/v1/volunteer-access` (ไม่ใช่ `shelters/[code]/staff`).
   - ไม่แตะ VDU, ไม่ bump `schema_v`, ไม่เพิ่ม field. gate เดิมคงอยู่: ห้ามติดตั้ง edge ศูนย์จริงก่อน PR implement edge mode merge.
+- 2026-12-11 — kong อนุมัติ [CR-273](CR-273-restore-deleted-user.md) แก้ FR-6: ชื่อที่ถูกลบจองไว้กับบัญชีเดิมและกู้คืนได้โดย SA / ผู้จัดการศูนย์ (แทนจองถาวรไม่มีทางกู้คืน) · FR-3 (soft delete) เพิ่ม `deleted_reason` · `_users/_design/tent_guard` v4
