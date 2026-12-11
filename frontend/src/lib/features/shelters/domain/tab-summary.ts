@@ -40,6 +40,8 @@ export function tabSummary(data: SummaryInput, tab: ShelterTabId): string {
 			return 'พื้นที่ · ที่อยู่ · บุคลากร · ห้องน้ำ · ความเสี่ยง';
 		case 'policy':
 			return 'ผู้พักพิง · สัตว์เลี้ยง · สัมภาระ · จอดรถ';
+		case 'history':
+			return 'ใคร แก้อะไร เมื่อไร';
 	}
 }
 

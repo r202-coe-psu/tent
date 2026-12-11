@@ -2,7 +2,14 @@ import type { Shelter, SubStorageItem } from './schema';
 import { sumOpenZoneCapacity } from './zone-capacity';
 import { sameSubStorage } from './storage-points';
 
-export const SHELTER_TAB_IDS = ['general', 'features', 'service-points', 'site', 'policy'] as const;
+export const SHELTER_TAB_IDS = [
+	'general',
+	'features',
+	'service-points',
+	'site',
+	'policy',
+	'history'
+] as const;
 export type ShelterTabId = (typeof SHELTER_TAB_IDS)[number];
 
 export const SHELTER_TAB_LABELS: Record<ShelterTabId, string> = {
@@ -10,7 +17,8 @@ export const SHELTER_TAB_LABELS: Record<ShelterTabId, string> = {
 	features: 'ตั้งค่าฟีเจอร์',
 	'service-points': 'จุดบริการ',
 	site: 'ข้อมูลสถานที่',
-	policy: 'ข้อมูลนโยบาย'
+	policy: 'ข้อมูลนโยบาย',
+	history: 'ประวัติการแก้ไข'
 };
 
 export const SHELTER_TAB_SAVE_LABELS: Record<ShelterTabId, string> = {
@@ -18,7 +26,8 @@ export const SHELTER_TAB_SAVE_LABELS: Record<ShelterTabId, string> = {
 	features: 'บันทึกการตั้งค่าฟีเจอร์',
 	'service-points': 'บันทึกจุดบริการ',
 	site: 'บันทึกข้อมูลสถานที่',
-	policy: 'บันทึกข้อมูลนโยบาย'
+	policy: 'บันทึกข้อมูลนโยบาย',
+	history: ''
 };
 
 export const SHELTER_TAB_FIELDS: Record<ShelterTabId, readonly string[]> = {
@@ -58,7 +67,8 @@ export const SHELTER_TAB_FIELDS: Record<ShelterTabId, readonly string[]> = {
 		'risk',
 		'delivery_note'
 	],
-	policy: ['admission_policy', 'luggage_policy', 'parking_policy']
+	policy: ['admission_policy', 'luggage_policy', 'parking_policy'],
+	history: []
 };
 
 const TABS_SAVED_TOGETHER: Partial<Record<ShelterTabId, readonly ShelterTabId[]>> = {

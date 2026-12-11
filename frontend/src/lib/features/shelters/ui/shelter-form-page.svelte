@@ -405,6 +405,14 @@
 			iconActive: 'bg-rose-700 text-white',
 			iconIdle: 'bg-rose-100 text-rose-700',
 			panel: 'border-rose-200 bg-rose-50/70'
+		},
+		history: {
+			icon: HistoryIcon,
+			subtitle: 'การเปลี่ยนแปลงข้อมูลศูนย์ทุกแท็บ — ใคร แก้อะไร เมื่อไร',
+			active: 'border-t-2 border-t-slate-600 bg-slate-50',
+			iconActive: 'bg-slate-600 text-white',
+			iconIdle: 'bg-slate-100 text-slate-600',
+			panel: 'border-slate-200 bg-slate-50/70'
 		}
 	};
 
@@ -412,7 +420,10 @@
 	const tabParam = $derived(
 		pendingTabParam === undefined ? page.url.searchParams.get('tab') : pendingTabParam
 	);
-	const activeTab = $derived(parseShelterTab(tabParam));
+	const activeTab = $derived.by(() => {
+		const tab = parseShelterTab(tabParam);
+		return visibleTabs.includes(tab) ? tab : 'general';
+	});
 
 	function navigateTab(value: string | null, replaceState: boolean) {
 		pendingTabParam = value;
@@ -476,9 +487,13 @@
 
 	const isExternal = $derived($formData.is_external === true);
 
-	const visibleTabs = $derived<ShelterTabId[]>(
-		isExternal ? ['general'] : ['general', 'features', 'service-points', 'site', 'policy']
-	);
+	const showHistoryTab = $derived(isEdit && !!id && canCloseShelter);
+	const visibleTabs = $derived<ShelterTabId[]>([
+		...((isExternal
+			? ['general']
+			: ['general', 'features', 'service-points', 'site', 'policy']) as ShelterTabId[]),
+		...(showHistoryTab ? (['history'] as ShelterTabId[]) : [])
+	]);
 
 	const mobileMenuMode = $derived(isEdit && visibleTabs.length > 1);
 	const showMobileMenu = $derived(mobileMenuMode && tabParam === null);
@@ -711,7 +726,7 @@
 			<h2 class="text-lg font-bold text-[#0A2647]">{SHELTER_TAB_LABELS[tab]}</h2>
 			<p class="text-xs text-slate-500">{TAB_META[tab].subtitle}</p>
 		</div>
-		{#if isEdit}
+		{#if isEdit && tab !== 'history'}
 			<div class="flex flex-wrap items-center gap-2.5">
 				<span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
 					<span
@@ -1078,7 +1093,10 @@
 						<div
 							role="tablist"
 							aria-label="หมวดข้อมูลศูนย์พักพิง"
-							class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+							class={[
+								'grid grid-cols-2 gap-2 sm:grid-cols-3',
+								visibleTabs.length > 5 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+							]}
 						>
 							{#each visibleTabs as tab (tab)}
 								{@const meta = TAB_META[tab]}
@@ -1297,31 +1315,6 @@
 								)}
 								{@render accordion('utilities', 'สถานะสาธารณูปโภคพื้นฐาน', Zap, utilitiesBody)}
 								{@render accordion('risk', 'ประเมินความเสี่ยงและโครงสร้าง', ShieldAlert, riskBody)}
-								{#if isEdit && id && canCloseShelter}
-									<details
-										class="group border-t border-slate-100 md:hidden"
-										data-testid="site-accordion-history"
-									>
-										<summary
-											class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50/70 sm:px-5 [&::-webkit-details-marker]:hidden"
-										>
-											<ChevronDown
-												class="h-4 w-4 shrink-0 text-slate-500 transition-transform group-not-open:-rotate-90"
-											/>
-											<span
-												class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
-											>
-												<HistoryIcon class="h-4 w-4" />
-											</span>
-											<span class="min-w-0 flex-1 text-sm font-bold text-[#0A2647]">
-												ประวัติการแก้ไข
-											</span>
-										</summary>
-										<div class="px-3 pb-4">
-											<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
-										</div>
-									</details>
-								{/if}
 							</div>
 						</div>
 
@@ -1365,7 +1358,21 @@
 						</div>
 					{/if}
 
-					{#if isEdit && visibleTabs.length > 1}
+					{#if showHistoryTab}
+						<div
+							role="tabpanel"
+							id="panel-history"
+							aria-labelledby="tab-history"
+							hidden={activeTab !== 'history'}
+							class="space-y-4"
+						>
+							{#if activeTab === 'history'}
+								<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
+							{/if}
+						</div>
+					{/if}
+
+					{#if isEdit && visibleTabs.length > 1 && activeTab !== 'history'}
 						<p class="mt-4 text-xs text-slate-500">
 							แต่ละแท็บบันทึกแยกกัน — สลับแท็บได้โดยไม่เสียข้อมูลที่กรอกค้างไว้
 							แท็บที่ยังไม่บันทึกมีจุดสีส้มกำกับ
@@ -1373,12 +1380,6 @@
 					{/if}
 				</div>
 			</form>
-
-			{#if isEdit && id && canCloseShelter}
-				<div class={['mt-6', mobileMenuMode && 'hidden md:block']}>
-					<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
-				</div>
-			{/if}
 		</div>
 
 		{#if isEdit && shelterQuery.data}
