@@ -7,7 +7,7 @@ export type ShelterTabId = (typeof SHELTER_TAB_IDS)[number];
 
 export const SHELTER_TAB_LABELS: Record<ShelterTabId, string> = {
 	general: 'ข้อมูลทั่วไป',
-	features: 'ตั้งค่าฟีเจอร์ศูนย์พักพิง',
+	features: 'ตั้งค่าฟีเจอร์',
 	'service-points': 'จุดบริการ',
 	site: 'ข้อมูลสถานที่',
 	policy: 'ข้อมูลนโยบาย'
