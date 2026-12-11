@@ -129,7 +129,7 @@ describe('EvacueePickerTable (#555)', () => {
 		// Only the rows on screen are looked up, and checked-out people are not shown.
 		expect(state.lookupIds[0]()).toEqual(['evacuee:A', 'evacuee:B']);
 		expect(document.body.textContent).not.toContain('ซ้าย');
-		expect(document.body.textContent).toContain('มีคำร้องส่งต่อค้างอยู่');
+		expect(document.body.textContent).toContain('มีคำขอส่งต่อค้างอยู่');
 		expect(document.body.textContent).toContain('โหลดเพิ่ม');
 
 		const busy = document.body.querySelector<HTMLButtonElement>('[aria-label="เลือก บุญ ทดสอบ"]')!;
