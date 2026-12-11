@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -135,6 +136,11 @@
 	// and the scroll margin that keeps a scrolled-to section clear of both bars.
 	let titleBarHeight = $state(0);
 	let tabBarHeight = $state(0);
+
+	// Which site-detail accordions are open. `open` follows this set rather than a constant: a
+	// section re-renders whenever its progress badge changes (on every keystroke), and a constant
+	// `open` then snapped a section the user had opened shut while they typed in it.
+	const openSections = new SvelteSet<SectionId>(['area']);
 
 	// See the page header effect below `superForm`.
 	const pageHeader = usePageHeader();
@@ -701,7 +707,11 @@
 	{@const progress = sectionProgress($formData, accId)}
 	<details
 		class="group border-b border-slate-100 last:border-b-0"
-		open={accId === 'area'}
+		open={openSections.has(accId)}
+		ontoggle={(event) => {
+			if (event.currentTarget.open) openSections.add(accId);
+			else openSections.delete(accId);
+		}}
 		data-testid="site-accordion-{accId}"
 	>
 		<summary

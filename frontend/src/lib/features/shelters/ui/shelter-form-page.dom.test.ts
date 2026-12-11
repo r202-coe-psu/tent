@@ -233,6 +233,29 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		}
 	});
 
+	it('keeps an opened accordion open while typing changes its progress badge', async () => {
+		const details = document.body.querySelector<HTMLDetailsElement>(
+			'[data-testid="site-accordion-address"]'
+		)!;
+		const badge = () =>
+			document.body.querySelector('[data-testid="site-accordion-progress-address"]')?.textContent;
+		details.open = true;
+		details.dispatchEvent(new Event('toggle'));
+		await settle();
+
+		const label = [...details.querySelectorAll('label')].find((l) =>
+			l.textContent?.includes('ชุมชน (Community)')
+		)!;
+		const input = document.getElementById(label.htmlFor) as HTMLInputElement;
+		const before = badge();
+		input.value = 'ชุมชนทดสอบ';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+
+		expect(badge()).not.toBe(before);
+		expect(details.open).toBe(true);
+	});
+
 	it('shows the five tabs with the general one open', () => {
 		for (const id of ['general', 'features', 'service-points', 'site', 'policy']) {
 			expect(tab(id)).not.toBeNull();
