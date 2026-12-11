@@ -176,7 +176,9 @@
 	// the stock page's receive panel — instead of the picker's own create entry, which is
 	// a centred dialog. Here the form is a full page, so the sheet has room and the
 	// donor's lines stay in view while the item is filled in.
-	const canCreateItem = $derived(canWriteShelterCatalog(authStore.user?.roles ?? []));
+	const canCreateItem = $derived(
+		canWriteShelterCatalog(authStore.user?.roles ?? [], getShelterCode())
+	);
 	const isMobileViewport = new IsMobile();
 	let createOpen = $state(false);
 	let createTarget = $state<

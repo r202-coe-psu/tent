@@ -138,7 +138,8 @@
 	// `null` = no shelter resolved: hide the way in rather than write to the 'SH001' guess.
 	const createShelterCode = $derived(resolveShelterCode());
 	const canCreateItem = $derived(
-		canWriteShelterCatalog(authStore.user?.roles ?? []) && createShelterCode !== null
+		canWriteShelterCatalog(authStore.user?.roles ?? [], createShelterCode) &&
+			createShelterCode !== null
 	);
 	let createOpen = $state(false);
 

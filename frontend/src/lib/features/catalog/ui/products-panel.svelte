@@ -75,7 +75,9 @@
 	const isSA = $derived(isSystemAdmin(roles));
 	const shelterCode = $derived(scope === 'central' ? null : getShelterCode());
 
-	const canWrite = $derived(scope === 'central' ? isSA : canWriteShelterCatalog(roles));
+	const canWrite = $derived(
+		scope === 'central' ? isSA : canWriteShelterCatalog(roles, shelterCode)
+	);
 
 	const categoriesQuery = useItemCategories(() => shelterCode);
 	const itemsQuery = useItemMasters(() => shelterCode);
