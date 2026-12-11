@@ -56,6 +56,7 @@
 		parseShelterTab,
 		resetTab,
 		tabPatchInput,
+		tabsSavedTogether,
 		type ShelterTabId
 	} from '../domain/shelter-tabs';
 	import { sumOpenZoneCapacity, withDefaultZone, makeDefaultZone } from '../domain/zone-capacity';
@@ -515,7 +516,9 @@
 		if (!isEdit || !baseline || isPending) return;
 		syncDerivedFields();
 		const result = await form.validateForm({ update: false });
-		const invalidHere = findInvalidSectionIds(result.errors, SHELTER_TAB_FIELDS).includes(tab);
+		const invalidHere = findInvalidSectionIds(result.errors, SHELTER_TAB_FIELDS).some((id) =>
+			tabsSavedTogether(tab).includes(id as ShelterTabId)
+		);
 		if (invalidHere) {
 			showValidationSummary = true;
 			await form.validateForm({ update: true });

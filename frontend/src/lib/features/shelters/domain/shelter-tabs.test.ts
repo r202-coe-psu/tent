@@ -8,7 +8,8 @@ import {
 	parseShelterTab,
 	resetTab,
 	tabPatchInput,
-	tabSlice
+	tabSlice,
+	tabsSavedTogether
 } from './shelter-tabs';
 
 const doc = {
@@ -147,8 +148,10 @@ describe('tabPatchInput', () => {
 		expect(tabPatchInput(ext, 'general').capacity).toBeUndefined();
 	});
 
-	it('sends only feature_flags on the features tab', () => {
-		expect(Object.keys(tabPatchInput(doc, 'features'))).toEqual(['feature_flags']);
+	it('sends feature_flags with the three policies on the features tab, nothing else', () => {
+		expect(Object.keys(tabPatchInput(doc, 'features')).sort()).toEqual(
+			['admission_policy', 'feature_flags', 'luggage_policy', 'parking_policy'].sort()
+		);
 	});
 
 	it('omits common_areas on service points when the points did not change', () => {
@@ -172,5 +175,62 @@ describe('tabPatchInput', () => {
 
 	it('never sends sub_storage from the site tab', () => {
 		expect(tabPatchInput(doc, 'site').common_areas).toEqual({ central_kitchen: true });
+	});
+});
+
+describe('feature flags and policies are saved together', () => {
+	const withPolicies = {
+		...doc,
+		feature_flags: { allow_vehicles: true },
+		parking_policy: { availability: 'available', supported_vehicles: [], rules: [] },
+		luggage_policy: { limitation: 'no_limit', rules: [] }
+	};
+	const toggledOff = {
+		...copy(withPolicies),
+		feature_flags: { allow_vehicles: false },
+		parking_policy: { availability: 'none', supported_vehicles: [], rules: [] }
+	};
+
+	it('links the features tab with the policy tab, and no other tab', () => {
+		expect(tabsSavedTogether('features')).toEqual(['features', 'policy']);
+		expect(tabsSavedTogether('policy')).toEqual(['features', 'policy']);
+		expect(tabsSavedTogether('general')).toEqual(['general']);
+		expect(tabsSavedTogether('site')).toEqual(['site']);
+	});
+
+	it('marks both tabs dirty when a feature toggle clears its policy', () => {
+		expect(dirtyTabs(toggledOff, withPolicies)).toEqual(['features', 'policy']);
+	});
+
+	it.each(['features', 'policy'] as const)(
+		'saving %s sends the flags and all three policies',
+		(tab) => {
+			const input = tabPatchInput(toggledOff, tab) as Record<string, unknown>;
+			expect(Object.keys(input).sort()).toEqual(
+				['admission_policy', 'feature_flags', 'luggage_policy', 'parking_policy'].sort()
+			);
+			expect(input.feature_flags).toEqual({ allow_vehicles: false });
+			expect(input.parking_policy).toMatchObject({ availability: 'none' });
+		}
+	);
+
+	it.each(['features', 'policy'] as const)('a saved %s clears the dirty mark on both', (tab) => {
+		const baseline = applySavedTab(copy(withPolicies), toggledOff, tab);
+		expect(dirtyTabs(toggledOff, baseline)).toEqual([]);
+	});
+
+	it.each(['features', 'policy'] as const)('cancelling %s restores flags and policies', (tab) => {
+		const restored = resetTab(copy(toggledOff), withPolicies, tab);
+		expect(restored.feature_flags).toEqual({ allow_vehicles: true });
+		expect(restored.parking_policy).toMatchObject({ availability: 'available' });
+		expect(dirtyTabs(restored, withPolicies)).toEqual([]);
+	});
+
+	it('leaves the other tabs untouched when saving features', () => {
+		const edited = { ...copy(toggledOff), name: 'แก้ชื่อ' };
+		const input = tabPatchInput(edited, 'features') as Record<string, unknown>;
+		expect('name' in input).toBe(false);
+		const baseline = applySavedTab(copy(withPolicies), edited, 'features');
+		expect(dirtyTabs(edited, baseline)).toEqual(['general']);
 	});
 });
