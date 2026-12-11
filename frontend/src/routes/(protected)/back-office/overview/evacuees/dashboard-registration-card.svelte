@@ -76,15 +76,22 @@
 			{/if}
 		</div>
 
-		<div class="flex flex-wrap items-end gap-3">
-			<div class="min-w-0 space-y-1.5">
-				<label for="registration-range-preset" class="text-sm font-semibold text-foreground">
-					ช่วงวันที่
-				</label>
+		<!-- One labelled group: the preset and, for a custom range, the picker next to it — same
+			sizing as the food overview's range controls. -->
+		<div
+			class="w-full min-w-0 space-y-1.5 sm:w-auto"
+			role="group"
+			aria-labelledby="registration-range-label"
+		>
+			<span id="registration-range-label" class="block text-sm font-semibold text-foreground">
+				ช่วงวันที่
+			</span>
+			<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
 				<Select.Root type="single" bind:value={() => preset, selectPreset}>
 					<Select.Trigger
 						id="registration-range-preset"
-						class="h-11 w-44 min-w-0 rounded-xl bg-background px-3 shadow-xs"
+						aria-labelledby="registration-range-label"
+						class="h-11 w-full min-w-0 rounded-lg bg-background px-3 shadow-2xs sm:h-10 sm:w-44 sm:data-[size=default]:h-10"
 					>
 						<span class="truncate">{PRESET_LABELS[preset]}</span>
 					</Select.Trigger>
@@ -94,13 +101,8 @@
 						{/each}
 					</Select.Content>
 				</Select.Root>
-			</div>
 
-			{#if preset === 'custom'}
-				<div class="max-w-full min-w-0 space-y-1.5">
-					<label for="registration-range-custom" class="text-sm font-semibold text-foreground">
-						กำหนดช่วง
-					</label>
+				{#if preset === 'custom'}
 					<DateRangePicker
 						id="registration-range-custom"
 						ariaLabel="ช่วงวันที่ของสถิติการลงทะเบียน"
@@ -108,10 +110,10 @@
 						to={customRange?.to}
 						{maxValue}
 						onRangeChange={(next) => (customRange = next)}
-						class="h-11 min-w-0 rounded-xl sm:min-w-[16rem]"
+						class="h-11 w-full min-w-0 rounded-lg bg-background sm:h-10 sm:w-auto sm:min-w-[16rem]"
 					/>
-				</div>
-			{/if}
+				{/if}
+			</div>
 		</div>
 	</div>
 

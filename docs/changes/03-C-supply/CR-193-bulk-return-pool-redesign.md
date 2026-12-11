@@ -3,7 +3,7 @@ id: CR-193
 title: CR-193 — ออกแบบ bulk_return_pool ใหม่เป็น "กองรวมตอนรับของคืน" (pool header + entry/move/void event log)
 status: approved
 date: 2026-10-22
-updated: 2026-11-02
+updated: 2026-12-07
 requested_by: feedback ระบบคลัง & เบิกของ ข้อ 4–5 (GitHub #657, #658)
 decided_by: kong (decisions 2026-10-22 — https://github.com/r202-coe-psu/tent/pull/768#issuecomment-6339918664; approved 2026-10-25)
 layer: stable
@@ -21,6 +21,7 @@ affects:
   - (ข้อ 36 — kong ตัดสิน 2026-10-28) #976: application `bulk-return-pool-v3-read.ts` (loan read degrade → `loan_refs_unavailable`) · domain `bulk-return-pool-overview.ts` (`loan_refs_unavailable`, `liveEntriesOf` / `liveLoanRefCount`) · application `query/read-queries.ts` + `$lib/db/query-client.ts` (overview re-checks at once while degraded — staleTime 0) · UI model `bulk-return-pool-v3.ts` / `bulk-return-work-queue.ts` (ตัวกรองบอร์ด/คิวงาน) · `BulkReturnPoolBoard.svelte` (banner/ป้าย) · จุดของฉัน (#977) · timeline หน้ากอง (#978) · คิวงานตาม role + redirect ลิงก์กอง (#980) — ไม่มี schema change
   - (ข้อ 37 — kong approve 2026-10-30) #950: application bulk-return-pool-v3-{lifecycle,add-entry,shared,missed-loans,read}.ts · data distribution-log.repository.ts (mutateLogCAS beforeWrite) · domain bulk-return-pool-{summary,v3,overview}.ts · people/volunteers ค้นชื่อตาม id · UI ฟอร์มรับของ / ตรวจรับ / หน้ากอง / บอร์ด / คิวงาน · localStorage lastBulkReturnPool — ไม่มี schema change
   - (decision sync 2026-11-02 — kong, ข้อ 22) ป้ายปุ่มตัวกรองหน้าใบเบิก "ต้องติดตาม" → "รอดำเนินการ" — copy ใน UI เท่านั้น: frontend/src/lib/features/distribution/ui/back-office/TicketFilters.svelte · ความหมายของปุ่ม (สถานะตามบทบาท) ไม่เปลี่ยน — ไม่มี schema change
+  - (decision sync 2026-12-07 — kong, ข้อ 22, [#1598](https://github.com/r202-coe-psu/tent/pull/1598#issuecomment-7355053051)) เอาปุ่มตัวกรอง "รอดำเนินการ" ออกจากหน้าใบเบิก พร้อมพารามิเตอร์ `?follow=1` เพราะมีตัวกรองสถานะอยู่แล้ว — UI เท่านั้น: frontend/src/lib/features/distribution/ui/back-office/TicketFilters.svelte, TicketManagementPage.svelte, model/ticket-filters.ts, model/ticket-url-state.ts — ไม่มี schema change
 ---
 
 # CR-193 — ออกแบบ bulk_return_pool ใหม่เป็นกองรวมตอนรับของคืน
@@ -319,10 +320,9 @@ D1–D5 ข้างบนยังมีผลตามเดิม (ปรั�
 
 ### 22. ตัวกรองหน้าใบเบิก (เพิ่ม 2026-10-26)
 
-- **ตัดสิน:** ช่วงวันที่**สร้าง** · เลือกหลายสถานะ (จำกัดในแท็บกลุ่มที่เลือก) · ปุ่ม "ต้องติดตาม" ตามบทบาท (เปลี่ยนป้ายเป็น "รอดำเนินการ" — decision sync 2026-11-02)
-  (คลัง: รอจัด, พร้อมส่ง, รอตรวจรับคืน, ตรวจรับคืนแล้ว · หน้างาน: กำลังนำส่ง) · เก็บตัวกรองทั้งหมดใน URL · เปลี่ยนตัวกรองแล้วกลับหน้า 1
+- **ตัดสิน:** ช่วงวันที่**สร้าง** · เลือกหลายสถานะ (จำกัดในแท็บกลุ่มที่เลือก) · ~~ปุ่ม "ต้องติดตาม" ตามบทบาท (เปลี่ยนป้ายเป็น "รอดำเนินการ" — decision sync 2026-11-02)~~ **เอาออกแล้ว (decision sync 2026-12-07 — kong):** ผู้ใช้เลือกสถานะเองจากตัวกรอง "สถานะ"; ลิงก์เก่าที่มี `?follow=1` เปิดได้แต่ไม่กรอง · เก็บตัวกรองทั้งหมดใน URL · เปลี่ยนตัวกรองแล้วกลับหน้า 1
 - **เหตุผล:** ใบเบิกไม่มี timestamp ตอนปล่อยของ (มีแค่ `dispatched_by`/`updated_at`) จึงกรองวันที่ปล่อยไม่ได้ ·
-  สถานะที่ "ต้องติดตาม" อ้างตามปุ่มที่ `TicketActionPanel` แสดงให้แต่ละบทบาท
+  (เหตุผลเดิมของปุ่ม "ต้องติดตาม": อ้างสถานะตามปุ่มที่ `TicketActionPanel` แสดงให้แต่ละบทบาท — เลิกใช้พร้อมปุ่ม)
 - **ตัดสิน (ผู้เสนอ PR — Nekokun2004, 2026-10-27):** ไม่ทำตัวกรองวันที่ปล่อยของใน PR นี้ (ต้องเพิ่ม field ใหม่ = CR แยก) — คงตัวกรองตามวันที่สร้างตามที่ implement
 
 ### 23. "ต้องจัดการ" ใน overview รวมยอดยืมที่ถูกปิดกลางทาง (เพิ่ม 2026-10-26) (แก้โดยข้อ 36.1, 37.8)
@@ -798,3 +798,4 @@ VDU อ่านเอกสารอื่นไม่ได้ — กติ�
 - 2026-10-29 — ข้อ 37 ปรับ: 37.3 เพิ่มข้อยกเว้น entry ที่เปิดยอดยืมกลับแล้ว (ข้อ 35) · 37.5 void หลัง snapshot ไม่มีผล (ตาม FR-33.1) และ replay ของ entry ที่ void แล้วคืนผลทันที · 37.3 กอง OPEN ที่ถูกล็อกไม่แสดงรายการตัดยอดยืมที่ค้าง · ข้อความกองถูกล็อกระบุ 'ส่งเข้าคลังหรือยกเลิก' · 37.5 ระบุข้อจำกัดช่วง fence กับการเขียน loan — ไม่เปลี่ยน shape/`schema_v`/VDU
 - 2026-10-29 — ข้อ 37 (37.1–37.10) เสนอพร้อม implementation ใน #1008 — ยังรอ kong อนุมัติ; รวม §37.3 (replay ไม่ตัดซ้ำ entry ที่เปิดยอดยืมกลับแล้ว, กอง OPEN ที่ถือ lock ไม่แสดงรายการซ่อม แต่แสดงข้อความ "กองนี้กำลังถูกส่งเข้าคลังหรือยกเลิกอยู่ ตัดยอดยืมที่ค้างได้หลังเสร็จ") และ §37.5 (void หลัง snapshot ไม่มีผล)
 - 2026-10-30 — **ข้อ 37 approved (kong)** ทั้ง 37.1–37.10 ตามที่เสนอใน #1008 ไม่มีแก้ — รวมข้อจำกัดที่ระบุไว้: SUBMIT lock ค้างบล็อก submit ของกองที่อ้างถึง และสองกองที่อ้างถึงกันแล้ว submit พร้อมกันอาจหมดเวลาทั้งคู่ (37.1), ข้อมูลที่นับซ้ำไปแล้วไม่มี script ซ่อม (37.2), ช่วงแข่งของ void กับการเขียน loan ซ่อมด้วย "ตัดยอดยืมที่ค้าง" (37.5) — ไม่เปลี่ยน shape/`schema_v`/VDU
+- 2026-12-07 — **kong ตัดสิน (decision sync, [#1598](https://github.com/r202-coe-psu/tent/pull/1598#issuecomment-7355053051)):** เอาปุ่มตัวกรอง "รอดำเนินการ" (เดิม "ต้องติดตาม") ออกจากหน้าใบเบิก เพราะมีตัวกรองสถานะอยู่แล้ว — แก้ข้อ 22 · UI เท่านั้น ไม่เปลี่ยน shape/`schema_v`/VDU

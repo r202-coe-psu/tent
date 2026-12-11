@@ -95,9 +95,17 @@
 		initialPoolId?: string | null;
 		/** Fired whenever the open pool changes (`null` = closed), so the host can sync the URL. */
 		onSelectedPoolChange?: (poolId: string | null) => void;
+		/** The host page renders "เปิดกองใหม่" in its own header and calls `openNewPool()`. */
+		hostOpensPool?: boolean;
 	}
 
-	let { shelterCode, lifecycleActions, initialPoolId, onSelectedPoolChange }: Props = $props();
+	let {
+		shelterCode,
+		lifecycleActions,
+		initialPoolId,
+		onSelectedPoolChange,
+		hostOpensPool = false
+	}: Props = $props();
 
 	const activeShelterCode = $derived(
 		shelterCode ?? shelterStore.selectedShelterCode ?? getShelterCode()
@@ -138,6 +146,11 @@
 	let storageFilter = $state('all');
 	let needsAttention = $state(false);
 	let openDialogVisible = $state(false);
+
+	/** Opens the "เปิดกองใหม่" dialog; for hosts that set `hostOpensPool`. */
+	export function openNewPool() {
+		openDialogVisible = true;
+	}
 	let addDialogOpen = $state(false);
 	let addPoolId = $state<string | undefined>(undefined);
 	// Writable derived: follows `initialPoolId` (deep link / URL), local selections override it.
@@ -359,7 +372,7 @@
 				</p>
 			</div>
 		</div>
-		{#if canManage || (canWriteEntry && hasOpenPool)}
+		{#if (canManage && !hostOpensPool) || (canWriteEntry && hasOpenPool)}
 			<div class="flex flex-col gap-2 sm:flex-row">
 				{#if canWriteEntry && hasOpenPool}
 					<Button
@@ -371,7 +384,7 @@
 						รับของเข้ากอง
 					</Button>
 				{/if}
-				{#if canManage}
+				{#if canManage && !hostOpensPool}
 					<Button
 						type="button"
 						variant={canWriteEntry && hasOpenPool ? 'outline' : 'default'}
@@ -451,7 +464,7 @@
 				bind:value={search}
 				placeholder="ค้นหาชื่อกองหรือชื่อผู้คืน"
 				aria-label="ค้นหากองรับคืนตามชื่อกองหรือชื่อผู้คืน"
-				class="h-11 w-full pl-9 text-base sm:h-10 sm:text-sm"
+				class="h-11 w-full rounded-lg pl-9 text-base shadow-2xs sm:h-10 sm:text-sm"
 			/>
 		</div>
 		<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -502,7 +515,7 @@
 						<Select.Trigger
 							id="bulk-pool-item-filter"
 							aria-label="กรองตามชนิดสินค้า"
-							class="min-h-11 min-w-[160px]"
+							class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
 						>
 							<span class="truncate">{itemFilterLabel}</span>
 						</Select.Trigger>
@@ -533,7 +546,7 @@
 						<Select.Trigger
 							id="bulk-pool-storage-filter"
 							aria-label="กรองตามที่เก็บ"
-							class="min-h-11 min-w-[160px]"
+							class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
 						>
 							<span class="truncate">{storageFilterLabel}</span>
 						</Select.Trigger>

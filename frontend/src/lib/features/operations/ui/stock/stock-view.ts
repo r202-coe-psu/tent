@@ -2,30 +2,28 @@ import { addQty, qtyGt } from '$lib/utils/qty';
 import { canAccessDonations, canChangeStock } from '$lib/auth/roles';
 import { formatThaiShortDate } from '$lib/utils/date';
 import { expiryInstant } from '../../domain/expiry-instant';
-import type { IncomingItemTotal, IncomingRow } from '../../domain/incoming-stock';
+import type { IncomingItemSummary, IncomingRow } from '../../domain/incoming-stock';
 import type { StockLotBalance } from '../../domain/operations';
 import { formatTimeUntilExpiry } from '../../domain/lot-age';
 import { DEFAULT_STORAGE_LABEL, type StoragePointRef } from '../../domain/lot-storage';
-import {
-	stockUrgencyRank,
-	type StockExpiryState,
-	type StockQtyStatus
-} from '../../domain/stock-summary';
+import type { StockExpiryState, StockQtyStatus } from '../../domain/stock-summary';
 
 /** A card / filter value: which kind of "needs attention" row to show. */
 export type StockStatusFilter = 'expired' | 'empty' | 'low' | 'expiring' | 'has_expiry';
 
-export type StockSort = 'urgency' | 'name' | 'qty';
+export type StockSort = 'expiry' | 'name' | 'qty';
 
 export type StockBadgeTone = 'critical' | 'warning' | 'ok';
 
 /** Incoming goods (#1153) of one item, attached to a row only while the switch is on. */
 export interface RowIncoming {
-	/** Sum of base-unit qty of `rows`. */
+	/** Sum of base-unit qty over every incoming row, not only `rows`. */
 	qty: string;
 	/** Earliest dated row (Bangkok `YYYY-MM-DD`); null when none is dated. */
 	earliestDate: string | null;
+	/** The first rows only (#1280) — `rowCount` says how many the total covers. */
 	rows: IncomingRow[];
+	rowCount: number;
 }
 
 /** What the view logic needs to know about one stock row. */
@@ -147,13 +145,20 @@ export function incomingAvailable(loc: string, selfPurchased = false): boolean {
  */
 export function attachIncoming<T extends StockRowBase>(
 	rows: readonly T[],
-	totals: readonly IncomingItemTotal[]
+	totals: readonly IncomingItemSummary[]
 ): T[] {
 	const byItem = new Map(totals.filter((t) => qtyGt(t.qty, 0)).map((t) => [t.item_id, t]));
 	if (byItem.size === 0) return [...rows];
 	return rows.map((r) => {
 		const t = byItem.get(r._id);
-		return t ? { ...r, incoming: { qty: t.qty, earliestDate: t.earliest_date, rows: t.rows } } : r;
+		if (!t) return r;
+		const incoming = {
+			qty: t.qty,
+			earliestDate: t.earliest_date,
+			rows: t.rows,
+			rowCount: t.row_count
+		};
+		return { ...r, incoming };
 	});
 }
 
@@ -170,13 +175,17 @@ export function formatIncomingDay(date: string): string {
 	return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 }
 
-/** "ในคลัง X · กำลังมา Y (เร็วสุด d MMM)" — the line under the bar (#1153 FR-16). */
-export function incomingCaption(row: Pick<StockRowBase, 'qtyOnHand' | 'incoming'>): string | null {
+/** "ในคลังมี X กก. · กำลังมาอีก Y กก. (เร็วสุด d MMM)" — the line under the bar (#1153 FR-16). */
+export function incomingCaption(
+	row: Pick<StockRowBase, 'qtyOnHand' | 'incoming'>,
+	unitLabel = ''
+): string | null {
 	if (!row.incoming) return null;
 	const earliest = row.incoming.earliestDate
 		? ` (เร็วสุด ${formatIncomingDay(row.incoming.earliestDate)})`
 		: '';
-	return `ในคลัง ${row.qtyOnHand} · กำลังมา ${row.incoming.qty}${earliest}`;
+	const unit = unitLabel ? ` ${unitLabel}` : '';
+	return `ในคลังมี ${row.qtyOnHand}${unit} · กำลังมาอีก ${row.incoming.qty}${unit}${earliest}`;
 }
 
 export const INCOMING_SOURCE_LABEL: Record<IncomingRow['source'], string> = {
@@ -193,6 +202,23 @@ export function incomingRowHref(row: IncomingRow, roles: readonly string[]): str
 		return canAccessDonations(roles, row.shelter_code) ? '/back-office/stock-donations' : null;
 	}
 	return canChangeStock(roles, row.shelter_code) ? '/back-office/supply?tab=transfer' : null;
+}
+
+/** How many incoming rows the popover does not list (#1280); 0 when it lists them all. */
+export function incomingHiddenCount(incoming: Pick<RowIncoming, 'rows' | 'rowCount'>): number {
+	return Math.max(0, incoming.rowCount - incoming.rows.length);
+}
+
+/**
+ * Where "และอีก N รายการ" links: the donation list, when the user may open it for the shelter the
+ * goods go to. null otherwise.
+ */
+export function incomingMoreHref(
+	incoming: Pick<RowIncoming, 'rows'>,
+	roles: readonly string[]
+): string | null {
+	const shelter = incoming.rows[0]?.shelter_code;
+	return shelter && canAccessDonations(roles, shelter) ? '/back-office/stock-donations' : null;
 }
 
 /**
@@ -259,7 +285,7 @@ function byEarliestExpiry(a: StockRowBase, b: StockRowBase): number {
 	return expiryInstant(a.earliestExpiry) - expiryInstant(b.earliestExpiry);
 }
 
-/** Sort a copy. `urgency` = rank, then earliest expiry, then name; `qty` = least first. */
+/** Sort a copy. `expiry` = earliest expiry (none last), then name; `qty` = least first. */
 export function sortRows<T extends StockRowBase>(rows: readonly T[], sort: StockSort): T[] {
 	const copy = [...rows];
 	switch (sort) {
@@ -271,13 +297,8 @@ export function sortRows<T extends StockRowBase>(rows: readonly T[], sort: Stock
 					(qtyGt(a.qtyOnHand, b.qtyOnHand) ? 1 : qtyGt(b.qtyOnHand, a.qtyOnHand) ? -1 : 0) ||
 					byName(a, b)
 			);
-		case 'urgency':
-			return copy.sort(
-				(a, b) =>
-					stockUrgencyRank(a.status, a.expiryState) - stockUrgencyRank(b.status, b.expiryState) ||
-					byEarliestExpiry(a, b) ||
-					byName(a, b)
-			);
+		case 'expiry':
+			return copy.sort((a, b) => byEarliestExpiry(a, b) || byName(a, b));
 	}
 }
 
@@ -306,9 +327,9 @@ export interface StockBadge {
  */
 export function statusBadges(row: Pick<StockRowBase, 'status' | 'expiryState'>): StockBadge[] {
 	const badges: StockBadge[] = [];
-	if (row.expiryState === 'expired') badges.push({ label: 'หมดอายุ', tone: 'critical' });
-	if (row.status === 'empty') badges.push({ label: 'หมด', tone: 'critical' });
-	else if (row.status === 'low') badges.push({ label: 'ใกล้หมด', tone: 'warning' });
+	if (row.expiryState === 'expired') badges.push({ label: 'หมดอายุแล้ว', tone: 'critical' });
+	if (row.status === 'empty') badges.push({ label: 'ของหมด', tone: 'critical' });
+	else if (row.status === 'low') badges.push({ label: 'เหลือน้อย', tone: 'warning' });
 	if (row.expiryState === 'expiring') badges.push({ label: 'ใกล้หมดอายุ', tone: 'warning' });
 	return badges.length > 0 ? badges : [{ label: 'ปกติ', tone: 'ok' }];
 }
@@ -316,7 +337,7 @@ export function statusBadges(row: Pick<StockRowBase, 'status' | 'expiryState'>):
 export interface ExpiryLabel {
 	/** "—" when no remaining lot has an expiry. */
 	text: string;
-	/** Relative clock, e.g. "หมดแล้ว 1 วัน" or "2 วัน". */
+	/** Relative clock, e.g. "หมดอายุแล้ว 1 วัน" or "2 วัน". */
 	relative: string | null;
 	tone: 'critical' | 'warning' | 'muted';
 }

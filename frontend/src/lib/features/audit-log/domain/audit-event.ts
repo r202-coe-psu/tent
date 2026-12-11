@@ -2,7 +2,7 @@ import { capabilitiesForShelter, shelterCodesFromRoles } from '$lib/auth/roles';
 export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'status_change', 'other'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
-export const AUDIT_ACTOR_KINDS = ['user', 'system', 'worker'] as const;
+export const AUDIT_ACTOR_KINDS = ['user', 'system', 'worker', 'unknown'] as const;
 export type AuditActorKind = (typeof AUDIT_ACTOR_KINDS)[number];
 
 export const AUDIT_ENTITY_TYPES = [
@@ -10,7 +10,17 @@ export const AUDIT_ENTITY_TYPES = [
 	'user',
 	'master_data',
 	'api_key',
-	'thirdparty_client'
+	'thirdparty_client',
+	'item_category',
+	'item_master',
+	'recipe',
+	'unit_of_measure',
+	'food_sphere_standard',
+	'requirement_group',
+	'replenishment_policy',
+	'evacuee',
+	'household',
+	'medical'
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
@@ -27,13 +37,15 @@ export const AUDIT_EVENTS = {
 	userRolesChanged: 'user.roles_changed',
 	userDeleted: 'user.deleted',
 	userPasswordReset: 'user.password_reset',
+	userStaffCardRotated: 'user.staff_card_rotated',
 	masterDataUpdated: 'master_data.updated',
 	apiKeyCreated: 'api_key.created',
 	apiKeyUpdated: 'api_key.updated',
 	apiKeyRevoked: 'api_key.revoked',
 	thirdpartyClientCreated: 'thirdparty_client.created',
 	thirdpartyClientUpdated: 'thirdparty_client.updated',
-	thirdpartyClientDeleted: 'thirdparty_client.deleted'
+	thirdpartyClientDeleted: 'thirdparty_client.deleted',
+	thirdpartyClientSecretViewed: 'thirdparty_client.secret_viewed'
 } as const;
 export type AuditEventName = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
 
@@ -59,11 +71,18 @@ export interface AuditEvent {
 	shelter_code: string | null;
 	changes?: AuditChange[];
 	reason?: string | null;
-	source: 'bff' | 'worker_copy';
+	source: 'bff' | 'worker_copy' | 'worker_diff';
 	source_ref?: string | null;
+	changes_unknown?: boolean;
 }
 
-export const AUDIT_VALUE_ALLOWLIST: Record<AuditEntityType, readonly string[]> = {
+/**
+ * Value allowlist for events the BFF records itself (`recordAudit`, CR-259 FR-30): only these
+ * fields keep `from`/`to`; any other changed field is recorded by name. Types the worker diffs
+ * from CouchDB (catalog, SOP, evacuee, household, medical) are not here — the worker records
+ * every field except a privacy denylist (`VALUE_DENYLIST` in `worker/src/worker/audit_diff.py`).
+ */
+export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly string[]>> = {
 	shelter: [
 		'name',
 		'operation_status',
@@ -125,7 +144,7 @@ export function computeAuditChanges(
 ): AuditChange[] {
 	const prev = (before ?? {}) as Record<string, unknown>;
 	const next = (after ?? {}) as Record<string, unknown>;
-	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType]);
+	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType] ?? []);
 	const fields = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
 		.filter((f) => !IGNORED_FIELDS.has(f))
 		.sort();

@@ -13,6 +13,7 @@
 	import { toast } from 'svelte-sonner';
 	import Users from '@lucide/svelte/icons/users';
 	import Search from '@lucide/svelte/icons/search';
+	import LogIn from '@lucide/svelte/icons/log-in';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import UserX from '@lucide/svelte/icons/user-x';
 	import {
@@ -556,6 +557,7 @@
 										onclick={() => handleCheckIn(e)}
 										disabled={checkIn.isPending}
 									>
+										<LogIn class="h-3.5 w-3.5" />
 										เช็คอิน
 									</Button>
 								{/if}
@@ -593,7 +595,7 @@
 						<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
 						<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
 						<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
-						<Table.Head class="text-center font-semibold text-foreground">จัดการ</Table.Head>
+						<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
@@ -636,18 +638,7 @@
 								<StayStatusBadge status={e.current_stay.status} size="sm" />
 							</Table.Cell>
 							<Table.Cell class="text-center">
-								<div class="flex justify-center gap-1.5">
-									{#if canCheckInEvacuee(e)}
-										<Button
-											variant="outline"
-											size="sm"
-											onclick={() => handleCheckIn(e)}
-											disabled={checkIn.isPending}
-										>
-											เช็คอิน
-										</Button>
-									{/if}
-
+								<div class="flex justify-start gap-1.5">
 									<Button
 										variant="outline"
 										size="sm"
@@ -657,6 +648,17 @@
 										<Pencil class="h-3.5 w-3.5" />
 										แก้ไข
 									</Button>
+									{#if canCheckInEvacuee(e)}
+										<Button
+											variant="outline"
+											size="sm"
+											onclick={() => handleCheckIn(e)}
+											disabled={checkIn.isPending}
+										>
+											<LogIn class="h-3.5 w-3.5" />
+											เช็คอิน
+										</Button>
+									{/if}
 								</div>
 							</Table.Cell>
 						</Table.Row>

@@ -40,13 +40,16 @@
 		zoneLabel
 	} from '$lib/features/people';
 	import {
+		canAccessManagerPages,
 		hasShelterScope,
 		hasStaffCapability,
 		isShelterManager,
 		isSystemAdmin
 	} from '$lib/auth/roles';
-	import { getShelterCode } from '$lib/db/shelter';
+	import { canOverrideStayStatus } from '../../domain/stay-status-override';
+	import { getShelterCode, resolveContextShelterCode } from '$lib/db/shelter';
 	import { authStore } from '$lib/stores/auth.svelte';
+	import { EntityHistory } from '$lib/features/audit-log';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { formatDisplayDateTime } from '$lib/utils/date';
 	import type {
@@ -107,14 +110,15 @@
 	});
 	const profileReadonly = $derived(readonly || !canEditProfile);
 
-	/** Overriding a stay status (any → any, CR-262 A1) is manager-level: system_admin, or shelter_manager of the current shelter. */
-	const canRevertStatus = $derived.by(() => {
-		if (profileReadonly || !authStore.user) return false;
-		const roles = authStore.user.roles;
-		if (isSystemAdmin(roles)) return true;
-		const currentShelter = (shelterStore.selectedShelterCode ?? getShelterCode()).toUpperCase();
-		return hasShelterScope(roles, currentShelter) && isShelterManager(roles, currentShelter);
-	});
+	/** Overriding a stay status (any → any, CR-262 A1): see `canOverrideStayStatus`. */
+	const canRevertStatus = $derived(
+		!profileReadonly &&
+			!!authStore.user &&
+			canOverrideStayStatus(
+				authStore.user.roles,
+				shelterStore.selectedShelterCode ?? getShelterCode()
+			)
+	);
 
 	const STATUS_STYLE: Record<StayStatus, { colorClass: string; dotClass: string }> = {
 		active: {
@@ -191,6 +195,12 @@
 	// createQuery() options run eagerly at call time, not lazily on first access,
 	// so referencing `evacuee` before this line throws a TDZ ReferenceError.
 	const evacuee = $derived(evacueeQuery.data ?? null);
+	// No 'SH001' fallback: a system admin with no shelter selected reads the
+	// evacuee's history across shelters instead of one guessed shelter.
+	const historyShelterCode = $derived(resolveContextShelterCode()?.toUpperCase() ?? null);
+	const canSeeHistory = $derived(
+		canAccessManagerPages(authStore.user?.roles ?? [], historyShelterCode)
+	);
 	const householdQuery = useHousehold(
 		() => evacuee?.household_id ?? '',
 		() => !!evacuee?.household_id
@@ -976,6 +986,13 @@
 						</li>
 					</ol>
 				</section>
+				{#if canSeeHistory}
+					<EntityHistory
+						entityType="evacuee"
+						entityId={evacuee._id}
+						shelterCode={historyShelterCode}
+					/>
+				{/if}
 			</div>
 		</div>
 	</div>

@@ -1,5 +1,5 @@
 /**
- * Kitchen journey (ครัวกลางและอาหาร ↔ เบิกวัตถุดิบครัว) against the real local CouchDB.
+ * Kitchen journey (ครัวและอาหาร ↔ เบิกวัตถุดิบครัว) against the real local CouchDB.
  *
  * 1. Shelter manager adds an E2E recipe (BOM) from the "สูตรอาหาร (BOM)" tab — kitchen staff can only read
  *    recipes (recipe-tab gates editing to shelter manager / warehouse staff).
@@ -259,9 +259,10 @@ async function findSessionCard(page: Page) {
 }
 
 async function findTicketRow(page: Page, text: string | RegExp) {
-	await expect(
-		page.getByRole('heading', { name: /จัดการคำร้องโรงครัวและเสบียงอาหาร/ })
-	).toBeVisible({ timeout: 15_000 });
+	// The top bar repeats the page title, so take the page's own heading (the last one).
+	await expect(page.getByRole('heading', { name: /เบิกวัตถุดิบครัว/ }).last()).toBeVisible({
+		timeout: 15_000
+	});
 	const row = page.getByRole('row').filter({ hasText: text });
 	await expect(row).toBeVisible({ timeout: 15_000 });
 	return row;
@@ -295,7 +296,7 @@ async function expectGroupProgress(
 
 /** Kitchen: add one production batch to the session and open its requisition ticket. */
 async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
-	await openSidebar(kitchen, 'ครัวกลางและอาหาร');
+	await openSidebar(kitchen, 'ครัวและอาหาร');
 	const card = await findSessionCard(kitchen);
 	await card.getByRole('link', { name: 'เพิ่มเมนูผลิต' }).click();
 	await expect(
@@ -325,15 +326,15 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 	).toHaveText(`${batch.target} จาน`);
 
 	const bom = kitchen.locator('[data-slot="card"]').filter({
-		hasText: '2. คำนวณวัตถุดิบ & สต็อกในคลัง'
+		hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 	});
 	const rows = bom.getByRole('row');
 	await expect(rows.filter({ hasText: RICE })).toContainText('พร้อม', { timeout: 15_000 });
-	await expect(rows.filter({ hasText: CHICKEN })).toContainText('ขาดสต็อก');
+	await expect(rows.filter({ hasText: CHICKEN })).toContainText('ของในคลังไม่พอ');
 
 	// Delete every ingredient the warehouse cannot cover, so the ticket only asks for what's in
 	// stock (the warehouse could also allocate 0 for it, but this journey keeps every line filled).
-	const deleteButtons = rows.filter({ hasText: 'ขาดสต็อก' });
+	const deleteButtons = rows.filter({ hasText: 'ของในคลังไม่พอ' });
 	while ((await deleteButtons.count()) > 0) {
 		await deleteButtons.first().getByRole('button', { name: 'ลบวัตถุดิบนี้' }).click();
 		await expect(deleteButtons.first())
@@ -375,7 +376,7 @@ async function approveBatch(warehouse: Page, batch: Batch, onHand: number): Prom
 	// dispatched) and the allocation defaults to what the kitchen asked for (recipe: 1 kg per
 	// 10 dishes), so nothing is short and approve is enabled.
 	await expect(riceLine).toContainText(String(onHand));
-	await expect(riceLine).not.toContainText('สต็อกไม่พอ');
+	await expect(riceLine).not.toContainText('ของในคลังไม่พอ');
 	await expect(warehouse.getByLabel(`จำนวนที่คลังจัดให้ ${RICE}`)).toHaveValue(
 		String(batch.target / REGULAR_HEADCOUNT)
 	);
@@ -405,10 +406,10 @@ async function approveBatch(warehouse: Page, batch: Batch, onHand: number): Prom
 	// Scope to the dialog — the action bar also has "ยกเลิกตั๋ว".
 	await warehouse.getByRole('dialog').getByRole('button', { name: 'ยกเลิก', exact: true }).click();
 	await expect(warehouse.getByRole('dialog')).toBeHidden();
-	const dispatch = warehouse.getByRole('button', { name: 'ปล่อยของและตัดสต็อก' });
+	const dispatch = warehouse.getByRole('button', { name: 'ปล่อยของและตัดยอดคลัง' });
 	await expect(dispatch).toBeEnabled({ timeout: 15_000 });
 	await dispatch.click();
-	await expect(toast(warehouse, 'ปล่อยของแล้ว ตัดสต็อกเรียบร้อย')).toBeVisible({
+	await expect(toast(warehouse, 'ปล่อยของแล้ว ตัดยอดคลังเรียบร้อย')).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(warehouse.getByText('รอครัวยืนยันรับวัตถุดิบ')).toBeVisible();
@@ -416,7 +417,7 @@ async function approveBatch(warehouse: Page, batch: Batch, onHand: number): Prom
 
 /** Kitchen: confirm the dispatched ingredients arrived (IN_TRANSIT → COMPLETED). */
 async function receiveIngredients(kitchen: Page, batch: Batch): Promise<void> {
-	await openSidebar(kitchen, 'ครัวกลางและอาหาร');
+	await openSidebar(kitchen, 'ครัวและอาหาร');
 	await refresh(kitchen);
 	const plan = planRow(await findSessionCard(kitchen), batch);
 	await expect(plan).toContainText('กำลังจัดส่ง', { timeout: 15_000 });
@@ -435,7 +436,7 @@ async function receiveIngredients(kitchen: Page, batch: Batch): Promise<void> {
 
 /** Kitchen: open the batch from the session card, start cooking and record the yield. */
 async function cookBatch(kitchen: Page, batch: Batch): Promise<void> {
-	await openSidebar(kitchen, 'ครัวกลางและอาหาร');
+	await openSidebar(kitchen, 'ครัวและอาหาร');
 	await refresh(kitchen);
 	const plan = planRow(await findSessionCard(kitchen), batch);
 	await expect(plan).toContainText('วัตถุดิบพร้อมปรุง', { timeout: 15_000 });
@@ -458,9 +459,7 @@ async function cookBatch(kitchen: Page, batch: Batch): Promise<void> {
 		timeout: 15_000
 	});
 	await expect(kitchen).toHaveURL(/\/back-office\/kitchen$/);
-	await expect(planRow(await findSessionCard(kitchen), batch)).toContainText(
-		'รอคลังตรวจรับเข้าสต็อก'
-	);
+	await expect(planRow(await findSessionCard(kitchen), batch)).toContainText('รอคลังตรวจรับ');
 }
 
 /** Manager: confirm one batch's cooked food into stock from เบิกวัตถุดิบครัว. */
@@ -483,7 +482,7 @@ async function receiveBatch(manager: Page, batch: Batch): Promise<void> {
 	await expect(yieldQty).toHaveValue(String(batch.actualYield));
 
 	// A ready meal counts in boxes: a part of a box is flagged at once and cannot be confirmed (#805).
-	const confirm = manager.getByRole('button', { name: /ยืนยันตรวจรับเข้าสต็อก/ });
+	const confirm = manager.getByRole('button', { name: /ยืนยันตรวจรับเข้าคลัง/ });
 	await yieldQty.focus();
 	await yieldQty.press('End');
 	await yieldQty.pressSequentially('.5');
@@ -495,9 +494,9 @@ async function receiveBatch(manager: Page, batch: Batch): Promise<void> {
 	await expect(manager.getByText('หน่วยนับต้องเป็นจำนวนเต็ม')).toHaveCount(0);
 
 	await manager
-		.getByRole('button', { name: `ยืนยันตรวจรับเข้าสต็อก (รวม ${batch.actualYield})` })
+		.getByRole('button', { name: `ยืนยันตรวจรับเข้าคลัง (รวม ${batch.actualYield})` })
 		.click();
-	await expect(toast(manager, 'ยืนยันตรวจรับเข้าสต็อกแล้ว')).toBeVisible({ timeout: 15_000 });
+	await expect(toast(manager, 'ยืนยันตรวจรับเข้าคลังแล้ว')).toBeVisible({ timeout: 15_000 });
 	await expect(manager.getByText('ตรวจรับเข้าคลังเรียบร้อยแล้ว')).toBeVisible();
 
 	await openSidebar(manager, 'เบิกวัตถุดิบครัว', 'จัดการคำร้องเบิกจ่าย');
@@ -550,7 +549,7 @@ test.describe(
 
 			await test.step('manager adds a recipe from the สูตรอาหาร (BOM) tab (kitchen_staff may only read recipes)', async () => {
 				await manager.goto('/back-office/kitchen');
-				await openSidebar(manager, 'ครัวกลางและอาหาร');
+				await openSidebar(manager, 'ครัวและอาหาร');
 				await expect(manager.getByRole('heading', { name: 'รายการมื้ออาหาร' })).toBeVisible({
 					timeout: 15_000
 				});
@@ -586,7 +585,7 @@ test.describe(
 
 			await test.step('kitchen creates a meal session for two groups', async () => {
 				await kitchen.goto('/back-office/kitchen');
-				await openSidebar(kitchen, 'ครัวกลางและอาหาร');
+				await openSidebar(kitchen, 'ครัวและอาหาร');
 				await kitchen.getByRole('button', { name: 'สร้างมื้อใหม่' }).click();
 				const dialog = kitchen.getByRole('dialog', { name: 'สร้างรอบมื้ออาหารใหม่' });
 				await dialog.getByLabel('ชื่อรอบมื้ออาหาร').fill(SESSION_NAME);
@@ -620,7 +619,7 @@ test.describe(
 					[BATCH_A.ticketNo, BATCH_B.ticketNo].sort()
 				);
 				expect(new Set(tickets.map((t) => t.meal_plan_id)).size).toBe(2);
-				await openSidebar(kitchen, 'ครัวกลางและอาหาร');
+				await openSidebar(kitchen, 'ครัวและอาหาร');
 				const card = await findSessionCard(kitchen);
 				await expect(card.getByRole('tab', { name: /ชุดการผลิต & แผนอาหาร \(2\)/ })).toBeVisible();
 				for (const batch of [BATCH_A, BATCH_B]) {

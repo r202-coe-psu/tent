@@ -30,7 +30,10 @@ vi.mock('../application/queries', () => {
 		useReceiveTransfer: mutation,
 		useCancelTransfer: mutation,
 		useDisputeTransfer: mutation,
-		useResumeTransfer: mutation
+		useResumeTransfer: mutation,
+		useTransferDestinations: () => ({
+			data: [{ code: 'SH002', name: 'ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่' }]
+		})
 	};
 });
 vi.mock('$lib/db/shelter', () => ({ getShelterCode: () => 'SH001' }));
@@ -133,5 +136,32 @@ describe('transfer list states (#571)', () => {
 
 		expect(text()).toContain('ยังไม่มีรายการโอนย้าย');
 		expect(document.body.querySelector('[role="alert"]')).toBeNull();
+	});
+});
+
+describe('transfer route', () => {
+	it('names the other shelter and calls the own one "ศูนย์นี้"', async () => {
+		await render({
+			data: [
+				{
+					_id: 'stock_transfer:01',
+					type: 'stock_transfer',
+					schema_v: 2,
+					shelter_code: 'SH001',
+					created_at: '2026-08-22T05:00:00.000Z',
+					updated_at: '2026-08-22T05:00:00.000Z',
+					created_by: 'Staff A',
+					from_shelter: 'SH001',
+					to_shelter: 'SH002',
+					items: [{ item_id: 'item:rice', qty: '100', unit: 'kg' }],
+					status: 'requested',
+					timeline: { requested: { at: '2026-08-22T05:00:00.000Z', by: 'Staff A' } }
+				}
+			]
+		});
+
+		const row = document.body.querySelector('tbody tr');
+		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่');
+		expect(row?.textContent).toContain('SH001 → SH002');
 	});
 });

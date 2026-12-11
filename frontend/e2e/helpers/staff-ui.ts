@@ -63,6 +63,9 @@ export async function selectActiveShelter(page: Page, code: string): Promise<voi
 	await page.getByRole('button', { name: 'เลือกศูนย์อพยพ' }).click();
 	await page.getByRole('option', { name: new RegExp(`^${code} — `) }).click();
 	await expectActiveShelter(page, code);
+	// A pick must be remembered: a reload that fell back to another shelter would lose it (#1473).
+	await page.reload();
+	await expectActiveShelter(page, code);
 }
 
 /**
@@ -181,14 +184,14 @@ export async function registerHouseholdViaUi(
 	await expect(success).toBeVisible();
 }
 
-/** Back office → donation board → "Special Request" with the default Critical urgency. */
+/** Back office → donation board → "สร้างประกาศแบบกำหนดเอง" with the default Critical urgency. */
 export async function createCriticalNeedViaUi(
 	page: Page,
 	{ item, quantity, reason }: { item: string; quantity: number; reason: string }
 ): Promise<void> {
 	await page.goto('/back-office/stock-donations');
 	await page.getByRole('tab', { name: 'จัดการความต้องการ' }).click();
-	await page.getByRole('button', { name: 'สร้างประกาศแบบกำหนดเอง (' }).click();
+	await page.getByRole('button', { name: 'สร้างประกาศแบบกำหนดเอง' }).click();
 	await page.getByRole('textbox', { name: 'รายการสิ่งของ (Item) *' }).click();
 	await page.getByRole('textbox', { name: 'รายการสิ่งของ (Item) *' }).fill(item);
 	await page.getByRole('button', { name: item }).first().click();

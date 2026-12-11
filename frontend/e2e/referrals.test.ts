@@ -22,6 +22,13 @@ import {
 const RUN_ID = Date.now().toString(36) + Math.random().toString(36).substring(2, 6);
 const MOCK_USER = 'ref_mock_manager';
 
+const PICKER_PLACEHOLDER = 'พิมพ์ชื่อ เบอร์โทร หรือสแกน QR...';
+
+/** The evacuee picker lists nobody until a query is typed (#555 server search). */
+async function searchPicker(page: Page, text: string) {
+	await page.getByPlaceholder(PICKER_PLACEHOLDER).fill(text);
+}
+
 /**
  * Sign in as a shelter manager for `shelter` with every CouchDB and BFF call answered by
  * route mocks. The page's auth guard reads the cached identity from localStorage.
@@ -273,6 +280,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await page.goto('/back-office/referrals');
 
 		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByPlaceholder('เช่น โรงพยาบาลมหาราช').fill('โรงพยาบาลทดสอบ');
 		const reason = page.getByPlaceholder(/ระบุรายละเอียดเหตุผลความจำเป็น/);
@@ -608,6 +616,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 
 	async function pickTwoAndFillDraft(page: Page) {
 		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByRole('row', { name: /สมชาย ข/ }).click();
 		await page.getByPlaceholder('เช่น โรงพยาบาลมหาราช').fill('โรงพยาบาลทดสอบ');
@@ -964,7 +973,7 @@ test.describe(
 			await expect(page.getByText('ศูนย์พักพิงปลายทาง')).toBeVisible();
 			await page.getByPlaceholder('เลือกศูนย์พักพิงปลายทาง...').click();
 			await page.getByRole('option', { name: /sh002/i }).click();
-			await page.getByPlaceholder('ค้นหาชื่อ หรือเบอร์โทร...').fill(MOCK_EVACUEE.first_name);
+			await searchPicker(page, MOCK_EVACUEE.first_name);
 			const row = page.getByRole('row', { name: new RegExp(MOCK_EVACUEE.first_name, 'i') });
 			await expect(row).toBeVisible();
 			await row.click();
@@ -1137,6 +1146,8 @@ test.describe(
 				await page.setViewportSize(vp);
 				await signInMocked(page, newReferralStore(), MOCK_SHELTER, manyEvacuees);
 				await page.goto('/back-office/referrals/new');
+				// Fill the table so row heights and overflow are measured with results on screen.
+				await searchPicker(page, 'สมชาย');
 				await expect(page.getByRole('row', { name: /ทดสอบ0$/ })).toBeVisible({ timeout: 20_000 });
 
 				for (const [index, typeName] of typeButtons.entries()) {
@@ -1167,7 +1178,7 @@ test.describe(
 
 					// Submit buttons stay in view while the end of the form is still off-screen.
 					// Scroll the form's first field to the top: the end of the form is still far below.
-					await page.getByLabel('ค้นหาผู้เข้าพัก').evaluate((el) => {
+					await page.getByPlaceholder(PICKER_PLACEHOLDER).evaluate((el) => {
 						const top = el.getBoundingClientRect().top + window.scrollY - 8;
 						window.scrollTo({ top, behavior: 'instant' });
 					});
@@ -1220,6 +1231,7 @@ test.describe(
 			await page.setViewportSize({ width: 390, height: 844 });
 			await signInMocked(page, newReferralStore(), MOCK_SHELTER, manyEvacuees);
 			await page.goto('/back-office/referrals/new');
+			await searchPicker(page, 'สมชาย');
 			const row = page.getByRole('row', { name: /ทดสอบ0$/ });
 			await row
 				.getByRole('cell')

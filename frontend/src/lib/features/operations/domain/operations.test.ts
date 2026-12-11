@@ -1985,11 +1985,16 @@ describe('donation statuses that still owe the shelter goods (CR-052)', () => {
 
 // CR-088 — lot_no / storage_zone on `stock_ledger.lot` (schema.md §2.1)
 describe('lot numbering (CR-088)', () => {
-	const aug25 = new Date(2026, 7, 25); // local time — the label is read on site
+	const aug25 = new Date('2026-08-25T05:00:00Z'); // noon in Bangkok
 
-	it('stamps YYMMDD in local time, zero-padded', () => {
+	it('stamps YYMMDD in Asia/Bangkok, zero-padded', () => {
 		expect(lotDateStamp(aug25)).toBe('260825');
-		expect(lotDateStamp(new Date(2026, 0, 3))).toBe('260103');
+		expect(lotDateStamp(new Date('2026-01-03T05:00:00Z'))).toBe('260103');
+	});
+
+	it('rolls the day at 00:00 Bangkok (17:00Z), whatever the host TZ (#1310)', () => {
+		expect(lotDateStamp(new Date('2026-11-10T16:59:59Z'))).toBe('261110');
+		expect(lotDateStamp(new Date('2026-11-10T17:30:00Z'))).toBe('261111');
 	});
 
 	it('builds consecutive numbers from the first sequence, padded to 3 digits (AC-2, AC-7)', () => {

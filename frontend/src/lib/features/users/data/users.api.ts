@@ -49,30 +49,44 @@ export interface UserSummary {
 	mfa_thaid_pid_masked?: string | null;
 }
 
-export function listUsers(): Promise<UserSummary[]> {
-	return serviceFetch<UserSummary[]>(USERS_ENDPOINT);
+/**
+ * `/api/v1/users` scoped to the shelter the caller works in (#477): the BFF checks their manager
+ * role in it, and a manager of several shelters must name one. A system admin passes none.
+ */
+function usersUrl(shelterCode?: string | null, extra: Record<string, string> = {}): string {
+	const params = new URLSearchParams(extra);
+	if (shelterCode) params.set('shelter_code', shelterCode);
+	const query = params.toString();
+	return query ? `${USERS_ENDPOINT}?${query}` : USERS_ENDPOINT;
 }
 
-export function createUser(input: {
-	name: string;
-	password: string;
-	display_name: string;
-	roles: string[];
-	personnel_type?: 'staff' | 'volunteer';
-	organization?: string | null;
-	position?: string | null;
-	phone?: string | null;
-	email?: string | null;
-	notes?: string | null;
-	volunteer_id?: string | null;
-	duty_window?: {
-		start_ts: string;
-		end_ts: string;
-	} | null;
-	must_change_password?: boolean;
-	affiliation_tags?: string[];
-}): Promise<{ ok: true; merged?: boolean }> {
-	return serviceFetch(USERS_ENDPOINT, { method: 'POST', body: JSON.stringify(input) });
+export function listUsers(shelterCode?: string | null): Promise<UserSummary[]> {
+	return serviceFetch<UserSummary[]>(usersUrl(shelterCode));
+}
+
+export function createUser(
+	input: {
+		name: string;
+		password: string;
+		display_name: string;
+		roles: string[];
+		personnel_type?: 'staff' | 'volunteer';
+		organization?: string | null;
+		position?: string | null;
+		phone?: string | null;
+		email?: string | null;
+		notes?: string | null;
+		volunteer_id?: string | null;
+		duty_window?: {
+			start_ts: string;
+			end_ts: string;
+		} | null;
+		must_change_password?: boolean;
+		affiliation_tags?: string[];
+	},
+	shelterCode?: string | null
+): Promise<{ ok: true; merged?: boolean }> {
+	return serviceFetch(usersUrl(shelterCode), { method: 'POST', body: JSON.stringify(input) });
 }
 
 /** What a scanned staff card resolves to: a staff member, or the volunteer linked to the account. */
@@ -115,8 +129,8 @@ export function rotateStaffCard(name: string): Promise<StaffCardForPrint> {
 	});
 }
 
-export function deleteUser(name: string): Promise<{ ok: true }> {
-	return serviceFetch(`${USERS_ENDPOINT}?name=${encodeURIComponent(name)}`, { method: 'DELETE' });
+export function deleteUser(name: string, shelterCode?: string | null): Promise<{ ok: true }> {
+	return serviceFetch(usersUrl(shelterCode, { name }), { method: 'DELETE' });
 }
 
 export function updateUser(
@@ -141,9 +155,10 @@ export function updateUser(
 		affiliation_tags?: string[];
 		/** Compound roles (`SHxxx:<role>`) to make permanent ("ไม่มีวันหมด"): removes their grant. */
 		permanent_roles?: string[];
-	}
+	},
+	shelterCode?: string | null
 ): Promise<{ ok: true }> {
-	return serviceFetch(USERS_ENDPOINT, {
+	return serviceFetch(usersUrl(shelterCode), {
 		method: 'PUT',
 		body: JSON.stringify({ name, ...input })
 	});
@@ -222,27 +237,48 @@ export interface OwnProfileUpdateResult {
 }
 
 /** Complete first-time or forced security setup */
-export function submitForceSetup(input: ForceSetupInput): Promise<{ ok: true }> {
-	return serviceFetch(FORCE_SETUP_ENDPOINT, {
+export async function submitForceSetup(input: ForceSetupInput): Promise<{ ok: true }> {
+	const result = await serviceFetch<{ ok: true }>(FORCE_SETUP_ENDPOINT, {
 		method: 'POST',
 		body: JSON.stringify(input)
 	});
+	invalidateAuthStatusRequest();
+	return result;
 }
 
 /** Submit PDPA and NDA consent acceptance (#1246) */
-export function submitConsent(agreed: boolean): Promise<{ ok: true; consent: UserConsentStatus }> {
-	return serviceFetch('/api/v1/auth/consent', {
-		method: 'POST',
-		body: JSON.stringify({ agreed })
-	});
+export async function submitConsent(
+	agreed: boolean
+): Promise<{ ok: true; consent: UserConsentStatus }> {
+	const result = await serviceFetch<{ ok: true; consent: UserConsentStatus }>(
+		'/api/v1/auth/consent',
+		{ method: 'POST', body: JSON.stringify({ agreed }) }
+	);
+	invalidateAuthStatusRequest();
+	return result;
 }
 
 /** Check security setup status of currently authenticated user */
 let authStatusRequest: Promise<AuthStatus> | null = null;
 
-/** Forget an in-flight status request when the browser session changes. */
+/**
+ * The last status `/api/v1/auth/me` returned this browser session (#476), so the auth guard can
+ * fail closed on a gate (force-setup, MFA, consent) it already knows the user owes when a later
+ * check fails. Cleared whenever the session or the user's gate state changes. In memory only:
+ * a reload (or a BFF outage on the first load) starts unknown again and the guard lets the Couch
+ * session through — the edge fallback may have no BFF (#476 option a).
+ */
+let lastKnownAuthStatus: AuthStatus | null = null;
+
+/** Forget the cached status (in-flight + last known) when the session or its gates change. */
 export function invalidateAuthStatusRequest(): void {
 	authStatusRequest = null;
+	lastKnownAuthStatus = null;
+}
+
+/** The last successful status for account `name`, or `null` when none is known for it. */
+export function lastKnownAuthStatusFor(name: string): AuthStatus | null {
+	return lastKnownAuthStatus?.name === name ? lastKnownAuthStatus : null;
 }
 
 export function fetchAuthStatus(): Promise<AuthStatus> {
@@ -251,8 +287,13 @@ export function fetchAuthStatus(): Promise<AuthStatus> {
 	const request = serviceFetch<AuthStatus>('/api/v1/auth/me');
 	authStatusRequest = request;
 	void request.then(
-		() => {
-			if (authStatusRequest === request) authStatusRequest = null;
+		(status) => {
+			// A request superseded by invalidateAuthStatusRequest() must not repopulate the cache.
+			if (authStatusRequest !== request) return;
+			authStatusRequest = null;
+			// `serviceFetch` yields null for a non-JSON 200 (e.g. a captive portal page); that is
+			// not a status and must not overwrite a known gate.
+			if (status && typeof status.name === 'string') lastKnownAuthStatus = status;
 		},
 		() => {
 			if (authStatusRequest === request) authStatusRequest = null;
@@ -276,18 +317,26 @@ export function clearMfaOk(): Promise<{ ok: true }> {
 }
 
 /** Skip BFF MFA challenge for the current session (sets `mfa_ok` cookie). */
-export function skipMfa(): Promise<{ ok: true }> {
-	return serviceFetch('/api/v1/auth/mfa/skip', { method: 'POST', body: '{}' });
+export async function skipMfa(): Promise<{ ok: true }> {
+	const result = await serviceFetch<{ ok: true }>('/api/v1/auth/mfa/skip', {
+		method: 'POST',
+		body: '{}'
+	});
+	invalidateAuthStatusRequest();
+	return result;
 }
 
 /**
  * Unlink Google MFA. Omit `name` for self-unlink; pass `name` for admin/manager.
  */
-export function unlinkGoogleMfa(name?: string): Promise<{ ok: true }> {
-	return serviceFetch('/api/v1/auth/oauth/google/unlink', {
+export async function unlinkGoogleMfa(name?: string): Promise<{ ok: true }> {
+	const result = await serviceFetch<{ ok: true }>('/api/v1/auth/oauth/google/unlink', {
 		method: 'POST',
 		body: JSON.stringify(name ? { name } : {})
 	});
+	// Unlinking can change the caller's MFA gate; drop the cached status so it is re-learned.
+	invalidateAuthStatusRequest();
+	return result;
 }
 
 /** Browser navigation target for Google OAuth start (BFF redirects to Google). */
@@ -298,11 +347,14 @@ export function googleOAuthStartHref(mode: 'link' | 'stepup' | 'login'): string 
 /**
  * Unlink ThaID MFA. Omit `name` for self-unlink; pass `name` for admin/manager.
  */
-export function unlinkThaidMfa(name?: string): Promise<{ ok: true }> {
-	return serviceFetch('/api/v1/auth/oauth/thaid/unlink', {
+export async function unlinkThaidMfa(name?: string): Promise<{ ok: true }> {
+	const result = await serviceFetch<{ ok: true }>('/api/v1/auth/oauth/thaid/unlink', {
 		method: 'POST',
 		body: JSON.stringify(name ? { name } : {})
 	});
+	// Unlinking can change the caller's MFA gate; drop the cached status so it is re-learned.
+	invalidateAuthStatusRequest();
+	return result;
 }
 
 /** Browser navigation target for ThaID OAuth start (BFF redirects to ThaID). */

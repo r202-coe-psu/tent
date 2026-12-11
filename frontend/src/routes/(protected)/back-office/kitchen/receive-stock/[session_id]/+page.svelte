@@ -30,7 +30,14 @@
 		type YieldDraftLine
 	} from '$lib/features/kitchen';
 	import { useStoragePoints } from '$lib/features/operations';
-	import { ItemMasterForm, systemCategoryId, type ItemMaster } from '$lib/features/catalog';
+	import {
+		ItemMasterForm,
+		formatUnit,
+		systemCategoryId,
+		useUnitsOfMeasure,
+		type ItemMaster
+	} from '$lib/features/catalog';
+	import { langState } from '$lib/states/i18n.svelte';
 	import { isShelterManager, isSystemAdmin, isWarehouseStaff } from '$lib/auth/roles';
 	import { ulid } from '$lib/db/ulid';
 	import { useTickets } from '$lib/features/tickets';
@@ -39,6 +46,10 @@
 	import XCircle from '@lucide/svelte/icons/x-circle';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+
+	const unitsQuery = useUnitsOfMeasure();
+	const unitLabel = (code: string) =>
+		formatUnit(code, unitsQuery.data ?? [], langState.current) || code;
 
 	const sessionId = $derived(page.params.session_id);
 	const planId = $derived(page.url.searchParams.get('plan_id'));
@@ -172,7 +183,7 @@
 		try {
 			await confirmYieldMutation.mutateAsync({ service: activeService, input, ctx: ctx() });
 			clearYieldDraft(activeService._id);
-			toast.success('ยืนยันตรวจรับเข้าสต็อกแล้ว');
+			toast.success('ยืนยันตรวจรับเข้าคลังแล้ว');
 		} catch (err) {
 			toast.error(err instanceof Error ? err.message : 'ยืนยันตรวจรับไม่สำเร็จ');
 		}
@@ -326,7 +337,7 @@
 									{#each receivedLines as row (row._id)}
 										<li class="text-xs text-green-900">
 											<span class="font-semibold">{row.lot?.note ?? row.item_id}</span>
-											<span class="text-green-700"> · {row.qty} {row.unit}</span>
+											<span class="text-green-700"> · {row.qty} {unitLabel(row.unit)}</span>
 											<span class="text-green-700">
 												· {row.lot?.storage_zone ?? 'ไม่ระบุจุดเก็บ'}</span
 											>
@@ -350,7 +361,7 @@
 						/>
 						{#if !canReceiveStock}
 							<p class="text-xs font-semibold text-amber-800">
-								เฉพาะเจ้าหน้าที่คลังหรือผู้จัดการศูนย์เท่านั้นที่ตรวจรับเข้าสต็อกได้
+								เฉพาะเจ้าหน้าที่คลังหรือผู้จัดการศูนย์เท่านั้นที่ตรวจรับเข้าคลังได้
 							</p>
 						{/if}
 						<Button
@@ -361,7 +372,7 @@
 							<PackageCheck class="h-4 w-4" />
 							{confirmYieldMutation.isPending
 								? 'กำลังยืนยัน...'
-								: `ยืนยันตรวจรับเข้าสต็อก (รวม ${receivedTotal})`}
+								: `ยืนยันตรวจรับเข้าคลัง (รวม ${receivedTotal})`}
 						</Button>
 						{#if !showRejectForm}
 							<Button

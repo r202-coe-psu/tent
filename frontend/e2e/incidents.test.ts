@@ -457,18 +457,20 @@ test.describe(
 			await runAction(page, 'ส่งต่อเคส', 'ส่งเวรให้ฝ่ายครัวติดตาม', async (dialog) => {
 				await dialog.locator('[data-name="assigned_to"]').click();
 				// Only SO/SM colleagues are offered — not the kitchen user, not the current owner.
+				// Scoped to the picker: the sidebar's user menu button also carries the owner's name.
+				const picker = page.locator('[data-slot="popover-content"]');
 				const kitchen = users.get('kitchen')!;
 				const manager = users.get('manager')!;
-				await expect(page.getByRole('button', { name: peer.display_name })).toBeVisible();
-				await expect(page.getByRole('button', { name: manager.display_name })).toBeVisible();
-				await expect(page.getByRole('button', { name: kitchen.display_name })).toHaveCount(0);
+				await expect(picker.getByRole('button', { name: peer.display_name })).toBeVisible();
+				await expect(picker.getByRole('button', { name: manager.display_name })).toBeVisible();
+				await expect(picker.getByRole('button', { name: kitchen.display_name })).toHaveCount(0);
 				await expect(
-					page.getByRole('button', {
+					picker.getByRole('button', {
 						name: users.get('owner')!.display_name
 					})
 				).toHaveCount(0);
 				await page.getByPlaceholder('พิมพ์ชื่อหรือนามสกุลเพื่อค้นหา...').fill(peer.display_name!);
-				await page.getByRole('button', { name: peer.display_name }).click();
+				await picker.getByRole('button', { name: peer.display_name }).click();
 			});
 			// Ownership moved — the former owner may only add notes now.
 			await expect(page.getByRole('button', { name: 'จัดการเรียบร้อย' })).toHaveCount(0);

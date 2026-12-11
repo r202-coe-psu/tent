@@ -5,6 +5,7 @@
 		backofficeNavbarGroups,
 		isGroup,
 		activeNavHref,
+		navPathFor,
 		navLeafHrefs,
 		type BackofficeNavbarNode,
 		type BackofficeNavbarLeaf
@@ -52,24 +53,7 @@
 	}
 	// Find the current page info (label, icon) dynamically
 	const currentPageNode = $derived.by(() => {
-		let currentPath = page.url.pathname;
-		if (currentPath.startsWith('/back-office/households')) {
-			currentPath = '/back-office/evacuee-management';
-		}
-		// Reached from the ticket queue ("จัดการ"), not the kitchen overview — keep
-		// the header label matching where the user came from, not the /kitchen prefix.
-		if (currentPath.startsWith('/back-office/kitchen/receive-stock')) {
-			currentPath = '/back-office/tickets/kitchen';
-		}
-		// Ticket detail (/back-office/tickets/{id}) has no nav entry of its own —
-		// it's a drill-down from the kitchen ticket queue, so it should keep that
-		// queue's header label instead of falling back to the generic default.
-		if (
-			currentPath.startsWith('/back-office/tickets/') &&
-			!currentPath.startsWith('/back-office/tickets/kitchen')
-		) {
-			currentPath = '/back-office/tickets/kitchen';
-		}
+		const currentPath = navPathFor(page.url.pathname);
 		// Longest-match so a nested page (e.g. /kiosks/banners) keeps its own header label.
 		const fullPath = currentPath + (page.url.search || '');
 		const href = activeNavHref(fullPath, navHrefs);

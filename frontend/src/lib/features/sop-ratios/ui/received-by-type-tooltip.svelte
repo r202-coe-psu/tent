@@ -24,7 +24,7 @@
 	const rows = $derived([
 		{ label: 'ผู้พักพิง', count: breakdown.evacuees },
 		{ label: 'เจ้าหน้าที่', count: breakdown.staff },
-		{ label: 'จิตอาสา', count: breakdown.volunteers }
+		{ label: 'อาสาสมัคร', count: breakdown.volunteers }
 	]);
 </script>
 
