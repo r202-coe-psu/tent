@@ -3,14 +3,15 @@ id: draft
 title: จัดการผู้ใช้ (User Management) ตรวจสิทธิ์ SM ในศูนย์ที่ทำงานอยู่ แทนศูนย์แรก
 status: proposed
 date: 2026-11-11
-updated: 2026-12-09
+updated: 2026-12-11
 requested_by: RBAC audit follow-ups (#473 → #477 ส่วน user management; #1560 reset-password / staff-card / MFA unlink)
 decided_by: <รอเจ้าของโครงการ>
 layer: stable # เปลี่ยน authz ของ BFF (ไม่เปลี่ยน _session/envelope) — owner ยืนยัน 2026-11-28
 affects:
   - docs/prd/role-permission-matrix.md §3 แถว User Management (ไม่เปลี่ยนตาราง — ดู "Why")
-  - docs/prd/role-permission-matrix.md §3.1 บัตร QR เจ้าหน้าที่ (FR-11 แคบลง — รอ owner ยืนยัน)
-  - docs/data/api-contract.md §2.5 บัตร QR เจ้าหน้าที่ และ blockquote กติกา user management ใน §3 (ยังไม่มี reset-password)
+  - docs/prd/role-permission-matrix.md §3.1 บัตร QR เจ้าหน้าที่ (FR-11 แคบลง, FR-12 + ศูนย์ที่ resolve — แก้แล้วใน PR นี้)
+  - docs/changes/03-C-supply/CR-211-staff-qr-card.md (ส่วนที่ปรับ A3 — FR-SQR-11/12 ตาม FR-11/12/14)
+  - docs/data/api-contract.md §2.5 บัตร QR เจ้าหน้าที่ (แก้แล้วใน PR นี้) และ blockquote กติกา user management ใน §3 (ยังไม่มี reset-password)
   - docs/data/password-policy.md §2 (SM รีเซ็ตรหัสผ่านให้ผู้ใช้ — เพิ่มเงื่อนไขศูนย์ที่ resolve)
   - frontend/src/lib/server/couch-admin.ts (authorizeUserWrite, assertCanGrant, activeManagerShelter)
   - frontend/src/lib/server/user-service.ts (createOrMergeUser, listUsers, managerMayMutateTarget → updateUser/deleteUser/resetUserPasswordByAdmin/unlinkGoogleMfa/unlinkThaidMfa, การตรวจ permanent_roles)
@@ -32,13 +33,13 @@ affects:
 > - **สถานะ:** FR-1..7 merged (#1523, `28fba4ec9`) · FR-5 ส่วน prefix ของ role และ FR-8..13 รอ build (#1560)
 > - **เปลี่ยนอะไร:** งานเขียนผู้ใช้ (สร้าง/merge/แก้/ลบ/ดูรายชื่อผู้ใช้ และรีเซ็ตรหัสผ่าน/ดู-ออก QR บัตรเจ้าหน้าที่/ถอด MFA — #1560) ของ SM ที่ดูแลหลายศูนย์ ต้องตรวจและใช้ศูนย์ที่ระบุใน request (`shelter_code`) แทนศูนย์แรกใน roles
 > - **เพื่อใคร/ทำไม:** SM หลายศูนย์ ปัจจุบันถูกผูกกับศูนย์แรก ทำให้จัดการผู้ใช้ของศูนย์อื่นที่ตนเป็น SM ไม่ได้ และ grant ผิดศูนย์ได้
-> - **dev ต้อง build (ที่เหลือ):** route ของ #1560 (FR-9..13) ส่ง active shelter เข้า `authorizeUserWrite` → service (รวม `staff-card-service`) และ client ส่ง `shelter_code`; `assertCanGrant` ตรวจ prefix ของทุก role (FR-5)
-> - **กระทบ:** ไม่เปลี่ยน schema; เปลี่ยนพฤติกรรม API (SM หลายศูนย์ไม่ส่ง `shelter_code` ได้ 422 `VALIDATION`); FR-11 แคบกว่าตาราง §3.1 (รอ owner ยืนยัน)
+> - **dev ต้อง build (ที่เหลือ):** route ของ #1560 (FR-9..14) ส่ง active shelter เข้า `authorizeUserWrite` → service (รวม `staff-card-service`) และ client ส่ง `shelter_code`; reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย (FR-10); เป้าหมายนอกศูนย์หรือไม่พบตอบ `404` เดียวกัน (FR-14); `assertCanGrant` ตรวจ prefix ของทุก role (FR-5)
+> - **กระทบ:** ไม่เปลี่ยน schema; เปลี่ยนพฤติกรรม API (SM หลายศูนย์ไม่ส่ง `shelter_code` ได้ 422 `VALIDATION`); FR-11 แคบกว่า CR-211 FR-SQR-11 (ตัดสินแล้ว 2026-12-11 — แก้ CR-211 A3, matrix §3.1, api-contract §2.5)
 
 ## Why
 
 - #473 audit พบว่า BFF ตรวจ capability จาก "ศูนย์ใดก็ได้" แต่ทำงานกับศูนย์แรกใน roles; #1205 แก้ donations/referral/transfer แล้ว #1327 แก้ `stock/incoming`; user management แก้ route หลัก `/api/v1/users` แล้วใน #1523 (FR-1..7) เหลือ route รายบุคคล (reset-password, staff-card, MFA unlink) ที่ติดตามใน #1560
-- **spec เดิมกำหนดสิทธิ์รายศูนย์อยู่แล้ว:** `role-permission-matrix.md` แถว User Management ช่อง SM = `scope` ("สร้าง/แก้ไขผู้ใช้ประจำศูนย์ตน") และ §1.2 (Compound Scoped Roles) ระบุเป้าหมาย "ไม่มี Privilege Bleeding" การเปลี่ยนนี้จึงเป็นการทำให้ implementation ตรง spec ไม่ได้เพิ่มหรือลดสิทธิ์ที่ตารางกำหนด — ยกเว้น FR-11 ที่แคบกว่า §3.1 (ดู Open questions)
+- **spec เดิมกำหนดสิทธิ์รายศูนย์อยู่แล้ว:** `role-permission-matrix.md` แถว User Management ช่อง SM = `scope` ("สร้าง/แก้ไขผู้ใช้ประจำศูนย์ตน") และ §1.2 (Compound Scoped Roles) ระบุเป้าหมาย "ไม่มี Privilege Bleeding" การเปลี่ยนนี้จึงเป็นการทำให้ implementation ตรง spec ไม่ได้เพิ่มหรือลดสิทธิ์ที่ตารางกำหนด — ยกเว้น FR-11 ที่ลดสิทธิ์ดูบัตรลงจาก §3.1 / CR-211 และ FR-10 ที่เพิ่มเงื่อนไข "ดูแลทุกศูนย์ของเป้าหมาย" ให้ reset/unlink (ตัดสิน 2026-12-11 — ดูผลการตัดสิน)
 - ถือเป็น **implementation ตาม spec เดิม** จึง track เป็น CR แบบเบา (ตัดสิน 2026-11-24)
 
 ## Change
@@ -65,21 +66,28 @@ affects:
 - **FR-7** — หน้า `user-create-page`, `user-edit-page`, `user-management-page` และ `grantVolunteerAccess` ต้องส่ง `shelter_code` ของศูนย์ที่ active (ของอาสาสมัครสำหรับ `grantVolunteerAccess`) ไปกับทุกคำขอเขียน/อ่านรายชื่อ และไม่ใช้ `shelterCodeFromRoles` (ศูนย์แรก) เลือกศูนย์ — ใช้ศูนย์ที่เลือก ไม่มีก็ศูนย์แรกที่ตนเป็น SM (`resolveManagedShelterCode`); SA ไม่ส่ง
 - **FR-8** — route อื่นที่เรียก `authorizeUserWrite` แต่ไม่มีศูนย์ให้ทำงานด้วย (app-config, api-keys, thirdparty-clients, partner-logos, …) ไม่ส่งศูนย์ → ตรวจแค่ "SA หรือ SM" เหมือนเดิม ไม่เปลี่ยนพฤติกรรม — route ของหน้า users ที่กระทำต่อผู้ใช้รายคนอยู่ใน FR-9..13 (#1560)
 - **FR-9** — route ต่อไปนี้ต้องอ่าน `?shelter_code=` แล้วส่งเข้า `authorizeUserWrite` (กติกา FR-2/FR-3/FR-6 ใช้ตามเดิม): `POST /api/v1/users/reset-password`, `GET /api/v1/users/staff-card`, `POST /api/v1/users/staff-card/rotate`, `POST /api/v1/auth/oauth/google/unlink` และ `POST /api/v1/auth/oauth/thaid/unlink` (เฉพาะกรณีถอดของผู้อื่น — ถอดของตนเอง ไม่ส่ง `name` หรือ `name` = ตนเอง ไม่ผ่าน `authorizeUserWrite` และไม่เปลี่ยน)
-- **FR-10** — `resetUserPasswordByAdmin`, `unlinkGoogleMfa`, `unlinkThaidMfa` ของ non-SA ต้องตรวจเป้าหมายกับศูนย์ที่ resolve จาก FR-9: เป้าหมายต้องมี `shelter:{ศูนย์นั้น}` ไม่มี → `403`; FR-5a (ห้ามแตะ SM ทุกศูนย์) ใช้ต่อ
-  > [NEEDS DECISION: ช่องยึดบัญชีข้ามศูนย์ด้วยการเพิ่มเข้าศูนย์ก่อนแล้วค่อยรีเซ็ต — ดู Open questions ข้อ 1]
-- **FR-11** — `getStaffCardForAdmin` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` และไม่เป็น SA/SM ของศูนย์ใด ไม่ผ่าน → `403` (เดิม: อยู่ในศูนย์ใดก็ได้ที่ caller ดูแล)
-  > [NEEDS DECISION: แคบกว่า matrix §3.1 / CR-211 FR-SQR-11 — ดู Open questions ข้อ 3]
-- **FR-12** — `rotateStaffCard` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` **และ** ทุกศูนย์ของเป้าหมายต้องเป็นศูนย์ที่ caller ถือ `shelter_manager` และไม่เป็น SA/SM ของศูนย์ใด ไม่ผ่าน → `403`
+- **FR-10** — `resetUserPasswordByAdmin`, `unlinkGoogleMfa`, `unlinkThaidMfa` ของ non-SA ต้องตรวจเป้าหมายกับศูนย์ที่ resolve จาก FR-9 ตามลำดับ:
+  1. เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` ไม่มี → `404` (FR-14)
+  2. เป้าหมายไม่เป็น SA/SM ของศูนย์ใด (FR-5a) ไม่ผ่าน → `403`
+  3. **ทุกศูนย์** ของเป้าหมาย (ทุก `shelter:{code}` ใน roles) ต้องเป็นศูนย์ที่ caller ถือ `shelter_manager` ไม่ผ่าน → `403` — กติกาเดียวกับ FR-12
+  - **ทำไม (ข้อ 3):** ปิดช่องยึดบัญชีข้ามศูนย์ — SM ของ SH002 เพิ่ม staff ที่อยู่ SH001 เข้า SH002 ด้วย `roles` ได้ (`updateUser`, merge เข้าศูนย์ตามเทสต์ `user-service.test.ts:989`) ถ้าตรวจแค่ข้อ 1 จะรีเซ็ตรหัสผ่าน/ถอด MFA แล้วล็อกอินเป็นคนนั้นได้ และได้สิทธิ์ใน SH001 ไปด้วย
+  - **trade-off:** SM ที่ดูแลศูนย์เดียวรีเซ็ตรหัสผ่าน/ถอด MFA ให้ staff ที่ทำงานหลายศูนย์ไม่ได้ ต้องให้ SA หรือ SM ที่ดูแลครบทุกศูนย์ของ staff คนนั้นทำ
+- **FR-11** — `getStaffCardForAdmin` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` ไม่มี → `404` (FR-14); เป้าหมายเป็น SA/SM ของศูนย์ใด → `403` (เดิม: อยู่ในศูนย์ใดก็ได้ที่ caller ดูแล)
+  - **เปลี่ยนสิทธิ์ (ลดลง):** แคบกว่า CR-211 FR-SQR-11 / matrix §3.1 / api-contract §2.5 ที่ให้ SM ดูบัตรของผู้ใช้ในศูนย์ใดก็ได้ที่ตนดูแล — ตัดสิน 2026-12-11 ให้ตรงกับ route อื่นของหน้า users (ทำงานในศูนย์ไหนก็เห็นคนของศูนย์นั้น) แก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1 และ api-contract §2.5 ใน PR นี้
+- **FR-12** — `rotateStaffCard` ของ non-SA: เป้าหมายต้องมี `shelter:{ศูนย์ที่ resolve}` ไม่มี → `404` (FR-14); ทุกศูนย์ของเป้าหมายต้องเป็นศูนย์ที่ caller ถือ `shelter_manager` และไม่เป็น SA/SM ของศูนย์ใด ไม่ผ่าน → `403`
   - **ที่มา:** กติกา "ดูแลทุกศูนย์ของ user" ตัดสินแล้วใน [CR-211](./03-C-supply/CR-211-staff-qr-card.md) (FR-SQR-12, FR-SQR-30, decision log 2026-10-29) เพราะ QR ใช้ข้ามศูนย์ การออกใหม่ทำให้บัตรเดิมใช้ไม่ได้ในทุกศูนย์ — ตรงกับ matrix §3.1 และ `staff-card-service.ts` ปัจจุบัน CR นี้คงกติกาเดิม และเพิ่มแค่เงื่อนไข `shelter:{ศูนย์ที่ resolve}`
   - **trade-off (ยอมรับตาม CR-211):** SM ที่ดูแลศูนย์เดียวออก QR ใหม่ให้ staff ที่ทำงานหลายศูนย์ไม่ได้ ต้องให้ SA หรือ SM ที่ดูแลครบทุกศูนย์ของ staff คนนั้นทำ
 - **FR-13** — client: `adminResetPassword`, `getStaffCard`, `rotateStaffCard`, `unlinkGoogleMfa`, `unlinkThaidMfa` (`features/users/data/users.api.ts`, export ผ่าน barrel `features/users/index.ts`) ต้องรับ `shelterCode` และส่งเป็น `?shelter_code=` เมื่อมีค่า; `user-management-page` ส่งศูนย์เดียวกับที่ใช้กับ `/api/v1/users` (`requestShelter`); SA ไม่ส่ง
+- **FR-14** — non-SA บน 5 route ของ FR-9 (เฉพาะกรณีกระทำต่อผู้อื่น): เป้าหมาย**ไม่พบ** (ไม่มี doc, ถูก soft-delete หรือเป็น repl user) กับเป้าหมาย**ไม่มี `shelter:{ศูนย์ที่ resolve}`** ต้องตอบ `404 NOT_FOUND` แบบเดียวกัน (status, `code` และข้อความเหมือนกัน ไม่บอกว่ามีบัญชีอยู่) — ตรวจก่อนเงื่อนไขอื่นใน FR-10..12; เงื่อนไขที่เหลือ (เป็น SA/SM, มีศูนย์ที่ caller ไม่ได้ดูแล) ยังตอบ `403` เพราะเป้าหมายอยู่ในศูนย์ของ caller ซึ่งเห็นในรายชื่ออยู่แล้ว ไม่ได้เปิดเผยอะไรเพิ่ม
+  - **ทำไม:** username คือเบอร์โทร 10 หลัก ถ้านอกศูนย์ได้ `403` แต่ไม่พบได้ `422`/`404` SM ไล่เบอร์แล้วรู้ได้ว่าเบอร์ไหนมีบัญชีในศูนย์อื่น — ตรงแนวทางเดิมใน `api-contract.md` (นอก scope → `404 NOT_FOUND` ไม่บอกว่ามี id อยู่) และ CR-211 FR-SQR-41
+  - **เดิม:** reset-password / unlink ของเป้าหมายที่ไม่พบตอบ `422` (`VALIDATION`, `readUserDoc`) — เปลี่ยนเป็น `404` เฉพาะ non-SA; SA ไม่เปลี่ยน (FR-6)
 
-### Open questions (รอ owner ตัดสิน — จาก review PR #1650)
+### ผลการตัดสิน (review PR #1650 — Jackyzaz ตอบ 2026-12-11)
 
-1. **ยึดบัญชีข้ามศูนย์ผ่าน "เพิ่มเข้าศูนย์แล้วรีเซ็ต":** SM ของ SH002 เพิ่ม staff ที่อยู่ SH001 อย่างเดียวเข้า SH002 ด้วย `roles` ได้ (`updateUser`) จากนั้นเป้าหมายผ่าน FR-10 → รีเซ็ตรหัสผ่าน/ถอด MFA แล้วล็อกอินเป็นคนนั้นได้ (ได้สิทธิ์ใน SH001 ไปด้วย) — เลือก: (ก) reset/unlink ได้เฉพาะเมื่อ SM ดูแล**ทุกศูนย์**ของเป้าหมาย (แบบ FR-12) · (ข) ห้ามเพิ่มเข้าศูนย์ด้วย roles อย่างเดียวถ้าเป้าหมายมีศูนย์ที่ SM ไม่ได้ดูแล · (ค) ไม่แก้ใน CR นี้ บันทึกเป็น known risk พร้อมเหตุผล
-2. **เป้าหมายอยู่นอกศูนย์ ตอบ `403` หรือ `404`:** ตอนนี้ FR-10..12 ตอบ `403` แต่ผู้ใช้ที่ไม่มีอยู่ได้ `422`/`404` ต่างกัน ทำให้ไล่เบอร์โทร (username) เพื่อรู้ว่ามีบัญชีในศูนย์อื่นได้ — แนวทางเดิมของระบบให้ข้อมูลนอก scope ตอบ `404` เหมือนไม่พบ (`api-contract.md` ~บรรทัด 643: "ไม่พบ หรือ … อยู่นอก scope → `404 NOT_FOUND` (ไม่บอกว่ามี id อยู่)" และ `staff-card-service.test.ts`)
-3. **FR-11 แคบกว่า spec ที่อนุมัติแล้ว:** matrix §3.1 / CR-211 FR-SQR-11 / api-contract §2.5 ให้ SM ดูบัตรของผู้ใช้ในศูนย์ใดก็ได้ที่ตนดูแล FR-11 จำกัดเหลือศูนย์ที่ resolve — เป็นการลดสิทธิ์ ต้องยืนยันว่าจะเปลี่ยน (และแก้ matrix/api-contract) หรือคงตาม CR-211
-4. **ถอด SM คนสุดท้ายของศูนย์:** ตอนนี้ไม่มีอะไรกัน (กันแค่ลบ SA คนสุดท้าย) — อยู่ใน CR นี้หรือ out of scope
+1. **ช่องยึดบัญชีข้ามศูนย์ ("เพิ่มเข้าศูนย์แล้วรีเซ็ต"):** (ก) reset/unlink ได้เฉพาะเมื่อ SM ดูแล**ทุกศูนย์**ของเป้าหมาย → FR-10 ข้อ 3
+2. **เป้าหมายนอกศูนย์:** ตอบ `404` และรวมกับกรณี "ไม่พบ" ให้ตอบเหมือนกัน → FR-14
+3. **FR-11 ดูบัตร QR:** (ก) ยอมแคบลงเหลือศูนย์ที่ resolve และแก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1, api-contract §2.5 → FR-11
+4. **ถอด SM คนสุดท้ายของศูนย์:** ไม่ทำใน CR นี้ (out of scope — ดู Impact)
 
 ### Acceptance
 
@@ -98,8 +106,10 @@ affects:
 - สร้างบัญชีที่สอง หรือแก้บัญชีเดิมให้ผูกโปรไฟล์อาสาสมัครที่ผูกบัญชีอื่นแล้ว → `409` ไม่มีการเขียน
 - มี test ฝั่ง server ครบทุก FR-1..5 และ test ว่า users API client กับ `grantVolunteerAccess` ส่ง `shelter_code`
 - (#1560) SM ของ SH001 + SH002 ทำงานใน SH002 (`shelter_code=SH002`): รีเซ็ตรหัสผ่าน / ดูบัตร / ถอด Google หรือ ThaID MFA ของ staff ใน SH002 → สำเร็จ (ก่อนแก้ได้ `403` เพราะ resolve เป็น SH001)
-- (#1560) SM เดียวกันทำงานใน SH002 กระทำต่อ staff ที่อยู่ใน SH001 อย่างเดียว ผ่านทั้ง 5 route → `403` และไม่มีการเขียน `_users` (ก่อนแก้ผ่าน) [NEEDS DECISION: `403` หรือ `404` — Open questions ข้อ 2]
-- (#1560) SM ของ SH002 เพิ่ม staff ที่อยู่ SH001 อย่างเดียวเข้า SH002 แล้วรีเซ็ตรหัสผ่าน / ถอด MFA → ถูกปฏิเสธ ไม่มีการเขียน [NEEDS DECISION: ผลลัพธ์ขึ้นกับ Open questions ข้อ 1]
+- (#1560) SM เดียวกันทำงานใน SH002 กระทำต่อ staff ที่อยู่ใน SH001 อย่างเดียว ผ่านทั้ง 5 route → `404 NOT_FOUND` และไม่มีการเขียน `_users` (ก่อนแก้ผ่าน)
+- (#1560, FR-14) SM ของ SH002 ใช้ 5 route กับ username ที่ไม่มีบัญชี และกับ staff ที่อยู่ SH001 อย่างเดียว → response เหมือนกันทุกส่วน (status `404`, `code`, ข้อความ)
+- (#1560, FR-10) SM ของ SH002 เพิ่ม staff ที่อยู่ SH001 อย่างเดียวเข้า SH002 แล้วรีเซ็ตรหัสผ่าน / ถอด Google หรือ ThaID MFA → `403` ไม่มีการเขียน; SM ที่ดูแลทั้ง SH001 + SH002 ทำกับ staff คนเดียวกัน → สำเร็จ
+- (#1560, FR-11) SM ของ SH001 + SH002 ทำงานใน SH002 ดูบัตรของ staff ที่อยู่ SH001 อย่างเดียว → `404` (เดิมดูได้)
 - (#1560) SM หลายศูนย์เรียก 5 route โดยไม่ส่ง `shelter_code` → `422` (`VALIDATION`); SM ศูนย์เดียวไม่ส่ง → ใช้ศูนย์นั้น
 - (#1560) ผู้ใช้ถอด MFA ของตนเองโดยไม่ส่ง `shelter_code` → สำเร็จเหมือนเดิม
 - (#1560) มี test ฝั่ง server ของ FR-9..12 กรณี SM หลายศูนย์ทุก route และ test ว่า client ใน FR-13 ส่ง `shelter_code`
@@ -108,12 +118,13 @@ affects:
 
 - **API:** `/api/v1/users` (GET/POST/PUT/DELETE) รับ `?shelter_code=`; SM หลายศูนย์ไม่ส่ง → `422` `VALIDATION` (เดิมตกไปศูนย์แรกเงียบ ๆ); `GET` ของ SM คืนเฉพาะศูนย์ที่ระบุ (เดิมทุกศูนย์ที่ดูแล)
 - **UI:** 3 หน้า users + `grantVolunteerAccess` ส่ง `shelter_code`
-- **ไม่กระทบ:** schema, `_users` doc shape, `validate_doc_update`; ตารางสิทธิ์ §3 แถว User Management ไม่เปลี่ยน (§3.1 ขึ้นกับ Open questions ข้อ 3)
+- **ไม่กระทบ:** schema, `_users` doc shape, `validate_doc_update`; ตารางสิทธิ์ §3 แถว User Management ไม่เปลี่ยน; §3.1 แถวดูบัตร/ออก QR ใหม่ แคบลงตาม FR-11/12 (แก้ใน PR นี้)
 - **ตรวจแล้ว:** `grantCoordinatorRole` / `revokeCoordinatorGrant` (#1044) ไม่ใช้ `managerShelterCodes(...)[0]` จึงไม่แก้
-- **API (#1560):** reset-password, staff-card, staff-card/rotate, Google/ThaID unlink (ของผู้อื่น) รับ `?shelter_code=`; SM หลายศูนย์ไม่ส่ง → `422`; SM กระทำต่อผู้ใช้นอกศูนย์ที่ทำงานอยู่ → ถูกปฏิเสธ (เดิมผ่านถ้าอยู่ในศูนย์ใดก็ได้ที่ดูแล)
+- **API (#1560):** reset-password, staff-card, staff-card/rotate, Google/ThaID unlink (ของผู้อื่น) รับ `?shelter_code=`; SM หลายศูนย์ไม่ส่ง → `422`; SM กระทำต่อผู้ใช้นอกศูนย์ที่ทำงานอยู่ หรือผู้ใช้ที่ไม่พบ → `404 NOT_FOUND` เดียวกัน (เดิมผ่านถ้าอยู่ในศูนย์ใดก็ได้ที่ดูแล / ไม่พบได้ `422`); SM reset/unlink ให้ผู้ใช้ที่มีศูนย์ที่ตนไม่ได้ดูแล → `403` (เดิมผ่าน)
 - **ไม่อยู่ใน CR นี้:**
   - `listShelterStaffDirectory` (รับ `code` จาก URL และผ่าน `requireShelterScopeOrSA` อยู่แล้ว)
   - `/api/v1/users/staff-card/resolve` (สแกนบัตร ไม่ใช่งานจัดการผู้ใช้)
+  - กันการถอด SM คนสุดท้ายของศูนย์ — ตอนนี้ไม่มีอะไรกัน (กันแค่ลบ SA คนสุดท้าย) ตัดสิน 2026-12-11 ว่าไม่ทำใน CR นี้
   - `resolveActiveShelter` นับทุก `shelter:` role ตอนไม่ระบุศูนย์ (ตัวอย่าง "SM ศูนย์เดียวที่เป็น staff อีกศูนย์ได้ `422`" ใน #1560) — **ไม่เกิดกับ user routes** เพราะ `authorizeUserWrite` เลือกศูนย์เดียวที่ SM ดูแลให้อัตโนมัติ (FR-3) แต่เกิดจริงที่ `routes/api/back-office/{transfer,referral,central-warehouse}/_auth.ts` ซึ่งอยู่นอก scope ของ CR นี้ รวมทั้งข้อความ `422` vs `403` ของ SM gate-only
 - **แยก PR:** ทำเป็น 2 commit ได้ (1) server + test (2) UI — ถ้าปล่อย (1) เดี่ยว SM หลายศูนย์จะได้ `422` บนหน้าผู้ใช้จนกว่า (2) จะตามมา จึงควร merge พร้อมกัน
 
@@ -130,3 +141,4 @@ N/A — ไม่เปลี่ยนรูป doc ที่ persist; ไม่
 - 2026-11-28 — แก้ตาม review รอบ 2 ของ PR #1523: FR-5a ขยายเป็นกัน SM ของ**ทุกศูนย์** (owner เลือกกันทุกการแก้ ไม่แยกเฉพาะ credential); FR-5b ครอบ `updateUser` และระบุว่าใช้กับ SA; FR-6 จำกัดเป็นการตรวจสิทธิ์; FR-3 นับเฉพาะศูนย์ที่เป็น SM และ SM ไม่มีศูนย์ → `403`; owner ยืนยัน `layer: stable`
 - 2026-12-05 — owner เลือกขยาย CR นี้ (แทนการเปิด CR ใหม่) ให้ครอบ #1560: แก้ FR-8, เพิ่ม FR-9..13 และ Acceptance ของ reset-password / staff-card / MFA unlink; FR-12 รอ owner ตัดสิน (NEEDS DECISION)
 - 2026-12-09 — แก้ตาม review PR #1650 (ส่วนที่ไม่ต้องรอ owner): FR-5 ระบุว่าโค้ดยังไม่ตรวจ prefix ของ `{code}:<capability>` และเป็น requirement ที่ต้อง build; FR-12 ตัด NEEDS DECISION อ้าง CR-211 (FR-SQR-12/30) พร้อม trade-off; เพิ่มบรรทัดสถานะใน TL;DR; เติม `affects` (matrix §3.1, api-contract §2.5/§3, password-policy §2, barrel users); เพิ่มนิยามคำ, fixture ลำดับ roles, กรณีแก้ไขตัวเอง, Acceptance ของ FR-5; ระบุ route `back-office/*/_auth.ts` อยู่นอก scope; แก้ลิงก์เสียและอ้าง §1.2; จัดหัวข้อตาม `_template.md` (`## Change`) — Blocker 1 / Warning 2 / Warning 4 แยกเป็น Open questions รอ owner
+- 2026-12-11 — Jackyzaz ตัดสิน Open questions ใน PR #1650: (1) ก — reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย (FR-10 ข้อ 3) · (2) นอกศูนย์ตอบ `404` รวมกับไม่พบ (FR-14 ใหม่) · (3) ก — FR-11 แคบลงเหลือศูนย์ที่ resolve และแก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1, api-contract §2.5 ใน PR นี้ · (4) ถอด SM คนสุดท้ายไม่ทำใน CR นี้; ตัด NEEDS DECISION และ Open questions ออก แทนด้วยผลการตัดสิน
