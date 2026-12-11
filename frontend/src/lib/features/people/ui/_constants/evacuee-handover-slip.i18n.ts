@@ -2,6 +2,7 @@ export const EVACUEE_HANDOVER_SLIP_I18N = {
 	th: {
 		title: 'ใบส่งตัวผู้พักพิง',
 		subtitle: 'ส่งต่อจุดคัดกรองสุขภาพ',
+		route: 'จุดลงทะเบียน → จุดคัดกรองสุขภาพ',
 		name: 'ชื่อ-นามสกุล',
 		nickname: 'ชื่อเล่น',
 		idNumber: 'เลขประจำตัวประชาชน / บัตรยืนยันตัวตน',
@@ -24,6 +25,7 @@ export const EVACUEE_HANDOVER_SLIP_I18N = {
 	en: {
 		title: 'Evacuee Handover Slip',
 		subtitle: 'Hand over from the registration desk to the health screening desk',
+		route: 'Registration → Health screening',
 		name: 'Full Name',
 		nickname: 'Nickname',
 		idNumber: 'Citizen ID / Person ID',
