@@ -5,6 +5,7 @@ import {
 	buildMasterLookup,
 	buildUpdatePayload,
 	emptyLookups,
+	IMPORT_DEFAULT_ZONE_CAPACITY,
 	orphanZoneRows,
 	validateRow,
 	validateRows,
@@ -44,11 +45,18 @@ describe('validateRow — happy path', () => {
 		const r = validateRow(baseRow(), 1, emptyLookups());
 		expect(r.ok).toBe(true);
 		expect(r.name).toBe('ศูนย์ทดสอบ');
-		expect(r.shelter?.capacity).toBe(150);
-		// operation_status defaults to standby when the cell is blank
+		expect(r.shelter?.capacity).toBe(10);
 		expect(r.shelter?.operation_status).toBe('standby');
-		// sub-objects the template omits are filled
-		expect(r.shelter?.zones).toEqual([]);
+		expect(r.shelter?.zones).toEqual([
+			expect.objectContaining({
+				code: 'Z1',
+				name: 'โซนปกติ',
+				type: 'general',
+				status: 'active',
+				capacity: IMPORT_DEFAULT_ZONE_CAPACITY,
+				is_default: true
+			})
+		]);
 	});
 
 	it('resolves enum labels and codes to the code', () => {
@@ -169,16 +177,13 @@ describe('validateRow — happy path', () => {
 });
 
 describe('validateRow — errors', () => {
-	it('flags missing required name and capacity with Thai messages on the right columns', () => {
+	it('flags a missing name and does not require the capacity column', () => {
 		const r = validateRow({ [H.name]: '', [H.capacity]: '' }, 3, emptyLookups());
 		expect(r.ok).toBe(false);
 		expect(r.name).toBeNull();
 		const cols = r.errors.map((e) => e.column);
 		expect(cols).toContain(H.name);
-		expect(cols).toContain(H.capacity);
-		expect(r.errors.find((e) => e.column === H.capacity)?.message).toBe(
-			'ต้องระบุความจุสูงสุด (คน)'
-		);
+		expect(cols).not.toContain(H.capacity);
 	});
 
 	it('rejects an unknown enum value', () => {
@@ -216,10 +221,25 @@ describe('validateRow — errors', () => {
 		expect(r.errors.find((e) => e.column === H.shelter_type)?.message).toContain('ไม่พบ');
 	});
 
-	it('rejects capacity that is not positive', () => {
+	it('ignores the capacity column of an internal shelter — capacity is the open-zone sum', () => {
 		const r = validateRow(baseRow({ [H.capacity]: '0' }), 1, emptyLookups());
+		expect(r.ok).toBe(true);
+		expect(r.shelter?.capacity).toBe(IMPORT_DEFAULT_ZONE_CAPACITY);
+	});
+
+	it('rejects an internal shelter whose zones are all closed (open-zone sum is 0)', () => {
+		const r = validateRow(baseRow(), 1, emptyLookups(), [
+			zoneRow({
+				[H.zone_code]: 'A',
+				[H.zone_name]: 'โซน A',
+				[H.zone_capacity]: '40',
+				[H.zone_status]: 'closed'
+			})
+		]);
 		expect(r.ok).toBe(false);
-		expect(r.errors.find((e) => e.column === H.capacity)).toBeTruthy();
+		expect(r.errors.find((e) => e.column === H.zone_capacity)?.message).toContain(
+			'ผลรวมความจุโซนที่เปิด'
+		);
 	});
 
 	it('rejects latitude out of range', () => {
@@ -494,6 +514,25 @@ describe('validateRow — zones sheet', () => {
 		expect(r.shelter?.zones).toHaveLength(2);
 		expect(r.shelter?.zones[0]).toMatchObject({ code: 'A', type: 'general', status: 'active' });
 		expect(r.shelter?.zones[1].type).toBe('female');
+		expect(r.shelter?.zones.some((z) => z.is_default)).toBe(false);
+		expect(r.shelter?.capacity).toBe(110);
+	});
+
+	it('counts only open zones toward the shelter capacity', () => {
+		const r = validateRow(baseRow({ [H.capacity]: '999' }), 1, emptyLookups(), [
+			zoneRow({ [H.zone_code]: 'A', [H.zone_name]: 'เปิด', [H.zone_capacity]: '50' }, 1),
+			zoneRow(
+				{
+					[H.zone_code]: 'B',
+					[H.zone_name]: 'ปิด',
+					[H.zone_capacity]: '30',
+					[H.zone_status]: 'closed'
+				},
+				2
+			)
+		]);
+		expect(r.ok).toBe(true);
+		expect(r.shelter?.capacity).toBe(50);
 	});
 
 	it('reports a zone error against the zone sheet and its row number', () => {
@@ -533,7 +572,7 @@ describe('validateWorkbook', () => {
 
 	it('joins zone rows to the right shelter by ลำดับที่', () => {
 		const rows = validateWorkbook(wb, emptyLookups());
-		expect(rows[0].shelter?.zones).toEqual([]);
+		expect(rows[0].shelter?.zones.map((z) => z.is_default)).toEqual([true]);
 		expect(rows[1].shelter?.zones.map((z) => z.code)).toEqual(['A']);
 	});
 
@@ -762,6 +801,40 @@ describe('buildUpdatePayload — storage points already in the app (#1004 review
 	});
 });
 
+describe('buildUpdatePayload — zones', () => {
+	const noZoneRows = () => {
+		const r = validateRow(baseRow(), 1, emptyLookups());
+		if (!r.shelter) throw new Error('fixture row should validate');
+		return r.shelter;
+	};
+
+	it('keeps the stored zones and capacity when the file has no zone rows', () => {
+		const payload = buildUpdatePayload(noZoneRows(), {
+			zones: [{ code: 'Z1', name: 'โรงยิม', capacity: 300 }]
+		});
+		expect('zones' in payload).toBe(false);
+		expect('capacity' in payload).toBe(false);
+	});
+
+	it('writes the default zone when the stored shelter has none', () => {
+		const payload = buildUpdatePayload(noZoneRows(), { zones: [] });
+		expect(payload.zones?.map((z) => z.is_default)).toEqual([true]);
+		expect(payload.capacity).toBe(IMPORT_DEFAULT_ZONE_CAPACITY);
+	});
+
+	it('replaces the stored zones when the file lists its own', () => {
+		const r = validateRow(baseRow(), 1, emptyLookups(), [
+			zoneRow({ [H.zone_code]: 'A', [H.zone_name]: 'โซน A', [H.zone_capacity]: '70' })
+		]);
+		if (!r.shelter) throw new Error('fixture row should validate');
+		const payload = buildUpdatePayload(r.shelter, {
+			zones: [{ code: 'Z1', name: 'โรงยิม', capacity: 300 }]
+		});
+		expect(payload.zones?.map((z) => z.code)).toEqual(['A']);
+		expect(payload.capacity).toBe(70);
+	});
+});
+
 describe('buildUpdatePayload — fields the workbook cannot express', () => {
 	const rowPayload = () => {
 		const r = validateRow(baseRow(), 1, emptyLookups());
@@ -907,10 +980,17 @@ describe('validateRow — external shelter (CR-252)', () => {
 		expect(r.shelter?.capacity).toBeUndefined();
 	});
 
-	it('still requires capacity on a normal row', () => {
+	it('derives a normal row capacity from its zones instead of the capacity column', () => {
 		const r = validateRow({ [H.name]: 'ศูนย์ปกติ' }, 1, emptyLookups());
-		expect(r.ok).toBe(false);
-		expect(r.errors.map((e) => e.column)).toContain(H.capacity);
+		expect(r.ok).toBe(true);
+		expect(r.shelter?.capacity).toBe(IMPORT_DEFAULT_ZONE_CAPACITY);
+	});
+
+	it('keeps the capacity column on an external row and adds no zone', () => {
+		const r = validateRow(ext({ [H.capacity]: '80' }), 1, emptyLookups());
+		expect(r.ok).toBe(true);
+		expect(r.shelter?.capacity).toBe(80);
+		expect(r.shelter?.zones).toEqual([]);
 	});
 
 	it('rejects a non-empty status cell on an external row', () => {

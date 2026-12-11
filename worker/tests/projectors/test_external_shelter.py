@@ -103,3 +103,26 @@ def test_external_shelter_projects_an_empty_profile():
     assert profile["zones"] == []
     assert profile["toilets"] is None
     assert profile["vulnerable_groups"] == []
+
+
+def test_internal_capacity_zero_with_zones_means_every_zone_is_closed():
+    closed = [
+        {"capacity": 200, "status": "closed"},
+        {"capacity": 50, "status": "closed"},
+    ]
+    doc = {"code": "SH1", "capacity": 0, "zones": closed}
+    assert backfill_capacity(doc) == 0
+
+
+def test_internal_capacity_keeps_legacy_fallbacks_when_not_derived():
+    assert (
+        backfill_capacity({"code": "SH1", "capacity": 120, "zones": [{"capacity": 30}]})
+        == 120
+    )
+    assert (
+        backfill_capacity(
+            {"code": "SH1", "zones": [{"capacity": 30}, {"capacity": 20}]}
+        )
+        == 50
+    )
+    assert backfill_capacity({"code": "SH1", "capacity": 0, "zones": []}) == 100
