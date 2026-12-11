@@ -987,7 +987,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 	}
 
 	async function pin(page: Page, lat: string, lng: string) {
-		await page.getByRole('button', { name: 'ปักหมุด', exact: true }).click();
+		await page.getByRole('button', { name: 'ปักหมุดตำแหน่ง' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel('ละติจูด (Latitude)').fill(lat);
 		await dialog.getByLabel('ลองจิจูด (Longitude)').fill(lng);
@@ -1032,7 +1032,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		await addPoint(page, 'ลานหลังอาคาร');
 		await pin(page, '7.0086', '100.4747');
 
-		await page.getByRole('button', { name: 'ปักหมุด', exact: true }).click();
+		await page.getByRole('button', { name: 'ปักหมุดตำแหน่ง' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel('ละติจูด (Latitude)').fill('1');
 		await dialog.getByLabel('ลองจิจูด (Longitude)').fill('2');
