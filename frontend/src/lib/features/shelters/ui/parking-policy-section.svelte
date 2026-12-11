@@ -11,10 +11,12 @@
 
 	let {
 		formData,
-		disabled = false
+		disabled = false,
+		embedded = false
 	}: {
 		formData: SuperFormData<Shelter>;
 		disabled?: boolean;
+		embedded?: boolean;
 	} = $props();
 
 	const parkingRules: { value: ParkingRule; label: string }[] = Object.entries(
@@ -52,23 +54,27 @@
 
 <section
 	id="parking-policy"
-	class="shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8"
+	class={embedded
+		? 'space-y-6'
+		: 'shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8'}
 >
-	<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-		<div
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
-		>
-			<Car class="h-5 w-5" />
-		</div>
-		<div>
-			<div class="flex items-center gap-2">
-				<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 9</span>
+	{#if !embedded}
+		<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+			<div
+				class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
+			>
+				<Car class="h-5 w-5" />
 			</div>
-			<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">
-				นโยบายยานพาหนะและการจอดรถ (Vehicle &amp; Parking Policy)
-			</h2>
+			<div>
+				<div class="flex items-center gap-2">
+					<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 9</span>
+				</div>
+				<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">
+					นโยบายยานพาหนะและการจอดรถ (Vehicle &amp; Parking Policy)
+				</h2>
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	<!-- 8.1 Master parking policy -->
 	<div class="space-y-3">

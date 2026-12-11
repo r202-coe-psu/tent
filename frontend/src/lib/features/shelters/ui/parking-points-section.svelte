@@ -29,11 +29,13 @@
 	let {
 		form,
 		formData,
-		disabled = false
+		disabled = false,
+		embedded = false
 	}: {
 		form: SuperForm<Shelter>;
 		formData: SuperFormData<Shelter>;
 		disabled?: boolean;
+		embedded?: boolean;
 	} = $props();
 
 	// `form` is fixed for the life of the section; only its `errors` store is read (auto-subscribed below).
@@ -207,21 +209,25 @@
 
 <section
 	id="parking-points"
-	class="shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8"
+	class={embedded
+		? 'space-y-6'
+		: 'shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8'}
 >
-	<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-		<div
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
-		>
-			<Car class="h-5 w-5" />
-		</div>
-		<div>
-			<div class="flex items-center gap-2">
-				<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 10</span>
+	{#if !embedded}
+		<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+			<div
+				class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
+			>
+				<Car class="h-5 w-5" />
 			</div>
-			<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">จุดจอดรถ</h2>
+			<div>
+				<div class="flex items-center gap-2">
+					<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 10</span>
+				</div>
+				<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">จุดจอดรถ</h2>
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	<p class="text-sm text-muted-foreground">
 		ปักหมุดตำแหน่งที่จอดรถบนแผนที่ เพื่อให้เจ้าหน้าที่และผู้มาติดต่อหาที่จอดได้ง่าย

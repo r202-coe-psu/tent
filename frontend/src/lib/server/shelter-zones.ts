@@ -1,6 +1,6 @@
 import { adminRaw, ServiceError } from './couch-admin';
 import { ulid } from '$lib/db/ulid';
-import type { Zone } from '$lib/features/shelters/server';
+import { sumOpenZoneCapacity, type Zone } from '$lib/features/shelters/server';
 import { nowIso, updateMaster } from './shelters.admin';
 import { recordAuditedWrite } from './audit-log';
 import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
@@ -76,8 +76,9 @@ export async function applyZoneTransition(
 						reopened_by: actor,
 						reason: null
 					};
+		const nextZones = zones.map((z, i) => (i === zoneIndex ? updatedZone : z));
 		return {
-			patch: { zones: zones.map((z, i) => (i === zoneIndex ? updatedZone : z)) },
+			patch: { zones: nextZones, capacity: sumOpenZoneCapacity(nextZones) },
 			meta: { updatedZone, previousStatus: target.status }
 		};
 	});

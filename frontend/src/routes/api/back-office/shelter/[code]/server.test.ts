@@ -155,6 +155,53 @@ describe('PATCH /api/back-office/shelter/[code]', () => {
 	});
 });
 
+describe('PATCH /api/back-office/shelter/[code] — capacity is the sum of open zones', () => {
+	function runMutator(stored: Partial<ShelterMaster>) {
+		let patch: Record<string, unknown> | undefined;
+		updateMock.mockImplementation(async (_code, _actor, mutator) => {
+			patch = (await mutator({ site_kind: 'host_house', ...stored } as ShelterMaster)).patch;
+			return {
+				id: 'shelter:SH001',
+				rev: '2-new',
+				before: {} as ShelterMaster,
+				after: {} as ShelterMaster
+			};
+		});
+		return () => patch;
+	}
+
+	it('sets capacity from the open zones in the patch', async () => {
+		const patchOf = runMutator({});
+		const res = await callPATCH('SH001', {
+			capacity: 999,
+			zones: [
+				{ code: 'Z1', name: 'โซนปกติ', capacity: 80, is_default: true },
+				{ code: 'Z2', name: 'ลาน', capacity: 30, status: 'closed' }
+			]
+		});
+		expect(res.status).toBe(200);
+		expect(patchOf()?.capacity).toBe(80);
+	});
+
+	it('rejects zones that leave an internal shelter with none', async () => {
+		runMutator({});
+		const res = await callPATCH('SH001', { zones: [] });
+		expect(res.status).toBe(422);
+	});
+
+	it('leaves capacity alone when the body sent no zones', async () => {
+		const patchOf = runMutator({});
+		await callPATCH('SH001', { name: 'ศูนย์ใหม่' });
+		expect(patchOf()).not.toHaveProperty('capacity');
+	});
+
+	it('does not derive capacity for an external shelter', async () => {
+		const patchOf = runMutator({ is_external: true } as Partial<ShelterMaster>);
+		await callPATCH('SH001', { zones: [] });
+		expect(patchOf()).not.toHaveProperty('capacity', 0);
+	});
+});
+
 describe('PATCH /api/back-office/shelter/[code] — closing goes through the close route (CR-219 FR-22)', () => {
 	/** Run the PATCH against a stored shelter in `stored` status; returns the response status. */
 	async function patchAgainst(stored: string, body: unknown): Promise<number> {

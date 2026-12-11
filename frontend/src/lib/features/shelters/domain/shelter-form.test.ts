@@ -58,12 +58,24 @@ describe('shelterFormSchema external invariants (CR-252)', () => {
 		).toBe(false);
 	});
 
-	it('rejects a regular form without capacity or at unknown', () => {
-		expect(shelterFormSchema.safeParse({ ...base, capacity: 10 }).success).toBe(true);
-		expect(shelterFormSchema.safeParse({ ...base }).success).toBe(false);
+	const zone = { code: 'Z1', name: 'โซนปกติ', capacity: 10, is_default: true };
+
+	it('rejects a regular form at unknown, and accepts one without a typed capacity', () => {
+		expect(shelterFormSchema.safeParse({ ...base, zones: [zone] }).success).toBe(true);
 		expect(
-			shelterFormSchema.safeParse({ ...base, capacity: 10, operation_status: 'unknown' }).success
+			shelterFormSchema.safeParse({ ...base, zones: [zone], operation_status: 'unknown' }).success
 		).toBe(false);
+	});
+
+	it('requires at least one zone for a regular form', () => {
+		const r = shelterFormSchema.safeParse({ ...base, capacity: 10 });
+		expect(r.success).toBe(false);
+		expect(r.error?.issues[0].path).toEqual(['zones']);
+	});
+
+	it('requires a zone capacity above 0', () => {
+		const r = shelterFormSchema.safeParse({ ...base, zones: [{ ...zone, capacity: 0 }] });
+		expect(r.success).toBe(false);
 	});
 });
 

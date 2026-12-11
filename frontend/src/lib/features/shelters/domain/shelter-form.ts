@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import {
-	refineExternalInvariants,
+	externalInvariantIssues,
 	shelterBaseSchema,
 	type Shelter,
 	type SubStorageItem
 } from './schema';
 import { omitUnchangedSubStorage, sameSubStorage } from './storage-points';
+import { zoneRuleIssues } from './zone-capacity';
 
 /**
  * The shelter edit form: the stored fields plus the `_rev` and points of the doc they were loaded
@@ -18,7 +19,15 @@ export const shelterFormSchema = shelterBaseSchema
 		_rev: z.string().optional(),
 		_loaded_sub_storage: z.array(z.any()).optional()
 	})
-	.superRefine(refineExternalInvariants);
+	.superRefine((value, ctx) => {
+		const issues = [
+			...externalInvariantIssues(value, { requireCapacity: false }),
+			...zoneRuleIssues(value)
+		];
+		for (const issue of issues) {
+			ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message });
+		}
+	});
 export type ShelterForm = z.infer<typeof shelterFormSchema>;
 
 /** The stored fields only, without the form's load bookkeeping. */

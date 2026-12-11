@@ -14,6 +14,8 @@ import {
 	DEFAULT_SHELTER_FEATURE_FLAGS,
 	DEFAULT_SITE_KIND,
 	validateSiteKindChange,
+	sumOpenZoneCapacity,
+	zoneRuleIssues,
 	type ShelterMaster
 } from '$lib/features/shelters/server';
 import { shelterCodesFromRoles } from '$lib/auth/roles';
@@ -39,7 +41,11 @@ export const POST: RequestHandler = async ({ request }) => {
 			// Zod re-validation on the server (CR-252 FR-5): a 4xx naming the first problem, not a 500.
 			throw new ServiceError('VALIDATION', parsed.error.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง');
 		}
-		const input = parsed.data;
+		const zoneIssue = zoneRuleIssues(parsed.data)[0];
+		if (zoneIssue) throw new ServiceError('VALIDATION', zoneIssue.message);
+		const input = parsed.data.is_external
+			? parsed.data
+			: { ...parsed.data, capacity: sumOpenZoneCapacity(parsed.data.zones) };
 		const siteKindError = validateSiteKindChange(
 			input.site_kind,
 			(await readMasterDoc('site_kind'))?.items ?? []

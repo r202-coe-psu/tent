@@ -54,7 +54,7 @@ const newShelter = {
 	common_areas: {},
 	utilities: {},
 	risk: {},
-	zones: []
+	zones: [{ code: 'Z1', name: 'โซนปกติ', capacity: 10, is_default: true }]
 };
 
 function callPOST(body: unknown = {}) {
@@ -110,6 +110,31 @@ describe('POST /api/back-office/shelter', () => {
 		await expect(callPOST({})).rejects.toMatchObject({ status: 403 });
 
 		expect(recordAuditedWrite).not.toHaveBeenCalled();
+	});
+});
+
+describe('POST /api/back-office/shelter — capacity is the sum of open zones', () => {
+	it('provisions with capacity = sum of the open zones, ignoring the body value', async () => {
+		provisionMock.mockResolvedValue({} as never);
+		const res = await callPOST({
+			...newShelter,
+			capacity: 999,
+			zones: [
+				{ code: 'Z1', name: 'โซนปกติ', capacity: 80, is_default: true },
+				{ code: 'Z2', name: 'ผู้เปราะบาง', capacity: 40, type: 'vulnerable' },
+				{ code: 'Z3', name: 'ลาน', capacity: 30, status: 'closed' }
+			]
+		});
+		expect(res.status).toBe(200);
+		expect(provisionMock.mock.calls[0][0]).toMatchObject({ capacity: 120 });
+	});
+
+	it('rejects an internal shelter without any zone', async () => {
+		provisionMock.mockClear();
+		const res = await callPOST({ ...newShelter, zones: [] });
+		expect(res.status).toBe(422);
+		expect((await res.json()).error.message).toContain('โซน');
+		expect(provisionMock).not.toHaveBeenCalled();
 	});
 });
 
