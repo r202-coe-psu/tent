@@ -269,10 +269,14 @@ export {
 // Incoming stock (#1153) — approved donation lines + shipped transfers not yet in the ledger
 export {
 	aggregateIncoming,
+	summarizeIncoming,
+	INCOMING_ROWS_PER_ITEM,
 	DONATION_NOT_INCOMING_STATUSES,
+	type IncomingItemSummary,
 	type IncomingItemTotal,
 	type IncomingRow,
 	type IncomingSource,
+	type IncomingStockResponse,
 	type IncomingStockResult,
 	type UnmatchedIncoming,
 	type UnmatchedReason

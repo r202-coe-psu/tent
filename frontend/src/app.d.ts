@@ -11,6 +11,8 @@ declare global {
 			failed?: { evacuee_id: string; error: string }[];
 			/** Desk query string last written by the desk (`mode=…&tab=…[&pool=…]`); restored on Back. */
 			deskSearch?: string;
+			/** Call-to-meet banner text from the food dashboard; kept out of the URL (names). */
+			bannerPrefill?: import('$lib/features/kiosk-banners').CallBannerPrefill;
 		}
 		// interface Platform {}
 	}
