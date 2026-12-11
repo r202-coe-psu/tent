@@ -497,7 +497,7 @@ export const accessPortalI18n: Record<LanguageCode, AccessPortalTranslations> = 
 			'When your volunteer work for the shift is finished, press "Check out of the job" so your hours are recorded',
 		rule3:
 			'In an emergency, or if you cannot make your shift, press "Cancel" on that shift or tell the shelter staff',
-		rule4: 'Personal data of evacuees is never shared, to keep the system safe',
+		rule4: "Do not share evacuees' personal data",
 
 		withdrawTitle: 'Confirm leave and withdraw from shift',
 		withdrawBody:
