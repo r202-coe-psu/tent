@@ -19,7 +19,7 @@ vi.mock('$app/forms', async (importOriginal) => ({
 	enhance: () => ({ destroy() {} })
 }));
 vi.mock('$app/navigation', () => ({
-	goto: vi.fn(),
+	goto: vi.fn(() => Promise.resolve()),
 	beforeNavigate: vi.fn(),
 	afterNavigate: vi.fn(),
 	invalidateAll: vi.fn()
@@ -254,6 +254,7 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 
 	it('opens a section from the mobile menu by putting the tab in the URL', async () => {
 		vi.mocked(goto).mockClear();
+		window.scrollTo = vi.fn();
 		document.body.querySelector<HTMLButtonElement>('[data-testid="mobile-section-site"]')!.click();
 		await settle();
 		const target = vi.mocked(goto).mock.calls.at(-1)?.[0] as URL;

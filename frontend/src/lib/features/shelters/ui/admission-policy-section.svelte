@@ -204,7 +204,7 @@
 				ยังไม่มีข้อมูลกลุ่มเปราะบาง — เพิ่มได้ที่หน้า “ตั้งค่าข้อมูลลงทะเบียน”
 			</p>
 		{:else}
-			<div class="grid grid-cols-2 gap-2.5 md:grid-cols-3">
+			<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2 md:grid-cols-3">
 				{#each vulnerableGroups as group (group.value)}
 					<label
 						class="flex cursor-pointer items-center space-x-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3 text-sm font-medium text-slate-800 shadow-2xs transition-colors hover:border-slate-300"

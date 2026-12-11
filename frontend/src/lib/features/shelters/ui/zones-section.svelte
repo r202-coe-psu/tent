@@ -229,9 +229,9 @@
 				data-zone-code={zone.code}
 			>
 				<div
-					class="grid grid-cols-2 items-start gap-2 md:grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_2.25rem]"
+					class="grid grid-cols-1 items-start gap-2 md:grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_2.25rem]"
 				>
-					<div class="col-span-2 md:col-span-1">
+					<div>
 						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden"
 							>ชื่อโซน <span class="text-destructive">*</span></span
 						>
@@ -307,7 +307,8 @@
 										min="1"
 										bind:value={zone.capacity}
 										{disabled}
-										class="text-right font-semibold"
+										inputmode="numeric"
+										class="[appearance:textfield] font-semibold tabular-nums md:text-right [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 										aria-label="ความจุโซน"
 									/>
 								{/snippet}
@@ -327,7 +328,8 @@
 							value={zone.area_m2 ?? ''}
 							oninput={(e) => (zone.area_m2 = numberOrNull(e.currentTarget.value))}
 							{disabled}
-							class="text-right"
+							inputmode="decimal"
+							class="[appearance:textfield] tabular-nums md:text-right [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 							aria-label="พื้นที่โซน"
 						/>
 					</div>

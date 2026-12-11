@@ -175,7 +175,7 @@
 					</div>
 				</div>
 
-				<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-4">
 					<Form.Field {form} name="facilities.toilets_male">
 						<Form.Control>
 							{#snippet children({ props })}

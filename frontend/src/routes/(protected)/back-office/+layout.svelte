@@ -103,9 +103,10 @@
 				<PageIcon class="size-4 shrink-0 text-primary" />
 				{#if pageHeader.crumb}
 					<h1 class="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
-						<span class="shrink-0">{pageTitle}</span>
-						<span class="shrink-0 text-muted-foreground" aria-hidden="true">/</span>
-						<span class="truncate">{pageHeader.crumb}</span>
+						<span class="truncate sm:shrink-0">{pageTitle}</span>
+						<span class="hidden shrink-0 text-muted-foreground sm:inline" aria-hidden="true">/</span
+						>
+						<span class="hidden truncate sm:inline">{pageHeader.crumb}</span>
 					</h1>
 				{:else}
 					<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>

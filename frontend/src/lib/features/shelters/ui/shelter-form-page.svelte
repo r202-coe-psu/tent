@@ -408,12 +408,25 @@
 		}
 	};
 
-	const activeTab = $derived(parseShelterTab(page.url.searchParams.get('tab')));
+	let pendingTabParam = $state<string | null | undefined>(undefined);
+	const tabParam = $derived(
+		pendingTabParam === undefined ? page.url.searchParams.get('tab') : pendingTabParam
+	);
+	const activeTab = $derived(parseShelterTab(tabParam));
+
+	function navigateTab(value: string | null, replaceState: boolean) {
+		pendingTabParam = value;
+		const url = new URL(page.url);
+		if (value === null) url.searchParams.delete('tab');
+		else url.searchParams.set('tab', value);
+		goto(url, { replaceState, keepFocus: true, noScroll: true }).finally(() => {
+			if (pendingTabParam === value) pendingTabParam = undefined;
+		});
+	}
 
 	function selectTab(tab: ShelterTabId) {
-		const url = new URL(page.url);
-		url.searchParams.set('tab', tab);
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		if (tab === activeTab && tabParam !== null) return;
+		navigateTab(tab, true);
 	}
 
 	let showValidationSummary = $state(false);
@@ -467,20 +480,17 @@
 		isExternal ? ['general'] : ['general', 'features', 'service-points', 'site', 'policy']
 	);
 
-	const tabParam = $derived(page.url.searchParams.get('tab'));
 	const mobileMenuMode = $derived(isEdit && visibleTabs.length > 1);
 	const showMobileMenu = $derived(mobileMenuMode && tabParam === null);
 
 	function openSection(tab: ShelterTabId) {
-		const url = new URL(page.url);
-		url.searchParams.set('tab', tab);
-		goto(url);
+		navigateTab(tab, false);
+		window.scrollTo({ top: 0 });
 	}
 
 	function backToMenu() {
-		const url = new URL(page.url);
-		url.searchParams.delete('tab');
-		goto(url, { replaceState: true });
+		navigateTab(null, true);
+		window.scrollTo({ top: 0 });
 	}
 
 	const siteKindQuery = useMasterData(() => 'site_kind');
@@ -872,7 +882,7 @@
 			</div>
 		</div>
 	</header>
-	<div class="bg-white">
+	<div class={['bg-white', mobileMenuMode && 'hidden md:block']}>
 		<div class="mx-auto max-w-7xl space-y-0.5 px-4 pb-3 sm:px-6 sm:pb-3.5 lg:px-8">
 			<p class="text-xs leading-relaxed text-slate-500">
 				{#if isEdit}
@@ -1002,7 +1012,7 @@
 								<button
 									type="button"
 									onclick={() => openSection(tab)}
-									class="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
+									class="flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
 									data-testid="mobile-section-{tab}"
 								>
 									<span
@@ -1044,7 +1054,7 @@
 				<button
 					type="button"
 					onclick={backToMenu}
-					class="mb-3 -ml-1 inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[#0A2647] md:hidden"
+					class="mb-3 -ml-1 inline-flex max-w-full cursor-pointer items-center gap-1 text-sm font-semibold text-[#0A2647] md:hidden"
 					data-testid="mobile-back-to-menu"
 				>
 					<ChevronLeft class="h-4 w-4 shrink-0" />
@@ -1084,7 +1094,7 @@
 									aria-controls="panel-{tab}"
 									onclick={() => selectTab(tab)}
 									class={[
-										'relative flex items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
+										'relative flex cursor-pointer items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
 										tabBarStuck ? 'rounded-xl' : 'rounded-t-xl border-b-0',
 										isActive
 											? `${meta.active} border-slate-200 text-[#0A2647]`
@@ -1140,7 +1150,7 @@
 													type="button"
 													onclick={() => selectTab(tabId as ShelterTabId)}
 													class={[
-														'rounded-md border px-2.5 py-1 text-xs font-medium transition',
+														'cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition',
 														activeTab === tabId
 															? 'border-destructive bg-destructive text-white'
 															: 'border-destructive/30 bg-background text-destructive hover:bg-destructive/10'
@@ -1220,7 +1230,7 @@
 										aria-pressed={serviceSub === sub.id}
 										onclick={() => (serviceSub = sub.id)}
 										class={[
-											'inline-flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition',
+											'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition',
 											serviceSub === sub.id
 												? 'border-[#0A2647] bg-[#0A2647] text-white'
 												: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
