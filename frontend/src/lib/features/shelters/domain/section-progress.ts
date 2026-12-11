@@ -80,8 +80,7 @@ const SECTION_SLOTS: Record<SectionId, Slot[]> = {
 			path: 'luggage_policy.max_per_family',
 			when: (data) => read(data, 'luggage_policy.limitation') === 'limited'
 		},
-		{ path: 'luggage_policy.rules' },
-		{ path: 'luggage_policy.rules_other' }
+		{ path: 'luggage_policy.rules' }
 	],
 	'parking-policy': [
 		{ path: 'parking_policy.availability' },
@@ -89,8 +88,10 @@ const SECTION_SLOTS: Record<SectionId, Slot[]> = {
 			path: 'parking_policy.supported_vehicles',
 			when: (data) => read(data, 'parking_policy.availability') === 'available'
 		},
-		{ path: 'parking_policy.rules' },
-		{ path: 'parking_policy.rules_other' }
+		{
+			path: 'parking_policy.rules',
+			when: (data) => read(data, 'parking_policy.availability') === 'available'
+		}
 	]
 };
 

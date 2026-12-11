@@ -129,6 +129,31 @@ describe('POST /api/back-office/shelter — capacity is the sum of open zones', 
 		expect(provisionMock.mock.calls[0][0]).toMatchObject({ capacity: 120 });
 	});
 
+	it('rejects an internal shelter whose zones are all closed, even with a capacity in the body', async () => {
+		provisionMock.mockClear();
+		const res = await callPOST({
+			...newShelter,
+			capacity: 100,
+			zones: [{ code: 'Z1', name: 'ลาน', capacity: 30, status: 'closed' }]
+		});
+		expect(res.status).toBe(422);
+		expect((await res.json()).error.message).toContain('โซนที่เปิด');
+		expect(provisionMock).not.toHaveBeenCalled();
+	});
+
+	it('accepts an internal shelter sent without a capacity — the zones give it', async () => {
+		provisionMock.mockResolvedValue({} as never);
+		provisionMock.mockClear();
+		const body: Record<string, unknown> = {
+			...newShelter,
+			zones: [{ code: 'Z1', name: 'โซนปกติ', capacity: 45, is_default: true }]
+		};
+		delete body.capacity;
+		const res = await callPOST(body);
+		expect(res.status).toBe(200);
+		expect(provisionMock.mock.calls[0][0]).toMatchObject({ capacity: 45 });
+	});
+
 	it('rejects an internal shelter without any zone', async () => {
 		provisionMock.mockClear();
 		const res = await callPOST({ ...newShelter, zones: [] });
@@ -203,11 +228,13 @@ describe('POST /api/back-office/shelter — external shelter (CR-252)', () => {
 		expect(res.status).toBe(422);
 	});
 
-	it('422 for a regular shelter without capacity', async () => {
+	it('a regular shelter without capacity takes it from its zones instead of a 422', async () => {
+		provisionMock.mockResolvedValue({} as never);
 		const noCapacity: Partial<typeof newShelter> = { ...newShelter };
 		delete noCapacity.capacity;
 		const res = await callPOST(noCapacity);
-		expect(res.status).toBe(422);
+		expect(res.status).toBe(200);
+		expect(provisionMock.mock.calls.at(-1)?.[0]).toMatchObject({ capacity: 10 });
 	});
 
 	it.each(['http://x.example', 'javascript:alert(1)', 'ftp://x.example'])(

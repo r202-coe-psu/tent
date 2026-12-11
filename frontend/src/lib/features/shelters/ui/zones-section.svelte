@@ -18,6 +18,7 @@
 	import { toast } from 'svelte-sonner';
 	import { ulid } from '$lib/db/ulid';
 	import { useCloseZone, useReopenZone } from '../application/queries';
+	import type { ZoneTransitionResponse } from '../data/shelters.api';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 
@@ -26,12 +27,14 @@
 		formData,
 		shelterCode = '',
 		savedZoneCodes = [],
+		onZoneTransitioned,
 		disabled = false
 	}: {
 		form: SuperForm<Shelter>;
 		formData: SuperFormData<Shelter>;
 		shelterCode?: string;
 		savedZoneCodes?: readonly string[];
+		onZoneTransitioned?: (result: ZoneTransitionResponse) => void;
 		disabled?: boolean;
 	} = $props();
 
@@ -95,6 +98,20 @@
 		cancelConfirm();
 	}
 
+	function afterTransition(result: ZoneTransitionResponse, status: Zone['status']) {
+		if (onZoneTransitioned) {
+			onZoneTransitioned(result);
+			cancelConfirm();
+		} else {
+			setZoneStatus(result.zoneCode, status);
+		}
+	}
+
+	function withZoneName(label: string, name: string | null | undefined): string {
+		const trimmed = name?.trim();
+		return trimmed ? `${label} — ${trimmed}` : label;
+	}
+
 	function submitConfirm() {
 		if (!confirmAction || !confirmZoneCode) return;
 		const zoneCode = confirmZoneCode;
@@ -106,12 +123,12 @@
 					zoneName: confirmZoneName,
 					reason: confirmReason.trim() || undefined
 				},
-				{ onSuccess: () => setZoneStatus(zoneCode, 'closed'), onError: cancelConfirm }
+				{ onSuccess: (result) => afterTransition(result, 'closed'), onError: cancelConfirm }
 			);
 		} else {
 			reopenZoneMutation.mutate(
 				{ code: shelterCode, zoneCode, zoneName: confirmZoneName },
-				{ onSuccess: () => setZoneStatus(zoneCode, 'active'), onError: cancelConfirm }
+				{ onSuccess: (result) => afterTransition(result, 'active'), onError: cancelConfirm }
 			);
 		}
 	}
@@ -255,10 +272,10 @@
 									{#snippet children({ props })}
 										<Input
 											{...props}
-											bind:value={zone.name}
+											bind:value={$formData.zones[index].name}
 											{disabled}
 											placeholder="ชื่อโซน"
-											aria-label="ชื่อโซน"
+											aria-label={withZoneName('ชื่อโซน', zone.code)}
 										/>
 									{/snippet}
 								</Form.Control>
@@ -280,20 +297,20 @@
 							value={shortNameDrafts[zone.code] ?? zone.short_name ?? ''}
 							oninput={(e) => {
 								shortNameDrafts[zone.code] = e.currentTarget.value;
-								zone.short_name = e.currentTarget.value || null;
+								$formData.zones[index].short_name = e.currentTarget.value || null;
 							}}
 							onblur={() => delete shortNameDrafts[zone.code]}
 							{disabled}
 							maxlength={10}
 							placeholder="ชื่อย่อ"
-							aria-label="ชื่อย่อโซน"
+							aria-label={withZoneName('ชื่อย่อโซน', zone.name)}
 						/>
 					</div>
 
 					<div class="min-w-0">
 						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden">ประเภท</span>
-						<Select.Root type="single" bind:value={zone.type} {disabled}>
-							<Select.Trigger class="w-full" aria-label="ประเภทโซน">
+						<Select.Root type="single" bind:value={$formData.zones[index].type} {disabled}>
+							<Select.Trigger class="w-full" aria-label={withZoneName('ประเภทโซน', zone.name)}>
 								{zoneTypeOptions.find((o) => o.value === zone.type)?.label ?? '— เลือกประเภท —'}
 							</Select.Trigger>
 							<Select.Content>
@@ -315,11 +332,11 @@
 										{...props}
 										type="number"
 										min="1"
-										bind:value={zone.capacity}
+										bind:value={$formData.zones[index].capacity}
 										{disabled}
 										inputmode="numeric"
 										class="[appearance:textfield] font-semibold tabular-nums md:text-right [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-										aria-label="ความจุโซน"
+										aria-label={withZoneName('ความจุโซน', zone.name)}
 									/>
 								{/snippet}
 							</Form.Control>
@@ -336,11 +353,12 @@
 							min="0"
 							step="any"
 							value={zone.area_m2 ?? ''}
-							oninput={(e) => (zone.area_m2 = numberOrNull(e.currentTarget.value))}
+							oninput={(e) =>
+								($formData.zones[index].area_m2 = numberOrNull(e.currentTarget.value))}
 							{disabled}
 							inputmode="decimal"
 							class="[appearance:textfield] tabular-nums md:text-right [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-							aria-label="พื้นที่โซน"
+							aria-label={withZoneName('พื้นที่โซน', zone.name)}
 						/>
 					</div>
 
@@ -356,7 +374,7 @@
 								class="w-full {open
 									? 'border-emerald-200 bg-emerald-50 text-emerald-900'
 									: 'border-amber-200 bg-amber-50 text-amber-900'}"
-								aria-label="สถานะโซน"
+								aria-label={withZoneName('สถานะโซน', zone.name)}
 							>
 								{open ? 'เปิด' : 'ปิด'}
 							</Select.Trigger>
@@ -375,7 +393,7 @@
 							onclick={() => deleteZone(zone.code)}
 							disabled={disabled || !canDeleteZone(zone)}
 							title={canDeleteZone(zone) ? 'ลบโซน' : 'โซนปกติลบไม่ได้ (เปลี่ยนชื่อหรือปิดได้)'}
-							aria-label="ลบโซน"
+							aria-label={withZoneName('ลบโซน', zone.name)}
 						>
 							<Trash2 class="h-4 w-4" />
 						</Button>
@@ -386,10 +404,10 @@
 					<span class="shrink-0 text-xs font-medium text-slate-500">ข้อจำกัดเฉพาะโซน</span>
 					<Input
 						value={zone.specifics ?? ''}
-						oninput={(e) => (zone.specifics = e.currentTarget.value || null)}
+						oninput={(e) => ($formData.zones[index].specifics = e.currentTarget.value || null)}
 						{disabled}
 						placeholder="ข้อจำกัด/สิ่งอำนวยความสะดวกเฉพาะโซน เช่น ใกล้ห้องน้ำคนพิการ · มีพัดลม"
-						aria-label="ข้อจำกัดเฉพาะโซน"
+						aria-label={withZoneName('ข้อจำกัดเฉพาะโซน', zone.name)}
 					/>
 				</div>
 			</div>

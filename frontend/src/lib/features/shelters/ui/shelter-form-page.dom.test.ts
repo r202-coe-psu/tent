@@ -295,7 +295,7 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 
 	it('writes zone edits into the form: the total updates and the general tab turns dirty', async () => {
 		const capacity = document.body.querySelector<HTMLInputElement>(
-			'[data-zone-code="Z1"] input[aria-label="ความจุโซน"]'
+			'[data-zone-code="Z1"] input[aria-label^="ความจุโซน"]'
 		)!;
 		capacity.value = '90';
 		capacity.dispatchEvent(new Event('input', { bubbles: true }));
@@ -306,7 +306,7 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		expect(dirtyDot('general')).not.toBeNull();
 
 		const specifics = document.body.querySelector<HTMLInputElement>(
-			'[data-zone-code="Z3"] input[aria-label="ข้อจำกัดเฉพาะโซน"]'
+			'[data-zone-code="Z3"] input[aria-label^="ข้อจำกัดเฉพาะโซน"]'
 		)!;
 		specifics.value = 'ใกล้ห้องน้ำ';
 		specifics.dispatchEvent(new Event('input', { bubbles: true }));

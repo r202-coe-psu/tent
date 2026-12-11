@@ -52,8 +52,8 @@ describe('isTabIncomplete', () => {
 				supported_vulnerable_groups: ['elderly_dependent'],
 				pet_policy: { policy: 'no_pets' }
 			},
-			luggage_policy: { limitation: 'no_limit', rules: ['no_hazardous_items'], rules_other: 'x' },
-			parking_policy: { availability: 'none', rules: ['no_liability'], rules_other: 'y' }
+			luggage_policy: { limitation: 'no_limit', rules: ['no_hazardous_items'] },
+			parking_policy: { availability: 'none' }
 		};
 		expect(isTabIncomplete(complete as never, 'policy')).toBe(false);
 		expect(isTabIncomplete({}, 'policy')).toBe(true);

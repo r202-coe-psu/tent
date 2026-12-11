@@ -54,12 +54,21 @@ describe('sectionProgress', () => {
 				'utilities'
 			)
 		).toEqual({ filled: 2, total: 4 });
-		expect(sectionProgress({}, 'luggage').total).toBe(3);
-		expect(sectionProgress({ luggage_policy: { limitation: 'limited' } }, 'luggage').total).toBe(4);
-		expect(sectionProgress({}, 'parking-policy').total).toBe(3);
+		expect(sectionProgress({}, 'luggage').total).toBe(2);
+		expect(sectionProgress({ luggage_policy: { limitation: 'limited' } }, 'luggage').total).toBe(3);
+		expect(sectionProgress({}, 'parking-policy').total).toBe(1);
 		expect(
 			sectionProgress({ parking_policy: { availability: 'available' } }, 'parking-policy').total
-		).toBe(4);
+		).toBe(3);
+		expect(sectionProgress({ parking_policy: { availability: 'none' } }, 'parking-policy')).toEqual(
+			{ filled: 1, total: 1 }
+		);
+		expect(
+			sectionProgress(
+				{ luggage_policy: { limitation: 'no_limit', rules: ['no_hazardous_items'] } },
+				'luggage'
+			)
+		).toEqual({ filled: 2, total: 2 });
 		expect(sectionProgress({}, 'wash').total).toBe(14);
 		expect(sectionProgress({ facilities: { car_toilet_accessible: true } }, 'wash').total).toBe(15);
 	});

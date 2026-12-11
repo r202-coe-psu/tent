@@ -17,7 +17,7 @@ const masterItems = new Proxy(
 const master = new Proxy({}, { get: () => masterItems }) as MasterLookup;
 
 type Doc = Record<string, unknown> & {
-	zones: { capacity: number; status: string; type: string }[];
+	zones: { capacity: number; status: 'active' | 'closed'; type: string }[];
 };
 
 const build = (index: number, existing?: Record<string, unknown>) =>

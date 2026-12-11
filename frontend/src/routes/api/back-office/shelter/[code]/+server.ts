@@ -207,6 +207,8 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 				const issue = zoneRuleIssues({ is_external: false, zones: input.zones })[0];
 				if (issue) throw new ServiceError('VALIDATION', issue.message);
 				next.capacity = sumOpenZoneCapacity(input.zones);
+			} else if (current.is_external !== true) {
+				delete next.capacity;
 			}
 			if (input.common_areas && !sentSubStorage) {
 				// Keep the points added elsewhere (e.g. via /storage-points) since the form loaded.

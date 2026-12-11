@@ -62,6 +62,7 @@
 	} from '../domain/shelter-tabs';
 	import { sumOpenZoneCapacity, withDefaultZone, makeDefaultZone } from '../domain/zone-capacity';
 	import { ServiceRequestError } from '$lib/api/service';
+	import type { ZoneTransitionResponse } from '../data/shelters.api';
 	import {
 		collectErrorMessagesForFields,
 		findInvalidSectionIds,
@@ -241,7 +242,7 @@
 			capacity: external ? (d.capacity ?? undefined) : sumOpenZoneCapacity(zones),
 			area_m2: d.area_m2 ?? null,
 			area_type: (d.area_type ?? null) as Shelter['area_type'],
-			facilities: d.facilities ?? {},
+			facilities: withSplitShowers(d.facilities ?? {}),
 			common_areas: d.common_areas ?? { sub_storage: [] },
 			utilities: d.utilities ?? { communications: [] },
 			risk: d.risk ?? {},
@@ -258,6 +259,15 @@
 			_rev: d._rev,
 			_loaded_sub_storage: $state.snapshot(d.common_areas?.sub_storage ?? [])
 		} as ShelterForm;
+	}
+
+	function withSplitShowers(facilities: NonNullable<ShelterDoc['facilities']>) {
+		const showers = Number(facilities.showers) || 0;
+		const split =
+			facilities.showers_male != null ||
+			facilities.showers_female != null ||
+			facilities.showers_unisex != null;
+		return showers > 0 && !split ? { ...facilities, showers_unisex: showers } : facilities;
 	}
 
 	const SHELTER_CONFLICT_MESSAGE =
@@ -324,6 +334,39 @@
 				}
 			}
 		);
+	}
+
+	function handleZoneTransitioned(result: ZoneTransitionResponse) {
+		const z = result.zone;
+		const applyTo = (zones: ShelterForm['zones']) =>
+			zones.map((zone) =>
+				zone.code === z.code
+					? {
+							...zone,
+							status: z.status,
+							closed_at: z.closed_at,
+							closed_by: z.closed_by,
+							reopened_at: z.reopened_at,
+							reopened_by: z.reopened_by,
+							reason: z.reason
+						}
+					: zone
+			);
+		formData.update(
+			(d) => {
+				const zones = applyTo(d.zones);
+				return { ...d, zones, capacity: sumOpenZoneCapacity(zones), _rev: result.rev };
+			},
+			{ taint: false }
+		);
+		if (baseline) {
+			baseline = {
+				...baseline,
+				zones: applyTo(baseline.zones),
+				capacity: result.capacity,
+				_rev: result.rev
+			};
+		}
 	}
 
 	async function handleCloseFinish(view: ShelterCloseJobView) {
@@ -435,6 +478,27 @@
 		});
 	}
 
+	const TAB_KEYS = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+
+	async function onTabKeydown(event: KeyboardEvent, tab: ShelterTabId) {
+		if (!TAB_KEYS.includes(event.key)) return;
+		event.preventDefault();
+		const count = visibleTabs.length;
+		const index = visibleTabs.indexOf(tab);
+		const nextIndex =
+			event.key === 'Home'
+				? 0
+				: event.key === 'End'
+					? count - 1
+					: event.key === 'ArrowRight'
+						? (index + 1) % count
+						: (index - 1 + count) % count;
+		const next = visibleTabs[nextIndex];
+		selectTab(next);
+		await tick();
+		document.getElementById(`tab-${next}`)?.focus();
+	}
+
 	function selectTab(tab: ShelterTabId) {
 		if (tab === activeTab && tabParam !== null) return;
 		navigateTab(tab, true);
@@ -526,7 +590,6 @@
 	function syncDerivedFields() {
 		if (isExternal) {
 			$formData.zones = [];
-			$formData.capacity = undefined;
 		} else {
 			$formData.capacity = zoneTotals;
 		}
@@ -551,7 +614,9 @@
 
 	$effect.pre(() => {
 		if (!isEdit && siteKind && !$formData.site_kind) $formData.site_kind = siteKind;
-		if (!isEdit && $formData.zones.length === 0) $formData.zones = [makeDefaultZone()];
+		if (!isEdit && !isExternal && $formData.zones.length === 0) {
+			$formData.zones = [makeDefaultZone()];
+		}
 	});
 
 	const docIsNewer = $derived(!!shelterQuery.data && shelterQuery.data._rev !== $formData._rev);
@@ -569,8 +634,13 @@
 	const isError = $derived(isEdit ? shelterQuery.isError : false);
 	const errorMessage = $derived(isEdit ? (shelterQuery.error?.message ?? '') : '');
 
-	async function revealValidationIssues(formErrors: unknown) {
-		const invalidIds = findInvalidSectionIds(formErrors, SHELTER_TAB_FIELDS);
+	async function revealValidationIssues(
+		formErrors: unknown,
+		onlyTabs: readonly ShelterTabId[] | null = null
+	) {
+		const invalidIds = findInvalidSectionIds(formErrors, SHELTER_TAB_FIELDS).filter(
+			(tab) => !onlyTabs || onlyTabs.includes(tab as ShelterTabId)
+		);
 		const first = invalidIds[0] as ShelterTabId | undefined;
 		if (first && first !== activeTab) {
 			selectTab(first);
@@ -614,7 +684,7 @@
 		if (invalidHere) {
 			showValidationSummary = true;
 			await form.validateForm({ update: true });
-			await revealValidationIssues({ ...(result.errors as object) });
+			await revealValidationIssues({ ...(result.errors as object) }, tabsSavedTogether(tab));
 			return;
 		}
 		showValidationSummary = false;
@@ -718,6 +788,9 @@
 
 {#snippet tabHeader(tab: ShelterTabId)}
 	{@const dirty = dirtyTabIds.includes(tab)}
+	{@const linkedDirty = tabsSavedTogether(tab).filter(
+		(other) => other !== tab && dirtyTabIds.includes(other)
+	)}
 	{@const saving = savingTab === tab && isPending}
 	<div
 		class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4"
@@ -765,6 +838,13 @@
 					{/if}
 				</Button>
 			</div>
+			{#if linkedDirty.length > 0}
+				<p class="w-full text-xs text-amber-700" data-testid="linked-tab-note-{tab}">
+					บันทึกหรือยกเลิกที่แท็บนี้มีผลกับแท็บ「{linkedDirty
+						.map((other) => SHELTER_TAB_LABELS[other])
+						.join('、')}」ด้วย เพราะสวิตช์ฟีเจอร์กับนโยบายต้องตรงกัน
+				</p>
+			{/if}
 		{/if}
 	</div>
 {/snippet}
@@ -1078,7 +1158,7 @@
 			{/if}
 
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-			<form id="shelter-form" method="POST" use:enhance onkeydown={onFormKeydown}>
+			<form id="shelter-form" method="POST" novalidate use:enhance onkeydown={onFormKeydown}>
 				{#if visibleTabs.length > 1}
 					<div bind:this={tabBarMarker} aria-hidden="true"></div>
 					<div
@@ -1110,7 +1190,9 @@
 									id="tab-{tab}"
 									aria-selected={isActive}
 									aria-controls="panel-{tab}"
+									tabindex={isActive ? 0 : -1}
 									onclick={() => selectTab(tab)}
+									onkeydown={(event) => onTabKeydown(event, tab)}
 									class={[
 										'relative flex cursor-pointer items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
 										tabBarStuck ? 'rounded-xl' : 'rounded-t-xl border-b-0',
@@ -1218,6 +1300,7 @@
 									{formData}
 									shelterCode={isEdit ? id : ''}
 									savedZoneCodes={(shelterQuery.data?.zones ?? []).map((zone) => zone.code)}
+									onZoneTransitioned={handleZoneTransitioned}
 								/>
 							</div>
 						{/if}

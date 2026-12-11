@@ -200,6 +200,19 @@ describe('PATCH /api/back-office/shelter/[code] — capacity is the sum of open 
 		await callPATCH('SH001', { zones: [] });
 		expect(patchOf()).not.toHaveProperty('capacity', 0);
 	});
+
+	it('drops a capacity sent without zones for an internal shelter', async () => {
+		const patchOf = runMutator({});
+		const res = await callPATCH('SH001', { capacity: 9999 });
+		expect(res.status).toBe(200);
+		expect(patchOf()).not.toHaveProperty('capacity');
+	});
+
+	it('keeps a capacity sent for an external shelter', async () => {
+		const patchOf = runMutator({ is_external: true } as Partial<ShelterMaster>);
+		await callPATCH('SH001', { capacity: 75 });
+		expect(patchOf()?.capacity).toBe(75);
+	});
 });
 
 describe('PATCH /api/back-office/shelter/[code] — closing goes through the close route (CR-219 FR-22)', () => {

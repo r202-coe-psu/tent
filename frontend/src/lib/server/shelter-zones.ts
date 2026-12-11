@@ -32,7 +32,8 @@ const SPECS: Record<ZoneTransition, TransitionSpec> = {
 	}
 };
 
-export type ZoneTransitionResult = { updatedZone: Zone } | { lost: true };
+export type ZoneTransitionResult =
+	{ updatedZone: Zone; rev: string; capacity: number } | { lost: true };
 
 export async function applyZoneTransition(
 	transition: ZoneTransition,
@@ -42,7 +43,7 @@ export async function applyZoneTransition(
 	const reason = options.reason ?? null;
 	const spec = SPECS[transition];
 
-	const { meta, before, after } = await updateMaster<{
+	const { rev, meta, before, after } = await updateMaster<{
 		updatedZone: Zone;
 		previousStatus: string;
 	}>(code, actor, (current) => {
@@ -117,5 +118,9 @@ export async function applyZoneTransition(
 		reason: reason ? `${zoneCode}: ${reason}` : zoneCode
 	});
 
-	return { updatedZone: meta.updatedZone };
+	return {
+		updatedZone: meta.updatedZone,
+		rev,
+		capacity: sumOpenZoneCapacity(after?.zones ?? [])
+	};
 }

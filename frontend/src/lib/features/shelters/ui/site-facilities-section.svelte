@@ -55,6 +55,7 @@
 
 	$effect(() => {
 		if (
+			part !== 'area' &&
 			$formData.facilities?.showers &&
 			$formData.facilities.showers > 0 &&
 			$formData.facilities.showers_male == null &&

@@ -126,3 +126,17 @@ def test_internal_capacity_keeps_legacy_fallbacks_when_not_derived():
         == 50
     )
     assert backfill_capacity({"code": "SH1", "capacity": 0, "zones": []}) == 100
+
+
+def test_internal_capacity_zero_with_an_open_zone_uses_the_open_zones():
+    doc = {
+        "code": "SH1",
+        "capacity": 0,
+        "zones": [{"capacity": 40}, {"capacity": 25, "status": "closed"}],
+    }
+    assert backfill_capacity(doc) == 40
+
+
+def test_internal_capacity_fallback_skips_closed_zones():
+    zones = [{"capacity": 30}, {"capacity": 20, "status": "closed"}]
+    assert backfill_capacity({"code": "SH1", "zones": zones}) == 30

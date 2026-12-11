@@ -312,7 +312,7 @@
 
 <svelte:element
 	this={part === 'all' ? 'section' : 'div'}
-	id="basic-info"
+	id={part === 'all' ? 'basic-info' : `basic-info-${part}`}
 	class={part === 'all'
 		? 'shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8'
 		: 'space-y-6'}
