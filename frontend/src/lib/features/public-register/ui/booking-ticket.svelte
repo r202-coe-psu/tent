@@ -13,6 +13,7 @@
 	import { formatDisplayDateTime, formatThaiDateTime } from '$lib/utils/date';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { ticketRemovalAt } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 
 	interface Props {
 		ticket: BookingTicket;
@@ -181,6 +182,8 @@
 		</dl>
 	</div>
 
+	<TicketRetentionNotice {removalAt} class="mx-auto w-full max-w-md print:hidden" />
+
 	<div class="flex flex-wrap items-center justify-center gap-3 print:hidden">
 		<Button
 			type="button"
@@ -203,15 +206,6 @@
 			{downloading === 'png' ? t.downloadingBtn : t.downloadPngBtn}
 		</Button>
 	</div>
-
-	{#if removalAt}
-		<p
-			class="mx-auto max-w-md text-center text-xs text-muted-foreground print:hidden"
-			data-testid="ticket-removal-notice"
-		>
-			{t.removalNotice(removalAt)}
-		</p>
-	{/if}
 </div>
 
 <style>

@@ -56,21 +56,29 @@ describe('BookingTicketView (#415 Verification)', () => {
 
 		it('says the slip is removed from this device 30 days after booking, with the date', () => {
 			const body = renderIn('th');
-			expect(body).toContain('data-testid="ticket-removal-notice"');
-			expect(body).toContain('เกิน 30 วันหลังจอง');
+			expect(body).toContain('data-testid="ticket-retention-notice"');
+			expect(body).toContain('ใบจองเก็บไว้ในเครื่องนี้ได้ 30 วัน');
 			// booked 2026-10-10 09:00 Bangkok → removed after 2026-11-09 09:00
-			expect(body).toContain('9 พ.ย. 2569');
+			expect(body).toContain('ใบนี้จะถูกนำออกหลัง');
+			expect(body).toMatch(/data-testid="ticket-removal-at">9 พ\.ย\. 2569/);
 		});
 
 		it('gives the date in English without Thai script', () => {
 			const body = renderIn('en');
-			expect(body).toContain('30 days after booking');
+			expect(body).toContain('30 days');
 			expect(body).toContain('9/11/2569 09:00');
 		});
 
-		it('shows no notice when the booking time cannot be read', () => {
-			expect(renderIn('th', { ...sampleTicket, booked_at: '' })).not.toContain(
-				'ticket-removal-notice'
+		it('still states the 30-day rule, without a date, when the booking time cannot be read', () => {
+			const body = renderIn('th', { ...sampleTicket, booked_at: '' });
+			expect(body).toContain('ใบจองเก็บไว้ในเครื่องนี้ได้ 30 วัน');
+			expect(body).not.toContain('ใบนี้จะถูกนำออกหลัง');
+		});
+
+		it('puts the notice before the download buttons, so the advice comes first', () => {
+			const body = renderIn('th');
+			expect(body.indexOf('ticket-retention-notice')).toBeLessThan(
+				body.indexOf('ดาวน์โหลดใบลงทะเบียน (PDF)')
 			);
 		});
 	});

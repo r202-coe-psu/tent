@@ -12,6 +12,7 @@
 	import { Button } from '$lib/components/ui/button';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import BookingTicketView from './booking-ticket.svelte';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { clearStoredTickets, getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
 	import { checkTicketStatus } from '../data/public-register.api';
@@ -161,9 +162,6 @@
 					<p class="text-xs text-muted-foreground">
 						{copy.subtitle}
 					</p>
-					<p class="mt-0.5 text-xs text-muted-foreground" data-testid="ticket-retention-note">
-						{copy.retentionNote}
-					</p>
 				</div>
 				<div class="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
 					<Button
@@ -188,6 +186,7 @@
 					{/if}
 				</div>
 			</div>
+			<TicketRetentionNotice />
 			<div class="grid gap-3">
 				{#each tickets as t (t.code)}
 					<div
