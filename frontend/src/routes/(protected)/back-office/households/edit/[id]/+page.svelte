@@ -14,7 +14,7 @@
 	<div>
 		<BackLink
 			href={resolve('/back-office/evacuee-management?tab=household')}
-			label="กลับไปรายชื่อครอบครัว"
+			label="กลับไปรายการครอบครัว"
 			class="mb-4 -ml-3"
 		/>
 

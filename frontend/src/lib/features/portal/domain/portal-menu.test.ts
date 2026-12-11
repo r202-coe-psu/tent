@@ -45,7 +45,6 @@ const ORDER = [
 	'supply',
 	'volunteer',
 	'security',
-	'facility',
 	'management',
 	'onedata',
 	'pr',
@@ -196,20 +195,11 @@ describe('filterPortalMenu — flag unknown only affects Station 2 viewers', () 
 		const views = menu(staff('kitchen_staff'), UNKNOWN);
 		expect(views.flatMap((v) => v.items).some((i) => i.state === 'checking')).toBe(false);
 	});
-
-	it('shows nothing as checking for facility staff', () => {
-		const views = menu(staff('facility_staff'), UNKNOWN);
-		expect(views.flatMap((v) => v.items).some((i) => i.state === 'checking')).toBe(false);
-	});
 });
 
 describe('filterPortalMenu — single-department roles', () => {
-	it('facility_staff sees only the facility placeholder, no Station 3 tile', () => {
-		const views = menu(staff('facility_staff'), ON);
-		expect(deptIds(views)).toEqual(['facility']);
-		expect(itemIds(dept(views, 'facility'))).toEqual(['zone-settings']);
-		expect(stateOf(views, 'zone-settings')).toBe('soon');
-		expect(itemIds(dept(views, 'registration'))).toEqual([]);
+	it('facility_staff sees no department while the facility menu is hidden', () => {
+		expect(menu(staff('facility_staff'), ON)).toEqual([]);
 	});
 
 	it('triage_staff sees only Station 2 under registration (flag on)', () => {
@@ -392,9 +382,12 @@ describe('daily assessment department (#845)', () => {
 		expect(department.items[0].href).toBe('/back-office/dailysop');
 	});
 
-	it('shows for every authenticated user with a role, including single-role staff', () => {
+	it('shows only for users who can assess a role in the selected shelter', () => {
 		expect(daily([])).toBeUndefined();
-		expect(daily(['foo'])).toBeDefined();
+		expect(daily(['foo'])).toBeUndefined();
+		for (const capability of ['donation_staff', 'kiosk_staff', 'pr_staff'])
+			expect(daily(staff(capability))).toBeUndefined();
+		expect(daily(['SH002:distribution_staff'])).toBeUndefined();
 		expect(daily(staff('distribution_staff'))).toBeDefined();
 		expect(daily(staff('kitchen_staff'))).toBeDefined();
 		expect(daily(SA)).toBeDefined();
@@ -414,7 +407,7 @@ describe('daily assessment department (#845)', () => {
 			filterPortalMenu({ roles, shelterCode: 'SH001', features: ON }).at(-1)?.id;
 		expect(last(SA)).toBe('dailysop');
 		expect(last(staff('shelter_manager'))).toBe('dailysop');
-		expect(last(staff('pr_staff'))).toBe('dailysop');
+		expect(last(staff('pr_staff'))).not.toBe('dailysop');
 	});
 });
 
@@ -452,7 +445,7 @@ describe('portal data integrity', () => {
 			.filter((i) => i.state === 'soon')
 			.map((i) => i.item.id);
 		expect(soon.sort()).toEqual(noRoute.sort());
-		expect(noRoute.sort()).toEqual(['zone-settings']);
+		expect(noRoute).toEqual([]);
 	});
 
 	it('only the central item is system scope', () => {
@@ -481,7 +474,6 @@ describe('portal department colours', () => {
 			supply: 'donation',
 			volunteer: 'volunteer',
 			security: 'security',
-			facility: 'facility',
 			management: 'admin',
 			onedata: 'admin',
 			dailysop: 'admin',

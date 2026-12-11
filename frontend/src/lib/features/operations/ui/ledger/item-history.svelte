@@ -57,7 +57,7 @@
 			<Clock class="mb-3 h-10 w-10 text-muted-foreground/30" />
 			<p class="text-sm font-medium text-muted-foreground">ยังไม่มีรายการเคลื่อนไหวคลังในระบบ</p>
 			<p class="mt-1 text-xs text-muted-foreground/60">
-				ทำรายการ "รับของเข้าคลัง" เพื่อสร้างความเคลื่อนไหวแรก
+				ทำรายการ "รับของเข้าคลัง" เพื่อเริ่มบันทึกประวัติ
 			</p>
 		</div>
 	{:else}

@@ -3,18 +3,12 @@
 		useRequisitionTickets,
 		resolveAuthenticatedAuthorContext
 	} from '../../application/queries';
-	import {
-		canCreateTicket,
-		canDispatchTicket,
-		canReceiveWarehouseReturns,
-		canPerformFrontlineDistribution
-	} from '../../application/food-supplies/auth';
+	import { canCreateTicket, canManageBulkReturnPool } from '../../application/food-supplies/auth';
 	import {
 		type TicketWorkflowGroupId,
 		computeTicketGroupCounts,
 		constrainStatusesToGroup,
 		filterAndSortRequisitionTickets,
-		followUpStatusesFor,
 		statusesForGroup
 	} from '../model/ticket-filters';
 	import {
@@ -153,7 +147,6 @@
 	const selectedStatuses = $derived(urlState.status);
 	const createdFrom = $derived(urlState.from);
 	const createdTo = $derived(urlState.to);
-	const followUp = $derived(urlState.follow);
 	const sortDirection = $derived(urlState.sort);
 	// Local copy so typing is never delayed by navigation; written through to `?q=`.
 	let searchQuery = $state(untrack(() => urlState.q));
@@ -220,15 +213,8 @@
 		}
 	});
 	const userCanCreate = $derived(authorContext ? canCreateTicket(authorContext) : false);
-	const followUpStatuses = $derived(
-		authorContext
-			? followUpStatusesFor({
-					canWarehouse:
-						canDispatchTicket(authorContext) || canReceiveWarehouseReturns(authorContext),
-					canFrontline: canPerformFrontlineDistribution(authorContext)
-				})
-			: []
-	);
+	const userCanOpenPool = $derived(authorContext ? canManageBulkReturnPool(authorContext) : false);
+	let poolBoard = $state<ReturnType<typeof BulkReturnPoolBoard>>();
 	const statusOptions = $derived(statusesForGroup(activeGroup));
 
 	// Group counts derived from the shared mapping
@@ -247,12 +233,8 @@
 
 	// Filtered & sorted tickets (default: created_at newest-first)
 	const filteredTickets = $derived.by(() => {
-		const base =
-			followUp && followUpStatuses.length > 0
-				? tickets.filter((t) => followUpStatuses.includes(t.status))
-				: tickets;
 		return filterAndSortRequisitionTickets(
-			base,
+			tickets,
 			{
 				groupId: activeGroup,
 				requisitionType: selectedType,
@@ -288,8 +270,7 @@
 			group: 'all',
 			status: [],
 			from: '',
-			to: '',
-			follow: false
+			to: ''
 		});
 	}
 
@@ -303,52 +284,52 @@
 		{
 			id: 'all',
 			label: 'ทั้งหมด',
-			hint: 'รวมทุกสถานะ',
+			hint: 'ทุกสถานะ',
 			icon: ClipboardList,
 			border: 'border-slate-200/80',
-			labelClass: 'text-slate-500',
-			iconClass: 'text-slate-400',
-			hintClass: 'text-slate-400'
+			activeClass: 'border-slate-500',
+			focusClass: 'focus-visible:ring-slate-500',
+			iconClass: 'text-slate-400'
 		},
 		{
 			id: 'pending_ready',
 			label: 'รอจัด / พร้อมส่ง',
-			hint: 'รอจัดของ • พร้อมส่งออก',
+			hint: 'รอจัดของและพร้อมส่งออก',
 			icon: Clock,
 			border: 'border-amber-200',
-			labelClass: 'text-amber-800',
-			iconClass: 'text-amber-600',
-			hintClass: 'text-amber-700'
+			activeClass: 'border-amber-500',
+			focusClass: 'focus-visible:ring-amber-500',
+			iconClass: 'text-amber-600'
 		},
 		{
 			id: 'in_progress',
 			label: 'กำลังดำเนินการ',
-			hint: 'นำส่ง • แจกจ่าย • ปิดรอบ',
+			hint: 'กำลังนำส่ง แจกจ่าย หรือปิดรอบ',
 			icon: Send,
 			border: 'border-blue-200',
-			labelClass: 'text-blue-800',
-			iconClass: 'text-blue-600',
-			hintClass: 'text-blue-700'
+			activeClass: 'border-blue-600',
+			focusClass: 'focus-visible:ring-blue-600',
+			iconClass: 'text-blue-600'
 		},
 		{
 			id: 'returns_closeout',
 			label: 'รับคืน / รอปิดงาน',
-			hint: 'รอตรวจรับคืน • ตรวจรับแล้ว',
+			hint: 'รอตรวจรับคืนและรอปิดงาน',
 			icon: RotateCcw,
 			border: 'border-orange-200',
-			labelClass: 'text-orange-800',
-			iconClass: 'text-orange-600',
-			hintClass: 'text-orange-700'
+			activeClass: 'border-orange-500',
+			focusClass: 'focus-visible:ring-orange-500',
+			iconClass: 'text-orange-600'
 		},
 		{
 			id: 'completed',
 			label: 'เสร็จสมบูรณ์',
-			hint: 'สมบูรณ์ • ยกเลิก',
+			hint: 'รวมตั๋วที่ยกเลิก',
 			icon: CheckCircle2,
 			border: 'border-slate-200/80',
-			labelClass: 'text-slate-700',
-			iconClass: 'text-emerald-600',
-			hintClass: 'text-slate-400'
+			activeClass: 'border-emerald-600',
+			focusClass: 'focus-visible:ring-emerald-600',
+			iconClass: 'text-emerald-600'
 		}
 	] as const satisfies readonly {
 		id: TicketWorkflowGroupId;
@@ -356,9 +337,9 @@
 		hint: string;
 		icon: typeof ClipboardList;
 		border: string;
-		labelClass: string;
+		activeClass: string;
+		focusClass: string;
 		iconClass: string;
-		hintClass: string;
 	}[];
 </script>
 
@@ -376,10 +357,10 @@
 				<Truck class="h-6 w-6" />
 			</div>
 			<div>
-				<h1 class="text-2xl font-bold tracking-tight text-slate-900">ระบบเบิกจ่ายพัสดุและอาหาร</h1>
-				<p class="text-xs text-slate-500">
-					ศูนย์ควบคุมตั๋วเบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม • ศูนย์: {shelterCode}
-				</p>
+				<h2 class="text-2xl font-bold tracking-tight text-slate-900">
+					จัดการเบิกจ่ายพัสดุและอาหาร
+				</h2>
+				<p class="text-xs text-slate-500">เบิกจ่ายพัสดุ อาหารปรุงสุก และติดตามของยืม</p>
 			</div>
 		</div>
 
@@ -389,10 +370,19 @@
 				<Button
 					type="button"
 					onclick={() => (isCreateOpen = true)}
-					class="h-auto shrink-0 gap-2 rounded-xl bg-[#0A2647] px-4 py-2.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#051930]"
+					class="h-auto shrink-0 gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90"
 				>
 					<Plus class="h-4 w-4" />
 					<span>สร้างใบเบิกจ่าย</span>
+				</Button>
+			{:else if activeView === 'bulk_pools' && userCanOpenPool}
+				<Button
+					type="button"
+					onclick={() => poolBoard?.openNewPool()}
+					class="h-auto shrink-0 gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-2xs hover:bg-primary/90"
+				>
+					<Plus class="h-4 w-4" />
+					<span>เปิดกองใหม่</span>
 				</Button>
 			{/if}
 
@@ -403,13 +393,13 @@
 				>
 					<Tabs.Trigger
 						value="tickets"
-						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-[#0A2647] data-[state=active]:text-white data-[state=active]:shadow-none"
+						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
 					>
 						จัดการใบเบิกจ่าย
 					</Tabs.Trigger>
 					<Tabs.Trigger
 						value="bulk_pools"
-						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-violet-700 data-[state=active]:text-white data-[state=active]:shadow-none"
+						class="h-auto flex-none rounded-lg border-transparent px-3 py-2 text-xs font-semibold whitespace-nowrap text-slate-600 shadow-none transition-colors hover:bg-slate-50 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none"
 					>
 						กองรับคืนพัสดุ
 					</Tabs.Trigger>
@@ -420,6 +410,8 @@
 
 	{#if activeView === 'bulk_pools'}
 		<BulkReturnPoolBoard
+			bind:this={poolBoard}
+			hostOpensPool
 			{shelterCode}
 			initialPoolId={poolUrl.pool}
 			onSelectedPoolChange={(pool) => updatePoolParams({ view: 'bulk_pools', pool })}
@@ -435,18 +427,20 @@
 					type="button"
 					aria-pressed={isActive}
 					onclick={() => handleSelectGroup(card.id)}
-					class="cursor-pointer rounded-xl border bg-white p-4 text-left shadow-2xs transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-[#0A2647] focus-visible:outline-none {card.border} {isActive
-						? 'ring-2 ring-[#0A2647]'
-						: ''}"
+					class="min-h-11 cursor-pointer rounded-xl border-2 bg-white p-4 text-left shadow-2xs focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none {card.focusClass} {isActive
+						? card.activeClass
+						: card.border}"
 				>
-					<div class="flex items-center justify-between">
-						<span class="text-xs font-semibold {card.labelClass}">{card.label}</span>
-						<card.icon class="h-4 w-4 {card.iconClass}" />
+					<div class="flex items-center justify-between gap-2">
+						<span class="truncate text-sm font-semibold text-slate-700" title={card.label}
+							>{card.label}</span
+						>
+						<card.icon class="size-5 shrink-0 {card.iconClass}" aria-hidden="true" />
 					</div>
-					<div class="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+					<div class="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
 						{groupCounts[card.id]}
 					</div>
-					<p class="mt-0.5 text-xs {card.hintClass}">{card.hint}</p>
+					<p class="mt-0.5 truncate text-sm text-slate-500" title={card.hint}>{card.hint}</p>
 				</button>
 			{/each}
 		</div>
@@ -473,9 +467,6 @@
 				{createdTo}
 				onCreatedFromChange={(from) => updateFilters({ from })}
 				onCreatedToChange={(to) => updateFilters({ to })}
-				followUpAvailable={followUpStatuses.length > 0}
-				{followUp}
-				onFollowUpChange={(follow) => updateFilters({ follow })}
 			/>
 
 			<!-- Content: Loading, Error, or Table -->
@@ -522,6 +513,7 @@
 					tickets={filteredTickets}
 					{sortDirection}
 					resetKey={filterKey}
+					showType={selectedType === 'all'}
 					onToggleSort={() => updateFilters({ sort: sortDirection === 'desc' ? 'asc' : 'desc' })}
 					onViewTicket={(ticket) => handleOpenDetail(ticket._id)}
 				/>

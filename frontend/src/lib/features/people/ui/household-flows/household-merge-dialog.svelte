@@ -129,7 +129,7 @@
 			{#if householdsQuery.isLoading}
 				<div class="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">
 					<Loader2 class="size-6 animate-spin text-primary" />
-					<span class="text-xs">กำลังโหลดรายชื่อครอบครัว...</span>
+					<span class="text-xs">กำลังโหลดรายการครอบครัว...</span>
 				</div>
 			{:else if searchFilteredHouseholds.length === 0}
 				<div class="flex flex-col items-center justify-center gap-2 py-10 text-muted-foreground">

@@ -13,9 +13,7 @@ describe('ticket url state', () => {
 
 	it('bad values fall back to defaults', () => {
 		const state = parseTicketParams(
-			new URLSearchParams(
-				'type=kitchen&group=nope&status=FOO&from=2026-02-30&to=abc&follow=yes&sort=up'
-			)
+			new URLSearchParams('type=kitchen&group=nope&status=FOO&from=2026-02-30&to=abc&sort=up')
 		);
 		expect(state).toEqual(TICKET_URL_DEFAULTS);
 	});
@@ -23,7 +21,7 @@ describe('ticket url state', () => {
 	it('parses valid values and drops statuses outside the group', () => {
 		const state = parseTicketParams(
 			new URLSearchParams(
-				'q=abc&type=food&dest=A&group=pending_ready&status=PENDING_PICK,IN_TRANSIT,PENDING_PICK&from=2026-09-01&to=2026-09-30&follow=1&sort=asc'
+				'q=abc&type=food&dest=A&group=pending_ready&status=PENDING_PICK,IN_TRANSIT,PENDING_PICK&from=2026-09-01&to=2026-09-30&sort=asc'
 			)
 		);
 		expect(state).toEqual({
@@ -34,7 +32,6 @@ describe('ticket url state', () => {
 			status: ['PENDING_PICK'],
 			from: '2026-09-01',
 			to: '2026-09-30',
-			follow: true,
 			sort: 'asc'
 		});
 	});
@@ -45,10 +42,9 @@ describe('ticket url state', () => {
 			serializeTicketParams({
 				...TICKET_URL_DEFAULTS,
 				group: 'completed',
-				status: ['COMPLETED', 'CANCELLED'],
-				follow: true
+				status: ['COMPLETED', 'CANCELLED']
 			}).toString()
-		).toBe('group=completed&status=COMPLETED%2CCANCELLED&follow=1');
+		).toBe('group=completed&status=COMPLETED%2CCANCELLED');
 	});
 
 	it('round-trips', () => {

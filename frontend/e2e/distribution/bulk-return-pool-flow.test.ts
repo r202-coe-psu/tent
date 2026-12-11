@@ -53,6 +53,7 @@ import {
 } from './distribution';
 import { DESK_TAGS } from './distribution-desk-setup';
 import { BulkReturnPoolBoard, POOL_COPY } from './pages/bulk-return-pool.page';
+import { recipientNamePattern } from './pages/desk.page';
 
 const byItem = (a: ItemSummaryRow, b: ItemSummaryRow) => a.item_id.localeCompare(b.item_id);
 
@@ -98,7 +99,7 @@ test.describe('Bulk return pool v3 — lifecycle (BRP-F)', { tag: DESK_TAGS }, (
 		});
 		await desk.chooseRecipientBySearch(evacuee);
 		const dialog = await board.startAddFromLoanCard(loanA.item.name);
-		await expect(dialog.getByText(evacuee.recipientId, { exact: true })).toBeVisible();
+		await expect(dialog.getByText(recipientNamePattern(evacuee)).first()).toBeVisible();
 		await expect(dialog.locator('[id^="add-entry-item-"]')).toContainText(loanA.item.name);
 		await board.fillAddDialog(dialog, { pool: name, lines: [{ qty: '1' }] });
 		await board.saveAddDialog(dialog);
@@ -269,6 +270,36 @@ test.describe('Bulk return pool v3 — lifecycle (BRP-F)', { tag: DESK_TAGS }, (
 		const cancelled = await readPool(poolId);
 		expect(cancelled).toMatchObject({ cancelled_by: scenario.user.name });
 		expect(typeof cancelled.cancelled_at).toBe('string');
+	});
+
+	test('BRP-F16 the pool QR label prints on one page with the name and the QR (#1129)', async ({
+		page,
+		scenarioAs
+	}) => {
+		const scenario = await scenarioAs('brp_f16');
+		const name = poolName(scenario, 'F16');
+		const board = new BulkReturnPoolBoard(page);
+
+		await board.gotoBackOffice();
+		await board.openPool({ name });
+		await waitForPoolByName(name);
+
+		await board.action(name, 'พิมพ์ QR กอง').click();
+		const qr = page.getByRole('img', { name: `QR กอง ${name}` });
+		await expect(qr).toBeVisible();
+
+		// Runs against the built app, so the minified print CSS is what gets checked.
+		await page.emulateMedia({ media: 'print' });
+		const box = await qr.boundingBox();
+		expect(box).not.toBeNull();
+		expect(box!.x).toBeGreaterThanOrEqual(0);
+		expect(box!.y).toBeGreaterThanOrEqual(0);
+		await expect(page.getByText(name, { exact: true }).last()).toBeInViewport();
+
+		const pdf = (await page.pdf({ format: 'A4' })).toString('latin1');
+		expect(pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).toHaveLength(1);
+		expect(pdf).toMatch(/\/Subtype\s*\/Image/);
+		await page.emulateMedia({ media: 'screen' });
 	});
 
 	test('BRP-F4 a pool with an entry cannot be cancelled; after the entry moves out it can', async ({
