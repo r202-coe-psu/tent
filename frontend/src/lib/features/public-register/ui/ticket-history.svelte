@@ -161,7 +161,7 @@
 					<p class="text-xs text-muted-foreground">
 						{copy.subtitle}
 					</p>
-					<p class="mt-0.5 text-2xs text-muted-foreground" data-testid="ticket-retention-note">
+					<p class="mt-0.5 text-xs text-muted-foreground" data-testid="ticket-retention-note">
 						{copy.retentionNote}
 					</p>
 				</div>

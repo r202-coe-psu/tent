@@ -23,6 +23,15 @@ export function isTicketExpired(ticket: Pick<BookingTicket, 'booked_at'>, now: n
 	return Number.isFinite(bookedAt) && now - bookedAt > TICKET_TTL_MS;
 }
 
+/**
+ * When a ticket leaves this device (ISO), so the slip can say so up front. `null` when
+ * `booked_at` cannot be read — such a ticket is never dropped (`isTicketExpired`).
+ */
+export function ticketRemovalAt(ticket: Pick<BookingTicket, 'booked_at'>): string | null {
+	const bookedAt = Date.parse(ticket.booked_at);
+	return Number.isFinite(bookedAt) ? new Date(bookedAt + TICKET_TTL_MS).toISOString() : null;
+}
+
 /** The stored tickets still in date; expired ones are dropped from storage as they are read. */
 export function getStoredTickets(now: number = Date.now()): BookingTicket[] {
 	if (typeof localStorage === 'undefined') {

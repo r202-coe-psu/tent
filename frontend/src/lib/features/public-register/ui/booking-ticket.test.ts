@@ -43,6 +43,38 @@ describe('BookingTicketView (#415 Verification)', () => {
 		expect(result.body).toContain('ศูนย์พักพิงโรงเรียนทดสอบ');
 	});
 
+	describe('30-day removal notice (#1516)', () => {
+		function renderIn(language: 'th' | 'en', ticket: BookingTicket = sampleTicket) {
+			const previous = langState.current;
+			langState.current = language;
+			try {
+				return render(BookingTicketView, { props: { ticket, showSuccessHeader: true } }).body;
+			} finally {
+				langState.current = previous;
+			}
+		}
+
+		it('says the slip is removed from this device 30 days after booking, with the date', () => {
+			const body = renderIn('th');
+			expect(body).toContain('data-testid="ticket-removal-notice"');
+			expect(body).toContain('เกิน 30 วันหลังจอง');
+			// booked 2026-10-10 09:00 Bangkok → removed after 2026-11-09 09:00
+			expect(body).toContain('9 พ.ย. 2569');
+		});
+
+		it('gives the date in English without Thai script', () => {
+			const body = renderIn('en');
+			expect(body).toContain('30 days after booking');
+			expect(body).toContain('9/11/2569 09:00');
+		});
+
+		it('shows no notice when the booking time cannot be read', () => {
+			expect(renderIn('th', { ...sampleTicket, booked_at: '' })).not.toContain(
+				'ticket-removal-notice'
+			);
+		});
+	});
+
 	describe('unassigned-queue ticket', () => {
 		const unassignedTicket: BookingTicket = {
 			code: '01JQUEUE1234567890',

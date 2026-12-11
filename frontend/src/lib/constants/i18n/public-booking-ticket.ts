@@ -26,6 +26,8 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		registrationCodeLabel: 'รหัส',
 		memberCountLabel: 'จำนวนสมาชิก',
 		memberCountValue: (count: number) => `${count} คน`,
+		removalNotice: (date: string) =>
+			`ใบจองที่เกิน 30 วันหลังจอง ระบบจะนำออกจากเครื่องนี้เอง ใบนี้จะถูกนำออกหลัง ${date} ถ้ายังต้องใช้ ให้ดาวน์โหลดเก็บไว้`,
 		unassignedSuccessDesc:
 			'ระบบบันทึกข้อมูลเรียบร้อยแล้ว แต่ยังไม่ได้ระบุศูนย์ จึงไม่การันตีที่พัก กรุณาบันทึกใบลงทะเบียนนี้ไว้'
 	},
@@ -56,6 +58,8 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		registrationCodeLabel: 'Code',
 		memberCountLabel: 'Members',
 		memberCountValue: (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`,
+		removalNotice: (date: string) =>
+			`Slips are removed from this device 30 days after booking. This one goes after ${date}, so download it if you still need it.`,
 		unassignedSuccessDesc:
 			'Your details are saved, but no shelter was chosen, so a place is not guaranteed. Please keep this slip.'
 	}

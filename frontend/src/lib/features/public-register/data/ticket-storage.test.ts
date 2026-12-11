@@ -6,6 +6,7 @@ import {
 	removeStoredTicket,
 	clearStoredTickets,
 	isTicketExpired,
+	ticketRemovalAt,
 	TICKET_TTL_MS
 } from './ticket-storage';
 import type { BookingTicket } from '../application/booking-store.svelte';
@@ -121,6 +122,18 @@ describe('ticket-storage', () => {
 			const now = Date.parse('2026-10-10T00:00:00Z');
 			expect(getStoredTickets(now).map((t) => t.code)).toEqual([MOCK_TICKET_2.code]);
 			expect(JSON.parse(store['smartshelter_public_booking_tickets'])).toHaveLength(1);
+		});
+
+		it('tells when a ticket leaves the device: 30 days after booking', () => {
+			expect(ticketRemovalAt(MOCK_TICKET_1)).toBe('2026-10-03T10:00:00.000Z');
+			expect(isTicketExpired(MOCK_TICKET_1, Date.parse(ticketRemovalAt(MOCK_TICKET_1)!))).toBe(
+				false
+			);
+		});
+
+		it('has no removal time for a ticket whose booking time cannot be read', () => {
+			expect(ticketRemovalAt({ booked_at: '' })).toBeNull();
+			expect(ticketRemovalAt({ booked_at: 'not a date' })).toBeNull();
 		});
 
 		it('removes the storage key once every ticket has expired', () => {
