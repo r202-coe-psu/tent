@@ -1195,7 +1195,12 @@
 						</div>
 						{#if !isExternal}
 							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
-								<ZonesSection {form} {formData} shelterCode={isEdit ? id : ''} />
+								<ZonesSection
+									{form}
+									{formData}
+									shelterCode={isEdit ? id : ''}
+									savedZoneCodes={(shelterQuery.data?.zones ?? []).map((zone) => zone.code)}
+								/>
 							</div>
 						{/if}
 					</div>

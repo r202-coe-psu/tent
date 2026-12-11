@@ -25,11 +25,13 @@
 		form,
 		formData,
 		shelterCode = '',
+		savedZoneCodes = [],
 		disabled = false
 	}: {
 		form: SuperForm<Shelter>;
 		formData: SuperFormData<Shelter>;
 		shelterCode?: string;
+		savedZoneCodes?: readonly string[];
 		disabled?: boolean;
 	} = $props();
 
@@ -66,6 +68,14 @@
 		if (!shelterCode) {
 			toast.error(
 				action === 'close' ? 'บันทึกศูนย์พักพิงก่อนปิดโซน' : 'บันทึกศูนย์พักพิงก่อนเปิดโซน'
+			);
+			return;
+		}
+		if (!savedZoneCodes.includes(zoneCode)) {
+			toast.error(
+				action === 'close'
+					? 'โซนนี้ยังไม่ได้บันทึก — กด「บันทึกข้อมูลทั่วไป」ก่อนจึงปิดโซนได้ หรือลบโซนนี้แทน'
+					: 'โซนนี้ยังไม่ได้บันทึก — กด「บันทึกข้อมูลทั่วไป」ก่อนจึงเปิดโซนได้'
 			);
 			return;
 		}
@@ -219,7 +229,7 @@
 			<span></span>
 		</div>
 
-		{#each zones as zone, index (zone.code)}
+		{#each $formData.zones ?? [] as zone, index (zone.code)}
 			{@const open = isOpenZone(zone)}
 			<div
 				class="space-y-2 border-b border-slate-100 px-3 py-3 last:border-b-0 {open

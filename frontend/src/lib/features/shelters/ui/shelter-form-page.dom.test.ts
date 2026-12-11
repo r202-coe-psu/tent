@@ -293,6 +293,52 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		expect(panel('policy')?.hidden).toBe(true);
 	});
 
+	it('writes zone edits into the form: the total updates and the general tab turns dirty', async () => {
+		const capacity = document.body.querySelector<HTMLInputElement>(
+			'[data-zone-code="Z1"] input[aria-label="ความจุโซน"]'
+		)!;
+		capacity.value = '90';
+		capacity.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(
+			document.body.querySelector('[data-testid="zones-total-capacity"]')?.textContent
+		).toContain('130');
+		expect(dirtyDot('general')).not.toBeNull();
+
+		const specifics = document.body.querySelector<HTMLInputElement>(
+			'[data-zone-code="Z3"] input[aria-label="ข้อจำกัดเฉพาะโซน"]'
+		)!;
+		specifics.value = 'ใกล้ห้องน้ำ';
+		specifics.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		saveButton('general').click();
+		await settle();
+		const input = updateShelterMock.mock.calls.at(-1)?.[1] as {
+			zones: { code: string; capacity: number; specifics?: string | null }[];
+			capacity: number;
+		};
+		expect(input.capacity).toBe(130);
+		expect(input.zones.find((z) => z.code === 'Z1')?.capacity).toBe(90);
+		expect(input.zones.find((z) => z.code === 'Z3')?.specifics).toBe('ใกล้ห้องน้ำ');
+	});
+
+	it('asks before hiding the shelter from the public pages, from the features tab', async () => {
+		document.body.querySelector<HTMLButtonElement>('#public-visible')!.click();
+		await settle();
+		const dialog = [...document.body.querySelectorAll('[role="alertdialog"]')].find((d) =>
+			d.textContent?.includes('ซ่อนศูนย์จากหน้าสาธารณะ')
+		);
+		expect(dialog).toBeDefined();
+		[...dialog!.querySelectorAll<HTMLButtonElement>('button')]
+			.find((b) => b.textContent?.trim() === 'ซ่อนศูนย์')!
+			.click();
+		await settle();
+		expect(document.body.querySelector('#public-visible')?.getAttribute('aria-checked')).toBe(
+			'false'
+		);
+		expect(dirtyDot('features')).not.toBeNull();
+	});
+
 	it('sums only the open zones into the total capacity', () => {
 		expect(
 			document.body.querySelector('[data-testid="zones-total-capacity"]')?.textContent

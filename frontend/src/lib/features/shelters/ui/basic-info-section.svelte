@@ -515,29 +515,6 @@
 				</AlertDialog.Content>
 			</AlertDialog.Root>
 
-			<AlertDialog.Root bind:open={confirmHideOpen}>
-				<AlertDialog.Content>
-					<AlertDialog.Header>
-						<AlertDialog.Title>ซ่อนศูนย์จากหน้าสาธารณะ?</AlertDialog.Title>
-						<AlertDialog.Description>
-							ประชาชนและหน่วยงานภายนอกจะไม่เห็นศูนย์นี้และข้อมูลผู้พักพิงทั้งหมด จนกว่าจะเปิดกลับ
-						</AlertDialog.Description>
-					</AlertDialog.Header>
-					<AlertDialog.Footer>
-						<AlertDialog.Cancel>ยกเลิก</AlertDialog.Cancel>
-						<AlertDialog.Action
-							class="bg-destructive text-white hover:bg-destructive/90"
-							onclick={() => {
-								applyPublicVisible(false);
-								confirmHideOpen = false;
-							}}
-						>
-							ซ่อนศูนย์
-						</AlertDialog.Action>
-					</AlertDialog.Footer>
-				</AlertDialog.Content>
-			</AlertDialog.Root>
-
 			<Form.Field {form} name="shelter_type">
 				<Form.Control>
 					{#snippet children({ props })}
@@ -730,6 +707,29 @@
 	{/if}
 
 	{#if showFeatures && !isExternal}
+		<AlertDialog.Root bind:open={confirmHideOpen}>
+			<AlertDialog.Content>
+				<AlertDialog.Header>
+					<AlertDialog.Title>ซ่อนศูนย์จากหน้าสาธารณะ?</AlertDialog.Title>
+					<AlertDialog.Description>
+						ประชาชนและหน่วยงานภายนอกจะไม่เห็นศูนย์นี้และข้อมูลผู้พักพิงทั้งหมด จนกว่าจะเปิดกลับ
+					</AlertDialog.Description>
+				</AlertDialog.Header>
+				<AlertDialog.Footer>
+					<AlertDialog.Cancel>ยกเลิก</AlertDialog.Cancel>
+					<AlertDialog.Action
+						class="bg-destructive text-white hover:bg-destructive/90"
+						onclick={() => {
+							applyPublicVisible(false);
+							confirmHideOpen = false;
+						}}
+					>
+						ซ่อนศูนย์
+					</AlertDialog.Action>
+				</AlertDialog.Footer>
+			</AlertDialog.Content>
+		</AlertDialog.Root>
+
 		<!-- Operational feature flags (CR-016 registration steps + CR-106 Station 2) -->
 		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
 			คุณสมบัติการปฏิบัติการ (Feature Flags)
