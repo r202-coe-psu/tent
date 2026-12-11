@@ -734,7 +734,7 @@
 {/snippet}
 
 <main
-	class="min-h-screen max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 antialiased"
+	class="min-h-screen max-w-full overflow-x-clip bg-white text-slate-800 antialiased"
 	style:--shelter-title-h="{titleBarHeight}px"
 	style:--shelter-form-sticky-top="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px)"
 	style:--shelter-form-scroll-mt="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px +
@@ -811,7 +811,7 @@
 			</div>
 		</div>
 	</header>
-	<div class="border-b border-slate-200 bg-white shadow-xs">
+	<div class="bg-white">
 		<div class="mx-auto max-w-7xl space-y-0.5 px-4 pb-3 sm:px-6 sm:pb-3.5 lg:px-8">
 			<p class="text-xs leading-relaxed text-slate-500">
 				{#if isEdit}
@@ -848,7 +848,7 @@
 			</a>
 		</div>
 	{:else}
-		<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+		<div class="mx-auto max-w-7xl px-4 pt-2 pb-6 sm:px-6 lg:px-8">
 			{#if showNewerDocNotice}
 				<Alert.Root class="mb-4 border-sky-200 bg-sky-50 text-sky-900" role="status">
 					<RefreshCw />
@@ -890,7 +890,7 @@
 				{#if visibleTabs.length > 1}
 					<div
 						bind:clientHeight={tabBarHeight}
-						class="z-10 bg-[#F8FAFC] pt-2 sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]"
+						class="z-10 bg-white pt-2 sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]"
 					>
 						<div
 							role="tablist"
