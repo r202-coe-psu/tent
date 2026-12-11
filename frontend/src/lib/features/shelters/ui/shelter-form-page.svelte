@@ -82,6 +82,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import BackLink from '$lib/components/back-link.svelte';
+	import { usePageHeader } from '$lib/components/page-header-context.svelte';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
@@ -134,6 +135,9 @@
 	// and the scroll margin that keeps a scrolled-to section clear of both bars.
 	let titleBarHeight = $state(0);
 	let tabBarHeight = $state(0);
+
+	// See the page header effect below `superForm`.
+	const pageHeader = usePageHeader();
 	let pendingClose = $state.raw<{ tab: ShelterTabId; data: ShelterForm } | null>(null);
 	const storedStatus = $derived(shelterQuery.data?.operation_status);
 
@@ -421,6 +425,16 @@
 	});
 
 	const { form: formData, submitting, enhance, errors, isTainted, tainted } = form;
+
+	// Under the back-office layout the header shows "จัดการศูนย์พักพิง / <name>" and this page drops
+	// its own back link (back-office has no shelter list to return to); elsewhere it keeps it.
+	$effect(() => {
+		if (!pageHeader) return;
+		pageHeader.crumb = isEdit ? $formData.name || id || null : 'สร้างศูนย์พักพิงใหม่';
+		return () => {
+			pageHeader.crumb = null;
+		};
+	});
 
 	const isExternal = $derived($formData.is_external === true);
 
@@ -730,7 +744,9 @@
 	     tab bar stay pinned under the back-office header from `sm` up. -->
 	<div class="bg-white">
 		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8">
-			<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+			{#if !pageHeader}
+				<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+			{/if}
 		</div>
 	</div>
 	<header

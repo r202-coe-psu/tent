@@ -22,8 +22,12 @@
 	import { isSystemAdmin } from '$lib/auth/roles';
 	import { resolveShelterCode } from '$lib/db/shelter';
 	import { Button } from '$lib/components/ui/button';
+	import { providePageHeader } from '$lib/components/page-header-context.svelte';
 
 	let { children }: LayoutProps = $props();
+
+	// A page can name the record it shows; the header then reads "<section> / <record>".
+	const pageHeader = providePageHeader();
 
 	const sheltersQuery = useShelters();
 	const shelters = $derived(sheltersQuery.data ?? []);
@@ -97,7 +101,15 @@
 		>
 			<div class="flex h-16 min-h-16 items-center gap-2 px-4 sm:px-6">
 				<PageIcon class="size-4 shrink-0 text-primary" />
-				<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>
+				{#if pageHeader.crumb}
+					<h1 class="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
+						<span class="shrink-0">{pageTitle}</span>
+						<span class="shrink-0 text-muted-foreground" aria-hidden="true">/</span>
+						<span class="truncate">{pageHeader.crumb}</span>
+					</h1>
+				{:else}
+					<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>
+				{/if}
 			</div>
 
 			{#if showStatusBanner}
