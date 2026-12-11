@@ -5,7 +5,7 @@ phase: R2
 month: มิ.ย.–ก.ค. 2026 (Foundation Gate 17 ก.ค.)
 gate: Backoffice Foundation Gate
 created: 2026-06-03
-updated: 2026-08-14
+updated: 2026-12-11
 ---
 
 # Phase R2 PRD: Foundation — Baseline, Household, Zoning & Inventory
@@ -125,7 +125,7 @@ System Admin / Shelter Manager กำหนดโซนของศูนย์ 
 **Consequences (testable):**
 
 - โซนรองรับประเภท: ครอบครัว, ชาย, หญิง, สัตว์เลี้ยง, กลุ่มเปราะบาง (ขยายได้)
-- ผลรวม zone capacity ไม่จำเป็นต้องเท่ากับ shelter capacity; ระบบเตือนเมื่อไม่สอดคล้อง
+- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server; ทุกศูนย์ internal มีโซนอย่างน้อย 1 โซน — draft CR `draft-shelter-capacity-from-zones`, #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง)
 - โซนที่ปิดไม่รับ allocation ใหม่
 
 #### FR-26: Assign Person/Household to Zone
