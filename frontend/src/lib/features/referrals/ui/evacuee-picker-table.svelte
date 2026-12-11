@@ -203,7 +203,8 @@
 				>{label} <span class="text-red-600">*</span></label
 			>
 			<p class="text-xs text-muted-foreground">
-				ค้นด้วยชื่อ นามสกุล ชื่อเล่น เบอร์โทร เลขบัตร หรือสแกน QR · แสดงเฉพาะผู้ที่พักอยู่ในศูนย์
+				ค้นด้วยชื่อ นามสกุล ชื่อเล่น เบอร์โทร เลขบัตรประชาชน หรือสแกน QR code
+				(แสดงเฉพาะผู้เข้าพักในศูนย์ต้นทาง)
 			</p>
 		</div>
 		<p class="text-sm font-medium text-foreground" aria-live="polite">
@@ -275,7 +276,7 @@
 				<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
 				<span>
 					ที่เลือกไว้ <span class="font-semibold tabular-nums">{blockedSelected.length}</span>
-					คนมีคำร้องส่งต่อค้างอยู่ จะสร้างคำร้องใหม่ไม่ได้จนกว่าคำร้องเดิมจะปิด
+					คนมีคำขอส่งต่อค้างอยู่ จะสร้างคำขอใหม่ไม่ได้จนกว่าคำขอเดิมจะปิด
 				</span>
 			</p>
 			<Button variant="outline" size="sm" class="h-11 md:h-8" onclick={removeBlocked}>
@@ -300,7 +301,7 @@
 			</div>
 		{:else if !query}
 			<div class="px-4 py-10 text-center text-sm text-muted-foreground">
-				พิมพ์คำค้นเพื่อค้นหาผู้เข้าพัก
+				ค้นหาหรือสแกน QR เพื่อเลือกผู้เข้าพัก
 			</div>
 		{:else if search.isPending}
 			<div class="flex flex-col items-center justify-center gap-2 py-12 text-muted-foreground">
@@ -389,7 +390,7 @@
 													class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900"
 												>
 													<CircleAlert class="h-3.5 w-3.5" aria-hidden="true" />
-													มีคำร้องส่งต่อค้างอยู่
+													มีคำขอส่งต่อค้างอยู่
 												</span>
 											{/if}
 										</span>
@@ -430,7 +431,7 @@
 	{#if activeQuery.isError}
 		<p class="flex items-center gap-2 text-xs text-amber-900">
 			<TriangleAlert class="h-4 w-4" aria-hidden="true" />
-			ตรวจสอบคำร้องส่งต่อที่ค้างอยู่ไม่สำเร็จ ระบบจะตรวจอีกครั้งตอนส่ง
+			ตรวจสอบคำขอส่งต่อที่ค้างอยู่ไม่สำเร็จ ระบบจะตรวจอีกครั้งตอนส่ง
 			<Button
 				variant="link"
 				size="sm"

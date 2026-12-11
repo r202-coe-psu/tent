@@ -142,11 +142,12 @@
 		<Form.Field {form} name="reason">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>เหตุผลการส่งต่อ / ความจำเป็น <span class="text-red-600">*</span></Form.Label>
+					<Form.Label>เหตุผลและความจำเป็นในการส่งต่อ <span class="text-red-600">*</span></Form.Label
+					>
 					<Textarea
 						{...props}
 						bind:value={$formData.reason}
-						placeholder="ระบุรายละเอียดเหตุผลความจำเป็นในการส่งต่อผู้เข้าพัก"
+						placeholder="ระบุสาเหตุที่ต้องส่งต่อ เช่น อาการหรือสถานการณ์ที่ศูนย์นี้ดูแลต่อไม่ได้"
 						rows={3}
 						class="min-h-20"
 					/>
@@ -158,11 +159,11 @@
 		<Form.Field {form} name="notes">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>บันทึกข้อความเพิ่มเติม / หมายเหตุ</Form.Label>
+					<Form.Label>หมายเหตุเพิ่มเติม (ไม่บังคับ)</Form.Label>
 					<Textarea
 						{...props}
 						bind:value={$formData.notes}
-						placeholder="ระบุข้อมูลเพิ่มเติม (ถ้ามี)"
+						placeholder="ข้อควรระวัง หรือข้อมูลที่ศูนย์ปลายทางควรทราบ"
 						rows={2}
 					/>
 				{/snippet}

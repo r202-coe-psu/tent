@@ -73,11 +73,11 @@
 >
 	<div class="min-w-0 flex-1 space-y-1">
 		<h1 class="text-2xl leading-snug font-bold tracking-tight text-slate-900 md:text-3xl">
-			ระบบส่งต่อผู้เข้าพัก
+			การส่งต่อผู้เข้าพัก
 		</h1>
 		<p class="text-sm text-muted-foreground">
-			สร้างคำขอส่งต่อที่ศูนย์ต้นทาง — คำขอย้ายศูนย์ (capacity) จะปรากฏที่ศูนย์ปลายทางหลังกดส่ง
-			และย้ายผู้เข้าพักเมื่อปลายทางตอบรับเท่านั้น
+			สร้างคำขอส่งต่อที่ศูนย์ต้นทาง คำขอจะแสดงที่ศูนย์ปลายทางหลังจากส่งแล้ว
+			ระบบจะย้ายผู้เข้าพักก็ต่อเมื่อศูนย์ปลายทางตอบรับเท่านั้น
 		</p>
 	</div>
 
@@ -86,7 +86,7 @@
 		class={buttonVariants({ class: 'h-11 shrink-0 gap-2 font-semibold shadow-sm' })}
 	>
 		<Plus class="h-4.5 w-4.5" aria-hidden="true" />
-		สร้างรายการส่งต่อ
+		สร้างคำขอส่งต่อ
 	</a>
 </div>
 

@@ -116,15 +116,15 @@
 
 		try {
 			void toast.promise(mutation, {
-				loading: `กำลัง${actionLabel} ${evacueeIds.length} รายการ...`,
+				loading: `กำลัง${actionLabel} ${evacueeIds.length} คำขอ...`,
 				success: (res) => {
 					if (res.failed.length === 0) {
 						return intent === 'send'
-							? `ส่งข้อมูลสำเร็จ ${res.created.length} รายการ`
-							: `บันทึกร่างสำเร็จ ${res.created.length} รายการ`;
+							? `ส่งคำขอสำเร็จ ${res.created.length} คำขอ`
+							: `บันทึกร่างสำเร็จ ${res.created.length} คำขอ`;
 					}
 					if (res.created.length === 0) {
-						return `สร้างไม่สำเร็จทั้ง ${res.failed.length} รายการ`;
+						return `สร้างไม่สำเร็จทั้ง ${res.failed.length} คำขอ`;
 					}
 					return `สำเร็จบางส่วน: สร้างได้ ${res.created.length} / ล้มเหลว ${res.failed.length}`;
 				},
@@ -146,11 +146,9 @@
 
 	<Card.Root class="border border-border/80 shadow-md">
 		<Card.Header class="rounded-t-xl bg-muted/40 pb-4">
-			<Card.Title class="text-xl font-bold"
-				>สร้างรายการส่งต่อผู้เข้าพัก (New Referral Request)</Card.Title
-			>
+			<Card.Title class="text-xl font-bold">สร้างคำขอส่งต่อ (New Referral Request)</Card.Title>
 			<Card.Description
-				>เลือกผู้เข้าพักได้หลายคน — ระบบจะสร้าง 1 ใบต่อคนด้วยข้อมูลปลายทางชุดเดียวกัน</Card.Description
+				>เลือกได้หลายคน ระบบจะสร้างคำขอแยกรายคนด้วยข้อมูลศูนย์ปลายทางเดียวกัน</Card.Description
 			>
 		</Card.Header>
 		<Card.Content class="space-y-6 p-4 md:p-6">
@@ -194,7 +192,7 @@
 									<span class="text-xs font-semibold uppercase opacity-60">Capacity</span>
 								</div>
 								<p class="mt-1 text-xs text-muted-foreground">
-									โอนย้ายผู้เข้าพักไปยังศูนย์พักพิงอื่นเนื่องจากศูนย์เดิมเต็ม
+									ขอย้ายผู้เข้าพักไปศูนย์พักพิงอื่น เช่น เมื่อศูนย์เดิมเต็ม
 								</p>
 							</div>
 						</button>
@@ -231,12 +229,13 @@
 					<Ambulance class="h-6 w-6 shrink-0 text-indigo-700" aria-hidden="true" />
 					<div class="min-w-0 flex-1 space-y-1">
 						<p class="text-sm font-semibold text-indigo-950">
-							ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)
+							ส่งผู้ป่วยไปโรงพยาบาลให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)
 						</p>
 						<p class="text-sm text-indigo-900">
-							สธ. พิจารณาและโรงพยาบาลปลายทางรับเรื่องผ่านระบบ
-							ฟอร์มนี้บันทึกเพื่อติดตามภายในศูนย์เท่านั้น ไม่ส่งข้อมูลออกนอกระบบ ใช้เมื่อส่งผ่าน
-							OneData ไม่ได้และประสานโรงพยาบาลเอง
+							กระทรวงสาธารณสุขจะพิจารณา และโรงพยาบาลปลายทางจะรับเรื่องผ่านระบบนั้น
+							แบบฟอร์มนี้ใช้บันทึกเพื่อติดตามภายในศูนย์เท่านั้น
+							ไม่ส่งข้อมูลไปยังโรงพยาบาลหรือกระทรวงสาธารณสุข ใช้เฉพาะเมื่อส่งผ่าน OneData ไม่ได้
+							และต้องประสานกับโรงพยาบาลเอง
 						</p>
 					</div>
 					<a
@@ -283,10 +282,10 @@
 	{#if pendingSend}
 		<ReferralConfirmDialog
 			bind:open={sendConfirmOpen}
-			title="ยืนยันการสร้างและส่งข้อมูล"
+			title="ยืนยันการสร้างและส่งคำขอ"
 			names={pendingNames}
 			count={pendingSend.evacueeIds.length}
-			confirmLabel={`สร้างและส่ง ${pendingSend.evacueeIds.length} รายการ`}
+			confirmLabel={`สร้างและส่ง ${pendingSend.evacueeIds.length} คำขอ`}
 			pending={batchMutation.isPending}
 			onConfirm={confirmPendingSend}
 		/>

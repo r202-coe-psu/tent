@@ -62,7 +62,7 @@
 <form method="POST" use:enhance class="contents">
 	<!-- Step 3: Target Destination -->
 	<div class="space-y-4">
-		<span class="text-sm font-semibold text-foreground">3. ข้อมูลปลายทางที่ส่งต่อ</span>
+		<span class="text-sm font-semibold text-foreground">3. หน่วยงานปลายทาง</span>
 		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
 			<Form.Field {form} name="to_org.name">
 				<Form.Control>
@@ -82,7 +82,7 @@
 			<Form.Field {form} name="to_org.contact">
 				<Form.Control>
 					{#snippet children({ props })}
-						<Form.Label>ข้อมูลการติดต่อ / เบอร์โทรศัพท์</Form.Label>
+						<Form.Label>เบอร์โทรศัพท์หรือช่องทางติดต่อ (ไม่บังคับ)</Form.Label>
 						<Input
 							class="h-11 md:h-9"
 							{...props}
@@ -142,11 +142,13 @@
 		<Form.Field {form} name="reason">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>เหตุผลการส่งต่อ / ความจำเป็น <span class="text-red-600">*</span></Form.Label>
+					<Form.Label
+						>เหตุผลและความจำเป็นในการขอสนับสนุน <span class="text-red-600">*</span></Form.Label
+					>
 					<Textarea
 						{...props}
 						bind:value={$formData.reason}
-						placeholder="ระบุรายละเอียดเหตุผลความจำเป็นในการส่งต่อผู้เข้าพัก"
+						placeholder="ระบุรายการและจำนวนที่ต้องการ พร้อมเหตุผลที่ต้องขอ"
 						rows={3}
 						class="min-h-20"
 					/>
@@ -158,11 +160,11 @@
 		<Form.Field {form} name="notes">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>บันทึกข้อความเพิ่มเติม / หมายเหตุ</Form.Label>
+					<Form.Label>หมายเหตุเพิ่มเติม (ไม่บังคับ)</Form.Label>
 					<Textarea
 						{...props}
 						bind:value={$formData.notes}
-						placeholder="ระบุข้อมูลเพิ่มเติม (ถ้ามี)"
+						placeholder="ระบุข้อมูลเพิ่มเติม"
 						rows={2}
 					/>
 				{/snippet}

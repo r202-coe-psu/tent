@@ -29,7 +29,7 @@
 <div class="flex flex-col gap-2 border-b border-border/60 pb-5">
 	<BackLink href={REFERRALS_PATH} label="กลับไปรายการส่งต่อ" class="-ml-3" />
 	<h1 class="text-2xl leading-snug font-bold tracking-tight text-slate-900 md:text-3xl">
-		สร้างรายการส่งต่อ
+		สร้างคำขอส่งต่อ
 	</h1>
 </div>
 

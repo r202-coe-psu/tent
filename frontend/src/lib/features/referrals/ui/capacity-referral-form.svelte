@@ -59,7 +59,7 @@
 <form method="POST" use:enhance class="contents">
 	<!-- Step 3: Target Destination -->
 	<div class="space-y-4">
-		<span class="text-sm font-semibold text-foreground">3. ข้อมูลปลายทางที่ส่งต่อ</span>
+		<span class="text-sm font-semibold text-foreground">3. ศูนย์ปลายทาง</span>
 		<Form.Field {form} name="to_shelter_code">
 			<Form.Control>
 				{#snippet children({ props })}
@@ -128,11 +128,12 @@
 		<Form.Field {form} name="reason">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>เหตุผลการส่งต่อ / ความจำเป็น <span class="text-red-600">*</span></Form.Label>
+					<Form.Label>เหตุผลและความจำเป็นในการส่งต่อ <span class="text-red-600">*</span></Form.Label
+					>
 					<Textarea
 						{...props}
 						bind:value={$formData.reason}
-						placeholder="ระบุรายละเอียดเหตุผลความจำเป็นในการส่งต่อผู้เข้าพัก"
+						placeholder="ระบุสาเหตุที่ต้องย้าย เช่น ศูนย์เดิมเต็ม หรือผู้เข้าพักต้องการสิ่งอำนวยความสะดวกที่ศูนย์นี้ไม่มี"
 						rows={3}
 						class="min-h-20"
 					/>
@@ -144,11 +145,11 @@
 		<Form.Field {form} name="notes">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>บันทึกข้อความเพิ่มเติม / หมายเหตุ</Form.Label>
+					<Form.Label>หมายเหตุเพิ่มเติม (ไม่บังคับ)</Form.Label>
 					<Textarea
 						{...props}
 						bind:value={$formData.notes}
-						placeholder="ระบุข้อมูลเพิ่มเติม (ถ้ามี)"
+						placeholder="ข้อมูลที่ศูนย์ปลายทางควรทราบ เช่น ข้อควรระวังหรือความต้องการพิเศษของผู้เข้าพัก"
 						rows={2}
 					/>
 				{/snippet}

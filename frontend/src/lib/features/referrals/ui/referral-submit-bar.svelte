@@ -31,6 +31,6 @@
 		class="h-11 min-w-28 flex-1 bg-primary text-primary-foreground hover:bg-primary/95 sm:flex-none md:h-8"
 		onclick={() => onIntent('send')}
 	>
-		ส่งข้อมูล
+		ส่งคำขอ
 	</Button>
 </div>

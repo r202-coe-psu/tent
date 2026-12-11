@@ -98,7 +98,7 @@ function typeQuery(value: string) {
 describe('EvacueePickerTable (#555)', () => {
 	it('fetches nothing until the user types', () => {
 		mountPicker();
-		expect(document.body.textContent).toContain('พิมพ์คำค้นเพื่อค้นหาผู้เข้าพัก');
+		expect(document.body.textContent).toContain('ค้นหาหรือสแกน QR เพื่อเลือกผู้เข้าพัก');
 		expect(state.searchQueries[0]()).toBe('');
 	});
 

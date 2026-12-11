@@ -249,10 +249,10 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await signInMocked(page, store);
 		await page.goto('/back-office/referrals');
 
-		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-		await expect(page.getByText('สร้างรายการส่งต่อผู้เข้าพัก')).toBeVisible();
+		await page.getByRole('link', { name: /สร้างคำขอส่งต่อ/ }).click();
+		await expect(page.getByText('สร้างคำขอส่งต่อ (New Referral Request)')).toBeVisible();
 
-		for (const name of [/^ส่งข้อมูล$/, /^บันทึกร่าง$/]) {
+		for (const name of [/^ส่งคำขอ$/, /^บันทึกร่าง$/]) {
 			await page.getByRole('button', { name }).click();
 			await expect(page.getByText('กรุณาเลือกผู้เข้าพักอย่างน้อย 1 คน').first()).toBeVisible();
 		}
@@ -279,14 +279,14 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await signInMocked(page, store, MOCK_SHELTER, evacuees);
 		await page.goto('/back-office/referrals');
 
-		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await page.getByRole('link', { name: /สร้างคำขอส่งต่อ/ }).click();
 		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByPlaceholder('เช่น โรงพยาบาลมหาราช').fill('โรงพยาบาลทดสอบ');
-		const reason = page.getByPlaceholder(/ระบุรายละเอียดเหตุผลความจำเป็น/);
+		const reason = page.getByPlaceholder(/ระบุสาเหตุที่ต้องส่งต่อ/);
 		await reason.fill('ต้องการการรักษาต่อเนื่อง');
 
-		const send = page.getByRole('button', { name: /^ส่งข้อมูล$/ });
+		const send = page.getByRole('button', { name: /^ส่งคำขอ$/ });
 		const dialog = page.getByRole('alertdialog');
 		for (let attempt = 1; attempt <= 2; attempt++) {
 			await send.click();
@@ -615,12 +615,12 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 	});
 
 	async function pickTwoAndFillDraft(page: Page) {
-		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await page.getByRole('link', { name: /สร้างคำขอส่งต่อ/ }).click();
 		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByRole('row', { name: /สมชาย ข/ }).click();
 		await page.getByPlaceholder('เช่น โรงพยาบาลมหาราช').fill('โรงพยาบาลทดสอบ');
-		await page.getByPlaceholder(/ระบุรายละเอียดเหตุผลความจำเป็น/).fill('ต้องการการรักษาต่อเนื่อง');
+		await page.getByPlaceholder(/ระบุสาเหตุที่ต้องส่งต่อ/).fill('ต้องการการรักษาต่อเนื่อง');
 	}
 
 	const pickable = ['ก', 'ข'].map((last, i) => ({
@@ -967,8 +967,8 @@ test.describe(
 			// STEP 1: Source Shelter creates a referral
 			await injectSession(page, SM1, sessions[SM1.name]);
 			await page.goto('/back-office/referrals');
-			await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-			await expect(page.getByText('สร้างรายการส่งต่อผู้เข้าพัก')).toBeVisible();
+			await page.getByRole('link', { name: /สร้างคำขอส่งต่อ/ }).click();
+			await expect(page.getByText('สร้างคำขอส่งต่อ (New Referral Request)')).toBeVisible();
 			await page.getByRole('button', { name: /ย้ายศูนย์พักพิง/ }).click();
 			await expect(page.getByText('ศูนย์พักพิงปลายทาง')).toBeVisible();
 			await page.getByPlaceholder('เลือกศูนย์พักพิงปลายทาง...').click();
@@ -977,10 +977,8 @@ test.describe(
 			const row = page.getByRole('row', { name: new RegExp(MOCK_EVACUEE.first_name, 'i') });
 			await expect(row).toBeVisible();
 			await row.click();
-			await page
-				.getByPlaceholder('ระบุรายละเอียดเหตุผลความจำเป็นในการส่งต่อผู้เข้าพัก')
-				.fill('ศูนย์เต็ม');
-			await page.getByRole('button', { name: 'ส่งข้อมูล' }).click();
+			await page.getByPlaceholder(/ระบุสาเหตุที่ต้องย้าย/).fill('ศูนย์เต็ม');
+			await page.getByRole('button', { name: 'ส่งคำขอ' }).click();
 			// #549: sending asks for confirmation first.
 			await page
 				.getByRole('alertdialog')
@@ -1183,7 +1181,7 @@ test.describe(
 						window.scrollTo({ top, behavior: 'instant' });
 					});
 					await page.waitForTimeout(150);
-					for (const name of [/^บันทึกร่าง$/, /^ส่งข้อมูล$/]) {
+					for (const name of [/^บันทึกร่าง$/, /^ส่งคำขอ$/]) {
 						const box = await page.getByRole('button', { name }).boundingBox();
 						expect(box, `${name} box`).not.toBeNull();
 						expect(box!.y).toBeGreaterThanOrEqual(0);
@@ -1299,7 +1297,7 @@ test.describe(
 			});
 
 			await page.goto('/back-office/referrals');
-			await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+			await page.getByRole('link', { name: /สร้างคำขอส่งต่อ/ }).click();
 			await page.getByRole('button', { name: /ย้ายศูนย์พักพิง/ }).click();
 			await page.getByPlaceholder('เลือกศูนย์พักพิงปลายทาง...').click();
 

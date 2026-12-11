@@ -226,7 +226,7 @@
 				</div>
 			{:else if filteredShelters.length === 0}
 				<div class="p-4 text-center text-sm text-muted-foreground">
-					ไม่พบศูนย์พักพิงที่ตรงกับ "{searchTerm}"
+					ไม่พบศูนย์พักพิงที่ตรงกับ «{searchTerm}»
 				</div>
 			{:else}
 				<ul
