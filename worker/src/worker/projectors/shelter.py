@@ -176,6 +176,8 @@ def backfill_capacity(doc: dict[str, Any]) -> int:
         return 0
     zones = doc.get("zones")
     zones = zones if isinstance(zones, list) else []
+    if capacity == 0 and zones:
+        return 0
     zone_sum = sum(int(z.get("capacity") or 0) for z in zones if isinstance(z, dict))
     if zone_sum > 0:
         return zone_sum

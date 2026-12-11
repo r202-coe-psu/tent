@@ -61,4 +61,4 @@ per deploy, so batch related projector changes into one bump per release when po
 #: and ``profile`` (utilities, facilities, risk, policies, zone metadata).
 #: 25 — CR-265 (#1464): ``config:volunteer_skills.skills`` (code + display names of every active
 #: skill) so the public jobs board can search by skill label; a rescan re-projects it.
-PROJECTION_VERSION: int = 25
+PROJECTION_VERSION: int = 26

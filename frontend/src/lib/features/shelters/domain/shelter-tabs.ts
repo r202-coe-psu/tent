@@ -61,6 +61,15 @@ export const SHELTER_TAB_FIELDS: Record<ShelterTabId, readonly string[]> = {
 	policy: ['admission_policy', 'luggage_policy', 'parking_policy']
 };
 
+const TABS_SAVED_TOGETHER: Partial<Record<ShelterTabId, readonly ShelterTabId[]>> = {
+	features: ['features', 'policy'],
+	policy: ['features', 'policy']
+};
+
+export function tabsSavedTogether(tab: ShelterTabId): readonly ShelterTabId[] {
+	return TABS_SAVED_TOGETHER[tab] ?? [tab];
+}
+
 export function parseShelterTab(value: string | null | undefined): ShelterTabId {
 	return (SHELTER_TAB_IDS as readonly string[]).includes(value ?? '')
 		? (value as ShelterTabId)
@@ -124,6 +133,13 @@ export function dirtyTabs(
 }
 
 export function resetTab<T extends FormLike>(current: T, baseline: FormLike, tab: ShelterTabId): T {
+	return tabsSavedTogether(tab).reduce(
+		(next, linked) => resetOneTab(next, baseline, linked),
+		current
+	);
+}
+
+function resetOneTab<T extends FormLike>(current: T, baseline: FormLike, tab: ShelterTabId): T {
 	const slice = tabSlice(baseline, tab);
 	const next: Record<string, unknown> = { ...current, ...structuredClone(slice) };
 	if (tab === 'site') {
@@ -146,6 +162,13 @@ export function applySavedTab<T extends FormLike>(
 	saved: FormLike,
 	tab: ShelterTabId
 ): T {
+	return tabsSavedTogether(tab).reduce(
+		(next, linked) => applyOneSavedTab(next, saved, linked),
+		baseline
+	);
+}
+
+function applyOneSavedTab<T extends FormLike>(baseline: T, saved: FormLike, tab: ShelterTabId): T {
 	const slice = structuredClone(tabSlice(saved, tab));
 	const next: Record<string, unknown> = { ...baseline, ...slice };
 	if (tab === 'site') {
@@ -168,7 +191,10 @@ export function tabPatchInput(
 	tab: ShelterTabId,
 	options: { loadedSubStorage?: SubStorageItem[]; baseline?: FormLike } = {}
 ): Partial<Shelter> {
-	const slice = tabSlice(data, tab);
+	const slice = Object.assign(
+		{},
+		...tabsSavedTogether(tab).map((linked) => tabSlice(data, linked))
+	) as Record<string, unknown>;
 	if (tab === 'general' && data.is_external !== true) {
 		slice.capacity = sumOpenZoneCapacity(data.zones);
 	}

@@ -6,6 +6,12 @@ import { shelterCodeSchema, now } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
 import { deployShelterViewsFn } from '$lib/features/shelters/server/deploy';
 import {
+	createShelterSchema,
+	DEFAULT_SITE_KIND,
+	SHELTER_MASTER_SCHEMA_V,
+	sumOpenZoneCapacity
+} from '$lib/features/shelters/server';
+import {
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
 	buildValidateDocUpdate,
 	DAILY_SOP_ROLE_MANGO_INDEX,
@@ -63,10 +69,9 @@ export const REGISTRY_SHELTERS = [
 		subdistrict: 'คอหงส์',
 		shelter_type_key: 'sports_centre',
 		area_type: 'indoor',
-		capacity: 500,
 		zones: [
 			{ code: 'Z1', name: 'อาคารยิมเนเซียม 1', capacity: 200, area_m2: 500, type: 'general' },
-			{ code: 'Z2', name: 'อาคารยิมเนเซียม 2', capacity: 150, area_m2: 350, type: 'family' },
+			{ code: 'Z2', name: 'อาคารยิมเนเซียม 2', capacity: 150, area_m2: 350, type: 'general' },
 			{ code: 'Z3', name: 'โซนดูแลกลุ่มเปราะบาง', capacity: 100, area_m2: 200, type: 'vulnerable' },
 			{ code: 'Z4', name: 'โซนสัตว์เลี้ยง', capacity: 50, area_m2: 150, type: 'pet' }
 		],
@@ -134,7 +139,6 @@ export const REGISTRY_SHELTERS = [
 		subdistrict: 'หาดใหญ่',
 		shelter_type_key: 'government_building',
 		area_type: 'indoor',
-		capacity: 400,
 		zones: [
 			{ code: 'Z1', name: 'ห้องประชุมใหญ่ชั้น 1', capacity: 250, area_m2: 250, type: 'general' },
 			{ code: 'Z2', name: 'ห้องดูแลพิเศษ', capacity: 150, area_m2: 150, type: 'vulnerable' }
@@ -168,7 +172,7 @@ export const REGISTRY_SHELTERS = [
 			constraints: null
 		},
 		admission_policy: {
-			pet_policy: { policy: 'not_allowed' },
+			pet_policy: { policy: 'no_pets', categories: [] },
 			supported_vulnerable_group_keys: [...ALL_VG_KEYS]
 		}
 	},
@@ -187,7 +191,6 @@ export const REGISTRY_SHELTERS = [
 		subdistrict: 'บ้านพรุ',
 		shelter_type_key: 'community_hall',
 		area_type: 'hybrid',
-		capacity: 250,
 		zones: [
 			{ code: 'Z1', name: 'โซนรวม', capacity: 150, area_m2: 200, type: 'general' },
 			{ code: 'Z2', name: 'โซนสัตว์เลี้ยง', capacity: 100, area_m2: 200, type: 'pet' }
@@ -242,7 +245,6 @@ export const REGISTRY_SHELTERS = [
 		subdistrict: 'คอหงส์',
 		shelter_type_key: 'community_hall',
 		area_type: 'indoor',
-		capacity: 8,
 		zones: [{ code: 'Z1', name: 'ห้องพักรวม', capacity: 8, area_m2: 60, type: 'general' }],
 		area_m2: 60,
 		facilities: {
@@ -273,7 +275,7 @@ export const REGISTRY_SHELTERS = [
 			constraints: null
 		},
 		admission_policy: {
-			pet_policy: { policy: 'not_allowed' },
+			pet_policy: { policy: 'no_pets', categories: [] },
 			supported_vulnerable_group_keys: ['elderly_dependent', 'young_child', 'infant']
 		}
 	}
@@ -317,6 +319,99 @@ function mergeSubStorage(
 	return [...existing, ...seeded.filter((point) => !ids.has(point.id))];
 }
 
+type SeedShelter = (typeof REGISTRY_SHELTERS)[number];
+
+function seedZones(shelter: SeedShelter) {
+	return shelter.zones.map((zone) => ({
+		...zone,
+		status: 'active' as const,
+		closed_at: null,
+		closed_by: null,
+		reopened_at: null,
+		reopened_by: null,
+		reason: null
+	}));
+}
+
+export function buildSeedShelterDoc(
+	shelter: SeedShelter,
+	master: MasterLookup,
+	existing: Record<string, unknown> | undefined,
+	ts: string
+): Record<string, unknown> {
+	const zones = seedZones(shelter);
+	const fields: Record<string, unknown> = {
+		name: shelter.name,
+		location: { ...shelter.location },
+		shelter_type: masterCode(master, 'shelter_type', shelter.shelter_type_key),
+		capacity: sumOpenZoneCapacity(zones),
+		zones,
+		area_m2: shelter.area_m2
+	};
+	fields.site_kind =
+		'site_kind' in shelter
+			? shelter.site_kind
+			: typeof existing?.site_kind === 'string'
+				? existing.site_kind
+				: DEFAULT_SITE_KIND;
+	if ('name_short' in shelter) fields.name_short = shelter.name_short;
+	if ('operating_org' in shelter) fields.operating_org = shelter.operating_org;
+	if ('delivery_note' in shelter) fields.delivery_note = shelter.delivery_note;
+	if ('province' in shelter) fields.province = shelter.province;
+	if ('district' in shelter) fields.district = shelter.district;
+	if ('subdistrict' in shelter) fields.subdistrict = shelter.subdistrict;
+	if ('area_type' in shelter) fields.area_type = shelter.area_type;
+	if ('facilities' in shelter) fields.facilities = { ...shelter.facilities };
+	if ('utilities' in shelter) fields.utilities = { ...shelter.utilities };
+	if ('common_areas' in shelter) fields.common_areas = { ...shelter.common_areas };
+	if ('key_personnel' in shelter) fields.key_personnel = { ...shelter.key_personnel };
+	if ('contact' in shelter) fields.contact = { ...shelter.contact };
+	if ('risk' in shelter) fields.risk = { ...shelter.risk };
+	if ('admission_policy' in shelter) {
+		const { supported_vulnerable_group_keys, ...policy } = shelter.admission_policy;
+		fields.admission_policy = {
+			...policy,
+			supported_vulnerable_groups: masterCodes(
+				master,
+				'vulnerable_group',
+				...supported_vulnerable_group_keys
+			)
+		};
+	}
+
+	if (existing && 'common_areas' in shelter && 'sub_storage' in shelter.common_areas) {
+		fields.common_areas = {
+			...shelter.common_areas,
+			sub_storage: mergeSubStorage(
+				(existing.common_areas as { sub_storage?: unknown } | undefined)?.sub_storage,
+				shelter.common_areas.sub_storage
+			)
+		};
+	}
+
+	const operationStatus =
+		typeof existing?.operation_status === 'string' ? existing.operation_status : 'active';
+	const defaults = createShelterSchema.parse({ ...fields, operation_status: operationStatus });
+	const stamp = { schema_v: SHELTER_MASTER_SCHEMA_V, updated_at: ts, updated_by: 'system:seed' };
+
+	if (existing) {
+		const rest = { ...existing };
+		delete rest.status;
+		return { ...defaults, ...rest, ...fields, operation_status: operationStatus, ...stamp };
+	}
+
+	return {
+		_id: `shelter:${ulid()}`,
+		type: 'shelter',
+		code: shelter.code,
+		...defaults,
+		opened_at: ts,
+		created_at: ts,
+		created_by: 'system:seed',
+		...stamp
+	};
+}
+
 export async function seedRegistry(master: MasterLookup): Promise<void> {
 	await ensureDb('registry');
 	await setSecurity('registry', {
@@ -342,81 +437,12 @@ export async function seedRegistry(master: MasterLookup): Promise<void> {
 	const ts = now();
 	for (const shelter of REGISTRY_SHELTERS) {
 		const existing = existingByCode.get(shelter.code);
-
-		const extras: Record<string, unknown> = {
-			shelter_type: masterCode(master, 'shelter_type', shelter.shelter_type_key)
-		};
-		if ('site_kind' in shelter) extras.site_kind = shelter.site_kind;
-		if ('name_short' in shelter) extras.name_short = shelter.name_short;
-		if ('operating_org' in shelter) extras.operating_org = shelter.operating_org;
-		if ('delivery_note' in shelter) extras.delivery_note = shelter.delivery_note;
-		if ('province' in shelter) extras.province = shelter.province;
-		if ('district' in shelter) extras.district = shelter.district;
-		if ('subdistrict' in shelter) extras.subdistrict = shelter.subdistrict;
-		if ('area_type' in shelter) extras.area_type = shelter.area_type;
-		if ('facilities' in shelter) extras.facilities = { ...shelter.facilities };
-		if ('utilities' in shelter) extras.utilities = { ...shelter.utilities };
-		if ('common_areas' in shelter) extras.common_areas = { ...shelter.common_areas };
-		if ('key_personnel' in shelter) extras.key_personnel = { ...shelter.key_personnel };
-		if ('contact' in shelter) extras.contact = { ...shelter.contact };
-		if ('risk' in shelter) extras.risk = { ...shelter.risk };
-		if ('admission_policy' in shelter) {
-			const { supported_vulnerable_group_keys, ...policy } = shelter.admission_policy;
-			extras.admission_policy = {
-				...policy,
-				supported_vulnerable_groups: masterCodes(
-					master,
-					'vulnerable_group',
-					...supported_vulnerable_group_keys
-				)
-			};
-		}
-
-		if (existing) {
-			if ('common_areas' in shelter && 'sub_storage' in shelter.common_areas) {
-				extras.common_areas = {
-					...shelter.common_areas,
-					sub_storage: mergeSubStorage(
-						(existing.common_areas as { sub_storage?: unknown } | undefined)?.sub_storage,
-						shelter.common_areas.sub_storage
-					)
-				};
-			}
-			await putDoc('registry', {
-				...existing,
-				name: shelter.name,
-				location: { ...shelter.location },
-				capacity: shelter.capacity,
-				area_m2: shelter.area_m2,
-				zones: shelter.zones.map((z) => ({ ...z })),
-				updated_at: ts,
-				updated_by: 'system:seed',
-				...extras
-			});
-			console.log(
-				`  ✓ registry: updated shelter ${shelter.code} (name + location + policies + details)`
-			);
-		} else {
-			await putDoc('registry', {
-				_id: `shelter:${ulid()}`,
-				type: 'shelter',
-				schema_v: 1,
-				code: shelter.code,
-				name: shelter.name,
-				location: { ...shelter.location },
-				status: 'open',
-				capacity: shelter.capacity,
-				zones: shelter.zones.map((z) => ({ ...z })),
-				area_m2: shelter.area_m2,
-				opened_at: ts,
-				created_at: ts,
-				updated_at: ts,
-				created_by: 'system:seed',
-				updated_by: 'system:seed',
-				...extras
-			});
-			console.log(`  ✓ registry: 1 shelter master (${shelter.code})`);
-		}
+		await putDoc('registry', buildSeedShelterDoc(shelter, master, existing, ts));
+		console.log(
+			existing
+				? `  ✓ registry: updated shelter ${shelter.code} (schema_v ${SHELTER_MASTER_SCHEMA_V})`
+				: `  ✓ registry: 1 shelter master (${shelter.code})`
+		);
 	}
 
 	const testScannerSecret = process.env.SCANNER_SEED_SECRET?.trim();
