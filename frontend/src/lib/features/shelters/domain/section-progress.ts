@@ -29,10 +29,7 @@ const SECTION_SLOTS: Record<SectionId, Slot[]> = {
 		'province',
 		'postal_code'
 	].map((path) => ({ path })),
-	personnel: PERSONNEL_ROLES.flatMap((role) => [
-		{ path: `key_personnel.${role}.name` },
-		{ path: `key_personnel.${role}.phone` }
-	]),
+	personnel: PERSONNEL_ROLES.map((role) => ({ path: `key_personnel.${role}` })),
 	wash: [
 		'facilities.toilets_male',
 		'facilities.toilets_female',
@@ -108,6 +105,9 @@ function read(data: Record<string, unknown>, path: string): unknown {
 
 function isFilled(value: unknown): boolean {
 	if (value === null || value === undefined) return false;
+	if (typeof value === 'object' && !Array.isArray(value)) {
+		return Object.values(value).some((entry) => isFilled(entry));
+	}
 	if (typeof value === 'string') return value.trim().length > 0;
 	if (Array.isArray(value)) return value.length > 0;
 	if (typeof value === 'number') return Number.isFinite(value);

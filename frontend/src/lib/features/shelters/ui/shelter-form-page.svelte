@@ -87,6 +87,12 @@
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import HistoryIcon from '@lucide/svelte/icons/history';
+	import { useMasterData, formatMasterLabelByCode } from '$lib/features/master-data';
+	import { langState } from '$lib/states/i18n.svelte';
+	import { isTabIncomplete, tabSummary } from '../domain/tab-summary';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 
@@ -425,6 +431,31 @@
 		isExternal ? ['general'] : ['general', 'features', 'service-points', 'site', 'policy']
 	);
 
+	const tabParam = $derived(page.url.searchParams.get('tab'));
+	const mobileMenuMode = $derived(isEdit && visibleTabs.length > 1);
+	const showMobileMenu = $derived(mobileMenuMode && tabParam === null);
+
+	function openSection(tab: ShelterTabId) {
+		const url = new URL(page.url);
+		url.searchParams.set('tab', tab);
+		goto(url);
+	}
+
+	function backToMenu() {
+		const url = new URL(page.url);
+		url.searchParams.delete('tab');
+		goto(url, { replaceState: true });
+	}
+
+	const siteKindQuery = useMasterData(() => 'site_kind');
+	const siteKindLabel = $derived.by(() => {
+		const items = siteKindQuery.data?.items ?? [];
+		const code = $formData.site_kind;
+		return items.some((item) => item.code === code)
+			? formatMasterLabelByCode(code, items, langState.current)
+			: '';
+	});
+
 	const zoneTotals = $derived(sumOpenZoneCapacity($formData.zones));
 	const zonesIncomplete = $derived(
 		!isExternal &&
@@ -690,7 +721,7 @@
 		data-testid="site-accordion-{accId}"
 	>
 		<summary
-			class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-slate-50/70 [&::-webkit-details-marker]:hidden"
+			class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50/70 sm:px-5 [&::-webkit-details-marker]:hidden"
 		>
 			<ChevronDown
 				class="h-4 w-4 shrink-0 text-slate-500 transition-transform group-not-open:-rotate-90"
@@ -705,14 +736,14 @@
 				class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums {progress.filled ===
 				progress.total
 					? 'bg-emerald-50 text-emerald-700'
-					: 'bg-slate-100 text-slate-600'}"
+					: 'bg-amber-50 text-amber-700'}"
 				data-testid="site-accordion-progress-{accId}"
 				title="กรอกแล้ว {progress.filled} จาก {progress.total} ช่อง"
 			>
 				{progress.filled}/{progress.total}
 			</span>
 		</summary>
-		<div class="space-y-4 px-5 pt-1 pb-5">
+		<div class="space-y-4 px-4 pt-1 pb-5 sm:px-5">
 			{@render content()}
 		</div>
 	</details>
@@ -720,7 +751,10 @@
 
 <main class="min-h-screen max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 antialiased">
 	<header
-		class="relative z-20 border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm sm:sticky sm:top-[var(--bo-sticky-top)]"
+		class={[
+			'relative z-20 border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm sm:sticky sm:top-[var(--bo-sticky-top)]',
+			mobileMenuMode && 'hidden md:block'
+		]}
 	>
 		<div class="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
 			<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
@@ -854,13 +888,122 @@
 				</Alert.Root>
 			{/if}
 
+			{#if showMobileMenu}
+				<div class="space-y-5 md:hidden" data-testid="shelter-mobile-menu">
+					<div>
+						<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+						<h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0A2647]">ศูนย์พักพิง</h1>
+					</div>
+					<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+						<div class="flex items-start gap-3">
+							<span
+								class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-50 text-[#0A5C99]"
+							>
+								<Building2 class="h-6 w-6" />
+							</span>
+							<div class="min-w-0 flex-1 space-y-1.5">
+								<p class="text-base leading-snug font-bold text-[#0A2647]">
+									{$formData.name || 'ศูนย์พักพิง'}
+								</p>
+								<p class="text-xs text-slate-500">
+									{[id, siteKindLabel, !isExternal ? `${zoneTotals} คน` : null]
+										.filter(Boolean)
+										.join(' · ')}
+								</p>
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
+								>
+									<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
+									<span>{statusBadgeConfig.label}</span>
+								</span>
+							</div>
+						</div>
+						{#if id}
+							<div class="mt-3 border-t border-slate-100 pt-3">
+								<a
+									href={resolve(
+										`/back-office/shelters/readiness/${encodeURIComponent(id)}` as '/back-office/shelters'
+									)}
+									class="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+								>
+									<ClipboardCheck class="h-4 w-4 text-slate-600" />
+									<span>แบบประเมินความพร้อม</span>
+								</a>
+							</div>
+						{/if}
+					</div>
+					<ul
+						class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+					>
+						{#each visibleTabs as tab (tab)}
+							{@const meta = TAB_META[tab]}
+							{@const Icon = meta.icon}
+							{@const dirty = dirtyTabIds.includes(tab)}
+							{@const invalid = invalidTabIds.includes(tab)}
+							<li>
+								<button
+									type="button"
+									onclick={() => openSection(tab)}
+									class="flex w-full items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
+									data-testid="mobile-section-{tab}"
+								>
+									<span
+										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {meta.iconActive}"
+									>
+										<Icon class="h-5 w-5" />
+									</span>
+									<span class="min-w-0 flex-1">
+										<span class="block text-sm font-bold text-[#0A2647]">
+											{SHELTER_TAB_LABELS[tab]}
+										</span>
+										<span class="block text-xs leading-snug text-slate-500">
+											{tabSummary($formData, tab)}
+										</span>
+									</span>
+									{#if invalid}
+										<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+										<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
+									{:else if dirty}
+										<span class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"
+										></span>
+										<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
+									{/if}
+									{#if isTabIncomplete($formData, tab)}
+										<span
+											class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200"
+											data-testid="mobile-section-incomplete-{tab}"
+										>
+											ยังไม่ครบ
+										</span>
+									{/if}
+									<ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{:else if mobileMenuMode}
+				<button
+					type="button"
+					onclick={backToMenu}
+					class="mb-3 -ml-1 inline-flex max-w-full items-center gap-1 text-sm font-semibold text-[#0A2647] md:hidden"
+					data-testid="mobile-back-to-menu"
+				>
+					<ChevronLeft class="h-4 w-4 shrink-0" />
+					<span class="truncate">{$formData.name || 'ศูนย์พักพิง'}</span>
+				</button>
+			{/if}
+
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form id="shelter-form" method="POST" use:enhance onkeydown={onFormKeydown}>
 				{#if visibleTabs.length > 1}
 					<div
 						role="tablist"
 						aria-label="หมวดข้อมูลศูนย์พักพิง"
-						class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+						class={[
+							'grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5',
+							mobileMenuMode ? 'hidden md:grid' : 'grid'
+						]}
 					>
 						{#each visibleTabs as tab (tab)}
 							{@const meta = TAB_META[tab]}
@@ -906,7 +1049,14 @@
 					</div>
 				{/if}
 
-				<div class="rounded-b-xl border p-4 sm:p-5 {TAB_META[activeTab].panel}">
+				<div
+					class={[
+						'border p-2.5 sm:p-5',
+						TAB_META[activeTab].panel,
+						mobileMenuMode ? 'rounded-xl md:rounded-t-none' : 'rounded-b-xl',
+						showMobileMenu && 'hidden md:block'
+					]}
+				>
 					{#if showValidationSummary && invalidTabIds.length > 0}
 						<div
 							class="mb-4 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive"
@@ -1065,6 +1215,31 @@
 								)}
 								{@render accordion('utilities', 'สถานะสาธารณูปโภคพื้นฐาน', Zap, utilitiesBody)}
 								{@render accordion('risk', 'ประเมินความเสี่ยงและโครงสร้าง', ShieldAlert, riskBody)}
+								{#if isEdit && id && canCloseShelter}
+									<details
+										class="group border-t border-slate-100 md:hidden"
+										data-testid="site-accordion-history"
+									>
+										<summary
+											class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50/70 sm:px-5 [&::-webkit-details-marker]:hidden"
+										>
+											<ChevronDown
+												class="h-4 w-4 shrink-0 text-slate-500 transition-transform group-not-open:-rotate-90"
+											/>
+											<span
+												class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
+											>
+												<HistoryIcon class="h-4 w-4" />
+											</span>
+											<span class="min-w-0 flex-1 text-sm font-bold text-[#0A2647]">
+												ประวัติการแก้ไข
+											</span>
+										</summary>
+										<div class="px-3 pb-4">
+											<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
+										</div>
+									</details>
+								{/if}
 							</div>
 						</div>
 
@@ -1118,7 +1293,7 @@
 			</form>
 
 			{#if isEdit && id && canCloseShelter}
-				<div class="mt-6">
+				<div class={['mt-6', mobileMenuMode && 'hidden md:block']}>
 					<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
 				</div>
 			{/if}

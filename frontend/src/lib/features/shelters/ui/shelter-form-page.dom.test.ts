@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import type { ShelterSummary } from '../data/shelters.repository';
 import { sheltersKeys } from '../application/queries';
+import { goto } from '$app/navigation';
 import Harness from './__fixtures__/shelter-form-page-harness.svelte';
 
 // The real map fetches its stylesheet and needs WebGL, neither of which exists here.
@@ -231,6 +232,32 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		]) {
 			expect(badge(id)?.textContent?.trim()).toMatch(/^\d+\/\d+$/);
 		}
+	});
+
+	it('shows the mobile menu with one row per tab, its summary and an incomplete badge', () => {
+		const menu = document.body.querySelector('[data-testid="shelter-mobile-menu"]');
+		expect(menu).not.toBeNull();
+		const row = (id: string) =>
+			document.body.querySelector<HTMLButtonElement>(`[data-testid="mobile-section-${id}"]`);
+		for (const id of ['general', 'features', 'service-points', 'site', 'policy']) {
+			expect(row(id)).not.toBeNull();
+		}
+		expect(row('general')?.textContent).toContain('3 โซน');
+		expect(row('service-points')?.textContent).toContain('อาหาร 0 · เก็บของ 0 · จอดรถ 0');
+		expect(
+			document.body.querySelector('[data-testid="mobile-section-incomplete-general"]')
+		).toBeNull();
+		expect(
+			document.body.querySelector('[data-testid="mobile-section-incomplete-site"]')
+		).not.toBeNull();
+	});
+
+	it('opens a section from the mobile menu by putting the tab in the URL', async () => {
+		vi.mocked(goto).mockClear();
+		document.body.querySelector<HTMLButtonElement>('[data-testid="mobile-section-site"]')!.click();
+		await settle();
+		const target = vi.mocked(goto).mock.calls.at(-1)?.[0] as URL;
+		expect(target.searchParams.get('tab')).toBe('site');
 	});
 
 	it('shows the five tabs with the general one open', () => {

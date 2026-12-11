@@ -35,11 +35,15 @@ describe('sectionProgress', () => {
 		expect(sectionProgress(data, 'risk')).toEqual({ filled: 5, total: 5 });
 	});
 
-	it('counts the three key personnel as name and phone each', () => {
+	it('counts each of the three key people once, filled by a name or a phone', () => {
 		const data = {
-			key_personnel: { eoc_liaison: { name: 'a', phone: '1' }, medical_lead: { name: 'b' } }
+			key_personnel: {
+				eoc_liaison: { name: 'a', phone: '1' },
+				medical_lead: { phone: '2' },
+				kitchen_lead: { name: ' ', phone: null }
+			}
 		};
-		expect(sectionProgress(data, 'personnel')).toEqual({ filled: 3, total: 6 });
+		expect(sectionProgress(data, 'personnel')).toEqual({ filled: 2, total: 3 });
 	});
 
 	it('only counts a gated field while its gate is open', () => {

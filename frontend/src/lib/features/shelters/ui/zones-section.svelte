@@ -231,107 +231,131 @@
 				<div
 					class="grid grid-cols-2 items-start gap-2 md:grid-cols-[minmax(0,2.2fr)_minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_minmax(0,0.9fr)_2.25rem]"
 				>
-					<div class="col-span-2 flex items-start gap-2 md:col-span-1">
-						<span
-							class="mt-3 h-2.5 w-2.5 shrink-0 rounded-sm"
-							style:background-color={open ? zoneColor(zone.code) : '#CBD5E1'}
-						></span>
-						<Form.Field {form} name={`zones[${index}].name`} class="min-w-0 flex-1">
+					<div class="col-span-2 md:col-span-1">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden"
+							>ชื่อโซน <span class="text-destructive">*</span></span
+						>
+						<div class="flex items-start gap-2">
+							<span
+								class="mt-3 h-2.5 w-2.5 shrink-0 rounded-sm"
+								style:background-color={open ? zoneColor(zone.code) : '#CBD5E1'}
+							></span>
+							<Form.Field {form} name={`zones[${index}].name`} class="min-w-0 flex-1">
+								<Form.Control>
+									{#snippet children({ props })}
+										<Input
+											{...props}
+											bind:value={zone.name}
+											{disabled}
+											placeholder="ชื่อโซน"
+											aria-label="ชื่อโซน"
+										/>
+									{/snippet}
+								</Form.Control>
+								<Form.FieldErrors />
+							</Form.Field>
+							{#if zone.is_default}
+								<span
+									class="mt-2 shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800"
+								>
+									ค่าเริ่มต้น
+								</span>
+							{/if}
+						</div>
+					</div>
+
+					<div class="min-w-0">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden">ชื่อย่อ</span>
+						<Input
+							value={shortNameDrafts[zone.code] ?? zone.short_name ?? ''}
+							oninput={(e) => {
+								shortNameDrafts[zone.code] = e.currentTarget.value;
+								zone.short_name = e.currentTarget.value || null;
+							}}
+							onblur={() => delete shortNameDrafts[zone.code]}
+							{disabled}
+							maxlength={10}
+							placeholder="ชื่อย่อ"
+							aria-label="ชื่อย่อโซน"
+						/>
+					</div>
+
+					<div class="min-w-0">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden">ประเภท</span>
+						<Select.Root type="single" bind:value={zone.type} {disabled}>
+							<Select.Trigger class="w-full" aria-label="ประเภทโซน">
+								{zoneTypeOptions.find((o) => o.value === zone.type)?.label ?? '— เลือกประเภท —'}
+							</Select.Trigger>
+							<Select.Content>
+								{#each zoneTypeOptions as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+
+					<div class="min-w-0">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden"
+							>ความจุ (คน) <span class="text-destructive">*</span></span
+						>
+						<Form.Field {form} name={`zones[${index}].capacity`}>
 							<Form.Control>
 								{#snippet children({ props })}
 									<Input
 										{...props}
-										bind:value={zone.name}
+										type="number"
+										min="1"
+										bind:value={zone.capacity}
 										{disabled}
-										placeholder="ชื่อโซน"
-										aria-label="ชื่อโซน"
+										class="text-right font-semibold"
+										aria-label="ความจุโซน"
 									/>
 								{/snippet}
 							</Form.Control>
 							<Form.FieldErrors />
 						</Form.Field>
-						{#if zone.is_default}
-							<span
-								class="mt-2 shrink-0 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-semibold text-sky-800"
-							>
-								ค่าเริ่มต้น
-							</span>
-						{/if}
 					</div>
 
-					<Input
-						value={shortNameDrafts[zone.code] ?? zone.short_name ?? ''}
-						oninput={(e) => {
-							shortNameDrafts[zone.code] = e.currentTarget.value;
-							zone.short_name = e.currentTarget.value || null;
-						}}
-						onblur={() => delete shortNameDrafts[zone.code]}
-						{disabled}
-						maxlength={10}
-						placeholder="ชื่อย่อ"
-						aria-label="ชื่อย่อโซน"
-					/>
-
-					<Select.Root type="single" bind:value={zone.type} {disabled}>
-						<Select.Trigger class="w-full" aria-label="ประเภทโซน">
-							{zoneTypeOptions.find((o) => o.value === zone.type)?.label ?? '— เลือกประเภท —'}
-						</Select.Trigger>
-						<Select.Content>
-							{#each zoneTypeOptions as opt (opt.value)}
-								<Select.Item value={opt.value} label={opt.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-
-					<Form.Field {form} name={`zones[${index}].capacity`}>
-						<Form.Control>
-							{#snippet children({ props })}
-								<Input
-									{...props}
-									type="number"
-									min="1"
-									bind:value={zone.capacity}
-									{disabled}
-									class="text-right font-semibold"
-									aria-label="ความจุโซน"
-								/>
-							{/snippet}
-						</Form.Control>
-						<Form.FieldErrors />
-					</Form.Field>
-
-					<Input
-						type="number"
-						min="0"
-						step="any"
-						value={zone.area_m2 ?? ''}
-						oninput={(e) => (zone.area_m2 = numberOrNull(e.currentTarget.value))}
-						{disabled}
-						class="text-right"
-						aria-label="พื้นที่โซน"
-					/>
-
-					<Select.Root
-						type="single"
-						value={open ? 'active' : 'closed'}
-						onValueChange={(v) => onStatusChange(zone, v)}
-						disabled={disabled || zoneActionPending}
-					>
-						<Select.Trigger
-							class="w-full {open
-								? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-								: 'border-amber-200 bg-amber-50 text-amber-900'}"
-							aria-label="สถานะโซน"
+					<div class="min-w-0">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden"
+							>พื้นที่ (ตร.ม.)</span
 						>
-							{open ? 'เปิด' : 'ปิด'}
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="active" label="เปิด" />
-							<Select.Item value="closed" label="ปิด" />
-						</Select.Content>
-					</Select.Root>
+						<Input
+							type="number"
+							min="0"
+							step="any"
+							value={zone.area_m2 ?? ''}
+							oninput={(e) => (zone.area_m2 = numberOrNull(e.currentTarget.value))}
+							{disabled}
+							class="text-right"
+							aria-label="พื้นที่โซน"
+						/>
+					</div>
 
-					<div class="flex justify-end">
+					<div class="min-w-0">
+						<span class="mb-1 block text-xs font-medium text-slate-600 md:hidden">สถานะ</span>
+						<Select.Root
+							type="single"
+							value={open ? 'active' : 'closed'}
+							onValueChange={(v) => onStatusChange(zone, v)}
+							disabled={disabled || zoneActionPending}
+						>
+							<Select.Trigger
+								class="w-full {open
+									? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+									: 'border-amber-200 bg-amber-50 text-amber-900'}"
+								aria-label="สถานะโซน"
+							>
+								{open ? 'เปิด' : 'ปิด'}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="active" label="เปิด" />
+								<Select.Item value="closed" label="ปิด" />
+							</Select.Content>
+						</Select.Root>
+					</div>
+
+					<div class="flex items-end justify-end self-end">
 						<Button
 							variant="ghost"
 							size="icon"
@@ -346,7 +370,7 @@
 					</div>
 				</div>
 
-				<div class="flex items-center gap-2 md:pl-[1.125rem]">
+				<div class="flex flex-col gap-1 md:flex-row md:items-center md:gap-2 md:pl-[1.125rem]">
 					<span class="shrink-0 text-xs font-medium text-slate-500">ข้อจำกัดเฉพาะโซน</span>
 					<Input
 						value={zone.specifics ?? ''}
