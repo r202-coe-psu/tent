@@ -19,6 +19,12 @@
 	const PIN_MAP_ZOOM = 18;
 	const GEO_TIMEOUT_MS = 8_000;
 
+	/** Button label naming the point, so several pin buttons stay distinguishable. */
+	function withPointName(label: string, name: string | null | undefined): string {
+		const trimmed = name?.trim();
+		return trimmed ? `${label} — ${trimmed}` : label;
+	}
+
 	let {
 		form,
 		formData,
@@ -206,17 +212,6 @@
 					<div class="flex shrink-0 items-end gap-1 self-end sm:self-auto sm:pt-6">
 						<Button
 							type="button"
-							variant="outline"
-							size="sm"
-							onclick={() => openPinDialog(p.id)}
-							{disabled}
-							class="border-orange-200 text-orange-700 hover:bg-orange-50"
-						>
-							<MapPin class="mr-1 h-4 w-4" />
-							ปักหมุด
-						</Button>
-						<Button
-							type="button"
 							variant="ghost"
 							size="icon"
 							class="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -246,46 +241,32 @@
 					<Form.FieldErrors />
 				</Form.Field>
 
-				<div class="grid grid-cols-2 gap-3">
-					<div class="space-y-1">
-						<span class="text-xs font-medium text-muted-foreground">ละติจูด (Lat)</span>
-						<Input
-							type="number"
-							step="any"
-							min="-90"
-							max="90"
-							value={p.lat ?? ''}
-							oninput={(e) =>
-								(p.lat = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
-							placeholder="—"
-							class="bg-white"
-							{disabled}
-						/>
-					</div>
-					<div class="space-y-1">
-						<span class="text-xs font-medium text-muted-foreground">ลองจิจูด (Lng)</span>
-						<Input
-							type="number"
-							step="any"
-							min="-180"
-							max="180"
-							value={p.lng ?? ''}
-							oninput={(e) =>
-								(p.lng = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
-							placeholder="—"
-							class="bg-white"
-							{disabled}
-						/>
-					</div>
+				<div class="flex flex-wrap items-center gap-3">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onclick={() => openPinDialog(p.id)}
+						{disabled}
+						aria-label={withPointName('ปักหมุดตำแหน่ง', p.name)}
+					>
+						<MapPin class="mr-1 h-4 w-4" />
+						ปักหมุดตำแหน่ง
+					</Button>
+					<span class="text-xs text-muted-foreground">
+						{#if p.lat != null && p.lng != null}
+							พิกัดปัจจุบัน: {p.lat}, {p.lng}
+						{:else}
+							ยังไม่ได้ปักหมุด
+						{/if}
+					</span>
 				</div>
-
-				{#if p.lat != null && p.lng != null}
-					<p class="text-xs text-muted-foreground">
-						พิกัดปัจจุบัน: {p.lat}, {p.lng}
-					</p>
-				{:else}
-					<p class="text-xs text-muted-foreground">ยังไม่ได้ปักหมุด</p>
-				{/if}
+				<Form.Field {form} name={`food_distribution_points[${i}].lat`}>
+					<Form.FieldErrors />
+				</Form.Field>
+				<Form.Field {form} name={`food_distribution_points[${i}].lng`}>
+					<Form.FieldErrors />
+				</Form.Field>
 			</div>
 		{:else}
 			<p class="py-4 text-center text-sm text-muted-foreground">

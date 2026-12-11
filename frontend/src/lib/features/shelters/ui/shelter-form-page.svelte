@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -83,6 +84,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import BackLink from '$lib/components/back-link.svelte';
+	import { usePageHeader } from '$lib/components/page-header-context.svelte';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
@@ -137,6 +139,30 @@
 	// CR-219 FR-15: saving a not-yet-closed shelter as `closed` goes through the confirm modal
 	// first; the form data waits here until the close request has finished.
 	let closeDialogOpen = $state(false);
+	// Measured heights of the pinned title and tab bars: they set the tab bar's sticky offset
+	// and the scroll margin that keeps a scrolled-to section clear of both bars.
+	let titleBarHeight = $state(0);
+	let tabBarHeight = $state(0);
+
+	// Which site-detail accordions are open. `open` follows this set rather than a constant: a
+	// section re-renders whenever its progress badge changes (on every keystroke), and a constant
+	// `open` then snapped a section the user had opened shut while they typed in it.
+	const openSections = new SvelteSet<SectionId>(['area']);
+
+	// The tab bar is pinned from `sm` up. Once it is stuck (the zero-height marker placed right
+	// before it has scrolled above it), its tabs turn into whole cards with a rule under the bar,
+	// so the content scrolling beneath does not run into tabs that were drawn to join the panel.
+	let tabBarMarker = $state<HTMLElement | null>(null);
+	let tabBarEl = $state<HTMLElement | null>(null);
+	let tabBarStuck = $state(false);
+	function measureTabBarStuck() {
+		if (!tabBarMarker || !tabBarEl) return;
+		tabBarStuck =
+			tabBarMarker.getBoundingClientRect().top < tabBarEl.getBoundingClientRect().top - 1;
+	}
+
+	// See the page header effect below `superForm`.
+	const pageHeader = usePageHeader();
 	let pendingClose = $state.raw<{ tab: ShelterTabId; data: ShelterForm } | null>(null);
 	const storedStatus = $derived(shelterQuery.data?.operation_status);
 
@@ -424,6 +450,16 @@
 	});
 
 	const { form: formData, submitting, enhance, errors, isTainted, tainted } = form;
+
+	// Under the back-office layout the header shows "จัดการศูนย์พักพิง / <name>" and this page drops
+	// its own back link (back-office has no shelter list to return to); elsewhere it keeps it.
+	$effect(() => {
+		if (!pageHeader) return;
+		pageHeader.crumb = isEdit ? $formData.name || id || null : 'สร้างศูนย์พักพิงใหม่';
+		return () => {
+			pageHeader.crumb = null;
+		};
+	});
 
 	const isExternal = $derived($formData.is_external === true);
 
@@ -717,7 +753,11 @@
 	{@const progress = sectionProgress($formData, accId)}
 	<details
 		class="group border-b border-slate-100 last:border-b-0"
-		open={accId === 'area'}
+		open={openSections.has(accId)}
+		ontoggle={(event) => {
+			if (event.currentTarget.open) openSections.add(accId);
+			else openSections.delete(accId);
+		}}
 		data-testid="site-accordion-{accId}"
 	>
 		<summary
@@ -749,46 +789,48 @@
 	</details>
 {/snippet}
 
-<main class="min-h-screen max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 antialiased">
+<svelte:window onscroll={measureTabBarStuck} onresize={measureTabBarStuck} />
+
+<main
+	class="min-h-screen max-w-full overflow-x-clip bg-white text-slate-800 antialiased"
+	style:--shelter-title-h="{titleBarHeight}px"
+	style:--shelter-form-sticky-top="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px)"
+	style:--shelter-form-scroll-mt="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px +
+	0.5rem)"
+>
+	<!-- The back link and the description lines scroll away; the title bar and (below) the
+	     tab bar stay pinned under the back-office header from `sm` up. -->
+	<div class="bg-white">
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8">
+			{#if !pageHeader}
+				<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+			{/if}
+		</div>
+	</div>
 	<header
+		bind:clientHeight={titleBarHeight}
 		class={[
-			'relative z-20 border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm sm:sticky sm:top-[var(--bo-sticky-top)]',
+			'z-20 bg-white sm:sticky sm:top-[var(--bo-sticky-top)]',
 			mobileMenuMode && 'hidden md:block'
 		]}
 	>
-		<div class="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
+		<div class="mx-auto max-w-7xl px-4 py-1.5 sm:px-6 lg:px-8">
 			<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-				<div class="min-w-0">
-					<BackLink href={resolvedBasePath} label={backLabel} class="mb-1 -ml-3" />
-					<div class="min-w-0 flex-1 space-y-0.5">
-						<div class="flex flex-wrap items-center gap-2">
-							<h1 class="text-lg leading-snug font-bold tracking-tight text-[#0A2647] sm:text-2xl">
-								{isEdit ? $formData.name || 'แก้ไขข้อมูลศูนย์พักพิง' : 'สร้างศูนย์พักพิงใหม่'}
-							</h1>
-							{#if isEdit}
-								<span
-									class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
-								>
-									<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
-									<span>{statusBadgeConfig.label}</span>
-								</span>
-							{/if}
-						</div>
-						<p class="text-xs leading-relaxed text-slate-500">
-							{#if isEdit}
-								{id}{addressLine ? ` · ${addressLine}` : ''}{!isExternal
-									? ` · ความจุรวม ${zoneTotals} คน (${$formData.zones.length} โซน)`
-									: ''}
-							{:else}
-								กรอกข้อมูลศูนย์พักพิงและกำหนดนโยบายเพื่อขึ้นทะเบียนในระบบ
-							{/if}
-						</p>
-						{#if isEdit && actorsQuery.data}
-							<ShelterActorsLine actors={actorsQuery.data} />
+				<div class="min-w-0 flex-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<h1 class="text-lg leading-snug font-bold tracking-tight text-[#0A2647] sm:text-2xl">
+							{isEdit ? $formData.name || 'แก้ไขข้อมูลศูนย์พักพิง' : 'สร้างศูนย์พักพิงใหม่'}
+						</h1>
+						{#if isEdit}
+							<span
+								class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
+							>
+								<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
+								<span>{statusBadgeConfig.label}</span>
+							</span>
 						{/if}
 					</div>
 				</div>
-
 				<div
 					class="flex flex-wrap items-center gap-2.5 pt-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:pt-0"
 				>
@@ -830,6 +872,22 @@
 			</div>
 		</div>
 	</header>
+	<div class="bg-white">
+		<div class="mx-auto max-w-7xl space-y-0.5 px-4 pb-3 sm:px-6 sm:pb-3.5 lg:px-8">
+			<p class="text-xs leading-relaxed text-slate-500">
+				{#if isEdit}
+					{id}{addressLine ? ` · ${addressLine}` : ''}{!isExternal
+						? ` · ความจุรวม ${zoneTotals} คน (${$formData.zones.length} โซน)`
+						: ''}
+				{:else}
+					กรอกข้อมูลศูนย์พักพิงและกำหนดนโยบายเพื่อขึ้นทะเบียนในระบบ
+				{/if}
+			</p>
+			{#if isEdit && actorsQuery.data}
+				<ShelterActorsLine actors={actorsQuery.data} />
+			{/if}
+		</div>
+	</div>
 
 	{#if isLoading}
 		<div class="flex items-center justify-center py-24 text-slate-500">
@@ -851,7 +909,7 @@
 			</a>
 		</div>
 	{:else}
-		<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+		<div class="mx-auto max-w-7xl px-4 pt-2 pb-6 sm:px-6 lg:px-8">
 			{#if showNewerDocNotice}
 				<Alert.Root class="mb-4 border-sky-200 bg-sky-50 text-sky-900" role="status">
 					<RefreshCw />
@@ -997,55 +1055,64 @@
 			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 			<form id="shelter-form" method="POST" use:enhance onkeydown={onFormKeydown}>
 				{#if visibleTabs.length > 1}
+					<div bind:this={tabBarMarker} aria-hidden="true"></div>
 					<div
-						role="tablist"
-						aria-label="หมวดข้อมูลศูนย์พักพิง"
+						bind:this={tabBarEl}
+						bind:clientHeight={tabBarHeight}
 						class={[
-							'grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5',
-							mobileMenuMode ? 'hidden md:grid' : 'grid'
+							'z-10 bg-white pt-2 transition-shadow sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]',
+							tabBarStuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm',
+							mobileMenuMode && 'hidden md:block'
 						]}
 					>
-						{#each visibleTabs as tab (tab)}
-							{@const meta = TAB_META[tab]}
-							{@const Icon = meta.icon}
-							{@const isActive = activeTab === tab}
-							{@const dirty = dirtyTabIds.includes(tab)}
-							{@const invalid = invalidTabIds.includes(tab)}
-							<button
-								type="button"
-								role="tab"
-								id="tab-{tab}"
-								aria-selected={isActive}
-								aria-controls="panel-{tab}"
-								onclick={() => selectTab(tab)}
-								class={[
-									'relative flex items-center gap-3 rounded-t-xl border border-b-0 px-4 py-3 text-left text-sm font-semibold transition',
-									isActive
-										? `${meta.active} border-slate-200 text-[#0A2647]`
-										: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-								]}
-							>
-								<span
-									class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {isActive
-										? meta.iconActive
-										: meta.iconIdle}"
+						<div
+							role="tablist"
+							aria-label="หมวดข้อมูลศูนย์พักพิง"
+							class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
+						>
+							{#each visibleTabs as tab (tab)}
+								{@const meta = TAB_META[tab]}
+								{@const Icon = meta.icon}
+								{@const isActive = activeTab === tab}
+								{@const dirty = dirtyTabIds.includes(tab)}
+								{@const invalid = invalidTabIds.includes(tab)}
+								<button
+									type="button"
+									role="tab"
+									id="tab-{tab}"
+									aria-selected={isActive}
+									aria-controls="panel-{tab}"
+									onclick={() => selectTab(tab)}
+									class={[
+										'relative flex items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
+										tabBarStuck ? 'rounded-xl' : 'rounded-t-xl border-b-0',
+										isActive
+											? `${meta.active} border-slate-200 text-[#0A2647]`
+											: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+									]}
 								>
-									<Icon class="h-5 w-5" />
-								</span>
-								<span class="min-w-0 flex-1 leading-snug">{SHELTER_TAB_LABELS[tab]}</span>
-								{#if invalid}
-									<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-									<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
-								{:else if dirty}
 									<span
-										class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"
-										data-testid="tab-dirty-{tab}"
-										aria-hidden="true"
-									></span>
-									<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
-								{/if}
-							</button>
-						{/each}
+										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {isActive
+											? meta.iconActive
+											: meta.iconIdle}"
+									>
+										<Icon class="h-5 w-5" />
+									</span>
+									<span class="min-w-0 flex-1 leading-snug">{SHELTER_TAB_LABELS[tab]}</span>
+									{#if invalid}
+										<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+										<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
+									{:else if dirty}
+										<span
+											class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"
+											data-testid="tab-dirty-{tab}"
+											aria-hidden="true"
+										></span>
+										<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
+									{/if}
+								</button>
+							{/each}
+						</div>
 					</div>
 				{/if}
 
