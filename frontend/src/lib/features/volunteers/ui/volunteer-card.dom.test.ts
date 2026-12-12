@@ -101,6 +101,14 @@ afterEach(async () => {
 });
 
 describe('VolunteerCard close-profile notices (CR-221 FR-20)', () => {
+	it('warns that upcoming shifts and pending applications are cancelled on close (#1520)', async () => {
+		await render({ kind: 'none' });
+		await openCloseDialog();
+		expect(byTestId('close-withdraws-upcoming')?.textContent).toContain(
+			'กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที'
+		);
+	});
+
 	it('says a coordinator grant is revoked on close, and nothing about a manager role', async () => {
 		await render({ kind: 'active', loginName: 'vol@example.com', roles: [grantRole] });
 		await openCloseDialog();
