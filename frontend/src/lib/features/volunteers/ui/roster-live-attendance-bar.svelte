@@ -58,7 +58,7 @@
 	const tiles: Tile[] = $derived([
 		{
 			key: 'active',
-			label: 'ปฏิบัติหน้าที่อยู่ขณะนี้',
+			label: 'กำลังปฏิบัติหน้าที่',
 			sub: 'Active On-site (สแกนเข้างานแล้ว)',
 			value: activeOnSite,
 			icon: UserCheck,

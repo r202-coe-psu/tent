@@ -122,6 +122,12 @@ export const VOLUNTEER_MANGO_INDEXES = [
 // volunteer
 // ---------------------------------------------------------------------------
 
+/** The fields a name/phone/code search reads, projected in CouchDB (#1520). */
+export type VolunteerSearchRecord = Pick<
+	Volunteer,
+	'_id' | 'first_name' | 'last_name' | 'nickname' | 'phone' | 'volunteer_code'
+> & { occupation?: string | null };
+
 export type VolunteerFilter = {
 	status?: VolunteerStatus;
 	source?: VolunteerSource;
@@ -133,6 +139,15 @@ export type VolunteerFilter = {
 export interface VolunteerRepository {
 	list(filter?: VolunteerFilter): Promise<Volunteer[]>;
 	get(id: string): Promise<Volunteer | null>;
+	/**
+	 * `identity_verified` of every active volunteer, projected in CouchDB — all the hub counters
+	 * need (#1605), instead of every full profile.
+	 */
+	activeIdentityFlags(): Promise<Pick<Volunteer, 'status' | 'identity_verified'>[]>;
+	/** Full documents of the given ids, read by `_id` (missing ids are omitted). */
+	getMany(ids: readonly string[]): Promise<Volunteer[]>;
+	/** Only the fields a name/phone search reads, of the given ids (#1520). */
+	searchFieldsByIds(ids: readonly string[]): Promise<VolunteerSearchRecord[]>;
 	getByTrackingToken(token: string): Promise<Volunteer | null>;
 	listByPhoneHash(phoneHash: string): Promise<Volunteer[]>;
 	/**
@@ -249,12 +264,21 @@ export interface JobRepository {
 
 export type JobApplicationFilter = {
 	jobId?: string;
+	/** Any of these jobs (`job_id $in`). An empty list matches nothing. */
+	jobIds?: readonly string[];
 	status?: JobApplicationStatus;
 	volunteerId?: string;
 };
 
 export interface JobApplicationRepository {
 	list(filter?: JobApplicationFilter): Promise<JobApplication[]>;
+	/**
+	 * Slim projection of every application of one job (just the fields `applicantSummary` reads),
+	 * for the tiles and staff rows. Not for display: the documents are partial.
+	 */
+	summaryForJob(jobId: string): Promise<JobApplication[]>;
+	/** Full documents of the given ids, read by `_id` (missing ids are omitted). */
+	getMany(ids: readonly string[]): Promise<JobApplication[]>;
 	get(id: string): Promise<JobApplication | null>;
 	getByTrackingToken(token: string): Promise<JobApplication | null>;
 	/**
@@ -304,10 +328,30 @@ export type ShiftAssignmentFilter = {
 	 */
 	dutyWindowStart?: string;
 	dutyWindowEnd?: string;
+	/** Any of these jobs (`job_id $in`). An empty list matches nothing. */
+	jobIds?: readonly string[];
+	/** Any of these calendar dates (`date $in`). An empty list matches nothing. */
+	dates?: readonly string[];
+	/** Any of these volunteers (`volunteer_id $in`). An empty list matches nothing. */
+	volunteerIds?: readonly string[];
 };
 
 export interface ShiftAssignmentRepository {
 	list(filter?: ShiftAssignmentFilter): Promise<ShiftAssignment[]>;
+	/** Every assignment of one job, read with a Mango `_find` on `job_id` (not the whole shelter). */
+	listForJob(jobId: string): Promise<ShiftAssignment[]>;
+	/**
+	 * The assignments of the given shifts of one job, read with `_find` (`job_id` + `shift_id $in`),
+	 * plus the job's legacy rows that carry no `shift_id` (`shiftRoster` matches those by duty
+	 * window). Lets the shifts tab load only the shifts on screen.
+	 */
+	listForJobShifts(jobId: string, shiftIds: readonly string[]): Promise<ShiftAssignment[]>;
+	/** The assignments of the given volunteers within one job (the rows on screen). */
+	listForJobVolunteers(jobId: string, volunteerIds: readonly string[]): Promise<ShiftAssignment[]>;
+	/** Slim projection of one job's assignments for `applicantSummary`; documents are partial. */
+	summaryForJob(jobId: string): Promise<ShiftAssignment[]>;
+	/** Full documents for known ids (a page of the staff-assigned rows). */
+	getMany(ids: readonly string[]): Promise<ShiftAssignment[]>;
 	get(id: string): Promise<ShiftAssignment | null>;
 	/**
 	 * SM dispatches a volunteer to a job: creates the `shift_assignment`
@@ -348,8 +392,16 @@ export interface ShiftAssignmentRepository {
 		id: string,
 		actor: string,
 		method?: CheckInMethod,
-		reason?: string | null
+		reason?: string | null,
+		/** ISO time to record as `check_out_at`; defaults to now. */
+		at?: string
 	): Promise<ShiftAssignment>;
+	/**
+	 * Check out every row still `checked_in` a day after its shift ended (`isStaleCheckIn`),
+	 * recording the shift's end as `check_out_at`, `manual_override` and `AUTO_CHECK_OUT_REASON`.
+	 * Returns the rows it closed; a row someone else closed meanwhile is skipped.
+	 */
+	closeStaleCheckIns(nowMs?: number): Promise<ShiftAssignment[]>;
 	/**
 	 * SM removes a volunteer from a shift before they've worked it — the
 	 * "ลบออกจากกะ" affordance on the job detail shifts tab.

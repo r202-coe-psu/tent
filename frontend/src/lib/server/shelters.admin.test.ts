@@ -11,6 +11,7 @@ import {
 	buildSecurityMutationLock,
 	deployDonationReceivedMangoIndex,
 	deployRoleGrantAuditMangoIndex,
+	deployVolunteerMangoIndexes,
 	updateMaster
 } from './shelters.admin';
 
@@ -181,6 +182,32 @@ describe('deployRoleGrantAuditMangoIndex (CR-221)', () => {
 		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
 		await expect(deployRoleGrantAuditMangoIndex('shelter_sh001')).rejects.toThrow(
 			'role-grant-audit-by-target'
+		);
+	});
+});
+
+describe('deployVolunteerMangoIndexes', () => {
+	beforeEach(() => adminRawMock.mockReset());
+
+	it('posts every volunteer index to the shelter database', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { result: 'created' } });
+		await deployVolunteerMangoIndexes('shelter_sh001');
+		expect(adminRawMock).toHaveBeenCalledWith(
+			'/shelter_sh001/_index',
+			'POST',
+			expect.objectContaining({
+				ddoc: 'volunteer-type-date',
+				name: 'volunteer-type-date',
+				index: { fields: ['type', 'date'] }
+			})
+		);
+		expect(adminRawMock).toHaveBeenCalledTimes(5);
+	});
+
+	it('fails, naming the index, when CouchDB refuses it', async () => {
+		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
+		await expect(deployVolunteerMangoIndexes('shelter_sh001')).rejects.toThrow(
+			'volunteer-type-date'
 		);
 	});
 });

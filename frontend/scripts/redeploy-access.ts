@@ -57,7 +57,9 @@ import {
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	shelterDbName,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_WARMUP_SELECTORS
 } from '$lib/server/shelter-access-design';
 
 // ─── env loader ─────────────────────────────────────────────────────────────
@@ -392,6 +394,36 @@ async function deployKioskLookupMangoIndexes(
 	return { created, existing };
 }
 
+/**
+ * Builds each volunteer index with one `_find` right after it is created, so the first roster or
+ * applicant page on a big shelter does not wait for the build (same as the kiosk warm-up, CR-229).
+ */
+async function warmUpVolunteerMangoIndexes(db: string): Promise<void> {
+	for (const def of VOLUNTEER_MANGO_INDEXES) {
+		try {
+			const selector = VOLUNTEER_MANGO_WARMUP_SELECTORS[def.name];
+			if (!selector) {
+				console.warn(`    ⚠ no volunteer warm-up selector configured for ${def.name}`);
+				continue;
+			}
+			const res = await couchReq('POST', `/${db}/_find`, {
+				selector,
+				limit: 1,
+				use_index: [`_design/${def.ddoc}`, def.name]
+			});
+			if (res.status >= 400) {
+				const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+				console.warn(
+					`    ⚠ volunteer index warm-up failed for ${def.name} (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+				);
+			}
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			console.warn(`    ⚠ volunteer index warm-up failed for ${def.name}: ${message}`);
+		}
+	}
+}
+
 // ─── main ───────────────────────────────────────────────────────────────────
 
 function logPublicWriterEnsure(result: Awaited<ReturnType<typeof ensurePublicWriter>>): void {
@@ -516,6 +548,7 @@ async function main() {
 					PEOPLE_MANGO_INDEXES.length +
 					REQUISITION_TICKET_MANGO_INDEXES.length +
 					BULK_RETURN_ENTRY_MANGO_INDEXES.length +
+					VOLUNTEER_MANGO_INDEXES.length +
 					// Daily SOP role, the donor photo index, the four donation / ledger indexes of #821, and
 					// the distribution log day index.
 					7;
@@ -609,6 +642,11 @@ async function main() {
 			const peopleIndexResult = await deployMangoIndexes(db, PEOPLE_MANGO_INDEXES, false);
 			console.log(
 				`    ✓ people mango indexes (${peopleIndexResult.created} created, ${peopleIndexResult.existing} existing)`
+			);
+			const volunteerIndexResult = await deployMangoIndexes(db, VOLUNTEER_MANGO_INDEXES, false);
+			await warmUpVolunteerMangoIndexes(db);
+			console.log(
+				`    ✓ volunteer mango indexes (${volunteerIndexResult.created} created, ${volunteerIndexResult.existing} existing, warmed up)`
 			);
 			if (PUBLIC_WRITER_NAME) {
 				console.log(

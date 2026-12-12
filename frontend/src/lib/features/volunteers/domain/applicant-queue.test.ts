@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
 	groupApplicationsByApplicant,
 	isHeldForInactiveProfile,
+	pendingPersonPage,
 	partitionApplicantQueue
 } from './applicant-queue';
 import type { JobApplication } from './job-application.schema';
@@ -161,5 +162,53 @@ describe('isHeldForInactiveProfile', () => {
 		);
 		expect(isHeldForInactiveProfile({ status: 'pending_review' }, null)).toBe(false);
 		expect(isHeldForInactiveProfile({ status: 'confirmed' }, { status: 'inactive' })).toBe(false);
+	});
+});
+
+describe('pendingPersonPage (#1520)', () => {
+	const app = (id: string, volunteer: string, date = '2026-12-01') =>
+		({
+			_id: id,
+			volunteer_id: volunteer,
+			applicant: { phone_hash: 'h' },
+			selected_shift: { date }
+		}) as unknown as JobApplication;
+	const pending = [
+		app('a1', 'v:a'),
+		app('b1', 'v:b'),
+		app('a2', 'v:a', '2026-12-02'),
+		app('c1', 'v:c'),
+		app('d1', 'v:d', '2026-12-02')
+	];
+
+	it('pages by person, keeping every pending shift of a person on the same page', () => {
+		expect(pendingPersonPage(pending, 0, 2)).toEqual({
+			ids: ['a1', 'a2', 'b1'],
+			people: 4,
+			pageIndex: 0
+		});
+		expect(pendingPersonPage(pending, 1, 2)).toEqual({
+			ids: ['c1', 'd1'],
+			people: 4,
+			pageIndex: 1
+		});
+	});
+
+	it('counts and pages only the applications of the chosen shift', () => {
+		const onSecond = (a: JobApplication) => a.selected_shift.date === '2026-12-02';
+		expect(pendingPersonPage(pending, 0, 6, onSecond)).toEqual({
+			ids: ['a2', 'd1'],
+			people: 2,
+			pageIndex: 0
+		});
+	});
+
+	it('shows the last page when the asked-for page is past the end', () => {
+		expect(pendingPersonPage(pending, 5, 2)).toEqual({
+			ids: ['c1', 'd1'],
+			people: 4,
+			pageIndex: 1
+		});
+		expect(pendingPersonPage([], 3, 2)).toEqual({ ids: [], people: 0, pageIndex: 0 });
 	});
 });

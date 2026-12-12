@@ -46,7 +46,7 @@
 	import ShiftCardList from './shift-card-list.svelte';
 	import {
 		useCreateJob,
-		useShiftAssignments,
+		useJobAssignments,
 		useSkillOptions,
 		useUpdateJob
 	} from '../application/queries';
@@ -77,7 +77,11 @@
 	const queryClient = useQueryClient();
 	const createMutation = useCreateJob(queryClient);
 	const updateMutation = useUpdateJob(queryClient);
-	const assignmentsQuery = useShiftAssignments();
+	// Only this job's assignments (#1605): the held-seat check never needs other jobs.
+	const assignmentsQuery = useJobAssignments(
+		() => job?._id ?? '',
+		() => job !== null
+	);
 
 	/**
 	 * Master Data `volunteer_skills`, effective for this shelter (CR-100) —
@@ -422,8 +426,7 @@
 				<Badge variant="secondary">เลือกแล้ว {selectedSkillCount} ทักษะ</Badge>
 			</div>
 			<p class="text-xs text-muted-foreground">
-				คลิกเพื่อเลือกทักษะที่อ้างอิงจาก Master List
-				(ระบบจะใช้ในการแมตช์และคัดกรองจิตอาสาที่มีทักษะรับรอง):
+				คลิกเพื่อเลือกทักษะ (ระบบจะใช้ในการแมตช์และคัดกรองอาสาสมัครที่มีทักษะรับรอง):
 			</p>
 			<div class="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 md:grid-cols-2">
 				{#each skillsList as skill (skill.code)}

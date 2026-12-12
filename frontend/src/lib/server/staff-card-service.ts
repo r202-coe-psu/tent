@@ -237,7 +237,7 @@ async function readStaffTarget(name: string): Promise<CouchUserDoc> {
 	const doc = await readTarget(name);
 	if (isDeletedUserDoc(doc)) throw new ServiceError('NOT_FOUND', 'ไม่พบผู้ใช้'); // CR-171 FR-5
 	if (doc.volunteer_id || doc.personnel_type === 'volunteer') {
-		throw new ServiceError('CONFLICT', 'ผู้ใช้นี้ใช้บัตรจิตอาสา');
+		throw new ServiceError('CONFLICT', 'ผู้ใช้นี้ใช้บัตรอาสาสมัคร');
 	}
 	return doc;
 }

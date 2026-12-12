@@ -21,7 +21,8 @@ import {
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	shelterDbName,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from '$lib/server/shelter-access-design';
 import { buildRegistryDesignDoc, REGISTRY_DESIGN_ID } from '$lib/server/registry-design';
 import { shelterScopeRole } from '$lib/auth/roles';
@@ -482,7 +483,8 @@ async function deployMangoIndexes(db: string): Promise<void> {
 		DONATION_BOOKING_REF_MANGO_INDEX,
 		STOCK_LEDGER_LOT_NO_MANGO_INDEX,
 		DONATION_PHOTO_ORPHAN_MANGO_INDEX,
-		ROLE_GRANT_AUDIT_MANGO_INDEX
+		ROLE_GRANT_AUDIT_MANGO_INDEX,
+		...VOLUNTEER_MANGO_INDEXES
 	];
 	for (const def of defs) {
 		const { status, data } = await couchReq('POST', `/${db}/_index`, def);
@@ -494,7 +496,7 @@ async function deployMangoIndexes(db: string): Promise<void> {
 		}
 	}
 	console.log(
-		`  ✓ ${db}: referral, ledger, people, requisition, Daily SOP role and donor photo Mango indexes deployed`
+		`  ✓ ${db}: referral, ledger, people, requisition, Daily SOP role, donor photo and volunteer Mango indexes deployed`
 	);
 }
 

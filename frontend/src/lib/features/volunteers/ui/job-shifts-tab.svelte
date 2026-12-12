@@ -25,22 +25,26 @@
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import { ulid } from '$lib/db/ulid';
 	import { errorMessage } from '$lib/utils/errors';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import JobShiftCard from './job-shift-card.svelte';
 	import JobShiftEditDialog from './job-shift-edit-dialog.svelte';
 	import JobShiftRosterDialog from './job-shift-roster-dialog.svelte';
-	import { jobShiftQuotaSplits } from '../domain/capacity';
+	import { jobShiftQuotaSplits, orderShiftsForDisplay } from '../domain/capacity';
+	import { createMinuteClock } from './minute-clock.svelte';
 	import { shiftRoster, type ShiftRosterEntry } from '../domain/shift-roster';
 	import { totalShiftQuota, type Job, type JobShift } from '../domain/job.schema';
 	import { firstShiftCardError, shiftCardErrors } from '../domain/shift-draft';
 	import ShiftCardList from './shift-card-list.svelte';
 	import {
-		useShiftAssignments,
+		useJobAssignments,
+		useJobShiftAssignments,
 		useUnassignVolunteer,
 		useUpdateJob,
-		useVolunteers
+		useVolunteersByIds,
+		todayDateString
 	} from '../application/queries';
 
 	let { job }: { job: Job } = $props();
@@ -49,10 +53,6 @@
 	const updateMutation = useUpdateJob(queryClient);
 	const unassignMutation = useUnassignVolunteer(queryClient);
 	const saving = $derived(updateMutation.isPending);
-
-	const assignmentsQuery = useShiftAssignments();
-	const volunteersQuery = useVolunteers();
-	const volunteersById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 
 	/** New shifts being built as cards; written to the job only on "บันทึก". */
 	let draftShifts = $state<JobShift[]>([]);
@@ -75,17 +75,57 @@
 	 * so it has to be handed the chronological order, or a shift added later for
 	 * an earlier date would be shown as unfilled while a later one holds seats.
 	 */
-	const orderedShifts = $derived(
+	const chronologicalShifts = $derived(
 		[...job.shifts].sort((a, b) =>
 			`${a.date}T${a.start_time}`.localeCompare(`${b.date}T${b.start_time}`)
 		)
 	);
-	const splits = $derived(jobShiftQuotaSplits({ ...job, shifts: orderedShifts }));
+	const splitById = $derived.by(() => {
+		const splits = jobShiftQuotaSplits({ ...job, shifts: chronologicalShifts });
+		return new Map(chronologicalShifts.map((s, i) => [s.id, splits[i]]));
+	});
+	// Shown with today's and upcoming shifts first and the past ones at the back (#1520); the seat
+	// split above still runs in date order.
+	const { now } = createMinuteClock();
+	const orderedShifts = $derived(orderShiftsForDisplay(chronologicalShifts, todayDateString(now)));
+
+	// A job can carry up to 180 shifts; one page keeps the grid readable. 12 fills 2, 3 and 4 columns.
+	// The page is cut from the job's own `shifts[]` (it lives in the job document, so there is
+	// nothing for the DB to page); what the DB filters is the roster, below.
+	const SHIFT_PAGE_SIZE = 12;
+	let shiftPage = $state(1);
+	const shiftTotalPages = $derived(Math.max(1, Math.ceil(orderedShifts.length / SHIFT_PAGE_SIZE)));
+	const safeShiftPage = $derived(Math.max(1, Math.min(shiftPage, shiftTotalPages)));
+	const pageStart = $derived((safeShiftPage - 1) * SHIFT_PAGE_SIZE);
+	const pagedShifts = $derived(orderedShifts.slice(pageStart, pageStart + SHIFT_PAGE_SIZE));
+
+	// Assignments are read from CouchDB with a `_find` for the shifts on this page only (#1520),
+	// not by loading every assignment of the shelter and filtering in the browser.
+	const pageAssignmentsQuery = useJobShiftAssignments(
+		() => job._id,
+		() => pagedShifts.map((s) => s.id)
+	);
+	const pageAssignments = $derived(pageAssignmentsQuery.data ?? []);
+	// Only the people assigned to the shifts on this page (#1605).
+	const volunteersQuery = useVolunteersByIds(() => pageAssignments.map((a) => a.volunteer_id));
+	const volunteersById = $derived(new Map((volunteersQuery.data ?? []).map((v) => [v._id, v])));
 	const rows = $derived(
-		orderedShifts.map((shift, index) => ({
+		pagedShifts.map((shift) => ({
 			shift,
-			split: splits[index],
-			roster: shiftRoster(shift, job._id, assignmentsQuery.data ?? [], volunteersById)
+			split: splitById.get(shift.id)!,
+			roster: shiftRoster(
+				shift,
+				job._id,
+				// A closed profile drops off the roster, unless it still holds a seat: profiles closed
+				// before closing withdrew shifts (#1520) keep theirs until staff remove them here.
+				pageAssignments.filter(
+					(a) =>
+						volunteersById.get(a.volunteer_id)?.status !== 'inactive' ||
+						a.status === 'assigned' ||
+						a.status === 'standby'
+				),
+				volunteersById
+			)
 		}))
 	);
 
@@ -206,6 +246,12 @@
 	 * releasable rows to close the gap, deletion stays blocked rather than
 	 * guessing.
 	 */
+	// The job's other shifts may be off this page, so the overflow case reads the whole job — lazily,
+	// and only once a removal is being confirmed.
+	const jobAssignmentsQuery = useJobAssignments(
+		() => job._id,
+		() => removeShiftId !== null
+	);
 	const removeOverflow = $derived.by(() => {
 		if (!removeRow) return { needed: 0, candidates: [] as ShiftRosterEntry[] };
 		const newQuota = job.quota - removeRow.shift.quota;
@@ -214,7 +260,7 @@
 		if (needed <= 0) return { needed: 0, candidates: [] };
 
 		const alreadyCascaded = new Set(removeCascade.map((e) => e.assignmentId));
-		const candidates = (assignmentsQuery.data ?? [])
+		const candidates = (jobAssignmentsQuery.data ?? [])
 			.filter(
 				(a) =>
 					a.job_id === job._id &&
@@ -237,7 +283,8 @@
 					phone: volunteer?.phone ?? null,
 					station: a.station,
 					checkInAt: a.check_in_at ?? null,
-					checkOutAt: a.check_out_at ?? null
+					checkOutAt: a.check_out_at ?? null,
+					profileClosed: volunteer?.status === 'inactive'
 				};
 			});
 		return { needed, candidates };
@@ -356,6 +403,22 @@
 				/>
 			{/each}
 		</div>
+
+		{#if shiftTotalPages > 1}
+			<div class="flex flex-col items-center justify-between gap-3 pt-3 sm:flex-row">
+				<p class="text-xs text-muted-foreground">
+					แสดงกะที่ {(safeShiftPage - 1) * SHIFT_PAGE_SIZE + 1} - {Math.min(
+						safeShiftPage * SHIFT_PAGE_SIZE,
+						orderedShifts.length
+					)} จากทั้งหมด {orderedShifts.length} กะ
+				</p>
+				<PaginationControls
+					bind:page={shiftPage}
+					count={orderedShifts.length}
+					perPage={SHIFT_PAGE_SIZE}
+				/>
+			</div>
+		{/if}
 	</div>
 
 	<JobShiftRosterDialog

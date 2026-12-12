@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { AUTO_CHECK_OUT_ACTOR, AUTO_CHECK_OUT_REASON } from '../domain/stale-check-in';
 import { createInMemoryRepository } from '$lib/db/in-memory-repository';
 import type { AuthorContext } from '$lib/db/model';
 
@@ -547,5 +548,117 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		expect((await assignments.list({ date: '2026-08-27' })).length).toBe(1);
 		expect((await assignments.list({ status: 'assigned' })).length).toBe(1);
 		expect((await assignments.list({ status: 'completed' })).length).toBe(0);
+	});
+
+	it('list() with a filter asks CouchDB for the matching rows instead of every assignment (#1605)', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+		const allByType = vi.spyOn(memoryRepo, 'allByType');
+		const findPage = vi.spyOn(memoryRepo, 'findPage');
+
+		await assignments.list({ date: '2026-08-27' });
+		expect(allByType).not.toHaveBeenCalled();
+		expect(findPage.mock.calls[0][0].selector).toEqual({
+			type: 'shift_assignment',
+			date: '2026-08-27'
+		});
+
+		await assignments.list();
+		expect(allByType).toHaveBeenCalledOnce();
+	});
+
+	it('list() filters by duty window in CouchDB with the same bounds as before', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+
+		expect(
+			await assignments.list({
+				dutyWindowStart: '2026-08-27T08:00:00.000Z',
+				dutyWindowEnd: '2026-08-27T16:00:00.000Z'
+			})
+		).toHaveLength(1);
+		expect(await assignments.list({ dutyWindowStart: '2026-08-27T08:00:00.001Z' })).toEqual([]);
+		expect(await assignments.list({ dutyWindowEnd: '2026-08-27T15:59:59.999Z' })).toEqual([]);
+	});
+
+	it('list() reads a set of jobs or dates with $in, and an empty set reads nothing', async () => {
+		const { assignments, job, volunteer } = await setup();
+		await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
+		const findPage = vi.spyOn(memoryRepo, 'findPage');
+
+		expect(await assignments.list({ jobIds: [job._id, 'job:other'] })).toHaveLength(1);
+		expect(await assignments.list({ dates: ['2026-08-26', '2026-08-27'] })).toHaveLength(1);
+		expect(await assignments.list({ dates: ['2026-08-26'] })).toEqual([]);
+		expect(findPage.mock.calls[0][0].selector).toEqual({
+			type: 'shift_assignment',
+			job_id: { $in: [job._id, 'job:other'] }
+		});
+
+		expect(await assignments.list({ volunteerIds: [volunteer._id] })).toHaveLength(1);
+		expect(await assignments.list({ volunteerIds: ['volunteer:other'] })).toEqual([]);
+
+		findPage.mockClear();
+		expect(await assignments.list({ jobIds: [] })).toEqual([]);
+		expect(await assignments.list({ volunteerIds: [] })).toEqual([]);
+		expect(await assignments.list({ dates: [] })).toEqual([]);
+		expect(findPage).not.toHaveBeenCalled();
+	});
+
+	it('closeStaleCheckIns() checks out only check-ins left open a day past the shift end', async () => {
+		const { jobs, volunteers, assignments, job, volunteer } = await setup();
+		const otherJob = await jobs.create({ ...jobInput, title: 'งานกะล่าสุด' }, ctx);
+		const stale = await assignments.assign(assignmentInput(job._id, volunteer._id), ctx);
+		const recent = await assignments.assign(
+			{
+				...assignmentInput(otherJob._id, volunteer._id),
+				date: '2026-08-28',
+				duty_window: {
+					start_ts: '2026-08-28T08:00:00.000Z',
+					end_ts: '2026-08-28T16:00:00.000Z'
+				}
+			},
+			ctx
+		);
+		// Both checked in during their shifts.
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-08-27T09:00:00.000Z') });
+		try {
+			await assignments.checkIn(stale._id, 'staff-1');
+			vi.setSystemTime(Date.parse('2026-08-28T09:00:00.000Z'));
+			await assignments.checkIn(recent._id, 'staff-1');
+		} finally {
+			vi.useRealTimers();
+		}
+
+		// A day and a minute after the first shift ended; the second ended a minute ago.
+		const now = Date.parse('2026-08-28T16:01:00.000Z');
+		const closed = await assignments.closeStaleCheckIns(now);
+
+		expect(closed.map((a) => a._id)).toEqual([stale._id]);
+		const reloaded = await assignments.get(stale._id);
+		expect(reloaded?.status).toBe('completed');
+		expect(reloaded?.check_out_at).toBe('2026-08-27T16:00:00.000Z');
+		expect(reloaded?.check_out_method).toBe('manual_override');
+		expect(reloaded?.check_out_reason).toBe(AUTO_CHECK_OUT_REASON);
+		expect(reloaded?.check_out_by).toBe(AUTO_CHECK_OUT_ACTOR);
+		expect((await assignments.get(recent._id))?.status).toBe('checked_in');
+		// The other shift is still open, so the volunteer stays checked in.
+		expect((await volunteers.get(volunteer._id))?.checked_in).toBe(true);
+
+		expect(await assignments.closeStaleCheckIns(now)).toEqual([]);
+	});
+
+	it('closeStaleCheckIns() never writes a check-out before the check-in (#1520)', async () => {
+		const { assignments, job, volunteer } = await setup();
+		const late = await assignments.assign(assignmentInput(job._id, volunteer._id), ctx);
+		// Checked in after the shift ended (a row edited in the DB; the screen blocks this).
+		vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-08-27T18:00:00.000Z') });
+		try {
+			await assignments.checkIn(late._id, 'staff-1');
+		} finally {
+			vi.useRealTimers();
+		}
+
+		await assignments.closeStaleCheckIns(Date.parse('2026-08-29T00:00:00.000Z'));
+		expect((await assignments.get(late._id))?.check_out_at).toBe('2026-08-27T18:00:00.000Z');
 	});
 });

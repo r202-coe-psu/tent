@@ -24,6 +24,7 @@ import {
 	deployRequisitionTicketMangoIndexes,
 	deployShelterViews,
 	deployTransferLedgerMangoIndexes,
+	deployVolunteerMangoIndexes,
 	findMasterByCode,
 	findMasterByName,
 	findHighestShelterCodeNumber,
@@ -424,6 +425,9 @@ async function provisionShelterUnlocked(
 		steps.push({ step: 'donation-photo-mango', status: 200 });
 		await deployRoleGrantAuditMangoIndex(db);
 		steps.push({ step: 'role-grant-audit-mango', status: 200 });
+		await assertActive?.();
+		await deployVolunteerMangoIndexes(db);
+		steps.push({ step: 'volunteer-mango', status: 200 });
 	}
 
 	await assertActive?.();

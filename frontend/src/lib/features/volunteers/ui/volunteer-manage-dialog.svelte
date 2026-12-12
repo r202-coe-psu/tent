@@ -276,7 +276,7 @@
 								? 'bg-emerald-500'
 								: 'bg-muted-foreground/50'}"
 						></span>
-						{currentVolunteer.checked_in ? 'ปฏิบัติหน้าที่อยู่' : 'ไม่ได้ปฏิบัติหน้าที่'}
+						{currentVolunteer.checked_in ? 'กำลังปฏิบัติหน้าที่' : 'ไม่ได้ปฏิบัติหน้าที่'}
 					</Badge>
 				</div>
 				<p class="text-xs text-muted-foreground">สังกัดศูนย์: {shelterLine}</p>
@@ -502,7 +502,7 @@
 					<div class="flex items-center justify-between gap-2">
 						<p class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800">
 							<Lock class="h-3 w-3" />
-							ทักษะควบคุม (Controlled Skills • Read-Only)
+							ทักษะที่ต้องตรวจใบรับรอง (แก้ไขที่นี่ไม่ได้)
 						</p>
 						<Badge variant="outline" class="border-amber-300 text-[10px] text-amber-700">
 							ต้องรับรองผ่าน EOC

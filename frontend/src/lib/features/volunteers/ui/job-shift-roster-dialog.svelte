@@ -92,6 +92,14 @@
 									>
 										{SHIFT_ASSIGNMENT_STATUS_LABEL[entry.status]}
 									</span>
+									{#if entry.profileClosed}
+										<span
+											class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-2xs font-medium text-rose-700"
+											data-testid="roster-profile-closed"
+										>
+											ปิดใช้งานแล้ว · ยังจองที่นั่งอยู่
+										</span>
+									{/if}
 									{#if entry.dispatchStatus}
 										<span
 											class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"

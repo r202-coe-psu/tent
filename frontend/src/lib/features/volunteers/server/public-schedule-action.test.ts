@@ -14,6 +14,14 @@ vi.mock('$lib/db/hash', () => ({
 
 vi.mock('$lib/server/couch-public-writer', () => ({
 	findAsPublicWriter: state.find,
+	findAllAsPublicWriter: async (
+		db: string,
+		selector: Record<string, unknown>,
+		options?: Record<string, unknown>
+	) => {
+		const res = await state.find(db, selector, options);
+		return { status: res.status, docs: (res.data as { docs?: unknown[] } | null)?.docs ?? [] };
+	},
 	getAsPublicWriter: state.get,
 	putAsPublicWriter: state.put
 }));

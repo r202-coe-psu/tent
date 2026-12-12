@@ -12,14 +12,14 @@ const th = {
 		subheading: 'เลือกประเภทผู้ที่ต้องการพิมพ์',
 		groupLabel: 'ประเภทผู้ที่ต้องการพิมพ์ QR',
 		evacuee: { title: 'ผู้พักพิง', description: 'ผู้ที่ลงทะเบียนเข้าพักในศูนย์' },
-		volunteer: { title: 'จิตอาสา', description: 'พิมพ์บัตร QR จิตอาสาด้วยเบอร์โทร' },
+		volunteer: { title: 'อาสาสมัคร', description: 'พิมพ์บัตร QR อาสาสมัครด้วยเบอร์โทร' },
 		/** The same texts for a kiosk without a printer: the QR is shown on screen, nothing is printed. */
 		onScreen: {
 			pageTitle: 'แสดง QR — SmartShelter Kiosk',
 			heading: 'แสดง QR',
 			subheading: 'เลือกประเภทผู้ที่ต้องการแสดง QR',
 			groupLabel: 'ประเภทผู้ที่ต้องการแสดง QR',
-			volunteer: { title: 'จิตอาสา', description: 'แสดงบัตร QR จิตอาสาด้วยเบอร์โทร' }
+			volunteer: { title: 'อาสาสมัคร', description: 'แสดงบัตร QR อาสาสมัครด้วยเบอร์โทร' }
 		}
 	}
 };

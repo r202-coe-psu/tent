@@ -12,11 +12,17 @@
 	let {
 		status,
 		showLogin = true,
+		compact = false,
 		testId = 'volunteer-account-status'
 	}: {
 		status: VolunteerAccessStatus;
 		/** Print the login username under the badges. */
 		showLogin?: boolean;
+		/**
+		 * One badge and a plain line of roles, no username (#1520: the people tab's column was
+		 * crowded). The account dialog still shows everything.
+		 */
+		compact?: boolean;
 		/** One page may show several lists of these (people tab, shift roster): each keeps its own. */
 		testId?: string;
 	} = $props();
@@ -28,7 +34,47 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-1.5" data-testid={testId}>
-	{#if status.kind === 'none'}
+	{#if compact}
+		{#if status.kind === 'none'}
+			<Badge variant="outline" class="{wrap} text-muted-foreground">
+				<KeyRound class="h-3 w-3 shrink-0" />
+				ยังไม่มีบัญชีระบบ
+			</Badge>
+		{:else if status.kind === 'deactivated'}
+			<Badge variant="outline" class="{wrap} border-rose-200 bg-rose-50 text-rose-700">
+				<KeyRound class="h-3 w-3 shrink-0" />
+				บัญชีถูกปิดใช้งาน
+			</Badge>
+		{:else if status.kind === 'lapsed'}
+			<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
+				<KeyRound class="h-3 w-3 shrink-0" />
+				สิทธิ์สิ้นสุดแล้ว
+			</Badge>
+			{#if ended && status.lastEnded}
+				<!-- Red: the role here ended, so staff do not take this person for someone with access. -->
+				<p class="w-full text-[11px] text-red-700" data-testid="volunteer-account-ended">
+					{ended.role ? `${ended.role} · ` : ''}{ended.how} · {formatThaiShortDate(
+						status.lastEnded.at
+					)}
+				</p>
+			{/if}
+		{:else}
+			<Badge variant="outline" class="{wrap} border-emerald-300 bg-emerald-50 text-emerald-700">
+				<KeyRound class="h-3 w-3 shrink-0" />
+				มีบัญชี
+			</Badge>
+			{#if (status.roles ?? []).length > 0}
+				<p class="w-full text-[11px] text-muted-foreground">
+					{(status.roles ?? [])
+						.map(
+							(access) =>
+								`${access.label} ${access.expiresAt ? `ถึง ${formatThaiShortDate(access.expiresAt)}` : '(ถาวร)'}`
+						)
+						.join(' · ')}
+				</p>
+			{/if}
+		{/if}
+	{:else if status.kind === 'none'}
 		<Badge variant="outline" class="{wrap} text-muted-foreground">
 			<KeyRound class="h-3 w-3 shrink-0" />
 			ยังไม่มีบัญชีระบบ
@@ -39,7 +85,7 @@
 			บัญชีถูกปิดใช้งาน
 		</Badge>
 	{:else if status.kind === 'lapsed'}
-		<Badge variant="outline" class="{wrap} border-amber-300 bg-amber-50 text-amber-800">
+		<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
 			<KeyRound class="h-3 w-3 shrink-0" />
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
@@ -47,7 +93,7 @@
 			<!-- Two deliberate lines (role, then how · when) rather than wrapping mid-phrase. -->
 			<Badge
 				variant="outline"
-				class="{wrap} flex-col items-start gap-0 border-amber-200 bg-background text-amber-900"
+				class="{wrap} flex-col items-start gap-0 border-red-200 bg-background text-red-800"
 			>
 				{#if ended.role}
 					<span>{ended.role}</span>
@@ -75,6 +121,6 @@
 		{/each}
 	{/if}
 </div>
-{#if showLogin && status.kind !== 'none'}
+{#if showLogin && !compact && status.kind !== 'none'}
 	<p class="text-xs break-all text-muted-foreground">{status.loginName}</p>
 {/if}

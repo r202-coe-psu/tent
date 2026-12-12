@@ -75,7 +75,8 @@
 	const checkOut = useCheckOut(queryClient);
 	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance();
-	const volunteersQuery = useVolunteers();
+	// Active profiles only: a closed profile is neither matched by a scan nor offered by the search.
+	const volunteersQuery = useVolunteers({ status: 'active' });
 	const jobsQuery = useJobs();
 
 	const volunteers = $derived(volunteersQuery.data ?? []);
@@ -168,6 +169,13 @@
 
 			if (!viaTicket) {
 				reportNotFound(code);
+				return;
+			}
+			if (viaTicket.status === 'inactive') {
+				matchedVolunteer = null;
+				notFoundCode = code;
+				selectedAssignmentId = null;
+				toast.error(`บัญชีอาสาสมัคร ${fullName(viaTicket)} ถูกปิดใช้งานแล้ว เช็คอินไม่ได้`);
 				return;
 			}
 			selectVolunteer(viaTicket);

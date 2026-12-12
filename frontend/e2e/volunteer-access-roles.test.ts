@@ -447,12 +447,15 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 	}) => {
 		const page = await openAs(browser, manager);
 		await page.goto('/back-office/volunteers?tab=people');
-		await page.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...').fill(firstName);
+		await page
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
+			.fill(firstName);
 
-		// Access follows the identity check (#1044): until then the button opens that check.
+		// Access follows the identity check (#1044): until then the row offers only that check (#1520).
 		await expect(page.getByTestId('volunteer-account-status')).toContainText('ยังไม่มีบัญชีระบบ');
-		await page.getByRole('button', { name: 'ยืนยันตัวตนก่อนออกสิทธิ์' }).click();
-		await expect(page.getByRole('dialog')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
+		await page.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
+		await expect(page.getByRole('dialog')).toContainText('ตรวจสอบคุณสมบัติ & อนุมัติการเข้าฐาน');
 		await page.keyboard.press('Escape');
 		const unverified = await getDocument(SHELTER_DB, volunteerId);
 		await putDocument(SHELTER_DB, {
@@ -462,7 +465,9 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 			identity_verification: { status: 'verified', reviewed_by: manager.name }
 		});
 		await page.reload();
-		await page.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...').fill(firstName);
+		await page
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
+			.fill(firstName);
 
 		await grantDistributionStaff(page);
 		await expect(page.getByText(`สร้างบัญชี (${email}) และออกสิทธิ์แล้ว`)).toBeVisible();
@@ -479,7 +484,7 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
 		// The row says what the account may do here: a manager's role has no expiry.
 		await expect(page.getByTestId('volunteer-account-status')).toContainText(
-			/เจ้าหน้าที่แจกจ่าย\s*· ถาวร/
+			/เจ้าหน้าที่แจกจ่าย\s*\(ถาวร\)/
 		);
 		await page.context().close();
 
@@ -690,7 +695,7 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		const page = await openAs(browser, coordinator);
 		await page.goto('/back-office/volunteers?tab=people');
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EV${RUN_ID}`);
 		await page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' }).click();
 
@@ -778,25 +783,25 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		const page = await openAs(browser, coordinator);
 		await page.goto('/back-office/volunteers?tab=people');
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EV${RUN_ID}`);
 		const status = page.getByTestId('volunteer-account-status');
-		await expect(status).toContainText('มีบัญชีแล้ว');
+		await expect(status).toContainText('มีบัญชี');
 		await expect(status).toContainText('เจ้าหน้าที่ครัว');
-		await expect(status).toContainText('· ถึง');
+		await expect(status).toContainText(/เจ้าหน้าที่ครัว ถึง /);
 		await page.getByRole('button', { name: 'แก้ไขสิทธิ์ใช้งาน' }).click();
 		await expect(
 			page.getByRole('dialog').getByRole('radio', { name: 'เจ้าหน้าที่ครัว', exact: true })
 		).toBeChecked();
 		await page.keyboard.press('Escape');
 
-		// Not verified here: the button opens the identity check instead of the grant (#1044).
+		// Not verified here: the row offers the identity check, never the grant (#1044, #1520).
 		await page
-			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร, รหัส...')
+			.getByPlaceholder('ค้นหาชื่อ นามสกุล ชื่อเล่น เบอร์โทร หรือรหัส V-xxx')
 			.fill(`E2EU${RUN_ID}`);
 		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
-		await page.getByRole('button', { name: 'ยืนยันตัวตนก่อนออกสิทธิ์' }).click();
-		await expect(page.getByText('ต้องยืนยันตัวตนอาสาสมัครก่อนจึงจะออกสิทธิ์ได้')).toBeVisible();
+		await page.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
+		await expect(page.getByRole('dialog')).toContainText('ตรวจสอบคุณสมบัติ & อนุมัติการเข้าฐาน');
 		await page.context().close();
 	});
 

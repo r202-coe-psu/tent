@@ -33,6 +33,7 @@
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { applicantAttendance } from '../domain/applicant-attendance';
+	import { actorLabel } from '../domain/actor-label';
 	import { APPLICATION_STATUS_META, isHeldForInactiveProfile } from '../domain/applicant-queue';
 	import ShiftAttendanceAction from './shift-attendance-action.svelte';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
@@ -63,6 +64,7 @@
 		assignments,
 		today,
 		onreview,
+		seatsOf,
 		accessStatus = null,
 		shelterLine = '—'
 	}: {
@@ -80,6 +82,11 @@
 		 * itself, only the job's shift row).
 		 */
 		shiftLabelOf: (application: JobApplication) => string | null;
+		/**
+		 * Seats held and the quota of the application's shift (#1520), so a full shift shows as full
+		 * and cannot be approved; `null` when the shift is unknown. Omitted: no seat line.
+		 */
+		seatsOf?: (application: JobApplication) => { held: number; quota: number } | null;
 		/** Effective volunteer skill master data for the current shelter. */
 		skillOptions?: readonly SkillOption[];
 		/** `job.skills_required` — to warn when a certificate skill the job asks for is missing. */
@@ -104,6 +111,12 @@
 	const statusMeta = $derived(APPLICATION_STATUS_META[latest.status]);
 	const isPending = $derived(latest.status === 'pending_review');
 	const pending = $derived(applications.filter((item) => item.status === 'pending_review'));
+	/** A pending shift whose seats are all taken cannot be approved (#1520). */
+	function isFull(application: JobApplication): boolean {
+		const seats = seatsOf?.(application);
+		return !!seats && seats.quota > 0 && seats.held >= seats.quota;
+	}
+	const approvable = $derived(pending.filter((item) => !isFull(item)));
 	const several = $derived(applications.length > 1);
 	/** Filed at — the earliest of the card's applications, the one that set its queue place. */
 	const filedAt = $derived(
@@ -313,6 +326,21 @@
 							กะนี้ถูกลบออกจากงานแล้ว
 						</span>
 					{/if}
+					{#if shiftPending && seatsOf?.(application)}
+						{@const seats = seatsOf(application)!}
+						{#if isFull(application)}
+							<span
+								class="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-2xs font-bold text-rose-700 ring-1 ring-rose-200"
+								data-testid="applicant-shift-full"
+							>
+								กะเต็มแล้ว ({seats.held}/{seats.quota})
+							</span>
+						{:else}
+							<span class="text-2xs text-muted-foreground tabular-nums">
+								ว่าง {seats.quota - seats.held} ที่ ({seats.held}/{seats.quota})
+							</span>
+						{/if}
+					{/if}
 					<ShiftAttendanceAction
 						{attendance}
 						{volunteer}
@@ -325,6 +353,8 @@
 							variant="outline"
 							class="h-9 gap-1 border-emerald-200 bg-emerald-50/60 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800"
 							aria-label="อนุมัติกะ {shift.date} {shift.start_time}-{shift.end_time}"
+							disabled={isFull(application)}
+							title={isFull(application) ? 'กะเต็มแล้ว อนุมัติไม่ได้' : undefined}
 							onclick={() => onreview([application], 'confirmed')}
 						>
 							<Check class="h-3.5 w-3.5" />
@@ -349,7 +379,7 @@
 	{#if !isPending && !several && (latest.reviewed_by || latest.reviewed_at || latest.review_notes)}
 		<p class="text-2xs text-muted-foreground">
 			{#if latest.reviewed_by || latest.reviewed_at}
-				พิจารณาโดย {latest.reviewed_by ?? '—'}{latest.reviewed_at
+				พิจารณาโดย {actorLabel(latest.reviewed_by) ?? '—'}{latest.reviewed_at
 					? ` · ${formatThaiShortDate(latest.reviewed_at)}`
 					: ''}
 			{/if}
@@ -360,21 +390,30 @@
 	{/if}
 
 	{#if several && pending.length > 0}
+		<!-- Only the shifts that still have a seat; a full one is left for staff to reject or keep. -->
 		<Button
 			class="h-10 w-full gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-			onclick={() => onreview(pending, 'confirmed')}
+			disabled={approvable.length === 0}
+			onclick={() => onreview(approvable, 'confirmed')}
 		>
 			<CheckCheck class="h-4 w-4" />
-			อนุมัติทุกกะ ({pending.length} กะ)
+			{#if approvable.length === 0}
+				ทุกกะที่สมัครเต็มแล้ว
+			{:else if approvable.length < pending.length}
+				อนุมัติกะที่ยังว่าง ({approvable.length} จาก {pending.length} กะ)
+			{:else}
+				อนุมัติทุกกะ ({pending.length} กะ)
+			{/if}
 		</Button>
 	{:else if isPending}
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
 			<Button
 				class="h-10 w-full gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+				disabled={isFull(latest)}
 				onclick={() => onreview([latest], 'confirmed')}
 			>
 				<Check class="h-4 w-4" />
-				อนุมัติเข้าร่วมปฏิบัติงาน
+				{isFull(latest) ? 'กะเต็มแล้ว อนุมัติไม่ได้' : 'อนุมัติเข้าร่วมปฏิบัติงาน'}
 			</Button>
 			<Button
 				variant="outline"

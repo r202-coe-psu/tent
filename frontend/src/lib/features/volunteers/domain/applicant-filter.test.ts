@@ -3,6 +3,7 @@ import { buildApplicantBoard } from './applicant-board';
 import {
 	EMPTY_APPLICANT_FILTERS,
 	filterApplicantBoard,
+	filterJobApplicants,
 	hasActiveApplicantFilters,
 	type ApplicantFilters
 } from './applicant-filter';
@@ -338,5 +339,71 @@ describe('hasActiveApplicantFilters', () => {
 	it('is true when any filter is set', () => {
 		expect(hasActiveApplicantFilters({ ...EMPTY_APPLICANT_FILTERS, status: 'pending' })).toBe(true);
 		expect(hasActiveApplicantFilters({ ...EMPTY_APPLICANT_FILTERS, search: 'a' })).toBe(true);
+	});
+});
+
+describe('filterJobApplicants (#1520)', () => {
+	const NOW = new Date('2026-12-01T05:00:00.000Z');
+	const app = (id: string, status: string, volunteer: string, first: string, date = '2026-12-01') =>
+		({
+			_id: id,
+			job_id: 'job:1',
+			status,
+			volunteer_id: volunteer,
+			applicant: { first_name: first, last_name: 'x', phone: '0811111111', phone_hash: 'h' },
+			selected_shift: { date, shift_id: `s-${date}` }
+		}) as never;
+	const staff = (id: string, volunteer: string, status: string) =>
+		({
+			_id: id,
+			job_id: 'job:1',
+			volunteer_id: volunteer,
+			shift_id: 's-2026-12-01',
+			date: '2026-12-01',
+			status,
+			duty_window: { start_ts: '2026-12-01T01:00:00.000Z', end_ts: '2026-12-01T09:00:00.000Z' }
+		}) as never;
+	const rows = {
+		pending: Array.from({ length: 30 }, (_, i) =>
+			app(`p${i}`, 'pending_review', `v:${i}`, `คน${i}`)
+		),
+		reviewed: [app('r1', 'confirmed', 'v:r1', 'สมชาย'), app('r2', 'rejected', 'v:r2', 'สมหญิง')],
+		staff: [staff('s1', 'v:s1', 'checked_in'), staff('s2', 'v:s2', 'standby')],
+		assignments: [staff('s1', 'v:s1', 'checked_in'), staff('s2', 'v:s2', 'standby')]
+	};
+	const people = new Map([
+		['v:s2', { name: 'นิดา ใจดี', nickname: 'นิด', phone: null, code: 'V-099' }]
+	]);
+	const run = (filters: Partial<Parameters<typeof filterJobApplicants>[1]>) =>
+		filterJobApplicants(
+			rows,
+			{ status: 'all', shift: null, search: '', attendance: 'all', ...filters },
+			{
+				people,
+				today: '2026-12-01',
+				now: NOW
+			}
+		);
+
+	it('finds a name on any page of the pending list, not only the first', () => {
+		expect(run({ search: 'คน29' }).pending.map((a: { _id: string }) => a._id)).toEqual(['p29']);
+	});
+
+	it('finds a staff-assigned volunteer by nickname or code from the search fields', () => {
+		expect(run({ search: 'นิด' }).staff.map((a: { _id: string }) => a._id)).toEqual(['s2']);
+		expect(run({ search: 'V-099' }).staff.map((a: { _id: string }) => a._id)).toEqual(['s2']);
+	});
+
+	it('filters attendance over the whole job and hides pending then', () => {
+		const result = run({ attendance: 'working' });
+		expect(result.staff.map((a: { _id: string }) => a._id)).toEqual(['s1']);
+		expect(result.pending).toEqual([]);
+	});
+
+	it('keeps the status choice per list', () => {
+		const result = run({ status: 'declined' });
+		expect(result.reviewed.map((a: { _id: string }) => a._id)).toEqual(['r2']);
+		expect(result.staff).toEqual([]);
+		expect(result.pending).toEqual([]);
 	});
 });

@@ -258,6 +258,67 @@ export const KIOSK_LOOKUP_WARMUP_SELECTORS: Readonly<Record<string, Record<strin
 	'evacuee-type-emergency-phone-idx': { type: 'evacuee', 'emergency_contact.phone': '__warmup__' }
 };
 
+/**
+ * Mango indexes behind the volunteer roster, applicant tab and check-in/out reads (draft CR
+ * "volunteer mango indexes", #1534/#1605). `type` leads every index, so the job, status and
+ * volunteer indexes serve both `shift_assignment` and `job_application`. Each index sits in a
+ * ddoc of its own name so a rollback can delete it by name. A status-only read (the stale
+ * check-in close) uses `referral-type-status-idx`, which already indexes `(type, status)`.
+ */
+export const VOLUNTEER_MANGO_INDEXES = [
+	{
+		index: { fields: ['type', 'date'] },
+		ddoc: 'volunteer-type-date',
+		name: 'volunteer-type-date',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'date', 'status'] },
+		ddoc: 'volunteer-assignment-type-date-status',
+		name: 'volunteer-assignment-type-date-status',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'date', 'shift'] },
+		ddoc: 'volunteer-assignment-type-date-shift',
+		name: 'volunteer-assignment-type-date-shift',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'volunteer_id'] },
+		ddoc: 'volunteer-type-volunteer',
+		name: 'volunteer-type-volunteer',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'job_id'] },
+		ddoc: 'volunteer-type-job',
+		name: 'volunteer-type-job',
+		type: 'json' as const
+	}
+];
+
+/**
+ * Warm-up `_find` selector per volunteer index, keyed by index name. `redeploy-access.ts` runs one
+ * query per index after creating it so CouchDB builds the index before the first page load. Must
+ * cover every entry of `VOLUNTEER_MANGO_INDEXES` (see the unit test).
+ */
+export const VOLUNTEER_MANGO_WARMUP_SELECTORS: Readonly<Record<string, Record<string, string>>> = {
+	'volunteer-type-date': { type: 'shift_assignment', date: '__warmup__' },
+	'volunteer-assignment-type-date-status': {
+		type: 'shift_assignment',
+		date: '__warmup__',
+		status: '__warmup__'
+	},
+	'volunteer-assignment-type-date-shift': {
+		type: 'shift_assignment',
+		date: '__warmup__',
+		shift: '__warmup__'
+	},
+	'volunteer-type-volunteer': { type: 'shift_assignment', volunteer_id: '__warmup__' },
+	'volunteer-type-job': { type: 'shift_assignment', job_id: '__warmup__' }
+};
+
 /** Mango index definitions required by stock_transfer list/find (CR-059). */
 export const TRANSFER_MANGO_INDEXES = [
 	{

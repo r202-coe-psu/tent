@@ -48,9 +48,12 @@
 		open = $bindable(false),
 		assignments,
 		volunteersById,
-		initialVolunteerId = null
+		initialVolunteerId = null,
+		loading = false
 	}: {
 		open?: boolean;
+		/** The assignments are still being read (the roster loads them only when this opens). */
+		loading?: boolean;
 		assignments: readonly ShiftAssignment[];
 		volunteersById: ReadonlyMap<string, Volunteer>;
 		initialVolunteerId?: string | null;
@@ -111,7 +114,10 @@
 
 	const volunteerOptions = $derived.by(() => {
 		const ids = new Set(events.map((e) => e.volunteerId));
-		return Array.from(ids).map((id) => ({ value: id, label: volunteerName(id) }));
+		// A closed profile is not offered as a choice; its events stay in the full list.
+		return Array.from(ids)
+			.filter((id) => volunteersById.get(id)?.status !== 'inactive')
+			.map((id) => ({ value: id, label: volunteerName(id) }));
 	});
 
 	let volunteerFilter = $state('');
@@ -151,8 +157,8 @@
 				ประวัติการเช็คอินและการตรวจสอบ (Check-In Audit Trail)
 			</Dialog.Title>
 			<p class="mt-1 text-xs text-muted-foreground">
-				บันทึกย้อนหลังการลงเวลาเข้า-ออก แยกชัดเจนระหว่างจิตอาสาทำรายการเองและเจ้าหน้าที่ดำเนินการให้
-				(เช็คอินให้ / เช็คอินแทน)
+				บันทึกย้อนหลังการลงเวลาเข้า-ออก
+				แยกชัดเจนระหว่างอาสาสมัครทำรายการเองและเจ้าหน้าที่ดำเนินการให้ (เช็คอินให้ / เช็คอินแทน)
 			</p>
 		</div>
 
@@ -191,7 +197,7 @@
 					onclick={() => (sourceFilter = 'self')}
 				>
 					<Smartphone class="h-3.5 w-3.5" />
-					จิตอาสาทำเอง
+					อาสาสมัครทำเอง
 				</Button>
 				<Button
 					size="sm"
@@ -206,7 +212,9 @@
 		</div>
 
 		<div class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
-			{#if filteredEvents.length === 0}
+			{#if loading}
+				<p class="py-10 text-center text-sm text-muted-foreground">กำลังโหลดประวัติ…</p>
+			{:else if filteredEvents.length === 0}
 				<p class="py-10 text-center text-sm text-muted-foreground">
 					ไม่มีประวัติการเช็คอิน/เช็คเอาต์
 				</p>

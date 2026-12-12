@@ -5,6 +5,7 @@
 	 * it has no application card of its own. One row per assignment, never grouped by person.
 	 */
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import { actorLabel } from '../domain/actor-label';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import Clock from '@lucide/svelte/icons/clock';
 	import IdCard from '@lucide/svelte/icons/id-card';
@@ -101,6 +102,8 @@
 	</div>
 
 	<p class="text-2xs text-muted-foreground">
-		มอบหมายโดย {assignment.created_by} · {formatThaiShortDate(assignment.created_at)}
+		มอบหมายโดย {actorLabel(assignment.created_by) ?? '—'} · {formatThaiShortDate(
+			assignment.created_at
+		)}
 	</p>
 </li>

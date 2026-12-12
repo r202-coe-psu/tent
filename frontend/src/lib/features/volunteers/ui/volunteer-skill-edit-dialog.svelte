@@ -279,7 +279,7 @@
 							<div>
 								<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 									<ShieldAlert class="h-3.5 w-3.5 text-warning" />
-									ทักษะควบคุม (Controlled)
+									ทักษะที่ต้องตรวจใบรับรอง (Controlled)
 								</p>
 								<p class="mt-0.5 text-3xs text-muted-foreground">
 									วิชาชีพ/การแพทย์ ต้องมีใบประกอบวิชาชีพและรออนุมัติ

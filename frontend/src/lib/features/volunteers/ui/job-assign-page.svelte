@@ -61,6 +61,7 @@
 	} from '../domain/bulk-assign';
 	import type { JobShift } from '../domain/job.schema';
 	import {
+		assignmentDatesForShifts,
 		buildAssignRoster,
 		countAssignable,
 		filterAssignRoster,
@@ -74,7 +75,7 @@
 		useAssignVolunteers,
 		useJob,
 		useJobs,
-		useShiftAssignments,
+		useShiftAssignmentsWhere,
 		useSkillOptions,
 		useVolunteers
 	} from '../application/queries';
@@ -92,18 +93,27 @@
 	const assignMutation = useAssignVolunteers(queryClient);
 
 	/**
-	 * The lists are fetched unfiltered on purpose. `useVolunteers(filter)` & co.
-	 * capture their filter once at setup, so a filter derived from the selected
-	 * shift would freeze to whichever shift rendered first. Narrowing happens
-	 * below, against the live selection.
+	 * Every active volunteer is a candidate; a closed profile is never offered
+	 * (it can be reopened only from the people tab). Narrowing to the selected
+	 * shift happens below.
 	 */
 	const jobQuery = useJob(() => jobId);
 	const skillCatalog = useSkillOptions();
-	const volunteersQuery = useVolunteers();
-	const assignmentsQuery = useShiftAssignments();
+	const volunteersQuery = useVolunteers({ status: 'active' });
 	const jobsQuery = useJobs();
 
 	const job = $derived(jobQuery.data ?? null);
+
+	/**
+	 * Every assignment dated on one of this job's shift days (#1605): the job's own seats plus
+	 * any other job's shift that can overlap them — the same days, the end day of a shift crossing
+	 * midnight, and the day before (another job's overnight shift is filed under its start day).
+	 */
+	const assignmentDates = $derived(assignmentDatesForShifts(job?.shifts ?? []));
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ dates: assignmentDates }),
+		() => job !== null
+	);
 	const shelterQuery = useShelter(() => job?.shelter_code ?? '');
 	const shelterLabel = $derived(shelterQuery.data?.name ?? job?.shelter_code ?? '—');
 
@@ -620,7 +630,7 @@
 			</div>
 		</div>
 
-		<!-- 2 Columns Layout: Left = กะงาน, Right = จิตอาสา -->
+		<!-- 2 Columns Layout: Left = กะงาน, Right = อาสาสมัคร -->
 		<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
 			<!-- Col ซ้าย: เลือกเวลากะงาน (Multi-select โดยคลิกที่การ์ด กะเต็ม disabled) -->
 			<aside class="min-w-0 space-y-3 lg:sticky lg:top-4 lg:col-span-5 xl:col-span-4">
@@ -740,7 +750,7 @@
 				</div>
 			</aside>
 
-			<!-- Col ขวา: จิตอาสา -->
+			<!-- Col ขวา: อาสาสมัคร -->
 			<main class="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
 				<!-- Search + the three filter groups -->
 				<div class="space-y-3 rounded-2xl border border-border bg-card p-3.5">
@@ -751,7 +761,7 @@
 						<Input
 							bind:value={search}
 							class="!h-11 pl-9"
-							placeholder="ค้นหาชื่อ-นามสกุล, ชื่อเล่น, เบอร์โทรศัพท์, รหัสประจำตัวจิตอาสา..."
+							placeholder="ค้นหาชื่อ-นามสกุล, ชื่อเล่น, เบอร์โทรศัพท์, รหัสประจำตัวอาสาสมัคร..."
 							aria-label="ค้นหาอาสาสมัคร"
 						/>
 					</div>

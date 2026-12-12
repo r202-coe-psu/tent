@@ -38,7 +38,7 @@
 
 	<Card.Root class="rounded-2xl border-border bg-card p-4 shadow-xs">
 		<div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
-			<span>ทักษะควบคุม</span>
+			<span>ทักษะที่ต้องตรวจใบรับรอง</span>
 			<span class="rounded-full bg-warning/15 p-1 text-warning-foreground">
 				<ShieldAlert class="h-3.5 w-3.5" />
 			</span>

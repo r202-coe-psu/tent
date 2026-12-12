@@ -47,7 +47,11 @@ function assignment(overrides: Partial<ShiftAssignment> & { _id: string }): Shif
 }
 
 function volunteersById(
-	entries: [string, Pick<Volunteer, 'first_name' | 'last_name' | 'volunteer_code' | 'phone'>][]
+	entries: [
+		string,
+		Pick<Volunteer, 'first_name' | 'last_name' | 'volunteer_code' | 'phone'> &
+			Partial<Pick<Volunteer, 'status'>>
+	][]
 ) {
 	return new Map(entries);
 }
@@ -130,9 +134,31 @@ describe('shiftRoster', () => {
 				phone: '0812345678',
 				station: 'ครัวกลาง',
 				checkInAt: null,
-				checkOutAt: null
+				checkOutAt: null,
+				profileClosed: false
 			}
 		]);
+	});
+
+	it('marks a row whose volunteer profile is closed, so staff can still remove it (#1520)', () => {
+		const roster = shiftRoster(
+			SHIFT,
+			'job:A',
+			[assignment({ _id: 'a:1', volunteer_id: 'volunteer:1' })],
+			volunteersById([
+				[
+					'volunteer:1',
+					{
+						first_name: 'สมชาย',
+						last_name: 'ใจดี',
+						volunteer_code: 'V-001',
+						phone: '0812345678',
+						status: 'inactive'
+					}
+				]
+			])
+		);
+		expect(roster.map((e) => e.profileClosed)).toEqual([true]);
 	});
 
 	it('excludes assignments for a different job even with the same window', () => {
