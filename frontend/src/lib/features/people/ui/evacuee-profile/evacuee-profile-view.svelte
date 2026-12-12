@@ -248,7 +248,8 @@
 	);
 
 	// Folder tabs (#1646). The incidents tab is hidden entirely without the incidents capability.
-	const hasIncidentAccess = () => canAccessIncidents(authStore.user?.roles ?? []);
+	const hasIncidentAccess = () =>
+		canAccessIncidents(authStore.user?.roles ?? [], historyShelterCode);
 	const canSeeIncidents = $derived(hasIncidentAccess());
 	const tabVisibility = $derived({ canSeeIncidents });
 	const profileTabs = $derived(visibleProfileTabs(tabVisibility));

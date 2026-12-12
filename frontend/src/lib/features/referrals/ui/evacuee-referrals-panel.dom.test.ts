@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import './__fixtures__/happy-dom-form-method';
+import '$lib/testing/happy-dom-form-method';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import QueryHost from './__fixtures__/query-host.svelte';
+import QueryHost from '$lib/testing/query-host.svelte';
 import EvacueeReferralsPanel from './evacuee-referrals-panel.svelte';
 
 const mocks = vi.hoisted(() => ({

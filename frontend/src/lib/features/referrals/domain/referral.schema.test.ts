@@ -159,6 +159,19 @@ describe('referral input schemas — Thai validation messages (#1646)', () => {
 		expect(messages(result)).toEqual(['รหัสศูนย์ไม่ถูกต้อง']);
 	});
 
+	it('accepts widened shelter codes and rejects lowercase ones, like the shared shelter code', () => {
+		const parse = (code: string) =>
+			capacityInputSchema.safeParse({
+				...base,
+				reason: 'เต็ม',
+				referral_type: 'capacity',
+				to_shelter_code: code
+			});
+
+		expect(parse('SH1000').success).toBe(true);
+		expect(messages(parse('sh001'))).toEqual(['รหัสศูนย์ไม่ถูกต้อง']);
+	});
+
 	it('names the missing organisation per type, in Thai', () => {
 		const resource = resourceInputSchema.safeParse({
 			...base,

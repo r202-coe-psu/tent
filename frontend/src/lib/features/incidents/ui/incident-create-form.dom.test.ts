@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import './__fixtures__/happy-dom-form-method';
-import QueryHost from './__fixtures__/query-host.svelte';
+import '$lib/testing/happy-dom-form-method';
+import QueryHost from '$lib/testing/query-host.svelte';
 import IncidentCreateForm from './incident-create-form.svelte';
 
 vi.mock('$lib/features/people', () => ({

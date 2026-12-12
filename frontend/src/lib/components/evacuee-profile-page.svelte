@@ -9,7 +9,7 @@
 		EvacueeProfileView
 	} from '$lib/features/people';
 	import { EvacueeReferralsPanel } from '$lib/features/referrals';
-	import { shelterStore } from '$lib/stores/shelter.svelte';
+	import { getShelterCode } from '$lib/db/shelter';
 
 	let {
 		evacueeId,
@@ -30,7 +30,7 @@
 		<EvacueeReferralsPanel
 			evacueeId={evacuee._id}
 			evacueeName={fullName(evacuee)}
-			shelterCode={shelterStore.selectedShelterCode ?? null}
+			shelterCode={getShelterCode()}
 		/>
 	{/snippet}
 	{#snippet familyExtra({ evacuee })}

@@ -11,7 +11,7 @@
  */
 
 import { z } from 'zod';
-import { shelterCodeSchema } from '$lib/db/model';
+import { SHELTER_CODE_PATTERN, shelterCodeSchema } from '$lib/db/model';
 
 // ---------------------------------------------------------------------------
 // Sub-schemas
@@ -239,7 +239,7 @@ const destinationShelterCodeSchema = z
 	.string({ error: 'กรุณาเลือกศูนย์ปลายทาง' })
 	.superRefine((code, ctx) => {
 		if (!code) ctx.addIssue({ code: 'custom', message: 'กรุณาเลือกศูนย์ปลายทาง' });
-		else if (!/^SH\d{3,}$/.test(code))
+		else if (!SHELTER_CODE_PATTERN.test(code))
 			ctx.addIssue({ code: 'custom', message: 'รหัสศูนย์ไม่ถูกต้อง' });
 	});
 

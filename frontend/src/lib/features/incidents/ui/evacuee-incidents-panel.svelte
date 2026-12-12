@@ -21,7 +21,7 @@
 		formatCompactDateTime
 	} from './incident.ui-helpers';
 	import { DRAWER_BTN, DRAWER_BTN_SECONDARY } from './incident.drawer-styles';
-	import EvacueeDrawerShell from './evacuee-drawer-shell.svelte';
+	import EvacueeDrawerShell from '$lib/components/evacuee-drawer-shell.svelte';
 	import IncidentCreateForm from './incident-create-form.svelte';
 
 	const { evacueeId, evacueeName }: { evacueeId: string; evacueeName: string } = $props();

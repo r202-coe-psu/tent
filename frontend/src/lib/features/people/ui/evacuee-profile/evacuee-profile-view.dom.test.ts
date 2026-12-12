@@ -295,6 +295,40 @@ describe('EvacueeProfileView folder tabs', () => {
 		expect(tabLabels()).toContain('Incident log');
 	});
 
+	it('hides the incidents tab from a manager of another shelter than the one being viewed', async () => {
+		// Viewing in SH002 (mountView selects it) while only managing SH001.
+		await mountView([
+			'shelter:SH001',
+			'shelter:SH002',
+			'SH001:shelter_manager',
+			'SH002:registration_staff'
+		]);
+
+		expect(tabLabels()).not.toContain('Incident log');
+	});
+
+	it('hides the incidents tab from a security officer of another shelter', async () => {
+		await mountView([
+			'shelter:SH001',
+			'shelter:SH002',
+			'SH001:security_officer',
+			'SH002:registration_staff'
+		]);
+
+		expect(tabLabels()).not.toContain('Incident log');
+	});
+
+	it('shows the incidents tab to the manager of the viewed shelter among several', async () => {
+		await mountView([
+			'shelter:SH001',
+			'shelter:SH002',
+			'SH001:registration_staff',
+			'SH002:shelter_manager'
+		]);
+
+		expect(tabLabels()).toContain('Incident log');
+	});
+
 	it('shows an empty state on the food tab until a panel is injected', async () => {
 		await mountView(MANAGER_ROLES);
 

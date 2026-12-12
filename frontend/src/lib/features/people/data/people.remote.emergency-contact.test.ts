@@ -61,6 +61,15 @@ describe('PeopleRemoteRepository.listByEmergencyContactPhone', () => {
 		expect(found.map((e) => e._id)).toEqual([naming._id]);
 	});
 
+	it('matches a dashed local input against the stored 10-digit number', async () => {
+		const naming = await repo.createEvacuee(
+			evInput({ emergency_contact: { name: 'Aunt', phone: '0891112233', relation: 'ป้า' } }),
+			ctx
+		);
+		const found = await repo.listByEmergencyContactPhone('089-111-2233');
+		expect(found.map((e) => e._id)).toEqual([naming._id]);
+	});
+
 	it('also finds contacts saved before phones were normalised (dashes, spaces, +66)', async () => {
 		const legacyForms = ['089-111-2233', '089 111 2233', '+66891112233', '66891112233'];
 		const saved: string[] = [];

@@ -6,12 +6,12 @@
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { canManageReferralType, referralTypesForRoles } from '../domain/referral.authorization';
+	import { canManageReferralType } from '../domain/referral.authorization';
 	import type { ReferralInput, ReferralType } from '../domain/referral.schema';
 	import type { ReferralSubmitIntent } from '../data/referral.repository';
 	import { useCreateReferralBatch, useEvacueeReferrals } from '../application/queries';
 	import CapacityReferralForm from './capacity-referral-form.svelte';
-	import EvacueeDrawerShell from './evacuee-drawer-shell.svelte';
+	import EvacueeDrawerShell from '$lib/components/evacuee-drawer-shell.svelte';
 	import MedicalReferralForm from './medical-referral-form.svelte';
 	import RedactionBanner from './redaction-banner.svelte';
 	import ReferralConfirmDialog from './referral-confirm-dialog.svelte';
@@ -45,11 +45,12 @@
 	const batchMutation = useCreateReferralBatch(queryClient);
 
 	// Same role rule as the /back-office/referrals/new route (D8, D16); the BFF enforces it too.
+	// SA / manager get every type, medical staff only `medical-emergency`, anyone else none.
 	const roles = $derived(authStore.user?.roles ?? []);
 	const allowedTypes = $derived(
 		REFERRAL_TYPE_OPTIONS.filter((o) => canManageReferralType(roles, shelterCode, o.type))
 	);
-	const canCreate = $derived(referralTypesForRoles(roles, shelterCode)?.length !== 0);
+	const canCreate = $derived(allowedTypes.length > 0);
 
 	let drawerOpen = $state(false);
 	let selectedType = $state<ReferralType | null>(null);
