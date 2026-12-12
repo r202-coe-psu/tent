@@ -17,7 +17,8 @@
 	} from '$lib/auth/roles';
 	import UserForm from './user-form.svelte';
 	import { EntityHistory } from '$lib/features/audit-log';
-	import { useUsers, useUpdateUser } from '../application/queries';
+	import { useDeletionHistory, useUsers, useUpdateUser } from '../application/queries';
+	import DeletionHistoryList from './deletion-history-list.svelte';
 	import type { EditUserInput, ShelterAssignmentInput } from '../domain/schema';
 	import { safeReturnPath } from '../domain/user-edit-path';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -65,6 +66,17 @@
 	);
 	const immutable = $derived(Boolean(selectedUser?.roles.includes(COUCH_ADMIN)));
 	const forbidden = $derived(Boolean(selectedUser && !isSA && !isStaffOnly(selectedUser.roles)));
+	// #1681 FR-23 — SA, or the manager of a shelter the account holds a role in (the list above is
+	// already scoped to it); the BFF checks the same.
+	const showsHistory = $derived(
+		Boolean(selectedUser && !outOfScope && !immutable && (isSA || effectiveLock))
+	);
+	const historyQuery = useDeletionHistory(
+		() => name,
+		() => requestShelter,
+		() => showsHistory
+	);
+	const deletionHistory = $derived(showsHistory ? (historyQuery.data ?? []) : []);
 
 	function rolesFromInput(input: {
 		is_system_admin?: boolean;
@@ -219,6 +231,12 @@
 			/>
 		{/if}
 	</div>
+	{#if deletionHistory.length > 0}
+		<section class="mt-6 rounded-2xl border bg-white p-4 shadow-xs sm:p-6">
+			<h2 class="mb-3 text-base font-bold text-slate-900">ประวัติการปิดบัญชี</h2>
+			<DeletionHistoryList history={deletionHistory} />
+		</section>
+	{/if}
 	{#if selectedUser && !outOfScope && (isSA || effectiveLock)}
 		<div class="mt-6">
 			<EntityHistory

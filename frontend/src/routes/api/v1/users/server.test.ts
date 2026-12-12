@@ -35,6 +35,11 @@ vi.mock('$lib/server/user-service', () => ({
 	createOrMergeUser: mockCreateOrMergeUser,
 	deleteUser: mockDeleteUser,
 	listUsers: vi.fn(),
+	normalizeDeleteReason: (value: unknown) => {
+		const reason = typeof value === 'string' ? value.trim() : '';
+		if (reason.length < 5) throw Object.assign(new Error('reason'), { code: 'VALIDATION' });
+		return reason;
+	},
 	updateUser: mockUpdateUser
 }));
 vi.mock('$lib/server/audit-log', () => ({
@@ -145,10 +150,13 @@ describe('PUT /api/v1/users — CR-221 A1-7', () => {
 	});
 });
 
-function del(name: string) {
+const REASON = 'ลาออกจากศูนย์';
+
+function del(name: string, body: Record<string, unknown> | null = { reason: REASON }) {
 	const request = new Request(`http://localhost/api/v1/users?name=${name}`, {
 		method: 'DELETE',
-		headers: { cookie: 'AuthSession=x' }
+		headers: { 'Content-Type': 'application/json', cookie: 'AuthSession=x' },
+		body: body ? JSON.stringify(body) : undefined
 	});
 	return DELETE({
 		request,
@@ -262,8 +270,20 @@ describe('DELETE /api/v1/users — CR-259 audit reflects what the write did', ()
 			event: 'user.deleted',
 			action: 'delete',
 			entityType: 'user',
-			entityId: 'staff01'
+			entityId: 'staff01',
+			reason: REASON
 		});
+		expect(mockDeleteUser).toHaveBeenCalledWith('staff01', expect.anything(), REASON);
+	});
+
+	it.each([
+		['no body', null],
+		['no reason', {}],
+		['a reason under 5 characters', { reason: '  ab ' }]
+	] as const)('refuses a delete with %s and writes nothing (#1681 FR-17)', async (_, body) => {
+		await expect(del('staff01', body)).rejects.toMatchObject({ code: 'VALIDATION' });
+		expect(mockDeleteUser).not.toHaveBeenCalled();
+		expect(mockRecordAuditedWrites).not.toHaveBeenCalled();
 	});
 
 	it('records user.roles_changed when the account survives with other shelters', async () => {
@@ -278,7 +298,7 @@ describe('DELETE /api/v1/users — CR-259 audit reflects what the write did', ()
 		expect(res.status).toBe(200);
 		expect(mockRecordAuditedWrites).toHaveBeenCalledTimes(1);
 		const write = mockRecordAuditedWrites.mock.calls[0][0] as Record<string, unknown>;
-		expect(write).toMatchObject({ event: 'user.roles_changed', action: 'update' });
+		expect(write).toMatchObject({ event: 'user.roles_changed', action: 'update', reason: REASON });
 		expect(write.before).toMatchObject({ roles: ['shelter:SH001', 'shelter:SH002'] });
 		expect(write.after).toMatchObject({ roles: ['shelter:SH002'] });
 		expect(mockRecordAuditedWrites.mock.calls[0][1]).toEqual(['SH001']);
@@ -323,7 +343,7 @@ describe('/api/v1/users names the shelter it works in (#477)', () => {
 		['GET', GET, '?shelter_code=SH002', undefined],
 		['POST', POST, '?shelter_code=SH002', { name: 'staff01', display_name: 'S', password: 'x' }],
 		['PUT', PUT, '?shelter_code=SH002', { name: 'staff01' }],
-		['DELETE', DELETE, '?name=staff01&shelter_code=SH002', undefined]
+		['DELETE', DELETE, '?name=staff01&shelter_code=SH002', { reason: 'ลาออกจากศูนย์' }]
 	] as const)(
 		'%s hands ?shelter_code= to the authorization',
 		async (method, handler, query, body) => {

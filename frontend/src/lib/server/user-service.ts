@@ -16,13 +16,16 @@ import {
 	hasShelterScope,
 	isAppSystemAdmin,
 	isLastAppSystemAdmin,
+	isStaffOnly,
 	isSystemAdmin,
 	mergeEdgeShelters,
 	managerShelterCodes,
 	mergeShelterAssignment,
+	parseCompoundCapability,
 	rolesFromAssignments,
 	shelterCodeFromRoles,
-	shelterCodesFromRoles
+	shelterCodesFromRoles,
+	shelterScopeRole
 } from '$lib/auth/roles';
 import { normalizeThaiPhone, THAI_MOBILE_PHONE_MESSAGE } from '$lib/db/model';
 import {
@@ -43,7 +46,11 @@ import {
 import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
-import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
+import {
+	CURRENT_CONSENT_VERSION,
+	deleteReasonError,
+	type UserConsentStatus
+} from '$lib/features/users';
 import { createAuditEntry } from '$lib/features/shared';
 
 /**
@@ -172,8 +179,47 @@ export interface CouchUserDoc {
 	deleted_at?: string | null;
 	/** CR-171 — `_users` name of whoever soft-deleted the account. */
 	deleted_by?: string | null;
+	/** #1681 FR-19 — why the account was closed; null for accounts closed before it was asked. */
+	deleted_reason?: string | null;
+	/** #1681 FR-21 — every earlier close and restore (append-only, guard v4). */
+	deletion_history?: DeletionRecord[];
 	/** PDPA & Non-disclosure agreement consent status (issue #1246). */
 	consent?: UserConsentStatus | null;
+}
+
+/** One closed-then-restored round of an account (#1681 FR-21). */
+export type DeletionRecord = {
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_reason: string | null;
+	restored_at: string;
+	restored_by: string;
+};
+
+/** A {@link DeletionRecord} with the display names of who closed and who restored it. */
+export type DeletionRecordView = DeletionRecord & {
+	deleted_by_display_name: string | null;
+	restored_by_display_name: string | null;
+};
+
+/** A soft-deleted account as the restore banner shows it (#1681 FR-8): no other PII. */
+export type DeletedUserInfo = {
+	name: string;
+	display_name: string | null;
+	personnel_type: 'staff' | 'volunteer';
+	volunteer_id: string | null;
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_by_display_name: string | null;
+	deleted_reason: string | null;
+	deletion_history: DeletionRecordView[];
+};
+
+/** The trimmed delete reason, or VALIDATION when missing or out of bounds (#1681 FR-17). */
+export function normalizeDeleteReason(value: unknown): string {
+	const error = deleteReasonError(value);
+	if (error) throw new ServiceError('VALIDATION', error);
+	return (value as string).trim();
 }
 
 /** CR-171 FR-5 — a soft-deleted account is not a user for any management / login path. */
@@ -312,7 +358,11 @@ async function assertNotLastAppSa(targetRoles: readonly string[]): Promise<void>
 /** CR-171 FR-6 — CONFLICT for a username reserved by a soft-deleted account. */
 class DeletedNameConflictError extends ServiceError {
 	constructor() {
-		super('CONFLICT', 'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว กรุณาใช้ชื่ออื่น');
+		// #1681 FR-10 — the name stays reserved; the way back is restoring the account.
+		super(
+			'CONFLICT',
+			'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว ให้ผู้ดูแลระบบหรือผู้จัดการศูนย์กู้คืนบัญชี หรือใช้ชื่ออื่น'
+		);
 		this.name = 'DeletedNameConflictError';
 	}
 }
@@ -1039,9 +1089,17 @@ function managerMayMutateTarget(caller: Caller, targetRoles: readonly string[]):
 	return code;
 }
 
-/** Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain. */
-export async function deleteUser(name: string, caller: Caller): Promise<UserDeleteResult> {
+/**
+ * Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain.
+ * `reason` is required (#1681 FR-17) and kept on the soft-deleted doc (FR-19).
+ */
+export async function deleteUser(
+	name: string,
+	caller: Caller,
+	reason: string
+): Promise<UserDeleteResult> {
 	assertUsersWritable();
+	const deletedReason = normalizeDeleteReason(reason);
 	const doc = await readUserDoc(name, 'read user');
 
 	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
@@ -1083,6 +1141,7 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 		password: randomBytes(32).toString('hex'),
 		deleted_at: new Date().toISOString(),
 		deleted_by: caller.name,
+		deleted_reason: deletedReason,
 		edge_shelters: nextEdgeShelters(doc, [])
 	} as CouchUserDoc & { password?: string; password_sha?: string };
 	delete softDeleted.password_sha;
@@ -1091,6 +1150,209 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', softDeleted);
 	if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
 	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
+}
+
+/**
+ * The shelter a manager restores in (#1681 FR-1): the one they work in, when the deleted account
+ * once held a role there (`edge_shelters`). `null` = out of scope. A system admin needs none.
+ */
+function managerRestoreShelter(caller: Caller, doc: CouchUserDoc): string | null {
+	const code = activeManagerShelter(caller);
+	if (!code || !managerShelterCodes(caller.roles).includes(code)) return null;
+	return (doc.edge_shelters ?? []).includes(code) ? code : null;
+}
+
+/** May `caller` see the close / restore history of the live account `doc` (#1681 FR-24)? */
+function mayReadDeletionHistory(caller: Caller, doc: CouchUserDoc): boolean {
+	if (caller.isSA) return true;
+	const code = activeManagerShelter(caller);
+	return Boolean(
+		code &&
+		managerShelterCodes(caller.roles).includes(code) &&
+		hasShelterScope(doc.roles ?? [], code)
+	);
+}
+
+/** History newest first, with who closed and who restored each round by display name. */
+async function deletionHistoryView(
+	history: readonly DeletionRecord[] | undefined
+): Promise<DeletionRecordView[]> {
+	const records = [...(history ?? [])];
+	if (records.length === 0) return [];
+	const names = await getDisplayNames(
+		records.flatMap((r) => [r.deleted_by ?? '', r.restored_by]).filter(Boolean)
+	);
+	// Append-only, so the stored order is oldest first.
+	return records.reverse().map((r) => ({
+		...r,
+		deleted_by_display_name: (r.deleted_by && names.get(r.deleted_by)) || null,
+		restored_by_display_name: names.get(r.restored_by) ?? null
+	}));
+}
+
+/**
+ * The soft-deleted account `name`, as a restore banner shows it (#1681 FR-8). `null` when there is
+ * no such doc, it is live, or the caller may not restore it: a manager out of scope is not told
+ * that a deleted account exists.
+ */
+export async function readDeletedUser(
+	name: string,
+	caller: Caller
+): Promise<DeletedUserInfo | null> {
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	if (got.status === 404) return null;
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (!isDeletedUserDoc(doc) || isReplUserDoc(doc)) return null;
+	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) return null;
+	if (!caller.isSA && !managerRestoreShelter(caller, doc)) return null;
+	const names = doc.deleted_by ? await getDisplayNames([doc.deleted_by]) : new Map();
+	return {
+		name: doc.name,
+		display_name: doc.display_name ?? null,
+		personnel_type: doc.personnel_type ?? 'staff',
+		volunteer_id: doc.volunteer_id ?? null,
+		deleted_at: doc.deleted_at as string,
+		deleted_by: doc.deleted_by ?? null,
+		deleted_by_display_name: (doc.deleted_by && names.get(doc.deleted_by)) || null,
+		deleted_reason: doc.deleted_reason ?? null,
+		deletion_history: await deletionHistoryView(doc.deletion_history)
+	};
+}
+
+/**
+ * The close / restore history of the live account `name` (#1681 FR-23, FR-24): a system admin, or
+ * the manager of a shelter the account holds a role in. Anyone else → FORBIDDEN.
+ */
+export async function readDeletionHistory(
+	name: string,
+	caller: Caller
+): Promise<DeletionRecordView[]> {
+	const doc = await readUserDoc(name, 'read user');
+	if (
+		isProtectedBootstrapAdmin(doc, bootstrapAdminName()) ||
+		!mayReadDeletionHistory(caller, doc)
+	) {
+		throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์ดูประวัติการปิดบัญชีนี้');
+	}
+	return deletionHistoryView(doc.deletion_history);
+}
+
+export type UserRestoreResult = UserWriteResult & { record: DeletionRecord };
+
+/**
+ * Restore a soft-deleted account under its own name (#1681, amends CR-171 FR-6): one PUT that
+ * moves the close into `deletion_history`, gives `roles`, sets a new password that must be changed
+ * on first login and clears MFA. A system admin restores any account; a manager only one that was
+ * in their shelter, with roles of that shelter only (FR-1, FR-3).
+ */
+export async function restoreUser(
+	name: string,
+	input: { roles: readonly string[]; password: string },
+	caller: Caller,
+	options: VolunteerRoleOptions
+): Promise<UserRestoreResult> {
+	assertUsersWritable();
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	if (got.status === 404) throw new ServiceError('NOT_FOUND', `User "${name}" not found`);
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (isReplUserDoc(doc) || isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		throw new ServiceError('FORBIDDEN', 'Cannot restore this account');
+	}
+	if (!isDeletedUserDoc(doc)) throw new ServiceError('CONFLICT', 'บัญชีนี้ยังใช้งานอยู่');
+
+	const roles = [...input.roles];
+	if (roles.length === 0) {
+		throw new ServiceError('VALIDATION', 'กรุณาเลือกสิทธิ์อย่างน้อยหนึ่งศูนย์ก่อนกู้คืนบัญชี');
+	}
+	if (!caller.isSA) {
+		const code = managerRestoreShelter(caller, doc);
+		if (!code) throw new ServiceError('FORBIDDEN', 'กู้คืนได้เฉพาะบัญชีที่เคยอยู่ศูนย์ของคุณ');
+		const ownShelterOnly = roles.every(
+			(r) => r === shelterScopeRole(code) || parseCompoundCapability(r)?.code === code
+		);
+		if (!ownShelterOnly || !roles.includes(shelterScopeRole(code)) || !isStaffOnly(roles)) {
+			throw new ServiceError('FORBIDDEN', `ให้สิทธิ์ได้เฉพาะบทบาทเจ้าหน้าที่ของศูนย์ ${code}`);
+		}
+	}
+
+	const personnelType = doc.personnel_type ?? 'staff';
+	const issued = personnelType === 'volunteer' ? addedShelterRoles([], roles) : [];
+	if (personnelType === 'volunteer') {
+		for (const code of shelterCodesFromRoles(roles)) {
+			if (capabilitiesForShelter(roles, code).length === 0) {
+				throw new ServiceError(
+					'VALIDATION',
+					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+				);
+			}
+		}
+		if (issued.length > 0) {
+			if (!doc.volunteer_id) {
+				throw new ServiceError('VALIDATION', 'อาสาสมัครต้องยืนยันตัวตนก่อนจึงจะออกสิทธิ์ได้');
+			}
+			await options.verifyVolunteerRoles(
+				[...new Set(issued.map((r) => r.shelter_code))],
+				doc.volunteer_id
+			);
+		}
+	}
+	const password = validateProvisionedPassword(input.password, {
+		phone: doc.phone,
+		personnelType,
+		mustChangePassword: true
+	});
+	// While the account was deleted its phone and profile were free to take (CR-171 FR-7).
+	const phone = normalizePhone(doc.phone);
+	if (phone && PHONE_LOGIN_RE.test(phone)) await assertPhoneAvailable(phone, name);
+	await assertVolunteerProfileUnlinked(name, doc.volunteer_id);
+
+	const record: DeletionRecord = {
+		deleted_at: doc.deleted_at as string,
+		deleted_by: doc.deleted_by ?? null,
+		deleted_reason: doc.deleted_reason ?? null,
+		restored_at: new Date().toISOString(),
+		restored_by: caller.name
+	};
+	const restored = {
+		...doc,
+		roles,
+		shelter_id: shelterCodeFromRoles(roles),
+		edge_shelters: nextEdgeShelters(doc, roles),
+		active: true,
+		password,
+		must_change_password: true,
+		security_question: null,
+		// OD-3 — the Google / ThaID subject may have been linked to another account meanwhile.
+		mfa: null,
+		// Old grants would expire (and revoke) the roles given now.
+		...(doc.role_grants !== undefined ? { role_grants: [] } : {}),
+		...(doc.volunteer_id || personnelType === 'volunteer'
+			? {}
+			: { staff_token_hash: await mintStaffTokenHash() }),
+		deleted_at: null,
+		deleted_by: null,
+		deleted_reason: null,
+		deletion_history: [...(doc.deletion_history ?? []), record]
+	} as CouchUserDoc & { password?: string; password_sha?: string; derived_key?: string };
+	delete restored.password_sha;
+	delete restored.derived_key;
+	delete restored.salt;
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', restored);
+	assertGrantWritten('restore user', res);
+	if (issued.length > 0) {
+		try {
+			await auditPermanentRoles(name, issued, caller.name);
+		} catch (auditErr) {
+			// Fail-closed (FR-7): never leave a restored account whose roles were not audited.
+			const latest = await readUserDoc(name, 'rollback unaudited restore');
+			await adminRaw(`/_users/${userDocId(name)}`, 'PUT', { ...doc, _rev: latest._rev });
+			throw auditErr;
+		}
+	}
+	return { before: doc, after: restored as CouchUserDoc, record };
 }
 
 /** How a save checks roles it newly gives a volunteer account (CR-221 A1-7). Required: no default. */

@@ -1102,7 +1102,7 @@ describe('user-service', () => {
 				'shelter:SH002',
 				'SH002:triage_staff'
 			]);
-			await deleteUser('0830000005', inSh002);
+			await deleteUser('0830000005', inSh002, 'ออกจากโครงการ');
 			const roles = fakeUsersDb[key('0830000005')].roles;
 			expect(roles).toContain('shelter:SH001');
 			expect(roles).not.toContain('shelter:SH002');
@@ -1150,7 +1150,7 @@ describe('user-service', () => {
 			await expect(
 				updateUser('0830000008', { password: 'Taken-Over-123!' }, inSh002, noCheck)
 			).rejects.toMatchObject({ code: 'FORBIDDEN' });
-			await expect(deleteUser('0830000008', inSh002)).rejects.toMatchObject({
+			await expect(deleteUser('0830000008', inSh002, 'ออกจากโครงการ')).rejects.toMatchObject({
 				code: 'FORBIDDEN'
 			});
 			expect(fakeUsersDb[key('0830000008')].password).toBe(before);
@@ -1268,7 +1268,7 @@ describe('user-service', () => {
 					'SH002:registration_staff'
 				]
 			});
-			await deleteUser('e2', manager('SH001'));
+			await deleteUser('e2', manager('SH001'), 'ออกจากโครงการ');
 			const saved = fakeUsersDb[idOf('e2')];
 			expect(saved.roles).toContain('shelter:SH002');
 			expect(saved.roles).not.toContain('shelter:SH001');
@@ -1299,7 +1299,7 @@ describe('user-service', () => {
 					'SH002:registration_staff'
 				]
 			};
-			await deleteUser('legacy2', manager('SH001'));
+			await deleteUser('legacy2', manager('SH001'), 'ออกจากโครงการ');
 			expect(fakeUsersDb[idOf('legacy2')].edge_shelters).toEqual(['SH001', 'SH002']);
 		});
 
@@ -1312,7 +1312,7 @@ describe('user-service', () => {
 			});
 			const spy = vi.mocked(couchAdmin.adminRaw);
 			spy.mockClear();
-			await deleteUser('e3', sa);
+			await deleteUser('e3', sa, 'ออกจากโครงการ');
 
 			expect(spy.mock.calls.some(([, method]) => method === 'DELETE')).toBe(false);
 			const saved = fakeUsersDb[idOf('e3')];
@@ -1329,7 +1329,7 @@ describe('user-service', () => {
 
 		it('manager removing the last shelter soft-deletes', async () => {
 			await createUser({ ...base, name: 'e4', roles: ['shelter:SH001', 'registration_staff'] });
-			await deleteUser('e4', manager('SH001'));
+			await deleteUser('e4', manager('SH001'), 'ออกจากโครงการ');
 			const saved = fakeUsersDb[idOf('e4')];
 			expect(saved.roles).toEqual([]);
 			expect(saved.deleted_by).toBe('mgr-SH001');
@@ -1343,7 +1343,7 @@ describe('user-service', () => {
 				phone: '0822222222',
 				roles: ['shelter:SH001', 'registration_staff']
 			});
-			await deleteUser('e5', sa);
+			await deleteUser('e5', sa, 'ออกจากโครงการ');
 
 			expect((await listUsers(sa)).map((u) => u.name)).not.toContain('e5');
 			expect(await findUserNameByPhone('0822222222')).toBeNull();
@@ -1353,7 +1353,9 @@ describe('user-service', () => {
 			await expect(updateUser('e5', { display_name: 'x' }, sa, noCheck)).rejects.toMatchObject({
 				code: 'VALIDATION'
 			});
-			await expect(deleteUser('e5', sa)).rejects.toMatchObject({ code: 'VALIDATION' });
+			await expect(deleteUser('e5', sa, 'ออกจากโครงการ')).rejects.toMatchObject({
+				code: 'VALIDATION'
+			});
 			// phone is free again for another account
 			await expect(
 				createUser({ ...base, name: 'other', phone: '0822222222', roles: ['shelter:SH001'] })
@@ -1368,14 +1370,17 @@ describe('user-service', () => {
 				...fakeUsersDb[idOf('sa-b')],
 				deleted_at: '2026-11-01T00:00:00.000Z'
 			};
-			await expect(deleteUser('sa-a', sa)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+			await expect(deleteUser('sa-a', sa, 'ออกจากโครงการ')).rejects.toMatchObject({
+				code: 'FORBIDDEN'
+			});
 		});
 
-		const DELETED_MSG = 'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว กรุณาใช้ชื่ออื่น';
+		const DELETED_MSG =
+			'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว ให้ผู้ดูแลระบบหรือผู้จัดการศูนย์กู้คืนบัญชี หรือใช้ชื่ออื่น';
 
 		it('createUser on a soft-deleted name conflicts and leaves the doc untouched', async () => {
 			await createUser({ ...base, name: 'e6', roles: ['shelter:SH001', 'registration_staff'] });
-			await deleteUser('e6', sa);
+			await deleteUser('e6', sa, 'ออกจากโครงการ');
 			const before = structuredClone(fakeUsersDb[idOf('e6')]);
 
 			await expect(
@@ -1399,7 +1404,7 @@ describe('user-service', () => {
 
 		it('manager createOrMergeUser on a soft-deleted name rejects and leaves the doc untouched', async () => {
 			await createUser({ ...base, name: 'e9', roles: ['shelter:SH001', 'registration_staff'] });
-			await deleteUser('e9', sa);
+			await deleteUser('e9', sa, 'ออกจากโครงการ');
 			const before = structuredClone(fakeUsersDb[idOf('e9')]);
 
 			await expect(
@@ -1446,7 +1451,7 @@ describe('user-service', () => {
 				display_name: 'Gone Name',
 				roles: ['shelter:SH001']
 			});
-			await deleteUser('dn-gone', sa);
+			await deleteUser('dn-gone', sa, 'ออกจากโครงการ');
 			const names = await getDisplayNames(['dn-live', 'dn-gone', 'dn-missing']);
 			expect([...names.entries()]).toEqual([['dn-live', 'Live Name']]);
 		});
@@ -1461,7 +1466,7 @@ describe('user-service', () => {
 			};
 			// A soft-deleted account and a live legacy account whose names differ only in case.
 			await createUser({ ...base, name: 'CaseUser', roles: ['shelter:SH001'] });
-			await deleteUser('CaseUser', sa);
+			await deleteUser('CaseUser', sa, 'ออกจากโครงการ');
 			await createUser({
 				...base,
 				name: 'CASEUSER',
@@ -1485,7 +1490,7 @@ describe('user-service', () => {
 
 		it('re-creating the exact name of a soft-deleted account stays reserved', async () => {
 			await createUser({ ...base, name: 'e10', roles: ['shelter:SH001'] });
-			await deleteUser('e10', sa);
+			await deleteUser('e10', sa, 'ออกจากโครงการ');
 			await expect(
 				createUser({ ...base, name: 'e10', roles: ['shelter:SH001'] })
 			).rejects.toMatchObject({ code: 'CONFLICT', message: DELETED_MSG });
@@ -1494,7 +1499,7 @@ describe('user-service', () => {
 		it('findUserBy*Subject ignore deleted accounts', async () => {
 			await createUser({ ...base, name: 'e8', roles: ['shelter:SH001'] });
 			await linkGoogleMfa('e8', { subject: 'g-sub-8' });
-			await deleteUser('e8', sa);
+			await deleteUser('e8', sa, 'ออกจากโครงการ');
 			expect(await findUserByGoogleSubject('g-sub-8')).toBeNull();
 		});
 	});
@@ -1533,7 +1538,7 @@ describe('user-service', () => {
 			await expect(resetUserPasswordByAdmin('repl_sh001_ab12cd34', sa)).rejects.toMatchObject({
 				code: 'VALIDATION'
 			});
-			await expect(deleteUser('repl_sh001_ab12cd34', sa)).rejects.toMatchObject({
+			await expect(deleteUser('repl_sh001_ab12cd34', sa, 'ออกจากโครงการ')).rejects.toMatchObject({
 				code: 'VALIDATION'
 			});
 			expect(fakeUsersDb[replId].roles).toEqual(['repl:SH001']);

@@ -15,6 +15,8 @@ const FORCE_SETUP_ENDPOINT = '/api/v1/auth/force-setup';
 const STAFF_CARD_RESOLVE_ENDPOINT = '/api/v1/users/staff-card/resolve';
 const STAFF_CARD_ENDPOINT = '/api/v1/users/staff-card';
 const STAFF_CARD_ROTATE_ENDPOINT = '/api/v1/users/staff-card/rotate';
+const RESTORE_ENDPOINT = '/api/v1/users/restore';
+const DELETION_HISTORY_ENDPOINT = '/api/v1/users/deletion-history';
 
 export interface UserSummary {
 	name: string;
@@ -129,8 +131,77 @@ export function rotateStaffCard(name: string): Promise<StaffCardForPrint> {
 	});
 }
 
-export function deleteUser(name: string, shelterCode?: string | null): Promise<{ ok: true }> {
-	return serviceFetch(usersUrl(shelterCode, { name }), { method: 'DELETE' });
+/** `reason` is required (#1681 FR-17); it goes in the body, never the URL. */
+export function deleteUser(
+	name: string,
+	reason: string,
+	shelterCode?: string | null
+): Promise<{ ok: true }> {
+	return serviceFetch(usersUrl(shelterCode, { name }), {
+		method: 'DELETE',
+		body: JSON.stringify({ reason })
+	});
+}
+
+/** One closed-then-restored round of an account (#1681 FR-21), with display names. */
+export interface DeletionRecordView {
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_by_display_name: string | null;
+	deleted_reason: string | null;
+	restored_at: string;
+	restored_by: string;
+	restored_by_display_name: string | null;
+}
+
+/** A soft-deleted account the caller may restore (#1681 FR-8). */
+export interface DeletedUserInfo {
+	name: string;
+	display_name: string | null;
+	personnel_type: 'staff' | 'volunteer';
+	volunteer_id: string | null;
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_by_display_name: string | null;
+	deleted_reason: string | null;
+	deletion_history: DeletionRecordView[];
+}
+
+function withShelter(path: string, params: Record<string, string>, shelterCode?: string | null) {
+	const query = new URLSearchParams(params);
+	if (shelterCode) query.set('shelter_code', shelterCode);
+	return `${path}?${query.toString()}`;
+}
+
+/** The deleted account `name` if the caller may restore it, else `null` (#1681 FR-11). */
+export async function readDeletedUser(
+	name: string,
+	shelterCode?: string | null
+): Promise<DeletedUserInfo | null> {
+	const res = await serviceFetch<{ deleted: DeletedUserInfo | null }>(
+		withShelter(RESTORE_ENDPOINT, { name }, shelterCode)
+	);
+	return res.deleted;
+}
+
+/** Restore a deleted account under its own name with these roles (#1681 FR-12). */
+export function restoreUser(
+	input: { name: string; roles: string[]; password: string },
+	shelterCode?: string | null
+): Promise<{ ok: true }> {
+	const url = shelterCode ? withShelter(RESTORE_ENDPOINT, {}, shelterCode) : RESTORE_ENDPOINT;
+	return serviceFetch(url, { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** The close / restore history of a live account, newest first (#1681 FR-23). */
+export async function readDeletionHistory(
+	name: string,
+	shelterCode?: string | null
+): Promise<DeletionRecordView[]> {
+	const res = await serviceFetch<{ history: DeletionRecordView[] }>(
+		withShelter(DELETION_HISTORY_ENDPOINT, { name }, shelterCode)
+	);
+	return res.history;
 }
 
 export function updateUser(

@@ -61,6 +61,21 @@ describe('_users/_design/tent_guard validate_doc_update (FR-11, AC-7)', () => {
 		['changing edge_shelters', { edge_shelters: ['SH002'] }],
 		['setting deleted_at', { deleted_at: '2026-11-01T00:00:00.000Z' }],
 		['setting deleted_by', { deleted_by: 'vol@example.com' }],
+		['setting deleted_reason', { deleted_reason: 'ปิดเอง' }],
+		[
+			'adding to deletion_history',
+			{
+				deletion_history: [
+					{
+						deleted_at: '2026-11-01T00:00:00.000Z',
+						deleted_by: 'x',
+						deleted_reason: null,
+						restored_at: '2026-11-02T00:00:00.000Z',
+						restored_by: 'x'
+					}
+				]
+			}
+		],
 		[
 			'setting consent',
 			{ consent: { agreed: true, agreed_at: '2026-11-09T00:00:00.000Z', version: '1.0' } }
