@@ -170,7 +170,7 @@ describe('EvacueeProfilePage family tab', () => {
 		const text = panel.textContent ?? '';
 		const order = [
 			'Household / family',
-			'Household HH-0142',
+			'Household members HH-0142',
 			'Emergency contact',
 			'People who named this person'
 		].map((heading) => text.indexOf(heading));

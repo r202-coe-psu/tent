@@ -112,7 +112,7 @@ describe('EvacueeProfileHouseholdMembers', () => {
 				person('evacuee:wife', 'Somying', { last_name: 'S.', gender: 'female' })
 			]
 		});
-		expect(html).toContain('Household HH-0142');
+		expect(html).toContain('Household members HH-0142');
 		expect(html).toContain('2 members');
 		expect(html).toContain('Household head');
 		expect(html).toContain('This person');

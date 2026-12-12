@@ -1,7 +1,7 @@
 /** Copy for the "family and contacts" and "consent" tabs of the evacuee profile (#1646). */
 const th = {
 	householdHead: {
-		title: (code: string) => `ครัวเรือน ${code}`,
+		title: (code: string) => `สมาชิกครัวเรือน ${code}`,
 		subtitle: (count: number, role: string) => `สมาชิก ${count} คน · บทบาทของคนนี้: ${role}`,
 		roleHead: 'หัวหน้าครัวเรือน (head)',
 		roleMember: 'สมาชิก (member)',
@@ -36,7 +36,7 @@ const th = {
 
 const en: typeof th = {
 	householdHead: {
-		title: (code: string) => `Household ${code}`,
+		title: (code: string) => `Household members ${code}`,
 		subtitle: (count: number, role: string) => `${count} members · This person's role: ${role}`,
 		roleHead: 'Head',
 		roleMember: 'Member',

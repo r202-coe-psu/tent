@@ -137,7 +137,7 @@ describe('EvacueeProfileHouseholdCard', () => {
 		const body = renderCard('th');
 		expect(body).toContain('ครอบครัว');
 		expect(body).toContain('แก้ไขสังกัดครอบครัว');
-		expect(body).toContain('ชื่อครอบครัว');
+		expect(body).toContain('ชื่อครัวเรือน');
 		expect(body).toContain('เช็คอินแล้ว');
 		expect(body).toContain('บทบาท: หัวหน้า');
 		expect(body).toContain('ประเภทที่อยู่อาศัย');

@@ -55,8 +55,8 @@ describe('EvacueeProfileTabNav', () => {
 		await renderNav({ tabs: ['family'], active: 'family' });
 
 		const tab = tabButtons()[0]!;
-		expect(tab.querySelector('.tl-full')?.textContent).toBe('ครอบครัวและผู้ติดต่อ');
-		expect(tab.querySelector('.tl-short')?.textContent).toBe('ครอบครัว');
+		expect(tab.querySelector('.tl-full')?.textContent).toBe('ครัวเรือนและผู้ติดต่อ');
+		expect(tab.querySelector('.tl-short')?.textContent).toBe('ครัวเรือน');
 	});
 
 	it('uses one equal-width grid column per visible tab', async () => {

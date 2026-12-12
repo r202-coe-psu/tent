@@ -75,12 +75,12 @@ const th = {
 		noSpecialNeeds: 'ไม่มีความต้องการพิเศษ'
 	},
 	householdCard: {
-		title: 'ครอบครัว',
+		title: 'ข้อมูลครัวเรือน',
 		editAffiliationAria: 'แก้ไขสังกัดครอบครัว',
 		noHouseholdTitle: 'ยังไม่สังกัดครอบครัว',
 		noHouseholdBody: 'ผู้พักพิงคนนี้ยังไม่ได้เชื่อมกับเอกสารครอบครัวในระบบ',
 		linkHousehold: 'เลือก / เชื่อมครอบครัว',
-		householdName: 'ชื่อครอบครัว',
+		householdName: 'ชื่อครัวเรือน',
 		roleHead: 'บทบาท: หัวหน้า',
 		roleMember: 'บทบาท: สมาชิก',
 		housingType: 'ประเภทที่อยู่อาศัย',
@@ -88,13 +88,13 @@ const th = {
 		zoneCommunity: 'เขต / ชุมชน',
 		zone: (zone: string) => `เขต ${zone}`,
 		community: (community: string) => `ชุมชน ${community}`,
-		address: 'ที่อยู่ครอบครัว',
+		address: 'ที่อยู่ครัวเรือน',
 		editAddress: 'แก้ไขที่อยู่',
 		noAddress: 'ไม่มีที่อยู่จัดเก็บ',
 		subdistrict: (value: string) => `ต.${value}`,
 		district: (value: string) => `อ.${value}`,
 		province: (value: string) => `จ.${value}`,
-		notes: 'หมายเหตุครอบครัว',
+		notes: 'หมายเหตุครัวเรือน',
 		householdStatus: {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
@@ -221,10 +221,10 @@ const th = {
 			desc: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ'
 		},
 		family: {
-			label: 'ครอบครัวและผู้ติดต่อ',
-			short: 'ครอบครัว',
+			label: 'ครัวเรือนและผู้ติดต่อ',
+			short: 'ครัวเรือน',
 			menuSub: 'สมาชิกครัวเรือน · ผู้ติดต่อฉุกเฉิน',
-			title: 'ครอบครัวและผู้ติดต่อ',
+			title: 'ครัวเรือนและผู้ติดต่อ',
 			desc: 'สมาชิกครัวเรือน หัวหน้าครัวเรือน ผู้ติดต่อฉุกเฉิน และใครระบุคนนี้เป็นผู้ติดต่อ'
 		},
 		food: {
