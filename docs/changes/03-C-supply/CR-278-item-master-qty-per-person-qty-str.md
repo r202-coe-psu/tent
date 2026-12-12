@@ -15,6 +15,7 @@ affects:
   - frontend/src/lib/features/catalog/domain/quick-create.ts (validate packMultiplier)
   - frontend/src/lib/features/catalog/ui/item-master-form.svelte
   - frontend/src/lib/features/sop-ratios/domain/one-time-demand.ts (type ของ qty_per_person)
+  - frontend/src/lib/features/operations/domain/item-merge.ts (รวมสินค้า เรียก `upgradeItemMasterShape` เขียน doc สินค้าต้นทาง จึงได้ `schema_v: 7` + `qty_per_person` เป็น string ตามไปด้วย) · item-merge.test.ts
   - frontend/scripts/seed/master-seed.ts
 ---
 
