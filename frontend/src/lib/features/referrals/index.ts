@@ -30,3 +30,4 @@ export { default as M5BatchPanel } from './ui/m5-batch-panel.svelte';
 export { default as M5GateAlert } from './ui/m5-gate-alert.svelte';
 export { default as M5ReferralCreate } from './ui/m5-referral-create.svelte';
 export { useIntegrationStatus } from './application/m5-queries';
+export { default as EvacueeReferralsPanel } from './ui/evacuee-referrals-panel.svelte';
