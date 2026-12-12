@@ -167,6 +167,14 @@ describe('EvacueeFoodPanel — missed meals banner', () => {
 		expect(document.body.querySelector('[role="alert"]')).toBeNull();
 	});
 
+	it('says the missed-meal check could not run when kitchen data fails to load', () => {
+		env.services = { data: [], isLoading: false, isError: true };
+		render();
+
+		expect(document.body.querySelector('[role="alert"]')).toBeNull();
+		expect(document.body.textContent).toContain('ตรวจสอบมื้อที่ขาดของวันนี้ไม่ได้');
+	});
+
 	it('gives no credit for a meal this person only collected for somebody else', () => {
 		env.logs.data = {
 			items: [

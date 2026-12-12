@@ -285,6 +285,7 @@
 							{/snippet}
 						</Form.Control>
 						<p class={DRAWER_HINT}>ผู้แจ้งเป็นผู้พักพิงคนนี้</p>
+						<Form.FieldErrors />
 					</Form.Field>
 				{:else}
 					<Form.Field {form} name="complainant.type" class={DRAWER_FIELD}>
