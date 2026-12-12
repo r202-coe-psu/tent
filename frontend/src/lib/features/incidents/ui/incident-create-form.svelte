@@ -7,6 +7,7 @@
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import TimePicker from '$lib/components/time-picker.svelte';
 	import { resolve } from '$app/paths';
+	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
@@ -28,7 +29,17 @@
 	import EnumSelect from './enum-select.svelte';
 	import EvacueePicker from './evacuee-picker.svelte';
 
-	const { oncreated }: { oncreated?: (incident: ShelterIncident) => void } = $props();
+	const {
+		oncreated,
+		oncancel,
+		initialComplainantEvacueeId
+	}: {
+		oncreated?: (incident: ShelterIncident) => void;
+		/** Embedded use (drawer): cancel calls this instead of navigating to the incident list. */
+		oncancel?: () => void;
+		/** Prefills the complainant as this evacuee; the user can still change it. */
+		initialComplainantEvacueeId?: string;
+	} = $props();
 
 	const createMutation = useCreateIncident();
 
@@ -45,7 +56,12 @@
 				severity: 'medium' as const,
 				occurred_at: nowLocalInput(),
 				description: '',
-				complainant: { type: 'evacuee' as const, evacuee_id: null, name_or_detail: null },
+				complainant: {
+					type: 'evacuee' as const,
+					// Seed only: the user owns the field after mount.
+					evacuee_id: untrack(() => initialComplainantEvacueeId) ?? null,
+					name_or_detail: null
+				},
 				respondent: {
 					status: 'unknown' as const,
 					evacuee_id: null,
@@ -367,9 +383,19 @@
 	<div
 		class="flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:justify-end"
 	>
-		<Button variant="outline" href={resolve('/back-office/incidents')} class="min-h-11 rounded-xl">
-			ยกเลิก
-		</Button>
+		{#if oncancel}
+			<Button type="button" variant="outline" onclick={oncancel} class="min-h-11 rounded-xl">
+				ยกเลิก
+			</Button>
+		{:else}
+			<Button
+				variant="outline"
+				href={resolve('/back-office/incidents')}
+				class="min-h-11 rounded-xl"
+			>
+				ยกเลิก
+			</Button>
+		{/if}
 		<Form.Button
 			disabled={$submitting}
 			class="min-h-11 gap-2 rounded-xl px-6 font-semibold shadow-sm"

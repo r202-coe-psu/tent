@@ -331,6 +331,40 @@ export function sortIncidents(items: readonly ShelterIncident[]): ShelterInciden
 	);
 }
 
+export type EvacueeIncidentRole = 'complainant' | 'respondent';
+
+export const EVACUEE_INCIDENT_ROLE_LABELS: Record<EvacueeIncidentRole, string> = {
+	complainant: 'ผู้แจ้ง / ผู้เสียหาย',
+	respondent: 'คู่กรณี'
+};
+
+export interface EvacueeIncidentRow {
+	incident: ShelterIncident;
+	role: EvacueeIncidentRole;
+}
+
+/**
+ * Incidents where `evacueeId` is the evacuee complainant or the known-evacuee respondent,
+ * newest `occurred_at` first. Complainant wins if the same evacuee is on both sides.
+ */
+export function incidentsInvolvingEvacuee(
+	incidents: readonly ShelterIncident[],
+	evacueeId: string
+): EvacueeIncidentRow[] {
+	const rows: EvacueeIncidentRow[] = [];
+	for (const incident of incidents) {
+		if (incident.complainant.type === 'evacuee' && incident.complainant.evacuee_id === evacueeId) {
+			rows.push({ incident, role: 'complainant' });
+		} else if (
+			incident.respondent.status === 'known_evacuee' &&
+			incident.respondent.evacuee_id === evacueeId
+		) {
+			rows.push({ incident, role: 'respondent' });
+		}
+	}
+	return rows.sort((a, b) => b.incident.occurred_at.localeCompare(a.incident.occurred_at));
+}
+
 /** `open` = shift-handover view (anything not closed / cancelled). */
 export type IncidentStatusFilter = 'open' | 'all' | IncidentStatus;
 

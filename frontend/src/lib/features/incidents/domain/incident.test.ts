@@ -6,6 +6,8 @@ import {
 	INCIDENT_STAFF_CAPABILITIES,
 	INCIDENT_STATUSES,
 	filterIncidents,
+	incidentsInvolvingEvacuee,
+	EVACUEE_INCIDENT_ROLE_LABELS,
 	incidentTitle,
 	incidentCreateSchema,
 	isShelterIncident,
@@ -340,5 +342,55 @@ describe('incident staff helpers', () => {
 		expect(counts.reported).toBe(1);
 		expect(counts.closed).toBe(2);
 		expect(counts.resolved).toBe(0);
+	});
+});
+
+describe('incidentsInvolvingEvacuee', () => {
+	const mk = (over: Partial<ShelterIncident>): ShelterIncident => ({ ...open(), ...over });
+	const complainant = (id: string | null, type: 'evacuee' | 'staff' = 'evacuee') => ({
+		type,
+		evacuee_id: id,
+		name_or_detail: null
+	});
+	const respondent = (status: 'known_evacuee' | 'known_external', id: string | null) => ({
+		status,
+		evacuee_id: id,
+		name_or_detail: null,
+		unknown_description: null
+	});
+
+	it('lists incidents where the evacuee is complainant or known respondent, newest first, with role', () => {
+		const old = mk({
+			_id: 'old',
+			occurred_at: '2026-09-20T10:00:00Z',
+			complainant: complainant('evacuee:01A')
+		});
+		const recent = mk({
+			_id: 'recent',
+			occurred_at: '2026-09-23T10:00:00Z',
+			complainant: complainant('evacuee:01Z'),
+			respondent: respondent('known_evacuee', 'evacuee:01A')
+		});
+		const unrelated = mk({ _id: 'unrelated', complainant: complainant('evacuee:01Z') });
+		const staffWithSameId = mk({ _id: 'staff', complainant: complainant('evacuee:01A', 'staff') });
+		const externalWithSameId = mk({
+			_id: 'external',
+			complainant: complainant(null, 'staff'),
+			respondent: respondent('known_external', 'evacuee:01A')
+		});
+
+		const rows = incidentsInvolvingEvacuee(
+			[old, unrelated, staffWithSameId, recent, externalWithSameId],
+			'evacuee:01A'
+		);
+
+		expect(rows.map((r) => [r.incident._id, r.role])).toEqual([
+			['recent', 'respondent'],
+			['old', 'complainant']
+		]);
+		expect(EVACUEE_INCIDENT_ROLE_LABELS).toEqual({
+			complainant: 'ผู้แจ้ง / ผู้เสียหาย',
+			respondent: 'คู่กรณี'
+		});
 	});
 });
