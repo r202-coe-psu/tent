@@ -275,7 +275,7 @@ test.describe('Shelter close checks everyone out (CR-219)', { tag: ['@shelter-cl
 	test('FR-18 cancelling the modal writes nothing and reverts the status', async ({ browser }) => {
 		const page = await openEditAsManager(browser);
 		await pickStatus(page, 'ปิดศูนย์ (Closed)');
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' }).click();
 
 		const dialog = page.getByRole('alertdialog');
 		await expect(dialog.getByText(`ยืนยันปิดศูนย์ ${SHELTER_NAME}`)).toBeVisible();
@@ -297,7 +297,7 @@ test.describe('Shelter close checks everyone out (CR-219)', { tag: ['@shelter-cl
 		test.setTimeout(120_000);
 		const page = await openEditAsManager(browser);
 		await pickStatus(page, 'ปิดศูนย์ (Closed)');
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' }).click();
 
 		const dialog = page.getByRole('alertdialog');
 		await expect(dialog.getByText('ผู้พักพิงที่จะได้รับผลกระทบ 6 คน')).toBeVisible();
@@ -397,7 +397,7 @@ test.describe('Shelter close checks everyone out (CR-219)', { tag: ['@shelter-cl
 		const before = await stays();
 		const page = await openEditAsManager(browser);
 		await pickStatus(page, 'เปิดรับผู้พักพิง (Active)');
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' }).click();
 		await expect(page.getByRole('alertdialog')).toHaveCount(0);
 		await expect.poll(async () => (await registryStatus()).operation_status).toBe('active');
 		expect(await stays()).toEqual(before);

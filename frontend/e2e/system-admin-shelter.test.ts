@@ -75,10 +75,12 @@ test.describe(
 			await injectSession(page, admin.user, admin.cookie);
 
 			await page.goto(`/system-management/shelters/edit/${code}`);
-			const capacity = page.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity) *' });
+			const capacity = page
+				.locator('[data-testid="zones-section"] input[aria-label^="ความจุโซน"]')
+				.first();
 			await expect(capacity).toBeVisible({ timeout: 30_000 });
 			await capacity.fill(String(EDITED_CAPACITY));
-			await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+			await page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' }).click();
 			await expect(page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`)).toBeVisible({
 				timeout: 30_000
 			});

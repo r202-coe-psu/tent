@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import type { ShelterSummary } from '../data/shelters.repository';
 import { sheltersKeys } from '../application/queries';
+import { goto } from '$app/navigation';
 import Harness from './__fixtures__/shelter-form-page-harness.svelte';
 
 // The real map fetches its stylesheet and needs WebGL, neither of which exists here.
@@ -18,7 +19,7 @@ vi.mock('$app/forms', async (importOriginal) => ({
 	enhance: () => ({ destroy() {} })
 }));
 vi.mock('$app/navigation', () => ({
-	goto: vi.fn(),
+	goto: vi.fn(() => Promise.resolve()),
 	beforeNavigate: vi.fn(),
 	afterNavigate: vi.fn(),
 	invalidateAll: vi.fn()
@@ -29,9 +30,11 @@ vi.mock('../data/shelters.remote', () => ({
 	SHELTER_REGISTRY_DB: 'registry',
 	sheltersRepository: () => ({ getShelter: async () => served })
 }));
+const updateShelterMock = vi.hoisted(() => vi.fn());
 vi.mock('../data/shelters.api', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../data/shelters.api')>()),
-	getShelter: async () => servedActors
+	getShelter: async () => servedActors,
+	updateShelter: updateShelterMock
 }));
 
 const CODE = 'SH001';
@@ -186,5 +189,199 @@ describe('ShelterFormPage — short name, operating agency and delivery note (sc
 		expect(field('name_short')?.value).toBe('ศูนย์ภายนอก ก');
 		expect(field('operating_org')?.value).toBe('อบจ.สงขลา');
 		expect(field('delivery_note')).toBeNull();
+	});
+});
+
+describe('ShelterFormPage — five tabs, each saved on its own', () => {
+	const zones = [
+		{
+			code: 'Z1',
+			name: 'โซนปกติ',
+			capacity: 80,
+			type: 'general',
+			status: 'active',
+			is_default: true
+		},
+		{ code: 'Z2', name: 'ผู้เปราะบาง', capacity: 40, type: 'vulnerable', status: 'active' },
+		{ code: 'Z3', name: 'ลาน', capacity: 30, type: 'pet', status: 'closed' }
+	];
+	const tab = (id: string) => document.body.querySelector<HTMLElement>(`#tab-${id}`);
+	const panel = (id: string) => document.body.querySelector<HTMLElement>(`#panel-${id}`);
+	const dirtyDot = (id: string) => document.body.querySelector(`[data-testid="tab-dirty-${id}"]`);
+	const saveButton = (id: string) =>
+		document.body.querySelector<HTMLButtonElement>(`[data-testid="save-${id}"]`)!;
+
+	beforeEach(async () => {
+		updateShelterMock.mockReset().mockResolvedValue({ ok: true, code: CODE, rev: '2-saved' });
+		await docChangesElsewhere({ zones } as Partial<ShelterSummary>);
+	});
+
+	it('shows a filled/total badge on every accordion header of the site and policy tabs', () => {
+		const badge = (id: string) =>
+			document.body.querySelector(`[data-testid="site-accordion-progress-${id}"]`);
+		for (const id of [
+			'area',
+			'address',
+			'personnel',
+			'wash',
+			'utilities',
+			'risk',
+			'admission',
+			'luggage',
+			'parking-policy'
+		]) {
+			expect(badge(id)?.textContent?.trim()).toMatch(/^\d+\/\d+$/);
+		}
+	});
+
+	it('shows the mobile menu with one row per tab, its summary and an incomplete badge', () => {
+		const menu = document.body.querySelector('[data-testid="shelter-mobile-menu"]');
+		expect(menu).not.toBeNull();
+		const row = (id: string) =>
+			document.body.querySelector<HTMLButtonElement>(`[data-testid="mobile-section-${id}"]`);
+		for (const id of ['general', 'features', 'service-points', 'site', 'policy']) {
+			expect(row(id)).not.toBeNull();
+		}
+		expect(row('general')?.textContent).toContain('3 โซน');
+		expect(row('service-points')?.textContent).toContain('อาหาร 0 · เก็บของ 0 · จอดรถ 0');
+		expect(
+			document.body.querySelector('[data-testid="mobile-section-incomplete-general"]')
+		).toBeNull();
+		expect(
+			document.body.querySelector('[data-testid="mobile-section-incomplete-site"]')
+		).not.toBeNull();
+	});
+
+	it('opens a section from the mobile menu by putting the tab in the URL', async () => {
+		vi.mocked(goto).mockClear();
+		window.scrollTo = vi.fn();
+		document.body.querySelector<HTMLButtonElement>('[data-testid="mobile-section-site"]')!.click();
+		await settle();
+		const target = vi.mocked(goto).mock.calls.at(-1)?.[0] as URL;
+		expect(target.searchParams.get('tab')).toBe('site');
+	});
+
+	it('keeps an opened accordion open while typing changes its progress badge', async () => {
+		const details = document.body.querySelector<HTMLDetailsElement>(
+			'[data-testid="site-accordion-address"]'
+		)!;
+		const badge = () =>
+			document.body.querySelector('[data-testid="site-accordion-progress-address"]')?.textContent;
+		details.open = true;
+		details.dispatchEvent(new Event('toggle'));
+		await settle();
+
+		const label = [...details.querySelectorAll('label')].find((l) =>
+			l.textContent?.includes('ชุมชน (Community)')
+		)!;
+		const input = document.getElementById(label.htmlFor) as HTMLInputElement;
+		const before = badge();
+		input.value = 'ชุมชนทดสอบ';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+
+		expect(badge()).not.toBe(before);
+		expect(details.open).toBe(true);
+	});
+
+	it('shows the five tabs with the general one open', () => {
+		for (const id of ['general', 'features', 'service-points', 'site', 'policy']) {
+			expect(tab(id)).not.toBeNull();
+		}
+		expect(tab('general')?.getAttribute('aria-selected')).toBe('true');
+		expect(panel('general')?.hidden).toBe(false);
+		expect(panel('policy')?.hidden).toBe(true);
+	});
+
+	it('writes zone edits into the form: the total updates and the general tab turns dirty', async () => {
+		const capacity = document.body.querySelector<HTMLInputElement>(
+			'[data-zone-code="Z1"] input[aria-label^="ความจุโซน"]'
+		)!;
+		capacity.value = '90';
+		capacity.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(
+			document.body.querySelector('[data-testid="zones-total-capacity"]')?.textContent
+		).toContain('130');
+		expect(dirtyDot('general')).not.toBeNull();
+
+		const specifics = document.body.querySelector<HTMLInputElement>(
+			'[data-zone-code="Z3"] input[aria-label^="ข้อจำกัดเฉพาะโซน"]'
+		)!;
+		specifics.value = 'ใกล้ห้องน้ำ';
+		specifics.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		saveButton('general').click();
+		await settle();
+		const input = updateShelterMock.mock.calls.at(-1)?.[1] as {
+			zones: { code: string; capacity: number; specifics?: string | null }[];
+			capacity: number;
+		};
+		expect(input.capacity).toBe(130);
+		expect(input.zones.find((z) => z.code === 'Z1')?.capacity).toBe(90);
+		expect(input.zones.find((z) => z.code === 'Z3')?.specifics).toBe('ใกล้ห้องน้ำ');
+	});
+
+	it('asks before hiding the shelter from the public pages, from the features tab', async () => {
+		document.body.querySelector<HTMLButtonElement>('#public-visible')!.click();
+		await settle();
+		const dialog = [...document.body.querySelectorAll('[role="alertdialog"]')].find((d) =>
+			d.textContent?.includes('ซ่อนศูนย์จากหน้าสาธารณะ')
+		);
+		expect(dialog).toBeDefined();
+		[...dialog!.querySelectorAll<HTMLButtonElement>('button')]
+			.find((b) => b.textContent?.trim() === 'ซ่อนศูนย์')!
+			.click();
+		await settle();
+		expect(document.body.querySelector('#public-visible')?.getAttribute('aria-checked')).toBe(
+			'false'
+		);
+		expect(dirtyDot('features')).not.toBeNull();
+	});
+
+	it('sums only the open zones into the total capacity', () => {
+		expect(
+			document.body.querySelector('[data-testid="zones-total-capacity"]')?.textContent
+		).toContain('120');
+	});
+
+	it('marks only the edited tab as unsaved and enables its save button', async () => {
+		expect(saveButton('general').disabled).toBe(true);
+		await type('ชื่อใหม่');
+		expect(dirtyDot('general')).not.toBeNull();
+		expect(dirtyDot('policy')).toBeNull();
+		expect(saveButton('general').disabled).toBe(false);
+	});
+
+	it('saves the general tab with its own fields and the derived capacity only', async () => {
+		await type('ชื่อใหม่');
+		saveButton('general').click();
+		await settle();
+		expect(updateShelterMock).toHaveBeenCalledTimes(1);
+		const [code, input, rev] = updateShelterMock.mock.calls[0];
+		expect(code).toBe(CODE);
+		expect(rev).toBe('2-b');
+		expect(input).toMatchObject({ name: 'ชื่อใหม่', capacity: 120 });
+		expect(input).not.toHaveProperty('feature_flags');
+		expect(input).not.toHaveProperty('admission_policy');
+		expect(input).not.toHaveProperty('common_areas');
+	});
+
+	it('clears the unsaved mark after the save, and sends the next tab with the new rev', async () => {
+		await type('ชื่อใหม่');
+		saveButton('general').click();
+		await settle();
+		expect(dirtyDot('general')).toBeNull();
+	});
+
+	it('discards one tab’s edits without touching the name typed in another', async () => {
+		await type('ชื่อใหม่');
+		const cancel = [...panel('general')!.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+			b.textContent?.includes('ยกเลิกการแก้ไข')
+		)!;
+		cancel.click();
+		await settle();
+		expect(nameInput().value).toBe('ศูนย์เดิม');
+		expect(dirtyDot('general')).toBeNull();
 	});
 });

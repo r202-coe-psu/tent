@@ -19,14 +19,22 @@
 	const PIN_MAP_ZOOM = 18;
 	const GEO_TIMEOUT_MS = 8_000;
 
+	/** Button label naming the point, so several pin buttons stay distinguishable. */
+	function withPointName(label: string, name: string | null | undefined): string {
+		const trimmed = name?.trim();
+		return trimmed ? `${label} — ${trimmed}` : label;
+	}
+
 	let {
 		form,
 		formData,
-		disabled = false
+		disabled = false,
+		embedded = false
 	}: {
 		form: SuperForm<Shelter>;
 		formData: SuperFormData<Shelter>;
 		disabled?: boolean;
+		embedded?: boolean;
 	} = $props();
 
 	let pinPointId = $state<string | null>(null);
@@ -148,21 +156,25 @@
 
 <section
 	id="food-distribution"
-	class="shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8"
+	class={embedded
+		? 'space-y-6'
+		: 'shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8'}
 >
-	<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-		<div
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
-		>
-			<UtensilsCrossed class="h-5 w-5" />
-		</div>
-		<div>
-			<div class="flex items-center gap-2">
-				<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 3</span>
+	{#if !embedded}
+		<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+			<div
+				class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
+			>
+				<UtensilsCrossed class="h-5 w-5" />
 			</div>
-			<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">จุดแจกอาหาร</h2>
+			<div>
+				<div class="flex items-center gap-2">
+					<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 3</span>
+				</div>
+				<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">จุดแจกอาหาร</h2>
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	<div class="flex items-center justify-between gap-3">
 		<h3 class="text-sm font-bold text-slate-800">รายการจุดแจกอาหาร</h3>
@@ -200,17 +212,6 @@
 					<div class="flex shrink-0 items-end gap-1 self-end sm:self-auto sm:pt-6">
 						<Button
 							type="button"
-							variant="outline"
-							size="sm"
-							onclick={() => openPinDialog(p.id)}
-							{disabled}
-							class="border-orange-200 text-orange-700 hover:bg-orange-50"
-						>
-							<MapPin class="mr-1 h-4 w-4" />
-							ปักหมุด
-						</Button>
-						<Button
-							type="button"
 							variant="ghost"
 							size="icon"
 							class="text-destructive hover:bg-destructive/10 hover:text-destructive"
@@ -240,46 +241,32 @@
 					<Form.FieldErrors />
 				</Form.Field>
 
-				<div class="grid grid-cols-2 gap-3">
-					<div class="space-y-1">
-						<span class="text-xs font-medium text-muted-foreground">ละติจูด (Lat)</span>
-						<Input
-							type="number"
-							step="any"
-							min="-90"
-							max="90"
-							value={p.lat ?? ''}
-							oninput={(e) =>
-								(p.lat = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
-							placeholder="—"
-							class="bg-white"
-							{disabled}
-						/>
-					</div>
-					<div class="space-y-1">
-						<span class="text-xs font-medium text-muted-foreground">ลองจิจูด (Lng)</span>
-						<Input
-							type="number"
-							step="any"
-							min="-180"
-							max="180"
-							value={p.lng ?? ''}
-							oninput={(e) =>
-								(p.lng = e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
-							placeholder="—"
-							class="bg-white"
-							{disabled}
-						/>
-					</div>
+				<div class="flex flex-wrap items-center gap-3">
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						onclick={() => openPinDialog(p.id)}
+						{disabled}
+						aria-label={withPointName('ปักหมุดตำแหน่ง', p.name)}
+					>
+						<MapPin class="mr-1 h-4 w-4" />
+						ปักหมุดตำแหน่ง
+					</Button>
+					<span class="text-xs text-muted-foreground">
+						{#if p.lat != null && p.lng != null}
+							พิกัดปัจจุบัน: {p.lat}, {p.lng}
+						{:else}
+							ยังไม่ได้ปักหมุด
+						{/if}
+					</span>
 				</div>
-
-				{#if p.lat != null && p.lng != null}
-					<p class="text-xs text-muted-foreground">
-						พิกัดปัจจุบัน: {p.lat}, {p.lng}
-					</p>
-				{:else}
-					<p class="text-xs text-muted-foreground">ยังไม่ได้ปักหมุด</p>
-				{/if}
+				<Form.Field {form} name={`food_distribution_points[${i}].lat`}>
+					<Form.FieldErrors />
+				</Form.Field>
+				<Form.Field {form} name={`food_distribution_points[${i}].lng`}>
+					<Form.FieldErrors />
+				</Form.Field>
 			</div>
 		{:else}
 			<p class="py-4 text-center text-sm text-muted-foreground">

@@ -35,8 +35,9 @@
 	 */
 	--portal-sticky-top: 3.5rem;
 	/*
-	 * Shelter form sticky offset: BO chrome (`--bo-sticky-top`) + form title bar (~4rem).
-	 * Form title bar uses `top-[var(--bo-sticky-top)]` under the BO page header.
+	 * Shelter form scroll offset fallback: BO chrome (`--bo-sticky-top`) + a ~4rem margin. The
+	 * edit page pins its title bar and tab bar from `sm` up and overrides both variables on its
+	 * `<main>` with their measured heights (`shelter-form-page.svelte`).
 	 */
 	--shelter-form-sticky-top: calc(var(--bo-sticky-top) + 4rem);
 	--shelter-form-scroll-mt: calc(var(--shelter-form-sticky-top) + 0.5rem);

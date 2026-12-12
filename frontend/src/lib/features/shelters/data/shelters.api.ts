@@ -1,6 +1,6 @@
 import { serviceFetch } from '$lib/api/service';
 import { shelterStore } from '$lib/stores/shelter.svelte';
-import type { Shelter, SubStorageItem } from '../domain/schema';
+import type { Shelter, SubStorageItem, Zone } from '../domain/schema';
 import type { ShelterClosePreview } from '../domain/shelter-close';
 import type {
 	ShelterCloseActiveJob,
@@ -85,11 +85,21 @@ export function getShelterCloseJob(code: string, jobId: string): Promise<Shelter
 	);
 }
 
+export type ZoneTransitionResponse = {
+	ok: true;
+	code: string;
+	zoneCode: string;
+	status: string;
+	rev: string;
+	capacity: number;
+	zone: Zone;
+};
+
 export function closeZone(
 	code: string,
 	zoneCode: string,
 	reason?: string
-): Promise<{ ok: true; code: string; zoneCode: string; status: string }> {
+): Promise<ZoneTransitionResponse> {
 	return serviceFetch(
 		`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/zones/${encodeURIComponent(zoneCode)}`,
 		{
@@ -99,10 +109,7 @@ export function closeZone(
 	);
 }
 
-export function reopenZone(
-	code: string,
-	zoneCode: string
-): Promise<{ ok: true; code: string; zoneCode: string; status: string }> {
+export function reopenZone(code: string, zoneCode: string): Promise<ZoneTransitionResponse> {
 	return serviceFetch(
 		`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/zones/${encodeURIComponent(zoneCode)}/reopen`,
 		{

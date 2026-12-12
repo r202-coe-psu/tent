@@ -38,7 +38,8 @@
 		storedStatus,
 		isSystemAdmin = false,
 		isEdit = false,
-		statusLocked = false
+		statusLocked = false,
+		part = 'all'
 	}: {
 		form: SuperForm<Shelter>;
 		formData: SuperFormData<Shelter>;
@@ -52,7 +53,13 @@
 		isEdit?: boolean;
 		/** CR-243 FR-28: a close job is queued / running — the status cannot be changed. */
 		statusLocked?: boolean;
+		part?: 'all' | 'general' | 'features' | 'address' | 'personnel';
 	} = $props();
+
+	const showGeneral = $derived(part === 'all' || part === 'general');
+	const showFeatures = $derived(part === 'all' || part === 'features');
+	const showAddress = $derived(part === 'all' || part === 'address');
+	const showPersonnel = $derived(part === 'all' || part === 'personnel');
 
 	// CR-252: an external shelter is run in another system — a basic-info-only form, locked at
 	// `unknown`. The type is immutable once created (FR-9), so the switch is create-mode only.
@@ -140,7 +147,7 @@
 	let defaultsSeeded = false;
 	$effect(() => {
 		const stItems = shelterTypeQuery.data?.items;
-		if (!stItems || defaultsSeeded) return;
+		if (isEdit || !stItems || defaultsSeeded) return;
 		defaultsSeeded = true;
 		if (!$formData.shelter_type) {
 			const d = stItems.find((i) => i.is_default && i.status === 'active');
@@ -152,7 +159,7 @@
 	let siteKindSeeded = false;
 	$effect(() => {
 		const items = siteKindQuery.data?.items;
-		if (!items || siteKindSeeded) return;
+		if (isEdit || !items || siteKindSeeded) return;
 		siteKindSeeded = true;
 		if (!$formData.site_kind) {
 			const d = items.find((i) => i.is_default && i.status === 'active');
@@ -303,205 +310,403 @@
 	}
 </script>
 
-<section
-	id="basic-info"
-	class="shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8"
+<svelte:element
+	this={part === 'all' ? 'section' : 'div'}
+	id={part === 'all' ? 'basic-info' : `basic-info-${part}`}
+	class={part === 'all'
+		? 'shelter-form-scroll-mt mb-6 space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs transition-shadow hover:shadow-sm sm:p-8'
+		: 'space-y-6'}
 >
-	<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
-		<div
-			class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
-		>
-			<MapPin class="h-5 w-5" />
-		</div>
-		<div>
-			<div class="flex items-center gap-2">
-				<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 1</span>
+	{#if part === 'all'}
+		<div class="flex items-center gap-3 border-b border-slate-100 pb-4">
+			<div
+				class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#0A2647]/5 text-[#0A2647]"
+			>
+				<MapPin class="h-5 w-5" />
 			</div>
-			<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">ข้อมูลพื้นฐานและที่ตั้ง</h2>
-		</div>
-	</div>
-
-	<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">ข้อมูลหลัก</h3>
-
-	<Form.Field {form} name="name">
-		<Form.Control>
-			{#snippet children({ props })}
-				<Form.Label>ชื่อศูนย์พักพิง<span class="text-destructive">*</span></Form.Label>
-				<Input
-					{...props}
-					bind:value={$formData.name}
-					{disabled}
-					placeholder="เช่น โรงเรียนบ้านค่าย (ศูนย์พักพิงชั่วคราว)"
-				/>
-			{/snippet}
-		</Form.Control>
-		<Form.FieldErrors />
-	</Form.Field>
-
-	<Form.Field {form} name="name_short">
-		<Form.Control>
-			{#snippet children({ props })}
-				<Form.Label>ชื่อย่อ (แสดงบนแผนที่)</Form.Label>
-				<Input
-					{...props}
-					value={$formData.name_short ?? ''}
-					oninput={(e) => ($formData.name_short = e.currentTarget.value || null)}
-					{disabled}
-					placeholder="เช่น รร.บ้านค่าย"
-				/>
-			{/snippet}
-		</Form.Control>
-		<Form.Description>
-			ใช้แทนชื่อเต็มบนหมุดแผนที่ ไม่เกิน 64 ตัวอักษร (เว้นว่างได้)
-		</Form.Description>
-		<Form.FieldErrors />
-	</Form.Field>
-
-	{#if canSetExternal}
-		<div
-			class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-2xs"
-		>
-			<div class="space-y-0.5">
-				<label for="is-external-switch" class="text-sm font-semibold text-slate-800">
-					ศูนย์จากระบบภายนอก (External)
-				</label>
-				<p class="text-xs text-slate-500">
-					ศูนย์ที่บริหารในระบบอื่น — แสดงให้สาธารณะเห็นพร้อมลิงก์ แต่ไม่นับความจุ
-					ไม่รับจอง/ลงทะเบียน/บริจาค เลือกได้ตอนสร้างเท่านั้น และเปลี่ยนภายหลังไม่ได้
-				</p>
+			<div>
+				<div class="flex items-center gap-2">
+					<span class="text-xs font-bold tracking-wider text-[#0284C7] uppercase">ส่วนที่ 1</span>
+				</div>
+				<h2 class="text-base font-bold text-[#0A2647] sm:text-lg">ข้อมูลพื้นฐานและที่ตั้ง</h2>
 			</div>
-			<Switch
-				id="is-external-switch"
-				checked={isExternal}
-				onCheckedChange={setExternal}
-				{disabled}
-			/>
 		</div>
-	{:else if isExternal}
-		<p
-			class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600"
-			data-testid="external-locked-note"
-		>
-			ศูนย์จากระบบภายนอก (External) — เปลี่ยนชนิดภายหลังไม่ได้
-		</p>
 	{/if}
 
-	{#if isExternal}
-		<Form.Field {form} name="external_url">
+	{#if showGeneral}
+		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">ข้อมูลหลัก</h3>
+
+		<Form.Field {form} name="name">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>ลิงก์ไปยังระบบต้นทาง (External URL)</Form.Label>
+					<Form.Label>ชื่อศูนย์พักพิง<span class="text-destructive">*</span></Form.Label>
 					<Input
 						{...props}
-						type="url"
-						inputmode="url"
-						bind:value={() => $formData.external_url ?? '', (v) => ($formData.external_url = v)}
+						bind:value={$formData.name}
 						{disabled}
-						placeholder="https://"
+						placeholder="เช่น โรงเรียนบ้านค่าย (ศูนย์พักพิงชั่วคราว)"
 					/>
 				{/snippet}
 			</Form.Control>
-			<Form.Description>ต้องขึ้นต้นด้วย https:// (เว้นว่างได้)</Form.Description>
 			<Form.FieldErrors />
 		</Form.Field>
 
-		<Form.Field {form} name="capacity">
+		<Form.Field {form} name="name_short">
 			<Form.Control>
 				{#snippet children({ props })}
-					<Form.Label>ความจุสูงสุด (Max Capacity)</Form.Label>
-					<div class="flex">
-						<Input
-							{...props}
-							type="number"
-							min="1"
-							bind:value={$formData.capacity}
-							{disabled}
-							placeholder="เช่น 150 (เว้นว่างได้)"
-							class="rounded-r-none"
-						/>
-						<span
-							class="flex items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-xs text-muted-foreground"
-							>คน</span
-						>
-					</div>
+					<Form.Label>ชื่อย่อ (แสดงบนแผนที่)</Form.Label>
+					<Input
+						{...props}
+						value={$formData.name_short ?? ''}
+						oninput={(e) => ($formData.name_short = e.currentTarget.value || null)}
+						{disabled}
+						placeholder="เช่น รร.บ้านค่าย"
+					/>
 				{/snippet}
 			</Form.Control>
-			<Form.Description>ไม่นับ occupancy — ใช้เป็นข้อมูลอ้างอิงเท่านั้น</Form.Description>
+			<Form.Description>
+				ใช้แทนชื่อเต็มบนหมุดแผนที่ ไม่เกิน 64 ตัวอักษร (เว้นว่างได้)
+			</Form.Description>
+			<Form.FieldErrors />
+		</Form.Field>
+
+		{#if canSetExternal}
+			<div
+				class="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 shadow-2xs"
+			>
+				<div class="space-y-0.5">
+					<label for="is-external-switch" class="text-sm font-semibold text-slate-800">
+						ศูนย์จากระบบภายนอก (External)
+					</label>
+					<p class="text-xs text-slate-500">
+						ศูนย์ที่บริหารในระบบอื่น — แสดงให้สาธารณะเห็นพร้อมลิงก์ แต่ไม่นับความจุ
+						ไม่รับจอง/ลงทะเบียน/บริจาค เลือกได้ตอนสร้างเท่านั้น และเปลี่ยนภายหลังไม่ได้
+					</p>
+				</div>
+				<Switch
+					id="is-external-switch"
+					checked={isExternal}
+					onCheckedChange={setExternal}
+					{disabled}
+				/>
+			</div>
+		{:else if isExternal}
+			<p
+				class="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600"
+				data-testid="external-locked-note"
+			>
+				ศูนย์จากระบบภายนอก (External) — เปลี่ยนชนิดภายหลังไม่ได้
+			</p>
+		{/if}
+
+		{#if isExternal}
+			<Form.Field {form} name="external_url">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ลิงก์ไปยังระบบต้นทาง (External URL)</Form.Label>
+						<Input
+							{...props}
+							type="url"
+							inputmode="url"
+							bind:value={() => $formData.external_url ?? '', (v) => ($formData.external_url = v)}
+							{disabled}
+							placeholder="https://"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.Description>ต้องขึ้นต้นด้วย https:// (เว้นว่างได้)</Form.Description>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<Form.Field {form} name="capacity">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ความจุสูงสุด (Max Capacity)</Form.Label>
+						<div class="flex">
+							<Input
+								{...props}
+								type="number"
+								min="1"
+								bind:value={$formData.capacity}
+								{disabled}
+								placeholder="เช่น 150 (เว้นว่างได้)"
+								class="rounded-r-none"
+							/>
+							<span
+								class="flex items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-xs text-muted-foreground"
+								>คน</span
+							>
+						</div>
+					{/snippet}
+				</Form.Control>
+				<Form.Description>ไม่นับ occupancy — ใช้เป็นข้อมูลอ้างอิงเท่านั้น</Form.Description>
+				<Form.FieldErrors />
+			</Form.Field>
+		{/if}
+
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			<Form.Field {form} name="site_kind">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ประเภทศูนย์<span class="text-destructive">*</span></Form.Label>
+						<Select.Root type="single" bind:value={$formData.site_kind} {disabled}>
+							<Select.Trigger {...props} class={selectTriggerClass}>
+								{$formData.site_kind
+									? formatMasterLabelByCode($formData.site_kind, siteKindItems, langState.current)
+									: '— เลือกประเภทศูนย์ —'}
+							</Select.Trigger>
+							<Select.Content>
+								{#each siteKindOptions as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<Form.Field {form} name="operation_status">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>สถานะการปฏิบัติการ (Operating Status)</Form.Label>
+						<Select.Root
+							type="single"
+							bind:value={() => $formData.operation_status, selectOperationStatus}
+							disabled={disabled || operationStatusLocked}
+						>
+							<Select.Trigger {...props} class={selectTriggerClass}>
+								{operationStatusOptions.find((o) => o.value === $formData.operation_status)
+									?.label ?? '— เลือกสถานะ —'}
+							</Select.Trigger>
+							<Select.Content>
+								{#each visibleOperationStatusOptions as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<AlertDialog.Root bind:open={confirmCancelOpen}>
+				<AlertDialog.Content>
+					<AlertDialog.Header>
+						<AlertDialog.Title>ยืนยันยกเลิกศูนย์นี้?</AlertDialog.Title>
+						<AlertDialog.Description>
+							ศูนย์ที่ยกเลิกจะไม่แสดงในหน้าสาธารณะทุกหน้าและ API ภายนอก
+							และรับจอง/ลงทะเบียนล่วงหน้าไม่ได้ — ใช้กับศูนย์ที่สร้างผิดหรือไม่เคยเปิดใช้งาน
+							(ปิดศูนย์ตามปกติให้เลือก「ปิดศูนย์」) เปลี่ยนกลับเป็นสถานะอื่นได้ภายหลัง
+						</AlertDialog.Description>
+					</AlertDialog.Header>
+					<AlertDialog.Footer>
+						<AlertDialog.Cancel>ไม่ยกเลิก</AlertDialog.Cancel>
+						<AlertDialog.Action
+							class="bg-destructive text-white hover:bg-destructive/90"
+							onclick={() => {
+								$formData.operation_status = 'cancelled';
+								confirmCancelOpen = false;
+							}}
+						>
+							ยืนยันยกเลิกศูนย์
+						</AlertDialog.Action>
+					</AlertDialog.Footer>
+				</AlertDialog.Content>
+			</AlertDialog.Root>
+
+			<Form.Field {form} name="shelter_type">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ประเภทอาคาร</Form.Label>
+						<Select.Root
+							type="single"
+							bind:value={
+								() => $formData.shelter_type ?? '', (v) => ($formData.shelter_type = v || null)
+							}
+							{disabled}
+						>
+							<Select.Trigger {...props} class={selectTriggerClass}>
+								{shelterTypeItems.find((o) => o.value === $formData.shelter_type)?.label ??
+									'— เลือกประเภท —'}
+							</Select.Trigger>
+							<Select.Content>
+								{#each shelterTypeItems as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			{#if !isExternal}
+				<Form.Field {form} name="floor_count">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label>จำนวนชั้น</Form.Label>
+							<div class="flex">
+								<Input
+									{...props}
+									type="number"
+									min="1"
+									step="1"
+									value={$formData.floor_count ?? ''}
+									oninput={(e) =>
+										($formData.floor_count =
+											e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
+									{disabled}
+									placeholder="เช่น 1 หรือ 2"
+									class="rounded-r-none"
+								/>
+								<span
+									class="flex items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-xs text-muted-foreground"
+									>ชั้น</span
+								>
+							</div>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+			{/if}
+		</div>
+
+		{#if !isExternal}
+			<Form.Field {form} name="project_level">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ระดับโครงการ (Project Level)</Form.Label>
+						<Select.Root
+							type="single"
+							bind:value={
+								() => $formData.project_level ?? '',
+								(v) => ($formData.project_level = (v || null) as ProjectLevel | null)
+							}
+							{disabled}
+						>
+							<Select.Trigger {...props} class={selectTriggerClass}>
+								{projectLevelOptions.find((o) => o.value === $formData.project_level)?.label ??
+									'— เลือกระดับ —'}
+							</Select.Trigger>
+							<Select.Content>
+								{#each projectLevelOptions as opt (opt.value)}
+									<Select.Item value={opt.value} label={opt.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+		{/if}
+
+		<Form.Field {form} name="location.address">
+			<Form.Control>
+				{#snippet children({ props })}
+					<Form.Label>ที่อยู่ตามเขตการปกครอง</Form.Label>
+					<Input
+						{...props}
+						value={$formData.location?.address ?? ''}
+						oninput={(e) => {
+							if (!$formData.location) $formData.location = {};
+							$formData.location.address = e.currentTarget.value;
+						}}
+						{disabled}
+						placeholder="เช่น เทศบาลเมืองคอหงส์"
+					/>
+				{/snippet}
+			</Form.Control>
+			<Form.FieldErrors />
+		</Form.Field>
+
+		<Form.Field {form} name="location.lat">
+			<Form.Control>
+				<Form.Label>ตำแหน่งพิกัด (Location Pin)</Form.Label>
+				<LocationMapPicker
+					lat={$formData.location?.lat ?? null}
+					lng={$formData.location?.lng ?? null}
+					{disabled}
+					onchange={(newLat, newLng) => {
+						if (!$formData.location) $formData.location = {};
+						$formData.location.lat = newLat;
+						$formData.location.lng = newLng;
+					}}
+				/>
+			</Form.Control>
+			<Form.FieldErrors />
+		</Form.Field>
+		<Form.Field {form} name="location.lng">
+			<Form.FieldErrors />
+		</Form.Field>
+
+		<!-- Center manager (contact) -->
+		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
+			ผู้ประสานงานหลัก (Contact)
+		</h3>
+
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			<Form.Field {form} name="contact.name">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ผู้จัดการศูนย์</Form.Label>
+						<Input
+							{...props}
+							bind:value={
+								() => $formData.contact?.name ?? '',
+								(value) => {
+									if (!$formData.contact) $formData.contact = {};
+									$formData.contact.name = value;
+								}
+							}
+							{disabled}
+							placeholder="เช่น นาย สมชาย ใจดี"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<Form.Field {form} name="contact.phone">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>เบอร์โทร</Form.Label>
+						<Input
+							{...props}
+							type="tel"
+							value={$formData.contact?.phone ?? ''}
+							oninput={(e) => {
+								if (!$formData.contact) $formData.contact = {};
+								$formData.contact.phone = e.currentTarget.value;
+							}}
+							{disabled}
+							placeholder="เช่น 074-123456"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+		</div>
+
+		<Form.Field {form} name="operating_org">
+			<Form.Control>
+				{#snippet children({ props })}
+					<Form.Label>หน่วยงานที่ดูแล</Form.Label>
+					<Input
+						{...props}
+						value={$formData.operating_org ?? ''}
+						oninput={(e) => ($formData.operating_org = e.currentTarget.value || null)}
+						{disabled}
+						placeholder="เช่น เทศบาลนครหาดใหญ่"
+					/>
+				{/snippet}
+			</Form.Control>
+			<Form.Description>หน่วยงานที่รับผิดชอบดูแลศูนย์นี้ (เว้นว่างได้)</Form.Description>
 			<Form.FieldErrors />
 		</Form.Field>
 	{/if}
 
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-		<Form.Field {form} name="site_kind">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ประเภทศูนย์<span class="text-destructive">*</span></Form.Label>
-					<Select.Root type="single" bind:value={$formData.site_kind} {disabled}>
-						<Select.Trigger {...props} class={selectTriggerClass}>
-							{$formData.site_kind
-								? formatMasterLabelByCode($formData.site_kind, siteKindItems, langState.current)
-								: '— เลือกประเภทศูนย์ —'}
-						</Select.Trigger>
-						<Select.Content>
-							{#each siteKindOptions as opt (opt.value)}
-								<Select.Item value={opt.value} label={opt.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<Form.Field {form} name="operation_status">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>สถานะการปฏิบัติการ (Operating Status)</Form.Label>
-					<Select.Root
-						type="single"
-						bind:value={() => $formData.operation_status, selectOperationStatus}
-						disabled={disabled || operationStatusLocked}
-					>
-						<Select.Trigger {...props} class={selectTriggerClass}>
-							{operationStatusOptions.find((o) => o.value === $formData.operation_status)?.label ??
-								'— เลือกสถานะ —'}
-						</Select.Trigger>
-						<Select.Content>
-							{#each visibleOperationStatusOptions as opt (opt.value)}
-								<Select.Item value={opt.value} label={opt.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<AlertDialog.Root bind:open={confirmCancelOpen}>
-			<AlertDialog.Content>
-				<AlertDialog.Header>
-					<AlertDialog.Title>ยืนยันยกเลิกศูนย์นี้?</AlertDialog.Title>
-					<AlertDialog.Description>
-						ศูนย์ที่ยกเลิกจะไม่แสดงในหน้าสาธารณะทุกหน้าและ API ภายนอก
-						และรับจอง/ลงทะเบียนล่วงหน้าไม่ได้ — ใช้กับศูนย์ที่สร้างผิดหรือไม่เคยเปิดใช้งาน
-						(ปิดศูนย์ตามปกติให้เลือก「ปิดศูนย์」) เปลี่ยนกลับเป็นสถานะอื่นได้ภายหลัง
-					</AlertDialog.Description>
-				</AlertDialog.Header>
-				<AlertDialog.Footer>
-					<AlertDialog.Cancel>ไม่ยกเลิก</AlertDialog.Cancel>
-					<AlertDialog.Action
-						class="bg-destructive text-white hover:bg-destructive/90"
-						onclick={() => {
-							$formData.operation_status = 'cancelled';
-							confirmCancelOpen = false;
-						}}
-					>
-						ยืนยันยกเลิกศูนย์
-					</AlertDialog.Action>
-				</AlertDialog.Footer>
-			</AlertDialog.Content>
-		</AlertDialog.Root>
-
+	{#if showFeatures && !isExternal}
 		<AlertDialog.Root bind:open={confirmHideOpen}>
 			<AlertDialog.Content>
 				<AlertDialog.Header>
@@ -524,91 +729,6 @@
 				</AlertDialog.Footer>
 			</AlertDialog.Content>
 		</AlertDialog.Root>
-
-		<Form.Field {form} name="shelter_type">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ประเภทอาคาร</Form.Label>
-					<Select.Root
-						type="single"
-						bind:value={
-							() => $formData.shelter_type ?? '', (v) => ($formData.shelter_type = v || null)
-						}
-						{disabled}
-					>
-						<Select.Trigger {...props} class={selectTriggerClass}>
-							{shelterTypeItems.find((o) => o.value === $formData.shelter_type)?.label ??
-								'— เลือกประเภท —'}
-						</Select.Trigger>
-						<Select.Content>
-							{#each shelterTypeItems as opt (opt.value)}
-								<Select.Item value={opt.value} label={opt.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		{#if !isExternal}
-			<Form.Field {form} name="floor_count">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label>จำนวนชั้น</Form.Label>
-						<div class="flex">
-							<Input
-								{...props}
-								type="number"
-								min="1"
-								step="1"
-								value={$formData.floor_count ?? ''}
-								oninput={(e) =>
-									($formData.floor_count =
-										e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
-								{disabled}
-								placeholder="เช่น 1 หรือ 2"
-								class="rounded-r-none"
-							/>
-							<span
-								class="flex items-center rounded-r-md border border-l-0 border-input bg-muted px-3 text-xs text-muted-foreground"
-								>ชั้น</span
-							>
-						</div>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		{/if}
-	</div>
-
-	{#if !isExternal}
-		<Form.Field {form} name="project_level">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ระดับโครงการ (Project Level)</Form.Label>
-					<Select.Root
-						type="single"
-						bind:value={
-							() => $formData.project_level ?? '',
-							(v) => ($formData.project_level = (v || null) as ProjectLevel | null)
-						}
-						{disabled}
-					>
-						<Select.Trigger {...props} class={selectTriggerClass}>
-							{projectLevelOptions.find((o) => o.value === $formData.project_level)?.label ??
-								'— เลือกระดับ —'}
-						</Select.Trigger>
-						<Select.Content>
-							{#each projectLevelOptions as opt (opt.value)}
-								<Select.Item value={opt.value} label={opt.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
 
 		<!-- Operational feature flags (CR-016 registration steps + CR-106 Station 2) -->
 		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
@@ -810,298 +930,198 @@
 		</div>
 	{/if}
 
-	<Form.Field {form} name="location.address">
-		<Form.Control>
-			{#snippet children({ props })}
-				<Form.Label>ที่อยู่ตามเขตการปกครอง</Form.Label>
-				<Input
-					{...props}
-					value={$formData.location?.address ?? ''}
-					oninput={(e) => {
-						if (!$formData.location) $formData.location = {};
-						$formData.location.address = e.currentTarget.value;
-					}}
-					{disabled}
-					placeholder="เช่น เทศบาลเมืองคอหงส์"
-				/>
-			{/snippet}
-		</Form.Control>
-		<Form.FieldErrors />
-	</Form.Field>
+	{#if showAddress}
+		<!-- Structured address (CR-023 FR-23-0b/0c) -->
+		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
+			ที่อยู่ทางกายภาพ (Physical Address)
+		</h3>
 
-	<Form.Field {form} name="location.lat">
-		<Form.Control>
-			<Form.Label>ตำแหน่งพิกัด (Location Pin)</Form.Label>
-			<LocationMapPicker
-				lat={$formData.location?.lat ?? null}
-				lng={$formData.location?.lng ?? null}
-				{disabled}
-				onchange={(newLat, newLng) => {
-					if (!$formData.location) $formData.location = {};
-					$formData.location.lat = newLat;
-					$formData.location.lng = newLng;
-				}}
-			/>
-		</Form.Control>
-		<Form.FieldErrors />
-	</Form.Field>
-	<Form.Field {form} name="location.lng">
-		<Form.FieldErrors />
-	</Form.Field>
-
-	<!-- Structured address (CR-023 FR-23-0b/0c) -->
-	<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-		ที่อยู่ทางกายภาพ (Physical Address)
-	</h3>
-
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-		<Form.Field {form} name="municipality_zone">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>โซนเทศบาล (Municipality Zone)</Form.Label>
-					<Input
-						{...props}
-						value={$formData.municipality_zone ?? ''}
-						oninput={(e) => ($formData.municipality_zone = e.currentTarget.value || null)}
-						{disabled}
-						placeholder="ระบุเขตเทศบาล..."
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<Form.Field {form} name="community">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ชุมชน (Community)</Form.Label>
-					<Input
-						{...props}
-						value={$formData.community ?? ''}
-						oninput={(e) => ($formData.community = e.currentTarget.value || null)}
-						{disabled}
-						placeholder="ระบุชุมชน..."
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-	</div>
-
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-		{#each addressFields as field (field.key)}
-			<Form.Field {form} name={field.key}>
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			<Form.Field {form} name="municipality_zone">
 				<Form.Control>
 					{#snippet children({ props })}
-						<Form.Label>{field.label}</Form.Label>
+						<Form.Label>โซนเทศบาล (Municipality Zone)</Form.Label>
 						<Input
 							{...props}
-							value={$formData[field.key] ?? ''}
-							oninput={(e) => ($formData[field.key] = e.currentTarget.value || null)}
+							value={$formData.municipality_zone ?? ''}
+							oninput={(e) => ($formData.municipality_zone = e.currentTarget.value || null)}
 							{disabled}
-							placeholder={field.placeholder}
+							placeholder="ระบุเขตเทศบาล..."
 						/>
 					{/snippet}
 				</Form.Control>
 				<Form.FieldErrors />
 			</Form.Field>
-		{/each}
-	</div>
 
-	<!-- Province → district → subdistrict cascade (largest to smallest; each
-	     step is disabled until the previous one is chosen). -->
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
-		<Form.Field {form} name="province">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>จังหวัด</Form.Label>
-					<SearchSelect
-						name="province"
-						options={provinceItems}
-						bind:value={() => $formData.province ?? '', (v) => selectProvince(v || null)}
-						placeholder={provincesQuery.isLoading ? 'กำลังโหลด...' : 'เลือกจังหวัด...'}
-						searchPlaceholder="ค้นหาจังหวัด..."
-						emptyText="ไม่พบจังหวัด"
-						disabled={disabled || provincesQuery.isLoading}
-						controlProps={props}
-						class="h-9 rounded-md"
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<Form.Field {form} name="district">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>อำเภอ/เขต</Form.Label>
-					<SearchSelect
-						name="district"
-						options={districtItems}
-						bind:value={() => $formData.district ?? '', (v) => selectDistrict(v || null)}
-						placeholder={!$formData.province
-							? 'เลือกจังหวัดก่อน'
-							: districtsQuery.isLoading
-								? 'กำลังโหลด...'
-								: 'เลือกอำเภอ...'}
-						searchPlaceholder="ค้นหาอำเภอ..."
-						emptyText="ไม่พบอำเภอ"
-						disabled={disabled || !$formData.province || districtsQuery.isLoading}
-						controlProps={props}
-						class="h-9 rounded-md"
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<Form.Field {form} name="subdistrict">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ตำบล/แขวง</Form.Label>
-					<SearchSelect
-						name="subdistrict"
-						options={subdistrictItems}
-						bind:value={() => $formData.subdistrict ?? '', (v) => selectSubdistrict(v || null)}
-						placeholder={!$formData.district
-							? 'เลือกอำเภอก่อน'
-							: subdistrictsQuery.isLoading
-								? 'กำลังโหลด...'
-								: 'เลือกตำบล...'}
-						searchPlaceholder="ค้นหาตำบล..."
-						emptyText="ไม่พบตำบล"
-						disabled={disabled || !$formData.district || subdistrictsQuery.isLoading}
-						controlProps={props}
-						class="h-9 rounded-md"
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-	</div>
-
-	<Form.Field {form} name="postal_code">
-		<Form.Control>
-			{#snippet children({ props })}
-				<Form.Label>รหัสไปรษณีย์</Form.Label>
-				<Input
-					{...props}
-					value={$formData.postal_code ?? ''}
-					oninput={(e) => ($formData.postal_code = e.currentTarget.value || null)}
-					disabled={disabled || !$formData.subdistrict}
-					placeholder={!$formData.subdistrict ? 'เลือกตำบลก่อน' : 'เช่น 90110'}
-				/>
-			{/snippet}
-		</Form.Control>
-		<Form.FieldErrors />
-	</Form.Field>
-
-	<!-- Center manager (contact) -->
-	<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-		ผู้ประสานงานหลัก (Contact)
-	</h3>
-
-	<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-		<Form.Field {form} name="contact.name">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>ผู้จัดการศูนย์</Form.Label>
-					<Input
-						{...props}
-						bind:value={
-							() => $formData.contact?.name ?? '',
-							(value) => {
-								if (!$formData.contact) $formData.contact = {};
-								$formData.contact.name = value;
-							}
-						}
-						{disabled}
-						placeholder="เช่น นาย สมชาย ใจดี"
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-
-		<Form.Field {form} name="contact.phone">
-			<Form.Control>
-				{#snippet children({ props })}
-					<Form.Label>เบอร์โทร</Form.Label>
-					<Input
-						{...props}
-						type="tel"
-						value={$formData.contact?.phone ?? ''}
-						oninput={(e) => {
-							if (!$formData.contact) $formData.contact = {};
-							$formData.contact.phone = e.currentTarget.value;
-						}}
-						{disabled}
-						placeholder="เช่น 074-123456"
-					/>
-				{/snippet}
-			</Form.Control>
-			<Form.FieldErrors />
-		</Form.Field>
-	</div>
-
-	<Form.Field {form} name="operating_org">
-		<Form.Control>
-			{#snippet children({ props })}
-				<Form.Label>หน่วยงานที่ดูแล</Form.Label>
-				<Input
-					{...props}
-					value={$formData.operating_org ?? ''}
-					oninput={(e) => ($formData.operating_org = e.currentTarget.value || null)}
-					{disabled}
-					placeholder="เช่น เทศบาลนครหาดใหญ่"
-				/>
-			{/snippet}
-		</Form.Control>
-		<Form.Description>หน่วยงานที่รับผิดชอบดูแลศูนย์นี้ (เว้นว่างได้)</Form.Description>
-		<Form.FieldErrors />
-	</Form.Field>
-
-	{#if !isExternal}
-		<!-- Key personnel (CR-023 FR-23-2/3) -->
-		<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-			ข้อมูลบุคลากรหลัก (Key Personnel)
-		</h3>
-
-		<div class="space-y-3">
-			{#each personnelRows as row (row.key)}
-				<div class="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr]">
-					<div class="space-y-1">
-						<span class="text-sm font-medium">{row.label}</span>
+			<Form.Field {form} name="community">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ชุมชน (Community)</Form.Label>
 						<Input
-							bind:value={
-								() => $formData.key_personnel?.[row.key]?.name ?? '',
-								(value) => {
-									ensureKeyPersonnel();
-									$formData.key_personnel![row.key] = {
-										...$formData.key_personnel![row.key],
-										name: value || null
-									};
-								}
-							}
+							{...props}
+							value={$formData.community ?? ''}
+							oninput={(e) => ($formData.community = e.currentTarget.value || null)}
 							{disabled}
-							placeholder="ชื่อ-สกุล"
+							placeholder="ระบุชุมชน..."
 						/>
-					</div>
-					<Input
-						type="tel"
-						value={$formData.key_personnel?.[row.key]?.phone ?? ''}
-						oninput={(e) => {
-							ensureKeyPersonnel();
-							$formData.key_personnel![row.key] = {
-								...$formData.key_personnel![row.key],
-								phone: e.currentTarget.value || null
-							};
-						}}
-						{disabled}
-						placeholder="เบอร์โทร"
-					/>
-				</div>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+		</div>
+
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+			{#each addressFields as field (field.key)}
+				<Form.Field {form} name={field.key}>
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label>{field.label}</Form.Label>
+							<Input
+								{...props}
+								value={$formData[field.key] ?? ''}
+								oninput={(e) => ($formData[field.key] = e.currentTarget.value || null)}
+								{disabled}
+								placeholder={field.placeholder}
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
 			{/each}
 		</div>
+
+		<!-- Province → district → subdistrict cascade (largest to smallest; each
+	     step is disabled until the previous one is chosen). -->
+		<div class="grid grid-cols-1 gap-4 md:grid-cols-3">
+			<Form.Field {form} name="province">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>จังหวัด</Form.Label>
+						<SearchSelect
+							name="province"
+							options={provinceItems}
+							bind:value={() => $formData.province ?? '', (v) => selectProvince(v || null)}
+							placeholder={provincesQuery.isLoading ? 'กำลังโหลด...' : 'เลือกจังหวัด...'}
+							searchPlaceholder="ค้นหาจังหวัด..."
+							emptyText="ไม่พบจังหวัด"
+							disabled={disabled || provincesQuery.isLoading}
+							controlProps={props}
+							class="h-9 rounded-md"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<Form.Field {form} name="district">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>อำเภอ/เขต</Form.Label>
+						<SearchSelect
+							name="district"
+							options={districtItems}
+							bind:value={() => $formData.district ?? '', (v) => selectDistrict(v || null)}
+							placeholder={!$formData.province
+								? 'เลือกจังหวัดก่อน'
+								: districtsQuery.isLoading
+									? 'กำลังโหลด...'
+									: 'เลือกอำเภอ...'}
+							searchPlaceholder="ค้นหาอำเภอ..."
+							emptyText="ไม่พบอำเภอ"
+							disabled={disabled || !$formData.province || districtsQuery.isLoading}
+							controlProps={props}
+							class="h-9 rounded-md"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+
+			<Form.Field {form} name="subdistrict">
+				<Form.Control>
+					{#snippet children({ props })}
+						<Form.Label>ตำบล/แขวง</Form.Label>
+						<SearchSelect
+							name="subdistrict"
+							options={subdistrictItems}
+							bind:value={() => $formData.subdistrict ?? '', (v) => selectSubdistrict(v || null)}
+							placeholder={!$formData.district
+								? 'เลือกอำเภอก่อน'
+								: subdistrictsQuery.isLoading
+									? 'กำลังโหลด...'
+									: 'เลือกตำบล...'}
+							searchPlaceholder="ค้นหาตำบล..."
+							emptyText="ไม่พบตำบล"
+							disabled={disabled || !$formData.district || subdistrictsQuery.isLoading}
+							controlProps={props}
+							class="h-9 rounded-md"
+						/>
+					{/snippet}
+				</Form.Control>
+				<Form.FieldErrors />
+			</Form.Field>
+		</div>
+
+		<Form.Field {form} name="postal_code">
+			<Form.Control>
+				{#snippet children({ props })}
+					<Form.Label>รหัสไปรษณีย์</Form.Label>
+					<Input
+						{...props}
+						value={$formData.postal_code ?? ''}
+						oninput={(e) => ($formData.postal_code = e.currentTarget.value || null)}
+						disabled={disabled || !$formData.subdistrict}
+						placeholder={!$formData.subdistrict ? 'เลือกตำบลก่อน' : 'เช่น 90110'}
+					/>
+				{/snippet}
+			</Form.Control>
+			<Form.FieldErrors />
+		</Form.Field>
 	{/if}
-</section>
+
+	{#if showPersonnel}
+		{#if !isExternal}
+			<!-- Key personnel (CR-023 FR-23-2/3) -->
+			<h3 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
+				ข้อมูลบุคลากรหลัก (Key Personnel)
+			</h3>
+
+			<div class="space-y-3">
+				{#each personnelRows as row (row.key)}
+					<div class="grid grid-cols-1 items-end gap-3 md:grid-cols-[1fr_1fr]">
+						<div class="space-y-1">
+							<span class="text-sm font-medium">{row.label}</span>
+							<Input
+								bind:value={
+									() => $formData.key_personnel?.[row.key]?.name ?? '',
+									(value) => {
+										ensureKeyPersonnel();
+										$formData.key_personnel![row.key] = {
+											...$formData.key_personnel![row.key],
+											name: value || null
+										};
+									}
+								}
+								{disabled}
+								placeholder="ชื่อ-สกุล"
+							/>
+						</div>
+						<Input
+							type="tel"
+							value={$formData.key_personnel?.[row.key]?.phone ?? ''}
+							oninput={(e) => {
+								ensureKeyPersonnel();
+								$formData.key_personnel![row.key] = {
+									...$formData.key_personnel![row.key],
+									phone: e.currentTarget.value || null
+								};
+							}}
+							{disabled}
+							placeholder="เบอร์โทร"
+						/>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	{/if}
+</svelte:element>

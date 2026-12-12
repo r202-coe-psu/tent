@@ -1,6 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
@@ -22,7 +24,8 @@
 		type ShelterCloseJobView,
 		type SiteKind,
 		BasicInfoSection,
-		ZonesFacilitiesSection,
+		ZonesSection,
+		SiteFacilitiesSection,
 		FoodDistributionSection,
 		StoragePointsSection,
 		UtilitiesSection,
@@ -40,35 +43,59 @@
 	import { sameSubStorage } from '../domain/storage-points';
 	import {
 		editsSubStorage,
-		formMetaAfterSave,
 		shelterFormSchema,
-		shelterPatchInput,
 		withoutFormMeta,
 		type ShelterForm
 	} from '../domain/shelter-form';
+	import { sectionProgress, type SectionId } from '../domain/section-progress';
+	import {
+		SHELTER_TAB_FIELDS,
+		SHELTER_TAB_LABELS,
+		SHELTER_TAB_SAVE_LABELS,
+		applySavedTab,
+		dirtyTabs,
+		parseShelterTab,
+		resetTab,
+		tabPatchInput,
+		tabsSavedTogether,
+		type ShelterTabId
+	} from '../domain/shelter-tabs';
+	import { sumOpenZoneCapacity, withDefaultZone, makeDefaultZone } from '../domain/zone-capacity';
 	import { ServiceRequestError } from '$lib/api/service';
-	import { collectErrorMessages, findInvalidSectionIds } from './shelter-form-validation';
-	import ShelterFormStickyNav from './shelter-form-sticky-nav.svelte';
+	import type { ZoneTransitionResponse } from '../data/shelters.api';
+	import {
+		collectErrorMessagesForFields,
+		findInvalidSectionIds,
+		topLevelErrorKeys
+	} from './shelter-form-validation';
 	import ShelterActorsLine from './shelter-actors-line.svelte';
 	import { auditLogKeys, EntityHistory } from '$lib/features/audit-log';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { isShelterManager, isSystemAdmin } from '$lib/auth/roles';
-	import { createScrollSpy } from '$lib/utils/scroll-spy';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import Building2 from '@lucide/svelte/icons/building-2';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import BookText from '@lucide/svelte/icons/book-text';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UtensilsCrossed from '@lucide/svelte/icons/utensils-crossed';
 	import Warehouse from '@lucide/svelte/icons/warehouse';
 	import Zap from '@lucide/svelte/icons/zap';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
-	import PawPrint from '@lucide/svelte/icons/paw-print';
-	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import Car from '@lucide/svelte/icons/car';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import BackLink from '$lib/components/back-link.svelte';
+	import { usePageHeader } from '$lib/components/page-header-context.svelte';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import HistoryIcon from '@lucide/svelte/icons/history';
+	import { useMasterData, formatMasterLabelByCode } from '$lib/features/master-data';
+	import { langState } from '$lib/states/i18n.svelte';
+	import { isTabIncomplete, tabSummary } from '../domain/tab-summary';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 
@@ -84,16 +111,11 @@
 	}: {
 		id?: string;
 		isEdit: boolean;
-		/** Cancel/back target. */
 		basePath?: string;
-		/** Visible name of `basePath`, shown on the back link. */
 		backLabel?: string;
-		/** Prefix of the `…/edit/{code}` route opened after create; defaults to `basePath`. */
 		editBasePath?: string;
 		siteKind?: SiteKind;
-		/** Lots still holding stock at a storage point; blocks its delete button (CR-230 FR-11). */
 		stockedLotCount?: (pointId: string) => number;
-		/** False while the ledger behind `stockedLotCount` is still loading. */
 		stockReady?: boolean;
 	} = $props();
 
@@ -118,7 +140,31 @@
 	// CR-219 FR-15: saving a not-yet-closed shelter as `closed` goes through the confirm modal
 	// first; the form data waits here until the close request has finished.
 	let closeDialogOpen = $state(false);
-	let pendingCloseData = $state.raw<ShelterForm | null>(null);
+	// Measured heights of the pinned title and tab bars: they set the tab bar's sticky offset
+	// and the scroll margin that keeps a scrolled-to section clear of both bars.
+	let titleBarHeight = $state(0);
+	let tabBarHeight = $state(0);
+
+	// Which site-detail accordions are open. `open` follows this set rather than a constant: a
+	// section re-renders whenever its progress badge changes (on every keystroke), and a constant
+	// `open` then snapped a section the user had opened shut while they typed in it.
+	const openSections = new SvelteSet<SectionId>(['area']);
+
+	// The tab bar is pinned from `sm` up. Once it is stuck (the zero-height marker placed right
+	// before it has scrolled above it), its tabs turn into whole cards with a rule under the bar,
+	// so the content scrolling beneath does not run into tabs that were drawn to join the panel.
+	let tabBarMarker = $state<HTMLElement | null>(null);
+	let tabBarEl = $state<HTMLElement | null>(null);
+	let tabBarStuck = $state(false);
+	function measureTabBarStuck() {
+		if (!tabBarMarker || !tabBarEl) return;
+		tabBarStuck =
+			tabBarMarker.getBoundingClientRect().top < tabBarEl.getBoundingClientRect().top - 1;
+	}
+
+	// See the page header effect below `superForm`.
+	const pageHeader = usePageHeader();
+	let pendingClose = $state.raw<{ tab: ShelterTabId; data: ShelterForm } | null>(null);
 	const storedStatus = $derived(shelterQuery.data?.operation_status);
 
 	// CR-219 FR-23: only SA / this shelter's manager may pick "closed" (create mode is unchanged).
@@ -161,23 +207,20 @@
 
 	function handleCloseCancel() {
 		// FR-18: nothing was sent; put the select back to the stored value.
-		pendingCloseData = null;
+		pendingClose = null;
 		revertOperationStatus();
 	}
 
 	type ShelterDoc = NonNullable<typeof shelterQuery.data>;
 
-	/**
-	 * The form data for a stored shelter doc, including the `_rev` and points it was loaded from
-	 * (CR-230 A1). Keeping them in the form data means they are always replaced together with the
-	 * fields, whoever writes the fields.
-	 */
 	function formValuesFromDoc(d: ShelterDoc): ShelterForm {
+		const external = d.is_external === true;
+		const zones = external ? (d.zones ?? []) : withDefaultZone(d.zones);
 		return {
 			name: d.name,
 			site_kind: d.site_kind,
 			operation_status: d.operation_status,
-			is_external: d.is_external === true,
+			is_external: external,
 			external_url: d.external_url ?? null,
 			name_short: d.name_short ?? null,
 			operating_org: d.operating_org ?? null,
@@ -196,14 +239,14 @@
 			province: d.province ?? null,
 			postal_code: d.postal_code ?? null,
 			key_personnel: d.key_personnel ?? { eoc_liaison: {}, medical_lead: {}, kitchen_lead: {} },
-			capacity: d.is_external === true && !d.capacity ? undefined : d.capacity,
+			capacity: external ? (d.capacity ?? undefined) : sumOpenZoneCapacity(zones),
 			area_m2: d.area_m2 ?? null,
 			area_type: (d.area_type ?? null) as Shelter['area_type'],
-			facilities: d.facilities ?? {},
+			facilities: withSplitShowers(d.facilities ?? {}),
 			common_areas: d.common_areas ?? { sub_storage: [] },
 			utilities: d.utilities ?? { communications: [] },
 			risk: d.risk ?? {},
-			zones: d.zones ?? [],
+			zones,
 			food_distribution_points: d.food_distribution_points ?? [],
 			parking_points: d.parking_points ?? [],
 			admission_policy: d.admission_policy ?? { ...EMPTY_ADMISSION_POLICY },
@@ -214,67 +257,136 @@
 				...(d.feature_flags ?? {})
 			},
 			_rev: d._rev,
-			// A copy: an in-place edit of the form's points must not also change the snapshot.
 			_loaded_sub_storage: $state.snapshot(d.common_areas?.sub_storage ?? [])
 		} as ShelterForm;
+	}
+
+	function withSplitShowers(facilities: NonNullable<ShelterDoc['facilities']>) {
+		const showers = Number(facilities.showers) || 0;
+		const split =
+			facilities.showers_male != null ||
+			facilities.showers_female != null ||
+			facilities.showers_unisex != null;
+		return showers > 0 && !split ? { ...facilities, showers_unisex: showers } : facilities;
 	}
 
 	const SHELTER_CONFLICT_MESSAGE =
 		'ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง';
 
-	/**
-	 * Replace the form with `doc`. `untaint-all` makes the doc the clean baseline, so `isTainted`
-	 * only ever means "the user edited something".
-	 */
-	function seedForm(doc: ShelterDoc) {
-		formData.set(formValuesFromDoc(doc), { taint: 'untaint-all' });
+	let baseline = $state.raw<ShelterForm | null>(null);
+
+	async function captureBaseline() {
+		await tick();
+		baseline = structuredClone($state.snapshot($formData)) as ShelterForm;
 	}
 
-	/** Replace the form with the latest doc in the cache (the 409 path; the hook refetched it first). */
+	function seedForm(doc: ShelterDoc) {
+		const values = formValuesFromDoc(doc);
+		baseline = structuredClone(values);
+		formData.set(values, { taint: 'untaint-all' });
+		captureBaseline();
+	}
+
 	function reloadFromLatest() {
 		const latest = queryClient.getQueryData<ShelterDoc>(sheltersKeys.detail(id));
 		if (latest) seedForm(latest);
 	}
 
-	/**
-	 * Edit save. `rev` defaults to the one the form data was loaded with. The hook's `onError` has
-	 * awaited the refetch before this call's `onError` runs, and superforms' own write-back of the
-	 * submitted data happened when `onUpdate` returned, so a 409 reload is the last write.
-	 * On success only `_rev` and the loaded points move on (to what this save wrote), so the next
-	 * save does not 409 against our own write; typed-since fields stay. Skipped when the form was
-	 * reseeded meanwhile: its `_rev` is then not the one this data was loaded with.
-	 */
-	function saveEdit(data: ShelterForm, rev = data._rev) {
+	let savingTab = $state<ShelterTabId | null>(null);
+
+	function saveEdit(tab: ShelterTabId, data: ShelterForm, rev = data._rev) {
+		if (!baseline) return;
+		const input = tabPatchInput(data, tab, {
+			loadedSubStorage: data._loaded_sub_storage as SubStorageItem[] | undefined,
+			baseline
+		});
+		savingTab = tab;
 		updateMutation.mutate(
-			{ code: id, input: shelterPatchInput(data), rev },
+			{ code: id, input, rev },
 			{
 				onSuccess: (result) => {
-					if ($formData._rev !== data._rev) return;
-					formData.update((d) => ({ ...d, ...formMetaAfterSave(data, result.rev) }), {
-						taint: false
-					});
+					if ($formData._rev !== data._rev || !baseline) return;
+					baseline = {
+						...applySavedTab(baseline, data, tab),
+						_rev: result.rev,
+						_loaded_sub_storage:
+							tab === 'service-points' && editsSubStorage(data)
+								? structuredClone(data.common_areas?.sub_storage ?? [])
+								: baseline._loaded_sub_storage
+					};
+					formData.update(
+						(d) => ({
+							...d,
+							_rev: result.rev,
+							_loaded_sub_storage:
+								tab === 'service-points' && editsSubStorage(data)
+									? structuredClone(data.common_areas?.sub_storage ?? [])
+									: d._loaded_sub_storage
+						}),
+						{ taint: false }
+					);
 				},
 				onError: (err) => {
 					if (err instanceof ServiceRequestError && err.status === 409) reloadFromLatest();
+				},
+				onSettled: () => {
+					savingTab = null;
 				}
 			}
 		);
 	}
 
+	function handleZoneTransitioned(result: ZoneTransitionResponse) {
+		const z = result.zone;
+		const syncRev = !docIsNewer;
+		const applyTo = (zones: ShelterForm['zones']) =>
+			zones.map((zone) =>
+				zone.code === z.code
+					? {
+							...zone,
+							status: z.status,
+							closed_at: z.closed_at,
+							closed_by: z.closed_by,
+							reopened_at: z.reopened_at,
+							reopened_by: z.reopened_by,
+							reason: z.reason
+						}
+					: zone
+			);
+		formData.update(
+			(d) => {
+				const zones = applyTo(d.zones);
+				return {
+					...d,
+					zones,
+					capacity: sumOpenZoneCapacity(zones),
+					...(syncRev ? { _rev: result.rev } : {})
+				};
+			},
+			{ taint: false }
+		);
+		if (baseline) {
+			baseline = {
+				...baseline,
+				zones: applyTo(baseline.zones),
+				capacity: result.capacity,
+				...(syncRev ? { _rev: result.rev } : {})
+			};
+		}
+	}
+
 	async function handleCloseFinish(view: ShelterCloseJobView) {
-		const data = pendingCloseData;
-		pendingCloseData = null;
+		const pending = pendingClose;
+		pendingClose = null;
 		queryClient.invalidateQueries({ queryKey: sheltersKeys.closeActive(id) });
-		if (view.status !== 'completed' || !view.closed || !data) {
+		if (view.status !== 'completed' || !view.closed || !pending) {
 			revertOperationStatus();
 			return;
 		}
-		// Registry is closed now, so the normal save (other edited fields) passes the PATCH guard.
-		// The close route rewrote the doc, so this save needs the fresh `_rev`. Points edited in this
-		// form must not land over points someone else changed meanwhile: `data` carries the points
-		// it was loaded with, so compare those with the fresh doc.
+		const { tab, data } = pending;
 		const fresh = await shelterQuery.refetch();
 		if (
+			tab === 'service-points' &&
 			editsSubStorage(data) &&
 			fresh.data &&
 			!sameSubStorage(
@@ -286,49 +398,134 @@
 			reloadFromLatest();
 			return;
 		}
-		saveEdit(data, fresh.data?._rev ?? data._rev);
+		saveEdit(tab, data, fresh.data?._rev ?? data._rev);
 	}
 
-	const allSections = [
-		{ id: 'basic-info', label: 'ข้อมูลพื้นฐานและที่ตั้ง', icon: MapPin },
-		{ id: 'capacity', label: 'ความจุ โซน และสิ่งอำนวยความสะดวก', icon: Building2 },
-		{ id: 'food-distribution', label: 'จุดแจกอาหาร', icon: UtensilsCrossed },
-		{ id: 'storage-points', label: 'จุดเก็บของ', icon: Warehouse },
-		{ id: 'utilities', label: 'สถานะสาธารณูปโภคพื้นฐาน', icon: Zap },
-		{ id: 'risk', label: 'ประเมินความเสี่ยงและโครงสร้าง', icon: ShieldAlert },
-		{ id: 'admission-policy', label: 'นโยบายการรับผู้พักพิง', icon: PawPrint },
-		{ id: 'luggage-policy', label: 'นโยบายทรัพย์สิน / สัมภาระ', icon: Briefcase },
-		{ id: 'parking-policy', label: 'นโยบายยานพาหนะ', icon: Car },
-		{ id: 'parking-points', label: 'จุดจอดรถ', icon: Car }
-	];
-
-	let activeSection = $state('basic-info');
-	let showValidationSummary = $state(false);
-
-	const scrollSpy = createScrollSpy({
-		sectionIds: () => sections.map((s) => s.id),
-		prefix: '',
-		stickyVar: '--shelter-form-sticky-top',
-		onActiveChange: (id) => {
-			activeSection = id;
+	const TAB_META: Record<
+		ShelterTabId,
+		{
+			icon: typeof MapPin;
+			subtitle: string;
+			active: string;
+			iconActive: string;
+			iconIdle: string;
+			panel: string;
 		}
+	> = {
+		general: {
+			icon: Building2,
+			subtitle: 'ศูนย์นี้คืออะไร อยู่ไหน ติดต่อใคร สถานะตอนนี้ และโซนที่พักกับความจุ',
+			active: 'border-t-2 border-t-[#0A5C99] bg-sky-50',
+			iconActive: 'bg-[#0A5C99] text-white',
+			iconIdle: 'bg-sky-100 text-sky-700',
+			panel: 'border-sky-200 bg-sky-50/70'
+		},
+		features: {
+			icon: SlidersHorizontal,
+			subtitle:
+				'เปิด/ปิดฟีเจอร์ที่ศูนย์นี้ใช้ — หน้าสาธารณะ การส่งต่อ ตู้ Kiosk และขั้นตอนที่บันทึกตอนลงทะเบียน',
+			active: 'border-t-2 border-t-violet-600 bg-violet-50',
+			iconActive: 'bg-violet-600 text-white',
+			iconIdle: 'bg-violet-100 text-violet-700',
+			panel: 'border-violet-200 bg-violet-50/70'
+		},
+		'service-points': {
+			icon: MapPin,
+			subtitle: 'จุดแจกอาหาร จุดเก็บของ และจุดจอดรถภายในศูนย์',
+			active: 'border-t-2 border-t-teal-600 bg-teal-50',
+			iconActive: 'bg-teal-700 text-white',
+			iconIdle: 'bg-teal-100 text-teal-700',
+			panel: 'border-teal-200 bg-teal-50/70'
+		},
+		site: {
+			icon: BookText,
+			subtitle:
+				'กรอกครั้งเดียว แก้น้อย — พื้นที่ใช้สอย ที่อยู่ บุคลากร ห้องน้ำและพื้นที่ส่วนกลาง สาธารณูปโภค ความเสี่ยง',
+			active: 'border-t-2 border-t-amber-700 bg-amber-50',
+			iconActive: 'bg-amber-700 text-white',
+			iconIdle: 'bg-amber-100 text-amber-700',
+			panel: 'border-amber-200 bg-amber-50/70'
+		},
+		policy: {
+			icon: ShieldCheck,
+			subtitle:
+				'กติกาที่ศูนย์ใช้กับผู้เข้าพัก — การรับผู้พักพิงและกลุ่มเปราะบาง สัตว์เลี้ยง สัมภาระ และการจอดรถ',
+			active: 'border-t-2 border-t-rose-700 bg-rose-50',
+			iconActive: 'bg-rose-700 text-white',
+			iconIdle: 'bg-rose-100 text-rose-700',
+			panel: 'border-rose-200 bg-rose-50/70'
+		},
+		history: {
+			icon: HistoryIcon,
+			subtitle: 'การเปลี่ยนแปลงข้อมูลศูนย์ทุกแท็บ — ใคร แก้อะไร เมื่อไร',
+			active: 'border-t-2 border-t-slate-600 bg-slate-50',
+			iconActive: 'bg-slate-600 text-white',
+			iconIdle: 'bg-slate-100 text-slate-600',
+			panel: 'border-slate-200 bg-slate-50/70'
+		}
+	};
+
+	let pendingTabParam = $state<string | null | undefined>(undefined);
+	const tabParam = $derived(
+		pendingTabParam === undefined ? page.url.searchParams.get('tab') : pendingTabParam
+	);
+	const activeTab = $derived.by(() => {
+		const tab = parseShelterTab(tabParam);
+		return visibleTabs.includes(tab) ? tab : 'general';
 	});
 
-	function navigateToSection(id: string) {
-		activeSection = id;
-		scrollSpy.pause();
-		document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	function navigateTab(value: string | null, replaceState: boolean) {
+		pendingTabParam = value;
+		const url = new URL(page.url);
+		if (value === null) url.searchParams.delete('tab');
+		else url.searchParams.set('tab', value);
+		goto(url, { replaceState, keepFocus: true, noScroll: true }).finally(() => {
+			if (pendingTabParam === value) pendingTabParam = undefined;
+		});
 	}
+
+	const TAB_KEYS = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
+
+	async function onTabKeydown(event: KeyboardEvent, tab: ShelterTabId) {
+		if (!TAB_KEYS.includes(event.key)) return;
+		event.preventDefault();
+		const count = visibleTabs.length;
+		const index = visibleTabs.indexOf(tab);
+		const nextIndex =
+			event.key === 'Home'
+				? 0
+				: event.key === 'End'
+					? count - 1
+					: event.key === 'ArrowRight'
+						? (index + 1) % count
+						: (index - 1 + count) % count;
+		const next = visibleTabs[nextIndex];
+		selectTab(next);
+		await tick();
+		document.getElementById(`tab-${next}`)?.focus();
+	}
+
+	function selectTab(tab: ShelterTabId) {
+		if (tab === activeTab && tabParam !== null) return;
+		navigateTab(tab, true);
+	}
+
+	let showValidationSummary = $state(false);
 
 	const form = superForm(defaults(zod4(shelterFormSchema)), {
 		SPA: true,
 		dataType: 'json',
 		validators: zod4(shelterFormSchema),
 		resetForm: false,
-		// SPA form with no server load to refresh; `invalidateAll` would only delay superforms'
-		// write-back of the submitted data, which could then land after a 409 reload.
 		invalidateAll: false,
+		onSubmit: () => {
+			syncDerivedFields();
+		},
 		onUpdate: async ({ form: validated, cancel }) => {
+			if (isEdit) {
+				cancel();
+				return;
+			}
 			if (!validated.valid) {
 				showValidationSummary = true;
 				await revealValidationIssues(validated.errors);
@@ -336,55 +533,80 @@
 			}
 
 			showValidationSummary = false;
-			const data = validated.data;
-
-			if (isEdit && needsShelterCloseModal(storedStatus, data.operation_status)) {
-				pendingCloseData = data;
-				closeDialogOpen = true;
-				// Nothing is saved yet: a result superforms applies would untaint the form, and the
-				// seed effect would then replace the user's edits with a newer doc before the modal
-				// even opens. Cancelled, the form keeps its data and its taint for the whole flow.
-				cancel();
-				return;
-			}
-
-			if (isEdit) {
-				// Stay on the edit form; toasts come from useUpdateShelter.
-				saveEdit(data);
-			} else {
-				createMutation.mutate(withoutFormMeta(data), {
-					onSuccess: (result) => {
-						// Deep-link to edit so further saves are updates and users unlock.
-						// Success toast comes from useCreateShelter.
-						if (result?.code) {
-							goto(`${resolvedEditBasePath}/edit/${encodeURIComponent(result.code)}`);
-						}
+			createMutation.mutate(withoutFormMeta(validated.data), {
+				onSuccess: (result) => {
+					if (result?.code) {
+						goto(`${resolvedEditBasePath}/edit/${encodeURIComponent(result.code)}`);
 					}
-				});
-			}
+				}
+			});
 		}
 	});
 
-	const { form: formData, submitting, enhance, errors, tainted, isTainted } = form;
+	const { form: formData, submitting, enhance, errors, isTainted, tainted } = form;
 
-	// CR-252 FR-19: an external shelter keeps only basic info — the other sections are not rendered.
-	const isExternal = $derived($formData.is_external === true);
-
-	const sections = $derived(isExternal ? allSections.slice(0, 1) : allSections);
-
-	const invalidSectionIds = $derived.by(() =>
-		showValidationSummary ? findInvalidSectionIds($errors) : []
-	);
-	const sectionsWithErrorsSet = $derived(new Set(invalidSectionIds));
-
-	const validationMessages = $derived.by(() => {
-		if (!showValidationSummary) return [] as string[];
-		return collectErrorMessages($errors);
+	// Under the back-office layout the header shows "จัดการศูนย์พักพิง / <name>" and this page drops
+	// its own back link (back-office has no shelter list to return to); elsewhere it keeps it.
+	$effect(() => {
+		if (!pageHeader) return;
+		pageHeader.crumb = isEdit ? $formData.name || id || null : 'สร้างศูนย์พักพิงใหม่';
+		return () => {
+			pageHeader.crumb = null;
+		};
 	});
 
-	// Ensure nested optional objects exist so child sections can bind safely.
-	// Done synchronously at form-init time (not inside $effect) to avoid the
-	// reactive loop that reads then writes the same $formData keys.
+	const isExternal = $derived($formData.is_external === true);
+
+	const showHistoryTab = $derived(isEdit && !!id && canCloseShelter);
+	const visibleTabs = $derived<ShelterTabId[]>([
+		...((isExternal
+			? ['general']
+			: ['general', 'features', 'service-points', 'site', 'policy']) as ShelterTabId[]),
+		...(showHistoryTab ? (['history'] as ShelterTabId[]) : [])
+	]);
+
+	const mobileMenuMode = $derived(isEdit && visibleTabs.length > 1);
+	const showMobileMenu = $derived(mobileMenuMode && tabParam === null);
+
+	function openSection(tab: ShelterTabId) {
+		navigateTab(tab, false);
+		window.scrollTo({ top: 0 });
+	}
+
+	function backToMenu() {
+		navigateTab(null, true);
+		window.scrollTo({ top: 0 });
+	}
+
+	const siteKindQuery = useMasterData(() => 'site_kind');
+	const siteKindLabel = $derived.by(() => {
+		const items = siteKindQuery.data?.items ?? [];
+		const code = $formData.site_kind;
+		return items.some((item) => item.code === code)
+			? formatMasterLabelByCode(code, items, langState.current)
+			: '';
+	});
+
+	const zoneTotals = $derived(sumOpenZoneCapacity($formData.zones));
+	const zonesIncomplete = $derived(
+		!isExternal &&
+			($formData.zones.length === 0 || $formData.zones.some((z) => !(Number(z.capacity) > 0)))
+	);
+
+	function syncDerivedFields() {
+		if (isExternal) {
+			$formData.zones = [];
+		} else {
+			$formData.capacity = zoneTotals;
+		}
+	}
+
+	const invalidTabIds = $derived.by(() =>
+		showValidationSummary ? findInvalidSectionIds($errors, SHELTER_TAB_FIELDS) : []
+	);
+
+	const dirtyTabIds = $derived(isEdit ? dirtyTabs($formData, baseline) : []);
+
 	if (!$formData.location) $formData.location = {};
 	if (!$formData.contact) $formData.contact = {};
 	if (!$formData.key_personnel)
@@ -396,17 +618,17 @@
 	if (!$formData.food_distribution_points) $formData.food_distribution_points = [];
 	if (!$formData.parking_points) $formData.parking_points = [];
 
-	// `.pre` so a kind carried in from the list filter (FR-11) lands before the master default seeds.
 	$effect.pre(() => {
 		if (!isEdit && siteKind && !$formData.site_kind) $formData.site_kind = siteKind;
+		if (!isEdit && !isExternal && $formData.zones.length === 0) {
+			$formData.zones = [makeDefaultZone()];
+		}
 	});
 
-	// The stored doc moved past the one the form was loaded from (first load, or someone saved).
 	const docIsNewer = $derived(!!shelterQuery.data && shelterQuery.data._rev !== $formData._rev);
-	// Before the first load the form only holds init defaults (which taint it), so there is
-	// nothing of the user's to protect yet.
-	const hasUnsavedEdits = $derived($formData._rev !== undefined && isTainted($tainted));
-	// Unsaved edits are never replaced: they get a notice instead.
+	const hasUnsavedEdits = $derived(
+		$formData._rev !== undefined && (isEdit ? dirtyTabIds.length > 0 : isTainted($tainted))
+	);
 	const showNewerDocNotice = $derived(docIsNewer && hasUnsavedEdits);
 
 	$effect(() => {
@@ -418,38 +640,98 @@
 	const isError = $derived(isEdit ? shelterQuery.isError : false);
 	const errorMessage = $derived(isEdit ? (shelterQuery.error?.message ?? '') : '');
 
-	async function revealValidationIssues(formErrors: unknown) {
-		const invalidIds = findInvalidSectionIds(formErrors);
-		const messages = collectErrorMessages(formErrors);
-
-		if (invalidIds.length > 0) {
-			navigateToSection(invalidIds[0]!);
+	async function revealValidationIssues(
+		formErrors: unknown,
+		onlyTabs: readonly ShelterTabId[] | null = null
+	) {
+		const invalidIds = findInvalidSectionIds(formErrors, SHELTER_TAB_FIELDS).filter(
+			(tab) => !onlyTabs || onlyTabs.includes(tab as ShelterTabId)
+		);
+		const first = invalidIds[0] as ShelterTabId | undefined;
+		if (first && first !== activeTab) {
+			selectTab(first);
 			await tick();
 		}
+		await tick();
 
-		const firstInvalid = document.querySelector<HTMLElement>('#shelter-form [aria-invalid="true"]');
+		document.querySelectorAll<HTMLDetailsElement>('#shelter-form details').forEach((el) => {
+			if (el.querySelector('[aria-invalid="true"]')) el.open = true;
+		});
+
+		const firstInvalid = document.querySelector<HTMLElement>(
+			'#shelter-form [role="tabpanel"]:not([hidden]) [aria-invalid="true"]'
+		);
 		firstInvalid?.focus();
 		firstInvalid?.scrollIntoView({ behavior: 'smooth', block: 'center' });
 
-		const categoryLabels = invalidIds
-			.map((id) => sections.find((s) => s.id === id)?.label)
-			.filter(Boolean);
-		const descriptionParts: string[] = [];
-		if (categoryLabels.length > 0) {
-			descriptionParts.push(`หมวดที่ต้องแก้: ${categoryLabels.join(', ')}`);
-		}
+		const labels = invalidIds.map((tab) => SHELTER_TAB_LABELS[tab as ShelterTabId]);
+		const messages = invalidIds.flatMap((tab) =>
+			collectErrorMessagesForFields(formErrors, tab, SHELTER_TAB_FIELDS)
+		);
+		const description: string[] = [];
+		if (labels.length > 0) description.push(`แท็บที่ต้องแก้: ${labels.join(', ')}`);
 		if (messages.length > 0) {
-			descriptionParts.push(messages.slice(0, 4).join('\n'));
-			if (messages.length > 4) {
-				descriptionParts.push(`และอีก ${messages.length - 4} รายการ`);
-			}
+			description.push(messages.slice(0, 4).join('\n'));
+			if (messages.length > 4) description.push(`และอีก ${messages.length - 4} รายการ`);
 		}
-
 		toast.error('กรุณากรอกข้อมูลให้ครบถ้วนและถูกต้อง', {
-			description: descriptionParts.length > 0 ? descriptionParts.join('\n') : undefined,
+			description: description.length > 0 ? description.join('\n') : undefined,
 			duration: 8000
 		});
 	}
+
+	async function saveTab(tab: ShelterTabId) {
+		if (!isEdit || !baseline || isPending) return;
+		syncDerivedFields();
+		const result = await form.validateForm({ update: false });
+		const invalidHere = findInvalidSectionIds(result.errors, SHELTER_TAB_FIELDS).some((id) =>
+			tabsSavedTogether(tab).includes(id as ShelterTabId)
+		);
+		if (invalidHere) {
+			showValidationSummary = true;
+			await form.validateForm({ update: true });
+			await revealValidationIssues({ ...(result.errors as object) }, tabsSavedTogether(tab));
+			return;
+		}
+		showValidationSummary = false;
+		const data = (
+			result.valid ? result.data : structuredClone($state.snapshot($formData))
+		) as ShelterForm;
+
+		if (tab === 'general' && needsShelterCloseModal(storedStatus, data.operation_status)) {
+			pendingClose = { tab, data };
+			closeDialogOpen = true;
+			return;
+		}
+		saveEdit(tab, data);
+	}
+
+	function cancelTabEdits(tab: ShelterTabId) {
+		if (!baseline) return;
+		formData.update((d) => resetTab(d, baseline!, tab), { taint: false });
+		showValidationSummary = false;
+	}
+
+	function lastSavedLabel(iso: string | undefined) {
+		if (!iso) return '';
+		const date = new Date(iso);
+		if (Number.isNaN(date.getTime())) return '';
+		return new Intl.DateTimeFormat('th-TH', { dateStyle: 'medium', timeStyle: 'short' }).format(
+			date
+		);
+	}
+
+	const lastSaved = $derived(lastSavedLabel(shelterQuery.data?.updated_at));
+
+	const addressLine = $derived(
+		[
+			$formData.subdistrict && `ต.${$formData.subdistrict}`,
+			$formData.district && `อ.${$formData.district}`,
+			$formData.province && `จ.${$formData.province}`
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
 
 	const statusBadgeConfig = $derived.by(() => {
 		const status = $formData.operation_status;
@@ -494,55 +776,172 @@
 		}
 	});
 
-	// Guard native implicit submit: Enter in a text input must not save/redirect.
-	// Enter inside a <textarea> is left alone.
 	function onFormKeydown(event: KeyboardEvent) {
 		const target = event.target as HTMLElement | null;
 		if (event.key === 'Enter' && target?.tagName !== 'TEXTAREA') {
 			event.preventDefault();
 		}
 	}
+
+	type ServiceSub = 'food' | 'storage' | 'parking';
+	let serviceSub = $state<ServiceSub>('food');
+	const SERVICE_SUBS: { id: ServiceSub; label: string; icon: typeof MapPin }[] = [
+		{ id: 'food', label: 'จุดแจกอาหาร', icon: UtensilsCrossed },
+		{ id: 'storage', label: 'จุดเก็บของ / คลัง', icon: Warehouse },
+		{ id: 'parking', label: 'จุดจอดรถ', icon: Car }
+	];
 </script>
 
-<main class="min-h-screen max-w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 antialiased">
-	<!-- Civic Light Page Header -->
-	<header
-		class="relative z-20 border-b border-slate-200 bg-white/95 shadow-xs backdrop-blur-sm sm:sticky sm:top-[var(--bo-sticky-top)]"
+{#snippet tabHeader(tab: ShelterTabId)}
+	{@const dirty = dirtyTabIds.includes(tab)}
+	{@const linkedDirty = tabsSavedTogether(tab).filter(
+		(other) => other !== tab && dirtyTabIds.includes(other)
+	)}
+	{@const saving = savingTab === tab && isPending}
+	<div
+		class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4"
 	>
-		<div class="mx-auto max-w-7xl px-4 py-3 sm:px-6 sm:py-3.5 lg:px-8">
+		<div class="min-w-0">
+			<h2 class="text-lg font-bold text-[#0A2647]">{SHELTER_TAB_LABELS[tab]}</h2>
+			<p class="text-xs text-slate-500">{TAB_META[tab].subtitle}</p>
+		</div>
+		{#if isEdit && tab !== 'history'}
+			<div class="flex flex-wrap items-center gap-2.5">
+				<span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
+					<span
+						class="h-2 w-2 rounded-full {dirty ? 'bg-amber-500' : 'bg-slate-300'}"
+						aria-hidden="true"
+					></span>
+					{dirty
+						? 'มีการแก้ไขที่ยังไม่บันทึก'
+						: lastSaved
+							? `บันทึกล่าสุด ${lastSaved}`
+							: 'ยังไม่มีการแก้ไข'}
+				</span>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={!dirty || isPending}
+					onclick={() => cancelTabEdits(tab)}
+				>
+					ยกเลิกการแก้ไข
+				</Button>
+				<Button
+					type="button"
+					size="sm"
+					class="gap-2 bg-[#0A2647] text-white hover:bg-[#051930]"
+					disabled={!dirty || isPending || (tab === 'general' && zonesIncomplete)}
+					onclick={() => saveTab(tab)}
+					data-testid="save-{tab}"
+				>
+					{#if saving}
+						<Loader2 class="h-4 w-4 animate-spin" />
+						<span>กำลังบันทึก...</span>
+					{:else}
+						<Save class="h-4 w-4" />
+						<span>{SHELTER_TAB_SAVE_LABELS[tab]}</span>
+					{/if}
+				</Button>
+			</div>
+			{#if linkedDirty.length > 0}
+				<p class="w-full text-xs text-amber-700" data-testid="linked-tab-note-{tab}">
+					บันทึกหรือยกเลิกที่แท็บนี้มีผลกับแท็บ「{linkedDirty
+						.map((other) => SHELTER_TAB_LABELS[other])
+						.join('、')}」ด้วย เพราะสวิตช์ฟีเจอร์กับนโยบายต้องตรงกัน
+				</p>
+			{/if}
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet accordion(
+	accId: SectionId,
+	title: string,
+	Icon: typeof MapPin,
+	content: import('svelte').Snippet
+)}
+	{@const progress = sectionProgress($formData, accId)}
+	<details
+		class="group border-b border-slate-100 last:border-b-0"
+		open={openSections.has(accId)}
+		ontoggle={(event) => {
+			if (event.currentTarget.open) openSections.add(accId);
+			else openSections.delete(accId);
+		}}
+		data-testid="site-accordion-{accId}"
+	>
+		<summary
+			class="flex cursor-pointer list-none items-center gap-3 px-4 py-3.5 hover:bg-slate-50/70 sm:px-5 [&::-webkit-details-marker]:hidden"
+		>
+			<ChevronDown
+				class="h-4 w-4 shrink-0 text-slate-500 transition-transform group-not-open:-rotate-90"
+			/>
+			<span
+				class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600"
+			>
+				<Icon class="h-4 w-4" />
+			</span>
+			<span class="min-w-0 flex-1 text-sm font-bold text-[#0A2647]">{title}</span>
+			<span
+				class="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums {progress.filled ===
+				progress.total
+					? 'bg-emerald-50 text-emerald-700'
+					: 'bg-amber-50 text-amber-700'}"
+				data-testid="site-accordion-progress-{accId}"
+				title="กรอกแล้ว {progress.filled} จาก {progress.total} ช่อง"
+			>
+				{progress.filled}/{progress.total}
+			</span>
+		</summary>
+		<div class="space-y-4 px-4 pt-1 pb-5 sm:px-5">
+			{@render content()}
+		</div>
+	</details>
+{/snippet}
+
+<svelte:window onscroll={measureTabBarStuck} onresize={measureTabBarStuck} />
+
+<main
+	class="min-h-screen max-w-full overflow-x-clip bg-white text-slate-800 antialiased"
+	style:--shelter-title-h="{titleBarHeight}px"
+	style:--shelter-form-sticky-top="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px)"
+	style:--shelter-form-scroll-mt="calc(var(--bo-sticky-top) + {titleBarHeight + tabBarHeight}px +
+	0.5rem)"
+>
+	<!-- The back link and the description lines scroll away; the title bar and (below) the
+	     tab bar stay pinned under the back-office header from `sm` up. -->
+	<div class="bg-white">
+		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8">
+			{#if !pageHeader}
+				<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+			{/if}
+		</div>
+	</div>
+	<header
+		bind:clientHeight={titleBarHeight}
+		class={[
+			'z-20 bg-white sm:sticky sm:top-[var(--bo-sticky-top)]',
+			mobileMenuMode && 'hidden md:block'
+		]}
+	>
+		<div class="mx-auto max-w-7xl px-4 py-1.5 sm:px-6 lg:px-8">
 			<div class="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-				<!-- Mobile Rows 1 & 2 / Desktop Left Column -->
-				<div class="min-w-0">
-					<BackLink href={resolvedBasePath} label={backLabel} class="mb-1 -ml-3" />
-					<div class="min-w-0 flex-1 space-y-0.5">
-						<!-- Row 1 on mobile: Title + Badge -->
-						<div class="flex flex-wrap items-center gap-2">
-							<h1 class="text-lg leading-snug font-bold tracking-tight text-[#0A2647] sm:text-2xl">
-								{isEdit ? $formData.name || 'แก้ไขข้อมูลศูนย์พักพิง' : 'สร้างศูนย์พักพิงใหม่'}
-							</h1>
-							{#if isEdit}
-								<span
-									class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
-								>
-									<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
-									<span>{statusBadgeConfig.label}</span>
-								</span>
-							{/if}
-						</div>
-						<!-- Row 2 on mobile: Subtitle -->
-						<p class="text-xs leading-relaxed text-slate-500">
-							{isEdit
-								? `รหัสศูนย์: ${id} • จัดการข้อมูลและนโยบายการดำเนินงานศูนย์พักพิง`
-								: 'กรอกข้อมูลศูนย์พักพิงและกำหนดนโยบายเพื่อขึ้นทะเบียนในระบบ'}
-						</p>
-						{#if isEdit && actorsQuery.data}
-							<ShelterActorsLine actors={actorsQuery.data} />
+				<div class="min-w-0 flex-1">
+					<div class="flex flex-wrap items-center gap-2">
+						<h1 class="text-lg leading-snug font-bold tracking-tight text-[#0A2647] sm:text-2xl">
+							{isEdit ? $formData.name || 'แก้ไขข้อมูลศูนย์พักพิง' : 'สร้างศูนย์พักพิงใหม่'}
+						</h1>
+						{#if isEdit}
+							<span
+								class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
+							>
+								<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
+								<span>{statusBadgeConfig.label}</span>
+							</span>
 						{/if}
 					</div>
 				</div>
-
-				<!-- Mobile Row 3 / Desktop Right Column — never shrinks past its buttons (the title wraps
-				     instead), and wraps on narrow widths, so บันทึกข้อมูล is never pushed off-screen. -->
 				<div
 					class="flex flex-wrap items-center gap-2.5 pt-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:pt-0"
 				>
@@ -551,37 +950,55 @@
 							href={resolve(
 								`/back-office/shelters/readiness/${encodeURIComponent(id)}` as '/back-office/shelters'
 							)}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-sky-50 px-3.5 py-2 text-center text-sm font-semibold text-sky-900 shadow-2xs transition hover:bg-sky-100 sm:flex-none"
+							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-center text-sm font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 sm:flex-none"
 						>
-							<ClipboardCheck class="h-4 w-4 text-sky-700" />
-							<span>แบบประเมินความพร้อม (Readiness)</span>
+							<ClipboardCheck class="h-4 w-4 text-slate-600" />
+							<span>แบบประเมินความพร้อม</span>
 						</a>
 					{/if}
-					<a
-						href={resolvedBasePath}
-						onclick={handleCancelOrBack}
-						class="flex-1 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-center text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:flex-none"
-					>
-						ยกเลิก
-					</a>
-					<Button
-						type="submit"
-						form="shelter-form"
-						disabled={$submitting || isPending}
-						class="flex-1 gap-2 rounded-lg bg-[#0A2647] px-4 py-2 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#051930] sm:flex-none"
-					>
-						{#if isPending}
-							<Loader2 class="h-4 w-4 animate-spin" />
-							<span>กำลังบันทึก...</span>
-						{:else}
-							<Save class="h-4 w-4" />
-							<span>บันทึกข้อมูล</span>
-						{/if}
-					</Button>
+					{#if !isEdit}
+						<a
+							href={resolvedBasePath}
+							onclick={handleCancelOrBack}
+							class="flex-1 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-center text-sm font-semibold text-slate-700 shadow-2xs transition hover:bg-slate-50 sm:flex-none"
+						>
+							ยกเลิก
+						</a>
+						<Button
+							type="submit"
+							form="shelter-form"
+							disabled={$submitting || isPending}
+							class="flex-1 gap-2 rounded-lg bg-[#0A2647] px-4 py-2 text-sm font-semibold text-white shadow-2xs transition hover:bg-[#051930] sm:flex-none"
+						>
+							{#if isPending}
+								<Loader2 class="h-4 w-4 animate-spin" />
+								<span>กำลังบันทึก...</span>
+							{:else}
+								<Save class="h-4 w-4" />
+								<span>บันทึกข้อมูล</span>
+							{/if}
+						</Button>
+					{/if}
 				</div>
 			</div>
 		</div>
 	</header>
+	<div class={['bg-white', mobileMenuMode && 'hidden md:block']}>
+		<div class="mx-auto max-w-7xl space-y-0.5 px-4 pb-3 sm:px-6 sm:pb-3.5 lg:px-8">
+			<p class="text-xs leading-relaxed text-slate-500">
+				{#if isEdit}
+					{id}{addressLine ? ` · ${addressLine}` : ''}{!isExternal
+						? ` · ความจุรวม ${zoneTotals} คน (${$formData.zones.length} โซน)`
+						: ''}
+				{:else}
+					กรอกข้อมูลศูนย์พักพิงและกำหนดนโยบายเพื่อขึ้นทะเบียนในระบบ
+				{/if}
+			</p>
+			{#if isEdit && actorsQuery.data}
+				<ShelterActorsLine actors={actorsQuery.data} />
+			{/if}
+		</div>
+	</div>
 
 	{#if isLoading}
 		<div class="flex items-center justify-center py-24 text-slate-500">
@@ -603,7 +1020,7 @@
 			</a>
 		</div>
 	{:else}
-		<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+		<div class="mx-auto max-w-7xl px-4 pt-2 pb-6 sm:px-6 lg:px-8">
 			{#if showNewerDocNotice}
 				<Alert.Root class="mb-4 border-sky-200 bg-sky-50 text-sky-900" role="status">
 					<RefreshCw />
@@ -639,56 +1056,191 @@
 					</Alert.Action>
 				</Alert.Root>
 			{/if}
-			<div class="flex flex-col gap-6 pb-28 md:flex-row">
-				<!-- Desktop sticky section nav -->
-				<nav
-					class="hidden shrink-0 md:sticky md:top-[calc(var(--shelter-form-sticky-top)+1rem)] md:block md:max-h-[calc(100dvh-var(--shelter-form-sticky-top)-2rem)] md:w-64 md:self-start md:overflow-y-auto md:rounded-2xl md:border md:border-slate-200 md:bg-white md:p-3 md:shadow-xs"
-				>
-					<div class="mb-2 px-2.5 pt-1">
-						<p class="text-xs font-bold tracking-wider text-slate-400 uppercase">สารบัญหมวดหมู่</p>
+
+			{#if showMobileMenu}
+				<div class="space-y-5 md:hidden" data-testid="shelter-mobile-menu">
+					<div>
+						<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
+						<h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0A2647]">ศูนย์พักพิง</h1>
 					</div>
-					<ul class="flex flex-col gap-1.5">
-						{#each sections as s, idx (s.id)}
-							{@const hasError = sectionsWithErrorsSet.has(s.id)}
-							{@const sectionActive = activeSection === s.id}
+					<div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+						<div class="flex items-start gap-3">
+							<span
+								class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-50 text-[#0A5C99]"
+							>
+								<Building2 class="h-6 w-6" />
+							</span>
+							<div class="min-w-0 flex-1 space-y-1.5">
+								<p class="text-base leading-snug font-bold text-[#0A2647]">
+									{$formData.name || 'ศูนย์พักพิง'}
+								</p>
+								<p class="text-xs text-slate-500">
+									{[id, siteKindLabel, !isExternal ? `${zoneTotals} คน` : null]
+										.filter(Boolean)
+										.join(' · ')}
+								</p>
+								<span
+									class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold {statusBadgeConfig.classes}"
+								>
+									<span class="h-1.5 w-1.5 rounded-full {statusBadgeConfig.dot}"></span>
+									<span>{statusBadgeConfig.label}</span>
+								</span>
+							</div>
+						</div>
+						{#if id}
+							<div class="mt-3 border-t border-slate-100 pt-3">
+								<a
+									href={resolve(
+										`/back-office/shelters/readiness/${encodeURIComponent(id)}` as '/back-office/shelters'
+									)}
+									class="flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+								>
+									<ClipboardCheck class="h-4 w-4 text-slate-600" />
+									<span>แบบประเมินความพร้อม</span>
+								</a>
+							</div>
+						{/if}
+					</div>
+					<ul
+						class="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs"
+					>
+						{#each visibleTabs as tab (tab)}
+							{@const meta = TAB_META[tab]}
+							{@const Icon = meta.icon}
+							{@const dirty = dirtyTabIds.includes(tab)}
+							{@const invalid = invalidTabIds.includes(tab)}
 							<li>
 								<button
 									type="button"
-									onclick={() => navigateToSection(s.id)}
-									aria-current={sectionActive ? 'true' : undefined}
-									class={[
-										'flex w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm font-medium transition-all duration-200',
-										sectionActive
-											? hasError
-												? 'border-red-200 bg-red-50 font-semibold text-red-900 shadow-2xs'
-												: 'border-sky-200 bg-sky-50/80 font-semibold text-[#0A2647] shadow-2xs'
-											: hasError
-												? 'border-transparent bg-red-50/50 text-red-700 hover:bg-red-50'
-												: 'border-transparent text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-									]}
+									onclick={() => openSection(tab)}
+									class="flex w-full cursor-pointer items-center gap-3 px-4 py-3.5 text-left transition hover:bg-slate-50"
+									data-testid="mobile-section-{tab}"
 								>
 									<span
-										class={[
-											'flex h-5 w-5 shrink-0 items-center justify-center rounded-md text-2xs font-bold tabular-nums',
-											sectionActive ? 'bg-[#0A2647] text-white' : 'bg-slate-100 text-slate-500'
-										]}
+										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {meta.iconActive}"
 									>
-										{idx + 1}
+										<Icon class="h-5 w-5" />
 									</span>
-									<span class="min-w-0 flex-1 truncate">{s.label}</span>
-									{#if hasError}
+									<span class="min-w-0 flex-1">
+										<span class="block text-sm font-bold text-[#0A2647]">
+											{SHELTER_TAB_LABELS[tab]}
+										</span>
+										<span class="block text-xs leading-snug text-slate-500">
+											{tabSummary($formData, tab)}
+										</span>
+									</span>
+									{#if invalid}
 										<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
 										<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
+									{:else if dirty}
+										<span class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500" aria-hidden="true"
+										></span>
+										<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
 									{/if}
+									{#if isTabIncomplete($formData, tab)}
+										<span
+											class="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200"
+											data-testid="mobile-section-incomplete-{tab}"
+										>
+											ยังไม่ครบ
+										</span>
+									{/if}
+									<ChevronRight class="h-4 w-4 shrink-0 text-slate-400" />
 								</button>
 							</li>
 						{/each}
 					</ul>
-				</nav>
+				</div>
+			{:else if mobileMenuMode}
+				<button
+					type="button"
+					onclick={backToMenu}
+					class="mb-3 -ml-1 inline-flex max-w-full cursor-pointer items-center gap-1 text-sm font-semibold text-[#0A2647] md:hidden"
+					data-testid="mobile-back-to-menu"
+				>
+					<ChevronLeft class="h-4 w-4 shrink-0" />
+					<span class="truncate">{$formData.name || 'ศูนย์พักพิง'}</span>
+				</button>
+			{/if}
 
-				<!-- Form content -->
-				<div class="min-w-0 flex-1">
-					{#if showValidationSummary && (invalidSectionIds.length > 0 || validationMessages.length > 0)}
+			<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+			<form id="shelter-form" method="POST" novalidate use:enhance onkeydown={onFormKeydown}>
+				{#if visibleTabs.length > 1}
+					<div bind:this={tabBarMarker} aria-hidden="true"></div>
+					<div
+						bind:this={tabBarEl}
+						bind:clientHeight={tabBarHeight}
+						class={[
+							'z-10 bg-white pt-2 transition-shadow sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]',
+							tabBarStuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm',
+							mobileMenuMode && 'hidden md:block'
+						]}
+					>
+						<div
+							role="tablist"
+							aria-label="หมวดข้อมูลศูนย์พักพิง"
+							class={[
+								'grid grid-cols-2 gap-2 sm:grid-cols-3',
+								visibleTabs.length > 5 ? 'xl:grid-cols-6' : 'xl:grid-cols-5'
+							]}
+						>
+							{#each visibleTabs as tab (tab)}
+								{@const meta = TAB_META[tab]}
+								{@const Icon = meta.icon}
+								{@const isActive = activeTab === tab}
+								{@const dirty = dirtyTabIds.includes(tab)}
+								{@const invalid = invalidTabIds.includes(tab)}
+								<button
+									type="button"
+									role="tab"
+									id="tab-{tab}"
+									aria-selected={isActive}
+									aria-controls="panel-{tab}"
+									tabindex={isActive ? 0 : -1}
+									onclick={() => selectTab(tab)}
+									onkeydown={(event) => onTabKeydown(event, tab)}
+									class={[
+										'relative flex cursor-pointer items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
+										tabBarStuck ? 'rounded-xl' : 'rounded-xl xl:rounded-b-none xl:border-b-0',
+										isActive
+											? `${meta.active} border-slate-200 text-[#0A2647]`
+											: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+									]}
+								>
+									<span
+										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {isActive
+											? meta.iconActive
+											: meta.iconIdle}"
+									>
+										<Icon class="h-5 w-5" />
+									</span>
+									<span class="min-w-0 flex-1 leading-snug">{SHELTER_TAB_LABELS[tab]}</span>
+									{#if invalid}
+										<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
+										<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
+									{:else if dirty}
+										<span
+											class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"
+											data-testid="tab-dirty-{tab}"
+											aria-hidden="true"
+										></span>
+										<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
+									{/if}
+								</button>
+							{/each}
+						</div>
+					</div>
+				{/if}
+
+				<div
+					class={[
+						'border p-2.5 sm:p-5',
+						TAB_META[activeTab].panel,
+						visibleTabs.length > 1 ? 'mt-3 rounded-xl xl:mt-0 xl:rounded-t-none' : 'rounded-xl',
+						showMobileMenu && 'hidden md:block'
+					]}
+				>
+					{#if showValidationSummary && invalidTabIds.length > 0}
 						<div
 							class="mb-4 rounded-xl border border-destructive/25 bg-destructive/5 p-4 text-sm text-destructive"
 							role="alert"
@@ -697,31 +1249,27 @@
 								<AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
 								<div class="min-w-0 flex-1 space-y-2">
 									<p class="font-semibold">ยังมีข้อมูลที่ต้องกรอกหรือแก้ไข</p>
-									{#if invalidSectionIds.length > 0}
-										<ul class="flex flex-wrap gap-2">
-											{#each invalidSectionIds as sectionId (sectionId)}
-												{@const label =
-													sections.find((s) => s.id === sectionId)?.label ?? sectionId}
-												<li>
-													<button
-														type="button"
-														onclick={() => navigateToSection(sectionId)}
-														class={[
-															'rounded-md border px-2.5 py-1 text-xs font-medium transition',
-															activeSection === sectionId
-																? 'border-destructive bg-destructive text-white'
-																: 'border-destructive/30 bg-background text-destructive hover:bg-destructive/10'
-														]}
-													>
-														{label}
-													</button>
-												</li>
-											{/each}
-										</ul>
-									{/if}
-									{#if validationMessages.length > 0}
+									<ul class="flex flex-wrap gap-2">
+										{#each invalidTabIds as tabId (tabId)}
+											<li>
+												<button
+													type="button"
+													onclick={() => selectTab(tabId as ShelterTabId)}
+													class={[
+														'cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition',
+														activeTab === tabId
+															? 'border-destructive bg-destructive text-white'
+															: 'border-destructive/30 bg-background text-destructive hover:bg-destructive/10'
+													]}
+												>
+													{SHELTER_TAB_LABELS[tabId as ShelterTabId]}
+												</button>
+											</li>
+										{/each}
+									</ul>
+									{#if topLevelErrorKeys($errors).length > 0}
 										<ul class="list-disc space-y-1 pl-5 text-destructive/90">
-											{#each validationMessages as msg (msg)}
+											{#each collectErrorMessagesForFields($errors, activeTab, SHELTER_TAB_FIELDS) as msg (msg)}
 												<li>{msg}</li>
 											{/each}
 										</ul>
@@ -731,43 +1279,204 @@
 						</div>
 					{/if}
 
-					<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-					<!-- keydown guards native implicit submit (Enter) except inside textarea -->
-					<form
-						id="shelter-form"
-						method="POST"
-						use:enhance
-						onkeydown={onFormKeydown}
-						{@attach scrollSpy}
+					<div
+						role="tabpanel"
+						id="panel-general"
+						aria-labelledby="tab-general"
+						hidden={activeTab !== 'general'}
+						class="space-y-4"
 					>
-						<BasicInfoSection
-							{form}
-							{formData}
-							canClose={canCloseShelter}
-							storedStatus={isEdit ? storedStatus : undefined}
-							isSystemAdmin={isSystemAdmin(authStore.user?.roles ?? [])}
-							{isEdit}
-							statusLocked={closeJobRunning}
-						/>
-						{#if !isExternal}
-							<ZonesFacilitiesSection {form} {formData} shelterCode={id} />
-							<FoodDistributionSection {form} {formData} />
-							<StoragePointsSection {form} {formData} {stockedLotCount} {stockReady} />
-							<UtilitiesSection {form} {formData} />
-							<RiskSection {form} {formData} />
-							<AdmissionPolicySection {formData} />
-							<LuggagePolicySection {formData} />
-							<ParkingPolicySection {formData} />
-							<ParkingPointsSection {form} {formData} />
+						{@render tabHeader('general')}
+						<div class="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+							<BasicInfoSection
+								{form}
+								{formData}
+								part="general"
+								canClose={canCloseShelter}
+								storedStatus={isEdit ? storedStatus : undefined}
+								isSystemAdmin={isSystemAdmin(authStore.user?.roles ?? [])}
+								{isEdit}
+								statusLocked={closeJobRunning}
+							/>
+						</div>
+						{#if isExternal}
+							<div
+								class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+								data-testid="external-address"
+							>
+								<BasicInfoSection {form} {formData} part="address" {isEdit} />
+							</div>
 						{/if}
-					</form>
-					{#if isEdit && id && canCloseShelter}
-						<div class="mt-6">
-							<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
+						{#if !isExternal}
+							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+								<ZonesSection
+									{form}
+									{formData}
+									shelterCode={isEdit ? id : ''}
+									savedZoneCodes={(shelterQuery.data?.zones ?? []).map((zone) => zone.code)}
+									onZoneTransitioned={handleZoneTransitioned}
+								/>
+							</div>
+						{/if}
+					</div>
+
+					{#if !isExternal}
+						<div
+							role="tabpanel"
+							id="panel-features"
+							aria-labelledby="tab-features"
+							hidden={activeTab !== 'features'}
+							class="space-y-4"
+						>
+							{@render tabHeader('features')}
+							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+								<BasicInfoSection {form} {formData} part="features" {isEdit} />
+							</div>
+						</div>
+
+						<div
+							role="tabpanel"
+							id="panel-service-points"
+							aria-labelledby="tab-service-points"
+							hidden={activeTab !== 'service-points'}
+							class="space-y-4"
+						>
+							{@render tabHeader('service-points')}
+							<div class="flex flex-wrap gap-2" role="group" aria-label="ประเภทจุดบริการ">
+								{#each SERVICE_SUBS as sub (sub.id)}
+									{@const SubIcon = sub.icon}
+									<button
+										type="button"
+										aria-pressed={serviceSub === sub.id}
+										onclick={() => (serviceSub = sub.id)}
+										class={[
+											'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 text-sm font-semibold transition',
+											serviceSub === sub.id
+												? 'border-[#0A2647] bg-[#0A2647] text-white'
+												: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+										]}
+									>
+										<SubIcon class="h-4 w-4" />
+										{sub.label}
+									</button>
+								{/each}
+							</div>
+							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+								<div hidden={serviceSub !== 'food'}>
+									<FoodDistributionSection {form} {formData} embedded />
+								</div>
+								<div hidden={serviceSub !== 'storage'}>
+									<StoragePointsSection {form} {formData} {stockedLotCount} {stockReady} embedded />
+								</div>
+								<div hidden={serviceSub !== 'parking'}>
+									<ParkingPointsSection {form} {formData} embedded />
+								</div>
+							</div>
+						</div>
+
+						<div
+							role="tabpanel"
+							id="panel-site"
+							aria-labelledby="tab-site"
+							hidden={activeTab !== 'site'}
+							class="space-y-4"
+						>
+							{@render tabHeader('site')}
+							<div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+								{#snippet areaBody()}
+									<SiteFacilitiesSection {form} {formData} part="area" />
+								{/snippet}
+								{#snippet addressBody()}
+									<BasicInfoSection {form} {formData} part="address" {isEdit} />
+								{/snippet}
+								{#snippet personnelBody()}
+									<BasicInfoSection {form} {formData} part="personnel" {isEdit} />
+								{/snippet}
+								{#snippet washBody()}
+									<SiteFacilitiesSection {form} {formData} part="wash" />
+								{/snippet}
+								{#snippet utilitiesBody()}
+									<UtilitiesSection {form} {formData} embedded />
+								{/snippet}
+								{#snippet riskBody()}
+									<RiskSection {form} {formData} embedded />
+								{/snippet}
+								{@render accordion('area', 'พื้นที่ใช้สอย', Building2, areaBody)}
+								{@render accordion('address', 'ที่อยู่ละเอียดและพิกัด', MapPin, addressBody)}
+								{@render accordion('personnel', 'ข้อมูลบุคลากรหลัก', BookText, personnelBody)}
+								{@render accordion(
+									'wash',
+									'ห้องน้ำ ห้องอาบน้ำและพื้นที่ส่วนกลาง',
+									Warehouse,
+									washBody
+								)}
+								{@render accordion('utilities', 'สถานะสาธารณูปโภคพื้นฐาน', Zap, utilitiesBody)}
+								{@render accordion('risk', 'ประเมินความเสี่ยงและโครงสร้าง', ShieldAlert, riskBody)}
+							</div>
+						</div>
+
+						<div
+							role="tabpanel"
+							id="panel-policy"
+							aria-labelledby="tab-policy"
+							hidden={activeTab !== 'policy'}
+							class="space-y-4"
+						>
+							{@render tabHeader('policy')}
+							<div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+								{#snippet admissionBody()}
+									<AdmissionPolicySection {formData} embedded />
+								{/snippet}
+								{#snippet luggageBody()}
+									<LuggagePolicySection {formData} embedded />
+								{/snippet}
+								{#snippet parkingPolicyBody()}
+									<ParkingPolicySection {formData} embedded />
+								{/snippet}
+								{@render accordion(
+									'admission',
+									'นโยบายการรับผู้พักพิงและกลุ่มเปราะบาง',
+									ShieldCheck,
+									admissionBody
+								)}
+								{@render accordion(
+									'luggage',
+									'นโยบายทรัพย์สินมีค่า / สัมภาระ',
+									Warehouse,
+									luggageBody
+								)}
+								{@render accordion(
+									'parking-policy',
+									'นโยบายยานพาหนะและการจอดรถ',
+									Car,
+									parkingPolicyBody
+								)}
+							</div>
 						</div>
 					{/if}
+
+					{#if showHistoryTab}
+						<div
+							role="tabpanel"
+							id="panel-history"
+							aria-labelledby="tab-history"
+							hidden={activeTab !== 'history'}
+							class="space-y-4"
+						>
+							{#if activeTab === 'history'}
+								<EntityHistory entityType="shelter" entityId={id} shelterCode={id} />
+							{/if}
+						</div>
+					{/if}
+
+					{#if isEdit && visibleTabs.length > 1 && activeTab !== 'history'}
+						<p class="mt-4 text-xs text-slate-500">
+							แต่ละแท็บบันทึกแยกกัน — สลับแท็บได้โดยไม่เสียข้อมูลที่กรอกค้างไว้
+							แท็บที่ยังไม่บันทึกมีจุดสีส้มกำกับ
+						</p>
+					{/if}
 				</div>
-			</div>
+			</form>
 		</div>
 
 		{#if isEdit && shelterQuery.data}
@@ -780,16 +1489,5 @@
 				onfinish={handleCloseFinish}
 			/>
 		{/if}
-
-		<ShelterFormStickyNav
-			{sections}
-			{activeSection}
-			sectionsWithErrors={sectionsWithErrorsSet}
-			ariaLabel="นำทางหมวดหมู่ฟอร์มศูนย์พักพิง"
-			onNavigate={navigateToSection}
-			onCancel={handleCancelOrBack}
-			savePending={isPending}
-			saveDisabled={$submitting || isPending}
-		/>
 	{/if}
 </main>

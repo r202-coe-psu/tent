@@ -1,6 +1,6 @@
 import { adminRaw, ServiceError } from './couch-admin';
 import { ulid } from '$lib/db/ulid';
-import type { Zone } from '$lib/features/shelters/server';
+import { sumOpenZoneCapacity, type Zone } from '$lib/features/shelters/server';
 import { nowIso, updateMaster } from './shelters.admin';
 import { recordAuditedWrite } from './audit-log';
 import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
@@ -32,7 +32,8 @@ const SPECS: Record<ZoneTransition, TransitionSpec> = {
 	}
 };
 
-export type ZoneTransitionResult = { updatedZone: Zone } | { lost: true };
+export type ZoneTransitionResult =
+	{ updatedZone: Zone; rev: string; capacity: number } | { lost: true };
 
 export async function applyZoneTransition(
 	transition: ZoneTransition,
@@ -42,7 +43,7 @@ export async function applyZoneTransition(
 	const reason = options.reason ?? null;
 	const spec = SPECS[transition];
 
-	const { meta, before, after } = await updateMaster<{
+	const { rev, meta, before, after } = await updateMaster<{
 		updatedZone: Zone;
 		previousStatus: string;
 	}>(code, actor, (current) => {
@@ -76,8 +77,9 @@ export async function applyZoneTransition(
 						reopened_by: actor,
 						reason: null
 					};
+		const nextZones = zones.map((z, i) => (i === zoneIndex ? updatedZone : z));
 		return {
-			patch: { zones: zones.map((z, i) => (i === zoneIndex ? updatedZone : z)) },
+			patch: { zones: nextZones, capacity: sumOpenZoneCapacity(nextZones) },
 			meta: { updatedZone, previousStatus: target.status }
 		};
 	});
@@ -116,5 +118,9 @@ export async function applyZoneTransition(
 		reason: reason ? `${zoneCode}: ${reason}` : zoneCode
 	});
 
-	return { updatedZone: meta.updatedZone };
+	return {
+		updatedZone: meta.updatedZone,
+		rev,
+		capacity: sumOpenZoneCapacity(after?.zones ?? [])
+	};
 }

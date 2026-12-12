@@ -106,7 +106,7 @@ test.describe(
 			await injectSession(page, admin.user, admin.cookie);
 
 			const capacity = page.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity)' });
-			const save = page.getByRole('button', { name: 'บันทึกข้อมูล' });
+			const save = page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' });
 			const saved = page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`);
 
 			// 1. The bug: reopen an external shelter that has no capacity and save untouched.
@@ -169,7 +169,7 @@ test.describe(
 			await injectSession(page, admin.user, admin.cookie);
 
 			const capacity = page.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity)' });
-			const save = page.getByRole('button', { name: 'บันทึกข้อมูล' });
+			const save = page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' });
 			const saved = page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`);
 
 			await page.goto(`/system-management/shelters/edit/${code}`);
