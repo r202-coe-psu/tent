@@ -100,7 +100,8 @@ const th = {
 
 	// ---- home area of pre-registered people
 	originTitle: 'ภูมิลำเนาของผู้ลงทะเบียนล่วงหน้า',
-	originDescription: 'จำนวนตามจังหวัด / อำเภอ / ตำบล และศูนย์ที่ผู้ลงทะเบียนเลือกไว้',
+	originDescription:
+		'จำนวนคนที่ลงทะเบียนล่วงหน้าแล้วแต่ยังไม่เข้าพัก แยกตามจังหวัด / อำเภอ / ตำบลของภูมิลำเนา และศูนย์ที่เลือกไว้',
 	originEmpty: 'ไม่พบข้อมูลภูมิลำเนา',
 	province: 'จังหวัด',
 	district: 'อำเภอ',
@@ -108,7 +109,7 @@ const th = {
 	originShelter: 'ศูนย์',
 	originRange: (start: number, end: number, total: number) =>
 		`แสดง ${start} - ${end} จาก ${total} แถว`,
-	count: 'จำนวน'
+	count: 'จำนวนคน'
 };
 
 const en: typeof th = {
@@ -202,7 +203,8 @@ const en: typeof th = {
 	unknownCountry: 'Unknown',
 
 	originTitle: 'Home area of pre-registered people',
-	originDescription: 'Counts by province / district / sub-district and the chosen shelter',
+	originDescription:
+		'People pre-registered but not yet checked in, by home province / district / sub-district and the chosen shelter',
 	originEmpty: 'No home-area data found',
 	province: 'Province',
 	district: 'District',
@@ -210,7 +212,7 @@ const en: typeof th = {
 	originShelter: 'Shelter',
 	originRange: (start: number, end: number, total: number) =>
 		`Showing ${start} - ${end} of ${total} rows`,
-	count: 'Count'
+	count: 'People'
 };
 
 export const STAFF_SYSTEM_OVERVIEW_I18N = { th, en };
