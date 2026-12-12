@@ -175,7 +175,11 @@ describe('EvacueeIncidentsPanel', () => {
 		const drawer = document.body.querySelector('[role="dialog"]')!;
 		expect(drawer.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้ · แก้ได้');
 		expect(drawer.textContent).toContain('มาลี ศรีสุข');
-		expect(drawer.textContent).toContain('เลือกคนนี้ไว้ให้แล้ว');
+		expect(drawer.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้');
+		// fixed: shown as read-only values, not editable pickers
+		expect(
+			[...drawer.querySelectorAll<HTMLInputElement>('input[readonly]')].map((i) => i.value)
+		).toEqual(['ผู้เข้าพัก', 'มาลี ศรีสุข']);
 	});
 
 	it('groups the drawer fields as the design does and keeps save / cancel in the footer', async () => {

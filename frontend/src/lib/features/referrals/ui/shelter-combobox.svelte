@@ -14,7 +14,8 @@
 		validate,
 		id,
 		excludeCode,
-		inputClass = ''
+		inputClass = '',
+		hideErrorText = false
 	}: {
 		value?: string;
 		error?: string | string[];
@@ -24,6 +25,8 @@
 		excludeCode?: string;
 		/** Extra classes merged over the input's own (the evacuee-profile drawer restyles it). */
 		inputClass?: string;
+		/** The caller shows the error itself (e.g. `Form.FieldErrors`); keep only the red border. */
+		hideErrorText?: boolean;
 	} = $props();
 
 	const errorMessage = $derived(Array.isArray(error) ? error[0] : error);
@@ -301,7 +304,7 @@
 				ลองอีกครั้ง
 			</button>
 		</div>
-	{:else if errorMessage}
+	{:else if errorMessage && !hideErrorText}
 		<p class="mt-1 text-sm text-destructive">{errorMessage}</p>
 	{/if}
 </div>

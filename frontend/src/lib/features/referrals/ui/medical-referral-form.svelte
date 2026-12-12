@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* eslint-disable @typescript-eslint/no-unused-vars */
+	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import * as Form from '$lib/components/ui/form/index.js';
@@ -44,7 +45,8 @@
 
 	const initialData = {
 		referral_type: 'medical-emergency' as const,
-		evacuee_id: '',
+		// Seeded here (not only by the effect below) so mount fires no programmatic change event.
+		evacuee_id: untrack(() => evacueeId),
 		reason: '',
 		urgency: 'normal' as const,
 		to_org: {
@@ -73,7 +75,7 @@
 	const { form: formData, enhance } = form;
 
 	$effect(() => {
-		$formData.evacuee_id = evacueeId;
+		if ($formData.evacuee_id !== evacueeId) $formData.evacuee_id = evacueeId;
 	});
 
 	function takeIntentFromSubmitter(event: SubmitEvent) {

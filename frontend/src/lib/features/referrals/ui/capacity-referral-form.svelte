@@ -1,5 +1,6 @@
 <script lang="ts">
 	/* eslint-disable @typescript-eslint/no-unused-vars */
+	import { untrack } from 'svelte';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import * as Form from '$lib/components/ui/form/index.js';
@@ -46,7 +47,8 @@
 
 	const initialData = {
 		referral_type: 'capacity' as const,
-		evacuee_id: '',
+		// Seeded here (not only by the effect below) so mount fires no programmatic change event.
+		evacuee_id: untrack(() => evacueeId),
 		reason: '',
 		urgency: 'normal' as const,
 		to_shelter_code: '',
@@ -71,7 +73,7 @@
 	const { form: formData, errors, enhance, validate } = form;
 
 	$effect(() => {
-		$formData.evacuee_id = evacueeId;
+		if ($formData.evacuee_id !== evacueeId) $formData.evacuee_id = evacueeId;
 	});
 
 	function takeIntentFromSubmitter(event: SubmitEvent) {
@@ -99,7 +101,7 @@
 							id={props.id}
 							bind:value={$formData.to_shelter_code}
 							error={$errors.to_shelter_code}
-							validate={() => validate('to_shelter_code')}
+							hideErrorText
 							excludeCode={getShelterCode() ?? ''}
 							inputClass={DRAWER_COMBO}
 							onSelect={(code) => {

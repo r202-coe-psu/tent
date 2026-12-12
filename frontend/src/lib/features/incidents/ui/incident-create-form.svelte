@@ -8,6 +8,7 @@
 	import TimePicker from '$lib/components/time-picker.svelte';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
+	import { cn } from '$lib/utils/shadcn.js';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
@@ -37,6 +38,7 @@
 		DRAWER_INPUT,
 		DRAWER_LABEL,
 		DRAWER_PICKER,
+		DRAWER_READONLY,
 		DRAWER_REQ,
 		DRAWER_SELECT,
 		DRAWER_TEXTAREA,
@@ -47,6 +49,7 @@
 		oncreated,
 		oncancel,
 		initialComplainantEvacueeId,
+		initialComplainantEvacueeName,
 		variant = 'page',
 		formId
 	}: {
@@ -55,6 +58,8 @@
 		oncancel?: () => void;
 		/** Prefills the complainant as this evacuee; the user can still change it. */
 		initialComplainantEvacueeId?: string;
+		/** Shown instead of a lookup when the drawer variant fixes the complainant to that evacuee. */
+		initialComplainantEvacueeName?: string;
 		/**
 		 * `drawer` = the evacuee-profile drawer layout: bare field groups, no cards and no action
 		 * buttons — the drawer shell submits the form by `formId`.
@@ -122,6 +127,8 @@
 
 	const { form: formData, errors, submitting, enhance } = form;
 
+	// The evacuee-profile drawer reports on behalf of that one evacuee: type + evacuee are fixed.
+	const complainantLocked = $derived(variant === 'drawer' && !!initialComplainantEvacueeId);
 	const complainantType = $derived($formData.complainant.type);
 	const respondentStatus = $derived($formData.respondent.status);
 </script>
@@ -247,65 +254,96 @@
 		<section class={DRAWER_GROUP}>
 			<h3 class={DRAWER_GROUP_TITLE}>ผู้แจ้ง / ผู้เสียหาย</h3>
 			<div class={DRAWER_GROUP_BODY}>
-				<Form.Field {form} name="complainant.type" class={DRAWER_FIELD}>
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class={DRAWER_LABEL}
-								>ประเภท <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
-							>
-							<EnumSelect
-								bind:value={$formData.complainant.type}
-								options={COMPLAINANT_TYPES}
-								labels={COMPLAINANT_TYPE_LABELS}
-								triggerProps={props}
-								class={DRAWER_SELECT}
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-
-				{#if complainantType === 'evacuee'}
+				{#if complainantLocked}
+					<Form.Field {form} name="complainant.type" class={DRAWER_FIELD}>
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={DRAWER_LABEL}
+									>ประเภท <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
+								>
+								<Input
+									{...props}
+									readonly
+									value={COMPLAINANT_TYPE_LABELS.evacuee}
+									class={cn(DRAWER_INPUT, DRAWER_READONLY)}
+								/>
+							{/snippet}
+						</Form.Control>
+					</Form.Field>
 					<Form.Field {form} name="complainant.evacuee_id" class={DRAWER_FIELD}>
 						<Form.Control>
 							{#snippet children({ props })}
 								<Form.Label class={DRAWER_LABEL}
 									>ผู้เข้าพัก <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 								>
-								<EvacueePicker
-									id={props.id}
-									design
-									bind:value={$formData.complainant.evacuee_id}
-									invalid={!!$errors.complainant?.evacuee_id}
-								/>
-							{/snippet}
-						</Form.Control>
-						{#if initialComplainantEvacueeId && $formData.complainant.evacuee_id === initialComplainantEvacueeId}
-							<p class={DRAWER_HINT}>เลือกคนนี้ไว้ให้แล้ว</p>
-						{/if}
-						<Form.FieldErrors />
-					</Form.Field>
-				{:else if complainantType !== 'anonymous'}
-					<Form.Field {form} name="complainant.name_or_detail" class={DRAWER_FIELD}>
-						<Form.Control>
-							{#snippet children({ props })}
-								<Form.Label class={DRAWER_LABEL}>
-									{#if complainantType === 'shelter_property'}
-										ทรัพย์สินที่เสียหาย
-									{:else}
-										ชื่อ / ข้อมูลติดต่อ <span class={DRAWER_REQ} aria-hidden="true">*</span>
-									{/if}
-								</Form.Label>
 								<Input
 									{...props}
-									value={$formData.complainant.name_or_detail ?? ''}
-									oninput={(e) => ($formData.complainant.name_or_detail = e.currentTarget.value)}
-									class={DRAWER_INPUT}
+									readonly
+									value={initialComplainantEvacueeName ?? initialComplainantEvacueeId}
+									class={cn(DRAWER_INPUT, DRAWER_READONLY)}
+								/>
+							{/snippet}
+						</Form.Control>
+						<p class={DRAWER_HINT}>ผู้แจ้งเป็นผู้พักพิงคนนี้</p>
+					</Form.Field>
+				{:else}
+					<Form.Field {form} name="complainant.type" class={DRAWER_FIELD}>
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={DRAWER_LABEL}
+									>ประเภท <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
+								>
+								<EnumSelect
+									bind:value={$formData.complainant.type}
+									options={COMPLAINANT_TYPES}
+									labels={COMPLAINANT_TYPE_LABELS}
+									triggerProps={props}
+									class={DRAWER_SELECT}
 								/>
 							{/snippet}
 						</Form.Control>
 						<Form.FieldErrors />
 					</Form.Field>
+
+					{#if complainantType === 'evacuee'}
+						<Form.Field {form} name="complainant.evacuee_id" class={DRAWER_FIELD}>
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={DRAWER_LABEL}
+										>ผู้เข้าพัก <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
+									>
+									<EvacueePicker
+										id={props.id}
+										design
+										bind:value={$formData.complainant.evacuee_id}
+										invalid={!!$errors.complainant?.evacuee_id}
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{:else if complainantType !== 'anonymous'}
+						<Form.Field {form} name="complainant.name_or_detail" class={DRAWER_FIELD}>
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={DRAWER_LABEL}>
+										{#if complainantType === 'shelter_property'}
+											ทรัพย์สินที่เสียหาย
+										{:else}
+											ชื่อ / ข้อมูลติดต่อ <span class={DRAWER_REQ} aria-hidden="true">*</span>
+										{/if}
+									</Form.Label>
+									<Input
+										{...props}
+										value={$formData.complainant.name_or_detail ?? ''}
+										oninput={(e) => ($formData.complainant.name_or_detail = e.currentTarget.value)}
+										class={DRAWER_INPUT}
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{/if}
 				{/if}
 			</div>
 		</section>

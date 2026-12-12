@@ -10,8 +10,9 @@ export const DRAWER_HINT = 'mt-1.5 text-[13px] text-[#64748B]';
 
 export const DRAWER_INPUT =
 	'h-auto min-h-12 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base text-[#0F172A] shadow-none sm:min-h-11 sm:py-2.5 sm:text-[15px] md:text-[15px]';
+// MobileReferral keeps the textarea at 88px (the incident drawer uses 96px on mobile).
 export const DRAWER_TEXTAREA =
-	'min-h-24 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base leading-normal text-[#0F172A] shadow-none sm:min-h-[88px] sm:py-2.5 sm:text-[15px] md:text-[15px]';
+	'min-h-[88px] rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base leading-normal text-[#0F172A] shadow-none sm:py-2.5 sm:text-[15px] md:text-[15px]';
 export const DRAWER_SELECT =
 	'h-auto min-h-12 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base text-[#0F172A] shadow-none data-[size=default]:h-auto sm:min-h-11 sm:py-2.5 sm:text-[15px]';
 export const DRAWER_PICKER =

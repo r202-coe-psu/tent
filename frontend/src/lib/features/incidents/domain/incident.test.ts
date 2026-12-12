@@ -394,3 +394,21 @@ describe('incidentsInvolvingEvacuee', () => {
 		});
 	});
 });
+
+describe('incidentCreateSchema — Thai length messages', () => {
+	it('explains over-long location, description and party text in Thai', () => {
+		const result = incidentCreateSchema.safeParse(
+			input({
+				location_detail: 'ก'.repeat(201),
+				description: 'ก'.repeat(4001),
+				complainant: { type: 'staff', name_or_detail: 'ก'.repeat(501) }
+			})
+		);
+
+		expect(result.error?.issues.map((i) => i.message)).toEqual([
+			'จุดเกิดเหตุยาวเกิน 200 ตัวอักษร',
+			'รายละเอียดยาวเกิน 4000 ตัวอักษร',
+			'ข้อความยาวเกิน 500 ตัวอักษร'
+		]);
+	});
+});

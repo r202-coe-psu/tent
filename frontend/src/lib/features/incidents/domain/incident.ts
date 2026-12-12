@@ -114,7 +114,7 @@ export const TIMELINE_ENTRY_TYPE_LABELS: Record<TimelineEntryType, string> = {
 
 // ---------------------------------------------------------------- parties
 
-const optionalText = z.string().trim().max(500).nullish();
+const optionalText = z.string().trim().max(500, 'ข้อความยาวเกิน 500 ตัวอักษร').nullish();
 
 export const complainantSchema = z
 	.object({
@@ -258,14 +258,22 @@ export const incidentCreateSchema = z.object({
 		.trim()
 		.min(1, 'กรุณาระบุหัวข้อเหตุการณ์')
 		.max(INCIDENT_TITLE_MAX, `หัวข้อยาวเกิน ${INCIDENT_TITLE_MAX} ตัวอักษร`),
-	location_detail: z.string().trim().min(1, 'กรุณาระบุจุดเกิดเหตุ').max(200),
+	location_detail: z
+		.string()
+		.trim()
+		.min(1, 'กรุณาระบุจุดเกิดเหตุ')
+		.max(200, 'จุดเกิดเหตุยาวเกิน 200 ตัวอักษร'),
 	category: z.enum(INCIDENT_CATEGORIES, { error: 'กรุณาเลือกหมวดหมู่' }),
 	severity: z.enum(INCIDENT_SEVERITIES, { error: 'กรุณาเลือกระดับความรุนแรง' }),
 	occurred_at: z
 		.string()
 		.min(1, 'กรุณาระบุวันเวลาที่เกิดเหตุ')
 		.refine((v) => !Number.isNaN(Date.parse(v)), 'วันเวลาไม่ถูกต้อง'),
-	description: z.string().trim().min(1, 'กรุณาระบุรายละเอียดเหตุการณ์').max(4000),
+	description: z
+		.string()
+		.trim()
+		.min(1, 'กรุณาระบุรายละเอียดเหตุการณ์')
+		.max(4000, 'รายละเอียดยาวเกิน 4000 ตัวอักษร'),
 	complainant: complainantSchema,
 	respondent: respondentSchema
 });

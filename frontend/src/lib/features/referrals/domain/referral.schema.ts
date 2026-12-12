@@ -44,7 +44,7 @@ export type ToOrg = z.infer<typeof toOrgSchema>;
 
 /** Required target external organisation for non-capacity referrals */
 export const requiredToOrgSchema = toOrgSchema.extend({
-	name: z.string().min(1, 'ชื่อหน่วยงานจำเป็นต้องระบุ')
+	name: z.string().min(1, 'กรุณากรอกชื่อหน่วยงานปลายทาง')
 });
 
 // ---------------------------------------------------------------------------
@@ -150,17 +150,14 @@ const referralBaseSchema = z.object({
 	evacuee_summary: evacueeSummarySchema.optional(),
 	reason: z
 		.string()
-		.min(1, 'Reason is required')
-		.max(2000, 'Reason must not exceed 2000 characters'),
-	response_reason: z
-		.string()
-		.max(2000, 'Response reason must not exceed 2000 characters')
-		.optional(),
-	close_reason: z.string().max(2000, 'Close reason must not exceed 2000 characters').optional(),
+		.min(1, 'กรุณากรอกเหตุผลการส่งต่อ')
+		.max(2000, 'เหตุผลต้องไม่เกิน 2000 ตัวอักษร'),
+	response_reason: z.string().max(2000, 'เหตุผลการตอบรับต้องไม่เกิน 2000 ตัวอักษร').optional(),
+	close_reason: z.string().max(2000, 'เหตุผลการปิดต้องไม่เกิน 2000 ตัวอักษร').optional(),
 	urgency: referralUrgencySchema,
 	status: referralStatusSchema,
 	timeline: referralTimelineSchema,
-	notes: z.string().max(2000, 'Notes must not exceed 2000 characters').optional()
+	notes: z.string().max(2000, 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร').optional()
 });
 
 /** Capacity referral: requires to_shelter_code */
@@ -227,30 +224,31 @@ const baseInput = {
 	evacuee_id: z.string().startsWith('evacuee:', 'กรุณาเลือกผู้พักพิง'),
 	reason: z
 		.string()
-		.min(1, 'Reason is required')
-		.max(2000, 'Reason must not exceed 2000 characters'),
+		.min(1, 'กรุณากรอกเหตุผลการส่งต่อ')
+		.max(2000, 'เหตุผลต้องไม่เกิน 2000 ตัวอักษร'),
 	urgency: referralUrgencySchema,
-	notes: z.string().max(2000, 'Notes must not exceed 2000 characters').optional()
+	notes: z.string().max(2000, 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร').optional()
 };
 
-export const capacityInputSchema = z
-	.object({
-		...baseInput,
-		referral_type: z.literal('capacity'),
-		to_shelter_code: shelterCodeSchema,
-		to_org: toOrgSchema.optional()
-	})
-	.refine(
-		(data) => {
-			// Runtime check: to_shelter_code must differ from current shelter
-			// Actual validation enforced at server level with shelterCode context
-			return data.to_shelter_code ? data.to_shelter_code.length > 0 : false;
-		},
-		{
-			message: 'ไม่สามารถส่งต่อผู้พักพิงไปยังศูนย์พักพิงเดียวกันได้',
-			path: ['to_shelter_code']
-		}
-	);
+/**
+ * Destination shelter of the create form: one Thai message per case (empty / malformed). The
+ * shared `shelterCodeSchema` words its error in English; the same-shelter rule needs the actor's
+ * shelter, so the BFF enforces it.
+ */
+const destinationShelterCodeSchema = z
+	.string({ error: 'กรุณาเลือกศูนย์ปลายทาง' })
+	.superRefine((code, ctx) => {
+		if (!code) ctx.addIssue({ code: 'custom', message: 'กรุณาเลือกศูนย์ปลายทาง' });
+		else if (!/^SH\d{3,}$/.test(code))
+			ctx.addIssue({ code: 'custom', message: 'รหัสศูนย์ไม่ถูกต้อง' });
+	});
+
+export const capacityInputSchema = z.object({
+	...baseInput,
+	referral_type: z.literal('capacity'),
+	to_shelter_code: destinationShelterCodeSchema,
+	to_org: toOrgSchema.optional()
+});
 
 export const resourceInputSchema = z.object({
 	...baseInput,
@@ -263,7 +261,9 @@ export const medicalInputSchema = z.object({
 	...baseInput,
 	referral_type: z.literal('medical-emergency'),
 	to_shelter_code: z.string().optional(),
-	to_org: requiredToOrgSchema
+	to_org: requiredToOrgSchema.extend({
+		name: z.string().min(1, 'กรุณากรอกชื่อสถานพยาบาลปลายทาง')
+	})
 });
 
 export const rawReferralInputSchema = z.discriminatedUnion('referral_type', [

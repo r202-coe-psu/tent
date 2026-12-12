@@ -110,10 +110,7 @@
 					<div role="columnheader" class={HEAD_CELL}>สถานะ</div>
 				</div>
 				{#each rows as { incident, role } (incident._id)}
-					<div
-						role="row"
-						class="grid {COLUMNS} items-center border-b border-[#F1F5F9] last:border-b-0"
-					>
+					<div role="row" class="grid {COLUMNS} items-center border-b border-[#F1F5F9]">
 						<div role="cell" class="{CELL} whitespace-nowrap text-[#334155] tabular-nums">
 							{formatCompactDateTime(incident.occurred_at)}
 						</div>
@@ -201,6 +198,7 @@
 			variant="drawer"
 			formId={FORM_ID}
 			initialComplainantEvacueeId={evacueeId}
+			initialComplainantEvacueeName={evacueeName}
 			oncreated={() => (drawerOpen = false)}
 		/>
 		{#snippet footer()}

@@ -10,6 +10,8 @@ export const DRAWER_HINT = 'mt-1.5 text-[13px] text-[#64748B]';
 
 export const DRAWER_INPUT =
 	'h-auto min-h-12 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base text-[#0F172A] shadow-none sm:min-h-11 sm:py-2.5 sm:text-[15px] md:text-[15px]';
+/** Read-only value (design `isRead`): grey fill, slate text. */
+export const DRAWER_READONLY = 'bg-[#F1F5F9] text-[#475569]';
 export const DRAWER_TEXTAREA =
 	'min-h-24 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base leading-normal text-[#0F172A] shadow-none sm:min-h-[88px] sm:py-2.5 sm:text-[15px] md:text-[15px]';
 export const DRAWER_SELECT =

@@ -44,3 +44,36 @@ describe('IncidentCreateForm initialComplainantEvacueeId', () => {
 		expect(document.body.querySelector('input[placeholder^="ค้นหาชื่อ"]')).not.toBeNull();
 	});
 });
+
+describe('IncidentCreateForm drawer variant with a fixed complainant', () => {
+	const drawerProps = {
+		variant: 'drawer',
+		formId: 'f1',
+		initialComplainantEvacueeId: 'evacuee:01A',
+		initialComplainantEvacueeName: 'มาลี ศรีสุข'
+	};
+	const clearButton = () =>
+		[...document.body.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('ล้างผู้เข้าพักที่เลือก')
+		) ?? null;
+	const readonlyValues = () =>
+		[...document.body.querySelectorAll<HTMLInputElement>('input[readonly]')].map((i) => i.value);
+
+	it('shows the complainant type and evacuee as read-only fields, with no way to change them', async () => {
+		await render(drawerProps);
+
+		expect(readonlyValues()).toEqual(['ผู้เข้าพัก', 'มาลี ศรีสุข']);
+		expect(document.body.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้');
+		expect(clearButton()).toBeNull();
+		expect(document.body.querySelector('input[placeholder="ค้นหาผู้เข้าพัก"]')).toBeNull();
+		// the complainant type is not a select any more; only category / severity / respondent remain
+		expect(document.body.querySelectorAll('[data-slot="select-trigger"]')).toHaveLength(3);
+	});
+
+	it('keeps the evacuee editable in the page variant', async () => {
+		await render({ initialComplainantEvacueeId: 'evacuee:01A' });
+
+		expect(readonlyValues()).toEqual([]);
+		expect(clearButton()).not.toBeNull();
+	});
+});

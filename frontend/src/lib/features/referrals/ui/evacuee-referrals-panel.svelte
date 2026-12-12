@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Info from '@lucide/svelte/icons/info';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { resolve } from '$app/paths';
@@ -12,9 +13,11 @@
 	import CapacityReferralForm from './capacity-referral-form.svelte';
 	import EvacueeDrawerShell from './evacuee-drawer-shell.svelte';
 	import MedicalReferralForm from './medical-referral-form.svelte';
+	import RedactionBanner from './redaction-banner.svelte';
 	import ReferralConfirmDialog from './referral-confirm-dialog.svelte';
 	import ResourceReferralForm from './resource-referral-form.svelte';
 	import {
+		DRAWER_BTN,
 		DRAWER_BTN_PRIMARY,
 		DRAWER_BTN_SECONDARY,
 		PROFILE_KIND_LABEL,
@@ -135,7 +138,7 @@
 				type="button"
 				aria-haspopup="dialog"
 				onclick={openDrawer}
-				class="{DRAWER_BTN_SECONDARY} max-sm:w-full max-sm:justify-center"
+				class="{DRAWER_BTN_SECONDARY} max-sm:hidden"
 			>
 				<Plus class="size-4" aria-hidden="true" />
 				สร้างการส่งต่อ
@@ -205,6 +208,18 @@
 			{/each}
 		</ol>
 	{/if}
+
+	{#if canCreate}
+		<button
+			type="button"
+			aria-haspopup="dialog"
+			onclick={openDrawer}
+			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
+		>
+			<Plus class="size-4" aria-hidden="true" />
+			สร้างการส่งต่อ
+		</button>
+	{/if}
 </section>
 
 {#if canCreate}
@@ -268,10 +283,21 @@
 		{#if selectedType === 'medical-emergency'}
 			<!-- D17: sending to a hospital goes through OneData M5; this form only records tracking. -->
 			<div
-				class="flex items-start gap-2 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#7F1D1D]"
+				data-testid="medical-note"
+				class="flex flex-col gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#7F1D1D]"
 			>
-				<Info class="mt-[3px] size-4 flex-none" aria-hidden="true" />
-				<span>ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)</span>
+				<div class="flex items-start gap-2">
+					<Info class="mt-[3px] size-4 flex-none" aria-hidden="true" />
+					<span>ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)</span>
+				</div>
+				<RedactionBanner embedded />
+				<a
+					href={resolve('/back-office/onedata/m5/new')}
+					class="{DRAWER_BTN} justify-center border border-[#B91C1C] bg-[#B91C1C] text-white sm:self-start"
+				>
+					ไปที่ OneData (M5)
+					<ArrowRight class="size-4" aria-hidden="true" />
+				</a>
 			</div>
 		{/if}
 

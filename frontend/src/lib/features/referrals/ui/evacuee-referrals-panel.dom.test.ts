@@ -18,7 +18,7 @@ vi.mock('$app/forms', async (importActual) => ({
 }));
 vi.mock('$lib/features/shelters', () => ({
 	useSearchShelters: () => ({
-		data: [],
+		data: [{ code: 'SH002', name: 'ศูนย์สอง', operation_status: 'active', capacity: 50 }],
 		isPending: false,
 		isError: false,
 		error: null,
@@ -195,6 +195,30 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(drawer.textContent).toContain('ข้อมูลการติดต่อ / เบอร์โทรศัพท์');
 	});
 
+	it('shows no validation error until the user submits', async () => {
+		await render();
+
+		const drawer = await openDrawer();
+
+		expect(drawer.querySelectorAll('[aria-invalid="true"], [data-fs-error]')).toHaveLength(0);
+		expect(drawer.textContent).not.toMatch(/Shelter code|กรุณา|ไม่สามารถ|required/);
+	});
+
+	it('keeps untouched fields clean after picking the destination shelter', async () => {
+		await render();
+		const drawer = await openDrawer();
+
+		drawer
+			.querySelector<HTMLInputElement>('input[role="combobox"]')!
+			.dispatchEvent(new FocusEvent('focus'));
+		await settle(3);
+		(drawer.querySelector('[role="option"]') as HTMLElement).click();
+		await settle(6);
+
+		expect(drawer.querySelectorAll('[aria-invalid="true"], [data-fs-error]')).toHaveLength(0);
+		expect(drawer.textContent).not.toMatch(/Reason is required|กรุณา/);
+	});
+
 	it('limits medical staff to the medical type and shows the OneData M5 note', async () => {
 		mocks.roles = MEDICAL;
 		await render();
@@ -206,6 +230,23 @@ describe('EvacueeReferralsPanel create drawer', () => {
 			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
 		);
 		expect(drawer.querySelector('input[name="to_org.name"]')).not.toBeNull();
+	});
+
+	it('keeps the FR-48 policy text and the OneData M5 action inside the medical note box', async () => {
+		mocks.roles = MEDICAL;
+		await render();
+
+		const drawer = await openDrawer();
+
+		const note = drawer.querySelector('[data-testid="medical-note"]')!;
+		expect(note.textContent).toContain(
+			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
+		);
+		expect(note.textContent).toContain('นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์ (NFR-5 / FR-48)');
+		const link = [...note.querySelectorAll('a')].find((a) =>
+			a.textContent?.includes('ไปที่ OneData (M5)')
+		);
+		expect(link?.getAttribute('href')).toContain('/back-office/onedata/m5/new');
 	});
 
 	it('creates the referral for this evacuee, as a draft, from the footer button', async () => {
