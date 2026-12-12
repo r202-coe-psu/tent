@@ -100,6 +100,10 @@ class InMemoryLogRepository implements DistributionLogRepository {
 		return { items: [], skipped: [] };
 	}
 
+	async listByRecipient() {
+		return { items: [], skipped: [] };
+	}
+
 	async getMany(ids: readonly string[]) {
 		const items = ids.flatMap((id) => this.logs.get(id) ?? []);
 		return { items, skipped: [] };

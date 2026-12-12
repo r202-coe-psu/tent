@@ -39,10 +39,13 @@ const candidates: CallBannerCandidate[] = [
 let instance: ReturnType<typeof mount> | null = null;
 let onconfirm: Mock<(choice: unknown) => void>;
 
-function render(list: CallBannerCandidate[] = candidates) {
+function render(
+	list: CallBannerCandidate[] = candidates,
+	extra: { skipPeopleStep?: boolean } = {}
+) {
 	instance = mount(KioskBannerCallDialog, {
 		target: document.body,
-		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm }
+		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm, ...extra }
 	});
 	flushSync();
 }
@@ -142,6 +145,28 @@ describe('KioskBannerCallDialog — step 1, people', () => {
 
 		expect(body()).toContain('ไม่มีผู้ที่ยังรับอาหารไม่ครบ');
 		expect(button('ถัดไป').disabled).toBe(true);
+	});
+});
+
+describe('KioskBannerCallDialog — skipPeopleStep', () => {
+	it('opens on the group step with every candidate listed, and confirms with their names', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).not.toContain('เลือกรายชื่อที่จะประกาศ');
+		expect(body()).toContain('จุดเรียกพบ');
+		expect(button('ย้อนกลับ')).toBeUndefined();
+
+		click(radio('โถงทางเข้า'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		expect(onconfirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				groupId: GROUP_A,
+				prefill: expect.objectContaining({
+					template: { heading: HEADING, body: `${INTRO}\nสมชาย ใ****` }
+				})
+			})
+		);
 	});
 });
 

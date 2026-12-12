@@ -29,12 +29,18 @@
 		open = $bindable(false),
 		shelterCode,
 		candidates,
+		skipPeopleStep = false,
 		onconfirm
 	}: {
 		open?: boolean;
 		shelterCode: string;
 		/** Everyone who may be listed; none start ticked. */
 		candidates: readonly CallBannerCandidate[];
+		/**
+		 * The caller already knows who to announce (e.g. one person's page): every candidate is
+		 * listed and the dialog opens on the meeting point / group / screen step.
+		 */
+		skipPeopleStep?: boolean;
 		onconfirm: (choice: {
 			groupId: string;
 			screen: KioskScreenType;
@@ -45,7 +51,8 @@
 	const groupsQuery = useKioskBannerGroups(() => shelterCode);
 	const devicesQuery = useScannerDevices(() => shelterCode);
 
-	let step = $state<'people' | 'target'>('people');
+	// svelte-ignore state_referenced_locally
+	let step = $state<'people' | 'target'>(skipPeopleStep ? 'target' : 'people');
 	let pickedIds = $state<string[]>([]);
 	let query = $state('');
 	let groupId = $state('');
@@ -53,7 +60,9 @@
 	let meetingPoint = $state(CALL_BANNER_DEFAULT_POINT);
 	const pointMissing = $derived(meetingPoint.trim() === '');
 
-	const picked = $derived(candidates.filter((c) => pickedIds.includes(c.id)));
+	const picked = $derived(
+		skipPeopleStep ? [...candidates] : candidates.filter((c) => pickedIds.includes(c.id))
+	);
 	// Search narrows the list only: ticks outside it are kept, and select all acts on what is shown.
 	const shown = $derived(candidates.filter((c) => c.name.includes(query.trim())));
 	const shownPicked = $derived(shown.filter((c) => pickedIds.includes(c.id)));
@@ -109,7 +118,7 @@
 			<Dialog.Description class="text-sm text-slate-600">
 				{step === 'people'
 					? 'ขั้นที่ 1 จาก 2 · เลือกรายชื่อที่จะประกาศ'
-					: 'ขั้นที่ 2 จาก 2 · ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ'}
+					: `${skipPeopleStep ? '' : 'ขั้นที่ 2 จาก 2 · '}ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ`}
 			</Dialog.Description>
 		</Dialog.Header>
 
@@ -275,7 +284,11 @@
 				<Button variant="outline" onclick={() => (open = false)}>ยกเลิก</Button>
 				<Button disabled={!check.ok} onclick={() => (step = 'target')}>ถัดไป</Button>
 			{:else}
-				<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
+				{#if skipPeopleStep}
+					<Button variant="outline" onclick={() => (open = false)}>ยกเลิก</Button>
+				{:else}
+					<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
+				{/if}
 				<Button disabled={!group || !check.ok || pointMissing} onclick={confirm}
 					>ไปสร้างแบนเนอร์</Button
 				>

@@ -21,6 +21,9 @@ export const distributionKeys = {
 	/** Under `logs` so `invalidateDistributionLogs` refreshes it too. */
 	logsByRange: (shelterCode: string, from: string, to: string) =>
 		[...distributionKeys.shelter(shelterCode), 'logs', 'by-range', from, to] as const,
+	/** Under `logs` so `invalidateDistributionLogs` refreshes it too (#1646). */
+	logsByRecipient: (shelterCode: string, recipientId: string) =>
+		[...distributionKeys.shelter(shelterCode), 'logs', 'by-recipient', recipientId] as const,
 	/** Under `logs` so `invalidateDistributionLogs` refreshes it too (#1154). */
 	recipientsLogs: (shelterCode: string, recipientIds: readonly string[]) =>
 		[...distributionKeys.shelter(shelterCode), 'logs', 'recipients', [...recipientIds]] as const,
