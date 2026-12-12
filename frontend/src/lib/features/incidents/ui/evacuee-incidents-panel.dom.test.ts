@@ -8,9 +8,15 @@ import type { ShelterIncident } from '../domain/incident';
 
 const mocks = vi.hoisted(() => ({
 	roles: [] as string[],
-	incidents: [] as unknown[]
+	incidents: [] as unknown[],
+	create: vi.fn()
 }));
 
+// SvelteKit's client router is not booted under vitest; superforms ends an invalid SPA submit with it.
+vi.mock('$app/forms', async (importActual) => ({
+	...(await importActual<typeof import('$app/forms')>()),
+	applyAction: vi.fn()
+}));
 vi.mock('$lib/stores/auth.svelte', () => ({
 	authStore: {
 		get user() {
@@ -19,7 +25,7 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 	}
 }));
 vi.mock('../data/incident.remote', () => ({
-	incidentRepository: () => ({ list: async () => mocks.incidents })
+	incidentRepository: () => ({ list: async () => mocks.incidents, create: mocks.create })
 }));
 vi.mock('$lib/features/people', () => ({
 	useEvacuee: (id: () => string) => ({
@@ -56,6 +62,14 @@ const incident = (over: Partial<ShelterIncident>): ShelterIncident =>
 
 let instance: ReturnType<typeof mount> | null = null;
 
+async function settle(times = 3) {
+	for (let i = 0; i < times; i++) {
+		await tick();
+		await new Promise((r) => setTimeout(r, 0));
+		flushSync();
+	}
+}
+
 async function render() {
 	instance = mount(QueryHost, {
 		target: document.body,
@@ -71,8 +85,11 @@ async function render() {
 	}
 }
 
+// Design table is ARIA (div role=table); the first row is the column header.
 const tableRows = () =>
-	[...document.body.querySelectorAll('table tbody tr')].map((tr) => tr.textContent ?? '');
+	[...document.body.querySelectorAll('[role="table"] [role="row"]')]
+		.slice(1)
+		.map((tr) => tr.textContent ?? '');
 
 const findButton = (label: string) =>
 	[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === label) ??
@@ -81,6 +98,7 @@ const findButton = (label: string) =>
 beforeEach(() => {
 	mocks.roles = STAFF;
 	mocks.incidents = [];
+	mocks.create.mockReset();
 });
 afterEach(async () => {
 	if (instance) await unmount(instance);
@@ -114,9 +132,14 @@ describe('EvacueeIncidentsPanel', () => {
 		const rows = tableRows();
 		expect(rows).toHaveLength(2);
 		expect(rows[0]).toContain('คู่กรณี');
+		expect(rows[0]).toContain('5 ธ.ค. 69 · 10:00');
+		expect(rows[0]).toContain('ปานกลาง');
+		expect(rows[0]).not.toContain('ความรุนแรง:');
+		expect(rows[0]).toContain('รับแจ้งเหตุ');
 		expect(rows[1]).toContain('ผู้แจ้ง / ผู้เสียหาย');
+		expect(rows[1]).toContain('20 พ.ย. 69 · 10:00');
 		expect(document.body.textContent).toContain('2 รายการ');
-		const links = [...document.body.querySelectorAll('table tbody a')].map((a) =>
+		const links = [...document.body.querySelectorAll('[role="table"] a')].map((a) =>
 			a.getAttribute('href')
 		);
 		expect(links[0]).toContain('/back-office/incidents/shelter_incident%3Anew');
@@ -152,22 +175,46 @@ describe('EvacueeIncidentsPanel', () => {
 		const drawer = document.body.querySelector('[role="dialog"]')!;
 		expect(drawer.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้ · แก้ได้');
 		expect(drawer.textContent).toContain('มาลี ศรีสุข');
+		expect(drawer.textContent).toContain('เลือกคนนี้ไว้ให้แล้ว');
 	});
 
-	it('closes the drawer when the user cancels', async () => {
+	it('groups the drawer fields as the design does and keeps save / cancel in the footer', async () => {
 		await render();
 		findButton('แจ้งเหตุใหม่')!.click();
-		for (let i = 0; i < 3; i++) {
-			await tick();
-			flushSync();
-		}
+		await settle();
 
-		findButton('ยกเลิก')!.click();
-		for (let i = 0; i < 3; i++) {
-			await tick();
-			flushSync();
-		}
+		const drawer = document.body.querySelector('[role="dialog"]')!;
+		const groupTitles = [...drawer.querySelectorAll('h3')].map((h) => h.textContent?.trim());
+		expect(groupTitles).toEqual(['เหตุการณ์', 'ผู้แจ้ง / ผู้เสียหาย', 'คู่กรณี']);
+		const buttons = [...drawer.querySelectorAll('button')].map((b) => b.textContent?.trim());
+		expect(buttons).toContain('บันทึกเหตุการณ์');
+		expect(buttons).toContain('บันทึก');
+	});
 
+	it('creates the incident for this evacuee from the drawer footer button', async () => {
+		mocks.create.mockResolvedValue({ incident_no: 'INC-20261212-001' });
+		await render();
+		findButton('แจ้งเหตุใหม่')!.click();
+		await settle();
+		const drawer = document.body.querySelector('[role="dialog"]')!;
+
+		const fill = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+			el.value = value;
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+		fill(drawer.querySelector('input[name="title"]')!, 'ทะเลาะกันหน้าโรงอาหาร');
+		fill(drawer.querySelector('input[name="location_detail"]')!, 'โรงอาหาร');
+		fill(drawer.querySelector('textarea[name="description"]')!, 'มีเสียงดังโต้เถียงกัน');
+		await settle(2);
+		findButton('บันทึกเหตุการณ์')!.click();
+		await settle(8);
+
+		expect(mocks.create).toHaveBeenCalledTimes(1);
+		const [data] = mocks.create.mock.calls[0]!;
+		expect(data).toMatchObject({
+			title: 'ทะเลาะกันหน้าโรงอาหาร',
+			complainant: { type: 'evacuee', evacuee_id: 'evacuee:01A' }
+		});
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 	});
 });

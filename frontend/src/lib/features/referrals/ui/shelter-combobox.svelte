@@ -5,6 +5,7 @@
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import { useSearchShelters, type ShelterBasic } from '$lib/features/shelters';
+	import { cn } from '$lib/utils/shadcn.js';
 
 	let {
 		value = $bindable(''),
@@ -12,7 +13,8 @@
 		onSelect,
 		validate,
 		id,
-		excludeCode
+		excludeCode,
+		inputClass = ''
 	}: {
 		value?: string;
 		error?: string | string[];
@@ -20,6 +22,8 @@
 		validate?: () => void;
 		id?: string;
 		excludeCode?: string;
+		/** Extra classes merged over the input's own (the evacuee-profile drawer restyles it). */
+		inputClass?: string;
 	} = $props();
 
 	const errorMessage = $derived(Array.isArray(error) ? error[0] : error);
@@ -175,10 +179,13 @@
 				: sheltersQuery.isError
 					? 'เกิดข้อผิดพลาดในการโหลดรายชื่อศูนย์พักพิง'
 					: 'เลือกศูนย์พักพิงปลายทาง...'}
-			class="flex h-11 w-full rounded-md border bg-background px-3 py-2 pr-12 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-10 md:pr-8
-			{errorMessage || sheltersQuery.isError
-				? 'border-destructive focus-visible:ring-destructive'
-				: 'border-input focus-visible:ring-ring'}"
+			class={cn(
+				'flex h-11 w-full rounded-md border bg-background px-3 py-2 pr-12 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-10 md:pr-8',
+				errorMessage || sheltersQuery.isError
+					? 'border-destructive focus-visible:ring-destructive'
+					: 'border-input focus-visible:ring-ring',
+				inputClass
+			)}
 		/>
 		{#if value && !isOpen}
 			<button

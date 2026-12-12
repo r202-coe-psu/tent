@@ -16,6 +16,15 @@ vi.mock('$app/forms', async (importActual) => ({
 	...(await importActual<typeof import('$app/forms')>()),
 	applyAction: vi.fn()
 }));
+vi.mock('$lib/features/shelters', () => ({
+	useSearchShelters: () => ({
+		data: [],
+		isPending: false,
+		isError: false,
+		error: null,
+		refetch: vi.fn()
+	})
+}));
 vi.mock('$lib/stores/auth.svelte', () => ({
 	authStore: {
 		get user() {
@@ -107,13 +116,15 @@ describe('EvacueeReferralsPanel list', () => {
 
 		const text = rows();
 		expect(text).toHaveLength(2);
-		const urgent = text.find((t) => t.includes('ขอสนับสนุนทรัพยากร'))!;
-		expect(urgent).toContain('มูลนิธิร่วมกตัญญู');
-		expect(urgent).toContain('ส่งตัวแล้ว');
-		expect(urgent).toContain('ด่วนมาก');
-		const capacity = text.find((t) => t.includes('ย้ายศูนย์พักพิง'))!;
-		expect(capacity).toContain('SH002');
-		expect(capacity).not.toContain('ด่วนมาก');
+		const urgent = text.find((t) => t.includes('ส่งต่อทรัพยากร'))!;
+		expect(urgent).toContain('1 ธ.ค. 69 · 10:00');
+		expect(urgent).toContain('ไป มูลนิธิร่วมกตัญญู');
+		expect(urgent).toContain('ส่งแล้ว รอตอบรับ');
+		expect(urgent).toContain('ด่วน');
+		const capacity = text.find((t) => t.includes('ส่งต่อเข้าพักศูนย์อื่น'))!;
+		expect(capacity).toContain('ไป SH002');
+		expect(capacity).toContain('ฉบับร่าง');
+		expect(capacity).not.toContain('ด่วน');
 		expect(document.body.textContent).toContain('การส่งต่อ');
 		expect(document.body.textContent).toContain(
 			'ส่งต่อเข้าพักศูนย์อื่น ส่งต่อทรัพยากร และส่งต่อทางการแพทย์ของคนนี้'
@@ -127,24 +138,61 @@ async function openDrawer() {
 	return document.body.querySelector('[role="dialog"]')!;
 }
 
-const typeButtons = (drawer: Element) =>
-	[...drawer.querySelectorAll<HTMLButtonElement>('button[data-referral-type]')].map(
-		(b) => b.dataset.referralType
-	);
-
 describe('EvacueeReferralsPanel create drawer', () => {
+	const radios = (drawer: Element) =>
+		[...drawer.querySelectorAll<HTMLElement>('[role="radio"]')].map((b) => [
+			b.dataset.referralType,
+			b.getAttribute('aria-checked'),
+			b.textContent?.replace(/\s+/g, ' ').trim()
+		]);
+
+	const fill = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+		el.value = value;
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+	};
+
+	async function fillResourceForm(drawer: Element) {
+		(drawer.querySelector('[data-referral-type="resource"]') as HTMLElement).click();
+		await settle(3);
+		fill(drawer.querySelector('input[name="to_org.name"]')!, 'มูลนิธิร่วมกตัญญู');
+		fill(drawer.querySelector('textarea[name="reason"]')!, 'ขอผ้าอ้อมผู้ใหญ่');
+		await settle(2);
+	}
+
 	it('offers the create button only to roles that may create some referral type', async () => {
 		mocks.roles = KITCHEN;
 		await render();
 		expect(findButton('สร้างการส่งต่อ')).toBeNull();
 	});
 
-	it('lets a manager pick any of the three types', async () => {
+	it('shows the three types with their sub-labels, capacity picked first, for a manager', async () => {
 		await render();
 
 		const drawer = await openDrawer();
 
-		expect(typeButtons(drawer)).toEqual(['capacity', 'resource', 'medical-emergency']);
+		expect(radios(drawer)).toEqual([
+			['capacity', 'true', 'ย้ายศูนย์พักพิง ส่งต่อเข้าพักศูนย์อื่น'],
+			['resource', 'false', 'ขอสนับสนุนทรัพยากร ส่งต่อไปหน่วยงาน'],
+			['medical-emergency', 'false', 'ส่งต่อทางการแพทย์ ฉุกเฉิน / โรงพยาบาล']
+		]);
+		expect(drawer.textContent).toContain('ส่งต่อผู้พักพิง');
+		expect(drawer.textContent).toContain('มาลี ศรีสุข');
+		expect(drawer.textContent).toContain('เลือกประเภทก่อน ช่องจะเปลี่ยนตามประเภท');
+	});
+
+	it('labels the fields of the picked type like the design', async () => {
+		await render();
+		const drawer = await openDrawer();
+
+		expect(drawer.textContent).toContain('ศูนย์ปลายทาง');
+		expect(drawer.textContent).toContain('แสดงเฉพาะศูนย์ที่ยังรับได้');
+		expect(drawer.textContent).toContain('ระดับความเร่งด่วน');
+		expect(drawer.textContent).toContain('เหตุผลการส่งต่อ / ความจำเป็น');
+		expect(drawer.textContent).toContain('บันทึกข้อความเพิ่มเติม / หมายเหตุ');
+		(drawer.querySelector('[data-referral-type="resource"]') as HTMLElement).click();
+		await settle(3);
+		expect(drawer.textContent).toContain('ชื่อหน่วยงานปลายทาง');
+		expect(drawer.textContent).toContain('ข้อมูลการติดต่อ / เบอร์โทรศัพท์');
 	});
 
 	it('limits medical staff to the medical type and shows the OneData M5 note', async () => {
@@ -153,31 +201,20 @@ describe('EvacueeReferralsPanel create drawer', () => {
 
 		const drawer = await openDrawer();
 
-		expect(typeButtons(drawer)).toEqual(['medical-emergency']);
-		(drawer.querySelector('button[data-referral-type="medical-emergency"]') as HTMLElement).click();
-		await settle(3);
+		expect(radios(drawer).map(([type]) => type)).toEqual(['medical-emergency']);
 		expect(drawer.textContent).toContain(
 			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
 		);
+		expect(drawer.querySelector('input[name="to_org.name"]')).not.toBeNull();
 	});
 
-	it('creates the referral for this evacuee without asking to pick one', async () => {
+	it('creates the referral for this evacuee, as a draft, from the footer button', async () => {
 		mocks.createBatch.mockResolvedValue({ created: [], failed: [] });
 		await render();
 		const drawer = await openDrawer();
-		(drawer.querySelector('button[data-referral-type="resource"]') as HTMLElement).click();
-		await settle(3);
+		await fillResourceForm(drawer);
 
-		const fill = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
-			el.value = value;
-			el.dispatchEvent(new Event('input', { bubbles: true }));
-		};
-		fill(drawer.querySelector('input[name="to_org.name"]')!, 'มูลนิธิร่วมกตัญญู');
-		fill(drawer.querySelector('textarea[name="reason"]')!, 'ขอผ้าอ้อมผู้ใหญ่');
-		await settle(2);
-		[...drawer.querySelectorAll('button')]
-			.find((b) => b.textContent?.trim() === 'บันทึกร่าง')!
-			.click();
+		findButton('บันทึกร่าง')!.click();
 		await settle(6);
 
 		expect(mocks.createBatch).toHaveBeenCalledTimes(1);
@@ -186,5 +223,17 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(template).toMatchObject({ referral_type: 'resource', reason: 'ขอผ้าอ้อมผู้ใหญ่' });
 		expect(options).toMatchObject({ intent: 'draft' });
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+	});
+
+	it('asks for confirmation before sending when using "สร้างและส่ง"', async () => {
+		await render();
+		const drawer = await openDrawer();
+		await fillResourceForm(drawer);
+
+		findButton('สร้างและส่ง')!.click();
+		await settle(6);
+
+		expect(mocks.createBatch).not.toHaveBeenCalled();
+		expect(document.body.textContent).toContain('ยืนยันการสร้างและส่งข้อมูล');
 	});
 });

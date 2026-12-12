@@ -28,17 +28,39 @@
 	import { currentIncidentActor, localInputToIso, nowLocalInput } from './incident.ui-helpers';
 	import EnumSelect from './enum-select.svelte';
 	import EvacueePicker from './evacuee-picker.svelte';
+	import {
+		DRAWER_FIELD,
+		DRAWER_GROUP,
+		DRAWER_GROUP_BODY,
+		DRAWER_GROUP_TITLE,
+		DRAWER_HINT,
+		DRAWER_INPUT,
+		DRAWER_LABEL,
+		DRAWER_PICKER,
+		DRAWER_REQ,
+		DRAWER_SELECT,
+		DRAWER_TEXTAREA,
+		DRAWER_WIDE
+	} from './incident.drawer-styles';
 
 	const {
 		oncreated,
 		oncancel,
-		initialComplainantEvacueeId
+		initialComplainantEvacueeId,
+		variant = 'page',
+		formId
 	}: {
 		oncreated?: (incident: ShelterIncident) => void;
 		/** Embedded use (drawer): cancel calls this instead of navigating to the incident list. */
 		oncancel?: () => void;
 		/** Prefills the complainant as this evacuee; the user can still change it. */
 		initialComplainantEvacueeId?: string;
+		/**
+		 * `drawer` = the evacuee-profile drawer layout: bare field groups, no cards and no action
+		 * buttons — the drawer shell submits the form by `formId`.
+		 */
+		variant?: 'page' | 'drawer';
+		formId?: string;
 	} = $props();
 
 	const createMutation = useCreateIncident();
@@ -104,73 +126,71 @@
 	const respondentStatus = $derived($formData.respondent.status);
 </script>
 
-<form method="POST" use:enhance class="space-y-6">
-	<Card.Root class={CARD}>
-		<Card.Header>
-			<Card.Title class={CARD_TITLE}>ข้อมูลเหตุการณ์</Card.Title>
-			<Card.Description>เขียนตามข้อเท็จจริงที่พบ — แก้ไขภายหลังไม่ได้</Card.Description>
-		</Card.Header>
-		<Card.Content class="space-y-4">
-			<Form.Field {form} name="title">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label class={LABEL}
-							>หัวข้อเหตุการณ์ <span class="text-destructive">*</span></Form.Label
-						>
-						<Input
-							{...props}
-							bind:value={$formData.title}
-							maxlength={INCIDENT_TITLE_MAX}
-							placeholder="เช่น ชายชุดดำขโมยรองเท้าหน้าโรงอาหาร"
-							class="h-11 rounded-xl bg-background text-sm shadow-xs"
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.Description class="text-xs">
-					สั้น ๆ ให้ค้นหาเจอง่าย — ไม่ต้องใส่ชื่อ-นามสกุลผู้เสียหาย
-				</Form.Description>
-				<Form.FieldErrors />
-			</Form.Field>
-
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-				<Form.Field {form} name="category">
+{#if variant === 'drawer'}
+	<form id={formId} method="POST" use:enhance class="contents">
+		<section class={DRAWER_GROUP}>
+			<h3 class={DRAWER_GROUP_TITLE}>เหตุการณ์</h3>
+			<div class={DRAWER_GROUP_BODY}>
+				<Form.Field {form} name="title" class="{DRAWER_FIELD} {DRAWER_WIDE}">
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}>หมวดหมู่ <span class="text-destructive">*</span></Form.Label
+							<Form.Label class={DRAWER_LABEL}
+								>หัวข้อเหตุการณ์ <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
+							>
+							<Input
+								{...props}
+								bind:value={$formData.title}
+								maxlength={INCIDENT_TITLE_MAX}
+								class={DRAWER_INPUT}
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+
+				<Form.Field {form} name="category" class={DRAWER_FIELD}>
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class={DRAWER_LABEL}
+								>หมวดหมู่ <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 							>
 							<EnumSelect
 								bind:value={$formData.category}
 								options={INCIDENT_CATEGORIES}
 								labels={INCIDENT_CATEGORY_LABELS}
+								placeholder="เลือกหมวดหมู่"
 								triggerProps={props}
+								class={DRAWER_SELECT}
 							/>
 						{/snippet}
 					</Form.Control>
 					<Form.FieldErrors />
 				</Form.Field>
 
-				<Form.Field {form} name="severity">
+				<Form.Field {form} name="severity" class={DRAWER_FIELD}>
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}
-								>ระดับความรุนแรง <span class="text-destructive">*</span></Form.Label
+							<Form.Label class={DRAWER_LABEL}
+								>ระดับความรุนแรง <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 							>
 							<EnumSelect
 								bind:value={$formData.severity}
 								options={INCIDENT_SEVERITIES}
 								labels={INCIDENT_SEVERITY_LABELS}
+								placeholder="เลือกระดับ"
 								triggerProps={props}
+								class={DRAWER_SELECT}
 							/>
 						{/snippet}
 					</Form.Control>
 					<Form.FieldErrors />
 				</Form.Field>
 
-				<Form.Field {form} name="occurred_at">
+				<Form.Field {form} name="occurred_at" class={DRAWER_FIELD}>
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}
-								>วันเวลาที่เกิดเหตุ <span class="text-destructive">*</span></Form.Label
+							<Form.Label class={DRAWER_LABEL}
+								>วันเวลาที่เกิดเหตุ <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 							>
 							<div class="grid grid-cols-[3fr_2fr] gap-2">
 								<DatePicker
@@ -180,7 +200,7 @@
 										(date) =>
 											($formData.occurred_at = `${date}T${$formData.occurred_at.slice(11, 16) || '00:00'}`)
 									}
-									class="rounded-xl shadow-xs"
+									class={DRAWER_PICKER}
 								/>
 								<TimePicker
 									minuteStep={1}
@@ -189,7 +209,7 @@
 										(time) =>
 											($formData.occurred_at = `${$formData.occurred_at.slice(0, 10)}T${time}`)
 									}
-									class="rounded-xl shadow-xs"
+									class={DRAWER_PICKER}
 								/>
 							</div>
 						{/snippet}
@@ -197,60 +217,48 @@
 					<Form.FieldErrors />
 				</Form.Field>
 
-				<Form.Field {form} name="location_detail">
+				<Form.Field {form} name="location_detail" class={DRAWER_FIELD}>
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}
-								>จุดเกิดเหตุ <span class="text-destructive">*</span></Form.Label
+							<Form.Label class={DRAWER_LABEL}
+								>จุดเกิดเหตุ <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 							>
-							<Input
-								{...props}
-								bind:value={$formData.location_detail}
-								placeholder="เช่น โซนเต็นท์ชาย แถว 3, หน้าโรงอาหาร"
-								class="h-11 rounded-xl bg-background text-sm shadow-xs"
-							/>
+							<Input {...props} bind:value={$formData.location_detail} class={DRAWER_INPUT} />
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+
+				<Form.Field {form} name="description" class="{DRAWER_FIELD} {DRAWER_WIDE}">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class={DRAWER_LABEL}
+								>รายละเอียดตามข้อเท็จจริง <span class={DRAWER_REQ} aria-hidden="true">*</span
+								></Form.Label
+							>
+							<Textarea {...props} bind:value={$formData.description} class={DRAWER_TEXTAREA} />
 						{/snippet}
 					</Form.Control>
 					<Form.FieldErrors />
 				</Form.Field>
 			</div>
+		</section>
 
-			<Form.Field {form} name="description">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label class={LABEL}
-							>รายละเอียดตามข้อเท็จจริง <span class="text-destructive">*</span></Form.Label
-						>
-						<Textarea
-							{...props}
-							bind:value={$formData.description}
-							rows={4}
-							placeholder="เกิดอะไรขึ้น ใครพบเห็น ได้ทำอะไรไปแล้วบ้าง"
-							class="rounded-xl bg-background text-base shadow-xs"
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		</Card.Content>
-	</Card.Root>
-
-	<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
-		<Card.Root class={CARD}>
-			<Card.Header>
-				<Card.Title class={CARD_TITLE}>ฝั่งผู้แจ้ง / ผู้เสียหาย</Card.Title>
-				<Card.Description>ไม่ถูกบันทึกเป็นประวัติพฤติกรรมเชิงลบ</Card.Description>
-			</Card.Header>
-			<Card.Content class="space-y-4">
-				<Form.Field {form} name="complainant.type">
+		<section class={DRAWER_GROUP}>
+			<h3 class={DRAWER_GROUP_TITLE}>ผู้แจ้ง / ผู้เสียหาย</h3>
+			<div class={DRAWER_GROUP_BODY}>
+				<Form.Field {form} name="complainant.type" class={DRAWER_FIELD}>
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}>ประเภท <span class="text-destructive">*</span></Form.Label>
+							<Form.Label class={DRAWER_LABEL}
+								>ประเภท <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
+							>
 							<EnumSelect
 								bind:value={$formData.complainant.type}
 								options={COMPLAINANT_TYPES}
 								labels={COMPLAINANT_TYPE_LABELS}
 								triggerProps={props}
+								class={DRAWER_SELECT}
 							/>
 						{/snippet}
 					</Form.Control>
@@ -258,66 +266,66 @@
 				</Form.Field>
 
 				{#if complainantType === 'evacuee'}
-					<Form.Field {form} name="complainant.evacuee_id">
+					<Form.Field {form} name="complainant.evacuee_id" class={DRAWER_FIELD}>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class={LABEL}
-									>ผู้เข้าพัก <span class="text-destructive">*</span></Form.Label
+								<Form.Label class={DRAWER_LABEL}
+									>ผู้เข้าพัก <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 								>
 								<EvacueePicker
 									id={props.id}
+									design
 									bind:value={$formData.complainant.evacuee_id}
 									invalid={!!$errors.complainant?.evacuee_id}
 								/>
 							{/snippet}
 						</Form.Control>
+						{#if initialComplainantEvacueeId && $formData.complainant.evacuee_id === initialComplainantEvacueeId}
+							<p class={DRAWER_HINT}>เลือกคนนี้ไว้ให้แล้ว</p>
+						{/if}
 						<Form.FieldErrors />
 					</Form.Field>
 				{:else if complainantType !== 'anonymous'}
-					<Form.Field {form} name="complainant.name_or_detail">
+					<Form.Field {form} name="complainant.name_or_detail" class={DRAWER_FIELD}>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class={LABEL}>
+								<Form.Label class={DRAWER_LABEL}>
 									{#if complainantType === 'shelter_property'}
 										ทรัพย์สินที่เสียหาย
 									{:else}
-										ชื่อ / ข้อมูลติดต่อ <span class="text-destructive">*</span>
+										ชื่อ / ข้อมูลติดต่อ <span class={DRAWER_REQ} aria-hidden="true">*</span>
 									{/if}
 								</Form.Label>
 								<Input
 									{...props}
 									value={$formData.complainant.name_or_detail ?? ''}
 									oninput={(e) => ($formData.complainant.name_or_detail = e.currentTarget.value)}
-									placeholder={complainantType === 'shelter_property'
-										? 'เช่น ประตูห้องน้ำโซน B'
-										: 'ชื่อ-นามสกุล'}
-									class="h-11 rounded-xl bg-background text-sm shadow-xs"
+									class={DRAWER_INPUT}
 								/>
 							{/snippet}
 						</Form.Control>
 						<Form.FieldErrors />
 					</Form.Field>
 				{/if}
-			</Card.Content>
-		</Card.Root>
+			</div>
+		</section>
 
-		<Card.Root class={CARD}>
-			<Card.Header>
-				<Card.Title class={CARD_TITLE}>ฝั่งคู่กรณี / ผู้ถูกร้องเรียน</Card.Title>
-				<Card.Description>ยังไม่ทราบตัวตนได้ — ระบุภายหลังจากหน้ารายละเอียดเคส</Card.Description>
-			</Card.Header>
-			<Card.Content class="space-y-4">
-				<Form.Field {form} name="respondent.status">
+		<section class={DRAWER_GROUP}>
+			<h3 class={DRAWER_GROUP_TITLE}>คู่กรณี</h3>
+			<div class={DRAWER_GROUP_BODY}>
+				<Form.Field {form} name="respondent.status" class={DRAWER_FIELD}>
 					<Form.Control>
 						{#snippet children({ props })}
-							<Form.Label class={LABEL}
-								>สถานะคู่กรณี <span class="text-destructive">*</span></Form.Label
+							<Form.Label class={DRAWER_LABEL}
+								>สถานะคู่กรณี <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 							>
 							<EnumSelect
 								bind:value={$formData.respondent.status}
 								options={RESPONDENT_STATUSES}
 								labels={RESPONDENT_STATUS_LABELS}
+								placeholder="เลือกสถานะ"
 								triggerProps={props}
+								class={DRAWER_SELECT}
 							/>
 						{/snippet}
 					</Form.Control>
@@ -325,14 +333,15 @@
 				</Form.Field>
 
 				{#if respondentStatus === 'known_evacuee'}
-					<Form.Field {form} name="respondent.evacuee_id">
+					<Form.Field {form} name="respondent.evacuee_id" class={DRAWER_FIELD}>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class={LABEL}
-									>ผู้เข้าพัก <span class="text-destructive">*</span></Form.Label
+								<Form.Label class={DRAWER_LABEL}
+									>ผู้เข้าพัก <span class={DRAWER_REQ} aria-hidden="true">*</span></Form.Label
 								>
 								<EvacueePicker
 									id={props.id}
+									design
 									bind:value={$formData.respondent.evacuee_id}
 									invalid={!!$errors.respondent?.evacuee_id}
 								/>
@@ -341,66 +350,348 @@
 						<Form.FieldErrors />
 					</Form.Field>
 				{:else if respondentStatus === 'known_external'}
-					<Form.Field {form} name="respondent.name_or_detail">
+					<Form.Field {form} name="respondent.name_or_detail" class={DRAWER_FIELD}>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class={LABEL}
-									>ชื่อ / ข้อมูลติดต่อ <span class="text-destructive">*</span></Form.Label
+								<Form.Label class={DRAWER_LABEL}
+									>ชื่อ / ข้อมูลติดต่อ <span class={DRAWER_REQ} aria-hidden="true">*</span
+									></Form.Label
 								>
 								<Input
 									{...props}
 									value={$formData.respondent.name_or_detail ?? ''}
 									oninput={(e) => ($formData.respondent.name_or_detail = e.currentTarget.value)}
-									class="h-11 rounded-xl bg-background text-sm shadow-xs"
+									class={DRAWER_INPUT}
 								/>
 							{/snippet}
 						</Form.Control>
 						<Form.FieldErrors />
 					</Form.Field>
 				{:else if respondentStatus === 'unknown'}
-					<Form.Field {form} name="respondent.unknown_description">
+					<Form.Field
+						{form}
+						name="respondent.unknown_description"
+						class="{DRAWER_FIELD} {DRAWER_WIDE}"
+					>
 						<Form.Control>
 							{#snippet children({ props })}
-								<Form.Label class={LABEL}>รูปพรรณสัณฐาน</Form.Label>
+								<Form.Label class={DRAWER_LABEL}>รูปพรรณสัณฐาน</Form.Label>
 								<Textarea
 									{...props}
 									value={$formData.respondent.unknown_description ?? ''}
 									oninput={(e) =>
 										($formData.respondent.unknown_description = e.currentTarget.value)}
-									rows={3}
-									placeholder="เช่น ชายสูงประมาณ 170 ซม. สวมเสื้อสีแดง"
-									class="rounded-xl bg-background text-base shadow-xs"
+									class={DRAWER_TEXTAREA}
 								/>
 							{/snippet}
 						</Form.Control>
 						<Form.FieldErrors />
 					</Form.Field>
 				{/if}
+			</div>
+		</section>
+	</form>
+{:else}
+	<form method="POST" use:enhance class="space-y-6">
+		<Card.Root class={CARD}>
+			<Card.Header>
+				<Card.Title class={CARD_TITLE}>ข้อมูลเหตุการณ์</Card.Title>
+				<Card.Description>เขียนตามข้อเท็จจริงที่พบ — แก้ไขภายหลังไม่ได้</Card.Description>
+			</Card.Header>
+			<Card.Content class="space-y-4">
+				<Form.Field {form} name="title">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class={LABEL}
+								>หัวข้อเหตุการณ์ <span class="text-destructive">*</span></Form.Label
+							>
+							<Input
+								{...props}
+								bind:value={$formData.title}
+								maxlength={INCIDENT_TITLE_MAX}
+								placeholder="เช่น ชายชุดดำขโมยรองเท้าหน้าโรงอาหาร"
+								class="h-11 rounded-xl bg-background text-sm shadow-xs"
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.Description class="text-xs">
+						สั้น ๆ ให้ค้นหาเจอง่าย — ไม่ต้องใส่ชื่อ-นามสกุลผู้เสียหาย
+					</Form.Description>
+					<Form.FieldErrors />
+				</Form.Field>
+
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<Form.Field {form} name="category">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}
+									>หมวดหมู่ <span class="text-destructive">*</span></Form.Label
+								>
+								<EnumSelect
+									bind:value={$formData.category}
+									options={INCIDENT_CATEGORIES}
+									labels={INCIDENT_CATEGORY_LABELS}
+									triggerProps={props}
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					<Form.Field {form} name="severity">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}
+									>ระดับความรุนแรง <span class="text-destructive">*</span></Form.Label
+								>
+								<EnumSelect
+									bind:value={$formData.severity}
+									options={INCIDENT_SEVERITIES}
+									labels={INCIDENT_SEVERITY_LABELS}
+									triggerProps={props}
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					<Form.Field {form} name="occurred_at">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}
+									>วันเวลาที่เกิดเหตุ <span class="text-destructive">*</span></Form.Label
+								>
+								<div class="grid grid-cols-[3fr_2fr] gap-2">
+									<DatePicker
+										id={props.id}
+										bind:value={
+											() => $formData.occurred_at.slice(0, 10),
+											(date) =>
+												($formData.occurred_at = `${date}T${$formData.occurred_at.slice(11, 16) || '00:00'}`)
+										}
+										class="rounded-xl shadow-xs"
+									/>
+									<TimePicker
+										minuteStep={1}
+										bind:value={
+											() => $formData.occurred_at.slice(11, 16),
+											(time) =>
+												($formData.occurred_at = `${$formData.occurred_at.slice(0, 10)}T${time}`)
+										}
+										class="rounded-xl shadow-xs"
+									/>
+								</div>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					<Form.Field {form} name="location_detail">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}
+									>จุดเกิดเหตุ <span class="text-destructive">*</span></Form.Label
+								>
+								<Input
+									{...props}
+									bind:value={$formData.location_detail}
+									placeholder="เช่น โซนเต็นท์ชาย แถว 3, หน้าโรงอาหาร"
+									class="h-11 rounded-xl bg-background text-sm shadow-xs"
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+				</div>
+
+				<Form.Field {form} name="description">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class={LABEL}
+								>รายละเอียดตามข้อเท็จจริง <span class="text-destructive">*</span></Form.Label
+							>
+							<Textarea
+								{...props}
+								bind:value={$formData.description}
+								rows={4}
+								placeholder="เกิดอะไรขึ้น ใครพบเห็น ได้ทำอะไรไปแล้วบ้าง"
+								class="rounded-xl bg-background text-base shadow-xs"
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
 			</Card.Content>
 		</Card.Root>
-	</div>
 
-	<div
-		class="flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:justify-end"
-	>
-		{#if oncancel}
-			<Button type="button" variant="outline" onclick={oncancel} class="min-h-11 rounded-xl">
-				ยกเลิก
-			</Button>
-		{:else}
-			<Button
-				variant="outline"
-				href={resolve('/back-office/incidents')}
-				class="min-h-11 rounded-xl"
-			>
-				ยกเลิก
-			</Button>
-		{/if}
-		<Form.Button
-			disabled={$submitting}
-			class="min-h-11 gap-2 rounded-xl px-6 font-semibold shadow-sm"
+		<div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+			<Card.Root class={CARD}>
+				<Card.Header>
+					<Card.Title class={CARD_TITLE}>ฝั่งผู้แจ้ง / ผู้เสียหาย</Card.Title>
+					<Card.Description>ไม่ถูกบันทึกเป็นประวัติพฤติกรรมเชิงลบ</Card.Description>
+				</Card.Header>
+				<Card.Content class="space-y-4">
+					<Form.Field {form} name="complainant.type">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}>ประเภท <span class="text-destructive">*</span></Form.Label
+								>
+								<EnumSelect
+									bind:value={$formData.complainant.type}
+									options={COMPLAINANT_TYPES}
+									labels={COMPLAINANT_TYPE_LABELS}
+									triggerProps={props}
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					{#if complainantType === 'evacuee'}
+						<Form.Field {form} name="complainant.evacuee_id">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={LABEL}
+										>ผู้เข้าพัก <span class="text-destructive">*</span></Form.Label
+									>
+									<EvacueePicker
+										id={props.id}
+										bind:value={$formData.complainant.evacuee_id}
+										invalid={!!$errors.complainant?.evacuee_id}
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{:else if complainantType !== 'anonymous'}
+						<Form.Field {form} name="complainant.name_or_detail">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={LABEL}>
+										{#if complainantType === 'shelter_property'}
+											ทรัพย์สินที่เสียหาย
+										{:else}
+											ชื่อ / ข้อมูลติดต่อ <span class="text-destructive">*</span>
+										{/if}
+									</Form.Label>
+									<Input
+										{...props}
+										value={$formData.complainant.name_or_detail ?? ''}
+										oninput={(e) => ($formData.complainant.name_or_detail = e.currentTarget.value)}
+										placeholder={complainantType === 'shelter_property'
+											? 'เช่น ประตูห้องน้ำโซน B'
+											: 'ชื่อ-นามสกุล'}
+										class="h-11 rounded-xl bg-background text-sm shadow-xs"
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{/if}
+				</Card.Content>
+			</Card.Root>
+
+			<Card.Root class={CARD}>
+				<Card.Header>
+					<Card.Title class={CARD_TITLE}>ฝั่งคู่กรณี / ผู้ถูกร้องเรียน</Card.Title>
+					<Card.Description>ยังไม่ทราบตัวตนได้ — ระบุภายหลังจากหน้ารายละเอียดเคส</Card.Description>
+				</Card.Header>
+				<Card.Content class="space-y-4">
+					<Form.Field {form} name="respondent.status">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class={LABEL}
+									>สถานะคู่กรณี <span class="text-destructive">*</span></Form.Label
+								>
+								<EnumSelect
+									bind:value={$formData.respondent.status}
+									options={RESPONDENT_STATUSES}
+									labels={RESPONDENT_STATUS_LABELS}
+									triggerProps={props}
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					{#if respondentStatus === 'known_evacuee'}
+						<Form.Field {form} name="respondent.evacuee_id">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={LABEL}
+										>ผู้เข้าพัก <span class="text-destructive">*</span></Form.Label
+									>
+									<EvacueePicker
+										id={props.id}
+										bind:value={$formData.respondent.evacuee_id}
+										invalid={!!$errors.respondent?.evacuee_id}
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{:else if respondentStatus === 'known_external'}
+						<Form.Field {form} name="respondent.name_or_detail">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={LABEL}
+										>ชื่อ / ข้อมูลติดต่อ <span class="text-destructive">*</span></Form.Label
+									>
+									<Input
+										{...props}
+										value={$formData.respondent.name_or_detail ?? ''}
+										oninput={(e) => ($formData.respondent.name_or_detail = e.currentTarget.value)}
+										class="h-11 rounded-xl bg-background text-sm shadow-xs"
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{:else if respondentStatus === 'unknown'}
+						<Form.Field {form} name="respondent.unknown_description">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class={LABEL}>รูปพรรณสัณฐาน</Form.Label>
+									<Textarea
+										{...props}
+										value={$formData.respondent.unknown_description ?? ''}
+										oninput={(e) =>
+											($formData.respondent.unknown_description = e.currentTarget.value)}
+										rows={3}
+										placeholder="เช่น ชายสูงประมาณ 170 ซม. สวมเสื้อสีแดง"
+										class="rounded-xl bg-background text-base shadow-xs"
+									/>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{/if}
+				</Card.Content>
+			</Card.Root>
+		</div>
+
+		<div
+			class="flex flex-col-reverse gap-2 border-t border-border/60 pt-5 sm:flex-row sm:justify-end"
 		>
-			{$submitting ? 'กำลังบันทึก…' : 'บันทึกเหตุการณ์'}
-		</Form.Button>
-	</div>
-</form>
+			{#if oncancel}
+				<Button type="button" variant="outline" onclick={oncancel} class="min-h-11 rounded-xl">
+					ยกเลิก
+				</Button>
+			{:else}
+				<Button
+					variant="outline"
+					href={resolve('/back-office/incidents')}
+					class="min-h-11 rounded-xl"
+				>
+					ยกเลิก
+				</Button>
+			{/if}
+			<Form.Button
+				disabled={$submitting}
+				class="min-h-11 gap-2 rounded-xl px-6 font-semibold shadow-sm"
+			>
+				{$submitting ? 'กำลังบันทึก…' : 'บันทึกเหตุการณ์'}
+			</Form.Button>
+		</div>
+	</form>
+{/if}
