@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { isSystemAdmin, isShelterManager, isWarehouseStaff } from '$lib/auth/roles';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { langState } from '$lib/states/i18n.svelte';
 
@@ -28,7 +28,7 @@
 		useUpdateRecipe
 	} from '../application/queries';
 	import RecipeForm from './recipe-form.svelte';
-	import { canWriteShelterRecipe } from '../domain/catalog-permissions';
+	import { canManageShelterCatalog, canWriteShelterRecipe } from '../domain/catalog-permissions';
 	import MasterBadge from './master/master-badge.svelte';
 	import MasterFilterBar from './master/master-filter-bar.svelte';
 	import MasterPager from './master/master-pager.svelte';
@@ -59,8 +59,7 @@
 	const shelterCode = $derived(basePath.includes('system-management') ? null : getShelterCode());
 
 	const canWrite = $derived(
-		isSA ||
-			(basePath.includes('back-office') && (isShelterManager(roles) || isWarehouseStaff(roles)))
+		isSA || (basePath.includes('back-office') && canManageShelterCatalog(roles, shelterCode))
 	);
 	const canCreate = $derived(canWriteShelterRecipe(roles, shelterCode));
 

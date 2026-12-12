@@ -24,7 +24,9 @@ import { ulid } from '../src/lib/db/ulid';
  *  - `incoming=1` adds donation + transfer to the number and prints the caption under the bar,
  *  - the popover names each document the goods come from,
  *  - the "ยังไม่จับคู่" strip counts the free-text line,
- *  - the switch is disabled (with a reason) in the "ซื้อเอง" view.
+ *  - the switch is disabled (with a reason) in the "ซื้อเอง" view,
+ *  - an item with more than 20 bookings totals all of them, but the popover lists 20 and says how
+ *    many more there are (#1280).
  *
  * Data (README §4): one `inc_*` CouchDB user, one `item_master`, one ledger row and one donation
  * on the seeded SH001, one transfer in `central_ops` — all removed in afterAll, with a leak check.
@@ -51,7 +53,17 @@ const donationId = `donation:${ulid()}`;
 const transferId = `stock_transfer:${ulid()}`;
 const BOOKING_REF = `DN-${RUN_ID}`;
 
+/** A second item with more bookings than the endpoint sends rows for (#1280). */
+const MANY = 23;
+const manyItemId = `item_master:${ulid()}`;
+const manyItemName = `E2E น้ำดื่ม ${RUN_ID}`;
+const manyLedgerId = `stock_ledger:${ulid()}`;
+const manyDonationIds = Array.from({ length: MANY }, () => `donation:${ulid()}`);
+
 const seeded: Array<[db: string, id: string]> = [
+	[CATALOG_DB, manyItemId],
+	[SHELTER_DB, manyLedgerId],
+	...manyDonationIds.map((id): [string, string] => [SHELTER_DB, id]),
 	[CATALOG_DB, itemId],
 	[SHELTER_DB, ledgerId],
 	[SHELTER_DB, donationId],
@@ -160,6 +172,83 @@ test.describe('Incoming stock switch (/back-office/supply)', TAGS, () => {
 			source: 'public'
 		});
 
+		await putDocument(CATALOG_DB, {
+			_id: manyItemId,
+			type: 'item_master',
+			schema_v: 4,
+			created_at: now,
+			updated_at: now,
+			created_by: USER.name,
+			name: manyItemName,
+			category: 'item_category:food',
+			sku: `E2E-WATER-${RUN_ID}`,
+			base_unit: 'kg',
+			conversions: [],
+			default_inventory_uom: 'kg',
+			default_issue_uom: 'kg',
+			distribution_type: 'recurring',
+			type_class: 'CONSUMABLE',
+			deactivated: false,
+			dietary: [],
+			returnable: false,
+			shelf_life_days: 365
+		});
+		await putDocument(SHELTER_DB, {
+			_id: manyLedgerId,
+			type: 'stock_ledger',
+			schema_v: 7,
+			shelter_code: 'SH001',
+			created_at: now,
+			updated_at: now,
+			created_by: USER.name,
+			item_id: manyItemId,
+			unit: 'kg',
+			ref_id: null,
+			qty: '1',
+			reason: 'donation',
+			adjust_reason: null,
+			lot_ref: manyLedgerId,
+			occurred_at: day(-1),
+			lot: { lot_no: `LW-${RUN_ID}`, expiry: null, produced_at: day(-1) }
+		});
+		for (const [i, id] of manyDonationIds.entries()) {
+			await putDocument(SHELTER_DB, {
+				_id: id,
+				type: 'donation',
+				schema_v: 11,
+				channel: 'public',
+				shelter_code: 'SH001',
+				created_at: now,
+				updated_at: now,
+				declared_at: now,
+				expires_at: day(3),
+				created_by: USER.name,
+				booking_ref: `DW-${RUN_ID}-${String(i).padStart(2, '0')}`,
+				kind: 'items',
+				donor: { name: 'E2E Donor', phone: null, phone_hash: null, line_id: null, email: null },
+				items: [
+					{
+						item_id: manyItemId,
+						category: 'food',
+						qty: '2',
+						unit: 'kg',
+						condition: 'new',
+						line_key: `${RUN_ID}-w${i}`,
+						reserved_qty: '2',
+						review_status: 'approved'
+					}
+				],
+				logistics: {
+					delivery_method: 'self_dropoff',
+					vehicle: 'car',
+					slot: { date: day(1).slice(0, 10), from: '09:00', to: '10:00' }
+				},
+				status: 'verifying',
+				revisions: [],
+				source: 'public'
+			});
+		}
+
 		await putDocument(CENTRAL_DB, {
 			_id: transferId,
 			type: 'stock_transfer',
@@ -232,7 +321,7 @@ test.describe('Incoming stock switch (/back-office/supply)', TAGS, () => {
 	}) => {
 		await page.goto(`/back-office/supply?q=${search}&incoming=1`);
 		await expect(stockRow(page)).toContainText('55 กิโลกรัม', { timeout: 15_000 });
-		await expect(stockRow(page)).toContainText('ในคลัง 20 · กำลังมา 35');
+		await expect(stockRow(page)).toContainText('ในคลังมี 20 กิโลกรัม · กำลังมาอีก 35 กิโลกรัม');
 		// The free-text line cannot be added to any row, so it is counted apart.
 		await expect(page.getByText('ยังไม่จับคู่')).toBeVisible();
 	});
@@ -255,5 +344,22 @@ test.describe('Incoming stock switch (/back-office/supply)', TAGS, () => {
 		await page.goto(`/back-office/supply?q=${search}&sp=1&incoming=1`);
 		await expect(page.locator('#stock-incoming')).toBeDisabled({ timeout: 15_000 });
 		await expect(stockRow(page).or(page.getByText('ไม่พบ'))).not.toContainText('กำลังมา');
+	});
+
+	test('more than 20 bookings: the total counts all, the popover lists 20 and the rest (#1280)', async ({
+		page
+	}) => {
+		const manyRow = page.getByRole('row').filter({ hasText: manyItemName });
+		await page.goto(`/back-office/supply?q=${encodeURIComponent(manyItemName)}&incoming=1`);
+		// 1 kg in stock + 23 bookings x 2 kg
+		await expect(manyRow).toContainText('47 กิโลกรัม', { timeout: 15_000 });
+		await expect(manyRow).toContainText('ในคลังมี 1 กิโลกรัม · กำลังมาอีก 46 กิโลกรัม');
+		await page
+			.getByRole('button', { name: `รายการของที่กำลังมา ${manyItemName}` })
+			.first()
+			.click();
+		const popover = page.locator('[data-slot="popover-content"]');
+		await expect(popover.getByRole('listitem')).toHaveCount(20);
+		await expect(popover).toContainText(`และอีก ${MANY - 20} รายการ`);
 	});
 });

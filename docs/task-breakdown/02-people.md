@@ -2,7 +2,7 @@
 title: "Task Breakdown — Household & Zoning"
 status: active
 created: 2026-06-05
-updated: 2026-11-30
+updated: 2026-12-11
 module: people
 note: decision-synced 2026-06-15 — task details and DoD maintained directly in Markdown; updated 2026-06-18 per CR-001 (permission cross-ref, lifecycle, screening inline, pre-registration, bulk ops, UI split); updated 2026-06-24 per CR-009 (T-04 — Household management ย้ายไป Stage 3, 2-box search/create flow); 2026-08-13 — CR-066 T-71..T-74; Wave 3 + T-72 **approved**; T-73/T-74 = Wave 4 รอบ CR ถัดไป; 2026-08-14 — CR-076 บังคับ household ใน onsite registration และเก็บ pet/asset/vehicle ที่ household; decision sync 2026-10-28 (decided_by: kong, #990) — copy only: สะกด "เช็คเอาต์" ทั้งแอป (เลิก "เช็คเอาท์"); ไม่แตะ enum `checked_out`, label อังกฤษ, `schema_v`, `PROJECTION_VERSION`; 2026-11-17 — CR-258 T-74 ✅ (triage 3 สีใน Station 2, เจ้าหน้าที่เลือกสีเอง); decision sync 2026-10-28 (decided_by: kong, #987) — copy only: label ไทยของ `checked_out` (stay ผู้พักพิง + สถานะครัวเรือน) = "ออกจากศูนย์แล้ว" (label สั้นในโมดัลสแกน = "ออกจากศูนย์"); ไม่แตะ enum `checked_out`, ปุ่ม/action เช็คเอาต์ (ดู #990), label อังกฤษ, `schema_v`, `PROJECTION_VERSION`
 ---
@@ -192,7 +192,7 @@ pre-registered  ──(check-in)──→  arriving  ──(confirm)──→  c
 - CRUD โซน + ประเภทโซน + capacity ต่อโซน ภายใน shelter scope (ประเภทขยายเพิ่มได้)
 - แก้ capacity แล้วยอดคงเหลือ (capacity − occupied) คำนวณใหม่ถูกต้อง
 - `pre-registered` household ที่ assign zone ไว้ล่วงหน้านับเป็น "reserved" แยกจาก "occupied" จนกว่าจะ check-in จริง
-- ผลรวม zone capacity ไม่จำเป็นต้องเท่ากับ shelter capacity — ระบบเตือนเมื่อไม่สอดคล้อง (PRD FR-25)
+- shelter capacity = ผลรวม zone capacity ของโซนที่เปิด (derived ที่ server — [CR-275](../changes/00-baseline/CR-275-shelter-capacity-from-zones.md), #1658; เดิม: ไม่จำเป็นต้องเท่ากัน ระบบเตือนเมื่อไม่สอดคล้อง, PRD FR-25)
 - โซนที่ปิดไม่รับ allocation ใหม่ และไม่ลบประวัติการเข้าพักเดิม
 - UI แสดง capacity / occupied / reserved แยกกันชัดเจน
 - Test + demo สร้างผังโซนของศูนย์ตัวอย่างครบ

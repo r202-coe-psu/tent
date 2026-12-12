@@ -169,7 +169,7 @@
 								<span
 									class="rounded bg-primary/10 px-2 py-0.5 text-xs font-bold tracking-wide text-primary"
 								>
-									STATION 1 -> STATION 2
+									{t.route}
 								</span>
 								<span
 									class="rounded-full bg-amber-100 px-2 py-0.5 text-2xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300"
@@ -271,9 +271,6 @@
 						{/if}
 						<p class="mt-2.5 text-xs font-semibold text-foreground">
 							{t.scanInstruction}
-						</p>
-						<p class="mt-1 font-mono text-[10px] text-muted-foreground">
-							{deepLink}
 						</p>
 					</div>
 				</div>
