@@ -6,16 +6,14 @@
 	import {
 		ConsentGiverCard,
 		EmergencyContactOfList,
-		EvacueeProfileView,
-		HouseholdHeadSummary
+		EvacueeProfileView
 	} from '$lib/features/people';
 	import { EvacueeReferralsPanel } from '$lib/features/referrals';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 
 	let {
 		evacueeId,
-		profileHref = (id: string) =>
-			resolve('/back-office/evacuee-management/edit/evacuee/[id]', { id }),
+		profileHref = (id: string) => resolve(`/back-office/evacuee-management/edit/evacuee/${id}`),
 		backLink
 	}: {
 		evacueeId: string;
@@ -36,7 +34,6 @@
 		/>
 	{/snippet}
 	{#snippet familyExtra({ evacuee })}
-		<HouseholdHeadSummary {evacuee} {profileHref} />
 		<EmergencyContactOfList {evacuee} {profileHref} />
 	{/snippet}
 	{#snippet foodPanel({ evacuee })}

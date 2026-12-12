@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { langState } from '$lib/states/i18n.svelte';
 import type { ProfileTabId } from './evacuee-profile-tabs';
 import EvacueeProfileTabNav from './evacuee-profile-tab-nav.svelte';
+import type { ProfileMenuMeta } from './evacuee-profile-tab-style';
 
 let instance: ReturnType<typeof mount> | null = null;
 
@@ -17,6 +18,7 @@ async function renderNav(props: {
 	tabs: ProfileTabId[];
 	active: ProfileTabId;
 	mobileMenuOpen?: boolean;
+	menuMeta?: ProfileMenuMeta;
 	onSelect?: (id: ProfileTabId) => void;
 }) {
 	langState.current = 'th';
@@ -99,12 +101,42 @@ describe('EvacueeProfileTabNav', () => {
 		});
 		const items = [...document.body.querySelectorAll<HTMLElement>('[data-profile-menu-item]')];
 		expect(items.map((el) => el.dataset.profileMenuItem)).toEqual(['general', 'family']);
-		expect(items[1]!.textContent).toContain('สมาชิกครัวเรือน');
+		// Design MobileMenu sub-lines: short topic list, not the long panel description.
+		expect(items[0]!.textContent).toContain('ส่วนบุคคล · โซน · การส่งต่อ');
+		expect(items[1]!.textContent).toContain('ผู้ติดต่อฉุกเฉิน');
+		expect(items[1]!.textContent).not.toContain('หัวหน้าครัวเรือน');
 
 		unmount(instance!);
 		instance = null;
 		document.body.innerHTML = '';
 		await renderNav({ tabs: ['general', 'family'], active: 'general', mobileMenuOpen: false });
 		expect(document.body.querySelectorAll('[data-profile-menu-item]')).toHaveLength(0);
+	});
+
+	it('shows a badge chip and a data-driven sub-line on menu rows when the view supplies them', async () => {
+		await renderNav({
+			tabs: ['health', 'family'],
+			active: 'health',
+			mobileMenuOpen: true,
+			menuMeta: {
+				health: { badge: { label: 'แพ้ 1', tone: 'amber' } },
+				family: { sub: 'สมาชิก 4 คน · ผู้ติดต่อฉุกเฉิน' }
+			}
+		});
+		const items = [...document.body.querySelectorAll<HTMLElement>('[data-profile-menu-item]')];
+		expect(items[0]!.querySelector('[data-menu-badge]')?.textContent?.trim()).toBe('แพ้ 1');
+		expect(items[1]!.textContent).toContain('สมาชิก 4 คน · ผู้ติดต่อฉุกเฉิน');
+		expect(items[1]!.querySelector('[data-menu-badge]')).toBeNull();
+	});
+
+	it('draws the design menu group: one rounded bordered list, solid colour tiles, a chevron per row', async () => {
+		await renderNav({ tabs: ['general', 'health'], active: 'general', mobileMenuOpen: true });
+		const nav = document.body.querySelector('nav')!;
+		expect(nav.querySelectorAll('ul')).toHaveLength(1);
+		const tile = nav.querySelector<HTMLElement>(
+			'[data-profile-menu-item="general"] [data-menu-tile]'
+		)!;
+		expect(tile.style.background.toLowerCase()).toBe('#0369a1');
+		expect(nav.querySelectorAll('[data-menu-chevron]')).toHaveLength(2);
 	});
 });

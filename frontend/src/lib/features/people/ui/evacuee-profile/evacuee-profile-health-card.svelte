@@ -1,9 +1,7 @@
 <script lang="ts">
-	import Stethoscope from '@lucide/svelte/icons/stethoscope';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
-	import HeartHandshake from '@lucide/svelte/icons/heart-handshake';
-	import AlertCircle from '@lucide/svelte/icons/alert-circle';
+	import Heart from '@lucide/svelte/icons/heart';
+	import PersonStanding from '@lucide/svelte/icons/person-standing';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import type { Evacuee, Medical, Screening } from '$lib/features/people';
 	import { ewarSymptomLabel } from '$lib/features/people';
 	import {
@@ -15,6 +13,8 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import EvacueeProfileCard from './evacuee-profile-card.svelte';
+	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from './tabs/evacuee-profile-tab-style';
 
 	let {
 		evacuee,
@@ -65,199 +65,130 @@
 	const hasEwarSymptoms = $derived(!!screening && screening.symptoms.length > 0);
 	const vulnerableGroups = $derived(evacuee.vulnerable_groups ?? []);
 	const specialNeeds = $derived(evacuee.special_needs ?? []);
+
+	const bloodGroup = $derived(
+		medical?.blood_group && medical.blood_group !== 'unknown' ? medical.blood_group : null
+	);
 </script>
 
-<section
-	class="overflow-hidden rounded-xl border border-blue-200/70 bg-card shadow-2xs dark:border-blue-950/60"
->
-	<div
-		class="flex items-center gap-2.5 border-b border-blue-100/70 bg-blue-50/60 px-5 py-4 dark:border-blue-950/40 dark:bg-blue-950/20"
+<!-- Design: two cards side by side (auto-fit 340px, gap 20); stacked below that width -->
+<div class="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(340px,100%),1fr))] gap-5">
+	<EvacueeProfileCard
+		title={t.title}
+		icon={Heart}
+		tab="health"
+		editAria={readonly ? undefined : t.editAria}
+		{onOpenEdit}
 	>
-		<Stethoscope class="size-5 text-blue-600 dark:text-blue-500" />
-		<div class="flex flex-1 items-center justify-between">
-			<h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">
-				{t.title}
-			</h3>
-			{#if !readonly}
-				<button
-					type="button"
-					aria-label={t.editAria}
-					title={t.editAria}
-					onclick={onOpenEdit}
-					class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-red-600 transition-colors hover:bg-red-100 hover:text-red-800 dark:text-red-400 dark:hover:bg-red-950"
-				>
-					<Pencil class="size-4" />
-				</button>
-			{/if}
-		</div>
-	</div>
-
-	<div class="grid min-w-0 grid-cols-1 gap-5 p-5 md:grid-cols-12">
-		<!-- Left: health data & symptoms (Station 2) -->
-		<div class="min-w-0 space-y-4 md:col-span-7">
-			<!-- Care Track & Infection Risk status -->
-			<div class="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-muted-foreground">{t.careTrack}</span>
-					<div class="mt-1">
-						{#if isFastTrack}
-							<span
-								class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
-							>
-								{t.fastTrack}
-							</span>
-						{:else}
-							<span
-								class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-400"
-							>
-								{t.normalTrack}
-							</span>
-						{/if}
-					</div>
-				</div>
-
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-muted-foreground">{t.infectionRisk}</span>
-					<div class="mt-1">
-						{#if hasEwarSymptoms}
-							<span
-								class="inline-flex items-center rounded-full border border-red-200 bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-400"
-							>
-								{t.shouldIsolate}
-							</span>
-						{:else}
-							<span class="text-sm font-semibold text-slate-500 dark:text-slate-400">
-								{t.noInfectionRisk}
-							</span>
-						{/if}
-					</div>
-				</div>
-			</div>
-
-			<!-- General symptoms from Station 2 -->
-			<div class="border-t border-border/40 pt-3">
-				<span class="block text-xs font-medium text-muted-foreground">{t.generalSymptoms}</span>
-				<div
-					class="mt-1.5 rounded-md border border-slate-100 bg-slate-50 p-3 text-sm break-words text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
-				>
-					{#if screening?.notes}
-						<span class="font-medium">{screening.notes}</span>
-					{:else}
-						<span class="text-muted-foreground italic">{t.noSymptomsNoted}</span>
-					{/if}
-				</div>
-			</div>
-
-			<!-- EWAR Surveillance Symptoms -->
-			<div class="border-t border-border/40 pt-3">
-				<div class="flex items-center gap-1.5">
-					<AlertCircle class="size-3.5 text-amber-600 dark:text-amber-500" />
-					<span class="text-xs font-semibold text-foreground">
-						{t.ewar}
-					</span>
-				</div>
-				<div class="mt-2">
-					{#if hasEwarSymptoms}
-						<div class="flex flex-wrap gap-1.5">
-							{#each screening!.symptoms as sym (sym)}
-								<span
-									class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
-								>
-									{ewarSymptomLabel(sym, langState.current)}
-								</span>
-							{/each}
-						</div>
-					{:else}
-						<span class="text-xs text-muted-foreground italic">{t.noEwar}</span>
-					{/if}
-				</div>
-			</div>
-
-			<!-- Medical History: Conditions, Medications, Allergies -->
-			<div class="grid min-w-0 grid-cols-1 gap-4 border-t border-border/40 pt-3 sm:grid-cols-3">
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-muted-foreground">{t.conditions}</span>
-					<span
-						class="mt-0.5 block text-sm font-semibold break-words text-slate-800 dark:text-slate-200"
-					>
-						{conditionLabels.length ? conditionLabels.join(', ') : t.noConditions}
-					</span>
-				</div>
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-muted-foreground">{t.medications}</span>
-					<span
-						class="mt-0.5 block text-sm font-semibold break-words text-slate-800 dark:text-slate-200"
-					>
-						{medical?.medications?.length ? medical.medications.join(', ') : t.unspecified}
-					</span>
-				</div>
-				<div class="min-w-0">
-					<span class="block text-xs font-medium text-muted-foreground">{t.allergies}</span>
-					<span
-						class="mt-0.5 block text-sm font-semibold break-words text-slate-800 dark:text-slate-200"
-					>
-						{allergyLabels.length ? allergyLabels.join(', ') : t.unspecified}
-					</span>
-				</div>
-			</div>
-
-			{#if medical?.notes}
-				<div class="min-w-0 border-t border-border/40 pt-3">
-					<span class="block text-xs font-medium text-muted-foreground">{t.careNotes}</span>
-					<div
-						class="mt-1.5 rounded-md border border-blue-100/50 bg-blue-50/50 p-3 text-xs break-words text-blue-800 dark:border-blue-900/20 dark:bg-blue-950/20 dark:text-blue-300"
-					>
-						{medical.notes}
-					</div>
-				</div>
-			{/if}
-		</div>
-
-		<!-- Right: vulnerability & special needs (Station 1 & Station 2) -->
-		<div
-			class="min-w-0 space-y-4 border-t pt-4 md:col-span-5 md:border-t-0 md:border-l md:pt-0 md:pl-6"
-		>
-			<!-- Section 3: Vulnerable Groups (CR112 active) -->
+		<!-- Design .fgrid (2 columns): label 13/500 slate, value 16/600 ink -->
+		<div class="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 max-[640px]:gap-x-4 max-[640px]:gap-y-3">
 			<div class="min-w-0">
-				<div class="flex items-center gap-1.5">
-					<ShieldAlert class="size-4 text-amber-700 dark:text-amber-500" />
-					<span class="text-xs font-semibold text-foreground">{t.vulnerableGroups}</span>
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.conditions}</span>
+				<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+					{conditionLabels.length ? conditionLabels.join(', ') : t.noConditions}
+				</span>
+			</div>
+			<div class="min-w-0">
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.bloodGroup}</span>
+				<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+					{bloodGroup ?? t.unspecified}
+				</span>
+			</div>
+			<div class="col-span-full min-w-0">
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.medications}</span>
+				<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+					{medical?.medications?.length ? medical.medications.join(', ') : t.unspecified}
+				</span>
+			</div>
+			<div class="col-span-full min-w-0">
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.allergies}</span>
+				{#if allergyLabels.length}
+					<span class="mt-1.5 flex flex-wrap gap-2">
+						{#each allergyLabels as label (label)}
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.amber}>
+								<TriangleAlert class="size-3" aria-hidden="true" />
+								{label}
+							</span>
+						{/each}
+					</span>
+				{:else}
+					<span class="mt-0.5 block text-base font-semibold text-[#0F172A]">{t.unspecified}</span>
+				{/if}
+			</div>
+
+			<!-- Extra clinical detail the design omits; shown only when the data has it -->
+			{#if isFastTrack}
+				<div class="col-span-full min-w-0">
+					<span class="block text-[13px] font-medium text-[#64748B]">{t.careTrack}</span>
+					<span class="mt-1.5 flex flex-wrap gap-2">
+						<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>{t.fastTrack}</span>
+					</span>
 				</div>
-				<div class="mt-2 flex flex-wrap gap-1.5">
-					{#if vulnerableGroups.length > 0}
+			{/if}
+			{#if hasEwarSymptoms}
+				<div class="col-span-full min-w-0">
+					<span class="block text-[13px] font-medium text-[#64748B]">{t.ewar}</span>
+					<span class="mt-1.5 flex flex-wrap gap-2">
+						{#each screening!.symptoms as sym (sym)}
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
+								{ewarSymptomLabel(sym, langState.current)}
+							</span>
+						{/each}
+					</span>
+					<span class="mt-1.5 block text-[13px] font-medium text-[#B91C1C]">{t.shouldIsolate}</span>
+				</div>
+			{/if}
+			{#if screening?.notes}
+				<div class="col-span-full min-w-0">
+					<span class="block text-[13px] font-medium text-[#64748B]">{t.generalSymptoms}</span>
+					<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+						{screening.notes}
+					</span>
+				</div>
+			{/if}
+			{#if medical?.notes}
+				<div class="col-span-full min-w-0">
+					<span class="block text-[13px] font-medium text-[#64748B]">{t.careNotes}</span>
+					<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+						{medical.notes}
+					</span>
+				</div>
+			{/if}
+		</div>
+	</EvacueeProfileCard>
+
+	<EvacueeProfileCard title={t.vulnerableTitle} icon={PersonStanding} tab="health">
+		<div class="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 max-[640px]:gap-x-4 max-[640px]:gap-y-3">
+			<div class="col-span-full min-w-0">
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.vulnerableGroups}</span>
+				{#if vulnerableGroups.length > 0}
+					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each vulnerableGroups as code (code)}
-							<span
-								class="inline-flex max-w-full items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold break-words text-amber-800 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-300"
-							>
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
 								{vulnerableLabel(code)}
 							</span>
 						{/each}
-					{:else}
-						<span class="text-xs text-muted-foreground italic">{t.noVulnerableGroups}</span>
-					{/if}
-				</div>
+					</span>
+				{:else}
+					<span class="mt-0.5 block text-base font-semibold text-[#0F172A]">
+						{t.noVulnerableGroups}
+					</span>
+				{/if}
 			</div>
-
-			<!-- Section 4: Special needs -->
-			<div class="min-w-0 border-t border-border/40 pt-3">
-				<div class="flex items-center gap-1.5">
-					<HeartHandshake class="size-4 text-sky-700 dark:text-sky-500" />
-					<span class="text-xs font-semibold text-foreground">{t.specialNeeds}</span>
-				</div>
-				<div class="mt-2 flex flex-wrap gap-1.5">
-					{#if specialNeeds.length > 0}
+			<div class="col-span-full min-w-0">
+				<span class="block text-[13px] font-medium text-[#64748B]">{t.specialNeeds}</span>
+				{#if specialNeeds.length > 0}
+					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each specialNeeds as need (need)}
-							<span
-								class="inline-flex max-w-full items-center gap-1 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold break-words text-sky-800 dark:border-sky-900 dark:bg-sky-950 dark:text-sky-300"
-							>
-								{need}
-							</span>
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>{need}</span>
 						{/each}
-					{:else}
-						<span class="text-xs text-muted-foreground italic">{t.noSpecialNeeds}</span>
-					{/if}
-				</div>
+					</span>
+				{:else}
+					<span class="mt-0.5 block text-base font-semibold text-[#0F172A]">
+						{t.noSpecialNeeds}
+					</span>
+				{/if}
 			</div>
 		</div>
-	</div>
-</section>
+	</EvacueeProfileCard>
+</div>

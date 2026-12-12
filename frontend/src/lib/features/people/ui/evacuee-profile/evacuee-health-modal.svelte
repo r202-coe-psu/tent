@@ -1,9 +1,5 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
-	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
-	import HeartHandshake from '@lucide/svelte/icons/heart-handshake';
-	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import {
 		evacueeHealthEditFormSchema,
 		type BloodGroup,
@@ -208,99 +204,83 @@
 		submitType="submit"
 		submitDisabled={masterLoading}
 	>
-		<!-- Section 1: Health history, care track & general symptoms -->
-		<div class="space-y-4 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-			<div class="flex items-center gap-2 border-b border-border/60 pb-2.5">
-				<HeartPulse class="size-4 text-primary" />
+		<div class="flex flex-col gap-5">
+			<!-- Section 1: Health history, care track & general symptoms -->
+			<section class="space-y-3">
 				<div>
-					<h3 class="text-sm font-bold text-foreground">
+					<h3 class="text-[13px] font-bold tracking-[0.04em] text-[#64748B]">
 						{t.historyTitle}
 					</h3>
-					<p class="text-xs text-muted-foreground">
-						{t.historyDesc}
-					</p>
+					<p class="mt-0.5 text-[13px] text-[#64748B]">{t.historyDesc}</p>
 				</div>
-			</div>
 
-			<HealthMedicalFields
-				bind:care_track={careTrack}
-				bind:conditions
-				bind:medications
-				bind:allergies
-				bind:general_symptoms={generalSymptoms}
-				disabled={saving}
-				idPrefix="edit"
-				showGeneralSymptoms={true}
-			/>
-		</div>
+				<HealthMedicalFields
+					bind:care_track={careTrack}
+					bind:conditions
+					bind:medications
+					bind:allergies
+					bind:general_symptoms={generalSymptoms}
+					disabled={saving}
+					idPrefix="edit"
+					showGeneralSymptoms={true}
+				/>
+			</section>
 
-		<!-- Section 2: Vulnerable Groups (CR112 checkbox grid) -->
-		<div class="space-y-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-			<div class="flex items-center gap-2 border-b border-border/60 pb-2.5">
-				<ShieldAlert class="size-4 text-primary" />
+			<!-- Section 2: Vulnerable Groups (CR112 checkbox grid) -->
+			<section class="space-y-3">
 				<div>
-					<h3 class="text-sm font-bold text-foreground">
+					<h3 class="text-[13px] font-bold tracking-[0.04em] text-[#64748B]">
 						{t.vulnerableTitle}
 					</h3>
-					<p class="text-xs text-muted-foreground">{t.vulnerableDesc}</p>
+					<p class="mt-0.5 text-[13px] text-[#64748B]">{t.vulnerableDesc}</p>
 				</div>
-			</div>
 
-			<VulnerableGroupsFields
-				showDisabilityDetail={false}
-				bind:vulnerable_groups={vulnerableGroups}
-				disabled={saving}
-				idPrefix="edit-vg"
-				label=""
-			/>
-		</div>
+				<VulnerableGroupsFields
+					showDisabilityDetail={false}
+					bind:vulnerable_groups={vulnerableGroups}
+					disabled={saving}
+					idPrefix="edit-vg"
+					label=""
+				/>
+			</section>
 
-		<!-- Section 3: Special needs -->
-		<div class="space-y-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-			<div class="flex items-center gap-2 border-b border-border/60 pb-2.5">
-				<HeartHandshake class="size-4 text-primary" />
+			<!-- Section 3: Special needs -->
+			<section class="space-y-3">
 				<div>
-					<h3 class="text-sm font-bold text-foreground">
+					<h3 class="text-[13px] font-bold tracking-[0.04em] text-[#64748B]">
 						{t.specialNeedsTitle}
 					</h3>
-					<p class="text-xs text-muted-foreground">
-						{t.specialNeedsDesc}
-					</p>
+					<p class="mt-0.5 text-[13px] text-[#64748B]">{t.specialNeedsDesc}</p>
 				</div>
-			</div>
 
-			<SpecialNeedsFields bind:special_needs={specialNeeds} disabled={saving} label="" />
-		</div>
+				<SpecialNeedsFields bind:special_needs={specialNeeds} disabled={saving} label="" />
+			</section>
 
-		<!-- Section 4: EWAR surveillance symptoms (without temperature) -->
-		<div class="space-y-3 rounded-xl border border-border/80 bg-card p-4 shadow-xs">
-			<div class="flex items-center gap-2 border-b border-border/60 pb-2.5">
-				<AlertCircle class="size-4 text-primary" />
+			<!-- Section 4: EWAR surveillance symptoms (without temperature) -->
+			<section class="space-y-3">
 				<div>
-					<h3 class="text-sm font-bold text-foreground">
+					<h3 class="text-[13px] font-bold tracking-[0.04em] text-[#64748B]">
 						{t.ewarTitle}
 					</h3>
-					<p class="text-xs text-muted-foreground">
-						{t.ewarDesc}
-					</p>
+					<p class="mt-0.5 text-[13px] text-[#64748B]">{t.ewarDesc}</p>
 				</div>
-			</div>
 
-			<EwarSymptomsFields
-				bind:symptoms={selectedSymptoms}
-				showTemperature={false}
-				disabled={saving}
-			/>
+				<EwarSymptomsFields
+					bind:symptoms={selectedSymptoms}
+					showTemperature={false}
+					disabled={saving}
+				/>
+			</section>
+
+			{#if validationError}
+				<p
+					class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
+					role="alert"
+					aria-live="polite"
+				>
+					{validationError}
+				</p>
+			{/if}
 		</div>
-
-		{#if validationError}
-			<p
-				class="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs font-medium text-destructive"
-				role="alert"
-				aria-live="polite"
-			>
-				{validationError}
-			</p>
-		{/if}
 	</EvacueeEditModalShell>
 </form>

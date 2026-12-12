@@ -25,17 +25,20 @@
 	);
 </script>
 
-<section class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+<!-- Design .card + .lrow rows: teal phone tile, title with the matched number, one row per person -->
+<section
+	class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)] max-[640px]:gap-3 max-[640px]:p-4"
+>
 	<div class="flex items-center gap-2.5">
 		<span
-			class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-teal-100 text-teal-700"
+			class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#CCFBF1] text-[#0F766E]"
 		>
-			<Phone class="size-4.5" aria-hidden="true" />
+			<Phone class="size-[18px]" aria-hidden="true" />
 		</span>
 		<div class="min-w-0">
-			<h3 class="text-base font-bold text-slate-900">{t.title}</h3>
+			<h3 class="m-0 text-[17px] font-bold break-words text-[#0F172A]">{t.title}</h3>
 			{#if phone}
-				<span class="text-sm text-slate-500 tabular-nums"
+				<span class="text-[13px] text-[#64748B] tabular-nums"
 					>{t.subtitle(phoneDisplay, rows.length)}</span
 				>
 			{/if}
@@ -44,30 +47,32 @@
 
 	{#if !phone}
 		<p
-			class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-600"
+			class="rounded-[10px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-sm text-[#475569]"
 		>
 			{t.noPhone}
 		</p>
 	{:else if rows.length === 0}
 		<p
-			class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-600"
+			class="rounded-[10px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-4 py-4 text-sm text-[#475569]"
 		>
 			{t.empty}
 		</p>
 	{:else}
-		<ul class="flex flex-col gap-2">
+		<ul class="m-0 flex list-none flex-col gap-2 p-0">
 			{#each rows as row (row._id)}
 				<li
-					class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-slate-200/80 px-3 py-2.5"
+					class="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2.5"
 				>
 					<a
 						href={profileHref(row._id)}
-						class="min-w-0 text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline"
+						class="min-w-0 text-[15px] font-semibold text-[#124481] no-underline hover:text-[#0B2647] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]"
 					>
 						{formatPersonName(row)}
 					</a>
 					{#if row.emergency_contact?.relation}
-						<span class="text-sm text-slate-600">{t.relation(row.emergency_contact.relation)}</span>
+						<span class="text-[13px] text-[#475569]"
+							>{t.relation(row.emergency_contact.relation)}</span
+						>
 					{/if}
 				</li>
 			{/each}

@@ -47,6 +47,7 @@ const medical: Medical = {
 	type: 'medical',
 	schema_v: 9,
 	evacuee_id: 'evacuee:test-123',
+	blood_group: 'O',
 	conditions: ['diabetes'],
 	medications: ['Metformin'],
 	allergies: ['penicillin'],
@@ -92,45 +93,76 @@ function renderCard(
 }
 
 describe('EvacueeProfileHealthCard', () => {
+	it('splits health data and vulnerability into the two design cards in Thai', () => {
+		const body = renderCard('th');
+		expect(body).toContain('ข้อมูลสุขภาพ');
+		expect(body).toContain('ความเปราะบางและความต้องการพิเศษ');
+		for (const label of [
+			'โรคประจำตัว',
+			'หมู่เลือด',
+			'ยาที่ใช้ประจำ',
+			'การแพ้อาหารและยา',
+			'กลุ่มเปราะบาง',
+			'ความต้องการพิเศษ'
+		]) {
+			expect(body, label).toContain(label);
+		}
+		expect(body).toContain('เบาหวาน');
+		expect(body).toContain('Metformin');
+		expect(body).toContain('เพนิซิลลิน');
+		expect(body).toContain('ใช้รถเข็น');
+		expect(body).toContain('Hearing aid');
+		expect(body).toContain('แก้ไขข้อมูลสุขภาพ');
+	});
+
+	it('shows the blood group as a plain value', () => {
+		expect(renderCard('th')).toMatch(/หมู่เลือด<\/span>\s*<span[^>]*>O<\/span>/);
+	});
+
+	it('keeps the fast-track, EWAR and care-note details when the data has them', () => {
+		const body = renderCard('th');
+		expect(body).toContain('Fast track');
+		expect(body).toContain('ไข้เลือดออก');
+		expect(body).toContain('โรคหัด (ไข้ร่วมกับผื่น)');
+		expect(body).toContain('Mild fever');
+		expect(body).toContain('Weekly check');
+	});
+
 	it('shows English labels and no Thai text when the staff language is EN', () => {
 		const body = renderCard('en');
-		expect(body).toContain('Health &amp; vulnerability');
+		expect(body).toContain('Health information');
+		expect(body).toContain('Vulnerability and special needs');
 		expect(body).toContain('Edit health information');
-		expect(body).toContain('Care track');
-		expect(body).toContain('Should be isolated (surveillance symptoms present)');
-		expect(body).toContain('Dengue fever');
-		expect(body).toContain('Measles (fever with rash)');
-		expect(body).toContain('Chronic conditions');
+		expect(body).toContain('Blood group');
 		expect(body).toContain('Diabetes');
 		expect(body).toContain('Penicillin');
 		expect(body).toContain('Wheelchair user');
-		expect(body).toContain('Special needs');
+		expect(body).toContain('Dengue fever');
 		expect(body).not.toMatch(/[฀-๿]/);
 	});
 
-	it('shows English empty states and no Thai text when the staff language is EN', () => {
-		const body = renderCard('en', {
+	it('shows empty states without the optional care details', () => {
+		const body = renderCard('th', {
 			evacuee: { ...evacuee, vulnerable_groups: [], special_needs: [] },
 			medical: null,
 			screening: null
 		});
-		expect(body).toContain('No infection risk');
-		expect(body).toContain('No symptoms recorded');
-		expect(body).toContain('No surveillance symptoms');
-		expect(body).toContain('General (no vulnerable group)');
-		expect(body).toContain('No special needs');
-		expect(body).not.toMatch(/[฀-๿]/);
+		expect(body).toContain('ทั่วไป (ไม่มีกลุ่มเปราะบาง)');
+		expect(body).toContain('ไม่มีความต้องการพิเศษ');
+		expect(body).not.toContain('Fast track');
+		expect(body).not.toContain('อาการเฝ้าระวัง');
 	});
 
-	it('keeps the Thai labels when the staff language is TH', () => {
-		const body = renderCard('th');
-		expect(body).toContain('แก้ไขข้อมูลสุขภาพ');
-		expect(body).toContain('ควรแยกกักโรค (มีอาการเฝ้าระวัง)');
-		expect(body).toContain('โรคประจำตัว:');
-		expect(body).toContain('ไข้เลือดออก');
-		expect(body).toContain('โรคหัด (ไข้ร่วมกับผื่น)');
-		expect(body).toContain('เบาหวาน');
-		expect(body).toContain('ใช้รถเข็น');
-		expect(body).toContain('ความต้องการพิเศษ:');
+	it('hides the edit button when read-only', () => {
+		const previous = langState.current;
+		langState.current = 'th';
+		try {
+			const body = render(EvacueeProfileHealthCard, {
+				props: { evacuee, medical, screening, readonly: true, onOpenEdit: () => {} }
+			}).body;
+			expect(body).not.toContain('แก้ไขข้อมูลสุขภาพ');
+		} finally {
+			langState.current = previous;
+		}
 	});
 });

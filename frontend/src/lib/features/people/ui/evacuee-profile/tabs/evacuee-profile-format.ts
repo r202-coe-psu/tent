@@ -26,3 +26,85 @@ export function formatProfileDateTime(
 		parts.find((p) => p.type === type)?.value ?? '';
 	return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
 }
+
+const THAI_MONTHS_SHORT = [
+	'ม.ค.',
+	'ก.พ.',
+	'มี.ค.',
+	'เม.ย.',
+	'พ.ค.',
+	'มิ.ย.',
+	'ก.ค.',
+	'ส.ค.',
+	'ก.ย.',
+	'ต.ค.',
+	'พ.ย.',
+	'ธ.ค.'
+];
+const EN_MONTHS_SHORT = [
+	'Jan',
+	'Feb',
+	'Mar',
+	'Apr',
+	'May',
+	'Jun',
+	'Jul',
+	'Aug',
+	'Sep',
+	'Oct',
+	'Nov',
+	'Dec'
+];
+
+/**
+ * Date of birth as printed on the ID card (`YYYY-MM-DD` or `YYYYMMDD`, Buddhist-Era or Gregorian
+ * year) in the design form: Thai "14 มี.ค. 2535", English "14 Mar 1992". `null` when the value is
+ * missing or not a real day (cards without a full date of birth).
+ */
+export function formatProfileBirthDate(
+	raw: string | null | undefined,
+	language: 'th' | 'en'
+): string | null {
+	const match = /^(\d{4})-?(\d{2})-?(\d{2})$/.exec(raw?.trim() ?? '');
+	if (!match) return null;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+	const buddhistYear = year > 2400 ? year : year + 543;
+	return language === 'th'
+		? `${day} ${THAI_MONTHS_SHORT[month - 1]} ${buddhistYear}`
+		: `${day} ${EN_MONTHS_SHORT[month - 1]} ${buddhistYear - 543}`;
+}
+
+type CardAddressParts = {
+	address_no?: string;
+	village_no?: string;
+	lane?: string;
+	road?: string;
+	subdistrict?: string;
+	district?: string;
+	province?: string;
+	postal_code?: string;
+};
+
+/** The address printed on the ID card, e.g. "45/2 ม.3 ต.คอหงส์ อ.หาดใหญ่ จ.สงขลา 90110". */
+export function formatCardAddress(card: CardAddressParts | null | undefined): string | null {
+	if (!card) return null;
+	const prefixed = (value: string | undefined, prefixes: string[], short: string) => {
+		const text = value?.trim() ?? '';
+		if (!text) return '';
+		return prefixes.some((p) => text.startsWith(p)) ? text : `${short}${text}`;
+	};
+	const parts = [
+		card.address_no?.trim(),
+		card.village_no?.trim(),
+		card.lane?.trim(),
+		card.road?.trim(),
+		prefixed(card.subdistrict, ['ต.', 'ตำบล', 'แขวง'], 'ต.'),
+		prefixed(card.district, ['อ.', 'อำเภอ', 'เขต'], 'อ.'),
+		prefixed(card.province, ['จ.', 'จังหวัด'], 'จ.'),
+		card.postal_code?.trim()
+	].filter(Boolean);
+	return parts.length > 0 ? parts.join(' ') : null;
+}

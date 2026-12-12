@@ -6,12 +6,14 @@ const th = {
 		nickname: 'ชื่อเล่น',
 		idDocument: 'เอกสารยืนยันตัวตน',
 		documentNumber: 'เลขบัตร',
+		nationalIdNumber: 'เลขบัตรประชาชน',
 		gender: 'เพศ',
 		age: 'อายุ',
-		birthYear: 'ปีเกิด',
+		birthDate: 'วันเกิด',
 		nationality: 'สัญชาติ',
 		religion: 'ศาสนา',
-		phone: 'เบอร์โทรศัพท์',
+		phone: 'เบอร์โทร',
+		cardAddress: 'ที่อยู่ตามบัตร',
 		unspecified: 'ไม่ระบุ',
 		noPhone: 'ไม่มีเบอร์ติดต่อ',
 		ageYears: (years: number) => `${years} ปี`,
@@ -47,27 +49,29 @@ const th = {
 		} as Record<string, string>
 	},
 	healthCard: {
-		title: 'ข้อมูลสุขภาพ และ ความเปราะบาง (Health & Vulnerability)',
+		title: 'ข้อมูลสุขภาพ',
+		vulnerableTitle: 'ความเปราะบางและความต้องการพิเศษ',
 		editAria: 'แก้ไขข้อมูลสุขภาพ',
-		careTrack: 'แนวทางดูแล (Care Track):',
+		careTrack: 'แนวทางดูแล (Care Track)',
 		fastTrack: 'Fast track (เร่งด่วน / ติดตามใกล้ชิด)',
 		normalTrack: 'ดูแลตามปกติ (Normal)',
-		infectionRisk: 'ความเสี่ยงแพร่เชื้อ:',
+		infectionRisk: 'ความเสี่ยงแพร่เชื้อ',
 		shouldIsolate: 'ควรแยกกักโรค (มีอาการเฝ้าระวัง)',
 		noInfectionRisk: 'ไม่มีความเสี่ยงแพร่เชื้อ',
-		generalSymptoms: 'อาการและข้อสังเกตทั่วไป:',
+		generalSymptoms: 'อาการและข้อสังเกตทั่วไป',
 		noSymptomsNoted: 'ไม่มีอาการระบุ',
-		ewar: 'อาการเฝ้าระวังทางระบาดวิทยา (EWAR):',
+		ewar: 'อาการเฝ้าระวังทางระบาดวิทยา (EWAR)',
 		noEwar: 'ไม่มีอาการเฝ้าระวัง',
-		conditions: 'โรคประจำตัว:',
+		conditions: 'โรคประจำตัว',
 		noConditions: 'ไม่มี',
-		medications: 'ยาที่ใช้ประจำ:',
-		allergies: 'ประวัติการแพ้:',
+		bloodGroup: 'หมู่เลือด',
+		medications: 'ยาที่ใช้ประจำ',
+		allergies: 'การแพ้อาหารและยา',
 		unspecified: 'ไม่ระบุ',
-		careNotes: 'บันทึกการดูแลต่อเนื่อง:',
-		vulnerableGroups: 'กลุ่มเปราะบาง (Vulnerable Groups):',
+		careNotes: 'บันทึกการดูแลต่อเนื่อง',
+		vulnerableGroups: 'กลุ่มเปราะบาง',
 		noVulnerableGroups: 'ทั่วไป (ไม่มีกลุ่มเปราะบาง)',
-		specialNeeds: 'ความต้องการพิเศษ:',
+		specialNeeds: 'ความต้องการพิเศษ',
 		noSpecialNeeds: 'ไม่มีความต้องการพิเศษ'
 	},
 	householdCard: {
@@ -91,14 +95,6 @@ const th = {
 		district: (value: string) => `อ.${value}`,
 		province: (value: string) => `จ.${value}`,
 		notes: 'หมายเหตุครอบครัว',
-		members: (count: number) => `รายชื่อสมาชิก (${count} คน)`,
-		noMembers: 'ไม่มีสมาชิกในครอบครัวนี้',
-		head: 'หัวหน้า',
-		member: 'สมาชิก',
-		viewing: 'กำลังดู',
-		age: (years: number) => `อายุ ${years} ปี`,
-		memberZone: (zone: string) => `โซน ${zone}`,
-		viewProfile: 'ดูโปรไฟล์',
 		householdStatus: {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
@@ -106,18 +102,6 @@ const th = {
 			checked_out: 'ออกจากศูนย์แล้ว',
 			cancelled: 'ยกเลิก',
 			merged: 'รวมแล้ว'
-		} as Record<string, string>,
-		stayStatus: {
-			active: 'เข้าพักแล้ว',
-			room_confirmed: 'ยืนยันถึงโซนแล้ว',
-			pre_registered: 'ลงทะเบียนล่วงหน้า',
-			kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
-			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
-			temporary_leave: 'ออกชั่วคราว',
-			transferred: 'ย้ายศูนย์',
-			checked_out: 'ออกจากศูนย์แล้ว',
-			deceased: 'เสียชีวิต',
-			cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 		} as Record<string, string>
 	},
 	emergencyCard: {
@@ -157,11 +141,12 @@ const th = {
 		close: 'ปิด',
 		desc: {
 			zone: 'ย้ายภายในศูนย์ปัจจุบัน',
+			status: 'เลือกสถานะการพักพิงใหม่',
 			assets: 'สัตว์เลี้ยง สัมภาระ และยานพาหนะ',
 			address: 'ที่อยู่ของครัวเรือน',
 			health: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ',
 			household: 'สมาชิกและหัวหน้าครัวเรือน',
-			emergency: 'ชื่อ เบอร์โทร และความสัมพันธ์'
+			emergency: 'คนที่ติดต่อได้เมื่อมีเหตุจำเป็น'
 		}
 	},
 	photoModal: {
@@ -218,40 +203,48 @@ const th = {
 		emptyPanel: 'ยังไม่มีข้อมูล',
 		metaLastEdited: (when: string) => `แก้ไขล่าสุด ${when}`,
 		metaMembers: (count: number) => `สมาชิก ${count} คน`,
+		menuAllergyBadge: (count: number) => `แพ้ ${count}`,
+		menuFamilySub: (count: number) => `สมาชิก ${count} คน · ผู้ติดต่อฉุกเฉิน`,
 		metaCurrentShelterOnly: 'ศูนย์ปัจจุบันเท่านั้น',
 		general: {
 			label: 'ข้อมูลทั่วไป',
 			short: 'ทั่วไป',
+			menuSub: 'ส่วนบุคคล · โซน · การส่งต่อ',
 			title: 'ข้อมูลทั่วไป',
 			desc: 'ข้อมูลส่วนบุคคล โซนที่พัก การส่งต่อ สิ่งที่นำมาด้วย และบันทึกการเปลี่ยนแปลง'
 		},
 		health: {
 			label: 'ข้อมูลสุขภาพ',
 			short: 'สุขภาพ',
+			menuSub: 'โรคประจำตัว · ยา · การแพ้',
 			title: 'ข้อมูลสุขภาพ',
 			desc: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ'
 		},
 		family: {
 			label: 'ครอบครัวและผู้ติดต่อ',
 			short: 'ครอบครัว',
+			menuSub: 'สมาชิกครัวเรือน · ผู้ติดต่อฉุกเฉิน',
 			title: 'ครอบครัวและผู้ติดต่อ',
 			desc: 'สมาชิกครัวเรือน หัวหน้าครัวเรือน ผู้ติดต่อฉุกเฉิน และใครระบุคนนี้เป็นผู้ติดต่อ'
 		},
 		food: {
 			label: 'การรับอาหาร',
 			short: 'การรับอาหาร',
+			menuSub: 'ประวัติการรับอาหาร',
 			title: 'การรับอาหาร',
 			desc: 'ประวัติการรับอาหารทั้งหมดของคนนี้ รวมครั้งที่มีคนรับแทน'
 		},
 		incidents: {
 			label: 'บันทึกเหตุการณ์',
 			short: 'เหตุการณ์',
+			menuSub: 'เหตุที่เกี่ยวข้องกับคนนี้',
 			title: 'บันทึกเหตุการณ์',
 			desc: 'เหตุที่แจ้งผ่านระบบแจ้งเหตุซึ่งคนนี้เป็นผู้แจ้ง ผู้เสียหาย หรือคู่กรณี'
 		},
 		consent: {
 			label: 'ความยินยอม',
 			short: 'ความยินยอม',
+			menuSub: 'ความยินยอมและความเป็นส่วนตัว',
 			title: 'ความยินยอมและความเป็นส่วนตัว',
 			desc: 'ความยินยอมในการใช้ข้อมูล ใครให้ความยินยอมแทนคนนี้ และคนนี้ให้ความยินยอมแทนใคร'
 		}
@@ -350,12 +343,14 @@ const en: typeof th = {
 		nickname: 'Nickname',
 		idDocument: 'ID document',
 		documentNumber: 'ID card number',
+		nationalIdNumber: 'National ID number',
 		gender: 'Gender',
 		age: 'Age',
-		birthYear: 'Year of birth',
+		birthDate: 'Date of birth',
 		nationality: 'Nationality',
 		religion: 'Religion',
-		phone: 'Phone number',
+		phone: 'Phone',
+		cardAddress: 'Address on ID card',
 		unspecified: 'Not specified',
 		noPhone: 'No contact number',
 		ageYears: (years: number) => `${years} yrs`,
@@ -391,27 +386,29 @@ const en: typeof th = {
 		}
 	},
 	healthCard: {
-		title: 'Health & vulnerability',
+		title: 'Health information',
+		vulnerableTitle: 'Vulnerability and special needs',
 		editAria: 'Edit health information',
-		careTrack: 'Care track:',
+		careTrack: 'Care track',
 		fastTrack: 'Fast track (urgent / close follow-up)',
 		normalTrack: 'Routine care (Normal)',
-		infectionRisk: 'Infection risk:',
+		infectionRisk: 'Infection risk',
 		shouldIsolate: 'Should be isolated (surveillance symptoms present)',
 		noInfectionRisk: 'No infection risk',
-		generalSymptoms: 'General symptoms and observations:',
+		generalSymptoms: 'General symptoms and observations',
 		noSymptomsNoted: 'No symptoms recorded',
-		ewar: 'Epidemiological surveillance symptoms (EWAR):',
+		ewar: 'Epidemiological surveillance symptoms (EWAR)',
 		noEwar: 'No surveillance symptoms',
-		conditions: 'Chronic conditions:',
+		conditions: 'Chronic conditions',
 		noConditions: 'None',
-		medications: 'Regular medications:',
-		allergies: 'Allergy history:',
+		bloodGroup: 'Blood group',
+		medications: 'Regular medications',
+		allergies: 'Food and drug allergies',
 		unspecified: 'Not specified',
-		careNotes: 'Ongoing care notes:',
-		vulnerableGroups: 'Vulnerable groups:',
+		careNotes: 'Ongoing care notes',
+		vulnerableGroups: 'Vulnerable groups',
 		noVulnerableGroups: 'General (no vulnerable group)',
-		specialNeeds: 'Special needs:',
+		specialNeeds: 'Special needs',
 		noSpecialNeeds: 'No special needs'
 	},
 	householdCard: {
@@ -435,14 +432,6 @@ const en: typeof th = {
 		district: (value: string) => `${value} District`,
 		province: (value: string) => `${value} Province`,
 		notes: 'Household notes',
-		members: (count: number) => `Members (${count})`,
-		noMembers: 'No members in this household',
-		head: 'Head',
-		member: 'Member',
-		viewing: 'Viewing',
-		age: (years: number) => `Age ${years} yrs`,
-		memberZone: (zone: string) => `Zone ${zone}`,
-		viewProfile: 'View profile',
 		householdStatus: {
 			pre_registered: 'Pre-registered',
 			arriving: 'On the way',
@@ -450,18 +439,6 @@ const en: typeof th = {
 			checked_out: 'Checked out',
 			cancelled: 'Cancelled',
 			merged: 'Merged'
-		},
-		stayStatus: {
-			active: 'In the shelter',
-			room_confirmed: 'Arrival at zone confirmed',
-			pre_registered: 'Pre-registered',
-			kiosk_registered: 'Registered at kiosk (awaiting confirmation)',
-			arriving: 'Awaiting zone assignment',
-			temporary_leave: 'On temporary leave',
-			transferred: 'Transferred to another shelter',
-			checked_out: 'Moved out',
-			deceased: 'Deceased',
-			cancelled: 'Cancelled'
 		}
 	},
 	emergencyCard: {
@@ -501,11 +478,12 @@ const en: typeof th = {
 		close: 'Close',
 		desc: {
 			zone: 'Move within the current shelter',
+			status: 'Choose the new stay status',
 			assets: 'Pets, belongings and vehicles',
 			address: 'Address of the household',
 			health: 'Chronic conditions, medications, allergies and special needs',
 			household: 'Members and head of household',
-			emergency: 'Name, phone number and relationship'
+			emergency: 'People who can be reached in an emergency'
 		}
 	},
 	photoModal: {
@@ -562,40 +540,49 @@ const en: typeof th = {
 		emptyPanel: 'No data yet',
 		metaLastEdited: (when: string) => `Last edited ${when}`,
 		metaMembers: (count: number) => `${count} members`,
+		menuAllergyBadge: (count: number) => `Allergies ${count}`,
+		menuFamilySub: (count: number) =>
+			`${count} ${count === 1 ? 'member' : 'members'} · Emergency contact`,
 		metaCurrentShelterOnly: 'Current shelter only',
 		general: {
 			label: 'General',
 			short: 'General',
+			menuSub: 'Personal · zone · referrals',
 			title: 'General information',
 			desc: 'Personal details, living zone, referrals, belongings and change history'
 		},
 		health: {
 			label: 'Health',
 			short: 'Health',
+			menuSub: 'Conditions · medication · allergies',
 			title: 'Health information',
 			desc: 'Chronic conditions, medications, allergies and special needs'
 		},
 		family: {
 			label: 'Family and contacts',
 			short: 'Family',
+			menuSub: 'Household members · emergency contact',
 			title: 'Family and contacts',
 			desc: 'Household members, head of household, emergency contact and who lists this person as a contact'
 		},
 		food: {
 			label: 'Meals',
 			short: 'Meals',
+			menuSub: 'Meal history',
 			title: 'Meals',
 			desc: "This person's full meal history, including meals collected on their behalf"
 		},
 		incidents: {
 			label: 'Incident log',
 			short: 'Incidents',
+			menuSub: 'Incidents involving this person',
 			title: 'Incident log',
 			desc: 'Incidents reported through the incident system where this person is the reporter, victim or other party'
 		},
 		consent: {
 			label: 'Consent',
 			short: 'Consent',
+			menuSub: 'Consent and privacy',
 			title: 'Consent and privacy',
 			desc: 'Data-use consent, who consented on behalf of this person, and whom this person consented for'
 		}

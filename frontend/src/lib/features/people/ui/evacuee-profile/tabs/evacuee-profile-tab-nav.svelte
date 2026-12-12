@@ -5,24 +5,27 @@
 	import { EVACUEE_PROFILE_I18N } from '../../_constants/evacuee-profile.i18n';
 	import type { ProfileTabId } from './evacuee-profile-tabs';
 	import {
+		PROFILE_CHIP_TONE,
 		PROFILE_TAB_STYLE,
+		type ProfileMenuMeta,
 		profilePanelId,
 		profileTabButtonStyle,
 		profileTabIconStyle,
-		profileTabId,
-		profileTabVars
+		profileTabId
 	} from './evacuee-profile-tab-style';
 
 	let {
 		tabs,
 		active,
 		mobileMenuOpen,
+		menuMeta = {},
 		onSelect
 	}: {
 		tabs: ProfileTabId[];
 		active: ProfileTabId;
 		/** At <=640px the nav is a settings-style menu, shown only while no section is open. */
 		mobileMenuOpen: boolean;
+		menuMeta?: ProfileMenuMeta;
 		onSelect: (id: ProfileTabId) => void;
 	} = $props();
 
@@ -85,32 +88,39 @@
 	{/each}
 </div>
 
-<!-- <=640px: settings-style menu list; tapping a row opens that section -->
+<!-- <=640px: design MobileMenu — one bordered group, 56px rows, solid colour tiles, chevrons -->
 {#if mobileMenuOpen}
 	<nav aria-label={t.menuAria} class="min-w-0 min-[641px]:hidden">
-		<ul class="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-			{#each tabs as id (id)}
+		<ul class="m-0 list-none overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-0">
+			{#each tabs as id, index (id)}
 				{@const style = PROFILE_TAB_STYLE[id]}
-				<li>
+				{@const meta = menuMeta[id]}
+				<li class={index === 0 ? '' : 'border-t border-[#E2E8F0]'}>
 					<button
 						type="button"
 						data-profile-menu-item={id}
-						style={profileTabVars(id)}
 						onclick={() => onSelect(id)}
-						class="flex min-h-16 w-full cursor-pointer items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7]"
+						class="box-border flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-white px-3.5 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] active:bg-[#F8FAFC]"
 					>
 						<span
-							class="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-[var(--tab-soft)] text-[var(--tab-c)]"
+							data-menu-tile
+							style="background:{style.c}"
+							class="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
 						>
-							<style.icon class="size-5" />
+							<style.icon class="size-[18px]" />
 						</span>
-						<span class="min-w-0 flex-1">
-							<span class="block text-sm font-bold text-foreground">{t[id].label}</span>
-							<span class="mt-0.5 block text-xs break-words text-muted-foreground"
-								>{t[id].desc}</span
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span class="text-base font-semibold text-[#0F172A]">{t[id].label}</span>
+							<span class="text-[13px] text-[#64748B]">{meta?.sub ?? t[id].menuSub}</span>
+						</span>
+						{#if meta?.badge}
+							<span
+								data-menu-badge
+								class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap"
+								style={PROFILE_CHIP_TONE[meta.badge.tone]}>{meta.badge.label}</span
 							>
-						</span>
-						<ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+						{/if}
+						<ChevronRight data-menu-chevron class="size-[18px] shrink-0 text-[#94A3B8]" />
 					</button>
 				</li>
 			{/each}

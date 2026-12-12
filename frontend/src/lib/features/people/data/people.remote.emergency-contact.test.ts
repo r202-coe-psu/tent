@@ -61,6 +61,27 @@ describe('PeopleRemoteRepository.listByEmergencyContactPhone', () => {
 		expect(found.map((e) => e._id)).toEqual([naming._id]);
 	});
 
+	it('also finds contacts saved before phones were normalised (dashes, spaces, +66)', async () => {
+		const legacyForms = ['089-111-2233', '089 111 2233', '+66891112233', '66891112233'];
+		const saved: string[] = [];
+		for (const [i, phone] of legacyForms.entries()) {
+			const doc = await repo.createEvacuee(evInput({ first_name: `Legacy${i}` }), ctx);
+			// Older / non-form writers stored the number exactly as typed.
+			await memoryRepo.put({
+				...doc,
+				emergency_contact: { name: 'Aunt', phone, relation: 'ป้า' }
+			});
+			saved.push(doc._id);
+		}
+		await repo.createEvacuee(
+			evInput({ emergency_contact: { name: 'Uncle', phone: '0800000000', relation: 'ลุง' } }),
+			ctx
+		);
+
+		const found = await repo.listByEmergencyContactPhone('0891112233');
+		expect(found.map((e) => e._id).sort()).toEqual([...saved].sort());
+	});
+
 	it('returns nothing for a blank phone instead of matching every evacuee', async () => {
 		await repo.createEvacuee(evInput(), ctx);
 		expect(await repo.listByEmergencyContactPhone('  ')).toEqual([]);

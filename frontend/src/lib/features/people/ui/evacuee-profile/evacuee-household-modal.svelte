@@ -35,18 +35,30 @@
 		show,
 		evacuee,
 		households,
+		memberCount,
 		onClose,
 		onSave
 	}: {
 		show: boolean;
 		evacuee: Evacuee;
 		households: Household[];
+		/** Current household size, shown in the header ("ครัวเรือน HH-0142 · สมาชิก 4 คน"). */
+		memberCount?: number;
 		onClose: () => void;
 		onSave: (data: EvacueeHouseholdEditData) => Promise<void>;
 	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_MODALS_I18N, langState.current).household);
 	const shellT = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
+
+	const currentHousehold = $derived(
+		evacuee.household_id ? households.find((h) => h._id === evacuee.household_id) : undefined
+	);
+	const headerDescription = $derived(
+		currentHousehold && memberCount !== undefined
+			? t.description(currentHousehold.label, memberCount)
+			: shellT.desc.household
+	);
 
 	const initial = untrack(() => ({
 		householdId: evacuee.household_id ?? '',
@@ -202,7 +214,7 @@
 <EvacueeEditModalShell
 	{show}
 	title={t.title}
-	description={shellT.desc.household}
+	description={headerDescription}
 	tone="teal"
 	cancelLabel={t.cancel}
 	submitLabel={t.save}
@@ -214,7 +226,8 @@
 	escapeDisabled={showQrModal}
 >
 	<Form.Field {form} name="householdId">
-		<Form.Label>{t.household}</Form.Label>
+		<!-- Not a Form.Label: formsnap labels must sit inside Form.Control, this block has no single control -->
+		<p class="mb-1.5 text-sm font-semibold text-[#0F172A]">{t.household}</p>
 
 		<div
 			class="rounded-md border px-3 py-2.5 text-sm {householdId

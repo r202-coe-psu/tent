@@ -56,14 +56,15 @@
 		{:else if givenBy.kind === 'none'}
 			<span class="text-sm text-slate-500 italic">{t.none}</span>
 		{:else}
+			{@const giver = 'giver' in givenBy ? givenBy.giver : undefined}
 			<div class="flex flex-wrap items-center gap-2">
 				<span class="{chipClass} border-slate-300 bg-slate-100 text-slate-800">{givenByRole}</span>
-				{#if givenBy.giver}
+				{#if giver}
 					<a
-						href={profileHref(givenBy.giver._id)}
+						href={profileHref(giver._id)}
 						class="text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline"
 					>
-						{formatPersonName(givenBy.giver)}
+						{formatPersonName(giver)}
 					</a>
 				{/if}
 			</div>

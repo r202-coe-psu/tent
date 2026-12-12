@@ -12,6 +12,7 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import EvacueeProfileCard from './evacuee-profile-card.svelte';
+	import { formatCardAddress, formatProfileBirthDate } from './tabs/evacuee-profile-format';
 
 	let {
 		evacuee,
@@ -22,8 +23,11 @@
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).personalCard);
 
 	const ageYears = $derived(evacueeAgeYears(evacuee));
+	// Full date of birth when the ID card was scanned, otherwise just the year.
 	const birthText = $derived.by(() => {
-		const year = evacuee.birth_year ? t.beYear(evacuee.birth_year) : null;
+		const year =
+			formatProfileBirthDate(evacuee.card_snapshot?.birth_date, langState.current) ??
+			(evacuee.birth_year ? t.beYear(evacuee.birth_year) : null);
 		const age = ageYears !== null ? t.ageYears(ageYears) : null;
 		if (year && age) return `${year} (${age})`;
 		return year ?? age ?? t.unspecified;
@@ -34,17 +38,29 @@
 			: maskNationalId(evacuee.person_id?.number)
 	);
 
+	const isNationalId = $derived((evacuee.person_id?.cardType ?? 'national_id') === 'national_id');
+	const cardAddress = $derived(formatCardAddress(evacuee.card_snapshot));
+
+	// Design order (.vlist): the document-type row only appears for non-national-ID documents.
 	const rows = $derived([
 		{ label: t.fullName, value: formatPersonName(evacuee), tabular: false },
 		{ label: t.nickname, value: evacuee.nickname || t.unspecified, tabular: false },
 		{ label: t.gender, value: genderLabel(evacuee.gender, langState.current), tabular: false },
-		{ label: t.birthYear, value: birthText, tabular: true },
+		{ label: t.birthDate, value: birthText, tabular: true },
+		...(isNationalId
+			? []
+			: [
+					{
+						label: t.idDocument,
+						value: t.documents[evacuee.person_id?.cardType ?? 'national_id'] ?? t.documents.other,
+						tabular: false
+					}
+				]),
 		{
-			label: t.idDocument,
-			value: t.documents[evacuee.person_id?.cardType ?? 'national_id'] ?? t.documents.other,
-			tabular: false
+			label: isNationalId ? t.nationalIdNumber : t.documentNumber,
+			value: documentNumber,
+			tabular: true
 		},
-		{ label: t.documentNumber, value: documentNumber, tabular: true },
 		{
 			label: t.nationality,
 			value: getCountryName(evacuee.country, langState.current),
@@ -55,7 +71,8 @@
 			value: (evacuee.religion && t.religions[evacuee.religion]) || t.unspecified,
 			tabular: false
 		},
-		{ label: t.phone, value: evacuee.phone || t.noPhone, tabular: true }
+		{ label: t.phone, value: evacuee.phone || t.noPhone, tabular: true },
+		{ label: t.cardAddress, value: cardAddress ?? t.unspecified, tabular: false }
 	]);
 </script>
 

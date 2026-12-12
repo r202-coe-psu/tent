@@ -138,7 +138,7 @@
 
 			<div class="min-h-0 flex-1 overflow-y-auto max-md:p-4 max-md:pb-10 md:p-5">
 				<div
-					class="max-md:rounded-xl max-md:border max-md:border-[#E2E8F0] max-md:bg-white max-md:p-4"
+					class="evacuee-edit-fields max-md:rounded-xl max-md:border max-md:border-[#E2E8F0] max-md:bg-white max-md:p-4"
 				>
 					{@render children()}
 				</div>
@@ -166,3 +166,60 @@
 		</div>
 	</div>
 {/if}
+
+<!--
+	Design field chrome for every form block inside the shell (EditModal / MobileEdit): label 14/600
+	ink, controls 44px (48px on the mobile sheet) with a 10px radius and #CBD5E1 border, hint 13px
+	slate. Scoped to this wrapper so the same field components keep their registration look elsewhere.
+-->
+<style>
+	.evacuee-edit-fields :global(label),
+	.evacuee-edit-fields :global([data-slot='label']) {
+		font-size: 14px;
+		font-weight: 600;
+		line-height: 1.4;
+		color: #0f172a;
+	}
+	.evacuee-edit-fields :global(input:not([type='checkbox'], [type='radio'], [type='file'])),
+	.evacuee-edit-fields :global(textarea),
+	.evacuee-edit-fields :global([data-slot='select-trigger']),
+	.evacuee-edit-fields :global(button[data-name]) {
+		box-sizing: border-box;
+		min-height: 48px;
+		border: 1px solid #cbd5e1;
+		border-radius: 10px;
+		background-color: #fff;
+		font-size: 16px;
+		color: #0f172a;
+	}
+	.evacuee-edit-fields :global(input:not([type='checkbox'], [type='radio'], [type='file'])),
+	.evacuee-edit-fields :global([data-slot='select-trigger']),
+	.evacuee-edit-fields :global(button[data-name]) {
+		height: 48px;
+	}
+	.evacuee-edit-fields :global(textarea) {
+		min-height: 96px;
+		line-height: 1.5;
+	}
+	@media (min-width: 768px) {
+		.evacuee-edit-fields :global(input:not([type='checkbox'], [type='radio'], [type='file'])),
+		.evacuee-edit-fields :global(textarea),
+		.evacuee-edit-fields :global([data-slot='select-trigger']),
+		.evacuee-edit-fields :global(button[data-name]) {
+			min-height: 44px;
+			font-size: 15px;
+		}
+		.evacuee-edit-fields :global(input:not([type='checkbox'], [type='radio'], [type='file'])),
+		.evacuee-edit-fields :global([data-slot='select-trigger']),
+		.evacuee-edit-fields :global(button[data-name]) {
+			height: 44px;
+		}
+		.evacuee-edit-fields :global(textarea) {
+			min-height: 88px;
+		}
+	}
+	.evacuee-edit-fields :global(.text-2xs.text-muted-foreground) {
+		font-size: 13px;
+		color: #64748b;
+	}
+</style>

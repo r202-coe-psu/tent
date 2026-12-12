@@ -74,6 +74,7 @@
 	import EvacueePhotoModal from './evacuee-photo-modal.svelte';
 	import EvacueeProfileHealthCard from './evacuee-profile-health-card.svelte';
 	import EvacueeProfileHouseholdCard from './evacuee-profile-household-card.svelte';
+	import EvacueeProfileHouseholdMembers from './evacuee-profile-household-members.svelte';
 	import EvacueeProfilePersonalCard from './evacuee-profile-personal-card.svelte';
 	import EvacueeProfileZoneCard from './evacuee-profile-zone-card.svelte';
 	import EvacueeProfileEmergencyCard from './evacuee-profile-emergency-card.svelte';
@@ -99,6 +100,7 @@
 	import EvacueeProfileTabNav from './tabs/evacuee-profile-tab-nav.svelte';
 	import EvacueeProfileTabPanel from './tabs/evacuee-profile-tab-panel.svelte';
 	import { formatProfileDateTime } from './tabs/evacuee-profile-format';
+	import { profileMenuMeta } from './tabs/evacuee-profile-menu-meta';
 	import {
 		PROFILE_TAB_QUERY_PARAM,
 		isVisibleProfileTab,
@@ -365,19 +367,24 @@
 		});
 	});
 
-	function viewHouseholdMember(id: string) {
-		if (id === evacueeId) return;
+	// Mobile section menu extras (design MobileMenu): allergy badge + household size.
+	const menuMeta = $derived(
+		profileMenuMeta(
+			{ allergyCount: medical?.allergies.length ?? 0, memberCount: householdMembers.length },
+			langState.current
+		)
+	);
+
+	/** Profile URL of a household member, on the same route family as the profile being viewed. */
+	function memberProfileHref(id: string): string {
 		const pathname = page.url.pathname;
 		if (pathname.includes('/onsite/')) {
 			const existingFrom = page.url.searchParams.get('from');
 			const parentPath = pathname.replace(/\/evacuee-profile-view\/[^/]+$/, '');
 			const from = existingFrom || parentPath || '/onsite/people';
-			goto(
-				resolve(
-					`/onsite/people/evacuee-profile-view/${id}?from=${encodeURIComponent(from)}` as `/onsite/people/evacuee-profile-view/${string}`
-				)
+			return resolve(
+				`/onsite/people/evacuee-profile-view/${id}?from=${encodeURIComponent(from)}` as `/onsite/people/evacuee-profile-view/${string}`
 			);
-			return;
 		}
 		if (pathname.includes('/system-management/pre-registrations/evacuee/')) {
 			const shelterCode =
@@ -385,14 +392,11 @@
 				pathname.match(/\/system-management\/pre-registrations\/evacuee\/([^/]+)\//)?.[1] ??
 				shelterStore.selectedShelterCode ??
 				getShelterCode();
-			goto(
-				resolve(
-					`/system-management/pre-registrations/evacuee/${shelterCode}/${id}` as `/system-management/pre-registrations/evacuee/${string}/${string}`
-				)
+			return resolve(
+				`/system-management/pre-registrations/evacuee/${shelterCode}/${id}` as `/system-management/pre-registrations/evacuee/${string}/${string}`
 			);
-			return;
 		}
-		goto(resolve(`/back-office/evacuee-management/edit/evacuee/${id}`));
+		return resolve(`/back-office/evacuee-management/edit/evacuee/${id}`);
 	}
 
 	// Append-only movement stream for this evacuee, newest first (schema.md §1.1).
@@ -667,17 +671,6 @@
 		if (!evacuee) return;
 		try {
 			await authStore.ensureInitialized();
-			let photo = data.removePhoto ? null : evacuee.photo;
-			if (data.photoFile) {
-				const actor = getAuthorContext();
-				const image = await saveImageMutation.mutateAsync({
-					file: data.photoFile,
-					ctx: actor,
-					caption: `${data.firstName} ${data.lastName}`
-				});
-				photo = image._id;
-			}
-
 			await patchEvacueeMutation.mutateAsync({
 				id: evacuee._id,
 				patch: {
@@ -691,8 +684,7 @@
 					person_id: { cardType: data.cardType, number: data.cardNumber || undefined },
 					country: data.country,
 					religion: data.religion,
-					religion_other: data.religion === 'other' ? data.religionOther || null : null,
-					photo
+					religion_other: data.religion === 'other' ? data.religionOther || null : null
 				}
 			});
 			toast.success(t.personalSaved);
@@ -963,6 +955,7 @@
 						tabs={profileTabs}
 						active={activeTab}
 						{mobileMenuOpen}
+						{menuMeta}
 						onSelect={selectTab}
 					/>
 					<EvacueeProfileTabPanel
@@ -1091,15 +1084,29 @@
 								onOpenEdit={() => (showHealthModal = true)}
 							/>
 						{:else if activeTab === 'family'}
-							<EvacueeProfileHouseholdCard
-								{evacuee}
-								{household}
-								members={householdMembers}
-								readonly={profileReadonly}
-								onOpenHouseholdModal={() => (showHouseholdModal = true)}
-								onOpenAddressModal={() => (showAddressModal = true)}
-								onViewMember={viewHouseholdMember}
-							/>
+							<!-- Household info (left) beside its member list (right); one column below lg -->
+							<div
+								class="grid min-w-0 grid-cols-1 items-start gap-5 {household
+									? 'lg:grid-cols-2'
+									: ''}"
+							>
+								<EvacueeProfileHouseholdCard
+									{evacuee}
+									{household}
+									readonly={profileReadonly}
+									onOpenHouseholdModal={() => (showHouseholdModal = true)}
+									onOpenAddressModal={() => (showAddressModal = true)}
+								/>
+								<EvacueeProfileHouseholdMembers
+									{evacuee}
+									{household}
+									members={householdMembers}
+									zones={shelterZones}
+									readonly={profileReadonly}
+									memberHref={memberProfileHref}
+									onOpenEdit={() => (showHouseholdModal = true)}
+								/>
+							</div>
 							<EvacueeProfileEmergencyCard
 								{evacuee}
 								readonly={profileReadonly}
@@ -1238,6 +1245,7 @@
 				show={showHouseholdModal}
 				{evacuee}
 				households={householdsQuery.data ?? []}
+				memberCount={householdMembers.length}
 				onClose={() => (showHouseholdModal = false)}
 				onSave={saveHousehold}
 			/>

@@ -261,7 +261,7 @@ describe('EvacueeProfileView folder tabs', () => {
 		expect(selectedTab()).toBe('General');
 		expect(panelText()).toContain('Personal information');
 		expect(panelText()).toContain('Registered');
-		expect(panelText()).not.toContain('Care track');
+		expect(panelText()).not.toContain('Blood group');
 	});
 
 	it('switches panel and mirrors the tab into the URL without navigating', async () => {
@@ -270,7 +270,7 @@ describe('EvacueeProfileView folder tabs', () => {
 		await clickTab('Health');
 
 		expect(selectedTab()).toBe('Health');
-		expect(panelText()).toContain('Care track');
+		expect(panelText()).toContain('Blood group');
 		expect(replaceState).toHaveBeenCalledWith('/?tab=health', undefined);
 	});
 

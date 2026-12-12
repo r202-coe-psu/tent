@@ -145,7 +145,8 @@ describe('EvacueeZoneModal', () => {
 
 	it('shows English title and buttons and no Thai when the staff language is EN', () => {
 		const body = renderIn('en', EvacueeZoneModal, props);
-		expect(body).toContain('Change stay zone');
+		expect(body).toContain('Change zone');
+		expect(body).toContain('Move within the current shelter');
 		expect(body).toContain('Cancel');
 		expect(body).toContain('Confirm zone change');
 		expect(body).not.toMatch(THAI);
@@ -153,7 +154,8 @@ describe('EvacueeZoneModal', () => {
 
 	it('keeps the Thai text when the staff language is TH', () => {
 		const body = renderIn('th', EvacueeZoneModal, props);
-		expect(body).toContain('ย้ายโซนที่พัก (Change stay zone)');
+		expect(body).toContain('ย้ายโซน');
+		expect(body).toContain('ย้ายภายในศูนย์ปัจจุบัน');
 		expect(body).toContain('ยกเลิก');
 		expect(body).toContain('ยืนยันย้ายโซน');
 	});
@@ -167,7 +169,8 @@ describe('EvacueeEmergencyModal', () => {
 		expect(body).toContain('Edit emergency contact');
 		expect(body).toContain('aria-label="Close"');
 		expect(body).toContain('Cancel');
-		expect(body).toContain('Save contact');
+		expect(body).toContain('>Save<');
+		expect(body).toContain('People who can be reached in an emergency');
 		expect(body).not.toMatch(THAI);
 	});
 
@@ -176,7 +179,8 @@ describe('EvacueeEmergencyModal', () => {
 		expect(body).toContain('แก้ไขผู้ติดต่อฉุกเฉิน');
 		expect(body).toContain('aria-label="ปิด"');
 		expect(body).toContain('ยกเลิก');
-		expect(body).toContain('บันทึกผู้ติดต่อ');
+		expect(body).toContain('>บันทึก<');
+		expect(body).toContain('คนที่ติดต่อได้เมื่อมีเหตุจำเป็น');
 	});
 });
 
@@ -185,7 +189,8 @@ describe('EvacueeAssetsModal', () => {
 
 	it('shows English title and buttons when the staff language is EN', () => {
 		const body = renderIn('en', EvacueeAssetsModal, props);
-		expect(body).toContain('Edit assets and pets');
+		expect(body).toContain('Edit belongings');
+		expect(body).toContain('Pets, belongings and vehicles');
 		expect(body).toContain('Cancel');
 		expect(body).toContain('>Save<');
 		// The embedded PetAssetVehicleFields still holds Thai (its own slice); check the modal's own
@@ -197,9 +202,10 @@ describe('EvacueeAssetsModal', () => {
 
 	it('keeps the Thai text when the staff language is TH', () => {
 		const body = renderIn('th', EvacueeAssetsModal, props);
-		expect(body).toContain('แก้ไขทรัพย์สินและสัตว์เลี้ยง (Assets &amp; Pets)');
+		expect(body).toContain('แก้ไขสิ่งที่นำมาด้วย');
+		expect(body).toContain('สัตว์เลี้ยง สัมภาระ และยานพาหนะ');
 		expect(body).toContain('ยกเลิก');
-		expect(body).toContain('บันทึกข้อมูล');
+		expect(body).toContain('>บันทึก<');
 	});
 });
 
@@ -225,7 +231,7 @@ describe('EvacueeAddressModal', () => {
 		expect(body).toContain('placeholder="ระบุเขตเทศบาล..."');
 		expect(body).toContain('ชุมชน');
 		expect(body).toContain('ยกเลิก');
-		expect(body).toContain('บันทึกข้อมูล');
+		expect(body).toContain('>บันทึก<');
 	});
 });
 
@@ -236,9 +242,7 @@ describe('EvacueePersonalModal', () => {
 		const body = renderIn('en', EvacueePersonalModal, props);
 		expect(body).toContain('Edit personal information');
 		expect(body).toContain('Anna Schmidt');
-		expect(body).toContain('Photo');
-		expect(body).toContain('Choose photo');
-		expect(body).toContain('Save personal information');
+		expect(body).toContain('>Save<');
 		expect(body).not.toMatch(THAI);
 	});
 
@@ -246,9 +250,8 @@ describe('EvacueePersonalModal', () => {
 		const body = renderIn('th', EvacueePersonalModal, props);
 		expect(body).toContain('แก้ไขข้อมูลส่วนบุคคล');
 		expect(body).toContain('Anna Schmidt');
-		expect(body).toContain('รูปถ่าย');
-		expect(body).toContain('เลือกรูป');
-		expect(body).toContain('บันทึกข้อมูลส่วนบุคคล');
+		expect(body).toContain('>บันทึก<');
+		expect(body).not.toContain('เลือกรูป');
 	});
 });
 
@@ -276,11 +279,12 @@ describe('EvacueeHealthModal', () => {
 
 	it('keeps the Thai text when the staff language is TH', () => {
 		const body = renderIn('th', EvacueeHealthModal, props);
-		expect(body).toContain('แก้ไขข้อมูลสุขภาพ (จุดคัดกรองสุขภาพ)');
+		expect(body).toContain('แก้ไขข้อมูลสุขภาพ');
+		expect(body).toContain('โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ');
 		expect(body).toContain('1. ประวัติสุขภาพและแนวทางดูแล (Health History &amp; Care Track)');
 		expect(body).toContain('2. กลุ่มเปราะบาง (Vulnerable Groups)');
 		expect(body).toContain('3. ความต้องการพิเศษ (Special needs)');
 		expect(body).toContain('ยกเลิก');
-		expect(body).toContain('บันทึกข้อมูล');
+		expect(body).toContain('>บันทึก<');
 	});
 });
