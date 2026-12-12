@@ -55,7 +55,7 @@ describe('EvacueeProfileTabNav', () => {
 		await renderNav({ tabs: ['family'], active: 'family' });
 
 		const tab = tabButtons()[0]!;
-		expect(tab.querySelector('.tl-full')?.textContent).toBe('ครัวเรือนและผู้ติดต่อ');
+		expect(tab.querySelector('.tl-full')?.textContent).toBe('ข้อมูลครัวเรือน');
 		expect(tab.querySelector('.tl-short')?.textContent).toBe('ครัวเรือน');
 	});
 
