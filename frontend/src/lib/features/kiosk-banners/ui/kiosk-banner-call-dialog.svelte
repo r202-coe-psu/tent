@@ -88,6 +88,19 @@
 		(devicesQuery.data ?? []).filter((device) => group?.device_ids.includes(device.device_id))
 	);
 
+	// Design variant (`skipPeopleStep`, opened from one person's page): see MobileAnnounce.dc.html.
+	const optionClass = (on: boolean) =>
+		skipPeopleStep
+			? `flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-slate-900 ${on ? 'border-[#0A2647] bg-slate-50' : 'border-slate-200 bg-white'}`
+			: 'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900';
+	const radioClass = $derived(
+		skipPeopleStep
+			? 'size-[18px] border-2 border-[#94A3B8] bg-white shadow-none data-[state=checked]:border-[#0A2647] data-[state=checked]:bg-white data-[state=checked]:text-[#0A2647]'
+			: ''
+	);
+	const buttonClass = $derived(skipPeopleStep ? 'h-11 rounded-[10px] px-4 font-semibold' : '');
+	const callee = $derived(picked[0]?.name ?? '');
+
 	function toggle(id: string, on: boolean) {
 		pickedIds = on ? [...pickedIds, id] : pickedIds.filter((x) => x !== id);
 	}
@@ -112,15 +125,38 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl sm:max-w-lg">
-		<Dialog.Header>
-			<Dialog.Title class="text-xl font-bold text-slate-900">สร้างประกาศผ่านแบนเนอร์</Dialog.Title>
+	<Dialog.Content
+		class={skipPeopleStep
+			? 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-[15px] shadow-[0_16px_40px_rgba(15,23,42,0.24)] ring-0 sm:max-w-[520px] [&>[data-slot=dialog-close]]:hidden'
+			: 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl sm:max-w-lg'}
+	>
+		<Dialog.Header class={skipPeopleStep ? 'gap-1' : ''}>
+			<Dialog.Title
+				class="text-xl font-bold text-slate-900 {skipPeopleStep ? 'leading-normal' : ''}"
+				>สร้างประกาศผ่านแบนเนอร์</Dialog.Title
+			>
 			<Dialog.Description class="text-sm text-slate-600">
 				{step === 'people'
 					? 'ขั้นที่ 1 จาก 2 · เลือกรายชื่อที่จะประกาศ'
 					: `${skipPeopleStep ? '' : 'ขั้นที่ 2 จาก 2 · '}ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ`}
 			</Dialog.Description>
 		</Dialog.Header>
+
+		{#if skipPeopleStep}
+			<div
+				class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+			>
+				<span
+					class="flex size-8 shrink-0 items-center justify-center rounded-xl border border-[#BFD4F2] bg-[#E4F0FF] text-sm font-bold text-[#124481]"
+					aria-hidden="true">{[...callee][0] ?? ''}</span
+				>
+				<span class="flex min-w-0 flex-col">
+					<!-- eslint-disable-next-line no-restricted-syntax -- 13px is the design size, between text-xs and text-sm -->
+					<span class="text-[13px] text-slate-500">ประกาศเรียก</span>
+					<span class="font-semibold break-words text-slate-900">{callee}</span>
+				</span>
+			</div>
+		{/if}
 
 		{#if step === 'people'}
 			<section class="flex flex-col gap-2" aria-labelledby="call-banner-people-label">
@@ -199,7 +235,7 @@
 					aria-invalid={pointMissing}
 					aria-describedby="call-banner-point-hint"
 					placeholder="เช่น จุดแจกอาหาร, โต๊ะลงทะเบียน"
-					class="h-11"
+					class="h-11 {skipPeopleStep ? 'rounded-[10px] border-slate-300 shadow-none' : ''}"
 				/>
 				<p
 					id="call-banner-point-hint"
@@ -230,10 +266,8 @@
 						class="gap-2"
 					>
 						{#each groups as g (g._id)}
-							<label
-								class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900"
-							>
-								<RadioGroup.Item value={g._id} />
+							<label class={optionClass(groupId === g._id)}>
+								<RadioGroup.Item value={g._id} class={radioClass} />
 								<span class="font-medium break-words">{g.name}</span>
 							</label>
 						{/each}
@@ -268,10 +302,8 @@
 				>
 					{#each KIOSK_SCREEN_TYPES as type (type)}
 						{@const meta = KIOSK_SCREENS[type]}
-						<label
-							class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900"
-						>
-							<RadioGroup.Item value={type} />
+						<label class={optionClass(screen === type)}>
+							<RadioGroup.Item value={type} class={radioClass} />
 							<span class="font-medium">{meta.label} {meta.size}</span>
 						</label>
 					{/each}
@@ -279,18 +311,30 @@
 			</section>
 		{/if}
 
-		<Dialog.Footer>
+		<Dialog.Footer
+			class={skipPeopleStep
+				? 'mx-0 mb-0 flex-row flex-wrap justify-end border-0 bg-transparent p-0'
+				: ''}
+		>
 			{#if step === 'people'}
 				<Button variant="outline" onclick={() => (open = false)}>ยกเลิก</Button>
 				<Button disabled={!check.ok} onclick={() => (step = 'target')}>ถัดไป</Button>
 			{:else}
 				{#if skipPeopleStep}
-					<Button variant="outline" onclick={() => (open = false)}>ยกเลิก</Button>
+					<Button
+						variant="outline"
+						class="{buttonClass} border-slate-300 bg-white text-slate-900"
+						onclick={() => (open = false)}>ยกเลิก</Button
+					>
 				{:else}
 					<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
 				{/if}
-				<Button disabled={!group || !check.ok || pointMissing} onclick={confirm}
-					>ไปสร้างแบนเนอร์</Button
+				<Button
+					class="{buttonClass} {skipPeopleStep
+						? 'border-[#0A2647] bg-[#0A2647] text-white hover:bg-[#0A2647]/90'
+						: ''}"
+					disabled={!group || !check.ok || pointMissing}
+					onclick={confirm}>ไปสร้างแบนเนอร์</Button
 				>
 			{/if}
 		</Dialog.Footer>

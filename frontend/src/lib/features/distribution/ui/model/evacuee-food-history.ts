@@ -80,7 +80,7 @@ export function formatFoodTime(iso: string): string {
 	return TIME.format(new Date(iso));
 }
 
-/** Meal as people say it: `มื้อเช้า`; a snack is not a meal, so it keeps its own name. */
+/** Meal as the design words it: `มื้อเช้า`; a snack is not a meal, so it reads `ของว่าง`. */
 export function foodMealName(meal: MealPeriod): string {
-	return meal === 'snack' ? getMealPeriodLabel(meal) : `มื้อ${getMealPeriodLabel(meal)}`;
+	return meal === 'snack' ? 'ของว่าง' : `มื้อ${getMealPeriodLabel(meal)}`;
 }

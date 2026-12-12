@@ -103,23 +103,28 @@
 
 <div class="flex flex-col gap-5">
 	{#if showBanner}
+		<!-- Pixel values follow Tabs5.dc.html (desktop) and MobileAnnounce.dc.html (<=640px). -->
 		<section
 			role="alert"
-			class="flex flex-wrap items-start gap-3.5 rounded-2xl border border-red-300 bg-red-50 p-4"
+			class="flex items-start gap-3.5 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-[18px] py-4 max-[640px]:flex-wrap max-[640px]:gap-x-3 max-[640px]:gap-y-0 max-[640px]:rounded-xl max-[640px]:p-3.5"
 		>
 			<span
-				class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-600 text-white"
+				class="flex size-10 flex-none items-center justify-center rounded-xl bg-[#DC2626] text-white max-[640px]:size-9 max-[640px]:rounded-[10px]"
 			>
 				<TriangleAlert class="size-5" aria-hidden="true" />
 			</span>
-			<div class="flex min-w-0 flex-1 flex-col gap-1">
-				<h3 class="text-lg font-bold text-red-800">ขาดเกิน 2 มื้อในวันนี้</h3>
-				<p class="text-red-900">
+			<div
+				class="flex min-w-0 flex-1 flex-col gap-1 max-[640px]:flex-none max-[640px]:basis-[calc(100%-3rem)]"
+			>
+				<h3 class="m-0 text-[17px] font-bold text-[#991B1B] max-[640px]:text-base">
+					ขาดเกิน 2 มื้อในวันนี้
+				</h3>
+				<p class="m-0 text-[15px] text-[#7F1D1D] max-[640px]:text-sm">
 					{formatFoodDay(now.toISOString())} ยังไม่มีบันทึกรับอาหาร {missed.missed.length} มื้อ — {missed.missed
 						.map(foodMealName)
 						.join(' · ')}
 				</p>
-				<p class="text-sm text-red-700">
+				<p class="m-0 text-[13px] text-[#B91C1C]">
 					{#if missed.lastReceived}
 						รับครั้งล่าสุด {formatFoodDay(missed.lastReceived.at)} · {formatFoodTime(
 							missed.lastReceived.at
@@ -128,14 +133,16 @@
 						ยังไม่มีบันทึกรับอาหารของคนนี้ในศูนย์นี้
 					{/if}
 					{#if canCall}
-						· สร้างประกาศบนจอ kiosk เพื่อเรียกมาติดต่อที่จุดแจกอาหาร
+						<span class="max-[640px]:hidden">
+							· สร้างประกาศบนจอ kiosk เพื่อเรียกมาติดต่อที่จุดแจกอาหาร</span
+						>
 					{/if}
 				</p>
 			</div>
 			{#if canCall}
 				<Button
 					variant="outline"
-					class="h-11 shrink-0 border-red-600 bg-white text-red-700 hover:bg-red-50"
+					class="h-11 flex-none gap-1.5 rounded-[10px] border-[#DC2626] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] max-[640px]:mt-2.5 max-[640px]:ml-12 max-[640px]:h-10 max-[640px]:px-3"
 					aria-haspopup="dialog"
 					onclick={openCall}
 				>
@@ -165,18 +172,20 @@
 		/>
 	{/if}
 
-	<section class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-		<div class="flex flex-wrap items-center justify-between gap-2">
-			<h3 class="flex items-center gap-2 text-lg font-bold text-slate-900">
+	<section
+		class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)] max-[640px]:gap-3 max-[640px]:p-4"
+	>
+		<div class="flex items-center justify-between gap-3">
+			<div class="flex min-w-0 items-center gap-2.5">
 				<span
-					class="flex size-9 items-center justify-center rounded-lg bg-amber-100 text-amber-700"
+					class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[#FEF3C7] text-[#B45309]"
 				>
 					<Utensils class="size-[18px]" aria-hidden="true" />
 				</span>
-				ประวัติการรับอาหาร
-			</h3>
+				<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">ประวัติการรับอาหาร</h3>
+			</div>
 			{#if logsQuery.data}
-				<span class="text-sm text-slate-600 tabular-nums">
+				<span class="text-[13px] text-[#64748B] tabular-nums">
 					ทั้งหมด {rows.length} รายการ · ศูนย์ปัจจุบันเท่านั้น
 				</span>
 			{/if}
@@ -184,7 +193,7 @@
 
 		{#if skippedCount > 0}
 			<p
-				class="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
 				role="status"
 			>
 				มีบันทึก {skippedCount} รายการที่อ่านไม่ได้ จำนวนมื้ออาจต่ำกว่าความจริง
@@ -199,115 +208,153 @@
 			</div>
 		{:else if logsQuery.isError}
 			<p
-				class="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-red-800"
+				class="m-0 rounded-[10px] border border-red-200 bg-red-50 px-4 py-6 text-center text-red-800"
 				role="status"
 			>
 				โหลดประวัติการรับอาหารไม่สำเร็จ
 			</p>
 		{:else if rows.length === 0}
 			<p
-				class="rounded-xl border border-dashed border-slate-300 px-4 py-8 text-center text-slate-700"
+				class="m-0 rounded-[10px] border border-dashed border-[#CBD5E1] px-4 py-8 text-center text-[#475569]"
 			>
 				ยังไม่มีบันทึกการรับอาหารในศูนย์นี้
 			</p>
 		{:else}
-			{#snippet statusChip(voided: boolean)}
-				{#if voided}
-					<span
-						class="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700"
-					>
-						<X class="size-3" aria-hidden="true" />
-						ยกเลิก
-					</span>
-				{:else}
-					<span
-						class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
-					>
-						<Check class="size-3" aria-hidden="true" />
-						รับแล้ว
-					</span>
-				{/if}
-			{/snippet}
 			{#snippet receiver(collectedById: string | undefined)}
 				{#if collectedById}
-					<span class="inline-flex flex-wrap items-center gap-2">
+					<span class="inline-flex items-center gap-2 whitespace-nowrap">
 						<span
-							class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-800"
+							class="inline-flex items-center rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#0369A1]"
 							>รับแทน</span
 						>
-						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the host resolves the href -->
-						<a href={profileHref(collectedById)} class="font-medium text-blue-800 underline">
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- the host resolves the href -->
+						<a
+							href={profileHref(collectedById)}
+							class="text-[15px] font-semibold text-[#124481] no-underline hover:text-[#0B2647] hover:underline max-[640px]:text-sm"
+						>
 							{names.get(collectedById) ?? collectedById}
 						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
 					</span>
 				{:else}
-					<span class="text-slate-600">รับเอง</span>
+					<span class="text-[#64748B]">รับเอง</span>
 				{/if}
 			{/snippet}
-
-			<div class="hidden overflow-x-auto rounded-xl border border-slate-200 md:block">
-				<div role="table" aria-label="ประวัติการรับอาหาร" class="min-w-[760px] text-base">
+			<div
+				class="overflow-x-auto rounded-[10px] border border-[#E2E8F0] max-[640px]:overflow-visible max-[640px]:border-0"
+			>
+				<div
+					role="table"
+					aria-label="ประวัติการรับอาหาร"
+					class="min-w-[1000px] text-[15px] max-[640px]:min-w-0"
+				>
 					<div
 						role="row"
-						class="grid grid-cols-[150px_110px_minmax(180px,1fr)_70px_110px_240px] border-b border-slate-200 bg-slate-50 text-sm font-semibold text-slate-700"
+						class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:hidden"
 					>
-						<div role="columnheader" class="px-3.5 py-2.5">วันที่ · เวลา</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-center">มื้อ</div>
-						<div role="columnheader" class="px-3.5 py-2.5">รายการ</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-center">จำนวน</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-center">สถานะ</div>
-						<div role="columnheader" class="px-3.5 py-2.5">ผู้รับ</div>
+						<div aria-hidden="true"></div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							วันที่ · เวลา
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							มื้อ
+						</div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							รายการ
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							จำนวน
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							สถานะ
+						</div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							ผู้รับ
+						</div>
 					</div>
-					{#each visibleRows as row (row.id)}
+					{#each visibleRows as row, i (row.id)}
 						<div
 							role="row"
-							class="grid grid-cols-[150px_110px_minmax(180px,1fr)_70px_110px_240px] items-center border-b border-slate-100 last:border-b-0 {row.voided
-								? 'text-slate-500'
-								: 'text-slate-800'}"
+							class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] items-center max-[640px]:flex max-[640px]:flex-wrap max-[640px]:gap-x-2.5 max-[640px]:gap-y-1.5 max-[640px]:border-b max-[640px]:border-[#E2E8F0] max-[640px]:py-3"
 						>
-							<div role="cell" class="px-3.5 py-3 whitespace-nowrap tabular-nums">
+							<div class="relative min-h-12 self-stretch max-[640px]:hidden" aria-hidden="true">
+								{#if visibleRows.length > 1}
+									<span
+										class="absolute left-[21px] w-0.5 bg-[#BFD4F2] {i === 0
+											? 'top-1/2 bottom-0'
+											: i === visibleRows.length - 1 && rows.length === visibleRows.length
+												? 'top-0 bottom-1/2'
+												: 'top-0 bottom-0'}"
+									></span>
+								{/if}
+								<span class="absolute top-1/2 left-4 -mt-1.5 size-3 rounded-full bg-[#124481]"
+								></span>
+							</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 whitespace-nowrap text-[#334155] tabular-nums max-[640px]:p-0 max-[640px]:text-sm"
+							>
 								{formatFoodDay(row.at)} · {formatFoodTime(row.at)}
 							</div>
-							<div role="cell" class="px-3.5 py-3 text-center">
+							<div
+								role="cell"
+								class="overflow-hidden px-3.5 py-3 text-center text-ellipsis whitespace-nowrap text-[#334155] max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm"
+							>
 								{row.meal ? foodMealName(row.meal) : '—'}
 							</div>
-							<div role="cell" class="px-3.5 py-3 font-medium break-words">{row.itemName}</div>
-							<div role="cell" class="px-3.5 py-3 text-center tabular-nums">{row.qty}</div>
-							<div role="cell" class="px-3.5 py-3 text-center">
-								{@render statusChip(row.voided)}
+							<div
+								role="cell"
+								class="overflow-hidden px-3.5 py-3 font-medium text-ellipsis whitespace-nowrap text-[#0F172A] max-[640px]:order-first max-[640px]:basis-full max-[640px]:p-0 max-[640px]:text-base"
+							>
+								{row.itemName}
 							</div>
-							<div role="cell" class="px-3.5 py-3">{@render receiver(row.collectedById)}</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 text-center text-[#334155] tabular-nums max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm max-[640px]:before:font-medium max-[640px]:before:text-[#64748B] max-[640px]:before:content-['จำนวน_']"
+							>
+								{row.qty}
+							</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 text-center max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm"
+							>
+								{#if row.voided}
+									<span
+										class="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#475569]"
+									>
+										<X class="size-3" stroke-width={2.4} aria-hidden="true" />
+										ยกเลิก
+									</span>
+								{:else}
+									<span
+										class="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#064E3B]"
+									>
+										<Check class="size-3" stroke-width={2.4} aria-hidden="true" />
+										รับแล้ว
+									</span>
+								{/if}
+							</div>
+							<div role="cell" class="px-3.5 py-3 max-[640px]:p-0 max-[640px]:text-sm">
+								{@render receiver(row.collectedById)}
+							</div>
 						</div>
 					{/each}
 				</div>
 			</div>
 
-			<ul class="flex flex-col gap-2 md:hidden" aria-label="ประวัติการรับอาหาร">
-				{#each visibleRows as row (row.id)}
-					<li
-						class="flex flex-col gap-1.5 rounded-xl border border-slate-200 p-3 {row.voided
-							? 'text-slate-500'
-							: 'text-slate-800'}"
-					>
-						<div class="flex items-center justify-between gap-2">
-							<span class="font-semibold tabular-nums">
-								{formatFoodDay(row.at)} · {formatFoodTime(row.at)}
-							</span>
-							{@render statusChip(row.voided)}
-						</div>
-						<p class="break-words">
-							{row.meal ? foodMealName(row.meal) : '—'} · {row.itemName} ×
-							<span class="tabular-nums">{row.qty}</span>
-						</p>
-						<p class="text-sm">{@render receiver(row.collectedById)}</p>
-					</li>
-				{/each}
-			</ul>
-
 			{#if rows.length > visibleRows.length}
 				<Button
 					variant="outline"
-					class="h-11 self-center"
+					class="h-11 gap-2 self-center rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A]"
 					onclick={() => (visibleCount += PAGE_SIZE)}
 				>
 					แสดงเพิ่ม ({rows.length - visibleRows.length} รายการ)

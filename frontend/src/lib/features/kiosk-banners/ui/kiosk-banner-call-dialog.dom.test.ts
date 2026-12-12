@@ -170,6 +170,39 @@ describe('KioskBannerCallDialog — skipPeopleStep', () => {
 	});
 });
 
+describe('KioskBannerCallDialog — design variant', () => {
+	it('names the person being called in an avatar row and drops the built-in close button', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).toContain('ประกาศเรียก');
+		expect(body()).toContain('สมชาย ใ****');
+		expect(button('ยกเลิก')).toBeDefined();
+		expect(button('ไปสร้างแบนเนอร์')).toBeDefined();
+		const dialog = document.body.querySelector('[data-slot="dialog-content"]')!;
+		expect(dialog.className).toContain('[&>[data-slot=dialog-close]]:hidden');
+		// The selector above only hides something if the close button is a direct child carrying it.
+		expect(dialog.querySelector(':scope > [data-slot="dialog-close"]')).not.toBeNull();
+	});
+
+	it('marks the picked group and screen type with the dark border of the design', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+		click(radio('โถงทางเข้า'));
+
+		expect(radio('โถงทางเข้า').closest('label')!.className).toContain('border-[#0A2647]');
+		expect(radio('ห้องพยาบาล').closest('label')!.className).toContain('border-slate-200');
+	});
+
+	it('leaves the two-step dialog of the food overview page as it was', () => {
+		render();
+		tickAll();
+		toTarget();
+
+		expect(body()).not.toContain('ประกาศเรียก');
+		expect(radio('โถงทางเข้า').closest('label')!.className).not.toContain('#0A2647');
+		expect(button('ย้อนกลับ')).toBeDefined();
+	});
+});
+
 describe('KioskBannerCallDialog — search', () => {
 	function search(text: string) {
 		const input = document.body.querySelector<HTMLInputElement>('input[type="search"]')!;

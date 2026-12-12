@@ -115,6 +115,6 @@ describe('foodMealName', () => {
 		expect(foodMealName('breakfast')).toBe('มื้อเช้า');
 		expect(foodMealName('lunch')).toBe('มื้อกลางวัน');
 		expect(foodMealName('dinner')).toBe('มื้อเย็น');
-		expect(foodMealName('snack')).toBe('อาหารว่าง');
+		expect(foodMealName('snack')).toBe('ของว่าง');
 	});
 });
