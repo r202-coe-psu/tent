@@ -77,6 +77,7 @@ describe('bulk return pool v3 — reopen vs concurrent loan apply (CR-193 §35)'
 			get: (id) => real.get(id),
 			getMany: (ids) => real.getMany(ids),
 			listByDistributedRange: (from, to) => real.listByDistributedRange(from, to),
+			listByRecipient: (id) => real.listByRecipient(id),
 			list: (f) => real.list(f),
 			listWithSkipped: (f) => real.listWithSkipped(f),
 			mutateLogCAS: async (id, m, o) => {

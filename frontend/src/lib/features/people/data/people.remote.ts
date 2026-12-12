@@ -1,7 +1,7 @@
 import { bulkDocsDetailed } from '$lib/db/couch-db';
 import { paginateItems } from '$lib/db/paginate';
 import { createRemoteRepository, type Repository, type PaginatedResult } from '$lib/db/repository';
-import { makeDocId, now, touch, type AuthorContext } from '$lib/db/model';
+import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
@@ -144,6 +144,24 @@ const SEARCH_MAX_PAGE_SIZE = 50;
  * Remote CouchDB repository for the people feature. Writes go to the active
  * central endpoint via cookie-authenticated HTTP PUT.
  */
+/**
+ * Every way a normalised Thai number (`0XXXXXXXXX`) may have been stored: as is, dashed or spaced
+ * (`0XX-XXX-XXXX`), and with the country code (`+66…` / `66…`). Other inputs come back unchanged.
+ */
+function storedPhoneSpellings(normalized: string): string[] {
+	if (!/^0\d{9}$/.test(normalized)) return [normalized];
+	const national = normalized.slice(1);
+	const [a, b, c] = [normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)];
+	return [
+		normalized,
+		`${a}-${b}-${c}`,
+		`${a} ${b} ${c}`,
+		`${a}-${normalized.slice(3)}`,
+		`+66${national}`,
+		`66${national}`
+	];
+}
+
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
 
@@ -309,6 +327,21 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	async listHouseholdMembers(householdId: string): Promise<Evacuee[]> {
 		const docs = await this.repo.find<Evacuee>({
 			selector: { type: 'evacuee', household_id: householdId },
+			limit: 10_000
+		});
+		return docs.filter(isEvacuee);
+	}
+
+	async listByEmergencyContactPhone(phone: string): Promise<Evacuee[]> {
+		// Form writes normalise (`emergencyContactRequiredSchema`), but numbers saved by older or
+		// non-form writers keep the typed shape — match every spelling a Thai number was stored in.
+		const normalized = normalizeThaiPhone(phone);
+		if (!normalized) return [];
+		const docs = await this.repo.find<Evacuee>({
+			selector: {
+				type: 'evacuee',
+				'emergency_contact.phone': { $in: storedPhoneSpellings(normalized) }
+			},
 			limit: 10_000
 		});
 		return docs.filter(isEvacuee);

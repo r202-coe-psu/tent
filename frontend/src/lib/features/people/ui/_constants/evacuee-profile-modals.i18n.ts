@@ -12,7 +12,7 @@ const th = {
 		revertReasonRequired: 'การเปลี่ยนสถานะด้วยตนเองต้องระบุเหตุผล'
 	},
 	zone: {
-		title: 'ย้ายโซนที่พัก (Change stay zone)',
+		title: 'ย้ายโซน',
 		cancel: 'ยกเลิก',
 		confirm: 'ยืนยันย้ายโซน',
 		saving: 'กำลังบันทึก...'
@@ -21,15 +21,15 @@ const th = {
 		title: 'แก้ไขผู้ติดต่อฉุกเฉิน',
 		close: 'ปิด',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกผู้ติดต่อ',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก...',
 		invalidForm: 'กรุณากรอกข้อมูลผู้ติดต่อให้ถูกต้องและครบถ้วน',
 		incompleteContact: 'กรุณากรอกชื่อ เบอร์โทร 10 หลัก และความสัมพันธ์ให้ครบ'
 	},
 	assets: {
-		title: 'แก้ไขทรัพย์สินและสัตว์เลี้ยง (Assets & Pets)',
+		title: 'แก้ไขสิ่งที่นำมาด้วย',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกข้อมูล',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก...'
 	},
 	address: {
@@ -41,7 +41,7 @@ const th = {
 		communityPlaceholder: 'ระบุชุมชน...',
 		saveFailed: 'บันทึกข้อมูลไม่สำเร็จ',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกข้อมูล',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก...'
 	},
 	personal: {
@@ -53,7 +53,7 @@ const th = {
 		choosePhoto: 'เลือกรูป',
 		removePhoto: 'ลบรูป',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกข้อมูลส่วนบุคคล',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก...',
 		invalidForm: 'กรุณากรอกข้อมูลให้ถูกต้องและครบถ้วน',
 		invalidPhone: 'กรุณากรอกเบอร์โทรศัพท์ 10 หลัก หรือเลือกไม่มีเบอร์โทร',
@@ -61,7 +61,8 @@ const th = {
 		invalidAge: 'อายุต้องอยู่ระหว่าง 0 ถึง 150 ปี'
 	},
 	household: {
-		title: 'แก้ไขสังกัดครอบครัว',
+		title: 'จัดการครัวเรือน',
+		description: (label: string, count: number) => `ครัวเรือน ${label} · สมาชิก ${count} คน`,
 		close: 'ปิด',
 		household: 'ครอบครัว',
 		selectedAffiliation: 'สังกัดที่เลือก',
@@ -73,7 +74,7 @@ const th = {
 		hitHousehold: (label: string) => `ครอบครัว: ${label}`,
 		setAsHead: 'ตั้งเป็นผู้ติดต่อหลัก',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกสังกัดครอบครัว',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก...',
 		qrNotFound: 'ไม่พบข้อมูลผู้พักพิงจาก QR',
 		noHouseholdFor: (name: string) => `${name} ยังไม่ได้สังกัดครอบครัว`,
@@ -82,7 +83,7 @@ const th = {
 		qrReadError: 'เกิดข้อผิดพลาดในการอ่าน QR'
 	},
 	health: {
-		title: 'แก้ไขข้อมูลสุขภาพ (จุดคัดกรองสุขภาพ)',
+		title: 'แก้ไขข้อมูลสุขภาพ',
 		closeAria: 'ปิดหน้าต่างแก้ไขข้อมูลสุขภาพ',
 		close: 'ปิด',
 		historyTitle: '1. ประวัติสุขภาพและแนวทางดูแล (Health History & Care Track)',
@@ -94,7 +95,7 @@ const th = {
 		ewarTitle: '4. อาการเฝ้าระวังทางระบาดวิทยา (EWAR Surveillance Symptoms)',
 		ewarDesc: 'กลุ่มอาการเฝ้าระวังโรคระบาด — หากไม่มีอาการไม่ต้องติ๊กเลือก',
 		cancel: 'ยกเลิก',
-		save: 'บันทึกข้อมูล',
+		save: 'บันทึก',
 		saving: 'กำลังบันทึก',
 		invalidForm: 'กรุณากรอกข้อมูลให้ถูกต้องและครบถ้วน'
 	}
@@ -115,7 +116,7 @@ const en: typeof th = {
 		revertReasonRequired: 'A reason is required to override the status'
 	},
 	zone: {
-		title: 'Change stay zone',
+		title: 'Change zone',
 		cancel: 'Cancel',
 		confirm: 'Confirm zone change',
 		saving: 'Saving...'
@@ -124,13 +125,13 @@ const en: typeof th = {
 		title: 'Edit emergency contact',
 		close: 'Close',
 		cancel: 'Cancel',
-		save: 'Save contact',
+		save: 'Save',
 		saving: 'Saving...',
 		invalidForm: 'Please enter the contact details correctly and completely',
 		incompleteContact: 'Please enter the name, a 10-digit phone number and the relationship'
 	},
 	assets: {
-		title: 'Edit assets and pets',
+		title: 'Edit belongings',
 		cancel: 'Cancel',
 		save: 'Save',
 		saving: 'Saving...'
@@ -156,7 +157,7 @@ const en: typeof th = {
 		choosePhoto: 'Choose photo',
 		removePhoto: 'Remove photo',
 		cancel: 'Cancel',
-		save: 'Save personal information',
+		save: 'Save',
 		saving: 'Saving...',
 		invalidForm: 'Please fill in the form correctly and completely',
 		invalidPhone: 'Enter a 10-digit phone number or choose "no phone number"',
@@ -164,7 +165,9 @@ const en: typeof th = {
 		invalidAge: 'Age must be between 0 and 150 years'
 	},
 	household: {
-		title: 'Edit household membership',
+		title: 'Manage household',
+		description: (label: string, count: number) =>
+			`Household ${label} · ${count} ${count === 1 ? 'member' : 'members'}`,
 		close: 'Close',
 		household: 'Household',
 		selectedAffiliation: 'Selected household',
@@ -176,7 +179,7 @@ const en: typeof th = {
 		hitHousehold: (label: string) => `Household: ${label}`,
 		setAsHead: 'Set as head of household',
 		cancel: 'Cancel',
-		save: 'Save household membership',
+		save: 'Save',
 		saving: 'Saving...',
 		qrNotFound: 'No evacuee found for this QR code',
 		noHouseholdFor: (name: string) => `${name} is not in a household yet`,

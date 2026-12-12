@@ -41,6 +41,12 @@ export const referralKeys = {
 	detail: (id: string) => [...referralKeys.details(), id] as const,
 	batches: () => [...referralKeys.all, 'batch', getShelterCode()] as const,
 	batch: (id: string) => [...referralKeys.all, 'batch', getShelterCode(), id] as const,
+	/**
+	 * Flat list of one evacuee's referrals. Deliberately not under `lists()`: those hold infinite
+	 * pages, and `findCachedReferral` / `replaceReferralInPages` expect that shape.
+	 */
+	byEvacuee: (evacueeId: string) =>
+		[...referralKeys.all, 'by-evacuee', getShelterCode(), evacueeId] as const,
 	/** Under `all`, so every referral mutation's `invalidateQueries(all)` refreshes the marks. */
 	activeFor: (evacueeIds: readonly string[]) =>
 		[...referralKeys.all, 'active', getShelterCode(), activeLookupKey(evacueeIds)] as const
@@ -90,6 +96,14 @@ export const useReferralPages = (params: () => ReferralPagesParams) =>
 			getNextPageParam: getNextReferralPageParam
 		};
 	});
+
+/** Every referral of one evacuee in the active shelter, both directions, newest first. */
+export const useEvacueeReferrals = (evacueeId: () => string) =>
+	createQuery(() => ({
+		queryKey: referralKeys.byEvacuee(evacueeId()),
+		queryFn: () => referralRepository().list({ evacuee_id: evacueeId() }),
+		enabled: !!evacueeId()
+	}));
 
 export const useReferral = (id: () => string, enabled: () => boolean = () => true) => {
 	const queryClient = useQueryClient();

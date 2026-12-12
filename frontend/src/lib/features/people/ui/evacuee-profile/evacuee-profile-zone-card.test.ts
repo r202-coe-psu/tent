@@ -50,10 +50,10 @@ describe('EvacueeProfileZoneCard', () => {
 		const body = renderCard('en');
 		expect(body).toContain('Zone and shelter location');
 		expect(body).toContain('Edit living zone');
-		expect(body).toContain('Shelter:');
-		expect(body).toContain('Living zone:');
+		expect(body).toContain('Shelter');
 		expect(body).toContain('Zone A');
-		expect(body).toContain('Bed / spot number:');
+		expect(body).toContain('Staying since');
+		expect(body).toContain('2 Sep 2026 · 17:00');
 		expect(body).not.toMatch(/[฀-๿]/);
 	});
 
@@ -61,9 +61,9 @@ describe('EvacueeProfileZoneCard', () => {
 		const body = renderCard('th');
 		expect(body).toContain('พิกัดโซนและศูนย์พักพิง');
 		expect(body).toContain('แก้ไขโซนพักอาศัย');
-		expect(body).toContain('ศูนย์อพยพ:');
-		expect(body).toContain('โซนพักอาศัย:');
+		expect(body).toContain('ศูนย์พักพิง');
 		expect(body).toContain('โซน A');
-		expect(body).toContain('หมายเลขเตียง/จุดพัก:');
+		expect(body).toContain('เข้าพักเมื่อ');
+		expect(body).toContain('2 ก.ย. 69 · 17:00');
 	});
 });

@@ -1,0 +1,58 @@
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import { getTranslation } from '$lib/utils/i18n';
+	import { langState } from '$lib/states/i18n.svelte';
+	import { EVACUEE_PROFILE_I18N } from '../../_constants/evacuee-profile.i18n';
+	import type { ProfileTabId } from './evacuee-profile-tabs';
+	import { profilePanelId, profilePanelStyle, profileTabId } from './evacuee-profile-tab-style';
+
+	let {
+		tab,
+		mobileMenuOpen,
+		meta = '',
+		onBackToMenu,
+		children
+	}: {
+		tab: ProfileTabId;
+		/** At <=640px the panel is hidden while the section menu is showing. */
+		mobileMenuOpen: boolean;
+		/** Right-aligned hint in the header card (e.g. last edited). */
+		meta?: string;
+		onBackToMenu: () => void;
+		children: Snippet;
+	} = $props();
+
+	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).tabs);
+</script>
+
+<div
+	role="tabpanel"
+	id={profilePanelId(tab)}
+	aria-labelledby={profileTabId(tab)}
+	style={profilePanelStyle(tab)}
+	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {mobileMenuOpen
+		? 'max-[640px]:hidden'
+		: ''}"
+>
+	<button
+		type="button"
+		onclick={onBackToMenu}
+		class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] min-[641px]:hidden"
+	>
+		<ChevronLeft class="size-4" />
+		{t.backToMenu}
+	</button>
+	<header
+		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:px-5"
+	>
+		<div class="min-w-0 flex-[1_1_20rem]">
+			<h2 class="text-[19px] font-bold break-words text-[#0F172A]">{t[tab].title}</h2>
+			<p class="mt-0.5 text-sm break-words text-[#64748B]">{t[tab].desc}</p>
+		</div>
+		{#if meta}
+			<span class="text-[13px] text-[#64748B] tabular-nums">{meta}</span>
+		{/if}
+	</header>
+	{@render children()}
+</div>

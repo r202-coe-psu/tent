@@ -5,12 +5,20 @@
 	import X from '@lucide/svelte/icons/x';
 	import { useSearchEvacuees, type Evacuee } from '$lib/features/people';
 	import EvacueeName from './evacuee-name.svelte';
+	import { DRAWER_INPUT } from './incident.drawer-styles';
 
 	let {
 		value = $bindable<string | null | undefined>(null),
 		id,
-		invalid = false
-	}: { value?: string | null; id: string; invalid?: boolean } = $props();
+		invalid = false,
+		design = false
+	}: {
+		value?: string | null;
+		id: string;
+		invalid?: boolean;
+		/** Evacuee-profile drawer look (plain select-like box instead of the sky chip). */
+		design?: boolean;
+	} = $props();
 
 	let term = $state('');
 	let debounced = $state('');
@@ -39,7 +47,9 @@
 
 {#if value}
 	<div
-		class="flex min-h-11 items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900"
+		class={design
+			? 'flex min-h-12 items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 py-1 text-base text-[#0F172A] sm:min-h-11 sm:text-[15px]'
+			: 'flex min-h-11 items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900'}
 	>
 		<EvacueeName evacueeId={value} />
 		<Button
@@ -64,8 +74,12 @@
 				bind:value={term}
 				oninput={onSearchInput}
 				aria-invalid={invalid}
-				placeholder="ค้นหาชื่อ, เลขบัตร หรือเบอร์โทร (อย่างน้อย 2 ตัวอักษร)"
-				class="h-11 rounded-xl bg-background pl-9 text-sm shadow-xs"
+				placeholder={design
+					? 'ค้นหาผู้เข้าพัก'
+					: 'ค้นหาชื่อ, เลขบัตร หรือเบอร์โทร (อย่างน้อย 2 ตัวอักษร)'}
+				class={design
+					? `${DRAWER_INPUT} pl-9`
+					: 'h-11 rounded-xl bg-background pl-9 text-sm shadow-xs'}
 			/>
 		</div>
 		{#if results.isFetching && debounced.length >= 2}

@@ -1,6 +1,7 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -40,6 +41,7 @@
 		zoneLabel
 	} from '$lib/features/people';
 	import {
+		canAccessIncidents,
 		canAccessManagerPages,
 		hasShelterScope,
 		hasStaffCapability,
@@ -67,11 +69,15 @@
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import LoadingScreen from '$lib/components/loading-screen.svelte';
 
-	import EvacueeProfileIdentityRail from './evacuee-profile-identity-rail.svelte';
-	import EvacueeProfileMobileDock from './evacuee-profile-mobile-dock.svelte';
-	import EvacueeProfileActionsSheet from './evacuee-profile-actions-sheet.svelte';
+	import EvacueeProfileHeader from './evacuee-profile-header.svelte';
+	import EvacueeProfileActionsModal from './evacuee-profile-actions-modal.svelte';
+	import EvacueePhotoModal from './evacuee-photo-modal.svelte';
 	import EvacueeProfileHealthCard from './evacuee-profile-health-card.svelte';
 	import EvacueeProfileHouseholdCard from './evacuee-profile-household-card.svelte';
+	import EvacueeProfileHouseholdMembers from './evacuee-profile-household-members.svelte';
+	import EvacueeProfilePersonalCard from './evacuee-profile-personal-card.svelte';
+	import EvacueeProfileZoneCard from './evacuee-profile-zone-card.svelte';
+	import EvacueeProfileEmergencyCard from './evacuee-profile-emergency-card.svelte';
 	import EvacueeProfileAssetsCard from './evacuee-profile-assets-card.svelte';
 	import EvacueeProfilePrivacyCard from './evacuee-profile-privacy-card.svelte';
 	import EvacueeZoneModal from './evacuee-zone-modal.svelte';
@@ -91,10 +97,50 @@
 	import EvacueeHouseholdModal, {
 		type EvacueeHouseholdEditData
 	} from './evacuee-household-modal.svelte';
+	import EvacueeProfileTabNav from './tabs/evacuee-profile-tab-nav.svelte';
+	import EvacueeProfileTabPanel from './tabs/evacuee-profile-tab-panel.svelte';
+	import { formatProfileDateTime } from './tabs/evacuee-profile-format';
+	import { profileMenuMeta } from './tabs/evacuee-profile-menu-meta';
+	import {
+		PROFILE_TAB_QUERY_PARAM,
+		isVisibleProfileTab,
+		parseProfileTab,
+		serializeProfileTab,
+		visibleProfileTabs,
+		type ProfileTabId
+	} from './tabs/evacuee-profile-tabs';
 
-	let { evacueeId, readonly = false }: { evacueeId: string; readonly?: boolean } = $props();
+	/** What a feature panel injected into a tab receives. */
+	type ProfilePanelSlot = Snippet<[{ evacuee: Evacuee }]>;
+
+	let {
+		evacueeId,
+		readonly = false,
+		generalExtra,
+		familyExtra,
+		foodPanel,
+		incidentsPanel,
+		consentExtra,
+		backLink
+	}: {
+		evacueeId: string;
+		readonly?: boolean;
+		/** Extra content at the end of the "general" tab, above the change history (e.g. referrals). */
+		generalExtra?: ProfilePanelSlot;
+		/** Extra content at the end of the "family" tab (e.g. who lists this person as a contact). */
+		familyExtra?: ProfilePanelSlot;
+		/** Whole content of the "food" tab; empty state when absent. */
+		foodPanel?: ProfilePanelSlot;
+		/** Whole content of the "incidents" tab (the tab itself needs `canAccessIncidents`). */
+		incidentsPanel?: ProfilePanelSlot;
+		/** Extra content at the end of the "consent" tab, below the privacy card. */
+		consentExtra?: ProfilePanelSlot;
+		/** Rendered inside the white header band, above the avatar row (route's "back to list" link). */
+		backLink?: Snippet;
+	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).view);
+	const tabsT = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).tabs);
 
 	const canEditProfile = $derived.by(() => {
 		if (readonly || !authStore.user) return false;
@@ -122,8 +168,7 @@
 
 	const STATUS_STYLE: Record<StayStatus, { colorClass: string; dotClass: string }> = {
 		active: {
-			colorClass:
-				'bg-green-100 dark:bg-green-950 text-green-700 dark:text-green-300 border-green-200 dark:border-green-800',
+			colorClass: 'border-[#A7F3D0] bg-[#ECFDF5] text-[#064E3B]',
 			dotClass: 'bg-green-500'
 		},
 		room_confirmed: {
@@ -201,6 +246,61 @@
 	const canSeeHistory = $derived(
 		canAccessManagerPages(authStore.user?.roles ?? [], historyShelterCode)
 	);
+
+	// Folder tabs (#1646). The incidents tab is hidden entirely without the incidents capability.
+	const hasIncidentAccess = () =>
+		canAccessIncidents(authStore.user?.roles ?? [], historyShelterCode);
+	const canSeeIncidents = $derived(hasIncidentAccess());
+	const tabVisibility = $derived({ canSeeIncidents });
+	const profileTabs = $derived(visibleProfileTabs(tabVisibility));
+	// `?tab=` seeds the tab once; after that clicks own it and mirror it back into the URL.
+	const initialTabParam = page.url.searchParams.get(PROFILE_TAB_QUERY_PARAM);
+	let tabParam = $state<string | null>(initialTabParam);
+	const activeTab = $derived(parseProfileTab(tabParam, tabVisibility));
+	// Below md the tabs are a menu: a `?tab=` deep link opens its section, otherwise show the menu.
+	let mobileMenuOpen = $state(
+		!isVisibleProfileTab(initialTabParam, { canSeeIncidents: hasIncidentAccess() })
+	);
+
+	/** Mirror the tab into `?tab=` on the current page (no navigation, no reload). */
+	function writeTabToUrl(tab: ProfileTabId | null) {
+		const search = serializeProfileTab(page.url.searchParams, tab);
+		replaceState(resolve((page.url.pathname + search) as '/'), page.state);
+	}
+
+	function selectTab(id: ProfileTabId) {
+		tabParam = id;
+		mobileMenuOpen = false;
+		writeTabToUrl(id);
+	}
+
+	// Right-hand hint of the panel header card (design: last edited / member count / scope).
+	const panelMeta = $derived.by(() => {
+		if (!evacuee) return '';
+		switch (activeTab) {
+			case 'general':
+				return evacuee.updated_at
+					? tabsT.metaLastEdited(formatProfileDateTime(evacuee.updated_at, langState.current))
+					: '';
+			case 'health':
+				return medical?.updated_at
+					? tabsT.metaLastEdited(formatProfileDateTime(medical.updated_at, langState.current))
+					: '';
+			case 'family':
+				return householdMembers.length > 0 ? tabsT.metaMembers(householdMembers.length) : '';
+			case 'food':
+			case 'incidents':
+				return tabsT.metaCurrentShelterOnly;
+			default:
+				return '';
+		}
+	});
+
+	function backToTabMenu() {
+		mobileMenuOpen = true;
+		writeTabToUrl(null);
+	}
+
 	const householdQuery = useHousehold(
 		() => evacuee?.household_id ?? '',
 		() => !!evacuee?.household_id
@@ -250,6 +350,12 @@
 	const statusInfo = $derived(
 		evacuee ? (statusConfig[evacuee.current_stay.status] ?? statusEntry('pre_registered')) : null
 	);
+	// Same rule the old identity rail used for its "health watch" tag.
+	const hasHealthAlert = $derived(
+		(medical !== null && (medical.conditions.length > 0 || !!medical.notes)) ||
+			(screening !== null && screening.symptoms.length > 0) ||
+			medical?.track === 'fast_track'
+	);
 	const householdMembers = $derived.by(() => {
 		if (!evacuee?.household_id || !householdMembersQuery.data) return [];
 		const headId = household?.head_evacuee_id ?? null;
@@ -262,19 +368,24 @@
 		});
 	});
 
-	function viewHouseholdMember(id: string) {
-		if (id === evacueeId) return;
+	// Mobile section menu extras (design MobileMenu): allergy badge + household size.
+	const menuMeta = $derived(
+		profileMenuMeta(
+			{ allergyCount: medical?.allergies.length ?? 0, memberCount: householdMembers.length },
+			langState.current
+		)
+	);
+
+	/** Profile URL of a household member, on the same route family as the profile being viewed. */
+	function memberProfileHref(id: string): string {
 		const pathname = page.url.pathname;
 		if (pathname.includes('/onsite/')) {
 			const existingFrom = page.url.searchParams.get('from');
 			const parentPath = pathname.replace(/\/evacuee-profile-view\/[^/]+$/, '');
 			const from = existingFrom || parentPath || '/onsite/people';
-			goto(
-				resolve(
-					`/onsite/people/evacuee-profile-view/${id}?from=${encodeURIComponent(from)}` as `/onsite/people/evacuee-profile-view/${string}`
-				)
+			return resolve(
+				`/onsite/people/evacuee-profile-view/${id}?from=${encodeURIComponent(from)}` as `/onsite/people/evacuee-profile-view/${string}`
 			);
-			return;
 		}
 		if (pathname.includes('/system-management/pre-registrations/evacuee/')) {
 			const shelterCode =
@@ -282,14 +393,11 @@
 				pathname.match(/\/system-management\/pre-registrations\/evacuee\/([^/]+)\//)?.[1] ??
 				shelterStore.selectedShelterCode ??
 				getShelterCode();
-			goto(
-				resolve(
-					`/system-management/pre-registrations/evacuee/${shelterCode}/${id}` as `/system-management/pre-registrations/evacuee/${string}/${string}`
-				)
+			return resolve(
+				`/system-management/pre-registrations/evacuee/${shelterCode}/${id}` as `/system-management/pre-registrations/evacuee/${string}/${string}`
 			);
-			return;
 		}
-		goto(resolve(`/back-office/evacuee-management/edit/evacuee/${id}`));
+		return resolve(`/back-office/evacuee-management/edit/evacuee/${id}`);
 	}
 
 	// Append-only movement stream for this evacuee, newest first (schema.md §1.1).
@@ -347,6 +455,8 @@
 
 	// Modal / sheet visibility state
 	let showActionsSheet = $state(false);
+	let showPhotoModal = $state(false);
+	let savingPhoto = $state(false);
 	let showZoneModal = $state(false);
 	/**
 	 * A status change (check-in or manual override, CR-262 A1) parked while the zone modal collects
@@ -372,42 +482,6 @@
 	let showEmergencyModal = $state(false);
 	let showHealthModal = $state(false);
 	let showHouseholdModal = $state(false);
-
-	/** Mobile: reveal compact action dock after the top identity header leaves the viewport. */
-	let showMobileDock = $state(false);
-
-	function observeMobileIdentityHeader(): import('svelte/attachments').Attachment {
-		return (node) => {
-			if (typeof IntersectionObserver === 'undefined') return;
-
-			const mq = window.matchMedia('(max-width: 1023px)');
-			let observer: IntersectionObserver | null = null;
-
-			const sync = () => {
-				observer?.disconnect();
-				observer = null;
-				if (!mq.matches) {
-					showMobileDock = false;
-					return;
-				}
-				observer = new IntersectionObserver(
-					([entry]) => {
-						showMobileDock = entry ? !entry.isIntersecting : false;
-					},
-					{ root: null, threshold: 0, rootMargin: '0px' }
-				);
-				observer.observe(node);
-			};
-
-			sync();
-			mq.addEventListener('change', sync);
-			return () => {
-				mq.removeEventListener('change', sync);
-				observer?.disconnect();
-				showMobileDock = false;
-			};
-		};
-	}
 
 	async function completePendingZoneStatus(zoneCode: string) {
 		const pending = pendingZoneStatus;
@@ -598,17 +672,6 @@
 		if (!evacuee) return;
 		try {
 			await authStore.ensureInitialized();
-			let photo = data.removePhoto ? null : evacuee.photo;
-			if (data.photoFile) {
-				const actor = getAuthorContext();
-				const image = await saveImageMutation.mutateAsync({
-					file: data.photoFile,
-					ctx: actor,
-					caption: `${data.firstName} ${data.lastName}`
-				});
-				photo = image._id;
-			}
-
 			await patchEvacueeMutation.mutateAsync({
 				id: evacuee._id,
 				patch: {
@@ -622,14 +685,38 @@
 					person_id: { cardType: data.cardType, number: data.cardNumber || undefined },
 					country: data.country,
 					religion: data.religion,
-					religion_other: data.religion === 'other' ? data.religionOther || null : null,
-					photo
+					religion_other: data.religion === 'other' ? data.religionOther || null : null
 				}
 			});
 			toast.success(t.personalSaved);
 			showPersonalModal = false;
 		} catch (err: unknown) {
 			toast.error(t.personalSaveFailed(errorDetail(err)));
+		}
+	}
+
+	/** Header camera button: replace (`file`) or remove (`null`) the profile photo only. */
+	async function savePhoto(file: File | null) {
+		if (!evacuee || savingPhoto) return;
+		savingPhoto = true;
+		try {
+			await authStore.ensureInitialized();
+			let photo: string | null = null;
+			if (file) {
+				const image = await saveImageMutation.mutateAsync({
+					file,
+					ctx: getAuthorContext(),
+					caption: formatPersonName(evacuee)
+				});
+				photo = image._id;
+			}
+			await patchEvacueeMutation.mutateAsync({ id: evacuee._id, patch: { photo } });
+			toast.success(file ? t.photoSaved : t.photoRemoved);
+			showPhotoModal = false;
+		} catch (err: unknown) {
+			toast.error(t.photoSaveFailed(errorDetail(err)));
+		} finally {
+			savingPhoto = false;
 		}
 	}
 
@@ -809,6 +896,14 @@
 	}
 </script>
 
+{#snippet emptyPanel()}
+	<p
+		class="rounded-lg border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground"
+	>
+		{tabsT.emptyPanel}
+	</p>
+{/snippet}
+
 {#if isLoading}
 	<LoadingScreen message={t.loading} />
 {:else if !evacuee}
@@ -829,193 +924,240 @@
 		</button>
 	</div>
 {:else}
-	<div
-		class="min-w-0 space-y-5 lg:pb-0 {showMobileDock
-			? 'pb-[calc(5rem+env(safe-area-inset-bottom,0px))]'
-			: 'pb-0'}"
-	>
-		<!-- Mobile top identity header (scroll sentinel for dock reveal) -->
-		<div class="min-w-0 lg:hidden" {@attach observeMobileIdentityHeader()}>
-			<EvacueeProfileIdentityRail
-				{evacuee}
-				{medical}
-				{screening}
-				{shelterName}
-				{statusInfo}
-				readonly={profileReadonly}
-				variant="compact"
-				onOpenZoneModal={() => (showZoneModal = true)}
-				onOpenStatusModal={() => (showStatusModal = true)}
-				onOpenQrModal={() => (showQrModal = true)}
-				onOpenHandoverSlip={() => (showHandoverSlip = true)}
-				onOpenPersonalEdit={() => (showPersonalModal = true)}
-				onOpenEmergencyEdit={() => (showEmergencyModal = true)}
-			/>
-		</div>
+	<div class="min-h-screen min-w-0 bg-[#F8FAFC]">
+		<EvacueeProfileHeader
+			{evacuee}
+			{household}
+			{statusInfo}
+			zoneText={zoneLabel(evacuee.current_stay.zone, shelterZones)}
+			readonly={profileReadonly}
+			{backLink}
+			onOpenPhoto={() => (showPhotoModal = true)}
+			onOpenQr={() => (showQrModal = true)}
+			onOpenActions={() => (showActionsSheet = true)}
+		/>
 
-		{#if qrPrintsQuery.data && screeningsQuery.data}
-			<EvacueeQrStaleAlert
-				current={vulnerabilityMarker(evacuee, screeningsQuery.data)}
-				prints={qrPrintsQuery.data}
-				onReprint={() => (showQrModal = true)}
-			/>
-		{/if}
-
-		<div class="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-			<!-- Desktop sticky identity rail — cell must stretch (no items-start) so sticky has room -->
-			<div class="hidden min-w-0 lg:block">
-				<EvacueeProfileIdentityRail
-					{evacuee}
-					{medical}
-					{screening}
-					{shelterName}
-					{statusInfo}
-					readonly={profileReadonly}
-					onOpenZoneModal={() => (showZoneModal = true)}
-					onOpenStatusModal={() => (showStatusModal = true)}
-					onOpenQrModal={() => (showQrModal = true)}
-					onOpenHandoverSlip={() => (showHandoverSlip = true)}
-					onOpenPersonalEdit={() => (showPersonalModal = true)}
-					onOpenEmergencyEdit={() => (showEmergencyModal = true)}
+		<main
+			class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-5 px-6 pt-5 pb-16 max-[640px]:px-4 max-[640px]:pt-3 max-[640px]:pb-12"
+		>
+			{#if qrPrintsQuery.data && screeningsQuery.data}
+				<EvacueeQrStaleAlert
+					current={vulnerabilityMarker(evacuee, screeningsQuery.data)}
+					prints={qrPrintsQuery.data}
+					onReprint={() => (showQrModal = true)}
 				/>
-			</div>
+			{/if}
 
-			<!-- Scroll content: Health / Household / Assets / Audit -->
-			<div class="min-w-0 space-y-4">
-				<div class="space-y-4">
-					<EvacueeProfileHealthCard
-						{evacuee}
-						{medical}
-						{screening}
-						readonly={profileReadonly}
-						onOpenEdit={() => (showHealthModal = true)}
+			<!-- Tabs + panel share the header's width and edges (design: one 1280px column) -->
+			<div class="min-w-0">
+				<!-- Folder tabs: General / Health / Family / Food / Incidents / Consent -->
+				<div class="min-w-0">
+					<EvacueeProfileTabNav
+						tabs={profileTabs}
+						active={activeTab}
+						{mobileMenuOpen}
+						{menuMeta}
+						onSelect={selectTab}
 					/>
-				</div>
-				<EvacueeProfilePrivacyCard {evacuee} readonly={profileReadonly} {getAuthorContext} />
-				<div class="space-y-4">
-					<EvacueeProfileHouseholdCard
-						{evacuee}
-						{household}
-						members={householdMembers}
-						readonly={profileReadonly}
-						onOpenHouseholdModal={() => (showHouseholdModal = true)}
-						onOpenAddressModal={() => (showAddressModal = true)}
-						onViewMember={viewHouseholdMember}
-					/>
-					<EvacueeProfileAssetsCard
-						{household}
-						readonly={profileReadonly}
-						onOpenAssetModal={() => (showAssetModal = true)}
-					/>
-				</div>
-
-				<!-- Audit log — record metadata + movement events combined -->
-				<section class="min-w-0 space-y-3 rounded-lg border border-border bg-card p-5">
-					<div class="flex items-center gap-2.5 border-b border-border pb-2">
-						<Clock class="size-4.5 shrink-0 text-primary" />
-						<h3 class="min-w-0 text-sm font-bold break-words text-slate-900 dark:text-slate-50">
-							{t.auditLog}
-						</h3>
-					</div>
-					<ol class="min-w-0 space-y-2.5">
-						{#if evacuee.updated_at && evacuee.updated_at !== evacuee.created_at}
-							<li class="flex items-start gap-3 text-xs">
-								<FilePenLine class="mt-0.5 size-4 shrink-0 text-blue-600" />
-								<div class="min-w-0 flex-1 space-y-0.5">
-									<div class="font-semibold break-words text-foreground">
-										{t.updated}
-									</div>
-									<div class="text-muted-foreground">{formatDateTime(evacuee.updated_at)}</div>
-								</div>
-							</li>
-						{/if}
-						{#each visibleMovements as m (m._id)}
-							<li class="flex items-start gap-3 text-xs">
-								<Circle class="mt-1 size-3 shrink-0 {MOVEMENT_DOT_CLASS[m.action]}" />
-								<div class="min-w-0 flex-1 space-y-0.5">
-									<div class="font-semibold break-words text-foreground">
-										{t.movement[m.action]}
-										{#if m.action === 'revert_status' && m.from_status && m.to_status}
-											<span class="font-normal text-muted-foreground">
-												· {t.status[m.from_status]?.shortLabel ?? m.from_status} → {t.status[
-													m.to_status
-												]?.shortLabel ?? m.to_status}
-											</span>
-										{/if}
-										{#if m.zone}
-											<span class="font-normal text-muted-foreground">
-												· {t.movementZone(zoneLabel(m.zone, shelterZones))}
-											</span>
-										{/if}
-									</div>
-									<div class="break-words text-muted-foreground">
-										{formatDateTime(m.occurred_at)}
-										{#if m.reason}
-											· {movementReasonLabel(m.reason, langState.current)}
-										{/if}
-										{#if m.action === 'revert_status' && m.created_by}
-											· {t.registeredBy(m.created_by)}
-										{/if}
-									</div>
-								</div>
-							</li>
-						{/each}
-						{#if hasMoreMovements}
-							<li>
-								<button
-									type="button"
-									onclick={loadMoreMovements}
-									class="cursor-pointer text-xs font-semibold text-primary transition-colors hover:text-primary/80"
-								>
-									{t.loadMore(movements.length - visibleMovementsCount)}
-								</button>
-							</li>
-						{/if}
-						<li class="flex items-start gap-3 text-xs">
-							<UserPlus class="mt-0.5 size-4 shrink-0 text-emerald-600" />
-							<div class="min-w-0 flex-1 space-y-0.5">
-								<div class="font-semibold break-words text-foreground">
-									{t.registered}
-								</div>
-								<div class="break-words text-muted-foreground">
-									{formatDateTime(evacuee.created_at)} · {t.registeredBy(
-										evacuee.created_by || 'system'
-									)}
+					<EvacueeProfileTabPanel
+						tab={activeTab}
+						{mobileMenuOpen}
+						meta={panelMeta}
+						onBackToMenu={backToTabMenu}
+					>
+						{#if activeTab === 'general'}
+							<div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+								<EvacueeProfilePersonalCard
+									{evacuee}
+									readonly={profileReadonly}
+									onOpenEdit={() => (showPersonalModal = true)}
+								/>
+								<div class="min-w-0 space-y-4">
+									<EvacueeProfileZoneCard
+										{evacuee}
+										{shelterName}
+										readonly={profileReadonly}
+										onOpenEdit={() => (showZoneModal = true)}
+									/>
+									<EvacueeProfileAssetsCard
+										{household}
+										readonly={profileReadonly}
+										onOpenAssetModal={() => (showAssetModal = true)}
+									/>
 								</div>
 							</div>
-						</li>
-					</ol>
-				</section>
-				{#if canSeeHistory}
-					<EntityHistory
-						entityType="evacuee"
-						entityId={evacuee._id}
-						shelterCode={historyShelterCode}
-					/>
-				{/if}
+							{@render generalExtra?.({ evacuee })}
+
+							<!-- Audit log — record metadata + movement events combined -->
+							<section class="min-w-0 space-y-3 rounded-lg border border-border bg-card p-5">
+								<div class="flex items-center gap-2.5 border-b border-border pb-2">
+									<Clock class="size-4.5 shrink-0 text-primary" />
+									<h3
+										class="min-w-0 text-sm font-bold break-words text-slate-900 dark:text-slate-50"
+									>
+										{t.auditLog}
+									</h3>
+								</div>
+								<ol class="min-w-0 space-y-2.5">
+									{#if evacuee.updated_at && evacuee.updated_at !== evacuee.created_at}
+										<li class="flex items-start gap-3 text-xs">
+											<FilePenLine class="mt-0.5 size-4 shrink-0 text-blue-600" />
+											<div class="min-w-0 flex-1 space-y-0.5">
+												<div class="font-semibold break-words text-foreground">
+													{t.updated}
+												</div>
+												<div class="text-muted-foreground">
+													{formatDateTime(evacuee.updated_at)}
+												</div>
+											</div>
+										</li>
+									{/if}
+									{#each visibleMovements as m (m._id)}
+										<li class="flex items-start gap-3 text-xs">
+											<Circle class="mt-1 size-3 shrink-0 {MOVEMENT_DOT_CLASS[m.action]}" />
+											<div class="min-w-0 flex-1 space-y-0.5">
+												<div class="font-semibold break-words text-foreground">
+													{t.movement[m.action]}
+													{#if m.action === 'revert_status' && m.from_status && m.to_status}
+														<span class="font-normal text-muted-foreground">
+															· {t.status[m.from_status]?.shortLabel ?? m.from_status} → {t.status[
+																m.to_status
+															]?.shortLabel ?? m.to_status}
+														</span>
+													{/if}
+													{#if m.zone}
+														<span class="font-normal text-muted-foreground">
+															· {t.movementZone(zoneLabel(m.zone, shelterZones))}
+														</span>
+													{/if}
+												</div>
+												<div class="break-words text-muted-foreground">
+													{formatDateTime(m.occurred_at)}
+													{#if m.reason}
+														· {movementReasonLabel(m.reason, langState.current)}
+													{/if}
+													{#if m.action === 'revert_status' && m.created_by}
+														· {t.registeredBy(m.created_by)}
+													{/if}
+												</div>
+											</div>
+										</li>
+									{/each}
+									{#if hasMoreMovements}
+										<li>
+											<button
+												type="button"
+												onclick={loadMoreMovements}
+												class="cursor-pointer text-xs font-semibold text-primary transition-colors hover:text-primary/80"
+											>
+												{t.loadMore(movements.length - visibleMovementsCount)}
+											</button>
+										</li>
+									{/if}
+									<li class="flex items-start gap-3 text-xs">
+										<UserPlus class="mt-0.5 size-4 shrink-0 text-emerald-600" />
+										<div class="min-w-0 flex-1 space-y-0.5">
+											<div class="font-semibold break-words text-foreground">
+												{t.registered}
+											</div>
+											<div class="break-words text-muted-foreground">
+												{formatDateTime(evacuee.created_at)} · {t.registeredBy(
+													evacuee.created_by || 'system'
+												)}
+											</div>
+										</div>
+									</li>
+								</ol>
+							</section>
+							{#if canSeeHistory}
+								<EntityHistory
+									entityType="evacuee"
+									entityId={evacuee._id}
+									shelterCode={historyShelterCode}
+								/>
+							{/if}
+						{:else if activeTab === 'health'}
+							<EvacueeProfileHealthCard
+								{evacuee}
+								{medical}
+								{screening}
+								readonly={profileReadonly}
+								onOpenEdit={() => (showHealthModal = true)}
+							/>
+						{:else if activeTab === 'family'}
+							<!-- Household info (left) beside its member list (right); one column below lg -->
+							<div
+								class="grid min-w-0 grid-cols-1 items-start gap-5 {household
+									? 'lg:grid-cols-2'
+									: ''}"
+							>
+								<EvacueeProfileHouseholdCard
+									{evacuee}
+									{household}
+									readonly={profileReadonly}
+									onOpenHouseholdModal={() => (showHouseholdModal = true)}
+									onOpenAddressModal={() => (showAddressModal = true)}
+								/>
+								<EvacueeProfileHouseholdMembers
+									{evacuee}
+									{household}
+									members={householdMembers}
+									zones={shelterZones}
+									readonly={profileReadonly}
+									memberHref={memberProfileHref}
+									onOpenEdit={() => (showHouseholdModal = true)}
+								/>
+							</div>
+							<EvacueeProfileEmergencyCard
+								{evacuee}
+								readonly={profileReadonly}
+								onOpenEdit={() => (showEmergencyModal = true)}
+							/>
+							{@render familyExtra?.({ evacuee })}
+						{:else if activeTab === 'food'}
+							{#if foodPanel}
+								{@render foodPanel({ evacuee })}
+							{:else}
+								{@render emptyPanel()}
+							{/if}
+						{:else if activeTab === 'incidents'}
+							{#if incidentsPanel}
+								{@render incidentsPanel({ evacuee })}
+							{:else}
+								{@render emptyPanel()}
+							{/if}
+						{:else}
+							<EvacueeProfilePrivacyCard {evacuee} readonly={profileReadonly} {getAuthorContext} />
+							{@render consentExtra?.({ evacuee })}
+						{/if}
+					</EvacueeProfileTabPanel>
+				</div>
 			</div>
-		</div>
+		</main>
 	</div>
 
-	<EvacueeProfileMobileDock
-		visible={showMobileDock}
-		readonly={profileReadonly}
-		onOpenZoneModal={() => (showZoneModal = true)}
-		onOpenActions={() => (showActionsSheet = true)}
-	/>
+	{#if !profileReadonly}
+		<EvacueeProfileActionsModal
+			bind:open={showActionsSheet}
+			{evacuee}
+			{statusInfo}
+			zoneText={zoneLabel(evacuee.current_stay.zone, shelterZones)}
+			{hasHealthAlert}
+			onOpenZoneModal={() => (showZoneModal = true)}
+			onOpenStatusModal={() => (showStatusModal = true)}
+			onOpenHandoverSlip={() => (showHandoverSlip = true)}
+		/>
 
-	<EvacueeProfileActionsSheet
-		bind:open={showActionsSheet}
-		{evacuee}
-		{medical}
-		{screening}
-		{statusInfo}
-		readonly={profileReadonly}
-		onOpenZoneModal={() => (showZoneModal = true)}
-		onOpenStatusModal={() => (showStatusModal = true)}
-		onOpenQrModal={() => (showQrModal = true)}
-		onOpenHandoverSlip={() => (showHandoverSlip = true)}
-	/>
+		<EvacueePhotoModal
+			show={showPhotoModal}
+			name={formatPersonName(evacuee)}
+			photoId={evacuee.photo}
+			saving={savingPhoto}
+			onClose={() => (showPhotoModal = false)}
+			onPick={(file) => savePhoto(file)}
+			onRemove={() => savePhoto(null)}
+		/>
+	{/if}
 
 	<!-- Modals (edit mode only) -->
 	{#if !profileReadonly}
@@ -1104,6 +1246,7 @@
 				show={showHouseholdModal}
 				{evacuee}
 				households={householdsQuery.data ?? []}
+				memberCount={householdMembers.length}
 				onClose={() => (showHouseholdModal = false)}
 				onSave={saveHousehold}
 			/>

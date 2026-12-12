@@ -1,0 +1,374 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import Check from '@lucide/svelte/icons/check';
+	import Megaphone from '@lucide/svelte/icons/megaphone';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
+	import Utensils from '@lucide/svelte/icons/utensils';
+	import X from '@lucide/svelte/icons/x';
+	import { canManageBanners } from '$lib/auth/roles';
+	import { Button } from '$lib/components/ui/button/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { getShelterCode } from '$lib/db/shelter';
+	import { KioskBannerCallDialog, type CallBannerCandidate } from '$lib/features/kiosk-banners';
+	import { useMealServiceReceipts, useMealServices } from '$lib/features/kitchen';
+	import { useEvacueeNames } from '$lib/features/people';
+	import { maskedMemberName } from '$lib/features/public-register';
+	import { authStore } from '$lib/stores/auth.svelte';
+	import { shelterStore } from '$lib/stores/shelter.svelte';
+	import { useDistributionLogsByRecipient, useRequisitionTickets } from '../../application/queries';
+	import { missedMealsToday } from '../../domain/food-supplies/missed-meals';
+	import { historyRecipientNames } from '../model/distribution-history';
+	import {
+		foodHistoryRows,
+		foodMealName,
+		formatFoodDay,
+		formatFoodTime
+	} from '../model/evacuee-food-history';
+	import { servedMealsOfDay } from '../model/meal-coverage-served';
+	import { thaiToday } from '../model/meal-coverage-view';
+
+	interface Props {
+		/** The person whose meals are shown; names go on a kiosk screen masked, as in public search. */
+		evacuee: { _id: string; first_name: string; last_name: string };
+		/** Where a person's own record lives, for the link on who collected for them. */
+		profileHref: (evacueeId: string) => string;
+	}
+
+	let { evacuee, profileHref }: Props = $props();
+
+	const PAGE_SIZE = 30;
+
+	// Fixed when the tab opens, like the meal coverage report: a day change needs a reopen.
+	const now = new Date();
+	const shelterCode = $derived(shelterStore.selectedShelterCode ?? getShelterCode());
+	const canCall = $derived(canManageBanners(authStore.user?.roles ?? [], shelterCode));
+
+	const logsQuery = useDistributionLogsByRecipient(
+		() => evacuee._id,
+		() => shelterCode
+	);
+	const ticketsQuery = useRequisitionTickets(undefined, () => shelterCode);
+	const servicesQuery = useMealServices();
+	const receiptsQuery = useMealServiceReceipts();
+
+	// Counting is by `recipient_id` only: a meal collected for somebody else is theirs, not ours.
+	const logs = $derived(
+		(logsQuery.data?.items ?? []).filter((log) => log.recipient_id === evacuee._id)
+	);
+	const skippedCount = $derived(logsQuery.data?.skipped.length ?? 0);
+	const kitchenReady = $derived(
+		!servicesQuery.isLoading &&
+			!servicesQuery.isError &&
+			!receiptsQuery.isLoading &&
+			!receiptsQuery.isError
+	);
+	// Without the kitchen data nothing is known to be served, so no banner rather than a wrong one.
+	const missed = $derived(
+		missedMealsToday({
+			logs,
+			servedMeals: servedMealsOfDay(
+				thaiToday(now),
+				servicesQuery.data ?? [],
+				receiptsQuery.data ?? []
+			),
+			now
+		})
+	);
+	const showBanner = $derived(!!logsQuery.data && kitchenReady && missed.show);
+
+	const rows = $derived(foodHistoryRows({ logs, tickets: ticketsQuery.data ?? [] }));
+	let visibleCount = $state(PAGE_SIZE);
+	const visibleRows = $derived(rows.slice(0, visibleCount));
+
+	const collectorIds = $derived([...new Set(rows.flatMap((r) => r.collectedById ?? []))]);
+	const namesQuery = useEvacueeNames(
+		() => collectorIds,
+		() => shelterCode
+	);
+	const names = $derived(historyRecipientNames(namesQuery.data ?? []));
+
+	const candidates = $derived<CallBannerCandidate[]>([
+		{ id: evacuee._id, name: maskedMemberName(evacuee.first_name, evacuee.last_name) }
+	]);
+	// Mounted on the first click only, so the tab does not load kiosk groups and devices up front.
+	let callOpen = $state(false);
+	let callMounted = $state(false);
+
+	function openCall() {
+		callMounted = true;
+		callOpen = true;
+	}
+</script>
+
+<div class="flex flex-col gap-5">
+	{#if showBanner}
+		<!-- Pixel values follow Tabs5.dc.html (desktop) and MobileAnnounce.dc.html (<=640px). -->
+		<section
+			role="alert"
+			class="flex items-start gap-3.5 rounded-2xl border border-[#FCA5A5] bg-[#FEF2F2] px-[18px] py-4 max-[640px]:flex-wrap max-[640px]:gap-x-3 max-[640px]:gap-y-0 max-[640px]:rounded-xl max-[640px]:p-3.5"
+		>
+			<span
+				class="flex size-10 flex-none items-center justify-center rounded-xl bg-[#DC2626] text-white max-[640px]:size-9 max-[640px]:rounded-[10px]"
+			>
+				<TriangleAlert class="size-5" aria-hidden="true" />
+			</span>
+			<div
+				class="flex min-w-0 flex-1 flex-col gap-1 max-[640px]:flex-none max-[640px]:basis-[calc(100%-3rem)]"
+			>
+				<h3 class="m-0 text-[17px] font-bold text-[#991B1B] max-[640px]:text-base">
+					ขาดเกิน 2 มื้อในวันนี้
+				</h3>
+				<p class="m-0 text-[15px] text-[#7F1D1D] max-[640px]:text-sm">
+					{formatFoodDay(now.toISOString())} ยังไม่มีบันทึกรับอาหาร {missed.missed.length} มื้อ — {missed.missed
+						.map(foodMealName)
+						.join(' · ')}
+				</p>
+				<p class="m-0 text-[13px] text-[#B91C1C]">
+					{#if missed.lastReceived}
+						รับครั้งล่าสุด {formatFoodDay(missed.lastReceived.at)} · {formatFoodTime(
+							missed.lastReceived.at
+						)} ({foodMealName(missed.lastReceived.meal)})
+					{:else}
+						ยังไม่มีบันทึกรับอาหารของคนนี้ในศูนย์นี้
+					{/if}
+					{#if canCall}
+						<span class="max-[640px]:hidden">
+							· สร้างประกาศบนจอ kiosk เพื่อเรียกมาติดต่อที่จุดแจกอาหาร</span
+						>
+					{/if}
+				</p>
+			</div>
+			{#if canCall}
+				<Button
+					variant="outline"
+					class="h-11 flex-none gap-1.5 rounded-[10px] border-[#DC2626] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] max-[640px]:mt-2.5 max-[640px]:ml-12 max-[640px]:h-10 max-[640px]:px-3"
+					aria-haspopup="dialog"
+					onclick={openCall}
+				>
+					<Megaphone class="size-4" aria-hidden="true" />
+					สร้างประกาศ
+				</Button>
+			{/if}
+		</section>
+	{/if}
+
+	{#if canCall && callMounted}
+		<KioskBannerCallDialog
+			bind:open={callOpen}
+			{shelterCode}
+			{candidates}
+			skipPeopleStep
+			onconfirm={({ groupId, screen, prefill }) => {
+				callOpen = false;
+				// The name stays out of the URL: the prefill rides in history state.
+				goto(
+					resolve(
+						`/back-office/kiosks/banners/new?group=${encodeURIComponent(groupId)}&screen=${screen}`
+					),
+					{ state: { bannerPrefill: prefill } }
+				);
+			}}
+		/>
+	{/if}
+
+	<section
+		class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)] max-[640px]:gap-3 max-[640px]:p-4"
+	>
+		<div class="flex items-center justify-between gap-3">
+			<div class="flex min-w-0 items-center gap-2.5">
+				<span
+					class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[#FEF3C7] text-[#B45309]"
+				>
+					<Utensils class="size-[18px]" aria-hidden="true" />
+				</span>
+				<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">ประวัติการรับอาหาร</h3>
+			</div>
+			{#if logsQuery.data}
+				<span class="text-[13px] text-[#64748B] tabular-nums">
+					ทั้งหมด {rows.length} รายการ · ศูนย์ปัจจุบันเท่านั้น
+				</span>
+			{/if}
+		</div>
+
+		{#if servicesQuery.isError || receiptsQuery.isError}
+			<p
+				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+				role="status"
+			>
+				ตรวจสอบมื้อที่ขาดของวันนี้ไม่ได้ เพราะโหลดข้อมูลการให้บริการอาหารไม่สำเร็จ
+			</p>
+		{/if}
+
+		{#if skippedCount > 0}
+			<p
+				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+				role="status"
+			>
+				มีบันทึก {skippedCount} รายการที่อ่านไม่ได้ จำนวนมื้ออาจต่ำกว่าความจริง
+			</p>
+		{/if}
+
+		{#if logsQuery.isLoading}
+			<div class="flex flex-col gap-2" role="status" aria-label="กำลังโหลดประวัติการรับอาหาร">
+				<Skeleton class="h-12 w-full" />
+				<Skeleton class="h-12 w-full" />
+				<Skeleton class="h-12 w-full" />
+			</div>
+		{:else if logsQuery.isError}
+			<p
+				class="m-0 rounded-[10px] border border-red-200 bg-red-50 px-4 py-6 text-center text-red-800"
+				role="status"
+			>
+				โหลดประวัติการรับอาหารไม่สำเร็จ
+			</p>
+		{:else if rows.length === 0}
+			<p
+				class="m-0 rounded-[10px] border border-dashed border-[#CBD5E1] px-4 py-8 text-center text-[#475569]"
+			>
+				ยังไม่มีบันทึกการรับอาหารในศูนย์นี้
+			</p>
+		{:else}
+			{#snippet receiver(collectedById: string | undefined)}
+				{#if collectedById}
+					<span class="inline-flex items-center gap-2 whitespace-nowrap">
+						<span
+							class="inline-flex items-center rounded-full border border-[#BAE6FD] bg-[#F0F9FF] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#0369A1]"
+							>รับแทน</span
+						>
+						<!-- eslint-disable svelte/no-navigation-without-resolve -- the host resolves the href -->
+						<a
+							href={profileHref(collectedById)}
+							class="text-[15px] font-semibold text-[#124481] no-underline hover:text-[#0B2647] hover:underline max-[640px]:text-sm"
+						>
+							{names.get(collectedById) ?? collectedById}
+						</a>
+						<!-- eslint-enable svelte/no-navigation-without-resolve -->
+					</span>
+				{:else}
+					<span class="text-[#64748B]">รับเอง</span>
+				{/if}
+			{/snippet}
+			<div
+				class="overflow-x-auto rounded-[10px] border border-[#E2E8F0] max-[640px]:overflow-visible max-[640px]:border-0"
+			>
+				<div
+					role="table"
+					aria-label="ประวัติการรับอาหาร"
+					class="min-w-[1000px] text-[15px] max-[640px]:min-w-0"
+				>
+					<div
+						role="row"
+						class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:hidden"
+					>
+						<div aria-hidden="true"></div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							วันที่ · เวลา
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							มื้อ
+						</div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							รายการ
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							จำนวน
+						</div>
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+						>
+							สถานะ
+						</div>
+						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+							ผู้รับ
+						</div>
+					</div>
+					{#each visibleRows as row, i (row.id)}
+						<div
+							role="row"
+							class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] items-center max-[640px]:flex max-[640px]:flex-wrap max-[640px]:gap-x-2.5 max-[640px]:gap-y-1.5 max-[640px]:border-b max-[640px]:border-[#E2E8F0] max-[640px]:py-3"
+						>
+							<div class="relative min-h-12 self-stretch max-[640px]:hidden" aria-hidden="true">
+								{#if visibleRows.length > 1}
+									<span
+										class="absolute left-[21px] w-0.5 bg-[#BFD4F2] {i === 0
+											? 'top-1/2 bottom-0'
+											: i === visibleRows.length - 1 && rows.length === visibleRows.length
+												? 'top-0 bottom-1/2'
+												: 'top-0 bottom-0'}"
+									></span>
+								{/if}
+								<span class="absolute top-1/2 left-4 -mt-1.5 size-3 rounded-full bg-[#124481]"
+								></span>
+							</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 whitespace-nowrap text-[#334155] tabular-nums max-[640px]:p-0 max-[640px]:text-sm"
+							>
+								{formatFoodDay(row.at)} · {formatFoodTime(row.at)}
+							</div>
+							<div
+								role="cell"
+								class="overflow-hidden px-3.5 py-3 text-center text-ellipsis whitespace-nowrap text-[#334155] max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm"
+							>
+								{row.meal ? foodMealName(row.meal) : '—'}
+							</div>
+							<div
+								role="cell"
+								class="overflow-hidden px-3.5 py-3 font-medium text-ellipsis whitespace-nowrap text-[#0F172A] max-[640px]:order-first max-[640px]:basis-full max-[640px]:p-0 max-[640px]:text-base"
+							>
+								{row.itemName}
+							</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 text-center text-[#334155] tabular-nums max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm max-[640px]:before:font-medium max-[640px]:before:text-[#64748B] max-[640px]:before:content-['จำนวน_']"
+							>
+								{row.qty}
+							</div>
+							<div
+								role="cell"
+								class="px-3.5 py-3 text-center max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm"
+							>
+								{#if row.voided}
+									<span
+										class="inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F1F5F9] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#475569]"
+									>
+										<X class="size-3" stroke-width={2.4} aria-hidden="true" />
+										ยกเลิก
+									</span>
+								{:else}
+									<span
+										class="inline-flex items-center gap-1.5 rounded-full border border-[#A7F3D0] bg-[#ECFDF5] px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap text-[#064E3B]"
+									>
+										<Check class="size-3" stroke-width={2.4} aria-hidden="true" />
+										รับแล้ว
+									</span>
+								{/if}
+							</div>
+							<div role="cell" class="px-3.5 py-3 max-[640px]:p-0 max-[640px]:text-sm">
+								{@render receiver(row.collectedById)}
+							</div>
+						</div>
+					{/each}
+				</div>
+			</div>
+
+			{#if rows.length > visibleRows.length}
+				<Button
+					variant="outline"
+					class="h-11 gap-2 self-center rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A]"
+					onclick={() => (visibleCount += PAGE_SIZE)}
+				>
+					แสดงเพิ่ม ({rows.length - visibleRows.length} รายการ)
+				</Button>
+			{/if}
+		{/if}
+	</section>
+</div>

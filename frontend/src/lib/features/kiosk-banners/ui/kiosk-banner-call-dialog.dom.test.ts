@@ -39,10 +39,13 @@ const candidates: CallBannerCandidate[] = [
 let instance: ReturnType<typeof mount> | null = null;
 let onconfirm: Mock<(choice: unknown) => void>;
 
-function render(list: CallBannerCandidate[] = candidates) {
+function render(
+	list: CallBannerCandidate[] = candidates,
+	extra: { skipPeopleStep?: boolean } = {}
+) {
 	instance = mount(KioskBannerCallDialog, {
 		target: document.body,
-		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm }
+		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm, ...extra }
 	});
 	flushSync();
 }
@@ -142,6 +145,61 @@ describe('KioskBannerCallDialog — step 1, people', () => {
 
 		expect(body()).toContain('ไม่มีผู้ที่ยังรับอาหารไม่ครบ');
 		expect(button('ถัดไป').disabled).toBe(true);
+	});
+});
+
+describe('KioskBannerCallDialog — skipPeopleStep', () => {
+	it('opens on the group step with every candidate listed, and confirms with their names', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).not.toContain('เลือกรายชื่อที่จะประกาศ');
+		expect(body()).toContain('จุดเรียกพบ');
+		expect(button('ย้อนกลับ')).toBeUndefined();
+
+		click(radio('โถงทางเข้า'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		expect(onconfirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				groupId: GROUP_A,
+				prefill: expect.objectContaining({
+					template: { heading: HEADING, body: `${INTRO}\nสมชาย ใ****` }
+				})
+			})
+		);
+	});
+});
+
+describe('KioskBannerCallDialog — design variant', () => {
+	it('names the person being called in an avatar row and drops the built-in close button', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).toContain('ประกาศเรียก');
+		expect(body()).toContain('สมชาย ใ****');
+		expect(button('ยกเลิก')).toBeDefined();
+		expect(button('ไปสร้างแบนเนอร์')).toBeDefined();
+		const dialog = document.body.querySelector('[data-slot="dialog-content"]')!;
+		expect(dialog.className).toContain('[&>[data-slot=dialog-close]]:hidden');
+		// The selector above only hides something if the close button is a direct child carrying it.
+		expect(dialog.querySelector(':scope > [data-slot="dialog-close"]')).not.toBeNull();
+	});
+
+	it('marks the picked group and screen type with the dark border of the design', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+		click(radio('โถงทางเข้า'));
+
+		expect(radio('โถงทางเข้า').closest('label')!.className).toContain('border-[#0A2647]');
+		expect(radio('ห้องพยาบาล').closest('label')!.className).toContain('border-slate-200');
+	});
+
+	it('leaves the two-step dialog of the food overview page as it was', () => {
+		render();
+		tickAll();
+		toTarget();
+
+		expect(body()).not.toContain('ประกาศเรียก');
+		expect(radio('โถงทางเข้า').closest('label')!.className).not.toContain('#0A2647');
+		expect(button('ย้อนกลับ')).toBeDefined();
 	});
 });
 

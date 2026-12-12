@@ -1,6 +1,6 @@
 <script lang="ts">
-	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import type { Evacuee } from '$lib/features/people';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -13,54 +13,53 @@
 	}: { evacuee: Evacuee; readonly: boolean; onOpenEdit: () => void } = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).emergencyCard);
+	const contact = $derived(evacuee.emergency_contact);
 </script>
 
+<!-- Design: amber tile, 3-column name / phone / relationship -->
 <section
-	class="space-y-4 rounded-lg border border-amber-200/70 bg-amber-50/40 p-5 dark:border-amber-900/40 dark:bg-amber-950/10"
+	class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)] max-[640px]:gap-3 max-[640px]:p-4"
 >
-	<div
-		class="flex items-center justify-between border-b border-amber-200/50 pb-2 dark:border-amber-900/20"
-	>
-		<div class="flex items-center gap-2.5">
-			<ShieldAlert class="size-4.5 text-amber-600 dark:text-amber-500" />
-			<h3 class="text-sm font-bold text-slate-900 dark:text-slate-50">{t.title}</h3>
+	<div class="flex items-center justify-between gap-3">
+		<div class="flex min-w-0 items-center gap-2.5">
+			<span
+				class="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-[#FEF3C7] text-[#B45309]"
+			>
+				<ShieldAlert class="size-[18px]" />
+			</span>
+			<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">{t.title}</h3>
 		</div>
 		{#if !readonly}
 			<button
 				type="button"
 				aria-label={t.editAria}
 				title={t.editAria}
+				aria-haspopup="dialog"
 				onclick={onOpenEdit}
-				class="inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-amber-100 hover:text-foreground dark:hover:bg-amber-950"
+				class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#475569] transition-colors hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]"
 			>
-				<Pencil class="size-4" />
+				<Pencil class="size-[18px]" />
 			</button>
 		{/if}
 	</div>
-	<div class="min-w-0 space-y-3.5">
+	<div class="grid min-w-0 grid-cols-3 gap-x-4 gap-y-3 max-[640px]:grid-cols-1">
 		<div class="min-w-0">
-			<span class="block text-xs font-medium text-muted-foreground">{t.contactName}</span>
-			<span class="mt-0.5 block text-sm font-bold break-words text-slate-800 dark:text-slate-200">
-				{evacuee.emergency_contact?.name || t.noContactName}
+			<span class="block text-[13px] font-medium text-[#64748B]">{t.contactName}</span>
+			<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+				{contact?.name || t.noContactName}
 			</span>
 		</div>
 		<div class="min-w-0">
-			<span class="block text-xs font-medium text-muted-foreground">{t.contactPhone}</span>
-			<span
-				class="mt-0.5 block text-sm font-bold break-words {evacuee.emergency_contact?.phone
-					? 'text-slate-800 dark:text-slate-200'
-					: 'font-semibold text-red-500 dark:text-red-400'}"
-			>
-				{evacuee.emergency_contact?.phone || t.noPhone}
+			<span class="block text-[13px] font-medium text-[#64748B]">{t.contactPhone}</span>
+			<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A] tabular-nums">
+				{contact?.phone || t.noPhone}
 			</span>
 		</div>
-		{#if evacuee.emergency_contact?.relation}
-			<div class="min-w-0">
-				<span class="block text-xs font-medium text-muted-foreground">{t.relation}</span>
-				<span class="mt-0.5 block text-sm font-bold break-words text-slate-800 dark:text-slate-200">
-					{evacuee.emergency_contact.relation}
-				</span>
-			</div>
-		{/if}
+		<div class="min-w-0">
+			<span class="block text-[13px] font-medium text-[#64748B]">{t.relation}</span>
+			<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+				{contact?.relation || t.noPhone}
+			</span>
+		</div>
 	</div>
 </section>

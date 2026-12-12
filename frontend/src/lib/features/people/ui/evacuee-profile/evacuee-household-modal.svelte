@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import X from '@lucide/svelte/icons/x';
 	import Search from '@lucide/svelte/icons/search';
 	import Scan from '@lucide/svelte/icons/scan';
 	import Loader from '@lucide/svelte/icons/loader';
@@ -23,7 +22,8 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
-	import ModalEscapeListener from '../shared/modal-escape-listener.svelte';
+	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 	import EvacueeQrSearchModal from '../search-scan/evacuee-qr-search-modal.svelte';
 
 	export type EvacueeHouseholdEditData = {
@@ -35,17 +35,30 @@
 		show,
 		evacuee,
 		households,
+		memberCount,
 		onClose,
 		onSave
 	}: {
 		show: boolean;
 		evacuee: Evacuee;
 		households: Household[];
+		/** Current household size, shown in the header ("ครัวเรือน HH-0142 · สมาชิก 4 คน"). */
+		memberCount?: number;
 		onClose: () => void;
 		onSave: (data: EvacueeHouseholdEditData) => Promise<void>;
 	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_MODALS_I18N, langState.current).household);
+	const shellT = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
+
+	const currentHousehold = $derived(
+		evacuee.household_id ? households.find((h) => h._id === evacuee.household_id) : undefined
+	);
+	const headerDescription = $derived(
+		currentHousehold && memberCount !== undefined
+			? t.description(currentHousehold.label, memberCount)
+			: shellT.desc.household
+	);
 
 	const initial = untrack(() => ({
 		householdId: evacuee.household_id ?? '',
@@ -198,155 +211,131 @@
 	}
 </script>
 
-{#if show}
-	<ModalEscapeListener open={show} disabled={saving || showQrModal} onEscape={onClose} />
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
-	>
+<EvacueeEditModalShell
+	{show}
+	title={t.title}
+	description={headerDescription}
+	tone="teal"
+	cancelLabel={t.cancel}
+	submitLabel={t.save}
+	savingLabel={t.saving}
+	titleId="household-modal-title"
+	{saving}
+	{onClose}
+	onSubmit={save}
+	escapeDisabled={showQrModal}
+>
+	<Form.Field {form} name="householdId">
+		<!-- Not a Form.Label: formsnap labels must sit inside Form.Control, this block has no single control -->
+		<p class="mb-1.5 text-sm font-semibold text-[#0F172A]">{t.household}</p>
+
 		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="household-modal-title"
-			class="w-full max-w-lg overflow-hidden rounded-lg border border-border bg-card shadow-2xl"
+			class="rounded-md border px-3 py-2.5 text-sm {householdId
+				? 'border-primary/40 bg-primary-muted/40 text-foreground'
+				: 'border-border bg-muted/30 text-muted-foreground'}"
 		>
-			<header class="flex items-start justify-between border-b border-border px-5 py-4">
-				<h3 id="household-modal-title" class="text-base font-bold text-foreground">
-					{t.title}
-				</h3>
-				<button
-					type="button"
-					aria-label={t.close}
-					title={t.close}
-					onclick={onClose}
-					class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-				>
-					<X class="size-4" />
-				</button>
-			</header>
-
-			<div class="space-y-4 p-5">
-				<Form.Field {form} name="householdId">
-					<Form.Label>{t.household}</Form.Label>
-
-					<div
-						class="rounded-md border px-3 py-2.5 text-sm {householdId
-							? 'border-primary/40 bg-primary-muted/40 text-foreground'
-							: 'border-border bg-muted/30 text-muted-foreground'}"
-					>
-						<p class="text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
-							{t.selectedAffiliation}
-						</p>
-						<p class="mt-0.5 font-semibold">{selectedHouseholdLabel}</p>
-					</div>
-
-					<div class="mt-3 flex gap-2">
-						<div class="relative flex-1">
-							{#if isSearching}
-								<Loader
-									class="absolute top-1/2 left-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
-								/>
-							{:else}
-								<Search
-									class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-								/>
-							{/if}
-							<Input
-								type="text"
-								placeholder={t.searchPlaceholder}
-								bind:value={searchQueryText}
-								class="h-9 pl-9"
-								disabled={saving}
-							/>
-						</div>
-						<Button
-							type="button"
-							variant="outline"
-							class="h-9 shrink-0 px-3 text-xs font-semibold"
-							disabled={saving}
-							onclick={() => (showQrModal = true)}
-						>
-							<Scan class="mr-1.5 size-4" />
-							{t.scanQr}
-						</Button>
-					</div>
-
-					<div class="mt-2 space-y-2">
-						{#if isSearching}
-							<p class="py-3 text-center text-xs text-muted-foreground">{t.searching}</p>
-						{:else if debouncedSearchQuery && householdHits.length === 0}
-							<p class="py-3 text-center text-xs text-muted-foreground">
-								{t.noJoinableMembers}
-							</p>
-						{:else if householdHits.length > 0}
-							<ul class="max-h-48 space-y-1.5 overflow-y-auto pr-1">
-								{#each householdHits as hit (hit._id)}
-									{@const hitHouseholdId = hit.household_id}
-									{#if hitHouseholdId}
-										<li>
-											<button
-												type="button"
-												class="w-full rounded-md border px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 {householdId ===
-												hitHouseholdId
-													? 'border-primary bg-primary-muted/50'
-													: 'border-border'}"
-												onclick={() => selectHit(hit)}
-											>
-												<span class="font-semibold text-foreground">{formatPersonName(hit)}</span>
-												{#if hit.phone}
-													<span class="text-muted-foreground"> · {hit.phone}</span>
-												{/if}
-												<p class="mt-0.5 text-2xs text-muted-foreground">
-													{t.hitHousehold(householdLabelFor(hitHouseholdId))}
-												</p>
-											</button>
-										</li>
-									{/if}
-								{/each}
-							</ul>
-						{/if}
-					</div>
-
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						class="mt-2 h-8 w-full text-xs {!householdId
-							? 'border-primary bg-primary-muted/40 font-semibold'
-							: ''}"
-						disabled={saving}
-						onclick={clearAffiliation}
-					>
-						{t.noHousehold}
-					</Button>
-
-					<Form.FieldErrors />
-				</Form.Field>
-
-				<Form.Field {form} name="setAsHead">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label
-								class="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-3 text-sm {householdId
-									? 'text-foreground'
-									: 'cursor-not-allowed text-muted-foreground'}"
-							>
-								<Checkbox {...props} bind:checked={setAsHead} disabled={!householdId} />
-								{t.setAsHead}
-							</Form.Label>
-						{/snippet}
-					</Form.Control>
-				</Form.Field>
-			</div>
-
-			<footer class="flex justify-end gap-2 border-t border-border px-5 py-4">
-				<Button type="button" variant="outline" onclick={onClose}>{t.cancel}</Button>
-				<Button type="button" disabled={saving} onclick={save}>
-					{saving ? t.saving : t.save}
-				</Button>
-			</footer>
+			<p class="text-2xs font-semibold tracking-wide text-muted-foreground uppercase">
+				{t.selectedAffiliation}
+			</p>
+			<p class="mt-0.5 font-semibold">{selectedHouseholdLabel}</p>
 		</div>
-	</div>
-{/if}
+
+		<div class="mt-3 flex gap-2">
+			<div class="relative flex-1">
+				{#if isSearching}
+					<Loader
+						class="absolute top-1/2 left-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+					/>
+				{:else}
+					<Search class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+				{/if}
+				<Input
+					type="text"
+					placeholder={t.searchPlaceholder}
+					bind:value={searchQueryText}
+					class="h-9 pl-9"
+					disabled={saving}
+				/>
+			</div>
+			<Button
+				type="button"
+				variant="outline"
+				class="h-9 shrink-0 px-3 text-xs font-semibold"
+				disabled={saving}
+				onclick={() => (showQrModal = true)}
+			>
+				<Scan class="mr-1.5 size-4" />
+				{t.scanQr}
+			</Button>
+		</div>
+
+		<div class="mt-2 space-y-2">
+			{#if isSearching}
+				<p class="py-3 text-center text-xs text-muted-foreground">{t.searching}</p>
+			{:else if debouncedSearchQuery && householdHits.length === 0}
+				<p class="py-3 text-center text-xs text-muted-foreground">
+					{t.noJoinableMembers}
+				</p>
+			{:else if householdHits.length > 0}
+				<ul class="max-h-48 space-y-1.5 overflow-y-auto pr-1">
+					{#each householdHits as hit (hit._id)}
+						{@const hitHouseholdId = hit.household_id}
+						{#if hitHouseholdId}
+							<li>
+								<button
+									type="button"
+									class="w-full rounded-md border px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 {householdId ===
+									hitHouseholdId
+										? 'border-primary bg-primary-muted/50'
+										: 'border-border'}"
+									onclick={() => selectHit(hit)}
+								>
+									<span class="font-semibold text-foreground">{formatPersonName(hit)}</span>
+									{#if hit.phone}
+										<span class="text-muted-foreground"> · {hit.phone}</span>
+									{/if}
+									<p class="mt-0.5 text-2xs text-muted-foreground">
+										{t.hitHousehold(householdLabelFor(hitHouseholdId))}
+									</p>
+								</button>
+							</li>
+						{/if}
+					{/each}
+				</ul>
+			{/if}
+		</div>
+
+		<Button
+			type="button"
+			variant="outline"
+			size="sm"
+			class="mt-2 h-8 w-full text-xs {!householdId
+				? 'border-primary bg-primary-muted/40 font-semibold'
+				: ''}"
+			disabled={saving}
+			onclick={clearAffiliation}
+		>
+			{t.noHousehold}
+		</Button>
+
+		<Form.FieldErrors />
+	</Form.Field>
+
+	<Form.Field {form} name="setAsHead">
+		<Form.Control>
+			{#snippet children({ props })}
+				<Form.Label
+					class="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-3 text-sm {householdId
+						? 'text-foreground'
+						: 'cursor-not-allowed text-muted-foreground'}"
+				>
+					<Checkbox {...props} bind:checked={setAsHead} disabled={!householdId} />
+					{t.setAsHead}
+				</Form.Label>
+			{/snippet}
+		</Form.Control>
+	</Form.Field>
+</EvacueeEditModalShell>
 
 <EvacueeQrSearchModal
 	show={showQrModal}

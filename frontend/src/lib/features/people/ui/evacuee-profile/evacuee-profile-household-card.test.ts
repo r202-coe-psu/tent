@@ -44,11 +44,6 @@ function makeEvacuee(id: string, firstName: string, overrides: Partial<Evacuee> 
 }
 
 const head = makeEvacuee('evacuee:head', 'Anna');
-const child = makeEvacuee('evacuee:child', 'Max', {
-	age: 12,
-	current_stay: { status: 'active', zone: 'A', since: '2026-09-02T10:00:00.000Z' }
-});
-
 const household: Household = {
 	_id: 'household:test-123',
 	_rev: '1-abc',
@@ -77,13 +72,7 @@ const household: Household = {
 	updated_at: '2026-09-02T10:00:00.000Z'
 };
 
-function renderCard(
-	language: 'th' | 'en',
-	data: { household: Household | null; members: Evacuee[] } = {
-		household,
-		members: [head, child]
-	}
-) {
+function renderCard(language: 'th' | 'en', data: { household: Household | null } = { household }) {
 	const previous = langState.current;
 	langState.current = language;
 	try {
@@ -93,8 +82,7 @@ function renderCard(
 				...data,
 				readonly: false,
 				onOpenAddressModal: () => {},
-				onOpenHouseholdModal: () => {},
-				onViewMember: () => {}
+				onOpenHouseholdModal: () => {}
 			}
 		}).body;
 	} finally {
@@ -120,15 +108,11 @@ describe('EvacueeProfileHouseholdCard', () => {
 		);
 		expect(body).toContain('Edit address');
 		expect(body).toContain('Household notes');
-		expect(body).toContain('Members (2)');
-		expect(body).toContain('Viewing');
-		expect(body).toContain('Age 12 yrs');
-		expect(body).toContain('View profile');
 		expect(body).not.toMatch(/[฀-๿]/);
 	});
 
 	it('shows English empty states and no Thai text when the staff language is EN', () => {
-		const noHousehold = renderCard('en', { household: null, members: [] });
+		const noHousehold = renderCard('en', { household: null });
 		expect(noHousehold).toContain('Not in a household yet');
 		expect(noHousehold).toContain('Choose / link a household');
 		expect(noHousehold).not.toMatch(/[฀-๿]/);
@@ -143,11 +127,9 @@ describe('EvacueeProfileHouseholdCard', () => {
 				district: null,
 				province: null,
 				postal_code: null
-			},
-			members: []
+			}
 		});
 		expect(bare).toContain('No stored address');
-		expect(bare).toContain('No members in this household');
 		expect(bare).not.toMatch(/[฀-๿]/);
 	});
 
@@ -155,7 +137,7 @@ describe('EvacueeProfileHouseholdCard', () => {
 		const body = renderCard('th');
 		expect(body).toContain('ครอบครัว');
 		expect(body).toContain('แก้ไขสังกัดครอบครัว');
-		expect(body).toContain('ชื่อครอบครัว');
+		expect(body).toContain('ชื่อครัวเรือน');
 		expect(body).toContain('เช็คอินแล้ว');
 		expect(body).toContain('บทบาท: หัวหน้า');
 		expect(body).toContain('ประเภทที่อยู่อาศัย');
@@ -163,10 +145,12 @@ describe('EvacueeProfileHouseholdCard', () => {
 		expect(body).toContain('เขต 5');
 		expect(body).toContain('ชุมชน Green Park');
 		expect(body).toContain('12 Moo 3 ต.Bang Rak อ.Muang จ.Chiang Mai 50000');
-		expect(body).toContain('รายชื่อสมาชิก (2 คน)');
-		expect(body).toContain('กำลังดู');
-		expect(body).toContain('อายุ 12 ปี');
-		expect(body).toContain('โซน A');
-		expect(body).toContain('ดูโปรไฟล์');
+	});
+
+	it('leaves the member list to the household members section', () => {
+		const body = renderCard('th');
+		expect(body).not.toContain('รายชื่อสมาชิก');
+		expect(body).not.toContain('ดูโปรไฟล์');
+		expect(body).not.toContain('Max');
 	});
 });

@@ -31,12 +31,12 @@ const evacuee: Evacuee = {
 	updated_at: '2026-09-02T10:00:00.000Z'
 };
 
-function renderCard(language: 'th' | 'en') {
+function renderCard(language: 'th' | 'en', person: Evacuee = evacuee) {
 	const previous = langState.current;
 	langState.current = language;
 	try {
 		return render(EvacueeProfilePersonalCard, {
-			props: { evacuee, readonly: false, onOpenEdit: () => {} }
+			props: { evacuee: person, readonly: false, onOpenEdit: () => {} }
 		}).body;
 	} finally {
 		langState.current = previous;
@@ -66,5 +66,38 @@ describe('EvacueeProfilePersonalCard', () => {
 		expect(body).toContain('40 ปี');
 		expect(body).toContain('พ.ศ. 2527');
 		expect(body).toContain('แก้ไขข้อมูลส่วนบุคคล');
+	});
+
+	it('shows the design rows with the card address and the full birth date when the card was scanned', () => {
+		const scanned = {
+			...evacuee,
+			person_id: { cardType: 'national_id', number: '1909900000003' },
+			card_snapshot: {
+				citizen_id: '1909900000003',
+				birth_date: '1992-03-14',
+				address_no: '45/2',
+				village_no: 'ม.3',
+				subdistrict: 'คอหงส์',
+				district: 'หาดใหญ่',
+				province: 'สงขลา',
+				postal_code: '90110',
+				scanned_at: '2026-09-02T10:00:00.000Z',
+				device_id: 'kiosk-1'
+			}
+		} as Evacuee;
+		const body = renderCard('th', scanned);
+		expect(body).toContain('ที่อยู่ตามบัตร');
+		expect(body).toContain('45/2 ม.3 ต.คอหงส์ อ.หาดใหญ่ จ.สงขลา 90110');
+		expect(body).toContain('วันเกิด');
+		expect(body).toContain('14 มี.ค. 2535 (40 ปี)');
+		expect(body).toContain('เลขบัตรประชาชน');
+		expect(body).toContain('เบอร์โทร');
+	});
+
+	it('falls back to the birth year when nothing was scanned and still lists the card address row', () => {
+		const body = renderCard('th');
+		expect(body).toContain('ที่อยู่ตามบัตร');
+		expect(body).toContain('พ.ศ. 2527 (40 ปี)');
+		expect(body).not.toContain('มี.ค.');
 	});
 });
