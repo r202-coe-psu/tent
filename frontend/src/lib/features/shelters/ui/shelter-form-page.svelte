@@ -1175,7 +1175,7 @@
 							aria-label="หมวดข้อมูลศูนย์พักพิง"
 							class={[
 								'grid grid-cols-2 gap-2 sm:grid-cols-3',
-								visibleTabs.length > 5 ? 'lg:grid-cols-6' : 'lg:grid-cols-5'
+								visibleTabs.length > 5 ? 'xl:grid-cols-6' : 'xl:grid-cols-5'
 							]}
 						>
 							{#each visibleTabs as tab (tab)}
@@ -1195,7 +1195,7 @@
 									onkeydown={(event) => onTabKeydown(event, tab)}
 									class={[
 										'relative flex cursor-pointer items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
-										tabBarStuck ? 'rounded-xl' : 'rounded-t-xl border-b-0',
+										tabBarStuck ? 'rounded-xl' : 'rounded-xl xl:rounded-b-none xl:border-b-0',
 										isActive
 											? `${meta.active} border-slate-200 text-[#0A2647]`
 											: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -1230,7 +1230,7 @@
 					class={[
 						'border p-2.5 sm:p-5',
 						TAB_META[activeTab].panel,
-						mobileMenuMode ? 'rounded-xl md:rounded-t-none' : 'rounded-b-xl',
+						visibleTabs.length > 1 ? 'mt-3 rounded-xl xl:mt-0 xl:rounded-t-none' : 'rounded-xl',
 						showMobileMenu && 'hidden md:block'
 					]}
 				>
