@@ -20,6 +20,7 @@
 	import type { ShelterSummary } from '$lib/features/shelters';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { saveTicketToStorage } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
@@ -356,6 +357,9 @@
 			</ul>
 		</div>
 	</div>
+
+	<!-- Before booking: the slip stays on this device for 30 days only (#1516). -->
+	<TicketRetentionNotice />
 
 	<!-- ── 1. ศูนย์พักพิงและผู้ติดต่อหลัก ───────────────────────────────── -->
 	<section

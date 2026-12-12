@@ -10,8 +10,10 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { downloadElementAsPdf, downloadElementAsPng } from '$lib/utils/pdf';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { formatThaiDateTime } from '$lib/utils/date';
+	import { formatDisplayDateTime, formatThaiDateTime } from '$lib/utils/date';
 	import type { BookingTicket } from '../application/booking-store.svelte';
+	import { ticketRemovalAt } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 
 	interface Props {
 		ticket: BookingTicket;
@@ -49,6 +51,12 @@
 	);
 
 	const bookedAt = $derived(ticket.booked_at ? formatThaiDateTime(ticket.booked_at) : '');
+
+	/** When this slip leaves the device (#1516), in the UI language; empty when unknown. */
+	const removalAt = $derived.by(() => {
+		const at = ticketRemovalAt(ticket);
+		return at ? formatDisplayDateTime(at, langState.current === 'en' ? 'en' : 'th') : '';
+	});
 
 	/**
 	 * Save the ticket straight to the device as `preregister-<code>.pdf` or `.png`
@@ -173,6 +181,8 @@
 			{/if}
 		</dl>
 	</div>
+
+	<TicketRetentionNotice {removalAt} class="mx-auto w-full max-w-md print:hidden" />
 
 	<div class="flex flex-wrap items-center justify-center gap-3 print:hidden">
 		<Button

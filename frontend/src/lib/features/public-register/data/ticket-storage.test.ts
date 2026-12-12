@@ -1,10 +1,13 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
 	getStoredTickets,
 	getLatestStoredTicket,
 	saveTicketToStorage,
 	removeStoredTicket,
-	clearStoredTickets
+	clearStoredTickets,
+	isTicketExpired,
+	ticketRemovalAt,
+	TICKET_TTL_MS
 } from './ticket-storage';
 import type { BookingTicket } from '../application/booking-store.svelte';
 
@@ -48,6 +51,13 @@ describe('ticket-storage', () => {
 			length: 0
 		} as Storage;
 		clearStoredTickets();
+		// The mock tickets are booked on 2026-09-03; read them a day later.
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-09-04T00:00:00Z'));
+	});
+
+	afterEach(() => {
+		vi.useRealTimers();
 	});
 
 	it('starts empty', () => {
@@ -90,5 +100,46 @@ describe('ticket-storage', () => {
 		saveTicketToStorage(MOCK_TICKET_2);
 		clearStoredTickets();
 		expect(getStoredTickets()).toEqual([]);
+	});
+
+	describe('30-day expiry (#1516)', () => {
+		const DAY = 24 * 60 * 60 * 1000;
+		const booked = Date.parse(MOCK_TICKET_1.booked_at);
+
+		it('keeps a ticket for 30 days and expires it after', () => {
+			expect(TICKET_TTL_MS).toBe(30 * DAY);
+			expect(isTicketExpired(MOCK_TICKET_1, booked + 30 * DAY)).toBe(false);
+			expect(isTicketExpired(MOCK_TICKET_1, booked + 30 * DAY + 1)).toBe(true);
+		});
+
+		it('keeps a ticket whose booking time cannot be read', () => {
+			expect(isTicketExpired({ booked_at: 'not a date' }, booked + 365 * DAY)).toBe(false);
+		});
+
+		it('drops expired tickets from storage when read, keeping the rest', () => {
+			saveTicketToStorage(MOCK_TICKET_1);
+			saveTicketToStorage({ ...MOCK_TICKET_2, booked_at: '2026-10-01T00:00:00Z' });
+			const now = Date.parse('2026-10-10T00:00:00Z');
+			expect(getStoredTickets(now).map((t) => t.code)).toEqual([MOCK_TICKET_2.code]);
+			expect(JSON.parse(store['smartshelter_public_booking_tickets'])).toHaveLength(1);
+		});
+
+		it('tells when a ticket leaves the device: 30 days after booking', () => {
+			expect(ticketRemovalAt(MOCK_TICKET_1)).toBe('2026-10-03T10:00:00.000Z');
+			expect(isTicketExpired(MOCK_TICKET_1, Date.parse(ticketRemovalAt(MOCK_TICKET_1)!))).toBe(
+				false
+			);
+		});
+
+		it('has no removal time for a ticket whose booking time cannot be read', () => {
+			expect(ticketRemovalAt({ booked_at: '' })).toBeNull();
+			expect(ticketRemovalAt({ booked_at: 'not a date' })).toBeNull();
+		});
+
+		it('removes the storage key once every ticket has expired', () => {
+			saveTicketToStorage(MOCK_TICKET_1);
+			expect(getStoredTickets(booked + 31 * DAY)).toEqual([]);
+			expect(store['smartshelter_public_booking_tickets']).toBeUndefined();
+		});
 	});
 });

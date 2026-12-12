@@ -39,6 +39,13 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 		ticketsClaimedToast:
 			'ใบลงทะเบียนได้รับการยืนยันเข้าศูนย์พักพิงแล้ว ระบบได้ลบข้อมูลออกจากอุปกรณ์',
 		confirmRemove: 'คุณต้องการลบใบลงทะเบียนนี้ออกจากเครื่องหรือไม่?',
+		clearDevice: 'ล้างข้อมูลในเครื่องนี้',
+		clearDeviceTitle: 'ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้?',
+		clearDeviceDesc:
+			'ใบลงทะเบียนทุกใบในเครื่องนี้จะถูกลบและกู้คืนไม่ได้ ถ้ายังไม่ได้เข้าศูนย์ ให้จดหรือบันทึกรหัสไว้ก่อน',
+		clearDeviceCancel: 'ยกเลิก',
+		clearDeviceConfirm: 'ลบทั้งหมด',
+		clearedDeviceToast: 'ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้แล้ว',
 		confirmVerified:
 			'คุณได้นำใบลงทะเบียนนี้ไปรายงานตัวยืนยันเข้าพักที่ศูนย์แล้วใช่หรือไม่?\n\nระบบจะลบใบลงทะเบียนนี้ออกจากอุปกรณ์',
 		verifiedToast: 'ยืนยันที่ศูนย์แล้ว ระบบได้ลบใบลงทะเบียนนี้ออกจากอุปกรณ์เรียบร้อย',
@@ -68,6 +75,13 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 		ticketsClaimedToast:
 			'Your registration was confirmed at the shelter, so it has been removed from this device.',
 		confirmRemove: 'Remove this registration slip from this device?',
+		clearDevice: 'Clear this device',
+		clearDeviceTitle: 'Remove every registration slip from this device?',
+		clearDeviceDesc:
+			'Every slip on this device will be removed and cannot be restored. If you have not checked in yet, note down the codes first.',
+		clearDeviceCancel: 'Cancel',
+		clearDeviceConfirm: 'Remove all',
+		clearedDeviceToast: 'All registration slips were removed from this device',
 		confirmVerified:
 			'Have you already used this slip to check in at the shelter?\n\nThe slip will be removed from this device.',
 		verifiedToast: 'Confirmed at the shelter. The slip has been removed from this device.',
