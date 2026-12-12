@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import { EvacueeProfileView } from '$lib/features/people';
+	import EvacueeProfilePage from '$lib/components/evacuee-profile-page.svelte';
 	import { shelterStore, persistSelectedShelter } from '$lib/stores/shelter.svelte';
 
 	const shelter = $derived(page.params.shelter ?? '');
@@ -30,7 +30,7 @@
 </svelte:head>
 
 {#if shelterReady && evacueeId}
-	<EvacueeProfileView {evacueeId}>
+	<EvacueeProfilePage {evacueeId}>
 		{#snippet backLink()}
 			<button
 				type="button"
@@ -41,5 +41,5 @@
 				<span>ย้อนกลับ</span>
 			</button>
 		{/snippet}
-	</EvacueeProfileView>
+	</EvacueeProfilePage>
 {/if}

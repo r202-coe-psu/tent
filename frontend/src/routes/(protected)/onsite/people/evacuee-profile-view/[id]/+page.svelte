@@ -3,7 +3,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import { EVACUEE_PROFILE_I18N, EvacueeProfileView } from '$lib/features/people';
+	import { EVACUEE_PROFILE_I18N } from '$lib/features/people';
+	import EvacueeProfilePage from '$lib/components/evacuee-profile-page.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 
@@ -16,7 +17,7 @@
 	<title>{t.documentTitle}</title>
 </svelte:head>
 
-<EvacueeProfileView evacueeId={data.id}>
+<EvacueeProfilePage evacueeId={data.id}>
 	{#snippet backLink()}
 		<button
 			type="button"
@@ -30,4 +31,4 @@
 			<span>{t.back}</span>
 		</button>
 	{/snippet}
-</EvacueeProfileView>
+</EvacueeProfilePage>

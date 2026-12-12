@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import BackLink from '$lib/components/back-link.svelte';
-	import { EvacueeProfileView } from '$lib/features/people';
+	import EvacueeProfilePage from '$lib/components/evacuee-profile-page.svelte';
 
 	let { data } = $props();
 </script>
@@ -10,7 +10,7 @@
 	<title>ข้อมูลผู้พักพิง · SmartShelter</title>
 </svelte:head>
 
-<EvacueeProfileView evacueeId={data.id}>
+<EvacueeProfilePage evacueeId={data.id}>
 	{#snippet backLink()}
 		<BackLink
 			href={resolve('/back-office/evacuee-management?tab=evacuee')}
@@ -18,4 +18,4 @@
 			class="-ml-3 gap-1 text-sm font-medium text-[#475569] [&_svg]:size-4"
 		/>
 	{/snippet}
-</EvacueeProfileView>
+</EvacueeProfilePage>
