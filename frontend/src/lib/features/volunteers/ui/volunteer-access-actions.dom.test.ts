@@ -21,6 +21,7 @@ vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function St
 
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
 const MANAGER = ['shelter:SH001', 'SH001:shelter_manager'];
+const SYSTEM_ADMIN = ['system_admin'];
 
 const volunteer = {
 	_id: 'volunteer:001',
@@ -106,6 +107,24 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 			expect(labels()).toEqual([]);
 		}
 	);
+
+	const manageHref = () =>
+		[...document.body.querySelectorAll('a')]
+			.find((a) => a.textContent?.trim() === 'จัดการบัญชีผู้ใช้')
+			?.getAttribute('href');
+
+	it('sends SA to the unlocked users page for a lapsed account (#1679)', async () => {
+		await render(SYSTEM_ADMIN, { kind: 'lapsed', loginName: 'vol@example.com', lastEnded: null });
+		expect(manageHref()).toBe('/system-management/users/vol%40example.com');
+	});
+
+	it.each([
+		['an active account', active],
+		['a suspended account', suspended]
+	])('keeps the shelter users page for %s', async (_l, status) => {
+		await render(MANAGER, status);
+		expect(manageHref()).toBe('/back-office/users/vol%40example.com');
+	});
 
 	it('still gives a verified, open profile with no account the grant button', async () => {
 		await render(COORDINATOR, { kind: 'none' });

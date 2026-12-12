@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+	matchesAccountFilter,
+	type VolunteerAccessStatus,
 	CLOSE_WAITS_FOR_ROLES_MESSAGE,
 	COORDINATOR_CLOSE_BLOCKED_MESSAGE,
 	accessEndingParts,
@@ -232,5 +234,34 @@ describe('rosterAccessStatus (CR-221 FR-25)', () => {
 		expect(rosterAccessStatus({ _id: 'V-999', user_name: 'z@x.com' }, true, byVolunteer)).toEqual({
 			kind: 'none'
 		});
+	});
+});
+
+describe('matchesAccountFilter (#1077)', () => {
+	const none: VolunteerAccessStatus = { kind: 'none' };
+	const active: VolunteerAccessStatus = { kind: 'active', loginName: 'a', roles: [] };
+	const lapsed: VolunteerAccessStatus = { kind: 'lapsed', loginName: 'a', lastEnded: null };
+	const off: VolunteerAccessStatus = { kind: 'deactivated', loginName: 'a', roles: [] };
+
+	it('keeps an account with a role apart from one whose access ended', () => {
+		expect([none, active, lapsed, off].map((s) => matchesAccountFilter(s, 'has_access'))).toEqual([
+			false,
+			true,
+			false,
+			false
+		]);
+		expect([none, active, lapsed, off].map((s) => matchesAccountFilter(s, 'no_access'))).toEqual([
+			false,
+			false,
+			true,
+			true
+		]);
+		expect([none, active, lapsed, off].map((s) => matchesAccountFilter(s, 'no_account'))).toEqual([
+			true,
+			false,
+			false,
+			false
+		]);
+		expect([none, active, lapsed, off].every((s) => matchesAccountFilter(s, ''))).toBe(true);
 	});
 });
