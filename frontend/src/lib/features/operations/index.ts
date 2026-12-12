@@ -255,6 +255,8 @@ export {
 	useTransfers,
 	useTransfer,
 	usePendingTransferCount,
+	usePendingTransfers,
+	useTransferHistory,
 	useCreateTransfer,
 	useDispatchTransfer,
 	useReceiveTransfer,

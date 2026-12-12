@@ -11,6 +11,9 @@ type TransfersState = {
 	isLoading: boolean;
 	isFetching: boolean;
 	refetch: () => void;
+	hasNextPage?: boolean;
+	isFetchingNextPage?: boolean;
+	fetchNextPage?: () => void;
 };
 const transfers = vi.hoisted(() => ({
 	current: {
@@ -25,7 +28,12 @@ const transfers = vi.hoisted(() => ({
 vi.mock('../application/queries', () => {
 	const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
 	return {
-		useTransfers: () => transfers.current,
+		// History pages and the pending list read the same fixture rows (#949).
+		useTransferHistory: () => ({
+			...transfers.current,
+			data: transfers.current.data ? { pages: [transfers.current.data] } : undefined
+		}),
+		usePendingTransfers: () => transfers.current,
 		useDispatchTransfer: mutation,
 		useReceiveTransfer: mutation,
 		useCancelTransfer: mutation,
@@ -163,5 +171,35 @@ describe('transfer route', () => {
 		const row = document.body.querySelector('tbody tr');
 		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่');
 		expect(row?.textContent).toContain('SH001 → SH002');
+	});
+});
+
+describe('transfer history paging (#949)', () => {
+	const loadMore = () =>
+		[...document.body.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('โหลดเพิ่ม')
+		) as HTMLButtonElement | undefined;
+	const row = {
+		_id: 'stock_transfer:01',
+		type: 'stock_transfer',
+		from_shelter: 'SH001',
+		to_shelter: 'SH002',
+		items: [],
+		status: 'received'
+	};
+
+	it('offers โหลดเพิ่ม while older transfers remain, and fetches the next page', async () => {
+		const fetchNextPage = vi.fn();
+		await render({ data: [row], hasNextPage: true, fetchNextPage });
+
+		loadMore()?.click();
+
+		expect(fetchNextPage).toHaveBeenCalled();
+	});
+
+	it('hides โหลดเพิ่ม once the last page is loaded', async () => {
+		await render({ data: [row], hasNextPage: false });
+
+		expect(loadMore()).toBeUndefined();
 	});
 });

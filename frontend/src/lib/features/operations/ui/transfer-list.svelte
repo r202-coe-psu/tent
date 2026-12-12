@@ -7,7 +7,8 @@
 	import { getShelterCode } from '$lib/db/shelter';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import {
-		useTransfers,
+		useTransferHistory,
+		usePendingTransfers,
 		useDispatchTransfer,
 		useReceiveTransfer,
 		useCancelTransfer,
@@ -43,7 +44,8 @@
 	import PackagePlus from '@lucide/svelte/icons/package-plus';
 	import Eye from '@lucide/svelte/icons/eye';
 
-	const transfersQuery = useTransfers();
+	const transfersQuery = useTransferHistory();
+	const pendingQuery = usePendingTransfers();
 	const dispatchMutation = useDispatchTransfer();
 	const receiveMutation = useReceiveTransfer();
 	const cancelMutation = useCancelTransfer();
@@ -132,32 +134,36 @@
 			resumeMutation.isPending
 	);
 
-	const transfers = $derived(transfersQuery.data ?? []);
+	const transfers = $derived(transfersQuery.data?.pages.flat() ?? []);
+	const pendingTransfers = $derived(pendingQuery.data ?? []);
 	/** A refused or failed list is not an empty one — say which (#571). */
-	const listForbidden = $derived(transfersQuery.error instanceof TransferForbiddenError);
+	const listForbidden = $derived(
+		transfersQuery.error instanceof TransferForbiddenError ||
+			pendingQuery.error instanceof TransferForbiddenError
+	);
 	// A background refetch that fails keeps the list it already has, so only a refusal or a list
 	// that never loaded replaces the cards with the alert.
 	const listUnavailable = $derived(
-		transfersQuery.isError && (listForbidden || transfersQuery.data === undefined)
+		listForbidden ||
+			(transfersQuery.isError && transfersQuery.data === undefined) ||
+			(pendingQuery.isError && pendingQuery.data === undefined)
 	);
 
 	let detailId = $state<string | null>(null);
 	let detailOpen = $state(false);
-	const detailTransfer = $derived(transfers.find((t) => t._id === detailId) ?? null);
+	const detailTransfer = $derived(
+		pendingTransfers.find((t) => t._id === detailId) ??
+			transfers.find((t) => t._id === detailId) ??
+			null
+	);
 
 	function openDetail(t: StockTransfer) {
 		detailId = t._id;
 		detailOpen = true;
 	}
 
-	const incomingPending = $derived(
-		transfers.filter((t) => t.to_shelter === ownShelter && t.status === 'shipped')
-	);
-	const outgoingPending = $derived(
-		transfers.filter(
-			(t) => t.from_shelter === ownShelter && (t.status === 'requested' || t.status === 'disputed')
-		)
-	);
+	const incomingPending = $derived(pendingTransfers.filter((t) => t.to_shelter === ownShelter));
+	const outgoingPending = $derived(pendingTransfers.filter((t) => t.from_shelter === ownShelter));
 
 	function errorMessage(err: unknown): string {
 		return err instanceof Error ? err.message : 'เกิดข้อผิดพลาด';
@@ -296,10 +302,13 @@
 						variant="outline"
 						size="sm"
 						class="min-h-11"
-						disabled={transfersQuery.isFetching}
-						onclick={() => transfersQuery.refetch()}
+						disabled={transfersQuery.isFetching || pendingQuery.isFetching}
+						onclick={() => {
+							transfersQuery.refetch();
+							pendingQuery.refetch();
+						}}
 					>
-						{transfersQuery.isFetching ? 'กำลังโหลด…' : 'ลองใหม่'}
+						{transfersQuery.isFetching || pendingQuery.isFetching ? 'กำลังโหลด…' : 'ลองใหม่'}
 					</Button>
 				</div>
 			{/if}
@@ -319,7 +328,7 @@
 						</span>
 					{/if}
 				</div>
-				{#if transfersQuery.isLoading}
+				{#if pendingQuery.isLoading}
 					<p class="text-sm text-muted-foreground">กำลังโหลด…</p>
 				{:else if incomingPending.length === 0}
 					<p class="text-sm text-muted-foreground">ไม่มีรายการรอตรวจรับ</p>
@@ -359,7 +368,7 @@
 						</span>
 					{/if}
 				</div>
-				{#if transfersQuery.isLoading}
+				{#if pendingQuery.isLoading}
 					<p class="text-sm text-muted-foreground">กำลังโหลด…</p>
 				{:else if outgoingPending.length === 0}
 					<p class="text-sm text-muted-foreground">ไม่มีรายการรอส่งมอบ</p>
@@ -501,6 +510,19 @@
 						{/each}
 					</Table.Body>
 				</Table.Root>
+				{#if transfersQuery.hasNextPage}
+					<div class="mt-4 flex justify-center">
+						<Button
+							variant="outline"
+							size="sm"
+							class="min-h-11"
+							disabled={transfersQuery.isFetchingNextPage}
+							onclick={() => transfersQuery.fetchNextPage()}
+						>
+							{transfersQuery.isFetchingNextPage ? 'กำลังโหลด…' : 'โหลดเพิ่ม'}
+						</Button>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}
