@@ -71,6 +71,12 @@ describe('OverviewSitesSection — hidden shelters (#1515)', () => {
 		);
 	});
 
+	it('drops the count when every row is hidden, so it never reads "1 of 1"', async () => {
+		await mountSites([site('SH004', false)]);
+		expect(document.body.querySelectorAll('[data-testid="hidden-site-badge"]')).toHaveLength(1);
+		expect(document.body.querySelector('[data-testid="hidden-sites-count"]')).toBeNull();
+	});
+
 	it('shows no badge and no count when every shelter is on the public plane', async () => {
 		await mountSites([site('SH001', true), site('SH002', true)]);
 

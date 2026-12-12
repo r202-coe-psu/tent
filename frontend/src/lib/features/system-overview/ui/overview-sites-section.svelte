@@ -72,7 +72,8 @@
 			<Card.Description class="text-sm text-slate-500">
 				{t.sitesDescription}
 			</Card.Description>
-			{#if sites && hiddenTotal > 0}
+			<!-- Not when every row is hidden (e.g. the hidden-only filter): the badges already say it. -->
+			{#if sites && hiddenTotal > 0 && hiddenTotal < total}
 				<p class="mt-1 text-sm text-slate-600" data-testid="hidden-sites-count">
 					{t.hiddenSitesCount(hiddenTotal, total)}
 				</p>
