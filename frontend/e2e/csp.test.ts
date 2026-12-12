@@ -72,7 +72,7 @@ test('scans a pass with the camera and signs in, with no violation', async ({ pa
 	const violations = await watchViolations(page);
 	await mockPortal(page);
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 	await expect(page).toHaveURL(DASHBOARD, { timeout: 15_000 });
 	expect(await violations()).toEqual([]);
 });

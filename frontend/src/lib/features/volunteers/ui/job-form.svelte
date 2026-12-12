@@ -467,7 +467,7 @@
 
 			{#if isEdit && assignmentsQuery.isError}
 				<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-					โหลดรายชื่ออาสาที่ถือที่นั่งไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
+					โหลดรายชื่ออาสาที่อยู่ในกะไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
 				</p>
 			{/if}
 

@@ -15,7 +15,7 @@ test.use({ launchOptions: { args: fakeCameraArgs(writeQrVideo(TOKEN, 'ticket')) 
 test('signs in on the scan alone, and remembers nothing unless asked', async ({ page }) => {
 	const resolveCalls = await mockPortal(page);
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 
 	// No "เข้าสู่ระบบ" press — the scan itself signs in.
 	await expect(page).toHaveURL(DASHBOARD, { timeout: 15_000 });

@@ -25,7 +25,7 @@ export const profileEditI18n: Record<LanguageCode, ProfileEditTranslations> = {
 		title: 'แก้ไขโปรไฟล์อาสาสมัคร',
 		occupationLabel: 'อาชีพ',
 		noProfile:
-			'ยังไม่พบโปรไฟล์ของคุณในระบบ — ลองจองงานอาสาสมัครสักงานก่อน แล้วกลับมาแก้ไขได้ที่นี่',
+			'ยังไม่พบโปรไฟล์ของคุณในระบบ — ลองสมัครงานอาสาสมัครสักงานก่อน แล้วกลับมาแก้ไขได้ที่นี่',
 		noVolunteerCode: 'ยังไม่มีรหัสอาสา',
 		verified: 'ยืนยันตัวตนแล้ว',
 		shelters: (codes) => `ศูนย์ที่มีโปรไฟล์: ${codes}`,
@@ -35,7 +35,7 @@ export const profileEditI18n: Record<LanguageCode, ProfileEditTranslations> = {
 		selectedCount: (count) => `เลือกแล้ว ${count} ทักษะ`,
 		controlledTitle:
 			'ทักษะที่ต้องตรวจใบรับรอง — เจ้าหน้าที่ต้องตรวจใบรับรองก่อนรับงานที่ใช้ทักษะนี้',
-		controlledTag: '(ควบคุม)',
+		controlledTag: '(ต้องตรวจใบรับรอง)',
 		selfReportedNote:
 			'ทักษะที่เลือกเป็นข้อมูลที่ท่านแจ้งเอง ใช้ประกอบการพิจารณาของเจ้าหน้าที่ — งานอาสาสมัครที่ต้องใช้ทักษะที่ต้องมีใบรับรอง (เช่น การแพทย์) ยังต้องผ่านการตรวจใบรับรองเหมือนเดิม',
 		cancel: 'ยกเลิก',
