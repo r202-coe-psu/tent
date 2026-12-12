@@ -558,7 +558,7 @@ test.describe(
 						],
 						registered_via: 'web',
 						status: 'open',
-						created_at: '2026-09-09T03:00:00.000Z'
+						created_at: new Date().toISOString() // fresh: tickets older than 30 days are dropped from the device (#1516)
 					})
 				});
 			});
@@ -639,7 +639,7 @@ test.describe(
 							],
 							registered_via: 'web',
 							status: 'open',
-							created_at: '2026-09-09T03:00:00.000Z'
+							created_at: new Date().toISOString() // fresh: tickets older than 30 days are dropped from the device (#1516)
 						})
 					});
 				});
