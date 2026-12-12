@@ -1299,6 +1299,14 @@
 								statusLocked={closeJobRunning}
 							/>
 						</div>
+						{#if isExternal}
+							<div
+								class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+								data-testid="external-address"
+							>
+								<BasicInfoSection {form} {formData} part="address" {isEdit} />
+							</div>
+						{/if}
 						{#if !isExternal}
 							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
 								<ZonesSection

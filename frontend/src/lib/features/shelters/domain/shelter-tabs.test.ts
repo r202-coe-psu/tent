@@ -146,6 +146,15 @@ describe('tabPatchInput', () => {
 		expect(tabPatchInput(asForm(doc), 'general').capacity).toBe(80);
 	});
 
+	it('sends the address with the general tab for an external shelter only', () => {
+		const address = { province: 'สงขลา', district: 'หาดใหญ่', subdistrict: 'คอหงส์' };
+		const ext = { ...doc, ...address, is_external: true, zones: [] };
+		expect(tabPatchInput(asForm(ext), 'general')).toMatchObject(address);
+		expect(tabPatchInput(asForm({ ...doc, ...address }), 'general')).not.toHaveProperty('province');
+		const edited = { ...ext, province: 'ปัตตานี' };
+		expect(dirtyTabs(asForm(edited), asForm(ext))).toContain('general');
+	});
+
 	it('leaves capacity out for an external shelter', () => {
 		const ext = { ...doc, is_external: true, zones: [], capacity: undefined };
 		expect(tabPatchInput(asForm(ext), 'general').capacity).toBeUndefined();

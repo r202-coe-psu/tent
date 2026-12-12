@@ -88,8 +88,22 @@ export function parseShelterTab(value: string | null | undefined): ShelterTabId 
 
 type FormLike = Partial<Shelter> & Record<string, unknown>;
 
-function ownTopLevelKeys(tab: ShelterTabId): string[] {
-	return SHELTER_TAB_FIELDS[tab].filter((f) => !f.includes('.'));
+export const EXTERNAL_GENERAL_ADDRESS_FIELDS = [
+	'municipality_zone',
+	'community',
+	'address_no',
+	'village_no',
+	'subdistrict',
+	'district',
+	'province',
+	'postal_code'
+] as const;
+
+function ownTopLevelKeys(tab: ShelterTabId, data?: FormLike): string[] {
+	const own = SHELTER_TAB_FIELDS[tab].filter((f) => !f.includes('.'));
+	return tab === 'general' && data?.is_external === true
+		? [...own, ...EXTERNAL_GENERAL_ADDRESS_FIELDS]
+		: own;
 }
 
 function withoutSubStorage(commonAreas: unknown): Record<string, unknown> {
@@ -100,7 +114,7 @@ function withoutSubStorage(commonAreas: unknown): Record<string, unknown> {
 
 export function tabSlice(data: FormLike, tab: ShelterTabId): Record<string, unknown> {
 	const slice: Record<string, unknown> = {};
-	for (const key of ownTopLevelKeys(tab)) {
+	for (const key of ownTopLevelKeys(tab, data)) {
 		slice[key] = key === 'common_areas' ? withoutSubStorage(data[key]) : data[key];
 	}
 	if (tab === 'service-points') {
