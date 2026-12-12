@@ -1,7 +1,7 @@
 import { bulkDocsDetailed } from '$lib/db/couch-db';
 import { paginateItems } from '$lib/db/paginate';
 import { createRemoteRepository, type Repository, type PaginatedResult } from '$lib/db/repository';
-import { makeDocId, now, touch, type AuthorContext } from '$lib/db/model';
+import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
@@ -309,6 +309,17 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	async listHouseholdMembers(householdId: string): Promise<Evacuee[]> {
 		const docs = await this.repo.find<Evacuee>({
 			selector: { type: 'evacuee', household_id: householdId },
+			limit: 10_000
+		});
+		return docs.filter(isEvacuee);
+	}
+
+	async listByEmergencyContactPhone(phone: string): Promise<Evacuee[]> {
+		// Stored numbers are normalised on write (`emergencyContactRequiredSchema`), so match the same form.
+		const normalized = normalizeThaiPhone(phone);
+		if (!normalized) return [];
+		const docs = await this.repo.find<Evacuee>({
+			selector: { type: 'evacuee', 'emergency_contact.phone': normalized },
 			limit: 10_000
 		});
 		return docs.filter(isEvacuee);

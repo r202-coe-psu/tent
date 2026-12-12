@@ -122,6 +122,12 @@ export interface PeopleRepository {
 	/** Members linked to one household, resolved through the household_id Mango index. */
 	listHouseholdMembers(householdId: string): Promise<Evacuee[]>;
 	/**
+	 * Evacuees whose `emergency_contact.phone` equals `phone` (Mango selector on the
+	 * `evacuee-type-emergency-phone-idx` index). The phone is normalised first; blank → `[]`.
+	 * Includes the evacuee that owns the phone, so callers exclude themselves.
+	 */
+	listByEmergencyContactPhone(phone: string): Promise<Evacuee[]>;
+	/**
 	 * Paginated list of evacuees — optional `search` filters before paging. `sort` defaults to
 	 * newest-registered first (#1061).
 	 */
