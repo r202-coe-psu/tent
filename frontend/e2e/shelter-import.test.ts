@@ -294,7 +294,7 @@ test('imports valid spreadsheet rows, skips invalid rows, and records the outcom
 	valid[16] = '120';
 	const invalid = Array(HEADERS.length).fill('');
 	invalid[0] = 'ศูนย์พักพิง E2E ผิดพลาด';
-	invalid[16] = '';
+	invalid[1] = 'ไม่มีสถานะนี้';
 
 	await page.locator('input[type="file"]').setInputFiles({
 		name: 'shelters-e2e.xlsx',
@@ -305,7 +305,7 @@ test('imports valid spreadsheet rows, skips invalid rows, and records the outcom
 	await expect(page.getByText('shelters-e2e.xlsx')).toBeVisible();
 	await expect(page.getByText('พร้อมนำเข้า 1')).toBeVisible();
 	await expect(page.getByText(/พร้อมนำเข้า\s+1\s+·\s+ผิดพลาด\s+1/)).toBeVisible();
-	await expect(page.getByText('ต้องระบุความจุสูงสุด (คน)')).toBeVisible();
+	await expect(page.getByText(/ค่าต้องเป็นหนึ่งใน/).first()).toBeVisible();
 	await expect(page.getByRole('button', { name: 'นำเข้า 1 ศูนย์' })).toBeEnabled();
 
 	await page.getByRole('button', { name: 'นำเข้า 1 ศูนย์' }).click();
@@ -318,7 +318,8 @@ test('imports valid spreadsheet rows, skips invalid rows, and records the outcom
 			row: 1,
 			shelter: expect.objectContaining({
 				name: 'ศูนย์พักพิง E2E พร้อมนำเข้า',
-				capacity: 120
+				capacity: 10,
+				zones: [expect.objectContaining({ is_default: true, capacity: 10 })]
 			})
 		}),
 		expect.objectContaining({ row: 2 })
@@ -481,7 +482,8 @@ test('does not submit or log an all-invalid workbook', async ({ page }) => {
 	await page.goto(`${BASE}${IMPORT_PATH}`);
 
 	const invalid = Array(HEADERS.length).fill('');
-	invalid[0] = 'ศูนย์พักพิง E2E ไม่มีความจุ';
+	invalid[0] = 'ศูนย์พักพิง E2E สถานะผิด';
+	invalid[1] = 'ไม่มีสถานะนี้';
 	await page.locator('input[type="file"]').setInputFiles({
 		name: 'all-invalid.xlsx',
 		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
