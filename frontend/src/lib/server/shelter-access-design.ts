@@ -424,8 +424,8 @@ export const TICKET_DISTRIBUTION_MANGO_INDEXES = [
  *  - **role gate** on `stock_ledger` — only warehouse staff / managers may move stock; the one
  *    exception for `donation_staff` is a positive `reason: 'donation'` receipt (CR-227).
  *  - **role gate** on `recipe` — SM, warehouse, supply and kitchen staff of this shelter (CR-217).
- *  - **role gate** on `replenishment_policy` / `requirement_group` / `food_sphere_standard` — SM and
- *    warehouse staff of this shelter (CR-235); on `sop_override` — SM only (CR-235). Both cover `_deleted`.
+ *  - **role gate** on `replenishment_policy` / `food_sphere_standard` — SM and warehouse staff;
+ *    `requirement_group` is read-only here and written through the central BFF; `sop_override` — SM only.
  *
  * `_admin` bypasses so provisioning/seed writes are not blocked. NOTE: the
  * back-office intake route writes with admin credentials, so it does NOT pass
@@ -557,6 +557,13 @@ ${consentVduClause()}
         throw { forbidden: 'lot_counter last must only increase' };
       }
     }
+  }
+  if ((newDoc.type === 'requirement_group' || (oldDoc && oldDoc.type === 'requirement_group')) &&
+      userCtx.roles.indexOf('_admin') === -1) {
+    if (oldDoc && !newDoc._deleted && newDoc.type !== oldDoc.type) {
+      throw { forbidden: 'Cannot change type of ' + oldDoc.type + ' document' };
+    }
+    throw { forbidden: 'requirement_group is managed through the central service' };
   }
   if (isCouchAdmin && !isRoleAssessmentWrite) return;
   if (newDoc.type === 'unit_of_measure' || (oldDoc && oldDoc.type === 'unit_of_measure')) {

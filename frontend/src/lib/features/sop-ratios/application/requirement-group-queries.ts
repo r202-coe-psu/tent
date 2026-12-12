@@ -1,8 +1,9 @@
 import { createQuery, createMutation, useQueryClient } from '@tanstack/svelte-query';
 import { toast } from 'svelte-sonner';
 import { authStore } from '$lib/stores/auth.svelte';
+import { isSystemAdmin } from '$lib/auth/roles';
 import { requirementGroupRepository } from '../data/requirement-group.remote';
-import type { RequirementGroupInput } from '../domain/requirement-group';
+import type { RequirementGroup, RequirementGroupInput } from '../domain/requirement-group';
 
 export const requirementGroupKeys = {
 	all: ['sop_ratios', 'requirement_groups'] as const,
@@ -28,15 +29,22 @@ export const useSaveRequirementGroup = () => {
 		mutationFn: async ({
 			id,
 			input,
-			shelterCode
+			shelterCode,
+			expectedGroup
 		}: {
 			id: string;
 			input: RequirementGroupInput;
 			shelterCode?: string;
+			expectedGroup: RequirementGroup | null;
 		}) => {
-			const createdBy = authStore.user?.name ?? 'unknown';
 			const repo = requirementGroupRepository();
-			return repo.save(id, input, { createdBy, shelterCode });
+			if (
+				(input.source !== 'SHELTER_OVERRIDE' || !shelterCode) &&
+				!isSystemAdmin(authStore.user?.roles ?? [])
+			) {
+				throw new Error('ต้องเป็นผู้ดูแลระบบเพื่อแก้ไขกลุ่มความต้องการส่วนกลาง');
+			}
+			return repo.save(id, input, { shelterCode, expectedGroup });
 		},
 		// Returned so `mutateAsync` resolves only after the list has refetched: the form closes back
 		// to that list, and an edit opened from a stale row would show the values just replaced.

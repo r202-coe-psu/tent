@@ -46,6 +46,7 @@
 	let isDeleteDialogOpen = $state(false);
 
 	const groups = $derived(reqGroupsQuery.data ?? []);
+	const centralAvailable = $derived(reqGroupsQuery.isSuccess && !reqGroupsQuery.isError);
 	const itemNameMap = $derived(
 		new Map(
 			(itemMastersQuery.data ?? []).map((im) => [
@@ -168,10 +169,20 @@
 					<p class="text-sm text-slate-600">
 						จัดการกลุ่มความต้องการสารอาหาร หน่วยนับกลาง และรายการสินค้าในกลุ่ม
 					</p>
+					{#if reqGroupsQuery.isError}
+						<p class="mt-2 text-sm text-amber-800" role="status">
+							{#if reqGroupsQuery.data}
+								ระบบกลางยังไม่พร้อม กำลังแสดงข้อมูลที่โหลดไว้ก่อนหน้า และระงับการแก้ไขกลุ่มชั่วคราว
+							{:else}
+								อ่านข้อมูลกลุ่มจากระบบกลางไม่ได้ จึงระงับการแก้ไขชั่วคราว
+							{/if}
+						</p>
+					{/if}
 				</div>
 				{#if isSA || canEditOverride}
 					<Button
 						type="button"
+						disabled={!centralAvailable}
 						onclick={showCreateForm}
 						class="min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930]"
 					>
@@ -296,6 +307,7 @@
 												{#if isSA || canEditOverride}
 													<Button
 														variant="outline"
+														disabled={!centralAvailable}
 														onclick={() => showEditForm(group)}
 														class="min-h-11 gap-1.5 rounded-lg border-slate-300 text-sm font-semibold whitespace-nowrap"
 													>
@@ -306,6 +318,7 @@
 														{#if (group.status ?? 'active') === 'active'}
 															<Button
 																variant="destructive"
+																disabled={!centralAvailable}
 																onclick={() => openDeleteDialog(group)}
 																class="min-h-11 gap-1.5 rounded-lg text-sm font-semibold whitespace-nowrap"
 															>
@@ -315,7 +328,7 @@
 														{:else}
 															<Button
 																variant="outline"
-																disabled={setStatusMutation.isPending}
+																disabled={!centralAvailable || setStatusMutation.isPending}
 																onclick={() => handleReactivate(group)}
 																class="min-h-11 gap-1.5 rounded-lg border-slate-300 text-sm font-semibold whitespace-nowrap text-emerald-700 hover:text-emerald-800"
 															>
@@ -370,7 +383,9 @@
 		{#if isSA || canEditOverride}
 			<RequirementGroupForm
 				group={selectedGroup}
+				requirementGroups={groups}
 				isEdit={viewMode === 'edit'}
+				{centralAvailable}
 				{shelterCode}
 				onsuccess={backToList}
 				oncancel={backToList}
@@ -412,7 +427,7 @@
 			</AlertDialog.Cancel>
 			<AlertDialog.Action
 				class="bg-destructive text-white hover:bg-destructive/90"
-				disabled={deleteMutation.isPending}
+				disabled={!centralAvailable || deleteMutation.isPending}
 				onclick={(e) => {
 					e.preventDefault();
 					handleConfirmDelete();

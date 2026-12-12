@@ -2,14 +2,17 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { RequirementGroupRemoteRepository } from './requirement-group.remote';
 import { FoodSphereRemoteRepository } from './food-sphere.remote';
 import { ReplenishmentPolicyRemoteRepository } from './replenishment-policy.remote';
-import type { RequirementGroup } from '../domain/requirement-group';
 import type { FoodSphereStandard } from '../domain/food-sphere';
 import type { ReplenishmentPolicy } from '../domain/replenishment-policy';
 import * as couchDb from '$lib/db/couch-db';
 
+const serviceFetch = vi.hoisted(() => vi.fn());
+vi.mock('$lib/api/service', () => ({ serviceFetch }));
+
 describe('SOP Parameters Soft Delete Remote Repositories', () => {
 	beforeEach(() => {
 		vi.restoreAllMocks();
+		serviceFetch.mockReset();
 	});
 
 	describe('RequirementGroupRemoteRepository', () => {
@@ -28,12 +31,7 @@ describe('SOP Parameters Soft Delete Remote Repositories', () => {
 				created_by: 'system'
 			};
 
-			vi.spyOn(couchDb, 'getDoc').mockResolvedValue(
-				rawDoc as unknown as Awaited<ReturnType<typeof couchDb.getDoc>>
-			);
-			vi.spyOn(couchDb, 'allDocsByType').mockResolvedValue([
-				rawDoc
-			] as unknown as RequirementGroup[]);
+			serviceFetch.mockResolvedValue({ groups: [rawDoc] });
 
 			const fetched = await repo.get('requirement_group:FOOD_ENERGY');
 			expect(fetched?.status).toBe('active');
@@ -44,71 +42,31 @@ describe('SOP Parameters Soft Delete Remote Repositories', () => {
 
 		it('delete performs soft-delete by setting status to inactive', async () => {
 			const repo = new RequirementGroupRemoteRepository();
-			const existingDoc = {
-				_id: 'requirement_group:FOOD_ENERGY',
-				_rev: '1-rev',
-				type: 'requirement_group' as const,
-				schema_v: 1 as const,
-				name: 'พลังงานอาหาร',
-				standard_uom: 'kcal',
-				status: 'active' as const,
-				source: 'SPHERE_BASELINE' as const,
-				created_at: '2026-07-16T00:00:00.000Z',
-				updated_at: '2026-07-16T00:00:00.000Z',
-				created_by: 'system'
-			};
 
-			vi.spyOn(couchDb, 'getDoc').mockResolvedValue(
-				existingDoc as unknown as Awaited<ReturnType<typeof couchDb.getDoc>>
-			);
-			const putSpy = vi
-				.spyOn(couchDb, 'putDoc')
-				.mockImplementation(
-					async (_db, doc) => doc as unknown as ReturnType<typeof couchDb.putDoc>
-				);
+			serviceFetch.mockResolvedValue({ ok: true });
 
 			await repo.delete('requirement_group:FOOD_ENERGY');
-			expect(putSpy).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(serviceFetch).toHaveBeenCalledWith(
+				'/api/v1/sop-ratios/requirement-groups',
 				expect.objectContaining({
-					_id: 'requirement_group:FOOD_ENERGY',
-					status: 'inactive'
+					method: 'PATCH',
+					body: expect.stringContaining('inactive')
 				})
 			);
 		});
 
 		it('setStatus allows reactivating an inactive requirement group', async () => {
 			const repo = new RequirementGroupRemoteRepository();
-			const existingDoc = {
-				_id: 'requirement_group:FOOD_ENERGY',
-				_rev: '2-rev',
-				type: 'requirement_group' as const,
-				schema_v: 1 as const,
-				name: 'พลังงานอาหาร',
-				standard_uom: 'kcal',
-				status: 'inactive' as const,
-				source: 'SPHERE_BASELINE' as const,
-				created_at: '2026-07-16T00:00:00.000Z',
-				updated_at: '2026-07-16T00:00:00.000Z',
-				created_by: 'system'
-			};
 
-			vi.spyOn(couchDb, 'getDoc').mockResolvedValue(
-				existingDoc as unknown as Awaited<ReturnType<typeof couchDb.getDoc>>
-			);
-			const putSpy = vi
-				.spyOn(couchDb, 'putDoc')
-				.mockImplementation(
-					async (_db, doc) => doc as unknown as ReturnType<typeof couchDb.putDoc>
-				);
+			serviceFetch.mockResolvedValue({ ok: true });
 
 			const updated = await repo.setStatus('requirement_group:FOOD_ENERGY', 'active');
-			expect(updated?.status).toBe('active');
-			expect(putSpy).toHaveBeenCalledWith(
-				expect.anything(),
+			expect(updated).toBeNull();
+			expect(serviceFetch).toHaveBeenCalledWith(
+				'/api/v1/sop-ratios/requirement-groups',
 				expect.objectContaining({
-					_id: 'requirement_group:FOOD_ENERGY',
-					status: 'active'
+					method: 'PATCH',
+					body: expect.stringContaining('active')
 				})
 			);
 		});

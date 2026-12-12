@@ -199,6 +199,9 @@ async function syncCatalogAccessDesign(
   if (userCtx.roles.indexOf('_admin') !== -1) {
     return;
   }
+  if (newDoc.type === 'requirement_group' || (oldDoc && oldDoc.type === 'requirement_group')) {
+    throw({ forbidden: 'requirement_group is managed through the central service' });
+  }
   if (newDoc.updated_by !== undefined && newDoc.updated_by !== null && newDoc.updated_by !== userCtx.name) {
     throw({ forbidden: 'updated_by must match the authenticated user' });
   }

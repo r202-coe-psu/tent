@@ -2,7 +2,7 @@
 title: Smart Shelter — Data Model (CouchDB remote-first) v3
 status: draft for review
 created: 2026-06-11
-updated: 2026-11-24
+updated: 2026-11-29
 note: ออกแบบใหม่ทั้งหมด — ไม่สืบทอดจาก docs/data v2.0 (retired 2026-06-11); decision sync 2026-06-15 เลือก MongoDB projection สำหรับ public tier และ EOC read-model; decision sync 2026-11-24: เพิ่มแถว view `demographics_by_country_age` / `prereg_by_created` (§4) โดยไม่ต้องมี CR (บันทึก view ที่ #1502 เพิ่ม ไม่เปลี่ยน field/rule/schema_v)
 ---
 
@@ -53,6 +53,8 @@ device app  ⇄ WAN ⇄  central (CouchDB)
 | `central_ops`             | ✓ เท่านั้น                                        | —                                              | —                                                         | central-only service/read model & cross-tenant store                                                                                                                                                 | — (search_audit, export_job, `counter:shelter`, `referral`, `referral_close_job`, `referral_close_lock` — CR-168, `shelter_close_job`, `shelter_close_lock` — CR-243)                                                                                                                              |
 | `printing_devices`        | ✓ เท่านั้น                                        | —                                              | no browser access                                         | server-side เท่านั้น ด้วย service user `printing_service` (เครื่องพิมพ์ `print_device`, registry `printing_db`, `print_housekeeping`) — [CR-222](../changes/14-kiosk/CR-222-station-print-server.md) | — (ไม่ replicate, worker ไม่ sync เข้า MongoDB)                                                                                                                                                                                                |
 | `printing_{shelter_code}` | ✓ เท่านั้น (สร้างตอนเพิ่มเครื่องพิมพ์แรกของศูนย์) | —                                              | no disconnected read cache                                | คิวงานพิมพ์ `print_job` ของศูนย์: staff สร้างงานด้วย cookie ตัวเองผ่าน BFF (VDU บังคับ) · Pi / housekeeping ผ่าน BFF ด้วย `printing_service` — CR-222                                                | — (ไม่ replicate, worker ไม่ sync เข้า MongoDB · WAN ล่ม = พิมพ์ผ่านเครื่องพิมพ์ไม่ได้ ใช้พรีวิว PDF แทน)                                                                                                                                      |
+
+**Draft `draft-centralized-requirement-groups`:** สำหรับ requirement groups เท่านั้น `central_ops` ใช้ browser session cache ที่โหลดไว้แล้วเมื่อ central ล่ม โดยแสดง stale notice และระงับ writes; config นี้ไม่ replicate ไป edge.
 
 - 1 ศูนย์ = 1 db → ปิดศูนย์ = หยุด replication + purge ทั้ง db ที่ central, ล้าง edge server ทั้งเครื่อง
 - **ปิดศูนย์ (`closed` หรือ `cancelled`) — งานพิมพ์ ([CR-222](../changes/14-kiosk/CR-222-station-print-server.md) O-11):** ทำทันทีไม่รอ DB ว่าง ตามลำดับ
