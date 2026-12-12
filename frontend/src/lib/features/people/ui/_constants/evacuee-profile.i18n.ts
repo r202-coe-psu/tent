@@ -167,7 +167,6 @@ const th = {
 	photoModal: {
 		title: 'รูปโปรไฟล์',
 		description: (name: string) => `เปลี่ยนหรือลบรูปโปรไฟล์ของ ${name}`,
-		takePhoto: 'ถ่ายรูปใหม่',
 		upload: 'อัปโหลดจากเครื่อง',
 		remove: 'ลบรูป',
 		hint: 'ใช้รูปหน้าตรง เห็นใบหน้าชัด ใช้ยืนยันตัวตนตอนรับของและเช็กอิน'
@@ -512,7 +511,6 @@ const en: typeof th = {
 	photoModal: {
 		title: 'Profile photo',
 		description: (name: string) => `Change or remove the profile photo of ${name}`,
-		takePhoto: 'Take a new photo',
 		upload: 'Upload from device',
 		remove: 'Remove photo',
 		hint: 'Use a straight-on photo with the face clearly visible. It is used to verify identity when collecting items and checking in.'

@@ -37,10 +37,10 @@ afterEach(async () => {
 });
 
 describe('EvacuePhotoModal', () => {
-	it('offers camera, upload and remove when a photo exists', async () => {
+	it('offers upload and remove when a photo exists', async () => {
 		await renderModal(true);
 
-		expect(byText('Take a new photo')).toBeDefined();
+		expect(byText('Take a new photo')).toBeUndefined();
 		expect(byText('Upload from device')).toBeDefined();
 		expect(byText('Remove photo')).toBeDefined();
 	});
@@ -64,15 +64,11 @@ describe('EvacuePhotoModal', () => {
 		expect(onPick).toHaveBeenCalledWith(file);
 	});
 
-	it('reports a photo taken with the camera input', async () => {
-		const { onPick } = await renderModal(false);
-		const file = new File(['x'], 'cam.jpg', { type: 'image/jpeg' });
-		const input = document.body.querySelector<HTMLInputElement>('input[type="file"][capture]')!;
-		Object.defineProperty(input, 'files', { value: [file] });
+	it('offers a single upload button and no camera capture input', async () => {
+		await renderModal(false);
 
-		input.dispatchEvent(new Event('change', { bubbles: true }));
-
-		expect(onPick).toHaveBeenCalledWith(file);
+		expect(document.body.querySelector('input[type="file"][capture]')).toBeNull();
+		expect(document.body.querySelectorAll('input[type="file"]')).toHaveLength(1);
 	});
 
 	it('reports remove', async () => {

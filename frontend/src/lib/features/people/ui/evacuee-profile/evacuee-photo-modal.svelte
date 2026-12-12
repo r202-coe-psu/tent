@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Camera from '@lucide/svelte/icons/camera';
 	import ImageUp from '@lucide/svelte/icons/image-up';
 	import X from '@lucide/svelte/icons/x';
 	import { getTranslation } from '$lib/utils/i18n';
@@ -29,7 +28,6 @@
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).photoModal);
 	const shell = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
 
-	let cameraInput = $state<HTMLInputElement | null>(null);
 	let uploadInput = $state<HTMLInputElement | null>(null);
 
 	function picked(event: Event & { currentTarget: HTMLInputElement }) {
@@ -74,15 +72,6 @@
 		<p class="text-center text-[13px] text-[#64748B]">{t.hint}</p>
 
 		<input
-			bind:this={cameraInput}
-			type="file"
-			accept="image/*"
-			capture="user"
-			class="sr-only"
-			tabindex="-1"
-			onchange={picked}
-		/>
-		<input
 			bind:this={uploadInput}
 			type="file"
 			accept="image/*"
@@ -95,17 +84,8 @@
 			<button
 				type="button"
 				disabled={saving}
-				onclick={() => cameraInput?.click()}
-				class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
-			>
-				<Camera class="size-[18px]" />
-				{t.takePhoto}
-			</button>
-			<button
-				type="button"
-				disabled={saving}
 				onclick={() => uploadInput?.click()}
-				class="{actionButton} border-[#CBD5E1] bg-white text-[#0F172A]"
+				class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
 			>
 				<ImageUp class="size-[18px]" />
 				{t.upload}
