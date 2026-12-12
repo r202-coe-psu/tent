@@ -394,7 +394,7 @@
 		</div>
 
 		<div class="space-y-2">
-			<span class="text-sm font-medium">สถานะการรับสมัคร (LIFECYCLE STATUS)</span>
+			<span class="text-sm font-medium">สถานะการรับสมัคร</span>
 			<div class="grid grid-cols-2 gap-2 md:grid-cols-5">
 				{#each STATUS_OPTIONS as option (option.value)}
 					{@const selected = $formData.status === option.value}
