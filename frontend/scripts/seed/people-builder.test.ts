@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { Evacuee, Household, Movement } from '$lib/features/people/domain/people';
 import { buildPeople, type PeopleBuildConfig } from './people-builder';
+import { EVACUEE_ID } from '$lib/utils/evacuee-qr';
 import { initStagingFaker } from './people-faker';
+import { seedEvacueeId } from './seed-ulid';
 
 const SEED = 4242;
 
@@ -9,6 +11,7 @@ function config(overrides: Partial<PeopleBuildConfig> = {}): PeopleBuildConfig {
 	return {
 		shelterCode: 'SH009',
 		idPrefix: 'seed-bulk',
+		idKind: 'bulk',
 		padWidth: 6,
 		zones: ['Z1', 'Z2', 'Z3'],
 		faker: initStagingFaker(SEED),
@@ -51,23 +54,41 @@ describe('buildPeople', () => {
 		}
 	});
 
-	it('uses the bulk id scheme: prefix, slug and 6-digit padding', () => {
+	it('uses the bulk id scheme: ULID evacuees, prefixed households and movements', () => {
 		const { docs } = build(5);
 		expect(docs[0]._id).toBe('household:seed-bulk:sh009:hh-000000');
 		const evacuees = ofType<Evacuee>(docs, 'evacuee');
 		expect(evacuees.map((e) => e._id).slice(0, 2)).toEqual([
-			'evacuee:seed-bulk:sh009:000000',
-			'evacuee:seed-bulk:sh009:000001'
+			seedEvacueeId('bulk', 'SH009', 0),
+			seedEvacueeId('bulk', 'SH009', 1)
 		]);
 		for (const m of ofType<Movement>(docs, 'movement')) {
 			expect(m._id).toMatch(/^movement:seed-bulk:sh009:\d{6}-(in|leave|out|xfer|dec|room)$/);
 		}
 	});
 
-	it('uses the staging id scheme when configured with its prefix and 4-digit padding', () => {
-		const { docs } = build(5, { idPrefix: 'seed-st', padWidth: 4 });
+	it('uses the staging id scheme when configured with its prefix, kind and 4-digit padding', () => {
+		const { docs } = build(5, { idPrefix: 'seed-st', idKind: 'staging', padWidth: 4 });
 		expect(docs[0]._id).toBe('household:seed-st:sh009:hh-0000');
-		expect(ofType<Evacuee>(docs, 'evacuee')[0]._id).toBe('evacuee:seed-st:sh009:0000');
+		expect(ofType<Evacuee>(docs, 'evacuee')[0]._id).toBe(seedEvacueeId('staging', 'SH009', 0));
+		for (const m of ofType<Movement>(docs, 'movement')) {
+			expect(m._id).toMatch(/^movement:seed-st:sh009:\d{4}-(in|leave|out|xfer|dec|room)$/);
+		}
+	});
+
+	it('gives every evacuee an evacuee:{ULID} id that Person QR issuing accepts (#1678)', () => {
+		const evacuees = ofType<Evacuee>(build(40).docs, 'evacuee');
+		expect(evacuees.length).toBe(40);
+		for (const e of evacuees) expect(e._id).toMatch(EVACUEE_ID);
+	});
+
+	it('names a household head by the same ULID the head evacuee carries', () => {
+		const { docs } = build(20);
+		const evacuees = ofType<Evacuee>(docs, 'evacuee');
+		for (const h of ofType<Household>(docs, 'household')) {
+			const members = evacuees.filter((e) => e.household_id === h._id);
+			expect(h.head_evacuee_id).toBe(members[0]._id);
+		}
 	});
 
 	it('links every movement and evacuee to documents that exist in the same build', () => {

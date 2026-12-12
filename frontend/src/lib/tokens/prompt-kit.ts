@@ -51,7 +51,7 @@ All downstream semantic and domain tokens inherit directly from Base Primitive T
 #### 3. Domain Color Tokens (one work domain = one color family, same on public site and staff app)
 Each domain has 5 steps: base (identity/icons/large text), strong (solid button bg with white text, WCAG AA), subtle (soft bg), border (360° border), text (text on subtle; also the solid-button hover). Classes: 'bg-domain-<id>-strong', 'bg-domain-<id>-subtle', 'border-domain-<id>-border', 'text-domain-<id>-text', 'text-domain-<id>'; CSS vars '--domain-<id>[-strong|-subtle|-border|-text]'; TS 'colors.domain.<id>'; utilities '.badge-domain-<id>' / '.card-domain-<id>'.
 - **registration** (ทะเบียนและศูนย์พักพิง) #124481: public pre-register, shelter/people/family search; staff ฝ่ายทะเบียน
-- **donation** (บริจาค พัสดุและคลัง) #FF5C00 (strong #C2410C): public donations + tracking; staff ฝ่ายพัสดุและคลัง
+- **donation** (บริจาค พัสดุและคลัง) #FF5C00 (strong #C2410C): public donations + tracking; staff ฝ่ายคลัง
 - **volunteer** (จิตอาสา) #295F8E (strong #1E4A71): public volunteers/job board; staff ฝ่ายอาสาสมัคร
 - **kitchen** (ครัว) #DB2777 pink: staff ฝ่ายครัว
 - **facility** (อาคารสถานที่) #0D9488: staff ฝ่ายอาคารสถานที่

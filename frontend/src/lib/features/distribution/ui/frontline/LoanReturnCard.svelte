@@ -138,29 +138,12 @@
 			>
 				<RotateCcw class="h-6 w-6" />
 			</div>
-			<div>
-				<div class="flex items-center gap-2">
-					<span
-						class="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-2xs font-bold text-emerald-900"
-					>
-						คืนสิ่งของยืม-คืน
-					</span>
-					<span class="text-2xs font-bold text-slate-500"> การรับคืนของยืม </span>
-				</div>
-				<h3 class="text-base font-bold text-slate-900">สถานีรับคืนพัสดุและสิ่งของยืม-คืน</h3>
-			</div>
+			<h3 class="text-base font-bold text-slate-900">สถานีรับคืนพัสดุและสิ่งของที่ยืม</h3>
 		</div>
 
 		<!-- Role Permission Indicator Badge -->
 		<div>
-			{#if canReturnStock}
-				<span
-					class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800 shadow-2xs"
-				>
-					<span class="h-2 w-2 rounded-full bg-emerald-500"></span>
-					สิทธิ์ตรวจรับคืนเข้าคลัง
-				</span>
-			{:else}
+			{#if !canReturnStock}
 				<span
 					class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800 shadow-2xs"
 				>

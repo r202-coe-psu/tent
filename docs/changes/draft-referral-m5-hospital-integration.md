@@ -3,7 +3,7 @@ id: draft
 title: Referral — ส่งต่อผู้ป่วย medical-emergency ไปโรงพยาบาลผ่าน M5 (FastAPI outbound + health gate)
 status: proposed
 date: 2026-11-10
-updated: 2026-11-17
+updated: 2026-12-11
 requested_by: project owner
 decided_by: project owner (รอ approve)
 layer: stable # เพิ่ม outbound integration plane ใหม่ใน FastAPI + worker inbound loop และแก้ invariant PDPA ของ T-34 — ต้อง review ก่อน
@@ -328,3 +328,4 @@ worker inbound loop ── อ่าน `m5_transfers` ที่เปลี่�
 - 2026-11-11 — owner ตัดสิน D17: เพิ่มเมนู OneData Platform (Portal + Sidebar) มี M5 และ M6 ("เร็วๆ นี้") · M5 มีหน้าของตัวเอง `/back-office/onedata/m5` · ข้อความ end-user ใช้ "OneData ระบบส่งต่อผู้ป่วย (M5)" / "OneData ระบบบริหารทรัพยากร (M6)" · เมนูส่งต่อเดิมคงไว้สำหรับ tracking · เสนอ (รอยืนยัน): ตัดตัวเลือก M5 ออกจากฟอร์มเดิมและแสดงกล่องแนะนำ OneData · implement บน `feat/m5-referral`
 - 2026-11-11 — owner ยืนยันข้อเสนอใน D17: ฟอร์มส่งต่อเดิมไม่มีตัวเลือก "ส่งผ่าน M5" (ใบ `medical-emergency` จากฟอร์มนี้เป็น `tracking` เสมอ) และแสดงกล่องแนะนำ OneData
 - 2026-11-17 — CR-258 คืน triage เขียว/เหลือง/แดงที่ Station 2: `triage_level` ไม่ deprecated แล้ว screening ใหม่มีสีเสมอ จึงเติม `acuity` ให้เกือบทุกคนที่คัดกรองหลังวันนี้ · owner ยืนยัน D13 เดิม: ไม่มีสี → ว่างและบังคับเลือก · ไม่แก้โค้ด M5
+- 2026-12-11 — **D17 superseded บางส่วนโดย [CR-274](09-F-referral/CR-274-referral-menu-by-task.md)** (#1251 แผน A): ยุบเมนู OneData M5 เข้าทางเข้า "ส่งผู้ป่วยไปโรงพยาบาล" ใน `/back-office/referrals/new` (เลือกช่องทาง `m5`/`tracking`), รวมรายการส่งต่อและหน้ารายละเอียดชุดเหลือ URL เดียว (`/back-office/referrals/[id]/batch`) และคง `/back-office/onedata/m5*` เป็น redirect (D3 และกฎ transition/health gate ของ CR M5 คงเดิม)

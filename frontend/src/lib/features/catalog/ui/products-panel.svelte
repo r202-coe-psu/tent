@@ -1,4 +1,5 @@
 <script lang="ts">
+	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import { toast } from 'svelte-sonner';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
@@ -74,7 +75,9 @@
 	const isSA = $derived(isSystemAdmin(roles));
 	const shelterCode = $derived(scope === 'central' ? null : getShelterCode());
 
-	const canWrite = $derived(scope === 'central' ? isSA : canWriteShelterCatalog(roles));
+	const canWrite = $derived(
+		scope === 'central' ? isSA : canWriteShelterCatalog(roles, shelterCode)
+	);
 
 	const categoriesQuery = useItemCategories(() => shelterCode);
 	const itemsQuery = useItemMasters(() => shelterCode);
@@ -87,6 +90,7 @@
 	const units = $derived(unitsQuery.data ?? []);
 
 	let view = $state<'items' | 'categories'>('items');
+	let categoriesPanel = $state<ReturnType<typeof MasterCategories>>();
 
 	// —— filters (local state: the supply page owns the query string) ——
 	let q = $state('');
@@ -337,6 +341,9 @@
 		return `ต้องการปิดใช้งาน "${name}" หรือไม่? หากยังไม่มีประวัติในคลัง ระบบจะลบรายการออกถาวร แต่ถ้ามีการใช้ไปแล้วจะเปลี่ยนเป็นปิดใช้งานแทน`;
 	});
 
+	const VIEW_TAB =
+		'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs';
+
 	const confirmButtonLabel = $derived.by(() => {
 		if (!pendingAction) return 'ยืนยัน';
 		return pendingAction.kind === 'reset' ? 'ยืนยันคืนค่า' : 'ยืนยันปิดใช้งาน';
@@ -346,12 +353,23 @@
 <div class="space-y-4 pb-20 md:pb-0">
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 		<Tabs.Root bind:value={view}>
-			<Tabs.List class="h-11 w-full sm:w-auto">
-				<Tabs.Trigger value="items" class="min-h-9 px-4">รายการสินค้า</Tabs.Trigger>
-				<Tabs.Trigger value="categories" class="min-h-9 px-4">หมวดสินค้า</Tabs.Trigger>
+			<Tabs.List
+				class="h-11 w-full gap-1 border border-slate-200 bg-white p-1 shadow-2xs sm:w-auto"
+			>
+				<Tabs.Trigger value="items" class={VIEW_TAB}>รายการสินค้า</Tabs.Trigger>
+				<Tabs.Trigger value="categories" class={VIEW_TAB}>หมวดสินค้า</Tabs.Trigger>
 			</Tabs.List>
 		</Tabs.Root>
-		{#if canWrite && view === 'items'}
+		{#if canWrite && view === 'categories'}
+			<Button
+				type="button"
+				class="min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930]"
+				onclick={() => categoriesPanel?.openCreate()}
+			>
+				<Plus class="h-4 w-4" aria-hidden="true" />
+				เพิ่มหมวด
+			</Button>
+		{:else if canWrite && view === 'items'}
 			<Button
 				type="button"
 				class="hidden min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930] md:inline-flex"
@@ -365,6 +383,7 @@
 
 	{#if view === 'categories'}
 		<MasterCategories
+			bind:this={categoriesPanel}
 			{categories}
 			{items}
 			isLoading={categoriesQuery.isLoading}
@@ -375,9 +394,7 @@
 			{canWrite}
 		/>
 	{:else}
-		<div
-			class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-		>
+		<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 			<MasterFilterBar
 				bind:q
 				bind:showDeactivated
@@ -437,13 +454,15 @@
 						<span>ซ่อน {hiddenCount} รายการที่ปิดใช้งาน</span>
 					{/if}
 					{#if filtersActive}
-						<button
+						<Button
 							type="button"
+							variant="outline"
 							onclick={clearFilters}
-							class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+							class="h-9 px-2.5 text-xs font-medium"
 						>
+							<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 							ล้างตัวกรอง
-						</button>
+						</Button>
 					{/if}
 				</p>
 
