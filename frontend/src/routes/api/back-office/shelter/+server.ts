@@ -40,6 +40,7 @@ function internalZones(body: unknown): ZoneList | null {
 function withDerivedCapacity(body: unknown): unknown {
 	const zones = internalZones(body);
 	if (!zones) return body;
+	if (zones.some((zone) => !zone || typeof zone !== 'object')) return body;
 	const zoneIssue = zoneRuleIssues({ is_external: false, zones: zones as never })[0];
 	if (zoneIssue) throw new ServiceError('VALIDATION', zoneIssue.message);
 	const capacity = sumOpenZoneCapacity(zones);

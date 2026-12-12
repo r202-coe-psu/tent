@@ -154,6 +154,13 @@ describe('POST /api/back-office/shelter — capacity is the sum of open zones', 
 		expect(provisionMock.mock.calls[0][0]).toMatchObject({ capacity: 45 });
 	});
 
+	it('answers a malformed zone list with a 422, not a 500', async () => {
+		provisionMock.mockClear();
+		const res = await callPOST({ ...newShelter, zones: [null] });
+		expect(res.status).toBe(422);
+		expect(provisionMock).not.toHaveBeenCalled();
+	});
+
 	it('rejects an internal shelter without any zone', async () => {
 		provisionMock.mockClear();
 		const res = await callPOST({ ...newShelter, zones: [] });

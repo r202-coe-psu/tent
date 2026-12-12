@@ -338,6 +338,7 @@
 
 	function handleZoneTransitioned(result: ZoneTransitionResponse) {
 		const z = result.zone;
+		const syncRev = !docIsNewer;
 		const applyTo = (zones: ShelterForm['zones']) =>
 			zones.map((zone) =>
 				zone.code === z.code
@@ -355,7 +356,12 @@
 		formData.update(
 			(d) => {
 				const zones = applyTo(d.zones);
-				return { ...d, zones, capacity: sumOpenZoneCapacity(zones), _rev: result.rev };
+				return {
+					...d,
+					zones,
+					capacity: sumOpenZoneCapacity(zones),
+					...(syncRev ? { _rev: result.rev } : {})
+				};
 			},
 			{ taint: false }
 		);
@@ -364,7 +370,7 @@
 				...baseline,
 				zones: applyTo(baseline.zones),
 				capacity: result.capacity,
-				_rev: result.rev
+				...(syncRev ? { _rev: result.rev } : {})
 			};
 		}
 	}
