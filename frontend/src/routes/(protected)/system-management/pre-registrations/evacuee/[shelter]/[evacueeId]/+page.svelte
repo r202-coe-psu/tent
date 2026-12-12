@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import { EvacueeProfileView } from '$lib/features/people';
 	import { shelterStore, persistSelectedShelter } from '$lib/stores/shelter.svelte';
 
@@ -30,18 +29,17 @@
 	<title>ข้อมูลผู้พักพิง · Pre-registration · SmartShelter</title>
 </svelte:head>
 
-<StaffPageShell title="ข้อมูลผู้พักพิง" maxWidth="7xl">
-	{#snippet actions()}
-		<button
-			onclick={() => goto(resolve('/system-management/pre-registrations'))}
-			class="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-		>
-			<ArrowLeft class="size-4" />
-			<span>ย้อนกลับ</span>
-		</button>
-	{/snippet}
-
-	{#if shelterReady && evacueeId}
-		<EvacueeProfileView {evacueeId} />
-	{/if}
-</StaffPageShell>
+{#if shelterReady && evacueeId}
+	<EvacueeProfileView {evacueeId}>
+		{#snippet backLink()}
+			<button
+				type="button"
+				onclick={() => goto(resolve('/system-management/pre-registrations'))}
+				class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
+			>
+				<ArrowLeft class="size-4" />
+				<span>ย้อนกลับ</span>
+			</button>
+		{/snippet}
+	</EvacueeProfileView>
+{/if}

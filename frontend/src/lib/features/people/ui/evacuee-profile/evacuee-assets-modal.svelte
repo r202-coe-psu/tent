@@ -1,7 +1,5 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import X from '@lucide/svelte/icons/x';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		evacueeAssetsEditFormSchema,
 		type Household,
@@ -14,7 +12,8 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
-	import ModalEscapeListener from '../shared/modal-escape-listener.svelte';
+	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 
 	let {
 		show,
@@ -33,6 +32,7 @@
 	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_MODALS_I18N, langState.current).assets);
+	const shellT = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
 
 	let vehicles = $state<HouseholdVehicle[]>(
 		untrack(() =>
@@ -99,41 +99,18 @@
 	}
 </script>
 
-{#if show}
-	<ModalEscapeListener open={show} disabled={saving} onEscape={onClose} />
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-xs"
-	>
-		<div
-			class="w-full max-w-xl animate-in space-y-4 rounded-2xl border border-border bg-card p-6 shadow-xl duration-150 zoom-in-95 fade-in"
-		>
-			<div class="flex items-center justify-between border-b border-border pb-2.5">
-				<h3 class="text-lg font-bold text-slate-900 dark:text-slate-50">
-					{t.title}
-				</h3>
-				<button
-					onclick={onClose}
-					class="cursor-pointer rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground"
-				>
-					<X class="size-5" />
-				</button>
-			</div>
-
-			<div class="max-h-[min(70vh,540px)] overflow-y-auto pr-1">
-				<PetAssetVehicleFields
-					bind:vehicles
-					bind:valuables
-					bind:pets={petsList}
-					disabled={saving}
-				/>
-			</div>
-
-			<div class="flex justify-end gap-2 border-t border-border pt-4">
-				<Button variant="outline" onclick={onClose} disabled={saving}>{t.cancel}</Button>
-				<Button type="button" disabled={saving} onclick={save}>
-					{saving ? t.saving : t.save}
-				</Button>
-			</div>
-		</div>
-	</div>
-{/if}
+<EvacueeEditModalShell
+	{show}
+	title={t.title}
+	description={shellT.desc.assets}
+	tone="sky"
+	cancelLabel={t.cancel}
+	submitLabel={t.save}
+	savingLabel={t.saving}
+	titleId="assets-modal-title"
+	{saving}
+	{onClose}
+	onSubmit={save}
+>
+	<PetAssetVehicleFields bind:vehicles bind:valuables bind:pets={petsList} disabled={saving} />
+</EvacueeEditModalShell>

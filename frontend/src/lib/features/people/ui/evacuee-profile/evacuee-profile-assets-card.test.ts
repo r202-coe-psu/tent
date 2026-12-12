@@ -68,7 +68,7 @@ describe('EvacueeProfileAssetsCard', () => {
 	it('shows English empty states and no Thai text when the staff language is EN', () => {
 		expect(renderCard('en', null)).toContain('No household data to show belongings for yet');
 		expect(renderCard('en', { ...household, pets: [], vehicles: [], assets: null })).toContain(
-			'No items'
+			'None'
 		);
 	});
 

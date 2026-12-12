@@ -34,7 +34,7 @@ const th = {
 		title: 'สิ่งที่นำมาด้วย',
 		editAria: 'แก้ไขทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยง',
 		noHousehold: 'ยังไม่มีข้อมูลครอบครัวสำหรับแสดงทรัพย์สิน',
-		noItems: 'ไม่มีรายการ',
+		noItems: 'ไม่มี',
 		vehicles: 'ยานพาหนะ',
 		licensePlate: (plate: string) => `ทะเบียน: ${plate}`,
 		pets: 'สัตว์เลี้ยง',
@@ -123,51 +123,64 @@ const th = {
 	emergencyCard: {
 		title: 'ข้อมูลติดต่อฉุกเฉิน',
 		editAria: 'แก้ไขข้อมูลติดต่อฉุกเฉิน',
-		contactName: 'ญาติ / ผู้ติดต่อ:',
-		contactPhone: 'เบอร์โทรศัพท์ฉุกเฉิน:',
-		relation: 'ความสัมพันธ์:',
+		contactName: 'ชื่อ',
+		contactPhone: 'เบอร์โทร',
+		relation: 'ความสัมพันธ์',
 		noContactName: 'ไม่ระบุบุคคล',
 		noPhone: 'ไม่ระบุ'
 	},
 	zoneCard: {
 		title: 'พิกัดโซนและศูนย์พักพิง',
 		editAria: 'แก้ไขโซนพักอาศัย',
-		shelter: 'ศูนย์อพยพ:',
-		livingZone: 'โซนพักอาศัย:',
+		shelter: 'ศูนย์พักพิง',
+		livingZone: 'โซน',
 		zone: (zone: string) => `โซน ${zone}`,
-		bedSpot: 'หมายเลขเตียง/จุดพัก:'
+		since: 'เข้าพักเมื่อ'
 	},
-	mobileDock: {
-		ariaLabel: 'การดำเนินการด่วน',
-		changeZone: 'ย้ายโซน',
-		actions: 'การดำเนินการ'
-	},
-	identityRail: {
-		editPersonalAria: 'แก้ไขข้อมูลส่วนบุคคล',
-		zone: (zone: string) => `โซน ${zone}`,
-		healthWatch: 'เฝ้าระวังสุขภาพ',
-		ageYears: (years: number) => `อายุ ${years} ปี`,
-		noNationality: 'ไม่ระบุสัญชาติ',
-		phone: (value: string) => `โทร: ${value}`,
+	header: {
+		editPhotoAria: 'แก้ไขรูปโปรไฟล์',
+		roleHead: 'หัวหน้าครัวเรือน',
+		roleMember: 'สมาชิกครัวเรือน',
+		gender: 'เพศ',
+		age: 'อายุ',
+		phone: 'โทร',
+		zone: 'โซน',
+		household: 'ครัวเรือน',
+		ageYears: (years: number) => `${years} ปี`,
 		noPhone: 'ไม่มีเบอร์',
-		emergency: 'ฉุกเฉิน:',
 		unspecified: 'ไม่ระบุ',
-		editEmergencyAria: 'แก้ไขข้อมูลติดต่อฉุกเฉิน',
-		changeZone: 'ย้ายโซน',
-		changeStatus: 'เปลี่ยนสถานะ',
-		printQr: 'พิมพ์ QR',
-		printSlip: 'พิมพ์ใบส่งตัว',
+		qr: 'QR ผู้พักพิง',
+		actions: 'การดำเนินการ',
 		viewFull: 'ดูข้อมูลเต็ม'
+	},
+	editShell: {
+		close: 'ปิด',
+		desc: {
+			zone: 'ย้ายภายในศูนย์ปัจจุบัน',
+			assets: 'สัตว์เลี้ยง สัมภาระ และยานพาหนะ',
+			address: 'ที่อยู่ของครัวเรือน',
+			health: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ',
+			household: 'สมาชิกและหัวหน้าครัวเรือน',
+			emergency: 'ชื่อ เบอร์โทร และความสัมพันธ์'
+		}
+	},
+	photoModal: {
+		title: 'รูปโปรไฟล์',
+		description: (name: string) => `เปลี่ยนหรือลบรูปโปรไฟล์ของ ${name}`,
+		takePhoto: 'ถ่ายรูปใหม่',
+		upload: 'อัปโหลดจากเครื่อง',
+		remove: 'ลบรูป',
+		hint: 'ใช้รูปหน้าตรง เห็นใบหน้าชัด ใช้ยืนยันตัวตนตอนรับของและเช็กอิน'
 	},
 	actionsSheet: {
 		title: 'การดำเนินการ',
-		description: (name: string) => `เมนูด่วนสำหรับโปรไฟล์ผู้พักพิง ${name}`,
+		description: (name: string) => `เมนูการดำเนินการสำหรับโปรไฟล์ผู้พักพิง ${name}`,
 		zone: (zone: string) => `โซน ${zone}`,
 		healthWatch: 'เฝ้าระวังสุขภาพ',
+		close: 'ปิด',
 		operations: 'ปฏิบัติการ',
 		changeZone: 'ย้ายโซน',
 		changeStatus: 'เปลี่ยนสถานะ',
-		printQr: 'พิมพ์ QR',
 		printSlip: 'พิมพ์ใบส่งตัว',
 		viewFull: 'ดูข้อมูลเต็ม'
 	},
@@ -198,6 +211,51 @@ const th = {
 		saving: 'กำลังบันทึก…',
 		acknowledgeAndConfirm: 'เจ้าตัวรับทราบและยืนยัน',
 		confirm: 'ยืนยัน'
+	},
+	tabs: {
+		navAria: 'หมวดข้อมูลผู้พักพิง',
+		menuAria: 'เมนูข้อมูลผู้พักพิง',
+		backToMenu: 'กลับไปเมนู',
+		emptyPanel: 'ยังไม่มีข้อมูล',
+		metaLastEdited: (when: string) => `แก้ไขล่าสุด ${when}`,
+		metaMembers: (count: number) => `สมาชิก ${count} คน`,
+		metaCurrentShelterOnly: 'ศูนย์ปัจจุบันเท่านั้น',
+		general: {
+			label: 'ข้อมูลทั่วไป',
+			short: 'ทั่วไป',
+			title: 'ข้อมูลทั่วไป',
+			desc: 'ข้อมูลส่วนบุคคล โซนที่พัก การส่งต่อ สิ่งที่นำมาด้วย และบันทึกการเปลี่ยนแปลง'
+		},
+		health: {
+			label: 'ข้อมูลสุขภาพ',
+			short: 'สุขภาพ',
+			title: 'ข้อมูลสุขภาพ',
+			desc: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ'
+		},
+		family: {
+			label: 'ครอบครัวและผู้ติดต่อ',
+			short: 'ครอบครัว',
+			title: 'ครอบครัวและผู้ติดต่อ',
+			desc: 'สมาชิกครัวเรือน หัวหน้าครัวเรือน ผู้ติดต่อฉุกเฉิน และใครระบุคนนี้เป็นผู้ติดต่อ'
+		},
+		food: {
+			label: 'การรับอาหาร',
+			short: 'การรับอาหาร',
+			title: 'การรับอาหาร',
+			desc: 'ประวัติการรับอาหารทั้งหมดของคนนี้ รวมครั้งที่มีคนรับแทน'
+		},
+		incidents: {
+			label: 'บันทึกเหตุการณ์',
+			short: 'เหตุการณ์',
+			title: 'บันทึกเหตุการณ์',
+			desc: 'เหตุที่แจ้งผ่านระบบแจ้งเหตุซึ่งคนนี้เป็นผู้แจ้ง ผู้เสียหาย หรือคู่กรณี'
+		},
+		consent: {
+			label: 'ความยินยอม',
+			short: 'ความยินยอม',
+			title: 'ความยินยอมและความเป็นส่วนตัว',
+			desc: 'ความยินยอมในการใช้ข้อมูล ใครให้ความยินยอมแทนคนนี้ และคนนี้ให้ความยินยอมแทนใคร'
+		}
 	},
 	view: {
 		loading: 'กำลังโหลดข้อมูลผู้พักพิง...',
@@ -272,6 +330,9 @@ const th = {
 			`บันทึกข้อมูลสุขภาพได้บางส่วน กรุณารีเฟรชและตรวจสอบอีกครั้ง: ${detail}`,
 		healthRolledBack: (detail: string) =>
 			`ไม่สามารถบันทึกข้อมูลสุขภาพได้ ระบบคืนค่าการเปลี่ยนแปลงแล้ว: ${detail}`,
+		photoSaved: 'บันทึกรูปโปรไฟล์เรียบร้อย',
+		photoRemoved: 'ลบรูปโปรไฟล์แล้ว',
+		photoSaveFailed: (detail: string) => `ไม่สามารถบันทึกรูปโปรไฟล์ได้: ${detail}`,
 		householdSaved: 'บันทึกสังกัดครอบครัวเรียบร้อย',
 		householdSaveFailed: (detail: string) => `ไม่สามารถบันทึกสังกัดครอบครัวได้: ${detail}`
 	},
@@ -318,7 +379,7 @@ const en: typeof th = {
 		title: 'Belongings brought',
 		editAria: 'Edit belongings, vehicles and pets',
 		noHousehold: 'No household data to show belongings for yet',
-		noItems: 'No items',
+		noItems: 'None',
 		vehicles: 'Vehicles',
 		licensePlate: (plate: string) => `Plate: ${plate}`,
 		pets: 'Pets',
@@ -407,52 +468,65 @@ const en: typeof th = {
 	emergencyCard: {
 		title: 'Emergency contact',
 		editAria: 'Edit emergency contact',
-		contactName: 'Relative / contact person:',
-		contactPhone: 'Emergency phone number:',
-		relation: 'Relationship:',
+		contactName: 'Name',
+		contactPhone: 'Phone',
+		relation: 'Relationship',
 		noContactName: 'No contact person specified',
 		noPhone: 'Not specified'
 	},
 	zoneCard: {
 		title: 'Zone and shelter location',
 		editAria: 'Edit living zone',
-		shelter: 'Shelter:',
-		livingZone: 'Living zone:',
+		shelter: 'Shelter',
+		livingZone: 'Zone',
 		zone: (zone: string) => `Zone ${zone}`,
-		bedSpot: 'Bed / spot number:'
+		since: 'Staying since'
 	},
-	mobileDock: {
-		ariaLabel: 'Quick actions',
-		changeZone: 'Change zone',
-		actions: 'Actions'
-	},
-	identityRail: {
-		editPersonalAria: 'Edit personal information',
-		zone: (zone: string) => `Zone ${zone}`,
-		healthWatch: 'Health watch',
-		ageYears: (years: number) => `Age ${years} yrs`,
-		noNationality: 'Nationality not specified',
-		phone: (value: string) => `Phone: ${value}`,
-		noPhone: 'No phone',
-		emergency: 'Emergency:',
+	header: {
+		editPhotoAria: 'Edit profile photo',
+		roleHead: 'Head of household',
+		roleMember: 'Household member',
+		gender: 'Gender',
+		age: 'Age',
+		phone: 'Phone',
+		zone: 'Zone',
+		household: 'Household',
+		ageYears: (years: number) => `${years} yrs`,
+		noPhone: 'No number',
 		unspecified: 'Not specified',
-		editEmergencyAria: 'Edit emergency contact',
-		changeZone: 'Change zone',
-		changeStatus: 'Change status',
-		printQr: 'Print QR',
-		printSlip: 'Print referral slip',
+		qr: 'Evacuee QR',
+		actions: 'Actions',
 		viewFull: 'View full record'
+	},
+	editShell: {
+		close: 'Close',
+		desc: {
+			zone: 'Move within the current shelter',
+			assets: 'Pets, belongings and vehicles',
+			address: 'Address of the household',
+			health: 'Chronic conditions, medications, allergies and special needs',
+			household: 'Members and head of household',
+			emergency: 'Name, phone number and relationship'
+		}
+	},
+	photoModal: {
+		title: 'Profile photo',
+		description: (name: string) => `Change or remove the profile photo of ${name}`,
+		takePhoto: 'Take a new photo',
+		upload: 'Upload from device',
+		remove: 'Remove photo',
+		hint: 'Use a straight-on photo with the face clearly visible. It is used to verify identity when collecting items and checking in.'
 	},
 	actionsSheet: {
 		title: 'Actions',
-		description: (name: string) => `Quick menu for evacuee profile ${name}`,
+		description: (name: string) => `Actions menu for evacuee profile ${name}`,
 		zone: (zone: string) => `Zone ${zone}`,
 		healthWatch: 'Health watch',
+		close: 'Close',
 		operations: 'Operations',
 		changeZone: 'Change zone',
 		changeStatus: 'Change status',
-		printQr: 'Print QR',
-		printSlip: 'Print referral slip',
+		printSlip: 'Print handover slip',
 		viewFull: 'View full record'
 	},
 	headerCard: {
@@ -482,6 +556,51 @@ const en: typeof th = {
 		saving: 'Saving…',
 		acknowledgeAndConfirm: 'The person acknowledges and confirms',
 		confirm: 'Confirm'
+	},
+	tabs: {
+		navAria: 'Evacuee information sections',
+		menuAria: 'Evacuee information menu',
+		backToMenu: 'Back to menu',
+		emptyPanel: 'No data yet',
+		metaLastEdited: (when: string) => `Last edited ${when}`,
+		metaMembers: (count: number) => `${count} members`,
+		metaCurrentShelterOnly: 'Current shelter only',
+		general: {
+			label: 'General',
+			short: 'General',
+			title: 'General information',
+			desc: 'Personal details, living zone, referrals, belongings and change history'
+		},
+		health: {
+			label: 'Health',
+			short: 'Health',
+			title: 'Health information',
+			desc: 'Chronic conditions, medications, allergies and special needs'
+		},
+		family: {
+			label: 'Family and contacts',
+			short: 'Family',
+			title: 'Family and contacts',
+			desc: 'Household members, head of household, emergency contact and who lists this person as a contact'
+		},
+		food: {
+			label: 'Meals',
+			short: 'Meals',
+			title: 'Meals',
+			desc: "This person's full meal history, including meals collected on their behalf"
+		},
+		incidents: {
+			label: 'Incident log',
+			short: 'Incidents',
+			title: 'Incident log',
+			desc: 'Incidents reported through the incident system where this person is the reporter, victim or other party'
+		},
+		consent: {
+			label: 'Consent',
+			short: 'Consent',
+			title: 'Consent and privacy',
+			desc: 'Data-use consent, who consented on behalf of this person, and whom this person consented for'
+		}
 	},
 	view: {
 		loading: 'Loading evacuee information...',
@@ -553,6 +672,9 @@ const en: typeof th = {
 			`Health information was only partly saved. Refresh and check again: ${detail}`,
 		healthRolledBack: (detail: string) =>
 			`Could not save health information. The changes were rolled back: ${detail}`,
+		photoSaved: 'Profile photo saved',
+		photoRemoved: 'Profile photo removed',
+		photoSaveFailed: (detail: string) => `Could not save the profile photo: ${detail}`,
 		householdSaved: 'Household affiliation saved',
 		householdSaveFailed: (detail: string) => `Could not save the household affiliation: ${detail}`
 	},

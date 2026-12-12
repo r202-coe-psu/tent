@@ -193,29 +193,31 @@
 	<div
 		class={embedded
 			? 'w-full py-2'
-			: 'fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-xs sm:p-6'}
+			: 'fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[rgba(15,23,42,0.5)] p-4 min-[641px]:p-6'}
 	>
 		<div
 			role={embedded ? undefined : 'dialog'}
 			aria-modal={embedded ? undefined : 'true'}
 			aria-labelledby={titleId}
 			class={cn(
-				'w-full max-w-lg rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-6',
-				embedded ? 'shadow-2xs' : 'my-auto animate-in shadow-md duration-150 zoom-in-95 fade-in'
+				'box-border w-full rounded-2xl bg-white p-5 max-[640px]:max-w-none min-[641px]:max-w-[440px]',
+				embedded
+					? 'shadow-2xs'
+					: 'my-auto max-h-[92vh] overflow-y-auto shadow-[0_16px_40px_rgba(15,23,42,0.24)] max-[640px]:max-h-full'
 			)}
 		>
 			<div class="mb-4 flex items-start justify-between gap-3">
 				<div class="min-w-0">
-					<h2 id={titleId} class="text-lg font-bold text-slate-900 sm:text-xl">
+					<h2 id={titleId} class="text-lg font-bold text-[#0F172A]">
 						{t.cardTitle}
 					</h2>
-					<p class="truncate text-sm text-slate-500">{name}</p>
+					<p class="mt-0.5 truncate text-sm text-[#64748B]">{name}</p>
 				</div>
 				{#if !embedded && dismissible}
 					<Button
 						variant="ghost"
 						size="icon"
-						class="size-11 shrink-0 text-slate-500 hover:text-slate-900"
+						class="-mt-2 -mr-2.5 size-11 shrink-0 rounded-[10px] text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
 						disabled={locked}
 						onclick={onClose}
 					>
@@ -232,10 +234,8 @@
 			{/snippet}
 
 			<!-- Label preview: the same image that prints -->
-			<figure class="rounded-xl border border-slate-200/80 bg-slate-50 p-3 sm:p-4">
-				<div
-					class="mx-auto aspect-4/3 w-full max-w-sm overflow-hidden rounded-md border border-slate-300 bg-white shadow-2xs"
-				>
+			<figure class="m-0 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+				<div class="aspect-4/3 w-full overflow-hidden rounded-md border border-[#CBD5E1] bg-white">
 					{#if labelPng}
 						{#await labelPng}
 							{@render loadingPreview()}
@@ -262,16 +262,16 @@
 						{@render loadingPreview()}
 					{/if}
 				</div>
-				<figcaption class="mt-3 text-center text-sm text-slate-500">
-					<span class="font-semibold text-slate-700">{t.labelSize}</span>
+				<figcaption class="mt-2.5 text-center text-[13px] leading-normal text-[#64748B]">
+					<span class="font-semibold text-[#334155]">{t.labelSize}</span>
 					· {t.printHint}
-					<span class="mt-1 block text-slate-600"
+					<span class="mt-1 block text-[#475569]"
 						>{issuedPayload ? t.printedNote : t.previewNote}</span
 					>
 				</figcaption>
 			</figure>
 
-			<div class="mt-5 flex flex-col gap-2">
+			<div class="mt-[18px] flex flex-col gap-2">
 				{#if printable}
 					<PrintLabelsButton
 						bind:printing
@@ -281,12 +281,12 @@
 						source={printSource}
 						renderLabels={renderStationLabels}
 						label={stationOnly ? t.printIdCard : undefined}
-						buttonClass="h-12 w-full gap-2 text-base"
+						buttonClass="h-12 w-full gap-2 rounded-[10px] border border-[#0A2647] bg-[#0A2647] text-base text-white hover:bg-[#0A2647]/90"
 					/>
 				{/if}
 				{#if !stationOnly}
 					<Button
-						class="h-12 w-full gap-2 text-base"
+						class="h-12 w-full gap-2 rounded-[10px] border border-[#0A2647] bg-[#0A2647] text-base text-white hover:bg-[#0A2647]/90"
 						onclick={handlePrintPreview}
 						disabled={isExportingPdf}
 					>
@@ -297,7 +297,7 @@
 				{#if dismissible}
 					<Button
 						variant="ghost"
-						class="h-11 w-full text-slate-600"
+						class="h-11 w-full rounded-[10px] text-[15px] font-semibold text-[#475569]"
 						disabled={locked}
 						onclick={onClose}
 					>

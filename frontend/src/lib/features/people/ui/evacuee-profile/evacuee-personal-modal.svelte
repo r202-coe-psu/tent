@@ -4,8 +4,6 @@
 	import { isThaiMobilePhone, normalizeThaiPhone } from '$lib/db/model';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import X from '@lucide/svelte/icons/x';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import {
 		evacueePersonalEditFormSchema,
 		type CardType,
@@ -20,7 +18,7 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
-	import ModalEscapeListener from '../shared/modal-escape-listener.svelte';
+	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 
 	export type EvacueePersonalEditData = {
 		firstName: string;
@@ -271,112 +269,85 @@
 	}
 </script>
 
-{#if show}
-	<ModalEscapeListener open={show} disabled={saving} onEscape={onClose} />
-	<div
-		class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-xs"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="personal-modal-title"
-			class="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-card shadow-2xl"
-		>
-			<header class="flex items-start justify-between border-b border-border px-5 py-4">
-				<div>
-					<h3 id="personal-modal-title" class="text-base font-bold text-foreground">
-						{t.title}
-					</h3>
-					<p class="mt-1 text-xs text-muted-foreground">{t.subtitle}</p>
-				</div>
+<EvacueeEditModalShell
+	{show}
+	title={t.title}
+	description={`${evacuee.first_name} ${evacuee.last_name}`}
+	tone="sky"
+	cancelLabel={t.cancel}
+	submitLabel={t.save}
+	savingLabel={t.saving}
+	titleId="personal-modal-title"
+	{saving}
+	{onClose}
+	onSubmit={save}
+>
+	<div class="grid gap-5 md:grid-cols-[132px_1fr]">
+		<div class="space-y-2">
+			<span class="text-xs font-medium text-foreground">{t.photo}</span>
+			<input
+				id="evacuee-photo"
+				type="file"
+				accept="image/*"
+				class="sr-only"
+				onchange={(event) => selectPhoto(event.currentTarget.files?.[0] ?? null)}
+			/>
+			<label
+				for="evacuee-photo"
+				class="group flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 transition-colors hover:border-primary/50 hover:bg-muted/60"
+			>
+				{#if selectedPhotoUrl || (storedPhotoUrl && !removePhoto)}
+					<img
+						src={selectedPhotoUrl ?? storedPhotoUrl ?? ''}
+						alt={t.photoAlt}
+						class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+					/>
+				{:else}
+					<div class="flex flex-col items-center gap-2 text-muted-foreground">
+						<Camera class="size-6" />
+						<span class="text-xs">{t.choosePhoto}</span>
+					</div>
+				{/if}
+			</label>
+			{#if selectedPhotoUrl || (storedPhotoUrl && !removePhoto)}
 				<button
 					type="button"
-					aria-label={t.close}
-					title={t.close}
-					onclick={onClose}
-					class="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					onclick={clearPhoto}
+					class="inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
 				>
-					<X class="size-4" />
+					<Trash2 class="size-3.5" />
+					{t.removePhoto}
 				</button>
-			</header>
+			{/if}
+		</div>
 
-			<div class="min-h-0 space-y-5 overflow-y-auto p-5">
-				<div class="grid gap-5 md:grid-cols-[132px_1fr]">
-					<div class="space-y-2">
-						<span class="text-xs font-medium text-foreground">{t.photo}</span>
-						<input
-							id="evacuee-photo"
-							type="file"
-							accept="image/*"
-							class="sr-only"
-							onchange={(event) => selectPhoto(event.currentTarget.files?.[0] ?? null)}
-						/>
-						<label
-							for="evacuee-photo"
-							class="group flex aspect-square cursor-pointer items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 transition-colors hover:border-primary/50 hover:bg-muted/60"
-						>
-							{#if selectedPhotoUrl || (storedPhotoUrl && !removePhoto)}
-								<img
-									src={selectedPhotoUrl ?? storedPhotoUrl ?? ''}
-									alt={t.photoAlt}
-									class="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-								/>
-							{:else}
-								<div class="flex flex-col items-center gap-2 text-muted-foreground">
-									<Camera class="size-6" />
-									<span class="text-xs">{t.choosePhoto}</span>
-								</div>
-							{/if}
-						</label>
-						{#if selectedPhotoUrl || (storedPhotoUrl && !removePhoto)}
-							<button
-								type="button"
-								onclick={clearPhoto}
-								class="inline-flex w-full items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-semibold text-destructive transition-colors hover:bg-destructive/10"
-							>
-								<Trash2 class="size-3.5" />
-								{t.removePhoto}
-							</button>
-						{/if}
-					</div>
-
-					<div>
-						<PersonalInfoFields
-							bind:first_name={firstName}
-							bind:last_name={lastName}
-							bind:nickname
-							bind:person_id={personId}
-							bind:birth_year={birthYear}
-							bind:age
-							bind:gender
-							bind:country
-							bind:religion
-							bind:religion_other={religionOther}
-							bind:phone
-							bind:no_phone={noPhone}
-							disabled={saving}
-							errors={{
-								firstName: $errors.firstName?.[0],
-								lastName: $errors.lastName?.[0],
-								nickname: $errors.nickname?.[0],
-								cardNumber: $errors.cardNumber?.[0],
-								birthYear: $errors.birthYear?.[0],
-								age: $errors.age?.[0],
-								country: $errors.country?.[0],
-								phone: $errors.phone?.[0],
-								religion_other: $errors.religionOther?.[0]
-							}}
-						/>
-					</div>
-				</div>
-			</div>
-
-			<footer class="flex justify-end gap-2 border-t border-border px-5 py-4">
-				<Button type="button" variant="outline" onclick={onClose}>{t.cancel}</Button>
-				<Button type="button" disabled={saving} onclick={save}>
-					{saving ? t.saving : t.save}
-				</Button>
-			</footer>
+		<div>
+			<PersonalInfoFields
+				bind:first_name={firstName}
+				bind:last_name={lastName}
+				bind:nickname
+				bind:person_id={personId}
+				bind:birth_year={birthYear}
+				bind:age
+				bind:gender
+				bind:country
+				bind:religion
+				bind:religion_other={religionOther}
+				bind:phone
+				bind:no_phone={noPhone}
+				disabled={saving}
+				errors={{
+					firstName: $errors.firstName?.[0],
+					lastName: $errors.lastName?.[0],
+					nickname: $errors.nickname?.[0],
+					cardNumber: $errors.cardNumber?.[0],
+					birthYear: $errors.birthYear?.[0],
+					age: $errors.age?.[0],
+					country: $errors.country?.[0],
+					phone: $errors.phone?.[0],
+					religion_other: $errors.religionOther?.[0]
+				}}
+			/>
 		</div>
 	</div>
-{/if}
+</EvacueeEditModalShell>

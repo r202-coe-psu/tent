@@ -16,23 +16,18 @@
 	<title>{t.documentTitle}</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-7xl min-w-0 space-y-6 p-4 md:p-6">
-	<button
-		onclick={() => {
-			const from = page.url.searchParams.get('from');
-			goto(resolve((from?.trim() || '/onsite/people') as '/onsite/people'));
-		}}
-		class="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-	>
-		<ArrowLeft class="size-4" />
-		<span>{t.back}</span>
-	</button>
-
-	<h1
-		class="min-w-0 text-2xl font-bold tracking-tight break-words text-slate-900 md:text-3xl dark:text-slate-50"
-	>
-		{t.heading}
-	</h1>
-
-	<EvacueeProfileView evacueeId={data.id} />
-</div>
+<EvacueeProfileView evacueeId={data.id}>
+	{#snippet backLink()}
+		<button
+			type="button"
+			onclick={() => {
+				const from = page.url.searchParams.get('from');
+				goto(resolve((from?.trim() || '/onsite/people') as '/onsite/people'));
+			}}
+			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
+		>
+			<ArrowLeft class="size-4" />
+			<span>{t.back}</span>
+		</button>
+	{/snippet}
+</EvacueeProfileView>

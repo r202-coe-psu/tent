@@ -1,6 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
+import { replaceState } from '$app/navigation';
+import { page } from '$app/state';
 import { langState } from '$lib/states/i18n.svelte';
 import { shelterStore } from '$lib/stores/shelter.svelte';
 import { getTranslation } from '$lib/utils/i18n';
@@ -15,7 +17,7 @@ const mockAuth = vi.hoisted(() => ({
 
 vi.mock('$lib/stores/auth.svelte', () => ({ authStore: mockAuth }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn() }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/'), params: {}, route: { id: null } }
@@ -139,9 +141,13 @@ async function openStatusModalAs(roles: string[]): Promise<string[]> {
 		props: { evacueeId: evacuee._id, readonly: false }
 	});
 	await settle();
-	const changeStatus = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-		b.textContent?.includes('Change status')
-	);
+	const buttonWith = (text: string) =>
+		[...document.body.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+			b.textContent?.includes(text)
+		);
+	buttonWith('Actions')!.click();
+	await settle();
+	const changeStatus = buttonWith('Change status');
 	expect(changeStatus, 'the "Change status" button is rendered').toBeDefined();
 	changeStatus!.click();
 	await settle();
@@ -198,5 +204,125 @@ describe('EvacueeProfileView change-status modal (canRevertStatus)', () => {
 	it('offers the full override set to a system admin', async () => {
 		const labels = await openStatusModalAs(['system_admin']);
 		expect(labels).toHaveLength(OVERRIDE_STATUSES.length);
+	});
+});
+
+const MANAGER_ROLES = ['shelter:SH002', 'SH002:shelter_manager'];
+const REGISTRATION_ROLES = ['shelter:SH002', 'SH002:registration_staff'];
+
+/** Mount the real profile view in English as `roles`; `props` injects feature panels. */
+async function mountView(roles: string[], props: Record<string, unknown> = {}) {
+	langState.current = 'en';
+	mockAuth.user = { name: 'staff-1', roles };
+	shelterStore.selectedShelterCode = 'SH002';
+	instance = mount(EvacueeProfileView, {
+		target: document.body,
+		props: { evacueeId: evacuee._id, readonly: false, ...props }
+	});
+	await settle();
+}
+
+const tabLabels = () =>
+	[...document.body.querySelectorAll<HTMLElement>('[role="tab"]')].map((el) =>
+		el.getAttribute('aria-label')
+	);
+const selectedTab = () =>
+	document.body
+		.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+		?.getAttribute('aria-label');
+const panelText = () => document.body.querySelector('[role="tabpanel"]')?.textContent ?? '';
+const clickTab = async (label: string) => {
+	[...document.body.querySelectorAll<HTMLElement>('[role="tab"]')]
+		.find((el) => el.getAttribute('aria-label') === label)!
+		.click();
+	await settle();
+};
+
+describe('EvacueeProfileView folder tabs', () => {
+	afterEach(() => {
+		page.url = new URL('http://localhost/') as unknown as typeof page.url;
+	});
+
+	it('shows the top header with QR and actions instead of a left identity rail', async () => {
+		await mountView(MANAGER_ROLES);
+		const headerButtons = [...document.body.querySelectorAll('header button')].map((b) =>
+			b.textContent?.trim()
+		);
+
+		expect(headerButtons).toContain('Evacuee QR');
+		expect(headerButtons).toContain('Actions');
+		expect(document.body.querySelector('aside')).toBeNull();
+		expect(document.body.querySelector('header h1')?.textContent).toContain('Anna');
+	});
+
+	it('opens on the general tab with the personal card and change history', async () => {
+		await mountView(MANAGER_ROLES);
+
+		expect(selectedTab()).toBe('General');
+		expect(panelText()).toContain('Personal information');
+		expect(panelText()).toContain('Registered');
+		expect(panelText()).not.toContain('Care track');
+	});
+
+	it('switches panel and mirrors the tab into the URL without navigating', async () => {
+		await mountView(MANAGER_ROLES);
+
+		await clickTab('Health');
+
+		expect(selectedTab()).toBe('Health');
+		expect(panelText()).toContain('Care track');
+		expect(replaceState).toHaveBeenCalledWith('/?tab=health', undefined);
+	});
+
+	it('opens the tab named by ?tab= on load', async () => {
+		page.url = new URL('http://localhost/?tab=family') as unknown as typeof page.url;
+		await mountView(MANAGER_ROLES);
+
+		expect(selectedTab()).toBe('Family and contacts');
+		expect(panelText()).toContain('Emergency contact');
+	});
+
+	it('hides the incidents tab from staff without incident access', async () => {
+		await mountView(REGISTRATION_ROLES);
+
+		expect(tabLabels()).not.toContain('Incident log');
+		expect(tabLabels()).toHaveLength(5);
+	});
+
+	it('shows the incidents tab to a shelter manager', async () => {
+		await mountView(MANAGER_ROLES);
+
+		expect(tabLabels()).toContain('Incident log');
+	});
+
+	it('shows an empty state on the food tab until a panel is injected', async () => {
+		await mountView(MANAGER_ROLES);
+
+		await clickTab('Meals');
+
+		expect(panelText()).toContain('No data yet');
+	});
+
+	it('renders an injected food panel with the loaded evacuee', async () => {
+		const foodPanel = createRawSnippet<[{ evacuee: Evacuee }]>((slot) => ({
+			render: () => `<p>meals of ${slot().evacuee.first_name}</p>`
+		}));
+		await mountView(MANAGER_ROLES, { foodPanel });
+
+		await clickTab('Meals');
+
+		expect(panelText()).toContain('meals of Anna');
+		expect(panelText()).not.toContain('No data yet');
+	});
+
+	it('renders consent extra under the privacy card', async () => {
+		const consentExtra = createRawSnippet<[{ evacuee: Evacuee }]>(() => ({
+			render: () => `<p>consent extra slot</p>`
+		}));
+		await mountView(MANAGER_ROLES, { consentExtra });
+
+		await clickTab('Consent');
+
+		expect(panelText()).toContain('consent extra slot');
 	});
 });

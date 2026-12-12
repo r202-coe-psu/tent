@@ -190,7 +190,8 @@ describe('EvacueeAssetsModal', () => {
 		expect(body).toContain('>Save<');
 		// The embedded PetAssetVehicleFields still holds Thai (its own slice); check the modal's own
 		// header and footer around it.
-		const own = body.split('overflow-y-auto pr-1')[0] + body.slice(body.lastIndexOf('pt-4'));
+		const own =
+			body.split('max-md:bg-white max-md:p-4')[0] + body.slice(body.lastIndexOf('bg-[#F8FAFC]'));
 		expect(own).not.toMatch(THAI);
 	});
 
@@ -231,10 +232,10 @@ describe('EvacueeAddressModal', () => {
 describe('EvacueePersonalModal', () => {
 	const props = { show: true, evacuee, onClose: noop, onSave: noopAsync };
 
-	it('shows English title, subtitle and buttons when the staff language is EN', () => {
+	it('shows English title, person name and buttons when the staff language is EN', () => {
 		const body = renderIn('en', EvacueePersonalModal, props);
 		expect(body).toContain('Edit personal information');
-		expect(body).toContain('Identity details and main contact information');
+		expect(body).toContain('Anna Schmidt');
 		expect(body).toContain('Photo');
 		expect(body).toContain('Choose photo');
 		expect(body).toContain('Save personal information');
@@ -244,7 +245,7 @@ describe('EvacueePersonalModal', () => {
 	it('keeps the Thai text when the staff language is TH', () => {
 		const body = renderIn('th', EvacueePersonalModal, props);
 		expect(body).toContain('แก้ไขข้อมูลส่วนบุคคล');
-		expect(body).toContain('ข้อมูลระบุตัวตนและช่องทางติดต่อหลัก');
+		expect(body).toContain('Anna Schmidt');
 		expect(body).toContain('รูปถ่าย');
 		expect(body).toContain('เลือกรูป');
 		expect(body).toContain('บันทึกข้อมูลส่วนบุคคล');
