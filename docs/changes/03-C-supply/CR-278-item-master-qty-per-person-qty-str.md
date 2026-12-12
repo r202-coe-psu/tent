@@ -1,11 +1,11 @@
 ---
-id: draft
+id: CR-278
 title: item_master.qty_per_person — เก็บเป็น qty_str ตาม schema.md (schema_v 6 → 7)
-status: proposed
+status: approved
 date: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-12
 requested_by: "#935 (parent #794 — Decimal qty ทั้งระบบ)"
-decided_by: <เจ้าของโครงการ>
+decided_by: kong
 layer: volatile
 affects:
   - docs/data/schema.md §4.2 item_master (ไม่เปลี่ยนตาราง field — เพิ่ม note schema_v 7 + Migration)
@@ -35,7 +35,7 @@ affects:
 - **FR-4** — `upgradeItemMasterShape` แปลง `qty_per_person` ที่เป็น number เป็น `qty_str` เมื่อ doc เก่าถูกแก้และเขียนกลับ
 - **FR-5** — `item-master-form.svelte` เก็บค่าในฟอร์มเป็น string ตามที่ผู้ใช้พิมพ์ (ไม่ `Number(val)`); เปิดแก้ doc เก่าที่เป็น number แสดงค่าเดิมถูกต้อง
 - **FR-6** — `quick-create.ts` validate `packMultiplier` ด้วย `qtyGt(..., 0)` แทน `Number(...)`; ข้อความ error เดิม
-- **FR-7** — `one-time-demand.ts` รับ `qty_per_person` เป็น `string | number | null`; logic เดิม (ไม่มีค่า/`0` → ใช้ 1 และ flag) คงเดิม รวมถึง `"0"`
+- **FR-7** — `one-time-demand.ts` รับ `qty_per_person` เป็น `string | number | null`; เงื่อนไข "ไม่ได้ตั้งค่า" ต้องเปลี่ยนจาก `!item.qty_per_person` (ข้อความ `"0"` ถือว่ามีค่า ทำให้ความต้องการเป็น 0) เป็นเช็คแบบ Decimal: ว่าง / `null` / เท่ากับ 0 ทั้งแบบ number และ string (`"0"`, `"0.0"`) → ใช้ 1 และ flag `qtyPerPersonMissing` เหมือนเดิม
 - **FR-8** — `master-seed.ts` เขียน `qty_per_person` เป็น string (`"1"`); ตัวอย่างใน `docs/master-data/README.md` ตรงกัน
 
 ## Acceptance
@@ -45,7 +45,7 @@ affects:
 - ค่าติดลบ หรือข้อความที่ไม่ใช่ตัวเลข → ฟอร์มขึ้น error ไม่มีการเขียน
 - one-time demand: 3 คน × `"0.1"` → ต้องแจก `0.3` (ไม่ใช่ `0.30000000000000004`); `"0"` → ใช้ 1 และ flag ว่าไม่ได้ตั้งค่า
 - quick-create: `packMultiplier` `"0"`, `"-1"`, `"abc"` → error `จำนวนต่อแพ็คต้องมากกว่า 0`; `"0.5"` ผ่าน
-- unit test: schema coerce (number / string / ค่าผิด), `createItemMaster` persist string, `upgradeItemMasterShape` แปลง number, one-time-demand ด้วยค่า string และ number, quick-create validation
+- unit test: schema coerce (number / string / ค่าผิด), `createItemMaster` persist string, `upgradeItemMasterShape` แปลง number, one-time-demand ด้วยค่า string และ number รวม `"0"` และ `"0.0"` (ต้องใช้ 1 และ flag), quick-create validation
 - ทุก `.svelte` ที่แก้ผ่าน `svelte-autofixer`; `pnpm test` และ `pnpm check` ผ่าน
 
 ## Why
@@ -67,3 +67,4 @@ affects:
 ## Decision log
 
 - 2026-12-05 — proposed (วิธี track = CR ไฟล์ใหม่ ตามที่ผู้รับผิดชอบเลือก)
+- 2026-12-12 — approved โดย kong · รันเลข CR-278 จาก `draft-item-master-qty-per-person-qty-str` (หมวด 03-C-supply) · แก้ FR-7 จากรีวิว: เงื่อนไข "ไม่ได้ตั้งค่า" ของ one-time demand ต้องเช็คแบบ Decimal เพื่อให้ `"0"` ใช้ 1 และ flag
