@@ -1470,13 +1470,6 @@
 							{/if}
 						</div>
 					{/if}
-
-					{#if isEdit && visibleTabs.length > 1 && activeTab !== 'history'}
-						<p class="mt-4 text-xs text-slate-500">
-							แต่ละแท็บบันทึกแยกกัน — สลับแท็บได้โดยไม่เสียข้อมูลที่กรอกค้างไว้
-							แท็บที่ยังไม่บันทึกมีจุดสีส้มกำกับ
-						</p>
-					{/if}
 				</div>
 			</form>
 		</div>

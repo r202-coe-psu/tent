@@ -436,10 +436,6 @@
 		<Button variant="outline" size="sm" onclick={addNewZone} {disabled} class="gap-1">
 			<Plus class="h-4 w-4" /> เพิ่มโซน
 		</Button>
-		<p class="text-xs text-slate-500">
-			"โซนปกติ" เปลี่ยนชื่อได้ แต่ลบไม่ได้ · ปิด/เปิดโซนมีผลทันทีหลังยืนยัน (ไม่ต้องกดบันทึก) ·
-			ปุ่มบันทึกจะกดไม่ได้จนกว่าทุกโซนมีความจุมากกว่า 0
-		</p>
 	</div>
 
 	<Dialog.Root open={confirmOpen} onOpenChange={(isOpen) => !isOpen && cancelConfirm()}>
