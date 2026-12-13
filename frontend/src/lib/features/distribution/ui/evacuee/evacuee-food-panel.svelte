@@ -210,7 +210,7 @@
 			{/if}
 		</div>
 
-		{#if servicesQuery.isError || receiptsQuery.isError}
+		{#if staying && (servicesQuery.isError || receiptsQuery.isError)}
 			<p
 				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
 				role="status"

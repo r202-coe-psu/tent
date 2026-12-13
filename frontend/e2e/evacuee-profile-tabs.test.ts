@@ -842,6 +842,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(timeline).toContainText('ฉบับร่าง');
 		const docs = await referralDocs();
 		expect(docs).toHaveLength(1);
+		await Promise.allSettled([...pendingReferralReads]);
 		expect([...referralIds]).toEqual([docs[0]._id]);
 		expect(docs[0]).toMatchObject({
 			referral_type: 'resource',
