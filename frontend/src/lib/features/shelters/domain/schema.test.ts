@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	shelterBaseSchema,
 	shelterSchema,
 	createShelterSchema,
 	updateShelterSchema,
@@ -193,8 +194,12 @@ describe('shelterSchema', () => {
 		}
 	});
 
-	it('rejects capacity of 0', () => {
+	it('rejects capacity of 0 on create/import, where zones are never all closed', () => {
 		expect(() => shelterSchema.parse({ ...validShelterInput, capacity: 0 })).toThrow();
+	});
+
+	it('lets the base schema carry capacity 0 (every zone closed)', () => {
+		expect(shelterBaseSchema.parse({ ...validShelterInput, capacity: 0 }).capacity).toBe(0);
 	});
 
 	it('rejects negative capacity', () => {
