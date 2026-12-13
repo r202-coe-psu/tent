@@ -26,6 +26,7 @@
  */
 
 export { listDonationPoints } from './domain/storage-points';
+export { sumOpenZoneCapacity, zoneRuleIssues, makeDefaultZone } from './domain/zone-capacity';
 
 export {
 	migrateShelterV2ToCurrent,

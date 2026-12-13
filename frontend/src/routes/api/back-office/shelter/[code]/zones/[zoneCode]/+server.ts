@@ -42,7 +42,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			code,
 			zoneCode,
 			status: 'closed',
-			closed_at: result.updatedZone.closed_at
+			closed_at: result.updatedZone.closed_at,
+			rev: result.rev,
+			capacity: result.capacity,
+			zone: result.updatedZone
 		});
 	} catch (e) {
 		return serviceError(e);

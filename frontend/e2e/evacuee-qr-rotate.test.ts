@@ -60,7 +60,7 @@ import {
 } from './helpers/onsite';
 import { fictitiousNationalId, fictitiousPhone } from './helpers/pre-register';
 import { purgeCreatedData, recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
-import { createShelterViaUi } from './helpers/staff-ui';
+import { createShelterViaUi, openShelterTab } from './helpers/staff-ui';
 
 /** Id of this spec's created-data ledger (see helpers/public-cleanup.ts). */
 const LEDGER_SUITE = 'evacuee-qr-rotate';
@@ -263,11 +263,12 @@ test.describe(
 			recordCreatedShelter(shelterCode, LEDGER_SUITE);
 
 			// The kiosk reprint route is closed unless the shelter turned the phone menu on.
+			await openShelterTab(page, 'features');
 			const phoneMenu = page.locator('#kiosk-phone-check-in');
 			await expect(phoneMenu).toBeVisible({ timeout: 20_000 });
 			if ((await phoneMenu.getAttribute('aria-checked')) !== 'true') await phoneMenu.click();
 			await expect(phoneMenu).toHaveAttribute('aria-checked', 'true');
-			await page.getByRole('button', { name: 'บันทึกข้อมูล' }).first().click();
+			await page.getByRole('button', { name: 'บันทึกการตั้งค่าฟีเจอร์' }).click();
 			await expect(
 				page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${shelterCode} สำเร็จ`).first()
 			).toBeVisible({ timeout: 20_000 });
