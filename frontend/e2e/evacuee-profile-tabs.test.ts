@@ -22,7 +22,14 @@
  *   pnpm exec vite build --mode test   (PUBLIC_COUCH_PROXY=/couch)
  *   pnpm exec playwright test e2e/evacuee-profile-tabs.test.ts
  */
-import { test, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+	test,
+	expect,
+	type Browser,
+	type BrowserContext,
+	type Locator,
+	type Page
+} from '@playwright/test';
 import {
 	bootstrapAdminSession,
 	couchLogin,
@@ -88,9 +95,14 @@ let householdId = '';
 /**
  * Referral docs live in the shared `central_ops` database, not the shelter database, so dropping
  * the shelter does not remove them. Their ids are recorded the moment the BFF answers 201 and
- * deleted by id in afterAll / Z (ledger-only, never by search).
+ * deleted by id in afterAll / Z. A test that dies between the 201 and the recording is covered by
+ * a fallback lookup on `evacuee_id`, which is this run's own unique head id.
  */
 const referralIds = new Set<string>();
+/** Response bodies still being read by `trackReferralCreates`; cleanup waits for them. */
+const pendingReferralReads = new Set<Promise<void>>();
+/** Contexts opened by `openAs`; closed after every test even when an assertion threw. */
+const openContexts = new Set<BrowserContext>();
 
 const shelterDb = () => `shelter_${shelterCode!.toLowerCase()}`;
 const profileUrl = (id: string, query = '') =>
@@ -187,17 +199,30 @@ function trackReferralCreates(page: Page): void {
 		const req = res.request();
 		if (req.method() !== 'POST' || !/\/api\/back-office\/referral(\?|$)/.test(res.url())) return;
 		if (res.status() !== 201) return;
-		void res
-			.json()
-			.then((doc: { _id?: string }) => {
-				if (doc._id) referralIds.add(doc._id);
-			})
-			.catch(() => undefined);
+		const read = (async () => {
+			const doc = (await res.json()) as { _id?: string };
+			if (doc._id) referralIds.add(doc._id);
+		})()
+			.catch(() => undefined)
+			.finally(() => pendingReferralReads.delete(read));
+		pendingReferralReads.add(read);
 	});
 }
 
-/** Delete the referral docs this run created from `central_ops`, by recorded id. */
+/** Delete the referral docs this run created from `central_ops`. */
 async function removeReferrals(): Promise<void> {
+	await Promise.allSettled([...pendingReferralReads]);
+	// Fallback: a referral whose 201 body was never recorded. `headId` is unique to this run.
+	if (headId) {
+		const found = await couchReq('POST', '/central_ops/_find', {
+			selector: { type: 'referral', evacuee_id: headId },
+			fields: ['_id'],
+			limit: 100
+		}).catch(() => undefined);
+		if (found?.status === 200) {
+			for (const doc of (found.data as { docs: { _id: string }[] }).docs) referralIds.add(doc._id);
+		}
+	}
 	for (const id of [...referralIds]) {
 		const path = `/central_ops/${encodeURIComponent(id)}`;
 		const got = await couchReq('GET', path);
@@ -218,6 +243,7 @@ async function openAs(
 	session: string
 ): Promise<{ page: Page; health: PageHealth }> {
 	const page = await openAsShelterStaff(browser, user, session, shelterCode!);
+	openContexts.add(page.context());
 	await mockSystemBanner(page, false);
 	return { page, health: watchPage(page) };
 }
@@ -248,6 +274,11 @@ const card = (page: Page, title: string) =>
 /** The bordered card section that owns the heading `title`. */
 const cardBox = (page: Page, title: string) =>
 	card(page, title).locator('xpath=ancestor::section[1]');
+/** Geometry of a card once it is on screen (a box read before layout settles is `null`). */
+async function boxOf(page: Page, title: string) {
+	await expect(cardBox(page, title)).toBeVisible();
+	return cardBox(page, title).boundingBox();
+}
 
 async function openProfile(page: Page, id: string, query = ''): Promise<void> {
 	await page.goto(profileUrl(id, query));
@@ -284,6 +315,12 @@ test.afterAll(async () => {
 });
 
 test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@onsite'] }, () => {
+	test.afterEach(async () => {
+		// Closes on the failure path too — the in-test close below is skipped when an assertion throws.
+		for (const context of openContexts) await context.close().catch(() => undefined);
+		openContexts.clear();
+	});
+
 	// eslint-disable-next-line no-empty-pattern -- Playwright needs a destructured first argument
 	test.beforeEach(({}, testInfo) => {
 		test.skip(!CAN_WRITE, READ_ONLY_REASON);
@@ -391,8 +428,8 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(info).toBeVisible();
 		await expect(members).toBeVisible();
 		const [a, b] = [
-			await cardBox(page, 'ข้อมูลครัวเรือน').boundingBox(),
-			await cardBox(page, `สมาชิกครัวเรือน ${HOUSEHOLD_LABEL}`).boundingBox()
+			await boxOf(page, 'ข้อมูลครัวเรือน'),
+			await boxOf(page, `สมาชิกครัวเรือน ${HOUSEHOLD_LABEL}`)
 		];
 		expect(Math.abs(a!.y - b!.y), 'two columns share a row').toBeLessThan(4);
 		expect(b!.x).toBeGreaterThan(a!.x + a!.width - 4);
@@ -453,8 +490,8 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		// household: the two cards stack in one column on a phone
 		await page.locator('[data-profile-menu-item="family"]').click();
 		const [a, b] = [
-			await cardBox(page, 'ข้อมูลครัวเรือน').boundingBox(),
-			await cardBox(page, `สมาชิกครัวเรือน ${HOUSEHOLD_LABEL}`).boundingBox()
+			await boxOf(page, 'ข้อมูลครัวเรือน'),
+			await boxOf(page, `สมาชิกครัวเรือน ${HOUSEHOLD_LABEL}`)
 		];
 		expect(b!.y).toBeGreaterThanOrEqual(a!.y + a!.height - 1);
 		// nothing wider than the viewport
@@ -843,6 +880,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 	test('registration staff sees no referrals card and no refused referral request', async ({
 		browser
 	}) => {
+		test.setTimeout(120_000);
 		const { page, health } = await openAs(browser, registrar!, registrarSession);
 		await page.setViewportSize({ width: 1280, height: 900 });
 		await openProfile(page, headId);

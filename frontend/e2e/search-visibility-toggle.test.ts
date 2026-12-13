@@ -104,7 +104,11 @@ test.describe('Search visibility toggle', { tag: ['@critical'] }, () => {
 		// #1646: the switch lives in the "ความยินยอม" tab of the profile.
 		const openConsentTab = async () => {
 			await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(memberId)}`);
-			await page.getByRole('tab', { name: 'ความยินยอม', exact: true }).click();
+			// The profile is client-rendered: wait for it before clicking, then confirm the tab took.
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+			const consentTab = page.getByRole('tab', { name: 'ความยินยอม', exact: true });
+			await consentTab.click();
+			await expect(consentTab).toHaveAttribute('aria-selected', 'true');
 		};
 		await openConsentTab();
 		await expect(toggle).toBeChecked();
