@@ -104,6 +104,16 @@ afterEach(async () => {
 });
 
 describe('EvacueeReferralsPanel list', () => {
+	it('draws a connector only from left-column items that have a next item on the row', async () => {
+		mocks.referrals = ['a', 'b', 'c', 'd'].map((id) => referral({ _id: `referral:${id}` }));
+		await render();
+
+		const connectors = [...document.body.querySelectorAll('ol > li')].map(
+			(li) => li.querySelector(':scope > span[aria-hidden="true"].absolute') !== null
+		);
+		expect(connectors).toEqual([true, false, true, false]);
+	});
+
 	it("lists only this evacuee's referrals with kind, destination, status and an urgent badge", async () => {
 		mocks.referrals = [
 			referral({ _id: 'referral:urgent', urgency: 'urgent', status: 'sent' }),
@@ -163,6 +173,61 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		fill(drawer.querySelector('textarea[name="reason"]')!, 'ขอผ้าอ้อมผู้ใหญ่');
 		await settle(2);
 	}
+
+	it('fails closed when there is no shelter to scope the role to, except for a system admin', async () => {
+		mocks.listCalls = 0;
+		await render(null);
+		expect(findButton('สร้างการส่งต่อ')).toBeNull();
+		expect(mocks.listCalls).toBe(0);
+		await unmount(instance!);
+		instance = null;
+		document.body.innerHTML = '';
+
+		mocks.roles = ['system_admin'];
+		await render(null);
+		expect(findButton('สร้างการส่งต่อ')).not.toBeNull();
+	});
+
+	it('uses a roving tabindex on the type radios (one tab stop, arrows move)', async () => {
+		await render();
+		const drawer = await openDrawer();
+
+		const tabindexes = [...drawer.querySelectorAll<HTMLElement>('[role="radio"]')].map((r) =>
+			r.getAttribute('tabindex')
+		);
+		expect(tabindexes.filter((t) => t === '0')).toHaveLength(1);
+		expect(tabindexes.filter((t) => t === '-1')).toHaveLength(2);
+	});
+
+	it('does not let Enter in a field submit with the mobile "send" button (first submit is draft)', async () => {
+		await render();
+		const drawer = await openDrawer();
+
+		const submits = [
+			...document.body.querySelectorAll<HTMLButtonElement>(
+				'button[type="submit"][form="evacuee-referral-form"]'
+			)
+		];
+		expect(submits.length).toBeGreaterThan(0);
+		expect(submits[0]!.value).toBe('draft');
+		expect(drawer).toBeTruthy();
+	});
+
+	it('disables the save buttons while a save is in flight', async () => {
+		mocks.createBatch.mockReturnValue(new Promise(() => {}));
+		await render();
+		const drawer = await openDrawer();
+		await fillResourceForm(drawer);
+
+		findButton('บันทึกร่าง')!.click();
+		await settle(6);
+
+		const submits = document.body.querySelectorAll<HTMLButtonElement>(
+			'button[type="submit"][form="evacuee-referral-form"]'
+		);
+		expect(submits.length).toBeGreaterThan(0);
+		for (const b of submits) expect(b.disabled).toBe(true);
+	});
 
 	it('hides the panel and asks for nothing from roles that may not use referrals', async () => {
 		mocks.roles = KITCHEN;

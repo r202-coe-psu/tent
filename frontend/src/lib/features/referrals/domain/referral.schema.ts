@@ -44,7 +44,7 @@ export type ToOrg = z.infer<typeof toOrgSchema>;
 
 /** Required target external organisation for non-capacity referrals */
 export const requiredToOrgSchema = toOrgSchema.extend({
-	name: z.string().min(1, 'กรุณากรอกชื่อหน่วยงานปลายทาง')
+	name: z.string().trim().min(1, 'กรุณากรอกชื่อหน่วยงานปลายทาง')
 });
 
 // ---------------------------------------------------------------------------
@@ -224,6 +224,7 @@ const baseInput = {
 	evacuee_id: z.string().startsWith('evacuee:', 'กรุณาเลือกผู้พักพิง'),
 	reason: z
 		.string()
+		.trim()
 		.min(1, 'กรุณากรอกเหตุผลการส่งต่อ')
 		.max(2000, 'เหตุผลต้องไม่เกิน 2000 ตัวอักษร'),
 	urgency: referralUrgencySchema,
@@ -262,7 +263,7 @@ export const medicalInputSchema = z.object({
 	referral_type: z.literal('medical-emergency'),
 	to_shelter_code: z.string().optional(),
 	to_org: requiredToOrgSchema.extend({
-		name: z.string().min(1, 'กรุณากรอกชื่อสถานพยาบาลปลายทาง')
+		name: z.string().trim().min(1, 'กรุณากรอกชื่อสถานพยาบาลปลายทาง')
 	})
 });
 

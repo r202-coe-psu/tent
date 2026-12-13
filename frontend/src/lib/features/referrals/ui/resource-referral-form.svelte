@@ -15,7 +15,6 @@
 	import {
 		DRAWER_FIELD,
 		DRAWER_FIELDS,
-		DRAWER_HINT,
 		DRAWER_INPUT,
 		DRAWER_LABEL,
 		DRAWER_REQ,
@@ -31,7 +30,7 @@
 		formId
 	}: {
 		evacueeId: string;
-		onSubmit: (data: ReferralInput, intent: ReferralSubmitIntent) => void;
+		onSubmit: (data: ReferralInput, intent: ReferralSubmitIntent) => void | Promise<void>;
 		submitting?: boolean;
 		/**
 		 * `drawer` = the evacuee-profile drawer layout: only the fields, no step headings and no
@@ -65,9 +64,10 @@
 		resetForm: false,
 		dataType: 'json',
 		validators: zod4(resourceInputSchema),
-		onUpdate: ({ form: f }) => {
+		// Awaited so superforms' default `multipleSubmits: 'prevent'` holds until the save finishes.
+		onUpdate: async ({ form: f }) => {
 			if (f.valid) {
-				onSubmit(f.data, submitIntent);
+				await onSubmit(f.data, submitIntent);
 			}
 		}
 	});

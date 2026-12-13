@@ -4,6 +4,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import { cn } from '$lib/utils/shadcn.js';
 	import type { Snippet } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 
 	/**
 	 * Evacuee-profile drawer chrome (IncidentDrawer / MobileIncident design): a 560px right sheet
@@ -19,6 +20,7 @@
 		icon,
 		formId,
 		mobileAction,
+		disabled = false,
 		bodyClass = '',
 		footer,
 		bodyEnd,
@@ -33,6 +35,8 @@
 		icon: Snippet;
 		formId: string;
 		mobileAction: { label: string; value?: string; class?: string };
+		/** A save is in flight: the mobile action is disabled so it cannot be submitted twice. */
+		disabled?: boolean;
 		/** Body spacing; mobile first, `sm:` for the sheet. */
 		bodyClass?: string;
 		/** Desktop footer buttons (right aligned). */
@@ -41,6 +45,9 @@
 		bodyEnd?: Snippet;
 		children: Snippet;
 	} = $props();
+
+	// Matches the `sm:` breakpoint of the mobile/desktop chrome below.
+	const phone = new MediaQuery('max-width: 639px', false);
 
 	const NAV_BUTTON =
 		'inline-flex min-h-11 items-center gap-0.5 border-0 bg-transparent px-2 text-base font-medium text-[#124481] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7]';
@@ -63,14 +70,27 @@
 					<Sheet.Title class="m-0 truncate text-base font-bold text-[#0F172A]">{title}</Sheet.Title>
 					<p class="m-0 truncate text-xs text-[#64748B]">{mobileSubtitle}</p>
 				</div>
-				<button
-					type="submit"
-					form={formId}
-					value={mobileAction.value}
-					class={cn(NAV_BUTTON, 'justify-self-end font-bold', mobileAction.class)}
-				>
-					{mobileAction.label}
-				</button>
+				<!--
+					Only rendered on a phone: a submit button hidden by CSS is still the form's *first*
+					submit button, so on desktop Enter in a field would submit with this one's value.
+				-->
+				{#if phone.current}
+					<button
+						type="submit"
+						form={formId}
+						value={mobileAction.value}
+						{disabled}
+						class={cn(
+							NAV_BUTTON,
+							'justify-self-end font-bold disabled:opacity-50',
+							mobileAction.class
+						)}
+					>
+						{mobileAction.label}
+					</button>
+				{:else}
+					<span></span>
+				{/if}
 			</div>
 
 			<!-- Desktop header -->

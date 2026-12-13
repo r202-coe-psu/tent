@@ -45,8 +45,9 @@ export const referralKeys = {
 	 * Flat list of one evacuee's referrals. Deliberately not under `lists()`: those hold infinite
 	 * pages, and `findCachedReferral` / `replaceReferralInPages` expect that shape.
 	 */
-	byEvacuee: (evacueeId: string) =>
-		[...referralKeys.all, 'by-evacuee', getShelterCode(), evacueeId] as const,
+	byEvacuee: (evacueeId: string) => [...referralKeys.byEvacueeAll(), evacueeId] as const,
+	/** Prefix of every `byEvacuee` key of the current shelter (live-update invalidation). */
+	byEvacueeAll: () => [...referralKeys.all, 'by-evacuee', getShelterCode()] as const,
 	/** Under `all`, so every referral mutation's `invalidateQueries(all)` refreshes the marks. */
 	activeFor: (evacueeIds: readonly string[]) =>
 		[...referralKeys.all, 'active', getShelterCode(), activeLookupKey(evacueeIds)] as const
@@ -281,14 +282,16 @@ export function useBulkTransition(queryClient: QueryClient) {
 }
 
 /**
- * Query keys a referral change event invalidates (F-09): lists and batches, plus that one detail
+ * Query keys a referral change event invalidates (F-09): lists, batches and every per-evacuee list, plus that one detail
  * when the doc id is known (every detail otherwise) — never unrelated referral caches.
  */
 export function referralKeysForChange(docId?: string): (readonly unknown[])[] {
 	return [
 		referralKeys.lists(),
 		referralKeys.batches(),
-		docId ? referralKeys.detail(docId) : referralKeys.details()
+		docId ? referralKeys.detail(docId) : referralKeys.details(),
+		// The evacuee-profile referral tab: one evacuee's list, whoever else changed it.
+		referralKeys.byEvacueeAll()
 	];
 }
 

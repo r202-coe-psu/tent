@@ -184,10 +184,10 @@
 					: 'เลือกศูนย์พักพิงปลายทาง...'}
 			class={cn(
 				'flex h-11 w-full rounded-md border bg-background px-3 py-2 pr-12 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-10 md:pr-8',
+				inputClass,
 				errorMessage || sheltersQuery.isError
 					? 'border-destructive focus-visible:ring-destructive'
-					: 'border-input focus-visible:ring-ring',
-				inputClass
+					: 'border-input focus-visible:ring-ring'
 			)}
 		/>
 		{#if value && !isOpen}

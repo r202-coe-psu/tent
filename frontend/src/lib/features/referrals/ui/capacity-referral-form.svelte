@@ -15,7 +15,6 @@
 		DRAWER_FIELD,
 		DRAWER_FIELDS,
 		DRAWER_HINT,
-		DRAWER_INPUT,
 		DRAWER_LABEL,
 		DRAWER_REQ,
 		DRAWER_TEXTAREA,
@@ -33,7 +32,7 @@
 		formId
 	}: {
 		evacueeId: string;
-		onSubmit: (data: ReferralInput, intent: ReferralSubmitIntent) => void;
+		onSubmit: (data: ReferralInput, intent: ReferralSubmitIntent) => void | Promise<void>;
 		submitting?: boolean;
 		/**
 		 * `drawer` = the evacuee-profile drawer layout: only the fields, no step headings and no
@@ -63,9 +62,10 @@
 		resetForm: false,
 		dataType: 'json',
 		validators: zod4(capacityInputSchema),
-		onUpdate: ({ form: f }) => {
+		// Awaited so superforms' default `multipleSubmits: 'prevent'` holds until the save finishes.
+		onUpdate: async ({ form: f }) => {
 			if (f.valid) {
-				onSubmit(f.data, submitIntent);
+				await onSubmit(f.data, submitIntent);
 			}
 		}
 	});
@@ -104,6 +104,10 @@
 							hideErrorText
 							excludeCode={getShelterCode() ?? ''}
 							inputClass={DRAWER_COMBO}
+							validate={() => {
+								// Only re-check once an error is showing, so picking a shelter clears it.
+								if ($errors.to_shelter_code?.length) void validate('to_shelter_code');
+							}}
 							onSelect={(code) => {
 								$formData.to_shelter_code = code;
 							}}

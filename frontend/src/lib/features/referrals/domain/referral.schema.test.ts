@@ -190,6 +190,27 @@ describe('referral input schemas — Thai validation messages (#1646)', () => {
 		expect(messages(medical)).toEqual(['กรุณากรอกชื่อสถานพยาบาลปลายทาง']);
 	});
 
+	it('treats whitespace-only reason and organisation names as empty', () => {
+		const resource = resourceInputSchema.safeParse({
+			...base,
+			reason: '   ',
+			referral_type: 'resource',
+			to_org: { name: '  ' }
+		});
+		const medical = medicalInputSchema.safeParse({
+			...base,
+			reason: 'x',
+			referral_type: 'medical-emergency',
+			to_org: { name: '  ' }
+		});
+
+		expect(messages(resource)).toEqual([
+			'กรุณากรอกเหตุผลการส่งต่อ',
+			'กรุณากรอกชื่อหน่วยงานปลายทาง'
+		]);
+		expect(messages(medical)).toEqual(['กรุณากรอกชื่อสถานพยาบาลปลายทาง']);
+	});
+
 	it('uses Thai for the length limits', () => {
 		const result = resourceInputSchema.safeParse({
 			...base,

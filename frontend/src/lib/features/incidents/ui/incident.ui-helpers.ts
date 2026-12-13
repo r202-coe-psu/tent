@@ -3,6 +3,9 @@ import { getShelterCode } from '$lib/db/shelter';
 import type { IncidentSeverity, IncidentStatus } from '../domain/incident';
 import type { IncidentActor } from '../domain/incident.policy';
 
+// Shared with the referral tab; re-exported so the incident UI keeps one import point.
+export { formatCompactDateTime } from '$lib/utils/date';
+
 /** 360° tinted badge classes (civic design system) — always rendered with a text label. */
 export const STATUS_BADGE_CLASS: Record<IncidentStatus, string> = {
 	reported: 'border-sky-200 bg-sky-50 text-sky-900',
@@ -34,25 +37,6 @@ export const STATUS_CHIP_STYLE: Record<IncidentStatus, string> = {
 	closed: 'border:1px solid #E2E8F0;background:#F1F5F9;color:#475569',
 	cancelled: 'border:1px solid #E2E8F0;background:#F1F5F9;color:#475569'
 };
-
-const COMPACT_DATE_TIME = new Intl.DateTimeFormat('th-TH', {
-	timeZone: 'Asia/Bangkok',
-	day: 'numeric',
-	month: 'short',
-	year: '2-digit',
-	hour: '2-digit',
-	minute: '2-digit',
-	hourCycle: 'h23'
-});
-
-/** Design format "10 ธ.ค. 69 · 08:15" (Buddhist 2-digit year, Bangkok time). */
-export function formatCompactDateTime(iso: string): string {
-	const d = new Date(iso);
-	if (Number.isNaN(d.getTime())) return iso;
-	const part = (type: Intl.DateTimeFormatPartTypes) =>
-		COMPACT_DATE_TIME.formatToParts(d).find((p) => p.type === type)?.value ?? '';
-	return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
-}
 
 const DATE_TIME = new Intl.DateTimeFormat('th-TH', {
 	timeZone: 'Asia/Bangkok',

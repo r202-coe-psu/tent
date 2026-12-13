@@ -1,11 +1,14 @@
 <script lang="ts">
+	import { RadioGroup } from 'bits-ui';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Info from '@lucide/svelte/icons/info';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { resolve } from '$app/paths';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { authStore } from '$lib/stores/auth.svelte';
+	import { formatCompactDateTime } from '$lib/utils/date';
 	import { canManageReferralType } from '../domain/referral.authorization';
 	import type { ReferralInput, ReferralType } from '../domain/referral.schema';
 	import type { ReferralSubmitIntent } from '../data/referral.repository';
@@ -23,8 +26,7 @@
 		PROFILE_KIND_LABEL,
 		PROFILE_STATUS,
 		PROFILE_URGENT_CHIP_STYLE,
-		REFERRAL_TYPE_OPTIONS,
-		formatCompactDateTime
+		REFERRAL_TYPE_OPTIONS
 	} from './referral.drawer-styles';
 	import { referralDetailPath } from './referral.ui-helpers';
 
@@ -44,8 +46,12 @@
 	// Same role rule as the /back-office/referrals/new route (D8, D16); the BFF enforces it too.
 	// SA / manager get every type, medical staff only `medical-emergency`, anyone else none.
 	const roles = $derived(authStore.user?.roles ?? []);
+	// Fail closed: without a shelter the role helpers read "any shelter", which would let a user of
+	// another shelter through when this panel is mounted outside the evacuee profile.
 	const allowedTypes = $derived(
-		REFERRAL_TYPE_OPTIONS.filter((o) => canManageReferralType(roles, shelterCode, o.type))
+		shelterCode || isSystemAdmin(roles)
+			? REFERRAL_TYPE_OPTIONS.filter((o) => canManageReferralType(roles, shelterCode, o.type))
+			: []
 	);
 	const canCreate = $derived(allowedTypes.length > 0);
 
@@ -70,6 +76,7 @@
 	}
 
 	function handleSubmit(formData: ReferralInput, intent: ReferralSubmitIntent) {
+		if (batchMutation.isPending) return;
 		if (intent === 'send') {
 			// Sending leaves draft, so confirm first (same as the create route).
 			pendingSend = { formData, intent };
@@ -139,17 +146,15 @@
 					</span>
 				</div>
 			</div>
-			{#if canCreate}
-				<button
-					type="button"
-					aria-haspopup="dialog"
-					onclick={openDrawer}
-					class="{DRAWER_BTN_SECONDARY} max-sm:hidden"
-				>
-					<Plus class="size-4" aria-hidden="true" />
-					สร้างการส่งต่อ
-				</button>
-			{/if}
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				onclick={openDrawer}
+				class="{DRAWER_BTN_SECONDARY} max-sm:hidden"
+			>
+				<Plus class="size-4" aria-hidden="true" />
+				สร้างการส่งต่อ
+			</button>
 		</div>
 
 		{#if referralsQuery.isLoading}
@@ -170,13 +175,14 @@
 		{:else}
 			<ol
 				aria-label="ไทม์ไลน์การส่งต่อ เรียงจากล่าสุด"
-				class="m-0 grid list-none grid-cols-2 p-0 max-sm:flex max-sm:flex-col max-sm:gap-4"
+				class="m-0 grid list-none grid-cols-2 gap-y-5 p-0 max-sm:flex max-sm:flex-col max-sm:gap-4"
 			>
 				{#each referrals as referral, index (referral._id)}
 					{@const status = PROFILE_STATUS[referral.status]}
 					{@const open = referral.status === 'draft' || referral.status === 'sent'}
 					<li class="relative flex flex-col items-start gap-2.5 pr-4 max-sm:flex-row max-sm:pr-0">
-						{#if index < referrals.length - 1}
+						<!-- Two columns: only the left item has a neighbour to connect to on its row. -->
+						{#if index % 2 === 0 && index < referrals.length - 1}
 							<span
 								aria-hidden="true"
 								class="absolute top-[5px] right-0 left-[18px] h-0.5 rounded-[1px] bg-[#BFD4F2] max-sm:hidden"
@@ -215,17 +221,15 @@
 			</ol>
 		{/if}
 
-		{#if canCreate}
-			<button
-				type="button"
-				aria-haspopup="dialog"
-				onclick={openDrawer}
-				class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
-			>
-				<Plus class="size-4" aria-hidden="true" />
-				สร้างการส่งต่อ
-			</button>
-		{/if}
+		<button
+			type="button"
+			aria-haspopup="dialog"
+			onclick={openDrawer}
+			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
+		>
+			<Plus class="size-4" aria-hidden="true" />
+			สร้างการส่งต่อ
+		</button>
 	</section>
 
 	<EvacueeDrawerShell
@@ -236,6 +240,7 @@
 		iconClass="bg-[#E0F2FE] text-[#0369A1]"
 		formId={FORM_ID}
 		mobileAction={{ label: 'ส่ง', value: 'send' }}
+		disabled={batchMutation.isPending}
 		bodyClass="gap-4 p-4 pb-6 sm:gap-[18px] sm:p-5"
 	>
 		{#snippet icon()}
@@ -260,19 +265,16 @@
 			<h3 class="m-0 text-sm font-bold text-[#0F172A]">
 				ประเภทการส่งต่อ <span class="text-[#DC2626]" aria-hidden="true">*</span>
 			</h3>
-			<div
-				role="radiogroup"
+			<RadioGroup.Root
 				aria-label="ประเภทการส่งต่อ"
+				bind:value={() => selectedType ?? '', (v) => (selectedType = v as ReferralType)}
 				class="grid grid-cols-1 gap-2 sm:grid-cols-3"
 			>
 				{#each allowedTypes as option (option.type)}
 					{@const on = selectedType === option.type}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={on}
+					<RadioGroup.Item
+						value={option.type}
 						data-referral-type={option.type}
-						onclick={() => (selectedType = option.type)}
 						style={on
 							? `border:2px solid ${option.color};background:${option.bg};color:${option.color}`
 							: 'border:1px solid #E2E8F0;background:#FFFFFF;color:#334155;margin:1px'}
@@ -280,9 +282,9 @@
 					>
 						<span class="text-[15px] font-bold">{option.label}</span>
 						<span class="text-xs text-[#64748B]">{option.sub}</span>
-					</button>
+					</RadioGroup.Item>
 				{/each}
-			</div>
+			</RadioGroup.Root>
 		</section>
 
 		{#if selectedType === 'medical-emergency'}
@@ -369,7 +371,14 @@
 
 	{#if pendingSend}
 		<ReferralConfirmDialog
-			bind:open={sendConfirmOpen}
+			bind:open={
+				() => sendConfirmOpen,
+				(value) => {
+					sendConfirmOpen = value;
+					// Cancel, Escape or a finished save: drop the held request.
+					if (!value) pendingSend = null;
+				}
+			}
 			title="ยืนยันการสร้างและส่งข้อมูล"
 			names={[evacueeName]}
 			count={1}
