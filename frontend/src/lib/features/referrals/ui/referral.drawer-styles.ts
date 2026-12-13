@@ -16,7 +16,7 @@ export const DRAWER_TEXTAREA =
 export const DRAWER_SELECT =
 	'h-auto min-h-12 rounded-[10px] border-[#CBD5E1] bg-white px-3 py-3 text-base text-[#0F172A] shadow-none data-[size=default]:h-auto sm:min-h-11 sm:py-2.5 sm:text-sm';
 export const DRAWER_BTN =
-	'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]';
+	'inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-[10px] px-4 text-sm font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:cursor-not-allowed disabled:opacity-50';
 export const DRAWER_BTN_SECONDARY = `${DRAWER_BTN} border border-[#CBD5E1] bg-white text-[#0F172A]`;
 
 export const DRAWER_COMBO =

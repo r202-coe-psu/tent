@@ -342,9 +342,9 @@
 				form={FORM_ID}
 				value="draft"
 				disabled={batchMutation.isPending}
-				class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
+				class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] disabled:cursor-not-allowed disabled:opacity-50 sm:hidden"
 			>
-				บันทึกร่าง
+				{batchMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกร่าง'}
 			</button>
 		{/snippet}
 		{#snippet footer()}
@@ -355,7 +355,7 @@
 				disabled={batchMutation.isPending}
 				class={DRAWER_BTN_SECONDARY}
 			>
-				บันทึกร่าง
+				{batchMutation.isPending ? 'กำลังบันทึก…' : 'บันทึกร่าง'}
 			</button>
 			<button
 				type="submit"
@@ -364,7 +364,7 @@
 				disabled={batchMutation.isPending}
 				class={DRAWER_BTN_PRIMARY}
 			>
-				สร้างและส่ง
+				{batchMutation.isPending ? 'กำลังบันทึก…' : 'สร้างและส่ง'}
 			</button>
 		{/snippet}
 	</EvacueeDrawerShell>
