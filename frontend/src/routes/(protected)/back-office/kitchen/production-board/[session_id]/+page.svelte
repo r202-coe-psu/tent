@@ -26,6 +26,7 @@
 		assessIngredientLine,
 		recommendRecipes,
 		RecipeRecommendationSelect,
+		RecipeStockSummary,
 		TARGET_GROUP_LABELS,
 		MEAL_PERIOD_LABELS,
 		kitchenErrorReason,
@@ -254,6 +255,9 @@
 			isWholeUnit: (uom) => requiresWholeQty(dimensions.resolve(uom)),
 			keepRecipeId: selectedRecipeId
 		})
+	);
+	const selectedRecommendation = $derived(
+		recommendations.ranked.find((rec) => rec.recipe._id === selectedRecipeId)
 	);
 	// #802: save this batch's ingredient list as a catalog recipe named after the menu label, at
 	// this batch's portions. New batch only: a hand-built list, or a BOM recipe whose ingredients
@@ -1022,6 +1026,39 @@
 				</Card.Header>
 				<Card.Content class="space-y-3 text-xs">
 					<div>
+						<div class="flex items-center justify-between">
+							<Label class="text-xs">จำนวนจานที่ต้องการผลิต</Label>
+							{#if session?.target_headcount}
+								{@const suggested = calculateTargetFromTags(targetTags)}
+								{#if suggested > 0 && allocatedTarget !== suggested}
+									<Button
+										variant="link"
+										size="sm"
+										class="h-auto p-0 text-2xs font-medium"
+										onclick={() => (allocatedTarget = suggested)}
+									>
+										ใช้ยอดตามกลุ่ม ({suggested} จาน)
+									</Button>
+								{/if}
+							{/if}
+						</div>
+						<Input
+							type="number"
+							min="1"
+							bind:value={allocatedTarget}
+							aria-invalid={!targetValid}
+							aria-describedby={targetValid ? undefined : 'allocated-target-error'}
+							{@attach guard.attach('allocated-target')}
+							class="mt-1 text-xs font-bold"
+						/>
+						<CountFieldError
+							{guard}
+							id="allocated-target"
+							message={targetValid ? null : TARGET_ERROR}
+						/>
+					</div>
+
+					<div>
 						<Label class="text-xs">สูตรอาหาร</Label>
 						<Tabs.Root
 							value={recipeMode}
@@ -1082,39 +1119,6 @@
 							bind:value={menuLabel}
 							placeholder="เช่น ข้าวต้มไก่ฮาลาล, ข้าวผัดไข่..."
 							class="mt-1 text-xs"
-						/>
-					</div>
-
-					<div>
-						<div class="flex items-center justify-between">
-							<Label class="text-xs">จำนวนจานที่ต้องการผลิต</Label>
-							{#if session?.target_headcount}
-								{@const suggested = calculateTargetFromTags(targetTags)}
-								{#if suggested > 0 && allocatedTarget !== suggested}
-									<Button
-										variant="link"
-										size="sm"
-										class="h-auto p-0 text-2xs font-medium"
-										onclick={() => (allocatedTarget = suggested)}
-									>
-										ใช้ยอดตามกลุ่ม ({suggested} จาน)
-									</Button>
-								{/if}
-							{/if}
-						</div>
-						<Input
-							type="number"
-							min="1"
-							bind:value={allocatedTarget}
-							aria-invalid={!targetValid}
-							aria-describedby={targetValid ? undefined : 'allocated-target-error'}
-							{@attach guard.attach('allocated-target')}
-							class="mt-1 text-xs font-bold"
-						/>
-						<CountFieldError
-							{guard}
-							id="allocated-target"
-							message={targetValid ? null : TARGET_ERROR}
 						/>
 					</div>
 
@@ -1197,7 +1201,7 @@
 				</Card.Header>
 				<Card.Content class="space-y-3 text-sm">
 					<div class="overflow-hidden rounded-lg border">
-						<Table.Root>
+						<Table.Root class="min-w-xl">
 							<Table.Header class="bg-muted/40 text-sm">
 								<Table.Row>
 									<Table.Head>วัตถุดิบ</Table.Head>
@@ -1289,6 +1293,10 @@
 							</Table.Body>
 						</Table.Root>
 					</div>
+
+					{#if selectedRecommendation && !isIngredientsManuallyEdited}
+						<RecipeStockSummary recommendation={selectedRecommendation} target={scalingTarget} />
+					{/if}
 
 					<!-- Add Ingredient Form / Button -->
 					{#if showAddIngredient}
