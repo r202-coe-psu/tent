@@ -153,6 +153,28 @@ describe('EvacueeProfileHealthCard', () => {
 		expect(body).not.toContain('อาการเฝ้าระวัง');
 	});
 
+	it('lists each allergy, vulnerable group and special need once when the data repeats it', () => {
+		const body = renderCard('th', {
+			evacuee: {
+				...evacuee,
+				vulnerable_groups: ['wheelchair', 'wheelchair'],
+				special_needs: ['Hearing aid', 'Hearing aid']
+			},
+			// Legacy data may hold both the master code and its Thai label.
+			medical: { ...medical, allergies: ['penicillin', 'เพนิซิลลิน', 'penicillin'] },
+			screening
+		});
+		const count = (text: string) => body.split(text).length - 1;
+		expect(count('เพนิซิลลิน')).toBe(1);
+		expect(count('ใช้รถเข็น')).toBe(1);
+		expect(count('Hearing aid')).toBe(1);
+	});
+
+	it('offers an edit button on both cards, the vulnerability one opening the same health form', () => {
+		const body = renderCard('th');
+		expect(body.split('aria-label="แก้ไขข้อมูลสุขภาพ"').length - 1).toBe(2);
+	});
+
 	it('hides the edit button when read-only', () => {
 		const previous = langState.current;
 		langState.current = 'th';

@@ -100,4 +100,15 @@ describe('EvacueeProfilePersonalCard', () => {
 		expect(body).toContain('พ.ศ. 2527 (40 ปี)');
 		expect(body).not.toContain('มี.ค.');
 	});
+
+	it('shows the free-text religion next to "other"', () => {
+		const body = renderCard('th', { ...evacuee, religion: 'other', religion_other: ' ซิกข์ ' });
+		expect(body).toContain('อื่นๆ (ซิกข์)');
+	});
+
+	it('shows plain "other" when no religion text was entered', () => {
+		const body = renderCard('th', { ...evacuee, religion: 'other', religion_other: '  ' });
+		expect(body).toContain('อื่นๆ');
+		expect(body).not.toContain('อื่นๆ (');
+	});
 });

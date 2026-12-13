@@ -62,7 +62,7 @@
 				{#if giver}
 					<a
 						href={profileHref(giver._id)}
-						class="text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline"
+						class="rounded-sm text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 					>
 						{formatPersonName(giver)}
 					</a>
@@ -85,13 +85,15 @@
 					>
 						<a
 							href={profileHref(member._id)}
-							class="min-w-0 text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline"
+							class="min-w-0 rounded-sm text-[15px] font-semibold text-sky-700 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 						>
 							{formatPersonName(member)}
 						</a>
-						<span class="{chipClass} border-slate-300 bg-slate-100 text-slate-800">
-							{t.role[member.consent?.given_by ?? ''] ?? ''}
-						</span>
+						{#if t.role[member.consent?.given_by ?? '']}
+							<span class="{chipClass} border-slate-300 bg-slate-100 text-slate-800">
+								{t.role[member.consent?.given_by ?? '']}
+							</span>
+						{/if}
 					</li>
 				{/each}
 			</ul>

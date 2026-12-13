@@ -581,66 +581,71 @@
 
 		<!-- Desktop table (md+) -->
 		<div class="hidden overflow-x-auto rounded-xl border border-border shadow-sm md:block">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row class="bg-muted/40 hover:bg-muted/40">
-						<Table.Head class="w-12">
-							<Checkbox
-								checked={allPageSelected}
-								indeterminate={somePageSelected}
-								onCheckedChange={toggleSelectPage}
-								aria-label="เลือกทั้งหน้า"
-							/>
-						</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ชื่อ-นามสกุล</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
-						<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
-						<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each items as e (e._id)}
-						<Table.Row class="transition-colors hover:bg-muted/20">
-							<Table.Cell>
+			<Tooltip.Provider>
+				<Table.Root>
+					<Table.Header>
+						<Table.Row class="bg-muted/40 hover:bg-muted/40">
+							<Table.Head class="w-12">
 								<Checkbox
-									checked={selectedIds.includes(e._id)}
-									onCheckedChange={(checked) => toggleId(e._id, checked)}
-									aria-label={`เลือก ${e.first_name} ${e.last_name}`}
+									checked={allPageSelected}
+									indeterminate={somePageSelected}
+									onCheckedChange={toggleSelectPage}
+									aria-label="เลือกทั้งหน้า"
 								/>
-							</Table.Cell>
-							<Table.Cell class="font-semibold text-foreground">
-								{e.first_name}
-								{e.last_name}
-								{#if e.nickname}
-									<span class="ml-1 text-xs font-normal text-muted-foreground">({e.nickname})</span>
-								{/if}
-							</Table.Cell>
-							<Table.Cell>
-								<div class="flex flex-wrap gap-1">
-									{#each vulnerableGroupChips(e) as chip (chip.code)}
-										<span
-											class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
-											>{chip.label}</span
+							</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ชื่อ-นามสกุล</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
+							<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
+							<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each items as e (e._id)}
+							<Table.Row class="transition-colors hover:bg-muted/20">
+								<Table.Cell>
+									<Checkbox
+										checked={selectedIds.includes(e._id)}
+										onCheckedChange={(checked) => toggleId(e._id, checked)}
+										aria-label={`เลือก ${e.first_name} ${e.last_name}`}
+									/>
+								</Table.Cell>
+								<Table.Cell class="font-semibold text-foreground">
+									{e.first_name}
+									{e.last_name}
+									{#if e.nickname}
+										<span class="ml-1 text-xs font-normal text-muted-foreground"
+											>({e.nickname})</span
 										>
-									{:else}
-										<span class="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground"
-											>ทั่วไป</span
-										>
-									{/each}
-								</div>
-							</Table.Cell>
-							<Table.Cell>
-								<span class="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-									{zoneLabel(e.current_stay.zone, shelterQuery.data?.zones ?? [])}
-								</span>
-							</Table.Cell>
-							<Table.Cell class="text-center">
-								<StayStatusBadge status={e.current_stay.status} size="sm" />
-							</Table.Cell>
-							<Table.Cell class="text-center">
-								<div class="flex items-center justify-start gap-1.5">
-									<Tooltip.Provider>
+									{/if}
+								</Table.Cell>
+								<Table.Cell>
+									<div class="flex flex-wrap gap-1">
+										{#each vulnerableGroupChips(e) as chip (chip.code)}
+											<span
+												class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
+												>{chip.label}</span
+											>
+										{:else}
+											<span
+												class="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground"
+												>ทั่วไป</span
+											>
+										{/each}
+									</div>
+								</Table.Cell>
+								<Table.Cell>
+									<span
+										class="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+									>
+										{zoneLabel(e.current_stay.zone, shelterQuery.data?.zones ?? [])}
+									</span>
+								</Table.Cell>
+								<Table.Cell class="text-center">
+									<StayStatusBadge status={e.current_stay.status} size="sm" />
+								</Table.Cell>
+								<Table.Cell class="text-center">
+									<div class="flex items-center justify-start gap-1.5">
 										<Tooltip.Root>
 											<Tooltip.Trigger>
 												{#snippet child({ props })}
@@ -661,24 +666,24 @@
 											</Tooltip.Trigger>
 											<Tooltip.Content>ดูข้อมูลผู้พักพิง</Tooltip.Content>
 										</Tooltip.Root>
-									</Tooltip.Provider>
-									{#if canCheckInEvacuee(e)}
-										<Button
-											variant="outline"
-											size="sm"
-											onclick={() => handleCheckIn(e)}
-											disabled={checkIn.isPending}
-										>
-											<LogIn class="h-3.5 w-3.5" />
-											เช็คอิน
-										</Button>
-									{/if}
-								</div>
-							</Table.Cell>
-						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+										{#if canCheckInEvacuee(e)}
+											<Button
+												variant="outline"
+												size="sm"
+												onclick={() => handleCheckIn(e)}
+												disabled={checkIn.isPending}
+											>
+												<LogIn class="h-3.5 w-3.5" />
+												เช็คอิน
+											</Button>
+										{/if}
+									</div>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</Tooltip.Provider>
 		</div>
 
 		<PaginationControls bind:page={currentPage} count={total} perPage={PAGE_SIZE} />

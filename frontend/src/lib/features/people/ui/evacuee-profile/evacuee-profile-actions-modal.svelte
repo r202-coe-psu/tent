@@ -51,7 +51,7 @@
 	const chip =
 		'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap';
 	const actionButton =
-		'flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]';
+		'flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none';
 </script>
 
 <EvacueeDialogFrame
@@ -70,7 +70,7 @@
 			aria-label={shell.close}
 			title={shell.close}
 			onclick={() => (open = false)}
-			class="-mt-2 -mr-2.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A]"
+			class="-mt-2 -mr-2.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 		>
 			<X class="size-5" />
 		</button>
@@ -118,9 +118,9 @@
 		<button
 			type="button"
 			onclick={() => runAction(onOpenStatusModal)}
-			class="{actionButton} border-[#A7F3D0] bg-[#ECFDF5] text-[#064E3B]"
+			class="{actionButton} {statusInfo?.colorClass ?? 'border-[#CBD5E1] bg-white text-[#0F172A]'}"
 		>
-			<span class="size-1.5 rounded-full bg-[#059669]"></span>
+			<span class="size-1.5 rounded-full {statusInfo?.dotClass ?? 'bg-slate-400'}"></span>
 			{t.changeStatus}
 		</button>
 		<button

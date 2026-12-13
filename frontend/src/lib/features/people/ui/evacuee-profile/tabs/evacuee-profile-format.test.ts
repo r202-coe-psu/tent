@@ -43,6 +43,18 @@ describe('formatProfileBirthDate', () => {
 		expect(formatProfileBirthDate('25350000', 'th')).toBeNull();
 		expect(formatProfileBirthDate('not a date', 'th')).toBeNull();
 	});
+
+	it('rejects days that do not exist in that month', () => {
+		expect(formatProfileBirthDate('1992-02-30', 'th')).toBeNull();
+		expect(formatProfileBirthDate('1993-02-29', 'th')).toBeNull();
+		expect(formatProfileBirthDate('2536-02-29', 'th')).toBeNull(); // 1993 BE-converted, not leap
+		expect(formatProfileBirthDate('1992-04-31', 'en')).toBeNull();
+	});
+
+	it('accepts 29 February in a leap year, in CE or BE', () => {
+		expect(formatProfileBirthDate('1992-02-29', 'th')).toBe('29 ก.พ. 2535');
+		expect(formatProfileBirthDate('2535-02-29', 'en')).toBe('29 Feb 1992');
+	});
 });
 
 describe('formatCardAddress', () => {

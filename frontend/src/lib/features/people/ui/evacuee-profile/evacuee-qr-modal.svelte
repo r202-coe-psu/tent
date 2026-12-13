@@ -78,7 +78,7 @@
 	// labels twice: the modal stays open until the run ends and the follow-up is resolved.
 	let printing = $state(false);
 	let retryHeld = $state(false);
-	const locked = $derived(printing || retryHeld);
+	const locked = $derived(printing || retryHeld || isExportingPdf);
 
 	$effect(() => {
 		onLockedChange?.(locked);
@@ -203,7 +203,7 @@
 				'box-border w-full rounded-2xl bg-white p-5 max-[640px]:max-w-none min-[641px]:max-w-[440px]',
 				embedded
 					? 'shadow-2xs'
-					: 'my-auto max-h-[92vh] overflow-y-auto shadow-[0_16px_40px_rgba(15,23,42,0.24)] max-[640px]:max-h-full'
+					: 'my-auto max-h-[92vh] overflow-y-auto shadow-md max-[640px]:max-h-full'
 			)}
 		>
 			<div class="mb-4 flex items-start justify-between gap-3">

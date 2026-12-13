@@ -7,6 +7,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Form from '$lib/components/ui/form/index.js';
 	import {
 		evacueeHouseholdEditFormSchema,
@@ -196,9 +197,13 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		$formData = { householdId, setAsHead };
 		const validation = await validateForm({ update: true, focusOnError: true });
-		if (!validation.valid) return;
+		if (!validation.valid) {
+			toast.error(t.invalidForm);
+			return;
+		}
 		saving = true;
 		try {
 			await onSave({
@@ -240,6 +245,7 @@
 			<p class="mt-0.5 font-semibold">{selectedHouseholdLabel}</p>
 		</div>
 
+		<Label for="household-search" class="sr-only">{t.searchLabel}</Label>
 		<div class="mt-3 flex gap-2">
 			<div class="relative flex-1">
 				{#if isSearching}
@@ -250,17 +256,18 @@
 					<Search class="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
 				{/if}
 				<Input
+					id="household-search"
 					type="text"
 					placeholder={t.searchPlaceholder}
 					bind:value={searchQueryText}
-					class="h-9 pl-9"
+					class="h-11 pl-9"
 					disabled={saving}
 				/>
 			</div>
 			<Button
 				type="button"
 				variant="outline"
-				class="h-9 shrink-0 px-3 text-xs font-semibold"
+				class="h-11 shrink-0 px-3 text-xs font-semibold"
 				disabled={saving}
 				onclick={() => (showQrModal = true)}
 			>
@@ -284,7 +291,7 @@
 							<li>
 								<button
 									type="button"
-									class="w-full rounded-md border px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 {householdId ===
+									class="min-h-11 w-full rounded-md border px-3 py-2 text-left text-sm transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none {householdId ===
 									hitHouseholdId
 										? 'border-primary bg-primary-muted/50'
 										: 'border-border'}"
@@ -309,7 +316,7 @@
 			type="button"
 			variant="outline"
 			size="sm"
-			class="mt-2 h-8 w-full text-xs {!householdId
+			class="mt-2 h-11 w-full text-xs {!householdId
 				? 'border-primary bg-primary-muted/40 font-semibold'
 				: ''}"
 			disabled={saving}

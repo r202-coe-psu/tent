@@ -79,4 +79,21 @@ describe('ConsentGiverCard', () => {
 		expect(html).toContain('Gave consent in person');
 		expect(html).toContain('Gave consent for · 2 people');
 	});
+
+	it('omits the role chip when a consented-for member has no known role', () => {
+		const legacy = {
+			...person('evacuee:old', 'เก่า', { given_by: 'backfill', giver_evacuee_id: null }),
+			consent: {
+				mode: 'basic',
+				health: false,
+				channel: 'staff',
+				given_by: 'backfill',
+				giver_evacuee_id: 'evacuee:mom'
+			}
+		} as unknown as Evacuee;
+		members = [mom, legacy];
+		const html = renderCard(mom);
+		expect(html).toContain('href="/people/evacuee%3Aold"');
+		expect(html).not.toContain('border-slate-300 bg-slate-100');
+	});
 });

@@ -265,7 +265,7 @@
 				: ''}"
 		/>
 		{#if errors?.first_name || errors?.firstName}
-			<p id={fid('first-name-error')} class="text-2xs text-destructive">
+			<p id={fid('first-name-error')} class="text-xs text-destructive">
 				{errors?.first_name ?? errors?.firstName}
 			</p>
 		{/if}
@@ -290,7 +290,7 @@
 				: ''}"
 		/>
 		{#if errors?.last_name || errors?.lastName}
-			<p id={fid('last-name-error')} class="text-2xs text-destructive">
+			<p id={fid('last-name-error')} class="text-xs text-destructive">
 				{errors?.last_name ?? errors?.lastName}
 			</p>
 		{/if}
@@ -299,7 +299,7 @@
 
 {#snippet mononymHint()}
 	{#if showMononymHint}
-		<p class="text-2xs text-muted-foreground">{t.mononymHint}</p>
+		<p class="text-xs text-muted-foreground">{t.mononymHint}</p>
 	{/if}
 {/snippet}
 
@@ -320,7 +320,7 @@
 				class="h-11 min-h-11 sm:h-9 sm:min-h-9 {errors?.nickname ? errClass : ''}"
 			/>
 			{#if errors?.nickname}
-				<p id={fid('nickname-error')} class="text-2xs text-destructive">{errors.nickname}</p>
+				<p id={fid('nickname-error')} class="text-xs text-destructive">{errors.nickname}</p>
 			{/if}
 		</div>
 	{/if}
@@ -328,7 +328,9 @@
 
 {#snippet cardTypeCell()}
 	<div class="space-y-1.5">
-		<Label class="text-xs font-semibold text-foreground">{t.cardTypeLabel}</Label>
+		<Label for={fid('card-type')} class="text-xs font-semibold text-foreground">
+			{t.cardTypeLabel}
+		</Label>
 		<Select.Root
 			type="single"
 			value={activeCardType}
@@ -350,7 +352,7 @@
 			}}
 			{disabled}
 		>
-			<Select.Trigger class="!h-11 w-full rounded-md text-sm sm:!h-9">
+			<Select.Trigger id={fid('card-type')} class="!h-11 w-full rounded-md text-sm sm:!h-9">
 				{cardTypeOptions.find((o) => o.value === activeCardType)?.label ?? t.cardTypeNationalId}
 			</Select.Trigger>
 			<Select.Content>
@@ -370,7 +372,7 @@
 			</Label>
 			{#if checkingCardNumber}
 				<span
-					class="inline-flex animate-pulse items-center gap-1 text-2xs font-medium text-primary"
+					class="inline-flex animate-pulse items-center gap-1 text-xs font-medium text-primary"
 					role="status"
 					aria-live="polite"
 				>
@@ -418,7 +420,7 @@
 			</div>
 		{/if}
 		{#if errors?.cardNumber || errors?.number || errors?.person_id}
-			<p id={fid('card-number-error')} class="text-2xs text-destructive">
+			<p id={fid('card-number-error')} class="text-xs text-destructive">
 				{errors.cardNumber ?? errors.number ?? errors.person_id}
 			</p>
 		{/if}
@@ -475,7 +477,7 @@
 			class="h-11 min-h-11 sm:h-9 sm:min-h-9 {birthYearError ? errClass : ''}"
 		/>
 		{#if birthYearError}
-			<p id={fid('birth-year-error')} class="text-2xs text-destructive">{birthYearError}</p>
+			<p id={fid('birth-year-error')} class="text-xs text-destructive">{birthYearError}</p>
 		{/if}
 	</div>
 {/snippet}
@@ -497,7 +499,7 @@
 			class="h-11 min-h-11 sm:h-9 sm:min-h-9 {errors?.age ? errClass : ''}"
 		/>
 		{#if errors?.age}
-			<p id={fid('age-error')} class="text-2xs text-destructive">{errors.age}</p>
+			<p id={fid('age-error')} class="text-xs text-destructive">{errors.age}</p>
 		{/if}
 	</div>
 {/snippet}
@@ -560,7 +562,7 @@
 			</label>
 		</RadioGroup.Root>
 		{#if errors?.gender}
-			<p id={fid('gender-error')} class="text-2xs text-destructive">{errors.gender}</p>
+			<p id={fid('gender-error')} class="text-xs text-destructive">{errors.gender}</p>
 		{/if}
 	</div>
 {/snippet}
@@ -586,14 +588,16 @@
 			}}
 		/>
 		{#if errors?.country}
-			<p id={fid('country-error')} class="text-2xs text-destructive">{errors.country}</p>
+			<p id={fid('country-error')} class="text-xs text-destructive">{errors.country}</p>
 		{/if}
 	</div>
 {/snippet}
 
 {#snippet religionCell()}
 	<div class="space-y-1.5">
-		<Label class="text-xs font-semibold text-foreground">{t.religionLabel}</Label>
+		<Label for={fid('religion')} class="text-xs font-semibold text-foreground">
+			{t.religionLabel}
+		</Label>
 		<Select.Root
 			type="single"
 			value={religionSelectValue}
@@ -605,7 +609,7 @@
 			}}
 			{disabled}
 		>
-			<Select.Trigger class="!h-11 w-full rounded-md text-sm sm:!h-9">
+			<Select.Trigger id={fid('religion')} class="!h-11 w-full rounded-md text-sm sm:!h-9">
 				{religionOptions.find((o) => o.value === religionSelectValue)?.label ?? t.religionUnknown}
 			</Select.Trigger>
 			<Select.Content>
@@ -628,7 +632,7 @@
 				class="h-11 min-h-11 sm:h-9 sm:min-h-9 {errors?.religion_other ? errClass : ''}"
 			/>
 			{#if errors?.religion_other}
-				<p id={fid('religion-other-error')} class="text-2xs text-destructive">
+				<p id={fid('religion-other-error')} class="text-xs text-destructive">
 					{errors.religion_other}
 				</p>
 			{/if}
@@ -643,14 +647,14 @@
 				<Label for={fid('phone')} class="text-xs font-semibold text-foreground">
 					{t.phoneFieldLabel}
 					{#if phoneOptional}
-						<span class="text-2xs font-normal text-muted-foreground">{tf.optional}</span>
+						<span class="text-xs font-normal text-muted-foreground">{tf.optional}</span>
 					{:else if !no_phone || hideNoPhone}
 						<span class="text-destructive">*</span>
 					{/if}
 				</Label>
 				{#if checkingPhone}
 					<span
-						class="inline-flex animate-pulse items-center gap-1 text-2xs font-medium text-primary"
+						class="inline-flex animate-pulse items-center gap-1 text-xs font-medium text-primary"
 						role="status"
 						aria-live="polite"
 					>
@@ -674,12 +678,12 @@
 				class="h-11 min-h-11 sm:h-9 sm:min-h-9 {errors?.phone ? errClass : ''}"
 			/>
 			{#if phoneHelperText}
-				<p class="text-2xs text-muted-foreground">{phoneHelperText}</p>
+				<p class="text-xs text-muted-foreground">{phoneHelperText}</p>
 			{:else if !no_phone}
-				<p class="text-2xs text-muted-foreground">{t.phoneIntlHint}</p>
+				<p class="text-xs text-muted-foreground">{t.phoneIntlHint}</p>
 			{/if}
 			{#if errors?.phone}
-				<p id={fid('phone-error')} class="text-2xs text-destructive">{errors.phone}</p>
+				<p id={fid('phone-error')} class="text-xs text-destructive">{errors.phone}</p>
 			{/if}
 		</div>
 
@@ -733,7 +737,7 @@
 			</Select.Content>
 		</Select.Root>
 		{#if errors?.gender}
-			<p id={fid('gender-error')} class="text-2xs text-destructive">{errors.gender}</p>
+			<p id={fid('gender-error')} class="text-xs text-destructive">{errors.gender}</p>
 		{/if}
 	</div>
 {/snippet}
@@ -744,7 +748,7 @@
 		{@render firstNameCell()}
 		{@render lastNameCell()}
 		{#if showMononymHint}
-			<p class="text-2xs text-muted-foreground md:col-span-2">{t.mononymHint}</p>
+			<p class="text-xs text-muted-foreground md:col-span-2">{t.mononymHint}</p>
 		{/if}
 		{@render nicknameCell()}
 		{@render genderSelectCell()}

@@ -6,7 +6,7 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
-	import ModalEscapeListener from '../shared/modal-escape-listener.svelte';
+	import { Dialog } from 'bits-ui';
 
 	type Tone = 'sky' | 'rose' | 'teal' | 'slate' | 'amber';
 
@@ -61,23 +61,33 @@
 	const shell = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
 
 	const secondaryButton =
-		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-slate-300 bg-white px-4 text-sm font-semibold whitespace-nowrap text-slate-900 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:pointer-events-none disabled:opacity-50';
+		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-slate-300 bg-white px-4 text-sm font-semibold whitespace-nowrap text-slate-900 transition-colors hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50';
 	const primaryButton =
-		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#0A2647] bg-[#0A2647] px-4 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#0A2647]/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:pointer-events-none disabled:opacity-50';
+		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#0A2647] bg-[#0A2647] px-4 text-sm font-semibold whitespace-nowrap text-white transition-colors hover:bg-[#0A2647]/90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50';
 </script>
 
-{#if show}
-	<ModalEscapeListener open={show} disabled={saving || escapeDisabled} onEscape={onClose} />
-	<!-- <768px: full-screen sheet (MobileEdit); >=768px: centred 640px dialog (EditModal) -->
-	<div
-		class="fixed inset-0 z-50 flex flex-col bg-[#F1F5F9] md:items-center md:justify-center md:bg-slate-900/50 md:p-6"
-	>
-		<div
-			role="dialog"
-			aria-modal="true"
+<!--
+	bits-ui owns focus trap, initial / returned focus and the body scroll lock. The portal is off so
+	a caller's wrapping <form> (submitType="submit") still contains the submit buttons.
+-->
+<Dialog.Root
+	open={show}
+	onOpenChange={(open) => {
+		if (!open) onClose();
+	}}
+>
+	<Dialog.Portal disabled>
+		<!-- <768px: full-screen sheet (MobileEdit); >=768px: centred 640px dialog (EditModal) -->
+		<Dialog.Overlay class="fixed inset-0 z-50 bg-[#F1F5F9] md:bg-slate-900/50" />
+		<Dialog.Content
 			aria-labelledby={titleId}
-			class="relative flex h-full min-h-0 w-full flex-col overflow-hidden md:h-auto md:max-h-[92vh] md:max-w-[640px] md:rounded-2xl md:bg-white md:shadow-[0_16px_40px_rgba(15,23,42,0.24)]"
+			escapeKeydownBehavior={saving || escapeDisabled ? 'ignore' : 'close'}
+			interactOutsideBehavior="ignore"
+			class="fixed inset-0 z-50 flex min-h-0 w-full flex-col overflow-hidden bg-[#F1F5F9] outline-none md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[92vh] md:w-[calc(100%-3rem)] md:max-w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:bg-white md:shadow-md"
 		>
+			<!-- One heading names the dialog at every width; the visible titles below are aria-hidden copies. -->
+			<h2 id={titleId} class="sr-only">{title}</h2>
+
 			<!-- Mobile top bar: cancel · title/desc · save -->
 			<div
 				class="grid min-h-[52px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b border-[#E2E8F0] bg-white px-2 md:hidden"
@@ -86,11 +96,11 @@
 					type="button"
 					onclick={onClose}
 					disabled={saving}
-					class="min-h-11 cursor-pointer px-2 text-[15px] text-[#0369A1] disabled:opacity-50"
+					class="min-h-11 cursor-pointer rounded-md px-2 text-base text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
 				>
 					{cancelLabel}
 				</button>
-				<div class="min-w-0 text-center">
+				<div class="min-w-0 text-center" aria-hidden="true">
 					<div class="truncate text-base font-bold text-[#0F172A]">{title}</div>
 					{#if description}
 						<div class="truncate text-xs text-[#64748B]">{description}</div>
@@ -100,7 +110,7 @@
 					type={submitType}
 					onclick={onSubmit}
 					disabled={saving || submitDisabled}
-					class="min-h-11 cursor-pointer justify-self-end px-2 text-[15px] font-bold text-[#0369A1] disabled:opacity-50"
+					class="min-h-11 cursor-pointer justify-self-end rounded-md px-2 text-base font-bold text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
 				>
 					{saving ? savingLabel : submitLabel}
 				</button>
@@ -117,8 +127,8 @@
 					>
 						<Pencil class="size-[18px]" />
 					</span>
-					<div class="min-w-0">
-						<h2 id={titleId} class="text-[19px] font-bold break-words text-[#0F172A]">{title}</h2>
+					<div class="min-w-0" aria-hidden="true">
+						<p class="text-xl font-bold break-words text-[#0F172A]">{title}</p>
 						{#if description}
 							<p class="mt-0.5 text-sm break-words text-[#64748B]">{description}</p>
 						{/if}
@@ -130,7 +140,7 @@
 					title={closeLabel ?? shell.close}
 					onclick={onClose}
 					disabled={saving}
-					class="-mt-1.5 -mr-2 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] disabled:opacity-50"
+					class="-mt-1.5 -mr-2 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[10px] text-[#475569] hover:bg-[#F1F5F9] hover:text-[#0F172A] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
 				>
 					<X class="size-5" />
 				</button>
@@ -163,9 +173,9 @@
 					{saving ? savingLabel : submitLabel}
 				</button>
 			</div>
-		</div>
-	</div>
-{/if}
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>
 
 <!--
 	Design field chrome for every form block inside the shell (EditModal / MobileEdit): label 14/600
@@ -221,5 +231,8 @@
 	.evacuee-edit-fields :global(.text-2xs.text-muted-foreground) {
 		font-size: 13px;
 		color: #64748b;
+	}
+	.evacuee-edit-fields :global(.text-2xs.text-destructive) {
+		font-size: 13px;
 	}
 </style>

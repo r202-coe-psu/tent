@@ -51,12 +51,13 @@
 	}
 </script>
 
-<!-- >=641px: folder tabs, N equal columns; the panel below is attached to the active tab -->
+<!-- >=641px: folder tabs, N equal columns; the panel below is attached to the active tab.
+     Compact / stacked sizes follow the parent @container (the profile's content width). -->
 <div
 	role="tablist"
 	aria-label={t.navAria}
 	style="grid-template-columns: repeat({tabs.length}, minmax(0, 1fr))"
-	class="hidden min-w-0 items-stretch gap-2 min-[641px]:grid min-[641px]:max-[1180px]:gap-1"
+	class="hidden min-w-0 items-stretch gap-2 min-[641px]:grid min-[641px]:@max-[1130px]:gap-1"
 >
 	{#each tabs as id, index (id)}
 		{@const style = PROFILE_TAB_STYLE[id]}
@@ -67,22 +68,22 @@
 			id={profileTabId(id)}
 			aria-label={t[id].label}
 			aria-selected={selected}
-			aria-controls={profilePanelId(id)}
+			aria-controls={selected ? profilePanelId(id) : undefined}
 			tabindex={selected ? 0 : -1}
 			style={profileTabButtonStyle(id, selected)}
 			onclick={() => onSelect(id)}
 			onkeydown={(event) => onTabKeydown(event, index)}
-			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-3 rounded-t-xl border px-3.5 py-2.5 text-left text-[15px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] min-[641px]:max-[1180px]:min-h-14 min-[641px]:max-[1180px]:gap-2 min-[641px]:max-[1180px]:px-2.5 min-[641px]:max-[1180px]:py-2 min-[641px]:max-[1180px]:text-sm min-[641px]:max-[1180px]:whitespace-nowrap min-[641px]:max-[900px]:flex-col min-[641px]:max-[900px]:justify-center min-[641px]:max-[900px]:gap-1 min-[641px]:max-[900px]:px-1 min-[641px]:max-[900px]:text-center min-[641px]:max-[900px]:text-[13px]"
+			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-t-xl border px-3.5 py-2.5 text-left text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1130px]:min-h-14 min-[641px]:@max-[1130px]:gap-2 min-[641px]:@max-[1130px]:px-2.5 min-[641px]:@max-[1130px]:py-2 min-[641px]:@max-[1130px]:text-sm min-[641px]:@max-[1130px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
 		>
 			<span
 				style={profileTabIconStyle(id, selected)}
-				class="flex size-10 shrink-0 items-center justify-center rounded-[10px] min-[641px]:max-[1180px]:size-[30px] min-[641px]:max-[1180px]:rounded-lg"
+				class="flex size-10 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1130px]:size-[30px] min-[641px]:@max-[1130px]:rounded-lg"
 			>
-				<style.icon class="size-5 min-[641px]:max-[1180px]:size-4" />
+				<style.icon class="size-5 min-[641px]:@max-[1130px]:size-4" />
 			</span>
-			<span class="min-w-0 flex-1 leading-[1.3]">
-				<span class="tl-full min-[641px]:max-[1180px]:hidden">{t[id].label}</span>
-				<span class="tl-short hidden min-[641px]:max-[1180px]:inline">{t[id].short}</span>
+			<span class="min-w-0 flex-1 truncate leading-[1.3]">
+				<span class="tl-full min-[641px]:@max-[1130px]:hidden">{t[id].label}</span>
+				<span class="tl-short hidden min-[641px]:@max-[1130px]:inline">{t[id].short}</span>
 			</span>
 		</button>
 	{/each}
@@ -100,7 +101,7 @@
 						type="button"
 						data-profile-menu-item={id}
 						onclick={() => onSelect(id)}
-						class="box-border flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-white px-3.5 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] active:bg-[#F8FAFC]"
+						class="box-border flex min-h-14 w-full cursor-pointer items-center gap-3 border-0 bg-white px-3.5 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset active:bg-[#F8FAFC]"
 					>
 						<span
 							data-menu-tile
@@ -111,7 +112,7 @@
 						</span>
 						<span class="flex min-w-0 flex-1 flex-col">
 							<span class="text-base font-semibold text-[#0F172A]">{t[id].label}</span>
-							<span class="text-[13px] text-[#64748B]">{meta?.sub ?? t[id].menuSub}</span>
+							<span class="text-sm text-[#64748B]">{meta?.sub ?? t[id].menuSub}</span>
 						</span>
 						{#if meta?.badge}
 							<span

@@ -51,6 +51,16 @@ describe('EvacueeProfileTabNav', () => {
 		]);
 	});
 
+	it('points aria-controls only at the mounted panel of the active tab', async () => {
+		await renderNav({ tabs: ['general', 'health', 'consent'], active: 'health' });
+
+		expect(tabButtons().map((el) => el.getAttribute('aria-controls'))).toEqual([
+			null,
+			'evacuee-profile-panel-health',
+			null
+		]);
+	});
+
 	it('keeps a short label next to the full one for the narrow tablet layout', async () => {
 		await renderNav({ tabs: ['family'], active: 'family' });
 

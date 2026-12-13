@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import { RadioGroup } from 'bits-ui';
 	import {
 		composeCheckoutReason,
 		resolveStatusChangeAction,
@@ -13,6 +14,8 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import { Label } from '$lib/components/ui/label';
+	import { Textarea } from '$lib/components/ui/textarea';
 	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 	import CheckoutReasonPresets from '../checkout-reason-presets.svelte';
 	import { CHECKOUT_REASON_I18N } from '../_constants/checkout-reason.i18n';
@@ -167,15 +170,18 @@
 	submitDisabled={confirmDisabled}
 >
 	<div class="flex flex-col gap-4">
-		<div class="grid gap-2 md:grid-cols-2" role="radiogroup" aria-label={t.groupAria}>
+		<!-- bits-ui RadioGroup: roving tabindex + arrow-key selection -->
+		<RadioGroup.Root
+			value={pendingStatus}
+			onValueChange={(value) => selectStatus(value as StayStatus)}
+			disabled={saving}
+			aria-label={t.groupAria}
+			class="grid gap-2 md:grid-cols-2"
+		>
 			{#each selectableOptions as [statusKey, cfg] (statusKey)}
-				<button
-					type="button"
-					role="radio"
-					aria-checked={pendingStatus === statusKey}
-					onclick={() => selectStatus(statusKey)}
-					disabled={saving}
-					class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-[15px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:cursor-not-allowed disabled:opacity-60 {pendingStatus ===
+				<RadioGroup.Item
+					value={statusKey}
+					class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 {pendingStatus ===
 					statusKey
 						? 'border-[#0369A1] bg-[#F0F9FF] text-[#0369A1]'
 						: 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'}"
@@ -187,9 +193,9 @@
 					{#if pendingStatus === statusKey}
 						<CheckCircle class="size-5 shrink-0" />
 					{/if}
-				</button>
+				</RadioGroup.Item>
 			{/each}
-		</div>
+		</RadioGroup.Root>
 
 		{#if isCheckout}
 			<CheckoutReasonPresets
@@ -202,17 +208,18 @@
 			/>
 		{:else if needsReason}
 			<div>
-				<label for="evacuee-status-reason" class="mb-1.5 block">
+				<Label for="evacuee-status-reason" class="mb-1.5 block">
 					{t.reason} <span class="text-[#DC2626]" aria-hidden="true">*</span>
-				</label>
-				<textarea
+				</Label>
+				<Textarea
 					id="evacuee-status-reason"
 					bind:value={reason}
 					disabled={saving}
 					rows={3}
+					aria-required="true"
 					placeholder={isRevert ? t.revertReasonPlaceholder : t.reasonPlaceholder}
-					class="w-full resize-y px-3 py-2.5 placeholder:text-[#64748B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] disabled:opacity-60"
-				></textarea>
+					class="resize-y"
+				/>
 			</div>
 		{/if}
 	</div>

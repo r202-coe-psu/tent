@@ -70,8 +70,10 @@ export function formatProfileBirthDate(
 	const year = Number(match[1]);
 	const month = Number(match[2]);
 	const day = Number(match[3]);
-	if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+	if (month < 1 || month > 12 || day < 1) return null;
 	const buddhistYear = year > 2400 ? year : year + 543;
+	// Day 0 of the next month is the last day of this one (handles leap years).
+	if (day > new Date(Date.UTC(buddhistYear - 543, month, 0)).getUTCDate()) return null;
 	return language === 'th'
 		? `${day} ${THAI_MONTHS_SHORT[month - 1]} ${buddhistYear}`
 		: `${day} ${EN_MONTHS_SHORT[month - 1]} ${buddhistYear - 543}`;

@@ -160,6 +160,7 @@
 			return;
 		}
 
+		validationError = '';
 		saving = true;
 		try {
 			await onSave({

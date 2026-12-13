@@ -50,21 +50,23 @@
 	{#if !household}
 		<p class="text-sm text-[#64748B]">{t.noHousehold}</p>
 	{:else}
-		<!-- Design .fgrid: pets + belongings side by side, vehicles full width -->
-		<div class="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4">
-			{#snippet field(label: string, lines: string[])}
-				<span class="block text-[13px] font-medium text-[#64748B]">{label}</span>
-				{#each lines as line, i (`${i}-${line}`)}
-					<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
-						{line}
-					</span>
-				{:else}
-					<span class="mt-0.5 block text-base font-semibold text-[#0F172A]">{t.noItems}</span>
-				{/each}
-			{/snippet}
-			<div class="min-w-0">{@render field(t.pets, petLines)}</div>
-			<div class="min-w-0">{@render field(t.valuables, valuables ? [valuables] : [])}</div>
-			<div class="col-span-2 min-w-0">{@render field(t.vehicles, vehicleLines)}</div>
+		<!-- Design .fgrid: pets + belongings side by side (wide card), vehicles full width -->
+		<div class="@container min-w-0">
+			<div class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 @min-[420px]:grid-cols-2">
+				{#snippet field(label: string, lines: string[])}
+					<span class="block text-[13px] font-medium text-[#64748B]">{label}</span>
+					{#each lines as line, i (`${i}-${line}`)}
+						<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
+							{line}
+						</span>
+					{:else}
+						<span class="mt-0.5 block text-base font-semibold text-[#0F172A]">{t.noItems}</span>
+					{/each}
+				{/snippet}
+				<div class="min-w-0">{@render field(t.pets, petLines)}</div>
+				<div class="min-w-0">{@render field(t.valuables, valuables ? [valuables] : [])}</div>
+				<div class="min-w-0 @min-[420px]:col-span-2">{@render field(t.vehicles, vehicleLines)}</div>
+			</div>
 		</div>
 	{/if}
 </EvacueeProfileCard>

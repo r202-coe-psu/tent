@@ -10,7 +10,7 @@ const statusInfo = { label: 'Checked in', shortLabel: 'Checked in', colorClass: 
 
 let instance: ReturnType<typeof mount> | null = null;
 
-async function renderModal() {
+async function renderModal(info: typeof statusInfo = statusInfo) {
 	langState.current = 'en';
 	const handlers = {
 		onOpenZoneModal: vi.fn(),
@@ -19,7 +19,7 @@ async function renderModal() {
 	};
 	instance = mount(EvacueeProfileActionsModal, {
 		target: document.body,
-		props: { open: true, evacuee, statusInfo, ...handlers }
+		props: { open: true, evacuee, statusInfo: info, ...handlers }
 	});
 	flushSync();
 	await tick();
@@ -59,5 +59,25 @@ describe('EvacueeProfileActionsModal', () => {
 		expect(onOpenZoneModal).toHaveBeenCalledOnce();
 		expect(onOpenStatusModal).toHaveBeenCalledOnce();
 		expect(onOpenHandoverSlip).toHaveBeenCalledOnce();
+	});
+
+	it('colours the change-status button and its dot from the real stay status', async () => {
+		await renderModal({
+			label: 'Temporary leave',
+			shortLabel: 'Temporary leave',
+			colorClass: 'bg-amber-50 text-amber-900 border-amber-200',
+			dotClass: 'bg-amber-500'
+		});
+
+		const button = byText('Change status')!;
+		expect(button.className).toContain('bg-amber-50');
+		expect(button.className).not.toContain('#ECFDF5');
+		expect(button.querySelector('span')?.className).toContain('bg-amber-500');
+	});
+
+	it('keeps a neutral change-status button while the status is unknown', async () => {
+		await renderModal(null as never);
+
+		expect(byText('Change status')!.className).not.toContain('#ECFDF5');
 	});
 });

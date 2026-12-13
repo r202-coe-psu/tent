@@ -71,11 +71,52 @@ describe('EvacuePhotoModal', () => {
 		expect(document.body.querySelectorAll('input[type="file"]')).toHaveLength(1);
 	});
 
-	it('reports remove', async () => {
+	it('asks for confirmation before removing, then reports remove', async () => {
 		const { onRemove } = await renderModal(true);
 
 		byText('Remove photo')!.click();
+		flushSync();
+
+		expect(onRemove).not.toHaveBeenCalled();
+		expect(document.body.textContent).toContain('Remove this profile photo?');
+
+		byText('Yes, remove it')!.click();
 
 		expect(onRemove).toHaveBeenCalledOnce();
+	});
+
+	it('goes back to the normal actions when the removal is declined', async () => {
+		const { onRemove } = await renderModal(true);
+
+		byText('Remove photo')!.click();
+		flushSync();
+		byText('Keep it')!.click();
+		flushSync();
+
+		expect(onRemove).not.toHaveBeenCalled();
+		expect(document.body.textContent).not.toContain('Remove this profile photo?');
+		expect(byText('Upload from device')).toBeDefined();
+	});
+
+	it('shows a saving indicator and locks the actions while the photo is being saved', async () => {
+		langState.current = 'en';
+		instance = mount(EvacuePhotoModal, {
+			target: document.body,
+			props: {
+				show: true,
+				name: 'Anna Schmidt',
+				photoId: 'image:1',
+				saving: true,
+				onClose: vi.fn(),
+				onPick: vi.fn(),
+				onRemove: vi.fn()
+			}
+		});
+		flushSync();
+		await tick();
+
+		expect(document.body.querySelector('[role="status"]')?.textContent).toContain('Saving photo');
+		expect(byText('Upload from device')?.disabled).toBe(true);
+		expect(byText('Remove photo')?.disabled).toBe(true);
 	});
 });

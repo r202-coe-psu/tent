@@ -1,19 +1,22 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { EvacueeFoodPanel } from '$lib/features/distribution';
 	import { EvacueeIncidentsPanel } from '$lib/features/incidents';
 	import {
 		ConsentGiverCard,
 		EmergencyContactOfList,
-		EvacueeProfileView
+		EvacueeProfileView,
+		evacueeProfilePath
 	} from '$lib/features/people';
 	import { EvacueeReferralsPanel } from '$lib/features/referrals';
 	import { getShelterCode } from '$lib/db/shelter';
 
 	let {
 		evacueeId,
-		profileHref = (id: string) => resolve(`/back-office/evacuee-management/edit/evacuee/${id}`),
+		profileHref = (id: string) =>
+			resolve(evacueeProfilePath(id, page.url, page.params.shelter ?? getShelterCode()) as '/'),
 		backLink
 	}: {
 		evacueeId: string;

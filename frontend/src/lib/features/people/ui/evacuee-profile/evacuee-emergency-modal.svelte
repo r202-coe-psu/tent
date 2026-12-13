@@ -71,6 +71,7 @@
 	});
 
 	async function save() {
+		if (saving) return;
 		$formData = { name, phone, relation };
 		const validation = await validateForm({ update: true, focusOnError: true });
 		if (!validation.valid) {

@@ -62,7 +62,7 @@
 		MovementAction
 	} from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
-	import { useSaveImage } from '$lib/features/images';
+	import { imageRepository, useSaveImage } from '$lib/features/images';
 	import { now } from '$lib/db/model';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -100,6 +100,10 @@
 	import EvacueeProfileTabNav from './tabs/evacuee-profile-tab-nav.svelte';
 	import EvacueeProfileTabPanel from './tabs/evacuee-profile-tab-panel.svelte';
 	import { formatProfileDateTime } from './tabs/evacuee-profile-format';
+	import { evacueeProfileHomePath, evacueeProfilePath } from './evacuee-profile-href';
+	import { profileErrorDetail } from './evacuee-profile-error';
+	import { replaceProfilePhoto } from './evacuee-profile-photo';
+	import { canAccessInShelter, profileShelterCode } from './evacuee-profile-scope';
 	import { profileMenuMeta } from './tabs/evacuee-profile-menu-meta';
 	import {
 		PROFILE_TAB_QUERY_PARAM,
@@ -172,13 +176,11 @@
 			dotClass: 'bg-green-500'
 		},
 		room_confirmed: {
-			colorClass:
-				'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800',
+			colorClass: 'bg-emerald-100 text-emerald-800 border-emerald-200',
 			dotClass: 'bg-emerald-600'
 		},
 		pre_registered: {
-			colorClass:
-				'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
+			colorClass: 'bg-blue-100 text-blue-700 border-blue-200',
 			dotClass: 'bg-blue-500'
 		},
 		kiosk_registered: {
@@ -186,33 +188,27 @@
 			dotClass: 'bg-amber-500'
 		},
 		arriving: {
-			colorClass:
-				'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+			colorClass: 'bg-amber-100 text-amber-700 border-amber-200',
 			dotClass: 'bg-amber-500'
 		},
 		temporary_leave: {
-			colorClass:
-				'bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+			colorClass: 'bg-amber-100 text-amber-700 border-amber-200',
 			dotClass: 'bg-amber-500'
 		},
 		transferred: {
-			colorClass:
-				'bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 border-purple-200 dark:border-purple-800',
+			colorClass: 'bg-purple-100 text-purple-700 border-purple-200',
 			dotClass: 'bg-purple-500'
 		},
 		checked_out: {
-			colorClass:
-				'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+			colorClass: 'bg-slate-100 text-slate-700 border-slate-200',
 			dotClass: 'bg-slate-400'
 		},
 		deceased: {
-			colorClass:
-				'bg-slate-200 dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-slate-300 dark:border-slate-700',
+			colorClass: 'bg-slate-200 text-slate-900 border-slate-300',
 			dotClass: 'bg-black'
 		},
 		cancelled: {
-			colorClass:
-				'bg-slate-100 dark:bg-slate-950 text-slate-500 dark:text-slate-400 border-slate-200 dark:border-slate-800',
+			colorClass: 'bg-slate-100 text-slate-500 border-slate-200',
 			dotClass: 'bg-slate-400'
 		}
 	};
@@ -240,32 +236,39 @@
 	// createQuery() options run eagerly at call time, not lazily on first access,
 	// so referencing `evacuee` before this line throws a TDZ ReferenceError.
 	const evacuee = $derived(evacueeQuery.data ?? null);
-	// No 'SH001' fallback: a system admin with no shelter selected reads the
-	// evacuee's history across shelters instead of one guessed shelter.
-	const historyShelterCode = $derived(resolveContextShelterCode()?.toUpperCase() ?? null);
+	// No 'SH001' fallback: a system admin with no shelter selected reads the evacuee's history
+	// across shelters instead of one guessed shelter. The evacuee's own shelter wins over the
+	// browsing context, and every scoped check below fails closed (non-admin) when it is unknown.
+	const historyShelterCode = $derived(
+		profileShelterCode(evacuee?.shelter_code, resolveContextShelterCode())
+	);
 	const canSeeHistory = $derived(
-		canAccessManagerPages(authStore.user?.roles ?? [], historyShelterCode)
+		canAccessInShelter(authStore.user?.roles ?? [], historyShelterCode, canAccessManagerPages)
 	);
 
 	// Folder tabs (#1646). The incidents tab is hidden entirely without the incidents capability.
 	const hasIncidentAccess = () =>
-		canAccessIncidents(authStore.user?.roles ?? [], historyShelterCode);
+		canAccessInShelter(authStore.user?.roles ?? [], historyShelterCode, canAccessIncidents);
 	const canSeeIncidents = $derived(hasIncidentAccess());
 	const tabVisibility = $derived({ canSeeIncidents });
 	const profileTabs = $derived(visibleProfileTabs(tabVisibility));
-	// `?tab=` seeds the tab once; after that clicks own it and mirror it back into the URL.
-	const initialTabParam = page.url.searchParams.get(PROFILE_TAB_QUERY_PARAM);
-	let tabParam = $state<string | null>(initialTabParam);
+	// `?tab=` drives the tab: it re-derives on navigation (another evacuee on this route, Back /
+	// Forward); clicks override it locally and mirror it back into the URL.
+	let tabParam = $derived(page.url.searchParams.get(PROFILE_TAB_QUERY_PARAM));
 	const activeTab = $derived(parseProfileTab(tabParam, tabVisibility));
 	// Below md the tabs are a menu: a `?tab=` deep link opens its section, otherwise show the menu.
-	let mobileMenuOpen = $state(
-		!isVisibleProfileTab(initialTabParam, { canSeeIncidents: hasIncidentAccess() })
-	);
+	// Re-derived per evacuee so opening a relation never lands on the previous person's section.
+	let mobileMenuOpen = $derived.by(() => {
+		void evacueeId;
+		return !isVisibleProfileTab(page.url.searchParams.get(PROFILE_TAB_QUERY_PARAM), {
+			canSeeIncidents: hasIncidentAccess()
+		});
+	});
 
 	/** Mirror the tab into `?tab=` on the current page (no navigation, no reload). */
 	function writeTabToUrl(tab: ProfileTabId | null) {
 		const search = serializeProfileTab(page.url.searchParams, tab);
-		replaceState(resolve((page.url.pathname + search) as '/'), page.state);
+		replaceState(resolve(`${page.url.pathname}${search}` as '/'), page.state);
 	}
 
 	function selectTab(id: ProfileTabId) {
@@ -273,28 +276,6 @@
 		mobileMenuOpen = false;
 		writeTabToUrl(id);
 	}
-
-	// Right-hand hint of the panel header card (design: last edited / member count / scope).
-	const panelMeta = $derived.by(() => {
-		if (!evacuee) return '';
-		switch (activeTab) {
-			case 'general':
-				return evacuee.updated_at
-					? tabsT.metaLastEdited(formatProfileDateTime(evacuee.updated_at, langState.current))
-					: '';
-			case 'health':
-				return medical?.updated_at
-					? tabsT.metaLastEdited(formatProfileDateTime(medical.updated_at, langState.current))
-					: '';
-			case 'family':
-				return householdMembers.length > 0 ? tabsT.metaMembers(householdMembers.length) : '';
-			case 'food':
-			case 'incidents':
-				return tabsT.metaCurrentShelterOnly;
-			default:
-				return '';
-		}
-	});
 
 	function backToTabMenu() {
 		mobileMenuOpen = true;
@@ -368,6 +349,28 @@
 		});
 	});
 
+	// Right-hand hint of the panel header card (design: last edited / member count / scope).
+	const panelMeta = $derived.by(() => {
+		if (!evacuee) return '';
+		switch (activeTab) {
+			case 'general':
+				return evacuee.updated_at
+					? tabsT.metaLastEdited(formatProfileDateTime(evacuee.updated_at, langState.current))
+					: '';
+			case 'health':
+				return medical?.updated_at
+					? tabsT.metaLastEdited(formatProfileDateTime(medical.updated_at, langState.current))
+					: '';
+			case 'family':
+				return householdMembers.length > 0 ? tabsT.metaMembers(householdMembers.length) : '';
+			case 'food':
+			case 'incidents':
+				return tabsT.metaCurrentShelterOnly;
+			default:
+				return '';
+		}
+	});
+
 	// Mobile section menu extras (design MobileMenu): allergy badge + household size.
 	const menuMeta = $derived(
 		profileMenuMeta(
@@ -378,26 +381,9 @@
 
 	/** Profile URL of a household member, on the same route family as the profile being viewed. */
 	function memberProfileHref(id: string): string {
-		const pathname = page.url.pathname;
-		if (pathname.includes('/onsite/')) {
-			const existingFrom = page.url.searchParams.get('from');
-			const parentPath = pathname.replace(/\/evacuee-profile-view\/[^/]+$/, '');
-			const from = existingFrom || parentPath || '/onsite/people';
-			return resolve(
-				`/onsite/people/evacuee-profile-view/${id}?from=${encodeURIComponent(from)}` as `/onsite/people/evacuee-profile-view/${string}`
-			);
-		}
-		if (pathname.includes('/system-management/pre-registrations/evacuee/')) {
-			const shelterCode =
-				page.params.shelter ??
-				pathname.match(/\/system-management\/pre-registrations\/evacuee\/([^/]+)\//)?.[1] ??
-				shelterStore.selectedShelterCode ??
-				getShelterCode();
-			return resolve(
-				`/system-management/pre-registrations/evacuee/${shelterCode}/${id}` as `/system-management/pre-registrations/evacuee/${string}/${string}`
-			);
-		}
-		return resolve(`/back-office/evacuee-management/edit/evacuee/${id}`);
+		const fallbackShelter =
+			page.params.shelter ?? shelterStore.selectedShelterCode ?? getShelterCode();
+		return resolve(evacueeProfilePath(id, page.url, fallbackShelter) as '/');
 	}
 
 	// Append-only movement stream for this evacuee, newest first (schema.md §1.1).
@@ -415,7 +401,7 @@
 		transfer_out: 'fill-violet-500 text-violet-500',
 		leave_temporary: 'fill-amber-500 text-amber-500',
 		return_from_leave: 'fill-emerald-500 text-emerald-500',
-		mark_deceased: 'fill-slate-950 text-slate-950 dark:fill-slate-100 dark:text-slate-100',
+		mark_deceased: 'fill-slate-950 text-slate-950',
 		zone_change: 'fill-amber-600 text-amber-600',
 		revert_status: 'fill-rose-500 text-rose-500'
 	};
@@ -701,16 +687,22 @@
 		savingPhoto = true;
 		try {
 			await authStore.ensureInitialized();
-			let photo: string | null = null;
 			if (file) {
-				const image = await saveImageMutation.mutateAsync({
-					file,
-					ctx: getAuthorContext(),
-					caption: formatPersonName(evacuee)
+				const target = evacuee;
+				await replaceProfilePhoto({
+					upload: () =>
+						saveImageMutation.mutateAsync({
+							file,
+							ctx: getAuthorContext(),
+							caption: formatPersonName(target)
+						}),
+					patch: (photo) => patchEvacueeMutation.mutateAsync({ id: target._id, patch: { photo } }),
+					// The new image doc is orphaned when the profile patch fails (e.g. a 409).
+					discard: (image) => imageRepository().deleteImage(image._id, image._rev)
 				});
-				photo = image._id;
+			} else {
+				await patchEvacueeMutation.mutateAsync({ id: evacuee._id, patch: { photo: null } });
 			}
-			await patchEvacueeMutation.mutateAsync({ id: evacuee._id, patch: { photo } });
 			toast.success(file ? t.photoSaved : t.photoRemoved);
 			showPhotoModal = false;
 		} catch (err: unknown) {
@@ -886,7 +878,7 @@
 	}
 
 	function errorDetail(err: unknown): string {
-		return err instanceof Error ? err.message : String(err);
+		return profileErrorDetail(err, t.conflictReload);
 	}
 
 	function formatDateTime(ts: string | number | undefined): string {
@@ -910,15 +902,8 @@
 	<div class="space-y-4 rounded-lg border border-border bg-card py-16 text-center">
 		<p class="text-base font-semibold text-destructive">{t.notFound}</p>
 		<button
-			class="inline-flex cursor-pointer items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted"
-			onclick={() => {
-				const pathname = page.url.pathname;
-				if (pathname.includes('/system-management/pre-registrations')) {
-					goto(resolve('/system-management/pre-registrations'));
-					return;
-				}
-				goto(resolve('/back-office/evacuee-management'));
-			}}
+			class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-md border border-border bg-background px-4 py-2 text-sm font-semibold transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+			onclick={() => goto(resolve(evacueeProfileHomePath(page.url) as '/'))}
 		>
 			{t.backHome}
 		</button>
@@ -937,7 +922,7 @@
 			onOpenActions={() => (showActionsSheet = true)}
 		/>
 
-		<main
+		<div
 			class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-5 px-6 pt-5 pb-16 max-[640px]:px-4 max-[640px]:pt-3 max-[640px]:pb-12"
 		>
 			{#if qrPrintsQuery.data && screeningsQuery.data}
@@ -948,8 +933,10 @@
 				/>
 			{/if}
 
-			<!-- Tabs + panel share the header's width and edges (design: one 1280px column) -->
-			<div class="min-w-0">
+			<!-- Tabs + panel share the header's width and edges (design: one 1280px column).
+			     A size container: tab compaction and panel grids follow the space left beside the
+			     back-office sidebar, not the viewport (iPad landscape with the sidebar open). -->
+			<div class="@container min-w-0">
 				<!-- Folder tabs: General / Health / Family / Food / Incidents / Consent -->
 				<div class="min-w-0">
 					<EvacueeProfileTabNav
@@ -966,7 +953,7 @@
 						onBackToMenu={backToTabMenu}
 					>
 						{#if activeTab === 'general'}
-							<div class="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
+							<div class="grid min-w-0 grid-cols-1 gap-4 @min-[960px]:grid-cols-2">
 								<EvacueeProfilePersonalCard
 									{evacuee}
 									readonly={profileReadonly}
@@ -992,9 +979,7 @@
 							<section class="min-w-0 space-y-3 rounded-lg border border-border bg-card p-5">
 								<div class="flex items-center gap-2.5 border-b border-border pb-2">
 									<Clock class="size-4.5 shrink-0 text-primary" />
-									<h3
-										class="min-w-0 text-sm font-bold break-words text-slate-900 dark:text-slate-50"
-									>
+									<h3 class="min-w-0 text-sm font-bold break-words text-slate-900">
 										{t.auditLog}
 									</h3>
 								</div>
@@ -1006,7 +991,7 @@
 												<div class="font-semibold break-words text-foreground">
 													{t.updated}
 												</div>
-												<div class="text-muted-foreground">
+												<div class="text-muted-foreground tabular-nums">
 													{formatDateTime(evacuee.updated_at)}
 												</div>
 											</div>
@@ -1031,7 +1016,7 @@
 														</span>
 													{/if}
 												</div>
-												<div class="break-words text-muted-foreground">
+												<div class="break-words text-muted-foreground tabular-nums">
 													{formatDateTime(m.occurred_at)}
 													{#if m.reason}
 														· {movementReasonLabel(m.reason, langState.current)}
@@ -1048,7 +1033,7 @@
 											<button
 												type="button"
 												onclick={loadMoreMovements}
-												class="cursor-pointer text-xs font-semibold text-primary transition-colors hover:text-primary/80"
+												class="cursor-pointer rounded-sm text-xs font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
 											>
 												{t.loadMore(movements.length - visibleMovementsCount)}
 											</button>
@@ -1060,7 +1045,7 @@
 											<div class="font-semibold break-words text-foreground">
 												{t.registered}
 											</div>
-											<div class="break-words text-muted-foreground">
+											<div class="break-words text-muted-foreground tabular-nums">
 												{formatDateTime(evacuee.created_at)} · {t.registeredBy(
 													evacuee.created_by || 'system'
 												)}
@@ -1085,10 +1070,10 @@
 								onOpenEdit={() => (showHealthModal = true)}
 							/>
 						{:else if activeTab === 'family'}
-							<!-- Household info (left) beside its member list (right); one column below lg -->
+							<!-- Household info (left) beside its member list (right); one column below 860px of container -->
 							<div
 								class="grid min-w-0 grid-cols-1 items-start gap-5 {household
-									? 'lg:grid-cols-2'
+									? '@min-[860px]:grid-cols-2'
 									: ''}"
 							>
 								<EvacueeProfileHouseholdCard
@@ -1116,7 +1101,9 @@
 							{@render familyExtra?.({ evacuee })}
 						{:else if activeTab === 'food'}
 							{#if foodPanel}
-								{@render foodPanel({ evacuee })}
+								{#key evacuee._id}
+									{@render foodPanel({ evacuee })}
+								{/key}
 							{:else}
 								{@render emptyPanel()}
 							{/if}
@@ -1133,7 +1120,7 @@
 					</EvacueeProfileTabPanel>
 				</div>
 			</div>
-		</main>
+		</div>
 	</div>
 
 	{#if !profileReadonly}

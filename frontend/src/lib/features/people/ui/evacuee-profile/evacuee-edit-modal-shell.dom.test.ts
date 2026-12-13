@@ -53,6 +53,17 @@ describe('EvacueeEditModalShell', () => {
 		);
 	});
 
+	it('names the dialog from a heading that no breakpoint hides', async () => {
+		await renderShell();
+
+		const heading = document.getElementById('shell-title')!;
+		expect(heading.tagName).toBe('H2');
+		expect(heading.textContent).toBe('Edit emergency contact');
+		// the responsive (hidden on one side) visible titles must not carry the label themselves
+		expect(heading.closest('.hidden, .md\\:flex, .md\\:hidden')).toBeNull();
+		expect(document.body.querySelectorAll('[id="shell-title"]')).toHaveLength(1);
+	});
+
 	it('submits from the desktop footer and the mobile top bar', async () => {
 		const { onSubmit } = await renderShell();
 

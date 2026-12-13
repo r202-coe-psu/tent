@@ -39,6 +39,11 @@
 	);
 
 	const isNationalId = $derived((evacuee.person_id?.cardType ?? 'national_id') === 'national_id');
+	const religionText = $derived.by(() => {
+		const label = (evacuee.religion && t.religions[evacuee.religion]) || t.unspecified;
+		const other = evacuee.religion === 'other' ? evacuee.religion_other?.trim() : '';
+		return other ? `${label} (${other})` : label;
+	});
 	const cardAddress = $derived(formatCardAddress(evacuee.card_snapshot));
 
 	// Design order (.vlist): the document-type row only appears for non-national-ID documents.
@@ -68,7 +73,7 @@
 		},
 		{
 			label: t.religion,
-			value: (evacuee.religion && t.religions[evacuee.religion]) || t.unspecified,
+			value: religionText,
 			tabular: false
 		},
 		{ label: t.phone, value: evacuee.phone || t.noPhone, tabular: true },

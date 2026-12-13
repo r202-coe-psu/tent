@@ -47,12 +47,6 @@ export function profilePanelStyle(id: ProfileTabId): string {
 	return `background:${tint};border:1px solid ${bd}`;
 }
 
-/** Inline CSS custom properties a tab / panel / menu row reads its colours from. */
-export function profileTabVars(id: ProfileTabId): string {
-	const { c, tint, bd, soft } = PROFILE_TAB_STYLE[id];
-	return `--tab-c:${c};--tab-tint:${tint};--tab-bd:${bd};--tab-soft:${soft}`;
-}
-
 export const profileTabId = (id: ProfileTabId) => `evacuee-profile-tab-${id}`;
 export const profilePanelId = (id: ProfileTabId) => `evacuee-profile-panel-${id}`;
 

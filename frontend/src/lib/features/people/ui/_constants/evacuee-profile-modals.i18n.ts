@@ -30,7 +30,8 @@ const th = {
 		title: 'แก้ไขสิ่งที่นำมาด้วย',
 		cancel: 'ยกเลิก',
 		save: 'บันทึก',
-		saving: 'กำลังบันทึก...'
+		saving: 'กำลังบันทึก...',
+		invalidForm: 'กรุณากรอกข้อมูลยานพาหนะ สัตว์เลี้ยง และสิ่งของให้ถูกต้องและครบถ้วน'
 	},
 	address: {
 		title: 'แก้ไขที่อยู่ครอบครัว',
@@ -67,6 +68,7 @@ const th = {
 		household: 'ครอบครัว',
 		selectedAffiliation: 'สังกัดที่เลือก',
 		noHousehold: 'ไม่สังกัดครอบครัว',
+		searchLabel: 'ค้นหาครอบครัว',
 		searchPlaceholder: 'ค้นหาด้วยเบอร์โทร หรือชื่อสมาชิกในครอบครัว',
 		scanQr: 'สแกน QR',
 		searching: 'กำลังค้นหา...',
@@ -80,7 +82,8 @@ const th = {
 		noHouseholdFor: (name: string) => `${name} ยังไม่ได้สังกัดครอบครัว`,
 		cannotJoin: 'ไม่สามารถเข้าร่วมครอบครัวนี้ได้ (สถานะไม่พร้อมหรือไม่อยู่ในศูนย์)',
 		selectedHousehold: (label: string) => `เลือกครอบครัว: ${label}`,
-		qrReadError: 'เกิดข้อผิดพลาดในการอ่าน QR'
+		qrReadError: 'เกิดข้อผิดพลาดในการอ่าน QR',
+		invalidForm: 'กรุณาเลือกครอบครัวให้ถูกต้อง'
 	},
 	health: {
 		title: 'แก้ไขข้อมูลสุขภาพ',
@@ -134,7 +137,8 @@ const en: typeof th = {
 		title: 'Edit belongings',
 		cancel: 'Cancel',
 		save: 'Save',
-		saving: 'Saving...'
+		saving: 'Saving...',
+		invalidForm: 'Please fill in the vehicles, pets and belongings correctly and completely'
 	},
 	address: {
 		title: 'Edit family address',
@@ -172,6 +176,7 @@ const en: typeof th = {
 		household: 'Household',
 		selectedAffiliation: 'Selected household',
 		noHousehold: 'Not in a household',
+		searchLabel: 'Search households',
 		searchPlaceholder: 'Search by phone number or household member name',
 		scanQr: 'Scan QR',
 		searching: 'Searching...',
@@ -185,7 +190,8 @@ const en: typeof th = {
 		noHouseholdFor: (name: string) => `${name} is not in a household yet`,
 		cannotJoin: 'Cannot join this household (not ready or not at the shelter)',
 		selectedHousehold: (label: string) => `Selected household: ${label}`,
-		qrReadError: 'Error reading the QR code'
+		qrReadError: 'Error reading the QR code',
+		invalidForm: 'Please select a valid household'
 	},
 	health: {
 		title: 'Edit health information',

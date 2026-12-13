@@ -46,6 +46,7 @@
 	let community = $state(untrack(() => household.community ?? ''));
 	let formError = $state('');
 	let saving = $state(false);
+	let lastOpenedHouseholdId = $state<string | null>(null);
 
 	const form = superForm(
 		defaults(
@@ -93,9 +94,15 @@
 	);
 	const { form: formData, errors } = form;
 
-	// Rehydrate when the modal opens or the parent switches to another household.
+	// Rehydrate when the modal opens or the parent switches to another household, but not on a
+	// background refetch of the same household (that would wipe what the user is typing).
 	$effect(() => {
-		if (!show) return;
+		if (!show) {
+			lastOpenedHouseholdId = null;
+			return;
+		}
+		if (lastOpenedHouseholdId === household._id) return;
+		lastOpenedHouseholdId = household._id;
 		addressNo = household.address_no ?? '';
 		villageNo = household.village_no ?? '';
 		subdistrict = household.subdistrict ?? '';

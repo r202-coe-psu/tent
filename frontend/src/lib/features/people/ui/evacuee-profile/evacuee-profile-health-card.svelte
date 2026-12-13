@@ -46,11 +46,14 @@
 
 	const allergyQuery = useMasterData(() => 'allergy');
 	/** #648 — allergies hold `allergy` codes or free text. */
-	const allergyLabels = $derived(
-		(medical?.allergies ?? []).map(
-			(a) => formatMasterLabelByCode(a, allergyQuery.data?.items ?? [], langState.current) || a
+	// Deduped after mapping, like conditions: the labels key the {#each} below.
+	const allergyLabels = $derived([
+		...new Set(
+			(medical?.allergies ?? []).map(
+				(a) => formatMasterLabelByCode(a, allergyQuery.data?.items ?? [], langState.current) || a
+			)
 		)
-	);
+	]);
 
 	const vulnerableGroupQuery = useMasterData(() => 'vulnerable_group');
 	function vulnerableLabel(code: string): string {
@@ -63,8 +66,10 @@
 	const careTrack = $derived(medical?.track ?? screening?.track ?? 'normal');
 	const isFastTrack = $derived(careTrack === 'fast_track');
 	const hasEwarSymptoms = $derived(!!screening && screening.symptoms.length > 0);
-	const vulnerableGroups = $derived(evacuee.vulnerable_groups ?? []);
-	const specialNeeds = $derived(evacuee.special_needs ?? []);
+	const vulnerableGroupLabels = $derived([
+		...new Set((evacuee.vulnerable_groups ?? []).map((code) => vulnerableLabel(code)))
+	]);
+	const specialNeeds = $derived([...new Set(evacuee.special_needs ?? [])]);
 
 	const bloodGroup = $derived(
 		medical?.blood_group && medical.blood_group !== 'unknown' ? medical.blood_group : null
@@ -157,15 +162,22 @@
 		</div>
 	</EvacueeProfileCard>
 
-	<EvacueeProfileCard title={t.vulnerableTitle} icon={PersonStanding} tab="health">
+	<!-- Vulnerable groups and special needs are saved by the same health form -->
+	<EvacueeProfileCard
+		title={t.vulnerableTitle}
+		icon={PersonStanding}
+		tab="health"
+		editAria={readonly ? undefined : t.editAria}
+		{onOpenEdit}
+	>
 		<div class="grid min-w-0 grid-cols-2 gap-x-6 gap-y-4 max-[640px]:gap-x-4 max-[640px]:gap-y-3">
 			<div class="col-span-full min-w-0">
 				<span class="block text-[13px] font-medium text-[#64748B]">{t.vulnerableGroups}</span>
-				{#if vulnerableGroups.length > 0}
+				{#if vulnerableGroupLabels.length > 0}
 					<span class="mt-1.5 flex flex-wrap gap-2">
-						{#each vulnerableGroups as code (code)}
+						{#each vulnerableGroupLabels as label (label)}
 							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
-								{vulnerableLabel(code)}
+								{label}
 							</span>
 						{/each}
 					</span>

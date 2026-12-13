@@ -154,7 +154,13 @@ const th = {
 		description: (name: string) => `เปลี่ยนหรือลบรูปโปรไฟล์ของ ${name}`,
 		upload: 'อัปโหลดจากเครื่อง',
 		remove: 'ลบรูป',
-		hint: 'ใช้รูปหน้าตรง เห็นใบหน้าชัด ใช้ยืนยันตัวตนตอนรับของและเช็กอิน'
+		hint: 'ใช้รูปหน้าตรง เห็นใบหน้าชัด ใช้ยืนยันตัวตนตอนรับของและเช็กอิน',
+		badType: 'ไฟล์นี้ไม่ใช่รูปที่รองรับ — ใช้ JPG, PNG, WebP หรือ HEIC',
+		tooLarge: 'ไฟล์รูปใหญ่เกิน 10 MB — เลือกรูปที่เล็กกว่านี้',
+		saving: 'กำลังบันทึกรูป…',
+		removeConfirm: 'ลบรูปโปรไฟล์นี้หรือไม่?',
+		removeConfirmYes: 'ยืนยันลบรูป',
+		removeCancel: 'ไม่ลบ'
 	},
 	actionsSheet: {
 		title: 'การดำเนินการ',
@@ -298,6 +304,7 @@ const th = {
 		movementZone: (zone: string) => `โซน ${zone}`,
 		loadMore: (remaining: number) => `โหลดเพิ่มเติม (${remaining} รายการ)`,
 		noCurrentUser: 'ไม่พบผู้ใช้งานปัจจุบัน กรุณารอการยืนยันตัวตนแล้วลองใหม่',
+		conflictReload: 'ข้อมูลนี้ถูกแก้ไขโดยผู้อื่น — โหลดหน้าใหม่แล้วลองอีกครั้ง',
 		zoneMoved: (zone: string) => `ย้ายโซนเป็น ${zone} เรียบร้อย`,
 		zoneMoveFailed: (detail: string) => `ไม่สามารถย้ายโซนได้: ${detail}`,
 		checkInNeedsZone: 'การเช็คอินต้องระบุโซน',
@@ -491,7 +498,13 @@ const en: typeof th = {
 		description: (name: string) => `Change or remove the profile photo of ${name}`,
 		upload: 'Upload from device',
 		remove: 'Remove photo',
-		hint: 'Use a straight-on photo with the face clearly visible. It is used to verify identity when collecting items and checking in.'
+		hint: 'Use a straight-on photo with the face clearly visible. It is used to verify identity when collecting items and checking in.',
+		badType: 'This file is not a supported image — use JPG, PNG, WebP or HEIC',
+		tooLarge: 'The image is larger than 10 MB — pick a smaller one',
+		saving: 'Saving photo…',
+		removeConfirm: 'Remove this profile photo?',
+		removeConfirmYes: 'Yes, remove it',
+		removeCancel: 'Keep it'
 	},
 	actionsSheet: {
 		title: 'Actions',
@@ -633,6 +646,7 @@ const en: typeof th = {
 		movementZone: (zone: string) => `Zone ${zone}`,
 		loadMore: (remaining: number) => `Load more (${remaining} items)`,
 		noCurrentUser: 'Current user not found. Wait for sign-in to finish and try again',
+		conflictReload: 'This record was changed by someone else — reload the page and try again',
 		zoneMoved: (zone: string) => `Moved to zone ${zone}`,
 		zoneMoveFailed: (detail: string) => `Could not change zone: ${detail}`,
 		checkInNeedsZone: 'A zone is required to check in',

@@ -73,7 +73,7 @@
 			{/if}
 		</div>
 	{:else}
-		<div class="flex min-w-0 flex-col gap-4">
+		<div class="@container flex min-w-0 flex-col gap-4">
 			<div class="flex flex-wrap items-start justify-between gap-2">
 				<div class="min-w-0">
 					<span class="block text-[13px] font-medium text-[#64748B]">{t.householdName}</span>
@@ -94,7 +94,7 @@
 				</div>
 			</div>
 
-			<div class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+			<div class="grid min-w-0 grid-cols-1 gap-x-6 gap-y-4 @min-[420px]:grid-cols-2">
 				{#if housingTypeLabel}
 					<div class="min-w-0">
 						<span class="block text-[13px] font-medium text-[#64748B]">{t.housingType}</span>

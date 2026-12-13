@@ -145,18 +145,28 @@ const SEARCH_MAX_PAGE_SIZE = 50;
  * central endpoint via cookie-authenticated HTTP PUT.
  */
 /**
- * Every way a normalised Thai number (`0XXXXXXXXX`) may have been stored: as is, dashed or spaced
- * (`0XX-XXX-XXXX`), and with the country code (`+66…` / `66…`). Other inputs come back unchanged.
+ * Every way a normalised Thai number (`0XXXXXXXXX` mobile, or `0XXXXXXXX` 9-digit landline from
+ * older writers) may have been stored: as is, dashed or spaced (`0XX-XXX-XXXX`; landlines as both
+ * `02-XXX-XXXX` and `0XX-XXX-XXX`), and with the country code (`+66…` / `66…`). Other inputs come
+ * back unchanged.
  */
 function storedPhoneSpellings(normalized: string): string[] {
-	if (!/^0\d{9}$/.test(normalized)) return [normalized];
+	if (!/^0(\d{8}|\d{9})$/.test(normalized)) return [normalized];
 	const national = normalized.slice(1);
-	const [a, b, c] = [normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)];
+	const grouped =
+		normalized.length === 10
+			? [[normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)]]
+			: [
+					[normalized.slice(0, 2), normalized.slice(2, 5), normalized.slice(5)],
+					[normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)]
+				];
 	return [
 		normalized,
-		`${a}-${b}-${c}`,
-		`${a} ${b} ${c}`,
-		`${a}-${normalized.slice(3)}`,
+		...grouped.flatMap(([a, b, c]) => [
+			`${a}-${b}-${c}`,
+			`${a} ${b} ${c}`,
+			`${a}-${normalized.slice(a.length)}`
+		]),
 		`+66${national}`,
 		`66${national}`
 	];

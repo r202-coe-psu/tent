@@ -33,12 +33,21 @@ const evacuee: Evacuee = {
 	updated_at: '2026-09-02T10:00:00.000Z'
 };
 
-function renderCard(language: 'th' | 'en') {
+function renderCard(
+	language: 'th' | 'en',
+	extra: { shelterZones?: { code: string; name: string }[] } = {}
+) {
 	const previous = langState.current;
 	langState.current = language;
 	try {
 		return render(EvacueeProfileZoneCard, {
-			props: { evacuee, shelterName: 'Riverside shelter', readonly: false, onOpenEdit: () => {} }
+			props: {
+				evacuee,
+				shelterName: 'Riverside shelter',
+				readonly: false,
+				onOpenEdit: () => {},
+				...extra
+			}
 		}).body;
 	} finally {
 		langState.current = previous;
@@ -65,5 +74,16 @@ describe('EvacueeProfileZoneCard', () => {
 		expect(body).toContain('โซน A');
 		expect(body).toContain('เข้าพักเมื่อ');
 		expect(body).toContain('2 ก.ย. 69 · 17:00');
+	});
+
+	it('names the zone from the shelterZones the host passes in', () => {
+		const body = renderCard('th', { shelterZones: [{ code: 'A', name: 'อาคารเอ' }] });
+		expect(body).toContain('โซน อาคารเอ');
+	});
+
+	it('stacks the fields on narrow cards and splits them with a container query', () => {
+		const body = renderCard('th');
+		expect(body).toContain('grid-cols-1');
+		expect(body).toContain('@min-[420px]:grid-cols-2');
 	});
 });

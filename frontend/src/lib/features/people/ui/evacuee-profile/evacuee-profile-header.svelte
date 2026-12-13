@@ -86,9 +86,14 @@
 							aria-label={t.editPhotoAria}
 							aria-haspopup="dialog"
 							onclick={onOpenPhoto}
-							class="absolute -right-2 -bottom-2 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0A2647] text-white shadow-[0_1px_3px_rgba(15,23,42,0.25)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+							class="absolute -right-[15px] -bottom-[15px] flex size-11 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
 						>
-							<Camera class="size-3.5" />
+							<!-- 44px hit area around the 30px badge of the design -->
+							<span
+								class="flex size-[30px] items-center justify-center rounded-full border-2 border-white bg-[#0A2647] text-white shadow-[0_1px_3px_rgba(15,23,42,0.25)]"
+							>
+								<Camera class="size-3.5" />
+							</span>
 						</button>
 					{/if}
 				</div>

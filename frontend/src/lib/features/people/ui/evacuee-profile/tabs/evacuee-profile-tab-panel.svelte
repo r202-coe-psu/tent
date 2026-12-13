@@ -38,7 +38,7 @@
 	<button
 		type="button"
 		onclick={onBackToMenu}
-		class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7] min-[641px]:hidden"
+		class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:hidden"
 	>
 		<ChevronLeft class="size-4" />
 		{t.backToMenu}
@@ -47,11 +47,11 @@
 		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:px-5"
 	>
 		<div class="min-w-0 flex-[1_1_20rem]">
-			<h2 class="text-[19px] font-bold break-words text-[#0F172A]">{t[tab].title}</h2>
+			<h2 class="text-xl font-bold break-words text-[#0F172A]">{t[tab].title}</h2>
 			<p class="mt-0.5 text-sm break-words text-[#64748B]">{t[tab].desc}</p>
 		</div>
 		{#if meta}
-			<span class="text-[13px] text-[#64748B] tabular-nums">{meta}</span>
+			<span class="text-sm text-[#64748B] tabular-nums">{meta}</span>
 		{/if}
 	</header>
 	{@render children()}

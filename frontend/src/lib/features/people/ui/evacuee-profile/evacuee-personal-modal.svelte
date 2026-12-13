@@ -141,6 +141,7 @@
 	}
 
 	async function save() {
+		if (saving) return;
 		const cardType = personId.cardType ?? 'national_id';
 		const cardNumber = personId.number ?? '';
 		$formData = {
@@ -244,6 +245,7 @@
 			firstName: $errors.firstName?.[0],
 			lastName: $errors.lastName?.[0],
 			nickname: $errors.nickname?.[0],
+			gender: $errors.gender?.[0],
 			cardNumber: $errors.cardNumber?.[0],
 			birthYear: $errors.birthYear?.[0],
 			age: $errors.age?.[0],

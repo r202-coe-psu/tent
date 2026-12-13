@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { imageRepository } from '$lib/features/images';
 
 	let {
@@ -44,7 +45,11 @@
 			});
 		return () => {
 			cancelled = true;
-			if (objectUrl?.startsWith('blob:')) URL.revokeObjectURL(objectUrl);
+			// Drop the <img> first and revoke once that has rendered, so it never points at a
+			// revoked blob (broken-image flash).
+			thumbUrl = null;
+			const stale = objectUrl;
+			if (stale?.startsWith('blob:')) void tick().then(() => URL.revokeObjectURL(stale));
 		};
 	});
 </script>

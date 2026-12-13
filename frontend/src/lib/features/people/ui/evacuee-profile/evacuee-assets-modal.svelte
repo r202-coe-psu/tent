@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { toast } from 'svelte-sonner';
 	import {
 		evacueeAssetsEditFormSchema,
 		type Household,
@@ -47,6 +48,7 @@
 		untrack(() => (household.pets ? JSON.parse(JSON.stringify(household.pets)) : []))
 	);
 	let saving = $state(false);
+	let lastOpenedHouseholdId = $state<string | null>(null);
 
 	const form = superForm(
 		defaults(
@@ -69,8 +71,14 @@
 	);
 	const { form: formData, validateForm } = form;
 
+	// Rehydrate once per open, so a background refetch of the household never wipes typed edits.
 	$effect(() => {
-		if (!show) return;
+		if (!show) {
+			lastOpenedHouseholdId = null;
+			return;
+		}
+		if (lastOpenedHouseholdId === household._id) return;
+		lastOpenedHouseholdId = household._id;
 		vehicles = (household.vehicles ?? []).map((v) => ({
 			type: v.type,
 			license_plate: v.license_plate ?? ''
@@ -80,6 +88,7 @@
 	});
 
 	async function save() {
+		if (saving) return;
 		$formData = {
 			vehicles: vehicles.map((v) => ({
 				type: v.type,
@@ -89,7 +98,10 @@
 			pets: petsList
 		};
 		const validation = await validateForm({ update: true, focusOnError: true });
-		if (!validation.valid || saving) return;
+		if (!validation.valid) {
+			toast.error(t.invalidForm);
+			return;
+		}
 		saving = true;
 		try {
 			await onSave(validation.data);

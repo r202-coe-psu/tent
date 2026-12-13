@@ -62,6 +62,18 @@ describe('Shared Form Sub-components for Evacuee Intake and Profile (Issue #205)
 			expect(body).not.toContain('role="radiogroup"');
 		});
 
+		it('binds every label to a control: card type and religion included', () => {
+			for (const variant of ['profile', 'default'] as const) {
+				const { body } = render(PersonalInfoFields, { props: { first_name: 'มาลี', variant } });
+				const targets = [...body.matchAll(/<label[^>]*\sfor="([^"]+)"/g)].map((m) => m[1]!);
+				expect(targets).toContain('card-type');
+				expect(targets).toContain('religion');
+				for (const target of targets) {
+					expect(body, `${variant}: no control with id="${target}"`).toContain(`id="${target}"`);
+				}
+			}
+		});
+
 		it('default variant keeps the stacked registration layout with the gender radios', () => {
 			const { body } = render(PersonalInfoFields, { props: { first_name: 'มาลี' } });
 			expect(body).not.toContain('data-variant');
