@@ -80,6 +80,7 @@
 	// open / evacuee id change via `{#key}`).
 	let pendingStatus = $state<StayStatus>(untrack(() => evacuee.current_stay.status));
 	let reason = $state('');
+	let reasonError = $state<string | null>(null);
 	let checkoutChoice = $state<CheckoutReasonChoice | null>(null);
 	let checkoutDetail = $state('');
 	let checkoutError = $state<string | null>(null);
@@ -121,6 +122,7 @@
 		checkoutError = null;
 		if (!requiresReason(statusKey)) {
 			reason = '';
+			reasonError = null;
 		}
 	}
 
@@ -143,7 +145,8 @@
 			return;
 		}
 		if (needsReason && !reason.trim()) {
-			toast.error(isRevert ? t.revertReasonRequired : t.leaveReasonRequired);
+			reasonError = isRevert ? t.revertReasonRequired : t.leaveReasonRequired;
+			toast.error(reasonError);
 			return;
 		}
 		saving = true;
@@ -217,9 +220,17 @@
 					disabled={saving}
 					rows={3}
 					aria-required="true"
+					aria-invalid={reasonError ? 'true' : undefined}
+					aria-describedby={reasonError ? 'evacuee-status-reason-error' : undefined}
+					oninput={() => (reasonError = null)}
 					placeholder={isRevert ? t.revertReasonPlaceholder : t.reasonPlaceholder}
 					class="resize-y"
 				/>
+				{#if reasonError}
+					<p id="evacuee-status-reason-error" class="mt-1.5 text-sm text-[#DC2626]">
+						{reasonError}
+					</p>
+				{/if}
 			</div>
 		{/if}
 	</div>

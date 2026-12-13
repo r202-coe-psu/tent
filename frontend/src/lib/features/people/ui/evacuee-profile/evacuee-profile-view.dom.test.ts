@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
-import { replaceState } from '$app/navigation';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { langState } from '$lib/states/i18n.svelte';
 import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -271,7 +271,11 @@ describe('EvacueeProfileView folder tabs', () => {
 
 		expect(selectedTab()).toBe('Health');
 		expect(panelText()).toContain('Blood group');
-		expect(replaceState).toHaveBeenCalledWith('/?tab=health', undefined);
+		expect(goto).toHaveBeenCalledWith('/?tab=health', {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true
+		});
 	});
 
 	it('opens the tab named by ?tab= on load', async () => {

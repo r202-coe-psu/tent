@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import { goto, replaceState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -268,7 +268,11 @@
 	/** Mirror the tab into `?tab=` on the current page (no navigation, no reload). */
 	function writeTabToUrl(tab: ProfileTabId | null) {
 		const search = serializeProfileTab(page.url.searchParams, tab);
-		replaceState(resolve(`${page.url.pathname}${search}` as '/'), page.state);
+		void goto(resolve(`${page.url.pathname}${search}` as '/'), {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true
+		});
 	}
 
 	function selectTab(id: ProfileTabId) {
@@ -278,6 +282,7 @@
 	}
 
 	function backToTabMenu() {
+		tabParam = null;
 		mobileMenuOpen = true;
 		writeTabToUrl(null);
 	}
@@ -378,6 +383,12 @@
 			langState.current
 		)
 	);
+
+	/** Full (editable) profile of this evacuee — `null` when already on it. */
+	const fullProfileHref = $derived.by(() => {
+		const path = `/back-office/evacuee-management/edit/evacuee/${evacueeId}`;
+		return page.url.pathname === resolve(path as '/') ? null : path;
+	});
 
 	/** Profile URL of a household member, on the same route family as the profile being viewed. */
 	function memberProfileHref(id: string): string {
@@ -916,6 +927,7 @@
 			{statusInfo}
 			zoneText={zoneLabel(evacuee.current_stay.zone, shelterZones)}
 			readonly={profileReadonly}
+			{fullProfileHref}
 			{backLink}
 			onOpenPhoto={() => (showPhotoModal = true)}
 			onOpenQr={() => (showQrModal = true)}
@@ -963,6 +975,7 @@
 									<EvacueeProfileZoneCard
 										{evacuee}
 										{shelterName}
+										{shelterZones}
 										readonly={profileReadonly}
 										onOpenEdit={() => (showZoneModal = true)}
 									/>

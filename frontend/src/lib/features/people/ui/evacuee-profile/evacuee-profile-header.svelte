@@ -32,6 +32,7 @@
 		statusInfo,
 		zoneText,
 		readonly,
+		fullProfileHref,
 		backLink,
 		onOpenPhoto,
 		onOpenQr,
@@ -43,6 +44,8 @@
 		/** Already-resolved zone name (staff language) shown in the meta row. */
 		zoneText: string;
 		readonly: boolean;
+		/** Unresolved full-profile path for the readonly mode; `null` hides the button (already there). */
+		fullProfileHref: string | null;
 		/** Route-provided back link, rendered at the top of the band. */
 		backLink?: Snippet;
 		onOpenPhoto: () => void;
@@ -181,11 +184,10 @@
 						{t.actions}
 						<ChevronDown class="size-4" />
 					</button>
-				{:else}
+				{:else if fullProfileHref}
 					<button
 						type="button"
-						onclick={() =>
-							goto(resolve(`/back-office/evacuee-management/edit/evacuee/${evacuee._id}`))}
+						onclick={() => goto(resolve(fullProfileHref as '/'))}
 						class="{outlineButton} border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50"
 					>
 						<ExternalLink class="size-4" />

@@ -11,6 +11,14 @@ describe('profilePhotoProblem', () => {
 		expect(profilePhotoProblem({ type, size: 1000 })).toBe('type')
 	);
 
+	it.each(['IMG_1.HEIC', 'a.heif', 'b.jpg'])(
+		'accepts %s when the browser gives no MIME type',
+		(name) => expect(profilePhotoProblem({ type: '', size: 1000, name })).toBeNull()
+	);
+
+	it('rejects an unknown extension when the browser gives no MIME type', () =>
+		expect(profilePhotoProblem({ type: '', size: 1000, name: 'doc.pdf' })).toBe('type'));
+
 	it('rejects files over 10 MB', () => {
 		expect(profilePhotoProblem({ type: 'image/jpeg', size: PROFILE_PHOTO_MAX_BYTES + 1 })).toBe(
 			'size'

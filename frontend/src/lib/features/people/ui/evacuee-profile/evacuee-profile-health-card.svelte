@@ -134,7 +134,7 @@
 				<div class="col-span-full min-w-0">
 					<span class="block text-[13px] font-medium text-[#64748B]">{t.ewar}</span>
 					<span class="mt-1.5 flex flex-wrap gap-2">
-						{#each screening!.symptoms as sym (sym)}
+						{#each [...new Set(screening!.symptoms)] as sym (sym)}
 							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
 								{ewarSymptomLabel(sym, langState.current)}
 							</span>

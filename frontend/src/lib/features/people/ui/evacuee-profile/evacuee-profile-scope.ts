@@ -8,7 +8,7 @@ export function profileShelterCode(
 	evacueeShelterCode: string | null | undefined,
 	contextShelterCode: string | null
 ): string | null {
-	return (evacueeShelterCode ?? contextShelterCode)?.toUpperCase() ?? null;
+	return (evacueeShelterCode?.trim() || contextShelterCode?.trim() || null)?.toUpperCase() ?? null;
 }
 
 /**

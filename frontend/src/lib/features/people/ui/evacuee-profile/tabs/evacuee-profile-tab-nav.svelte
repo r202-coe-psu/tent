@@ -81,7 +81,9 @@
 			>
 				<style.icon class="size-5 min-[641px]:@max-[1130px]:size-4" />
 			</span>
-			<span class="min-w-0 flex-1 truncate leading-[1.3]">
+			<span
+				class="min-w-0 flex-1 truncate leading-[1.3] min-[641px]:@max-[860px]:max-w-full min-[641px]:@max-[860px]:flex-none"
+			>
 				<span class="tl-full min-[641px]:@max-[1130px]:hidden">{t[id].label}</span>
 				<span class="tl-short hidden min-[641px]:@max-[1130px]:inline">{t[id].short}</span>
 			</span>

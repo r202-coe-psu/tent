@@ -9,6 +9,7 @@ describe('profileShelterCode', () => {
 	it('falls back to the context shelter when the evacuee carries none', () => {
 		expect(profileShelterCode(undefined, 'sh001')).toBe('SH001');
 		expect(profileShelterCode(null, 'SH001')).toBe('SH001');
+		expect(profileShelterCode('  ', 'SH001')).toBe('SH001');
 	});
 
 	it('is null when neither is known', () => {

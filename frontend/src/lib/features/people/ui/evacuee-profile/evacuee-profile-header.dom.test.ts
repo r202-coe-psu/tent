@@ -33,6 +33,7 @@ async function renderHeader(
 		household: Household | null;
 		readonly: boolean;
 		evacuee: Evacuee;
+		fullProfileHref: string | null;
 	}> = {}
 ) {
 	langState.current = 'en';
@@ -45,6 +46,7 @@ async function renderHeader(
 			statusInfo,
 			zoneText: 'Zone A',
 			readonly: false,
+			fullProfileHref: '/back-office/evacuee-management/edit/evacuee/e1',
 			...overrides,
 			...handlers
 		}
@@ -104,5 +106,11 @@ describe('EvacueeProfileHeader', () => {
 		expect(button('Actions')).toBeUndefined();
 		expect(button('Edit profile photo')).toBeUndefined();
 		expect(button('View full record')).toBeDefined();
+	});
+
+	it('read-only hides the full-record button when already on the full record', async () => {
+		await renderHeader({ readonly: true, fullProfileHref: null });
+
+		expect(button('View full record')).toBeUndefined();
 	});
 });

@@ -112,7 +112,7 @@
 					</div>
 				{/if}
 				{#if household.municipality_zone || household.community}
-					<div class="min-w-0 sm:col-span-2">
+					<div class="min-w-0 @min-[420px]:col-span-2">
 						<span class="block text-[13px] font-medium text-[#64748B]">{t.zoneCommunity}</span>
 						<span class="mt-0.5 block text-base font-semibold break-words text-[#0F172A]">
 							{#if household.municipality_zone}
