@@ -54,7 +54,7 @@ export function foodHistoryRows(input: {
 				}
 			];
 		})
-		.sort((a, b) => b.at.localeCompare(a.at));
+		.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 const DAY = new Intl.DateTimeFormat('th-TH', {

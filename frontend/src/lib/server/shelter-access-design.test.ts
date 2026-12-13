@@ -29,6 +29,7 @@ import {
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_PHOTO_ORPHAN_MANGO_INDEX,
 	KIOSK_LOOKUP_MANGO_INDEXES,
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
@@ -366,6 +367,7 @@ describe('buildValidateDocUpdate', () => {
 			REQUISITION_TICKET_MANGO_INDEXES,
 			BULK_RETURN_ENTRY_MANGO_INDEXES,
 			[DISTRIBUTION_LOG_DAY_MANGO_INDEX],
+			[DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX],
 			[DAILY_SOP_ROLE_MANGO_INDEX],
 			[DONATION_RECEIVED_MANGO_INDEX],
 			[DONATION_RECEIVED_PHONE_MANGO_INDEX],
@@ -458,6 +460,14 @@ describe('buildValidateDocUpdate', () => {
 		expect(DISTRIBUTION_LOG_DAY_MANGO_INDEX).toEqual({
 			index: { fields: ['type', 'distributed_at'] },
 			name: 'distribution-log-type-distributed-at-idx',
+			type: 'json'
+		});
+	});
+
+	it('indexes distribution logs by recipient for the evacuee food tab (#1646)', () => {
+		expect(DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX).toEqual({
+			index: { fields: ['type', 'recipient_id', 'status'] },
+			name: 'distlog-type-recipient-status-idx',
 			type: 'json'
 		});
 	});

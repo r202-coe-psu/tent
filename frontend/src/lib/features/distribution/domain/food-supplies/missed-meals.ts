@@ -29,7 +29,8 @@ export function missedMealsToday(input: {
 	for (const log of input.logs) {
 		const meal = servedMealOfLog(log);
 		if (!meal || !COVERAGE_MEALS.some((m) => m === meal)) continue;
-		if (!lastReceived || log.distributed_at > lastReceived.at) {
+		// By instant: ISO strings with and without milliseconds do not order as text.
+		if (!lastReceived || Date.parse(log.distributed_at) > Date.parse(lastReceived.at)) {
 			lastReceived = { meal, at: log.distributed_at };
 		}
 		if (thailandCalendarDay(log.distributed_at) === today) got.add(meal);

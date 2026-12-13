@@ -34,6 +34,17 @@ const tickets: FoodHistoryTicket[] = [
 ];
 
 describe('foodHistoryRows', () => {
+	it('sorts by instant, whether or not the timestamps carry milliseconds', () => {
+		const rows = foodHistoryRows({
+			logs: [
+				log({ _id: 'distribution_log:a', distributed_at: '2026-12-12T05:00:00Z' }),
+				log({ _id: 'distribution_log:b', distributed_at: '2026-12-12T05:00:00.500Z' })
+			],
+			tickets
+		});
+		expect(rows.map((r) => r.id)).toEqual(['distribution_log:b', 'distribution_log:a']);
+	});
+
 	it('lists the newest log first with meal, item name from its ticket, qty and status', () => {
 		const rows = foodHistoryRows({
 			logs: [

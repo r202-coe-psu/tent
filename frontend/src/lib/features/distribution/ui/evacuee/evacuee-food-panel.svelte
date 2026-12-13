@@ -14,6 +14,7 @@
 	import { useMealServiceReceipts, useMealServices } from '$lib/features/kitchen';
 	import { useEvacueeNames } from '$lib/features/people';
 	import { maskedMemberName } from '$lib/features/public-register';
+	import { isInShelterStayStatus } from '$lib/features/shared';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { useDistributionLogsByRecipient, useRequisitionTickets } from '../../application/queries';
@@ -30,7 +31,12 @@
 
 	interface Props {
 		/** The person whose meals are shown; names go on a kiosk screen masked, as in public search. */
-		evacuee: { _id: string; first_name: string; last_name: string };
+		evacuee: {
+			_id: string;
+			first_name: string;
+			last_name: string;
+			current_stay?: { status?: string | null } | null;
+		};
 		/** Where a person's own record lives, for the link on who collected for them. */
 		profileHref: (evacueeId: string) => string;
 	}
@@ -75,10 +81,16 @@
 			now
 		})
 	);
-	const showBanner = $derived(!!logsQuery.data && kitchenReady && missed.show);
+	// Only somebody still in the shelter can be called to the counter (FR-MCR-63).
+	const staying = $derived(isInShelterStayStatus(evacuee.current_stay?.status));
+	const showBanner = $derived(staying && !!logsQuery.data && kitchenReady && missed.show);
 
 	const rows = $derived(foodHistoryRows({ logs, tickets: ticketsQuery.data ?? [] }));
-	let visibleCount = $state(PAGE_SIZE);
+	// The extra pages belong to one person: another evacuee starts from the first page again.
+	let more = $state({ evacueeId: '', pages: 0 });
+	const visibleCount = $derived(
+		PAGE_SIZE + (more.evacueeId === evacuee._id ? more.pages * PAGE_SIZE : 0)
+	);
 	const visibleRows = $derived(rows.slice(0, visibleCount));
 
 	const collectorIds = $derived([...new Set(rows.flatMap((r) => r.collectedById ?? []))]);
@@ -92,11 +104,16 @@
 		{ id: evacuee._id, name: maskedMemberName(evacuee.first_name, evacuee.last_name) }
 	]);
 	// Mounted on the first click only, so the tab does not load kiosk groups and devices up front.
+	// Each click starts a new session (keyed below) so a reopened dialog, or one opened for another
+	// evacuee, never keeps the group, screen or meeting point of the last time.
 	let callOpen = $state(false);
-	let callMounted = $state(false);
+	let callSession = $state(0);
+	let callFor = $state('');
+	const callMounted = $derived(callSession > 0 && callFor === evacuee._id);
 
 	function openCall() {
-		callMounted = true;
+		callFor = evacuee._id;
+		callSession += 1;
 		callOpen = true;
 	}
 </script>
@@ -116,15 +133,15 @@
 			<div
 				class="flex min-w-0 flex-1 flex-col gap-1 max-[640px]:flex-none max-[640px]:basis-[calc(100%-3rem)]"
 			>
-				<h3 class="m-0 text-[17px] font-bold text-[#991B1B] max-[640px]:text-base">
-					ขาดเกิน 2 มื้อในวันนี้
+				<h3 class="m-0 text-lg font-bold text-[#991B1B] max-[640px]:text-base">
+					ยังไม่ได้รับอาหารอย่างน้อย 2 มื้อในวันนี้
 				</h3>
-				<p class="m-0 text-[15px] text-[#7F1D1D] max-[640px]:text-sm">
+				<p class="m-0 text-base text-[#7F1D1D] max-[640px]:text-sm">
 					{formatFoodDay(now.toISOString())} ยังไม่มีบันทึกรับอาหาร {missed.missed.length} มื้อ — {missed.missed
 						.map(foodMealName)
 						.join(' · ')}
 				</p>
-				<p class="m-0 text-[13px] text-[#B91C1C]">
+				<p class="m-0 text-sm text-[#B91C1C]">
 					{#if missed.lastReceived}
 						รับครั้งล่าสุด {formatFoodDay(missed.lastReceived.at)} · {formatFoodTime(
 							missed.lastReceived.at
@@ -142,7 +159,7 @@
 			{#if canCall}
 				<Button
 					variant="outline"
-					class="h-11 flex-none gap-1.5 rounded-[10px] border-[#DC2626] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] max-[640px]:mt-2.5 max-[640px]:ml-12 max-[640px]:h-10 max-[640px]:px-3"
+					class="h-11 flex-none gap-1.5 rounded-[10px] border-[#DC2626] bg-white px-4 text-sm font-semibold whitespace-nowrap text-[#B91C1C] hover:bg-[#FEF2F2] hover:text-[#B91C1C] max-[640px]:mt-2.5 max-[640px]:ml-12 max-[640px]:px-3"
 					aria-haspopup="dialog"
 					onclick={openCall}
 				>
@@ -154,22 +171,24 @@
 	{/if}
 
 	{#if canCall && callMounted}
-		<KioskBannerCallDialog
-			bind:open={callOpen}
-			{shelterCode}
-			{candidates}
-			skipPeopleStep
-			onconfirm={({ groupId, screen, prefill }) => {
-				callOpen = false;
-				// The name stays out of the URL: the prefill rides in history state.
-				goto(
-					resolve(
-						`/back-office/kiosks/banners/new?group=${encodeURIComponent(groupId)}&screen=${screen}`
-					),
-					{ state: { bannerPrefill: prefill } }
-				);
-			}}
-		/>
+		{#key callSession}
+			<KioskBannerCallDialog
+				bind:open={callOpen}
+				{shelterCode}
+				{candidates}
+				skipPeopleStep
+				onconfirm={({ groupId, screen, prefill }) => {
+					callOpen = false;
+					// The name stays out of the URL: the prefill rides in history state.
+					goto(
+						resolve(
+							`/back-office/kiosks/banners/new?group=${encodeURIComponent(groupId)}&screen=${screen}`
+						),
+						{ state: { bannerPrefill: prefill } }
+					);
+				}}
+			/>
+		{/key}
 	{/if}
 
 	<section
@@ -182,10 +201,10 @@
 				>
 					<Utensils class="size-[18px]" aria-hidden="true" />
 				</span>
-				<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">ประวัติการรับอาหาร</h3>
+				<h3 class="m-0 text-lg font-bold text-[#0F172A]">ประวัติการรับอาหาร</h3>
 			</div>
 			{#if logsQuery.data}
-				<span class="text-[13px] text-[#64748B] tabular-nums">
+				<span class="text-sm text-[#64748B] tabular-nums">
 					ทั้งหมด {rows.length} รายการ · ศูนย์ปัจจุบันเท่านั้น
 				</span>
 			{/if}
@@ -209,7 +228,16 @@
 			</p>
 		{/if}
 
-		{#if logsQuery.isLoading}
+		{#if ticketsQuery.isError}
+			<p
+				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+				role="status"
+			>
+				โหลดข้อมูลใบเบิกไม่สำเร็จ ชื่อรายการอาหารไม่แสดง และบางบันทึกอาจไม่อยู่ในรายการ
+			</p>
+		{/if}
+
+		{#if logsQuery.isLoading || ticketsQuery.isLoading}
 			<div class="flex flex-col gap-2" role="status" aria-label="กำลังโหลดประวัติการรับอาหาร">
 				<Skeleton class="h-12 w-full" />
 				<Skeleton class="h-12 w-full" />
@@ -239,7 +267,7 @@
 						<!-- eslint-disable svelte/no-navigation-without-resolve -- the host resolves the href -->
 						<a
 							href={profileHref(collectedById)}
-							class="text-[15px] font-semibold text-[#124481] no-underline hover:text-[#0B2647] hover:underline max-[640px]:text-sm"
+							class="text-base font-semibold text-[#124481] no-underline hover:text-[#0B2647] hover:underline max-[640px]:text-sm"
 						>
 							{names.get(collectedById) ?? collectedById}
 						</a>
@@ -255,38 +283,38 @@
 				<div
 					role="table"
 					aria-label="ประวัติการรับอาหาร"
-					class="min-w-[1000px] text-[15px] max-[640px]:min-w-0"
+					class="min-w-[1000px] text-base max-[640px]:min-w-0"
 				>
 					<div
 						role="row"
 						class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:hidden"
 					>
 						<div aria-hidden="true"></div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+						<div role="columnheader" class="px-3.5 py-2.5 text-sm font-semibold text-[#475569]">
 							วันที่ · เวลา
 						</div>
 						<div
 							role="columnheader"
-							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+							class="px-3.5 py-2.5 text-center text-sm font-semibold text-[#475569]"
 						>
 							มื้อ
 						</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+						<div role="columnheader" class="px-3.5 py-2.5 text-sm font-semibold text-[#475569]">
 							รายการ
 						</div>
 						<div
 							role="columnheader"
-							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+							class="px-3.5 py-2.5 text-center text-sm font-semibold text-[#475569]"
 						>
 							จำนวน
 						</div>
 						<div
 							role="columnheader"
-							class="px-3.5 py-2.5 text-center text-[13px] font-semibold text-[#475569]"
+							class="px-3.5 py-2.5 text-center text-sm font-semibold text-[#475569]"
 						>
 							สถานะ
 						</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-[13px] font-semibold text-[#475569]">
+						<div role="columnheader" class="px-3.5 py-2.5 text-sm font-semibold text-[#475569]">
 							ผู้รับ
 						</div>
 					</div>
@@ -324,7 +352,7 @@
 								role="cell"
 								class="overflow-hidden px-3.5 py-3 font-medium text-ellipsis whitespace-nowrap text-[#0F172A] max-[640px]:order-first max-[640px]:basis-full max-[640px]:p-0 max-[640px]:text-base"
 							>
-								{row.itemName}
+								{ticketsQuery.isError ? 'รายการอาหาร' : row.itemName}
 							</div>
 							<div
 								role="cell"
@@ -364,7 +392,11 @@
 				<Button
 					variant="outline"
 					class="h-11 gap-2 self-center rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A]"
-					onclick={() => (visibleCount += PAGE_SIZE)}
+					onclick={() =>
+						(more = {
+							evacueeId: evacuee._id,
+							pages: (more.evacueeId === evacuee._id ? more.pages : 0) + 1
+						})}
 				>
 					แสดงเพิ่ม ({rows.length - visibleRows.length} รายการ)
 				</Button>

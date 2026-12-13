@@ -99,7 +99,8 @@
 			: ''
 	);
 	const buttonClass = $derived(skipPeopleStep ? 'h-11 rounded-[10px] px-4 font-semibold' : '');
-	const callee = $derived(picked[0]?.name ?? '');
+	// Everyone `confirm` will list, so the row never names fewer people than the banner does.
+	const callees = $derived(picked.map((c) => c.name).join(', '));
 
 	function toggle(id: string, on: boolean) {
 		pickedIds = on ? [...pickedIds, id] : pickedIds.filter((x) => x !== id);
@@ -127,7 +128,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content
 		class={skipPeopleStep
-			? 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-[15px] shadow-[0_16px_40px_rgba(15,23,42,0.24)] ring-0 sm:max-w-[520px] [&>[data-slot=dialog-close]]:hidden'
+			? 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-base shadow-md ring-0 sm:max-w-[520px] [&>[data-slot=dialog-close]]:hidden'
 			: 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl sm:max-w-lg'}
 	>
 		<Dialog.Header class={skipPeopleStep ? 'gap-1' : ''}>
@@ -148,12 +149,11 @@
 			>
 				<span
 					class="flex size-8 shrink-0 items-center justify-center rounded-xl border border-[#BFD4F2] bg-[#E4F0FF] text-sm font-bold text-[#124481]"
-					aria-hidden="true">{[...callee][0] ?? ''}</span
+					aria-hidden="true">{[...callees][0] ?? ''}</span
 				>
 				<span class="flex min-w-0 flex-col">
-					<!-- eslint-disable-next-line no-restricted-syntax -- 13px is the design size, between text-xs and text-sm -->
-					<span class="text-[13px] text-slate-500">ประกาศเรียก</span>
-					<span class="font-semibold break-words text-slate-900">{callee}</span>
+					<span class="text-sm text-slate-500">ประกาศเรียก</span>
+					<span class="font-semibold break-words text-slate-900">{callees}</span>
 				</span>
 			</div>
 		{/if}
@@ -253,6 +253,13 @@
 				<h3 id="call-banner-group-label" class="font-semibold text-slate-900">กลุ่มแบนเนอร์</h3>
 				{#if groupsQuery.isPending}
 					<p class="text-sm text-slate-600" role="status">กำลังโหลดกลุ่มแบนเนอร์…</p>
+				{:else if groupsQuery.isError}
+					<p
+						class="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-red-800"
+						role="status"
+					>
+						โหลดกลุ่มแบนเนอร์ไม่สำเร็จ
+					</p>
 				{:else if groups.length === 0}
 					<p
 						class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-slate-700"
@@ -309,6 +316,17 @@
 					{/each}
 				</RadioGroup.Root>
 			</section>
+
+			{#if !check.ok && check.reason !== 'no_point'}
+				<!-- Without the people step (`skipPeopleStep`) this is the only place the block is explained. -->
+				<p class="text-sm font-semibold text-red-700 tabular-nums" role="status">
+					{#if check.reason === 'too_long'}
+						รายชื่อยาวเกินแบนเนอร์ ({bodyLength}/{KIOSK_BANNER_TEMPLATE_LIMITS.bodyMax} ตัวอักษร)
+					{:else}
+						ไม่มีรายชื่อที่จะประกาศ
+					{/if}
+				</p>
+			{/if}
 		{/if}
 
 		<Dialog.Footer

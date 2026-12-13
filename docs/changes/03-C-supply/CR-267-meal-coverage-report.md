@@ -3,7 +3,7 @@ id: CR-267
 title: การรับอาหารประจำวัน — หน้า "ภาพรวมศูนย์ › แจกจ่ายอาหาร" ที่ /back-office/overview/food (สัดส่วนอาหารที่แจก + ผู้ที่ยังไม่มีบันทึกรับครบ 2 มื้อ)
 status: approved
 date: 2026-11-12
-updated: 2026-12-12
+updated: 2026-12-13
 requested_by: feedback หน้างาน — issue #1300, issue #1257 (Team Lead PO Meeting 2026-11-07), review comment ใน PR #1363
 decided_by: kong
 layer: volatile
@@ -15,7 +15,7 @@ affects:
   - frontend/src/routes/(protected)/back-office/evacuee-management/+page.svelte (แท็บที่ 4 "การรับอาหาร")
   - docs/changes/03-C-supply/CR-240-household-meal-pickup.md (อ้างอิง — implement แล้วใน #1208, log รายสมาชิกมี `recipient_id` ของตัวเอง)
   - docs/data/schema.md §2.12 `audit` (เพิ่มเฉพาะหมายเหตุ note ค่า `reason = meal_coverage_export` — `reason` เป็น `str` อิสระ; enum `action` เดิม ไม่เพิ่มค่า; ดู FR-MCR-50)
-  - frontend/src/lib/server/shelter-access-design.ts (`DISTRIBUTION_LOG_DAY_MANGO_INDEX` — fields `type`, `distributed_at`)
+  - frontend/src/lib/server/shelter-access-design.ts (`DISTRIBUTION_LOG_DAY_MANGO_INDEX` — fields `type`, `distributed_at`; `DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX` — fields `type`, `recipient_id`, `status` §9)
   - frontend/scripts/redeploy-access.ts, frontend/src/lib/server/shelters.admin.ts, frontend/src/lib/features/shelters/server/provisioner.ts (deploy index: ศูนย์เดิม + ศูนย์ใหม่)
   - frontend/scripts/seed/distribution.ts (log ย้อนหลัง 1 วันสำหรับทดสอบ)
   - frontend/src/lib/features/distribution (domain `meal-coverage` รวม `mealCoverageShares` / `distributedPortionsByMeal`, data `DistributionLogRepository.listByDistributedDay`, hook `useDistributionLogsByDay`, view-model `preparedPortionsOfDay`, `MealCoveragePanel`, `MealCoverageRatioCard`, `MealCoverageGaugeCard`, `MealCoverageZoneCard`, `MealCoverageDistributorCard`, `MealCoverageStatusBadge` — export `MealCoveragePanel` ผ่าน barrel; domain เพิ่ม `portionsByDistributor`, view-model เพิ่ม `coverageByZone` / `coverageLevel`)
@@ -166,10 +166,11 @@ migration: >
 
 | ID | Requirement |
 | --- | --- |
-| FR-MCR-63 | แบนเนอร์ขาดมื้อแสดงเมื่อผู้พักพิงคนนี้ **ไม่มีบันทึกรับ ≥ 2 มื้อ จากมื้อที่ให้บริการแล้วของวันนี้** (FR-MCR-12) นับตามกติกา FR-MCR-01..05; มื้อที่ยังไม่ให้บริการไม่นับเป็นมื้อที่ขาด; ให้บริการแล้วน้อยกว่า 2 มื้อ → ไม่แสดง |
+| FR-MCR-63 | แบนเนอร์ขาดมื้อแสดงเมื่อผู้พักพิงคนนี้ **ยังพักอยู่ในศูนย์** (`current_stay.status` = `active` หรือ `room_confirmed` ตามนิยาม in-shelter) **และไม่มีบันทึกรับ ≥ 2 มื้อ จากมื้อที่ให้บริการแล้วของวันนี้** (FR-MCR-12) นับตามกติกา FR-MCR-01..05; มื้อที่ยังไม่ให้บริการไม่นับเป็นมื้อที่ขาด; ให้บริการแล้วน้อยกว่า 2 มื้อ → ไม่แสดง; สถานะอื่น (`pre_registered`, `kiosk_registered`, `temporary_leave`, `checked_out`, `transferred`, `cancelled` ฯลฯ) → ไม่แสดงแบนเนอร์และไม่มีปุ่ม "สร้างประกาศ" (ประวัติการรับอาหาร FR-MCR-66 ยังแสดงตามปกติ); หัวข้อแบนเนอร์ "ยังไม่ได้รับอาหารอย่างน้อย 2 มื้อในวันนี้" |
 | FR-MCR-64 | แบนเนอร์ระบุมื้อที่ขาดและเวลารับครั้งล่าสุด (มื้อ + วันเวลา) ใช้ถ้อยคำ "ยังไม่มีบันทึกรับอาหาร" ตาม FR-MCR-21 |
 | FR-MCR-65 | ปุ่ม "สร้างประกาศ" พาไปหน้าสร้างแบนเนอร์ kiosk เดิม (feature `kiosk-banners`) โดยกรอกชื่อผู้พักพิงคนนี้ไว้ให้ ไม่สร้าง doc แบนเนอร์จากหน้าข้อมูลผู้พักพิงโดยตรง; ปุ่มแสดงตามสิทธิ์สร้างแบนเนอร์เดิม |
 | FR-MCR-66 | ประวัติการรับอาหารรายคนในแท็บเดียวกันแสดงเฉพาะ log ของศูนย์ปัจจุบัน (shelter DB ที่เลือก) ทุกรายการ รวมรายการที่ `voided` (ป้าย "ยกเลิก") และระบุผู้รับแทนจาก `collected_by_recipient_id` พร้อมลิงก์ |
+| FR-MCR-67 | ประวัติรายคน (FR-MCR-66) query log ตาม `recipient_id` ใช้ Mango index `distlog-type-recipient-status-idx` (fields `type`, `recipient_id`, `status`) — สร้างโดย `pnpm redeploy:access` (ศูนย์เดิม — **ต้องรันหลัง deploy**), provisioner (ศูนย์ใหม่) และ seed คู่กับ `distribution-log-type-distributed-at-idx` (FR-MCR-27); ไม่ระบุ `use_index` — ไม่มี index ก็ยังตอบได้ด้วยการ scan; ไม่แก้ schema |
 
 ### 7. Data และสิทธิ์
 
@@ -252,6 +253,7 @@ N/A — ไม่เปลี่ยนรูป doc ที่ persist ไม่ 
 - 2026-11-27 — ตาม review PR #1535: ชื่อหน้า/เมนูเปลี่ยนเป็น "ภาพรวมศูนย์" (เลี่ยงชื่อซ้ำกับ "ภาพรวมระบบ" ของ SA), ชื่อแท็บ "ผู้พักพิง" / "แจกจ่ายอาหาร", ระบุว่า FR-MCR-52 แทน FR-MCR-28 (ตัด `registration_staff`), FR-MCR-59 แทน FR-MCR-26, FR-MCR-60 แก้ FR-MCR-13; ป้ายสถานะรายคนใช้ชื่อเดียวกับการ์ดสรุป (FR-MCR-61) ไม่ต่อสองข้อความด้วย " · "; สถานะไม่มีบันทึกใช้ "รับ 0 มื้อ" / "รับ 0 มื้อทั้งช่วง" แทน "ยังไม่มีบันทึกรับ" ให้หน่วยเดียวกับป้ายอื่น; คงช่วงวันไม่จำกัด; เพิ่ม route ใน `docs/sitemap.md` — ข้อเสนอทีม status ยังเป็น proposed
 - 2026-11-27 — approved by kong (ครอบคลุมทั้งฉบับรวม §8 และข้อเสนอที่ทีมเสนอ 2026-11-24 / 2026-11-27); รันเลข CR-267; ย้ายจาก `draft-meal-coverage-report.md` เข้า `03-C-supply/` (หมวดเดียวกับ CR-240 ที่รายงานนี้อ้างอิง); `status: approved`
 - 2026-12-12 — ข้อเสนอทีม (grill #1646): §9 แบนเนอร์ขาดมื้อ + ประวัติการรับอาหารรายคนในหน้าข้อมูลผู้พักพิง (FR-MCR-63..66) ไม่แก้ schema — ส่วนนี้ยังเป็นข้อเสนอ รอ PO อนุมัติ
+- 2026-12-13 — ตาม review PR #1704: FR-MCR-63 ระบุเงื่อนไข "ยังพักอยู่ในศูนย์" (`active` / `room_confirmed`) และแก้หัวข้อแบนเนอร์เป็น "ยังไม่ได้รับอาหารอย่างน้อย 2 มื้อในวันนี้" (เดิม "ขาดเกิน 2 มื้อ" ขัดกับเงื่อนไข ≥ 2 มื้อ) — ข้อเสนอทีม ไม่แก้ schema
 
 ### ค่าเริ่มต้นที่ตัดสินแล้ว
 

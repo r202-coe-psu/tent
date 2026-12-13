@@ -83,6 +83,15 @@ describe('missedMealsToday', () => {
 		expect(result.lastReceived).toEqual({ meal: 'lunch', at: '2026-12-11T05:00:00.000Z' });
 	});
 
+	it('orders timestamps by instant, whether or not they carry milliseconds', () => {
+		const logs = [
+			log({ meal: 'breakfast', distributed_at: '2026-12-11T05:00:00Z' }),
+			log({ meal: 'dinner', distributed_at: '2026-12-11T05:00:00.500Z' })
+		];
+		const result = missedMealsToday({ logs, servedMeals: ALL, now: NOW });
+		expect(result.lastReceived).toEqual({ meal: 'dinner', at: '2026-12-11T05:00:00.500Z' });
+	});
+
 	it('has no lastReceived without any counting record', () => {
 		expect(missedMealsToday({ logs: [], servedMeals: ALL, now: NOW }).lastReceived).toBeUndefined();
 	});

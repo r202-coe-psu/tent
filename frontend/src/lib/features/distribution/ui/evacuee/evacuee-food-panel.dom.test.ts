@@ -59,7 +59,13 @@ vi.mock('$lib/features/kiosk-devices', () => ({
 
 // 2026-12-12 14:00 Asia/Bangkok
 const NOW = new Date('2026-12-12T07:00:00.000Z');
-const evacuee = { _id: 'evacuee:A', first_name: 'สมชาย', last_name: 'ใจดี' };
+const evacuee = {
+	_id: 'evacuee:A',
+	first_name: 'สมชาย',
+	last_name: 'ใจดี',
+	current_stay: { status: 'active' }
+};
+let current: typeof evacuee = evacuee;
 
 function service(meal: string, id = `meal_service:${meal}`) {
 	return { _id: id, date: '2026-12-12', meal, actual_yield: 100 };
@@ -88,7 +94,7 @@ let instance: ReturnType<typeof mount> | null = null;
 function render() {
 	instance = mount(EvacueeFoodPanel, {
 		target: document.body,
-		props: { evacuee, profileHref: (id: string) => `/people/${id}` }
+		props: { evacuee: current, profileHref: (id: string) => `/people/${id}` }
 	});
 	flushSync();
 }
@@ -124,6 +130,7 @@ beforeEach(() => {
 	env.names = { data: [] };
 	env.roles = ['shelter_manager', 'shelter:SH001'];
 	env.goto.mockReset();
+	current = evacuee;
 });
 
 afterEach(() => {
@@ -142,7 +149,7 @@ describe('EvacueeFoodPanel — missed meals banner', () => {
 		render();
 
 		const alert = document.body.querySelector('[role="alert"]')!;
-		expect(alert.textContent).toContain('ขาดเกิน 2 มื้อในวันนี้');
+		expect(alert.textContent).toContain('ยังไม่ได้รับอาหารอย่างน้อย 2 มื้อในวันนี้');
 		expect(alert.textContent).toContain(
 			'12 ธ.ค. 69 ยังไม่มีบันทึกรับอาหาร 3 มื้อ — มื้อเช้า · มื้อกลางวัน · มื้อเย็น'
 		);
@@ -159,6 +166,26 @@ describe('EvacueeFoodPanel — missed meals banner', () => {
 
 		expect(document.body.querySelector('[role="alert"]')).toBeNull();
 	});
+
+	it.each(['active', 'room_confirmed'])('is shown for somebody who is %s', (status) => {
+		current = { ...evacuee, current_stay: { status } };
+		render();
+
+		expect(document.body.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
+	it.each(['pre_registered', 'kiosk_registered', 'checked_out', 'transferred', 'cancelled'])(
+		'is not shown for somebody who is %s, so nobody is called to the counter for it',
+		(status) => {
+			current = { ...evacuee, current_stay: { status } };
+			render();
+
+			expect(document.body.querySelector('[role="alert"]')).toBeNull();
+			expect(button('สร้างประกาศ')).toBeUndefined();
+			// The history of what they did receive is still there.
+			expect(text()).toContain('ประวัติการรับอาหาร');
+		}
+	);
 
 	it('is not shown while the kitchen data is still loading', () => {
 		env.services = { data: [], isLoading: true, isError: false };
@@ -226,7 +253,53 @@ describe('EvacueeFoodPanel — create announcement', () => {
 	});
 });
 
+describe('EvacueeFoodPanel — create announcement, reopening', () => {
+	beforeEach(() => {
+		env.logs.data = { items: [], skipped: [] };
+	});
+
+	function pickGroupAndGoBack() {
+		button('สร้างประกาศ')!.click();
+		flushSync();
+		[...document.body.querySelectorAll<HTMLElement>('[role="radio"]')]
+			.find((el) => (el.closest('label')?.textContent ?? '').includes('โถงทางเข้า'))!
+			.click();
+		flushSync();
+		button('ยกเลิก')!.click();
+		flushSync();
+	}
+
+	it('starts from a clean dialog when it is opened again', () => {
+		render();
+		pickGroupAndGoBack();
+		button('สร้างประกาศ')!.click();
+		flushSync();
+
+		expect(button('ไปสร้างแบนเนอร์')!.disabled).toBe(true);
+	});
+});
+
 describe('EvacueeFoodPanel — history', () => {
+	it('shows a skeleton, not raw item ids, while the tickets load', () => {
+		env.logs.data = { items: [log(1)], skipped: [] };
+		env.tickets = { data: [], isLoading: true, isError: false };
+		render();
+
+		expect(text()).not.toContain('item:rice');
+		expect(rows()).toHaveLength(0);
+		expect(document.body.querySelector('[role="status"][aria-label]')).not.toBeNull();
+	});
+
+	it('says the item names could not be loaded and never shows the raw item id', () => {
+		env.logs.data = { items: [log(1)], skipped: [] };
+		env.tickets = { data: [], isLoading: false, isError: true };
+		render();
+
+		expect(text()).toContain('โหลดข้อมูลใบเบิกไม่สำเร็จ');
+		expect(text()).not.toContain('item:rice');
+		expect(rows()).toHaveLength(1);
+	});
+
 	it('lists every log newest first with item, qty and status, voided included', () => {
 		env.logs.data = {
 			items: [
