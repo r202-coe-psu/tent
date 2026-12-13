@@ -349,6 +349,38 @@ type UnassignedList = {
 	offset: number;
 };
 
+/** FastAPI caps `limit` on the unassigned list at 200 (#1705). */
+const UNASSIGNED_PAGE_SIZE = 200;
+/** Stop after this many pages (10,000 households) so a bad `total` cannot loop forever. */
+const UNASSIGNED_MAX_PAGES = 50;
+
+/**
+ * Every unassigned registration matching `params`, read page by page. The overview counts and
+ * lists them in full, so one page would drop every household past the 200th (#1705). A failed
+ * page ends the read with what was already fetched.
+ */
+async function fetchAllUnassigned(
+	fetchFn: FastapiFetch,
+	cookie: string | null,
+	params: URLSearchParams
+): Promise<UnassignedList['items']> {
+	const items: UnassignedList['items'] = [];
+	for (let page = 0; page < UNASSIGNED_MAX_PAGES; page++) {
+		const qs = new URLSearchParams(params);
+		qs.set('limit', String(UNASSIGNED_PAGE_SIZE));
+		qs.set('offset', String(page * UNASSIGNED_PAGE_SIZE));
+		const list = await fastapiJson<UnassignedList>(
+			fetchFn,
+			cookie,
+			`/staff/v1/unassigned-registrations?${qs}`
+		);
+		const batch = list?.items ?? [];
+		items.push(...batch);
+		if (batch.length < UNASSIGNED_PAGE_SIZE || items.length >= (list?.total ?? 0)) break;
+	}
+	return items;
+}
+
 type UnassignedDetail = {
 	id: string;
 	reserved_household_id: string;
@@ -659,17 +691,12 @@ export async function buildOverviewOrigin(
 	};
 
 	if (filters.source !== 'bound') {
-		const qs = new URLSearchParams({ limit: '200', offset: '0' });
+		const qs = new URLSearchParams();
 		if (filters.residence_province) qs.set('province', filters.residence_province);
 		if (filters.residence_district) qs.set('district', filters.residence_district);
 		if (filters.residence_subdistrict) qs.set('subdistrict', filters.residence_subdistrict);
 		if (filters.q) qs.set('q', filters.q);
-		const list = await fastapiJson<UnassignedList>(
-			fetchFn,
-			cookie,
-			`/staff/v1/unassigned-registrations?${qs}`
-		);
-		for (const item of list?.items ?? []) {
+		for (const item of await fetchAllUnassigned(fetchFn, cookie, qs)) {
 			for (let i = 0; i < item.open_member_count; i++) {
 				bump(
 					item.household.province ?? '',
@@ -870,20 +897,12 @@ export async function buildPreRegistrationsList(
 		!filters.shelter_code &&
 		matchesStayBucket('unassigned', filters.stay_bucket)
 	) {
-		const qs = new URLSearchParams({
-			limit: '200',
-			offset: '0'
-		});
+		const qs = new URLSearchParams();
 		if (filters.residence_province) qs.set('province', filters.residence_province);
 		if (filters.residence_district) qs.set('district', filters.residence_district);
 		if (filters.residence_subdistrict) qs.set('subdistrict', filters.residence_subdistrict);
 		if (filters.q) qs.set('q', filters.q);
-		const list = await fastapiJson<UnassignedList>(
-			fetchFn,
-			cookie,
-			`/staff/v1/unassigned-registrations?${qs}`
-		);
-		for (const reg of list?.items ?? []) {
+		for (const reg of await fetchAllUnassigned(fetchFn, cookie, qs)) {
 			if (filters.household_id && reg.reserved_household_id !== filters.household_id) {
 				continue;
 			}
