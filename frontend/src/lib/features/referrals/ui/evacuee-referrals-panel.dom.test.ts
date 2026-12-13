@@ -8,7 +8,8 @@ import EvacueeReferralsPanel from './evacuee-referrals-panel.svelte';
 const mocks = vi.hoisted(() => ({
 	roles: [] as string[],
 	referrals: [] as Array<Record<string, unknown>>,
-	createBatch: vi.fn()
+	createBatch: vi.fn(),
+	listCalls: 0
 }));
 
 // SvelteKit's client router is not booted under vitest; superforms ends a valid SPA submit with it.
@@ -37,8 +38,12 @@ vi.mock('../data/referral.remote', () => ({
 	createReferralBatch: mocks.createBatch,
 	// Behaves like the BFF: only this evacuee's referrals come back for an `evacuee_id` filter.
 	referralRepository: () => ({
-		list: async (filter?: { evacuee_id?: string }) =>
-			mocks.referrals.filter((r) => !filter?.evacuee_id || r.evacuee_id === filter.evacuee_id)
+		list: async (filter?: { evacuee_id?: string }) => {
+			mocks.listCalls++;
+			return mocks.referrals.filter(
+				(r) => !filter?.evacuee_id || r.evacuee_id === filter.evacuee_id
+			);
+		}
 	})
 }));
 
@@ -159,10 +164,13 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		await settle(2);
 	}
 
-	it('offers the create button only to roles that may create some referral type', async () => {
+	it('hides the panel and asks for nothing from roles that may not use referrals', async () => {
 		mocks.roles = KITCHEN;
+		mocks.listCalls = 0;
 		await render();
 		expect(findButton('สร้างการส่งต่อ')).toBeNull();
+		expect(document.body.textContent).not.toContain('การส่งต่อ');
+		expect(mocks.listCalls).toBe(0);
 	});
 
 	it('shows the three types with their sub-labels, capacity picked first, for a manager', async () => {

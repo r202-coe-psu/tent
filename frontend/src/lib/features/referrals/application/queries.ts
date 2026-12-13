@@ -98,11 +98,11 @@ export const useReferralPages = (params: () => ReferralPagesParams) =>
 	});
 
 /** Every referral of one evacuee in the active shelter, both directions, newest first. */
-export const useEvacueeReferrals = (evacueeId: () => string) =>
+export const useEvacueeReferrals = (evacueeId: () => string, enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: referralKeys.byEvacuee(evacueeId()),
 		queryFn: () => referralRepository().list({ evacuee_id: evacueeId() }),
-		enabled: !!evacueeId()
+		enabled: enabled() && !!evacueeId()
 	}));
 
 export const useReferral = (id: () => string, enabled: () => boolean = () => true) => {

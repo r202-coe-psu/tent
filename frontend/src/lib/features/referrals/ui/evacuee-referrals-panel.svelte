@@ -38,9 +38,6 @@
 	const CHIP =
 		'inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap';
 
-	const referralsQuery = useEvacueeReferrals(() => evacueeId);
-	const referrals = $derived(referralsQuery.data ?? []);
-
 	const queryClient = useQueryClient();
 	const batchMutation = useCreateReferralBatch(queryClient);
 
@@ -51,6 +48,13 @@
 		REFERRAL_TYPE_OPTIONS.filter((o) => canManageReferralType(roles, shelterCode, o.type))
 	);
 	const canCreate = $derived(allowedTypes.length > 0);
+
+	// The list BFF refuses every other role (403), so only ask when this role may use referrals.
+	const referralsQuery = useEvacueeReferrals(
+		() => evacueeId,
+		() => canCreate
+	);
+	const referrals = $derived(referralsQuery.data ?? []);
 
 	let drawerOpen = $state(false);
 	let selectedType = $state<ReferralType | null>(null);
@@ -116,114 +120,114 @@
 	</svg>
 {/snippet}
 
-<section
-	class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)]"
-	aria-label={`การส่งต่อของ ${evacueeName}`}
->
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<div class="flex min-w-0 items-center gap-2.5">
-			<span
-				class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[#E0F2FE] text-[#0369A1]"
-			>
-				{@render planeIcon()}
-			</span>
-			<div class="min-w-0">
-				<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">การส่งต่อ</h3>
-				<span class="text-[13px] text-[#64748B]">
-					ส่งต่อเข้าพักศูนย์อื่น ส่งต่อทรัพยากร และส่งต่อทางการแพทย์ของคนนี้
+{#if canCreate}
+	<section
+		class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)]"
+		aria-label={`การส่งต่อของ ${evacueeName}`}
+	>
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<div class="flex min-w-0 items-center gap-2.5">
+				<span
+					class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[#E0F2FE] text-[#0369A1]"
+				>
+					{@render planeIcon()}
 				</span>
+				<div class="min-w-0">
+					<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">การส่งต่อ</h3>
+					<span class="text-[13px] text-[#64748B]">
+						ส่งต่อเข้าพักศูนย์อื่น ส่งต่อทรัพยากร และส่งต่อทางการแพทย์ของคนนี้
+					</span>
+				</div>
 			</div>
+			{#if canCreate}
+				<button
+					type="button"
+					aria-haspopup="dialog"
+					onclick={openDrawer}
+					class="{DRAWER_BTN_SECONDARY} max-sm:hidden"
+				>
+					<Plus class="size-4" aria-hidden="true" />
+					สร้างการส่งต่อ
+				</button>
+			{/if}
 		</div>
+
+		{#if referralsQuery.isLoading}
+			<p class="py-6 text-center text-sm text-[#64748B]">กำลังโหลดข้อมูล...</p>
+		{:else if referralsQuery.isError}
+			<div
+				class="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#7F1D1D]"
+				role="alert"
+			>
+				โหลดรายการส่งต่อไม่สำเร็จ — ตรวจสอบการเชื่อมต่อแล้วลองใหม่
+			</div>
+		{:else if referrals.length === 0}
+			<p
+				class="rounded-[10px] border border-dashed border-[#CBD5E1] py-8 text-center text-sm text-[#64748B]"
+			>
+				ยังไม่มีการส่งต่อของ {evacueeName}
+			</p>
+		{:else}
+			<ol
+				aria-label="ไทม์ไลน์การส่งต่อ เรียงจากล่าสุด"
+				class="m-0 grid list-none grid-cols-2 p-0 max-sm:flex max-sm:flex-col max-sm:gap-4"
+			>
+				{#each referrals as referral, index (referral._id)}
+					{@const status = PROFILE_STATUS[referral.status]}
+					{@const open = referral.status === 'draft' || referral.status === 'sent'}
+					<li class="relative flex flex-col items-start gap-2.5 pr-4 max-sm:flex-row max-sm:pr-0">
+						{#if index < referrals.length - 1}
+							<span
+								aria-hidden="true"
+								class="absolute top-[5px] right-0 left-[18px] h-0.5 rounded-[1px] bg-[#BFD4F2] max-sm:hidden"
+							></span>
+						{/if}
+						<span
+							aria-hidden="true"
+							class="relative z-[1] size-3 flex-none rounded-full {open
+								? 'bg-[#0369A1] shadow-[0_0_0_4px_#E0F2FE]'
+								: 'border-2 border-[#94A3B8] bg-white'}"
+						></span>
+						<span class="flex min-w-0 flex-col gap-1">
+							<span class="text-[13px] text-[#64748B] tabular-nums">
+								{formatCompactDateTime(referral.created_at)}
+							</span>
+							<span class="flex flex-wrap items-center gap-2">
+								<a
+									href={resolve(
+										referralDetailPath(referral._id) as `/back-office/referrals/${string}`
+									)}
+									class="text-[15px] font-semibold text-[#124481] hover:text-[#0B2647] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]"
+								>
+									{PROFILE_KIND_LABEL[referral.referral_type]}
+								</a>
+								{#if referral.urgency === 'urgent'}
+									<span class={CHIP} style={PROFILE_URGENT_CHIP_STYLE}>ด่วน</span>
+								{/if}
+							</span>
+							<span class="text-[13px] text-[#64748B]">
+								ไป {referral.to_org?.name ?? referral.to_shelter_code ?? '-'}
+							</span>
+							<span class="{CHIP} mt-0.5 self-start" style={status.style}>{status.label}</span>
+						</span>
+					</li>
+				{/each}
+			</ol>
+		{/if}
+
 		{#if canCreate}
 			<button
 				type="button"
 				aria-haspopup="dialog"
 				onclick={openDrawer}
-				class="{DRAWER_BTN_SECONDARY} max-sm:hidden"
+				class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
 			>
 				<Plus class="size-4" aria-hidden="true" />
 				สร้างการส่งต่อ
 			</button>
 		{/if}
-	</div>
+	</section>
 
-	{#if referralsQuery.isLoading}
-		<p class="py-6 text-center text-sm text-[#64748B]">กำลังโหลดข้อมูล...</p>
-	{:else if referralsQuery.isError}
-		<div
-			class="rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] px-4 py-3 text-sm text-[#7F1D1D]"
-			role="alert"
-		>
-			โหลดรายการส่งต่อไม่สำเร็จ — ตรวจสอบการเชื่อมต่อแล้วลองใหม่
-		</div>
-	{:else if referrals.length === 0}
-		<p
-			class="rounded-[10px] border border-dashed border-[#CBD5E1] py-8 text-center text-sm text-[#64748B]"
-		>
-			ยังไม่มีการส่งต่อของ {evacueeName}
-		</p>
-	{:else}
-		<ol
-			aria-label="ไทม์ไลน์การส่งต่อ เรียงจากล่าสุด"
-			class="m-0 grid list-none grid-cols-2 p-0 max-sm:flex max-sm:flex-col max-sm:gap-4"
-		>
-			{#each referrals as referral, index (referral._id)}
-				{@const status = PROFILE_STATUS[referral.status]}
-				{@const open = referral.status === 'draft' || referral.status === 'sent'}
-				<li class="relative flex flex-col items-start gap-2.5 pr-4 max-sm:flex-row max-sm:pr-0">
-					{#if index < referrals.length - 1}
-						<span
-							aria-hidden="true"
-							class="absolute top-[5px] right-0 left-[18px] h-0.5 rounded-[1px] bg-[#BFD4F2] max-sm:hidden"
-						></span>
-					{/if}
-					<span
-						aria-hidden="true"
-						class="relative z-[1] size-3 flex-none rounded-full {open
-							? 'bg-[#0369A1] shadow-[0_0_0_4px_#E0F2FE]'
-							: 'border-2 border-[#94A3B8] bg-white'}"
-					></span>
-					<span class="flex min-w-0 flex-col gap-1">
-						<span class="text-[13px] text-[#64748B] tabular-nums">
-							{formatCompactDateTime(referral.created_at)}
-						</span>
-						<span class="flex flex-wrap items-center gap-2">
-							<a
-								href={resolve(
-									referralDetailPath(referral._id) as `/back-office/referrals/${string}`
-								)}
-								class="text-[15px] font-semibold text-[#124481] hover:text-[#0B2647] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]"
-							>
-								{PROFILE_KIND_LABEL[referral.referral_type]}
-							</a>
-							{#if referral.urgency === 'urgent'}
-								<span class={CHIP} style={PROFILE_URGENT_CHIP_STYLE}>ด่วน</span>
-							{/if}
-						</span>
-						<span class="text-[13px] text-[#64748B]">
-							ไป {referral.to_org?.name ?? referral.to_shelter_code ?? '-'}
-						</span>
-						<span class="{CHIP} mt-0.5 self-start" style={status.style}>{status.label}</span>
-					</span>
-				</li>
-			{/each}
-		</ol>
-	{/if}
-
-	{#if canCreate}
-		<button
-			type="button"
-			aria-haspopup="dialog"
-			onclick={openDrawer}
-			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-[10px] border border-[#CBD5E1] bg-white text-[15px] font-semibold text-[#0F172A] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#0284C7] sm:hidden"
-		>
-			<Plus class="size-4" aria-hidden="true" />
-			สร้างการส่งต่อ
-		</button>
-	{/if}
-</section>
-
-{#if canCreate}
 	<EvacueeDrawerShell
 		bind:open={drawerOpen}
 		title="สร้างการส่งต่อ"
