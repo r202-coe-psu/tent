@@ -403,8 +403,9 @@
 				<div class="flex flex-col gap-1 md:flex-row md:items-center md:gap-2 md:pl-[1.125rem]">
 					<span class="shrink-0 text-xs font-medium text-slate-500">ข้อจำกัดเฉพาะโซน</span>
 					<Input
-						value={zone.specifics ?? ''}
-						oninput={(e) => ($formData.zones[index].specifics = e.currentTarget.value || null)}
+						bind:value={
+							() => zone.specifics ?? '', (v) => ($formData.zones[index].specifics = v || null)
+						}
 						{disabled}
 						placeholder="ข้อจำกัด/สิ่งอำนวยความสะดวกเฉพาะโซน เช่น ใกล้ห้องน้ำคนพิการ · มีพัดลม"
 						aria-label={withZoneName('ข้อจำกัดเฉพาะโซน', zone.name)}

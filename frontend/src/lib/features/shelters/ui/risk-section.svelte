@@ -117,8 +117,10 @@
 				<Form.Label>จุดรวมพลสำรอง (Secondary Muster Point)</Form.Label>
 				<Input
 					{...props}
-					value={$formData.risk.secondary_muster_point ?? ''}
-					oninput={(e) => ($formData.risk.secondary_muster_point = e.currentTarget.value || null)}
+					bind:value={
+						() => $formData.risk.secondary_muster_point ?? '',
+						(v) => ($formData.risk.secondary_muster_point = v || null)
+					}
 					{disabled}
 					placeholder="เช่น ลานหน้าอาคารเรียน 2 / สนามกีฬากลาง"
 				/>

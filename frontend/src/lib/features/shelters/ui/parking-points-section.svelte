@@ -293,8 +293,9 @@
 							<Form.Label>หมายเหตุ</Form.Label>
 							<Input
 								{...props}
-								value={p.note ?? ''}
-								oninput={(e) => (p.note = e.currentTarget.value || null)}
+								bind:value={
+									() => p.note ?? '', (v) => ($formData.parking_points[i].note = v || null)
+								}
 								placeholder="เช่น จอดได้เฉพาะรถยนต์"
 								class="bg-white"
 								{disabled}

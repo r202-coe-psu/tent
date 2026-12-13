@@ -304,8 +304,7 @@
 										<span class="shrink-0 text-sm text-muted-foreground">พิกัด/สถานที่จัดเก็บ:</span
 										>
 										<Input
-											value={entry.location ?? ''}
-											oninput={(e) => setLivestockLocation(e.currentTarget.value)}
+											bind:value={() => entry.location ?? '', setLivestockLocation}
 											{disabled}
 											class="flex-1"
 											placeholder="เช่น สนามหญ้าหลังอาคารเรียน"
@@ -325,8 +324,7 @@
 								<div class="flex items-center gap-2 pt-1">
 									<span class="shrink-0 text-sm text-muted-foreground">อื่นๆ (โปรดระบุ):</span>
 									<Input
-										value={entry.other ?? ''}
-										oninput={(e) => setCategoryOther(cat.value, e.currentTarget.value)}
+										bind:value={() => entry.other ?? '', (v) => setCategoryOther(cat.value, v)}
 										{disabled}
 										class="flex-1"
 									/>

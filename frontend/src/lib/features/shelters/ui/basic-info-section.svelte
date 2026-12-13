@@ -357,8 +357,7 @@
 					<Form.Label>ชื่อย่อ (แสดงบนแผนที่)</Form.Label>
 					<Input
 						{...props}
-						value={$formData.name_short ?? ''}
-						oninput={(e) => ($formData.name_short = e.currentTarget.value || null)}
+						bind:value={() => $formData.name_short ?? '', (v) => ($formData.name_short = v || null)}
 						{disabled}
 						placeholder="เช่น รร.บ้านค่าย"
 					/>
@@ -607,11 +606,13 @@
 					<Form.Label>ที่อยู่ตามเขตการปกครอง</Form.Label>
 					<Input
 						{...props}
-						value={$formData.location?.address ?? ''}
-						oninput={(e) => {
-							if (!$formData.location) $formData.location = {};
-							$formData.location.address = e.currentTarget.value;
-						}}
+						bind:value={
+							() => $formData.location?.address ?? '',
+							(value) => {
+								if (!$formData.location) $formData.location = {};
+								$formData.location.address = value;
+							}
+						}
 						{disabled}
 						placeholder="เช่น เทศบาลเมืองคอหงส์"
 					/>
@@ -674,11 +675,13 @@
 						<Input
 							{...props}
 							type="tel"
-							value={$formData.contact?.phone ?? ''}
-							oninput={(e) => {
-								if (!$formData.contact) $formData.contact = {};
-								$formData.contact.phone = e.currentTarget.value;
-							}}
+							bind:value={
+								() => $formData.contact?.phone ?? '',
+								(value) => {
+									if (!$formData.contact) $formData.contact = {};
+									$formData.contact.phone = value;
+								}
+							}
 							{disabled}
 							placeholder="เช่น 074-123456"
 						/>
@@ -694,8 +697,9 @@
 					<Form.Label>หน่วยงานที่ดูแล</Form.Label>
 					<Input
 						{...props}
-						value={$formData.operating_org ?? ''}
-						oninput={(e) => ($formData.operating_org = e.currentTarget.value || null)}
+						bind:value={
+							() => $formData.operating_org ?? '', (v) => ($formData.operating_org = v || null)
+						}
 						{disabled}
 						placeholder="เช่น เทศบาลนครหาดใหญ่"
 					/>
@@ -943,8 +947,10 @@
 						<Form.Label>โซนเทศบาล (Municipality Zone)</Form.Label>
 						<Input
 							{...props}
-							value={$formData.municipality_zone ?? ''}
-							oninput={(e) => ($formData.municipality_zone = e.currentTarget.value || null)}
+							bind:value={
+								() => $formData.municipality_zone ?? '',
+								(v) => ($formData.municipality_zone = v || null)
+							}
 							{disabled}
 							placeholder="ระบุเขตเทศบาล..."
 						/>
@@ -959,8 +965,7 @@
 						<Form.Label>ชุมชน (Community)</Form.Label>
 						<Input
 							{...props}
-							value={$formData.community ?? ''}
-							oninput={(e) => ($formData.community = e.currentTarget.value || null)}
+							bind:value={() => $formData.community ?? '', (v) => ($formData.community = v || null)}
 							{disabled}
 							placeholder="ระบุชุมชน..."
 						/>
@@ -978,8 +983,9 @@
 							<Form.Label>{field.label}</Form.Label>
 							<Input
 								{...props}
-								value={$formData[field.key] ?? ''}
-								oninput={(e) => ($formData[field.key] = e.currentTarget.value || null)}
+								bind:value={
+									() => $formData[field.key] ?? '', (v) => ($formData[field.key] = v || null)
+								}
 								{disabled}
 								placeholder={field.placeholder}
 							/>
@@ -1068,8 +1074,9 @@
 					<Form.Label>รหัสไปรษณีย์</Form.Label>
 					<Input
 						{...props}
-						value={$formData.postal_code ?? ''}
-						oninput={(e) => ($formData.postal_code = e.currentTarget.value || null)}
+						bind:value={
+							() => $formData.postal_code ?? '', (v) => ($formData.postal_code = v || null)
+						}
 						disabled={disabled || !$formData.subdistrict}
 						placeholder={!$formData.subdistrict ? 'เลือกตำบลก่อน' : 'เช่น 90110'}
 					/>
@@ -1108,14 +1115,16 @@
 						</div>
 						<Input
 							type="tel"
-							value={$formData.key_personnel?.[row.key]?.phone ?? ''}
-							oninput={(e) => {
-								ensureKeyPersonnel();
-								$formData.key_personnel![row.key] = {
-									...$formData.key_personnel![row.key],
-									phone: e.currentTarget.value || null
-								};
-							}}
+							bind:value={
+								() => $formData.key_personnel?.[row.key]?.phone ?? '',
+								(value) => {
+									ensureKeyPersonnel();
+									$formData.key_personnel![row.key] = {
+										...$formData.key_personnel![row.key],
+										phone: value || null
+									};
+								}
+							}
 							{disabled}
 							placeholder="เบอร์โทร"
 						/>

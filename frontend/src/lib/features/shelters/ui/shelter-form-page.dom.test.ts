@@ -419,4 +419,31 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		expect(input).toMatchObject({ is_external: true, community: 'ชุมชนภายนอก' });
 		expect((input as { capacity?: number }).capacity).toBeUndefined();
 	});
+
+	it('keeps typed spaces in trimmed text fields while editing a valid shelter', async () => {
+		async function typeKeystrokes(input: HTMLInputElement, text: string) {
+			for (const ch of text) {
+				input.value += ch;
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+				await settle();
+				await new Promise((resolve) => setTimeout(resolve, 20));
+				await settle();
+			}
+		}
+
+		const cases: [string, string][] = [
+			['input[name="name_short"]', 'รร. ก'],
+			['input[name="operating_org"]', 'อบจ. ก'],
+			['input[name="location.address"]', 'เขต 1'],
+			['input[name="community"]', 'หมู่ 2'],
+			['[data-zone-code="Z1"] input[aria-label^="ข้อจำกัดเฉพาะโซน"]', 'ใกล้ น้ำ']
+		];
+
+		for (const [selector, text] of cases) {
+			const input = document.body.querySelector<HTMLInputElement>(selector)!;
+			expect(input, selector).not.toBeNull();
+			await typeKeystrokes(input, text);
+			expect(input.value, selector).toBe(text);
+		}
+	});
 });

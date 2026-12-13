@@ -230,8 +230,10 @@
 							<Form.Label>หมายเหตุ</Form.Label>
 							<Input
 								{...props}
-								value={p.note ?? ''}
-								oninput={(e) => (p.note = e.currentTarget.value || null)}
+								bind:value={
+									() => p.note ?? '',
+									(v) => ($formData.food_distribution_points[i].note = v || null)
+								}
 								placeholder="เช่น แจกช่วงเช้า–เที่ยง"
 								class="bg-white"
 								{disabled}

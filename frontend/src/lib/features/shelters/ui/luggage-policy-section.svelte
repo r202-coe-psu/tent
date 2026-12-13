@@ -145,11 +145,13 @@
 			<div class="flex items-center gap-2 pt-1">
 				<span class="shrink-0 text-sm font-medium text-slate-600">อื่นๆ (โปรดระบุ):</span>
 				<Input
-					value={$formData.luggage_policy?.rules_other ?? ''}
-					oninput={(e) => {
-						ensurePolicy();
-						$formData.luggage_policy!.rules_other = e.currentTarget.value || null;
-					}}
+					bind:value={
+						() => $formData.luggage_policy?.rules_other ?? '',
+						(value) => {
+							ensurePolicy();
+							$formData.luggage_policy!.rules_other = value || null;
+						}
+					}
 					{disabled}
 					class="flex-1 bg-white"
 				/>
