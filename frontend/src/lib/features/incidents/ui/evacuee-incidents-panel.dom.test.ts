@@ -9,7 +9,14 @@ import type { ShelterIncident } from '../domain/incident';
 const mocks = vi.hoisted(() => ({
 	roles: [] as string[],
 	incidents: [] as unknown[],
-	create: vi.fn()
+	list: vi.fn(),
+	create: vi.fn(),
+	subscribe: vi.fn(),
+	stop: vi.fn()
+}));
+
+vi.mock('$lib/db/subscribe-data-changes', () => ({
+	subscribeDataChanges: (...args: unknown[]) => mocks.subscribe(...args)
 }));
 
 // SvelteKit's client router is not booted under vitest; superforms ends an invalid SPA submit with it.
@@ -25,7 +32,7 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 	}
 }));
 vi.mock('../data/incident.remote', () => ({
-	incidentRepository: () => ({ list: async () => mocks.incidents, create: mocks.create })
+	incidentRepository: () => ({ list: mocks.list, create: mocks.create })
 }));
 vi.mock('$lib/features/people', () => ({
 	useEvacuee: (id: () => string) => ({
@@ -98,7 +105,10 @@ const findButton = (label: string) =>
 beforeEach(() => {
 	mocks.roles = STAFF;
 	mocks.incidents = [];
+	mocks.list.mockReset().mockImplementation(async () => mocks.incidents);
 	mocks.create.mockReset();
+	mocks.stop.mockReset();
+	mocks.subscribe.mockReset().mockReturnValue({ stop: mocks.stop });
 });
 afterEach(async () => {
 	if (instance) await unmount(instance);
@@ -164,7 +174,6 @@ describe('EvacueeIncidentsPanel', () => {
 
 	it('opens a drawer whose create form already has this evacuee as the complainant', async () => {
 		await render();
-		expect(document.body.textContent).not.toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้ · แก้ได้');
 
 		findButton('แจ้งเหตุใหม่')!.click();
 		for (let i = 0; i < 3; i++) {
@@ -173,7 +182,8 @@ describe('EvacueeIncidentsPanel', () => {
 		}
 
 		const drawer = document.body.querySelector('[role="dialog"]')!;
-		expect(drawer.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้ · แก้ได้');
+		// the complainant fields are locked, so the subtitle must not promise editing
+		expect(drawer.textContent).not.toContain('แก้ได้');
 		expect(drawer.textContent).toContain('มาลี ศรีสุข');
 		expect(drawer.textContent).toContain('ผู้แจ้งเป็นผู้พักพิงคนนี้');
 		// fixed: shown as read-only values, not editable pickers
@@ -192,7 +202,8 @@ describe('EvacueeIncidentsPanel', () => {
 		expect(groupTitles).toEqual(['เหตุการณ์', 'ผู้แจ้ง / ผู้เสียหาย', 'คู่กรณี']);
 		const buttons = [...drawer.querySelectorAll('button')].map((b) => b.textContent?.trim());
 		expect(buttons).toContain('บันทึกเหตุการณ์');
-		expect(buttons).toContain('บันทึก');
+		// The mobile top-bar save renders only on a phone, so Enter on desktop submits the footer one.
+		expect(buttons).not.toContain('บันทึก');
 	});
 
 	it('creates the incident for this evacuee from the drawer footer button', async () => {
@@ -220,5 +231,74 @@ describe('EvacueeIncidentsPanel', () => {
 			complainant: { type: 'evacuee', evacuee_id: 'evacuee:01A' }
 		});
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+	});
+
+	it('disables the save button and shows a saving label while the create is in flight', async () => {
+		let finish: (v: unknown) => void = () => {};
+		mocks.create.mockReturnValue(new Promise((r) => (finish = r)));
+		await render();
+		findButton('แจ้งเหตุใหม่')!.click();
+		await settle();
+		const drawer = document.body.querySelector('[role="dialog"]')!;
+		const fill = (el: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+			el.value = value;
+			el.dispatchEvent(new Event('input', { bubbles: true }));
+		};
+		fill(drawer.querySelector('input[name="title"]')!, 'ทะเลาะกัน');
+		fill(drawer.querySelector('input[name="location_detail"]')!, 'โรงอาหาร');
+		fill(drawer.querySelector('textarea[name="description"]')!, 'มีเสียงดัง');
+		await settle(2);
+
+		findButton('บันทึกเหตุการณ์')!.click();
+		await settle(6);
+
+		const pending = findButton('กำลังบันทึก…') as HTMLButtonElement | null;
+		expect(pending).not.toBeNull();
+		expect(pending!.disabled).toBe(true);
+		pending!.click();
+		await settle(4);
+		expect(mocks.create).toHaveBeenCalledTimes(1);
+
+		finish({ incident_no: 'INC-20261212-002' });
+		await settle(8);
+		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+	});
+
+	it('subscribes to the live incident feed while mounted and stops on unmount', async () => {
+		await render();
+		expect(mocks.subscribe).toHaveBeenCalledTimes(1);
+
+		await unmount(instance!);
+		instance = null;
+
+		expect(mocks.stop).toHaveBeenCalledTimes(1);
+	});
+
+	it('renders nothing and reads no incidents for staff without incident access', async () => {
+		mocks.roles = KITCHEN;
+
+		await render();
+
+		expect(document.body.querySelector('section')).toBeNull();
+		expect(mocks.list).not.toHaveBeenCalled();
+		expect(mocks.subscribe).not.toHaveBeenCalled();
+	});
+
+	it('fails closed for a non-admin with no shelter in scope', async () => {
+		mocks.roles = [];
+
+		await render();
+
+		expect(document.body.querySelector('section')).toBeNull();
+		expect(mocks.list).not.toHaveBeenCalled();
+	});
+
+	it('lets a system admin through without a shelter scope', async () => {
+		mocks.roles = ['system_admin'];
+
+		await render();
+
+		expect(document.body.querySelector('section')).not.toBeNull();
+		expect(mocks.list).toHaveBeenCalled();
 	});
 });

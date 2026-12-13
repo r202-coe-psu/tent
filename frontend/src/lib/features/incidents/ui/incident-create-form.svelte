@@ -51,7 +51,8 @@
 		initialComplainantEvacueeId,
 		initialComplainantEvacueeName,
 		variant = 'page',
-		formId
+		formId,
+		onsubmittingchange
 	}: {
 		oncreated?: (incident: ShelterIncident) => void;
 		/** Embedded use (drawer): cancel calls this instead of navigating to the incident list. */
@@ -66,6 +67,8 @@
 		 */
 		variant?: 'page' | 'drawer';
 		formId?: string;
+		/** Reports while the create runs — lets an outside submit button (drawer shell) disable itself. */
+		onsubmittingchange?: (submitting: boolean) => void;
 	} = $props();
 
 	const createMutation = useCreateIncident();
@@ -129,6 +132,25 @@
 
 	// The evacuee-profile drawer reports on behalf of that one evacuee: type + evacuee are fixed.
 	const complainantLocked = $derived(variant === 'drawer' && !!initialComplainantEvacueeId);
+
+	// The locked complainant follows the evacuee prop if the parent switches it while mounted.
+	// `formData.update` (not `$formData.x =`) so the effect depends on the prop only, not the store.
+	$effect(() => {
+		const evacueeId = initialComplainantEvacueeId;
+		if (!complainantLocked || !evacueeId) return;
+		formData.update(
+			($data) => {
+				$data.complainant.evacuee_id = evacueeId;
+				return $data;
+			},
+			{ taint: false }
+		);
+	});
+
+	$effect(() => {
+		onsubmittingchange?.($submitting);
+		return () => onsubmittingchange?.(false);
+	});
 	const complainantType = $derived($formData.complainant.type);
 	const respondentStatus = $derived($formData.respondent.status);
 </script>
@@ -202,6 +224,8 @@
 							<div class="grid grid-cols-[3fr_2fr] gap-2">
 								<DatePicker
 									id={props.id}
+									invalid={!!$errors.occurred_at}
+									describedby={props['aria-describedby']}
 									bind:value={
 										() => $formData.occurred_at.slice(0, 10),
 										(date) =>
@@ -211,6 +235,8 @@
 								/>
 								<TimePicker
 									minuteStep={1}
+									invalid={!!$errors.occurred_at}
+									describedBy={props['aria-describedby']}
 									bind:value={
 										() => $formData.occurred_at.slice(11, 16),
 										(time) =>
@@ -503,6 +529,8 @@
 								<div class="grid grid-cols-[3fr_2fr] gap-2">
 									<DatePicker
 										id={props.id}
+										invalid={!!$errors.occurred_at}
+										describedby={props['aria-describedby']}
 										bind:value={
 											() => $formData.occurred_at.slice(0, 10),
 											(date) =>
@@ -512,6 +540,8 @@
 									/>
 									<TimePicker
 										minuteStep={1}
+										invalid={!!$errors.occurred_at}
+										describedBy={props['aria-describedby']}
 										bind:value={
 											() => $formData.occurred_at.slice(11, 16),
 											(time) =>
