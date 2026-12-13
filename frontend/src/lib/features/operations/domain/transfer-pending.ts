@@ -41,3 +41,20 @@ export function countPendingTransfers(
 ): number {
 	return transfers.filter((t) => isTransferPending(t, ownShelter)).length;
 }
+
+/**
+ * History pages joined into one list, each `_id` once: a transfer created between two page
+ * loads shifts the `skip` window, so the next page repeats the last row of the one before.
+ */
+export function mergeTransferPages<T extends { _id: string }>(
+	pages: readonly (readonly T[])[]
+): T[] {
+	return [...new Map(pages.flat().map((t) => [t._id, t] as const)).values()];
+}
+
+/** Newest first, across statuses fetched one list each. */
+export function newestTransfersFirst<T extends { created_at: string }>(
+	transfers: readonly T[]
+): T[] {
+	return [...transfers].sort((a, b) => b.created_at.localeCompare(a.created_at));
+}

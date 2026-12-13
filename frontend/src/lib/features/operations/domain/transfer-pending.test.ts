@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
 	countPendingTransfers,
 	isTransferPending,
+	mergeTransferPages,
+	newestTransfersFirst,
 	nextTransferSkip,
 	TRANSFER_PAGE_SIZE
 } from './transfer-pending';
@@ -66,5 +68,36 @@ describe('nextTransferSkip (#949)', () => {
 	it('defaults to the 50-row page', () => {
 		const full = Array.from({ length: TRANSFER_PAGE_SIZE }, (_, i) => i);
 		expect(nextTransferSkip(full, [full])).toBe(50);
+	});
+});
+
+describe('mergeTransferPages (#949)', () => {
+	it('drops a row a later page repeats after a new transfer shifted the skip window', () => {
+		const a = { _id: 'stock_transfer:a' };
+		const b = { _id: 'stock_transfer:b' };
+		const c = { _id: 'stock_transfer:c' };
+
+		expect(
+			mergeTransferPages([
+				[a, b],
+				[b, c]
+			]).map((t) => t._id)
+		).toEqual(['stock_transfer:a', 'stock_transfer:b', 'stock_transfer:c']);
+	});
+});
+
+describe('newestTransfersFirst (#949)', () => {
+	it('orders transfers of every status by created_at, newest first', () => {
+		const rows = [
+			{ _id: 'requested-old', created_at: '2026-12-01T00:00:00.000Z' },
+			{ _id: 'disputed-new', created_at: '2026-12-03T00:00:00.000Z' },
+			{ _id: 'shipped-mid', created_at: '2026-12-02T00:00:00.000Z' }
+		];
+
+		expect(newestTransfersFirst(rows).map((t) => t._id)).toEqual([
+			'disputed-new',
+			'shipped-mid',
+			'requested-old'
+		]);
 	});
 });

@@ -7,7 +7,8 @@ function transfer(i: number, status: StockTransfer['status'], from = 'A', to = '
 		_id: `stock_transfer:${i}`,
 		from_shelter: from,
 		to_shelter: to,
-		status
+		status,
+		created_at: new Date(Date.UTC(2026, 11, 1) + i * 60_000).toISOString()
 	} as StockTransfer;
 }
 
@@ -39,5 +40,21 @@ describe('listPendingTransfers (#949)', () => {
 		const pending = await listPendingTransfers(listTransfers, 'A');
 
 		expect(pending.map((t) => t._id)).toEqual(['stock_transfer:2']);
+	});
+
+	it('orders pending transfers newest first across statuses, not grouped by status', async () => {
+		const listTransfers = vi.fn(async (f: TransferFilter) => {
+			if (f.status === 'requested') return [transfer(1, 'requested')];
+			if (f.status === 'disputed') return [transfer(3, 'disputed')];
+			return [transfer(2, 'shipped', 'B', 'A')];
+		});
+
+		const pending = await listPendingTransfers(listTransfers, 'A');
+
+		expect(pending.map((t) => t._id)).toEqual([
+			'stock_transfer:3',
+			'stock_transfer:2',
+			'stock_transfer:1'
+		]);
 	});
 });

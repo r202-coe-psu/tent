@@ -37,6 +37,7 @@ import type { CycleCountSubmission } from '../domain/cycle-count';
 import {
 	countPendingTransfers,
 	isTransferPending,
+	newestTransfersFirst,
 	nextTransferSkip,
 	PENDING_TRANSFER_STATUSES,
 	TRANSFER_PAGE_SIZE
@@ -518,7 +519,7 @@ export async function listPendingTransfers(
 			listTransfers({ status, limit: PENDING_TRANSFER_LIMIT })
 		)
 	);
-	return lists.flat().filter((t) => isTransferPending(t, ownShelter));
+	return newestTransfersFirst(lists.flat().filter((t) => isTransferPending(t, ownShelter)));
 }
 
 const fetchPendingTransfers = () => {

@@ -16,7 +16,7 @@
 		useResumeTransfer,
 		useTransferDestinations
 	} from '../application/queries';
-	import { isTransferPending } from '../domain/transfer-pending';
+	import { isTransferPending, mergeTransferPages } from '../domain/transfer-pending';
 	import { transferItemLabel, transferItemNames } from '../domain/transfer-item-label';
 	import { formatUnit, useItemMasters, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { useSupplyItems } from '$lib/features/supply';
@@ -134,7 +134,7 @@
 			resumeMutation.isPending
 	);
 
-	const transfers = $derived(transfersQuery.data?.pages.flat() ?? []);
+	const transfers = $derived(mergeTransferPages(transfersQuery.data?.pages ?? []));
 	const pendingTransfers = $derived(pendingQuery.data ?? []);
 	/** A refused or failed list is not an empty one — say which (#571). */
 	const listForbidden = $derived(

@@ -202,4 +202,13 @@ describe('transfer history paging (#949)', () => {
 
 		expect(loadMore()).toBeUndefined();
 	});
+
+	it('shows a row once when a new transfer pushed it onto the next page too', async () => {
+		// Neither end is this shelter, so the mocked pending cards (same fixture) stay empty.
+		const first = { ...row, from_shelter: 'SH002', to_shelter: 'SH003' };
+		const second = { ...first, _id: 'stock_transfer:02' };
+		await render({ data: [first, second, second] });
+
+		expect(document.body.querySelectorAll('tbody tr')).toHaveLength(2);
+	});
 });
