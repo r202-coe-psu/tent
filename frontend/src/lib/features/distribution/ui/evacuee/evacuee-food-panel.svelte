@@ -287,7 +287,7 @@
 				>
 					<div
 						role="row"
-						class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:hidden"
+						class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_minmax(120px,240px)] border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:hidden"
 					>
 						<div aria-hidden="true"></div>
 						<div role="columnheader" class="px-3.5 py-2.5 text-sm font-semibold text-[#475569]">
@@ -314,14 +314,17 @@
 						>
 							สถานะ
 						</div>
-						<div role="columnheader" class="px-3.5 py-2.5 text-sm font-semibold text-[#475569]">
+						<div
+							role="columnheader"
+							class="px-3.5 py-2.5 text-right text-sm font-semibold text-[#475569]"
+						>
 							ผู้รับ
 						</div>
 					</div>
 					{#each visibleRows as row, i (row.id)}
 						<div
 							role="row"
-							class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_240px] items-center max-[640px]:flex max-[640px]:flex-wrap max-[640px]:gap-x-2.5 max-[640px]:gap-y-1.5 max-[640px]:border-b max-[640px]:border-[#E2E8F0] max-[640px]:py-3"
+							class="grid grid-cols-[34px_170px_120px_minmax(220px,1fr)_80px_120px_minmax(120px,240px)] items-center max-[640px]:flex max-[640px]:flex-wrap max-[640px]:gap-x-2.5 max-[640px]:gap-y-1.5 max-[640px]:border-b max-[640px]:border-[#E2E8F0] max-[640px]:py-3"
 						>
 							<div class="relative min-h-12 self-stretch max-[640px]:hidden" aria-hidden="true">
 								{#if visibleRows.length > 1}
@@ -380,7 +383,10 @@
 									</span>
 								{/if}
 							</div>
-							<div role="cell" class="px-3.5 py-3 max-[640px]:p-0 max-[640px]:text-sm">
+							<div
+								role="cell"
+								class="px-3.5 py-3 text-right max-[640px]:p-0 max-[640px]:text-left max-[640px]:text-sm"
+							>
 								{@render receiver(row.collectedById)}
 							</div>
 						</div>
