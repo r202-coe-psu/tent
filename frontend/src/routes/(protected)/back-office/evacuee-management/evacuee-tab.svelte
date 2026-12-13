@@ -14,7 +14,8 @@
 	import Users from '@lucide/svelte/icons/users';
 	import Search from '@lucide/svelte/icons/search';
 	import LogIn from '@lucide/svelte/icons/log-in';
-	import Pencil from '@lucide/svelte/icons/pencil';
+	import Eye from '@lucide/svelte/icons/eye';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import UserX from '@lucide/svelte/icons/user-x';
 	import {
 		useEvacueesPaginated,
@@ -568,8 +569,8 @@
 									onclick={() =>
 										goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
 								>
-									<Pencil class="h-3.5 w-3.5" />
-									แก้ไข
+									<Eye class="h-3.5 w-3.5" />
+									ดู
 								</Button>
 							</div>
 						</div>
@@ -638,16 +639,29 @@
 								<StayStatusBadge status={e.current_stay.status} size="sm" />
 							</Table.Cell>
 							<Table.Cell class="text-center">
-								<div class="flex justify-start gap-1.5">
-									<Button
-										variant="outline"
-										size="sm"
-										onclick={() =>
-											goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
-									>
-										<Pencil class="h-3.5 w-3.5" />
-										แก้ไข
-									</Button>
+								<div class="flex items-center justify-start gap-1.5">
+									<Tooltip.Provider>
+										<Tooltip.Root>
+											<Tooltip.Trigger>
+												{#snippet child({ props })}
+													<Button
+														{...props}
+														size="icon"
+														variant="outline"
+														aria-label="ดู"
+														class="size-8 shrink-0 rounded-full border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800"
+														onclick={() =>
+															goto(
+																resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`)
+															)}
+													>
+														<Eye class="size-4" aria-hidden="true" />
+													</Button>
+												{/snippet}
+											</Tooltip.Trigger>
+											<Tooltip.Content>ดูข้อมูลผู้พักพิง</Tooltip.Content>
+										</Tooltip.Root>
+									</Tooltip.Provider>
 									{#if canCheckInEvacuee(e)}
 										<Button
 											variant="outline"

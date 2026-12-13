@@ -107,7 +107,7 @@ test.describe(
 				await expect(evacueeRow).toBeVisible({ timeout: 3_000 });
 			}).toPass({ intervals: [2_000], timeout: 60_000 });
 
-			await evacueeRow.getByRole('button', { name: 'แก้ไข' }).click();
+			await evacueeRow.getByRole('button', { name: 'ดู' }).click();
 			await expect(page).toHaveURL(/\/back-office\/evacuee-management\/edit\/evacuee\//);
 			await expect(
 				page.getByRole('heading', { name: 'ทะเบียนผู้พักพิง (Evacuee Registry)' })
