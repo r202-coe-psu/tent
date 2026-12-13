@@ -23,9 +23,13 @@
 		isCount,
 		isPositiveQty,
 		selectableCookingIngredients,
+		assessIngredientLine,
+		recommendRecipes,
+		RecipeRecommendationSelect,
 		TARGET_GROUP_LABELS,
 		MEAL_PERIOD_LABELS,
 		kitchenErrorReason,
+		type IngredientLineAssessment,
 		type TargetGroupTag
 	} from '$lib/features/kitchen';
 	import {
@@ -66,7 +70,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { toast } from 'svelte-sonner';
-	import { addQty, persistQty, qtyGt } from '$lib/utils/qty';
+	import { addQty, persistQty } from '$lib/utils/qty';
 	import { formatThaiDateTime, formatThaiShortDate } from '$lib/utils/date';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import BackLink from '$lib/components/back-link.svelte';
@@ -108,6 +112,7 @@
 	const stock = useStockBalance();
 
 	const getItemName = (id: string) => getItemDisplayName(id, itemMasters.data, supplyItems.data);
+	const masterById = $derived(new Map((itemMasters.data ?? []).map((m) => [m._id, m])));
 
 	const createMealPlanMutation = useCreateMealPlan();
 	const createRecipeMutation = useCreateRecipe();
@@ -240,6 +245,16 @@
 	const TARGET_ERROR = 'จำนวนจานต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป';
 	const QTY_ERROR = 'จำนวนต้องมากกว่า 0';
 	const scalingTarget = $derived(targetValid ? allocatedTarget : 0);
+	const recommendations = $derived(
+		recommendRecipes({
+			recipes: recipes.data ?? [],
+			itemMasters: itemMasters.data ?? [],
+			stock: stock.data ?? new Map<string, string>(),
+			portions: scalingTarget,
+			isWholeUnit: (uom) => requiresWholeQty(dimensions.resolve(uom)),
+			keepRecipeId: selectedRecipeId
+		})
+	);
 	// #802: save this batch's ingredient list as a catalog recipe named after the menu label, at
 	// this batch's portions. New batch only: a hand-built list, or a BOM recipe whose ingredients
 	// were edited (an unedited BOM recipe would only duplicate itself).
@@ -307,7 +322,7 @@
 			cookingStarted = !!activePlan.cooking_started_at;
 			if (activeTicket?.items && activeTicket.items.length > 0) {
 				ingredientsList = activeTicket.items.map((it) => {
-					const master = (itemMasters.data ?? []).find((m) => m._id === it.item_id);
+					const master = masterById.get(it.item_id);
 					return {
 						item_id: it.item_id,
 						name: master?.name || it.item_id,
@@ -368,16 +383,15 @@
 		}
 	}
 
-	function handleRecipeChange(e: Event) {
-		const target = e.target as HTMLSelectElement;
-		selectedRecipeId = target.value;
-		const chosen = (recipes.data ?? []).find((r) => r._id === target.value);
+	function applyRecipe(recipeId: string) {
+		selectedRecipeId = recipeId;
+		const chosen = (recipes.data ?? []).find((r) => r._id === recipeId);
 		if (chosen?.label) {
 			menuLabel = chosen.label;
 		}
 		resetSaveAsRecipe();
 		isIngredientsManuallyEdited = false;
-		ingredientsList = calculateRecipeIngredients(target.value, scalingTarget);
+		ingredientsList = calculateRecipeIngredients(recipeId, scalingTarget);
 	}
 
 	interface IngredientRow {
@@ -403,7 +417,7 @@
 		}
 
 		return (recipe.ingredients ?? []).map((ing) => {
-			const itemMaster = (itemMasters.data ?? []).find((m) => m._id === ing.item_master_id);
+			const itemMaster = masterById.get(ing.item_master_id);
 			const unit = ing.uom || itemMaster?.base_unit || 'kg';
 			return {
 				item_id: ing.item_master_id,
@@ -447,6 +461,24 @@
 		isPositiveQty(ing.needed) ? (ingredientQtyError(ing) ?? null) : QTY_ERROR;
 	const newQtyMessage = $derived(newQtyValid ? (newQtyError ?? null) : QTY_ERROR);
 
+	const LINE_STATUS: Record<
+		IngredientLineAssessment['kind'],
+		{ label: string; class: string; hint?: string }
+	> = {
+		ok: { label: 'พร้อม', class: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
+		short: { label: 'ของในคลังไม่พอ', class: 'border-red-200 bg-red-50 text-red-900' },
+		unknown_item: {
+			label: 'ไม่พบวัตถุดิบ',
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'วัตถุดิบนี้ไม่มีในระบบหรือถูกปิดใช้งานแล้ว ตรวจสอบสต็อกไม่ได้'
+		},
+		unknown_uom: {
+			label: 'หน่วยไม่ตรงกับคลัง',
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'หน่วยนี้ไม่ตรงกับหน่วยของวัตถุดิบในคลัง ตรวจสอบสต็อกไม่ได้'
+		}
+	};
+
 	function removeIngredient(index: number) {
 		isIngredientsManuallyEdited = true;
 		ingredientsList = ingredientsList.filter((_, i) => i !== index);
@@ -462,7 +494,7 @@
 
 	function handleNewItemSelect(id: string) {
 		newItemId = id;
-		const master = (itemMasters.data ?? []).find((m) => m._id === id);
+		const master = masterById.get(id);
 		if (master) {
 			newUnit = master.base_unit || 'kg';
 		}
@@ -477,7 +509,7 @@
 			toast.error(newQtyError);
 			return;
 		}
-		const master = (itemMasters.data ?? []).find((m) => m._id === newItemId);
+		const master = masterById.get(newItemId);
 		const existingIndex = ingredientsList.findIndex((it) => it.item_id === newItemId);
 		if (existingIndex >= 0) {
 			ingredientsList[existingIndex].needed = addQty(
@@ -1013,16 +1045,12 @@
 						</Tabs.Root>
 
 						{#if recipeMode === 'bom'}
-							<select
-								bind:value={selectedRecipeId}
-								onchange={handleRecipeChange}
-								class="mt-2 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-							>
-								<option value="">-- เลือกสูตรอาหาร (BOM) --</option>
-								{#each recipes.data ?? [] as rec (rec._id)}
-									<option value={rec._id}>{rec.label} (สูตรฐาน {rec.standard_portions} จาน)</option>
-								{/each}
-							</select>
+							<RecipeRecommendationSelect
+								{recommendations}
+								value={selectedRecipeId}
+								onSelect={applyRecipe}
+								class="mt-2"
+							/>
 						{:else}
 							<p class="mt-2 text-2xs text-muted-foreground">
 								กำหนดวัตถุดิบเองในตารางด้านขวา ไม่อ้างอิงสูตรจากฐานข้อมูล
@@ -1188,8 +1216,14 @@
 									</Table.Row>
 								{/if}
 								{#each ingredientsList as ing, idx (ing.item_id + '_' + idx)}
-									{@const onHand = stock.data?.get(ing.item_id) ?? '0'}
-									{@const isShort = isPositiveQty(ing.needed) && qtyGt(ing.needed, onHand)}
+									{@const line = assessIngredientLine({
+										itemId: ing.item_id,
+										needed: ing.needed,
+										uom: ing.unit,
+										item: masterById.get(ing.item_id),
+										onHandBase: stock.data?.get(ing.item_id)
+									})}
+									{@const status = LINE_STATUS[line.kind]}
 									<Table.Row>
 										<Table.Cell class="font-medium">
 											{ing.name}
@@ -1223,23 +1257,20 @@
 											/>
 										</Table.Cell>
 										<Table.Cell class="text-right text-slate-700 tabular-nums">
-											{onHand}
-											{unitLabel(ing.unit)}
+											{#if line.kind === 'ok' || line.kind === 'short'}
+												{line.onHand}
+												{unitLabel(ing.unit)}
+											{:else}
+												–<span class="sr-only">ไม่ทราบยอดในคลัง</span>
+											{/if}
 										</Table.Cell>
 										<Table.Cell class="text-center">
-											{#if isShort}
-												<span
-													class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-red-900"
-												>
-													ของในคลังไม่พอ
-												</span>
-											{:else}
-												<span
-													class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-900"
-												>
-													พร้อม
-												</span>
-											{/if}
+											<span
+												class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap {status.class}"
+												title={status.hint}
+											>
+												{status.label}
+											</span>
 										</Table.Cell>
 										<Table.Cell class="w-8 p-1 text-center">
 											<Button
