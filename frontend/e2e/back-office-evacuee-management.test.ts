@@ -109,10 +109,12 @@ test.describe(
 
 			await evacueeRow.getByRole('button', { name: 'ดู' }).click();
 			await expect(page).toHaveURL(/\/back-office\/evacuee-management\/edit\/evacuee\//);
+			// The profile header's h1 is the evacuee's name (#1646 dropped the registry page title).
+			// The back-office shell has its own h1, so pick the profile's by the evacuee's name.
 			await expect(
-				page.getByRole('heading', { name: 'ทะเบียนผู้พักพิง (Evacuee Registry)' })
-			).toBeVisible();
-			// Profile view renders name in mobile + desktop rails — assert a visible copy.
+				page.getByRole('heading', { level: 1, name: `${HEAD_FIRST} ${LAST_NAME}` })
+			).toBeVisible({ timeout: 30_000 });
+			await expect(page.getByRole('tab', { name: 'ข้อมูลทั่วไป' })).toBeVisible();
 			await expect(page.getByText(HEAD_FIRST).filter({ visible: true }).first()).toBeVisible();
 			await expect(page.getByText(LAST_NAME).filter({ visible: true }).first()).toBeVisible();
 		});
