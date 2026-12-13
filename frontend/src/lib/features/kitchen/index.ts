@@ -45,6 +45,22 @@ export type {
 	SessionGroupProgress
 } from './domain/meal-calc';
 
+// Domain — menu recommendation from stock
+export {
+	assessIngredientLine,
+	recommendRecipes,
+	RECIPE_VERDICTS
+} from './domain/menu-recommendation';
+export type {
+	AssessIngredientLineInput,
+	IngredientLineAssessment,
+	LimitingIngredient,
+	RecipeRecommendation,
+	RecipeRecommendations,
+	RecipeVerdict,
+	RecommendRecipesInput
+} from './domain/menu-recommendation';
+
 // Application — receive-stock form draft (survives the "create new item" detour)
 export { saveYieldDraft, loadYieldDraft, clearYieldDraft } from './application/yield-draft';
 
