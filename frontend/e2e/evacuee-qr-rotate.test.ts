@@ -184,7 +184,7 @@ async function printViaModal(page: Page): Promise<string> {
 async function openQrModal(page: Page): Promise<void> {
 	await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(evacueeId)}`);
 	await page
-		.getByRole('button', { name: 'พิมพ์ QR' })
+		.getByRole('button', { name: 'QR ผู้พักพิง' })
 		.filter({ visible: true })
 		.first()
 		.click({ timeout: 30_000 });
