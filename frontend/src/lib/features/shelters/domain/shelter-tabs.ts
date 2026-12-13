@@ -99,11 +99,17 @@ export const EXTERNAL_GENERAL_ADDRESS_FIELDS = [
 	'postal_code'
 ] as const;
 
+export function shelterTabFields(isExternal: boolean): Record<ShelterTabId, readonly string[]> {
+	if (!isExternal) return SHELTER_TAB_FIELDS;
+	return {
+		...SHELTER_TAB_FIELDS,
+		general: [...SHELTER_TAB_FIELDS.general, ...EXTERNAL_GENERAL_ADDRESS_FIELDS],
+		site: []
+	};
+}
+
 function ownTopLevelKeys(tab: ShelterTabId, data?: FormLike): string[] {
-	const own = SHELTER_TAB_FIELDS[tab].filter((f) => !f.includes('.'));
-	return tab === 'general' && data?.is_external === true
-		? [...own, ...EXTERNAL_GENERAL_ADDRESS_FIELDS]
-		: own;
+	return shelterTabFields(data?.is_external === true)[tab].filter((f) => !f.includes('.'));
 }
 
 function withoutSubStorage(commonAreas: unknown): Record<string, unknown> {

@@ -49,13 +49,13 @@
 	} from '../domain/shelter-form';
 	import { sectionProgress, type SectionId } from '../domain/section-progress';
 	import {
-		SHELTER_TAB_FIELDS,
 		SHELTER_TAB_LABELS,
 		SHELTER_TAB_SAVE_LABELS,
 		applySavedTab,
 		dirtyTabs,
 		parseShelterTab,
 		resetTab,
+		shelterTabFields,
 		tabPatchInput,
 		tabsSavedTogether,
 		type ShelterTabId
@@ -239,7 +239,7 @@
 			province: d.province ?? null,
 			postal_code: d.postal_code ?? null,
 			key_personnel: d.key_personnel ?? { eoc_liaison: {}, medical_lead: {}, kitchen_lead: {} },
-			capacity: external ? (d.capacity ?? undefined) : sumOpenZoneCapacity(zones),
+			capacity: external ? d.capacity || undefined : sumOpenZoneCapacity(zones),
 			area_m2: d.area_m2 ?? null,
 			area_type: (d.area_type ?? null) as Shelter['area_type'],
 			facilities: withSplitShowers(d.facilities ?? {}),
@@ -601,8 +601,10 @@
 		}
 	}
 
+	const tabFields = $derived(shelterTabFields(isExternal));
+
 	const invalidTabIds = $derived.by(() =>
-		showValidationSummary ? findInvalidSectionIds($errors, SHELTER_TAB_FIELDS) : []
+		showValidationSummary ? findInvalidSectionIds($errors, tabFields) : []
 	);
 
 	const dirtyTabIds = $derived(isEdit ? dirtyTabs($formData, baseline) : []);
@@ -644,7 +646,7 @@
 		formErrors: unknown,
 		onlyTabs: readonly ShelterTabId[] | null = null
 	) {
-		const invalidIds = findInvalidSectionIds(formErrors, SHELTER_TAB_FIELDS).filter(
+		const invalidIds = findInvalidSectionIds(formErrors, tabFields).filter(
 			(tab) => !onlyTabs || onlyTabs.includes(tab as ShelterTabId)
 		);
 		const first = invalidIds[0] as ShelterTabId | undefined;
@@ -666,7 +668,7 @@
 
 		const labels = invalidIds.map((tab) => SHELTER_TAB_LABELS[tab as ShelterTabId]);
 		const messages = invalidIds.flatMap((tab) =>
-			collectErrorMessagesForFields(formErrors, tab, SHELTER_TAB_FIELDS)
+			collectErrorMessagesForFields(formErrors, tab, tabFields)
 		);
 		const description: string[] = [];
 		if (labels.length > 0) description.push(`แท็บที่ต้องแก้: ${labels.join(', ')}`);
@@ -684,7 +686,7 @@
 		if (!isEdit || !baseline || isPending) return;
 		syncDerivedFields();
 		const result = await form.validateForm({ update: false });
-		const invalidHere = findInvalidSectionIds(result.errors, SHELTER_TAB_FIELDS).some((id) =>
+		const invalidHere = findInvalidSectionIds(result.errors, tabFields).some((id) =>
 			tabsSavedTogether(tab).includes(id as ShelterTabId)
 		);
 		if (invalidHere) {
@@ -1269,7 +1271,7 @@
 									</ul>
 									{#if topLevelErrorKeys($errors).length > 0}
 										<ul class="list-disc space-y-1 pl-5 text-destructive/90">
-											{#each collectErrorMessagesForFields($errors, activeTab, SHELTER_TAB_FIELDS) as msg (msg)}
+											{#each collectErrorMessagesForFields($errors, activeTab, tabFields) as msg (msg)}
 												<li>{msg}</li>
 											{/each}
 										</ul>

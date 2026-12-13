@@ -7,6 +7,7 @@ import {
 	isTabDirty,
 	parseShelterTab,
 	resetTab,
+	shelterTabFields,
 	tabPatchInput,
 	tabSlice,
 	tabsSavedTogether
@@ -152,7 +153,10 @@ describe('tabPatchInput', () => {
 		expect(tabPatchInput(asForm(ext), 'general')).toMatchObject(address);
 		expect(tabPatchInput(asForm({ ...doc, ...address }), 'general')).not.toHaveProperty('province');
 		const edited = { ...ext, province: 'ปัตตานี' };
-		expect(dirtyTabs(asForm(edited), asForm(ext))).toContain('general');
+		expect(dirtyTabs(asForm(edited), asForm(ext))).toEqual(['general']);
+		expect(shelterTabFields(true).general).toContain('province');
+		expect(shelterTabFields(true).site).toEqual([]);
+		expect(shelterTabFields(false)).toBe(SHELTER_TAB_FIELDS);
 	});
 
 	it('leaves capacity out for an external shelter', () => {

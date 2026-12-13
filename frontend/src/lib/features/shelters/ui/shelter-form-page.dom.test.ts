@@ -384,4 +384,39 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		expect(nameInput().value).toBe('ศูนย์เดิม');
 		expect(dirtyDot('general')).toBeNull();
 	});
+
+	it('leaves external capacity blank when the repository returns 0 and saves address edits on general', async () => {
+		served = doc({
+			_rev: '3-ext',
+			is_external: true,
+			operation_status: 'unknown',
+			external_url: 'https://example.org/ext',
+			capacity: 0,
+			zones: []
+		});
+		await client.invalidateQueries({ queryKey: sheltersKeys.detail(CODE) });
+		await settle();
+
+		const capacityInput = document.body.querySelector<HTMLInputElement>('input[name="capacity"]')!;
+		expect(capacityInput.value).toBe('');
+		expect(document.body.querySelector('[data-testid="external-address"]')).not.toBeNull();
+		expect(saveButton('general').disabled).toBe(true);
+
+		const communityInput = document.body.querySelector<HTMLInputElement>(
+			'[data-testid="external-address"] input[name="community"]'
+		)!;
+		communityInput.value = 'ชุมชนภายนอก';
+		communityInput.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+
+		expect(panel('general')?.textContent).toContain('มีการแก้ไขที่ยังไม่บันทึก');
+		expect(saveButton('general').disabled).toBe(false);
+		saveButton('general').click();
+		await settle();
+
+		expect(updateShelterMock).toHaveBeenCalledTimes(1);
+		const [, input] = updateShelterMock.mock.calls[0];
+		expect(input).toMatchObject({ is_external: true, community: 'ชุมชนภายนอก' });
+		expect((input as { capacity?: number }).capacity).toBeUndefined();
+	});
 });
