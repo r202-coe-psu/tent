@@ -6,6 +6,7 @@ export { default as MealServiceForm } from './ui/meal-service-form.svelte';
 export { default as MealServiceSummary } from './ui/meal-service-summary.svelte';
 export { default as MealSessionList } from './ui/MealSessionList.svelte';
 export { default as YieldReceiptLines } from './ui/yield-receipt-lines.svelte';
+export { default as RecipeRecommendationSelect } from './ui/recipe-recommendation-select.svelte';
 export { CountInputGuard } from './ui/count-input-guard.svelte';
 export { default as CountFieldError } from './ui/count-field-error.svelte';
 
