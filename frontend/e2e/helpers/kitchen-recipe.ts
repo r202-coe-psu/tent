@@ -1,14 +1,20 @@
 /**
- * The production board's BOM recipe picker (`RecipeRecommendationSelect`, #1254) is a
- * shadcn-svelte Select grouped by stock verdict, not a native `<select>`.
+ * The production board's BOM recipe picker (`RecipeRecommendationSelect`, #1254): a trigger
+ * button plus an in-page listbox grouped by stock verdict. The list starts open and closes
+ * once a recipe is picked.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
-/** Opens the picker and returns the option for `label` (matched on the recipe name line). */
-export async function openRecipeOption(page: Page, label: string): Promise<Locator> {
-	await page.locator('#bom-recipe').click();
-	const option = page
-		.getByRole('listbox')
+async function openList(page: Page): Promise<Locator> {
+	const trigger = page.locator('#bom-recipe');
+	await expect(trigger).toBeVisible({ timeout: 20_000 });
+	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	return page.locator('#bom-recipe-options');
+}
+
+/** The option for `label`, matched on the recipe name line, with the list open. */
+export async function recipeOption(page: Page, label: string): Promise<Locator> {
+	const option = (await openList(page))
 		.getByRole('option')
 		.filter({ has: page.getByText(label, { exact: true }) });
 	await expect(option).toHaveCount(1, { timeout: 20_000 });
@@ -16,13 +22,10 @@ export async function openRecipeOption(page: Page, label: string): Promise<Locat
 }
 
 export async function pickRecipe(page: Page, label: string): Promise<void> {
-	await (await openRecipeOption(page, label)).click();
+	await (await recipeOption(page, label)).click();
 	await expect(page.locator('#bom-recipe')).toContainText(label);
 }
 
-/** Asserts the picker lists `label`, then closes it without choosing. */
 export async function expectRecipeListed(page: Page, label: string): Promise<void> {
-	await openRecipeOption(page, label);
-	await page.keyboard.press('Escape');
-	await expect(page.getByRole('listbox')).toHaveCount(0);
+	await recipeOption(page, label);
 }

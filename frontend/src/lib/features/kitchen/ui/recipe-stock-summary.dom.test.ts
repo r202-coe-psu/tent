@@ -61,16 +61,20 @@ afterEach(() => {
 describe('RecipeStockSummary', () => {
 	it('names how many portions the stock covers and what limits it', () => {
 		expect(summaryFor(chicken._id, '80', 120)).toBe(
-			'สต็อกพอทำ 80 จาน · ลดจำนวนจาน หรือเบิกเพิ่มเนื้อไก่ได้'
+			'สต็อกพอทำ 80 จาน · ลดจำนวนจาน หรือเบิกเพิ่ม เนื้อไก่ ได้'
 		);
 	});
 
 	it('confirms the target and the headroom when stock covers it', () => {
-		expect(summaryFor(chicken._id, '180', 120)).toBe('สต็อกพอทำครบ 120 จาน · ทำได้สูงสุด 180 จาน');
+		expect(summaryFor(chicken._id, '180', 120)).toBe(
+			'วัตถุดิบพอสำหรับ 120 จาน (ได้สูงสุด 180 จาน)'
+		);
 	});
 
-	it('says when not even one portion can be made', () => {
-		expect(summaryFor(chicken._id, '0', 120)).toContain('สต็อกยังไม่พอทำแม้แต่ 1 จาน');
+	it('counts the short ingredients and still allows a requisition when none can be made', () => {
+		expect(summaryFor(chicken._id, '0', 120)).toBe(
+			'วัตถุดิบไม่พอ 1 รายการ · ยังสร้างใบเบิกได้ หากมีของกำลังเข้าคลัง'
+		);
 	});
 
 	it('points at the recipe data when an ingredient is unknown', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import type { ItemMaster, Recipe } from '$lib/features/catalog';
 import { recommendRecipes } from '../domain/menu-recommendation';
 import RecipeRecommendationSelect from './recipe-recommendation-select.svelte';
@@ -66,27 +66,15 @@ function render(value = '', onSelect: (id: string) => void = () => {}) {
 		props: { recommendations, value, onSelect }
 	});
 	flushSync();
-	return document.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
-}
-
-async function press(el: Element) {
-	el.dispatchEvent(
-		new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
-	);
-	el.dispatchEvent(
-		new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })
-	);
-	(el as HTMLElement).click();
-	await tick();
-	flushSync();
+	return document.querySelector<HTMLButtonElement>('#bom-recipe')!;
 }
 
 const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
-
-async function open(value = '', onSelect?: (id: string) => void) {
-	await press(render(value, onSelect));
-	return document.querySelector('[role="listbox"]')!;
-}
+const listbox = () => document.querySelector('[role="listbox"]');
+const option = (label: string) =>
+	[...document.querySelectorAll<HTMLElement>('[role="option"]')].find((o) =>
+		text(o)?.startsWith(label)
+	)!;
 
 afterEach(() => {
 	if (instance) unmount(instance);
@@ -95,10 +83,11 @@ afterEach(() => {
 });
 
 describe('RecipeRecommendationSelect', () => {
-	it('groups recipes by verdict, best first, each with its note', async () => {
-		const listbox = await open();
-		const groups = [...listbox.querySelectorAll('[role="group"]')].map((group) => ({
-			heading: text(group.querySelector('[data-slot="select-group-heading"]')),
+	it('shows the ranked list open, grouped by verdict, each recipe with its note', () => {
+		const trigger = render();
+		expect(trigger.getAttribute('aria-expanded')).toBe('true');
+		const groups = [...listbox()!.querySelectorAll('[role="group"]')].map((group) => ({
+			heading: group.getAttribute('aria-label'),
 			options: [...group.querySelectorAll('[role="option"]')].map(text)
 		}));
 		expect(groups).toEqual([
@@ -119,18 +108,29 @@ describe('RecipeRecommendationSelect', () => {
 
 	it('shows the chosen recipe, or the placeholder when none is chosen', () => {
 		expect(text(render('recipe:chicken'))).toBe('ข้าวมันไก่');
+		expect(option('ข้าวมันไก่').getAttribute('aria-selected')).toBe('true');
 		unmount(instance!);
 		document.body.innerHTML = '';
 		expect(text(render(''))).toBe('-- เลือกสูตรอาหาร (BOM) --');
 	});
 
-	it('lets a recipe the stock cannot cover still be picked', async () => {
+	it('lets a recipe the stock cannot cover still be picked, then closes the list', () => {
 		const onSelect = vi.fn();
-		const listbox = await open('', onSelect);
-		const pork = [...listbox.querySelectorAll('[role="option"]')].find((o) =>
-			text(o)?.startsWith('ผัดกะเพราหมู')
-		)!;
-		await press(pork);
+		const trigger = render('', onSelect);
+		option('ผัดกะเพราหมู').click();
+		flushSync();
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith('recipe:pork');
+		expect(listbox()).toBeNull();
+		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	it('opens and closes the list from the trigger', () => {
+		const trigger = render();
+		trigger.click();
+		flushSync();
+		expect(listbox()).toBeNull();
+		trigger.click();
+		flushSync();
+		expect(listbox()).not.toBeNull();
 	});
 });
