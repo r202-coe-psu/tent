@@ -229,3 +229,4 @@ related:
   - รายละเอียดที่เลือกตอน build (ไม่เปลี่ยน requirement): `POST …/delete` ตอบ `{ ok, code, deleted_at, deleted_by }` และ 409 ของ FR-7 แนบ
     `{ total, by_status }` ไว้ข้าง error envelope · `POST …/restore` ตอบ `{ ok, code, operation_status }` · ใน dialog soft delete
     "ลิงก์ไปปิดศูนย์" เป็นปุ่มไปหน้าแก้ไขศูนย์ (แท็บข้อมูลทั่วไปที่เปลี่ยนสถานะเป็นปิดศูนย์) · PATCH ทิ้ง `deleted_at` / `deleted_by` ที่ client ส่งมา.
+  - E2E หนึ่งเส้นตาม Acceptance (ลบ → หน้าที่ถูกลบ → กู้คืน และลบถาวรต้องพิมพ์รหัส) ทำใน PR B พร้อมลบถาวร.
