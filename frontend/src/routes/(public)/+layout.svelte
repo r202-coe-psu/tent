@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import type { Snippet } from 'svelte';
+	import { onMount, type Snippet } from 'svelte';
+	import { pruneExpiredTickets } from '$lib/features/public-register';
 	import PublicNavbar from '$lib/components/public-navbar.svelte';
 	import PublicFooter from '$lib/components/public-footer.svelte';
 	import type { LayoutData } from './$types';
 
 	let { data, children }: { data: LayoutData; children?: Snippet } = $props();
+	// Booking tickets hold a citizen's name: drop expired ones whenever the public site opens,
+	// not only when the booking page reads them (#1516).
+	onMount(() => pruneExpiredTickets());
 	// `/shelters` is one full viewport (#1419): the map fills the screen, so no footer under it.
 	const isShelterSearch = $derived(
 		page.url.pathname === '/shelters' || page.url.pathname === '/shelters/'

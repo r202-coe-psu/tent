@@ -5,6 +5,7 @@ import {
 	saveTicketToStorage,
 	removeStoredTicket,
 	clearStoredTickets,
+	pruneExpiredTickets,
 	isTicketExpired,
 	ticketRemovalAt,
 	TICKET_TTL_MS
@@ -112,8 +113,43 @@ describe('ticket-storage', () => {
 			expect(isTicketExpired(MOCK_TICKET_1, booked + 30 * DAY + 1)).toBe(true);
 		});
 
-		it('keeps a ticket whose booking time cannot be read', () => {
-			expect(isTicketExpired({ booked_at: 'not a date' }, booked + 365 * DAY)).toBe(false);
+		it('treats a ticket whose expiry cannot be read as expired', () => {
+			expect(isTicketExpired({ booked_at: 'not a date' }, booked)).toBe(true);
+			expect(isTicketExpired({ booked_at: '', expires_at: 'not a date' }, booked)).toBe(true);
+		});
+
+		it('stamps expires_at 30 days after booking when the ticket is saved', () => {
+			saveTicketToStorage(MOCK_TICKET_1);
+			expect(getStoredTickets()[0].expires_at).toBe('2026-10-03T10:00:00.000Z');
+		});
+
+		it('stamps expires_at 30 days after saving when the booking time cannot be read', () => {
+			const now = Date.parse('2026-09-04T00:00:00Z');
+			saveTicketToStorage({ ...MOCK_TICKET_1, booked_at: 'not a date' }, now);
+			expect(getStoredTickets(now)[0].expires_at).toBe('2026-10-04T00:00:00.000Z');
+		});
+
+		it('goes by the saved expires_at over booked_at', () => {
+			const ticket = { ...MOCK_TICKET_1, expires_at: '2026-09-10T00:00:00Z' };
+			expect(isTicketExpired(ticket, Date.parse('2026-09-10T00:00:00Z'))).toBe(false);
+			expect(isTicketExpired(ticket, Date.parse('2026-09-10T00:00:00Z') + 1)).toBe(true);
+			expect(ticketRemovalAt(ticket)).toBe('2026-09-10T00:00:00.000Z');
+		});
+
+		it('drops a stored ticket whose dates cannot be read', () => {
+			store['smartshelter_public_booking_tickets'] = JSON.stringify([
+				{ ...MOCK_TICKET_1, booked_at: 'not a date' },
+				MOCK_TICKET_2
+			]);
+			expect(getStoredTickets().map((t) => t.code)).toEqual([MOCK_TICKET_2.code]);
+		});
+
+		it('prunes expired tickets from storage without reading them back', () => {
+			saveTicketToStorage(MOCK_TICKET_1);
+			saveTicketToStorage({ ...MOCK_TICKET_2, booked_at: '2026-10-01T00:00:00Z' });
+			pruneExpiredTickets(Date.parse('2026-10-10T00:00:00Z'));
+			const kept = JSON.parse(store['smartshelter_public_booking_tickets']) as { code: string }[];
+			expect(kept.map((t) => t.code)).toEqual([MOCK_TICKET_2.code]);
 		});
 
 		it('drops expired tickets from storage when read, keeping the rest', () => {
