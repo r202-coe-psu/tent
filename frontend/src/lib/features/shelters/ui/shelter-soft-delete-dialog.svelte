@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
@@ -16,13 +17,19 @@
 		open = $bindable(false),
 		code,
 		name,
-		ondeleted
+		ondeleted,
+		onrequestclose
 	}: {
 		open?: boolean;
 		code: string;
 		name: string;
 		/** After a successful soft delete (FR-24: the page goes back to the list). */
 		ondeleted?: () => void;
+		/**
+		 * FR-23 "ไปปิดศูนย์": the edit page opens its close-shelter dialog right here. Without it the
+		 * button navigates to the edit page (from anywhere else).
+		 */
+		onrequestclose?: () => void;
 	} = $props();
 
 	const mutation = useSoftDeleteShelter();
@@ -38,9 +45,14 @@
 		if (next) blocked = null;
 	}
 
-	function goToClose() {
+	async function goToClose() {
 		open = false;
-		// The general tab (operation status) is the edit page's default tab.
+		if (onrequestclose) {
+			// Let this dialog unmount its focus trap before the close dialog takes over.
+			await tick();
+			onrequestclose();
+			return;
+		}
 		goto(resolve(`/system-management/shelters/edit/${encodeURIComponent(code)}`));
 	}
 
@@ -92,7 +104,7 @@
 					{/each}
 				</ul>
 				<Button type="button" variant="outline" class="min-h-11 sm:min-h-9" onclick={goToClose}>
-					ไปปิดศูนย์ (เปลี่ยนสถานะเป็นปิดศูนย์ในแท็บข้อมูลทั่วไป)
+					ปิดศูนย์
 				</Button>
 			</div>
 		{:else}

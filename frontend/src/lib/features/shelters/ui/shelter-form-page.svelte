@@ -1591,6 +1591,7 @@
 				code={id}
 				name={shelterQuery.data.name}
 				ondeleted={() => goto(resolve('/system-management/shelters'))}
+				onrequestclose={() => (closeDialogOpen = true)}
 			/>
 		{/if}
 		{#if liveEdit && shelterQuery.data}
