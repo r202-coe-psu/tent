@@ -407,6 +407,7 @@ export const zoneSchema = z.object({
 	reopened_at: z.string().datetime().nullish().default(null),
 	reopened_by: z.string().nullish().default(null),
 	reason: z.string().nullish().default(null),
+	is_default: z.boolean().optional(),
 	// CR-023 FR-23-4/5
 	area_m2: z.coerce.number().min(0).nullish(),
 	specifics: z.string().trim().nullish(),
@@ -728,7 +729,7 @@ export const shelterBaseSchema = z.object({
 		z.coerce
 			.number({ error: 'กรุณาระบุความจุสูงสุด' })
 			.int('ความจุสูงสุดต้องเป็นจำนวนเต็ม')
-			.positive('ความจุสูงสุดต้องมากกว่า 0')
+			.min(0, 'ความจุสูงสุดต้องไม่ติดลบ')
 			// CR-252 FR-6: optional here; `refineExternalInvariants` requires it for a non-external shelter.
 			.optional()
 	),
@@ -765,6 +766,10 @@ export function refineExternalInvariants(
 ): void {
 	for (const issue of externalInvariantIssues(value, { requireCapacity: true })) {
 		ctx.addIssue({ code: 'custom', path: [issue.path], message: issue.message });
+	}
+	const capacity = (value as { capacity?: number | null }).capacity;
+	if (typeof capacity === 'number' && capacity <= 0) {
+		ctx.addIssue({ code: 'custom', path: ['capacity'], message: 'ความจุสูงสุดต้องมากกว่า 0' });
 	}
 }
 

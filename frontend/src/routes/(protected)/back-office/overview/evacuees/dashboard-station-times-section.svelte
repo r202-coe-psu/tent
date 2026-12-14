@@ -5,11 +5,11 @@
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import {
 		useDashboardStationTimes,
+		useDashboardStationQueues,
 		stationAverageSec,
 		formatServiceDuration,
 		type StationTimeRow
 	} from '$lib/features/dashboard';
-	import { countStationQueues, useEvacuees, useScreenings } from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
 	import { stationVar } from '$lib/tokens/colors';
 	import { formatThaiShortDate } from '$lib/utils/date';
@@ -65,22 +65,13 @@
 		() => params.to
 	);
 
-	// Queue now (FR-STL-23): derived from existing evacuee / screening state, never a new field.
+	// Queue now (FR-STL-23): counted by the BFF from evacuee / screening state, never a new field.
 	const shelterQuery = useShelter(() => shelterCode);
-	const evacueesQuery = useEvacuees();
-	const screeningsQuery = useScreenings();
+	const queuesQuery = useDashboardStationQueues(() => shelterCode);
 	const enableMedical = $derived(
 		shelterQuery.data?.feature_flags?.enable_medical_screening ?? false
 	);
-	const queues = $derived(
-		evacueesQuery.data && screeningsQuery.data
-			? countStationQueues(
-					evacueesQuery.data,
-					new Set(screeningsQuery.data.map((s) => s.evacuee_id)),
-					{ enableMedicalScreening: enableMedical }
-				)
-			: null
-	);
+	const queues = $derived(queuesQuery.data ?? null);
 
 	/** Station 2/3 queue; Station 1 has no on-site queue status and shows its own two counts. */
 	function queueOf(station: number): number | null {

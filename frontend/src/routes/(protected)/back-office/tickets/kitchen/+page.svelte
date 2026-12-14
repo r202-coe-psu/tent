@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>คิวตั๋วเบิกวัตถุดิบครัว · SmartShelter</title>
+	<title>เบิกวัตถุดิบครัว · SmartShelter</title>
 </svelte:head>
 
 <TicketList />

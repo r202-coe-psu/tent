@@ -6,6 +6,11 @@ pipeline {
             when {
                 branch 'staging'
             }
+            // The staging host has hung on disk I/O (dockerd stuck in D state behind xfs_scrub on
+            // /mnt/tent-data); without a limit this stage waits forever and holds the mgmt executor.
+            options {
+                timeout(time: 30, unit: 'MINUTES')
+            }
             steps {
                 script {
                     if (!(env.GIT_COMMIT ==~ /[0-9a-f]{40}/)) {

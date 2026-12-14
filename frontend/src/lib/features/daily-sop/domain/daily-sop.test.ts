@@ -41,20 +41,33 @@ import {
 	visibleHistoryDates,
 	type DailySopRoleAssessment,
 	type DailySopRoleCode,
-	type DailySopRoleStatus
+	type DailySopRoleStatus,
+	dailySopRoleFormSchema
 } from './daily-sop';
 import { SOP_RATIO_KEYS } from '$lib/features/sop-ratios/domain/sop-ratio';
 import { validRatios } from '$lib/features/sop-ratios/domain/sop-ratio.fixture';
 
 const timestamp = '2026-10-05T00:00:00.000Z';
-const expectedRoleCodes = ['SM', 'REG', 'TRG', 'MED', 'KS', 'SC', 'VC', 'SO', 'FAC'] as const;
+const expectedRoleCodes = [
+	'SM',
+	'REG',
+	'TRG',
+	'MED',
+	'KS',
+	'SC',
+	'DST',
+	'VC',
+	'SO',
+	'FAC'
+] as const;
 
 function validAssessment(
 	role: DailySopRoleCode,
-	ratios: Partial<typeof validRatios> = validRatios
+	ratios: Partial<typeof validRatios> = validRatios,
+	version: 'daily-sop-role-v1' | 'daily-sop-role-v2' = 'daily-sop-role-v2'
 ): DailySopRoleAssessment {
 	const definition = DAILY_SOP_ROLES.find((item) => item.code === role)!;
-	const controls = questionsForRole(role).map((question) => {
+	const controls = questionsForRole(role, version).map((question) => {
 		const metric = metricForQuestion(question.id, ratios);
 		return {
 			id: question.id,
@@ -85,8 +98,11 @@ function validAssessment(
 		assessment_date: '2026-10-05',
 		role_code: role,
 		role_key: definition.key,
-		role_label: definition.label,
-		question_set_version: DAILY_SOP_ROLE_QUESTION_VERSION,
+		role_label:
+			version === 'daily-sop-role-v1' && role === 'SC'
+				? 'คลัง พัสดุ และการแจกจ่าย'
+				: definition.label,
+		question_set_version: version,
 		assessed_at: timestamp,
 		assessor_name: 'ผู้ประเมิน',
 		status: 'Completed',
@@ -103,28 +119,51 @@ function validAssessment(
 }
 
 describe('Daily SOP role question set', () => {
-	it('matches the 79 unique ordered IDs across nine roles', () => {
+	it('retains both v1 SC snapshots and rejects invalid versions and roles', () => {
+		const legacy = validAssessment('SC', validRatios, 'daily-sop-role-v1');
+		expect(legacy.controls).toHaveLength(10);
+		expect(dailySopRoleAssessmentSchema.safeParse(legacy).success).toBe(true);
+		const question = legacy.controls.find((control) => control.id === 'D-SC-09')!;
+		question.question = question.question.replace('ครอบครัว', 'ครัวเรือน');
+		expect(dailySopRoleAssessmentSchema.safeParse(legacy).success).toBe(true);
+		question.question = 'ข้อความอื่น';
+		expect(dailySopRoleAssessmentSchema.safeParse(legacy).success).toBe(false);
+		expect(
+			dailySopRoleAssessmentSchema.safeParse({
+				...validAssessment('DST'),
+				question_set_version: 'daily-sop-role-v1'
+			}).success
+		).toBe(false);
+		expect(questionsForRole('DST').map((question) => question.id)).toEqual([
+			'D-DST-01',
+			'D-DST-02',
+			'D-DST-03'
+		]);
+	});
+	it('matches the 79 unique ordered IDs across ten roles', () => {
 		const expectedQuestionCounts = {
 			SM: 9,
 			REG: 5,
 			TRG: 7,
 			MED: 9,
 			KS: 6,
-			SC: 10,
+			SC: 7,
+			DST: 3,
 			VC: 8,
 			SO: 10,
 			FAC: 15
 		} as const;
-		expect(DAILY_SOP_ROLE_QUESTION_VERSION).toBe('daily-sop-role-v1');
+		expect(DAILY_SOP_ROLE_QUESTION_VERSION).toBe('daily-sop-role-v2');
 		expect(DAILY_SOP_ROLE_QUESTIONS).toHaveLength(79);
-		expect(DAILY_SOP_ROLES).toHaveLength(9);
+		expect(DAILY_SOP_ROLES).toHaveLength(10);
 		expect(new Set(DAILY_SOP_ROLE_QUESTIONS.map((question) => question.id)).size).toBe(79);
 		for (const role of DAILY_SOP_ROLES) {
 			const questions = questionsForRole(role.code);
 			expect(questions).toHaveLength(expectedQuestionCounts[role.code]);
-			expect(questions.map((question) => question.id)).toEqual(
-				DAILY_SOP_ROLE_QUESTION_IDS[role.code]
-			);
+			if (role.code !== 'DST' && role.code !== 'SC')
+				expect(questions.map((question) => question.id)).toEqual(
+					DAILY_SOP_ROLE_QUESTION_IDS[role.code]
+				);
 			expect(questions.every((question) => question.role === role.code)).toBe(true);
 		}
 		expect(DAILY_SOP_ROLE_QUESTIONS.map((question) => question.id)).not.toContain('D-REG-04');
@@ -211,9 +250,9 @@ describe('Daily SOP role question set', () => {
 		expect(
 			canAssessRole('SC', ['warehouse_staff', 'shelter:SH001', 'shelter:SH002'], 'SH001')
 		).toBe(false);
-		expect(assessableRoles(['SH001:shelter_manager'], 'SH001')).toHaveLength(9);
-		expect(assessableRoles(['system_admin'], 'SH001')).toHaveLength(9);
-		expect(assessableRoles(['_admin'], 'SH001')).toHaveLength(9);
+		expect(assessableRoles(['SH001:shelter_manager'], 'SH001')).toHaveLength(10);
+		expect(assessableRoles(['system_admin'], 'SH001')).toHaveLength(10);
+		expect(assessableRoles(['_admin'], 'SH001')).toHaveLength(10);
 	});
 
 	// CR-153 acceptance matrix (visibility): rows = only roles the account can assess, canonical order.
@@ -709,5 +748,45 @@ describe('Daily SOP page helpers', () => {
 		expect(daySummaryStatus({ recordedRoles: 9, completedRoles: 9, roleCount: 9 })).toBe(
 			'Completed'
 		);
+	});
+});
+
+describe('dailySopRoleFormSchema', () => {
+	const answer = {
+		status: 'Pass' as const,
+		notes: '',
+		observations: '',
+		measured_values: { occupants: 10 as number | null }
+	};
+
+	it('accepts a valid answer and empty measured values', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: { q1: answer, q2: { ...answer, measured_values: { occupants: null } } }
+		});
+		expect(result.success).toBe(true);
+	});
+
+	it('rejects non-numeric and negative measured values', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: {
+				q1: { ...answer, measured_values: { occupants: Number.NaN } },
+				q2: { ...answer, measured_values: { occupants: -1 } }
+			}
+		});
+		expect(result.success).toBe(false);
+		const paths = result.error?.issues.map((item) => item.path.join('.'));
+		expect(paths).toEqual(
+			expect.arrayContaining([
+				'answers.q1.measured_values.occupants',
+				'answers.q2.measured_values.occupants'
+			])
+		);
+	});
+
+	it('requires notes when status is Pending', () => {
+		const result = dailySopRoleFormSchema.safeParse({
+			answers: { q1: { ...answer, status: 'Pending', notes: '  ' } }
+		});
+		expect(result.error?.issues[0]?.path).toEqual(['answers', 'q1', 'notes']);
 	});
 });

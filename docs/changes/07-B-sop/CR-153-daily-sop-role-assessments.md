@@ -4,7 +4,7 @@ title: แบบประเมิน Daily SOP ประจำวันแย�
 status: approved
 date: 2026-09-26
 created: 2026-09-26
-updated: 2026-10-25
+updated: 2026-12-05
 requested_by: Team D
 decided_by: kong — อนุมัติ 2026-10-05
 decision_date: 2026-10-05
@@ -22,7 +22,7 @@ note: แก้ไข 2026-10-25 — Pass/Fail ไม่บังคับ notes
 
 # CR-153: แบบประเมิน Daily SOP ประจำวันแยกตามหน้าที่
 
-> **สรุป:** แยกแบบประเมิน Daily SOP เป็น 9 Role รวม 79 ข้อ และบันทึกหนึ่งเอกสารต่อศูนย์/วัน/Role; กำหนด schema, authorization, Bangkok-date rules และ index สำหรับ implementation ในงานถัดไป โดยไม่แปลงเอกสาร Legacy. D-SC-01 ตรวจทั้งคลังด้วยสถานะและไม่บันทึกตัวเลขรวมข้ามหน่วย
+> **สรุป:** แยกแบบประเมิน Daily SOP เป็น 9 Role รวม 79 ข้อ (ทะเบียน v1; ทะเบียน v2 มี 10 Role ตาม CR-268) และบันทึกหนึ่งเอกสารต่อศูนย์/วัน/Role; กำหนด schema, authorization, Bangkok-date rules และ index สำหรับ implementation ในงานถัดไป โดยไม่แปลงเอกสาร Legacy. D-SC-01 ตรวจทั้งคลังด้วยสถานะและไม่บันทึกตัวเลขรวมข้ามหน่วย
 
 ## Why
 
@@ -70,10 +70,12 @@ CR-153 (PR #326) เปลี่ยนเฉพาะ CR ฉบับนี้; 
 
 ไม่มีการแปลงเอกสาร `daily_sop_assessment` เดิม, ไม่มีการลบข้อมูล และไม่มี batch migration. รายการประเมิน Role ใหม่อ่านเฉพาะ `daily_sop_role_assessment`; Legacy ยังคงอยู่ตามขอบเขต CR-106/schema §2.21. การ deploy implementation ต้องสร้าง Mango index ตามสเปกด้านล่างก่อนเปิดรายการประเมิน.
 
+> **CR-268 amendment:** ทะเบียน v2 มี 10 Role รวม 79 ข้อ: SC 7 ข้อและ DST 3 ข้อ; เอกสารใหม่ใช้ v2 ส่วน v1 และเอกสารที่ไม่ระบุรุ่นใช้ v1 ตลอด. SC v1 คง label เดิมและ 10 ข้อ; v2 ใช้ label คลังและพัสดุ. D-SC-09 v1 รับทั้ง ครัวเรือน และ ครอบครัว โดย snapshot เปลี่ยนไม่ได้. DST เขียนได้โดย distribution_staff และ SM ของศูนย์หรือ SA.
+
 ## ขอบเขตผลิตภัณฑ์ที่เสนอ
 
 1. เปิดหน้า Daily SOP เป็นรายการผลรายวัน เรียงวันที่ล่าสุดก่อน และเลือกดูได้เฉพาะวันที่ปัจจุบันหรือวันที่ผ่านมา
-2. UI แสดงเฉพาะ Role ที่ผู้ใช้มีสิทธิ์ประเมินในแต่ละวันที่เลือก: ผู้ถือตำแหน่งเห็นเฉพาะ Role ของตน (SC รวม `warehouse_staff`); shelter_manager (SM) ของ shelter นั้น และ app system_admin (SA, ผู้ดูแลระบบส่วนกลาง ตาม `docs/prd/role-permission-matrix.md`) เห็นครบ 9 Role. การจำกัดนี้เป็นการแสดงผลใน UI เท่านั้น; การอ่านเอกสารใน CouchDB ยังเป็น DB-wide ตาม _security (ข้อจำกัดที่ทราบ — ดู Decision log 2026-10-24). Role ที่แสดงแต่ไม่มีเอกสารแสดง `Not started` และค่าเริ่มต้น 0/จำนวนข้อทั้งหมด ซึ่งเป็นผลแสดงใน UI ไม่ใช่ค่าใน schema และไม่สร้างเอกสาร. Role ที่มีเอกสารแสดงจำนวนข้อที่ตอบแล้ว จำนวนข้อทั้งหมด ความคืบหน้า สถานะ และจำนวน Pass/Fail/Pending. Role ที่ผู้ใช้ไม่มีสิทธิ์ประเมินไม่แสดงแถว คำถาม ผลที่บันทึก หรือสรุป; สร้าง/แก้ไขได้เฉพาะ capability ที่ authorization contract อนุญาต
+2. UI แสดงเฉพาะ Role ที่ผู้ใช้มีสิทธิ์ประเมินในแต่ละวันที่เลือก: ผู้ถือตำแหน่งเห็นเฉพาะ Role ของตน (SC รวม `warehouse_staff`); shelter_manager (SM) ของ shelter นั้น และ app system_admin (SA, ผู้ดูแลระบบส่วนกลาง ตาม `docs/prd/role-permission-matrix.md`) เห็นครบ 10 Role. การจำกัดนี้เป็นการแสดงผลใน UI เท่านั้น; การอ่านเอกสารใน CouchDB ยังเป็น DB-wide ตาม _security (ข้อจำกัดที่ทราบ — ดู Decision log 2026-10-24). Role ที่แสดงแต่ไม่มีเอกสารแสดง `Not started` และค่าเริ่มต้น 0/จำนวนข้อทั้งหมด ซึ่งเป็นผลแสดงใน UI ไม่ใช่ค่าใน schema และไม่สร้างเอกสาร. Role ที่มีเอกสารแสดงจำนวนข้อที่ตอบแล้ว จำนวนข้อทั้งหมด ความคืบหน้า สถานะ และจำนวน Pass/Fail/Pending. Role ที่ผู้ใช้ไม่มีสิทธิ์ประเมินไม่แสดงแถว คำถาม ผลที่บันทึก หรือสรุป; สร้าง/แก้ไขได้เฉพาะ capability ที่ authorization contract อนุญาต
 3. แสดงคำถามพร้อมสถานะ Pass / Fail / Pending; wire status ใช้ค่านี้โดยตรงและใช้ null สำหรับ unanswered. ต่างจาก legacy `daily_sop_assessment` ตาม CR-106 ที่เก็บ `Yes`/`No`; schema ใหม่นี้ไม่ map `Pass`/`Fail` กลับเป็น `Yes`/`No`
 4. ออกแบบมือถือก่อน; ตัวเลือกสถานะต้องมี label และใช้ semantic color tokens ของระบบ (success / destructive / warning) โดยไม่ใช้สีเป็นตัวสื่อความหมายเพียงอย่างเดียว และ touch target ต้องไม่น้อยกว่า 44 px
 5. แสดงผู้บันทึกล่าสุดและเวลาแยกในแต่ละ control; ไม่เก็บประวัติแก้ไขย้อนหลังในเอกสารนี้
@@ -96,10 +98,10 @@ CR-153 (PR #326) เปลี่ยนเฉพาะ CR ฉบับนี้; 
 | schema_v | integer 1 | ใช่ | ไม่เปลี่ยนหลังสร้าง |
 | shelter_code | string | ใช่ | ต้องตรงกับ shelter database ปลายทาง; immutable |
 | assessment_date | valid YYYY-MM-DD | ใช่ | วันที่ปฏิทิน Bangkok; ต้องเป็นวันจริง; immutable |
-| role_code | enum SM, REG, TRG, MED, KS, SC, VC, SO, FAC | ใช่ | immutable และใช้ derive _id |
+| role_code | enum SM, REG, TRG, MED, KS, SC, VC, SO, FAC, DST | ใช่ | immutable และใช้ derive _id |
 | role_key | canonical role string | ใช่ | ต้องตรงกับ role_code; immutable |
 | role_label | string | ใช่ | label ตาม role mapping; immutable snapshot |
-| question_set_version | literal `daily-sop-role-v1` | ไม่ | schema_v 1 รองรับทะเบียนรุ่นเดียว: `daily-sop-role-v1` = Question Bank 79 ข้อและลำดับในภาคผนวก A. ถ้า omit ให้ถือเป็นรุ่นนี้; ถ้ามีต้องเป็น literal นี้. ห้ามเขียนรุ่นที่ไม่มีในทะเบียน และค่าที่เก็บหรือการ omit ต้องไม่เปลี่ยนภายหลัง |
+| question_set_version | `daily-sop-role-v1` หรือ `daily-sop-role-v2` | ไม่ | omit หมายถึง v1; null และรุ่นอื่นไม่ถูกต้อง; รุ่นและการ omit เปลี่ยนภายหลังไม่ได้ |
 | assessed_at | ISO-8601 UTC timestamp ที่ลงท้าย `Z` และ parse เป็นเวลาจริงได้ | ใช่ | เวลาเริ่มประเมิน; immutable |
 | assessor_name | non-empty string | ใช่ | หลัง trim แล้วต้องไม่ว่าง; ชื่อแสดงผลของผู้เริ่มประเมิน; immutable และไม่ใช้ยืนยันตัวตนหรือ authorization |
 | status | InProgress หรือ Completed | ใช่ | Completed เมื่อไม่มี unanswered; ไม่เช่นนั้น InProgress |
@@ -147,6 +149,7 @@ Identity, creation metadata และ question/metric snapshots ต้องไ�
 | VC | อาสาสมัครและกำลังคน | volunteer_coordinator | volunteer_coordinator |
 | SO | ความปลอดภัย | security_officer | security_officer |
 | FAC | สถานที่ พื้นที่พัก และสาธารณูปโภค | facility_staff | facility_staff |
+| DST | จุดแจกจ่าย (v2 เท่านั้น, CR-268) | distribution_staff | distribution_staff |
 
 `role_key` คือ canonical key ที่เก็บคู่กับ `role_code`; คอลัมน์ Capability กำหนดสิทธิ์ authorization และอาจมีหลาย capability ต่อ Role. สำหรับ SC คง `role_key: supply_coordinator` แต่ทั้ง `supply_coordinator` และ `warehouse_staff` มีสิทธิ์ประเมิน SC ตาม helper `isWarehouseStaff`. `system_admin` เป็น application authorization role ไม่ใช่ Daily SOP Role. `security_officer` คือ canonical name; ไม่ใช้ `security_staff`.
 
@@ -233,7 +236,7 @@ CouchDB มี default limit 25 และ use_index เป็น hint เว้�
 - _admin ยังถูกปฏิเสธเมื่อ type/schema ผิด, _id ไม่ตรงค่าที่ derive, เปลี่ยน identity/snapshot หลังสร้าง, counts ไม่ตรง, หรือส่ง _deleted: true
 - ทุก actor รวมถึง `_admin` ถูกปฏิเสธเมื่อ timestamp ไม่ใช่ ISO-8601 UTC ที่ parse ได้ หรือ field ในเอกสาร/control/metric ไม่ตรงกับ canonical contract
 - _id ต้องตรงกับ shelter/date/role ทั้ง create และ update; role_code และ snapshot fields เปลี่ยนหลังสร้างไม่ได้
-- ถ้า `question_set_version` มีค่า ต้องเท่ากับ `daily-sop-role-v1`; การ omit เท่ากับรุ่นนี้และการเพิ่ม `null` ไม่ถือว่า omit. version, การ omit และ Question Bank snapshot เปลี่ยนไม่ได้หลังสร้าง
+- ถ้า `question_set_version` มีค่า ต้องเป็น `daily-sop-role-v1` หรือ `daily-sop-role-v2`; การ omit หมายถึง v1และการเพิ่ม `null` ไม่ถือว่า omit. version, การ omit และ Question Bank snapshot เปลี่ยนไม่ได้หลังสร้าง
 - `assessor_name` และ `assessed_at` ต้องคงเดิมเมื่อแก้เอกสาร; เฉพาะ audit ของ control ที่เปลี่ยนจึงเปลี่ยนผู้บันทึก/เวลา
 - ไม่บันทึก `check_method`, `pass_criteria` หรือ `record_values` ใน control schema_v 1; ผู้สร้าง control ต้องบันทึก `id`, `question` และ `metric_spec` ตามที่กำหนดเท่านั้น
 - Metric fields, key/label/unit/step/threshold และลำดับต้องตรง mapping ในภาคผนวก A; D-SC-01 ใช้ `metric_spec: null` คู่กับ `measured_values: {}` และเลือกสถานะตามเกณฑ์ตรวจทีละรายการสินค้า; `measured_values` ของข้อที่มี metric ต้องมี key ชุดเดียวกันครบและค่าตรง step, ข้อที่ไม่ใช้ Parameter ห้ามมี `parameter`, และ parameter ที่ไม่มีค่าต้องแสดงคำอธิบาย, เลือกได้เฉพาะ Pending และบันทึกพร้อม note
@@ -242,7 +245,7 @@ CouchDB มี default limit 25 และ use_index เป็น hint เว้�
 - `_admin` ข้ามได้เฉพาะ current-day และ actor-equality checks; วันที่ที่ไม่มีจริง, controls ไม่ครบ/ผิด version, metric ไม่สอดคล้อง, counts ผิด และ identity ผิดต้องถูกปฏิเสธ
 - เมื่อ create ชนกันจากสอง session ต้องไม่เขียน draft เก่าทับค่าของผู้ชนะ; เมื่อ update จาก base `_rev` เก่าต้องแจ้ง conflict และรักษา draft ไว้ให้ผู้ใช้รวมกับฉบับล่าสุด
 - ผู้ใช้ต่าง Role ใน shelter เดียวกันอ่านเอกสารได้ทุก Role ในระดับ DB ตาม DB security (UI จำกัดการแสดงตามข้อด้านล่าง); UI และคำแนะนำต้องห้ามข้อมูลส่วนบุคคล/สุขภาพ/คุ้มครองใน notes และ observations
-- UI แสดงเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA ครบ 9); สร้าง/แก้ไขเฉพาะ Role ที่ capability อนุญาต และห้ามเปิดฟอร์มแก้ไขย้อนหลัง
+- UI แสดงเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA ครบทุก Role: v1 9, v2 10); สร้าง/แก้ไขเฉพาะ Role ที่ capability อนุญาต และห้ามเปิดฟอร์มแก้ไขย้อนหลัง
 - Pending ที่ notes เป็น "" หรือ "   " ถูกปฏิเสธ; Pending พร้อมข้อความผ่าน; Pass หรือ Fail พร้อม notes: "" ผ่าน; การ omit field notes ไม่ผ่านทุกสถานะ; null ผ่านเฉพาะในฐานะ unanswered และ summary/status ต้องสอดคล้อง. ข้อที่ขาด SOP Parameter ยังต้องเป็น Pending พร้อม notes
 - ปุ่มบันทึกกดได้เมื่อมีข้อมูลที่กรอก; หากมี Pending ที่ไม่มี notes ระบบไม่ส่ง request, เปิดรายละเอียดของข้อนั้น, focus ช่องข้อมูลที่ยังรอ พร้อมกรอบแดงและข้อความแจ้งเตือนตามภาคผนวก B
 - สำหรับ unanswered control (`status: null`) ยังต้องมี `checked_by` และ `checked_at` ซึ่งชี้ถึงผู้สร้าง/ผู้บันทึก snapshot ล่าสุด; UI แสดงเป็น audit การบันทึก ไม่สื่อว่าได้ตรวจหน้างานแล้ว
@@ -263,8 +266,9 @@ CouchDB มี default limit 25 และ use_index เป็น hint เว้�
   | ผู้ถือตำแหน่ง REG | REG | ปฏิเสธ |
   | REG + MED | REG, MED | ปฏิเสธสำหรับ Role อื่น |
   | `warehouse_staff` | SC | ปฏิเสธสำหรับ Role อื่น |
-  | shelter_manager ของ shelter นี้ | ครบ 9 | อนุญาต |
-  | app system_admin | ครบ 9 | อนุญาต |
+  | `distribution_staff` | DST (v2) | ปฏิเสธสำหรับ Role อื่น |
+  | shelter_manager ของ shelter นี้ | ครบทุก Role (v1 9, v2 10) | อนุญาต |
+  | app system_admin | ครบทุก Role (v1 9, v2 10) | อนุญาต |
   | ไม่มีตำแหน่ง | ไม่มี (แสดง empty state) | ปฏิเสธ |
   | เจ้าหน้าที่ของ shelter อื่น | ไม่มี | ปฏิเสธ |
 
@@ -340,7 +344,7 @@ PR นี้บันทึก contract เท่านั้นและไม�
 5. **D-KS-09** เจ้าหน้าที่ครัวล้างมือและใช้อุปกรณ์ป้องกันที่เหมาะสมกับงานหรือไม่?
 6. **D-KS-10** จำนวนอาหารที่ทำเสร็จ แจกไป เสียหรือทิ้ง และเหลืออยู่จริง ตรงกับบันทึกหรือไม่?
 
-### คลัง พัสดุ และการแจกจ่าย (SC) — 10 ข้อ
+### คลัง พัสดุ และการแจกจ่าย (SC) — v1 10 ข้อ; v2 ใช้ข้อ 1–7 และ label คลังและพัสดุ
 
 1. **D-SC-01** จำนวนสิ่งของที่รับเข้า จ่ายออก โอนย้าย และเหลือในคลัง ตรงกับยอดตรวจนับจริงหรือไม่?
 2. **D-SC-02** หากใช้สิ่งของในอัตราปัจจุบัน สิ่งของจำเป็นในคลังจะเพียงพอตามจำนวนวันที่ศูนย์กำหนดหรือไม่?
@@ -350,8 +354,14 @@ PR นี้บันทึก contract เท่านั้นและไม�
 6. **D-SC-06** มีการจัดเก็บและจ่ายอาหาร ยา และเวชภัณฑ์โดยตรวจวันหมดอายุและเลขรุ่นหรือไม่?
 7. **D-SC-07** การรับสิ่งของบริจาคแต่ละครั้งมีรายการรับมอบครบ และจำนวนตรงกับบัญชีคลังหรือไม่?
 8. **D-SC-08** จุดแจกสิ่งของมีการจัดคิวอย่างเป็นระเบียบ และปฏิบัติต่อผู้รับอย่างสุภาพและให้เกียรติหรือไม่?
-9. **D-SC-09** จำนวนสิ่งของที่แต่ละครัวเรือนได้รับตรงตามสิทธิหรือจำนวนที่กำหนดไว้หรือไม่?
+9. **D-SC-09** จำนวนสิ่งของที่แต่ละครัวเรือน/ครอบครัวได้รับตรงตามสิทธิหรือจำนวนที่กำหนดไว้หรือไม่? (v1 รับข้อความที่ใช้คำใดคำหนึ่ง)
 10. **D-SC-10** ผู้พักพิงมีช่องทางแจ้งว่าไม่ได้รับสิ่งของหรือได้รับไม่ครบ โดยแจ้งได้อย่างปลอดภัยหรือไม่?
+
+### จุดแจกจ่าย (DST) — v2 3 ข้อ
+
+1. **D-DST-01** จุดแจกสิ่งของมีการจัดคิวอย่างเป็นระเบียบ และปฏิบัติต่อผู้รับอย่างสุภาพและให้เกียรติหรือไม่?
+2. **D-DST-02** จำนวนสิ่งของที่แต่ละครอบครัวได้รับตรงตามสิทธิหรือจำนวนที่กำหนดไว้หรือไม่?
+3. **D-DST-03** ผู้พักพิงมีช่องทางแจ้งว่าไม่ได้รับสิ่งของหรือได้รับไม่ครบ โดยแจ้งได้อย่างสะดวกหรือไม่?
 
 ### อาสาสมัครและกำลังคน (VC) — 8 ข้อ
 
@@ -542,3 +552,4 @@ schema_v 1 ไม่เก็บยอดคงเหลือและยอด
 - 2026-10-20 — ปรับถ้อยคำของคำถาม 19 ข้อให้อ่านเข้าใจง่ายและตรงเจตนาของข้อ (D-SM-04, D-SM-09, D-SM-10, D-TRG-02, D-TRG-05, D-TRG-06, D-MED-03, D-MED-06, D-MED-09, D-MED-10, D-KS-04, D-KS-07, D-SC-04, D-SC-06, D-SC-07, D-VC-05, D-VC-08, D-SO-10, D-FAC-12); ไม่เปลี่ยน id, จำนวน 79 ข้อ, placeholder, `metric_spec` และ `schema_v`; ถ้อยคำ D-SM-03 คงเดิม
 - 2026-10-24 — kong อนุมัติ: จำกัดการแสดงผลใน UI ให้เห็นเฉพาะ Role ที่ผู้ใช้ประเมินได้ (SM/SA เห็นครบ 9; SC รวม `warehouse_staff`) แทนการเห็นครบ 9 Role ทุกคน; เพิ่ม acceptance matrix, History contract และเงื่อนไขเมื่อเสียสิทธิ์ใน Acceptance criteria. เป็น UI-only: การอ่านเอกสารใน CouchDB ยังเป็น shelter-wide; หากต้องห้ามดึงผลของ Role อื่นจริงต้องยกเป็น scope change แยก. ไม่เปลี่ยน data contract, schema, กฎเขียน VDU, Question Bank, id, `schema_v` (ไม่มี migration); ติดตามด้วย CR-153 + Decision log (ไม่เปิด CR ใหม่)
 - 2026-10-25 — kong อนุมัติ: Pass และ Fail ไม่บังคับ notes; Pending ยังบังคับ notes ที่ trim แล้วไม่ว่าง (รวมข้อที่ขาด SOP Parameter). ปรับถ้อยคำคำถามทั้ง 79 ข้อและชื่อช่องตัวเลข 19 ข้อในภาคผนวก A ให้อ่านเข้าใจง่ายโดยคงความหมาย; เพิ่มภาคผนวก B (ข้อความหน้าจอ ข้อความผลตรวจสอบจากตัวเลข และค่าที่ควรเหลือของ D-KS-10 ไม่ persist); UI ไม่แสดงรหัสคำถามกับสูตรเกณฑ์. ไม่เปลี่ยน id, จำนวนข้อ, placeholder, field keys, หน่วย, step, threshold, `question_set_version` และ `schema_v`; snapshot เดิมไม่ถูกแก้ย้อนหลัง. ต้อง redeploy `_design/access` ก่อนเปิด UI ใหม่ เพราะ VDU ตรวจถ้อยคำ canonical ชุดใหม่และผ่อนกฎ notes ของ Fail. เพิ่ม acceptance ของปุ่มบันทึก ปุ่มรายการยอดสต็อก และข้อความหน้าจอ
+- 2026-12-03 — แก้ตามรีวิว #1619: เติม `DST` (v2 เท่านั้น, ตาม CR-268) ในตารางฟิลด์ `role_code`, ตาราง Role mapping และ acceptance matrix; "ครบ 9" ของ SM/SA เป็น "ครบทุก Role (v1 9, v2 10)". ไม่เปลี่ยน Question Bank v1, จำนวนข้อ, id, `question_set_version` หรือ `schema_v`; บรรทัดสรุปและประวัติของ v1 คงเดิม

@@ -64,7 +64,6 @@
 					สร้าง QR ไม่สำเร็จ
 				</p>
 			{/await}
-			<p class="font-mono text-[10px] break-all text-slate-500">{pool._id}</p>
 		</div>
 
 		<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
@@ -91,8 +90,14 @@
 
 <style>
 	@media print {
-		:global(body:has(.pool-qr-label) *) {
+		/* `:where()` keeps this at zero class specificity so the label rule below wins (#1129). */
+		:global(body:where(:has(.pool-qr-label)) *) {
 			visibility: hidden;
+			transition: none !important;
+		}
+		/* `visibility: hidden` keeps layout height and can print a trailing blank page. */
+		:global(body:where(:has(.pool-qr-label)) > *:not(:has(.pool-qr-label))) {
+			display: none !important;
 		}
 		:global(.pool-qr-label),
 		:global(.pool-qr-label *) {
@@ -102,6 +107,8 @@
 			position: absolute !important;
 			inset: 0 auto auto 0 !important;
 			transform: none !important;
+			--tw-translate-x: 0px !important;
+			--tw-translate-y: 0px !important;
 			max-width: none !important;
 			width: 100% !important;
 			max-height: none !important;

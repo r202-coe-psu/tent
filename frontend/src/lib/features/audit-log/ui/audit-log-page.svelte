@@ -6,6 +6,8 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import DatePicker from '$lib/components/date-picker.svelte';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { useAuditLog } from '../application/queries';
 	import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../domain/audit-event';
@@ -142,11 +144,23 @@
 		</div>
 		<div class="space-y-1.5">
 			<Label for="audit-from" class="text-sm font-semibold text-slate-700">ตั้งแต่วันที่</Label>
-			<Input id="audit-from" type="date" bind:value={fromDate} class="h-11 sm:h-10" />
+			<DatePicker
+				id="audit-from"
+				bind:value={fromDate}
+				max={toDate || undefined}
+				format={formatThaiShortDate}
+				class="h-11 sm:h-10"
+			/>
 		</div>
 		<div class="space-y-1.5">
 			<Label for="audit-to" class="text-sm font-semibold text-slate-700">ถึงวันที่</Label>
-			<Input id="audit-to" type="date" bind:value={toDate} class="h-11 sm:h-10" />
+			<DatePicker
+				id="audit-to"
+				bind:value={toDate}
+				min={fromDate || undefined}
+				format={formatThaiShortDate}
+				class="h-11 sm:h-10"
+			/>
 		</div>
 		{#if isSystemAdmin}
 			<div class="space-y-1.5">

@@ -136,12 +136,16 @@ export {
 } from './domain/storage-points';
 
 export {
-	sumZoneCapacities,
-	capacityAlignment,
-	canSyncCapacityFromZones,
-	type ZoneCapacityLike,
-	type CapacityAlignment
-} from './domain/capacity-guide';
+	DEFAULT_ZONE_NAME,
+	isOpenZone,
+	sumOpenZoneCapacity,
+	sumClosedZoneCapacity,
+	hasDefaultZone,
+	makeDefaultZone,
+	withDefaultZone,
+	canDeleteZone,
+	zoneRuleIssues
+} from './domain/zone-capacity';
 
 export {
 	sumZoneAreas,
@@ -223,10 +227,8 @@ export { default as ShelterFormPage } from './ui/shelter-form-page.svelte';
 export { default as ShelterCloseDialog } from './ui/shelter-close-dialog.svelte';
 export { default as ShelterList } from './ui/shelter-list.svelte';
 export { default as BasicInfoSection } from './ui/basic-info-section.svelte';
-export { default as CapacitySection } from './ui/capacity-section.svelte';
-export { default as ZonesFacilitiesSection } from './ui/zones-facilities-section.svelte';
-export { default as CapacityFacilitiesSection } from './ui/zones-facilities-section.svelte';
-export { default as CapacityZoneGuideline } from './ui/capacity-zone-guideline.svelte';
+export { default as ZonesSection } from './ui/zones-section.svelte';
+export { default as SiteFacilitiesSection } from './ui/site-facilities-section.svelte';
 export { default as AreaZoneGuideline } from './ui/area-zone-guideline.svelte';
 export { default as FoodDistributionSection } from './ui/food-distribution-section.svelte';
 export { default as StoragePointsSection } from './ui/storage-points-section.svelte';

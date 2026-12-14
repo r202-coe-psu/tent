@@ -12,6 +12,7 @@ import { fetchDemographics } from '../data/demographics.api';
 import { fetchRegistrations } from '../data/registration.api';
 import { fetchStationTimes } from '../data/station-times.api';
 import { fetchZoneOccupancy } from '../data/zone-occupancy.api';
+import { fetchStationQueues } from '../data/station-queues.api';
 
 const DASHBOARD_STALE_TIME = 60 * 1000; // 1 นาที
 
@@ -24,7 +25,9 @@ export const dashboardKeys = {
 	registrations: (shelterCode: string, from?: string, to?: string) =>
 		[...dashboardKeys.all, 'registrations', shelterCode, from ?? null, to ?? null] as const,
 	stationTimes: (shelterCode: string, from?: string, to?: string) =>
-		[...dashboardKeys.all, 'stationTimes', shelterCode, from ?? null, to ?? null] as const
+		[...dashboardKeys.all, 'stationTimes', shelterCode, from ?? null, to ?? null] as const,
+	stationQueues: (shelterCode: string) =>
+		[...dashboardKeys.all, 'stationQueues', shelterCode] as const
 };
 
 export const useDashboardOccupancy = (code: () => string, enabled: () => boolean = () => true) =>
@@ -75,6 +78,15 @@ export const useDashboardZoneOccupancy = (code: () => string) =>
 	createQuery(() => ({
 		queryKey: dashboardKeys.zones(code()),
 		queryFn: () => fetchZoneOccupancy(code()),
+		enabled: !!code(),
+		staleTime: DASHBOARD_STALE_TIME
+	}));
+
+/** Current queue per intake station, counted by the BFF — the roster never reaches the browser. */
+export const useDashboardStationQueues = (code: () => string) =>
+	createQuery(() => ({
+		queryKey: dashboardKeys.stationQueues(code()),
+		queryFn: () => fetchStationQueues(code()),
 		enabled: !!code(),
 		staleTime: DASHBOARD_STALE_TIME
 	}));

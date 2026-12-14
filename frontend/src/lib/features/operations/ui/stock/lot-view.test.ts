@@ -1,3 +1,4 @@
+import { formatThaiShortDate } from '$lib/utils/date';
 import { describe, expect, it } from 'vitest';
 import type { StockLotBalance } from '../../domain/operations';
 import { buildLotRows } from './lot-view';
@@ -256,7 +257,7 @@ describe('buildLotRows expiry info', () => {
 	it('keeps an expired lot with stock, flagged expired with how long ago', () => {
 		const [r] = buildLotRows([lot({ lot_ref: 'a', lot: { expiry: iso(-2) } })], [], NOW);
 		expect(r.expiryState).toBe('expired');
-		expect(r.expiryRelative).toMatch(/^หมดแล้ว /);
+		expect(r.expiryRelative).toMatch(/^หมดอายุแล้ว /);
 	});
 
 	it('returns null for a lot without lot.expiry, even with a shelf life configured', () => {
@@ -265,5 +266,25 @@ describe('buildLotRows expiry info', () => {
 		expect(r.expiry).toBeNull();
 		expect(r.expiryRelative).toBeNull();
 		expect(r.expiryState).toBeNull();
+	});
+
+	it('shows the produced date only when staff entered one', () => {
+		const [auto] = buildLotRows(
+			[lot({ lot_ref: 'a', lot: { produced_at: iso(-10), expiry: iso(30) } })],
+			[],
+			NOW
+		);
+		expect(auto.producedDate).toBeNull();
+		const [entered] = buildLotRows(
+			[lot({ lot_ref: 'b', lot: { produced_at: '2026-09-01', expiry: iso(30) } })],
+			[],
+			NOW
+		);
+		expect(entered.producedDate).toBe(formatThaiShortDate('2026-09-01'));
+	});
+
+	it('gives the time in stock in whole days', () => {
+		const [r] = buildLotRows([lot({ lot_ref: 'a', received_at: iso(-10.6) })], [], NOW);
+		expect(r.inStock).toBe('10 วัน');
 	});
 });

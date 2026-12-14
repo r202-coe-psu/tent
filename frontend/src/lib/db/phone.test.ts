@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+	THAI_CONTACT_PHONE_MESSAGE,
 	THAI_MOBILE_PHONE_MESSAGE,
 	normalizeThaiPhone,
 	phoneSchema,
 	sanitizePhoneTyping,
+	thaiContactPhoneSchema,
 	thaiMobilePhoneSchema
 } from './model';
 
@@ -92,5 +94,33 @@ describe('thaiMobilePhoneSchema', () => {
 		);
 		expect(thaiMobilePhoneSchema.safeParse('0066891234567').success).toBe(false);
 		expect(thaiMobilePhoneSchema.safeParse('6689123456').success).toBe(false);
+	});
+});
+
+describe('thaiContactPhoneSchema', () => {
+	it('accepts 10-digit mobiles and 9-digit landlines, normalizing separators and +66', () => {
+		expect(thaiContactPhoneSchema.parse('0812345678')).toBe('0812345678');
+		expect(thaiContactPhoneSchema.parse('074-123456')).toBe('074123456');
+		expect(thaiContactPhoneSchema.parse('(02) 123 4567')).toBe('021234567');
+		expect(thaiContactPhoneSchema.parse('+66 81 234 5678')).toBe('0812345678');
+		expect(thaiContactPhoneSchema.parse('+6621234567')).toBe('021234567');
+	});
+
+	it('keeps blank as an empty string (optional, stored shape unchanged)', () => {
+		expect(thaiContactPhoneSchema.parse('')).toBe('');
+		expect(thaiContactPhoneSchema.parse('   ')).toBe('');
+	});
+
+	it('rejects wrong lengths, missing leading 0 and letters with the shared message', () => {
+		for (const v of ['08123456', '08123456789', '812345678', 'abc', '081234567x', '1234']) {
+			const r = thaiContactPhoneSchema.safeParse(v);
+			expect(r.success, v).toBe(false);
+			expect(r.error?.issues[0].message).toBe(THAI_CONTACT_PHONE_MESSAGE);
+		}
+	});
+
+	it('does not break typing: sanitizePhoneTyping keeps 9- and 10-digit local numbers whole', () => {
+		expect(sanitizePhoneTyping('074123456')).toBe('074123456');
+		expect(sanitizePhoneTyping('0812345678')).toBe('0812345678');
 	});
 });

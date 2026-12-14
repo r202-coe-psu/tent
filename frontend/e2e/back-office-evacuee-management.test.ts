@@ -172,7 +172,7 @@ test.describe(
 			await selectActiveShelter(page, shelterCode!);
 
 			await page.goto('/back-office/evacuee-management?tab=household');
-			await expect(page.getByRole('button', { name: 'รายชื่อครอบครัว' })).toBeVisible();
+			await expect(page.getByRole('button', { name: 'รายการครอบครัว' })).toBeVisible();
 
 			const householdRow = page.locator('table tbody tr').filter({ hasText: HEAD_FULL });
 			await expect(async () => {
@@ -199,11 +199,12 @@ test.describe(
 
 			const zoneCard = page
 				.locator('div.rounded-xl')
-				.filter({ has: page.getByRole('heading', { name: 'ความเต็มรายโซน' }) });
+				.filter({ has: page.getByRole('heading', { name: 'ความจุแต่ละโซน' }) });
 
 			await page.goto('/back-office/overview/evacuees');
-			await expect(zoneCard.getByText('ศูนย์นี้ยังไม่มีโซน')).toBeVisible({ timeout: 30_000 });
-			await expect(page.getByRole('heading', { name: 'ภาพรวมความจุ' })).toHaveCount(0);
+			const defaultZone = zoneCard.getByRole('listitem').filter({ hasText: 'โซนปกติ' });
+			await expect(defaultZone).toBeVisible({ timeout: 30_000 });
+			await expect(defaultZone).toContainText('0 / 40 คน');
 
 			await page.goto(`/system-management/shelters/edit/${shelterCode}`);
 			await configureOnsiteShelterViaUi(page, shelterCode!, {
@@ -217,7 +218,7 @@ test.describe(
 			await expect(zoneRow).toContainText('0%');
 
 			await expect(page.getByRole('heading', { name: 'ภาพรวมความจุ' })).toBeVisible();
-			await expect(page.getByRole('img', { name: 'ใช้ความจุไป 0% (0 จาก 20 คน)' })).toBeVisible();
+			await expect(page.getByRole('img', { name: 'ใช้ความจุไป 0% (0 จาก 60 คน)' })).toBeVisible();
 		});
 
 		test('check-in without a zone asks for one in a modal, not window.prompt (#1410)', async ({

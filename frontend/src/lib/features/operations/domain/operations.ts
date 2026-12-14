@@ -199,12 +199,18 @@ export const stockLotSchema = z
 		path: ['storage_zone']
 	});
 
-/** `YYMMDD` of a date, in the caller's local time (the lot label is read by staff on site). */
+const BANGKOK_DATE_PARTS = new Intl.DateTimeFormat('en-GB', {
+	timeZone: 'Asia/Bangkok',
+	year: '2-digit',
+	month: '2-digit',
+	day: '2-digit'
+});
+
+/** `YYMMDD` of a date on the Asia/Bangkok calendar — independent of the host TZ (server is UTC). */
 export function lotDateStamp(date: Date): string {
-	const yy = String(date.getFullYear() % 100).padStart(2, '0');
-	const mm = String(date.getMonth() + 1).padStart(2, '0');
-	const dd = String(date.getDate()).padStart(2, '0');
-	return `${yy}${mm}${dd}`;
+	const part = (type: string) =>
+		BANGKOK_DATE_PARTS.formatToParts(date).find((p) => p.type === type)?.value ?? '';
+	return `${part('year')}${part('month')}${part('day')}`;
 }
 
 /** `lot_counter` doc `_id` for a day stamp (`YYMMDD`) — CR-244 FR-1. */
@@ -945,7 +951,7 @@ export function createLegacyFlow2StockLedger(
 export const receiveSourceSchema = z.enum([
 	'donation', // บริจาค (ประชาชน / เอกชน / มูลนิธิ)
 	'transfer_in', // โอนมาจากศูนย์อื่น
-	'manual' // กรอกเอง / ปรับปรุงสต๊อก
+	'manual' // กรอกเอง / ปรับปรุงสต็อก
 ]);
 export type ReceiveSource = z.infer<typeof receiveSourceSchema>;
 
@@ -972,9 +978,9 @@ const REASON_BY_RECEIVE_SOURCE: Record<ReceiveSource, LedgerReason> = {
  */
 export const receiveInputSchema = z
 	.object({
-		item_id: z.string().min(1),
+		item_id: z.string().min(1, 'กรุณาเลือกสินค้า'),
 		qty: qtyStrCoercePositiveSchema,
-		unit: z.string().trim().min(1),
+		unit: z.string().trim().min(1, 'กรุณาระบุหน่วย'),
 		source: receiveSourceSchema,
 		ref_id: z.string().nullable().default(null),
 		lot: stockLotSchema.optional(),
@@ -1722,14 +1728,14 @@ export type ReceivedItemInput = z.input<typeof receivedItemSchema>;
  * so this schema (plus `transition()`) is the only thing enforcing it.
  */
 export const dispatchInfoSchema = z.object({
-	driver_name: z.string().trim().min(1, 'Driver name is required to dispatch a transfer'),
-	vehicle_plate: z.string().trim().min(1, 'Vehicle plate is required to dispatch a transfer')
+	driver_name: z.string().trim().min(1, 'กรุณาระบุชื่อผู้ขับขี่'),
+	vehicle_plate: z.string().trim().min(1, 'กรุณาระบุทะเบียนรถ')
 });
 export type DispatchInfoInput = z.input<typeof dispatchInfoSchema>;
 
 /** CR-089 FR-03 — cancelling a transfer must say why. */
 export const cancelInfoSchema = z.object({
-	cancel_reason: z.string().trim().min(1, 'A reason is required to cancel a transfer')
+	cancel_reason: z.string().trim().min(1, 'กรุณาระบุเหตุผลที่ยกเลิก')
 });
 export type CancelInfoInput = z.input<typeof cancelInfoSchema>;
 

@@ -133,31 +133,6 @@ export interface TicketFilterOptions {
 	createdTo?: string;
 }
 
-/** Statuses where the warehouse side must act next. */
-export const WAREHOUSE_FOLLOW_UP_STATUSES: readonly RequisitionTicketStatus[] = [
-	'PENDING_PICK',
-	'READY_FOR_DISPATCH',
-	'RETURN_PENDING_RECEIPT',
-	'RETURN_COMPLETED'
-];
-
-/** Statuses where the frontline side must act next. */
-export const FRONTLINE_FOLLOW_UP_STATUSES: readonly RequisitionTicketStatus[] = ['IN_TRANSIT'];
-
-/**
- * Statuses that need follow-up from the current user, by role capability.
- * Empty when the user has neither capability.
- */
-export function followUpStatusesFor(caps: {
-	canWarehouse: boolean;
-	canFrontline: boolean;
-}): RequisitionTicketStatus[] {
-	const out: RequisitionTicketStatus[] = [];
-	if (caps.canWarehouse) out.push(...WAREHOUSE_FOLLOW_UP_STATUSES);
-	if (caps.canFrontline) out.push(...FRONTLINE_FOLLOW_UP_STATUSES);
-	return out;
-}
-
 /** Statuses selectable while `groupId` is active (all statuses for `all`). */
 export function statusesForGroup(
 	groupId: TicketWorkflowGroupId

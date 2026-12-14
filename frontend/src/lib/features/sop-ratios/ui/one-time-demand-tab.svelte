@@ -283,7 +283,7 @@
 						>
 					</span>
 					<span class="whitespace-nowrap">
-						จิตอาสา <span class="font-semibold tabular-nums"
+						อาสาสมัคร <span class="font-semibold tabular-nums"
 							>{formatQty(peopleQuery.data.volunteers)}</span
 						>
 					</span>
@@ -346,7 +346,7 @@
 					/>
 					<Input
 						type="search"
-						class="pl-9"
+						class="h-10 rounded-lg pl-9 shadow-2xs"
 						placeholder="ค้นหาชื่อสินค้า (เช่น เต็นท์, มุ้ง)..."
 						aria-label="ค้นหาสินค้า"
 						bind:value={search}

@@ -25,7 +25,9 @@ export class BackOfficePage {
 	): Promise<SeededTicket> {
 		const page = this.page;
 		await page.goto('/back-office/distribution');
-		await expect(page.getByRole('heading', { name: 'ระบบเบิกจ่ายพัสดุและอาหาร' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'จัดการเบิกจ่ายพัสดุและอาหาร', level: 2 })
+		).toBeVisible();
 		await page.getByRole('button', { name: 'สร้างใบเบิกจ่าย' }).click();
 		const createDialog = page.getByRole('dialog', { name: /สร้างใบเบิกจ่ายพัสดุและอาหาร/ });
 		await createDialog.getByRole('radio', { name: /พัสดุและสิ่งของ/ }).click();
