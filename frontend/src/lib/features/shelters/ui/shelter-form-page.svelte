@@ -1195,6 +1195,18 @@
 									<ClipboardCheck class="h-4 w-4 text-slate-600" />
 									<span>แบบประเมินความพร้อม</span>
 								</a>
+								<!-- CR-277 FR-22: the header (and its delete button) is desktop-only here. -->
+								{#if liveEdit && allowSoftDelete && isSA && shelterQuery.data}
+									<Button
+										type="button"
+										class="btn-destructive-brand mt-2 min-h-11 w-full gap-1.5"
+										onclick={() => (softDeleteOpen = true)}
+										data-testid="soft-delete-shelter-mobile"
+									>
+										<Trash2 class="h-4 w-4" aria-hidden="true" />
+										<span>ลบศูนย์</span>
+									</Button>
+								{/if}
 							</div>
 						{/if}
 					</div>

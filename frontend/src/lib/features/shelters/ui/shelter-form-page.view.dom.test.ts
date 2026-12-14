@@ -11,6 +11,10 @@ vi.mock('$lib/features/audit-log', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/features/audit-log')>()),
 	EntityHistory: (await import('./__fixtures__/empty-component.svelte')).default
 }));
+// A system admin: the delete and restore buttons are SA-only.
+vi.mock('$lib/stores/auth.svelte', () => ({
+	authStore: { needsReauth: false, user: { name: 'sa01', roles: ['system_admin'] } }
+}));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('$app/forms', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$app/forms')>()),
@@ -59,9 +63,12 @@ async function settle() {
 	}
 }
 
-async function render(deletedView: boolean) {
+async function render(deletedView: boolean, allowSoftDelete = false) {
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	instance = mount(Harness, { target: document.body, props: { client, code: CODE, deletedView } });
+	instance = mount(Harness, {
+		target: document.body,
+		props: { client, code: CODE, deletedView, allowSoftDelete }
+	});
 	await settle();
 }
 
@@ -87,5 +94,30 @@ describe('ShelterFormPage — maps on the deleted shelter view (CR-277 FR-21)', 
 		await render(false);
 		expect(probes().length).toBeGreaterThan(0);
 		for (const p of probes()) expect(p.dataset.disabled).toBe('false');
+	});
+});
+
+describe('ShelterFormPage — delete on a phone (CR-277 FR-22)', () => {
+	const mobileDelete = () =>
+		document.body.querySelector(
+			'[data-testid="shelter-mobile-menu"] [data-testid="soft-delete-shelter-mobile"]'
+		);
+
+	it('puts "ลบศูนย์" in the phone menu card, since the header is desktop-only', async () => {
+		served = doc();
+		await render(false, true);
+		expect(mobileDelete()?.textContent).toContain('ลบศูนย์');
+	});
+
+	it('has no delete on a page that does not allow it, nor on the deleted view', async () => {
+		served = doc();
+		await render(false, false);
+		expect(mobileDelete()).toBeNull();
+		unmount(instance!);
+		document.body.innerHTML = '';
+
+		served = doc({ deleted_at: '2026-12-14T00:00:00.000Z' } as Partial<ShelterSummary>);
+		await render(true, true);
+		expect(mobileDelete()).toBeNull();
 	});
 });

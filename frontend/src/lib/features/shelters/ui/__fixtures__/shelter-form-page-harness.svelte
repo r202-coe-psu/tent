@@ -6,10 +6,22 @@
 	let {
 		client,
 		code,
-		deletedView = false
-	}: { client: QueryClient; code: string; deletedView?: boolean } = $props();
+		deletedView = false,
+		allowSoftDelete = false
+	}: {
+		client: QueryClient;
+		code: string;
+		deletedView?: boolean;
+		allowSoftDelete?: boolean;
+	} = $props();
 </script>
 
 <QueryClientProvider {client}>
-	<ShelterFormPage id={code} isEdit={true} {deletedView} basePath="/back-office/shelters" />
+	<ShelterFormPage
+		id={code}
+		isEdit={true}
+		{deletedView}
+		{allowSoftDelete}
+		basePath="/back-office/shelters"
+	/>
 </QueryClientProvider>
