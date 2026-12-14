@@ -18,7 +18,11 @@ export function shelterDbName(code: string): string {
 	return `shelter_${code.toLowerCase()}`;
 }
 
-/** Mango index definitions required by referral list/find (CR-045). */
+/**
+ * Mango index definitions required by referral list/find (CR-045). `referral-type-status-idx`
+ * is generic `(type, status)` and also serves the open-donation read of incoming stock
+ * (`readOpenDonations`, #1280) — dropping it makes that read scan every donation.
+ */
 export const REFERRAL_MANGO_INDEXES = [
 	{
 		index: { fields: ['type', 'status'] },

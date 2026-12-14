@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ulid } from '$lib/db/ulid';
+import { seedEvacueeId } from './seed/seed-ulid';
 import { unseedBulkEvacuees } from './unseed-bulk-evacuees';
 import type { CouchReq } from './unseed-stock';
 
@@ -15,7 +17,8 @@ function fakeCouch(ids: string[], failIds: string[] = []) {
 			const start = JSON.parse(q.get('startkey') ?? '""') as string;
 			const end = JSON.parse(q.get('endkey') ?? '""') as string;
 			const matched = [...rows.values()]
-				.filter((r) => r.id >= start && r.id < end)
+				// Prefix reads pass an exclusive end (`…\ufff0`), the ULID window an inclusive one.
+				.filter((r) => r.id >= start && r.id <= end)
 				.sort((a, b) => (a.id < b.id ? -1 : 1))
 				.map((r) => ({ id: r.id, value: { rev: r.rev } }));
 			return { status: 200, data: { rows: matched } };
@@ -35,8 +38,13 @@ function fakeCouch(ids: string[], failIds: string[] = []) {
 	return { req, bulkCalls, remaining: () => [...rows.keys()] };
 }
 
+/** Pre-#1678 ids: every kind prefixed. Households and movements still look like this. */
 const bulk = (kind: string, slug: string, n: number) =>
 	Array.from({ length: n }, (_, i) => `${kind}:seed-bulk:${slug}:${String(i).padStart(6, '0')}`);
+
+/** #1678 bulk evacuees: ULIDs in the reserved bulk window. */
+const bulkEvacuees = (shelter: string, n: number) =>
+	Array.from({ length: n }, (_, i) => seedEvacueeId('bulk', shelter, i));
 
 describe('unseedBulkEvacuees', () => {
 	beforeEach(() => {
@@ -46,13 +54,16 @@ describe('unseedBulkEvacuees', () => {
 
 	const keep = [
 		...bulk('evacuee', 'sh002', 3), // other shelter's bulk volume
-		'evacuee:seed-st:sh004:0001', // staging volume of the same shelter
+		'evacuee:seed-st:sh004:0001', // staging volume of the same shelter (pre-#1678)
+		seedEvacueeId('staging', 'SH004', 0), // staging volume of the same shelter (#1678)
+		seedEvacueeId('staging', 'SH004', 999_999),
+		`evacuee:${ulid()}`, // registered through the app
 		'household:seed-st:sh004:hh-0001',
 		'shelter:sh004',
 		'stock_ledger:abc'
 	];
 	const mine = [
-		...bulk('evacuee', 'sh004', 4),
+		...bulkEvacuees('SH004', 4),
 		...bulk('household', 'sh004', 2),
 		...bulk('movement', 'sh004', 5)
 	];
@@ -75,8 +86,18 @@ describe('unseedBulkEvacuees', () => {
 		expect(couch.remaining().sort()).toEqual([...keep].sort());
 	});
 
+	it('also removes evacuees with pre-#1678 ids so an old volume can be cleared', async () => {
+		const legacy = bulk('evacuee', 'sh004', 3);
+		const couch = fakeCouch([...mine, ...legacy, ...keep]);
+
+		const result = await unseedBulkEvacuees('SH004', { confirm: true, req: couch.req });
+
+		expect(result.counts.evacuee).toBe(4 + 3);
+		expect(couch.remaining().sort()).toEqual([...keep].sort());
+	});
+
 	it('deletes in chunks of 500', async () => {
-		const couch = fakeCouch(bulk('evacuee', 'sh004', 1100));
+		const couch = fakeCouch(bulkEvacuees('SH004', 1100));
 
 		await unseedBulkEvacuees('SH004', { confirm: true, req: couch.req });
 
@@ -85,7 +106,7 @@ describe('unseedBulkEvacuees', () => {
 	});
 
 	it('throws with the failure count when some docs cannot be deleted', async () => {
-		const ids = bulk('evacuee', 'sh004', 5);
+		const ids = bulkEvacuees('SH004', 5);
 		const couch = fakeCouch(ids, [ids[1], ids[3]]);
 
 		await expect(unseedBulkEvacuees('SH004', { confirm: true, req: couch.req })).rejects.toThrow(

@@ -36,6 +36,9 @@ export interface CoverageViewResident extends CoverageResident {
 	/** Zone at the end of the last day of the range (see `zoneOnDay`). */
 	zone: string | null;
 	householdId: string | null;
+	/** Name parts, for views that show a masked name (the table keeps showing `name`). */
+	firstName?: string;
+	lastName?: string;
 }
 
 /** The days the report covers, or `invalid` for a range that is empty, reversed or in the future. */
@@ -137,6 +140,13 @@ export type CoverageFilter = 'all' | 'complete' | 'incomplete' | 'partial' | 'no
 
 export interface CoverageListRow extends MealCoverageRow {
 	zone: string | null;
+	firstName?: string;
+	lastName?: string;
+}
+
+/** Only judged rows can fall short: someone there part of the day is never counted as short. */
+export function isShortOfMeals(row: Pick<CoverageListRow, 'judgedDays' | 'complete'>): boolean {
+	return row.judgedDays > 0 && !row.complete;
 }
 
 export interface CoverageViewRow extends CoverageListRow {
@@ -166,6 +176,8 @@ export function coverageResidents(input: {
 		return {
 			id: e._id,
 			name: names.get(e._id) ?? e._id,
+			firstName: e.first_name,
+			lastName: e.last_name,
 			zone: lastDay
 				? zoneOnDay({ day: lastDay, movements, currentZone: e.current_stay?.zone })
 				: null,
@@ -184,8 +196,16 @@ export function attachZones(
 	rows: readonly MealCoverageRow[],
 	residents: readonly CoverageViewResident[]
 ): CoverageListRow[] {
-	const zoneById = new Map(residents.map((r) => [r.id, r.zone]));
-	return rows.map((r) => ({ ...r, zone: zoneById.get(r.id) ?? null }));
+	const byId = new Map(residents.map((r) => [r.id, r]));
+	return rows.map((r) => {
+		const resident = byId.get(r.id);
+		return {
+			...r,
+			zone: resident?.zone ?? null,
+			firstName: resident?.firstName,
+			lastName: resident?.lastName
+		};
+	});
 }
 
 /**

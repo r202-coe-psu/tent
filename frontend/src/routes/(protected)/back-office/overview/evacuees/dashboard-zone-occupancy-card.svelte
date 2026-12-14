@@ -104,7 +104,28 @@
 			</ul>
 		{/if}
 	</div>
-	{#if status === 'success' && zones.length > 0}
+	{#if status === 'pending'}
+		<div
+			class="flex min-w-0 flex-col rounded-xl border bg-card p-4 shadow-sm sm:p-6"
+			role="status"
+			aria-busy="true"
+			aria-label="กำลังโหลดภาพรวมความจุ"
+		>
+			<Skeleton class="mb-4 h-4 w-32" />
+			<div
+				class="flex flex-1 flex-col items-center justify-center gap-6 sm:flex-row sm:justify-around"
+			>
+				<Skeleton class="size-36 shrink-0 rounded-full" />
+				<div class="space-y-3">
+					<Skeleton class="h-5 w-28" />
+					<Skeleton class="h-4 w-24" />
+					<Skeleton class="h-4 w-24" />
+					<Skeleton class="h-4 w-24" />
+					<Skeleton class="h-4 w-24" />
+				</div>
+			</div>
+		</div>
+	{:else if status === 'success' && zones.length > 0}
 		<DashboardZoneSummaryCard {summary} />
 	{/if}
 </div>

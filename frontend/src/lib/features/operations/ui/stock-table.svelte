@@ -75,7 +75,6 @@
 		STOCK_PAGE_SIZE,
 		type StockUrlState
 	} from './stock/stock-url-state';
-	import { aggregateIncoming } from '../domain/incoming-stock';
 	import {
 		negativeLotSummary,
 		negativeLots,
@@ -154,11 +153,9 @@
 		() => isSA && showOverall
 	);
 	const incomingTotals = $derived(
-		includeIncoming && incomingQuery.data ? aggregateIncoming(incomingQuery.data.rows) : []
+		includeIncoming && incomingQuery.data ? incomingQuery.data.items : []
 	);
-	const unmatchedCount = $derived(
-		includeIncoming ? (incomingQuery.data?.unmatched.length ?? 0) : 0
-	);
+	const unmatchedCount = $derived(includeIncoming ? (incomingQuery.data?.unmatched_count ?? 0) : 0);
 	// A failed read must not look like "nothing is coming".
 	const incomingError = $derived(
 		includeIncoming && incomingQuery.isError
