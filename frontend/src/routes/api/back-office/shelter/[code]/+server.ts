@@ -16,6 +16,8 @@ import {
 	resolveOperationStatus,
 	isExternalShelter,
 	externalInvariantIssues,
+	sumOpenZoneCapacity,
+	zoneRuleIssues,
 	type ShelterMaster,
 	validateSiteKindChange
 } from '$lib/features/shelters/server';
@@ -201,6 +203,13 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 				if (siteKindError) throw new ServiceError('VALIDATION', siteKindError);
 			}
 			const next: Record<string, unknown> = { ...patch };
+			if (input.zones !== undefined && current.is_external !== true) {
+				const issue = zoneRuleIssues({ is_external: false, zones: input.zones })[0];
+				if (issue) throw new ServiceError('VALIDATION', issue.message);
+				next.capacity = sumOpenZoneCapacity(input.zones);
+			} else if (current.is_external !== true) {
+				delete next.capacity;
+			}
 			if (input.common_areas && !sentSubStorage) {
 				// Keep the points added elsewhere (e.g. via /storage-points) since the form loaded.
 				next.common_areas = {

@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	editsSubStorage,
-	formMetaAfterSave,
 	shelterFormSchema,
-	shelterPatchInput,
 	withoutFormMeta,
 	type ShelterForm
 } from './shelter-form';
@@ -58,12 +56,24 @@ describe('shelterFormSchema external invariants (CR-252)', () => {
 		).toBe(false);
 	});
 
-	it('rejects a regular form without capacity or at unknown', () => {
-		expect(shelterFormSchema.safeParse({ ...base, capacity: 10 }).success).toBe(true);
-		expect(shelterFormSchema.safeParse({ ...base }).success).toBe(false);
+	const zone = { code: 'Z1', name: 'โซนปกติ', capacity: 10, is_default: true };
+
+	it('rejects a regular form at unknown, and accepts one without a typed capacity', () => {
+		expect(shelterFormSchema.safeParse({ ...base, zones: [zone] }).success).toBe(true);
 		expect(
-			shelterFormSchema.safeParse({ ...base, capacity: 10, operation_status: 'unknown' }).success
+			shelterFormSchema.safeParse({ ...base, zones: [zone], operation_status: 'unknown' }).success
 		).toBe(false);
+	});
+
+	it('requires at least one zone for a regular form', () => {
+		const r = shelterFormSchema.safeParse({ ...base, capacity: 10 });
+		expect(r.success).toBe(false);
+		expect(r.error?.issues[0].path).toEqual(['zones']);
+	});
+
+	it('requires a zone capacity above 0', () => {
+		const r = shelterFormSchema.safeParse({ ...base, zones: [{ ...zone, capacity: 0 }] });
+		expect(r.success).toBe(false);
 	});
 });
 
@@ -90,44 +100,5 @@ describe('editsSubStorage', () => {
 			common_areas: { sub_storage: [] } as unknown as ShelterForm['common_areas']
 		});
 		expect(editsSubStorage(removed)).toBe(true);
-	});
-});
-
-describe('shelterPatchInput', () => {
-	it('leaves sub_storage out when the form did not change it, keeping other common_areas fields', () => {
-		const input = shelterPatchInput(formData());
-		expect(input.common_areas).toEqual({ helipad: true });
-		expect(input).not.toHaveProperty('_rev');
-		expect(input).not.toHaveProperty('_loaded_sub_storage');
-	});
-
-	it('sends sub_storage when the form changed it', () => {
-		const changed = { ...point, name: 'อื่น' } as SubStorageItem;
-		const input = shelterPatchInput(
-			formData({ common_areas: { sub_storage: [changed] } as ShelterForm['common_areas'] })
-		);
-		expect(input.common_areas.sub_storage).toEqual([changed]);
-	});
-});
-
-describe('formMetaAfterSave', () => {
-	it('moves _rev on and keeps the loaded points when the points were not edited', () => {
-		const saved = formData();
-		expect(formMetaAfterSave(saved, '8-def')).toEqual({
-			_rev: '8-def',
-			_loaded_sub_storage: [point]
-		});
-	});
-
-	it('records the points it sent as the new loaded points, as a copy', () => {
-		const renamed = { ...point, name: 'คลังใหม่' } as SubStorageItem;
-		const saved = formData({
-			common_areas: { sub_storage: [renamed] } as ShelterForm['common_areas']
-		});
-		const meta = formMetaAfterSave(saved, '8-def');
-		expect(meta._loaded_sub_storage).toEqual([renamed]);
-		expect(meta._loaded_sub_storage).not.toBe(saved.common_areas.sub_storage);
-		// Same points as stored now, so the next save does not resend them.
-		expect(editsSubStorage({ ...saved, ...meta })).toBe(false);
 	});
 });

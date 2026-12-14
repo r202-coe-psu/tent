@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { createShelterSchema, DEFAULT_SITE_KIND } from '$lib/features/shelters/server';
-import { foodDistributionPointSchema, petPolicySchema, zoneSchema } from '$lib/features/shelters';
+import {
+	foodDistributionPointSchema,
+	makeDefaultZone,
+	petPolicySchema,
+	sumOpenZoneCapacity,
+	zoneSchema
+} from '$lib/features/shelters';
 import { ulid } from '$lib/db/ulid';
 import {
 	FIELD_SEPARATOR,
@@ -105,6 +111,7 @@ export interface RowValidation {
 /** The stored shelter, as far as {@link buildUpdatePayload} needs to read it. */
 export interface ExistingShelterPolicy {
 	admission_policy?: { supported_vulnerable_groups?: string[] } | null;
+	zones?: readonly unknown[] | null;
 	food_distribution_points?: ShelterInput['food_distribution_points'];
 	feature_flags?: ShelterInput['feature_flags'];
 	common_areas?: { sub_storage?: readonly Partial<SubStorageItem>[] } | null;
@@ -166,6 +173,10 @@ export function buildUpdatePayload(
 	delete rest.operating_org;
 	delete rest.delivery_note;
 	if (options.siteKindBlank === true) delete rest.site_kind;
+	if (isOnlyImportDefaultZone(shelter.zones) && (existing?.zones?.length ?? 0) > 0) {
+		delete rest.zones;
+		delete rest.capacity;
+	}
 	return {
 		...(rest as Omit<ShelterInput, 'municipality_zone'>),
 		...(existing?.feature_flags !== undefined ? { feature_flags: existing.feature_flags } : {}),
@@ -446,6 +457,16 @@ function resolveSubStorage(raw: RawRow, sink: ErrorSink) {
 
 // ===== zones (N:1 sheet) =====
 
+export const IMPORT_DEFAULT_ZONE_CAPACITY = 10;
+
+function importDefaultZone(): ParsedZone {
+	return { ...makeDefaultZone(), capacity: IMPORT_DEFAULT_ZONE_CAPACITY };
+}
+
+function isOnlyImportDefaultZone(zones: readonly { is_default?: boolean | null }[] | undefined) {
+	return (zones?.length ?? 0) > 0 && zones!.every((zone) => zone.is_default === true);
+}
+
 type ParsedZone = z.infer<typeof zoneSchema>;
 
 function buildZones(zoneRows: readonly RawSheetRow[], sink: ErrorSink): ParsedZone[] {
@@ -716,7 +737,8 @@ export function validateRow(
 
 	const petCategories = petPolicy === 'conditional' ? buildPetCategories(raw, sink) : [];
 
-	const zones = buildZones(zoneRows, sink);
+	const parsedZones = buildZones(zoneRows, sink);
+	const zones = !isExternal && zoneRows.length === 0 ? [importDefaultZone()] : parsedZones;
 	const foodDistributionPoints = buildFoodDistributionPoints(foodPointRows, sink);
 
 	const capacityCell = cell(raw, H.capacity);
@@ -762,7 +784,7 @@ export function validateRow(
 				phone: strOrNull(cell(raw, H.kitchen_lead_phone))
 			}
 		},
-		capacity: numOrUndef(capacityCell),
+		capacity: isExternal ? numOrUndef(capacityCell) : sumOpenZoneCapacity(zones),
 		area_m2: numOrUndef(cell(raw, H.area_m2)),
 		facilities: {
 			toilets_male: numOrUndef(cell(raw, H.toilets_male)),
@@ -843,10 +865,15 @@ export function validateRow(
 				sink.push(path, issue.message);
 				continue;
 			}
-			// Give the required-capacity case a Thai message (schema can't, the value is undefined).
-			const message =
-				header === H.capacity && capacityCell === '' ? 'ต้องระบุความจุสูงสุด (คน)' : issue.message;
-			sink.push(header, message);
+			if (header === H.capacity && !isExternal) {
+				if (parsedZones.length < zoneRows.length) continue;
+				sink.push(
+					H.zone_capacity,
+					'ความจุศูนย์คำนวณจากผลรวมความจุโซนที่เปิด — ต้องมีโซนที่เปิดและมีความจุรวมมากกว่า 0'
+				);
+				continue;
+			}
+			sink.push(header, issue.message);
 		}
 	}
 
