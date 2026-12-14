@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -89,6 +90,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Lock from '@lucide/svelte/icons/lock';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	const sessionId = $derived(page.params.session_id);
 	const planIdParam = $derived(page.url.searchParams.get('plan_id'));
@@ -108,6 +110,7 @@
 	const unitsQuery = useUnitsOfMeasure();
 	const units = $derived(unitsQuery.data ?? []);
 	const unitLabel = (code: string) => formatUnit(code, units, langState.current);
+	const shortUnitLabel = (code: string) => formatUnit(code, units, langState.current, true);
 	const dimensions = useUnitDimensionResolver();
 	const supplyItems = useSupplyItems();
 	const stock = useStockBalance();
@@ -467,17 +470,23 @@
 
 	const LINE_STATUS: Record<
 		IngredientLineAssessment['kind'],
-		{ label: string; class: string; hint?: string }
+		{ label: string; icon: Component; class: string; hint?: string }
 	> = {
-		ok: { label: 'พร้อม', class: 'border-emerald-200 bg-emerald-50 text-emerald-900' },
-		short: { label: 'ของในคลังไม่พอ', class: 'border-red-200 bg-red-50 text-red-900' },
+		ok: {
+			label: 'พร้อม',
+			icon: CheckCircle2,
+			class: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+		},
+		short: { label: 'ขาด', icon: XCircle, class: 'border-red-200 bg-red-50 text-red-900' },
 		unknown_item: {
 			label: 'ไม่พบวัตถุดิบ',
+			icon: CircleHelp,
 			class: 'border-slate-200 bg-slate-100 text-slate-700',
 			hint: 'วัตถุดิบนี้ไม่มีในระบบหรือถูกปิดใช้งานแล้ว ตรวจสอบสต็อกไม่ได้'
 		},
 		unknown_uom: {
-			label: 'หน่วยไม่ตรงกับคลัง',
+			label: 'หน่วยไม่ตรงคลัง',
+			icon: CircleHelp,
 			class: 'border-slate-200 bg-slate-100 text-slate-700',
 			hint: 'หน่วยนี้ไม่ตรงกับหน่วยของวัตถุดิบในคลัง ตรวจสอบสต็อกไม่ได้'
 		}
@@ -1083,6 +1092,7 @@
 
 						{#if recipeMode === 'bom'}
 							<RecipeRecommendationSelect
+								id="bom-recipe"
 								{recommendations}
 								value={selectedRecipeId}
 								onSelect={applyRecipe}
@@ -1201,7 +1211,7 @@
 				</Card.Header>
 				<Card.Content class="space-y-3 text-sm">
 					<div class="overflow-hidden rounded-lg border">
-						<Table.Root class="min-w-xl">
+						<Table.Root>
 							<Table.Header class="bg-muted/40 text-sm">
 								<Table.Row>
 									<Table.Head>วัตถุดิบ</Table.Head>
@@ -1251,7 +1261,7 @@
 													class="h-8 w-24 [appearance:textfield] text-right text-sm font-semibold tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 												/>
 												<span class="w-16 truncate text-left text-xs text-muted-foreground"
-													>{unitLabel(ing.unit)}</span
+													>{shortUnitLabel(ing.unit)}</span
 												>
 											</div>
 											<CountFieldError
@@ -1263,17 +1273,20 @@
 										<Table.Cell class="text-right text-slate-700 tabular-nums">
 											{#if line.kind === 'ok' || line.kind === 'short'}
 												{line.onHand}
-												{unitLabel(ing.unit)}
+												{shortUnitLabel(ing.unit)}
 											{:else}
 												–<span class="sr-only">ไม่ทราบยอดในคลัง</span>
 											{/if}
 										</Table.Cell>
 										<Table.Cell class="text-center">
 											<span
-												class="inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap {status.class}"
+												class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums {status.class}"
 												title={status.hint}
 											>
-												{status.label}
+												<status.icon class="h-3.5 w-3.5 shrink-0" />
+												{line.kind === 'short'
+													? `${status.label} ${line.shortfall} ${shortUnitLabel(ing.unit)}`
+													: status.label}
 											</span>
 										</Table.Cell>
 										<Table.Cell class="w-8 p-1 text-center">
@@ -1293,10 +1306,6 @@
 							</Table.Body>
 						</Table.Root>
 					</div>
-
-					{#if selectedRecommendation && !isIngredientsManuallyEdited}
-						<RecipeStockSummary recommendation={selectedRecommendation} target={scalingTarget} />
-					{/if}
 
 					<!-- Add Ingredient Form / Button -->
 					{#if showAddIngredient}
@@ -1384,6 +1393,10 @@
 							<Plus class="h-3.5 w-3.5" />
 							เพิ่มวัตถุดิบ
 						</Button>
+					{/if}
+
+					{#if selectedRecommendation && !isIngredientsManuallyEdited}
+						<RecipeStockSummary recommendation={selectedRecommendation} target={scalingTarget} />
 					{/if}
 
 					<p class="text-xs text-muted-foreground">

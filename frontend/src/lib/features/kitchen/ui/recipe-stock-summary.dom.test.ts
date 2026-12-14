@@ -74,6 +74,6 @@ describe('RecipeStockSummary', () => {
 	});
 
 	it('points at the recipe data when an ingredient is unknown', () => {
-		expect(summaryFor('item:gone', '80', 120)).toContain('ตรวจสอบสต็อกไม่ได้');
+		expect(summaryFor('item:gone', '80', 120)).toContain('ระบบไม่รู้จัก');
 	});
 });

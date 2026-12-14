@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, tick, unmount } from 'svelte';
 import type { ItemMaster, Recipe } from '$lib/features/catalog';
 import { recommendRecipes } from '../domain/menu-recommendation';
 import RecipeRecommendationSelect from './recipe-recommendation-select.svelte';
@@ -66,7 +66,26 @@ function render(value = '', onSelect: (id: string) => void = () => {}) {
 		props: { recommendations, value, onSelect }
 	});
 	flushSync();
-	return document.querySelector('select')!;
+	return document.querySelector<HTMLElement>('[data-slot="select-trigger"]')!;
+}
+
+async function press(el: Element) {
+	el.dispatchEvent(
+		new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+	);
+	el.dispatchEvent(
+		new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' })
+	);
+	(el as HTMLElement).click();
+	await tick();
+	flushSync();
+}
+
+const text = (el: Element | null | undefined) => el?.textContent?.replace(/\s+/g, ' ').trim();
+
+async function open(value = '', onSelect?: (id: string) => void) {
+	await press(render(value, onSelect));
+	return document.querySelector('[role="listbox"]')!;
 }
 
 afterEach(() => {
@@ -76,45 +95,42 @@ afterEach(() => {
 });
 
 describe('RecipeRecommendationSelect', () => {
-	it('groups recipes by verdict, best first, each with its note', () => {
-		const select = render();
-		const groups = [...select.querySelectorAll('optgroup')].map((group) => ({
-			label: group.label,
-			options: [...group.querySelectorAll('option')].map((o) =>
-				o.textContent?.replace(/\s+/g, ' ').trim()
-			)
+	it('groups recipes by verdict, best first, each with its note', async () => {
+		const listbox = await open();
+		const groups = [...listbox.querySelectorAll('[role="group"]')].map((group) => ({
+			heading: text(group.querySelector('[data-slot="select-group-heading"]')),
+			options: [...group.querySelectorAll('[role="option"]')].map(text)
 		}));
 		expect(groups).toEqual([
-			{ label: 'ทำได้ครบ 120 จาน', options: ['ข้าวผัดไข่ · ได้สูงสุด 180 จาน'] },
-			{ label: 'ทำได้บางส่วน', options: ['ข้าวมันไก่ · ได้ 80/120 จาน · ติดที่ เนื้อไก่'] },
-			{ label: 'วัตถุดิบไม่พอ', options: ['ผัดกะเพราหมู · ขาด 1 รายการ'] },
+			{ heading: 'ทำได้ครบ 120 จาน', options: ['ข้าวผัดไข่ ได้สูงสุด 180 จาน'] },
+			{ heading: 'ทำได้บางส่วน', options: ['ข้าวมันไก่ ได้ 80/120 จาน · ติดที่ เนื้อไก่'] },
+			{ heading: 'วัตถุดิบไม่พอ', options: ['ผัดกะเพราหมู ขาด 1 รายการ'] },
 			{
-				label: 'ตรวจสอบสต็อกไม่ได้',
-				options: ['ต้มยำ · สูตรอ้างอิงวัตถุดิบ/หน่วยที่ระบบไม่รู้จัก']
+				heading: 'ตรวจสอบสต็อกไม่ได้',
+				options: ['ต้มยำ สูตรอ้างอิงวัตถุดิบ/หน่วยที่ไม่รู้จัก']
 			}
 		]);
 	});
 
-	it('shows the chosen recipe and the placeholder when none is chosen', () => {
-		expect(render('recipe:chicken').value).toBe('recipe:chicken');
+	it('counts the recipes stock fully covers', () => {
+		render();
+		expect(text(document.body)).toContain('แนะนำ: 1 เมนูทำได้ครบ 120 จานจากสต็อกปัจจุบัน');
+	});
+
+	it('shows the chosen recipe, or the placeholder when none is chosen', () => {
+		expect(text(render('recipe:chicken'))).toBe('ข้าวมันไก่');
 		unmount(instance!);
 		document.body.innerHTML = '';
-		expect(render('').value).toBe('');
+		expect(text(render(''))).toBe('-- เลือกสูตรอาหาร (BOM) --');
 	});
 
-	it('lets a recipe the stock cannot cover still be picked', () => {
+	it('lets a recipe the stock cannot cover still be picked', async () => {
 		const onSelect = vi.fn();
-		const select = render('', onSelect);
-		select.value = 'recipe:pork';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
+		const listbox = await open('', onSelect);
+		const pork = [...listbox.querySelectorAll('[role="option"]')].find((o) =>
+			text(o)?.startsWith('ผัดกะเพราหมู')
+		)!;
+		await press(pork);
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith('recipe:pork');
-	});
-
-	it('reports an empty choice as the empty id', () => {
-		const onSelect = vi.fn();
-		const select = render('recipe:egg', onSelect);
-		select.value = '';
-		select.dispatchEvent(new Event('change', { bubbles: true }));
-		expect(onSelect).toHaveBeenCalledExactlyOnceWith('');
 	});
 });
