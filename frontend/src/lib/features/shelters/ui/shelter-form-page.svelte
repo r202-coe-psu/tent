@@ -1390,6 +1390,7 @@
 								isSystemAdmin={isSystemAdmin(authStore.user?.roles ?? [])}
 								{isEdit}
 								statusLocked={closeJobRunning}
+								disabled={deletedView}
 							/>
 						</fieldset>
 						{#if isExternal}
@@ -1398,7 +1399,13 @@
 								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
 								data-testid="external-address"
 							>
-								<BasicInfoSection {form} {formData} part="address" {isEdit} />
+								<BasicInfoSection
+									{form}
+									{formData}
+									part="address"
+									{isEdit}
+									disabled={deletedView}
+								/>
 							</fieldset>
 						{/if}
 						{#if !isExternal}
@@ -1466,13 +1473,20 @@
 								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
 							>
 								<div hidden={serviceSub !== 'food'}>
-									<FoodDistributionSection {form} {formData} embedded />
+									<FoodDistributionSection {form} {formData} embedded disabled={deletedView} />
 								</div>
 								<div hidden={serviceSub !== 'storage'}>
-									<StoragePointsSection {form} {formData} {stockedLotCount} {stockReady} embedded />
+									<StoragePointsSection
+										{form}
+										{formData}
+										{stockedLotCount}
+										{stockReady}
+										embedded
+										disabled={deletedView}
+									/>
 								</div>
 								<div hidden={serviceSub !== 'parking'}>
-									<ParkingPointsSection {form} {formData} embedded />
+									<ParkingPointsSection {form} {formData} embedded disabled={deletedView} />
 								</div>
 							</fieldset>
 						</div>
@@ -1490,7 +1504,13 @@
 									<SiteFacilitiesSection {form} {formData} part="area" />
 								{/snippet}
 								{#snippet addressBody()}
-									<BasicInfoSection {form} {formData} part="address" {isEdit} />
+									<BasicInfoSection
+										{form}
+										{formData}
+										part="address"
+										{isEdit}
+										disabled={deletedView}
+									/>
 								{/snippet}
 								{#snippet personnelBody()}
 									<BasicInfoSection {form} {formData} part="personnel" {isEdit} />
