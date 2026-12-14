@@ -8,6 +8,7 @@ import {
 	isStaffOnly,
 	isSystemAdmin,
 	managerShelterCodes,
+	parseCompoundCapability,
 	shelterCodeFromRoles,
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
@@ -447,8 +448,11 @@ export function assertCanGrant(caller: Caller, requestedRoles: readonly string[]
 		throw new ServiceError('FORBIDDEN', 'A manager may only add users to their own shelter');
 	}
 	// Only the shelter the manager is working in (#477): not every shelter they happen to manage.
+	// `{code}:<capability>` counts too (CR-276 FR-5): an `SH001:…` role riding along with
+	// `shelter:SH002` is dormant now but takes effect the moment someone adds `shelter:SH001`.
 	const active = activeManagerShelter(caller);
-	if (shelterCodes.some((code) => code !== active)) {
+	const capabilityCodes = requestedRoles.flatMap((r) => parseCompoundCapability(r)?.code ?? []);
+	if ([...shelterCodes, ...capabilityCodes].some((code) => code !== active)) {
 		throw new ServiceError(
 			'FORBIDDEN',
 			'A manager may only grant roles in the shelter they are working in'
