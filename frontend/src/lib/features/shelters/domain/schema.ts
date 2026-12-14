@@ -77,6 +77,29 @@ export function isShelterCancelled(doc: unknown): boolean {
 	return resolveOperationStatus(doc) === 'cancelled';
 }
 
+/** A non-empty string field of an untyped doc. */
+function hasText(doc: unknown, key: string): boolean {
+	if (!doc || typeof doc !== 'object') return false;
+	const value = (doc as Record<string, unknown>)[key];
+	return typeof value === 'string' && value.length > 0;
+}
+
+/**
+ * Has this shelter been deleted? (CR-277 FR-3) True for a soft-deleted shelter (`deleted_at`) and
+ * for the tombstone a hard delete leaves in `registry` (`hard_deleted_at`, FR-14 step 5). Every
+ * list, picker and lookup that drops deleted shelters goes through this — never read the field.
+ *
+ * Mirrors `is_shelter_deleted()` in `worker/src/worker/projectors/shelter.py`.
+ */
+export function isShelterDeleted(doc: unknown): boolean {
+	return hasText(doc, 'deleted_at') || hasText(doc, 'hard_deleted_at');
+}
+
+/** Is this the tombstone of a hard-deleted shelter? (CR-277 FR-14 step 5) — nothing to restore. */
+export function isShelterTombstone(doc: unknown): boolean {
+	return hasText(doc, 'hard_deleted_at');
+}
+
 /** Reads one `feature_flags` key off an untyped shelter doc. */
 function readFlag(
 	doc: unknown,
@@ -902,6 +925,10 @@ export interface ShelterMaster {
 	edge_url?: string | null;
 	opened_at?: string;
 	closed_at?: string | null;
+	/** Soft delete time, ISO UTC (CR-277, schema_v 13). Absent/`null` = not deleted. BFF-only. */
+	deleted_at?: string | null;
+	/** `_users` name of who soft-deleted it (CR-277); cleared on restore. */
+	deleted_by?: string | null;
 	created_at: string;
 	updated_at: string;
 	created_by?: string | null;
@@ -979,7 +1006,7 @@ function migrateV3ToV4(v3: ShelterMaster): ShelterMaster {
  * `migrateVxToVy` step so migration runners (`scripts/migrate-shelter.ts`) stop
  * skipping docs that are behind by less than a whole major shape change.
  */
-export const SHELTER_MASTER_SCHEMA_V = 12;
+export const SHELTER_MASTER_SCHEMA_V = 13;
 
 /** v4 → v5 default-fill (CR-067). Old registry docs are evacuation centers. */
 function migrateV4ToV5(v4: ShelterMaster): ShelterMaster {
@@ -1133,15 +1160,26 @@ export function migrateV10ToV11(v10: ShelterMaster): ShelterMaster {
 
 /**
  * v11 → v12. `name_short` / `operating_org` / `delivery_note` are optional and stay absent until
- * set, so this only stamps. Tail of the chain: runs the default-fills of the current version.
+ * set, so this only stamps. Stamps its own number so a v11 doc cannot skip `migrateV12ToV13`.
  */
 export function migrateV11ToV12(v11: ShelterMaster): ShelterMaster {
-	return normalizeCurrent({ ...v11, schema_v: 12 });
+	return { ...v11, schema_v: 12 };
 }
 
-/** Tail of the chain: v7 → v8 → v9 → v10 → v11 → v12. */
-function migrateV7ToV12(v7: ShelterMaster): ShelterMaster {
-	return migrateV11ToV12(migrateV10ToV11(migrateV9ToV10(migrateV8ToV9(migrateV7ToV8(v7)))));
+/**
+ * v12 → v13 (CR-277). `deleted_at` / `deleted_by` are absent until a soft delete (absent = not
+ * deleted), so this only stamps — no backfill. Tail of the chain: runs the default-fills of the
+ * current version.
+ */
+export function migrateV12ToV13(v12: ShelterMaster): ShelterMaster {
+	return normalizeCurrent({ ...v12, schema_v: 13 });
+}
+
+/** Tail of the chain: v7 → v8 → v9 → v10 → v11 → v12 → v13. */
+function migrateV7ToCurrent(v7: ShelterMaster): ShelterMaster {
+	return migrateV12ToV13(
+		migrateV11ToV12(migrateV10ToV11(migrateV9ToV10(migrateV8ToV9(migrateV7ToV8(v7)))))
+	);
 }
 
 /**
@@ -1186,26 +1224,32 @@ export function migrateShelterV2ToCurrent(master: ShelterMasterV2 | ShelterMaste
 	if (master.schema_v >= SHELTER_MASTER_SCHEMA_V) {
 		return normalizeCurrent(master as ShelterMaster);
 	}
-	if (master.schema_v === 11) return migrateV11ToV12(master as unknown as ShelterMaster);
+	if (master.schema_v === 12) return migrateV12ToV13(master as unknown as ShelterMaster);
+	if (master.schema_v === 11)
+		return migrateV12ToV13(migrateV11ToV12(master as unknown as ShelterMaster));
 	if (master.schema_v === 10)
-		return migrateV11ToV12(migrateV10ToV11(master as unknown as ShelterMaster));
+		return migrateV12ToV13(migrateV11ToV12(migrateV10ToV11(master as unknown as ShelterMaster)));
 	if (master.schema_v === 9)
-		return migrateV11ToV12(migrateV10ToV11(migrateV9ToV10(master as unknown as ShelterMaster)));
-	if (master.schema_v === 8)
-		return migrateV11ToV12(
-			migrateV10ToV11(migrateV9ToV10(migrateV8ToV9(master as unknown as ShelterMaster)))
+		return migrateV12ToV13(
+			migrateV11ToV12(migrateV10ToV11(migrateV9ToV10(master as unknown as ShelterMaster)))
 		);
-	if (master.schema_v === 7) return migrateV7ToV12(master as unknown as ShelterMaster);
+	if (master.schema_v === 8)
+		return migrateV12ToV13(
+			migrateV11ToV12(
+				migrateV10ToV11(migrateV9ToV10(migrateV8ToV9(master as unknown as ShelterMaster)))
+			)
+		);
+	if (master.schema_v === 7) return migrateV7ToCurrent(master as unknown as ShelterMaster);
 	if (master.schema_v === 6)
-		return migrateV7ToV12(migrateV6ToV7(master as unknown as ShelterMaster));
+		return migrateV7ToCurrent(migrateV6ToV7(master as unknown as ShelterMaster));
 	if (master.schema_v === 5)
-		return migrateV7ToV12(migrateV6ToV7(migrateV5ToV6(master as unknown as ShelterMaster)));
+		return migrateV7ToCurrent(migrateV6ToV7(migrateV5ToV6(master as unknown as ShelterMaster)));
 	if (master.schema_v === 4)
-		return migrateV7ToV12(
+		return migrateV7ToCurrent(
 			migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(master as unknown as ShelterMaster)))
 		);
 	if (master.schema_v === 3)
-		return migrateV7ToV12(
+		return migrateV7ToCurrent(
 			migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(master as unknown as ShelterMaster))))
 		);
 	const v2 = master as ShelterMasterV2;
@@ -1270,7 +1314,7 @@ export function migrateShelterV2ToCurrent(master: ShelterMasterV2 | ShelterMaste
 	delete (v3 as Record<string, unknown>).rules;
 	delete (v3 as Record<string, unknown>).sops;
 	// Chain v2→v3→…→v12 so a v2 doc lands on the current shape in one call.
-	return migrateV7ToV12(
+	return migrateV7ToCurrent(
 		migrateV6ToV7(migrateV5ToV6(migrateV4ToV5(migrateV3ToV4(v3 as unknown as ShelterMaster))))
 	);
 }

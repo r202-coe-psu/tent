@@ -8,6 +8,8 @@ export {
 	resolveOperationStatus,
 	isShelterBookable,
 	isShelterCancelled,
+	isShelterDeleted,
+	isShelterTombstone,
 	isExternalShelter,
 	withoutExternalShelters,
 	UNKNOWN_STATUS_LABEL,
