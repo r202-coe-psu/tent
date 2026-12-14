@@ -1,4 +1,5 @@
 import {
+	type DispatchMode,
 	type Referral,
 	type ReferralDirectionFilter,
 	type ReferralStatus,
@@ -208,56 +209,151 @@ export function isRowActivationKey(event: { key: string; isOwnTarget: boolean })
 
 export const REFERRALS_PATH = '/back-office/referrals';
 
-/** OneData M5 page: batches sent to hospitals through OneData (draft CR M5 D17). */
-export const ONEDATA_M5_PATH = '/back-office/onedata/m5';
-
 /** Detail page of one referral. Ids contain `:`, so they are always encoded. */
 export function referralDetailPath(id: string): string {
 	return `${REFERRALS_PATH}/${encodeURIComponent(id)}`;
 }
 
-/** Batch members page of the batch the referral belongs to. */
+/** Batch members page of the batch the referral belongs to — the one batch URL (CR-274 D-3). */
 export function referralBatchPath(id: string): string {
 	return `${referralDetailPath(id)}/batch`;
-}
-
-/** OneData M5 batch page of the batch holding `id` (D17). */
-export function oneDataM5BatchPath(id: string): string {
-	return `${ONEDATA_M5_PATH}/${encodeURIComponent(id)}`;
 }
 
 export type ReferralListParams = {
 	direction: ReferralDirectionFilter;
 	status: 'all' | ReferralStatus;
+	/** Server filter (CR-274 FR-4); `all` = medical-emergency + capacity, never `resource`. */
+	referralType: 'all' | ReferralType;
+	/** Server channel filter (`dispatch_mode`); medical-emergency only (CR-274 FR-4a). */
+	channel: 'all' | DispatchMode;
 	q: string;
 	/** 1-based server page; bookmarks live in the query cache, so a cold load clamps to page 1. */
 	page: number;
 };
 
 const LIST_STATUSES: readonly string[] = ['draft', 'sent', 'accepted', 'rejected', 'closed'];
+const LIST_TYPES: readonly string[] = ['medical-emergency', 'capacity', 'resource'];
+const LIST_CHANNELS: readonly string[] = ['m5', 'tracking'];
 
 /** Read list state from the URL; unknown values fall back to the defaults (`out`, all, empty). */
 export function parseReferralListParams(params: URLSearchParams): ReferralListParams {
 	const status = params.get('status') ?? '';
+	const type = params.get('referral_type') ?? '';
+	const channel = params.get('dispatch_mode') ?? '';
 	return {
 		direction: params.get('dir') === 'in' ? 'incoming' : 'outgoing',
 		status: LIST_STATUSES.includes(status) ? (status as ReferralStatus) : 'all',
+		referralType: LIST_TYPES.includes(type) ? (type as ReferralType) : 'all',
+		channel: LIST_CHANNELS.includes(channel) ? (channel as DispatchMode) : 'all',
 		q: params.get('q') ?? '',
 		page: Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1)
 	};
 }
 
 /** List URL for the given state; defaults are omitted so the plain list URL stays clean. */
-export function buildReferralListHref(
-	state: Partial<ReferralListParams>,
-	base: string = REFERRALS_PATH
-): string {
+export function buildReferralListHref(state: Partial<ReferralListParams>): string {
+	const base = REFERRALS_PATH;
 	const qs = new URLSearchParams();
 	if (state.direction === 'incoming') qs.set('dir', 'in');
 	if (state.status && state.status !== 'all') qs.set('status', state.status);
+	if (state.referralType && state.referralType !== 'all')
+		qs.set('referral_type', state.referralType);
+	if (state.channel && state.channel !== 'all') qs.set('dispatch_mode', state.channel);
 	const q = state.q?.trim();
 	if (q) qs.set('q', q);
 	if (state.page && state.page > 1) qs.set('page', String(state.page));
 	const text = qs.toString();
 	return text ? `${base}?${text}` : base;
+}
+
+export type ReferralListOption<T extends string> = { value: 'all' | T; label: string };
+
+/**
+ * Type filter options for the caller's role (`allowed` from `referralTypesForRoles`, `null` = all).
+ * A role with a single type gets no options (nothing to filter). The legacy `resource` option is
+ * for SA / SM only — they still close old `resource` referrals (CR-274 D-1e).
+ */
+export function referralListTypeOptions(
+	allowed: readonly ReferralType[] | null
+): ReferralListOption<ReferralType>[] {
+	const all: { value: ReferralType; label: string }[] = [
+		{ value: 'medical-emergency', label: 'ส่งผู้ป่วยไปโรงพยาบาล' },
+		{ value: 'capacity', label: 'ย้ายไปศูนย์อื่น' },
+		{ value: 'resource', label: 'ขอสนับสนุนทรัพยากร (เดิม)' }
+	];
+	const options = all.filter((o) => allowed === null || allowed.includes(o.value));
+	return options.length > 1 ? [{ value: 'all', label: 'ทุกประเภท' }, ...options] : [];
+}
+
+/** Channel filter options — the system code is secondary text only (CR-274 §5). */
+export const REFERRAL_LIST_CHANNEL_OPTIONS: readonly ReferralListOption<DispatchMode>[] = [
+	{ value: 'all', label: 'ทุกช่องทาง' },
+	{ value: 'm5', label: 'ส่งผ่านระบบ (OneData M5)' },
+	{ value: 'tracking', label: 'บันทึกติดตาม (ประสานเอง)' }
+];
+
+// ---------------------------------------------------------------------------
+// Create flow (`/back-office/referrals/new?task=…&dispatch_mode=…`, CR-274 §1)
+// ---------------------------------------------------------------------------
+
+/** The user's task on the create page: send a patient to hospital, or move to another shelter. */
+export type ReferralCreateTask = 'hospital' | 'transfer';
+
+/** Referral type each task creates — fixed by the task, never picked in the form (FR-10, FR-15). */
+export const REFERRAL_TASK_TYPE: Record<ReferralCreateTask, ReferralType> = {
+	hospital: 'medical-emergency',
+	transfer: 'capacity'
+};
+
+export type ReferralCreateStep =
+	| { kind: 'task'; tasks: ReferralCreateTask[] }
+	| { kind: 'channel' }
+	| { kind: 'form'; task: 'hospital'; channel: DispatchMode }
+	| { kind: 'form'; task: 'transfer' }
+	| { kind: 'redirect'; to: string };
+
+/** URL of one create step; omitted parts leave the earlier step. */
+export function referralCreatePath(
+	step: { task?: ReferralCreateTask; channel?: DispatchMode } = {}
+): string {
+	const qs = new URLSearchParams();
+	if (step.task) qs.set('task', step.task);
+	if (step.task === 'hospital' && step.channel) qs.set('dispatch_mode', step.channel);
+	const text = qs.toString();
+	return text ? `${REFERRALS_PATH}/new?${text}` : `${REFERRALS_PATH}/new`;
+}
+
+/**
+ * Which create step the URL asks for, given the role's referral types (`null` = all). An unknown
+ * `task` / `dispatch_mode`, a task the role may not use (e.g. medical_staff + `transfer`) or a
+ * channel on `transfer` goes back to the task step; a role with one task skips straight to it.
+ * The BFF still answers 403 on a type the role may not create — this only steers the page.
+ */
+export function resolveReferralCreateStep(
+	params: URLSearchParams,
+	allowed: readonly ReferralType[] | null
+): ReferralCreateStep {
+	const tasks = (Object.keys(REFERRAL_TASK_TYPE) as ReferralCreateTask[]).filter(
+		(t) => allowed === null || allowed.includes(REFERRAL_TASK_TYPE[t])
+	);
+	const task = params.get('task');
+	const channel = params.get('dispatch_mode');
+	const back = (): ReferralCreateStep =>
+		tasks.length === 1
+			? { kind: 'redirect', to: referralCreatePath({ task: tasks[0] }) }
+			: { kind: 'redirect', to: referralCreatePath() };
+
+	if (task === null) {
+		if (channel !== null) return back();
+		return tasks.length === 1 ? back() : { kind: 'task', tasks };
+	}
+	if (!tasks.includes(task as ReferralCreateTask)) return back();
+	if (task === 'transfer') {
+		return channel === null ? { kind: 'form', task: 'transfer' } : back();
+	}
+	if (channel === null) return { kind: 'channel' };
+	if (LIST_CHANNELS.includes(channel)) {
+		return { kind: 'form', task: 'hospital', channel: channel as DispatchMode };
+	}
+	return back();
 }

@@ -8,16 +8,16 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
+	import M6ConfirmStatus from './m6-confirm-status.svelte';
+	import M6SourceBadge from './m6-source-badge.svelte';
 	import {
 		donationActionRef,
 		donationRefLabel,
-		isM6Donation,
-		M6ConfirmStatus,
-		M6SourceBadge,
-		type PendingDonationRow,
-		type ReceivedSearchBy,
-		type ReceivedSearchTerm
-	} from '$lib/features/donations';
+		type PendingDonationRow
+	} from '../domain/back-office';
+	import { isM6Donation } from '../domain/m6';
+	import { type ReceivedSearchBy } from '../domain/received-search';
+	import { type ReceivedSearchTerm } from '../application/queries';
 	import { ItemCombobox, useStockFormItems } from '$lib/features/operations';
 	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { langState } from '$lib/states/i18n.svelte';

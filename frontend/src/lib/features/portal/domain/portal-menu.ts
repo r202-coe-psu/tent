@@ -34,7 +34,6 @@ export type PortalDepartmentId =
 	| 'security'
 	| 'management'
 	| 'pr'
-	| 'onedata'
 	| 'dailysop'
 	| 'central';
 
@@ -317,6 +316,20 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				scope: 'shelter',
 				// CR-161 R5: the desk is SA, SM and distribution_staff only.
 				roles: [DST]
+			},
+			{
+				// CR-274 §3: the M6 page (path unchanged) sits with the warehouse, named for the task;
+				// the system code stays in the secondary text only (§5).
+				id: 'onedata-m6',
+				label: 'ขอของจากคลังกลาง',
+				desc: 'ขอเบิกของและรับของจากคลังกลาง (OneData M6)',
+				icon: 'package',
+				href: '/back-office/onedata/m6',
+				scope: 'shelter',
+				// M6 D2: SA, SM and `warehouse_staff` only. `SC` is NOT listed: elsewhere in the portal
+				// `warehouse_staff` counts as `supply_coordinator`, but never the reverse here — the
+				// exact `warehouse_staff` capability is checked (see `holdsCapability`).
+				roles: [WH]
 			}
 		]
 	},
@@ -424,8 +437,8 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 			{
 				id: 'referrals',
 				label: 'การส่งต่อผู้พักพิง',
-				// D17: hospital sends go through OneData M5; this page moves and tracks.
-				desc: 'ย้ายศูนย์ และบันทึกติดตามการส่งต่อ',
+				// CR-274: one way in for hospital sends (M5 or tracking) and moves to another shelter.
+				desc: 'ส่งผู้ป่วยไปโรงพยาบาล และย้ายไปศูนย์อื่น',
 				icon: 'ambulance',
 				href: '/back-office/referrals',
 				scope: 'shelter',
@@ -440,37 +453,6 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				href: '/back-office',
 				scope: 'shelter',
 				roles: []
-			}
-		]
-	},
-	{
-		// Draft CR M5 D17: links to the OneData platform (M5 patient referral, M6 resources).
-		id: 'onedata',
-		label: 'OneData Platform',
-		desc: 'ส่งต่อผู้ป่วยและขอทรัพยากรผ่านระบบ OneData',
-		domain: 'admin',
-		icon: 'globe',
-		items: [
-			{
-				id: 'onedata-m5',
-				label: 'OneData ระบบส่งต่อผู้ป่วย (M5)',
-				desc: 'ส่งผู้ป่วยไปโรงพยาบาลให้ สธ. พิจารณา',
-				icon: 'ambulance',
-				href: '/back-office/onedata/m5',
-				scope: 'shelter',
-				roles: [MED]
-			},
-			{
-				id: 'onedata-m6',
-				label: 'OneData ระบบบริหารทรัพยากร (M6)',
-				desc: 'ขอเบิกของจากคลังกลาง',
-				icon: 'package',
-				href: '/back-office/onedata/m6',
-				scope: 'shelter',
-				// M6 D2: SA, SM and `warehouse_staff` only. `SC` is NOT listed: elsewhere in the portal
-				// `warehouse_staff` counts as `supply_coordinator`, but never the reverse here — the
-				// exact `warehouse_staff` capability is checked (see `holdsCapability`).
-				roles: [WH]
 			}
 		]
 	},

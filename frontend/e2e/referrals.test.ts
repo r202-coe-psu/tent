@@ -29,6 +29,20 @@ async function searchPicker(page: Page, text: string) {
 	await page.getByPlaceholder(PICKER_PLACEHOLDER).fill(text);
 }
 
+const HOSPITAL_TRACKING_URL = /\/referrals\/new\?task=hospital&dispatch_mode=tracking$/;
+
+/**
+ * From the referral list, open the hospital form on the tracking channel (CR-274 FR-1/FR-2):
+ * the create page opens on the task cards, then the channel step.
+ */
+async function openHospitalTrackingForm(page: Page) {
+	await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+	await page.getByRole('link', { name: /ส่งผู้ป่วยไปโรงพยาบาล/ }).click();
+	await page.getByRole('radio', { name: /บันทึกติดตาม/ }).check();
+	await page.getByRole('link', { name: 'ถัดไป' }).click();
+	await expect(page).toHaveURL(HOSPITAL_TRACKING_URL);
+}
+
 /**
  * Sign in as a shelter manager for `shelter` with every CouchDB and BFF call answered by
  * route mocks. The page's auth guard reads the cached identity from localStorage.
@@ -232,7 +246,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await page.goto('/back-office/referrals/referral%3Amock_back');
 		const alert = page.getByRole('alert').filter({ hasText: 'โหลดประวัติการส่งต่อไม่สำเร็จ' });
 		await expect(alert).toBeVisible({ timeout: 20_000 });
-		await page.getByRole('link', { name: 'รายการส่งต่อ', exact: true }).click();
+		await page.getByRole('link', { name: 'กลับไปรายการส่งต่อ', exact: true }).click();
 		await expect(page).toHaveURL(/\/back-office\/referrals$/);
 		await expect(alert).toHaveCount(0);
 		await expect(page.getByRole('group', { name: 'กรองตามสถานะ' })).toBeVisible();
@@ -250,7 +264,9 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await page.goto('/back-office/referrals');
 
 		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-		await expect(page.getByText('สร้างรายการส่งต่อผู้เข้าพัก')).toBeVisible();
+		// CR-274 FR-1: the create page opens on the task cards.
+		await page.getByRole('link', { name: /ย้ายไปศูนย์อื่น/ }).click();
+		await expect(page.getByText('ย้ายผู้เข้าพักไปศูนย์อื่น')).toBeVisible();
 
 		for (const name of [/^ส่งข้อมูล$/, /^บันทึกร่าง$/]) {
 			await page.getByRole('button', { name }).click();
@@ -279,7 +295,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await signInMocked(page, store, MOCK_SHELTER, evacuees);
 		await page.goto('/back-office/referrals');
 
-		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await openHospitalTrackingForm(page);
 		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByPlaceholder('เช่น โรงพยาบาลมหาราช').fill('โรงพยาบาลทดสอบ');
@@ -554,7 +570,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await page.goto('/back-office/referrals?dir=in&status=accepted');
 		await page.getByRole('link', { name: /สมชาย ทดสอบ/ }).click();
 		await expect(page).toHaveURL(/\/referral%3Amock_backlink$/);
-		await page.getByRole('link', { name: 'รายการส่งต่อ', exact: true }).click();
+		await page.getByRole('link', { name: 'กลับไปรายการส่งต่อ', exact: true }).click();
 		await expect(page).toHaveURL(/\/back-office\/referrals\?dir=in&status=accepted$/);
 	});
 
@@ -615,7 +631,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 	});
 
 	async function pickTwoAndFillDraft(page: Page) {
-		await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
+		await openHospitalTrackingForm(page);
 		await searchPicker(page, 'สมชาย');
 		await page.getByRole('row', { name: /สมชาย ก/ }).click();
 		await page.getByRole('row', { name: /สมชาย ข/ }).click();
@@ -647,7 +663,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await signInMocked(page, store, MOCK_SHELTER, pickable);
 		await page.goto('/back-office/referrals');
 		await pickTwoAndFillDraft(page);
-		await expect(page).toHaveURL(/\/referrals\/new$/);
+		await expect(page).toHaveURL(HOSPITAL_TRACKING_URL);
 
 		await page.getByRole('button', { name: /^บันทึกร่าง$/ }).click();
 		await expect(page).toHaveURL(/\/referrals\/referral%3Amock_created_\d+\/batch$/, {
@@ -679,7 +695,7 @@ test.describe('Referrals — mocked UI contracts', { tag: ['@regression', '@back
 		await pickTwoAndFillDraft(page);
 		await page.getByRole('button', { name: /^บันทึกร่าง$/ }).click();
 		await expect(page.getByText('สร้างไม่สำเร็จ 2 คน')).toBeVisible({ timeout: 20_000 });
-		await expect(page).toHaveURL(/\/referrals\/new$/);
+		await expect(page).toHaveURL(HOSPITAL_TRACKING_URL);
 	});
 
 	// -----------------------------------------------------------------------
@@ -968,8 +984,8 @@ test.describe(
 			await injectSession(page, SM1, sessions[SM1.name]);
 			await page.goto('/back-office/referrals');
 			await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-			await expect(page.getByText('สร้างรายการส่งต่อผู้เข้าพัก')).toBeVisible();
-			await page.getByRole('button', { name: /ย้ายศูนย์พักพิง/ }).click();
+			await page.getByRole('link', { name: /ย้ายไปศูนย์อื่น/ }).click();
+			await expect(page.getByText('ย้ายผู้เข้าพักไปศูนย์อื่น')).toBeVisible();
 			await expect(page.getByText('ศูนย์พักพิงปลายทาง')).toBeVisible();
 			await page.getByPlaceholder('เลือกศูนย์พักพิงปลายทาง...').click();
 			await page.getByRole('option', { name: /sh002/i }).click();
@@ -1130,7 +1146,11 @@ test.describe(
 			created_by: 'system',
 			current_stay: { status: 'active' }
 		}));
-		const typeButtons = [/ส่งต่อทางการแพทย์/, /ย้ายศูนย์พักพิง/, /ขอสนับสนุนทรัพยากร/];
+		// CR-274: one form per task URL; the resource form is gone from the UI (D-1).
+		const createUrls = [
+			'/back-office/referrals/new?task=hospital&dispatch_mode=tracking',
+			'/back-office/referrals/new?task=transfer'
+		];
 
 		const viewports = [
 			{ width: 360, height: 740 },
@@ -1145,15 +1165,16 @@ test.describe(
 				const errors = trackPageErrors(page);
 				await page.setViewportSize(vp);
 				await signInMocked(page, newReferralStore(), MOCK_SHELTER, manyEvacuees);
-				await page.goto('/back-office/referrals/new');
-				// Fill the table so row heights and overflow are measured with results on screen.
-				await searchPicker(page, 'สมชาย');
-				await expect(page.getByRole('row', { name: /ทดสอบ0$/ })).toBeVisible({ timeout: 20_000 });
 
-				for (const [index, typeName] of typeButtons.entries()) {
-					await page.getByRole('button', { name: typeName }).click();
-					// Let the type's form mount before measuring.
+				for (const [index, url] of createUrls.entries()) {
+					await page.goto(url);
+					// Let the task's form mount before measuring.
 					await expect(page.getByRole('button', { name: /^บันทึกร่าง$/ })).toBeVisible();
+					// Fill the table so row heights and overflow are measured with results on screen.
+					await searchPicker(page, 'สมชาย');
+					await expect(page.getByRole('row', { name: /ทดสอบ0$/ })).toBeVisible({
+						timeout: 20_000
+					});
 
 					const overflow = await page.evaluate(() => {
 						const offenders = [...document.querySelectorAll('body *')]
@@ -1230,7 +1251,7 @@ test.describe(
 		}) => {
 			await page.setViewportSize({ width: 390, height: 844 });
 			await signInMocked(page, newReferralStore(), MOCK_SHELTER, manyEvacuees);
-			await page.goto('/back-office/referrals/new');
+			await page.goto('/back-office/referrals/new?task=transfer');
 			await searchPicker(page, 'สมชาย');
 			const row = page.getByRole('row', { name: /ทดสอบ0$/ });
 			await row
@@ -1300,7 +1321,7 @@ test.describe(
 
 			await page.goto('/back-office/referrals');
 			await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-			await page.getByRole('button', { name: /ย้ายศูนย์พักพิง/ }).click();
+			await page.getByRole('link', { name: /ย้ายไปศูนย์อื่น/ }).click();
 			await page.getByPlaceholder('เลือกศูนย์พักพิงปลายทาง...').click();
 
 			await expect(page.getByRole('option', { name: /SH003/ })).toBeVisible();

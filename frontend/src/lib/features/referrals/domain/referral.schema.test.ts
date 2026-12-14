@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { referralSchema, referralReadSchema, isReferral } from './referral.schema';
+import {
+	referralSchema,
+	referralReadSchema,
+	isReferral,
+	referralFilterSchema,
+	referralListQuerySchema
+} from './referral.schema';
 
 // Base v1 medical-emergency doc (same shape as the existing fixtures in referral.test.ts)
 const v1Medical = {
@@ -123,5 +129,19 @@ describe('evacuee_summary last_name', () => {
 	it('still requires a first_name', () => {
 		const doc = { ...base, evacuee_summary: { first_name: '', last_name: 'ใจดี' } };
 		expect(isReferral(doc)).toBe(false);
+	});
+});
+
+describe('list filter schemas accept the tracking channel (CR-274 FR-4a, AC-3a)', () => {
+	it.each(['m5', 'tracking'])('referralFilterSchema accepts dispatch_mode %s', (mode) => {
+		expect(referralFilterSchema.parse({ dispatch_mode: mode }).dispatch_mode).toBe(mode);
+	});
+
+	it('referralListQuerySchema accepts dispatch_mode and referral_type and rejects others', () => {
+		expect(
+			referralListQuerySchema.parse({ dispatch_mode: 'tracking', referral_type: 'resource' })
+		).toMatchObject({ dispatch_mode: 'tracking', referral_type: 'resource' });
+		expect(referralListQuerySchema.safeParse({ dispatch_mode: 'phone' }).success).toBe(false);
+		expect(referralListQuerySchema.safeParse({ referral_type: 'bogus' }).success).toBe(false);
 	});
 });

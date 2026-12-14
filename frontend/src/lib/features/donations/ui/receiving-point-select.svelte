@@ -2,7 +2,7 @@
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import type { NamedPoint } from '$lib/features/donations';
+	import type { NamedPoint } from '../domain/point-scan';
 
 	/**
 	 * "จุดที่ประจำ" — the drop-off point this station receives for (CR-206 FR-MP-18). The

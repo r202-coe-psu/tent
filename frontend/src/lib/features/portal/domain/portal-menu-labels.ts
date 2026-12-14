@@ -26,10 +26,6 @@ const departmentsEn: Record<PortalDepartment['id'], PortalText> = {
 		label: 'Shelter Management',
 		desc: 'Overview, users and shelter settings'
 	},
-	onedata: {
-		label: 'OneData Platform',
-		desc: 'Refer patients and request resources through OneData'
-	},
 	dailysop: {
 		label: 'Daily Assessment',
 		desc: 'Daily operations assessment of the shelter'
@@ -104,17 +100,13 @@ const itemsEn: Record<string, PortalText> = {
 	},
 	referrals: {
 		label: 'Evacuee Referrals',
-		desc: 'Move to another shelter and track referrals'
+		desc: 'Send patients to a hospital and move to another shelter'
 	},
 	'back-office': { label: 'Back Office', desc: 'Shelter settings and reports' },
 	'daily-sop': { label: 'Daily Assessment', desc: 'Daily operations assessment of the shelter' },
-	'onedata-m5': {
-		label: 'OneData Patient Referral (M5)',
-		desc: 'Send patients to a hospital for MOPH review'
-	},
 	'onedata-m6': {
-		label: 'OneData Resource Management (M6)',
-		desc: 'Request supplies from the central warehouse'
+		label: 'Central Warehouse Requests',
+		desc: 'Request and receive supplies from the central warehouse (OneData M6)'
 	},
 	'kiosk-banners': {
 		label: 'Kiosk News',

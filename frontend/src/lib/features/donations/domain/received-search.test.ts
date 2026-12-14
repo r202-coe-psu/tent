@@ -210,7 +210,12 @@ describe('query builders (AC-6)', () => {
 	it('phone: Mango find on the phone index, bounded, bookmark paged, no $regex / skip', () => {
 		const body = buildPhoneFindBody('hash-1', 'bm-1');
 		expect(body).toEqual({
-			selector: { type: 'donation', status: 'received', 'donor.phone_hash': 'hash-1' },
+			selector: {
+				type: 'donation',
+				status: 'received',
+				'donor.phone_hash': 'hash-1',
+				$not: { channel: 'm6' }
+			},
 			sort: [
 				{ type: 'desc' },
 				{ status: 'desc' },

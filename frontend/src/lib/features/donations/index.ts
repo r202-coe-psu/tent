@@ -129,6 +129,7 @@ export {
 } from './domain/donation-queue';
 export type { DonationQueueFilter } from './domain/donation-queue';
 export type {
+	BackOfficeDonationChannel,
 	DonorContact,
 	ReceivedDonationsPage,
 	ReceivedSearchPage
@@ -278,3 +279,11 @@ export { default as M6SourceBadge } from './ui/m6-source-badge.svelte';
 export { default as M6ConfirmStatus } from './ui/m6-confirm-status.svelte';
 export { default as LineDecisionToggle } from './ui/line-decision-toggle.svelte';
 export { default as EditDonationItemsDialog } from './ui/edit-donation-items-dialog.svelte';
+// Back-office receiving — shared by "บริจาค" and "ขอของจากคลังกลาง" (CR-274 FR-17)
+export {
+	default as ReceivedDonationsList,
+	type SubmittedReceivedSearch
+} from './ui/received-donations-list.svelte';
+export { default as ScanStation } from './ui/scan-station.svelte';
+export { default as CloseM6EmptyDialog } from './ui/close-m6-empty-dialog.svelte';
+export { isPositiveQty } from './domain/positive-qty';

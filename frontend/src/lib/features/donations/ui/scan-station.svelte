@@ -40,24 +40,23 @@
 	import { Html5Qrcode } from 'html5-qrcode';
 	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import M6SourceBadge from './m6-source-badge.svelte';
+	import RejectDonationDialog from './reject-donation-dialog.svelte';
+	import RejectReasonFields from './reject-reason-fields.svelte';
+	import LineDecisionToggle from './line-decision-toggle.svelte';
+	import DonationPhotoStrip from './donation-photo-strip.svelte';
+	import { donationRefLabel } from '../domain/back-office';
+	import { isM6Donation, m6SourceLabel, canCloseM6WithoutGoods } from '../domain/m6';
+	import { linesMissingExpiry, type ScanDonationView } from '../domain/public-donation';
+	import { receivedQtyDifference } from '../domain/receive-line';
 	import {
-		donationRefLabel,
-		isM6Donation,
-		M6SourceBadge,
-		m6SourceLabel,
-		linesMissingExpiry,
-		receivedQtyDifference,
 		rejectDonationInputSchema,
-		RejectDonationDialog,
-		RejectReasonFields,
-		LineDecisionToggle,
 		type DonationRejectReasonCode,
-		type RejectDonationInput,
-		type ScanDonationView,
-		DonationPhotoStrip,
-		closedAtIntakeMessage,
+		type RejectDonationInput
+	} from '../domain/reject-reason';
+	import { closedAtIntakeMessage } from '../domain/tracking';
+	import {
 		canCloseByPoints,
-		canCloseM6WithoutGoods,
 		defaultStoragePointId,
 		otherPointLineCount,
 		scanStatus,
@@ -68,7 +67,7 @@
 		scanLineStates,
 		scanReceiveMode,
 		type NamedPoint
-	} from '$lib/features/donations';
+	} from '../domain/point-scan';
 	import { useSupplyItems } from '$lib/features/supply';
 	import {
 		canonicalizeUnitCode,
@@ -102,24 +101,41 @@
 	import CloseDonationDialog from './close-donation-dialog.svelte';
 	import CloseM6EmptyDialog from './close-m6-empty-dialog.svelte';
 	import { readReceivingPoint, writeReceivingPoint } from './receiving-point-memory';
-	import { donationLookupFailedMessage } from './donation-lookup-message';
-	import { walkinFormSchema, type WalkinFormValues, type WalkinLine } from './walkin-form.schema';
+	import {
+		donationChannelMismatchMessage,
+		donationLookupFailedMessage
+	} from './donation-lookup-message';
+	import type { BackOfficeDonationChannel } from '../data/back-office-queue';
+	import {
+		walkinFormSchema,
+		type WalkinFormValues,
+		type WalkinLine
+	} from '../domain/walkin-form.schema';
 
 	let {
 		initialQuery = '',
 		initialView = 'scan',
+		channel,
 		onSaved,
 		onClose
 	}: {
 		initialQuery?: string;
 		/** Open straight on the walk-in form (the list's "รับบริจาคหน้าเคาน์เตอร์" button). */
 		initialView?: 'scan' | 'walkin';
+		/**
+		 * Which page this station serves (CR-274 FR-8, D-2): omitted = "บริจาค" (every channel but
+		 * m6, walk-in included); `m6` = "ขอของจากคลังกลาง" (central-warehouse receipts only, no
+		 * walk-in). A booking of the other kind is turned away with a pointer to its page.
+		 */
+		channel?: BackOfficeDonationChannel;
 		onSaved?: () => void;
 		onClose?: () => void;
 	} = $props();
 
 	// The opening view only — staff switch between scan and walk-in from here on.
-	let activeView = $state<'scan' | 'walkin'>(untrack(() => initialView));
+	let activeView = $state<'scan' | 'walkin'>(
+		untrack(() => (channel === 'm6' ? 'scan' : initialView))
+	);
 	let scanState = $state<'idle' | 'scanning' | 'result'>('idle');
 	let searchQuery = $state('');
 
@@ -775,6 +791,14 @@
 			const data = await res.json();
 			if (data.success && data.donation) {
 				const found = data.donation as ScanDonationView;
+				if (isM6Donation(found) !== (channel === 'm6')) {
+					toast.error(
+						donationChannelMismatchMessage(found.booking_ref || query.trim(), isM6Donation(found))
+					);
+					scanState = 'idle';
+					if (fromList) onClose?.();
+					return;
+				}
 				const closed = closedAtIntakeMessage(found.booking_ref || query.trim(), found.status);
 				if (closed) {
 					toast.error(closed);
@@ -2015,7 +2039,7 @@
 
 						<!-- Primary actions. Stacked on a phone: side by side, the Thai labels wrap
 						     to three lines inside a 44px-tall button and the tap area collapses. -->
-						<div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+						<div class="grid w-full grid-cols-1 gap-3 {channel === 'm6' ? '' : 'sm:grid-cols-2'}">
 							<Button
 								type="button"
 								onclick={openCamera}
@@ -2025,15 +2049,17 @@
 								เปิดกล้องสแกน QR
 							</Button>
 
-							<Button
-								variant="outline"
-								type="button"
-								onclick={() => (activeView = 'walkin')}
-								class="min-h-12 gap-2 rounded-xl bg-card text-sm font-bold shadow-xs"
-							>
-								<User class="h-5 w-5 text-blue-600 dark:text-blue-400" />
-								รับบริจาคหน้าเคาน์เตอร์
-							</Button>
+							{#if channel !== 'm6'}
+								<Button
+									variant="outline"
+									type="button"
+									onclick={() => (activeView = 'walkin')}
+									class="min-h-12 gap-2 rounded-xl bg-card text-sm font-bold shadow-xs"
+								>
+									<User class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+									รับบริจาคหน้าเคาน์เตอร์
+								</Button>
+							{/if}
 						</div>
 
 						<!-- Manual fallback. Also stacked on a phone — a 3-character-wide "ค้นหา"

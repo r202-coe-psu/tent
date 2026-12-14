@@ -9,12 +9,24 @@
 		ReferralList,
 		buildReferralListHref,
 		parseReferralListParams,
+		referralCreatePath,
+		referralListTypeOptions,
+		referralTypesForRoles,
+		type DispatchMode,
 		type ReferralDirectionFilter,
-		type ReferralStatus
+		type ReferralStatus,
+		type ReferralType
 	} from '$lib/features/referrals';
+	import { authStore } from '$lib/stores/auth.svelte';
+	import { getShelterCode } from '$lib/db/shelter';
 
-	// Tab, status, search and page live in the URL so back, refresh and share keep them.
+	// Tab, status, type, channel, search and page live in the URL so back, refresh and share keep them.
 	const params = $derived(parseReferralListParams(page.url.searchParams));
+
+	// The legacy `resource` option is for SA / SM only; medical_staff get no type filter (D-1e).
+	const typeOptions = $derived(
+		referralListTypeOptions(referralTypesForRoles(authStore.user?.roles ?? [], getShelterCode()))
+	);
 
 	let listSection = $state<HTMLElement>();
 
@@ -32,7 +44,9 @@
 
 	const listQuery = useReferralPages(() => ({
 		direction: params.direction,
-		status: params.status === 'all' ? undefined : params.status
+		status: params.status === 'all' ? undefined : params.status,
+		referralType: params.referralType === 'all' ? undefined : params.referralType,
+		dispatchMode: params.channel === 'all' ? undefined : params.channel
 	}));
 	// One API page per screen; pages already fetched stay cached so "previous" needs no refetch.
 	const pages = $derived(listQuery.data?.pages ?? []);
@@ -60,6 +74,8 @@
 		if (
 			params.direction !== from.direction ||
 			params.status !== from.status ||
+			params.referralType !== from.referralType ||
+			params.channel !== from.channel ||
 			params.page !== from.page
 		) {
 			return;
@@ -76,13 +92,13 @@
 			ระบบส่งต่อผู้เข้าพัก
 		</h1>
 		<p class="text-sm text-muted-foreground">
-			สร้างคำขอส่งต่อที่ศูนย์ต้นทาง — คำขอย้ายศูนย์ (capacity) จะปรากฏที่ศูนย์ปลายทางหลังกดส่ง
-			และย้ายผู้เข้าพักเมื่อปลายทางตอบรับเท่านั้น
+			ส่งผู้ป่วยไปโรงพยาบาล และย้ายผู้เข้าพักไปศูนย์อื่น —
+			คำขอย้ายศูนย์จะปรากฏที่ศูนย์ปลายทางหลังกดส่ง และย้ายผู้เข้าพักเมื่อปลายทางตอบรับเท่านั้น
 		</p>
 	</div>
 
 	<a
-		href="/back-office/referrals/new"
+		href={referralCreatePath()}
 		class={buttonVariants({ class: 'h-11 shrink-0 gap-2 font-semibold shadow-sm' })}
 	>
 		<Plus class="h-4.5 w-4.5" aria-hidden="true" />
@@ -103,6 +119,12 @@
 			updateParams({ direction: next, page: 1 })}
 		status={params.status}
 		onStatusChange={(next: 'all' | ReferralStatus) => updateParams({ status: next, page: 1 })}
+		referralType={params.referralType}
+		{typeOptions}
+		onReferralTypeChange={(next: 'all' | ReferralType) =>
+			updateParams({ referralType: next, page: 1 })}
+		channel={params.channel}
+		onChannelChange={(next: 'all' | DispatchMode) => updateParams({ channel: next, page: 1 })}
 		search={params.q}
 		onSearchChange={(next) => updateParams({ q: next })}
 		isLoading={listQuery.isPending}

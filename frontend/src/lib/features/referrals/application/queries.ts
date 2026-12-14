@@ -54,8 +54,10 @@ export type ReferralPagesParams = {
 	direction: ReferralDirectionFilter;
 	status?: ReferralStatus;
 	sort?: ReferralFilter['sort'];
-	/** `m5` = OneData M5 batches only. */
+	/** Channel filter (CR-274 FR-4a): `m5` or `tracking`; either limits to medical-emergency. */
 	dispatchMode?: ReferralFilter['dispatch_mode'];
+	/** One referral type; omitted = medical-emergency + capacity (CR-274 FR-4). */
+	referralType?: ReferralFilter['referral_type'];
 };
 
 /** Next bookmark to fetch, or `undefined` when the last page was reached. */
@@ -80,8 +82,14 @@ export function replaceReferralInPages(
 /** Server-paged referral list for one direction (+ optional status), loaded via `bookmark`. */
 export const useReferralPages = (params: () => ReferralPagesParams) =>
 	createInfiniteQuery(() => {
-		const { direction, status, sort, dispatchMode } = params();
-		const filter: ReferralFilter = { direction, status, sort, dispatch_mode: dispatchMode };
+		const { direction, status, sort, dispatchMode, referralType } = params();
+		const filter: ReferralFilter = {
+			direction,
+			status,
+			sort,
+			dispatch_mode: dispatchMode,
+			referral_type: referralType
+		};
 		return {
 			queryKey: referralKeys.list(filter),
 			initialPageParam: undefined as string | undefined,

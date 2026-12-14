@@ -22,6 +22,37 @@ export function isAllowedDonationStatus(value: string): boolean {
 	return (DONATION_STATUS_ALLOWLIST as readonly string[]).includes(value);
 }
 
+/**
+ * Which channel a back-office list or search covers (CR-274 FR-8). `default` = every donation
+ * except the central-warehouse ones (the "บริจาค" page); `m6` = central-warehouse ones only (the
+ * "ขอของจากคลังกลาง" page). The query value `channel` accepts `m6` only; omitted = `default`.
+ */
+export type DonationChannelFilter = 'default' | 'm6';
+
+/** `null` = a value outside the allowlist (the BFF answers 400). */
+export function parseDonationChannel(
+	value: string | null | undefined
+): DonationChannelFilter | null {
+	if (value === null || value === undefined || value === '') return 'default';
+	return value === 'm6' ? 'm6' : null;
+}
+
+/**
+ * Mango clause for the channel filter. `default` uses `$not` so a legacy doc with no `channel`
+ * field still matches — `{ channel: { $ne: 'm6' } }` alone would drop it.
+ */
+export function donationChannelSelector(filter: DonationChannelFilter): Record<string, unknown> {
+	return filter === 'm6' ? { channel: 'm6' } : { $not: { channel: 'm6' } };
+}
+
+/** The same filter in memory (unpaged reads: the open queue, a booking-ref hit, a lot). */
+export function matchesDonationChannel(
+	doc: { channel?: string | null },
+	filter: DonationChannelFilter
+): boolean {
+	return filter === 'm6' ? doc.channel === 'm6' : doc.channel !== 'm6';
+}
+
 /** Rows per "รับแล้ว" page. Fixed server-side — a client-sent limit is ignored. */
 export const RECEIVED_PAGE_SIZE = 20;
 export const RECEIVED_BOOKMARK_MAX_LENGTH = 1024;
@@ -37,9 +68,14 @@ export const DONATION_RECEIVED_INDEX = {
  * `allow_fallback: false` makes CouchDB fail (no_usable_index) instead of scanning the
  * database, and the cursor is the bookmark, never `skip`.
  */
-export function buildReceivedFindBody(bookmark?: string | null) {
+export function buildReceivedFindBody(
+	bookmark?: string | null,
+	channel: DonationChannelFilter = 'default'
+) {
 	return {
-		selector: { type: 'donation', status: 'received' },
+		// The channel is part of the selector, never filtered after the query: `limit` and the
+		// bookmark then count matching rows only, so a page stays full and `has_more` true.
+		selector: { type: 'donation', status: 'received', ...donationChannelSelector(channel) },
 		sort: [{ type: 'desc' }, { status: 'desc' }, { received_at: 'desc' }, { _id: 'desc' }],
 		use_index: [DONATION_RECEIVED_INDEX.ddoc, DONATION_RECEIVED_INDEX.name],
 		allow_fallback: false,

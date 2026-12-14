@@ -11,7 +11,9 @@ import {
 	EVACUEE_NAME_FALLBACK,
 	getClosedSubLabel,
 	buildReferralListHref,
-	oneDataM5BatchPath,
+	referralCreatePath,
+	referralListTypeOptions,
+	resolveReferralCreateStep,
 	parseReferralListParams,
 	referralBatchPath,
 	referralDetailPath
@@ -105,6 +107,8 @@ describe('list URL params', () => {
 		expect(parseReferralListParams(new URLSearchParams())).toEqual({
 			direction: 'outgoing',
 			status: 'all',
+			referralType: 'all',
+			channel: 'all',
 			q: '',
 			page: 1
 		});
@@ -114,6 +118,8 @@ describe('list URL params', () => {
 		expect(parseReferralListParams(new URLSearchParams('dir=in&status=sent&q=สม'))).toEqual({
 			direction: 'incoming',
 			status: 'sent',
+			referralType: 'all',
+			channel: 'all',
 			q: 'สม',
 			page: 1
 		});
@@ -128,16 +134,86 @@ describe('list URL params', () => {
 		expect(buildReferralListHref({ direction: 'incoming', status: 'sent', q: 'a b' })).toBe(
 			'/back-office/referrals?dir=in&status=sent&q=a+b'
 		);
-		expect(buildReferralListHref({ status: 'sent' }, '/back-office/onedata/m5')).toBe(
-			'/back-office/onedata/m5?status=sent'
+	});
+
+	it('round-trips the type and channel filters under the BFF query names (CR-274 FR-4, FR-6)', () => {
+		const parsed = parseReferralListParams(
+			new URLSearchParams('referral_type=resource&dispatch_mode=m5')
 		);
-		expect(buildReferralListHref({}, '/back-office/onedata/m5')).toBe('/back-office/onedata/m5');
+		expect(parsed).toMatchObject({ referralType: 'resource', channel: 'm5' });
+		expect(buildReferralListHref({ referralType: 'capacity', channel: 'tracking' })).toBe(
+			'/back-office/referrals?referral_type=capacity&dispatch_mode=tracking'
+		);
+		expect(buildReferralListHref({ referralType: 'all', channel: 'all' })).toBe(
+			'/back-office/referrals'
+		);
+		const junk = parseReferralListParams(new URLSearchParams('referral_type=x&dispatch_mode=y'));
+		expect(junk).toMatchObject({ referralType: 'all', channel: 'all' });
 	});
 });
 
-describe('oneDataM5BatchPath', () => {
-	it('puts the encoded referral id under the OneData M5 page (D17)', () => {
-		expect(oneDataM5BatchPath('referral:01ABC')).toBe('/back-office/onedata/m5/referral%3A01ABC');
+describe('referralListTypeOptions (CR-274 FR-4, D-1e)', () => {
+	it('gives SA / SM the legacy resource option', () => {
+		expect(referralListTypeOptions(null).map((o) => o.value)).toEqual([
+			'all',
+			'medical-emergency',
+			'capacity',
+			'resource'
+		]);
+	});
+
+	it('gives medical_staff no type filter at all', () => {
+		expect(referralListTypeOptions(['medical-emergency'])).toEqual([]);
+	});
+});
+
+describe('resolveReferralCreateStep (CR-274 §1, FR-1, FR-15, AC-2)', () => {
+	const step = (qs: string, allowed: Parameters<typeof resolveReferralCreateStep>[1] = null) =>
+		resolveReferralCreateStep(new URLSearchParams(qs), allowed);
+	const MED = ['medical-emergency'] as const;
+
+	it('shows the two task cards to SA / SM', () => {
+		expect(step('')).toEqual({ kind: 'task', tasks: ['hospital', 'transfer'] });
+	});
+
+	it('maps each URL to its step', () => {
+		expect(step('task=hospital')).toEqual({ kind: 'channel' });
+		expect(step('task=hospital&dispatch_mode=m5')).toEqual({
+			kind: 'form',
+			task: 'hospital',
+			channel: 'm5'
+		});
+		expect(step('task=hospital&dispatch_mode=tracking')).toEqual({
+			kind: 'form',
+			task: 'hospital',
+			channel: 'tracking'
+		});
+		expect(step('task=transfer')).toEqual({ kind: 'form', task: 'transfer' });
+	});
+
+	it('sends unknown or mismatched values back to the task step', () => {
+		const home = { kind: 'redirect', to: '/back-office/referrals/new' };
+		expect(step('task=resource')).toEqual(home);
+		expect(step('task=hospital&dispatch_mode=phone')).toEqual(home);
+		expect(step('task=transfer&dispatch_mode=m5')).toEqual(home);
+		expect(step('dispatch_mode=m5')).toEqual(home);
+	});
+
+	it('skips medical_staff past the single card and refuses transfer', () => {
+		const hospital = { kind: 'redirect', to: '/back-office/referrals/new?task=hospital' };
+		expect(step('', MED)).toEqual(hospital);
+		expect(step('task=transfer', MED)).toEqual(hospital);
+		expect(step('task=hospital', MED)).toEqual({ kind: 'channel' });
+	});
+
+	it('builds the step URLs of the §1 table', () => {
+		expect(referralCreatePath()).toBe('/back-office/referrals/new');
+		expect(referralCreatePath({ task: 'transfer' })).toBe(
+			'/back-office/referrals/new?task=transfer'
+		);
+		expect(referralCreatePath({ task: 'hospital', channel: 'm5' })).toBe(
+			'/back-office/referrals/new?task=hospital&dispatch_mode=m5'
+		);
 	});
 
 	it('round-trips the page and drops page 1 or junk', () => {

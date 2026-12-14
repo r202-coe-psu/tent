@@ -7,10 +7,20 @@ import type { ReceivedSearchBy } from '../domain/received-search';
  * One request per status the list shows. A failure throws rather than returning an
  * empty list: an empty queue and a refused request used to look identical.
  */
-export async function fetchDonationQueue(): Promise<PendingDonationRow[]> {
+/**
+ * Back-office list channel (CR-274 FR-8): omitted = the "บริจาค" page (every channel but m6),
+ * `m6` = central-warehouse receipts on the "ขอของจากคลังกลาง" page.
+ */
+export type BackOfficeDonationChannel = 'm6' | undefined;
+
+export async function fetchDonationQueue(
+	channel?: BackOfficeDonationChannel
+): Promise<PendingDonationRow[]> {
 	const responses = await Promise.all(
 		DONATION_QUEUE_STATUSES.map(async (status) => {
-			const res = await fetch(`/api/back-office/donations?status=${status}`);
+			const params = new URLSearchParams({ status });
+			if (channel) params.set('channel', channel);
+			const res = await fetch(`/api/back-office/donations?${params}`);
 			const data = await res.json().catch(() => ({ success: false }));
 			if (!res.ok || !data.success) {
 				throw new Error(data.error || `โหลดรายการสถานะ ${status} ไม่สำเร็จ`);
@@ -36,10 +46,12 @@ export type ReceivedDonationsPage = {
  */
 export async function fetchReceivedDonationsPage(
 	shelterCode: string,
-	bookmark: string | null = null
+	bookmark: string | null = null,
+	channel?: BackOfficeDonationChannel
 ): Promise<ReceivedDonationsPage> {
 	const params = new URLSearchParams({ status: 'received' });
 	if (shelterCode) params.set('shelter', shelterCode);
+	if (channel) params.set('channel', channel);
 	if (bookmark) params.set('bookmark', bookmark);
 	const res = await fetch(`/api/back-office/donations?${params}`);
 	const data = await res.json().catch(() => ({ success: false }));
@@ -86,6 +98,7 @@ export async function searchReceivedDonations(input: {
 	by: ReceivedSearchBy;
 	q: string;
 	cursor?: string | null;
+	channel?: BackOfficeDonationChannel;
 }): Promise<ReceivedSearchPage> {
 	const res = await fetch('/api/back-office/donations/received/search', {
 		method: 'POST',
@@ -94,7 +107,8 @@ export async function searchReceivedDonations(input: {
 			...(input.shelterCode ? { shelter_code: input.shelterCode } : {}),
 			by: input.by,
 			q: input.q,
-			...(input.cursor ? { cursor: input.cursor } : {})
+			...(input.cursor ? { cursor: input.cursor } : {}),
+			...(input.channel ? { channel: input.channel } : {})
 		})
 	});
 	const data = await res.json().catch(() => ({ success: false }));

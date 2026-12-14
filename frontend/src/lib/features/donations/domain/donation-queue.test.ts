@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { PendingDonationRow } from './back-office';
 import {
 	buildReceivedFindBody,
+	donationChannelSelector,
+	matchesDonationChannel,
+	parseDonationChannel,
 	DONATION_QUEUE_FILTERS,
 	DONATION_QUEUE_STATUSES,
 	DONATION_STATUS_ALLOWLIST,
@@ -118,7 +121,7 @@ describe('received filter (#821)', () => {
 	it('E6: the _find body is bounded, index-pinned, bookmark-paged and has no skip', () => {
 		const first = buildReceivedFindBody();
 		expect(first).toEqual({
-			selector: { type: 'donation', status: 'received' },
+			selector: { type: 'donation', status: 'received', $not: { channel: 'm6' } },
 			sort: [{ type: 'desc' }, { status: 'desc' }, { received_at: 'desc' }, { _id: 'desc' }],
 			use_index: ['_design/donation-received-list', 'donation-received-by-received-at'],
 			allow_fallback: false,
@@ -127,5 +130,38 @@ describe('received filter (#821)', () => {
 		expect(buildReceivedFindBody('bm')).toMatchObject({ bookmark: 'bm' });
 		expect(buildReceivedFindBody(null)).not.toHaveProperty('bookmark');
 		expect(first).not.toHaveProperty('skip');
+	});
+});
+
+describe('donation channel filter (CR-274 FR-8)', () => {
+	it('parseDonationChannel: omitted = default, m6 = m6, anything else null (400)', () => {
+		expect(parseDonationChannel(null)).toBe('default');
+		expect(parseDonationChannel(undefined)).toBe('default');
+		expect(parseDonationChannel('')).toBe('default');
+		expect(parseDonationChannel('m6')).toBe('m6');
+		for (const bad of ['M6', 'walk_in', 'default', ' m6'])
+			expect(parseDonationChannel(bad)).toBeNull();
+	});
+
+	it('donationChannelSelector: default uses $not so a doc with no channel still matches', () => {
+		expect(donationChannelSelector('default')).toEqual({ $not: { channel: 'm6' } });
+		expect(donationChannelSelector('m6')).toEqual({ channel: 'm6' });
+	});
+
+	it('matchesDonationChannel keeps legacy docs (no channel) out of m6 and in default', () => {
+		expect(matchesDonationChannel({}, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: null }, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: 'walk_in' }, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: 'm6' }, 'default')).toBe(false);
+		expect(matchesDonationChannel({ channel: 'm6' }, 'm6')).toBe(true);
+		expect(matchesDonationChannel({}, 'm6')).toBe(false);
+	});
+
+	it('buildReceivedFindBody puts the m6 channel in the selector, never after the query', () => {
+		expect(buildReceivedFindBody(null, 'm6').selector).toEqual({
+			type: 'donation',
+			status: 'received',
+			channel: 'm6'
+		});
 	});
 });

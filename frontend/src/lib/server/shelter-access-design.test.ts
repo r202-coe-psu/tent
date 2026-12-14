@@ -8857,3 +8857,107 @@ describe('updated_by must be the writer (CR-260 FR-C10)', () => {
 		expect(() => compile()(evacuee(fields), evacuee(), REGISTRATION)).not.toThrow();
 	});
 });
+
+// CR-274 FR-16 (D-2a, D-2b): central-warehouse receipts are SA / SM / warehouse_staff only.
+describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-6b)', () => {
+	const DONATION_STAFF: UserCtx = { name: 'don', roles: ['shelter:SH001', 'SH001:donation_staff'] };
+	const SUPPLY: UserCtx = { name: 'sc', roles: ['shelter:SH001', 'SH001:supply_coordinator'] };
+	const WS: UserCtx = { name: 'ws', roles: ['shelter:SH001', 'SH001:warehouse_staff'] };
+	const SM: UserCtx = { name: 'sm', roles: ['shelter:SH001', 'SH001:shelter_manager'] };
+	const COUCH_ADMIN: UserCtx = { name: 'admin', roles: ['_admin'] };
+	const EDGE: UserCtx = { name: 'edge', roles: ['repl:SH001'] };
+	const OTHER_EDGE: UserCtx = { name: 'edge2', roles: ['repl:SH002'] };
+
+	const m6 = (over: Doc = {}): Doc =>
+		donation({ _id: 'donation:m6-REQ-1', channel: 'm6', status: 'declared', ...over });
+	const m6Rev = (over: Doc = {}): Doc => m6({ _rev: '1-a', ...over });
+	const m6Ledger = (over: Doc = {}): Doc =>
+		ledger({ ref_id: 'donation:m6-REQ-1', created_by: 'x', ...over });
+	const deleted = (doc: Doc): Doc => ({ _id: doc._id, _rev: '2-b', _deleted: true });
+
+	describe.each([
+		['donation_staff', DONATION_STAFF],
+		['supply_coordinator', SUPPLY]
+	])('%s writing CouchDB directly', (_label, user) => {
+		it('cannot update an m6 donation', () => {
+			expectForbidden(
+				() => compile()(m6Rev({ status: 'received' }), m6Rev(), user),
+				/central warehouse \(m6\)/
+			);
+		});
+
+		it('cannot delete an m6 donation', () => {
+			expectForbidden(() => compile()(deleted(m6()), m6Rev(), user), /cannot be deleted/);
+		});
+
+		it('cannot create an m6 donation, by channel or by _id', () => {
+			expectForbidden(() => compile()(m6(), null, user), /created by the server only/);
+			expectForbidden(
+				() => compile()(donation({ _id: 'donation:m6-X', channel: 'walk_in' }), null, user),
+				/created by the server only/
+			);
+		});
+
+		it('cannot turn another donation into channel m6', () => {
+			const walkIn = donation({ _rev: '1-a', channel: 'walk_in' });
+			expectForbidden(
+				() => compile()({ ...walkIn, channel: 'm6' }, walkIn, user),
+				/created by the server only/
+			);
+		});
+
+		it('cannot write a stock_ledger row of an m6 donation', () => {
+			expectForbidden(
+				() => compile()(m6Ledger({ created_by: user.name }), null, user),
+				/central warehouse \(m6\) stock ledger/
+			);
+		});
+	});
+
+	it('donation_staff still writes a donation stock_ledger row of another channel', () => {
+		expect(() =>
+			compile()(ledger({ ref_id: 'donation:01J', created_by: 'don' }), null, DONATION_STAFF)
+		).not.toThrow();
+	});
+
+	describe.each([
+		['warehouse_staff', WS],
+		['shelter_manager', SM],
+		['system_admin', ADMIN]
+	])('%s', (_label, user) => {
+		it('updates an m6 donation and writes its stock_ledger row', () => {
+			expect(() => compile()(m6Rev({ status: 'received' }), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(m6Ledger({ created_by: user.name }), null, user)).not.toThrow();
+		});
+
+		it('still cannot delete, create or re-channel an m6 donation', () => {
+			expectForbidden(() => compile()(deleted(m6()), m6Rev(), user), /cannot be deleted/);
+			expectForbidden(() => compile()(m6(), null, user), /created by the server only/);
+			expectForbidden(
+				() => compile()(m6Rev({ channel: 'walk_in' }), m6Rev(), user),
+				/type and channel cannot change/
+			);
+		});
+	});
+
+	it('warehouse_staff of another shelter cannot update one', () => {
+		const other: UserCtx = { name: 'ws2', roles: ['shelter:SH002', 'SH002:warehouse_staff'] };
+		expectForbidden(() => compile()(m6Rev({ status: 'received' }), m6Rev(), other), /m6/);
+	});
+
+	describe.each([
+		['_admin (BFF, worker)', COUCH_ADMIN],
+		['repl:SH001 (edge replication)', EDGE]
+	])('%s', (_label, user) => {
+		it('creates, updates, deletes m6 donations and writes their stock_ledger rows', () => {
+			expect(() => compile()(m6(), null, user)).not.toThrow();
+			expect(() => compile()(m6Rev({ status: 'received' }), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(deleted(m6()), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(m6Ledger(), null, user)).not.toThrow();
+		});
+	});
+
+	it('repl of another shelter is not the bypass', () => {
+		expectForbidden(() => compile()(m6(), null, OTHER_EDGE), /created by the server only/);
+	});
+});
