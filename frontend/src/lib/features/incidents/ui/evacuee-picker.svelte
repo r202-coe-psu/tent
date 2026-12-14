@@ -48,7 +48,7 @@
 {#if value}
 	<div
 		class={design
-			? 'flex min-h-12 items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 py-1 text-base text-[#0F172A] sm:min-h-11 sm:text-[15px]'
+			? 'flex min-h-12 items-center justify-between gap-2 rounded-[10px] border border-[#CBD5E1] bg-white px-3 py-1 text-base text-[#0F172A] sm:min-h-11 sm:text-sm'
 			: 'flex min-h-11 items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-sm font-semibold text-sky-900'}
 	>
 		<EvacueeName evacueeId={value} />

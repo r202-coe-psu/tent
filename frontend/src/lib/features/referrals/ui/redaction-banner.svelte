@@ -23,7 +23,7 @@
 		</h4>
 		<p
 			class={embedded
-				? 'text-[13px] leading-normal text-[#7F1D1D]'
+				? 'text-xs leading-normal text-[#7F1D1D]'
 				: 'text-xs leading-normal text-amber-700 dark:text-amber-400/80'}
 		>
 			ข้อมูลทางการแพทย์และข้อมูลระบุตัวตน (PII) จะถูกเซ็นเซอร์ (Redact)

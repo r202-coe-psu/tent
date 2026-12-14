@@ -57,7 +57,7 @@
 	role="tablist"
 	aria-label={t.navAria}
 	style="grid-template-columns: repeat({tabs.length}, minmax(0, 1fr))"
-	class="hidden min-w-0 items-stretch gap-2 min-[641px]:grid min-[641px]:@max-[1280px]:gap-1"
+	class="hidden min-w-0 items-stretch gap-2 min-[641px]:grid min-[641px]:@max-[1200px]:gap-1"
 >
 	{#each tabs as id, index (id)}
 		{@const style = PROFILE_TAB_STYLE[id]}
@@ -73,19 +73,19 @@
 			style={profileTabButtonStyle(id, selected)}
 			onclick={() => onSelect(id)}
 			onkeydown={(event) => onTabKeydown(event, index)}
-			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-t-xl border px-3.5 py-2.5 text-left text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1280px]:min-h-14 min-[641px]:@max-[1280px]:gap-2 min-[641px]:@max-[1280px]:px-2.5 min-[641px]:@max-[1280px]:py-2 min-[641px]:@max-[1280px]:text-sm min-[641px]:@max-[1280px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
+			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-t-xl border px-3.5 py-2.5 text-left text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1200px]:min-h-14 min-[641px]:@max-[1200px]:gap-2 min-[641px]:@max-[1200px]:px-2.5 min-[641px]:@max-[1200px]:py-2 min-[641px]:@max-[1200px]:text-sm min-[641px]:@max-[1200px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
 		>
 			<span
 				style={profileTabIconStyle(id, selected)}
-				class="flex size-10 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1280px]:size-[30px] min-[641px]:@max-[1280px]:rounded-lg"
+				class="flex size-10 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1200px]:size-[30px] min-[641px]:@max-[1200px]:rounded-lg"
 			>
-				<style.icon class="size-5 min-[641px]:@max-[1280px]:size-4" />
+				<style.icon class="size-5 min-[641px]:@max-[1200px]:size-4" />
 			</span>
 			<span
 				class="min-w-0 flex-1 truncate py-0.5 leading-normal min-[641px]:@max-[860px]:max-w-full min-[641px]:@max-[860px]:flex-none"
 			>
-				<span class="tl-full min-[641px]:@max-[1280px]:hidden">{t[id].label}</span>
-				<span class="tl-short hidden min-[641px]:@max-[1280px]:inline">{t[id].short}</span>
+				<span class="tl-full min-[641px]:@max-[1200px]:hidden">{t[id].label}</span>
+				<span class="tl-short hidden min-[641px]:@max-[1200px]:inline">{t[id].short}</span>
 			</span>
 		</button>
 	{/each}
