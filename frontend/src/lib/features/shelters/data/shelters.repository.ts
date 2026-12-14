@@ -93,4 +93,9 @@ export interface SheltersRepository {
 	listShelters(): Promise<ShelterSummary[]>;
 	searchShelters(): Promise<ShelterBasic[]>;
 	getShelter(code: string): Promise<ShelterSummary>;
+	/**
+	 * Codes of soft-deleted shelters and tombstones (CR-277 FR-4), so the active shelter switcher
+	 * can drop them from the user's role codes instead of falling back to one.
+	 */
+	listDeletedShelterCodes(): Promise<string[]>;
 }

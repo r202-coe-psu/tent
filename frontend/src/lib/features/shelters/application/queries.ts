@@ -47,6 +47,7 @@ export const sheltersKeys = {
 	/** CR-277: the SA's read-only view of a soft-deleted shelter, and the deleted list. */
 	deletedDetail: (code: string) => [...sheltersKeys.all, 'deleted', code] as const,
 	deleted: () => [...sheltersKeys.all, 'deleted'] as const,
+	deletedCodes: () => [...sheltersKeys.all, 'deleted-codes'] as const,
 	actors: (code: string) => [...sheltersKeys.detail(code), 'actors'] as const,
 	storagePoints: (code: string) => [...sheltersKeys.all, 'storage-points', code] as const,
 	closePreview: (code: string) => [...sheltersKeys.all, 'close-preview', code] as const,
@@ -91,6 +92,16 @@ export const useShelter = (
 				? getShelter(code(), { includeDeleted: true })
 				: sheltersRepository().getShelter(code()),
 		enabled: !!code() && enabled()
+	}));
+
+/**
+ * CR-277 FR-4: codes of deleted shelters, read from the registry with the user's own session (any
+ * staff member). The active shelter switcher drops them from the role codes.
+ */
+export const useDeletedShelterCodes = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.deletedCodes(),
+		queryFn: () => sheltersRepository().listDeletedShelterCodes()
 	}));
 
 /** CR-277 FR-20: soft-deleted shelters (SA only), newest deletion first. */

@@ -229,6 +229,7 @@ export {
 	announceShelterCloseJob,
 	useCloseShelter,
 	useDeletedShelters,
+	useDeletedShelterCodes,
 	useSoftDeleteShelter,
 	useRestoreShelter
 } from './application/queries';

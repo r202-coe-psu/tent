@@ -17,6 +17,7 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 }));
 
 import { SheltersRemoteRepository } from './shelters.remote';
+import { shelterStore } from '$lib/stores/shelter.svelte';
 
 const base = {
 	type: 'shelter',
@@ -70,5 +71,12 @@ describe('SheltersRemoteRepository leaves deleted shelters out (CR-277 FR-4)', (
 		await expect(repo.getShelter('SH002')).rejects.toThrow('ไม่พบศูนย์พักพิง SH002');
 		await expect(repo.getShelter('SH003')).rejects.toThrow('ไม่พบศูนย์พักพิง SH003');
 		await expect(repo.getShelter('SH001')).resolves.toMatchObject({ code: 'SH001' });
+	});
+
+	it('listDeletedShelterCodes returns soft-deleted shelters and tombstones, and records them', async () => {
+		roles.value = ['shelter:SH001', 'shelter:SH002'];
+		const repo = new SheltersRemoteRepository();
+		expect(await repo.listDeletedShelterCodes()).toEqual(['SH002', 'SH003']);
+		expect(shelterStore.deletedCodes).toEqual(['SH002', 'SH003']);
 	});
 });

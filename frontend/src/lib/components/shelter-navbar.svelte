@@ -2,7 +2,7 @@
 	import * as Select from '$lib/components/ui/select';
 	import StaffAccountMenu from '$lib/components/staff-account-menu.svelte';
 	import LanguageSwitcher from '$lib/components/language-switcher.svelte';
-	import { useShelters } from '$lib/features/shelters';
+	import { useDeletedShelterCodes, useShelters } from '$lib/features/shelters';
 	import { resolveActiveShelter } from '$lib/features/portal';
 	import {
 		shelterStore,
@@ -19,6 +19,7 @@
 	const t = $derived(getTranslation(STAFF_CHROME_I18N, langState.current).navbar);
 
 	const sheltersQuery = useShelters();
+	const deletedCodesQuery = useDeletedShelterCodes();
 
 	const selectedCode = $derived(shelterStore.selectedShelterCode);
 
@@ -41,6 +42,7 @@
 			listLoaded: sheltersQuery.isSuccess,
 			allowedCodes: allowedShelters.map((s) => s.code),
 			userShelterCodes,
+			deletedCodes: deletedCodesQuery.data ?? [],
 			isSystemAdmin: isAdmin
 		})
 	);

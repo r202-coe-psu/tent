@@ -6,6 +6,7 @@ import {
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
 import { authStore } from '$lib/stores/auth.svelte';
+import { shelterStore } from '$lib/stores/shelter.svelte';
 import {
 	EMPTY_ADMISSION_POLICY,
 	EMPTY_LUGGAGE_POLICY,
@@ -123,6 +124,12 @@ function isLiveShelterMasterDoc(d: unknown): d is ShelterMaster {
 	return isShelterMasterDoc(d) && !isShelterDeleted(d);
 }
 
+function isDeletedShelterDoc(d: unknown): d is { _id: string; type: string; code: string } {
+	if (typeof d !== 'object' || d === null) return false;
+	const doc = d as Record<string, unknown>;
+	return doc.type === 'shelter' && typeof doc.code === 'string' && isShelterDeleted(d);
+}
+
 export class SheltersRemoteRepository implements SheltersRepository {
 	private readonly repo: Repository;
 
@@ -155,6 +162,14 @@ export class SheltersRemoteRepository implements SheltersRepository {
 			throw new Error('ไม่มีสิทธิ์เข้าถึงศูนย์พักพิงนี้');
 		}
 		return summary;
+	}
+
+	async listDeletedShelterCodes(): Promise<string[]> {
+		// Lenient guard: a tombstone has only code / name left and is not a valid master doc.
+		const deleted = await this.repo.allByType('shelter', isDeletedShelterDoc);
+		const codes = [...new Set(deleted.map((d) => d.code))];
+		shelterStore.deletedCodes = codes;
+		return codes;
 	}
 }
 
