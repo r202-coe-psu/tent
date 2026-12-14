@@ -14,6 +14,7 @@ import {
 	DEFAULT_SITE_KIND,
 	isShelterAcceptingReferrals,
 	isShelterMasterDoc,
+	isShelterDeleted,
 	migrateShelterV2ToCurrent,
 	type ShelterMaster
 } from '../domain/schema';
@@ -114,6 +115,14 @@ export function visibleSheltersBasic<T extends { code: string }>(
 	return visibleShelters(roles, all);
 }
 
+/**
+ * A registry shelter doc that is not deleted (CR-277 FR-4). Filtered before migrate: a hard-delete
+ * tombstone has only code/name left and must never reach `migrateShelterV2ToCurrent`.
+ */
+function isLiveShelterMasterDoc(d: unknown): d is ShelterMaster {
+	return isShelterMasterDoc(d) && !isShelterDeleted(d);
+}
+
 export class SheltersRemoteRepository implements SheltersRepository {
 	private readonly repo: Repository;
 
@@ -122,19 +131,20 @@ export class SheltersRemoteRepository implements SheltersRepository {
 	}
 
 	async listShelters(): Promise<ShelterSummary[]> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const summaries = masters.map((m) => masterToSummary(migrateShelterV2ToCurrent(m)));
 		return visibleShelters(authStore.user?.roles ?? [], uniqueByShelterCode(summaries));
 	}
 
 	async searchShelters(): Promise<ShelterBasic[]> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const basics = masters.map((m) => masterToBasic(migrateShelterV2ToCurrent(m)));
 		return visibleSheltersBasic(authStore.user?.roles ?? [], uniqueByShelterCode(basics));
 	}
 
 	async getShelter(code: string): Promise<ShelterSummary> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		// A deleted shelter answers "not found" like a missing one (CR-277 FR-4).
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const match = masters.find((m) => m.code === code);
 		if (!match) {
 			throw new Error(`ไม่พบศูนย์พักพิง ${code}`);

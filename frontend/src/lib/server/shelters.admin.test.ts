@@ -11,6 +11,9 @@ import {
 	buildSecurityMutationLock,
 	deployDonationReceivedMangoIndex,
 	deployRoleGrantAuditMangoIndex,
+	findMasterByCode,
+	findMasterByName,
+	listShelterMasters,
 	updateMaster
 } from './shelters.admin';
 
@@ -240,5 +243,84 @@ describe('updateMaster actor (CR-259 FR-6)', () => {
 		const written = await update({}, { capacity: 120 });
 		expect(written.created_by).toBeUndefined();
 		expect(written.updated_by).toBe('sm.user');
+	});
+});
+
+describe('deleted shelters in registry reads (CR-277 FR-4, FR-11, FR-13)', () => {
+	const live = { _id: 'shelter:01', type: 'shelter', code: 'SH001', name: 'ศูนย์ A' };
+	const soft = {
+		_id: 'shelter:02',
+		type: 'shelter',
+		code: 'SH002',
+		name: 'ศูนย์ B',
+		deleted_at: '2026-12-14T00:00:00.000Z',
+		deleted_by: 'sa01'
+	};
+	const tombstone = {
+		_id: 'shelter:03',
+		type: 'shelter',
+		code: 'SH003',
+		name: 'ศูนย์ B',
+		deleted_at: '2026-12-01T00:00:00.000Z',
+		hard_deleted_at: '2026-12-10T00:00:00.000Z',
+		schema_v: 13
+	};
+
+	beforeEach(() => adminRawMock.mockReset());
+
+	function registryAllDocs(...docs: Record<string, unknown>[]) {
+		adminRawMock.mockResolvedValue({
+			status: 200,
+			data: { rows: docs.map((doc) => ({ id: doc._id, doc })) }
+		});
+	}
+
+	function viewRows(...docs: Record<string, unknown>[]) {
+		adminRawMock.mockResolvedValue({ status: 200, data: { rows: docs.map((doc) => ({ doc })) } });
+	}
+
+	it('listShelterMasters leaves soft-deleted shelters and tombstones out by default', async () => {
+		registryAllDocs(live, soft, tombstone);
+		expect((await listShelterMasters()).map((m) => m.code)).toEqual(['SH001']);
+	});
+
+	it("listShelterMasters({ includeDeleted: 'soft' }) keeps soft-deleted ones but never a tombstone", async () => {
+		registryAllDocs(live, soft, tombstone);
+		const codes = (await listShelterMasters({ includeDeleted: 'soft' })).map((m) => m.code);
+		expect(codes).toEqual(['SH001', 'SH002']);
+	});
+
+	it('findMasterByCode answers a deleted shelter like a missing one unless asked for', async () => {
+		viewRows(soft);
+		expect(await findMasterByCode('SH002')).toBeNull();
+		expect(await findMasterByCode('SH002', { includeDeleted: 'soft' })).toMatchObject({
+			code: 'SH002'
+		});
+	});
+
+	it("findMasterByCode returns a tombstone only with includeDeleted 'all' (codes are never reused)", async () => {
+		viewRows(tombstone);
+		expect(await findMasterByCode('SH003')).toBeNull();
+		expect(await findMasterByCode('SH003', { includeDeleted: 'soft' })).toBeNull();
+		expect(await findMasterByCode('SH003', { includeDeleted: 'all' })).toMatchObject({
+			code: 'SH003'
+		});
+	});
+
+	it('findMasterByName: a soft-deleted shelter keeps its name reserved, a tombstone frees it', async () => {
+		viewRows(tombstone, soft);
+		expect(await findMasterByName('ศูนย์ B')).toMatchObject({ code: 'SH002' });
+		viewRows(tombstone);
+		expect(await findMasterByName('ศูนย์ B')).toBeNull();
+		const [path] = adminRawMock.mock.calls.at(-1) ?? [];
+		expect(path).not.toContain('limit=1');
+	});
+
+	it('updateMaster answers 404 for a deleted shelter (PATCH / zones / storage points)', async () => {
+		viewRows(soft);
+		await expect(updateMaster('SH002', 'sm.user', () => ({ patch: {} }))).rejects.toMatchObject({
+			code: 'NOT_FOUND'
+		});
+		expect(adminRawMock.mock.calls.some(([, method]) => method === 'PUT')).toBe(false);
 	});
 });

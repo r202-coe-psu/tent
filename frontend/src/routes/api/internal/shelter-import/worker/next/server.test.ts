@@ -24,10 +24,13 @@ const recordAuditMock = vi.hoisted(() =>
 vi.mock('$env/dynamic/private', () => ({ env }));
 vi.mock('$lib/server/master-data-server', () => ({ readMasterDoc: readMasterDocMock }));
 vi.mock('$lib/server/audit-log', () => ({ recordAuditedWrite: recordAuditMock }));
-vi.mock('$lib/features/shelters/server', async () => ({
-	validateSiteKindChange: (await import('$lib/features/shelters/domain/schema'))
-		.validateSiteKindChange
-}));
+vi.mock('$lib/features/shelters/server', async () => {
+	const schema = await import('$lib/features/shelters/domain/schema');
+	return {
+		isShelterDeleted: schema.isShelterDeleted,
+		validateSiteKindChange: schema.validateSiteKindChange
+	};
+});
 vi.mock('$lib/features/shelter-import', async () => ({
 	buildUpdatePayload: buildUpdatePayloadMock,
 	externalTypeChangeVerdict: (await import('$lib/features/shelter-import/domain/duplicates'))
@@ -272,6 +275,32 @@ describe('POST /api/internal/shelter-import/worker/next', () => {
 		);
 		expect(provisionMock).not.toHaveBeenCalled();
 	});
+
+	it.each(['skip', 'update'] as const)(
+		'rejects a row naming a soft-deleted shelter (duplicate_action %s) without touching it (CR-277 FR-12)',
+		async (duplicate_action) => {
+			listJobsMock.mockResolvedValue([{ ...job(), duplicate_action }]);
+			findByNameMock.mockResolvedValue({
+				code: 'SH009',
+				name: 'ศูนย์ A',
+				deleted_at: '2026-12-14T00:00:00.000Z'
+			});
+
+			await call();
+
+			expect(updateMasterMock).not.toHaveBeenCalled();
+			expect(provisionMock).not.toHaveBeenCalled();
+			expect(allocateCodeMock).not.toHaveBeenCalled();
+			expect(updateItemMock).toHaveBeenCalledWith(
+				expect.anything(),
+				expect.objectContaining({
+					status: 'validation_error',
+					errors: [{ column: 'ชื่อศูนย์', message: 'ศูนย์นี้ถูกลบแล้ว' }]
+				})
+			);
+			expect(updateItemMock.mock.calls.at(-1)?.[1]).not.toHaveProperty('dead_lettered_at');
+		}
+	);
 
 	describe('site_kind (CR-198 FR-7/FR-8)', () => {
 		const validationError = (message: unknown) =>

@@ -40,6 +40,8 @@ import {
 	registryByNamePath
 } from './registry-design';
 import {
+	isShelterDeleted,
+	isShelterTombstone,
 	migrateShelterV2ToCurrent,
 	nextClosedAt,
 	resolveOperationStatus,
@@ -76,16 +78,37 @@ export function nowIso(): string {
 }
 
 /**
+ * Which deleted shelters a registry read keeps (CR-277). Default `false`: none — a deleted shelter
+ * is "not found" like one that never existed (FR-4, FR-11). `'soft'`: also soft-deleted ones
+ * (restore, the deleted list, name reservation) but not a hard-delete tombstone, which has no
+ * shelter fields left. `'all'`: tombstones too — only for "is this code taken?" (a code is never
+ * reused, FR-13).
+ */
+export type IncludeDeleted = false | 'soft' | 'all';
+
+function keepDeleted(doc: unknown, includeDeleted: IncludeDeleted): boolean {
+	if (!isShelterDeleted(doc) || includeDeleted === 'all') return true;
+	return includeDeleted === 'soft' && !isShelterTombstone(doc);
+}
+
+/**
  * Read every shelter master doc from the registry. Returns an empty list when
  * the registry db has not been created yet (404) — that is the legitimate
  * "no shelters" state on a fresh install. Any other 4xx/5xx bubbles up.
+ *
+ * Deleted shelters are left out unless `includeDeleted` asks for them (CR-277 FR-4).
  */
-export async function listShelterMasters(): Promise<ShelterMaster[]> {
+export async function listShelterMasters(
+	options: { includeDeleted?: IncludeDeleted } = {}
+): Promise<ShelterMaster[]> {
 	const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_all_docs?include_docs=true`, 'GET');
 	if (res.status === 404) return [];
 	if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
 	const rows = (res.data as { rows?: { id: string; doc: ShelterMaster }[] })?.rows ?? [];
-	return rows.filter((r) => r.id.startsWith('shelter:') && r.doc).map((r) => r.doc);
+	const includeDeleted = options.includeDeleted ?? false;
+	return rows
+		.filter((r) => r.id.startsWith('shelter:') && r.doc && keepDeleted(r.doc, includeDeleted))
+		.map((r) => r.doc);
 }
 
 /**
@@ -96,11 +119,17 @@ export async function listShelterMasters(): Promise<ShelterMaster[]> {
  * scan only when the design doc is missing — a registry provisioned before the
  * view existed and not yet run through `pnpm redeploy:access`.
  */
-export async function findMasterByCode(code: string): Promise<ShelterMaster | null> {
+export async function findMasterByCode(
+	code: string,
+	options: { includeDeleted?: IncludeDeleted } = {}
+): Promise<ShelterMaster | null> {
 	const res = await adminRaw(registryByCodePath(code), 'GET');
 	if (res.status === 200) {
 		const rows = (res.data as { rows?: { doc?: unknown }[] })?.rows ?? [];
-		return (rows[0]?.doc as ShelterMaster) ?? null;
+		const doc = rows[0]?.doc;
+		// CR-277 FR-4/FR-11: a deleted shelter answers like a missing one unless asked for.
+		if (!doc || !keepDeleted(doc, options.includeDeleted ?? false)) return null;
+		return doc as ShelterMaster;
 	}
 	if (res.status === 404) {
 		// Missing database vs missing design doc: fail closed if the design doc is missing
@@ -114,13 +143,16 @@ export async function findMasterByCode(code: string): Promise<ShelterMaster | nu
 /**
  * Find a shelter master by normalized name through the registry view. The
  * import worker uses this keyed lookup instead of scanning every master for
- * each item in a batch.
+ * each item in a batch. Soft-deleted shelters count (they reserve their name); tombstones do not.
  */
 export async function findMasterByName(name: string): Promise<ShelterMaster | null> {
 	const res = await adminRaw(registryByNamePath(name), 'GET');
 	if (res.status === 200) {
 		const rows = (res.data as { rows?: { doc?: unknown }[] })?.rows ?? [];
-		return (rows[0]?.doc as ShelterMaster) ?? null;
+		// CR-277 FR-13: a soft-deleted shelter keeps its name reserved (so a restore cannot clash);
+		// a hard-delete tombstone frees it.
+		const match = rows.find((r) => r.doc && keepDeleted(r.doc, 'soft'))?.doc;
+		return (match as ShelterMaster) ?? null;
 	}
 	if (res.status === 404) {
 		const reason = (res.data as { reason?: string } | null)?.reason ?? '';
@@ -231,16 +263,21 @@ export async function updateMaster<T = void>(
 	) =>
 		| { patch: Partial<ShelterMaster>; meta?: T }
 		| Promise<{ patch: Partial<ShelterMaster>; meta?: T }>,
-	options?: { assertActive?: () => Promise<void> }
+	options?: {
+		assertActive?: () => Promise<void>;
+		/** CR-277: soft delete / restore read a soft-deleted doc; every other edit sees "not found". */
+		includeDeleted?: IncludeDeleted;
+	}
 ): Promise<{ id: string; rev: string; meta?: T; before: ShelterMaster; after: ShelterMaster }> {
 	const MAX_RETRIES = 3;
 	let lastStatus = 0;
 	let lastReason: string | null = null;
 
 	for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-		const current = await findMasterByCode(code);
+		const current = await findMasterByCode(code, { includeDeleted: options?.includeDeleted });
 		if (!current) {
-			throw new ServiceError('VALIDATION', `Shelter "${code}" not found`);
+			// CR-277 FR-11: a deleted shelter answers 404 like one that does not exist.
+			throw new ServiceError('NOT_FOUND', `Shelter "${code}" not found`);
 		}
 		const migrated = migrate(current);
 		const next = await mutator(migrated);
