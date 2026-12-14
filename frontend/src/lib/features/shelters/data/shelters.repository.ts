@@ -44,6 +44,9 @@ export interface ShelterSummary {
 	name: string;
 	site_kind: SiteKind;
 	db: string;
+	/** CR-277: set only on the SA's read-only view of a soft-deleted shelter (`include_deleted=1`). */
+	deleted_at?: string | null;
+	deleted_by?: string | null;
 	operation_status: OperationStatus;
 	is_external: boolean;
 	external_url: string | null;

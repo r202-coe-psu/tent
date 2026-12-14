@@ -24,6 +24,9 @@ import {
 	addStoragePoint,
 	editStoragePoint,
 	deleteStoragePoint,
+	softDeleteShelter,
+	restoreShelter,
+	listDeletedShelters,
 	type StoragePointInput
 } from '../data/shelters.api';
 import { listProvinces, listDistricts, listSubdistricts } from '../data/thailand-location.api';
@@ -41,6 +44,9 @@ export const sheltersKeys = {
 	list: () => [...sheltersKeys.all, 'list'] as const,
 	search: () => [...sheltersKeys.all, 'search'] as const,
 	detail: (code: string) => [...sheltersKeys.all, 'detail', code] as const,
+	/** CR-277: the SA's read-only view of a soft-deleted shelter, and the deleted list. */
+	deletedDetail: (code: string) => [...sheltersKeys.all, 'deleted', code] as const,
+	deleted: () => [...sheltersKeys.all, 'deleted'] as const,
 	actors: (code: string) => [...sheltersKeys.detail(code), 'actors'] as const,
 	storagePoints: (code: string) => [...sheltersKeys.all, 'storage-points', code] as const,
 	closePreview: (code: string) => [...sheltersKeys.all, 'close-preview', code] as const,
@@ -72,12 +78,56 @@ export const useSearchShelters = (opts: ShelterListOptions = {}) =>
 		select: (all: ShelterBasic[]) => (opts.includeExternal ? all : withoutExternalShelters(all))
 	}));
 
-export const useShelter = (code: () => string, enabled: () => boolean = () => true) =>
+export const useShelter = (
+	code: () => string,
+	enabled: () => boolean = () => true,
+	/** CR-277 FR-21: read a soft-deleted shelter (SA view page) through the BFF instead. */
+	includeDeleted: () => boolean = () => false
+) =>
 	createQuery(() => ({
-		queryKey: sheltersKeys.detail(code()),
-		queryFn: () => sheltersRepository().getShelter(code()),
+		queryKey: includeDeleted() ? sheltersKeys.deletedDetail(code()) : sheltersKeys.detail(code()),
+		queryFn: () =>
+			includeDeleted()
+				? getShelter(code(), { includeDeleted: true })
+				: sheltersRepository().getShelter(code()),
 		enabled: !!code() && enabled()
 	}));
+
+/** CR-277 FR-20: soft-deleted shelters (SA only), newest deletion first. */
+export const useDeletedShelters = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.deleted(),
+		queryFn: () => listDeletedShelters()
+	}));
+
+/**
+ * CR-277 FR-22..24: soft delete / restore. Both refresh every shelter list (the main list and the
+ * deleted one, FR-24) and the audit log; the caller toasts and navigates (soft delete has a 409
+ * with counts the dialog shows).
+ */
+export const useSoftDeleteShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (code: string) => softDeleteShelter(code),
+		// Mark stale without refetching: the page that deleted it is leaving, and refetching its
+		// detail now would 404 and flash an error. Lists refetch when they mount.
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.all, refetchType: 'none' });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
+
+export const useRestoreShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (code: string) => restoreShelter(code),
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({ queryKey: sheltersKeys.all });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
 
 export const useShelterActors = (code: () => string) =>
 	createQuery(() => ({

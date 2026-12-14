@@ -153,6 +153,19 @@ describe('PATCH /api/back-office/shelter/[code]', () => {
 		expect(patch.operation_status).toBe('closed');
 		expect(patch).not.toHaveProperty('closed_at');
 	});
+
+	it('drops deleted_at / deleted_by sent in the body (CR-277: only the delete route sets them)', async () => {
+		await callPATCH('SH001', {
+			name: 'ศูนย์ใหม่',
+			deleted_at: '2026-12-14T00:00:00Z',
+			deleted_by: 'someone'
+		});
+		const mutator = updateMock.mock.calls[0][2] as (c: unknown) => {
+			patch: Record<string, unknown>;
+		};
+		const { patch } = mutator({ operation_status: 'active' });
+		expect(patch).toEqual({ name: 'ศูนย์ใหม่' });
+	});
 });
 
 describe('PATCH /api/back-office/shelter/[code] — capacity is the sum of open zones', () => {
