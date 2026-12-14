@@ -30,7 +30,7 @@ import { getShelterCloseStore } from '$lib/server/shelter-close-job-runtime';
 
 export const prerender = false;
 
-export const GET: RequestHandler = async ({ request, params, url }) => {
+export const GET: RequestHandler = async ({ request, params }) => {
 	const code = params.code;
 	if (!code) return error(400, { message: 'Missing code' });
 
@@ -39,7 +39,8 @@ export const GET: RequestHandler = async ({ request, params, url }) => {
 
 		// CR-277 FR-11/FR-21: a deleted shelter is "not found", except for the SA's read-only view
 		// page (`?include_deleted=1`). A hard-delete tombstone stays not found.
-		const includeDeleted = caller.isSA && url.searchParams.get('include_deleted') === '1';
+		const includeDeleted =
+			caller.isSA && new URL(request.url).searchParams.get('include_deleted') === '1';
 		const master = await findMasterByCode(code, {
 			includeDeleted: includeDeleted ? 'soft' : false
 		});

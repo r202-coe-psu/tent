@@ -53,7 +53,7 @@ vi.mock('$lib/server/shelters.admin', () => ({
 }));
 
 import { GET, PATCH } from './+server';
-import { requireShelterManagerOrSA } from '$lib/server/couch-admin';
+import { requireShelterManagerOrSA, requireShelterScopeOrSA } from '$lib/server/couch-admin';
 import { updateMaster, findMasterByCode, migrate } from '$lib/server/shelters.admin';
 import { readMasterDoc } from '$lib/server/master-data-server';
 import { getDisplayNames } from '$lib/server/user-service';
@@ -727,5 +727,57 @@ describe('/api/back-office/shelter/[code] — name_short / operating_org / deliv
 		const { res, patch } = await patchFor({ name_short: 'ก'.repeat(65) });
 		expect(res.status).toBe(422);
 		expect(patch).toBeUndefined();
+	});
+});
+
+describe('GET a deleted shelter (CR-277 FR-11, FR-21)', () => {
+	const scopeMock = vi.mocked(requireShelterScopeOrSA);
+
+	async function get(query: string) {
+		const request = new Request(`http://localhost/api/back-office/shelter/SH001${query}`, {
+			headers: { cookie: 'AuthSession=abc' }
+		});
+		return GET({ request, params: { code: 'SH001' } } as unknown as Parameters<typeof GET>[0]);
+	}
+
+	beforeEach(() => {
+		vi.mocked(findMasterByCode).mockReset();
+		vi.mocked(findMasterByCode).mockImplementation(async (_code, options) =>
+			options?.includeDeleted === 'soft'
+				? ({ code: 'SH001', deleted_at: '2026-12-14T00:00:00.000Z' } as ShelterMaster)
+				: null
+		);
+		vi.mocked(migrate).mockImplementation((doc) => doc as ShelterMaster);
+	});
+
+	it('answers 404 by default, even to a system admin', async () => {
+		scopeMock.mockResolvedValueOnce({
+			name: 'sa',
+			roles: ['system_admin'],
+			isSA: true,
+			shelterCode: null
+		});
+		expect((await get('')).status).toBe(404);
+		expect(findMasterByCode).toHaveBeenCalledWith('SH001', { includeDeleted: false });
+	});
+
+	it('lets a system admin read it with ?include_deleted=1, deleted_at included', async () => {
+		scopeMock.mockResolvedValueOnce({
+			name: 'sa',
+			roles: ['system_admin'],
+			isSA: true,
+			shelterCode: null
+		});
+		const res = await get('?include_deleted=1');
+		expect(res.status).toBe(200);
+		expect(await res.json()).toMatchObject({
+			code: 'SH001',
+			deleted_at: '2026-12-14T00:00:00.000Z'
+		});
+	});
+
+	it('ignores ?include_deleted=1 from a non-SA', async () => {
+		expect((await get('?include_deleted=1')).status).toBe(404);
+		expect(findMasterByCode).toHaveBeenCalledWith('SH001', { includeDeleted: false });
 	});
 });
