@@ -947,7 +947,14 @@
 	<!-- The back link and the description lines scroll away; the title bar and (below) the
 	     tab bar stay pinned under the back-office header from `sm` up. -->
 	<div class="bg-white">
-		<div class="mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8">
+		<!-- The phone section menu has its own back link (#1690): one is enough. -->
+		<div
+			class={[
+				'mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8',
+				showMobileMenu && 'hidden md:block'
+			]}
+			data-testid="shelter-page-back"
+		>
 			{#if !pageHeader}
 				<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
 			{/if}
