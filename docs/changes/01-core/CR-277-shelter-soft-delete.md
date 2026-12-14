@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-14
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -11,7 +11,7 @@ affects:
   - docs/data/schema.md §3.1 `shelter` (field ใหม่ `deleted_at`, `deleted_by` + กฎ soft delete) · schema_v 12 → 13
   - docs/data/schema.md §9.1 `public_shelters` (ศูนย์ที่ถูกลบไม่มี projection)
   - docs/data/schema.md §11 `audit_event` (event ใหม่ 3 ตัว)
-  - worker PROJECTION_VERSION +1 จากค่าตอน merge (ตอนนี้ 25; CR-275 ก็ขอ 25 → 26 — ถ้าออกคนละรอบ ตัวที่ตามมาใช้ 27) (worker/src/worker/projection_version.py)
+  - worker PROJECTION_VERSION 26 → 27 (CR-275 merge ไปก่อนที่ 26) (worker/src/worker/projection_version.py)
   - worker/src/worker/projectors/shelter.py (`is_shelter_deleted`, `classify_registry_shelter`)
   - frontend/src/lib/features/shelters/domain/schema.ts (field ใหม่, migrate v12 → v13, `isShelterDeleted`)
   - frontend/src/lib/features/shelters/data/shelters.remote.ts (`listShelters`, `searchShelters`, `getShelter`)
@@ -221,3 +221,11 @@ related:
   - ตัดทิ้ง: ใช้ `operation_status = cancelled` แทน soft delete — ทำ restore กลับสถานะเดิมไม่ได้ และยังโผล่ในรายการ staff.
   - ตัดทิ้ง: ลบ `edge_shelters` ของ user ตอนลบถาวร — ขัด CR-171 FR-2 (append-only; ใช้กำหนดปลายทาง replication เท่านั้น ไม่ให้สิทธิ์).
   - ตัดทิ้ง: ทำลบถาวรเป็น async job แบบ CR-243 — ขั้นตอนน้อยและ idempotent กดซ้ำได้ ไม่คุ้มเพิ่ม job/worker.
+- 2026-12-14 — build แบ่ง 2 PR (issue #1716):
+  - **PR A** = FR-1..13, FR-18..24 ส่วน soft delete / restore / หน้าที่ถูกลบ / mode `view` · `PROJECTION_VERSION` 26 → 27 (CR-275 merge ไปก่อน) ·
+    ยังไม่มีปุ่ม "ลบถาวร" ในหน้าที่ถูกลบและหน้า view.
+  - **PR B** = ลบถาวร: FR-14..17, `DELETE /api/back-office/shelter/[code]`, tombstone, event `shelter.hard_deleted`, runbook edge,
+    และ reader ที่วนทุกฐานศูนย์ (donation-intake, cross-shelter-verification, catalog unit-of-measure, registry-redeploy) ให้ข้าม tombstone.
+  - รายละเอียดที่เลือกตอน build (ไม่เปลี่ยน requirement): `POST …/delete` ตอบ `{ ok, code, deleted_at, deleted_by }` และ 409 ของ FR-7 แนบ
+    `{ total, by_status }` ไว้ข้าง error envelope · `POST …/restore` ตอบ `{ ok, code, operation_status }` · ใน dialog soft delete
+    "ลิงก์ไปปิดศูนย์" เป็นปุ่มไปหน้าแก้ไขศูนย์ (แท็บข้อมูลทั่วไปที่เปลี่ยนสถานะเป็นปิดศูนย์) · PATCH ทิ้ง `deleted_at` / `deleted_by` ที่ client ส่งมา.
