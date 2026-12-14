@@ -156,6 +156,16 @@
 	const isSA = $derived(isSystemAdmin(authStore.user?.roles ?? []));
 	let softDeleteOpen = $state(false);
 	let restoreOpen = $state(false);
+	// `include_deleted=1` also answers a live shelter: the deleted badge, banner and restore follow
+	// the doc, not the route, and a live shelter (restored elsewhere, or a hand-typed URL) goes to edit.
+	const isDeleted = $derived(deletedView && !!shelterQuery.data?.deleted_at);
+	$effect(() => {
+		if (deletedView && shelterQuery.data && !shelterQuery.data.deleted_at) {
+			goto(resolve(`/system-management/shelters/edit/${encodeURIComponent(id)}`), {
+				replaceState: true
+			});
+		}
+	});
 	const createMutation = useCreateShelter();
 	const updateMutation = useUpdateShelter();
 	const queryClient = useQueryClient();
@@ -965,7 +975,7 @@
 								<span>{statusBadgeConfig.label}</span>
 							</span>
 						{/if}
-						{#if deletedView}
+						{#if isDeleted}
 							<span
 								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900"
 								data-testid="deleted-badge"
@@ -979,7 +989,7 @@
 				<div
 					class="flex flex-wrap items-center gap-2.5 pt-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:pt-0"
 				>
-					{#if deletedView && isSA && shelterQuery.data}
+					{#if isDeleted && isSA}
 						<Button
 							type="button"
 							class="btn-primary-brand min-h-11 gap-1.5 sm:min-h-9"
@@ -1092,14 +1102,12 @@
 					</Alert.Action>
 				</Alert.Root>
 			{/if}
-			{#if deletedView}
+			{#if isDeleted}
 				<Alert.Root class="mb-4 border-red-200 bg-red-50 text-red-900" role="status">
 					<Trash2 />
 					<Alert.Title>ศูนย์นี้ถูกลบแล้ว · ดูได้อย่างเดียว</Alert.Title>
 					<Alert.Description class="text-red-900/80">
-						{#if shelterQuery.data?.deleted_at}
-							ลบเมื่อ {formatThaiDateTime(shelterQuery.data.deleted_at)}.
-						{/if}
+						ลบเมื่อ {formatThaiDateTime(shelterQuery.data?.deleted_at)}.
 						กู้คืนศูนย์เพื่อแก้ไขข้อมูลหรือใช้งานต่อ
 					</Alert.Description>
 				</Alert.Root>
@@ -1155,7 +1163,7 @@
 								</span>
 							</div>
 						</div>
-						{#if deletedView && isSA}
+						{#if isDeleted && isSA}
 							<div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
 								<p class="text-sm font-semibold text-red-900">
 									ศูนย์นี้ถูกลบแล้ว · ดูได้อย่างเดียว
@@ -1567,7 +1575,7 @@
 			</form>
 		</div>
 
-		{#if deletedView && shelterQuery.data}
+		{#if isDeleted && shelterQuery.data}
 			<ShelterRestoreDialog
 				bind:open={restoreOpen}
 				code={id}
