@@ -97,6 +97,11 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { isTabIncomplete, tabSummary } from '../domain/tab-summary';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { formatThaiDateTime } from '$lib/utils/date';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+	import ShelterSoftDeleteDialog from './shelter-soft-delete-dialog.svelte';
+	import ShelterRestoreDialog from './shelter-restore-dialog.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 
 	let {
@@ -107,7 +112,9 @@
 		siteKind,
 		stockedLotCount,
 		stockReady,
-		backLabel = 'กลับไปหน้าหลัก'
+		backLabel = 'กลับไปหน้าหลัก',
+		deletedView = false,
+		allowSoftDelete = false
 	}: {
 		id?: string;
 		isEdit: boolean;
@@ -117,6 +124,13 @@
 		siteKind?: SiteKind;
 		stockedLotCount?: (pointId: string) => number;
 		stockReady?: boolean;
+		/**
+		 * CR-277 FR-21: the SA's read-only view of a soft-deleted shelter — the form is disabled,
+		 * nothing saves, and the header offers restore. Pass with `isEdit`.
+		 */
+		deletedView?: boolean;
+		/** CR-277 FR-22: show "ลบศูนย์" to a system admin (only the system-management edit page). */
+		allowSoftDelete?: boolean;
 	} = $props();
 
 	const resolvedBasePath = $derived(basePath ?? resolve('/portal'));
@@ -131,8 +145,17 @@
 		}
 	}
 
-	const shelterQuery = useShelter(() => id);
-	const actorsQuery = useShelterActors(() => (isEdit ? id : ''));
+	const shelterQuery = useShelter(
+		() => id,
+		() => true,
+		() => deletedView
+	);
+	// A deleted shelter is not found on the regular reads, so its side panels stay off.
+	const liveEdit = $derived(isEdit && !deletedView);
+	const actorsQuery = useShelterActors(() => (liveEdit ? id : ''));
+	const isSA = $derived(isSystemAdmin(authStore.user?.roles ?? []));
+	let softDeleteOpen = $state(false);
+	let restoreOpen = $state(false);
 	const createMutation = useCreateShelter();
 	const updateMutation = useUpdateShelter();
 	const queryClient = useQueryClient();
@@ -179,13 +202,13 @@
 	// notices when it ends (toast, FR-29) even when the dialog is closed.
 	const activeCloseJobQuery = useShelterActiveCloseJob(
 		() => id,
-		() => isEdit
+		() => liveEdit
 	);
 	const activeCloseJobId = $derived(activeCloseJobQuery.data?.job_id ?? null);
 	const watchedCloseJob = useShelterCloseJob(
 		() => id,
 		() => activeCloseJobId,
-		() => isEdit && !!activeCloseJobId
+		() => liveEdit && !!activeCloseJobId
 	);
 	const closeJobRunning = $derived(
 		!!activeCloseJobId && (!watchedCloseJob.data || isShelterCloseJobActive(watchedCloseJob.data))
@@ -557,7 +580,7 @@
 
 	const isExternal = $derived($formData.is_external === true);
 
-	const showHistoryTab = $derived(isEdit && !!id && canCloseShelter);
+	const showHistoryTab = $derived(liveEdit && !!id && canCloseShelter);
 	const visibleTabs = $derived<ShelterTabId[]>([
 		...((isExternal
 			? ['general']
@@ -807,7 +830,7 @@
 			<h2 class="text-lg font-bold text-[#0A2647]">{SHELTER_TAB_LABELS[tab]}</h2>
 			<p class="text-xs text-slate-500">{TAB_META[tab].subtitle}</p>
 		</div>
-		{#if isEdit && tab !== 'history'}
+		{#if liveEdit && tab !== 'history'}
 			<div class="flex flex-wrap items-center gap-2.5">
 				<span class="inline-flex items-center gap-1.5 text-xs text-slate-500">
 					<span
@@ -896,9 +919,9 @@
 				{progress.filled}/{progress.total}
 			</span>
 		</summary>
-		<div class="space-y-4 px-4 pt-1 pb-5 sm:px-5">
+		<fieldset disabled={deletedView} class="min-w-0 space-y-4 px-4 pt-1 pb-5 sm:px-5">
 			{@render content()}
-		</div>
+		</fieldset>
 	</details>
 {/snippet}
 
@@ -942,12 +965,43 @@
 								<span>{statusBadgeConfig.label}</span>
 							</span>
 						{/if}
+						{#if deletedView}
+							<span
+								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900"
+								data-testid="deleted-badge"
+							>
+								<Trash2 class="h-3.5 w-3.5" aria-hidden="true" />
+								<span>ถูกลบแล้ว</span>
+							</span>
+						{/if}
 					</div>
 				</div>
 				<div
 					class="flex flex-wrap items-center gap-2.5 pt-0.5 sm:shrink-0 sm:flex-nowrap sm:justify-end sm:pt-0"
 				>
-					{#if isEdit && id}
+					{#if deletedView && isSA && shelterQuery.data}
+						<Button
+							type="button"
+							class="btn-primary-brand min-h-11 gap-1.5 sm:min-h-9"
+							onclick={() => (restoreOpen = true)}
+							data-testid="restore-shelter"
+						>
+							<ArchiveRestore class="h-4 w-4" aria-hidden="true" />
+							<span>กู้คืนศูนย์</span>
+						</Button>
+					{/if}
+					{#if liveEdit && allowSoftDelete && isSA && shelterQuery.data}
+						<Button
+							type="button"
+							class="btn-destructive-brand min-h-11 gap-1.5 sm:min-h-9"
+							onclick={() => (softDeleteOpen = true)}
+							data-testid="soft-delete-shelter"
+						>
+							<Trash2 class="h-4 w-4" aria-hidden="true" />
+							<span>ลบศูนย์</span>
+						</Button>
+					{/if}
+					{#if liveEdit && id}
 						<a
 							href={resolve(
 								`/back-office/shelters/readiness/${encodeURIComponent(id)}` as '/back-office/shelters'
@@ -1038,6 +1092,18 @@
 					</Alert.Action>
 				</Alert.Root>
 			{/if}
+			{#if deletedView}
+				<Alert.Root class="mb-4 border-red-200 bg-red-50 text-red-900" role="status">
+					<Trash2 />
+					<Alert.Title>ศูนย์นี้ถูกลบแล้ว · ดูได้อย่างเดียว</Alert.Title>
+					<Alert.Description class="text-red-900/80">
+						{#if shelterQuery.data?.deleted_at}
+							ลบเมื่อ {formatThaiDateTime(shelterQuery.data.deleted_at)}.
+						{/if}
+						กู้คืนศูนย์เพื่อแก้ไขข้อมูลหรือใช้งานต่อ
+					</Alert.Description>
+				</Alert.Root>
+			{/if}
 			{#if isEdit && closeJobRunning}
 				<Alert.Root class="mb-4 border-amber-200 bg-amber-50 text-amber-900" role="status">
 					<Loader2 class="animate-spin" />
@@ -1089,7 +1155,21 @@
 								</span>
 							</div>
 						</div>
-						{#if id}
+						{#if deletedView && isSA}
+							<div class="mt-3 space-y-2 border-t border-slate-100 pt-3">
+								<p class="text-sm font-semibold text-red-900">
+									ศูนย์นี้ถูกลบแล้ว · ดูได้อย่างเดียว
+								</p>
+								<Button
+									type="button"
+									class="btn-primary-brand min-h-11 w-full gap-1.5"
+									onclick={() => (restoreOpen = true)}
+								>
+									<ArchiveRestore class="h-4 w-4" aria-hidden="true" />
+									<span>กู้คืนศูนย์</span>
+								</Button>
+							</div>
+						{:else if id}
 							<div class="mt-3 border-t border-slate-100 pt-3">
 								<a
 									href={resolve(
@@ -1289,7 +1369,10 @@
 						class="space-y-4"
 					>
 						{@render tabHeader('general')}
-						<div class="space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+						<fieldset
+							disabled={deletedView}
+							class="min-w-0 space-y-6 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+						>
 							<BasicInfoSection
 								{form}
 								{formData}
@@ -1300,17 +1383,21 @@
 								{isEdit}
 								statusLocked={closeJobRunning}
 							/>
-						</div>
+						</fieldset>
 						{#if isExternal}
-							<div
-								class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+							<fieldset
+								disabled={deletedView}
+								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
 								data-testid="external-address"
 							>
 								<BasicInfoSection {form} {formData} part="address" {isEdit} />
-							</div>
+							</fieldset>
 						{/if}
 						{#if !isExternal}
-							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+							<fieldset
+								disabled={deletedView}
+								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+							>
 								<ZonesSection
 									{form}
 									{formData}
@@ -1318,7 +1405,7 @@
 									savedZoneCodes={(shelterQuery.data?.zones ?? []).map((zone) => zone.code)}
 									onZoneTransitioned={handleZoneTransitioned}
 								/>
-							</div>
+							</fieldset>
 						{/if}
 					</div>
 
@@ -1331,9 +1418,12 @@
 							class="space-y-4"
 						>
 							{@render tabHeader('features')}
-							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+							<fieldset
+								disabled={deletedView}
+								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+							>
 								<BasicInfoSection {form} {formData} part="features" {isEdit} />
-							</div>
+							</fieldset>
 						</div>
 
 						<div
@@ -1363,7 +1453,10 @@
 									</button>
 								{/each}
 							</div>
-							<div class="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+							<fieldset
+								disabled={deletedView}
+								class="min-w-0 rounded-xl border border-slate-200 bg-white p-5 sm:p-6"
+							>
 								<div hidden={serviceSub !== 'food'}>
 									<FoodDistributionSection {form} {formData} embedded />
 								</div>
@@ -1373,7 +1466,7 @@
 								<div hidden={serviceSub !== 'parking'}>
 									<ParkingPointsSection {form} {formData} embedded />
 								</div>
-							</div>
+							</fieldset>
 						</div>
 
 						<div
@@ -1474,7 +1567,25 @@
 			</form>
 		</div>
 
-		{#if isEdit && shelterQuery.data}
+		{#if deletedView && shelterQuery.data}
+			<ShelterRestoreDialog
+				bind:open={restoreOpen}
+				code={id}
+				name={shelterQuery.data.name}
+				operationStatus={shelterQuery.data.operation_status}
+				onrestored={() =>
+					goto(resolve(`/system-management/shelters/edit/${encodeURIComponent(id)}`))}
+			/>
+		{/if}
+		{#if liveEdit && allowSoftDelete && shelterQuery.data}
+			<ShelterSoftDeleteDialog
+				bind:open={softDeleteOpen}
+				code={id}
+				name={shelterQuery.data.name}
+				ondeleted={() => goto(resolve('/system-management/shelters'))}
+			/>
+		{/if}
+		{#if liveEdit && shelterQuery.data}
 			<ShelterCloseDialog
 				bind:open={closeDialogOpen}
 				code={id}
