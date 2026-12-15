@@ -2,7 +2,7 @@
 title: Smart Shelter — Data Model (CouchDB remote-first) v3
 status: draft for review
 created: 2026-06-11
-updated: 2026-11-24
+updated: 2026-12-16
 note: ออกแบบใหม่ทั้งหมด — ไม่สืบทอดจาก docs/data v2.0 (retired 2026-06-11); decision sync 2026-06-15 เลือก MongoDB projection สำหรับ public tier และ EOC read-model; decision sync 2026-11-24: เพิ่มแถว view `demographics_by_country_age` / `prereg_by_created` (§4) โดยไม่ต้องมี CR (บันทึก view ที่ #1502 เพิ่ม ไม่เปลี่ยน field/rule/schema_v)
 ---
 
@@ -142,7 +142,7 @@ device app  ⇄ WAN ⇄  central (CouchDB)
 | `referral`                                   | state machine          | ส่งต่อหน่วยงานนอก/ข้ามศูนย์: `draft→sent→accepted                                                                                                                                                                                                                                                | rejected→closed`, `draft→closed`(CR-048),`sent→closed`ถอนคำขอ (CR-167) (จัดเก็บที่`central_ops` — ดู schema.md §5.4) |
 | `referral_close_job` / `referral_close_lock` | job + lock             | ปิด referral ทั้งศูนย์ด้วย worker (CR-168): job doc เดียว + cursor, lock ต่อศูนย์ — `schema.md` §5.4.1–5.4.2 · ประมวลผลโดย service `referral-worker` (Node, image เดียวกับ frontend) แยกจาก Python `sync-worker` และ `import-worker` · ไม่ใช้ Redis · Python projection ไม่ consume doc type นี้ |
 | `shelter_close_job` / `shelter_close_lock` | job + lock | ปิดศูนย์ด้วย durable job (CR-243): job doc เดียว + cursor + lease, lock ต่อศูนย์ (CAS) — `schema.md` §5.4.3–5.4.4 · อยู่ใน `central_ops` ไม่ใช่ `shelter_{code}` · view `jobs_claimable` (`_design/shelter_close`) · ประมวลผลทีละ chunk ผ่าน `/api/internal/shelter-close/worker/next` โดย service `shelter-close-worker` (Node) · ไม่ใช้ Redis · Python projection ไม่ consume doc type นี้ |
-| `audit`                                      | **append-only**        | การกระทำสำคัญ (override duplicate-hint, แก้ retroactive, export, ลบ)                                                                                                                                                                                                                             |
+| `audit`                                      | **append-only**        | การกระทำสำคัญ (override duplicate-hint, แก้ retroactive, export, ลบ) และการแก้ไขข้อมูลศูนย์ / ผู้ใช้ / ผู้พัก / ข้อมูลแพทย์ · ผูกศูนย์ → `shelter_{code}` · ไม่ผูกศูนย์ → `registry` (schema.md §2.12, #1693)                                                                                                                                                                                                                             |
 
 State machine บน CouchDB = เขียน doc ใหม่ทั้ง doc พร้อม `status` ใหม่ (LWW) — ตัว transition ที่ขัดกัน
 ตอน sync ใช้กติกา **forward-only**: สถานะที่"ไปข้างหน้า"กว่าชนะ (received > shipped > requested)
