@@ -315,7 +315,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(note.textContent).toContain(
 			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
 		);
-		expect(note.textContent).toContain('นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์ (NFR-5 / FR-48)');
+		expect(note.textContent).toContain('นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์');
 		const link = [...note.querySelectorAll('a')].find((a) =>
 			a.textContent?.includes('ไปที่ OneData (M5)')
 		);

@@ -729,3 +729,149 @@ describe('POST /api/back-office/donations/received/search (#821 FR-8)', () => {
 		});
 	});
 });
+
+describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
+	let info: ReturnType<typeof vi.spyOn>;
+	const NAME = 'สมชาย ใจดี';
+	// 30 matching rows, every third one from the central warehouse: 20 walk-ins, 10 m6.
+	const all = Array.from({ length: 30 }, (_, i) =>
+		donation(i + 1, {
+			channel: i % 3 === 0 ? 'm6' : 'walk_in',
+			received_at: time(i + 1)
+		})
+	);
+	const fake = (): Fake => ({
+		viewRows: {
+			donation_received_by_name: all.map((d) => ({ id: d._id, key: [NAME, d.received_at] }))
+		},
+		docs: Object.fromEntries(all.map((d) => [d._id, d]))
+	});
+	const expected = (channel: 'm6' | 'all') =>
+		all
+			.filter((d) => channel === 'all' || d.channel === 'm6')
+			.sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)))
+			.map((d) => d._id);
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		info = vi.spyOn(console, 'info').mockImplementation(() => {});
+		asCaller(['shelter:SH001', 'SH001:warehouse_staff'], 'SH001');
+	});
+	afterEach(() => info.mockRestore());
+
+	// Decision sync 2026-12-15: the default ("บริจาค") search covers every channel, M6 included.
+	it('name: the default search pages over every channel, no row repeated or skipped', async () => {
+		mockCouch(fake());
+		const first = await (await search({ by: 'name', q: NAME })).json();
+		expect(first.donations).toHaveLength(20);
+		expect(first.has_more).toBe(true);
+		const second = await (await search({ by: 'name', q: NAME, cursor: first.cursor })).json();
+		expect(second.has_more).toBe(false);
+		expect([...ids(first), ...ids(second)]).toEqual(expected('all'));
+	});
+
+	it('name: channel=m6 returns the m6 rows only, with a cursor that carries on exactly', async () => {
+		const many = Array.from({ length: 45 }, (_, i) =>
+			donation(i + 1, { channel: i % 2 === 0 ? 'm6' : 'walk_in', received_at: time(i + 1) })
+		);
+		mockCouch({
+			viewRows: {
+				donation_received_by_name: many.map((d) => ({ id: d._id, key: [NAME, d.received_at] }))
+			},
+			docs: Object.fromEntries(many.map((d) => [d._id, d]))
+		});
+		const m6 = many
+			.filter((d) => d.channel === 'm6')
+			.sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)))
+			.map((d) => d._id);
+
+		const first = await (await search({ by: 'name', q: NAME, channel: 'm6' })).json();
+		expect(ids(first)).toEqual(m6.slice(0, 20));
+		expect(first.has_more).toBe(true);
+		const second = await (
+			await search({ by: 'name', q: NAME, channel: 'm6', cursor: first.cursor })
+		).json();
+		expect(ids(second)).toEqual(m6.slice(20));
+		expect(second.has_more).toBe(false);
+	});
+
+	it('refuses a cursor of one channel on the other', async () => {
+		const many = Array.from({ length: 45 }, (_, i) =>
+			donation(i + 1, { received_at: time(i + 1) })
+		);
+		mockCouch({
+			viewRows: {
+				donation_received_by_name: many.map((d) => ({ id: d._id, key: [NAME, d.received_at] }))
+			},
+			docs: Object.fromEntries(many.map((d) => [d._id, d]))
+		});
+		const first = await (await search({ by: 'name', q: NAME })).json();
+		expect(first.cursor).toEqual(expect.any(String));
+		const res = await search({ by: 'name', q: NAME, channel: 'm6', cursor: first.cursor });
+		expect(res.status).toBe(400);
+	});
+
+	it('phone: the channel is inside the Mango selector', async () => {
+		const bodies: FindBody[] = [];
+		mockCouch({
+			find: (body) => {
+				bodies.push(body);
+				return { data: { docs: [] } };
+			}
+		});
+		await search({ by: 'phone', q: '0812345678' });
+		await search({ by: 'phone', q: '0812345678', channel: 'm6' });
+		expect(bodies[0].selector).not.toHaveProperty('$not');
+		expect(bodies[0].selector).not.toHaveProperty('channel');
+		expect(bodies[1].selector).toMatchObject({ channel: 'm6' });
+	});
+
+	it('booking_ref: an m6 hit is found by the default search and by channel=m6', async () => {
+		const m6 = donation(1, { channel: 'm6' });
+		mockCouch({ find: () => ({ data: { docs: [m6] } }) });
+		expect(ids(await (await search({ by: 'booking_ref', q: 'DN-000001' })).json())).toEqual([
+			m6._id
+		]);
+		expect(
+			ids(await (await search({ by: 'booking_ref', q: 'DN-000001', channel: 'm6' })).json())
+		).toEqual([m6._id]);
+	});
+
+	it('channel=m6 is a 403 for supply_coordinator, and nothing is read', async () => {
+		asCaller(['shelter:SH001', 'SH001:supply_coordinator'], 'SH001');
+		mockCouch(fake());
+		expect((await search({ by: 'name', q: NAME, channel: 'm6' })).status).toBe(403);
+		expect(calls('/_view/')).toHaveLength(0);
+	});
+
+	it('lot: the default search keeps every donation of the lot, channel=m6 the m6 ones', async () => {
+		const LOT = 'L-261029-001';
+		const walkIn = donation(1, { channel: 'walk_in' });
+		const legacy = donation(2);
+		const m6 = donation(3, { channel: 'm6' });
+		const ledger = (n: number, ref: string) => ({
+			_id: `stock_ledger:${n}`,
+			type: 'stock_ledger',
+			reason: 'donation',
+			ref_id: ref,
+			lot: { lot_no: LOT }
+		});
+		mockCouch({
+			find: () => ({
+				data: { docs: [ledger(1, walkIn._id), ledger(2, legacy._id), ledger(3, m6._id)] }
+			}),
+			docs: { [walkIn._id]: walkIn, [legacy._id]: legacy, [m6._id]: m6 }
+		});
+		expect(ids(await (await search({ by: 'lot', q: LOT })).json()).sort()).toEqual(
+			[walkIn._id, legacy._id, m6._id].sort()
+		);
+		expect(ids(await (await search({ by: 'lot', q: LOT, channel: 'm6' })).json())).toEqual([
+			m6._id
+		]);
+	});
+
+	it('a channel off the allowlist is a 400', async () => {
+		mockCouch(fake());
+		expect((await search({ by: 'name', q: NAME, channel: 'walk_in' })).status).toBe(400);
+	});
+});

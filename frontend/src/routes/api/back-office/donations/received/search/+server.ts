@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { adminRaw } from '$lib/server/couch-admin';
 import {
 	authorizeDonation,
+	resolveDonationChannel,
 	resolveReceivedShelter,
 	routeErrorResponse,
 	shelterDb
@@ -17,10 +18,12 @@ import {
 	DONATION_RECEIVED_VIEWS,
 	encodeSearchCursor,
 	LOT_LEDGER_PAGE_SIZE,
+	matchesDonationChannel,
 	normalizeSearchQuery,
 	pageLotMatches,
 	RECEIVED_PAGE_SIZE,
 	receivedSearchInputSchema,
+	type DonationChannelFilter,
 	type PublicDonationDoc,
 	type ReceivedSearchBy,
 	type SearchCursorState
@@ -78,22 +81,36 @@ async function find(
 }
 
 /** `booking_ref` — at most one donation, no cursor. */
-async function searchBookingRef(db: string, q: string): Promise<Page> {
+async function searchBookingRef(
+	db: string,
+	q: string,
+	channel: DonationChannelFilter
+): Promise<Page> {
 	const { docs } = await find(db, buildBookingRefFindBody(q));
-	return { docs: (docs as unknown as PublicDonationDoc[]).filter(isReceivedDonation), next: null };
+	return {
+		docs: (docs as unknown as PublicDonationDoc[]).filter(
+			(d) => isReceivedDonation(d) && matchesDonationChannel(d, channel)
+		),
+		next: null
+	};
 }
 
 /** `phone` — Mango bookmark paging; a full page means there may be more. */
 async function searchPhone(
 	db: string,
 	phoneHash: string,
-	state: SearchCursorState | null
+	state: SearchCursorState | null,
+	channel: DonationChannelFilter
 ): Promise<Page> {
-	const { docs, bookmark } = await find(db, buildPhoneFindBody(phoneHash, state?.bm));
+	// The channel is in the Mango selector, so the page and its bookmark count matches only.
+	const { docs, bookmark } = await find(db, buildPhoneFindBody(phoneHash, state?.bm, channel));
 	// A full page only means "maybe more": one row past the bookmark settles it (no empty page).
 	let next: SearchCursorState | null = null;
 	if (docs.length === RECEIVED_PAGE_SIZE && bookmark !== null) {
-		const probe = await find(db, { ...buildPhoneFindBody(phoneHash, bookmark), limit: 1 });
+		const probe = await find(db, {
+			...buildPhoneFindBody(phoneHash, bookmark, channel),
+			limit: 1
+		});
 		if (probe.docs.length > 0) next = { bm: bookmark };
 	}
 	return {
@@ -102,41 +119,55 @@ async function searchPhone(
 	};
 }
 
+/** View rounds one `name` / `item` page may read before it stops short (CR-274 FR-8). */
+const VIEW_MAX_ROUNDS = 25;
+
+type ViewRow = { id: string; key: Array<string | null>; doc?: PublicDonationDoc };
+
 /**
  * `name` / `item` — a view read with a one-row lookahead (FR-8h): ask for 21, show 20; a 21st
  * row means another page and is exactly where it starts, so the pages neither repeat nor skip.
+ *
+ * The view has no channel in its key, so rows of the other channel are dropped here (CR-274
+ * FR-8). To keep the page full and the cursor exact, it reads on from the first unread row until
+ * it holds a page of matches plus one matching lookahead, or the view ends. After
+ * {@link VIEW_MAX_ROUNDS} rounds it stops with a short page whose cursor is the next unread row.
  */
 async function searchView(
 	db: string,
 	view: string,
 	q: string,
-	state: SearchCursorState | null
+	state: SearchCursorState | null,
+	channel: DonationChannelFilter
 ): Promise<Page> {
 	const deployment = await checkViewDeployment(db, adminRaw);
 	if (deployment.state !== 'current') throw new IndexUnavailableError();
 
-	const after = state?.key && state.docid ? { key: state.key, docid: state.docid } : null;
-	const res = await adminRaw(
-		`/${db}/_design/${SHELTER_VIEW_MANIFEST.designName}/_view/${view}?${buildReceivedViewQuery(q, after)}`,
-		'GET'
-	);
-	if (res.status === 404) throw new IndexUnavailableError();
-	if (res.status >= 400) throw new ReadFailedError();
+	let after = state?.key && state.docid ? { key: state.key, docid: state.docid } : null;
+	const docs: PublicDonationDoc[] = [];
+	for (let round = 0; round < VIEW_MAX_ROUNDS; round++) {
+		const res = await adminRaw(
+			`/${db}/_design/${SHELTER_VIEW_MANIFEST.designName}/_view/${view}?${buildReceivedViewQuery(q, after)}`,
+			'GET'
+		);
+		if (res.status === 404) throw new IndexUnavailableError();
+		if (res.status >= 400) throw new ReadFailedError();
 
-	const rows =
-		(
-			res.data as {
-				rows?: Array<{ id: string; key: Array<string | null>; doc?: PublicDonationDoc }>;
-			} | null
-		)?.rows ?? [];
-	const lookahead = rows.length > RECEIVED_PAGE_SIZE ? rows[RECEIVED_PAGE_SIZE] : null;
-	return {
-		docs: rows
-			.slice(0, RECEIVED_PAGE_SIZE)
-			.map((r) => r.doc)
-			.filter(isReceivedDonation),
-		next: lookahead ? { key: lookahead.key, docid: lookahead.id } : null
-	};
+		const rows = (res.data as { rows?: ViewRow[] } | null)?.rows ?? [];
+		// Rows past the first page size are re-read next round (the start key is inclusive).
+		const consumed = rows.slice(0, RECEIVED_PAGE_SIZE);
+		for (const row of consumed) {
+			if (!isReceivedDonation(row.doc) || !matchesDonationChannel(row.doc, channel)) continue;
+			if (docs.length === RECEIVED_PAGE_SIZE) {
+				return { docs, next: { key: row.key, docid: row.id } };
+			}
+			docs.push(row.doc);
+		}
+		const unread = rows.length > RECEIVED_PAGE_SIZE ? rows[RECEIVED_PAGE_SIZE] : null;
+		if (!unread) return { docs, next: null };
+		after = { key: unread.key, docid: unread.id };
+	}
+	return { docs, next: after };
 }
 
 /** `_all_docs` keys per request while fetching the donations a lot number points at. */
@@ -150,7 +181,8 @@ const FETCH_CHUNK = 200;
 async function searchLot(
 	db: string,
 	lotNo: string,
-	state: SearchCursorState | null
+	state: SearchCursorState | null,
+	channel: DonationChannelFilter
 ): Promise<Page> {
 	const refIds = new Set<string>();
 	let bookmark: string | null = null;
@@ -185,7 +217,11 @@ async function searchLot(
 		if (res.status >= 400) throw new ReadFailedError();
 		const rows =
 			(res.data as { rows?: Array<{ doc?: PublicDonationDoc | null }> } | null)?.rows ?? [];
-		for (const row of rows) if (isReceivedDonation(row.doc)) donations.push(row.doc);
+		for (const row of rows) {
+			if (isReceivedDonation(row.doc) && matchesDonationChannel(row.doc, channel)) {
+				donations.push(row.doc);
+			}
+		}
 	}
 
 	const { page, hasMore } = pageLotMatches(
@@ -245,6 +281,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const shelter = await resolveReceivedShelter(caller, input.shelter_code);
 		if ('response' in shelter) return shelter.response;
 		const { code } = shelter;
+		const channel = resolveDonationChannel(caller, input.channel, [code]);
 
 		const query = normalizeSearchQuery(input.by, input.q);
 		if (!query.ok) {
@@ -254,7 +291,13 @@ export const POST: RequestHandler = async ({ request }) => {
 			);
 		}
 
-		const binding = { by: input.by, qh: await sha256Hex(query.q), shelter: code };
+		// The channel is bound into the shelter part of the cursor binding, so a cursor from one
+		// channel's results is refused on the other's (it would point into a different row set).
+		const binding = {
+			by: input.by,
+			qh: await sha256Hex(query.q),
+			shelter: channel === 'm6' ? `${code}#m6` : code
+		};
 		let state: SearchCursorState | null = null;
 		if (input.cursor) {
 			const decoded = decodeSearchCursor(input.cursor, binding);
@@ -272,20 +315,20 @@ export const POST: RequestHandler = async ({ request }) => {
 		try {
 			switch (input.by) {
 				case 'booking_ref':
-					page = await searchBookingRef(db, query.q);
+					page = await searchBookingRef(db, query.q, channel);
 					break;
 				case 'phone':
 					// Hashed the way `donor.phone_hash` is written: sha256 of the normalized number.
-					page = await searchPhone(db, binding.qh, state);
+					page = await searchPhone(db, binding.qh, state, channel);
 					break;
 				case 'name':
-					page = await searchView(db, DONATION_RECEIVED_VIEWS.name, query.q, state);
+					page = await searchView(db, DONATION_RECEIVED_VIEWS.name, query.q, state, channel);
 					break;
 				case 'item':
-					page = await searchView(db, DONATION_RECEIVED_VIEWS.item, query.q, state);
+					page = await searchView(db, DONATION_RECEIVED_VIEWS.item, query.q, state, channel);
 					break;
 				case 'lot':
-					page = await searchLot(db, query.q, state);
+					page = await searchLot(db, query.q, state, channel);
 					break;
 			}
 		} catch (e) {

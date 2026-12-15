@@ -94,11 +94,11 @@ const ROLE_ACCESS: RoleAccess[] = [
 	},
 	{
 		role: 'medical_staff',
-		// M5 draft CR D8, D16, D17: medical staff open referrals (medical emergencies only) and the
-		// OneData M5 page, so the portal adds the referrals tile (management) and OneData.
-		portalDepartments: ['registration', 'management', 'onedata'],
+		// M5 draft CR D8, D16 + CR-274 FR-13: medical staff open referrals (medical emergencies only)
+		// through the one referral tile (management); the OneData department is gone.
+		portalDepartments: ['registration', 'management'],
 		needsMedicalScreening: true,
-		allowed: ['/onsite/medical-screening', '/back-office/referrals', '/back-office/onedata/m5'],
+		allowed: ['/onsite/medical-screening', '/back-office/referrals'],
 		forbidden: ['/back-office/kitchen', '/back-office/onedata/m6']
 	},
 	{
@@ -121,14 +121,15 @@ const ROLE_ACCESS: RoleAccess[] = [
 			// #845: the SOP parameters page opens for the warehouse side (read-only for SC, CR-235).
 			'/back-office/sop-parameters'
 		],
-		// M6 D2: supply_coordinator is not warehouse_staff for OneData M6.
+		// M6 D2: supply_coordinator is not warehouse_staff for the central warehouse request.
 		forbidden: ['/back-office/kitchen', '/back-office/onedata/m6'],
 		sidebarPendingSpec: ['/back-office/distribution']
 	},
 	{
 		role: 'warehouse_staff',
-		// M6 draft CR D2: the exact warehouse_staff capability opens OneData M6.
-		portalDepartments: ['supply', 'onedata'],
+		// M6 draft CR D2: the exact warehouse_staff capability opens the central warehouse request,
+		// a tile inside the supply department since CR-274 FR-7.
+		portalDepartments: ['supply'],
 		allowed: [
 			'/back-office/supply',
 			'/back-office/stock-donations',
@@ -137,7 +138,7 @@ const ROLE_ACCESS: RoleAccess[] = [
 			'/back-office/onedata/m6',
 			'/back-office/sop-parameters'
 		],
-		forbidden: ['/back-office/kitchen', '/back-office/onedata/m5']
+		forbidden: ['/back-office/kitchen', '/back-office/referrals']
 	},
 	{
 		// CR-227 (#1121): runs the donation intake and sees stock read-only. Distribution, tickets
@@ -218,7 +219,6 @@ const MANAGEMENT_PAGES = [
 	'/back-office/distribution',
 	'/back-office/tickets/kitchen',
 	'/back-office/kitchen',
-	'/back-office/onedata/m5',
 	'/back-office/onedata/m6',
 	'/back-office/incidents',
 	'/back-office/audit-log',

@@ -40,24 +40,23 @@
 	import { Html5Qrcode } from 'html5-qrcode';
 	import { onMount, untrack } from 'svelte';
 	import { resolve } from '$app/paths';
+	import M6SourceBadge from './m6-source-badge.svelte';
+	import RejectDonationDialog from './reject-donation-dialog.svelte';
+	import RejectReasonFields from './reject-reason-fields.svelte';
+	import LineDecisionToggle from './line-decision-toggle.svelte';
+	import DonationPhotoStrip from './donation-photo-strip.svelte';
+	import { donationRefLabel } from '../domain/back-office';
+	import { isM6Donation, m6SourceLabel, canCloseM6WithoutGoods } from '../domain/m6';
+	import { linesMissingExpiry, type ScanDonationView } from '../domain/public-donation';
+	import { receivedQtyDifference } from '../domain/receive-line';
 	import {
-		donationRefLabel,
-		isM6Donation,
-		M6SourceBadge,
-		m6SourceLabel,
-		linesMissingExpiry,
-		receivedQtyDifference,
 		rejectDonationInputSchema,
-		RejectDonationDialog,
-		RejectReasonFields,
-		LineDecisionToggle,
 		type DonationRejectReasonCode,
-		type RejectDonationInput,
-		type ScanDonationView,
-		DonationPhotoStrip,
-		closedAtIntakeMessage,
+		type RejectDonationInput
+	} from '../domain/reject-reason';
+	import { closedAtIntakeMessage } from '../domain/tracking';
+	import {
 		canCloseByPoints,
-		canCloseM6WithoutGoods,
 		defaultStoragePointId,
 		otherPointLineCount,
 		scanStatus,
@@ -68,7 +67,7 @@
 		scanLineStates,
 		scanReceiveMode,
 		type NamedPoint
-	} from '$lib/features/donations';
+	} from '../domain/point-scan';
 	import { useSupplyItems } from '$lib/features/supply';
 	import {
 		canonicalizeUnitCode,
@@ -102,24 +101,63 @@
 	import CloseDonationDialog from './close-donation-dialog.svelte';
 	import CloseM6EmptyDialog from './close-m6-empty-dialog.svelte';
 	import { readReceivingPoint, writeReceivingPoint } from './receiving-point-memory';
-	import { donationLookupFailedMessage } from './donation-lookup-message';
-	import { walkinFormSchema, type WalkinFormValues, type WalkinLine } from './walkin-form.schema';
+	import {
+		donationChannelMismatchMessage,
+		donationLookupFailedMessage
+	} from './donation-lookup-message';
+	import type { BackOfficeDonationChannel } from '../data/back-office-queue';
+	import {
+		walkinFormSchema,
+		type WalkinFormValues,
+		type WalkinLine
+	} from '../domain/walkin-form.schema';
 
 	let {
 		initialQuery = '',
 		initialView = 'scan',
+		channel,
 		onSaved,
 		onClose
 	}: {
 		initialQuery?: string;
 		/** Open straight on the walk-in form (the list's "รับบริจาคหน้าเคาน์เตอร์" button). */
 		initialView?: 'scan' | 'walkin';
+		/**
+		 * Which page this station serves (CR-274 FR-8, D-2): omitted = "บริจาค" (every channel, M6
+		 * and walk-in included — decision sync 2026-12-15); `m6` = "สิ่งของจากคลังกลาง"
+		 * (central-warehouse receipts only, no walk-in; any other booking is turned away).
+		 */
+		channel?: BackOfficeDonationChannel;
 		onSaved?: () => void;
 		onClose?: () => void;
 	} = $props();
 
+	// CR-274 D-2: the M6 station receives a central-warehouse delivery, not a donor's booking.
+	// Its booking_ref is the M6 request code (worker m6_withdrawals), so that is what staff type.
+	const SCAN_COPY = {
+		donation: {
+			back: 'กลับไปรายการของบริจาค',
+			emptyQuery: 'กรุณากรอกรหัสการจอง หรือสแกน QR จากใบจองของผู้บริจาค',
+			intro: 'สแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสการจอง เพื่อเปิดหน้าตรวจรับ',
+			cameraHint: 'เปิดกล้องเพื่อสแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสคำขอ',
+			refLabel: 'รหัสการจอง',
+			refPlaceholder: 'หรือกรอกรหัสการจอง (เช่น DN-123456)'
+		},
+		m6: {
+			back: 'กลับไปรายการสิ่งของจากคลังกลาง',
+			emptyQuery: 'กรุณากรอกเลขคำขอเบิก หรือสแกน QR Code ของเลขคำขอเบิก',
+			intro: 'สแกน QR Code ของเลขคำขอเบิก หรือค้นหาด้วยเลขคำขอเบิก เพื่อเปิดหน้าตรวจรับ',
+			cameraHint: 'เปิดกล้องเพื่อสแกน QR Code ของเลขคำขอเบิก หรือค้นหาด้วยเลขคำขอเบิก',
+			refLabel: 'เลขคำขอเบิก',
+			refPlaceholder: 'หรือกรอกเลขคำขอเบิก'
+		}
+	} as const;
+	const scanCopy = $derived(SCAN_COPY[channel === 'm6' ? 'm6' : 'donation']);
+
 	// The opening view only — staff switch between scan and walk-in from here on.
-	let activeView = $state<'scan' | 'walkin'>(untrack(() => initialView));
+	let activeView = $state<'scan' | 'walkin'>(
+		untrack(() => (channel === 'm6' ? 'scan' : initialView))
+	);
 	let scanState = $state<'idle' | 'scanning' | 'result'>('idle');
 	let searchQuery = $state('');
 
@@ -494,7 +532,7 @@
 	function lookupTyped() {
 		const ref = searchQuery.trim();
 		if (!ref) {
-			toast.info('กรุณากรอกรหัสการจอง หรือสแกน QR จากใบจองของผู้บริจาค');
+			toast.info(scanCopy.emptyQuery);
 			return;
 		}
 		performLookup(ref);
@@ -775,6 +813,16 @@
 			const data = await res.json();
 			if (data.success && data.donation) {
 				const found = data.donation as ScanDonationView;
+				// The M6 page takes central-warehouse receipts only; the "บริจาค" page takes every
+				// booking, M6 ones included (decision sync 2026-12-15).
+				if (channel === 'm6' && !isM6Donation(found)) {
+					toast.error(
+						donationChannelMismatchMessage(found.booking_ref || query.trim(), isM6Donation(found))
+					);
+					scanState = 'idle';
+					if (fromList) onClose?.();
+					return;
+				}
 				const closed = closedAtIntakeMessage(found.booking_ref || query.trim(), found.status);
 				if (closed) {
 					toast.error(closed);
@@ -1244,7 +1292,7 @@
 						class="mb-3 h-auto gap-1.5 p-0 text-sm font-medium text-blue-200 no-underline hover:text-white hover:no-underline"
 					>
 						<ArrowLeft class="size-4" />
-						{onClose ? 'กลับไปรายการของบริจาค' : 'กลับไปสแกนรับของ'}
+						{onClose ? scanCopy.back : 'กลับไปสแกนรับของ'}
 					</Button>
 					<div class="flex flex-wrap items-center gap-3">
 						<span
@@ -1917,7 +1965,7 @@
 						class="mb-3 h-auto gap-1.5 p-0 text-sm font-medium text-blue-200 no-underline hover:text-white hover:no-underline"
 					>
 						<ArrowLeft class="size-4" />
-						กลับไปรายการของบริจาค
+						{scanCopy.back}
 					</Button>
 				{/if}
 				<div class="flex items-center gap-2.5">
@@ -1927,7 +1975,7 @@
 					<h2 class="text-base font-bold text-white md:text-lg">สแกนรับเข้าคลัง</h2>
 				</div>
 				<p class="mt-1 text-sm text-blue-100/80">
-					สแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสการจอง เพื่อเปิดหน้าตรวจรับ
+					{scanCopy.intro}
 				</p>
 			</div>
 
@@ -1998,7 +2046,7 @@
 							สแกน QR Code เพื่อตรวจรับพัสดุ
 						</h3>
 						<p class="mb-6 max-w-sm text-sm leading-relaxed text-muted-foreground">
-							เปิดกล้องเพื่อสแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสคำขอ
+							{scanCopy.cameraHint}
 						</p>
 
 						{#if donationPoints.length > 0}
@@ -2015,7 +2063,7 @@
 
 						<!-- Primary actions. Stacked on a phone: side by side, the Thai labels wrap
 						     to three lines inside a 44px-tall button and the tap area collapses. -->
-						<div class="grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+						<div class="grid w-full grid-cols-1 gap-3 {channel === 'm6' ? '' : 'sm:grid-cols-2'}">
 							<Button
 								type="button"
 								onclick={openCamera}
@@ -2025,15 +2073,17 @@
 								เปิดกล้องสแกน QR
 							</Button>
 
-							<Button
-								variant="outline"
-								type="button"
-								onclick={() => (activeView = 'walkin')}
-								class="min-h-12 gap-2 rounded-xl bg-card text-sm font-bold shadow-xs"
-							>
-								<User class="h-5 w-5 text-blue-600 dark:text-blue-400" />
-								รับบริจาคหน้าเคาน์เตอร์
-							</Button>
+							{#if channel !== 'm6'}
+								<Button
+									variant="outline"
+									type="button"
+									onclick={() => (activeView = 'walkin')}
+									class="min-h-12 gap-2 rounded-xl bg-card text-sm font-bold shadow-xs"
+								>
+									<User class="h-5 w-5 text-blue-600 dark:text-blue-400" />
+									รับบริจาคหน้าเคาน์เตอร์
+								</Button>
+							{/if}
 						</div>
 
 						<!-- Manual fallback. Also stacked on a phone — a 3-character-wide "ค้นหา"
@@ -2041,11 +2091,11 @@
 						<div
 							class="mt-6 flex w-full flex-col gap-2 border-t border-border/60 pt-5 sm:flex-row sm:items-center"
 						>
-							<Label for="scan-booking-ref" class="sr-only">รหัสการจอง</Label>
+							<Label for="scan-booking-ref" class="sr-only">{scanCopy.refLabel}</Label>
 							<Input
 								id="scan-booking-ref"
 								type="text"
-								placeholder="หรือกรอกรหัสการจอง (เช่น DN-123456)"
+								placeholder={scanCopy.refPlaceholder}
 								bind:value={searchQuery}
 								onkeydown={(e) => e.key === 'Enter' && lookupTyped()}
 								class="min-h-12 rounded-xl text-sm"

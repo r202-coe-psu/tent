@@ -2,6 +2,7 @@ import { error, isHttpError, json } from '@sveltejs/kit';
 import { adminRaw, requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
 import {
 	WAREHOUSE_STAFF,
+	canAccessCentralWarehouse,
 	hasStaffCapability,
 	isDonationStaff,
 	isShelterManager,
@@ -16,7 +17,11 @@ import {
 	requiresExpiry,
 	type ItemMaster
 } from '$lib/features/catalog/server';
-import { isM6Donation } from '$lib/features/donations/server';
+import {
+	isM6Donation,
+	parseDonationChannel,
+	type DonationChannelFilter
+} from '$lib/features/donations/server';
 import { fetchDocs } from '$lib/server/donation-docs';
 import { sha256Hex } from '$lib/db/hash';
 
@@ -211,11 +216,47 @@ export async function resolveReceivedShelter(
 }
 
 /**
+ * Who handles a central-warehouse (`channel: m6`) donation in `shelterCode` (CR-274 FR-16): SA, SM,
+ * `warehouse_staff` — the audience of the M6 page — and `donation_staff`, who receives it on the
+ * "บริจาค" page (decision sync 2026-12-15, widens D-2a). Not `supply_coordinator` (exact
+ * `warehouse_staff` capability, M6 D2).
+ */
+export function canHandleM6In(roles: readonly string[], shelterCode: string): boolean {
+	return canAccessCentralWarehouse(roles, shelterCode) || isDonationStaff(roles, shelterCode);
+}
+
+/**
  * Shelter-scope isolation (#477): a non-SA caller only touches donations of a shelter where they
- * hold a donation capability — checked in the donation's own shelter, not their first one.
+ * hold a donation capability — checked in the donation's own shelter, not their first one. An
+ * `m6` donation narrows that to {@link canHandleM6In} (CR-274 FR-16); every route under
+ * `/api/back-office/donations/[query]/**` answers 403 through this one check.
  */
 export function isInCallerScope(caller: Caller, donation: PublicDonationDoc): boolean {
-	return caller.isSA || canDonateIn(caller.roles, donation.shelter_code);
+	if (caller.isSA) return true;
+	if (isM6Donation(donation)) return canHandleM6In(caller.roles, donation.shelter_code);
+	return canDonateIn(caller.roles, donation.shelter_code);
+}
+
+const M6_FORBIDDEN =
+	'ใบรับของจากคลังกลาง เฉพาะผู้จัดการศูนย์ เจ้าหน้าที่คลัง และเจ้าหน้าที่รับบริจาคเท่านั้น';
+
+/**
+ * The `channel` of a list / search request (CR-274 FR-8): 400 off the allowlist; for `m6`, 403
+ * unless the caller handles M6 in every shelter `codes` covers (SA always may).
+ */
+export function resolveDonationChannel(
+	caller: Caller,
+	value: string | null | undefined,
+	codes: readonly string[]
+): DonationChannelFilter {
+	const channel = parseDonationChannel(value);
+	if (channel === null) throw error(400, 'Invalid channel');
+	if (channel === 'm6' && !caller.isSA) {
+		if (codes.length === 0 || !codes.every((code) => canHandleM6In(caller.roles, code))) {
+			throw error(403, M6_FORBIDDEN);
+		}
+	}
+	return channel;
 }
 
 /** Render a thrown value as the `{ success: false, error }` shape this surface uses. */
