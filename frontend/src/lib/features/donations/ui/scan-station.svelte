@@ -124,7 +124,7 @@
 		initialView?: 'scan' | 'walkin';
 		/**
 		 * Which page this station serves (CR-274 FR-8, D-2): omitted = "บริจาค" (every channel but
-		 * m6, walk-in included); `m6` = "ขอของจากคลังกลาง" (central-warehouse receipts only, no
+		 * m6, walk-in included); `m6` = "สิ่งของจากคลังกลาง" (central-warehouse receipts only, no
 		 * walk-in). A booking of the other kind is turned away with a pointer to its page.
 		 */
 		channel?: BackOfficeDonationChannel;

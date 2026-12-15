@@ -334,7 +334,7 @@ describe('ReceivedDonationsList', () => {
 
 	it('names the central warehouse and searches by request code in the m6 variant', () => {
 		mountList({ variant: 'm6' });
-		expect(text()).toContain('ยังไม่มีของจากคลังกลางที่รับแล้ว');
+		expect(text()).toContain('ยังไม่มีสิ่งของจากคลังกลางที่รับแล้ว');
 		expect(text()).toContain('คลังต้นทางและเลขคำขอ');
 		expect(text()).toContain('ยืนยันกับ OneData M6');
 		expect(text()).not.toContain('บริจาค');

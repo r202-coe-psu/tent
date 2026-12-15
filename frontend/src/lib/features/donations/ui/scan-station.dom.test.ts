@@ -618,7 +618,7 @@ describe('scan-station point by point (CR-206)', () => {
 		it('turns an m6 booking away on the donation page, pointing to the central warehouse page', async () => {
 			stubApi({ booking_ref: 'DN-206', status: 'verifying', channel: 'm6', items: [] });
 			await openBooking();
-			expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining('ขอของจากคลังกลาง'));
+			expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining('สิ่งของจากคลังกลาง'));
 			expect(document.querySelector('[data-testid="close-m6-empty-button"]')).toBeNull();
 		});
 

@@ -13,10 +13,10 @@ export function donationLookupFailedMessage(status: number, query: string): stri
 
 /**
  * A booking scanned on the wrong page (CR-274 FR-8, D-2): central-warehouse receipts are received
- * on "ขอของจากคลังกลาง", every other donation on "บริจาค".
+ * on "สิ่งของจากคลังกลาง", every other donation on "บริจาค".
  */
 export function donationChannelMismatchMessage(query: string, isM6: boolean): string {
 	return isM6
-		? `“${query}” เป็นใบรับของจากคลังกลาง — รับเข้าที่หน้า "ขอของจากคลังกลาง"`
+		? `“${query}” เป็นใบรับของจากคลังกลาง — รับเข้าที่หน้า "สิ่งของจากคลังกลาง"`
 		: `“${query}” ไม่ใช่ใบรับของจากคลังกลาง — รับเข้าที่หน้า "บริจาค"`;
 }

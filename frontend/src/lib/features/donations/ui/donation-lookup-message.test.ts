@@ -16,7 +16,7 @@ describe('donationLookupFailedMessage', () => {
 
 describe('donationChannelMismatchMessage (CR-274 FR-8)', () => {
 	it('points a central-warehouse receipt to its page, and any other booking to the donation page', () => {
-		expect(donationChannelMismatchMessage('X', true)).toContain('ขอของจากคลังกลาง');
+		expect(donationChannelMismatchMessage('X', true)).toContain('สิ่งของจากคลังกลาง');
 		expect(donationChannelMismatchMessage('X', false)).toContain('"บริจาค"');
 	});
 });

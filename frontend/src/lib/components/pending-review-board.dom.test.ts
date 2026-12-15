@@ -87,9 +87,9 @@ describe('m6 variant (CR-274 FR-8: central-warehouse deliveries, not donations)'
 	it('names the central warehouse instead of donations', async () => {
 		await render([], 'm6');
 		const body = text(document.body);
-		expect(body).toContain('รายการของจากคลังกลาง');
+		expect(body).toContain('รายการสิ่งของจากคลังกลาง');
 		expect(body).toContain('คลังต้นทางและเลขคำขอ');
-		expect(body).toContain('ไม่มีรายการของจากคลังกลางในสถานะนี้');
+		expect(body).toContain('ไม่มีรายการสิ่งของจากคลังกลางในสถานะนี้');
 		expect(body).not.toContain('บริจาค');
 	});
 

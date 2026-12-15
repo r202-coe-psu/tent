@@ -25,7 +25,7 @@ export function isAllowedDonationStatus(value: string): boolean {
 /**
  * Which channel a back-office list or search covers (CR-274 FR-8). `default` = every donation
  * except the central-warehouse ones (the "บริจาค" page); `m6` = central-warehouse ones only (the
- * "ขอของจากคลังกลาง" page). The query value `channel` accepts `m6` only; omitted = `default`.
+ * "สิ่งของจากคลังกลาง" page). The query value `channel` accepts `m6` only; omitted = `default`.
  */
 export type DonationChannelFilter = 'default' | 'm6';
 

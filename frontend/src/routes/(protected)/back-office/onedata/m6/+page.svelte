@@ -162,14 +162,14 @@
 </script>
 
 <svelte:head>
-	<title>ขอของจากคลังกลาง · SmartShelter</title>
+	<title>สิ่งของจากคลังกลาง · SmartShelter</title>
 </svelte:head>
 
 <!-- CR-274 §5: the task is the name; the system code is secondary text only. -->
 <div class="space-y-1 border-b border-border/60 pb-5">
 	<p class="text-sm font-semibold text-muted-foreground">บริหารทรัพยากร · OneData M6</p>
 	<h1 class="text-2xl leading-snug font-bold tracking-tight text-slate-900 md:text-3xl">
-		ขอของจากคลังกลาง
+		สิ่งของจากคลังกลาง
 	</h1>
 	<p class="text-sm text-muted-foreground">
 		ดูคลังกลางของจังหวัด ขอเบิกของเข้าศูนย์ และติดตามสถานะ เมื่อคลังกลางส่งของออก

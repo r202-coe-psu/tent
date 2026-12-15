@@ -49,7 +49,7 @@
 	 * and `?tab=pending` links still land here, on the matching filter.
 	 *
 	 * Central-warehouse (M6) receipts are not on this page: the BFF leaves `channel: m6` out of
-	 * every list here, and they are received on "ขอของจากคลังกลาง" (CR-274 FR-8, D-2).
+	 * every list here, and they are received on "สิ่งของจากคลังกลาง" (CR-274 FR-8, D-2).
 	 *
 	 * Two older tabs were taken off on 2026-09-01 (D-11 / D-9) — **กำลังตรวจรับ** (the
 	 * drop-off queue, now part of this list) and **ส่งต่อเข้ามา** (read-only, with no

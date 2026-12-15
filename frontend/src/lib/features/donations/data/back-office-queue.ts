@@ -9,7 +9,7 @@ import type { ReceivedSearchBy } from '../domain/received-search';
  */
 /**
  * Back-office list channel (CR-274 FR-8): omitted = the "บริจาค" page (every channel but m6),
- * `m6` = central-warehouse receipts on the "ขอของจากคลังกลาง" page.
+ * `m6` = central-warehouse receipts on the "สิ่งของจากคลังกลาง" page.
  */
 export type BackOfficeDonationChannel = 'm6' | undefined;
 

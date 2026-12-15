@@ -57,7 +57,7 @@
 		received?: Snippet;
 		onViewDetails: (request: PendingDonationRow) => void;
 		/**
-		 * `m6` = the "รับของ" tab of "ขอของจากคลังกลาง" (CR-274 FR-8): deliveries from the central
+		 * `m6` = the "รับของ" tab of "สิ่งของจากคลังกลาง" (CR-274 FR-8): deliveries from the central
 		 * warehouse, not donations. They arrive in `verifying` (never reviewed), so the "รอประเมิน"
 		 * filter and the ตามประกาศ source filter are left out, and the copy names the warehouse.
 		 */
@@ -77,11 +77,11 @@
 			itemsHead: 'รายการที่เสนอ'
 		},
 		m6: {
-			title: 'รายการของจากคลังกลาง',
+			title: 'รายการสิ่งของจากคลังกลาง',
 			description:
 				'ของที่คลังกลางส่งออกมาแล้วตามคำขอเบิกของศูนย์ — เปิดใบเพื่อตรวจรับเข้าคลังเมื่อของมาถึง',
-			loadError: 'โหลดรายการของจากคลังกลางไม่สำเร็จ',
-			empty: 'ไม่มีรายการของจากคลังกลางในสถานะนี้',
+			loadError: 'โหลดรายการสิ่งของจากคลังกลางไม่สำเร็จ',
+			empty: 'ไม่มีรายการสิ่งของจากคลังกลางในสถานะนี้',
 			searchPlaceholder: 'ค้นหาเลขคำขอ, คลังต้นทาง, หรือรายการสิ่งของ...',
 			searchLabel: 'ค้นหาเลขคำขอ คลังต้นทาง หรือรายการสิ่งของ',
 			sourceHead: 'คลังต้นทางและเลขคำขอ',

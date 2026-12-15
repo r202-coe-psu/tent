@@ -279,7 +279,7 @@ export { default as M6SourceBadge } from './ui/m6-source-badge.svelte';
 export { default as M6ConfirmStatus } from './ui/m6-confirm-status.svelte';
 export { default as LineDecisionToggle } from './ui/line-decision-toggle.svelte';
 export { default as EditDonationItemsDialog } from './ui/edit-donation-items-dialog.svelte';
-// Back-office receiving — shared by "บริจาค" and "ขอของจากคลังกลาง" (CR-274 FR-17)
+// Back-office receiving — shared by "บริจาค" and "สิ่งของจากคลังกลาง" (CR-274 FR-17)
 export {
 	default as ReceivedDonationsList,
 	type SubmittedReceivedSearch

@@ -154,7 +154,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 	const volunteerCheckIn = 'เช็คอินอาสาสมัคร';
 	const referrals = 'การส่งต่อผู้เข้าพัก';
 	/** CR-274 §3: the M6 page next to the warehouse — SA, SM, warehouse_staff (not supply_coordinator). */
-	const centralWarehouse = 'ขอของจากคลังกลาง';
+	const centralWarehouse = 'สิ่งของจากคลังกลาง';
 	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
 	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', 'คลังสินค้า', 'พารามิเตอร์'];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
@@ -518,7 +518,7 @@ describe('menu names are task names, not system codes (CR-274 §5, AC-7)', () =>
 		expect(titles.some((t) => /OneData/.test(t))).toBe(false);
 		const resources = backofficeNavbarGroups.find((g) => g.title === '2. บริหารทรัพยากร');
 		const labels = resources?.items.map((n) => n.label) ?? [];
-		expect(labels.indexOf('ขอของจากคลังกลาง')).toBe(labels.indexOf('บริจาค') + 1);
+		expect(labels.indexOf('สิ่งของจากคลังกลาง')).toBe(labels.indexOf('บริจาค') + 1);
 		const hrefs = navLeafHrefs(backofficeNavbarGroups);
 		expect(hrefs).toContain('/back-office/onedata/m6');
 		expect(hrefs.some((h) => h.startsWith('/back-office/onedata/m5'))).toBe(false);

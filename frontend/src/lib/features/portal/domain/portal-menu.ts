@@ -321,7 +321,7 @@ export const PORTAL_DEPARTMENTS: readonly PortalDepartment[] = [
 				// CR-274 §3: the M6 page (path unchanged) sits with the warehouse, named for the task;
 				// the system code stays in the secondary text only (§5).
 				id: 'onedata-m6',
-				label: 'ขอของจากคลังกลาง',
+				label: 'สิ่งของจากคลังกลาง',
 				desc: 'ขอเบิกของและรับของจากคลังกลาง (OneData M6)',
 				icon: 'package',
 				href: '/back-office/onedata/m6',

@@ -250,7 +250,7 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 			{
 				// CR-274 §3: the M6 page (path unchanged, D-4) sits next to the warehouse, named for the task.
 				// M6 D2: SA, SM, warehouse_staff — not supply_coordinator (`canAccessWarehouse` would admit it).
-				label: 'ขอของจากคลังกลาง',
+				label: 'สิ่งของจากคลังกลาง',
 				href: resolve('/back-office/onedata/m6'),
 				icon: Boxes,
 				visibleTo: ({ roles, shelterCode }) => canAccessCentralWarehouse(roles, shelterCode)
