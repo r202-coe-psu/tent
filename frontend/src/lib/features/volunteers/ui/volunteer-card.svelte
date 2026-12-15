@@ -164,6 +164,7 @@
 				deleteDialogOpen = false;
 				const withdrawn = [
 					result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
+					result.checkedOut > 0 ? `เช็คเอาต์กะที่กำลังทำ ${result.checkedOut} กะ` : '',
 					result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
 				].filter(Boolean);
 				toast.success(
@@ -434,8 +435,8 @@
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		<p class="text-sm font-medium text-amber-800" data-testid="close-withdraws-upcoming">
-			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที
-			เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
+			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที ถ้ากำลังเช็คอินอยู่
+			ระบบจะเช็คเอาต์ให้ทันที เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
 		</p>
 		{#if closeNotice.revokesGrants}
 			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">

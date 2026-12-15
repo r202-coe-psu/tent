@@ -107,6 +107,9 @@ describe('VolunteerCard close-profile notices (CR-221 FR-20)', () => {
 		expect(byTestId('close-withdraws-upcoming')?.textContent).toContain(
 			'กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที'
 		);
+		expect(byTestId('close-withdraws-upcoming')?.textContent?.replace(/\s+/g, ' ')).toContain(
+			'ถ้ากำลังเช็คอินอยู่ ระบบจะเช็คเอาต์ให้ทันที'
+		);
 	});
 
 	it('says a coordinator grant is revoked on close, and nothing about a manager role', async () => {
