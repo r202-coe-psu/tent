@@ -17,7 +17,8 @@ affects:
   - frontend/src/lib/features/public-register/application/booking-store.svelte.ts (`BookingTicket`) — ส่วน C
   - frontend/src/lib/features/public-register/ui/booking-ticket.svelte, booking-form.svelte — ส่วน C
   - docs/changes/12-public/CR-081-public-booking-vehicles-ticket.md (ชื่อใต้ QR บนใบจอง) — ส่วน C แก้เฉพาะใบที่เปิดจากเครื่อง
-  - ไม่มี field ใหม่ใน CouchDB/Mongo ไม่ bump schema_v (`expires_at` อยู่ใน `localStorage` ของเครื่องเท่านั้น)
+  - backend (FastAPI) + `tent_model` — collection ใหม่เก็บ session พอร์ทัลอาสา + TTL index + endpoint สร้าง/ใช้/ลบ session — ส่วน B
+  - ไม่มี field ใหม่ใน CouchDB ไม่ bump schema_v (`expires_at` ของใบจองอยู่ใน `localStorage` ของเครื่องเท่านั้น) ส่วน B เพิ่ม collection ชั่วคราวใน MongoDB (ไม่ใช่ projection ของ CouchDB) ลงบันทึกใน `docs/data/schema.md` ตอน approve
 ---
 
 # ลดข้อมูลลับและข้อมูลส่วนบุคคลที่ค้างในเบราว์เซอร์
@@ -28,7 +29,7 @@ affects:
 > - **ส่วน C (เสนอ ยังไม่ทำ):** ใบจองในเครื่องเก็บแค่รหัส ไม่เก็บชื่อ-นามสกุล และใบจองบอกวันที่ใบจะถูกนำออกจากเครื่อง
 > - **ส่วน B (เสนอ ยังไม่ทำ):** พอร์ทัลอาสาเลิกเก็บ token `TKT-VOL-…` ใน `localStorage`/`sessionStorage` เปลี่ยนเป็น session cookie `HttpOnly` ที่ BFF ออกให้และเพิกถอนได้
 > - **ไม่เปลี่ยน:** อายุ "จดจำเครื่องนี้" ยังเป็น 7 วันตาม CR-127
-> - **กระทบ schema:** ไม่มี
+> - **กระทบ schema:** ไม่มี field ใหม่ใน CouchDB ไม่ bump `schema_v` · ส่วน B เพิ่ม collection ชั่วคราวใน MongoDB (session พอร์ทัล, หมดอายุเองด้วย TTL index)
 
 ## Requirements
 
@@ -94,14 +95,20 @@ affects:
 | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | FR-5  | เข้าพอร์ทัลด้วย token แล้ว BFF ตรวจ token และออก session ที่เพิกถอนได้ ส่งกลับเป็น cookie `HttpOnly; Secure; SameSite=Lax; Path=/` สคริปต์ในหน้าอ่านไม่ได้      |
 | FR-6  | หลังเข้าสู่ระบบ ไม่มี `TKT-VOL-…` ใน `localStorage` หรือ `sessionStorage`                                                                                       |
-| FR-7  | ไม่ติ๊ก "จดจำเครื่องนี้" = session cookie (หมดเมื่อปิดเบราว์เซอร์ และฝั่งเซิร์ฟเวอร์หมดอายุเท่ากับ session ปัจจุบัน 30 นาที); ติ๊ก = cookie อายุ 7 วัน (CR-127) |
+| FR-7  | ไม่ติ๊ก "จดจำเครื่องนี้" = session cookie (หมดเมื่อปิดเบราว์เซอร์ และฝั่งเซิร์ฟเวอร์หมดอายุ 30 นาที ตรงกับ `PORTAL_TOKEN_SESSION_TTL_MS` ในโค้ดวันนี้); ติ๊ก = cookie อายุ 7 วัน (CR-127) |
 | FR-8  | ออกจากระบบ → ลบ cookie และเพิกถอน session ฝั่งเซิร์ฟเวอร์ทันที                                                                                                  |
 | FR-9  | token ถูกเพิกถอนหรือเปลี่ยน → session ที่ออกจาก token นั้นใช้ไม่ได้                                                                                             |
 | FR-10 | การเข้าด้วยเบอร์โทรใช้ session cookie แบบเดียวกัน (ไม่เก็บเบอร์ใน `sessionStorage`)                                                                             |
 | FR-11 | cookie ของ "จดจำเครื่องนี้" ตั้ง `Max-Age` = 7 วัน (เบราว์เซอร์ลบเองเมื่อครบ แม้ผู้ใช้ไม่เปิดเว็บ); ไม่ติ๊ก = ไม่ตั้ง `Max-Age`/`Expires` (หายเมื่อปิดเบราว์เซอร์) |
-| FR-12 | session ฝั่งเซิร์ฟเวอร์ที่หมดอายุถูกปฏิเสธทันทีที่ใช้ และถูกลบจากที่เก็บเป็นระยะ ไม่ต้องรอให้ผู้ใช้กลับมา |
+| FR-12 | session เก็บใน MongoDB collection ใหม่ผ่าน FastAPI (BFF ไม่ต่อ Mongo ตรง) เอกสารมีเฉพาะ: hash SHA-256 ของ session id (สุ่มอย่างน้อย 256 บิต ไม่เก็บ session id ดิบ), ตัวอ้างอิงไปยัง token (hash ไม่เก็บ token ดิบ), `remember` (bool), `created_at`, `expires_at` (ชนิดวันที่) |
+| FR-13 | collection ของ FR-12 มี TTL index บน `expires_at` ด้วย `expireAfterSeconds = 0` ให้ MongoDB ลบเอกสารที่หมดอายุเอง (แบบเดียวกับ `ExternalBookingIdempotency` ใน `tent_model`) · การใช้ session ต้องเช็ค `expires_at` เองด้วย เพราะ TTL ลบช้าได้ราว 1 นาที |
+| FR-14 | ตอนใช้ session ต้องตรวจว่า token ที่อ้างอิงยังเป็นตัวปัจจุบันและไม่ถูกเพิกถอน ถ้าไม่ใช่ → ปฏิเสธและลบ session นั้น (FR-9) |
+| FR-15 | อายุนับแบบ absolute จากตอนเข้าสู่ระบบ ไม่ต่ออายุเมื่อใช้งาน: ไม่ติ๊กจดจำ 30 นาที, ติ๊ก 7 วัน (ตรงกับ `PORTAL_TOKEN_SESSION_TTL_MS` และ `PORTAL_REMEMBER_TTL_MS` วันนี้) · `expires_at` ของ session = เวลาหมดอายุของ cookie |
+| FR-16 | การเข้าด้วยเบอร์โทร (FR-10) ได้ session อายุ 30 นาทีแบบเดียวกัน และไม่มีตัวเลือก "จดจำเครื่องนี้" (เหมือนวันนี้ที่จดจำได้เฉพาะ token) · **พฤติกรรมเปลี่ยน:** วันนี้การเข้าด้วยเบอร์โทรไม่มีอายุ |
+| FR-17 | cookie ใช้ชื่อขึ้นต้น `__Host-` (บังคับ `Secure`, `Path=/`, ไม่มี `Domain` กัน subdomain อื่นเขียนทับ) และ `SameSite=Lax` (ไม่ใช้ `Strict` เพราะเปิดลิงก์จากข้อความแล้วจะดูเหมือนยังไม่เข้าสู่ระบบ) |
+| FR-18 | POST ทุกตัวใน `/api/public/v1/volunteer/**` ที่ใช้ cookie ต้องมี `Origin` ตรงกับ origin ของเราเอง (ไม่มีหรือไม่ตรง → `403`) และ `Content-Type: application/json` (ไม่ใช่ → `415`) · GET ในกลุ่มนี้ห้ามเปลี่ยนข้อมูล |
 
-> [NEEDS DECISION: (1) ที่เก็บ session ฝั่งเซิร์ฟเวอร์ (CouchDB / Mongo / หน่วยความจำของ BFF) และผู้รับผิดชอบลบ session ที่หมดอายุ (FR-12) รวมกรณี BFF รีสตาร์ต (2) อายุ 30 นาที / 7 วันนับจากเข้าสู่ระบบ (absolute) หรือต่ออายุทุกครั้งที่ใช้ (sliding) (3) CSRF: cookie `SameSite=Lax` กับ endpoint BFF ที่เปลี่ยนข้อมูล · ตรวจก่อน approve ว่า "session ปัจจุบัน 30 นาที" ใน FR-7 ตรงกับโค้ด]
+> **ตัดสินแล้ว (2026-12-16):** ที่เก็บ = MongoDB + TTL index (FR-12 ถึง FR-14) · อายุแบบ absolute (FR-15, FR-16) · CSRF (FR-17, FR-18) · ทางเลือกที่ไม่เลือก: in-memory ของ BFF (BFF รันเป็น Node cluster และ session 7 วันหายทุกครั้งที่ deploy), cookie เข้ารหัสเองไม่มีที่เก็บ (เพิกถอนตอนออกจากระบบไม่ได้ ขัด FR-8), sliding (ยืนอายุ credential ถาวรได้ไม่จำกัด)
 
 ## Why
 
@@ -111,13 +118,13 @@ affects:
 ## Acceptance
 
 - ส่วน A: `ticket-storage.test.ts` — เก็บครบ 30 วัน, เกินแล้วหาย, บันทึกแล้วมี `expires_at`, ใช้ `expires_at` ก่อน `booked_at`, วันที่อ่านไม่ได้ถูกลบ, `pruneExpiredTickets` ลบเฉพาะใบหมดอายุ, ทุกใบหมดแล้ว key ถูกลบ; กดล้างแล้วรายการว่าง; เปิด `/shelters` แล้วใบหมดอายุหายจากเครื่อง
-- ส่วน B (ตอนทำ): e2e ตรวจว่าไม่มี token ใน web storage หลังเข้า; ออกจากระบบแล้ว cookie หาย และใช้ cookie เดิมเรียก BFF ไม่ได้; ผู้ใช้ที่จดจำไว้แบบเดิมเข้าได้ต่อ (ดู Migration)
+- ส่วน B (ตอนทำ): เทสต์ backend ว่า collection มี TTL index บน `expires_at` และเอกสารไม่มี token/session id ดิบ · session หมดอายุแล้วใช้ไม่ได้แม้ TTL ยังไม่ลบ (FR-13) · token เปลี่ยนแล้ว session เดิมใช้ไม่ได้ (FR-14) · เข้าด้วยเบอร์โทรหมดอายุใน 30 นาที (FR-16) · POST ข้าม origin ได้ `403`, content-type ผิดได้ `415` (FR-18) · e2e ตรวจว่าไม่มี token ใน web storage หลังเข้า; ออกจากระบบแล้ว cookie หาย และใช้ cookie เดิมเรียก BFF ไม่ได้; ผู้ใช้ที่จดจำไว้แบบเดิมเข้าได้ต่อ (ดู Migration)
 
 ## Impact
 
 - ส่วน A: เฉพาะ client ของหน้าจองศูนย์สาธารณะ
 - ส่วน C: เฉพาะ client ของหน้าจองศูนย์สาธารณะ ไม่กระทบเซิร์ฟเวอร์ ประตู หรือ kiosk
-- ส่วน B: BFF `/api/public/v1/volunteer/**` ต้องอ่าน session จาก cookie แทน credential ใน body/header, ต้องมีที่เก็บ session ฝั่งเซิร์ฟเวอร์ (เพิกถอนได้) — เป็นการเปลี่ยน auth ของพอร์ทัล ต้อง review ก่อนตาม CLAUDE.md
+- ส่วน B: BFF `/api/public/v1/volunteer/**` ต้องอ่าน session จาก cookie แทน credential ใน body/header, ต้องมีที่เก็บ session ฝั่งเซิร์ฟเวอร์ (เพิกถอนได้) คือ MongoDB collection ใหม่ผ่าน FastAPI + endpoint สร้าง/ใช้/ลบ session; reset ที่ wipe MongoDB ทำให้ session หาย ผู้ใช้เข้าสู่ระบบใหม่ — เป็นการเปลี่ยน auth ของพอร์ทัล ต้อง review ก่อนตาม CLAUDE.md
 
 ## Migration
 
@@ -131,3 +138,4 @@ affects:
 - 2026-12-14 — ส่วน A: บันทึก `expires_at` ตอนเก็บ, ใบที่อ่านวันไม่ได้ถูกลบ (เดิมเก็บไว้), ลบตอนเปิดหน้าสาธารณะ (PR #1637); เพิ่มส่วน C (เก็บแค่รหัส + วันหมดอายุ QR + ให้แจ้งชื่อกับเจ้าหน้าที่เมื่อ QR หมดอายุ); ผู้ใช้เลือก C-1 = (ก) วันหมดอายุ = วันที่ลบจากเครื่อง
 - 2026-12-16 — ผู้ใช้ตัดสิน: ถ้อยคำบนใบ = "ใบนี้จะถูกนำออกหลัง …" ไม่ใช้ "QR หมดอายุ" (C-FR-5, C-FR-8) · ไม่แยกส่วน B เป็น CR ใหม่ B ยังเป็น stable core เก็บเป็น session cookie `HttpOnly` รอ approve ก่อนลงมือ · เพิ่ม FR-4a/4b (ส่วน A ตามโค้ดที่ทำแล้ว), FR-11/12 และข้อจำกัดของ `localStorage`; รอตัดสิน NEEDS DECISION ของส่วน B และของข้อจำกัด
 - 2026-12-16 — ผู้ใช้ตัดสิน: ยอมรับข้อจำกัดที่ใบจองใน `localStorage` ถูกลบเมื่อเปิดเว็บเท่านั้น ไม่เพิ่มกลไกลบเบื้องหลัง
+- 2026-12-16 — ผู้ใช้เห็นด้วยกับข้อเสนอส่วน B: session เก็บใน MongoDB + TTL index (FR-12 ถึง FR-14), อายุ absolute และเบอร์โทรได้ 30 นาที (FR-15, FR-16), CSRF ด้วย `__Host-` + `SameSite=Lax` + ตรวจ `Origin` และ content-type (FR-17, FR-18) · แทนที่ NEEDS DECISION ของส่วน B
