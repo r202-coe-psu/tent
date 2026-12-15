@@ -1039,6 +1039,74 @@ function managerMayMutateTarget(caller: Caller, targetRoles: readonly string[]):
 	return code;
 }
 
+/**
+ * One `404` for "no such account" and "not in the shelter you work in" (CR-276 FR-14): a phone
+ * number is the username, so a different answer would let a manager probe other shelters.
+ */
+export const MANAGED_TARGET_NOT_FOUND = 'ไม่พบผู้ใช้';
+
+/**
+ * Read the target of a manager's per-user action (reset password, MFA unlink, staff card —
+ * CR-276 FR-9..14). Missing, soft-deleted (CR-171), replication accounts and accounts without
+ * `shelter:{shelter the caller works in}` all throw the same `NOT_FOUND`, before any other rule
+ * (volunteer `409`, manager/SA `403`, …) so none of those leak that the account exists. The
+ * bootstrap admin is answered as not found too (CR-276 Acceptance), never `403`.
+ */
+export async function readManagerTarget(caller: Caller, name: string): Promise<CouchUserDoc> {
+	const code = activeManagerShelter(caller);
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	const missingDb =
+		got.status === 404 &&
+		(got.data as { reason?: string } | null)?.reason === 'Database does not exist.';
+	if (missingDb || (got.status >= 400 && got.status !== 404)) {
+		throw serviceErrorFromCouch('read user', got.status, got.data);
+	}
+	const doc = got.status === 404 ? null : (got.data as CouchUserDoc);
+	if (doc && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		logBlockedBootstrapAdmin(caller.name, name, 'manager action');
+	}
+	if (
+		!doc ||
+		!code ||
+		isDeletedUserDoc(doc) ||
+		isReplUserDoc(doc) ||
+		isProtectedBootstrapAdmin(doc, bootstrapAdminName()) ||
+		!hasShelterScope(doc.roles ?? [], code)
+	) {
+		throw new ServiceError('NOT_FOUND', MANAGED_TARGET_NOT_FOUND);
+	}
+	return doc;
+}
+
+/**
+ * Every shelter the target belongs to must be one the caller manages (CR-276 FR-10 step 3,
+ * CR-211 FR-SQR-12): otherwise a manager could pull an SH001 staff into SH002, reset the password
+ * or unlink MFA, sign in as them and act in SH001.
+ */
+export function assertManagerCoversTarget(
+	caller: Caller,
+	targetRoles: readonly string[],
+	message: string
+): void {
+	const managed = managerShelterCodes(caller.roles);
+	const targetCodes = shelterCodesFromRoles(targetRoles);
+	if (targetCodes.length === 0 || targetCodes.some((code) => !managed.includes(code))) {
+		throw new ServiceError('FORBIDDEN', message);
+	}
+}
+
+/** A manager's reset / MFA unlink of `name` (CR-276 FR-10): `404` first, then the `403` rules. */
+async function readTargetForCredentialChange(caller: Caller, name: string): Promise<CouchUserDoc> {
+	const doc = await readManagerTarget(caller, name);
+	managerMayMutateTarget(caller, doc.roles ?? []);
+	assertManagerCoversTarget(
+		caller,
+		doc.roles ?? [],
+		'A manager may only change sign-in for users whose every shelter they manage'
+	);
+	return doc;
+}
+
 /** Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain. */
 export async function deleteUser(name: string, caller: Caller): Promise<UserDeleteResult> {
 	assertUsersWritable();
@@ -1155,6 +1223,14 @@ export async function updateUser(
 	let nextRoles = input.roles;
 
 	if (!caller.isSA) {
+		// Another user's password goes through reset-password only, which checks the manager covers
+		// every shelter of the target (CR-276 FR-10) — closes "add to my shelter, then set password".
+		if (input.password !== undefined || input.must_change_password !== undefined) {
+			throw new ServiceError(
+				'FORBIDDEN',
+				'A manager may not set a password here; use reset password instead'
+			);
+		}
 		const code = managerMayMutateTarget(caller, doc.roles ?? []);
 		if (!hasShelterScope(doc.roles ?? [], code)) {
 			// Add-from-outside: a target not yet in this shelter may only be pulled in via `roles`.
@@ -1442,17 +1518,14 @@ export async function resetUserPasswordByAdmin(
 	caller: Caller
 ): Promise<{ temporary_password: string; user: CouchUserDoc }> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'read user');
-
-	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
-		rejectBootstrapMutation(caller, name, 'reset password');
-	}
-
-	if (!caller.isSA) {
-		const code = managerMayMutateTarget(caller, doc.roles ?? []);
-		if (!hasShelterScope(doc.roles ?? [], code)) {
-			throw new ServiceError('FORBIDDEN', 'A manager may only reset users in their own shelter');
+	let doc: CouchUserDoc;
+	if (caller.isSA) {
+		doc = await readUserDoc(name, 'read user');
+		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+			rejectBootstrapMutation(caller, name, 'reset password');
 		}
+	} else {
+		doc = await readTargetForCredentialChange(caller, name);
 	}
 
 	const temporary_password = generateTemporaryPassphrase();
@@ -1639,20 +1712,13 @@ export async function linkGoogleMfa(
 /** Clear Google MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
 export async function unlinkGoogleMfa(name: string, caller?: Caller): Promise<void> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'unlink google mfa');
-
-	if (caller) {
-		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+	let doc: CouchUserDoc;
+	if (caller && !caller.isSA) {
+		doc = await readTargetForCredentialChange(caller, name);
+	} else {
+		doc = await readUserDoc(name, 'unlink google mfa');
+		if (caller && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
 			rejectBootstrapMutation(caller, name, 'unlink google mfa');
-		}
-		if (!caller.isSA) {
-			const code = managerMayMutateTarget(caller, doc.roles ?? []);
-			if (!hasShelterScope(doc.roles ?? [], code)) {
-				throw new ServiceError(
-					'FORBIDDEN',
-					'A manager may only unlink MFA for users in their own shelter'
-				);
-			}
 		}
 	}
 
@@ -1758,20 +1824,13 @@ export async function linkThaidMfa(
 /** Clear ThaID MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
 export async function unlinkThaidMfa(name: string, caller?: Caller): Promise<void> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'unlink thaid mfa');
-
-	if (caller) {
-		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+	let doc: CouchUserDoc;
+	if (caller && !caller.isSA) {
+		doc = await readTargetForCredentialChange(caller, name);
+	} else {
+		doc = await readUserDoc(name, 'unlink thaid mfa');
+		if (caller && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
 			rejectBootstrapMutation(caller, name, 'unlink thaid mfa');
-		}
-		if (!caller.isSA) {
-			const code = managerMayMutateTarget(caller, doc.roles ?? []);
-			if (!hasShelterScope(doc.roles ?? [], code)) {
-				throw new ServiceError(
-					'FORBIDDEN',
-					'A manager may only unlink MFA for users in their own shelter'
-				);
-			}
 		}
 	}
 
