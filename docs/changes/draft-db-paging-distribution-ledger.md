@@ -3,7 +3,7 @@ id: draft # draft (ตอน proposed) -> CR-NNN เมื่อเจ้าข�
 title: กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP), หน้าเคลื่อนไหวคลัง และหน้าจิตอาสา
 status: proposed
 date: 2026-12-09
-updated: 2026-12-12
+updated: 2026-12-16
 requested_by: "@mhapong (#1549, #1550, #1545 — sub-issue ของ #1502; #1534, #1605, #1635 — หน้าจิตอาสา)"
 decided_by: <รอ @Jackyzaz>
 layer: volatile
@@ -247,7 +247,7 @@ affects:
 >
 > - **เปลี่ยน:** แท็บ "ของแจกครั้งเดียว" (`one-time-demand-tab.svelte`) เลิกอ่าน `distribution_log` ทั้งศูนย์ (`listItemDistributions` → `allDocsByType`) และเลิกโหลดเอกสารผู้พักพิงทั้งศูนย์เพื่อนับคน ยอดแจกต่อสินค้าและผู้รับมาจาก view ใหม่ `distribution_log_by_item_recipient` (`_sum`) จำนวนและ id ผู้พักพิงในศูนย์มาจาก view `occupancy` ที่มีอยู่แล้ว
 > - **ทำไม:** ศูนย์ 2,000 คน เปิด 60 วัน เปิดแท็บหนึ่งครั้งอ่าน `distribution_log` ~360,000 เอกสาร เพื่อใช้แค่ log ของของแจกครั้งเดียว ~5 รายการ และส่ง `override_reason` / `allergen_conflicts` (ข้อมูลการแพ้) ของผู้รับทุกคนมาที่เบราว์เซอร์
-> - **dev ต้อง build:** view ใหม่ (manifest +1), adapter อ่าน view 2 แบบ (ยอดต่อสินค้า, ผู้รับที่ยังอยู่ในศูนย์), ตัวนับคนอ่าน view `occupancy`; รายการในแท็บยังกรองและแบ่งหน้าในเบราว์เซอร์ตามเดิม
+> - **dev ต้อง build:** view ใหม่ (manifest ตาม G-FR-1), adapter อ่าน view 2 แบบ (ยอดต่อสินค้า, ผู้รับที่ยังอยู่ในศูนย์), ตัวนับคนอ่าน view `occupancy`; รายการในแท็บยังกรองและแบ่งหน้าในเบราว์เซอร์ตามเดิม
 > - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่เพิ่ม Mango index เพิ่ม view 1 ตัวใน `_design/app`
 
 ### ปัญหาที่พบ
@@ -278,7 +278,7 @@ affects:
 
 | ID | ข้อกำหนด |
 | --- | --- |
-| B-FR-1 | เพิ่ม view `distribution_log_by_item_recipient` ใน `SHELTER_DASHBOARD_VIEWS` (`_design/app`) reduce `_sum` และ bump `SHELTER_VIEW_MANIFEST.version` +1 พร้อมบรรทัดคอมเมนต์ประวัติเวอร์ชัน |
+| B-FR-1 | เพิ่ม view `distribution_log_by_item_recipient` ใน `SHELTER_DASHBOARD_VIEWS` (`_design/app`) reduce `_sum` และ bump `SHELTER_VIEW_MANIFEST.version` ตาม G-FR-1 พร้อมบรรทัดคอมเมนต์ประวัติเวอร์ชัน |
 | B-FR-2 | map emit เฉพาะเอกสาร `type = distribution_log` ที่ `item_id` เป็น string ไม่ว่าง และ `status ≠ voided` |
 | B-FR-3 | key = `[item_id, recipient_id]` — `recipient_id` ที่ไม่ใช่ string หรือเป็นสตริงว่าง → `null` (ผู้รับ `outside`) ห้ามมีค่าอื่นจากเอกสารใน key |
 | B-FR-4 | value = `[qty_units, 1]` — `qty_units` = `qty` × 10,000 เป็นจำนวนเต็ม แปลงจากสตริงโดยแยกส่วนจำนวนเต็ม/ทศนิยมแล้ว pad ทศนิยมเป็น 4 หลัก ห้ามใช้ `parseFloat` · `qty` ที่เป็น number (เอกสารเก่า) แปลงด้วย `String()` ก่อน · `qty` ที่ไม่ตรง `^\d+(\.\d{1,4})?$` หลัง trim → `qty_units = 0` แต่ยัง emit แถว (เท่ากับ `qtyStr` ปัจจุบันที่ให้ `'0'`) |
@@ -445,7 +445,7 @@ affects:
 | ---- | -------- |
 | C-FR-1 | เพิ่ม Mango index `STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX` ใน `shelter-access-design.ts`: `fields: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }]`, `ddoc` = `name` = `stock-ledger-by-occurred-at`, `type: 'json'` (รูปแบบเดียวกับ `DONATION_RECEIVED_MANGO_INDEX`) |
 | C-FR-2 | index C-FR-1 มีแค่ `type`, `occurred_at`, `_id` ตัวกรองประเภท เหตุผลปรับยอด และคำค้น เป็นเงื่อนไขใน selector เท่านั้น ไม่อยู่ใน index (เหตุผลใน "เหตุผลที่เลือกแนวทางนี้") |
-| C-FR-3 | เพิ่ม view `stock_ledger_movements` ใน `_design/app` (manifest +1) ใช้เฉพาะเอกสาร `type = stock_ledger` ที่ `occurred_at` parse ได้ value = `null`, reduce `_count` |
+| C-FR-3 | เพิ่ม view `stock_ledger_movements` ใน `_design/app` (bump manifest ตาม G-FR-1) ใช้เฉพาะเอกสาร `type = stock_ledger` ที่ `occurred_at` parse ได้ value = `null`, reduce `_count` |
 | C-FR-4 | `day` ของแถว = `YYYY-MM-DD` ของ `occurred_at` หลังบวก +07:00 (วิธีเดียวกับ `registrations_by_date_status` / `station_logs_by_station`) |
 | C-FR-5 | `group` ของแถวต้องตรงกับ `toLedgerRow().group`: `self_purchased` เมื่อ `lot.self_purchased = true` และ `reason = adjust` และ `adjust_reason = found` และ `qty` ไม่ขึ้นต้นด้วย `-` ไม่งั้นตาม `LEDGER_GROUP_BY_REASON` (`reason` นอก enum ไม่ emit) |
 | C-FR-6 | แต่ละเอกสาร emit key ตามตารางด้านล่าง key ห้ามมีค่าอื่นจากเอกสาร (ไม่มี `note`, `lot.note`, `lot.storage_zone`, `created_by`, `qty`) |
@@ -548,7 +548,7 @@ affects:
    - `ledgerDayBounds`: `today` 2026-12-09 → `$gte 2026-12-08T17:00:00.000Z`, `$lt 2026-12-09T17:00:00.000Z` · ช่วงเปิดด้านเดียว · `all` → `$gt: null`
    - `ledgerSelector`: ทุกค่าของ `type` × `reason` ได้ selector ตาม C-FR-14/C-FR-15 · ไม่มี key `skip` ในคำขอ
    - `ledgerSearchClause`: escape อักขระพิเศษ regex ทุกตัว · ตัดที่ 100 ตัวอักษร · คำค้นตรงชื่อสินค้า → `item_id $in` · ตรงชื่อจุดเก็บ → `lot.storage_point_id $in` · "หมดอายุ" → `adjust_reason $in ['expired']` · "ใบบริจาค" → `ref_id $regex ^donation:`
-2. **unit `shelters/domain/views.test.ts`** เพิ่ม `stock_ledger_movements`: emit ครบตามตาราง C-FR-6 ทุกกลุ่ม · แถวซื้อเองได้ `self_purchased` ไม่ใช่ `adjust` · แถว adjust ที่ไม่มี `adjust_reason` ได้ `reason:other` · `occurred_at` 16:59:59Z กับ 17:00:00Z ตกคนละวัน · เอกสารที่ไม่ใช่ ledger หรือ `occurred_at` เสียไม่ emit · ไม่มี `note`/`lot.note`/`created_by`/`qty` ใน key หรือ value · **parity:** `group` จาก map เท่ากับ `toLedgerRow().group` ทุก fixture · manifest version +1
+2. **unit `shelters/domain/views.test.ts`** เพิ่ม `stock_ledger_movements`: emit ครบตามตาราง C-FR-6 ทุกกลุ่ม · แถวซื้อเองได้ `self_purchased` ไม่ใช่ `adjust` · แถว adjust ที่ไม่มี `adjust_reason` ได้ `reason:other` · `occurred_at` 16:59:59Z กับ 17:00:00Z ตกคนละวัน · เอกสารที่ไม่ใช่ ledger หรือ `occurred_at` เสียไม่ emit · ไม่มี `note`/`lot.note`/`created_by`/`qty` ใน key หรือ value · **parity:** `group` จาก map เท่ากับ `toLedgerRow().group` ทุก fixture · manifest version เพิ่มตาม G-FR-1
 3. **unit `operations/ui/ledger/ledger-counts.test.ts` (ใหม่):** การ์ดที่สร้างจากแถว view เท่ากับ `summarizeRows(filterByRange(...))` บน fixture เดียวกัน (รวมใบบริจาคเดียวที่รับสองวันนับ 1) · view ไม่พร้อม → การ์ด "—" ไม่ใช่ 0 (C-FR-25)
 4. **unit `operations/domain/self-purchased.test.ts`:** `summarizeSelfPurchased(ledger ทั้งหมด, r)` เท่ากับ `summarizeSelfPurchased(ประวัติของสินค้าที่มีแถวซื้อเอง, r)`
 5. **unit `operations/data/operations.remote.test.ts`:** `listLedgerPage` ส่ง `_find` ตาม C-FR-12 พร้อม `bookmark` ที่ได้รับ · `ledgerBookmarkAt(n)` ส่ง `fields: ['_id']`, `limit: (n − 1) × 50` · `countLedgerMovements` ส่ง `POST …/queries` ครั้งเดียว · ไม่มีคำขอใดมี `skip`
@@ -571,7 +571,7 @@ affects:
 | `frontend/src/lib/server/shelters.admin.ts` | re-export + deploy index ร่วมกับ `deployTransferLedgerMangoIndexes` |
 | `frontend/src/lib/features/shelters/server/provisioner.ts` (+ test) | ศูนย์ใหม่ได้ index ตอน provisioning |
 | `frontend/scripts/redeploy-access.ts` | ศูนย์เดิมได้ index ผ่าน `pnpm redeploy:access` |
-| `frontend/src/lib/features/shelters/domain/views.ts`, `view-manifest.ts` (+ test) | view `stock_ledger_movements`, manifest +1 |
+| `frontend/src/lib/features/shelters/domain/views.ts`, `view-manifest.ts` (+ test) | view `stock_ledger_movements`, bump manifest ตาม G-FR-1 |
 | `frontend/src/lib/features/operations/domain/ledger-query.ts` (ใหม่, + test) | selector, ขอบวัน, คำค้น (pure) |
 | `frontend/src/lib/features/operations/data/operations.repository.ts`, `operations.remote.ts` (+ test, integration test) | `listLedgerPage`, `ledgerBookmarkAt`, `countLedgerMovements`, `listSelfPurchasedItemIds`, `listLedgerForExport` |
 | `frontend/src/lib/features/operations/application/queries.ts` | `useLedgerPage`, `useLedgerMovementCounts`, `useSelfPurchasedSummary` ใต้ `operationsKeys.ledger()` |
@@ -602,13 +602,12 @@ affects:
 > - **dev ต้องทำ:** ประกาศ index ใน `shelter-access-design.ts` ให้ทุกเส้นทาง deploy (`provisioner.ts`, `redeploy-access.ts`, seed) สร้าง, warm-up ใน `redeploy-access.ts`, รันบน staging/production **ก่อน** โค้ดที่ใช้ index ขึ้น
 > - **กระทบ schema/scope:** แก้รายการ index ใน `docs/data/schema.md` §2.9, §2.18, §7 เท่านั้น ไม่มี field ใหม่ ไม่ bump `schema_v`
 
-
 ### ปัญหาที่พบ
 
 - หน้าจิตอาสาหลังบ้าน (ตัวเลขบนหัว hub, ตารางกะรายวัน, หน้าเช็คอิน, แท็บผู้สมัคร, กระดานงาน) บน develop ยังเรียก `allByType('shift_assignment')` / `allByType('job_application')` แล้วกรองใน browser ทุกครั้งที่เปิดหน้า
 - งาน #1605 (PR #1520 ยังไม่ merge) จะเปลี่ยนเป็น `_find` ที่กรองใน CouchDB แต่ยังไม่มี index ที่ตรงกับ selector CouchDB จะอ่านเอกสารทั้ง DB แล้วตอบสำเร็จพร้อม `warning` เท่านั้น ไม่ error ปัญหาจึงไม่โผล่ให้เห็นในหน้าจอ
 - บรรทัด `**Index:**` ใน `schema.md` §2.9, §2.18 และแถว §7 ไม่ตรงกับ index ที่โค้ดใช้
-- `volunteer.repository.ts` บน develop มี `VOLUNTEER_MANGO_INDEXES` ชุดเก่า 13 ตัว (บรรทัด 53) ที่ไม่มีไฟล์ไหน import และไม่เคย deploy ถ้าประกาศชุดใหม่ใน `shelter-access-design.ts` โดยไม่ลบ จะมี constant ชื่อเดียวกัน 2 ที่ (PR #1520 ตอนนี้มีทั้งสองชุด)
+- `volunteer.repository.ts` บน develop มี `VOLUNTEER_MANGO_INDEXES` ชุดเก่า 13 ตัว ที่ไม่มีไฟล์ไหน import และไม่เคย deploy ถ้าประกาศชุดใหม่ใน `shelter-access-design.ts` โดยไม่ลบ จะมี constant ชื่อเดียวกัน 2 ที่ (PR #1520 ตอนนี้มีทั้งสองชุด)
 
 ### ทำไมต้องแก้
 
@@ -629,7 +628,7 @@ affects:
 | D-FR-6  | ไม่ลบหรือเปลี่ยน index เดิมของ DB และไม่สร้าง index ที่ fields ซ้ำกับ index เดิม                                                                                                                                                                                                                                                    |
 | D-FR-7  | ทุก index ต้องระบุ `ddoc` เอง ใช้ 1 ddoc ต่อ 1 index และตั้งชื่อเดียวกับ `name` เพื่อให้ rollback ระบุเป้าหมายได้                                                                                                                                                                                                                   |
 | D-FR-8  | ทุก query ในตาราง "Query ที่ต้องใช้ index" ต้องได้ index ที่ไม่ใช่ `_all_docs` เมื่อตรวจด้วย `_explain`                                                                                                                                                                                                                             |
-| D-FR-9  | ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `frontend/src/lib/features/volunteers/data/volunteer.repository.ts` (บรรทัด 53 บน develop) พร้อมคอมเมนต์หัวที่อธิบายชุดนั้น (บรรทัด 33–52) ใน PR เดียวกับที่ประกาศชุดใหม่ใน `shelter-access-design.ts` หลัง merge ต้องมี `VOLUNTEER_MANGO_INDEXES` ที่เดียว index ชุดเก่าไม่เคย deploy จึงไม่ต้องลบอะไรใน DB (D-FR-6 ไม่เกี่ยว) ตัวที่ไม่ย้ายมาชุดใหม่ดูตาราง "index ชุดเก่าใน `volunteer.repository.ts`" |
+| D-FR-9  | ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `frontend/src/lib/features/volunteers/data/volunteer.repository.ts` พร้อมคอมเมนต์หัวที่อธิบายชุดนั้น ใน PR เดียวกับที่ประกาศชุดใหม่ใน `shelter-access-design.ts` หลัง merge ต้องมี `VOLUNTEER_MANGO_INDEXES` ที่เดียว index ชุดเก่าไม่เคย deploy จึงไม่ต้องลบอะไรใน DB (D-FR-6 ไม่เกี่ยว) ตัวที่ไม่ย้ายมาชุดใหม่ดูตาราง "index ชุดเก่าใน `volunteer.repository.ts`" |
 
 ### เหตุผลที่เลือกแนวทางนี้
 
@@ -731,7 +730,7 @@ query ที่กรองสถานะอย่างเดียว (ปิ
   1. รัน `redeploy-access.ts --write --confirm` ให้ index ขึ้นครบ **ก่อน** deploy โค้ดของ #1605/#1534 ถ้าโค้ดขึ้นก่อน หน้าจิตอาสาจะอ่านทั้ง DB จนกว่า index จะมี
   2. รันที่ central ก่อน edge (แบบ CR-229): edge ได้ ddoc ของ index ผ่าน replication และไม่มี warm-up query แรกบน edge จะรอ CouchDB สร้าง index
 - ศูนย์ที่มีอยู่: `POST /_index` ซ้ำได้ ถ้ามีแล้วตอบ `exists`
-- Dev: index ชุดเดิมที่สร้างมือบน CouchDB ของ dev (ddoc เป็น hash และมี `volunteer-assignment-type-job` / `volunteer-application-type-job` ที่ซ้ำกัน) ต้องลบแล้วรัน `redeploy-access.ts` ใหม่ เพื่อไม่ให้ index ซ้ำกัน (D-FR-6 ไม่นับ index ที่สร้างมือชุดนี้) ทำแล้วบน CouchDB ในเครื่องของผู้ทำ (9 DB) ยังไม่ได้ทำบน dev ที่ใช้ร่วมกัน
+- Dev: index ชุดเดิมที่สร้างมือบน CouchDB ของ dev (ddoc เป็น hash และมี `volunteer-assignment-type-job` / `volunteer-application-type-job` ที่ซ้ำกัน) ต้องลบแล้วรัน `redeploy-access.ts` ใหม่ เพื่อไม่ให้ index ซ้ำกัน (D-FR-6 ไม่นับ index ที่สร้างมือชุดนี้)
 - Rollback: `DELETE /{db}/_index/_design/{ddoc}/json/{name}` โดย `{ddoc}` = `{name}` ตาม D-FR-7 ถ้าลบ index โค้ดยังทำงานได้ แต่อ่านทั้ง DB เหมือนก่อน CR นี้
 
 ## ส่วน E — แท็บรายชื่อและการอนุมัติอาสา (#1635): แบ่งหน้าแท็บ "รายชื่อและการอนุมัติ" จาก CouchDB ด้วย view
@@ -825,8 +824,6 @@ view อ่าน catalog ทักษะไม่ได้ จึงต้อ�
 - **ทักษะรอตรวจ:** ตอนนี้หน้าเทียบ `skills` กับ catalog ณ ตอนเปิดหน้า หลังเปลี่ยนใช้ entry `pending` บนเอกสาร (E-FR-2a–2d ทำให้ตรงกันในกรณีปกติ) ป้าย "รอตรวจใบรับรองทักษะ" บนการ์ดยังเทียบ catalog เหมือนเดิม
 - **ค้นหา:** ทำใน DB ด้วย `$regex` ที่ escape แล้ว ผลเหมือนเดิมสำหรับชื่อ ชื่อเล่น อาชีพ รหัส V-xxx และเบอร์โทร
 
->
-
 ### นอก CR นี้
 
 หน้ามอบหมายงาน หน้าบัญชีอาสา หน้าเช็คอินหน้างาน และ Audit Trail ในแท็บตารางกะ (#1635 ข้อ 3–4) ยังโหลดโปรไฟล์ทั้งศูนย์ จะเสนอแยกหลัง CR นี้ใช้งานได้ หน้าเหล่านี้ใช้ view และวิธีค้นหาใน CR นี้ซ้ำได้
@@ -839,7 +836,7 @@ view อ่าน catalog ทักษะไม่ได้ จึงต้อ�
 - pytest: E-FR-2e ลบเฉพาะ entry `pending` ของทักษะที่เลิกควบคุม, `verified`/`rejected` คงเดิม, มี audit ต่อเอกสาร, รันซ้ำไม่เปลี่ยนอะไร, ทำงานบน `_changes` feed เดิม (ไม่มี task/feed ใหม่ใน `main.py`)
 - unit: escape ข้อความค้นหา (อักขระพิเศษ regex ทุกตัว, ยาวเกิน 100, V-xxx มี/ไม่มีขีด, เบอร์มีขีด)
 - e2e: เปิดแท็บรายชื่อในศูนย์ที่มีอาสามากกว่า 10 คน response ไม่มีโปรไฟล์ของคนนอกหน้าที่แสดง (E-SEC-1) ตัวเลขบนแท็บ ชิป และลำดับเท่ากับก่อนเปลี่ยน
-- deploy view แล้ว `tent_view.version = 10` บนทุกศูนย์
+- deploy view แล้ว `tent_view.version` = เลข manifest ใหม่ตาม G-FR-1 บนทุกศูนย์
 
 ### Impact
 
@@ -855,12 +852,6 @@ view อ่าน catalog ทักษะไม่ได้ จึงต้อ�
 
 ## Decision log
 
-- 2026-12-12 — แก้ตาม review #1676: ตัดข้อความที่ยังอ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว (v10/v11) ในส่วน A, B, C, E ให้ตรงกับ G-FR-1 · A-FR-10 เปลี่ยนตัวเลือกเป็น (ก) ใช้ค้นชื่อของ E-FR-9 (ข) ไม่รองรับค้นชื่อจิตอาสา (ยังรอตัดสิน) · ส่วน D เพิ่ม D-FR-9 ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `volunteer.repository.ts` พร้อมตาราง index เก่าที่ไม่เอา · ส่วน D ระบุว่าโค้ด #1605 ยังอยู่ใน PR #1520 ที่ยังไม่ merge
-- 2026-12-09 — รวมร่าง #1643 (ส่วน D) และ #1651 (ส่วน E) เข้า CR นี้ตามที่ผู้ใช้สั่ง ("รวมทั้ง 3 ตัวเลย") · ID ของส่วน D/E ใส่ prefix `D-` / `E-` · ข้อตัดสินเดิมของสองร่างยกมาไว้ใน log ด้านล่างครบ
-- 2026-12-09 — รวมร่าง 3 ฉบับ (#1666, #1667, #1668) เป็น CR เดียวตามที่ผู้ใช้สั่ง ("เรื่องเดียวกันแต่คนละหน้าให้รวม CR เดียว") · ID ของ requirement ใส่ prefix ตามส่วน (A-, B-, C-) และส่วนร่วม (G-)
-- [A] 2026-12-09 — proposed (#1549) หลังวัดขนาดข้อมูลใน comment ของ issue · รอ @Jackyzaz ตัดสิน NEEDS DECISION 3 ข้อ (A-FR-10 ค้นชื่อจิตอาสา, A-FR-18 ตัวเลข "คน", ขอบเขตการ์ดแจกบนหน้าเดียวกัน)
-- [B] 2026-12-09 — proposed (#1550, sub-issue ของ #1502); ผลวัดเปลี่ยนขอบเขตจากแบ่งหน้ารายการเป็นอ่าน `distribution_log` ตาม `item_id`; เลือก view `_sum` แทน Mango index เพราะแท็บต้องการยอดรวมและผู้รับ distinct ต่อสินค้า และไม่ส่ง id ผู้รับที่ย้ายออกกลับมา; นับผู้พักพิงด้วย view `occupancy` ที่มีอยู่; รอ @Jackyzaz approve
-- [C] 2026-12-09 — proposed (#1545); ผลวัดในคอมเมนต์ issue: ต้องย้ายไป DB · เลือก index `(type, occurred_at, _id)` ตัวเดียว ตัวกรองอื่นอยู่ใน selector · reduce view เฉพาะการ์ด/ยอดรวม · สรุปซื้อเองใช้ประวัติรายสินค้าแทน `_sum` · track เป็น draft CR ใน PR เอกสารแยก ให้ @Jackyzaz approve
 - [D] 2026-11-24 — proposed (จากงานแบ่งหน้าแท็บผู้สมัครและตารางกะจาก DB, #1534)
 - [D] 2026-11-27 — แก้ตาม review: warm-up เป็นงานใหม่, เพิ่ม Acceptance, `affects` ครบ, ทำเครื่องหมายประเด็นที่รอเจ้าของตัดสิน
 - [D] 2026-11-29 — เคาะ (kong): ผู้ approve = kong; ศูนย์ใหม่ไม่ warm-up (D-FR-4a); ระบุ `ddoc` ทุก index (D-FR-7); selector/sort ให้ผู้ทำตัดสินใจใน PR โค้ด
@@ -870,5 +861,12 @@ view อ่าน catalog ทักษะไม่ได้ จึงต้อ�
 - [D] 2026-11-30 — ตัด `volunteer-application-type-job-status` `(type, job_id, status)` เหลือ 5 index: แท็บผู้สมัครเปลี่ยนไปกรองและแบ่งหน้าจากข้อมูลย่อของงาน (`{type, job_id}` → `volunteer-type-job`) ไม่มี query ใดกรอง `job_id` + `status` แล้ว (D-FR-8) และลบ `pageForJob` ที่ไม่มีผู้เรียก ถ้าต้องกลับไปแบ่งหน้าใน DB ให้เพิ่มคืนผ่าน CR
 - [D] 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
 - [E] 2026-12-05 — proposed (#1635); ผู้ใช้เลือก: ใช้ view แทนการเก็บ flag บนเอกสาร, ยึดความปลอดภัยข้อมูลเป็นหลัก, track เป็น draft CR ใน PR เอกสารแยก ให้ @fishcanwalk approve · ตอนร่างพบว่า walk-in/แก้ทักษะไม่สร้าง entry `pending` จึงเพิ่ม E-FR-2a–2e
-- [E] 2026-12-11 — ตอบคำถาม review #1676 (@fishcanwalk): ทำไม A/C ห้าม `skip` แต่ E-FR-6 ใช้ได้ · เพิ่มเหตุผลใน "เหตุผลที่เลือกแนวทางนี้" ของส่วน E และระบุ "ไม่ `include_docs`" ใน E-FR-6 ข้อกำหนดอื่นไม่เปลี่ยน
 - [E] 2026-12-07 — ผู้ใช้ตัดสิน NEEDS DECISION 2 ข้อ: (1) E-FR-2d ให้หน้าเว็บเติม entry `pending` ทันทีหลังบันทึก catalog (ไม่ต้องรอรันสคริปต์) (2) E-FR-2e ให้ worker ลบ entry `pending` ของทักษะที่เลิกควบคุม โดยต้องอยู่ใน worker ตัวเดิมตัวเดียว ไม่เพิ่ม process/container เพื่อไม่ให้กิน RAM ตอน deploy · เพิ่ม E-FR-2d1–2d3, E-FR-2e1–2e2 ให้ทำเป็นชุดละ 50 เอกสาร
+- [A] 2026-12-09 — proposed (#1549) หลังวัดขนาดข้อมูลใน comment ของ issue · รอ @Jackyzaz ตัดสิน NEEDS DECISION 3 ข้อ (A-FR-10 ค้นชื่อจิตอาสา, A-FR-18 ตัวเลข "คน", ขอบเขตการ์ดแจกบนหน้าเดียวกัน)
+- [B] 2026-12-09 — proposed (#1550, sub-issue ของ #1502); ผลวัดเปลี่ยนขอบเขตจากแบ่งหน้ารายการเป็นอ่าน `distribution_log` ตาม `item_id`; เลือก view `_sum` แทน Mango index เพราะแท็บต้องการยอดรวมและผู้รับ distinct ต่อสินค้า และไม่ส่ง id ผู้รับที่ย้ายออกกลับมา; นับผู้พักพิงด้วย view `occupancy` ที่มีอยู่; รอ @Jackyzaz approve
+- [C] 2026-12-09 — proposed (#1545); ผลวัดในคอมเมนต์ issue: ต้องย้ายไป DB · เลือก index `(type, occurred_at, _id)` ตัวเดียว ตัวกรองอื่นอยู่ใน selector · reduce view เฉพาะการ์ด/ยอดรวม · สรุปซื้อเองใช้ประวัติรายสินค้าแทน `_sum` · track เป็น draft CR ใน PR เอกสารแยก ให้ @Jackyzaz approve
+- 2026-12-09 — รวมร่าง #1643 (ส่วน D) และ #1651 (ส่วน E) เข้า CR นี้ตามที่ผู้ใช้สั่ง ("รวมทั้ง 3 ตัวเลย") · ID ของส่วน D/E ใส่ prefix `D-` / `E-` · ข้อตัดสินเดิมของสองร่างยกมาไว้ใน log ด้านล่างครบ
+- 2026-12-09 — รวมร่าง 3 ฉบับ (#1666, #1667, #1668) เป็น CR เดียวตามที่ผู้ใช้สั่ง ("เรื่องเดียวกันแต่คนละหน้าให้รวม CR เดียว") · ID ของ requirement ใส่ prefix ตามส่วน (A-, B-, C-) และส่วนร่วม (G-)
+- [E] 2026-12-11 — ตอบคำถาม review #1676 (@fishcanwalk): ทำไม A/C ห้าม `skip` แต่ E-FR-6 ใช้ได้ · เพิ่มเหตุผลใน "เหตุผลที่เลือกแนวทางนี้" ของส่วน E และระบุ "ไม่ `include_docs`" ใน E-FR-6 ข้อกำหนดอื่นไม่เปลี่ยน
+- 2026-12-12 — แก้ตาม review #1676: ตัดข้อความที่ยังอ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว (v10/v11) ในส่วน A, B, C, E ให้ตรงกับ G-FR-1 · A-FR-10 เปลี่ยนตัวเลือกเป็น (ก) ใช้ค้นชื่อของ E-FR-9 (ข) ไม่รองรับค้นชื่อจิตอาสา (ยังรอตัดสิน) · ส่วน D เพิ่ม D-FR-9 ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `volunteer.repository.ts` พร้อมตาราง index เก่าที่ไม่เอา · ส่วน D ระบุว่าโค้ด #1605 ยังอยู่ใน PR #1520 ที่ยังไม่ merge
+- 2026-12-16 — แก้ตามรีวิวตัวเอง: Acceptance ส่วน E ไม่ระบุเลข manifest ตายตัว · "manifest +1" ในส่วน B, C อ้าง G-FR-1 · D-FR-9 ตัดเลขบรรทัดออก ใช้ชื่อ constant · ตัดประโยคความคืบหน้าส่วนตัวใน Migration ส่วน D · เรียง Decision log ตามวันที่ · ลบบรรทัดว่างและ `>` ที่ค้าง · G-FR-1 (bump ครั้งเดียวกับการแยก PR ต่อ issue) และการแก้ `schema.md` ก่อน approve ยังรอตัดสิน
