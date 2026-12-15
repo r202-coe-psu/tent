@@ -8858,7 +8858,8 @@ describe('updated_by must be the writer (CR-260 FR-C10)', () => {
 	});
 });
 
-// CR-274 FR-16 (D-2a, D-2b): central-warehouse receipts are SA / SM / warehouse_staff only.
+// CR-274 FR-16 (D-2a, D-2b): central-warehouse receipts are SA / SM / warehouse_staff / donation_staff
+// only (donation_staff added by decision sync 2026-12-15) — never supply_coordinator.
 describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-6b)', () => {
 	const DONATION_STAFF: UserCtx = { name: 'don', roles: ['shelter:SH001', 'SH001:donation_staff'] };
 	const SUPPLY: UserCtx = { name: 'sc', roles: ['shelter:SH001', 'SH001:supply_coordinator'] };
@@ -8875,10 +8876,7 @@ describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-
 		ledger({ ref_id: 'donation:m6-REQ-1', created_by: 'x', ...over });
 	const deleted = (doc: Doc): Doc => ({ _id: doc._id, _rev: '2-b', _deleted: true });
 
-	describe.each([
-		['donation_staff', DONATION_STAFF],
-		['supply_coordinator', SUPPLY]
-	])('%s writing CouchDB directly', (_label, user) => {
+	describe.each([['supply_coordinator', SUPPLY]])('%s writing CouchDB directly', (_label, user) => {
 		it('cannot update an m6 donation', () => {
 			expectForbidden(
 				() => compile()(m6Rev({ status: 'received' }), m6Rev(), user),
@@ -8923,6 +8921,7 @@ describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-
 	describe.each([
 		['warehouse_staff', WS],
 		['shelter_manager', SM],
+		['donation_staff', DONATION_STAFF],
 		['system_admin', ADMIN]
 	])('%s', (_label, user) => {
 		it('updates an m6 donation and writes its stock_ledger row', () => {
@@ -8940,8 +8939,11 @@ describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-
 		});
 	});
 
-	it('warehouse_staff of another shelter cannot update one', () => {
-		const other: UserCtx = { name: 'ws2', roles: ['shelter:SH002', 'SH002:warehouse_staff'] };
+	it.each([
+		['warehouse_staff', 'SH002:warehouse_staff'],
+		['donation_staff', 'SH002:donation_staff']
+	])('%s of another shelter cannot update one', (_label, role) => {
+		const other: UserCtx = { name: 'x2', roles: ['shelter:SH002', role] };
 		expectForbidden(() => compile()(m6Rev({ status: 'received' }), m6Rev(), other), /m6/);
 	});
 

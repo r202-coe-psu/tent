@@ -746,9 +746,9 @@ describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
 		},
 		docs: Object.fromEntries(all.map((d) => [d._id, d]))
 	});
-	const expected = (channel: 'm6' | 'other') =>
+	const expected = (channel: 'm6' | 'all') =>
 		all
-			.filter((d) => (channel === 'm6') === (d.channel === 'm6'))
+			.filter((d) => channel === 'all' || d.channel === 'm6')
 			.sort((a, b) => String(b.received_at).localeCompare(String(a.received_at)))
 			.map((d) => d._id);
 
@@ -759,12 +759,15 @@ describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
 	});
 	afterEach(() => info.mockRestore());
 
-	it('name: pages over the other channels only, full pages, no row repeated or skipped', async () => {
+	// Decision sync 2026-12-15: the default ("บริจาค") search covers every channel, M6 included.
+	it('name: the default search pages over every channel, no row repeated or skipped', async () => {
 		mockCouch(fake());
 		const first = await (await search({ by: 'name', q: NAME })).json();
 		expect(first.donations).toHaveLength(20);
-		expect(first.has_more).toBe(false);
-		expect(ids(first)).toEqual(expected('other'));
+		expect(first.has_more).toBe(true);
+		const second = await (await search({ by: 'name', q: NAME, cursor: first.cursor })).json();
+		expect(second.has_more).toBe(false);
+		expect([...ids(first), ...ids(second)]).toEqual(expected('all'));
 	});
 
 	it('name: channel=m6 returns the m6 rows only, with a cursor that carries on exactly', async () => {
@@ -818,27 +821,30 @@ describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
 		});
 		await search({ by: 'phone', q: '0812345678' });
 		await search({ by: 'phone', q: '0812345678', channel: 'm6' });
-		expect(bodies[0].selector).toMatchObject({ $not: { channel: 'm6' } });
+		expect(bodies[0].selector).not.toHaveProperty('$not');
+		expect(bodies[0].selector).not.toHaveProperty('channel');
 		expect(bodies[1].selector).toMatchObject({ channel: 'm6' });
 	});
 
-	it('booking_ref: an m6 hit is left out of the default search', async () => {
+	it('booking_ref: an m6 hit is found by the default search and by channel=m6', async () => {
 		const m6 = donation(1, { channel: 'm6' });
 		mockCouch({ find: () => ({ data: { docs: [m6] } }) });
-		expect(ids(await (await search({ by: 'booking_ref', q: 'DN-000001' })).json())).toEqual([]);
+		expect(ids(await (await search({ by: 'booking_ref', q: 'DN-000001' })).json())).toEqual([
+			m6._id
+		]);
 		expect(
 			ids(await (await search({ by: 'booking_ref', q: 'DN-000001', channel: 'm6' })).json())
 		).toEqual([m6._id]);
 	});
 
-	it('channel=m6 is a 403 for donation_staff, and nothing is read', async () => {
-		asCaller(['shelter:SH001', 'SH001:donation_staff'], 'SH001');
+	it('channel=m6 is a 403 for supply_coordinator, and nothing is read', async () => {
+		asCaller(['shelter:SH001', 'SH001:supply_coordinator'], 'SH001');
 		mockCouch(fake());
 		expect((await search({ by: 'name', q: NAME, channel: 'm6' })).status).toBe(403);
 		expect(calls('/_view/')).toHaveLength(0);
 	});
 
-	it('lot: m6 and other-channel donations sharing a lot are split by channel', async () => {
+	it('lot: the default search keeps every donation of the lot, channel=m6 the m6 ones', async () => {
 		const LOT = 'L-261029-001';
 		const walkIn = donation(1, { channel: 'walk_in' });
 		const legacy = donation(2);
@@ -856,10 +862,9 @@ describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
 			}),
 			docs: { [walkIn._id]: walkIn, [legacy._id]: legacy, [m6._id]: m6 }
 		});
-		expect(ids(await (await search({ by: 'lot', q: LOT })).json()).sort()).toEqual([
-			walkIn._id,
-			legacy._id
-		]);
+		expect(ids(await (await search({ by: 'lot', q: LOT })).json()).sort()).toEqual(
+			[walkIn._id, legacy._id, m6._id].sort()
+		);
 		expect(ids(await (await search({ by: 'lot', q: LOT, channel: 'm6' })).json())).toEqual([
 			m6._id
 		]);

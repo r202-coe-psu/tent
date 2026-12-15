@@ -216,12 +216,13 @@ export async function resolveReceivedShelter(
 }
 
 /**
- * Who handles a central-warehouse (`channel: m6`) donation in `shelterCode` (CR-274 FR-16, D-2a):
- * SA, SM and `warehouse_staff` — the audience of the M6 page. Not `donation_staff`, and not
- * `supply_coordinator` (exact `warehouse_staff` capability, M6 D2).
+ * Who handles a central-warehouse (`channel: m6`) donation in `shelterCode` (CR-274 FR-16): SA, SM,
+ * `warehouse_staff` — the audience of the M6 page — and `donation_staff`, who receives it on the
+ * "บริจาค" page (decision sync 2026-12-15, widens D-2a). Not `supply_coordinator` (exact
+ * `warehouse_staff` capability, M6 D2).
  */
 export function canHandleM6In(roles: readonly string[], shelterCode: string): boolean {
-	return canAccessCentralWarehouse(roles, shelterCode);
+	return canAccessCentralWarehouse(roles, shelterCode) || isDonationStaff(roles, shelterCode);
 }
 
 /**
@@ -236,7 +237,8 @@ export function isInCallerScope(caller: Caller, donation: PublicDonationDoc): bo
 	return canDonateIn(caller.roles, donation.shelter_code);
 }
 
-const M6_FORBIDDEN = 'ใบรับของจากคลังกลาง เฉพาะผู้จัดการศูนย์และเจ้าหน้าที่คลังเท่านั้น';
+const M6_FORBIDDEN =
+	'ใบรับของจากคลังกลาง เฉพาะผู้จัดการศูนย์ เจ้าหน้าที่คลัง และเจ้าหน้าที่รับบริจาคเท่านั้น';
 
 /**
  * The `channel` of a list / search request (CR-274 FR-8): 400 off the allowlist; for `m6`, 403

@@ -23,9 +23,10 @@ export function isAllowedDonationStatus(value: string): boolean {
 }
 
 /**
- * Which channel a back-office list or search covers (CR-274 FR-8). `default` = every donation
- * except the central-warehouse ones (the "บริจาค" page); `m6` = central-warehouse ones only (the
- * "สิ่งของจากคลังกลาง" page). The query value `channel` accepts `m6` only; omitted = `default`.
+ * Which channel a back-office list or search covers (CR-274 FR-8). `default` = every donation,
+ * central-warehouse ones included (the "บริจาค" page — decision sync 2026-12-15: M6 receipts show
+ * on both pages); `m6` = central-warehouse ones only (the "สิ่งของจากคลังกลาง" page). The query
+ * value `channel` accepts `m6` only; omitted = `default`.
  */
 export type DonationChannelFilter = 'default' | 'm6';
 
@@ -37,12 +38,9 @@ export function parseDonationChannel(
 	return value === 'm6' ? 'm6' : null;
 }
 
-/**
- * Mango clause for the channel filter. `default` uses `$not` so a legacy doc with no `channel`
- * field still matches — `{ channel: { $ne: 'm6' } }` alone would drop it.
- */
+/** Mango clause for the channel filter: none for `default` (every channel, legacy docs too). */
 export function donationChannelSelector(filter: DonationChannelFilter): Record<string, unknown> {
-	return filter === 'm6' ? { channel: 'm6' } : { $not: { channel: 'm6' } };
+	return filter === 'm6' ? { channel: 'm6' } : {};
 }
 
 /** The same filter in memory (unpaged reads: the open queue, a booking-ref hit, a lot). */
@@ -50,7 +48,7 @@ export function matchesDonationChannel(
 	doc: { channel?: string | null },
 	filter: DonationChannelFilter
 ): boolean {
-	return filter === 'm6' ? doc.channel === 'm6' : doc.channel !== 'm6';
+	return filter === 'm6' ? doc.channel === 'm6' : true;
 }
 
 /** Rows per "รับแล้ว" page. Fixed server-side — a client-sent limit is ignored. */

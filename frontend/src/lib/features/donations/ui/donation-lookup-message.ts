@@ -12,8 +12,9 @@ export function donationLookupFailedMessage(status: number, query: string): stri
 }
 
 /**
- * A booking scanned on the wrong page (CR-274 FR-8, D-2): central-warehouse receipts are received
- * on "สิ่งของจากคลังกลาง", every other donation on "บริจาค".
+ * A booking scanned on the wrong page (CR-274 FR-8, D-2): "สิ่งของจากคลังกลาง" takes
+ * central-warehouse receipts only. "บริจาค" takes every booking, M6 included (decision sync
+ * 2026-12-15), so only the `isM6 === false` message is shown today.
  */
 export function donationChannelMismatchMessage(query: string, isM6: boolean): string {
 	return isM6

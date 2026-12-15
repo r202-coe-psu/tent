@@ -48,8 +48,9 @@
 	 * with a status filter, the scanner and walk-in at its top right. The old `?tab=scan`
 	 * and `?tab=pending` links still land here, on the matching filter.
 	 *
-	 * Central-warehouse (M6) receipts are not on this page: the BFF leaves `channel: m6` out of
-	 * every list here, and they are received on "สิ่งของจากคลังกลาง" (CR-274 FR-8, D-2).
+	 * Central-warehouse (M6) receipts show here too, alongside the "รับของ" tab of
+	 * "สิ่งของจากคลังกลาง" (decision sync 2026-12-15, amends CR-274 D-2); `donation_staff` may
+	 * receive them here (amends D-2a).
 	 *
 	 * Two older tabs were taken off on 2026-09-01 (D-11 / D-9) — **กำลังตรวจรับ** (the
 	 * drop-off queue, now part of this list) and **ส่งต่อเข้ามา** (read-only, with no

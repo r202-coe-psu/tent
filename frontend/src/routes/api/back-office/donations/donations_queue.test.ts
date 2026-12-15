@@ -442,7 +442,7 @@ describe('GET /api/back-office/donations?status=received (#821)', () => {
 		expect(path).toBe('/shelter_sh001/_find');
 		expect(method).toBe('POST');
 		expect(body).toEqual({
-			selector: { type: 'donation', status: 'received', $not: { channel: 'm6' } },
+			selector: { type: 'donation', status: 'received' },
 			sort: [{ type: 'desc' }, { status: 'desc' }, { received_at: 'desc' }, { _id: 'desc' }],
 			use_index: ['_design/donation-received-list', 'donation-received-by-received-at'],
 			allow_fallback: false,
@@ -835,18 +835,20 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 		);
 	});
 
-	it('leaves m6 out of the donation page by default, legacy docs without a channel included', async () => {
+	// Decision sync 2026-12-15: the "บริจาค" page lists every channel, M6 included.
+	it('lists every channel on the donation page by default, m6 and legacy docs included', async () => {
 		as(['shelter:SH001', 'SH001:donation_staff']);
 		const { status, body } = await refs('');
 		expect(status).toBe(200);
 		expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref).sort()).toEqual([
 			'DN-legacy',
+			'DN-m6',
 			'DN-walkin'
 		]);
 	});
 
-	it('channel=m6 returns only m6 donations to warehouse_staff and SM', async () => {
-		for (const cap of ['warehouse_staff', 'shelter_manager']) {
+	it('channel=m6 returns only m6 donations to warehouse_staff, SM and donation_staff', async () => {
+		for (const cap of ['warehouse_staff', 'shelter_manager', 'donation_staff']) {
 			as(['shelter:SH001', `SH001:${cap}`]);
 			const { status, body } = await refs('?channel=m6');
 			expect(status).toBe(200);
@@ -854,8 +856,8 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 		}
 	});
 
-	it.each(['donation_staff', 'supply_coordinator'])('channel=m6 is a 403 for %s', async (cap) => {
-		as(['shelter:SH001', `SH001:${cap}`, 'SH001:donation_staff']);
+	it('channel=m6 is a 403 for supply_coordinator', async () => {
+		as(['shelter:SH001', 'SH001:supply_coordinator']);
 		expect((await refs('?channel=m6')).status).toBe(403);
 		expect((await refs('?channel=m6&status=received')).status).toBe(403);
 	});
@@ -866,7 +868,7 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 		expect((await refs('?channel=bogus&status=received')).status).toBe(400);
 	});
 
-	it('received: filters the channel inside the Mango selector, keeping docs with no channel', async () => {
+	it('received: the default selector keeps every channel, m6 narrows inside the selector', async () => {
 		as(['shelter:SH001', 'SH001:warehouse_staff']);
 		const docs = [
 			{ type: 'donation', status: 'received' },
@@ -878,7 +880,8 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 		const byDefault = findBody().selector;
 		expect(docs.filter((d) => matches(d, byDefault)).map((d) => d.channel ?? 'none')).toEqual([
 			'none',
-			'walk_in'
+			'walk_in',
+			'm6'
 		]);
 
 		vi.mocked(adminRaw).mockClear();
@@ -912,7 +915,7 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 	});
 
 	it('channel=m6 with no named shelter reads only the shelters the caller handles M6 in', async () => {
-		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:donation_staff']);
+		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:supply_coordinator']);
 		const { status, body } = await refs('?channel=m6');
 		expect(status).toBe(200);
 		expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref)).toEqual(['DN-m6']);
@@ -921,10 +924,8 @@ describe('GET /api/back-office/donations — channel filter and M6 access (CR-27
 	});
 
 	it('channel=m6 naming a shelter the caller cannot handle M6 in is a 403, nothing read', async () => {
-		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:donation_staff']);
+		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:supply_coordinator']);
 		expect((await refs('?channel=m6&shelter_code=SH002')).status).toBe(403);
 		expect(vi.mocked(adminRaw)).not.toHaveBeenCalled();
-		// The default list of that shelter is still donation_staff's.
-		expect((await refs('?shelter_code=SH002')).status).toBe(200);
 	});
 });

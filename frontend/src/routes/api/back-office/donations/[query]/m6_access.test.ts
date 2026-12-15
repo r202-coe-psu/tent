@@ -75,12 +75,20 @@ const writes = () =>
 		.mocked(adminRaw)
 		.mock.calls.filter(([path, method]) => method === 'PUT' || String(path).includes('_bulk_docs'));
 
+// donation_staff handles m6 donations on the "บริจาค" page (decision sync 2026-12-15, widens D-2a).
 describe('m6 donations under [query]/** (CR-274 FR-16, AC-6b)', () => {
 	beforeEach(() => vi.resetAllMocks());
 
 	for (const [name, handler] of Object.entries(handlers)) {
-		it(`${name}: 403 and nothing written for donation_staff on an m6 donation`, async () => {
+		it(`${name}: donation_staff of the shelter is not refused an m6 donation`, async () => {
 			as('donation_staff');
+			mockCouch(donation('m6'));
+			const res = await call(handler, 'donation:m6-1');
+			expect(res.status).not.toBe(403);
+		});
+
+		it(`${name}: 403 and nothing written for supply_coordinator on an m6 donation`, async () => {
+			as('supply_coordinator');
 			mockCouch(donation('m6'));
 			const res = await call(handler, 'donation:m6-1');
 			expect(res.status).toBe(403);
@@ -88,23 +96,15 @@ describe('m6 donations under [query]/** (CR-274 FR-16, AC-6b)', () => {
 		});
 	}
 
-	it('supply_coordinator is refused an m6 donation too (exact warehouse_staff, M6 D2)', async () => {
-		vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
-			name: 'u',
-			roles: ['shelter:SH001', 'SH001:supply_coordinator', 'SH001:donation_staff'],
-			isSA: false,
-			shelterCode: 'SH001'
-		});
-		mockCouch(donation('m6'));
-		expect((await call(getOne, 'donation:m6-1')).status).toBe(403);
-	});
-
-	it.each(['warehouse_staff', 'shelter_manager'])('%s opens an m6 donation', async (cap) => {
-		as(cap);
-		mockCouch(donation('m6'));
-		expect((await call(getOne, 'donation:m6-1')).status).toBe(200);
-		expect((await call(audit, 'donation:m6-1')).status).toBe(200);
-	});
+	it.each(['warehouse_staff', 'shelter_manager', 'donation_staff'])(
+		'%s opens an m6 donation',
+		async (cap) => {
+			as(cap);
+			mockCouch(donation('m6'));
+			expect((await call(getOne, 'donation:m6-1')).status).toBe(200);
+			expect((await call(audit, 'donation:m6-1')).status).toBe(200);
+		}
+	);
 
 	it('donation_staff still opens a donation of another channel', async () => {
 		as('donation_staff');

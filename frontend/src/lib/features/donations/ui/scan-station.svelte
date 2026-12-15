@@ -123,9 +123,9 @@
 		/** Open straight on the walk-in form (the list's "รับบริจาคหน้าเคาน์เตอร์" button). */
 		initialView?: 'scan' | 'walkin';
 		/**
-		 * Which page this station serves (CR-274 FR-8, D-2): omitted = "บริจาค" (every channel but
-		 * m6, walk-in included); `m6` = "สิ่งของจากคลังกลาง" (central-warehouse receipts only, no
-		 * walk-in). A booking of the other kind is turned away with a pointer to its page.
+		 * Which page this station serves (CR-274 FR-8, D-2): omitted = "บริจาค" (every channel, M6
+		 * and walk-in included — decision sync 2026-12-15); `m6` = "สิ่งของจากคลังกลาง"
+		 * (central-warehouse receipts only, no walk-in; any other booking is turned away).
 		 */
 		channel?: BackOfficeDonationChannel;
 		onSaved?: () => void;
@@ -813,7 +813,9 @@
 			const data = await res.json();
 			if (data.success && data.donation) {
 				const found = data.donation as ScanDonationView;
-				if (isM6Donation(found) !== (channel === 'm6')) {
+				// The M6 page takes central-warehouse receipts only; the "บริจาค" page takes every
+				// booking, M6 ones included (decision sync 2026-12-15).
+				if (channel === 'm6' && !isM6Donation(found)) {
 					toast.error(
 						donationChannelMismatchMessage(found.booking_ref || query.trim(), isM6Donation(found))
 					);

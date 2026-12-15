@@ -213,8 +213,7 @@ describe('query builders (AC-6)', () => {
 			selector: {
 				type: 'donation',
 				status: 'received',
-				'donor.phone_hash': 'hash-1',
-				$not: { channel: 'm6' }
+				'donor.phone_hash': 'hash-1'
 			},
 			sort: [
 				{ type: 'desc' },

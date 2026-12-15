@@ -615,11 +615,12 @@ describe('scan-station point by point (CR-206)', () => {
 	});
 
 	describe('the page a booking belongs to (CR-274 FR-8, D-2)', () => {
-		it('turns an m6 booking away on the donation page, pointing to the central warehouse page', async () => {
+		// Decision sync 2026-12-15: the "บริจาค" page receives M6 deliveries too.
+		it('opens an m6 booking on the donation page as well', async () => {
 			stubApi({ booking_ref: 'DN-206', status: 'verifying', channel: 'm6', items: [] });
 			await openBooking();
-			expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining('สิ่งของจากคลังกลาง'));
-			expect(document.querySelector('[data-testid="close-m6-empty-button"]')).toBeNull();
+			expect(toastMock.error).not.toHaveBeenCalled();
+			expect(document.querySelector('[data-testid="close-m6-empty-button"]')).not.toBeNull();
 		});
 
 		it('turns any other booking away on the central warehouse page', async () => {
