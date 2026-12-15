@@ -179,7 +179,7 @@ export async function registerHouseholdViaUi(
 		if (member.idCard) {
 			// The card type defaults to the Thai national ID.
 			if (member.idCard.type === 'passport') {
-				await card.getByRole('button', { name: 'เลขประจำตัวประชาชน' }).click();
+				await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
 				await page.getByRole('option', { name: 'หนังสือเดินทาง' }).click();
 			}
 			await card.getByRole('textbox', { name: 'เลขที่บัตรประจำตัว' }).fill(member.idCard.number);
