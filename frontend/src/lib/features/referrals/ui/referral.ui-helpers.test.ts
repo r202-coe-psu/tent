@@ -13,6 +13,7 @@ import {
 	buildReferralListHref,
 	referralCreatePath,
 	referralCreateOptionPath,
+	defaultReferralCreateOption,
 	referralListTypeOptions,
 	referralChannelFilterApplies,
 	resolveReferralCreateStep,
@@ -158,6 +159,28 @@ describe('list URL params', () => {
 	});
 });
 
+describe('defaultReferralCreateOption (CR-274 D-8)', () => {
+	const ALL = ['m5', 'tracking', 'transfer'] as const;
+	const gate = (state: string | undefined, failed = false) => ({ state, failed });
+
+	it('opens M5 while OneData is ready', () => {
+		expect(defaultReferralCreateOption(ALL, gate('ready'))).toBe('m5');
+	});
+
+	it('opens the tracking form when OneData is not ready or the check failed', () => {
+		expect(defaultReferralCreateOption(ALL, gate('m5_unavailable'))).toBe('tracking');
+		expect(defaultReferralCreateOption(ALL, gate(undefined, true))).toBe('tracking');
+	});
+
+	it('waits while the gate has not answered', () => {
+		expect(defaultReferralCreateOption(ALL, gate(undefined))).toBeNull();
+	});
+
+	it('gives a role without hospital cards its first card', () => {
+		expect(defaultReferralCreateOption(['transfer'], gate(undefined))).toBe('transfer');
+	});
+});
+
 describe('referralChannelFilterApplies (CR-274 FR-4a)', () => {
 	const sa = referralListTypeOptions(null);
 	it('applies only under the hospital type for SA / SM', () => {
@@ -208,11 +231,8 @@ describe('resolveReferralCreateStep (CR-274 §1, FR-1, FR-15, AC-2)', () => {
 		expect(picked('task=transfer')).toBe('transfer');
 	});
 
-	it('opens M5 when the hospital task has no channel', () => {
-		expect(step('task=hospital')).toEqual({
-			kind: 'redirect',
-			to: '/back-office/referrals/new?task=hospital&dispatch_mode=m5'
-		});
+	it('sends ?task=hospital alone to the bare page, which picks the default (D-8)', () => {
+		expect(step('task=hospital')).toEqual({ kind: 'redirect', to: '/back-office/referrals/new' });
 	});
 
 	it('sends unknown or mismatched values back to the bare page', () => {

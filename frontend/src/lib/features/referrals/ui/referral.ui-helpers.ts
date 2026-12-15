@@ -352,9 +352,24 @@ export function referralCreateOptionPath(option: ReferralCreateOption): string {
 }
 
 /**
+ * Card opened when the create page is entered with none picked (CR-274 D-8): M5 while OneData
+ * answers `ready`, otherwise the hospital tracking form; a role without hospital cards gets its
+ * first card. `null` while the gate has not answered yet — nothing is guessed.
+ */
+export function defaultReferralCreateOption(
+	options: readonly ReferralCreateOption[],
+	m5: { state: string | undefined; failed: boolean }
+): ReferralCreateOption | null {
+	if (options.includes('m5') && m5.state === 'ready') return 'm5';
+	if (m5.state === undefined && !m5.failed && options.includes('m5')) return null;
+	if (options.includes('tracking')) return 'tracking';
+	return options[0] ?? null;
+}
+
+/**
  * Which cards the role sees and which one the URL picks, given the role's referral types
- * (`null` = all). `?task=hospital` alone opens M5 (the default channel); an unknown value or a
- * card the role may not use (e.g. medical_staff + `transfer`) goes back to the bare page.
+ * (`null` = all). `?task=hospital` alone goes to the bare page, which opens the default card
+ * (D-8); an unknown value or a card the role may not use (e.g. medical_staff + `transfer`) goes back to the bare page.
  * The BFF still answers 403 on a type the role may not create — this only steers the page.
  */
 export function resolveReferralCreateStep(
@@ -369,9 +384,8 @@ export function resolveReferralCreateStep(
 	const home: ReferralCreateStep = { kind: 'redirect', to: referralCreatePath() };
 
 	if (task === null) return channel === null ? { kind: 'pick', options, selected: null } : home;
-	if (task === 'hospital' && channel === null && options.includes('m5')) {
-		return { kind: 'redirect', to: referralCreateOptionPath('m5') };
-	}
+	// `?task=hospital` alone (old channel-step link): the bare page picks the default (D-8).
+	if (task === 'hospital' && channel === null) return home;
 	const selected = options.find((o) => {
 		const step = CREATE_OPTION_STEP[o];
 		return step.task === task && (step.channel ?? null) === channel;

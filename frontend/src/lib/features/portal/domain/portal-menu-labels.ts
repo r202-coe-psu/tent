@@ -105,7 +105,7 @@ const itemsEn: Record<string, PortalText> = {
 	'back-office': { label: 'Back Office', desc: 'Shelter settings and reports' },
 	'daily-sop': { label: 'Daily Assessment', desc: 'Daily operations assessment of the shelter' },
 	'onedata-m6': {
-		label: 'Central Warehouse Requests',
+		label: 'Central Warehouse Supplies',
 		desc: 'Request and receive supplies from the central warehouse (OneData M6)'
 	},
 	'kiosk-banners': {

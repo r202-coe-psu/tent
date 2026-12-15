@@ -53,12 +53,9 @@ describe('/back-office/referrals/new load (CR-274 §1)', () => {
 		});
 	});
 
-	it('opens M5 for an old ?task=hospital link', async () => {
+	it('sends an old ?task=hospital link to the bare page, which picks the default (D-8)', async () => {
 		expect(await open('?task=hospital', SM)).toEqual({
-			redirect: {
-				status: 307,
-				location: '/back-office/referrals/new?task=hospital&dispatch_mode=m5'
-			}
+			redirect: { status: 307, location: '/back-office/referrals/new' }
 		});
 	});
 

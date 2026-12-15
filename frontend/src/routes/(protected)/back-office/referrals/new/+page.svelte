@@ -5,7 +5,10 @@
 		ReferralBatchCards,
 		ReferralCreateForm,
 		ReferralTypePicker,
+		defaultReferralCreateOption,
 		referralBatchPath,
+		referralCreateOptionPath,
+		useIntegrationStatus,
 		type Referral,
 		type ReferralBatchFailure,
 		REFERRALS_PATH
@@ -15,6 +18,23 @@
 
 	let { data }: PageProps = $props();
 	const step = $derived(data.step);
+
+	// D-8: with no card in the URL, open M5 when OneData is ready, else the tracking form.
+	// The pick goes into the URL (replaceState), so refresh and back keep it.
+	const statusQuery = useIntegrationStatus();
+	const defaultOption = $derived(
+		step.selected === null
+			? defaultReferralCreateOption(step.options, {
+					state: statusQuery.data?.m5.state,
+					failed: statusQuery.isError
+				})
+			: null
+	);
+	$effect(() => {
+		if (defaultOption) {
+			void goto(referralCreateOptionPath(defaultOption), { replaceState: true, noScroll: true });
+		}
+	});
 
 	// Nothing created: stay here and show every failure.
 	let failedOnly = $state.raw<ReferralBatchFailure[]>([]);
