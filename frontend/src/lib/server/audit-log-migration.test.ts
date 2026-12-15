@@ -72,6 +72,7 @@ describe('toAuditEntry', () => {
 describe('migrateAuditLog', () => {
 	let couch: FakeCouchServer;
 	let dropped: boolean;
+	const seedEvent = (doc: StoredAuditEvent) => couch.put('audit_log', { ...doc });
 	const run = (mode: 'dry-run' | 'write' | 'drop') => migrateAuditLog(couch.req, mode);
 
 	beforeEach(() => {
@@ -85,10 +86,10 @@ describe('migrateAuditLog', () => {
 		};
 		for (const db of ['registry', 'shelter_sh001']) couch.createDb(db);
 		couch.put('audit_log', { _id: '_design/audit' });
-		couch.put('audit_log', event());
-		couch.put('audit_log', event({ _id: 'audit_event:01B', shelter_code: null }));
-		couch.put('audit_log', event({ _id: 'audit_event:rev:abc', source: 'worker_diff' }));
-		couch.put('audit_log', event({ _id: 'audit_event:01C', source: 'worker_copy' }));
+		seedEvent(event());
+		seedEvent(event({ _id: 'audit_event:01B', shelter_code: null }));
+		seedEvent(event({ _id: 'audit_event:rev:abc', source: 'worker_diff' }));
+		seedEvent(event({ _id: 'audit_event:01C', source: 'worker_copy' }));
 		couch.put('shelter_sh001', { _id: 'audit:01C', type: 'audit' });
 	});
 
@@ -132,7 +133,7 @@ describe('migrateAuditLog', () => {
 	});
 
 	it('reports events of a shelter whose database does not exist', async () => {
-		couch.put('audit_log', event({ _id: 'audit_event:01Z', shelter_code: 'SH999' }));
+		seedEvent(event({ _id: 'audit_event:01Z', shelter_code: 'SH999' }));
 		const report = await run('write');
 		expect(report.missing_databases).toEqual({ shelter_sh999: 1 });
 		expect(report.complete).toBe(false);
