@@ -2,10 +2,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
+	import BackLink from '$lib/components/back-link.svelte';
 	import { spatial } from '$lib/tokens';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import { formatMasterLabel, useMasterData } from '$lib/features/master-data';
@@ -54,15 +53,12 @@
 	title="จัดการศูนย์พักพิงที่ถูกลบ"
 	description="ศูนย์ที่ถูกลบจะไม่แสดงในรายการและหน้าสาธารณะ กู้คืนได้จากหน้านี้"
 >
-	{#snippet actions()}
-		<Button
-			variant="outline"
-			size="sm"
+	{#snippet backLink()}
+		<BackLink
 			href={resolve('/system-management/shelters')}
-			class="h-8 gap-1.5 border-slate-200/80 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-		>
-			<ArrowLeft class="size-3.5" aria-hidden="true" /> กลับไปจัดการศูนย์พักพิง
-		</Button>
+			label="กลับไปจัดการศูนย์พักพิง"
+			class="-ml-3"
+		/>
 	{/snippet}
 
 	<div class={spatial.container.staffPageCard}>
