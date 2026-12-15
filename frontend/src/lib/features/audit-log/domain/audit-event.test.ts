@@ -3,7 +3,7 @@ import {
 	AUDIT_EVENTS,
 	auditShelterCodesForRoleChange,
 	auditShelterCodesFromRoles,
-	buildAuditEvent,
+	buildAuditEntry,
 	computeAuditChanges
 } from './audit-event';
 
@@ -55,56 +55,48 @@ describe('computeAuditChanges', () => {
 	});
 });
 
-describe('buildAuditEvent', () => {
+describe('buildAuditEntry', () => {
 	const now = '2026-11-17T03:00:00.000Z';
+	const input = {
+		actor: 'sm.user',
+		action: 'update' as const,
+		event: AUDIT_EVENTS.shelterUpdated,
+		entity: { type: 'shelter', id: 'SH001', label: 'ศูนย์ A' },
+		shelterCode: 'SH001',
+		changes: [{ field: 'capacity', from: 1, to: 2 }]
+	};
 
-	it('builds an append-only event from the BFF', () => {
-		const event = buildAuditEvent(
-			{
-				actor: 'sm.user',
-				action: 'update',
-				event: AUDIT_EVENTS.shelterUpdated,
-				entity: { type: 'shelter', id: 'shelter:01', label: 'ศูนย์ A' },
-				shelterCode: 'SH001',
-				changes: [{ field: 'capacity', from: 1, to: 2 }]
-			},
-			'01JABC',
-			now
-		);
-		expect(event).toEqual({
-			_id: 'audit_event:01JABC',
-			type: 'audit_event',
-			schema_v: 1,
-			occurred_at: now,
+	it('builds a v2 audit doc authored by the caller', () => {
+		expect(buildAuditEntry(input, '01JABC', now)).toEqual({
+			_id: 'audit:01JABC',
+			type: 'audit',
+			schema_v: 2,
+			shelter_code: 'SH001',
 			created_at: now,
 			updated_at: now,
 			created_by: 'sm.user',
-			actor: { name: 'sm.user', kind: 'user' },
+			actor_kind: 'user',
 			action: 'update',
 			event: 'shelter.updated',
-			entity: { type: 'shelter', id: 'shelter:01', label: 'ศูนย์ A' },
-			shelter_code: 'SH001',
+			target_type: 'shelter',
+			target_id: 'SH001',
+			target_label: 'ศูนย์ A',
 			changes: [{ field: 'capacity', from: 1, to: 2 }],
-			reason: null,
-			source: 'bff',
-			source_ref: null
+			occurred_at: now,
+			source: 'bff'
 		});
 	});
 
-	it('drops changes for create and delete', () => {
-		const event = buildAuditEvent(
-			{
-				actor: 'sa',
-				action: 'create',
-				event: AUDIT_EVENTS.shelterCreated,
-				entity: { type: 'shelter', id: 'shelter:01', label: null },
-				shelterCode: 'SH001',
-				changes: [{ field: 'name' }]
-			},
-			'01JABC',
-			now
+	it('stores create as `created`, without changes', () => {
+		const doc = buildAuditEntry({ ...input, action: 'create' }, '01JABC', now);
+		expect(doc.action).toBe('created');
+		expect(doc).not.toHaveProperty('changes');
+	});
+
+	it('leaves shelter_code out when the event belongs to no shelter', () => {
+		expect(buildAuditEntry({ ...input, shelterCode: null }, '01J', now)).not.toHaveProperty(
+			'shelter_code'
 		);
-		expect(event).not.toHaveProperty('changes');
 	});
 });
 

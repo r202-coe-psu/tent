@@ -1,5 +1,5 @@
 import {
-	buildAuditEvent,
+	buildAuditEntry,
 	chooseAuditView,
 	computeAuditChanges,
 	cursorMatchesRange,
@@ -16,7 +16,9 @@ import {
 } from '$lib/features/audit-log/server';
 import { ulid } from '$lib/db/ulid';
 import { adminRaw, ServiceError } from './couch-admin';
-import { AUDIT_LOG_DB, auditLogViewPath } from './audit-log-design';
+import { auditLogViewPath } from './audit-log-design';
+import { REGISTRY_DB } from './registry-design';
+import { shelterDbName } from './shelter-access-design';
 import { getDisplayNames } from './user-service';
 
 export const AUDIT_LOG_WRITE_ATTEMPTS = 3;
@@ -26,10 +28,15 @@ const MAX_SCAN_ROUNDS = 5;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** Where an event is stored: its shelter's database, or `registry` when it has no shelter. */
+function auditDb(shelterCode: string | null): string {
+	return shelterCode ? shelterDbName(shelterCode) : REGISTRY_DB;
+}
+
 export async function recordAudit(input: AuditEventInput): Promise<boolean> {
 	const now = new Date().toISOString();
-	const doc = buildAuditEvent(input, ulid(), now);
-	const path = `/${AUDIT_LOG_DB}/${encodeURIComponent(doc._id)}`;
+	const doc = buildAuditEntry(input, ulid(), now);
+	const path = `/${auditDb(input.shelterCode)}/${encodeURIComponent(doc._id)}`;
 	let lastError: unknown = null;
 	for (let attempt = 1; attempt <= AUDIT_LOG_WRITE_ATTEMPTS; attempt++) {
 		try {

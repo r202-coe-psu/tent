@@ -1,5 +1,13 @@
 import { capabilitiesForShelter, shelterCodesFromRoles } from '$lib/auth/roles';
-import { diffAuditFields, type AuditChange } from '$lib/features/shared/domain/audit';
+import {
+	AUDIT_SCHEMA_V,
+	auditEntryBody,
+	auditEntryInputSchema,
+	diffAuditFields,
+	type AuditAction as StoredAuditAction,
+	type AuditChange,
+	type AuditEntry
+} from '$lib/features/shared/domain/audit';
 
 export type { AuditChange };
 
@@ -137,25 +145,39 @@ export type AuditEventInput = {
 	occurredAt?: string;
 };
 
-export function buildAuditEvent(input: AuditEventInput, id: string, now: string): AuditEvent {
-	const hasChanges = input.action !== 'create' && input.action !== 'delete';
+/** The stored `audit` doc keeps the v1 name `created`; every other action has the same name. */
+const STORED_ACTION: Record<AuditAction, StoredAuditAction> = {
+	create: 'created',
+	update: 'update',
+	delete: 'delete',
+	status_change: 'status_change',
+	other: 'other'
+};
+
+/** A `shelter_*` entry carries the database's `shelter_code`; a `registry` entry has none. */
+export type BffAuditEntry = Omit<AuditEntry, 'shelter_code'> & { shelter_code?: string };
+
+export function buildAuditEntry(input: AuditEventInput, id: string, now: string): BffAuditEntry {
+	const body = auditEntryInputSchema.parse({
+		action: STORED_ACTION[input.action],
+		target_type: input.entity.type,
+		target_id: input.entity.id,
+		target_label: input.entity.label,
+		event: input.event,
+		changes: input.changes,
+		reason: input.reason || undefined,
+		source: 'bff',
+		actor_kind: input.actorKind ?? 'user'
+	});
 	return {
-		_id: `${AUDIT_EVENT_ID_PREFIX}${id}`,
-		type: 'audit_event',
-		schema_v: 1,
-		occurred_at: input.occurredAt ?? now,
+		_id: `audit:${id}`,
+		type: 'audit',
+		schema_v: AUDIT_SCHEMA_V,
+		...(input.shelterCode ? { shelter_code: input.shelterCode } : {}),
 		created_at: now,
 		updated_at: now,
 		created_by: input.actor,
-		actor: { name: input.actor, kind: input.actorKind ?? 'user' },
-		action: input.action,
-		event: input.event,
-		entity: input.entity,
-		shelter_code: input.shelterCode,
-		...(hasChanges && input.changes ? { changes: input.changes } : {}),
-		reason: input.reason ?? null,
-		source: 'bff',
-		source_ref: null
+		...auditEntryBody(body, input.occurredAt ?? now)
 	};
 }
 

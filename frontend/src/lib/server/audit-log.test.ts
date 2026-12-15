@@ -9,7 +9,13 @@ vi.mock('./couch-admin', async (importOriginal) => ({
 }));
 vi.mock('./user-service', () => ({ getDisplayNames: displayNamesMock }));
 
-import { queryAuditLog, recordAudit, recordAuditedWrite, recordProxiedWrite } from './audit-log';
+import {
+	queryAuditLog,
+	recordAudit,
+	recordAuditedWrite,
+	recordAuditedWrites,
+	recordProxiedWrite
+} from './audit-log';
 import { parseAuditLogQuery, type AuditEvent } from '$lib/features/audit-log/server';
 
 const input = {
@@ -54,13 +60,33 @@ afterEach(() => {
 });
 
 describe('recordAudit', () => {
-	it('writes one audit_event into audit_log', async () => {
+	it('writes a shelter-bound event into that shelter database', async () => {
 		adminRawMock.mockResolvedValue({ status: 201, data: { ok: true } });
 		expect(await recordAudit(input)).toBe(true);
+		expect(adminRawMock).toHaveBeenCalledTimes(1);
 		const [path, method, doc] = adminRawMock.mock.calls[0];
 		expect(method).toBe('PUT');
-		expect(path).toMatch(/^\/audit_log\/audit_event%3A[0-9A-Z]{26}$/);
-		expect(doc).toMatchObject({ type: 'audit_event', event: 'shelter.updated', source: 'bff' });
+		expect(path).toMatch(/^\/shelter_sh001\/audit%3A[0-9A-Z]{26}$/);
+		expect(doc).toMatchObject({
+			type: 'audit',
+			schema_v: 2,
+			shelter_code: 'SH001',
+			created_by: 'sm.user',
+			event: 'shelter.updated',
+			target_type: 'shelter',
+			target_id: 'SH001',
+			target_label: 'ศูนย์ A',
+			source: 'bff'
+		});
+	});
+
+	it('writes an event bound to no shelter into registry, without a shelter_code', async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: { ok: true } });
+		await recordAudit({ ...input, shelterCode: null });
+		expect(adminRawMock).toHaveBeenCalledTimes(1);
+		const [path, , doc] = adminRawMock.mock.calls[0];
+		expect(path).toMatch(/^\/registry\/audit%3A[0-9A-Z]{26}$/);
+		expect(doc).not.toHaveProperty('shelter_code');
 	});
 
 	it('retries with the same _id and treats 409 as already written', async () => {
@@ -94,10 +120,32 @@ describe('recordAudit', () => {
 		expect(adminRawMock).toHaveBeenCalledTimes(3);
 	});
 
-	it('stops at once when audit_log does not exist', async () => {
+	it('stops at once when the database does not exist', async () => {
 		adminRawMock.mockResolvedValue({ status: 404, data: { error: 'not_found' } });
 		expect(await recordAudit(input)).toBe(false);
 		expect(adminRawMock).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('recordAuditedWrites', () => {
+	it('writes one entry per database', async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: {} });
+		await recordAuditedWrites(
+			{
+				actor: 'sa',
+				event: 'user.created',
+				action: 'create',
+				entityType: 'user',
+				entityId: 'somchai'
+			},
+			['SH001', 'SH002', null]
+		);
+		expect(adminRawMock.mock.calls.map(([path]) => String(path).split('/')[1])).toEqual([
+			'shelter_sh001',
+			'shelter_sh002',
+			'registry'
+		]);
+		expect(adminRawMock.mock.calls[0][2]).toMatchObject({ action: 'created' });
 	});
 });
 
@@ -135,10 +183,10 @@ describe('recordProxiedWrite', () => {
 		expect(adminRawMock).not.toHaveBeenCalled();
 		const ok = new Response(JSON.stringify({ id: 'key-1', name: 'EOC' }), { status: 201 });
 		await recordProxiedWrite(ok, base);
-		expect(adminRawMock.mock.calls[0][2].entity).toEqual({
-			type: 'api_key',
-			id: 'key-1',
-			label: 'EOC'
+		expect(adminRawMock.mock.calls[0][2]).toMatchObject({
+			target_type: 'api_key',
+			target_id: 'key-1',
+			target_label: 'EOC'
 		});
 		expect(await ok.json()).toEqual({ id: 'key-1', name: 'EOC' });
 	});
@@ -157,10 +205,10 @@ describe('recordProxiedWrite', () => {
 			shelterCode: null
 		});
 
-		expect(adminRawMock.mock.calls[0][2].entity).toEqual({
-			type: 'thirdparty_client',
-			id: 'client-9',
-			label: 'พันธมิตร ก'
+		expect(adminRawMock.mock.calls[0][2]).toMatchObject({
+			target_type: 'thirdparty_client',
+			target_id: 'client-9',
+			target_label: 'พันธมิตร ก'
 		});
 	});
 
@@ -179,7 +227,7 @@ describe('recordProxiedWrite', () => {
 			}
 		);
 
-		expect(adminRawMock.mock.calls[0][2].entity).toMatchObject({ label: 'EOC key' });
+		expect(adminRawMock.mock.calls[0][2]).toMatchObject({ target_label: 'EOC key' });
 	});
 
 	it('writes nothing when a successful upstream body carries no id', async () => {
