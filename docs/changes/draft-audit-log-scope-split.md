@@ -7,13 +7,14 @@ requested_by: Saktanuth Praditukrit (Peak) — GitHub #1693
 decided_by:
 layer: stable-core
 affects:
-  - docs/data/schema.md §2.12 `audit` (+`changes`, bump schema_v) · §11 DB `audit_log` (ลบ)
+  - docs/data/schema.md §2.12 `audit` (schema_v 2) · §11 DB `audit_log` (ลบ)
   - docs/data/data-model.md (ตาราง DB · `registry`)
   - docs/prd/role-permission-matrix.md (แถว Audit Log) · docs/features/audit-privacy-rbac-flow-spec.html
   - CR-259 (db `audit_log`) · CR-260 (worker audit diff)
   - frontend: lib/server/audit-log.ts · audit-log-design.ts · shelter-access-design.ts · registry-design.ts · scripts/sync-central-db.ts · features/audit-log/** · BFF routes ที่เขียน audit
-  - worker: audit_log.py (ลบ) · audit_diff.py · couch/processor.py · couch/bootstrap.py · config.py
-  - config: AUDIT_DIFF_ENABLED default true (.env.example, docker-compose*.yml)
+  - frontend: features/shared/domain/audit.ts · features/people/data/people.remote.ts
+  - worker: audit_log.py · audit_diff.py (ลบทั้งคู่) · couch/processor.py · couch/bootstrap.py · main.py · config.py
+  - config: ลบ AUDIT_DIFF_ENABLED (.env.example, docker-compose*.yml)
 ---
 # Docs Header
 
@@ -37,12 +38,14 @@ affects:
 
 # Changes
 
-- **Schema** — `audit` (§2.12) เพิ่ม field `changes` และ field ที่ยังขาด + bump `schema_v` · เพิ่ม doc audit ใน `registry` · ลบ DB `audit_log` (§11)
+- **Schema** — รวมเป็น type `audit` ตัวเดียว (§2.12) bump `schema_v` เป็น 2 แบบ additive: เพิ่ม field opt `event`, `changes`, `source` (`bff` / `browser`), `target_label`, `actor_kind` ฯลฯ · `action` เพิ่ม `update` / `delete` / `status_change` · `reason` เป็น opt · doc v1 เดิมยังใช้ได้ · เพิ่ม doc audit ใน `registry` · ลบ DB `audit_log` (§11)
 - **BFF** — log ที่ผูกศูนย์เขียนลง DB ศูนย์ · log ที่ไม่ผูกศูนย์เขียนลง `registry`
-- **Worker** — ลบงาน sync `audit` จากศูนย์ขึ้นกลาง · worker diff เขียนลง DB ศูนย์ · เปิด `AUDIT_DIFF_ENABLED` เป็นค่า default
-- **กันปลอม log** — `audit` แก้ / ลบไม่ได้ และ `actor` ต้องตรงกับคนที่ล็อกอิน
-- **หน้า Audit Log / ประวัติ** — อ่านจาก `registry` + DB ศูนย์แทน `audit_log` · สิทธิ์ SA / SM เหมือนเดิม
-- **ข้อมูลเดิม** — ย้าย log ใน `audit_log` ไป DB ที่ตรง scope แล้วลบ DB
+- **ผู้พัก** — browser เขียน `audit:*` ลง DB ศูนย์ทุกครั้งที่แก้ evacuee / medical (ที่ `people.remote.ts`) · เขียน log ไม่สำเร็จ → retry แล้ว toast เตือน ไม่ rollback ข้อมูล
+- **Worker** — ลบงาน sync `audit` จากศูนย์ขึ้นกลาง และลบ worker diff ทั้งหมด พร้อม flag `AUDIT_DIFF_ENABLED` (เสนอยกเลิก CR-260)
+- **กันปลอม log** — `audit` แก้ / ลบไม่ได้ · `created_by` ต้องตรงกับคนที่ล็อกอิน · `source: bff` เขียนได้เฉพาะ admin · `registry` เขียนได้เฉพาะ admin
+- **หน้า Audit Log / ประวัติ** — BFF อ่านจาก `registry` + DB ศูนย์แทน `audit_log` แล้วรวมเรียงตามเวลา · สิทธิ์ SA / SM เหมือนเดิม · ซ่อนแท็บประวัติ catalog และครัวเรือน · หน้าเดิมที่อ่าน `audit:*` เปลี่ยนไปอ่านผ่าน index
+- **ข้อมูลเดิม** — ย้าย log ใน `audit_log` ไป DB ที่ตรง scope แล้วลบ DB (สั่งลบแยกหลังตรวจจำนวน)
+- **ไม่อยู่ใน CR นี้** — สิทธิ์อ่านราย doc (staff ยังอ่าน log ตรงผ่าน `/couch` ได้) · writer ผู้พักนอก `people.remote.ts` · log ของครัวเรือน / catalog
 
 # Decision
 
