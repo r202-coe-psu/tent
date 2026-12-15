@@ -46,12 +46,13 @@ function entry(over: Partial<ShiftRosterEntry>): ShiftRosterEntry {
 	};
 }
 
-async function render(roster: ShiftRosterEntry[]) {
+async function render(roster: ShiftRosterEntry[], oncheckout = vi.fn()) {
 	instance = mount(JobShiftRosterDialog, {
 		target: document.body,
-		props: { open: true, shift, roster, jobTitle: 'งานครัว', onunassign: vi.fn() }
+		props: { open: true, shift, roster, jobTitle: 'งานครัว', onunassign: vi.fn(), oncheckout }
 	});
 	await settle();
+	return oncheckout;
 }
 
 const badges = () => document.body.querySelectorAll('[data-testid="roster-profile-closed"]');
@@ -80,5 +81,39 @@ describe('JobShiftRosterDialog closed-profile badge (#1520)', () => {
 			})
 		]);
 		expect(badges()).toHaveLength(1);
+	});
+});
+
+const checkOutButtons = () =>
+	[...document.body.querySelectorAll('button')].filter((b) =>
+		b.getAttribute('aria-label')?.startsWith('เช็คเอาต์')
+	);
+
+describe('JobShiftRosterDialog closed profile still checked in (CR-272 FR-7)', () => {
+	it('says the profile is still checked in, not that it holds a seat', async () => {
+		await render([entry({ status: 'checked_in', profileClosed: true })]);
+		expect(badges()).toHaveLength(1);
+		expect(badges()[0].textContent).toContain('ปิดใช้งานแล้ว · ยังเช็คอินอยู่');
+		expect(badges()[0].textContent).not.toContain('ยังจองที่นั่งอยู่');
+	});
+
+	it('offers check-out for that row and hands the row to the caller', async () => {
+		const oncheckout = await render([
+			entry({ assignmentId: 'a9', status: 'checked_in', profileClosed: true })
+		]);
+		expect(checkOutButtons()).toHaveLength(1);
+		checkOutButtons()[0].click();
+		await settle();
+		expect(oncheckout).toHaveBeenCalledWith(expect.objectContaining({ assignmentId: 'a9' }));
+	});
+
+	it('offers no check-out for a closed profile that only holds a seat', async () => {
+		await render([entry({ status: 'assigned', profileClosed: true })]);
+		expect(checkOutButtons()).toHaveLength(0);
+	});
+
+	it('offers no check-out for an open profile that is checked in', async () => {
+		await render([entry({ status: 'checked_in', profileClosed: false })]);
+		expect(checkOutButtons()).toHaveLength(0);
 	});
 });

@@ -63,6 +63,7 @@
 	} from '../application/queries';
 	import { ASSIGNED_STATUSES } from '../domain/hub-metrics';
 	import { sortAttendance } from '../domain/attendance-order';
+	import { showOnDailyRoster } from '../domain/closed-profile-visibility';
 	import { accountsByVolunteer, rosterAccessStatus } from '../domain/volunteer-access-status';
 	import { toast } from 'svelte-sonner';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -157,12 +158,12 @@
 	}
 
 	const rows = $derived.by(() => {
-		// A closed profile is shown only where it can be reopened (#1520), not on the roster.
-		let list = (attendanceQuery.data ?? []).filter(
-			(a) =>
-				volunteersById.has(a.volunteer_id) &&
-				volunteersById.get(a.volunteer_id)?.status !== 'inactive'
-		);
+		// A closed profile is shown only where it can be reopened (#1520), not on the roster —
+		// except a row still checked in, which staff must check out (CR-272 FR-7).
+		let list = (attendanceQuery.data ?? []).filter((a) => {
+			const volunteer = volunteersById.get(a.volunteer_id);
+			return !!volunteer && showOnDailyRoster(a.status, volunteer.status === 'inactive');
+		});
 		if (tileFilter) {
 			const statuses = TILE_STATUS_GROUPS[tileFilter];
 			list = list.filter((a) => statuses.has(a.status));

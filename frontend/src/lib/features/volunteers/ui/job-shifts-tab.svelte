@@ -35,6 +35,8 @@
 	import { jobShiftQuotaSplits, orderShiftsForDisplay } from '../domain/capacity';
 	import { createMinuteClock } from './minute-clock.svelte';
 	import { shiftRoster, type ShiftRosterEntry } from '../domain/shift-roster';
+	import { showOnShiftRoster } from '../domain/closed-profile-visibility';
+	import ApplicantCheckInDialog from './applicant-check-in-dialog.svelte';
 	import { totalShiftQuota, type Job, type JobShift } from '../domain/job.schema';
 	import { firstShiftCardError, shiftCardErrors } from '../domain/shift-draft';
 	import ShiftCardList from './shift-card-list.svelte';
@@ -116,13 +118,11 @@
 			roster: shiftRoster(
 				shift,
 				job._id,
-				// A closed profile drops off the roster, unless it still holds a seat: profiles closed
-				// before closing withdrew shifts (#1520) keep theirs until staff remove them here.
-				pageAssignments.filter(
-					(a) =>
-						volunteersById.get(a.volunteer_id)?.status !== 'inactive' ||
-						a.status === 'assigned' ||
-						a.status === 'standby'
+				// A closed profile drops off the roster, unless it still holds a seat or is still
+				// checked in: profiles closed before closing withdrew shifts (#1520) keep theirs until
+				// staff remove or check them out here (CR-272 FR-7).
+				pageAssignments.filter((a) =>
+					showOnShiftRoster(a.status, volunteersById.get(a.volunteer_id)?.status === 'inactive')
 				),
 				volunteersById
 			)
@@ -199,6 +199,21 @@
 	let rosterOpen = $state(false);
 	let rosterShiftId = $state<string | null>(null);
 	const rosterRow = $derived(rows.find((r) => r.shift.id === rosterShiftId) ?? null);
+
+	// Check-out of a closed profile still checked in to a shift on this page (CR-272 FR-7).
+	let checkoutAssignmentId = $state<string | null>(null);
+	let checkoutOpen = $state(false);
+	const checkoutAssignment = $derived(
+		pageAssignments.find((a) => a._id === checkoutAssignmentId) ?? null
+	);
+	const checkoutVolunteer = $derived(
+		checkoutAssignment ? (volunteersById.get(checkoutAssignment.volunteer_id) ?? null) : null
+	);
+
+	function openCheckout(entry: ShiftRosterEntry) {
+		checkoutAssignmentId = entry.assignmentId;
+		checkoutOpen = true;
+	}
 
 	function openRoster(shiftId: string) {
 		rosterShiftId = shiftId;
@@ -428,7 +443,19 @@
 		pending={saving || unassignMutation.isPending}
 		jobTitle={job.title}
 		onunassign={(entry) => (unassignTarget = entry)}
+		oncheckout={openCheckout}
 	/>
+
+	{#if checkoutAssignment && checkoutVolunteer}
+		<ApplicantCheckInDialog
+			bind:open={checkoutOpen}
+			mode="check_out"
+			assignment={checkoutAssignment}
+			volunteer={checkoutVolunteer}
+			personName={`${checkoutVolunteer.first_name} ${checkoutVolunteer.last_name}`.trim()}
+			shiftLabel={`${checkoutAssignment.date} · ${rosterRow?.shift.start_time ?? ''} - ${rosterRow?.shift.end_time ?? ''} น.`}
+		/>
+	{/if}
 
 	<JobShiftEditDialog
 		bind:open={editOpen}

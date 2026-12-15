@@ -32,7 +32,8 @@
 		roster,
 		pending = false,
 		jobTitle = '',
-		onunassign
+		onunassign,
+		oncheckout
 	}: {
 		open?: boolean;
 		shift: JobShift | null;
@@ -41,6 +42,8 @@
 		/** The job's title — a station equal to it is the default, not a real place, so it is hidden. */
 		jobTitle?: string;
 		onunassign: (entry: ShiftRosterEntry) => void;
+		/** Check a closed profile out of a shift it is still checked in to (CR-272 FR-7). */
+		oncheckout: (entry: ShiftRosterEntry) => void;
 	} = $props();
 
 	const crossesMidnight = $derived(!!shift && shift.end_date !== shift.date);
@@ -97,7 +100,9 @@
 											class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-2xs font-medium text-rose-700"
 											data-testid="roster-profile-closed"
 										>
-											ปิดใช้งานแล้ว · ยังจองที่นั่งอยู่
+											{entry.status === 'checked_in'
+												? 'ปิดใช้งานแล้ว · ยังเช็คอินอยู่'
+												: 'ปิดใช้งานแล้ว · ยังจองที่นั่งอยู่'}
 										</span>
 									{/if}
 									{#if entry.dispatchStatus}
@@ -109,7 +114,19 @@
 									{/if}
 								</div>
 							</div>
-							{#if entry.status === 'assigned' || entry.status === 'standby'}
+							{#if entry.profileClosed && entry.status === 'checked_in'}
+								<Button
+									size="sm"
+									variant="outline"
+									class="h-7 shrink-0 gap-1 px-2 text-xs"
+									disabled={pending}
+									aria-label={`เช็คเอาต์ ${entry.volunteerName} ออกจากกะนี้`}
+									onclick={() => oncheckout(entry)}
+								>
+									<LogOut class="h-3.5 w-3.5" />
+									เช็คเอาต์
+								</Button>
+							{:else if entry.status === 'assigned' || entry.status === 'standby'}
 								<Tooltip.Provider>
 									<Tooltip.Root>
 										<Tooltip.Trigger>

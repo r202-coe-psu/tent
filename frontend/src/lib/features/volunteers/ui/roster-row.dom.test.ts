@@ -110,6 +110,24 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
+describe('RosterRow closed profile still checked in (CR-272 FR-7)', () => {
+	const closed = { ...volunteer, status: 'inactive' } as Volunteer;
+
+	it('marks the row and still offers check-out', async () => {
+		await render(
+			makeAssignment({ status: 'checked_in', check_in_at: '2026-09-05T01:05:00.000Z' }),
+			closed
+		);
+		expect(document.body.textContent).toContain('ปิดใช้งานแล้ว · ยังเช็คอินอยู่');
+		expect(texts()).toContain('เช็คเอาต์ออกงาน');
+	});
+
+	it('shows no closed marker for an open profile', async () => {
+		await render(makeAssignment({ status: 'checked_in', check_in_at: '2026-09-05T01:05:00.000Z' }));
+		expect(document.body.textContent).not.toContain('ปิดใช้งานแล้ว');
+	});
+});
+
 describe('RosterRow attendance actions', () => {
 	it('offers check-in for a shift dated today', async () => {
 		await render(makeAssignment({ date: TODAY }));

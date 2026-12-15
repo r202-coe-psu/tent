@@ -213,6 +213,16 @@
 				</Badge>
 			{/if}
 
+			{#if volunteer.status === 'inactive' && assignment.status === 'checked_in'}
+				<Badge
+					class="gap-1 border-rose-200 bg-rose-50 text-[11px] text-rose-700"
+					variant="outline"
+					data-testid="roster-profile-closed"
+				>
+					ปิดใช้งานแล้ว · ยังเช็คอินอยู่
+				</Badge>
+			{/if}
+
 			{#if blockedByIdentity}
 				<Badge variant="outline" class="gap-1 text-[11px] text-muted-foreground">
 					<Lock class="h-3 w-3" />
