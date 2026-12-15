@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
-	import Search from '@lucide/svelte/icons/search';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
@@ -9,6 +9,7 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import EvacueeProfileCard from './evacuee-profile-card.svelte';
 	import type { Evacuee } from '../../domain/people';
 	import { showingNeedsFullNotice } from '../../domain/search-visibility';
 	import { useSetSearchVisibility } from '../../application/queries';
@@ -57,11 +58,7 @@
 	}
 </script>
 
-<section class="space-y-3 rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-	<div class="flex items-center gap-2.5 border-b border-slate-200/80 pb-2">
-		<Search class="size-4.5 text-[#0A2647]" />
-		<h3 class="text-base font-bold text-slate-900">{t.title}</h3>
-	</div>
+<EvacueeProfileCard title={t.title} icon={ShieldCheck} tab="consent">
 	<div class="flex items-center justify-between gap-4">
 		<div class="min-w-0 space-y-0.5">
 			<Label for="search-visibility" class="text-sm font-semibold text-slate-700">
@@ -77,7 +74,7 @@
 			bind:checked={() => visible, (next) => (pending = next)}
 		/>
 	</div>
-</section>
+</EvacueeProfileCard>
 
 <AlertDialog.Root
 	bind:open={() => dialogOpen, (open) => !open && !mutation.isPending && (pending = null)}

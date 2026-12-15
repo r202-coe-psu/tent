@@ -71,8 +71,11 @@ describe('startReferralsLiveQuery', () => {
 		expect(keys).toEqual([
 			referralKeys.lists(),
 			referralKeys.batches(),
-			referralKeys.detail('referral:abc')
+			referralKeys.detail('referral:abc'),
+			referralKeys.byEvacueeAll()
 		]);
+		// The evacuee-profile referral tab refreshes when anyone else changes that evacuee's list.
+		expect(referralKeys.byEvacuee('evacuee:1').slice(0, 3)).toEqual(referralKeys.byEvacueeAll());
 		expect(keys).not.toContainEqual(referralKeys.all);
 	});
 
@@ -80,7 +83,8 @@ describe('startReferralsLiveQuery', () => {
 		expect(referralKeysForChange(undefined)).toEqual([
 			referralKeys.lists(),
 			referralKeys.batches(),
-			referralKeys.details()
+			referralKeys.details(),
+			referralKeys.byEvacueeAll()
 		]);
 		expect(referralKeysForChange('')).toContainEqual(referralKeys.details());
 	});
