@@ -1,4 +1,8 @@
 import { capabilitiesForShelter, shelterCodesFromRoles } from '$lib/auth/roles';
+import { diffAuditFields, type AuditChange } from '$lib/features/shared/domain/audit';
+
+export type { AuditChange };
+
 export const AUDIT_ACTIONS = ['create', 'update', 'delete', 'status_change', 'other'] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -53,7 +57,6 @@ export const AUDIT_EVENT_ID_PREFIX = 'audit_event:';
 
 export type AuditActor = { name: string; kind: AuditActorKind };
 export type AuditEntity = { type: string; id: string; label: string | null };
-export type AuditChange = { field: string; from?: unknown; to?: unknown };
 
 export interface AuditEvent {
 	_id: string;
@@ -103,34 +106,6 @@ export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly str
 	thirdparty_client: ['name', 'status', 'allowed_scopes']
 };
 
-const IGNORED_FIELDS = new Set([
-	'_id',
-	'_rev',
-	'type',
-	'schema_v',
-	'created_at',
-	'updated_at',
-	'created_by',
-	'updated_by',
-	'password',
-	'password_sha',
-	'password_scheme',
-	'derived_key',
-	'salt',
-	'iterations',
-	'pbkdf2_prf'
-]);
-
-function canonical(value: unknown): string {
-	if (value === undefined || value === null) return 'null';
-	if (typeof value !== 'object') return JSON.stringify(value);
-	if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-	const entries = Object.keys(value as Record<string, unknown>)
-		.sort()
-		.map((k) => `${JSON.stringify(k)}:${canonical((value as Record<string, unknown>)[k])}`);
-	return `{${entries.join(',')}}`;
-}
-
 function isLoggableValue(value: unknown): boolean {
 	if (value === null || value === undefined) return true;
 	if (['string', 'number', 'boolean'].includes(typeof value)) return true;
@@ -142,24 +117,12 @@ export function computeAuditChanges(
 	before: object | null | undefined,
 	after: object | null | undefined
 ): AuditChange[] {
-	const prev = (before ?? {}) as Record<string, unknown>;
-	const next = (after ?? {}) as Record<string, unknown>;
 	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType] ?? []);
-	const fields = [...new Set([...Object.keys(prev), ...Object.keys(next)])]
-		.filter((f) => !IGNORED_FIELDS.has(f))
-		.sort();
-	const changes: AuditChange[] = [];
-	for (const field of fields) {
-		const from = prev[field];
-		const to = next[field];
-		if (canonical(from) === canonical(to)) continue;
-		if (allowlist.has(field) && isLoggableValue(from) && isLoggableValue(to)) {
-			changes.push({ field, from: from ?? null, to: to ?? null });
-		} else {
-			changes.push({ field });
-		}
-	}
-	return changes;
+	return diffAuditFields(
+		before,
+		after,
+		(field, from, to) => allowlist.has(field) && isLoggableValue(from) && isLoggableValue(to)
+	);
 }
 
 export type AuditEventInput = {
