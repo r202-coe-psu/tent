@@ -33,7 +33,9 @@ describe('SOP version audits', () => {
 		const found = await new SopOverrideRemoteRepository('SH001').listAuditsByTargetIds(['a', 'b']);
 		expect(found.map((a) => a._id)).toEqual(['audit:1', 'audit:2']);
 		expect(posts).toHaveLength(1);
-		expect(posts[0].path).toContain('/shelter_sh001/_design/app/_view/audit_by_target');
+		expect(posts[0].path).toMatch(
+			/\/shelter_sh001\/_design\/app\/_view\/audit_by_target\/queries$/
+		);
 		expect(posts[0].body).toEqual({
 			queries: ['a', 'b'].map((id) => ({
 				startkey: ['sop_override', id],

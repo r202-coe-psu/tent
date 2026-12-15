@@ -465,7 +465,7 @@ export async function viewDocsByRanges<T>(
 	try {
 		const res = await couchDbFetch<{ results: { rows: { doc?: T | null }[] }[] }>(
 			dbName,
-			`/_design/app/_view/${view}`,
+			`/_design/app/_view/${view}/queries`,
 			{
 				method: 'POST',
 				body: JSON.stringify({ queries: ranges.map((r) => ({ ...r, include_docs: true })) })
