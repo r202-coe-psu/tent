@@ -455,6 +455,23 @@ async function syncThailandLocationIndexes(
 	return { created, existing };
 }
 
+/** The SOP master version history looks its audit entries up by target. */
+async function syncCatalogAuditIndex(dryRun: boolean): Promise<string> {
+	if (dryRun) return 'would ensure';
+	const res = await couchReq('POST', '/catalog/_index', {
+		index: { fields: ['type', 'target_id'] },
+		name: 'audit-by-type-target_id',
+		type: 'json'
+	});
+	if (res.status >= 400) {
+		const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+		throw new Error(
+			`Mango index audit-by-type-target_id on catalog failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+		);
+	}
+	return (res.data as { result?: string } | null)?.result ?? 'created';
+}
+
 async function syncMasterSopBaseline(
 	dryRun: boolean
 ): Promise<'already_exists' | 'created' | 'upgraded'> {
@@ -619,6 +636,8 @@ async function main() {
 	console.log(
 		`  ✓ thailand_locations: indexes (${locIndexes.created} created/would create, ${locIndexes.existing} existing)`
 	);
+
+	console.log(`  ✓ catalog: audit target index (${await syncCatalogAuditIndex(DRY_RUN)})`);
 
 	// 5. Baseline SOP profile
 	const sopRes = await syncMasterSopBaseline(DRY_RUN);

@@ -1,5 +1,11 @@
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
-import { getDoc, getDocWithConflicts, putDoc, saveBulkAtomic } from '$lib/db/couch-db';
+import {
+	getDoc,
+	getDocWithConflicts,
+	putDoc,
+	saveBulkAtomic,
+	viewDocsByRanges
+} from '$lib/db/couch-db';
 import { AppError, ConflictError, SopMasterIntegrityError } from '$lib/utils/errors';
 import { touch, type AuthorContext } from '$lib/db/model';
 import { createAuditEntry, type AuditEntry, isAuditEntry } from '$lib/features/shared';
@@ -450,7 +456,12 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 	}
 
 	async listAuditsByTargetIds(ids: string[]): Promise<AuditEntry[]> {
-		return fetchAuditsByTargetIds(this.repo, ids);
+		const docs = await viewDocsByRanges<AuditEntry>(
+			this.dbName,
+			'audit_by_target',
+			ids.map((id) => ({ startkey: ['sop_override', id], endkey: ['sop_override', id, {}] }))
+		);
+		return docs?.filter(isAuditEntry) ?? fetchAuditsByTargetIds(this.repo, ids);
 	}
 
 	async createVersion(
