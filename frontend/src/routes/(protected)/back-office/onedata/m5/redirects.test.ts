@@ -21,10 +21,10 @@ type BatchEvent = Parameters<typeof batchLoad>[0];
 
 // CR-274 FR-6 / AC-4: the OneData M5 routes are redirects only.
 describe('legacy OneData M5 routes redirect into the referral pages (CR-274 FR-6)', () => {
-	it('the M5 list goes to the referral list filtered to the m5 channel', async () => {
+	it('the M5 list goes to the hospital referrals on the m5 channel (D-11)', async () => {
 		expect(await redirectOf(() => listLoad())).toEqual({
 			status: 308,
-			location: '/back-office/referrals?dispatch_mode=m5'
+			location: '/back-office/referrals?referral_type=medical-emergency&dispatch_mode=m5'
 		});
 	});
 

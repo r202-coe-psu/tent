@@ -634,6 +634,22 @@ describe('scan-station point by point (CR-206)', () => {
 			await settle();
 			expect(buttonIn(document.body, 'รับบริจาคหน้าเคาน์เตอร์')).toBeUndefined();
 		});
+
+		it('speaks of the M6 request code, not a donor booking, on the central warehouse page', async () => {
+			vi.stubGlobal('fetch', vi.fn());
+			instance = mount(ScanStation, {
+				target: document.body,
+				props: { channel: 'm6', onClose: () => {} }
+			});
+			await settle();
+			const body = document.body.textContent ?? '';
+			expect(body).toContain('กลับไปรายการสิ่งของจากคลังกลาง');
+			expect(body).toContain('เลขคำขอเบิก');
+			expect(body).not.toContain('ผู้บริจาค');
+			expect(document.querySelector<HTMLInputElement>('#scan-booking-ref')?.placeholder).toBe(
+				'หรือกรอกเลขคำขอเบิก'
+			);
+		});
 	});
 
 	describe('an m6 (central warehouse) booking — D19 / D20', () => {

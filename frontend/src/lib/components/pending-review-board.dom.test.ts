@@ -107,4 +107,10 @@ describe('m6 variant (CR-274 FR-8: central-warehouse deliveries, not donations)'
 		expect(text(document.body)).toContain('รายการของบริจาค');
 		expect(buttonLabels().some((l) => l.startsWith('รอประเมิน'))).toBe(true);
 	});
+
+	it('shows the donation empty text verbatim, not a template placeholder', async () => {
+		await render();
+		expect(text(document.body)).toContain('ไม่มีรายการของบริจาคในสถานะนี้');
+		expect(text(document.body)).not.toContain('{copy.empty}');
+	});
 });

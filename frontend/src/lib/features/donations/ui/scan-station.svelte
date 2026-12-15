@@ -132,6 +132,28 @@
 		onClose?: () => void;
 	} = $props();
 
+	// CR-274 D-2: the M6 station receives a central-warehouse delivery, not a donor's booking.
+	// Its booking_ref is the M6 request code (worker m6_withdrawals), so that is what staff type.
+	const SCAN_COPY = {
+		donation: {
+			back: 'กลับไปรายการของบริจาค',
+			emptyQuery: 'กรุณากรอกรหัสการจอง หรือสแกน QR จากใบจองของผู้บริจาค',
+			intro: 'สแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสการจอง เพื่อเปิดหน้าตรวจรับ',
+			cameraHint: 'เปิดกล้องเพื่อสแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสคำขอ',
+			refLabel: 'รหัสการจอง',
+			refPlaceholder: 'หรือกรอกรหัสการจอง (เช่น DN-123456)'
+		},
+		m6: {
+			back: 'กลับไปรายการสิ่งของจากคลังกลาง',
+			emptyQuery: 'กรุณากรอกเลขคำขอเบิก หรือสแกน QR Code ของเลขคำขอเบิก',
+			intro: 'สแกน QR Code ของเลขคำขอเบิก หรือค้นหาด้วยเลขคำขอเบิก เพื่อเปิดหน้าตรวจรับ',
+			cameraHint: 'เปิดกล้องเพื่อสแกน QR Code ของเลขคำขอเบิก หรือค้นหาด้วยเลขคำขอเบิก',
+			refLabel: 'เลขคำขอเบิก',
+			refPlaceholder: 'หรือกรอกเลขคำขอเบิก'
+		}
+	} as const;
+	const scanCopy = $derived(SCAN_COPY[channel === 'm6' ? 'm6' : 'donation']);
+
 	// The opening view only — staff switch between scan and walk-in from here on.
 	let activeView = $state<'scan' | 'walkin'>(
 		untrack(() => (channel === 'm6' ? 'scan' : initialView))
@@ -510,7 +532,7 @@
 	function lookupTyped() {
 		const ref = searchQuery.trim();
 		if (!ref) {
-			toast.info('กรุณากรอกรหัสการจอง หรือสแกน QR จากใบจองของผู้บริจาค');
+			toast.info(scanCopy.emptyQuery);
 			return;
 		}
 		performLookup(ref);
@@ -1268,7 +1290,7 @@
 						class="mb-3 h-auto gap-1.5 p-0 text-sm font-medium text-blue-200 no-underline hover:text-white hover:no-underline"
 					>
 						<ArrowLeft class="size-4" />
-						{onClose ? 'กลับไปรายการของบริจาค' : 'กลับไปสแกนรับของ'}
+						{onClose ? scanCopy.back : 'กลับไปสแกนรับของ'}
 					</Button>
 					<div class="flex flex-wrap items-center gap-3">
 						<span
@@ -1941,7 +1963,7 @@
 						class="mb-3 h-auto gap-1.5 p-0 text-sm font-medium text-blue-200 no-underline hover:text-white hover:no-underline"
 					>
 						<ArrowLeft class="size-4" />
-						กลับไปรายการของบริจาค
+						{scanCopy.back}
 					</Button>
 				{/if}
 				<div class="flex items-center gap-2.5">
@@ -1951,7 +1973,7 @@
 					<h2 class="text-base font-bold text-white md:text-lg">สแกนรับเข้าคลัง</h2>
 				</div>
 				<p class="mt-1 text-sm text-blue-100/80">
-					สแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสการจอง เพื่อเปิดหน้าตรวจรับ
+					{scanCopy.intro}
 				</p>
 			</div>
 
@@ -2022,7 +2044,7 @@
 							สแกน QR Code เพื่อตรวจรับพัสดุ
 						</h3>
 						<p class="mb-6 max-w-sm text-sm leading-relaxed text-muted-foreground">
-							เปิดกล้องเพื่อสแกน QR Code ใบจองจากมือถือผู้บริจาค หรือค้นหาด้วยรหัสคำขอ
+							{scanCopy.cameraHint}
 						</p>
 
 						{#if donationPoints.length > 0}
@@ -2067,11 +2089,11 @@
 						<div
 							class="mt-6 flex w-full flex-col gap-2 border-t border-border/60 pt-5 sm:flex-row sm:items-center"
 						>
-							<Label for="scan-booking-ref" class="sr-only">รหัสการจอง</Label>
+							<Label for="scan-booking-ref" class="sr-only">{scanCopy.refLabel}</Label>
 							<Input
 								id="scan-booking-ref"
 								type="text"
-								placeholder="หรือกรอกรหัสการจอง (เช่น DN-123456)"
+								placeholder={scanCopy.refPlaceholder}
 								bind:value={searchQuery}
 								onkeydown={(e) => e.key === 'Enter' && lookupTyped()}
 								class="min-h-12 rounded-xl text-sm"
