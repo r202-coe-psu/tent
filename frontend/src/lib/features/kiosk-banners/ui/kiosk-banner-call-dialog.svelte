@@ -29,12 +29,18 @@
 		open = $bindable(false),
 		shelterCode,
 		candidates,
+		skipPeopleStep = false,
 		onconfirm
 	}: {
 		open?: boolean;
 		shelterCode: string;
 		/** Everyone who may be listed; none start ticked. */
 		candidates: readonly CallBannerCandidate[];
+		/**
+		 * The caller already knows who to announce (e.g. one person's page): every candidate is
+		 * listed and the dialog opens on the meeting point / group / screen step.
+		 */
+		skipPeopleStep?: boolean;
 		onconfirm: (choice: {
 			groupId: string;
 			screen: KioskScreenType;
@@ -45,7 +51,8 @@
 	const groupsQuery = useKioskBannerGroups(() => shelterCode);
 	const devicesQuery = useScannerDevices(() => shelterCode);
 
-	let step = $state<'people' | 'target'>('people');
+	// svelte-ignore state_referenced_locally
+	let step = $state<'people' | 'target'>(skipPeopleStep ? 'target' : 'people');
 	let pickedIds = $state<string[]>([]);
 	let query = $state('');
 	let groupId = $state('');
@@ -53,7 +60,9 @@
 	let meetingPoint = $state(CALL_BANNER_DEFAULT_POINT);
 	const pointMissing = $derived(meetingPoint.trim() === '');
 
-	const picked = $derived(candidates.filter((c) => pickedIds.includes(c.id)));
+	const picked = $derived(
+		skipPeopleStep ? [...candidates] : candidates.filter((c) => pickedIds.includes(c.id))
+	);
 	// Search narrows the list only: ticks outside it are kept, and select all acts on what is shown.
 	const shown = $derived(candidates.filter((c) => c.name.includes(query.trim())));
 	const shownPicked = $derived(shown.filter((c) => pickedIds.includes(c.id)));
@@ -79,6 +88,20 @@
 		(devicesQuery.data ?? []).filter((device) => group?.device_ids.includes(device.device_id))
 	);
 
+	// Design variant (`skipPeopleStep`, opened from one person's page): see MobileAnnounce.dc.html.
+	const optionClass = (on: boolean) =>
+		skipPeopleStep
+			? `flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-slate-900 ${on ? 'border-[#0A2647] bg-slate-50' : 'border-slate-200 bg-white'}`
+			: 'flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900';
+	const radioClass = $derived(
+		skipPeopleStep
+			? 'size-[18px] border-2 border-[#94A3B8] bg-white shadow-none data-[state=checked]:border-[#0A2647] data-[state=checked]:bg-white data-[state=checked]:text-[#0A2647]'
+			: ''
+	);
+	const buttonClass = $derived(skipPeopleStep ? 'h-11 rounded-[10px] px-4 font-semibold' : '');
+	// Everyone `confirm` will list, so the row never names fewer people than the banner does.
+	const callees = $derived(picked.map((c) => c.name).join(', '));
+
 	function toggle(id: string, on: boolean) {
 		pickedIds = on ? [...pickedIds, id] : pickedIds.filter((x) => x !== id);
 	}
@@ -103,15 +126,37 @@
 </script>
 
 <Dialog.Root bind:open>
-	<Dialog.Content class="max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl sm:max-w-lg">
-		<Dialog.Header>
-			<Dialog.Title class="text-xl font-bold text-slate-900">สร้างประกาศผ่านแบนเนอร์</Dialog.Title>
+	<Dialog.Content
+		class={skipPeopleStep
+			? 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl bg-white p-5 text-base shadow-md ring-0 sm:max-w-[520px] [&>[data-slot=dialog-close]]:hidden'
+			: 'max-h-[95dvh] gap-4 overflow-y-auto rounded-2xl sm:max-w-lg'}
+	>
+		<Dialog.Header class={skipPeopleStep ? 'gap-1' : ''}>
+			<Dialog.Title
+				class="text-xl font-bold text-slate-900 {skipPeopleStep ? 'leading-normal' : ''}"
+				>สร้างประกาศผ่านแบนเนอร์</Dialog.Title
+			>
 			<Dialog.Description class="text-sm text-slate-600">
 				{step === 'people'
 					? 'ขั้นที่ 1 จาก 2 · เลือกรายชื่อที่จะประกาศ'
-					: 'ขั้นที่ 2 จาก 2 · ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ'}
+					: `${skipPeopleStep ? '' : 'ขั้นที่ 2 จาก 2 · '}ระบุจุดเรียกพบ เลือกกลุ่มเครื่อง kiosk และประเภทหน้าจอ`}
 			</Dialog.Description>
 		</Dialog.Header>
+
+		{#if skipPeopleStep}
+			<div
+				class="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5"
+			>
+				<span
+					class="flex size-8 shrink-0 items-center justify-center rounded-xl border border-[#BFD4F2] bg-[#E4F0FF] text-sm font-bold text-[#124481]"
+					aria-hidden="true">{[...callees][0] ?? ''}</span
+				>
+				<span class="flex min-w-0 flex-col">
+					<span class="text-sm text-slate-500">ประกาศเรียก</span>
+					<span class="font-semibold break-words text-slate-900">{callees}</span>
+				</span>
+			</div>
+		{/if}
 
 		{#if step === 'people'}
 			<section class="flex flex-col gap-2" aria-labelledby="call-banner-people-label">
@@ -190,7 +235,7 @@
 					aria-invalid={pointMissing}
 					aria-describedby="call-banner-point-hint"
 					placeholder="เช่น จุดแจกอาหาร, โต๊ะลงทะเบียน"
-					class="h-11"
+					class="h-11 {skipPeopleStep ? 'rounded-[10px] border-slate-300 shadow-none' : ''}"
 				/>
 				<p
 					id="call-banner-point-hint"
@@ -208,6 +253,13 @@
 				<h3 id="call-banner-group-label" class="font-semibold text-slate-900">กลุ่มแบนเนอร์</h3>
 				{#if groupsQuery.isPending}
 					<p class="text-sm text-slate-600" role="status">กำลังโหลดกลุ่มแบนเนอร์…</p>
+				{:else if groupsQuery.isError}
+					<p
+						class="rounded-xl border border-red-200 bg-red-50 px-4 py-6 text-center text-red-800"
+						role="status"
+					>
+						โหลดกลุ่มแบนเนอร์ไม่สำเร็จ
+					</p>
 				{:else if groups.length === 0}
 					<p
 						class="rounded-xl border border-dashed border-slate-300 px-4 py-6 text-center text-slate-700"
@@ -221,10 +273,8 @@
 						class="gap-2"
 					>
 						{#each groups as g (g._id)}
-							<label
-								class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900"
-							>
-								<RadioGroup.Item value={g._id} />
+							<label class={optionClass(groupId === g._id)}>
+								<RadioGroup.Item value={g._id} class={radioClass} />
 								<span class="font-medium break-words">{g.name}</span>
 							</label>
 						{/each}
@@ -259,25 +309,50 @@
 				>
 					{#each KIOSK_SCREEN_TYPES as type (type)}
 						{@const meta = KIOSK_SCREENS[type]}
-						<label
-							class="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-slate-200 px-3 py-2 text-slate-900"
-						>
-							<RadioGroup.Item value={type} />
+						<label class={optionClass(screen === type)}>
+							<RadioGroup.Item value={type} class={radioClass} />
 							<span class="font-medium">{meta.label} {meta.size}</span>
 						</label>
 					{/each}
 				</RadioGroup.Root>
 			</section>
+
+			{#if !check.ok && check.reason !== 'no_point'}
+				<!-- Without the people step (`skipPeopleStep`) this is the only place the block is explained. -->
+				<p class="text-sm font-semibold text-red-700 tabular-nums" role="status">
+					{#if check.reason === 'too_long'}
+						รายชื่อยาวเกินแบนเนอร์ ({bodyLength}/{KIOSK_BANNER_TEMPLATE_LIMITS.bodyMax} ตัวอักษร)
+					{:else}
+						ไม่มีรายชื่อที่จะประกาศ
+					{/if}
+				</p>
+			{/if}
 		{/if}
 
-		<Dialog.Footer>
+		<Dialog.Footer
+			class={skipPeopleStep
+				? 'mx-0 mb-0 flex-row flex-wrap justify-end border-0 bg-transparent p-0'
+				: ''}
+		>
 			{#if step === 'people'}
 				<Button variant="outline" onclick={() => (open = false)}>ยกเลิก</Button>
 				<Button disabled={!check.ok} onclick={() => (step = 'target')}>ถัดไป</Button>
 			{:else}
-				<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
-				<Button disabled={!group || !check.ok || pointMissing} onclick={confirm}
-					>ไปสร้างแบนเนอร์</Button
+				{#if skipPeopleStep}
+					<Button
+						variant="outline"
+						class="{buttonClass} border-slate-300 bg-white text-slate-900"
+						onclick={() => (open = false)}>ยกเลิก</Button
+					>
+				{:else}
+					<Button variant="outline" onclick={() => (step = 'people')}>ย้อนกลับ</Button>
+				{/if}
+				<Button
+					class="{buttonClass} {skipPeopleStep
+						? 'border-[#0A2647] bg-[#0A2647] text-white hover:bg-[#0A2647]/90'
+						: ''}"
+					disabled={!group || !check.ok || pointMissing}
+					onclick={confirm}>ไปสร้างแบนเนอร์</Button
 				>
 			{/if}
 		</Dialog.Footer>
