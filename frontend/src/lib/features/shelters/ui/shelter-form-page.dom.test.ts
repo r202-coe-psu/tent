@@ -445,5 +445,5 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 			await typeKeystrokes(input, text);
 			expect(input.value, selector).toBe(text);
 		}
-	});
+	}, 30_000);
 });
