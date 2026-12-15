@@ -73,11 +73,11 @@
 			style={profileTabButtonStyle(id, selected)}
 			onclick={() => onSelect(id)}
 			onkeydown={(event) => onTabKeydown(event, index)}
-			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-t-xl border px-3.5 py-2.5 text-left text-base focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1200px]:min-h-14 min-[641px]:@max-[1200px]:gap-2 min-[641px]:@max-[1200px]:px-2.5 min-[641px]:@max-[1200px]:py-2 min-[641px]:@max-[1200px]:text-sm min-[641px]:@max-[1200px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
+			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-t-xl border px-3 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1200px]:min-h-14 min-[641px]:@max-[1200px]:gap-2 min-[641px]:@max-[1200px]:px-2.5 min-[641px]:@max-[1200px]:py-2 min-[641px]:@max-[1200px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
 		>
 			<span
 				style={profileTabIconStyle(id, selected)}
-				class="flex size-10 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1200px]:size-[30px] min-[641px]:@max-[1200px]:rounded-lg"
+				class="flex size-9 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1200px]:size-[30px] min-[641px]:@max-[1200px]:rounded-lg"
 			>
 				<style.icon class="size-5 min-[641px]:@max-[1200px]:size-4" />
 			</span>
