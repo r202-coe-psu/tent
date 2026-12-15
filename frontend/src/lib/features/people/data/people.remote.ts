@@ -83,6 +83,7 @@ import {
 	type StationLogInput,
 	type StationNumber
 } from '../domain/station-log';
+import { createAuditedRepository } from './audited-repository';
 import type {
 	EvacueeFilters,
 	EvacueePatch,
@@ -174,9 +175,12 @@ function storedPhoneSpellings(normalized: string): string[] {
 
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
+	/** For a write whose own audit entry already describes it. */
+	private readonly unauditedRepo: Repository;
 
 	constructor(private readonly dbName: string) {
-		this.repo = createRemoteRepository(dbName);
+		this.unauditedRepo = createRemoteRepository(dbName);
+		this.repo = createAuditedRepository(this.unauditedRepo);
 	}
 
 	/**
@@ -1460,7 +1464,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		}
 
 		const since = now();
-		await this.repo.put(
+		await this.unauditedRepo.put(
 			touch({
 				...evacuee,
 				current_stay: {
