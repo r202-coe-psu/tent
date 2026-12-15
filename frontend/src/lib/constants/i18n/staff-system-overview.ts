@@ -101,7 +101,7 @@ const th = {
 	// ---- home area of pre-registered people
 	originTitle: 'ภูมิลำเนาของผู้ลงทะเบียนล่วงหน้า',
 	originDescription:
-		'จำนวนคนที่ลงทะเบียนล่วงหน้าแล้วแต่ยังไม่เข้าพัก แยกตามจังหวัด / อำเภอ / ตำบลของภูมิลำเนา และศูนย์ที่เลือกไว้',
+		'จำนวนคนที่รอเข้าศูนย์จากทุกช่องทาง คนที่ลงทะเบียนผ่านเว็บ คีออสก์ หลังบ้าน หรือนำเข้าทุกสถานะ (รวมคนที่เข้าพักหรือออกจากศูนย์แล้ว) และคนที่ยังไม่เลือกศูนย์ แยกตามจังหวัด / อำเภอ / ตำบลของภูมิลำเนา และศูนย์',
 	originEmpty: 'ไม่พบข้อมูลภูมิลำเนา',
 	province: 'จังหวัด',
 	district: 'อำเภอ',
@@ -204,7 +204,7 @@ const en: typeof th = {
 
 	originTitle: 'Home area of pre-registered people',
 	originDescription:
-		'People pre-registered but not yet checked in, by home province / district / sub-district and the chosen shelter',
+		'People waiting to check in from any channel, people registered through the web, kiosk, back office or import in any status (including those already staying or gone), and people with no shelter chosen yet, by home province / district / sub-district and shelter',
 	originEmpty: 'No home-area data found',
 	province: 'Province',
 	district: 'District',
