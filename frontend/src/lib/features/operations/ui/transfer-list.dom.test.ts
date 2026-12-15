@@ -32,7 +32,7 @@ vi.mock('../application/queries', () => {
 		useDisputeTransfer: mutation,
 		useResumeTransfer: mutation,
 		useTransferDestinations: () => ({
-			data: [{ code: 'SH002', name: 'ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่' }]
+			data: [{ code: 'SH002', name: 'ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่' }]
 		})
 	};
 });
@@ -161,7 +161,7 @@ describe('transfer route', () => {
 		});
 
 		const row = document.body.querySelector('tbody tr');
-		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่');
+		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่');
 		expect(row?.textContent).toContain('SH001 → SH002');
 	});
 });
