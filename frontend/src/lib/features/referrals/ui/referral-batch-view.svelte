@@ -57,7 +57,7 @@
 		</Card.Content>
 	</Card.Root>
 {:else}
-	<div class="mx-auto w-full max-w-5xl space-y-4 pb-6">
+	<div class="mx-auto w-full max-w-4xl space-y-4 pb-6">
 		{#if isM5Batch}
 			<M5BatchPanel {members} />
 		{/if}

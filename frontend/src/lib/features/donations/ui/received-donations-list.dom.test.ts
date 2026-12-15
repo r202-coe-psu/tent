@@ -332,6 +332,15 @@ describe('ReceivedDonationsList', () => {
 		expect(text()).toContain('พัง');
 	});
 
+	it('names the central warehouse and searches by request code in the m6 variant', () => {
+		mountList({ variant: 'm6' });
+		expect(text()).toContain('ยังไม่มีของจากคลังกลางที่รับแล้ว');
+		expect(text()).toContain('คลังต้นทางและเลขคำขอ');
+		expect(text()).toContain('ยืนยันกับ OneData M6');
+		expect(text()).not.toContain('บริจาค');
+		expect(document.getElementById('received-search-by')?.textContent).toContain('เลขคำขอ');
+	});
+
 	it('opens the row it was asked about', () => {
 		const onViewDetails = vi.fn();
 		mountList({ rows: [row(2)], onViewDetails });

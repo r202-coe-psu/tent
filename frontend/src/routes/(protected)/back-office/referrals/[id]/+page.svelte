@@ -44,36 +44,39 @@
 	{/if}
 </div>
 
-{#if referral}
-	<div class="pb-6">
-		<ReferralDetail {referral} />
-	</div>
-{:else if detailQuery.isError}
-	<Card.Root role="alert" class="border border-red-200 bg-white shadow-2xs">
-		<Card.Content class="flex flex-col items-center justify-center gap-3 py-16 text-center">
-			<TriangleAlert class="h-8 w-8 text-red-600" />
-			<h3 class="font-semibold text-foreground">โหลดประวัติการส่งต่อไม่สำเร็จ</h3>
-			<p class="text-sm text-muted-foreground">กรุณาลองใหม่อีกครั้ง หรือกลับไปเลือกรายการอื่น</p>
-			<Button variant="outline" onclick={() => detailQuery.refetch()} class="h-11 gap-2">
-				<RotateCw class="h-4 w-4" />
-				ลองใหม่
-			</Button>
-		</Card.Content>
-	</Card.Root>
-{:else if detailQuery.isSuccess}
-	<Card.Root class="border border-border/80 shadow-sm">
-		<Card.Content class="flex flex-col items-center justify-center gap-3 py-16 text-center">
-			<h3 class="font-semibold text-foreground">ไม่พบรายการส่งต่อนี้</h3>
-			<p class="text-sm text-muted-foreground">รายการอาจถูกลบหรือไม่มีในศูนย์นี้แล้ว</p>
-		</Card.Content>
-	</Card.Root>
-{:else}
-	<Card.Root class="border border-border/80 shadow-sm">
-		<Card.Content
-			class="flex flex-col items-center justify-center gap-2 py-24 text-muted-foreground"
-		>
-			<Loader2 class="h-8 w-8 animate-spin text-primary" />
-			<span class="text-sm font-medium">กำลังเปิดประวัติ...</span>
-		</Card.Content>
-	</Card.Root>
-{/if}
+<!-- Same reading width as the create form (`/referrals/new`). -->
+<div class="mx-auto w-full max-w-4xl">
+	{#if referral}
+		<div class="pb-6">
+			<ReferralDetail {referral} />
+		</div>
+	{:else if detailQuery.isError}
+		<Card.Root role="alert" class="border border-red-200 bg-white shadow-2xs">
+			<Card.Content class="flex flex-col items-center justify-center gap-3 py-16 text-center">
+				<TriangleAlert class="h-8 w-8 text-red-600" />
+				<h3 class="font-semibold text-foreground">โหลดประวัติการส่งต่อไม่สำเร็จ</h3>
+				<p class="text-sm text-muted-foreground">กรุณาลองใหม่อีกครั้ง หรือกลับไปเลือกรายการอื่น</p>
+				<Button variant="outline" onclick={() => detailQuery.refetch()} class="h-11 gap-2">
+					<RotateCw class="h-4 w-4" />
+					ลองใหม่
+				</Button>
+			</Card.Content>
+		</Card.Root>
+	{:else if detailQuery.isSuccess}
+		<Card.Root class="border border-border/80 shadow-sm">
+			<Card.Content class="flex flex-col items-center justify-center gap-3 py-16 text-center">
+				<h3 class="font-semibold text-foreground">ไม่พบรายการส่งต่อนี้</h3>
+				<p class="text-sm text-muted-foreground">รายการอาจถูกลบหรือไม่มีในศูนย์นี้แล้ว</p>
+			</Card.Content>
+		</Card.Root>
+	{:else}
+		<Card.Root class="border border-border/80 shadow-sm">
+			<Card.Content
+				class="flex flex-col items-center justify-center gap-2 py-24 text-muted-foreground"
+			>
+				<Loader2 class="h-8 w-8 animate-spin text-primary" />
+				<span class="text-sm font-medium">กำลังเปิดประวัติ...</span>
+			</Card.Content>
+		</Card.Root>
+	{/if}
+</div>

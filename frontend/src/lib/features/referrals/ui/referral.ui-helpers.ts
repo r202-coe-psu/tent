@@ -222,7 +222,7 @@ export function referralBatchPath(id: string): string {
 export type ReferralListParams = {
 	direction: ReferralDirectionFilter;
 	status: 'all' | ReferralStatus;
-	/** Server filter (CR-274 FR-4); `all` = medical-emergency + capacity, never `resource`. */
+	/** Server filter (CR-274 FR-4); `all` = medical-emergency + capacity, never `resource` (M6). */
 	referralType: 'all' | ReferralType;
 	/** Server channel filter (`dispatch_mode`); medical-emergency only (CR-274 FR-4a). */
 	channel: 'all' | DispatchMode;
@@ -232,7 +232,7 @@ export type ReferralListParams = {
 };
 
 const LIST_STATUSES: readonly string[] = ['draft', 'sent', 'accepted', 'rejected', 'closed'];
-const LIST_TYPES: readonly string[] = ['medical-emergency', 'capacity', 'resource'];
+const LIST_TYPES: readonly string[] = ['medical-emergency', 'capacity'];
 const LIST_CHANNELS: readonly string[] = ['m5', 'tracking'];
 
 /** Read list state from the URL; unknown values fall back to the defaults (`out`, all, empty). */
@@ -270,19 +270,30 @@ export type ReferralListOption<T extends string> = { value: 'all' | T; label: st
 
 /**
  * Type filter options for the caller's role (`allowed` from `referralTypesForRoles`, `null` = all).
- * A role with a single type gets no options (nothing to filter). The legacy `resource` option is
- * for SA / SM only — they still close old `resource` referrals (CR-274 D-1e).
+ * A role with a single type gets no options (nothing to filter). No `resource` option: resource
+ * requests belong to OneData M6, not this list.
  */
 export function referralListTypeOptions(
 	allowed: readonly ReferralType[] | null
 ): ReferralListOption<ReferralType>[] {
 	const all: { value: ReferralType; label: string }[] = [
 		{ value: 'medical-emergency', label: 'ส่งผู้ป่วยไปโรงพยาบาล' },
-		{ value: 'capacity', label: 'ย้ายไปศูนย์อื่น' },
-		{ value: 'resource', label: 'ขอสนับสนุนทรัพยากร (เดิม)' }
+		{ value: 'capacity', label: 'ย้ายไปศูนย์อื่น' }
 	];
 	const options = all.filter((o) => allowed === null || allowed.includes(o.value));
 	return options.length > 1 ? [{ value: 'all', label: 'ทุกประเภท' }, ...options] : [];
+}
+
+/**
+ * The channel filter only means something for hospital referrals (CR-274 FR-4a): it shows — and
+ * reaches the server — once the type is `medical-emergency`, or always for a one-type role
+ * (no type filter, e.g. medical_staff).
+ */
+export function referralChannelFilterApplies(
+	referralType: 'all' | ReferralType,
+	typeOptions: readonly unknown[]
+): boolean {
+	return typeOptions.length === 0 || referralType === 'medical-emergency';
 }
 
 /** Channel filter options — the system code is secondary text only (CR-274 §5). */
@@ -305,11 +316,23 @@ export const REFERRAL_TASK_TYPE: Record<ReferralCreateTask, ReferralType> = {
 	transfer: 'capacity'
 };
 
+/**
+ * The cards on the create page, in order: M5 first (D-5), then the tracking channel, then a
+ * shelter transfer. Each card fixes the task and channel; picking one shows its form below.
+ */
+export type ReferralCreateOption = 'm5' | 'tracking' | 'transfer';
+
+const CREATE_OPTION_STEP: Record<
+	ReferralCreateOption,
+	{ task: ReferralCreateTask; channel?: DispatchMode }
+> = {
+	m5: { task: 'hospital', channel: 'm5' },
+	tracking: { task: 'hospital', channel: 'tracking' },
+	transfer: { task: 'transfer' }
+};
+
 export type ReferralCreateStep =
-	| { kind: 'task'; tasks: ReferralCreateTask[] }
-	| { kind: 'channel' }
-	| { kind: 'form'; task: 'hospital'; channel: DispatchMode }
-	| { kind: 'form'; task: 'transfer' }
+	| { kind: 'pick'; options: ReferralCreateOption[]; selected: ReferralCreateOption | null }
 	| { kind: 'redirect'; to: string };
 
 /** URL of one create step; omitted parts leave the earlier step. */
@@ -323,37 +346,35 @@ export function referralCreatePath(
 	return text ? `${REFERRALS_PATH}/new?${text}` : `${REFERRALS_PATH}/new`;
 }
 
+/** URL that opens one card's form on the create page. */
+export function referralCreateOptionPath(option: ReferralCreateOption): string {
+	return referralCreatePath(CREATE_OPTION_STEP[option]);
+}
+
 /**
- * Which create step the URL asks for, given the role's referral types (`null` = all). An unknown
- * `task` / `dispatch_mode`, a task the role may not use (e.g. medical_staff + `transfer`) or a
- * channel on `transfer` goes back to the task step; a role with one task skips straight to it.
+ * Which cards the role sees and which one the URL picks, given the role's referral types
+ * (`null` = all). `?task=hospital` alone opens M5 (the default channel); an unknown value or a
+ * card the role may not use (e.g. medical_staff + `transfer`) goes back to the bare page.
  * The BFF still answers 403 on a type the role may not create — this only steers the page.
  */
 export function resolveReferralCreateStep(
 	params: URLSearchParams,
 	allowed: readonly ReferralType[] | null
 ): ReferralCreateStep {
-	const tasks = (Object.keys(REFERRAL_TASK_TYPE) as ReferralCreateTask[]).filter(
-		(t) => allowed === null || allowed.includes(REFERRAL_TASK_TYPE[t])
+	const options = (Object.keys(CREATE_OPTION_STEP) as ReferralCreateOption[]).filter(
+		(o) => allowed === null || allowed.includes(REFERRAL_TASK_TYPE[CREATE_OPTION_STEP[o].task])
 	);
 	const task = params.get('task');
 	const channel = params.get('dispatch_mode');
-	const back = (): ReferralCreateStep =>
-		tasks.length === 1
-			? { kind: 'redirect', to: referralCreatePath({ task: tasks[0] }) }
-			: { kind: 'redirect', to: referralCreatePath() };
+	const home: ReferralCreateStep = { kind: 'redirect', to: referralCreatePath() };
 
-	if (task === null) {
-		if (channel !== null) return back();
-		return tasks.length === 1 ? back() : { kind: 'task', tasks };
+	if (task === null) return channel === null ? { kind: 'pick', options, selected: null } : home;
+	if (task === 'hospital' && channel === null && options.includes('m5')) {
+		return { kind: 'redirect', to: referralCreateOptionPath('m5') };
 	}
-	if (!tasks.includes(task as ReferralCreateTask)) return back();
-	if (task === 'transfer') {
-		return channel === null ? { kind: 'form', task: 'transfer' } : back();
-	}
-	if (channel === null) return { kind: 'channel' };
-	if (LIST_CHANNELS.includes(channel)) {
-		return { kind: 'form', task: 'hospital', channel: channel as DispatchMode };
-	}
-	return back();
+	const selected = options.find((o) => {
+		const step = CREATE_OPTION_STEP[o];
+		return step.task === task && (step.channel ?? null) === channel;
+	});
+	return selected ? { kind: 'pick', options, selected } : home;
 }

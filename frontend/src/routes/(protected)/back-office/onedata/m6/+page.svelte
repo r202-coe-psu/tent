@@ -81,9 +81,11 @@
 	const awaitingCount = $derived(
 		queueRows.filter((row) => queueGroupOf(row.status) === 'awaiting').length
 	);
-	const queueFilter = $derived<DonationQueueFilter>(
-		parseQueueFilter(page.url.searchParams.get('filter'))
-	);
+	// M6 deliveries are never reviewed, so a stale `?filter=pending` shows everything instead.
+	const queueFilter = $derived.by<DonationQueueFilter>(() => {
+		const parsed = parseQueueFilter(page.url.searchParams.get('filter'));
+		return parsed === 'pending' ? 'all' : parsed;
+	});
 	let activeSearch = $state<SubmittedReceivedSearch | null>(null);
 	const receivedOpen = $derived(activeTab === 'receive' && queueFilter === 'received');
 	const receivedQuery = useReceivedDonations(
@@ -282,6 +284,7 @@
 				onRetry={() => queue.refetch()}
 				bind:filter={() => queueFilter, setQueueFilter}
 				onViewDetails={openRow}
+				variant="m6"
 			>
 				{#snippet received()}
 					<ReceivedDonationsList
@@ -297,6 +300,7 @@
 						onSearch={(term) => (activeSearch = term)}
 						onClearSearch={() => (activeSearch = null)}
 						onViewDetails={openRow}
+						variant="m6"
 					/>
 				{/snippet}
 				{#snippet actions()}

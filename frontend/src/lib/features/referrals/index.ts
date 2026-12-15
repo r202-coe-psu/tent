@@ -16,8 +16,7 @@ export type {
 } from './data/referral.repository';
 
 export { default as ReferralCreateForm } from './ui/referral-create-form.svelte';
-export { default as ReferralTaskStep } from './ui/referral-task-step.svelte';
-export { default as ReferralChannelStep } from './ui/referral-channel-step.svelte';
+export { default as ReferralTypePicker } from './ui/referral-type-picker.svelte';
 export { default as ReferralList } from './ui/referral-list.svelte';
 export { default as ReferralDetail } from './ui/referral-detail.svelte';
 export { default as ReferralBatchCards } from './ui/referral-batch-cards.svelte';

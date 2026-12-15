@@ -47,7 +47,8 @@
 		onRetry,
 		onSearch,
 		onClearSearch,
-		onViewDetails
+		onViewDetails,
+		variant = 'donation'
 	}: {
 		rows: PendingDonationRow[];
 		/** Shelter whose catalog the item picker lists. */
@@ -63,6 +64,11 @@
 		onSearch: (term: SubmittedReceivedSearch) => void;
 		onClearSearch: () => void;
 		onViewDetails: (row: PendingDonationRow) => void;
+		/**
+		 * `m6` = received central-warehouse deliveries (CR-274 FR-8): there is no donor to name or
+		 * call, so the name / phone searches are left out and the copy names the warehouse.
+		 */
+		variant?: 'donation' | 'm6';
 	} = $props();
 
 	const RECEIVED_BADGE = 'border-emerald-200 bg-emerald-50 text-emerald-900';
@@ -70,13 +76,35 @@
 	const unitsQuery = useUnitsOfMeasure();
 	const units = $derived(unitsQuery.data ?? []);
 
-	const SEARCH_TYPES: { value: ReceivedSearchBy; label: string; placeholder: string }[] = [
+	type SearchType = { value: ReceivedSearchBy; label: string; placeholder: string };
+	const DONATION_SEARCH_TYPES: SearchType[] = [
 		{ value: 'booking_ref', label: 'เลขใบ', placeholder: 'เลขใบเต็ม เช่น DN-306892' },
 		{ value: 'name', label: 'ชื่อผู้บริจาค', placeholder: 'ชื่อ นามสกุล หรือชื่อเต็ม (ตรงทั้งคำ)' },
 		{ value: 'phone', label: 'เบอร์โทร', placeholder: 'เบอร์เต็ม 10 หลัก เช่น 0812345678' },
 		{ value: 'item', label: 'สินค้า', placeholder: 'เลือกสินค้า' },
 		{ value: 'lot', label: 'เลขล็อต', placeholder: 'เช่น L-261029-001' }
 	];
+	// An M6 delivery's booking_ref is its M6 request code.
+	const M6_SEARCH_TYPES: SearchType[] = [
+		{ value: 'booking_ref', label: 'เลขคำขอ', placeholder: 'เลขคำขอเบิกเต็ม (ตรงทั้งคำ)' },
+		{ value: 'item', label: 'สินค้า', placeholder: 'เลือกสินค้า' },
+		{ value: 'lot', label: 'เลขล็อต', placeholder: 'เช่น L-261029-001' }
+	];
+	const SEARCH_TYPES = $derived(variant === 'm6' ? M6_SEARCH_TYPES : DONATION_SEARCH_TYPES);
+
+	const COPY = {
+		donation: {
+			empty: 'ยังไม่มีรายการของบริจาคที่รับแล้ว',
+			sourceHead: 'ผู้ส่งและรหัสคำขอ (DONOR INFO)',
+			contactHead: 'ติดต่อผู้บริจาค (CONTACT)'
+		},
+		m6: {
+			empty: 'ยังไม่มีของจากคลังกลางที่รับแล้ว',
+			sourceHead: 'คลังต้นทางและเลขคำขอ',
+			contactHead: 'ยืนยันกับ OneData M6'
+		}
+	} as const;
+	const copy = $derived(COPY[variant]);
 
 	// The form is a draft: nothing is asked until it is submitted.
 	// It starts from the search that is showing (coming back from a detail view remounts the list).
@@ -190,7 +218,7 @@
 	{#if searchTerm}
 		ไม่พบรายการที่ตรงกับ "{searchTerm.label}"
 	{:else}
-		ยังไม่มีรายการของบริจาคที่รับแล้ว
+		{copy.empty}
 	{/if}
 {/snippet}
 
@@ -320,13 +348,13 @@
 		<Table.Header>
 			<Table.Row class="border-b border-border bg-muted/15 text-xs font-bold text-muted-foreground">
 				<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
-					>ผู้ส่งและรหัสคำขอ (DONOR INFO)</Table.Head
+					>{copy.sourceHead}</Table.Head
 				>
 				<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
 					>รายการที่รับ (ITEMS RECEIVED)</Table.Head
 				>
 				<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
-					>ติดต่อผู้บริจาค (CONTACT)</Table.Head
+					>{copy.contactHead}</Table.Head
 				>
 				<Table.Head class="px-6 py-4 text-right text-xs font-bold text-foreground/80"
 					>การจัดการ (ACTION)</Table.Head

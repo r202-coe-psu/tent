@@ -11,6 +11,7 @@
 		parseReferralListParams,
 		referralCreatePath,
 		referralListTypeOptions,
+		referralChannelFilterApplies,
 		referralTypesForRoles,
 		type DispatchMode,
 		type ReferralDirectionFilter,
@@ -23,10 +24,13 @@
 	// Tab, status, type, channel, search and page live in the URL so back, refresh and share keep them.
 	const params = $derived(parseReferralListParams(page.url.searchParams));
 
-	// The legacy `resource` option is for SA / SM only; medical_staff get no type filter (D-1e).
+	// SA / SM filter hospital / transfer (resource is M6's); medical_staff get no type filter.
 	const typeOptions = $derived(
 		referralListTypeOptions(referralTypesForRoles(authStore.user?.roles ?? [], getShelterCode()))
 	);
+
+	// A channel left in the URL from the hospital type is ignored once another type is picked.
+	const channelApplies = $derived(referralChannelFilterApplies(params.referralType, typeOptions));
 
 	let listSection = $state<HTMLElement>();
 
@@ -46,7 +50,7 @@
 		direction: params.direction,
 		status: params.status === 'all' ? undefined : params.status,
 		referralType: params.referralType === 'all' ? undefined : params.referralType,
-		dispatchMode: params.channel === 'all' ? undefined : params.channel
+		dispatchMode: channelApplies && params.channel !== 'all' ? params.channel : undefined
 	}));
 	// One API page per screen; pages already fetched stay cached so "previous" needs no refetch.
 	const pages = $derived(listQuery.data?.pages ?? []);
@@ -122,7 +126,11 @@
 		referralType={params.referralType}
 		{typeOptions}
 		onReferralTypeChange={(next: 'all' | ReferralType) =>
-			updateParams({ referralType: next, page: 1 })}
+			updateParams({
+				referralType: next,
+				channel: next === 'medical-emergency' ? params.channel : 'all',
+				page: 1
+			})}
 		channel={params.channel}
 		onChannelChange={(next: 'all' | DispatchMode) => updateParams({ channel: next, page: 1 })}
 		search={params.q}

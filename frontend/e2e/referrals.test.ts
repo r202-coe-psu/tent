@@ -33,13 +33,11 @@ const HOSPITAL_TRACKING_URL = /\/referrals\/new\?task=hospital&dispatch_mode=tra
 
 /**
  * From the referral list, open the hospital form on the tracking channel (CR-274 FR-1/FR-2):
- * the create page opens on the task cards, then the channel step.
+ * the create page shows the type cards; picking one opens its form below.
  */
 async function openHospitalTrackingForm(page: Page) {
 	await page.getByRole('link', { name: /สร้างรายการส่งต่อ/ }).click();
-	await page.getByRole('link', { name: /ส่งผู้ป่วยไปโรงพยาบาล/ }).click();
-	await page.getByRole('radio', { name: /บันทึกติดตาม/ }).check();
-	await page.getByRole('link', { name: 'ถัดไป' }).click();
+	await page.getByRole('link', { name: /บันทึกติดตามการส่งผู้ป่วย/ }).click();
 	await expect(page).toHaveURL(HOSPITAL_TRACKING_URL);
 }
 

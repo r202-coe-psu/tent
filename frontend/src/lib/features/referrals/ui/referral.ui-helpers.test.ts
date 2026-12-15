@@ -12,7 +12,9 @@ import {
 	getClosedSubLabel,
 	buildReferralListHref,
 	referralCreatePath,
+	referralCreateOptionPath,
 	referralListTypeOptions,
+	referralChannelFilterApplies,
 	resolveReferralCreateStep,
 	parseReferralListParams,
 	referralBatchPath,
@@ -138,9 +140,13 @@ describe('list URL params', () => {
 
 	it('round-trips the type and channel filters under the BFF query names (CR-274 FR-4, FR-6)', () => {
 		const parsed = parseReferralListParams(
-			new URLSearchParams('referral_type=resource&dispatch_mode=m5')
+			new URLSearchParams('referral_type=capacity&dispatch_mode=m5')
 		);
-		expect(parsed).toMatchObject({ referralType: 'resource', channel: 'm5' });
+		expect(parsed).toMatchObject({ referralType: 'capacity', channel: 'm5' });
+		// resource is M6's — an old bookmark falls back to every type.
+		expect(
+			parseReferralListParams(new URLSearchParams('referral_type=resource')).referralType
+		).toBe('all');
 		expect(buildReferralListHref({ referralType: 'capacity', channel: 'tracking' })).toBe(
 			'/back-office/referrals?referral_type=capacity&dispatch_mode=tracking'
 		);
@@ -152,13 +158,25 @@ describe('list URL params', () => {
 	});
 });
 
+describe('referralChannelFilterApplies (CR-274 FR-4a)', () => {
+	const sa = referralListTypeOptions(null);
+	it('applies only under the hospital type for SA / SM', () => {
+		expect(referralChannelFilterApplies('medical-emergency', sa)).toBe(true);
+		expect(referralChannelFilterApplies('all', sa)).toBe(false);
+		expect(referralChannelFilterApplies('capacity', sa)).toBe(false);
+	});
+
+	it('always applies for a one-type role (no type filter)', () => {
+		expect(referralChannelFilterApplies('all', [])).toBe(true);
+	});
+});
+
 describe('referralListTypeOptions (CR-274 FR-4, D-1e)', () => {
-	it('gives SA / SM the legacy resource option', () => {
+	it('gives SA / SM both types and no resource option (resource is M6)', () => {
 		expect(referralListTypeOptions(null).map((o) => o.value)).toEqual([
 			'all',
 			'medical-emergency',
-			'capacity',
-			'resource'
+			'capacity'
 		]);
 	});
 
@@ -172,26 +190,32 @@ describe('resolveReferralCreateStep (CR-274 §1, FR-1, FR-15, AC-2)', () => {
 		resolveReferralCreateStep(new URLSearchParams(qs), allowed);
 	const MED = ['medical-emergency'] as const;
 
-	it('shows the two task cards to SA / SM', () => {
-		expect(step('')).toEqual({ kind: 'task', tasks: ['hospital', 'transfer'] });
+	it('shows the three cards, M5 first, with nothing picked', () => {
+		expect(step('')).toEqual({
+			kind: 'pick',
+			options: ['m5', 'tracking', 'transfer'],
+			selected: null
+		});
 	});
 
-	it('maps each URL to its step', () => {
-		expect(step('task=hospital')).toEqual({ kind: 'channel' });
-		expect(step('task=hospital&dispatch_mode=m5')).toEqual({
-			kind: 'form',
-			task: 'hospital',
-			channel: 'm5'
-		});
-		expect(step('task=hospital&dispatch_mode=tracking')).toEqual({
-			kind: 'form',
-			task: 'hospital',
-			channel: 'tracking'
-		});
-		expect(step('task=transfer')).toEqual({ kind: 'form', task: 'transfer' });
+	it('maps each URL to its picked card', () => {
+		const picked = (qs: string) => {
+			const s = step(qs);
+			return s.kind === 'pick' ? s.selected : s;
+		};
+		expect(picked('task=hospital&dispatch_mode=m5')).toBe('m5');
+		expect(picked('task=hospital&dispatch_mode=tracking')).toBe('tracking');
+		expect(picked('task=transfer')).toBe('transfer');
 	});
 
-	it('sends unknown or mismatched values back to the task step', () => {
+	it('opens M5 when the hospital task has no channel', () => {
+		expect(step('task=hospital')).toEqual({
+			kind: 'redirect',
+			to: '/back-office/referrals/new?task=hospital&dispatch_mode=m5'
+		});
+	});
+
+	it('sends unknown or mismatched values back to the bare page', () => {
 		const home = { kind: 'redirect', to: '/back-office/referrals/new' };
 		expect(step('task=resource')).toEqual(home);
 		expect(step('task=hospital&dispatch_mode=phone')).toEqual(home);
@@ -199,11 +223,12 @@ describe('resolveReferralCreateStep (CR-274 §1, FR-1, FR-15, AC-2)', () => {
 		expect(step('dispatch_mode=m5')).toEqual(home);
 	});
 
-	it('skips medical_staff past the single card and refuses transfer', () => {
-		const hospital = { kind: 'redirect', to: '/back-office/referrals/new?task=hospital' };
-		expect(step('', MED)).toEqual(hospital);
-		expect(step('task=transfer', MED)).toEqual(hospital);
-		expect(step('task=hospital', MED)).toEqual({ kind: 'channel' });
+	it('shows medical_staff the two hospital cards and refuses transfer', () => {
+		expect(step('', MED)).toEqual({ kind: 'pick', options: ['m5', 'tracking'], selected: null });
+		expect(step('task=transfer', MED)).toEqual({
+			kind: 'redirect',
+			to: '/back-office/referrals/new'
+		});
 	});
 
 	it('builds the step URLs of the §1 table', () => {
@@ -214,6 +239,10 @@ describe('resolveReferralCreateStep (CR-274 §1, FR-1, FR-15, AC-2)', () => {
 		expect(referralCreatePath({ task: 'hospital', channel: 'm5' })).toBe(
 			'/back-office/referrals/new?task=hospital&dispatch_mode=m5'
 		);
+		expect(referralCreateOptionPath('tracking')).toBe(
+			'/back-office/referrals/new?task=hospital&dispatch_mode=tracking'
+		);
+		expect(referralCreateOptionPath('transfer')).toBe('/back-office/referrals/new?task=transfer');
 	});
 
 	it('round-trips the page and drops page 1 or junk', () => {

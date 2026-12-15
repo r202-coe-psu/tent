@@ -7,9 +7,7 @@
 >
 	<ShieldAlert class="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
 	<div class="space-y-1">
-		<h4 class="text-sm leading-none font-semibold">
-			นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์ (NFR-5 / FR-48)
-		</h4>
+		<h4 class="text-sm leading-none font-semibold">นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์</h4>
 		<p class="text-xs leading-normal text-amber-700 dark:text-amber-400/80">
 			ข้อมูลทางการแพทย์และข้อมูลระบุตัวตน (PII) จะถูกเซ็นเซอร์ (Redact)
 			โดยอัตโนมัติสำหรับผู้ใช้ภายนอกโรงพยาบาล

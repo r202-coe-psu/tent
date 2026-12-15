@@ -38,6 +38,7 @@
 		referralDetailPath,
 		resolveEvacueeName,
 		REFERRAL_LIST_CHANNEL_OPTIONS,
+		referralChannelFilterApplies,
 		type ReferralListOption
 	} from './referral.ui-helpers';
 
@@ -100,6 +101,8 @@
 	function getEvacueeName(referral: Referral): string {
 		return resolveEvacueeName(referral.evacuee_summary);
 	}
+
+	const showChannel = $derived(referralChannelFilterApplies(referralType, typeOptions));
 
 	// Typing updates this immediately; it re-syncs whenever the `search` prop changes (URL back/forward).
 	let searchInput = $derived(search);
@@ -302,10 +305,14 @@
 				onReferralTypeChange?.(v as 'all' | ReferralType)
 			)}
 		{/if}
+	</div>
+
+	<!-- Channel sits on its own row, only under "ส่งผู้ป่วยไปโรงพยาบาล" (CR-274 FR-4a) -->
+	{#if showChannel}
 		{@render chips('กรองตามช่องทาง', REFERRAL_LIST_CHANNEL_OPTIONS, channel, (v) =>
 			onChannelChange?.(v as 'all' | DispatchMode)
 		)}
-	</div>
+	{/if}
 
 	<!-- Status tabs (server query) -->
 	<div
