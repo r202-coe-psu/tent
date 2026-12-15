@@ -142,6 +142,7 @@
 			<Field.Root>
 				<Field.Label for="merge-target">รวมเข้ากับสินค้า</Field.Label>
 				<ItemCombobox
+					class="min-h-10 rounded-lg shadow-2xs"
 					id="merge-target"
 					items={pickerItems}
 					value={targetId}
@@ -174,8 +175,8 @@
 						<span class="tabular-nums">{lots.length}</span> ล็อต
 					</p>
 					<p class="text-slate-600">
-						ล็อตเดิมคงวันหมดอายุและที่จัดเก็บไว้
-						ประวัติความเคลื่อนไหวจะบันทึกเป็นรายการปรับยอดเหตุผล “รวมสินค้า” และไม่สามารถย้อนกลับได้
+						ล็อตเดิมคงวันหมดอายุและที่จัดเก็บไว้ ประวัติคลังจะบันทึกเป็นรายการปรับยอดเหตุผล
+						“รวมสินค้า” และไม่สามารถย้อนกลับได้
 					</p>
 				</div>
 			{/if}

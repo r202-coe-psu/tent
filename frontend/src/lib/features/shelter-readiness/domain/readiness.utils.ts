@@ -8,6 +8,17 @@ import type {
 } from './readiness.types';
 import { getReadinessCatalogByTier } from './readiness-catalog';
 
+const READINESS_TIER_LABELS: Record<ReadinessTier, string> = {
+	community: 'ระดับชุมชน',
+	local_admin: 'ระดับ อปท.',
+	city: 'ระดับเมือง'
+};
+
+/** Short Thai label of an assessment tier (badges, toasts, dialogs). */
+export function readinessTierLabel(tier: ReadinessTier): string {
+	return READINESS_TIER_LABELS[tier];
+}
+
 /**
  * Calculates tally summary counts for all checklist items.
  */

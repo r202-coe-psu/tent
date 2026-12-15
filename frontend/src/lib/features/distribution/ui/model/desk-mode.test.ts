@@ -20,20 +20,20 @@ const ticket = (requisition_type: 'food' | 'supplies', status: RequisitionTicket
 describe('desk mode steps', () => {
 	it('numbers each mode from 1 in its own order', () => {
 		expect(DESK_MODES.food.steps.map((tab) => stepLabel('food', tab))).toEqual([
-			'1. รับของถึงจุดแจก',
+			'1. ตรวจรับพัสดุ',
 			'2. แจกอาหารปรุงสุก',
 			'3. ปิดรอบ & คืนของ'
 		]);
 		expect(DESK_MODES.supplies.steps.map((tab) => stepLabel('supplies', tab))).toEqual([
-			'1. รับของถึงจุดแจก',
-			'2. จ่ายพัสดุ & ยืม-คืน',
-			'3. รับคืนสิ่งของ',
+			'1. ตรวจรับพัสดุ',
+			'2. แจกจ่าย & ให้ยืมพัสดุ',
+			'3. รับคืนสิ่งของที่ยืม',
 			'4. ปิดรอบ & คืนของ'
 		]);
 	});
 
 	it('leaves a step the mode does not have unnumbered', () => {
-		expect(stepLabel('food', 'returns')).toBe('รับคืนสิ่งของ');
+		expect(stepLabel('food', 'returns')).toBe('รับคืนสิ่งของที่ยืม');
 	});
 });
 

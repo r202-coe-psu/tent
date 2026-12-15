@@ -19,6 +19,7 @@ import {
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
@@ -649,15 +650,20 @@ export async function deployDailySopRoleMangoIndexes(db: string): Promise<void> 
 	}
 }
 
-/** Idempotent deploy of the index behind the meal coverage report's logs-by-day read (#1300). */
+/**
+ * Idempotent deploy of the `distribution_log` indexes: logs by Thai day (meal coverage report,
+ * #1300) and logs by recipient (evacuee profile food tab, #1646).
+ */
 export async function deployDistributionLogDayMangoIndex(db: string): Promise<void> {
-	const res = await adminRaw(`/${db}/_index`, 'POST', DISTRIBUTION_LOG_DAY_MANGO_INDEX);
-	if (res.status >= 400) {
-		const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
-		throw new ServiceError(
-			'INTERNAL',
-			`Mango index ${DISTRIBUTION_LOG_DAY_MANGO_INDEX.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
-		);
+	for (const def of [DISTRIBUTION_LOG_DAY_MANGO_INDEX, DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX]) {
+		const res = await adminRaw(`/${db}/_index`, 'POST', def);
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
 	}
 }
 

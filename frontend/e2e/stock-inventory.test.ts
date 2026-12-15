@@ -471,15 +471,17 @@ test.describe('Stock Inventory & Warehouse Operations (/back-office/supply)', ()
 		// Wait for reactive queries to resolve and verify count is at least 1
 		await expect(expiredCard.getByText(/^[1-9]\d*/)).toBeVisible({ timeout: 10_000 });
 
-		// 2. Search Item 2 and check "หมดอายุ" badge
+		// 2. Search Item 2 and check "หมดอายุแล้ว" badge
 		const searchInput = page.getByPlaceholder('ค้นหาชื่อ / SKU / สแกนบาร์โค้ด');
 		await searchInput.fill(item2Name);
 
 		const row2 = page.getByRole('row').filter({ hasText: item2Name });
 		await expect(row2).toBeVisible({ timeout: 10_000 });
-		await expect(row2.getByText('หมดอายุ').filter({ visible: true })).toBeVisible();
+		await expect(
+			row2.getByText('หมดอายุแล้ว', { exact: true }).filter({ visible: true })
+		).toBeVisible();
 
-		// 3. Click Attention Card "หมดอายุ" to filter table by expired status
+		// 3. Click Attention Card "หมดอายุแล้ว" to filter table by expired status
 		await searchInput.fill('');
 		await expiredCard.click();
 		await expect(page).toHaveURL(/status=expired/);

@@ -1,40 +1,93 @@
 <script lang="ts">
-	import type { ReadinessItemStatus, ReadinessQuestionAnswer } from '../domain/readiness.types';
+	import type { SuperForm } from 'sveltekit-superforms';
+	import type { ReadinessItemStatus } from '../domain/readiness.types';
+	import type { ReadinessAssessmentFormValues } from '../domain/readiness.form';
+	import { Button } from '$lib/components/ui/button';
+	import { Input } from '$lib/components/ui/input';
+	import * as ToggleGroup from '$lib/components/ui/toggle-group';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleX from '@lucide/svelte/icons/circle-x';
 	import MessageSquare from '@lucide/svelte/icons/message-square';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 
 	interface Props {
-		index: number;
-		item: ReadinessQuestionAnswer;
+		form: SuperForm<ReadinessAssessmentFormValues>;
+		/** Position of this question in the form's `items` array (shown 1-based). */
+		itemIndex: number;
 		readOnly?: boolean;
-		onChangeStatus: (newStatus: ReadinessItemStatus) => void;
-		onChangeNote: (newNote: string) => void;
+		/** Called after the assessor picks a status (e.g. to let the page react). */
+		onChangeStatus?: (newStatus: ReadinessItemStatus) => void;
 	}
 
-	let { index, item, readOnly = false, onChangeStatus, onChangeNote }: Props = $props();
+	let { form, itemIndex, readOnly = false, onChangeStatus }: Props = $props();
 
-	let showNote = $state(false);
+	// The form instance is created once by the page and never swapped.
+	// svelte-ignore state_referenced_locally
+	const { form: formData } = form;
 
-	$effect(() => {
-		if (item.note) {
-			showNote = true;
+	// Derived per field: the store hands back the same (mutated) item object on every edit, so a
+	// derived item object would never notify.
+	const title = $derived($formData.items[itemIndex]?.title ?? '');
+	const description = $derived($formData.items[itemIndex]?.description);
+	const importance = $derived($formData.items[itemIndex]?.importance ?? 'optional');
+	const status = $derived($formData.items[itemIndex]?.status ?? 'unassessed');
+	const note = $derived($formData.items[itemIndex]?.note ?? '');
+
+	const statusOptions: {
+		value: Exclude<ReadinessItemStatus, 'unassessed'>;
+		label: string;
+		icon: typeof CircleCheck;
+		activeClass: string;
+	}[] = [
+		{
+			value: 'fully_ready',
+			label: 'มีครบ',
+			icon: CircleCheck,
+			activeClass:
+				'text-emerald-700 hover:bg-emerald-50/60 hover:text-emerald-800 data-[state=on]:border-emerald-400 data-[state=on]:bg-emerald-50 data-[state=on]:font-bold data-[state=on]:text-emerald-800'
+		},
+		{
+			value: 'partial',
+			label: 'มีบางส่วน',
+			icon: CircleAlert,
+			activeClass:
+				'text-amber-700 hover:bg-amber-50/60 hover:text-amber-800 data-[state=on]:border-amber-400 data-[state=on]:bg-amber-50 data-[state=on]:font-bold data-[state=on]:text-amber-800'
+		},
+		{
+			value: 'none',
+			label: 'ไม่มี',
+			icon: CircleX,
+			activeClass:
+				'text-rose-700 hover:bg-rose-50/60 hover:text-rose-800 data-[state=on]:border-rose-400 data-[state=on]:bg-rose-50 data-[state=on]:font-bold data-[state=on]:text-rose-800'
 		}
-	});
+	];
 
-	function handleStatusChange(newStatus: ReadinessItemStatus) {
-		onChangeStatus(newStatus);
+	/** The note box is open once the assessor asked for it, or whenever a note already exists. */
+	let noteRequested = $state(false);
+	const showNote = $derived(noteRequested || note !== '');
+
+	function setStatus(newStatus: ReadinessItemStatus) {
+		if (readOnly) return;
+		$formData.items[itemIndex].status = newStatus;
+		onChangeStatus?.(newStatus);
 		if (newStatus === 'none' || newStatus === 'partial') {
-			showNote = true;
+			noteRequested = true;
 		}
+	}
+
+	function setNote(note: string) {
+		if (readOnly) return;
+		$formData.items[itemIndex].note = note;
 	}
 
 	function handleRemoveNote() {
-		onChangeNote('');
-		showNote = false;
+		setNote('');
+		noteRequested = false;
 	}
 
 	const importanceConfig = $derived.by(() => {
-		switch (item.importance) {
+		switch (importance) {
 			case 'mandatory':
 				return {
 					label: 'จำเป็นต้องมี',
@@ -64,7 +117,7 @@
 				<span
 					class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-100 text-2xs font-bold text-slate-700 tabular-nums"
 				>
-					{index}
+					{itemIndex + 1}
 				</span>
 				<span
 					class="inline-flex items-center rounded-md border px-2 py-0.5 text-2xs font-bold {importanceConfig.badgeClass}"
@@ -72,99 +125,87 @@
 					{importanceConfig.label}
 				</span>
 				<h4 class="text-sm leading-snug font-semibold text-slate-900">
-					{item.title}
+					{title}
 				</h4>
 			</div>
 
-			{#if item.description}
+			{#if description}
 				<p class="pl-7 text-xs text-slate-500">
-					{item.description}
+					{description}
 				</p>
 			{/if}
 		</div>
 
 		<!-- Status Selection Control -->
 		<div class="flex shrink-0 items-center gap-1.5 self-start pt-1 md:pt-0">
-			<!-- Option: มีครบ -->
-			<button
-				type="button"
+			<ToggleGroup.Root
+				type="single"
+				variant="outline"
+				size="sm"
+				spacing={1}
 				disabled={readOnly}
-				onclick={() => handleStatusChange('fully_ready')}
-				class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all {item.status ===
-				'fully_ready'
-					? 'border-emerald-400 bg-emerald-50 font-bold text-emerald-800 shadow-2xs'
-					: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}"
+				aria-label="สถานะ: {title}"
+				bind:value={
+					() => (status === 'unassessed' ? '' : status),
+					// Clicking the active option would clear it; a status can only be changed, not unset.
+					(v) => v && setStatus(v as ReadinessItemStatus)
+				}
 			>
-				<span>✅ มีครบ</span>
-			</button>
-
-			<!-- Option: มีบางส่วน -->
-			<button
-				type="button"
-				disabled={readOnly}
-				onclick={() => handleStatusChange('partial')}
-				class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all {item.status ===
-				'partial'
-					? 'border-amber-400 bg-amber-50 font-bold text-amber-800 shadow-2xs'
-					: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}"
-			>
-				<span>⚠️ มีบางส่วน</span>
-			</button>
-
-			<!-- Option: ไม่มี -->
-			<button
-				type="button"
-				disabled={readOnly}
-				onclick={() => handleStatusChange('none')}
-				class="inline-flex items-center gap-1 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all {item.status ===
-				'none'
-					? 'border-rose-400 bg-rose-50 font-bold text-rose-800 shadow-2xs'
-					: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}"
-			>
-				<span>❌ ไม่มี</span>
-			</button>
+				{#each statusOptions as opt (opt.value)}
+					<ToggleGroup.Item
+						value={opt.value}
+						class="h-auto rounded-lg border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold {opt.activeClass}"
+					>
+						<opt.icon class="size-3.5" aria-hidden="true" />
+						{opt.label}
+					</ToggleGroup.Item>
+				{/each}
+			</ToggleGroup.Root>
 		</div>
 	</div>
 
 	<!-- Note Section -->
 	<div class="mt-3 pl-7">
 		{#if readOnly}
-			{#if item.note}
+			{#if note}
 				<div
 					class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-700"
 				>
 					<span class="font-semibold text-slate-800">หมายเหตุ:</span>
-					{item.note}
+					{note}
 				</div>
 			{/if}
 		{:else if showNote}
 			<div class="flex items-center gap-1.5">
-				<input
+				<Input
 					type="text"
-					value={item.note ?? ''}
-					oninput={(e) => onChangeNote((e.currentTarget as HTMLInputElement).value)}
+					bind:value={() => note, setNote}
+					aria-label="หมายเหตุ: {title}"
 					placeholder="ระบุข้อสังเกต หรือสิ่งที่ต้องจัดหาเพิ่มเติม..."
-					class="h-8 w-full rounded-md border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-800 focus:border-sky-500 focus:bg-white focus:outline-hidden"
+					class="h-8 bg-slate-50/70 text-xs focus-visible:bg-white"
 				/>
-				<button
+				<Button
 					type="button"
+					variant="outline"
+					size="sm"
 					onclick={handleRemoveNote}
 					title="ลบหมายเหตุ"
-					class="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2.5 text-2xs font-medium text-rose-600 transition-colors hover:border-rose-200 hover:bg-rose-50"
+					class="h-8 shrink-0 gap-1 border-slate-200 bg-slate-50 px-2.5 text-2xs font-medium text-rose-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
 				>
 					<Trash2 class="size-3.5" />
 					<span>ลบ</span>
-				</button>
+				</Button>
 			</div>
 		{:else}
-			<button
+			<Button
 				type="button"
-				onclick={() => (showNote = true)}
-				class="flex w-full cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-slate-200/90 bg-slate-50/40 px-3 py-1.5 text-left text-2xs font-medium text-slate-400 transition-all hover:border-sky-300 hover:bg-sky-50/50 hover:text-sky-700"
+				variant="outline"
+				onclick={() => (noteRequested = true)}
+				class="h-auto w-full cursor-pointer justify-start gap-1.5 rounded-lg border-dashed border-slate-200/90 bg-slate-50/40 px-3 py-1.5 text-left text-2xs font-medium text-slate-400 transition-all hover:border-primary/30 hover:bg-primary/5 hover:text-primary"
 			>
 				<MessageSquare class="size-3.5 shrink-0" />
 				<span>+ เพิ่มหมายเหตุสำหรับข้อนี้...</span>
-			</button>
+			</Button>
 		{/if}
 	</div>
 </div>

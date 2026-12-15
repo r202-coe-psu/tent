@@ -710,6 +710,37 @@ export const isControlComplete = (
 	return !notesRequired(control.status) || control.notes.trim().length > 0;
 };
 
+/** Superforms client schema for the role assessment form (one entry per question id). */
+export const dailySopRoleFormSchema = z.object({
+	answers: z.record(
+		z.string(),
+		z
+			.object({
+				status: z.enum(['Pass', 'Fail', 'Pending']).nullable(),
+				notes: z.string(),
+				observations: z.string(),
+				measured_values: z.record(
+					z.string(),
+					z
+						.number({ error: 'กรุณากรอกเป็นตัวเลข' })
+						.refine(Number.isFinite, 'กรุณากรอกเป็นตัวเลข')
+						.refine((value) => value >= 0, 'ต้องไม่ติดลบ')
+						.nullable()
+				)
+			})
+			.superRefine((answer, ctx) => {
+				if (notesRequired(answer.status) && !answer.notes.trim())
+					ctx.addIssue({
+						code: 'custom',
+						path: ['notes'],
+						message: 'กรุณาระบุข้อมูลที่ยังรอ'
+					});
+			})
+	)
+});
+
+export type DailySopRoleFormValues = z.infer<typeof dailySopRoleFormSchema>;
+
 export const canCompleteRoleDraft = (
 	draft: DailySopRoleDraft,
 	role: DailySopRoleCode,

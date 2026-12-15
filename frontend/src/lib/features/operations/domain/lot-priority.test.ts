@@ -285,6 +285,15 @@ describe('lotPriorityReason (FR-A6)', () => {
 		);
 	});
 
+	it('counts whole days left the way the expiry date reads, never below 1', () => {
+		expect(lotPriorityReason(lot('a', { expiresInDays: 300.7 }), DRY, NOW)).toBe(
+			'หมดอายุอีก 300 วัน'
+		);
+		expect(lotPriorityReason(lot('a', { expiresInDays: 0.4 }), DRY, NOW)).toBe(
+			'หมดอายุอีก 1 วัน (เร่งด่วน)'
+		);
+	});
+
 	it('shelf-life derived daysLeft is labelled as shelf life', () => {
 		expect(lotPriorityReason(lot('a', { ageDays: 10 }), { shelf_life_days: 100 }, NOW)).toBe(
 			'อายุเก็บรักษาเหลือ 90 วัน · อยู่ในคลัง 10 วัน'

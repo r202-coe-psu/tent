@@ -62,6 +62,31 @@ afterEach(async () => {
 	vi.clearAllMocks();
 });
 
+describe('EvacueeStatusModal shell', () => {
+	it('is the shared edit dialog: labelled title, description, one close button and cancel / confirm', async () => {
+		langState.current = 'en';
+		instance = mount(EvacueeStatusModal, {
+			target: document.body,
+			props: {
+				show: true,
+				evacuee,
+				statusConfig,
+				onClose: () => {},
+				onUpdateStatus: async () => {}
+			}
+		});
+		await settle();
+		const dialog = document.body.querySelector('[role="dialog"]')!;
+		const title = document.getElementById(dialog.getAttribute('aria-labelledby')!);
+		expect(title?.textContent).toBe('Edit stay status');
+		expect(dialog.textContent).toContain('Choose the new stay status');
+		expect(dialog.querySelectorAll('button[aria-label="Close"]')).toHaveLength(1);
+		expect(
+			[...dialog.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Cancel')
+		).toHaveLength(2);
+	});
+});
+
 describe('EvacueeStatusModal toasts', () => {
 	it('explains in English that a temporary leave needs a reason when the staff language is EN', async () => {
 		langState.current = 'en';

@@ -1,7 +1,7 @@
 /**
  * Kitchen meal-session group targets (#770) against the real local CouchDB.
  *
- * The "เป้าหมายตามกลุ่มความต้องการ" table on ครัวกลางและอาหาร splits each menu's recorded yield
+ * The "เป้าหมายตามกลุ่มความต้องการ" table on ครัวและอาหาร splits each menu's recorded yield
  * across its tagged groups by priority fill — one plate counts for one group only, narrow-tagged
  * menus fill first, leftovers show as "เกิน" — and groups with no target collapse into one grey
  * "ไม่มีเป้าหมาย" row that the summary badge does not count.

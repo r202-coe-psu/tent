@@ -367,12 +367,12 @@ describe('closedAtIntakeMessage', () => {
 		}
 	});
 
-	it('names the booking and its status, and points a closed one to walk-in', () => {
+	it('names the booking and its status, and points a closed one to the counter-intake form', () => {
 		expect(closedAtIntakeMessage('DN-1', 'cancelled')).toBe(
-			'ใบจอง DN-1 ยกเลิกการจองแล้ว — รับเข้าคลังไม่ได้ ถ้าของอยู่ที่เคาน์เตอร์จริงให้กรอกข้อมูลใหม่ผ่าน "ลงทะเบียน Walk-in"'
+			'ใบจอง DN-1 ยกเลิกการจองแล้ว — รับเข้าคลังไม่ได้ ถ้าของอยู่ที่เคาน์เตอร์จริงให้กรอกข้อมูลใหม่ผ่าน "รับบริจาคหน้าเคาน์เตอร์"'
 		);
 		for (const status of ['rejected', 'redirected', 'expired']) {
-			expect(closedAtIntakeMessage('DN-1', status)).toContain('Walk-in');
+			expect(closedAtIntakeMessage('DN-1', status)).toContain('รับบริจาคหน้าเคาน์เตอร์');
 		}
 	});
 

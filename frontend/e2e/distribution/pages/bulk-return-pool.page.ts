@@ -1,7 +1,7 @@
 /**
  * Page object for the bulk return pool v3 board (`BulkReturnPoolBoard`), which sits on both staff
  * surfaces: back-office (`/back-office/distribution`, tab "กองรับคืนพัสดุ") and the onsite desk
- * (`/onsite/distribution`, tab "4. รับคืนสิ่งของ", under `LoanReturnCard`).
+ * (`/onsite/distribution`, tab "4. รับคืนสิ่งของที่ยืม", under `LoanReturnCard`).
  *
  * The feature has no `data-testid`: locators are roles, accessible names and element ids, and every
  * Thai string lives in `POOL_COPY` so a copy change is one edit. Pool names are unique per scenario,
@@ -13,11 +13,11 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { SeededItem, SeededRecipient } from '../distribution';
-import { DeskPage, escapeRegExp } from './desk.page';
+import { DeskPage, escapeRegExp, recipientNamePattern } from './desk.page';
 
 export const POOL_COPY = {
 	boardHeading: 'กองรับคืน',
-	backOfficeHeading: 'ระบบเบิกจ่ายพัสดุและอาหาร',
+	backOfficeHeading: 'จัดการเบิกจ่ายพัสดุและอาหาร',
 	backOfficeTab: 'กองรับคืนพัสดุ',
 	showCancelledToggle: '#bulk-pool-show-cancelled',
 
@@ -117,13 +117,13 @@ export class BulkReturnPoolBoard {
 	async gotoBackOffice(): Promise<void> {
 		await this.page.goto('/back-office/distribution');
 		await expect(
-			this.page.getByRole('heading', { name: POOL_COPY.backOfficeHeading })
+			this.page.getByRole('heading', { name: POOL_COPY.backOfficeHeading, level: 2 })
 		).toBeVisible();
 		await this.page.getByRole('tab', { name: POOL_COPY.backOfficeTab }).click();
 		await expect(this.heading()).toBeVisible();
 	}
 
-	/** Onsite desk: tab "4. รับคืนสิ่งของ". Returns the desk page object for the caller. */
+	/** Onsite desk: tab "4. รับคืนสิ่งของที่ยืม". Returns the desk page object for the caller. */
 	async gotoDesk(): Promise<DeskPage> {
 		const desk = new DeskPage(this.page);
 		await desk.goto();
@@ -323,7 +323,7 @@ export class BulkReturnPoolBoard {
 		const last = escapeRegExp(recipient.lastName);
 		await dialog.locator('#recipient-search-input').fill(recipient.firstName);
 		await dialog.getByRole('button', { name: new RegExp(`${first}.*${last}`) }).click();
-		await expect(dialog.getByText(recipient.recipientId, { exact: true })).toBeVisible();
+		await expect(dialog.getByText(recipientNamePattern(recipient)).first()).toBeVisible();
 	}
 
 	async fillAddDialog(dialog: Locator, options: AddEntriesOptions): Promise<void> {

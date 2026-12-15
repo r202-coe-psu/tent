@@ -941,7 +941,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 			}
 		},
 		{
-			name: 'น้ำตาลปิ๊บ',
+			name: 'น้ำตาลปี๊บ',
 			category: 'item_category:food',
 			base_unit: 'g',
 			type_class: 'CONSUMABLE',

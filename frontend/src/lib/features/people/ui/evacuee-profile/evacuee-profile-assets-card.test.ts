@@ -68,7 +68,7 @@ describe('EvacueeProfileAssetsCard', () => {
 	it('shows English empty states and no Thai text when the staff language is EN', () => {
 		expect(renderCard('en', null)).toContain('No household data to show belongings for yet');
 		expect(renderCard('en', { ...household, pets: [], vehicles: [], assets: null })).toContain(
-			'No items'
+			'None'
 		);
 	});
 
@@ -84,5 +84,11 @@ describe('EvacueeProfileAssetsCard', () => {
 		expect(body).toContain('มีกรง');
 		expect(body).toContain('สัมภาระ / สิ่งของมีค่า');
 		expect(body).toContain('แก้ไขทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยง');
+	});
+
+	it('stacks the fields on narrow cards and splits them with a container query', () => {
+		const body = renderCard('th');
+		expect(body).toContain('grid-cols-1');
+		expect(body).toContain('@min-[420px]:grid-cols-2');
 	});
 });

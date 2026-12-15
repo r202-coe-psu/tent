@@ -145,7 +145,7 @@ describe('frontline station returns tab wiring (#921)', () => {
 		localStorage.setItem(MODE_STORAGE_KEY, 'food');
 		await render({ initialMode: 'supplies', initialTab: 'returns', initialPoolId: 'p1' });
 
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
 		expect(modeButton('อาหาร').getAttribute('aria-pressed')).toBe('false');
 		expect(board.props?.initialPoolId).toBe('p1');
 		// FR-DFS-06: the linked mode is remembered; the initial load does not write the URL.
@@ -157,7 +157,7 @@ describe('frontline station returns tab wiring (#921)', () => {
 		localStorage.setItem(MODE_STORAGE_KEY, 'supplies');
 		await render({});
 
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
 		expect(nav.replaceState).not.toHaveBeenCalled();
 	});
 
@@ -187,7 +187,7 @@ describe('frontline station returns tab wiring (#921)', () => {
 
 		expect(boardMarker()).not.toBeNull();
 		expect(board.props?.initialPoolId).toBe('p1');
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
 	});
 
 	it('a link that changes only the pool re-applies mode, tab and pool together', async () => {
@@ -207,8 +207,8 @@ describe('frontline station returns tab wiring (#921)', () => {
 		state.set('initialPoolId', 'p2');
 		flushSync();
 
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
-		expect(tabButton('3. รับคืนสิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
+		expect(tabButton('3. รับคืนสิ่งของที่ยืม').getAttribute('aria-pressed')).toBe('true');
 		expect(boardMarker()).not.toBeNull();
 		expect(board.props?.initialPoolId).toBe('p2');
 	});
@@ -232,8 +232,8 @@ describe('frontline station returns tab wiring (#921)', () => {
 		state.set('linkKey', 1);
 		flushSync();
 
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
-		expect(tabButton('3. รับคืนสิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
+		expect(tabButton('3. รับคืนสิ่งของที่ยืม').getAttribute('aria-pressed')).toBe('true');
 		expect(boardMarker()).not.toBeNull();
 		expect(board.props?.initialPoolId).toBe('p1');
 	});
@@ -254,7 +254,7 @@ describe('frontline station returns tab wiring (#921)', () => {
 		state.set('linkKey', 1);
 		flushSync();
 
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
 		expect(localStorage.getItem(MODE_STORAGE_KEY)).toBe('supplies');
 	});
 
@@ -285,7 +285,7 @@ describe('frontline station URL writes', () => {
 	it('selecting a tab writes mode and tab with no pool', async () => {
 		await render({ initialMode: 'supplies', initialTab: 'returns', initialPoolId: 'p1' });
 
-		click(tabButton('2. จ่ายพัสดุ'));
+		click(tabButton('2. แจกจ่าย & ให้ยืมพัสดุ'));
 
 		expect(lastUrl()).toBe('/onsite/distribution?mode=supplies&tab=supplies');
 		expect(nav.replaceState).toHaveBeenLastCalledWith(
@@ -321,8 +321,8 @@ describe('frontline station URL writes', () => {
 			'/onsite/distribution?mode=supplies&tab=returns',
 			{ deskSearch: 'mode=supplies&tab=returns' }
 		);
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
-		expect(tabButton('3. รับคืนสิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
+		expect(tabButton('3. รับคืนสิ่งของที่ยืม').getAttribute('aria-pressed')).toBe('true');
 		expect(boardMarker()).not.toBeNull();
 		expect(board.props?.initialPoolId).toBeNull();
 	});
@@ -332,8 +332,8 @@ describe('frontline station URL writes', () => {
 
 		board.props?.onSelectedPoolChange?.(null);
 		flushSync();
-		click(tabButton('1. รับของถึงจุดแจก'));
-		click(tabButton('3. รับคืนสิ่งของ'));
+		click(tabButton('1. ตรวจรับพัสดุ'));
+		click(tabButton('3. รับคืนสิ่งของที่ยืม'));
 
 		expect(lastUrl()).toBe('/onsite/distribution?mode=supplies&tab=returns');
 		expect(board.props?.initialPoolId).toBeNull();
@@ -342,10 +342,10 @@ describe('frontline station URL writes', () => {
 	it('leaving returns drops the pool', async () => {
 		await render({ initialMode: 'supplies', initialTab: 'returns', initialPoolId: 'p1' });
 
-		click(tabButton('1. รับของถึงจุดแจก'));
+		click(tabButton('1. ตรวจรับพัสดุ'));
 		expect(lastUrl()).toBe('/onsite/distribution?mode=supplies&tab=receive');
 
-		click(tabButton('3. รับคืนสิ่งของ'));
+		click(tabButton('3. รับคืนสิ่งของที่ยืม'));
 		expect(lastUrl()).toBe('/onsite/distribution?mode=supplies&tab=returns');
 		expect(board.props?.initialPoolId).toBeNull();
 	});
@@ -367,8 +367,8 @@ describe('frontline station URL writes', () => {
 		expect(lastUrl()).toBe('/onsite/distribution?mode=food&tab=receive');
 		expect(boardMarker()).toBeNull();
 
-		click(modeButton('สิ่งของ'));
-		click(tabButton('3. รับคืนสิ่งของ'));
+		click(modeButton('พัสดุ'));
+		click(tabButton('3. รับคืนสิ่งของที่ยืม'));
 		expect(lastUrl()).toBe('/onsite/distribution?mode=supplies&tab=returns');
 		expect(board.props?.initialPoolId).toBeNull();
 	});
@@ -377,7 +377,7 @@ describe('frontline station URL writes', () => {
 		await render({ initialMode: 'supplies', initialTab: 'returns', initialPoolId: 'p1' });
 		appPage.url.pathname = '/portal';
 
-		click(tabButton('2. จ่ายพัสดุ'));
+		click(tabButton('2. แจกจ่าย & ให้ยืมพัสดุ'));
 		board.props?.onSelectedPoolChange?.('p2');
 		flushSync();
 
@@ -404,7 +404,7 @@ describe('frontline station URL writes', () => {
 		await render({ initialMode: 'food', initialTab: 'receive' });
 
 		click(tabButton('ตรวจรับเข้าจุดแจก'));
-		click(modeButton('สิ่งของ'));
+		click(modeButton('พัสดุ'));
 		nav.replaceState.mockClear();
 
 		resolveReceive();
@@ -412,8 +412,8 @@ describe('frontline station URL writes', () => {
 		flushSync();
 
 		expect(queries.receive).toHaveBeenCalledOnce();
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
-		expect(tabButton('1. รับของถึงจุดแจก').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
+		expect(tabButton('1. ตรวจรับพัสดุ').getAttribute('aria-pressed')).toBe('true');
 		expect(nav.replaceState).not.toHaveBeenCalled();
 	});
 
@@ -527,7 +527,7 @@ describe('frontline station links with an unsaved draft (FR-DFS-05)', () => {
 		await settle();
 
 		expect(cancel).toHaveBeenCalledOnce();
-		expect(dialog()?.textContent).toContain('สลับไปโหมดสิ่งของ?');
+		expect(dialog()?.textContent).toContain('สลับไปโหมดพัสดุ?');
 		expect(modeButton('อาหาร').getAttribute('aria-pressed')).toBe('true');
 		expect(draftInput()?.value).toBe('5');
 		expect(boardMarker()).toBeNull();
@@ -567,8 +567,8 @@ describe('frontline station links with an unsaved draft (FR-DFS-05)', () => {
 		// ...and then the new props apply mode, tab and pool.
 		followSuppliesPoolLink(link);
 		await settle();
-		expect(modeButton('สิ่งของ').getAttribute('aria-pressed')).toBe('true');
-		expect(tabButton('3. รับคืนสิ่งของ').getAttribute('aria-pressed')).toBe('true');
+		expect(modeButton('พัสดุ').getAttribute('aria-pressed')).toBe('true');
+		expect(tabButton('3. รับคืนสิ่งของที่ยืม').getAttribute('aria-pressed')).toBe('true');
 		expect(boardMarker()).not.toBeNull();
 		expect(board.props?.initialPoolId).toBe('p1');
 		expect(draftInput()).toBeNull();
