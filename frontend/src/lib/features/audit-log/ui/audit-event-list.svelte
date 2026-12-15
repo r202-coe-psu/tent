@@ -20,12 +20,15 @@
 		else open.add(id);
 	}
 
+	/** `_id` is unique per database only, and the list mixes several. */
+	const keyOf = (item: AuditEventView) => `${item.shelter_code ?? ''}|${item._id}`;
+
 	const hasDetails = (item: AuditEventView) =>
 		Boolean(item.changes?.length || item.reason || item.changes_unknown);
 </script>
 
 <ul class="divide-y divide-slate-100" data-testid="audit-event-list">
-	{#each items as item (item._id)}
+	{#each items as item (keyOf(item))}
 		<li class="py-3">
 			<div class="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
 				<div class="min-w-0 space-y-0.5">
@@ -51,17 +54,17 @@
 						variant="ghost"
 						size="sm"
 						class="min-h-11 self-start sm:min-h-9"
-						aria-expanded={open.has(item._id)}
-						onclick={() => toggle(item._id)}
+						aria-expanded={open.has(keyOf(item))}
+						onclick={() => toggle(keyOf(item))}
 					>
 						รายละเอียด
 						<ChevronDown
-							class="ml-1 h-4 w-4 transition-transform {open.has(item._id) ? 'rotate-180' : ''}"
+							class="ml-1 h-4 w-4 transition-transform {open.has(keyOf(item)) ? 'rotate-180' : ''}"
 						/>
 					</Button>
 				{/if}
 			</div>
-			{#if open.has(item._id)}
+			{#if open.has(keyOf(item))}
 				<div class="mt-2 space-y-1 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-sm">
 					{#if item.reason}
 						<p class="text-slate-700">เหตุผล: {item.reason}</p>

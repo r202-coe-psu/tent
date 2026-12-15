@@ -40,6 +40,19 @@ describe('AuditEventList', () => {
 		expect(text()).toContain('contact: มีการแก้ไข');
 	});
 
+	it('lists entries of two databases that share an _id, each with its own details', () => {
+		const other = { ...item, shelter_code: 'SH002', reason: 'อีกศูนย์' };
+		instance = mount(AuditEventList, {
+			target: document.body,
+			props: { items: [item, other], showShelter: true }
+		});
+		const buttons = document.body.querySelectorAll<HTMLButtonElement>('button');
+		expect(buttons).toHaveLength(2);
+		buttons[1].click();
+		flushSync();
+		expect([...buttons].map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+	});
+
 	it('shows a compaction notice when changes_unknown is true', () => {
 		const compacted: AuditEventView = {
 			...item,
