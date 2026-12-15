@@ -53,11 +53,19 @@ export interface UserSummary {
  * `/api/v1/users` scoped to the shelter the caller works in (#477): the BFF checks their manager
  * role in it, and a manager of several shelters must name one. A system admin passes none.
  */
-function usersUrl(shelterCode?: string | null, extra: Record<string, string> = {}): string {
+function withShelter(
+	endpoint: string,
+	shelterCode?: string | null,
+	extra: Record<string, string> = {}
+): string {
 	const params = new URLSearchParams(extra);
 	if (shelterCode) params.set('shelter_code', shelterCode);
 	const query = params.toString();
-	return query ? `${USERS_ENDPOINT}?${query}` : USERS_ENDPOINT;
+	return query ? `${endpoint}?${query}` : endpoint;
+}
+
+function usersUrl(shelterCode?: string | null, extra: Record<string, string> = {}): string {
+	return withShelter(USERS_ENDPOINT, shelterCode, extra);
 }
 
 export function listUsers(shelterCode?: string | null): Promise<UserSummary[]> {
@@ -118,12 +126,19 @@ export interface StaffCardForPrint {
 	payload: string;
 }
 
-export function getStaffCard(name: string): Promise<StaffCardForPrint> {
-	return serviceFetch<StaffCardForPrint>(`${STAFF_CARD_ENDPOINT}?name=${encodeURIComponent(name)}`);
+/** `shelterCode` = the shelter the manager works in (CR-276 FR-13); a system admin passes none. */
+export function getStaffCard(
+	name: string,
+	shelterCode?: string | null
+): Promise<StaffCardForPrint> {
+	return serviceFetch<StaffCardForPrint>(withShelter(STAFF_CARD_ENDPOINT, shelterCode, { name }));
 }
 
-export function rotateStaffCard(name: string): Promise<StaffCardForPrint> {
-	return serviceFetch<StaffCardForPrint>(STAFF_CARD_ROTATE_ENDPOINT, {
+export function rotateStaffCard(
+	name: string,
+	shelterCode?: string | null
+): Promise<StaffCardForPrint> {
+	return serviceFetch<StaffCardForPrint>(withShelter(STAFF_CARD_ROTATE_ENDPOINT, shelterCode), {
 		method: 'POST',
 		body: JSON.stringify({ name })
 	});
@@ -166,12 +181,16 @@ export function updateUser(
 
 /** Admin triggers reset of user password to a memorable temporary passphrase */
 export function adminResetPassword(
-	name: string
+	name: string,
+	shelterCode?: string | null
 ): Promise<{ ok: true; temporary_password: string }> {
-	return serviceFetch<{ ok: true; temporary_password: string }>(RESET_PASSWORD_ENDPOINT, {
-		method: 'POST',
-		body: JSON.stringify({ name })
-	});
+	return serviceFetch<{ ok: true; temporary_password: string }>(
+		withShelter(RESET_PASSWORD_ENDPOINT, shelterCode),
+		{
+			method: 'POST',
+			body: JSON.stringify({ name })
+		}
+	);
 }
 
 /** Retrieve security question challenge */
@@ -329,8 +348,13 @@ export async function skipMfa(): Promise<{ ok: true }> {
 /**
  * Unlink Google MFA. Omit `name` for self-unlink; pass `name` for admin/manager.
  */
-export async function unlinkGoogleMfa(name?: string): Promise<{ ok: true }> {
-	const result = await serviceFetch<{ ok: true }>('/api/v1/auth/oauth/google/unlink', {
+export async function unlinkGoogleMfa(
+	name?: string,
+	shelterCode?: string | null
+): Promise<{ ok: true }> {
+	// `shelter_code` only for another user's unlink (CR-276 FR-13); self-unlink sends none.
+	const endpoint = withShelter('/api/v1/auth/oauth/google/unlink', name ? shelterCode : null);
+	const result = await serviceFetch<{ ok: true }>(endpoint, {
 		method: 'POST',
 		body: JSON.stringify(name ? { name } : {})
 	});
@@ -347,8 +371,13 @@ export function googleOAuthStartHref(mode: 'link' | 'stepup' | 'login'): string 
 /**
  * Unlink ThaID MFA. Omit `name` for self-unlink; pass `name` for admin/manager.
  */
-export async function unlinkThaidMfa(name?: string): Promise<{ ok: true }> {
-	const result = await serviceFetch<{ ok: true }>('/api/v1/auth/oauth/thaid/unlink', {
+export async function unlinkThaidMfa(
+	name?: string,
+	shelterCode?: string | null
+): Promise<{ ok: true }> {
+	// `shelter_code` only for another user's unlink (CR-276 FR-13); self-unlink sends none.
+	const endpoint = withShelter('/api/v1/auth/oauth/thaid/unlink', name ? shelterCode : null);
+	const result = await serviceFetch<{ ok: true }>(endpoint, {
 		method: 'POST',
 		body: JSON.stringify(name ? { name } : {})
 	});

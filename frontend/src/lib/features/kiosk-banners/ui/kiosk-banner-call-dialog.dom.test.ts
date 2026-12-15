@@ -6,15 +6,19 @@ import KioskBannerCallDialog from './kiosk-banner-call-dialog.svelte';
 
 const mocks = vi.hoisted(() => ({
 	groups: [] as { _id: string; name: string; device_ids: string[] }[],
+	groupsError: false,
 	devices: [] as { device_id: string; name: string }[]
 }));
 
 vi.mock('../application/kiosk-banner.queries', () => ({
 	useKioskBannerGroups: () => ({
 		get data() {
-			return mocks.groups;
+			return mocks.groupsError ? undefined : mocks.groups;
 		},
-		isPending: false
+		isPending: false,
+		get isError() {
+			return mocks.groupsError;
+		}
 	})
 }));
 vi.mock('$lib/features/kiosk-devices', () => ({
@@ -39,10 +43,13 @@ const candidates: CallBannerCandidate[] = [
 let instance: ReturnType<typeof mount> | null = null;
 let onconfirm: Mock<(choice: unknown) => void>;
 
-function render(list: CallBannerCandidate[] = candidates) {
+function render(
+	list: CallBannerCandidate[] = candidates,
+	extra: { skipPeopleStep?: boolean } = {}
+) {
 	instance = mount(KioskBannerCallDialog, {
 		target: document.body,
-		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm }
+		props: { open: true, shelterCode: 'SH001', candidates: list, onconfirm, ...extra }
 	});
 	flushSync();
 }
@@ -78,6 +85,7 @@ beforeEach(() => {
 	vi.useFakeTimers({ toFake: ['Date'] });
 	vi.setSystemTime(new Date('2026-12-08T03:00:00Z'));
 	onconfirm = vi.fn();
+	mocks.groupsError = false;
 	mocks.groups = [
 		{ _id: GROUP_A, name: 'โถงทางเข้า', device_ids: ['kiosk-1', 'kiosk-2'] },
 		{ _id: GROUP_B, name: 'ห้องพยาบาล', device_ids: [] }
@@ -142,6 +150,90 @@ describe('KioskBannerCallDialog — step 1, people', () => {
 
 		expect(body()).toContain('ไม่มีผู้ที่ยังรับอาหารไม่ครบ');
 		expect(button('ถัดไป').disabled).toBe(true);
+	});
+});
+
+describe('KioskBannerCallDialog — skipPeopleStep', () => {
+	it('opens on the group step with every candidate listed, and confirms with their names', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).not.toContain('เลือกรายชื่อที่จะประกาศ');
+		expect(body()).toContain('จุดเรียกพบ');
+		expect(button('ย้อนกลับ')).toBeUndefined();
+
+		click(radio('โถงทางเข้า'));
+		click(button('ไปสร้างแบนเนอร์'));
+
+		expect(onconfirm).toHaveBeenCalledWith(
+			expect.objectContaining({
+				groupId: GROUP_A,
+				prefill: expect.objectContaining({
+					template: { heading: HEADING, body: `${INTRO}\nสมชาย ใ****` }
+				})
+			})
+		);
+	});
+});
+
+describe('KioskBannerCallDialog — skipPeopleStep edge cases', () => {
+	it('names every candidate that the confirm will announce, not just the first', () => {
+		render(candidates, { skipPeopleStep: true });
+
+		expect(body()).toContain('สมชาย ใ****');
+		expect(body()).toContain('สมหญิง ร****');
+	});
+
+	it('says why confirm is blocked when the names do not fit one banner', () => {
+		const many = Array.from({ length: 60 }, (_, i) => ({
+			id: `evacuee:${i}`,
+			name: `ผู้พักพิงลำดับที่ ${i}`
+		}));
+		render(many, { skipPeopleStep: true });
+		click(radio('โถงทางเข้า'));
+
+		expect(body()).toContain('รายชื่อยาวเกินแบนเนอร์');
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
+	});
+
+	it('says there is nobody to announce instead of leaving confirm silently disabled', () => {
+		render([], { skipPeopleStep: true });
+		click(radio('โถงทางเข้า'));
+
+		expect(body()).toContain('ไม่มีรายชื่อที่จะประกาศ');
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
+	});
+});
+
+describe('KioskBannerCallDialog — design variant', () => {
+	it('names the person being called in an avatar row and drops the built-in close button', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+
+		expect(body()).toContain('ประกาศเรียก');
+		expect(body()).toContain('สมชาย ใ****');
+		expect(button('ยกเลิก')).toBeDefined();
+		expect(button('ไปสร้างแบนเนอร์')).toBeDefined();
+		const dialog = document.body.querySelector('[data-slot="dialog-content"]')!;
+		expect(dialog.className).toContain('[&>[data-slot=dialog-close]]:hidden');
+		// The selector above only hides something if the close button is a direct child carrying it.
+		expect(dialog.querySelector(':scope > [data-slot="dialog-close"]')).not.toBeNull();
+	});
+
+	it('marks the picked group and screen type with the dark border of the design', () => {
+		render([candidates[0]], { skipPeopleStep: true });
+		click(radio('โถงทางเข้า'));
+
+		expect(radio('โถงทางเข้า').closest('label')!.className).toContain('border-[#0A2647]');
+		expect(radio('ห้องพยาบาล').closest('label')!.className).toContain('border-slate-200');
+	});
+
+	it('leaves the two-step dialog of the food overview page as it was', () => {
+		render();
+		tickAll();
+		toTarget();
+
+		expect(body()).not.toContain('ประกาศเรียก');
+		expect(radio('โถงทางเข้า').closest('label')!.className).not.toContain('#0A2647');
+		expect(button('ย้อนกลับ')).toBeDefined();
 	});
 });
 
@@ -223,6 +315,17 @@ describe('KioskBannerCallDialog — step 2, group and screen', () => {
 		toTarget();
 
 		expect(body()).toContain('ยังไม่มีกลุ่มแบนเนอร์ กรุณาสร้างกลุ่มก่อน');
+		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
+	});
+
+	it('says the groups could not be loaded instead of claiming there are none', () => {
+		mocks.groupsError = true;
+		render();
+		tickAll();
+		toTarget();
+
+		expect(body()).toContain('โหลดกลุ่มแบนเนอร์ไม่สำเร็จ');
+		expect(body()).not.toContain('ยังไม่มีกลุ่มแบนเนอร์');
 		expect(button('ไปสร้างแบนเนอร์').disabled).toBe(true);
 	});
 

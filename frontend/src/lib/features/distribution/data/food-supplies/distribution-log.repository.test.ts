@@ -308,6 +308,80 @@ describe('DistributionLogRemoteRepository', () => {
 		});
 	});
 
+	describe('listByRecipient', () => {
+		const otherEvacueeId = 'evacuee:01J00000000000000000000009';
+		const logFor = (
+			n: number,
+			recipient_id: string | null,
+			extra: Record<string, unknown> = {}
+		) => {
+			const id = `distribution_log:01J0000000000000000000B${String(n).padStart(3, '0')}`;
+			store.set(id, {
+				_id: id,
+				type: 'distribution_log',
+				schema_v: 3,
+				shelter_code: 'SH001',
+				created_at: '2026-12-12T05:00:00.000Z',
+				updated_at: '2026-12-12T05:00:00.000Z',
+				created_by: 'user:field_staff',
+				ticket_id: dummyTicketId,
+				item_id: 'item:a',
+				qty: '1',
+				recipient_type: 'evacuee',
+				recipient_id,
+				meal: 'lunch',
+				is_returnable: false,
+				status: 'fulfilled',
+				is_override: false,
+				distributed_by: 'user:field_staff',
+				distributed_at: '2026-12-12T05:00:00.000Z',
+				...extra
+			});
+			return id;
+		};
+
+		it('asks the type + recipient_id + status index with a selector on those three fields', async () => {
+			await repo.listByRecipient(dummyEvacueeId);
+			expect(couch.findQueries[0].selector).toEqual({
+				type: 'distribution_log',
+				recipient_id: dummyEvacueeId,
+				status: { $gt: null }
+			});
+		});
+
+		it('returns every log of the recipient, voided ones included, and nobody else', async () => {
+			const fulfilled = logFor(1, dummyEvacueeId);
+			const voided = logFor(2, dummyEvacueeId, {
+				status: 'voided',
+				voided_at: '2026-12-12T06:00:00.000Z',
+				voided_by: 'user:field_staff'
+			});
+			logFor(3, otherEvacueeId);
+			logFor(4, otherEvacueeId, { collected_by_recipient_id: dummyEvacueeId });
+			const { items } = await repo.listByRecipient(dummyEvacueeId);
+			expect(items.map((l) => l._id)).toEqual([fulfilled, voided]);
+		});
+
+		it('pages with the bookmark until every log of the recipient is read', async () => {
+			for (let i = 0; i < 450; i++) logFor(i, dummyEvacueeId);
+			const { items } = await repo.listByRecipient(dummyEvacueeId);
+			expect(items).toHaveLength(450);
+			expect(couch.findQueries.length).toBeGreaterThan(1);
+		});
+
+		it('reports an unreadable log in skipped', async () => {
+			const bad = logFor(1, dummyEvacueeId, { qty: 'abc' });
+			const { items, skipped } = await repo.listByRecipient(dummyEvacueeId);
+			expect(items).toEqual([]);
+			expect(skipped.map((s) => s._id)).toEqual([bad]);
+		});
+
+		it('rejects when the request fails instead of returning an empty list', async () => {
+			vi.spyOn(couch.couchDbModule, 'findDocsPage').mockRejectedValueOnce(new Error('offline'));
+			await expect(repo.listByRecipient(dummyEvacueeId)).rejects.toThrow('offline');
+		});
+	});
+
 	describe('getMany', () => {
 		const makeLog = () =>
 			repo.create(
