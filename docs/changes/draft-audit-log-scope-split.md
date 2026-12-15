@@ -44,6 +44,21 @@ affects:
 - **หน้า Audit Log / ประวัติ** — อ่านจาก `registry` + DB ศูนย์แทน `audit_log` · สิทธิ์ SA / SM เหมือนเดิม
 - **ข้อมูลเดิม** — ย้าย log ใน `audit_log` ไป DB ที่ตรง scope แล้วลบ DB
 
+# Decision
+
+	ก่อนหน้านี้จะมี deny list ที่มาจาก audit log worker เก่าด้วย (มีเฉพาะ log ของ evacuee) หลักการทํางานคือ ถ้า field ไหนใน evacuee อยู่ใน deny list มันจะ save ลง log เเค่บอกว่า field นั้นถูกเเก้ เเต่จะไม่ได้บอกว่าถูกเเก้จากค่าอะไร เเละค่าใหม่ที่เเก้คือค่าอะไร เช่น deny list ของ evacuee คือ phone field
+
+```
+"changes": [
+  { "field": "phone" },
+  { "field": "status", "from": "active", "to": "temporary_leave" }
+]
+```
+
+มันจะ save phone เเค่บอกว่าถูกเเก้ เเต่ไม่ได้บอกว่าเเก้จากค่าอะไร เเละ เเก้เป็นอะไร เเตกต่างจาก field status
+
+decision ที่อยากจะถามคือ เราจะยังเอา allow list ไว้อยู่ไหม หรือเอาออกไปเลยดี หรือมีกังวลเรื่อง ข้อมูลส่วนบุคคล หรือเปล่าเลยมี feature นี้
+
 # Changes Log
 
 - 15/12/2026 — สร้าง draft
