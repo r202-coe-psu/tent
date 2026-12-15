@@ -14,6 +14,7 @@ import {
 	linkGoogleMfa,
 	linkThaidMfa,
 	resetUserPasswordByAdmin,
+	restoreUser,
 	revokeCoordinatorGrant,
 	setupSecurityQuestionAndResetPassword,
 	touchGoogleMfaVerified,
@@ -45,7 +46,11 @@ const writers: [string, () => Promise<unknown>][] = [
 			)
 	],
 	['updateUser', () => updateUser('u', { display_name: 'V' }, caller, options)],
-	['deleteUser', () => deleteUser('u', caller)],
+	['deleteUser', () => deleteUser('u', caller, 'ออกจากโครงการ')],
+	[
+		'restoreUser',
+		() => restoreUser('u', { roles: ['shelter:SH001'], password: 'Temp-Pass-123' }, caller, options)
+	],
 	['resetUserPasswordByAdmin', () => resetUserPasswordByAdmin('u', caller)],
 	['rotateStaffCard', () => rotateStaffCard(caller, 'u')],
 	['updateOwnProfile', () => updateOwnProfile('u', { display_name: 'V' })],

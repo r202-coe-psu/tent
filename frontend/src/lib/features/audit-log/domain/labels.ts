@@ -45,6 +45,7 @@ const EVENT_LABELS: Record<string, string> = {
 	'user.updated': 'แก้ไขผู้ใช้',
 	'user.roles_changed': 'เปลี่ยนสิทธิ์ผู้ใช้',
 	'user.deleted': 'ลบผู้ใช้',
+	'user.restored': 'กู้คืนบัญชีผู้ใช้',
 	'user.password_reset': 'รีเซ็ตรหัสผ่าน',
 	'user.staff_card_rotated': 'หมุนบัตร QR เจ้าหน้าที่',
 	'master_data.updated': 'แก้ไขข้อมูลหลัก',

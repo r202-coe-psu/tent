@@ -35,10 +35,11 @@ describe('users api names the shelter it works in (#477)', () => {
 		);
 	});
 
-	it('deletes with the name and ?shelter_code=', async () => {
-		await deleteUser('staff 01', 'SH002');
+	it('deletes with the name and ?shelter_code=, the reason in the body', async () => {
+		await deleteUser('staff 01', 'ลาออกจากศูนย์', 'SH002');
 		expect(serviceFetch).toHaveBeenCalledWith('/api/v1/users?name=staff+01&shelter_code=SH002', {
-			method: 'DELETE'
+			method: 'DELETE',
+			body: JSON.stringify({ reason: 'ลาออกจากศูนย์' })
 		});
 	});
 
@@ -47,7 +48,10 @@ describe('users api names the shelter it works in (#477)', () => {
 		expect(serviceFetch).toHaveBeenLastCalledWith('/api/v1/users');
 		await listUsers(null);
 		expect(serviceFetch).toHaveBeenLastCalledWith('/api/v1/users');
-		await deleteUser('a');
-		expect(serviceFetch).toHaveBeenLastCalledWith('/api/v1/users?name=a', { method: 'DELETE' });
+		await deleteUser('a', 'ลาออกจากศูนย์');
+		expect(serviceFetch).toHaveBeenLastCalledWith('/api/v1/users?name=a', {
+			method: 'DELETE',
+			body: JSON.stringify({ reason: 'ลาออกจากศูนย์' })
+		});
 	});
 });

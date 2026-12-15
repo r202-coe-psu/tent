@@ -28,6 +28,8 @@
 		type UserSummary
 	} from '../data/users.api';
 	import StaffCardView from './staff-card-view.svelte';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
+	import { DELETE_REASON_MAX, deleteReasonError } from '../domain/delete-reason';
 	import { usersKeys } from '../application/queries';
 	import { usersListBaseFromPathname, withUsersView } from '../domain/user-edit-path';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
@@ -78,6 +80,9 @@
 	const sheltersQuery = useShelters();
 
 	let deleteDialogOpen = $state(false);
+	/** #1681 FR-18 — required before the delete button works. */
+	let deleteReason = $state('');
+	const deleteReasonInvalid = $derived(deleteReasonError(deleteReason) !== null);
 	let resetDialogOpen = $state(false);
 	let resetResultDialogOpen = $state(false);
 	let unlinkMfaDialogOpen = $state(false);
@@ -182,18 +187,25 @@
 
 	function confirmDelete(name: string) {
 		userToDelete = name;
+		deleteReason = '';
 		deleteDialogOpen = true;
 	}
 
 	function handleDelete() {
 		if (!userToDelete) return;
+		const reasonError = deleteReasonError(deleteReason);
+		if (reasonError) {
+			toast.error(reasonError);
+			return;
+		}
 		deleteMutation.mutate(
-			{ name: userToDelete, shelterCode: requestShelter },
+			{ name: userToDelete, reason: deleteReason.trim(), shelterCode: requestShelter },
 			{
 				onSuccess: () => {
 					toast.success(`ลบผู้ใช้งาน "${userToDelete}" สำเร็จ`);
 					deleteDialogOpen = false;
 					userToDelete = null;
+					deleteReason = '';
 				},
 				onError: (err: Error) => toast.error(err.message)
 			}
@@ -741,6 +753,23 @@
 				{/if}
 			</Dialog.Description>
 		</Dialog.Header>
+		<div class="mt-2 space-y-1.5">
+			<label for="delete-user-reason" class="text-sm font-semibold text-slate-900">
+				เหตุผลที่ลบ <span class="text-destructive">*</span>
+			</label>
+			<Textarea
+				id="delete-user-reason"
+				bind:value={deleteReason}
+				maxlength={DELETE_REASON_MAX}
+				rows={3}
+				disabled={deleteMutation.isPending}
+				aria-describedby="delete-user-reason-hint"
+				placeholder="เช่น ลาออกจากการเป็นอาสาสมัคร"
+			/>
+			<p id="delete-user-reason-hint" class="text-xs text-muted-foreground">
+				ไม่ต้องใส่ข้อมูลส่วนบุคคลหรือข้อมูลสุขภาพ เหตุผลนี้จะแสดงในประวัติการปิดบัญชี
+			</p>
+		</div>
 		<div class="mt-2 flex flex-col-reverse justify-end gap-3 pt-4 sm:flex-row sm:gap-4">
 			<Button
 				type="button"
@@ -748,13 +777,14 @@
 				onclick={() => {
 					deleteDialogOpen = false;
 					userToDelete = null;
+					deleteReason = '';
 				}}
 			>
 				ยกเลิก
 			</Button>
 			<Button
 				variant="destructive"
-				disabled={deleteMutation.isPending}
+				disabled={deleteMutation.isPending || deleteReasonInvalid}
 				onclick={handleDelete}
 				class="bg-red-600 text-white hover:bg-red-700"
 			>

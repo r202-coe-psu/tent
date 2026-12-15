@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => ({
 	grantFull: vi.fn(),
 	revoke: vi.fn(),
 	grants: null as Record<string, unknown> | null,
-	grantsError: false
+	grantsError: false,
+	restore: vi.fn(),
+	deleted: null as Record<string, unknown> | null
 }));
 
 vi.mock('@tanstack/svelte-query', () => ({
@@ -31,7 +33,8 @@ vi.mock('../application/volunteer-access', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../application/volunteer-access')>()),
 	grantVolunteerAccessAsCoordinator: mocks.grantLimited,
 	grantVolunteerAccess: mocks.grantFull,
-	revokeVolunteerGrant: mocks.revoke
+	revokeVolunteerGrant: mocks.revoke,
+	restoreVolunteerAccess: mocks.restore
 }));
 vi.mock('../application/queries', () => ({
 	volunteerKeys: { all: ['volunteers'] },
@@ -41,6 +44,11 @@ vi.mock('../application/queries', () => ({
 		},
 		get isError() {
 			return mocks.grantsError;
+		}
+	}),
+	useDeletedVolunteerAccount: () => ({
+		get data() {
+			return mocks.deleted;
 		}
 	})
 }));
@@ -60,6 +68,7 @@ const volunteer = {
 
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
 const MANAGER = ['shelter:SH001', 'SH001:shelter_manager'];
+const SA_ROLES = ['system_admin'];
 
 let instance: ReturnType<typeof mount> | null = null;
 
@@ -146,6 +155,7 @@ beforeEach(() => {
 	mocks.revoke.mockResolvedValue(undefined);
 	mocks.grants = null;
 	mocks.grantsError = false;
+	mocks.deleted = null;
 });
 
 afterEach(async () => {
@@ -769,5 +779,108 @@ describe('VolunteerAccessDialog username and old expiry (CR-221 FR-10, FR-13)', 
 		mocks.grants = view({});
 		await render(COORDINATOR, linked);
 		expect(previousExpiry()).toBeUndefined();
+	});
+});
+
+describe('VolunteerAccessDialog restores a deleted account (#1681 FR-14–FR-16)', () => {
+	const linked = { user_name: 'vol@example.com' } as Partial<Volunteer>;
+	const deleted = (over: Record<string, unknown> = {}) => ({
+		name: 'vol@example.com',
+		display_name: 'สมชาย ใจดี',
+		personnel_type: 'volunteer',
+		volunteer_id: volunteer._id,
+		deleted_at: '2026-12-01T03:00:00.000Z',
+		deleted_by: 'sa01',
+		deleted_by_display_name: 'ผู้ดูแลระบบ',
+		deleted_reason: 'ลาออกชั่วคราว',
+		deletion_history: [],
+		...over
+	});
+	const banner = () => document.body.querySelector('[data-testid="deleted-account-banner"]');
+	const restoreButton = () => buttonText('กู้คืนบัญชีและออกสิทธิ์');
+	const passwordInput = () =>
+		document.body.querySelector<HTMLInputElement>('[id^="volunteer-access-password-"]');
+
+	it('says who closed the account, when and why, with the old username read-only and a password', async () => {
+		mocks.deleted = deleted();
+		await render(MANAGER, linked);
+		expect(banner()?.textContent).toContain('บัญชี vol@example.com ถูกปิดเมื่อ');
+		expect(banner()?.textContent).toContain('โดย ผู้ดูแลระบบ');
+		expect(banner()?.textContent).toContain('เหตุผล: ลาออกชั่วคราว');
+		expect(
+			document.body.querySelector('[data-testid="existing-username"]')?.textContent?.trim()
+		).toBe('vol@example.com');
+		expect(document.body.querySelector('input[type="email"]')).toBeNull();
+		expect(passwordInput()?.value).toBe('0812345678');
+		expect(document.body.textContent).not.toContain('บัญชีนี้มีอยู่แล้ว');
+		expect(restoreButton()).toBeTruthy();
+	});
+
+	it('says no reason was kept for an account closed before reasons were asked', async () => {
+		mocks.deleted = deleted({ deleted_reason: null });
+		await render(SA_ROLES, linked);
+		expect(banner()?.textContent).toContain('เหตุผล: ไม่ได้บันทึกเหตุผล');
+	});
+
+	it('counts earlier rounds', async () => {
+		mocks.deleted = deleted({
+			deletion_history: [
+				{
+					deleted_at: '2026-10-01T03:00:00.000Z',
+					deleted_by: 'sa01',
+					deleted_by_display_name: null,
+					deleted_reason: 'รอบแรก',
+					restored_at: '2026-10-05T03:00:00.000Z',
+					restored_by: 'sa01',
+					restored_by_display_name: null
+				}
+			]
+		});
+		await render(MANAGER, linked);
+		expect(banner()?.textContent).toContain('เคยถูกปิดและกู้คืนมาแล้ว 1 ครั้ง');
+	});
+
+	it('restores with the picked role and the password, then toasts', async () => {
+		mocks.deleted = deleted();
+		mocks.restore.mockResolvedValue(undefined);
+		await render(MANAGER, linked);
+		await pickRole('warehouse_staff');
+		restoreButton()!.click();
+		await settle();
+		expect(mocks.restore).toHaveBeenCalledWith(
+			expect.objectContaining({ _id: volunteer._id }),
+			expect.objectContaining({ name: 'vol@example.com' }),
+			{ password: '0812345678', role: 'warehouse_staff' }
+		);
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+		expect(toast.success).toHaveBeenCalledWith('กู้คืนบัญชี (vol@example.com) และออกสิทธิ์แล้ว');
+	});
+
+	it('keeps the dialog open with the server reason under the button (FR-16)', async () => {
+		mocks.deleted = deleted();
+		mocks.restore.mockRejectedValue(new Error('เบอร์ "0812345678" ถูกใช้โดยบัญชีอื่นแล้ว'));
+		await render(MANAGER, linked);
+		await pickRole('warehouse_staff');
+		restoreButton()!.click();
+		await settle();
+		expect(toast.error).toHaveBeenCalledWith('เบอร์ "0812345678" ถูกใช้โดยบัญชีอื่นแล้ว');
+		expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
+			'ถูกใช้โดยบัญชีอื่นแล้ว'
+		);
+		expect(banner()).toBeTruthy();
+	});
+
+	it('offers no restore for a deleted account of another volunteer', async () => {
+		mocks.deleted = deleted({ volunteer_id: 'volunteer:OTHER' });
+		await render(MANAGER, linked);
+		expect(banner()).toBeNull();
+		expect(restoreButton()).toBeUndefined();
+		expect(document.body.querySelector('input[type="email"]')).toBeTruthy();
+	});
+
+	it('never asks a coordinator, who restores nothing', async () => {
+		mocks.deleted = deleted();
+		await render(COORDINATOR, linked);
+		expect(banner()).toBeNull();
 	});
 });
