@@ -121,3 +121,51 @@ describe('ShelterFormPage — delete on a phone (CR-277 FR-22)', () => {
 		expect(mobileDelete()).toBeNull();
 	});
 });
+
+describe('ShelterFormPage — nothing on the deleted shelter view edits (CR-277 FR-21)', () => {
+	const CONTROLS =
+		'input, select, textarea, button, [contenteditable="true"], [role="switch"], [role="checkbox"], [role="combobox"], [role="radio"]';
+	const isEnabled = (el: Element) =>
+		!(el as HTMLButtonElement).disabled &&
+		!el.closest('fieldset:disabled') &&
+		el.getAttribute('aria-disabled') !== 'true' &&
+		!el.hasAttribute('data-disabled');
+	const enabledControls = () => [...document.body.querySelectorAll(CONTROLS)].filter(isEnabled);
+	const label = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+
+	// Moving between tabs and sections, and restoring, are the only things left to do.
+	const NAVIGATION = [
+		'ข้อมูลทั่วไป',
+		'ตั้งค่าฟีเจอร์',
+		'จุดบริการ',
+		'ข้อมูลสถานที่',
+		'ข้อมูลนโยบาย',
+		'จุดแจกอาหาร',
+		'จุดเก็บของ / คลัง',
+		'จุดจอดรถ'
+	];
+	const isNavigationOrRestore = (el: Element) =>
+		el.tagName === 'BUTTON' &&
+		(NAVIGATION.includes(label(el)) ||
+			el.matches('[data-testid^="mobile-section-"]') ||
+			label(el) === 'กู้คืนศูนย์');
+
+	it('locks every field, switch and select on every tab; only navigation and restore stay', async () => {
+		served = doc({ deleted_at: '2026-12-14T00:00:00.000Z' } as Partial<ShelterSummary>);
+		await render(true, true);
+
+		const left = enabledControls().filter((el) => !isNavigationOrRestore(el));
+		expect(left.map((el) => `${el.tagName} ${label(el)}`)).toEqual([]);
+		expect(
+			[...document.body.querySelectorAll('button')].some((b) => label(b).includes('บันทึก'))
+		).toBe(false);
+	});
+
+	it('leaves the same fields editable on the edit page (the check above is not vacuous)', async () => {
+		served = doc();
+		await render(false, true);
+
+		const fields = enabledControls().filter((el) => el.matches('input, select, textarea'));
+		expect(fields.length).toBeGreaterThan(10);
+	});
+});
