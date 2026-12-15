@@ -1,3 +1,4 @@
+import { AUDIT_VIEWS } from '$lib/features/shared/domain/audit-design';
 import { SHELTER_DASHBOARD_VIEWS } from './views';
 
 /**
@@ -41,7 +42,8 @@ export const SHELTER_VIEW_MANIFEST: ShelterViewManifest = {
 	// v7 (#821): donation_received_by_name / donation_received_by_item (received-donation search).
 	// v8 (CR-226): occupancy_by_zone (per-zone occupancy widget).
 	// v9 (#1502): demographics_by_country_age + prereg_by_created (system overview paging).
-	version: 9,
+	// v10 (#1693): audit_by_occurred_at / audit_by_target / audit_by_actor.
+	version: 10,
 	designName: 'app',
-	views: SHELTER_DASHBOARD_VIEWS.views
+	views: { ...SHELTER_DASHBOARD_VIEWS.views, ...AUDIT_VIEWS }
 };

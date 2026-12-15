@@ -1,0 +1,73 @@
+/**
+ * CouchDB pieces for `audit` entries, shared by the `shelter_*` and `registry` design docs
+ * (schema.md §2.12). Pure, so the plain-`tsx` deploy scripts can import it.
+ */
+
+/**
+ * `audit_by_target` also lists a `medical` entry under its evacuee, so a person's timeline is one
+ * range read. Entries without `created_by` are the old zone copies in `registry`; the real
+ * event is in the shelter database, so every view leaves them out.
+ */
+export const AUDIT_VIEWS = {
+	audit_by_occurred_at: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+  emit(doc.occurred_at, null);
+}`
+	},
+	audit_by_target: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+  emit([doc.target_type, doc.target_id, doc.occurred_at], null);
+  if (doc.target_type === 'medical' && doc.context && doc.context.evacuee_id) {
+    emit(['evacuee', doc.context.evacuee_id, doc.occurred_at], null);
+  }
+}`
+	},
+	audit_by_actor: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+  emit([doc.created_by, doc.occurred_at], null);
+}`
+	}
+} as const;
+
+/**
+ * ES5 function for a `validate_doc_update` body: shape of a new `audit` entry, and for anyone but
+ * the server credential that the entry names the session user and does not claim `source: 'bff'`.
+ */
+export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isServer) {
+    function deny(message) { throw({ forbidden: 'audit ' + message }); }
+    if (!isServer && doc.created_by !== userName) {
+      deny('created_by must match the authenticated user');
+    }
+    if (!isServer && doc.source === 'bff') deny('source bff is written by the server only');
+    if (typeof doc._id !== 'string' || doc._id.indexOf('audit:') !== 0) deny('_id must start with audit:');
+    if (doc.schema_v !== 1 && doc.schema_v !== 2) deny('schema_v must be 1 or 2');
+    var required = ['created_by', 'action', 'target_type', 'target_id', 'occurred_at'];
+    for (var i = 0; i < required.length; i++) {
+      if (typeof doc[required[i]] !== 'string' || !doc[required[i]]) {
+        deny(required[i] + ' must be a non-empty string');
+      }
+    }
+    var optional = ['event', 'source_ref', 'actor_kind'];
+    for (var j = 0; j < optional.length; j++) {
+      if (doc[optional[j]] !== undefined && typeof doc[optional[j]] !== 'string') {
+        deny(optional[j] + ' must be a string');
+      }
+    }
+    if (doc.source !== undefined && doc.source !== 'bff' && doc.source !== 'browser') {
+      deny('source must be bff or browser');
+    }
+    if (doc.changes_unknown !== undefined && typeof doc.changes_unknown !== 'boolean') {
+      deny('changes_unknown must be a boolean');
+    }
+    if (doc.changes !== undefined) {
+      if (!Array.isArray(doc.changes)) deny('changes must be an array');
+      for (var k = 0; k < doc.changes.length; k++) {
+        if (!doc.changes[k] || typeof doc.changes[k].field !== 'string' || !doc.changes[k].field) {
+          deny('changes must name a field');
+        }
+      }
+    }
+  }`;

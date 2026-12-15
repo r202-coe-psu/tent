@@ -14,7 +14,7 @@ describe('registry shelter lookup design', () => {
 		const design = buildRegistryDesignDoc();
 
 		expect(design.version).toBe(REGISTRY_DESIGN_VERSION);
-		expect(REGISTRY_DESIGN_VERSION).toBe(10);
+		expect(REGISTRY_DESIGN_VERSION).toBe(11);
 		expect(design.views.by_normalized_name.map).toContain("doc.type === 'shelter'");
 		expect(design.views.by_normalized_name.map).toContain("replace(/\\s+/g, ' ')");
 	});
@@ -379,5 +379,71 @@ describe('registry Mango indexes', () => {
 		expect(KIOSK_BANNER_TV_CODE_MANGO_INDEX.name).toBe('kiosk-banner-group-by-tv-code');
 		expect(KIOSK_BANNER_TV_CODE_MANGO_INDEX.index.fields).toEqual(['type', 'tv_code']);
 		expect(REGISTRY_MANGO_INDEXES).toContain(KIOSK_BANNER_TV_CODE_MANGO_INDEX);
+	});
+});
+
+describe('registry audit entries (#1693)', () => {
+	type AuditVdu = (
+		newDoc: Record<string, unknown>,
+		oldDoc: Record<string, unknown> | null,
+		userCtx: { name?: string; roles: string[] },
+		secObj: Record<string, unknown>
+	) => void;
+	const vdu = compileVdu() as AuditVdu;
+	const BFF = { name: 'admin', roles: ['_admin'] };
+	const audit = (over: Record<string, unknown> = {}) => ({
+		_id: 'audit:01J',
+		type: 'audit',
+		schema_v: 2,
+		created_at: '2026-12-15T00:00:00.000Z',
+		updated_at: '2026-12-15T00:00:00.000Z',
+		created_by: 'sa',
+		action: 'created',
+		target_type: 'api_key',
+		target_id: '1',
+		occurred_at: '2026-12-15T00:00:00.000Z',
+		event: 'api_key.created',
+		source: 'bff',
+		...over
+	});
+	const reject = (run: () => void) => {
+		try {
+			run();
+		} catch (e) {
+			return (e as { forbidden?: string }).forbidden;
+		}
+		return null;
+	};
+
+	it('lets the BFF append an entry without a shelter_code', () => {
+		expect(reject(() => vdu(audit(), null, BFF, {}))).toBeNull();
+	});
+
+	it('never updates or deletes an entry, even for admins', () => {
+		expect(reject(() => vdu(audit({ reason: 'x' }), audit(), BFF, {}))).toMatch(/append-only/);
+		expect(reject(() => vdu({ _id: 'audit:01J', _deleted: true }, audit(), BFF, {}))).toMatch(
+			/append-only/
+		);
+	});
+
+	it('binds a system_admin session to its own name and refuses source bff', () => {
+		const SA = { name: 'sa', roles: ['system_admin'] };
+		expect(reject(() => vdu(audit(), null, SA, {}))).toMatch(/source bff/);
+		expect(reject(() => vdu(audit({ source: undefined, created_by: 'x' }), null, SA, {}))).toMatch(
+			/created_by/
+		);
+	});
+
+	it('rejects a malformed entry and ordinary staff', () => {
+		expect(reject(() => vdu(audit({ created_by: '' }), null, BFF, {}))).toMatch(/created_by/);
+		expect(
+			reject(() => vdu(audit(), null, { name: 'sm', roles: ['shelter_manager'] }, {}))
+		).toMatch(/Only system administrators/);
+	});
+
+	it('ships the audit views', () => {
+		expect(Object.keys(buildRegistryDesignDoc().views)).toEqual(
+			expect.arrayContaining(['audit_by_occurred_at', 'audit_by_target', 'audit_by_actor'])
+		);
 	});
 });
