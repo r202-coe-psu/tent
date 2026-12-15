@@ -124,10 +124,11 @@ export {
 	RECEIVED_PAGE_SIZE,
 	filterDonationQueue,
 	filterForLegacyTab,
+	matchesDonationSource,
 	parseQueueFilter,
 	queueGroupOf
 } from './domain/donation-queue';
-export type { DonationQueueFilter } from './domain/donation-queue';
+export type { DonationQueueFilter, DonationSourceFilter } from './domain/donation-queue';
 export type {
 	BackOfficeDonationChannel,
 	DonorContact,

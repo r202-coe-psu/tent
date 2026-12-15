@@ -82,6 +82,23 @@ export function buildReceivedFindBody(
 	};
 }
 
+/** The "ที่มา" filter of the donation list: every booking, off the announcement, or on it. */
+export type DonationSourceFilter = 'all' | 'unsolicited' | 'solicited';
+
+/**
+ * Whether a row passes the "ที่มา" filter. A central-warehouse (`m6`) delivery is neither on nor
+ * off a donation announcement, so it shows under "ทั้งหมด" only — the "บริจาค" page lists M6
+ * deliveries since decision sync 2026-12-15.
+ */
+export function matchesDonationSource(
+	row: { is_unsolicited?: boolean; channel?: string | null },
+	filter: DonationSourceFilter
+): boolean {
+	if (filter === 'all') return true;
+	if (row.channel === 'm6') return false;
+	return filter === 'unsolicited' ? row.is_unsolicited === true : row.is_unsolicited !== true;
+}
+
 /** Waiting for staff to review it, approved and waiting for the goods, or already received. */
 export function queueGroupOf(status: string): 'pending' | 'awaiting' | 'received' {
 	if (status === 'received') return 'received';

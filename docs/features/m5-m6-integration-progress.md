@@ -2,7 +2,7 @@
 title: Progress — เชื่อม M5 (ส่งต่อผู้ป่วย) และ M6 (คลังกลาง)
 status: in-progress
 created: 2026-11-10
-updated: 2026-12-14 # CR-274 — D17/D18 superseded บางส่วน · รับของ M6 ย้ายไป `/back-office/onedata/m6`
+updated: 2026-12-15 # decision sync 2026-12-15 — ใบ M6 แสดงที่ `stock-donations` ด้วย + `donation_staff` รับได้ · 2026-12-14 # CR-274 — D17/D18 superseded บางส่วน · รับของ M6 ย้ายไป `/back-office/onedata/m6`
 track: draft-referral-m5-hospital-integration, draft-central-warehouse-m6-withdrawal
 ---
 
@@ -207,7 +207,7 @@ browser → SvelteKit BFF → FastAPI /v1/integrations/* → M5 / M6
   - ตะกร้าขอเบิก
   - คำขอของศูนย์
 - [x] เมนู M6 ใน navbar + portal ชี้ `/back-office/onedata/m6` · SA, SM, `warehouse_staff` เท่านั้น (`supply_coordinator` ไม่เห็น — D2) · guard `requireCentralWarehouseAccess`
-- [x] donation UI — CR-274: การรับของ / ปิดใบ `m6` ย้ายจาก `/back-office/stock-donations` ไปแท็บ "รับของ" ของ `/back-office/onedata/m6` (`channel=m6`) · `stock-donations` ไม่แสดงใบ `m6` · รับได้เฉพาะ SA, SM, `warehouse_staff` (`donation_staff` → `403` + VDU — D-2a, D-2b) · component รับของย้ายเข้า `$lib/features/donations` (FR-17)
+- [x] donation UI — CR-274: การรับของ / ปิดใบ `m6` ย้ายจาก `/back-office/stock-donations` ไปแท็บ "รับของ" ของ `/back-office/onedata/m6` (`channel=m6`) · ~~`stock-donations` ไม่แสดงใบ `m6` · รับได้เฉพาะ SA, SM, `warehouse_staff` (`donation_staff` → `403` + VDU — D-2a, D-2b)~~ decision sync 2026-12-15: `stock-donations` แสดงใบ `m6` ด้วย · `donation_staff` รับได้ที่หน้า "บริจาค" · `supply_coordinator` → `403` + VDU (D-2b) · component รับของย้ายเข้า `$lib/features/donations` (FR-17)
   - แสดงที่มา "คลังกลาง M6 · {คลัง}" (รอประเมิน, กำลังตรวจรับ, รับแล้ว, scan station)
   - แสดงสถานะการยืนยันกับ M6
   - ปุ่ม "ปิดใบ — ไม่ได้รับของ" (`close-m6-empty-dialog.svelte`, D20)

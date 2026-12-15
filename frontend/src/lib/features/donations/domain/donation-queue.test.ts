@@ -4,6 +4,7 @@ import {
 	buildReceivedFindBody,
 	donationChannelSelector,
 	matchesDonationChannel,
+	matchesDonationSource,
 	parseDonationChannel,
 	DONATION_QUEUE_FILTERS,
 	DONATION_QUEUE_STATUSES,
@@ -163,5 +164,30 @@ describe('donation channel filter (CR-274 FR-8)', () => {
 			status: 'received',
 			channel: 'm6'
 		});
+	});
+});
+
+describe('matchesDonationSource — the "ที่มา" filter', () => {
+	const solicited = { is_unsolicited: false, channel: 'public' };
+	const unsolicited = { is_unsolicited: true, channel: 'walk_in' };
+	const legacy = {};
+	const m6 = { is_unsolicited: false, channel: 'm6' };
+
+	it('keeps every row under "ทั้งหมด", M6 deliveries included', () => {
+		for (const row of [solicited, unsolicited, legacy, m6])
+			expect(matchesDonationSource(row, 'all')).toBe(true);
+	});
+
+	it('splits donations by the announcement, a row without the flag counting as on it', () => {
+		expect(matchesDonationSource(solicited, 'solicited')).toBe(true);
+		expect(matchesDonationSource(legacy, 'solicited')).toBe(true);
+		expect(matchesDonationSource(unsolicited, 'solicited')).toBe(false);
+		expect(matchesDonationSource(unsolicited, 'unsolicited')).toBe(true);
+		expect(matchesDonationSource(solicited, 'unsolicited')).toBe(false);
+	});
+
+	it('leaves an M6 delivery out of both "ตามประกาศ" and "ไม่อยู่ในประกาศ"', () => {
+		expect(matchesDonationSource(m6, 'solicited')).toBe(false);
+		expect(matchesDonationSource(m6, 'unsolicited')).toBe(false);
 	});
 });

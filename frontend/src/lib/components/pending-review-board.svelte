@@ -18,9 +18,11 @@
 		donationStatusLabel,
 		filterDonationQueue,
 		isM6Donation,
+		matchesDonationSource,
 		M6SourceBadge,
 		queueGroupOf,
 		type DonationQueueFilter,
+		type DonationSourceFilter,
 		type PendingDonationRow
 	} from '$lib/features/donations';
 	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
@@ -199,11 +201,8 @@
 			});
 		}
 
-		if (sourceFilter === 'unsolicited') {
-			list = list.filter((r) => r.is_unsolicited);
-		} else if (sourceFilter === 'solicited') {
-			list = list.filter((r) => !r.is_unsolicited);
-		}
+		// The Select binds a plain string; its options are the three DonationSourceFilter values.
+		list = list.filter((r) => matchesDonationSource(r, sourceFilter as DonationSourceFilter));
 
 		list.sort((a, b) => {
 			const dateA = a.declared_at ?? '';
