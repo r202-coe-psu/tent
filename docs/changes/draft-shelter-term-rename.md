@@ -52,8 +52,6 @@ pnpm migrate:shelter-term --write --confirm   # เขียนจริง
 
 # Decision
 
-- team lead
-
 # Changes Log
 
 - 15/12/2026: เปลี่ยนคำ ศูนย์อพยพ → ศูนย์พักพิง ในหน้าเว็บ 42 ไฟล์ (frontend, seed, e2e, backend test); unit test ผ่าน
