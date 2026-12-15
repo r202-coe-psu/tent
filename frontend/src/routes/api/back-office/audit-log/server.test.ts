@@ -7,7 +7,7 @@ vi.mock('$lib/server/couch-admin', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/server/couch-admin')>()),
 	authorizeSession: sessionMock
 }));
-vi.mock('$lib/server/audit-log', () => ({ queryAuditLog: queryMock }));
+vi.mock('$lib/server/audit-log-reader', () => ({ queryAuditLog: queryMock }));
 
 import { GET } from './+server';
 

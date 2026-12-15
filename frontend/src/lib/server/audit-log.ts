@@ -1,30 +1,17 @@
 import {
 	buildAuditEntry,
-	chooseAuditView,
 	computeAuditChanges,
-	cursorMatchesRange,
-	cursorWithinQuery,
-	decodeAuditCursor,
-	encodeAuditCursor,
-	matchesAuditQuery,
 	type AuditEntityType,
-	type AuditEvent,
-	type AuditEventInput,
-	type AuditEventView,
-	type AuditLogPage,
-	type AuditLogQuery
+	type AuditEventInput
 } from '$lib/features/audit-log/server';
 import { ulid } from '$lib/db/ulid';
-import { adminRaw, ServiceError } from './couch-admin';
-import { auditLogViewPath } from './audit-log-design';
+import { adminRaw } from './couch-admin';
 import { REGISTRY_DB } from './registry-design';
 import { shelterDbName } from './shelter-access-design';
-import { getDisplayNames } from './user-service';
 
 export const AUDIT_LOG_WRITE_ATTEMPTS = 3;
 const AUDIT_RETRYABLE_STATUSES = new Set([408, 429]);
 const RETRY_DELAY_MS = 150;
-const MAX_SCAN_ROUNDS = 5;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -130,78 +117,4 @@ export async function recordProxiedWrite(
 		entityId,
 		label: write.label ?? bodyName
 	});
-}
-
-type ViewRow = { id: string; key: unknown; doc?: AuditEvent | null };
-
-export async function queryAuditLog(query: AuditLogQuery): Promise<AuditLogPage> {
-	const range = chooseAuditView(query);
-	const cursor = decodeAuditCursor(query.cursor);
-	if (query.cursor && !cursor) {
-		throw new ServiceError('VALIDATION', 'cursor is not a valid page marker');
-	}
-	if (cursor && !(cursorMatchesRange(range, cursor) && cursorWithinQuery(query, cursor))) {
-		throw new ServiceError('VALIDATION', 'cursor does not belong to this query');
-	}
-	const batch = Math.min(query.limit * 4, 500);
-	const matched: AuditEvent[] = [];
-	let startkey = cursor ? cursor.key : range.startkey;
-	let startDocId: string | undefined = cursor?.id;
-	let skip = cursor ? 1 : 0;
-	let last: ViewRow | null = null;
-	let exhausted = false;
-
-	for (let round = 0; round < MAX_SCAN_ROUNDS && matched.length < query.limit; round++) {
-		const res = await adminRaw(
-			auditLogViewPath(range.view, {
-				descending: true,
-				include_docs: true,
-				limit: batch,
-				skip: skip || undefined,
-				startkey,
-				endkey: range.endkey,
-				startkey_docid: startDocId
-			}),
-			'GET'
-		);
-		if (res.status === 404) {
-			exhausted = true;
-			break;
-		}
-		if (res.status >= 400) {
-			throw new ServiceError('INTERNAL', `audit_log read failed (${res.status})`);
-		}
-		const rows = ((res.data as { rows?: ViewRow[] } | null)?.rows ?? []).filter(Boolean);
-		let consumed = 0;
-		for (const row of rows) {
-			last = row;
-			consumed += 1;
-			if (row.doc && matchesAuditQuery(row.doc, query)) matched.push(row.doc);
-			if (matched.length >= query.limit) break;
-		}
-		if (rows.length < batch && consumed === rows.length) {
-			exhausted = true;
-			break;
-		}
-		if (!last) break;
-		startkey = last.key;
-		startDocId = last.id;
-		skip = 1;
-	}
-
-	const lastRow = last as ViewRow | null;
-	const nextCursor =
-		!exhausted && lastRow ? encodeAuditCursor({ key: lastRow.key, id: lastRow.id }) : null;
-	const names = await getDisplayNames(matched.map((e) => e.actor?.name ?? '')).catch(
-		() => new Map<string, string>()
-	);
-	const items: AuditEventView[] = matched.map((event) => {
-		const view: AuditEventView & { _rev?: string } = {
-			...event,
-			actor: { ...event.actor, display_name: names.get(event.actor.name) ?? event.actor.name }
-		};
-		delete view._rev;
-		return view;
-	});
-	return { items, next_cursor: nextCursor };
 }

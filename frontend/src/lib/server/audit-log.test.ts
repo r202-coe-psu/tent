@@ -1,22 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const adminRawMock = vi.hoisted(() => vi.fn());
-const displayNamesMock = vi.hoisted(() => vi.fn());
 
 vi.mock('./couch-admin', async (importOriginal) => ({
 	...(await importOriginal<typeof import('./couch-admin')>()),
 	adminRaw: adminRawMock
 }));
-vi.mock('./user-service', () => ({ getDisplayNames: displayNamesMock }));
 
 import {
-	queryAuditLog,
 	recordAudit,
 	recordAuditedWrite,
 	recordAuditedWrites,
 	recordProxiedWrite
 } from './audit-log';
-import { parseAuditLogQuery, type AuditEvent } from '$lib/features/audit-log/server';
 
 const input = {
 	actor: 'sm.user',
@@ -26,31 +22,9 @@ const input = {
 	shelterCode: 'SH001'
 };
 
-function event(n: number, over: Partial<AuditEvent> = {}): AuditEvent {
-	const ts = `2026-11-17T0${n}:00:00.000Z`;
-	return {
-		_id: `audit_event:0${n}`,
-		_rev: '1-a',
-		type: 'audit_event',
-		schema_v: 1,
-		occurred_at: ts,
-		created_at: ts,
-		updated_at: ts,
-		created_by: 'sm.user',
-		actor: { name: 'sm.user', kind: 'user' },
-		action: 'update',
-		event: 'shelter.updated',
-		entity: { type: 'shelter', id: 'SH001', label: 'A' },
-		shelter_code: 'SH001',
-		source: 'bff',
-		...over
-	};
-}
-
 beforeEach(() => {
 	vi.useFakeTimers({ shouldAdvanceTime: true });
 	adminRawMock.mockReset();
-	displayNamesMock.mockReset().mockResolvedValue(new Map([['sm.user', 'สมศรี']]));
 	vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
 
@@ -242,110 +216,5 @@ describe('recordProxiedWrite', () => {
 		});
 
 		expect(adminRawMock).not.toHaveBeenCalled();
-	});
-});
-
-describe('queryAuditLog', () => {
-	const rows = (events: AuditEvent[]) =>
-		events.map((doc) => ({ id: doc._id, key: [doc.shelter_code, doc.occurred_at], doc }));
-
-	it('keeps a shelter-scoped caller on by_shelter even with an entity filter', async () => {
-		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
-
-		await queryAuditLog(
-			parseAuditLogQuery(
-				new URLSearchParams({
-					shelter_code: 'SH001',
-					entity_type: 'shelter',
-					entity_id: 'SH002'
-				})
-			)
-		);
-
-		expect(adminRawMock.mock.calls[0][0]).toContain('/_view/by_shelter?');
-		expect(adminRawMock.mock.calls[0][0]).toContain(encodeURIComponent('"SH001"'));
-	});
-
-	it('refuses a cursor that points at another shelter', async () => {
-		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
-
-		await expect(
-			queryAuditLog(
-				parseAuditLogQuery(
-					new URLSearchParams({
-						shelter_code: 'SH001',
-						cursor: JSON.stringify({ key: ['SH002', '2099-01-01'], id: 'audit_event:01' })
-					})
-				)
-			)
-		).rejects.toMatchObject({ code: 'VALIDATION' });
-		expect(adminRawMock).not.toHaveBeenCalled();
-	});
-
-	it('refuses a cursor outside the requested date range', async () => {
-		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
-
-		await expect(
-			queryAuditLog(
-				parseAuditLogQuery(
-					new URLSearchParams({
-						shelter_code: 'SH001',
-						to: '2026-11-18',
-						cursor: JSON.stringify({
-							key: ['SH001', '2026-12-25T00:00:00.000Z'],
-							id: 'audit_event:01'
-						})
-					})
-				)
-			)
-		).rejects.toMatchObject({ code: 'VALIDATION' });
-		expect(adminRawMock).not.toHaveBeenCalled();
-	});
-
-	it('returns the page newest first with display names and no _rev', async () => {
-		adminRawMock.mockResolvedValue({ status: 200, data: { rows: rows([event(3), event(2)]) } });
-		const page = await queryAuditLog(
-			parseAuditLogQuery(new URLSearchParams({ shelter_code: 'SH001' }))
-		);
-		expect(page.items.map((i) => i._id)).toEqual(['audit_event:03', 'audit_event:02']);
-		expect(page.items[0].actor.display_name).toBe('สมศรี');
-		expect(page.items[0]).not.toHaveProperty('_rev');
-		expect(page.next_cursor).toBeNull();
-		expect(adminRawMock.mock.calls[0][0]).toContain('/_view/by_shelter?');
-	});
-
-	it('hands back a cursor when the page is full and resumes after it', async () => {
-		adminRawMock.mockResolvedValue({
-			status: 200,
-			data: { rows: rows([event(5), event(4), event(3)]) }
-		});
-		const query = parseAuditLogQuery(new URLSearchParams({ shelter_code: 'SH001', limit: '2' }));
-		const page = await queryAuditLog(query);
-		expect(page.items).toHaveLength(2);
-		expect(page.next_cursor).not.toBeNull();
-		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
-		await queryAuditLog({ ...query, cursor: page.next_cursor! });
-		const second = decodeURIComponent(adminRawMock.mock.calls[1][0]);
-		expect(second).toContain('startkey_docid=audit_event:04');
-		expect(second).toContain('skip=1');
-	});
-
-	it('filters out rows that do not match the other filters', async () => {
-		adminRawMock.mockResolvedValue({
-			status: 200,
-			data: { rows: rows([event(3, { action: 'create' }), event(2)]) }
-		});
-		const page = await queryAuditLog(
-			parseAuditLogQuery(new URLSearchParams({ shelter_code: 'SH001', action: 'update' }))
-		);
-		expect(page.items.map((i) => i._id)).toEqual(['audit_event:02']);
-	});
-
-	it('answers an empty page when audit_log does not exist yet', async () => {
-		adminRawMock.mockResolvedValue({ status: 404, data: null });
-		expect(await queryAuditLog(parseAuditLogQuery(new URLSearchParams()))).toEqual({
-			items: [],
-			next_cursor: null
-		});
 	});
 });

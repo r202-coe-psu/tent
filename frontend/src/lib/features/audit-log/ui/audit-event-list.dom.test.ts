@@ -5,13 +5,8 @@ import AuditEventList from './audit-event-list.svelte';
 import type { AuditEventView } from '../domain/audit-query';
 
 const item: AuditEventView = {
-	_id: 'audit_event:01',
-	type: 'audit_event',
-	schema_v: 1,
+	_id: 'audit:01',
 	occurred_at: '2026-11-17T03:00:00.000Z',
-	created_at: '2026-11-17T03:00:00.000Z',
-	updated_at: '2026-11-17T03:00:00.000Z',
-	created_by: 'sm.user',
 	actor: { name: 'sm.user', kind: 'user', display_name: 'สมศรี ใจงาม' },
 	action: 'update',
 	event: 'shelter.updated',
@@ -48,10 +43,10 @@ describe('AuditEventList', () => {
 	it('shows a compaction notice when changes_unknown is true', () => {
 		const compacted: AuditEventView = {
 			...item,
-			_id: 'audit_event:rev:compacted',
+			_id: 'audit:rev:compacted',
 			changes: undefined,
 			changes_unknown: true,
-			source: 'worker_diff'
+			source: null
 		};
 		instance = mount(AuditEventList, { target: document.body, props: { items: [compacted] } });
 		const text = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');

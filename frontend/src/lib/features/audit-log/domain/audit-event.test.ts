@@ -4,7 +4,8 @@ import {
 	auditShelterCodesForRoleChange,
 	auditShelterCodesFromRoles,
 	buildAuditEntry,
-	computeAuditChanges
+	computeAuditChanges,
+	toAuditEvent
 } from './audit-event';
 
 describe('computeAuditChanges', () => {
@@ -97,6 +98,66 @@ describe('buildAuditEntry', () => {
 		expect(buildAuditEntry({ ...input, shelterCode: null }, '01J', now)).not.toHaveProperty(
 			'shelter_code'
 		);
+	});
+});
+
+describe('toAuditEvent', () => {
+	const stored = {
+		_id: 'audit:1',
+		type: 'audit' as const,
+		schema_v: 2,
+		shelter_code: 'SH001',
+		created_at: 'x',
+		updated_at: 'x',
+		created_by: 'staff.a',
+		action: 'created' as const,
+		target_type: 'evacuee',
+		target_id: 'evacuee:1',
+		occurred_at: '2026-12-15T00:00:00.000Z'
+	};
+
+	it('reads a v2 entry, showing the stored `created` as create', () => {
+		expect(
+			toAuditEvent({ ...stored, event: 'evacuee.created', source: 'browser' }, 'SH001')
+		).toEqual({
+			_id: 'audit:1',
+			occurred_at: stored.occurred_at,
+			actor: { name: 'staff.a', kind: 'user' },
+			action: 'create',
+			event: 'evacuee.created',
+			entity: { type: 'evacuee', id: 'evacuee:1', label: null },
+			shelter_code: 'SH001',
+			reason: null,
+			source: 'browser'
+		});
+	});
+
+	it('reads an entry a feature wrote: audit.{action}, or its reason when the action is other', () => {
+		expect(toAuditEvent({ ...stored, action: 'export', reason: 'x' }, 'SH001')).toMatchObject({
+			action: 'other',
+			event: 'audit.export',
+			reason: 'x',
+			source: null
+		});
+		expect(
+			toAuditEvent({ ...stored, action: 'other', reason: 'role_grant.revoked' }, 'SH001').event
+		).toBe('role_grant.revoked');
+		expect(toAuditEvent({ ...stored, created_by: 'worker' }, 'SH001').actor.kind).toBe('worker');
+	});
+
+	it('keeps changes and changes_unknown', () => {
+		expect(
+			toAuditEvent(
+				{
+					...stored,
+					action: 'update',
+					event: 'evacuee.updated',
+					changes: [{ field: 'phone' }],
+					changes_unknown: true
+				},
+				null
+			)
+		).toMatchObject({ changes: [{ field: 'phone' }], changes_unknown: true, shelter_code: null });
 	});
 });
 

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { AuditEvent } from './audit-event';
+import type { AuditEventData } from './audit-event';
 import {
 	auditLogSearchParams,
+	auditViewKeys,
 	chooseAuditView,
-	cursorMatchesRange,
 	cursorWithinQuery,
 	decodeAuditCursor,
 	encodeAuditCursor,
@@ -13,19 +13,15 @@ import {
 
 const parse = (q: Record<string, string>) => parseAuditLogQuery(new URLSearchParams(q));
 
-const event = (over: Partial<AuditEvent> = {}): AuditEvent => ({
-	_id: 'audit_event:01',
-	type: 'audit_event',
-	schema_v: 1,
+const event = (over: Partial<AuditEventData> = {}): AuditEventData => ({
+	_id: 'audit:01',
 	occurred_at: '2026-11-17T03:00:00.000Z',
-	created_at: '2026-11-17T03:00:00.000Z',
-	updated_at: '2026-11-17T03:00:00.000Z',
-	created_by: 'sm',
 	actor: { name: 'sm', kind: 'user' },
 	action: 'update',
 	event: 'shelter.updated',
-	entity: { type: 'shelter', id: 'shelter:01', label: 'A' },
+	entity: { type: 'shelter', id: 'SH001', label: 'A' },
 	shelter_code: 'SH001',
+	reason: null,
 	source: 'bff',
 	...over
 });
@@ -62,112 +58,87 @@ describe('parseAuditLogQuery', () => {
 });
 
 describe('chooseAuditView', () => {
-	it('uses the entity view when both type and id are given', () => {
-		expect(chooseAuditView(parse({ entity_type: 'shelter', entity_id: 'shelter:01' }))).toEqual({
-			view: 'by_entity',
-			startkey: ['shelter', 'shelter:01', {}],
-			endkey: ['shelter', 'shelter:01']
+	it('reads one target from the target view', () => {
+		expect(chooseAuditView(parse({ entity_type: 'shelter', entity_id: 'SH001' }))).toEqual({
+			view: 'audit_by_target',
+			prefix: ['shelter', 'SH001']
 		});
 	});
 
-	it('keeps a shelter-scoped query on the shelter view even when an actor is given', () => {
-		expect(chooseAuditView(parse({ actor: 'sm', shelter_code: 'SH001' })).view).toBe('by_shelter');
-	});
-
-	it('keeps a shelter-scoped query on the shelter view even when an entity is given', () => {
-		const range = chooseAuditView(
-			parse({ shelter_code: 'SH001', entity_type: 'shelter', entity_id: 'SH002' })
-		);
-		expect(range.view).toBe('by_shelter');
-		expect((range.startkey as unknown[])[0]).toBe('SH001');
-	});
-
-	it('reads an entity type alone from the time view so the range still applies', () => {
-		const range = chooseAuditView(parse({ entity_type: 'user', to: '2026-11-18' }));
-		expect(range.view).toBe('by_occurred_at');
-		expect(range.startkey).toBe('2026-11-18T23:59:59.999Z');
-	});
-
-	it('bounds the shelter view by the date range', () => {
-		expect(
-			chooseAuditView(
-				parse({
-					shelter_code: 'SH001',
-					from: '2026-11-01T00:00:00.000Z',
-					to: '2026-11-30T00:00:00.000Z'
-				})
-			)
-		).toEqual({
-			view: 'by_shelter',
-			startkey: ['SH001', '2026-11-30T00:00:00.000Z'],
-			endkey: ['SH001', '2026-11-01T00:00:00.000Z']
+	it('reads one actor from the actor view', () => {
+		expect(chooseAuditView(parse({ actor: 'sm', entity_type: 'user' }))).toEqual({
+			view: 'audit_by_actor',
+			prefix: ['sm']
 		});
 	});
 
-	it('falls back to the time view', () => {
-		expect(chooseAuditView(parse({})).view).toBe('by_occurred_at');
+	it('falls back to the time view, also for an entity type alone', () => {
+		expect(chooseAuditView(parse({ entity_type: 'user' }))).toEqual({
+			view: 'audit_by_occurred_at',
+			prefix: []
+		});
+	});
+});
+
+describe('auditViewKeys', () => {
+	const range = { view: 'audit_by_target' as const, prefix: ['shelter', 'SH001'] };
+
+	it('bounds the prefix by the date range, newest first', () => {
+		const query = parse({ from: '2026-11-01T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' });
+		expect(auditViewKeys(range, query, query.to)).toEqual({
+			startkey: ['shelter', 'SH001', '2026-11-30T00:00:00.000Z'],
+			endkey: ['shelter', 'SH001', '2026-11-01T00:00:00.000Z']
+		});
+		expect(auditViewKeys(range, parse({}), undefined)).toEqual({
+			startkey: ['shelter', 'SH001', {}],
+			endkey: ['shelter', 'SH001']
+		});
+	});
+
+	it('uses plain keys on the time view', () => {
+		const time = { view: 'audit_by_occurred_at' as const, prefix: [] };
+		expect(auditViewKeys(time, parse({}), undefined)).toEqual({ startkey: {}, endkey: '' });
 	});
 });
 
 describe('matchesAuditQuery', () => {
 	it('filters on every given field', () => {
-		expect(matchesAuditQuery(event(), parse({ action: 'update', shelter_code: 'SH001' }))).toBe(
+		expect(matchesAuditQuery(event(), parse({ action: 'update', actor: 'sm' }))).toBe(true);
+		expect(matchesAuditQuery(event(), parse({ action: 'create' }))).toBe(false);
+		expect(matchesAuditQuery(event(), parse({ actor: 'sa' }))).toBe(false);
+		expect(matchesAuditQuery(event(), parse({ entity_type: 'user' }))).toBe(false);
+		expect(matchesAuditQuery(event(), parse({ to: '2026-11-16T00:00:00.000Z' }))).toBe(false);
+	});
+
+	it('trusts the target view for a related target (medical under its evacuee)', () => {
+		const medical = event({ entity: { type: 'medical', id: 'medical:1', label: null } });
+		expect(matchesAuditQuery(medical, parse({ entity_type: 'evacuee', entity_id: 'e' }))).toBe(
 			true
 		);
-		expect(matchesAuditQuery(event(), parse({ action: 'create' }))).toBe(false);
-		expect(matchesAuditQuery(event(), parse({ shelter_code: 'SH002' }))).toBe(false);
-		expect(matchesAuditQuery(event(), parse({ to: '2026-11-16T00:00:00.000Z' }))).toBe(false);
 	});
 });
 
 describe('cursor and search params', () => {
+	const cursor = { at: '2026-11-17T03:00:00.000Z', db: 'shelter_sh001', id: 'audit:01' };
+
 	it('round-trips the cursor and ignores garbage', () => {
-		const cursor = { key: ['SH001', '2026-11-17T03:00:00.000Z'], id: 'audit_event:01' };
 		expect(decodeAuditCursor(encodeAuditCursor(cursor))).toEqual(cursor);
 		expect(decodeAuditCursor('not json')).toBeNull();
+		expect(decodeAuditCursor('null')).toBeNull();
+		expect(decodeAuditCursor(JSON.stringify({ ...cursor, at: 42 }))).toBeNull();
 		expect(decodeAuditCursor(undefined)).toBeNull();
+	});
+
+	it('rejects a cursor outside the requested date range', () => {
+		const bounded = parse({ from: '2026-11-01', to: '2026-11-18' });
+		expect(cursorWithinQuery(bounded, cursor)).toBe(true);
+		expect(cursorWithinQuery(bounded, { ...cursor, at: '2026-12-25T00:00:00.000Z' })).toBe(false);
+		expect(cursorWithinQuery(bounded, { ...cursor, at: '2026-10-25T00:00:00.000Z' })).toBe(false);
 	});
 
 	it('writes only filled filters', () => {
 		expect(
 			auditLogSearchParams({ actor: 'sm', action: undefined, entity_type: '' }).toString()
 		).toBe('actor=sm');
-	});
-});
-
-describe("cursor guards — CR-259 a cursor may not leave the caller's range", () => {
-	const scoped = parse({ shelter_code: 'SH001' });
-	const range = chooseAuditView(scoped);
-
-	it("accepts a cursor whose prefix is the caller's own shelter", () => {
-		expect(cursorMatchesRange(range, { key: ['SH001', '2026-11-18T00:00:00.000Z'], id: 'a' })).toBe(
-			true
-		);
-	});
-
-	it('rejects a cursor pointing at another shelter', () => {
-		expect(cursorMatchesRange(range, { key: ['SH002', '2099-01-01'], id: 'a' })).toBe(false);
-	});
-
-	it('rejects a cursor of the wrong shape', () => {
-		expect(cursorMatchesRange(range, { key: 'SH001', id: 'a' })).toBe(false);
-		expect(cursorMatchesRange(range, { key: ['SH001'], id: 'a' })).toBe(false);
-		expect(cursorMatchesRange(range, { key: ['SH001', 42], id: 'a' })).toBe(false);
-	});
-
-	it('keeps the time view on a plain string key', () => {
-		const plain = chooseAuditView(parse({}));
-		expect(cursorMatchesRange(plain, { key: '2026-11-18T00:00:00.000Z', id: 'a' })).toBe(true);
-		expect(cursorMatchesRange(plain, { key: ['SH002', 'x'], id: 'a' })).toBe(false);
-	});
-
-	it('rejects a cursor outside the requested date range', () => {
-		const bounded = parse({ shelter_code: 'SH001', from: '2026-11-01', to: '2026-11-18' });
-		expect(
-			cursorWithinQuery(bounded, { key: ['SH001', '2026-11-10T00:00:00.000Z'], id: 'a' })
-		).toBe(true);
-		expect(
-			cursorWithinQuery(bounded, { key: ['SH001', '2026-12-25T00:00:00.000Z'], id: 'a' })
-		).toBe(false);
 	});
 });

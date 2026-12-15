@@ -4,7 +4,7 @@ import type { RequestHandler } from './$types';
 import { authorizeSession, ServiceError, serviceOrHttpError } from '$lib/server/couch-admin';
 import { isShelterManager, shelterCodesFromRoles } from '$lib/auth/roles';
 import { parseAuditLogQuery, type AuditLogQuery } from '$lib/features/audit-log/server';
-import { queryAuditLog } from '$lib/server/audit-log';
+import { queryAuditLog } from '$lib/server/audit-log-reader';
 
 export const prerender = false;
 

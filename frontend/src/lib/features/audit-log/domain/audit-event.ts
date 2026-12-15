@@ -6,7 +6,8 @@ import {
 	diffAuditFields,
 	type AuditAction as StoredAuditAction,
 	type AuditChange,
-	type AuditEntry
+	type AuditEntry,
+	type AuditSource
 } from '$lib/features/shared/domain/audit';
 
 export type { AuditChange };
@@ -61,37 +62,29 @@ export const AUDIT_EVENTS = {
 } as const;
 export type AuditEventName = (typeof AUDIT_EVENTS)[keyof typeof AUDIT_EVENTS];
 
-export const AUDIT_EVENT_ID_PREFIX = 'audit_event:';
-
 export type AuditActor = { name: string; kind: AuditActorKind };
 export type AuditEntity = { type: string; id: string; label: string | null };
 
-export interface AuditEvent {
+/** One `audit` doc as the readers show it; `shelter_code` is the shelter of its database. */
+export interface AuditEventData {
 	_id: string;
-	_rev?: string;
-	type: 'audit_event';
-	schema_v: 1;
 	occurred_at: string;
-	created_at: string;
-	updated_at: string;
-	created_by: string;
 	actor: AuditActor;
 	action: AuditAction;
 	event: string;
 	entity: AuditEntity;
 	shelter_code: string | null;
 	changes?: AuditChange[];
-	reason?: string | null;
-	source: 'bff' | 'worker_copy' | 'worker_diff';
-	source_ref?: string | null;
 	changes_unknown?: boolean;
+	reason: string | null;
+	/** `null` when a feature wrote the entry itself. */
+	source: AuditSource | null;
 }
 
 /**
  * Value allowlist for events the BFF records itself (`recordAudit`, CR-259 FR-30): only these
- * fields keep `from`/`to`; any other changed field is recorded by name. Types the worker diffs
- * from CouchDB (catalog, SOP, evacuee, household, medical) are not here — the worker records
- * every field except a privacy denylist (`VALUE_DENYLIST` in `worker/src/worker/audit_diff.py`).
+ * fields keep `from`/`to`; any other changed field is recorded by name. Evacuee
+ * and medical changes are logged by the browser instead, under `AUDIT_VALUE_DENYLIST` (#1693).
  */
 export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly string[]>> = {
 	shelter: [
@@ -178,6 +171,37 @@ export function buildAuditEntry(input: AuditEventInput, id: string, now: string)
 		updated_at: now,
 		created_by: input.actor,
 		...auditEntryBody(body, input.occurredAt ?? now)
+	};
+}
+
+const VIEW_ACTION: Partial<Record<StoredAuditAction, AuditAction>> = {
+	created: 'create',
+	update: 'update',
+	delete: 'delete',
+	status_change: 'status_change'
+};
+
+/** An entry without `event` was written by a feature: its action is shown as `audit.{action}`. */
+export function toAuditEvent(
+	doc: Omit<AuditEntry, 'shelter_code'>,
+	shelterCode: string | null
+): AuditEventData {
+	const featureEvent = doc.action === 'other' && doc.reason ? doc.reason : `audit.${doc.action}`;
+	return {
+		_id: doc._id,
+		occurred_at: doc.occurred_at,
+		actor: {
+			name: doc.created_by,
+			kind: doc.actor_kind ?? (doc.created_by === 'worker' ? 'worker' : 'user')
+		},
+		action: (doc.event && VIEW_ACTION[doc.action]) || 'other',
+		event: doc.event ?? featureEvent,
+		entity: { type: doc.target_type, id: doc.target_id, label: doc.target_label ?? null },
+		shelter_code: shelterCode,
+		...(doc.changes ? { changes: doc.changes } : {}),
+		...(doc.changes_unknown ? { changes_unknown: true } : {}),
+		reason: doc.reason ?? null,
+		source: doc.source ?? null
 	};
 }
 

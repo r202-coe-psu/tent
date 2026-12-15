@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { AUDIT_ACTIONS, type AuditEvent } from './audit-event';
+import { AUDIT_ACTIONS, type AuditEventData } from './audit-event';
 
 export const AUDIT_LOG_DEFAULT_LIMIT = 50;
 export const AUDIT_LOG_MAX_LIMIT = 200;
@@ -60,7 +60,12 @@ export function auditLogSearchParams(filters: AuditLogFilters): URLSearchParams 
 	return params;
 }
 
-export type AuditCursor = { key: unknown; id: string };
+/**
+ * Last event read, in the order shared by every database: newest first, then database name, then
+ * newest id. One position is enough for all of them, so the cursor does not grow with the number
+ * of shelters.
+ */
+export type AuditCursor = { at: string; db: string; id: string };
 
 export function encodeAuditCursor(cursor: AuditCursor): string {
 	return JSON.stringify(cursor);
@@ -69,79 +74,60 @@ export function encodeAuditCursor(cursor: AuditCursor): string {
 export function decodeAuditCursor(raw: string | undefined): AuditCursor | null {
 	if (!raw) return null;
 	try {
-		const parsed = JSON.parse(raw) as Partial<AuditCursor>;
-		if (typeof parsed.id !== 'string' || !('key' in parsed)) return null;
-		return { key: parsed.key, id: parsed.id };
+		const { at, db, id } = JSON.parse(raw) as Partial<AuditCursor>;
+		if (typeof at !== 'string' || typeof db !== 'string' || typeof id !== 'string') return null;
+		return { at, db, id };
 	} catch {
 		return null;
 	}
 }
 
-export type AuditViewName = 'by_occurred_at' | 'by_shelter' | 'by_entity' | 'by_actor';
-export type AuditViewRange = { view: AuditViewName; startkey: unknown; endkey: unknown };
-
-const HIGH = {};
+export type AuditViewName = 'audit_by_occurred_at' | 'audit_by_target' | 'audit_by_actor';
+/** `prefix` is the fixed part of the view key; `occurred_at` always comes last. */
+export type AuditViewRange = { view: AuditViewName; prefix: string[] };
 
 export function chooseAuditView(query: AuditLogQuery): AuditViewRange {
-	const to = query.to ?? HIGH;
-	if (query.shelter_code) {
-		return {
-			view: 'by_shelter',
-			startkey: [query.shelter_code, to],
-			endkey: query.from ? [query.shelter_code, query.from] : [query.shelter_code]
-		};
-	}
 	if (query.entity_type && query.entity_id) {
-		return {
-			view: 'by_entity',
-			startkey: [query.entity_type, query.entity_id, to],
-			endkey: query.from
-				? [query.entity_type, query.entity_id, query.from]
-				: [query.entity_type, query.entity_id]
-		};
+		return { view: 'audit_by_target', prefix: [query.entity_type, query.entity_id] };
 	}
-	if (query.actor) {
-		return {
-			view: 'by_actor',
-			startkey: [query.actor, to],
-			endkey: query.from ? [query.actor, query.from] : [query.actor]
-		};
-	}
-	return { view: 'by_occurred_at', startkey: to, endkey: query.from ?? '' };
+	if (query.actor) return { view: 'audit_by_actor', prefix: [query.actor] };
+	return { view: 'audit_by_occurred_at', prefix: [] };
 }
 
-export function matchesAuditQuery(event: AuditEvent, query: AuditLogQuery): boolean {
-	if (query.shelter_code && event.shelter_code !== query.shelter_code) return false;
-	if (query.entity_type && event.entity?.type !== query.entity_type) return false;
-	if (query.entity_id && event.entity?.id !== query.entity_id) return false;
-	if (query.actor && event.actor?.name !== query.actor) return false;
+/** Descending key range starting at `startAt`, or at the newest event. */
+export function auditViewKeys(
+	{ prefix }: AuditViewRange,
+	query: AuditLogQuery,
+	startAt: string | undefined
+): { startkey: unknown; endkey: unknown } {
+	const newest = startAt ?? {};
+	if (prefix.length === 0) return { startkey: newest, endkey: query.from ?? '' };
+	return {
+		startkey: [...prefix, newest],
+		endkey: query.from ? [...prefix, query.from] : prefix
+	};
+}
+
+export function matchesAuditQuery(event: AuditEventData, query: AuditLogQuery): boolean {
+	// With a full target the view already chose the rows, related medical entries included.
+	const oneTarget = Boolean(query.entity_type && query.entity_id);
+	if (!oneTarget && query.entity_type && event.entity.type !== query.entity_type) return false;
+	if (!oneTarget && query.entity_id && event.entity.id !== query.entity_id) return false;
+	if (query.actor && event.actor.name !== query.actor) return false;
 	if (query.action && event.action !== query.action) return false;
 	if (query.from && event.occurred_at < query.from) return false;
 	if (query.to && event.occurred_at > query.to) return false;
 	return true;
 }
 
-export type AuditEventView = Omit<AuditEvent, '_rev' | 'actor'> & {
-	actor: AuditEvent['actor'] & { display_name: string };
+export type AuditEventView = Omit<AuditEventData, 'actor'> & {
+	actor: AuditEventData['actor'] & { display_name: string };
 };
 
 export type AuditLogPage = { items: AuditEventView[]; next_cursor: string | null };
 
-export function cursorMatchesRange(range: AuditViewRange, cursor: AuditCursor): boolean {
-	if (range.view === 'by_occurred_at') return typeof cursor.key === 'string';
-	if (!Array.isArray(range.startkey) || !Array.isArray(cursor.key)) return false;
-	if (cursor.key.length !== range.startkey.length) return false;
-	const last = range.startkey.length - 1;
-	for (let i = 0; i < last; i++) {
-		if (cursor.key[i] !== range.startkey[i]) return false;
-	}
-	return typeof cursor.key[last] === 'string';
-}
-
 export function cursorWithinQuery(query: AuditLogQuery, cursor: AuditCursor): boolean {
-	const at = Array.isArray(cursor.key) ? cursor.key[cursor.key.length - 1] : cursor.key;
-	if (typeof at !== 'string') return false;
-	if (query.to && at > query.to) return false;
-	if (query.from && at < query.from) return false;
+	if (query.to && cursor.at > query.to) return false;
+	if (query.from && cursor.at < query.from) return false;
 	return true;
 }
