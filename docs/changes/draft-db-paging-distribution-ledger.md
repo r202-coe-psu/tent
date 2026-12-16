@@ -11,7 +11,7 @@ affects:
   # ส่วน A (#1549)
   - docs/data/schema.md §2.30 (บรรทัด index/view ของ distribution_log), §7 (แถว `shelter_*`: index ของ distribution_log + view ใหม่)
   - Mango index ใหม่ `distlog-type-ticket-distributed-at-idx` บน `shelter_*`
-  - view manifest `_design/app` v9 → เวอร์ชันถัดไปที่ว่างตอน implement (เพิ่ม view `distribution_log_by_ticket`)
+  - view manifest `_design/app` v9 → เวอร์ชันถัดไปที่ว่างตอน implement (เพิ่ม view `distribution_log_by_ticket` และ `distribution_log_by_ticket_item`; bump ครั้งเดียวกับส่วน B, C, E ตาม G-FR-1)
   - frontend/src/lib/server/shelter-access-design.ts (+ test), shelters.admin.ts
   - frontend/src/lib/features/shelters/server/provisioner.ts
   - frontend/scripts/redeploy-access.ts, frontend/scripts/seed/registry-shelters.ts
@@ -20,6 +20,7 @@ affects:
   - frontend/src/lib/features/distribution/data/food-supplies/distribution-log.repository.ts (+ test)
   - frontend/src/lib/features/distribution/application/query/read-queries.ts, keys.ts, application/queries.ts
   - frontend/src/lib/features/distribution/ui/common/DistributionHistory.svelte, ui/model/distribution-history.ts (+ test), ui/model/loan-return.ts
+  - frontend/src/lib/features/distribution/ui/frontline/FoodDistributionCard.svelte, SuppliesDistributionCard.svelte, ui/model/frontline-handover.ts (+ test) — ยอดแจกต่อรายการ (A-FR-23 ถึง A-FR-28)
   - frontend/e2e/distribution/distribution-desk-handover.test.ts (+ spec ใหม่)
   - ไม่เพิ่ม field ไม่ bump `schema_v` (`distribution_log` คง schema_v 3)
   # ส่วน B (#1550)
@@ -76,12 +77,12 @@ affects:
 >
 > - **เปลี่ยน:** หน้าแจกของ คลัง และจิตอาสาเลิกอ่าน `distribution_log` / `stock_ledger` / `shift_assignment` / `job_application` / `volunteer` ทั้งศูนย์มาที่ browser — อ่านทีละหน้าด้วย Mango index + `bookmark` และนับ/รวมด้วย view
 > - **เพื่อ:** ศูนย์ 2,000 คน 60 วันมี `distribution_log` ~360,000 เอกสาร และ `stock_ledger` ~4,000–6,000 แถวที่โตไม่หยุด (ผลวัดในคอมเมนต์ของ #1549, #1550, #1545)
-> - **dev ต้อง build:** Mango index 7 ตัว + view 4 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository/query/UI ของแต่ละหน้าตามส่วน A–C
+> - **dev ต้อง build:** Mango index 7 ตัว + view 5 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository/query/UI ของแต่ละหน้าตามส่วน A–C
 > - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ `schema.md` §2.8, §2.9, §2.18, §2.30 และ §7 (index/view)
 
 | ส่วน | หน้า | issue | index / view ใหม่ |
 | --- | --- | --- | --- |
-| A | แผงประวัติการแจกของตั๋ว | #1549 | index `(type, ticket_id, distributed_at)` · view `distribution_log_by_ticket` (`_count`) |
+| A | แผงประวัติการแจกของตั๋ว + การ์ดแจกบนหน้าด่านแจก | #1549 | index `(type, ticket_id, distributed_at)` · view `distribution_log_by_ticket` (`_count`) · view `distribution_log_by_ticket_item` (`_sum`) |
 | B | แท็บของแจกครั้งเดียว (SOP) | #1550 | view `distribution_log_by_item_recipient` (`_sum`) · ใช้ view `occupancy` เดิมนับคน |
 | C | หน้าเคลื่อนไหวคลัง (ledger) | #1545 | index `(type, occurred_at, _id)` · view `stock_ledger_movements` (`_count`) |
 | D | หน้าจิตอาสา: ผู้สมัคร ตารางกะ กระดานงาน | #1534, #1605 | Mango index `volunteer-*` 5 ตัวของ `shift_assignment` / `job_application` |
@@ -91,19 +92,21 @@ affects:
 
 | ID | ข้อกำหนด |
 | --- | --- |
-| G-FR-1 | view ใหม่ทั้ง 4 ตัว (A, B, C, E) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement (develop ตอนร่างคือ v9) — คำว่า "เวอร์ชันถัดไป" / "manifest +1" ในส่วน A–E หมายถึงการ bump ครั้งนี้ ไม่ใช่ bump แยกต่อส่วน |
+| G-FR-1 | view ใหม่ทั้ง 5 ตัว (A 2 ตัว, B, C, E) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement (develop ตอนร่างคือ v9) — คำว่า "เวอร์ชันถัดไป" / "manifest +1" ในส่วน A–E หมายถึงการ bump ครั้งนี้ ไม่ใช่ bump แยกต่อส่วน · ทำเป็น PR เดียวที่เพิ่มนิยาม view ทั้ง 5 + เทสต์ของ map + bump (`Refs` #1549, #1550, #1545, #1635) merge ก่อน PR โค้ดของแต่ละส่วน ซึ่งยังแยก 1 issue = 1 PR · เหตุผล: เปลี่ยน `_design/app` แต่ละครั้ง CouchDB สร้าง index ของทุก view ใน ddoc ใหม่ทุกศูนย์ |
 | G-FR-2 | index ใหม่ (A, C, D) สร้างผ่านทางเดียวกับ index เดิมของ `shelter_*` (provisioner / `redeploy:access` / seed) และอ่านด้วย `_find` + `limit` + `bookmark` ห้ามใช้ `skip` |
 | G-FR-3 | ทุก query คืนเฉพาะ field ที่หน้าแสดง (`fields`) และไม่เก็บผลลง web storage |
 | G-FR-4 | หน้าที่วัดแล้วไม่ต้องย้าย (#1544, #1546, #1547, #1548) ไม่อยู่ใน CR นี้ |
 
-**ต้องตัดสินก่อน approve** (รายละเอียดอยู่ในแต่ละส่วน):
+**ตัดสินแล้ว (2026-12-16)** (รายละเอียดอยู่ในแต่ละส่วน):
 
-1. [A] ค้นชื่อจิตอาสา (A-FR-10) — ใช้การค้นของ E-FR-9 (A ต้อง implement หลัง E) หรือไม่รองรับค้นชื่อจิตอาสา
-2. [A] ตัวเลข "คน" (A-FR-18) ต้องส่ง recipient id ที่ไม่ซ้ำของทั้งตั๋วมาที่ browser — คงไว้หรือตัด
-3. [A] ขอบเขต: การ์ดแจกบนหน้าด่านแจกยังโหลด log ทั้งศูนย์ด้วย query เดียวกัน — รวมเข้า CR นี้หรือไม่
-4. [B] `_sum` ของจำนวนเต็ม (qty × 10^4) ขัดแนว CR-038 (รวม `qty_str` ด้วย Decimal) หรือไม่
-5. [C] ค้นหาแล้วไม่มียอดรวม (มีแค่ก่อนหน้า/ถัดไป) หรืออ่าน `_id` ทั้งหมดที่ตรงคำค้นเพื่อนับ
-6. [C] คำค้นจะไม่ตรงชื่อผู้บริจาค/เลขตั๋วแล้ว — ยอมรับ หรือเพิ่มการค้นผ่าน `donation_received_by_name`
+1. [A] ค้นชื่อจิตอาสา (A-FR-10): ใช้การค้นของ E-FR-9 · A implement หลัง E
+2. [A] ตัวเลข "คน" (A-FR-18): คงไว้ ยอมรับคำขอ ~2,000 แถว (id อย่างเดียว) เมื่อเปิดแผง
+3. [A] ขอบเขต: รวมการ์ดแจกบนหน้าด่านแจกเข้า CR นี้ (A-FR-23 ถึง A-FR-28)
+4. [B] ใช้ `_sum` ของ `qty_units` (จำนวนเต็ม) ไม่ขัด schema.md §2.1 ที่ห้าม `_sum` ของ float/string
+5. [C] มีคำค้นแล้วนับยอดด้วยการอ่าน `_id` ทั้งหมดที่ตรงคำค้น (C-FR-24)
+6. [C] เพิ่มการค้นชื่อผู้บริจาคผ่าน view `donation_received_by_name` (C-FR-16a)
+7. [G] bump view manifest ครั้งเดียวใน PR view แยก (G-FR-1)
+8. [G] การแก้ `schema.md` อยู่ใน PR เอกสารนี้ merge พร้อม CR หลัง approve เท่านั้น
 
 ## ส่วน A — แผงประวัติการแจกของตั๋ว (#1549): อ่านประวัติการแจกของตั๋วทีละหน้าที่ CouchDB
 
@@ -146,7 +149,7 @@ affects:
 | A-FR-7  | ห้ามใช้ `skip` · ห้ามเรียก `list` / `listWithSkipped` / `_all_docs` จากแผงนี้ |
 | A-FR-8  | ชิปตัวกรองแปลงเป็นเงื่อนไขใน selector: `override` → `is_override: true` · `expired` → `is_expired_warning: true` · `voided` → `status: 'voided'` · `all` → ไม่เพิ่ม |
 | A-FR-9  | ค้นหา: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษ regex ทุกตัวแล้วใช้ `$or` ของ (a) `override_reason` `$regex` `(?i)` (b) `recipient_id` เท่ากับคำค้นเมื่อคำค้นขึ้นต้น `evacuee:` / `volunteer:` / `user:` (c) `recipient_id` `$in` รายการ id ที่ชื่อตรงคำค้น ตาม A-FR-10 |
-| A-FR-10 | id จากชื่อ: ผู้ประสบภัยใช้ `searchEvacueesPage` ผ่าน barrel `$lib/features/people` (index ชื่อของ CR-229) หน้าแรกไม่เกิน 50 id · เจ้าหน้าที่จับจาก staff directory ที่แผงอ่านอยู่แล้ว · จิตอาสา `[NEEDS DECISION: develop ยังไม่มี server-side search ชื่อจิตอาสา ส่วน E (E-FR-9) เพิ่มให้ — (ก) ใช้ค้นชื่อของ E-FR-9 ซึ่งทำให้ A ต้อง implement หลัง E (ข) ไม่รองรับค้นชื่อจิตอาสา]` |
+| A-FR-10 | id จากชื่อ: ผู้ประสบภัยใช้ `searchEvacueesPage` ผ่าน barrel `$lib/features/people` (index ชื่อของ CR-229) หน้าแรกไม่เกิน 50 id · เจ้าหน้าที่จับจาก staff directory ที่แผงอ่านอยู่แล้ว · จิตอาสาใช้การค้นชื่อของ E-FR-9 (ส่วน E: `_find` `type = volunteer` + `$regex` บนชื่อ, `fields: ['_id']`) ผ่าน barrel `$lib/features/volunteers` หน้าแรกไม่เกิน 50 id · ส่วน A implement หลังโค้ดส่วน E merge |
 | A-FR-11 | ตัวกรองหรือคำค้นเปลี่ยน → เริ่มหน้าแรกใหม่ (query key ใหม่) ไม่ใช้ bookmark เดิม |
 | A-FR-12 | แถวที่ได้ parse ด้วย schema แถวประวัติเฉพาะ (pick ตาม A-SEC-1 ไม่มี `superRefine` ของเอกสารเต็ม) แถวที่ parse ไม่ผ่านข้ามเหมือน `list` วันนี้ |
 | A-FR-13 | ชื่อผู้รับ resolve เฉพาะ id ในหน้าที่โหลดแล้ว (`useEvacueeNames`, `useVolunteerNames`, staff directory เมื่อมีแถว staff) ไม่ resolve id ของทั้งตั๋ว |
@@ -165,18 +168,29 @@ affects:
 | ID    | ข้อกำหนด |
 | ----- | -------- |
 | A-FR-17 | ตัวเลขบนหัวแผง (`ทั้งหมด`), ชิป `ทั้งหมด` / `กรณีพิเศษ` / `เกินเวลาปลอดภัย` / `ยกเลิกแล้ว` และ "แจกแล้ว n ครั้ง" มาจาก view A-FR-4 คำขอเดียว: `startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2` · "ครั้ง" = แถว `person` |
-| A-FR-18 | "m คน" = จำนวนแถวของ view A-FR-4 `startkey=[ticket_id, 'person']`, `endkey=[ticket_id, 'person', {}]`, `group_level=4` `[NEEDS DECISION: คำขอนี้ส่ง recipient id ที่ไม่ซ้ำของทั้งตั๋วมาที่ browser (ตั๋วอาหาร ~2,000 แถว, เฉพาะ id ไม่มีชื่อ) — (ก) คงตัวเลข "คน" ตาม A-FR-18 (ข) ตัด "· m คน" ออกจากแผง]` |
+| A-FR-18 | "m คน" = จำนวนแถวของ view A-FR-4 `startkey=[ticket_id, 'person']`, `endkey=[ticket_id, 'person', {}]`, `group_level=4` · คำขอนี้คืน 1 แถวต่อผู้รับที่ไม่ซ้ำของทั้งตั๋ว (ตั๋วอาหาร ~2,000 แถว มีแค่ id ไม่มีชื่อ) ยอมรับได้ ตัดสิน 2026-12-16 |
 | A-FR-19 | ขณะแผงปิด อ่านเฉพาะ A-FR-17 (หัวแผงต้องมีตัวเลข) · A-FR-6 และ A-FR-18 ยิงเมื่อเปิดแผงเท่านั้น |
 | A-FR-20 | view หรือ `_find` ล้ม (404 view ยังไม่ deploy, 400 ไม่มี index สำหรับ sort, เน็ตหลุด) → แสดงสถานะ error พร้อม toast ห้ามแสดง `0` หรือ "ยังไม่มีการแจกจากตั๋วนี้" แทน |
 | A-FR-21 | query key ของ A-FR-6/A-FR-17/A-FR-18 อยู่ใต้ `distributionKeys.shelter(code), 'logs'` ให้ `invalidateDistributionLogs` และ live-query เดิม refresh ได้โดยไม่ต้องแก้ invalidation |
 | A-FR-22 | ข้อความ ป้าย ชิป ลำดับ และการแสดงผลต่อแถวบนแผงเท่าเดิม ยกเว้น A-FR-16 |
+
+#### การ์ดแจกบนหน้าด่านแจก: ยอดแจกต่อรายการ
+
+| ID    | ข้อกำหนด |
+| ----- | -------- |
+| A-FR-23 | เพิ่ม view `distribution_log_by_ticket_item` ใน `_design/app` (bump ตาม G-FR-1) reduce `_sum` · map emit เฉพาะ `type = distribution_log` ที่ `ticket_id` และ `item_id` เป็น string ไม่ว่าง และ `status ≠ voided` · key = `[ticket_id, item_id]` · value = `qty_units` แปลงจาก `qty` ด้วยกติกาเดียวกับ B-FR-4 (ใช้ฟังก์ชันแปลงตัวเดียวกันในทั้งสอง view) ห้าม emit field อื่น |
+| A-FR-24 | `FoodDistributionCard.svelte` และ `SuppliesDistributionCard.svelte` อ่านยอดแจกต่อรายการจาก view A-FR-23 คำขอเดียวต่อตั๋ว `startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2` แปลงกลับตาม B-FR-5 แล้วส่งเข้าการคำนวณ "แจกแล้ว / คงเหลือ" เดิม (`getItemCapacitySummary`, `subQty` ด้วย Decimal) · สองการ์ดเลิกเรียก `useDistributionLogs({ ticket_id })` |
+| A-FR-25 | รายการของตั๋วที่ไม่มีแถวใน view = แจกแล้ว `0` |
+| A-FR-26 | ตัวเลข "แจกแล้ว", "คงเหลือ" และการปิดปุ่มเมื่อของหมด เท่ากับที่คำนวณจาก log ทั้งตั๋ววันนี้ทุกกรณี (log `voided` ไม่นับ) |
+| A-FR-27 | view ล้ม (404 ยังไม่ deploy, เน็ตหลุด) → การ์ดแสดงสถานะ error และปิดปุ่มยืนยันแจก ห้ามถือว่าแจกแล้ว `0` (จะทำให้แจกเกินจำนวนที่ได้รับ) |
+| A-FR-28 | query key อยู่ใต้ `distributionKeys.shelter(code), 'logs'` ให้ invalidation หลังบันทึกแจกหรือยกเลิก log และ live-query เดิม refresh โดยไม่ต้องแก้ |
 
 #### ความปลอดภัยข้อมูล
 
 | ID    | ข้อกำหนด |
 | ----- | -------- |
 | A-SEC-1 | `fields` ของ A-FR-6 = `_id`, `item_id`, `qty`, `recipient_type`, `recipient_id`, `status`, `is_returnable`, `is_override`, `override_reason`, `is_expired_warning`, `clear_reason`, `bulk_pool_id`, `distributed_at` เท่านั้น · ไม่ส่ง `allergen_conflicts`, `household_id`, `collected_by_recipient_id`, `recipient_qr_override`, `notes`, `distributed_by`, `voided_by`, `returned_by`, `meal_service_id`, `recipe_id` |
-| A-SEC-2 | view A-FR-4 ไม่มีชื่อ เบอร์ หรือข้อมูลสุขภาพใน key/value · id ผู้รับอยู่ใน key เฉพาะแถว `person` (A-FR-5) |
+| A-SEC-2 | view A-FR-4 ไม่มีชื่อ เบอร์ หรือข้อมูลสุขภาพใน key/value · id ผู้รับอยู่ใน key เฉพาะแถว `person` (A-FR-5) · view A-FR-23 ไม่มีข้อมูลผู้รับเลย |
 | A-SEC-3 | สิทธิ์อ่าน = `_security` members ของ DB ศูนย์เดิม ไม่เพิ่ม endpoint/BFF ไม่ใช้ admin credential ฝั่ง client |
 | A-SEC-4 | ไม่เก็บแถวประวัติ ผลค้นหา หรือ id ผู้รับใน `localStorage` / `sessionStorage` · cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น |
 | A-SEC-5 | คำค้นไม่ส่งเป็น regex ดิบ (A-FR-9 escape ก่อน) กัน regex injection / ReDoS |
@@ -193,6 +207,7 @@ affects:
 
 - #1549 (วัด 2026-12-09): `DistributionHistory.svelte` → `useDistributionLogs({ ticket_id })` → `DistributionLogRemoteRepository.listWithSkipped` อ่าน `allDocsByType('distribution_log')` ทั้งศูนย์ไม่มี limit แล้วกรอง `ticket_id` และ `slice` ใน browser · ศูนย์ 2,000 คน 60 วัน ≈ 360,000 log (~0.3 GB)
 - ตัวเลขบนแผง (หัวแผง ชิป "ครั้ง" "คน") ต้องรู้ทั้งตั๋ว Mango นับไม่ได้ จึงใช้ view `_count` (#1549: "นับรวม/สรุปใช้ view แบบ reduce")
+- การ์ดแจกใช้ view `_sum` ต่อ `[ticket_id, item_id]` (A-FR-23) ไม่ใช้ `_find`: การ์ดต้องการแค่ยอดรวมต่อรายการ `_find` ต้องส่ง log ทั้งตั๋ว (~2,000 แถว) มาบวกเอง · ใช้หน่วยจำนวนเต็มแบบเดียวกับส่วน B จึงรวมยอดได้แม่น
 - ใช้ `_find` + `fields` แทน view `include_docs` สำหรับรายการ เพราะ `include_docs` ส่งเอกสารเต็ม (รวม `allergen_conflicts`) ตัด field ไม่ได้
 - ใช้ `bookmark` ไม่ใช้ `skip`: `skip` ให้ CouchDB อ่านทิ้งแถวก่อนหน้าทุกครั้ง หน้าลึกช้าลงเป็นเส้นตรง · ตรงกับสัญญา `findPage` ใน `$lib/db/repository.ts`
 - drift §7: `schema.md` §7 เขียน `distribution_log: (ticket_id, item_id, recipient_id, status), (recipient_id, status)` แต่สอง index นี้อยู่แค่ใน `TICKET_DISTRIBUTION_MANGO_INDEXES` ที่ไม่มีใคร import (CR-193 D5 บันทึกไว้ว่าเป็นช่องว่างเดิม) ส่วน `(type, distributed_at)` ของ #1300 deploy จริงแต่ไม่อยู่ใน §7 · หลัง CR นี้ **constant ที่ provisioner / `redeploy-access.ts` deploy เป็น canonical** และ §7 ต้องตรงกับมัน: `distribution_log: (type, distributed_at), (type, ticket_id, distributed_at)`
@@ -204,8 +219,7 @@ affects:
 
 ### นอก CR นี้
 
-- **การ์ดแจกบนหน้าเดียวกันยังอ่านทั้งศูนย์:** `FoodDistributionCard.svelte` และ `SuppliesDistributionCard.svelte` เรียก `useDistributionLogs({ ticket_id })` (query key เดียวกับแผงประวัติวันนี้) เพื่อคำนวณยอดแจก/คงเหลือต่อรายการ และถูก mount คู่กับ `DistributionHistory` เสมอใน `FrontlineStationPage.svelte` · ผู้อ่านอื่นที่ยังสแกนทั้งศูนย์: `TicketLoanSummary`, `ShiftReconciliationCard`, `TicketDetailShell`, `LoanReturnCard` (ตาม `recipient_id`), workflow `reconciliation-workflow.ts` / `distribution-workflow.ts` (`listWithSkipped({ ticket_id })`)
-  > [NEEDS DECISION: แผงประวัติวันนี้ไม่ได้ยิงคำขอเพิ่มบนหน้าด่านแจก (dedupe กับการ์ดแจก) ดังนั้น CR นี้อย่างเดียวไม่ลดการโหลดทั้งศูนย์ของหน้านั้น — (ก) ขยาย CR นี้ให้ครอบยอดแจกต่อรายการของการ์ดแจก (ต้องมี view `_sum` ของ `qty` ต่อ `[ticket_id, item_id]`) (ข) เปิด CR แยกต่อจาก CR นี้ทันที]
+- **ผู้อ่านที่ยังสแกน `distribution_log` ทั้งศูนย์หลัง CR นี้:** การตรวจมื้อซ้ำของ `FoodDistributionCard` (`useDistributionLogs({ recipient_id })` เมื่อเลือกผู้รับ), `LoanReturnCard` (ตาม `recipient_id` เมื่อเลือกผู้รับ), `ShiftReconciliationCard` (แท็บปิดรอบ), `TicketLoanSummary`, `TicketDetailShell`, workflow `reconciliation-workflow.ts` / `distribution-workflow.ts` (`listWithSkipped({ ticket_id })`) · หลัง CR นี้ แท็บแจกอาหาร/ของใช้เปิดหน้าโดยไม่โหลด log ทั้งศูนย์ แต่ยังโหลดเมื่อเลือกผู้รับ — ย้ายในร่าง CR ถัดไปที่อ่านตาม `recipient_id` จาก DB
 - index `(recipient_id, status)` ที่ลบออกจาก §7: เพิ่มกลับใน CR ที่ย้ายการอ่านตามผู้รับไป DB
 - drift §7 ของ `requisition_ticket` `(status, requisition_type, ticket_no)` (deploy จริงคือ `(type, requisition_type, status)`, `(type, meal_plan_id)`) ไม่แก้ใน CR นี้
 
@@ -217,12 +231,16 @@ affects:
 - `views.test.ts` — map ของ `distribution_log_by_ticket`: log ปกติ, override, expired, voided (ไม่มีแถว `person`), ผู้รับ `outside` ที่ `recipient_id = null` (แถว `person` ใช้ `_id`), เอกสารที่ไม่ใช่ `distribution_log` ไม่ emit · ทุก key มีแค่ `ticket_id`, ชื่อกลุ่ม, `recipient_type`, id · view manifest version เพิ่มขึ้น
 - `distribution-log.repository.test.ts` — `findTicketHistoryPage` ส่ง body `_find` ตาม A-FR-6 (selector, sort 3 field desc, `limit: 20`, `fields` ตาม A-SEC-1) · ส่ง `bookmark` ของหน้าก่อน · **ไม่มี key `skip`** · ไม่เรียก `_all_docs` · ชิปแต่ละตัวได้เงื่อนไขตาม A-FR-8 · คำค้นมีอักขระ regex พิเศษถูก escape และตัดที่ 100 ตัว · ตัวเลขอ่าน `_view/distribution_log_by_ticket` ด้วย `group_level=2` และ "คน" ด้วย `group_level=4` ช่วง `person`
 - `distribution-history.test.ts` — แปลงแถว view เป็นตัวเลขชิป/ครั้ง/คน ตรงกับ `summarizeHistory` เดิมบนชุดข้อมูลเดียวกัน · "เหลือ n" ตาม A-FR-15 · `getNextPageParam` คืน `undefined` เมื่อหน้าสั้นกว่า 20
+- `views.test.ts` — map ของ `distribution_log_by_ticket_item`: emit `[ticket_id, item_id]` กับ `qty_units` ตาม B-FR-4 · log `voided` และเอกสารที่ไม่มี `ticket_id`/`item_id` ไม่ emit
+- `frontline-handover.test.ts` — ยอดจากแถว view ให้ "แจกแล้ว / คงเหลือ" เท่ากับ `getItemCapacitySummary` บน log ชุดเดียวกัน (รวม log `voided`, ทศนิยม 4 หลัก) · รายการไม่มีแถว = 0 (A-FR-25)
+- DOM test ของการ์ดแจก — view ตอบ 404: แสดง error และปุ่มยืนยันแจกถูกปิด (A-FR-27)
 - DOM test ของ `DistributionHistory` — แผงปิด: ยิงเฉพาะคำขอตัวเลข (A-FR-19) · เปิดแผง: ยิง `_find` หน้าแรก · กด "แสดงเพิ่ม": ยิงหน้าเดียวพร้อม `bookmark` · view ตอบ 404: แสดง error ไม่แสดง `0` (A-FR-20)
 
 **e2e (Playwright, `frontend/e2e/distribution/`)**
 
 - ปรับ `distribution-desk-handover.test.ts` (T2-x ที่กด "ประวัติการแจกของตั๋วนี้", "แสดงเพิ่มอีก 1 รายการ (เหลือ 1)", "แสดงน้อยลง") ให้ผ่านโดยไม่เปลี่ยนข้อความที่ assert
 - spec ใหม่ `distribution-history-paging.test.ts` — ตั๋วที่มี log > 20: ดัก network แล้วยืนยันว่าเปิดแผงไม่มีคำขอ `_all_docs` ของ `distribution_log` จากแผงนี้ · response `_find` ไม่มี `allergen_conflicts` / `household_id` · หน้าแรก 20 แถวเรียงใหม่ → เก่า · "แสดงเพิ่ม" ได้แถวต่อโดยไม่ซ้ำ · ชิปและคำค้นเริ่มหน้าแรกใหม่ · ตัวเลขหัวแผงและชิปเท่ากับจำนวน log จริงของตั๋ว
+- เปิดแท็บแจกอาหารและของใช้: ดัก network ไม่มีคำขอ `_all_docs` ของ `distribution_log` จนกว่าจะเลือกผู้รับ · ตัวเลข "แจกแล้ว / คงเหลือ" ของการ์ดเท่ากับก่อนเปลี่ยน
 - กับ CouchDB จริง: `_explain` ของ query A-FR-6 เลือก index `distlog-type-ticket-distributed-at-idx`
 
 **deploy**
@@ -232,14 +250,14 @@ affects:
 ### Impact
 
 - CouchDB สร้าง index A-FR-1 และ view A-FR-4 ครั้งแรกตอน deploy ศูนย์ที่มี log มากใช้เวลา build (view ผ่าน lifecycle candidate/warm/promote เดิม)
-- หน้าด่านแจกยังโหลด log ทั้งศูนย์ผ่านการ์ดแจกจนกว่า NEEDS DECISION ใน "นอก CR นี้" จะได้ข้อสรุป
-- view manifest: view A-FR-4 เข้าใน bump ครั้งเดียวกับ view ของส่วน B, C, E ตาม G-FR-1
+- แท็บแจกอาหาร/ของใช้บนหน้าด่านแจกเปิดโดยไม่โหลด log ทั้งศูนย์ (A-FR-24) ยกเว้นเมื่อเลือกผู้รับ (ดู "นอก CR นี้")
+- view manifest: view A-FR-4 และ A-FR-23 เข้าใน bump ครั้งเดียวกับ view ของส่วน B, C, E ตาม G-FR-1
 - ไม่กระทบ FastAPI, public plane, worker, VDU (`validate_doc_update` ไม่เปลี่ยน)
 
 ### Migration
 
 - ไม่ bump `schema_v` ไม่เปลี่ยนเอกสารเดิม
-- ลำดับ deploy (staging ก่อน production, central ก่อน edge): (1) `pnpm redeploy:access --write --confirm` (index A-FR-1) (2) `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view A-FR-4) (3) โค้ดแผงประวัติ · ถ้าโค้ดขึ้นก่อน: `_find` ตอบ 400 (ไม่มี index สำหรับ sort) และ view ตอบ 404 แผงต้องแสดง error ตาม A-FR-20
+- ลำดับ deploy (staging ก่อน production, central ก่อน edge): (1) `pnpm redeploy:access --write --confirm` (index A-FR-1) (2) `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view A-FR-4, A-FR-23) (3) โค้ดแผงประวัติและการ์ดแจก · ถ้าโค้ดขึ้นก่อน: `_find` ตอบ 400 (ไม่มี index สำหรับ sort) และ view ตอบ 404 แผงต้องแสดง error ตาม A-FR-20
 
 ## ส่วน B — แท็บของแจกครั้งเดียว (SOP) (#1550): อ่านยอดแจกและผู้รับต่อสินค้าของแท็บ "ของแจกครั้งเดียว" จาก view
 
@@ -368,7 +386,7 @@ affects:
 - Mango index ของ `distribution_log` ตาม `ticket_id` — อยู่ในส่วน A (#1549)
 - ทำให้ "รับแล้ว" อัปเดตสด (CR-236 decision log 2026-11-07 ไม่ทำเพราะต้องอ่าน log ทั้งศูนย์) — view นี้ทำให้เป็นไปได้ แต่ไม่เปลี่ยนใน CR นี้
 
-> [NEEDS DECISION: `_sum` ของ `qty_units` (จำนวนเต็ม × 10^4) ใน view ขัดกับแนว CR-038 "client Decimal sum qty_str" หรือไม่ — ถ้าต้องคง qty_str ใน view ทางเลือกคือ emit `qty` เป็นสตริง + `_count` แล้วรวมยอดด้วย `reduce=false` ต่อสินค้า (ได้ 1 แถวต่อ log กลับมา ประหยัดน้อยลงแต่ไม่มี `recipient_id` ถ้า emit value เป็น `qty` อย่างเดียว)]
+> **ตัดสินแล้ว (2026-12-16):** ใช้ `_sum` ของ `qty_units` (B-FR-4) ไม่ขัด schema.md §2.1 ที่ห้ามพึ่ง `_sum` ของ float/string เพราะ `qty_units` เป็นจำนวนเต็ม และฝั่ง client แปลงกลับด้วย Decimal (B-FR-5) · ทางเลือกที่ไม่เลือก: emit `qty` เป็นสตริงแล้วอ่าน `reduce=false` ได้ 1 แถวต่อ log (2,000+ ต่อสินค้า) ไม่แก้ต้นเหตุของ #1550 · C-FR-33 คงเดิม (ใช้กับ `qty` ของ `stock_ledger`)
 >
 > ลำดับเลข view manifest: ตาม G-FR-1 (view ของส่วน A, B, C, E เข้าใน bump ครั้งเดียว)
 
@@ -471,6 +489,7 @@ affects:
 | C-FR-14 | ตัวกรองประเภท → `reason`: `in` = `$in [receive, donation, distribution_return]` · `out` = `$in [distribute, requisition]` · `transfer` = `$in [transfer_out, transfer_in]` · `self_purchased` = เงื่อนไขซื้อเองของ C-FR-5 · `adjust` = `reason: 'adjust'` และ `$nor` เงื่อนไขซื้อเองของ C-FR-5 |
 | C-FR-15 | เหตุผลปรับยอด (มีผลเฉพาะ `type = adjust` ตาม `parseLedgerParams`): ค่าอื่นนอกจาก `other` → `adjust_reason: <ค่า>` · `other` → `$or: [{ adjust_reason: { $exists: false } }, { adjust_reason: { $nin: <enum ที่ไม่ใช่ other> } }]` |
 | C-FR-16 | คำค้น `q`: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษ regex ทุกตัว ใส่เป็น `(?i)<escaped>` แล้วสร้าง `$or` ของ: `ref_id`, `lot.lot_no`, `lot.note`, `lot.storage_zone`, `note`, `created_by` ด้วย `$regex` · `item_id $in` สินค้าที่ชื่อ (จาก `useSupplyItems` + `useItemMasters` ที่หน้าโหลดอยู่แล้ว) มีคำค้น · `lot.storage_point_id $in` จุดเก็บที่ชื่อมีคำค้น · `reason: 'adjust'` ร่วมกับเหตุผลปรับยอดที่ป้ายภาษาไทย (`ADJUST_REASON_LABELS`) มีคำค้น · `ref_id $regex ^<prefix>:` ของชนิดเอกสารที่ป้าย (`REF_KIND_LABELS`) มีคำค้น ไม่ส่ง regex ที่ผู้ใช้พิมพ์ตรง ๆ |
+| C-FR-16a | ชื่อผู้บริจาค: normalize คำค้นด้วย `normalizeDonorNameKey` แล้วอ่าน view `donation_received_by_name` แบบเดียวกับการค้นใบที่รับแล้ว (`received-search.ts`, CR-214): `startkey=[q, {}]`, `endkey=[q]`, `descending=true`, `limit=50` (ตรงทั้งชื่อหรือทั้งคำ ไม่ใช่ substring) ได้ `_id` ใบบริจาค แล้วเพิ่ม `ref_id $in` ของ `_id` เหล่านั้นเข้า `$or` ของ C-FR-16 · ไม่พบชื่อ = ไม่เพิ่มเงื่อนไข · อ่านเฉพาะ key และ `_id` ของ view ไม่อ่านเอกสาร `donation` |
 | C-FR-17 | หน้าถัดไปใช้ `bookmark` ของหน้าก่อนหน้า (เก็บใน query cache) หน้าที่ยังไม่มี bookmark (เปิดจากลิงก์ `?lpage=n`, reload, กดเลขหน้าข้ามไป): ส่งคำขอเดียว selector/sort/`use_index` เดียวกัน `fields: ['_id']`, `limit: (n − 1) × 50` เพื่อเอา bookmark แล้วจึงอ่านหน้า n |
 | C-FR-18 | ถ้าคำขอ C-FR-17 คืน `_id` น้อยกว่า `(n − 1) × 50` (หน้าเกินหน้าสุดท้าย) แสดงหน้าสุดท้ายแทนหน้าว่าง (`clampPage` เดิม) เปลี่ยนตัวกรองแล้วกลับหน้า 1 (`updateUrl` เดิม) |
 | C-FR-19 | ไม่มีแถวในหน้าแรก: อ่าน `_find` `{ type: 'stock_ledger', occurred_at: { $gt: null } }` `limit: 1`, `fields: ['_id']` เพื่อเลือกข้อความ "ยังไม่มีรายการเคลื่อนไหวคลังในระบบ" หรือ "ไม่พบรายการตามตัวกรองที่เลือก" แบบเดิม |
@@ -483,7 +502,7 @@ affects:
 | ----- | -------- |
 | C-FR-22 | การ์ดสรุป 5 ใบและ hint อ่านจาก view C-FR-3 ในคำขอเดียว `POST …/_design/app/_view/stock_ledger_movements/queries`: หนึ่ง query ต่อ key prefix (`[group, '']` ×5, `['out','requisition']`, `['adjust','written_off']`, `['adjust','reason:*']` ×7, `['transfer', …]` ×2) ด้วย `startkey [..., from]` / `endkey [..., to]` (`reduce=true`) และ `['in','donation_source']` ด้วย `group_level=4` แล้วนับ `ref_id` ไม่ซ้ำฝั่งเบราว์เซอร์ ช่วงที่เปิดด้านใดใช้ `startkey [...]` / `endkey [..., {}]` |
 | C-FR-23 | ตัวเลข "จาก N รายการ": ไม่มีคำค้น → `type = all` ใช้ผลรวม `[group, '']` 5 ตัว, `type = g` ใช้ `[g, '']`, `type = adjust` + เหตุผล `r` ใช้ `['adjust','reason:r']` |
-| C-FR-24 | มีคำค้น: ไม่แสดง "จาก N" แสดง "แสดง a–b" และปุ่มก่อนหน้า/ถัดไป ปุ่มถัดไปใช้ได้เมื่อหน้าปัจจุบันมีครบ 50 แถว `[NEEDS DECISION: ยอมรับการไม่มียอดรวมตอนค้นหา หรือให้อ่าน _id ทั้งหมดที่ตรงคำค้น (fields ['_id']) เพื่อนับ]` |
+| C-FR-24 | มีคำค้น: "จาก N รายการ" นับจากคำขอแยกที่ใช้ selector เดียวกับ C-FR-12 (รวมคำค้น) `fields: ['_id']`, `limit: 1000` วนด้วย `bookmark` จนหน้าสั้นกว่า 1000 แล้วนับ `_id` · ยิงเมื่อคำค้นเปลี่ยนเท่านั้น (ไม่ยิงตอนเปลี่ยนหน้า) และอยู่ใต้ query key ของ C-FR-20 · ระหว่างนับแสดง "แสดง a–b" และปุ่มก่อนหน้า/ถัดไป (ถัดไปใช้ได้เมื่อหน้าปัจจุบันมีครบ 50 แถว) |
 | C-FR-25 | `_design/app` ไม่มี view นี้หรือ `tent_view.version` ไม่ตรง manifest: การ์ดแสดง "—" ไม่แสดง 0 (CR-056 §11 ข้อ 6) footer ไม่แสดง "จาก N" และแจ้ง toast ครั้งเดียวว่าข้อมูลสรุปยังไม่พร้อม รายการ (C-FR-12) ยังใช้ได้ |
 
 #### ป้ายเลขอ้างอิงและส่งออก
@@ -529,8 +548,8 @@ affects:
 
 ### พฤติกรรมที่เปลี่ยน
 
-- **คำค้นไม่ตรงข้อความป้ายของเอกสารต้นทาง:** วันนี้คำค้นตรงกับป้ายที่ resolve แล้ว เช่น "ผู้บริจาค <ชื่อ>", "ตั๋วเบิก <เลข>", "ใบรับจากครัว RCV-…", "โอนย้าย SH001 → SH002" หลังเปลี่ยนค้นได้แค่ชนิดเอกสาร (`ใบบริจาค` ฯลฯ) และ `ref_id` `[NEEDS DECISION: ยอมรับ หรือเพิ่มการค้นชื่อผู้บริจาคผ่าน view donation_received_by_name (ได้ _id ใบบริจาค → ref_id $in)]`
-- **ค้นหาแล้วไม่มียอดรวม:** ตาม C-FR-24
+- **คำค้นไม่ตรงข้อความป้ายของเอกสารต้นทาง:** วันนี้คำค้นตรงกับป้ายที่ resolve แล้ว เช่น "ผู้บริจาค <ชื่อ>", "ตั๋วเบิก <เลข>", "ใบรับจากครัว RCV-…", "โอนย้าย SH001 → SH002" หลังเปลี่ยนค้นได้: ชนิดเอกสาร (`ใบบริจาค` ฯลฯ), `ref_id` และชื่อผู้บริจาค (C-FR-16a ตามกติกา normalize ของ `donation_received_by_name` ไม่ใช่ substring ของป้าย) · เลขตั๋วเบิก, `RCV-…` และ "SH001 → SH002" ค้นไม่ได้แล้ว
+- **ค้นหาแล้วยอดรวมมาทีหลัง:** "จาก N" แสดงหลังคำขอนับของ C-FR-24 จบ คำค้นกว้างที่ตรงหลายพันแถวใช้หลายคำขอ
 - **กระโดดไปหน้าไกล:** หน้าที่ n เปิดตรงจะส่ง 2 คำขอ (C-FR-17) เปลี่ยนหน้าทีละหน้าส่ง 1 คำขอ ตัวเลขหน้าและ URL `lpage` เท่าเดิม
 - **แถวใหม่ระหว่างดู:** แถวที่เพิ่งบันทึกขึ้นหน้า 1 หลัง invalidate หน้าที่ดูอยู่อาจเลื่อนไป 1 แถว (bookmark อิงตำแหน่ง)
 - **ขอบวัน:** วันของช่วงใช้เวลากรุงเทพ (C-FR-11) วันนี้แถวถูกจัดวันตามเวลาเครื่อง ต่างกันเฉพาะเครื่องที่ไม่ได้ตั้งเขต Asia/Bangkok
@@ -870,3 +889,4 @@ view อ่าน catalog ทักษะไม่ได้ จึงต้อ�
 - [E] 2026-12-11 — ตอบคำถาม review #1676 (@fishcanwalk): ทำไม A/C ห้าม `skip` แต่ E-FR-6 ใช้ได้ · เพิ่มเหตุผลใน "เหตุผลที่เลือกแนวทางนี้" ของส่วน E และระบุ "ไม่ `include_docs`" ใน E-FR-6 ข้อกำหนดอื่นไม่เปลี่ยน
 - 2026-12-12 — แก้ตาม review #1676: ตัดข้อความที่ยังอ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว (v10/v11) ในส่วน A, B, C, E ให้ตรงกับ G-FR-1 · A-FR-10 เปลี่ยนตัวเลือกเป็น (ก) ใช้ค้นชื่อของ E-FR-9 (ข) ไม่รองรับค้นชื่อจิตอาสา (ยังรอตัดสิน) · ส่วน D เพิ่ม D-FR-9 ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `volunteer.repository.ts` พร้อมตาราง index เก่าที่ไม่เอา · ส่วน D ระบุว่าโค้ด #1605 ยังอยู่ใน PR #1520 ที่ยังไม่ merge
 - 2026-12-16 — แก้ตามรีวิวตัวเอง: Acceptance ส่วน E ไม่ระบุเลข manifest ตายตัว · "manifest +1" ในส่วน B, C อ้าง G-FR-1 · D-FR-9 ตัดเลขบรรทัดออก ใช้ชื่อ constant · ตัดประโยคความคืบหน้าส่วนตัวใน Migration ส่วน D · เรียง Decision log ตามวันที่ · ลบบรรทัดว่างและ `>` ที่ค้าง · G-FR-1 (bump ครั้งเดียวกับการแยก PR ต่อ issue) และการแก้ `schema.md` ก่อน approve ยังรอตัดสิน
+- 2026-12-16 — ผู้ใช้ตัดสิน NEEDS DECISION ทั้งหมด (รอ @Jackyzaz approve): (1) [A] A-FR-10 จิตอาสาใช้การค้นของ E-FR-9 ส่วน A implement หลัง E (2) [A] A-FR-18 คงตัวเลข "คน" ยอมรับคำขอ ~2,000 แถวเมื่อเปิดแผง (3) [A] รวมการ์ดแจกเข้า CR นี้: เพิ่ม view `distribution_log_by_ticket_item` และ A-FR-23 ถึง A-FR-28 ผู้อ่านตาม `recipient_id` ยังอยู่นอก CR (4) [B] ใช้ `_sum` ของ `qty_units` (5) [C] C-FR-24 นับยอดตอนค้นหาด้วยการอ่าน `_id` ทั้งหมดที่ตรงคำค้น (6) [C] เพิ่ม C-FR-16a ค้นชื่อผู้บริจาคผ่าน `donation_received_by_name` (7) [G] G-FR-1 bump ครั้งเดียวใน PR view แยกก่อน PR โค้ดของแต่ละส่วน (8) [G] การแก้ `schema.md` อยู่ใน PR นี้ merge หลัง approve เท่านั้น · view ใหม่รวมเป็น 5 ตัว
