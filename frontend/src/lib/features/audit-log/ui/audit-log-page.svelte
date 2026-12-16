@@ -6,6 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -19,7 +20,7 @@
 		type AuditFilterForm
 	} from '../domain/audit-filters';
 	import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS } from '../domain/labels';
-	import AuditEventList from './audit-event-list.svelte';
+	import AuditEventTable from './audit-event-table.svelte';
 
 	let { isSystemAdmin, shelterCode }: { isSystemAdmin: boolean; shelterCode: string | null } =
 		$props();
@@ -32,12 +33,38 @@
 	let toDate = $derived(applied.to_date);
 	let shelterFilter = $derived(applied.shelter_code);
 
-	const filters = $derived(auditFiltersFromForm(applied, isSystemAdmin ? null : shelterCode));
+	const PAGE_SIZE = 20;
+
+	const filters = $derived({
+		...auditFiltersFromForm(applied, isSystemAdmin ? null : shelterCode),
+		limit: PAGE_SIZE
+	});
 	const query = useAuditLog(
 		() => filters,
 		() => isSystemAdmin || Boolean(shelterCode)
 	);
-	const items = $derived(query.data?.pages.flatMap((p) => p.items) ?? []);
+	const pages = $derived(query.data?.pages ?? []);
+	/** Back to the first page whenever the filters change. */
+	let requestedPage = $derived.by(() => {
+		void filters;
+		return 0;
+	});
+	const pageIndex = $derived(Math.max(0, Math.min(requestedPage, pages.length - 1)));
+	const items = $derived(pages[pageIndex]?.items ?? []);
+	const hasNext = $derived(pageIndex < pages.length - 1 || query.hasNextPage);
+
+	/** The total is unknown (every page is a cursor into all databases): pages read, plus the next. */
+	const knownPages = $derived(pages.length + (query.hasNextPage ? 1 : 0));
+
+	async function goToPage(target: number) {
+		if (query.isFetchingNextPage) return;
+		if (target >= pages.length) {
+			const asked = filters;
+			const result = await query.fetchNextPage();
+			if (asked !== filters || (result.data?.pages.length ?? 0) <= target) return;
+		}
+		requestedPage = target;
+	}
 
 	$effect(() => {
 		if (query.isError) toast.error(query.error?.message || 'โหลดบันทึกการใช้งานไม่สำเร็จ');
@@ -189,29 +216,29 @@
 	<section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
 		{#if query.isLoading}
 			<p class="text-sm text-slate-500" role="status">กำลังโหลด...</p>
-		{:else if items.length === 0 && !query.hasNextPage}
+		{:else if items.length === 0 && pageIndex === 0 && !hasNext}
 			<p class="text-sm text-slate-500">ไม่พบรายการ</p>
 		{:else}
 			{#if items.length === 0}
 				<p class="text-sm text-slate-500">
-					ยังไม่พบรายการในช่วงที่ค้นไปแล้ว — กดโหลดเพิ่มเพื่อค้นต่อ
+					{hasNext
+						? 'ยังไม่พบรายการในช่วงที่ค้นไปแล้ว — กดถัดไปเพื่อค้นต่อ'
+						: 'ไม่พบรายการเพิ่มเติม'}
 				</p>
 			{:else}
-				<AuditEventList {items} showShelter={isSystemAdmin} />
+				<AuditEventTable {items} showShelter={isSystemAdmin} />
 			{/if}
-			{#if query.hasNextPage}
-				<div class="pt-3">
-					<Button
-						type="button"
-						variant="outline"
-						class="min-h-11 w-full sm:w-auto"
-						disabled={query.isFetchingNextPage}
-						onclick={() => query.fetchNextPage()}
-					>
-						{query.isFetchingNextPage ? 'กำลังโหลด...' : 'โหลดเพิ่ม'}
-					</Button>
-				</div>
-			{/if}
+			<div class="pt-4" aria-busy={query.isFetchingNextPage}>
+				<PaginationControls
+					bind:page={() => pageIndex + 1, (page) => void goToPage(page - 1)}
+					count={knownPages * PAGE_SIZE}
+					perPage={PAGE_SIZE}
+					class="min-h-11 min-w-11"
+				/>
+				{#if query.isFetchingNextPage}
+					<p class="pt-2 text-center text-sm text-slate-500" role="status">กำลังโหลด...</p>
+				{/if}
+			</div>
 		{/if}
 	</section>
 </div>

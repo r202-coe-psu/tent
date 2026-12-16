@@ -36,8 +36,8 @@ describe('AuditEventList', () => {
 
 		document.body.querySelector<HTMLButtonElement>('button')!.click();
 		flushSync();
-		expect(text()).toContain('capacity: 120 → 150');
-		expect(text()).toContain('contact: มีการแก้ไข');
+		expect(text()).toContain('ความจุสูงสุด: 120 → 150');
+		expect(text()).toContain('ข้อมูลติดต่อ: มีการแก้ไข');
 	});
 
 	it('lists entries of two databases that share an _id, each with its own details', () => {
@@ -51,6 +51,39 @@ describe('AuditEventList', () => {
 		buttons[1].click();
 		flushSync();
 		expect([...buttons].map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+	});
+
+	it('shows a person by name with a short id, and by full id when there is no name', () => {
+		const named: AuditEventView = {
+			...item,
+			entity: { type: 'evacuee', id: 'evacuee:seed-st:sh002:0349', label: 'สมชาย ใจดี' }
+		};
+		const unnamed: AuditEventView = {
+			...named,
+			_id: 'audit:02',
+			entity: { ...named.entity, label: null }
+		};
+		instance = mount(AuditEventList, { target: document.body, props: { items: [named, unnamed] } });
+		const rows = [...document.body.querySelectorAll('li')].map((li) => li.textContent ?? '');
+		expect(rows[0]).toContain('สมชาย ใจดี');
+		expect(rows[0]).toContain('รหัส 0349');
+		expect(rows[0]).not.toContain('evacuee:seed-st');
+		expect(rows[1]).toContain('evacuee:seed-st:sh002:0349');
+		expect(rows[1]).not.toContain('รหัส');
+	});
+
+	it('does not repeat a reason that is already the title', () => {
+		const closed: AuditEventView = {
+			...item,
+			event: 'shelter_closed',
+			reason: 'shelter_closed',
+			changes: undefined,
+			source: null
+		};
+		instance = mount(AuditEventList, { target: document.body, props: { items: [closed] } });
+		expect(document.body.textContent).toContain('ปรับสถานะของผู้พักพิงเนื่องจากปิดศูนย์');
+		expect(document.body.textContent).not.toContain('shelter_closed');
+		expect(document.body.querySelector('button')).toBeNull();
 	});
 
 	it('shows a compaction notice when changes_unknown is true', () => {

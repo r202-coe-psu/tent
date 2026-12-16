@@ -4,12 +4,9 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { formatThaiDateTime } from '$lib/utils/date';
 	import type { AuditEventView } from '../domain/audit-query';
-	import {
-		AUDIT_ACTION_LABELS,
-		auditChangeValue,
-		auditEntityLabel,
-		auditEventLabel
-	} from '../domain/labels';
+	import { AUDIT_ACTION_LABELS, auditEntityLabel, auditEventLabel } from '../domain/labels';
+	import AuditEventDetails from './audit-event-details.svelte';
+	import { hasDetails, keyOf, shortIdOf } from './audit-event-view';
 
 	let { items, showShelter = false }: { items: AuditEventView[]; showShelter?: boolean } = $props();
 
@@ -19,12 +16,6 @@
 		if (open.has(id)) open.delete(id);
 		else open.add(id);
 	}
-
-	/** `_id` is unique per database only, and the list mixes several. */
-	const keyOf = (item: AuditEventView) => `${item.shelter_code ?? ''}|${item._id}`;
-
-	const hasDetails = (item: AuditEventView) =>
-		Boolean(item.changes?.length || item.reason || item.changes_unknown);
 </script>
 
 <ul class="divide-y divide-slate-100" data-testid="audit-event-list">
@@ -46,6 +37,9 @@
 						{#if showShelter && item.shelter_code}
 							<span> · {item.shelter_code}</span>
 						{/if}
+						{#if shortIdOf(item)}
+							<span class="wrap-anywhere"> · รหัส {shortIdOf(item)}</span>
+						{/if}
 					</p>
 				</div>
 				{#if hasDetails(item)}
@@ -66,24 +60,7 @@
 			</div>
 			{#if open.has(keyOf(item))}
 				<div class="mt-2 space-y-1 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-sm">
-					{#if item.reason}
-						<p class="text-slate-700">เหตุผล: {item.reason}</p>
-					{/if}
-					{#if item.changes_unknown}
-						<p class="text-slate-600">
-							ไม่สามารถเปรียบเทียบรายละเอียดการแก้ไขได้ (ข้อมูลเวอร์ชันก่อนหน้าถูกบีบอัดแล้ว)
-						</p>
-					{/if}
-					{#each item.changes ?? [] as change (change.field)}
-						<p class="wrap-anywhere text-slate-700">
-							<span class="font-semibold">{change.field}:</span>
-							{#if 'from' in change || 'to' in change}
-								{auditChangeValue(change.from)} → {auditChangeValue(change.to)}
-							{:else}
-								มีการแก้ไข
-							{/if}
-						</p>
-					{/each}
+					<AuditEventDetails {item} />
 				</div>
 			{/if}
 		</li>
