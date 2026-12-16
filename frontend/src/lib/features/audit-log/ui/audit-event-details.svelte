@@ -18,7 +18,13 @@
 	{#if isEmpty(value)}
 		<span class="font-normal text-slate-500">ไม่มีข้อมูล</span>
 	{:else if masterType}
-		<AuditMasterValue {masterType} entityType={item.entity.type} {field} {value} />
+		<AuditMasterValue
+			{masterType}
+			shelterCode={item.shelter_code}
+			entityType={item.entity.type}
+			{field}
+			{value}
+		/>
 	{:else}
 		{auditValueText(item.entity.type, field, value)}
 	{/if}

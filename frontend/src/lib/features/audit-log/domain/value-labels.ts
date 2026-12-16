@@ -13,6 +13,7 @@ import {
 	type Gender
 } from '$lib/features/people/domain/people';
 import { RELIGION_CHOICES, SPECIAL_NEED_CHOICES } from '$lib/features/people-import/domain/columns';
+import { EVACUEE_PROFILE_I18N } from '$lib/features/people/ui/_constants/evacuee-profile.i18n';
 import { HEALTH_MEDICAL_FIELDS_I18N } from '$lib/features/people/ui/_constants/health-medical-fields.i18n';
 import { SHARED_BADGES_I18N } from '$lib/features/people/ui/_constants/shared-badges.i18n';
 import {
@@ -78,10 +79,26 @@ type Stay = { status?: string; zone?: string | null };
 
 const OBJECT_TEXT = new Map<string, (value: object) => string>([
 	[
+		'evacuee.emergency_contact',
+		(value) => {
+			const { name, phone, relation } = value as Record<string, string | undefined>;
+			return [name, relation && `(${relation})`, phone].filter(Boolean).join(' ');
+		}
+	],
+	[
 		'evacuee.current_stay',
 		(value) => {
 			const { status = '', zone } = value as Stay;
 			return [stayStatus(status) ?? status, zone && `โซน ${zone}`].filter(Boolean).join(' · ');
+		}
+	],
+	[
+		'evacuee.person_id',
+		(value) => {
+			const { cardType = '', number } = value as { cardType?: string; number?: string };
+			return [EVACUEE_PROFILE_I18N.th.personalCard.documents[cardType] ?? cardType, number]
+				.filter(Boolean)
+				.join(' ');
 		}
 	],
 	[

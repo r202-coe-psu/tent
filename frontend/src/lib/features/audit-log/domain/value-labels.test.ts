@@ -12,6 +12,13 @@ describe('auditValueText', () => {
 		['evacuee', 'religion', 'muslim', 'อิสลาม (Islam)'],
 		['evacuee', 'registered_via', 'kiosk', 'ตู้ Kiosk'],
 		['evacuee', 'privacy', { search_excluded: true }, 'ไม่แสดง'],
+		[
+			'evacuee',
+			'emergency_contact',
+			{ name: 'มานี', phone: '0812345678', relation: 'แม่' },
+			'มานี (แม่) 0812345678'
+		],
+		['evacuee', 'person_id', { cardType: 'passport', number: 'AB123' }, 'หนังสือเดินทาง AB123'],
 		['medical', 'track', 'normal', 'ดูแลตามปกติ (Normal)'],
 		['shelter', 'operation_status', 'closed', 'ปิดศูนย์ (Closed)'],
 		['shelter', 'area_type', 'indoor', 'อาคารปิด (Indoor)'],
