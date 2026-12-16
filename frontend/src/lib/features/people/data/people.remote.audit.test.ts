@@ -153,6 +153,58 @@ describe('people repository audit log (#1693)', () => {
 		expect((await browserAudits()).map((a) => a.target_id)).toEqual(['evacuee:A']);
 	});
 
+	const audited = () => (repo as unknown as { repo: typeof memoryRepo }).repo;
+
+	it('saves and records a doc that still holds reactive proxies', async () => {
+		const ev = await repo.createEvacuee(evInput(), ctx);
+		// structuredClone refuses a Proxy, which is what a component's `$state` hands over.
+		const special_needs = new Proxy(['wheelchair'], {});
+		const [entry] = await auditsOf(() => repo.updateEvacuee({ ...ev, special_needs }));
+		expect(entry.changes).toContainEqual({
+			field: 'special_needs',
+			from: ev.special_needs,
+			to: ['wheelchair']
+		});
+		expect((await memoryRepo.get<Evacuee>(ev._id))?.special_needs).toEqual(['wheelchair']);
+	});
+
+	it('records a save that landed although its answer was lost', async () => {
+		const ev = await repo.createEvacuee(evInput(), ctx);
+		const put = memoryRepo.put.bind(memoryRepo);
+		vi.spyOn(memoryRepo, 'put').mockImplementation(async (doc) => {
+			const saved = await put(doc);
+			if (doc._id === ev._id) throw new Error('409 after a retry');
+			return saved;
+		});
+		const entries = await auditsOf(() =>
+			repo.updateEvacuee({ ...ev, first_name: 'Somsak' }).catch(() => undefined)
+		);
+		expect(entries.map((a) => a.target_id)).toEqual([ev._id]);
+	});
+
+	it('records bulk docs that a retried request reports as conflicts', async () => {
+		const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
+		vi.spyOn(memoryRepo, 'bulkDocs').mockImplementation(async (docs) => {
+			await bulk(docs.slice(0, 1));
+			return docs;
+		});
+		const doc = (id: string, at: string) => ({
+			_id: `evacuee:${id}`,
+			type: 'evacuee',
+			updated_at: at
+		});
+		await audited().bulkDocs([doc('A', 't1'), doc('B', 't1')]);
+		expect((await browserAudits()).map((a) => a.target_id)).toEqual(['evacuee:A']);
+	});
+
+	it('warns when it cannot tell whether a bulk doc was stored', async () => {
+		onPeopleAuditError(warnPeopleAuditFailed);
+		vi.spyOn(memoryRepo, 'bulkDocs').mockImplementation(async (docs) => docs);
+		vi.spyOn(memoryRepo, 'get').mockRejectedValue(new Error('offline'));
+		await audited().bulkDocs([{ _id: 'evacuee:A', type: 'evacuee', updated_at: 't1' }]);
+		expect(toast.warning).toHaveBeenCalledTimes(1);
+	});
+
 	it('keeps the saved data and warns once when the log cannot be written', async () => {
 		onPeopleAuditError(warnPeopleAuditFailed);
 		const ev = await repo.createEvacuee(evInput(), ctx);

@@ -35,6 +35,9 @@ export function onPeopleAuditError(report: (err: unknown) => void): void {
 
 const isAudited = (doc: StoredDoc): boolean => doc.type === 'evacuee' || doc.type === 'medical';
 
+/** A component may hand over a doc that still holds `$state` proxies; structuredClone refuses those. */
+const clone = (doc: StoredDoc): StoredDoc => JSON.parse(JSON.stringify(doc));
+
 function describeWrite(before: StoredDoc | null, after: StoredDoc): AuditEntryInput | null {
 	const type = after.type!;
 	const base = {
@@ -72,7 +75,7 @@ export function createAuditedRepository(repo: Repository): Repository {
 	const remember = (doc: StoredDoc): void => {
 		if (!isAudited(doc)) return;
 		remembered.delete(doc._id);
-		remembered.set(doc._id, structuredClone(doc));
+		remembered.set(doc._id, clone(doc));
 		if (remembered.size > MAX_REMEMBERED) remembered.delete(remembered.keys().next().value!);
 	};
 
@@ -82,12 +85,14 @@ export function createAuditedRepository(repo: Repository): Repository {
 		const known = remembered.get(doc._id);
 		if (known?._rev === doc._rev) return known;
 		const stored = await repo.get<StoredDoc>(doc._id).catch(() => null);
-		return stored?._rev === doc._rev ? structuredClone(stored) : null;
+		return stored?._rev === doc._rev ? clone(stored) : null;
 	}
 
-	async function record(doc: StoredDoc, input: AuditEntryInput | null): Promise<void> {
-		if (!input) return;
+	/** Never rejects: the data is already saved. */
+	async function record(doc: StoredDoc, describe: () => AuditEntryInput | null): Promise<void> {
 		try {
+			const input = describe();
+			if (!input) return;
 			await repo.put(
 				createAuditEntry(input, {
 					shelterCode: doc.shelter_code ?? getShelterCode(),
@@ -101,18 +106,29 @@ export function createAuditedRepository(repo: Repository): Repository {
 	}
 
 	const recordSave = (sent: StoredDoc, before: StoredDoc | null): Promise<void> =>
-		record(sent, sent._rev ? describeWrite(before, sent) : describeLifecycle(sent, 'created'));
-
-	/** A failed `_bulk_docs` may still have stored some docs; log the ones that are there. */
-	async function recordLanded(docs: StoredDoc[], befores: (StoredDoc | null)[]): Promise<void> {
-		await Promise.all(
-			docs.map(async (doc, i) => {
-				if (!isAudited(doc)) return;
-				const stored = await repo.get<StoredDoc>(doc._id).catch(() => null);
-				if (stored && stored._rev !== doc._rev && stored.updated_at === doc.updated_at)
-					await recordSave(doc, befores[i]);
-			})
+		record(sent, () =>
+			sent._rev ? describeWrite(before, sent) : describeLifecycle(sent, 'created')
 		);
+
+	/**
+	 * A request is retried when its answer is lost, and the retry then fails or conflicts although
+	 * the first try was stored. Reads the doc back and logs it if it is the one that was sent.
+	 */
+	async function recordIfLanded(
+		sent: StoredDoc,
+		before: StoredDoc | null,
+		onUnreadable?: (err: unknown) => void
+	): Promise<void> {
+		if (!isAudited(sent) || !sent.updated_at) return;
+		try {
+			const stored = await repo.get<StoredDoc>(sent._id);
+			if (!stored || stored._rev === sent._rev || stored.updated_at !== sent.updated_at) return;
+			remember(stored);
+		} catch (err) {
+			onUnreadable?.(err);
+			return;
+		}
+		await recordSave(sent, before);
 	}
 
 	return {
@@ -130,7 +146,13 @@ export function createAuditedRepository(repo: Repository): Repository {
 			const sent = doc as StoredDoc;
 			if (!isAudited(sent)) return repo.put(doc);
 			const before = await readBefore(sent);
-			const saved = await repo.put(doc);
+			let saved: T;
+			try {
+				saved = await repo.put(doc);
+			} catch (err) {
+				await recordIfLanded(sent, before);
+				throw err;
+			}
 			remember(saved);
 			// A create answered with an older doc stored nothing new.
 			if (!sent._rev && (saved as StoredDoc).created_at !== sent.created_at) return saved;
@@ -143,13 +165,16 @@ export function createAuditedRepository(repo: Repository): Repository {
 			try {
 				saved = await repo.bulkDocs(docs);
 			} catch (err) {
-				await recordLanded(docs, befores);
+				await Promise.all(docs.map((doc, i) => recordIfLanded(doc, befores[i])));
 				throw err;
 			}
 			await Promise.all(
 				docs.map(async (doc, i) => {
-					// A conflict comes back without a new revision: nothing was stored.
-					if (!isAudited(doc) || !saved[i]?._rev || saved[i]._rev === doc._rev) return;
+					if (!isAudited(doc)) return;
+					// A conflict comes back without a new revision.
+					if (!saved[i]?._rev || saved[i]._rev === doc._rev) {
+						return recordIfLanded(doc, befores[i], reportError);
+					}
 					remember(saved[i]);
 					await recordSave(doc, befores[i]);
 				})
@@ -159,7 +184,7 @@ export function createAuditedRepository(repo: Repository): Repository {
 		async remove(doc: { _id: string; _rev?: string }): Promise<void> {
 			await repo.remove(doc);
 			remembered.delete(doc._id);
-			if (isAudited(doc)) await record(doc, describeLifecycle(doc, 'delete'));
+			if (isAudited(doc)) await record(doc, () => describeLifecycle(doc, 'delete'));
 		}
 	};
 }
