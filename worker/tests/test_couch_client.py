@@ -1,5 +1,6 @@
 """Unit tests for CouchClient.put_doc conflict retry."""
 
+import json
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
@@ -384,3 +385,36 @@ def test_feed_cap_comes_from_the_environment(monkeypatch):
     assert load_settings().couch_feed_max_connections == 500
     monkeypatch.setenv("COUCH_FEED_MAX_CONNECTIONS", "800")
     assert load_settings().couch_feed_max_connections == 800
+
+
+@pytest.mark.asyncio
+async def test_iter_all_docs_with_a_prefix_stays_in_that_range_across_pages():
+    """``registry`` also holds the audit log, so listing shelters must not read it."""
+    ids = ["audit:1", "shelter:1", "shelter:2", "shelter:3", "shelter_import_job:1"]
+    read: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        params = request.url.params
+        start = json.loads(params.get("startkey", '""'))
+        end = json.loads(params.get("endkey", '"\\uffff"'))
+        rows = [i for i in ids if start <= i <= end][int(params.get("skip", 0)) :]
+        rows = rows[: int(params["limit"])]
+        read.extend(rows)
+        return httpx.Response(
+            200, json={"rows": [{"id": i, "doc": {"_id": i}} for i in rows]}
+        )
+
+    client = _client()
+    client._client = httpx.AsyncClient(
+        base_url="http://couch:5984", transport=httpx.MockTransport(handler)
+    )
+
+    docs = [
+        doc["_id"]
+        async for doc in client.iter_all_docs(
+            "registry", prefix="shelter:", batch_size=2
+        )
+    ]
+    assert docs == read == ["shelter:1", "shelter:2", "shelter:3"]
+
+    await client.close()

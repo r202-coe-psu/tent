@@ -248,7 +248,7 @@ async def list_listened_shelters(
     retention_months = await read_retention_months(couch)
     now = now or datetime.now(UTC)
     listened: dict[str, RetentionPhase] = {}
-    async for doc in couch.iter_all_docs(REGISTRY_DB):
+    async for doc in couch.iter_all_docs(REGISTRY_DB, prefix="shelter:"):
         if doc.get("type") != "shelter" or not doc.get("code"):
             continue
         phase = classify_registry_shelter(
@@ -268,7 +268,7 @@ async def list_all_shelter_codes(couch: CouchClient) -> list[str]:
     if not await couch.database_exists(REGISTRY_DB):
         return []
     codes: list[str] = []
-    async for doc in couch.iter_all_docs(REGISTRY_DB):
+    async for doc in couch.iter_all_docs(REGISTRY_DB, prefix="shelter:"):
         if doc.get("type") != "shelter":
             continue
         if is_shelter_external(doc):

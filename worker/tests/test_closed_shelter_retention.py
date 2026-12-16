@@ -447,9 +447,12 @@ async def test_closed_shelter_ignores_operational_changes(db: None) -> None:
 
 
 def _registry_couch(docs: list[dict], config_app: dict | None = None) -> AsyncMock:
-    async def iter_all_docs(_database):
+    async def iter_all_docs(database, *, prefix=""):
+        if database == "registry":
+            assert prefix == "shelter:", "must not read all of registry"
         for doc in docs:
-            yield doc
+            if doc["_id"].startswith(prefix):
+                yield doc
 
     couch = AsyncMock()
     couch.database_exists = AsyncMock(return_value=True)
