@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { auditChangeValue, auditEntityLabel, auditEventLabel } from './labels';
+import { AUDIT_VALUE_ALLOWLIST } from './audit-event';
+import { auditChangeValue, auditEntityLabel, auditEventLabel, auditFieldLabel } from './labels';
 
 describe('audit labels', () => {
 	it('labels known events, role grants and falls back to the raw code', () => {
 		expect(auditEventLabel('shelter.updated')).toBe('แก้ไขข้อมูลศูนย์');
-		expect(auditEventLabel('role_grant.issued')).toBe('สิทธิ์ชั่วคราว (issued)');
+		expect(auditEventLabel('role_grant.issued')).toBe('ให้สิทธิ์ชั่วคราว');
+		expect(auditEventLabel('role_grant.unknown_verb')).toBe('สิทธิ์ชั่วคราว (unknown_verb)');
+		expect(auditEventLabel('shelter_closed')).toBe('ปรับสถานะของผู้พักพิงเนื่องจากปิดศูนย์');
+		expect(auditEventLabel('cross_shelter_verification.search')).toBe('ค้นหาอาสาสมัครข้ามศูนย์');
+		expect(auditEventLabel('audit.other')).toBe('รายการอื่น ๆ');
 		expect(auditEventLabel('something.new')).toBe('something.new');
 		expect(auditEventLabel('evacuee.updated')).toBe('แก้ไขผู้อพยพ');
 		expect(auditEventLabel('item_master.deleted')).toBe('ลบสินค้า');
@@ -14,7 +19,30 @@ describe('audit labels', () => {
 	it('labels entity types', () => {
 		expect(auditEntityLabel('shelter')).toBe('ศูนย์พักพิง');
 		expect(auditEntityLabel('evacuee')).toBe('ผู้อพยพ');
+		expect(auditEntityLabel('donation')).toBe('การบริจาค');
+		expect(auditEntityLabel('volunteer')).toBe('อาสาสมัคร');
 		expect(auditEntityLabel('stock_transfer')).toBe('stock_transfer');
+	});
+
+	it('labels a field by its record type', () => {
+		expect(auditFieldLabel('evacuee', 'photo')).toBe('รูปถ่าย');
+		expect(auditFieldLabel('medical', 'allergies')).toBe('ประวัติการแพ้');
+		expect(auditFieldLabel('shelter', 'name')).toBe('ชื่อศูนย์พักพิง');
+		expect(auditFieldLabel('user', 'name')).toBe('ชื่อผู้ใช้');
+	});
+
+	it('falls back to the raw field name', () => {
+		expect(auditFieldLabel('evacuee', 'brand_new_field')).toBe('brand_new_field');
+		expect(auditFieldLabel('stock_transfer', 'qty')).toBe('qty');
+		expect(auditFieldLabel('evacuee', 'constructor')).toBe('constructor');
+		expect(auditFieldLabel('constructor', 'name')).toBe('name');
+	});
+
+	it('has a label for every field the BFF records with values', () => {
+		const missing = Object.entries(AUDIT_VALUE_ALLOWLIST).flatMap(([type, fields]) =>
+			fields.filter((field) => auditFieldLabel(type, field) === field).map((f) => `${type}.${f}`)
+		);
+		expect(missing).toEqual([]);
 	});
 
 	it('formats change values', () => {
