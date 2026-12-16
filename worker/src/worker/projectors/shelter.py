@@ -56,6 +56,18 @@ def is_shelter_public_hidden(doc: dict[str, Any]) -> bool:
     return isinstance(flags, dict) and flags.get("public_visible") is False
 
 
+def is_shelter_deleted(doc: dict[str, Any]) -> bool:
+    """CR-277 FR-5: soft-deleted (``deleted_at``) or the tombstone of a hard delete
+    (``hard_deleted_at``). Hidden from the whole public plane like ``cancelled``; a
+    restore clears ``deleted_at`` and the shelter is classified by its status again.
+
+    Mirrors ``isShelterDeleted`` in ``frontend/src/lib/features/shelters/domain/schema.ts``."""
+    return any(
+        isinstance(doc.get(key), str) and doc.get(key) != ""
+        for key in ("deleted_at", "hard_deleted_at")
+    )
+
+
 DEFAULT_RETENTION_MONTHS_AFTER_CLOSE = 3
 
 
@@ -123,7 +135,8 @@ def classify_registry_shelter(
     doc: dict[str, Any], *, retention_months: int, now: datetime
 ) -> RetentionPhase:
     # CR-251 FR-8: a hidden shelter is never bootstrapped or listened to (like cancelled).
-    if is_shelter_public_hidden(doc):
+    # CR-277 FR-5: so is a deleted one, whatever its status.
+    if is_shelter_deleted(doc) or is_shelter_public_hidden(doc):
         return RetentionPhase.HIDDEN
     return classify_retention(
         status=resolve_operation_status(doc),
@@ -549,7 +562,11 @@ def project_shelter(
     if not code:
         return ("delete", None)
 
-    if is_shelter_cancelled(doc) or is_shelter_public_hidden(doc):
+    if (
+        is_shelter_cancelled(doc)
+        or is_shelter_public_hidden(doc)
+        or is_shelter_deleted(doc)
+    ):
         return ("delete", {"_id": code})
 
     registry_id = doc.get("_id")
