@@ -2,6 +2,7 @@ import { ulid } from '$lib/db/ulid';
 import { nextClosedAt } from '../domain/closed-at';
 import {
 	isExternalShelter,
+	isShelterDeleted,
 	SHELTER_MASTER_SCHEMA_V,
 	type Shelter,
 	type ShelterMaster
@@ -177,7 +178,7 @@ export async function allocateShelterCode(): Promise<string> {
 			});
 			if (put.status === 409) continue;
 			assertStatus(put.status, 'shelter counter write', put.data);
-			if (await findMasterByCode(code)) {
+			if (await findMasterByCode(code, { includeDeleted: 'all' })) {
 				const highest = await findHighestShelterCodeNumber();
 				if (highest >= next) await advanceShelterCounterTo(counterPath, highest);
 				continue;
@@ -224,7 +225,7 @@ export async function allocateShelterCode(): Promise<string> {
 			});
 			if (put.status === 409) continue;
 			assertStatus(put.status, 'shelter counter bootstrap', put.data);
-			if (await findMasterByCode(code)) {
+			if (await findMasterByCode(code, { includeDeleted: 'all' })) {
 				const highest = await findHighestShelterCodeNumber();
 				if (highest >= next) await advanceShelterCounterTo(counterPath, highest);
 				continue;
@@ -344,7 +345,11 @@ async function provisionShelterUnlocked(
 		throw new ServiceError('CONFLICT', `Shelter name "${input.name}" already exists`);
 	}
 	const code = allocatedCode ?? (await allocateShelterCode());
-	const existingByCode = await findMasterByCode(code);
+	// A deleted shelter (soft or tombstone) keeps its code for good (CR-277 FR-13): never re-provision it.
+	const existingByCode = await findMasterByCode(code, { includeDeleted: 'all' });
+	if (existingByCode && isShelterDeleted(existingByCode)) {
+		throw new ServiceError('CONFLICT', `Shelter code "${code}" belongs to a deleted shelter`);
+	}
 	if (existingByCode && normalizeShelterName(existingByCode.name) !== normalizedName) {
 		throw new ServiceError('CONFLICT', `Shelter code "${code}" already belongs to another shelter`);
 	}
@@ -448,7 +453,7 @@ async function provisionShelterUnlocked(
 	await assertActive?.();
 	steps.push(await grantCatalogShelterScope(code, assertActive));
 
-	const existingMaster = await findMasterByCode(code);
+	const existingMaster = await findMasterByCode(code, { includeDeleted: 'all' });
 	if (!existingMaster) {
 		await assertActive?.();
 		const ts = nowIso();
@@ -474,12 +479,12 @@ async function provisionShelterUnlocked(
 		} catch (error) {
 			// The PUT may have committed even when its response was lost. A
 			// successful code lookup makes that outcome safe to resume.
-			const persisted = await findMasterByCode(code).catch(() => null);
+			const persisted = await findMasterByCode(code, { includeDeleted: 'all' }).catch(() => null);
 			if (!persisted || normalizeShelterName(persisted.name) !== normalizedName) throw error;
 			masterRes = { status: 409, data: { reason: 'response lost after commit' } };
 		}
 		if (masterRes.status === 409) {
-			const persisted = await findMasterByCode(code);
+			const persisted = await findMasterByCode(code, { includeDeleted: 'all' });
 			if (!persisted || normalizeShelterName(persisted.name) !== normalizedName) {
 				throw new ServiceError('CONFLICT', `Shelter code "${code}" could not be created safely`);
 			}

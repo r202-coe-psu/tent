@@ -442,10 +442,8 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await expect(card.getByRole('radio', { name: 'ชาย' })).toBeEnabled();
 		await expect(card.getByRole('radio', { name: 'หญิง' })).toBeEnabled();
 		await expect(card.getByRole('radiogroup', { name: /เพศ/ })).toBeVisible();
-		await expect(card.getByRole('button', { name: 'เลขประจำตัวประชาชน' })).toBeEnabled();
-		await expect(
-			card.getByRole('button', { name: 'ศาสนา' }).or(card.getByText('ศาสนา'))
-		).toBeVisible();
+		await expect(card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' })).toBeEnabled();
+		await expect(card.getByRole('button', { name: 'ศาสนา', exact: true })).toBeVisible();
 		await expect(
 			card.getByRole('group', { name: 'สลับปฏิทินปีเกิด' }).getByRole('button')
 		).toHaveText(['พ.ศ.', 'ค.ศ.']);
@@ -619,7 +617,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await page.keyboard.press('Escape');
 
 		const card = primaryCard(page);
-		await card.getByRole('button', { name: 'เลขประจำตัวประชาชน' }).click();
+		await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
 		await expect(page.getByRole('option')).toHaveText([
 			'เลขประจำตัวประชาชน',
 			'หนังสือเดินทาง',
@@ -629,7 +627,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		]);
 		await page.keyboard.press('Escape');
 
-		await card.getByRole('button', { name: 'ไม่ระบุ', exact: true }).click();
+		await card.getByRole('button', { name: 'ศาสนา', exact: true }).click();
 		await expect(page.getByRole('option')).toHaveText([
 			'พุทธ',
 			'อิสลาม',
@@ -982,7 +980,7 @@ const ERROR_ROWS: ErrorRow[] = [
 		message: 'กรุณาระบุศาสนา',
 		prepare: async (page) => {
 			await fillBase(page);
-			await primaryCard(page).getByRole('button', { name: 'ไม่ระบุ', exact: true }).click();
+			await primaryCard(page).getByRole('button', { name: 'ศาสนา', exact: true }).click();
 			await page.getByRole('option', { name: 'อื่นๆ (ระบุ)' }).click();
 			await expect(page.locator('#member-0-religion-other')).toBeVisible();
 		},
@@ -1900,7 +1898,7 @@ test.describe(
 				gender: 'male',
 				phone: HEAD_PHONE
 			});
-			await primaryCard(page).getByRole('button', { name: 'ไม่ระบุ', exact: true }).click();
+			await primaryCard(page).getByRole('button', { name: 'ศาสนา', exact: true }).click();
 			await page.getByRole('option', { name: 'อิสลาม' }).click();
 			await fillEmergencyContact(page, {
 				name: 'E2E ผู้ติดต่อฉุกเฉิน',
