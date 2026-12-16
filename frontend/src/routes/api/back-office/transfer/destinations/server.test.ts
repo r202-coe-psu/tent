@@ -61,6 +61,7 @@ describe('GET /api/back-office/transfer/destinations (#570)', () => {
 			const res = await GET(event());
 
 			expect(res.status).toBe(200);
+			expect(adminRaw).toHaveBeenCalledWith(expect.stringContaining('startkey='), 'GET');
 			// Sorted by Thai name; the duplicate SH002 row keeps its first name.
 			expect(await res.json()).toEqual([
 				{ code: 'SH002', name: 'ศูนย์สอง' },

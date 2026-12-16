@@ -284,6 +284,19 @@ export const REGISTRY_MANGO_INDEXES = [
 	KIOSK_BANNER_TV_CODE_MANGO_INDEX
 ] as const;
 
+/**
+ * Path for every shelter doc, and only those. `registry` also holds the central audit log,
+ * which only grows, so listing shelters must not read the whole database.
+ */
+export function registrySheltersPath(): string {
+	const range = new URLSearchParams({
+		include_docs: 'true',
+		startkey: JSON.stringify('shelter:'),
+		endkey: JSON.stringify('shelter:\ufff0')
+	});
+	return `/${REGISTRY_DB}/_all_docs?${range}`;
+}
+
 /** Path for a single-shelter lookup by code (already URL-encoded). */
 export function registryByCodePath(code: string): string {
 	return `/${REGISTRY_DB}/${REGISTRY_DESIGN_ID}/_view/by_code?key=${encodeURIComponent(

@@ -1,5 +1,6 @@
 import { error, isHttpError, json } from '@sveltejs/kit';
 import { adminRaw, requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import {
 	WAREHOUSE_STAFF,
 	hasStaffCapability,
@@ -124,7 +125,7 @@ export function assertDonationLedgerRows(rows: readonly StockLedger[]): void {
 
 /** Every shelter code in the registry (`shelter:{ulid}` docs carry `code`). */
 export async function listShelterCodes(): Promise<string[]> {
-	const resRegistry = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+	const resRegistry = await adminRaw(registrySheltersPath(), 'GET');
 	if (resRegistry.status >= 400) {
 		throw new Error('Could not read registry');
 	}

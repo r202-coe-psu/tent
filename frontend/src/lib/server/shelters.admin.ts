@@ -38,7 +38,8 @@ import {
 	REGISTRY_DESIGN_ID,
 	registryByCodePath,
 	registryHighestByCodePath,
-	registryByNamePath
+	registryByNamePath,
+	registrySheltersPath
 } from './registry-design';
 import {
 	migrateShelterV2ToCurrent,
@@ -82,7 +83,7 @@ export function nowIso(): string {
  * "no shelters" state on a fresh install. Any other 4xx/5xx bubbles up.
  */
 export async function listShelterMasters(): Promise<ShelterMaster[]> {
-	const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_all_docs?include_docs=true`, 'GET');
+	const res = await adminRaw(registrySheltersPath(), 'GET');
 	if (res.status === 404) return [];
 	if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
 	const rows = (res.data as { rows?: { id: string; doc: ShelterMaster }[] })?.rows ?? [];

@@ -3,6 +3,7 @@
  * public board's fallback while FastAPI is unreachable or failing. Server-only.
  */
 import { adminRaw } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import type { FallbackJob, FallbackShelter } from './public-board-fallback';
 
 interface CouchAllDocsRow<T = Record<string, unknown>> {
@@ -30,7 +31,7 @@ interface ShelterRegistryDoc {
 export async function loadCouchBoard<
 	Job extends FallbackJob & { type?: string; status?: string }
 >(): Promise<{ shelters: FallbackShelter[]; jobs: Job[] }> {
-	const regRes = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+	const regRes = await adminRaw(registrySheltersPath(), 'GET');
 	const regData = regRes.data as CouchAllDocsResponse<ShelterRegistryDoc> | undefined;
 
 	const shelters: FallbackShelter[] = [];
