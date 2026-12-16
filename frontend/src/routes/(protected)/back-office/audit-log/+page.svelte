@@ -9,7 +9,7 @@
 	const managed = $derived(managerShelterCodes(roles));
 	const selected = $derived(resolveShelterCode());
 	const shelterCode = $derived(
-		isSA ? selected : selected && managed.includes(selected) ? selected : (managed[0] ?? null)
+		isSA || !selected || managed.includes(selected) ? (selected ?? managed[0] ?? null) : null
 	);
 </script>
 

@@ -22,12 +22,19 @@ export const EMPTY_AUDIT_FILTER_FORM: AuditFilterForm = {
 const FORM_KEYS = Object.keys(EMPTY_AUDIT_FILTER_FORM) as Array<keyof AuditFilterForm>;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** The address bar can hold a day that does not exist, such as 2026-02-31. */
+function isCalendarDay(value: string): boolean {
+	const time = DATE.test(value) ? Date.parse(`${value}T00:00:00Z`) : NaN;
+	return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}
+
 export function auditFilterFormFromParams(params: URLSearchParams): AuditFilterForm {
 	const form = { ...EMPTY_AUDIT_FILTER_FORM };
 	for (const key of FORM_KEYS) form[key] = params.get(key)?.trim() ?? '';
 	if (!(AUDIT_ACTIONS as readonly string[]).includes(form.action)) form.action = '';
-	if (!DATE.test(form.from_date)) form.from_date = '';
-	if (!DATE.test(form.to_date)) form.to_date = '';
+	if (!isCalendarDay(form.from_date)) form.from_date = '';
+	if (!isCalendarDay(form.to_date)) form.to_date = '';
+	if (form.from_date && form.to_date && form.from_date > form.to_date) form.to_date = '';
 	return form;
 }
 

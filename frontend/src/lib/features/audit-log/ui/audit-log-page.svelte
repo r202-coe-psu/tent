@@ -1,3 +1,11 @@
+<script lang="ts" module>
+	/**
+	 * The back-office layout remounts the page when another shelter is selected, so what the last
+	 * mount showed is kept here: the same address under another shelter means it was switched.
+	 */
+	let lastView: { shelter: string; search: string } | null = null;
+</script>
+
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -20,7 +28,7 @@
 		EMPTY_AUDIT_FILTER_FORM,
 		type AuditFilterForm
 	} from '../domain/audit-filters';
-	import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS } from '../domain/labels';
+	import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, auditEntityLabel } from '../domain/labels';
 	import { AUDIT_CENTRAL_SCOPE, AUDIT_LOG_WINDOW } from '../domain/audit-query';
 	import AuditEventList from './audit-event-list.svelte';
 	import AuditEventTable from './audit-event-table.svelte';
@@ -74,14 +82,21 @@
 		}
 		return [{ value: '', label: 'ทุกคน' }, ...options];
 	});
-	const shelterOptions = $derived([
-		{ value: '', label: 'ทุกศูนย์' },
-		{ value: AUDIT_CENTRAL_SCOPE, label: 'ส่วนกลาง (ไม่ผูกศูนย์)' },
-		...(props.scope === 'all' ? props.shelters : []).map(({ code, name }) => ({
-			value: code,
-			label: `${code} — ${name}`
-		}))
-	]);
+	const shelterOptions = $derived.by(() => {
+		const options = [
+			{ value: '', label: 'ทุกศูนย์' },
+			{ value: AUDIT_CENTRAL_SCOPE, label: 'ส่วนกลาง (ไม่ผูกศูนย์)' },
+			...(props.scope === 'all' ? props.shelters : []).map(({ code, name }) => ({
+				value: code,
+				label: `${code} — ${name}`
+			}))
+		];
+		// A filter that applies is always shown, even when the list is missing its shelter.
+		if (!options.some((o) => o.value === shelterFilter)) {
+			options.push({ value: shelterFilter, label: shelterFilter });
+		}
+		return options;
+	});
 
 	/** The actor list follows the shelter, so a name picked for the previous one is dropped. */
 	function pickShelter(code: string) {
@@ -101,11 +116,13 @@
 		if (query.isError) toast.error(query.error?.message || 'โหลดบันทึกการใช้งานไม่สำเร็จ');
 	});
 
-	let previousShelter: string | null = null;
 	$effect(() => {
-		const changed = previousShelter && shelterCode && previousShelter !== shelterCode;
-		previousShelter = shelterCode;
-		if (changed) navigate(applied);
+		if (!shelterCode) return;
+		const { search } = page.url;
+		const switched = lastView?.search === search && lastView.shelter !== shelterCode;
+		lastView = { shelter: shelterCode, search };
+		// The page number and the person belong to the previous shelter.
+		if (switched) navigate({ ...applied, actor: '' });
 	});
 
 	/** A shared link may name a page that no longer exists. */
@@ -118,7 +135,10 @@
 	/** Filters replace the current address; turning a page adds one, so Back returns to it. */
 	function navigate(next: AuditFilterForm, toPage = 1, replaceState = true) {
 		const qs = auditFilterFormToParams(next, toPage).toString();
-		if (qs === page.url.searchParams.toString()) return;
+		if (qs === page.url.searchParams.toString()) {
+			void query.refetch();
+			return;
+		}
 		void goto(
 			resolve(
 				`${allShelters ? '/system-management' : '/back-office'}/audit-log${qs ? `?${qs}` : ''}` as
@@ -185,7 +205,8 @@
 					id="audit-entity-type"
 					class="h-11! w-full text-sm data-placeholder:text-sm"
 				>
-					{entityOptions.find((o) => o.value === entityType)?.label ?? 'ทั้งหมด'}
+					{entityOptions.find((o) => o.value === entityType)?.label ??
+						(entityType ? auditEntityLabel(entityType) : 'ทั้งหมด')}
 				</Select.Trigger>
 				<Select.Content>
 					<Select.Item value="" label="ทั้งหมด" />
@@ -276,7 +297,7 @@
 			<p
 				class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
 			>
-				เลือกศูนย์พักพิงก่อน
+				เลือกศูนย์พักพิงที่คุณเป็นผู้จัดการก่อน
 			</p>
 		{:else if query.isLoading}
 			<p

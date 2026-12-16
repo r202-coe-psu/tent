@@ -15,6 +15,15 @@ describe('audit filter form', () => {
 		expect(form).toEqual({ ...EMPTY_AUDIT_FILTER_FORM, actor: 'sm', from_date: '2026-11-01' });
 	});
 
+	it('drops days that do not exist and an end before the start', () => {
+		const read = (search: string) => auditFilterFormFromParams(new URLSearchParams(search));
+		expect(read('from_date=2026-13-01&to_date=2026-02-31')).toEqual(EMPTY_AUDIT_FILTER_FORM);
+		expect(read('from_date=2026-11-18&to_date=2026-11-17')).toMatchObject({
+			from_date: '2026-11-18',
+			to_date: ''
+		});
+	});
+
 	it('writes only filled values back to the URL', () => {
 		expect(
 			auditFilterFormToParams({ ...EMPTY_AUDIT_FILTER_FORM, entity_type: 'user' }).toString()

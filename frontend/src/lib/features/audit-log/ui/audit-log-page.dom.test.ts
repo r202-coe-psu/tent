@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Snippet } from 'svelte';
-import { SvelteMap } from 'svelte/reactivity';
 import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 import type { AuditEventView, AuditLogPage } from '../domain/audit-query';
 
@@ -113,7 +112,7 @@ describe('audit log page', () => {
 			'รายละเอียด'
 		]);
 		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
-			td.textContent?.trim()
+			td.textContent?.replace(/\s+/g, ' ').trim()
 		);
 		expect(cells.slice(0, 3)).toEqual(['16 ธ.ค. 2569', '01:42', 'แก้ไขข้อมูลศูนย์']);
 
@@ -138,9 +137,9 @@ describe('audit log page', () => {
 		render();
 		await vi.waitFor(() => expect(document.body.querySelector('tbody td')).not.toBeNull());
 		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
-			td.textContent?.trim()
+			td.textContent?.replace(/\s+/g, ' ').trim()
 		);
-		expect(cells.slice(4)).toEqual(['ไม่ทราบผู้ดำเนินการ', 'ส่วนกลาง', '—']);
+		expect(cells.slice(4)).toEqual(['ไม่ทราบผู้ดำเนินการ', 'ส่วนกลาง', '— ไม่มีรายละเอียด']);
 	});
 
 	const pager = (label: string) =>
@@ -213,22 +212,36 @@ describe('audit log page', () => {
 		expect(gotoMock.mock.lastCall?.[0]).toBe('/system-management/audit-log?actor=one');
 	});
 
-	it('returns to page 1 when another shelter is selected', async () => {
-		page.url.search = '?page=3';
-		const props = new SvelteMap([['code', 'SH001']]);
-		render({
-			scope: 'shelter',
-			get shelterCode() {
-				return props.get('code')!;
-			}
-		});
+	it('returns to page 1 without the person when another shelter is selected', async () => {
+		// The layout remounts the page for each shelter.
+		page.url.search = '?action=update&actor=one&page=3';
+		render({ scope: 'shelter', shelterCode: 'SH001' });
 		await vi.waitFor(() => expect(currentPage()).toBe('3'));
-		props.set('code', 'SH002');
-		flushSync();
-		expect(gotoMock.mock.lastCall?.[0]).toBe('/back-office/audit-log');
+		await unmount(instance!);
+		render({ scope: 'shelter', shelterCode: 'SH002' });
+		await vi.waitFor(() =>
+			expect(gotoMock.mock.lastCall?.[0]).toBe('/back-office/audit-log?action=update')
+		);
 		await vi.waitFor(() =>
 			expect(fetchMock.mock.lastCall?.[0]).toMatchObject({ shelter_code: 'SH002', page: 1 })
 		);
+	});
+
+	it('reads again when the same search is repeated', async () => {
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
+		fetchMock.mockResolvedValue({ items: [event(7)], total: 1, capped: false });
+		click('ค้นหา');
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 7'));
+		expect(gotoMock).not.toHaveBeenCalled();
+	});
+
+	it('shows filters from the address that are missing from the lists', async () => {
+		page.url.search = '?entity_type=donation&shelter_code=SH999';
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
+		expect(field('audit-shelter').textContent).toContain('SH999');
+		expect(field('audit-entity-type').textContent).not.toContain('ทั้งหมด');
 	});
 
 	it('says so when older entries are left out', async () => {
@@ -293,7 +306,7 @@ describe('audit log page', () => {
 
 	it('asks for a shelter when none is selected', () => {
 		render({ scope: 'shelter', shelterCode: null });
-		expect(text()).toContain('เลือกศูนย์พักพิงก่อน');
+		expect(text()).toContain('เลือกศูนย์พักพิงที่คุณเป็นผู้จัดการก่อน');
 		expect(fetchMock).not.toHaveBeenCalled();
 		expect(actorsMock).not.toHaveBeenCalled();
 	});
