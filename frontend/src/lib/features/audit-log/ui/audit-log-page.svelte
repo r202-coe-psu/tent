@@ -4,28 +4,43 @@
 	import { page } from '$app/state';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
+	import SearchSelect from '$lib/components/search-select.svelte';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import { useAuditLog } from '../application/queries';
+	import { useAuditActors, useAuditLogPage } from '../application/queries';
 	import { AUDIT_ACTIONS, AUDIT_ENTITY_TYPES } from '../domain/audit-event';
 	import {
 		auditFilterFormFromParams,
 		auditFilterFormToParams,
 		auditFiltersFromForm,
+		auditPageFromParams,
 		EMPTY_AUDIT_FILTER_FORM,
 		type AuditFilterForm
 	} from '../domain/audit-filters';
 	import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS } from '../domain/labels';
+	import { AUDIT_CENTRAL_SCOPE, AUDIT_LOG_WINDOW } from '../domain/audit-query';
+	import AuditEventList from './audit-event-list.svelte';
 	import AuditEventTable from './audit-event-table.svelte';
 
-	let { isSystemAdmin, shelterCode }: { isSystemAdmin: boolean; shelterCode: string | null } =
-		$props();
+	type Props =
+		/** One shelter: the back-office page. */
+		| { scope: 'shelter'; shelterCode: string | null }
+		/** Every shelter and central: the system-management page. */
+		| { scope: 'all'; shelters: { code: string; name: string }[]; sheltersLoading?: boolean };
 
-	const applied = $derived(auditFilterFormFromParams(page.url.searchParams));
+	let props: Props = $props();
+	const allShelters = $derived(props.scope === 'all');
+	const shelterCode = $derived(props.scope === 'shelter' ? props.shelterCode : null);
+	const ready = $derived(allShelters || Boolean(shelterCode));
+
+	/** Compared as text, so turning a page keeps filters that are picked but not applied yet. */
+	const appliedQuery = $derived(
+		auditFilterFormToParams(auditFilterFormFromParams(page.url.searchParams)).toString()
+	);
+	const applied = $derived(auditFilterFormFromParams(new URLSearchParams(appliedQuery)));
 	let entityType = $derived(applied.entity_type);
 	let action = $derived(applied.action);
 	let actor = $derived(applied.actor);
@@ -36,49 +51,80 @@
 	const PAGE_SIZE = 20;
 
 	const filters = $derived({
-		...auditFiltersFromForm(applied, isSystemAdmin ? null : shelterCode),
+		...auditFiltersFromForm(applied, shelterCode),
 		limit: PAGE_SIZE
 	});
-	const query = useAuditLog(
-		() => filters,
-		() => isSystemAdmin || Boolean(shelterCode)
+	const pageNumber = $derived(auditPageFromParams(page.url.searchParams));
+	const query = useAuditLogPage(
+		() => ({ ...filters, page: pageNumber }),
+		() => ready
 	);
-	const pages = $derived(query.data?.pages ?? []);
-	/** Back to the first page whenever the filters change. */
-	let requestedPage = $derived.by(() => {
-		void filters;
-		return 0;
-	});
-	const pageIndex = $derived(Math.max(0, Math.min(requestedPage, pages.length - 1)));
-	const items = $derived(pages[pageIndex]?.items ?? []);
-	const hasNext = $derived(pageIndex < pages.length - 1 || query.hasNextPage);
-
-	/** The total is unknown (every page is a cursor into all databases): pages read, plus the next. */
-	const knownPages = $derived(pages.length + (query.hasNextPage ? 1 : 0));
-
-	async function goToPage(target: number) {
-		if (query.isFetchingNextPage) return;
-		if (target >= pages.length) {
-			const asked = filters;
-			const result = await query.fetchNextPage();
-			if (asked !== filters || (result.data?.pages.length ?? 0) <= target) return;
+	const actorsQuery = useAuditActors(
+		() => (allShelters ? shelterFilter || undefined : (shelterCode ?? undefined)),
+		() => ready
+	);
+	const actorOptions = $derived.by(() => {
+		const options = (actorsQuery.data ?? []).map(({ name, display_name }) => ({
+			value: name,
+			label: display_name && display_name !== name ? `${display_name} (${name})` : name
+		}));
+		// A name from the URL may no longer be listed, such as a deleted account.
+		if (actor && !options.some((o) => o.value === actor)) {
+			options.unshift({ value: actor, label: actor });
 		}
-		requestedPage = target;
+		return [{ value: '', label: 'ทุกคน' }, ...options];
+	});
+	const shelterOptions = $derived([
+		{ value: '', label: 'ทุกศูนย์' },
+		{ value: AUDIT_CENTRAL_SCOPE, label: 'ส่วนกลาง (ไม่ผูกศูนย์)' },
+		...(props.scope === 'all' ? props.shelters : []).map(({ code, name }) => ({
+			value: code,
+			label: `${code} — ${name}`
+		}))
+	]);
+
+	/** The actor list follows the shelter, so a name picked for the previous one is dropped. */
+	function pickShelter(code: string) {
+		if (code === shelterFilter) return;
+		shelterFilter = code;
+		actor = '';
 	}
+
+	const items = $derived(query.data?.items ?? []);
+	const total = $derived(query.data?.total ?? 0);
+
+	$effect(() => {
+		if (actorsQuery.isError) toast.error('โหลดรายชื่อผู้ดำเนินการไม่สำเร็จ');
+	});
 
 	$effect(() => {
 		if (query.isError) toast.error(query.error?.message || 'โหลดบันทึกการใช้งานไม่สำเร็จ');
 	});
 
-	function navigate(next: AuditFilterForm) {
-		const qs = auditFilterFormToParams(next).toString();
+	let previousShelter: string | null = null;
+	$effect(() => {
+		const changed = previousShelter && shelterCode && previousShelter !== shelterCode;
+		previousShelter = shelterCode;
+		if (changed) navigate(applied);
+	});
+
+	/** A shared link may name a page that no longer exists. */
+	$effect(() => {
+		if (!query.data || query.isPlaceholderData) return;
+		const lastPage = Math.max(1, Math.ceil(total / PAGE_SIZE));
+		if (pageNumber > lastPage) navigate(applied, lastPage);
+	});
+
+	/** Filters replace the current address; turning a page adds one, so Back returns to it. */
+	function navigate(next: AuditFilterForm, toPage = 1, replaceState = true) {
+		const qs = auditFilterFormToParams(next, toPage).toString();
 		if (qs === page.url.searchParams.toString()) return;
 		void goto(
 			resolve(
-				`/back-office/audit-log${qs ? `?${qs}` : ''}` as
+				`${allShelters ? '/system-management' : '/back-office'}/audit-log${qs ? `?${qs}` : ''}` as
 					'/back-office/audit-log' | `/back-office/audit-log?${string}`
 			),
-			{ replaceState: true, keepFocus: true, noScroll: true }
+			{ replaceState, keepFocus: true, noScroll: true }
 		);
 	}
 
@@ -100,7 +146,7 @@
 			actor,
 			from_date: fromDate,
 			to_date: toDate,
-			shelter_code: shelterFilter
+			shelter_code: allShelters ? shelterFilter : ''
 		});
 	}
 
@@ -120,8 +166,8 @@
 			บันทึกการใช้งาน (Audit Log)
 		</h1>
 		<p class="text-sm text-slate-500">
-			{isSystemAdmin
-				? 'ประวัติการสร้าง แก้ไข และลบข้อมูลของทุกศูนย์'
+			{allShelters
+				? 'ประวัติการสร้าง แก้ไข และลบข้อมูลของทุกศูนย์และส่วนกลาง'
 				: `ประวัติการสร้าง แก้ไข และลบข้อมูลของศูนย์ ${shelterCode ?? ''}`}
 		</p>
 	</header>
@@ -135,7 +181,10 @@
 				>ประเภทข้อมูล</Label
 			>
 			<Select.Root type="single" bind:value={entityType}>
-				<Select.Trigger id="audit-entity-type" class="h-11 w-full sm:h-10">
+				<Select.Trigger
+					id="audit-entity-type"
+					class="h-11! w-full text-sm data-placeholder:text-sm"
+				>
 					{entityOptions.find((o) => o.value === entityType)?.label ?? 'ทั้งหมด'}
 				</Select.Trigger>
 				<Select.Content>
@@ -147,9 +196,9 @@
 			</Select.Root>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="audit-action" class="text-sm font-semibold text-slate-700">การกระทำ</Label>
+			<Label for="audit-action" class="text-sm font-semibold text-slate-700">การดำเนินการ</Label>
 			<Select.Root type="single" bind:value={action}>
-				<Select.Trigger id="audit-action" class="h-11 w-full sm:h-10">
+				<Select.Trigger id="audit-action" class="h-11! w-full text-sm data-placeholder:text-sm">
 					{actionOptions.find((o) => o.value === action)?.label ?? 'ทั้งหมด'}
 				</Select.Trigger>
 				<Select.Content>
@@ -160,47 +209,56 @@
 				</Select.Content>
 			</Select.Root>
 		</div>
+		{#if props.scope === 'all'}
+			<div class="space-y-1.5">
+				<Label for="audit-shelter" class="text-sm font-semibold text-slate-700">ศูนย์พักพิง</Label>
+				<SearchSelect
+					id="audit-shelter"
+					name="audit-shelter"
+					bind:value={() => shelterFilter, pickShelter}
+					options={shelterOptions}
+					loading={props.sheltersLoading}
+					searchPlaceholder="ค้นหารหัสหรือชื่อศูนย์"
+					emptyText="ไม่พบศูนย์"
+					class="h-11! text-sm [&>span]:text-sm"
+				/>
+			</div>
+		{/if}
 		<div class="space-y-1.5">
-			<Label for="audit-actor" class="text-sm font-semibold text-slate-700">ผู้ทำ (username)</Label>
-			<Input
+			<Label for="audit-actor" class="text-sm font-semibold text-slate-700">ผู้ดำเนินการ</Label>
+			<SearchSelect
 				id="audit-actor"
+				name="audit-actor"
 				bind:value={actor}
-				placeholder="เช่น somchai.k"
-				class="h-11 sm:h-10"
+				options={actorOptions}
+				loading={actorsQuery.isLoading}
+				disabled={!ready}
+				searchPlaceholder="ค้นหาชื่อหรือชื่อผู้ใช้"
+				emptyText="ไม่พบผู้ใช้"
+				class="h-11! text-sm [&>span]:text-sm"
 			/>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="audit-from" class="text-sm font-semibold text-slate-700">ตั้งแต่วันที่</Label>
+			<Label for="audit-from" class="text-sm font-semibold text-slate-700">วันที่เริ่มต้น</Label>
 			<DatePicker
 				id="audit-from"
 				bind:value={fromDate}
 				max={toDate || undefined}
 				format={formatThaiShortDate}
-				class="h-11 sm:h-10"
+				class="h-11! text-sm placeholder:text-sm"
 			/>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="audit-to" class="text-sm font-semibold text-slate-700">ถึงวันที่</Label>
+			<Label for="audit-to" class="text-sm font-semibold text-slate-700">วันที่สิ้นสุด</Label>
 			<DatePicker
 				id="audit-to"
 				bind:value={toDate}
 				min={fromDate || undefined}
 				format={formatThaiShortDate}
-				class="h-11 sm:h-10"
+				class="h-11! text-sm placeholder:text-sm"
 			/>
 		</div>
-		{#if isSystemAdmin}
-			<div class="space-y-1.5">
-				<Label for="audit-shelter" class="text-sm font-semibold text-slate-700">รหัสศูนย์</Label>
-				<Input
-					id="audit-shelter"
-					bind:value={shelterFilter}
-					placeholder="เช่น SH001 (เว้นว่าง = ทุกศูนย์)"
-					class="h-11 sm:h-10"
-				/>
-			</div>
-		{/if}
-		<div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row lg:col-span-3">
+		<div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row-reverse lg:col-span-3">
 			<Button type="submit" class="min-h-11 w-full sm:w-auto">ค้นหา</Button>
 			<Button
 				type="button"
@@ -213,30 +271,73 @@
 		</div>
 	</form>
 
-	<section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:p-6">
-		{#if query.isLoading}
-			<p class="text-sm text-slate-500" role="status">กำลังโหลด...</p>
-		{:else if items.length === 0 && pageIndex === 0 && !hasNext}
-			<p class="text-sm text-slate-500">ไม่พบรายการ</p>
+	<section>
+		{#if !ready}
+			<p
+				class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
+			>
+				เลือกศูนย์พักพิงก่อน
+			</p>
+		{:else if query.isLoading}
+			<p
+				class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
+				role="status"
+			>
+				กำลังโหลด...
+			</p>
+		{:else if query.isError}
+			<div
+				class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-white py-12 text-center text-sm text-slate-500"
+			>
+				<p role="status">โหลดบันทึกการใช้งานไม่สำเร็จ</p>
+				<Button
+					type="button"
+					variant="outline"
+					class="min-h-11"
+					disabled={query.isFetching}
+					onclick={() => query.refetch()}
+				>
+					ลองใหม่
+				</Button>
+			</div>
 		{:else}
 			{#if items.length === 0}
-				<p class="text-sm text-slate-500">
-					{hasNext
-						? 'ยังไม่พบรายการในช่วงที่ค้นไปแล้ว — กดถัดไปเพื่อค้นต่อ'
-						: 'ไม่พบรายการเพิ่มเติม'}
+				<p
+					class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
+				>
+					ไม่พบรายการ
 				</p>
 			{:else}
-				<AuditEventTable {items} showShelter={isSystemAdmin} />
+				<div
+					class={query.isPlaceholderData ? 'opacity-60' : ''}
+					aria-busy={query.isPlaceholderData}
+				>
+					<div class="hidden md:block">
+						<AuditEventTable {items} showShelter={allShelters} />
+					</div>
+					<div
+						class="rounded-xl border border-slate-200/80 bg-white px-4 py-1 shadow-2xs md:hidden"
+					>
+						<AuditEventList {items} showShelter={allShelters} />
+					</div>
+				</div>
 			{/if}
-			<div class="pt-4" aria-busy={query.isFetchingNextPage}>
+			<div class="space-y-2 pt-4">
 				<PaginationControls
-					bind:page={() => pageIndex + 1, (page) => void goToPage(page - 1)}
-					count={knownPages * PAGE_SIZE}
+					bind:page={() => pageNumber, (next) => navigate(applied, next, false)}
+					count={total}
 					perPage={PAGE_SIZE}
-					class="min-h-11 min-w-11"
+					class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
 				/>
-				{#if query.isFetchingNextPage}
-					<p class="pt-2 text-center text-sm text-slate-500" role="status">กำลังโหลด...</p>
+				{#if total > 0}
+					<p class="text-center text-sm text-slate-500 tabular-nums">
+						ทั้งหมด {total.toLocaleString('th-TH')} รายการ
+					</p>
+				{/if}
+				{#if query.data?.capped}
+					<p class="text-center text-sm text-slate-500">
+						ค้นจาก {AUDIT_LOG_WINDOW.toLocaleString('th-TH')} รายการล่าสุด เลือกช่วงวันที่เพื่อดูรายการที่เก่ากว่านี้
+					</p>
 				{/if}
 			</div>
 		{/if}

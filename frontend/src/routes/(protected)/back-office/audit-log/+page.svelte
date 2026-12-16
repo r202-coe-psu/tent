@@ -9,7 +9,7 @@
 	const managed = $derived(managerShelterCodes(roles));
 	const selected = $derived(resolveShelterCode());
 	const shelterCode = $derived(
-		isSA ? null : selected && managed.includes(selected) ? selected : (managed[0] ?? null)
+		isSA ? selected : selected && managed.includes(selected) ? selected : (managed[0] ?? null)
 	);
 </script>
 
@@ -17,4 +17,4 @@
 	<title>บันทึกการใช้งาน | SmartShelter Thailand</title>
 </svelte:head>
 
-<AuditLogView isSystemAdmin={isSA} {shelterCode} />
+<AuditLogView scope="shelter" {shelterCode} />

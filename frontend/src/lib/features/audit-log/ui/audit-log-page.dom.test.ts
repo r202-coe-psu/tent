@@ -1,16 +1,35 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount, type Snippet } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import { QueryClient, QueryClientProvider } from '@tanstack/svelte-query';
 import type { AuditEventView, AuditLogPage } from '../domain/audit-query';
 
 const fetchMock = vi.hoisted(() => vi.fn());
-vi.mock('../data/audit-log.api', () => ({ fetchAuditLog: fetchMock }));
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/back-office/audit-log') } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+const actorsMock = vi.hoisted(() => vi.fn());
+const gotoMock = vi.hoisted(() => vi.fn());
+vi.mock('../data/audit-log.api', () => ({
+	fetchAuditLog: fetchMock,
+	fetchAuditActors: actorsMock
+}));
+vi.mock('$app/state', async () => {
+	const { SvelteURL } = await import('svelte/reactivity');
+	return { page: { url: new SvelteURL('http://localhost/system-management/audit-log') } };
+});
+vi.mock('$app/navigation', () => ({ goto: gotoMock }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 
+import { page } from '$app/state';
 import AuditLogPageView from './audit-log-page.svelte';
+
+type PageProps = Parameters<typeof AuditLogPageView>[1];
+const ALL_SHELTERS: PageProps = {
+	scope: 'all',
+	shelters: [
+		{ code: 'SH001', name: 'ศูนย์หนึ่ง' },
+		{ code: 'SH002', name: 'ศูนย์สอง' }
+	]
+};
 
 const event = (n: number, over: Partial<AuditEventView> = {}): AuditEventView => ({
 	_id: `audit:${n}`,
@@ -25,13 +44,12 @@ const event = (n: number, over: Partial<AuditEventView> = {}): AuditEventView =>
 	...over
 });
 
-const pages: Record<string, AuditLogPage> = {
-	first: {
-		items: [event(1, { changes: [{ field: 'capacity', from: 1, to: 2 }] })],
-		next_cursor: 'c2'
-	},
-	c2: { items: [event(2)], next_cursor: null }
-};
+/** 45 pages of 20; each page holds one event numbered after it. */
+const pageOf = (n: number): AuditLogPage => ({
+	items: [event(n, n === 1 ? { changes: [{ field: 'capacity', from: 1, to: 2 }] } : {})],
+	total: 900,
+	capped: false
+});
 
 let instance: ReturnType<typeof mount> | null = null;
 let client: QueryClient;
@@ -46,25 +64,31 @@ const click = (name: string) => {
 	flushSync();
 };
 
-function render() {
+function render(props: PageProps = ALL_SHELTERS) {
 	instance = mount(QueryClientProvider, {
 		target: document.body,
 		props: {
 			client,
 			children: ((anchor: Comment) =>
-				AuditLogPageView(anchor as never, {
-					isSystemAdmin: true,
-					shelterCode: null
-				})) as unknown as Snippet
+				AuditLogPageView(anchor as never, props)) as unknown as Snippet
 		}
 	});
 }
 
 beforeEach(() => {
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	fetchMock
+	page.url.search = '';
+	gotoMock.mockReset().mockImplementation(async (to: string) => {
+		page.url.search = new URL(to, 'http://localhost').search;
+	});
+	actorsMock
 		.mockReset()
-		.mockImplementation(async ({ cursor }: { cursor?: string }) => pages[cursor ?? 'first']);
+		.mockImplementation(async (code?: string) =>
+			code === 'SH002'
+				? [{ name: 'two', display_name: 'สองใจ' }]
+				: [{ name: 'one', display_name: 'หนึ่งใจ' }]
+		);
+	fetchMock.mockReset().mockImplementation(async ({ page = 1 }: { page?: number }) => pageOf(page));
 });
 
 afterEach(() => {
@@ -79,14 +103,44 @@ describe('audit log page', () => {
 		render();
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
 		const heads = [...document.body.querySelectorAll('th')].map((th) => th.textContent?.trim());
-		expect(heads).toEqual(['วันที่', 'เวลา', 'รายการ', 'ข้อมูล', 'ผู้ทำ', 'ศูนย์', 'รายละเอียด']);
+		expect(heads).toEqual([
+			'วันที่',
+			'เวลา',
+			'การดำเนินการ',
+			'ข้อมูลที่เกี่ยวข้อง',
+			'ผู้ดำเนินการ',
+			'ศูนย์',
+			'รายละเอียด'
+		]);
 		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
 			td.textContent?.trim()
 		);
 		expect(cells.slice(0, 3)).toEqual(['16 ธ.ค. 2569', '01:42', 'แก้ไขข้อมูลศูนย์']);
 
-		click('ดู');
-		expect(text()).toContain('ความจุสูงสุด: 1 → 2');
+		click('ดูรายละเอียด');
+		const rows = [...document.body.querySelectorAll('[role=dialog] tbody tr')].map((row) =>
+			[...row.children].map((cell) => cell.textContent?.trim())
+		);
+		expect(rows).toEqual([['ความจุสูงสุด', '1', '2']]);
+	});
+
+	it('marks an unknown actor, a central entry and an entry without details', async () => {
+		fetchMock.mockResolvedValue({
+			items: [
+				event(1, {
+					actor: { name: 'unknown', kind: 'unknown', display_name: 'unknown' },
+					shelter_code: null
+				})
+			],
+			total: 1,
+			capped: false
+		});
+		render();
+		await vi.waitFor(() => expect(document.body.querySelector('tbody td')).not.toBeNull());
+		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
+			td.textContent?.trim()
+		);
+		expect(cells.slice(4)).toEqual(['ไม่ทราบผู้ดำเนินการ', 'ส่วนกลาง', '—']);
 	});
 
 	const pager = (label: string) =>
@@ -102,39 +156,145 @@ describe('audit log page', () => {
 		flushSync();
 	};
 
-	it('numbers the pages known so far and reads each page once', async () => {
+	it('numbers every page and opens the last one directly', async () => {
 		render();
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
-		expect(pageNumbers()).toEqual(['1', '2']);
+		expect(text()).toContain('ทั้งหมด 900 รายการ');
+		expect(pageNumbers().at(-1)).toBe('45');
 		expect(currentPage()).toBe('1');
 		expect(pager('ไปหน้าก่อนหน้า').disabled).toBe(true);
 
-		press(pager('ไปหน้าถัดไป'));
-		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 2'));
-		expect(text()).not.toContain('ศูนย์ 1');
-		expect(currentPage()).toBe('2');
-		expect(pageNumbers()).toEqual(['1', '2']);
+		press([...document.body.querySelectorAll<HTMLButtonElement>('[data-pagination-page]')].at(-1)!);
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 45'));
+		expect(currentPage()).toBe('45');
 		expect(pager('ไปหน้าถัดไป').disabled).toBe(true);
-
-		press(document.body.querySelector<HTMLButtonElement>('[data-pagination-page]')!);
-		expect(text()).toContain('ศูนย์ 1');
-		expect(currentPage()).toBe('1');
-		press(pager('ไปหน้าถัดไป'));
-		expect(text()).toContain('ศูนย์ 2');
-		expect(fetchMock).toHaveBeenCalledTimes(2);
+		expect(fetchMock.mock.calls.map(([filters]) => filters.page)).toEqual([1, 45]);
+		expect(gotoMock).toHaveBeenCalledExactlyOnceWith(
+			'/system-management/audit-log?page=45',
+			expect.objectContaining({ replaceState: false })
+		);
 	});
 
-	it('stays on the page when the next one cannot be read', async () => {
+	it('opens the page in the address with its filters, and follows Back', async () => {
+		page.url.search = '?action=update&page=3';
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 3'));
+		expect(fetchMock.mock.calls[0][0]).toMatchObject({ action: 'update', page: 3 });
+		press(pager('ไปหน้าถัดไป'));
+		expect(gotoMock.mock.calls[0][0]).toBe('/system-management/audit-log?action=update&page=4');
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 4'));
+
+		page.url.search = '?action=update&page=3';
+		flushSync();
+		await vi.waitFor(() => expect(currentPage()).toBe('3'));
+	});
+
+	it('opens the last page when the address names one past it', async () => {
+		page.url.search = '?page=99';
+		fetchMock.mockImplementation(async ({ page: n }: { page: number }) =>
+			n > 45 ? { ...pageOf(n), items: [] } : pageOf(n)
+		);
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 45'));
+		expect(gotoMock).toHaveBeenCalledExactlyOnceWith(
+			'/system-management/audit-log?page=45',
+			expect.objectContaining({ replaceState: true })
+		);
+	});
+
+	it('keeps a filter picked but not applied when a page is turned, then searches from page 1', async () => {
+		render();
+		await vi.waitFor(() => expect(field('audit-actor').disabled).toBe(false));
+		await choose('audit-actor', 'หนึ่งใจ (one)');
+		press(pager('ไปหน้าถัดไป'));
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 2'));
+		expect(field('audit-actor').textContent).toContain('หนึ่งใจ');
+		click('ค้นหา');
+		expect(gotoMock.mock.lastCall?.[0]).toBe('/system-management/audit-log?actor=one');
+	});
+
+	it('returns to page 1 when another shelter is selected', async () => {
+		page.url.search = '?page=3';
+		const props = new SvelteMap([['code', 'SH001']]);
+		render({
+			scope: 'shelter',
+			get shelterCode() {
+				return props.get('code')!;
+			}
+		});
+		await vi.waitFor(() => expect(currentPage()).toBe('3'));
+		props.set('code', 'SH002');
+		flushSync();
+		expect(gotoMock.mock.lastCall?.[0]).toBe('/back-office/audit-log');
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.lastCall?.[0]).toMatchObject({ shelter_code: 'SH002', page: 1 })
+		);
+	});
+
+	it('says so when older entries are left out', async () => {
+		fetchMock.mockResolvedValue({ ...pageOf(1), total: 10_000, capped: true });
+		render();
+		await vi.waitFor(() => expect(text()).toContain('10,000 รายการล่าสุด'));
+	});
+
+	it('offers a retry when a page cannot be read', async () => {
 		render();
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
 		fetchMock.mockRejectedValueOnce(new Error('down'));
 		press(pager('ไปหน้าถัดไป'));
-		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
-		await vi.waitFor(() => expect(text()).not.toContain('กำลังโหลด'));
-		expect(currentPage()).toBe('1');
-		expect(text()).toContain('ศูนย์ 1');
-
-		press(pager('ไปหน้าถัดไป'));
+		await vi.waitFor(() => expect(text()).toContain('โหลดบันทึกการใช้งานไม่สำเร็จ'));
+		click('ลองใหม่');
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 2'));
+		expect(currentPage()).toBe('2');
+	});
+
+	const field = (id: string) => document.getElementById(id) as HTMLButtonElement;
+	const choose = async (id: string, option: string) => {
+		press(field(id));
+		await vi.waitFor(() => expect(button(option)).toBeTruthy());
+		click(option);
+	};
+
+	it('picks a shelter first, then one of its users', async () => {
+		render();
+		await vi.waitFor(() => expect(field('audit-actor').disabled).toBe(false));
+		expect(actorsMock).toHaveBeenLastCalledWith(undefined);
+		await choose('audit-actor', 'หนึ่งใจ (one)');
+		expect(field('audit-actor').textContent).toContain('หนึ่งใจ');
+
+		await choose('audit-shelter', 'SH002 — ศูนย์สอง');
+		expect(field('audit-actor').textContent).not.toContain('หนึ่งใจ');
+		await vi.waitFor(() => expect(actorsMock).toHaveBeenLastCalledWith('SH002'));
+		await vi.waitFor(() => expect(field('audit-actor').disabled).toBe(false));
+		await choose('audit-actor', 'สองใจ (two)');
+		click('ค้นหา');
+		expect(gotoMock.mock.calls[0][0]).toBe(
+			'/system-management/audit-log?actor=two&shelter_code=SH002'
+		);
+	});
+
+	it('offers the central log next to the shelters', async () => {
+		render();
+		await vi.waitFor(() => expect(field('audit-actor').disabled).toBe(false));
+		await choose('audit-shelter', 'ส่วนกลาง');
+		await vi.waitFor(() => expect(actorsMock).toHaveBeenLastCalledWith('_central'));
+	});
+
+	it('stays inside the selected shelter on the back-office page', async () => {
+		render({ scope: 'shelter', shelterCode: 'SH001' });
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
+		expect(field('audit-shelter')).toBeNull();
+		expect(fetchMock.mock.calls[0][0]).toMatchObject({ shelter_code: 'SH001' });
+		expect(actorsMock).toHaveBeenCalledWith('SH001');
+		await choose('audit-actor', 'หนึ่งใจ (one)');
+		click('ค้นหา');
+		expect(gotoMock.mock.calls[0][0]).toBe('/back-office/audit-log?actor=one');
+	});
+
+	it('asks for a shelter when none is selected', () => {
+		render({ scope: 'shelter', shelterCode: null });
+		expect(text()).toContain('เลือกศูนย์พักพิงก่อน');
+		expect(fetchMock).not.toHaveBeenCalled();
+		expect(actorsMock).not.toHaveBeenCalled();
 	});
 });

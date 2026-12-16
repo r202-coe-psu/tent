@@ -15,6 +15,7 @@ import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 import Database from '@lucide/svelte/icons/database';
 import Flag from '@lucide/svelte/icons/flag';
+import History from '@lucide/svelte/icons/history';
 import ImageIcon from '@lucide/svelte/icons/image';
 
 type Leaf = {
@@ -76,6 +77,12 @@ export const systemManagementNavbarGroups: SystemManagementNavbarGroup[] = [
 				label: 'API Keys',
 				href: resolve(`${base}/api-keys`),
 				icon: KeyRound,
+				requiresAdmin: true
+			},
+			{
+				label: 'บันทึกการใช้งาน (Audit Log)',
+				href: resolve(`${base}/audit-log`),
+				icon: History,
 				requiresAdmin: true
 			}
 		]

@@ -31,12 +31,20 @@ export function auditFilterFormFromParams(params: URLSearchParams): AuditFilterF
 	return form;
 }
 
-export function auditFilterFormToParams(form: AuditFilterForm): URLSearchParams {
+/** The page in the address bar; anything but a whole number from 1 up is the first page. */
+export function auditPageFromParams(params: URLSearchParams): number {
+	const value = params.get('page') ?? '';
+	return /^[1-9]\d{0,5}$/.test(value) ? Number(value) : 1;
+}
+
+/** The first page is left out, so the plain address stays the first page. */
+export function auditFilterFormToParams(form: AuditFilterForm, page = 1): URLSearchParams {
 	const params = new URLSearchParams();
 	for (const key of FORM_KEYS) {
 		const value = form[key].trim();
 		if (value) params.set(key, value);
 	}
+	if (page > 1) params.set('page', String(page));
 	return params;
 }
 
