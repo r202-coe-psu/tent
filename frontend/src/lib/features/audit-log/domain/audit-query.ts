@@ -35,23 +35,25 @@ const isoBound = (edge: 'start' | 'end') =>
 			return new Date(v).toISOString();
 		});
 
-export const auditLogQuerySchema = z.object({
-	shelter_code: optionalText,
-	entity_type: optionalText,
-	entity_id: optionalText,
-	actor: optionalText,
-	action: z.enum(AUDIT_ACTIONS).optional(),
-	from: isoBound('start'),
-	to: isoBound('end'),
-	page: z.preprocess(
-		(v) => (v === '' || v === undefined ? undefined : v),
-		z.coerce.number().int().min(1).default(1)
-	),
-	limit: z.preprocess(
-		(v) => (v === '' || v === undefined ? undefined : v),
-		z.coerce.number().int().min(1).max(AUDIT_LOG_MAX_LIMIT).default(AUDIT_LOG_DEFAULT_LIMIT)
-	)
-});
+export const auditLogQuerySchema = z
+	.object({
+		shelter_code: optionalText,
+		entity_type: optionalText,
+		entity_id: optionalText,
+		actor: optionalText,
+		action: z.enum(AUDIT_ACTIONS).optional(),
+		from: isoBound('start'),
+		to: isoBound('end'),
+		page: z.preprocess(
+			(v) => (v === '' || v === undefined ? undefined : v),
+			z.coerce.number().int().min(1).default(1)
+		),
+		limit: z.preprocess(
+			(v) => (v === '' || v === undefined ? undefined : v),
+			z.coerce.number().int().min(1).max(AUDIT_LOG_MAX_LIMIT).default(AUDIT_LOG_DEFAULT_LIMIT)
+		)
+	})
+	.refine((q) => !q.from || !q.to || q.from <= q.to, 'วันที่เริ่มต้นต้องไม่อยู่หลังวันที่สิ้นสุด');
 export type AuditLogQuery = z.output<typeof auditLogQuerySchema>;
 export type AuditLogFilters = Omit<z.input<typeof auditLogQuerySchema>, 'limit' | 'page'> & {
 	limit?: number;

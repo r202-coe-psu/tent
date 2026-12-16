@@ -18,12 +18,20 @@ import { getDisplayNames } from './user-service';
 
 const MAX_PARALLEL_READS = 8;
 /** Index rows read from one database at a time, until the newest window is known. */
-const INDEX_BATCH = 2_000;
+const MAX_INDEX_BATCH = 2_000;
+const MIN_INDEX_BATCH = 100;
+
+/** Many databases share the window, so each is asked for less; a busy one is read further. */
+const indexBatch = (databases: number): number =>
+	Math.min(
+		MAX_INDEX_BATCH,
+		Math.max(MIN_INDEX_BATCH, Math.ceil((2 * AUDIT_LOG_WINDOW) / databases))
+	);
 
 type Source = { db: string; shelterCode: string | null };
 /** An index row: enough to order, filter and count an entry without reading its document. */
 type Row = { at: string; db: string; id: string; event: AuditEventData; doc?: AuditEntry };
-type Lane = Source & { rows: Row[]; exhausted: boolean };
+type Lane = Source & { rows: Row[]; exhausted: boolean; last?: IndexRow };
 
 /** One order for every database, so the same query always cuts pages at the same place. */
 function comparePosition(a: Row, b: Row): number {
@@ -109,15 +117,25 @@ async function readWithoutView(
 }
 
 /** Reads the lane's next batch of index rows. */
-async function extendLane(lane: Lane, range: AuditViewRange, query: AuditLogQuery): Promise<void> {
+async function extendLane(
+	lane: Lane,
+	range: AuditViewRange,
+	query: AuditLogQuery,
+	batch: number
+): Promise<void> {
 	const { startkey, endkey } = auditViewKeys(range, query);
 	const params = new URLSearchParams({
 		descending: 'true',
-		limit: String(INDEX_BATCH),
-		skip: String(lane.rows.length),
-		startkey: JSON.stringify(startkey),
+		// One more than needed tells a full last batch from an unfinished one.
+		limit: String(batch + 1),
+		startkey: JSON.stringify(lane.last?.key ?? startkey),
 		endkey: JSON.stringify(endkey)
 	});
+	// From the last row, not by count: an entry written between two reads would shift a count.
+	if (lane.last) {
+		params.set('startkey_docid', lane.last.id);
+		params.set('skip', '1');
+	}
 	const res = await adminRaw(`/${lane.db}/_design/app/_view/${range.view}?${params}`, 'GET');
 	if (res.status === 404) {
 		lane.rows = await readWithoutView(lane, range, query);
@@ -132,7 +150,8 @@ async function extendLane(lane: Lane, range: AuditViewRange, query: AuditLogQuer
 		const occurred_at = typeof key === 'string' ? key : key[key.length - 1];
 		lane.rows.push(toRow(lane, { ...value, _id: id, occurred_at } as AuditEntry));
 	}
-	lane.exhausted = rows.length < INDEX_BATCH;
+	lane.last = rows.at(-1) ?? lane.last;
+	lane.exhausted = rows.length <= batch;
 }
 
 /** The newest {@link AUDIT_LOG_WINDOW} entries of all databases, in order. */
@@ -141,8 +160,9 @@ async function readWindow(
 	range: AuditViewRange,
 	query: AuditLogQuery
 ): Promise<{ rows: Row[]; capped: boolean }> {
+	const batch = indexBatch(lanes.length);
 	for (let pending = lanes; ;) {
-		await runParallel(pending, (lane) => extendLane(lane, range, query));
+		await runParallel(pending, (lane) => extendLane(lane, range, query, batch));
 		const rows = lanes.flatMap((lane) => lane.rows).sort(comparePosition);
 		const oldest = rows.at(AUDIT_LOG_WINDOW - 1);
 		// Unread rows of a database come after its last one: they matter only inside the window.

@@ -54,6 +54,11 @@ describe('parseAuditLogQuery', () => {
 		);
 	});
 
+	it('rejects a range that ends before it starts', () => {
+		expect(() => parse({ from: '2026-11-18', to: '2026-11-17' })).toThrow('วันที่');
+		expect(parse({ from: '2026-11-18', to: '2026-11-18' }).page).toBe(1);
+	});
+
 	it('rejects an invalid date', () => {
 		expect(() => parse({ from: 'yesterday' })).toThrow();
 	});

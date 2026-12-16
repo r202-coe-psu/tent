@@ -76,7 +76,11 @@ function couch(path: string, body?: { keys?: string[] }) {
 	const start = param('startkey');
 	const end = param('endkey');
 	const inRange = rows.filter((row) => compare(row.key, start) <= 0 && compare(row.key, end) >= 0);
-	const skip = param('skip') ?? 0;
+	const startId = url.searchParams.get('startkey_docid');
+	const from = startId
+		? inRange.findIndex((row) => compare(row.key, start) < 0 || row.id <= startId)
+		: 0;
+	const skip = (from < 0 ? inRange.length : from) + (param('skip') ?? 0);
 	return { status: 200, data: { rows: inRange.slice(skip, skip + param('limit')) } };
 }
 
@@ -285,6 +289,48 @@ describe('queryAuditLog', () => {
 		const last = await queryAuditLog(query({ limit: '100', page: '100' }));
 		expect(last).toMatchObject({ total: 10_000, capped: true });
 		expect(last.items.at(-1)?._id).toBe('audit:003000');
+	});
+
+	const series = (count: number) =>
+		Array.from({ length: count }, (_, i) => ({
+			...entry(0),
+			_id: `audit:${String(i).padStart(6, '0')}`,
+			occurred_at: new Date(Date.UTC(2026, 0, 1) + i * 1000).toISOString()
+		}));
+
+	it('counts every entry once when a new one arrives between two reads', async () => {
+		dbs = { registry: { docs: [] }, shelter_sh001: { docs: series(2_500) } };
+		let reads = 0;
+		adminRawMock.mockImplementation(
+			async (path: string, _m: string, body?: { keys?: string[] }) => {
+				if (path.includes('/_view/audit_') && ++reads === 2) dbs.shelter_sh001.docs.push(entry(9));
+				return couch(path, body);
+			}
+		);
+		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));
+		expect(reads).toBeGreaterThan(1);
+		expect(page.total).toBe(2_500);
+	});
+
+	it('is not capped when there are exactly 10,000 entries', async () => {
+		dbs = { registry: { docs: [] }, shelter_sh001: { docs: series(10_000) } };
+		expect(await queryAuditLog(query({ shelter_code: 'SH001' }))).toMatchObject({
+			total: 10_000,
+			capped: false
+		});
+	});
+
+	it('reads less from each database when there are many', async () => {
+		dbs = Object.fromEntries(
+			Array.from({ length: 200 }, (_, i) => [`shelter_sh${100 + i}`, { docs: [] }])
+		);
+		dbs.registry = { docs: [] };
+		await queryAuditLog(query());
+		const limits = adminRawMock.mock.calls
+			.map(([path]) => new URL(String(path), 'http://couch').searchParams.get('limit'))
+			.filter(Boolean)
+			.map(Number);
+		expect(Math.max(...limits)).toBeLessThan(200);
 	});
 
 	it('refuses a shelter code that is not a plain code', async () => {
