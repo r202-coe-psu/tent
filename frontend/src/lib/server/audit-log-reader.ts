@@ -23,7 +23,8 @@ const MAX_PARALLEL_READS = 8;
 const MAX_SCAN_ROUNDS = 5;
 
 type Source = { db: string; shelterCode: string | null };
-type Row = AuditCursor & { event: AuditEventData };
+/** `nameDocId`: the doc whose current name identifies the target, when the log does not store one. */
+type Row = AuditCursor & { event: AuditEventData; nameDocId: string | null };
 /** What is left of one database: rows already read, and where its next batch starts. */
 type Lane = Source & { rows: Row[]; after: AuditCursor | null; exhausted: boolean };
 
@@ -55,6 +56,14 @@ async function auditSources(query: AuditLogQuery): Promise<Source[]> {
 	];
 }
 
+/** Entries about people never store a name (schema.md §2.12): these targets are named on read. */
+function nameDocIdOf(doc: AuditEntry): string | null {
+	if (doc.target_label) return null;
+	if (doc.target_type === 'evacuee' || doc.target_type === 'household') return doc.target_id;
+	const owner = doc.target_type === 'medical' ? doc.context?.evacuee_id : null;
+	return typeof owner === 'string' ? owner : null;
+}
+
 function toRows(source: Source, docs: ReadonlyArray<AuditEntry | null | undefined>): Row[] {
 	return docs
 		.filter((doc): doc is AuditEntry => isAuditEntry(doc) && Boolean(doc.created_by))
@@ -62,7 +71,8 @@ function toRows(source: Source, docs: ReadonlyArray<AuditEntry | null | undefine
 			at: doc.occurred_at,
 			db: source.db,
 			id: doc._id,
-			event: toAuditEvent(doc, source.shelterCode)
+			event: toAuditEvent(doc, source.shelterCode),
+			nameDocId: nameDocIdOf(doc)
 		}));
 }
 
@@ -143,12 +153,50 @@ async function fillLane(
 	lane.after = lane.rows.at(-1) ?? lane.after;
 }
 
-async function fillLanes(lanes: readonly Lane[], fill: (lane: Lane) => Promise<void>) {
-	const queue = [...lanes];
+async function runParallel<T>(items: readonly T[], run: (item: T) => Promise<void>) {
+	const queue = [...items];
 	const reader = async () => {
-		for (let lane = queue.shift(); lane; lane = queue.shift()) await fill(lane);
+		for (let item = queue.shift(); item; item = queue.shift()) await run(item);
 	};
 	await Promise.all(Array.from({ length: MAX_PARALLEL_READS }, reader));
+}
+
+type NamedDoc = {
+	_id: string;
+	type?: string;
+	anonymized?: boolean;
+	first_name?: string;
+	last_name?: string;
+	label?: string;
+};
+
+function currentName(doc: NamedDoc): string | null {
+	if (doc.anonymized) return null;
+	const name =
+		doc.type === 'household' ? doc.label : `${doc.first_name ?? ''} ${doc.last_name ?? ''}`;
+	return name?.trim() || null;
+}
+
+/** `{db}/{doc id}` → name. A name that cannot be read is left out: the reader then shows the id. */
+async function readTargetNames(rows: readonly Row[]): Promise<Map<string, string>> {
+	const idsByDb = new Map<string, Set<string>>();
+	for (const { db, nameDocId } of rows) {
+		if (!nameDocId) continue;
+		idsByDb.set(db, (idsByDb.get(db) ?? new Set()).add(nameDocId));
+	}
+	const names = new Map<string, string>();
+	await runParallel([...idsByDb], async ([db, ids]) => {
+		const res = await adminRaw(`/${db}/_all_docs?include_docs=true`, 'POST', {
+			keys: [...ids]
+		}).catch(() => null);
+		if (!res || res.status >= 400) return;
+		const found = (res.data as { rows?: { doc?: NamedDoc | null }[] } | null)?.rows ?? [];
+		for (const { doc } of found) {
+			const name = doc && currentName(doc);
+			if (name) names.set(`${db}/${doc._id}`, name);
+		}
+	});
+	return names;
 }
 
 /**
@@ -176,11 +224,11 @@ export async function queryAuditLog(query: AuditLogQuery): Promise<AuditLogPage>
 		after: cursor,
 		exhausted: false
 	}));
-	const matched: AuditEventData[] = [];
+	const matched: Row[] = [];
 	let last: AuditCursor | null = cursor;
 
 	for (let round = 0; round < MAX_SCAN_ROUNDS && matched.length < query.limit; round++) {
-		await fillLanes(
+		await runParallel(
 			lanes.filter((lane) => lane.rows.length === 0 && !lane.exhausted),
 			(lane) => fillLane(lane, range, query, batch)
 		);
@@ -195,19 +243,29 @@ export async function queryAuditLog(query: AuditLogQuery): Promise<AuditLogPage>
 			const row = next?.rows.shift();
 			if (!row) break;
 			last = { at: row.at, db: row.db, id: row.id };
-			if (matchesAuditQuery(row.event, query)) matched.push(row.event);
+			if (matchesAuditQuery(row.event, query)) matched.push(row);
 		}
 		if (lanes.every((lane) => lane.exhausted && lane.rows.length === 0)) break;
 	}
 
 	const finished = lanes.every((lane) => lane.exhausted && lane.rows.length === 0);
-	const names = await getDisplayNames(matched.map((event) => event.actor.name)).catch(
-		() => new Map<string, string>()
-	);
+	const [actorNames, targetNames] = await Promise.all([
+		getDisplayNames(matched.map(({ event }) => event.actor.name)).catch(
+			() => new Map<string, string>()
+		),
+		readTargetNames(matched)
+	]);
 	return {
-		items: matched.map((event) => ({
+		items: matched.map(({ event, db, nameDocId }) => ({
 			...event,
-			actor: { ...event.actor, display_name: names.get(event.actor.name) ?? event.actor.name }
+			actor: {
+				...event.actor,
+				display_name: actorNames.get(event.actor.name) ?? event.actor.name
+			},
+			entity: {
+				...event.entity,
+				label: event.entity.label ?? targetNames.get(`${db}/${nameDocId}`) ?? null
+			}
 		})),
 		next_cursor: !finished && last ? encodeAuditCursor(last) : null
 	};

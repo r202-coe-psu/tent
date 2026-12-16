@@ -36,7 +36,7 @@ const compare = (a: unknown, b: unknown): number => {
 };
 
 /** Just enough CouchDB: runs the deployed map functions and the descending range options. */
-function couch(path: string) {
+function couch(path: string, body?: { keys?: string[] }) {
 	const url = new URL(path, 'http://couch');
 	const [, name, ...rest] = url.pathname.split('/');
 	const param = (key: string) => {
@@ -50,6 +50,13 @@ function couch(path: string) {
 	const db = dbs[name];
 	if (!db) return { status: 404, data: { error: 'not_found', reason: 'Database does not exist.' } };
 	if (db.status) return { status: db.status, data: null };
+	if (rest[0] === '_all_docs' && body?.keys) {
+		const rows = body.keys.map((key) => {
+			const doc = db.docs.find((d) => d._id === key);
+			return doc ? { id: key, key, doc } : { key, error: 'not_found' };
+		});
+		return { status: 200, data: { rows } };
+	}
 	if (rest[0] === '_all_docs') {
 		return {
 			status: 200,
@@ -113,7 +120,11 @@ async function readAll(params: Record<string, string>) {
 }
 
 beforeEach(() => {
-	adminRawMock.mockReset().mockImplementation(async (path: string) => couch(path));
+	adminRawMock
+		.mockReset()
+		.mockImplementation(async (path: string, _method: string, body?: { keys?: string[] }) =>
+			couch(path, body)
+		);
 	displayNamesMock.mockReset().mockResolvedValue(new Map([['sm.user', 'สมศรี']]));
 	dbs = {
 		registry: { docs: [entry(5, { event: 'api_key.created', target_type: 'api_key' }), entry(2)] },
@@ -277,5 +288,74 @@ describe('queryAuditLog', () => {
 		});
 		expect((await queryAuditLog(query())).items).toHaveLength(30);
 		expect(peak).toBeLessThanOrEqual(8);
+	});
+});
+
+describe('queryAuditLog: names of people and households', () => {
+	const person = (id: string, over: Record<string, unknown> = {}): Doc => ({
+		_id: id,
+		type: 'evacuee',
+		first_name: 'สมชาย',
+		last_name: 'ใจดี',
+		...over
+	});
+	const about = (n: number, type: string, id: string, over: Record<string, unknown> = {}) =>
+		entry(n, {
+			event: `${type}.updated`,
+			target_type: type,
+			target_id: id,
+			target_label: undefined,
+			...over
+		});
+	const labels = async (docs: Doc[]) => {
+		dbs = { registry: { docs: [] }, shelter_sh001: { docs } };
+		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));
+		return page.items.map((item) => item.entity.label);
+	};
+
+	it('names the evacuee, the owner of a medical record and the household', async () => {
+		expect(
+			await labels([
+				about(3, 'evacuee', 'evacuee:1'),
+				about(2, 'medical', 'medical:1', { context: { evacuee_id: 'evacuee:1' } }),
+				about(1, 'household', 'household:1'),
+				person('evacuee:1'),
+				{ _id: 'household:1', type: 'household', label: 'ครอบครัวใจดี' }
+			])
+		).toEqual(['สมชาย ใจดี', 'สมชาย ใจดี', 'ครอบครัวใจดี']);
+	});
+
+	it('leaves a missing or anonymized person without a name', async () => {
+		expect(
+			await labels([
+				about(2, 'evacuee', 'evacuee:gone'),
+				about(1, 'evacuee', 'evacuee:1'),
+				person('evacuee:1', { anonymized: true })
+			])
+		).toEqual([null, null]);
+	});
+
+	it('looks a name up only in the database of its own entry', async () => {
+		dbs = {
+			registry: { docs: [] },
+			shelter_sh001: { docs: [about(2, 'evacuee', 'evacuee:1'), person('evacuee:1')] },
+			shelter_sh002: {
+				docs: [about(1, 'evacuee', 'evacuee:1'), person('evacuee:1', { first_name: 'สมหญิง' })]
+			}
+		};
+		const page = await queryAuditLog(query());
+		expect(page.items.map((i) => i.entity.label)).toEqual(['สมชาย ใจดี', 'สมหญิง ใจดี']);
+	});
+
+	it('still returns the page when the names cannot be read', async () => {
+		dbs = { registry: { docs: [] }, shelter_sh001: { docs: [about(1, 'evacuee', 'evacuee:1')] } };
+		adminRawMock.mockImplementation(
+			async (path: string, _m: string, body?: { keys?: string[] }) => {
+				if (body?.keys) throw new Error('timeout');
+				return couch(path);
+			}
+		);
+		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));
+		expect(page.items.map((i) => i.entity.label)).toEqual([null]);
 	});
 });
