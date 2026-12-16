@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import type { ShelterSummary } from '../data/shelters.repository';
 import Harness from './__fixtures__/shelter-form-page-harness.svelte';
+import { toast } from 'svelte-sonner';
 
 // The real map needs WebGL; the probe only reports the `disabled` it was given.
 vi.mock('./location-map-picker.svelte', () => import('./__fixtures__/map-picker-probe.svelte'));
@@ -34,9 +35,11 @@ vi.mock('../data/shelters.remote', () => ({
 	sheltersRepository: () => ({ getShelter: async () => served })
 }));
 // The view page reads the deleted shelter through the BFF (`include_deleted=1`).
+const previewMock = vi.hoisted(() => vi.fn());
 vi.mock('../data/shelters.api', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../data/shelters.api')>()),
-	getShelter: async () => served
+	getShelter: async () => served,
+	getShelterClosePreview: previewMock
 }));
 
 const doc = (over: Partial<ShelterSummary> = {}) =>
@@ -167,5 +170,41 @@ describe('ShelterFormPage — nothing on the deleted shelter view edits (CR-277 
 
 		const fields = enabledControls().filter((el) => el.matches('input, select, textarea'));
 		expect(fields.length).toBeGreaterThan(10);
+	});
+});
+
+describe('ShelterFormPage — "ลบศูนย์" with people still in the shelter (CR-277 FR-23, lead review)', () => {
+	const dialogTitles = () =>
+		[
+			...document.body.querySelectorAll('[data-slot="alert-dialog-title"], [role="alertdialog"] h2')
+		].map((el) => (el.textContent ?? '').replace(/\s+/g, ' ').trim());
+	const pressDelete = async () => {
+		document.body.querySelector<HTMLButtonElement>('[data-testid="soft-delete-shelter"]')!.click();
+		await settle();
+	};
+
+	it('goes straight to the close dialog, without a delete dialog that can only say "close first"', async () => {
+		previewMock.mockResolvedValue({ total: 404, by_status: { active: 233, pre_registered: 171 } });
+		served = doc();
+		await render(false, true);
+
+		await pressDelete();
+
+		expect(previewMock).toHaveBeenCalledWith(CODE);
+		expect(dialogTitles().some((t) => t.startsWith('ยืนยันปิดศูนย์'))).toBe(true);
+		expect(dialogTitles().some((t) => t.startsWith('ยืนยันลบศูนย์'))).toBe(false);
+		expect(vi.mocked(toast.info)).toHaveBeenCalledWith(expect.stringContaining('404 คน'));
+	});
+
+	it('asks to confirm the delete when nobody is left', async () => {
+		previewMock.mockResolvedValue({ total: 0, by_status: {} });
+		served = doc();
+		await render(false, true);
+
+		await pressDelete();
+
+		expect(dialogTitles().some((t) => t.startsWith('ยืนยันลบศูนย์'))).toBe(true);
+		expect(dialogTitles().some((t) => t.startsWith('ยืนยันปิดศูนย์'))).toBe(false);
+		expect(document.body.querySelector('[data-testid="confirm-soft-delete"]')).not.toBeNull();
 	});
 });

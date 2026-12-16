@@ -231,6 +231,7 @@ export {
 	useDeletedShelters,
 	useDeletedShelterCodes,
 	useSoftDeleteShelter,
+	usePrepareSoftDelete,
 	useRestoreShelter
 } from './application/queries';
 

@@ -11,6 +11,7 @@
 	import {
 		useShelter,
 		useShelterActors,
+		usePrepareSoftDelete,
 		sheltersKeys,
 		useCreateShelter,
 		useUpdateShelter,
@@ -155,6 +156,27 @@
 	const actorsQuery = useShelterActors(() => (liveEdit ? id : ''));
 	const isSA = $derived(isSystemAdmin(authStore.user?.roles ?? []));
 	let softDeleteOpen = $state(false);
+	const prepareSoftDelete = usePrepareSoftDelete();
+
+	/**
+	 * CR-277 FR-23 (lead review on #1719): a shelter with people still in it cannot be deleted, so
+	 * "ลบศูนย์" opens the close dialog right away (it lists who is left) instead of a delete dialog
+	 * that can only point there. An empty shelter gets the delete confirmation.
+	 */
+	async function requestSoftDelete() {
+		if (prepareSoftDelete.isPending) return;
+		try {
+			const preview = await prepareSoftDelete.mutateAsync(id);
+			if (preview.total > 0) {
+				toast.info(`ศูนย์นี้ยังมีผู้พักพิงอยู่ ${preview.total} คน ต้องปิดศูนย์ก่อนจึงจะลบได้`);
+				closeDialogOpen = true;
+				return;
+			}
+			softDeleteOpen = true;
+		} catch (err) {
+			toast.error(err instanceof Error ? err.message : 'ตรวจสอบผู้พักพิงในศูนย์ไม่สำเร็จ');
+		}
+	}
 	let restoreOpen = $state(false);
 	// `include_deleted=1` also answers a live shelter: the deleted badge, banner and restore follow
 	// the doc, not the route, and a live shelter (restored elsewhere, or a hand-typed URL) goes to edit.
@@ -1011,10 +1033,14 @@
 						<Button
 							type="button"
 							class="btn-destructive-brand min-h-11 gap-1.5 sm:min-h-9"
-							onclick={() => (softDeleteOpen = true)}
+							onclick={requestSoftDelete}
+							disabled={prepareSoftDelete.isPending}
 							data-testid="soft-delete-shelter"
 						>
-							<Trash2 class="h-4 w-4" aria-hidden="true" />
+							{#if prepareSoftDelete.isPending}<Loader2
+									class="h-4 w-4 animate-spin"
+									aria-hidden="true"
+								/>{:else}<Trash2 class="h-4 w-4" aria-hidden="true" />{/if}
 							<span>ลบศูนย์</span>
 						</Button>
 					{/if}
@@ -1120,19 +1146,28 @@
 				</Alert.Root>
 			{/if}
 			{#if isEdit && closeJobRunning}
-				<Alert.Root class="mb-4 border-amber-200 bg-amber-50 text-amber-900" role="status">
+				<Alert.Root
+					class="mb-4 border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 has-data-[slot=alert-action]:pr-4 sm:has-data-[slot=alert-action]:pr-40"
+					role="status"
+				>
 					<Loader2 class="animate-spin" />
 					<Alert.Title>กำลังปิดศูนย์…</Alert.Title>
 					<Alert.Description class="text-amber-900/80">
 						ระบบกำลังเช็คเอาต์ผู้พักพิงในศูนย์นี้ ระหว่างนี้เปลี่ยนสถานะศูนย์ไม่ได้
 						งานจะทำต่อจนเสร็จแม้ปิดหน้านี้
 					</Alert.Description>
-					<Alert.Action>
+					<!-- Centred on the card's height like the tab header actions, not pinned to its corner;
+					     on a phone it sits under the text instead of squeezing it. -->
+					<Alert.Action
+						class="static col-start-2 mt-2 sm:absolute sm:top-1/2 sm:right-4 sm:mt-0 sm:-translate-y-1/2"
+					>
 						<Button
 							type="button"
 							size="sm"
 							variant="outline"
+							class="border-amber-300 bg-white text-amber-900 hover:bg-amber-100"
 							onclick={() => (closeDialogOpen = true)}
+							data-testid="close-job-progress"
 						>
 							ดูความคืบหน้า
 						</Button>
@@ -1200,10 +1235,14 @@
 									<Button
 										type="button"
 										class="btn-destructive-brand mt-2 min-h-11 w-full gap-1.5"
-										onclick={() => (softDeleteOpen = true)}
+										onclick={requestSoftDelete}
+										disabled={prepareSoftDelete.isPending}
 										data-testid="soft-delete-shelter-mobile"
 									>
-										<Trash2 class="h-4 w-4" aria-hidden="true" />
+										{#if prepareSoftDelete.isPending}<Loader2
+												class="h-4 w-4 animate-spin"
+												aria-hidden="true"
+											/>{:else}<Trash2 class="h-4 w-4" aria-hidden="true" />{/if}
 										<span>ลบศูนย์</span>
 									</Button>
 								{/if}

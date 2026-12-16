@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-14
+updated: 2026-12-16
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -230,3 +230,8 @@ related:
     `{ total, by_status }` ไว้ข้าง error envelope · `POST …/restore` ตอบ `{ ok, code, operation_status }` · ใน dialog soft delete
     "ลิงก์ไปปิดศูนย์" เป็นปุ่มไปหน้าแก้ไขศูนย์ (แท็บข้อมูลทั่วไปที่เปลี่ยนสถานะเป็นปิดศูนย์) · PATCH ทิ้ง `deleted_at` / `deleted_by` ที่ client ส่งมา.
   - E2E หนึ่งเส้นตาม Acceptance (ลบ → หน้าที่ถูกลบ → กู้คืน และลบถาวรต้องพิมพ์รหัส) ทำใน PR B พร้อมลบถาวร.
+- 2026-12-16 — ปรับ UI ตาม review ของ lead (Fishcanwalk) บน #1719 (ไม่เปลี่ยนกฎ — server ยังตอบ 409 ตาม FR-7):
+  - **FR-23 soft delete:** กด "ลบศูนย์" แล้วระบบอ่านจำนวนผู้พักพิง (`GET …/close`) ก่อน ถ้ายังมีคน → เปิด dialog ปิดศูนย์ทันที
+    (dialog นั้นแสดงจำนวนตามสถานะอยู่แล้ว) พร้อม toast "ต้องปิดศูนย์ก่อนจึงจะลบได้" แทน dialog ลบที่แสดงจำนวน + ปุ่มไปปิดศูนย์.
+    ศูนย์ว่าง → dialog ยืนยันลบตามเดิม. ถ้ามีคนเข้ามาหลังตรวจ (server ตอบ 409) ก็ส่งไป dialog ปิดศูนย์เหมือนกัน.
+  - **FR-20:** แต่ละแถวในหน้าศูนย์ที่ถูกลบมีปุ่ม "ดูรายละเอียด" (กดแถวยังเข้าได้เหมือนเดิม) และย้ายลิงก์กลับไปไว้เหนือหัวข้อแบบหน้าอื่น.

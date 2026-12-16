@@ -104,6 +104,16 @@ export const useDeletedShelterCodes = () =>
 		queryFn: () => sheltersRepository().listDeletedShelterCodes()
 	}));
 
+/**
+ * CR-277 FR-23 (lead review on #1719): before "ลบศูนย์" opens anything, read who is still in the
+ * shelter. Anyone left → the page goes straight to its close dialog instead of a delete dialog that
+ * can only say "close it first". Fresh read every time (no cache), like the close preview.
+ */
+export const usePrepareSoftDelete = () =>
+	createMutation(() => ({
+		mutationFn: (code: string) => getShelterClosePreview(code)
+	}));
+
 /** CR-277 FR-20: soft-deleted shelters (SA only), newest deletion first. */
 export const useDeletedShelters = () =>
 	createQuery(() => ({

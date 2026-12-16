@@ -2,6 +2,7 @@
 	import { formatMasterLabelByCode, useMasterData } from '$lib/features/master-data';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
+	import Eye from '@lucide/svelte/icons/eye';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { formatThaiDateTime } from '$lib/utils/date';
 	import type { DeletedShelterSummary } from '../data/shelters.api';
@@ -103,18 +104,34 @@
 							{shelter.deleted_by_name ?? '—'}
 						</td>
 						<td class="px-3.5 py-2.5 text-right align-middle">
-							<Button
-								variant="outline"
-								size="sm"
-								onclick={(e: MouseEvent) => {
-									e.stopPropagation();
-									onrestore(shelter);
-								}}
-								class="h-7 border-slate-200/80 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
-							>
-								<ArchiveRestore class="mr-1 size-3.5" aria-hidden="true" />
-								กู้คืน
-							</Button>
+							<div class="flex items-center justify-end gap-1.5">
+								<!-- The whole row opens the view too; the button says it can. -->
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={(e: MouseEvent) => {
+										e.stopPropagation();
+										onopen(shelter);
+									}}
+									class="h-7 border-slate-200/80 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+									data-testid="view-deleted-{shelter.code}"
+								>
+									<Eye class="mr-1 size-3.5" aria-hidden="true" />
+									ดูรายละเอียด
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={(e: MouseEvent) => {
+										e.stopPropagation();
+										onrestore(shelter);
+									}}
+									class="h-7 border-slate-200/80 px-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+								>
+									<ArchiveRestore class="mr-1 size-3.5" aria-hidden="true" />
+									กู้คืน
+								</Button>
+							</div>
 						</td>
 					</tr>
 				{/each}
