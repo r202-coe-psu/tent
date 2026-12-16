@@ -33,7 +33,7 @@
 					</p>
 				</div>
 				{#if hasDetails(item)}
-					<AuditEventDialog {item} class="min-h-11 self-start sm:min-h-9" />
+					<AuditEventDialog {item} class="min-h-11 self-start" />
 				{/if}
 			</div>
 		</li>

@@ -71,9 +71,10 @@
 					{/if}
 					<Table.Cell class="px-4 py-2 text-center">
 						{#if hasDetails(item)}
-							<AuditEventDialog {item} class="min-h-9" />
+							<AuditEventDialog {item} class="min-h-11" />
 						{:else}
-							<span class="text-slate-400">—</span>
+							<span class="text-slate-500" aria-hidden="true">—</span>
+							<span class="sr-only">ไม่มีรายละเอียด</span>
 						{/if}
 					</Table.Cell>
 				</Table.Row>

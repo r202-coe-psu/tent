@@ -26,7 +26,7 @@
 		{/snippet}
 	</Dialog.Trigger>
 	<Dialog.Content
-		class="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)] p-5 sm:max-w-3xl sm:p-6"
+		class="max-h-[85dvh] grid-rows-[auto_minmax(0,1fr)_auto] sm:max-w-3xl"
 		data-testid="audit-event-dialog"
 	>
 		<Dialog.Header class="gap-1 pr-10">
@@ -46,5 +46,14 @@
 		<div class="space-y-3 overflow-y-auto text-sm">
 			<AuditEventDetails {item} />
 		</div>
+		<Dialog.Footer>
+			<Dialog.Close>
+				{#snippet child({ props })}
+					<Button {...props} type="button" variant="outline" class="min-h-11 w-full sm:w-auto">
+						ปิด
+					</Button>
+				{/snippet}
+			</Dialog.Close>
+		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
