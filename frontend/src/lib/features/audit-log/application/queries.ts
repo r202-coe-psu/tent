@@ -21,6 +21,8 @@ export const useAuditLogPage = (
 			queryKey: auditLogKeys.list(current),
 			queryFn: () => fetchAuditLog(current),
 			placeholderData: keepPreviousData,
+			// New entries come from every screen, so opening the page always reads again.
+			staleTime: 0,
 			enabled: enabled()
 		};
 	});
