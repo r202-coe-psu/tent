@@ -3,6 +3,14 @@ import { AUDIT_ACTIONS, type AuditEventData } from './audit-event';
 
 export const AUDIT_LOG_DEFAULT_LIMIT = 50;
 export const AUDIT_LOG_MAX_LIMIT = 200;
+/** Newest entries one query looks through; a date range reaches the older ones. */
+export const AUDIT_LOG_WINDOW = 10_000;
+
+/** `shelter_code` value for the entries that belong to no shelter (the `registry` database). */
+export const AUDIT_CENTRAL_SCOPE = '_central';
+
+/** One choice of the actor filter. */
+export type AuditActorOption = { name: string; display_name: string | null };
 
 const optionalText = z
 	.string()
@@ -35,15 +43,19 @@ export const auditLogQuerySchema = z.object({
 	action: z.enum(AUDIT_ACTIONS).optional(),
 	from: isoBound('start'),
 	to: isoBound('end'),
-	cursor: optionalText,
+	page: z.preprocess(
+		(v) => (v === '' || v === undefined ? undefined : v),
+		z.coerce.number().int().min(1).default(1)
+	),
 	limit: z.preprocess(
 		(v) => (v === '' || v === undefined ? undefined : v),
 		z.coerce.number().int().min(1).max(AUDIT_LOG_MAX_LIMIT).default(AUDIT_LOG_DEFAULT_LIMIT)
 	)
 });
 export type AuditLogQuery = z.output<typeof auditLogQuerySchema>;
-export type AuditLogFilters = Omit<z.input<typeof auditLogQuerySchema>, 'limit'> & {
+export type AuditLogFilters = Omit<z.input<typeof auditLogQuerySchema>, 'limit' | 'page'> & {
 	limit?: number;
+	page?: number;
 };
 
 export function parseAuditLogQuery(params: URLSearchParams): AuditLogQuery {
@@ -60,28 +72,6 @@ export function auditLogSearchParams(filters: AuditLogFilters): URLSearchParams 
 	return params;
 }
 
-/**
- * Last event read, in the order shared by every database: newest first, then database name, then
- * newest id. One position is enough for all of them, so the cursor does not grow with the number
- * of shelters.
- */
-export type AuditCursor = { at: string; db: string; id: string };
-
-export function encodeAuditCursor(cursor: AuditCursor): string {
-	return JSON.stringify(cursor);
-}
-
-export function decodeAuditCursor(raw: string | undefined): AuditCursor | null {
-	if (!raw) return null;
-	try {
-		const { at, db, id } = JSON.parse(raw) as Partial<AuditCursor>;
-		if (typeof at !== 'string' || typeof db !== 'string' || typeof id !== 'string') return null;
-		return { at, db, id };
-	} catch {
-		return null;
-	}
-}
-
 export type AuditViewName = 'audit_by_occurred_at' | 'audit_by_target' | 'audit_by_actor';
 /** `prefix` is the fixed part of the view key; `occurred_at` always comes last. */
 export type AuditViewRange = { view: AuditViewName; prefix: string[] };
@@ -94,13 +84,12 @@ export function chooseAuditView(query: AuditLogQuery): AuditViewRange {
 	return { view: 'audit_by_occurred_at', prefix: [] };
 }
 
-/** Descending key range starting at `startAt`, or at the newest event. */
+/** Descending key range of the query's dates. */
 export function auditViewKeys(
 	{ prefix }: AuditViewRange,
-	query: AuditLogQuery,
-	startAt: string | undefined
+	query: AuditLogQuery
 ): { startkey: unknown; endkey: unknown } {
-	const newest = startAt ?? {};
+	const newest = query.to ?? {};
 	if (prefix.length === 0) return { startkey: newest, endkey: query.from ?? '' };
 	return {
 		startkey: [...prefix, newest],
@@ -124,10 +113,5 @@ export type AuditEventView = Omit<AuditEventData, 'actor'> & {
 	actor: AuditEventData['actor'] & { display_name: string };
 };
 
-export type AuditLogPage = { items: AuditEventView[]; next_cursor: string | null };
-
-export function cursorWithinQuery(query: AuditLogQuery, cursor: AuditCursor): boolean {
-	if (query.to && cursor.at > query.to) return false;
-	if (query.from && cursor.at < query.from) return false;
-	return true;
-}
+/** `capped`: older entries exist beyond {@link AUDIT_LOG_WINDOW} and are not in `total`. */
+export type AuditLogPage = { items: AuditEventView[]; total: number; capped: boolean };

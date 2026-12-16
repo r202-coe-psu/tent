@@ -14,7 +14,7 @@ import { parseAuditLogQuery } from '$lib/features/audit-log/server';
 import { queryAuditLog } from './audit-log-reader';
 
 type Doc = Record<string, unknown> & { _id: string };
-type Row = { id: string; key: unknown; doc: Doc };
+type Row = { id: string; key: unknown; value: unknown; doc: Doc };
 
 /** `views: false` mimics an external shelter, which has no `_design/app` (CR-252). */
 type Db = { docs: Doc[]; views?: boolean; status?: number };
@@ -67,19 +67,15 @@ function couch(path: string, body?: { keys?: string[] }) {
 	const view = rest.at(-1) as keyof typeof AUDIT_VIEWS;
 	const rows: Row[] = [];
 	for (const doc of db.docs) {
-		new Function('doc', 'emit', `(${AUDIT_VIEWS[view].map})(doc);`)(doc, (key: unknown) =>
-			rows.push({ id: doc._id, key, doc })
+		new Function('doc', 'emit', `(${AUDIT_VIEWS[view].map})(doc);`)(
+			doc,
+			(key: unknown, value: unknown) => rows.push({ id: doc._id, key, value, doc })
 		);
 	}
 	rows.sort((a, b) => compare(b.key, a.key) || compare(b.id, a.id));
 	const start = param('startkey');
 	const end = param('endkey');
-	const docid = url.searchParams.get('startkey_docid');
-	const inRange = rows.filter((row) => {
-		const fromStart = compare(row.key, start);
-		if (fromStart > 0 || (fromStart === 0 && docid !== null && row.id > docid)) return false;
-		return compare(row.key, end) >= 0;
-	});
+	const inRange = rows.filter((row) => compare(row.key, start) <= 0 && compare(row.key, end) >= 0);
 	const skip = param('skip') ?? 0;
 	return { status: 200, data: { rows: inRange.slice(skip, skip + param('limit')) } };
 }
@@ -107,16 +103,21 @@ function entry(n: number, over: Record<string, unknown> = {}): Doc {
 const query = (params: Record<string, string> = {}) =>
 	parseAuditLogQuery(new URLSearchParams(params));
 
+const idOf = (item: { shelter_code: string | null; _id: string }) =>
+	`${item.shelter_code ?? '-'}:${item._id.slice(6)}`;
+
+/** Every page in turn; also checks that the total promised by each one is what comes out. */
 async function readAll(params: Record<string, string>) {
 	const ids: string[] = [];
-	let cursor: string | null = null;
-	for (let page = 0; page < 50; page++) {
-		const result = await queryAuditLog(query({ ...params, ...(cursor ? { cursor } : {}) }));
-		ids.push(...result.items.map((item) => `${item.shelter_code ?? '-'}:${item._id.slice(6)}`));
-		cursor = result.next_cursor;
-		if (!cursor) return ids;
+	const limit = Number(params.limit ?? 50);
+	for (let page = 1; ; page++) {
+		const result = await queryAuditLog(query({ ...params, page: String(page) }));
+		ids.push(...result.items.map(idOf));
+		if (page * limit >= result.total) {
+			expect(ids).toHaveLength(result.total);
+			return ids;
+		}
 	}
-	throw new Error('paging never ended');
 }
 
 beforeEach(() => {
@@ -153,7 +154,7 @@ describe('queryAuditLog', () => {
 			['SH001', 'audit:001'],
 			['SH002', 'audit:000']
 		]);
-		expect(page.next_cursor).toBeNull();
+		expect(page).toMatchObject({ total: 7, capped: false });
 		expect(page.items[0].actor.display_name).toBe('สมศรี');
 		expect(page.items[0]).not.toHaveProperty('_rev');
 	});
@@ -188,6 +189,11 @@ describe('queryAuditLog', () => {
 			'SH001:001'
 		]);
 		expect(requestedDbs()).toEqual(new Set(['shelter_sh001']));
+	});
+
+	it('reads only registry for the central scope', async () => {
+		expect(await readAll({ shelter_code: '_central' })).toEqual(['-:005', '-:002']);
+		expect(requestedDbs()).toEqual(new Set(['registry']));
 	});
 
 	it('finds one target through audit_by_target, a medical entry of the evacuee included', async () => {
@@ -242,7 +248,8 @@ describe('queryAuditLog', () => {
 	it('answers an empty page when the shelter database does not exist', async () => {
 		expect(await queryAuditLog(query({ shelter_code: 'SH999' }))).toEqual({
 			items: [],
-			next_cursor: null
+			total: 0,
+			capped: false
 		});
 	});
 
@@ -251,18 +258,33 @@ describe('queryAuditLog', () => {
 		await expect(queryAuditLog(query())).rejects.toMatchObject({ code: 'INTERNAL' });
 	});
 
-	it('refuses a malformed cursor, one outside the dates and one of another database', async () => {
-		const cursor = (over: object) =>
-			JSON.stringify({ at: at(3), db: 'shelter_sh001', id: 'audit:003', ...over });
-		const bad: Record<string, string>[] = [
-			{ cursor: 'nope' },
-			{ cursor: cursor({ db: '../_users' }) },
-			{ cursor: cursor({}), to: at(2) },
-			{ cursor: cursor({ db: 'shelter_sh002' }), shelter_code: 'SH001' }
-		];
-		for (const params of bad) {
-			await expect(queryAuditLog(query(params))).rejects.toMatchObject({ code: 'VALIDATION' });
-		}
+	it('opens any page directly and reads only the documents shown on it', async () => {
+		const page = await queryAuditLog(query({ limit: '2', page: '3' }));
+		expect(page.items.map(idOf)).toEqual(['-:002', 'SH001:001']);
+		expect(page.total).toBe(7);
+		const keys = adminRawMock.mock.calls.flatMap(([, , body]) => body?.keys ?? []);
+		expect(keys.sort()).toEqual(['audit:001', 'audit:002']);
+	});
+
+	it('answers an empty page past the last one, with the real total', async () => {
+		expect(await queryAuditLog(query({ page: '9' }))).toMatchObject({ items: [], total: 7 });
+	});
+
+	it('looks through the newest 10,000 entries only and says so', async () => {
+		const many = (count: number, from: number) =>
+			Array.from({ length: count }, (_, i) => ({
+				...entry(0),
+				_id: `audit:${String(from + i).padStart(6, '0')}`,
+				occurred_at: new Date(Date.UTC(2026, 0, 1) + (from + i) * 1000).toISOString()
+			}));
+		dbs = {
+			registry: { docs: many(10, 0) },
+			shelter_sh001: { docs: many(9_000, 1_000) },
+			shelter_sh002: { docs: many(3_000, 10_000) }
+		};
+		const last = await queryAuditLog(query({ limit: '100', page: '100' }));
+		expect(last).toMatchObject({ total: 10_000, capped: true });
+		expect(last.items.at(-1)?._id).toBe('audit:003000');
 	});
 
 	it('refuses a shelter code that is not a plain code', async () => {
@@ -351,8 +373,8 @@ describe('queryAuditLog: names of people and households', () => {
 		dbs = { registry: { docs: [] }, shelter_sh001: { docs: [about(1, 'evacuee', 'evacuee:1')] } };
 		adminRawMock.mockImplementation(
 			async (path: string, _m: string, body?: { keys?: string[] }) => {
-				if (body?.keys) throw new Error('timeout');
-				return couch(path);
+				if (body?.keys?.some((key) => !key.startsWith('audit:'))) throw new Error('timeout');
+				return couch(path, body);
 			}
 		);
 		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));

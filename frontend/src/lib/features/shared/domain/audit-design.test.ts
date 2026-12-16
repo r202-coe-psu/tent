@@ -14,19 +14,31 @@ const entry = {
 	_id: 'audit:1',
 	type: 'audit',
 	created_by: 'staff.a',
+	action: 'update',
+	event: 'evacuee.updated',
 	target_type: 'evacuee',
 	target_id: 'evacuee:1',
 	occurred_at: '2026-12-15T00:00:00.000Z'
 };
 
+const summary = {
+	created_by: 'staff.a',
+	action: 'update',
+	event: 'evacuee.updated',
+	target_type: 'evacuee',
+	target_id: 'evacuee:1'
+};
+
 describe('AUDIT_VIEWS', () => {
 	it('keys each view by what the reader filters on, occurred_at last', () => {
-		expect(run('audit_by_occurred_at', entry)).toEqual([{ key: entry.occurred_at, value: null }]);
+		expect(run('audit_by_occurred_at', entry)).toEqual([
+			{ key: entry.occurred_at, value: summary }
+		]);
 		expect(run('audit_by_target', entry)).toEqual([
-			{ key: ['evacuee', 'evacuee:1', entry.occurred_at], value: null }
+			{ key: ['evacuee', 'evacuee:1', entry.occurred_at], value: summary }
 		]);
 		expect(run('audit_by_actor', entry)).toEqual([
-			{ key: ['staff.a', entry.occurred_at], value: null }
+			{ key: ['staff.a', entry.occurred_at], value: summary }
 		]);
 	});
 

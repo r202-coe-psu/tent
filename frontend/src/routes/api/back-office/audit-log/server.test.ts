@@ -26,7 +26,7 @@ const sm = (codes: string[]) => ({
 
 beforeEach(() => {
 	sessionMock.mockReset();
-	queryMock.mockReset().mockResolvedValue({ items: [], next_cursor: null });
+	queryMock.mockReset().mockResolvedValue({ items: [], total: 0, capped: false });
 });
 
 describe('GET /api/back-office/audit-log (CR-259 FR-34/FR-35)', () => {

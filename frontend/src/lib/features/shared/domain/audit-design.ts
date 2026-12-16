@@ -3,6 +3,15 @@
  * (schema.md §2.12). Pure, so the plain-`tsx` deploy scripts can import it.
  */
 
+/** What the reader filters and counts on, so it opens only the documents it shows. */
+const SUMMARY = `  var summary = {
+    created_by: doc.created_by,
+    action: doc.action,
+    event: doc.event,
+    target_type: doc.target_type,
+    target_id: doc.target_id
+  };`;
+
 /**
  * `audit_by_target` also lists a `medical` entry under its evacuee, so a person's timeline is one
  * range read. Entries without `created_by` are the old zone copies in `registry`; the real
@@ -12,22 +21,25 @@ export const AUDIT_VIEWS = {
 	audit_by_occurred_at: {
 		map: `function (doc) {
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
-  emit(doc.occurred_at, null);
+${SUMMARY}
+  emit(doc.occurred_at, summary);
 }`
 	},
 	audit_by_target: {
 		map: `function (doc) {
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
-  emit([doc.target_type, doc.target_id, doc.occurred_at], null);
+${SUMMARY}
+  emit([doc.target_type, doc.target_id, doc.occurred_at], summary);
   if (doc.target_type === 'medical' && doc.context && doc.context.evacuee_id) {
-    emit(['evacuee', doc.context.evacuee_id, doc.occurred_at], null);
+    emit(['evacuee', doc.context.evacuee_id, doc.occurred_at], summary);
   }
 }`
 	},
 	audit_by_actor: {
 		map: `function (doc) {
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
-  emit([doc.created_by, doc.occurred_at], null);
+${SUMMARY}
+  emit([doc.created_by, doc.occurred_at], summary);
 }`
 	}
 } as const;

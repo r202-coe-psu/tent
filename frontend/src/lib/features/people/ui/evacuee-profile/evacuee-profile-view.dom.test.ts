@@ -86,7 +86,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 // Managers see the CR-260 edit-history panel; give it an empty history instead of a QueryClient.
 vi.mock('$lib/features/audit-log/application/queries', () => ({
 	useAuditLog: () => ({
-		data: { pages: [{ items: [], next_cursor: null }] },
+		data: { pages: [{ items: [], total: 0, capped: false }] },
 		isLoading: false,
 		isError: false,
 		hasNextPage: false,

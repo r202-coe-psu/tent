@@ -4,9 +4,6 @@ import {
 	auditLogSearchParams,
 	auditViewKeys,
 	chooseAuditView,
-	cursorWithinQuery,
-	decodeAuditCursor,
-	encodeAuditCursor,
 	matchesAuditQuery,
 	parseAuditLogQuery
 } from './audit-query';
@@ -28,12 +25,17 @@ const event = (over: Partial<AuditEventData> = {}): AuditEventData => ({
 
 describe('parseAuditLogQuery', () => {
 	it('defaults the limit and drops empty values', () => {
-		expect(parse({ actor: '', limit: '' })).toMatchObject({ limit: 50, actor: undefined });
+		expect(parse({ actor: '', limit: '' })).toMatchObject({
+			limit: 50,
+			page: 1,
+			actor: undefined
+		});
 	});
 
 	it('rejects a limit above 200 and an unknown action', () => {
 		expect(() => parse({ limit: '500' })).toThrow();
 		expect(() => parse({ action: 'hack' })).toThrow();
+		expect(() => parse({ page: '0' })).toThrow();
 	});
 
 	it('widens a bare to-date to the end of that day so its events stay in range', () => {
@@ -85,11 +87,11 @@ describe('auditViewKeys', () => {
 
 	it('bounds the prefix by the date range, newest first', () => {
 		const query = parse({ from: '2026-11-01T00:00:00.000Z', to: '2026-11-30T00:00:00.000Z' });
-		expect(auditViewKeys(range, query, query.to)).toEqual({
+		expect(auditViewKeys(range, query)).toEqual({
 			startkey: ['shelter', 'SH001', '2026-11-30T00:00:00.000Z'],
 			endkey: ['shelter', 'SH001', '2026-11-01T00:00:00.000Z']
 		});
-		expect(auditViewKeys(range, parse({}), undefined)).toEqual({
+		expect(auditViewKeys(range, parse({}))).toEqual({
 			startkey: ['shelter', 'SH001', {}],
 			endkey: ['shelter', 'SH001']
 		});
@@ -97,7 +99,7 @@ describe('auditViewKeys', () => {
 
 	it('uses plain keys on the time view', () => {
 		const time = { view: 'audit_by_occurred_at' as const, prefix: [] };
-		expect(auditViewKeys(time, parse({}), undefined)).toEqual({ startkey: {}, endkey: '' });
+		expect(auditViewKeys(time, parse({}))).toEqual({ startkey: {}, endkey: '' });
 	});
 });
 
@@ -118,24 +120,7 @@ describe('matchesAuditQuery', () => {
 	});
 });
 
-describe('cursor and search params', () => {
-	const cursor = { at: '2026-11-17T03:00:00.000Z', db: 'shelter_sh001', id: 'audit:01' };
-
-	it('round-trips the cursor and ignores garbage', () => {
-		expect(decodeAuditCursor(encodeAuditCursor(cursor))).toEqual(cursor);
-		expect(decodeAuditCursor('not json')).toBeNull();
-		expect(decodeAuditCursor('null')).toBeNull();
-		expect(decodeAuditCursor(JSON.stringify({ ...cursor, at: 42 }))).toBeNull();
-		expect(decodeAuditCursor(undefined)).toBeNull();
-	});
-
-	it('rejects a cursor outside the requested date range', () => {
-		const bounded = parse({ from: '2026-11-01', to: '2026-11-18' });
-		expect(cursorWithinQuery(bounded, cursor)).toBe(true);
-		expect(cursorWithinQuery(bounded, { ...cursor, at: '2026-12-25T00:00:00.000Z' })).toBe(false);
-		expect(cursorWithinQuery(bounded, { ...cursor, at: '2026-10-25T00:00:00.000Z' })).toBe(false);
-	});
-
+describe('auditLogSearchParams', () => {
 	it('writes only filled filters', () => {
 		expect(
 			auditLogSearchParams({ actor: 'sm', action: undefined, entity_type: '' }).toString()
