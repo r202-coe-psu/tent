@@ -1,21 +1,11 @@
 <script lang="ts">
-	import { SvelteSet } from 'svelte/reactivity';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { formatThaiDateTime } from '$lib/utils/date';
 	import type { AuditEventView } from '../domain/audit-query';
 	import { AUDIT_ACTION_LABELS, auditEntityLabel, auditEventLabel } from '../domain/labels';
-	import AuditEventDetails from './audit-event-details.svelte';
-	import { hasDetails, keyOf, shortIdOf } from './audit-event-view';
+	import AuditEventDialog from './audit-event-dialog.svelte';
+	import { actorLabel, hasDetails, keyOf, shortIdOf } from './audit-event-view';
 
 	let { items, showShelter = false }: { items: AuditEventView[]; showShelter?: boolean } = $props();
-
-	const open = new SvelteSet<string>();
-
-	function toggle(id: string) {
-		if (open.has(id)) open.delete(id);
-		else open.add(id);
-	}
 </script>
 
 <ul class="divide-y divide-slate-100" data-testid="audit-event-list">
@@ -31,7 +21,7 @@
 						</span>
 					</p>
 					<p class="text-xs text-slate-500">
-						<span>{item.actor.display_name}</span>
+						<span>{actorLabel(item)}</span>
 						<span class="tabular-nums"> · {formatThaiDateTime(item.occurred_at)}</span>
 						<span> · {AUDIT_ACTION_LABELS[item.action] ?? item.action}</span>
 						{#if showShelter && item.shelter_code}
@@ -43,26 +33,9 @@
 					</p>
 				</div>
 				{#if hasDetails(item)}
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						class="min-h-11 self-start sm:min-h-9"
-						aria-expanded={open.has(keyOf(item))}
-						onclick={() => toggle(keyOf(item))}
-					>
-						รายละเอียด
-						<ChevronDown
-							class="ml-1 h-4 w-4 transition-transform {open.has(keyOf(item)) ? 'rotate-180' : ''}"
-						/>
-					</Button>
+					<AuditEventDialog {item} class="min-h-11 self-start sm:min-h-9" />
 				{/if}
 			</div>
-			{#if open.has(keyOf(item))}
-				<div class="mt-2 space-y-1 rounded-lg border border-slate-200/80 bg-slate-50 p-3 text-sm">
-					<AuditEventDetails {item} />
-				</div>
-			{/if}
 		</li>
 	{/each}
 </ul>

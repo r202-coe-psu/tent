@@ -32,12 +32,32 @@ describe('AuditEventList', () => {
 		expect(text()).toContain('แก้ไขข้อมูลศูนย์');
 		expect(text()).toContain('ศูนย์ A');
 		expect(text()).toContain('สมศรี ใจงาม');
-		expect(text()).not.toContain('120 → 150');
+		expect(text()).not.toContain('ค่าเดิม');
 
+		flushSync();
 		document.body.querySelector<HTMLButtonElement>('button')!.click();
 		flushSync();
-		expect(text()).toContain('ความจุสูงสุด: 120 → 150');
-		expect(text()).toContain('ข้อมูลติดต่อ: มีการแก้ไข');
+		const rows = [...document.body.querySelectorAll('table tr')].map((row) =>
+			[...row.children].map((cell) => cell.textContent?.trim())
+		);
+		expect(rows).toEqual([
+			['ข้อมูล', 'ค่าเดิม', 'ค่าใหม่'],
+			['ความจุสูงสุด', '120', '150'],
+			['ข้อมูลติดต่อ', 'มีการแก้ไข']
+		]);
+		const dialog = document.body.querySelector('[role=dialog]')?.textContent ?? '';
+		expect(dialog).toContain('แก้ไขข้อมูลศูนย์');
+		expect(dialog).toContain('โดย สมศรี ใจงาม');
+	});
+
+	it('says in words when a side of the change has no value', () => {
+		const created = { ...item, changes: [{ field: 'capacity', from: null, to: 0 }] };
+		instance = mount(AuditEventList, { target: document.body, props: { items: [created] } });
+		flushSync();
+		document.body.querySelector<HTMLButtonElement>('button')!.click();
+		flushSync();
+		const cells = [...document.body.querySelectorAll('td')].map((td) => td.textContent?.trim());
+		expect(cells).toEqual(['ไม่มีข้อมูล', '0']);
 	});
 
 	it('lists entries of two databases that share an _id, each with its own details', () => {
@@ -48,9 +68,12 @@ describe('AuditEventList', () => {
 		});
 		const buttons = document.body.querySelectorAll<HTMLButtonElement>('button');
 		expect(buttons).toHaveLength(2);
+		flushSync();
 		buttons[1].click();
 		flushSync();
-		expect([...buttons].map((b) => b.getAttribute('aria-expanded'))).toEqual(['false', 'true']);
+		const dialogs = document.body.querySelectorAll('[role=dialog]');
+		expect(dialogs).toHaveLength(1);
+		expect(dialogs[0].textContent).toContain('อีกศูนย์');
 	});
 
 	it('shows a person by name with a short id, and by full id when there is no name', () => {
@@ -97,6 +120,7 @@ describe('AuditEventList', () => {
 		instance = mount(AuditEventList, { target: document.body, props: { items: [compacted] } });
 		const text = () => (document.body.textContent ?? '').replace(/\s+/g, ' ');
 
+		flushSync();
 		document.body.querySelector<HTMLButtonElement>('button')!.click();
 		flushSync();
 		expect(text()).toContain(

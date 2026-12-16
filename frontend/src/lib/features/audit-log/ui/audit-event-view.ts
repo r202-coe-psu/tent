@@ -14,3 +14,9 @@ export const reasonOf = (item: AuditEventView) => (item.reason === item.event ? 
 
 export const hasDetails = (item: AuditEventView) =>
 	Boolean(item.changes?.length || reasonOf(item) || item.changes_unknown);
+
+export function actorLabel({ actor }: AuditEventView): string {
+	if (actor.kind === 'unknown') return 'ไม่ทราบผู้ดำเนินการ';
+	if (actor.kind === 'system' || actor.kind === 'worker') return 'ระบบ';
+	return actor.display_name;
+}
