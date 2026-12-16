@@ -208,6 +208,15 @@ export const householdStatusSchema = z.enum([
 ]);
 export type HouseholdStatus = z.infer<typeof householdStatusSchema>;
 
+export const HOUSEHOLD_STATUS_LABELS: Record<HouseholdStatus, string> = {
+	pre_registered: 'ลงทะเบียนล่วงหน้า',
+	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
+	checked_in: 'เช็คอินแล้ว',
+	checked_out: 'ออกจากศูนย์แล้ว',
+	cancelled: 'ยกเลิก',
+	merged: 'รวมแล้ว'
+};
+
 export const ACTIVE_HOUSEHOLD_STATUSES: readonly HouseholdStatus[] = [
 	'pre_registered',
 	'arriving',
