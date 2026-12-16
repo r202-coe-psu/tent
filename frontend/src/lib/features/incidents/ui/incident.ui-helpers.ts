@@ -3,6 +3,9 @@ import { getShelterCode } from '$lib/db/shelter';
 import type { IncidentSeverity, IncidentStatus } from '../domain/incident';
 import type { IncidentActor } from '../domain/incident.policy';
 
+// Shared with the referral tab; re-exported so the incident UI keeps one import point.
+export { formatCompactDateTime } from '$lib/utils/date';
+
 /** 360° tinted badge classes (civic design system) — always rendered with a text label. */
 export const STATUS_BADGE_CLASS: Record<IncidentStatus, string> = {
 	reported: 'border-sky-200 bg-sky-50 text-sky-900',
@@ -17,6 +20,22 @@ export const SEVERITY_BADGE_CLASS: Record<IncidentSeverity, string> = {
 	medium: 'border-sky-200 bg-sky-50 text-sky-900',
 	high: 'border-amber-200 bg-amber-50 text-amber-900',
 	critical: 'border-red-200 bg-red-50 text-red-900'
+};
+
+/** Chip colours of the evacuee-profile design (inline border/background/text, severity + status). */
+export const SEVERITY_CHIP_STYLE: Record<IncidentSeverity, string> = {
+	low: 'border:1px solid #E2E8F0;background:#F1F5F9;color:#334155',
+	medium: 'border:1px solid #FDE68A;background:#FFFBEB;color:#78350F',
+	high: 'border:1px solid #FDBA74;background:#FFF7ED;color:#7C2D12',
+	critical: 'border:1px solid #FECACA;background:#FEF2F2;color:#7F1D1D'
+};
+
+export const STATUS_CHIP_STYLE: Record<IncidentStatus, string> = {
+	reported: 'border:1px solid #BAE6FD;background:#F0F9FF;color:#0369A1',
+	action_in_progress: 'border:1px solid #FDE68A;background:#FFFBEB;color:#78350F',
+	resolved: 'border:1px solid #A7F3D0;background:#ECFDF5;color:#064E3B',
+	closed: 'border:1px solid #E2E8F0;background:#F1F5F9;color:#475569',
+	cancelled: 'border:1px solid #E2E8F0;background:#F1F5F9;color:#475569'
 };
 
 const DATE_TIME = new Intl.DateTimeFormat('th-TH', {

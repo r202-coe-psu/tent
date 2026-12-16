@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { Select, SelectTrigger, SelectContent, SelectItem } from '$lib/components/ui/select';
 	import Building from '@lucide/svelte/icons/building';
-	import { useShelters } from '$lib/features/shelters';
+	import { useDeletedShelterCodes, useShelters } from '$lib/features/shelters';
 	import {
 		shelterStore,
 		persistSelectedShelter,
@@ -23,6 +23,7 @@
 	let { compact = false, class: className }: Props = $props();
 
 	const sheltersQuery = useShelters();
+	const deletedCodesQuery = useDeletedShelterCodes();
 
 	function shelterLabel(code: string, name: string) {
 		return `${code} — ${name}`;
@@ -67,6 +68,7 @@
 				listLoaded: sheltersQuery.isSuccess,
 				allowedCodes: shelters.map((s) => s.code),
 				userShelterCodes,
+				deletedCodes: deletedCodesQuery.data ?? [],
 				isSystemAdmin: isSA
 			})
 		);

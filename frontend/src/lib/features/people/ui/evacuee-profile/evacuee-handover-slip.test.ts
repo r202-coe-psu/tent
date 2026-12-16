@@ -67,8 +67,8 @@ describe('EvacueeHandoverSlipModal (Station 1 Handover QR Slip)', () => {
 		expect(result.body).toContain('ผู้ป่วยติดเตียง');
 		// EWAR symptoms
 		expect(result.body).toMatch(/ไข้|fever/i);
-		// Deep link displayed on slip
-		expect(result.body).toContain('/onsite/medical-screening/evacuee:test-123');
+		// Deep link is encoded in the QR only — not printed as text on the slip
+		expect(result.body).not.toContain('/onsite/medical-screening/evacuee:test-123');
 	});
 
 	it('provides a Print action and a neutral close action by default', () => {

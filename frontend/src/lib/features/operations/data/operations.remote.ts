@@ -1356,6 +1356,8 @@ export class OperationsRemoteRepository implements OperationsRepository {
 	async listTransfers(filter?: TransferFilter): Promise<StockTransfer[]> {
 		const qs = new URLSearchParams({ shelter_code: getShelterCode() });
 		if (filter?.status) qs.append('status', filter.status);
+		if (filter?.limit !== undefined) qs.append('limit', String(filter.limit));
+		if (filter?.skip !== undefined) qs.append('skip', String(filter.skip));
 		for (const id of filter?.ids ?? []) qs.append('id', id);
 		const res = await fetch(`/api/back-office/transfer?${qs}`, {
 			credentials: 'include',

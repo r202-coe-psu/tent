@@ -221,9 +221,12 @@ export const registeredViaSchema = z.enum([
  * Codify the shelter-code shape used across registry + docs (schema.md §3.1):
  * `^SH\d{3,}$` — 1–999 padded to 3 digits (`SH001`), ≥1000 widens (`SH1000`).
  */
+export const SHELTER_CODE_PATTERN = /^SH\d{3,}$/;
+
+/** {@link SHELTER_CODE_PATTERN} as a Zod schema (English message; UI forms word their own). */
 export const shelterCodeSchema = z
 	.string()
-	.regex(/^SH\d{3,}$/, 'Shelter code must look like SH001');
+	.regex(SHELTER_CODE_PATTERN, 'Shelter code must look like SH001');
 
 /**
  * Special schema for global/system layers (e.g., Audit Trail or System Config)

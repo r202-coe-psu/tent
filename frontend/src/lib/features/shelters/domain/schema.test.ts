@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	shelterBaseSchema,
 	shelterSchema,
 	createShelterSchema,
 	updateShelterSchema,
@@ -14,6 +15,9 @@ import {
 	migrateShelterV2ToCurrent,
 	isShelterBookable,
 	isShelterCancelled,
+	isShelterDeleted,
+	isShelterTombstone,
+	migrateV12ToV13,
 	isShelterPublicVisible,
 	isShelterAcceptingReferrals,
 	shelterFeatureFlagsSchema,
@@ -29,6 +33,7 @@ import {
 	SHELTER_MASTER_SCHEMA_V,
 	parkingPointSchema,
 	effectiveParkingVehicles,
+	type ShelterMaster,
 	type ShelterMasterV2
 } from './schema';
 
@@ -193,8 +198,12 @@ describe('shelterSchema', () => {
 		}
 	});
 
-	it('rejects capacity of 0', () => {
+	it('rejects capacity of 0 on create/import, where zones are never all closed', () => {
 		expect(() => shelterSchema.parse({ ...validShelterInput, capacity: 0 })).toThrow();
+	});
+
+	it('lets the base schema carry capacity 0 (every zone closed)', () => {
+		expect(shelterBaseSchema.parse({ ...validShelterInput, capacity: 0 }).capacity).toBe(0);
 	});
 
 	it('rejects negative capacity', () => {
@@ -1250,6 +1259,90 @@ describe('isShelterCancelled', () => {
 	});
 });
 
+describe('isShelterDeleted / isShelterTombstone (CR-277 FR-3)', () => {
+	it('is false for a shelter without deleted_at', () => {
+		expect(isShelterDeleted({ operation_status: 'active' })).toBe(false);
+		expect(isShelterDeleted({ deleted_at: null, deleted_by: null })).toBe(false);
+		expect(isShelterDeleted({ deleted_at: '' })).toBe(false);
+		expect(isShelterDeleted(null)).toBe(false);
+		expect(isShelterDeleted('shelter')).toBe(false);
+	});
+
+	it('is true for a soft-deleted shelter whatever its operation_status', () => {
+		for (const operation_status of ['active', 'standby', 'closed', 'cancelled']) {
+			expect(isShelterDeleted({ operation_status, deleted_at: '2026-12-14T00:00:00.000Z' })).toBe(
+				true
+			);
+		}
+	});
+
+	it('is true for the tombstone a hard delete leaves, which is not restorable', () => {
+		const tombstone = {
+			_id: 'shelter:01J',
+			type: 'shelter',
+			code: 'SH009',
+			name: 'ศูนย์ทดสอบ',
+			deleted_at: '2026-12-01T00:00:00.000Z',
+			deleted_by: 'sa01',
+			hard_deleted_at: '2026-12-14T00:00:00.000Z',
+			hard_deleted_by: 'sa01',
+			schema_v: 13
+		};
+		expect(isShelterDeleted(tombstone)).toBe(true);
+		expect(isShelterTombstone(tombstone)).toBe(true);
+		expect(isShelterTombstone({ deleted_at: '2026-12-01T00:00:00.000Z' })).toBe(false);
+	});
+
+	it('does not count a cancelled shelter as deleted (cancelled stays in staff lists)', () => {
+		expect(isShelterDeleted({ operation_status: 'cancelled' })).toBe(false);
+	});
+});
+
+describe('CR-277 — migrate v12 → v13', () => {
+	const v12 = {
+		_id: 'shelter:x',
+		type: 'shelter' as const,
+		schema_v: 12,
+		code: 'SH001',
+		name: 'X',
+		site_kind: 'evacuation_center' as const,
+		operation_status: 'active' as const,
+		capacity: 10,
+		zones: [],
+		food_distribution_points: [],
+		parking_points: [],
+		created_at: '2024-01-01T00:00:00Z',
+		updated_at: '2024-01-01T00:00:00Z'
+	};
+
+	it('only stamps schema_v 13 — no deleted_at backfill', () => {
+		const m = migrateShelterV2ToCurrent(v12 as unknown as ShelterMasterV2);
+		expect(m.schema_v).toBe(13);
+		expect('deleted_at' in m).toBe(false);
+		expect('deleted_by' in m).toBe(false);
+		expect(isShelterDeleted(m)).toBe(false);
+		expect(m.operation_status).toBe('active');
+	});
+
+	it('keeps deleted_at / deleted_by of a soft-deleted doc', () => {
+		const m = migrateV12ToV13({
+			...v12,
+			deleted_at: '2026-12-14T00:00:00.000Z',
+			deleted_by: 'sa01'
+		} as unknown as ShelterMaster);
+		expect(m).toMatchObject({
+			schema_v: 13,
+			deleted_at: '2026-12-14T00:00:00.000Z',
+			deleted_by: 'sa01'
+		});
+	});
+
+	it('a v11 doc goes through v12 → v13', () => {
+		const m = migrateShelterV2ToCurrent({ ...v12, schema_v: 11 } as unknown as ShelterMasterV2);
+		expect(m.schema_v).toBe(13);
+	});
+});
+
 describe('draft-shelter-storage-points — migrate v6 → v7 sub_storage id back-fill', () => {
 	const v6doc = {
 		_id: 'shelter:x',
@@ -1478,8 +1571,8 @@ describe('CR-205 — migrate to the current schema_v (10 → 11 adds parking_poi
 			updated_at: '2024-01-01T00:00:00Z'
 		}) as unknown as ShelterMasterV2;
 
-	it('is schema_v 12', () => {
-		expect(SHELTER_MASTER_SCHEMA_V).toBe(12);
+	it('is schema_v 13', () => {
+		expect(SHELTER_MASTER_SCHEMA_V).toBe(13);
 	});
 
 	it('v8 → v9 fills the defaults (AC-1)', () => {
@@ -1762,7 +1855,7 @@ describe('#1352 — parking_points (added in schema_v 11)', () => {
 
 	it('v9 → v12 adds an empty parking_points and stamps 12', () => {
 		const m = migrateShelterV2ToCurrent(v9());
-		expect(m.schema_v).toBe(12);
+		expect(m.schema_v).toBe(SHELTER_MASTER_SCHEMA_V);
 		expect(m.parking_points).toEqual([]);
 	});
 
@@ -1774,13 +1867,13 @@ describe('#1352 — parking_points (added in schema_v 11)', () => {
 
 	it.each([7, 8, 10])('v%i ends at 12 with parking_points = []', (v) => {
 		const m = migrateShelterV2ToCurrent({ ...v9(), schema_v: v } as never);
-		expect(m.schema_v).toBe(12);
+		expect(m.schema_v).toBe(SHELTER_MASTER_SCHEMA_V);
 		expect(m.parking_points).toEqual([]);
 	});
 
 	it('v4 chains through to v12 with parking_points', () => {
 		const m = migrateShelterV2ToCurrent({ ...v9(), schema_v: 4 } as never);
-		expect(m.schema_v).toBe(12);
+		expect(m.schema_v).toBe(SHELTER_MASTER_SCHEMA_V);
 		expect(m.parking_points).toEqual([]);
 	});
 
@@ -1788,7 +1881,7 @@ describe('#1352 — parking_points (added in schema_v 11)', () => {
 		const stamped = { ...v9(), schema_v: 11 } as unknown as ShelterMasterV2;
 		const m = migrateShelterV2ToCurrent(stamped);
 		expect(m).not.toBe(stamped);
-		expect(m.schema_v).toBe(12);
+		expect(m.schema_v).toBe(SHELTER_MASTER_SCHEMA_V);
 		expect(m.parking_points).toEqual([]);
 		expect(migrateShelterV2ToCurrent(m)).toBe(m);
 	});
@@ -1876,7 +1969,7 @@ describe('schema_v 12 — name_short / operating_org / delivery_note', () => {
 			updated_at: '2024-01-01T00:00:00Z'
 		} as unknown as ShelterMasterV2;
 		const m = migrateShelterV2ToCurrent(v11);
-		expect(m.schema_v).toBe(12);
+		expect(m.schema_v).toBe(SHELTER_MASTER_SCHEMA_V);
 		expect(m.name_short).toBe('X ย่อ');
 		expect('operating_org' in m).toBe(false);
 		expect('delivery_note' in m).toBe(false);
