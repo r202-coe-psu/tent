@@ -1845,6 +1845,22 @@ describe('buildValidateDocUpdate', () => {
 		])('rejects a malformed entry %j', (over, message) => {
 			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
 		});
+
+		it.each([
+			['a system author', { actor_kind: 'system' }, /actor_kind/],
+			['a time that is not ISO UTC', { occurred_at: '9999' }, /occurred_at/],
+			[
+				'a time days ahead',
+				{ occurred_at: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+				/future/
+			]
+		])('rejects %s from a browser', (_name, over, message) => {
+			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
+		});
+
+		it('accepts a browser entry that says it is by a user', () => {
+			expect(() => compile()(audit({ actor_kind: 'user' }), null, WAREHOUSE)).not.toThrow();
+		});
 	});
 
 	describe('donation status is forward-only (schema.md §2.3)', () => {

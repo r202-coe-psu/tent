@@ -46,7 +46,9 @@ ${SUMMARY}
 
 /**
  * ES5 function for a `validate_doc_update` body: shape of a new `audit` entry, and for anyone but
- * the server credential that the entry names the session user and does not claim `source: 'bff'`.
+ * the server credential that the entry names the session user, does not claim another kind of
+ * author or `source: 'bff'`, and carries a real time. An entry can never be removed, so one dated
+ * years ahead would stay on top of the log. A day of slack covers a device with a wrong clock.
  */
 export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isServer) {
     function deny(message) { throw({ forbidden: 'audit ' + message }); }
@@ -60,6 +62,17 @@ export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isSe
     for (var i = 0; i < required.length; i++) {
       if (typeof doc[required[i]] !== 'string' || !doc[required[i]]) {
         deny(required[i] + ' must be a non-empty string');
+      }
+    }
+    if (!isServer) {
+      if (doc.actor_kind !== undefined && doc.actor_kind !== 'user') {
+        deny('actor_kind must be user');
+      }
+      if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$/.test(doc.occurred_at)) {
+        deny('occurred_at must be an ISO UTC time');
+      }
+      if (!(Date.parse(doc.occurred_at) <= Date.now() + 86400000)) {
+        deny('occurred_at must not be in the future');
       }
     }
     var optional = ['event', 'source_ref', 'actor_kind'];
