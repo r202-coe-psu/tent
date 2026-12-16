@@ -95,6 +95,7 @@
 		{ value: '', label: 'บัญชีใช้งาน: ทั้งหมด' },
 		{ value: 'has_access', label: 'มีบัญชี มีสิทธิ์ใช้งาน' },
 		{ value: 'no_access', label: 'มีบัญชี แต่สิทธิ์หมดอายุหรือไม่มีสิทธิ์' },
+		{ value: 'disabled', label: 'บัญชีถูกปิดใช้งาน' },
 		{ value: 'no_account', label: 'ยังไม่มีบัญชี' }
 	];
 
