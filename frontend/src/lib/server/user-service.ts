@@ -6,6 +6,7 @@ import {
 	isProtectedBootstrapAdmin
 } from '$lib/server/couch-admin';
 import { ServiceError, serviceErrorFromCouch, type Caller } from '$lib/server/couch-admin';
+import { AUDIT_CENTRAL_SCOPE, type AuditActorOption } from '$lib/features/audit-log/server';
 import {
 	SHELTER_MANAGER,
 	STAFF_CAPABILITIES,
@@ -985,6 +986,36 @@ export async function listUsers(caller: Caller): Promise<UserSummary[]> {
 	const active = activeManagerShelter(caller);
 	const codes = active ? [active] : [];
 	return all.filter((u) => codes.some((code) => hasShelterScope(u.roles, code)));
+}
+
+/**
+ * Accounts the audit log may be filtered by: those of the shelter (inactive ones and volunteers
+ * too, their entries remain), then the system admins, who act in every shelter. Without a scope,
+ * every account; with the central one, system admins only. Names only, no contact/PII.
+ */
+export async function listAuditActors(scope?: string): Promise<AuditActorOption[]> {
+	const bootstrap = bootstrapAdminName();
+	const option = (d: CouchUserDoc): AuditActorOption => ({
+		name: d.name,
+		display_name: toSummary(d).display_name ?? null
+	});
+	const byLabel = (a: AuditActorOption, b: AuditActorOption) =>
+		(a.display_name ?? a.name).localeCompare(b.display_name ?? b.name, 'th');
+	const docs = await fetchAllUserDocs();
+	const isAdmin = (d: CouchUserDoc) => d.name === bootstrap || isSystemAdmin(d.roles ?? []);
+	const admins = docs.filter(isAdmin).map(option);
+	// The bootstrap admin lives in CouchDB's config and usually has no `_users` doc.
+	if (!admins.some((a) => a.name === bootstrap)) {
+		admins.push({ name: bootstrap, display_name: null });
+	}
+	const members = docs
+		.filter((d) => !isAdmin(d))
+		.filter((d) => {
+			if (scope === undefined) return true;
+			return scope !== AUDIT_CENTRAL_SCOPE && hasShelterScope(d.roles ?? [], scope);
+		})
+		.map(option);
+	return [...members.sort(byLabel), ...admins.sort(byLabel)];
 }
 
 /** Minimal colleague entry — enough to pick a handover target, no contact/PII fields. */
