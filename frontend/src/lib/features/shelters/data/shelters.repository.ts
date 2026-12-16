@@ -44,6 +44,9 @@ export interface ShelterSummary {
 	name: string;
 	site_kind: SiteKind;
 	db: string;
+	/** CR-277: set only on the SA's read-only view of a soft-deleted shelter (`include_deleted=1`). */
+	deleted_at?: string | null;
+	deleted_by?: string | null;
 	operation_status: OperationStatus;
 	is_external: boolean;
 	external_url: string | null;
@@ -90,4 +93,9 @@ export interface SheltersRepository {
 	listShelters(): Promise<ShelterSummary[]>;
 	searchShelters(): Promise<ShelterBasic[]>;
 	getShelter(code: string): Promise<ShelterSummary>;
+	/**
+	 * Codes of soft-deleted shelters and tombstones (CR-277 FR-4), so the active shelter switcher
+	 * can drop them from the user's role codes instead of falling back to one.
+	 */
+	listDeletedShelterCodes(): Promise<string[]>;
 }

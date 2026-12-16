@@ -76,6 +76,9 @@ export const peopleKeys = {
 	/** Nested under `evacuees()` so evacuee mutations also refresh the looked-up names. */
 	evacueeNames: (ids: readonly string[], shelterCode: string = getShelterCode()) =>
 		[...peopleKeys.all, 'evacuees', shelterCode, 'names', ids] as const,
+	/** Nested under `evacuees()` so evacuee mutations also refresh who names this person. */
+	evacueesNamingAsEmergencyContact: (evacueeId: string, phone: string) =>
+		[...peopleKeys.evacuees(), 'naming-as-emergency-contact', evacueeId, phone] as const,
 	households: () => [...peopleKeys.all, 'households', getShelterCode()] as const,
 	household: (id: string) => [...peopleKeys.all, 'household', getShelterCode(), id] as const,
 	householdsPaginated: (
@@ -194,6 +197,24 @@ export const useEvacuee = (id: () => string, enabled: () => boolean = () => true
 		queryFn: () => peopleRepository().getEvacuee(id()),
 		enabled: enabled() && !!id()
 	}));
+
+/**
+ * Evacuees whose emergency contact carries this evacuee's phone ("who named this person"),
+ * excluding the evacuee itself. Idle while the evacuee has no phone.
+ */
+export const useEvacueesNamingAsEmergencyContact = (
+	evacuee: () => Pick<Evacuee, '_id' | 'phone'> | null | undefined
+) =>
+	createQuery(() => {
+		const current = evacuee();
+		const phone = current?.phone?.trim() ?? '';
+		return {
+			queryKey: peopleKeys.evacueesNamingAsEmergencyContact(current?._id ?? '', phone),
+			queryFn: () => peopleRepository().listByEmergencyContactPhone(phone),
+			select: (rows: Evacuee[]) => rows.filter((e) => e._id !== current?._id),
+			enabled: !!current && phone !== ''
+		};
+	});
 
 export const useCreateEvacuee = () => {
 	const queryClient = useQueryClient();

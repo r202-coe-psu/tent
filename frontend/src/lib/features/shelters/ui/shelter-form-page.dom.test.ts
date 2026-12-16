@@ -252,6 +252,14 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		).not.toBeNull();
 	});
 
+	it('shows one back link on a phone: the menu has its own, the page one is desktop-only', () => {
+		const pageBack = document.body.querySelector('[data-testid="shelter-page-back"]')!;
+		expect(pageBack.classList.contains('hidden')).toBe(true);
+		expect(pageBack.classList.contains('md:block')).toBe(true);
+		const menu = document.body.querySelector('[data-testid="shelter-mobile-menu"]')!;
+		expect(menu.querySelectorAll('a').length).toBeGreaterThan(0);
+	});
+
 	it('opens a section from the mobile menu by putting the tab in the URL', async () => {
 		vi.mocked(goto).mockClear();
 		window.scrollTo = vi.fn();

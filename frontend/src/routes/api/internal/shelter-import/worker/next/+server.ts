@@ -20,7 +20,7 @@ import { findMasterByName, nowIso, updateMaster } from '$lib/server/shelters.adm
 import { recordAuditedWrite } from '$lib/server/audit-log';
 import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
 import { allocateShelterCode, provisionShelter } from '$lib/features/shelters/server/provisioner';
-import { validateSiteKindChange } from '$lib/features/shelters/server';
+import { isShelterDeleted, validateSiteKindChange } from '$lib/features/shelters/server';
 import { readMasterDoc } from '$lib/server/master-data-server';
 import {
 	acquireShelterNameLock,
@@ -42,6 +42,14 @@ class SiteKindRejected extends Error {}
 
 /** CR-252 FR-31 rejection: update would flip external <-> normal. A verdict on the row, not retried. */
 class ExternalTypeRejected extends Error {}
+
+/**
+ * CR-277 FR-12: the row names a soft-deleted shelter (it keeps its name reserved, FR-13). Import
+ * never revives or edits a deleted shelter. A verdict on the row, not retried.
+ */
+class DeletedShelterRejected extends Error {}
+
+const DELETED_SHELTER_MESSAGE = 'ศูนย์นี้ถูกลบแล้ว';
 
 function itemError(error: unknown): ImportItemError[] {
 	return [
@@ -242,6 +250,9 @@ export const POST: RequestHandler = async ({ request }) => {
 						after: written.after
 					});
 				const duplicate = await findMasterByName(input.name);
+				if (duplicate && isShelterDeleted(duplicate)) {
+					throw new DeletedShelterRejected(DELETED_SHELTER_MESSAGE);
+				}
 				const resumingProvision = Boolean(item.code);
 
 				if (duplicate && !resumingProvision && job.duplicate_action === 'skip') {
@@ -271,6 +282,9 @@ export const POST: RequestHandler = async ({ request }) => {
 					const duplicateBeforeProvision = resumingProvision
 						? null
 						: await findMasterByName(input.name);
+					if (duplicateBeforeProvision && isShelterDeleted(duplicateBeforeProvision)) {
+						throw new DeletedShelterRejected(DELETED_SHELTER_MESSAGE);
+					}
 					if (duplicateBeforeProvision && job.duplicate_action === 'skip') {
 						await updateImportItem(item, {
 							status: 'skipped',
@@ -337,6 +351,14 @@ export const POST: RequestHandler = async ({ request }) => {
 					await updateImportItem(item, {
 						status: 'validation_error',
 						errors: [{ column: 'site_kind', message: error.message }],
+						lease_until: undefined,
+						worker_id: undefined,
+						claim_token: undefined
+					});
+				} else if (error instanceof DeletedShelterRejected) {
+					await updateImportItem(item, {
+						status: 'validation_error',
+						errors: [{ column: 'ชื่อศูนย์', message: error.message }],
 						lease_until: undefined,
 						worker_id: undefined,
 						claim_token: undefined

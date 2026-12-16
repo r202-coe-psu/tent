@@ -139,6 +139,26 @@ export function formatDisplayDateTime(
 	return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
+const COMPACT_DATE_TIME = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+	timeZone: DISPLAY_TIME_ZONE,
+	day: 'numeric',
+	month: 'short',
+	year: '2-digit',
+	hour: '2-digit',
+	minute: '2-digit',
+	hourCycle: 'h23'
+});
+
+/** Compact design format "10 ธ.ค. 69 · 16:40" (Buddhist 2-digit year, Bangkok time). */
+export function formatCompactDateTime(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return iso;
+	const parts = COMPACT_DATE_TIME.formatToParts(d);
+	const part = (type: Intl.DateTimeFormatPartTypes) =>
+		parts.find((p) => p.type === type)?.value ?? '';
+	return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
+}
+
 /** แปลง ISO timestamp string → ข้อความเวลาภาษาไทย (เช่น "21:30") */
 export function formatThaiTime(iso?: string | null): string {
 	if (!iso) return '';
