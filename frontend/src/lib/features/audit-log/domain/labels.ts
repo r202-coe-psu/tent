@@ -21,7 +21,7 @@ export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
 	food_sphere_standard: 'มาตรฐาน Food Sphere',
 	requirement_group: 'กลุ่มความต้องการ',
 	replenishment_policy: 'นโยบายเติมสต็อก',
-	evacuee: 'ผู้อพยพ',
+	evacuee: 'ผู้พักพิง',
 	household: 'ครัวเรือน',
 	medical: 'ข้อมูลการแพทย์'
 };
@@ -51,6 +51,7 @@ const EVENT_LABELS: Record<string, string> = {
 	'shelter.zone_reopened': 'เปิดโซนอีกครั้ง',
 	'shelter.storage_point_changed': 'แก้ไขจุดเก็บของ',
 	'shelter.imported': 'นำเข้าจาก Excel',
+	'evacuee.updated': 'แก้ไขข้อมูลผู้พักพิง',
 	'user.created': 'สร้างผู้ใช้',
 	'user.updated': 'แก้ไขผู้ใช้',
 	'user.roles_changed': 'เปลี่ยนสิทธิ์ผู้ใช้',
@@ -161,7 +162,7 @@ const FIELD_LABELS: Record<AuditEntityType, Readonly<Record<string, string>>> = 
 		anonymized: 'ลบข้อมูลระบุตัวตนแล้ว'
 	},
 	medical: {
-		evacuee_id: 'ผู้อพยพ',
+		evacuee_id: 'ผู้พักพิง',
 		blood_group: 'หมู่เลือด',
 		conditions: 'โรคประจำตัว',
 		medications: 'ยาที่ใช้ประจำ',
