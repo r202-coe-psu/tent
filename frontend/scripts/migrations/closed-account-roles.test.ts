@@ -3,11 +3,11 @@ import {
 	MIGRATION_ACTOR,
 	closedRoleAuditDoc,
 	parseMigrationArgs,
-	planClosedVolunteerRoles,
-	type ClosedVolunteerDoc
-} from './closed-volunteer-roles';
+	planClosedAccountRoles,
+	type ClosedAccountDoc
+} from './closed-account-roles';
 
-const doc = (over: Partial<ClosedVolunteerDoc> = {}): ClosedVolunteerDoc => ({
+const doc = (over: Partial<ClosedAccountDoc> = {}): ClosedAccountDoc => ({
 	_id: 'org.couchdb.user:vol@example.com',
 	name: 'vol@example.com',
 	personnel_type: 'volunteer',
@@ -21,9 +21,9 @@ const doc = (over: Partial<ClosedVolunteerDoc> = {}): ClosedVolunteerDoc => ({
 	...over
 });
 
-describe('planClosedVolunteerRoles (CR A3-10)', () => {
-	it('takes every shelter role and grant off a closed volunteer account', () => {
-		const plan = planClosedVolunteerRoles(doc());
+describe('planClosedAccountRoles (CR A3-10)', () => {
+	it('takes every shelter role and grant off a closed account', () => {
+		const plan = planClosedAccountRoles(doc());
 		expect(plan?.doc.roles).toEqual(['other']);
 		expect(plan?.doc.role_grants).toEqual([]);
 		expect(plan?.doc.shelter_id).toBeNull();
@@ -36,18 +36,18 @@ describe('planClosedVolunteerRoles (CR A3-10)', () => {
 	});
 
 	it('keeps both shelters in edge_shelters so the edge learns of the revocation', () => {
-		expect(planClosedVolunteerRoles(doc())?.doc.edge_shelters).toEqual(['SH001', 'SH002']);
+		expect(planClosedAccountRoles(doc())?.doc.edge_shelters).toEqual(['SH001', 'SH002']);
 	});
 
 	it('owes an audit per role, a permanent one with no expiry too', () => {
-		expect(planClosedVolunteerRoles(doc())?.audits).toEqual([
+		expect(planClosedAccountRoles(doc())?.audits).toEqual([
 			{ shelter_code: 'SH001', role: 'kitchen_staff', expires_at: '2026-12-31T00:00:00Z' },
 			{ shelter_code: 'SH002', role: 'medical_staff', expires_at: null }
 		]);
 	});
 
 	it('removes a stale grant even when no shelter role is left', () => {
-		const plan = planClosedVolunteerRoles(doc({ roles: ['other'] }));
+		const plan = planClosedAccountRoles(doc({ roles: ['other'] }));
 		expect(plan?.doc.role_grants).toEqual([]);
 		expect(plan?.audits).toEqual([]);
 	});
@@ -55,15 +55,31 @@ describe('planClosedVolunteerRoles (CR A3-10)', () => {
 	it.each([
 		['an open account', doc({ active: true })],
 		['an account with no active flag', doc({ active: undefined })],
-		['a staff account', doc({ personnel_type: 'staff' })],
+		[
+			'an edge replication account',
+			doc({ roles: ['repl:SH001', 'shelter:SH001', 'SH001:kitchen_staff'] })
+		],
 		['a closed account with nothing left to take', doc({ roles: ['other'], role_grants: [] })]
 	])('leaves %s alone', (_label, input) => {
-		expect(planClosedVolunteerRoles(input)).toBeNull();
+		expect(planClosedAccountRoles(input)).toBeNull();
+	});
+
+	it('plans a closed staff account the same way', () => {
+		const plan = planClosedAccountRoles(doc({ personnel_type: 'staff' }));
+		expect(plan?.doc.roles).toEqual(['other']);
+		expect(plan?.audits).toHaveLength(2);
+	});
+
+	it('keeps a role that is not a shelter capability, e.g. repl:SH001 shaped ones', () => {
+		expect(
+			planClosedAccountRoles(doc({ roles: ['SH001:unknown_thing', 'SH001:kitchen_staff'] }))?.doc
+				.roles
+		).toEqual(['SH001:unknown_thing']);
 	});
 
 	it('is idempotent: its own result plans nothing', () => {
-		const plan = planClosedVolunteerRoles(doc());
-		expect(planClosedVolunteerRoles(plan!.doc)).toBeNull();
+		const plan = planClosedAccountRoles(doc());
+		expect(planClosedAccountRoles(plan!.doc)).toBeNull();
 	});
 });
 

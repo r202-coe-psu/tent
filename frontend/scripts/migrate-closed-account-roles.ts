@@ -1,11 +1,11 @@
 /**
- * One-off, re-runnable migration: take the shelter roles and grants off volunteer accounts that
+ * One-off, re-runnable migration: take the shelter roles and grants off accounts that
  * were closed (`active: false`) before closing started to do it (CR A3-10 of
  * draft-volunteer-access-notice; GitHub #1735).
  *
  * Usage (from frontend/):
- *   pnpm migrate:closed-volunteer-roles                    # dry-run (default): report only
- *   pnpm migrate:closed-volunteer-roles --write --confirm  # apply
+ *   pnpm migrate:closed-account-roles                    # dry-run (default): report only
+ *   pnpm migrate:closed-account-roles --write --confirm  # apply
  *
  * Needs: COUCHDB_ADMIN_URL in the environment or frontend/.env
  *
@@ -25,9 +25,9 @@ import { ulid } from '$lib/db/ulid';
 import {
 	closedRoleAuditDoc,
 	parseMigrationArgs,
-	planClosedVolunteerRoles,
-	type ClosedVolunteerDoc
-} from './migrations/closed-volunteer-roles';
+	planClosedAccountRoles,
+	type ClosedAccountDoc
+} from './migrations/closed-account-roles';
 
 function loadEnv(): Record<string, string> {
 	const envPath = resolve(process.cwd(), '.env');
@@ -64,8 +64,8 @@ function parseCouchUrl(raw: string): { baseUrl: string; authHeader: string } {
 const args = parseMigrationArgs(process.argv.slice(2));
 if (!args.ok) {
 	console.error(`✗ ${args.error}`);
-	console.error('  Usage: pnpm migrate:closed-volunteer-roles [--dry-run]');
-	console.error('         pnpm migrate:closed-volunteer-roles --write --confirm');
+	console.error('  Usage: pnpm migrate:closed-account-roles [--dry-run]');
+	console.error('         pnpm migrate:closed-account-roles --write --confirm');
 	process.exit(1);
 }
 const WRITE = args.write;
@@ -129,16 +129,16 @@ const totals = { planned: 0, written: 0, skipped: 0, problems: 0, auditsMissing:
 async function main(): Promise<void> {
 	console.log(
 		WRITE
-			? '— WRITE: taking shelter roles off closed volunteer accounts —'
+			? '— WRITE: taking shelter roles off closed accounts —'
 			: '— DRY RUN (report only; nothing is written) —'
 	);
 	const list = await couchReq('GET', '/_users/_all_docs?include_docs=true');
 	if (list.status >= 400) throw new Error(`could not read _users (${failure(list)})`);
-	const rows = (list.data as { rows?: { id: string; doc?: ClosedVolunteerDoc }[] })?.rows ?? [];
+	const rows = (list.data as { rows?: { id: string; doc?: ClosedAccountDoc }[] })?.rows ?? [];
 
 	for (const row of rows) {
 		if (row.id.startsWith('_design/') || !row.doc) continue;
-		const plan = planClosedVolunteerRoles(row.doc);
+		const plan = planClosedAccountRoles(row.doc);
 		if (!plan) {
 			totals.skipped += 1;
 			continue;
@@ -152,7 +152,7 @@ async function main(): Promise<void> {
 		const path = `/_users/${encodeURIComponent(row.id)}`;
 		const latest = await couchReq('GET', path);
 		const fresh =
-			latest.status < 400 ? planClosedVolunteerRoles(latest.data as ClosedVolunteerDoc) : null;
+			latest.status < 400 ? planClosedAccountRoles(latest.data as ClosedAccountDoc) : null;
 		if (latest.status >= 400) {
 			totals.problems += 1;
 			console.log(`  ✗ could not re-read (${failure(latest)})`);

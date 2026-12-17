@@ -1266,13 +1266,11 @@ export async function updateUser(
 		}
 	}
 
-	// Closing a volunteer account takes every shelter role and grant with it (CR A3-7). Only an SA
-	// reaches here (FR-23 above); the roles of the same save are dropped, not merged.
-	const closesVolunteerAccount =
-		input.active === false &&
-		(doc.active ?? true) &&
-		(input.personnel_type ?? doc.personnel_type) === 'volunteer';
-	if (closesVolunteerAccount) nextRoles = withoutShelterRoles(input.roles ?? doc.roles ?? []);
+	// Closing an account, volunteer or staff, takes every shelter role and grant with it (CR A3-7).
+	// A volunteer account is closed by an SA only (FR-23 above); the roles of the same save are
+	// dropped, not merged.
+	const closesAccount = input.active === false && (doc.active ?? true);
+	if (closesAccount) nextRoles = withoutShelterRoles(input.roles ?? doc.roles ?? []);
 
 	const permanentRoles = input.permanent_roles ?? [];
 	if (!caller.isSA) {
@@ -1362,7 +1360,7 @@ export async function updateUser(
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
 	assertGrantWritten('update user', res);
 
-	if (closesVolunteerAccount) {
+	if (closesAccount) {
 		await auditClosedAccountRoles(name, doc, caller.name);
 	} else {
 		await auditDroppedGrants(

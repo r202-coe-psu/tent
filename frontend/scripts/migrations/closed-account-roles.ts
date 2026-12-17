@@ -1,10 +1,10 @@
 /**
- * Pure planning for the closed-volunteer-roles migration (CR A3-10 of draft-volunteer-access-notice,
+ * Pure planning for the closed-account-roles migration (CR A3-10 of draft-volunteer-access-notice,
  * #1735).
  *
- * Closing a volunteer account takes every shelter role and grant with it (A3-7). Accounts closed
+ * Closing an account takes every shelter role and grant with it (A3-7). Accounts closed
  * before that rule still hold theirs; this plans the same change for one `_users` doc. Free of I/O
- * (only the pure role kernel is imported) so `scripts/migrate-closed-volunteer-roles.ts` runs under
+ * (only the pure role kernel is imported) so `scripts/migrate-closed-account-roles.ts` runs under
  * plain `tsx`.
  */
 
@@ -18,7 +18,7 @@ import {
 } from '$lib/auth/roles';
 
 /** `actor` stamped on every audit the migration writes. */
-export const MIGRATION_ACTOR = 'system:migrate-closed-volunteer-roles';
+export const MIGRATION_ACTOR = 'system:migrate-closed-account-roles';
 
 export type MigrationArgs = { ok: true; write: boolean } | { ok: false; error: string };
 
@@ -43,7 +43,7 @@ export function parseMigrationArgs(argv: readonly string[]): MigrationArgs {
 
 type RoleGrantLike = { shelter_code: string; role: string; expires_at?: string | null };
 
-export interface ClosedVolunteerDoc {
+export interface ClosedAccountDoc {
 	_id: string;
 	name: string;
 	roles?: string[];
@@ -62,7 +62,7 @@ export interface ClosedRoleAudit {
 	expires_at: string | null;
 }
 
-export type ClosedVolunteerPlan<T extends ClosedVolunteerDoc> = {
+export type ClosedAccountPlan<T extends ClosedAccountDoc> = {
 	/** The account without its shelter roles and grants; `edge_shelters` keeps the shelters it held. */
 	doc: T;
 	audits: ClosedRoleAudit[];
@@ -70,11 +70,12 @@ export type ClosedVolunteerPlan<T extends ClosedVolunteerDoc> = {
 	removed: string[];
 };
 
-/** The change for one `_users` doc, or `null` when it is not a closed volunteer holding shelter roles. */
-export function planClosedVolunteerRoles<T extends ClosedVolunteerDoc>(
+/** The change for one `_users` doc, or `null` when it is not a closed account holding shelter roles. */
+export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 	doc: T
-): ClosedVolunteerPlan<T> | null {
-	if (doc.personnel_type !== 'volunteer' || doc.active !== false) return null;
+): ClosedAccountPlan<T> | null {
+	// An edge replication account (`repl:{code}`) is provisioned by script and never closed here.
+	if (doc.active !== false || (doc.roles ?? []).some((r) => r.startsWith('repl:'))) return null;
 	const roles = doc.roles ?? [];
 	const grants = doc.role_grants ?? [];
 	const kept = withoutShelterRoles(roles);

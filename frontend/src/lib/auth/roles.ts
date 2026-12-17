@@ -416,16 +416,16 @@ export function mergeShelterAssignment(
 
 /**
  * The roles left after taking every shelter's roles away (CR A3-7, closing an account): the scope
- * `shelter:{code}`, the compound `{code}:{capability}` and a legacy bare capability go; roles that
- * belong to no shelter (e.g. `system_admin`) stay.
+ * `shelter:{code}`, the compound `{code}:{capability}` of a known capability and a legacy bare
+ * capability go; roles that belong to no shelter (e.g. `system_admin`) or that are not a shelter
+ * capability (e.g. an edge replication account's `repl:{code}`) stay.
  */
 export function withoutShelterRoles(roles: readonly string[]): string[] {
-	return roles.filter(
-		(r) =>
-			!r.startsWith('shelter:') &&
-			parseCompoundCapability(r) === null &&
-			!isKnownShelterCapability(r)
-	);
+	return roles.filter((r) => {
+		if (r.startsWith('shelter:') || isKnownShelterCapability(r)) return false;
+		const compound = parseCompoundCapability(r);
+		return !(compound && isKnownShelterCapability(compound.capability));
+	});
 }
 
 /** True when the role list denotes an SA or the CouchDB server admin (SA-equivalent). */

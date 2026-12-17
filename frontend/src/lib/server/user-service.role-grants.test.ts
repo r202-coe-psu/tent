@@ -621,7 +621,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			expect(db[key(EMAIL)].display_name).toBe('ใหม่');
 		});
 
-		describe('closing a volunteer account takes its shelter roles back (CR A3-7, A3-8)', () => {
+		describe('closing an account takes its shelter roles back (CR A3-7, A3-8)', () => {
 			const permanent = 'SH002:medical_staff';
 
 			beforeEach(() =>
@@ -700,11 +700,20 @@ describe('coordinator role grants on _users (#955)', () => {
 				expect(audits()).toEqual([]);
 			});
 
-			it('keeps the roles of a closed staff account (the rule is for volunteers)', async () => {
+			it('takes the roles off a closed staff account too, closed by its manager', async () => {
 				seed('staff@example.com', { personnel_type: 'staff', roles: granted });
+				await updateUser('staff@example.com', { active: false }, sm, noCheck);
+				expect(db[key('staff@example.com')].active).toBe(false);
+				expect(db[key('staff@example.com')].roles).toEqual([]);
+				expect(audits().map((a) => (a.context as { cause?: string; actor: string }).actor)).toEqual(
+					['sm01', 'sm01']
+				);
+			});
+
+			it('keeps a role that is not a shelter capability on a closed account', async () => {
+				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, 'SH001:other'] });
 				await updateUser('staff@example.com', { active: false }, sa, noCheck);
-				expect(db[key('staff@example.com')].roles).toEqual(granted);
-				expect(audits()).toEqual([]);
+				expect(db[key('staff@example.com')].roles).toEqual(['SH001:other']);
 			});
 		});
 

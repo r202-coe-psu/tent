@@ -16,7 +16,7 @@ affects:
   - frontend/src/lib/features/portal/ui/portal-menu.svelte, frontend/src/routes/(protected)/portal/+page.svelte
   - frontend/src/lib/features/volunteers/domain/volunteer-access-status.ts, ui/volunteer-filter-bar.svelte, ui/people-tab.svelte
   - frontend/src/lib/features/volunteers/ui/volunteer-account-badge.svelte (A3-6)
-  - frontend/src/lib/server/user-service.ts (A3-7: `updateUser` ถอน role / grant เมื่อปิดบัญชีจิตอาสา), frontend/src/lib/features/volunteers/ui/volunteer-access-actions.svelte (A3-9), frontend/scripts/ (A3-10 script migration ใหม่)
+  - frontend/src/lib/server/user-service.ts (A3-7: `updateUser` ถอน role / grant เมื่อปิดบัญชี), frontend/src/lib/features/volunteers/ui/volunteer-access-actions.svelte (A3-9), frontend/scripts/ (A3-10 script migration ใหม่)
   - docs/data/schema.md (§2.12 audit `role_grant.revoked` เพิ่ม `context.cause: account_disabled`)
   - ไม่เปลี่ยนรูป doc ไม่ bump schema_v
 why: บัญชีที่สิทธิ์สิ้นสุดแล้วยัง login ได้แต่เห็นเมนูว่างโดยไม่รู้เหตุ และตัวกรอง "มีบัญชีแล้ว" นับคนที่ใช้ระบบไม่ได้แล้วรวมอยู่ (#1077)
@@ -29,7 +29,7 @@ migration: A3-10 — script ถอน role / grant ที่ค้างใน�
 >
 > - **เปลี่ยนอะไร:** บัญชีที่ login ได้แต่ไม่มี role ในศูนย์ใดเลย เห็นข้อความบอกเหตุและผู้ที่ต้องติดต่อที่ `/portal` แทน "ยังไม่มีเมนู…"; ตัวกรองบัญชีในแท็บรายชื่อแยก "มีสิทธิ์" ออกจาก "สิทธิ์หมดอายุหรือไม่มีสิทธิ์"
 > - **ทำไม:** grant หมดอายุหรือถูกเพิกถอนแล้วบัญชียัง login ได้ (CR-213 FR-12) ผู้ใช้เห็นเมนูว่างโดยไม่รู้เหตุ และตัวกรอง "มีบัญชีแล้ว" นับคนที่ใช้ระบบไม่ได้แล้วรวมอยู่ (#1077)
-> - **dev ต้องทำ:** endpoint `GET /api/v1/me/access-notice`, กล่องข้อความที่ `/portal`, ตัวเลือกตัวกรองใหม่, ป้ายตำแหน่งแบบแยกบรรทัด (Amendment A3 ของ CR-221) · ปิดบัญชีจิตอาสาแล้วถอนตำแหน่งออกด้วย พร้อม script ถอนตำแหน่งที่ค้าง (A3-7 ถึง A3-10, #1735)
+> - **dev ต้องทำ:** endpoint `GET /api/v1/me/access-notice`, กล่องข้อความที่ `/portal`, ตัวเลือกตัวกรองใหม่, ป้ายตำแหน่งแบบแยกบรรทัด (Amendment A3 ของ CR-221) · ปิดบัญชี (จิตอาสาและเจ้าหน้าที่) แล้วถอนตำแหน่งออกด้วย พร้อม script ถอนตำแหน่งที่ค้าง (A3-7 ถึง A3-10, #1735)
 > - **กระทบ schema/scope:** ไม่มี field ใหม่ ไม่ bump `schema_v` อ่าน audit `role_grant.*` ที่มีอยู่แล้ว (CR-213 FR-14)
 
 ### ปัญหาที่พบ
@@ -86,15 +86,15 @@ portal จิตอาสาแสดงสถานะสิทธิ์ต่�
 
 - ป้าย "มีบัญชีแล้ว", ป้ายของ `lapsed` / `account_disabled` / ไม่มีบัญชี และปุ่มทุกแถวของ FR-9 ไม่เปลี่ยน (ยกเว้นปุ่มของ `account_disabled` ตาม A3-9)
 
-**A3-7 ถึง A3-10 — ปิดบัญชีจิตอาสาต้องถอนตำแหน่งออกด้วย (แก้ CR-221 FR-9, FR-23; #1735)**
+**A3-7 ถึง A3-10 — ปิดบัญชีต้องถอนตำแหน่งออกด้วย (แก้ CR-221 FR-9, FR-23; #1735)**
 
-- **A3-7 ปิดบัญชี = ถอนตำแหน่ง:** `PUT /api/v1/users` เมื่อ `active` ของบัญชี `personnel_type: volunteer` เปลี่ยนจากจริงเป็นเท็จ (เฉพาะ SA ตาม FR-23 เดิม) เขียน `_users` ครั้งเดียวที่ `active: false` และลบ role ของศูนย์ทุกศูนย์ (`SHxxx:<role>`, `shelter:SHxxx`; ทั้งที่มี grant และ role ถาวรจาก SM) กับ `role_grants` ทั้งหมด ตั้ง `shelter_id` / `edge_shelters` ให้ตรงกับ roles ที่เหลือ role ที่ไม่ใช่ของศูนย์ไม่ถูกแตะ
+- **A3-7 ปิดบัญชี = ถอนตำแหน่ง:** `PUT /api/v1/users` เมื่อ `active` ของบัญชีใดก็ตาม (จิตอาสาและเจ้าหน้าที่) เปลี่ยนจากจริงเป็นเท็จ (ผู้ปิดยังเป็นไปตามสิทธิ์เดิม: บัญชีจิตอาสาปิดได้เฉพาะ SA ตาม FR-23 บัญชีเจ้าหน้าที่ SM ปิดได้ในศูนย์ตัวเอง) เขียน `_users` ครั้งเดียวที่ `active: false` และลบ role ของศูนย์ทุกศูนย์ (`SHxxx:<role>`, `shelter:SHxxx`; ทั้งที่มี grant และ role ถาวรจาก SM) กับ `role_grants` ทั้งหมด ตั้ง `shelter_id` / `edge_shelters` ให้ตรงกับ roles ที่เหลือ role ที่ไม่ใช่ role ของศูนย์ไม่ถูกแตะ (เช่น `system_admin`, `repl:SHxxx`) SM ที่ปิดบัญชีเจ้าหน้าที่ของศูนย์ตัวเอง ถอน role ของทุกศูนย์ของบัญชีนั้น ไม่เฉพาะศูนย์ตัวเอง เพราะบัญชีถูกปิดทั้งบัญชี
   - audit `role_grant.revoked` หนึ่งรายการต่อ role ต่อศูนย์ `actor` = SA ผู้ปิด `context.cause: account_disabled` รูปแบบเดียวกับ `profile_inactive` ของ worker (FR-20) เขียน audit หลังเขียน `_users` เหมือน revoke ทุกแบบ (`recordRoleGrantAudit` ลองซ้ำ 3 ครั้ง แล้ว log field ไว้ให้ backfill) การถอนสิทธิ์ไม่ถูกย้อนเมื่อ audit ล้ม
   - หน้าแก้ผู้ใช้ไม่มีสวิตช์ปิดบัญชี การปิดทำผ่าน `PUT /api/v1/users` (`active: false`) จึงไม่มีข้อความเตือนในหน้าจอ
-  - ขอบเขต: บัญชีจิตอาสา **รอยืนยัน:** บัญชีเจ้าหน้าที่ที่ถูกปิดจะถอนตำแหน่งด้วยหรือไม่ ไม่ได้ตัดสิน
+  - ขอบเขต: ทุกบัญชีที่ปิดด้วย `active: false` (ผู้ใช้ตัดสิน 2026-12-17 ให้รวมบัญชีเจ้าหน้าที่)
 - **A3-8 เปิดบัญชีกลับไม่คืนตำแหน่ง:** `active` เท็จ → จริง เปลี่ยนแค่ `active` ตำแหน่งที่ถอนไปแล้วไม่ถูกกู้ ต้องออกสิทธิ์ใหม่ตามขั้นตอนปกติ (ยืนยันตัวตนก่อนตาม FR-15)
 - **A3-9 ปุ่มและป้ายของบัญชีที่ถูกปิด (แก้ FR-9):** บัญชี `deactivated` ไม่มีตำแหน่งในศูนย์ใดเสมอ ป้ายยังเป็น "บัญชีถูกปิดใช้งาน" ปุ่ม "จัดการบัญชีผู้ใช้" เฉพาะ SA ไป `/system-management/users/<ชื่อ>` (ไม่ล็อกศูนย์) เหมือน `lapsed` SM ไม่มีปุ่ม แสดง "ผู้ดูแลระบบเป็นผู้จัดการบัญชีนี้" ตัวกรอง "บัญชีถูกปิดใช้งาน" (A3-5) จึงตรงกับบัญชีที่ถูกปิดทุกบัญชี
-- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-volunteer-roles` (`frontend/scripts/migrate-closed-volunteer-roles.ts`) หา `_users` ที่ `personnel_type: volunteer`, `active: false` และยังมี role ของศูนย์หรือ `role_grants` แล้วถอนตามข้อ A3-7 พร้อม audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (บัญชีที่ไม่มีตำแหน่งเหลือถูกข้าม) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
+- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-account-roles` (`frontend/scripts/migrate-closed-account-roles.ts`) หา `_users` ที่ `active: false` (ทุกประเภทบัญชี ยกเว้นบัญชี replication `repl:SHxxx`) และยังมี role ของศูนย์หรือ `role_grants` แล้วถอนตามข้อ A3-7 พร้อม audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (บัญชีที่ไม่มีตำแหน่งเหลือถูกข้าม) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
 - **ไม่เปลี่ยน:** sweep ของ worker (`role_grants.py`) · กล่องแจ้งเหตุที่ `/portal` (บัญชีที่ถูกปิดล็อกอินไม่ได้อยู่แล้ว) · SM ปิดบัญชีจิตอาสาไม่ได้ (FR-23 เดิม)
 
 ## Why
@@ -118,7 +118,7 @@ portal จิตอาสาแสดงสถานะสิทธิ์ต่�
 ## Impact
 
 - **Runtime:** endpoint อ่าน audit ด้วย `_find` บน index เดิม ศูนย์ละ 1 คำขอ เรียกเฉพาะตอน `/portal` ไม่มีเมนู
-- **A3-7 ถึง A3-10:** เปลี่ยนพฤติกรรมของ `updateUser` ตอนปิดบัญชีจิตอาสา และต้องรัน script migration หนึ่งครั้งต่อสภาพแวดล้อม
+- **A3-7 ถึง A3-10:** เปลี่ยนพฤติกรรมของ `updateUser` ตอนปิดบัญชี (ทุกประเภท) และต้องรัน script migration หนึ่งครั้งต่อสภาพแวดล้อม
 - **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, portal จิตอาสาแบบ public
 
 ## Migration
@@ -134,3 +134,4 @@ A3-1 ถึง A3-6 ไม่มี (ไม่มี field ใหม่) · A3-1
 - 2026-12-16 — ผู้ใช้ตัดสิน: (1) A3-5 แยก `deactivated` เป็นตัวเลือกที่ 5 "บัญชีถูกปิดใช้งาน" ให้ตรงกับป้ายในแถว (FR-9 `account_disabled`) แทนการรวมกับ `lapsed` (2) ตอน approve ย้าย Amendment A3 ไปต่อท้าย CR-221 แบบเดียวกับ A1, A2 ไม่เป็นไฟล์ CR แยก (3) ผู้ approve คง @fishcanwalk · โค้ดตัวกรองใน #1612 ยังเป็น 4 ค่า ต้องแก้ตาม A3-5
 - 2026-12-16 — โค้ดตัวกรอง 5 ค่าตาม A3-5 ทำแล้วใน #1612 (`0116a17f9`): เพิ่มค่า `disabled` "บัญชีถูกปิดใช้งาน" และ "มีบัญชี แต่สิทธิ์หมดอายุหรือไม่มีสิทธิ์" เหลือเฉพาะ `lapsed` · เทสต์ `volunteer-access-status.test.ts` ครอบบัญชีที่ถูกระงับแต่ยังมีตำแหน่งในศูนย์ · ยังไม่ได้ทดสอบมือ
 - 2026-12-17 — รวม #1735 เข้า CR นี้ (A3-7 ถึง A3-10) ตามที่ผู้ใช้เลือก: ปิดบัญชีจิตอาสาต้องถอนตำแหน่งออกด้วย · เปิดกลับไม่คืนตำแหน่ง · ทำ migration บัญชีที่ถูกปิดอยู่แล้ว · ปุ่มของบัญชีที่ถูกปิดไป system-management (@mhapong) · ขอบเขตบัญชีเจ้าหน้าที่ยังรอยืนยัน · โค้ด A3-7 ถึง A3-10 ทำใน #1612 (2026-12-17): หน้าแก้ผู้ใช้ไม่มีสวิตช์ปิดบัญชี จึงไม่ทำข้อความเตือนในฟอร์ม · audit เขียนหลัง `_users` เหมือน revoke ทุกแบบ ไม่ fail-closed · script ใช้ `--write --confirm` ตามสคริปต์ migrate รุ่นล่าสุด
+- 2026-12-17 — ผู้ใช้ตัดสิน: บัญชีเจ้าหน้าที่ที่ถูกปิดถอนตำแหน่งด้วย (ขยาย A3-7 และ A3-10 จากเฉพาะบัญชีจิตอาสา) · แก้โค้ดและ script ให้ครอบทุกบัญชี เปลี่ยนชื่อ script เป็น `migrate:closed-account-roles` · role ที่ไม่ใช่ capability ของศูนย์ (เช่น `repl:SHxxx`) ไม่ถูกแตะ
