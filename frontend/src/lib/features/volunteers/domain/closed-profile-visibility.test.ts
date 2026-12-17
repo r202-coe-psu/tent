@@ -21,7 +21,11 @@ describe('closed-profile visibility (CR-272 FR-7)', () => {
 		expect(showOnDailyRoster('checked_in', true)).toBe(true);
 	});
 
-	it.each<ShiftAssignmentStatus>(['assigned', 'standby', 'completed', 'no_show', 'cancelled'])(
+	it('keeps a closed profile that finished its shift on the daily roster, so the "completed" counter matches the list', () => {
+		expect(showOnDailyRoster('completed', true)).toBe(true);
+	});
+
+	it.each<ShiftAssignmentStatus>(['assigned', 'standby', 'no_show', 'cancelled'])(
 		'hides a closed profile on the daily roster (%s)',
 		(status) => {
 			expect(showOnDailyRoster(status, true)).toBe(false);

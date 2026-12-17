@@ -122,6 +122,21 @@ describe('RosterRow closed profile still checked in (CR-272 FR-7)', () => {
 		expect(texts()).toContain('เช็คเอาต์ออกงาน');
 	});
 
+	it('marks a finished row of a closed profile with no action to take', async () => {
+		await render(
+			makeAssignment({
+				status: 'completed',
+				check_in_at: '2026-09-05T01:05:00.000Z',
+				check_out_at: '2026-09-05T05:05:00.000Z'
+			}),
+			closed
+		);
+		const marker = document.querySelector('[data-testid="roster-profile-closed"]');
+		expect(marker?.textContent?.trim()).toBe('ปิดใช้งานแล้ว');
+		expect(texts()).not.toContain('เช็คเอาต์ออกงาน');
+		expect(texts()).not.toContain('เช็คอินเข้างาน');
+	});
+
 	it('shows no closed marker for an open profile', async () => {
 		await render(makeAssignment({ status: 'checked_in', check_in_at: '2026-09-05T01:05:00.000Z' }));
 		expect(document.body.textContent).not.toContain('ปิดใช้งานแล้ว');

@@ -213,13 +213,13 @@
 				</Badge>
 			{/if}
 
-			{#if volunteer.status === 'inactive' && assignment.status === 'checked_in'}
+			{#if volunteer.status === 'inactive' && (assignment.status === 'checked_in' || assignment.status === 'completed')}
 				<Badge
 					class="gap-1 border-rose-200 bg-rose-50 text-[11px] text-rose-700"
 					variant="outline"
 					data-testid="roster-profile-closed"
 				>
-					ปิดใช้งานแล้ว · ยังเช็คอินอยู่
+					{assignment.status === 'checked_in' ? 'ปิดใช้งานแล้ว · ยังเช็คอินอยู่' : 'ปิดใช้งานแล้ว'}
 				</Badge>
 			{/if}
 
