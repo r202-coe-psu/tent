@@ -54,6 +54,7 @@ const LEGACY_SHELTER_TYPE_EN: Record<string, string> = {
 	อาคารราชการ: 'Government Building',
 	หน่วยงานราชการ: 'Government Agency',
 	ศูนย์อพยพ: 'Evacuation Center',
+	ศูนย์พักพิง: 'Evacuation Center',
 	มหาวิทยาลัย: 'University',
 	มัสยิด: 'Mosque',
 	โบสถ์: 'Church',
