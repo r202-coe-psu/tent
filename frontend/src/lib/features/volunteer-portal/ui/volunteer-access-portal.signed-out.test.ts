@@ -54,12 +54,12 @@ describe('VolunteerAccessPortal sign-in screen', () => {
 
 	it('keeps the Thai copy when the language is TH', () => {
 		const body = renderPortal('th');
-		expect(body).toContain('เข้าสู่ระบบตารางทำงานอาสาสมัคร');
+		expect(body).toContain('เข้าสู่ตารางงานอาสาสมัคร');
 		expect(body).toContain(
-			'กรุณาระบุหมายเลขโทรศัพท์ หรือสแกน QR Code / กรอกรหัส Token เพื่อเข้าสู่ระบบและจัดการตารางงาน'
+			'กรุณาระบุหมายเลขโทรศัพท์ หรือสแกน QR Code / กรอกรหัสตั๋ว เพื่อเข้าสู่ระบบและจัดการตารางงาน'
 		);
 		expect(body).toContain('เข้าสู่ระบบด้วยเบอร์โทรศัพท์');
-		expect(body).toContain('สแกน QR ตั๋ว / รหัส Token');
+		expect(body).toContain('สแกน QR ตั๋ว / รหัสตั๋ว');
 		expect(body).toContain('หมายเลขโทรศัพท์ที่ลงทะเบียนไว้');
 		expect(body).toContain('placeholder="เช่น 081-234-5678"');
 		expect(body).toContain('เข้าสู่ระบบทันที');

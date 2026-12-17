@@ -368,7 +368,7 @@
 					</div>
 				</div>
 				<div class="space-y-1.5">
-					<Label for="vm-occupation">อาชีพ (ทางเลือก / Optional)</Label>
+					<Label for="vm-occupation">อาชีพ (ไม่บังคับ)</Label>
 					<Input
 						id="vm-occupation"
 						bind:value={occupation}

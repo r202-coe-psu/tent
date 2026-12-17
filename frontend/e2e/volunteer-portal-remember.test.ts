@@ -25,7 +25,7 @@ test.use({
 test('a QR that is not a ticket says so', async ({ page }) => {
 	await mockPortal(page);
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 
 	await expect(page.getByText('QR Code นี้ไม่ใช่ตั๋วอาสาสมัคร').first()).toBeVisible({
 		timeout: 15_000
@@ -39,9 +39,9 @@ test('a remembered device signs straight in from a new tab; sign-out forgets it'
 }) => {
 	await mockPortal(page);
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 	await page.getByLabel('จดจำเครื่องนี้ 7 วัน').check();
-	await page.getByLabel('กรอกรหัส Token หรือ รหัสตั๋วอาสาสมัคร').fill(TOKEN);
+	await page.getByLabel('กรอกรหัสตั๋วอาสาสมัคร').fill(TOKEN);
 	await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
 	await expect(page).toHaveURL(DASHBOARD);
 
@@ -95,7 +95,7 @@ const BLANK_PNG = Buffer.from(
 
 async function openScanTab(page: Page) {
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 	await expect(page.getByRole('button', { name: 'เลือกรูป QR จากเครื่อง' })).toBeVisible();
 }
 
@@ -149,9 +149,9 @@ test('a file that is not an image is refused before anything reads it', async ({
 /** Sign in with the typed-token form, optionally ticking "จดจำเครื่องนี้". */
 async function signInWithToken(page: Page, remember: boolean) {
 	await page.goto(`${BASE}/volunteers/portal`);
-	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัส Token' }).click();
+	await page.getByRole('button', { name: 'สแกน QR ตั๋ว / รหัสตั๋ว' }).click();
 	if (remember) await page.getByLabel('จดจำเครื่องนี้ 7 วัน').check();
-	await page.getByLabel('กรอกรหัส Token หรือ รหัสตั๋วอาสาสมัคร').fill(TOKEN);
+	await page.getByLabel('กรอกรหัสตั๋วอาสาสมัคร').fill(TOKEN);
 	await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
 	await expect(page).toHaveURL(DASHBOARD);
 }

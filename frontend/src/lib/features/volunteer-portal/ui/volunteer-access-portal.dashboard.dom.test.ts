@@ -215,7 +215,7 @@ describe('VolunteerAccessPortal dashboard', () => {
 		openDashboard('th');
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('ตารางงานอาสาสมัคร');
-		expect(text).toContain('บัตรอาสาสมัครอัจฉริยะ (QR Role Card)');
+		expect(text).toContain('บัตรอาสาสมัคร');
 		expect(text).toContain('รหัสอาสาสมัคร: V-1001');
 		expect(text).toContain('ยังไม่ยืนยันตัวตน');
 		expect(text).toContain('สังกัด:');
@@ -225,7 +225,7 @@ describe('VolunteerAccessPortal dashboard', () => {
 		expect(text).toContain('4 รายการ');
 		expect(text).toContain('จุดปฏิบัติงาน: Gate 2');
 		expect(text).toContain('รอจัดกะ');
-		expect(text).toContain('รายงานตัว Check-in');
+		expect(text).toContain('เช็คอิน (รายงานตัว)');
 		expect(text).toContain('ขอลา / ถอนกะ');
 		expect(text).toContain('กติกาการเข้ากะ');
 	});

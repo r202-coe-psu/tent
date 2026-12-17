@@ -394,7 +394,7 @@
 		</div>
 
 		<div class="space-y-2">
-			<span class="text-sm font-medium">สถานะการรับสมัคร (LIFECYCLE STATUS)</span>
+			<span class="text-sm font-medium">สถานะการรับสมัคร</span>
 			<div class="grid grid-cols-2 gap-2 md:grid-cols-5">
 				{#each STATUS_OPTIONS as option (option.value)}
 					{@const selected = $formData.status === option.value}
@@ -467,7 +467,7 @@
 
 			{#if isEdit && assignmentsQuery.isError}
 				<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-					โหลดรายชื่ออาสาที่ถือที่นั่งไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
+					โหลดรายชื่ออาสาที่อยู่ในกะไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
 				</p>
 			{/if}
 

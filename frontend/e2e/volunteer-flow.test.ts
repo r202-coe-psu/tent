@@ -701,9 +701,9 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await expect(
 				page.getByRole('alert').filter({ hasText: 'กรุณาเลือกวันที่ปฏิบัติงาน' })
 			).toBeVisible();
-			await page.getByLabel('วันที่ทำงาน').click();
+			await page.getByLabel('วันที่ปฏิบัติงาน').click();
 			await page.locator('[data-today]').first().click();
-			await expect(page.getByText(/1 กะ · รวมจำนวนรับ/)).toBeVisible();
+			await expect(page.getByText(/1 กะ · รับทั้งหมด/)).toBeVisible();
 
 			await page.getByRole('button', { name: /บันทึกและเผยแพร่/ }).click();
 			// Saving lands on the new job's detail page only once the create mutation
@@ -952,7 +952,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			).toBeTruthy();
 
 			await page
-				.getByPlaceholder('พิมพ์เบอร์โทร, ชื่อ, ชื่อเล่น, รหัส หรือ Token...')
+				.getByPlaceholder('พิมพ์เบอร์โทร ชื่อ ชื่อเล่น รหัสอาสา หรือรหัสตั๋ว...')
 				.fill(volunteerToken);
 			await page.getByRole('button', { name: new RegExp(FULL_NAME) }).click();
 
@@ -1021,7 +1021,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 			for (const index of [0, 1]) {
 				await page.getByRole('button', { name: 'เพิ่มกะ', exact: true }).click();
-				await page.getByLabel('วันที่ทำงาน').nth(index).click();
+				await page.getByLabel('วันที่ปฏิบัติงาน').nth(index).click();
 				await page.locator('[data-today]').first().click();
 			}
 			// Card 2 copied card 1's times and got the same date: both cards say so.
@@ -1059,7 +1059,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await page.getByRole('button', { name: 'สร้างกะตามช่วงวัน' }).click();
 
 			await expect(page.getByText(/^กะที่ \d+$/)).toHaveCount(5);
-			await expect(page.getByText(/5 กะ · รวมจำนวนรับ/)).toBeVisible();
+			await expect(page.getByText(/5 กะ · รับทั้งหมด/)).toBeVisible();
 		});
 	});
 

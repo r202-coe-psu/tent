@@ -109,6 +109,8 @@
 	let inputPhone = $state('');
 	let inputToken = $state('');
 	let loginError = $state('');
+	/** Problem with what was typed in the ticket-code field, shown under that field. */
+	let tokenFieldError = $state('');
 	/** Opt-in "จดจำเครื่องนี้" for the next sign-in on this tab (#625). Unticked by default. */
 	let rememberDevice = $state(false);
 
@@ -725,13 +727,16 @@
 	 */
 	async function submitToken(value: string) {
 		loginError = '';
+		tokenFieldError = '';
 		if (!value.trim()) {
-			loginError = t.tokenRequired;
+			tokenFieldError = t.tokenRequired;
+			toast.error(tokenFieldError);
 			return;
 		}
 		const token = normalizeTicketToken(value);
 		if (!token) {
-			loginError = t.tokenFormat;
+			tokenFieldError = t.tokenFormat;
+			toast.error(tokenFieldError);
 			return;
 		}
 		await resolveAndEnter({ token }, { remember: rememberDevice });
@@ -784,6 +789,7 @@
 		dispatchErrors = {};
 		inputPhone = '';
 		inputToken = '';
+		tokenFieldError = '';
 		loginError = '';
 		queryClient.removeQueries({ queryKey: volunteerPortalKeys.all });
 		toast.info(wasRemembered ? t.loggedOutForgotten : t.loggedOut);
@@ -949,7 +955,10 @@
 									id="volunteer-token-input"
 									type="text"
 									bind:value={inputToken}
+									oninput={() => (tokenFieldError = '')}
 									placeholder={t.tokenPlaceholder}
+									aria-invalid={tokenFieldError ? true : undefined}
+									aria-describedby={tokenFieldError ? 'volunteer-token-error' : undefined}
 									class="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-xs font-medium text-foreground outline-hidden transition-all focus:border-primary focus:bg-card focus:ring-1 focus:ring-primary md:text-sm"
 								/>
 								<button
@@ -961,6 +970,15 @@
 									<span>{t.tokenSubmit}</span>
 								</button>
 							</div>
+							{#if tokenFieldError}
+								<p
+									id="volunteer-token-error"
+									class="flex items-center gap-1.5 text-xs font-medium text-destructive"
+								>
+									<CircleAlert class="size-3.5 shrink-0" />
+									<span>{tokenFieldError}</span>
+								</p>
+							{/if}
 						</form>
 
 						<div class="relative flex items-center justify-center">

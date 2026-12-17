@@ -90,7 +90,7 @@
 			แก้ไขกะย่อย
 		</Dialog.Title>
 		<p class="text-sm text-muted-foreground">
-			เปลี่ยนวัน เวลา หรือจำนวนคนของกะนี้ — โควตารวมของงานจะถูกคำนวณใหม่จากทุกกะโดยอัตโนมัติ
+			เปลี่ยนวัน เวลา หรือจำนวนคนของกะนี้ — จำนวนคนที่รับทั้งงานจะคำนวณใหม่จากทุกกะให้อัตโนมัติ
 		</p>
 
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -114,7 +114,7 @@
 			</div>
 			<div class="space-y-1.5 sm:col-span-2">
 				<Label for="edit-shift-seats" class="text-xs">
-					จำนวนคน (คน/กะ) <span class="text-destructive">*</span>
+					จำนวนคนต่อกะ <span class="text-destructive">*</span>
 				</Label>
 				<Input
 					id="edit-shift-seats"
@@ -134,7 +134,7 @@
 				/>
 				{#if minQuota > 0}
 					<p class="text-2xs text-muted-foreground">
-						มีอาสาถือที่นั่งในกะนี้แล้ว {minQuota} คน — ลดได้ไม่ต่ำกว่านี้
+						มีอาสาอยู่ในกะนี้แล้ว {minQuota} คน — ลดได้ไม่ต่ำกว่านี้
 					</p>
 				{/if}
 			</div>

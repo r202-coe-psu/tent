@@ -134,7 +134,7 @@
 				<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/40"></span>
 				ยังขาดอีก: <span class="font-bold text-foreground tabular-nums">{missing}</span>
 			</span>
-			<span class="ml-auto text-muted-foreground">(เป้า {split.target} คน)</span>
+			<span class="ml-auto text-muted-foreground">(ต้องการ {split.target} คน)</span>
 		</div>
 	</div>
 
@@ -158,6 +158,6 @@
 		onclick={() => onassign(shift.id)}
 	>
 		<UserPlus class="h-3.5 w-3.5" />
-		มอบหมายอาสาในกะนี้ (Assign)
+		มอบหมายอาสาในกะนี้
 	</Button>
 </div>
