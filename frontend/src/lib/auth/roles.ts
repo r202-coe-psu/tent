@@ -414,6 +414,20 @@ export function mergeShelterAssignment(
 	return rolesFromAssignments(keptAssignments);
 }
 
+/**
+ * The roles left after taking every shelter's roles away (CR A3-7, closing an account): the scope
+ * `shelter:{code}`, the compound `{code}:{capability}` and a legacy bare capability go; roles that
+ * belong to no shelter (e.g. `system_admin`) stay.
+ */
+export function withoutShelterRoles(roles: readonly string[]): string[] {
+	return roles.filter(
+		(r) =>
+			!r.startsWith('shelter:') &&
+			parseCompoundCapability(r) === null &&
+			!isKnownShelterCapability(r)
+	);
+}
+
 /** True when the role list denotes an SA or the CouchDB server admin (SA-equivalent). */
 export function isSystemAdmin(roles: readonly string[]): boolean {
 	return roles.includes(SYSTEM_ADMIN) || roles.includes(COUCH_ADMIN);

@@ -1,0 +1,134 @@
+/**
+ * Pure planning for the closed-volunteer-roles migration (CR A3-10 of draft-volunteer-access-notice,
+ * #1735).
+ *
+ * Closing a volunteer account takes every shelter role and grant with it (A3-7). Accounts closed
+ * before that rule still hold theirs; this plans the same change for one `_users` doc. Free of I/O
+ * (only the pure role kernel is imported) so `scripts/migrate-closed-volunteer-roles.ts` runs under
+ * plain `tsx`.
+ */
+
+import {
+	capabilitiesForShelter,
+	mergeEdgeShelters,
+	parseCompoundCapability,
+	shelterCodeFromRoles,
+	shelterCodesFromRoles,
+	withoutShelterRoles
+} from '$lib/auth/roles';
+
+/** `actor` stamped on every audit the migration writes. */
+export const MIGRATION_ACTOR = 'system:migrate-closed-volunteer-roles';
+
+export type MigrationArgs = { ok: true; write: boolean } | { ok: false; error: string };
+
+/** Dry-run by default; `--write --confirm` applies. */
+export function parseMigrationArgs(argv: readonly string[]): MigrationArgs {
+	let write = false;
+	let confirm = false;
+	let dryRun = false;
+	for (const arg of argv) {
+		if (arg === '--write') write = true;
+		else if (arg === '--confirm') confirm = true;
+		else if (arg === '--dry-run') dryRun = true;
+		else return { ok: false, error: `unknown argument: ${arg}` };
+	}
+	if (write && dryRun) return { ok: false, error: '--dry-run and --write cannot be combined' };
+	if (write && !confirm) {
+		return { ok: false, error: '--write requires --confirm (a typo could write to production)' };
+	}
+	if (confirm && !write) return { ok: false, error: '--confirm only applies with --write' };
+	return { ok: true, write };
+}
+
+type RoleGrantLike = { shelter_code: string; role: string; expires_at?: string | null };
+
+export interface ClosedVolunteerDoc {
+	_id: string;
+	name: string;
+	roles?: string[];
+	role_grants?: RoleGrantLike[];
+	edge_shelters?: string[];
+	shelter_id?: string | null;
+	personnel_type?: string;
+	active?: boolean;
+	[key: string]: unknown;
+}
+
+/** One `role_grant.revoked` audit the migration owes a shelter. */
+export interface ClosedRoleAudit {
+	shelter_code: string;
+	role: string;
+	expires_at: string | null;
+}
+
+export type ClosedVolunteerPlan<T extends ClosedVolunteerDoc> = {
+	/** The account without its shelter roles and grants; `edge_shelters` keeps the shelters it held. */
+	doc: T;
+	audits: ClosedRoleAudit[];
+	/** Short summary for the report: `SH001:kitchen_staff · shelter:SH001 …`. */
+	removed: string[];
+};
+
+/** The change for one `_users` doc, or `null` when it is not a closed volunteer holding shelter roles. */
+export function planClosedVolunteerRoles<T extends ClosedVolunteerDoc>(
+	doc: T
+): ClosedVolunteerPlan<T> | null {
+	if (doc.personnel_type !== 'volunteer' || doc.active !== false) return null;
+	const roles = doc.roles ?? [];
+	const grants = doc.role_grants ?? [];
+	const kept = withoutShelterRoles(roles);
+	if (kept.length === roles.length && grants.length === 0) return null;
+
+	const codes = new Set([
+		...shelterCodesFromRoles(roles),
+		...roles.flatMap((r) => parseCompoundCapability(r)?.code ?? [])
+	]);
+	const audits = [...codes].flatMap((code) =>
+		capabilitiesForShelter(roles, code).map((role) => ({
+			shelter_code: code,
+			role,
+			expires_at: grants.find((g) => g.shelter_code === code && g.role === role)?.expires_at ?? null
+		}))
+	);
+	return {
+		doc: {
+			...doc,
+			roles: kept,
+			role_grants: [],
+			shelter_id: shelterCodeFromRoles(kept),
+			edge_shelters: mergeEdgeShelters(doc.edge_shelters, roles)
+		},
+		audits,
+		removed: roles.filter((r) => !kept.includes(r))
+	};
+}
+
+/** The `audit` doc for one revoked role, in the shape `recordRoleGrantAudit` writes (schema.md §2.12). */
+export function closedRoleAuditDoc(
+	userName: string,
+	audit: ClosedRoleAudit,
+	id: string,
+	now: string
+): Record<string, unknown> {
+	return {
+		_id: `audit:${id}`,
+		type: 'audit',
+		schema_v: 1,
+		shelter_code: audit.shelter_code,
+		created_at: now,
+		updated_at: now,
+		created_by: MIGRATION_ACTOR,
+		action: 'other',
+		target_type: 'user',
+		target_id: `org.couchdb.user:${userName}`,
+		reason: 'role_grant.revoked',
+		context: {
+			role: audit.role,
+			expires_at: audit.expires_at,
+			actor: MIGRATION_ACTOR,
+			cause: 'account_disabled'
+		},
+		occurred_at: now
+	};
+}

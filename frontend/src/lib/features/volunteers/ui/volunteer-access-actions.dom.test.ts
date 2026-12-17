@@ -87,9 +87,10 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 		}
 	);
 
-	it('keeps the manager the users-page link for a suspended account', async () => {
+	it('gives a shelter manager no users-page link for a closed account, only a note (CR A3-9)', async () => {
 		await render(MANAGER, suspended);
-		expect(labels()).toContain('จัดการบัญชีผู้ใช้');
+		expect(labels()).toEqual([]);
+		expect(document.body.textContent).toContain('ผู้ดูแลระบบเป็นผู้จัดการบัญชีนี้');
 		expect(document.body.textContent).not.toContain('บัญชีถูกระงับโดยผู้ดูแลระบบ');
 	});
 
@@ -118,11 +119,13 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 		expect(manageHref()).toBe('/system-management/users/vol%40example.com');
 	});
 
-	it.each([
-		['an active account', active],
-		['a suspended account', suspended]
-	])('keeps the shelter users page for %s', async (_l, status) => {
-		await render(MANAGER, status);
+	it('sends SA to the unlocked users page for a closed account (CR A3-9)', async () => {
+		await render(SYSTEM_ADMIN, suspended);
+		expect(manageHref()).toBe('/system-management/users/vol%40example.com');
+	});
+
+	it('keeps the shelter users page for an active account', async () => {
+		await render(MANAGER, active);
 		expect(manageHref()).toBe('/back-office/users/vol%40example.com');
 	});
 
