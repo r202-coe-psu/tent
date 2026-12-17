@@ -2,7 +2,6 @@ export type { AuditEntry } from './domain/audit';
 
 export {
 	AUDIT_SCHEMA_V,
-	AUDIT_VALUE_DENYLIST,
 	auditActionSchema,
 	auditEntryInputSchema,
 	computeAuditChanges,
@@ -10,8 +9,7 @@ export {
 	isAuditEntry,
 	type AuditAction,
 	type AuditChange,
-	type AuditEntryInput,
-	type AuditValueDenylist
+	type AuditEntryInput
 } from './domain/audit';
 
 export {

@@ -49,7 +49,7 @@ function describeWrite(before: StoredDoc | null, after: StoredDoc): AuditEntryIn
 	};
 	if (!before)
 		return { ...base, action: 'update', event: `${type}.updated`, changes_unknown: true };
-	const changes = computeAuditChanges(type, before, after);
+	const changes = computeAuditChanges(before, after);
 	if (changes.length === 0) return null;
 	const statusChanged = before.current_stay?.status !== after.current_stay?.status;
 	return statusChanged

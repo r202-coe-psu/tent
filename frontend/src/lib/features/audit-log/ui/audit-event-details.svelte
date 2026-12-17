@@ -62,7 +62,8 @@
 								{@render changeValue(change.field, change.to)}
 							</td>
 						{:else}
-							<td colspan="2" class="{VALUE_CLASS} text-slate-600">มีการแก้ไข</td>
+							<td class="{VALUE_CLASS} text-slate-600">-</td>
+							<td class="{VALUE_CLASS} text-slate-600">-</td>
 						{/if}
 					</tr>
 				{/each}

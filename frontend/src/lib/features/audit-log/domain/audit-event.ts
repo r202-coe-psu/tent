@@ -84,7 +84,7 @@ export interface AuditEventData {
 /**
  * Value allowlist for events the BFF records itself (`recordAudit`, CR-259 FR-30): only these
  * fields keep `from`/`to`; any other changed field is recorded by name. Evacuee
- * and medical changes are logged by the browser instead, under `AUDIT_VALUE_DENYLIST` (#1693).
+ * and medical changes are logged by the browser instead, with every value kept.
  */
 export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly string[]>> = {
 	shelter: [

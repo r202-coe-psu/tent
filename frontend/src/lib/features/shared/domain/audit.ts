@@ -111,12 +111,6 @@ export function createAuditEntry(
 	return makeDoc('audit', AUDIT_SCHEMA_V, auditEntryBody(d, d.occurred_at ?? now()), ctx, id);
 }
 
-/** Fields whose values are never recorded, per document type; `'*'` denies the whole type. */
-export type AuditValueDenylist = Readonly<Record<string, readonly string[]>>;
-
-/** Empty until the team decides which personal fields to hide (#1693). */
-export const AUDIT_VALUE_DENYLIST: AuditValueDenylist = {};
-
 /** A longer value (as JSON) is recorded by field name only, so one edit cannot bloat the log. */
 export const AUDIT_MAX_VALUE_JSON_CHARS = 2000;
 
@@ -166,17 +160,10 @@ export function diffAuditFields(
 }
 
 export function computeAuditChanges(
-	type: string,
 	before: object | null | undefined,
-	after: object | null | undefined,
-	{ denylist = AUDIT_VALUE_DENYLIST }: { denylist?: AuditValueDenylist } = {}
+	after: object | null | undefined
 ): AuditChange[] {
-	const denied = new Set(denylist[type] ?? []);
 	const fits = (value: unknown) =>
 		JSON.stringify(value ?? null).length <= AUDIT_MAX_VALUE_JSON_CHARS;
-	return diffAuditFields(
-		before,
-		after,
-		(field, from, to) => !denied.has('*') && !denied.has(field) && fits(from) && fits(to)
-	);
+	return diffAuditFields(before, after, (_field, from, to) => fits(from) && fits(to));
 }

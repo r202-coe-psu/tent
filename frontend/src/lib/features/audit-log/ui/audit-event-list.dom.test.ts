@@ -43,7 +43,7 @@ describe('AuditEventList', () => {
 		expect(rows).toEqual([
 			['ข้อมูล', 'ค่าเดิม', 'ค่าใหม่'],
 			['ความจุสูงสุด', '120', '150'],
-			['ข้อมูลติดต่อ', 'มีการแก้ไข']
+			['ข้อมูลติดต่อ', '-', '-']
 		]);
 		const dialog = document.body.querySelector('[role=dialog]')?.textContent ?? '';
 		expect(dialog).toContain('แก้ไขข้อมูลศูนย์');

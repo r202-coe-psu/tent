@@ -80,7 +80,6 @@ describe('computeAuditChanges', () => {
 	it('keeps from/to of every top-level field by default, nested values included', () => {
 		expect(
 			computeAuditChanges(
-				'evacuee',
 				{ phone: '081', current_stay: { status: 'active' } },
 				{ phone: '089', current_stay: { status: 'checked_out' } }
 			)
@@ -94,31 +93,9 @@ describe('computeAuditChanges', () => {
 		]);
 	});
 
-	it('keeps only the field name for denylisted fields of that type', () => {
-		const denylist = { evacuee: ['phone'] };
-		const before = { phone: '081', gender: 'male' };
-		const after = { phone: '089', gender: 'female' };
-		expect(computeAuditChanges('evacuee', before, after, { denylist })).toEqual([
-			{ field: 'gender', from: 'male', to: 'female' },
-			{ field: 'phone' }
-		]);
-		expect(computeAuditChanges('medical', before, after, { denylist })[1]).toEqual({
-			field: 'phone',
-			from: '081',
-			to: '089'
-		});
-	});
-
-	it('denies every field of a type with the * wildcard', () => {
-		expect(
-			computeAuditChanges('medical', { a: 1 }, { a: 2 }, { denylist: { medical: ['*'] } })
-		).toEqual([{ field: 'a' }]);
-	});
-
 	it('ignores envelope, CouchDB metadata and key order', () => {
 		expect(
 			computeAuditChanges(
-				'evacuee',
 				{ _rev: '1-a', _attachments: {}, updated_at: 'x', updated_by: 'a', o: { a: 1, b: 2 } },
 				{ _rev: '2-b', updated_at: 'y', updated_by: 'b', schema_v: 9, o: { b: 2, a: 1 } }
 			)
@@ -126,16 +103,12 @@ describe('computeAuditChanges', () => {
 	});
 
 	it('treats a missing field and null as the same value', () => {
-		expect(computeAuditChanges('evacuee', {}, { phone: null })).toEqual([]);
+		expect(computeAuditChanges({}, { phone: null })).toEqual([]);
 	});
 
 	it('keeps only the field name when a value is longer than the limit', () => {
 		expect(
-			computeAuditChanges(
-				'evacuee',
-				{ notes: '' },
-				{ notes: 'x'.repeat(AUDIT_MAX_VALUE_JSON_CHARS) }
-			)
+			computeAuditChanges({ notes: '' }, { notes: 'x'.repeat(AUDIT_MAX_VALUE_JSON_CHARS) })
 		).toEqual([{ field: 'notes' }]);
 	});
 });
