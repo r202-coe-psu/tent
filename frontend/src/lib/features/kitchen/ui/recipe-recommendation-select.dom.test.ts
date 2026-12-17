@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { ItemMaster, Recipe } from '$lib/features/catalog';
-import { recommendRecipes } from '../domain/menu-recommendation';
+import { recommendRecipes, type StockCheckState } from '../domain/menu-recommendation';
 import RecipeRecommendationSelect from './recipe-recommendation-select.svelte';
 
 const AS_OF = '2026-12-13T08:00:00.000Z';
@@ -60,10 +60,14 @@ const recommendations = recommendRecipes({
 
 let instance: ReturnType<typeof mount> | null = null;
 
-function render(value = '', onSelect: (id: string) => void = () => {}) {
+function render(
+	value = '',
+	onSelect: (id: string) => void = () => {},
+	extra: { stockState?: StockCheckState; onRetry?: () => void } = {}
+) {
 	instance = mount(RecipeRecommendationSelect, {
 		target: document.body,
-		props: { recommendations, value, onSelect }
+		props: { recommendations, value, onSelect, ...extra }
 	});
 	flushSync();
 	return document.querySelector<HTMLButtonElement>('#bom-recipe')!;
@@ -122,6 +126,30 @@ describe('RecipeRecommendationSelect', () => {
 		expect(onSelect).toHaveBeenCalledExactlyOnceWith('recipe:pork');
 		expect(listbox()).toBeNull();
 		expect(trigger.getAttribute('aria-expanded')).toBe('false');
+	});
+
+	it.each(['loading', 'error'] as const)(
+		'lists recipes by name without a verdict while stock is %s, still pickable',
+		(stockState) => {
+			const onSelect = vi.fn();
+			render('', onSelect, { stockState });
+			expect(listbox()!.querySelectorAll('[role="group"]')).toHaveLength(0);
+			expect([...listbox()!.querySelectorAll('[role="option"]')].map(text)).toEqual(
+				recipes.map((r) => r.label).sort((a, b) => a.localeCompare(b, 'th'))
+			);
+			expect(text(document.body)).not.toContain('ทำได้ครบ');
+			option('ผัดกะเพราหมู').click();
+			expect(onSelect).toHaveBeenCalledExactlyOnceWith('recipe:pork');
+		}
+	);
+
+	it('says stock failed to load and offers a retry', () => {
+		const onRetry = vi.fn();
+		render('', undefined, { stockState: 'error', onRetry });
+		const alert = document.querySelector('[role="alert"]')!;
+		expect(text(alert)).toContain('โหลดยอดสต็อกไม่สำเร็จ');
+		alert.querySelector('button')!.click();
+		expect(onRetry).toHaveBeenCalledOnce();
 	});
 
 	it('opens and closes the list from the trigger', () => {

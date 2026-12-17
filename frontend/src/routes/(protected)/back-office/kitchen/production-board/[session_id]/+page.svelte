@@ -32,6 +32,7 @@
 		MEAL_PERIOD_LABELS,
 		kitchenErrorReason,
 		type IngredientLineAssessment,
+		type StockCheckState,
 		type TargetGroupTag
 	} from '$lib/features/kitchen';
 	import {
@@ -249,6 +250,17 @@
 	const TARGET_ERROR = 'จำนวนจานต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป';
 	const QTY_ERROR = 'จำนวนต้องมากกว่า 0';
 	const scalingTarget = $derived(targetValid ? allocatedTarget : 0);
+	const stockState = $derived<StockCheckState>(
+		stock.data && itemMasters.data
+			? 'ready'
+			: stock.isError || itemMasters.isError
+				? 'error'
+				: 'loading'
+	);
+	function retryStockCheck() {
+		if (stock.isError) void stock.refetch();
+		if (itemMasters.isError) void itemMasters.refetch();
+	}
 	const recommendations = $derived(
 		recommendRecipes({
 			recipes: recipes.data ?? [],
@@ -469,7 +481,7 @@
 	const newQtyMessage = $derived(newQtyValid ? (newQtyError ?? null) : QTY_ERROR);
 
 	const LINE_STATUS: Record<
-		IngredientLineAssessment['kind'],
+		IngredientLineAssessment['kind'] | Exclude<StockCheckState, 'ready'>,
 		{ label: string; icon: Component; class: string; hint?: string }
 	> = {
 		ok: {
@@ -489,6 +501,17 @@
 			icon: CircleHelp,
 			class: 'border-slate-200 bg-slate-100 text-slate-700',
 			hint: 'หน่วยนี้ไม่ตรงกับหน่วยของวัตถุดิบในคลัง ตรวจสอบสต็อกไม่ได้'
+		},
+		loading: {
+			label: 'กำลังตรวจ',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700'
+		},
+		error: {
+			label: 'ตรวจไม่ได้',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'โหลดยอดสต็อกไม่สำเร็จ'
 		}
 	};
 
@@ -1096,6 +1119,8 @@
 								{recommendations}
 								value={selectedRecipeId}
 								onSelect={applyRecipe}
+								{stockState}
+								onRetry={retryStockCheck}
 								class="mt-2"
 							/>
 						{:else}
@@ -1237,7 +1262,7 @@
 										item: masterById.get(ing.item_id),
 										onHandBase: stock.data?.get(ing.item_id)
 									})}
-									{@const status = LINE_STATUS[line.kind]}
+									{@const status = LINE_STATUS[stockState === 'ready' ? line.kind : stockState]}
 									<Table.Row>
 										<Table.Cell class="font-medium">
 											{ing.name}
@@ -1271,7 +1296,7 @@
 											/>
 										</Table.Cell>
 										<Table.Cell class="text-right text-slate-700 tabular-nums">
-											{#if line.kind === 'ok' || line.kind === 'short'}
+											{#if stockState === 'ready' && (line.kind === 'ok' || line.kind === 'short')}
 												{line.onHand}
 												{shortUnitLabel(ing.unit)}
 											{:else}
@@ -1284,7 +1309,7 @@
 												title={status.hint}
 											>
 												<status.icon class="h-3.5 w-3.5 shrink-0" />
-												{line.kind === 'short'
+												{stockState === 'ready' && line.kind === 'short'
 													? `${status.label} ${line.shortfall} ${shortUnitLabel(ing.unit)}`
 													: status.label}
 											</span>
@@ -1395,7 +1420,7 @@
 						</Button>
 					{/if}
 
-					{#if selectedRecommendation && !isIngredientsManuallyEdited}
+					{#if stockState === 'ready' && scalingTarget > 0 && selectedRecommendation && !isIngredientsManuallyEdited}
 						<RecipeStockSummary recommendation={selectedRecommendation} target={scalingTarget} />
 					{/if}
 

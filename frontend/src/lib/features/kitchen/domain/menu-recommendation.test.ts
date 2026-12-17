@@ -324,6 +324,16 @@ describe('recommendRecipes', () => {
 		});
 	});
 
+	it.each([null, 0])(
+		'does not call an out-of-stock recipe cookable when portions is %j',
+		(portions) => {
+			const porridge = recipe({ _id: 'recipe:porridge', ingredients: [ing(rice._id, '1', 'kg')] });
+			const result = recommend([porridge], {}, portions);
+			expect(result.target).toBe(0);
+			expect(result.ranked[0]).toMatchObject({ verdict: 'blocked', maxPortions: 0, shortCount: 1 });
+		}
+	);
+
 	describe('maxPortions agrees with scaleRecipeIngredientQty', () => {
 		const cases: {
 			name: string;

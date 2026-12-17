@@ -14,6 +14,9 @@ import { scaleRecipeIngredientQty } from './meal-calc';
 export const RECIPE_VERDICTS = ['cookable', 'partial', 'blocked', 'unassessable'] as const;
 export type RecipeVerdict = (typeof RECIPE_VERDICTS)[number];
 
+/** Whether the stock and catalog behind a recommendation have arrived. Only `ready` verdicts are true. */
+export type StockCheckState = 'ready' | 'loading' | 'error';
+
 type CatalogItem = PackagingSource & Pick<ItemMaster, 'deactivated' | 'merged_into'>;
 
 /** Quantities are `qty_str` in `uom`, the unit the recipe (or batch row) names. */
@@ -88,7 +91,7 @@ export interface LimitingIngredient {
 
 interface RecommendationBase {
 	recipe: Recipe;
-	/** One per recipe ingredient, judged at the target portions. */
+	/** One per recipe ingredient, judged at the target portions, or at one portion without a target. */
 	lines: readonly IngredientLineAssessment[];
 	shortCount: number;
 }
@@ -109,7 +112,7 @@ export interface RecommendRecipesInput {
 	itemMasters: readonly ItemMaster[];
 	/** item_id to balance (`qty_str`) in the item's base unit. */
 	stock: ReadonlyMap<string, string>;
-	/** Target portions; `null` while the box is empty. */
+	/** Target portions; `null` or 0 while the box holds no valid number. */
 	portions: number | null;
 	isWholeUnit: (uom: string) => boolean;
 	/** A deactivated recipe stays listed when a batch already uses it. */
@@ -148,7 +151,7 @@ function portionsCovered(line: RecipeLine, standardPortions: string): number | n
 
 function assessRecipe(
 	recipe: Recipe,
-	target: number,
+	portions: number,
 	masterById: ReadonlyMap<string, ItemMaster>,
 	{ stock, isWholeUnit }: Pick<RecommendRecipesInput, 'stock' | 'isWholeUnit'>
 ): RecipeRecommendation {
@@ -177,7 +180,7 @@ function assessRecipe(
 		};
 	});
 
-	const lines = recipeLines.map((line) => line.assessAt(target));
+	const lines = recipeLines.map((line) => line.assessAt(portions));
 	const shortCount = lines.filter((line) => line.kind === 'short').length;
 	const checkable = lines.every(isChecked);
 
@@ -206,7 +209,7 @@ function assessRecipe(
 		};
 	}
 	const maxPortions = limiting.portionsAllowed;
-	const verdict = maxPortions >= target ? 'cookable' : maxPortions > 0 ? 'partial' : 'blocked';
+	const verdict = maxPortions >= portions ? 'cookable' : maxPortions > 0 ? 'partial' : 'blocked';
 	return { recipe, lines, shortCount, verdict, maxPortions, limiting };
 }
 
@@ -225,13 +228,14 @@ function compareRecommendations(a: RecipeRecommendation, b: RecipeRecommendation
  * Ranks every active recipe by how well the stock covers `portions`: cookable first, then
  * partial (most portions first), blocked (fewest short lines first), unassessable last.
  * It only ranks. The caller keeps every recipe selectable.
+ * Without a target it judges one portion, because any stock at all covers zero.
  */
 export function recommendRecipes(input: RecommendRecipesInput): RecipeRecommendations {
 	const target = input.portions ?? 0;
 	const masterById = new Map(input.itemMasters.map((master) => [master._id, master]));
 	const ranked = input.recipes
 		.filter((recipe) => !recipe.deactivated || recipe._id === input.keepRecipeId)
-		.map((recipe) => assessRecipe(recipe, target, masterById, input))
+		.map((recipe) => assessRecipe(recipe, Math.max(target, 1), masterById, input))
 		.sort(compareRecommendations);
 	return { target, ranked };
 }

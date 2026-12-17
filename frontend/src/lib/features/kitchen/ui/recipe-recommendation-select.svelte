@@ -6,12 +6,14 @@
 	import XCircle from '@lucide/svelte/icons/x-circle';
 	import CircleHelp from '@lucide/svelte/icons/circle-help';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import { Button } from '$lib/components/ui/button';
 	import { cn } from '$lib/utils/shadcn';
 	import {
 		RECIPE_VERDICTS,
 		type RecipeRecommendation,
 		type RecipeRecommendations,
-		type RecipeVerdict
+		type RecipeVerdict,
+		type StockCheckState
 	} from '../domain/menu-recommendation';
 
 	interface Props {
@@ -19,11 +21,22 @@
 		/** The chosen recipe id, or `''` for none. */
 		value: string;
 		onSelect: (recipeId: string) => void;
+		/** Until `ready`, recipes are listed by name with no verdict. */
+		stockState?: StockCheckState;
+		onRetry?: () => void;
 		id?: string;
 		class?: string;
 	}
 
-	let { recommendations, value, onSelect, id = 'bom-recipe', class: className }: Props = $props();
+	let {
+		recommendations,
+		value,
+		onSelect,
+		stockState = 'ready',
+		onRetry,
+		id = 'bom-recipe',
+		class: className
+	}: Props = $props();
 
 	const VERDICTS: Record<
 		RecipeVerdict,
@@ -67,6 +80,10 @@
 		})).filter((group) => group.items.length > 0)
 	);
 
+	const byName = $derived(
+		[...recommendations.ranked].sort((a, b) => a.recipe.label.localeCompare(b.recipe.label, 'th'))
+	);
+
 	const cookableCount = $derived(
 		recommendations.ranked.filter((rec) => rec.verdict === 'cookable').length
 	);
@@ -100,6 +117,29 @@
 	}
 </script>
 
+{#snippet option(rec: RecipeRecommendation, detail?: string)}
+	{@const selected = rec.recipe._id === value}
+	<button
+		type="button"
+		role="option"
+		aria-selected={selected}
+		onclick={() => choose(rec.recipe._id)}
+		class={cn(
+			'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+			selected && 'bg-slate-100'
+		)}
+	>
+		<span class="min-w-0">
+			<span class="block truncate text-sm">{rec.recipe.label}</span>
+			{#if detail}<span class="block truncate text-xs text-slate-500 tabular-nums">{detail}</span
+				>{/if}
+		</span>
+		{#if selected}
+			<Check class="h-4 w-4 shrink-0" />
+		{/if}
+	</button>
+{/snippet}
+
 <div class={className}>
 	<button
 		{id}
@@ -123,7 +163,22 @@
 		/>
 	</button>
 
-	{#if target > 0}
+	{#if stockState === 'loading'}
+		<p class="mt-1.5 text-xs text-muted-foreground" role="status">กำลังตรวจสอบสต็อก...</p>
+	{:else if stockState === 'error'}
+		<div
+			role="alert"
+			class="mt-1.5 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-900"
+		>
+			<span class="flex items-center gap-2">
+				<AlertCircle class="h-4 w-4 shrink-0 text-red-600" />
+				โหลดยอดสต็อกไม่สำเร็จ ยังเลือกสูตรได้
+			</span>
+			{#if onRetry}
+				<Button variant="outline" size="sm" class="min-h-11" onclick={onRetry}>ลองใหม่</Button>
+			{/if}
+		</div>
+	{:else if target > 0}
 		<p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
 			{#if cookableCount > 0}
 				แนะนำ: <b class="font-semibold text-emerald-900">{cookableCount} เมนู</b>ทำได้ครบ {target}
@@ -148,41 +203,29 @@
 			}}
 			class="mt-1.5 max-h-[28rem] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
 		>
-			{#each groups as group, i (group.verdict)}
-				{@const verdict = VERDICTS[group.verdict]}
-				{#if i > 0}
-					<div class="mx-0.5 my-1 h-px bg-slate-200"></div>
-				{/if}
-				<div role="group" aria-label={groupLabel(group.verdict)}>
-					<div
-						class="flex items-center gap-1.5 px-2 pt-2 pb-1 text-xs font-semibold tracking-wide {verdict.text}"
-					>
-						<verdict.icon class="h-3.5 w-3.5 shrink-0 {verdict.iconClass}" />
-						{groupLabel(group.verdict)}
-					</div>
-					{#each group.items as rec (rec.recipe._id)}
-						{@const selected = rec.recipe._id === value}
-						<button
-							type="button"
-							role="option"
-							aria-selected={selected}
-							onclick={() => choose(rec.recipe._id)}
-							class={cn(
-								'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-								selected && 'bg-slate-100'
-							)}
+			{#if stockState === 'ready'}
+				{#each groups as group, i (group.verdict)}
+					{@const verdict = VERDICTS[group.verdict]}
+					{#if i > 0}
+						<div class="mx-0.5 my-1 h-px bg-slate-200"></div>
+					{/if}
+					<div role="group" aria-label={groupLabel(group.verdict)}>
+						<div
+							class="flex items-center gap-1.5 px-2 pt-2 pb-1 text-xs font-semibold tracking-wide {verdict.text}"
 						>
-							<span class="min-w-0">
-								<span class="block truncate text-sm">{rec.recipe.label}</span>
-								<span class="block truncate text-xs text-slate-500 tabular-nums">{note(rec)}</span>
-							</span>
-							{#if selected}
-								<Check class="h-4 w-4 shrink-0" />
-							{/if}
-						</button>
-					{/each}
-				</div>
-			{/each}
+							<verdict.icon class="h-3.5 w-3.5 shrink-0 {verdict.iconClass}" />
+							{groupLabel(group.verdict)}
+						</div>
+						{#each group.items as rec (rec.recipe._id)}
+							{@render option(rec, note(rec))}
+						{/each}
+					</div>
+				{/each}
+			{:else}
+				{#each byName as rec (rec.recipe._id)}
+					{@render option(rec)}
+				{/each}
+			{/if}
 		</div>
 	{/if}
 </div>

@@ -60,7 +60,8 @@ export type {
 	RecipeRecommendation,
 	RecipeRecommendations,
 	RecipeVerdict,
-	RecommendRecipesInput
+	RecommendRecipesInput,
+	StockCheckState
 } from './domain/menu-recommendation';
 
 // Application — receive-stock form draft (survives the "create new item" detour)
