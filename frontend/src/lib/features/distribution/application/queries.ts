@@ -44,6 +44,7 @@ export {
 	useRequisitionTicket,
 	useDistributionLogs,
 	useDistributionLogsByRange,
+	useDistributionLogsByRecipient,
 	useRecipientsDistributionLogs,
 	useEvacueeAllergies,
 	useItemDistributions,

@@ -35,6 +35,11 @@ export class ShelterStore {
 	 * changes `selectedShelterCode` makes it a real choice again, since the codes stop matching.
 	 */
 	provisionalCode = $state<string | undefined>(undefined);
+	/**
+	 * Codes of deleted shelters (CR-277 FR-4), set when the registry is read. A role on one of
+	 * them is never used as the fallback shelter.
+	 */
+	deletedCodes = $state.raw<readonly string[]>([]);
 }
 
 export const shelterStore = new ShelterStore();

@@ -122,6 +122,21 @@ describe('assertCanGrant', () => {
 		).toBe('FORBIDDEN');
 	});
 
+	it('refuses a capability role of another shelter riding along (CR-276 FR-5)', () => {
+		const onlySh002: Caller = {
+			name: 'sm02',
+			roles: ['shelter:SH002', 'SH002:shelter_manager'],
+			isSA: false,
+			shelterCode: 'SH002'
+		};
+		const roles = ['shelter:SH002', 'SH002:registration_staff', 'SH001:registration_staff'];
+		expect(grantError(onlySh002, roles)?.code).toBe('FORBIDDEN');
+		expect(grantError(multi('SH002'), roles)?.code).toBe('FORBIDDEN');
+		expect(
+			grantError(onlySh002, ['shelter:SH002', 'SH002:registration_staff', 'SH002:triage_staff'])
+		).toBeNull();
+	});
+
 	it('a manager without a shelter scope is forbidden', () => {
 		const noScope: Caller = {
 			name: 'x',

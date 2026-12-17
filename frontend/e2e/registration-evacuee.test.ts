@@ -133,7 +133,7 @@ const TOGGLE_SELECTOR: Record<keyof Toggles, string> = {
 const TOGGLE_KEYS = Object.keys(TOGGLE_SELECTOR) as Array<keyof Toggles>;
 
 async function openShelterEditor(page: Page): Promise<void> {
-	await page.goto('/back-office/shelters/edit/SH001');
+	await page.goto('/back-office/shelters/edit/SH001?tab=features');
 	await expect(page.locator(TOGGLE_SELECTOR.preRegistration)).toBeVisible({ timeout: 20_000 });
 }
 
@@ -160,7 +160,7 @@ async function setToggles(page: Page, target: Partial<Toggles>): Promise<Toggles
 		changed = true;
 	}
 	if (changed) {
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).first().click();
+		await page.getByRole('button', { name: 'บันทึกการตั้งค่าฟีเจอร์' }).click();
 		await expect(page.getByText('อัปเดตข้อมูลศูนย์พักพิง SH001 สำเร็จ').first()).toBeVisible({
 			timeout: 20_000
 		});

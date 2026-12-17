@@ -21,6 +21,21 @@ export interface ShelterForm {
 	acceptsPreRegistration?: boolean;
 }
 
+export async function openShelterTab(page: Page, tab: string): Promise<void> {
+	const button = page.locator(`#tab-${tab}`);
+	await button.click();
+	await expect(button).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator(`#panel-${tab}`)).toBeVisible();
+}
+
+async function openSiteSection(page: Page, section: string): Promise<void> {
+	const details = page.locator(`[data-testid="site-accordion-${section}"]`);
+	if (!(await details.evaluate((el) => (el as HTMLDetailsElement).open))) {
+		await details.locator('summary').click();
+	}
+	await expect(details).toHaveAttribute('open', '');
+}
+
 /** System management → create shelter (status Active). Returns the minted code. */
 export async function createShelterViaUi(page: Page, shelter: ShelterForm): Promise<string> {
 	await page.goto('/system-management/shelters/create');
@@ -29,7 +44,7 @@ export async function createShelterViaUi(page: Page, shelter: ShelterForm): Prom
 	// Labels come from the seeded master_data:site_kind (CR-198).
 	await page
 		.getByRole('option', {
-			name: shelter.siteKind === 'host_house' ? 'บ้านพี่เลี้ยง' : 'ศูนย์อพยพ',
+			name: shelter.siteKind === 'host_house' ? 'บ้านพี่เลี้ยง' : 'ศูนย์พักพิง',
 			exact: true
 		})
 		.click();
@@ -37,19 +52,25 @@ export async function createShelterViaUi(page: Page, shelter: ShelterForm): Prom
 	await page.getByRole('option', { name: 'เปิดรับผู้พักพิง (Active)' }).click();
 	await page.getByRole('spinbutton', { name: 'ละติจูด (Latitude)' }).fill(String(shelter.lat));
 	await page.getByRole('spinbutton', { name: 'ลองจิจูด (Longitude)' }).fill(String(shelter.lng));
+	await page
+		.locator('[data-testid="zones-section"] input[aria-label^="ความจุโซน"]')
+		.first()
+		.fill(String(shelter.capacity));
+
+	await openShelterTab(page, 'site');
+	await openSiteSection(page, 'address');
 	await page.getByRole('button', { name: 'เลือกจังหวัด...' }).click();
 	await page.getByRole('button', { name: 'สงขลา' }).click();
 	await page.getByRole('button', { name: 'เลือกอำเภอ...' }).click();
 	await page.getByRole('button', { name: 'หาดใหญ่' }).click();
 	await page.getByRole('button', { name: 'เลือกตำบล' }).click();
 	await page.getByRole('button', { name: shelter.subdistrict }).click();
-	await page
-		.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity) *' })
-		.fill(String(shelter.capacity));
+
 	if (shelter.acceptsPreRegistration) {
+		await openShelterTab(page, 'features');
 		await page.getByRole('switch', { name: 'รับลงทะเบียนเข้าพักล่วงหน้าจากหน้าสาธารณะ' }).click();
 	}
-	await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+	await page.getByRole('button', { name: 'บันทึกข้อมูล', exact: true }).click();
 
 	await expect(page).toHaveURL(/\/system-management\/shelters\/edit\/SH\d+$/);
 	const code = new URL(page.url()).pathname.split('/').pop()!;
@@ -60,7 +81,7 @@ export async function createShelterViaUi(page: Page, shelter: ShelterForm): Prom
 /** Back-office sidebar → pick `code` as the active shelter for back-office / onsite screens. */
 export async function selectActiveShelter(page: Page, code: string): Promise<void> {
 	await page.goto('/back-office/stock-donations');
-	await page.getByRole('button', { name: 'เลือกศูนย์อพยพ' }).click();
+	await page.getByRole('button', { name: 'เลือกศูนย์พักพิง' }).click();
 	await page.getByRole('option', { name: new RegExp(`^${code} — `) }).click();
 	await expectActiveShelter(page, code);
 	// A pick must be remembered: a reload that fell back to another shelter would lose it (#1473).
@@ -77,7 +98,7 @@ export async function expectActiveShelter(
 	code: string,
 	options?: { timeout?: number }
 ): Promise<void> {
-	const trigger = page.getByRole('button', { name: 'เลือกศูนย์อพยพ' });
+	const trigger = page.getByRole('button', { name: 'เลือกศูนย์พักพิง' });
 	await expect
 		.poll(
 			async () => (await trigger.getAttribute('title')) ?? (await trigger.textContent()) ?? '',
@@ -158,7 +179,7 @@ export async function registerHouseholdViaUi(
 		if (member.idCard) {
 			// The card type defaults to the Thai national ID.
 			if (member.idCard.type === 'passport') {
-				await card.getByRole('button', { name: 'เลขประจำตัวประชาชน' }).click();
+				await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
 				await page.getByRole('option', { name: 'หนังสือเดินทาง' }).click();
 			}
 			await card.getByRole('textbox', { name: 'เลขที่บัตรประจำตัว' }).fill(member.idCard.number);
@@ -226,6 +247,9 @@ export async function configureOnsiteShelterViaUi(
 	code: string,
 	config: OnsiteShelterConfig
 ): Promise<void> {
+	const saved = page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`).first();
+	await expect(page.locator('#tab-features')).toBeVisible({ timeout: 20_000 });
+	await openShelterTab(page, 'features');
 	const medical = page.locator('#enable-medical-screening');
 	await expect(medical).toBeVisible({ timeout: 20_000 });
 
@@ -245,21 +269,31 @@ export async function configureOnsiteShelterViaUi(
 		}
 	}
 
-	for (const zone of config.zones ?? []) {
-		await page.getByRole('button', { name: 'เพิ่มโซน' }).click();
-		const row = page.locator('input[placeholder="ชื่อโซน"]').last();
-		await expect(row).toBeVisible();
-		await row.fill(zone.name);
-		await page.locator('input[placeholder="ความจุ"]').last().fill(String(zone.capacity));
-		if (zone.shortName !== undefined) {
-			await page.getByRole('textbox', { name: 'ชื่อย่อโซน' }).last().fill(zone.shortName);
-		}
+	const saveFeatures = page.locator('[data-testid="save-features"]');
+	if (await saveFeatures.isEnabled()) {
+		await saveFeatures.click();
+		await expect(page.locator('[data-testid="tab-dirty-features"]')).toHaveCount(0, {
+			timeout: 20_000
+		});
+		await expect(saved).toBeVisible({ timeout: 20_000 });
 	}
 
-	await page.getByRole('button', { name: 'บันทึกข้อมูล' }).first().click();
-	await expect(page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`).first()).toBeVisible({
+	if (!config.zones?.length) return;
+	await openShelterTab(page, 'general');
+	for (const zone of config.zones) {
+		await page.getByRole('button', { name: 'เพิ่มโซน' }).click();
+		const row = page.locator('[data-testid="zone-row"]').last();
+		await row.locator('input[aria-label^="ชื่อโซน"]').fill(zone.name);
+		await row.locator('input[aria-label^="ความจุโซน"]').fill(String(zone.capacity));
+		if (zone.shortName !== undefined) {
+			await row.locator('input[aria-label^="ชื่อย่อโซน"]').fill(zone.shortName);
+		}
+	}
+	await page.locator('[data-testid="save-general"]').click();
+	await expect(page.locator('[data-testid="tab-dirty-general"]')).toHaveCount(0, {
 		timeout: 20_000
 	});
+	await expect(saved).toBeVisible({ timeout: 20_000 });
 }
 
 /** Pin the active workspace shelter in localStorage (staff with one `shelter:` role). */

@@ -60,7 +60,7 @@ const th = {
 		cancelled: 'ยกเลิกศูนย์',
 		unknown: 'ไม่ทราบสถานะ'
 	} as Record<string, string>,
-	externalBadge: 'ศูนย์อพยพภายนอก',
+	externalBadge: 'ศูนย์พักพิงภายนอก',
 	hiddenBadge: 'ซ่อนจากหน้าสาธารณะ',
 	hiddenSitesCount: (hidden: number, total: number) =>
 		`ซ่อนจากหน้าสาธารณะ ${hidden} ศูนย์ จากทั้งหมด ${total} ศูนย์`,

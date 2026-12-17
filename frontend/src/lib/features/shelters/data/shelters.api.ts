@@ -1,6 +1,6 @@
-import { serviceFetch } from '$lib/api/service';
+import { serviceFetch, ServiceRequestError } from '$lib/api/service';
 import { shelterStore } from '$lib/stores/shelter.svelte';
-import type { Shelter, SubStorageItem } from '../domain/schema';
+import type { Shelter, SubStorageItem, Zone } from '../domain/schema';
 import type { ShelterClosePreview } from '../domain/shelter-close';
 import type {
 	ShelterCloseActiveJob,
@@ -24,8 +24,87 @@ export async function listShelters(init: RequestInit = {}): Promise<ShelterSumma
 	return shelters;
 }
 
-export function getShelter(code: string): Promise<ShelterSummary> {
-	return serviceFetch<ShelterSummary>(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}`);
+/**
+ * One shelter from the BFF. `includeDeleted` = the SA's read-only view of a soft-deleted shelter
+ * (CR-277 FR-21); without it a deleted shelter answers 404 like a missing one.
+ */
+export function getShelter(
+	code: string,
+	options: { includeDeleted?: boolean } = {}
+): Promise<ShelterSummary> {
+	const query = options.includeDeleted ? '?include_deleted=1' : '';
+	return serviceFetch<ShelterSummary>(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}${query}`);
+}
+
+// ===== Soft delete / restore (CR-277) =====
+
+/** A soft-deleted shelter in `GET /api/back-office/shelter/deleted` (FR-20). */
+export interface DeletedShelterSummary {
+	code: string;
+	name: string;
+	site_kind: string;
+	operation_status: string;
+	is_external: boolean;
+	capacity: number | null;
+	province: string | null;
+	district: string | null;
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_by_name: string | null;
+}
+
+/** FR-7: soft delete refused because people are still in the shelter — counts by stay status. */
+export class ShelterDeleteBlockedError extends Error {
+	constructor(
+		message: string,
+		readonly total: number,
+		readonly by_status: Record<string, number>
+	) {
+		super(message);
+		this.name = 'ShelterDeleteBlockedError';
+	}
+}
+
+/** `POST …/[code]/delete` (FR-7, FR-8). A 409 with counts throws {@link ShelterDeleteBlockedError}. */
+export async function softDeleteShelter(
+	code: string
+): Promise<{ ok: true; code: string; deleted_at: string; deleted_by: string }> {
+	const res = await fetch(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/delete`, {
+		method: 'POST',
+		credentials: 'include',
+		headers: { 'Content-Type': 'application/json', Accept: 'application/json' }
+	});
+	const data = (await res.json().catch(() => null)) as {
+		error?: { message?: string };
+		total?: unknown;
+		by_status?: unknown;
+	} | null;
+	if (res.ok) return data as { ok: true; code: string; deleted_at: string; deleted_by: string };
+	const message = data?.error?.message || `Request failed (${res.status})`;
+	if (res.status === 409 && typeof data?.total === 'number' && data.total > 0) {
+		throw new ShelterDeleteBlockedError(
+			message,
+			data.total,
+			(data.by_status as Record<string, number> | undefined) ?? {}
+		);
+	}
+	throw new ServiceRequestError(message, res.status);
+}
+
+/** `POST …/[code]/restore` (FR-9). */
+export function restoreShelter(
+	code: string
+): Promise<{ ok: true; code: string; operation_status: string }> {
+	return serviceFetch(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/restore`, {
+		method: 'POST'
+	});
+}
+
+/** `GET /api/back-office/shelter/deleted` (FR-20), newest deletion first. */
+export function listDeletedShelters(): Promise<DeletedShelterSummary[]> {
+	return serviceFetch<DeletedShelterSummary[]>(`${SHELTER_ENDPOINT}/deleted`, {
+		cache: 'no-store'
+	});
 }
 
 export function createShelter(input: Shelter): Promise<{ ok: true; code: string }> {
@@ -85,11 +164,21 @@ export function getShelterCloseJob(code: string, jobId: string): Promise<Shelter
 	);
 }
 
+export type ZoneTransitionResponse = {
+	ok: true;
+	code: string;
+	zoneCode: string;
+	status: string;
+	rev: string;
+	capacity: number;
+	zone: Zone;
+};
+
 export function closeZone(
 	code: string,
 	zoneCode: string,
 	reason?: string
-): Promise<{ ok: true; code: string; zoneCode: string; status: string }> {
+): Promise<ZoneTransitionResponse> {
 	return serviceFetch(
 		`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/zones/${encodeURIComponent(zoneCode)}`,
 		{
@@ -99,10 +188,7 @@ export function closeZone(
 	);
 }
 
-export function reopenZone(
-	code: string,
-	zoneCode: string
-): Promise<{ ok: true; code: string; zoneCode: string; status: string }> {
+export function reopenZone(code: string, zoneCode: string): Promise<ZoneTransitionResponse> {
 	return serviceFetch(
 		`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/zones/${encodeURIComponent(zoneCode)}/reopen`,
 		{

@@ -216,10 +216,10 @@
 		unlinkingMfa = true;
 		try {
 			if (unlinkMfaProvider === 'thaid') {
-				await unlinkThaidMfa(selectedUser.name);
+				await unlinkThaidMfa(selectedUser.name, requestShelter);
 				toast.success(`ถอด ThaID MFA ของ "${selectedUser.name}" แล้ว`);
 			} else {
-				await unlinkGoogleMfa(selectedUser.name);
+				await unlinkGoogleMfa(selectedUser.name, requestShelter);
 				toast.success(`ถอด Google MFA ของ "${selectedUser.name}" แล้ว`);
 			}
 			unlinkMfaDialogOpen = false;
@@ -239,7 +239,7 @@
 		staffCardLoading = true;
 		staffCardDialogOpen = true;
 		try {
-			const card = await getStaffCard(user.name);
+			const card = await getStaffCard(user.name, requestShelter);
 			if (staffCardUser?.name === user.name) staffCard = card;
 		} catch (err) {
 			if (staffCardUser?.name !== user.name) return;
@@ -264,7 +264,7 @@
 		const target = staffCardUser;
 		rotating = true;
 		try {
-			const card = await rotateStaffCard(target.name);
+			const card = await rotateStaffCard(target.name, requestShelter);
 			rotateConfirmOpen = false;
 			if (staffCardUser?.name === target.name) {
 				staffCard = card;
@@ -290,7 +290,7 @@
 		if (!selectedUser) return;
 		resetting = true;
 		try {
-			const res = await adminResetPassword(selectedUser.name);
+			const res = await adminResetPassword(selectedUser.name, requestShelter);
 			temporaryPassword = res.temporary_password;
 			resetDialogOpen = false;
 			resetResultDialogOpen = true;
@@ -389,13 +389,13 @@
 				{#if !effectiveLock}
 					<div class="w-full min-w-0 space-y-2">
 						<label for="user-shelter-filter" class="text-xs font-semibold text-foreground"
-							>ศูนย์อพยพ</label
+							>ศูนย์พักพิง</label
 						>
 						<Select.Root type="single" bind:value={shelterDraft}>
 							<Select.Trigger
 								id="user-shelter-filter"
 								class="h-11 min-h-11 w-full min-w-0 rounded-xl border-input bg-background px-3 shadow-xs data-[size=default]:h-11"
-								aria-label="ศูนย์อพยพ"
+								aria-label="ศูนย์พักพิง"
 							>
 								<span class="truncate">
 									{shelterFilterOptions.find((option) => option.value === shelterDraft)?.label ??

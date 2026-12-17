@@ -15,7 +15,12 @@ import {
 import { ensureRoleCardToken } from '$lib/features/volunteers/server/public-schedule-action';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
-import type { CouchUserDoc } from '$lib/server/user-service';
+import {
+	assertManagerCoversTarget,
+	isDeletedUserDoc,
+	readManagerTarget,
+	type CouchUserDoc
+} from '$lib/server/user-service';
 import {
 	isValidStaffTokenHash,
 	parseStaffCardPayload,
@@ -47,7 +52,8 @@ const STAFF_CARD_LOOKUP_FIELDS = [
 	'personnel_type',
 	'display_name',
 	'position',
-	'staff_token_hash'
+	'staff_token_hash',
+	'deleted_at'
 ];
 
 async function findUsersByStaffTokenHash(hash: string): Promise<CouchUserDoc[]> {
@@ -71,7 +77,10 @@ export async function resolveStaffCard(
 	}
 	const parsed = parseStaffCardPayload(payload);
 	if (!parsed) throw new ServiceError('VALIDATION', 'QR ไม่ใช่บัตรเจ้าหน้าที่');
-	const matches = await findUsersByStaffTokenHash(parsed.hash);
+	// CR-171 FR-5 — a soft-deleted account keeps its hash but must scan like an unknown card.
+	const matches = (await findUsersByStaffTokenHash(parsed.hash)).filter(
+		(doc) => !isDeletedUserDoc(doc)
+	);
 	if (matches.length === 0) throw new ServiceError('NOT_FOUND', STAFF_CARD_NOT_FOUND);
 	if (matches.length > 1) {
 		console.warn(`[staff-card] hash shared by ${matches.length} users; rejecting scan`);
@@ -229,8 +238,13 @@ function isPrivilegedTarget(doc: CouchUserDoc): boolean {
 	return isSystemAdmin(doc.roles) || managerShelterCodes(doc.roles).length > 0;
 }
 
-async function readStaffTarget(name: string): Promise<CouchUserDoc> {
-	const doc = await readTarget(name);
+/**
+ * SA reads any account; a manager only one in the shelter they work in, with "not found" and
+ * "not in this shelter" answered alike before the volunteer `409` (CR-276 FR-11/12/14).
+ */
+async function readStaffTarget(caller: Caller, name: string): Promise<CouchUserDoc> {
+	const doc = caller.isSA ? await readTarget(name) : await readManagerTarget(caller, name);
+	if (isDeletedUserDoc(doc)) throw new ServiceError('NOT_FOUND', 'ไม่พบผู้ใช้'); // CR-171 FR-5
 	if (doc.volunteer_id || doc.personnel_type === 'volunteer') {
 		throw new ServiceError('CONFLICT', 'ผู้ใช้นี้ใช้บัตรจิตอาสา');
 	}
@@ -239,15 +253,12 @@ async function readStaffTarget(name: string): Promise<CouchUserDoc> {
 
 export async function rotateStaffCard(caller: Caller, name: string): Promise<StaffCardForPrint> {
 	assertUsersWritable();
-	const doc = await readStaffTarget(name);
+	const doc = await readStaffTarget(caller, name);
 	if (!caller.isSA) {
-		const managed = managerShelterCodes(caller.roles);
-		const targetCodes = shelterCodesFromRoles(doc.roles);
-		const coversEveryShelter =
-			targetCodes.length > 0 && targetCodes.every((code) => managed.includes(code));
-		if (!coversEveryShelter || isPrivilegedTarget(doc)) {
-			throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์ออก QR ใหม่ให้ผู้ใช้นี้');
-		}
+		// QR works across shelters, so a new one voids the card everywhere (CR-211 FR-SQR-12).
+		const message = 'ไม่มีสิทธิ์ออก QR ใหม่ให้ผู้ใช้นี้';
+		if (isPrivilegedTarget(doc)) throw new ServiceError('FORBIDDEN', message);
+		assertManagerCoversTarget(caller, doc.roles, message);
 	}
 	const newHash = await mintStaffTokenHash();
 	const put = await adminRaw(userPath(name), 'PUT', { ...doc, staff_token_hash: newHash });
@@ -262,15 +273,10 @@ export async function getStaffCardForAdmin(
 	caller: Caller,
 	name: string
 ): Promise<StaffCardForPrint> {
-	const doc = await readStaffTarget(name);
-	if (!caller.isSA) {
-		const managed = managerShelterCodes(caller.roles);
-		const inManagedShelter = shelterCodesFromRoles(doc.roles).some((code) =>
-			managed.includes(code)
-		);
-		if (!inManagedShelter || isPrivilegedTarget(doc)) {
-			throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์ดูบัตรของผู้ใช้นี้');
-		}
+	// A manager sees cards of the shelter they work in only (CR-276 FR-11): readStaffTarget.
+	const doc = await readStaffTarget(caller, name);
+	if (!caller.isSA && isPrivilegedTarget(doc)) {
+		throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์ดูบัตรของผู้ใช้นี้');
 	}
 	if (!isValidStaffTokenHash(doc.staff_token_hash)) {
 		throw new ServiceError('NOT_FOUND', 'ยังไม่มี QR กรุณากด "ออก QR ใหม่" เพื่อออกบัตร');

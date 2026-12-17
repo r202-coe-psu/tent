@@ -26,10 +26,13 @@
 		<!--
 			PSU cookie-consent banner (web-consent.psu.ac.th). Injected asynchronously so a slow or
 			unreachable consent host never blocks the app shell; its origin is allowed in
-			svelte.config.js kit.csp script-src.
+			svelte.config.js kit.csp script-src. The site key comes from PUBLIC_PSU_CONSENT_SITE_KEY
+			(substituted in hooks.server.ts); without one the banner is skipped.
 		-->
 		<script nonce="%sveltekit.nonce%">
 			(function () {
+				var siteKey = %psu.consent.key%;
+				if (!siteKey) return;
 				var s = document.createElement('script');
 				s.src = 'https://web-consent.psu.ac.th/static/js/psu-consent.min.js';
 				s.async = true;
@@ -37,8 +40,7 @@
 					if (!window.PSUConsent) return;
 					Promise.resolve(
 						window.PSUConsent.init({
-							siteKey:
-								'bcUMZiETvovLS4td7qV6CEqB1qXU4hk9gv4ezqlx248YQlkc1cJcckMTySj89txhYkLOoJenKjPBmd02Rf6AkiIMvk8uZl0gw51wTnWUiAr6Nj9uYI0SfbwLhUhA7spQ',
+							siteKey: siteKey,
 							language: 'th',
 							position: 'bottom',
 							primaryColor: '#3b82f6',

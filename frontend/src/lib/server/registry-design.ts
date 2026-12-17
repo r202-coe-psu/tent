@@ -288,7 +288,9 @@ export function registryHighestByCodePath(): string {
 /** Path for a normalized shelter-name lookup. */
 export function registryByNamePath(name: string): string {
 	const normalized = name.trim().replace(/\s+/g, ' ').toLowerCase();
+	// No `limit=1`: a hard-delete tombstone keeps its name (CR-277 FR-14) but frees it (FR-13), so
+	// the caller skips tombstones and needs every row with the name.
 	return `/${REGISTRY_DB}/${REGISTRY_DESIGN_ID}/_view/by_normalized_name?key=${encodeURIComponent(
 		JSON.stringify(normalized)
-	)}&include_docs=true&limit=1`;
+	)}&include_docs=true`;
 }
