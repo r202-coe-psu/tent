@@ -366,7 +366,7 @@
 		</Form.Field>
 
 		<div class="space-y-2">
-			<span class="text-sm font-medium">ความด่วนของงานอาสาสมัคร / URGENCY</span>
+			<span class="text-sm font-medium">ความด่วนของงานอาสาสมัคร</span>
 			<div class="grid grid-cols-2 gap-2">
 				<Button
 					type="button"
