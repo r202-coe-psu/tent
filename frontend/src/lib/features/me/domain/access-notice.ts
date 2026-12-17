@@ -1,4 +1,4 @@
-import { isSystemAdmin } from '$lib/auth/roles';
+import { isSystemAdmin, parseCompoundCapability } from '$lib/auth/roles';
 
 /**
  * Why a signed-in account holds no role (#1077, draft CR amending CR-221), as
@@ -53,7 +53,10 @@ export function accessNoticeText(
 			body: 'ติดต่อผู้ประสานงานอาสาสมัครหรือผู้จัดการศูนย์ที่คุณช่วยงาน เพื่อขอสิทธิ์ใช้งานระบบ'
 		};
 	}
-	const what = notice.role ? `สิทธิ์ ${roleLabel(notice.role)} ` : 'สิทธิ์';
+	// The audit keeps the compound role (`SH001:kitchen_staff`); the sentence names the shelter
+	// itself, so the label leaves the code out.
+	const role = notice.role && (parseCompoundCapability(notice.role)?.capability ?? notice.role);
+	const what = role ? `สิทธิ์ตำแหน่ง${roleLabel(role)} ` : 'สิทธิ์';
 	return {
 		title: ENDED_TITLE[notice.reason],
 		body: `${what}ที่${notice.shelter_name} สิ้นสุดเมื่อ ${formatDate(notice.ended_at)} — ติดต่อผู้ประสานงานอาสาสมัครของศูนย์เพื่อขอสิทธิ์ใหม่`

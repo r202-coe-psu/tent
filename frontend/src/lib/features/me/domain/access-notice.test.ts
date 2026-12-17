@@ -39,6 +39,26 @@ describe('accessNoticeText (#1077)', () => {
 		expect(text.body).toContain('ติดต่อผู้ประสานงานอาสาสมัคร');
 	});
 
+	it('names the role without the shelter code the sentence already gives', () => {
+		const text = accessNoticeText(
+			{
+				kind: 'ended',
+				shelter_code: 'SH001',
+				shelter_name: 'ศูนย์หนึ่ง',
+				role: 'SH001:kitchen_staff',
+				reason: 'expired',
+				ended_at: '2026-11-20T00:00:00.000Z'
+			},
+			label,
+			date
+		);
+		expect(text.body).toBe(
+			'สิทธิ์ตำแหน่งฝ่ายครัว ที่ศูนย์หนึ่ง สิ้นสุดเมื่อ 20 พ.ย. 69 — ติดต่อผู้ประสานงานอาสาสมัครของศูนย์เพื่อขอสิทธิ์ใหม่'
+		);
+		expect(text.body).not.toContain('SH001');
+		expect(text.body).not.toMatch(/\s{2}/);
+	});
+
 	it('names a revoked grant as revoked', () => {
 		const text = accessNoticeText(
 			{

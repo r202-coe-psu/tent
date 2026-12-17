@@ -51,13 +51,16 @@ describe('MyAccessNotice (#1077)', () => {
 				kind: 'ended',
 				shelter_code: 'SH001',
 				shelter_name: 'ศูนย์ทดสอบ',
-				role: 'registration_staff',
+				role: 'SH001:registration_staff',
 				reason: 'expired',
 				ended_at: '2026-12-09T15:48:13.697Z'
 			}
 		});
 		expect(box.dataset.notice).toBe('ended');
 		expect(box.textContent).toContain('สิทธิ์ใช้งานระบบของคุณหมดอายุแล้ว');
+		// The role label leaves out the shelter code: the sentence names the shelter already.
+		expect(box.textContent).toContain('สิทธิ์ตำแหน่งเจ้าหน้าที่ลงทะเบียน ที่ศูนย์ทดสอบ');
+		expect(box.textContent).not.toContain('(SH001)');
 		expect(box.querySelector('button')).toBeNull();
 	});
 
