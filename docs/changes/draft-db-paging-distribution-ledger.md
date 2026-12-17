@@ -5,7 +5,7 @@ status: proposed
 date: 2026-12-09
 updated: 2026-12-17
 requested_by: "@mhapong (#1549, #1550, #1545 — sub-issue ของ #1502; #1534, #1605, #1635 — หน้าจิตอาสา)"
-decided_by: <รอ @Jackyzaz>
+decided_by: <รอ @fishcanwalk>
 layer: volatile
 affects:
   # ส่วน A (#1549)
@@ -76,7 +76,7 @@ affects:
 | | |
 | --- | --- |
 | ชื่อ Doc | กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP), หน้าเคลื่อนไหวคลัง, หน้าจิตอาสา |
-| สถานะ | proposed (รอ @Jackyzaz approve) |
+| สถานะ | proposed (รอ @fishcanwalk approve) |
 | เปิดโดย | @mhapong |
 | Module | shelters · distribution · sop-ratios · operations (คลัง) · volunteers |
 | วันที่ | 2026-12-09 (แก้ล่าสุด 2026-12-17) |
@@ -296,7 +296,7 @@ affects:
 
 ## Decision
 
-ตัดสินแล้ว (2026-12-16, รอ @Jackyzaz approve):
+ตัดสินแล้ว (2026-12-16, รอ @fishcanwalk approve):
 1. [A] ค้นชื่อจิตอาสาบนแผงประวัติใช้การค้นของส่วน E · A implement หลัง E
 2. [A] ตัวเลข "คน" บนแผงประวัติคงไว้ ยอมรับคำขอ ~2,000 แถว (id อย่างเดียว) เมื่อเปิดแผง
 3. [A] รวมการ์ดแจกบนหน้าด่านแจกเข้า CR นี้ (view `distribution_log_by_ticket_item`) ผู้อ่านตาม `recipient_id` ยังอยู่นอก CR
@@ -306,7 +306,7 @@ affects:
 7. [G] bump view manifest ครั้งเดียวใน PR view แยก merge ก่อน PR โค้ดของแต่ละส่วน
 8. [G] การแก้ `schema.md` อยู่ใน PR เอกสารนี้ merge พร้อม CR หลัง approve เท่านั้น
 
-ตัดสินก่อนหน้า: [D] ใช้ 5 index (ตัด `(type, job_id, status)` และไม่เพิ่ม `(type, status)`), ไม่ใช้ `allow_fallback: false`, ระบุ `ddoc` ทุก index, ศูนย์ใหม่ไม่ warm-up · [E] ใช้ view แทน flag บนเอกสาร, ความปลอดภัยข้อมูลเป็นหลัก, หน้าเว็บเติม `pending` ทันทีหลังบันทึก catalog, worker ลบ `pending` ของทักษะที่เลิกควบคุมโดยอยู่ใน worker เดิมตัวเดียว · ผู้ approve CR = @Jackyzaz
+ตัดสินก่อนหน้า: [D] ใช้ 5 index (ตัด `(type, job_id, status)` และไม่เพิ่ม `(type, status)`), ไม่ใช้ `allow_fallback: false`, ระบุ `ddoc` ทุก index, ศูนย์ใหม่ไม่ warm-up · [E] ใช้ view แทน flag บนเอกสาร, ความปลอดภัยข้อมูลเป็นหลัก, หน้าเว็บเติม `pending` ทันทีหลังบันทึก catalog, worker ลบ `pending` ของทักษะที่เลิกควบคุมโดยอยู่ใน worker เดิมตัวเดียว · ผู้ approve CR = @fishcanwalk (เปลี่ยนจาก @Jackyzaz ตามที่ผู้ใช้สั่ง 2026-12-17)
 
 ## Changes Log
 
@@ -323,3 +323,4 @@ affects:
 - 2026-12-12 แก้ตาม review #1676: ตัดข้อความที่อ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว · ค้นชื่อจิตอาสาของส่วน A เปลี่ยนเป็นใช้การค้นของส่วน E · ส่วน D เพิ่มข้อลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่า
 - 2026-12-16 แก้ตามรีวิวตัวเอง (เลข manifest, เลขบรรทัด, ประโยคความคืบหน้าส่วนตัว, เรียง log) · ผู้ใช้ตัดสิน NEEDS DECISION ทั้ง 8 ข้อ (ดู Decision) view ใหม่รวมเป็น 5 ตัว
 - 2026-12-17 ผู้ใช้ (@mhapong) สั่ง: ลบ Acceptance และเลขข้อ FR/SEC และใช้รูปแบบ Docs Header · Summary · Why · Changes · Decision · Changes Log · เขียนใหม่ทั้งฉบับ (ยุบหัวข้อ เหตุผลลำดับ field/ผลวัด/ตารางข้อกำหนด/Impact/Migration เข้า Why และ Changes) และแก้ข้อผิดตามรีวิว @fishcanwalk 2026-12-16: index ตามผู้รับ `distlog-type-recipient-status-idx` ที่ develop deploy อยู่แล้วต้องคงใน §7 · endkey ของ prefix ใบบริจาคส่วน C · ลำดับรายชื่ออาสาส่วน E เป็นพฤติกรรมที่เปลี่ยน · ทักษะที่ถูกเอาออกจากโปรไฟล์ไม่ค้างในกลุ่มต้องตรวจ · เพดาน 50 ใบของค้นชื่อผู้บริจาค · รวม `$and` ของ selector ส่วน C · ตัดสินหน้าหมดจากแถวที่ CouchDB ตอบ · ปุ่มแจกรอ view โหลดเสร็จ
+- 2026-12-17 ผู้ใช้ (@mhapong) สั่งเปลี่ยนผู้ approve จาก @Jackyzaz เป็น @fishcanwalk (ไม่ต้องขอ review จาก @Jackyzaz และ kong แล้ว)
