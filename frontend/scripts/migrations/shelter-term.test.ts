@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { findOldTermPaths, parseMigrationArgs, planTermMigration } from './shelter-term';
+import {
+	findLeftoverTermPaths,
+	findOldTermPaths,
+	parseMigrationArgs,
+	planTermMigration
+} from './shelter-term';
 
 const NOW = '2026-12-15T03:00:00.000Z';
 const RUN = 'shelter-term-1';
@@ -71,6 +76,42 @@ describe('findOldTermPaths', () => {
 		expect(
 			findOldTermPaths({ _rev: 'ศูนย์อพยพ', a: { b: ['x', 'ไปศูนย์อพยพ'] }, c: 'ok' })
 		).toEqual(['a.b[1]']);
+	});
+});
+
+describe('findLeftoverTermPaths', () => {
+	it('reports unmigrated fields on a partially migrated registry shelter during dry-run', () => {
+		const doc = {
+			_id: 'shelter:01',
+			type: 'shelter',
+			name: 'ศูนย์อพยพ ม.อ.',
+			name_short: 'ศูนย์อพยพ ม.อ.'
+		};
+		expect(
+			findLeftoverTermPaths(doc, { isRegistry: true, write: false, now: NOW, runId: RUN })
+		).toEqual(['name_short']);
+	});
+
+	it('returns empty during dry-run when migration rewrites every old-term field on the doc', () => {
+		const doc = {
+			_id: 'shelter:01',
+			type: 'shelter',
+			name: 'ศูนย์อพยพ ม.อ.'
+		};
+		expect(
+			findLeftoverTermPaths(doc, { isRegistry: true, write: false, now: NOW, runId: RUN })
+		).toEqual([]);
+	});
+
+	it('reports remaining fields on the stored doc in write mode (e.g. after a failed PUT)', () => {
+		const doc = {
+			_id: 'shelter:01',
+			type: 'shelter',
+			name: 'ศูนย์อพยพ ม.อ.'
+		};
+		expect(
+			findLeftoverTermPaths(doc, { isRegistry: true, write: true, now: NOW, runId: RUN })
+		).toEqual(['name']);
 	});
 });
 

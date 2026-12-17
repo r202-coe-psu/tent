@@ -99,3 +99,19 @@ export function findOldTermPaths(value: unknown, path = ''): string[] {
 	}
 	return [];
 }
+
+/**
+ * Dotted paths of fields that still hold the old term after this run.
+ * In dry-run for `registry` docs, inspects the post-migration doc so unmigrated fields
+ * (e.g. `name_short`) on a partially migrated doc are still reported as leftovers.
+ */
+export function findLeftoverTermPaths(
+	doc: CouchDoc,
+	options: { isRegistry: boolean; write: boolean; now: string; runId: string }
+): string[] {
+	const planned =
+		options.isRegistry && !options.write
+			? planTermMigration(doc, options.now, options.runId)
+			: null;
+	return findOldTermPaths(planned ? planned.doc : doc);
+}

@@ -206,6 +206,8 @@ export function buildUpdatePayload(
 /** label → code map + the set of valid codes, for one master_data list. */
 export interface MasterLookup {
 	byLabel: Map<string, string>;
+	/** `label_en` → code map, used as fallback for legacy `"<old label_th> (<label_en>)"` cells. */
+	byLabelEn: Map<string, string>;
 	codes: Set<string>;
 	/** Codes in `codes` whose item is `inactive` — resolvable, but not freely assignable. */
 	inactiveCodes: Set<string>;
@@ -226,6 +228,7 @@ export function buildMasterLookup(
 	}[]
 ): MasterLookup {
 	const byLabel = new Map<string, string>();
+	const byLabelEn = new Map<string, string>();
 	const codes = new Set<string>();
 	const inactiveCodes = new Set<string>();
 	let defaultCode: string | null = null;
@@ -246,12 +249,25 @@ export function buildMasterLookup(
 			if (inactive && holder !== undefined && !inactiveCodes.has(holder)) continue;
 			byLabel.set(key, it.code);
 		}
+		const enKey = it.label_en?.trim();
+		if (enKey) {
+			const holder = byLabelEn.get(enKey);
+			if (!(inactive && holder !== undefined && !inactiveCodes.has(holder))) {
+				byLabelEn.set(enKey, it.code);
+			}
+		}
 	}
-	return { byLabel, codes, inactiveCodes, defaultCode };
+	return { byLabel, byLabelEn, codes, inactiveCodes, defaultCode };
 }
 
 function emptyLookup(): MasterLookup {
-	return { byLabel: new Map(), codes: new Set(), inactiveCodes: new Set(), defaultCode: null };
+	return {
+		byLabel: new Map(),
+		byLabelEn: new Map(),
+		codes: new Set(),
+		inactiveCodes: new Set(),
+		defaultCode: null
+	};
 }
 
 /** An empty lookup set — for tests / when master data is unavailable. */
@@ -375,6 +391,9 @@ function resolveMaster(
 	if (lookup.codes.has(value)) return value;
 	const code = lookup.byLabel.get(value);
 	if (code) return code;
+	const parenEn = /^.+\s\(([^()]+)\)$/.exec(value)?.[1]?.trim();
+	const codeByEn = parenEn ? lookup.byLabelEn.get(parenEn) : undefined;
+	if (codeByEn) return codeByEn;
 	sink.push(header, `ไม่พบ "${value}" ในรายการ${header}`);
 	return null;
 }

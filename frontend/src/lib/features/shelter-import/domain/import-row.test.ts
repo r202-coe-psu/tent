@@ -136,6 +136,7 @@ describe('validateRow — happy path', () => {
 	it('reads site kinds written by the pre-CR-198 template ("label_th (label_en)")', () => {
 		for (const [cell, code] of [
 			['ศูนย์พักพิง (Evacuation Center)', 'evacuation_center'],
+			['ศูนย์อพยพ (Evacuation Center)', 'evacuation_center'],
 			['บ้านพี่เลี้ยง (Host House)', 'host_house']
 		]) {
 			const r = validateRow(baseRow({ [H.site_kind]: cell }), 1, lookups());

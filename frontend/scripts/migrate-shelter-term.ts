@@ -21,7 +21,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-	findOldTermPaths,
+	findLeftoverTermPaths,
 	parseMigrationArgs,
 	planTermMigration,
 	type CouchDoc,
@@ -145,9 +145,12 @@ async function main() {
 		if (dbs.status >= 400) throw new Error(`โหลดรายชื่อ DB ไม่สำเร็จ (${dbs.status})`);
 		for (const db of (dbs.data as string[]).filter((name) => !name.startsWith('_'))) {
 			for await (const doc of allDocs(db)) {
-				// In dry-run the registry docs above would be rewritten; only list what stays behind.
-				if (db === REGISTRY_DB && planTermMigration(doc, now, runId)) continue;
-				const fields = findOldTermPaths(doc);
+				const fields = findLeftoverTermPaths(doc, {
+					isRegistry: db === REGISTRY_DB,
+					write: args.write,
+					now,
+					runId
+				});
 				if (fields.length) leftovers.push({ db, _id: doc._id, type: doc.type, fields });
 			}
 		}
