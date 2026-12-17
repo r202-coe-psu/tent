@@ -152,7 +152,7 @@ async function openBoardWithRecipe(browser: Browser): Promise<{
 		.getByRole('spinbutton');
 	await expect(target).toHaveValue('1');
 	const bom = page.locator('[data-slot="card"]').filter({
-		hasText: '2. คำนวณวัตถุดิบ & สต็อกในคลัง'
+		hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 	});
 	return { page, target, bom };
 }
@@ -325,7 +325,7 @@ test.describe(
 				`/back-office/kitchen/production-board/${sessionId}?plan_id=${encodeURIComponent(planId)}`
 			);
 			const bom = page.locator('[data-slot="card"]').filter({
-				hasText: '2. คำนวณวัตถุดิบ & สต็อกในคลัง'
+				hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 			});
 			return { page, bom };
 		}
