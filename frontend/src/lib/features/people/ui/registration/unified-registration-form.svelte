@@ -127,6 +127,29 @@
 		saveRegistrationDraft
 	} from '../../data/registration-draft.storage';
 	import { hasRegistrationDraftContent } from '../../domain/registration-draft';
+	import {
+		canJumpToRegistrationStep,
+		countRegistrationFieldsToFix,
+		editRegistrationStepFromReview,
+		goToNextRegistrationStep,
+		goToPreviousRegistrationStep,
+		initialRegistrationWizardState,
+		jumpToRegistrationStep,
+		memberIndexesWithErrors,
+		petIndexesWithErrors,
+		registrationEntriesForStep,
+		registrationStepsWithErrors,
+		registrationWizardProgress,
+		registrationWizardStepIndex,
+		registrationWizardSteps,
+		type RegistrationWizardState,
+		type RegistrationWizardStepId
+	} from '../../domain/registration-wizard';
+	import { REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
+	import RegistrationWizardShell from './registration-wizard-shell.svelte';
+	import UnifiedRegistrationMemberCard from './unified-registration-member-card.svelte';
+	import type { WizardRailStep, WizardSummaryItem } from './registration-wizard-view';
+	import type { Snippet } from 'svelte';
 
 	type FormSectionId = 'address' | 'pets' | 'vehicles' | 'members';
 	type ActiveRegistrationItem = { kind: 'member' | 'pet'; index: number; total: number };
@@ -170,7 +193,13 @@
 		bookableShelterCodes = [],
 		consent,
 		consentAcknowledgement,
-		children
+		wizard = false,
+		shelterStep,
+		shelterSummary = null,
+		onShelterStepNext,
+		reviewTop,
+		requestedStep = $bindable(null),
+		children: extras
 	}: {
 		channel?: UnifiedRegistrationChannel;
 		mode?: 'create' | 'report-in';
@@ -228,7 +257,13 @@
 		consentAcknowledgement?: (
 			household: UnifiedRegistrationInput['household']
 		) => ConsentAcknowledgement | undefined;
-		children?: import('svelte').Snippet<[{ household: UnifiedRegistrationInput['household'] }]>;
+		wizard?: boolean;
+		shelterStep?: Snippet;
+		shelterSummary?: string | null;
+		onShelterStepNext?: () => boolean;
+		reviewTop?: Snippet;
+		requestedStep?: RegistrationWizardStepId | null;
+		children?: Snippet<[{ household: UnifiedRegistrationInput['household'] }]>;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
@@ -366,6 +401,7 @@
 				: null
 		};
 		const current = $state.snapshot({ household: currentHousehold, members });
+		const draftStep = wizard ? wizardState.step : null;
 		if (draftSent) return;
 		// Only autosave when the user has actually edited the form, preventing mount-time
 		// re-saving of restored drafts which slides the 2-hour TTL indefinitely.
@@ -373,7 +409,7 @@
 		if (autosaveTimer) clearTimeout(autosaveTimer);
 		autosaveTimer = setTimeout(() => {
 			if (draftSent) return;
-			saveRegistrationDraft(draftKey, current.household, current.members);
+			saveRegistrationDraft(draftKey, current.household, current.members, Date.now(), draftStep);
 		}, 500);
 		return () => {
 			if (autosaveTimer) clearTimeout(autosaveTimer);
@@ -435,6 +471,31 @@
 	let petItems = $state<PetCardItem[]>(
 		untrack(() => parseInitialPets(household.pets as PetGroup[]).items)
 	);
+
+	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
+	const resumeAtContact = untrack(
+		() =>
+			wizard &&
+			channel === 'public' &&
+			typeof window !== 'undefined' &&
+			new URLSearchParams(window.location.search).get('thaid') === 'autofill'
+	);
+	let wizardState = $state<RegistrationWizardState>(
+		untrack(() =>
+			initialRegistrationWizardState(
+				channel,
+				resumeAtContact ? 'contact' : (restoredDraft?.step ?? null)
+			)
+		)
+	);
+	let wizardAlertKind = $state<'continue' | 'save' | 'names' | null>(null);
+	let wizardTopEl = $state<HTMLElement | null>(null);
+	let editingMemberIndex = $state<number | null>(null);
+	let memberEditSnapshot: UnifiedMemberWithMeta | null = null;
+	let memberEditIsNew = false;
+	let editingPetId = $state<number | null>(null);
+	let petEditSnapshot: PetCardItem | null = null;
+	let petEditIsNew = false;
 
 	/** Create-path residence join — at most one of id (onsite) / token (public). */
 	let joinHouseholdId = $state<string | null>(null);
@@ -1841,11 +1902,320 @@
 	 * submit.
 	 */
 	const liveEntries = $derived(submittedEntries ? collectValidation().entries : null);
-	const visibleErrors = $derived(
-		toRegistrationFieldErrors(
-			submittedEntries && liveEntries ? stillInvalidEntries(submittedEntries, liveEntries) : []
-		)
+	const shownEntries = $derived(
+		submittedEntries && liveEntries ? stillInvalidEntries(submittedEntries, liveEntries) : []
 	);
+	const visibleErrors = $derived(toRegistrationFieldErrors(shownEntries));
+
+	const wizardLiveEntries = $derived(wizard ? collectValidation().entries : []);
+	const wizardSteps = $derived(registrationWizardSteps(channel));
+	const wizardFlaggedSteps = $derived(new Set(registrationStepsWithErrors(shownEntries, channel)));
+	const flaggedMembers = $derived(memberIndexesWithErrors(shownEntries));
+	const incompleteMembers = $derived(memberIndexesWithErrors(wizardLiveEntries));
+	const flaggedPets = $derived(petIndexesWithErrors(wizardLiveEntries));
+	const activePetEditId = $derived(
+		editingPetId !== null && petItems.some((pet) => pet.id === editingPetId) ? editingPetId : null
+	);
+	const wizardEditing = $derived(editingMemberIndex !== null || activePetEditId !== null);
+	const wizardProgress = $derived(registrationWizardProgress(channel, wizardState.step));
+	const wizardAlert = $derived.by(() => {
+		if (!wizardAlertKind || shownEntries.length === 0) return null;
+		if (wizardAlertKind === 'names') return tw.membersMissingNames;
+		const count = countRegistrationFieldsToFix(shownEntries);
+		return wizardAlertKind === 'save' ? tw.fixFieldsToSave(count) : tw.fixFieldsToContinue(count);
+	});
+	const wizardFocusTitle = $derived(
+		editingMemberIndex !== null
+			? tw.editMemberTitle
+			: activePetEditId !== null
+				? tw.editPetTitle
+				: null
+	);
+
+	function wizardStepLabel(step: RegistrationWizardStepId): string {
+		switch (step) {
+			case 'shelter':
+				return tw.stepShelter;
+			case 'contact':
+				return hasJoinSelection ? tw.stepContactJoin : tw.stepContact;
+			case 'address':
+				return tw.stepAddress;
+			case 'members':
+				return tw.stepMembers;
+			case 'pets':
+				return tw.stepPets;
+			case 'vehicles':
+				return tw.stepVehicles;
+			case 'review':
+				return channel === 'public' ? tw.stepReviewPublic : tw.stepReviewOnsite;
+		}
+	}
+
+	function wizardStepSummary(step: RegistrationWizardStepId): string | null {
+		switch (step) {
+			case 'shelter':
+				return shelterSummary;
+			case 'contact': {
+				const head = members[0];
+				if (!head) return null;
+				const name = formatPersonName({
+					first_name: head.first_name ?? '',
+					last_name: head.last_name
+				});
+				return [name, head.phone?.trim()].filter(Boolean).join(' · ') || null;
+			}
+			case 'address':
+				return (
+					[household.address_no, household.subdistrict, household.district, household.province]
+						.map((part) => part?.trim())
+						.filter(Boolean)
+						.join(' ') || null
+				);
+			case 'members': {
+				const vulnerable = members.filter((m) => (m.vulnerable_groups?.length ?? 0) > 0).length;
+				return [
+					tw.peopleCount(summaryTotalMembers),
+					vulnerable ? tw.vulnerableCount(vulnerable) : ''
+				]
+					.filter(Boolean)
+					.join(' · ');
+			}
+			case 'pets':
+				return summaryTotalPets > 0 ? tw.petsCount(summaryTotalPets) : tw.none;
+			case 'vehicles': {
+				const count = household.vehicles?.length ?? 0;
+				return (
+					[count ? tw.vehiclesCount(count) : '', assetDescription.trim() ? tw.hasAssets : '']
+						.filter(Boolean)
+						.join(' · ') || tw.none
+				);
+			}
+			case 'review':
+				return null;
+		}
+	}
+
+	const wizardRailSteps = $derived.by((): WizardRailStep[] => {
+		const reachedIndex = registrationWizardStepIndex(channel, wizardState.reached);
+		return wizardSteps.map((id, index) => {
+			const status: WizardRailStep['status'] =
+				id === wizardState.step ? 'current' : index <= reachedIndex ? 'done' : 'todo';
+			return {
+				id,
+				label: wizardStepLabel(id),
+				summary: status === 'done' ? wizardStepSummary(id) : null,
+				status,
+				hasErrors: wizardFlaggedSteps.has(id),
+				enabled:
+					!fieldsLocked && !wizardEditing && canJumpToRegistrationStep(wizardState, channel, id)
+			};
+		});
+	});
+
+	const wizardSummaryItems = $derived.by((): WizardSummaryItem[] | undefined => {
+		if (channel !== 'public') return undefined;
+		const currentIndex = registrationWizardStepIndex(channel, wizardState.step);
+		const reachedIndex = registrationWizardStepIndex(channel, wizardState.reached);
+		return wizardSteps
+			.filter((id) => id !== 'review')
+			.map((id) => {
+				const index = registrationWizardStepIndex(channel, id);
+				const filled = index < currentIndex || (index < reachedIndex && id !== wizardState.step);
+				return { id, label: wizardStepLabel(id), value: filled ? wizardStepSummary(id) : null };
+			});
+	});
+
+	const reviewItems = $derived(
+		wizardSteps
+			.filter((id) => id !== 'review')
+			.map((id) => ({ id, label: wizardStepLabel(id), value: wizardStepSummary(id) }))
+	);
+
+	$effect(() => {
+		if (!wizard) return;
+		const head = members[0];
+		const phone = head?.phone ? sanitizePhoneTyping(head.phone) : '';
+		if (untrack(() => searchPhoneQuery) !== phone) searchPhoneQuery = phone;
+	});
+
+	$effect(() => {
+		if (!wizard || !requestedStep) return;
+		const target = requestedStep;
+		untrack(() => {
+			moveWizard(jumpToRegistrationStep(wizardState, channel, target));
+			requestedStep = null;
+		});
+	});
+
+	async function scrollWizardIntoView() {
+		await tick();
+		wizardTopEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	function clearWizardErrors() {
+		submittedEntries = null;
+		firstErrorMember = null;
+		wizardAlertKind = null;
+	}
+
+	function moveWizard(next: RegistrationWizardState) {
+		if (next === wizardState) return;
+		clearWizardErrors();
+		wizardState = next;
+		void scrollWizardIntoView();
+	}
+
+	async function showWizardIssues(
+		issues: RegistrationErrorEntry[],
+		kind: 'continue' | 'save' | 'names' = 'continue'
+	) {
+		submittedEntries = issues;
+		firstErrorMember =
+			issues
+				.map((entry) => (entry.path[0] === 'members' ? entry.path[1] : undefined))
+				.filter((index): index is number => typeof index === 'number')
+				.sort((a, b) => a - b)[0] ?? null;
+		validationSeq += 1;
+		wizardAlertKind = kind;
+		await tick();
+		if (!focusFirstInvalid()) wizardTopEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	}
+
+	function wizardNext() {
+		if (fieldsLocked) return;
+		const step = wizardState.step;
+		if (step === 'shelter') {
+			if (onShelterStepNext && !onShelterStepNext()) return;
+			moveWizard(goToNextRegistrationStep(wizardState, channel));
+			return;
+		}
+		const issues = registrationEntriesForStep(collectValidation().entries, step, channel);
+		if (issues.length > 0) {
+			const missingName = issues.some(
+				(entry) => entry.path[0] === 'members' && entry.path[2] === 'first_name'
+			);
+			void showWizardIssues(
+				issues,
+				step === 'members' && missingName && channel === 'onsite' ? 'names' : 'continue'
+			);
+			return;
+		}
+		moveWizard(goToNextRegistrationStep(wizardState, channel));
+	}
+
+	function wizardBack() {
+		if (fieldsLocked) return;
+		moveWizard(goToPreviousRegistrationStep(wizardState, channel));
+	}
+
+	function wizardJump(step: RegistrationWizardStepId) {
+		if (fieldsLocked || wizardEditing) return;
+		moveWizard(jumpToRegistrationStep(wizardState, channel, step));
+	}
+
+	function wizardEditFromReview(step: RegistrationWizardStepId) {
+		if (fieldsLocked) return;
+		moveWizard(editRegistrationStepFromReview(wizardState, channel, step));
+	}
+
+	function beginMemberEdit(index: number, isNew: boolean) {
+		if (fieldsLocked || !members[index]) return;
+		memberEditSnapshot = isNew ? null : ($state.snapshot(members[index]) as UnifiedMemberWithMeta);
+		memberEditIsNew = isNew;
+		editingMemberIndex = index;
+		void scrollWizardIntoView();
+	}
+
+	function closeMemberEditor() {
+		editingMemberIndex = null;
+		memberEditSnapshot = null;
+		memberEditIsNew = false;
+		wizardAlertKind = null;
+		void scrollWizardIntoView();
+	}
+
+	function cancelMemberEdit() {
+		const index = editingMemberIndex;
+		if (index === null) return;
+		if (memberEditIsNew) {
+			members = members.filter((_, i) => i !== index);
+		} else if (memberEditSnapshot) {
+			members[index] = memberEditSnapshot;
+			members = [...members];
+		}
+		submittedEntries = null;
+		closeMemberEditor();
+	}
+
+	function saveMemberEdit() {
+		const index = editingMemberIndex;
+		if (index === null) return;
+		const issues = collectValidation().entries.filter(
+			(entry) => entry.path[0] === 'members' && entry.path[1] === index
+		);
+		if (issues.length > 0) {
+			void showWizardIssues(issues, 'save');
+			return;
+		}
+		submittedEntries = null;
+		markDirty();
+		closeMemberEditor();
+	}
+
+	function removeWizardMember(index: number) {
+		if (fieldsLocked || index === 0 || !members[index]) return;
+		members = members.filter((_, i) => i !== index);
+		submittedEntries = null;
+		markDirty();
+		closeMemberEditor();
+	}
+
+	function beginPetEdit(id: number, isNew: boolean) {
+		const pet = petItems.find((item) => item.id === id);
+		if (fieldsLocked || !pet) return;
+		petEditSnapshot = isNew ? null : ($state.snapshot(pet) as PetCardItem);
+		petEditIsNew = isNew;
+		editingPetId = id;
+		void scrollWizardIntoView();
+	}
+
+	function closePetEditor() {
+		editingPetId = null;
+		petEditSnapshot = null;
+		petEditIsNew = false;
+		wizardAlertKind = null;
+		submittedEntries = null;
+		void scrollWizardIntoView();
+	}
+
+	function cancelPetEdit() {
+		const id = activePetEditId;
+		if (id === null) return;
+		if (petEditIsNew) {
+			petItems = petItems.filter((pet) => pet.id !== id);
+		} else if (petEditSnapshot) {
+			const snapshot = petEditSnapshot;
+			petItems = petItems.map((pet) => (pet.id === id ? snapshot : pet));
+		}
+		onPetsSynced();
+		closePetEditor();
+	}
+
+	function savePetEdit() {
+		const id = activePetEditId;
+		if (id === null) return;
+		const index = petItems.findIndex((pet) => pet.id === id);
+		const issues = collectValidation().entries.filter(
+			(entry) =>
+				entry.path[0] === 'household' && entry.path[1] === 'pets' && entry.path[2] === index
+		);
+		if (issues.length > 0) {
+			void showWizardIssues(issues, 'save');
+			return;
+		}
+		onPetsSynced();
+		closePetEditor();
+	}
 
 	/**
 	 * Lists every issue in the summary banner, then takes the user straight to the
@@ -1897,6 +2267,14 @@
 		const { parsed, entries, fallbackSection } = collectValidation();
 
 		if (!parsed.success || entries.length > 0) {
+			if (wizard) {
+				const target = registrationStepsWithErrors(entries, channel)[0] ?? 'review';
+				if (target !== wizardState.step) {
+					wizardState = jumpToRegistrationStep(wizardState, channel, target);
+				}
+				await showWizardIssues(registrationEntriesForStep(entries, target, channel));
+				return;
+			}
 			submittedEntries = entries;
 			firstErrorMember =
 				entries
@@ -2036,6 +2414,343 @@
 	</div>
 {/snippet}
 
+{#snippet headThaid()}
+	{#if thaidEnabled && canScanThaidForHead({ channel, mode })}
+		<ThaidActionButton
+			shelterCode={shelterCode || (enableUnassignedPhoto ? 'unassigned' : '')}
+			disabled={fieldsLocked}
+			onConnect={channel === 'public' ? undefined : () => (headScanOpen = true)}
+		/>
+		{#if channel !== 'public'}
+			<ThaidMemberScanDialog
+				bind:open={headScanOpen}
+				memberLabel={t.thaidScanHead}
+				onscanned={handleThaiDAutofill}
+			/>
+		{/if}
+	{/if}
+{/snippet}
+
+{#snippet familyPhoneSearch()}
+	{#if enableResidenceJoin}
+		<div class="my-4 space-y-3 rounded-xl border border-border/60 bg-muted/10 p-3 sm:mb-5">
+			<div class="flex items-center justify-between gap-2">
+				<p class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+					<Search class="size-3.5 text-primary" />
+					<span>
+						{channel === 'public' ? t.familySearchTitlePublic : t.familySearchTitle}
+					</span>
+				</p>
+			</div>
+			<div class="relative w-full">
+				<Input
+					type="tel"
+					inputmode="tel"
+					maxlength={15}
+					aria-label={channel === 'public' ? t.familySearchTitlePublic : t.familySearchTitle}
+					placeholder={t.familySearchPlaceholder}
+					value={searchPhoneQuery}
+					oninput={(e) => {
+						searchPhoneQuery = sanitizePhoneTyping((e.currentTarget as HTMLInputElement).value);
+						createNewConfirmed = false;
+					}}
+					onblur={() => (searchPhoneTouched = true)}
+					disabled={fieldsLocked || hasJoinSelection}
+					aria-invalid={!!searchPhoneError}
+					aria-describedby={searchPhoneError ? 'family-search-phone-error' : undefined}
+					class="h-9 w-full pr-7 text-sm"
+				/>
+				{#if searchPhoneQuery && !hasJoinSelection}
+					<button
+						type="button"
+						class="absolute top-2.5 right-2.5 text-xs text-muted-foreground hover:text-foreground"
+						onclick={() => {
+							searchPhoneQuery = '';
+							searchPhoneTouched = false;
+							clearPhoneSearchFeedback();
+						}}
+						title={t.familySearchClear}
+						aria-label={t.familySearchClear}
+					>
+						✕
+					</button>
+				{/if}
+			</div>
+			{#if searchPhoneError}
+				<p id="family-search-phone-error" class="text-2xs text-destructive">
+					{searchPhoneError}
+				</p>
+			{/if}
+			{#if channel === 'public'}
+				<p class="text-2xs text-muted-foreground">{t.familySearchHint}</p>
+			{/if}
+			{#if searchFeedback === 'found'}
+				<p
+					class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900"
+					role="status"
+				>
+					<CheckCircle2 class="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+					{t.familySearchFound}
+				</p>
+			{:else if searchFeedback === 'not-found'}
+				<p
+					class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"
+					role="status"
+				>
+					<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
+					{t.familySearchNotFound}
+				</p>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet addressFields()}
+	<div
+		class={{
+			'space-y-2 rounded-xl transition-colors': true,
+			'bg-primary/5 p-3 ring-2 ring-primary/40': hasJoinSelection
+		}}
+	>
+		{#if hasJoinSelection}
+			<p
+				class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
+				role="status"
+			>
+				<CheckCircle2 class="size-3.5" aria-hidden="true" />
+				{t.joinAddressLocked}
+			</p>
+		{/if}
+		<HouseholdAddressFields
+			bind:housing_type={household.housing_type}
+			bind:residence_landmark={
+				() => household.residence_landmark ?? '',
+				(v) => {
+					household.residence_landmark = v || null;
+				}
+			}
+			bind:address_no={
+				() => household.address_no ?? '',
+				(v) => {
+					household.address_no = v;
+				}
+			}
+			bind:village_no={
+				() => household.village_no ?? '',
+				(v) => {
+					household.village_no = v;
+				}
+			}
+			bind:subdistrict={
+				() => household.subdistrict ?? '',
+				(v) => {
+					household.subdistrict = v;
+				}
+			}
+			bind:district={
+				() => household.district ?? '',
+				(v) => {
+					household.district = v;
+				}
+			}
+			bind:province={
+				() => household.province ?? '',
+				(v) => {
+					household.province = v;
+				}
+			}
+			bind:postal_code={
+				() => household.postal_code ?? '',
+				(v) => {
+					household.postal_code = v;
+				}
+			}
+			bind:dorm_name={household.dorm_name}
+			bind:dorm_building={household.dorm_building}
+			bind:dorm_floor={household.dorm_floor}
+			bind:dorm_room={household.dorm_room}
+			dormFields={true}
+			errors={visibleErrors.household}
+			loadMasterHousingTypes={channel !== 'public'}
+			required={true}
+			disabled={fieldsLocked || hasJoinSelection}
+		/>
+	</div>
+{/snippet}
+
+{#snippet familyMatches()}
+	{#if enableResidenceJoin}
+		{#if hasJoinSelection}
+			<div
+				class="mt-3 space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3"
+				role="status"
+				aria-live="polite"
+			>
+				<p class="text-sm font-semibold text-foreground">{t.joinWillJoinTitle}</p>
+				{#if joinSelectedSummary}
+					<p class="text-xs text-muted-foreground">{joinSelectedSummary}</p>
+				{/if}
+				{#if joinedFamilyMembers.length > 0}
+					<p class="text-xs text-muted-foreground">
+						{t.joinExistingSeeBelow(joinedFamilyMembers.length)}
+					</p>
+				{:else if channel === 'public' && selectedMatchChip?.member_count}
+					<p class="text-xs text-muted-foreground">
+						{t.joinExistingCount(selectedMatchChip.member_count)}
+					</p>
+					{#if selectedMatchChip.members_masked?.length}
+						<!-- Masked names only (first name + hidden surname) — enough to recognise the family -->
+						<ol class="grid gap-1 text-xs text-foreground sm:grid-cols-2">
+							{#each selectedMatchChip.members_masked as name, i (`${i}:${name}`)}
+								<li class="rounded-md bg-background/80 px-2 py-1">{i + 1}. {name}</li>
+							{/each}
+						</ol>
+					{/if}
+				{/if}
+				<p class="text-xs text-muted-foreground">
+					{t.joinFillNewOnly}
+				</p>
+				{#if selectedMatchChip?.shelter_code && selectedMatchChip.shelter_code !== shelterCode}
+					<div
+						class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-background/80 p-2 text-2xs"
+					>
+						<span class="text-muted-foreground">
+							{t.joinAtShelterPrefix}
+
+							<strong class="text-foreground"
+								>{selectedMatchChip.shelter_name || selectedMatchChip.shelter_code}</strong
+							>
+							{t.joinAtShelterSuffix}
+						</span>
+						{#if onselectshelter}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								class="h-6 border-primary/30 px-2 text-2xs text-primary hover:bg-primary/10"
+								onclick={() =>
+									onselectshelter?.(
+										selectedMatchChip!.shelter_code!,
+										selectedMatchChip!.shelter_name ?? undefined
+									)}
+							>
+								{t.joinViewShelter}
+							</Button>
+						{/if}
+					</div>
+				{/if}
+				<Button
+					type="button"
+					size="sm"
+					variant="outline"
+					disabled={fieldsLocked}
+					onclick={continueCreateDespiteSuggest}
+				>
+					{t.joinCreateInstead}
+				</Button>
+			</div>
+		{:else if phoneSearchPending}
+			<div
+				class="mt-3 flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
+				role="status"
+				aria-live="polite"
+			>
+				<Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+				{t.joinSearchingPhone}
+			</div>
+		{:else if createNewConfirmed && (phoneHouseholdSuggestions.length > 0 || residenceSuggestions.length > 0 || publicMatchChips.length > 0)}
+			<div
+				class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
+				role="status"
+			>
+				<span>{t.joinWillCreateNew}</span>
+				<Button
+					type="button"
+					size="sm"
+					variant="ghost"
+					class="h-7 text-xs"
+					disabled={fieldsLocked}
+					onclick={() => (createNewConfirmed = false)}
+				>
+					{t.joinShowMatchesAgain}
+				</Button>
+			</div>
+		{:else if channel === 'onsite' && phoneHouseholdSuggestions.length > 0}
+			{@render familyMatchList(
+				t.joinPublicMatchTitle,
+				phoneHouseholdSuggestions.map((suggestion) =>
+					onsiteFamilyCard(suggestion, () => confirmOnsitePhoneJoin(suggestion))
+				)
+			)}
+		{:else if residenceSuggestPending}
+			<div
+				class="mt-3 flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
+				role="status"
+				aria-live="polite"
+			>
+				<Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
+				{t.joinSearchingAddress}
+			</div>
+		{:else if channel === 'onsite' && residenceSuggestions.length > 0}
+			{@render familyMatchList(
+				t.joinNearbyTitle,
+				residenceSuggestions.map((suggestion) =>
+					onsiteFamilyCard(suggestion, () => confirmOnsiteJoin(suggestion))
+				)
+			)}
+		{:else if channel === 'public' && publicMatchChips.length > 0}
+			{@render familyMatchList(t.joinPublicMatchTitle, publicMatchChips.map(publicFamilyCard))}
+		{:else if phoneSearchCheckedEmpty}
+			<p class="mt-3 text-xs text-muted-foreground">
+				{t.joinPhoneNotFound}
+			</p>
+		{:else if residenceSuggestFailed}
+			<p class="mt-3 text-xs text-amber-800 dark:text-amber-200" role="status">
+				{t.residenceMatchFailed}
+			</p>
+		{:else if residenceSuggestCheckedEmpty}
+			<p class="mt-3 text-xs text-muted-foreground">
+				{searchPhoneQuery.trim() ? t.joinPhoneNoMatch : t.joinAddressNoMatch}
+			</p>
+		{/if}
+
+		{#if allowHouseholdJoin && !hasJoinSelection}
+			<div
+				class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/60 bg-amber-50/60 p-3"
+			>
+				<div class="min-w-0 text-xs">
+					<p class="font-semibold text-foreground">
+						{householdDecision === 'create' ? t.joinDecisionCreate : t.joinDecisionRequired}
+					</p>
+					<p class="text-muted-foreground">
+						{t.joinDecisionHint}
+					</p>
+				</div>
+				{#if householdDecision === 'create'}
+					<Button
+						type="button"
+						size="sm"
+						variant="outline"
+						disabled={fieldsLocked}
+						onclick={chooseHouseholdJoin}
+					>
+						{t.joinBackToExisting}
+					</Button>
+				{:else}
+					<Button
+						type="button"
+						size="sm"
+						disabled={fieldsLocked}
+						onclick={continueCreateDespiteSuggest}
+					>
+						{t.joinConfirmCreate}
+					</Button>
+				{/if}
+			</div>
+		{/if}
+	{/if}
+{/snippet}
+
 <form
 	class="space-y-6"
 	class:pointer-events-none={readOnly}
@@ -2045,588 +2760,570 @@
 	bind:this={formRootEl}
 	onsubmit={handleSubmit}
 	oninput={markDirty}
-	{@attach createScrollSpy()}
-	{@attach createRegistrationItemSpy()}
+	{@attach wizard ? undefined : createScrollSpy()}
+	{@attach wizard ? undefined : createRegistrationItemSpy()}
 >
-	{#if visibleErrors.messages.length > 0}
-		<Alert.Root variant="destructive" class="border-destructive/40 bg-destructive/5" role="alert">
-			<CircleAlert class="size-4" />
-			<Alert.Title class="font-semibold">{t.validationSummaryTitle}</Alert.Title>
-			<Alert.Description>
-				<ul class="mt-2 list-disc space-y-1 pl-5">
-					{#each visibleErrors.messages as msg (msg)}
-						<li>{msg}</li>
-					{/each}
-				</ul>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					class="mt-3 h-9 border-destructive/40 text-destructive hover:bg-destructive/10"
-					onclick={jumpToFirstError}
-				>
-					{t.jumpToFirstError}
-				</Button>
-			</Alert.Description>
-		</Alert.Root>
-	{/if}
-
-	<!-- 2-Column Responsive Layout on Desktop (lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start) -->
-	<div class="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
-		<!-- Left Column: Sticky Summary Card on desktop -->
-		<aside
-			class="hidden lg:sticky lg:top-[calc(var(--registration-sticky-top,0px)+1rem)] lg:col-span-4 lg:block"
-		>
-			<UnifiedRegistrationSummaryCard
-				shelterName={summaryShelterName}
-				{shelterCode}
-				{household}
-				{members}
-				{showVehiclesAssets}
-				{activeSection}
-				{pending}
-				submitDisabled={effectiveSubmitDisabled}
-				submitLabel={effectiveSubmitLabel}
-				submittingLabel={t.submitting}
-				existingHeadName={summaryExistingHeadName}
-				existingMemberCount={summaryExistingMemberCount}
-				existingPets={readOnlyPets}
-				newPets={petItems}
-				onNavigate={(id) => scrollToSection(id as FormSectionId)}
-			/>
-		</aside>
-
-		<!-- Right Column: Form Area (Full width on mobile, 8-col on lg+) -->
-		<div class="space-y-6 lg:col-span-8">
-			<!-- Member/pet position, pinned under the public navbar. Zero-height sticky rail: the bar
-				spans the form column (full-bleed on mobile) and never shifts the layout. -->
-			{#if activeRegistrationItem && !readOnly}
-				<div
-					class="sticky top-(--public-navbar-offset,0px) z-40 mb-0! h-0 transition-[top] duration-200 ease-out motion-reduce:transition-none"
-				>
-					<div
-						class="absolute inset-x-0 top-0 flex h-10 items-center justify-between gap-3 border-b border-domain-registration-border bg-domain-registration-subtle px-4 text-sm text-domain-registration-text shadow-xs max-sm:-mx-4 sm:rounded-b-lg sm:border-x"
-						aria-live="off"
-					>
-						<span class="inline-flex min-w-0 items-center gap-2 font-semibold">
-							{#if activeRegistrationItem.kind === 'member'}
-								<Users class="size-4 shrink-0" aria-hidden="true" />
-								<span class="truncate">{t.sectionMembers}</span>
-							{:else}
-								<PawPrint class="size-4 shrink-0" aria-hidden="true" />
-								<span class="truncate">{t.sectionPets}</span>
-							{/if}
-						</span>
-						<span
-							class="shrink-0 rounded-md border border-domain-registration-border bg-white px-2 py-0.5 font-bold tabular-nums"
-						>
-							{activeRegistrationItem.index} / {activeRegistrationItem.total}
-						</span>
-					</div>
-				</div>
-			{/if}
-			<!-- Top Progress Stepper (Mobile & Desktop) -->
-			{#if channel !== 'public'}
-				<UnifiedRegistrationStepper
-					sections={formSectionNav}
-					{activeSection}
-					onNavigate={(id) => scrollToSection(id as FormSectionId)}
-				/>
-			{/if}
-
-			<!-- ── Section 1: Address ─────────────────────────────────── -->
-			<UnifiedRegistrationSection
-				id="unified-address"
-				title={t.sectionAddress}
-				description={t.sectionAddressDesc}
-				icon={Home}
-				tone="blue"
-				mobileSurface="dark"
+	{#if wizard}
+		<div bind:this={wizardTopEl} class="scroll-mt-24">
+			<RegistrationWizardShell
+				steps={wizardRailSteps}
+				current={wizardProgress.current}
+				total={wizardProgress.total}
+				railHint={channel === 'onsite' ? tw.railJumpHint : undefined}
+				focusTitle={wizardFocusTitle}
+				summaryItems={wizardSummaryItems}
+				summaryNote={channel === 'public' ? tw.summaryNote : undefined}
+				onjump={wizardJump}
 			>
-				<!-- ThaiD: public redirects to ThaiD; onsite scans a QR without leaving the page;
-						no head scan on onsite report-in (would overwrite the existing head) -->
-				{#if thaidEnabled && canScanThaidForHead({ channel, mode })}
-					<ThaidActionButton
-						shelterCode={shelterCode || (enableUnassignedPhoto ? 'unassigned' : '')}
-						disabled={fieldsLocked}
-						onConnect={channel === 'public' ? undefined : () => (headScanOpen = true)}
-					/>
-					{#if channel !== 'public'}
-						<ThaidMemberScanDialog
-							bind:open={headScanOpen}
-							memberLabel={t.thaidScanHead}
-							onscanned={handleThaiDAutofill}
-						/>
-					{/if}
+				{#if wizardAlert}
+					<Alert.Root
+						variant="destructive"
+						class="mb-5 border-red-200 bg-red-50 text-red-900"
+						role="alert"
+						data-testid="wizard-step-alert"
+					>
+						<CircleAlert class="size-4" />
+						<Alert.Title class="font-semibold">{wizardAlert}</Alert.Title>
+					</Alert.Root>
 				{/if}
 
-				<!-- Quick Search & Merge Tool Bar (both Public and Onsite) -->
-				{#if enableResidenceJoin}
-					<div class="my-4 space-y-3 rounded-xl border border-border/60 bg-muted/10 p-3 sm:mb-5">
-						<div class="flex items-center justify-between gap-2">
-							<p class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-								<Search class="size-3.5 text-primary" />
-								<span>
-									{channel === 'public' ? t.familySearchTitlePublic : t.familySearchTitle}
-								</span>
+				{#if wizardState.step === 'shelter'}
+					{@render shelterStep?.()}
+				{:else if wizardState.step === 'contact'}
+					<div class="space-y-5">
+						<div>
+							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
+								{hasJoinSelection ? tw.contactJoinTitle : tw.contactTitle}
+							</h2>
+							<p class="mt-1 text-base text-slate-600">
+								{hasJoinSelection
+									? tw.contactJoinDesc
+									: channel === 'public'
+										? tw.contactDescPublic
+										: tw.contactDescOnsite}
 							</p>
 						</div>
-						<div class="relative w-full">
-							<Input
-								type="tel"
-								inputmode="tel"
-								maxlength={15}
-								aria-label={channel === 'public' ? t.familySearchTitlePublic : t.familySearchTitle}
-								placeholder={t.familySearchPlaceholder}
-								value={searchPhoneQuery}
-								oninput={(e) => {
-									searchPhoneQuery = sanitizePhoneTyping(
-										(e.currentTarget as HTMLInputElement).value
-									);
-									createNewConfirmed = false;
-								}}
-								onblur={() => (searchPhoneTouched = true)}
-								disabled={fieldsLocked || hasJoinSelection}
-								aria-invalid={!!searchPhoneError}
-								aria-describedby={searchPhoneError ? 'family-search-phone-error' : undefined}
-								class="h-9 w-full pr-7 text-sm"
+						{@render headThaid()}
+						{#if members[0]}
+							<UnifiedRegistrationMemberCard
+								bind:member={
+									() => members[0]!,
+									(v) => {
+										members[0] = v;
+										members = [...members];
+									}
+								}
+								index={0}
+								part="identity"
+								{mode}
+								disabled={fieldsLocked}
+								photoUpload={memberPhotoUpload}
+								shelterCode={shelterCode.trim()}
+								{channel}
+								excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
+								fieldErrors={visibleErrors.members[0]}
+								{validationSeq}
+								isJoiningExistingHousehold={hasJoinSelection}
+								primaryContactPhone={members[0]?.phone ?? null}
 							/>
-							{#if searchPhoneQuery && !hasJoinSelection}
-								<button
-									type="button"
-									class="absolute top-2.5 right-2.5 text-xs text-muted-foreground hover:text-foreground"
-									onclick={() => {
-										searchPhoneQuery = '';
-										searchPhoneTouched = false;
-										clearPhoneSearchFeedback();
-									}}
-									title={t.familySearchClear}
-									aria-label={t.familySearchClear}
-								>
-									✕
-								</button>
-							{/if}
-						</div>
-						{#if searchPhoneError}
-							<p id="family-search-phone-error" class="text-2xs text-destructive">
-								{searchPhoneError}
-							</p>
 						{/if}
-						{#if channel === 'public'}
-							<p class="text-2xs text-muted-foreground">{t.familySearchHint}</p>
-						{/if}
-						{#if searchFeedback === 'found'}
+						{#if searchFeedback === 'not-found' && !hasJoinSelection}
 							<p
-								class="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900"
-								role="status"
-							>
-								<CheckCircle2 class="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
-								{t.familySearchFound}
-							</p>
-						{:else if searchFeedback === 'not-found'}
-							<p
-								class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"
+								class="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"
 								role="status"
 							>
 								<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
-								{t.familySearchNotFound}
+								{tw.phoneNotFoundNewFamily}
 							</p>
+						{/if}
+						{@render familyMatches()}
+					</div>
+				{:else if wizardState.step === 'address'}
+					<div class="space-y-5">
+						<div>
+							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
+								{channel === 'public' ? tw.addressTitlePublic : tw.addressTitleOnsite}
+							</h2>
+							<p class="mt-1 text-base text-slate-600">{tw.addressDesc}</p>
+						</div>
+						{@render addressFields()}
+						{@render familyMatches()}
+						{#if channel === 'onsite' && residenceSuggestions.length > 0 && !hasJoinSelection}
+							<p
+								class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+							>
+								<CircleAlert class="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+								{tw.nearbyFamilyWarning}
+							</p>
+						{/if}
+					</div>
+				{:else if wizardState.step === 'members'}
+					<UnifiedRegistrationMembersSection
+						bind:members
+						variant="wizard"
+						editingIndex={editingMemberIndex}
+						flagged={flaggedMembers}
+						incomplete={incompleteMembers}
+						onbeginedit={beginMemberEdit}
+						onremove={removeWizardMember}
+						memberFieldErrors={visibleErrors.members}
+						membersError={visibleErrors.membersLimit}
+						{validationSeq}
+						{firstErrorMember}
+						pending={fieldsLocked}
+						{mode}
+						{channel}
+						{memberPhotoUpload}
+						{shelterCode}
+						{membersSectionDesc}
+						isJoiningExistingHousehold={hasJoinSelection}
+						existingMembers={joinedFamilyMembers}
+						existingMemberCount={summaryExistingMemberCount}
+						primaryContactPhone={members[0]?.phone ?? null}
+						{thaidEnabled}
+						onDirty={markDirty}
+					/>
+				{:else if wizardState.step === 'pets'}
+					<UnifiedRegistrationPetsSection
+						bind:petItems
+						variant="wizard"
+						editingPetId={activePetEditId}
+						{flaggedPets}
+						onbeginedit={beginPetEdit}
+						pending={fieldsLocked}
+						{showPetPhotoUpload}
+						{channel}
+						{enableUnassignedPhoto}
+						{shelterCode}
+						existingPets={readOnlyPets}
+						petErrors={visibleErrors.pets}
+						{validationSeq}
+						onsync={onPetsSynced}
+					/>
+				{:else if wizardState.step === 'vehicles'}
+					<UnifiedRegistrationVehiclesSection
+						bind:vehicles={
+							() => household.vehicles ?? [],
+							(v) => {
+								household.vehicles = v;
+							}
+						}
+						bind:assetDescription
+						pending={fieldsLocked}
+						onDirty={markDirty}
+					/>
+				{:else}
+					<div class="space-y-5">
+						<div>
+							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.reviewTitle}</h2>
+							<p class="mt-1 text-base text-slate-600">
+								{channel === 'public' ? tw.reviewDesc : tw.reviewDescOnsite}
+							</p>
+						</div>
+						{@render reviewTop?.()}
+						<ul
+							class="divide-y divide-slate-200/80 rounded-xl border border-slate-200/80 bg-white"
+							data-testid="wizard-review-list"
+						>
+							{#each reviewItems as item (item.id)}
+								<li class="flex items-start justify-between gap-3 px-4 py-3">
+									<div class="min-w-0">
+										<p class="text-xs text-slate-500">{item.label}</p>
+										<p class="text-base font-semibold break-words text-slate-900">
+											{item.value ?? tw.notFilled}
+										</p>
+									</div>
+									<Button
+										type="button"
+										variant="link"
+										class="min-h-11 shrink-0 px-2 text-domain-registration-text"
+										disabled={fieldsLocked}
+										onclick={() => wizardEditFromReview(item.id)}
+									>
+										{tw.edit}
+										<span class="sr-only">{item.label}</span>
+									</Button>
+								</li>
+							{/each}
+						</ul>
+						{#if channel === 'public' && enableUnassignedPhoto}
+							<p
+								class="flex items-start gap-2 rounded-xl border border-domain-registration-border bg-domain-registration-subtle p-3 text-sm text-domain-registration-text"
+							>
+								<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+								{tw.queueNoPolicy}
+							</p>
+						{/if}
+						{#if consentActive && consentBlock}
+							<ConsentBlock
+								block={consentBlock}
+								hasMedicalInput={consentHasMedicalInput}
+								disabled={fieldsLocked}
+								{acknowledgement}
+								needId={consentNeedId}
+							/>
+						{/if}
+						{#if extras}
+							{@render extras({ household: visibleHousehold })}
 						{/if}
 					</div>
 				{/if}
 
-				<!-- Joined family: its address was filled in for staff/the public and is locked -->
-				<div
-					class={{
-						'space-y-2 rounded-xl transition-colors': true,
-						'bg-primary/5 p-3 ring-2 ring-primary/40': hasJoinSelection
-					}}
-				>
-					{#if hasJoinSelection}
-						<p
-							class="inline-flex items-center gap-1.5 rounded-md bg-primary/10 px-2 py-1 text-xs font-medium text-primary"
-							role="status"
-						>
-							<CheckCircle2 class="size-3.5" aria-hidden="true" />
-							{t.joinAddressLocked}
-						</p>
-					{/if}
-					<HouseholdAddressFields
-						bind:housing_type={household.housing_type}
-						bind:residence_landmark={
-							() => household.residence_landmark ?? '',
-							(v) => {
-								household.residence_landmark = v || null;
-							}
-						}
-						bind:address_no={
-							() => household.address_no ?? '',
-							(v) => {
-								household.address_no = v;
-							}
-						}
-						bind:village_no={
-							() => household.village_no ?? '',
-							(v) => {
-								household.village_no = v;
-							}
-						}
-						bind:subdistrict={
-							() => household.subdistrict ?? '',
-							(v) => {
-								household.subdistrict = v;
-							}
-						}
-						bind:district={
-							() => household.district ?? '',
-							(v) => {
-								household.district = v;
-							}
-						}
-						bind:province={
-							() => household.province ?? '',
-							(v) => {
-								household.province = v;
-							}
-						}
-						bind:postal_code={
-							() => household.postal_code ?? '',
-							(v) => {
-								household.postal_code = v;
-							}
-						}
-						bind:dorm_name={household.dorm_name}
-						bind:dorm_building={household.dorm_building}
-						bind:dorm_floor={household.dorm_floor}
-						bind:dorm_room={household.dorm_room}
-						dormFields={true}
-						errors={visibleErrors.household}
-						loadMasterHousingTypes={channel !== 'public'}
-						required={true}
-						disabled={fieldsLocked || hasJoinSelection}
-					/>
-				</div>
-
-				<!-- Family search results: below the address fields; found families are scrolled into view -->
-				{#if enableResidenceJoin}
-					{#if hasJoinSelection}
-						<div
-							class="mt-3 space-y-2 rounded-xl border border-primary/30 bg-primary/5 p-3"
-							role="status"
-							aria-live="polite"
-						>
-							<p class="text-sm font-semibold text-foreground">{t.joinWillJoinTitle}</p>
-							{#if joinSelectedSummary}
-								<p class="text-xs text-muted-foreground">{joinSelectedSummary}</p>
-							{/if}
-							{#if joinedFamilyMembers.length > 0}
-								<p class="text-xs text-muted-foreground">
-									{t.joinExistingSeeBelow(joinedFamilyMembers.length)}
-								</p>
-							{:else if channel === 'public' && selectedMatchChip?.member_count}
-								<p class="text-xs text-muted-foreground">
-									{t.joinExistingCount(selectedMatchChip.member_count)}
-								</p>
-								{#if selectedMatchChip.members_masked?.length}
-									<!-- Masked names only (first name + hidden surname) — enough to recognise the family -->
-									<ol class="grid gap-1 text-xs text-foreground sm:grid-cols-2">
-										{#each selectedMatchChip.members_masked as name, i (`${i}:${name}`)}
-											<li class="rounded-md bg-background/80 px-2 py-1">{i + 1}. {name}</li>
-										{/each}
-									</ol>
-								{/if}
-							{/if}
-							<p class="text-xs text-muted-foreground">
-								{t.joinFillNewOnly}
-							</p>
-							{#if selectedMatchChip?.shelter_code && selectedMatchChip.shelter_code !== shelterCode}
-								<div
-									class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-background/80 p-2 text-2xs"
-								>
-									<span class="text-muted-foreground">
-										{t.joinAtShelterPrefix}
-
-										<strong class="text-foreground"
-											>{selectedMatchChip.shelter_name || selectedMatchChip.shelter_code}</strong
-										>
-										{t.joinAtShelterSuffix}
-									</span>
-									{#if onselectshelter}
-										<Button
-											type="button"
-											variant="outline"
-											size="sm"
-											class="h-6 border-primary/30 px-2 text-2xs text-primary hover:bg-primary/10"
-											onclick={() =>
-												onselectshelter?.(
-													selectedMatchChip!.shelter_code!,
-													selectedMatchChip!.shelter_name ?? undefined
-												)}
-										>
-											{t.joinViewShelter}
-										</Button>
-									{/if}
-								</div>
-							{/if}
+				{#snippet footer()}
+					{#if editingMemberIndex !== null}
+						<span></span>
+						<div class="ml-auto flex gap-2">
 							<Button
 								type="button"
-								size="sm"
 								variant="outline"
+								class="min-h-11"
 								disabled={fieldsLocked}
-								onclick={continueCreateDespiteSuggest}
+								onclick={cancelMemberEdit}
 							>
-								{t.joinCreateInstead}
+								{tw.cancel}
 							</Button>
-						</div>
-					{:else if phoneSearchPending}
-						<div
-							class="mt-3 flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
-							role="status"
-							aria-live="polite"
-						>
-							<Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
-							{t.joinSearchingPhone}
-						</div>
-					{:else if createNewConfirmed && (phoneHouseholdSuggestions.length > 0 || residenceSuggestions.length > 0 || publicMatchChips.length > 0)}
-						<div
-							class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
-							role="status"
-						>
-							<span>{t.joinWillCreateNew}</span>
 							<Button
 								type="button"
-								size="sm"
-								variant="ghost"
-								class="h-7 text-xs"
+								class="min-h-11 min-w-32"
 								disabled={fieldsLocked}
-								onclick={() => (createNewConfirmed = false)}
+								onclick={saveMemberEdit}
 							>
-								{t.joinShowMatchesAgain}
+								{tw.saveMember}
 							</Button>
 						</div>
-					{:else if channel === 'onsite' && phoneHouseholdSuggestions.length > 0}
-						{@render familyMatchList(
-							t.joinPublicMatchTitle,
-							phoneHouseholdSuggestions.map((suggestion) =>
-								onsiteFamilyCard(suggestion, () => confirmOnsitePhoneJoin(suggestion))
-							)
-						)}
-					{:else if residenceSuggestPending}
-						<div
-							class="mt-3 flex items-center gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground"
-							role="status"
-							aria-live="polite"
-						>
-							<Loader2 class="size-3.5 animate-spin" aria-hidden="true" />
-							{t.joinSearchingAddress}
+					{:else if activePetEditId !== null}
+						<span></span>
+						<div class="ml-auto flex gap-2">
+							<Button
+								type="button"
+								variant="outline"
+								class="min-h-11"
+								disabled={fieldsLocked}
+								onclick={cancelPetEdit}
+							>
+								{tw.cancel}
+							</Button>
+							<Button
+								type="button"
+								class="min-h-11 min-w-32"
+								disabled={fieldsLocked}
+								onclick={savePetEdit}
+							>
+								{tw.savePet}
+							</Button>
 						</div>
-					{:else if channel === 'onsite' && residenceSuggestions.length > 0}
-						{@render familyMatchList(
-							t.joinNearbyTitle,
-							residenceSuggestions.map((suggestion) =>
-								onsiteFamilyCard(suggestion, () => confirmOnsiteJoin(suggestion))
-							)
-						)}
-					{:else if channel === 'public' && publicMatchChips.length > 0}
-						{@render familyMatchList(
-							t.joinPublicMatchTitle,
-							publicMatchChips.map(publicFamilyCard)
-						)}
-					{:else if phoneSearchCheckedEmpty}
-						<p class="mt-3 text-xs text-muted-foreground">
-							{t.joinPhoneNotFound}
-						</p>
-					{:else if residenceSuggestFailed}
-						<p class="mt-3 text-xs text-amber-800 dark:text-amber-200" role="status">
-							{t.residenceMatchFailed}
-						</p>
-					{:else if residenceSuggestCheckedEmpty}
-						<p class="mt-3 text-xs text-muted-foreground">
-							{searchPhoneQuery.trim() ? t.joinPhoneNoMatch : t.joinAddressNoMatch}
-						</p>
-					{/if}
-
-					{#if allowHouseholdJoin && !hasJoinSelection}
-						<div
-							class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/60 bg-amber-50/60 p-3"
-						>
-							<div class="min-w-0 text-xs">
-								<p class="font-semibold text-foreground">
-									{householdDecision === 'create' ? t.joinDecisionCreate : t.joinDecisionRequired}
+					{:else}
+						<div class="min-w-0 text-sm">
+							{#if wizardState.step === 'review' && consentBlocksSubmit}
+								<p class="flex items-center gap-1.5 font-semibold text-red-700" role="status">
+									<CircleAlert class="size-4 shrink-0" aria-hidden="true" />
+									{tw.consentNeedFirst}
 								</p>
-								<p class="text-muted-foreground">
-									{t.joinDecisionHint}
-								</p>
-							</div>
-							{#if householdDecision === 'create'}
+							{:else if channel === 'onsite'}
+								<p class="text-slate-500 tabular-nums">{tw.footerMembers(summaryTotalMembers)}</p>
+							{/if}
+						</div>
+						<div class="ml-auto flex flex-wrap justify-end gap-2">
+							{#if wizardProgress.current > 1}
 								<Button
 									type="button"
-									size="sm"
 									variant="outline"
+									class="min-h-11"
 									disabled={fieldsLocked}
-									onclick={chooseHouseholdJoin}
+									onclick={wizardBack}
 								>
-									{t.joinBackToExisting}
+									{tw.back}
 								</Button>
+							{/if}
+							{#if wizardState.step === 'pets' && petItems.length === 0 && !wizardState.returnToReview}
+								<Button
+									type="button"
+									variant="outline"
+									class="min-h-11"
+									disabled={fieldsLocked}
+									onclick={wizardNext}
+								>
+									{tw.skipNoPets}
+								</Button>
+							{/if}
+							{#if wizardState.step === 'review'}
+								{#if !readOnly}
+									<Button
+										type="submit"
+										class="min-h-11 min-w-40"
+										disabled={pending || effectiveSubmitDisabled}
+										aria-describedby={consentBlocksSubmit ? consentNeedId : undefined}
+									>
+										{#if pending}
+											<Loader2 class="size-4 animate-spin" aria-hidden="true" />
+											{t.submitting}
+										{:else}
+											{effectiveSubmitLabel}
+										{/if}
+									</Button>
+								{/if}
 							{:else}
 								<Button
 									type="button"
-									size="sm"
+									class="min-h-11 min-w-32"
 									disabled={fieldsLocked}
-									onclick={continueCreateDespiteSuggest}
+									onclick={wizardNext}
 								>
-									{t.joinConfirmCreate}
+									{wizardState.returnToReview ? tw.backToReview : tw.next}
 								</Button>
 							{/if}
 						</div>
 					{/if}
+				{/snippet}
+			</RegistrationWizardShell>
+		</div>
+	{:else}
+		{#if visibleErrors.messages.length > 0}
+			<Alert.Root variant="destructive" class="border-destructive/40 bg-destructive/5" role="alert">
+				<CircleAlert class="size-4" />
+				<Alert.Title class="font-semibold">{t.validationSummaryTitle}</Alert.Title>
+				<Alert.Description>
+					<ul class="mt-2 list-disc space-y-1 pl-5">
+						{#each visibleErrors.messages as msg (msg)}
+							<li>{msg}</li>
+						{/each}
+					</ul>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						class="mt-3 h-9 border-destructive/40 text-destructive hover:bg-destructive/10"
+						onclick={jumpToFirstError}
+					>
+						{t.jumpToFirstError}
+					</Button>
+				</Alert.Description>
+			</Alert.Root>
+		{/if}
+
+		<!-- 2-Column Responsive Layout on Desktop (lg:grid lg:grid-cols-12 lg:gap-8 lg:items-start) -->
+		<div class="lg:grid lg:grid-cols-12 lg:items-start lg:gap-8">
+			<!-- Left Column: Sticky Summary Card on desktop -->
+			<aside
+				class="hidden lg:sticky lg:top-[calc(var(--registration-sticky-top,0px)+1rem)] lg:col-span-4 lg:block"
+			>
+				<UnifiedRegistrationSummaryCard
+					shelterName={summaryShelterName}
+					{shelterCode}
+					{household}
+					{members}
+					{showVehiclesAssets}
+					{activeSection}
+					{pending}
+					submitDisabled={effectiveSubmitDisabled}
+					submitLabel={effectiveSubmitLabel}
+					submittingLabel={t.submitting}
+					existingHeadName={summaryExistingHeadName}
+					existingMemberCount={summaryExistingMemberCount}
+					existingPets={readOnlyPets}
+					newPets={petItems}
+					onNavigate={(id) => scrollToSection(id as FormSectionId)}
+				/>
+			</aside>
+
+			<!-- Right Column: Form Area (Full width on mobile, 8-col on lg+) -->
+			<div class="space-y-6 lg:col-span-8">
+				<!-- Member/pet position, pinned under the public navbar. Zero-height sticky rail: the bar
+				spans the form column (full-bleed on mobile) and never shifts the layout. -->
+				{#if activeRegistrationItem && !readOnly}
+					<div
+						class="sticky top-(--public-navbar-offset,0px) z-40 mb-0! h-0 transition-[top] duration-200 ease-out motion-reduce:transition-none"
+					>
+						<div
+							class="absolute inset-x-0 top-0 flex h-10 items-center justify-between gap-3 border-b border-domain-registration-border bg-domain-registration-subtle px-4 text-sm text-domain-registration-text shadow-xs max-sm:-mx-4 sm:rounded-b-lg sm:border-x"
+							aria-live="off"
+						>
+							<span class="inline-flex min-w-0 items-center gap-2 font-semibold">
+								{#if activeRegistrationItem.kind === 'member'}
+									<Users class="size-4 shrink-0" aria-hidden="true" />
+									<span class="truncate">{t.sectionMembers}</span>
+								{:else}
+									<PawPrint class="size-4 shrink-0" aria-hidden="true" />
+									<span class="truncate">{t.sectionPets}</span>
+								{/if}
+							</span>
+							<span
+								class="shrink-0 rounded-md border border-domain-registration-border bg-white px-2 py-0.5 font-bold tabular-nums"
+							>
+								{activeRegistrationItem.index} / {activeRegistrationItem.total}
+							</span>
+						</div>
+					</div>
 				{/if}
-			</UnifiedRegistrationSection>
+				<!-- Top Progress Stepper (Mobile & Desktop) -->
+				{#if channel !== 'public'}
+					<UnifiedRegistrationStepper
+						sections={formSectionNav}
+						{activeSection}
+						onNavigate={(id) => scrollToSection(id as FormSectionId)}
+					/>
+				{/if}
 
-			<!-- ── Section 2: Members ─────────────────────────────────── -->
-			<UnifiedRegistrationMembersSection
-				bind:members
-				memberFieldErrors={visibleErrors.members}
-				membersError={visibleErrors.membersLimit}
-				{validationSeq}
-				{firstErrorMember}
-				pending={fieldsLocked}
-				{mode}
-				{channel}
-				{memberPhotoUpload}
-				{shelterCode}
-				{membersSectionDesc}
-				isJoiningExistingHousehold={hasJoinSelection}
-				existingMembers={joinedFamilyMembers}
-				existingMemberCount={summaryExistingMemberCount}
-				primaryContactPhone={members[0]?.phone ?? null}
-				{thaidEnabled}
-				onDirty={markDirty}
-			/>
+				<!-- ── Section 1: Address ─────────────────────────────────── -->
+				<UnifiedRegistrationSection
+					id="unified-address"
+					title={t.sectionAddress}
+					description={t.sectionAddressDesc}
+					icon={Home}
+					tone="blue"
+					mobileSurface="dark"
+				>
+					{@render headThaid()}
+					{@render familyPhoneSearch()}
+					{@render addressFields()}
+					{@render familyMatches()}
+				</UnifiedRegistrationSection>
 
-			<!-- ── Section 3: Pets ────────────────────────────────────────── -->
-			<UnifiedRegistrationPetsSection
-				bind:petItems
-				pending={fieldsLocked}
-				{showPetPhotoUpload}
-				{channel}
-				{enableUnassignedPhoto}
-				{shelterCode}
-				existingPets={readOnlyPets}
-				petErrors={visibleErrors.pets}
-				{validationSeq}
-				onsync={onPetsSynced}
-			/>
-
-			<!-- ── Section 4: Vehicles + assets (optional; onsite default) ──────── -->
-			{#if showVehiclesAssets}
-				<UnifiedRegistrationVehiclesSection
-					bind:vehicles={
-						() => household.vehicles ?? [],
-						(v) => {
-							household.vehicles = v;
-						}
-					}
-					bind:assetDescription
+				<!-- ── Section 2: Members ─────────────────────────────────── -->
+				<UnifiedRegistrationMembersSection
+					bind:members
+					memberFieldErrors={visibleErrors.members}
+					membersError={visibleErrors.membersLimit}
+					{validationSeq}
+					{firstErrorMember}
 					pending={fieldsLocked}
+					{mode}
+					{channel}
+					{memberPhotoUpload}
+					{shelterCode}
+					{membersSectionDesc}
+					isJoiningExistingHousehold={hasJoinSelection}
+					existingMembers={joinedFamilyMembers}
+					existingMemberCount={summaryExistingMemberCount}
+					primaryContactPhone={members[0]?.phone ?? null}
+					{thaidEnabled}
 					onDirty={markDirty}
 				/>
-			{/if}
 
-			{#if children}
-				<div class="pt-2">
-					{@render children({ household: visibleHousehold })}
-				</div>
-			{/if}
-
-			{#if consentActive && consentBlock}
-				<ConsentBlock
-					block={consentBlock}
-					hasMedicalInput={consentHasMedicalInput}
-					disabled={fieldsLocked}
-					{acknowledgement}
-					needId={consentNeedId}
+				<!-- ── Section 3: Pets ────────────────────────────────────────── -->
+				<UnifiedRegistrationPetsSection
+					bind:petItems
+					pending={fieldsLocked}
+					{showPetPhotoUpload}
+					{channel}
+					{enableUnassignedPhoto}
+					{shelterCode}
+					existingPets={readOnlyPets}
+					petErrors={visibleErrors.pets}
+					{validationSeq}
+					onsync={onPetsSynced}
 				/>
-			{/if}
 
-			<div class="unified-reg-bottom-chrome {isVirtualKeyboardOpen ? 'max-sm:hidden' : ''}">
-				<div class="space-y-2">
-					<button
-						type="button"
-						class="touch-target inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-left text-xs font-semibold text-foreground shadow-2xs transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden"
-						aria-haspopup="dialog"
-						aria-expanded={mobileSummaryOpen}
-						onclick={() => (mobileSummaryOpen = true)}
-					>
-						<span class="inline-flex min-w-0 items-center gap-1.5">
-							<Users class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-							<span class="truncate tabular-nums">{mobileSummaryChipLabel}</span>
-						</span>
-						<ChevronUp class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-					</button>
-					<div class="flex items-center gap-2">
-						<div class="lg:hidden">
-							<UnifiedRegistrationStickyNav
-								compact={true}
-								sections={formSectionNav}
-								{activeSection}
-								ariaLabel={t.sectionNavAria}
-								onNavigate={(id) => scrollToSection(id as FormSectionId)}
-							/>
-						</div>
-						{#if !readOnly}
-							<div class="min-w-0 flex-1">
-								<UnifiedRegistrationSubmitBar
-									{pending}
-									submitDisabled={effectiveSubmitDisabled}
-									describedBy={consentBlocksSubmit ? consentNeedId : undefined}
-									label={effectiveSubmitLabel}
-									submittingLabel={t.submitting}
-									align={submitAlign}
-									sticky={false}
+				<!-- ── Section 4: Vehicles + assets (optional; onsite default) ──────── -->
+				{#if showVehiclesAssets}
+					<UnifiedRegistrationVehiclesSection
+						bind:vehicles={
+							() => household.vehicles ?? [],
+							(v) => {
+								household.vehicles = v;
+							}
+						}
+						bind:assetDescription
+						pending={fieldsLocked}
+						onDirty={markDirty}
+					/>
+				{/if}
+
+				{#if extras}
+					<div class="pt-2">
+						{@render extras({ household: visibleHousehold })}
+					</div>
+				{/if}
+
+				{#if consentActive && consentBlock}
+					<ConsentBlock
+						block={consentBlock}
+						hasMedicalInput={consentHasMedicalInput}
+						disabled={fieldsLocked}
+						{acknowledgement}
+						needId={consentNeedId}
+					/>
+				{/if}
+
+				<div class="unified-reg-bottom-chrome {isVirtualKeyboardOpen ? 'max-sm:hidden' : ''}">
+					<div class="space-y-2">
+						<button
+							type="button"
+							class="touch-target inline-flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 text-left text-xs font-semibold text-foreground shadow-2xs transition-colors hover:border-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none lg:hidden"
+							aria-haspopup="dialog"
+							aria-expanded={mobileSummaryOpen}
+							onclick={() => (mobileSummaryOpen = true)}
+						>
+							<span class="inline-flex min-w-0 items-center gap-1.5">
+								<Users class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+								<span class="truncate tabular-nums">{mobileSummaryChipLabel}</span>
+							</span>
+							<ChevronUp class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+						</button>
+						<div class="flex items-center gap-2">
+							<div class="lg:hidden">
+								<UnifiedRegistrationStickyNav
+									compact={true}
+									sections={formSectionNav}
+									{activeSection}
+									ariaLabel={t.sectionNavAria}
+									onNavigate={(id) => scrollToSection(id as FormSectionId)}
 								/>
 							</div>
-						{/if}
+							{#if !readOnly}
+								<div class="min-w-0 flex-1">
+									<UnifiedRegistrationSubmitBar
+										{pending}
+										submitDisabled={effectiveSubmitDisabled}
+										describedBy={consentBlocksSubmit ? consentNeedId : undefined}
+										label={effectiveSubmitLabel}
+										submittingLabel={t.submitting}
+										align={submitAlign}
+										sticky={false}
+									/>
+								</div>
+							{/if}
+						</div>
 					</div>
 				</div>
-			</div>
 
-			<Sheet.Root bind:open={mobileSummaryOpen}>
-				<Sheet.Content
-					side="bottom"
-					class="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
-				>
-					<Sheet.Header class="sr-only">
-						<Sheet.Title>{t.summaryTitle}</Sheet.Title>
-						<Sheet.Description>{mobileSummaryChipLabel}</Sheet.Description>
-					</Sheet.Header>
-					<div class="min-h-0 flex-1 overflow-y-auto p-3">
-						<UnifiedRegistrationSummaryCard
-							shelterName={summaryShelterName}
-							{shelterCode}
-							{household}
-							{members}
-							{showVehiclesAssets}
-							{activeSection}
-							{pending}
-							submitDisabled={effectiveSubmitDisabled}
-							submitLabel={effectiveSubmitLabel}
-							submittingLabel={t.submitting}
-							showSubmit={false}
-							existingHeadName={summaryExistingHeadName}
-							existingMemberCount={summaryExistingMemberCount}
-							existingPets={readOnlyPets}
-							newPets={petItems}
-							onNavigate={(id) => {
-								mobileSummaryOpen = false;
-								scrollToSection(id as FormSectionId);
-							}}
-						/>
-					</div>
-				</Sheet.Content>
-			</Sheet.Root>
+				<Sheet.Root bind:open={mobileSummaryOpen}>
+					<Sheet.Content
+						side="bottom"
+						class="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] lg:hidden"
+					>
+						<Sheet.Header class="sr-only">
+							<Sheet.Title>{t.summaryTitle}</Sheet.Title>
+							<Sheet.Description>{mobileSummaryChipLabel}</Sheet.Description>
+						</Sheet.Header>
+						<div class="min-h-0 flex-1 overflow-y-auto p-3">
+							<UnifiedRegistrationSummaryCard
+								shelterName={summaryShelterName}
+								{shelterCode}
+								{household}
+								{members}
+								{showVehiclesAssets}
+								{activeSection}
+								{pending}
+								submitDisabled={effectiveSubmitDisabled}
+								submitLabel={effectiveSubmitLabel}
+								submittingLabel={t.submitting}
+								showSubmit={false}
+								existingHeadName={summaryExistingHeadName}
+								existingMemberCount={summaryExistingMemberCount}
+								existingPets={readOnlyPets}
+								newPets={petItems}
+								onNavigate={(id) => {
+									mobileSummaryOpen = false;
+									scrollToSection(id as FormSectionId);
+								}}
+							/>
+						</div>
+					</Sheet.Content>
+				</Sheet.Root>
+			</div>
 		</div>
-	</div>
+	{/if}
 </form>
 
 <AlertDialog.Root bind:open={confirmCreateNewOpen}>

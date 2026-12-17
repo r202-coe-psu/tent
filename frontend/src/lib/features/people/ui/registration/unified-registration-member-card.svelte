@@ -79,6 +79,7 @@
 		sequenceTotal,
 		primaryContactPhone = null,
 		validationSeq = 0,
+		part = 'all',
 		onRemove,
 		onReportingInChange,
 		onScanThaiD
@@ -101,6 +102,7 @@
 		primaryContactPhone?: string | null;
 		/** Bumped by the form on every failed submit — re-opens a collapsed section holding an error. */
 		validationSeq?: number;
+		part?: 'all' | 'identity';
 		onRemove?: () => void;
 		onReportingInChange?: (reportingIn: boolean) => void;
 		onScanThaiD?: () => void;
@@ -862,118 +864,120 @@
 		/>
 	</div>
 
-	<Accordion.Root type="multiple" bind:value={openSections} class="w-full">
-		<Accordion.Item
-			value="emergency"
-			class="rounded-xl border border-amber-200 bg-amber-50/40 px-3 shadow-2xs"
-		>
-			<Accordion.Trigger class="hover:no-underline">
-				<span class="flex min-w-0 items-start gap-2 text-left">
-					<PhoneCall class="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
-					<span class="flex min-w-0 flex-col gap-0.5">
-						<span class="text-sm font-semibold text-amber-950">{t.emergencySection}</span>
-						<span class="text-xs leading-snug font-normal text-amber-900/75">
-							{t.emergencySectionHint}
-						</span>
-					</span>
-				</span>
-			</Accordion.Trigger>
-			<Accordion.Content>
-				<div class="space-y-4 border-t border-amber-200/80 pt-4 pb-2">
-					<EmergencyContactFields
-						bind:name={emergency.name}
-						bind:phone={emergency.phone}
-						bind:relation={emergency.relation}
-						disabled={fieldsDisabled}
-						idPrefix={emergencyIdPrefix}
-						errors={emergencyErrors}
-					/>
-				</div>
-			</Accordion.Content>
-		</Accordion.Item>
-
-		<Accordion.Item value="vulnerable">
-			<Accordion.Trigger class="hover:no-underline">
-				<span class="flex items-center gap-2">
-					<ShieldAlert class="size-4 text-primary" />
-					<span class="text-sm font-semibold text-foreground">{t.vulnerableSection}</span>
-				</span>
-			</Accordion.Trigger>
-			<Accordion.Content>
-				<div class="space-y-2.5 pt-1">
-					<span class="text-2xs text-muted-foreground">{t.vulnerableMultiHint}</span>
-					<VulnerableGroupsFields
-						bind:vulnerable_groups={member.vulnerable_groups}
-						bind:disability_other_detail={member.disability_other_detail}
-						disabled={fieldsDisabled}
-						idPrefix="vg-{index}"
-						label=""
-					/>
-				</div>
-			</Accordion.Content>
-		</Accordion.Item>
-
-		<Accordion.Item value="special-needs">
-			<Accordion.Trigger class="hover:no-underline">
-				<span class="flex items-center gap-2">
-					<HeartPulse class="size-4 text-primary" />
-					<span class="text-sm font-semibold text-foreground">{t.specialNeedsSection}</span>
-				</span>
-			</Accordion.Trigger>
-			<Accordion.Content>
-				<div class="space-y-3 pt-1">
-					<SpecialNeedsFields
-						bind:special_needs={member.special_needs}
-						disabled={fieldsDisabled}
-						label=""
-					/>
-				</div>
-			</Accordion.Content>
-		</Accordion.Item>
-
-		{#if showPreferredZone}
-			<Accordion.Item value="preferred-zone">
+	{#if part === 'all'}
+		<Accordion.Root type="multiple" bind:value={openSections} class="w-full">
+			<Accordion.Item
+				value="emergency"
+				class="rounded-xl border border-amber-200 bg-amber-50/40 px-3 shadow-2xs"
+			>
 				<Accordion.Trigger class="hover:no-underline">
 					<span class="flex min-w-0 items-start gap-2 text-left">
-						<MapPin class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+						<PhoneCall class="mt-0.5 size-4 shrink-0 text-amber-700" aria-hidden="true" />
 						<span class="flex min-w-0 flex-col gap-0.5">
-							<span class="text-sm font-semibold text-foreground">{tm.preferredZoneTitle}</span>
-							<span class="text-xs leading-snug font-normal text-muted-foreground">
-								{tm.preferredZoneHint}
+							<span class="text-sm font-semibold text-amber-950">{t.emergencySection}</span>
+							<span class="text-xs leading-snug font-normal text-amber-900/75">
+								{t.emergencySectionHint}
 							</span>
 						</span>
 					</span>
 				</Accordion.Trigger>
 				<Accordion.Content>
-					<div class="pt-1 pb-2">
-						{#if openZones.length === 0}
-							<p class="text-xs text-muted-foreground">{tm.noOpenZones}</p>
-						{:else}
-							<Select.Root
-								type="single"
-								value={member.preferred_zone || NO_PREFERRED_ZONE}
-								onValueChange={(value) => {
-									member.preferred_zone = value && value !== NO_PREFERRED_ZONE ? value : null;
-								}}
-								disabled={fieldsDisabled}
-							>
-								<Select.Trigger class="h-11 w-full text-sm" aria-label={tm.preferredZoneAria}>
-									{@const picked = openZones.find((z) => z.code === member.preferred_zone)}
-									{picked ? zoneOptionLabel(picked) : tm.unspecified}
-								</Select.Trigger>
-								<Select.Content>
-									<Select.Item value={NO_PREFERRED_ZONE} label={tm.unspecified} />
-									{#each openZones as zone (zone.code)}
-										<Select.Item value={zone.code} label={zoneOptionLabel(zone)} />
-									{/each}
-								</Select.Content>
-							</Select.Root>
-						{/if}
+					<div class="space-y-4 border-t border-amber-200/80 pt-4 pb-2">
+						<EmergencyContactFields
+							bind:name={emergency.name}
+							bind:phone={emergency.phone}
+							bind:relation={emergency.relation}
+							disabled={fieldsDisabled}
+							idPrefix={emergencyIdPrefix}
+							errors={emergencyErrors}
+						/>
 					</div>
 				</Accordion.Content>
 			</Accordion.Item>
-		{/if}
-	</Accordion.Root>
+
+			<Accordion.Item value="vulnerable">
+				<Accordion.Trigger class="hover:no-underline">
+					<span class="flex items-center gap-2">
+						<ShieldAlert class="size-4 text-primary" />
+						<span class="text-sm font-semibold text-foreground">{t.vulnerableSection}</span>
+					</span>
+				</Accordion.Trigger>
+				<Accordion.Content>
+					<div class="space-y-2.5 pt-1">
+						<span class="text-2xs text-muted-foreground">{t.vulnerableMultiHint}</span>
+						<VulnerableGroupsFields
+							bind:vulnerable_groups={member.vulnerable_groups}
+							bind:disability_other_detail={member.disability_other_detail}
+							disabled={fieldsDisabled}
+							idPrefix="vg-{index}"
+							label=""
+						/>
+					</div>
+				</Accordion.Content>
+			</Accordion.Item>
+
+			<Accordion.Item value="special-needs">
+				<Accordion.Trigger class="hover:no-underline">
+					<span class="flex items-center gap-2">
+						<HeartPulse class="size-4 text-primary" />
+						<span class="text-sm font-semibold text-foreground">{t.specialNeedsSection}</span>
+					</span>
+				</Accordion.Trigger>
+				<Accordion.Content>
+					<div class="space-y-3 pt-1">
+						<SpecialNeedsFields
+							bind:special_needs={member.special_needs}
+							disabled={fieldsDisabled}
+							label=""
+						/>
+					</div>
+				</Accordion.Content>
+			</Accordion.Item>
+
+			{#if showPreferredZone}
+				<Accordion.Item value="preferred-zone">
+					<Accordion.Trigger class="hover:no-underline">
+						<span class="flex min-w-0 items-start gap-2 text-left">
+							<MapPin class="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+							<span class="flex min-w-0 flex-col gap-0.5">
+								<span class="text-sm font-semibold text-foreground">{tm.preferredZoneTitle}</span>
+								<span class="text-xs leading-snug font-normal text-muted-foreground">
+									{tm.preferredZoneHint}
+								</span>
+							</span>
+						</span>
+					</Accordion.Trigger>
+					<Accordion.Content>
+						<div class="pt-1 pb-2">
+							{#if openZones.length === 0}
+								<p class="text-xs text-muted-foreground">{tm.noOpenZones}</p>
+							{:else}
+								<Select.Root
+									type="single"
+									value={member.preferred_zone || NO_PREFERRED_ZONE}
+									onValueChange={(value) => {
+										member.preferred_zone = value && value !== NO_PREFERRED_ZONE ? value : null;
+									}}
+									disabled={fieldsDisabled}
+								>
+									<Select.Trigger class="h-11 w-full text-sm" aria-label={tm.preferredZoneAria}>
+										{@const picked = openZones.find((z) => z.code === member.preferred_zone)}
+										{picked ? zoneOptionLabel(picked) : tm.unspecified}
+									</Select.Trigger>
+									<Select.Content>
+										<Select.Item value={NO_PREFERRED_ZONE} label={tm.unspecified} />
+										{#each openZones as zone (zone.code)}
+											<Select.Item value={zone.code} label={zoneOptionLabel(zone)} />
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							{/if}
+						</div>
+					</Accordion.Content>
+				</Accordion.Item>
+			{/if}
+		</Accordion.Root>
+	{/if}
 </section>
 
 {#if channel === 'onsite' && isReportIn}

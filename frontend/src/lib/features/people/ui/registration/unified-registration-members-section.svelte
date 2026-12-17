@@ -6,7 +6,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
+	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import {
 		blankUnifiedMember,
 		type MemberPhotoUploadMode,
@@ -24,6 +24,7 @@
 	import UnifiedRegistrationMemberCard from './unified-registration-member-card.svelte';
 	import UnifiedRegistrationSection from './unified-registration-section.svelte';
 	import ThaidMemberScanDialog from './thaid-member-scan-dialog.svelte';
+	import RegistrationWizardMemberList from './registration-wizard-member-list.svelte';
 
 	let {
 		members = $bindable<UnifiedMemberWithMeta[]>(),
@@ -42,6 +43,12 @@
 		primaryContactPhone = null,
 		thaidEnabled = false,
 		existingMembers = [],
+		variant = 'section',
+		editingIndex = null,
+		flagged = new Set<number>(),
+		incomplete = new Set<number>(),
+		onbeginedit,
+		onremove,
 		onDirty
 	}: {
 		members: UnifiedMemberWithMeta[];
@@ -65,10 +72,34 @@
 		thaidEnabled?: boolean;
 		/** Joining a family: its current members, shown read-only before the new cards. */
 		existingMembers?: readonly Evacuee[];
+		variant?: 'section' | 'wizard';
+		editingIndex?: number | null;
+		flagged?: ReadonlySet<number>;
+		incomplete?: ReadonlySet<number>;
+		onbeginedit?: (index: number, isNew: boolean) => void;
+		onremove?: (index: number) => void;
 		onDirty?: () => void;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
+	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
+	const wizardTitle = $derived(
+		isJoiningExistingHousehold
+			? tw.membersTitleJoin
+			: channel === 'public'
+				? tw.membersTitlePublic
+				: tw.membersTitleOnsite
+	);
+	const wizardDescription = $derived(
+		isJoiningExistingHousehold
+			? t.sectionMembersDescJoin
+			: channel === 'public'
+				? tw.membersDescPublic
+				: tw.membersDescOnsite
+	);
+	const editingMember = $derived(
+		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
+	);
 	const MEMBERS_ERROR_ID = 'members-limit-error';
 	/** Members already in the joined family — new cards are numbered after them. */
 	const existingTotal = $derived(existingMembers.length || (existingMemberCount ?? 0));
@@ -140,8 +171,12 @@
 			reporting_in: true
 		};
 		members = [...members, newMember];
-		selectMemberTab(members.length - 1);
 		onDirty?.();
+		if (variant === 'wizard') {
+			onbeginedit?.(members.length - 1, true);
+			return;
+		}
+		selectMemberTab(members.length - 1);
 		void revealMember(members.length - 1);
 	}
 
@@ -184,6 +219,7 @@
 		targetMemberIndex = members.length - 1;
 		scanDialogOpen = true;
 		onDirty?.();
+		if (variant === 'wizard') onbeginedit?.(members.length - 1, true);
 	}
 
 	function handleOpenScanForMember(index: number) {
@@ -202,15 +238,7 @@
 	}
 </script>
 
-<UnifiedRegistrationSection
-	id="unified-members"
-	title={sectionTitle}
-	description={sectionDescription}
-	badges={membersBadges}
-	icon={Users}
-	bodyClass="none"
-	tone="teal"
->
+{#snippet existingMembersInfo()}
 	{#if existingMembers.length > 0}
 		<section
 			aria-labelledby="existing-members-title"
@@ -269,132 +297,239 @@
 			<p class="mt-1 text-xs leading-relaxed text-muted-foreground">{t.existingMembersHint}</p>
 		</div>
 	{/if}
+{/snippet}
 
-	{#if membersError}
-		<p id={MEMBERS_ERROR_ID} class="mb-3 text-sm font-medium text-destructive">{membersError}</p>
-	{/if}
-
-	{#if useMemberTabs}
-		<div
-			role="tablist"
-			aria-label={t.memberTabsAria}
-			class="mb-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-2 sm:flex-nowrap sm:overflow-x-auto"
-		>
-			{#each members as member, index (member._id ?? index)}
-				{@const selected = index === activeMemberTab}
-				<button
-					type="button"
-					role="tab"
-					id="member-tab-{index}"
-					aria-selected={selected}
-					aria-controls="member-panel-{index}"
-					onclick={() => selectMemberTab(index)}
-					class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
-						? 'border-[#0A2647] bg-[#0A2647] text-white'
-						: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
-				>
-					<span class="tabular-nums">{index + 1}.</span>
-					<span class="max-w-40 text-left break-words sm:truncate"
-						>{memberTabLabel(member, index)}</span
-					>
-					{#if hasMemberErrors(index)}
-						<span
-							class="rounded-full border border-red-200 bg-red-50 px-1.5 text-xs font-semibold text-red-900"
-							>{t.memberHasErrors}</span
-						>
-					{/if}
-				</button>
-			{/each}
-		</div>
-	{/if}
-
-	<div class="space-y-4">
-		{#each [...members.keys()] as index (index)}
-			<!-- Hidden (not unmounted) so every card keeps its state while switching tabs -->
-			<div
-				id={useMemberTabs ? `member-panel-${index}` : `member-card-${index}`}
-				data-registration-item={channel === 'public' && existingTotal + members.length > 1
-					? 'member'
-					: undefined}
-				data-registration-index={existingTotal + index + 1}
-				data-registration-total={existingTotal + members.length}
-				role={useMemberTabs ? 'tabpanel' : undefined}
-				aria-labelledby={useMemberTabs ? `member-tab-${index}` : undefined}
-				class={useMemberTabs && index !== activeMemberTab ? 'hidden' : undefined}
-			>
-				<UnifiedRegistrationMemberCard
-					bind:member={
-						() => members[index]!,
-						(v) => {
-							members[index] = v;
-							members = [...members];
-						}
+{#if variant === 'wizard'}
+	<div id="unified-members" class="space-y-4">
+		{#if editingMember && editingIndex !== null}
+			<p class="text-sm font-semibold text-slate-500 tabular-nums">
+				{tw.memberPosition(existingTotal + editingIndex + 1, existingTotal + members.length)}
+			</p>
+			<UnifiedRegistrationMemberCard
+				bind:member={
+					() => members[editingIndex!]!,
+					(v) => {
+						members[editingIndex!] = v;
+						members = [...members];
 					}
-					{index}
-					canRemove={mode === 'report-in' ? !members[index]?._id : index > 0}
-					{mode}
-					onReportingInChange={(reportingIn) => {
-						if (members[index]) {
-							members[index].reporting_in = reportingIn;
-							members = [...members];
-							onDirty?.();
-						}
-					}}
-					disabled={pending}
-					photoUpload={memberPhotoUpload}
-					shelterCode={shelterCode.trim()}
-					{channel}
-					excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
-					fieldErrors={memberFieldErrors[index]}
-					{validationSeq}
-					{isJoiningExistingHousehold}
-					numberOffset={existingTotal}
-					sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
-					primaryContactPhone={isJoiningExistingHousehold
-						? primaryContactPhone
-						: (members[0]?.phone ?? null)}
-					onRemove={() => removeMember(index)}
-					onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(index) : undefined}
-				/>
+				}
+				index={editingIndex!}
+				canRemove={mode === 'report-in' ? !members[editingIndex!]?._id : editingIndex! > 0}
+				{mode}
+				onReportingInChange={(reportingIn) => {
+					if (members[editingIndex!]) {
+						members[editingIndex!].reporting_in = reportingIn;
+						members = [...members];
+						onDirty?.();
+					}
+				}}
+				disabled={pending}
+				photoUpload={memberPhotoUpload}
+				shelterCode={shelterCode.trim()}
+				{channel}
+				excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
+				fieldErrors={memberFieldErrors[editingIndex!]}
+				{validationSeq}
+				{isJoiningExistingHousehold}
+				numberOffset={existingTotal}
+				sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
+				primaryContactPhone={isJoiningExistingHousehold
+					? primaryContactPhone
+					: (members[0]?.phone ?? null)}
+				onRemove={() => onremove?.(editingIndex!)}
+				onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
+			/>
+		{:else}
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{wizardTitle}</h2>
+					<p class="mt-1 text-base text-slate-600">{wizardDescription}</p>
+				</div>
+				<span
+					class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
+				>
+					{tw.peopleCount(existingTotal + members.length)}
+				</span>
 			</div>
-		{/each}
-	</div>
-
-	<!-- Below the last member, so adding the next person never needs a scroll back up -->
-	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-		{#if channel === 'public' && thaidEnabled}
+			{@render existingMembersInfo()}
+			{#if membersError}
+				<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
+			{/if}
+			<RegistrationWizardMemberList
+				{members}
+				numberOffset={existingTotal}
+				{flagged}
+				{incomplete}
+				isJoining={isJoiningExistingHousehold}
+				disabled={pending}
+				onedit={(index) => onbeginedit?.(index, false)}
+			/>
 			<Button
 				type="button"
 				variant="outline"
 				disabled={pending}
-				onclick={handleAddMemberViaThaiD}
-				class="h-11 w-full gap-2 rounded-xl border-primary/30 text-sm font-semibold text-primary hover:bg-primary/10 sm:w-auto"
+				onclick={addMember}
+				aria-invalid={membersError ? true : undefined}
+				aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
+				class="min-h-11 w-full gap-1.5 rounded-xl border-dashed text-sm font-semibold"
 			>
-				<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
-				<span>{t.thaidAddMember}</span>
+				<Plus class="size-4" aria-hidden="true" />
+				{addMemberLabel}
 			</Button>
+			{#if channel === 'public' && thaidEnabled}
+				<Button
+					type="button"
+					variant="outline"
+					disabled={pending}
+					onclick={handleAddMemberViaThaiD}
+					class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+				>
+					<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
+					<span>{t.thaidAddMember}</span>
+				</Button>
+			{/if}
+			<p class="rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600">
+				{tw.membersMinimumHint}
+			</p>
 		{/if}
-		<Button
-			type="button"
-			variant="outline"
-			disabled={pending}
-			onclick={addMember}
-			aria-invalid={membersError ? true : undefined}
-			aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
-			class="h-11 w-full gap-1.5 rounded-xl border-transparent bg-[#0284C7] text-sm font-semibold text-white shadow-2xs hover:bg-[#0369A1] hover:text-white focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 sm:w-auto"
-		>
-			<Plus class="size-4" />
-			{addMemberLabel}
-		</Button>
 	</div>
+{:else}
+	<UnifiedRegistrationSection
+		id="unified-members"
+		title={sectionTitle}
+		description={sectionDescription}
+		badges={membersBadges}
+		icon={Users}
+		bodyClass="none"
+		tone="teal"
+	>
+		{@render existingMembersInfo()}
+		{#if membersError}
+			<p id={MEMBERS_ERROR_ID} class="mb-3 text-sm font-medium text-destructive">{membersError}</p>
+		{/if}
 
-	{#if thaidEnabled}
-		<ThaidMemberScanDialog
-			bind:open={scanDialogOpen}
-			memberLabel={targetMemberIndex !== null
-				? t.thaidScanMemberN(targetMemberIndex + 1)
-				: t.thaidScanFamilyMember}
-			onscanned={handleMemberScanned}
-		/>
-	{/if}
-</UnifiedRegistrationSection>
+		{#if useMemberTabs}
+			<div
+				role="tablist"
+				aria-label={t.memberTabsAria}
+				class="mb-4 flex flex-wrap gap-1.5 border-b border-slate-200 pb-2 sm:flex-nowrap sm:overflow-x-auto"
+			>
+				{#each members as member, index (member._id ?? index)}
+					{@const selected = index === activeMemberTab}
+					<button
+						type="button"
+						role="tab"
+						id="member-tab-{index}"
+						aria-selected={selected}
+						aria-controls="member-panel-{index}"
+						onclick={() => selectMemberTab(index)}
+						class="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
+							? 'border-[#0A2647] bg-[#0A2647] text-white'
+							: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'}"
+					>
+						<span class="tabular-nums">{index + 1}.</span>
+						<span class="max-w-40 text-left break-words sm:truncate"
+							>{memberTabLabel(member, index)}</span
+						>
+						{#if hasMemberErrors(index)}
+							<span
+								class="rounded-full border border-red-200 bg-red-50 px-1.5 text-xs font-semibold text-red-900"
+								>{t.memberHasErrors}</span
+							>
+						{/if}
+					</button>
+				{/each}
+			</div>
+		{/if}
+
+		<div class="space-y-4">
+			{#each [...members.keys()] as index (index)}
+				<!-- Hidden (not unmounted) so every card keeps its state while switching tabs -->
+				<div
+					id={useMemberTabs ? `member-panel-${index}` : `member-card-${index}`}
+					data-registration-item={channel === 'public' && existingTotal + members.length > 1
+						? 'member'
+						: undefined}
+					data-registration-index={existingTotal + index + 1}
+					data-registration-total={existingTotal + members.length}
+					role={useMemberTabs ? 'tabpanel' : undefined}
+					aria-labelledby={useMemberTabs ? `member-tab-${index}` : undefined}
+					class={useMemberTabs && index !== activeMemberTab ? 'hidden' : undefined}
+				>
+					<UnifiedRegistrationMemberCard
+						bind:member={
+							() => members[index]!,
+							(v) => {
+								members[index] = v;
+								members = [...members];
+							}
+						}
+						{index}
+						canRemove={mode === 'report-in' ? !members[index]?._id : index > 0}
+						{mode}
+						onReportingInChange={(reportingIn) => {
+							if (members[index]) {
+								members[index].reporting_in = reportingIn;
+								members = [...members];
+								onDirty?.();
+							}
+						}}
+						disabled={pending}
+						photoUpload={memberPhotoUpload}
+						shelterCode={shelterCode.trim()}
+						{channel}
+						excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
+						fieldErrors={memberFieldErrors[index]}
+						{validationSeq}
+						{isJoiningExistingHousehold}
+						numberOffset={existingTotal}
+						sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
+						primaryContactPhone={isJoiningExistingHousehold
+							? primaryContactPhone
+							: (members[0]?.phone ?? null)}
+						onRemove={() => removeMember(index)}
+						onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(index) : undefined}
+					/>
+				</div>
+			{/each}
+		</div>
+
+		<!-- Below the last member, so adding the next person never needs a scroll back up -->
+		<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+			{#if channel === 'public' && thaidEnabled}
+				<Button
+					type="button"
+					variant="outline"
+					disabled={pending}
+					onclick={handleAddMemberViaThaiD}
+					class="h-11 w-full gap-2 rounded-xl border-primary/30 text-sm font-semibold text-primary hover:bg-primary/10 sm:w-auto"
+				>
+					<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
+					<span>{t.thaidAddMember}</span>
+				</Button>
+			{/if}
+			<Button
+				type="button"
+				variant="outline"
+				disabled={pending}
+				onclick={addMember}
+				aria-invalid={membersError ? true : undefined}
+				aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
+				class="h-11 w-full gap-1.5 rounded-xl border-transparent bg-[#0284C7] text-sm font-semibold text-white shadow-2xs hover:bg-[#0369A1] hover:text-white focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 sm:w-auto"
+			>
+				<Plus class="size-4" />
+				{addMemberLabel}
+			</Button>
+		</div>
+	</UnifiedRegistrationSection>
+{/if}
+
+{#if thaidEnabled}
+	<ThaidMemberScanDialog
+		bind:open={scanDialogOpen}
+		memberLabel={targetMemberIndex !== null
+			? t.thaidScanMemberN(targetMemberIndex + 1)
+			: t.thaidScanFamilyMember}
+		onscanned={handleMemberScanned}
+	/>
+{/if}

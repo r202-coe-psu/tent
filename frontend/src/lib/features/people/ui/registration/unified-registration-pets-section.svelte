@@ -5,6 +5,9 @@
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import Camera from '@lucide/svelte/icons/camera';
 	import X from '@lucide/svelte/icons/x';
+	import Check from '@lucide/svelte/icons/check';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -22,7 +25,7 @@
 	import { compressImage } from '$lib/utils/image-compress';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
+	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import { PETS_MAX_COUNT, isMeaningfulOtherPetNotes } from '../../domain/people';
 	import type { UnifiedRegistrationChannel } from '../../domain/unified-registration';
 	import {
@@ -43,6 +46,10 @@
 		existingPets = [],
 		petErrors = {},
 		validationSeq = 0,
+		variant = 'section',
+		editingPetId = null,
+		flaggedPets = new Set<number>(),
+		onbeginedit,
 		onsync
 	}: {
 		petItems: PetCardItem[];
@@ -56,10 +63,23 @@
 		petErrors?: Record<number, string>;
 		/** Bumped on every failed submit so the collapsed section re-opens when it holds an error. */
 		validationSeq?: number;
+		variant?: 'section' | 'wizard';
+		editingPetId?: number | null;
+		flaggedPets?: ReadonlySet<number>;
+		onbeginedit?: (id: number, isNew: boolean) => void;
 		onsync?: () => void;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
+	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
+	const editingPet = $derived(
+		variant === 'wizard' && editingPetId !== null
+			? (petItems.find((p) => p.id === editingPetId) ?? null)
+			: null
+	);
+	const editingPetIndex = $derived(editingPet ? petItems.indexOf(editingPet) : -1);
+	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
+	const showPetList = $derived(petsAnswer === 'yes' || petItems.length > 0);
 	const totalPetCount = $derived(petItems.length);
 	const existingPetCount = $derived(
 		existingPets.reduce((sum, p) => sum + (Number(p.count) || 1), 0)
@@ -149,7 +169,29 @@
 		const id = Math.max(nextPetId, maxExisting + 1);
 		nextPetId = id + 1;
 		petItems = [...petItems, createPetCard(species, id)];
+		petsAnswer = 'yes';
 		notifySync();
+		if (variant === 'wizard') onbeginedit?.(id, true);
+	}
+
+	function choosePetsAnswer(answer: 'no' | 'yes') {
+		if (pending) return;
+		if (answer === 'no' && petItems.length > 0) {
+			toast.info(tw.petsClearFirst);
+			return;
+		}
+		petsAnswer = answer;
+	}
+
+	function petRowName(pet: PetCardItem): string {
+		return pet.name.trim() || tw.unnamedPet(petSpeciesLabel(pet));
+	}
+
+	function petRowSummary(pet: PetCardItem): string {
+		const parts = [petSpeciesLabel(pet)];
+		if (pet.has_cage) parts.push(tw.hasCage);
+		if (pet.details.trim()) parts.push(pet.details.trim());
+		return parts.join(' · ');
 	}
 
 	function removePet(id: number) {
@@ -241,145 +283,406 @@
 	}
 </script>
 
-<section
-	id="unified-pets"
-	data-surface="dark"
-	class="unified-reg-band unified-reg-scroll-mt max-sm:border-y"
->
-	<Accordion.Root type="multiple" bind:value={accordionValue} class="w-full">
-		<Accordion.Item
-			value="pets"
-			class="unified-reg-band-flat overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/70 shadow-2xs"
-		>
-			<Accordion.Trigger
-				class="flex w-full items-center justify-between p-4 transition-colors hover:bg-slate-50/50 hover:no-underline sm:p-5"
+{#snippet petCard(pet: PetCardItem, petIndex: number)}
+	<div
+		id="unified-pet-card-{pet.id}"
+		data-registration-item={channel === 'public' && familyPetTotal > 1 ? 'pet' : undefined}
+		data-registration-index={existingPetCount + petIndex + 1}
+		data-registration-total={familyPetTotal}
+		class="rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs sm:p-3"
+	>
+		<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+			<div class="flex min-w-0 items-center gap-2">
+				<span
+					class="inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-semibold
+								{pet.species === 'dog'
+						? 'border-amber-200 bg-amber-50 text-amber-900'
+						: pet.species === 'cat'
+							? 'border-sky-200 bg-sky-50 text-sky-900'
+							: 'border-emerald-200 bg-emerald-50 text-emerald-900'}"
+				>
+					{petSpeciesLabel(pet)}
+				</span>
+				<span class="truncate text-sm font-semibold text-foreground tabular-nums">
+					{`${t.petIndexSuffix} ${petSequenceOffset + petIndex + 1}/${petSequenceTotal}`}
+				</span>
+			</div>
+
+			<Button
+				type="button"
+				variant="ghost"
+				size="sm"
+				disabled={pending}
+				onclick={() => removePet(pet.id)}
+				class="h-7 shrink-0 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
 			>
-				<div class="flex items-center gap-2.5 text-left">
+				<Trash2 class="mr-1 size-3.5" />
+				{t.removeBtn}
+			</Button>
+		</div>
+
+		<div class="flex flex-col gap-2.5 {showPetPhotoUpload ? 'sm:flex-row sm:items-start' : ''}">
+			{#if showPetPhotoUpload}
+				<div class="flex shrink-0 items-start gap-2 sm:w-32 sm:flex-col">
 					<div
-						class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"
+						class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 sm:size-16"
 					>
-						<PawPrint class="size-5" />
+						{#if uploadingPetId === pet.id}
+							<Loader2 class="size-5 animate-spin text-primary" />
+						{:else if pet.previewUrl}
+							<img src={pet.previewUrl} alt={t.petPhotoLabel} class="size-full object-cover" />
+						{:else}
+							<Camera class="size-5 text-muted-foreground/50" />
+						{/if}
 					</div>
-					<div>
-						<div class="flex items-center gap-2">
-							<h2 class="text-base font-bold text-foreground sm:text-lg">{t.sectionPets}</h2>
-							{#if totalPetCount > 0}
-								<span
-									class="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
-								>
-									{t.petsBadge(totalPetCount)}
-								</span>
-							{:else}
-								<span
-									class="rounded-full bg-muted px-2 py-0.5 text-2xs font-normal text-muted-foreground"
-								>
-									{t.optionalIfAny}
-								</span>
+					<div
+						class="flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:w-full sm:flex-col sm:items-stretch"
+					>
+						<span class="text-2xs text-muted-foreground sm:text-center">
+							({t.optionalIfAny})
+						</span>
+						<label
+							for="pet-photo-{pet.id}"
+							class="inline-flex min-h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted {pending ||
+							uploadingPetId === pet.id
+								? 'pointer-events-none opacity-60'
+								: ''}"
+						>
+							<Camera class="size-3.5 shrink-0 text-primary" />
+							<span class="min-w-0 text-center leading-tight break-words">
+								{pet.previewUrl || pet.image_url ? t.petPhotoChange : t.petPhotoPick}
+							</span>
+						</label>
+						<input
+							id="pet-photo-{pet.id}"
+							type="file"
+							accept="image/*"
+							class="sr-only"
+							disabled={pending || uploadingPetId === pet.id}
+							onchange={(e) => void onPetPhotoChange(pet.id, e)}
+						/>
+						{#if pet.previewUrl || pet.image_url}
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								disabled={pending || uploadingPetId === pet.id}
+								onclick={() => clearPetPhoto(pet.id)}
+								class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
+								aria-label={t.petPhotoRemove}
+							>
+								<X class="size-3.5" />
+								{t.petPhotoRemove}
+							</Button>
+						{/if}
+					</div>
+				</div>
+			{/if}
+
+			<div class="min-w-0 flex-1 space-y-2">
+				<div class="grid grid-cols-1 gap-2 {pet.species === 'other' ? 'sm:grid-cols-2' : ''}">
+					{#if pet.species === 'other'}
+						<div class="space-y-1">
+							<Label for="pet-species-{pet.id}" class="text-xs font-semibold text-foreground">
+								{t.petSpeciesCustomLabel} <span class="text-destructive">*</span>
+							</Label>
+							<Input
+								id="pet-species-{pet.id}"
+								placeholder={t.petSpeciesCustomPlaceholder}
+								bind:value={pet.customSpecies}
+								disabled={pending}
+								aria-invalid={petErrors[petIndex] ? true : undefined}
+								aria-describedby={petErrors[petIndex] ? `pet-species-${pet.id}-error` : undefined}
+								class="h-9 text-sm"
+								oninput={notifySync}
+							/>
+							{#if petErrors[petIndex]}
+								<p id="pet-species-{pet.id}-error" class="text-2xs text-destructive">
+									{petErrors[petIndex]}
+								</p>
 							{/if}
 						</div>
-						<p class="mt-0.5 text-xs text-muted-foreground">
-							{totalPetCount > 0 ? t.petsSavedCount(totalPetCount) : t.sectionPetsDesc}
-						</p>
+					{/if}
+
+					<div class="space-y-1">
+						<Label class="text-xs font-semibold text-foreground">
+							{t.petNameLabel}
+						</Label>
+						<Input
+							placeholder={t.petNamePlaceholder}
+							bind:value={pet.name}
+							disabled={pending}
+							class="h-9 text-sm"
+							oninput={notifySync}
+						/>
 					</div>
 				</div>
-			</Accordion.Trigger>
 
-			<Accordion.Content class="border-t border-slate-100 p-4 pt-3 sm:p-5">
-				{#if existingPets && existingPets.length > 0}
-					<div class="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4">
-						<div class="flex items-center gap-2">
-							<PawPrint class="size-4 text-primary" />
-							<span class="text-xs font-semibold text-foreground sm:text-sm">
-								{t.existingPetsTitle(existingPets.length)}
-							</span>
-							<span class="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
-								{t.existingPetsBadge}
-							</span>
-						</div>
-						<p class="mt-1 text-xs text-muted-foreground">
-							{t.existingPetsHint}
-						</p>
-						<div class="mt-2.5 flex flex-wrap gap-2">
-							{#each existingPets as ep, i (i)}
-								<div
-									class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background px-2.5 py-1 text-xs shadow-2xs"
-								>
-									<span class="font-medium text-foreground">
-										{ep.species === 'dog'
-											? t.dogTitle
-											: ep.species === 'cat'
-												? t.catTitle
-												: ep.species === 'other'
-													? t.otherPetTitle
-													: ep.species}
-										{#if ep.name}· {ep.name}{/if}
-									</span>
-									{#if ep.count && ep.count > 1}
-										<span class="text-muted-foreground">{t.petCountParen(ep.count)}</span>
-									{/if}
-									{#if ep.details}
-										<span class="text-muted-foreground">· {ep.details}</span>
-									{/if}
-								</div>
-							{/each}
-						</div>
-					</div>
-				{/if}
+				<div class="space-y-1">
+					<Label class="text-xs font-semibold text-foreground">
+						{t.petExtraLabel}
+					</Label>
+					<Textarea
+						placeholder={t.petExtraPlaceholder}
+						bind:value={pet.details}
+						disabled={pending}
+						rows={1}
+						class="min-h-9 resize-y text-sm"
+						oninput={notifySync}
+					/>
+				</div>
 
-				<div
-					class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3"
+				<label
+					class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-foreground select-none"
 				>
-					<span class="text-xs font-medium text-foreground">
-						{totalPetCount > 0 ? t.petListTitle(totalPetCount) : t.addPetsTitle}
-						{#if petSlotsFull}
-							<span class="ml-1 font-normal text-amber-800">· {t.petMaxReached}</span>
-						{/if}
-					</span>
-					<div class="flex flex-wrap items-center gap-1.5">
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={pending || petSlotsFull}
-							onclick={() => addPet('dog')}
-							class="h-8 gap-1 text-xs"
-						>
-							<Plus class="size-3.5" />
-							{t.addDog}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={pending || petSlotsFull}
-							onclick={() => addPet('cat')}
-							class="h-8 gap-1 text-xs"
-						>
-							<Plus class="size-3.5" />
-							{t.addCat}
-						</Button>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={pending || petSlotsFull}
-							onclick={() => addPet('other')}
-							class="h-8 gap-1 text-xs"
-						>
-							<Plus class="size-3.5" />
-							{t.addOtherPet}
-						</Button>
-					</div>
-				</div>
+					<Checkbox
+						checked={pet.has_cage}
+						onCheckedChange={(v) => {
+							pet.has_cage = v === true;
+							notifySync();
+						}}
+						disabled={pending}
+						class="size-4"
+					/>
+					<span>{t.petHasCage}</span>
+				</label>
+			</div>
+		</div>
+	</div>
+{/snippet}
 
-				{#if petItems.length === 0}
+{#snippet existingPetsBlock()}
+	{#if existingPets && existingPets.length > 0}
+		<div class="mb-4 rounded-xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4">
+			<div class="flex items-center gap-2">
+				<PawPrint class="size-4 text-primary" />
+				<span class="text-xs font-semibold text-foreground sm:text-sm">
+					{t.existingPetsTitle(existingPets.length)}
+				</span>
+				<span class="rounded bg-primary/10 px-1.5 py-0.5 text-2xs font-medium text-primary">
+					{t.existingPetsBadge}
+				</span>
+			</div>
+			<p class="mt-1 text-xs text-muted-foreground">
+				{t.existingPetsHint}
+			</p>
+			<div class="mt-2.5 flex flex-wrap gap-2">
+				{#each existingPets as ep, i (i)}
 					<div
-						class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 bg-white p-4 text-center"
+						class="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background px-2.5 py-1 text-xs shadow-2xs"
 					>
-						<PawPrint class="size-6 text-muted-foreground/50" />
-						<p class="text-sm font-medium text-foreground">{t.sectionPetsEmpty}</p>
-						<p class="text-xs text-muted-foreground">{t.sectionPetsEmptyHint}</p>
-						<div class="mt-1 flex flex-wrap justify-center gap-2">
+						<span class="font-medium text-foreground">
+							{ep.species === 'dog'
+								? t.dogTitle
+								: ep.species === 'cat'
+									? t.catTitle
+									: ep.species === 'other'
+										? t.otherPetTitle
+										: ep.species}
+							{#if ep.name}· {ep.name}{/if}
+						</span>
+						{#if ep.count && ep.count > 1}
+							<span class="text-muted-foreground">{t.petCountParen(ep.count)}</span>
+						{/if}
+						{#if ep.details}
+							<span class="text-muted-foreground">· {ep.details}</span>
+						{/if}
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+{/snippet}
+
+{#if variant === 'wizard'}
+	<div id="unified-pets" class="space-y-4">
+		{#if editingPet}
+			<div class="space-y-1">
+				<p class="text-sm font-semibold text-slate-500 tabular-nums">
+					{tw.petPosition(existingPetCount + editingPetIndex + 1, familyPetTotal)}
+				</p>
+			</div>
+			{@render petCard(editingPet, editingPetIndex)}
+		{:else}
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.petsTitle}</h2>
+					<p class="mt-1 text-base text-slate-600">{tw.petsDesc}</p>
+				</div>
+				{#if familyPetTotal > 0}
+					<span
+						class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
+					>
+						{tw.petsCount(familyPetTotal)}
+					</span>
+				{/if}
+			</div>
+			{@render existingPetsBlock()}
+			<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.petsTitle}>
+				{#each [{ value: 'no', label: tw.petsNo }, { value: 'yes', label: tw.petsYes }] as const as option (option.value)}
+					{@const selected = option.value === 'yes' ? showPetList : petsAnswer === 'no'}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={selected}
+						disabled={pending}
+						onclick={() => choosePetsAnswer(option.value)}
+						class="flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
+							? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
+							: 'border-slate-200/80 bg-white text-slate-700 hover:border-domain-registration-border'}"
+					>
+						<span
+							class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 {selected
+								? 'border-domain-registration-strong'
+								: 'border-slate-300'}"
+							aria-hidden="true"
+						>
+							{#if selected}
+								<span class="size-2.5 rounded-full bg-domain-registration-strong"></span>
+							{/if}
+						</span>
+						{option.label}
+					</button>
+				{/each}
+			</div>
+			{#if showPetList}
+				{#if petItems.length === 0}
+					<p
+						class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-600"
+					>
+						{tw.petsEmpty}
+					</p>
+				{:else}
+					<ul class="space-y-2">
+						{#each petItems as pet, petIndex (pet.id)}
+							{@const needsFix = flaggedPets.has(petIndex)}
+							<li>
+								<button
+									type="button"
+									data-testid="wizard-pet-row"
+									disabled={pending}
+									onclick={() => onbeginedit?.(pet.id, false)}
+									class="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {needsFix
+										? 'border-red-200 hover:border-red-300'
+										: 'border-slate-200/80 hover:border-domain-registration-border'}"
+								>
+									<span
+										class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
+									>
+										{existingPetCount + petIndex + 1}
+									</span>
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-base font-semibold text-slate-900"
+											>{petRowName(pet)}</span
+										>
+										<span class="block truncate text-sm text-slate-500">{petRowSummary(pet)}</span>
+									</span>
+									{#if needsFix}
+										<span
+											class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
+										>
+											<CircleAlert class="size-3.5" aria-hidden="true" />
+											{tw.statusNeedsFix}
+										</span>
+									{:else}
+										<span
+											class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
+										>
+											<Check class="size-3.5" aria-hidden="true" />
+											{tw.statusComplete}
+										</span>
+									{/if}
+									<span
+										class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
+									>
+										<PencilLine class="size-3.5" aria-hidden="true" />
+										{tw.edit}
+									</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+					{#each [{ species: 'dog', label: tw.addDog }, { species: 'cat', label: tw.addCat }, { species: 'other', label: tw.addOtherPet }] as const as option (option.species)}
+						<Button
+							type="button"
+							variant="outline"
+							disabled={pending || petSlotsFull}
+							onclick={() => addPet(option.species)}
+							class="min-h-11 gap-1.5 rounded-xl border-dashed text-sm font-semibold"
+						>
+							<Plus class="size-4" aria-hidden="true" />
+							{option.label}
+						</Button>
+					{/each}
+				</div>
+				<p
+					class="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600"
+				>
+					<PawPrint class="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+					{tw.petsLimitHint(familyPetTotal, PETS_MAX_COUNT)}
+				</p>
+			{/if}
+		{/if}
+	</div>
+{:else}
+	<section
+		id="unified-pets"
+		data-surface="dark"
+		class="unified-reg-band unified-reg-scroll-mt max-sm:border-y"
+	>
+		<Accordion.Root type="multiple" bind:value={accordionValue} class="w-full">
+			<Accordion.Item
+				value="pets"
+				class="unified-reg-band-flat overflow-hidden rounded-2xl border border-amber-200 bg-amber-50/70 shadow-2xs"
+			>
+				<Accordion.Trigger
+					class="flex w-full items-center justify-between p-4 transition-colors hover:bg-slate-50/50 hover:no-underline sm:p-5"
+				>
+					<div class="flex items-center gap-2.5 text-left">
+						<div
+							class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary"
+						>
+							<PawPrint class="size-5" />
+						</div>
+						<div>
+							<div class="flex items-center gap-2">
+								<h2 class="text-base font-bold text-foreground sm:text-lg">{t.sectionPets}</h2>
+								{#if totalPetCount > 0}
+									<span
+										class="inline-flex items-center rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
+									>
+										{t.petsBadge(totalPetCount)}
+									</span>
+								{:else}
+									<span
+										class="rounded-full bg-muted px-2 py-0.5 text-2xs font-normal text-muted-foreground"
+									>
+										{t.optionalIfAny}
+									</span>
+								{/if}
+							</div>
+							<p class="mt-0.5 text-xs text-muted-foreground">
+								{totalPetCount > 0 ? t.petsSavedCount(totalPetCount) : t.sectionPetsDesc}
+							</p>
+						</div>
+					</div>
+				</Accordion.Trigger>
+
+				<Accordion.Content class="border-t border-slate-100 p-4 pt-3 sm:p-5">
+					{@render existingPetsBlock()}
+
+					<div
+						class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border/50 pb-3"
+					>
+						<span class="text-xs font-medium text-foreground">
+							{totalPetCount > 0 ? t.petListTitle(totalPetCount) : t.addPetsTitle}
+							{#if petSlotsFull}
+								<span class="ml-1 font-normal text-amber-800">· {t.petMaxReached}</span>
+							{/if}
+						</span>
+						<div class="flex flex-wrap items-center gap-1.5">
 							<Button
 								type="button"
 								variant="outline"
@@ -389,7 +692,7 @@
 								class="h-8 gap-1 text-xs"
 							>
 								<Plus class="size-3.5" />
-								{t.addDogFull}
+								{t.addDog}
 							</Button>
 							<Button
 								type="button"
@@ -400,7 +703,7 @@
 								class="h-8 gap-1 text-xs"
 							>
 								<Plus class="size-3.5" />
-								{t.addCatFull}
+								{t.addCat}
 							</Button>
 							<Button
 								type="button"
@@ -411,201 +714,63 @@
 								class="h-8 gap-1 text-xs"
 							>
 								<Plus class="size-3.5" />
-								{t.addOtherPetFull}
+								{t.addOtherPet}
 							</Button>
 						</div>
 					</div>
-				{:else}
-					<div class="space-y-2">
-						{#each petItems as pet, petIndex (pet.id)}
-							<div
-								id="unified-pet-card-{pet.id}"
-								data-registration-item={channel === 'public' && familyPetTotal > 1
-									? 'pet'
-									: undefined}
-								data-registration-index={existingPetCount + petIndex + 1}
-								data-registration-total={familyPetTotal}
-								class="rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs sm:p-3"
-							>
-								<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-									<div class="flex min-w-0 items-center gap-2">
-										<span
-											class="inline-flex shrink-0 items-center rounded-md border px-2 py-0.5 text-xs font-semibold
-								{pet.species === 'dog'
-												? 'border-amber-200 bg-amber-50 text-amber-900'
-												: pet.species === 'cat'
-													? 'border-sky-200 bg-sky-50 text-sky-900'
-													: 'border-emerald-200 bg-emerald-50 text-emerald-900'}"
-										>
-											{petSpeciesLabel(pet)}
-										</span>
-										<span class="truncate text-sm font-semibold text-foreground tabular-nums">
-											{`${t.petIndexSuffix} ${petSequenceOffset + petIndex + 1}/${petSequenceTotal}`}
-										</span>
-									</div>
 
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										disabled={pending}
-										onclick={() => removePet(pet.id)}
-										class="h-7 shrink-0 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-									>
-										<Trash2 class="mr-1 size-3.5" />
-										{t.removeBtn}
-									</Button>
-								</div>
-
-								<div
-									class="flex flex-col gap-2.5 {showPetPhotoUpload
-										? 'sm:flex-row sm:items-start'
-										: ''}"
+					{#if petItems.length === 0}
+						<div
+							class="flex flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-border/80 bg-white p-4 text-center"
+						>
+							<PawPrint class="size-6 text-muted-foreground/50" />
+							<p class="text-sm font-medium text-foreground">{t.sectionPetsEmpty}</p>
+							<p class="text-xs text-muted-foreground">{t.sectionPetsEmptyHint}</p>
+							<div class="mt-1 flex flex-wrap justify-center gap-2">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={pending || petSlotsFull}
+									onclick={() => addPet('dog')}
+									class="h-8 gap-1 text-xs"
 								>
-									{#if showPetPhotoUpload}
-										<div class="flex shrink-0 items-start gap-2 sm:w-32 sm:flex-col">
-											<div
-												class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-border bg-muted/30 sm:size-16"
-											>
-												{#if uploadingPetId === pet.id}
-													<Loader2 class="size-5 animate-spin text-primary" />
-												{:else if pet.previewUrl}
-													<img
-														src={pet.previewUrl}
-														alt={t.petPhotoLabel}
-														class="size-full object-cover"
-													/>
-												{:else}
-													<Camera class="size-5 text-muted-foreground/50" />
-												{/if}
-											</div>
-											<div
-												class="flex min-w-0 flex-1 flex-wrap items-center gap-1 sm:w-full sm:flex-col sm:items-stretch"
-											>
-												<span class="text-2xs text-muted-foreground sm:text-center">
-													({t.optionalIfAny})
-												</span>
-												<label
-													for="pet-photo-{pet.id}"
-													class="inline-flex min-h-8 min-w-0 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-semibold text-foreground shadow-xs transition-colors hover:bg-muted {pending ||
-													uploadingPetId === pet.id
-														? 'pointer-events-none opacity-60'
-														: ''}"
-												>
-													<Camera class="size-3.5 shrink-0 text-primary" />
-													<span class="min-w-0 text-center leading-tight break-words">
-														{pet.previewUrl || pet.image_url ? t.petPhotoChange : t.petPhotoPick}
-													</span>
-												</label>
-												<input
-													id="pet-photo-{pet.id}"
-													type="file"
-													accept="image/*"
-													class="sr-only"
-													disabled={pending || uploadingPetId === pet.id}
-													onchange={(e) => void onPetPhotoChange(pet.id, e)}
-												/>
-												{#if pet.previewUrl || pet.image_url}
-													<Button
-														type="button"
-														variant="ghost"
-														size="sm"
-														disabled={pending || uploadingPetId === pet.id}
-														onclick={() => clearPetPhoto(pet.id)}
-														class="h-7 gap-1 px-2 text-xs text-muted-foreground hover:text-foreground"
-														aria-label={t.petPhotoRemove}
-													>
-														<X class="size-3.5" />
-														{t.petPhotoRemove}
-													</Button>
-												{/if}
-											</div>
-										</div>
-									{/if}
-
-									<div class="min-w-0 flex-1 space-y-2">
-										<div
-											class="grid grid-cols-1 gap-2 {pet.species === 'other'
-												? 'sm:grid-cols-2'
-												: ''}"
-										>
-											{#if pet.species === 'other'}
-												<div class="space-y-1">
-													<Label
-														for="pet-species-{pet.id}"
-														class="text-xs font-semibold text-foreground"
-													>
-														{t.petSpeciesCustomLabel} <span class="text-destructive">*</span>
-													</Label>
-													<Input
-														id="pet-species-{pet.id}"
-														placeholder={t.petSpeciesCustomPlaceholder}
-														bind:value={pet.customSpecies}
-														disabled={pending}
-														aria-invalid={petErrors[petIndex] ? true : undefined}
-														aria-describedby={petErrors[petIndex]
-															? `pet-species-${pet.id}-error`
-															: undefined}
-														class="h-9 text-sm"
-														oninput={notifySync}
-													/>
-													{#if petErrors[petIndex]}
-														<p id="pet-species-{pet.id}-error" class="text-2xs text-destructive">
-															{petErrors[petIndex]}
-														</p>
-													{/if}
-												</div>
-											{/if}
-
-											<div class="space-y-1">
-												<Label class="text-xs font-semibold text-foreground">
-													{t.petNameLabel}
-												</Label>
-												<Input
-													placeholder={t.petNamePlaceholder}
-													bind:value={pet.name}
-													disabled={pending}
-													class="h-9 text-sm"
-													oninput={notifySync}
-												/>
-											</div>
-										</div>
-
-										<div class="space-y-1">
-											<Label class="text-xs font-semibold text-foreground">
-												{t.petExtraLabel}
-											</Label>
-											<Textarea
-												placeholder={t.petExtraPlaceholder}
-												bind:value={pet.details}
-												disabled={pending}
-												rows={1}
-												class="min-h-9 resize-y text-sm"
-												oninput={notifySync}
-											/>
-										</div>
-
-										<label
-											class="flex min-h-8 cursor-pointer items-center gap-2 text-sm text-foreground select-none"
-										>
-											<Checkbox
-												checked={pet.has_cage}
-												onCheckedChange={(v) => {
-													pet.has_cage = v === true;
-													notifySync();
-												}}
-												disabled={pending}
-												class="size-4"
-											/>
-											<span>{t.petHasCage}</span>
-										</label>
-									</div>
-								</div>
+									<Plus class="size-3.5" />
+									{t.addDogFull}
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={pending || petSlotsFull}
+									onclick={() => addPet('cat')}
+									class="h-8 gap-1 text-xs"
+								>
+									<Plus class="size-3.5" />
+									{t.addCatFull}
+								</Button>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={pending || petSlotsFull}
+									onclick={() => addPet('other')}
+									class="h-8 gap-1 text-xs"
+								>
+									<Plus class="size-3.5" />
+									{t.addOtherPetFull}
+								</Button>
 							</div>
-						{/each}
-					</div>
-				{/if}
-			</Accordion.Content>
-		</Accordion.Item>
-	</Accordion.Root>
-</section>
+						</div>
+					{:else}
+						<div class="space-y-2">
+							{#each petItems as pet, petIndex (pet.id)}
+								{@render petCard(pet, petIndex)}
+							{/each}
+						</div>
+					{/if}
+				</Accordion.Content>
+			</Accordion.Item>
+		</Accordion.Root>
+	</section>
+{/if}
