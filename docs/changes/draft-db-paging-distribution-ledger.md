@@ -73,12 +73,19 @@ affects:
 
 # กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ (ส่วน A–E)
 
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยน:** หน้าแจกของ คลัง และจิตอาสาเลิกอ่าน `distribution_log` / `stock_ledger` / `shift_assignment` / `job_application` / `volunteer` ทั้งศูนย์มาที่ browser — อ่านทีละหน้าด้วย Mango index + `bookmark` และนับ/รวมด้วย view
-> - **เพื่อ:** ศูนย์ 2,000 คน 60 วันมี `distribution_log` ~360,000 เอกสาร และ `stock_ledger` ~4,000–6,000 แถวที่โตไม่หยุด (ผลวัดในคอมเมนต์ของ #1549, #1550, #1545)
-> - **dev ต้อง build:** Mango index 7 ตัว + view 5 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository/query/UI ของแต่ละหน้าตามส่วน A–C
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ `schema.md` §2.8, §2.9, §2.18, §2.30 และ §7 (index/view)
+| | |
+| --- | --- |
+| ชื่อ Doc | กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP), หน้าเคลื่อนไหวคลัง, หน้าจิตอาสา |
+| สถานะ | proposed (รอ @Jackyzaz approve) |
+| เปิดโดย | @mhapong |
+| Module | shelters · distribution · sop-ratios · operations (คลัง) · volunteers |
+| วันที่ | 2026-12-09 (แก้ล่าสุด 2026-12-17) |
+
+## Summary
+
+- **เปลี่ยน:** หน้าแจกของ คลัง และจิตอาสาเลิกอ่าน `distribution_log` / `stock_ledger` / `shift_assignment` / `job_application` / `volunteer` ทั้งศูนย์มาที่ browser อ่านทีละหน้าด้วย Mango index + `bookmark` และนับ/รวมด้วย view
+- **dev ต้อง build:** Mango index 7 ตัว + view 5 ตัว (bump view manifest ครั้งเดียว) และเปลี่ยน repository / query / UI ของแต่ละหน้า
+- **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ `schema.md` §2.8, §2.9, §2.18, §2.30, §7 (index/view) · ส่วน E เติมค่า `skill_verifications` ที่ขาดในเอกสารเดิม
 
 | ส่วน | หน้า | issue | index / view ใหม่ |
 | --- | --- | --- | --- |
@@ -88,668 +95,231 @@ affects:
 | D | หน้าจิตอาสา: ผู้สมัคร ตารางกะ กระดานงาน | #1534, #1605 | Mango index `volunteer-*` 5 ตัวของ `shift_assignment` / `job_application` |
 | E | แท็บรายชื่อและการอนุมัติอาสา | #1635 | view `volunteer_people` (`_count`) |
 
-## ส่วนร่วมของทุกส่วน
-
-- view ใหม่ทั้ง 5 ตัว (A 2 ตัว, B, C, E) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement (develop ตอนร่างคือ v9) — คำว่า "เวอร์ชันถัดไป" / "manifest +1" ในส่วน A–E หมายถึงการ bump ครั้งนี้ ไม่ใช่ bump แยกต่อส่วน · ทำเป็น PR เดียวที่เพิ่มนิยาม view ทั้ง 5 + เทสต์ของ map + bump (`Refs` #1549, #1550, #1545, #1635) merge ก่อน PR โค้ดของแต่ละส่วน ซึ่งยังแยก 1 issue = 1 PR · เหตุผล: เปลี่ยน `_design/app` แต่ละครั้ง CouchDB สร้าง index ของทุก view ใน ddoc ใหม่ทุกศูนย์
-- index ใหม่ (A, C, D) สร้างผ่านทางเดียวกับ index เดิมของ `shelter_*` (provisioner / `redeploy:access` / seed) และอ่านด้วย `_find` + `limit` + `bookmark` ห้ามใช้ `skip`
-- ทุก query คืนเฉพาะ field ที่หน้าแสดง (`fields`) และไม่เก็บผลลง web storage
-- หน้าที่วัดแล้วไม่ต้องย้าย (#1544, #1546, #1547, #1548) ไม่อยู่ใน CR นี้
-
-**ตัดสินแล้ว (2026-12-16)** (รายละเอียดอยู่ในแต่ละส่วน):
-
-1. [A] ค้นชื่อจิตอาสาบนแผงประวัติ: ใช้การค้นชื่ออาสาของส่วน E · A implement หลัง E
-2. [A] ตัวเลข "คน" บนแผงประวัติ: คงไว้ ยอมรับคำขอ ~2,000 แถว (id อย่างเดียว) เมื่อเปิดแผง
-3. [A] ขอบเขต: รวมการ์ดแจกบนหน้าด่านแจกเข้า CR นี้ (กลุ่มข้อ "การ์ดแจกบนหน้าด่านแจก: ยอดแจกต่อรายการ" ของส่วน A)
-4. [B] ใช้ `_sum` ของ `qty_units` (จำนวนเต็ม) ไม่ขัด schema.md §2.1 ที่ห้าม `_sum` ของ float/string
-5. [C] มีคำค้นแล้วนับยอดด้วยการอ่าน `_id` ทั้งหมดที่ตรงคำค้น
-6. [C] เพิ่มการค้นชื่อผู้บริจาคผ่าน view `donation_received_by_name`
-7. [G] bump view manifest ครั้งเดียวใน PR view แยก (ดู "ส่วนร่วมของทุกส่วน")
-8. [G] การแก้ `schema.md` อยู่ใน PR เอกสารนี้ merge พร้อม CR หลัง approve เท่านั้น
-
-## ส่วน A — แผงประวัติการแจกของตั๋ว (#1549): อ่านประวัติการแจกของตั๋วทีละหน้าที่ CouchDB
-
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยน:** แผง "ประวัติการแจกของตั๋วนี้" เลิกอ่าน `distribution_log` ทั้งศูนย์ (`_all_docs` ทั้ง prefix) แล้วกรองใน browser · รายการอ่านทีละ 20 แถวด้วย `_find` + `limit` + `bookmark` (ห้าม `skip`) เรียง `distributed_at` ใหม่ → เก่า · ตัวเลขบนแผงอ่านจาก view `_count`
-> - **เพื่อ:** ศูนย์ 2,000 คน 60 วันมี ~360,000 log; ตั๋วอาหารใบเดียวมี ~2,000 log (#1549) · ส่งเฉพาะ field ที่แผงแสดง ไม่ส่ง `allergen_conflicts`, `household_id` ฯลฯ ไปที่ browser
-> - **dev ต้อง build:** Mango index `(type, ticket_id, distributed_at)` + view `distribution_log_by_ticket` (`_count`) · เมธอด repository อ่านหน้า/ตัวเลข · แผงใช้ infinite query
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` · แก้ drift §7: index `distribution_log` ที่เขียนไว้ไม่เคยถูกสร้าง หลัง CR นี้ §7 = index ที่ deploy จริง
-
-### ปัญหาที่พบ
-
-- แผง "ประวัติการแจกของตั๋วนี้" (`DistributionHistory.svelte`) เรียก `useDistributionLogs({ ticket_id })` → `DistributionLogRemoteRepository.listWithSkipped` ซึ่งอ่าน `distribution_log` ของทั้งศูนย์ด้วย `allDocsByType` ไม่มี limit แล้วค่อยกรอง `ticket_id` และตัดหน้าใน browser
-- ทุกครั้งที่เปิดแผง browser ได้เอกสารเต็มของทุก log ในศูนย์ รวม `allergen_conflicts` และ `household_id` ของผู้รับที่ไม่เกี่ยวกับตั๋วที่ดูอยู่
-- `schema.md` §7 เขียน index ของ `distribution_log` ไว้ 2 ตัวที่ไม่เคยถูกสร้าง ส่วน index `(type, distributed_at)` ที่ deploy จริงไม่อยู่ใน §7 (sub-issue #1674)
-
-### ทำไมต้องแก้
-
-- **โหลดเกินจำเป็นและโตไม่หยุด:** ศูนย์ 2,000 คน เปิด 60 วัน มี ~360,000 log (~0.3 GB) เปิดแผงครั้งเดียวต้องดึงทั้งหมด ทั้งที่ตั๋วใบหนึ่งใช้ ~2,000 log และแสดงทีละ 20 แถว เครื่องที่ด่านแจกซึ่งเน็ตไม่ดีจะช้าหรือค้าง และช้าลงทุกวันที่ศูนย์เปิด
-- **ข้อมูลส่วนบุคคลออกจาก DB เกินจำเป็น:** ข้อมูลการแพ้อาหารของคนทั้งศูนย์ไปอยู่ในหน่วยความจำของเครื่องเจ้าหน้าที่ทุกครั้งที่เปิดแผง
-- **เอกสารไม่ตรงของจริง:** dev ที่อ่าน §7 จะเข้าใจว่ามี index ที่ไม่มีอยู่จริง
-
-### Requirements
-
-#### Index และ view
-
-- เพิ่ม Mango index `{ index: { fields: ['type', 'ticket_id', 'distributed_at'] }, name: 'distlog-type-ticket-distributed-at-idx', type: 'json' }` เป็น constant `DISTRIBUTION_LOG_TICKET_MANGO_INDEX` ใน `shelter-access-design.ts`
-- deploy index `distlog-type-ticket-distributed-at-idx` ทุกทางที่ deploy `DISTRIBUTION_LOG_DAY_MANGO_INDEX` อยู่วันนี้: `shelters.admin.ts` (`deployDistributionLogDayMangoIndex` → deploy ทั้งสอง index หรือแยกฟังก์ชันใหม่), `provisioner.ts` (ศูนย์ใหม่, step `distribution-log-*-mango`), `scripts/redeploy-access.ts` (ศูนย์เดิม, `pnpm redeploy:access`; ตัวนับ dry-run เพิ่ม 1), `scripts/seed/registry-shelters.ts` (`deployMangoIndexes`)
-- ลบ 2 entry ของ `distribution_log` ออกจาก `TICKET_DISTRIBUTION_MANGO_INDEXES` (`distlog-type-ticket-item-recipient-status-idx`, `distlog-type-recipient-status-idx`) constant นี้ไม่ถูก import ที่ไหนเลย จึงไม่เคย deploy · entry ของ `requisition_ticket` / `bulk_return_pool` ในก้อนเดียวกันไม่แตะใน CR นี้
-- เพิ่ม view `distribution_log_by_ticket` ใน `_design/app` (bump view manifest เป็นเวอร์ชันถัดไปที่ว่างตอน implement) reduce `_count` value `null` emit เฉพาะ `type = distribution_log` ที่ `ticket_id` เป็น string
-- map ของ view `distribution_log_by_ticket` emit ต่อเอกสาร: `[ticket_id, 'all']` ทุกเอกสาร · `[ticket_id, 'override']` ถ้า `is_override === true` · `[ticket_id, 'expired']` ถ้า `is_expired_warning === true` · `[ticket_id, 'voided']` ถ้า `status = voided` · `[ticket_id, 'person', recipient_type, recipient_id ?? _id]` ถ้า `status ≠ voided` · ห้าม emit field อื่น
-
-#### อ่านรายการทีละหน้า
-
-- repository เพิ่มเมธอดอ่านหน้า (เช่น `findTicketHistoryPage(ticketId, { filter, search, bookmark })`) ส่ง `_find` หนึ่งครั้งต่อหน้า: selector `{ type: 'distribution_log', ticket_id }` + เงื่อนไขของชิปตัวกรองและคำค้น, `sort: [{ type: 'desc' }, { ticket_id: 'desc' }, { distributed_at: 'desc' }]`, `limit: 20` (`HISTORY_PAGE_SIZE`), `fields` ตาม A-SEC-1, ส่ง `bookmark` ของหน้าก่อนเมื่อมี
-- ห้ามใช้ `skip` · ห้ามเรียก `list` / `listWithSkipped` / `_all_docs` จากแผงนี้
-- ชิปตัวกรองแปลงเป็นเงื่อนไขใน selector: `override` → `is_override: true` · `expired` → `is_expired_warning: true` · `voided` → `status: 'voided'` · `all` → ไม่เพิ่ม
-- ค้นหา: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษ regex ทุกตัวแล้วใช้ `$or` ของ (a) `override_reason` `$regex` `(?i)` (b) `recipient_id` เท่ากับคำค้นเมื่อคำค้นขึ้นต้น `evacuee:` / `volunteer:` / `user:` (c) `recipient_id` `$in` รายการ id ที่ชื่อตรงคำค้น ตามข้อ id จากชื่อ
-- id จากชื่อ: ผู้ประสบภัยใช้ `searchEvacueesPage` ผ่าน barrel `$lib/features/people` (index ชื่อของ CR-229) หน้าแรกไม่เกิน 50 id · เจ้าหน้าที่จับจาก staff directory ที่แผงอ่านอยู่แล้ว · จิตอาสาใช้การค้นชื่อของส่วน E (ส่วน E: `_find` `type = volunteer` + `$regex` บนชื่อ, `fields: ['_id']`) ผ่าน barrel `$lib/features/volunteers` หน้าแรกไม่เกิน 50 id · ส่วน A implement หลังโค้ดส่วน E merge
-- ตัวกรองหรือคำค้นเปลี่ยน → เริ่มหน้าแรกใหม่ (query key ใหม่) ไม่ใช้ bookmark เดิม
-- แถวที่ได้ parse ด้วย schema แถวประวัติเฉพาะ (pick ตาม A-SEC-1 ไม่มี `superRefine` ของเอกสารเต็ม) แถวที่ parse ไม่ผ่านข้ามเหมือน `list` วันนี้
-- ชื่อผู้รับ resolve เฉพาะ id ในหน้าที่โหลดแล้ว (`useEvacueeNames`, `useVolunteerNames`, staff directory เมื่อมีแถว staff) ไม่ resolve id ของทั้งตั๋ว
-
-#### ปุ่ม "แสดงเพิ่ม" / "แสดงน้อยลง"
-
-- ใช้ `createInfiniteQuery` · `getNextPageParam` = `bookmark` ของหน้าล่าสุด เมื่อหน้านั้นมี 20 แถว; หน้าที่สั้นกว่า 20 = หมด (คืน `undefined`)
-- ไม่มีคำค้น: "เหลือ n" = ตัวเลขของชิปที่เลือก (กลุ่ม "ตัวเลขบนแผง") − จำนวนแถวที่โหลดแล้ว ปุ่มแสดง `แสดงเพิ่มอีก {min(20, n)} รายการ (เหลือ {n})` เหมือนเดิม
-- มีคำค้น: ไม่รู้ยอดรวม ปุ่มแสดง `แสดงเพิ่ม` (ไม่มีตัวเลข) และซ่อนเมื่อหน้าล่าสุดสั้นกว่า 20
-- "แสดงน้อยลง" เหลือหน้าแรกหน้าเดียวใน cache ของ query นั้น แล้ว scroll กลับหัวแผงเหมือนเดิม
-
-#### ตัวเลขบนแผง
-
-- ตัวเลขบนหัวแผง (`ทั้งหมด`), ชิป `ทั้งหมด` / `กรณีพิเศษ` / `เกินเวลาปลอดภัย` / `ยกเลิกแล้ว` และ "แจกแล้ว n ครั้ง" มาจาก view `distribution_log_by_ticket` คำขอเดียว: `startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2` · "ครั้ง" = แถว `person`
-- "m คน" = จำนวนแถวของ view `distribution_log_by_ticket` `startkey=[ticket_id, 'person']`, `endkey=[ticket_id, 'person', {}]`, `group_level=4` · คำขอนี้คืน 1 แถวต่อผู้รับที่ไม่ซ้ำของทั้งตั๋ว (ตั๋วอาหาร ~2,000 แถว มีแค่ id ไม่มีชื่อ) ยอมรับได้ ตัดสิน 2026-12-16
-- ขณะแผงปิด อ่านเฉพาะคำขอตัวเลขหัวแผงและชิป (หัวแผงต้องมีตัวเลข) · คำขออ่านหน้ารายการและคำขอ "m คน" ยิงเมื่อเปิดแผงเท่านั้น
-- view หรือ `_find` ล้ม (404 view ยังไม่ deploy, 400 ไม่มี index สำหรับ sort, เน็ตหลุด) → แสดงสถานะ error พร้อม toast ห้ามแสดง `0` หรือ "ยังไม่มีการแจกจากตั๋วนี้" แทน
-- query key ของคำขออ่านหน้ารายการ ตัวเลขหัวแผง/ชิป และ "m คน" อยู่ใต้ `distributionKeys.shelter(code), 'logs'` ให้ `invalidateDistributionLogs` และ live-query เดิม refresh ได้โดยไม่ต้องแก้ invalidation
-- ข้อความ ป้าย ชิป ลำดับ และการแสดงผลต่อแถวบนแผงเท่าเดิม ยกเว้นปุ่ม `แสดงเพิ่ม` เมื่อมีคำค้น
-
-#### การ์ดแจกบนหน้าด่านแจก: ยอดแจกต่อรายการ
-
-- เพิ่ม view `distribution_log_by_ticket_item` ใน `_design/app` (bump ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม) reduce `_sum` · map emit เฉพาะ `type = distribution_log` ที่ `ticket_id` และ `item_id` เป็น string ไม่ว่าง และ `status ≠ voided` · key = `[ticket_id, item_id]` · value = `qty_units` แปลงจาก `qty` ด้วยกติกาเดียวกับ value ของ view `distribution_log_by_item_recipient` ในส่วน B (ใช้ฟังก์ชันแปลงตัวเดียวกันในทั้งสอง view) ห้าม emit field อื่น
-- `FoodDistributionCard.svelte` และ `SuppliesDistributionCard.svelte` อ่านยอดแจกต่อรายการจาก view `distribution_log_by_ticket_item` คำขอเดียวต่อตั๋ว `startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2` แปลงกลับด้วย Decimal ตามส่วน B แล้วส่งเข้าการคำนวณ "แจกแล้ว / คงเหลือ" เดิม (`getItemCapacitySummary`, `subQty` ด้วย Decimal) · สองการ์ดเลิกเรียก `useDistributionLogs({ ticket_id })`
-- รายการของตั๋วที่ไม่มีแถวใน view = แจกแล้ว `0`
-- ตัวเลข "แจกแล้ว", "คงเหลือ" และการปิดปุ่มเมื่อของหมด เท่ากับที่คำนวณจาก log ทั้งตั๋ววันนี้ทุกกรณี (log `voided` ไม่นับ)
-- view ล้ม (404 ยังไม่ deploy, เน็ตหลุด) → การ์ดแสดงสถานะ error และปิดปุ่มยืนยันแจก ห้ามถือว่าแจกแล้ว `0` (จะทำให้แจกเกินจำนวนที่ได้รับ)
-- query key อยู่ใต้ `distributionKeys.shelter(code), 'logs'` ให้ invalidation หลังบันทึกแจกหรือยกเลิก log และ live-query เดิม refresh โดยไม่ต้องแก้
-
-#### ความปลอดภัยข้อมูล
-
-| ID    | ข้อกำหนด |
-| ----- | -------- |
-| A-SEC-1 | `fields` ของคำขออ่านหน้ารายการ (`findTicketHistoryPage`) = `_id`, `item_id`, `qty`, `recipient_type`, `recipient_id`, `status`, `is_returnable`, `is_override`, `override_reason`, `is_expired_warning`, `clear_reason`, `bulk_pool_id`, `distributed_at` เท่านั้น · ไม่ส่ง `allergen_conflicts`, `household_id`, `collected_by_recipient_id`, `recipient_qr_override`, `notes`, `distributed_by`, `voided_by`, `returned_by`, `meal_service_id`, `recipe_id` |
-| A-SEC-2 | view `distribution_log_by_ticket` ไม่มีชื่อ เบอร์ หรือข้อมูลสุขภาพใน key/value · id ผู้รับอยู่ใน key เฉพาะแถว `person` (ตาม map ของ view นั้น) · view `distribution_log_by_ticket_item` ไม่มีข้อมูลผู้รับเลย |
-| A-SEC-3 | สิทธิ์อ่าน = `_security` members ของ DB ศูนย์เดิม ไม่เพิ่ม endpoint/BFF ไม่ใช้ admin credential ฝั่ง client |
-| A-SEC-4 | ไม่เก็บแถวประวัติ ผลค้นหา หรือ id ผู้รับใน `localStorage` / `sessionStorage` · cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น |
-| A-SEC-5 | คำค้นไม่ส่งเป็น regex ดิบ (ข้อค้นหาของแผง escape ก่อน) กัน regex injection / ReDoS |
-
-### Index: เหตุผลลำดับ field
-
-- `type` ก่อน: DB ศูนย์มีหลาย doc type ทุก index ของ `shelter_*` ขึ้นต้นด้วย `type`
-- `ticket_id` ต่อมา: เงื่อนไขเท่ากับ ทำให้ log ของตั๋วเดียวอยู่ติดกันใน index · `_find` อ่านเฉพาะช่วงของตั๋วนั้น (≤ ~2,000 แถว) ไม่ใช่ 360,000
-- `distributed_at` ท้ายสุด: แผงเรียงใหม่ → เก่า · index ส่งแถวตามลำดับ sort ได้เลย ไม่ต้อง sort ในหน่วยความจำ และ `bookmark` ต่อหน้าได้ · แถวที่ `distributed_at` เท่ากันเรียงตาม `_id` ใน index (คงที่ข้ามหน้า)
-- `sort` ต้องระบุครบสาม field ทิศเดียวกัน (คำขออ่านหน้า `findTicketHistoryPage`) ตามข้อกำหนดของ CouchDB Mango · index `(type, distributed_at)` เดิม (#1300) ไม่ครอบ sort นี้ จึงไม่ถูกเลือกผิดตัว
-- ตัวกรองชิป/คำค้น เป็นเงื่อนไขกรองภายในช่วงของตั๋ว ไม่ต้องมี index เพิ่ม; ชิปที่มีแถวน้อย (เช่น `ยกเลิกแล้ว`) CouchDB สแกนได้ถึงทั้งช่วงของตั๋วต่อหน้า ยอมรับได้เพราะช่วงถูกจำกัดที่ตั๋วเดียว
-
-### เหตุผลที่เลือกแนวทางนี้
-
-- #1549 (วัด 2026-12-09): `DistributionHistory.svelte` → `useDistributionLogs({ ticket_id })` → `DistributionLogRemoteRepository.listWithSkipped` อ่าน `allDocsByType('distribution_log')` ทั้งศูนย์ไม่มี limit แล้วกรอง `ticket_id` และ `slice` ใน browser · ศูนย์ 2,000 คน 60 วัน ≈ 360,000 log (~0.3 GB)
-- ตัวเลขบนแผง (หัวแผง ชิป "ครั้ง" "คน") ต้องรู้ทั้งตั๋ว Mango นับไม่ได้ จึงใช้ view `_count` (#1549: "นับรวม/สรุปใช้ view แบบ reduce")
-- การ์ดแจกใช้ view `_sum` ต่อ `[ticket_id, item_id]` (view `distribution_log_by_ticket_item`) ไม่ใช้ `_find`: การ์ดต้องการแค่ยอดรวมต่อรายการ `_find` ต้องส่ง log ทั้งตั๋ว (~2,000 แถว) มาบวกเอง · ใช้หน่วยจำนวนเต็มแบบเดียวกับส่วน B จึงรวมยอดได้แม่น
-- ใช้ `_find` + `fields` แทน view `include_docs` สำหรับรายการ เพราะ `include_docs` ส่งเอกสารเต็ม (รวม `allergen_conflicts`) ตัด field ไม่ได้
-- ใช้ `bookmark` ไม่ใช้ `skip`: `skip` ให้ CouchDB อ่านทิ้งแถวก่อนหน้าทุกครั้ง หน้าลึกช้าลงเป็นเส้นตรง · ตรงกับสัญญา `findPage` ใน `$lib/db/repository.ts`
-- drift §7: `schema.md` §7 เขียน `distribution_log: (ticket_id, item_id, recipient_id, status), (recipient_id, status)` แต่สอง index นี้อยู่แค่ใน `TICKET_DISTRIBUTION_MANGO_INDEXES` ที่ไม่มีใคร import (CR-193 D5 บันทึกไว้ว่าเป็นช่องว่างเดิม) ส่วน `(type, distributed_at)` ของ #1300 deploy จริงแต่ไม่อยู่ใน §7 · หลัง CR นี้ **constant ที่ provisioner / `redeploy-access.ts` deploy เป็น canonical** และ §7 ต้องตรงกับมัน: `distribution_log: (type, distributed_at), (type, ticket_id, distributed_at)`
-
-### พฤติกรรมที่เปลี่ยน
-
-- ค้นหาทำใน DB: ค้นชื่อผู้ประสบภัยใช้กติกาค้นชื่อของ CR-229 (อาจต่างจาก substring ของชื่อเต็มใน browser วันนี้เล็กน้อย) · ค้น id ผู้รับเป็นแบบตรงทั้งค่า ไม่ใช่ substring
-- มีคำค้นแล้วปุ่ม "แสดงเพิ่ม" ไม่มีจำนวนที่เหลือ
-
-### นอก CR นี้
-
-- **ผู้อ่านที่ยังสแกน `distribution_log` ทั้งศูนย์หลัง CR นี้:** การตรวจมื้อซ้ำของ `FoodDistributionCard` (`useDistributionLogs({ recipient_id })` เมื่อเลือกผู้รับ), `LoanReturnCard` (ตาม `recipient_id` เมื่อเลือกผู้รับ), `ShiftReconciliationCard` (แท็บปิดรอบ), `TicketLoanSummary`, `TicketDetailShell`, workflow `reconciliation-workflow.ts` / `distribution-workflow.ts` (`listWithSkipped({ ticket_id })`) · หลัง CR นี้ แท็บแจกอาหาร/ของใช้เปิดหน้าโดยไม่โหลด log ทั้งศูนย์ แต่ยังโหลดเมื่อเลือกผู้รับ — ย้ายในร่าง CR ถัดไปที่อ่านตาม `recipient_id` จาก DB
-- index `(recipient_id, status)` ที่ลบออกจาก §7: เพิ่มกลับใน CR ที่ย้ายการอ่านตามผู้รับไป DB
-- drift §7 ของ `requisition_ticket` `(status, requisition_type, ticket_no)` (deploy จริงคือ `(type, requisition_type, status)`, `(type, meal_plan_id)`) ไม่แก้ใน CR นี้
-
-### Impact
-
-- CouchDB สร้าง index `distlog-type-ticket-distributed-at-idx` และ view `distribution_log_by_ticket` ครั้งแรกตอน deploy ศูนย์ที่มี log มากใช้เวลา build (view ผ่าน lifecycle candidate/warm/promote เดิม)
-- แท็บแจกอาหาร/ของใช้บนหน้าด่านแจกเปิดโดยไม่โหลด log ทั้งศูนย์ (การ์ดอ่านยอดจาก view `distribution_log_by_ticket_item`) ยกเว้นเมื่อเลือกผู้รับ (ดู "นอก CR นี้")
-- view manifest: view `distribution_log_by_ticket` และ `distribution_log_by_ticket_item` เข้าใน bump ครั้งเดียวกับ view ของส่วน B, C, E ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม
-- ไม่กระทบ FastAPI, public plane, worker, VDU (`validate_doc_update` ไม่เปลี่ยน)
-
-### Migration
-
-- ไม่ bump `schema_v` ไม่เปลี่ยนเอกสารเดิม
-- ลำดับ deploy (staging ก่อน production, central ก่อน edge): (1) `pnpm redeploy:access --write --confirm` (index `distlog-type-ticket-distributed-at-idx`) (2) `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view `distribution_log_by_ticket`, `distribution_log_by_ticket_item`) (3) โค้ดแผงประวัติและการ์ดแจก · ถ้าโค้ดขึ้นก่อน: `_find` ตอบ 400 (ไม่มี index สำหรับ sort) และ view ตอบ 404 แผงต้องแสดง error ตามข้อ view หรือ `_find` ล้มในกลุ่ม "ตัวเลขบนแผง"
-
-## ส่วน B — แท็บของแจกครั้งเดียว (SOP) (#1550): อ่านยอดแจกและผู้รับต่อสินค้าของแท็บ "ของแจกครั้งเดียว" จาก view
-
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยน:** แท็บ "ของแจกครั้งเดียว" (`one-time-demand-tab.svelte`) เลิกอ่าน `distribution_log` ทั้งศูนย์ (`listItemDistributions` → `allDocsByType`) และเลิกโหลดเอกสารผู้พักพิงทั้งศูนย์เพื่อนับคน ยอดแจกต่อสินค้าและผู้รับมาจาก view ใหม่ `distribution_log_by_item_recipient` (`_sum`) จำนวนและ id ผู้พักพิงในศูนย์มาจาก view `occupancy` ที่มีอยู่แล้ว
-> - **ทำไม:** ศูนย์ 2,000 คน เปิด 60 วัน เปิดแท็บหนึ่งครั้งอ่าน `distribution_log` ~360,000 เอกสาร เพื่อใช้แค่ log ของของแจกครั้งเดียว ~5 รายการ และส่ง `override_reason` / `allergen_conflicts` (ข้อมูลการแพ้) ของผู้รับทุกคนมาที่เบราว์เซอร์
-> - **dev ต้อง build:** view ใหม่ (manifest ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม), adapter อ่าน view 2 แบบ (ยอดต่อสินค้า, ผู้รับที่ยังอยู่ในศูนย์), ตัวนับคนอ่าน view `occupancy`; รายการในแท็บยังกรองและแบ่งหน้าในเบราว์เซอร์ตามเดิม
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่เพิ่ม Mango index เพิ่ม view 1 ตัวใน `_design/app`
-
-### ปัญหาที่พบ
-
-- แท็บ "ของแจกครั้งเดียว" (`one-time-demand-tab.svelte`) แสดงแค่ ~5 แถว แต่การคำนวณคอลัมน์ "อยู่ที่จุดแจก" และ "รับแล้ว" อ่าน `distribution_log` ทั้งศูนย์ผ่าน `listItemDistributions` → `allDocsByType`
-- ตัวนับคนในศูนย์ (`useShelterPeopleCounts`) โหลดเอกสาร `evacuee` ทั้งศูนย์เพื่อเอาแค่จำนวนและ id
-- log อาหารทุกมื้ออยู่ใน type `distribution_log` เดียวกัน แท็บจึงอ่าน log อาหารทั้งหมดเพื่อใช้แค่ log ของของแจกครั้งเดียวไม่กี่รายการ
-
-### ทำไมต้องแก้
-
-- **โหลดเกินจำเป็นและโตไม่หยุด:** เปิดแท็บหนึ่งครั้งอ่าน ~360,000 log + ~2,000 เอกสารผู้พักพิง (ศูนย์ 2,000 คน 60 วัน) ขนาดโตตามคน × วัน × มื้อ ทั้งที่ผลที่ใช้คือตัวเลขต่อสินค้าไม่กี่ตัว
-- **ข้อมูลส่วนบุคคลออกจาก DB เกินจำเป็น:** `override_reason`, `allergen_conflicts` ของผู้รับทุกคน และเอกสารผู้พักพิงเต็มทุกคนถูกส่งมาที่ browser ทั้งที่แท็บไม่ได้แสดง
-
-### ผลวัด (ที่มาของขอบเขต)
-
-วัดเมื่อ 2026-12-09 (คอมเมนต์ใน #1550) ประเมินจากโค้ดที่สร้างเอกสาร สำหรับศูนย์ผู้ประสบภัย 2,000 คน เปิด 60 วัน ขอบเขตเปลี่ยนจาก "แบ่งหน้ารายการที่ DB" เป็น "อ่าน `distribution_log` ตาม `item_id`"
-
-| ข้อมูลที่แท็บอ่าน | ขนาด | ที่ใช้จริง | ใน CR นี้ |
-| --- | --- | --- | --- |
-| แถวในตาราง (1 แถวต่อของแจกครั้งเดียวที่ active) | ~5 แถว (local 5 จาก item master 34) | ทั้งหมด | คงกรอง/แบ่งหน้าในเบราว์เซอร์ (`PAGE_SIZE` 25) |
-| `stock_ledger` ของสินค้าเหล่านั้น (`useLedgerByItems`) | อ่านผ่าน `ledger-type-itemid-idx` อยู่แล้ว | — | ไม่เปลี่ยน |
-| `distribution_log` (`useItemDistributions`) | ~360,000 เอกสารเต็ม | ยอดรวมและผู้รับของ ~5 สินค้า | view `distribution_log_by_item_recipient` |
-| `evacuee` (`useShelterPeopleCounts`) | ~2,000 เอกสารเต็ม | จำนวน + id ของคนในศูนย์ | view `occupancy` |
-
-### Requirements
-
-#### View `distribution_log_by_item_recipient`
-
-- เพิ่ม view `distribution_log_by_item_recipient` ใน `SHELTER_DASHBOARD_VIEWS` (`_design/app`) reduce `_sum` และ bump `SHELTER_VIEW_MANIFEST.version` ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม พร้อมบรรทัดคอมเมนต์ประวัติเวอร์ชัน
-- map emit เฉพาะเอกสาร `type = distribution_log` ที่ `item_id` เป็น string ไม่ว่าง และ `status ≠ voided`
-- key = `[item_id, recipient_id]` — `recipient_id` ที่ไม่ใช่ string หรือเป็นสตริงว่าง → `null` (ผู้รับ `outside`) ห้ามมีค่าอื่นจากเอกสารใน key
-- value = `[qty_units, 1]` — `qty_units` = `qty` × 10,000 เป็นจำนวนเต็ม แปลงจากสตริงโดยแยกส่วนจำนวนเต็ม/ทศนิยมแล้ว pad ทศนิยมเป็น 4 หลัก ห้ามใช้ `parseFloat` · `qty` ที่เป็น number (เอกสารเก่า) แปลงด้วย `String()` ก่อน · `qty` ที่ไม่ตรง `^\d+(\.\d{1,4})?$` หลัง trim → `qty_units = 0` แต่ยัง emit แถว (เท่ากับ `qtyStr` ปัจจุบันที่ให้ `'0'`)
-- ฝั่ง client แปลงผลรวมกลับด้วย `new Decimal(qty_units).div(10000)` แล้ว `persistQty` ไม่ผ่าน float
-
-#### ยอดแจกต่อสินค้า (ป้อน CR-236 FR-19 "อยู่ที่จุดแจก")
-
-- `getItemDistributionTotals(shelterCode, itemIds)` อ่าน view ด้วยคำขอเดียว `POST …/_view/distribution_log_by_item_recipient/queries` หนึ่ง query ต่อ `item_id` = `{ startkey: [id], endkey: [id, {}], group_level: 1 }` คืน `Map<item_id, qty_str>`; สินค้าที่ไม่มีแถว = ไม่อยู่ใน map
-- `itemIds` ว่าง → ไม่ส่งคำขอ คืน map ว่าง
-- `unitsAtCounter` (domain) ไม่เปลี่ยน: caller ส่งยอดรวมเป็น `CounterLogRow` หนึ่งแถวต่อสินค้า (`{ item_id, qty: ยอดรวม }`)
-
-#### ผู้รับที่ยังอยู่ในศูนย์ (ป้อน CR-236 FR-16 "รับแล้ว")
-
-- `listItemRecipientsAmong(shelterCode, itemIds, recipientIds)` อ่าน view ด้วย `POST …/_view/distribution_log_by_item_recipient` body `{ keys, group: true }` โดย `keys` = ทุกคู่ `[item_id, recipient_id]` ของ `itemIds` × `recipientIds`; `recipientIds` = key ทั้งหมดของ `presentRecipientKeys` (รวม alias `user:*` ของจิตอาสาที่เป็นบัญชีเจ้าหน้าที่)
-- แบ่ง `keys` เป็นชุดละไม่เกิน 1,000 คู่ ส่งพร้อมกันไม่เกิน 4 คำขอ
-- ผู้รับแล้ว = แถวที่ `value[1] > 0` เท่านั้น (key ที่ไม่มีแถว หรือแถวที่นับได้ 0 = ยังไม่ได้รับ) คืนเป็น `OneTimeRecipient[]` (`{ item_id, recipient_id }`)
-- `countCurrentRecipients` (domain) ไม่เปลี่ยน ตัวเลข "รับแล้ว" และ tooltip แยกประเภทคนต้องเท่าเดิมบนข้อมูลเดียวกัน
-- ห้ามอ่าน view แบบ `group_level=2` ทั้งช่วงของสินค้า หรือ `reduce=false` (จะได้ `recipient_id` ของผู้รับที่ย้ายออกแล้วและ `outside`)
-- `itemIds` หรือ `recipientIds` ว่าง → ไม่ส่งคำขอ คืน array ว่าง
-
-#### จำนวนคนในศูนย์
-
-- จำนวนผู้พักพิงในศูนย์อ่านจาก view `occupancy` ที่มีอยู่ (`group=true`) แล้วรวมด้วย `inShelterFromStatusCounts` ไม่เรียก `peopleRepository().listEvacuees()` — ใช้ทั้งแท็บของแจกครั้งเดียวและแท็บ Food Sphere (`useShelterPeopleCounts` ตัวเดียวกัน)
-- id ผู้พักพิงในศูนย์ (ใช้สร้าง `recipientIds` ของ `listItemRecipientsAmong`) อ่านจาก `occupancy` แบบ `reduce=false`, `keys = IN_SHELTER_STATUSES`, ไม่ `include_docs` ใช้ `rows[].id` · อ่านเฉพาะเมื่อแท็บของแจกครั้งเดียวต้องใช้ แท็บ Food Sphere อ่านแค่จำนวนจาก `occupancy` แบบ `group=true`
-- จิตอาสาและเจ้าหน้าที่อ่านแบบเดิม (`volunteerRepositoryFor(code).list()`, `listShelterStaff`)
-- ผลรวมจำนวนผู้พักพิงจาก `occupancy` + จิตอาสา + เจ้าหน้าที่ ต้องเท่ากับ `countShelterPeople` บนข้อมูลเดียวกัน (CR-223)
-
-#### แท็บและ error
-
-- `one-time-demand-tab.svelte` คงการ์ดสรุป ตัวกรองจากการ์ด ช่องค้นหา และ "ดูเพิ่ม" ทีละ 25 แถวในเบราว์เซอร์ (CR-236 FR-17, ข้อผลรวมเท่ากับ `countShelterPeople`)
-- view ไม่มี (`404`) หรืออ่านไม่สำเร็จ → query เป็น error → แท็บแสดง alert "โหลดข้อมูลของแจกครั้งเดียวไม่สำเร็จ" เดิม ห้ามแสดงเป็น 0 (CR-056 §11 ข้อ 6)
-- การ refresh คงตาม CR-236 FR-16: ไม่อัปเดตสด อ่านตอนเปิดแท็บหรือเมื่อเกิน stale time; query key ไม่อยู่ใต้ prefix `logs` ของ live query
-- ลบ `listItemDistributions` และ export ใน barrel เมื่อไม่มีผู้ใช้อื่น ห้ามเหลือทางอ่าน `allDocsByType('distribution_log')` ในแท็บนี้
-
-#### ความปลอดภัยข้อมูล
-
-| ID | ข้อกำหนด |
-| --- | --- |
-| B-SEC-1 | view index เก็บแค่ `item_id`, `recipient_id` และจำนวน ไม่มี `household_id`, `collected_by_recipient_id`, `distributed_by`, `override_reason` (อาจมีข้อความแพ้อาหาร), `allergen_conflicts`, `recipient_qr_override`, `notes` |
-| B-SEC-2 | คำขอ `getItemDistributionTotals` (`group_level=1`) ตอบกลับไม่มี `recipient_id` (key มีแค่ `[item_id]`) |
-| B-SEC-3 | คำขอ `listItemRecipientsAmong` ส่งเฉพาะ id ที่หน้ามีอยู่แล้ว และตอบกลับมีเฉพาะ id ในชุดนั้น ไม่มี id ของผู้รับที่ย้ายออกแล้ว |
-| B-SEC-4 | เปิดแท็บแล้ว response จาก CouchDB ไม่มีเอกสาร `distribution_log` และเอกสาร `evacuee` ฉบับเต็ม ตรวจด้วย e2e ที่ดัก network |
-| B-SEC-5 | สิทธิ์อ่าน view = สิทธิ์อ่าน DB ของศูนย์เดิม (`_security` members ที่อ่าน `distribution_log` ได้อยู่แล้ว) ไม่เปิด endpoint ใหม่ ไม่ใช้ admin credential ฝั่ง client |
-| B-SEC-6 | ไม่เก็บผลใน `localStorage` / `sessionStorage`; cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น |
-| B-SEC-7 | log ที่ถูก void หรือเอกสารที่ถูกลบ/purge หายจาก view เมื่อ index อัปเดตครั้งถัดไป ไม่ต้องตามลบจากที่อื่นเมื่อมีคำขอลบข้อมูล |
-
-### เหตุผลที่เลือกแนวทางนี้
-
-- #1550: ต้นทุนจริงของแท็บไม่ใช่รายการ (~5 แถว) แต่คือข้อมูลที่ป้อนแท็บ (ดู "ผลวัด") `distribution_log` โตตามจำนวนคน × วัน × มื้อ เพราะ log อาหารทุกมื้ออยู่ใน type เดียวกัน
-- แท็บต้องการจาก `distribution_log` แค่ 2 อย่าง ต่อสินค้า ไม่แยกตามช่วงเวลาและไม่แยกตามสถานะ (นับทุกสถานะยกเว้น `voided` — CR-236 FR-16, ข้อคงการ์ดสรุปและ "ดูเพิ่ม" ของแท็บ):
-  1. ยอดรวม `qty` ทุกผู้รับ รวม `outside` → `unitsAtCounter`
-  2. ผู้รับ distinct ที่ยังอยู่ในศูนย์ → `countCurrentRecipients`
-- เลือก view (b) แทน Mango (a):
-
-| | (a) Mango `(type, item_id, status)` + `_find` + `fields` | (b) view `[item_id, recipient_id]` `_sum` (เลือก) |
-| --- | --- | --- |
-| แถวที่ส่งกลับ — ยอดรวม | 1 แถวต่อ log ของสินค้า (~2,000+ ต่อสินค้า โตตามการแจก) | 1 แถวต่อสินค้า |
-| แถวที่ส่งกลับ — รับแล้ว | 1 แถวต่อ log รวมผู้รับที่ย้ายออก | ≤ 1 แถวต่อ (สินค้า, คนในศูนย์) |
-| id ผู้รับที่ออกจาก DB | `recipient_id` ของทุก log รวมคนที่ย้ายออกและ `outside` | เฉพาะ id ที่ client ส่งไป (B-SEC-3) |
-| `status ≠ voided` | `$ne` ใช้ช่วง index ไม่ได้ CouchDB กรองหลังอ่าน | กรองใน map ตอนสร้าง index |
-| อ่านเอกสาร | `recipient_id`/`qty` ไม่อยู่ใน index → ไม่ใช่ covering index ต้องอ่านเอกสารทุก log | อ่านจาก index อย่างเดียว |
-| รอบคำขอ | แบ่งหน้าด้วย `bookmark` ต่อสินค้า | 1 คำขอยอดรวม + ชุดละ 1,000 key |
-| ต้นทุน deploy | นิยาม `pool-type-itemid-status-idx` มีอยู่แต่ไม่เคย deploy → เพิ่มใน `redeploy:access` | bump view manifest + candidate/warm/promote |
-
-- `qty_units` เป็นจำนวนเต็มทำให้ `_sum` แม่นยำ: VDU (`parseDecimal4`) บังคับ `qty` ทศนิยมไม่เกิน 4 หลัก ผลรวมแม่นยำถึง ~9 × 10^11 หน่วยต่อสินค้า (`Number.MAX_SAFE_INTEGER` ÷ 10,000) ต่างจาก `bulk_return_pool_item_totals` ที่ใช้ `parseFloat`
-- นับคน: view `occupancy` (emit `current_stay.status`, `_count`) มีอยู่แล้วใน `_design/app` และนิยาม "ในศูนย์" ของแท็บ (`isInShelterStayStatus` = `active` + `room_confirmed`) อ่านจาก key ของ view นี้ได้ตรง ๆ จึงไม่เพิ่ม view นับคน
-- ไม่ทำผ่าน BFF: client มีสิทธิ์อ่าน DB ของศูนย์อยู่แล้ว endpoint ใหม่ต้องใช้ admin credential ฝั่ง server เพิ่มพื้นที่เสี่ยงโดยไม่ลดข้อมูลที่ client เห็น
-- ไม่ทำ index `(type, ticket_id, …)` ของ `distribution_log` ในส่วนนี้ — อยู่ในส่วน A (#1549) view นี้ไม่ทับกัน
-
-### พฤติกรรมที่เปลี่ยน
-
-- ตัวเลขบนหน้าจอเท่าเดิม (`countCurrentRecipients` ไม่เปลี่ยน, ผลรวมเท่ากับ `countShelterPeople`) ยกเว้นเอกสาร `evacuee` ที่ไม่ผ่าน guard `isEvacuee` แต่มี `current_stay.status` ในศูนย์ — เดิมไม่นับ หลังเปลี่ยน view `occupancy` นับ (เอกสารเสียรูป กรณีหายาก ตรงกับตัวเลขบน dashboard ที่อ่าน view เดียวกันอยู่แล้ว)
-- ก่อน view deploy: แท็บแสดง alert error แทนตัวเลข (ข้อ error ของแท็บ)
-
-### นอก CR นี้
-
-- จิตอาสาและเจ้าหน้าที่ยังโหลดรายการทั้งศูนย์เพื่อนับ (ข้ออ่านจิตอาสาและเจ้าหน้าที่แบบเดิม) — ใช้ view ของส่วน E (#1635) และ index ของส่วน D (#1605) ได้เมื่อเสร็จ
-- `listLotReservationClaims` อ่าน `stock_lot_reservation` ทั้งศูนย์ — ยังไม่วัด (claim ถูกลบเมื่อ ledger commit จึงคาดว่าเล็ก)
-- Mango index ของ `distribution_log` ตาม `ticket_id` — อยู่ในส่วน A (#1549)
-- ทำให้ "รับแล้ว" อัปเดตสด (CR-236 decision log 2026-11-07 ไม่ทำเพราะต้องอ่าน log ทั้งศูนย์) — view นี้ทำให้เป็นไปได้ แต่ไม่เปลี่ยนใน CR นี้
-
-> **ตัดสินแล้ว (2026-12-16):** ใช้ `_sum` ของ `qty_units` (value ของ view `distribution_log_by_item_recipient`) ไม่ขัด schema.md §2.1 ที่ห้ามพึ่ง `_sum` ของ float/string เพราะ `qty_units` เป็นจำนวนเต็ม และฝั่ง client แปลงกลับด้วย Decimal · ทางเลือกที่ไม่เลือก: emit `qty` เป็นสตริงแล้วอ่าน `reduce=false` ได้ 1 แถวต่อ log (2,000+ ต่อสินค้า) ไม่แก้ต้นเหตุของ #1550 · ข้อห้าม `_sum` กับ `qty` ของส่วน C คงเดิม (ใช้กับ `qty` ของ `stock_ledger`)
->
-> ลำดับเลข view manifest: ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม (view ของส่วน A, B, C, E เข้าใน bump ครั้งเดียว)
-
-### Impact
-
-- `_design/app`: index ใหม่มี 1 แถวต่อ log ที่ไม่ voided ของทุกสินค้า (รวมอาหารรายมื้อ) ~360,000 แถวในศูนย์ใหญ่ เปลี่ยน view ใน design doc เดียวทำให้ทุก view ใน `_design/app` build ใหม่ตอน warm candidate (lifecycle candidate/warm/promote เดิม) หลัง promote อัปเดตแบบ incremental
-- ทุก request ที่อ่าน view ใหม่ครั้งแรกหลัง log ใหม่ต้องรอ index อัปเดตส่วนที่เพิ่ม (ปกติเล็ก)
-- client: แท็บของแจกครั้งเดียวส่งคำขอ ~1 (ยอดรวม) + ⌈(คนในศูนย์ × สินค้า) ÷ 1,000⌉ (ผู้รับ) + 2 (`occupancy`) แทน `_all_docs` ทั้ง type สองครั้ง; แท็บ Food Sphere อ่าน `occupancy` `group=true` แทนเอกสารผู้พักพิงทั้งศูนย์
-- ไม่กระทบ VDU, Mango index, worker, FastAPI, public plane
-
-### Migration
-
-- ไม่ bump `schema_v` ไม่ backfill (view สร้างจากเอกสารเดิม)
-- deploy view ก่อนโค้ด: `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `pnpm deploy:shelter-views --promote --write --confirm` บน staging ก่อน production และ central ก่อน edge ถ้าโค้ดขึ้นก่อน แท็บแสดง error (ข้อ error ของแท็บ) จนกว่า promote เสร็จ
-- ไม่ต้อง `pnpm redeploy:access` (ไม่แตะ VDU / Mango index)
-
-## ส่วน C — หน้าเคลื่อนไหวคลัง (ledger) (#1545): หน้าเคลื่อนไหวคลังอ่าน stock_ledger ตามช่วงวันที่และแบ่งหน้าที่ CouchDB
-
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยน:** แท็บ "เคลื่อนไหวคลัง" และ "สรุปยอดซื้อเอง" เลิกโหลด `stock_ledger` ทั้งศูนย์ (`useLedger()` → `allByType`) รายการอ่านด้วย `_find` ตามช่วงวันที่ทีละ 50 แถวด้วย `bookmark` การ์ดสรุปและยอดรวมมาจาก reduce view ป้ายเลขอ้างอิงอ่านเฉพาะแถวในหน้า
-> - **ทำไม:** ledger เป็น append-only ~60–100 แถว/วัน (~4,000–6,000 แถวใน 60 วัน) และโตไม่หยุด แต่หน้าเริ่มที่ "วันนี้" ป้ายเลขอ้างอิงของทั้ง ledger ยังส่งชื่อผู้บริจาคทุกคนมาที่เบราว์เซอร์
-> - **dev ต้อง build:** Mango index `(type, occurred_at, _id)`, view `stock_ledger_movements` (`_count`), เมธอดอ่านหน้า/นับใน repository, แท็บเคลื่อนไหวอ่านแบบแบ่งหน้า, สรุปซื้อเองอ่านเฉพาะสินค้าที่มีล็อตซื้อเอง
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` เพิ่ม index 1 ตัว และ view 1 ตัว (§7) URL state ของแท็บ (`ledger-url-state.ts`) คงเดิม
-
-### ปัญหาที่พบ
-
-- แท็บ "เคลื่อนไหวคลัง" (`ledger-movements.svelte`) เรียก `useLedger()` → `allByType('stock_ledger')` โหลด ledger ทั้งศูนย์ทุกครั้งที่เปิดแท็บ แล้วกรองช่วงวัน ประเภท คำค้น และแบ่งหน้าใน browser แม้ช่วงเริ่มต้นคือ "วันนี้"
-- `useLedgerRefLabels` อ่านเอกสารต้นทางของ `ref_id` ทุกแถวใน ledger เพื่อทำป้ายเลขอ้างอิง ซึ่งรวมชื่อผู้บริจาค
-- แท็บ "สรุปยอดซื้อเอง" ใช้ ledger ทั้งศูนย์ชุดเดียวกัน
-
-### ทำไมต้องแก้
-
-- **โตไม่หยุด:** ledger เป็น append-only ~60–100 แถว/วัน (~4,000–6,000 แถวใน 60 วัน) ไม่มีวันลด หน้าที่ส่วนใหญ่ดูแค่ "วันนี้" จึงช้าลงทุกวันที่ศูนย์เปิด
-- **ข้อมูลส่วนบุคคลออกจาก DB เกินจำเป็น:** ชื่อผู้บริจาคของทุกใบในประวัติถูกส่งมาที่เครื่อง ทั้งที่หน้าแสดงทีละ 50 แถว
-
-### Requirements
-
-#### Index และ view
-
-- เพิ่ม Mango index `STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX` ใน `shelter-access-design.ts`: `fields: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }]`, `ddoc` = `name` = `stock-ledger-by-occurred-at`, `type: 'json'` (รูปแบบเดียวกับ `DONATION_RECEIVED_MANGO_INDEX`)
-- index `stock-ledger-by-occurred-at` มีแค่ `type`, `occurred_at`, `_id` ตัวกรองประเภท เหตุผลปรับยอด และคำค้น เป็นเงื่อนไขใน selector เท่านั้น ไม่อยู่ใน index (เหตุผลใน "เหตุผลที่เลือกแนวทางนี้")
-- เพิ่ม view `stock_ledger_movements` ใน `_design/app` (bump manifest ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม) ใช้เฉพาะเอกสาร `type = stock_ledger` ที่ `occurred_at` parse ได้ value = `null`, reduce `_count`
-- `day` ของแถว = `YYYY-MM-DD` ของ `occurred_at` หลังบวก +07:00 (วิธีเดียวกับ `registrations_by_date_status` / `station_logs_by_station`)
-- `group` ของแถวต้องตรงกับ `toLedgerRow().group`: `self_purchased` เมื่อ `lot.self_purchased = true` และ `reason = adjust` และ `adjust_reason = found` และ `qty` ไม่ขึ้นต้นด้วย `-` ไม่งั้นตาม `LEDGER_GROUP_BY_REASON` (`reason` นอก enum ไม่ emit)
-- แต่ละเอกสาร emit key ตามตารางด้านล่าง key ห้ามมีค่าอื่นจากเอกสาร (ไม่มี `note`, `lot.note`, `lot.storage_zone`, `created_by`, `qty`)
+## Why
+
+**ทุกส่วน:** ศูนย์ 2,000 คน เปิด 60 วัน มี `distribution_log` ~360,000 เอกสาร (~0.3 GB) และ `stock_ledger` ~4,000–6,000 แถว ทั้งสองโตไม่หยุด แต่หน้าเหล่านี้โหลดทั้งศูนย์มากรองใน browser จึงช้าลงทุกวันที่ศูนย์เปิด (เครื่องที่ด่านแจกเน็ตไม่ดีอาจค้าง) และข้อมูลส่วนบุคคล (การแพ้อาหาร ชื่อ เบอร์ เลขบัตร ชื่อผู้บริจาค) ของทุกคนไปอยู่ในเครื่องเจ้าหน้าที่ทั้งที่หน้าแสดงแค่ไม่กี่แถว ผลวัดอยู่ในคอมเมนต์ของ #1549, #1550, #1545
+
+### ส่วน A — แผงประวัติการแจกของตั๋ว
+- แผง "ประวัติการแจกของตั๋วนี้" (`DistributionHistory.svelte`) อ่าน `distribution_log` ทั้งศูนย์ด้วย `allDocsByType` ไม่มี limit แล้วกรอง `ticket_id` และตัดหน้าใน browser ตั๋วอาหารใบเดียวมี ~2,000 log แต่แสดงทีละ 20 และ browser ได้เอกสารเต็ม รวม `allergen_conflicts` และ `household_id` ของผู้รับที่ไม่เกี่ยวกับตั๋ว
+- การ์ดแจกบนหน้าด่านแจก (`FoodDistributionCard`, `SuppliesDistributionCard`) อ่าน log ทั้งศูนย์เพื่อคำนวณ "แจกแล้ว / คงเหลือ" ต่อรายการ
+- `schema.md` §7 ไม่ตรงของจริง: เขียน index `(ticket_id, item_id, recipient_id, status)` ที่ไม่เคยถูกสร้าง และไม่มี `(type, distributed_at)` ที่ deploy จริง (sub-issue #1674)
+
+### ส่วน B — แท็บของแจกครั้งเดียว (SOP)
+- แท็บแสดงแค่ ~5 แถว แต่คอลัมน์ "อยู่ที่จุดแจก" และ "รับแล้ว" อ่าน `distribution_log` ทั้งศูนย์ (`listItemDistributions`) เพื่อใช้ log ของของแจกครั้งเดียว ~5 รายการ เพราะ log อาหารทุกมื้ออยู่ใน type เดียวกัน
+- ตัวนับคน (`useShelterPeopleCounts`) โหลดเอกสาร `evacuee` ทั้งศูนย์ (~2,000) เพื่อเอาแค่จำนวนและ id
+- `override_reason` / `allergen_conflicts` ของผู้รับทุกคนและเอกสารผู้พักพิงเต็มถูกส่งมาที่ browser ทั้งที่แท็บไม่แสดง
+
+### ส่วน C — หน้าเคลื่อนไหวคลัง
+- แท็บ "เคลื่อนไหวคลัง" (`ledger-movements.svelte`) เรียก `useLedger()` โหลด ledger ทั้งศูนย์ทุกครั้งที่เปิด แม้ช่วงเริ่มต้นคือ "วันนี้" แล้วกรองช่วงวัน ประเภท คำค้น และแบ่งหน้าใน browser
+- `useLedgerRefLabels` อ่านเอกสารต้นทางของ `ref_id` ทุกแถวเพื่อทำป้าย ซึ่งรวมชื่อผู้บริจาค · แท็บ "สรุปยอดซื้อเอง" ใช้ ledger ทั้งศูนย์ชุดเดียวกัน
+
+### ส่วน D — Mango index ของหน้าจิตอาสา
+- หน้าจิตอาสาหลังบ้านเรียก `allByType('shift_assignment')` / `allByType('job_application')` แล้วกรองใน browser ทุกครั้งที่เปิด งาน #1605 (โค้ดอยู่ใน PR #1520 ยังไม่ merge) จะเปลี่ยนเป็น `_find` แต่ถ้าไม่มี index ที่ตรง selector CouchDB อ่านทั้ง DB แล้วตอบสำเร็จพร้อม `warning` เท่านั้น ปัญหาจึงไม่โผล่ในหน้าจอ และ #1534 (แบ่งหน้าแท็บผู้สมัครจาก DB) ทำไม่ได้จนกว่าจะมี index
+- `schema.md` §2.9, §2.18 และ §7 ไม่ตรงกับ index ที่โค้ดใช้ · `volunteer.repository.ts` บน develop มี `VOLUNTEER_MANGO_INDEXES` ชุดเก่า 13 ตัวที่ไม่มีใคร import และไม่เคย deploy ถ้าประกาศชุดใหม่ชื่อเดียวกันใน `shelter-access-design.ts` จะมี constant ซ้ำ 2 ที่
+
+### ส่วน E — แท็บรายชื่อและการอนุมัติอาสา
+- แท็บ "รายชื่อและการอนุมัติ" เรียก `useVolunteers()` โหลดโปรไฟล์อาสาทุกคน (รวมชื่อ เบอร์ เลขบัตร) แล้วนับ เรียง กรอง และแบ่งหน้า (ทีละ 10) ใน browser ตัวเลขบนแท็บคำนวณจากชุดเต็มนี้ ศูนย์ที่มีอาสาหลายพันคนจึงช้าและข้อมูลส่วนบุคคลของทุกคนออกจาก DB แม้ดูแค่ 10 คน
+- walk-in ที่เจ้าหน้าที่ลงทะเบียน และการเพิ่มทักษะจากหลังบ้าน/พอร์ทัล ไม่สร้าง entry `skill_verifications` แบบ `pending` (สร้างเฉพาะตอนสมัครผ่านหน้าสาธารณะ) view อ่าน catalog ทักษะไม่ได้ จึงนับ "ทักษะรอตรวจ" จากเอกสารอย่างเดียวไม่ได้ถ้าไม่เติม entry นี้
+
+## Changes
+
+### ส่วนร่วมของทุกส่วน
+- view ใหม่ทั้ง 5 ตัว (A 2 ตัว, B, C, E) เข้า `_design/app` ใน **การ bump view manifest ครั้งเดียว** เป็นเลขถัดไปที่ว่างตอน implement (develop ตอนร่างคือ v9) คำว่า "เวอร์ชันถัดไป" ในส่วน A–E หมายถึงการ bump ครั้งนี้ ทำเป็น PR เดียวที่เพิ่มนิยาม view ทั้ง 5 + เทสต์ของ map + bump (`Refs` #1549, #1550, #1545, #1635) merge ก่อน PR โค้ดของแต่ละส่วน ซึ่งยังแยก 1 issue = 1 PR · เหตุผล: เปลี่ยน `_design/app` แต่ละครั้ง CouchDB สร้าง index ของทุก view ใน ddoc ใหม่ทุกศูนย์
+- index ใหม่ (A, C, D) สร้างผ่านทางเดียวกับ index เดิมของ `shelter_*` (provisioner / `redeploy:access` / seed) อ่านด้วย `_find` + `limit` + `bookmark` ห้ามใช้ `skip` ของ `_find`
+- ทุก query คืนเฉพาะ field ที่หน้าแสดง (`fields`) ไม่เก็บผลลง `localStorage` / `sessionStorage` (cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น)
+- สิทธิ์อ่าน index/view = สิทธิ์อ่าน DB ของศูนย์เดิม (`_security` members) ไม่เพิ่ม endpoint/BFF ไม่ใช้ admin credential ฝั่ง client
+- คำค้นที่ผู้ใช้พิมพ์ ตัดช่องว่าง จำกัด 100 ตัวอักษร และ escape อักขระพิเศษของ regex ทุกตัวก่อนใส่ `$regex` (กัน regex injection / ReDoS)
+- เมื่อ `_find` ตอบ 400 (ยังไม่มี index) หรือ view ตอบ 404 (ยังไม่ deploy) หรือเน็ตหลุด หน้าต้องแสดง error พร้อม toast ห้ามแสดง `0` หรือ "ไม่มีข้อมูล" แทน
+- ลำดับ deploy ของทุกส่วน: staging ก่อน production, central ก่อน edge, **index/view ก่อนโค้ดที่ใช้** · index: `pnpm redeploy:access --write --confirm` · view: `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm`
+- `schema.md`: แก้ §2.8, §2.9, §2.18, §2.30 และ §7 ให้ตรงกับ constant ที่ provisioner / `redeploy-access.ts` deploy จริง (constant ที่ deploy เป็น canonical) · ไม่เพิ่ม field ไม่ bump `schema_v` · หน้าที่วัดแล้วไม่ต้องย้าย (#1544, #1546, #1547, #1548) ไม่อยู่ใน CR นี้
+- ไม่กระทบ FastAPI, public plane, `validate_doc_update` (ส่วน E กระทบ worker ตามที่ระบุในส่วน E)
+
+### ส่วน A — แผงประวัติการแจกของตั๋ว (#1549)
+
+**Index และ view**
+- เพิ่ม index `{ fields: ['type', 'ticket_id', 'distributed_at'] }` ชื่อ `distlog-type-ticket-distributed-at-idx` เป็น constant `DISTRIBUTION_LOG_TICKET_MANGO_INDEX` ใน `shelter-access-design.ts` และ deploy ทุกทางที่ deploy index ของ `distribution_log` อยู่แล้ว: `shelters.admin.ts` (`deployDistributionLogDayMangoIndex` วันนี้ deploy 2 ตัว คือ `(type, distributed_at)` กับ `(type, recipient_id, status)` เพิ่มตัวนี้เป็นตัวที่ 3 หรือแยกฟังก์ชัน), `provisioner.ts`, `scripts/redeploy-access.ts` (ตัวนับ dry-run เพิ่ม 1), `scripts/seed/registry-shelters.ts`
+- ลบ 2 entry ของ `distribution_log` ออกจาก `TICKET_DISTRIBUTION_MANGO_INDEXES` (อาร์เรย์นี้ไม่มีใคร import): `distlog-type-ticket-item-recipient-status-idx` ซึ่งไม่เคย deploy และ `distlog-type-recipient-status-idx` ซึ่งซ้ำกับ `DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX` ที่ deploy อยู่แล้ว (#1646, ใช้ในแท็บอาหารของโปรไฟล์ผู้ประสบภัย) **index ตามผู้รับตัวนี้ยังอยู่ ไม่แตะ และต้องอยู่ใน §7** · entry ของ `requisition_ticket` / `bulk_return_pool` ในอาร์เรย์เดียวกันไม่แตะ
+- `schema.md` §7 แถว `distribution_log` เป็น `(type, distributed_at)` · `(type, recipient_id, status)` · `(type, ticket_id, distributed_at)`
+- view `distribution_log_by_ticket` (`_count`, value `null`) emit เฉพาะ `type = distribution_log` ที่ `ticket_id` เป็น string: `[ticket_id, 'all']` ทุกเอกสาร · `[ticket_id, 'override']` ถ้า `is_override === true` · `[ticket_id, 'expired']` ถ้า `is_expired_warning === true` · `[ticket_id, 'voided']` ถ้า `status = voided` · `[ticket_id, 'person', recipient_type, recipient_id ?? _id]` ถ้า `status ≠ voided` ห้าม emit field อื่น
+- view `distribution_log_by_ticket_item` (`_sum`) emit เฉพาะ `ticket_id` และ `item_id` เป็น string ไม่ว่างและ `status ≠ voided`: key `[ticket_id, item_id]` value `qty_units` (วิธีแปลงเดียวกับส่วน B ใช้ฟังก์ชันตัวเดียวกัน) ไม่มีข้อมูลผู้รับ
+
+**อ่านรายการทีละหน้า**
+- repository เพิ่มเมธอดอ่านหน้า (เช่น `findTicketHistoryPage`) ส่ง `_find` หนึ่งครั้งต่อหน้า: selector `type: 'distribution_log'` + `ticket_id` รวมกับเงื่อนไขชิปและคำค้นด้วย `$and`, `sort: [{ type: 'desc' }, { ticket_id: 'desc' }, { distributed_at: 'desc' }]` (ต้องครบสาม field ทิศเดียวกัน) `limit: 20`, `bookmark` ของหน้าก่อน · แผงนี้ห้ามเรียก `list` / `listWithSkipped` / `_all_docs`
+- `fields` = `_id`, `item_id`, `qty`, `recipient_type`, `recipient_id`, `status`, `is_returnable`, `is_override`, `override_reason`, `is_expired_warning`, `clear_reason`, `bulk_pool_id`, `distributed_at` เท่านั้น ไม่ส่ง `allergen_conflicts`, `household_id`, `collected_by_recipient_id`, `recipient_qr_override`, `notes`, `distributed_by`, `voided_by`, `returned_by`, `meal_service_id`, `recipe_id`
+- ชิป: `override` → `is_override: true` · `expired` → `is_expired_warning: true` · `voided` → `status: 'voided'` · `all` → ไม่เพิ่มเงื่อนไข
+- ค้นหา: `$or` ของ `override_reason` `$regex` `(?i)` · `recipient_id` เท่ากับคำค้นเมื่อขึ้นต้น `evacuee:` / `volunteer:` / `user:` · `recipient_id $in` id ที่ชื่อตรงคำค้น (ผู้ประสบภัย: `searchEvacueesPage` ผ่าน barrel `$lib/features/people` หน้าแรกไม่เกิน 50 id · เจ้าหน้าที่: staff directory ที่แผงอ่านอยู่แล้ว · จิตอาสา: การค้นชื่อของส่วน E ผ่าน barrel `$lib/features/volunteers` ไม่เกิน 50 id) ส่วน A จึง implement หลังโค้ดส่วน E merge
+- ตัวกรองหรือคำค้นเปลี่ยน → เริ่มหน้าแรกใหม่ (query key ใหม่) · parse แถวด้วย schema แถวประวัติเฉพาะ แถวที่ parse ไม่ผ่านข้ามเหมือนวันนี้ แต่ **ตัดสินว่าหมดหน้าจากจำนวนแถวที่ CouchDB ตอบมา (ครบ 20 = ยังมีหน้าถัดไป) ไม่ใช่จากจำนวนหลังทิ้งแถวเสีย**
+- ชื่อผู้รับ resolve เฉพาะ id ในหน้าที่โหลดแล้ว
+- ปุ่ม "แสดงเพิ่ม" ใช้ `createInfiniteQuery` (`getNextPageParam` = `bookmark` เมื่อหน้านั้นมี 20 แถว) ไม่มีคำค้น: "เหลือ n" = ตัวเลขของชิป − แถวที่โหลดแล้ว · มีคำค้น: ไม่รู้ยอดรวม ปุ่มไม่มีตัวเลขและซ่อนเมื่อหน้าล่าสุดสั้นกว่า 20 · "แสดงน้อยลง" เหลือหน้าแรกใน cache แล้ว scroll กลับหัวแผง
+
+**ตัวเลขบนแผง**
+- ตัวเลขหัวแผง ชิปทั้ง 4 และ "แจกแล้ว n ครั้ง" อ่านจาก view `distribution_log_by_ticket` คำขอเดียว (`startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2`) · "ครั้ง" = แถว `person`
+- "m คน" = จำนวนแถว `startkey=[ticket_id, 'person']`, `endkey=[ticket_id, 'person', {}]`, `group_level=4` คืน 1 แถวต่อผู้รับที่ไม่ซ้ำ (ตั๋วอาหาร ~2,000 แถว มีแต่ id) ยอมรับได้ (ตัดสิน 2026-12-16)
+- ขณะแผงปิดอ่านเฉพาะตัวเลขหัวแผงและชิป · รายการและ "m คน" อ่านเมื่อเปิดแผง · query key อยู่ใต้ `distributionKeys.shelter(code), 'logs'` ให้ invalidation และ live-query เดิม refresh ได้
+- ข้อความ ป้าย ชิป ลำดับ และการแสดงผลต่อแถวเท่าเดิม ยกเว้นปุ่ม "แสดงเพิ่ม" เมื่อมีคำค้น
+
+**การ์ดแจกบนหน้าด่านแจก: ยอดแจกต่อรายการ**
+- `FoodDistributionCard` / `SuppliesDistributionCard` อ่านยอดแจกต่อรายการจาก view `distribution_log_by_ticket_item` คำขอเดียวต่อตั๋ว (`startkey=[ticket_id]`, `endkey=[ticket_id, {}]`, `group_level=2`) แปลงกลับด้วย Decimal ตามส่วน B ส่งเข้าการคำนวณ "แจกแล้ว / คงเหลือ" เดิม (`getItemCapacitySummary`, `subQty`) และเลิกเรียก `useDistributionLogs({ ticket_id })` · รายการที่ไม่มีแถว = แจกแล้ว 0 · log `voided` ไม่นับ ตัวเลขและการปิดปุ่มเมื่อของหมดเท่ากับวันนี้ทุกกรณี
+- **ขณะ view ยังไม่ตอบ (กำลังโหลด) หรือ view ล้ม** ให้แสดงสถานะโหลด/error และปิดปุ่มยืนยันแจก ห้ามถือว่าแจกแล้ว 0 (จะแจกเกินจำนวนที่ตั๋วได้รับ) วันนี้การ์ดคำนวณจาก `data ?? []` และไม่เช็ค `isPending` ต้องเพิ่ม
+
+**ความปลอดภัยข้อมูล:** view `distribution_log_by_ticket` ไม่มีชื่อ เบอร์ หรือข้อมูลสุขภาพ id ผู้รับอยู่เฉพาะแถว `person` · view `distribution_log_by_ticket_item` ไม่มีข้อมูลผู้รับ · ตรวจด้วยเทสต์ว่า `fields` ของคำขออ่านหน้าไม่รวม field ต้องห้ามข้างบน
+
+**พฤติกรรมที่เปลี่ยน:** ค้นชื่อผู้ประสบภัยใช้กติกาค้นชื่อของ CR-229 (ต่างจาก substring ของชื่อเต็มวันนี้เล็กน้อย) · ค้น id ผู้รับเป็นแบบตรงทั้งค่า · มีคำค้นแล้วปุ่ม "แสดงเพิ่ม" ไม่มีจำนวนที่เหลือ
+
+**นอก CR นี้:** ผู้อ่านที่ยังสแกน `distribution_log` ทั้งศูนย์เมื่อเลือกผู้รับ (การตรวจมื้อซ้ำของ `FoodDistributionCard`, `LoanReturnCard`, `ShiftReconciliationCard`, `TicketLoanSummary`, `TicketDetailShell`, workflow `reconciliation-workflow.ts` / `distribution-workflow.ts`) จะย้ายใน CR ถัดไปที่อ่านตาม `recipient_id` จาก DB
+
+**Deploy:** index (`redeploy:access`) → view → โค้ด · ถ้าโค้ดขึ้นก่อน `_find` ตอบ 400 และ view ตอบ 404 แผงและการ์ดแสดง error
+
+### ส่วน B — แท็บของแจกครั้งเดียว (#1550)
+
+- view `distribution_log_by_item_recipient` (`_sum`) ใน `SHELTER_DASHBOARD_VIEWS` emit เฉพาะ `type = distribution_log` ที่ `item_id` เป็น string ไม่ว่างและ `status ≠ voided` · key `[item_id, recipient_id]` (`recipient_id` ไม่ใช่ string หรือว่าง → `null` = ผู้รับ `outside`) · value `[qty_units, 1]` โดย `qty_units` = `qty` × 10,000 เป็นจำนวนเต็ม แปลงจากสตริงแยกส่วนจำนวนเต็ม/ทศนิยมแล้ว pad ทศนิยม 4 หลัก ห้าม `parseFloat` · `qty` ที่เป็น number (เอกสารเก่า) แปลงด้วย `String()` ก่อน · `qty` ที่ไม่ตรง `^\d+(\.\d{1,4})?$` → `qty_units = 0` แต่ยัง emit แถว · ฝั่ง client แปลงกลับด้วย `new Decimal(qty_units).div(10000)` ไม่ผ่าน float
+- **ยอดแจกต่อสินค้า** ("อยู่ที่จุดแจก"): `getItemDistributionTotals(shelterCode, itemIds)` ส่ง `POST …/_view/distribution_log_by_item_recipient/queries` คำขอเดียว หนึ่ง query ต่อ `item_id` (`startkey: [id]`, `endkey: [id, {}]`, `group_level: 1`) คืน `Map<item_id, qty_str>` · `itemIds` ว่างไม่ส่งคำขอ · `unitsAtCounter` (domain) ไม่เปลี่ยน
+- **ผู้รับที่ยังอยู่ในศูนย์** ("รับแล้ว"): `listItemRecipientsAmong(shelterCode, itemIds, recipientIds)` ส่ง `POST …/_view/distribution_log_by_item_recipient` body `{ keys, group: true }` โดย `keys` = ทุกคู่ `[item_id, recipient_id]` ของ `itemIds` × `recipientIds` (key ทั้งหมดของ `presentRecipientKeys` รวม alias `user:*` ของจิตอาสาที่เป็นเจ้าหน้าที่) แบ่งชุดละไม่เกิน 1,000 คู่ พร้อมกันไม่เกิน 4 คำขอ · ผู้รับแล้ว = แถวที่ `value[1] > 0` · ห้ามอ่านแบบ `group_level=2` ทั้งช่วงหรือ `reduce=false` (จะได้ id ของผู้รับที่ย้ายออกแล้วและ `outside`) · `countCurrentRecipients` (domain) ไม่เปลี่ยน
+- **จำนวนคนในศูนย์:** จำนวนอ่านจาก view `occupancy` เดิม (`group=true`) รวมด้วย `inShelterFromStatusCounts` ไม่เรียก `listEvacuees()` (ใช้ทั้งแท็บนี้และแท็บ Food Sphere) · id ผู้พักพิงในศูนย์อ่านจาก `occupancy` แบบ `reduce=false`, `keys = IN_SHELTER_STATUSES`, ไม่ `include_docs` ใช้ `rows[].id` อ่านเฉพาะเมื่อแท็บนี้ต้องใช้ · จิตอาสาและเจ้าหน้าที่อ่านแบบเดิม · ผลรวม `occupancy` + จิตอาสา + เจ้าหน้าที่ ต้องเท่ากับ `countShelterPeople` บนข้อมูลเดียวกัน (CR-223)
+- **แท็บและ error:** `one-time-demand-tab.svelte` คงการ์ดสรุป ตัวกรองจากการ์ด ช่องค้นหา และ "ดูเพิ่ม" ทีละ 25 แถวในเบราว์เซอร์ (CR-236) · view ไม่มี (404) หรืออ่านไม่สำเร็จ → alert "โหลดข้อมูลของแจกครั้งเดียวไม่สำเร็จ" เดิม ห้ามแสดง 0 · คง CR-236: ไม่อัปเดตสด อ่านตอนเปิดแท็บหรือเมื่อเกิน stale time (query key ไม่อยู่ใต้ prefix `logs`) · ลบ `listItemDistributions` และ export ใน barrel เมื่อไม่มีผู้ใช้อื่น
+- **ความปลอดภัยข้อมูล:** view เก็บแค่ `item_id`, `recipient_id` และจำนวน (ไม่มี `household_id`, `override_reason`, `allergen_conflicts`, `notes` ฯลฯ) · คำขอยอดต่อสินค้า (`group_level=1`) ตอบกลับไม่มี `recipient_id` · คำขอผู้รับส่งเฉพาะ id ที่หน้ามีอยู่และตอบเฉพาะ id ในชุดนั้น · เปิดแท็บแล้ว response ไม่มีเอกสาร `distribution_log` และ `evacuee` ฉบับเต็ม (e2e ดัก network) · log ที่ถูก void หรือเอกสารที่ถูกลบหายจาก view เมื่อ index อัปเดต ไม่ต้องตามลบที่อื่น
+- **เหตุผลที่เลือก view `_sum` แทน Mango `(type, item_id, status)`:** แท็บต้องการแค่ยอดรวมต่อสินค้าและผู้รับ distinct ที่ยังอยู่ในศูนย์ view ส่ง 1 แถวต่อสินค้า (Mango ส่ง ~2,000+ แถวต่อสินค้า) ส่ง id เฉพาะที่ client ถาม (Mango ส่ง `recipient_id` ของทุก log รวมคนที่ย้ายออก) กรอง `status ≠ voided` ใน map ได้ (`$ne` ใช้ช่วง index ไม่ได้) และอ่านจาก index อย่างเดียว ไม่อ่านเอกสาร · `qty_units` เป็นจำนวนเต็ม ผลรวมแม่นถึง ~9 × 10^11 หน่วยต่อสินค้า (VDU `parseDecimal4` บังคับทศนิยมไม่เกิน 4 หลัก) · นับคนใช้ view `occupancy` ที่มีอยู่และนิยาม "ในศูนย์" ตรงกับ key · ไม่ทำผ่าน BFF เพราะ client มีสิทธิ์อ่านอยู่แล้ว endpoint ใหม่ต้องใช้ admin credential เพิ่มพื้นที่เสี่ยงโดยไม่ลดข้อมูลที่ client เห็น
+- **พฤติกรรมที่เปลี่ยน:** ตัวเลขบนหน้าจอเท่าเดิม ยกเว้นเอกสาร `evacuee` ที่ไม่ผ่าน guard `isEvacuee` แต่มี `current_stay.status` ในศูนย์ (เดิมไม่นับ หลังเปลี่ยน view `occupancy` นับ ตรงกับ dashboard ที่อ่าน view เดียวกัน) · ก่อน view deploy แท็บแสดง alert error
+- **นอก CR นี้:** จิตอาสาและเจ้าหน้าที่ยังโหลดรายการทั้งศูนย์เพื่อนับ (ใช้ view ของส่วน E และ index ของส่วน D ได้ภายหลัง) · `listLotReservationClaims` ยังไม่วัด · ทำให้ "รับแล้ว" อัปเดตสด (CR-236 ไม่ทำ)
+- **Deploy:** view เท่านั้น ไม่ต้อง `redeploy:access` · ถ้าโค้ดขึ้นก่อน แท็บแสดง error จนกว่า promote เสร็จ · index ของ view ใหม่มี 1 แถวต่อ log ที่ไม่ voided (~360,000 แถวในศูนย์ใหญ่) build ตอน warm ตาม lifecycle candidate/warm/promote เดิม
+
+### ส่วน C — หน้าเคลื่อนไหวคลัง (#1545)
+
+**Index และ view**
+- index `STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX`: `fields: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }]`, `ddoc` = `name` = `stock-ledger-by-occurred-at` มีแค่ 3 field ตัวกรองประเภท เหตุผลปรับยอด และคำค้นอยู่ใน selector เท่านั้น (ช่วงวันที่มีทุกคำขอและจำกัดจำนวนแถวที่ CouchDB ไล่ · `$in` / `$nor` / `$regex` ไล่ index ไม่ได้ · `_id` ตัดสินลำดับเมื่อ `occurred_at` เท่ากันให้ bookmark ไม่ซ้ำไม่ข้าม)
+- view `stock_ledger_movements` (`_count`, value `null`) ใช้เฉพาะ `type = stock_ledger` ที่ `occurred_at` parse ได้ · `day` = `YYYY-MM-DD` หลังบวก +07:00 (เหมือน `registrations_by_date_status`) · `group` ต้องตรง `toLedgerRow().group` (`self_purchased` เมื่อ `lot.self_purchased = true` และ `reason = adjust` และ `adjust_reason = found` และ `qty` ไม่ขึ้นต้น `-` ไม่งั้นตาม `LEDGER_GROUP_BY_REASON` · `reason` นอก enum ไม่ emit) · key ห้ามมีค่าอื่นจากเอกสาร:
 
 | key | emit เมื่อ | ใช้ทำอะไร |
 | --- | --- | --- |
-| `[group, '', day]` | ทุกแถว | ตัวเลขบนการ์ด 5 ใบ, ยอดรวมของตัวกรองประเภท |
+| `[group, '', day]` | ทุกแถว | การ์ด 5 ใบ ยอดรวมของตัวกรองประเภท |
 | `['out', 'requisition', day]` | `reason = requisition` | hint "ครัวกลาง n" |
-| `['adjust', 'written_off', day]` | `group = adjust` และ `qty` ขึ้นต้นด้วย `-` | hint "ตัดออก n" |
-| `['adjust', 'reason:' + r, day]` | `group = adjust`; `r` = `adjust_reason` ถ้าอยู่ใน `adjustReasonSchema` ไม่งั้น `other` (ตรงกับ `resolveAdjustReason`) | ยอดรวมเมื่อเลือกเหตุผลปรับยอด |
+| `['adjust', 'written_off', day]` | `group = adjust` และ `qty` ขึ้นต้น `-` | hint "ตัดออก n" |
+| `['adjust', 'reason:' + r, day]` | `group = adjust`; `r` = `adjust_reason` ถ้าอยู่ใน `adjustReasonSchema` ไม่งั้น `other` | ยอดรวมเมื่อเลือกเหตุผลปรับยอด |
 | `['transfer', reason, day]` | `reason` ∈ `transfer_out`, `transfer_in` | hint "ส่งออก n · รับเข้า n" |
 | `['in', 'donation_source', day, ref_id]` | `reason = donation` และมี `ref_id` | hint "จาก n ใบบริจาค" (นับ `ref_id` ไม่ซ้ำ) |
-| `['self_purchased', 'item', item_id]` | `group = self_purchased` | รายการสินค้าที่มีล็อตซื้อเอง (กลุ่ม "สรุปยอดซื้อเอง") |
+| `['self_purchased', 'item', item_id]` | `group = self_purchased` | รายการสินค้าที่มีล็อตซื้อเอง |
 
-#### อ่านรายการตามช่วงวันที่
-
+**อ่านรายการตามช่วงวันที่**
 - แท็บเคลื่อนไหวคลังห้ามเรียก `useLedger()` / `listLedger()` / `allByType('stock_ledger')`
-- ช่วงวันที่ยังมาจาก `resolveDayRange(parseLedgerParams(...))` ตามเดิม แปลงเป็นเงื่อนไข `occurred_at` แบบวันของกรุงเทพ: `$gte` = `from`T00:00:00+07:00 และ `$lt` = วันถัดจาก `to` T00:00:00+07:00 (ทั้งสองแปลงเป็น ISO UTC `…Z` ก่อนส่ง) ด้านที่เป็น `null` ไม่ใส่ ช่วง "ทั้งหมด" ใช้ `occurred_at: { $gt: null }`
-- ทุกคำขอรายการใช้ selector `type: 'stock_ledger'` + เงื่อนไขช่วงวันที่ + เงื่อนไขตัวกรอง (ประเภท เหตุผลปรับยอด คำค้น), `sort: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }]`, `use_index: 'stock-ledger-by-occurred-at'`, `limit: 50` (`LEDGER_PAGE_SIZE`) ห้ามใช้ `skip`
-- ลำดับ = `occurred_at` ใหม่ → เก่า แล้ว `_id` มาก → น้อย (เท่ากับ `buildLedgerRows` ปัจจุบัน)
-- ตัวกรองประเภท → `reason`: `in` = `$in [receive, donation, distribution_return]` · `out` = `$in [distribute, requisition]` · `transfer` = `$in [transfer_out, transfer_in]` · `self_purchased` = เงื่อนไขซื้อเองของ `group` ใน view `stock_ledger_movements` · `adjust` = `reason: 'adjust'` และ `$nor` เงื่อนไขซื้อเองของ `group` ใน view `stock_ledger_movements`
-- เหตุผลปรับยอด (มีผลเฉพาะ `type = adjust` ตาม `parseLedgerParams`): ค่าอื่นนอกจาก `other` → `adjust_reason: <ค่า>` · `other` → `$or: [{ adjust_reason: { $exists: false } }, { adjust_reason: { $nin: <enum ที่ไม่ใช่ other> } }]`
-- คำค้น `q`: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษ regex ทุกตัว ใส่เป็น `(?i)<escaped>` แล้วสร้าง `$or` ของ: `ref_id`, `lot.lot_no`, `lot.note`, `lot.storage_zone`, `note`, `created_by` ด้วย `$regex` · `item_id $in` สินค้าที่ชื่อ (จาก `useSupplyItems` + `useItemMasters` ที่หน้าโหลดอยู่แล้ว) มีคำค้น · `lot.storage_point_id $in` จุดเก็บที่ชื่อมีคำค้น · `reason: 'adjust'` ร่วมกับเหตุผลปรับยอดที่ป้ายภาษาไทย (`ADJUST_REASON_LABELS`) มีคำค้น · `ref_id $regex ^<prefix>:` ของชนิดเอกสารที่ป้าย (`REF_KIND_LABELS`) มีคำค้น ไม่ส่ง regex ที่ผู้ใช้พิมพ์ตรง ๆ
-- ชื่อผู้บริจาค: normalize คำค้นด้วย `normalizeDonorNameKey` แล้วอ่าน view `donation_received_by_name` แบบเดียวกับการค้นใบที่รับแล้ว (`received-search.ts`, CR-214): `startkey=[q, {}]`, `endkey=[q]`, `descending=true`, `limit=50` (ตรงทั้งชื่อหรือทั้งคำ ไม่ใช่ substring) ได้ `_id` ใบบริจาค แล้วเพิ่ม `ref_id $in` ของ `_id` เหล่านั้นเข้า `$or` ของคำค้น `q` · ไม่พบชื่อ = ไม่เพิ่มเงื่อนไข · อ่านเฉพาะ key และ `_id` ของ view ไม่อ่านเอกสาร `donation`
-- หน้าถัดไปใช้ `bookmark` ของหน้าก่อนหน้า (เก็บใน query cache) หน้าที่ยังไม่มี bookmark (เปิดจากลิงก์ `?lpage=n`, reload, กดเลขหน้าข้ามไป): ส่งคำขอเดียว selector/sort/`use_index` เดียวกัน `fields: ['_id']`, `limit: (n − 1) × 50` เพื่อเอา bookmark แล้วจึงอ่านหน้า n
-- ถ้าคำขอเอา bookmark ของหน้า n คืน `_id` น้อยกว่า `(n − 1) × 50` (หน้าเกินหน้าสุดท้าย) แสดงหน้าสุดท้ายแทนหน้าว่าง (`clampPage` เดิม) เปลี่ยนตัวกรองแล้วกลับหน้า 1 (`updateUrl` เดิม)
-- ไม่มีแถวในหน้าแรก: อ่าน `_find` `{ type: 'stock_ledger', occurred_at: { $gt: null } }` `limit: 1`, `fields: ['_id']` เพื่อเลือกข้อความ "ยังไม่มีรายการเคลื่อนไหวคลังในระบบ" หรือ "ไม่พบรายการตามตัวกรองที่เลือก" แบบเดิม
-- query key ทุกตัวของ CR นี้อยู่ใต้ `operationsKeys.ledger()` เพื่อให้ invalidation เดิม (`startOperationsLiveQuery`, mutation ที่ invalidate `operationsKeys.all`) ครอบคลุม
-- `ledger-url-state.ts` ไม่เปลี่ยน: key (`range`, `from`, `to`, `type`, `lreason`, `lq`, `lpage`), ค่า default (`today`), `LEDGER_PAGE_SIZE = 50` และ `resolveDayRange` คงเดิม
+- ช่วงวันที่มาจาก `resolveDayRange(parseLedgerParams(...))` แปลงเป็น `occurred_at` แบบวันกรุงเทพ: `$gte` = `from`T00:00:00+07:00, `$lt` = วันถัดจาก `to` T00:00:00+07:00 (แปลงเป็น ISO UTC `…Z`) ด้านที่เป็น `null` ไม่ใส่ ช่วง "ทั้งหมด" ใช้ `occurred_at: { $gt: null }`
+- selector `type: 'stock_ledger'` + ช่วงวันที่ + ตัวกรอง **รวมทุกเงื่อนไขด้วย `$and`** (เหตุผลปรับยอด "อื่น ๆ" และคำค้นต่างก็เป็น `$or` เมื่อเลือกพร้อมกันต้องไม่ทับกัน) · `sort: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }]`, `use_index: 'stock-ledger-by-occurred-at'`, `limit: 50` ไม่ใช้ `skip` · ลำดับ = `occurred_at` ใหม่ → เก่า แล้ว `_id` มาก → น้อย
+- ประเภท → `reason`: `in` = `$in [receive, donation, distribution_return]` · `out` = `$in [distribute, requisition]` · `transfer` = `$in [transfer_out, transfer_in]` · `self_purchased` = เงื่อนไขซื้อเองของ `group` ตาม view · `adjust` = `reason: 'adjust'` และ `$nor` เงื่อนไขซื้อเอง
+- เหตุผลปรับยอด (เฉพาะ `type = adjust`): ค่าอื่นนอกจาก `other` → `adjust_reason: <ค่า>` · `other` → `$or: [{ adjust_reason: { $exists: false } }, { adjust_reason: { $nin: <enum ที่ไม่ใช่ other> } }]`
+- คำค้น `q`: `$or` ของ `$regex` บน `ref_id`, `lot.lot_no`, `lot.note`, `lot.storage_zone`, `note`, `created_by` · `item_id $in` สินค้าที่ชื่อมีคำค้น (จาก `useSupplyItems` + `useItemMasters`) · `lot.storage_point_id $in` จุดเก็บที่ชื่อมีคำค้น · `reason: 'adjust'` ร่วมกับเหตุผลปรับยอดที่ป้ายภาษาไทยมีคำค้น · `ref_id $regex ^<prefix>:` ของชนิดเอกสารที่ป้ายมีคำค้น
+- **ค้นชื่อผู้บริจาค:** normalize ด้วย `normalizeDonorNameKey` แล้วอ่าน view `donation_received_by_name` แบบเดียวกับ `received-search.ts` (CR-214): `startkey=[q, {}]`, `endkey=[q]`, `descending=true`, `limit=50` ตรงทั้งชื่อหรือทั้งคำ ได้ `_id` ใบบริจาคแล้วเพิ่ม `ref_id $in` เข้า `$or` ของคำค้น · **มีเพดาน 50 ใบล่าสุดที่ตรงชื่อ** ถ้าได้ครบ 50 แสดงหมายเหตุใต้ช่องค้นหา "ผลค้นชื่อผู้บริจาคแสดงจากใบบริจาค 50 ใบล่าสุดที่ตรง" และตัวเลข "จาก N" ต้องไม่ถูกอ่านว่าครบทั้งหมด · ไม่พบชื่อ = ไม่เพิ่มเงื่อนไข · อ่านเฉพาะ key และ `_id` ไม่อ่านเอกสาร `donation`
+- หน้าถัดไปใช้ `bookmark` ของหน้าก่อน (cache) หน้าที่ยังไม่มี bookmark (เปิดจาก `?lpage=n`, reload, กดข้ามหน้า) ส่งคำขอเดียว `fields: ['_id']`, `limit: (n − 1) × 50` เอา bookmark แล้วอ่านหน้า n · ถ้าได้ `_id` น้อยกว่า `(n − 1) × 50` แสดงหน้าสุดท้ายแทนหน้าว่าง · เปลี่ยนตัวกรองแล้วกลับหน้า 1
+- ไม่มีแถวในหน้าแรก: `_find` `{ type: 'stock_ledger', occurred_at: { $gt: null } }` `limit: 1` เพื่อเลือกข้อความ "ยังไม่มีรายการเคลื่อนไหวคลังในระบบ" หรือ "ไม่พบรายการตามตัวกรองที่เลือก"
+- query key อยู่ใต้ `operationsKeys.ledger()` · `ledger-url-state.ts` ไม่เปลี่ยน (key, default `today`, `LEDGER_PAGE_SIZE = 50`, `resolveDayRange`)
 
-#### ตัวเลขบนการ์ดและยอดรวม
+**ตัวเลขบนการ์ดและยอดรวม**
+- การ์ด 5 ใบและ hint อ่านจาก view ในคำขอเดียว `POST …/_design/app/_view/stock_ledger_movements/queries` หนึ่ง query ต่อ key prefix (`[group, '']` ×5, `['out','requisition']`, `['adjust','written_off']`, `['adjust','reason:*']` ×7, `['transfer', …]` ×2) ด้วย `startkey [..., from]` / `endkey [..., to]` (`reduce=true`) ช่วงที่เปิดด้านใดใช้ `startkey [...]` / `endkey [..., {}]`
+- **prefix ใบบริจาค `['in','donation_source']` ยาว 4 ช่อง (`day` แล้วตามด้วย `ref_id`)** อ่านด้วย `group_level=4` และ **`endkey` ต้องเป็น `[..., to, {}]` เสมอ** (ไม่ใช่ `[..., to]`) เพราะใน CouchDB array ที่สั้นกว่าเรียงก่อน array ที่ยาวกว่า `[..., to]` จะตัดแถววัน `to` ทิ้ง ช่วง "วันนี้" (from = to) จะได้ 0 ใบเสมอ แล้วนับ `ref_id` ไม่ซ้ำฝั่ง browser · key อื่นของ view ยาว 3 ช่อง ใช้ `to` ตรง ๆ ได้ · ต้องมีเทสต์ช่วง from = to ที่มีใบบริจาควันนั้น
+- "จาก N รายการ": ไม่มีคำค้น → `type = all` ใช้ผลรวม `[group, '']` 5 ตัว, `type = g` ใช้ `[g, '']`, `type = adjust` + เหตุผล `r` ใช้ `['adjust','reason:r']` · มีคำค้น → นับจากคำขอแยกที่ใช้ selector เดียวกับรายการ `fields: ['_id']`, `limit: 1000` วน `bookmark` จนหน้าสั้นกว่า 1000 แล้วนับ `_id` ยิงเมื่อคำค้นเปลี่ยนเท่านั้น ระหว่างนับแสดง "แสดง a–b" และปุ่มก่อนหน้า/ถัดไป
+- view ไม่มีหรือ `tent_view.version` ไม่ตรง manifest: การ์ดแสดง "—" ไม่แสดง 0 footer ไม่แสดง "จาก N" และ toast ครั้งเดียวว่าข้อมูลสรุปยังไม่พร้อม รายการ `_find` ยังใช้ได้
 
-- การ์ดสรุป 5 ใบและ hint อ่านจาก view `stock_ledger_movements` ในคำขอเดียว `POST …/_design/app/_view/stock_ledger_movements/queries`: หนึ่ง query ต่อ key prefix (`[group, '']` ×5, `['out','requisition']`, `['adjust','written_off']`, `['adjust','reason:*']` ×7, `['transfer', …]` ×2) ด้วย `startkey [..., from]` / `endkey [..., to]` (`reduce=true`) และ `['in','donation_source']` ด้วย `group_level=4` แล้วนับ `ref_id` ไม่ซ้ำฝั่งเบราว์เซอร์ ช่วงที่เปิดด้านใดใช้ `startkey [...]` / `endkey [..., {}]`
-- ตัวเลข "จาก N รายการ": ไม่มีคำค้น → `type = all` ใช้ผลรวม `[group, '']` 5 ตัว, `type = g` ใช้ `[g, '']`, `type = adjust` + เหตุผล `r` ใช้ `['adjust','reason:r']`
-- มีคำค้น: "จาก N รายการ" นับจากคำขอแยกที่ใช้ selector เดียวกับคำขอรายการ (รวมคำค้น) `fields: ['_id']`, `limit: 1000` วนด้วย `bookmark` จนหน้าสั้นกว่า 1000 แล้วนับ `_id` · ยิงเมื่อคำค้นเปลี่ยนเท่านั้น (ไม่ยิงตอนเปลี่ยนหน้า) และอยู่ใต้ query key `operationsKeys.ledger()` · ระหว่างนับแสดง "แสดง a–b" และปุ่มก่อนหน้า/ถัดไป (ถัดไปใช้ได้เมื่อหน้าปัจจุบันมีครบ 50 แถว)
-- `_design/app` ไม่มี view นี้หรือ `tent_view.version` ไม่ตรง manifest: การ์ดแสดง "—" ไม่แสดง 0 (CR-056 §11 ข้อ 6) footer ไม่แสดง "จาก N" และแจ้ง toast ครั้งเดียวว่าข้อมูลสรุปยังไม่พร้อม รายการ (`_find` ตามช่วงวันที่) ยังใช้ได้
+**ป้ายเลขอ้างอิง ส่งออก และสรุปยอดซื้อเอง**
+- `useLedgerRefLabels` รับ `ref_id` ของแถวในหน้าปัจจุบันเท่านั้น (ไม่เกิน 50) · ปุ่มส่งออก CSV อ่านทุกแถวของตัวกรองปัจจุบันตอนกดเท่านั้น วน `_find` เดียวกับรายการทีละ 200 แถวด้วย `bookmark` ผลไม่เก็บใน query cache ปุ่ม disable ระหว่างอ่าน รูปแบบ CSV เท่าเดิม
+- สรุปยอดซื้อเอง อ่านเมื่อเปิด accordion เท่านั้น: รายการสินค้าที่มีล็อตซื้อเองจาก view (`startkey ['self_purchased','item']`, `endkey ['self_purchased','item',{}]`, `group_level=3`) แล้วประวัติของสินค้าเหล่านั้นด้วย `listLedgerByItems(itemIds)` เดิม (index `ledger-type-itemid-idx`) คำนวณด้วย `summarizeSelfPurchased` เดิม ไม่แก้สูตร ห้ามใช้ `_sum` ของ CouchDB กับ `qty` (§2.1: คำนวณด้วย Decimal ฝั่ง client) · เปลี่ยนช่วงวันที่ไม่อ่าน DB ใหม่
 
-#### ป้ายเลขอ้างอิงและส่งออก
+**ความปลอดภัยข้อมูล:** เปิดแท็บแล้ว browser อ่านเอกสาร `stock_ledger` เฉพาะแถวในหน้า และเอกสารต้นทาง (`donation`, `requisition_ticket`, `meal_service`, `stock_transfer`) เฉพาะ `ref_id` ของแถวในหน้า (e2e ดัก network) · view ไม่เก็บข้อความอิสระหรือชื่อบุคคล key มีแค่รหัสกลุ่ม วันที่ `ref_id` `item_id` · CSV ยังกัน formula injection ด้วย `csvCell` เดิม
 
-- `useLedgerRefLabels` รับ `ref_id` ของแถวในหน้าปัจจุบันเท่านั้น (ไม่เกิน 50) cache ป้ายเดิมของ `resolveLedgerRefLabels` ใช้ต่อ
-- ปุ่มส่งออก CSV อ่านทุกแถวของตัวกรองปัจจุบันตอนกดเท่านั้น: วน `_find` selector/sort เดียวกับคำขอรายการ ทีละ 200 แถวด้วย `bookmark` จนหน้าสั้นกว่า 200 หรือ bookmark ไม่ขยับ แล้ว resolve ป้ายเลขอ้างอิงของแถวที่ส่งออก ผลไม่เก็บใน query cache ปุ่มถูก disable ระหว่างอ่าน รูปแบบ CSV (`ledgerToCsv`, ชื่อไฟล์) เท่าเดิม
+**พฤติกรรมที่เปลี่ยน:** คำค้นไม่ตรงข้อความป้ายของเอกสารต้นทางแล้ว ค้นได้: ชนิดเอกสาร (`ใบบริจาค` ฯลฯ), `ref_id`, ชื่อผู้บริจาค (ตามกติกา normalize ของ `donation_received_by_name`) · เลขตั๋วเบิก, `RCV-…`, "SH001 → SH002" ค้นไม่ได้แล้ว · "จาก N" ตอนค้นหาแสดงหลังนับเสร็จ · หน้าที่ n เปิดตรงส่ง 2 คำขอ · แถวใหม่ระหว่างดูอาจเลื่อนไป 1 แถว (bookmark อิงตำแหน่ง) · ขอบวันใช้เวลากรุงเทพ
 
-#### สรุปยอดซื้อเอง
+**นอก CR นี้:** ผู้เรียก `useLedger()` ที่ยังโหลด ledger ทั้งศูนย์ (`stock-table.svelte`, ฟอร์มเบิก/ปรับยอด/ตรวจนับ/รวมสินค้า, `PhysicalLotPicker.svelte`, `ticket-detail.svelte`, `food-sphere-stock-tab.svelte`, `listLedgerByItem`) เสนอแยกตาม #1502 · สรุปซื้อเองยังอ่านประวัติทั้งหมดของสินค้าที่เคยมีล็อตซื้อเอง
 
-- อ่านข้อมูลเมื่อเปิด accordion "สรุปยอดซื้อเอง" เท่านั้น (accordion ปิดอยู่ = ไม่มีคำขอ)
-- รายการสินค้าที่มีล็อตซื้อเอง: view `stock_ledger_movements` `startkey ['self_purchased','item']`, `endkey ['self_purchased','item',{}]`, `group_level=3`
-- ประวัติของสินค้าเหล่านั้นอ่านด้วย `listLedgerByItems(itemIds)` เดิม (index `ledger-type-itemid-idx`, bookmark ทีละ 1000) แล้วคำนวณด้วย `summarizeSelfPurchased(histories, range)` เดิม ไม่แก้สูตร
-- ห้ามใช้ `_sum` ของ CouchDB กับ `qty` (schema.md §2.1: ยอดคำนวณด้วย Decimal ฝั่ง client)
-- เปลี่ยนช่วงวันที่ของสรุปซื้อเองไม่อ่าน DB ใหม่ (กรองช่วงจากประวัติที่อ่านแล้ว)
+**Deploy:** index (`redeploy:access`) → view → โค้ด · ถ้าโค้ดขึ้นก่อน index `_find` ที่มี `sort` ตอบ error ถ้าก่อน view การ์ดแสดง "—" · CouchDB build index ครั้งแรกบนศูนย์ที่มี ledger มากใช้เวลาตอน warm
 
-#### ความปลอดภัยข้อมูล
+### ส่วน D — Mango index ของหน้าจิตอาสา (#1534, #1605)
 
-| ID    | ข้อกำหนด |
-| ----- | -------- |
-| C-SEC-1 | เปิดแท็บเคลื่อนไหวคลังแล้ว เบราว์เซอร์อ่านเอกสาร `stock_ledger` เฉพาะแถวในหน้า และอ่านเอกสารต้นทาง (`donation` ที่มีชื่อผู้บริจาค, `requisition_ticket`, `meal_service`, `stock_transfer`) เฉพาะ `ref_id` ของแถวในหน้า ตรวจด้วย e2e ที่ดัก network |
-| C-SEC-2 | view `stock_ledger_movements` ไม่เก็บข้อความอิสระหรือชื่อบุคคล key มีแค่รหัสกลุ่ม วันที่ `ref_id` (`_id` ของเอกสาร) และ `item_id` (ตาราง key ของ view) |
-| C-SEC-3 | สิทธิ์อ่าน index และ view = สิทธิ์อ่าน DB ของศูนย์เดิม (`_security` members) ไม่เพิ่ม endpoint/BFF ไม่ใช้ admin credential ฝั่ง client |
-| C-SEC-4 | คำค้นผ่านข้อคำค้น `q` เท่านั้น (escape + จำกัดความยาว) กัน regex injection / ReDoS |
-| C-SEC-5 | ไม่เก็บแถว ledger ผลค้นหา หรือ bookmark ใน `localStorage`/`sessionStorage` cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น CSV ยังกัน formula injection ด้วย `csvCell` เดิม |
+- เพิ่ม index 5 ตัวใน DB `shelter_*` (ชนิด `json`, `ddoc` = `name`, ชื่อขึ้นต้น `volunteer-`, 1 ddoc ต่อ 1 index เพื่อให้ rollback ระบุเป้าหมายได้ ถ้าไม่ระบุ CouchDB ตั้ง ddoc เป็น hash) ประกาศเป็น `VOLUNTEER_MANGO_INDEXES` ใน `shelter-access-design.ts` พร้อม `VOLUNTEER_MANGO_WARMUP_SELECTORS`:
 
-### เหตุผลที่เลือกแนวทางนี้
-
-- #1545 (sub-issue ของ #1502): `ledger-movements.svelte` โหลด `stock_ledger` ทั้งศูนย์ทุกครั้งที่เปิดแท็บ แล้วกรองช่วงวัน/ประเภท/คำค้นและแบ่งหน้าในเบราว์เซอร์ แม้ช่วงเริ่มต้นคือ "วันนี้" `useLedgerRefLabels` ยังอ่านเอกสารต้นทางของ `ref_id` ทุกแถว ซึ่งรวมชื่อผู้บริจาค ผลวัด 2026-12-09: ศูนย์ 2,000 คน เปิด 60 วัน ~4,000–6,000 แถว และโตไม่หยุด
-- **index มีแค่ `(type, occurred_at, _id)`:**
-  - ช่วงวันที่มีทุกคำขอ (default "วันนี้") และเป็นตัวจำกัดจำนวนแถวที่ CouchDB ต้องไล่ ตัวกรองอื่นไล่เฉพาะแถวในช่วงนั้น
-  - ตัวกรองประเภทแปลงเป็น `reason $in` หลายค่า และ `self_purchased`/`adjust` ต้องดู `lot.self_purchased` + `adjust_reason` + `qty` Mango ใช้ `$in` หรือ `$nor` ไล่ index ไม่ได้ ใส่ `reason` ไว้หน้า `occurred_at` จึงไม่ช่วย และจะทำให้ sort ตามเวลาไม่ได้
-  - คำค้นเป็น `$regex` ข้ามหลาย field ใส่ใน index ไม่ได้
-  - หน้านี้ไม่มีตัวกรองสินค้าหรือจุดเก็บแยก (สินค้าและจุดเก็บค้นผ่านคำค้น `q`) index `(type, item_id)` เดิมจึงไม่เกี่ยว
-  - `_id` เป็นตัวตัดสินลำดับเมื่อ `occurred_at` เท่ากัน (เบิกหลายล็อตเขียนเวลาเดียวกัน) ให้ bookmark เดินต่อได้ไม่ซ้ำไม่ข้าม
-- **reduce view สำหรับการ์ดและยอดรวม:** การ์ด 5 ใบและ "จาก N รายการ" แสดงยอดของทั้งช่วงที่เลือก รวมช่วง "ทั้งหมด" Mango นับไม่ได้ การนับจากแถวที่โหลดคือการโหลดทั้งช่วง view `_count` ตอบเป็นตัวเลขโดยไม่ส่งเอกสาร hint "จาก n ใบบริจาค" นับไม่ซ้ำ จึงอ่านเป็นแถว `(day, ref_id)` ซึ่งมีไม่เกินจำนวนใบบริจาคในช่วง
-- **สรุปซื้อเองไม่ใช้ reduce:** ตัวเลขเป็นจำนวนสินค้า (`qty_str` ทศนิยม) และยอดคงเหลือต้อง replay รายล็อต `_sum` ของ float ผิดกฎ §2.1 `summarizeSelfPurchased` คำนวณต่อสินค้า ประวัติของสินค้าที่มีล็อตซื้อเองจึงให้ผลเท่ากับ ledger ทั้งศูนย์ ไม่ต้องเพิ่ม index ใหม่
-- **วันตามเวลากรุงเทพ:** view ตัดวันที่ด้วย +07:00 แบบ view เดิม และ `occurred_at` ทุกแถวเป็น ISO UTC `Z` (Zod `datetime()`) เทียบเป็น string ได้
-- **ไม่ใช้ `skip`:** `skip` ให้ CouchDB อ่านแล้วทิ้งทุกครั้งที่เปลี่ยนหน้า bookmark เดินต่อจากตำแหน่งเดิม การกระโดดข้ามหน้า อ่านแค่ `_id` จึงไม่ส่งเนื้อเอกสาร
-
-### พฤติกรรมที่เปลี่ยน
-
-- **คำค้นไม่ตรงข้อความป้ายของเอกสารต้นทาง:** วันนี้คำค้นตรงกับป้ายที่ resolve แล้ว เช่น "ผู้บริจาค <ชื่อ>", "ตั๋วเบิก <เลข>", "ใบรับจากครัว RCV-…", "โอนย้าย SH001 → SH002" หลังเปลี่ยนค้นได้: ชนิดเอกสาร (`ใบบริจาค` ฯลฯ), `ref_id` และชื่อผู้บริจาค (ตามกติกา normalize ของ `donation_received_by_name` ไม่ใช่ substring ของป้าย) · เลขตั๋วเบิก, `RCV-…` และ "SH001 → SH002" ค้นไม่ได้แล้ว
-- **ค้นหาแล้วยอดรวมมาทีหลัง:** "จาก N" แสดงหลังคำขอนับ `_id` ที่ตรงคำค้นจบ คำค้นกว้างที่ตรงหลายพันแถวใช้หลายคำขอ
-- **กระโดดไปหน้าไกล:** หน้าที่ n เปิดตรงจะส่ง 2 คำขอ เปลี่ยนหน้าทีละหน้าส่ง 1 คำขอ ตัวเลขหน้าและ URL `lpage` เท่าเดิม
-- **แถวใหม่ระหว่างดู:** แถวที่เพิ่งบันทึกขึ้นหน้า 1 หลัง invalidate หน้าที่ดูอยู่อาจเลื่อนไป 1 แถว (bookmark อิงตำแหน่ง)
-- **ขอบวัน:** วันของช่วงใช้เวลากรุงเทพ วันนี้แถวถูกจัดวันตามเวลาเครื่อง ต่างกันเฉพาะเครื่องที่ไม่ได้ตั้งเขต Asia/Bangkok
-- **สรุปซื้อเอง:** อ่านเมื่อเปิด accordion ตัวเลขเท่าเดิม
-
-### นอก CR นี้
-
-ผู้เรียก `useLedger()` ที่ยังโหลด ledger ทั้งศูนย์: `stock-table.svelte`, ฟอร์มเบิก/ปรับยอด/ตรวจนับ/รวมสินค้า, `PhysicalLotPicker.svelte`, `ticket-detail.svelte`, `food-sphere-stock-tab.svelte` และ `listLedgerByItem` (`item-history.svelte`) ซึ่งโหลดทั้ง ledger แล้วกรองตาม item ใน repository จะเสนอแยกตาม #1502 ถ้าเปิดแท็บสต็อกในหน้าเดียวกัน ledger ทั้งศูนย์ยังถูกโหลดโดยแท็บนั้น
-
-### Impact
-
-| ไฟล์ | เปลี่ยน |
-| --- | --- |
-| `frontend/src/lib/server/shelter-access-design.ts` (+ test) | เพิ่ม `STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX` |
-| `frontend/src/lib/server/shelters.admin.ts` | re-export + deploy index ร่วมกับ `deployTransferLedgerMangoIndexes` |
-| `frontend/src/lib/features/shelters/server/provisioner.ts` (+ test) | ศูนย์ใหม่ได้ index ตอน provisioning |
-| `frontend/scripts/redeploy-access.ts` | ศูนย์เดิมได้ index ผ่าน `pnpm redeploy:access` |
-| `frontend/src/lib/features/shelters/domain/views.ts`, `view-manifest.ts` (+ test) | view `stock_ledger_movements`, bump manifest ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม |
-| `frontend/src/lib/features/operations/domain/ledger-query.ts` (ใหม่, + test) | selector, ขอบวัน, คำค้น (pure) |
-| `frontend/src/lib/features/operations/data/operations.repository.ts`, `operations.remote.ts` (+ test, integration test) | `listLedgerPage`, `ledgerBookmarkAt`, `countLedgerMovements`, `listSelfPurchasedItemIds`, `listLedgerForExport` |
-| `frontend/src/lib/features/operations/application/queries.ts` | `useLedgerPage`, `useLedgerMovementCounts`, `useSelfPurchasedSummary` ใต้ `operationsKeys.ledger()` |
-| `frontend/src/lib/features/operations/ui/ledger/ledger-movements.svelte` | เลิก `useLedger`, อ่านหน้า/นับ/ป้ายเฉพาะหน้า |
-| `frontend/src/lib/features/operations/ui/ledger/self-purchased-summary.svelte` | รับข้อมูลจาก `useSelfPurchasedSummary` อ่านเมื่อเปิด accordion |
-| `frontend/src/lib/features/operations/ui/ledger/ledger-filters.svelte` | footer "จาก N" ตอนค้นหา/ปุ่มส่งออก CSV (ถ้าจำเป็น) |
-| `frontend/e2e/stock-ledger-movements-paging.test.ts` (ใหม่) | e2e ดัก network ตาม C-SEC-1 |
-
-- CouchDB สร้าง index Mango ใหม่และ index ของ `_design/app` ครั้งแรกตอน deploy ศูนย์ที่มี ledger มากใช้เวลา build ตอน warm (view lifecycle candidate/warm/promote เดิม)
-- สรุปซื้อเองยังอ่านประวัติทั้งหมดของสินค้าที่เคยมีล็อตซื้อเอง (เช่นข้าวสารทั้งประวัติ) ถ้ายังช้าจะเสนอแยก
-- ไม่กระทบ worker, FastAPI, public plane, `validate_doc_update`
-
-### Migration
-
-- ไม่ bump `schema_v` ไม่แก้เอกสารเดิม
-- deploy (staging ก่อน production, central ก่อน edge) **ก่อน** โค้ดหน้าใหม่ขึ้น:
-  1. `pnpm redeploy:access --write --confirm` (Mango index)
-  2. `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view)
-- ถ้าโค้ดขึ้นก่อน index: `_find` ที่มี `sort` ตอบ error รายการแสดงข้อความผิดพลาด ถ้าโค้ดขึ้นก่อน view: การ์ดแสดง "—"
-- เลข manifest: view `stock_ledger_movements` เข้าใน bump ครั้งเดียวกับ view ของส่วน A, B, E ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม (develop ตอนร่างคือ v9)
-
-## ส่วน D — หน้าจิตอาสา: ผู้สมัคร ตารางกะ กระดานงาน (Mango index) (#1534, #1605): Mango index ของงานอาสาสำหรับการอ่านแบบกรองจาก DB
-
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยนอะไร:** เพิ่ม Mango index 5 ตัว (`volunteer-*`) ใน DB `shelter_*` สำหรับ `shift_assignment` และ `job_application`
-> - **ทำไม:** งาน #1605 (โค้ดอยู่ใน PR #1520 ยังไม่ merge) จะเปลี่ยนหน้าจิตอาสาหลังบ้านจากโหลดเอกสารทั้งชนิดมากรองใน browser เป็น `_find` ที่กรองใน CouchDB และ #1534 จะแบ่งหน้าจาก DB `_find` ที่ไม่มี index รองรับจะอ่านเอกสารทั้ง DB
-> - **dev ต้องทำ:** ประกาศ index ใน `shelter-access-design.ts` ให้ทุกเส้นทาง deploy (`provisioner.ts`, `redeploy-access.ts`, seed) สร้าง, warm-up ใน `redeploy-access.ts`, รันบน staging/production **ก่อน** โค้ดที่ใช้ index ขึ้น
-> - **กระทบ schema/scope:** แก้รายการ index ใน `docs/data/schema.md` §2.9, §2.18, §7 เท่านั้น ไม่มี field ใหม่ ไม่ bump `schema_v`
-
-### ปัญหาที่พบ
-
-- หน้าจิตอาสาหลังบ้าน (ตัวเลขบนหัว hub, ตารางกะรายวัน, หน้าเช็คอิน, แท็บผู้สมัคร, กระดานงาน) บน develop ยังเรียก `allByType('shift_assignment')` / `allByType('job_application')` แล้วกรองใน browser ทุกครั้งที่เปิดหน้า
-- งาน #1605 (PR #1520 ยังไม่ merge) จะเปลี่ยนเป็น `_find` ที่กรองใน CouchDB แต่ยังไม่มี index ที่ตรงกับ selector CouchDB จะอ่านเอกสารทั้ง DB แล้วตอบสำเร็จพร้อม `warning` เท่านั้น ไม่ error ปัญหาจึงไม่โผล่ให้เห็นในหน้าจอ
-- บรรทัด `**Index:**` ใน `schema.md` §2.9, §2.18 และแถว §7 ไม่ตรงกับ index ที่โค้ดใช้
-- `volunteer.repository.ts` บน develop มี `VOLUNTEER_MANGO_INDEXES` ชุดเก่า 13 ตัว ที่ไม่มีไฟล์ไหน import และไม่เคย deploy ถ้าประกาศชุดใหม่ใน `shelter-access-design.ts` โดยไม่ลบ จะมี constant ชื่อเดียวกัน 2 ที่ (PR #1520 ตอนนี้มีทั้งสองชุด)
-
-### ทำไมต้องแก้
-
-- **กรองใน DB แล้วยังไม่เร็วขึ้น:** ไม่มี index `_find` ก็ยังไล่ทุกเอกสาร และ #1534 (แบ่งหน้าแท็บผู้สมัครจาก DB) ทำไม่ได้จนกว่าจะมี index
-- **โตตามอายุศูนย์:** `shift_assignment` เพิ่มตามจำนวนอาสา × กะ × วัน ตารางกะซึ่งเปิดบ่อยที่สุดจะช้าลงเรื่อย ๆ
-- **ต้อง deploy ก่อนโค้ด:** ถ้าโค้ดที่ใช้ `_find` ขึ้นก่อน index production จะอ่านทั้ง DB เงียบ ๆ โดยไม่มีใครรู้
-
-### Requirements
-
-- DB `shelter_*` ทุกใบต้องมี index ทั้ง 5 ตัวในตาราง Change (ศูนย์ External ได้จาก `redeploy-access.ts` ตามข้อศูนย์ที่สร้างใหม่)
-- ศูนย์ที่สร้างใหม่ต้องได้ index ครบตั้งแต่ provisioning (`provisioner.ts` เรียก `deployVolunteerMangoIndexes` ใน `shelters.admin.ts`) และ seed (`registry-shelters.ts`) ยกเว้นศูนย์ External ที่ `provisioner.ts` สร้างเป็น DB เปล่าตาม CR-252 FR-11 ไม่มี index ตอนสร้าง `redeploy-access.ts` จะสร้างให้ภายหลังเหมือน index ชุดอื่น
-- ศูนย์ที่มีอยู่แล้วต้องได้ index ครบเมื่อรัน `redeploy-access.ts` การรันซ้ำต้องไม่ error (`POST /_index` ตอบ `exists`)
-- ทุก index ต้องมี warm-up selector ใน `VOLUNTEER_MANGO_WARMUP_SELECTORS` และ `redeploy-access.ts` ต้อง warm-up ครบทุกตัวหลังสร้าง (ลูป `warmUpVolunteerMangoIndexes` แบบเดียวกับ `warmUpKioskLookupMangoIndexes` ของ CR-229)
-- `provisioner.ts` (ผ่าน `deployVolunteerMangoIndexes` ใน `shelters.admin.ts`) และ `registry-shelters.ts` ไม่ต้อง warm-up หลังสร้าง เพราะ DB ที่เพิ่งสร้างยังว่าง (ตรงกับ CR-229 ที่ warm-up เฉพาะ `redeploy-access.ts`)
-- ชื่อ index ต้องขึ้นต้นด้วย `volunteer-` ไม่ชนกับชื่อ index เดิม
-- ไม่ลบหรือเปลี่ยน index เดิมของ DB และไม่สร้าง index ที่ fields ซ้ำกับ index เดิม
-- ทุก index ต้องระบุ `ddoc` เอง ใช้ 1 ddoc ต่อ 1 index และตั้งชื่อเดียวกับ `name` เพื่อให้ rollback ระบุเป้าหมายได้
-- ทุก query ในตาราง "Query ที่ต้องใช้ index" ต้องได้ index ที่ไม่ใช่ `_all_docs` เมื่อตรวจด้วย `_explain`
-- ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `frontend/src/lib/features/volunteers/data/volunteer.repository.ts` พร้อมคอมเมนต์หัวที่อธิบายชุดนั้น ใน PR เดียวกับที่ประกาศชุดใหม่ใน `shelter-access-design.ts` หลัง merge ต้องมี `VOLUNTEER_MANGO_INDEXES` ที่เดียว index ชุดเก่าไม่เคย deploy จึงไม่ต้องลบอะไรใน DB (ข้อไม่ลบหรือเปลี่ยน index เดิมไม่เกี่ยว) ตัวที่ไม่ย้ายมาชุดใหม่ดูตาราง "index ชุดเก่าใน `volunteer.repository.ts`"
-
-### เหตุผลที่เลือกแนวทางนี้
-
-หน้าจิตอาสาหลังบ้านบน develop เรียก `allByType('shift_assignment')` และ `allByType('job_application')` แล้วกรองใน browser
-ทุกครั้งที่เปิดหน้า ทั้งตัวเลขบนหัว hub ตารางกะรายวัน หน้าเช็คอิน และแท็บผู้สมัคร (#1534, #1605)
-
-งาน #1605 (PR #1520 ยังไม่ merge) จะเปลี่ยน `list()` ที่มีตัวกรองเป็น Mango `_find` แต่ `_find` ที่ไม่มี index ตรงกับ selector CouchDB จะอ่านเอกสารทั้ง DB
-แล้วตอบสำเร็จพร้อม `warning` เท่านั้น (ไม่ error) การกรองใน DB จึงไม่เร็วขึ้นจนกว่าจะมี index
-
-index ของ CouchDB ใช้ได้ก็ต่อเมื่อ selector มี field นำหน้าของ index ครบ index `(type, date, status)` จึงใช้กับคำถาม
-"วันที่อย่างเดียว" ไม่ได้ ชุด index นี้จึงต้องมี `(type, date)` แยก
-
-### Change
-
-เพิ่ม index ใน DB `shelter_*` (ชนิด `json`, `ddoc` = `name`):
-
-| ชื่อ                                    | fields                   | ใช้กับ                                                                                             |
-| --------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------- |
-| `volunteer-type-date`                   | `type`, `date`           | ตัวเลขบนหัว hub และตารางกะรายวัน: `list({ date })`                                                 |
-| `volunteer-assignment-type-date-status` | `type`, `date`, `status` | ตารางกะ: กรองวันที่ + สถานะ, นับต่อสถานะ (tile)                                                    |
-| `volunteer-assignment-type-date-shift`  | `type`, `date`, `shift`  | ตารางกะ: กรองวันที่ + ช่วงกะ                                                                       |
-| `volunteer-type-volunteer`              | `type`, `volunteer_id`   | เช็คเอาต์ (หากะอื่นที่คนเดียวกันยังเช็คอินอยู่), กะและใบสมัครของอาสาหนึ่งคน (ใช้ร่วมสองชนิดเอกสาร) |
-| `volunteer-type-job`                    | `type`, `job_id`         | assignment และใบสมัครทั้งหมดของงานหนึ่ง (ใช้ร่วมสองชนิดเอกสาร)                                     |
-
-ไม่เพิ่ม `(type, status)`: index `referral-type-status-idx` (ชุด `REFERRAL_MANGO_INDEXES`) มี fields นี้อยู่แล้วในทุก DB `shelter_*`
-query ที่กรองสถานะอย่างเดียว (ปิดกะอัตโนมัติ `{type: 'shift_assignment', status: 'checked_in'}`, #1604) ใช้ตัวนั้น
-
-กลไกสร้าง index ใช้ของเดิม: ประกาศเป็น `VOLUNTEER_MANGO_INDEXES` ใน `shelter-access-design.ts` (คู่กับ `KIOSK_LOOKUP_MANGO_INDEXES`)
-แล้วให้ `deployVolunteerMangoIndexes` ใน `shelters.admin.ts` (เรียกจาก `provisioner.ts`), `redeploy-access.ts`, `registry-shelters.ts`
-อ่านไปสร้าง warm-up อยู่ใน `redeploy-access.ts` เท่านั้น (`warmUpVolunteerMangoIndexes` ยิง `_find` ที่ `use_index` ชี้ index นั้น)
-
-แต่ละ index ระบุ `ddoc` เองเป็นชื่อเดียวกับ `name` (1 ddoc ต่อ 1 index) แบบเดียวกับ `donation-received-phone`
-ถ้าไม่ระบุ CouchDB จะตั้งชื่อ ddoc เป็น hash ทำให้ rollback ตาม Migration ระบุเป้าหมายไม่ได้
-
-#### index ชุดเก่าใน `volunteer.repository.ts` (ลบตามข้อลบชุดเก่าใน Requirements ของส่วน D)
-
-ชุดเก่า 13 ตัวเป็นข้อมูลล้วนที่ไม่มีไฟล์ไหน import และไม่เคย deploy (ตรวจบน develop 2026-12-12) ไม่มีตัวไหนย้ายไปชุดใหม่ตามชื่อเดิม:
-
-| index เก่า | fields | ในชุดใหม่ |
+| ชื่อ | fields | ใช้กับ |
 | --- | --- | --- |
-| `shift-assignment-type-date-shift-idx` | `type`, `date`, `shift` | fields ซ้ำกับ `volunteer-assignment-type-date-shift` — ใช้ชื่อใหม่ |
-| `job-application-type-job-status-idx` | `type`, `job_id`, `status` | ไม่เอา — ใช้ `volunteer-type-job` (Decision log [D] 2026-11-30) |
-| `shift-assignment-type-job-status-idx` | `type`, `job_id`, `status` | ไม่เอา — fields ซ้ำกับตัวบน ใช้ `volunteer-type-job` |
-| `job-application-type-volunteer-status-idx` | `type`, `volunteer_id`, `status` | ไม่เอา — ใช้ `volunteer-type-volunteer` |
-| `shift-assignment-type-volunteer-date-idx` | `type`, `volunteer_id`, `date` | ไม่เอา — ใช้ `volunteer-type-volunteer` |
-| `volunteer-type-status-idx` | `type`, `status` | ไม่เอา — fields ซ้ำกับ `referral-type-status-idx` |
-| `job-type-shelter-status-idx` | `type`, `shelter_code`, `status` | ไม่เอา — ไม่มี query ในตาราง "Query ที่ต้องใช้ index" |
-| `shift-assignment-type-duty-window-idx` | `type`, `duty_window.start_ts`, `duty_window.end_ts` | ไม่เอา — ไม่มี query ในตาราง |
-| `job-application-type-tracking-token-idx` | `type`, `tracking_token` | ไม่เอา — ไม่มี query ในตาราง |
-| `volunteer-type-tracking-token-idx` | `type`, `tracking_token` | ไม่เอา — fields ซ้ำกับตัวบน ไม่มี query ในตาราง |
-| `job-application-type-tracking-token-hash-idx` | `type`, `tracking_token_hash` | ไม่เอา — ไม่มี query ในตาราง |
-| `volunteer-type-tracking-token-hash-idx` | `type`, `tracking_token_hash` | ไม่เอา — fields ซ้ำกับตัวบน ไม่มี query ในตาราง |
-| `volunteer-type-phone-hash-idx` | `type`, `phone_hash` | ไม่เอา — ไม่มี query ในตาราง |
+| `volunteer-type-date` | `type`, `date` | ตัวเลขบนหัว hub และตารางกะรายวัน `list({ date })` |
+| `volunteer-assignment-type-date-status` | `type`, `date`, `status` | ตารางกะ: วันที่ + สถานะ, นับต่อสถานะ |
+| `volunteer-assignment-type-date-shift` | `type`, `date`, `shift` | ตารางกะ: วันที่ + ช่วงกะ |
+| `volunteer-type-volunteer` | `type`, `volunteer_id` | เช็คเอาต์ (หากะอื่นที่คนเดียวกันยังเช็คอิน), กะและใบสมัครของอาสาหนึ่งคน (ใช้ร่วมสองชนิดเอกสาร) |
+| `volunteer-type-job` | `type`, `job_id` | assignment และใบสมัครทั้งหมดของงานหนึ่ง (ใช้ร่วมสองชนิดเอกสาร) |
 
-ค้น `tracking_token` / `phone_hash` ของ `volunteer.remote.ts` และ `job-application.remote.ts` บน develop เป็น `_find` ที่ไม่มี index อยู่แล้ว (ชุดเก่าไม่เคย deploy) การลบชุดเก่าจึงไม่ทำให้ช้าลง ถ้าต้องมี index ให้ query เหล่านี้ให้เพิ่มผ่าน CR ตามย่อหน้าท้าย "Query ที่ต้องใช้ index"
+- ไม่เพิ่ม `(type, status)`: `referral-type-status-idx` มี fields นี้อยู่แล้วในทุก DB `shelter_*` (query ปิดกะอัตโนมัติ `{type: 'shift_assignment', status: 'checked_in'}` #1604 ใช้ตัวนั้น) · ไม่ลบหรือเปลี่ยน index เดิม ไม่สร้าง index ที่ fields ซ้ำกับของเดิม
+- ทุกเส้นทางสร้างศูนย์/ศูนย์เดิมต้องได้ index ครบ: `provisioner.ts` เรียก `deployVolunteerMangoIndexes` ใน `shelters.admin.ts` (ศูนย์ใหม่) · `registry-shelters.ts` (seed) · `redeploy-access.ts` (ศูนย์เดิมและศูนย์ External ที่ `provisioner.ts` สร้างเป็น DB เปล่าตาม CR-252) การรันซ้ำต้องไม่ error (`POST /_index` ตอบ `exists`)
+- warm-up: ทุก index ต้องมี selector ใน `VOLUNTEER_MANGO_WARMUP_SELECTORS` และ `redeploy-access.ts` warm-up ครบหลังสร้าง (`warmUpVolunteerMangoIndexes` แบบ `warmUpKioskLookupMangoIndexes` ของ CR-229) · `provisioner.ts` และ seed ไม่ต้อง warm-up เพราะ DB ยังว่าง
+- **ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่า** (13 ตัว) ใน `volunteer.repository.ts` พร้อมคอมเมนต์หัว ใน PR เดียวกับที่ประกาศชุดใหม่ หลัง merge ต้องมี `VOLUNTEER_MANGO_INDEXES` ที่เดียว ชุดเก่าไม่เคย deploy จึงไม่ต้องลบอะไรใน DB · ไม่มีตัวไหนย้ายตามชื่อเดิม: ที่ fields ซ้ำใช้ชื่อใหม่ (`shift-assignment-type-date-shift-idx` → `volunteer-assignment-type-date-shift`; ชุด `job_id` / `volunteer_id` + `status` → `volunteer-type-job` / `volunteer-type-volunteer`) ที่เหลือ (`volunteer-type-status-idx` ซ้ำ `referral-type-status-idx`; `job-type-shelter-status-idx`; `shift-assignment-type-duty-window-idx`; `tracking_token`, `tracking_token_hash`, `phone_hash` ของ 5 ตัว) ไม่เอาเพราะไม่มี query ในตารางข้างล่าง · ค้น `tracking_token` / `phone_hash` วันนี้เป็น `_find` ที่ไม่มี index อยู่แล้ว ลบแล้วไม่ช้าลง ถ้าต้องมี index ให้ query เหล่านี้เพิ่มผ่าน CR
+- **ทุก query ในตารางนี้ต้องได้ index ที่ไม่ใช่ `_all_docs`** เมื่อตรวจด้วย `_explain` (ตรวจบน CouchDB ในเครื่อง 2026-11-29):
 
-#### Query ที่ต้องใช้ index (ตรวจด้วย `_explain` บน CouchDB ในเครื่อง 2026-11-29)
+| selector | index ที่ CouchDB เลือก |
+| --- | --- |
+| `{type: 'shift_assignment', date}` · `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย) | `volunteer-type-date` |
+| `{type: 'shift_assignment', date, status}` | `volunteer-assignment-type-date-status` |
+| `{type: 'shift_assignment', status: 'checked_in'}` · `{type: 'job_application', status: 'pending_review'}` · `{type: 'volunteer', status: 'active'}` + `fields` (หัว hub) | `referral-type-status-idx` |
+| `{type: 'shift_assignment', volunteer_id, status}` | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
+| `{type: 'shift_assignment', job_id, shift_id: {$in}}` · `{type: 'shift_assignment' หรือ 'job_application', job_id: {$in}}` (กระดานงาน ตัวเลือกกะ) · `{type: 'job_application', job_id}` + `fields` (แท็บผู้สมัคร) | `volunteer-type-job` |
+| `{type: 'job_application', volunteer_id}` | `volunteer-type-volunteer` |
 
-| selector                                                                       | index ที่ CouchDB เลือก                                                                           |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| `{type: 'shift_assignment', date}`                                             | `volunteer-type-date`                                                                             |
-| `{type: 'shift_assignment', date, status}`                                     | `volunteer-assignment-type-date-status`                                                           |
-| `{type: 'shift_assignment', status: 'checked_in'}`                             | `referral-type-status-idx`                                                                        |
-| `{type: 'shift_assignment', volunteer_id, status}`                             | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
-| `{type: 'shift_assignment', job_id, shift_id: {$in}}`                          | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', job_id}` + `fields` (แท็บผู้สมัคร: ข้อมูลย่อของงาน) | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', volunteer_id}`                                      | `volunteer-type-volunteer`                                                                        |
-| `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย)                        | `volunteer-type-date`                                                                             |
-| `{type: 'shift_assignment', job_id: {$in}}` (กระดานงาน, ตัวเลือกกะ)            | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', job_id: {$in}}` (กระดานงาน)                         | `volunteer-type-job`                                                                              |
-| `{type: 'job_application', status: 'pending_review'}` (ตัวเลขบนหัว hub)        | `referral-type-status-idx`                                                                        |
-| `{type: 'volunteer', status: 'active'}` + `fields` (ตัวเลขบนหัว hub)           | `referral-type-status-idx`                                                                        |
+- โค้ดไม่ใช้ `use_index` / `allow_fallback: false` เพราะ selector ของ `list()` ประกอบตามตัวกรองหลายแบบ ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ ให้แก้รายการ index และตารางนี้ใน PR เดียวกัน
+- **เช็กตอน rollout:** `_find` ที่ไม่มี index จะตอบสำเร็จพร้อม `warning` ไม่ error จึงต้องตรวจด้วย `_explain` ว่าไม่ใช่ `_all_docs` และ `redeploy:access` รายงาน "0 created, 5 existing" เมื่อรันซ้ำ
+- `schema.md`: แก้ `**Index:**` ของ §2.9 และ §2.18 และแถว §7 ให้ตรงกับชุดนี้
+- **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, สิทธิ์, UI · ศูนย์ละ 5 index เพิ่มใช้ดิสก์และเวลาเขียนเล็กน้อย
+- **Deploy:** รัน `redeploy-access.ts --write --confirm` ให้ index ขึ้นครบ **ก่อน** deploy โค้ด #1605/#1534 (ถ้าโค้ดขึ้นก่อน หน้าจิตอาสาอ่านทั้ง DB เงียบ ๆ) ที่ central ก่อน edge (edge ได้ ddoc ผ่าน replication ไม่มี warm-up query แรกบน edge รอ CouchDB สร้าง index) · dev ที่เคยสร้าง index มือไว้ (ddoc เป็น hash และมี `volunteer-assignment-type-job` / `volunteer-application-type-job` ซ้ำ) ต้องลบแล้วรัน `redeploy-access.ts` ใหม่ · rollback: `DELETE /{db}/_index/_design/{ddoc}/json/{name}` (`{ddoc}` = `{name}`) ถ้าลบ โค้ดยังทำงานแต่อ่านทั้ง DB
 
-โค้ดไม่ใช้ `use_index` / `allow_fallback: false` (ต่างจากหน้า "รับแล้ว" #821) เพราะ selector ของ `list()` ประกอบตามตัวกรอง
-ที่ส่งมาหลายแบบ การบังคับ index ตัวเดียวจะทำให้บางแบบตอบ 400 ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ
-ให้แก้รายการ index ใน CR นี้และตาราง query ข้างบนใน PR เดียวกัน
+### ส่วน E — แท็บรายชื่อและการอนุมัติอาสา (#1635)
 
-### Impact
-
-- **Doc:** `docs/data/schema.md` §2.9, §2.18 (บรรทัด `**Index:**`) และ §7 แถว `shelter_*`
-- **Code:** `shelter-access-design.ts`, `shelters.admin.ts`, `provisioner.ts`, `redeploy-access.ts`, `seed/registry-shelters.ts`, `volunteers/data/volunteer.repository.ts` (ลบชุดเก่า)
-- **Test:** `shelter-access-design.test.ts`, `shelters.admin.test.ts`, `provisioner.test.ts`
-- **Runtime:** ศูนย์ละ 5 index เพิ่ม ใช้ดิสก์และเวลาเขียนเพิ่มเล็กน้อย การสร้างครั้งแรกบน DB ใหญ่ใช้เวลา (warm-up ทำให้เสร็จก่อนผู้ใช้เข้ามา)
-- **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, สิทธิ์, UI
-
-### Migration
-
-- `schema_v`: ไม่ bump
-- **ลำดับ deploy:**
-  1. รัน `redeploy-access.ts --write --confirm` ให้ index ขึ้นครบ **ก่อน** deploy โค้ดของ #1605/#1534 ถ้าโค้ดขึ้นก่อน หน้าจิตอาสาจะอ่านทั้ง DB จนกว่า index จะมี
-  2. รันที่ central ก่อน edge (แบบ CR-229): edge ได้ ddoc ของ index ผ่าน replication และไม่มี warm-up query แรกบน edge จะรอ CouchDB สร้าง index
-- ศูนย์ที่มีอยู่: `POST /_index` ซ้ำได้ ถ้ามีแล้วตอบ `exists`
-- Dev: index ชุดเดิมที่สร้างมือบน CouchDB ของ dev (ddoc เป็น hash และมี `volunteer-assignment-type-job` / `volunteer-application-type-job` ที่ซ้ำกัน) ต้องลบแล้วรัน `redeploy-access.ts` ใหม่ เพื่อไม่ให้ index ซ้ำกัน (ข้อไม่ลบหรือเปลี่ยน index เดิมไม่นับ index ที่สร้างมือชุดนี้)
-- Rollback: `DELETE /{db}/_index/_design/{ddoc}/json/{name}` โดย `{ddoc}` = `{name}` ตามข้อระบุ `ddoc` เอง ถ้าลบ index โค้ดยังทำงานได้ แต่อ่านทั้ง DB เหมือนก่อน CR นี้
-
-## ส่วน E — แท็บรายชื่อและการอนุมัติอาสา (#1635): แบ่งหน้าแท็บ "รายชื่อและการอนุมัติ" จาก CouchDB ด้วย view
-
-> **สรุป (TL;DR):**
->
-> - **เปลี่ยน:** แท็บ "รายชื่อและการอนุมัติ" เลิกโหลดโปรไฟล์อาสาทั้งศูนย์ (`useVolunteers()`) ตัวเลขบนแท็บ ลำดับ และการแบ่งหน้ามาจาก view `volunteer_people` ใน `_design/app` เบราว์เซอร์อ่านเอกสารเต็มเฉพาะ 10 คนในหน้าที่แสดง
-> - **ความปลอดภัยข้อมูลเป็นหลัก:** view เก็บแค่ `_id` กับกลุ่ม ไม่มีชื่อ เบอร์ เลขบัตร หรือ token ตัวกรองอื่นส่งกลับแค่ `_id` ข้อมูลส่วนบุคคลออกจาก DB เฉพาะคนที่แสดงบนหน้าจอ
-> - **dev ต้อง build:** view ใหม่ (manifest เวอร์ชันถัดไป ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม), เมธอดอ่าน view/อ่านตาม id ใน repository, แท็บรายชื่ออ่านแบบแบ่งหน้า, ทุกจุดที่เขียน `skills` เติม `skill_verifications` pending ให้ทักษะควบคุม + สคริปต์เติมของเดิม
-> - **กระทบ schema:** ไม่มี field ใหม่ ไม่ bump `schema_v` เพิ่ม view 1 ตัว เติมค่า `skill_verifications` ที่ขาดในเอกสารเดิม
-
-### ปัญหาที่พบ
-
-- แท็บ "รายชื่อและการอนุมัติ" เรียก `useVolunteers()` โหลดโปรไฟล์อาสาทุกคนในศูนย์ รวมชื่อ เบอร์ และเลขบัตร แล้วนับ เรียง กรอง และแบ่งหน้า (ทีละ 10 คน) ใน browser
-- ตัวเลขบนแท็บ (ทั้งหมด / รออนุมัติ / พร้อม ฯลฯ) คำนวณจากชุดเต็มนี้
-
-### ทำไมต้องแก้
-
-- **ข้อมูลส่วนบุคคลออกจาก DB เกินจำเป็น:** ชื่อ เบอร์ และเลขบัตรของอาสาทุกคนไปอยู่ที่เครื่องเจ้าหน้าที่ทุกครั้งที่เปิดหน้า แม้จะดูแค่ 10 คน
-- **ช้าตามจำนวนผู้สมัคร:** ศูนย์ที่มีอาสาหลายพันคนเปิดแท็บช้า และช้าลงเมื่อมีผู้สมัครเพิ่ม
-
-### Requirements
-
-#### View
-
-- เพิ่ม view `volunteer_people` ใน `_design/app` (bump manifest ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม) ใช้เฉพาะเอกสาร `type = volunteer` reduce `_count`
-- "ต้องตรวจ" ของเอกสารหนึ่ง = สถานะตัวตนไม่ใช่ `verified` (`identity_verification.status` หรือ `identity_verified` ถ้าไม่มี) **หรือ** มี entry ใน `skill_verifications` ที่ `status = pending`
-- key ของแต่ละแถวมีแค่ ชื่อกลุ่ม ตัวเลขลำดับ และ `_id` ห้ามมีค่าอื่นจากเอกสาร value = `null`
-- แต่ละเอกสาร emit แถวตามกลุ่มที่อยู่: `['all', rank, _id]` ทุกคน (rank 0 = ต้องตรวจและ active, 1 = พร้อมและ active, 2 = ปิดใช้งาน) · `['pending', closed, _id]` ถ้าต้องตรวจ · `['ready', closed, _id]` ถ้าไม่ต้องตรวจ · `['pending:identity', closed, _id]` ถ้าตัวตนยังไม่ผ่าน · `['pending:skill', closed, _id]` ถ้ามีทักษะรอตรวจ (`closed` = 1 เมื่อ `status = inactive` ไม่งั้น 0)
+**View**
+- view `volunteer_people` ใน `_design/app` (`_count`) ใช้เฉพาะ `type = volunteer` · key มีแค่ ชื่อกลุ่ม ตัวเลขลำดับ และ `_id` ห้ามมีค่าอื่นจากเอกสาร value `null`
+- **"ต้องตรวจ"** = สถานะตัวตนไม่ใช่ `verified` (`identity_verification.status` หรือ `identity_verified` ถ้าไม่มี) **หรือ** มีทักษะที่ entry ใน `skill_verifications` เป็น `pending` **และทักษะนั้นยังอยู่ใน `skills` ของเอกสาร** (อาสาที่เอาทักษะออกจากโปรไฟล์ตัวเองจึงไม่ค้างในกลุ่มต้องตรวจ)
+- แต่ละเอกสาร emit: `['all', rank, _id]` ทุกคน (rank 0 = ต้องตรวจและ active, 1 = พร้อมและ active, 2 = ปิดใช้งาน) · `['pending', closed, _id]` ถ้าต้องตรวจ · `['ready', closed, _id]` ถ้าไม่ต้องตรวจ · `['pending:identity', closed, _id]` ถ้าตัวตนยังไม่ผ่าน · `['pending:skill', closed, _id]` ถ้ามีทักษะรอตรวจ (`closed` = 1 เมื่อ `status = inactive` ไม่งั้น 0)
 - ตัวเลขบนแท็บและชิปทั้งหมดอ่านด้วยคำขอเดียว `group_level=1`
 
-#### ทักษะรอตรวจบนเอกสาร
+**ทักษะรอตรวจบนเอกสาร**
+- เมื่อเขียน `skills` ทักษะที่เป็นทักษะควบคุมตาม catalog ของศูนย์ (`volunteer_skills`, category `controlled`) และยังไม่มี entry ใน `skill_verifications` ต้องได้ entry `{ status: 'pending' }` ในการเขียนครั้งเดียวกัน entry เดิม (`verified` / `rejected` / `pending`) ไม่แตะ · จุดที่ต้องทำ: `VolunteerRemoteRepository.create` และ `.update` (walk-in, ลงทะเบียนโดยเจ้าหน้าที่, dialog จัดการข้อมูล) และ worker `volunteer_profile_updates.py` (อาสาแก้ทักษะจากพอร์ทัล) จุดที่ทำอยู่แล้วคงเดิม
+- สคริปต์ `pnpm backfill:volunteer-skill-review` เติม entry ให้เอกสารเดิมทุกศูนย์ dry-run เป็นค่าเริ่มต้น `--write` จึงเขียน รันซ้ำได้ (รอบสองไม่มีอะไรเปลี่ยน) read-modify-write ตาม `_rev` ไม่แตะ field อื่น
+- หน้าแก้ catalog `volunteer_skills` เติม entry ทันทีหลังบันทึกสำเร็จเมื่อเพิ่มทักษะเข้าหมวดควบคุม (เฉพาะศูนย์ที่ catalog นั้นมีผลและผู้ใช้มีสิทธิ์เขียน): หาเอกสารที่มีทักษะนั้นด้วย `_find` (`skills` `$elemMatch` `$in`) ทีละไม่เกิน 50 เขียนด้วย `_bulk_docs` ตาม `_rev` เอกสารที่อ่านมาใช้เขียนเท่านั้น ไม่เก็บใน cache ไม่เก็บใน web storage ไม่แสดงบนหน้าจอ · หน้าแสดงความคืบหน้า (เติมแล้ว n จาก m คน) ถ้าล้มกลางทาง (ปิดหน้า เน็ตหลุด `409`) แจ้ง toast และมีปุ่ม "เติมต่อ" ที่รันซ้ำได้ โดยผลหลัง "เติมต่อ" ต้องเท่ากับการรันเต็มรอบเดียว
+- ทักษะที่ถูกเลิกเป็นทักษะควบคุม: worker ลบ entry `pending` ของทักษะนั้น entry `verified` / `rejected` คงไว้เป็นประวัติ และเขียน audit log ต่อเอกสาร (ระบุ code ทักษะ ไม่มีข้อมูลส่วนบุคคล) ทำใน worker process เดิมเท่านั้น เป็น handler บน `_changes` feed ที่ worker อ่านอยู่แล้ว เมื่อเห็นเอกสาร `config:volunteer_skills` เปลี่ยน ไม่เพิ่ม container, process หรือ feed ใหม่ · ประมวลผลทีละไม่เกิน 50 เอกสาร (`_find` เฉพาะเอกสารที่มี entry `pending` ของทักษะนั้น, `_bulk_docs` ตาม `_rev`) รันซ้ำได้โดยไม่เปลี่ยนอะไร
 
-view อ่าน catalog ทักษะไม่ได้ จึงต้องให้ `skill_verifications` บนเอกสารเป็นที่มาของ "ทักษะรอตรวจ" ทุกกรณี วันนี้ entry `pending` ถูกสร้างเฉพาะตอนสมัครผ่านหน้าสาธารณะ (`public-application.ts`) และ worker รับใบสมัคร (`volunteer_applications.py`) อาสา walk-in ที่เจ้าหน้าที่ลงทะเบียน และการเพิ่มทักษะจากหลังบ้าน/พอร์ทัล ไม่มี entry นี้
+**แท็บรายชื่อ**
+- ไม่มีตัวกรองอื่น: อ่านหน้าจาก view ด้วย `startkey`/`endkey` ของแท็บ, `limit = 10`, `skip = (หน้า − 1) × 10`, `reduce=false`, ไม่ `include_docs` แล้วอ่านเอกสารเต็มของ `_id` ในหน้าด้วย `_all_docs` `keys`
+- มีตัวกรองอื่น: อ่าน `_id` ทั้งหมดของแท็บจาก view (`reduce=false` ไม่ `include_docs`) แล้วตัดด้วย `_id` ที่ตรงตัวกรอง คงลำดับของ view แบ่งหน้าจากรายการ `_id` แล้วอ่านเอกสารเต็มเฉพาะหน้า · ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร: `_find` `type = volunteer` + เงื่อนไข (`source`, `personnel_type`, `skills $elemMatch`, ค้นข้อความด้วย `$or` ของ `$regex` บน `first_name` `last_name` `nickname` `phone` `volunteer_code` `occupation`) `fields: ['_id']` · V-xxx และเบอร์โทรยังตรงแบบเดิม (ไม่สนขีด/ช่องว่าง) · ตัวกรองบัญชีใช้ `_id` จาก `useShelterVolunteerAccounts` ตัวกรองกะวันนี้ใช้ `volunteer_id` จาก `useTodayAttendance` ไม่อ่านโปรไฟล์เพิ่ม
+- เอกสารที่แสดงในตารางใช้ `fields` ไม่รวม `national_id`, `national_id_hash`, `phone_hash`, `tracking_token`, `tracking_token_hash` (dialog ที่ต้องใช้อ่านเอกสารเต็มของคนนั้นตอนเปิด) · หน้าที่เกินหน้าสุดท้ายแสดงหน้าสุดท้าย · เปลี่ยนตัวกรองแล้วกลับหน้า 1
+- **เหตุผลที่ใช้ `skip` บน view ได้ ทั้งที่ A และ C ห้าม:** ที่ห้ามคือ `skip` ของ Mango `_find` ซึ่ง CouchDB อ่านเอกสารเต็มของทุกแถวที่ข้ามมาตรวจ selector ส่วน `skip` บน view แบบ `reduce=false` ไม่ `include_docs` เดินข้ามแถวใน index อย่างเดียว แต่ละแถวมีแค่ key กับ `null` ไม่อ่านเอกสารและไม่มีข้อมูลส่วนบุคคล · แท็บใช้ `PaginationControls` แบบเลขหน้า กดข้ามไปหน้า n ได้ `bookmark` / `startkey` ทำไม่ได้ถ้าไม่รู้ key แถวแรกของหน้านั้น · ไม่แพงกว่าวิธีข้ามหน้าของส่วน C จำนวนแถวที่ข้ามสูงสุด = จำนวนอาสาในแท็บของศูนย์เดียว · มีตัวกรองอื่นไม่ใช้ `skip` เพราะอ่าน `_id` ทั้งแท็บมาตัดก่อนแบ่งหน้าอยู่แล้ว
+- **เหตุผลที่ใช้ view แทนการเก็บ flag บนเอกสาร (ตัดสิน 2026-12-05):** เอกสาร `volunteer` ถูกเขียนจากอย่างน้อย 7 จุด (repository ฝั่งเว็บ, BFF สมัครงาน, BFF เช็คอินพอร์ทัล, worker Python 3 ตัว, seed/สคริปต์ migrate) flag ต้องคำนวณให้ตรงทุกจุด และ "ทักษะที่ต้องมีใบรับรอง" มาจาก catalog ที่ SM แก้ได้ทุกเมื่อ flag จะเก่าทันที · Mango จัดเรียงตามค่าที่คำนวณข้าม field และนับจำนวนไม่ได้
 
-- เมื่อเขียน `skills` ทักษะที่เป็นทักษะควบคุมตาม catalog ของศูนย์ (`volunteer_skills`, category `controlled`) และยังไม่มี entry ใน `skill_verifications` ต้องได้ entry `{ status: 'pending' }` ในการเขียนครั้งเดียวกัน entry เดิม (`verified`/`rejected`/`pending`) ไม่แตะ
-- จุดที่ต้องทำตามข้อเติม entry `pending` ให้ทักษะควบคุม: `VolunteerRemoteRepository.create` และ `.update` (walk-in, ลงทะเบียนโดยเจ้าหน้าที่, dialog จัดการข้อมูล) และ worker `volunteer_profile_updates.py` (อาสาแก้ทักษะจากพอร์ทัล) จุดที่ทำอยู่แล้วคงเดิม
-- สคริปต์ `pnpm backfill:volunteer-skill-review` เติม entry ตามข้อเติม entry `pending` ให้ทักษะควบคุม ให้เอกสารเดิมทุกศูนย์ แบบ dry-run เป็นค่าเริ่มต้น `--write` จึงเขียน รันซ้ำได้ (รอบสองไม่มีอะไรเปลี่ยน) เขียนด้วย read-modify-write ตาม `_rev` และไม่แตะฟิลด์อื่น
-- หน้าแก้ catalog `volunteer_skills` เติม entry ตามข้อเติม entry `pending` ให้ทักษะควบคุม ทันทีหลังบันทึกสำเร็จ เมื่อการบันทึกเพิ่มทักษะเข้าหมวดควบคุม ทำเฉพาะศูนย์ที่ catalog นั้นมีผลและผู้ใช้มีสิทธิ์เขียน
-- หาเฉพาะเอกสารที่มีทักษะที่เพิ่งเป็นทักษะควบคุมด้วย `_find` (`skills` `$elemMatch` `$in` รายการทักษะนั้น) ทีละไม่เกิน 50 เอกสาร เขียนด้วย `_bulk_docs` ตาม `_rev` เอกสารอื่นไม่อ่าน
-- เอกสารที่อ่านมาใช้เขียนเท่านั้น: ไม่เก็บใน cache ของ TanStack Query, ไม่เก็บใน web storage, ไม่แสดงบนหน้าจอ ทิ้งหลังเขียนแต่ละชุด
-- หน้าแสดงความคืบหน้า (เติมแล้ว n จาก m คน) ถ้าล้มกลางทาง (ปิดหน้า, เน็ตหลุด, `409`) ต้องแจ้งด้วย toast และมีปุ่ม "เติมต่อ" ที่รันซ้ำได้โดยไม่ซ้ำ entry (ข้อเติม entry `pending` ไม่แตะ entry เดิม) สคริปต์ `pnpm backfill:volunteer-skill-review` ใช้เก็บตกได้เหมือนเดิม
-- ทักษะที่ถูกเลิกเป็นทักษะควบคุม: worker ลบ entry `skill_verifications` ของทักษะนั้นที่ `status = pending` ออก entry `verified`/`rejected` คงไว้เป็นประวัติ และเขียน audit log ต่อเอกสารว่าลบเพราะ catalog เปลี่ยน (ระบุ code ทักษะ ไม่มีข้อมูลส่วนบุคคล)
-- การลบ entry `pending` ของทักษะที่เลิกควบคุม ทำใน worker process เดิมเท่านั้น: เป็น handler บน `_changes` feed ที่ worker อ่านอยู่แล้ว เมื่อเห็นเอกสาร `config:volunteer_skills` เปลี่ยน ไม่เพิ่ม container, process หรือ `_changes` feed ใหม่
-- handler ประมวลผลทีละไม่เกิน 50 เอกสาร (`_find` เฉพาะเอกสารที่มี entry `pending` ของทักษะนั้น, `_bulk_docs` ตาม `_rev`) ไม่โหลดเอกสารทั้งศูนย์เข้าหน่วยความจำ รันซ้ำได้โดยไม่เปลี่ยนอะไร (entry ที่ลบแล้วไม่มีให้ลบอีก)
+**ความปลอดภัยข้อมูล:** view ไม่เก็บข้อมูลส่วนบุคคล (key มีแค่กลุ่ม ลำดับ `_id`) ลบหรือแก้เอกสารแล้วแถวหายเมื่อ index อัปเดต ไม่ต้องตามลบที่อื่นเมื่อมีคำขอลบข้อมูล · เปิดแท็บแล้ว response มีข้อมูลส่วนบุคคลเฉพาะคนในหน้า (ไม่เกิน 10 คน) ตรวจด้วย e2e ที่ดัก network · ไม่เก็บรายชื่อหรือผลค้นหาใน web storage
 
-#### แท็บรายชื่อ
-
-- ไม่มีตัวกรองอื่น (ค้นหา ทักษะ ช่องทาง ประเภท บัญชี กะวันนี้): อ่านหน้าจาก view ด้วย `startkey`/`endkey` ของแท็บ, `limit = 10`, `skip = (หน้า − 1) × 10`, `reduce=false` ไม่ `include_docs` แล้วอ่านเอกสารเต็มของ `_id` ในหน้าด้วย `_all_docs` `keys` (เหตุผลที่ใช้ `skip` ได้: ดู "เหตุผลที่เลือกแนวทางนี้" ของส่วนนี้)
-- ลำดับ = ลำดับ key ของ view: ต้องตรวจก่อน ปิดใช้งานท้ายสุด ในกลุ่มเดียวกันเรียงตาม `_id` (ULID = ลำดับที่สร้าง) ตรงกับลำดับปัจจุบัน
-- มีตัวกรองอื่น: อ่าน `_id` ทั้งหมดของแท็บจาก view (`reduce=false` ไม่ `include_docs`) แล้วตัดด้วย `_id` ที่ตรงตัวกรองอื่น (ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร บัญชี กะวันนี้) คงลำดับของ view แบ่งหน้าจากรายการ `_id` นั้น แล้วอ่านเอกสารเต็มเฉพาะหน้า
-- ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร: `_find` selector `type = volunteer` ร่วมกับเงื่อนไขของตัวกรอง (`source`, `personnel_type`, `skills $elemMatch`, ค้นข้อความด้วย `$or` ของ `$regex` บน `first_name` `last_name` `nickname` `phone` `volunteer_code` `occupation`) โดยตั้ง `fields: ['_id']`
-- ข้อความค้นหา: ตัดช่องว่าง จำกัด 100 ตัวอักษร escape อักขระพิเศษของ regex ทุกตัวก่อนใส่ `$regex` (กัน regex injection/ReDoS) ไม่ส่ง regex ที่ผู้ใช้พิมพ์ตรง ๆ คำค้น V-xxx และเบอร์โทรยังตรงแบบเดิม (ไม่สนขีด/ช่องว่าง)
-- ตัวกรองบัญชีใช้ `_id` จากรายการบัญชีที่หน้าอ่านอยู่แล้ว (`useShelterVolunteerAccounts`) ตัวกรองกะวันนี้ใช้ `volunteer_id` จากกะของวันนี้ (`useTodayAttendance`) ไม่อ่านโปรไฟล์เพิ่ม
-- เอกสารที่อ่านมาแสดงในตาราง ใช้ `fields` ไม่รวม `national_id`, `national_id_hash`, `phone_hash`, `tracking_token`, `tracking_token_hash` dialog ที่ต้องใช้ค่าเหล่านี้อ่านเอกสารเต็มของคนนั้นตอนเปิดเท่านั้น
-- หน้าที่เกินหน้าสุดท้าย (รายการหดระหว่างดู) แสดงหน้าสุดท้ายแทนหน้าว่าง เปลี่ยนตัวกรองแล้วกลับหน้า 1
-- ตัวเลข ตัวกรอง และลำดับบนหน้าจอเท่าเดิม ยกเว้นกรณีใน "พฤติกรรมที่เปลี่ยน"
-
-#### ความปลอดภัยข้อมูล
-
-| ID    | ข้อกำหนด                                                                                                                |
-| ----- | ---------------------------------------------------------------------------------------------------------------------- |
-| E-SEC-1 | เปิดแท็บรายชื่อแล้ว response จาก CouchDB มีข้อมูลส่วนบุคคลเฉพาะคนในหน้าที่แสดง (ไม่เกิน 10 คน) ตรวจด้วย e2e ที่ดัก network                |
-| E-SEC-2 | view index ไม่เก็บข้อมูลส่วนบุคคล (ข้อ key ของ view `volunteer_people`) ลบหรือแก้เอกสารแล้วแถวใน view หายเมื่อ index อัปเดตครั้งถัดไป ไม่ต้องตามลบจากที่อื่นเมื่อมีคำขอลบข้อมูล |
-| E-SEC-3 | สิทธิ์อ่าน view = สิทธิ์อ่าน DB ของศูนย์เดิม (`_security` members) ไม่เปิด endpoint ใหม่ ไม่ใช้ admin credential ฝั่ง client             |
-| E-SEC-4 | ไม่เก็บรายชื่อหรือผลค้นหาไว้ใน `localStorage`/`sessionStorage` cache ของ TanStack Query อยู่ในหน่วยความจำเท่านั้น                   |
-
-### เหตุผลที่เลือกแนวทางนี้
-
-- #1635: แท็บรายชื่อโหลดโปรไฟล์อาสาทั้งศูนย์แล้วกรองในเบราว์เซอร์ ศูนย์ที่มีอาสาหลายพันคนช้า และส่งชื่อ เบอร์ เลขบัตรของทุกคนไปที่เครื่องเจ้าหน้าที่ทุกครั้งที่เปิดหน้า แม้จะดูแค่ 10 คน
-- ใช้ view แทนการเก็บ flag บนเอกสาร (ตัดสินใจ 2026-12-05) เพราะ:
-  - เอกสาร `volunteer` ถูกเขียนจากอย่างน้อย 7 จุด (repository ฝั่งหน้าเว็บ, BFF สมัครงานสาธารณะ, BFF เช็คอินพอร์ทัล, worker Python 3 ตัว, seed/สคริปต์ migrate) flag บนเอกสารต้องคำนวณให้ตรงกันทุกจุด
-  - "ทักษะที่ต้องมีใบรับรอง" มาจาก master data `volunteer_skills` ของแต่ละศูนย์ ซึ่ง SM แก้ได้ทุกเมื่อ flag ที่เก็บไว้จะเก่าทันทีที่ catalog เปลี่ยน
-  - view คำนวณกลุ่มจากเอกสารเองใน DB ไม่ต้องเพิ่ม field ส่วนทักษะรอตรวจต้องให้ entry `pending` บนเอกสารครบ (กลุ่มข้อ "ทักษะรอตรวจบนเอกสาร") ซึ่งเป็น field ที่มีอยู่แล้ว
-- Mango จัดเรียงตามค่าที่คำนวณข้ามฟิลด์ (นิยาม "ต้องตรวจ") และนับจำนวนไม่ได้ จึงใช้ view สำหรับกลุ่ม ลำดับ และตัวเลข
-- **ใช้ `skip` บน view ได้ (การอ่านหน้าเมื่อไม่มีตัวกรองอื่น) แม้ส่วนร่วม ส่วน A และส่วน C ห้าม:**
-  - ที่ห้ามคือ `skip` ของ Mango `_find`: CouchDB อ่านเอกสารเต็มของทุกแถวที่ข้ามมาตรวจ selector ก่อนทิ้ง หน้าลึกจึงอ่านเอกสารเพิ่มตามจำนวนแถวที่ข้าม
-  - การอ่านหน้าเมื่อไม่มีตัวกรองอื่นใช้ `skip` บน view `volunteer_people` แบบ `reduce=false` ไม่ `include_docs`: CouchDB เดินข้ามแถวใน index ของ view อย่างเดียว แต่ละแถวมีแค่ key `[กลุ่ม, ตัวเลข, _id]` กับ value `null` ไม่อ่านเอกสาร และไม่มีข้อมูลส่วนบุคคล (ข้อ key ของ view `volunteer_people`)
-  - แท็บรายชื่อใช้ `PaginationControls` แบบเลขหน้า กดไปหน้าไหนก็ได้ `bookmark` หรือ `startkey` จากแถวสุดท้ายของหน้าก่อนเดินได้ทีละหน้า ข้ามไปหน้า n ไม่ได้ถ้าไม่รู้ key แถวแรกของหน้านั้น
-  - ไม่แพงกว่าวิธีข้ามหน้าของส่วน C (อ่าน `_id` ด้วย `limit = (n − 1) × 50`): วิธีนั้นไม่ส่งเนื้อเอกสารกลับ แต่ CouchDB ยังอ่านเอกสารเพื่อตรวจ selector ส่วนที่ index ไม่ครอบ ส่วน view ไม่อ่านเอกสารเลย จำนวนแถวที่ข้ามสูงสุด = จำนวนอาสาในแท็บนั้นของศูนย์เดียว
-  - กรณีมีตัวกรองอื่น ไม่ใช้ `skip` เพราะอ่าน `_id` ทั้งแท็บมาตัดก่อนแบ่งหน้าอยู่แล้ว
-
-### พฤติกรรมที่เปลี่ยน
-
-- **ทักษะรอตรวจ:** ตอนนี้หน้าเทียบ `skills` กับ catalog ณ ตอนเปิดหน้า หลังเปลี่ยนใช้ entry `pending` บนเอกสาร (กลุ่มข้อ "ทักษะรอตรวจบนเอกสาร" ทำให้ตรงกันในกรณีปกติ) ป้าย "รอตรวจใบรับรองทักษะ" บนการ์ดยังเทียบ catalog เหมือนเดิม
+**พฤติกรรมที่เปลี่ยน:**
+- **ลำดับรายชื่อเปลี่ยน:** วันนี้ไม่ได้เรียงเลย (คืนตามลำดับ `_id` น้อยไปมาก) หลังเปลี่ยนเรียงตาม key ของ view: ต้องตรวจก่อน ปิดใช้งานท้ายสุด ในกลุ่มเดียวกันเรียงตาม `_id` เทสต์ e2e ที่เทียบลำดับกับของเดิมต้องแก้ตาม
+- **ทักษะรอตรวจ:** วันนี้เทียบ `skills` กับ catalog ตอนเปิดหน้า หลังเปลี่ยนใช้ entry `pending` บนเอกสารและทักษะที่ยังอยู่ใน `skills` ตัวเลขบนแท็บตรงกับป้ายบนการ์ด "ในกรณีปกติ" ป้าย "รอตรวจใบรับรองทักษะ" บนการ์ดยังเทียบ catalog เหมือนเดิม
 - **ค้นหา:** ทำใน DB ด้วย `$regex` ที่ escape แล้ว ผลเหมือนเดิมสำหรับชื่อ ชื่อเล่น อาชีพ รหัส V-xxx และเบอร์โทร
 
-### นอก CR นี้
+**นอก CR นี้:** หน้ามอบหมายงาน หน้าบัญชีอาสา หน้าเช็คอินหน้างาน และ Audit Trail ในแท็บตารางกะ (#1635 ข้อ 3–4) ยังโหลดโปรไฟล์ทั้งศูนย์ จะเสนอแยกหลัง CR นี้ใช้งานได้
 
-หน้ามอบหมายงาน หน้าบัญชีอาสา หน้าเช็คอินหน้างาน และ Audit Trail ในแท็บตารางกะ (#1635 ข้อ 3–4) ยังโหลดโปรไฟล์ทั้งศูนย์ จะเสนอแยกหลัง CR นี้ใช้งานได้ หน้าเหล่านี้ใช้ view และวิธีค้นหาใน CR นี้ซ้ำได้
+**Impact และ Deploy:** `_design/app` สร้าง index ใหม่ครั้งแรกตอน deploy (candidate/warm/promote) · worker `volunteer_profile_updates.py` ต้องอ่าน catalog `volunteer_skills` ของศูนย์ และมี handler ใหม่บน `_changes` feed เดิม ไม่เพิ่ม process/container (RAM เพิ่มเฉพาะชุดละ 50 เอกสารขณะทำงาน) · หน้าแก้ catalog: เบราว์เซอร์ของ SM/SA อ่านและเขียนเอกสารอาสาที่มีทักษะนั้น (ไม่แสดง ไม่เก็บ) · **รัน `pnpm backfill:volunteer-skill-review --write` ทุกศูนย์ และ deploy view ก่อนโค้ดแท็บรายชื่อขึ้น** ถ้าไม่รัน walk-in ที่มีทักษะควบคุมจะไม่ขึ้นในกลุ่ม "ต้องตรวจ" ถ้าโค้ดขึ้นก่อน view guard แจ้งว่าเวอร์ชัน view ไม่ตรง
 
-### Impact
+## Decision
 
-- `_design/app` สร้าง index ใหม่ครั้งแรกตอน deploy (ผ่าน view lifecycle candidate/warm/promote เดิม) ศูนย์ที่มีเอกสารมากใช้เวลา build index ตอน warm
-- worker: `volunteer_profile_updates.py` ต้องอ่าน catalog `volunteer_skills` ของศูนย์ (เพื่อเติม entry `pending`) และมี handler ใหม่บน `_changes` feed เดิมสำหรับลบ entry `pending` ของทักษะที่เลิกควบคุม ไม่เพิ่ม process/container จึงไม่เพิ่ม RAM ตอน deploy นอกจากชุดละ 50 เอกสารขณะทำงาน
-- หน้าแก้ catalog: หลังบันทึกที่เพิ่มทักษะควบคุม เบราว์เซอร์ของ SM/SA อ่านและเขียนเอกสารอาสาที่มีทักษะนั้น ข้อมูลไม่แสดงบนหน้าจอและไม่ถูกเก็บ
-- ไม่กระทบ FastAPI, public plane, VDU
+ตัดสินแล้ว (2026-12-16, รอ @Jackyzaz approve):
+1. [A] ค้นชื่อจิตอาสาบนแผงประวัติใช้การค้นของส่วน E · A implement หลัง E
+2. [A] ตัวเลข "คน" บนแผงประวัติคงไว้ ยอมรับคำขอ ~2,000 แถว (id อย่างเดียว) เมื่อเปิดแผง
+3. [A] รวมการ์ดแจกบนหน้าด่านแจกเข้า CR นี้ (view `distribution_log_by_ticket_item`) ผู้อ่านตาม `recipient_id` ยังอยู่นอก CR
+4. [B] ใช้ `_sum` ของ `qty_units` (จำนวนเต็ม) ไม่ขัด `schema.md` §2.1 ที่ห้ามพึ่ง `_sum` ของ float/string · ทางที่ไม่เลือก: emit `qty` เป็นสตริงแล้วอ่าน `reduce=false` ได้ 1 แถวต่อ log (2,000+ ต่อสินค้า) ไม่แก้ต้นเหตุของ #1550 · ข้อห้าม `_sum` กับ `qty` ของ `stock_ledger` (ส่วน C) คงเดิม
+5. [C] มีคำค้นแล้วนับยอดด้วยการอ่าน `_id` ทั้งหมดที่ตรงคำค้น
+6. [C] เพิ่มการค้นชื่อผู้บริจาคผ่าน view `donation_received_by_name` (เพดาน 50 ใบล่าสุด พร้อมหมายเหตุบนหน้า — **ข้อเพดานนี้เพิ่มตอนเขียน CR ใหม่ รอยืนยัน**)
+7. [G] bump view manifest ครั้งเดียวใน PR view แยก merge ก่อน PR โค้ดของแต่ละส่วน
+8. [G] การแก้ `schema.md` อยู่ใน PR เอกสารนี้ merge พร้อม CR หลัง approve เท่านั้น
 
-### Migration
+ตัดสินก่อนหน้า: [D] ใช้ 5 index (ตัด `(type, job_id, status)` และไม่เพิ่ม `(type, status)`), ไม่ใช้ `allow_fallback: false`, ระบุ `ddoc` ทุก index, ศูนย์ใหม่ไม่ warm-up · [E] ใช้ view แทน flag บนเอกสาร, ความปลอดภัยข้อมูลเป็นหลัก, หน้าเว็บเติม `pending` ทันทีหลังบันทึก catalog, worker ลบ `pending` ของทักษะที่เลิกควบคุมโดยอยู่ใน worker เดิมตัวเดียว · ผู้ approve CR = @Jackyzaz
 
-- ไม่ bump `schema_v` แต่มีการเติมค่าในเอกสารเดิม: รัน `pnpm backfill:volunteer-skill-review --write` ทุกศูนย์ก่อนโค้ดแท็บรายชื่อขึ้น ถ้าไม่รัน อาสา walk-in ที่มีทักษะควบคุมจะไม่ขึ้นในแท็บ "ต้องตรวจ"
-- deploy: `pnpm deploy:shelter-views --deploy-candidate --write --confirm` แล้ว `--promote --write --confirm` (view manifest ใหม่ตามข้อ bump view manifest ครั้งเดียวของส่วนร่วม) บน staging ก่อน production และ central ก่อน edge ก่อนโค้ดแท็บรายชื่อขึ้น ถ้าโค้ดขึ้นก่อน view guard จะแจ้งว่า view เวอร์ชันไม่ตรง
+## Changes Log
 
-## Decision log
-
-- [D] 2026-11-24 — proposed (จากงานแบ่งหน้าแท็บผู้สมัครและตารางกะจาก DB, #1534)
-- [D] 2026-11-27 — แก้ตาม review: warm-up เป็นงานใหม่, เพิ่ม Acceptance, `affects` ครบ, ทำเครื่องหมายประเด็นที่รอเจ้าของตัดสิน
-- [D] 2026-11-29 — เคาะ (kong): ผู้ approve = kong; ศูนย์ใหม่ไม่ warm-up; ระบุ `ddoc` ทุก index; selector/sort ให้ผู้ทำตัดสินใจใน PR โค้ด
-- [D] 2026-11-29 — แก้ตาม review: ระบุ `provisioner.ts` เป็นจุดสร้างศูนย์ใหม่ (และเรื่องศูนย์ External), รวม index `(type, job_id)` ที่ซ้ำกันเป็น `volunteer-type-job`
-- [D] 2026-11-29 — แก้ตาม review รอบ 2 (@fishcanwalk, PR #1556) และรวม CR นี้เข้า PR #1520 พร้อมโค้ด: เพิ่ม `(type, date)` และ `(type, volunteer_id)` ตาม query จริงของ #1605, ไม่เพิ่ม `(type, status)` เพราะซ้ำกับ `referral-type-status-idx`, Acceptance ตรวจด้วย `_explain`, ไม่ใช้ `allow_fallback: false`, Migration บอกลำดับ deploy (index ก่อนโค้ด, central ก่อน edge), แก้ตัวอย่าง ddoc เป็น `donation-received-phone`, ข้อศูนย์ใหม่ไม่ warm-up อ้าง `provisioner.ts`
-- [D] 2026-11-29 — #1605 ส่วนที่เหลือ: กระดานงาน ตัวเลือกกะ หน้ามอบหมาย และตัวเลขบนหัว hub อ่านด้วย `$in` หรือสถานะ เพิ่มแถวในตาราง query (ใช้ index ชุดนี้และ `referral-type-status-idx` ไม่เพิ่ม index)
-- [D] 2026-11-30 — ตัด `volunteer-application-type-job-status` `(type, job_id, status)` เหลือ 5 index: แท็บผู้สมัครเปลี่ยนไปกรองและแบ่งหน้าจากข้อมูลย่อของงาน (`{type, job_id}` → `volunteer-type-job`) ไม่มี query ใดกรอง `job_id` + `status` แล้ว (ตาราง "Query ที่ต้องใช้ index") และลบ `pageForJob` ที่ไม่มีผู้เรียก ถ้าต้องกลับไปแบ่งหน้าใน DB ให้เพิ่มคืนผ่าน CR
-- [D] 2026-12-05 — แยก draft CR ออกจาก PR โค้ด #1520 มาเป็น PR เอกสารแยก ตาม review ของ @fishcanwalk โค้ดยังอยู่ใน #1520
-- [E] 2026-12-05 — proposed (#1635); ผู้ใช้เลือก: ใช้ view แทนการเก็บ flag บนเอกสาร, ยึดความปลอดภัยข้อมูลเป็นหลัก, track เป็น draft CR ใน PR เอกสารแยก ให้ @fishcanwalk approve · ตอนร่างพบว่า walk-in/แก้ทักษะไม่สร้าง entry `pending` จึงเพิ่ม กลุ่มข้อ "ทักษะรอตรวจบนเอกสาร"
-- [E] 2026-12-07 — ผู้ใช้ตัดสิน NEEDS DECISION 2 ข้อ: (1) ให้หน้าเว็บเติม entry `pending` ทันทีหลังบันทึก catalog (ไม่ต้องรอรันสคริปต์) (2) ให้ worker ลบ entry `pending` ของทักษะที่เลิกควบคุม โดยต้องอยู่ใน worker ตัวเดิมตัวเดียว ไม่เพิ่ม process/container เพื่อไม่ให้กิน RAM ตอน deploy · เพิ่มข้อย่อยของสองเรื่องนี้ให้ทำเป็นชุดละ 50 เอกสาร
-- [A] 2026-12-09 — proposed (#1549) หลังวัดขนาดข้อมูลใน comment ของ issue · รอ @Jackyzaz ตัดสิน NEEDS DECISION 3 ข้อ (ค้นชื่อจิตอาสา, ตัวเลข "คน", ขอบเขตการ์ดแจกบนหน้าเดียวกัน)
-- [B] 2026-12-09 — proposed (#1550, sub-issue ของ #1502); ผลวัดเปลี่ยนขอบเขตจากแบ่งหน้ารายการเป็นอ่าน `distribution_log` ตาม `item_id`; เลือก view `_sum` แทน Mango index เพราะแท็บต้องการยอดรวมและผู้รับ distinct ต่อสินค้า และไม่ส่ง id ผู้รับที่ย้ายออกกลับมา; นับผู้พักพิงด้วย view `occupancy` ที่มีอยู่; รอ @Jackyzaz approve
-- [C] 2026-12-09 — proposed (#1545); ผลวัดในคอมเมนต์ issue: ต้องย้ายไป DB · เลือก index `(type, occurred_at, _id)` ตัวเดียว ตัวกรองอื่นอยู่ใน selector · reduce view เฉพาะการ์ด/ยอดรวม · สรุปซื้อเองใช้ประวัติรายสินค้าแทน `_sum` · track เป็น draft CR ใน PR เอกสารแยก ให้ @Jackyzaz approve
-- 2026-12-09 — รวมร่าง #1643 (ส่วน D) และ #1651 (ส่วน E) เข้า CR นี้ตามที่ผู้ใช้สั่ง ("รวมทั้ง 3 ตัวเลย") · ID ของส่วน D/E ใส่ prefix `D-` / `E-` · ข้อตัดสินเดิมของสองร่างยกมาไว้ใน log ด้านล่างครบ
-- 2026-12-09 — รวมร่าง 3 ฉบับ (#1666, #1667, #1668) เป็น CR เดียวตามที่ผู้ใช้สั่ง ("เรื่องเดียวกันแต่คนละหน้าให้รวม CR เดียว") · ID ของ requirement ใส่ prefix ตามส่วน (A-, B-, C-) และส่วนร่วม (G-)
-- [E] 2026-12-11 — ตอบคำถาม review #1676 (@fishcanwalk): ทำไม A/C ห้าม `skip` แต่การอ่านหน้าของแท็บรายชื่อส่วน E ใช้ได้ · เพิ่มเหตุผลใน "เหตุผลที่เลือกแนวทางนี้" ของส่วน E และระบุ "ไม่ `include_docs`" ในข้อการอ่านหน้าเมื่อไม่มีตัวกรองอื่น ข้อกำหนดอื่นไม่เปลี่ยน
-- 2026-12-12 — แก้ตาม review #1676: ตัดข้อความที่ยังอ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว (v10/v11) ในส่วน A, B, C, E ให้ตรงกับข้อ bump view manifest ครั้งเดียวของส่วนร่วม · การค้นชื่อจิตอาสาของส่วน A เปลี่ยนตัวเลือกเป็น (ก) ใช้ค้นชื่อของส่วน E (ข) ไม่รองรับค้นชื่อจิตอาสา (ยังรอตัดสิน) · ส่วน D เพิ่มข้อลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่าใน `volunteer.repository.ts` พร้อมตาราง index เก่าที่ไม่เอา · ส่วน D ระบุว่าโค้ด #1605 ยังอยู่ใน PR #1520 ที่ยังไม่ merge
-- 2026-12-16 — แก้ตามรีวิวตัวเอง: Acceptance ส่วน E ไม่ระบุเลข manifest ตายตัว · "manifest +1" ในส่วน B, C อ้างข้อ bump view manifest ครั้งเดียวของส่วนร่วม · ข้อลบชุดเก่าของส่วน D ตัดเลขบรรทัดออก ใช้ชื่อ constant · ตัดประโยคความคืบหน้าส่วนตัวใน Migration ส่วน D · เรียง Decision log ตามวันที่ · ลบบรรทัดว่างและ `>` ที่ค้าง · ข้อ bump view manifest ครั้งเดียว (bump ครั้งเดียวกับการแยก PR ต่อ issue) และการแก้ `schema.md` ก่อน approve ยังรอตัดสิน
-- 2026-12-16 — ผู้ใช้ตัดสิน NEEDS DECISION ทั้งหมด (รอ @Jackyzaz approve): (1) [A] ค้นชื่อจิตอาสาบนแผงประวัติใช้การค้นของส่วน E ส่วน A implement หลัง E (2) [A] คงตัวเลข "คน" ยอมรับคำขอ ~2,000 แถวเมื่อเปิดแผง (3) [A] รวมการ์ดแจกเข้า CR นี้: เพิ่ม view `distribution_log_by_ticket_item` และ กลุ่มข้อ "การ์ดแจกบนหน้าด่านแจก: ยอดแจกต่อรายการ" ของส่วน A ผู้อ่านตาม `recipient_id` ยังอยู่นอก CR (4) [B] ใช้ `_sum` ของ `qty_units` (5) [C] นับยอดตอนค้นหาด้วยการอ่าน `_id` ทั้งหมดที่ตรงคำค้น (6) [C] เพิ่มการค้นชื่อผู้บริจาคผ่าน `donation_received_by_name` (7) [G] bump view manifest ครั้งเดียวใน PR view แยกก่อน PR โค้ดของแต่ละส่วน (8) [G] การแก้ `schema.md` อยู่ใน PR นี้ merge หลัง approve เท่านั้น · view ใหม่รวมเป็น 5 ตัว
-- 2026-12-17 — ผู้ใช้ (@mhapong) ตัดสิน: ลบหัวข้อ Acceptance ของส่วน A–E และเลิกใส่เลขข้อ FR (แก้รูปแบบเท่านั้น ไม่เปลี่ยน requirement ข้อใด คง ID ของ A-SEC/B-SEC/C-SEC/E-SEC ไว้) · CR ถัดไปใช้รูปแบบเดียวกัน
+- 2026-11-24 [D] proposed จากงานแบ่งหน้าแท็บผู้สมัครและตารางกะจาก DB (#1534)
+- 2026-11-27 [D] แก้ตาม review: warm-up เป็นงานใหม่, `affects` ครบ, ทำเครื่องหมายประเด็นที่รอเจ้าของตัดสิน
+- 2026-11-29 [D] เคาะ (kong): ศูนย์ใหม่ไม่ warm-up; ระบุ `ddoc` ทุก index; แก้ตาม review รอบ 2 (@fishcanwalk, PR #1556): ระบุ `provisioner.ts` และศูนย์ External, รวม `(type, job_id)` เป็น `volunteer-type-job`, เพิ่ม `(type, date)` และ `(type, volunteer_id)` ตาม query จริงของ #1605, ตรวจด้วย `_explain`, ไม่ใช้ `allow_fallback: false`, ลำดับ deploy index ก่อนโค้ด/central ก่อน edge · #1605 ส่วนที่เหลือใช้ index ชุดนี้และ `referral-type-status-idx`
+- 2026-11-30 [D] ตัด `volunteer-application-type-job-status` เหลือ 5 index เพราะแท็บผู้สมัครกรอง/แบ่งหน้าจากข้อมูลย่อของงาน และลบ `pageForJob` ที่ไม่มีผู้เรียก (ถ้าต้องกลับไปแบ่งหน้าใน DB ให้เพิ่มคืนผ่าน CR)
+- 2026-12-05 [D] แยก draft CR ออกจาก PR โค้ด #1520 เป็น PR เอกสารแยก ตาม review ของ @fishcanwalk
+- 2026-12-05 [E] proposed (#1635) ผู้ใช้เลือก: view แทน flag, ความปลอดภัยข้อมูลเป็นหลัก · ตอนร่างพบว่า walk-in / แก้ทักษะไม่สร้าง `pending` จึงเพิ่มส่วน "ทักษะรอตรวจบนเอกสาร"
+- 2026-12-07 [E] ผู้ใช้ตัดสิน: เติม `pending` ทันทีหลังบันทึก catalog; worker ลบ `pending` ของทักษะที่เลิกควบคุม ใน worker เดิมตัวเดียว ทีละ 50 เอกสาร
+- 2026-12-09 [A] proposed (#1549) หลังวัดขนาดข้อมูล · [B] proposed (#1550) ผลวัดเปลี่ยนขอบเขตเป็นอ่านตาม `item_id` เลือก view `_sum` นับผู้พักพิงด้วย `occupancy` · [C] proposed (#1545) index ตัวเดียว reduce view เฉพาะการ์ด/ยอดรวม สรุปซื้อเองใช้ประวัติรายสินค้า
+- 2026-12-09 รวมร่าง #1643 (D) และ #1651 (E) และร่าง #1666, #1667, #1668 (A, B, C) เข้า CR เดียวตามที่ผู้ใช้สั่ง
+- 2026-12-11 [E] ตอบ review #1676 (@fishcanwalk): ทำไม A/C ห้าม `skip` แต่ E ใช้ได้ เพิ่มเหตุผลในส่วน E
+- 2026-12-12 แก้ตาม review #1676: ตัดข้อความที่อ้าง #1635 / #1651 / #1549 เป็น PR แยกและเลข manifest ตายตัว · ค้นชื่อจิตอาสาของส่วน A เปลี่ยนเป็นใช้การค้นของส่วน E · ส่วน D เพิ่มข้อลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่า
+- 2026-12-16 แก้ตามรีวิวตัวเอง (เลข manifest, เลขบรรทัด, ประโยคความคืบหน้าส่วนตัว, เรียง log) · ผู้ใช้ตัดสิน NEEDS DECISION ทั้ง 8 ข้อ (ดู Decision) view ใหม่รวมเป็น 5 ตัว
+- 2026-12-17 ผู้ใช้ (@mhapong) สั่ง: ลบ Acceptance และเลขข้อ FR/SEC และใช้รูปแบบ Docs Header · Summary · Why · Changes · Decision · Changes Log · เขียนใหม่ทั้งฉบับ (ยุบหัวข้อ เหตุผลลำดับ field/ผลวัด/ตารางข้อกำหนด/Impact/Migration เข้า Why และ Changes) และแก้ข้อผิดตามรีวิว @fishcanwalk 2026-12-16: index ตามผู้รับ `distlog-type-recipient-status-idx` ที่ develop deploy อยู่แล้วต้องคงใน §7 · endkey ของ prefix ใบบริจาคส่วน C · ลำดับรายชื่ออาสาส่วน E เป็นพฤติกรรมที่เปลี่ยน · ทักษะที่ถูกเอาออกจากโปรไฟล์ไม่ค้างในกลุ่มต้องตรวจ · เพดาน 50 ใบของค้นชื่อผู้บริจาค · รวม `$and` ของ selector ส่วน C · ตัดสินหน้าหมดจากแถวที่ CouchDB ตอบ · ปุ่มแจกรอ view โหลดเสร็จ
