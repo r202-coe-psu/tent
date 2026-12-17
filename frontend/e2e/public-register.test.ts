@@ -248,6 +248,13 @@ test.describe(
 			await expect(page.getByText('สมชาย ใจดี')).toBeVisible();
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
 
+			// The slip on screen has the name; the copy kept on the device does not (#1516 C-FR-1).
+			const stored = await page.evaluate(() =>
+				localStorage.getItem('smartshelter_public_booking_tickets')
+			);
+			expect(stored).toContain(BOOKING_CODE);
+			expect(stored).not.toContain('สมชาย');
+
 			expect(submitted).toMatchObject({
 				shelter_code: 'SH001',
 				members: [{ first_name: 'สมชาย', last_name: 'ใจดี', gender: 'male', phone: '0812345678' }],

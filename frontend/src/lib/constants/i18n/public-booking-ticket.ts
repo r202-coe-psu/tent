@@ -30,6 +30,8 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		retentionBody:
 			'เมื่อครบ 30 วันนับจากวันที่จอง ระบบจะนำใบจองออกจากเครื่องนี้เอง กรุณาดาวน์โหลดหรือบันทึกรูปใบจองเก็บไว้',
 		retentionRemovalAtLabel: 'ใบนี้จะถูกนำออกหลัง',
+		nameAfterScanNote: 'เจ้าหน้าที่จะเห็นชื่อของคุณหลังสแกน QR',
+		qrFailsGiveNameNote: 'หาก QR ใช้ไม่ได้ ให้แจ้งชื่อ-นามสกุลกับเจ้าหน้าที่ที่ประตูศูนย์',
 		unassignedSuccessDesc:
 			'ระบบบันทึกข้อมูลเรียบร้อยแล้ว แต่ยังไม่ได้ระบุศูนย์ จึงไม่การันตีที่พัก กรุณาบันทึกใบลงทะเบียนนี้ไว้'
 	},
@@ -64,6 +66,9 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		retentionBody:
 			'30 days after the booking date, the slip is removed from this device. Please download it or save it as a picture.',
 		retentionRemovalAtLabel: 'This slip will be removed after',
+		nameAfterScanNote: 'Staff will see your name after scanning the QR',
+		qrFailsGiveNameNote:
+			'If the QR does not work, give your full name to the staff at the shelter gate',
 		unassignedSuccessDesc:
 			'Your details are saved, but no shelter was chosen, so a place is not guaranteed. Please keep this slip.'
 	}

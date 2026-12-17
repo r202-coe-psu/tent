@@ -120,4 +120,50 @@ describe('BookingTicketView (#415 Verification)', () => {
 			expect(renderUnassigned('th')).toContain('รหัส: 01JQUEUE1234567890');
 		});
 	});
+
+	describe('slip without the name on the device (#1516 C-FR-2, C-FR-3, C-FR-5, C-FR-8)', () => {
+		function renderIn(language: 'th' | 'en', ticket: BookingTicket) {
+			const previous = langState.current;
+			langState.current = language;
+			try {
+				return render(BookingTicketView, { props: { ticket, showSuccessHeader: false } }).body;
+			} finally {
+				langState.current = previous;
+			}
+		}
+		/** The part that is downloaded as PNG/PDF and printed. */
+		const printable = (body: string) =>
+			body.slice(body.indexOf('id="booking-ticket-print"'), body.indexOf('<dl'));
+		const stored: BookingTicket = { ...sampleTicket, first_name: undefined, last_name: undefined };
+
+		it('shows the name on a slip that was just booked', () => {
+			const block = printable(renderIn('th', sampleTicket));
+			expect(block).toContain('สมชาย ใจดี');
+			expect(block).toContain('ชื่อผู้ลงทะเบียน');
+		});
+
+		it('says staff see the name after the scan on a slip opened from the device', () => {
+			const block = printable(renderIn('th', stored));
+			expect(block).not.toContain('ชื่อผู้ลงทะเบียน');
+			expect(block).toContain('เจ้าหน้าที่จะเห็นชื่อของคุณหลังสแกน QR');
+		});
+
+		it('puts the removal date and the give-your-name advice in the downloaded part', () => {
+			for (const ticket of [sampleTicket, stored]) {
+				const block = printable(renderIn('th', ticket));
+				expect(block).toContain('ใบนี้จะถูกนำออกหลัง');
+				expect(block).toMatch(/9 พ\.ย\. 2569/);
+				expect(block).toContain('หาก QR ใช้ไม่ได้ ให้แจ้งชื่อ-นามสกุลกับเจ้าหน้าที่ที่ประตูศูนย์');
+			}
+		});
+
+		it('says the same in English', () => {
+			const block = printable(renderIn('en', stored));
+			expect(block).toContain('This slip will be removed after');
+			expect(block).toContain('Staff will see your name after scanning the QR');
+			expect(block).toContain(
+				'If the QR does not work, give your full name to the staff at the shelter gate'
+			);
+		});
+	});
 });

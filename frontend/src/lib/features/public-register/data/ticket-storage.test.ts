@@ -178,4 +178,41 @@ describe('ticket-storage', () => {
 			expect(store['smartshelter_public_booking_tickets']).toBeUndefined();
 		});
 	});
+
+	describe('code only on the device (#1516 C-FR-1, C-FR-6)', () => {
+		const KEY = 'smartshelter_public_booking_tickets';
+		const DAY = 24 * 60 * 60 * 1000;
+		const raw = () => JSON.parse(store[KEY] ?? '[]') as Record<string, unknown>[];
+
+		it('saves a ticket without the booker name', () => {
+			saveTicketToStorage({ ...MOCK_TICKET_1, member_count: 3, type: 'shelter_booking' });
+			const [saved] = raw();
+			expect(saved).not.toHaveProperty('first_name');
+			expect(saved).not.toHaveProperty('last_name');
+			expect(Object.keys(saved).sort()).toEqual(
+				[
+					'booked_at',
+					'code',
+					'expires_at',
+					'member_count',
+					'shelter_code',
+					'shelter_name',
+					'status',
+					'type'
+				].sort()
+			);
+		});
+
+		it('rewrites a ticket saved with a name before this change, keeping the ticket', () => {
+			const now = Date.parse(MOCK_TICKET_1.booked_at) + DAY;
+			store[KEY] = JSON.stringify([{ ...MOCK_TICKET_1, phone: '0812345678' }]);
+			pruneExpiredTickets(now);
+			const [kept] = raw();
+			expect(kept.code).toBe(MOCK_TICKET_1.code);
+			expect(kept).not.toHaveProperty('first_name');
+			expect(kept).not.toHaveProperty('last_name');
+			expect(kept).not.toHaveProperty('phone');
+			expect(getStoredTickets(now)[0]).not.toHaveProperty('first_name');
+		});
+	});
 });

@@ -2,19 +2,23 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
-	import MapPin from '@lucide/svelte/icons/map-pin';
 	import Plus from '@lucide/svelte/icons/plus';
 	import QrCode from '@lucide/svelte/icons/qr-code';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import BookingTicketView from './booking-ticket.svelte';
 	import TicketRetentionNotice from './ticket-retention-notice.svelte';
-	import type { BookingTicket } from '../application/booking-store.svelte';
-	import { clearStoredTickets, getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
+	import {
+		type StoredTicket,
+		clearStoredTickets,
+		getStoredTickets,
+		removeStoredTicket
+	} from '../data/ticket-storage';
 	import { checkTicketStatus } from '../data/public-register.api';
 	import { syncStoredTicketStatuses } from '../application/ticket-sync';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -31,8 +35,8 @@
 
 	const copy = $derived(getTranslation(PUBLIC_TICKET_HISTORY_I18N, langState.current));
 
-	let tickets = $state<BookingTicket[]>([]);
-	let selectedTicket = $state<BookingTicket | null>(null);
+	let tickets = $state<StoredTicket[]>([]);
+	let selectedTicket = $state<StoredTicket | null>(null);
 	let checkingCode = $state<string | null>(null);
 	let clearDialogOpen = $state(false);
 
@@ -213,26 +217,27 @@
 										? copy.unassignedBadge
 										: t.code}
 								</span>
+								<!-- No name on the device (#1516 C-FR-4): shelter, time and members tell slips apart. -->
 								<span class="text-sm font-bold text-foreground">
-									{[t.first_name, t.last_name].filter(Boolean).join(' ') || copy.registrantFallback}
+									{t.shelter_code === 'unassigned' || t.type === 'unassigned_queue'
+										? copy.unassignedShelter
+										: t.shelter_name || t.shelter_code}
 								</span>
 							</div>
 
 							<div
 								class="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1"
 							>
-								<span class="flex min-w-0 items-center gap-1">
-									<MapPin class="size-3.5 shrink-0" />
-									<span class="truncate">
-										{t.shelter_code === 'unassigned' || t.type === 'unassigned_queue'
-											? copy.unassignedShelter
-											: t.shelter_name || t.shelter_code}
-									</span>
-								</span>
 								{#if t.booked_at}
 									<span class="flex items-center gap-1">
 										<Calendar class="size-3.5 shrink-0" />
 										{formatDate(t.booked_at)}
+									</span>
+								{/if}
+								{#if t.member_count}
+									<span class="flex items-center gap-1">
+										<Users class="size-3.5 shrink-0" />
+										{copy.memberCount(t.member_count)}
 									</span>
 								{/if}
 							</div>

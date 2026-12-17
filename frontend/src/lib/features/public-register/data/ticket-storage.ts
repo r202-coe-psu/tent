@@ -18,6 +18,38 @@ const MAX_TICKETS = 20;
 export const TICKET_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /**
+ * The only fields a ticket keeps on this device (#1516 C-FR-1): enough to show the QR, the
+ * shelter, when it was booked and when it leaves. No name or other personal data, so a shared
+ * phone does not show whose booking it is.
+ */
+const STORED_FIELDS = [
+	'code',
+	'type',
+	'shelter_code',
+	'shelter_name',
+	'status',
+	'booked_at',
+	'expires_at',
+	'member_count'
+] as const satisfies readonly (keyof BookingTicket)[];
+
+/** A ticket as kept on this device: the booking minus the booker's name. */
+export type StoredTicket = Pick<BookingTicket, (typeof STORED_FIELDS)[number]>;
+
+function toStoredTicket(ticket: BookingTicket): StoredTicket {
+	const kept: Record<string, unknown> = {};
+	for (const field of STORED_FIELDS) {
+		if (ticket[field] !== undefined) kept[field] = ticket[field];
+	}
+	return kept as StoredTicket;
+}
+
+/** Whether a stored entry holds anything beyond the kept fields (a name saved before C-FR-1). */
+function hasExtraFields(ticket: object): boolean {
+	return Object.keys(ticket).some((k) => !(STORED_FIELDS as readonly string[]).includes(k));
+}
+
+/**
  * When a ticket leaves this device (epoch ms): its saved `expires_at`, else 30 days after
  * `booked_at` (tickets saved before `expires_at` existed). `null` when neither can be read.
  */
@@ -48,8 +80,11 @@ export function ticketRemovalAt(
 	return at === null ? null : new Date(at).toISOString();
 }
 
-/** The stored tickets still in date; expired ones are dropped from storage as they are read. */
-export function getStoredTickets(now: number = Date.now()): BookingTicket[] {
+/**
+ * The stored tickets still in date. Expired ones are dropped from storage as they are read, and a
+ * ticket saved with the booker's name before #1516 C-FR-6 is written back without it.
+ */
+export function getStoredTickets(now: number = Date.now()): StoredTicket[] {
 	if (typeof localStorage === 'undefined') {
 		return [];
 	}
@@ -58,8 +93,9 @@ export function getStoredTickets(now: number = Date.now()): BookingTicket[] {
 		if (!raw) return [];
 		const parsed = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return [];
-		const kept = (parsed as BookingTicket[]).filter((t) => !isTicketExpired(t, now));
-		if (kept.length !== parsed.length) {
+		const inDate = (parsed as BookingTicket[]).filter((t) => !isTicketExpired(t, now));
+		const kept = inDate.map(toStoredTicket);
+		if (kept.length !== parsed.length || inDate.some(hasExtraFields)) {
 			if (kept.length === 0) localStorage.removeItem(STORAGE_KEY);
 			else localStorage.setItem(STORAGE_KEY, JSON.stringify(kept));
 		}
@@ -70,7 +106,7 @@ export function getStoredTickets(now: number = Date.now()): BookingTicket[] {
 	}
 }
 
-export function getLatestStoredTicket(): BookingTicket | null {
+export function getLatestStoredTicket(): StoredTicket | null {
 	const tickets = getStoredTickets();
 	return tickets.length > 0 ? tickets[0] : null;
 }
@@ -91,11 +127,14 @@ export function saveTicketToStorage(ticket: BookingTicket, now: number = Date.no
 	try {
 		const bookedAt = Date.parse(ticket.booked_at);
 		const from = Number.isFinite(bookedAt) ? bookedAt : now;
-		ticket = { ...ticket, expires_at: new Date(from + TICKET_TTL_MS).toISOString() };
+		const stored = toStoredTicket({
+			...ticket,
+			expires_at: new Date(from + TICKET_TTL_MS).toISOString()
+		});
 		const current = getStoredTickets(now);
 		// Remove existing entry with same code if any, then prepend the new one
-		const filtered = current.filter((t) => t.code !== ticket.code);
-		const updated = [ticket, ...filtered].slice(0, MAX_TICKETS);
+		const filtered = current.filter((t) => t.code !== stored.code);
+		const updated = [stored, ...filtered].slice(0, MAX_TICKETS);
 		localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
 	} catch (e) {
 		console.warn('Failed to save booking ticket to localStorage:', e);

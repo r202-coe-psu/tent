@@ -18,7 +18,8 @@ const ticket = (code: string, first: string) => ({
 	first_name: first,
 	last_name: 'ใจดี',
 	status: 'pre_registered',
-	booked_at: new Date().toISOString()
+	booked_at: new Date().toISOString(),
+	member_count: 3
 });
 
 const byText = (text: string) =>
@@ -58,23 +59,33 @@ describe('TicketHistory clear this device (#1516)', () => {
 	});
 
 	it('keeps the tickets when the confirm dialog is cancelled, and clears them on confirm', async () => {
-		expect(document.body.textContent).toContain('สมชาย');
-		expect(document.body.textContent).toContain('สมหญิง');
+		expect(document.body.textContent).toContain('T-1');
+		expect(document.body.textContent).toContain('T-2');
 
 		await click(byText('ล้างข้อมูลในเครื่องนี้'));
 		expect(document.body.textContent).toContain('ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้?');
 
 		await click(byText('ยกเลิก'));
 		expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')).toHaveLength(2);
-		expect(document.body.textContent).toContain('สมชาย');
+		expect(document.body.textContent).toContain('T-1');
 		expect(onTicketsChange).not.toHaveBeenCalled();
 
 		await click(byText('ล้างข้อมูลในเครื่องนี้'));
 		await click(byText('ลบทั้งหมด'));
 
 		expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-		expect(document.body.textContent).not.toContain('สมชาย');
-		expect(document.body.textContent).not.toContain('สมหญิง');
+		expect(document.body.textContent).not.toContain('T-1');
+		expect(document.body.textContent).not.toContain('T-2');
 		expect(onTicketsChange).toHaveBeenCalledTimes(1);
+	});
+
+	it('tells the slips apart by shelter, booking time and members, never by name (C-FR-4, C-FR-6)', () => {
+		const text = document.body.textContent ?? '';
+		expect(text).not.toContain('สมชาย');
+		expect(text).not.toContain('ใจดี');
+		expect(text).toContain('ศูนย์พักพิงทดสอบ');
+		expect(text).toContain('3 คน');
+		const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+		expect(stored[0]).not.toHaveProperty('first_name');
 	});
 });

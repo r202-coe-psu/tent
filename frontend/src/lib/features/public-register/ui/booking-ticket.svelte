@@ -131,7 +131,7 @@
 
 		<!--
 			Printable target: only this block should end up on paper (QR + the holder's
-			name + shelter name — no wristband chrome, no accent bars, no ID-card panels).
+			name when the slip was just booked + shelter name + removal date — no wristband chrome, no accent bars, no ID-card panels).
 			The code is deliberately not shown (shelter and unassigned tickets alike):
 			it is the ULID / registration id the QR already carries — unreadable to a
 			human, and staff find the person by QR, name or phone, never by typing it.
@@ -156,7 +156,27 @@
 				detail={isUnassigned ? `${t.registrationCodeLabel}: ${ticket.code}` : undefined}
 				fallback={isUnassigned ? t.qrErrorFallbackUnassigned : t.qrErrorFallback}
 			/>
+			{#if !fullName}
+				<!-- Opened from the device: the name is not kept there (#1516 C-FR-3). -->
+				<p class="text-center text-sm text-muted-foreground">{t.nameAfterScanNote}</p>
+			{/if}
 			<p class="text-center text-sm font-semibold text-foreground">{t.showQrInstruction}</p>
+			<!--
+				Inside the downloaded / printed block, so the file says it too (#1516 C-FR-5, C-FR-8):
+				when this slip leaves the device, and what to do at the gate if the QR fails.
+			-->
+			<div class="w-full space-y-1 border-t border-border pt-3 text-center text-sm text-foreground">
+				{#if removalAt}
+					<p>
+						{t.retentionRemovalAtLabel}
+						<span
+							class="font-semibold whitespace-nowrap tabular-nums"
+							data-testid="ticket-removal-at">{removalAt}</span
+						>
+					</p>
+				{/if}
+				<p>{t.qrFailsGiveNameNote}</p>
+			</div>
 		</div>
 
 		<!-- The name lives in the QR block above (it prints); no need to repeat it here. -->
@@ -182,7 +202,8 @@
 		</dl>
 	</div>
 
-	<TicketRetentionNotice {removalAt} class="mx-auto w-full max-w-md print:hidden" />
+	<!-- The date itself is on the slip above, so it reaches the downloaded file. -->
+	<TicketRetentionNotice class="mx-auto w-full max-w-md print:hidden" />
 
 	<div class="flex flex-wrap items-center justify-center gap-3 print:hidden">
 		<Button
