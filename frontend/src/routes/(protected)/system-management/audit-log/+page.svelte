@@ -6,7 +6,7 @@
 </script>
 
 <svelte:head>
-	<title>บันทึกการใช้งานทุกศูนย์ | SmartShelter Thailand</title>
+	<title>ประวัติการแก้ไขข้อมูลทุกศูนย์ | SmartShelter Thailand</title>
 </svelte:head>
 
 <AuditLogView scope="all" shelters={shelters.data ?? []} sheltersLoading={shelters.isLoading} />

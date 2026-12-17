@@ -113,7 +113,7 @@
 	});
 
 	$effect(() => {
-		if (query.isError) toast.error(query.error?.message || 'โหลดบันทึกการใช้งานไม่สำเร็จ');
+		if (query.isError) toast.error(query.error?.message || 'โหลดประวัติการแก้ไขข้อมูลไม่สำเร็จ');
 	});
 
 	$effect(() => {
@@ -183,12 +183,12 @@
 <div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
 	<header class="space-y-1 border-b border-border/60 pb-5">
 		<h1 class="text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-			บันทึกการใช้งาน (Audit Log)
+			ประวัติการแก้ไขข้อมูล
 		</h1>
 		<p class="text-sm text-slate-500">
 			{allShelters
-				? 'ประวัติการสร้าง แก้ไข และลบข้อมูลของทุกศูนย์และส่วนกลาง'
-				: `ประวัติการสร้าง แก้ไข และลบข้อมูลของศูนย์ ${shelterCode ?? ''}`}
+				? 'ดูว่าใครเพิ่ม แก้ไข หรือลบข้อมูลอะไร เมื่อไร พร้อมค่าเดิมและค่าใหม่ ของทุกศูนย์และส่วนกลาง'
+				: `ดูว่าใครเพิ่ม แก้ไข หรือลบข้อมูลอะไร เมื่อไร พร้อมค่าเดิมและค่าใหม่ ของศูนย์ ${shelterCode ?? ''}`}
 		</p>
 	</header>
 
@@ -310,7 +310,7 @@
 			<div
 				class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-white py-12 text-center text-sm text-slate-500"
 			>
-				<p role="status">โหลดบันทึกการใช้งานไม่สำเร็จ</p>
+				<p role="status">โหลดประวัติการแก้ไขข้อมูลไม่สำเร็จ</p>
 				<Button
 					type="button"
 					variant="outline"

@@ -80,7 +80,7 @@ export const systemManagementNavbarGroups: SystemManagementNavbarGroup[] = [
 				requiresAdmin: true
 			},
 			{
-				label: 'บันทึกการใช้งาน (Audit Log)',
+				label: 'ประวัติการแก้ไขข้อมูล',
 				href: resolve(`${base}/audit-log`),
 				icon: History,
 				requiresAdmin: true

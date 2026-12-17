@@ -14,7 +14,7 @@
 </script>
 
 <svelte:head>
-	<title>บันทึกการใช้งาน | SmartShelter Thailand</title>
+	<title>ประวัติการแก้ไขข้อมูล | SmartShelter Thailand</title>
 </svelte:head>
 
 <AuditLogView scope="shelter" {shelterCode} />

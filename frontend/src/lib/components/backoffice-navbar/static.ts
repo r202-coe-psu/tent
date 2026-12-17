@@ -291,7 +291,7 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 				visibleTo: ({ roles, shelterCode }) => canAccessIncidents(roles, shelterCode)
 			},
 			{
-				label: 'บันทึกการใช้งาน (Audit Log)',
+				label: 'ประวัติการแก้ไขข้อมูล',
 				href: resolve('/back-office/audit-log'),
 				icon: History,
 				visibleTo: ({ roles, shelterCode }) => canAccessManagerPages(roles, shelterCode)

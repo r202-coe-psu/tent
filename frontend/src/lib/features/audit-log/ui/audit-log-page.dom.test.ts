@@ -255,7 +255,7 @@ describe('audit log page', () => {
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
 		fetchMock.mockRejectedValueOnce(new Error('down'));
 		press(pager('ไปหน้าถัดไป'));
-		await vi.waitFor(() => expect(text()).toContain('โหลดบันทึกการใช้งานไม่สำเร็จ'));
+		await vi.waitFor(() => expect(text()).toContain('โหลดประวัติการแก้ไขข้อมูลไม่สำเร็จ'));
 		click('ลองใหม่');
 		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 2'));
 		expect(currentPage()).toBe('2');
