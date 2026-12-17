@@ -166,11 +166,15 @@ export {
 export { DEFAULT_PUBLIC_PORTAL_CONFIG } from './domain/config.fixture';
 export {
 	FOOTER_LOGO_IMAGE_MAX_BYTES,
-	FOOTER_LOGO_MAX,
+	FOOTER_LOGO_PRIMARY_FULL_MESSAGE,
+	FOOTER_LOGO_PRIMARY_MAX,
+	FOOTER_LOGO_TIERS,
+	FOOTER_LOGO_TIER_LABEL,
 	FOOTER_LOGO_TOO_LARGE_MESSAGE,
 	validateFooterLogoFile,
 	appendFooterLogo,
-	canAddFooterLogo,
+	canBePrimary,
+	homeFooterLogos,
 	footerLogoAttachmentName,
 	footerLogoImageUrl,
 	footerLogoInputSchema,
@@ -184,6 +188,7 @@ export {
 	type FooterLogo,
 	type FooterLogoDirection,
 	type FooterLogoInput,
+	type FooterLogoTier,
 	type FooterLogoRecord,
 	type PublicFooterLogo
 } from './domain/footer-logo';

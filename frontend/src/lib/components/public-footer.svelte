@@ -21,9 +21,11 @@
 
 	interface Props {
 		configData?: PublicFooterConfig;
+		/** Partner-logo band shows on the public home page only (#1730). */
+		showPartners?: boolean;
 	}
 
-	let { configData }: Props = $props();
+	let { configData, showPartners = false }: Props = $props();
 
 	const pageConfig = $derived(page.data?.configData as PublicFooterConfig | undefined);
 
@@ -33,9 +35,28 @@
 		footer_logos: configData?.footer_logos ?? pageConfig?.footer_logos ?? []
 	});
 
-	const footerLogos = $derived(effectiveConfig.footer_logos ?? []);
+	const footerLogos = $derived(showPartners ? (effectiveConfig.footer_logos ?? []) : []);
 	const logoAlt = (logo: PublicFooterLogo) =>
 		langState.current === 'en' && logo.alt_en ? logo.alt_en : logo.alt_th;
+	// #1730: primary = 2×6 grid (the BFF already caps it at 12); secondary = scrolling strip.
+	const primaryLogos = $derived(footerLogos.filter((logo) => logo.tier !== 'secondary'));
+	const secondaryLogos = $derived(footerLogos.filter((logo) => logo.tier === 'secondary'));
+
+	let stripWidth = $state(0);
+	let setWidth = $state(0);
+	/**
+	 * Always scrolling (#1730). The track shifts by one set per loop, so it needs enough copies
+	 * after the first to keep the strip full — a few logos get repeated to fill a wide screen.
+	 */
+	const marquee = $derived(stripWidth > 0 && setWidth > 0);
+	const MARQUEE_PX_PER_SECOND = 50;
+	const marqueeCopies = $derived(
+		Array.from(
+			{ length: marquee ? Math.max(1, Math.ceil(stripWidth / setWidth)) : 0 },
+			(_, i) => `copy-${i}`
+		)
+	);
+	const marqueeSeconds = $derived(setWidth / MARQUEE_PX_PER_SECOND);
 
 	const hasLineOa = $derived(Boolean(effectiveConfig.line_oa_url?.trim()));
 	const hasFacebook = $derived(Boolean(effectiveConfig.facebook_url?.trim()));
@@ -47,7 +68,51 @@
 	const policyT = $derived(getTranslation(PUBLIC_POLICY_I18N, langState.current));
 </script>
 
-<!-- Partner Logos (config:public_portal.footer_logos) — light band above the footer -->
+<!-- Partner Logos (config:public_portal.footer_logos) — light band above the footer, home page only -->
+{#snippet logoCard(logo: PublicFooterLogo)}
+	{@const alt = logoAlt(logo)}
+	{#snippet logoImage()}
+		<img
+			src={logo.image_url}
+			{alt}
+			title={alt}
+			loading="lazy"
+			class="h-12 w-auto max-w-full object-contain"
+		/>
+	{/snippet}
+	{#if logo.link_url}
+		<a
+			href={logo.link_url}
+			target="_blank"
+			rel="noopener noreferrer"
+			class="flex h-20 w-full items-center justify-center rounded-xl border border-slate-200/80 bg-white px-3 py-3 shadow-2xs transition-colors hover:border-slate-300 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+		>
+			{@render logoImage()}
+			<span class="sr-only">
+				({langState.current === 'en' ? 'opens in new tab' : 'เปิดในหน้าต่างใหม่'})</span
+			>
+		</a>
+	{:else}
+		<div
+			class="flex h-20 w-full items-center justify-center rounded-xl border border-slate-200/80 bg-white px-3 py-3 shadow-2xs"
+		>
+			{@render logoImage()}
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet stripSet(duplicate: boolean)}
+	<ul
+		class={['flex shrink-0 gap-3 pr-3 sm:gap-4 sm:pr-4', duplicate && 'marquee-duplicate']}
+		aria-hidden={duplicate ? 'true' : undefined}
+		inert={duplicate}
+	>
+		{#each secondaryLogos as logo (logo.id)}
+			<li class="w-40 shrink-0">{@render logoCard(logo)}</li>
+		{/each}
+	</ul>
+{/snippet}
+
 {#if footerLogos.length > 0}
 	<section
 		aria-labelledby="footer-partners-heading"
@@ -57,41 +122,45 @@
 			<h2 id="footer-partners-heading" class="text-center text-sm font-semibold text-slate-500">
 				{t.partners}
 			</h2>
-			<ul class="mt-4 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
-				{#each footerLogos as logo (logo.id)}
-					{@const alt = logoAlt(logo)}
-					<li>
-						{#snippet logoImage()}
-							<img
-								src={logo.image_url}
-								{alt}
-								title={alt}
-								loading="lazy"
-								class="h-12 w-auto max-w-44 object-contain"
-							/>
-						{/snippet}
-						{#if logo.link_url}
-							<a
-								href={logo.link_url}
-								target="_blank"
-								rel="noopener noreferrer"
-								class="flex h-20 min-w-32 items-center justify-center rounded-xl border border-slate-200/80 bg-white px-5 py-3 shadow-2xs transition-colors hover:border-slate-300 hover:shadow-xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-							>
-								{@render logoImage()}
-								<span class="sr-only">
-									({langState.current === 'en' ? 'opens in new tab' : 'เปิดในหน้าต่างใหม่'})</span
-								>
-							</a>
-						{:else}
-							<div
-								class="flex h-20 min-w-32 items-center justify-center rounded-xl border border-slate-200/80 bg-white px-5 py-3 shadow-2xs"
-							>
-								{@render logoImage()}
-							</div>
-						{/if}
-					</li>
-				{/each}
-			</ul>
+			{#if primaryLogos.length > 0}
+				<!-- Primary: equal columns, 6 per row on wide screens (#1730) -->
+				<ul
+					class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 md:grid-cols-4 lg:grid-cols-6"
+				>
+					{#each primaryLogos as logo (logo.id)}
+						<li>{@render logoCard(logo)}</li>
+					{/each}
+				</ul>
+			{/if}
+			{#if secondaryLogos.length > 0}
+				<!-- Secondary: always auto-scrolling; pauses on hover/focus, still under reduced motion -->
+				<h3
+					id="footer-project-partners-heading"
+					class="mt-6 text-center text-sm font-semibold text-slate-500 sm:mt-8"
+				>
+					{t.projectPartners}
+				</h3>
+				<div
+					role="group"
+					aria-labelledby="footer-project-partners-heading"
+					class={['marquee mt-4 overflow-hidden py-1', marquee && 'marquee-active']}
+					bind:clientWidth={stripWidth}
+					data-testid="footer-partners-strip"
+				>
+					<div
+						class={['flex w-max', marquee ? 'marquee-track' : 'mx-auto']}
+						style:--marquee-duration="{marqueeSeconds}s"
+						style:--marquee-shift="{setWidth}px"
+					>
+						<div class="flex shrink-0" bind:clientWidth={setWidth}>
+							{@render stripSet(false)}
+						</div>
+						{#each marqueeCopies as copy (copy)}
+							{@render stripSet(true)}
+						{/each}
+					</div>
+				</div>
+			{/if}
 		</div>
 	</section>
 {/if}
@@ -212,3 +281,38 @@
 		</div>
 	</div>
 </footer>
+
+<style>
+	.marquee-active {
+		mask-image: linear-gradient(
+			to right,
+			transparent,
+			black 2rem,
+			black calc(100% - 2rem),
+			transparent
+		);
+	}
+	.marquee-track {
+		animation: footer-marquee var(--marquee-duration) linear infinite;
+	}
+	.marquee:hover .marquee-track,
+	.marquee:focus-within .marquee-track {
+		animation-play-state: paused;
+	}
+	@keyframes footer-marquee {
+		to {
+			transform: translateX(calc(-1 * var(--marquee-shift)));
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.marquee-active {
+			overflow-x: auto;
+		}
+		.marquee-track {
+			animation: none;
+		}
+		.marquee-track :global(.marquee-duplicate) {
+			display: none;
+		}
+	}
+</style>

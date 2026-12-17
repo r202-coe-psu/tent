@@ -3,17 +3,17 @@ import { ulid } from '$lib/db/ulid';
 import {
 	DEFAULT_PUBLIC_PORTAL_CONFIG,
 	appendFooterLogo,
-	canAddFooterLogo,
+	canBePrimary,
 	footerLogoAttachmentName,
 	footerLogoImageUrl,
 	moveFooterLogo,
+	homeFooterLogos,
 	parseFooterLogos,
-	publishedFooterLogos,
 	removeFooterLogo,
 	replaceFooterLogo,
 	sortFooterLogos,
 	FOOTER_LOGO_IMAGE_MAX_BYTES,
-	FOOTER_LOGO_MAX,
+	FOOTER_LOGO_PRIMARY_FULL_MESSAGE,
 	FOOTER_LOGO_TOO_LARGE_MESSAGE,
 	type FooterLogo,
 	type FooterLogoDirection,
@@ -77,10 +77,13 @@ export function footerLogoRecords(doc: PublicPortalConfigRaw | null): FooterLogo
 	});
 }
 
-/** Published logos with an image, in footer order (FR-12). */
+/**
+ * Published logos with an image, in footer order (FR-12): at most 12 primary, then every
+ * secondary (#1730). A primary logo without an image does not free its slot for a 13th.
+ */
 export function publicFooterLogos(doc: PublicPortalConfigRaw | null): PublicFooterLogo[] {
 	if (!doc) return [];
-	return publishedFooterLogos(parseFooterLogos(doc.footer_logos)).flatMap((logo) => {
+	return homeFooterLogos(parseFooterLogos(doc.footer_logos)).flatMap((logo) => {
 		const stub = doc._attachments?.[footerLogoAttachmentName(logo.id)];
 		if (!stub) return [];
 		return [
@@ -89,7 +92,8 @@ export function publicFooterLogos(doc: PublicPortalConfigRaw | null): PublicFoot
 				alt_th: logo.alt_th,
 				alt_en: logo.alt_en,
 				link_url: logo.link_url,
-				image_url: footerLogoImageUrl(logo.id, stub.digest)
+				image_url: footerLogoImageUrl(logo.id, stub.digest),
+				tier: logo.tier
 			}
 		];
 	});
@@ -185,8 +189,8 @@ export async function createFooterLogo(
 	image: FooterLogoImage
 ): Promise<void> {
 	await mutateConfig(actor, rev, ({ logos, attachments }) => {
-		if (!canAddFooterLogo(logos)) {
-			throw new ServiceError('VALIDATION', `เพิ่มโลโก้ได้สูงสุด ${FOOTER_LOGO_MAX} รายการ`);
+		if (input.tier === 'primary' && !canBePrimary(logos)) {
+			throw new ServiceError('VALIDATION', FOOTER_LOGO_PRIMARY_FULL_MESSAGE);
 		}
 		const id = ulid();
 		return {
@@ -207,6 +211,9 @@ export async function updateFooterLogo(
 	await mutateConfig(actor, rev, ({ logos, attachments }) => {
 		const next = replaceFooterLogo(logos, id, input);
 		if (!next) throw notFound();
+		if (input.tier === 'primary' && !canBePrimary(logos, id)) {
+			throw new ServiceError('VALIDATION', FOOTER_LOGO_PRIMARY_FULL_MESSAGE);
+		}
 		return {
 			logos: next,
 			attachments: image
