@@ -621,9 +621,100 @@ describe('coordinator role grants on _users (#955)', () => {
 			expect(db[key(EMAIL)].display_name).toBe('ใหม่');
 		});
 
-		it('lets a system admin close a volunteer account', async () => {
-			await updateUser(EMAIL, { active: false }, sa, noCheck);
-			expect(db[key(EMAIL)].active).toBe(false);
+		describe('closing an account takes its shelter roles back (CR A3-7, A3-8)', () => {
+			const permanent = 'SH002:medical_staff';
+
+			beforeEach(() =>
+				seed(EMAIL, {
+					roles: [...granted, 'shelter:SH002', permanent, 'some_other_role'],
+					role_grants: [grant(), grant('facility_staff')]
+				})
+			);
+
+			it('lets a system admin close the account and drops every role and grant of every shelter', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				const after = db[key(EMAIL)];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual(['some_other_role']);
+				expect(after.role_grants).toEqual([]);
+				expect(after.shelter_id).toBeNull();
+				// Both shelters stay recorded so the edge replicas learn of the revocation (CR-171).
+				expect(after.edge_shelters).toEqual(expect.arrayContaining(['SH001', 'SH002']));
+			});
+
+			it('writes one role_grant.revoked audit per role, a permanent one too, with the cause', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				const revoked = audits().map((a) => ({
+					db: a.db,
+					reason: a.reason,
+					role: (a.context as { role: string }).role,
+					cause: (a.context as { cause?: string }).cause,
+					actor: (a.context as { actor: string }).actor
+				}));
+				expect(revoked).toHaveLength(3);
+				expect(revoked).toEqual(
+					expect.arrayContaining([
+						{
+							db: 'shelter_sh001',
+							reason: 'role_grant.revoked',
+							role: 'kitchen_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						},
+						{
+							db: 'shelter_sh001',
+							reason: 'role_grant.revoked',
+							role: 'facility_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						},
+						{
+							db: 'shelter_sh002',
+							reason: 'role_grant.revoked',
+							role: 'medical_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						}
+					])
+				);
+			});
+
+			it('drops the roles sent in the same save instead of keeping them', async () => {
+				await updateUser(EMAIL, { active: false, roles: granted }, sa, noCheck);
+				expect(db[key(EMAIL)].roles).toEqual([]);
+			});
+
+			it('does not give the roles back when the account is opened again', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				written.length = 0;
+				await updateUser(EMAIL, { active: true }, sa, noCheck);
+				expect(db[key(EMAIL)].active).toBe(true);
+				expect(db[key(EMAIL)].roles).toEqual(['some_other_role']);
+				expect(audits()).toEqual([]);
+			});
+
+			it('leaves a save of an account that is already closed alone', async () => {
+				seed(EMAIL, { roles: granted, role_grants: [grant()], active: false });
+				await updateUser(EMAIL, { display_name: 'ใหม่' }, sa, noCheck);
+				expect(db[key(EMAIL)].roles).toEqual(granted);
+				expect(audits()).toEqual([]);
+			});
+
+			it('takes the roles off a closed staff account too, closed by its manager', async () => {
+				seed('staff@example.com', { personnel_type: 'staff', roles: granted });
+				await updateUser('staff@example.com', { active: false }, sm, noCheck);
+				expect(db[key('staff@example.com')].active).toBe(false);
+				expect(db[key('staff@example.com')].roles).toEqual([]);
+				expect(audits().map((a) => (a.context as { cause?: string; actor: string }).actor)).toEqual(
+					['sm01', 'sm01']
+				);
+			});
+
+			it('keeps a role that is not a shelter capability on a closed account', async () => {
+				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, 'SH001:other'] });
+				await updateUser('staff@example.com', { active: false }, sa, noCheck);
+				expect(db[key('staff@example.com')].roles).toEqual(['SH001:other']);
+			});
 		});
 
 		it('leaves a staff account to its manager as before', async () => {

@@ -20,9 +20,11 @@ import {
 	mergeEdgeShelters,
 	managerShelterCodes,
 	mergeShelterAssignment,
+	parseCompoundCapability,
 	rolesFromAssignments,
 	shelterCodeFromRoles,
-	shelterCodesFromRoles
+	shelterCodesFromRoles,
+	withoutShelterRoles
 } from '$lib/auth/roles';
 import { normalizeThaiPhone, THAI_MOBILE_PHONE_MESSAGE } from '$lib/db/model';
 import {
@@ -1264,6 +1266,12 @@ export async function updateUser(
 		}
 	}
 
+	// Closing an account, volunteer or staff, takes every shelter role and grant with it (CR A3-7).
+	// A volunteer account is closed by an SA only (FR-23 above); the roles of the same save are
+	// dropped, not merged.
+	const closesAccount = input.active === false && (doc.active ?? true);
+	if (closesAccount) nextRoles = withoutShelterRoles(input.roles ?? doc.roles ?? []);
+
 	const permanentRoles = input.permanent_roles ?? [];
 	if (!caller.isSA) {
 		const code = activeManagerShelter(caller);
@@ -1352,16 +1360,52 @@ export async function updateUser(
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', updatedDoc);
 	assertGrantWritten('update user', res);
 
-	await auditDroppedGrants(
-		name,
-		doc.role_grants,
-		roleGrants,
-		nextRoles ?? doc.roles ?? [],
-		permanentRoles,
-		caller.name
-	);
+	if (closesAccount) {
+		await auditClosedAccountRoles(name, doc, caller.name);
+	} else {
+		await auditDroppedGrants(
+			name,
+			doc.role_grants,
+			roleGrants,
+			nextRoles ?? doc.roles ?? [],
+			permanentRoles,
+			caller.name
+		);
+	}
 
 	return { before: doc, after: updatedDoc as CouchUserDoc };
+}
+
+/**
+ * One `role_grant.revoked` audit per role the closed account held in a shelter, a manager's
+ * permanent role included (no grant behind it), with `context.cause: account_disabled` the way the
+ * worker marks `profile_inactive` (CR A3-7). Written after the `_users` change like every revoke.
+ */
+async function auditClosedAccountRoles(
+	name: string,
+	doc: CouchUserDoc,
+	actor: string
+): Promise<void> {
+	const roles = doc.roles ?? [];
+	const codes = new Set([
+		...shelterCodesFromRoles(roles),
+		...roles.flatMap((r) => parseCompoundCapability(r)?.code ?? [])
+	]);
+	for (const code of codes) {
+		for (const role of capabilitiesForShelter(roles, code)) {
+			const grant = grantFor(doc.role_grants, code, role);
+			await recordRoleGrantAudit({
+				shelter_code: code,
+				user_name: name,
+				reason: 'role_grant.revoked',
+				role,
+				expires_at: grant?.expires_at ?? null,
+				...(grant?.granted_by ? { granted_by: grant.granted_by } : {}),
+				cause: 'account_disabled',
+				actor
+			});
+		}
+	}
 }
 
 /** The roles `after` holds in a shelter that `before` did not hold there (compound or legacy flat). */

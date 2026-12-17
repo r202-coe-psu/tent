@@ -25,6 +25,8 @@
 
 	// Badge is a fixed-height, overflow-hidden pill: these may wrap, so they take h-auto.
 	const wrap = 'h-auto max-w-full justify-start gap-1 text-left whitespace-normal';
+	// A badge of several lines is a card, not a pill: the pill's round ends crowd the text.
+	const stacked = `${wrap} flex-col items-start gap-0.5 rounded-lg px-2.5 py-1.5 leading-snug`;
 </script>
 
 <div class="flex flex-wrap items-center gap-1.5" data-testid={testId}>
@@ -39,24 +41,23 @@
 			บัญชีถูกปิดใช้งาน
 		</Badge>
 	{:else if status.kind === 'lapsed'}
-		<Badge variant="outline" class="{wrap} border-amber-300 bg-amber-50 text-amber-800">
+		<!-- Too long for one line in the table column: it wraps, so it takes the card shape too. -->
+		<Badge
+			variant="outline"
+			class="{wrap} rounded-lg border-amber-300 bg-amber-50 px-2.5 py-1.5 leading-snug text-amber-800"
+		>
 			<KeyRound class="h-3 w-3 shrink-0" />
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
 		{#if ended && status.lastEnded}
-			<!-- Two deliberate lines (role, then how · when) rather than wrapping mid-phrase. -->
-			<Badge
-				variant="outline"
-				class="{wrap} flex-col items-start gap-0 border-amber-200 bg-background text-amber-900"
-			>
+			<!-- Deliberate lines (role, how, when) rather than wrapping mid-phrase. -->
+			<Badge variant="outline" class="{stacked} border-amber-200 bg-background text-amber-900">
 				{#if ended.role}
 					<span>{ended.role}</span>
 				{/if}
-				<span>
-					{ended.how}
-					<span class="font-normal whitespace-nowrap text-muted-foreground">
-						· เมื่อ {formatThaiShortDate(status.lastEnded.at)}
-					</span>
+				<span>{ended.how}</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 				</span>
 			</Badge>
 		{/if}
@@ -66,10 +67,11 @@
 			มีบัญชีแล้ว
 		</Badge>
 		{#each status.roles ?? [] as access (access.role)}
-			<Badge variant="outline" class="{wrap} border-emerald-300 bg-background text-emerald-800">
-				{access.label}
-				<span class="font-normal text-muted-foreground">
-					{access.expiresAt ? `· ถึง ${formatThaiShortDate(access.expiresAt)}` : '· ถาวร'}
+			<!-- Role, then until when, each on its own line rather than wrapping mid-phrase. -->
+			<Badge variant="outline" class="{stacked} border-emerald-300 bg-background text-emerald-800">
+				<span>{access.label}</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					{access.expiresAt ? `ถึง ${formatThaiShortDate(access.expiresAt)}` : 'ถาวร'}
 				</span>
 			</Badge>
 		{/each}

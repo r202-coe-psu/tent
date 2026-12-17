@@ -162,7 +162,7 @@ describe('VolunteerCard account badge when the role here ended', () => {
 		expect(badge).toContain('สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว');
 		expect(badge).toContain('เคยเป็น เจ้าหน้าที่คลัง');
 		expect(badge).toContain('ถูกถอนเพราะปิดโปรไฟล์');
-		expect(badge).toContain('· เมื่อ');
+		expect(badge).toContain('เมื่อ 2/11/2569');
 	});
 });
 

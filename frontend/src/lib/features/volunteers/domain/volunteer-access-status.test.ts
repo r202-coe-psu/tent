@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+	matchesAccountFilter,
+	type VolunteerAccessStatus,
 	CLOSE_WAITS_FOR_ROLES_MESSAGE,
 	COORDINATOR_CLOSE_BLOCKED_MESSAGE,
 	accessEndingParts,
@@ -232,5 +234,38 @@ describe('rosterAccessStatus (CR-221 FR-25)', () => {
 		expect(rosterAccessStatus({ _id: 'V-999', user_name: 'z@x.com' }, true, byVolunteer)).toEqual({
 			kind: 'none'
 		});
+	});
+});
+
+describe('matchesAccountFilter (#1077)', () => {
+	const none: VolunteerAccessStatus = { kind: 'none' };
+	const active: VolunteerAccessStatus = { kind: 'active', loginName: 'a', roles: [] };
+	const lapsed: VolunteerAccessStatus = { kind: 'lapsed', loginName: 'a', lastEnded: null };
+	const off: VolunteerAccessStatus = { kind: 'deactivated', loginName: 'a', roles: [] };
+
+	const rows = [none, active, lapsed, off];
+	const pick = (filter: Parameters<typeof matchesAccountFilter>[1]) =>
+		rows.map((s) => matchesAccountFilter(s, filter));
+
+	it('keeps an account with a role apart from one whose access ended', () => {
+		expect(pick('has_access')).toEqual([false, true, false, false]);
+		expect(pick('no_access')).toEqual([false, false, true, false]);
+		expect(pick('no_account')).toEqual([true, false, false, false]);
+		expect(rows.every((s) => matchesAccountFilter(s, ''))).toBe(true);
+	});
+
+	it('puts a disabled account only under its own option, even with a role here (A3-5)', () => {
+		const offWithRole: VolunteerAccessStatus = {
+			kind: 'deactivated',
+			loginName: 'a',
+			roles: [{ role: 'SH001:kitchen_staff', label: 'ครัว', expiresAt: null }]
+		};
+		expect(pick('disabled')).toEqual([false, false, false, true]);
+		expect(
+			(['has_access', 'no_access', 'no_account'] as const).some((f) =>
+				matchesAccountFilter(offWithRole, f)
+			)
+		).toBe(false);
+		expect(matchesAccountFilter(offWithRole, 'disabled')).toBe(true);
 	});
 });

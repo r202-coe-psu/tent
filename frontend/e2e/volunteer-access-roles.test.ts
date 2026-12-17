@@ -479,7 +479,7 @@ test.describe('Volunteer access: grant dialog', { tag: TAGS }, () => {
 		await expect(page.getByRole('button', { name: 'ออกสิทธิ์ใช้งานระบบ' })).toHaveCount(0);
 		// The row says what the account may do here: a manager's role has no expiry.
 		await expect(page.getByTestId('volunteer-account-status')).toContainText(
-			/เจ้าหน้าที่แจกจ่าย\s*· ถาวร/
+			/เจ้าหน้าที่แจกจ่าย\s*ถาวร/
 		);
 		await page.context().close();
 
@@ -783,7 +783,7 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		const status = page.getByTestId('volunteer-account-status');
 		await expect(status).toContainText('มีบัญชีแล้ว');
 		await expect(status).toContainText('เจ้าหน้าที่ครัว');
-		await expect(status).toContainText('· ถึง');
+		await expect(status).toContainText(/เจ้าหน้าที่ครัว\s*ถึง /);
 		await page.getByRole('button', { name: 'แก้ไขสิทธิ์ใช้งาน' }).click();
 		await expect(
 			page.getByRole('dialog').getByRole('radio', { name: 'เจ้าหน้าที่ครัว', exact: true })

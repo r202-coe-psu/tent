@@ -101,6 +101,32 @@ export function hasVolunteerAccount(status: VolunteerAccessStatus): boolean {
 }
 
 /**
+ * The people tab's account filter (#1077, CR-221 A3-5): an account that holds a role here is kept
+ * apart from one whose grant expired or was revoked, and an account a system admin switched off
+ * has its own option even when it still holds a role here, so "has an account" never counts
+ * someone who cannot use the system any more.
+ */
+export type AccountAccessFilter = '' | 'has_access' | 'no_access' | 'disabled' | 'no_account';
+
+export function matchesAccountFilter(
+	status: VolunteerAccessStatus,
+	filter: AccountAccessFilter
+): boolean {
+	switch (filter) {
+		case '':
+			return true;
+		case 'has_access':
+			return status.kind === 'active';
+		case 'no_access':
+			return status.kind === 'lapsed';
+		case 'disabled':
+			return status.kind === 'deactivated';
+		case 'no_account':
+			return status.kind === 'none';
+	}
+}
+
+/**
  * What closing the profile does to the account's access here (CR-221 FR-20): coordinator grants
  * are revoked by the worker sweep, a role a shelter manager gave (no expiry) is not touched and
  * only the manager can take it back. Roles unknown (`null`) or no account: nothing to say.
