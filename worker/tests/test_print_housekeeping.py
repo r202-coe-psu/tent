@@ -1,19 +1,16 @@
-"""Print housekeeping tick + loop (CR-222 FR-17) — HTTP faked with httpx.MockTransport."""
+"""Print housekeeping tick + job (CR-222 FR-17, CR-270 FR-5.5) — HTTP faked with httpx.MockTransport."""
 
 from __future__ import annotations
 
-import asyncio
 import logging
-import time
 
 import httpx
 import pytest
 
 from worker.printing.config import HousekeepingConfig, load_housekeeping_config
 from worker.printing.housekeeping import (
+    print_housekeeping_job,
     run_housekeeping_tick,
-    run_print_housekeeping_loop,
-    start_print_housekeeping,
 )
 
 TOKEN = "s3cret-token-value"
@@ -157,32 +154,6 @@ def test_empty_or_missing_token_disables_the_task(env: dict[str, str]) -> None:
     assert load_housekeeping_config(env) is None
 
 
-async def test_loop_returns_promptly_when_stop_is_set_during_sleep(tmp_path) -> None:
-    stop_event = asyncio.Event()
-    calls = 0
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        nonlocal calls
-        calls += 1
-        return httpx.Response(200)
-
-    cfg = make_cfg(interval_ms=3_600_000, ok_file=str(tmp_path / "hk.ok"))
-    async with make_client(handler) as client:
-        task = asyncio.create_task(
-            run_print_housekeeping_loop(stop_event=stop_event, cfg=cfg, client=client)
-        )
-        async with asyncio.timeout(2):
-            while calls == 0 and not task.done():
-                await asyncio.sleep(0.01)
-        started = time.monotonic()
-        stop_event.set()
-        await asyncio.wait_for(task, timeout=1.0)
-
-    assert time.monotonic() - started < 1.0
-    assert calls == 1
-    assert (tmp_path / "hk.ok").read_text().isdigit()
-
-
 async def test_malformed_url_does_not_raise_or_write(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
@@ -202,35 +173,17 @@ async def test_malformed_url_does_not_raise_or_write(
     assert TOKEN not in caplog.text
 
 
-async def test_loop_removes_stale_ok_file_from_previous_run(tmp_path) -> None:
-    ok_file = tmp_path / "hk.ok"
-    ok_file.write_text("1")
-    stop = asyncio.Event()
-    stop.set()
+def test_job_is_none_without_token() -> None:
+    assert print_housekeeping_job({}) is None
 
-    await run_print_housekeeping_loop(
-        stop_event=stop,
-        cfg=make_cfg(ok_file=str(ok_file)),
-        client=make_client(lambda request: httpx.Response(204)),
+
+def test_job_heartbeat_means_succeeded_recently() -> None:
+    job = print_housekeeping_job(
+        {"PRINT_HOUSEKEEPING_TOKEN": TOKEN, "PRINT_HOUSEKEEPING_INTERVAL_MS": "60000"}
     )
 
-    assert not ok_file.exists()
-
-
-async def test_start_returns_none_without_token() -> None:
-    assert start_print_housekeeping({}, asyncio.Event()) is None
-
-
-async def test_start_creates_named_task_when_token_is_set(tmp_path) -> None:
-    stop = asyncio.Event()
-    stop.set()
-    env = {
-        "PRINT_HOUSEKEEPING_TOKEN": TOKEN,
-        "PRINT_HOUSEKEEPING_OK_FILE": str(tmp_path / "hk.ok"),
-    }
-
-    task = start_print_housekeeping(env, stop)
-
-    assert task is not None
-    assert task.get_name() == "print-housekeeping"
-    await asyncio.wait_for(task, 1)
+    assert job is not None
+    assert job.name == "print-housekeeping"
+    assert job.healthy_on_success_only
+    assert job.period == 60
+    assert job.stale_after == 240  # max(120 s, 4 x interval), as the old OK-file probe

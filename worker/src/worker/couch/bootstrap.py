@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import functools
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
@@ -15,6 +17,7 @@ from worker.audit_log import (
     copy_audit_doc,
 )
 from worker.couch.checkpoint import (
+    allow_checkpoint_rewind,
     get_checkpoint,
     get_projection_version,
     save_checkpoint,
@@ -61,10 +64,26 @@ from worker.projectors.shelter import (
 )
 from worker.projectors.shift_assignment import project_shift_assignment
 from worker.projectors.volunteer import project_volunteer
+from worker.runtime.health import current_health
 
 logger = logging.getLogger(__name__)
 
 REGISTRY_DB = "registry"
+
+
+def _marks_bootstrap[**P, R](
+    fn: Callable[P, Awaitable[R]],
+) -> Callable[P, Awaitable[R]]:
+    """Flag a scan in the runner's health state while ``fn`` runs (CR-270 FR-2.4):
+    feed stall is not judged meanwhile, by the watchdog nor by ``worker-healthcheck``.
+    Covers the start-up bootstrap job and a re-projection run from the registry feed."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        with current_health().bootstrapping():
+            return await fn(*args, **kwargs)
+
+    return wrapper
 
 
 async def _load_households(
@@ -77,6 +96,7 @@ async def _load_households(
     return households
 
 
+@_marks_bootstrap
 async def bootstrap_database(
     couch: CouchClient, database: str, *, persons_only: bool = False
 ) -> None:
@@ -305,6 +325,7 @@ async def list_all_shelter_codes(couch: CouchClient) -> list[str]:
     return sorted(set(codes))
 
 
+@_marks_bootstrap
 async def bootstrap_all(couch: CouchClient) -> None:
     """Full scan; records PROJECTION_VERSION only once every database has succeeded.
 
@@ -371,5 +392,10 @@ async def maybe_bootstrap(couch: CouchClient, *, force: bool) -> bool:
         )
         return False
     logger.info("Bootstrap triggered: %s", reason)
-    await bootstrap_all(couch)
+    if force:
+        # FR-2.4a: an explicit --bootstrap is the one deliberate checkpoint reset.
+        with allow_checkpoint_rewind():
+            await bootstrap_all(couch)
+    else:
+        await bootstrap_all(couch)
     return True

@@ -1,4 +1,11 @@
-"""Sync worker entry point."""
+"""Sync worker entry point.
+
+Every task runs as a ``JobRunner`` job (CR-270 phase 2, FR-2.2): one supervised loop per
+job with a heartbeat, and shutdown cancels all of them. ``bootstrap`` is a job of its own
+(FR-2.4): inbound drains and retention (role grants included) start at once, while ``projection-feeds`` waits for it — bootstrap records each DB's
+``update_seq`` before scanning and checkpoints it afterwards, so a tail running alongside
+would start from the old checkpoint and be overwritten.
+"""
 
 from __future__ import annotations
 
@@ -6,26 +13,32 @@ import argparse
 import asyncio
 import logging
 import os
-import signal
+import sys
 
 from tent_model import close_db, init_db
 
 from worker.audit_diff import configure_audit_diff
-from worker.config import load_settings
+from worker.config import Settings, load_settings
 from worker.couch.bootstrap import maybe_bootstrap
 from worker.couch.client import CouchClient
-from worker.inbound.donations import run_inbound_loop
-from worker.inbound.external_bookings import run_external_booking_inbound_loop
-from worker.inbound.m5_transfers import run_m5_transfer_loop
-from worker.inbound.m6_withdrawals import run_m6_withdrawal_loop
-from worker.inbound.search_audit import run_search_audit_inbound_loop
-from worker.inbound.shift_responses import run_shift_response_inbound_loop
-from worker.inbound.volunteer_applications import run_volunteer_inbound_loop
-from worker.inbound.volunteer_profile_updates import run_volunteer_profile_inbound_loop
-from worker.inbound.volunteer_schedule_actions import run_volunteer_schedule_action_loop
-from worker.listeners.registry import ListenerManager
-from worker.printing.housekeeping import start_print_housekeeping
-from worker.retention.job import run_retention_loop
+from worker.inbound.donations import DonationDrain
+from worker.inbound.external_bookings import ExternalBookingDrain
+from worker.inbound.m5_transfers import M5TransferDrain
+from worker.inbound.m6_withdrawals import M6WithdrawalDrain
+from worker.inbound.search_audit import SearchAuditDrain
+from worker.inbound.shift_responses import ShiftResponseDrain
+from worker.inbound.volunteer_applications import VolunteerApplicationDrain
+from worker.inbound.volunteer_profile_updates import VolunteerProfileUpdateDrain
+from worker.inbound.volunteer_schedule_actions import VolunteerScheduleActionDrain
+from worker.listeners.registry import REGISTRY_WATCH_SECONDS, ListenerManager
+from worker.retention.job import retention_job
+from worker.runtime import (
+    Job,
+    JobContext,
+    JobRunner,
+    load_runtime_settings,
+    run_until_signal,
+)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -33,8 +46,51 @@ logging.basicConfig(
 )
 logger = logging.getLogger(__name__)
 
+BOOTSTRAP_JOB = "bootstrap"
+FEEDS_JOB = "projection-feeds"
 
-async def run(*, force_bootstrap: bool, bootstrap_only: bool) -> None:
+
+def build_jobs(
+    couch: CouchClient,
+    settings: Settings,
+    *,
+    force_bootstrap: bool,
+    manager: ListenerManager | None = None,
+) -> list[Job]:
+    """Every job of ``sync-worker`` (print housekeeping lives in ``jobs-worker``, FR-5.5)."""
+    manager = manager or ListenerManager(couch)
+
+    async def bootstrap(_ctx: JobContext) -> None:
+        await maybe_bootstrap(couch, force=force_bootstrap)
+
+    async def reconcile_feeds(_ctx: JobContext) -> None:
+        # Starts the registry (+ catalog) and shelter feeds on the first tick, then
+        # reconciles them with the registry — the old `registry-watch` loop.
+        await manager.start()
+
+    return [
+        Job(BOOTSTRAP_JOB, run=bootstrap, once=True),
+        Job(
+            FEEDS_JOB,
+            run=reconcile_feeds,
+            period=REGISTRY_WATCH_SECONDS,
+            after=BOOTSTRAP_JOB,
+            on_stop=manager.stop_all,
+        ),
+        DonationDrain(couch).job(),
+        SearchAuditDrain(couch).job(),
+        VolunteerApplicationDrain(couch).job(),
+        ShiftResponseDrain(couch).job(),
+        VolunteerProfileUpdateDrain(couch).job(),
+        VolunteerScheduleActionDrain(couch).job(),
+        ExternalBookingDrain(couch).job(),
+        M5TransferDrain(couch, settings).job(),
+        M6WithdrawalDrain(couch, settings).job(),
+        retention_job(couch),
+    ]
+
+
+async def run(*, force_bootstrap: bool, bootstrap_only: bool) -> int:
     settings = load_settings()
     configure_audit_diff(
         enabled=settings.audit_diff_enabled,
@@ -42,101 +98,18 @@ async def run(*, force_bootstrap: bool, bootstrap_only: bool) -> None:
     )
     await init_db(settings.mongodb_uri)
     couch = CouchClient(settings)
-    manager = ListenerManager(couch)
-
-    stop = asyncio.Event()
-
-    def _handle_signal() -> None:
-        logger.info("Shutdown requested")
-        stop.set()
-
-    loop = asyncio.get_running_loop()
-    for sig in (signal.SIGINT, signal.SIGTERM):
-        loop.add_signal_handler(sig, _handle_signal)
-
-    inbound_task: asyncio.Task[None] | None = None
-    search_audit_task: asyncio.Task[None] | None = None
-    retention_task: asyncio.Task[None] | None = None
-    volunteer_task: asyncio.Task[None] | None = None
-    shift_response_task: asyncio.Task[None] | None = None
-    profile_update_task: asyncio.Task[None] | None = None
-    schedule_action_task: asyncio.Task[None] | None = None
-    external_booking_task: asyncio.Task[None] | None = None
-    m5_transfer_task: asyncio.Task[None] | None = None
-    m6_withdrawal_task: asyncio.Task[None] | None = None
-    print_housekeeping_task: asyncio.Task[None] | None = None
-
     try:
-        # Before bootstrap: a full re-projection can outlast the healthcheck start-period,
-        # and the task needs neither Couch nor Mongo.
-        if not bootstrap_only:
-            print_housekeeping_task = start_print_housekeeping(os.environ, stop)
-        await maybe_bootstrap(couch, force=force_bootstrap or bootstrap_only)
         if bootstrap_only:
+            await maybe_bootstrap(couch, force=True)
             logger.info("Bootstrap-only complete — exiting")
-            return
-        inbound_task = asyncio.create_task(
-            run_inbound_loop(couch, stop_event=stop), name="inbound-donations"
+            return 0
+        runner = JobRunner(
+            build_jobs(couch, settings, force_bootstrap=force_bootstrap),
+            settings=load_runtime_settings(os.environ),
         )
-        search_audit_task = asyncio.create_task(
-            run_search_audit_inbound_loop(couch, stop_event=stop),
-            name="inbound-search-audit",
-        )
-        retention_task = asyncio.create_task(
-            run_retention_loop(stop_event=stop, couch=couch), name="retention"
-        )
-        volunteer_task = asyncio.create_task(
-            run_volunteer_inbound_loop(couch, stop_event=stop),
-            name="inbound-volunteer-applications",
-        )
-        shift_response_task = asyncio.create_task(
-            run_shift_response_inbound_loop(couch, stop_event=stop),
-            name="inbound-shift-responses",
-        )
-        profile_update_task = asyncio.create_task(
-            run_volunteer_profile_inbound_loop(couch, stop_event=stop),
-            name="inbound-volunteer-profile-updates",
-        )
-        schedule_action_task = asyncio.create_task(
-            run_volunteer_schedule_action_loop(couch, stop_event=stop),
-            name="inbound-volunteer-schedule-actions",
-        )
-        external_booking_task = asyncio.create_task(
-            run_external_booking_inbound_loop(couch, stop_event=stop),
-            name="inbound-external-bookings",
-        )
-        m5_transfer_task = asyncio.create_task(
-            run_m5_transfer_loop(couch, settings, stop_event=stop),
-            name="inbound-m5-transfers",
-        )
-        m6_withdrawal_task = asyncio.create_task(
-            run_m6_withdrawal_loop(couch, settings, stop_event=stop),
-            name="inbound-m6-withdrawals",
-        )
-        await manager.start()
         logger.info("Sync worker running — Ctrl+C to stop")
-        await stop.wait()
+        return await run_until_signal(runner)
     finally:
-        await manager.stop_all()
-        for task in (
-            inbound_task,
-            search_audit_task,
-            retention_task,
-            volunteer_task,
-            shift_response_task,
-            profile_update_task,
-            schedule_action_task,
-            external_booking_task,
-            m5_transfer_task,
-            m6_withdrawal_task,
-            print_housekeeping_task,
-        ):
-            if task:
-                task.cancel()
-                try:
-                    await task
-                except asyncio.CancelledError:
-                    pass
         await couch.close()
         await close_db()
 
@@ -156,7 +129,11 @@ def main() -> None:
         help="Run a full bootstrap scan then exit (no continuous _changes tail)",
     )
     args = parser.parse_args()
-    asyncio.run(run(force_bootstrap=args.bootstrap, bootstrap_only=args.bootstrap_only))
+    sys.exit(
+        asyncio.run(
+            run(force_bootstrap=args.bootstrap, bootstrap_only=args.bootstrap_only)
+        )
+    )
 
 
 if __name__ == "__main__":

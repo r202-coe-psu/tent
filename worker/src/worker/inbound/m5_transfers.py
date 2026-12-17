@@ -33,6 +33,7 @@ from tent_model import M5Transfer
 
 from worker.config import Settings
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 from worker.inbound.external_bookings import FailureTracker, _ExceptionTypeOnly
 from worker.masking import shelter_db_name
 
@@ -245,34 +246,7 @@ async def apply_transfer(couch: CouchClient, row: dict[str, Any]) -> None:
 
 async def apply_pending(couch: CouchClient, tracker: FailureTracker) -> int:
     """Apply every row with unapplied changes. Returns how many rows were applied."""
-    collection = M5Transfer.get_pymongo_collection()
-    rows = await collection.find({"$expr": {"$gt": ["$rev", "$applied_rev"]}}).to_list(
-        None
-    )
-    applied = 0
-    for row in rows:
-        key = f"m5:{row['_id']}"
-        if not tracker.ready(key):
-            continue
-        try:
-            await apply_transfer(couch, row)
-        except Exception:
-            count, delay = tracker.failed(key)
-            logger.exception(
-                "m5 transfer apply failed (external_ref=%s attempt=%d retry_in=%.0fs)",
-                row["_id"],
-                count,
-                delay,
-            )
-            continue
-        tracker.succeeded(key)
-        # CAS: a newer snapshot that landed meanwhile keeps `rev > applied_rev` and is re-applied.
-        await collection.update_one(
-            {"_id": row["_id"], "applied_rev": row.get("applied_rev", 0)},
-            {"$set": {"applied_rev": row["rev"]}},
-        )
-        applied += 1
-    return applied
+    return await M5TransferDrain(couch, tracker=tracker).drain_pending()
 
 
 async def tick_sync(settings: Settings, http: httpx.AsyncClient) -> None:
@@ -291,21 +265,77 @@ async def tick_sync(settings: Settings, http: httpx.AsyncClient) -> None:
         logger.warning("m5 sync tick answered HTTP %d", res.status_code)
 
 
-async def run_m5_transfer_loop(
-    couch: CouchClient, settings: Settings, *, stop_event: asyncio.Event
-) -> None:
-    tracker = FailureTracker()
-    last_tick = float("-inf")
-    async with httpx.AsyncClient(timeout=SYNC_TIMEOUT_SECONDS) as http:
-        while not stop_event.is_set():
-            if _clock() - last_tick >= settings.m5_sync_interval_s:
-                last_tick = _clock()
-                await tick_sync(settings, http)
-            try:
-                await apply_pending(couch, tracker)
-            except Exception:
-                logger.exception("m5 transfer apply pass failed")
-            try:
-                await asyncio.wait_for(stop_event.wait(), timeout=POLL_INTERVAL_SECONDS)
-            except TimeoutError:
-                pass
+class M5TransferDrain(BufferDrain[dict[str, Any]]):
+    """Rows whose ``rev`` is ahead of ``applied_rev`` (the buffer's "not synced yet");
+    marking synced is a CAS on ``applied_rev``. Every ``m5_sync_interval_s`` a poll first
+    asks FastAPI to refresh the buffer from M5."""
+
+    name = "m5-transfers"
+
+    def __init__(
+        self,
+        couch: CouchClient,
+        settings: Settings | None = None,
+        *,
+        tracker: FailureTracker | None = None,
+    ) -> None:
+        super().__init__(couch)
+        self.settings = settings
+        self.tracker = tracker if tracker is not None else FailureTracker()
+        self._last_tick = float("-inf")
+        self._http: httpx.AsyncClient | None = None
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[dict[str, Any]]:
+        return (
+            await M5Transfer.get_pymongo_collection()
+            .find({"$expr": {"$gt": ["$rev", "$applied_rev"]}})
+            .to_list(None)
+        )
+
+    async def apply(self, row: dict[str, Any]) -> bool:
+        key = f"m5:{row['_id']}"
+        if not self.tracker.ready(key):
+            return False
+        try:
+            await apply_transfer(self.couch, row)
+        except Exception:
+            count, delay = self.tracker.failed(key)
+            logger.exception(
+                "m5 transfer apply failed (external_ref=%s attempt=%d retry_in=%.0fs)",
+                row["_id"],
+                count,
+                delay,
+            )
+            return False
+        self.tracker.succeeded(key)
+        return True
+
+    async def mark_synced(self, row: dict[str, Any]) -> None:
+        # CAS: a newer snapshot that landed meanwhile keeps `rev > applied_rev` and is re-applied.
+        await M5Transfer.get_pymongo_collection().update_one(
+            {"_id": row["_id"], "applied_rev": row.get("applied_rev", 0)},
+            {"$set": {"applied_rev": row["rev"]}},
+        )
+
+    async def drain_once(self, stop_event: asyncio.Event | None = None) -> None:
+        if (
+            self.settings is not None
+            and _clock() - self._last_tick >= self.settings.m5_sync_interval_s
+        ):
+            self._last_tick = _clock()
+            if self._http is None:
+                self._http = httpx.AsyncClient(timeout=SYNC_TIMEOUT_SECONDS)
+            await tick_sync(self.settings, self._http)
+        try:
+            await self.drain_pending(stop_event)
+        except Exception:
+            logger.exception("m5 transfer apply pass failed")
+
+    async def aclose(self) -> None:
+        if self._http is not None:
+            await self._http.aclose()
+            self._http = None

@@ -1,4 +1,9 @@
-"""Manage per-database ``_changes`` listener tasks."""
+"""Manage per-database ``_changes`` listener tasks.
+
+Reconciled by the ``projection-feeds`` runner job every 30 s (CR-270 FR-2.2): the old
+untracked ``registry-watch`` task is gone, and the runner's ``on_stop`` calls ``stop_all``
+so every feed is cancelled — and flushes its checkpoint batch — on shutdown (M1).
+"""
 
 from __future__ import annotations
 
@@ -13,6 +18,9 @@ from worker.couch.client import CATALOG_DB, CouchClient
 from worker.masking import shelter_db_name
 
 logger = logging.getLogger(__name__)
+
+# Seconds between registry reconciles (was the ``registry-watch`` loop's sleep).
+REGISTRY_WATCH_SECONDS = 30.0
 
 
 class ListenerManager:
@@ -65,15 +73,6 @@ class ListenerManager:
                 pass
         logger.info("Stopped listener for %s", database)
 
-    async def registry_watch_loop(self) -> None:
-        """Periodically reconcile shelter listeners with registry state."""
-        while True:
-            try:
-                await self.sync_shelter_listeners()
-            except Exception:
-                logger.exception("Failed to sync shelter listeners")
-            await asyncio.sleep(30)
-
     async def start_catalog_listener(self) -> None:
         if await get_checkpoint(
             CATALOG_DB
@@ -83,12 +82,17 @@ class ListenerManager:
             )
         await self.ensure_listener(CATALOG_DB)
 
+    def is_listening(self, database: str) -> bool:
+        task = self._tasks.get(database)
+        return task is not None and not task.done()
+
     async def start(self) -> None:
+        """Start (or restart any dead) registry/catalog/shelter feeds. Idempotent: the
+        ``projection-feeds`` job calls it on every tick (``REGISTRY_WATCH_SECONDS``)."""
         await self.ensure_listener(REGISTRY_DB)
-        if audit_diff_config().enabled:
+        if audit_diff_config().enabled and not self.is_listening(CATALOG_DB):
             await self.start_catalog_listener()
         await self.sync_shelter_listeners()
-        asyncio.create_task(self.registry_watch_loop(), name="registry-watch")
 
     async def stop_all(self) -> None:
         for db_name in list(self._tasks):

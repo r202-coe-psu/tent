@@ -1,4 +1,29 @@
-"""Process a single CouchDB change row into MongoDB."""
+"""Process a single CouchDB change row into MongoDB.
+
+``save_checkpoint(database, seq)`` at the end of every path means "this change is done";
+inside a feed it is batched (CR-270 FR-2.5, ``worker.couch.checkpoint``). A path that
+raises — ``AuditCopyIncomplete`` above all — never reaches it, so the checkpoint can never
+pass that seq (FR-2.6).
+
+Replay safety (CR-270 FR-2.7, checked 2026-12-16). A restart replays every change after
+the stored checkpoint — up to one batch (N changes / T s) more than before — and the
+replayed rows carry the doc's *current* revision (``include_docs``). Every handler is safe
+to run again:
+
+- projections (person, donation, job, application, assignment, volunteer, shelter,
+  announcement, config, master data) are upserts/deletes keyed by doc id;
+- aggregates (occupancy, occupants, on_hand, stock, needs, shelved-quota settle,
+  walk-in reserve, shift slots) recompute and *set* the truth from the shelter DB;
+- ``settle_donation_quota`` compares the buffer's settled state with the doc and
+  releases nothing when they already agree; ``apply_need_counters`` seeds/realigns
+  targets (never increments);
+- audit copies (``copy_audit_doc``, ``audit_diff``) write deterministic ids into
+  ``audit_log`` and treat 409 as already copied;
+- a re-projection (``_reproject_shelter_database``) is a full rescan, idempotent by
+  construction; closed-shelter person changes never add rows (see below).
+
+No handler found that is not replay-safe.
+"""
 
 from __future__ import annotations
 

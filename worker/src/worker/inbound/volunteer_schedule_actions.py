@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import datetime
 
 from tent_model.volunteer_schedule_action_buffer import VolunteerScheduleActionBuffer
 
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
 
 logger = logging.getLogger(__name__)
@@ -93,18 +93,18 @@ async def _apply_action(
     return True
 
 
-async def run_volunteer_schedule_action_loop(
-    couch: CouchClient, *, stop_event: asyncio.Event
-) -> None:
-    while not stop_event.is_set():
-        try:
-            pending = await VolunteerScheduleActionBuffer.find(
-                VolunteerScheduleActionBuffer.synced_to_couch == False
-            ).to_list()
-            for action in pending:
-                if stop_event.is_set():
-                    break
-                await _apply_action(couch, action)
-        except Exception:
-            logger.exception("Inbound volunteer schedule action poll failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+class VolunteerScheduleActionDrain(BufferDrain[VolunteerScheduleActionBuffer]):
+    name = "volunteer-schedule-actions"
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[VolunteerScheduleActionBuffer]:
+        return await VolunteerScheduleActionBuffer.find(
+            VolunteerScheduleActionBuffer.synced_to_couch == False
+        ).to_list()
+
+    async def apply(self, row: VolunteerScheduleActionBuffer) -> bool:
+        # Flips ``synced_to_couch`` itself, on the skip paths too.
+        return await _apply_action(self.couch, row)

@@ -89,12 +89,6 @@ services:
       M5_SYNC_INTERVAL_S: ${M5_SYNC_INTERVAL_S:-45}
       M6_SYNC_INTERVAL_S: ${M6_SYNC_INTERVAL_S:-45}
       COUCH_FEED_MAX_CONNECTIONS: ${COUCH_FEED_MAX_CONNECTIONS:-500}
-      # Print housekeeping task (CR-222 FR-17) — dev opt-in: set DEV_PRINT_HOUSEKEEPING_TOKEN to the
-      # PRINT_HOUSEKEEPING_TOKEN in frontend/.env. Not PRINT_HOUSEKEEPING_TOKEN: the root .env
-      # carries a staging placeholder that would switch the task on against a token-less pnpm dev.
-      PRINT_HOUSEKEEPING_URL: ${PRINT_HOUSEKEEPING_URL:-http://host.docker.internal:5173}
-      PRINT_HOUSEKEEPING_TOKEN: ${DEV_PRINT_HOUSEKEEPING_TOKEN:-}
-      PRINT_HOUSEKEEPING_INTERVAL_MS: ${PRINT_HOUSEKEEPING_INTERVAL_MS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
@@ -145,27 +139,19 @@ services:
       - ./backend/apiapp:/app/backend/apiapp
     restart: unless-stopped
 
-  import-worker:
-    image: tent/frontend:local
+  jobs-worker:
     build:
-      context: ./frontend
-      dockerfile: Dockerfile.prod
+      context: .
+      dockerfile: worker/Dockerfile
+    container_name: jobs-worker
+    # CR-270 phase 5: one Python container, a separate loop per job, each POSTing an existing
+    # frontend /api/internal/... route of `pnpm dev` on the host (the work stays in the frontend).
+    command: ["uv", "run", "--project", "worker", "jobs-worker"]
     environment:
+      # Shelter import (CR-123/126)
       SHELTER_IMPORT_WORKER_URL: ${SHELTER_IMPORT_WORKER_URL:-http://host.docker.internal:5173}
       SHELTER_IMPORT_WORKER_TOKEN: ${SHELTER_IMPORT_WORKER_TOKEN:?SHELTER_IMPORT_WORKER_TOKEN is required}
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    command: ["pnpm", "import-worker"]
-    healthcheck:
-      disable: true
-    restart: unless-stopped
-
-  shelter-close-worker:
-    image: tent/frontend:local
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.prod
-    environment:
+      # Shelter close (CR-243) — CHUNK_BUDGET < TIMEOUT < LEASE < STALE checked at start
       SHELTER_CLOSE_WORKER_URL: ${SHELTER_CLOSE_WORKER_URL:-http://host.docker.internal:5173}
       SHELTER_CLOSE_WORKER_TOKEN: ${SHELTER_CLOSE_WORKER_TOKEN:?SHELTER_CLOSE_WORKER_TOKEN is required}
       SHELTER_CLOSE_WORKER_POLL_MS: ${SHELTER_CLOSE_WORKER_POLL_MS:-30000}
@@ -173,11 +159,15 @@ services:
       SHELTER_CLOSE_CHUNK_BUDGET_MS: ${SHELTER_CLOSE_CHUNK_BUDGET_MS:-20000}
       SHELTER_CLOSE_LEASE_MS: ${SHELTER_CLOSE_LEASE_MS:-60000}
       SHELTER_CLOSE_STALE_MS: ${SHELTER_CLOSE_STALE_MS:-600000}
+      # Print housekeeping (CR-222 FR-17) — dev opt-in: set DEV_PRINT_HOUSEKEEPING_TOKEN to the
+      # PRINT_HOUSEKEEPING_TOKEN in frontend/.env. Not PRINT_HOUSEKEEPING_TOKEN: the root .env
+      # carries a staging placeholder that would switch the job on against a token-less pnpm dev.
+      PRINT_HOUSEKEEPING_URL: ${PRINT_HOUSEKEEPING_URL:-http://host.docker.internal:5173}
+      PRINT_HOUSEKEEPING_TOKEN: ${DEV_PRINT_HOUSEKEEPING_TOKEN:-}
+      PRINT_HOUSEKEEPING_INTERVAL_MS: ${PRINT_HOUSEKEEPING_INTERVAL_MS:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    command: ["pnpm", "shelter-close-worker"]
-    healthcheck:
-      disable: true
+    mem_limit: 256m
     restart: unless-stopped
 
 networks:

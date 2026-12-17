@@ -827,10 +827,8 @@ async def test_catalog_listener_starts_at_current_seq_when_enabled(enabled):
         patch(
             "worker.listeners.registry.save_checkpoint", new_callable=AsyncMock
         ) as save_cp,
-        patch("worker.listeners.registry.asyncio.create_task") as create_task,
     ):
         await manager.start()
-    create_task.call_args.args[0].close()
 
     save_cp.assert_awaited_once_with("catalog", "77-x")
     started = [c.args[0] for c in manager.ensure_listener.await_args_list]
@@ -863,9 +861,7 @@ async def test_catalog_listener_not_started_when_disabled():
     manager.ensure_listener = AsyncMock()
     manager.sync_shelter_listeners = AsyncMock()
 
-    with patch("worker.listeners.registry.asyncio.create_task") as create_task:
-        await manager.start()
-    create_task.call_args.args[0].close()
+    await manager.start()
 
     started = [c.args[0] for c in manager.ensure_listener.await_args_list]
     assert started == ["registry"]

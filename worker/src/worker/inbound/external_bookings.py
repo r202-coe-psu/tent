@@ -65,6 +65,7 @@ from tent_model import ExternalBooking
 from tent_model.evacuee_consent import EVACUEE_SCHEMA_V
 
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
 from worker.ulid import new_ulid
 
@@ -1632,13 +1633,43 @@ async def _run_poll(
             _record_failure(health, key)
 
 
-async def run_external_booking_inbound_loop(
-    couch: CouchClient, *, stop_event: asyncio.Event
-) -> None:
-    health = FailureTracker()
-    reconcile_health = FailureTracker()
-    last_reconcile: float | None = None
-    while not stop_event.is_set():
+class ExternalBookingDrain(BufferDrain[ExternalBooking]):
+    """EXT bookings: one poll = sweep staged → reconcile terminal (throttled) → revert
+    abandoned cancel flags → write due groups and cancels. Each step has its own
+    try/except: no single failure may stop accepted bookings being written."""
+
+    name = "external-bookings"
+
+    def __init__(self, couch: CouchClient) -> None:
+        super().__init__(couch)
+        self.health = FailureTracker()
+        self.reconcile_health = FailureTracker()
+        self.last_reconcile: float | None = None
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS  # read per poll: tests shorten it
+
+    async def find_pending(self) -> list[ExternalBooking]:
+        return await _find_due()
+
+    async def drain_pending(self, stop_event: asyncio.Event | None = None) -> int:
+        """A booking group is written as one unit, so the pass is set-wise."""
+        try:
+            due = await self.find_pending()
+        except Exception:
+            logger.exception("Inbound external booking poll failed")
+            return 0
+        # Last line of defence: no single key or row may kill the inbound task —
+        # a dead task means accepted bookings are never written and PII lingers.
+        try:
+            await _run_poll(self.couch, due, self.health, stop_event or asyncio.Event())
+        except Exception:
+            if self.health.should_log("error:poll-pass"):
+                logger.exception("Inbound external booking poll pass failed")
+        return len(due)
+
+    async def drain_once(self, stop_event: asyncio.Event | None = None) -> None:
         # Own try/except: a sweeper failure must not stop bookings being written.
         try:
             await sweep_stale_staged()
@@ -1648,28 +1679,23 @@ async def run_external_booking_inbound_loop(
         # Own try/except for the same reason; the timer is set first so a failing pass is
         # not retried on every 3 s poll.
         if (
-            last_reconcile is None
-            or _clock() - last_reconcile >= RECONCILE_INTERVAL_SECONDS
+            self.last_reconcile is None
+            or _clock() - self.last_reconcile >= RECONCILE_INTERVAL_SECONDS
         ):
-            last_reconcile = _clock()
+            self.last_reconcile = _clock()
             try:
-                await reconcile_terminal_bookings(couch, reconcile_health)
+                await reconcile_terminal_bookings(self.couch, self.reconcile_health)
             except Exception:
                 logger.exception("Terminal booking reconcile pass failed")
         try:
             await revert_abandoned_cancel_flags()
         except Exception:
             logger.exception("Abandoned cancel flag revert failed")
-        try:
-            due = await _find_due()
-        except Exception:
-            logger.exception("Inbound external booking poll failed")
-        else:
-            # Last line of defence: no single key or row may kill the inbound task —
-            # a dead task means accepted bookings are never written and PII lingers.
-            try:
-                await _run_poll(couch, due, health, stop_event)
-            except Exception:
-                if health.should_log("error:poll-pass"):
-                    logger.exception("Inbound external booking poll pass failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+        await self.drain_pending(stop_event)
+
+
+async def run_external_booking_inbound_loop(
+    couch: CouchClient, *, stop_event: asyncio.Event
+) -> None:
+    """Standalone loop (tests); the worker runs ``ExternalBookingDrain(couch).job()``."""
+    await ExternalBookingDrain(couch).run(stop_event=stop_event)

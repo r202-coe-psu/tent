@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -30,6 +29,7 @@ from worker.quota.expiry import expire_declared_donations
 from worker.retention.audit import audit_and_delete
 from worker.retention.donation_photos import sweep_orphan_donation_photos
 from worker.role_grants import expire_role_grants
+from worker.runtime.runner import Job, JobContext
 
 logger = logging.getLogger(__name__)
 
@@ -216,12 +216,13 @@ async def run_retention_once(couch: CouchClient | None = None) -> None:
     logger.info("Retention job %s complete", job_run_id)
 
 
-async def run_retention_loop(
-    *, stop_event: asyncio.Event, couch: CouchClient | None = None
-) -> None:
-    while not stop_event.is_set():
-        try:
-            await run_retention_once(couch)
-        except Exception:
-            logger.exception("Retention job failed")
-        await asyncio.sleep(RETENTION_INTERVAL_SECONDS)
+def retention_job(couch: CouchClient | None = None) -> Job:
+    """Retention, quota expiry, photo sweep and role-grant expiry, every
+    ``RETENTION_INTERVAL_SECONDS`` as one ``JobRunner`` job (CR-270 FR-2.2). Starts with
+    the worker, not after bootstrap (FR-2.4): role grants must lapse on time even while a
+    re-projection runs."""
+
+    async def tick(_ctx: JobContext) -> None:
+        await run_retention_once(couch)
+
+    return Job(name="retention", run=tick, period=RETENTION_INTERVAL_SECONDS)
