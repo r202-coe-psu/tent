@@ -49,6 +49,12 @@ export {
 	detectBannerImageMime
 } from './domain/kiosk-banner-image';
 export type { DecodeBannerImageResult, KioskBannerImageMime } from './domain/kiosk-banner-image';
+export { buildCallBannerPrefill } from './domain/kiosk-banner-call-prefill';
+export type {
+	CallBannerCandidate,
+	CallBannerPrefill,
+	CallBannerPrefillResult
+} from './domain/kiosk-banner-call-prefill';
 export { fromBangkokLocalInput, toBangkokLocalInput } from './domain/kiosk-banner-datetime';
 export { readBannerFile, validateBannerFile } from './data/kiosk-banner-file';
 export type { BannerImagePayload } from './data/kiosk-banner-file';
@@ -98,5 +104,6 @@ export { default as KioskBannerGroupDevicePicker } from './ui/kiosk-banner-group
 export { default as KioskBannerScreenCard } from './ui/kiosk-banner-screen-card.svelte';
 export { default as KioskBannerScreenManager } from './ui/kiosk-banner-screen-manager.svelte';
 export { default as KioskBannerPreviewDialog } from './ui/kiosk-banner-preview-dialog.svelte';
+export { default as KioskBannerCallDialog } from './ui/kiosk-banner-call-dialog.svelte';
 export { buildListPreviewSlides } from './ui/kiosk-banner-preview-slides';
 export type { KioskBannerSavePayload } from './ui/kiosk-banner-save';

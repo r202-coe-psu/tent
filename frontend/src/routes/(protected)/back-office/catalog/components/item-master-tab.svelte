@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { isSystemAdmin, isShelterManager, isWarehouseStaff } from '$lib/auth/roles';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 
 	// Component
@@ -25,6 +25,7 @@
 	// Feature
 	import {
 		useItemMasters,
+		canManageShelterCatalog,
 		ItemMasterForm,
 		useDeleteItemMaster,
 		useUpdateItemMaster,
@@ -43,8 +44,7 @@
 	const shelterCode = $derived(basePath.includes('system-management') ? null : getShelterCode());
 
 	const canWrite = $derived(
-		isSA ||
-			(basePath.includes('back-office') && (isShelterManager(roles) || isWarehouseStaff(roles)))
+		isSA || (basePath.includes('back-office') && canManageShelterCatalog(roles, shelterCode))
 	);
 
 	function canModifyItem(item: ItemMaster) {

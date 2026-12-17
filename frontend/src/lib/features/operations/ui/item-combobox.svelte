@@ -100,7 +100,7 @@
 	const queryIsBarcode = $derived(looksLikeBarcode(query));
 	const shelterCode = $derived(getShelterCode());
 	const canCreate = $derived(
-		allowCreate && !!shelterCode && canWriteShelterCatalog(authStore.user?.roles ?? [])
+		allowCreate && !!shelterCode && canWriteShelterCatalog(authStore.user?.roles ?? [], shelterCode)
 	);
 	// The typed text is already an item: offer to pick it, not to create a twin.
 	const showCreate = $derived(canCreate && !hasExactItemMatch(items, query));

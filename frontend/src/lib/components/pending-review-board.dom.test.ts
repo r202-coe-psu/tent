@@ -2,18 +2,24 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import PendingReviewBoard from './pending-review-board.svelte';
+import type { PendingDonationRow } from '$lib/features/donations';
 
 vi.mock('$lib/features/catalog', async (importOriginal) => ({
 	...(await importOriginal<typeof import('$lib/features/catalog')>()),
 	useUnitsOfMeasure: () => ({ data: [] })
 }));
+// Catalog names for lines that carry only an item_id.
+vi.mock('$lib/features/operations', () => ({
+	useStockFormItems: () => ({ items: [{ _id: 'item_master:rice', name: 'ข้าวสาร' }] })
+}));
+vi.mock('$lib/db/shelter', () => ({ resolveShelterCode: () => 'SH001' }));
 
 let instance: ReturnType<typeof mount> | null = null;
 
-async function render() {
+async function render(requests: PendingDonationRow[] = []) {
 	instance = mount(PendingReviewBoard, {
 		target: document.body,
-		props: { requests: [], onViewDetails: vi.fn() }
+		props: { requests, onViewDetails: vi.fn() }
 	});
 	flushSync();
 	await tick();
@@ -46,4 +52,31 @@ describe('donation list filters (#1058)', () => {
 			expect(trigger.getAttribute('aria-labelledby')).toBe(`${labelEl.id} ${trigger.id}`);
 		}
 	);
+});
+
+describe('items column', () => {
+	const booking = {
+		booking_ref: 'DN-1',
+		donation_id: 'donation:1',
+		shelter_code: 'SH001',
+		status: 'pending_review',
+		channel: 'public',
+		donor_name: 'สมชาย',
+		item_count: 2,
+		items: [
+			{ item_id: 'item_master:rice', qty: '50', unit: 'kg' },
+			{ free_text: 'ชุดนักเรียน', qty: '3', unit: 'set' }
+		],
+		declared_at: '2026-12-01T00:00:00.000Z',
+		is_unsolicited: false,
+		photos: [],
+		point_receipts: []
+	} as unknown as PendingDonationRow;
+
+	it('names a catalog line from the item master instead of its raw id', async () => {
+		await render([booking]);
+		expect(document.body.textContent).toContain('ข้าวสาร 50');
+		expect(document.body.textContent).toContain('ชุดนักเรียน 3');
+		expect(document.body.textContent).not.toContain('item_master:rice');
+	});
 });

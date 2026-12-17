@@ -1,12 +1,12 @@
 /**
- * E2E Tests: Shelter Form (create/edit single-page) — UI Flow & Route Guard
+ * E2E Tests: Shelter Form (create/edit tabs) — UI Flow & Route Guard
  *
  * Strategy: real BFF for auth guard behavior; the shelter provisioning
  * endpoints (`POST`/`PATCH /api/back-office/shelter[/:code]`) are mocked —
  * unlike users, shelters have no delete endpoint, so a real `POST` here would
  * permanently provision a CouchDB database with no way to clean it up.
- * Mocking keeps this a repeatable test of the form's own behavior (single-page
- * sections, client validation, submit payload, edit prefill, food points)
+ * Mocking keeps this a repeatable test of the form's own behavior (tabs saved
+ * one at a time, client validation, submit payload, edit prefill, food points)
  * without depending on or mutating real shelter data.
  *
  * Coverage:
@@ -18,7 +18,7 @@
  * [Storage] storage point types: multi-select saved in enum order (mouse + keyboard), the last
  *          type cannot be cleared, a legacy single `type` reads back as one chip, a new point
  *          starts with none and blocks save (#647, CR-199)
- * [Nav]    all sections visible; sidebar click scrolls to section
+ * [Nav]    tabs switch the visible panel and the URL; arrow keys move between tabs
  */
 
 import { test, expect, type Page } from '@playwright/test';
@@ -156,30 +156,28 @@ async function mockShelterDetail(
 	return { getPatchBody: () => patchBody };
 }
 
-const BASIC_INFO_HEADING = 'ข้อมูลพื้นฐานและที่ตั้ง';
-const CAPACITY_HEADING = 'ความจุ โซน และสิ่งอำนวยความสะดวก';
-const FOOD_HEADING = 'จุดแจกอาหาร';
-const PARKING_HEADING = 'นโยบายยานพาหนะ';
+type TabId = 'general' | 'features' | 'service-points' | 'site' | 'policy';
+type ServiceSub = 'จุดแจกอาหาร' | 'จุดเก็บของ / คลัง' | 'จุดจอดรถ';
 
-const SECTION_HEADINGS = [
-	BASIC_INFO_HEADING,
-	CAPACITY_HEADING,
-	FOOD_HEADING,
-	'จุดเก็บของ',
-	'สถานะสาธารณูปโภคพื้นฐาน',
-	'ข้อมูลการประเมินความเสี่ยงและโครงสร้าง',
-	'นโยบายการรับผู้พักพิงและกลุ่มเปราะบาง',
-	'นโยบายทรัพย์สินมีค่า / สัมภาระ',
-	'นโยบายยานพาหนะและการจอดรถ'
-];
-
-/** Desktop sidebar nav button (its name is prefixed with the section number). */
-function sectionNav(page: Page, label: string) {
-	return page
-		.locator('nav')
-		.filter({ hasText: 'สารบัญหมวดหมู่' })
-		.getByRole('button', { name: label });
+async function openTab(page: Page, id: TabId) {
+	await page.locator(`#tab-${id}`).click();
+	await expect(page.locator(`#panel-${id}`)).toBeVisible();
 }
+
+async function openServicePoints(page: Page, sub: ServiceSub) {
+	await openTab(page, 'service-points');
+	await page
+		.locator('#panel-service-points')
+		.getByRole('button', { name: sub, exact: true })
+		.click();
+}
+
+function saveButton(page: Page, id: TabId) {
+	return page.getByTestId(`save-${id}`);
+}
+
+/** One open zone, so the general tab can be saved (a shelter needs a zone with capacity). */
+const OPEN_ZONE = { code: 'Z1', name: 'โซนปกติ', capacity: 80, type: 'general', status: 'active' };
 
 test.describe('Shelter Form — Access Guard', () => {
 	test('a non-admin (shelter manager) is redirected away from the create page', async ({
@@ -201,7 +199,7 @@ test.describe('Shelter Form — Create', () => {
 
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto('http://localhost:4173/back-office/shelters/create');
-		await expect(page.getByRole('button', { name: BASIC_INFO_HEADING })).toBeVisible();
+		await expect(page.locator('#tab-general')).toHaveAttribute('aria-selected', 'true');
 
 		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
 
@@ -212,7 +210,7 @@ test.describe('Shelter Form — Create', () => {
 		await expect(formAlert).toBeVisible();
 		await expect(formAlert).toContainText('ชื่อศูนย์พักพิงต้องไม่ว่าง');
 		await expect(formAlert).toContainText(/ความจุ|กรุณาระบุความจุ/);
-		await expect(page.getByRole('heading', { name: new RegExp(BASIC_INFO_HEADING) })).toBeVisible();
+		await expect(page.locator('#panel-general')).toBeVisible();
 		await expect(
 			page.locator('[data-fs-field-error]', { hasText: 'ชื่อศูนย์พักพิงต้องไม่ว่าง' })
 		).toBeVisible();
@@ -220,24 +218,24 @@ test.describe('Shelter Form — Create', () => {
 		await expect(page).toHaveURL(/\/back-office\/shelters\/create/);
 	});
 
-	test('SA fills the single-page form and creates a new shelter with a food point', async ({
+	test('SA fills the tabs and creates a new shelter whose capacity is its zone, with a food point', async ({
 		page
 	}) => {
 		const { getBody } = await mockCreate(page, { ok: true, code: 'SH901' });
 
 		await injectSession(page, SA, sessions[SA.name]);
-		await page.goto('http://localhost:4173/back-office/shelters/create');
+		await page.goto(
+			'http://localhost:4173/back-office/shelters/create?site_kind=evacuation_center'
+		);
 
-		await expect(page.getByRole('heading', { name: new RegExp(BASIC_INFO_HEADING) })).toBeVisible();
+		await expect(page.locator('#panel-general')).toBeVisible();
 		await expect(page.getByText('ประเภทอาคาร', { exact: true })).toBeVisible();
 		await page.getByLabel('ชื่อศูนย์พักพิง').fill('ศูนย์พักพิงทดสอบ E2E');
 
-		await sectionNav(page, CAPACITY_HEADING).click();
-		await expect(page.getByLabel('ความจุสูงสุด')).toBeVisible();
-		await page.getByLabel('ความจุสูงสุด').fill('120');
+		await page.getByLabel('ความจุโซน — โซนปกติ').fill('120');
+		await expect(page.getByTestId('zones-total-capacity')).toContainText('120');
 
-		await sectionNav(page, FOOD_HEADING).click();
-		await expect(page.getByRole('heading', { level: 2, name: FOOD_HEADING })).toBeVisible();
+		await openServicePoints(page, 'จุดแจกอาหาร');
 		await page.getByRole('button', { name: /เพิ่มจุดแจกอาหาร/ }).click();
 		await page.getByLabel('ชื่อจุดแจกอาหาร').fill('จุดแจกหน้าโรงครัว');
 
@@ -270,6 +268,7 @@ test.describe('Shelter Form — Edit', () => {
 			name: 'ศูนย์พักพิงเดิม',
 			operation_status: 'standby',
 			capacity: 80,
+			zones: [OPEN_ZONE],
 			shelter_type: null,
 			project_level: null,
 			location: {},
@@ -278,7 +277,6 @@ test.describe('Shelter Form — Edit', () => {
 			common_areas: { sub_storage: [] },
 			utilities: { communications: [] },
 			risk: {},
-			zones: [],
 			food_distribution_points: [],
 			parking_points: []
 		});
@@ -290,14 +288,13 @@ test.describe('Shelter Form — Edit', () => {
 		await expect(nameInput).toHaveValue('ศูนย์พักพิงเดิม');
 		await nameInput.fill('ศูนย์พักพิงแก้ไขแล้ว');
 
-		await sectionNav(page, CAPACITY_HEADING).click();
-		await expect(page.getByLabel('ความจุสูงสุด')).toHaveValue('80');
+		await expect(page.getByTestId('zones-total-capacity')).toContainText('80');
 
 		const patched = page.waitForResponse(
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'general').click();
 		await patched;
 
 		const body = getPatchBody() as { name: string; capacity: number };
@@ -329,6 +326,7 @@ test.describe('Shelter Form — Edit', () => {
 
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`/back-office/shelters/edit/${CODE}`);
+		await openTab(page, 'features');
 
 		const publicVisible = page.locator('#public-visible');
 		const acceptsReferrals = page.locator('#accepts-referrals');
@@ -349,7 +347,7 @@ test.describe('Shelter Form — Edit', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'features').click();
 		await patched;
 
 		const body = getPatchBody() as { feature_flags: Record<string, unknown> };
@@ -392,8 +390,7 @@ test.describe('Shelter Form — Edit', () => {
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${CODE}`);
 
-		await sectionNav(page, CAPACITY_HEADING).click();
-		const shortNames = page.getByRole('textbox', { name: 'ชื่อย่อโซน' });
+		const shortNames = page.getByRole('textbox', { name: /^ชื่อย่อโซน/ });
 		await expect(shortNames).toHaveCount(2);
 		await expect(shortNames.nth(0)).toHaveValue('F1');
 		await expect(shortNames.nth(1)).toHaveValue('');
@@ -411,7 +408,7 @@ test.describe('Shelter Form — Edit', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'general').click();
 		await patched;
 
 		const body = getPatchBody() as { zones: { code: string; short_name?: string | null }[] };
@@ -419,8 +416,6 @@ test.describe('Shelter Form — Edit', () => {
 		expect(body.zones.find((z) => z.code === 'Z2')?.short_name).toBe('M1ABCDEFGH');
 	});
 });
-
-const STORAGE_HEADING = 'จุดเก็บของ';
 
 /** A shelter in edit mode with the given storage points (schema_v 8 unless overridden). */
 function storageShelter(subStorage: unknown[], schemaV = 8): Record<string, unknown> {
@@ -437,7 +432,7 @@ function storageShelter(subStorage: unknown[], schemaV = 8): Record<string, unkn
 		common_areas: { sub_storage: subStorage },
 		utilities: { communications: [] },
 		risk: {},
-		zones: [],
+		zones: [OPEN_ZONE],
 		food_distribution_points: [],
 		parking_points: []
 	};
@@ -455,7 +450,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 		);
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${CODE}`);
-		await sectionNav(page, STORAGE_HEADING).click();
+		await openServicePoints(page, 'จุดเก็บของ / คลัง');
 
 		const group = page.getByRole('group', { name: /ประเภทของที่เก็บได้/ });
 		await expect(group.getByRole('button', { name: 'ทั่วไป' })).toHaveAttribute(
@@ -479,7 +474,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await patched;
 
 		const body = getPatchBody() as StoragePatch;
@@ -501,7 +496,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 		);
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${CODE}`);
-		await sectionNav(page, STORAGE_HEADING).click();
+		await openServicePoints(page, 'จุดเก็บของ / คลัง');
 
 		const chip = page
 			.getByRole('group', { name: /ประเภทของที่เก็บได้/ })
@@ -530,7 +525,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 		);
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${CODE}`);
-		await sectionNav(page, STORAGE_HEADING).click();
+		await openServicePoints(page, 'จุดเก็บของ / คลัง');
 
 		const group = page.getByRole('group', { name: /ประเภทของที่เก็บได้/ });
 		await expect(group.getByRole('button', { name: 'ยา', exact: true })).toHaveAttribute(
@@ -545,7 +540,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await patched;
 
 		const point = (getPatchBody() as StoragePatch).common_areas.sub_storage[0];
@@ -558,14 +553,14 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 		const { getPatchBody } = await mockShelterDetail(page, CODE, storageShelter([]));
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${CODE}`);
-		await sectionNav(page, STORAGE_HEADING).click();
+		await openServicePoints(page, 'จุดเก็บของ / คลัง');
 
 		await page.getByRole('button', { name: 'เพิ่มจุดเก็บของ' }).click();
 		await page.getByLabel('ชื่อจุดเก็บของ').fill('ห้องเรียน 3');
 		const group = page.getByRole('group', { name: /ประเภทของที่เก็บได้/ });
 		await expect(group.locator('[aria-pressed="true"]')).toHaveCount(0);
 
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await expect(
 			page.locator('[data-fs-field-error]').filter({ hasText: 'เลือกอย่างน้อย 1 ประเภท' })
 		).toBeVisible();
@@ -576,7 +571,7 @@ test.describe('Shelter Form — Storage point types (#647)', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${CODE}`)
 		);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await patched;
 		const point = (getPatchBody() as StoragePatch).common_areas.sub_storage[0];
 		expect(point.types).toEqual(['cooked_food']);
@@ -600,7 +595,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 	async function openStorage(page: import('@playwright/test').Page, code: string) {
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`http://localhost:4173/back-office/shelters/edit/${code}`);
-		await sectionNav(page, STORAGE_HEADING).click();
+		await openServicePoints(page, 'จุดเก็บของ / คลัง');
 	}
 
 	async function pin(page: import('@playwright/test').Page, lat: string, lng: string) {
@@ -616,22 +611,32 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${code}`)
 		);
-		return page
-			.getByRole('button', { name: 'บันทึกข้อมูล' })
+		return saveButton(page, 'service-points')
 			.click()
 			.then(() => patched);
 	};
 
-	test('saving without touching the storage points leaves sub_storage out of the PATCH (CR-230 A1)', async ({
+	test('saving the service points without touching the storage points leaves sub_storage out of the PATCH (CR-230 A1)', async ({
 		page
 	}) => {
 		const CODE = 'SH914';
 		const { getPatchBody } = await mockShelterDetail(page, CODE, storageShelter([gym]));
 		await openStorage(page, CODE);
+		await page
+			.locator('#panel-service-points')
+			.getByRole('button', { name: 'จุดแจกอาหาร', exact: true })
+			.click();
+		await page.getByRole('button', { name: /เพิ่มจุดแจกอาหาร/ }).click();
+		await page.getByLabel('ชื่อจุดแจกอาหาร').fill('จุดแจกหน้าโรงครัว');
 
 		await save(page, CODE);
-		const body = getPatchBody() as { _rev?: string; common_areas?: Record<string, unknown> };
-		expect(body.common_areas).not.toHaveProperty('sub_storage');
+		const body = getPatchBody() as {
+			_rev?: string;
+			common_areas?: Record<string, unknown>;
+			food_distribution_points?: unknown[];
+		};
+		expect(body.food_distribution_points).toHaveLength(1);
+		expect(body.common_areas?.sub_storage).toBeUndefined();
 		expect(body._rev).toBe(E2E_REV);
 		expect(body).not.toHaveProperty('_loaded_sub_storage');
 	});
@@ -687,6 +692,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await expect(pointNames).toHaveCount(2);
 		await expect(pointNames.nth(1)).toHaveValue('โกดังคลัง');
 
+		await pointNames.nth(0).fill('โรงยิม (แก้ไข)');
 		await save(page, CODE);
 		expect(patches).toHaveLength(2);
 		expect(patches[1].status).toBe(200);
@@ -793,7 +799,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		expect(body.common_areas.sub_storage[0].name).toBe('โรงยิม 2');
 	});
 
-	test('closing is refused when points edited here changed in the doc since load (#1224)', async ({
+	test('closing saves only the general tab, so a point added elsewhere is never written over (#1224)', async ({
 		page
 	}) => {
 		const CODE = 'SH918';
@@ -811,17 +817,35 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 			});
 		});
 		await page.route(`**/api/back-office/shelter/${CODE}/close`, async (route) => {
-			const closed = route.request().method() === 'POST';
-			// The close route rewrites the doc (new `_rev`, closed) but not the points.
-			if (closed) served = { ...served, rev: '7-e2e', status: 'closed' };
+			const started = route.request().method() === 'POST';
+			// The close job rewrites the doc (new `_rev`, closed) but not the points.
+			if (started) served = { ...served, rev: '7-e2e', status: 'closed' };
+			await route.fulfill({
+				status: started ? 202 : 200,
+				contentType: 'application/json',
+				body: JSON.stringify(started ? { job_id: 'job-e2e' } : { total: 0, by_status: {} })
+			});
+		});
+		await page.route(`**/api/back-office/shelter/${CODE}/close/jobs/job-e2e*`, async (route) => {
+			const now = new Date().toISOString();
 			await route.fulfill({
 				status: 200,
 				contentType: 'application/json',
-				body: JSON.stringify(
-					closed
-						? { closed: true, checked_out: 0, cancelled: 0, failed: [] }
-						: { total: 0, by_status: {} }
-				)
+				body: JSON.stringify({
+					job_id: 'job-e2e',
+					shelter_code: CODE,
+					mode: 'close',
+					status: 'completed',
+					phase: 'done',
+					sweep_round: 0,
+					counters: { checked_out: 0, cancelled: 0, households_repaired: 0, failed: 0 },
+					preview: { by_status: {}, total: 0 },
+					failures: [],
+					closed: true,
+					end_reason: 'ok',
+					created_at: now,
+					updated_at: now
+				})
 			});
 		});
 		await openStorage(page, CODE);
@@ -834,10 +858,10 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await expect(page.getByText('มีข้อมูลใหม่')).toBeVisible();
 		await expect(pointNames).toHaveCount(1);
 
-		await sectionNav(page, BASIC_INFO_HEADING).click();
+		await openTab(page, 'general');
 		await page.getByRole('button', { name: 'สถานะการปฏิบัติการ (Operating Status)' }).click();
 		await page.getByRole('option', { name: 'ปิดศูนย์ (Closed)' }).click();
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'general').click();
 		const confirmInput = page.getByLabel('พิมพ์ข้อความต่อไปนี้เพื่อยืนยัน');
 		await expect(confirmInput).toBeVisible();
 		// The form must not have been reseeded from the newer doc on the way to the modal.
@@ -845,13 +869,11 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await confirmInput.fill(`${CODE} ${NAME}`);
 		await page.getByRole('button', { name: 'เช็คเอาต์ทั้งหมดและปิดศูนย์' }).click();
 
-		await expect(
-			page.getByText('ข้อมูลศูนย์ถูกแก้ไขโดยผู้อื่น โหลดข้อมูลล่าสุดให้แล้ว กรุณาแก้ไขซ้ำอีกครั้ง')
-		).toBeVisible();
-		// Nothing was written over the new point, and the form now shows the latest doc.
-		expect(patches).toHaveLength(0);
-		await expect(pointNames).toHaveCount(2);
-		await expect(pointNames.nth(0)).toHaveValue('โรงยิม');
+		await expect.poll(() => patches.length).toBe(1);
+		const patch = patches[0] as Record<string, unknown>;
+		expect(patch._rev).toBe('7-e2e');
+		expect(patch).not.toHaveProperty('common_areas');
+		await expect(pointNames.nth(0)).toHaveValue('โรงยิม (แก้ไข)');
 	});
 
 	test('cancelling the close dialog keeps the typed edit and the newer-doc notice (#1224)', async ({
@@ -869,10 +891,10 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await refresh();
 		await expect(page.getByText('มีข้อมูลใหม่')).toBeVisible();
 
-		await sectionNav(page, BASIC_INFO_HEADING).click();
+		await openTab(page, 'general');
 		await page.getByRole('button', { name: 'สถานะการปฏิบัติการ (Operating Status)' }).click();
 		await page.getByRole('option', { name: 'ปิดศูนย์ (Closed)' }).click();
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'general').click();
 		const confirmInput = page.getByLabel('พิมพ์ข้อความต่อไปนี้เพื่อยืนยัน');
 		await expect(confirmInput).toBeVisible();
 		await expect(pointName).toHaveValue('โรงยิม (แก้ไข)');
@@ -935,7 +957,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 		await openStorage(page, CODE);
 
 		await page.getByRole('checkbox', { name: 'ใช้เป็นจุดรับบริจาค' }).click();
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await expect(
 			page.locator('[data-fs-field-error]').filter({ hasText: 'จุดรับบริจาคต้องปักหมุดตำแหน่ง' })
 		).toBeVisible();
@@ -949,7 +971,7 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 
 		await page.getByRole('checkbox', { name: 'ใช้เป็นจุดรับบริจาค' }).click();
 		await pin(page, '0', '0');
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 		await expect(
 			page.locator('[data-fs-field-error]').filter({ hasText: 'พิกัด 0, 0 ไม่ใช่ตำแหน่งจริง' })
 		).toBeVisible();
@@ -958,8 +980,6 @@ test.describe('Shelter Form — Donation drop-off points (CR-205)', () => {
 });
 
 test.describe('Shelter Form — parking points (#1352)', () => {
-	const PARKING_SECTION = 'จุดจอดรถ';
-
 	/** A shelter in edit mode with the given parking points (schema_v 11). */
 	function parkingShelter(points: unknown[]): Record<string, unknown> {
 		return {
@@ -977,8 +997,8 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 	async function openParking(page: Page, code: string) {
 		await injectSession(page, SA, sessions[SA.name]);
 		await page.goto(`/back-office/shelters/edit/${code}`);
-		await sectionNav(page, PARKING_SECTION).click();
-		await expect(page.getByRole('heading', { level: 2, name: PARKING_SECTION })).toBeVisible();
+		await openServicePoints(page, 'จุดจอดรถ');
+		await expect(page.getByRole('button', { name: /เพิ่มจุดจอดรถ/ })).toBeVisible();
 	}
 
 	async function addPoint(page: Page, name: string) {
@@ -987,7 +1007,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 	}
 
 	async function pin(page: Page, lat: string, lng: string) {
-		await page.getByRole('button', { name: 'ปักหมุด', exact: true }).click();
+		await page.getByRole('button', { name: 'ปักหมุดตำแหน่ง' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel('ละติจูด (Latitude)').fill(lat);
 		await dialog.getByLabel('ลองจิจูด (Longitude)').fill(lng);
@@ -999,8 +1019,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 			(res) =>
 				res.request().method() === 'PATCH' && res.url().endsWith(`/api/back-office/shelter/${code}`)
 		);
-		return page
-			.getByRole('button', { name: 'บันทึกข้อมูล' })
+		return saveButton(page, 'service-points')
 			.click()
 			.then(() => patched);
 	};
@@ -1032,7 +1051,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		await addPoint(page, 'ลานหลังอาคาร');
 		await pin(page, '7.0086', '100.4747');
 
-		await page.getByRole('button', { name: 'ปักหมุด', exact: true }).click();
+		await page.getByRole('button', { name: 'ปักหมุดตำแหน่ง' }).click();
 		const dialog = page.getByRole('dialog');
 		await dialog.getByLabel('ละติจูด (Latitude)').fill('1');
 		await dialog.getByLabel('ลองจิจูด (Longitude)').fill('2');
@@ -1062,7 +1081,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		expect((getPatchBody() as { parking_points: unknown[] }).parking_points).toEqual([]);
 	});
 
-	test('an empty point name blocks save with the error on that row and marks the section in the nav', async ({
+	test('an empty point name blocks save with the error on that row and marks the tab', async ({
 		page
 	}) => {
 		const CODE = 'SH923';
@@ -1070,14 +1089,14 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		await openParking(page, CODE);
 
 		await page.getByRole('button', { name: /เพิ่มจุดจอดรถ/ }).click();
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await saveButton(page, 'service-points').click();
 
 		const nameError = page
 			.locator('[data-fs-field-error]')
 			.filter({ hasText: 'กรุณาระบุชื่อที่จอดรถ' });
 		await nameError.scrollIntoViewIfNeeded();
 		await expect(nameError).toBeVisible();
-		await expect(sectionNav(page, PARKING_SECTION)).toHaveClass(/text-red-(700|900)/);
+		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
 		expect(getPatchBody()).toBeNull();
 	});
 
@@ -1097,7 +1116,9 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		expect(body.parking_points[0].vehicles).toEqual([{ type: 'car', max_capacity: 30 }]);
 	});
 
-	test('part 9 shows the per-point totals read-only (CR-253 FR-13)', async ({ page }) => {
+	test('the parking policy shows the per-point totals read-only (CR-253 FR-13)', async ({
+		page
+	}) => {
 		const CODE = 'SH925';
 		await mockShelterDetail(
 			page,
@@ -1114,7 +1135,10 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 				}
 			])
 		);
-		await openParking(page, CODE);
+		await injectSession(page, SA, sessions[SA.name]);
+		await page.goto(`/back-office/shelters/edit/${CODE}`);
+		await openTab(page, 'policy');
+		await page.locator('#panel-policy').getByText('นโยบายยานพาหนะและการจอดรถ').click();
 
 		const totals = page.getByTestId('effective-vehicles');
 		await totals.scrollIntoViewIfNeeded();
@@ -1124,7 +1148,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		await expect(totals.getByRole('spinbutton')).toHaveCount(0);
 	});
 
-	test('a duplicated vehicle type blocks save with the error on that point and marks the nav', async ({
+	test('a duplicated vehicle type blocks save with the error on that point and marks the tab', async ({
 		page
 	}) => {
 		const CODE = 'SH926';
@@ -1143,18 +1167,19 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 			])
 		);
 		await openParking(page, CODE);
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).click();
+		await page.getByLabel('ชื่อจุดจอดรถ').fill('ลานซ้ำ (แก้ไข)');
+		await saveButton(page, 'service-points').click();
 
 		const dupError = page.getByTestId('parking-vehicles-0').getByRole('alert');
 		await dupError.scrollIntoViewIfNeeded();
 		await expect(dupError).toHaveText('ประเภทรถซ้ำในจุดเดียวกัน');
-		await expect(sectionNav(page, PARKING_SECTION)).toHaveClass(/text-red-(700|900)/);
+		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
 		expect(getPatchBody()).toBeNull();
 	});
 });
 
-test.describe('Shelter Form — Single-page Navigation', () => {
-	test('all sections are visible on one page; nav has no prev/next; sidebar scroll works', async ({
+test.describe('Shelter Form — Tab navigation', () => {
+	test('each tab shows its own panel and keeps it in the URL; arrow keys move between tabs', async ({
 		page
 	}) => {
 		await injectSession(page, SA, sessions[SA.name]);
@@ -1162,17 +1187,20 @@ test.describe('Shelter Form — Single-page Navigation', () => {
 
 		await expect(page.getByRole('button', { name: 'ก่อนหน้า' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'ถัดไป' })).toHaveCount(0);
+		await expect(page.getByRole('tab')).toHaveCount(5);
+		await expect(page.locator('#panel-general')).toBeVisible();
 
-		for (const heading of SECTION_HEADINGS) {
-			await expect(
-				page.getByRole('heading', { level: 2, name: new RegExp(heading) })
-			).toBeVisible();
-		}
+		await openTab(page, 'policy');
+		await expect(page.locator('#panel-general')).toBeHidden();
+		await expect(page).toHaveURL(/[?&]tab=policy/);
 
-		await sectionNav(page, PARKING_HEADING).click();
-		await expect(page.locator('#parking-policy')).toBeInViewport();
+		await openTab(page, 'service-points');
+		await expect(page.getByRole('button', { name: /เพิ่มจุดแจกอาหาร/ })).toBeVisible();
+		await expect(page).toHaveURL(/[?&]tab=service-points/);
 
-		await sectionNav(page, FOOD_HEADING).click();
-		await expect(page.locator('#food-distribution')).toBeInViewport();
+		await page.locator('#tab-service-points').press('ArrowRight');
+		await expect(page.locator('#tab-site')).toHaveAttribute('aria-selected', 'true');
+		await expect(page.locator('#tab-site')).toBeFocused();
+		await expect(page.locator('#panel-site')).toBeVisible();
 	});
 });

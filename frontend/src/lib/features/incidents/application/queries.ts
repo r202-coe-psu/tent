@@ -41,10 +41,11 @@ export const shelterStaffKeys = {
 		['shelter-staff', shelterCode, capabilities?.join(',') ?? 'all'] as const
 };
 
-export const useIncidents = (shelterCode: () => string) =>
+export const useIncidents = (shelterCode: () => string, enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: incidentKeys.list(shelterCode()),
-		queryFn: () => incidentRepository().list()
+		queryFn: () => incidentRepository().list(),
+		enabled: enabled()
 	}));
 
 export const useIncident = (shelterCode: () => string, id: () => string) =>

@@ -1,7 +1,10 @@
 #!/usr/bin/env tsx
 /**
- * Remove the bulk evacuee volume written by seed-bulk-evacuees.ts (`seed-bulk:` ids only).
- * Staging volume (`seed-st:`) and everything else in the shelter DB is left untouched.
+ * Remove the bulk evacuee volume written by seed-bulk-evacuees.ts: evacuees in the reserved bulk
+ * ULID window (`seed/seed-ulid.ts`, #1678) plus `seed-bulk:` households and movements. Evacuees
+ * written before #1678 (`evacuee:seed-bulk:…`) are removed too, so an old volume can be cleared
+ * before re-seeding. The staging volume, people registered through the app and everything else in
+ * the shelter DB are left untouched.
  *
  * Usage (from frontend/):
  *   pnpm unseed:bulk-evacuees --shelter=SH001              (dry-run: counts only)
@@ -12,11 +15,38 @@
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import { isLargeVolume, LARGE_VOLUME_WARNING } from './seed/bulk-volume';
 import { assertLocalCouch, couchReq, displayCouchUrl } from './seed/couch';
+import { isSeedEvacueeId, seedEvacueeIdRange } from './seed/seed-ulid';
 import { findDocsByPrefix, type CouchReq } from './unseed-stock';
 
 const ID_PREFIX = 'seed-bulk';
 const DELETE_CHUNK = 500;
 const DOC_KINDS = ['evacuee', 'household', 'movement'] as const;
+
+/**
+ * Bulk seed evacuees (`evacuee:{ULID}` in the bulk window) of one shelter DB. The window is shared
+ * by every shelter: this stays per-shelter only because each shelter's bulk volume is written to
+ * its own `shelter_{code}` DB, so the range read never sees another shelter's people.
+ */
+async function findBulkSeedEvacuees(
+	db: string,
+	req: CouchReq
+): Promise<Array<{ id: string; rev: string }>> {
+	const range = seedEvacueeIdRange('bulk');
+	const startkey = encodeURIComponent(JSON.stringify(range.startkey));
+	const endkey = encodeURIComponent(JSON.stringify(range.endkey));
+	const { status, data } = await req(
+		'GET',
+		`/${encodeURIComponent(db)}/_all_docs?startkey=${startkey}&endkey=${endkey}`
+	);
+	if (status === 404) return [];
+	if (status !== 200) throw new Error(`Cannot list bulk seed evacuees in "${db}" (HTTP ${status})`);
+	const rows = (data as { rows?: Array<{ id?: string; value?: { rev?: string } }> })?.rows ?? [];
+	return rows
+		.filter((r): r is { id: string; value: { rev: string } } =>
+			Boolean(r.id && isSeedEvacueeId(r.id, 'bulk') && r.value?.rev)
+		)
+		.map((r) => ({ id: r.id, rev: r.value.rev }));
+}
 
 export async function unseedBulkEvacuees(
 	shelter: string,
@@ -29,7 +59,9 @@ export async function unseedBulkEvacuees(
 	const docs: Array<{ id: string; rev: string }> = [];
 
 	for (const kind of DOC_KINDS) {
+		// Households and movements keep the prefix; for evacuees it finds the pre-#1678 ids.
 		const found = await findDocsByPrefix(db, `${kind}:${ID_PREFIX}:${codeSlug}:`, req);
+		if (kind === 'evacuee') found.push(...(await findBulkSeedEvacuees(db, req)));
 		counts[kind] = found.length;
 		docs.push(...found);
 	}

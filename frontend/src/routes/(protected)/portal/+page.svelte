@@ -14,7 +14,7 @@
 		isSelectionProvisional
 	} from '$lib/stores/shelter.svelte';
 	import { endpointStore } from '$lib/stores/endpoint.svelte';
-	import { useShelters } from '$lib/features/shelters';
+	import { useDeletedShelterCodes, useShelters } from '$lib/features/shelters';
 	import {
 		isSystemAdmin,
 		roleDisplayLabel,
@@ -44,6 +44,7 @@
 	const isSA = $derived(isSystemAdmin(roles));
 	// Query shelters
 	const sheltersQuery = useShelters();
+	const deletedCodesQuery = useDeletedShelterCodes();
 	const userShelterCodes = $derived(shelterCodesFromRoles(roles));
 	const allowedShelters = $derived(
 		sheltersQuery.data?.filter((s) => isSA || userShelterCodes.includes(s.code)) ?? []
@@ -75,6 +76,7 @@
 			listLoaded: sheltersQuery.isSuccess,
 			allowedCodes: allowedShelters.map((s) => s.code),
 			userShelterCodes,
+			deletedCodes: deletedCodesQuery.data ?? [],
 			isSystemAdmin: isSA
 		})
 	);
