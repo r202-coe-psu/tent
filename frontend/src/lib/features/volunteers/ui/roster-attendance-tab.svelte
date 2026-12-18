@@ -220,10 +220,6 @@
 				</div>
 				<h2 class="text-heading font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
 			</div>
-			<p class="mt-1.5 max-w-2xl text-caption text-muted-foreground">
-				ติดตามสถานะรายงานตัวเข้ากะประจำวัน เช็คอิน/เช็คเอาต์ด้วยการสแกน QR ของอาสาสมัคร
-				หรือโดยไม่สแกนพร้อมระบุเหตุผล
-			</p>
 		</div>
 
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -236,7 +232,7 @@
 			</Button>
 			<Button variant="outline" class="gap-1.5" onclick={() => openAudit(null)}>
 				<History class="h-4 w-4" />
-				ประวัติ Audit Trail{allAssignmentsQuery.data ? ` (${auditEventCount})` : ''}
+				ประวัติการดำเนินการ{allAssignmentsQuery.data ? ` (${auditEventCount})` : ''}
 			</Button>
 		</div>
 	</div>

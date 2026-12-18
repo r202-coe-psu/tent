@@ -566,7 +566,7 @@
 			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
 		/>
 		<h1
-			class="inline-flex items-center gap-2 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
+			class="flex items-center gap-2 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
 		>
 			<UserPlus class="h-5 w-5 text-primary" />
 			มอบหมายอาสาเข้ากะ

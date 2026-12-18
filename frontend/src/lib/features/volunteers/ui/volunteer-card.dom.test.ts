@@ -213,7 +213,7 @@ describe('VolunteerCard wording (#1571)', () => {
 		await render({ kind: 'none' }, unverified);
 		const cell = byTestId('volunteer-shift-readiness')!.textContent!;
 		expect(cell).toContain('ยังรับกะไม่ได้');
-		expect(cell).toContain('ต้องให้เจ้าหน้าที่ตรวจบัตรประชาชนก่อน');
+		expect(cell).not.toContain('ต้องให้เจ้าหน้าที่ตรวจบัตรประชาชนก่อน');
 		expect(cell).not.toContain('รับกะเพิ่มได้');
 	});
 

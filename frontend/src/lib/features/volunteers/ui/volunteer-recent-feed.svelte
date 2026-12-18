@@ -2,7 +2,6 @@
 	/** On-Site Check-In — "เช็คอิน/เช็คเอาต์ล่าสุด" card. */
 	import History from '@lucide/svelte/icons/history';
 	import * as Card from '$lib/components/ui/card/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { cn } from '$lib/utils/shadcn.js';
 	import type { Volunteer } from '../domain/volunteer.schema';
 	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
@@ -48,10 +47,6 @@
 				<History class="size-4 text-muted-foreground" />
 				<h3 class="text-body font-bold text-foreground">เช็คอิน/เช็คเอาต์ล่าสุด</h3>
 			</div>
-			<Badge variant="outline" class="gap-1 text-overline font-normal text-muted-foreground">
-				<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-				อัปเดตทันที
-			</Badge>
 		</div>
 		{#if isPending}
 			<p class="py-6 text-center text-caption text-muted-foreground">กำลังโหลด...</p>

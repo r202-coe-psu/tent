@@ -457,16 +457,17 @@
 						data-testid="applicants-list-tab-{tab.key}"
 						class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-caption font-semibold whitespace-nowrap transition-colors {activeList ===
 						tab.key
-							? 'bg-background text-foreground shadow-xs'
-							: 'text-muted-foreground hover:text-foreground'}"
+							? 'bg-primary text-primary-foreground shadow-sm'
+							: 'text-muted-foreground hover:bg-background/60 hover:text-foreground'}"
 						onclick={() => (activeList = tab.key)}
 					>
 						{tab.label}
 						<span
-							class="rounded-full px-1.5 text-overline tabular-nums {tab.key === 'pending' &&
-							pendingPage.people > 0
-								? 'bg-amber-500 text-white'
-								: 'bg-muted text-muted-foreground'}"
+							class="rounded-full px-1.5 text-overline tabular-nums {activeList === tab.key
+								? 'bg-white/25 text-primary-foreground'
+								: tab.key === 'pending' && pendingPage.people > 0
+									? 'bg-amber-500 text-white'
+									: 'bg-muted text-muted-foreground'}"
 						>
 							{tab.key === 'pending'
 								? `${pendingPage.people} คน`

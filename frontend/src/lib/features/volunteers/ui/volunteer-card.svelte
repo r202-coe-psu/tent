@@ -220,7 +220,7 @@
 					{#if !volunteer.checked_in}
 						<Badge variant="outline" class="gap-1 text-overline font-normal text-muted-foreground">
 							<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span>
-							Off-site
+							นอกพื้นที่
 						</Badge>
 					{/if}
 				</div>
@@ -229,7 +229,7 @@
 						class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-caption font-semibold text-emerald-700"
 					>
 						<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
-						On-site
+						อยู่ในพื้นที่
 					</p>
 				{/if}
 				{#if volunteer.phone}
@@ -299,7 +299,6 @@
 						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
 						ยังรับกะไม่ได้
 					</Badge>
-					<p class="text-overline font-normal text-amber-700">{readiness.reason}</p>
 				{/if}
 
 				{#if nextShift}

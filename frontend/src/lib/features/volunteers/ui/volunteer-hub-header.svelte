@@ -118,7 +118,7 @@
 			{@const needsAction = tile.actionable && (tile.value ?? 0) > 0}
 			<div
 				class={[
-					'flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 shadow-sm',
+					'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 shadow-sm',
 					needsAction ? 'border-amber-200 bg-amber-50' : 'border-border bg-card',
 					index === tiles.length - 1 && '@md:col-span-2 @3xl:col-span-1'
 				]}
@@ -126,7 +126,7 @@
 				<div class="flex min-w-0 flex-row-reverse items-center justify-end gap-2">
 					<dt
 						class={[
-							'text-body leading-snug font-medium',
+							'text-body leading-snug font-medium whitespace-nowrap',
 							needsAction ? 'text-amber-900' : 'text-slate-700'
 						]}
 					>
