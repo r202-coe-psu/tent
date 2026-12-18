@@ -378,6 +378,7 @@
 	<RegistrationWizardMemberList
 		{members}
 		{editingIndex}
+		compact={layout === 'split'}
 		numberOffset={existingTotal}
 		{flagged}
 		{incomplete}
@@ -409,7 +410,7 @@
 		{#if membersError}
 			<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 		{/if}
-		<div class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+		<div class="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
 			<div class="space-y-2">
 				{@render wizardList()}
 				{@render wizardAddButton()}

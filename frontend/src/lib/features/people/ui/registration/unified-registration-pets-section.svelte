@@ -496,6 +496,24 @@
 	{/if}
 {/snippet}
 
+{#snippet petStatus(needsFix: boolean)}
+	{#if needsFix}
+		<span
+			class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
+		>
+			<CircleAlert class="size-3.5" aria-hidden="true" />
+			{tw.statusNeedsFix}
+		</span>
+	{:else}
+		<span
+			class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
+		>
+			<Check class="size-3.5" aria-hidden="true" />
+			{tw.statusComplete}
+		</span>
+	{/if}
+{/snippet}
+
 {#snippet petsHeader()}
 	<div class="flex items-start justify-between gap-3">
 		<div>
@@ -553,48 +571,50 @@
 		<ul class="space-y-2">
 			{#each petItems as pet, petIndex (pet.id)}
 				{@const needsFix = flaggedPets.has(petIndex)}
+				{@const compact = layout === 'split'}
+				{@const selected = compact && editingPetId === pet.id}
 				<li>
 					<button
 						type="button"
 						data-testid="wizard-pet-row"
+						aria-current={selected ? 'true' : undefined}
 						disabled={pending}
 						onclick={() => onbeginedit?.(pet.id, false)}
-						class="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {needsFix
-							? 'border-red-200 hover:border-red-300'
-							: 'border-slate-200/80 hover:border-domain-registration-border'}"
+						class="flex min-h-14 w-full gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {compact
+							? 'items-start'
+							: 'items-center'} {selected
+							? 'border-domain-registration-strong bg-domain-registration-subtle'
+							: needsFix
+								? 'border-red-200 hover:border-red-300'
+								: 'border-slate-200/80 hover:border-domain-registration-border'}"
 					>
 						<span
-							class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
+							class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums {selected
+								? 'bg-domain-registration-strong text-white'
+								: 'bg-domain-registration-subtle text-domain-registration-text'}"
 						>
 							{existingPetCount + petIndex + 1}
 						</span>
 						<span class="min-w-0 flex-1">
-							<span class="block truncate text-base font-semibold text-slate-900"
-								>{petRowName(pet)}</span
+							<span
+								class="block text-base font-semibold text-slate-900 {compact
+									? 'break-words'
+									: 'truncate'}">{petRowName(pet)}</span
 							>
 							<span class="block truncate text-sm text-slate-500">{petRowSummary(pet)}</span>
+							{#if compact}
+								<span class="mt-1 block">{@render petStatus(needsFix)}</span>
+							{/if}
 						</span>
-						{#if needsFix}
+						{#if !compact}
+							{@render petStatus(needsFix)}
 							<span
-								class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
+								class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
 							>
-								<CircleAlert class="size-3.5" aria-hidden="true" />
-								{tw.statusNeedsFix}
-							</span>
-						{:else}
-							<span
-								class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
-							>
-								<Check class="size-3.5" aria-hidden="true" />
-								{tw.statusComplete}
+								<PencilLine class="size-3.5" aria-hidden="true" />
+								{tw.edit}
 							</span>
 						{/if}
-						<span
-							class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
-						>
-							<PencilLine class="size-3.5" aria-hidden="true" />
-							{tw.edit}
-						</span>
 					</button>
 				</li>
 			{/each}
@@ -631,7 +651,7 @@
 		{@render existingPetsBlock()}
 		{@render petsAnswerChoice()}
 		{#if showPetList}
-			<div class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+			<div class="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
 				<div class="space-y-3">
 					{@render petsList()}
 					{@render petsAdd()}
