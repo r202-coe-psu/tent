@@ -486,7 +486,7 @@
 		{ label: string; icon: Component; class: string; hint?: string }
 	> = {
 		ok: {
-			label: 'พร้อม',
+			label: 'เพียงพอ',
 			icon: CheckCircle2,
 			class: 'border-emerald-200 bg-emerald-50 text-emerald-900'
 		},
@@ -645,7 +645,7 @@
 		}
 		const willSaveRecipe = canSaveAsRecipe && saveAsRecipe;
 		if (willSaveRecipe && !menuLabel.trim()) {
-			toast.error('กรุณาระบุชื่อเมนูที่แสดง เพื่อใช้เป็นชื่อสูตร');
+			toast.error('กรุณาระบุชื่อเมนู เพื่อใช้เป็นชื่อสูตร');
 			return;
 		}
 
@@ -880,7 +880,7 @@
 		return {
 			icon: CheckCircle2,
 			dotClass: 'bg-sky-100 text-sky-600',
-			title: 'วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว',
+			title: 'วัตถุดิบพร้อมประกอบอาหารแล้ว',
 			description:
 				'วัตถุดิบตรวจรับเข้าโรงครัวเรียบร้อยแล้ว กด "เริ่มปรุงอาหาร" เมื่อเริ่มทำ แล้วกรอกจำนวนที่ปรุงได้จริงเมื่อเสร็จ'
 		};
@@ -956,7 +956,7 @@
 					class="-ml-3 text-white/80 hover:bg-white/10 hover:text-white"
 				/>
 				<h1 class="mt-2 text-xl font-extrabold tracking-tight sm:text-2xl">
-					แผงควบคุมและจัดสรรเครื่องครัวภัยพิบัติ
+					ครัวศูนย์พักพิง วางแผนและติดตามมื้ออาหาร
 				</h1>
 				<p class="mt-1 text-xs text-white/70">
 					บริหารสายการผลิต คำนวณวัตถุดิบและเบิกพัสดุสำหรับมื้ออาหาร
@@ -997,7 +997,7 @@
 					class="flex h-5 w-5 items-center justify-center rounded-full bg-slate-100 text-xs tabular-nums group-data-[state=active]:bg-white/20"
 					>1</span
 				>
-				วางแผนเมนู (BOM)
+				วางแผนเมนู
 			</Tabs.Trigger>
 			<Tabs.Trigger
 				value="B"
@@ -1103,7 +1103,7 @@
 									value="bom"
 									class="rounded px-2 py-1 text-xs font-semibold text-muted-foreground data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-sm"
 								>
-									เลือกจากฐานสูตร (BOM)
+									เลือกจากฐานสูตร
 								</Tabs.Trigger>
 								<Tabs.Trigger
 									value="custom"
@@ -1141,15 +1141,15 @@
 							{#if saveAsRecipe}
 								<p class="mt-1 text-2xs text-muted-foreground">
 									{recipeMode === 'bom'
-										? 'ตั้งชื่อเมนูที่แสดงใหม่ให้ต่างจากสูตรเดิม ระบบจะใช้เป็นชื่อสูตร และใช้จำนวนจานที่ต้องการผลิตเป็นจำนวนจานมาตรฐาน'
-										: 'ใช้ชื่อเมนูที่แสดงเป็นชื่อสูตร และจำนวนจานที่ต้องการผลิตเป็นจำนวนจานมาตรฐาน'}
+										? 'ตั้งชื่อเมนูใหม่ให้ต่างจากสูตรเดิม ระบบจะใช้เป็นชื่อสูตร และใช้จำนวนจานที่ต้องการผลิตเป็นจำนวนจานมาตรฐาน'
+										: 'ใช้ชื่อเมนูเป็นชื่อสูตร และจำนวนจานที่ต้องการผลิตเป็นจำนวนจานมาตรฐาน'}
 								</p>
 							{/if}
 						{/if}
 					</div>
 
 					<div>
-						<Label for="menu-label" class="text-xs">ชื่อเมนูที่แสดง</Label>
+						<Label for="menu-label" class="text-xs">ชื่อเมนู</Label>
 						<Input
 							id="menu-label"
 							bind:value={menuLabel}
@@ -1785,7 +1785,7 @@
 
 						<div class="grid grid-cols-2 gap-3">
 							<div>
-								<Label for="service-ext-volunteers" class="text-xs">แจกอาสาสมัคร/เจ้าหน้าที่</Label>
+								<Label for="service-ext-volunteers" class="text-xs">แจกเจ้าหน้าที่/อาสาสมัคร</Label>
 								<Input
 									id="service-ext-volunteers"
 									type="number"

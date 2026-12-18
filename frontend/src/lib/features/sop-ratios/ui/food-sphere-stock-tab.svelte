@@ -422,7 +422,7 @@
 <div class="space-y-4">
 	<!-- Header + CTAs (same pattern as the stock table) -->
 	<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-		<h2 class="text-lg font-bold text-slate-900 sm:text-xl">วิเคราะห์เสบียงอาหาร</h2>
+		<h2 class="text-lg font-bold text-slate-900 sm:text-xl">วิเคราะห์อาหาร</h2>
 		<div class="flex flex-wrap gap-2 md:justify-end">
 			{#if canEditParams}
 				<Button
@@ -584,11 +584,7 @@
 
 		<!-- Table / Content Area -->
 		{#if isLoading}
-			<div
-				class="flex-1 space-y-3 p-4"
-				role="status"
-				aria-label="กำลังโหลดข้อมูลการวิเคราะห์เสบียงอาหาร"
-			>
+			<div class="flex-1 space-y-3 p-4" role="status" aria-label="กำลังโหลดข้อมูลการวิเคราะห์อาหาร">
 				{#each [0, 1, 2, 3, 4] as i (i)}
 					<div class="h-16 animate-pulse rounded-xl border border-slate-200/80 bg-slate-50"></div>
 				{/each}
