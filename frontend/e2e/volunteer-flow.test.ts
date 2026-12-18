@@ -1014,6 +1014,30 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			expect(leaveWarnings).toEqual([]);
 		});
 
+		await test.step('cancel with unsaved input asks in a dialog, not a browser prompt (#1520)', async () => {
+			await page.goto(`${BASE}/back-office/volunteers`);
+			await page.getByRole('button', { name: 'ประกาศงานอาสาสมัครใหม่', exact: true }).click();
+			await expect(page).toHaveURL(/\/jobs\/new$/);
+			await page.getByLabel(/หัวข้องานอาสาสมัคร/).fill(`ร่างที่ยังไม่บันทึก ${RUN_ID}`);
+			await page.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+
+			const leaveDialog = page.getByRole('alertdialog');
+			await expect(leaveDialog).toContainText('ออกจากหน้านี้โดยไม่บันทึก?');
+			// Staying keeps the page and the typed text.
+			await leaveDialog.getByRole('button', { name: 'อยู่ต่อ' }).click();
+			await expect(leaveDialog).toHaveCount(0);
+			await expect(page).toHaveURL(/\/jobs\/new$/);
+			await expect(page.getByLabel(/หัวข้องานอาสาสมัคร/)).toHaveValue(
+				`ร่างที่ยังไม่บันทึก ${RUN_ID}`
+			);
+
+			// Leaving replays the cancelled navigation.
+			await page.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+			await page.getByRole('alertdialog').getByRole('button', { name: 'ออกโดยไม่บันทึก' }).click();
+			await expect(page).toHaveURL(board);
+			expect(leaveWarnings).toEqual([]);
+		});
+
 		await test.step("a job card's edit button opens the edit page (#639)", async () => {
 			await page.getByRole('button', { name: `แก้ไขงาน ${SECOND_JOB.title}` }).click();
 			await expect(page).toHaveURL(

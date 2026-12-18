@@ -23,7 +23,9 @@
 	 * `domain/shift-batch.ts`, which is pure and unit-tested.
 	 */
 	import { untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { defaults, superForm, setError } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
@@ -282,16 +284,45 @@
 	let savedOnce = false;
 
 	// Ask before leaving with unsaved changes — the reason this form left its modal
-	// (#639): a stray click outside it used to throw the input away.
+	// (#639): a stray click outside it used to throw the input away. The question is a dialog,
+	// not `confirm()`: the navigation is cancelled here, held, and replayed once the user agrees.
+	let pendingLeave = $state<{ url: URL; popDelta: number | null } | null>(null);
+	/** Set when the held navigation is replayed, so the guard lets that one through. */
+	let leaveConfirmed = false;
+
 	beforeNavigate((nav) => {
+		if (leaveConfirmed) {
+			leaveConfirmed = false;
+			return;
+		}
 		if (savedOnce || !form.isTainted()) return;
 		// Refresh / closing the tab: the browser shows its own prompt when cancelled.
-		if (nav.type === 'leave') {
+		if (nav.type === 'leave' || nav.willUnload || nav.to === null) {
 			nav.cancel();
 			return;
 		}
-		if (!confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?')) nav.cancel();
+		nav.cancel();
+		pendingLeave = {
+			url: nav.to.url,
+			popDelta: nav.type === 'popstate' && nav.delta !== undefined ? nav.delta : null
+		};
 	});
+
+	function stayOnForm() {
+		pendingLeave = null;
+	}
+
+	function confirmLeave() {
+		const held = pendingLeave;
+		if (!held) return;
+		pendingLeave = null;
+		leaveConfirmed = true;
+		if (held.popDelta !== null) {
+			history.go(held.popDelta);
+			return;
+		}
+		void goto(held.url);
+	}
 
 	/**
 	 * Tick/untick one master skill. Comparison goes through the catalog, not
@@ -521,3 +552,31 @@
 >
 	{@render jobFormActions()}
 </div>
+
+<AlertDialog.Root
+	open={pendingLeave !== null}
+	onOpenChange={(next) => {
+		if (!next) stayOnForm();
+	}}
+>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="flex items-center gap-2">
+				<TriangleAlert class="h-4.5 w-4.5 text-amber-600" />
+				ออกจากหน้านี้โดยไม่บันทึก?
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				มีข้อมูลที่ยังไม่ได้บันทึก หากออกตอนนี้ข้อมูลที่กรอกไว้จะหายไป
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>อยู่ต่อ</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class="bg-destructive text-white hover:bg-destructive/90"
+				onclick={confirmLeave}
+			>
+				ออกโดยไม่บันทึก
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
