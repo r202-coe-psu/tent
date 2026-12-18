@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { langState } from '$lib/states/i18n.svelte';
+import { formatDisplayDateTime, formatThaiDateTime } from '$lib/utils/date';
 import TicketHistory from './ticket-history.svelte';
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -90,9 +91,11 @@ describe('TicketHistory clear this device (#1516)', () => {
 	});
 
 	it('shows the booking time in the UI language, with no Thai month in English', async () => {
+		// booked now: a fixed date would expire after 30 days and the list would turn empty
+		const bookedAt = new Date().toISOString();
 		localStorage.setItem(
 			STORAGE_KEY,
-			JSON.stringify([{ ...ticket('T-3', 'x'), booked_at: '2026-12-17T13:47:00Z' }])
+			JSON.stringify([{ ...ticket('T-3', 'x'), booked_at: bookedAt }])
 		);
 		unmount(component!);
 		document.body.innerHTML = '';
@@ -101,7 +104,7 @@ describe('TicketHistory clear this device (#1516)', () => {
 		flushSync();
 		await tick();
 		const text = document.body.textContent ?? '';
-		expect(text).toContain('17/12/2569');
-		expect(text).not.toContain('ธ.ค.');
+		expect(text).toContain(formatDisplayDateTime(bookedAt, 'en'));
+		expect(text).not.toContain(formatThaiDateTime(bookedAt));
 	});
 });
