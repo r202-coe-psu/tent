@@ -86,7 +86,7 @@
 		<BackLink
 			anyPrevious
 			href={resolve('/back-office/volunteers')}
-			label="ย้อนกลับไปหน้ากระดานควบคุมงานอาสา"
+			label="ย้อนกลับไปหน้าเลือกงานอาสา"
 			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
 		/>
 
@@ -124,7 +124,7 @@
 		>
 			<p class="text-body font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
 			<Button variant="outline" size="sm" onclick={() => goto(resolve('/back-office/volunteers'))}>
-				กลับไปหน้ากระดานงานอาสา
+				กลับไปหน้าเลือกงานอาสา
 			</Button>
 		</div>
 	{:else}
