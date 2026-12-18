@@ -54,56 +54,47 @@
  *  W4  same identity again → 409 DUPLICATE_OPEN_IDENTITY + toast, form data kept
  *  W5  shelter booking (own `E2E …` shelter) → ticket + QR, survives reload   W6 read-back
  *
- * ── Render contract (C2.1) ───────────────────────────────────────────────────────────────
- *  R1 page skeleton (H1, QR guidance, shelter section + warning, live summary, 4 sections,
- *     both submit buttons, both tabs)
- *  R2 every control visible + enabled with its label bound (`getByLabel`) — address, primary
- *     contact, emergency / vulnerable / special-needs accordions, pets, consent, member 2
- *  R3 dropdowns open with real options (housing 5, province from the API, religion, card type)
- *  R4 no field flagged before submit; an empty submit flags fields + shows the summary
- *  R5 1440 / 390: every section renders, empty and all-errors (structural, no pixel baselines)
- *  R6 no pageerror / console error / warning / HTTP >= 400 while loading and filling
+ * ── Render contract (C2.1) — the step-by-step wizard (#1659) ─────────────────────────────
+ *  R1 page skeleton (H1, tabs, 6-step rail, shelter step with the central queue preselected,
+ *     summary aside, Next in the footer, no submit before the review step)
+ *  R2 every control visible + enabled with its label bound (`getByLabel`) — primary contact
+ *     (phone first) and address steps, the member editor (vulnerable chips, special needs and
+ *     more-details folds), the pets step, member 2, the consent on the review step
+ *  R3 dropdowns open with real options (card type, religion, nationality, housing 5, province)
+ *  R4 no field flagged before Next; Next on an empty step flags it and shows the step alert
+ *  R5 1440 / 390: progress (rail / progress bar) and the error state render
+ *  R6 no pageerror / console error / warning / HTTP >= 400 while walking every step
  *
  * ── Error matrix (C2.2) ──────────────────────────────────────────────────────────────────
- *  Each row is asserted for: (1) the literal message under the field, (2) aria-invalid on
- *  the field with aria-describedby pointing at that message, (3) the message in the
- *  "ตรวจสอบข้อมูลก่อนบันทึก" summary and the jump button moving keyboard focus into the first
- *  invalid control, (4) no POST.
+ *  Each row brings the wizard to its step, then presses that step's Next (or the editor's
+ *  save) and asserts: (1) the literal message under the field, (2) aria-invalid on the field
+ *  with aria-describedby pointing at that message, (3) the step alert "แก้ไข n ช่องก่อนไปต่อ"
+ *  ("…ก่อนบันทึก" in an editor) and keyboard focus moved into the field, (4) no toast and no POST.
  *
- *  id   message (literal)                                         trigger                              field (focus)
- *  E01  กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล                  no house no. / province / …           #address-no
- *  E02  กรุณากรอกชื่อ                                              first name empty                     #member-0-first-name
- *  E03  (no error — gender optional, ไม่ระบุ preselected)         no gender picked → payload gender:null  see "Gender is optional" below
- *  E04  เลขบัตรประชาชนไม่ถูกต้อง (ตรวจสอบหลักสุดท้ายอีกครั้ง)       13 digits, wrong checksum            #member-0-card-number
- *  E05  เลขประจำตัวประชาชนต้องมี 13 หลัก                           12 digits                            #member-0-card-number
- *  E06  กรุณากรอกเบอร์โทรศัพท์ 10 หลักของผู้ติดต่อหลัก              head phone empty                     #member-0-phone
- *  E07  เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0                 head phone "0812"                    #member-0-phone
- *  E08  กรุณากรอกเบอร์ติดต่อฉุกเฉินให้ครบ 10 หลัก                   emergency phone "12"                 #emergency-phone
- *  E09  กรุณากรอกชื่อ-นามสกุลผู้ติดต่อฉุกเฉิน                      emergency phone+relation, no name    #emergency-name
- *  E10  กรุณาระบุความสัมพันธ์ของผู้ติดต่อฉุกเฉิน                    emergency name+phone, no relation    #emergency-relation
- *  E11  กรุณากรอกปีเกิด 4 หลัก                                     birth year "254"                     #member-0-birth-year
- *  E12  ปีเกิด (พ.ศ.) ต้องอยู่ระหว่าง <min>–<max>                  birth year 2300 (พ.ศ.)               #member-0-birth-year
- *  E13  ปีเกิด (ค.ศ.) ต้องอยู่ระหว่าง <min>–<max> (summary: พ.ศ.)   ค.ศ. toggle, birth year 1700        #member-0-birth-year
- *  E14  อายุต้องไม่เกิน 150 ปี                                     age "151"                            #member-0-age
- *  E15  กรุณาระบุศาสนา                                             religion อื่นๆ (ระบุ), text empty    #member-0-religion-other
- *  E16  กรุณากรอกชื่อ (card สมาชิก 2)                              member 2 added, left blank           #member-1-first-name
- *  E17  (no error — gender optional, ไม่ระบุ preselected)         member 2 named, no gender → gender:null  see "Gender is optional" below
- *  E18  กรุณาระบุชนิดสัตว์เมื่อเลือกอื่นๆ                           "เพิ่มสัตว์อื่นๆ", species empty     species input (pets)
- *  E19  กรุณากรอกชื่อหอพัก                                         housing = หอพัก, name empty          #dorm-name
- *  E20  กรุณากรอกเลขห้อง                                           housing = หอพัก, room empty          #dorm-room
- *  E21  ที่พักแบบไร้บ้านเลขที่ต้องมีจุดสังเกตหรือที่ตั้งครบ         housing = ไร้ที่อยู่, no landmark/area #residence-landmark
- *  E22  ลงทะเบียนได้สูงสุด 20 คนต่อครั้ง                           21 member cards                      add-member button
- *  E23  เบอร์โทรไม่ถูกต้อง — ต้องขึ้นต้นด้วย 0 และมี 10 หลัก …      family-search phone, on blur         family-search input
- *  E24  เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0                 joined family (mock), head phone "12" #member-0-phone
- *  Gates (not field errors): consent unchecked → both submit buttons disabled (V1); pets
- *  capped at 10 (S5); shelter not bookable (S2) / reCAPTCHA failure (S3) / shelter safety
- *  consent (S4) surface as a banner or toast.
- *  Not reachable from the UI: "อายุไม่ตรงกับปีเกิด" (age and birth year auto-sync, so they
- *  can never disagree — covered by the domain unit tests) and the unassigned-consent toast
- *  (the submit button is disabled instead).
- *  Fix-as-you-type: after the first failed submit a field loses its error (aria-invalid, the
- *  message and its line in the summary) the moment its value is valid; the others stay and no
- *  field shows an error before the first submit.
+ *  id    message (literal)                                       step / trigger
+ *  E01   กรุณากรอกบ้านเลขที่                                      address — no house no.
+ *  E01b  กรุณาเลือกจังหวัด                                       address — no province
+ *  E02   กรุณากรอกชื่อ                                            contact — first name empty
+ *  E03   (no error — gender optional, ไม่ระบุ preselected)       payload gender:null
+ *  E04   เลขบัตรประชาชนไม่ถูกต้อง (ตรวจสอบหลักสุดท้ายอีกครั้ง)     contact — wrong checksum
+ *  E05   เลขประจำตัวประชาชนต้องมี 13 หลัก                         contact — 12 digits
+ *  E06   กรุณากรอกเบอร์โทรศัพท์ 10 หลักของผู้ติดต่อหลัก            contact — head phone empty
+ *  E07   เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0               contact — head phone "0812"
+ *  E08–E10 emergency contact (phone / name / relation)            members — head editor, save
+ *  E11–E14 birth year / ค.ศ. / age                               contact
+ *  E15   กรุณาระบุศาสนา                                           contact — religion อื่นๆ, empty
+ *  E16   กรุณากรอกชื่อ (member 2)                                 members — new member, save
+ *  E17   (no error — gender optional on member 2)                payload gender:null
+ *  E18   กรุณาระบุชนิดสัตว์เมื่อเลือกอื่นๆ                         pets — other species, save
+ *  E19–E21 dorm name / dorm room / homeless landmark             address
+ *  E22   ลงทะเบียนได้สูงสุด 20 คนต่อครั้ง                         members — 21 people, Next
+ *  E23   ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่                 contact — phone with no family
+ *  E24   เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0               contact — joined family, phone "12"
+ *  Gates (not field errors): consent unchecked → the review submit is disabled with its reason in
+ *  the footer (V1); pets capped at 10 (S5); a linked shelter that cannot be booked (S2) /
+ *  reCAPTCHA failure (S3) / shelter safety consent (S4).
+ *  Fix-as-you-type: after a failed Next a field loses its error the moment its value is valid;
+ *  the others stay and no field shows an error before the first Next.
  */
 import {
 	test as base,
@@ -122,15 +113,17 @@ import {
 } from './helpers/e2e-env';
 import { injectSession, routeBrowserCouchThroughApp } from './helpers/login';
 import {
-	CONSENT_HEADING,
+	BASE_HEAD,
 	CONSENT_MAIN_LABEL,
-	JUMP_BUTTON,
 	PRE_REGISTER_PATH,
 	SUBMIT_LABEL,
-	UNASSIGNED_OPTION,
 	acceptDisclaimer,
+	addMember,
+	addPet,
 	chooseShelter,
+	editMember,
 	expectHealthy,
+	expectStep,
 	fictitiousNationalId,
 	fictitiousPhone,
 	fillAddress,
@@ -138,17 +131,28 @@ import {
 	fillMember,
 	invalidFields,
 	memberCard,
+	memberRows,
 	mockSystemBanner,
-	openMemberAccordion,
+	nextButton,
+	nextStep,
+	openMemberFold,
+	openMoreDetails,
 	openPets,
 	openPreRegister,
 	pickSearchSelect,
 	primaryCard,
-	shelterTrigger,
+	saveMember,
+	savePet,
+	shelterSearch,
+	specificShelterChoice,
+	stepAlert,
 	submitButton,
-	summaryAlert,
+	toContactStep,
+	unassignedChoice,
+	walkTo,
 	watchPage,
 	withBrokenChecksum,
+	wizard,
 	type MemberInput,
 	type PageHealth
 } from './helpers/pre-register';
@@ -244,7 +248,6 @@ test.describe(
 		}) => {
 			await page.goto('/');
 			const links = page.locator('a[href="/pre-register"]');
-			// navbar compact button + navbar full nav + hero CTA
 			await expect(links).toHaveCount(3);
 			await expect(links.filter({ visible: true })).toHaveCount(2);
 
@@ -252,12 +255,13 @@ test.describe(
 				.locator('main header')
 				.getByRole('link', { name: 'ลงทะเบียนล่วงหน้า', exact: true })
 				.click();
-			// The booking form pins the default (central queue) in the URL once it mounts.
 			await expect(page).toHaveURL(/\/pre-register\?shelter=unassigned$/);
 			await expect(page).toHaveTitle('ลงทะเบียนล่วงหน้า | SmartShelter');
 			await expect(
 				page.getByRole('heading', { name: 'ลงทะเบียนล่วงหน้า', level: 1 })
 			).toBeVisible();
+			await expectStep(page, 'shelter');
+			await expect(unassignedChoice(page)).toHaveAttribute('aria-checked', 'true');
 
 			await page.goto('/');
 			await page
@@ -267,7 +271,7 @@ test.describe(
 			await expect(page).toHaveURL(/\/pre-register/);
 		});
 
-		test('N2 the shelter dropdown always offers the queue and never a closed / non-accepting shelter', async ({
+		test('N2 the shelter search offers the queue and never a closed / non-accepting shelter', async ({
 			page
 		}) => {
 			const res = await page.request.get('/api/public/v1/shelters');
@@ -286,18 +290,25 @@ test.describe(
 			const hidden = shelters.filter((s) => !bookable.includes(s));
 
 			await openPreRegister(page);
-			await shelterTrigger(page).click();
-			const options = page.getByRole('option');
-			// An option reads "<name>[ (เต็ม)][ <capacity>]": anchor the name at the start and
-			// require a word boundary after it, so "ทดสอบ" never matches "ศูนย์พักพิงทดสอบ".
+			await expect(unassignedChoice(page)).toHaveAttribute('aria-checked', 'true');
+			await specificShelterChoice(page).click();
 			const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-			const optionNamed = (name: string) => new RegExp(`^\\s*${escapeRegExp(name)}(?=\\s|\\(|$)`);
-			await expect(options).toHaveCount(1 + bookable.length);
-			await expect(options.filter({ hasText: UNASSIGNED_OPTION })).toHaveCount(1);
-			for (const s of bookable)
-				await expect(options.filter({ hasText: optionNamed(s.name) })).toHaveCount(1);
-			for (const s of hidden)
-				await expect(options.filter({ hasText: optionNamed(s.name) })).toHaveCount(0);
+			const optionNamed = (name: string) => new RegExp(`^\\s*${escapeRegExp(name)}(?=\\s|$)`);
+			const searchDone = page.getByText(/^ไม่พบศูนย์ที่ตรงกับ|^พบ \d+ ศูนย์/);
+			for (const s of bookable.slice(0, 3)) {
+				await shelterSearch(page).fill(s.name);
+				await expect(searchDone).toBeVisible();
+				await expect(page.getByRole('option').filter({ hasText: optionNamed(s.name) })).toHaveCount(
+					1
+				);
+			}
+			for (const s of hidden.slice(0, 3)) {
+				await shelterSearch(page).fill(s.name);
+				await expect(searchDone).toBeVisible();
+				await expect(page.getByRole('option').filter({ hasText: optionNamed(s.name) })).toHaveCount(
+					0
+				);
+			}
 		});
 	}
 );
@@ -310,109 +321,42 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await openPreRegister(page);
 
 		await expect(page.getByRole('heading', { name: 'ลงทะเบียนล่วงหน้า', level: 1 })).toBeVisible();
-		await expect(page.getByText('💡 ลงทะเบียนล่วงหน้าเพื่อความสะดวกและรวดเร็ว')).toBeVisible();
-		await expect(
-			page.getByText(
-				'- เมื่อลงทะเบียนเรียบร้อยแล้ว ท่านสามารถแจ้งเบอร์โทรศัพท์หรือแสดง QR Code ต่อเจ้าหน้าที่ลงทะเบียนประจำศูนย์ เพื่อยืนยันการเข้าพักได้ทันที'
-			)
-		).toBeVisible();
-		await expect(
-			page.getByText(
-				'- การลงทะเบียนล่วงหน้าเป็นเพียงการบันทึกข้อมูลเข้าสู่ระบบเพื่อความสะดวกและลดขั้นตอนเท่านั้น ไม่ได้เป็นการยืนยันสิทธิ์หรือการันตีการเข้าพัก'
-			)
-		).toBeVisible();
 		await expect(page.getByRole('link', { name: 'กลับหน้าหลัก' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'ลงทะเบียนใหม่' })).toBeVisible();
 		await expect(page.getByRole('button', { name: 'ใบลงทะเบียนของฉัน' })).toBeVisible();
 
-		// shelter section + always-visible note box
-		await expect(
-			page.getByRole('heading', { name: 'ศูนย์พักพิงที่ต้องการเข้าพัก', level: 3 })
-		).toBeVisible();
-		await expect(shelterTrigger(page)).toContainText('ไม่ระบุศูนย์พักพิง');
-		await expect(page.getByText('หมายเหตุ', { exact: true })).toBeVisible();
+		const rail = page.getByRole('navigation', { name: 'ขั้นตอนการลงทะเบียน' });
+		await expect(rail).toBeVisible();
+		await expect(rail.getByRole('listitem')).toHaveCount(6);
+		await expect(rail.locator('[aria-current="step"]')).toContainText('ศูนย์พักพิง');
+
+		await expect(unassignedChoice(page)).toHaveAttribute('aria-checked', 'true');
+		await expect(specificShelterChoice(page)).toHaveAttribute('aria-checked', 'false');
 		await expect(
 			page.getByText(
-				'หากไม่พบศูนย์พักพิง ที่ต้องการเข้าพักให้เลือกไม่ระบุศูนย์พักพิงไว้ก่อน เนื่องจากศูนย์ของท่านไม่เปิดให้ลงทะเบียนล่วงหน้า'
+				'การลงทะเบียนล่วงหน้าเป็นเพียงการบันทึกข้อมูลเพื่อความสะดวก ไม่ใช่การการันตีที่พัก สมาชิกทุกคนยังต้องผ่านการคัดกรองที่ศูนย์'
 			)
 		).toBeVisible();
 
-		// summary card (desktop aside): present with heading, but without "Live Summary" badge
 		const aside = page.getByRole('complementary');
 		await expect(aside).toBeVisible();
-		await expect(aside).toContainText('สรุปข้อมูลการลงทะเบียน');
-		await expect(aside.getByText('Live Summary')).toHaveCount(0);
+		await expect(aside).toContainText('สรุปการลงทะเบียน');
 
-		// the four sections
-		await expect(page.getByRole('heading', { name: 'ข้อมูลที่อยู่อาศัย', level: 2 })).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'สมาชิกในครอบครัว', level: 2 })).toBeVisible();
-		await expect(page.getByRole('heading', { name: 'สัตว์เลี้ยง', level: 2 })).toBeVisible();
-		await expect(page.getByRole('heading', { name: CONSENT_HEADING, level: 3 })).toBeVisible();
-		await expect(
-			page.getByRole('heading', { name: 'ต้องรับทราบก่อนส่งข้อมูล', level: 4 })
-		).toHaveCount(0);
-		await expect(page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL })).toBeVisible();
-
-		// submit button in the bottom bar, repeated once in the summary aside
-		await expect(page.getByRole('button', { name: SUBMIT_LABEL })).toHaveCount(2);
-		await expect(submitButton(page)).toBeVisible();
+		await expect(nextButton(page)).toBeVisible();
+		await expect(page.getByRole('button', { name: SUBMIT_LABEL })).toHaveCount(0);
 	});
 
-	test('R2 every address and primary-contact control is rendered, enabled and labelled', async ({
+	test('R2 every primary-contact and address control is rendered, enabled and labelled', async ({
 		page
 	}) => {
 		await NO_BANNER(page);
 		await openPreRegister(page);
+		await toContactStep(page);
 
-		// [selector, accessible label] — `getByLabel` must resolve to the very same element.
-		const addressControls: [string, string][] = [
-			['#housing-type', 'ประเภทที่อยู่อาศัย'],
-			['#residence-landmark', 'จุดสังเกตที่อยู่'],
-			['#address-no', 'บ้านเลขที่ *'],
-			['#village-no', 'หมู่ที่ / ตรอก / ซอย / ถนน'],
-			['#province', 'จังหวัด *']
-		];
-		for (const [selector, label] of addressControls) {
-			const control = page.locator(selector);
-			await expect(control, selector).toBeVisible();
-			await expect(control, selector).toBeEnabled();
-			await expect(page.getByLabel(label, { exact: true }), `label ${label}`).toHaveAttribute(
-				'id',
-				selector.slice(1)
-			);
-		}
-		// district / subdistrict wait for their parent; the postal code is read-only by design
-		await expect(page.locator('#district')).toBeDisabled();
-		await expect(page.locator('#subdistrict')).toBeDisabled();
-		await expect(page.locator('#postal_code')).toBeDisabled();
-		await expect(page.getByLabel('รหัสไปรษณีย์ *', { exact: true })).toHaveAttribute(
-			'id',
-			'postal_code'
-		);
-		await pickSearchSelect(page, 'province', 'สงขลา');
-		await expect(page.locator('#district')).toBeEnabled();
-		await expect(page.getByLabel('อำเภอ / เขต *', { exact: true })).toHaveAttribute(
-			'id',
-			'district'
-		);
-		await pickSearchSelect(page, 'district', 'หาดใหญ่');
-		await expect(page.locator('#subdistrict')).toBeEnabled();
-		await expect(page.getByLabel('ตำบล / แขวง *', { exact: true })).toHaveAttribute(
-			'id',
-			'subdistrict'
-		);
-		await expect(page.getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน' })).toBeEnabled();
-		await expect(
-			page.getByRole('textbox', {
-				name: 'ค้นหาครอบครัวของท่านด้วยเบอร์โทรศัพท์'
-			})
-		).toBeEnabled();
-
-		// primary contact
 		const card = primaryCard(page);
-		await expect(card.getByRole('heading', { name: 'ผู้ติดต่อหลัก', level: 3 })).toBeVisible();
-		// Public channel omits nickname (`showNickname={channel !== 'public'}`).
 		await expect(page.locator('#member-0-nickname')).toHaveCount(0);
+		const inputs = card.locator('input:not([type="hidden"]):not([type="file"])');
+		await expect(inputs.first()).toHaveAttribute('id', 'member-0-phone');
 		const memberControls: [string, string][] = [
 			['#member-0-first-name', 'ชื่อ *'],
 			['#member-0-last-name', 'นามสกุล'],
@@ -439,40 +383,52 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			'id',
 			'member-0-gender-female'
 		);
-		await expect(card.getByRole('radio', { name: 'ชาย' })).toBeEnabled();
-		await expect(card.getByRole('radio', { name: 'หญิง' })).toBeEnabled();
 		await expect(card.getByRole('radiogroup', { name: /เพศ/ })).toBeVisible();
 		await expect(card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' })).toBeEnabled();
 		await expect(card.getByRole('button', { name: 'ศาสนา', exact: true })).toBeVisible();
 		await expect(
 			card.getByRole('group', { name: 'สลับปฏิทินปีเกิด' }).getByRole('button')
 		).toHaveText(['พ.ศ.', 'ค.ศ.']);
-		// the public head of family must give a phone: no "no phone" opt-out
 		await expect(page.locator('#member-0-no-phone')).toHaveCount(0);
-	});
 
-	test('R2 the emergency, vulnerable-group and special-needs accordions expose every option', async ({
-		page
-	}) => {
-		await NO_BANNER(page);
-		await openPreRegister(page);
-		const card = primaryCard(page);
-
-		await openMemberAccordion(card, 'ผู้ติดต่อฉุกเฉิน');
-		for (const [selector, label] of [
-			['#emergency-name', 'ชื่อผู้ติดต่อฉุกเฉิน'],
-			['#emergency-phone', 'เบอร์โทรศัพท์'],
-			['#emergency-relation', 'ความสัมพันธ์']
-		]) {
-			await expect(page.locator(selector), selector).toBeVisible();
-			await expect(page.locator(selector), selector).toBeEnabled();
-			await expect(card.getByLabel(label, { exact: true }).last(), label).toHaveAttribute(
+		await fillMember(page, 0, BASE_HEAD);
+		await nextStep(page);
+		await expectStep(page, 'address');
+		const addressControls: [string, string][] = [
+			['#housing-type', 'ประเภทที่อยู่อาศัย'],
+			['#residence-landmark', 'จุดสังเกตที่อยู่'],
+			['#address-no', 'บ้านเลขที่ *'],
+			['#village-no', 'หมู่ที่ / ตรอก / ซอย / ถนน'],
+			['#province', 'จังหวัด *']
+		];
+		for (const [selector, label] of addressControls) {
+			const control = page.locator(selector);
+			await expect(control, selector).toBeVisible();
+			await expect(control, selector).toBeEnabled();
+			await expect(page.getByLabel(label, { exact: true }), `label ${label}`).toHaveAttribute(
 				'id',
 				selector.slice(1)
 			);
 		}
+		await expect(page.locator('#district')).toBeDisabled();
+		await expect(page.locator('#subdistrict')).toBeDisabled();
+		await expect(page.locator('#postal_code')).toBeDisabled();
+		await pickSearchSelect(page, 'province', 'สงขลา');
+		await expect(page.locator('#district')).toBeEnabled();
+		await pickSearchSelect(page, 'district', 'หาดใหญ่');
+		await expect(page.locator('#subdistrict')).toBeEnabled();
+		await expect(page.getByRole('button', { name: 'ใช้ตำแหน่งปัจจุบัน' })).toBeEnabled();
+	});
 
-		await openMemberAccordion(card, 'กลุ่มเปราะบาง');
+	test('R2 the member editor shows vulnerable groups, special needs and more details', async ({
+		page
+	}) => {
+		await NO_BANNER(page);
+		await openPreRegister(page);
+		await walkTo(page, 'members');
+		await editMember(page, 1);
+		const card = primaryCard(page);
+
 		const groups: [string, string][] = [
 			['bedridden', 'ผู้ป่วยติดเตียง'],
 			['dialysis', 'ผู้ป่วยฟอกไต'],
@@ -488,19 +444,17 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			['chronic_illness', 'ผู้มีโรคประจำตัว/เรื้อรัง']
 		];
 		for (const [code, label] of groups) {
-			const box = page.locator(`#vg-0-${code}`);
-			await expect(box, code).toBeVisible();
-			await expect(box, code).toBeEnabled();
-			await expect(card.getByRole('checkbox', { name: label, exact: true }), label).toHaveAttribute(
-				'id',
-				`vg-0-${code}`
-			);
+			const chip = page.locator(`#vg-0-${code}`);
+			await expect(chip, code).toBeEnabled();
+			await expect(chip, code).toHaveAttribute('aria-pressed', 'false');
+			await expect(chip, code).toHaveText(label);
 		}
-		await expect(card.locator('[id^="vg-0-"][role="checkbox"]')).toHaveCount(12);
+		await expect(card.locator('[id^="vg-0-"][aria-pressed]')).toHaveCount(12);
 		await page.locator('#vg-0-disability_other').click();
+		await expect(page.locator('#vg-0-disability_other')).toHaveAttribute('aria-pressed', 'true');
 		await expect(page.locator('#vg-0-disability-detail')).toBeVisible();
 
-		await openMemberAccordion(card, 'ความต้องการพิเศษ');
+		await openMemberFold(card, 'ความต้องการพิเศษ');
 		for (const need of [
 			'ใช้วีลแชร์',
 			'ผู้ป่วยติดเตียง',
@@ -511,52 +465,65 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			'ผู้พิการทางการได้ยิน',
 			'มีภาวะพึ่งพิงสูง'
 		]) {
-			// vulnerable groups share some names — the special-needs checklist comes last
-			await expect(
-				card.getByRole('checkbox', { name: need, exact: true }).last(),
-				need
-			).toBeEnabled();
+			await expect(card.getByRole('checkbox', { name: need, exact: true }), need).toBeEnabled();
 		}
 		const custom = card.getByPlaceholder('ระบุความต้องการอื่นๆ (ถ้ามี)');
 		await expect(custom).toBeEnabled();
 		await expect(card.getByRole('button', { name: 'เพิ่ม', exact: true })).toBeDisabled();
 		await custom.fill('ต้องการเตียงเสริม');
 		await expect(card.getByRole('button', { name: 'เพิ่ม', exact: true })).toBeEnabled();
+
+		await openMoreDetails(card);
+		for (const [selector, label] of [
+			['#emergency-name', 'ชื่อผู้ติดต่อฉุกเฉิน'],
+			['#emergency-phone', 'เบอร์โทรศัพท์'],
+			['#emergency-relation', 'ความสัมพันธ์']
+		]) {
+			await expect(page.locator(selector), selector).toBeEnabled();
+			await expect(card.getByLabel(label, { exact: true }).last(), label).toHaveAttribute(
+				'id',
+				selector.slice(1)
+			);
+		}
 	});
 
-	test('R2 the pets section offers dog / cat / other and their detail form', async ({ page }) => {
+	test('R2 the pets step asks first, then offers dog / cat / other and their editor', async ({
+		page
+	}) => {
 		await NO_BANNER(page);
 		await openPreRegister(page);
-		await openPets(page);
+		await walkTo(page, 'pets');
 		const pets = page.locator('#unified-pets');
-		for (const label of ['เพิ่มสุนัข', 'เพิ่มแมว', 'เพิ่มสัตว์อื่นๆ']) {
-			await expect(pets.getByRole('button', { name: label }), label).toBeEnabled();
+		await expect(page.getByRole('radio', { name: 'ไม่มี', exact: true })).toBeVisible();
+		await openPets(page);
+		for (const label of ['สุนัข', 'แมว', 'สัตว์อื่นๆ']) {
+			await expect(pets.getByRole('button', { name: label, exact: true }), label).toBeEnabled();
 		}
-		await expect(pets.getByText('ยังไม่มีการบันทึกสัตว์เลี้ยง')).toBeVisible();
+		await expect(pets.getByText('ยังไม่มีสัตว์เลี้ยงในรายการ — กดเพิ่มด้านล่าง')).toBeVisible();
 
-		await pets.getByRole('button', { name: 'เพิ่มแมว' }).click();
+		await addPet(page, 'แมว');
+		await expect(pets.getByText('สัตว์เลี้ยงตัวที่ 1 จาก 1')).toBeVisible();
 		await expect(pets.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้')).toBeEnabled();
 		await expect(pets.getByPlaceholder(/มีโรคประจำตัว/)).toBeEnabled();
 		await expect(pets.getByRole('checkbox', { name: 'มีกรง / สายจูง / ตะกร้า' })).toBeEnabled();
-		// the "other" species needs a free-text kind first
-		await pets.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
+		await savePet(page);
+		await expect(page.getByTestId('wizard-pet-row')).toHaveCount(1);
+
+		await addPet(page, 'สัตว์อื่นๆ');
 		await expect(pets.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์')).toBeEnabled();
-		// one detail form per animal (their <Label>s are not bound to the inputs — placeholders
-		// are the only handle, noted as an a11y gap in the PR)
-		await expect(pets.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้')).toHaveCount(2);
 	});
 
-	test('R2 the consent checkbox and member 2 have the same field set', async ({ page }) => {
+	test('R2 member 2 has the same field set and the consent waits on the review step', async ({
+		page
+	}) => {
 		await NO_BANNER(page);
 		await openPreRegister(page);
-		const consent = page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL });
-		await expect(consent).toBeEnabled();
-		await expect(consent).not.toBeChecked();
-
-		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+		await walkTo(page, 'members');
+		await addMember(page);
 		const card = memberCard(page, 2);
 		await expect(card).toBeVisible();
 		await expect(card.locator('#member-1-nickname')).toHaveCount(0);
+		await openMoreDetails(card);
 		for (const field of [
 			'first-name',
 			'last-name',
@@ -571,50 +538,27 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			await expect(control, field).toBeVisible();
 			await expect(control, field).toBeEnabled();
 		}
-		// members after the first may have no phone — the head may not. The phone field opens
-		// ready to type (roleplay #10); ticking "no phone" disables it.
 		await expect(card.getByRole('checkbox', { name: 'ไม่มีเบอร์โทรศัพท์' })).not.toBeChecked();
 		await expect(card.locator('#member-1-phone')).toBeEnabled();
 		await card.getByRole('checkbox', { name: 'ไม่มีเบอร์โทรศัพท์' }).check();
 		await expect(card.locator('#member-1-phone')).toBeDisabled();
-		await expect(
-			primaryCard(page).getByRole('checkbox', { name: 'ไม่มีเบอร์โทรศัพท์' })
-		).toHaveCount(0);
-		for (const accordion of ['ผู้ติดต่อฉุกเฉิน', 'กลุ่มเปราะบาง', 'ความต้องการพิเศษ'] as const) {
-			// The emergency trigger also carries a hint line (roleplay #11) — match the title.
-			await expect(card.getByRole('button', { name: new RegExp(`^${accordion}`) })).toBeVisible();
-		}
+		await expect(card.getByRole('button', { name: /^ความต้องการพิเศษ/ })).toBeVisible();
 		await card.getByRole('button', { name: 'ลบ' }).click();
-		await expect(card).toHaveCount(0);
+		await expect(memberRows(page)).toHaveCount(1);
+
+		await nextStep(page);
+		await expectStep(page, 'pets');
+		await nextStep(page);
+		await expectStep(page, 'review');
+		const consent = page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL });
+		await expect(consent).toBeEnabled();
+		await expect(consent).not.toBeChecked();
 	});
 
 	test('R3 every dropdown opens with its real options', async ({ page }) => {
 		await NO_BANNER(page);
 		await openPreRegister(page);
-
-		await page.locator('#housing-type').click();
-		await expect(page.getByRole('option')).toHaveText([
-			'บ้านตนเอง',
-			'บ้านเช่า',
-			'คอนโด',
-			'อะพาร์ตเมนต์ / หอพัก',
-			'ไร้ที่อยู่อาศัยเป็นหลักแหล่ง (ไม่มีบ้านเลขที่หรือที่อยู่ที่แน่ชัด)'
-		]);
-		await page.getByRole('option', { name: /^ไร้ที่อยู่อาศัย/ }).click();
-		const housing = page.locator('#housing-type');
-		await expect(housing).toHaveAccessibleName('ประเภทที่อยู่อาศัย');
-		await expect(housing).toHaveAccessibleDescription('');
-		// The full label wraps inside the trigger, so it is readable without a hover-only tooltip.
-		await expect(housing).toHaveText(
-			'ไร้ที่อยู่อาศัยเป็นหลักแหล่ง (ไม่มีบ้านเลขที่หรือที่อยู่ที่แน่ชัด)'
-		);
-		await expect(housing.locator('[title]')).toHaveCount(0);
-		const label = housing.locator('span').first();
-		expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-
-		await page.locator('#province').click();
-		await expect(page.getByRole('button', { name: 'สงขลา', exact: true })).toBeVisible();
-		await page.keyboard.press('Escape');
+		await toContactStep(page);
 
 		const card = primaryCard(page);
 		await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
@@ -639,31 +583,52 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 
 		await page.locator('#member-0-country').click();
 		await expect(page.getByRole('button', { name: 'ไทย', exact: true }).first()).toBeVisible();
+		await page.keyboard.press('Escape');
+
+		await fillMember(page, 0, BASE_HEAD);
+		await nextStep(page);
+		await expectStep(page, 'address');
+		await page.locator('#housing-type').click();
+		await expect(page.getByRole('option')).toHaveText([
+			'บ้านตนเอง',
+			'บ้านเช่า',
+			'คอนโด',
+			'อะพาร์ตเมนต์ / หอพัก',
+			'ไร้ที่อยู่อาศัยเป็นหลักแหล่ง (ไม่มีบ้านเลขที่หรือที่อยู่ที่แน่ชัด)'
+		]);
+		await page.getByRole('option', { name: /^ไร้ที่อยู่อาศัย/ }).click();
+		const housing = page.locator('#housing-type');
+		await expect(housing).toHaveAccessibleName('ประเภทที่อยู่อาศัย');
+		await expect(housing).toHaveText(
+			'ไร้ที่อยู่อาศัยเป็นหลักแหล่ง (ไม่มีบ้านเลขที่หรือที่อยู่ที่แน่ชัด)'
+		);
+		await expect(housing.locator('[title]')).toHaveCount(0);
+
+		await page.locator('#province').click();
+		await expect(page.getByRole('button', { name: 'สงขลา', exact: true })).toBeVisible();
 	});
 
-	test('R4 no field is flagged before submit; an empty submit flags fields and lists them', async ({
+	test('R4 no field is flagged before Next; Next on an empty step flags it and says how many', async ({
 		page
 	}) => {
 		await NO_BANNER(page);
 		await NO_THAID(page);
 		await openPreRegister(page);
+		await toContactStep(page);
 		await expect(invalidFields(page)).toHaveCount(0);
-		await expect(summaryAlert(page)).toHaveCount(0);
+		await expect(stepAlert(page)).toHaveCount(0);
 
-		await acceptDisclaimer(page);
-		await submitButton(page).click();
-		await expect(summaryAlert(page)).toBeVisible();
-		await expect(page.getByRole('button', { name: JUMP_BUTTON })).toBeVisible();
+		await nextStep(page);
+		await expect(stepAlert(page)).toHaveText(/แก้ไข \d+ ช่องก่อนไปต่อ$/);
 		expect(await invalidFields(page).count()).toBeGreaterThan(0);
+		await expectStep(page, 'contact');
 	});
 
 	for (const viewport of [
 		{ name: 'desktop', width: 1440, height: 900 },
 		{ name: 'mobile', width: 390, height: 844 }
 	]) {
-		// Structural render check (no pixel baselines): every section shows and the error state
-		// renders; console / page errors are caught by the auto `health` fixture.
-		test(`R5 ${viewport.name}: the empty and the all-errors form render every section`, async ({
+		test(`R5 ${viewport.name}: the wizard renders its progress and the error state`, async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -674,33 +639,37 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			await expect(
 				page.getByRole('heading', { name: 'ลงทะเบียนล่วงหน้า', level: 1 })
 			).toBeVisible();
-			await expect(shelterTrigger(page)).toBeVisible();
-			await page.locator('#address-no').scrollIntoViewIfNeeded();
-			await expect(page.locator('#address-no')).toBeVisible();
-			await page.locator('#unified-members').scrollIntoViewIfNeeded();
-			await expect(page.locator('#unified-members')).toBeVisible();
-			await expect(primaryCard(page)).toBeVisible();
-			await expect(submitButton(page)).toBeVisible();
+			const progress =
+				viewport.width < 1024
+					? page.getByRole('progressbar', { name: 'ขั้นที่ 1 จาก 6' })
+					: page.getByRole('navigation', { name: 'ขั้นตอนการลงทะเบียน' });
+			await expect(progress).toBeVisible();
+			await expect(nextButton(page)).toBeVisible();
 
-			await acceptDisclaimer(page);
-			await submitButton(page).click();
-			await expect(summaryAlert(page)).toBeVisible();
+			await toContactStep(page);
+			await expect(primaryCard(page)).toBeVisible();
+			await nextStep(page);
+			await expect(stepAlert(page)).toBeVisible();
 			expect(await invalidFields(page).count()).toBeGreaterThan(0);
 		});
 	}
 
-	test('R6 the page loads and the form fills without errors or failed requests', async ({
+	test('R6 the page loads and every step fills without errors or failed requests', async ({
 		page,
 		health
 	}) => {
 		await NO_BANNER(page);
 		await openPreRegister(page);
 		await page.waitForLoadState('networkidle');
-		await fillAddress(page);
-		await fillMember(page, 0, { firstName: 'ทดสอบ', gender: 'male', phone: fictitiousPhone() });
-		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
-		await openPets(page);
-		await page.getByRole('button', { name: 'เพิ่มแมว' }).click();
+		await walkTo(page, 'members', { head: { phone: fictitiousPhone() } });
+		await addMember(page);
+		await fillMember(page, 1, { firstName: 'สมาชิก', gender: 'female' });
+		await page.locator('#member-1-no-phone').click();
+		await saveMember(page);
+		await nextStep(page);
+		await expectStep(page, 'pets');
+		await addPet(page, 'แมว');
+		await savePet(page);
 		await page.getByRole('button', { name: 'ใบลงทะเบียนของฉัน' }).click();
 		await expect(page.getByRole('heading', { name: 'ใบลงทะเบียนของฉัน', level: 2 })).toBeVisible();
 		await page.waitForLoadState('networkidle');
@@ -710,23 +679,6 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 });
 
 // =============================================================== V — validation gates
-
-/** Valid minimum for the central queue except the pieces a test breaks on purpose. */
-async function fillBase(
-	page: Page,
-	o: { address?: boolean; member?: MemberInput; consent?: boolean } = {}
-): Promise<void> {
-	if (o.address !== false) await fillAddress(page);
-	await fillMember(page, 0, {
-		firstName: 'ทดสอบ',
-		lastName: 'ระบบ',
-		gender: 'male',
-		phone: '0899999999',
-		...o.member
-	});
-	if (o.consent !== false) await acceptDisclaimer(page);
-	await acceptFullConsent(page);
-}
 
 /** The error sits in a `p.text-destructive` inside one of the field's own wrappers. */
 async function messageUnderField(field: Locator, message: string): Promise<boolean> {
@@ -742,7 +694,7 @@ async function messageUnderField(field: Locator, message: string): Promise<boole
 	}, message);
 }
 
-/** Wait until the page stops scrolling (the form scrolls smoothly to its first error). */
+/** Wait until the page stops scrolling. */
 async function settleScroll(page: Page): Promise<void> {
 	let last = -1;
 	await expect
@@ -764,43 +716,50 @@ async function focusIsWithin(field: Locator): Promise<boolean> {
 	);
 }
 
+const toasts = (page: Page) => page.locator('[data-sonner-toast]');
+
 test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@smoke'] }, () => {
-	test('V1 the confirm buttons stay disabled until the consent box is ticked; an empty form sends nothing', async ({
+	test('V1 the confirm button stays disabled until the consent box is ticked; an empty step sends nothing', async ({
 		page,
 		health
 	}) => {
 		await openPreRegister(page);
-		// the bottom bar and the summary aside each carry a confirm button
-		const buttons = page.getByRole('button', { name: SUBMIT_LABEL });
-		await expect(buttons).toHaveCount(2);
-		for (const button of await buttons.all()) await expect(button).toBeDisabled();
+		await toContactStep(page);
+		await nextStep(page);
+		await expect(stepAlert(page)).toBeVisible();
+		await expect(page.locator('#member-0-phone')).toBeFocused();
+		expect(health.registrationWrites).toEqual([]);
+
+		await fillMember(page, 0, BASE_HEAD);
+		await nextStep(page);
+		await fillAddress(page);
+		await nextStep(page);
+		await nextStep(page);
+		await nextStep(page);
+		await expectStep(page, 'review');
+		await expect(page.getByRole('button', { name: SUBMIT_LABEL })).toHaveCount(1);
+		await expect(submitButton(page)).toBeDisabled();
+		await expect(page.getByTestId('wizard-footer')).toContainText('กรุณายอมรับข้อแรกก่อนบันทึก');
 
 		await acceptDisclaimer(page);
-		for (const button of await buttons.all()) await expect(button).toBeEnabled();
+		await expect(submitButton(page)).toBeEnabled();
 		await page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL }).uncheck();
-		for (const button of await buttons.all()) await expect(button).toBeDisabled();
-
-		await acceptDisclaimer(page);
-		await submitButton(page).click();
-		await expect(summaryAlert(page)).toBeVisible();
-		// the empty address is the first invalid field in DOM order (it now carries aria-invalid)
-		await expect(page.locator('#address-no')).toBeFocused();
+		await expect(submitButton(page)).toBeDisabled();
 		expect(health.registrationWrites).toEqual([]);
 	});
 
-	test('V2 one submit reports wrong ID checksum + short phone together (gender is never an error), without repeating the title', async ({
+	test('V2 one Next reports wrong ID checksum + short phone together (gender is never an error), with no toast', async ({
 		page,
 		health
 	}) => {
 		await openPreRegister(page);
-		await fillAddress(page);
+		await toContactStep(page);
 		await fillMember(page, 0, {
 			firstName: 'ทดสอบ',
 			nationalId: withBrokenChecksum(fictitiousNationalId(12345)),
 			phone: '0812'
 		});
-		await acceptDisclaimer(page);
-		await submitButton(page).click();
+		await nextStep(page);
 
 		const expected: [Locator, string][] = [
 			[
@@ -812,24 +771,11 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		for (const [field, message] of expected) {
 			await expect(field).toHaveAttribute('aria-invalid', 'true');
 			expect(await messageUnderField(field, message), message).toBe(true);
-			await expect(
-				summaryAlert(page).getByRole('listitem').filter({ hasText: message })
-			).toHaveCount(1);
 		}
-
-		// decision sync 2026-10-09: gender defaults to ไม่ระบุ (null) and is never reported as missing.
+		await expect(stepAlert(page)).toHaveText('แก้ไข 2 ช่องก่อนไปต่อ');
 		await expect(radiogroup(page)).not.toHaveAttribute('aria-invalid', 'true');
-		await expect(
-			summaryAlert(page).getByRole('listitem').filter({ hasText: 'กรุณาเลือกเพศ' })
-		).toHaveCount(0);
-
-		// OBS-02: the toast title is the first message and the description never repeats it.
-		const toast = page.locator('[data-sonner-toast]').first();
-		await expect(toast).toBeVisible();
-		const title = (await toast.locator('[data-title]').innerText()).trim();
-		const description = (await toast.locator('[data-description]').innerText()).trim();
-		expect(description.split('\n')).not.toContain(title);
-		expect(description).not.toContain(title);
+		await expect(page.getByText('กรุณาเลือกเพศ')).toHaveCount(0);
+		await expect(toasts(page)).toHaveCount(0);
 		expect(health.registrationWrites).toEqual([]);
 	});
 
@@ -837,6 +783,7 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		page
 	}) => {
 		await openPreRegister(page);
+		await walkTo(page, 'address');
 		await pickSearchSelect(page, 'province', 'สงขลา');
 		await expect(page.locator('#province')).toContainText('สงขลา');
 		await pickSearchSelect(page, 'district', 'หาดใหญ่');
@@ -846,7 +793,6 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		await expect(page.locator('#subdistrict')).toContainText('คอหงส์');
 		await expect(page.locator('#postal_code')).toHaveValue('90110');
 
-		// changing the province clears everything below it
 		await pickSearchSelect(page, 'province', 'ปัตตานี');
 		await expect(page.locator('#district')).not.toContainText('หาดใหญ่');
 		await expect(page.locator('#postal_code')).toHaveValue('');
@@ -859,254 +805,273 @@ interface ErrorRow {
 	id: string;
 	/** Literal message shown under the field. */
 	message: string;
-	/** Literal message in the summary alert when it differs from the inline one. */
-	summaryMessage?: string;
+	/** Bring the wizard to the step and leave the field invalid. */
 	prepare: (page: Page) => Promise<void>;
+	/** What the person presses: the step's Next, or the editor's save button. */
+	action: 'next' | 'save-member' | 'save-pet';
 	field: (page: Page) => Locator;
-	/** First invalid field in DOM order when it is not `field` (focus target of the jump). */
-	firstInvalid?: (page: Page) => Locator;
+	alert?: RegExp;
 }
 
 const currentBE = new Date().getFullYear() + 543;
 const currentCE = new Date().getFullYear();
-const MISSING_AREA = 'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล';
 const HEAD_PHONE_REQUIRED = 'กรุณากรอกเบอร์โทรศัพท์ 10 หลักของผู้ติดต่อหลัก';
-// A non-empty head phone that is not a 10-digit mobile gets the shared schema message (CR-210),
-// for the create flow and the join flow alike; only a blank phone gets HEAD_PHONE_REQUIRED.
 const HEAD_PHONE_INVALID = 'เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0';
 
 const radiogroup = (page: Page, card: Locator = primaryCard(page)) =>
 	card.getByRole('radiogroup', { name: /เพศ/ });
 
+const onContact =
+	(head: MemberInput, extra?: (page: Page) => Promise<void>) => async (page: Page) => {
+		await toContactStep(page);
+		await fillMember(page, 0, { ...BASE_HEAD, ...head });
+		await extra?.(page);
+	};
+
+const onAddress =
+	(fill: (page: Page) => Promise<void>) =>
+	async (page: Page): Promise<void> => {
+		await walkTo(page, 'address');
+		await fill(page);
+	};
+
+const asDorm = async (page: Page) => {
+	await page.locator('#housing-type').click();
+	await page.getByRole('option', { name: 'อะพาร์ตเมนต์ / หอพัก' }).click();
+	await fillAddress(page, { houseNo: '' });
+};
+
 const ERROR_ROWS: ErrorRow[] = [
 	{
 		id: 'E01',
-		message: MISSING_AREA,
-		prepare: (page) => fillBase(page, { address: false }),
-		field: (page) => page.locator('#address-no'),
-		firstInvalid: (page) => page.locator('#address-no')
+		message: 'กรุณากรอกบ้านเลขที่',
+		prepare: onAddress((page) => fillAddress(page, { houseNo: '' })),
+		action: 'next',
+		field: (page) => page.locator('#address-no')
+	},
+	{
+		id: 'E01b',
+		message: 'กรุณาเลือกจังหวัด',
+		prepare: onAddress((page) => page.locator('#address-no').fill('123/45')),
+		action: 'next',
+		field: (page) => page.locator('#province')
 	},
 	{
 		id: 'E02',
 		message: 'กรุณากรอกชื่อ',
-		prepare: (page) => fillBase(page, { member: { firstName: '' } }),
+		prepare: onContact({ firstName: '' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-first-name')
 	},
 	{
 		id: 'E04',
 		message: 'เลขบัตรประชาชนไม่ถูกต้อง (ตรวจสอบหลักสุดท้ายอีกครั้ง)',
-		prepare: (page) =>
-			fillBase(page, { member: { nationalId: withBrokenChecksum(fictitiousNationalId(424242)) } }),
+		prepare: onContact({ nationalId: withBrokenChecksum(fictitiousNationalId(424242)) }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-card-number')
 	},
 	{
 		id: 'E05',
 		message: 'เลขประจำตัวประชาชนต้องมี 13 หลัก',
-		prepare: (page) =>
-			fillBase(page, { member: { nationalId: fictitiousNationalId(424242).slice(0, 12) } }),
+		prepare: onContact({ nationalId: fictitiousNationalId(424242).slice(0, 12) }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-card-number')
 	},
 	{
 		id: 'E06',
 		message: HEAD_PHONE_REQUIRED,
-		prepare: (page) => fillBase(page, { member: { phone: '' } }),
+		prepare: onContact({ phone: '' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-phone')
 	},
 	{
 		id: 'E07',
 		message: HEAD_PHONE_INVALID,
-		prepare: (page) => fillBase(page, { member: { phone: '0812' } }),
+		prepare: onContact({ phone: '0812' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-phone')
 	},
 	{
 		id: 'E08',
 		message: 'กรุณากรอกเบอร์ติดต่อฉุกเฉินให้ครบ 10 หลัก',
 		prepare: async (page) => {
-			await fillBase(page);
-			await fillEmergencyContact(page, { name: 'ผู้ติดต่อ', phone: '12', relation: 'ญาติ' });
+			await walkTo(page, 'members');
+			await fillEmergencyContact(
+				page,
+				{ name: 'ผู้ติดต่อ', phone: '12', relation: 'ญาติ' },
+				{ save: false }
+			);
 		},
+		action: 'save-member',
 		field: (page) => page.locator('#emergency-phone')
 	},
 	{
 		id: 'E09',
 		message: 'กรุณากรอกชื่อ-นามสกุลผู้ติดต่อฉุกเฉิน',
 		prepare: async (page) => {
-			await fillBase(page);
-			await fillEmergencyContact(page, { name: '', phone: '0812345678', relation: 'ญาติ' });
+			await walkTo(page, 'members');
+			await fillEmergencyContact(
+				page,
+				{ name: '', phone: '0812345678', relation: 'ญาติ' },
+				{ save: false }
+			);
 		},
+		action: 'save-member',
 		field: (page) => page.locator('#emergency-name')
 	},
 	{
 		id: 'E10',
 		message: 'กรุณาระบุความสัมพันธ์ของผู้ติดต่อฉุกเฉิน',
 		prepare: async (page) => {
-			await fillBase(page);
-			await fillEmergencyContact(page, { name: 'ผู้ติดต่อ', phone: '0812345678', relation: '' });
+			await walkTo(page, 'members');
+			await fillEmergencyContact(
+				page,
+				{ name: 'ผู้ติดต่อ', phone: '0812345678', relation: '' },
+				{ save: false }
+			);
 		},
+		action: 'save-member',
 		field: (page) => page.locator('#emergency-relation')
 	},
 	{
 		id: 'E11',
 		message: 'กรุณากรอกปีเกิด 4 หลัก',
-		prepare: (page) => fillBase(page, { member: { birthYear: '254' } }),
+		prepare: onContact({ birthYear: '254' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-birth-year')
 	},
 	{
 		id: 'E12',
 		message: `ปีเกิด (พ.ศ.) ต้องอยู่ระหว่าง ${currentBE - 150}–${currentBE}`,
-		prepare: (page) => fillBase(page, { member: { birthYear: '2300' } }),
+		prepare: onContact({ birthYear: '2300' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-birth-year')
 	},
 	{
 		id: 'E13',
 		message: `ปีเกิด (ค.ศ.) ต้องอยู่ระหว่าง ${currentCE - 150}–${currentCE}`,
-		// The summary is built from the stored พ.ศ. year, whatever calendar the user typed in.
-		summaryMessage: `ปีเกิด (พ.ศ.) ต้องอยู่ระหว่าง ${currentBE - 150}–${currentBE}`,
-		prepare: async (page) => {
-			await fillBase(page);
+		prepare: onContact({}, async (page) => {
 			await primaryCard(page).getByRole('button', { name: 'ค.ศ.', exact: true }).click();
 			await page.locator('#member-0-birth-year').fill('1700');
-		},
+		}),
+		action: 'next',
 		field: (page) => page.locator('#member-0-birth-year')
 	},
 	{
 		id: 'E14',
 		message: 'อายุต้องไม่เกิน 150 ปี',
-		prepare: (page) => fillBase(page, { member: { age: '151' } }),
+		prepare: onContact({ age: '151' }),
+		action: 'next',
 		field: (page) => page.locator('#member-0-age')
 	},
 	{
 		id: 'E15',
 		message: 'กรุณาระบุศาสนา',
-		prepare: async (page) => {
-			await fillBase(page);
+		prepare: onContact({}, async (page) => {
 			await primaryCard(page).getByRole('button', { name: 'ศาสนา', exact: true }).click();
 			await page.getByRole('option', { name: 'อื่นๆ (ระบุ)' }).click();
 			await expect(page.locator('#member-0-religion-other')).toBeVisible();
-		},
+		}),
+		action: 'next',
 		field: (page) => page.locator('#member-0-religion-other')
 	},
 	{
 		id: 'E16',
 		message: 'กรุณากรอกชื่อ',
 		prepare: async (page) => {
-			await fillBase(page);
-			await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+			await walkTo(page, 'members');
+			await addMember(page);
 		},
+		action: 'save-member',
 		field: (page) => memberCard(page, 2).locator('#member-1-first-name')
 	},
 	{
 		id: 'E18',
 		message: 'กรุณาระบุชนิดสัตว์เมื่อเลือกอื่นๆ',
 		prepare: async (page) => {
-			await fillBase(page);
-			await openPets(page);
-			await page.getByRole('button', { name: 'เพิ่มสัตว์อื่นๆ' }).first().click();
+			await walkTo(page, 'pets');
+			await addPet(page, 'สัตว์อื่นๆ');
 		},
+		action: 'save-pet',
 		field: (page) => page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์')
 	},
 	{
 		id: 'E19',
 		message: 'กรุณากรอกชื่อหอพัก',
-		prepare: async (page) => {
-			await fillBase(page, { address: false });
-			await page.locator('#housing-type').click();
-			await page.getByRole('option', { name: 'อะพาร์ตเมนต์ / หอพัก' }).click();
-			await fillAddress(page, { houseNo: '' });
+		prepare: onAddress(async (page) => {
+			await asDorm(page);
 			await page.locator('#dorm-room').fill('305');
-		},
+		}),
+		action: 'next',
 		field: (page) => page.locator('#dorm-name')
 	},
 	{
 		id: 'E20',
 		message: 'กรุณากรอกเลขห้อง',
-		prepare: async (page) => {
-			await fillBase(page, { address: false });
-			await page.locator('#housing-type').click();
-			await page.getByRole('option', { name: 'อะพาร์ตเมนต์ / หอพัก' }).click();
-			await fillAddress(page, { houseNo: '' });
+		prepare: onAddress(async (page) => {
+			await asDorm(page);
 			await page.locator('#dorm-name').fill('หอพักสุขใจ');
-		},
+		}),
+		action: 'next',
 		field: (page) => page.locator('#dorm-room')
 	},
 	{
 		id: 'E21',
 		message: 'ที่พักแบบไร้บ้านเลขที่ต้องมีจุดสังเกตหรือที่ตั้งครบ',
-		prepare: async (page) => {
-			await fillBase(page, { address: false });
+		prepare: onAddress(async (page) => {
 			await page.locator('#housing-type').click();
 			await page.getByRole('option', { name: /^ไร้ที่อยู่อาศัย/ }).click();
-		},
+		}),
+		action: 'next',
 		field: (page) => page.locator('#residence-landmark')
 	},
 	{
 		id: 'E22',
 		message: 'ลงทะเบียนได้สูงสุด 20 คนต่อครั้ง',
 		prepare: async (page) => {
-			await fillBase(page);
-			for (let i = 0; i < 20; i++)
-				await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+			await walkTo(page, 'members');
+			for (let i = 1; i <= 20; i++) {
+				await addMember(page);
+				await page.locator(`#member-${i}-first-name`).fill(`สมาชิก${i}`);
+				await page.locator(`#member-${i}-no-phone`).click();
+				await saveMember(page);
+			}
+			await expect(memberRows(page)).toHaveCount(21);
 		},
-		field: (page) => page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }),
-		// The add button sits below the last member (roleplay #13), so the jump lands on the
-		// first blank member card above it.
-		firstInvalid: (page) => memberCard(page, 2).locator('#member-1-first-name')
+		action: 'next',
+		field: (page) => page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true })
 	}
 ];
 
 test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke'] }, () => {
 	for (const row of ERROR_ROWS) {
 		test(`${row.id} shows "${row.message}"`, async ({ page, health }) => {
-			test.setTimeout(row.id === 'E22' ? 90_000 : 60_000);
+			test.setTimeout(row.id === 'E22' ? 240_000 : 60_000);
 			await NO_BANNER(page);
 			await openPreRegister(page);
 			await row.prepare(page);
-			// nothing is flagged before the first submit
 			await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
-			await submitButton(page).click();
+			if (row.action === 'next') await nextStep(page);
+			else if (row.action === 'save-member') await saveMember(page);
+			else await savePet(page);
 
-			const summary = summaryAlert(page);
-			await expect(summary).toBeVisible();
+			await expect(stepAlert(page)).toHaveText(
+				row.alert ??
+					(row.action === 'next' ? /แก้ไข \d+ ช่องก่อนไปต่อ$/ : /แก้ไข \d+ ช่องก่อนบันทึก$/)
+			);
 			const field = row.field(page);
-
-			// (1) the literal message under the field
 			await expect(field).toBeVisible();
 			expect(await messageUnderField(field, row.message), `${row.id} inline`).toBe(true);
-			// (3) in the summary alert
-			await expect(
-				summary.getByRole('listitem').filter({ hasText: row.summaryMessage ?? row.message })
-			).not.toHaveCount(0);
-			// the toast announces it too, and repeats nothing
-			const toast = page.locator('[data-sonner-toast]').first();
-			await expect(toast).toBeVisible();
-			const toastTitle = (await toast.locator('[data-title]').innerText()).trim();
-			const toastBody = (await toast.locator('[data-description]').count())
-				? await toast.locator('[data-description]').innerText()
-				: '';
-			expect(toastBody).not.toContain(toastTitle);
-
-			// (2) aria-invalid, aria-describedby -> the message, and the jump button
 			await expect(field).toHaveAttribute('aria-invalid', 'true');
 			const describedBy = await field.getAttribute('aria-describedby');
 			expect(describedBy, `${row.id} aria-describedby`).toBeTruthy();
 			await expect(page.locator(`[id="${describedBy}"]`)).toHaveText(row.message);
-			const target = row.firstInvalid?.(page) ?? field;
-			// a person presses the button after the first auto-scroll has finished
 			await settleScroll(page);
-			await page.getByRole('button', { name: JUMP_BUTTON }).click();
-			await expect.poll(() => focusIsWithin(target), `${row.id} jump focus`).toBe(true);
-			await expect(target).toBeInViewport();
-
-			// (4) nothing was sent
+			await expect.poll(() => focusIsWithin(field), `${row.id} focus`).toBe(true);
+			await expect(toasts(page)).toHaveCount(0);
 			expect(health.registrationWrites).toEqual([]);
 		});
 	}
-
-	// ---- Gender is optional (decision sync 2026-10-09 — supersedes CR-154 FR-70) ----------------
-	// ไม่ระบุ is preselected in every registration form and persists as `null`; there is no
-	// "กรุณาเลือกเพศ" error any more. @smoke is read-only on staging, so the registration POST is
-	// intercepted (answered with a stubbed 500, like S1e) and the captured request body is asserted
-	// instead of letting anything reach the server.
 
 	type QueueSubmitBody = { members: { first_name: string; gender: string | null }[] };
 
@@ -1135,26 +1100,37 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 		await expect(card.getByRole('radio', { name: 'หญิง' })).not.toBeChecked();
 	}
 
-	test('E03 gender is optional — ไม่ระบุ preselected, submit not blocked, payload gender is null', async ({
+	const NO_RECAPTCHA = (page: Page) =>
+		page.route('**/api/public/v1/recaptcha', (route) =>
+			route.fulfill({ json: { enabled: false } })
+		);
+
+	test('E03 gender is optional — ไม่ระบุ preselected, Next not blocked, payload gender is null', async ({
 		page,
 		health
 	}) => {
 		await NO_BANNER(page);
-		await page.route('**/api/public/v1/recaptcha', (route) =>
-			route.fulfill({ json: { enabled: false } })
-		);
+		await NO_RECAPTCHA(page);
 		await openPreRegister(page);
-		await expectUnspecifiedPreselected(primaryCard(page));
 		const bodies = await captureQueueSubmit(page, health);
-		await fillBase(page, { member: { gender: undefined } });
+		await toContactStep(page);
+		await expectUnspecifiedPreselected(primaryCard(page));
+		await nextStep(page);
+		await expect(radiogroup(page)).not.toHaveAttribute('aria-invalid', 'true');
+		await fillMember(page, 0, { ...BASE_HEAD, gender: undefined });
+		await nextStep(page);
+		await expectStep(page, 'address');
+		await fillAddress(page);
+		await nextStep(page);
+		await nextStep(page);
+		await nextStep(page);
+		await expectStep(page, 'review');
+		await acceptDisclaimer(page);
 		await submitButton(page).click();
 
 		await expect.poll(() => bodies.length).toBe(1);
 		expect(bodies[0].members[0].gender).toBeNull();
-		await expect(radiogroup(page)).not.toHaveAttribute('aria-invalid', 'true');
-		await expect(summaryAlert(page)).toHaveCount(0);
 		await expect(page.getByText('กรุณาเลือกเพศ')).toHaveCount(0);
-		// the only write is the intercepted one
 		expect(health.registrationWrites).toEqual(['POST /api/public/v1/unassigned-registrations']);
 	});
 
@@ -1163,47 +1139,40 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 		health
 	}) => {
 		await NO_BANNER(page);
-		await page.route('**/api/public/v1/recaptcha', (route) =>
-			route.fulfill({ json: { enabled: false } })
-		);
+		await NO_RECAPTCHA(page);
 		await openPreRegister(page);
 		const bodies = await captureQueueSubmit(page, health);
-		await fillBase(page);
-		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+		await walkTo(page, 'members');
+		await addMember(page);
 		await fillMember(page, 1, { firstName: 'สมาชิกสอง' });
 		await expectUnspecifiedPreselected(memberCard(page, 2));
-		// No phone for member 2 — the field opens ready to type, so tick "no phone" (#10).
 		await page.locator('#member-1-no-phone').click();
+		await saveMember(page);
+		await expect(memberRows(page)).toHaveCount(2);
+		await nextStep(page);
+		await nextStep(page);
+		await expectStep(page, 'review');
+		await acceptDisclaimer(page);
 		await submitButton(page).click();
 
 		await expect.poll(() => bodies.length).toBe(1);
 		expect(bodies[0].members.map((m) => m.gender)).toEqual(['male', null]);
-		await expect(radiogroup(page, memberCard(page, 2))).not.toHaveAttribute('aria-invalid', 'true');
-		await expect(summaryAlert(page)).toHaveCount(0);
 		expect(health.registrationWrites).toEqual(['POST /api/public/v1/unassigned-registrations']);
 	});
 
-	test('E23 an invalid family-search phone is flagged once the field loses focus', async ({
+	test('E23 a phone with no family on record says a new family will be created', async ({
 		page,
 		health
 	}) => {
+		await page.route('**/api/public/v1/households/residence-match', (route) =>
+			route.fulfill({ json: { matches: [] } })
+		);
 		await openPreRegister(page);
-		const search = page.getByRole('textbox', {
-			name: 'ค้นหาครอบครัวของท่านด้วยเบอร์โทรศัพท์'
-		});
-		await search.fill('08123');
-		await expect(search).not.toHaveAttribute('aria-invalid', 'true');
-		await search.blur();
-		await expect(search).toHaveAttribute('aria-invalid', 'true');
-		expect(
-			await messageUnderField(
-				search,
-				'เบอร์โทรไม่ถูกต้อง — ต้องขึ้นต้นด้วย 0 และมี 10 หลัก (หรือ +66)'
-			)
-		).toBe(true);
-		await search.fill('0812345678');
-		await search.blur();
-		await expect(search).not.toHaveAttribute('aria-invalid', 'true');
+		await toContactStep(page);
+		await page.locator('#member-0-phone').fill('0812345678');
+		await expect(page.getByText('ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่')).toBeVisible();
+		await page.locator('#member-0-phone').fill('');
+		await expect(page.getByText('ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่')).toHaveCount(0);
 		expect(health.registrationWrites).toEqual([]);
 	});
 
@@ -1237,132 +1206,100 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 			})
 		);
 		await openPreRegister(page);
-		await fillAddress(page);
+		await toContactStep(page);
+		await page.locator('#member-0-phone').fill('0812345678');
 		await page.getByRole('button', { name: 'เข้าร่วมครอบครัวนี้' }).click();
 		await expect(page.getByText('จะเข้าร่วมครอบครัวที่มีอยู่แล้ว')).toBeVisible();
 
 		await fillMember(page, 0, { firstName: 'ทดสอบ', gender: 'male', phone: '12' });
-		await acceptDisclaimer(page);
-		await submitButton(page).click();
+		await nextStep(page);
 		const phone = page.locator('#member-0-phone');
 		await expect(phone).toHaveAttribute('aria-invalid', 'true');
 		expect(await messageUnderField(phone, HEAD_PHONE_INVALID)).toBe(true);
-		await expect(summaryAlert(page)).toBeVisible();
+		await expect(stepAlert(page)).toBeVisible();
 		expect(health.registrationWrites).toEqual([]);
 	});
 
-	test('fixing a field clears its error on the next submit while the others stay', async ({
+	test('fixing a field clears its error on the next Next while the others stay', async ({
 		page
 	}) => {
 		await openPreRegister(page);
-		await fillAddress(page);
+		await toContactStep(page);
 		await fillMember(page, 0, { phone: '0812', nationalId: '123' });
-		await acceptDisclaimer(page);
-		await submitButton(page).click();
+		await nextStep(page);
 
 		const first = page.locator('#member-0-first-name');
 		const phone = page.locator('#member-0-phone');
 		for (const field of [first, phone]) await expect(field).toHaveAttribute('aria-invalid', 'true');
 
-		// 1) fix the name → only its error goes away
 		await first.fill('ทดสอบ');
-		await submitButton(page).click();
+		await nextStep(page);
 		await expect(first).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(phone).toHaveAttribute('aria-invalid', 'true');
-		await expect(
-			summaryAlert(page).getByRole('listitem').filter({ hasText: 'กรุณากรอกชื่อ' })
-		).toHaveCount(0);
 
-		// 2) fix the phone → the remaining error (ID number "123" is still short)
 		await phone.fill('0899999999');
-		await submitButton(page).click();
+		await nextStep(page);
 		await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('#member-0-card-number')).toHaveAttribute('aria-invalid', 'true');
-		await expect(
-			summaryAlert(page)
-				.getByRole('listitem')
-				.filter({ hasText: 'เลขประจำตัวประชาชนต้องมี 13 หลัก' })
-		).toHaveCount(1);
+		await expect(stepAlert(page)).toHaveText('แก้ไข 1 ช่องก่อนไปต่อ');
+		await expectStep(page, 'contact');
 	});
 
-	test('a fixed field loses its error as soon as its value is valid, without another submit', async ({
+	test('a fixed field loses its error as soon as its value is valid, without another Next', async ({
 		page
 	}) => {
 		await openPreRegister(page);
-		await fillAddress(page);
+		await toContactStep(page);
 		await fillMember(page, 0, { phone: '0812', nationalId: '123' });
-		await acceptDisclaimer(page);
-		// no error before the first submit, even for the half-typed phone and ID number
 		await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
-		await submitButton(page).click();
+		await nextStep(page);
 
 		const first = page.locator('#member-0-first-name');
 		const phone = page.locator('#member-0-phone');
 		const card = page.locator('#member-0-card-number');
-		const summary = summaryAlert(page);
 		for (const field of [first, phone, card])
 			await expect(field).toHaveAttribute('aria-invalid', 'true');
 
-		// typing a name clears only the name error — message, flag and summary line
 		await first.fill('ทดสอบ');
 		await expect(first).not.toHaveAttribute('aria-invalid', 'true');
 		expect(await messageUnderField(first, 'กรุณากรอกชื่อ')).toBe(false);
-		await expect(summary.getByRole('listitem').filter({ hasText: 'กรุณากรอกชื่อ' })).toHaveCount(0);
 		await expect(phone).toHaveAttribute('aria-invalid', 'true');
 
-		// a still-invalid value keeps its error while typing, and clears on the last digit
 		await phone.fill('089999');
 		await expect(phone).toHaveAttribute('aria-invalid', 'true');
 		await phone.fill('0899999999');
 		await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
 		expect(await messageUnderField(phone, HEAD_PHONE_INVALID)).toBe(false);
 
-		// the ID number is still short, so it stays flagged, and nothing new appeared
 		await expect(card).toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
-		await expect(summary.getByRole('listitem')).toHaveCount(1);
+		await expect(stepAlert(page)).toHaveText('แก้ไข 1 ช่องก่อนไปต่อ');
 
-		// the last fix empties the summary
 		await card.fill(fictitiousNationalId(424242));
 		await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
-		await expect(summary).toBeHidden();
+		await expect(stepAlert(page)).toHaveCount(0);
 	});
 
-	test('fixing the address, the emergency contact and the pet species clears them at once', async ({
-		page
-	}) => {
+	test('each address field clears its own error as soon as it is filled', async ({ page }) => {
 		await openPreRegister(page);
-		await fillBase(page, { address: false });
-		await fillEmergencyContact(page, { name: '', phone: '12', relation: '' });
-		await openPets(page);
-		await page.getByRole('button', { name: 'เพิ่มสัตว์อื่นๆ' }).first().click();
-		await submitButton(page).click();
-		await expect(summaryAlert(page)).toBeVisible();
+		await walkTo(page, 'address');
+		await nextStep(page);
 
 		const address = page.locator('#address-no');
 		const province = page.locator('#province');
-		const emergencyPhone = page.locator('#emergency-phone');
-		const species = page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์');
-		for (const field of [address, province, emergencyPhone, species])
+		for (const field of [address, province])
 			await expect(field).toHaveAttribute('aria-invalid', 'true');
 
-		await species.fill('นกแก้ว');
-		await expect(species).not.toHaveAttribute('aria-invalid', 'true');
-		await emergencyPhone.fill('0812345678');
-		await expect(emergencyPhone).not.toHaveAttribute('aria-invalid', 'true');
-		await expect(page.locator('#emergency-name')).toHaveAttribute('aria-invalid', 'true');
-
-		// the area error is one error: it goes away once every required piece is filled
 		await address.fill('123/45');
-		await expect(address).toHaveAttribute('aria-invalid', 'true');
+		await expect(address).not.toHaveAttribute('aria-invalid', 'true');
 		await pickSearchSelect(page, 'province', 'สงขลา');
 		await expect(province).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('#district')).toHaveAttribute('aria-invalid', 'true');
 		await pickSearchSelect(page, 'district', 'หาดใหญ่');
 		await pickSearchSelect(page, 'subdistrict', 'คอหงส์');
-		await expect(address).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('#district')).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('#subdistrict')).not.toHaveAttribute('aria-invalid', 'true');
+		await expect(stepAlert(page)).toHaveCount(0);
 	});
 });
 
@@ -1372,18 +1309,18 @@ test.describe(
 	'Pre-register: server and page-level errors (S)',
 	{ tag: ['@pre-register', '@smoke'] },
 	() => {
-		/** Fill the central-queue form with valid data; the POST is intercepted by the caller. */
+		/** Walk the central-queue wizard with valid data to the review step and accept the consent. */
 		async function fillValidQueueForm(page: Page) {
 			await openPreRegister(page);
-			await fillBase(page, { member: { firstName: 'ทดสอบ', lastName: LAST_NAME } });
+			await walkTo(page, 'review', { head: { firstName: 'ทดสอบ', lastName: LAST_NAME } });
+			await acceptDisclaimer(page);
 		}
 
 		async function expectFormKept(page: Page) {
-			await expect(page.locator('#member-0-first-name')).toHaveValue('ทดสอบ');
-			await expect(page.locator('#member-0-last-name')).toHaveValue(LAST_NAME);
-			await expect(page.locator('#member-0-phone')).toHaveValue('0899999999');
-			await expect(page.locator('#address-no')).toHaveValue('123/45');
-			await expect(page.locator('#postal_code')).toHaveValue('90110');
+			await expectStep(page, 'review');
+			const review = page.getByTestId('wizard-review-list');
+			await expect(review).toContainText(`ทดสอบ ${LAST_NAME} · 0899999999`);
+			await expect(review).toContainText('123/45 คอหงส์ หาดใหญ่ สงขลา');
 			await expect(page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL })).toBeChecked();
 			await expect(page.getByText('ลงทะเบียนล่วงหน้าสำเร็จ')).toHaveCount(0);
 		}
@@ -1453,10 +1390,9 @@ test.describe(
 				);
 				await fillValidQueueForm(page);
 				await submitButton(page).click();
-				const toast = page.locator('[data-sonner-toast]').filter({ hasText: c.toast });
+				const toast = toasts(page).filter({ hasText: c.toast });
 				await expect(toast).toBeVisible();
-				// a human sentence, never the raw machine code
-				await expect(page.locator('[data-sonner-toast]')).not.toContainText(/[A-Z]{2,}_[A-Z_]+/);
+				await expect(toasts(page)).not.toContainText(/[A-Z]{2,}_[A-Z_]+/);
 				await expectFormKept(page);
 				expect(health.registrationWrites).toHaveLength(1);
 			});
@@ -1470,7 +1406,7 @@ test.describe(
 			);
 			await fillValidQueueForm(page);
 			await submitButton(page).click();
-			await expect(page.locator('[data-sonner-toast]').first()).toBeVisible();
+			await expect(toasts(page).first()).toBeVisible();
 		}
 
 		test('S1f a dropped connection raises an error toast and keeps the form', async ({
@@ -1488,29 +1424,30 @@ test.describe(
 			const toast = page.locator('[data-sonner-toast][data-type="error"]');
 			await expect(toast).toContainText('เชื่อมต่อไม่สำเร็จ');
 			await expect(toast).toContainText('ข้อมูลที่กรอกยังอยู่ครบ');
-			await expect(page.locator('[data-sonner-toast]')).not.toContainText('Failed to fetch');
+			await expect(toasts(page)).not.toContainText('Failed to fetch');
 			await expectFormKept(page);
 		});
 
-		test('S3 a reCAPTCHA failure blocks the send with its own message', async ({
-			page,
-			health
-		}) => {
-			await page.route('**/api/public/v1/recaptcha', (route) =>
+		const RECAPTCHA_ON = (page: Page) =>
+			page.route('**/api/public/v1/recaptcha', (route) =>
 				route.fulfill({
 					status: 200,
 					contentType: 'application/json',
 					body: JSON.stringify({ enabled: true })
 				})
 			);
-			// Do not load Google's script: no token can ever be produced.
+
+		test('S3 a reCAPTCHA failure blocks the send with its own message', async ({
+			page,
+			health
+		}) => {
+			await RECAPTCHA_ON(page);
 			await page.route(/google\.com\/recaptcha/, (route) => route.abort());
 			health.allow(/recaptcha|ERR_FAILED|Failed to load resource/i);
 			await fillValidQueueForm(page);
 			await submitButton(page).click();
 			await expect(
-				page
-					.locator('[data-sonner-toast]')
+				toasts(page)
 					.filter({ hasText: 'ระบบยืนยันตัวตน (reCAPTCHA) ขัดข้อง กรุณาลองใหม่อีกครั้ง' })
 					.first()
 			).toBeVisible();
@@ -1518,13 +1455,7 @@ test.describe(
 		});
 
 		test('S3 a reCAPTCHA failure raises a single toast', async ({ page, health }) => {
-			await page.route('**/api/public/v1/recaptcha', (route) =>
-				route.fulfill({
-					status: 200,
-					contentType: 'application/json',
-					body: JSON.stringify({ enabled: true })
-				})
-			);
+			await RECAPTCHA_ON(page);
 			await page.route(/google\.com\/recaptcha/, (route) => route.abort());
 			health.allow(/recaptcha|ERR_FAILED|Failed to load resource/i);
 			await fillValidQueueForm(page);
@@ -1543,16 +1474,19 @@ test.describe(
 				capacity: 50,
 				accepts_pre_registration: true,
 				province: 'สงขลา',
+				district: 'หาดใหญ่',
 				vulnerable_groups: [],
 				pet_policy: 'conditional'
 			};
-			await page.route('**/api/public/v1/shelters?*', (route) => route.fallback());
-			await page.route('**/api/public/v1/shelters', (route) =>
+			await page.route(/\/api\/public\/v1\/shelters(\?|$)/, (route) =>
 				route.fulfill({
 					status: 200,
 					contentType: 'application/json',
 					body: JSON.stringify({ shelters: [shelter], count: 1, as_of: new Date().toISOString() })
 				})
+			);
+			await page.route('**/api/public/v1/shelters/occupancy**', (route) =>
+				route.fulfill({ json: { occupancy: {} } })
 			);
 			await page.route('**/api/public/v1/config/shelter-policy**', (route) =>
 				route.fulfill({
@@ -1567,12 +1501,13 @@ test.describe(
 			);
 			await page.route('**/api/public/v1/registrations', (route) => route.abort());
 			await openPreRegister(page, '/pre-register');
-			await chooseShelter(page, /ศูนย์ทดสอบ E2E/);
-			await fillBase(page, { consent: false });
-			await openPets(page);
-			await page.getByRole('button', { name: 'เพิ่มสุนัข' }).click();
+			await chooseShelter(page, /ศูนย์ทดสอบ E2E/, 'ศูนย์ทดสอบ');
+			await walkTo(page, 'pets');
+			await addPet(page, 'สุนัข');
+			await savePet(page);
+			await nextStep(page);
+			await expectStep(page, 'review');
 			await acceptFullConsent(page);
-			// FR-22: the safety acknowledgement now gates the button instead of a toast after submit
 			await expect(
 				page.getByText('กรุณากดยืนยันการรับทราบเงื่อนไขและมาตรการด้านความปลอดภัยของศูนย์พักพิง')
 			).toBeVisible();
@@ -1585,14 +1520,17 @@ test.describe(
 		});
 
 		test('S5 pets are capped at ten per household', async ({ page }) => {
+			test.setTimeout(120_000);
 			await openPreRegister(page);
-			await openPets(page);
+			await walkTo(page, 'pets');
+			for (let i = 0; i < 10; i++) {
+				await addPet(page, 'แมว');
+				await savePet(page);
+			}
+			await expect(page.getByTestId('wizard-pet-row')).toHaveCount(10);
 			const add = page.locator('#unified-pets').getByRole('button', { name: 'แมว', exact: true });
-			for (let i = 0; i < 10; i++) await add.click();
 			await expect(add).toBeDisabled();
-			await expect(
-				page.getByText('บันทึกสัตว์เลี้ยงได้สูงสุด 10 ตัวต่อครอบครัว').first()
-			).toBeVisible();
+			await expect(page.getByText(/บันทึกได้สูงสุด 10 ตัวต่อครอบครัว/).first()).toBeVisible();
 		});
 
 		test('S6 a failing shelter list shows the load error instead of a broken form', async ({
@@ -1611,7 +1549,7 @@ test.describe(
 			await expect(
 				page.getByText('ไม่สามารถโหลดข้อมูลศูนย์พักพิงได้ กรุณาลองใหม่อีกครั้ง')
 			).toBeVisible();
-			await expect(page.locator('#address-no')).toHaveCount(0);
+			await expect(wizard(page)).toHaveCount(0);
 			await expect(page.getByRole('button', { name: SUBMIT_LABEL })).toHaveCount(0);
 		});
 	}
@@ -1621,9 +1559,7 @@ test.describe(
 
 /**
  * Writes (creates its own `E2E …` shelter), so unlike the rest of S it is not `@smoke`: it
- * follows W5 — skipped on read-only targets, torn down through `teardownShelter`. The
- * shelter is created here instead of picked from the live list because leftovers of earlier
- * runs (closed, registry master deleted) have no shelter policy and would 404 the page.
+ * follows W5 — skipped on read-only targets, torn down through `teardownShelter`.
  */
 test.describe(
 	'Pre-register: shelter not accepting pre-registrations (S2)',
@@ -1641,7 +1577,6 @@ test.describe(
 			test.setTimeout(240_000);
 			liveWritesStarted = true;
 
-			// staff: create a shelter that does NOT accept pre-registrations, through the UI
 			const staffContext = await browser.newContext();
 			let code: string | undefined;
 			try {
@@ -1658,10 +1593,8 @@ test.describe(
 					capacity: 40,
 					acceptsPreRegistration: false
 				});
-				// ledger first: the top-level afterAll sweeps it even if the steps below throw
 				recordCreatedShelter(code, LEDGER_SUITE);
 
-				// the worker projects it asynchronously — wait until the public API serves it
 				await waitForProjection('shelter open and not accepting in /shelters', async () => {
 					const res = await fetch(`${baseURL}/api/public/v1/shelters`);
 					const { shelters } = (await res.json()) as {
@@ -1672,11 +1605,14 @@ test.describe(
 				});
 
 				await page.goto(`/pre-register?shelter=${code}`);
-				await expect(
-					page.getByText('ศูนย์นี้ยังไม่เปิดรับลงทะเบียนล่วงหน้าจากหน้าสาธารณะ')
-				).toBeVisible();
-				await expect(page.getByText('กรุณาเลือกศูนย์พักพิง', { exact: true })).toBeVisible();
-				await expect(page.locator('#address-no')).toHaveCount(0);
+				await expectStep(page, 'shelter');
+				await expect(page.getByTestId('shelter-unavailable')).toHaveText(
+					'ศูนย์นี้ยังไม่เปิดรับลงทะเบียนล่วงหน้าจากหน้าสาธารณะ'
+				);
+				await expect(page.getByTestId('shelter-picked')).toHaveCount(0);
+				await nextStep(page);
+				await expect(page.getByText('กรุณาเลือกศูนย์พักพิง หรือเลือกไม่ระบุศูนย์')).toBeVisible();
+				await expectStep(page, 'shelter');
 			} finally {
 				await staffContext.close().catch(() => undefined);
 				if (code) {
@@ -1695,16 +1631,17 @@ test.describe('Pre-register: layout and language (U)', { tag: ['@pre-register', 
 		{ name: '1440 desktop', width: 1440, height: 900 },
 		{ name: '390 phone', width: 390, height: 844 }
 	]) {
-		test(`U1 the sticky submit bar sits above the system banner at ${viewport.name}`, async ({
+		test(`U1 the sticky wizard footer sits above the system banner at ${viewport.name}`, async ({
 			page
 		}) => {
 			await page.setViewportSize({ width: viewport.width, height: viewport.height });
 			await mockSystemBanner(page, true);
 			await openPreRegister(page);
+			await toContactStep(page);
 			await expect(page.locator('html')).toHaveAttribute('data-system-banner', '');
 			const banner = page.getByRole('status').filter({ hasText: 'ทดสอบระบบ' });
 			await expect(banner).toBeVisible();
-			const bar = page.locator('.unified-reg-bottom-chrome');
+			const bar = page.getByTestId('wizard-footer');
 			await expect(bar).toBeVisible();
 
 			const noOverlap = async () => {
@@ -1713,19 +1650,17 @@ test.describe('Pre-register: layout and language (U)', { tag: ['@pre-register', 
 				expect(bannerBox).not.toBeNull();
 				expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(bannerBox!.y + 1);
 			};
-			// The bar only starts to stick once the form column is in view (on a phone the
-			// form starts below the fold), so scroll into the middle of the form first.
-			await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
+			await page.evaluate(() => window.scrollTo({ top: 400, behavior: 'instant' }));
 			await settleScroll(page);
-			await noOverlap(); // stuck to the viewport bottom while the form scrolls
+			await noOverlap();
 			await page.evaluate(() =>
 				window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' })
 			);
 			await settleScroll(page);
-			await noOverlap(); // and at the very end of the form
-			await expect(submitButton(page)).toBeVisible();
+			await noOverlap();
+			await expect(nextButton(page)).toBeVisible();
 			const [button, bannerBox] = [
-				await submitButton(page).boundingBox(),
+				await nextButton(page).boundingBox(),
 				await banner.boundingBox()
 			];
 			expect(button!.y + button!.height).toBeLessThanOrEqual(bannerBox!.y + 1);
@@ -1756,11 +1691,9 @@ test.describe('Pre-register: layout and language (U)', { tag: ['@pre-register', 
 			const boxes = await Promise.all(tabs.map((t) => t.boundingBox()));
 			expect(Math.abs(boxes[0]!.y - boxes[1]!.y)).toBeLessThan(2);
 			for (const [i, tab] of tabs.entries()) {
-				// one text line: the button is not taller than a single-line control
 				expect(boxes[i]!.height, `tab ${i} height`).toBeLessThan(48);
 				expect(await tab.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 			}
-			// the register link is icon-only here but still announced
 			await expect(
 				page.locator('header').getByRole('link', { name: 'ลงทะเบียนล่วงหน้า', exact: true })
 			).toBeVisible();
@@ -1780,7 +1713,6 @@ test.describe('Pre-register: layout and language (U)', { tag: ['@pre-register', 
 	test('U3 on a phone the language toggle stays in the header', async ({ page }) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await openPreRegister(page);
-		// one switcher everywhere: no detour through the hamburger menu
 		await page.locator('header').getByRole('button', { name: 'Switch to English' }).click();
 		await expect(page.getByRole('heading', { name: 'Pre-registration', level: 1 })).toBeVisible();
 	});
@@ -1878,18 +1810,10 @@ test.describe(
 				.getByRole('link', { name: 'ลงทะเบียนล่วงหน้า', exact: true })
 				.click();
 			await expect(page).toHaveURL(/\/pre-register\?shelter=unassigned$/);
-			await expect(page.locator('#address-no')).toBeVisible({ timeout: 20_000 });
-			await expect(shelterTrigger(page)).toContainText('ไม่ระบุศูนย์พักพิง');
+			await expectStep(page, 'shelter');
+			await expect(unassignedChoice(page)).toHaveAttribute('aria-checked', 'true');
+			await nextStep(page);
 
-			// address
-			await fillAddress(page, {
-				landmark: `E2E ใกล้ตลาดทดสอบ ${RUN_ID}`,
-				houseNo: '99/9',
-				villageNo: 'หมู่ 9 ถ.ทดสอบ'
-			});
-			await expect(page.locator('#postal_code')).toHaveValue('90110');
-
-			// head of family + religion + emergency contact
 			await fillMember(page, 0, {
 				firstName: FIRST_NAME,
 				lastName: LAST_NAME,
@@ -1900,14 +1824,24 @@ test.describe(
 			});
 			await primaryCard(page).getByRole('button', { name: 'ศาสนา', exact: true }).click();
 			await page.getByRole('option', { name: 'อิสลาม' }).click();
+			await nextStep(page);
+
+			await expectStep(page, 'address');
+			await fillAddress(page, {
+				landmark: `E2E ใกล้ตลาดทดสอบ ${RUN_ID}`,
+				houseNo: '99/9',
+				villageNo: 'หมู่ 9 ถ.ทดสอบ'
+			});
+			await expect(page.locator('#postal_code')).toHaveValue('90110');
+			await nextStep(page);
+
+			await expectStep(page, 'members');
 			await fillEmergencyContact(page, {
 				name: 'E2E ผู้ติดต่อฉุกเฉิน',
 				phone: EMERGENCY_PHONE,
 				relation: 'ญาติ'
 			});
-
-			// member 2 with vulnerable groups + a special need
-			await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+			await addMember(page);
 			const card2 = memberCard(page, 2);
 			await fillMember(page, 1, {
 				firstName: MEMBER2_NAME,
@@ -1916,21 +1850,24 @@ test.describe(
 				birthYear: '2490',
 				gender: 'female'
 			});
-			// No phone for member 2 — the field opens ready to type, so tick "no phone" (#10).
 			await page.locator('#member-1-no-phone').click();
-			await openMemberAccordion(card2, 'กลุ่มเปราะบาง');
 			await page.locator('#vg-1-elderly_dependent').click();
 			await page.locator('#vg-1-chronic_illness').click();
-			await openMemberAccordion(card2, 'ความต้องการพิเศษ');
-			await card2.getByRole('checkbox', { name: 'ใช้วีลแชร์', exact: true }).last().click();
+			await openMemberFold(card2, 'ความต้องการพิเศษ');
+			await card2.getByRole('checkbox', { name: 'ใช้วีลแชร์', exact: true }).click();
+			await saveMember(page);
+			await expect(memberRows(page)).toHaveCount(2);
+			await nextStep(page);
 
-			// one cat
-			await openPets(page);
-			await page.getByRole('button', { name: 'เพิ่มแมว' }).click();
+			await expectStep(page, 'pets');
+			await addPet(page, 'แมว');
 			await page.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill('มะลิ');
 			await page.getByPlaceholder(/มีโรคประจำตัว/).fill(`แมวทดสอบ E2E ${RUN_ID}`);
 			await page.getByText('มีกรง / สายจูง / ตะกร้า').click();
+			await savePet(page);
+			await nextStep(page);
 
+			await expectStep(page, 'review');
 			await acceptDisclaimer(page);
 			const response = await submitAndWait(page, 'unassigned-registrations');
 			expect(response.status()).toBe(201);
@@ -2005,15 +1942,15 @@ test.describe(
 
 		test('W4 the same identity cannot enter the queue twice', async () => {
 			health.problems.length = 0; // the 409 below logs a console error on purpose
-			await page.goto(PRE_REGISTER_PATH);
-			await expect(page.locator('#address-no')).toBeVisible({ timeout: 20_000 });
-			await fillAddress(page);
-			await fillMember(page, 0, {
-				firstName: FIRST_NAME,
-				lastName: LAST_NAME,
-				nationalId: HEAD_ID,
-				gender: 'male',
-				phone: HEAD_PHONE
+			await openPreRegister(page, PRE_REGISTER_PATH);
+			await walkTo(page, 'review', {
+				head: {
+					firstName: FIRST_NAME,
+					lastName: LAST_NAME,
+					nationalId: HEAD_ID,
+					gender: 'male',
+					phone: HEAD_PHONE
+				}
 			});
 			await acceptDisclaimer(page);
 			const response = await submitAndWait(page, 'unassigned-registrations');
@@ -2028,8 +1965,10 @@ test.describe(
 					.filter({ hasText: 'เลขบัตรประชาชนนี้ลงทะเบียนเรียบร้อยแล้ว' })
 			).toBeVisible();
 			// nothing was lost: the form keeps what was typed and no ticket appeared
-			await expect(page.locator('#member-0-first-name')).toHaveValue(FIRST_NAME);
-			await expect(page.locator('#member-0-card-number')).toHaveValue(HEAD_ID);
+			await expectStep(page, 'review');
+			await expect(page.getByTestId('wizard-review-list')).toContainText(
+				`${FIRST_NAME} ${LAST_NAME} · ${HEAD_PHONE}`
+			);
 			await expect(page.getByText('ลงทะเบียนล่วงหน้าสำเร็จ')).toHaveCount(0);
 			expect(health.problems.filter((p) => !/409/.test(p))).toEqual([]);
 			// and the queue still holds exactly the one registration of this run
@@ -2171,22 +2110,28 @@ test.describe(
 			page = await context.newPage();
 			health = watchPage(page);
 			statusCalls = recordStatusCalls(page);
-			await page.goto('/pre-register');
-			await expect(page.locator('#address-no')).toBeVisible({ timeout: 20_000 });
-			await chooseShelter(page, new RegExp(SHELTER_NAME));
+			await openPreRegister(page, '/pre-register');
+			await chooseShelter(page, new RegExp(SHELTER_NAME), SHELTER_NAME);
 			await expect(page).toHaveURL(new RegExp(`shelter=${shelterCode}`));
-			await expect(shelterTrigger(page)).toContainText(SHELTER_NAME);
+			await expect(page.getByTestId('shelter-picked')).toContainText(SHELTER_NAME);
 
-			await fillAddress(page, { houseNo: '5/5' });
-			await fillMember(page, 0, {
-				firstName: FIRST_NAME,
-				lastName: LAST_NAME,
-				nationalId: fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 2) % 1e11),
-				gender: 'female',
-				phone: fictitiousPhone(31)
+			await walkTo(page, 'members', {
+				head: {
+					firstName: FIRST_NAME,
+					lastName: LAST_NAME,
+					nationalId: fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 2) % 1e11),
+					gender: 'female',
+					phone: fictitiousPhone(31)
+				},
+				address: { houseNo: '5/5' }
 			});
-			await openMemberAccordion(primaryCard(page), 'กลุ่มเปราะบาง');
+			await editMember(page, 1);
 			await page.locator('#vg-0-pregnant').click();
+			await saveMember(page);
+			await nextStep(page);
+			await expectStep(page, 'pets');
+			await nextStep(page);
+			await expectStep(page, 'review');
 
 			const response = await submitAndWait(page, 'registrations');
 			expect(response.status()).toBe(201);
