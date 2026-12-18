@@ -361,6 +361,7 @@
 				status={accessStatus}
 				{shelterLine}
 				hideVerify={offersVerify}
+				class="ml-auto"
 			/>
 		</div>
 	{/if}

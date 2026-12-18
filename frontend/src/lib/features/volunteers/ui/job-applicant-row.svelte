@@ -284,7 +284,7 @@
 					<span class="break-all text-muted-foreground">{accessStatus.loginName}</span>
 				{/if}
 			</div>
-			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} />
+			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} class="ml-auto" />
 		</div>
 	{/if}
 
