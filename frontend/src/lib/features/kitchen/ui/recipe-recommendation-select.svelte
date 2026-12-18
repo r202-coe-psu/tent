@@ -226,7 +226,7 @@
 		{#if selectedLabel}
 			<span class="truncate">{selectedLabel}</span>
 		{:else}
-			<span class="text-muted-foreground">-- เลือกสูตรอาหาร (BOM) --</span>
+			<span class="text-muted-foreground">-- เลือกสูตรอาหาร --</span>
 		{/if}
 		<ChevronDown
 			class={cn(
