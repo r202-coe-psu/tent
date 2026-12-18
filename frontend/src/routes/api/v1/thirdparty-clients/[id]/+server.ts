@@ -54,7 +54,6 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 			}
 		);
 		await recordProxiedWrite(res, {
-			module: 'system',
 			actor: caller.name,
 			event: AUDIT_EVENTS.thirdpartyClientUpdated,
 			action: 'update',
@@ -83,7 +82,6 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
 			{ method: 'DELETE', headers: fastapiServiceHeaders({ Accept: 'application/json' }) }
 		);
 		await recordProxiedWrite(res, {
-			module: 'system',
 			actor: caller.name,
 			event: AUDIT_EVENTS.thirdpartyClientDeleted,
 			action: 'delete',

@@ -364,7 +364,6 @@ export function createInitialProfile(
 		sopMasterSchema.parse(profile);
 
 		const audit = buildAuditEntry({
-			module: 'admin',
 			actor: ctx.createdBy,
 			shelterCode: 'catalog',
 			action: 'created',
@@ -396,7 +395,6 @@ export function createInitialProfile(
 		sopOverrideSchema.parse(profile);
 
 		const audit = buildAuditEntry({
-			module: 'admin',
 			actor: overrideCtx.createdBy,
 			shelterCode: overrideCtx.shelterCode,
 			action: 'created',
@@ -488,7 +486,6 @@ export function createNewVersion<T extends SopMaster | SopOverride>(
 		sopMasterSchema.parse(profile);
 
 		const audit = buildAuditEntry({
-			module: 'admin',
 			actor: createdBy,
 			shelterCode: 'catalog',
 			action: 'manual_adjust',
@@ -525,7 +522,6 @@ export function createNewVersion<T extends SopMaster | SopOverride>(
 		sopOverrideSchema.parse(profile);
 
 		const audit = buildAuditEntry({
-			module: 'admin',
 			actor: overrideCtx.createdBy,
 			shelterCode: overrideCtx.shelterCode,
 			action: 'manual_adjust',

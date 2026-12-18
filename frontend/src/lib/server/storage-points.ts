@@ -146,7 +146,6 @@ async function mutateStoragePoints(
 		};
 	});
 	await recordAuditedWrite({
-		module: 'facility',
 		actor,
 		event: AUDIT_EVENTS.shelterStoragePointChanged,
 		action: 'update',

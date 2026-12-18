@@ -2617,7 +2617,6 @@ export function buildShelterCloseCancelAudit(
 	context: Record<string, unknown> = {}
 ): AuditEntry {
 	return buildAuditEntry({
-		module: 'registration',
 		actor: ctx.createdBy,
 		shelterCode: ctx.shelterCode,
 		action: 'other',

@@ -1,5 +1,3 @@
-import { AUDIT_MODULES } from './audit-module';
-
 /**
  * CouchDB pieces for `audit` entries, shared by the `shelter_*` and `audit_log` design docs
  * (schema.md §2.12). Pure, so the plain-`tsx` deploy scripts can import it.
@@ -11,8 +9,7 @@ const SUMMARY = `  var summary = {
     action: doc.action,
     event: doc.event,
     target_type: doc.target_type,
-    target_id: doc.target_id,
-    module: doc.module
+    target_id: doc.target_id
   };`;
 
 /**
@@ -44,13 +41,6 @@ ${SUMMARY}
 ${SUMMARY}
   emit([doc.created_by, doc.occurred_at], summary);
 }`
-	},
-	audit_by_module: {
-		map: `function (doc) {
-  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at || !doc.module) return;
-${SUMMARY}
-  emit([doc.module, doc.occurred_at], summary);
-}`
 	}
 } as const;
 
@@ -61,7 +51,6 @@ ${SUMMARY}
  * years ahead would stay on top of the log. A day of slack covers a device with a wrong clock.
  */
 export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isServer) {
-    var AUDIT_MODULE_NAMES = ${JSON.stringify(AUDIT_MODULES)};
     function deny(message) { throw({ forbidden: 'audit ' + message }); }
     if (!isServer && doc.created_by !== userName) {
       deny('created_by must match the authenticated user');
@@ -94,9 +83,6 @@ export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isSe
     }
     if (doc.source !== undefined && doc.source !== 'bff' && doc.source !== 'browser') {
       deny('source must be bff or browser');
-    }
-    if (doc.module !== undefined && AUDIT_MODULE_NAMES.indexOf(doc.module) === -1) {
-      deny('module is not a known module');
     }
     if (doc.changes_unknown !== undefined && typeof doc.changes_unknown !== 'boolean') {
       deny('changes_unknown must be a boolean');

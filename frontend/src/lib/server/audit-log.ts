@@ -45,7 +45,6 @@ export function recordAudit(input: AuditEventInput): Promise<boolean> {
 
 export type AuditedWrite = {
 	actor: string;
-	module: AuditEventInput['module'];
 	event: string;
 	action: AuditEventInput['action'];
 	entityType: AuditEntityType;
@@ -69,7 +68,6 @@ export function recordAuditedWrite(write: AuditedWrite): Promise<boolean> {
 	const doc = buildBffAuditEntry(
 		{
 			actor: write.actor,
-			module: write.module,
 			action: write.action,
 			event: write.event,
 			entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },

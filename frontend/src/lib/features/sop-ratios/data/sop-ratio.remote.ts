@@ -332,7 +332,6 @@ export class SopMasterRemoteRepository implements SopMasterRepository {
 
 		if (ctx) {
 			const audit = buildAuditEntry({
-				module: 'admin',
 				actor: ctx.createdBy,
 				shelterCode: 'catalog',
 				action: 'manual_adjust',
@@ -523,7 +522,6 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 
 		if (docsToSave.length > 0 && ctx) {
 			const audit = buildAuditEntry({
-				module: 'admin',
 				actor: ctx.createdBy,
 				shelterCode: ctx.shelterCode,
 				action: 'manual_adjust',
@@ -559,7 +557,6 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 
 			if (ctx) {
 				const audit = buildAuditEntry({
-					module: 'admin',
 					actor: ctx.createdBy,
 					shelterCode: ctx.shelterCode,
 					action: 'manual_adjust',

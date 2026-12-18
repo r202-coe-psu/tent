@@ -108,7 +108,6 @@ describe('buildBffAuditEntry', () => {
 	const now = '2026-11-17T03:00:00.000Z';
 	const input = {
 		actor: 'sm.user',
-		module: 'facility' as const,
 		action: 'update' as const,
 		event: AUDIT_EVENTS.shelterUpdated,
 		entity: { type: 'shelter', id: 'SH001', label: 'ศูนย์ A' },
@@ -122,7 +121,7 @@ describe('buildBffAuditEntry', () => {
 	});
 	afterEach(() => vi.useRealTimers());
 
-	it('builds a v2 audit doc authored by the caller, with its module', () => {
+	it('builds a v2 audit doc authored by the caller', () => {
 		expect(buildBffAuditEntry(input, '01JABC')).toEqual({
 			_id: 'audit:01JABC',
 			type: 'audit',
@@ -131,7 +130,6 @@ describe('buildBffAuditEntry', () => {
 			created_at: now,
 			updated_at: now,
 			created_by: 'sm.user',
-			module: 'facility',
 			actor_kind: 'user',
 			action: 'update',
 			event: 'shelter.updated',
@@ -216,13 +214,6 @@ describe('toAuditEvent', () => {
 			toAuditEvent({ ...stored, action: 'other', reason: 'role_grant.revoked' }, 'SH001').event
 		).toBe('role_grant.revoked');
 		expect(toAuditEvent({ ...stored, created_by: 'worker' }, 'SH001').actor.kind).toBe('worker');
-	});
-
-	it('keeps the module of an entry, and leaves it out of an older one', () => {
-		expect(toAuditEvent({ ...stored, module: 'registration' }, 'SH001').module).toBe(
-			'registration'
-		);
-		expect('module' in toAuditEvent(stored, 'SH001')).toBe(false);
 	});
 
 	it('keeps changes and changes_unknown', () => {

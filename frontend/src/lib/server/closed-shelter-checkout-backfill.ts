@@ -125,7 +125,6 @@ export function buildBackfillSummaryAudit(
 	}
 	const ctx: AuthorContext = { shelterCode: target.code.toUpperCase(), createdBy };
 	return buildAuditEntry({
-		module: 'facility',
 		actor: ctx.createdBy,
 		shelterCode: ctx.shelterCode,
 		action: 'other',

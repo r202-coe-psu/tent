@@ -2,7 +2,6 @@
 	import { formatThaiDateTime } from '$lib/utils/date';
 	import type { AuditEventView } from '../domain/audit-query';
 	import { AUDIT_ACTION_LABELS, auditEntityLabel, auditEventLabel } from '../domain/labels';
-	import AuditModuleBadge from './audit-module-badge.svelte';
 	import AuditEventDialog from './audit-event-dialog.svelte';
 	import { actorLabel, hasDetails, keyOf, shortIdOf } from './audit-event-view';
 
@@ -21,11 +20,6 @@
 							{item.entity.label ?? item.entity.id}
 						</span>
 					</p>
-					{#if item.module}
-						<p class="flex items-center gap-1.5 text-xs text-slate-500">
-							ฝ่าย <AuditModuleBadge module={item.module} />
-						</p>
-					{/if}
 					<p class="text-xs text-slate-500">
 						<span>{actorLabel(item)}</span>
 						<span class="tabular-nums"> · {formatThaiDateTime(item.occurred_at)}</span>

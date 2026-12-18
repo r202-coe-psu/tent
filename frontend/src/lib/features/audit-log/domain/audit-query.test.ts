@@ -79,34 +79,11 @@ describe('chooseAuditView', () => {
 		});
 	});
 
-	it('reads one module from the module view, after a target or an actor', () => {
-		expect(chooseAuditView(parse({ module: 'kitchen' }))).toEqual({
-			view: 'audit_by_module',
-			prefix: ['kitchen']
-		});
-		expect(chooseAuditView(parse({ module: 'kitchen', actor: 'sm' })).view).toBe('audit_by_actor');
-	});
-
 	it('falls back to the time view, also for an entity type alone', () => {
 		expect(chooseAuditView(parse({ entity_type: 'user' }))).toEqual({
 			view: 'audit_by_occurred_at',
 			prefix: []
 		});
-	});
-});
-
-describe('module filter', () => {
-	it('rejects a module that is not a department', () => {
-		expect(() => parse({ module: 'billing' })).toThrow();
-		expect(parse({ module: '' }).module).toBeUndefined();
-	});
-
-	it('matches the entry module', () => {
-		expect(matchesAuditQuery(event({ module: 'kitchen' }), parse({ module: 'kitchen' }))).toBe(
-			true
-		);
-		expect(matchesAuditQuery(event({ module: 'pr' }), parse({ module: 'kitchen' }))).toBe(false);
-		expect(matchesAuditQuery(event(), parse({ module: 'kitchen' }))).toBe(false);
 	});
 });
 

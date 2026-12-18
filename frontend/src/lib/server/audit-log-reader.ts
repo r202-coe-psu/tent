@@ -83,10 +83,7 @@ function toRow(source: Source, doc: AuditEntry): Row {
 type IndexRow = {
 	id: string;
 	key: string | string[];
-	value: Pick<
-		AuditEntry,
-		'created_by' | 'action' | 'event' | 'target_type' | 'target_id' | 'module'
-	>;
+	value: Pick<AuditEntry, 'created_by' | 'action' | 'event' | 'target_type' | 'target_id'>;
 };
 
 /**

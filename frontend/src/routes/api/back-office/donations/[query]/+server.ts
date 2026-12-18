@@ -687,7 +687,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		const audit: AuditEntry = buildAuditEntry({
 			// One entry per receipt: a retry of the same receipt is not a second event.
 			id: auditId,
-			module: 'donation',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'manual_adjust',

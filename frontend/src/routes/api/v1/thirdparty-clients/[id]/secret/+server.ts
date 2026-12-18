@@ -46,7 +46,6 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			{ headers: fastapiServiceHeaders({ Accept: 'application/json' }) }
 		);
 		await recordProxiedWrite(res, {
-			module: 'system',
 			actor: caller.name,
 			event: AUDIT_EVENTS.thirdpartyClientSecretViewed,
 			action: 'other',

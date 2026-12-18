@@ -28,13 +28,7 @@
 		EMPTY_AUDIT_FILTER_FORM,
 		type AuditFilterForm
 	} from '../domain/audit-filters';
-	import {
-		AUDIT_ACTION_LABELS,
-		AUDIT_ENTITY_LABELS,
-		AUDIT_MODULE_LABELS,
-		auditEntityLabel
-	} from '../domain/labels';
-	import { AUDIT_MODULES } from '$lib/features/shared/domain/audit-module';
+	import { AUDIT_ACTION_LABELS, AUDIT_ENTITY_LABELS, auditEntityLabel } from '../domain/labels';
 	import { AUDIT_CENTRAL_SCOPE, AUDIT_LOG_WINDOW } from '../domain/audit-query';
 	import AuditEventList from './audit-event-list.svelte';
 	import AuditEventTable from './audit-event-table.svelte';
@@ -57,7 +51,6 @@
 	const applied = $derived(auditFilterFormFromParams(new URLSearchParams(appliedQuery)));
 	let entityType = $derived(applied.entity_type);
 	let action = $derived(applied.action);
-	let moduleFilter = $derived(applied.module);
 	let actor = $derived(applied.actor);
 	let fromDate = $derived(applied.from_date);
 	let toDate = $derived(applied.to_date);
@@ -158,7 +151,6 @@
 	function clearFilters() {
 		entityType = '';
 		action = '';
-		moduleFilter = '';
 		actor = '';
 		fromDate = '';
 		toDate = '';
@@ -171,7 +163,6 @@
 		navigate({
 			entity_type: entityType,
 			action,
-			module: moduleFilter,
 			actor,
 			from_date: fromDate,
 			to_date: toDate,
@@ -182,10 +173,6 @@
 	const entityOptions = AUDIT_ENTITY_TYPES.map((value) => ({
 		value,
 		label: AUDIT_ENTITY_LABELS[value]
-	}));
-	const moduleOptions = AUDIT_MODULES.map((value) => ({
-		value,
-		label: AUDIT_MODULE_LABELS[value]
 	}));
 	const actionOptions = AUDIT_ACTIONS.map((value) => ({
 		value,
@@ -238,20 +225,6 @@
 				<Select.Content>
 					<Select.Item value="" label="ทั้งหมด" />
 					{#each actionOptions as option (option.value)}
-						<Select.Item value={option.value} label={option.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
-		<div class="space-y-1.5">
-			<Label for="audit-module" class="text-sm font-semibold text-slate-700">ฝ่าย</Label>
-			<Select.Root type="single" bind:value={moduleFilter}>
-				<Select.Trigger id="audit-module" class="h-11! w-full text-sm data-placeholder:text-sm">
-					{moduleOptions.find((o) => o.value === moduleFilter)?.label ?? 'ทั้งหมด'}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="" label="ทั้งหมด" />
-					{#each moduleOptions as option (option.value)}
 						<Select.Item value={option.value} label={option.label} />
 					{/each}
 				</Select.Content>

@@ -22,7 +22,7 @@ function stubCouch(auditStatuses: number[]): string[] {
 	return auditPuts;
 }
 
-const AUDITED = { module: 'registration', types: ['evacuee'] } as const;
+const AUDITED = { types: ['evacuee'] } as const;
 const evacuee = { _id: 'evacuee:A', type: 'evacuee', shelter_code: 'SH001', created_at: 't' };
 
 describe('createAuditedRepository over CouchDB', () => {

@@ -5,7 +5,6 @@ import {
 	type AuditAction as StoredAuditAction,
 	type AuditChange,
 	type AuditEntry,
-	type AuditModule,
 	type AuditSource,
 	type UnscopedAuditEntry
 } from '$lib/features/shared/domain/audit';
@@ -74,8 +73,6 @@ export interface AuditEventData {
 	event: string;
 	entity: AuditEntity;
 	shelter_code: string | null;
-	/** The department that wrote it; absent on entries written before departments existed. */
-	module?: AuditModule;
 	changes?: AuditChange[];
 	changes_unknown?: boolean;
 	reason: string | null;
@@ -95,7 +92,6 @@ export function computeAuditChanges(
 export type AuditEventInput = {
 	actor: string;
 	actorKind?: AuditActorKind;
-	module: AuditModule;
 	action: AuditAction;
 	event: string;
 	entity: AuditEntity;
@@ -124,7 +120,6 @@ export type BffAuditEntry = UnscopedAuditEntry;
 export function buildBffAuditEntry(input: AuditEventInput, id: string): BffAuditEntry {
 	return buildAuditEntry({
 		id,
-		module: input.module,
 		entityType: input.entity.type,
 		entityId: input.entity.id,
 		label: input.entity.label,
@@ -166,7 +161,6 @@ export function toAuditEvent(
 		event: doc.event ?? featureEvent,
 		entity: { type: doc.target_type, id: doc.target_id, label: doc.target_label ?? null },
 		shelter_code: shelterCode,
-		...(doc.module ? { module: doc.module } : {}),
 		...(doc.changes ? { changes: doc.changes } : {}),
 		...(doc.changes_unknown ? { changes_unknown: true } : {}),
 		reason: doc.reason ?? null,

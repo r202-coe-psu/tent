@@ -78,8 +78,7 @@ describe('people repository audit log (#1693)', () => {
 		expect(rest).toEqual([]);
 		expect(entry).toMatchObject({
 			action: 'update',
-			event: 'evacuee.updated',
-			module: 'registration'
+			event: 'evacuee.updated'
 		});
 		expect(entry.changes).toEqual([{ field: 'first_name', from: ev.first_name, to: 'Somsak' }]);
 	});

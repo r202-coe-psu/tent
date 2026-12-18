@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AUDIT_MODULES, type AuditModule } from './audit-module';
 import { type BaseDoc, type Timestamp, makeDocId, now } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
 
@@ -38,9 +37,6 @@ export const auditChangeSchema = z.object({
 });
 export type AuditChange = { field: string; from?: unknown; to?: unknown; masked?: true };
 
-export { AUDIT_MODULES, type AuditModule };
-export const auditModuleSchema = z.enum(AUDIT_MODULES);
-
 /** Everything after `occurred_at` is v2 and optional. The actor is `created_by`. */
 export interface AuditEntry extends BaseDoc {
 	type: 'audit';
@@ -53,8 +49,6 @@ export interface AuditEntry extends BaseDoc {
 	occurred_at: Timestamp;
 	/** `{entity}.{verb}`, e.g. `evacuee.updated`. */
 	event?: string;
-	/** Absent on legacy entries. */
-	module?: AuditModule;
 	changes?: AuditChange[];
 	changes_unknown?: boolean;
 	/** Absent when a feature wrote the entry itself. */
@@ -75,7 +69,6 @@ export const auditEntryInputSchema = z.object({
 	context: z.record(z.string(), z.unknown()).optional(),
 	occurred_at: z.string().optional(),
 	event: z.string().min(1).optional(),
-	module: auditModuleSchema,
 	changes: z.array(auditChangeSchema).optional(),
 	changes_unknown: z.boolean().optional(),
 	source: auditSourceSchema.optional(),
@@ -99,7 +92,6 @@ function auditEntryBody(
 		...(d.context ? { context: d.context } : {}),
 		occurred_at: occurredAt,
 		...(d.event !== undefined ? { event: d.event } : {}),
-		...(d.module !== undefined ? { module: d.module } : {}),
 		...(keepsChanges && d.changes ? { changes: d.changes } : {}),
 		...(d.changes_unknown !== undefined ? { changes_unknown: d.changes_unknown } : {}),
 		...(d.source !== undefined ? { source: d.source } : {}),
@@ -113,8 +105,6 @@ function auditEntryBody(
 export type UnscopedAuditEntry = Omit<AuditEntry, 'shelter_code'> & { shelter_code?: string };
 
 export interface BuildAuditEntryInput {
-	/** Where in the system the change was made. Required: an entry without one is not buildable. */
-	module: AuditModule;
 	entityType: string;
 	entityId: string;
 	action: AuditAction;
@@ -149,7 +139,6 @@ export function buildAuditEntry(input: BuildAuditEntryInput): UnscopedAuditEntry
 export function buildAuditEntry(input: BuildAuditEntryInput): UnscopedAuditEntry {
 	const diffed = input.before !== undefined || input.after !== undefined;
 	const d = auditEntryInputSchema.parse({
-		module: input.module,
 		action: input.action,
 		target_type: input.entityType,
 		target_id: input.entityId,

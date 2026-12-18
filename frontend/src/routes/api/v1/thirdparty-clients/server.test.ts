@@ -177,7 +177,6 @@ describe('thirdparty-clients — CR-259 FR-24 audit wiring', () => {
 		expect(verifyOwnPassword).toHaveBeenCalledWith('AuthSession=x', 'correct-password');
 		expect(recordProxiedWrite).toHaveBeenCalledTimes(1);
 		expect(recordProxiedWrite.mock.calls[0][1]).toEqual({
-			module: 'system',
 			actor: 'sa',
 			event: 'thirdparty_client.secret_viewed',
 			action: 'other',

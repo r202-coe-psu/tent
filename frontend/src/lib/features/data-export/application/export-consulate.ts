@@ -111,7 +111,6 @@ export async function exportConsulateList(
 	);
 
 	const audit = buildAuditEntry({
-		module: 'admin',
 		actor: input.author.createdBy,
 		shelterCode: input.author.shelterCode,
 		action: 'export',

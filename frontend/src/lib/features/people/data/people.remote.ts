@@ -181,7 +181,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	constructor(private readonly dbName: string) {
 		this.unauditedRepo = createRemoteRepository(dbName);
 		this.repo = createAuditedRepository(this.unauditedRepo, {
-			module: 'registration',
 			types: ['evacuee', 'medical'],
 			// A medical record is listed under its evacuee.
 			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
@@ -1443,7 +1442,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.repo.put(updatedHousehold);
 
 		const audit = buildAuditEntry({
-			module: 'registration',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'other',
@@ -1482,7 +1480,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		);
 
 		const audit = buildAuditEntry({
-			module: 'registration',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'other',
@@ -1519,7 +1516,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		);
 
 		const householdAudit = buildAuditEntry({
-			module: 'registration',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'other',

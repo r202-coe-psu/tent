@@ -3,16 +3,13 @@ export type { AuditEntry } from './domain/audit';
 export {
 	AUDIT_EXCLUDED_FIELDS,
 	AUDIT_MASKED_FIELDS,
-	AUDIT_MODULES,
 	AUDIT_SCHEMA_V,
 	auditActionSchema,
-	auditModuleSchema,
 	buildAuditEntry,
 	computeAuditChanges,
 	isAuditEntry,
 	type AuditAction,
 	type AuditChange,
-	type AuditModule,
 	type BuildAuditEntryInput,
 	type UnscopedAuditEntry
 } from './domain/audit';

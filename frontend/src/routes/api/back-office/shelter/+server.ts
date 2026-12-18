@@ -76,7 +76,6 @@ export const POST: RequestHandler = async ({ request }) => {
 		if (siteKindError) throw new ServiceError('VALIDATION', siteKindError);
 		const result = await provisionShelter(input, caller.name);
 		await recordAuditedWrite({
-			module: 'facility',
 			actor: caller.name,
 			event: AUDIT_EVENTS.shelterCreated,
 			action: 'create',

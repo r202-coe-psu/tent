@@ -1,28 +1,56 @@
 <script lang="ts">
+	import { mergeProps } from 'bits-ui';
+	import Eye from '@lucide/svelte/icons/eye';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { formatThaiDateTime } from '$lib/utils/date';
 	import type { AuditEventView } from '../domain/audit-query';
 	import { auditEntityLabel, auditEventLabel } from '../domain/labels';
 	import AuditEventDetails from './audit-event-details.svelte';
 	import { actorLabel, shortIdOf } from './audit-event-view';
 
-	let { item, class: className = '' }: { item: AuditEventView; class?: string } = $props();
+	/** `icon` is the round eye button of the table; it needs a `Tooltip.Provider` above it. */
+	let {
+		item,
+		class: className = '',
+		variant = 'text'
+	}: { item: AuditEventView; class?: string; variant?: 'text' | 'icon' } = $props();
 </script>
 
 <Dialog.Root>
 	<Dialog.Trigger>
 		{#snippet child({ props })}
-			<Button
-				{...props}
-				type="button"
-				variant="outline"
-				size="sm"
-				class={className}
-				aria-label="ดูรายละเอียด {auditEventLabel(item.event)}"
-			>
-				ดูรายละเอียด
-			</Button>
+			{#if variant === 'icon'}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props: tooltipProps })}
+							<Button
+								{...mergeProps(props, tooltipProps)}
+								type="button"
+								size="icon"
+								variant="outline"
+								aria-label="ดูรายละเอียด"
+								class="size-8 shrink-0 rounded-full border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800"
+							>
+								<Eye class="size-4" aria-hidden="true" />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>ดูรายละเอียด</Tooltip.Content>
+				</Tooltip.Root>
+			{:else}
+				<Button
+					{...props}
+					type="button"
+					variant="outline"
+					size="sm"
+					class={className}
+					aria-label="ดูรายละเอียด {auditEventLabel(item.event)}"
+				>
+					ดูรายละเอียด
+				</Button>
+			{/if}
 		{/snippet}
 	</Dialog.Trigger>
 	<Dialog.Content

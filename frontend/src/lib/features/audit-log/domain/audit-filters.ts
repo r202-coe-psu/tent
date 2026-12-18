@@ -1,11 +1,9 @@
 import { AUDIT_ACTIONS, type AuditAction } from './audit-event';
-import { AUDIT_MODULES, type AuditModule } from '$lib/features/shared/domain/audit-module';
 import type { AuditLogFilters } from './audit-query';
 
 export type AuditFilterForm = {
 	entity_type: string;
 	action: string;
-	module: string;
 	actor: string;
 	from_date: string;
 	to_date: string;
@@ -15,7 +13,6 @@ export type AuditFilterForm = {
 export const EMPTY_AUDIT_FILTER_FORM: AuditFilterForm = {
 	entity_type: '',
 	action: '',
-	module: '',
 	actor: '',
 	from_date: '',
 	to_date: '',
@@ -35,7 +32,6 @@ export function auditFilterFormFromParams(params: URLSearchParams): AuditFilterF
 	const form = { ...EMPTY_AUDIT_FILTER_FORM };
 	for (const key of FORM_KEYS) form[key] = params.get(key)?.trim() ?? '';
 	if (!(AUDIT_ACTIONS as readonly string[]).includes(form.action)) form.action = '';
-	if (!(AUDIT_MODULES as readonly string[]).includes(form.module)) form.module = '';
 	if (!isCalendarDay(form.from_date)) form.from_date = '';
 	if (!isCalendarDay(form.to_date)) form.to_date = '';
 	if (form.from_date && form.to_date && form.from_date > form.to_date) form.to_date = '';
@@ -66,7 +62,6 @@ export function auditFiltersFromForm(
 	return {
 		entity_type: form.entity_type || undefined,
 		action: (form.action || undefined) as AuditAction | undefined,
-		module: (form.module || undefined) as AuditModule | undefined,
 		actor: form.actor.trim() || undefined,
 		from: form.from_date ? new Date(`${form.from_date}T00:00:00+07:00`).toISOString() : undefined,
 		to: form.to_date ? new Date(`${form.to_date}T23:59:59.999+07:00`).toISOString() : undefined,

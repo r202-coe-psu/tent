@@ -292,7 +292,6 @@ describe('findCrossShelterVerifications (CR-228)', () => {
 		expect(audits[0]).toMatchObject({
 			type: 'audit',
 			schema_v: 2,
-			module: 'volunteer',
 			shelter_code: 'SH002',
 			action: 'other',
 			reason: 'cross_shelter_verification.search',

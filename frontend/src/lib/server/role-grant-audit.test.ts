@@ -35,7 +35,6 @@ describe('recordRoleGrantAudit (FR-14)', () => {
 		expect(doc).toMatchObject({
 			type: 'audit',
 			schema_v: 2,
-			module: 'system',
 			shelter_code: 'SH001',
 			created_by: 'staff03',
 			action: 'other',

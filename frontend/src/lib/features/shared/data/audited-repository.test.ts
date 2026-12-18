@@ -36,17 +36,17 @@ describe('createAuditedRepository', () => {
 	afterEach(() => vi.restoreAllMocks());
 
 	function audited() {
-		return createAuditedRepository(memory, { module: 'facility', types: ['zone'] });
+		return createAuditedRepository(memory, { types: ['zone'] });
 	}
 
-	it('logs a write of a listed type under the repository module', async () => {
+	it('logs a write of a listed type for the signed-in user', async () => {
 		const repo = audited();
 		const created = await repo.put(shelter);
 		await repo.put({ ...created, name: 'B' });
 		const entries = await audits();
-		expect(entries.map((a) => [a.action, a.module, a.target_type, a.created_by])).toEqual([
-			['created', 'facility', 'zone', 'staff01'],
-			['update', 'facility', 'zone', 'staff01']
+		expect(entries.map((a) => [a.action, a.target_type, a.created_by])).toEqual([
+			['created', 'zone', 'staff01'],
+			['update', 'zone', 'staff01']
 		]);
 		expect(entries[1].changes).toEqual([{ field: 'name', from: 'A', to: 'B' }]);
 	});

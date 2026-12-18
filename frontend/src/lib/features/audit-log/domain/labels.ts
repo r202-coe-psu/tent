@@ -1,4 +1,3 @@
-import type { AuditModule } from '$lib/features/shared/domain/audit-module';
 import type { AuditAction, AuditEntityType } from './audit-event';
 
 export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
@@ -8,24 +7,6 @@ export const AUDIT_ACTION_LABELS: Record<AuditAction, string> = {
 	status_change: 'เปลี่ยนสถานะ',
 	other: 'อื่น ๆ'
 };
-
-/** The department (ฝ่าย) an entry belongs to. */
-export const AUDIT_MODULE_LABELS: Record<AuditModule, string> = {
-	registration: 'ทะเบียน',
-	donation: 'รับบริจาค',
-	volunteer: 'อาสาสมัคร',
-	kitchen: 'ครัว',
-	facility: 'สถานที่',
-	security: 'รักษาความปลอดภัย',
-	admin: 'บริหาร',
-	pr: 'ประชาสัมพันธ์',
-	system: 'ระบบ'
-};
-
-/** Empty for an entry written before departments existed. */
-export function auditModuleLabel(module: AuditModule | undefined): string {
-	return module ? AUDIT_MODULE_LABELS[module] : '';
-}
 
 export const AUDIT_ENTITY_LABELS: Record<AuditEntityType, string> = {
 	shelter: 'ศูนย์พักพิง',

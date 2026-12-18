@@ -126,7 +126,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		// 1) Audit at the origin. Who/when/why lives here, not on the donation doc
 		//    (same split as approve/reject — no duplicated fields).
 		const audit: AuditEntry = buildAuditEntry({
-			module: 'donation',
 			actor: caller.name,
 			shelterCode: donation.shelter_code,
 			action: 'manual_adjust',

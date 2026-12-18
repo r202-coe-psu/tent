@@ -1961,7 +1961,6 @@ export async function recordUserConsent(
 
 	// Record audit entry in central_ops
 	const auditDoc = buildAuditEntry({
-		module: 'system',
 		actor: username,
 		shelterCode: 'central',
 		action: 'privacy_change',

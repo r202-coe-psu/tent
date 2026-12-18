@@ -148,24 +148,19 @@ describe('ensureAuditLogDatabase', () => {
 		expect(state.calls.filter((call) => !call.startsWith('GET'))).toEqual([]);
 	});
 
-	it('redeploys a design doc written before the module and masked checks (version 1)', async () => {
+	it('redeploys a design doc written before the module view was removed (version 3)', async () => {
 		const { state, couchReq } = fakeCouch();
 		await ensureAuditLogDatabase(couchReq, false);
-		state.design = { ...state.design, version: 1 };
+		const removedView = ['audit', 'by', 'module'].join('_');
+		const views = {
+			...(state.design!.views as Record<string, unknown>),
+			[removedView]: { map: 'function (doc) {}' }
+		};
+		state.design = { ...state.design!, version: 3, views };
 		const report = await ensureAuditLogDatabase(couchReq, false);
 		expect(report.design).toBe('deployed');
-		expect(state.design?.version).toBe(3);
-	});
-
-	it('redeploys a design doc that has no audit_by_module view yet (version 2)', async () => {
-		const { state, couchReq } = fakeCouch();
-		await ensureAuditLogDatabase(couchReq, false);
-		const views = { ...(state.design!.views as Record<string, unknown>) };
-		delete views.audit_by_module;
-		state.design = { ...state.design!, version: 2, views };
-		const report = await ensureAuditLogDatabase(couchReq, false);
-		expect(report.design).toBe('deployed');
-		expect(Object.keys(state.design?.views ?? {})).toContain('audit_by_module');
+		expect(state.design?.version).toBe(4);
+		expect(Object.keys(state.design?.views ?? {})).not.toContain(removedView);
 	});
 
 	it('writes nothing on a dry run', async () => {

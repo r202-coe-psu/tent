@@ -46,7 +46,6 @@ export function planSearchVisibilityChange(
 	}
 
 	const audit = buildAuditEntry({
-		module: 'registration',
 		actor: ctx.createdBy,
 		shelterCode: ctx.shelterCode,
 		action: 'privacy_change',

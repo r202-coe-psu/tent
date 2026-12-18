@@ -131,7 +131,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		const recorded = recordedLineNos(donation);
 		const audit: AuditEntry = buildAuditEntry({
 			id: await deriveDonationCloseAuditId(donation._id),
-			module: 'donation',
 			actor: caller.name,
 			shelterCode: donation.shelter_code,
 			action: 'manual_adjust',

@@ -42,11 +42,12 @@ describe('AUDIT_VIEWS', () => {
 		]);
 	});
 
-	it('keys audit_by_module by module, and skips an entry without one', () => {
-		expect(run('audit_by_module', { ...entry, module: 'kitchen' })).toEqual([
-			{ key: ['kitchen', entry.occurred_at], value: { ...summary, module: 'kitchen' } }
+	it('has no module view', () => {
+		expect(Object.keys(AUDIT_VIEWS)).toEqual([
+			'audit_by_occurred_at',
+			'audit_by_target',
+			'audit_by_actor'
 		]);
-		expect(run('audit_by_module', entry)).toEqual([]);
 	});
 
 	it('also lists a medical entry under its evacuee', () => {
@@ -81,17 +82,11 @@ function validate(doc: Record<string, unknown>, isServer = true): string | null 
 	}
 }
 
-describe('AUDIT_VDU_FUNCTION module and masked changes', () => {
+describe('AUDIT_VDU_FUNCTION masked changes', () => {
 	const valid = { ...entry, schema_v: 2 };
 
-	it('accepts entries with and without a module (legacy)', () => {
+	it('accepts an entry that carries no module', () => {
 		expect(validate(valid)).toBeNull();
-		expect(validate({ ...valid, module: 'registration' })).toBeNull();
-	});
-
-	it('rejects an unknown or non-string module', () => {
-		expect(validate({ ...valid, module: 'finance' })).toBe('audit module is not a known module');
-		expect(validate({ ...valid, module: 3 })).toBe('audit module is not a known module');
 	});
 
 	it('accepts a masked change without values and rejects a malformed masked flag', () => {

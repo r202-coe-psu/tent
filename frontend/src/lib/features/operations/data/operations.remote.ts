@@ -1246,7 +1246,6 @@ export class OperationsRemoteRepository implements OperationsRepository {
 		const updated = await this.repo.put(touch(merged));
 		if (auditInput) {
 			const audit = buildAuditEntry({
-				module: 'donation',
 				actor: auditInput.ctx.createdBy,
 				shelterCode: auditInput.ctx.shelterCode,
 				action: auditInput.action,

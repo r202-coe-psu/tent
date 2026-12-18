@@ -254,7 +254,6 @@ export const PATCH = async ({ params, request }) => {
 		// worker writes at booking time. After the PUT: no audit for an edit that did not land.
 		if (auto_approved_lines && auto_approved_lines.length > 0) {
 			const audit = buildAuditEntry({
-				module: 'donation',
 				actor: 'system',
 				shelterCode: latestDoc.shelter_code,
 				action: 'manual_adjust',

@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { AUDIT_MODULES } from '$lib/features/shared/domain/audit-module';
 import { AUDIT_ACTIONS, type AuditEventData } from './audit-event';
 
 export const AUDIT_LOG_DEFAULT_LIMIT = 50;
@@ -43,7 +42,6 @@ export const auditLogQuerySchema = z
 		entity_id: optionalText,
 		actor: optionalText,
 		action: z.enum(AUDIT_ACTIONS).optional(),
-		module: z.preprocess((v) => (v === '' ? undefined : v), z.enum(AUDIT_MODULES).optional()),
 		from: isoBound('start'),
 		to: isoBound('end'),
 		page: z.preprocess(
@@ -76,8 +74,7 @@ export function auditLogSearchParams(filters: AuditLogFilters): URLSearchParams 
 	return params;
 }
 
-export type AuditViewName =
-	'audit_by_occurred_at' | 'audit_by_target' | 'audit_by_actor' | 'audit_by_module';
+export type AuditViewName = 'audit_by_occurred_at' | 'audit_by_target' | 'audit_by_actor';
 /** `prefix` is the fixed part of the view key; `occurred_at` always comes last. */
 export type AuditViewRange = { view: AuditViewName; prefix: string[] };
 
@@ -86,7 +83,6 @@ export function chooseAuditView(query: AuditLogQuery): AuditViewRange {
 		return { view: 'audit_by_target', prefix: [query.entity_type, query.entity_id] };
 	}
 	if (query.actor) return { view: 'audit_by_actor', prefix: [query.actor] };
-	if (query.module) return { view: 'audit_by_module', prefix: [query.module] };
 	return { view: 'audit_by_occurred_at', prefix: [] };
 }
 
@@ -110,7 +106,6 @@ export function matchesAuditQuery(event: AuditEventData, query: AuditLogQuery): 
 	if (!oneTarget && query.entity_id && event.entity.id !== query.entity_id) return false;
 	if (query.actor && event.actor.name !== query.actor) return false;
 	if (query.action && event.action !== query.action) return false;
-	if (query.module && event.module !== query.module) return false;
 	if (query.from && event.occurred_at < query.from) return false;
 	if (query.to && event.occurred_at > query.to) return false;
 	return true;

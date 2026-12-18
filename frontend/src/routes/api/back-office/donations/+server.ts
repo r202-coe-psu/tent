@@ -244,7 +244,6 @@ export const POST: RequestHandler = async ({ request }) => {
 		};
 
 		const audit: AuditEntry = buildAuditEntry({
-			module: 'donation',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'manual_adjust',

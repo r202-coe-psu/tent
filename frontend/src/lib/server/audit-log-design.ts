@@ -13,7 +13,7 @@ import type { CouchReq } from './ensure-public-writer';
 export const AUDIT_LOG_DB = 'audit_log';
 export const AUDIT_LOG_DESIGN_ID = '_design/app';
 /** Bump when a view or the write policy (`AUDIT_VDU_FUNCTION` included) changes. */
-export const AUDIT_LOG_DESIGN_VERSION = 3;
+export const AUDIT_LOG_DESIGN_VERSION = 4;
 
 export const AUDIT_LOG_SECURITY = {
 	admins: { names: [] as string[], roles: ['_admin'] },

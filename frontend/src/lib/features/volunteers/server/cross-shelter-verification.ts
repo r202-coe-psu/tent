@@ -190,7 +190,6 @@ async function auditSearch(input: {
 		shelters_searched: input.shelters_searched
 	};
 	const doc = buildAuditEntry({
-		module: 'volunteer',
 		actor: input.actor,
 		shelterCode: input.shelter_code,
 		action: 'other',

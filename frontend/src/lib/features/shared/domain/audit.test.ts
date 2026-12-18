@@ -3,7 +3,6 @@ import {
 	AUDIT_EXCLUDED_FIELDS,
 	AUDIT_MASKED_FIELDS,
 	AUDIT_MAX_VALUE_JSON_CHARS,
-	AUDIT_MODULES,
 	AUDIT_SCHEMA_V,
 	buildAuditEntry,
 	computeAuditChanges
@@ -11,7 +10,6 @@ import {
 
 describe('buildAuditEntry', () => {
 	const base = {
-		module: 'registration',
 		entityType: 'evacuee',
 		entityId: 'evacuee:1',
 		action: 'update',
@@ -19,7 +17,7 @@ describe('buildAuditEntry', () => {
 		shelterCode: 'SH001'
 	} as const;
 
-	it('stamps the v2 envelope, the module and the actor on a shelter entry', () => {
+	it('stamps the v2 envelope and the actor on a shelter entry', () => {
 		const entry = buildAuditEntry({ ...base, id: '01J', reason: 'consulate' });
 		expect(entry).toMatchObject({
 			_id: 'audit:01J',
@@ -27,7 +25,6 @@ describe('buildAuditEntry', () => {
 			schema_v: AUDIT_SCHEMA_V,
 			shelter_code: 'SH001',
 			created_by: 'staff.a',
-			module: 'registration',
 			action: 'update',
 			target_type: 'evacuee',
 			target_id: 'evacuee:1',
@@ -104,30 +101,12 @@ describe('buildAuditEntry', () => {
 		expect(buildAuditEntry(base)._id).not.toBe(a._id);
 	});
 
-	it('rejects an unknown module and an unknown source', () => {
-		const unknown = { ...base, module: 'finance' } as unknown as Parameters<
-			typeof buildAuditEntry
-		>[0];
-		expect(() => buildAuditEntry(unknown)).toThrow();
+	it('rejects an unknown source', () => {
 		expect(() =>
 			buildAuditEntry({ ...base, source: 'worker_copy' } as unknown as Parameters<
 				typeof buildAuditEntry
 			>[0])
 		).toThrow();
-	});
-
-	it('lists every module', () => {
-		expect(AUDIT_MODULES).toEqual([
-			'registration',
-			'donation',
-			'volunteer',
-			'kitchen',
-			'facility',
-			'security',
-			'admin',
-			'pr',
-			'system'
-		]);
 	});
 });
 

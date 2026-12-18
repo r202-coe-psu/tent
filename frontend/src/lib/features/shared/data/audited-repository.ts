@@ -9,16 +9,9 @@ import type { Repository } from '$lib/db/repository';
 import { getShelterCode } from '$lib/db/shelter';
 import { authStore } from '$lib/stores/auth.svelte';
 import { CannotConnectError } from '$lib/utils/errors';
-import {
-	buildAuditEntry,
-	type AuditAction,
-	type AuditModule,
-	type BuildAuditEntryInput
-} from '../domain/audit';
+import { buildAuditEntry, type AuditAction, type BuildAuditEntryInput } from '../domain/audit';
 
 export type AuditedRepositoryOptions = {
-	/** The module every entry of this repository belongs to. */
-	module: AuditModule;
 	/** The doc `type`s that are logged; every other doc passes through untouched. */
 	types: readonly string[];
 	/** Extra `context` of an entry, e.g. the owner of a child record. */
@@ -119,7 +112,6 @@ export function createAuditedRepository(
 		try {
 			const entry = buildAuditEntry({
 				...describe(),
-				module: options.module,
 				entityType: doc.type!,
 				entityId: doc._id,
 				// The database only accepts the signed-in name here.

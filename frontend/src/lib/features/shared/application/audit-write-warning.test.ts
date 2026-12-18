@@ -23,7 +23,7 @@ describe('audit write warning', () => {
 			if (doc._id.startsWith('audit:')) throw new Error('cannot connect');
 			return put(doc);
 		});
-		const repo = createAuditedRepository(memory, { module: 'registration', types: ['zone'] });
+		const repo = createAuditedRepository(memory, { types: ['zone'] });
 
 		await repo.put({ _id: 'zone:A', type: 'zone', shelter_code: 'SH001' });
 		await repo.put({ _id: 'zone:B', type: 'zone', shelter_code: 'SH001' });

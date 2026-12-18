@@ -270,27 +270,6 @@ describe('queryAuditLog', () => {
 		}
 	});
 
-	it('filters by module through audit_by_module, across every database', async () => {
-		dbs.audit_log.docs = [entry(5, { module: 'admin' }), entry(2)];
-		dbs.shelter_sh001.docs = [entry(6, { module: 'kitchen' }), entry(3, { module: 'admin' })];
-		dbs.shelter_sh002.docs = [entry(4, { module: 'admin' }), entry(0)];
-		const page = await queryAuditLog(query({ module: 'admin' }));
-		expect(page.items.map(idOf)).toEqual(['-:005', 'SH002:004', 'SH001:003']);
-		expect(page.items.map((i) => i.module)).toEqual(['admin', 'admin', 'admin']);
-		expect(page.total).toBe(3);
-		const viewReads = adminRawMock.mock.calls.map(([path]) => String(path));
-		expect(viewReads.some((path) => path.includes('_view/audit_by_module'))).toBe(true);
-		expect(viewReads.some((path) => path.includes('_view/audit_by_occurred_at'))).toBe(false);
-	});
-
-	it('filters by module in a shelter database without views (external shelter)', async () => {
-		dbs.shelter_sh002.views = false;
-		dbs.shelter_sh002.docs = [entry(4, { module: 'admin' }), entry(0, { module: 'pr' }), entry(1)];
-		expect((await readAll({ module: 'pr' })).filter((id) => id.startsWith('SH002'))).toEqual([
-			'SH002:000'
-		]);
-	});
-
 	it('answers an empty page when the shelter database does not exist', async () => {
 		expect(await queryAuditLog(query({ shelter_code: 'SH999' }))).toEqual({
 			items: [],

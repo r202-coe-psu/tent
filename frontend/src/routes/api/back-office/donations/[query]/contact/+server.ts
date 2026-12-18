@@ -59,7 +59,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 		const { donation, dbName } = found;
 		const audit: AuditEntry = buildAuditEntry({
-			module: 'donation',
 			actor: caller.name,
 			shelterCode: donation.shelter_code,
 			action: 'other',

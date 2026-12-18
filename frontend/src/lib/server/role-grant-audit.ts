@@ -49,7 +49,6 @@ export async function recordRoleGrantAudit(input: RoleGrantAudit): Promise<boole
 	};
 	// One `_id` for every attempt: a retry after a write that did land answers 409, not a second audit.
 	const doc = buildAuditEntry({
-		module: 'system',
 		actor: input.actor,
 		shelterCode: input.shelter_code,
 		action: 'other',

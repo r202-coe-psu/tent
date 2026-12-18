@@ -77,7 +77,6 @@ export class DailyCalcRemoteRepository implements DailyCalcRepository {
 		//     retroactive recalculation is durable and never silently lossy.
 		if (existing) {
 			const audit = buildAuditEntry({
-				module: 'admin',
 				actor: ctx.createdBy,
 				shelterCode: ctx.shelterCode,
 				action: 'retro_edit',

@@ -96,7 +96,6 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 		const ctx = { shelterCode: donation.shelter_code, createdBy: caller.name };
 		const audit: AuditEntry = buildAuditEntry({
-			module: 'donation',
 			actor: ctx.createdBy,
 			shelterCode: ctx.shelterCode,
 			action: 'manual_adjust',
