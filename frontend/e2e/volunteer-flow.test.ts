@@ -786,13 +786,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			const description = 'แจกจ่ายอาหารกลางวันและอาหารเย็นให้ผู้พักพิงที่จุดครัวกลาง';
 			await page.getByLabel(/รายละเอียดงาน/).fill(description);
 
-			const leaveWarning = page.waitForEvent('dialog').then(async (dialog) => {
-				const message = dialog.message();
-				await dialog.dismiss();
-				return message;
-			});
 			await page.getByRole('link', { name: 'กลับไปรายละเอียดงานอาสาสมัคร' }).click();
-			expect(await leaveWarning).toContain('ยังไม่ได้บันทึก');
+			const leaveDialog = page.getByRole('alertdialog');
+			await expect(leaveDialog).toContainText('ยังไม่ได้บันทึก');
+			await leaveDialog.getByRole('button', { name: 'อยู่ต่อ' }).click();
 			await expect(page).toHaveURL(/\/edit$/);
 
 			await page.getByRole('button', { name: 'บันทึกการแก้ไข' }).click();
