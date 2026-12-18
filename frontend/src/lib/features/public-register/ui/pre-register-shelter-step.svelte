@@ -35,6 +35,7 @@
 		choice = $bindable<ShelterChoice>('unassigned'),
 		selected,
 		locked = false,
+		unavailableNotice = null,
 		showRequiredError = false,
 		refusedFullCodes = [],
 		onpick,
@@ -43,6 +44,7 @@
 		choice?: ShelterChoice;
 		selected: ShelterOption | null;
 		locked?: boolean;
+		unavailableNotice?: string | null;
 		showRequiredError?: boolean;
 		refusedFullCodes?: readonly string[];
 		onpick: (shelter: ShelterOption) => void;
@@ -240,6 +242,16 @@
 
 			{#if choice === 'specific'}
 				<div class="mt-4 space-y-3 pl-8">
+					{#if unavailableNotice && !selected}
+						<p
+							class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+							role="status"
+							data-testid="shelter-unavailable"
+						>
+							<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+							{unavailableNotice}
+						</p>
+					{/if}
 					{#if selected && !showSearch}
 						<div
 							class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs"

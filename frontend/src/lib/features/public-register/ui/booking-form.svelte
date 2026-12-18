@@ -133,6 +133,15 @@
 			(pickedShelter?.code === selectedShelterCode && pickedShelter.accepts_pre_registration)
 	);
 	const hasShelter = $derived(selected !== null && selectedIsBookable && !selectedIsFull);
+	const shelterUnavailableNotice = $derived(
+		isUnassigned || !selected
+			? null
+			: !selectedIsBookable
+				? t.shelterNotBookable
+				: selectedIsFull
+					? t.shelterFullWarning
+					: null
+	);
 	const shelterSummary = $derived(
 		isUnassigned ? tw.shelterOptUnassigned : (selected?.name ?? null)
 	);
@@ -403,7 +412,8 @@
 		{#snippet shelterStep()}
 			<PreRegisterShelterStep
 				bind:choice={shelterChoice}
-				selected={isUnassigned ? null : selected}
+				selected={isUnassigned || shelterUnavailableNotice ? null : selected}
+				unavailableNotice={shelterUnavailableNotice}
 				locked={Boolean(lockedShelterCode)}
 				showRequiredError={shelterStepError}
 				{refusedFullCodes}

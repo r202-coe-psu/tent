@@ -178,7 +178,8 @@
 	</div>
 
 	<div
-		class="sticky bottom-0 z-30 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+		data-testid="wizard-footer"
+		class="sticky bottom-[var(--testing-banner-height)] z-30 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
 	>
 		{@render footer()}
 	</div>
