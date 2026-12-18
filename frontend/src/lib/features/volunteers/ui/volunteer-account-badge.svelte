@@ -93,18 +93,19 @@
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
 		{#if ended && status.lastEnded}
-			<!-- Two deliberate lines (role, then how · when) rather than wrapping mid-phrase. -->
+			<!-- One line where it fits; when it does not, it breaks between the role and the ending,
+			     never inside a phrase. -->
 			<Badge
 				variant="outline"
-				class="{wrap} flex-col items-start gap-0 border-red-200 bg-background text-red-800"
+				class="{wrap} flex-wrap items-center gap-x-1.5 gap-y-0 border-red-200 bg-background text-red-800"
 			>
 				{#if ended.role}
-					<span>{ended.role}</span>
+					<span class="whitespace-nowrap">{ended.role} ·</span>
 				{/if}
-				<span>
+				<span class="whitespace-nowrap">
 					{ended.how}
-					<span class="font-normal whitespace-nowrap text-muted-foreground">
-						· เมื่อ {formatThaiShortDate(status.lastEnded.at)}
+					<span class="font-normal text-muted-foreground">
+						เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 					</span>
 				</span>
 			</Badge>
