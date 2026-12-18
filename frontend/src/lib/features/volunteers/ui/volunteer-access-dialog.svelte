@@ -560,7 +560,7 @@
 			<div class="space-y-3 rounded-xl border border-border p-4">
 				<p class="flex items-center gap-1.5 text-caption font-bold text-foreground">
 					<Lock class="h-3.5 w-3.5" />
-					กำหนดบัญชีผู้ใช้งานระบบ (AUTHENTICATION &amp; CREDENTIALS)
+					กำหนดบัญชีผู้ใช้งานระบบ
 				</p>
 
 				{#if accountExists}

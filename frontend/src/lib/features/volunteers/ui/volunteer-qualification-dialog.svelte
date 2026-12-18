@@ -389,7 +389,7 @@
 			<section class="space-y-3 rounded-xl border border-border p-4">
 				<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
 					<span class="h-2.5 w-2.5 rounded-full bg-violet-600"></span>
-					2. ทักษะที่ต้องตรวจใบรับรองที่ยื่นขอ (CONTROLLED SKILLS &amp; LICENSES)
+					2. ทักษะที่ต้องตรวจใบรับรองที่ยื่นขอ
 				</h3>
 				{#if controlledSkills.length > 0}
 					<div class="space-y-2">

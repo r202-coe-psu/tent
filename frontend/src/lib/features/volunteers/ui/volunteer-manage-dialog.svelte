@@ -242,9 +242,7 @@
 
 		<div class="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5">
 			<div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
-				<p class="text-caption font-bold text-foreground">
-					สถานะปัจจุบัน (IDENTITY &amp; DUTY STATUS)
-				</p>
+				<p class="text-caption font-bold text-foreground">สถานะปัจจุบัน</p>
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Badge
 						variant="outline"
