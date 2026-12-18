@@ -77,10 +77,10 @@
 	<Card.Content class="space-y-3">
 		<div class="flex items-center gap-2">
 			<Search class="size-4 text-muted-foreground" />
-			<h3 class="text-sm font-bold text-foreground">ค้นหาด้วยชื่อหรือเบอร์โทร</h3>
-			<span class="ml-auto text-[11px] text-muted-foreground">กรณีมือถือแบตหมด / ไม่มีตั๋ว</span>
+			<h3 class="text-body font-bold text-foreground">ค้นหาด้วยชื่อหรือเบอร์โทร</h3>
+			<span class="ml-auto text-caption text-muted-foreground">กรณีมือถือแบตหมด / ไม่มีตั๋ว</span>
 		</div>
-		<p class="text-[11px] text-muted-foreground">
+		<p class="text-caption text-muted-foreground">
 			พิมพ์ <span class="font-semibold text-foreground">เบอร์โทร</span>,
 			<span class="font-semibold text-foreground">ชื่อ</span>, หรือ
 			<span class="font-semibold text-foreground">รหัสตั๋ว</span>:
