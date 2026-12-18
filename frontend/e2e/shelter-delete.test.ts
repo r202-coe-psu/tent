@@ -10,6 +10,7 @@ import { bootstrapAdminSession, couchReq } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID as RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession, routeBrowserCouchThroughApp } from './helpers/login';
 import { recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
+import { createShelterViaUi } from './helpers/staff-ui';
 
 const LEDGER_SUITE = 'shelter-delete';
 const SHELTER_NAME = `E2E ศูนย์ทดสอบลบ ${RUN_ID}`;
@@ -26,31 +27,10 @@ test.afterAll(async () => {
 	}
 });
 
-async function signInAsAdmin(page: Page): Promise<string> {
+async function signInAsAdmin(page: Page) {
 	const admin = await bootstrapAdminSession();
 	await routeBrowserCouchThroughApp(page);
 	await injectSession(page, admin.user, admin.cookie);
-	return admin.cookie;
-}
-
-/** An empty shelter, made through the BFF: this suite is about deleting, not the create form. */
-async function createEmptyShelter(page: Page, cookie: string): Promise<string> {
-	const res = await page.request.post('/api/back-office/shelter', {
-		headers: { cookie: `AuthSession=${cookie}` },
-		data: {
-			name: SHELTER_NAME,
-			site_kind: 'evacuation_center',
-			operation_status: 'active',
-			capacity: 20,
-			facilities: {},
-			common_areas: {},
-			utilities: {},
-			risk: {},
-			zones: [{ code: 'Z1', name: 'โซนปกติ', capacity: 20, is_default: true }]
-		}
-	});
-	expect(res.status(), await res.text()).toBe(200);
-	return ((await res.json()) as { code: string }).code;
 }
 
 async function registryDoc(code: string): Promise<Record<string, unknown> | undefined> {
@@ -80,8 +60,15 @@ test.describe(
 			page
 		}) => {
 			test.setTimeout(180_000);
-			const cookie = await signInAsAdmin(page);
-			shelterCode = await createEmptyShelter(page, cookie);
+			await signInAsAdmin(page);
+			shelterCode = await createShelterViaUi(page, {
+				name: SHELTER_NAME,
+				siteKind: 'evacuation_center',
+				lat: 7.008,
+				lng: 100.503,
+				subdistrict: 'คอหงส์',
+				capacity: 20
+			});
 			recordCreatedShelter(shelterCode, LEDGER_SUITE);
 			const code = shelterCode;
 

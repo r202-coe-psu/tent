@@ -248,5 +248,6 @@ related:
   - endpoint เพิ่ม `GET /api/back-office/shelter/[code]/hard-delete-preview` (SA) → `{ code, name, user_count }` ให้ dialog แสดง "สิทธิ์ของผู้ใช้ N คน" (FR-23)
   - audit `shelter.hard_deleted` เก็บจำนวน user และผลทุกขั้นใน `reason` (`recordAuditedWrite` ไม่มี field metadata แยก)
   - ขั้น 1 ไม่บันทึก role-grant audit ราย grant เพราะ audit นั้นอยู่ใน `shelter_{code}` ที่ถูกลบในขั้น 3 · user ที่เป็น SA และถือ role ศูนย์ด้วย คง `system_admin`
-  - D-4: หน้ารายการโอนย้ายหาชื่อศูนย์จาก registry รวม tombstone เมื่อรหัสไม่อยู่ในรายการปลายทาง · ใบส่งต่อแสดงรหัสศูนย์อยู่แล้ว (ไม่ได้แสดงชื่อแม้ศูนย์ปกติ) จึงไม่เปลี่ยน
+  - D-4: ตัวหาชื่อจากรหัส (`useShelterNamesByCode`) อ่าน registry รวม tombstone · รายการโอนย้ายใช้เมื่อรหัสไม่อยู่ในรายการปลายทาง ·
+    ใบส่งต่อ (รายการ, รายละเอียด, ชุดส่งต่อ, แผงในโปรไฟล์ผู้พักพิง) แสดง "ชื่อ (รหัส)" แทนรหัสอย่างเดียว — ทั้งศูนย์ปกติและศูนย์ที่ลบถาวร
   - runbook ถอด edge: `docs/couchdb-replication/README.md` §7.1
