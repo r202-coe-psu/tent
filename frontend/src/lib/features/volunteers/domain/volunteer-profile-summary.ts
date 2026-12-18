@@ -185,8 +185,7 @@ export function summarizeShifts(
 export function summarizeApplications(applications: readonly JobApplication[]): SectionSummary {
 	const pending = applications.filter((a) => a.status === 'pending_review').length;
 	return {
-		subtitle:
-			applications.length > 0 ? `ทั้งหมด ${applications.length} ใบสมัคร` : 'ยังไม่เคยสมัครงาน',
+		subtitle: applications.length > 0 ? `${applications.length} ใบสมัคร` : 'ยังไม่เคยสมัครงาน',
 		badge: pending > 0 ? { label: `รอพิจารณา ${pending}`, tone: 'warning' } : null
 	};
 }

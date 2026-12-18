@@ -176,7 +176,7 @@ describe('summarizeApplications', () => {
 			application('confirmed')
 		]);
 		expect(s).toEqual({
-			subtitle: 'ทั้งหมด 3 ใบสมัคร',
+			subtitle: '3 ใบสมัคร',
 			badge: { label: 'รอพิจารณา 2', tone: 'warning' }
 		});
 	});

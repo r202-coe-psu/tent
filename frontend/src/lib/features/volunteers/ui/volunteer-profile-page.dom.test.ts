@@ -48,6 +48,11 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 }));
 vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCode: 'SH001' } }));
 vi.mock('$lib/db/shelter', () => ({ getShelterCode: () => 'SH001' }));
+// The real people barrel drags in the whole evacuee UI; the page only needs its style tokens.
+vi.mock(
+	'$lib/features/people',
+	async () => import('$lib/features/people/ui/evacuee-profile/tabs/evacuee-profile-tab-style')
+);
 vi.mock('$lib/features/shelters', () => ({
 	useShelter: () => settled({ name: 'ศูนย์ทดสอบ', shelter_type: null })
 }));

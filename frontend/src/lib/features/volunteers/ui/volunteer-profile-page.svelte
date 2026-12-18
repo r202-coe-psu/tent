@@ -14,6 +14,7 @@
 	import { page } from '$app/state';
 	import Award from '@lucide/svelte/icons/award';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import Check from '@lucide/svelte/icons/check';
 	import Ellipsis from '@lucide/svelte/icons/ellipsis';
 	import FileText from '@lucide/svelte/icons/file-text';
 	import History from '@lucide/svelte/icons/history';
@@ -23,11 +24,11 @@
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import type { Component } from 'svelte';
 	import BackLink from '$lib/components/back-link.svelte';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
+	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE, PROFILE_TAB_STYLE } from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -41,7 +42,7 @@
 		useVolunteer
 	} from '../application/queries';
 	import { identityVerificationStatus } from '../domain/verification';
-	import { hasVolunteerAccount, volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
 	import {
 		parseProfileSection,
 		pendingControlledSkills,
@@ -79,6 +80,7 @@
 		volunteer?.shelter_code ?? shelterStore.selectedShelterCode ?? getShelterCode()
 	);
 	const shelterQuery = useShelter(() => shelterCode);
+	const shelterName = $derived(shelterQuery.data?.name ?? '—');
 	const shelterLine = $derived.by(() => {
 		const shelter = shelterQuery.data;
 		if (!shelter?.name) return '—';
@@ -178,36 +180,42 @@
 				key: 'general',
 				title: 'ข้อมูลทั่วไป',
 				icon: UserRound,
+				tile: PROFILE_TAB_STYLE.general.c,
 				state: ready(summarizeGeneral(v))
 			},
 			{
 				key: 'skills',
 				title: 'ทักษะและใบรับรอง',
 				icon: Award,
+				tile: PROFILE_TAB_STYLE.health.c,
 				state: fromLoad(skillOptions, (options) => summarizeSkills(v, options))
 			},
 			{
 				key: 'shifts',
 				title: 'กะงาน',
 				icon: CalendarClock,
+				tile: PROFILE_TAB_STYLE.family.c,
 				state: fromLoad(assignments, (data) => summarizeShifts(data, today))
 			},
 			{
 				key: 'applications',
 				title: 'การสมัครงาน',
 				icon: FileText,
+				tile: PROFILE_TAB_STYLE.food.c,
 				state: fromLoad(applications, summarizeApplications)
 			},
 			{
 				key: 'checkins',
 				title: 'ประวัติเช็คอิน',
 				icon: History,
+				tile: PROFILE_TAB_STYLE.incidents.c,
 				state: fromLoad(assignments, summarizeCheckIns)
 			},
 			{
 				key: 'access',
 				title: 'สิทธิ์ใช้งานระบบ',
 				icon: KeyRound,
+				tile: PROFILE_TAB_STYLE.consent.c,
 				state: accessLoading
 					? { kind: 'loading' }
 					: canReadAccounts && accountsQuery.isError
@@ -273,7 +281,7 @@
 	);
 </script>
 
-<div class="mx-auto w-full max-w-2xl space-y-4">
+<div class="mx-auto w-full max-w-2xl space-y-3">
 	<div class="space-y-1">
 		<BackLink
 			href={`${resolve('/back-office/volunteers')}?tab=people`}
@@ -285,13 +293,13 @@
 
 	{#if volunteerQuery.isPending}
 		<div class="space-y-3" role="status" aria-label="กำลังโหลดโปรไฟล์อาสาสมัคร">
-			<Skeleton class="h-44 rounded-2xl" />
-			<Skeleton class="h-80 rounded-2xl" />
+			<Skeleton class="h-44 rounded-xl" />
+			<Skeleton class="h-80 rounded-xl" />
 		</div>
 	{:else if volunteerQuery.isError}
 		<div
 			role="alert"
-			class="space-y-3 rounded-2xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 		>
 			<p>โหลดโปรไฟล์อาสาสมัครไม่สำเร็จ: {errorText(volunteerQuery.error)}</p>
 			<Button variant="outline" class="min-h-11" onclick={() => void volunteerQuery.refetch()}>
@@ -300,7 +308,7 @@
 		</div>
 	{:else if !volunteer}
 		<div
-			class="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border p-10 text-center text-muted-foreground"
+			class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground"
 		>
 			<p class="font-medium">ไม่พบอาสาสมัครคนนี้ในศูนย์ที่เลือก</p>
 			<Button
@@ -312,63 +320,54 @@
 			</Button>
 		</div>
 	{:else}
-		<!-- Head card + the two main buttons -->
+		<!-- Head card + the two main buttons (same layout as the evacuee mobile profile) -->
 		<section
-			class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+			class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
 			aria-label="ข้อมูลอาสาสมัคร"
 		>
-			<div class="flex items-start gap-4 p-4">
+			<div class="flex items-start gap-3 p-3.5">
 				<div
-					class="grid size-16 shrink-0 place-items-center rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle text-2xl font-bold text-domain-volunteer-text"
+					class="grid size-[52px] shrink-0 place-items-center rounded-xl text-xl font-bold"
+					style="background:#E0F2FE;color:#0369A1"
 					aria-hidden="true"
 				>
 					{initial}
 				</div>
-				<div class="min-w-0 flex-1 space-y-1.5">
-					<h2 class="text-lg font-bold break-words text-slate-900">{fullName}</h2>
-					<p class="text-sm text-slate-500">
-						{volunteer.volunteer_code}
-						{#if volunteer.phone}· {volunteer.phone}{/if}
+				<div class="min-w-0 flex-1 space-y-0.5">
+					<h2 class="text-lg leading-snug font-bold break-words text-[#0F172A]">{fullName}</h2>
+					<p class="text-sm text-[#64748B] tabular-nums">
+						{volunteer.volunteer_code}{#if volunteer.phone}
+							· {volunteer.phone}{/if}
 					</p>
-					<p class="text-sm text-slate-500">{shelterLine}</p>
-					<div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+					<p class="line-clamp-2 text-sm text-[#64748B]">{shelterName}</p>
+					<div class="flex flex-wrap items-center gap-1.5 pt-1">
 						{#if identityVerified}
-							<Badge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-900">
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
+								<Check class="size-3 stroke-[2.6]" />
 								ยืนยันตัวตนแล้ว
-							</Badge>
+							</span>
 						{:else}
-							<Badge variant="outline" class="border-amber-200 bg-amber-50 text-amber-900">
-								รอยืนยันตัวตน
-							</Badge>
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.amber}>รอยืนยันตัวตน</span>
 						{/if}
 						{#if volunteer.status === 'inactive'}
-							<Badge variant="outline" class="border-red-200 bg-red-50 text-red-900">
-								ปิดใช้งาน
-							</Badge>
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.red}>ปิดใช้งาน</span>
 						{:else if volunteer.checked_in}
-							<Badge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-900">
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
 								ปฏิบัติหน้าที่อยู่
-							</Badge>
-						{/if}
-						{#if volunteer.personnel_type === 'staff'}
-							<Badge variant="outline" class="border-slate-200 bg-slate-50 text-slate-900">
-								เจ้าหน้าที่ประจำ
-							</Badge>
-						{/if}
-						{#if hasVolunteerAccount(accessStatus) && !accessLoading}
-							<Badge variant="outline" class="gap-1">
-								<KeyRound class="size-3" />
-								มีบัญชีระบบ
-							</Badge>
+							</span>
+						{:else}
+							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.slate}>
+								{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
+							</span>
 						{/if}
 					</div>
 				</div>
 			</div>
-			<div class="grid grid-cols-2 divide-x divide-slate-200/80 border-t border-slate-200/80">
+			<div class="grid grid-cols-2 divide-x divide-[#E2E8F0] border-t border-[#E2E8F0]">
 				{#if needsReview}
 					<button
 						type="button"
-						class="flex min-h-12 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none focus-visible:ring-inset"
+						class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
 						onclick={() => openQualification()}
 					>
 						<SearchCheck class="size-4" />
@@ -377,7 +376,7 @@
 				{:else}
 					<button
 						type="button"
-						class="flex min-h-12 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none focus-visible:ring-inset"
+						class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
 						onclick={openManage}
 					>
 						<Pencil class="size-4" />
@@ -386,7 +385,7 @@
 				{/if}
 				<button
 					type="button"
-					class="flex min-h-12 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none focus-visible:ring-inset"
+					class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
 					onclick={() => (actionsOpen = true)}
 				>
 					<Ellipsis class="size-4" />
@@ -395,16 +394,17 @@
 			</div>
 		</section>
 
-		<!-- Topics -->
+		<!-- Topics: one bordered group of rows, like the evacuee mobile menu -->
 		<nav
 			aria-label="หัวข้อโปรไฟล์อาสาสมัคร"
-			class="divide-y divide-slate-200/80 overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+			class="divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
 		>
 			{#each rows as row (row.key)}
 				<VolunteerProfileMenuRow
 					{volunteerId}
 					section={row.key}
 					icon={row.icon}
+					tileColor={row.tile}
 					title={row.title}
 					state={row.state}
 					onnavigate={() => (openedFromList = true)}
