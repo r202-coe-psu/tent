@@ -309,3 +309,20 @@ describe('UnifiedRegistrationForm — wizard keeps yes/no answers', () => {
 		expect(petsNo()?.getAttribute('aria-checked')).toBe('true');
 	});
 });
+
+describe('UnifiedRegistrationForm — onsite member editor state', () => {
+	it('does not carry "no phone" from the primary contact over to a new member', async () => {
+		renderOnsiteWizard();
+		const headNoPhone = document.querySelector<HTMLElement>('#member-0-no-phone');
+		headNoPhone?.click();
+		await settle();
+		expect(headNoPhone?.getAttribute('aria-checked')).toBe('true');
+
+		await click(railButton('สมาชิก'));
+		await click(addMemberButton());
+
+		expect(document.querySelector('#member-1-no-phone')?.getAttribute('aria-checked')).toBe(
+			'false'
+		);
+	});
+});

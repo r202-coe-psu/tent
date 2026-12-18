@@ -322,45 +322,47 @@
 {/snippet}
 
 {#snippet wizardEditor()}
-	<UnifiedRegistrationMemberCard
-		bind:member={
-			() => members[editingIndex!]!,
-			(v) => {
-				members[editingIndex!] = v;
-				members = [...members];
+	{#key editingMember?.form_key ?? editingIndex}
+		<UnifiedRegistrationMemberCard
+			bind:member={
+				() => members[editingIndex!]!,
+				(v) => {
+					members[editingIndex!] = v;
+					members = [...members];
+				}
 			}
-		}
-		index={editingIndex!}
-		canRemove={mode === 'report-in' ? !members[editingIndex!]?._id : editingIndex! > 0}
-		{mode}
-		onReportingInChange={(reportingIn) => {
-			if (members[editingIndex!]) {
-				members[editingIndex!].reporting_in = reportingIn;
-				members = [...members];
-				onDirty?.();
-			}
-		}}
-		disabled={pending}
-		photoUpload={memberPhotoUpload}
-		shelterCode={shelterCode.trim()}
-		{channel}
-		excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
-		fieldErrors={memberFieldErrors[editingIndex!]}
-		{validationSeq}
-		{isJoiningExistingHousehold}
-		numberOffset={existingTotal}
-		sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
-		primaryContactPhone={isJoiningExistingHousehold
-			? primaryContactPhone
-			: (members[0]?.phone ?? null)}
-		layout={layout === 'split' ? 'chips' : 'details'}
-		positionLabel={layout === 'split'
-			? ''
-			: tw.memberPosition(existingTotal + editingIndex! + 1, existingTotal + members.length)}
-		bind:openParts
-		onRemove={() => onremove?.(editingIndex!)}
-		onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
-	/>
+			index={editingIndex!}
+			canRemove={mode === 'report-in' ? !members[editingIndex!]?._id : editingIndex! > 0}
+			{mode}
+			onReportingInChange={(reportingIn) => {
+				if (members[editingIndex!]) {
+					members[editingIndex!].reporting_in = reportingIn;
+					members = [...members];
+					onDirty?.();
+				}
+			}}
+			disabled={pending}
+			photoUpload={memberPhotoUpload}
+			shelterCode={shelterCode.trim()}
+			{channel}
+			excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
+			fieldErrors={memberFieldErrors[editingIndex!]}
+			{validationSeq}
+			{isJoiningExistingHousehold}
+			numberOffset={existingTotal}
+			sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
+			primaryContactPhone={isJoiningExistingHousehold
+				? primaryContactPhone
+				: (members[0]?.phone ?? null)}
+			layout={layout === 'split' ? 'chips' : 'details'}
+			positionLabel={layout === 'split'
+				? ''
+				: tw.memberPosition(existingTotal + editingIndex! + 1, existingTotal + members.length)}
+			bind:openParts
+			onRemove={() => onremove?.(editingIndex!)}
+			onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
+		/>
+	{/key}
 {/snippet}
 
 {#snippet wizardHeader()}
