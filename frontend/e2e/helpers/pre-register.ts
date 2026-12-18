@@ -112,7 +112,6 @@ export function wizard(page: Page): Locator {
 	return page.getByTestId('registration-wizard');
 }
 
-/** The heading of the step on screen. */
 export function stepHeading(page: Page): Locator {
 	return wizard(page).getByRole('heading', { level: 2 }).first();
 }
@@ -123,7 +122,6 @@ export async function expectStep(page: Page, step: WizardStep): Promise<void> {
 	).toBeVisible({ timeout: 20_000 });
 }
 
-/** The step-level alert ("แก้ไข n ช่องก่อนไปต่อ"). */
 export function stepAlert(page: Page): Locator {
 	return page.getByTestId('wizard-step-alert');
 }
@@ -136,13 +134,11 @@ export async function nextStep(page: Page): Promise<void> {
 	await nextButton(page).click();
 }
 
-/** Open the pre-register page on the shelter step (central queue preselected). */
 export async function openPreRegister(page: Page, path = PRE_REGISTER_PATH): Promise<void> {
 	await page.goto(path);
 	await expectStep(page, 'shelter');
 }
 
-/** The "no shelter (central queue)" choice on the shelter step. */
 export function unassignedChoice(page: Page): Locator {
 	return page.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ });
 }
@@ -155,7 +151,6 @@ export function shelterSearch(page: Page): Locator {
 	return page.getByRole('combobox', { name: 'ค้นหาศูนย์พักพิง' });
 }
 
-/** Choose a specific shelter: search its name and pick the matching option. */
 export async function chooseShelter(
 	page: Page,
 	name: string | RegExp,
@@ -180,7 +175,6 @@ export function memberRows(page: Page): Locator {
 	return page.getByTestId('wizard-member-row');
 }
 
-/** The submit button in the wizard footer on the review step. */
 export function submitButton(page: Page): Locator {
 	return page.getByTestId('wizard-footer').getByRole('button', { name: SUBMIT_LABEL });
 }
@@ -207,7 +201,6 @@ export async function pickSearchSelect(page: Page, id: string, option: string): 
 	await page.getByRole('button', { name: option, exact: true }).click();
 }
 
-/** Fill the domicile on the address step; `postal_code` fills itself from the subdistrict. */
 export async function fillAddress(page: Page, a: AddressInput = {}): Promise<void> {
 	const v = {
 		houseNo: '123/45',
@@ -236,10 +229,6 @@ export interface MemberInput {
 	age?: string;
 }
 
-/**
- * Fill one member (`#member-<n>-*`); only the keys passed are touched. On the members step the
- * ID number and birth year sit in "ข้อมูลเพิ่มเติม", which is opened when they are given.
- */
 export async function fillMember(page: Page, n: number, m: MemberInput): Promise<void> {
 	const id = (name: string) => page.locator(`#member-${n}-${name}`);
 	if (m.firstName !== undefined) await id('first-name').fill(m.firstName);
@@ -257,7 +246,6 @@ export async function fillMember(page: Page, n: number, m: MemberInput): Promise
 	if (m.phone !== undefined) await id('phone').fill(m.phone);
 }
 
-/** Open a fold of the member editor ("ความต้องการพิเศษ" or "ข้อมูลเพิ่มเติม (ไม่บังคับ)"). */
 export async function openMemberFold(
 	card: Locator,
 	name: 'ความต้องการพิเศษ' | 'ข้อมูลเพิ่มเติม (ไม่บังคับ)'
@@ -273,7 +261,6 @@ export async function openMoreDetails(card: Locator): Promise<void> {
 	await openMemberFold(card, 'ข้อมูลเพิ่มเติม (ไม่บังคับ)');
 }
 
-/** On the members step: open member n (1-based) in the editor. */
 export async function editMember(page: Page, n: number): Promise<void> {
 	await memberRows(page)
 		.nth(n - 1)
@@ -281,7 +268,6 @@ export async function editMember(page: Page, n: number): Promise<void> {
 	await expect(memberCard(page, n)).toBeVisible();
 }
 
-/** On the members step: add a member; the editor opens on it. */
 export async function addMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 }
@@ -290,7 +276,6 @@ export async function saveMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
 }
 
-/** On the members step: fill the primary contact's emergency contact and save. */
 export async function fillEmergencyContact(
 	page: Page,
 	c: { name?: string; phone?: string; relation?: string },
@@ -304,13 +289,11 @@ export async function fillEmergencyContact(
 	if (save) await saveMember(page);
 }
 
-/** On the pets step: answer "มี" so the list and the add buttons show. */
 export async function openPets(page: Page): Promise<void> {
 	const yes = page.getByRole('radio', { name: 'มี', exact: true });
 	if ((await yes.getAttribute('aria-checked')) !== 'true') await yes.click();
 }
 
-/** On the pets step: add one animal ('สุนัข' | 'แมว' | 'สัตว์อื่นๆ'); its editor opens. */
 export async function addPet(page: Page, kind: 'สุนัข' | 'แมว' | 'สัตว์อื่นๆ'): Promise<void> {
 	await openPets(page);
 	await page.locator('#unified-pets').getByRole('button', { name: kind, exact: true }).click();
@@ -320,13 +303,11 @@ export async function savePet(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'บันทึกตัวนี้', exact: true }).click();
 }
 
-/** From the shelter step: go on with the central queue to the primary contact step. */
 export async function toContactStep(page: Page): Promise<void> {
 	await nextStep(page);
 	await expectStep(page, 'contact');
 }
 
-/** Head of family used by most scenarios; any key may be overridden. */
 export const BASE_HEAD: MemberInput = {
 	firstName: 'ทดสอบ',
 	lastName: 'ระบบ',
@@ -334,10 +315,6 @@ export const BASE_HEAD: MemberInput = {
 	phone: '0899999999'
 };
 
-/**
- * Walk from the shelter step up to `target`, filling a valid primary contact and address on the
- * way. Every step before `target` must pass validation.
- */
 export async function walkTo(
 	page: Page,
 	target: Exclude<WizardStep, 'shelter'>,
@@ -361,7 +338,6 @@ export async function walkTo(
 	await expectStep(page, 'review');
 }
 
-/** Complete minimum valid input for the central queue and stop on the review step. */
 export async function fillMinimalValid(
 	page: Page,
 	m: MemberInput & { phone: string } = { phone: fictitiousPhone() }
@@ -369,7 +345,6 @@ export async function fillMinimalValid(
 	await walkTo(page, 'review', { head: m });
 }
 
-/** Fields currently flagged in the wizard. */
 export function invalidFields(page: Page): Locator {
 	return page.locator('form [aria-invalid="true"]');
 }

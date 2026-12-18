@@ -694,7 +694,6 @@ async function messageUnderField(field: Locator, message: string): Promise<boole
 	}, message);
 }
 
-/** Wait until the page stops scrolling. */
 async function settleScroll(page: Page): Promise<void> {
 	let last = -1;
 	await expect
@@ -805,9 +804,7 @@ interface ErrorRow {
 	id: string;
 	/** Literal message shown under the field. */
 	message: string;
-	/** Bring the wizard to the step and leave the field invalid. */
 	prepare: (page: Page) => Promise<void>;
-	/** What the person presses: the step's Next, or the editor's save button. */
 	action: 'next' | 'save-member' | 'save-pet';
 	field: (page: Page) => Locator;
 	alert?: RegExp;
@@ -1309,7 +1306,6 @@ test.describe(
 	'Pre-register: server and page-level errors (S)',
 	{ tag: ['@pre-register', '@smoke'] },
 	() => {
-		/** Walk the central-queue wizard with valid data to the review step and accept the consent. */
 		async function fillValidQueueForm(page: Page) {
 			await openPreRegister(page);
 			await walkTo(page, 'review', { head: { firstName: 'ทดสอบ', lastName: LAST_NAME } });
@@ -1557,10 +1553,6 @@ test.describe(
 
 // ====================================================== S2 — shelter that is not accepting
 
-/**
- * Writes (creates its own `E2E …` shelter), so unlike the rest of S it is not `@smoke`: it
- * follows W5 — skipped on read-only targets, torn down through `teardownShelter`.
- */
 test.describe(
 	'Pre-register: shelter not accepting pre-registrations (S2)',
 	{ tag: ['@pre-register', '@critical'] },

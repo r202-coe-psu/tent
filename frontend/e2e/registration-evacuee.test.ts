@@ -62,7 +62,9 @@ import {
 	checkOutByScan,
 	decodeQrImage,
 	fillAllergyTags,
-	fillConditionTags
+	fillConditionTags,
+	revealMemberIdentity,
+	wizardNext
 } from './helpers/onsite';
 
 // ─── Run identity ──────────────────────────────────────────────────────────────
@@ -370,6 +372,7 @@ const fullName = (p: Pick<Person, 'firstName' | 'lastName'>) => `${p.firstName} 
 async function fillMemberCard(page: Page, index: number, m: Person): Promise<void> {
 	const card = page.locator(`#unified-member-${index}`);
 	await expect(card).toBeVisible();
+	await revealMemberIdentity(card);
 	await card.locator(`#member-${index}-card-number`).fill(m.nationalId);
 	await card.locator(`#member-${index}-first-name`).fill(m.firstName);
 	await card.locator(`#member-${index}-last-name`).fill(m.lastName);
@@ -386,8 +389,12 @@ async function fillMemberCard(page: Page, index: number, m: Person): Promise<voi
 	} else if ((await noPhone.count()) > 0 && !(await noPhoneTicked())) {
 		await noPhone.click();
 	}
+}
+
+async function fillMemberExtras(page: Page, index: number, m: Person): Promise<void> {
+	const card = page.locator(`#unified-member-${index}`);
+	await expect(card).toBeVisible();
 	if (m.vulnerableGroups?.length) {
-		await card.getByRole('button', { name: 'กลุ่มเปราะบาง', exact: true }).click();
 		for (const code of m.vulnerableGroups) {
 			await card.locator(`#vg-${index}-${code}`).click();
 		}
@@ -601,6 +608,26 @@ async function checkInByScan(
 
 // ─── Public site ───────────────────────────────────────────────────────────────
 
+async function fillPublicFamily(page: Page, addressNo: string, members: Person[]): Promise<void> {
+	const [head, ...others] = members;
+	await fillMemberCard(page, 0, head);
+	await wizardNext(page);
+	await fillAddress(page, addressNo);
+	await wizardNext(page);
+	if (head.vulnerableGroups?.length) {
+		await page.getByTestId('wizard-member-row').first().click();
+		await fillMemberExtras(page, 0, head);
+		await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
+	}
+	for (const [offset, member] of others.entries()) {
+		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+		await fillMemberCard(page, offset + 1, member);
+		await fillMemberExtras(page, offset + 1, member);
+		await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
+	}
+	await wizardNext(page);
+}
+
 /** Submit the public form; on 429 (3/min/IP) wait a minute and retry once. */
 async function submitPublicForm(page: Page, apiPath: string): Promise<Record<string, unknown>> {
 	const submit = page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last();
@@ -748,29 +775,41 @@ async function walkInFlow(browser: Browser, run: Run, s: Sessions) {
 
 	// Station 1: new household, 2 members (+ pet / car / assets when enabled)
 	await test.step('Station 1: register a NEW household (address, 2 members, pet, vehicle, assets, preferred zone)', async () => {
+		await fillMemberCard(desk, 0, head);
+		await wizardNext(desk);
 		await fillAddress(desk, addressNo, 'หมู่ 5');
 		await expect(desk.locator('#postal_code')).not.toHaveValue('');
+		await wizardNext(desk);
 
-		await fillMemberCard(desk, 0, head);
-		await desk.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+		await fillMemberExtras(desk, 0, head);
+		await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await fillMemberCard(desk, 1, child);
+		await fillMemberExtras(desk, 1, child);
+		await wizardNext(desk);
 
 		if (run.flags.pets) {
-			const petsTrigger = desk.locator('#unified-pets [data-accordion-trigger]').first();
-			if ((await petsTrigger.getAttribute('aria-expanded')) !== 'true') await petsTrigger.click();
-			await desk.getByRole('button', { name: 'เพิ่มสุนัข' }).click();
+			await desk.getByRole('radio', { name: 'มี', exact: true }).click();
+			await desk
+				.locator('#unified-pets')
+				.getByRole('button', { name: 'สุนัข', exact: true })
+				.click();
 			await desk.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill(dogName);
 			await desk.getByText('มีกรง / สายจูง / ตะกร้า').click();
 		} else skipped('pets: บันทึกสัตว์เลี้ยงตอนลงทะเบียน is off');
+		await wizardNext(desk);
 
+		if (run.flags.vehicles || run.flags.assets) {
+			await desk.getByRole('radio', { name: 'มี', exact: true }).click();
+		}
 		if (run.flags.vehicles) {
-			await desk.getByRole('button', { name: 'เพิ่มยานพาหนะ' }).click();
-			await desk.locator('#unified-vehicles input').first().fill(plate);
+			await desk.getByRole('button', { name: 'รถยนต์', exact: true }).click();
+			await desk.locator('#wizard-vehicle-plate-0').fill(plate);
 		} else skipped('vehicles: บันทึกยานพาหนะตอนลงทะเบียน is off');
 
 		if (run.flags.assets) {
 			await desk.locator('#family-assets').fill(valuables);
 		} else skipped('assets: บันทึกทรัพย์สิน / สัมภาระตอนลงทะเบียน is off');
+		await wizardNext(desk);
 
 		await acceptFullConsent(desk);
 		await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
@@ -801,12 +840,16 @@ async function walkInFlow(browser: Browser, run: Run, s: Sessions) {
 		await expect(desk.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 			timeout: 20_000
 		});
+		await fillMemberCard(desk, 0, relative);
+		await wizardNext(desk);
 		await fillAddress(desk, addressNo, 'หมู่ 5');
 		await expect(desk.getByText('พบครอบครัวที่อยู่ใกล้เคียง')).toBeVisible({ timeout: 15_000 });
 		await desk.getByRole('button', { name: 'เข้าร่วมครอบครัวนี้' }).first().click();
 		await expect(desk.getByText('จะเข้าร่วมครอบครัวที่มีอยู่แล้ว')).toBeVisible();
-
-		await fillMemberCard(desk, 0, relative);
+		await wizardNext(desk);
+		await wizardNext(desk);
+		await wizardNext(desk);
+		await wizardNext(desk);
 		await acceptFullConsent(desk);
 		await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 		Object.assign(ids, await idsFromPrintScreen(desk, [relative]));
@@ -975,19 +1018,22 @@ async function preRegisterFlow(browser: Browser, run: Run, s: Sessions) {
 		// Eventually consistent (sync worker): reload until the page shows the new state.
 		await expect(async () => {
 			await screenA.goto('/pre-register?shelter=SH001');
-			await expect(screenA.locator('#address-no')).toBeVisible({ timeout: 5_000 });
+			await expect(screenA.getByTestId('shelter-picked')).toBeVisible({ timeout: 5_000 });
 		}).toPass({ timeout: 45_000, intervals: [1_000, 2_000, 3_000] });
 
-		await fillAddress(screenA, opts.addressNo);
-		for (const [i, member] of opts.members.entries()) {
-			if (i > 0) await screenA.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
-			await fillMemberCard(screenA, i, member);
-		}
+		await wizardNext(screenA);
+		await fillPublicFamily(screenA, opts.addressNo, opts.members);
 		if (opts.pet) {
-			const trigger = screenA.locator('#unified-pets [data-accordion-trigger]').first();
-			if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
-			await screenA.getByRole('button', { name: 'เพิ่มแมว' }).click();
+			await screenA.getByRole('radio', { name: 'มี', exact: true }).click();
+			await screenA
+				.locator('#unified-pets')
+				.getByRole('button', { name: 'แมว', exact: true })
+				.click();
 			await screenA.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill('มะลิ');
+			await screenA.getByRole('button', { name: 'บันทึกตัวนี้', exact: true }).click();
+		}
+		await wizardNext(screenA);
+		if (opts.pet) {
 			// The consent only shows when the policy lists conditions; if required and missing, submit fails.
 			await screenA
 				.getByLabel(/ข้าพเจ้ารับทราบและยินยอมปฏิบัติตามเงื่อนไขและมาตรการด้านความปลอดภัย/)
@@ -1008,24 +1054,22 @@ async function preRegisterFlow(browser: Browser, run: Run, s: Sessions) {
 	async function registerToQueue(opts: { addressNo: string; members: Person[] }): Promise<string> {
 		const screenA = await newPublicTab();
 		await screenA.goto('/pre-register');
-		await expect(
-			screenA.getByRole('heading', { name: 'ศูนย์พักพิงที่ต้องการเข้าพัก' })
-		).toBeVisible({ timeout: 20_000 });
-		// Form body must mount — shelter heading alone survives a UnifiedRegistrationForm crash.
-		await expect(screenA.locator('#address-no')).toBeVisible({ timeout: 15_000 });
-		await screenA.getByRole('button', { name: /เลือกศูนย์พักพิง|ไม่ระบุศูนย์พักพิง/ }).click();
-		// SH001 is no longer offered.
+		await expect(screenA.getByRole('heading', { name: 'เลือกศูนย์พักพิง', level: 2 })).toBeVisible({
+			timeout: 20_000
+		});
+		await screenA.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ }).click();
+		await screenA.getByRole('combobox', { name: 'ค้นหาศูนย์พักพิง' }).fill('ศูนย์กีฬา');
+		await expect(screenA.getByText(/^ไม่พบศูนย์ที่ตรงกับ|^พบ \d+ ศูนย์/)).toBeVisible({
+			timeout: 15_000
+		});
 		await expect(
 			screenA.getByRole('option', { name: /ศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์/ })
 		).toHaveCount(0);
-		await screenA.getByRole('option', { name: /ไม่ระบุศูนย์พักพิง/ }).click();
+		await screenA.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ }).click();
+		await wizardNext(screenA);
 
-		await fillAddress(screenA, opts.addressNo);
-		for (const [i, member] of opts.members.entries()) {
-			if (i > 0) await screenA.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
-			await fillMemberCard(screenA, i, member);
-		}
-		await screenA.getByLabel(/ข้าพเจ้ารับทราบข้อตกลงการใช้งาน/).check();
+		await fillPublicFamily(screenA, opts.addressNo, opts.members);
+		await wizardNext(screenA);
 		const reply = await submitPublicForm(screenA, '/api/public/v1/unassigned-registrations');
 
 		const id = String(reply.id ?? '');

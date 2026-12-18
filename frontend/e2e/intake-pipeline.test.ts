@@ -157,7 +157,6 @@ async function setupPage(
 	await injectSession(page, user, authSession);
 }
 
-/** Minimal Unified Registration wizard: anonymous primary contact + homeless + landmark. */
 async function fillMinimalUnifiedRegistration(
 	page: Page,
 	opts: { firstName: string; lastName: string; addSecondMember?: boolean; customPet?: boolean }

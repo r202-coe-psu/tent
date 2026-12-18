@@ -145,7 +145,6 @@ export async function admitArrivingEvacueesViaCouch(code: string, expected: numb
 	).toBe(true);
 }
 
-/** Onsite Station 1 wizard: press the footer "ถัดไป" (Next). */
 export async function nextWizardStep(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 }
