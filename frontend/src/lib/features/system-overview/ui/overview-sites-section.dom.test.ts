@@ -74,7 +74,7 @@ describe('OverviewSitesSection rows', () => {
 			row({ shelter_code: 'SH001', name: 'ในระบบ', is_external: false })
 		]);
 		const text = document.body.textContent ?? '';
-		expect(text.match(/ศูนย์อพยพภายนอก/g)).toHaveLength(1);
+		expect(text.match(/ศูนย์พักพิงภายนอก/g)).toHaveLength(1);
 		expect(text).toContain('SH070');
 	});
 });
