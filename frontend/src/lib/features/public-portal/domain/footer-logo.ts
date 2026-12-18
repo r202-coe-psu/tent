@@ -120,6 +120,19 @@ export function canBePrimary(logos: readonly FooterLogo[], id?: string): boolean
 	return primaryCount(logos, id) < FOOTER_LOGO_PRIMARY_MAX;
 }
 
+/**
+ * Admin search (#1730): case-insensitive substring of the Thai or English name. A blank query
+ * matches everything.
+ */
+export function matchesFooterLogoQuery(
+	logo: Pick<FooterLogo, 'alt_th' | 'alt_en'>,
+	query: string
+): boolean {
+	const needle = query.trim().toLocaleLowerCase();
+	if (!needle) return true;
+	return [logo.alt_th, logo.alt_en].some((name) => name.toLocaleLowerCase().includes(needle));
+}
+
 /** Published logos for the home page: the first 12 primary, then every secondary, in order. */
 export function homeFooterLogos(logos: readonly FooterLogo[]): FooterLogo[] {
 	const published = publishedFooterLogos(logos);

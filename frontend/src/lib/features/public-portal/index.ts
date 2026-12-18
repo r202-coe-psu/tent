@@ -175,6 +175,7 @@ export {
 	appendFooterLogo,
 	canBePrimary,
 	homeFooterLogos,
+	matchesFooterLogoQuery,
 	footerLogoAttachmentName,
 	footerLogoImageUrl,
 	footerLogoInputSchema,

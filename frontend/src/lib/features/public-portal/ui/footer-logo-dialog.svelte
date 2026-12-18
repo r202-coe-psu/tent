@@ -23,7 +23,8 @@
 		open = $bindable(false),
 		logo,
 		rev,
-		primaryAvailable
+		primaryAvailable,
+		onSaved
 	}: {
 		open: boolean;
 		/** `null` = create */
@@ -31,6 +32,8 @@
 		rev: string;
 		/** `false` when the primary tier is full and this logo is not already in it (#1730). */
 		primaryAvailable: boolean;
+		/** Called with the saved tier so the list can open that group. */
+		onSaved?: (tier: FooterLogoTier) => void;
 	} = $props();
 
 	// The parent re-mounts this dialog (`{#key}`) per open, so fields start from the row once.
@@ -113,7 +116,10 @@
 				submitting = true;
 				return async ({ result, update }) => {
 					submitting = false;
-					if (logoActionResult(result, toast)) open = false;
+					if (logoActionResult(result, toast)) {
+						open = false;
+						onSaved?.(tier);
+					}
 					await update({ reset: false });
 				};
 			}}

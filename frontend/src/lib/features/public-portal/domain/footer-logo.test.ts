@@ -5,6 +5,7 @@ import {
 	appendFooterLogo,
 	canBePrimary,
 	homeFooterLogos,
+	matchesFooterLogoQuery,
 	footerLogoImageUrl,
 	footerLogoInputSchema,
 	moveFooterLogo,
@@ -216,5 +217,20 @@ describe('validateFooterLogoFile', () => {
 		expect(validateFooterLogoFile({ type: 'image/svg+xml', size: 10 })).toBe(
 			'รองรับเฉพาะรูป png / jpeg / webp'
 		);
+	});
+});
+
+describe('matchesFooterLogoQuery (#1730)', () => {
+	const psu = { alt_th: 'มหาวิทยาลัยสงขลานครินทร์', alt_en: 'Prince of Songkla University' };
+
+	it('matches the Thai or English name, ignoring case and surrounding spaces', () => {
+		expect(matchesFooterLogoQuery(psu, 'สงขลา')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, '  SONGKLA ')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, 'วช')).toBe(false);
+	});
+
+	it('matches everything for a blank query', () => {
+		expect(matchesFooterLogoQuery(psu, '')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, '   ')).toBe(true);
 	});
 });

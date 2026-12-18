@@ -115,8 +115,9 @@
 
 {#if footerLogos.length > 0}
 	<section
+		id="partners"
 		aria-labelledby="footer-partners-heading"
-		class="border-t border-slate-200/80 bg-[#F8FAFC]"
+		class="scroll-mt-16 border-t border-slate-200/80 bg-[#F8FAFC]"
 	>
 		<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
 			<h2 id="footer-partners-heading" class="text-center text-sm font-semibold text-slate-500">
