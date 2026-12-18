@@ -44,7 +44,6 @@ import type {
 	UnifiedRegistrationInput
 } from '../domain/unified-registration';
 import { canCancelHold } from '$lib/auth/roles';
-import './people-audit';
 import { withStationLogWarning } from './station-log';
 import { authStore } from '$lib/stores/auth.svelte';
 import { extractScanLookupToken, toCouchEvacueeId } from '../domain/scan-lookup';

@@ -33,7 +33,7 @@ import {
 	type Donation,
 	type StockLedger
 } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 import { allocateLotNos } from '$lib/server/lot-number';
 import { sha256Hex } from '$lib/db/hash';
 
@@ -243,30 +243,30 @@ export const POST: RequestHandler = async ({ request }) => {
 			}
 		};
 
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: declared._id,
-				reason: `รับบริจาค walk-in ที่หน้าเคาน์เตอร์ (${declared.booking_ref ?? declared._id})`,
-				context: {
-					booking_ref: declared.booking_ref ?? null,
-					received_by: caller.name,
-					// Walk-in has no separate declaration to diverge from: what staff
-					// counted IS what was declared.
-					received_items: input.items.map((it) => ({
-						item_id: it.item_id,
-						free_text: null,
-						qty: it.qty,
-						unit: it.unit
-					})),
-					has_discrepancy: false,
-					ledger_ids: ledgers.map((l) => l._id),
-					lot_nos: lotNos
-				}
-			},
-			ctx
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			module: 'donation',
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: declared._id,
+			reason: `รับบริจาค walk-in ที่หน้าเคาน์เตอร์ (${declared.booking_ref ?? declared._id})`,
+			context: {
+				booking_ref: declared.booking_ref ?? null,
+				received_by: caller.name,
+				// Walk-in has no separate declaration to diverge from: what staff
+				// counted IS what was declared.
+				received_items: input.items.map((it) => ({
+					item_id: it.item_id,
+					free_text: null,
+					qty: it.qty,
+					unit: it.unit
+				})),
+				has_discrepancy: false,
+				ledger_ids: ledgers.map((l) => l._id),
+				lot_nos: lotNos
+			}
+		});
 
 		const writeRes = await adminRaw(`/${dbName}/_bulk_docs`, 'POST', {
 			docs: [donationDoc, ...ledgers, audit]

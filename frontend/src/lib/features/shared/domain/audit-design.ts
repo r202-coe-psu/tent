@@ -1,5 +1,7 @@
+import { AUDIT_MODULES } from './audit-module';
+
 /**
- * CouchDB pieces for `audit` entries, shared by the `shelter_*` and `registry` design docs
+ * CouchDB pieces for `audit` entries, shared by the `shelter_*` and `audit_log` design docs
  * (schema.md §2.12). Pure, so the plain-`tsx` deploy scripts can import it.
  */
 
@@ -9,12 +11,13 @@ const SUMMARY = `  var summary = {
     action: doc.action,
     event: doc.event,
     target_type: doc.target_type,
-    target_id: doc.target_id
+    target_id: doc.target_id,
+    module: doc.module
   };`;
 
 /**
  * `audit_by_target` also lists a `medical` entry under its evacuee, so a person's timeline is one
- * range read. Entries without `created_by` are the old zone copies in `registry`; the real
+ * range read. Entries without `created_by` are the old zone copies; the real
  * event is in the shelter database, so every view leaves them out.
  */
 export const AUDIT_VIEWS = {
@@ -41,6 +44,13 @@ ${SUMMARY}
 ${SUMMARY}
   emit([doc.created_by, doc.occurred_at], summary);
 }`
+	},
+	audit_by_module: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at || !doc.module) return;
+${SUMMARY}
+  emit([doc.module, doc.occurred_at], summary);
+}`
 	}
 } as const;
 
@@ -51,6 +61,7 @@ ${SUMMARY}
  * years ahead would stay on top of the log. A day of slack covers a device with a wrong clock.
  */
 export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isServer) {
+    var AUDIT_MODULE_NAMES = ${JSON.stringify(AUDIT_MODULES)};
     function deny(message) { throw({ forbidden: 'audit ' + message }); }
     if (!isServer && doc.created_by !== userName) {
       deny('created_by must match the authenticated user');
@@ -84,6 +95,9 @@ export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isSe
     if (doc.source !== undefined && doc.source !== 'bff' && doc.source !== 'browser') {
       deny('source must be bff or browser');
     }
+    if (doc.module !== undefined && AUDIT_MODULE_NAMES.indexOf(doc.module) === -1) {
+      deny('module is not a known module');
+    }
     if (doc.changes_unknown !== undefined && typeof doc.changes_unknown !== 'boolean') {
       deny('changes_unknown must be a boolean');
     }
@@ -92,6 +106,12 @@ export const AUDIT_VDU_FUNCTION = `function assertAuditEntry(doc, userName, isSe
       for (var k = 0; k < doc.changes.length; k++) {
         if (!doc.changes[k] || typeof doc.changes[k].field !== 'string' || !doc.changes[k].field) {
           deny('changes must name a field');
+        }
+        if (doc.changes[k].masked !== undefined) {
+          if (doc.changes[k].masked !== true) deny('masked must be true');
+          if (doc.changes[k].from !== undefined || doc.changes[k].to !== undefined) {
+            deny('a masked change must not carry from or to');
+          }
         }
       }
     }

@@ -10,6 +10,7 @@ vi.mock('./couch-admin', async (importOriginal) => ({
 vi.mock('./user-service', () => ({ getDisplayNames: displayNamesMock }));
 
 import { AUDIT_VIEWS } from '$lib/features/shared/server';
+import { buildAuditLogDesignDoc } from './audit-log-design';
 import { parseAuditLogQuery } from '$lib/features/audit-log/server';
 import { queryAuditLog } from './audit-log-reader';
 
@@ -65,11 +66,12 @@ function couch(path: string, body?: { keys?: string[] }) {
 	}
 	if (db.views === false) return { status: 404, data: { error: 'not_found', reason: 'missing' } };
 	const view = rest.at(-1) as keyof typeof AUDIT_VIEWS;
+	// Each database runs the views of its own design doc.
+	const views = name === 'audit_log' ? buildAuditLogDesignDoc().views : AUDIT_VIEWS;
 	const rows: Row[] = [];
 	for (const doc of db.docs) {
-		new Function('doc', 'emit', `(${AUDIT_VIEWS[view].map})(doc);`)(
-			doc,
-			(key: unknown, value: unknown) => rows.push({ id: doc._id, key, value, doc })
+		new Function('doc', 'emit', `(${views[view].map})(doc);`)(doc, (key: unknown, value: unknown) =>
+			rows.push({ id: doc._id, key, value, doc })
 		);
 	}
 	rows.sort((a, b) => compare(b.key, a.key) || compare(b.id, a.id));
@@ -132,7 +134,7 @@ beforeEach(() => {
 		);
 	displayNamesMock.mockReset().mockResolvedValue(new Map([['sm.user', 'สมศรี']]));
 	dbs = {
-		registry: { docs: [entry(5, { event: 'api_key.created', target_type: 'api_key' }), entry(2)] },
+		audit_log: { docs: [entry(5, { event: 'api_key.created', target_type: 'api_key' }), entry(2)] },
 		shelter_sh001: { docs: [entry(6), entry(3), entry(1)] },
 		shelter_sh002: { docs: [entry(4), entry(0)] }
 	};
@@ -147,7 +149,7 @@ const requestedDbs = () =>
 	);
 
 describe('queryAuditLog', () => {
-	it('merges registry and every shelter, newest first', async () => {
+	it('merges audit_log and every shelter, newest first', async () => {
 		const page = await queryAuditLog(query());
 		expect(page.items.map((i) => [i.shelter_code, i._id])).toEqual([
 			['SH001', 'audit:006'],
@@ -186,7 +188,7 @@ describe('queryAuditLog', () => {
 		}
 	);
 
-	it('reads only the given shelter, never registry', async () => {
+	it('reads only the given shelter, never audit_log', async () => {
 		expect(await readAll({ shelter_code: 'SH001' })).toEqual([
 			'SH001:006',
 			'SH001:003',
@@ -195,9 +197,28 @@ describe('queryAuditLog', () => {
 		expect(requestedDbs()).toEqual(new Set(['shelter_sh001']));
 	});
 
-	it('reads only registry for the central scope', async () => {
+	it('reads only audit_log for the central scope', async () => {
 		expect(await readAll({ shelter_code: '_central' })).toEqual(['-:005', '-:002']);
-		expect(requestedDbs()).toEqual(new Set(['registry']));
+		expect(requestedDbs()).toEqual(new Set(['audit_log']));
+	});
+
+	it('skips the shelter copies the worker once wrote into audit_log', async () => {
+		dbs.audit_log.docs.push(
+			entry(7, { shelter_code: 'SH001' }),
+			entry(8, { source: 'worker_copy' }),
+			entry(9, { type: 'audit_event', shelter_code: 'SH001', source: 'worker_copy' })
+		);
+		expect(await readAll({ shelter_code: '_central' })).toEqual(['-:005', '-:002']);
+		expect((await queryAuditLog(query())).total).toBe(7);
+	});
+
+	it('skips them too when audit_log has no design doc', async () => {
+		dbs.audit_log.views = false;
+		dbs.audit_log.docs.push(
+			entry(7, { shelter_code: 'SH001' }),
+			entry(8, { source: 'worker_copy' })
+		);
+		expect(await readAll({ shelter_code: '_central' })).toEqual(['-:005', '-:002']);
 	});
 
 	it('finds one target through audit_by_target, a medical entry of the evacuee included', async () => {
@@ -217,7 +238,7 @@ describe('queryAuditLog', () => {
 	});
 
 	it('filters by actor, action, entity type and date', async () => {
-		dbs.registry.docs = [
+		dbs.audit_log.docs = [
 			entry(1, { created_by: 'sa', action: 'created' }),
 			entry(2, { created_by: 'sa', action: 'update' }),
 			entry(3, { created_by: 'sa', action: 'created', target_type: 'user' })
@@ -247,6 +268,27 @@ describe('queryAuditLog', () => {
 				'SH002:000'
 			]);
 		}
+	});
+
+	it('filters by module through audit_by_module, across every database', async () => {
+		dbs.audit_log.docs = [entry(5, { module: 'admin' }), entry(2)];
+		dbs.shelter_sh001.docs = [entry(6, { module: 'kitchen' }), entry(3, { module: 'admin' })];
+		dbs.shelter_sh002.docs = [entry(4, { module: 'admin' }), entry(0)];
+		const page = await queryAuditLog(query({ module: 'admin' }));
+		expect(page.items.map(idOf)).toEqual(['-:005', 'SH002:004', 'SH001:003']);
+		expect(page.items.map((i) => i.module)).toEqual(['admin', 'admin', 'admin']);
+		expect(page.total).toBe(3);
+		const viewReads = adminRawMock.mock.calls.map(([path]) => String(path));
+		expect(viewReads.some((path) => path.includes('_view/audit_by_module'))).toBe(true);
+		expect(viewReads.some((path) => path.includes('_view/audit_by_occurred_at'))).toBe(false);
+	});
+
+	it('filters by module in a shelter database without views (external shelter)', async () => {
+		dbs.shelter_sh002.views = false;
+		dbs.shelter_sh002.docs = [entry(4, { module: 'admin' }), entry(0, { module: 'pr' }), entry(1)];
+		expect((await readAll({ module: 'pr' })).filter((id) => id.startsWith('SH002'))).toEqual([
+			'SH002:000'
+		]);
 	});
 
 	it('answers an empty page when the shelter database does not exist', async () => {
@@ -282,7 +324,7 @@ describe('queryAuditLog', () => {
 				occurred_at: new Date(Date.UTC(2026, 0, 1) + (from + i) * 1000).toISOString()
 			}));
 		dbs = {
-			registry: { docs: many(10, 0) },
+			audit_log: { docs: many(10, 0) },
 			shelter_sh001: { docs: many(9_000, 1_000) },
 			shelter_sh002: { docs: many(3_000, 10_000) }
 		};
@@ -299,7 +341,7 @@ describe('queryAuditLog', () => {
 		}));
 
 	it('counts every entry once when a new one arrives between two reads', async () => {
-		dbs = { registry: { docs: [] }, shelter_sh001: { docs: series(2_500) } };
+		dbs = { audit_log: { docs: [] }, shelter_sh001: { docs: series(2_500) } };
 		let reads = 0;
 		adminRawMock.mockImplementation(
 			async (path: string, _m: string, body?: { keys?: string[] }) => {
@@ -313,7 +355,7 @@ describe('queryAuditLog', () => {
 	});
 
 	it('is not capped when there are exactly 10,000 entries', async () => {
-		dbs = { registry: { docs: [] }, shelter_sh001: { docs: series(10_000) } };
+		dbs = { audit_log: { docs: [] }, shelter_sh001: { docs: series(10_000) } };
 		expect(await queryAuditLog(query({ shelter_code: 'SH001' }))).toMatchObject({
 			total: 10_000,
 			capped: false
@@ -324,7 +366,7 @@ describe('queryAuditLog', () => {
 		dbs = Object.fromEntries(
 			Array.from({ length: 200 }, (_, i) => [`shelter_sh${100 + i}`, { docs: [] }])
 		);
-		dbs.registry = { docs: [] };
+		dbs.audit_log = { docs: [] };
 		await queryAuditLog(query());
 		const limits = adminRawMock.mock.calls
 			.map(([path]) => new URL(String(path), 'http://couch').searchParams.get('limit'))
@@ -344,7 +386,7 @@ describe('queryAuditLog', () => {
 		dbs = Object.fromEntries(
 			Array.from({ length: 30 }, (_, i) => [`shelter_sh${100 + i}`, { docs: [entry(i)] }])
 		);
-		dbs.registry = { docs: [] };
+		dbs.audit_log = { docs: [] };
 		let open = 0;
 		let peak = 0;
 		adminRawMock.mockImplementation(async (path: string) => {
@@ -376,7 +418,7 @@ describe('queryAuditLog: names of people and households', () => {
 			...over
 		});
 	const labels = async (docs: Doc[]) => {
-		dbs = { registry: { docs: [] }, shelter_sh001: { docs } };
+		dbs = { audit_log: { docs: [] }, shelter_sh001: { docs } };
 		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));
 		return page.items.map((item) => item.entity.label);
 	};
@@ -405,7 +447,7 @@ describe('queryAuditLog: names of people and households', () => {
 
 	it('looks a name up only in the database of its own entry', async () => {
 		dbs = {
-			registry: { docs: [] },
+			audit_log: { docs: [] },
 			shelter_sh001: { docs: [about(2, 'evacuee', 'evacuee:1'), person('evacuee:1')] },
 			shelter_sh002: {
 				docs: [about(1, 'evacuee', 'evacuee:1'), person('evacuee:1', { first_name: 'สมหญิง' })]
@@ -416,7 +458,7 @@ describe('queryAuditLog: names of people and households', () => {
 	});
 
 	it('still returns the page when the names cannot be read', async () => {
-		dbs = { registry: { docs: [] }, shelter_sh001: { docs: [about(1, 'evacuee', 'evacuee:1')] } };
+		dbs = { audit_log: { docs: [] }, shelter_sh001: { docs: [about(1, 'evacuee', 'evacuee:1')] } };
 		adminRawMock.mockImplementation(
 			async (path: string, _m: string, body?: { keys?: string[] }) => {
 				if (body?.keys?.some((key) => !key.startsWith('audit:'))) throw new Error('timeout');

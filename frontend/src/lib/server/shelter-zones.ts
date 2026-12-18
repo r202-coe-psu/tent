@@ -83,6 +83,7 @@ export async function applyZoneTransition(
 	if (!meta) return { lost: true };
 
 	await recordAuditedWrite({
+		module: 'facility',
 		actor,
 		event: spec.event,
 		action: 'status_change',

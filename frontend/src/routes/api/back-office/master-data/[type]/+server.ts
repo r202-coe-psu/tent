@@ -233,6 +233,7 @@ export const PUT: RequestHandler = async ({ params, request }) => {
 		const rev = (res.data as { rev?: string })?.rev;
 		if (!rev) throw new ServiceError('INTERNAL', 'CouchDB did not return a rev');
 		await recordAuditedWrite({
+			module: 'system',
 			actor: caller,
 			event: AUDIT_EVENTS.masterDataUpdated,
 			action: existing ? 'update' : 'create',

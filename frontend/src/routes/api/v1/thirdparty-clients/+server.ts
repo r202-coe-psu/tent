@@ -78,6 +78,7 @@ export const POST: RequestHandler = async ({ request }) => {
 			body: JSON.stringify({ name, description, module_name, allowed_scopes })
 		});
 		await recordProxiedWrite(res, {
+			module: 'system',
 			actor: caller.name,
 			event: AUDIT_EVENTS.thirdpartyClientCreated,
 			action: 'create',

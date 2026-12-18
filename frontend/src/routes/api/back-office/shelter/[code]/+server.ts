@@ -221,6 +221,7 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 		});
 
 		await recordAuditedWrite({
+			module: 'facility',
 			actor: caller.name,
 			event: AUDIT_EVENTS.shelterUpdated,
 			action: 'update',

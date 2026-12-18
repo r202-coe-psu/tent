@@ -1,5 +1,5 @@
 /**
- * Synchronize central CouchDB databases (registry, catalog, thailand_locations)
+ * Synchronize central CouchDB databases (registry, catalog, thailand_locations, audit_log)
  *
  * Ensures:
  * 1. Central databases exist (registry, catalog, thailand_locations, central_ops, _users)
@@ -36,6 +36,11 @@ import { backfillStaffPins } from '$lib/server/scanners/staff-pin-backfill';
 import { CENTRAL_MEMBER_DBS, syncCentralDbAccess } from '$lib/server/central-db-security';
 import { deployRegistryDesign, listShelterMasters } from '$lib/server/registry-redeploy';
 import { deployUsersGuardDesign, USERS_GUARD_DESIGN_ID } from '$lib/server/users-guard-design';
+import {
+	AUDIT_LOG_DB,
+	AUDIT_LOG_DESIGN_ID,
+	ensureAuditLogDatabase
+} from '$lib/server/audit-log-design';
 
 // ─── env loader ─────────────────────────────────────────────────────────────
 
@@ -670,6 +675,15 @@ async function main() {
 	console.log(
 		`  ✓ _users: ${USERS_GUARD_DESIGN_ID} (${guard === 'deployed' && DRY_RUN ? 'would deploy' : guard})`
 	);
+
+	// 9. `audit_log`: audit entries that belong to no shelter (#1693)
+	const audit = await ensureAuditLogDatabase(couchReq, DRY_RUN);
+	const would = (state: string) => (DRY_RUN && state !== 'current' ? `would ${state}` : state);
+	console.log(
+		`  ✓ DB: ${AUDIT_LOG_DB} (${DRY_RUN && audit.database === 'created' ? 'would create' : audit.database})`
+	);
+	console.log(`  ✓ ${AUDIT_LOG_DB}: ${AUDIT_LOG_DESIGN_ID} (${would(audit.design)})`);
+	console.log(`  ✓ ${AUDIT_LOG_DB}: _security (${audit.security})`);
 
 	console.log('');
 	console.log('✨ Central database synchronization completed successfully');

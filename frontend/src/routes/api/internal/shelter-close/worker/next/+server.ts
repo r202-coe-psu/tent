@@ -65,6 +65,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					patch: { operation_status: 'closed' }
 				}));
 				await recordAuditedWrite({
+					module: 'facility',
 					actor,
 					event: AUDIT_EVENTS.shelterClosed,
 					action: 'status_change',

@@ -1,14 +1,13 @@
 import { capabilitiesForShelter, shelterCodesFromRoles } from '$lib/auth/roles';
 import {
-	AUDIT_SCHEMA_V,
-	auditEntryBody,
-	auditEntryInputSchema,
-	computeAuditChanges as computeAllAuditChanges,
-	diffAuditFields,
+	buildAuditEntry,
+	computeAuditChanges as computeRecordChanges,
 	type AuditAction as StoredAuditAction,
 	type AuditChange,
 	type AuditEntry,
-	type AuditSource
+	type AuditModule,
+	type AuditSource,
+	type UnscopedAuditEntry
 } from '$lib/features/shared/domain/audit';
 
 export type { AuditChange };
@@ -75,6 +74,8 @@ export interface AuditEventData {
 	event: string;
 	entity: AuditEntity;
 	shelter_code: string | null;
+	/** The department that wrote it; absent on entries written before departments existed. */
+	module?: AuditModule;
 	changes?: AuditChange[];
 	changes_unknown?: boolean;
 	reason: string | null;
@@ -82,46 +83,27 @@ export interface AuditEventData {
 	source: AuditSource | null;
 }
 
-/**
- * Value allowlist for events the BFF records itself (`recordAudit`, CR-259 FR-30): only these
- * fields keep `from`/`to`; any other changed field is recorded by name. A shelter keeps every
- * value, like evacuee and medical changes, which the browser logs itself.
- */
-export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly string[]>> = {
-	user: ['roles', 'display_name', 'active'],
-	master_data: [],
-	api_key: ['name', 'scopes', 'status', 'expires_at'],
-	thirdparty_client: ['name', 'status', 'allowed_scopes']
-};
-
-function isLoggableValue(value: unknown): boolean {
-	if (value === null || value === undefined) return true;
-	if (['string', 'number', 'boolean'].includes(typeof value)) return true;
-	return Array.isArray(value) && value.every((v) => typeof v === 'string');
-}
-
+/** The diff the browser records with: masked and excluded fields follow the entity type. */
 export function computeAuditChanges(
 	entityType: AuditEntityType,
 	before: object | null | undefined,
 	after: object | null | undefined
 ): AuditChange[] {
-	if (entityType === 'shelter') return computeAllAuditChanges(before, after);
-	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType] ?? []);
-	return diffAuditFields(
-		before,
-		after,
-		(field, from, to) => allowlist.has(field) && isLoggableValue(from) && isLoggableValue(to)
-	);
+	return computeRecordChanges(before, after, entityType);
 }
 
 export type AuditEventInput = {
 	actor: string;
 	actorKind?: AuditActorKind;
+	module: AuditModule;
 	action: AuditAction;
 	event: string;
 	entity: AuditEntity;
 	shelterCode: string | null;
+	/** Recorded as given; without it `before`/`after` are diffed by entity type. */
 	changes?: AuditChange[];
+	before?: object | null;
+	after?: object | null;
 	reason?: string | null;
 	occurredAt?: string;
 };
@@ -135,31 +117,29 @@ const STORED_ACTION: Record<AuditAction, StoredAuditAction> = {
 	other: 'other'
 };
 
-/** A `shelter_*` entry carries the database's `shelter_code`; a `registry` entry has none. */
-export type BffAuditEntry = Omit<AuditEntry, 'shelter_code'> & { shelter_code?: string };
+/** A `shelter_*` entry carries the database's `shelter_code`; an `audit_log` entry has none. */
+export type BffAuditEntry = UnscopedAuditEntry;
 
-export function buildAuditEntry(input: AuditEventInput, id: string, now: string): BffAuditEntry {
-	const body = auditEntryInputSchema.parse({
+/** The BFF's view of an event as the one shared entry builder takes it: written by the server. */
+export function buildBffAuditEntry(input: AuditEventInput, id: string): BffAuditEntry {
+	return buildAuditEntry({
+		id,
+		module: input.module,
+		entityType: input.entity.type,
+		entityId: input.entity.id,
+		label: input.entity.label,
 		action: STORED_ACTION[input.action],
-		target_type: input.entity.type,
-		target_id: input.entity.id,
-		target_label: input.entity.label,
+		actor: input.actor,
+		actorKind: input.actorKind ?? 'user',
+		shelterCode: input.shelterCode,
 		event: input.event,
 		changes: input.changes,
+		before: input.before,
+		after: input.after,
 		reason: input.reason || undefined,
-		source: 'bff',
-		actor_kind: input.actorKind ?? 'user'
+		occurredAt: input.occurredAt,
+		source: 'bff'
 	});
-	return {
-		_id: `audit:${id}`,
-		type: 'audit',
-		schema_v: AUDIT_SCHEMA_V,
-		...(input.shelterCode ? { shelter_code: input.shelterCode } : {}),
-		created_at: now,
-		updated_at: now,
-		created_by: input.actor,
-		...auditEntryBody(body, input.occurredAt ?? now)
-	};
 }
 
 const VIEW_ACTION: Partial<Record<StoredAuditAction, AuditAction>> = {
@@ -186,6 +166,7 @@ export function toAuditEvent(
 		event: doc.event ?? featureEvent,
 		entity: { type: doc.target_type, id: doc.target_id, label: doc.target_label ?? null },
 		shelter_code: shelterCode,
+		...(doc.module ? { module: doc.module } : {}),
 		...(doc.changes ? { changes: doc.changes } : {}),
 		...(doc.changes_unknown ? { changes_unknown: true } : {}),
 		reason: doc.reason ?? null,

@@ -1,12 +1,12 @@
 import {
-	buildAuditEntry,
-	computeAuditChanges,
+	buildBffAuditEntry,
 	type AuditEntityType,
-	type AuditEventInput
+	type AuditEventInput,
+	type BffAuditEntry
 } from '$lib/features/audit-log/server';
 import { ulid } from '$lib/db/ulid';
 import { adminRaw } from './couch-admin';
-import { REGISTRY_DB } from './registry-design';
+import { AUDIT_LOG_DB } from './audit-log-design';
 import { shelterDbName } from './shelter-access-design';
 
 export const AUDIT_LOG_WRITE_ATTEMPTS = 3;
@@ -15,15 +15,14 @@ const RETRY_DELAY_MS = 150;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Where an event is stored: its shelter's database, or `registry` when it has no shelter. */
+/** Where an event is stored: its shelter's database, or `audit_log` when it has no shelter. */
 function auditDb(shelterCode: string | null): string {
-	return shelterCode ? shelterDbName(shelterCode) : REGISTRY_DB;
+	return shelterCode ? shelterDbName(shelterCode) : AUDIT_LOG_DB;
 }
 
-export async function recordAudit(input: AuditEventInput): Promise<boolean> {
-	const now = new Date().toISOString();
-	const doc = buildAuditEntry(input, ulid(), now);
-	const path = `/${auditDb(input.shelterCode)}/${encodeURIComponent(doc._id)}`;
+/** Writes a built entry; retries with its own `_id`, so the same event is never stored twice. */
+async function writeAuditEntry(doc: BffAuditEntry): Promise<boolean> {
+	const path = `/${auditDb(doc.shelter_code ?? null)}/${encodeURIComponent(doc._id)}`;
 	let lastError: unknown = null;
 	for (let attempt = 1; attempt <= AUDIT_LOG_WRITE_ATTEMPTS; attempt++) {
 		try {
@@ -40,8 +39,13 @@ export async function recordAudit(input: AuditEventInput): Promise<boolean> {
 	return false;
 }
 
+export function recordAudit(input: AuditEventInput): Promise<boolean> {
+	return writeAuditEntry(buildBffAuditEntry(input, ulid()));
+}
+
 export type AuditedWrite = {
 	actor: string;
+	module: AuditEventInput['module'];
 	event: string;
 	action: AuditEventInput['action'];
 	entityType: AuditEntityType;
@@ -62,20 +66,22 @@ export async function recordAuditedWrites(
 }
 
 export function recordAuditedWrite(write: AuditedWrite): Promise<boolean> {
-	const changes =
-		write.action === 'create' || write.action === 'delete'
-			? undefined
-			: computeAuditChanges(write.entityType, write.before, write.after);
-	if (write.onlyWhenChanged && changes && changes.length === 0) return Promise.resolve(false);
-	return recordAudit({
-		actor: write.actor,
-		action: write.action,
-		event: write.event,
-		entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },
-		shelterCode: write.shelterCode,
-		changes,
-		reason: write.reason ?? null
-	});
+	const doc = buildBffAuditEntry(
+		{
+			actor: write.actor,
+			module: write.module,
+			action: write.action,
+			event: write.event,
+			entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },
+			shelterCode: write.shelterCode,
+			before: write.before ?? null,
+			after: write.after ?? null,
+			reason: write.reason ?? null
+		},
+		ulid()
+	);
+	if (write.onlyWhenChanged && doc.changes?.length === 0) return Promise.resolve(false);
+	return writeAuditEntry(doc);
 }
 
 function nameFromProxiedBody(body: unknown): string | null {

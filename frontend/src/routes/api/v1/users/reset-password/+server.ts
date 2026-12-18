@@ -26,6 +26,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const user = result.user;
 		await recordAuditedWrites(
 			{
+				module: 'system',
 				actor: caller.name,
 				event: AUDIT_EVENTS.userPasswordReset,
 				action: 'update',

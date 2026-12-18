@@ -24,7 +24,7 @@ import {
 	type PublicDonationDoc
 } from '$lib/features/donations/server';
 import { canTransitionDonation, DONATION_SCHEMA_V } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 
 function routeErrorResponse(e: unknown) {
 	const { message, status } = toRouteError(e);
@@ -232,36 +232,36 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		const ref = donation.booking_ref ?? donation._id;
 
 		const ctx = { shelterCode: donation.shelter_code, createdBy: caller.name };
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason: closedReason
-					? `ประเมินรายการสุดท้ายแล้ว ปิดใบที่รับทีละจุด (${ref})`
-					: updated.status === 'rejected'
-						? `ปฏิเสธทุกรายการที่รอประเมิน (${ref})`
-						: `อนุมัติคำขอบริจาคเข้าสู่การตรวจรับ (${ref})`,
-				context: {
-					booking_ref: donation.booking_ref ?? null,
-					approved_by: caller.name,
-					memo: memo ?? null,
-					status: updated.status,
-					...(closedReason ? { closed_reason: closedReason } : {}),
-					...(lineReview
-						? {
-								lines: (lines ?? []).map(({ index, decision, reason_code }) => ({
-									index,
-									decision,
-									reason_code: reason_code ?? null,
-									drop_off_point_id: points.get(index) ?? null
-								}))
-							}
-						: {})
-				}
-			},
-			ctx
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			module: 'donation',
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason: closedReason
+				? `ประเมินรายการสุดท้ายแล้ว ปิดใบที่รับทีละจุด (${ref})`
+				: updated.status === 'rejected'
+					? `ปฏิเสธทุกรายการที่รอประเมิน (${ref})`
+					: `อนุมัติคำขอบริจาคเข้าสู่การตรวจรับ (${ref})`,
+			context: {
+				booking_ref: donation.booking_ref ?? null,
+				approved_by: caller.name,
+				memo: memo ?? null,
+				status: updated.status,
+				...(closedReason ? { closed_reason: closedReason } : {}),
+				...(lineReview
+					? {
+							lines: (lines ?? []).map(({ index, decision, reason_code }) => ({
+								index,
+								decision,
+								reason_code: reason_code ?? null,
+								drop_off_point_id: points.get(index) ?? null
+							}))
+						}
+					: {})
+			}
+		});
 
 		const appendRes = await adminRaw(`/${dbName}/_bulk_docs`, 'POST', { docs: [audit] });
 		if (appendRes.status >= 400) {

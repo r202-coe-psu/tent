@@ -29,6 +29,7 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			}
 		);
 		await recordProxiedWrite(res, {
+			module: 'system',
 			actor: caller.name,
 			event: AUDIT_EVENTS.thirdpartyClientUpdated,
 			action: 'status_change',

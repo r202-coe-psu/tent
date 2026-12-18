@@ -65,6 +65,13 @@ describe('GET /api/back-office/audit-log (CR-259 FR-34/FR-35)', () => {
 		expect((await call('?shelter_code=SH001')).status).toBe(403);
 	});
 
+	it('passes the module filter to the reader, and answers 422 for an unknown module', async () => {
+		sessionMock.mockResolvedValue({ name: 'sa', roles: ['system_admin'], isSA: true });
+		expect((await call('?module=kitchen')).status).toBe(200);
+		expect(queryMock.mock.calls[0][0]).toMatchObject({ module: 'kitchen' });
+		expect((await call('?module=billing')).status).toBe(422);
+	});
+
 	it('answers 422 for an invalid filter', async () => {
 		sessionMock.mockResolvedValue({ name: 'sa', roles: ['system_admin'], isSA: true });
 		expect((await call('?limit=999')).status).toBe(422);

@@ -27,6 +27,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		const user = await readUserDocForLink(name).catch(() => null);
 		await recordAuditedWrites(
 			{
+				module: 'system',
 				actor: caller.name,
 				event: AUDIT_EVENTS.userStaffCardRotated,
 				action: 'update',

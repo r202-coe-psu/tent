@@ -43,7 +43,8 @@ export const SHELTER_VIEW_MANIFEST: ShelterViewManifest = {
 	// v8 (CR-226): occupancy_by_zone (per-zone occupancy widget).
 	// v9 (#1502): demographics_by_country_age + prereg_by_created (system overview paging).
 	// v10 (#1693): audit_by_occurred_at / audit_by_target / audit_by_actor.
-	version: 10,
+	// v11: audit_by_module; every audit view also emits `module` in its summary.
+	version: 11,
 	designName: 'app',
 	views: { ...SHELTER_DASHBOARD_VIEWS.views, ...AUDIT_VIEWS }
 };

@@ -1,15 +1,12 @@
 /**
- * Moves the central `audit_log` database into `audit` entries of each `shelter_*` and `registry`
- * database (#1693).
+ * Copies the `audit` entries of no shelter from `registry` to the `audit_log` database (#1693).
  *
  *   pnpm migrate:audit-log                    # dry-run: counts only
  *   pnpm migrate:audit-log --write --confirm
- *   pnpm migrate:audit-log --drop --confirm   # deletes `audit_log`, cannot be undone
  *
- * Deploy the new design docs, the app and the worker first, so nothing writes to `audit_log` any
- * more. Idempotent: entries that are already there are skipped. `--drop` writes nothing and
- * refuses while any event is not in its new database.
- * Needs COUCHDB_ADMIN_URL in the environment or frontend/.env.
+ * Run `pnpm db:sync` first so `audit_log` exists with its design doc. Idempotent: an entry that
+ * `audit_log` holds already is skipped. Nothing is deleted, and old shelter copies stay in
+ * `registry`. Needs COUCHDB_ADMIN_URL in the environment or frontend/.env.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -27,20 +24,16 @@ function couchAdminUrl(): URL {
 
 const args = new Set(process.argv.slice(2));
 const write = args.has('--write');
-const drop = args.has('--drop');
 
 async function main() {
-	if (write && drop) throw new Error('run --write first, check the counts, then run --drop');
-	if ((write || drop) && !args.has('--confirm')) {
-		throw new Error(`${write ? '--write' : '--drop'} requires --confirm`);
-	}
+	if (write && !args.has('--confirm')) throw new Error('--write requires --confirm');
 	const url = couchAdminUrl();
 	const credentials = `${decodeURIComponent(url.username)}:${decodeURIComponent(url.password)}`;
 	const headers: Record<string, string> = { 'Content-Type': 'application/json' };
 	if (url.username) headers.Authorization = `Basic ${Buffer.from(credentials).toString('base64')}`;
 	const base = `${url.origin}${url.pathname.replace(/\/$/, '')}`;
 
-	const mode = write ? 'write' : drop ? 'drop' : 'dry-run';
+	const mode = write ? 'write' : 'dry-run';
 	const report = await migrateAuditLog(async (method, path, body) => {
 		const res = await fetch(`${base}${path}`, {
 			method,

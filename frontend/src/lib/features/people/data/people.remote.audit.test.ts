@@ -18,8 +18,7 @@ vi.mock('svelte-sonner', () => ({ toast: { warning: vi.fn() } }));
 
 import { toast } from 'svelte-sonner';
 import { PeopleRemoteRepository } from './people.remote';
-import { onPeopleAuditError } from './audited-repository';
-import { warnPeopleAuditFailed } from '../application/people-audit';
+import { onAuditWriteError, warnAuditWriteFailed } from '$lib/features/shared/client';
 import type { Evacuee, EvacueeInput } from '../domain/people';
 
 const ctx = { shelterCode: 'SH001', createdBy: 'form-ctx' };
@@ -71,14 +70,18 @@ describe('people repository audit log (#1693)', () => {
 		});
 	});
 
-	it('records from and to for each changed evacuee field', async () => {
+	it('records a changed evacuee field with its old and new value', async () => {
 		const ev = await repo.createEvacuee(evInput(), ctx);
 		const [entry, ...rest] = await auditsOf(() =>
 			repo.patchEvacuee(ev._id, { first_name: 'Somsak' })
 		);
 		expect(rest).toEqual([]);
-		expect(entry).toMatchObject({ action: 'update', event: 'evacuee.updated' });
-		expect(entry.changes).toEqual([{ field: 'first_name', from: 'Somchai', to: 'Somsak' }]);
+		expect(entry).toMatchObject({
+			action: 'update',
+			event: 'evacuee.updated',
+			module: 'registration'
+		});
+		expect(entry.changes).toEqual([{ field: 'first_name', from: ev.first_name, to: 'Somsak' }]);
 	});
 
 	it('writes nothing when the save changed no field', async () => {
@@ -162,7 +165,7 @@ describe('people repository audit log (#1693)', () => {
 		const [entry] = await auditsOf(() => repo.updateEvacuee({ ...ev, special_needs }));
 		expect(entry.changes).toContainEqual({
 			field: 'special_needs',
-			from: ev.special_needs,
+			from: ev.special_needs ?? null,
 			to: ['wheelchair']
 		});
 		expect((await memoryRepo.get<Evacuee>(ev._id))?.special_needs).toEqual(['wheelchair']);
@@ -198,7 +201,7 @@ describe('people repository audit log (#1693)', () => {
 	});
 
 	it('warns when it cannot tell whether a bulk doc was stored', async () => {
-		onPeopleAuditError(warnPeopleAuditFailed);
+		onAuditWriteError(warnAuditWriteFailed);
 		vi.spyOn(memoryRepo, 'bulkDocs').mockImplementation(async (docs) => docs);
 		vi.spyOn(memoryRepo, 'get').mockRejectedValue(new Error('offline'));
 		await audited().bulkDocs([{ _id: 'evacuee:A', type: 'evacuee', updated_at: 't1' }]);
@@ -206,7 +209,7 @@ describe('people repository audit log (#1693)', () => {
 	});
 
 	it('keeps the saved data and warns once when the log cannot be written', async () => {
-		onPeopleAuditError(warnPeopleAuditFailed);
+		onAuditWriteError(warnAuditWriteFailed);
 		const ev = await repo.createEvacuee(evInput(), ctx);
 		const put = memoryRepo.put.bind(memoryRepo);
 		vi.spyOn(memoryRepo, 'put').mockImplementation(async (doc) => {

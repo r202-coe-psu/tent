@@ -12,6 +12,7 @@ import {
 } from '$lib/features/audit-log/server';
 import { isAuditEntry, type AuditEntry } from '$lib/features/shared/server';
 import { adminRaw, ServiceError } from './couch-admin';
+import { AUDIT_LOG_DB } from './audit-log-design';
 import { REGISTRY_DB, REGISTRY_DESIGN_ID } from './registry-design';
 import { shelterDbName } from './shelter-access-design';
 import { getDisplayNames } from './user-service';
@@ -43,7 +44,7 @@ function comparePosition(a: Row, b: Row): number {
 
 async function auditSources(query: AuditLogQuery): Promise<Source[]> {
 	const { shelter_code: code } = query;
-	if (code === AUDIT_CENTRAL_SCOPE) return [{ db: REGISTRY_DB, shelterCode: null }];
+	if (code === AUDIT_CENTRAL_SCOPE) return [{ db: AUDIT_LOG_DB, shelterCode: null }];
 	if (code) {
 		if (!/^[A-Za-z0-9_-]+$/.test(code)) {
 			throw new ServiceError('VALIDATION', 'shelter_code is not valid');
@@ -57,7 +58,7 @@ async function auditSources(query: AuditLogQuery): Promise<Source[]> {
 	const rows = (res.data as { rows?: { key: string }[] } | null)?.rows ?? [];
 	const codes = [...new Set(rows.map((row) => row.key))];
 	return [
-		{ db: REGISTRY_DB, shelterCode: null },
+		{ db: AUDIT_LOG_DB, shelterCode: null },
 		...codes.map((shelterCode) => ({ db: shelterDbName(shelterCode), shelterCode }))
 	];
 }
@@ -82,8 +83,19 @@ function toRow(source: Source, doc: AuditEntry): Row {
 type IndexRow = {
 	id: string;
 	key: string | string[];
-	value: Pick<AuditEntry, 'created_by' | 'action' | 'event' | 'target_type' | 'target_id'>;
+	value: Pick<
+		AuditEntry,
+		'created_by' | 'action' | 'event' | 'target_type' | 'target_id' | 'module'
+	>;
 };
+
+/**
+ * `audit_log` holds entries of no shelter. A doc with a `shelter_code`, or the worker's own copy,
+ * is an old copy of an entry whose original is in the shelter's database.
+ */
+const isShelterCopy = (doc: AuditEntry): boolean =>
+	Boolean((doc as { shelter_code?: string }).shelter_code) ||
+	(doc.source as string | undefined) === 'worker_copy';
 
 /** An external shelter has no `_design/app` (CR-252 FR-11) and next to no docs: read them all. */
 async function readWithoutView(
@@ -106,6 +118,7 @@ async function readWithoutView(
 	return rows
 		.map((row) => row.doc)
 		.filter((doc): doc is AuditEntry => isAuditEntry(doc) && Boolean(doc.created_by))
+		.filter((doc) => lane.shelterCode !== null || !isShelterCopy(doc))
 		.filter(
 			(doc) =>
 				!type ||
@@ -246,7 +259,7 @@ async function readTargetNames(
 
 /**
  * One page of audit events, newest first, and how many there are. With `shelter_code` only that
- * shelter's database is read; without it `registry` and every shelter are, which the caller may
+ * shelter's database is read; without it `audit_log` and every shelter are, which the caller may
  * allow a system_admin only. A database that cannot be read fails the page: a partial log would
  * look complete.
  */

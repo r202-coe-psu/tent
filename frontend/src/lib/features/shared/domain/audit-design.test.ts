@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIT_VIEWS } from './audit-design';
+import { AUDIT_VDU_FUNCTION, AUDIT_VIEWS } from './audit-design';
 
 type Row = { key: unknown; value: unknown };
 
@@ -42,6 +42,13 @@ describe('AUDIT_VIEWS', () => {
 		]);
 	});
 
+	it('keys audit_by_module by module, and skips an entry without one', () => {
+		expect(run('audit_by_module', { ...entry, module: 'kitchen' })).toEqual([
+			{ key: ['kitchen', entry.occurred_at], value: { ...summary, module: 'kitchen' } }
+		]);
+		expect(run('audit_by_module', entry)).toEqual([]);
+	});
+
 	it('also lists a medical entry under its evacuee', () => {
 		const medical = {
 			...entry,
@@ -61,5 +68,39 @@ describe('AUDIT_VIEWS', () => {
 			expect(run(view, { ...entry, type: 'evacuee' })).toEqual([]);
 			expect(run(view, legacy)).toEqual([]);
 		}
+	});
+});
+
+function validate(doc: Record<string, unknown>, isServer = true): string | null {
+	const assertAuditEntry = new Function(`${AUDIT_VDU_FUNCTION}; return assertAuditEntry;`)();
+	try {
+		assertAuditEntry(doc, 'staff.a', isServer);
+		return null;
+	} catch (e) {
+		return (e as { forbidden: string }).forbidden;
+	}
+}
+
+describe('AUDIT_VDU_FUNCTION module and masked changes', () => {
+	const valid = { ...entry, schema_v: 2 };
+
+	it('accepts entries with and without a module (legacy)', () => {
+		expect(validate(valid)).toBeNull();
+		expect(validate({ ...valid, module: 'registration' })).toBeNull();
+	});
+
+	it('rejects an unknown or non-string module', () => {
+		expect(validate({ ...valid, module: 'finance' })).toBe('audit module is not a known module');
+		expect(validate({ ...valid, module: 3 })).toBe('audit module is not a known module');
+	});
+
+	it('accepts a masked change without values and rejects a malformed masked flag', () => {
+		expect(validate({ ...valid, changes: [{ field: 'phone', masked: true }] })).toBeNull();
+		expect(validate({ ...valid, changes: [{ field: 'phone', masked: false }] })).toBe(
+			'audit masked must be true'
+		);
+		expect(
+			validate({ ...valid, changes: [{ field: 'phone', masked: true, from: '1', to: '2' }] })
+		).toBe('audit a masked change must not carry from or to');
 	});
 });

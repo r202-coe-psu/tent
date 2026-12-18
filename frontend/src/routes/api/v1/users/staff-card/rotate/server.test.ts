@@ -71,6 +71,7 @@ describe('POST /api/v1/users/staff-card/rotate — CR-260 FR-C26', () => {
 		expect(recordAuditedWrites).toHaveBeenCalledTimes(1);
 		expect(recordAuditedWrites).toHaveBeenCalledWith(
 			{
+				module: 'system',
 				actor: 'sa',
 				event: 'user.staff_card_rotated',
 				action: 'update',
@@ -108,6 +109,7 @@ describe('POST /api/v1/users/staff-card/rotate — CR-260 FR-C26', () => {
 		expect(res.status).toBe(200);
 		expect(recordAuditedWrites).toHaveBeenCalledWith(
 			{
+				module: 'system',
 				actor: 'sa',
 				event: 'user.staff_card_rotated',
 				action: 'update',

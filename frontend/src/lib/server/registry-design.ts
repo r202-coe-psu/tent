@@ -11,8 +11,6 @@
  * `frontend/scripts/` (plain `tsx`) can deploy it too. Keep it that way.
  */
 
-import { AUDIT_VDU_FUNCTION, AUDIT_VIEWS } from '$lib/features/shared/server';
-
 export const REGISTRY_DB = 'registry';
 export const REGISTRY_DESIGN_ID = '_design/app';
 
@@ -20,7 +18,7 @@ export const REGISTRY_DESIGN_ID = '_design/app';
  * Bump when a view or the registry write policy changes so deployers can tell a
  * stale design doc from a current one without diffing every function body.
  */
-export const REGISTRY_DESIGN_VERSION = 11;
+export const REGISTRY_DESIGN_VERSION = 12;
 
 export interface RegistryDesignDoc {
 	_id: string;
@@ -47,14 +45,6 @@ export function buildRegistryValidateDocUpdate(): string {
     userCtx.roles.indexOf('_admin') !== -1 || userCtx.roles.indexOf('system_admin') !== -1;
   if (!isAdmin) {
     throw({ forbidden: 'Only system administrators can write registry documents' });
-  }
-  // #1693: audit entries that belong to no shelter. Append-only for everyone, the BFF included.
-  ${AUDIT_VDU_FUNCTION}
-  if (oldDoc && !oldDoc._deleted && oldDoc.type === 'audit') {
-    throw({ forbidden: 'audit entries are append-only' });
-  }
-  if (newDoc.type === 'audit' && !newDoc._deleted) {
-    assertAuditEntry(newDoc, userCtx.name, userCtx.roles.indexOf('_admin') !== -1);
   }
   if (newDoc.type === 'kiosk_banner' && !newDoc._deleted) {
     if (
@@ -242,7 +232,6 @@ export function buildRegistryDesignDoc(): RegistryDesignDoc {
   }
 }`
 			},
-			...AUDIT_VIEWS,
 			by_name: {
 				map: `function (doc) {
   if (doc.type === 'shelter' && doc.name) {
@@ -285,8 +274,8 @@ export const REGISTRY_MANGO_INDEXES = [
 ] as const;
 
 /**
- * Path for every shelter doc, and only those. `registry` also holds the central audit log,
- * which only grows, so listing shelters must not read the whole database.
+ * Path for every shelter doc, and only those, so listing shelters does not read every other
+ * kind of doc `registry` holds.
  */
 export function registrySheltersPath(): string {
 	const range = new URLSearchParams({

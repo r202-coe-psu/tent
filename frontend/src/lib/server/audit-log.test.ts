@@ -16,6 +16,7 @@ import {
 
 const input = {
 	actor: 'sm.user',
+	module: 'facility' as const,
 	action: 'update' as const,
 	event: 'shelter.updated',
 	entity: { type: 'shelter', id: 'SH001', label: 'ศูนย์ A' },
@@ -54,12 +55,12 @@ describe('recordAudit', () => {
 		});
 	});
 
-	it('writes an event bound to no shelter into registry, without a shelter_code', async () => {
+	it('writes an event bound to no shelter into audit_log, without a shelter_code', async () => {
 		adminRawMock.mockResolvedValue({ status: 201, data: { ok: true } });
 		await recordAudit({ ...input, shelterCode: null });
 		expect(adminRawMock).toHaveBeenCalledTimes(1);
 		const [path, , doc] = adminRawMock.mock.calls[0];
-		expect(path).toMatch(/^\/registry\/audit%3A[0-9A-Z]{26}$/);
+		expect(path).toMatch(/^\/audit_log\/audit%3A[0-9A-Z]{26}$/);
 		expect(doc).not.toHaveProperty('shelter_code');
 	});
 
@@ -107,6 +108,7 @@ describe('recordAuditedWrites', () => {
 		await recordAuditedWrites(
 			{
 				actor: 'sa',
+				module: 'system',
 				event: 'user.created',
 				action: 'create',
 				entityType: 'user',
@@ -117,7 +119,7 @@ describe('recordAuditedWrites', () => {
 		expect(adminRawMock.mock.calls.map(([path]) => String(path).split('/')[1])).toEqual([
 			'shelter_sh001',
 			'shelter_sh002',
-			'registry'
+			'audit_log'
 		]);
 		expect(adminRawMock.mock.calls[0][2]).toMatchObject({ action: 'created' });
 	});
@@ -128,6 +130,7 @@ describe('recordAuditedWrite', () => {
 		adminRawMock.mockResolvedValue({ status: 201, data: {} });
 		await recordAuditedWrite({
 			actor: 'sm.user',
+			module: 'facility',
 			event: 'shelter.updated',
 			action: 'update',
 			entityType: 'shelter',
@@ -143,11 +146,52 @@ describe('recordAuditedWrite', () => {
 	});
 });
 
+describe('recordAuditedWrite module and masking', () => {
+	const write = {
+		actor: 'sa',
+		module: 'system' as const,
+		event: 'user.updated',
+		action: 'update' as const,
+		entityType: 'user' as const,
+		entityId: 'somchai',
+		shelterCode: null
+	};
+
+	it('stores the module of the write', async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: {} });
+		await recordAuditedWrite({ ...write, before: { active: true }, after: { active: false } });
+		expect(adminRawMock.mock.calls[0][2]).toMatchObject({ module: 'system' });
+	});
+
+	it('records a credential by name only', async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: {} });
+		await recordAuditedWrite({
+			...write,
+			before: { password: 'a' },
+			after: { password: 'b' }
+		});
+		expect(adminRawMock.mock.calls[0][2].changes).toEqual([{ field: 'password', masked: true }]);
+	});
+
+	it('writes nothing for an unchanged record when only a change is worth an entry', async () => {
+		expect(
+			await recordAuditedWrite({
+				...write,
+				before: { active: true },
+				after: { active: true },
+				onlyWhenChanged: true
+			})
+		).toBe(false);
+		expect(adminRawMock).not.toHaveBeenCalled();
+	});
+});
+
 describe('recordProxiedWrite', () => {
 	it('records only a successful upstream write, with the id from its body', async () => {
 		adminRawMock.mockResolvedValue({ status: 201, data: {} });
 		const base = {
 			actor: 'sa',
+			module: 'system' as const,
 			event: 'api_key.created',
 			action: 'create' as const,
 			entityType: 'api_key' as const,
@@ -171,6 +215,7 @@ describe('recordProxiedWrite', () => {
 
 		await recordProxiedWrite(ok, {
 			actor: 'sa',
+			module: 'system',
 			event: 'thirdparty_client.revoked',
 			action: 'status_change',
 			entityType: 'thirdparty_client',
@@ -193,6 +238,7 @@ describe('recordProxiedWrite', () => {
 			new Response(JSON.stringify({ key: { id: 'k-1', name: 'EOC key' } }), { status: 200 }),
 			{
 				actor: 'sa',
+				module: 'system',
 				event: 'api_key.revoked',
 				action: 'status_change',
 				entityType: 'api_key',
@@ -209,6 +255,7 @@ describe('recordProxiedWrite', () => {
 
 		await recordProxiedWrite(new Response(JSON.stringify({ ok: true }), { status: 200 }), {
 			actor: 'sa',
+			module: 'system',
 			event: 'api_key.revoked',
 			action: 'status_change',
 			entityType: 'api_key',

@@ -45,7 +45,7 @@ import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
 import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
 
 /**
  * User service — the ONLY module that writes CouchDB `_users` with admin creds.
@@ -1960,21 +1960,21 @@ export async function recordUserConsent(
 	}
 
 	// Record audit entry in central_ops
-	const auditDoc = createAuditEntry(
-		{
-			action: 'privacy_change',
-			target_type: 'user',
-			target_id: `org.couchdb.user:${username}`,
-			reason: 'PDPA and Non-disclosure Agreement accepted',
-			context: {
-				version: CURRENT_CONSENT_VERSION,
-				personnel_type: doc.personnel_type ?? null,
-				roles: doc.roles ?? []
-			},
-			occurred_at: nowIso
+	const auditDoc = buildAuditEntry({
+		module: 'system',
+		actor: username,
+		shelterCode: 'central',
+		action: 'privacy_change',
+		entityType: 'user',
+		entityId: `org.couchdb.user:${username}`,
+		reason: 'PDPA and Non-disclosure Agreement accepted',
+		context: {
+			version: CURRENT_CONSENT_VERSION,
+			personnel_type: doc.personnel_type ?? null,
+			roles: doc.roles ?? []
 		},
-		{ shelterCode: 'central', createdBy: username, roles: doc.roles ?? [] }
-	);
+		occurredAt: nowIso
+	});
 
 	try {
 		const auditRes = await adminRaw(`/central_ops/${auditDoc._id}`, 'PUT', auditDoc);

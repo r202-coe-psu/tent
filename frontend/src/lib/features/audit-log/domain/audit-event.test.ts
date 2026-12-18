@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AUDIT_MAX_VALUE_JSON_CHARS } from '$lib/features/shared/domain/audit';
 import {
 	AUDIT_EVENTS,
 	auditShelterCodesForRoleChange,
 	auditShelterCodesFromRoles,
-	buildAuditEntry,
+	buildBffAuditEntry,
 	computeAuditChanges,
 	toAuditEvent
 } from './audit-event';
@@ -40,16 +40,36 @@ describe('computeAuditChanges', () => {
 		).toEqual([{ field: 'notes' }]);
 	});
 
-	it('records only the field name for user fields outside the allowlist', () => {
+	it('keeps from/to of user fields and of objects, like the browser does', () => {
 		expect(computeAuditChanges('user', { email: 'a@x' }, { email: 'b@x' })).toEqual([
-			{ field: 'email' }
+			{ field: 'email', from: 'a@x', to: 'b@x' }
+		]);
+		expect(
+			computeAuditChanges('user', { display_name: 'A' }, { display_name: { th: 'B' } })
+		).toEqual([{ field: 'display_name', from: 'A', to: { th: 'B' } }]);
+	});
+
+	it('keeps personal data values the same way as the browser diff', () => {
+		expect(computeAuditChanges('evacuee', { phone: '1' }, { phone: '2' })).toEqual([
+			{ field: 'phone', from: '1', to: '2' }
+		]);
+		expect(computeAuditChanges('medical', { a: 1 }, { a: 2 })).toEqual([
+			{ field: 'a', from: 1, to: 2 }
 		]);
 	});
 
-	it('records only the field name for allowlisted fields holding objects', () => {
+	it('records credential-like fields as masked, never with values', () => {
 		expect(
-			computeAuditChanges('user', { display_name: 'A' }, { display_name: { th: 'B' } })
-		).toEqual([{ field: 'display_name' }]);
+			computeAuditChanges(
+				'api_key',
+				{ key_hash: 'a', secret: 'a', name: 'x' },
+				{ key_hash: 'b', secret: 'b', name: 'y' }
+			)
+		).toEqual([
+			{ field: 'key_hash', masked: true },
+			{ field: 'name', from: 'x', to: 'y' },
+			{ field: 'secret', masked: true }
+		]);
 	});
 
 	it('keeps string arrays such as user roles', () => {
@@ -58,14 +78,17 @@ describe('computeAuditChanges', () => {
 		]);
 	});
 
-	it('ignores envelope and password fields', () => {
+	it('ignores envelope fields and masks password fields', () => {
 		expect(
 			computeAuditChanges(
 				'user',
 				{ _rev: '1-a', updated_at: 'x', derived_key: 'old', password: 'a' },
 				{ _rev: '2-b', updated_at: 'y', derived_key: 'new', password: 'b' }
 			)
-		).toEqual([]);
+		).toEqual([
+			{ field: 'derived_key', masked: true },
+			{ field: 'password', masked: true }
+		]);
 	});
 
 	it('treats objects with the same content in another key order as unchanged', () => {
@@ -81,10 +104,11 @@ describe('computeAuditChanges', () => {
 	});
 });
 
-describe('buildAuditEntry', () => {
+describe('buildBffAuditEntry', () => {
 	const now = '2026-11-17T03:00:00.000Z';
 	const input = {
 		actor: 'sm.user',
+		module: 'facility' as const,
 		action: 'update' as const,
 		event: AUDIT_EVENTS.shelterUpdated,
 		entity: { type: 'shelter', id: 'SH001', label: 'ศูนย์ A' },
@@ -92,8 +116,14 @@ describe('buildAuditEntry', () => {
 		changes: [{ field: 'capacity', from: 1, to: 2 }]
 	};
 
-	it('builds a v2 audit doc authored by the caller', () => {
-		expect(buildAuditEntry(input, '01JABC', now)).toEqual({
+	beforeEach(() => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(now));
+	});
+	afterEach(() => vi.useRealTimers());
+
+	it('builds a v2 audit doc authored by the caller, with its module', () => {
+		expect(buildBffAuditEntry(input, '01JABC')).toEqual({
 			_id: 'audit:01JABC',
 			type: 'audit',
 			schema_v: 2,
@@ -101,6 +131,7 @@ describe('buildAuditEntry', () => {
 			created_at: now,
 			updated_at: now,
 			created_by: 'sm.user',
+			module: 'facility',
 			actor_kind: 'user',
 			action: 'update',
 			event: 'shelter.updated',
@@ -114,13 +145,30 @@ describe('buildAuditEntry', () => {
 	});
 
 	it('stores create as `created`, without changes', () => {
-		const doc = buildAuditEntry({ ...input, action: 'create' }, '01JABC', now);
+		const doc = buildBffAuditEntry({ ...input, action: 'create' }, '01JABC');
 		expect(doc.action).toBe('created');
 		expect(doc).not.toHaveProperty('changes');
 	});
 
+	it('diffs before and after by entity type when no changes are given', () => {
+		const doc = buildBffAuditEntry(
+			{
+				...input,
+				changes: undefined,
+				entity: { type: 'evacuee', id: 'evacuee:1', label: null },
+				before: { phone: '081', status: 'a' },
+				after: { phone: '089', status: 'b' }
+			},
+			'01J'
+		);
+		expect(doc.changes).toEqual([
+			{ field: 'phone', from: '081', to: '089' },
+			{ field: 'status', from: 'a', to: 'b' }
+		]);
+	});
+
 	it('leaves shelter_code out when the event belongs to no shelter', () => {
-		expect(buildAuditEntry({ ...input, shelterCode: null }, '01J', now)).not.toHaveProperty(
+		expect(buildBffAuditEntry({ ...input, shelterCode: null }, '01J')).not.toHaveProperty(
 			'shelter_code'
 		);
 	});
@@ -168,6 +216,13 @@ describe('toAuditEvent', () => {
 			toAuditEvent({ ...stored, action: 'other', reason: 'role_grant.revoked' }, 'SH001').event
 		).toBe('role_grant.revoked');
 		expect(toAuditEvent({ ...stored, created_by: 'worker' }, 'SH001').actor.kind).toBe('worker');
+	});
+
+	it('keeps the module of an entry, and leaves it out of an older one', () => {
+		expect(toAuditEvent({ ...stored, module: 'registration' }, 'SH001').module).toBe(
+			'registration'
+		);
+		expect('module' in toAuditEvent(stored, 'SH001')).toBe(false);
 	});
 
 	it('keeps changes and changes_unknown', () => {

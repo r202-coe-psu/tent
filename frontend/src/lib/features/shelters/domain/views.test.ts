@@ -461,13 +461,18 @@ describe('SHELTER_DASHBOARD_VIEWS Map Functions', () => {
 	});
 
 	it('ships occupancy_by_zone in the view manifest (CR-226)', () => {
-		expect(SHELTER_VIEW_MANIFEST.version).toBe(10);
+		expect(SHELTER_VIEW_MANIFEST.version).toBe(11);
 		expect(Object.keys(SHELTER_VIEW_MANIFEST.views)).toContain('occupancy_by_zone');
 	});
 
 	it('ships the audit views in the view manifest (#1693)', () => {
 		expect(Object.keys(SHELTER_VIEW_MANIFEST.views)).toEqual(
-			expect.arrayContaining(['audit_by_occurred_at', 'audit_by_target', 'audit_by_actor'])
+			expect.arrayContaining([
+				'audit_by_occurred_at',
+				'audit_by_target',
+				'audit_by_actor',
+				'audit_by_module'
+			])
 		);
 	});
 

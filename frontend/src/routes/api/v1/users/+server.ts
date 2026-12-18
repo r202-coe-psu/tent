@@ -146,6 +146,7 @@ export const POST: RequestHandler = async ({ request }) => {
 		);
 		await recordAuditedWrites(
 			{
+				module: 'system',
 				actor: caller.name,
 				event: result.merged ? AUDIT_EVENTS.userRolesChanged : AUDIT_EVENTS.userCreated,
 				action: result.merged ? 'update' : 'create',
@@ -249,6 +250,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 		const otherFieldsChanged = computeAuditChanges('user', saved, after).length > 0;
 		await recordAuditedWrites(
 			{
+				module: 'system',
 				actor: caller.name,
 				event: rolesChanged
 					? AUDIT_EVENTS.userRolesChanged
@@ -299,6 +301,7 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 		await recordAuditedWrites(
 			removed
 				? {
+						module: 'system',
 						actor: caller.name,
 						event: AUDIT_EVENTS.userDeleted,
 						action: 'delete',
@@ -307,6 +310,7 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 						label: before?.display_name ?? null
 					}
 				: {
+						module: 'system',
 						actor: caller.name,
 						event: AUDIT_EVENTS.userRolesChanged,
 						action: 'update',

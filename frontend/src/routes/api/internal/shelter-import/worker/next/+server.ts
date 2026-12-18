@@ -231,6 +231,7 @@ export const POST: RequestHandler = async ({ request }) => {
 					written: Awaited<ReturnType<typeof updateExisting>>
 				) =>
 					recordAuditedWrite({
+						module: 'facility',
 						actor: job.imported_by,
 						event: AUDIT_EVENTS.shelterImported,
 						action: 'update',
@@ -322,6 +323,7 @@ export const POST: RequestHandler = async ({ request }) => {
 							claim_token: undefined
 						});
 						await recordAuditedWrite({
+							module: 'facility',
 							actor: job.imported_by,
 							event: AUDIT_EVENTS.shelterImported,
 							action: 'create',
