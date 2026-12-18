@@ -141,7 +141,7 @@ async function openBoardWithRecipe(browser: Browser): Promise<{
 	await injectSession(page, KITCHEN, session);
 	await page.goto(`/back-office/kitchen/production-board/${sessionId}`);
 	await expect(
-		page.getByRole('heading', { name: 'แผงควบคุมและจัดสรรเครื่องครัวภัยพิบัติ' })
+		page.getByRole('heading', { name: 'ครัวศูนย์พักพิง วางแผนและติดตามมื้ออาหาร' })
 	).toBeVisible({ timeout: 15_000 });
 
 	await pickRecipe(page, RECIPE);
