@@ -120,7 +120,7 @@
 								<Button
 									size="sm"
 									variant="outline"
-									class="h-7 shrink-0 gap-1 px-2 text-caption"
+									class="h-7 shrink-0 gap-1 border border-rose-200 bg-rose-50 px-2 text-caption text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 									disabled={pending}
 									aria-label={`เช็คเอาต์ ${entry.volunteerName} ออกจากกะนี้`}
 									onclick={() => oncheckout(entry)}

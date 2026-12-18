@@ -71,7 +71,8 @@
 {:else if attendance.kind === 'check-out'}
 	<Button
 		size="sm"
-		class="h-9 gap-1 bg-amber-500 text-white hover:bg-amber-600"
+		variant="outline"
+		class="h-9 gap-1 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 		onclick={() => (checkOutOpen = true)}
 	>
 		<LogOut class="h-3.5 w-3.5" />

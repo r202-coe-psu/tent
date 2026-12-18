@@ -340,7 +340,8 @@
 
 				{#if assignment?.status === 'checked_in'}
 					<Button
-						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-destructive py-2 text-body font-bold whitespace-normal text-white shadow-sm hover:bg-destructive/90"
+						variant="outline"
+						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 text-body font-bold whitespace-normal text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 						onclick={oncheckout}
 						disabled={checkOutPending}
 					>

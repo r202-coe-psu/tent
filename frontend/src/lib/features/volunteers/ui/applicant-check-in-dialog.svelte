@@ -156,7 +156,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				{#if mode === 'check_out'}
-					<LogOut class="h-4.5 w-4.5 text-amber-600" />
+					<LogOut class="h-4.5 w-4.5 text-rose-600" />
 				{:else}
 					<LogIn class="h-4.5 w-4.5 text-emerald-600" />
 				{/if}
@@ -223,7 +223,7 @@
 			</Button>
 			<Button
 				class={mode === 'check_out'
-					? 'gap-1.5 bg-amber-700 text-white hover:bg-amber-800'
+					? 'gap-1.5 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800'
 					: 'gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700'}
 				disabled={!reason.trim() || busy}
 				onclick={confirmManual}
