@@ -393,6 +393,7 @@
 			{/if}
 
 			<UnifiedRegistrationForm
+				wizard
 				channel="onsite"
 				includeVehiclesAssets={true}
 				{shelterCode}

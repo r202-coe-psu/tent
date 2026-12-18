@@ -2256,6 +2256,12 @@
 
 	function handleSubmit(e: Event) {
 		e.preventDefault();
+		if (wizard && wizardState.step !== 'review') {
+			if (editingMemberIndex !== null) saveMemberEdit();
+			else if (activePetEditId !== null) savePetEdit();
+			else wizardNext();
+			return;
+		}
 		void submit();
 	}
 
