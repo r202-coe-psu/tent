@@ -351,22 +351,24 @@
 	<title>{tw.pageTitle}</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-6xl px-4 py-4 md:px-6 md:py-6 xl:max-w-7xl">
+<div class="w-full p-4 sm:p-6">
 	{#if completed}
-		{#if completed.consentRef}
-			<RegistrationConsentResult
+		<div class="mx-auto w-full max-w-6xl xl:max-w-7xl">
+			{#if completed.consentRef}
+				<RegistrationConsentResult
+					members={completed.members}
+					consentRef={completed.consentRef}
+					{staff}
+				/>
+			{/if}
+			<FamilyBatchPrint
+				household={completed.household}
 				members={completed.members}
-				consentRef={completed.consentRef}
-				{staff}
+				onDone={backToQueue}
+				onNextStation={goToNextStation}
+				onRegisterAnother={registerAnother}
 			/>
-		{/if}
-		<FamilyBatchPrint
-			household={completed.household}
-			members={completed.members}
-			onDone={backToQueue}
-			onNextStation={goToNextStation}
-			onRegisterAnother={registerAnother}
-		/>
+		</div>
 	{:else}
 		{#if !shelterCode}
 			<button
@@ -404,34 +406,34 @@
 				scannerEnabled
 			>
 				{#snippet wizardHeader({ reading })}
-					<header
-						class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 shadow-2xs"
-					>
-						<button
-							type="button"
-							onclick={backToQueue}
-							class="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-						>
-							<ChevronLeft class="size-5" aria-hidden="true" />
-							<span class="sr-only">{td.common.backToQueue}</span>
-						</button>
-						<div class="min-w-0 flex-1">
-							<h1 class="text-lg font-extrabold text-slate-900">{tw.heading}</h1>
-							<p class="text-sm text-slate-500">
+					<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
+						<div class="min-w-0">
+							<button
+								type="button"
+								onclick={backToQueue}
+								class="mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+							>
+								<ChevronLeft class="size-4" aria-hidden="true" />
+								{td.common.backToQueue}
+							</button>
+							<h1 class="text-2xl font-extrabold tracking-tight text-[#0A2647] sm:text-3xl">
+								{tw.heading}
+							</h1>
+							<p class="mt-1 text-base text-slate-600">
 								{tw.saveInto} <span class="font-semibold text-slate-900">{shelterCode}</span>
 								· {tw.stationName} · {tw.formOpenedAt(formOpenedTime)}
 							</p>
 						</div>
 						<span
-							class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold {reading
+							class="inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold {reading
 								? 'border-sky-200 bg-sky-50 text-sky-900'
-								: 'border-slate-200 bg-slate-50 text-slate-700'}"
+								: 'border-slate-200 bg-white text-slate-700'}"
 							role="status"
 						>
-							<ScanLine class="size-3.5" aria-hidden="true" />
+							<ScanLine class="size-4" aria-hidden="true" />
 							{reading ? tw.readerReading : tw.readerWaiting}
 						</span>
-					</header>
+					</div>
 				{/snippet}
 			</UnifiedRegistrationForm>
 		{/if}
