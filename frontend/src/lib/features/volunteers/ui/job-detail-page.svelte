@@ -82,14 +82,14 @@
 </script>
 
 <div class="space-y-4">
-	<BackLink
-		anyPrevious
-		href={resolve('/back-office/volunteers')}
-		label="ย้อนกลับไปหน้ากระดานควบคุมงานอาสา"
-		class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
-	/>
+	<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+		<BackLink
+			anyPrevious
+			href={resolve('/back-office/volunteers')}
+			label="ย้อนกลับไปหน้ากระดานควบคุมงานอาสา"
+			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
+		/>
 
-	<div class="flex flex-wrap items-center justify-end gap-3">
 		<div class="flex flex-wrap items-center gap-3">
 			<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
 				<Building class="h-3.5 w-3.5" />

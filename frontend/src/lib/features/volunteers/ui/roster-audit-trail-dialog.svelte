@@ -242,28 +242,24 @@
 								>{formatTs(event.ts)}</span
 							>
 						</div>
-						<div class="mt-2 grid grid-cols-1 gap-2 text-caption sm:grid-cols-2">
-							<div class="text-muted-foreground">
-								ทำรายการโดย
-								<span class="mt-0.5 flex flex-wrap items-center gap-1.5">
-									<span
-										class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
-									>
-										{#if event.group === 'self'}
-											<Smartphone class="h-3 w-3" />
-										{:else if event.group === 'staff'}
-											<UserCog class="h-3 w-3" />
-										{/if}
-										{event.sourceLabel}
-									</span>
-									<span class="font-medium text-foreground">{event.actorLine}</span>
+						<dl class="mt-3 grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2">
+							<dt class="text-caption text-muted-foreground">ทำโดย</dt>
+							<dd class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-foreground">
+								<span class="font-medium">{event.actorLine}</span>
+								<span
+									class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
+								>
+									{#if event.group === 'self'}
+										<Smartphone class="h-3 w-3" />
+									{:else if event.group === 'staff'}
+										<UserCog class="h-3 w-3" />
+									{/if}
+									{event.sourceLabel}
 								</span>
-							</div>
-							<p class="text-muted-foreground">
-								เหตุผล / หมายเหตุ:
-								<span class="block font-medium text-foreground">{event.noteLine}</span>
-							</p>
-						</div>
+							</dd>
+							<dt class="text-caption text-muted-foreground">เหตุผล</dt>
+							<dd class="text-body break-words text-foreground">{event.noteLine}</dd>
+						</dl>
 					</div>
 				{/each}
 			{/if}

@@ -80,7 +80,10 @@
 
 <section class="space-y-4">
 	<div>
-		<div class="flex flex-wrap items-center gap-2">
+		<h1 class="text-title font-bold tracking-tight break-words text-foreground sm:text-title-lg">
+			{job.title}
+		</h1>
+		<div class="mt-2 flex flex-wrap items-center gap-2">
 			{#if job.is_urgent}
 				<span
 					class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-overline font-bold text-rose-700 ring-1 ring-rose-200"
@@ -104,13 +107,7 @@
 				ผู้สมัคร {applicantCount} คน
 			</span>
 		</div>
-
-		<h1
-			class="mt-2 text-title font-bold tracking-tight break-words text-foreground sm:text-title-lg"
-		>
-			{job.title}
-		</h1>
-		<p class="mt-1.5 max-w-3xl text-body leading-relaxed break-words text-muted-foreground">
+		<p class="mt-2 max-w-3xl text-body leading-relaxed break-words text-muted-foreground">
 			{job.description}
 		</p>
 	</div>
