@@ -667,6 +667,22 @@ docker logs couch-edge 2>&1 | grep -i replicat   # log ฝั่ง replicator
 
 ---
 
+## 7.1 ถอด edge ก่อนลบศูนย์ถาวร ([CR-277](../changes/01-core/CR-277-shelter-soft-delete.md) FR-17)
+
+ลบถาวร (หน้า `/system-management/shelters/deleted` → "ลบถาวร") ลบฐาน `shelter_<code>` ที่ central ทิ้ง ถ้าศูนย์นั้นยังมี edge ทำงานอยู่
+job `<code>_push` ของ edge จะล้มเพราะปลายทางหายไป และข้อมูลที่ค้างที่ edge จะไม่ขึ้น central อีก central ไม่มีรายชื่อ edge ให้ระบบตรวจ
+ระบบจึงแค่เตือนใน dialog — ผู้ดูแลต้องทำตามขั้นนี้ก่อนกดลบถาวร
+
+1. **ไล่ backlog ให้หมด** (ถ้าอยากเก็บข้อมูลไว้ดู): ที่ edge ดู `curl -s $E/_active_tasks` ว่า job `<code>_push` ไม่มี `changes_pending`
+   (ลบถาวรเอาข้อมูลทั้งหมดของศูนย์ทิ้งอยู่แล้ว ขั้นนี้มีผลเฉพาะกรณีจะ export ข้อมูลก่อนลบ)
+2. **หยุด edge:** ที่เครื่อง edge `docker compose -f docker-compose.edge.yml down` (หรือปิดเครื่อง)
+3. **ถอด replication user ของศูนย์ที่ central:** `scripts/central-repl-user.sh <CODE> --remove`
+   — ลบ user `repl_<code>_*`, role `repl:<CODE>` และฐาน `edge_users_<code>` · job ของ edge ที่อาจยังเปิดอยู่จะล้มด้วย `401` แทนการเขียนเข้า central
+4. **ลบถาวรในแอป** (SA): พิมพ์รหัสศูนย์ใน dialog แล้วกด "ลบถาวร" · ถ้าขั้นใดล้ม dialog แจ้งข้อผิดพลาด ศูนย์ยังอยู่ในหน้าที่ถูกลบ กดซ้ำได้
+   ไม่ต้องแก้ `_users.edge_shelters` — ลบถาวรคงค่านี้ไว้ตาม CR-171 FR-2 (append-only)
+
+---
+
 ## 8. เก็บกวาด
 
 ```bash

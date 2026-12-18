@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-16
+updated: 2026-12-18
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -242,3 +242,11 @@ related:
     ศูนย์ว่าง → dialog ยืนยันลบตามเดิม. ถ้ามีคนเข้ามาหลังตรวจ (server ตอบ 409) ก็ส่งไป dialog ปิดศูนย์เหมือนกัน.
   - **FR-20:** แต่ละแถวในหน้าศูนย์ที่ถูกลบมีปุ่ม "ดูรายละเอียด" (กดแถวยังเข้าได้เหมือนเดิม) และย้ายลิงก์กลับไปไว้เหนือหัวข้อแบบหน้าอื่น.
 - 2026-12-16 — decision sync (รีวิว #1719): แก้ตัวข้อกำหนด FR-20, FR-23 และเพิ่ม 2 ข้อใน Acceptance ให้ตรงกับรายการ 2026-12-16 ด้านบน และใส่หมายเหตุแทนที่ที่บันทึก 2026-12-14. ไม่เปลี่ยนกฎ ไม่เปลี่ยน schema.
+- 2026-12-18 — build PR B (ลบถาวร) · รายละเอียดที่เลือกตอน build (ไม่เปลี่ยน requirement):
+  - `DELETE /api/back-office/shelter/[code]` ตอบ `{ ok, code, steps[], users_stripped }` · `steps[]` = `{ step, status: ok|failed, count?, error? }`
+    ตามลำดับ `users` → `catalog-security` → `shelter-db` → `kiosk-banners` → `registry-tombstone` · ขั้นล้ม → 500 พร้อม `steps[]` ถึงขั้นที่ล้ม
+  - endpoint เพิ่ม `GET /api/back-office/shelter/[code]/hard-delete-preview` (SA) → `{ code, name, user_count }` ให้ dialog แสดง "สิทธิ์ของผู้ใช้ N คน" (FR-23)
+  - audit `shelter.hard_deleted` เก็บจำนวน user และผลทุกขั้นใน `reason` (`recordAuditedWrite` ไม่มี field metadata แยก)
+  - ขั้น 1 ไม่บันทึก role-grant audit ราย grant เพราะ audit นั้นอยู่ใน `shelter_{code}` ที่ถูกลบในขั้น 3 · user ที่เป็น SA และถือ role ศูนย์ด้วย คง `system_admin`
+  - D-4: หน้ารายการโอนย้ายหาชื่อศูนย์จาก registry รวม tombstone เมื่อรหัสไม่อยู่ในรายการปลายทาง · ใบส่งต่อแสดงรหัสศูนย์อยู่แล้ว (ไม่ได้แสดงชื่อแม้ศูนย์ปกติ) จึงไม่เปลี่ยน
+  - runbook ถอด edge: `docs/couchdb-replication/README.md` §7.1
