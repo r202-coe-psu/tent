@@ -159,11 +159,11 @@
 
 	const rows = $derived.by(() => {
 		// A closed profile is shown only where it can be reopened (#1520), not on the roster —
-		// except a row still checked in (staff must check out) or finished (counted as completed)
-		// (CR-272 FR-7).
+		// except a row still checked in (staff must check out) or, on today's list, finished
+		// (counted by the "completed" tile, which always describes today) (CR-272 FR-7).
 		let list = (attendanceQuery.data ?? []).filter((a) => {
 			const volunteer = volunteersById.get(a.volunteer_id);
-			return !!volunteer && showOnDailyRoster(a.status, volunteer.status === 'inactive');
+			return !!volunteer && showOnDailyRoster(a.status, volunteer.status === 'inactive', isToday);
 		});
 		if (tileFilter) {
 			const statuses = TILE_STATUS_GROUPS[tileFilter];
