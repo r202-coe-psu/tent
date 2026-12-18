@@ -4,10 +4,6 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Clock from '@lucide/svelte/icons/clock';
-	import Circle from '@lucide/svelte/icons/circle';
-	import FilePenLine from '@lucide/svelte/icons/file-pen-line';
-	import UserPlus from '@lucide/svelte/icons/user-plus';
 
 	import {
 		useEvacuee,
@@ -18,7 +14,6 @@
 		useScreeningsByEvacuee,
 		useEvacueeQrPrints,
 		vulnerabilityMarker,
-		useMovementsByEvacuee,
 		useCreateMedical,
 		usePatchMedical,
 		useDeleteMedical,
@@ -37,7 +32,6 @@
 		statusChangeHandlerKind,
 		canChangeEvacueeZone,
 		formatPersonName,
-		movementReasonLabel,
 		zoneLabel
 	} from '$lib/features/people';
 	import {
@@ -53,14 +47,7 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { EntityHistory } from '$lib/features/audit-log';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
-	import { formatDisplayDateTime } from '$lib/utils/date';
-	import type {
-		Evacuee,
-		StayStatus,
-		PetGroup,
-		HouseholdVehicle,
-		MovementAction
-	} from '$lib/features/people';
+	import type { Evacuee, StayStatus, PetGroup, HouseholdVehicle } from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
 	import { imageRepository, useSaveImage } from '$lib/features/images';
 	import { now } from '$lib/db/model';
@@ -306,7 +293,6 @@
 	// Silent on error: the warning is advisory, the profile works without it (#1301).
 	const qrPrintsQuery = useEvacueeQrPrints(() => evacueeId);
 	const shelterQuery = useShelter(() => shelterStore.selectedShelterCode ?? getShelterCode());
-	const movementsQuery = useMovementsByEvacuee(() => evacueeId);
 	const patchEvacueeMutation = usePatchEvacuee();
 	const changeZoneMutation = useChangeEvacueeZone();
 	const patchHouseholdMutation = usePatchHousehold();
@@ -398,50 +384,14 @@
 		return resolve(evacueeProfilePath(id, page.url, fallbackShelter) as '/');
 	}
 
-	// Append-only movement stream for this evacuee, newest first (schema.md §1.1).
-	const movements = $derived(
-		movementsQuery.data
-			? movementsQuery.data.slice().sort((a, b) => b.occurred_at.localeCompare(a.occurred_at))
-			: []
-	);
-
-	const MOVEMENT_DOT_CLASS: Record<MovementAction, string> = {
-		check_in: 'fill-emerald-500 text-emerald-500',
-		check_out: 'fill-slate-400 text-slate-400',
-		confirm_room: 'fill-emerald-600 text-emerald-600',
-		transfer_in: 'fill-blue-500 text-blue-500',
-		transfer_out: 'fill-violet-500 text-violet-500',
-		leave_temporary: 'fill-amber-500 text-amber-500',
-		return_from_leave: 'fill-emerald-500 text-emerald-500',
-		mark_deceased: 'fill-slate-950 text-slate-950',
-		zone_change: 'fill-amber-600 text-amber-600',
-		revert_status: 'fill-rose-500 text-rose-500'
-	};
-
 	const isLoading = $derived(
 		evacueeQuery.isLoading ||
 			householdQuery.isLoading ||
 			householdMembersQuery.isLoading ||
 			medicalQuery.isLoading ||
 			screeningsQuery.isLoading ||
-			movementsQuery.isLoading ||
 			shelterQuery.isLoading
 	);
-
-	// Audit log — show a limited page of movements at a time, expand on demand
-	const MOVEMENTS_PAGE_SIZE = 5;
-	let visibleCountByEvacueeId = $state<Record<string, number>>({});
-
-	const visibleMovementsCount = $derived(visibleCountByEvacueeId[evacueeId] ?? MOVEMENTS_PAGE_SIZE);
-	const visibleMovements = $derived(movements.slice(0, visibleMovementsCount));
-	const hasMoreMovements = $derived(movements.length > visibleMovementsCount);
-
-	function loadMoreMovements() {
-		visibleCountByEvacueeId = {
-			...visibleCountByEvacueeId,
-			[evacueeId]: visibleMovementsCount + MOVEMENTS_PAGE_SIZE
-		};
-	}
 
 	function getAuthorContext() {
 		const createdBy = authStore.user?.name?.trim();
@@ -892,12 +842,6 @@
 	function errorDetail(err: unknown): string {
 		return profileErrorDetail(err, t.conflictReload);
 	}
-
-	function formatDateTime(ts: string | number | undefined): string {
-		if (!ts) return t.unspecified;
-		const formatted = formatDisplayDateTime(String(ts), langState.current);
-		return formatted || String(ts);
-	}
 </script>
 
 {#snippet emptyPanel()}
@@ -989,85 +933,6 @@
 							</div>
 							{@render generalExtra?.({ evacuee })}
 
-							<!-- Audit log — record metadata + movement events combined -->
-							<section class="min-w-0 space-y-3 rounded-lg border border-border bg-card p-5">
-								<div class="flex items-center gap-2.5 border-b border-border pb-2">
-									<Clock class="size-4.5 shrink-0 text-primary" />
-									<h3 class="min-w-0 text-sm font-bold break-words text-slate-900">
-										{t.auditLog}
-									</h3>
-								</div>
-								<ol class="min-w-0 space-y-2.5">
-									{#if evacuee.updated_at && evacuee.updated_at !== evacuee.created_at}
-										<li class="flex items-start gap-3 text-xs">
-											<FilePenLine class="mt-0.5 size-4 shrink-0 text-blue-600" />
-											<div class="min-w-0 flex-1 space-y-0.5">
-												<div class="font-semibold break-words text-foreground">
-													{t.updated}
-												</div>
-												<div class="text-muted-foreground tabular-nums">
-													{formatDateTime(evacuee.updated_at)}
-												</div>
-											</div>
-										</li>
-									{/if}
-									{#each visibleMovements as m (m._id)}
-										<li class="flex items-start gap-3 text-xs">
-											<Circle class="mt-1 size-3 shrink-0 {MOVEMENT_DOT_CLASS[m.action]}" />
-											<div class="min-w-0 flex-1 space-y-0.5">
-												<div class="font-semibold break-words text-foreground">
-													{t.movement[m.action]}
-													{#if m.action === 'revert_status' && m.from_status && m.to_status}
-														<span class="font-normal text-muted-foreground">
-															· {t.status[m.from_status]?.shortLabel ?? m.from_status} → {t.status[
-																m.to_status
-															]?.shortLabel ?? m.to_status}
-														</span>
-													{/if}
-													{#if m.zone}
-														<span class="font-normal text-muted-foreground">
-															· {t.movementZone(zoneLabel(m.zone, shelterZones))}
-														</span>
-													{/if}
-												</div>
-												<div class="break-words text-muted-foreground tabular-nums">
-													{formatDateTime(m.occurred_at)}
-													{#if m.reason}
-														· {movementReasonLabel(m.reason, langState.current)}
-													{/if}
-													{#if m.action === 'revert_status' && m.created_by}
-														· {t.registeredBy(m.created_by)}
-													{/if}
-												</div>
-											</div>
-										</li>
-									{/each}
-									{#if hasMoreMovements}
-										<li>
-											<button
-												type="button"
-												onclick={loadMoreMovements}
-												class="cursor-pointer rounded-sm text-xs font-semibold text-primary transition-colors hover:text-primary/80 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-											>
-												{t.loadMore(movements.length - visibleMovementsCount)}
-											</button>
-										</li>
-									{/if}
-									<li class="flex items-start gap-3 text-xs">
-										<UserPlus class="mt-0.5 size-4 shrink-0 text-emerald-600" />
-										<div class="min-w-0 flex-1 space-y-0.5">
-											<div class="font-semibold break-words text-foreground">
-												{t.registered}
-											</div>
-											<div class="break-words text-muted-foreground tabular-nums">
-												{formatDateTime(evacuee.created_at)} · {t.registeredBy(
-													evacuee.created_by || 'system'
-												)}
-											</div>
-										</div>
-									</li>
-								</ol>
-							</section>
 							{#if canSeeHistory}
 								<EntityHistory
 									entityType="evacuee"

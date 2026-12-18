@@ -260,7 +260,7 @@ describe('EvacueeProfileView folder tabs', () => {
 
 		expect(selectedTab()).toBe('General');
 		expect(panelText()).toContain('Personal information');
-		expect(panelText()).toContain('Registered');
+		expect(panelText()).toContain('ประวัติการแก้ไข');
 		expect(panelText()).not.toContain('Blood group');
 	});
 
