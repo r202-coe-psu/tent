@@ -67,7 +67,7 @@
 		<Skeleton class="h-96 w-full rounded-xl" />
 	{:else if jobQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดข้อมูลงานไม่สำเร็จ: {jobQuery.error instanceof Error
 				? jobQuery.error.message
@@ -77,7 +77,7 @@
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
-			<p class="text-sm font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
+			<p class="text-body font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
 			<Button variant="outline" size="sm" onclick={() => goto(resolve('/back-office/volunteers'))}>
 				กลับไปจัดการอาสาสมัคร
 			</Button>

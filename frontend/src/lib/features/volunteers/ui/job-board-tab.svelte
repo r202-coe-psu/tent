@@ -133,7 +133,7 @@
 		<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 			<BriefcaseBusiness class="h-4.5 w-4.5" />
 		</div>
-		<h2 class="text-lg font-bold text-foreground">จัดการงานอาสา</h2>
+		<h2 class="text-heading font-bold text-foreground">จัดการงานอาสา</h2>
 	</div>
 	{#if jobsQuery.isPending}
 		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -168,7 +168,7 @@
 		</div>
 	{:else if jobsQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดรายการงานไม่สำเร็จ: {jobsQuery.error instanceof Error
 				? jobsQuery.error.message
@@ -179,7 +179,7 @@
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
-			<p class="text-sm font-medium">
+			<p class="text-body font-medium">
 				{jobs.length === 0 ? 'ยังไม่มีงานอาสาสมัครในศูนย์นี้' : 'ไม่มีงานที่ตรงกับตัวกรองที่เลือก'}
 			</p>
 			{#if jobs.length === 0}
@@ -203,7 +203,7 @@
 
 		{#if totalPages > 1}
 			<div class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-				<p class="text-xs text-muted-foreground">
+				<p class="text-caption text-muted-foreground">
 					แสดงงานที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 						safePage * PAGE_SIZE,
 						totalFiltered

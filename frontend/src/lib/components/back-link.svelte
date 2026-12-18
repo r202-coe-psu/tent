@@ -11,12 +11,15 @@
 		label,
 		restore = true,
 		fromParam = true,
+		anyPrevious = false,
 		class: className
 	}: {
 		href: string;
 		label: string;
 		restore?: boolean;
 		fromParam?: boolean;
+		/** Go back one history step whenever the user arrived from inside the app, not only from the destination page. */
+		anyPrevious?: boolean;
 		class?: string;
 	} = $props();
 
@@ -29,7 +32,9 @@
 		cameFrom = from?.url?.pathname ?? null;
 	});
 
-	const restoresPreviousPage = $derived(restore && isSameDestination(cameFrom, destination));
+	const restoresPreviousPage = $derived(
+		restore && (anyPrevious ? cameFrom !== null : isSameDestination(cameFrom, destination))
+	);
 
 	function onclick(event: MouseEvent) {
 		if (!restoresPreviousPage) return;

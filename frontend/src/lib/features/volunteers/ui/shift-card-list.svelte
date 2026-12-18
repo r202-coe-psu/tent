@@ -102,7 +102,7 @@
 <div class="space-y-3">
 	{#if shifts.length === 0}
 		<p
-			class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500"
+			class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-body text-slate-500"
 		>
 			{emptyHint}
 		</p>
@@ -147,7 +147,7 @@
 	{/if}
 
 	{#if shifts.length > 0}
-		<div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+		<div class="flex flex-wrap items-center justify-between gap-2 text-body text-slate-500">
 			<span class="tabular-nums">
 				{shifts.length} กะ · รับทั้งหมด
 				<span class="font-semibold text-slate-900">{totalSeats}</span> คน

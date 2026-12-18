@@ -97,13 +97,13 @@
 				{@const Icon = tab.icon}
 				<Tabs.Trigger
 					value={tab.key}
-					class="h-auto w-full justify-start gap-2 rounded-xl px-3.5 py-2.5 text-xs font-medium text-primary-dark/60 data-[state=active]:font-bold data-[state=active]:text-primary-dark lg:w-auto lg:justify-center lg:text-sm"
+					class="h-auto w-full justify-start gap-2 rounded-xl px-3.5 py-2.5 text-caption font-medium text-primary-dark/60 data-[state=active]:font-bold data-[state=active]:text-primary-dark lg:w-auto lg:justify-center lg:text-body"
 				>
 					<Icon class="h-4 w-4 shrink-0" />
 					<span class="truncate">{tab.label}</span>
 					{#if tab.badge}
 						<span
-							class="ml-0.5 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-primary-dark tabular-nums"
+							class="ml-0.5 grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-amber-400 px-1.5 text-overline font-bold text-primary-dark tabular-nums"
 						>
 							{tab.badge}
 						</span>

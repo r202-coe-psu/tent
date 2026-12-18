@@ -17,8 +17,8 @@
 -->
 <PublicPageShell class="space-y-6 lg:px-8" maxWidth="max-w-7xl">
 	<header class="space-y-1 text-center">
-		<h1 class="text-2xl font-bold">{t.finderTitle}</h1>
-		<p class="text-sm text-muted-foreground">{t.finderSubtitle}</p>
+		<h1 class="text-title-lg font-bold">{t.finderTitle}</h1>
+		<p class="text-body text-muted-foreground">{t.finderSubtitle}</p>
 	</header>
 
 	<TicketFinder />

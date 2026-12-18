@@ -78,7 +78,7 @@
 </script>
 
 <div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
-	<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+	<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
 		<RefreshCw class="h-4 w-4 shrink-0 text-primary" />
 		สถานะงานอาสา
 	</h3>
@@ -103,13 +103,13 @@
 	</div>
 
 	{#if footerHint}
-		<p class="mt-3 flex items-start gap-1.5 text-xs break-words text-muted-foreground">
+		<p class="mt-3 flex items-start gap-1.5 text-caption break-words text-muted-foreground">
 			<Lightbulb class="mt-0.5 size-3.5 shrink-0 text-amber-500" />
 			<span>{footerHint}</span>
 		</p>
 	{/if}
 
-	<p class="mt-2 text-[11px] leading-relaxed break-words text-muted-foreground">
+	<p class="mt-2 text-overline leading-relaxed font-normal break-words text-muted-foreground">
 		ระบบจะเปลี่ยนเป็น "เต็มโควตา" ให้เองเมื่อมีคนครบตามจำนวนที่รับ ในการมอบหมายหรือตอบรับครั้งถัดไป
 	</p>
 </div>

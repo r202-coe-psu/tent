@@ -190,17 +190,19 @@
 	>
 		<div>
 			<div
-				class="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary"
+				class="mb-2 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-caption font-bold text-primary"
 			>
 				<Users class="h-3.5 w-3.5" />
-				<span>ระบบตั้งค่าส่วนกลาง (Central System Management)</span>
+				<span>ระบบตั้งค่าส่วนกลาง</span>
 			</div>
-			<h1 class="flex items-center gap-2.5 text-2xl font-bold tracking-tight text-foreground">
-				4. ตั้งค่าทักษะมาตรฐานอาสาสมัคร (Volunteer Skills)
+			<h1
+				class="flex items-center gap-2.5 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
+			>
+				4. ตั้งค่าทักษะมาตรฐานอาสาสมัคร
 			</h1>
-			<p class="mt-1 text-sm text-muted-foreground">
-				กำหนดค่ามาตรฐานทักษะความสามารถสำหรับงานอาสาสมัครในระบบ — แบ่งประเภททักษะทั่วไป (Operational)
-				และทักษะวิชาชีพควบคุม (Controlled) ที่บันทึกลง CouchDB
+			<p class="mt-1 text-body text-muted-foreground">
+				กำหนดค่ามาตรฐานทักษะความสามารถสำหรับงานอาสาสมัครในระบบ — แบ่งประเภททักษะทั่วไป
+				และทักษะวิชาชีพควบคุม ที่บันทึกลง CouchDB
 			</p>
 		</div>
 
@@ -208,7 +210,7 @@
 			<Button
 				type="button"
 				onclick={openAddModal}
-				class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-xs hover:bg-primary-strong"
+				class="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-body font-bold text-primary-foreground shadow-xs hover:bg-primary-strong"
 			>
 				<Plus class="h-4 w-4" />
 				เพิ่มทักษะมาตรฐานใหม่
@@ -228,8 +230,8 @@
 			<Input
 				type="text"
 				bind:value={searchQuery}
-				placeholder="ค้นหารหัสทักษะ (Key), ชื่อทักษะ หรือคำอธิบาย..."
-				class="w-full rounded-xl border-border bg-background py-2 pr-4 pl-9 text-xs focus:border-primary focus:ring-1 focus:ring-primary"
+				placeholder="ค้นหารหัสทักษะ, ชื่อทักษะ หรือคำอธิบาย..."
+				class="w-full rounded-xl border-border bg-background py-2 pr-4 pl-9 text-caption focus:border-primary focus:ring-1 focus:ring-primary"
 			/>
 			{#if searchQuery}
 				<button
@@ -244,7 +246,7 @@
 
 		<div class="flex flex-wrap items-center gap-2">
 			<!-- Category Filter -->
-			<div class="flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs">
+			<div class="flex rounded-xl border border-border bg-muted/40 p-0.5 text-caption">
 				<button
 					type="button"
 					onclick={() => (selectedTypeFilter = 'all')}
@@ -278,7 +280,7 @@
 			</div>
 
 			<!-- Status Filter -->
-			<div class="flex rounded-xl border border-border bg-muted/40 p-0.5 text-xs">
+			<div class="flex rounded-xl border border-border bg-muted/40 p-0.5 text-caption">
 				<button
 					type="button"
 					onclick={() => (selectedStatusFilter = 'all')}

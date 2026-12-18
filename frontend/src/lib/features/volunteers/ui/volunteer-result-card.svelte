@@ -140,24 +140,26 @@
 			<div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
 				<div class="flex min-w-0 items-start gap-3">
 					<div
-						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary"
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-heading font-bold text-primary"
 					>
 						{volunteer.first_name.charAt(0)}
 					</div>
 					<div class="min-w-0">
-						<h4 class="text-base font-bold wrap-break-word text-foreground">
+						<h4 class="text-heading font-bold wrap-break-word text-foreground">
 							{fullName(volunteer)}
 							{#if volunteer.nickname}<span class="font-normal text-muted-foreground"
 									>({volunteer.nickname})</span
 								>{/if}
 						</h4>
 						<p
-							class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground"
+							class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground"
 						>
 							{#if volunteer.phone}<span class="whitespace-nowrap">{volunteer.phone}</span>
 							{/if}
 							<span class="whitespace-nowrap">ID: {volunteer.volunteer_code}</span>
-							<span class="font-mono text-[11px] whitespace-nowrap">{ticketCode(volunteer)}</span>
+							<span class="font-mono text-overline font-normal whitespace-nowrap"
+								>{ticketCode(volunteer)}</span
+							>
 						</p>
 					</div>
 				</div>
@@ -211,27 +213,27 @@
 			{#if assignment}
 				<div class="grid grid-cols-1 gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
 					<div>
-						<p class="text-[11px] font-semibold text-muted-foreground">
+						<p class="text-overline font-semibold text-muted-foreground">
 							ชื่องานและฝ่ายที่ได้รับมอบหมาย
 						</p>
-						<p class="mt-1 text-sm font-bold text-foreground">
+						<p class="mt-1 text-body font-bold text-foreground">
 							{job?.title ?? assignment.station}
 						</p>
 						{#if job?.description}
-							<p class="mt-0.5 text-xs text-muted-foreground">{job.description}</p>
+							<p class="mt-0.5 text-caption text-muted-foreground">{job.description}</p>
 						{/if}
 					</div>
 					<div>
-						<p class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+						<p class="flex items-center gap-1 text-overline font-semibold text-muted-foreground">
 							<Clock class="size-3" />
 							กะเวลาปฏิบัติหน้าที่
 						</p>
-						<p class="mt-1 text-sm font-bold text-foreground">
+						<p class="mt-1 text-body font-bold text-foreground">
 							{formatTime(assignment.duty_window.start_ts)}–{formatTime(
 								assignment.duty_window.end_ts
 							)} น.
 						</p>
-						<p class="mt-0.5 text-xs text-muted-foreground">
+						<p class="mt-0.5 text-caption text-muted-foreground">
 							วันที่: {formatDate(assignment.duty_window.start_ts)}
 						</p>
 					</div>
@@ -239,13 +241,12 @@
 
 				{#if skills.length > 0}
 					<div>
-						<p class="mb-1.5 text-[11px] font-semibold text-muted-foreground">
-							ทักษะความชำนาญที่ผ่านการรับรอง (SKILLS)
+						<p class="mb-1.5 text-overline font-semibold text-muted-foreground">
+							ทักษะความชำนาญที่ผ่านการรับรอง
 						</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each skills as skill, idx (`${skill.code}-${idx}`)}
-								<Badge variant="outline" class="text-[11px]">
-									{skill.icon}
+								<Badge variant="outline" class="text-overline font-normal">
 									{skill.label}
 								</Badge>
 							{/each}
@@ -258,7 +259,7 @@
 						class="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3"
 					>
 						<LogIn class="mt-0.5 size-4 shrink-0 text-emerald-700" />
-						<p class="text-xs text-emerald-900">
+						<p class="text-caption text-emerald-900">
 							<span class="font-bold"
 								>เช็คอินเข้างานแล้วเมื่อ: {formatTime(assignment.check_in_at)} น.</span
 							><br />
@@ -273,7 +274,7 @@
 				{:else if assignment.status === 'completed' && assignment.check_out_at}
 					<div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
 						<LogOut class="mt-0.5 size-4 shrink-0 text-amber-700" />
-						<p class="text-xs text-amber-900">
+						<p class="text-caption text-amber-900">
 							<span class="font-bold"
 								>เช็คเอาต์ออกงานแล้วเมื่อ: {formatTime(assignment.check_out_at)} น.</span
 							><br />
@@ -288,21 +289,21 @@
 				{:else if blockedByDispatch}
 					<div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
 						<Lock class="mt-0.5 size-4 shrink-0 text-amber-700" />
-						<p class="text-xs text-amber-900">
+						<p class="text-caption text-amber-900">
 							อาสาสมัครยังไม่ได้ตอบรับการมอบหมายกะนี้ — รอยืนยันการมอบหมายก่อน จึงจะเช็คอินได้
 						</p>
 					</div>
 				{:else if blockedByIdentity}
 					<div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
 						<Lock class="mt-0.5 size-4 shrink-0 text-amber-700" />
-						<p class="text-xs text-amber-900">
+						<p class="text-caption text-amber-900">
 							ต้องให้เจ้าหน้าที่ตรวจบัตรประชาชนและยืนยันตัวตนก่อน จึงจะเช็คอินเข้ากะได้
 						</p>
 					</div>
 				{:else if blockedByLateness}
 					<div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
 						<AlertCircle class="mt-0.5 size-4 shrink-0 text-rose-700" />
-						<p class="text-xs text-rose-900">
+						<p class="text-caption text-rose-900">
 							กะนี้สิ้นสุดไปแล้ว (สิ้นสุด {formatTime(assignment.duty_window.end_ts)} น.) — เช็คอินไม่ได้อีกต่อไป
 							กรุณาตรวจสอบว่าเลือกกะถูกต้อง หรือติดต่อเจ้าหน้าที่หากต้องบันทึกย้อนหลัง
 						</p>
@@ -310,7 +311,7 @@
 				{:else if isEarly}
 					<div class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3">
 						<AlertCircle class="mt-0.5 size-4 shrink-0 text-amber-700" />
-						<p class="text-xs text-amber-900">
+						<p class="text-caption text-amber-900">
 							ยังไม่ถึงเวลาเข้างาน (กะเริ่ม {formatTime(assignment.duty_window.start_ts)} น.)<br />
 							มาก่อนเวลา {earlyByLabel} (กะของท่านคือ {formatTime(
 								assignment.duty_window.start_ts
@@ -321,7 +322,7 @@
 			{:else}
 				<div class="flex items-start gap-2 rounded-xl border border-border bg-muted/40 p-3">
 					<AlertCircle class="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-					<p class="text-xs text-muted-foreground">
+					<p class="text-caption text-muted-foreground">
 						ไม่พบกะปฏิบัติงานของอาสาสมัครท่านนี้ในวันนี้ — โปรดตรวจสอบตารางกะ
 						หรือมอบหมายกะก่อนเช็คอิน
 					</p>
@@ -332,14 +333,14 @@
 				<button
 					type="button"
 					onclick={onclear}
-					class="flex h-11 shrink-0 items-center gap-0.5 rounded-xl px-2.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+					class="flex h-11 shrink-0 items-center gap-0.5 rounded-xl px-2.5 text-caption font-bold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
 				>
 					ล้างหน้าจอ
 				</button>
 
 				{#if assignment?.status === 'checked_in'}
 					<Button
-						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-destructive py-2 text-sm font-bold whitespace-normal text-white shadow-sm hover:bg-destructive/90"
+						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-destructive py-2 text-body font-bold whitespace-normal text-white shadow-sm hover:bg-destructive/90"
 						onclick={oncheckout}
 						disabled={checkOutPending}
 					>
@@ -348,12 +349,12 @@
 						{:else}
 							<LogOut class="size-4" />
 						{/if}
-						กดยืนยันเช็คเอาต์ออกงาน (Check-Out)
+						กดยืนยันเช็คเอาต์ออกงาน
 					</Button>
 				{:else if blockedByDispatch}
 					<Button
 						disabled
-						class="h-auto min-h-11 flex-1 rounded-xl py-2 text-sm font-bold whitespace-normal"
+						class="h-auto min-h-11 flex-1 rounded-xl py-2 text-body font-bold whitespace-normal"
 					>
 						<Lock class="mr-1.5 size-4" />
 						รอยืนยันการมอบหมายก่อนเช็คอิน
@@ -361,7 +362,7 @@
 				{:else if blockedByIdentity}
 					<Button
 						disabled
-						class="h-auto min-h-11 flex-1 rounded-xl py-2 text-sm font-bold whitespace-normal"
+						class="h-auto min-h-11 flex-1 rounded-xl py-2 text-body font-bold whitespace-normal"
 					>
 						<Lock class="mr-1.5 size-4" />
 						รอยืนยันตัวตนก่อนเช็คอิน
@@ -369,14 +370,14 @@
 				{:else if blockedByLateness}
 					<Button
 						disabled
-						class="h-auto min-h-11 flex-1 rounded-xl bg-rose-100 py-2 text-sm font-bold whitespace-normal text-rose-700"
+						class="h-auto min-h-11 flex-1 rounded-xl bg-rose-100 py-2 text-body font-bold whitespace-normal text-rose-700"
 					>
 						<AlertCircle class="mr-1.5 size-4" />
 						เลยเวลากะแล้ว เช็คอินไม่ได้
 					</Button>
 				{:else if notYetOnShift && isEarly}
 					<Button
-						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-amber-500 py-2 text-sm font-bold whitespace-normal text-white shadow-sm hover:bg-amber-600"
+						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-amber-500 py-2 text-body font-bold whitespace-normal text-white shadow-sm hover:bg-amber-600"
 						onclick={oncheckin}
 						disabled={checkInPending}
 					>
@@ -389,7 +390,7 @@
 					</Button>
 				{:else if notYetOnShift}
 					<Button
-						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-emerald-500 py-2 text-sm font-bold whitespace-normal text-white shadow-sm hover:bg-emerald-600"
+						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-emerald-500 py-2 text-body font-bold whitespace-normal text-white shadow-sm hover:bg-emerald-600"
 						onclick={oncheckin}
 						disabled={checkInPending}
 					>
@@ -404,7 +405,7 @@
 					<Button
 						href={resolve('/back-office/volunteers?tab=people')}
 						variant="outline"
-						class="h-auto min-h-11 flex-1 gap-1 rounded-xl py-2 text-sm font-bold whitespace-normal"
+						class="h-auto min-h-11 flex-1 gap-1 rounded-xl py-2 text-body font-bold whitespace-normal"
 					>
 						ดูโปรไฟล์เต็ม
 						<ChevronRight class="size-3.5" />
@@ -418,10 +419,10 @@
 		<Card.Content class="flex items-start gap-3">
 			<AlertCircle class="mt-0.5 size-5 shrink-0 text-destructive" />
 			<div class="min-w-0">
-				<p class="text-sm font-bold text-foreground">
+				<p class="text-body font-bold text-foreground">
 					ไม่พบข้อมูลอาสาสมัครจากรหัส "{notFoundCode}"
 				</p>
-				<p class="mt-1 text-xs text-muted-foreground">
+				<p class="mt-1 text-caption text-muted-foreground">
 					โปรดตรวจสอบรหัส QR อีกครั้ง หรือค้นหาด้วยชื่อ/เบอร์โทรในช่อง "ค้นหาด่วน" ด้านซ้าย
 				</p>
 				<Button variant="outline" size="sm" class="mt-3" onclick={onclear}>ล้างหน้าจอ</Button>
@@ -436,8 +437,8 @@
 			>
 				<ScanLine class="size-8" />
 			</div>
-			<h3 class="text-base font-bold text-foreground">พร้อมสำหรับการสแกนรายงานตัว</h3>
-			<p class="max-w-sm text-xs text-muted-foreground">
+			<h3 class="text-heading font-bold text-foreground">พร้อมสำหรับการสแกนรายงานตัว</h3>
+			<p class="max-w-sm text-caption text-muted-foreground">
 				สแกนตั๋ว QR จากมือถือของอาสาสมัคร หรือพิมพ์ค้นหาด้วยชื่อ/รหัส/เบอร์โทร
 				เพื่อแสดงการ์ดยืนยันตัวตน
 			</p>

@@ -99,14 +99,14 @@
 			<div class="flex flex-wrap items-center gap-2">
 				{#if job.is_urgent}
 					<span
-						class="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2.5 py-1 text-[11px] font-bold text-rose-300 ring-1 ring-rose-400/30"
+						class="inline-flex items-center gap-1 rounded-full bg-rose-400/15 px-2.5 py-1 text-overline font-bold text-rose-300 ring-1 ring-rose-400/30"
 					>
 						<Flame class="h-3 w-3" />
 						ด่วนพิเศษ
 					</span>
 				{/if}
 				<span
-					class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ring-1 {statusDisplay.class}"
+					class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-overline font-bold ring-1 {statusDisplay.class}"
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-current"></span>
 					{statusDisplay.label}
@@ -114,7 +114,7 @@
 			</div>
 
 			<div
-				class="inline-flex items-center gap-3 rounded-full bg-white/8 px-3.5 py-1.5 text-xs font-medium ring-1 ring-white/10"
+				class="inline-flex items-center gap-3 rounded-full bg-white/8 px-3.5 py-1.5 text-caption font-medium ring-1 ring-white/10"
 			>
 				<span class="inline-flex items-center gap-1.5">
 					<ChartColumn class="h-3.5 w-3.5 text-sky-300" />
@@ -128,15 +128,20 @@
 			</div>
 		</div>
 
-		<h1 class="mt-4 text-2xl font-bold tracking-tight break-words sm:text-3xl">{job.title}</h1>
-		<p class="mt-1.5 max-w-3xl text-sm leading-relaxed break-words text-white/60">
+		<h1 class="mt-4 text-title-lg font-bold tracking-tight break-words sm:text-title-lg">
+			{job.title}
+		</h1>
+		<p class="mt-1.5 max-w-3xl text-body leading-relaxed break-words text-white/60">
 			{job.description}
 		</p>
 
 		<div class="mt-5 border-t border-white/10 pt-4">
 			<div class="flex flex-wrap items-baseline justify-between gap-2">
-				<h2 class="text-xs font-bold text-amber-300 sm:text-sm">{focus.title}</h2>
-				<p class="text-[11px] text-white/60 tabular-nums" data-testid="hero-shifts-met">
+				<h2 class="text-caption font-bold text-amber-300 sm:text-body">{focus.title}</h2>
+				<p
+					class="text-overline font-normal text-white/60 tabular-nums"
+					data-testid="hero-shifts-met"
+				>
 					ครบเป้า {attention.counts.met} จาก {attention.total} กะ
 				</p>
 			</div>
@@ -145,7 +150,7 @@
 				<ul class="mt-3 space-y-2.5" data-testid="hero-focus-shifts">
 					{#each focus.rows as row (row.id)}
 						<li>
-							<div class="flex items-baseline justify-between gap-2 text-xs">
+							<div class="flex items-baseline justify-between gap-2 text-caption">
 								<span class="tabular-nums">{row.start_time}–{row.end_time} น.</span>
 								<span class="font-bold tabular-nums">
 									{row.confirmed} / {row.target}
@@ -165,7 +170,9 @@
 					{/each}
 				</ul>
 			{:else}
-				<p class="mt-2 text-xs text-white/60">ไม่มีกะวันนี้หรือกะที่จะถึง ดูย้อนหลังได้ที่แท็บกะ</p>
+				<p class="mt-2 text-caption text-white/60">
+					ไม่มีกะวันนี้หรือกะที่จะถึง ดูย้อนหลังได้ที่แท็บกะ
+				</p>
 			{/if}
 		</div>
 	</div>

@@ -12,7 +12,7 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import BackLink from '$lib/components/back-link.svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Building from '@lucide/svelte/icons/building';
 	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
@@ -62,29 +62,26 @@
 	}
 
 	const TRIGGER_CLASS =
-		'h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-xs font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:text-sm';
+		'h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-caption font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:text-body';
 </script>
 
 <div class="space-y-4">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<Button
-			variant="outline"
-			class="shrink-0 gap-1.5 rounded-xl text-xs sm:text-sm"
-			onclick={() => goto(resolve('/back-office/volunteers'))}
-		>
-			<ArrowLeft class="h-4 w-4 shrink-0" />
-			<span class="sm:hidden">ย้อนกลับ</span>
-			<span class="hidden sm:inline">ย้อนกลับไปหน้ากระดานควบคุมงานอาสา</span>
-		</Button>
+	<BackLink
+		anyPrevious
+		href={resolve('/back-office/volunteers')}
+		label="ย้อนกลับไปหน้ากระดานควบคุมงานอาสา"
+		class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
+	/>
 
+	<div class="flex flex-wrap items-center justify-end gap-3">
 		<div class="flex flex-wrap items-center gap-3">
-			<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+			<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
 				<Building class="h-3.5 w-3.5" />
 				ศูนย์พักพิง: {shelterLabel}
 			</p>
 			<Button
 				variant="outline"
-				class="gap-1.5 rounded-xl text-xs"
+				class="gap-1.5 rounded-xl text-caption"
 				disabled={!job}
 				onclick={openEdit}
 			>
@@ -99,7 +96,7 @@
 		<Skeleton class="h-64 rounded-2xl" />
 	{:else if jobQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดรายละเอียดงานไม่สำเร็จ: {jobQuery.error instanceof Error
 				? jobQuery.error.message
@@ -109,7 +106,7 @@
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
-			<p class="text-sm font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
+			<p class="text-body font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
 			<Button variant="outline" size="sm" onclick={() => goto(resolve('/back-office/volunteers'))}>
 				กลับไปหน้ากระดานงานอาสา
 			</Button>
@@ -128,14 +125,12 @@
 				<Tabs.Trigger value="overview" class={TRIGGER_CLASS}>
 					<LayoutDashboard class="h-4 w-4 shrink-0" />
 					<span class="whitespace-nowrap">ภาพรวม</span>
-					<span class="hidden whitespace-nowrap sm:inline">(Overview)</span>
 				</Tabs.Trigger>
 				<Tabs.Trigger value="shifts" class={TRIGGER_CLASS}>
 					<CalendarDays class="h-4 w-4 shrink-0" />
 					<span class="whitespace-nowrap">กะและตารางกะ</span>
-					<span class="hidden whitespace-nowrap sm:inline">(Shifts &amp; Schedule)</span>
 					<span
-						class="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-[11px] font-bold text-muted-foreground tabular-nums"
+						class="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-overline font-bold text-muted-foreground tabular-nums"
 					>
 						{job.shifts.length}
 					</span>
@@ -143,11 +138,10 @@
 				<Tabs.Trigger value="applicants" class={TRIGGER_CLASS}>
 					<Users class="h-4 w-4 shrink-0" />
 					<span class="whitespace-nowrap">ผู้สมัคร</span>
-					<span class="hidden whitespace-nowrap sm:inline">(Applicants &amp; Queue)</span>
 					<!-- One chip: what needs a decision (#1520). The totals are the tiles inside the tab. -->
 					{#if pendingCount > 0}
 						<span
-							class="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold whitespace-nowrap text-white tabular-nums"
+							class="rounded-full bg-rose-500 px-2 py-0.5 text-overline font-bold whitespace-nowrap text-white tabular-nums"
 						>
 							{pendingCount} รออนุมัติ
 						</span>

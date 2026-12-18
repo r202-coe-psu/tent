@@ -399,7 +399,7 @@ test.describe('Volunteer backoffice module', () => {
 		await page.getByRole('tab', { name: /รายชื่อและการอนุมัติ/ }).click();
 		await expect(page).toHaveURL(/\/back-office\/volunteers\?tab=people$/);
 		await expect(
-			page.getByLabel('รายชื่อและการอนุมัติ').getByText('ข้อมูลบุคคล (VOLUNTEER INFO)')
+			page.getByLabel('รายชื่อและการอนุมัติ').getByText('รายละเอียด', { exact: true })
 		).toBeVisible();
 		await expect(page.getByLabel('รายชื่อและการอนุมัติ').getByText('อาสา ทดสอบ E2E')).toBeVisible();
 	});

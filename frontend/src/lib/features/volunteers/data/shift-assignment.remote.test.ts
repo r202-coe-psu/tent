@@ -414,7 +414,7 @@ describe('ShiftAssignmentRemoteRepository', () => {
 		const assignment = await assignments.dispatch(assignmentInput(job._id, volunteer._id), ctx);
 
 		await expect(assignments.checkIn(assignment._id, 'staff-1', 'manual_override')).rejects.toThrow(
-			/Manual Override/
+			/กรุณาระบุเหตุผล/
 		);
 
 		const withReason = await assignments.checkIn(
@@ -465,7 +465,7 @@ describe('ShiftAssignmentRemoteRepository', () => {
 
 		await expect(
 			assignments.checkOut(assignment._id, 'staff-2', 'manual_override')
-		).rejects.toThrow(/Manual Override/);
+		).rejects.toThrow(/กรุณาระบุเหตุผล/);
 
 		const withReason = await assignments.checkOut(
 			assignment._id,

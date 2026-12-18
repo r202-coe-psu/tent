@@ -65,7 +65,7 @@ const mocks = vi.hoisted(() => ({
 	]
 }));
 
-vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
+vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
 vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('svelte-sonner', () => ({
 	toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() }

@@ -90,7 +90,7 @@
 	</Button>
 {:else if attendance.kind === 'status'}
 	<span
-		class="rounded-full bg-muted px-2.5 py-1 text-2xs font-bold text-muted-foreground ring-1 ring-border"
+		class="rounded-full bg-muted px-2.5 py-1 text-overline font-bold text-muted-foreground ring-1 ring-border"
 	>
 		{ASSIGNMENT_STATUS_LABELS[attendance.assignment.status]}
 	</span>

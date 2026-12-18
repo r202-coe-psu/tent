@@ -165,21 +165,21 @@
 			<Dialog.Description>{copy.description}</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="space-y-1 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+		<div class="space-y-1 rounded-xl border border-border bg-muted/40 p-3 text-body">
 			<p class="font-bold break-words text-foreground">{personName}</p>
 			{#if volunteer?.volunteer_code}
-				<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+				<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 					<IdCard class="h-3.5 w-3.5" />
 					รหัสอาสาสมัคร:
 					<span class="font-mono font-bold text-foreground">{volunteer.volunteer_code}</span>
 				</p>
 			{/if}
-			<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+			<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 				<CalendarClock class="h-3.5 w-3.5" />
 				กะ: <span class="font-bold text-foreground">{shiftLabel}</span>
 			</p>
 			{#if mode === 'check_out' && assignment.check_in_at}
-				<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+				<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 					<LogIn class="h-3.5 w-3.5" />
 					เช็คอินเมื่อ:
 					<span class="font-bold text-foreground"
@@ -194,7 +194,7 @@
 			{#if scanError}
 				<p
 					role="alert"
-					class="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700"
+					class="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-body font-medium text-rose-700"
 				>
 					<CircleAlert class="mt-0.5 h-4 w-4 shrink-0" />
 					{scanError}
@@ -203,9 +203,9 @@
 		</section>
 
 		<section class="space-y-2 border-t border-border pt-3" aria-label={copy.manualSection}>
-			<p class="text-xs font-semibold text-muted-foreground">{copy.manualHint}</p>
+			<p class="text-caption font-semibold text-muted-foreground">{copy.manualHint}</p>
 			<div class="space-y-1.5">
-				<Label for={reasonId} class="text-sm font-semibold">
+				<Label for={reasonId} class="text-body font-semibold">
 					{copy.manualLabel} <span class="text-destructive">*</span>
 				</Label>
 				<Input

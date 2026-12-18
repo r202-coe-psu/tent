@@ -45,14 +45,15 @@
 			role="tab"
 			aria-selected={selected === tab.key}
 			onclick={() => (selected = tab.key)}
-			class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors {selected ===
+			class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-caption font-semibold whitespace-nowrap transition-colors {selected ===
 			tab.key
 				? 'bg-background text-foreground shadow-xs'
 				: 'text-muted-foreground hover:text-foreground'}"
 		>
 			{tab.label}
 			<span
-				class="rounded-full px-1.5 text-[11px] tabular-nums {tab.key === 'pending' && tab.value > 0
+				class="rounded-full px-1.5 text-overline tabular-nums {tab.key === 'pending' &&
+				tab.value > 0
 					? 'bg-amber-500 text-white'
 					: 'bg-muted text-muted-foreground'}"
 			>

@@ -36,15 +36,17 @@
 >
 	<div class="mx-auto max-w-4xl">
 		<span
-			class="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-semibold tracking-wider text-white/90 uppercase"
+			class="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-caption font-semibold tracking-wider text-white/90 uppercase"
 		>
 			<UserPlus class="h-4 w-4" aria-hidden="true" />
 			{t.heroBadge}
 		</span>
-		<h1 class="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
+		<h1
+			class="mt-4 text-title-lg font-extrabold tracking-tight text-white sm:text-title-lg lg:text-title-lg"
+		>
 			{t.heroTitle}
 		</h1>
-		<p class="mx-auto mt-3 max-w-2xl text-base text-white/85 sm:text-lg">
+		<p class="mx-auto mt-3 max-w-2xl text-heading font-normal text-white/85 sm:text-heading">
 			{t.heroDescription}
 		</p>
 	</div>
@@ -79,7 +81,7 @@
 		</div>
 		<a
 			href={resolve('/volunteer/portal')}
-			class="flex w-full shrink-0 items-center justify-center gap-2.5 rounded-[20px] bg-domain-volunteer-strong px-7 py-4 text-sm font-bold text-white shadow-sm transition-all hover:bg-domain-volunteer-strong/90 active:scale-[0.98] md:w-auto"
+			class="flex w-full shrink-0 items-center justify-center gap-2.5 rounded-[20px] bg-domain-volunteer-strong px-7 py-4 text-body font-bold text-white shadow-sm transition-all hover:bg-domain-volunteer-strong/90 active:scale-[0.98] md:w-auto"
 		>
 			<Lock class="h-4 w-4 text-domain-volunteer-border" />
 			{t.portalLink}

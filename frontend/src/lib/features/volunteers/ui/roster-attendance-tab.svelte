@@ -36,13 +36,13 @@
 	import History from '@lucide/svelte/icons/history';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import RosterLiveAttendanceBar, {
@@ -218,16 +218,9 @@
 				<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<CalendarDays class="h-4.5 w-4.5" />
 				</div>
-				<h2 class="text-lg font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
+				<h2 class="text-heading font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
 			</div>
-			<Badge
-				variant="outline"
-				class="mt-2 gap-1.5 border-emerald-300 bg-emerald-50 text-[11px] text-emerald-700"
-			>
-				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-				Live On-Site Tracking
-			</Badge>
-			<p class="mt-1.5 max-w-2xl text-xs text-muted-foreground">
+			<p class="mt-1.5 max-w-2xl text-caption text-muted-foreground">
 				ติดตามสถานะรายงานตัวเข้ากะประจำวัน เช็คอิน/เช็คเอาต์ด้วยการสแกน QR ของอาสาสมัคร
 				หรือโดยไม่สแกนพร้อมระบุเหตุผล
 			</p>
@@ -235,7 +228,7 @@
 
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button
-				href={resolve('/onsite/volunteer-check-in')}
+				href={`${resolve('/onsite/volunteer-check-in')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`}
 				class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
 			>
 				<Monitor class="h-4 w-4" />
@@ -268,7 +261,7 @@
 			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-amber-900"
 		>
 			<CalendarDays class="mt-0.5 h-4 w-4 shrink-0" />
-			<p class="text-xs">
+			<p class="text-caption">
 				กำลังดูตารางกะของวันที่ <span class="font-bold">{dateFilter}</span> (ไม่ใช่วันนี้) — ตัวเลขสรุป
 				3 ช่องด้านบนยังนับเฉพาะวันนี้เสมอ
 			</p>
@@ -283,7 +276,7 @@
 		</div>
 	{:else if attendanceQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดตารางกะไม่สำเร็จ: {attendanceQuery.error instanceof Error
 				? attendanceQuery.error.message
@@ -294,7 +287,7 @@
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
-			<p class="text-sm font-medium">
+			<p class="text-body font-medium">
 				{(attendanceQuery.data ?? []).length === 0
 					? isToday
 						? 'ยังไม่มีตารางกะของวันนี้'
@@ -324,7 +317,7 @@
 
 		{#if totalPages > 1}
 			<div class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-				<p class="text-xs text-muted-foreground">
+				<p class="text-caption text-muted-foreground">
 					แสดงรายการที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 						safePage * PAGE_SIZE,
 						totalFiltered

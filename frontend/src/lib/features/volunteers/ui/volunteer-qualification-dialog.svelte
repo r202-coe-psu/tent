@@ -290,10 +290,10 @@
 				<Search class="h-5 w-5" />
 			</div>
 			<div class="min-w-0">
-				<Dialog.Title class="text-base font-bold">
-					ตรวจสอบคุณสมบัติ &amp; อนุมัติการเข้าฐาน (Volunteer Qualifications Audit)
+				<Dialog.Title class="text-heading font-bold">
+					ตรวจสอบคุณสมบัติ &amp; อนุมัติการเข้าฐาน
 				</Dialog.Title>
-				<p class="text-xs text-muted-foreground">
+				<p class="text-caption text-muted-foreground">
 					บันทึกผลตรวจอาสาสมัครแยกจากการอนุมัติเข้างานแต่ละรายการ
 				</p>
 			</div>
@@ -305,9 +305,9 @@
 			>
 				<div class="flex min-w-0 items-center gap-2">
 					<UserRound class="h-4 w-4 shrink-0 text-primary" />
-					<span class="shrink-0 text-sm font-semibold">ผู้ตรวจ (Officer):</span>
+					<span class="shrink-0 text-body font-semibold">ผู้ตรวจ:</span>
 					<span
-						class="min-w-0 truncate rounded-lg border border-border bg-background px-3 py-1.5 text-sm"
+						class="min-w-0 truncate rounded-lg border border-border bg-background px-3 py-1.5 text-body"
 					>
 						{actorName}
 					</span>
@@ -321,28 +321,30 @@
 			</div>
 
 			<section class="space-y-3 rounded-xl border border-border p-4">
-				<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
+				<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
 					<span class="h-2.5 w-2.5 rounded-full bg-primary"></span>
-					1. ข้อมูลผู้สมัคร (APPLICANT DETAILS)
+					1. ข้อมูลผู้สมัคร
 				</h3>
 				<div class="grid gap-3 rounded-xl bg-muted/30 p-4 sm:grid-cols-2">
 					<div>
-						<p class="text-2xs font-semibold text-muted-foreground">ชื่อ-นามสกุล (NAME)</p>
+						<p class="text-overline font-semibold text-muted-foreground">ชื่อ-นามสกุล</p>
 						<p class="font-semibold text-foreground">
 							{fullName}
-							<Badge variant="secondary" class="ml-1 text-2xs">{volunteer.volunteer_code}</Badge>
+							<Badge variant="secondary" class="ml-1 text-overline font-normal"
+								>{volunteer.volunteer_code}</Badge
+							>
 						</p>
 					</div>
 					<div>
-						<p class="text-2xs font-semibold text-muted-foreground">เบอร์โทรศัพท์ (CONTACT)</p>
+						<p class="text-overline font-semibold text-muted-foreground">เบอร์โทรศัพท์</p>
 						<p class="font-semibold text-foreground">{volunteer.phone ?? 'ไม่ได้ระบุ'}</p>
 					</div>
 					<div>
-						<p class="text-2xs font-semibold text-muted-foreground">เลขบัตรประชาชน (NATIONAL ID)</p>
+						<p class="text-overline font-semibold text-muted-foreground">เลขบัตรประชาชน</p>
 						<p class="font-semibold text-foreground">{nationalId}</p>
 					</div>
 					<div>
-						<p class="text-2xs font-semibold text-muted-foreground">สถานะตัวตนปัจจุบัน</p>
+						<p class="text-overline font-semibold text-muted-foreground">สถานะตัวตนปัจจุบัน</p>
 						<Badge variant="outline" class={statusClass(identityStatus)}>
 							{VERIFICATION_STATUS_LABEL[identityStatus]}
 						</Badge>
@@ -353,17 +355,17 @@
 						class="space-y-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3"
 						data-testid="cross-shelter-identity"
 					>
-						<p class="text-xs font-semibold text-sky-900">
+						<p class="text-caption font-semibold text-sky-900">
 							ผลยืนยันตัวตนจากศูนย์อื่น (ข้อมูลอ้างอิง)
 						</p>
-						<p class="text-xs text-sky-900">
+						<p class="text-caption text-sky-900">
 							ตรวจบัตรประชาชนตัวจริงของอาสาสมัครต่อหน้าก่อนกดยืนยัน
 						</p>
 						{#each identityReferences as match (match.shelter_code)}
 							<div
 								class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background px-3 py-2"
 							>
-								<p class="text-sm text-foreground">
+								<p class="text-body text-foreground">
 									ยืนยันตัวตนแล้วที่ {crossShelterLabel(match)}
 									{whenChecked(match.identity?.reviewed_at ?? null)}
 								</p>
@@ -385,7 +387,7 @@
 			</section>
 
 			<section class="space-y-3 rounded-xl border border-border p-4">
-				<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
+				<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
 					<span class="h-2.5 w-2.5 rounded-full bg-violet-600"></span>
 					2. ทักษะที่ต้องตรวจใบรับรองที่ยื่นขอ (CONTROLLED SKILLS &amp; LICENSES)
 				</h3>
@@ -397,17 +399,20 @@
 									<div class="flex min-w-0 items-start gap-2">
 										<ShieldAlert class="mt-0.5 h-4 w-4 shrink-0 text-violet-600" />
 										<div>
-											<p class="text-sm font-semibold text-foreground">{skill.label}</p>
-											<p class="text-xs text-muted-foreground">{skill.description}</p>
+											<p class="text-body font-semibold text-foreground">{skill.label}</p>
+											<p class="text-caption text-muted-foreground">{skill.description}</p>
 										</div>
 									</div>
-									<Badge variant="outline" class="{statusClass(skill.status)} text-2xs">
+									<Badge
+										variant="outline"
+										class="{statusClass(skill.status)} text-overline font-normal"
+									>
 										{VERIFICATION_STATUS_LABEL[skill.status]}
 									</Badge>
 								</div>
 								{#if skill.acceptedFrom}
 									<div
-										class="mt-2 rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-xs text-sky-900"
+										class="mt-2 rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2 text-caption text-sky-900"
 										data-testid="accepted-skill"
 									>
 										<p class="font-semibold">
@@ -419,7 +424,7 @@
 										</p>
 									</div>
 								{:else}
-									<div class="mt-2 text-xs text-violet-900/70">
+									<div class="mt-2 text-caption text-violet-900/70">
 										<label
 											for={`credential-reference-${skill.code}`}
 											class="mb-1.5 block font-semibold"
@@ -442,7 +447,7 @@
 										class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-sky-200 bg-sky-50/60 px-3 py-2"
 										data-testid="cross-shelter-skill"
 									>
-										<p class="text-xs text-sky-900">
+										<p class="text-caption text-sky-900">
 											รับรองแล้วที่ {crossShelterLabel(ref.match)}
 											{whenChecked(ref.reviewedAt)}
 										</p>
@@ -462,7 +467,7 @@
 					</div>
 				{:else}
 					<div
-						class="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-sm text-sky-900"
+						class="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50/60 p-3 text-body text-sky-900"
 					>
 						<BadgeCheck class="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
 						<span>ไม่มีทักษะที่ต้องตรวจใบรับรอง — ตรวจตัวตนและพิจารณาระดับอาสาทั่วไปได้</span>
@@ -471,9 +476,9 @@
 			</section>
 
 			<section class="space-y-3 rounded-xl border border-border p-4">
-				<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
+				<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
 					<span class="h-2.5 w-2.5 rounded-full bg-emerald-600"></span>
-					3. ผลการพิจารณาอนุมัติ (REVIEW DECISION OPTIONS)
+					3. ผลการพิจารณาอนุมัติ
 				</h3>
 				<div class="space-y-2">
 					<label
@@ -498,7 +503,7 @@
 									>รับรองทักษะอาชีพแล้ว</Badge
 								>
 							</span>
-							<span class="mt-1 block text-xs text-muted-foreground">
+							<span class="mt-1 block text-caption text-muted-foreground">
 								{controlledSkills.length > 0
 									? 'ตรวจใบรับรองทักษะผ่านแล้ว และสามารถพิจารณามอบหมายงานที่ตรงทักษะได้'
 									: 'ยืนยันตัวตนแล้ว พร้อมเข้าสู่ขั้นตอนพิจารณางาน'}
@@ -521,9 +526,9 @@
 						<span class="min-w-0">
 							<span class="flex flex-wrap items-center gap-2 font-semibold text-foreground">
 								<span class="h-2.5 w-2.5 rounded-full bg-sky-500"></span>
-								อนุมัติระดับอาสาทั่วไป (Operational Only)
+								อนุมัติระดับอาสาทั่วไป
 							</span>
-							<span class="mt-1 block text-xs text-muted-foreground"
+							<span class="mt-1 block text-caption text-muted-foreground"
 								>ไม่รับรองทักษะที่ต้องมีใบรับรอง แต่สามารถช่วยเหลืองานทั่วไปได้</span
 							>
 						</span>
@@ -546,7 +551,7 @@
 								<span class="h-2.5 w-2.5 rounded-full bg-rose-500"></span>
 								ปฏิเสธคำขอ (ไม่ผ่านเกณฑ์)
 							</span>
-							<span class="mt-1 block text-xs text-rose-700"
+							<span class="mt-1 block text-caption text-rose-700"
 								>ไม่ผ่านการตรวจคุณสมบัติหรือเอกสาร จึงไม่ควรให้เข้าปฏิบัติงาน</span
 							>
 						</span>
@@ -565,7 +570,9 @@
 						placeholder="เช่น ตรวจบัตรประชาชนและใบรับรองปฐมพยาบาลแล้ว..."
 					/>
 					{#if needsReason}
-						<p class="text-2xs text-destructive">กรุณาระบุเหตุผลก่อนบันทึกผลไม่ผ่าน</p>
+						<p class="text-overline font-normal text-destructive">
+							กรุณาระบุเหตุผลก่อนบันทึกผลไม่ผ่าน
+						</p>
 					{/if}
 				</div>
 			</section>

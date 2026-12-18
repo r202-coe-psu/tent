@@ -316,7 +316,7 @@
 		{
 			key: 'declined',
 			list: 'cancelled' as Section | null,
-			label: '✕ ปฏิเสธ/ยกเลิก',
+			label: 'ปฏิเสธ/ยกเลิก',
 			value: counts.declined,
 			unit: 'กะ',
 			tone: 'border-rose-200 bg-rose-50/70'
@@ -410,8 +410,8 @@
 					tile.tone
 				]}
 			>
-				<span class="block text-xs font-medium text-muted-foreground">{tile.label}</span>
-				<span class="mt-1 block text-2xl font-bold text-foreground tabular-nums"
+				<span class="block text-caption font-medium text-muted-foreground">{tile.label}</span>
+				<span class="mt-1 block text-title-lg font-bold text-foreground tabular-nums"
 					>{tile.value} {tile.unit}</span
 				>
 			</button>
@@ -420,7 +420,7 @@
 
 	<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+			<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
 				<Users class="h-4 w-4 text-primary" />
 				รายชื่อและสถานะผู้สมัครงานอาสานี้
 			</h3>
@@ -436,8 +436,8 @@
 				class="mt-3 flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border py-14 text-center text-muted-foreground"
 			>
 				<Users class="h-8 w-8" />
-				<p class="text-sm font-medium">ยังไม่มีผู้สมัครงานนี้</p>
-				<p class="max-w-md text-xs">
+				<p class="text-body font-medium">ยังไม่มีผู้สมัครงานนี้</p>
+				<p class="max-w-md text-caption">
 					เมื่อมีผู้สมัครเข้ามา รายชื่อจะขึ้นที่นี่เพื่อรอการอนุมัติ หรือกด "มอบหมายงานให้อาสา"
 					เพื่อดึงอาสาในทะเบียนเข้ากะโดยตรง
 				</p>
@@ -455,7 +455,7 @@
 						role="tab"
 						aria-selected={activeList === tab.key}
 						data-testid="applicants-list-tab-{tab.key}"
-						class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-xs font-semibold whitespace-nowrap transition-colors {activeList ===
+						class="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 text-caption font-semibold whitespace-nowrap transition-colors {activeList ===
 						tab.key
 							? 'bg-background text-foreground shadow-xs'
 							: 'text-muted-foreground hover:text-foreground'}"
@@ -463,7 +463,7 @@
 					>
 						{tab.label}
 						<span
-							class="rounded-full px-1.5 text-[11px] tabular-nums {tab.key === 'pending' &&
+							class="rounded-full px-1.5 text-overline tabular-nums {tab.key === 'pending' &&
 							pendingPage.people > 0
 								? 'bg-amber-500 text-white'
 								: 'bg-muted text-muted-foreground'}"
@@ -501,13 +501,13 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h4
 							id="applicants-pending-heading"
-							class="inline-flex items-center gap-2 text-sm font-bold text-foreground"
+							class="inline-flex items-center gap-2 text-body font-bold text-foreground"
 						>
 							<Hourglass class="h-4 w-4 text-amber-600" />
 							รอพิจารณา{#if pendingGroups.length > 0}
 								({pendingGroups.length} คน · {viewPendingShifts} กะในหน้านี้){/if}
 						</h4>
-						<span class="text-2xs text-muted-foreground"
+						<span class="text-overline font-normal text-muted-foreground"
 							>ทั้งหมด {pendingPage.people} คน · {filtered.pending.length} กะ · เรียงตามวันที่สมัคร</span
 						>
 					</div>
@@ -532,7 +532,7 @@
 							{/each}
 						</ul>
 					{:else}
-						<p class="mt-3 text-center text-xs text-muted-foreground">
+						<p class="mt-3 text-center text-caption text-muted-foreground">
 							{filtersActive ? 'ไม่มีผู้รอพิจารณาตามตัวกรอง' : 'ไม่มีผู้รอพิจารณา'}
 						</p>
 					{/if}
@@ -560,7 +560,7 @@
 							/>
 						</div>
 					{/if}
-					<p class="text-2xs text-muted-foreground">
+					<p class="text-overline font-normal text-muted-foreground">
 						{#if activeList === 'on_shift'}
 							อนุมัติใบสมัคร {counts.confirmed} · มอบหมายโดยเจ้าหน้าที่ {counts.staffAssigned} กะ · เรียง
 							ต้องเช็คอิน → ต้องเช็คเอาต์ → กะที่จะถึง → ผ่านไปแล้ว
@@ -635,7 +635,7 @@
 							{/each}
 						</ul>
 					{:else}
-						<p class="mt-3 text-center text-xs text-muted-foreground">
+						<p class="mt-3 text-center text-caption text-muted-foreground">
 							{filtersActive ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ'}
 						</p>
 					{/if}

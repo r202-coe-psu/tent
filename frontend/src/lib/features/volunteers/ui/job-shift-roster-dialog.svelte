@@ -56,12 +56,14 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
 		<div class="border-b border-border px-6 py-4">
-			<Dialog.Title class="flex items-center gap-2 text-base font-bold">
+			<Dialog.Title class="flex items-center gap-2 text-heading font-bold">
 				<UserRound class="h-4.5 w-4.5 text-primary" />
 				อาสาในกะนี้ ({roster.length} คน)
 			</Dialog.Title>
 			{#if shift}
-				<p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+				<p
+					class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground"
+				>
 					<span class="inline-flex items-center gap-1">
 						<CalendarDays class="h-3.5 w-3.5" />
 						{shift.date}
@@ -79,25 +81,25 @@
 
 		<div class="flex-1 space-y-2.5 overflow-y-auto px-6 py-4">
 			{#if roster.length === 0}
-				<p class="py-10 text-center text-sm text-muted-foreground">ยังไม่มีอาสาในกะนี้</p>
+				<p class="py-10 text-center text-body text-muted-foreground">ยังไม่มีอาสาในกะนี้</p>
 			{:else}
 				{#each roster as entry (entry.assignmentId)}
 					<div class="rounded-xl border border-border bg-muted/30 p-3">
 						<div class="flex items-start justify-between gap-2">
 							<div class="min-w-0">
-								<p class="truncate text-sm font-bold text-foreground">
+								<p class="truncate text-body font-bold text-foreground">
 									{entry.volunteerName}
 									<span class="font-normal text-muted-foreground">· {entry.volunteerCode}</span>
 								</p>
 								<div class="mt-1 flex flex-wrap items-center gap-1.5">
 									<span
-										class="inline-flex items-center rounded-full border border-border bg-background px-2 py-0.5 text-2xs font-medium text-foreground"
+										class="inline-flex items-center rounded-full border border-border bg-background px-2 py-0.5 text-overline font-medium text-foreground"
 									>
 										{SHIFT_ASSIGNMENT_STATUS_LABEL[entry.status]}
 									</span>
 									{#if entry.profileClosed}
 										<span
-											class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-2xs font-medium text-rose-700"
+											class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-overline font-medium text-rose-700"
 											data-testid="roster-profile-closed"
 										>
 											{entry.status === 'checked_in'
@@ -107,7 +109,7 @@
 									{/if}
 									{#if entry.dispatchStatus}
 										<span
-											class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
+											class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-overline font-medium text-amber-700"
 										>
 											{DISPATCH_STATUS_LABEL[entry.dispatchStatus]}
 										</span>
@@ -118,7 +120,7 @@
 								<Button
 									size="sm"
 									variant="outline"
-									class="h-7 shrink-0 gap-1 px-2 text-xs"
+									class="h-7 shrink-0 gap-1 px-2 text-caption"
 									disabled={pending}
 									aria-label={`เช็คเอาต์ ${entry.volunteerName} ออกจากกะนี้`}
 									onclick={() => oncheckout(entry)}
@@ -151,7 +153,7 @@
 						</div>
 
 						<div
-							class="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-border pt-2.5 text-xs sm:grid-cols-2"
+							class="mt-2.5 grid grid-cols-1 gap-1.5 border-t border-border pt-2.5 text-caption sm:grid-cols-2"
 						>
 							{#if entry.station?.trim() && entry.station.trim().toLowerCase() !== jobTitle
 										.trim()

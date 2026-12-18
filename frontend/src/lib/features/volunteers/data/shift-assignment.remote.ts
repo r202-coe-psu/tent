@@ -355,7 +355,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 			throw new Error('ตารางเข้าเวรนี้ไม่อยู่ในสถานะที่เช็คอินได้');
 		}
 		if (method === 'manual_override' && !reason) {
-			throw new Error('กรุณาระบุเหตุผลเมื่อเช็คอินแทน (Manual Override)');
+			throw new Error('กรุณาระบุเหตุผลเมื่อเช็คอินแทน');
 		}
 		const saved = await this.save(
 			touch({
@@ -385,7 +385,7 @@ export class ShiftAssignmentRemoteRepository implements ShiftAssignmentRepositor
 		if (latest.status === 'completed') throw new Error('อาสาสมัครเช็คเอาต์ไปแล้ว');
 		if (latest.status !== 'checked_in') throw new Error('ยังไม่ได้เช็คอิน');
 		if (method === 'manual_override' && !reason) {
-			throw new Error('กรุณาระบุเหตุผลเมื่อเช็คเอาต์แทน (Manual Override)');
+			throw new Error('กรุณาระบุเหตุผลเมื่อเช็คเอาต์แทน');
 		}
 		const saved = await this.save(
 			touch({

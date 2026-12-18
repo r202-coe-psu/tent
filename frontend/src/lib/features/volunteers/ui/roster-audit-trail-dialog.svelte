@@ -152,11 +152,11 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
 		<div class="border-b border-border px-6 py-4">
-			<Dialog.Title class="flex items-center gap-2 text-base font-bold">
+			<Dialog.Title class="flex items-center gap-2 text-heading font-bold">
 				<History class="h-4.5 w-4.5 text-primary" />
-				ประวัติการเช็คอินและการตรวจสอบ (Check-In Audit Trail)
+				ประวัติการเช็คอินและการตรวจสอบ
 			</Dialog.Title>
-			<p class="mt-1 text-xs text-muted-foreground">
+			<p class="mt-1 text-caption text-muted-foreground">
 				บันทึกย้อนหลังการลงเวลาเข้า-ออก
 				แยกชัดเจนระหว่างอาสาสมัครทำรายการเองและเจ้าหน้าที่ดำเนินการให้ (เช็คอินให้ / เช็คอินแทน)
 			</p>
@@ -213,9 +213,9 @@
 
 		<div class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
 			{#if loading}
-				<p class="py-10 text-center text-sm text-muted-foreground">กำลังโหลดประวัติ…</p>
+				<p class="py-10 text-center text-body text-muted-foreground">กำลังโหลดประวัติ…</p>
 			{:else if filteredEvents.length === 0}
-				<p class="py-10 text-center text-sm text-muted-foreground">
+				<p class="py-10 text-center text-body text-muted-foreground">
 					ไม่มีประวัติการเช็คอิน/เช็คเอาต์
 				</p>
 			{:else}
@@ -224,21 +224,21 @@
 						<div class="flex flex-wrap items-center gap-2">
 							{#if event.kind === 'check_out'}
 								<span
-									class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200"
+									class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-overline font-bold text-amber-700 ring-1 ring-amber-200"
 								>
 									<LogOut class="h-3 w-3" />
-									เช็คเอาต์ (Check-Out)
+									เช็คเอาต์
 								</span>
 							{:else}
 								<span
-									class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 ring-1 ring-emerald-200"
+									class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-overline font-bold text-emerald-700 ring-1 ring-emerald-200"
 								>
 									<LogIn class="h-3 w-3" />
-									เช็คอิน (Check-In)
+									เช็คอิน
 								</span>
 							{/if}
 							<span
-								class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground"
+								class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
 							>
 								{#if event.group === 'self'}
 									<Smartphone class="h-3 w-3" />
@@ -247,10 +247,12 @@
 								{/if}
 								{event.sourceLabel} (Source)
 							</span>
-							<span class="text-sm font-bold text-foreground">{event.volunteerName}</span>
-							<span class="ml-auto text-[11px] text-muted-foreground">{formatTs(event.ts)}</span>
+							<span class="text-body font-bold text-foreground">{event.volunteerName}</span>
+							<span class="ml-auto text-overline font-normal text-muted-foreground"
+								>{formatTs(event.ts)}</span
+							>
 						</div>
-						<div class="mt-2 grid grid-cols-1 gap-1 text-xs sm:grid-cols-2">
+						<div class="mt-2 grid grid-cols-1 gap-1 text-caption sm:grid-cols-2">
 							<p class="text-muted-foreground">
 								ผู้ทำรายการ:
 								<span class="block font-medium text-foreground">{event.actorLine}</span>

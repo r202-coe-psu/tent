@@ -969,7 +969,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			// before a slow runner's next poll catches it) and the precondition for
 			// the next click anyway.
 			const checkOutButton = page.getByRole('button', {
-				name: 'กดยืนยันเช็คเอาต์ออกงาน (Check-Out)'
+				name: 'กดยืนยันเช็คเอาต์ออกงาน'
 			});
 			await expect(checkOutButton).toBeVisible();
 

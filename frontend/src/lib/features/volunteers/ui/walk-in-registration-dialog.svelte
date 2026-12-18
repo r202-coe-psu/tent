@@ -305,8 +305,8 @@
 				<Zap class="h-4.5 w-4.5" />
 			</div>
 			<div>
-				<Dialog.Title class="text-base font-bold">ลงทะเบียนอาสาสมัคร Walk-in ด่วน</Dialog.Title>
-				<p class="text-xs text-muted-foreground">
+				<Dialog.Title class="text-heading font-bold">ลงทะเบียนอาสาสมัคร Walk-in ด่วน</Dialog.Title>
+				<p class="text-caption text-muted-foreground">
 					Fast 30-Sec Front-desk Registration &amp; Instant Shift Assign
 				</p>
 			</div>
@@ -314,7 +314,7 @@
 
 		<form method="POST" use:form.enhance class="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5">
 			<div class="space-y-3">
-				<p class="text-xs font-bold text-foreground">1. ข้อมูลบุคคล (PERSONAL INFO)</p>
+				<p class="text-caption font-bold text-foreground">1. ข้อมูลบุคคล</p>
 				{#if canSearchEvacuees}
 					<WalkInEvacueeSearch onpick={fillFromEvacuee} {shelterLabel} />
 				{/if}
@@ -364,7 +364,7 @@
 						<Form.FieldErrors />
 						{#if phoneConflictExisting.length > 0}
 							<div
-								class="mt-2 space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive"
+								class="mt-2 space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-caption text-destructive"
 							>
 								<p class="font-medium">พบโปรไฟล์ที่ใช้เบอร์นี้แล้วในศูนย์</p>
 								{#if reactivateHint}<p>{reactivateHint}</p>{/if}
@@ -374,7 +374,7 @@
 											type="button"
 											size="sm"
 											variant="outline"
-											class="h-7 bg-background text-xs text-foreground hover:bg-muted"
+											class="h-7 bg-background text-caption text-foreground hover:bg-muted"
 											onclick={() => void openConflictVolunteer(ex._id)}
 										>
 											เปิดโปรไฟล์ {ex.volunteer_code || 'ดูข้อมูล'}{ex.status === 'inactive'
@@ -467,8 +467,10 @@
 
 			<div class="space-y-2">
 				<div class="flex items-center justify-between">
-					<p class="text-xs font-bold text-foreground">2. ทักษะทั่วไป (SKILLS) — แตะเพื่อเลือก</p>
-					<span class="text-xs text-muted-foreground">เลือกแล้ว {selectedSkills.length} ทักษะ</span>
+					<p class="text-caption font-bold text-foreground">2. ทักษะทั่วไป — แตะเพื่อเลือก</p>
+					<span class="text-caption text-muted-foreground"
+						>เลือกแล้ว {selectedSkills.length} ทักษะ</span
+					>
 				</div>
 				<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
 					{#each skillsList.filter((s) => !s.controlled) as skill (skill.code)}
@@ -477,11 +479,10 @@
 							type="button"
 							onclick={() => toggleSkill(skill.code)}
 							aria-pressed={checked}
-							class="flex flex-col items-center gap-1 rounded-xl border p-3 text-center text-xs font-medium transition-colors {checked
+							class="flex flex-col items-center gap-1 rounded-xl border p-3 text-center text-caption font-medium transition-colors {checked
 								? 'border-primary bg-primary/5 text-primary'
 								: 'border-border text-foreground hover:bg-muted/40'}"
 						>
-							<span class="text-lg" aria-hidden="true">{skill.icon}</span>
 							{skill.label}
 						</button>
 					{/each}
@@ -495,16 +496,18 @@
 							: 'border-border'}"
 					>
 						<Checkbox {checked} onCheckedChange={() => toggleSkill(skill.code)} class="mt-0.5" />
-						<span class="min-w-0 flex-1 text-xs">
+						<span class="min-w-0 flex-1 text-caption">
 							<span class="flex flex-wrap items-center gap-1.5 font-medium">
-								<span aria-hidden="true">{skill.icon}</span>
 								{skill.label}
-								<Badge variant="outline" class="gap-1 border-amber-300 text-[10px] text-amber-700">
+								<Badge
+									variant="outline"
+									class="gap-1 border-amber-300 text-overline font-normal text-amber-700"
+								>
 									<Lock class="h-2.5 w-2.5" />
 									รอตรวจใบรับรอง
 								</Badge>
 							</span>
-							<span class="mt-0.5 block text-[11px] text-muted-foreground">
+							<span class="mt-0.5 block text-overline font-normal text-muted-foreground">
 								สำหรับผู้มีใบประกอบวิชาชีพทางการแพทย์ / พยาบาล
 							</span>
 						</span>
@@ -532,9 +535,9 @@
 						onCheckedChange={(v) => (instantCheckIn = !!v)}
 						class="mt-0.5"
 					/>
-					<span class="min-w-0 text-xs">
+					<span class="min-w-0 text-caption">
 						<span class="font-medium text-foreground">เช็คอินเข้ากะและเริ่มปฏิบัติงานทันที</span>
-						<span class="mt-0.5 block text-[11px] text-muted-foreground">
+						<span class="mt-0.5 block text-overline font-normal text-muted-foreground">
 							{#if !jobShiftSelection}
 								เลือกงานด้านบนก่อน จึงจะเช็คอินเข้ากะทันทีได้
 							{:else if !canInstantCheckIn}
@@ -550,7 +553,7 @@
 
 			{#if $errors._errors && $errors._errors.length > 0}
 				<p
-					class="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-sm text-destructive"
+					class="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-body text-destructive"
 				>
 					{$errors._errors.join(', ')}
 				</p>

@@ -212,7 +212,7 @@
 		that stays put whichever tab is open. -->
 	<div class="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<h2 class="inline-flex items-center gap-2 text-lg font-bold text-foreground">
+			<h2 class="inline-flex items-center gap-2 text-heading font-bold text-foreground">
 				<span
 					class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
 				>
@@ -264,7 +264,7 @@
 		</div>
 	{:else if volunteersQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดรายชื่ออาสาสมัครไม่สำเร็จ: {volunteersQuery.error instanceof Error
 				? volunteersQuery.error.message
@@ -275,7 +275,7 @@
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
-			<p class="text-sm font-medium">
+			<p class="text-body font-medium">
 				{volunteers.length === 0
 					? 'ยังไม่มีอาสาสมัครในศูนย์นี้'
 					: 'ไม่มีรายชื่อที่ตรงกับตัวกรองที่เลือก'}
@@ -286,20 +286,30 @@
 			<Table.Root>
 				<Table.Header class="bg-muted/30">
 					<Table.Row class="hover:bg-transparent">
-						<Table.Head class="w-[27%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							ข้อมูลบุคคล (VOLUNTEER INFO)
+						<Table.Head
+							class="w-[27%] p-4 text-body font-bold whitespace-normal text-foreground/70"
+						>
+							รายละเอียด
 						</Table.Head>
-						<Table.Head class="w-[16%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							ทักษะ (SKILLS)
+						<Table.Head
+							class="w-[16%] p-4 text-body font-bold whitespace-normal text-foreground/70"
+						>
+							ทักษะ
 						</Table.Head>
-						<Table.Head class="w-[17%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							สังกัดศูนย์ (SHELTER)
+						<Table.Head
+							class="w-[17%] p-4 text-body font-bold whitespace-normal text-foreground/70"
+						>
+							ศูนย์ที่อยู่
 						</Table.Head>
-						<Table.Head class="w-[22%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							การรับกะ &amp; บัญชีระบบ
+						<Table.Head
+							class="w-[22%] p-4 text-body font-bold whitespace-normal text-foreground/70"
+						>
+							สถานะบัญชี
 						</Table.Head>
-						<Table.Head class="w-[18%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							จัดการ (ACTIONS)
+						<Table.Head
+							class="w-[18%] p-4 text-body font-bold whitespace-normal text-foreground/70"
+						>
+							จัดการ
 						</Table.Head>
 					</Table.Row>
 				</Table.Header>
@@ -323,7 +333,7 @@
 				<div
 					class="flex flex-col items-center justify-between gap-3 border-t border-border p-4 sm:flex-row"
 				>
-					<p class="text-xs text-muted-foreground">
+					<p class="text-caption text-muted-foreground">
 						แสดงคนที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 							safePage * PAGE_SIZE,
 							totalFiltered

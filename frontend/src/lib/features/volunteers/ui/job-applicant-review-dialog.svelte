@@ -197,7 +197,7 @@
 				ปฏิเสธการเข้าร่วมงาน
 			{/if}
 		</Dialog.Title>
-		<p class="text-sm text-muted-foreground">
+		<p class="text-body text-muted-foreground">
 			{#if approving}
 				รับ <span class="font-bold text-foreground">{applicantName}</span> เข้างาน
 				<span class="font-bold text-foreground">{job.title}</span>
@@ -208,7 +208,7 @@
 		</p>
 
 		{#if several}
-			<div class="space-y-1 text-xs">
+			<div class="space-y-1 text-caption">
 				<p class="font-semibold text-foreground">
 					{approving ? 'กะที่จะอนุมัติ' : 'กะที่จะปฏิเสธ'} ({applications.length} กะ)
 				</p>
@@ -223,9 +223,9 @@
 		{#if application}
 			<div class="space-y-2 rounded-xl border border-border bg-muted/30 p-3">
 				<div class="space-y-0.5">
-					<p class="text-xs font-bold text-foreground">สิ่งที่ควรตัดสินใจก่อนอนุมัติ</p>
+					<p class="text-caption font-bold text-foreground">สิ่งที่ควรตัดสินใจก่อนอนุมัติ</p>
 				</div>
-				<div class="grid gap-2 text-xs sm:grid-cols-2">
+				<div class="grid gap-2 text-caption sm:grid-cols-2">
 					<div class="flex items-start gap-2 rounded-lg bg-background p-2">
 						{#if identityStatus === 'verified'}
 							<CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
@@ -296,7 +296,7 @@
 					{/if}
 				</div>
 				{#if openReasons.length > 0}
-					<div class="text-xs text-muted-foreground">
+					<div class="text-caption text-muted-foreground">
 						<p>ใบสมัครนี้ต้องตรวจก่อน เพราะ</p>
 						<ul class="mt-0.5 list-disc space-y-0.5 pl-5">
 							{#each openReasons as reason (reason)}
@@ -305,12 +305,12 @@
 						</ul>
 					</div>
 				{:else}
-					<p class="text-xs text-muted-foreground">ไม่มีสิ่งที่ต้องตรวจเพิ่ม</p>
+					<p class="text-caption text-muted-foreground">ไม่มีสิ่งที่ต้องตรวจเพิ่ม</p>
 				{/if}
 			</div>
 			{#if skillAuditPending}
 				<div
-					class="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900"
+					class="space-y-0.5 rounded-lg border border-amber-200 bg-amber-50 p-2 text-caption text-amber-900"
 					role="status"
 				>
 					<p class="font-semibold">ยังอนุมัติไม่ได้ (ต้องตรวจใบรับรองทักษะก่อน)</p>
@@ -326,22 +326,22 @@
 		{#if jobFull}
 			<div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
 				<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
-				<p class="text-xs text-rose-900">
+				<p class="text-caption text-rose-900">
 					งานนี้รับคนครบแล้ว (หากต้องการรับเพิ่ม ให้เพิ่มจำนวนคนที่รับหรือเพิ่มกะในแท็บ
 					"กะและตารางกะ")
 				</p>
 			</div>
 		{:else if approving}
-			<p class="text-xs text-muted-foreground">ตอนนี้งานนี้ยังรับได้อีก {remaining} คน</p>
+			<p class="text-caption text-muted-foreground">ตอนนี้งานนี้ยังรับได้อีก {remaining} คน</p>
 			{#if several && remaining < applications.length}
-				<p class="text-xs text-amber-800">
+				<p class="text-caption text-amber-800">
 					อนุมัติได้ไม่ครบ {applications.length} กะ — กะที่เกินจำนวนที่รับได้จะไม่สำเร็จ และระบบจะแจ้งว่ากะไหน
 				</p>
 			{/if}
 		{/if}
 
 		<div class="space-y-1.5">
-			<Label for="applicant-review-notes" class="text-xs font-semibold text-foreground">
+			<Label for="applicant-review-notes" class="text-caption font-semibold text-foreground">
 				{approving ? 'บันทึกเพิ่มเติม' : 'เหตุผลที่ปฏิเสธ'}
 				{#if notesRequired}
 					<span class="text-destructive">*</span>
@@ -358,7 +358,7 @@
 					: 'เช่น ทักษะไม่ตรงกับงาน, เอกสารรับรองไม่ครบ, สมัครซ้ำ...'}
 			/>
 			{#if notesRequired}
-				<p class="text-xs text-muted-foreground">
+				<p class="text-caption text-muted-foreground">
 					ต้องระบุเหตุผลทุกครั้งที่ปฏิเสธ เพื่อให้ตรวจย้อนหลังได้
 				</p>
 			{/if}

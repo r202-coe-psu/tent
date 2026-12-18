@@ -52,7 +52,10 @@
 			</Badge>
 			{#if ended && status.lastEnded}
 				<!-- Red: the role here ended, so staff do not take this person for someone with access. -->
-				<p class="w-full text-[11px] text-red-700" data-testid="volunteer-account-ended">
+				<p
+					class="w-full text-overline font-normal text-red-700"
+					data-testid="volunteer-account-ended"
+				>
 					{ended.role ? `${ended.role} · ` : ''}{ended.how} · {formatThaiShortDate(
 						status.lastEnded.at
 					)}
@@ -64,7 +67,7 @@
 				มีบัญชี
 			</Badge>
 			{#if (status.roles ?? []).length > 0}
-				<p class="w-full text-[11px] text-muted-foreground">
+				<p class="w-full text-overline font-normal text-muted-foreground">
 					{(status.roles ?? [])
 						.map(
 							(access) =>
@@ -122,5 +125,5 @@
 	{/if}
 </div>
 {#if showLogin && !compact && status.kind !== 'none'}
-	<p class="text-xs break-all text-muted-foreground">{status.loginName}</p>
+	<p class="text-caption break-all text-muted-foreground">{status.loginName}</p>
 {/if}
