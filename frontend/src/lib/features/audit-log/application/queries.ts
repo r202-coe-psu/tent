@@ -57,3 +57,31 @@ export const useAuditActors = (
 			enabled: enabled()
 		};
 	});
+
+/*
+ * Names for codes an entry links to. The shelters and people modules import the audit log, so
+ * they are loaded on first use instead of imported here: a static import would be a cycle.
+ */
+export const useAuditZoneNames = (shelterCode: () => string | null) =>
+	createQuery(() => ({
+		queryKey: ['audit-log', 'zones', shelterCode()] as const,
+		queryFn: async () => {
+			const { sheltersRepository } = await import('$lib/features/shelters');
+			const shelter = await sheltersRepository().getShelter(shelterCode() ?? '');
+			return (shelter.zones ?? []).map((z) => ({ code: z.code, name: z.name }));
+		},
+		enabled: Boolean(shelterCode()),
+		staleTime: 5 * 60_000
+	}));
+
+export const useAuditHouseholdLabel = (id: () => string, shelterCode: () => string | null) =>
+	createQuery(() => ({
+		queryKey: ['audit-log', 'household', shelterCode(), id()] as const,
+		queryFn: async () => {
+			const { peopleRepository } = await import('$lib/features/people');
+			const household = await peopleRepository(shelterCode() ?? undefined).getHousehold(id());
+			return household?.label ?? null;
+		},
+		enabled: Boolean(id()),
+		staleTime: 5 * 60_000
+	}));

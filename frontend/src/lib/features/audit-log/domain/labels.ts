@@ -159,7 +159,8 @@ const FIELD_LABELS: Record<AuditEntityType, Readonly<Record<string, string>>> = 
 		privacy: 'การแสดงในระบบค้นหาญาติ',
 		consent: 'ความยินยอม',
 		registered_via: 'ช่องทางลงทะเบียน',
-		anonymized: 'ลบข้อมูลระบุตัวตนแล้ว'
+		anonymized: 'ลบข้อมูลระบุตัวตนแล้ว',
+		shelter_code: 'ศูนย์พักพิง'
 	},
 	medical: {
 		evacuee_id: 'ผู้พักพิง',

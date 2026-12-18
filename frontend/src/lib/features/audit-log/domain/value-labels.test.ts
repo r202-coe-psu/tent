@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { householdStatusSchema, stayStatusSchema } from '$lib/features/people/domain/people';
 import { operationStatusSchema } from '$lib/features/shelters/domain/schema';
-import { auditMasterType, auditValueText } from './value-labels';
+import { auditMasterType, auditNullText, auditValueText } from './value-labels';
 
 describe('auditValueText', () => {
 	it.each([
@@ -75,5 +75,59 @@ describe('auditMasterType', () => {
 		expect(auditMasterType('medical', 'allergies')).toBe('allergy');
 		expect(auditMasterType('shelter', 'site_kind')).toBe('site_kind');
 		expect(auditMasterType('shelter', 'name')).toBeNull();
+	});
+});
+
+describe('evacuee values', () => {
+	it.each([
+		['registered_via', 'api', 'ระบบภายนอก (API)'],
+		['age', 34, '34 ปี'],
+		['country', 'THAILAND', 'ไทย']
+	])('%s %j reads %s', (field, value, text) => {
+		expect(auditValueText('evacuee', field, value)).toBe(text);
+	});
+
+	it('names the stay zone and its start through the lookup', () => {
+		const text = auditValueText(
+			'evacuee',
+			'current_stay',
+			{ status: 'checked_in', zone: 'z1', since: '2026-12-12T09:38:00.000Z' },
+			(code) => (code === 'z1' ? 'อาคารยิมเนเซียม 1' : code)
+		);
+		expect(text).toContain('โซน อาคารยิมเนเซียม 1');
+		expect(text).toContain('ตั้งแต่ ');
+		expect(text).not.toContain('2026-12-12T');
+	});
+
+	it('summarises consent without raw codes or ids', () => {
+		const text = auditValueText('evacuee', 'consent', {
+			mode: 'full',
+			health: true,
+			given_by: 'guardian',
+			giver_evacuee_id: 'evacuee:x:sh001:0001',
+			given_at: '2026-12-01T03:00:00.000Z',
+			channel: 'staff',
+			recorded_verbally_by: null
+		});
+		expect(text).toContain('ยินยอมเต็มรูปแบบ รวมข้อมูลสุขภาพ');
+		expect(text).toContain('ผู้ปกครองให้แทน');
+		expect(text).not.toMatch(/evacuee:|guardian|\{/);
+	});
+
+	it('summarises a card read without the citizen id', () => {
+		const text = auditValueText('evacuee', 'card_snapshot', {
+			citizen_id: '1234567890123',
+			first_name_th: 'มานี',
+			last_name_th: 'ใจดี',
+			scanned_at: '2026-12-01T03:00:00.000Z',
+			device_id: 'kiosk-1'
+		});
+		expect(text).toContain('มานี ใจดี');
+		expect(text).not.toMatch(/1234567890123|kiosk-1/);
+	});
+
+	it('reads an empty gender as not specified', () => {
+		expect(auditNullText('evacuee', 'gender')).toBe('ไม่ระบุ');
+		expect(auditNullText('evacuee', 'phone')).toBeNull();
 	});
 });

@@ -1,7 +1,16 @@
 <script lang="ts">
 	import type { AuditEventView } from '../domain/audit-query';
 	import { auditFieldLabel } from '../domain/labels';
-	import { auditMasterType, auditValueText } from '../domain/value-labels';
+	import {
+		auditIsHouseholdField,
+		auditIsZoneField,
+		auditMasterType,
+		auditNullText,
+		auditValueText
+	} from '../domain/value-labels';
+	import AuditHouseholdValue from './audit-household-value.svelte';
+	import AuditZoneValue from './audit-zone-value.svelte';
+	import AuditImageValue from './audit-image-value.svelte';
 	import AuditMasterValue from './audit-master-value.svelte';
 	import { reasonOf } from './audit-event-view';
 
@@ -10,13 +19,30 @@
 	const isEmpty = (value: unknown) =>
 		value == null || value === '' || (Array.isArray(value) && value.length === 0);
 
+	const isImageId = (value: unknown): value is string =>
+		typeof value === 'string' && value.startsWith('image:');
+
 	let { item }: { item: AuditEventView } = $props();
 </script>
 
 {#snippet changeValue(field: string, value: unknown)}
 	{@const masterType = auditMasterType(item.entity.type, field)}
-	{#if isEmpty(value)}
+	{@const nullText = auditNullText(item.entity.type, field)}
+	{#if isEmpty(value) && nullText}
+		{nullText}
+	{:else if isEmpty(value)}
 		<span class="font-normal text-slate-500">ไม่มีข้อมูล</span>
+	{:else if isImageId(value)}
+		<AuditImageValue imageId={value} shelterCode={item.shelter_code} />
+	{:else if auditIsZoneField(item.entity.type, field)}
+		<AuditZoneValue shelterCode={item.shelter_code} entityType={item.entity.type} {field} {value} />
+	{:else if typeof value === 'string' && auditIsHouseholdField(item.entity.type, field)}
+		<AuditHouseholdValue
+			householdId={value}
+			shelterCode={item.shelter_code}
+			entityType={item.entity.type}
+			{field}
+		/>
 	{:else if masterType}
 		<AuditMasterValue
 			{masterType}

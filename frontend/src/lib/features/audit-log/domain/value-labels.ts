@@ -22,6 +22,7 @@ import {
 	PROJECT_LEVEL_LABELS
 } from '$lib/features/shelters/domain/shelter-value-labels';
 import { scopeShortLabel } from '$lib/features/third-party-clients/domain/third-party-client';
+import { getCountryName } from '$lib/utils/country';
 import { formatThaiDateTime } from '$lib/utils/date';
 import { auditChangeValue } from './labels';
 
@@ -42,7 +43,11 @@ const CODE_LABELS = new Map<string, CodeLabel>(
 		'evacuee.gender': (code: string) => genderLabelTh(code as Gender),
 		'evacuee.religion': fromChoices(RELIGION_CHOICES),
 		'evacuee.special_needs': fromChoices(SPECIAL_NEED_CHOICES),
-		'evacuee.registered_via': fromMap(SHARED_BADGES_I18N.th.via),
+		'evacuee.registered_via': fromMap({
+			...SHARED_BADGES_I18N.th.via,
+			api: 'ระบบภายนอก (API)'
+		}),
+		'evacuee.country': (code: string) => getCountryName(code, 'th'),
 		'household.status': fromMap(HOUSEHOLD_STATUS_LABELS),
 		'medical.blood_group': fromMap({ unknown: 'ไม่ทราบ' }),
 		'medical.track': fromMap({
@@ -75,9 +80,37 @@ export function auditMasterType(entityType: string, field: string): MasterDataTy
 	return MASTER_TYPES.get(`${entityType}.${field}`) ?? null;
 }
 
-type Stay = { status?: string; zone?: string | null };
+type Stay = { status?: string; zone?: string | null; since?: string };
 
-const OBJECT_TEXT = new Map<string, (value: object) => string>([
+/** Fields whose value is a zone code of the entry's shelter, so the name is read live. */
+const ZONE_FIELDS = new Set(['evacuee.preferred_zone', 'evacuee.current_stay']);
+
+export function auditIsZoneField(entityType: string, field: string): boolean {
+	return ZONE_FIELDS.has(`${entityType}.${field}`);
+}
+
+/** Fields that link to a household, so its name is read live. */
+export function auditIsHouseholdField(entityType: string, field: string): boolean {
+	return entityType === 'evacuee' && field === 'household_id';
+}
+
+/** Where an empty value still means something to staff. */
+const NULL_TEXT = new Map<string, string>([['evacuee.gender', 'ไม่ระบุ']]);
+
+export function auditNullText(entityType: string, field: string): string | null {
+	return NULL_TEXT.get(`${entityType}.${field}`) ?? null;
+}
+
+const UNITS = new Map<string, string>([['evacuee.age', 'ปี']]);
+
+const CONSENT_GIVER: Readonly<Record<string, string>> = {
+	self: 'ผู้พักพิงให้เอง',
+	guardian: 'ผู้ปกครองให้แทน',
+	household_member: 'สมาชิกครัวเรือนให้แทน',
+	backfill: 'บันทึกย้อนหลัง'
+};
+
+const OBJECT_TEXT = new Map<string, (value: object, lookup?: CodeLabel) => string>([
 	[
 		'evacuee.emergency_contact',
 		(value) => {
@@ -87,9 +120,15 @@ const OBJECT_TEXT = new Map<string, (value: object) => string>([
 	],
 	[
 		'evacuee.current_stay',
-		(value) => {
-			const { status = '', zone } = value as Stay;
-			return [stayStatus(status) ?? status, zone && `โซน ${zone}`].filter(Boolean).join(' · ');
+		(value, zoneName) => {
+			const { status = '', zone, since } = value as Stay;
+			return [
+				stayStatus(status) ?? status,
+				zone && `โซน ${zoneName?.(zone) ?? zone}`,
+				since && `ตั้งแต่ ${formatThaiDateTime(since)}`
+			]
+				.filter(Boolean)
+				.join(' · ');
 		}
 	],
 	[
@@ -99,6 +138,38 @@ const OBJECT_TEXT = new Map<string, (value: object) => string>([
 			return [EVACUEE_PROFILE_I18N.th.personalCard.documents[cardType] ?? cardType, number]
 				.filter(Boolean)
 				.join(' ');
+		}
+	],
+	[
+		'evacuee.consent',
+		(value) => {
+			const { mode, health, given_by, given_at, recorded_verbally_by } = value as {
+				mode?: string;
+				health?: boolean;
+				given_by?: string;
+				given_at?: string;
+				recorded_verbally_by?: string | null;
+			};
+			return [
+				mode === 'full'
+					? `ยินยอมเต็มรูปแบบ${health ? ' รวมข้อมูลสุขภาพ' : ' ไม่รวมข้อมูลสุขภาพ'}`
+					: 'ยินยอมเฉพาะข้อมูลพื้นฐาน',
+				given_by && (CONSENT_GIVER[given_by] ?? given_by),
+				recorded_verbally_by && `บันทึกด้วยวาจาโดย ${recorded_verbally_by}`,
+				given_at && formatThaiDateTime(given_at)
+			]
+				.filter(Boolean)
+				.join(' · ');
+		}
+	],
+	[
+		'evacuee.card_snapshot',
+		(value) => {
+			const { first_name_th, last_name_th, scanned_at } = value as Record<string, string>;
+			const name = [first_name_th, last_name_th].filter(Boolean).join(' ');
+			return ['อ่านจากบัตรประชาชน', name, scanned_at && `เมื่อ ${formatThaiDateTime(scanned_at)}`]
+				.filter(Boolean)
+				.join(' · ');
 		}
 	],
 	[
@@ -121,6 +192,7 @@ export function auditValueText(
 	const key = `${entityType}.${field}`;
 	const codeLabel = masterLabel ?? CODE_LABELS.get(key);
 	const one = (item: unknown) => {
+		if (typeof item === 'number' && UNITS.has(key)) return `${item} ${UNITS.get(key)}`;
 		if (typeof item !== 'string' || !item) return item;
 		if (ISO_MOMENT.test(item)) return formatThaiDateTime(item);
 		const shortId = PEOPLE_ID.exec(item)?.[1];
@@ -128,7 +200,7 @@ export function auditValueText(
 	};
 	if (Array.isArray(value)) return auditChangeValue(value.map(one));
 	if (value && typeof value === 'object') {
-		return OBJECT_TEXT.get(key)?.(value) || auditChangeValue(value);
+		return OBJECT_TEXT.get(key)?.(value, masterLabel) || auditChangeValue(value);
 	}
 	return auditChangeValue(one(value));
 }
