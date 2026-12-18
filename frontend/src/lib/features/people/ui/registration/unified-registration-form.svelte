@@ -503,6 +503,12 @@
 	const splitEditors = untrack(() => channel === 'onsite');
 	let selectedMemberIndex = $state(0);
 	let selectedPetId = $state<number | null>(null);
+	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
+	let vehiclesAnswer = $state<'no' | 'yes' | null>(
+		untrack(() =>
+			(household.vehicles?.length ?? 0) > 0 || assetDescription.trim() !== '' ? 'yes' : null
+		)
+	);
 
 	/** Create-path residence join — at most one of id (onsite) / token (public). */
 	let joinHouseholdId = $state<string | null>(null);
@@ -3038,6 +3044,7 @@
 				{:else if wizardState.step === 'pets'}
 					<UnifiedRegistrationPetsSection
 						bind:petItems
+						bind:petsAnswer
 						variant="wizard"
 						layout={splitEditors ? 'split' : 'swap'}
 						editingPetId={splitEditors ? activeSelectedPetId : activePetEditId}
@@ -3062,6 +3069,7 @@
 							}
 						}
 						bind:assetDescription
+						bind:answer={vehiclesAnswer}
 						variant="wizard"
 						pending={fieldsLocked}
 						onDirty={markDirty}
@@ -3195,7 +3203,10 @@
 									variant="outline"
 									class="min-h-11"
 									disabled={fieldsLocked}
-									onclick={wizardNext}
+									onclick={() => {
+										petsAnswer = 'no';
+										wizardNext();
+									}}
 								>
 									{tw.skipNoPets}
 								</Button>

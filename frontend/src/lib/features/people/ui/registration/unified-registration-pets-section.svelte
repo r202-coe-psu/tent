@@ -48,6 +48,7 @@
 		validationSeq = 0,
 		variant = 'section',
 		layout = 'swap',
+		petsAnswer = $bindable<'no' | 'yes' | null>(null),
 		editingPetId = null,
 		flaggedPets = new Set<number>(),
 		onbeginedit,
@@ -66,6 +67,7 @@
 		validationSeq?: number;
 		variant?: 'section' | 'wizard';
 		layout?: 'swap' | 'split';
+		petsAnswer?: 'no' | 'yes' | null;
 		editingPetId?: number | null;
 		flaggedPets?: ReadonlySet<number>;
 		onbeginedit?: (id: number, isNew: boolean) => void;
@@ -80,7 +82,6 @@
 			: null
 	);
 	const editingPetIndex = $derived(editingPet ? petItems.indexOf(editingPet) : -1);
-	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
 	const showPetList = $derived(petsAnswer === 'yes' || petItems.length > 0);
 	const totalPetCount = $derived(petItems.length);
 	const existingPetCount = $derived(

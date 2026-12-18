@@ -291,3 +291,21 @@ describe('UnifiedRegistrationForm — public wizard', () => {
 		expect(fields[0]).toBe('member-0-phone');
 	});
 });
+
+describe('UnifiedRegistrationForm — wizard keeps yes/no answers', () => {
+	it('still shows "No" for pets after leaving the step and coming back', async () => {
+		renderOnsiteWizard();
+		await click(railButton('สัตว์เลี้ยง'));
+		const petsNo = () =>
+			[...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+				(button) => button.textContent?.trim() === 'ไม่มี'
+			);
+		await click(petsNo());
+		expect(petsNo()?.getAttribute('aria-checked')).toBe('true');
+
+		await click(railButton('ตรวจสอบและความยินยอม'));
+		await click(railButton('สัตว์เลี้ยง'));
+
+		expect(petsNo()?.getAttribute('aria-checked')).toBe('true');
+	});
+});

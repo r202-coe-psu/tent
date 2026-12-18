@@ -11,7 +11,6 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import type { UnifiedHouseholdInput } from '../../domain/unified-registration';
@@ -25,21 +24,20 @@
 		assetDescription = $bindable<string>(),
 		pending = false,
 		variant = 'section',
+		answer = $bindable<'no' | 'yes' | null>(null),
 		onDirty
 	}: {
 		vehicles: FormVehicle[];
 		assetDescription: string;
 		pending?: boolean;
 		variant?: 'section' | 'wizard';
+		answer?: 'no' | 'yes' | null;
 		onDirty?: () => void;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
 	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
 	const hasEntries = $derived(vehicles.length > 0 || assetDescription.trim() !== '');
-	let answer = $state<'no' | 'yes' | null>(
-		untrack(() => (vehicles.length > 0 || assetDescription.trim() !== '' ? 'yes' : null))
-	);
 	const showEntries = $derived(answer === 'yes' || hasEntries);
 
 	function addVehicle(type: FormVehicle['type'] = 'car') {
