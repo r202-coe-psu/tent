@@ -3,7 +3,7 @@ id: draft # draft (ตอน proposed) -> CR-NNN เมื่อเจ้าข�
 title: กรองและแบ่งหน้าที่ CouchDB แทนการโหลดทั้งศูนย์ — ประวัติการแจกของตั๋ว, ของแจกครั้งเดียว (SOP), หน้าเคลื่อนไหวคลัง และหน้าจิตอาสา
 status: proposed
 date: 2026-12-09
-updated: 2026-12-17
+updated: 2026-12-18
 requested_by: "@mhapong (#1549, #1550, #1545 — sub-issue ของ #1502; #1534, #1605, #1635 — หน้าจิตอาสา)"
 decided_by: <รอ @fishcanwalk>
 layer: volatile
@@ -245,16 +245,18 @@ affects:
 - ทุกเส้นทางสร้างศูนย์/ศูนย์เดิมต้องได้ index ครบ: `provisioner.ts` เรียก `deployVolunteerMangoIndexes` ใน `shelters.admin.ts` (ศูนย์ใหม่) · `registry-shelters.ts` (seed) · `redeploy-access.ts` (ศูนย์เดิมและศูนย์ External ที่ `provisioner.ts` สร้างเป็น DB เปล่าตาม CR-252) การรันซ้ำต้องไม่ error (`POST /_index` ตอบ `exists`)
 - warm-up: ทุก index ต้องมี selector ใน `VOLUNTEER_MANGO_WARMUP_SELECTORS` และ `redeploy-access.ts` warm-up ครบหลังสร้าง (`warmUpVolunteerMangoIndexes` แบบ `warmUpKioskLookupMangoIndexes` ของ CR-229) · `provisioner.ts` และ seed ไม่ต้อง warm-up เพราะ DB ยังว่าง
 - **ลบ `VOLUNTEER_MANGO_INDEXES` ชุดเก่า** (13 ตัว) ใน `volunteer.repository.ts` พร้อมคอมเมนต์หัว ใน PR เดียวกับที่ประกาศชุดใหม่ หลัง merge ต้องมี `VOLUNTEER_MANGO_INDEXES` ที่เดียว ชุดเก่าไม่เคย deploy จึงไม่ต้องลบอะไรใน DB · ไม่มีตัวไหนย้ายตามชื่อเดิม: ที่ fields ซ้ำใช้ชื่อใหม่ (`shift-assignment-type-date-shift-idx` → `volunteer-assignment-type-date-shift`; ชุด `job_id` / `volunteer_id` + `status` → `volunteer-type-job` / `volunteer-type-volunteer`) ที่เหลือ (`volunteer-type-status-idx` ซ้ำ `referral-type-status-idx`; `job-type-shelter-status-idx`; `shift-assignment-type-duty-window-idx`; `tracking_token`, `tracking_token_hash`, `phone_hash` ของ 5 ตัว) ไม่เอาเพราะไม่มี query ในตารางข้างล่าง · ค้น `tracking_token` / `phone_hash` วันนี้เป็น `_find` ที่ไม่มี index อยู่แล้ว ลบแล้วไม่ช้าลง ถ้าต้องมี index ให้ query เหล่านี้เพิ่มผ่าน CR
-- **ทุก query ในตารางนี้ต้องได้ index ที่ไม่ใช่ `_all_docs`** เมื่อตรวจด้วย `_explain` (ตรวจบน CouchDB ในเครื่อง 2026-11-29):
+- **ทุก query ในตารางนี้ต้องได้ index ที่ไม่ใช่ `_all_docs`** เมื่อตรวจด้วย `_explain` (ตรวจบน CouchDB ในเครื่อง 2026-11-29 · แถว `date, shift` และแถวส่วน E ตรวจเพิ่ม 2026-12-18):
 
 | selector | index ที่ CouchDB เลือก |
 | --- | --- |
 | `{type: 'shift_assignment', date}` · `{type: 'shift_assignment', date: {$in}}` (หน้ามอบหมาย) | `volunteer-type-date` |
 | `{type: 'shift_assignment', date, status}` | `volunteer-assignment-type-date-status` |
+| `{type: 'shift_assignment', date, shift}` | `volunteer-assignment-type-date-shift` |
 | `{type: 'shift_assignment', status: 'checked_in'}` · `{type: 'job_application', status: 'pending_review'}` · `{type: 'volunteer', status: 'active'}` + `fields` (หัว hub) | `referral-type-status-idx` |
 | `{type: 'shift_assignment', volunteer_id, status}` | `referral-type-status-idx` หรือ `volunteer-type-volunteer` (field นำหน้าเท่ากัน CouchDB เลือกเอง) |
 | `{type: 'shift_assignment', job_id, shift_id: {$in}}` · `{type: 'shift_assignment' หรือ 'job_application', job_id: {$in}}` (กระดานงาน ตัวเลือกกะ) · `{type: 'job_application', job_id}` + `fields` (แท็บผู้สมัคร) | `volunteer-type-job` |
 | `{type: 'job_application', volunteer_id}` | `volunteer-type-volunteer` |
+| `{type: 'volunteer', created_at: {$gt: null}}` + ค้นข้อความ / `source` / `personnel_type` / `skills $elemMatch` (ส่วน E) | `referral-list-created-asc-idx` (มีอยู่แล้ว ไม่ใช่ index ของชุดนี้) |
 
 - โค้ดไม่ใช้ `use_index` / `allow_fallback: false` เพราะ selector ของ `list()` ประกอบตามตัวกรองหลายแบบ ถ้า query ใหม่ต้องกรองด้วย field ที่ index ชุดนี้ไม่รองรับ ให้แก้รายการ index และตารางนี้ใน PR เดียวกัน
 - **เช็กตอน rollout:** `_find` ที่ไม่มี index จะตอบสำเร็จพร้อม `warning` ไม่ error จึงต้องตรวจด้วย `_explain` ว่าไม่ใช่ `_all_docs` และ `redeploy:access` รายงาน "0 created, 5 existing" เมื่อรันซ้ำ
@@ -278,7 +280,7 @@ affects:
 
 **แท็บรายชื่อ**
 - ไม่มีตัวกรองอื่น: อ่านหน้าจาก view ด้วย `startkey`/`endkey` ของแท็บ, `limit = 10`, `skip = (หน้า − 1) × 10`, `reduce=false`, ไม่ `include_docs` แล้วอ่านเอกสารเต็มของ `_id` ในหน้าด้วย `_all_docs` `keys`
-- มีตัวกรองอื่น: อ่าน `_id` ทั้งหมดของแท็บจาก view (`reduce=false` ไม่ `include_docs`) แล้วตัดด้วย `_id` ที่ตรงตัวกรอง คงลำดับของ view แบ่งหน้าจากรายการ `_id` แล้วอ่านเอกสารเต็มเฉพาะหน้า · ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร: `_find` `type = volunteer` + เงื่อนไข (`source`, `personnel_type`, `skills $elemMatch`, ค้นข้อความด้วย `$or` ของ `$regex` บน `first_name` `last_name` `nickname` `phone` `volunteer_code` `occupation`) `fields: ['_id']` · V-xxx และเบอร์โทรยังตรงแบบเดิม (ไม่สนขีด/ช่องว่าง) · ตัวกรองบัญชีใช้ `_id` จาก `useShelterVolunteerAccounts` ตัวกรองกะวันนี้ใช้ `volunteer_id` จาก `useTodayAttendance` ไม่อ่านโปรไฟล์เพิ่ม
+- มีตัวกรองอื่น: อ่าน `_id` ทั้งหมดของแท็บจาก view (`reduce=false` ไม่ `include_docs`) แล้วตัดด้วย `_id` ที่ตรงตัวกรอง คงลำดับของ view แบ่งหน้าจากรายการ `_id` แล้วอ่านเอกสารเต็มเฉพาะหน้า · ค้นหา ทักษะ ช่องทาง ประเภทบุคลากร: `_find` `type = volunteer` + `created_at: { $gt: null }` + เงื่อนไข (`source`, `personnel_type`, `skills $elemMatch`, ค้นข้อความด้วย `$or` ของ `$regex` บน `first_name` `last_name` `nickname` `phone` `volunteer_code` `occupation`) `fields: ['_id']` · `created_at: { $gt: null }` ทำให้ CouchDB ใช้ index `referral-list-created-asc-idx` `(type, created_at)` ที่มีอยู่แล้วในทุก DB `shelter_*` อ่านเฉพาะเอกสาร `volunteer` ไม่ใช่ทั้ง DB (ไม่เพิ่ม index ใหม่: ลอง index `(type)` ตัวเดียวบน CouchDB ในเครื่อง 2026-12-18 แล้ว index นั้นแย่ง query ของส่วน D สองแบบไปจาก `volunteer-type-date` และ `volunteer-type-job` คือ `date: {$in}` กับ `type: {$in}` + `job_id: {$in}`) · เอกสาร `volunteer` ทุกใบมี `created_at` (field บังคับของ `BaseDoc`) ใบที่ไม่มีจะไม่ขึ้นในผลค้นหา · V-xxx และเบอร์โทรยังตรงแบบเดิม (ไม่สนขีด/ช่องว่าง) · ตัวกรองบัญชีใช้ `_id` จาก `useShelterVolunteerAccounts` ตัวกรองกะวันนี้ใช้ `volunteer_id` จาก `useTodayAttendance` ไม่อ่านโปรไฟล์เพิ่ม
 - เอกสารที่แสดงในตารางใช้ `fields` ไม่รวม `national_id`, `national_id_hash`, `phone_hash`, `tracking_token`, `tracking_token_hash` (dialog ที่ต้องใช้อ่านเอกสารเต็มของคนนั้นตอนเปิด) · หน้าที่เกินหน้าสุดท้ายแสดงหน้าสุดท้าย · เปลี่ยนตัวกรองแล้วกลับหน้า 1
 - **เหตุผลที่ใช้ `skip` บน view ได้ ทั้งที่ A และ C ห้าม:** ที่ห้ามคือ `skip` ของ Mango `_find` ซึ่ง CouchDB อ่านเอกสารเต็มของทุกแถวที่ข้ามมาตรวจ selector ส่วน `skip` บน view แบบ `reduce=false` ไม่ `include_docs` เดินข้ามแถวใน index อย่างเดียว แต่ละแถวมีแค่ key กับ `null` ไม่อ่านเอกสารและไม่มีข้อมูลส่วนบุคคล · แท็บใช้ `PaginationControls` แบบเลขหน้า กดข้ามไปหน้า n ได้ `bookmark` / `startkey` ทำไม่ได้ถ้าไม่รู้ key แถวแรกของหน้านั้น · ไม่แพงกว่าวิธีข้ามหน้าของส่วน C จำนวนแถวที่ข้ามสูงสุด = จำนวนอาสาในแท็บของศูนย์เดียว · มีตัวกรองอื่นไม่ใช้ `skip` เพราะอ่าน `_id` ทั้งแท็บมาตัดก่อนแบ่งหน้าอยู่แล้ว
 - **เหตุผลที่ใช้ view แทนการเก็บ flag บนเอกสาร (ตัดสิน 2026-12-05):** เอกสาร `volunteer` ถูกเขียนจากอย่างน้อย 7 จุด (repository ฝั่งเว็บ, BFF สมัครงาน, BFF เช็คอินพอร์ทัล, worker Python 3 ตัว, seed/สคริปต์ migrate) flag ต้องคำนวณให้ตรงทุกจุด และ "ทักษะที่ต้องมีใบรับรอง" มาจาก catalog ที่ SM แก้ได้ทุกเมื่อ flag จะเก่าทันที · Mango จัดเรียงตามค่าที่คำนวณข้าม field และนับจำนวนไม่ได้
@@ -324,3 +326,4 @@ affects:
 - 2026-12-16 แก้ตามรีวิวตัวเอง (เลข manifest, เลขบรรทัด, ประโยคความคืบหน้าส่วนตัว, เรียง log) · ผู้ใช้ตัดสิน NEEDS DECISION ทั้ง 8 ข้อ (ดู Decision) view ใหม่รวมเป็น 5 ตัว
 - 2026-12-17 ผู้ใช้ (@mhapong) สั่ง: ลบ Acceptance และเลขข้อ FR/SEC และใช้รูปแบบ Docs Header · Summary · Why · Changes · Decision · Changes Log · เขียนใหม่ทั้งฉบับ (ยุบหัวข้อ เหตุผลลำดับ field/ผลวัด/ตารางข้อกำหนด/Impact/Migration เข้า Why และ Changes) และแก้ข้อผิดตามรีวิว @fishcanwalk 2026-12-16: index ตามผู้รับ `distlog-type-recipient-status-idx` ที่ develop deploy อยู่แล้วต้องคงใน §7 · endkey ของ prefix ใบบริจาคส่วน C · ลำดับรายชื่ออาสาส่วน E เป็นพฤติกรรมที่เปลี่ยน · ทักษะที่ถูกเอาออกจากโปรไฟล์ไม่ค้างในกลุ่มต้องตรวจ · เพดาน 50 ใบของค้นชื่อผู้บริจาค · รวม `$and` ของ selector ส่วน C · ตัดสินหน้าหมดจากแถวที่ CouchDB ตอบ · ปุ่มแจกรอ view โหลดเสร็จ
 - 2026-12-17 ผู้ใช้ (@mhapong) สั่งเปลี่ยนผู้ approve จาก @Jackyzaz เป็น @fishcanwalk (ไม่ต้องขอ review จาก @Jackyzaz และ kong แล้ว)
+- 2026-12-18 แก้ตามรีวิวรอบ 3 (@fishcanwalk): `_find` ของส่วน E ใส่ `created_at: { $gt: null }` ให้ใช้ index `(type, created_at)` ที่มีอยู่แล้ว (ทดสอบแล้วว่าไม่แย่ง query ของส่วน D) · เติมแถว `date, shift` และแถวส่วน E ในตาราง `_explain` ของส่วน D · รูปแบบ CR ไม่มี Acceptance และเลขข้อเป็นตามที่ผู้ใช้สั่ง 2026-12-17
