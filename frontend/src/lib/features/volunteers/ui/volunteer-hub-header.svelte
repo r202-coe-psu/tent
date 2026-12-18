@@ -111,14 +111,14 @@
 		</div>
 	</header>
 
-	<!-- Narrow: one card per row, icon and label left and number right, so Thai labels never
-	     break mid-word in a half-width card. -->
+	<!-- Icon and label on top, the number underneath, so a Thai label can wrap without
+	     pushing the number around. -->
 	<dl class="grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-3 @3xl:grid-cols-5 @3xl:gap-4">
 		{#each tiles as tile, index (tile.key)}
 			{@const needsAction = tile.actionable && (tile.value ?? 0) > 0}
 			<div
 				class={[
-					'flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border px-3 py-2.5 shadow-sm',
+					'flex flex-col items-start gap-1.5 rounded-xl border px-3 py-2.5 shadow-sm',
 					needsAction ? 'border-amber-200 bg-amber-50' : 'border-border bg-card',
 					index === tiles.length - 1 && '@md:col-span-2 @3xl:col-span-1'
 				]}
@@ -134,7 +134,7 @@
 					</dt>
 					<tile.icon class="h-4 w-4 shrink-0 {tile.iconClass}" aria-hidden="true" />
 				</div>
-				<dd class="flex shrink-0 items-baseline gap-1">
+				<dd class="flex shrink-0 items-baseline gap-1 pl-6">
 					{#if hubMetrics.isPending}
 						<Skeleton class="h-7 w-12" />
 					{:else}
