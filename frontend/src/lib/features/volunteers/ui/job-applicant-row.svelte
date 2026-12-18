@@ -275,9 +275,9 @@
 
 	{#if volunteer && accessStatus}
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2"
+			class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2"
 		>
-			<div class="flex min-w-0 flex-wrap items-center gap-1.5 text-caption">
+			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-caption">
 				<span class="font-semibold text-muted-foreground">บัญชีระบบ:</span>
 				<VolunteerAccountBadge status={accessStatus} showLogin={false} />
 				{#if accessStatus.kind !== 'none'}
@@ -286,7 +286,7 @@
 					>
 				{/if}
 			</div>
-			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} class="ml-auto" />
+			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} class="shrink-0" />
 		</div>
 	{/if}
 

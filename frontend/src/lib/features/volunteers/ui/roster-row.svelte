@@ -343,9 +343,9 @@
 		<Skeleton class="h-10 w-full rounded-lg lg:col-span-4" data-testid="roster-account-pending" />
 	{:else if accessStatus}
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 lg:col-span-4"
+			class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 lg:col-span-4"
 		>
-			<div class="flex min-w-0 flex-wrap items-center gap-1.5 text-caption">
+			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-caption">
 				<span class="font-semibold text-muted-foreground">บัญชีระบบ:</span>
 				<VolunteerAccountBadge
 					status={accessStatus}
@@ -363,7 +363,7 @@
 				status={accessStatus}
 				{shelterLine}
 				hideVerify={offersVerify}
-				class="ml-auto"
+				class="shrink-0"
 			/>
 		</div>
 	{/if}
