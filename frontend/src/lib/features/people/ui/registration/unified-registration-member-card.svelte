@@ -29,7 +29,7 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { cn } from '$lib/utils/shadcn.js';
-	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
+	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import {
 		PersonalInfoFields,
 		EmergencyContactFields,
@@ -80,6 +80,9 @@
 		primaryContactPhone = null,
 		validationSeq = 0,
 		part = 'all',
+		layout = 'accordion',
+		openParts = $bindable<string[]>([]),
+		phoneFirst = false,
 		onRemove,
 		onReportingInChange,
 		onScanThaiD
@@ -103,6 +106,9 @@
 		/** Bumped by the form on every failed submit — re-opens a collapsed section holding an error. */
 		validationSeq?: number;
 		part?: 'all' | 'identity';
+		layout?: 'accordion' | 'chips';
+		openParts?: string[];
+		phoneFirst?: boolean;
 		onRemove?: () => void;
 		onReportingInChange?: (reportingIn: boolean) => void;
 		onScanThaiD?: () => void;
@@ -248,6 +254,48 @@
 			openSections = [...untrack(() => openSections), 'emergency'];
 		}
 	});
+	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
+	const identityDetailsHaveError = $derived(
+		['person_id', 'cardNumber', 'number', 'birth_year', 'age', 'religion', 'religion_other'].some(
+			(key) => Boolean(fieldErrors?.[key])
+		)
+	);
+	const hideIdentityDetails = $derived(
+		layout === 'chips' &&
+			!openParts.includes('identity') &&
+			!identityDetailsHaveError &&
+			!member.person_id?.number?.trim()
+	);
+	const memberPartChips = $derived(
+		[
+			{ id: 'special-needs', label: t.specialNeedsSection, show: true },
+			{ id: 'emergency', label: t.emergencySection, show: true },
+			{ id: 'preferred-zone', label: tm.preferredZoneTitle, show: showPreferredZone },
+			{ id: 'photo', label: t.facePhotoTitle, show: showPhotoUpload },
+			{ id: 'identity', label: tw.memberIdentityChip, show: true }
+		].filter((chip) => chip.show)
+	);
+
+	const isAnonymousCard = $derived(member.person_id?.cardType === 'anonymous');
+	$effect(() => {
+		if (isAnonymousCard && !untrack(() => photoSectionOpen).includes('photo')) {
+			photoSectionOpen = [...untrack(() => photoSectionOpen), 'photo'];
+		}
+	});
+
+	function isPartOpen(id: string): boolean {
+		if (id === 'emergency' && hasEmergencyError) return true;
+		if (id === 'photo' && isAnonymousCard) return true;
+		if (id === 'identity') return !hideIdentityDetails;
+		return openParts.includes(id);
+	}
+
+	function togglePart(id: string) {
+		openParts = openParts.includes(id)
+			? openParts.filter((part) => part !== id)
+			: [...openParts, id];
+	}
+
 	let photoPreviewUrl = $state<string | null>(null);
 	let uploadingPhoto = $state(false);
 	/** Face photo accordion: collapsed on mobile by default; open from sm+ */
@@ -595,6 +643,117 @@
 	}
 </script>
 
+{#snippet photoBody()}
+	<div class="flex items-center gap-3 pb-3">
+		<div
+			class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-background shadow-2xs"
+		>
+			{#if uploadingPhoto}
+				<Loader2 class="size-5 animate-spin text-primary" />
+			{:else if photoPreviewUrl}
+				<img src={photoPreviewUrl} alt={t.facePhotoTitle} class="size-full object-cover" />
+			{:else}
+				<Camera class="size-6 text-muted-foreground/40" />
+			{/if}
+		</div>
+		<div class="flex min-w-0 flex-1 flex-col gap-1.5">
+			<p class="truncate text-2xs text-muted-foreground">{t.facePhotoHint}</p>
+			<div class="flex flex-wrap items-center gap-2">
+				<label
+					for={photoInputId}
+					class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted {fieldsDisabled ||
+					uploadingPhoto
+						? 'pointer-events-none opacity-60'
+						: ''}"
+				>
+					<Camera class="size-3.5 text-primary" />
+					<span>{photoPreviewUrl || member.photo ? t.facePhotoChange : t.facePhotoPick}</span>
+				</label>
+				<input
+					id={photoInputId}
+					type="file"
+					accept="image/*"
+					capture="user"
+					class="sr-only"
+					disabled={fieldsDisabled || uploadingPhoto}
+					onchange={(e) => {
+						const input = e.currentTarget;
+						void handlePhotoSelect(input.files?.[0] ?? null);
+						input.value = '';
+					}}
+				/>
+				{#if photoPreviewUrl || member.photo}
+					<Button
+						type="button"
+						variant="ghost"
+						size="sm"
+						class="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+						disabled={fieldsDisabled || uploadingPhoto}
+						onclick={clearPhoto}
+					>
+						{t.facePhotoRemove}
+					</Button>
+				{/if}
+			</div>
+		</div>
+	</div>
+{/snippet}
+
+{#snippet emergencyBody()}
+	<EmergencyContactFields
+		bind:name={emergency.name}
+		bind:phone={emergency.phone}
+		bind:relation={emergency.relation}
+		disabled={fieldsDisabled}
+		idPrefix={emergencyIdPrefix}
+		errors={emergencyErrors}
+	/>
+{/snippet}
+
+{#snippet vulnerableBody()}
+	<VulnerableGroupsFields
+		bind:vulnerable_groups={member.vulnerable_groups}
+		bind:disability_other_detail={member.disability_other_detail}
+		disabled={fieldsDisabled}
+		idPrefix="vg-{index}"
+		label=""
+	/>
+{/snippet}
+
+{#snippet specialNeedsBody()}
+	<SpecialNeedsFields
+		bind:special_needs={member.special_needs}
+		disabled={fieldsDisabled}
+		label=""
+	/>
+{/snippet}
+
+{#snippet zoneBody()}
+	{#if openZones.length === 0}
+		<p class="text-xs text-muted-foreground">{tm.noOpenZones}</p>
+	{:else}
+		<Select.Root
+			type="single"
+			value={member.preferred_zone || NO_PREFERRED_ZONE}
+			onValueChange={(value) => {
+				member.preferred_zone = value && value !== NO_PREFERRED_ZONE ? value : null;
+			}}
+			disabled={fieldsDisabled}
+		>
+			<Select.Trigger class="h-11 w-full text-sm" aria-label={tm.preferredZoneAria}>
+				{@const picked = openZones.find((z) => z.code === member.preferred_zone)}
+				{picked ? zoneOptionLabel(picked) : tm.unspecified}
+			</Select.Trigger>
+			<Select.Content>
+				<Select.Item value={NO_PREFERRED_ZONE} label={tm.unspecified} />
+				{#each openZones as zone (zone.code)}
+					<Select.Item value={zone.code} label={zoneOptionLabel(zone)} />
+				{/each}
+			</Select.Content>
+		</Select.Root>
+	{/if}
+{/snippet}
+
 <section
 	id="unified-member-{index}"
 	class={cardClass}
@@ -747,7 +906,16 @@
 		</div>
 	</div>
 
-	{#if showPhotoUpload}
+	{#if showPhotoUpload && isAnonymousCard}
+		<p
+			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900"
+			data-testid="anonymous-photo-hint"
+		>
+			<Camera class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			{tw.anonymousPhotoHint}
+		</p>
+	{/if}
+	{#if showPhotoUpload && layout === 'accordion'}
 		<!-- Collapsed by default on mobile (max-sm); open on sm+ so desktop keeps the full block -->
 		<Accordion.Root type="multiple" bind:value={photoSectionOpen} class="w-full">
 			<Accordion.Item
@@ -770,61 +938,7 @@
 					</span>
 				</Accordion.Trigger>
 				<Accordion.Content>
-					<div class="flex items-center gap-3 pb-3">
-						<div
-							class="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-dashed border-border bg-background shadow-2xs"
-						>
-							{#if uploadingPhoto}
-								<Loader2 class="size-5 animate-spin text-primary" />
-							{:else if photoPreviewUrl}
-								<img src={photoPreviewUrl} alt={t.facePhotoTitle} class="size-full object-cover" />
-							{:else}
-								<Camera class="size-6 text-muted-foreground/40" />
-							{/if}
-						</div>
-						<div class="flex min-w-0 flex-1 flex-col gap-1.5">
-							<p class="truncate text-2xs text-muted-foreground">{t.facePhotoHint}</p>
-							<div class="flex flex-wrap items-center gap-2">
-								<label
-									for={photoInputId}
-									class="inline-flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground shadow-2xs transition-colors hover:bg-muted {fieldsDisabled ||
-									uploadingPhoto
-										? 'pointer-events-none opacity-60'
-										: ''}"
-								>
-									<Camera class="size-3.5 text-primary" />
-									<span
-										>{photoPreviewUrl || member.photo ? t.facePhotoChange : t.facePhotoPick}</span
-									>
-								</label>
-								<input
-									id={photoInputId}
-									type="file"
-									accept="image/*"
-									capture="user"
-									class="sr-only"
-									disabled={fieldsDisabled || uploadingPhoto}
-									onchange={(e) => {
-										const input = e.currentTarget;
-										void handlePhotoSelect(input.files?.[0] ?? null);
-										input.value = '';
-									}}
-								/>
-								{#if photoPreviewUrl || member.photo}
-									<Button
-										type="button"
-										variant="ghost"
-										size="sm"
-										class="h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
-										disabled={fieldsDisabled || uploadingPhoto}
-										onclick={clearPhoto}
-									>
-										{t.facePhotoRemove}
-									</Button>
-								{/if}
-							</div>
-						</div>
-					</div>
+					{@render photoBody()}
 				</Accordion.Content>
 			</Accordion.Item>
 		</Accordion.Root>
@@ -858,13 +972,67 @@
 					: t.joinPhoneOptionalHelper
 				: ''}
 			idPrefix="member-{index}"
+			{phoneFirst}
+			{hideIdentityDetails}
 			errors={fieldErrors}
 			checkingCardNumber={isCheckingCard}
 			onCardNumberBlur={handleCardNumberBlur}
 		/>
 	</div>
 
-	{#if part === 'all'}
+	{#if part === 'all' && layout === 'chips'}
+		<div class="space-y-2">
+			<p class="text-sm font-semibold text-slate-700">
+				{tw.vulnerableTitle}
+				<span class="font-normal text-slate-500">{tw.vulnerableHint}</span>
+			</p>
+			{@render vulnerableBody()}
+		</div>
+		<div class="flex flex-wrap gap-2" role="group" aria-label={tw.memberPartsAria}>
+			{#each memberPartChips as chip (chip.id)}
+				{@const open = isPartOpen(chip.id)}
+				<button
+					type="button"
+					aria-pressed={open}
+					disabled={fieldsDisabled}
+					onclick={() => togglePart(chip.id)}
+					class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {open
+						? 'border-domain-registration-strong bg-domain-registration-subtle font-semibold text-domain-registration-text'
+						: 'border-slate-300 bg-white text-slate-700 hover:border-domain-registration-border'}"
+				>
+					{#if open}
+						<Check class="size-4" aria-hidden="true" />
+					{/if}
+					{chip.label}
+				</button>
+			{/each}
+		</div>
+		{#if isPartOpen('special-needs')}
+			<div class="space-y-2 rounded-xl border border-slate-200/80 p-3">
+				<p class="text-sm font-semibold text-slate-700">{t.specialNeedsSection}</p>
+				{@render specialNeedsBody()}
+			</div>
+		{/if}
+		{#if isPartOpen('emergency')}
+			<div class="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+				<p class="text-sm font-semibold text-amber-950">{t.emergencySection}</p>
+				{@render emergencyBody()}
+			</div>
+		{/if}
+		{#if showPreferredZone && isPartOpen('preferred-zone')}
+			<div class="space-y-2 rounded-xl border border-slate-200/80 p-3">
+				<p class="text-sm font-semibold text-slate-700">{tm.preferredZoneTitle}</p>
+				<p class="text-sm text-slate-500">{tm.preferredZoneHint}</p>
+				{@render zoneBody()}
+			</div>
+		{/if}
+		{#if showPhotoUpload && isPartOpen('photo')}
+			<div class="space-y-2 rounded-xl border border-slate-200/80 p-3">
+				<p class="text-sm font-semibold text-slate-700">{t.facePhotoTitle}</p>
+				{@render photoBody()}
+			</div>
+		{/if}
+	{:else if part === 'all'}
 		<Accordion.Root type="multiple" bind:value={openSections} class="w-full">
 			<Accordion.Item
 				value="emergency"
@@ -883,14 +1051,7 @@
 				</Accordion.Trigger>
 				<Accordion.Content>
 					<div class="space-y-4 border-t border-amber-200/80 pt-4 pb-2">
-						<EmergencyContactFields
-							bind:name={emergency.name}
-							bind:phone={emergency.phone}
-							bind:relation={emergency.relation}
-							disabled={fieldsDisabled}
-							idPrefix={emergencyIdPrefix}
-							errors={emergencyErrors}
-						/>
+						{@render emergencyBody()}
 					</div>
 				</Accordion.Content>
 			</Accordion.Item>
@@ -905,13 +1066,7 @@
 				<Accordion.Content>
 					<div class="space-y-2.5 pt-1">
 						<span class="text-2xs text-muted-foreground">{t.vulnerableMultiHint}</span>
-						<VulnerableGroupsFields
-							bind:vulnerable_groups={member.vulnerable_groups}
-							bind:disability_other_detail={member.disability_other_detail}
-							disabled={fieldsDisabled}
-							idPrefix="vg-{index}"
-							label=""
-						/>
+						{@render vulnerableBody()}
 					</div>
 				</Accordion.Content>
 			</Accordion.Item>
@@ -925,11 +1080,7 @@
 				</Accordion.Trigger>
 				<Accordion.Content>
 					<div class="space-y-3 pt-1">
-						<SpecialNeedsFields
-							bind:special_needs={member.special_needs}
-							disabled={fieldsDisabled}
-							label=""
-						/>
+						{@render specialNeedsBody()}
 					</div>
 				</Accordion.Content>
 			</Accordion.Item>
@@ -949,29 +1100,7 @@
 					</Accordion.Trigger>
 					<Accordion.Content>
 						<div class="pt-1 pb-2">
-							{#if openZones.length === 0}
-								<p class="text-xs text-muted-foreground">{tm.noOpenZones}</p>
-							{:else}
-								<Select.Root
-									type="single"
-									value={member.preferred_zone || NO_PREFERRED_ZONE}
-									onValueChange={(value) => {
-										member.preferred_zone = value && value !== NO_PREFERRED_ZONE ? value : null;
-									}}
-									disabled={fieldsDisabled}
-								>
-									<Select.Trigger class="h-11 w-full text-sm" aria-label={tm.preferredZoneAria}>
-										{@const picked = openZones.find((z) => z.code === member.preferred_zone)}
-										{picked ? zoneOptionLabel(picked) : tm.unspecified}
-									</Select.Trigger>
-									<Select.Content>
-										<Select.Item value={NO_PREFERRED_ZONE} label={tm.unspecified} />
-										{#each openZones as zone (zone.code)}
-											<Select.Item value={zone.code} label={zoneOptionLabel(zone)} />
-										{/each}
-									</Select.Content>
-								</Select.Root>
-							{/if}
+							{@render zoneBody()}
 						</div>
 					</Accordion.Content>
 				</Accordion.Item>

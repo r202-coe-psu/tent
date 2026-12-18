@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -44,6 +44,7 @@
 		thaidEnabled = false,
 		existingMembers = [],
 		variant = 'section',
+		layout = 'swap',
 		editingIndex = null,
 		flagged = new Set<number>(),
 		incomplete = new Set<number>(),
@@ -73,6 +74,7 @@
 		/** Joining a family: its current members, shown read-only before the new cards. */
 		existingMembers?: readonly Evacuee[];
 		variant?: 'section' | 'wizard';
+		layout?: 'swap' | 'split';
 		editingIndex?: number | null;
 		flagged?: ReadonlySet<number>;
 		incomplete?: ReadonlySet<number>;
@@ -97,6 +99,26 @@
 				? tw.membersDescPublic
 				: tw.membersDescOnsite
 	);
+	const OPEN_PARTS_KEY = 'tent.registration.memberParts';
+	function readOpenParts(): string[] {
+		try {
+			const raw = localStorage.getItem(OPEN_PARTS_KEY);
+			const parsed: unknown = raw ? JSON.parse(raw) : [];
+			return Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === 'string') : [];
+		} catch {
+			return [];
+		}
+	}
+	let openParts = $state<string[]>(untrack(() => (layout === 'split' ? readOpenParts() : [])));
+	$effect(() => {
+		if (layout !== 'split') return;
+		const value = JSON.stringify(openParts);
+		try {
+			localStorage.setItem(OPEN_PARTS_KEY, value);
+		} catch {
+			return;
+		}
+	});
 	const editingMember = $derived(
 		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
 	);
@@ -299,83 +321,127 @@
 	{/if}
 {/snippet}
 
-{#if variant === 'wizard'}
+{#snippet wizardEditor()}
+	<UnifiedRegistrationMemberCard
+		bind:member={
+			() => members[editingIndex!]!,
+			(v) => {
+				members[editingIndex!] = v;
+				members = [...members];
+			}
+		}
+		index={editingIndex!}
+		canRemove={mode === 'report-in' ? !members[editingIndex!]?._id : editingIndex! > 0}
+		{mode}
+		onReportingInChange={(reportingIn) => {
+			if (members[editingIndex!]) {
+				members[editingIndex!].reporting_in = reportingIn;
+				members = [...members];
+				onDirty?.();
+			}
+		}}
+		disabled={pending}
+		photoUpload={memberPhotoUpload}
+		shelterCode={shelterCode.trim()}
+		{channel}
+		excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
+		fieldErrors={memberFieldErrors[editingIndex!]}
+		{validationSeq}
+		{isJoiningExistingHousehold}
+		numberOffset={existingTotal}
+		sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
+		primaryContactPhone={isJoiningExistingHousehold
+			? primaryContactPhone
+			: (members[0]?.phone ?? null)}
+		layout={layout === 'split' ? 'chips' : 'accordion'}
+		bind:openParts
+		onRemove={() => onremove?.(editingIndex!)}
+		onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
+	/>
+{/snippet}
+
+{#snippet wizardHeader()}
+	<div class="flex items-start justify-between gap-3">
+		<div>
+			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{wizardTitle}</h2>
+			<p class="mt-1 text-base text-slate-600">{wizardDescription}</p>
+		</div>
+		<span
+			class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
+		>
+			{tw.peopleCount(existingTotal + members.length)}
+		</span>
+	</div>
+{/snippet}
+
+{#snippet wizardList()}
+	<RegistrationWizardMemberList
+		{members}
+		{editingIndex}
+		numberOffset={existingTotal}
+		{flagged}
+		{incomplete}
+		isJoining={isJoiningExistingHousehold}
+		disabled={pending}
+		onedit={(index) => onbeginedit?.(index, false)}
+	/>
+{/snippet}
+
+{#snippet wizardAddButton()}
+	<Button
+		type="button"
+		variant="outline"
+		disabled={pending}
+		onclick={addMember}
+		aria-invalid={membersError ? true : undefined}
+		aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
+		class="min-h-11 w-full gap-1.5 rounded-xl border-dashed text-sm font-semibold"
+	>
+		<Plus class="size-4" aria-hidden="true" />
+		{addMemberLabel}
+	</Button>
+{/snippet}
+
+{#if variant === 'wizard' && layout === 'split'}
+	<div id="unified-members" class="space-y-4">
+		{@render wizardHeader()}
+		{@render existingMembersInfo()}
+		{#if membersError}
+			<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
+		{/if}
+		<div class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+			<div class="space-y-2">
+				{@render wizardList()}
+				{@render wizardAddButton()}
+			</div>
+			<div class="min-w-0">
+				{#if editingMember && editingIndex !== null}
+					{@render wizardEditor()}
+				{:else}
+					<p
+						class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
+					>
+						{tw.selectMemberHint}
+					</p>
+				{/if}
+			</div>
+		</div>
+	</div>
+{:else if variant === 'wizard'}
 	<div id="unified-members" class="space-y-4">
 		{#if editingMember && editingIndex !== null}
 			<p class="text-sm font-semibold text-slate-500 tabular-nums">
 				{tw.memberPosition(existingTotal + editingIndex + 1, existingTotal + members.length)}
 			</p>
-			<UnifiedRegistrationMemberCard
-				bind:member={
-					() => members[editingIndex!]!,
-					(v) => {
-						members[editingIndex!] = v;
-						members = [...members];
-					}
-				}
-				index={editingIndex!}
-				canRemove={mode === 'report-in' ? !members[editingIndex!]?._id : editingIndex! > 0}
-				{mode}
-				onReportingInChange={(reportingIn) => {
-					if (members[editingIndex!]) {
-						members[editingIndex!].reporting_in = reportingIn;
-						members = [...members];
-						onDirty?.();
-					}
-				}}
-				disabled={pending}
-				photoUpload={memberPhotoUpload}
-				shelterCode={shelterCode.trim()}
-				{channel}
-				excludeIds={members.map((m) => m._id).filter((id): id is string => Boolean(id))}
-				fieldErrors={memberFieldErrors[editingIndex!]}
-				{validationSeq}
-				{isJoiningExistingHousehold}
-				numberOffset={existingTotal}
-				sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
-				primaryContactPhone={isJoiningExistingHousehold
-					? primaryContactPhone
-					: (members[0]?.phone ?? null)}
-				onRemove={() => onremove?.(editingIndex!)}
-				onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
-			/>
+			{@render wizardEditor()}
 		{:else}
-			<div class="flex items-start justify-between gap-3">
-				<div>
-					<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{wizardTitle}</h2>
-					<p class="mt-1 text-base text-slate-600">{wizardDescription}</p>
-				</div>
-				<span
-					class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
-				>
-					{tw.peopleCount(existingTotal + members.length)}
-				</span>
-			</div>
+			{@render wizardHeader()}
 			{@render existingMembersInfo()}
 			{#if membersError}
 				<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 			{/if}
-			<RegistrationWizardMemberList
-				{members}
-				numberOffset={existingTotal}
-				{flagged}
-				{incomplete}
-				isJoining={isJoiningExistingHousehold}
-				disabled={pending}
-				onedit={(index) => onbeginedit?.(index, false)}
-			/>
-			<Button
-				type="button"
-				variant="outline"
-				disabled={pending}
-				onclick={addMember}
-				aria-invalid={membersError ? true : undefined}
-				aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
-				class="min-h-11 w-full gap-1.5 rounded-xl border-dashed text-sm font-semibold"
-			>
-				<Plus class="size-4" aria-hidden="true" />
-				{addMemberLabel}
-			</Button>
+			{@render wizardList()}
+			{@render wizardAddButton()}
 			{#if channel === 'public' && thaidEnabled}
 				<Button
 					type="button"

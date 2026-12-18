@@ -8,6 +8,8 @@
 	import Search from '@lucide/svelte/icons/search';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
+	import IdCard from '@lucide/svelte/icons/id-card';
+	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import { onMount, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { beforeNavigate, goto, replaceState } from '$app/navigation';
@@ -198,6 +200,7 @@
 		shelterSummary = null,
 		onShelterStepNext,
 		reviewTop,
+		wizardHeader,
 		requestedStep = $bindable(null),
 		children: extras
 	}: {
@@ -262,6 +265,7 @@
 		shelterSummary?: string | null;
 		onShelterStepNext?: () => boolean;
 		reviewTop?: Snippet;
+		wizardHeader?: Snippet<[{ reading: boolean }]>;
 		requestedStep?: RegistrationWizardStepId | null;
 		children?: Snippet<[{ household: UnifiedRegistrationInput['household'] }]>;
 	} = $props();
@@ -496,6 +500,9 @@
 	let editingPetId = $state<number | null>(null);
 	let petEditSnapshot: PetCardItem | null = null;
 	let petEditIsNew = false;
+	const splitEditors = untrack(() => channel === 'onsite');
+	let selectedMemberIndex = $state(0);
+	let selectedPetId = $state<number | null>(null);
 
 	/** Create-path residence join — at most one of id (onsite) / token (public). */
 	let joinHouseholdId = $state<string | null>(null);
@@ -1454,6 +1461,13 @@
 
 	/** The blocking "reading the card" popup: from `scanner:card-reading` until the text read ends. */
 	let scannerReading = $state(false);
+	let headCardRead = $state<{ citizenId: string; checked: boolean } | null>(null);
+	let lastClearLookup: string | null = null;
+	const headCardBanner = $derived(
+		headCardRead && digitsOnly(members[0]?.person_id?.number ?? '') === headCardRead.citizenId
+			? headCardRead
+			: null
+	);
 	/** The client gives up on an unacknowledged event after 15 s; never leave the popup stuck longer. */
 	const SCANNER_READING_MAX_MS = 20_000;
 	let scannerReadingTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1548,6 +1562,7 @@
 			clearTimeout(deadline);
 		}
 		scannerLookupRunning = false;
+		if (!duplicate) lastClearLookup = card.citizen_id;
 		if (duplicate && !fieldsLocked) {
 			toast.dismiss(SCANNER_TOAST_ID);
 			pendingScannerDuplicate = { card, duplicate };
@@ -1613,6 +1628,13 @@
 	function placeScannedCard(card: ScannerCard, index: number) {
 		if (discardCardWhenLocked()) return;
 		members[index] = cardToUnifiedMember(card, members[index]);
+		if (wizard && splitEditors) selectedMemberIndex = index;
+		if (index === 0) {
+			headCardRead = {
+				citizenId: card.citizen_id,
+				checked: lastClearLookup === card.citizen_id
+			};
+		}
 		household = applyCardAddressToHousehold(household, card);
 		markDirty();
 		toast.loading(ts.filledReadingPhoto(index + 1), { id: SCANNER_TOAST_ID });
@@ -1916,6 +1938,14 @@
 	const activePetEditId = $derived(
 		editingPetId !== null && petItems.some((pet) => pet.id === editingPetId) ? editingPetId : null
 	);
+	const activeMemberIndex = $derived(
+		members.length > 0 ? Math.min(selectedMemberIndex, members.length - 1) : null
+	);
+	const activeSelectedPetId = $derived(
+		selectedPetId !== null && petItems.some((pet) => pet.id === selectedPetId)
+			? selectedPetId
+			: (petItems[0]?.id ?? null)
+	);
 	const wizardEditing = $derived(editingMemberIndex !== null || activePetEditId !== null);
 	const wizardProgress = $derived(registrationWizardProgress(channel, wizardState.step));
 	const wizardAlert = $derived.by(() => {
@@ -2086,6 +2116,11 @@
 				.sort((a, b) => a - b)[0] ?? null;
 		validationSeq += 1;
 		wizardAlertKind = kind;
+		if (splitEditors && firstErrorMember !== null) selectedMemberIndex = firstErrorMember;
+		if (splitEditors) {
+			const petIndex = [...petIndexesWithErrors(issues)].sort((a, b) => a - b)[0];
+			if (petIndex !== undefined && petItems[petIndex]) selectedPetId = petItems[petIndex].id;
+		}
 		await tick();
 		if (!focusFirstInvalid()) wizardTopEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
@@ -2177,6 +2212,24 @@
 		submittedEntries = null;
 		markDirty();
 		closeMemberEditor();
+	}
+
+	function selectMember(index: number) {
+		if (fieldsLocked || !members[index]) return;
+		selectedMemberIndex = index;
+	}
+
+	function removeSplitMember(index: number) {
+		if (fieldsLocked || index === 0 || !members[index]) return;
+		members = members.filter((_, i) => i !== index);
+		selectedMemberIndex = Math.max(0, index - 1);
+		submittedEntries = null;
+		markDirty();
+	}
+
+	function selectPet(id: number) {
+		if (fieldsLocked) return;
+		selectedPetId = id;
 	}
 
 	function beginPetEdit(id: number, isNew: boolean) {
@@ -2780,6 +2833,7 @@
 >
 	{#if wizard}
 		<div bind:this={wizardTopEl} class="scroll-mt-24">
+			{@render wizardHeader?.({ reading: scannerReading })}
 			<RegistrationWizardShell
 				steps={wizardRailSteps}
 				current={wizardProgress.current}
@@ -2818,7 +2872,74 @@
 										: tw.contactDescOnsite}
 							</p>
 						</div>
-						{@render headThaid()}
+						{#if channel === 'onsite'}
+							<div class="grid gap-3 sm:grid-cols-2">
+								<div
+									class="flex min-h-18 items-center gap-3 rounded-xl border p-4 {scannerReading ||
+									headCardBanner
+										? 'border-domain-registration-strong bg-domain-registration-subtle'
+										: 'border-slate-200/80 bg-white'}"
+									data-testid="entry-card-reader"
+								>
+									<span
+										class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-domain-registration-subtle text-domain-registration"
+										aria-hidden="true"
+									>
+										<IdCard class="size-5" />
+									</span>
+									<span class="min-w-0">
+										<span class="block text-base font-bold text-slate-900">{tw.entryCardTitle}</span
+										>
+										<span class="block text-sm text-slate-600">
+											{scannerReading ? ts.reading : tw.entryCardHint}
+										</span>
+									</span>
+								</div>
+								{#if thaidEnabled && canScanThaidForHead({ channel, mode })}
+									<button
+										type="button"
+										disabled={fieldsLocked}
+										onclick={() => (headScanOpen = true)}
+										class="flex min-h-18 items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-4 text-left transition-colors hover:border-domain-registration-border focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
+									>
+										<span
+											class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-domain-registration-subtle text-domain-registration"
+											aria-hidden="true"
+										>
+											<ScanLine class="size-5" />
+										</span>
+										<span class="min-w-0">
+											<span class="block text-base font-bold text-slate-900"
+												>{tw.entryThaidTitle}</span
+											>
+											<span class="block text-sm text-slate-600">{tw.entryThaidHint}</span>
+										</span>
+									</button>
+									<ThaidMemberScanDialog
+										bind:open={headScanOpen}
+										memberLabel={t.thaidScanHead}
+										onscanned={handleThaiDAutofill}
+									/>
+								{/if}
+							</div>
+							{#if headCardBanner}
+								<p
+									class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900"
+									role="status"
+									data-testid="card-read-banner"
+								>
+									<CheckCircle2 class="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+									<span>
+										<span class="font-semibold">{tw.cardReadOk}</span>
+										{#if headCardBanner.checked}
+											· {tw.cardReadClear}
+										{/if}
+									</span>
+								</p>
+							{/if}
+						{:else}
+							{@render headThaid()}
+						{/if}
 						{#if members[0]}
 							<UnifiedRegistrationMemberCard
 								bind:member={
@@ -2830,6 +2951,7 @@
 								}
 								index={0}
 								part="identity"
+								phoneFirst={channel === 'public'}
 								{mode}
 								disabled={fieldsLocked}
 								photoUpload={memberPhotoUpload}
@@ -2876,11 +2998,12 @@
 					<UnifiedRegistrationMembersSection
 						bind:members
 						variant="wizard"
-						editingIndex={editingMemberIndex}
+						layout={splitEditors ? 'split' : 'swap'}
+						editingIndex={splitEditors ? activeMemberIndex : editingMemberIndex}
 						flagged={flaggedMembers}
 						incomplete={incompleteMembers}
-						onbeginedit={beginMemberEdit}
-						onremove={removeWizardMember}
+						onbeginedit={splitEditors ? selectMember : beginMemberEdit}
+						onremove={splitEditors ? removeSplitMember : removeWizardMember}
 						memberFieldErrors={visibleErrors.members}
 						membersError={visibleErrors.membersLimit}
 						{validationSeq}
@@ -2902,9 +3025,10 @@
 					<UnifiedRegistrationPetsSection
 						bind:petItems
 						variant="wizard"
-						editingPetId={activePetEditId}
+						layout={splitEditors ? 'split' : 'swap'}
+						editingPetId={splitEditors ? activeSelectedPetId : activePetEditId}
 						{flaggedPets}
-						onbeginedit={beginPetEdit}
+						onbeginedit={splitEditors ? selectPet : beginPetEdit}
 						pending={fieldsLocked}
 						{showPetPhotoUpload}
 						{channel}

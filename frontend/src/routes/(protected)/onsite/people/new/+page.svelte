@@ -4,6 +4,8 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import {
@@ -51,6 +53,10 @@
 	const createFamily = useCreateFamilyRegistration();
 	// CR-192: when the walk-in form was opened — the Station 1 `start` time (plain const: not reactive).
 	const formOpenedAt = new Date().toISOString();
+	const formOpenedTime = new Date(formOpenedAt).toLocaleTimeString('th-TH', {
+		hour: '2-digit',
+		minute: '2-digit'
+	});
 	// No 'SH001' fallback here: a walk-in must never be written to a guessed shelter.
 	const shelterCode = $derived(resolveShelterCode());
 
@@ -362,20 +368,17 @@
 			onRegisterAnother={registerAnother}
 		/>
 	{:else}
-		<button
-			type="button"
-			onclick={backToQueue}
-			class="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-		>
-			<ArrowLeft class="size-4" />
-			<span>{td.common.backToQueue}</span>
-		</button>
-
-		<h1 class="mb-2 text-2xl font-bold md:mb-1 md:text-3xl">{tw.heading}</h1>
-		<p class="mb-4 text-sm text-muted-foreground md:mb-6">
-			{tw.intro}
-		</p>
-
+		{#if !shelterCode}
+			<button
+				type="button"
+				onclick={backToQueue}
+				class="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+			>
+				<ArrowLeft class="size-4" />
+				<span>{td.common.backToQueue}</span>
+			</button>
+			<h1 class="mb-4 text-2xl font-bold md:text-3xl">{tw.heading}</h1>
+		{/if}
 		{#if !shelterCode}
 			<div
 				role="alert"
@@ -384,10 +387,6 @@
 				{tw.noShelterAlert}
 			</div>
 		{:else}
-			<p class="mb-4 text-sm">
-				{tw.saveInto} <span class="font-semibold">{shelterCode}</span>
-			</p>
-
 			{#if saveError}
 				<RegistrationSaveErrorAlert report={saveError} ondismiss={() => (saveError = null)} />
 			{/if}
@@ -403,7 +402,38 @@
 				onDirtyChange={(dirty) => (isDirty = dirty)}
 				{findScannedCardDuplicate}
 				scannerEnabled
-			/>
+			>
+				{#snippet wizardHeader({ reading })}
+					<header
+						class="mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 shadow-2xs"
+					>
+						<button
+							type="button"
+							onclick={backToQueue}
+							class="flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+						>
+							<ChevronLeft class="size-5" aria-hidden="true" />
+							<span class="sr-only">{td.common.backToQueue}</span>
+						</button>
+						<div class="min-w-0 flex-1">
+							<h1 class="text-lg font-extrabold text-slate-900">{tw.heading}</h1>
+							<p class="text-sm text-slate-500">
+								{tw.saveInto} <span class="font-semibold text-slate-900">{shelterCode}</span>
+								· {tw.stationName} · {tw.formOpenedAt(formOpenedTime)}
+							</p>
+						</div>
+						<span
+							class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold {reading
+								? 'border-sky-200 bg-sky-50 text-sky-900'
+								: 'border-slate-200 bg-slate-50 text-slate-700'}"
+							role="status"
+						>
+							<ScanLine class="size-3.5" aria-hidden="true" />
+							{reading ? tw.readerReading : tw.readerWaiting}
+						</span>
+					</header>
+				{/snippet}
+			</UnifiedRegistrationForm>
 		{/if}
 	{/if}
 </div>

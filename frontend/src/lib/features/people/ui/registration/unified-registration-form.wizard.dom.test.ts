@@ -45,7 +45,7 @@ afterEach(async () => {
 	vi.unstubAllGlobals();
 });
 
-function renderOnsiteWizard() {
+function renderOnsiteWizard(extraProps: Record<string, unknown> = {}) {
 	instance = mount(UnifiedRegistrationFormHarness, {
 		target: document.body,
 		props: {
@@ -54,7 +54,8 @@ function renderOnsiteWizard() {
 			channel: 'onsite',
 			includeVehiclesAssets: true,
 			shelterCode: 'SH001',
-			onsubmit: vi.fn()
+			onsubmit: vi.fn(),
+			...extraProps
 		}
 	});
 	flushSync();
@@ -89,6 +90,11 @@ function type(selector: string, value: string) {
 	input.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 }
+
+const addMemberButton = () =>
+	[...document.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+		button.textContent?.includes('เพิ่มสมาชิก')
+	);
 
 async function click(button: HTMLButtonElement | undefined) {
 	if (!button) throw new Error('button not found');
@@ -134,34 +140,81 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		);
 	});
 
-	it('opens a new member in the editor and drops it again on cancel', async () => {
+	it('shows the member list beside the editor and selects a new member', async () => {
 		renderOnsiteWizard();
 		await click(railButton('สมาชิก'));
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
+		expect(
+			document.querySelector('[data-testid="wizard-member-row"][aria-current="true"]')
+		).not.toBeNull();
 
-		const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-			button.textContent?.includes('เพิ่มสมาชิก')
-		);
-		await click(addButton);
-		expect(buttonByText('บันทึกคนนี้')).toBeDefined();
-		expect(buttonByText('ถัดไป')).toBeUndefined();
+		await click(addMemberButton());
 
-		await click(buttonByText('ยกเลิก'));
-		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
+		const rows = document.querySelectorAll('[data-testid="wizard-member-row"]');
+		expect(rows).toHaveLength(2);
+		expect(rows[1]?.getAttribute('aria-current')).toBe('true');
+		expect(buttonByText('บันทึกคนนี้')).toBeUndefined();
 		expect(buttonByText('ถัดไป')).toBeDefined();
 	});
 
-	it('does not save a member without a name', async () => {
+	it('flags a member without a name when going on from the members step', async () => {
 		renderOnsiteWizard();
 		await click(railButton('สมาชิก'));
-		const addButton = [...document.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
-			button.textContent?.includes('เพิ่มสมาชิก')
-		);
-		await click(addButton);
-		await click(buttonByText('บันทึกคนนี้'));
+		await click(addMemberButton());
+		await click(buttonByText('ถัดไป'));
 
-		expect(stepAlert()).toMatch(/^แก้ไข \d+ ช่องก่อนบันทึก$/);
-		expect(buttonByText('บันทึกคนนี้')).toBeDefined();
+		expect(stepAlert()).toBe('มีสมาชิกที่ยังไม่มีชื่อ — เลือกคนที่มีป้าย "ต้องแก้" แล้วกรอกชื่อ');
+		expect(document.body.textContent).toContain('ต้องแก้');
+	});
+
+	it('opens optional member details from chips', async () => {
+		renderOnsiteWizard();
+		await click(railButton('สมาชิก'));
+		await click(addMemberButton());
+		const chip = [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(
+			(button) => button.textContent?.trim() === 'ผู้ติดต่อฉุกเฉิน'
+		);
+		expect(chip?.getAttribute('aria-pressed')).toBe('false');
+
+		await click(chip);
+
+		expect(chip?.getAttribute('aria-pressed')).toBe('true');
+	});
+});
+
+describe('UnifiedRegistrationForm — onsite primary contact entry', () => {
+	it('shows the card reader entry and a banner once a card fills the primary contact', async () => {
+		renderOnsiteWizard({ scannerEnabled: true });
+		expect(document.querySelector('[data-testid="entry-card-reader"]')).not.toBeNull();
+		expect(document.querySelector('[data-testid="card-read-banner"]')).toBeNull();
+
+		window.dispatchEvent(
+			new CustomEvent('scanner:card-read', {
+				cancelable: true,
+				detail: {
+					citizen_id: '1234567890123',
+					first_name_th: 'สมหญิง',
+					last_name_th: 'ใจดี',
+					gender: 'female',
+					birth_date: '2535-04-12',
+					birth_year_ce: 1992,
+					age: 34,
+					address_no: '99/1',
+					village_no: '3',
+					lane: '',
+					road: '',
+					subdistrict: 'ในเมือง',
+					district: 'เมือง',
+					province: 'ขอนแก่น',
+					scanned_at: '2026-11-11T09:00:00+07:00'
+				}
+			})
+		);
+		await settle();
+
+		expect(document.querySelector('[data-testid="card-read-banner"]')?.textContent).toContain(
+			'อ่านบัตรสำเร็จ'
+		);
 	});
 });
 

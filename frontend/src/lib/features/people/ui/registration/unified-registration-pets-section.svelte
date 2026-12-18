@@ -47,6 +47,7 @@
 		petErrors = {},
 		validationSeq = 0,
 		variant = 'section',
+		layout = 'swap',
 		editingPetId = null,
 		flaggedPets = new Set<number>(),
 		onbeginedit,
@@ -64,6 +65,7 @@
 		/** Bumped on every failed submit so the collapsed section re-opens when it holds an error. */
 		validationSeq?: number;
 		variant?: 'section' | 'wizard';
+		layout?: 'swap' | 'split';
 		editingPetId?: number | null;
 		flaggedPets?: ReadonlySet<number>;
 		onbeginedit?: (id: number, isNew: boolean) => void;
@@ -494,7 +496,161 @@
 	{/if}
 {/snippet}
 
-{#if variant === 'wizard'}
+{#snippet petsHeader()}
+	<div class="flex items-start justify-between gap-3">
+		<div>
+			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.petsTitle}</h2>
+			<p class="mt-1 text-base text-slate-600">{tw.petsDesc}</p>
+		</div>
+		{#if familyPetTotal > 0}
+			<span
+				class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
+			>
+				{tw.petsCount(familyPetTotal)}
+			</span>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet petsAnswerChoice()}
+	<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.petsTitle}>
+		{#each [{ value: 'no', label: tw.petsNo }, { value: 'yes', label: tw.petsYes }] as const as option (option.value)}
+			{@const selected = option.value === 'yes' ? showPetList : petsAnswer === 'no'}
+			<button
+				type="button"
+				role="radio"
+				aria-checked={selected}
+				disabled={pending}
+				onclick={() => choosePetsAnswer(option.value)}
+				class="flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
+					? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
+					: 'border-slate-200/80 bg-white text-slate-700 hover:border-domain-registration-border'}"
+			>
+				<span
+					class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 {selected
+						? 'border-domain-registration-strong'
+						: 'border-slate-300'}"
+					aria-hidden="true"
+				>
+					{#if selected}
+						<span class="size-2.5 rounded-full bg-domain-registration-strong"></span>
+					{/if}
+				</span>
+				{option.label}
+			</button>
+		{/each}
+	</div>
+{/snippet}
+
+{#snippet petsList()}
+	{#if petItems.length === 0}
+		<p
+			class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-600"
+		>
+			{tw.petsEmpty}
+		</p>
+	{:else}
+		<ul class="space-y-2">
+			{#each petItems as pet, petIndex (pet.id)}
+				{@const needsFix = flaggedPets.has(petIndex)}
+				<li>
+					<button
+						type="button"
+						data-testid="wizard-pet-row"
+						disabled={pending}
+						onclick={() => onbeginedit?.(pet.id, false)}
+						class="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {needsFix
+							? 'border-red-200 hover:border-red-300'
+							: 'border-slate-200/80 hover:border-domain-registration-border'}"
+					>
+						<span
+							class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
+						>
+							{existingPetCount + petIndex + 1}
+						</span>
+						<span class="min-w-0 flex-1">
+							<span class="block truncate text-base font-semibold text-slate-900"
+								>{petRowName(pet)}</span
+							>
+							<span class="block truncate text-sm text-slate-500">{petRowSummary(pet)}</span>
+						</span>
+						{#if needsFix}
+							<span
+								class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
+							>
+								<CircleAlert class="size-3.5" aria-hidden="true" />
+								{tw.statusNeedsFix}
+							</span>
+						{:else}
+							<span
+								class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
+							>
+								<Check class="size-3.5" aria-hidden="true" />
+								{tw.statusComplete}
+							</span>
+						{/if}
+						<span
+							class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
+						>
+							<PencilLine class="size-3.5" aria-hidden="true" />
+							{tw.edit}
+						</span>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+{#snippet petsAdd()}
+	<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+		{#each [{ species: 'dog', label: tw.addDog }, { species: 'cat', label: tw.addCat }, { species: 'other', label: tw.addOtherPet }] as const as option (option.species)}
+			<Button
+				type="button"
+				variant="outline"
+				disabled={pending || petSlotsFull}
+				onclick={() => addPet(option.species)}
+				class="min-h-11 gap-1.5 rounded-xl border-dashed text-sm font-semibold"
+			>
+				<Plus class="size-4" aria-hidden="true" />
+				{option.label}
+			</Button>
+		{/each}
+	</div>
+	<p
+		class="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600"
+	>
+		<PawPrint class="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
+		{tw.petsLimitHint(familyPetTotal, PETS_MAX_COUNT)}
+	</p>
+{/snippet}
+
+{#if variant === 'wizard' && layout === 'split'}
+	<div id="unified-pets" class="space-y-4">
+		{@render petsHeader()}
+		{@render existingPetsBlock()}
+		{@render petsAnswerChoice()}
+		{#if showPetList}
+			<div class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+				<div class="space-y-3">
+					{@render petsList()}
+					{@render petsAdd()}
+				</div>
+				<div class="min-w-0">
+					{#if editingPet}
+						{@render petCard(editingPet, editingPetIndex)}
+					{:else}
+						<p
+							class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
+						>
+							{petItems.length === 0 ? tw.petsEmpty : tw.selectPetHint}
+						</p>
+					{/if}
+				</div>
+			</div>
+		{/if}
+	</div>
+{:else if variant === 'wizard'}
 	<div id="unified-pets" class="space-y-4">
 		{#if editingPet}
 			<div class="space-y-1">
@@ -504,125 +660,12 @@
 			</div>
 			{@render petCard(editingPet, editingPetIndex)}
 		{:else}
-			<div class="flex items-start justify-between gap-3">
-				<div>
-					<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.petsTitle}</h2>
-					<p class="mt-1 text-base text-slate-600">{tw.petsDesc}</p>
-				</div>
-				{#if familyPetTotal > 0}
-					<span
-						class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
-					>
-						{tw.petsCount(familyPetTotal)}
-					</span>
-				{/if}
-			</div>
+			{@render petsHeader()}
 			{@render existingPetsBlock()}
-			<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.petsTitle}>
-				{#each [{ value: 'no', label: tw.petsNo }, { value: 'yes', label: tw.petsYes }] as const as option (option.value)}
-					{@const selected = option.value === 'yes' ? showPetList : petsAnswer === 'no'}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={selected}
-						disabled={pending}
-						onclick={() => choosePetsAnswer(option.value)}
-						class="flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
-							? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
-							: 'border-slate-200/80 bg-white text-slate-700 hover:border-domain-registration-border'}"
-					>
-						<span
-							class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 {selected
-								? 'border-domain-registration-strong'
-								: 'border-slate-300'}"
-							aria-hidden="true"
-						>
-							{#if selected}
-								<span class="size-2.5 rounded-full bg-domain-registration-strong"></span>
-							{/if}
-						</span>
-						{option.label}
-					</button>
-				{/each}
-			</div>
+			{@render petsAnswerChoice()}
 			{#if showPetList}
-				{#if petItems.length === 0}
-					<p
-						class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-600"
-					>
-						{tw.petsEmpty}
-					</p>
-				{:else}
-					<ul class="space-y-2">
-						{#each petItems as pet, petIndex (pet.id)}
-							{@const needsFix = flaggedPets.has(petIndex)}
-							<li>
-								<button
-									type="button"
-									data-testid="wizard-pet-row"
-									disabled={pending}
-									onclick={() => onbeginedit?.(pet.id, false)}
-									class="flex min-h-14 w-full items-center gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {needsFix
-										? 'border-red-200 hover:border-red-300'
-										: 'border-slate-200/80 hover:border-domain-registration-border'}"
-								>
-									<span
-										class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
-									>
-										{existingPetCount + petIndex + 1}
-									</span>
-									<span class="min-w-0 flex-1">
-										<span class="block truncate text-base font-semibold text-slate-900"
-											>{petRowName(pet)}</span
-										>
-										<span class="block truncate text-sm text-slate-500">{petRowSummary(pet)}</span>
-									</span>
-									{#if needsFix}
-										<span
-											class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
-										>
-											<CircleAlert class="size-3.5" aria-hidden="true" />
-											{tw.statusNeedsFix}
-										</span>
-									{:else}
-										<span
-											class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
-										>
-											<Check class="size-3.5" aria-hidden="true" />
-											{tw.statusComplete}
-										</span>
-									{/if}
-									<span
-										class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
-									>
-										<PencilLine class="size-3.5" aria-hidden="true" />
-										{tw.edit}
-									</span>
-								</button>
-							</li>
-						{/each}
-					</ul>
-				{/if}
-				<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-					{#each [{ species: 'dog', label: tw.addDog }, { species: 'cat', label: tw.addCat }, { species: 'other', label: tw.addOtherPet }] as const as option (option.species)}
-						<Button
-							type="button"
-							variant="outline"
-							disabled={pending || petSlotsFull}
-							onclick={() => addPet(option.species)}
-							class="min-h-11 gap-1.5 rounded-xl border-dashed text-sm font-semibold"
-						>
-							<Plus class="size-4" aria-hidden="true" />
-							{option.label}
-						</Button>
-					{/each}
-				</div>
-				<p
-					class="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600"
-				>
-					<PawPrint class="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
-					{tw.petsLimitHint(familyPetTotal, PETS_MAX_COUNT)}
-				</p>
+				{@render petsList()}
+				{@render petsAdd()}
 			{/if}
 		{/if}
 	</div>

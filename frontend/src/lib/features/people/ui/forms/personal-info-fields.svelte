@@ -68,7 +68,9 @@
 		checkingCardNumber = false,
 		onCardNumberBlur,
 		checkingPhone = false,
-		onPhoneBlur
+		onPhoneBlur,
+		phoneFirst = false,
+		hideIdentityDetails = false
 	}: {
 		first_name?: string;
 		last_name?: string;
@@ -94,6 +96,8 @@
 		onCardNumberBlur?: (e: FocusEvent) => void;
 		checkingPhone?: boolean;
 		onPhoneBlur?: (e: FocusEvent) => void;
+		phoneFirst?: boolean;
+		hideIdentityDetails?: boolean;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
@@ -762,6 +766,9 @@
 	</div>
 {:else}
 	<div class="space-y-4">
+		{#if phoneFirst}
+			{@render phoneCell()}
+		{/if}
 		<!-- Name & Surname — stack full-width on mobile (M10) -->
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
 			{@render firstNameCell()}
@@ -771,25 +778,33 @@
 
 		{@render nicknameCell()}
 
-		<!-- Identity Document -->
-		<div class="grid gap-3 sm:grid-cols-2">
-			{@render cardTypeCell()}
-			{@render cardNumberCell()}
-		</div>
+		{#if !hideIdentityDetails}
+			<!-- Identity Document -->
+			<div class="grid gap-3 sm:grid-cols-2">
+				{@render cardTypeCell()}
+				{@render cardNumberCell()}
+			</div>
+		{/if}
 
 		<!-- Birth Year & Age stack on mobile (M10); Gender full-row ≥44px (M2) -->
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-			{@render birthYearCell()}
-			{@render ageCell()}
+			{#if !hideIdentityDetails}
+				{@render birthYearCell()}
+				{@render ageCell()}
+			{/if}
 			{@render genderCell()}
 		</div>
 
 		<!-- Nationality & Religion -->
 		<div class="grid gap-3 sm:grid-cols-2">
 			{@render countryCell()}
-			{@render religionCell()}
+			{#if !hideIdentityDetails}
+				{@render religionCell()}
+			{/if}
 		</div>
 
-		{@render phoneCell()}
+		{#if !phoneFirst}
+			{@render phoneCell()}
+		{/if}
 	</div>
 {/if}
