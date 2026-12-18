@@ -346,11 +346,11 @@
 				ปฏิบัติงานจริง: {hubMetrics.data?.checkedInNow ?? 0} คน
 			</Badge>
 			<Button
-				class="h-auto min-h-9 gap-1.5 rounded-xl text-caption font-bold whitespace-normal"
+				class="h-auto min-h-9 gap-1.5 rounded-xl bg-primary-dark text-caption font-bold whitespace-normal text-white hover:bg-primary-dark/90"
 				onclick={() => (showWalkIn = true)}
 			>
 				<UserPlus class="size-3.5" />
-				ลงทะเบียน Walk-in ด่วน
+				ลงทะเบียนอาสาหน้างานด่วน
 			</Button>
 		</div>
 	</div>

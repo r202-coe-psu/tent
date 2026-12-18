@@ -154,7 +154,10 @@
 		<div class="min-w-0 flex-1">
 			<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
 		</div>
-		<Button onclick={openCreate} class="gap-1.5">
+		<Button
+			onclick={openCreate}
+			class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
+		>
 			<Plus class="h-4 w-4" />
 			ประกาศงานอาสาสมัครใหม่
 		</Button>

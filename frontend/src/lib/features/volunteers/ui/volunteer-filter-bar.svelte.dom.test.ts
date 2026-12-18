@@ -102,7 +102,7 @@ describe('VolunteerFilterBar (#1520)', () => {
 		render({ skill: 'medical', source: 'walk_in', account: 'no_account' });
 		const text = document.querySelector('[data-testid="people-toolbar"]')!.textContent ?? '';
 		expect(text).toContain('การแพทย์');
-		expect(text).toContain('Walk-in');
+		expect(text).toContain('ลงทะเบียนหน้างาน');
 		expect(text).toContain('ยังไม่มีบัญชี');
 	});
 });

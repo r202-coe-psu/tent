@@ -1005,7 +1005,7 @@
 				>
 				<Button
 					type="button"
-					class="h-auto min-h-11 w-full gap-1.5 py-2 whitespace-normal sm:w-auto sm:min-w-[220px]"
+					class="h-auto min-h-11 w-full gap-1.5 bg-primary-dark py-2 whitespace-normal text-white hover:bg-primary-dark/90 sm:w-auto sm:min-w-[220px]"
 					aria-label={sending
 						? undefined
 						: multiShift
@@ -1084,7 +1084,13 @@
 			{/if}
 		</div>
 		<div class="flex justify-end border-t border-border px-5 py-3">
-			<Button type="button" onclick={() => (bulkResultOpen = false)}>รับทราบ</Button>
+			<Button
+				type="button"
+				class="bg-primary-dark text-white hover:bg-primary-dark/90"
+				onclick={() => (bulkResultOpen = false)}
+			>
+				รับทราบ
+			</Button>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

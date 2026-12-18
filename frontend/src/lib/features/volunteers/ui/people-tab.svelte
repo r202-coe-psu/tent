@@ -220,9 +220,12 @@
 				</span>
 				รายชื่อและการอนุมัติ
 			</h2>
-			<Button class="gap-1.5" onclick={() => (walkInDialogOpen = true)}>
+			<Button
+				class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
+				onclick={() => (walkInDialogOpen = true)}
+			>
 				<Zap class="h-4 w-4" />
-				ลงทะเบียนอาสา Walk-in
+				ลงทะเบียนอาสาหน้างาน
 			</Button>
 		</div>
 

@@ -82,7 +82,7 @@
 
 	const SOURCE_LABELS: Record<VolunteerSource, string> = {
 		public_apply: 'สมัครออนไลน์',
-		walk_in: 'Walk-in',
+		walk_in: 'ลงทะเบียนหน้างาน',
 		staff_entry: 'เจ้าหน้าที่บันทึก',
 		transfer: 'โอนย้ายจากศูนย์อื่น'
 	};

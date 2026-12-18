@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * "ลงทะเบียนอาสาสมัคร Walk-in ด่วน" (CR-094 FR-VOL-10.1/10.5, owner-approved
+	 * "ลงทะเบียนอาสาสมัครหน้างานด่วน" (CR-094 FR-VOL-10.1/10.5, owner-approved
 	 * mockup 2026-08-28).
 	 *
 	 * `volunteer.first_name`/`last_name` are separate required fields
@@ -197,7 +197,7 @@
 						await shiftCheckInMutation.mutateAsync({
 							id: assignment._id,
 							method: 'manual_override',
-							reason: 'ลงทะเบียน Walk-in และเช็คอินเข้ากะทันทีโดยเจ้าหน้าที่หน้างาน'
+							reason: 'ลงทะเบียนหน้างานและเช็คอินเข้ากะทันทีโดยเจ้าหน้าที่หน้างาน'
 						});
 					}
 				}
@@ -305,7 +305,7 @@
 				<Zap class="h-4.5 w-4.5" />
 			</div>
 			<div>
-				<Dialog.Title class="text-heading font-bold">ลงทะเบียนอาสาสมัคร Walk-in ด่วน</Dialog.Title>
+				<Dialog.Title class="text-heading font-bold">ลงทะเบียนอาสาสมัครหน้างานด่วน</Dialog.Title>
 				<p class="text-caption text-muted-foreground">
 					Fast 30-Sec Front-desk Registration &amp; Instant Shift Assign
 				</p>
