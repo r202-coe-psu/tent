@@ -93,7 +93,12 @@ export function getStoredTickets(now: number = Date.now()): StoredTicket[] {
 		if (!raw) return [];
 		const parsed = JSON.parse(raw);
 		if (!Array.isArray(parsed)) return [];
-		const inDate = (parsed as BookingTicket[]).filter((t) => !isTicketExpired(t, now));
+		// An entry that is not an object (`null`, a string) cannot be a ticket: drop it with the
+		// expired ones, so one damaged entry does not stop the rest being cleaned.
+		const inDate = (parsed as unknown[]).filter(
+			(t): t is BookingTicket =>
+				typeof t === 'object' && t !== null && !isTicketExpired(t as BookingTicket, now)
+		);
 		const kept = inDate.map(toStoredTicket);
 		if (kept.length !== parsed.length || inDate.some(hasExtraFields)) {
 			if (kept.length === 0) localStorage.removeItem(STORAGE_KEY);

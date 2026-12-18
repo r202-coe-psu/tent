@@ -88,4 +88,20 @@ describe('TicketHistory clear this device (#1516)', () => {
 		const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
 		expect(stored[0]).not.toHaveProperty('first_name');
 	});
+
+	it('shows the booking time in the UI language, with no Thai month in English', async () => {
+		localStorage.setItem(
+			STORAGE_KEY,
+			JSON.stringify([{ ...ticket('T-3', 'x'), booked_at: '2026-12-17T13:47:00Z' }])
+		);
+		unmount(component!);
+		document.body.innerHTML = '';
+		langState.current = 'en';
+		component = mount(TicketHistory, { target: document.body, props: { onTicketsChange } });
+		flushSync();
+		await tick();
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('17/12/2569');
+		expect(text).not.toContain('ธ.ค.');
+	});
 });

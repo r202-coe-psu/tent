@@ -24,7 +24,7 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { PUBLIC_TICKET_HISTORY_I18N } from '$lib/constants/i18n';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { formatThaiDateTime } from '$lib/utils/date';
+	import { formatDisplayDateTime } from '$lib/utils/date';
 
 	interface Props {
 		onNewBooking?: () => void;
@@ -117,7 +117,7 @@
 	}
 
 	function formatDate(dateStr: string): string {
-		return formatThaiDateTime(dateStr);
+		return formatDisplayDateTime(dateStr, langState.current === 'en' ? 'en' : 'th');
 	}
 </script>
 

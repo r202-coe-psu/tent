@@ -214,5 +214,15 @@ describe('ticket-storage', () => {
 			expect(kept).not.toHaveProperty('phone');
 			expect(getStoredTickets(now)[0]).not.toHaveProperty('first_name');
 		});
+
+		it('drops an entry that is not a ticket and still cleans the rest', () => {
+			const now = Date.parse(MOCK_TICKET_1.booked_at) + DAY;
+			store[KEY] = JSON.stringify([null, 'x', { ...MOCK_TICKET_1, phone: '0812345678' }]);
+			expect(getStoredTickets(now).map((t) => t.code)).toEqual([MOCK_TICKET_1.code]);
+			const stored = raw();
+			expect(stored).toHaveLength(1);
+			expect(stored[0]).not.toHaveProperty('first_name');
+			expect(stored[0]).not.toHaveProperty('phone');
+		});
 	});
 });
