@@ -65,6 +65,7 @@
 		"migrate:volunteer-reapply": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-volunteer-reapply.ts",
 		"migrate:audit-log": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-audit-log.ts",
 		"migrate:recipe-whole-qty": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-recipe-whole-qty.ts",
+		"migrate:shelter-term": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/migrate-shelter-term.ts",
 		"redeploy:access": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/redeploy-access.ts",
 		"deploy:shelter-views": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/deploy-shelter-views.ts",
 		"sync:central": "tsx --tsconfig .svelte-kit/tsconfig.json scripts/sync-central-db.ts",

@@ -21,6 +21,11 @@ const REGISTRY = {
 		shelter('SH003', 'ศูนย์สาม', { operation_status: 'closed' }),
 		shelter('SH004', 'ศูนย์ที่สร้างผิด', { operation_status: 'cancelled' }),
 		shelter('SH005', 'ศูนย์ภายนอก', { is_external: true, operation_status: 'unknown' }),
+		shelter('SH006', 'ศูนย์ที่ถูกลบ', { deleted_at: '2026-12-14T00:00:00.000Z' }),
+		shelter('SH007', 'ศูนย์ที่ลบถาวร', {
+			deleted_at: '2026-12-01T00:00:00.000Z',
+			hard_deleted_at: '2026-12-10T00:00:00.000Z'
+		}),
 		shelter('SH002', 'ศูนย์สอง (ซ้ำ)'),
 		{ id: 'config:app', doc: { _id: 'config:app', type: 'config' } }
 	]
@@ -54,7 +59,7 @@ describe('GET /api/back-office/transfer/destinations (#570)', () => {
 		['warehouse_staff', ['SH001:warehouse_staff', 'shelter:SH001']],
 		['shelter_manager', ['SH001:shelter_manager', 'shelter:SH001']]
 	])(
-		'gives %s every other shelter, without its own, a cancelled or an external one (CR-252)',
+		'gives %s every other shelter, without its own, a cancelled, an external (CR-252) or a deleted one (CR-277)',
 		async (_, roles) => {
 			caller(roles);
 

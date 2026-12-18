@@ -33,6 +33,8 @@ export {
 	SHELTER_MASTER_SCHEMA_V,
 	isShelterBookable,
 	isShelterCancelled,
+	isShelterDeleted,
+	isShelterTombstone,
 	isExternalShelter,
 	UNKNOWN_STATUS_LABEL,
 	externalUrlSchema,
