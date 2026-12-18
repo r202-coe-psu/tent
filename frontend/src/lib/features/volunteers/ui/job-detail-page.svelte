@@ -12,6 +12,7 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import BackLink from '$lib/components/back-link.svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Building from '@lucide/svelte/icons/building';
@@ -47,14 +48,29 @@
 
 	type DetailTab = 'overview' | 'shifts' | 'applicants';
 
+	const DETAIL_TABS: readonly DetailTab[] = ['overview', 'shifts', 'applicants'];
+
 	/**
-	 * Local, not URL state. The board page keeps its tab in `?tab=` because a
-	 * refresh there should land back on the same tab; here the tab is a view of
-	 * one job, and mirroring it into the URL means every switch pushes a
-	 * navigation on a `[id]` route. Deliberately different from
-	 * `back-office/volunteers/+page.svelte`.
+	 * Mirrored into `?tab=` with `replaceState`, so switching tabs adds no history entry but a
+	 * history-back from the assign page lands on the same tab (the shift table).
 	 */
-	let activeTab = $state<DetailTab>('overview');
+	function tabFromUrl(): DetailTab {
+		const requested = page.url.searchParams.get('tab') as DetailTab | null;
+		return requested && DETAIL_TABS.includes(requested) ? requested : 'overview';
+	}
+
+	let activeTab = $state<DetailTab>(tabFromUrl());
+
+	function selectTab(tab: DetailTab) {
+		activeTab = tab;
+		const url = new URL(page.url);
+		url.searchParams.set('tab', tab);
+		void goto(`${url.pathname}${url.search}`, {
+			replaceState: true,
+			noScroll: true,
+			keepFocus: true
+		});
+	}
 
 	function openEdit() {
 		// `resolve()` here only prefixes `base`, so the id is interpolated by hand.
@@ -118,7 +134,7 @@
 			assignments={assignmentsQuery.isPending ? undefined : (assignmentsQuery.data ?? [])}
 		/>
 
-		<Tabs.Root value={activeTab} onValueChange={(v) => (activeTab = v as DetailTab)}>
+		<Tabs.Root value={activeTab} onValueChange={(v) => selectTab(v as DetailTab)}>
 			<Tabs.List
 				class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
 			>

@@ -430,7 +430,7 @@
 		</Card.Content>
 	</Card.Root>
 {:else}
-	<Card.Root class="border-dashed border-border bg-muted/20">
+	<Card.Root class="border-dashed border-border bg-card">
 		<Card.Content class="flex flex-col items-center gap-2 py-14 text-center">
 			<div
 				class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"

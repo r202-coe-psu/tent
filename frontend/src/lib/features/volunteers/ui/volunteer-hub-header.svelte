@@ -126,7 +126,7 @@
 				<div class="flex min-w-0 flex-row-reverse items-center justify-end gap-2">
 					<dt
 						class={[
-							'text-body leading-snug font-medium whitespace-nowrap',
+							'text-body leading-snug font-medium',
 							needsAction ? 'text-amber-900' : 'text-slate-700'
 						]}
 					>

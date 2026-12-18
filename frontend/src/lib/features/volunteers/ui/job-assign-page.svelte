@@ -123,7 +123,7 @@
 	 * encode (same as `job-card.svelte`).
 	 */
 	function backToDetail() {
-		goto(resolve(`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}`));
+		goto(resolve(`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}?tab=shifts`));
 	}
 
 	/**
@@ -560,7 +560,7 @@
 		<BackLink
 			anyPrevious
 			href={resolve(
-				`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}` as '/back-office/volunteers'
+				`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}?tab=shifts` as '/back-office/volunteers'
 			)}
 			label="ย้อนกลับไปหน้ารายละเอียดงานอาสาสมัคร"
 			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"

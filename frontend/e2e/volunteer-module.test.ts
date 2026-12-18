@@ -417,6 +417,31 @@ test.describe('Volunteer backoffice module', () => {
 		await expect(page.getByRole('tab', { name: /ผู้สมัคร/ })).not.toContainText('รออนุมัติ');
 	});
 
+	test('the job detail keeps its tab in the URL, so back from assign lands on the shift table', async ({
+		page
+	}) => {
+		await mockVolunteerCouch(page);
+		await injectSession(page, ACCOUNTS.sm, sessions.sm);
+		await page.goto(`${BASE}/back-office/volunteers/jobs/job%3A01JVOLUNTEERE2EJOB`);
+
+		await page.getByRole('tab', { name: /กะและตารางกะ/ }).click();
+		await expect(page).toHaveURL(/\?tab=shifts$/);
+
+		await page.reload();
+		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+
+		await page.goto(`${BASE}/back-office/volunteers/jobs/job%3A01JVOLUNTEERE2EJOB/assign`);
+		await page.getByRole('link', { name: /ย้อนกลับไปหน้ารายละเอียดงาน/ }).click();
+		await expect(page).toHaveURL(/\?tab=shifts$/);
+		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+	});
+
 	test('registration staff cannot enter manager volunteer backoffice routes', async ({ page }) => {
 		await mockAuthStatus(page, ACCOUNTS.staff);
 		await injectSession(page, ACCOUNTS.staff, sessions.staff);
