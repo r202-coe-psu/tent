@@ -164,9 +164,8 @@ async function fillPrimaryMember(
 	const gender = opts.gender ?? 'male';
 	await page.locator('#member-0-first-name').fill(opts.firstName);
 	await page.locator('#member-0-last-name').fill(opts.lastName);
-	const genderRadio = page.locator(`#member-0-gender-${gender}`);
-	await genderRadio.click({ force: true });
-	await expect(genderRadio).toBeChecked();
+	await page.locator(`label[for="member-0-gender-${gender}"]`).click();
+	await expect(page.locator(`#member-0-gender-${gender}`)).toBeChecked();
 	await page.locator('#member-0-phone').fill(opts.phone);
 }
 
