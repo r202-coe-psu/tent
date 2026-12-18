@@ -49,6 +49,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -304,10 +305,7 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 	).toBeVisible({ timeout: 15_000 });
 	await expect(kitchen.getByText(SESSION_NAME)).toBeVisible();
 
-	const recipeSelect = kitchen.locator('select');
-	const option = recipeSelect.locator('option', { hasText: RECIPE });
-	await expect(option).toHaveCount(1, { timeout: 15_000 });
-	await recipeSelect.selectOption((await option.getAttribute('value')) ?? '');
+	await pickRecipe(kitchen, RECIPE);
 	const menuLabel = kitchen.getByPlaceholder(/ข้าวต้มไก่ฮาลาล/);
 	await expect(menuLabel).toHaveValue(RECIPE);
 	await menuLabel.fill(batch.label);
@@ -330,11 +328,11 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 	});
 	const rows = bom.getByRole('row');
 	await expect(rows.filter({ hasText: RICE })).toContainText('พร้อม', { timeout: 15_000 });
-	await expect(rows.filter({ hasText: CHICKEN })).toContainText('ของในคลังไม่พอ');
+	await expect(rows.filter({ hasText: CHICKEN })).toContainText(/ขาด \d/);
 
 	// Delete every ingredient the warehouse cannot cover, so the ticket only asks for what's in
 	// stock (the warehouse could also allocate 0 for it, but this journey keeps every line filled).
-	const deleteButtons = rows.filter({ hasText: 'ของในคลังไม่พอ' });
+	const deleteButtons = rows.filter({ hasText: /ขาด \d/ });
 	while ((await deleteButtons.count()) > 0) {
 		await deleteButtons.first().getByRole('button', { name: 'ลบวัตถุดิบนี้' }).click();
 		await expect(deleteButtons.first())

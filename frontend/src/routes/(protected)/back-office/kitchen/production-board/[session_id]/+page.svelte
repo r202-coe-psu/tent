@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Component } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -23,9 +24,15 @@
 		isCount,
 		isPositiveQty,
 		selectableCookingIngredients,
+		assessIngredientLine,
+		recommendRecipes,
+		RecipeRecommendationSelect,
+		RecipeStockSummary,
 		TARGET_GROUP_LABELS,
 		MEAL_PERIOD_LABELS,
 		kitchenErrorReason,
+		type IngredientLineAssessment,
+		type StockCheckState,
 		type TargetGroupTag
 	} from '$lib/features/kitchen';
 	import {
@@ -39,6 +46,7 @@
 	import {
 		useRecipes,
 		useItemMasters,
+		itemMasterUnit,
 		getItemDisplayName,
 		formatUnit,
 		useUnitsOfMeasure,
@@ -66,7 +74,7 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Textarea } from '$lib/components/ui/textarea';
 	import { toast } from 'svelte-sonner';
-	import { addQty, persistQty, qtyGt } from '$lib/utils/qty';
+	import { addQty, persistQty } from '$lib/utils/qty';
 	import { formatThaiDateTime, formatThaiShortDate } from '$lib/utils/date';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import BackLink from '$lib/components/back-link.svelte';
@@ -84,6 +92,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Lock from '@lucide/svelte/icons/lock';
+	import CircleHelp from '@lucide/svelte/icons/circle-help';
 
 	const sessionId = $derived(page.params.session_id);
 	const planIdParam = $derived(page.url.searchParams.get('plan_id'));
@@ -103,11 +112,13 @@
 	const unitsQuery = useUnitsOfMeasure();
 	const units = $derived(unitsQuery.data ?? []);
 	const unitLabel = (code: string) => formatUnit(code, units, langState.current);
+	const shortUnitLabel = (code: string) => formatUnit(code, units, langState.current, true);
 	const dimensions = useUnitDimensionResolver();
 	const supplyItems = useSupplyItems();
 	const stock = useStockBalance();
 
 	const getItemName = (id: string) => getItemDisplayName(id, itemMasters.data, supplyItems.data);
+	const masterById = $derived(new Map((itemMasters.data ?? []).map((m) => [m._id, m])));
 
 	const createMealPlanMutation = useCreateMealPlan();
 	const createRecipeMutation = useCreateRecipe();
@@ -240,6 +251,30 @@
 	const TARGET_ERROR = 'จำนวนจานต้องเป็นจำนวนเต็มตั้งแต่ 1 ขึ้นไป';
 	const QTY_ERROR = 'จำนวนต้องมากกว่า 0';
 	const scalingTarget = $derived(targetValid ? allocatedTarget : 0);
+	const stockState = $derived<StockCheckState>(
+		stock.data && itemMasters.data
+			? 'ready'
+			: stock.isError || itemMasters.isError
+				? 'error'
+				: 'loading'
+	);
+	function retryStockCheck() {
+		if (stock.isError) void stock.refetch();
+		if (itemMasters.isError) void itemMasters.refetch();
+	}
+	const recommendations = $derived(
+		recommendRecipes({
+			recipes: recipes.data ?? [],
+			itemMasters: itemMasters.data ?? [],
+			stock: stock.data ?? new Map<string, string>(),
+			portions: scalingTarget,
+			isWholeUnit: (uom) => requiresWholeQty(dimensions.resolve(uom)),
+			keepRecipeId: selectedRecipeId
+		})
+	);
+	const selectedRecommendation = $derived(
+		recommendations.ranked.find((rec) => rec.recipe._id === selectedRecipeId)
+	);
 	// #802: save this batch's ingredient list as a catalog recipe named after the menu label, at
 	// this batch's portions. New batch only: a hand-built list, or a BOM recipe whose ingredients
 	// were edited (an unedited BOM recipe would only duplicate itself).
@@ -307,7 +342,7 @@
 			cookingStarted = !!activePlan.cooking_started_at;
 			if (activeTicket?.items && activeTicket.items.length > 0) {
 				ingredientsList = activeTicket.items.map((it) => {
-					const master = (itemMasters.data ?? []).find((m) => m._id === it.item_id);
+					const master = masterById.get(it.item_id);
 					return {
 						item_id: it.item_id,
 						name: master?.name || it.item_id,
@@ -368,16 +403,15 @@
 		}
 	}
 
-	function handleRecipeChange(e: Event) {
-		const target = e.target as HTMLSelectElement;
-		selectedRecipeId = target.value;
-		const chosen = (recipes.data ?? []).find((r) => r._id === target.value);
+	function applyRecipe(recipeId: string) {
+		selectedRecipeId = recipeId;
+		const chosen = (recipes.data ?? []).find((r) => r._id === recipeId);
 		if (chosen?.label) {
 			menuLabel = chosen.label;
 		}
 		resetSaveAsRecipe();
 		isIngredientsManuallyEdited = false;
-		ingredientsList = calculateRecipeIngredients(target.value, scalingTarget);
+		ingredientsList = calculateRecipeIngredients(recipeId, scalingTarget);
 	}
 
 	interface IngredientRow {
@@ -403,8 +437,8 @@
 		}
 
 		return (recipe.ingredients ?? []).map((ing) => {
-			const itemMaster = (itemMasters.data ?? []).find((m) => m._id === ing.item_master_id);
-			const unit = ing.uom || itemMaster?.base_unit || 'kg';
+			const itemMaster = masterById.get(ing.item_master_id);
+			const unit = ing.uom || (itemMaster ? itemMasterUnit(itemMaster) : 'kg');
 			return {
 				item_id: ing.item_master_id,
 				name: itemMaster?.name || ing.item_master_id,
@@ -447,6 +481,41 @@
 		isPositiveQty(ing.needed) ? (ingredientQtyError(ing) ?? null) : QTY_ERROR;
 	const newQtyMessage = $derived(newQtyValid ? (newQtyError ?? null) : QTY_ERROR);
 
+	const LINE_STATUS: Record<
+		IngredientLineAssessment['kind'] | Exclude<StockCheckState, 'ready'>,
+		{ label: string; icon: Component; class: string; hint?: string }
+	> = {
+		ok: {
+			label: 'พร้อม',
+			icon: CheckCircle2,
+			class: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+		},
+		short: { label: 'ขาด', icon: XCircle, class: 'border-red-200 bg-red-50 text-red-900' },
+		unknown_item: {
+			label: 'ไม่พบวัตถุดิบ',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'วัตถุดิบนี้ไม่มีในระบบหรือถูกปิดใช้งานแล้ว ตรวจสอบสต็อกไม่ได้'
+		},
+		unknown_uom: {
+			label: 'หน่วยไม่ตรงคลัง',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'หน่วยนี้ไม่ตรงกับหน่วยของวัตถุดิบในคลัง ตรวจสอบสต็อกไม่ได้'
+		},
+		loading: {
+			label: 'กำลังตรวจ',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700'
+		},
+		error: {
+			label: 'ตรวจไม่ได้',
+			icon: CircleHelp,
+			class: 'border-slate-200 bg-slate-100 text-slate-700',
+			hint: 'โหลดยอดสต็อกไม่สำเร็จ'
+		}
+	};
+
 	function removeIngredient(index: number) {
 		isIngredientsManuallyEdited = true;
 		ingredientsList = ingredientsList.filter((_, i) => i !== index);
@@ -462,7 +531,7 @@
 
 	function handleNewItemSelect(id: string) {
 		newItemId = id;
-		const master = (itemMasters.data ?? []).find((m) => m._id === id);
+		const master = masterById.get(id);
 		if (master) {
 			newUnit = master.base_unit || 'kg';
 		}
@@ -477,7 +546,7 @@
 			toast.error(newQtyError);
 			return;
 		}
-		const master = (itemMasters.data ?? []).find((m) => m._id === newItemId);
+		const master = masterById.get(newItemId);
 		const existingIndex = ingredientsList.findIndex((it) => it.item_id === newItemId);
 		if (existingIndex >= 0) {
 			ingredientsList[existingIndex].needed = addQty(
@@ -990,7 +1059,40 @@
 				</Card.Header>
 				<Card.Content class="space-y-3 text-xs">
 					<div>
-						<Label class="text-xs">สูตรอาหาร</Label>
+						<div class="flex items-center justify-between">
+							<Label class="text-xs">จำนวนจานที่ต้องการผลิต</Label>
+							{#if session?.target_headcount}
+								{@const suggested = calculateTargetFromTags(targetTags)}
+								{#if suggested > 0 && allocatedTarget !== suggested}
+									<Button
+										variant="link"
+										size="sm"
+										class="h-auto p-0 text-2xs font-medium"
+										onclick={() => (allocatedTarget = suggested)}
+									>
+										ใช้ยอดตามกลุ่ม ({suggested} จาน)
+									</Button>
+								{/if}
+							{/if}
+						</div>
+						<Input
+							type="number"
+							min="1"
+							bind:value={allocatedTarget}
+							aria-invalid={!targetValid}
+							aria-describedby={targetValid ? undefined : 'allocated-target-error'}
+							{@attach guard.attach('allocated-target')}
+							class="mt-1 text-xs font-bold"
+						/>
+						<CountFieldError
+							{guard}
+							id="allocated-target"
+							message={targetValid ? null : TARGET_ERROR}
+						/>
+					</div>
+
+					<div>
+						<Label for="bom-recipe" class="text-xs">สูตรอาหาร</Label>
 						<Tabs.Root
 							value={recipeMode}
 							onValueChange={(v) => setRecipeMode(v as 'bom' | 'custom')}
@@ -1013,16 +1115,15 @@
 						</Tabs.Root>
 
 						{#if recipeMode === 'bom'}
-							<select
-								bind:value={selectedRecipeId}
-								onchange={handleRecipeChange}
-								class="mt-2 flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-sm focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
-							>
-								<option value="">-- เลือกสูตรอาหาร (BOM) --</option>
-								{#each recipes.data ?? [] as rec (rec._id)}
-									<option value={rec._id}>{rec.label} (สูตรฐาน {rec.standard_portions} จาน)</option>
-								{/each}
-							</select>
+							<RecipeRecommendationSelect
+								id="bom-recipe"
+								{recommendations}
+								value={selectedRecipeId}
+								onSelect={applyRecipe}
+								{stockState}
+								onRetry={retryStockCheck}
+								class="mt-2"
+							/>
 						{:else}
 							<p class="mt-2 text-2xs text-muted-foreground">
 								กำหนดวัตถุดิบเองในตารางด้านขวา ไม่อ้างอิงสูตรจากฐานข้อมูล
@@ -1054,39 +1155,6 @@
 							bind:value={menuLabel}
 							placeholder="เช่น ข้าวต้มไก่ฮาลาล, ข้าวผัดไข่..."
 							class="mt-1 text-xs"
-						/>
-					</div>
-
-					<div>
-						<div class="flex items-center justify-between">
-							<Label class="text-xs">จำนวนจานที่ต้องการผลิต</Label>
-							{#if session?.target_headcount}
-								{@const suggested = calculateTargetFromTags(targetTags)}
-								{#if suggested > 0 && allocatedTarget !== suggested}
-									<Button
-										variant="link"
-										size="sm"
-										class="h-auto p-0 text-2xs font-medium"
-										onclick={() => (allocatedTarget = suggested)}
-									>
-										ใช้ยอดตามกลุ่ม ({suggested} จาน)
-									</Button>
-								{/if}
-							{/if}
-						</div>
-						<Input
-							type="number"
-							min="1"
-							bind:value={allocatedTarget}
-							aria-invalid={!targetValid}
-							aria-describedby={targetValid ? undefined : 'allocated-target-error'}
-							{@attach guard.attach('allocated-target')}
-							class="mt-1 text-xs font-bold"
-						/>
-						<CountFieldError
-							{guard}
-							id="allocated-target"
-							message={targetValid ? null : TARGET_ERROR}
 						/>
 					</div>
 
@@ -1188,8 +1256,14 @@
 									</Table.Row>
 								{/if}
 								{#each ingredientsList as ing, idx (ing.item_id + '_' + idx)}
-									{@const onHand = stock.data?.get(ing.item_id) ?? '0'}
-									{@const isShort = isPositiveQty(ing.needed) && qtyGt(ing.needed, onHand)}
+									{@const line = assessIngredientLine({
+										itemId: ing.item_id,
+										needed: ing.needed,
+										uom: ing.unit,
+										item: masterById.get(ing.item_id),
+										onHandBase: stock.data?.get(ing.item_id)
+									})}
+									{@const status = LINE_STATUS[stockState === 'ready' ? line.kind : stockState]}
 									<Table.Row>
 										<Table.Cell class="font-medium">
 											{ing.name}
@@ -1213,7 +1287,7 @@
 													class="h-8 w-24 [appearance:textfield] text-right text-sm font-semibold tabular-nums [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
 												/>
 												<span class="w-16 truncate text-left text-xs text-muted-foreground"
-													>{unitLabel(ing.unit)}</span
+													>{shortUnitLabel(ing.unit)}</span
 												>
 											</div>
 											<CountFieldError
@@ -1223,23 +1297,23 @@
 											/>
 										</Table.Cell>
 										<Table.Cell class="text-right text-slate-700 tabular-nums">
-											{onHand}
-											{unitLabel(ing.unit)}
+											{#if stockState === 'ready' && (line.kind === 'ok' || line.kind === 'short')}
+												{line.onHand}
+												{shortUnitLabel(ing.unit)}
+											{:else}
+												–<span class="sr-only">ไม่ทราบยอดในคลัง</span>
+											{/if}
 										</Table.Cell>
 										<Table.Cell class="text-center">
-											{#if isShort}
-												<span
-													class="inline-flex items-center rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-red-900"
-												>
-													ของในคลังไม่พอ
-												</span>
-											{:else}
-												<span
-													class="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-900"
-												>
-													พร้อม
-												</span>
-											{/if}
+											<span
+												class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums {status.class}"
+												title={status.hint}
+											>
+												<status.icon class="h-3.5 w-3.5 shrink-0" />
+												{stockState === 'ready' && line.kind === 'short'
+													? `${status.label} ${line.shortfall} ${shortUnitLabel(ing.unit)}`
+													: status.label}
+											</span>
 										</Table.Cell>
 										<Table.Cell class="w-8 p-1 text-center">
 											<Button
@@ -1345,6 +1419,10 @@
 							<Plus class="h-3.5 w-3.5" />
 							เพิ่มวัตถุดิบ
 						</Button>
+					{/if}
+
+					{#if stockState === 'ready' && scalingTarget > 0 && selectedRecommendation && !isIngredientsManuallyEdited}
+						<RecipeStockSummary recommendation={selectedRecommendation} target={scalingTarget} />
 					{/if}
 
 					<p class="text-xs text-muted-foreground">
