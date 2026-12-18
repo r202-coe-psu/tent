@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Component } from 'svelte';
+	import { tick, type Component } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
@@ -69,6 +69,9 @@
 	};
 
 	let open = $state(true);
+	let focusedId = $state<string | null>(null);
+	let triggerEl = $state<HTMLButtonElement | undefined>();
+	let listboxEl = $state<HTMLDivElement | undefined>();
 
 	const target = $derived(recommendations.target);
 	const panelId = $derived(`${id}-options`);
@@ -84,6 +87,16 @@
 		[...recommendations.ranked].sort((a, b) => a.recipe.label.localeCompare(b.recipe.label, 'th'))
 	);
 
+	const visibleItems = $derived(
+		stockState === 'ready' ? groups.flatMap((group) => group.items) : byName
+	);
+
+	const activeId = $derived.by(() => {
+		if (focusedId && visibleItems.some((rec) => rec.recipe._id === focusedId)) return focusedId;
+		if (value && visibleItems.some((rec) => rec.recipe._id === value)) return value;
+		return visibleItems[0]?.recipe._id ?? null;
+	});
+
 	const cookableCount = $derived(
 		recommendations.ranked.filter((rec) => rec.verdict === 'cookable').length
 	);
@@ -91,6 +104,59 @@
 	const selectedLabel = $derived(
 		recommendations.ranked.find((rec) => rec.recipe._id === value)?.recipe.label
 	);
+
+	function focusOption(recipeId: string) {
+		focusedId = recipeId;
+		const buttons = listboxEl?.querySelectorAll<HTMLButtonElement>('[role="option"]');
+		if (!buttons) return;
+		for (const button of buttons) {
+			if (button.dataset.recipeId === recipeId) {
+				button.focus();
+				return;
+			}
+		}
+	}
+
+	async function handleTriggerKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && open) {
+			e.preventDefault();
+			open = false;
+			return;
+		}
+		if (e.key === 'ArrowDown') {
+			e.preventDefault();
+			if (!open) {
+				open = true;
+				await tick();
+			}
+			if (activeId) focusOption(activeId);
+		}
+	}
+
+	function handleListboxKeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			e.preventDefault();
+			open = false;
+			triggerEl?.focus();
+			return;
+		}
+		if (visibleItems.length === 0) return;
+		const currentIdx = visibleItems.findIndex((rec) => rec.recipe._id === activeId);
+		let nextIdx: number | null = null;
+		if (e.key === 'ArrowDown') {
+			nextIdx = currentIdx < 0 ? 0 : Math.min(currentIdx + 1, visibleItems.length - 1);
+		} else if (e.key === 'ArrowUp') {
+			nextIdx = currentIdx <= 0 ? 0 : currentIdx - 1;
+		} else if (e.key === 'Home') {
+			nextIdx = 0;
+		} else if (e.key === 'End') {
+			nextIdx = visibleItems.length - 1;
+		}
+		if (nextIdx !== null) {
+			e.preventDefault();
+			focusOption(visibleItems[nextIdx].recipe._id);
+		}
+	}
 
 	function groupLabel(verdict: RecipeVerdict): string {
 		return verdict === 'cookable' && target > 0
@@ -114,15 +180,20 @@
 	function choose(recipeId: string) {
 		open = false;
 		onSelect(recipeId);
+		triggerEl?.focus();
 	}
 </script>
 
 {#snippet option(rec: RecipeRecommendation, detail?: string)}
 	{@const selected = rec.recipe._id === value}
+	{@const tabbable = rec.recipe._id === activeId}
 	<button
 		type="button"
 		role="option"
 		aria-selected={selected}
+		tabindex={tabbable ? 0 : -1}
+		data-recipe-id={rec.recipe._id}
+		onfocus={() => (focusedId = rec.recipe._id)}
 		onclick={() => choose(rec.recipe._id)}
 		class={cn(
 			'flex min-h-11 w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -142,12 +213,14 @@
 
 <div class={className}>
 	<button
+		bind:this={triggerEl}
 		{id}
 		type="button"
 		aria-haspopup="listbox"
 		aria-expanded={open}
 		aria-controls={panelId}
 		onclick={() => (open = !open)}
+		onkeydown={handleTriggerKeydown}
 		class="flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-white px-3 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none md:h-12"
 	>
 		{#if selectedLabel}
@@ -178,7 +251,7 @@
 				<Button variant="outline" size="sm" class="min-h-11" onclick={onRetry}>ลองใหม่</Button>
 			{/if}
 		</div>
-	{:else if target > 0}
+	{:else if target > 0 && recommendations.ranked.length > 0}
 		<p class="mt-1.5 text-xs text-muted-foreground tabular-nums">
 			{#if cookableCount > 0}
 				แนะนำ: <b class="font-semibold text-emerald-900">{cookableCount} เมนู</b>ทำได้ครบ {target}
@@ -191,19 +264,19 @@
 
 	{#if open}
 		<div
+			bind:this={listboxEl}
 			id={panelId}
 			role="listbox"
 			aria-label="สูตรอาหาร เรียงตามสต็อก"
 			tabindex="-1"
-			onkeydown={(e) => {
-				if (e.key === 'Escape') {
-					open = false;
-					document.getElementById(id)?.focus();
-				}
-			}}
+			onkeydown={handleListboxKeydown}
 			class="mt-1.5 max-h-[28rem] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-md"
 		>
-			{#if stockState === 'ready'}
+			{#if visibleItems.length === 0}
+				<p class="px-2 py-3 text-center text-xs text-muted-foreground">
+					{stockState === 'loading' ? 'กำลังโหลดสูตรอาหาร...' : 'ยังไม่มีสูตรอาหารในระบบ'}
+				</p>
+			{:else if stockState === 'ready'}
 				{#each groups as group, i (group.verdict)}
 					{@const verdict = VERDICTS[group.verdict]}
 					{#if i > 0}

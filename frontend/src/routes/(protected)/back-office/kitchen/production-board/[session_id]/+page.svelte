@@ -46,6 +46,7 @@
 	import {
 		useRecipes,
 		useItemMasters,
+		itemMasterUnit,
 		getItemDisplayName,
 		formatUnit,
 		useUnitsOfMeasure,
@@ -437,7 +438,7 @@
 
 		return (recipe.ingredients ?? []).map((ing) => {
 			const itemMaster = masterById.get(ing.item_master_id);
-			const unit = ing.uom || itemMaster?.base_unit || 'kg';
+			const unit = ing.uom || (itemMaster ? itemMasterUnit(itemMaster) : 'kg');
 			return {
 				item_id: ing.item_master_id,
 				name: itemMaster?.name || ing.item_master_id,
@@ -1091,7 +1092,7 @@
 					</div>
 
 					<div>
-						<Label class="text-xs">สูตรอาหาร</Label>
+						<Label for="bom-recipe" class="text-xs">สูตรอาหาร</Label>
 						<Tabs.Root
 							value={recipeMode}
 							onValueChange={(v) => setRecipeMode(v as 'bom' | 'custom')}

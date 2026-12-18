@@ -113,6 +113,23 @@ describe('assessIngredientLine', () => {
 		expect(line).toMatchObject({ kind: 'short', onHand: '1.6', shortfall: '0.4', uom: 'bag' });
 	});
 
+	it('rounds a tiny shortfall up so a short line never displays a shortfall of 0', () => {
+		const sackRice = itemMaster({
+			_id: 'item_master:sack-rice',
+			name: 'ข้าวสารกระสอบ',
+			base_unit: 'kg',
+			conversions: [{ uom_name: 'sack', multiplier: '50' }]
+		});
+		const line = assessIngredientLine({
+			itemId: sackRice._id,
+			needed: '1',
+			uom: 'sack',
+			item: sackRice,
+			onHandBase: '49.998'
+		});
+		expect(line).toMatchObject({ kind: 'short', shortfall: '0.0001', uom: 'sack' });
+	});
+
 	it('matches the unit case-insensitively', () => {
 		const line = assessIngredientLine({
 			itemId: rice._id,
@@ -533,6 +550,49 @@ describe('recommendRecipes', () => {
 				'recipe:live',
 				'recipe:retired'
 			]);
+		});
+	});
+
+	describe('boundary and malformed recipe resilience', () => {
+		it('handles a tiny quantity with large standard_portions without a linear walk', () => {
+			const tiny = recipe({
+				_id: 'recipe:tiny',
+				standard_portions: '100000',
+				ingredients: [ing(tofu._id, '0.0001', 'kg')]
+			});
+			const result = recommend([tiny], { [tofu._id]: '0' }, 1);
+			expect(result.ranked[0]).toMatchObject({ verdict: 'cookable', maxPortions: 49999 });
+		});
+
+		it('caps maxPortions at MAX_SAFE_INTEGER instead of looping when stock is huge', () => {
+			const massive = recipe({
+				_id: 'recipe:massive',
+				standard_portions: '1000',
+				ingredients: [ing(rice._id, '0.0001', 'g')]
+			});
+			const result = recommend([massive], { [rice._id]: '999999999999' }, 10);
+			expect(result.ranked[0]).toMatchObject({
+				verdict: 'cookable',
+				maxPortions: Number.MAX_SAFE_INTEGER
+			});
+		});
+
+		it('does not throw on blank or non-numeric recipe quantities and standard_portions', () => {
+			const corruptQty = recipe({
+				_id: 'recipe:corrupt-qty',
+				ingredients: [ing(rice._id, 'abc', 'kg')]
+			});
+			const corruptBase = recipe({
+				_id: 'recipe:corrupt-base',
+				standard_portions: 'abc',
+				ingredients: [ing(rice._id, '2', 'kg')]
+			});
+			const result = recommend([corruptQty, corruptBase], { [rice._id]: '10' }, 3);
+			expect(verdictOf(result, 'recipe:corrupt-qty')).toBe('unassessable');
+			expect(result.ranked.find((r) => r.recipe._id === 'recipe:corrupt-base')).toMatchObject({
+				verdict: 'cookable',
+				maxPortions: 5
+			});
 		});
 	});
 });

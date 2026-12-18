@@ -63,11 +63,16 @@ let instance: ReturnType<typeof mount> | null = null;
 function render(
 	value = '',
 	onSelect: (id: string) => void = () => {},
-	extra: { stockState?: StockCheckState; onRetry?: () => void } = {}
+	extra: {
+		stockState?: StockCheckState;
+		onRetry?: () => void;
+		recs?: typeof recommendations;
+	} = {}
 ) {
+	const { recs = recommendations, ...rest } = extra;
 	instance = mount(RecipeRecommendationSelect, {
 		target: document.body,
-		props: { recommendations, value, onSelect, ...extra }
+		props: { recommendations: recs, value, onSelect, ...rest }
 	});
 	flushSync();
 	return document.querySelector<HTMLButtonElement>('#bom-recipe')!;
@@ -160,5 +165,57 @@ describe('RecipeRecommendationSelect', () => {
 		trigger.click();
 		flushSync();
 		expect(listbox()).not.toBeNull();
+	});
+
+	it('shows an empty state instead of saying no menu fits when there are no recipes', () => {
+		const empty = recommendRecipes({
+			recipes: [],
+			itemMasters: masters,
+			stock,
+			portions: 120,
+			isWholeUnit: () => false
+		});
+		render('', undefined, { recs: empty, stockState: 'ready' });
+		expect(text(listbox())).toBe('ยังไม่มีสูตรอาหารในระบบ');
+		expect(text(document.body)).not.toContain('ยังไม่มีเมนูที่สต็อกพอทำครบ');
+
+		unmount(instance!);
+		document.body.innerHTML = '';
+		render('', undefined, { recs: empty, stockState: 'loading' });
+		expect(text(listbox())).toBe('กำลังโหลดสูตรอาหาร...');
+	});
+
+	it('supports roving tabindex and arrow/Home/End/Escape keyboard navigation', async () => {
+		const trigger = render();
+		const options = [...listbox()!.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+		expect(options.map((o) => o.tabIndex)).toEqual([0, -1, -1, -1]);
+
+		trigger.focus();
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+		await Promise.resolve();
+		flushSync();
+		expect(document.activeElement).toBe(options[0]);
+
+		options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+		flushSync();
+		expect(document.activeElement).toBe(options[1]);
+		expect(options.map((o) => o.tabIndex)).toEqual([-1, 0, -1, -1]);
+
+		options[1].dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+		flushSync();
+		expect(document.activeElement).toBe(options[3]);
+
+		options[3].dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+		flushSync();
+		expect(document.activeElement).toBe(options[0]);
+
+		options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+		flushSync();
+		expect(document.activeElement).toBe(options[0]);
+
+		options[0].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+		flushSync();
+		expect(listbox()).toBeNull();
+		expect(document.activeElement).toBe(trigger);
 	});
 });

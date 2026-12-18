@@ -6,7 +6,7 @@ import {
 	type PackagingSource,
 	type Recipe
 } from '$lib/features/catalog';
-import { parseQty, persistQty } from '$lib/utils/qty';
+import { parseQty, persistQty, QTY_DECIMALS } from '$lib/utils/qty';
 import { isPositiveQty } from './count-input';
 import { scaleRecipeIngredientQty } from './meal-calc';
 
@@ -77,7 +77,14 @@ export function assessIngredientLine({
 		itemId,
 		needed: persistQty(required),
 		onHand: persistQty(balance.div(multiplier)),
-		shortfall: short ? persistQty(required.minus(usable.div(multiplier))) : '0',
+		shortfall: short
+			? required
+					.times(multiplier)
+					.minus(usable)
+					.div(multiplier)
+					.toDecimalPlaces(QTY_DECIMALS, Decimal.ROUND_CEIL)
+					.toString()
+			: '0',
 		uom
 	};
 }
@@ -133,20 +140,43 @@ interface RecipeLine {
 
 /**
  * The most portions one ingredient covers. Scaling rounds, so the exact quotient only
- * estimates the answer: start there, then walk to the real boundary. Covering is monotone
- * in portions, so the first portion count that no longer covers ends the walk.
+ * estimates the answer: start there, then bracket and binary-search to the real boundary
+ * (capped at `Number.MAX_SAFE_INTEGER`). Covering is monotone in portions.
  */
 function portionsCovered(line: RecipeLine, standardPortions: string): number | null {
-	if (!parseQty(line.quantity).gt(0)) return null;
+	if (!isPositiveQty(line.quantity)) return null;
 	const covers = (portions: number) => line.assessAt(portions).kind === 'ok';
 
 	const onHand = line.assessAt(0);
 	if (!isChecked(onHand)) return null;
-	const base = Decimal.max(new Decimal(standardPortions || 1), 1);
-	let portions = Decimal.max(onHand.onHand, 0).times(base).div(line.quantity).floor().toNumber();
-	while (!covers(portions)) portions -= 1;
-	while (covers(portions + 1)) portions += 1;
-	return portions;
+	const base = isPositiveQty(standardPortions)
+		? Decimal.max(parseQty(standardPortions), 1)
+		: new Decimal(1);
+	const raw = Decimal.max(onHand.onHand, 0).times(base).div(line.quantity).floor();
+	let lo = 0;
+	let hi =
+		raw.isFinite() && raw.lt(Number.MAX_SAFE_INTEGER) ? raw.toNumber() : Number.MAX_SAFE_INTEGER;
+	if (covers(hi)) {
+		if (hi === Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+		lo = hi;
+		let step = 1;
+		while (lo < Number.MAX_SAFE_INTEGER) {
+			const next = Math.min(Number.MAX_SAFE_INTEGER, lo + step);
+			if (!covers(next)) {
+				hi = next;
+				break;
+			}
+			lo = next;
+			if (lo === Number.MAX_SAFE_INTEGER) return Number.MAX_SAFE_INTEGER;
+			step *= 2;
+		}
+	}
+	while (lo + 1 < hi) {
+		const mid = lo + Math.floor((hi - lo) / 2);
+		if (covers(mid)) lo = mid;
+		else hi = mid;
+	}
+	return lo;
 }
 
 function assessRecipe(
@@ -155,24 +185,21 @@ function assessRecipe(
 	masterById: ReadonlyMap<string, ItemMaster>,
 	{ stock, isWholeUnit }: Pick<RecommendRecipesInput, 'stock' | 'isWholeUnit'>
 ): RecipeRecommendation {
+	const standardPortions = isPositiveQty(recipe.standard_portions) ? recipe.standard_portions : '1';
 	const recipeLines: RecipeLine[] = recipe.ingredients.map((ingredient) => {
 		const itemId = ingredient.item_master_id;
 		const item = masterById.get(itemId);
 		const uom = ingredient.uom || (item ? itemMasterUnit(item) : '');
 		const wholeUnit = isWholeUnit(uom);
+		const quantity = isPositiveQty(ingredient.quantity) ? ingredient.quantity : '0';
 		return {
 			itemId,
 			item,
-			quantity: ingredient.quantity,
+			quantity,
 			assessAt: (portions) =>
 				assessIngredientLine({
 					itemId,
-					needed: scaleRecipeIngredientQty(
-						ingredient.quantity,
-						recipe.standard_portions,
-						portions,
-						wholeUnit
-					),
+					needed: scaleRecipeIngredientQty(quantity, standardPortions, portions, wholeUnit),
 					uom,
 					item,
 					onHandBase: stock.get(itemId)
@@ -187,7 +214,7 @@ function assessRecipe(
 	let limiting: LimitingIngredient | null = null;
 	if (checkable) {
 		for (const line of recipeLines) {
-			const portionsAllowed = portionsCovered(line, recipe.standard_portions);
+			const portionsAllowed = portionsCovered(line, standardPortions);
 			if (portionsAllowed !== null && (!limiting || portionsAllowed < limiting.portionsAllowed)) {
 				limiting = {
 					itemId: line.itemId,
