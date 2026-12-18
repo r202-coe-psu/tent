@@ -71,7 +71,6 @@
 </script>
 
 <div class="rounded-xl bg-muted/35 p-3">
-	<p class="mb-2 text-[11px] font-semibold text-muted-foreground">ความคืบหน้าโควตา</p>
 	<ul
 		data-testid="shift-attention-list"
 		class="max-h-36 space-y-1.5 overflow-y-auto pr-1"
