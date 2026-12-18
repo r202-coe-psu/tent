@@ -124,6 +124,14 @@ function isLiveShelterMasterDoc(d: unknown): d is ShelterMaster {
 	return isShelterMasterDoc(d) && !isShelterDeleted(d);
 }
 
+function isAnyShelterDoc(
+	d: unknown
+): d is { _id: string; type: string; code: string; name?: unknown } {
+	if (typeof d !== 'object' || d === null) return false;
+	const doc = d as Record<string, unknown>;
+	return doc.type === 'shelter' && typeof doc.code === 'string';
+}
+
 function isDeletedShelterDoc(d: unknown): d is { _id: string; type: string; code: string } {
 	if (typeof d !== 'object' || d === null) return false;
 	const doc = d as Record<string, unknown>;
@@ -170,6 +178,16 @@ export class SheltersRemoteRepository implements SheltersRepository {
 		const codes = [...new Set(deleted.map((d) => d.code))];
 		shelterStore.deletedCodes = codes;
 		return codes;
+	}
+
+	async listShelterNamesByCode(): Promise<Record<string, string>> {
+		// Lenient guard: tombstones (code + name only) count too — display only (FR-15, D-4).
+		const docs = await this.repo.allByType('shelter', isAnyShelterDoc);
+		const names: Record<string, string> = {};
+		for (const doc of docs) {
+			if (typeof doc.name === 'string' && doc.name) names[doc.code] = doc.name;
+		}
+		return names;
 	}
 }
 
