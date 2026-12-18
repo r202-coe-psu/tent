@@ -305,7 +305,8 @@ async function mockCouch(page: Page, world: World): Promise<{ writes: Record<str
 				must_change_password: false,
 				has_security_question: true,
 				mfa_enrolled: false,
-				pending_mfa: false
+				pending_mfa: false,
+				consent: { agreed: true, agreed_at: '2026-01-01T00:00:00Z', version: '1.0' }
 			})
 		)
 	);
@@ -814,7 +815,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await form.locator('#phone').fill(APPLICANT_PHONE);
 			await form.locator('#occupation').fill(APPLICANT_OCCUPATION);
 			await form.getByRole('button', { name: SKILL_ITEMS[0].label_th }).click();
-			await form.locator('label', { hasText: 'PDPA' }).getByRole('checkbox').check();
+			await form
+				.locator('label', { hasText: 'ความยินยอมให้ใช้ข้อมูลส่วนบุคคล' })
+				.getByRole('checkbox')
+				.check();
 			await form.getByRole('button', { name: /ยืนยันการสมัครและรับตั๋วดิจิทัล/ }).click();
 
 			await expect(page).toHaveURL(/\/volunteer\/ticket\//);
@@ -846,7 +850,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 			const row = page.locator('tr', { hasText: FULL_NAME });
 			await expect(row).toBeVisible();
-			await expect(row.getByText('รอยืนยันตัวตน')).toBeVisible();
+			await expect(row.getByText('ยังรับกะไม่ได้')).toBeVisible();
 			await row.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
 
 			const dialog = page.getByRole('dialog');
@@ -925,7 +929,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 				.first()
 				.click();
 			const form = page.locator('form');
-			await form.locator('label', { hasText: 'PDPA' }).getByRole('checkbox').check();
+			await form
+				.locator('label', { hasText: 'ความยินยอมให้ใช้ข้อมูลส่วนบุคคล' })
+				.getByRole('checkbox')
+				.check();
 			await form.getByRole('button', { name: /ยืนยันการสมัครและรับตั๋วดิจิทัล/ }).click();
 
 			// A signed-in portal applicant already has a profile — no fresh ticket to view;
@@ -1135,7 +1142,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 		await search.fill('v013');
 		await expect(search).toHaveValue('v013');
 		// A non-search filter is changed too, so the reset below covers every filter, not just search.
-		const shiftFilter = page.getByRole('combobox', { name: 'กรองตามกะ / วันที่' });
+		const shiftFilter = page.getByRole('button', { name: 'กรองตามกะ / วันที่' });
 		const shiftDefault = await shiftFilter.innerText();
 		await shiftFilter.click();
 		await page.getByRole('option').nth(1).click();
@@ -1269,7 +1276,9 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 		// One card for the person, all three shifts on it.
 		await expect(page.getByText(FULL_NAME)).toHaveCount(1);
-		await expect(page.getByText('รอพิจารณา (1 คน · 3 กะในหน้านี้)')).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: /รอพิจารณา\s*\(1 คน · 3 กะในหน้านี้\)/ })
+		).toBeVisible();
 		await expect(page.getByRole('list', { name: 'กะที่สมัคร' }).getByRole('listitem')).toHaveCount(
 			3
 		);

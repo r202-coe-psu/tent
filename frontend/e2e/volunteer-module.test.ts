@@ -330,7 +330,8 @@ async function mockAuthStatus(
 				must_change_password: false,
 				has_security_question: true,
 				mfa_enrolled: false,
-				pending_mfa: false
+				pending_mfa: false,
+				consent: { agreed: true, agreed_at: '2026-01-01T00:00:00Z', version: '1.0' }
 			})
 		)
 	);
@@ -412,7 +413,8 @@ test.describe('Volunteer backoffice module', () => {
 		await expect(page).toHaveURL(/\/back-office\/volunteers\/jobs\/job%3A01JVOLUNTEERE2EJOB$/);
 		await expect(page.getByRole('heading', { name: JOB_DOC.title })).toBeVisible();
 		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toBeVisible();
-		await expect(page.getByRole('tab', { name: /ผู้สมัคร/ })).toContainText('0');
+		// The "N รออนุมัติ" chip only renders when someone is waiting (#1520).
+		await expect(page.getByRole('tab', { name: /ผู้สมัคร/ })).not.toContainText('รออนุมัติ');
 	});
 
 	test('registration staff cannot enter manager volunteer backoffice routes', async ({ page }) => {
