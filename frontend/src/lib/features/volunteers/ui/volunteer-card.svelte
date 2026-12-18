@@ -29,6 +29,7 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { isVolunteerMobile } from '../domain/phone';
 	import * as Table from '$lib/components/ui/table/index.js';
@@ -180,6 +181,23 @@
 		});
 	}
 </script>
+
+{#snippet closeButton()}
+	<Button
+		size="sm"
+		variant="outline"
+		class="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+		aria-label="ปิดใช้งานอาสาสมัคร"
+		aria-describedby={closeBlockedReason ? `volunteer-close-blocked-${volunteer._id}` : undefined}
+		onclick={() => (deleteDialogOpen = true)}
+		disabled={deactivateMutation.isPending ||
+			volunteer.status === 'inactive' ||
+			closeBlockedReason !== null}
+	>
+		<Trash2 class="h-3.5 w-3.5" />
+		ปิดใช้งาน
+	</Button>
+{/snippet}
 
 <Table.Row>
 	<!-- ข้อมูลบุคคล (VOLUNTEER INFO) -->
@@ -384,31 +402,27 @@
 					</Button>
 				{/if}
 
-				<Button
-					size="sm"
-					variant="outline"
-					class="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
-					aria-label="ปิดใช้งานอาสาสมัคร"
-					aria-describedby={closeBlockedReason
-						? `volunteer-close-blocked-${volunteer._id}`
-						: undefined}
-					onclick={() => (deleteDialogOpen = true)}
-					disabled={deactivateMutation.isPending ||
-						volunteer.status === 'inactive' ||
-						closeBlockedReason !== null}
-				>
-					<Trash2 class="h-3.5 w-3.5" />
-					ปิดใช้งาน
-				</Button>
+				{#if closeBlockedReason && volunteer.status !== 'inactive'}
+					<Tooltip.Provider delayDuration={150}>
+						<Tooltip.Root>
+							<Tooltip.Trigger>
+								{#snippet child({ props })}
+									<!-- A disabled button gets no pointer events, so the span carries the tooltip. -->
+									<span {...props} class="inline-flex" tabindex="0">
+										{@render closeButton()}
+									</span>
+								{/snippet}
+							</Tooltip.Trigger>
+							<Tooltip.Content class="max-w-64 text-center">{closeBlockedReason}</Tooltip.Content>
+						</Tooltip.Root>
+					</Tooltip.Provider>
+					<span class="sr-only" id={`volunteer-close-blocked-${volunteer._id}`}>
+						{closeBlockedReason}
+					</span>
+				{:else}
+					{@render closeButton()}
+				{/if}
 			</div>
-			{#if closeBlockedReason && volunteer.status !== 'inactive'}
-				<p
-					id={`volunteer-close-blocked-${volunteer._id}`}
-					class="text-caption text-muted-foreground"
-				>
-					{closeBlockedReason}
-				</p>
-			{/if}
 		</div>
 	</Table.Cell>
 </Table.Row>
