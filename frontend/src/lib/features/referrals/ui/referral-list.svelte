@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shelterCodeLabel, useShelterNamesByCode } from '$lib/features/shelters';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
@@ -155,10 +156,15 @@
 		return getEvacueeName(group.sample);
 	}
 
+	// CR-277 FR-15 (D-4): name the shelter a code points at, hard-deleted ones too (tombstone).
+	const shelterNamesQuery = useShelterNamesByCode();
+	const shelterLabel = (code: string | null | undefined) =>
+		shelterCodeLabel(code, shelterNamesQuery.data);
+
 	/** Outgoing tab shows where it goes; incoming tab shows where it came from. */
 	function counterpartLabel(referral: Referral): string {
-		if (direction === 'incoming') return referral.shelter_code || '-';
-		return referral.to_shelter_code || referral.to_org?.name || '-';
+		if (direction === 'incoming') return shelterLabel(referral.shelter_code) || '-';
+		return shelterLabel(referral.to_shelter_code) || referral.to_org?.name || '-';
 	}
 
 	// Both are off while the next page loads, so a late response cannot land on a page the user left.

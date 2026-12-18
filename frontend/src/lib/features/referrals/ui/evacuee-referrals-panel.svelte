@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shelterCodeLabel, useShelterNamesByCode } from '$lib/features/shelters';
 	import { RadioGroup } from 'bits-ui';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Info from '@lucide/svelte/icons/info';
@@ -108,6 +109,10 @@
 		const request = pendingSend;
 		if (request) return submit(request.formData, request.intent);
 	}
+	// CR-277 FR-15 (D-4): name the shelter a code points at, hard-deleted ones too (tombstone).
+	const shelterNamesQuery = useShelterNamesByCode();
+	const shelterLabel = (code: string | null | undefined) =>
+		shelterCodeLabel(code, shelterNamesQuery.data);
 </script>
 
 {#snippet planeIcon()}
@@ -212,7 +217,7 @@
 								{/if}
 							</span>
 							<span class="text-[13px] text-[#64748B]">
-								ไป {referral.to_org?.name ?? referral.to_shelter_code ?? '-'}
+								ไป {referral.to_org?.name ?? (shelterLabel(referral.to_shelter_code) || '-')}
 							</span>
 							<span class="{CHIP} mt-0.5 self-start" style={status.style}>{status.label}</span>
 						</span>

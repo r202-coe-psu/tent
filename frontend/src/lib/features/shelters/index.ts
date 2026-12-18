@@ -110,6 +110,7 @@ export {
 	filterDeletedShelters,
 	isHardDeleteConfirmed,
 	operationStatusLabel,
+	shelterCodeLabel,
 	type DeletedShelterFilter,
 	type ShelterTombstone
 } from './domain/shelter-delete';

@@ -95,3 +95,16 @@ export function buildShelterTombstone(
 		schema_v: master.schema_v ?? schemaV
 	};
 }
+
+/**
+ * CR-277 FR-15 (D-4): how a screen names a shelter it only knows by code — "ชื่อ (รหัส)" when the
+ * registry knows the name (live, soft-deleted or tombstone), else the code. Display only.
+ */
+export function shelterCodeLabel(
+	code: string | null | undefined,
+	namesByCode: Readonly<Record<string, string>> | null | undefined
+): string {
+	if (!code) return '';
+	const name = namesByCode?.[code];
+	return name ? `${name} (${code})` : code;
+}

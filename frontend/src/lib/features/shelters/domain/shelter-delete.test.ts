@@ -3,6 +3,7 @@ import {
 	buildShelterTombstone,
 	filterDeletedShelters,
 	isHardDeleteConfirmed,
+	shelterCodeLabel,
 	operationStatusLabel
 } from './shelter-delete';
 import { isShelterDeleted, isShelterTombstone } from './schema';
@@ -102,5 +103,14 @@ describe('buildShelterTombstone (CR-277 FR-14 step 5)', () => {
 		const t = buildShelterTombstone(master, 'sa2', '2026-12-18T01:02:03.000Z', 13);
 		expect(isShelterTombstone(t)).toBe(true);
 		expect(isShelterDeleted(t)).toBe(true);
+	});
+});
+
+describe('shelterCodeLabel (CR-277 FR-15, D-4)', () => {
+	it('names the code when the registry knows it, else shows the code', () => {
+		expect(shelterCodeLabel('SH010', { SH010: 'ศูนย์วัดใหม่' })).toBe('ศูนย์วัดใหม่ (SH010)');
+		expect(shelterCodeLabel('SH011', { SH010: 'ศูนย์วัดใหม่' })).toBe('SH011');
+		expect(shelterCodeLabel('SH011', undefined)).toBe('SH011');
+		expect(shelterCodeLabel(null, {})).toBe('');
 	});
 });
