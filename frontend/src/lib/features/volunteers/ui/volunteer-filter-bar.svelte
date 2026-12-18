@@ -14,8 +14,8 @@
 	 * The roster only reads the active shelter (remote-first, CONTRIBUTING.md §4), so there is
 	 * no shelter picker; the disabled "ทุกศูนย์พักพิง" placeholder was dropped (#1520).
 	 *
-	 * Laid out like a job's applicants toolbar (#1520): search and "ล้างตัวกรอง" on one row,
-	 * the pickers in one even grid, every control the same height and always on screen.
+	 * Laid out like a job's applicants toolbar (#1520): search on top, the pickers in one even grid, and "ล้างตัวกรอง" at the bottom right;
+	 * every control is always on screen.
 	 *
 	 * "บุคลากร" (personnel type) filters on `volunteer.personnel_type`
 	 * (CR-095, schema_v 3) client-side, same pattern as `source`.
@@ -120,8 +120,8 @@
 </script>
 
 <div role="search" aria-label="ค้นหาและกรองอาสา" class="space-y-2" data-testid="people-toolbar">
-	<div class="flex items-center gap-2">
-		<div class="relative min-w-0 flex-1">
+	<div>
+		<div class="relative min-w-0">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
 			/>
@@ -133,16 +133,6 @@
 				class="h-10 rounded-xl bg-background pl-9 shadow-xs"
 			/>
 		</div>
-		<Button
-			type="button"
-			variant="ghost"
-			size="sm"
-			class="h-10 shrink-0"
-			disabled={!anySet}
-			onclick={clearAll}
-		>
-			ล้างตัวกรอง
-		</Button>
 	</div>
 
 	<div class="grid grid-cols-2 gap-2 lg:grid-cols-5">
@@ -221,5 +211,18 @@
 				</Select.Content>
 			</Select.Root>
 		</div>
+	</div>
+
+	<div class="flex justify-end">
+		<Button
+			type="button"
+			variant="ghost"
+			size="sm"
+			class="h-9 shrink-0"
+			disabled={!anySet}
+			onclick={clearAll}
+		>
+			ล้างตัวกรอง
+		</Button>
 	</div>
 </div>
