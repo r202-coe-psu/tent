@@ -222,6 +222,7 @@
 				{#each filteredEvents as event (event.key)}
 					<div class="rounded-xl border border-border p-3.5">
 						<div class="flex flex-wrap items-center gap-2">
+							<span class="text-body font-bold text-foreground">{event.volunteerName}</span>
 							{#if event.kind === 'check_out'}
 								<span
 									class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-overline font-bold text-amber-700 ring-1 ring-amber-200"
@@ -237,26 +238,27 @@
 									เช็คอิน
 								</span>
 							{/if}
-							<span
-								class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
-							>
-								{#if event.group === 'self'}
-									<Smartphone class="h-3 w-3" />
-								{:else if event.group === 'staff'}
-									<UserCog class="h-3 w-3" />
-								{/if}
-								{event.sourceLabel} (Source)
-							</span>
-							<span class="text-body font-bold text-foreground">{event.volunteerName}</span>
 							<span class="ml-auto text-overline font-normal text-muted-foreground"
 								>{formatTs(event.ts)}</span
 							>
 						</div>
-						<div class="mt-2 grid grid-cols-1 gap-1 text-caption sm:grid-cols-2">
-							<p class="text-muted-foreground">
-								ผู้ทำรายการ:
-								<span class="block font-medium text-foreground">{event.actorLine}</span>
-							</p>
+						<div class="mt-2 grid grid-cols-1 gap-2 text-caption sm:grid-cols-2">
+							<div class="text-muted-foreground">
+								ทำรายการโดย
+								<span class="mt-0.5 flex flex-wrap items-center gap-1.5">
+									<span
+										class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
+									>
+										{#if event.group === 'self'}
+											<Smartphone class="h-3 w-3" />
+										{:else if event.group === 'staff'}
+											<UserCog class="h-3 w-3" />
+										{/if}
+										{event.sourceLabel}
+									</span>
+									<span class="font-medium text-foreground">{event.actorLine}</span>
+								</span>
+							</div>
 							<p class="text-muted-foreground">
 								เหตุผล / หมายเหตุ:
 								<span class="block font-medium text-foreground">{event.noteLine}</span>
