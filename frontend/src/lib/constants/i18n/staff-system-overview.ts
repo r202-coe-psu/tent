@@ -45,7 +45,7 @@ const th = {
 	colPresent: 'ปัจจุบัน',
 	colForecast: 'คาดการณ์',
 	colPresentPct: 'อัตราความจุ (ปัจจุบัน)',
-	colForecastPct: '% ความจุ (คาดการณ์)',
+	colForecastPct: 'อัตราความจุ (คาดการณ์)',
 	colCheckin: 'เข้า',
 	colCheckout: 'ออก',
 	colMap: 'ตำแหน่งบนแผนที่',
