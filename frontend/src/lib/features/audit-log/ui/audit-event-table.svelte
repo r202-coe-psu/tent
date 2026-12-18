@@ -4,6 +4,7 @@
 	import type { AuditEventView } from '../domain/audit-query';
 	import { auditEntityLabel, auditEventLabel } from '../domain/labels';
 	import AuditActionBadge from './audit-action-badge.svelte';
+	import AuditModuleBadge from './audit-module-badge.svelte';
 	import AuditEventDialog from './audit-event-dialog.svelte';
 	import { actorLabel, hasDetails, keyOf, shortIdOf } from './audit-event-view';
 
@@ -22,6 +23,7 @@
 				<Table.Head class={HEAD_CLASS}>วันที่</Table.Head>
 				<Table.Head class={HEAD_CLASS}>เวลา</Table.Head>
 				<Table.Head class={HEAD_CLASS}>การดำเนินการ</Table.Head>
+				<Table.Head class={HEAD_CLASS}>ฝ่าย</Table.Head>
 				<Table.Head class={HEAD_CLASS}>ข้อมูลที่เกี่ยวข้อง</Table.Head>
 				<Table.Head class={HEAD_CLASS}>ผู้ดำเนินการ</Table.Head>
 				{#if showShelter}
@@ -41,6 +43,9 @@
 					</Table.Cell>
 					<Table.Cell class="max-w-64 min-w-56 px-4 py-3 whitespace-normal">
 						<AuditActionBadge action={item.action} label={auditEventLabel(item.event)} />
+					</Table.Cell>
+					<Table.Cell class="px-4 py-3 whitespace-normal">
+						{#if item.module}<AuditModuleBadge module={item.module} />{/if}
 					</Table.Cell>
 					<Table.Cell class="min-w-56 px-4 py-3 whitespace-normal">
 						<p class="font-semibold wrap-anywhere text-slate-900">

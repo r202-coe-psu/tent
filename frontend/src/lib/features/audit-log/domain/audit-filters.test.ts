@@ -15,6 +15,19 @@ describe('audit filter form', () => {
 		expect(form).toEqual({ ...EMPTY_AUDIT_FILTER_FORM, actor: 'sm', from_date: '2026-11-01' });
 	});
 
+	it('keeps a known module and drops an unknown one', () => {
+		const read = (search: string) => auditFilterFormFromParams(new URLSearchParams(search));
+		expect(read('module=kitchen').module).toBe('kitchen');
+		expect(read('module=billing').module).toBe('');
+		expect(auditFilterFormToParams({ ...EMPTY_AUDIT_FILTER_FORM, module: 'pr' }).toString()).toBe(
+			'module=pr'
+		);
+		expect(auditFiltersFromForm({ ...EMPTY_AUDIT_FILTER_FORM, module: 'pr' }, null).module).toBe(
+			'pr'
+		);
+		expect(auditFiltersFromForm(EMPTY_AUDIT_FILTER_FORM, null).module).toBeUndefined();
+	});
+
 	it('drops days that do not exist and an end before the start', () => {
 		const read = (search: string) => auditFilterFormFromParams(new URLSearchParams(search));
 		expect(read('from_date=2026-13-01&to_date=2026-02-31')).toEqual(EMPTY_AUDIT_FILTER_FORM);

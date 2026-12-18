@@ -88,8 +88,9 @@
 								{@render changeValue(change.field, change.to)}
 							</td>
 						{:else}
-							<td class="{VALUE_CLASS} text-slate-600">-</td>
-							<td class="{VALUE_CLASS} text-slate-600">-</td>
+							{@const hidden = change.masked ? 'ไม่แสดงค่าเพื่อความปลอดภัย' : '-'}
+							<td class="{VALUE_CLASS} text-slate-600">{hidden}</td>
+							<td class="{VALUE_CLASS} text-slate-600">{hidden}</td>
 						{/if}
 					</tr>
 				{/each}

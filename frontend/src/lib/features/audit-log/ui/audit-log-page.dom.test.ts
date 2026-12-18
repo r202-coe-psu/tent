@@ -106,6 +106,7 @@ describe('audit log page', () => {
 			'วันที่',
 			'เวลา',
 			'การดำเนินการ',
+			'ฝ่าย',
 			'ข้อมูลที่เกี่ยวข้อง',
 			'ผู้ดำเนินการ',
 			'ศูนย์',
@@ -114,7 +115,7 @@ describe('audit log page', () => {
 		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
 			td.textContent?.replace(/\s+/g, ' ').trim()
 		);
-		expect(cells.slice(0, 3)).toEqual(['16 ธ.ค. 2569', '01:42', 'แก้ไขข้อมูลศูนย์']);
+		expect(cells.slice(0, 4)).toEqual(['16 ธ.ค. 2569', '01:42', 'แก้ไขข้อมูลศูนย์', '']);
 
 		click('ดูรายละเอียด');
 		const rows = [...document.body.querySelectorAll('[role=dialog] tbody tr')].map((row) =>
@@ -139,7 +140,51 @@ describe('audit log page', () => {
 		const cells = [...document.body.querySelectorAll('tbody td')].map((td) =>
 			td.textContent?.replace(/\s+/g, ' ').trim()
 		);
-		expect(cells.slice(4)).toEqual(['ไม่ทราบผู้ดำเนินการ', 'ส่วนกลาง', '— ไม่มีรายละเอียด']);
+		expect(cells.slice(5)).toEqual(['ไม่ทราบผู้ดำเนินการ', 'ส่วนกลาง', '— ไม่มีรายละเอียด']);
+	});
+
+	it('names the department of an entry in a badge of its colour, and leaves older entries empty', async () => {
+		fetchMock.mockResolvedValue({
+			items: [
+				event(1, { module: 'kitchen' }),
+				event(2, { module: 'system' }),
+				event(3, { module: undefined })
+			],
+			total: 3,
+			capped: false
+		});
+		render();
+		await vi.waitFor(() => expect(document.body.querySelector('tbody td')).not.toBeNull());
+		const cells = [...document.body.querySelectorAll('tbody tr')].map(
+			(row) => row.children[3] as HTMLElement
+		);
+		expect(cells.map((cell) => cell.textContent?.trim())).toEqual(['ครัว', 'ระบบ', '']);
+		expect(cells[0].querySelector('span')?.className).toContain('bg-domain-kitchen-subtle');
+		expect(cells[1].querySelector('span')?.className).toContain('bg-slate-100');
+		expect(cells[2].querySelector('span')).toBeNull();
+	});
+
+	it('shows no value for a masked change, in words', async () => {
+		fetchMock.mockResolvedValue({
+			items: [
+				event(1, {
+					entity: { type: 'user', id: 'u1', label: 'สมชาย' },
+					changes: [{ field: 'password', masked: true }, { field: 'contact' }]
+				})
+			],
+			total: 1,
+			capped: false
+		});
+		render();
+		await vi.waitFor(() => expect(text()).toContain('สมชาย'));
+		click('ดูรายละเอียด');
+		const rows = [...document.body.querySelectorAll('[role=dialog] tbody tr')].map((row) =>
+			[...row.children].slice(1).map((cell) => cell.textContent?.trim())
+		);
+		expect(rows).toEqual([
+			['ไม่แสดงค่าเพื่อความปลอดภัย', 'ไม่แสดงค่าเพื่อความปลอดภัย'],
+			['-', '-']
+		]);
 	});
 
 	const pager = (label: string) =>
@@ -284,6 +329,29 @@ describe('audit log page', () => {
 		expect(gotoMock.mock.calls[0][0]).toBe(
 			'/system-management/audit-log?actor=two&shelter_code=SH002'
 		);
+	});
+
+	it('filters by department with its Thai name, and keeps it in the address', async () => {
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
+		field('audit-module').dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, button: 0 })
+		);
+		field('audit-module').click();
+		const kitchen = () =>
+			[...document.body.querySelectorAll<HTMLElement>('[role=option]')].find(
+				(o) => o.textContent?.trim() === 'ครัว'
+			);
+		await vi.waitFor(() => expect(kitchen()).toBeTruthy());
+		kitchen()!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }));
+		kitchen()!.click();
+		flushSync();
+		click('ค้นหา');
+		expect(gotoMock.mock.calls[0][0]).toBe('/system-management/audit-log?module=kitchen');
+		await vi.waitFor(() =>
+			expect(fetchMock.mock.lastCall?.[0]).toMatchObject({ module: 'kitchen', page: 1 })
+		);
+		expect(field('audit-module').textContent).toContain('ครัว');
 	});
 
 	it('offers the central log next to the shelters', async () => {

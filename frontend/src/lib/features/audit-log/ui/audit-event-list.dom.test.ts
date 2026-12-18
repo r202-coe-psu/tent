@@ -50,6 +50,22 @@ describe('AuditEventList', () => {
 		expect(dialog).toContain('โดย สมศรี ใจงาม');
 	});
 
+	it('names the department of an entry, and nothing for an older one', () => {
+		instance = mount(AuditEventList, {
+			target: document.body,
+			props: {
+				items: [
+					{ ...item, module: 'registration' },
+					{ ...item, _id: 'audit:02' }
+				]
+			}
+		});
+		const rows = [...document.body.querySelectorAll('li')].map((li) => li.textContent ?? '');
+		expect(rows[0]).toContain('ทะเบียน');
+		expect(rows[0]).toContain('ฝ่าย');
+		expect(rows[1]).not.toContain('ฝ่าย');
+	});
+
 	it('says in words when a side of the change has no value', () => {
 		const created = { ...item, changes: [{ field: 'capacity', from: null, to: 0 }] };
 		instance = mount(AuditEventList, { target: document.body, props: { items: [created] } });

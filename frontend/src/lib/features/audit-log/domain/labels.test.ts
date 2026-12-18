@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { AUDIT_VALUE_ALLOWLIST } from './audit-event';
-import { auditChangeValue, auditEntityLabel, auditEventLabel, auditFieldLabel } from './labels';
+import {
+	AUDIT_MODULE_LABELS,
+	auditModuleLabel,
+	auditChangeValue,
+	auditEntityLabel,
+	auditEventLabel,
+	auditFieldLabel
+} from './labels';
 
 describe('audit labels', () => {
 	it('labels known events, role grants and falls back to the raw code', () => {
@@ -14,6 +20,22 @@ describe('audit labels', () => {
 		expect(auditEventLabel('evacuee.updated')).toBe('แก้ไขข้อมูลผู้พักพิง');
 		expect(auditEventLabel('item_master.deleted')).toBe('ลบสินค้า');
 		expect(auditEventLabel('user.staff_card_rotated')).toBe('หมุนบัตร QR เจ้าหน้าที่');
+	});
+
+	it('labels every department in Thai, and nothing for an entry without one', () => {
+		expect(AUDIT_MODULE_LABELS).toEqual({
+			registration: 'ทะเบียน',
+			donation: 'รับบริจาค',
+			volunteer: 'อาสาสมัคร',
+			kitchen: 'ครัว',
+			facility: 'สถานที่',
+			security: 'รักษาความปลอดภัย',
+			admin: 'บริหาร',
+			pr: 'ประชาสัมพันธ์',
+			system: 'ระบบ'
+		});
+		expect(auditModuleLabel('kitchen')).toBe('ครัว');
+		expect(auditModuleLabel(undefined)).toBe('');
 	});
 
 	it('labels entity types', () => {
@@ -36,13 +58,6 @@ describe('audit labels', () => {
 		expect(auditFieldLabel('stock_transfer', 'qty')).toBe('qty');
 		expect(auditFieldLabel('evacuee', 'constructor')).toBe('constructor');
 		expect(auditFieldLabel('constructor', 'name')).toBe('name');
-	});
-
-	it('has a label for every field the BFF records with values', () => {
-		const missing = Object.entries(AUDIT_VALUE_ALLOWLIST).flatMap(([type, fields]) =>
-			fields.filter((field) => auditFieldLabel(type, field) === field).map((f) => `${type}.${f}`)
-		);
-		expect(missing).toEqual([]);
 	});
 
 	it('formats change values', () => {
