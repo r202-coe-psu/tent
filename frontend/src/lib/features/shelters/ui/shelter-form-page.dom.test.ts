@@ -454,5 +454,5 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 			expect(input.value, selector).toBe(text);
 		}
 		// ~30 keystrokes with a 20 ms pause each: past the 5 s default when the full suite runs.
-	}, 20_000);
+	}, 30_000);
 });

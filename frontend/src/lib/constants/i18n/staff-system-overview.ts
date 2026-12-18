@@ -60,7 +60,7 @@ const th = {
 		cancelled: 'ยกเลิกศูนย์',
 		unknown: 'ไม่ทราบสถานะ'
 	} as Record<string, string>,
-	externalBadge: 'ศูนย์อพยพภายนอก',
+	externalBadge: 'ศูนย์พักพิงภายนอก',
 
 	// ---- filter bar
 	filterSiteKind: 'ประเภทศูนย์',

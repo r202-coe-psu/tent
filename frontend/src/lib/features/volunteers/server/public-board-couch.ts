@@ -52,7 +52,7 @@ export async function loadCouchBoard<
 	if (shelters.length === 0) {
 		shelters.push({
 			code: 'SH001',
-			name: 'มหาวิทยาลัยสงขลานครินทร์ (ศูนย์อพยพหลักระดับจังหวัด)',
+			name: 'มหาวิทยาลัยสงขลานครินทร์ (ศูนย์พักพิงหลักระดับจังหวัด)',
 			db: 'shelter_sh001'
 		});
 	}
