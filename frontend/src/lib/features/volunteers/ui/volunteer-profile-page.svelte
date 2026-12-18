@@ -170,6 +170,7 @@
 			key: ProfileSectionKey;
 			title: string;
 			icon: Component<{ class?: string }>;
+			tile: string;
 			state: RowState;
 		}[]
 	>(() => {
