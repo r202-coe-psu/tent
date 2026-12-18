@@ -70,7 +70,8 @@
 		checkingPhone = false,
 		onPhoneBlur,
 		phoneFirst = false,
-		hideIdentityDetails = false
+		hideIdentityDetails = false,
+		section = 'all'
 	}: {
 		first_name?: string;
 		last_name?: string;
@@ -98,6 +99,7 @@
 		onPhoneBlur?: (e: FocusEvent) => void;
 		phoneFirst?: boolean;
 		hideIdentityDetails?: boolean;
+		section?: 'all' | 'basic' | 'details';
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
@@ -764,6 +766,18 @@
 		{@render countryCell()}
 		{@render religionCell()}
 	</div>
+{:else if section === 'details'}
+	<div class="space-y-4">
+		<div class="grid gap-3 sm:grid-cols-2">
+			{@render cardTypeCell()}
+			{@render cardNumberCell()}
+		</div>
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+			{@render birthYearCell()}
+			{@render ageCell()}
+		</div>
+		{@render religionCell()}
+	</div>
 {:else}
 	<div class="space-y-4">
 		{#if phoneFirst}
@@ -778,7 +792,7 @@
 
 		{@render nicknameCell()}
 
-		{#if !hideIdentityDetails}
+		{#if !hideIdentityDetails && section !== 'basic'}
 			<!-- Identity Document -->
 			<div class="grid gap-3 sm:grid-cols-2">
 				{@render cardTypeCell()}
@@ -788,7 +802,7 @@
 
 		<!-- Birth Year & Age stack on mobile (M10); Gender full-row ≥44px (M2) -->
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-			{#if !hideIdentityDetails}
+			{#if !hideIdentityDetails && section !== 'basic'}
 				{@render birthYearCell()}
 				{@render ageCell()}
 			{/if}
@@ -798,7 +812,7 @@
 		<!-- Nationality & Religion -->
 		<div class="grid gap-3 sm:grid-cols-2">
 			{@render countryCell()}
-			{#if !hideIdentityDetails}
+			{#if !hideIdentityDetails && section !== 'basic'}
 				{@render religionCell()}
 			{/if}
 		</div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	highlightParts,
 	isShelterFull,
 	isShelterSearchQuery,
 	pickableShelters,
@@ -45,5 +46,21 @@ describe('visibleShelterCount', () => {
 		expect(visibleShelterCount(25, 3)).toBe(25);
 		expect(visibleShelterCount(4, 1)).toBe(4);
 		expect(visibleShelterCount(4, 0)).toBe(4);
+	});
+});
+
+describe('highlightParts', () => {
+	it('marks every case-insensitive match', () => {
+		expect(highlightParts('Hat Yai School HAT', 'hat')).toEqual([
+			{ text: 'Hat', match: true },
+			{ text: ' Yai School ', match: false },
+			{ text: 'HAT', match: true }
+		]);
+	});
+
+	it('returns the text unmarked for an empty query or no match', () => {
+		expect(highlightParts('หาดใหญ่', ' ')).toEqual([{ text: 'หาดใหญ่', match: false }]);
+		expect(highlightParts('หาดใหญ่', 'สงขลา')).toEqual([{ text: 'หาดใหญ่', match: false }]);
+		expect(highlightParts('', 'x')).toEqual([]);
 	});
 });

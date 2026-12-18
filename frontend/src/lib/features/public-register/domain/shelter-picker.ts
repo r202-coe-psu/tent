@@ -42,3 +42,25 @@ export function isShelterFull(
 export function visibleShelterCount(total: number, pages: number): number {
 	return Math.min(total, Math.max(pages, 1) * SHELTER_SEARCH_PAGE_SIZE);
 }
+
+export interface HighlightPart {
+	text: string;
+	match: boolean;
+}
+
+export function highlightParts(text: string, query: string): HighlightPart[] {
+	const needle = query.trim().toLocaleLowerCase();
+	if (!needle || !text) return text ? [{ text, match: false }] : [];
+	const haystack = text.toLocaleLowerCase();
+	const parts: HighlightPart[] = [];
+	let from = 0;
+	let at = haystack.indexOf(needle, from);
+	while (at !== -1) {
+		if (at > from) parts.push({ text: text.slice(from, at), match: false });
+		parts.push({ text: text.slice(at, at + needle.length), match: true });
+		from = at + needle.length;
+		at = haystack.indexOf(needle, from);
+	}
+	if (from < text.length) parts.push({ text: text.slice(from), match: false });
+	return parts;
+}

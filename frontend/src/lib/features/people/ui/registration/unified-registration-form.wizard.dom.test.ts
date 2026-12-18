@@ -264,3 +264,30 @@ describe('UnifiedRegistrationForm — wizard vehicles step', () => {
 		expect(document.body.textContent).toContain('ยานพาหนะ 1 คัน');
 	});
 });
+
+describe('UnifiedRegistrationForm — public wizard', () => {
+	it('puts the phone field first on the primary contact step', async () => {
+		instance = mount(UnifiedRegistrationFormHarness, {
+			target: document.body,
+			props: {
+				client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+				wizard: true,
+				channel: 'public',
+				includeVehiclesAssets: false,
+				onsubmit: vi.fn()
+			}
+		});
+		flushSync();
+		expect(document.querySelector('nav [aria-current="step"]')?.textContent).toContain(
+			'ศูนย์พักพิง'
+		);
+
+		await click(buttonByText('ถัดไป'));
+
+		expect(heading()).toBe('ใครเป็นผู้ติดต่อหลัก?');
+		const fields = [...document.querySelectorAll<HTMLInputElement>('#unified-member-0 input')]
+			.map((input) => input.id)
+			.filter(Boolean);
+		expect(fields[0]).toBe('member-0-phone');
+	});
+});

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import IdCard from '@lucide/svelte/icons/id-card';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import PhoneCall from '@lucide/svelte/icons/phone-call';
@@ -106,7 +107,7 @@
 		/** Bumped by the form on every failed submit — re-opens a collapsed section holding an error. */
 		validationSeq?: number;
 		part?: 'all' | 'identity';
-		layout?: 'accordion' | 'chips';
+		layout?: 'accordion' | 'chips' | 'details';
 		openParts?: string[];
 		phoneFirst?: boolean;
 		onRemove?: () => void;
@@ -282,6 +283,10 @@
 			photoSectionOpen = [...untrack(() => photoSectionOpen), 'photo'];
 		}
 	});
+
+	const moreDetailsOpen = $derived(
+		openParts.includes('more') || identityDetailsHaveError || hasEmergencyError
+	);
 
 	function isPartOpen(id: string): boolean {
 		if (id === 'emergency' && hasEmergencyError) return true;
@@ -974,13 +979,68 @@
 			idPrefix="member-{index}"
 			{phoneFirst}
 			{hideIdentityDetails}
+			section={layout === 'details' && part === 'all' ? 'basic' : 'all'}
 			errors={fieldErrors}
 			checkingCardNumber={isCheckingCard}
 			onCardNumberBlur={handleCardNumberBlur}
 		/>
 	</div>
 
-	{#if part === 'all' && layout === 'chips'}
+	{#if part === 'all' && layout === 'details'}
+		<div class="space-y-2">
+			<p class="text-sm font-semibold text-slate-700">
+				{tw.vulnerableTitle}
+				<span class="font-normal text-slate-500">{tw.vulnerableHint}</span>
+			</p>
+			{@render vulnerableBody()}
+		</div>
+		<div class="space-y-2">
+			<p class="text-sm font-semibold text-slate-700">{t.specialNeedsSection}</p>
+			{@render specialNeedsBody()}
+		</div>
+		<div class="rounded-xl border border-slate-200/80">
+			<button
+				type="button"
+				aria-expanded={moreDetailsOpen}
+				aria-controls="member-more-{index}"
+				disabled={fieldsDisabled}
+				onclick={() => togglePart('more')}
+				class="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+			>
+				<span class="min-w-0">
+					<span class="block text-sm font-semibold text-slate-900">{tw.moreDetailsTitle}</span>
+					<span class="block text-sm text-slate-500">{tw.moreDetailsHint}</span>
+				</span>
+				<ChevronDown
+					class="size-4 shrink-0 text-slate-500 transition-transform {moreDetailsOpen
+						? 'rotate-180'
+						: ''}"
+					aria-hidden="true"
+				/>
+			</button>
+			{#if moreDetailsOpen}
+				<div id="member-more-{index}" class="space-y-4 border-t border-slate-200/80 p-3">
+					<PersonalInfoFields
+						bind:person_id={member.person_id}
+						bind:birth_year={birthYear}
+						bind:age
+						bind:religion={member.religion}
+						bind:religion_other={member.religion_other}
+						disabled={fieldsDisabled}
+						idPrefix="member-{index}"
+						section="details"
+						errors={fieldErrors}
+						checkingCardNumber={isCheckingCard}
+						onCardNumberBlur={handleCardNumberBlur}
+					/>
+					<div class="space-y-3">
+						<p class="text-sm font-semibold text-slate-700">{t.emergencySection}</p>
+						{@render emergencyBody()}
+					</div>
+				</div>
+			{/if}
+		</div>
+	{:else if part === 'all' && layout === 'chips'}
 		<div class="space-y-2">
 			<p class="text-sm font-semibold text-slate-700">
 				{tw.vulnerableTitle}

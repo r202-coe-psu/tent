@@ -22,6 +22,7 @@
 	import { fetchShelterOccupancy } from '../data/public-register.api';
 	import {
 		SHELTER_SEARCH_DEBOUNCE_MS,
+		highlightParts,
 		isShelterFull,
 		isShelterSearchQuery,
 		pickableShelters,
@@ -387,7 +388,7 @@
 									>
 										<span class="min-w-0">
 											<span class="block text-base font-semibold text-slate-900"
-												>{shelter.name}</span
+												>{@render highlighted(shelter.name)}</span
 											>
 											<span class="block text-sm text-slate-600">
 												{[
@@ -473,4 +474,14 @@
 		<MapPin class="size-3.5" aria-hidden="true" />
 		{capacityText(shelter)}
 	</span>
+{/snippet}
+
+{#snippet highlighted(text: string)}
+	{#each highlightParts(text, query) as part, index (index)}
+		{#if part.match}
+			<mark class="rounded bg-amber-100 px-0.5 text-inherit">{part.text}</mark>
+		{:else}
+			{part.text}
+		{/if}
+	{/each}
 {/snippet}

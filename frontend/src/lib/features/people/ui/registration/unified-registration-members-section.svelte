@@ -353,7 +353,7 @@
 		primaryContactPhone={isJoiningExistingHousehold
 			? primaryContactPhone
 			: (members[0]?.phone ?? null)}
-		layout={layout === 'split' ? 'chips' : 'accordion'}
+		layout={layout === 'split' ? 'chips' : 'details'}
 		bind:openParts
 		onRemove={() => onremove?.(editingIndex!)}
 		onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
