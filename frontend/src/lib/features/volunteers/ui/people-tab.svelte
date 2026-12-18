@@ -247,16 +247,18 @@
 			bind:source={sourceFilter}
 			bind:personnelType={personnelTypeFilter}
 			bind:account={accountFilter}
-		/>
-
-		{#if statFilter === 'pending'}
-			<VolunteerApprovalChips
-				countAll={pendingCount}
-				countIdentity={pendingIdentityCount}
-				countSkillCert={pendingSkillCount}
-				bind:selected={approvalChip}
-			/>
-		{/if}
+		>
+			{#snippet leading()}
+				{#if statFilter === 'pending'}
+					<VolunteerApprovalChips
+						countAll={pendingCount}
+						countIdentity={pendingIdentityCount}
+						countSkillCert={pendingSkillCount}
+						bind:selected={approvalChip}
+					/>
+				{/if}
+			{/snippet}
+		</VolunteerFilterBar>
 	</div>
 
 	{#if volunteersQuery.isPending}

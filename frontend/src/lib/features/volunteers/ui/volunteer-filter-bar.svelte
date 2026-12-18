@@ -20,6 +20,7 @@
 	 * "บุคลากร" (personnel type) filters on `volunteer.personnel_type`
 	 * (CR-095, schema_v 3) client-side, same pattern as `source`.
 	 */
+	import type { Snippet } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -40,7 +41,8 @@
 		shiftStatus = $bindable<ShiftAssignmentStatus | ''>(''),
 		source = $bindable<VolunteerSource | ''>(''),
 		personnelType = $bindable<PersonnelType | ''>(''),
-		account = $bindable<AccountFilter>('')
+		account = $bindable<AccountFilter>(''),
+		leading
 	}: {
 		search?: string;
 		skill?: string;
@@ -48,6 +50,8 @@
 		source?: VolunteerSource | '';
 		personnelType?: PersonnelType | '';
 		account?: AccountFilter;
+		/** Shown on the bottom row, left of "ล้างตัวกรอง" (e.g. the approval chips). */
+		leading?: Snippet;
 	} = $props();
 
 	// Keep the filter value as the Master Data code. Legacy volunteer documents
@@ -213,12 +217,13 @@
 		</div>
 	</div>
 
-	<div class="flex justify-end">
+	<div class="flex flex-wrap items-center justify-between gap-2">
+		{@render leading?.()}
 		<Button
 			type="button"
 			variant="ghost"
 			size="sm"
-			class="h-9 shrink-0"
+			class="ml-auto h-9 shrink-0"
 			disabled={!anySet}
 			onclick={clearAll}
 		>
