@@ -2832,7 +2832,7 @@
 	{@attach wizard ? undefined : createRegistrationItemSpy()}
 >
 	{#if wizard}
-		<div bind:this={wizardTopEl} class="scroll-mt-24">
+		<div bind:this={wizardTopEl} class="scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)]">
 			{@render wizardHeader?.({ reading: scannerReading })}
 			<RegistrationWizardShell
 				steps={wizardRailSteps}

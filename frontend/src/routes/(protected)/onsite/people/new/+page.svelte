@@ -4,7 +4,6 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { authStore } from '$lib/stores/auth.svelte';
@@ -408,14 +407,6 @@
 				{#snippet wizardHeader({ reading })}
 					<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
 						<div class="min-w-0">
-							<button
-								type="button"
-								onclick={backToQueue}
-								class="mb-1 inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-slate-500 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-							>
-								<ChevronLeft class="size-4" aria-hidden="true" />
-								{td.common.backToQueue}
-							</button>
 							<h1 class="text-2xl font-extrabold tracking-tight text-[#0A2647] sm:text-3xl">
 								{tw.heading}
 							</h1>
