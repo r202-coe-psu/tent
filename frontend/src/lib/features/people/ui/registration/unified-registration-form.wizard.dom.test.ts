@@ -190,3 +190,24 @@ describe('UnifiedRegistrationForm — wizard Enter key', () => {
 		expect(heading()).toBe('ที่อยู่เดิมของครอบครัว');
 	});
 });
+
+describe('UnifiedRegistrationForm — wizard vehicles step', () => {
+	it('asks first and shows vehicles and valuables only after "Yes"', async () => {
+		renderOnsiteWizard();
+		await click(railButton('ยานพาหนะและทรัพย์สิน'));
+
+		expect(heading()).toBe('มียานพาหนะหรือทรัพย์สินมีค่ามาด้วยไหม?');
+		expect(document.querySelector('#family-assets')).toBeNull();
+
+		await click(
+			[...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+				(button) => button.textContent?.trim() === 'มี'
+			)
+		);
+		expect(document.querySelector('#family-assets')).not.toBeNull();
+
+		await click(buttonByText('รถจักรยานยนต์'));
+		expect(document.querySelectorAll('[data-testid="wizard-vehicle-row"]')).toHaveLength(1);
+		expect(document.body.textContent).toContain('ยานพาหนะ 1 คัน');
+	});
+});

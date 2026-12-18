@@ -1924,6 +1924,15 @@
 		const count = countRegistrationFieldsToFix(shownEntries);
 		return wizardAlertKind === 'save' ? tw.fixFieldsToSave(count) : tw.fixFieldsToContinue(count);
 	});
+	const onsiteFooterSummary = $derived(
+		[
+			tw.footerMembers(summaryTotalMembers),
+			summaryTotalPets > 0 ? tw.footerPets(summaryTotalPets) : '',
+			(household.vehicles?.length ?? 0) > 0 ? tw.vehiclesCount(household.vehicles?.length ?? 0) : ''
+		]
+			.filter(Boolean)
+			.join(' · ')
+	);
 	const wizardFocusTitle = $derived(
 		editingMemberIndex !== null
 			? tw.editMemberTitle
@@ -2915,6 +2924,7 @@
 							}
 						}
 						bind:assetDescription
+						variant="wizard"
 						pending={fieldsLocked}
 						onDirty={markDirty}
 					/>
@@ -3026,7 +3036,7 @@
 									{tw.consentNeedFirst}
 								</p>
 							{:else if channel === 'onsite'}
-								<p class="text-slate-500 tabular-nums">{tw.footerMembers(summaryTotalMembers)}</p>
+								<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
 							{/if}
 						</div>
 						<div class="ml-auto flex flex-wrap justify-end gap-2">
