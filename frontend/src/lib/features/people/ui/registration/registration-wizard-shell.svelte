@@ -38,7 +38,7 @@
 </script>
 
 <div
-	class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+	class="overflow-clip rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
 	data-testid="registration-wizard"
 >
 	<div class="border-b border-slate-200/80 px-4 py-3 lg:hidden">
@@ -133,21 +133,23 @@
 		</div>
 
 		{#if showSummary && summaryItems}
-			<aside class="hidden border-l border-slate-200/80 p-4 xl:block">
-				<div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-					<h2 class="text-sm font-semibold text-slate-900">{t.summaryTitle}</h2>
+			<aside class="hidden py-6 pr-6 xl:block">
+				<div
+					class="sticky top-[calc(var(--registration-sticky-top,0px)+1rem)] rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+				>
+					<h2 class="text-sm font-semibold text-slate-700">{t.summaryTitle}</h2>
 					<dl class="mt-3 space-y-3">
 						{#each summaryItems as item (item.id)}
-							<div class="flex items-start gap-2">
+							<div class="flex items-start gap-2.5">
 								{#if item.value}
-									<Check
-										class="mt-0.5 size-4 shrink-0 text-emerald-600"
-										aria-label={t.statusComplete}
-									/>
-								{:else}
 									<span
-										class="mt-1 size-3 shrink-0 rounded-full border border-slate-300 bg-slate-100"
-										aria-hidden="true"
+										class="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white"
+									>
+										<Check class="size-3.5" strokeWidth={3} aria-hidden="true" />
+										<span class="sr-only">{t.statusComplete}</span>
+									</span>
+								{:else}
+									<span class="mt-0.5 size-5 shrink-0 rounded-full bg-slate-200" aria-hidden="true"
 									></span>
 								{/if}
 								<div class="min-w-0">
@@ -155,7 +157,7 @@
 									<dd
 										class="text-sm break-words {item.value
 											? 'font-semibold text-slate-900'
-											: 'text-slate-500'}"
+											: 'text-slate-400'}"
 									>
 										{item.value ?? t.notFilled}
 									</dd>
@@ -164,7 +166,9 @@
 						{/each}
 					</dl>
 					{#if summaryNote}
-						<p class="mt-4 border-t border-slate-200/80 pt-3 text-xs text-slate-500">
+						<p
+							class="mt-4 border-t border-slate-200/80 pt-3 text-xs leading-relaxed text-slate-500"
+						>
 							{summaryNote}
 						</p>
 					{/if}
