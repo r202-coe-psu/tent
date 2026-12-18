@@ -381,6 +381,17 @@ export const DISTRIBUTION_LOG_DAY_MANGO_INDEX = {
 	type: 'json' as const
 };
 
+/**
+ * Mango index for one evacuee's distribution logs (`listByRecipient`, evacuee profile food tab,
+ * #1646). Same definition as the `distlog-type-recipient-status-idx` entry of
+ * `TICKET_DISTRIBUTION_MANGO_INDEXES`, which no deploy path ever created.
+ */
+export const DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX = {
+	index: { fields: ['type', 'recipient_id', 'status'] },
+	name: 'distlog-type-recipient-status-idx',
+	type: 'json' as const
+};
+
 /** Mango index definitions required by Ticket & Distribution queries (schema.md §6 / §8 / CR-121). */
 export const TICKET_DISTRIBUTION_MANGO_INDEXES = [
 	{

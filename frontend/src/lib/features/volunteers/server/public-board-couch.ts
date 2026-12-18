@@ -3,6 +3,7 @@
  * public board's fallback while FastAPI is unreachable or failing. Server-only.
  */
 import { adminRaw } from '$lib/server/couch-admin';
+import { isShelterDeleted } from '$lib/features/shelters/server';
 import type { FallbackJob, FallbackShelter } from './public-board-fallback';
 
 interface CouchAllDocsRow<T = Record<string, unknown>> {
@@ -37,7 +38,8 @@ export async function loadCouchBoard<
 	if (regRes.status === 200 && Array.isArray(regData?.rows)) {
 		for (const r of regData.rows) {
 			const doc = r.doc;
-			if (doc && doc.type === 'shelter' && doc.code) {
+			// CR-277 FR-4: a deleted shelter is off the public plane.
+			if (doc && doc.type === 'shelter' && doc.code && !isShelterDeleted(doc)) {
 				shelters.push({
 					code: doc.code,
 					name: doc.name || doc.code,
@@ -50,7 +52,7 @@ export async function loadCouchBoard<
 	if (shelters.length === 0) {
 		shelters.push({
 			code: 'SH001',
-			name: 'มหาวิทยาลัยสงขลานครินทร์ (ศูนย์อพยพหลักระดับจังหวัด)',
+			name: 'มหาวิทยาลัยสงขลานครินทร์ (ศูนย์พักพิงหลักระดับจังหวัด)',
 			db: 'shelter_sh001'
 		});
 	}

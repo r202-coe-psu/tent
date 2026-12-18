@@ -41,6 +41,8 @@ const EVENT_LABELS: Record<string, string> = {
 	'shelter.zone_reopened': 'เปิดโซนอีกครั้ง',
 	'shelter.storage_point_changed': 'แก้ไขจุดเก็บของ',
 	'shelter.imported': 'นำเข้าจาก Excel',
+	'shelter.soft_deleted': 'ลบศูนย์',
+	'shelter.restored': 'กู้คืนศูนย์',
 	'user.created': 'สร้างผู้ใช้',
 	'user.updated': 'แก้ไขผู้ใช้',
 	'user.roles_changed': 'เปลี่ยนสิทธิ์ผู้ใช้',

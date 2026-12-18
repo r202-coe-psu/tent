@@ -58,7 +58,7 @@ describe('masterToSummary', () => {
 			type: 'shelter',
 			schema_v: 12,
 			code: 'SH001',
-			name: 'ศูนย์อพยพโรงเรียนหาดใหญ่วิทยาลัย',
+			name: 'ศูนย์พักพิงโรงเรียนหาดใหญ่วิทยาลัย',
 			site_kind: 'evacuation_center',
 			created_at: '2026-01-01T00:00:00Z',
 			updated_at: '2026-01-01T00:00:00Z',

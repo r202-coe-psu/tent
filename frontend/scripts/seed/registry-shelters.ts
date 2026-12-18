@@ -16,6 +16,7 @@ import {
 	buildValidateDocUpdate,
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
@@ -56,7 +57,7 @@ import {
 export const REGISTRY_SHELTERS = [
 	{
 		code: SH001_CODE,
-		name: 'ศูนย์อพยพศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์',
+		name: 'ศูนย์พักพิงศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์',
 		name_short: 'ศูนย์กีฬา ม.อ.',
 		operating_org: 'มหาวิทยาลัยสงขลานครินทร์ วิทยาเขตหาดใหญ่',
 		location: {
@@ -125,7 +126,7 @@ export const REGISTRY_SHELTERS = [
 	},
 	{
 		code: SH002_CODE,
-		name: 'ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่',
+		name: 'ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่',
 		name_short: 'สนง.เทศบาลนครหาดใหญ่',
 		operating_org: 'เทศบาลนครหาดใหญ่',
 		delivery_note: 'รถบรรทุกเกิน 6 ล้อเข้าไม่ได้ ให้จอดลงของที่ลานหน้าอาคาร',
@@ -178,7 +179,7 @@ export const REGISTRY_SHELTERS = [
 	},
 	{
 		code: SH003_CODE,
-		name: 'ศูนย์อพยพสำนักงานเทศบาลเมืองบ้านพรุ',
+		name: 'ศูนย์พักพิงสำนักงานเทศบาลเมืองบ้านพรุ',
 		operating_org: 'เทศบาลเมืองบ้านพรุ',
 		delivery_note: 'ทางเข้าซอยแคบ รถเกิน 4 ล้อเข้าไม่ได้ช่วง 07:00–09:00 น.',
 		location: {
@@ -502,6 +503,7 @@ async function deployMangoIndexes(db: string): Promise<void> {
 		...REQUISITION_TICKET_MANGO_INDEXES,
 		...BULK_RETURN_ENTRY_MANGO_INDEXES,
 		DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+		DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 		DAILY_SOP_ROLE_MANGO_INDEX,
 		DONATION_RECEIVED_MANGO_INDEX,
 		DONATION_RECEIVED_PHONE_MANGO_INDEX,

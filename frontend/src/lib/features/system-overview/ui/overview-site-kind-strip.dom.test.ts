@@ -8,7 +8,7 @@ import type { OverviewSummary } from '../domain/schemas';
 const items = [
 	{
 		code: 'evacuation_center',
-		label_th: 'ศูนย์อพยพ',
+		label_th: 'ศูนย์พักพิง',
 		label_en: 'Evacuation center',
 		status: 'active'
 	},
@@ -55,7 +55,7 @@ describe('OverviewSiteKindStrip (CR-266)', () => {
 	it('shows one card per active kind in master order, including zero counts', () => {
 		const cards = render(summary({ evacuation_center: 3, host_house: 2 }));
 		expect(cards).toEqual([
-			'ศูนย์อพยพ 3 ศูนย์',
+			'ศูนย์พักพิง 3 ศูนย์',
 			'บ้านพี่เลี้ยง 2 ศูนย์',
 			'ค่ายสนาม 0 ศูนย์',
 			'ศูนย์ภายนอก 0 ศูนย์',
