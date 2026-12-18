@@ -13,6 +13,8 @@
 	import Package from '@lucide/svelte/icons/package';
 	import Save from '@lucide/svelte/icons/save';
 	import { toast } from 'svelte-sonner';
+	import { defaults, superForm } from 'sveltekit-superforms';
+	import { zod4Client } from 'sveltekit-superforms/adapters';
 	import * as Dialog from '$lib/components/ui/dialog';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
@@ -36,6 +38,7 @@
 		assessableRoles,
 		canCompleteRoleDraft,
 		createEmptyRoleDraft,
+		dailySopRoleFormSchema,
 		dailySopBangkokDate,
 		historyNeedsMorePages,
 		hasRoleDraftInput,
@@ -97,7 +100,21 @@
 
 	const resetHistory = useResetDailySopRoleList();
 
-	let draft = $state<DailySopRoleDraft>({});
+	const sopForm = superForm(defaults({ answers: {} }, zod4Client(dailySopRoleFormSchema)), {
+		SPA: true,
+		dataType: 'json',
+		validators: zod4Client(dailySopRoleFormSchema),
+		validationMethod: 'oninput',
+		resetForm: false,
+		taintedMessage: null
+	});
+	const { form: formData, errors: formErrors, validateForm } = sopForm;
+	const draft = $derived<DailySopRoleDraft>($formData.answers);
+
+	/** `userEdit` taints the form so Superforms validates the edited field live. */
+	function setDraft(next: DailySopRoleDraft, userEdit = false): void {
+		formData.set({ answers: next }, { taint: userEdit });
+	}
 	let hydratedId = $state('');
 	let isSaving = $state(false);
 	let saveSuccessOpen = $state(false);
@@ -171,6 +188,11 @@
 		historyNeedsMorePages(historyRows, availableRoles, Boolean(historyQuery.hasNextPage))
 	);
 	const activeAssessment = $derived(selectedQuery.data ?? null);
+	const questionVersion = $derived(
+		activeAssessment
+			? (activeAssessment.question_set_version ?? 'daily-sop-role-v1')
+			: 'daily-sop-role-v2'
+	);
 	const stockShelterCode = $derived(activeAssessment?.shelter_code ?? shelterCode);
 	const stockQuery = useDailySopStockStatus(
 		() => stockShelterCode,
@@ -190,13 +212,15 @@
 		}));
 	});
 	const progress = $derived(
-		selectedRole ? roleAssessmentProgress(effectiveDraft, selectedRole.code) : null
+		selectedRole ? roleAssessmentProgress(effectiveDraft, selectedRole.code, questionVersion) : null
 	);
 	const counts = $derived(
-		selectedRole ? summarizeRoleDraft(effectiveDraft, selectedRole.code) : null
+		selectedRole ? summarizeRoleDraft(effectiveDraft, selectedRole.code, questionVersion) : null
 	);
 	const isComplete = $derived(
-		Boolean(selectedRole && canCompleteRoleDraft(effectiveDraft, selectedRole.code))
+		Boolean(
+			selectedRole && canCompleteRoleDraft(effectiveDraft, selectedRole.code, questionVersion)
+		)
 	);
 	const canSave = $derived(
 		Boolean(
@@ -237,7 +261,7 @@
 		if (!selectedRole || !latestConflictAssessment) return [];
 		const latestDraft = roleDraftFromAssessment(latestConflictAssessment);
 		const initialDraft = baseDraft ?? createEmptyRoleDraft(selectedRole.code);
-		return questionsForRole(selectedRole.code).flatMap((question) => {
+		return questionsForRole(selectedRole.code, questionVersion).flatMap((question) => {
 			const initial = initialDraft[question.id];
 			const local = draft[question.id];
 			const server = latestDraft[question.id];
@@ -273,7 +297,7 @@
 		const assessment = selectedQuery.data;
 		if (!id || !role) {
 			hydratedId = '';
-			draft = {};
+			setDraft({});
 			baseAssessment = null;
 			baseDraft = null;
 			revisionConflict = false;
@@ -289,7 +313,7 @@
 		baseDraft = cloneRoleDraft(
 			assessment ? roleDraftFromAssessment(assessment) : createEmptyRoleDraft(role.code)
 		);
-		draft = cloneRoleDraft(baseDraft);
+		setDraft(cloneRoleDraft(baseDraft));
 		hydratedId = contextKey;
 		revisionConflict = false;
 		latestConflictAssessment = undefined;
@@ -347,34 +371,39 @@
 	function setStatus(id: string, status: DailySopRoleStatus): void {
 		const current = draft[id];
 		if (!current) return;
-		draft = { ...draft, [id]: { ...current, status } };
+		setDraft({ ...draft, [id]: { ...current, status } }, true);
 		if (status === 'Fail' || notesRequired(status)) detailsOpen[id] = true;
 	}
 
 	function setText(id: string, key: 'notes' | 'observations', text: string): void {
 		const current = draft[id];
 		if (!current) return;
-		draft = { ...draft, [id]: { ...current, [key]: text } };
+		setDraft({ ...draft, [id]: { ...current, [key]: text } }, true);
 	}
 
-	function setMeasuredValue(id: string, key: string, text: string): void {
+	function setMeasuredValue(id: string, key: string, input: HTMLInputElement): void {
+		const text = input.value;
 		const current = draft[id];
 		if (!current) return;
 		metricFieldsTouched = {
 			...metricFieldsTouched,
 			[id]: [...new Set([...(metricFieldsTouched[id] ?? []), key])]
 		};
-		const parsed = text.trim() === '' ? null : Number(text);
-		draft = {
-			...draft,
-			[id]: {
-				...current,
-				measured_values: {
-					...current.measured_values,
-					[key]: parsed !== null && Number.isFinite(parsed) ? parsed : null
+		// A number input reports "" for non-numeric text; keep NaN so Zod flags it.
+		const parsed = input.validity.badInput ? Number.NaN : text.trim() === '' ? null : Number(text);
+		setDraft(
+			{
+				...draft,
+				[id]: {
+					...current,
+					measured_values: {
+						...current.measured_values,
+						[key]: parsed
+					}
 				}
-			}
-		};
+			},
+			true
+		);
 	}
 
 	function systemMetricValuesForQuestion(questionId: string): Record<string, number> {
@@ -453,7 +482,7 @@
 		const initial = baseDraft ?? createEmptyRoleDraft(selectedRole.code);
 		const server = roleDraftFromAssessment(latestConflictAssessment);
 		const merged = cloneRoleDraft(server);
-		for (const question of questionsForRole(selectedRole.code)) {
+		for (const question of questionsForRole(selectedRole.code, questionVersion)) {
 			const baseAnswer = initial[question.id];
 			const localAnswer = draft[question.id];
 			const serverAnswer = server[question.id];
@@ -468,7 +497,7 @@
 		}
 		baseAssessment = latestConflictAssessment;
 		baseDraft = cloneRoleDraft(server);
-		draft = cloneRoleDraft(merged);
+		setDraft(cloneRoleDraft(merged));
 		revisionConflict = false;
 		latestConflictAssessment = undefined;
 		mergeChoices = {};
@@ -492,11 +521,29 @@
 		}).format(new Date(value));
 	}
 
-	function missingNoteQuestionId(): string | null {
-		if (!selectedRole) return null;
+	/** Zod error for one field of a question, e.g. `('q1', 'measured_values', 'occupants')`. */
+	function fieldError(questionId: string, ...path: string[]): string | undefined {
+		let node: unknown = ($formErrors.answers as Record<string, unknown> | undefined)?.[questionId];
+		for (const key of path) node = (node as Record<string, unknown> | undefined)?.[key];
+		return Array.isArray(node) ? (node[0] as string | undefined) : undefined;
+	}
+
+	/** First question (in display order) with a Zod error, and the field to focus. */
+	function firstInvalidField(
+		errors: Record<string, Record<string, unknown> | undefined> | undefined
+	): { questionId: string; elementId: string } | null {
 		for (const question of questions) {
-			const answer = effectiveDraft[question.id];
-			if (answer && notesRequired(answer.status) && !answer.notes.trim()) return question.id;
+			const answerErrors = errors?.[question.id];
+			if (!answerErrors) continue;
+			const measured = answerErrors.measured_values as Record<string, unknown> | undefined;
+			const metricKey = measured ? Object.keys(measured).find((key) => measured[key]) : undefined;
+			if (metricKey)
+				return { questionId: question.id, elementId: `daily-sop-${question.id}-${metricKey}` };
+			const textKey = (['notes', 'observations'] as const).find((key) => answerErrors[key]);
+			return {
+				questionId: question.id,
+				elementId: `daily-sop-${question.id}-${textKey ?? 'notes'}`
+			};
 		}
 		return null;
 	}
@@ -507,26 +554,31 @@
 			toast.error('วันที่ผ่านมาเปิดดูได้อย่างเดียว ไม่สามารถบันทึกผลได้');
 			return;
 		}
-		const missingNoteId = missingNoteQuestionId();
-		if (missingNoteId) {
-			const position = questions.findIndex((item) => item.id === missingNoteId) + 1;
-			detailsOpen[missingNoteId] = true;
-			toast.error(`ข้อ ${position}: กรุณาระบุข้อมูลที่ยังรอ`);
+		const validation = await validateForm({ update: true });
+		const invalid = validation.valid
+			? null
+			: firstInvalidField(
+					validation.errors.answers as Record<string, Record<string, unknown> | undefined>
+				);
+		if (invalid) {
+			const position = questions.findIndex((item) => item.id === invalid.questionId) + 1;
+			detailsOpen[invalid.questionId] = true;
+			toast.error(`ข้อ ${position}: กรุณาแก้ไขข้อมูลที่ไม่ถูกต้อง`);
 			await tick();
 			document
-				.getElementById(`role-question-${missingNoteId}`)
+				.getElementById(`role-question-${invalid.questionId}`)
 				?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-			document.getElementById(`daily-sop-${missingNoteId}-notes`)?.focus({ preventScroll: true });
+			document.getElementById(invalid.elementId)?.focus({ preventScroll: true });
 			return;
 		}
 		const saveContextKey = formContextKey;
-		if (!hasRoleDraftInput(effectiveDraft, selectedRole.code)) {
+		if (!hasRoleDraftInput(effectiveDraft, selectedRole.code, questionVersion)) {
 			toast.error('กรุณาบันทึกผลประเมินหรือค่าที่ประเมินได้อย่างน้อยหนึ่งข้อ');
 			return;
 		}
 		const draftBeforeSave = cloneRoleDraft(effectiveDraft);
 		const suggestions = Object.fromEntries(
-			questionsForRole(selectedRole.code).map((question) => [
+			questionsForRole(selectedRole.code, questionVersion).map((question) => [
 				question.id,
 				systemMetricValuesForQuestion(question.id)
 			])
@@ -536,7 +588,8 @@
 			baseDraft ?? createEmptyRoleDraft(selectedRole.code),
 			selectedRole.code,
 			suggestions,
-			sopRatios ?? undefined
+			sopRatios ?? undefined,
+			questionVersion
 		);
 		isSaving = true;
 		try {
@@ -561,11 +614,11 @@
 			const savedDraft = cloneRoleDraft(roleDraftFromAssessment(saved));
 			baseDraft = savedDraft;
 			if (
-				questionsForRole(selectedRole.code).every((question) =>
+				questionsForRole(selectedRole.code, questionVersion).every((question) =>
 					sameControlAnswer(draftBeforeSave[question.id], draft[question.id])
 				)
 			) {
-				draft = cloneRoleDraft(savedDraft);
+				setDraft(cloneRoleDraft(savedDraft));
 				metricFieldsTouched = {};
 			}
 			saveSuccessOpen = true;
@@ -1392,21 +1445,28 @@
 																<span class="text-muted-foreground">({field.unit})</span></span
 															>
 															<Input
+																class="rounded-lg shadow-2xs"
 																id={'daily-sop-' + question.id + '-' + field.key}
 																type="number"
 																min="0"
 																step={field.step}
-																value={answer.measured_values[field.key] ??
-																	systemMetricValues[field.key] ??
-																	''}
+																value={Number.isNaN(answer.measured_values[field.key])
+																	? ''
+																	: (answer.measured_values[field.key] ??
+																		systemMetricValues[field.key] ??
+																		'')}
+																aria-invalid={Boolean(
+																	fieldError(question.id, 'measured_values', field.key)
+																)}
 																disabled={!canEditSelectedRole || revisionConflict}
 																oninput={(event) =>
-																	setMeasuredValue(
-																		question.id,
-																		field.key,
-																		event.currentTarget.value
-																	)}
+																	setMeasuredValue(question.id, field.key, event.currentTarget)}
 															/>
+															{#if fieldError(question.id, 'measured_values', field.key)}
+																<span class="text-xs text-destructive">
+																	{fieldError(question.id, 'measured_values', field.key)}
+																</span>
+															{/if}
 														</label>
 													{/each}
 												</div>
@@ -1437,6 +1497,7 @@
 												></span
 											>
 											<Textarea
+												class="rounded-lg shadow-2xs"
 												id={'daily-sop-' + question.id + '-observations'}
 												rows={3}
 												value={answer?.observations ?? ''}
@@ -1445,6 +1506,11 @@
 													setText(question.id, 'observations', event.currentTarget.value)}
 												placeholder="เช่น จำนวน เวลา หรือจุดที่เกี่ยวข้อง"
 											/>
+											{#if fieldError(question.id, 'observations')}
+												<span class="text-xs text-destructive">
+													{fieldError(question.id, 'observations')}
+												</span>
+											{/if}
 										</label>
 										<label class="grid gap-1.5 text-sm">
 											<span>

@@ -1,29 +1,98 @@
 import { describe, expect, it } from 'vitest';
-import { canWriteShelterRecipe, canWriteShelterCatalog } from './catalog-permissions';
+import {
+	canManageShelterCatalog,
+	canWriteShelterRecipe,
+	canWriteShelterCatalog
+} from './catalog-permissions';
 
 describe('canWriteShelterCatalog', () => {
-	it.each([['system_admin'], ['shelter_manager'], ['warehouse_staff'], ['supply_coordinator']])(
-		'allows %s',
+	it('allows system_admin', () => {
+		expect(canWriteShelterCatalog(['system_admin'], 'SH001')).toBe(true);
+	});
+
+	it.each([['shelter_manager'], ['warehouse_staff'], ['supply_coordinator']])(
+		'allows %s of the shelter',
 		(role) => {
-			expect(canWriteShelterCatalog([role])).toBe(true);
+			expect(canWriteShelterCatalog(['shelter:SH001', `SH001:${role}`], 'SH001')).toBe(true);
 		}
 	);
 
 	it('allows donation_staff (CR-227), flat or shelter-scoped', () => {
-		expect(canWriteShelterCatalog(['donation_staff'])).toBe(true);
-		expect(canWriteShelterCatalog(['shelter:SH001', 'SH001:donation_staff'])).toBe(true);
-	});
-
-	it('allows a shelter-scoped warehouse capability', () => {
-		expect(canWriteShelterCatalog(['SH001:warehouse_staff'])).toBe(true);
+		expect(canWriteShelterCatalog(['shelter:SH001', 'donation_staff'], 'SH001')).toBe(true);
+		expect(canWriteShelterCatalog(['shelter:SH001', 'SH001:donation_staff'], 'SH001')).toBe(true);
 	});
 
 	it.each([['registration_staff'], ['kitchen_staff'], ['volunteer']])('denies %s', (role) => {
-		expect(canWriteShelterCatalog([role])).toBe(false);
+		expect(canWriteShelterCatalog(['shelter:SH001', `SH001:${role}`], 'SH001')).toBe(false);
 	});
 
 	it('denies an empty role list', () => {
-		expect(canWriteShelterCatalog([])).toBe(false);
+		expect(canWriteShelterCatalog([], 'SH001')).toBe(false);
+	});
+});
+
+describe('canWriteShelterCatalog without a shelter', () => {
+	it('allows only system_admin', () => {
+		expect(canWriteShelterCatalog(['system_admin'], null)).toBe(true);
+		expect(canWriteShelterCatalog(['shelter:SH001', 'SH001:shelter_manager'], null)).toBe(false);
+		expect(canWriteShelterCatalog(['shelter:SH001', 'SH001:warehouse_staff'], undefined)).toBe(
+			false
+		);
+	});
+});
+
+describe('canWriteShelterCatalog in the selected shelter (#1468)', () => {
+	const managerOfSh001StaffOfSh002 = [
+		'shelter:SH001',
+		'shelter:SH002',
+		'SH001:shelter_manager',
+		'SH002:registration_staff'
+	];
+
+	it('allows the manager in the shelter they manage', () => {
+		expect(canWriteShelterCatalog(managerOfSh001StaffOfSh002, 'SH001')).toBe(true);
+	});
+
+	it('denies the same user in a shelter where they are only registration staff', () => {
+		expect(canWriteShelterCatalog(managerOfSh001StaffOfSh002, 'SH002')).toBe(false);
+	});
+});
+
+describe('canManageShelterCatalog: write buttons in the catalog tabs (#1468)', () => {
+	const managerOfSh001StaffOfSh002 = [
+		'shelter:SH001',
+		'shelter:SH002',
+		'SH001:shelter_manager',
+		'SH002:registration_staff'
+	];
+
+	it('allows the manager in the shelter they manage', () => {
+		expect(canManageShelterCatalog(managerOfSh001StaffOfSh002, 'SH001')).toBe(true);
+	});
+
+	it('hides the buttons for the same user in a shelter they do not manage', () => {
+		expect(canManageShelterCatalog(managerOfSh001StaffOfSh002, 'SH002')).toBe(false);
+	});
+
+	it.each([['SH001:warehouse_staff'], ['SH001:supply_coordinator']])(
+		'allows %s only in their own shelter',
+		(role) => {
+			expect(canManageShelterCatalog(['shelter:SH001', role], 'SH001')).toBe(true);
+			expect(canManageShelterCatalog(['shelter:SH001', role], 'SH002')).toBe(false);
+		}
+	);
+
+	it('keeps donation_staff out of the catalog tabs', () => {
+		expect(canManageShelterCatalog(['shelter:SH001', 'SH001:donation_staff'], 'SH001')).toBe(false);
+	});
+
+	it('allows system_admin, with or without a shelter', () => {
+		expect(canManageShelterCatalog(['system_admin'], 'SH002')).toBe(true);
+		expect(canManageShelterCatalog(['system_admin'], null)).toBe(true);
+	});
+
+	it('denies a shelter manager when no shelter is selected', () => {
+		expect(canManageShelterCatalog(['shelter:SH001', 'SH001:shelter_manager'], null)).toBe(false);
 	});
 });
 

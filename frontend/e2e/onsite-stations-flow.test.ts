@@ -65,7 +65,7 @@ test.use({ actionTimeout: 15_000 });
 
 const SHELTER_NAME = `E2E Onsite ${RUN_ID}`;
 const ZONE_NAME = 'โซนทดสอบ E2E';
-const ZONE_CODE = 'Z1';
+const ZONE_CODE = 'Z2';
 const LAST_NAME = `Onsite${RUN_ID}`;
 const HEAD_ID = fictitiousNationalId(Number.parseInt(RUN_ID, 36) % 1e11);
 const MEMBER_ID = fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 3) % 1e11);
@@ -273,6 +273,10 @@ test.describe(
 
 				await checkInByScan(desk, ids[head.firstName], others, ZONE_CODE);
 				await expectStay(desk, head, STAY_STATUS.active, ZONE_NAME);
+
+				// Preset reason (data-reason "กลับบ้าน"), as opposed to the free-text "other" above.
+				await checkOutByScan(desk, ids[member.firstName], [head.firstName], 'กลับบ้าน');
+				await expectStay(desk, member, STAY_STATUS.checkedOut);
 			});
 
 			await desk.context().close();

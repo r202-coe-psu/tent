@@ -41,7 +41,7 @@ describe('getPreRegStatusInfo', () => {
 
 	it('identifies checked_out', () => {
 		const res = getPreRegStatusInfo('checked_out', 'checked_out@SH001', true);
-		expect(res.label).toBe('เช็คเอาต์');
+		expect(res.label).toBe('ออกจากศูนย์แล้ว');
 		expect(res.isEntered).toBe(true);
 	});
 

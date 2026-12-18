@@ -50,7 +50,7 @@
 			dotClass: 'bg-purple-500'
 		},
 		checked_out: {
-			label: 'เช็คเอาต์',
+			label: 'ออกจากศูนย์แล้ว',
 			badgeClass:
 				'border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300',
 			dotClass: 'bg-slate-400'

@@ -131,6 +131,8 @@ export {
 	resolveRevertZone,
 	REVERT_TARGET_STATUSES,
 	normalizeCheckoutRemark,
+	composeCheckoutReason,
+	type CheckoutReasonChoice,
 	statusChangeHandlerKind,
 	maskNationalId,
 	collectMemberRuleIssues,
@@ -171,6 +173,12 @@ export {
 	type HousingTypeSelectItem,
 	type MasterHousingItem
 } from './domain/housing-type-ui';
+
+export {
+	consentGiverRelations,
+	type ConsentGivenBy,
+	type ConsentGiverRelations
+} from './domain/consent-giver-relations';
 
 export { startStaffStationVisit } from './application/station-log';
 
@@ -400,6 +408,7 @@ export {
 	useHouseholds,
 	useHousehold,
 	useHouseholdMembers,
+	useEvacueesNamingAsEmergencyContact,
 	useHouseholdsPaginated,
 	listMatchingEvacueeIds,
 	listMatchingHouseholdIds,
@@ -447,6 +456,9 @@ export {
 	openEvacueeRow
 } from './ui/search-scan/evacuee-queue-navigation';
 export { default as EvacueeProfileView } from './ui/evacuee-profile/evacuee-profile-view.svelte';
+export { default as EmergencyContactOfList } from './ui/evacuee-profile/relations/emergency-contact-of-list.svelte';
+export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
+export { default as ConsentGiverCard } from './ui/evacuee-profile/relations/consent-giver-card.svelte';
 export { default as RegistrationShell } from './ui/registration/registration-shell.svelte';
 export { default as EvacueeList } from './ui/search-scan/evacuee-list.svelte';
 export { default as HouseholdForm } from './ui/household-form/household-form.svelte';

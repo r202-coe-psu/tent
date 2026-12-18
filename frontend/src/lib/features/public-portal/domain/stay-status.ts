@@ -30,7 +30,7 @@ export const PUBLIC_STAY_STATUS_LABELS: Record<'th' | 'en', Record<PublicStaySta
 		in_shelter: 'พักพิงอยู่ในศูนย์',
 		temporary_leave: 'ออกชั่วคราว',
 		transferred: 'ย้ายศูนย์',
-		checked_out: 'เช็คเอาต์',
+		checked_out: 'ออกจากศูนย์แล้ว',
 		deceased: 'เสียชีวิต',
 		cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 	},

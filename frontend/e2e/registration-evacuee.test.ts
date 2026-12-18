@@ -58,7 +58,12 @@ import {
 } from './helpers/couch';
 import { acceptFullConsent } from './helpers/consent';
 import { injectSession } from './helpers/login';
-import { decodeQrImage, fillAllergyTags, fillConditionTags } from './helpers/onsite';
+import {
+	checkOutByScan,
+	decodeQrImage,
+	fillAllergyTags,
+	fillConditionTags
+} from './helpers/onsite';
 
 // ─── Run identity ──────────────────────────────────────────────────────────────
 
@@ -100,7 +105,7 @@ const STATUS = {
 	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 	active: 'เข้าพักแล้ว',
 	roomConfirmed: 'ยืนยันถึงโซนแล้ว',
-	checkedOut: 'เช็คเอาต์'
+	checkedOut: 'ออกจากศูนย์แล้ว'
 } as const;
 
 // ─── Shelter toggles (shelter edit page → "คุณสมบัติการปฏิบัติการ") ────────────
@@ -128,7 +133,7 @@ const TOGGLE_SELECTOR: Record<keyof Toggles, string> = {
 const TOGGLE_KEYS = Object.keys(TOGGLE_SELECTOR) as Array<keyof Toggles>;
 
 async function openShelterEditor(page: Page): Promise<void> {
-	await page.goto('/back-office/shelters/edit/SH001');
+	await page.goto('/back-office/shelters/edit/SH001?tab=features');
 	await expect(page.locator(TOGGLE_SELECTOR.preRegistration)).toBeVisible({ timeout: 20_000 });
 }
 
@@ -155,7 +160,7 @@ async function setToggles(page: Page, target: Partial<Toggles>): Promise<Toggles
 		changed = true;
 	}
 	if (changed) {
-		await page.getByRole('button', { name: 'บันทึกข้อมูล' }).first().click();
+		await page.getByRole('button', { name: 'บันทึกการตั้งค่าฟีเจอร์' }).click();
 		await expect(page.getByText('อัปเดตข้อมูลศูนย์พักพิง SH001 สำเร็จ').first()).toBeVisible({
 			timeout: 20_000
 		});
@@ -567,21 +572,6 @@ async function scanAndSelectOnly(page: Page, payload: string, others: string[]):
 		const box = page.locator('label', { hasText: other }).locator('input[type=checkbox]');
 		if (await box.isEnabled()) await box.uncheck();
 	}
-}
-
-/** Check out through the scan page; the reason goes in the check-out dialog. */
-async function checkOutByScan(
-	page: Page,
-	id: string,
-	others: string[],
-	reason: string
-): Promise<void> {
-	await scanAndSelectOnly(page, id, others);
-	await page.getByRole('button', { name: 'เช็คเอาต์', exact: true }).click();
-	const dialog = page.getByRole('dialog', { name: 'เหตุผลการเช็คเอาต์' });
-	await dialog.getByLabel('เหตุผลการเช็คเอาต์').fill(reason);
-	await dialog.getByRole('button', { name: 'ยืนยันเช็คเอาต์' }).click();
-	await expect(page.getByText('เช็คเอาต์สำเร็จ 1 คน')).toBeVisible({ timeout: 15_000 });
 }
 
 /** Check in through the scan page; someone with no zone to return to gets the zone dialog. */

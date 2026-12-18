@@ -1,13 +1,14 @@
 <!-- src/lib/features/catalog/ui/recipe-form.svelte -->
 <script lang="ts">
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Form from '$lib/components/ui/form/index.js';
 	import * as Field from '$lib/components/ui/field/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
-	import { recipeInputSchema, type Recipe } from '../domain/catalog';
+	import { RECIPE_DESCRIPTION_MAX_LENGTH, recipeInputSchema, type Recipe } from '../domain/catalog';
 	import {
 		useRecipe,
 		useCreateRecipe,
@@ -75,6 +76,7 @@
 				ingredients: [{ item_master_id: '', quantity: '1', uom: '' }],
 				standard_portions: '100',
 				standard_duration_hours: '1',
+				description: '',
 				deactivated: false
 			}
 		}),
@@ -91,16 +93,16 @@
 					createdBy: authStore.user?.name ?? 'unknown'
 				};
 
-				const submitData = {
-					...validated.data
-				};
+				// An emptied description is dropped from the doc, not stored as ''.
+				const { description, ...formFields } = validated.data;
+				const submitData = description ? { ...formFields, description } : formFields;
 				if (isEdit) {
 					if (!itemRecipeQuery.data) {
 						toast.error('ไม่พบข้อมูลมาสเตอร์ต้นทาง');
 						return;
 					}
 					if (basePath.includes('back-office') && !itemRecipeQuery.data.shelter_code) {
-						const { _rev, ...recipeData } = itemRecipeQuery.data;
+						const { _rev, ...recipeData } = withoutDescription(itemRecipeQuery.data);
 						void _rev;
 						const overrideDoc = {
 							...recipeData,
@@ -117,7 +119,7 @@
 						});
 					} else {
 						const updatedDoc: Recipe = {
-							...itemRecipeQuery.data,
+							...withoutDescription(itemRecipeQuery.data),
 							...submitData
 						};
 						updateMutation.mutate(updatedDoc, {
@@ -145,6 +147,13 @@
 	);
 	const { form: formData, submitting } = form;
 
+	/** Lets a cleared description field remove the stored one instead of keeping it. */
+	function withoutDescription<T extends { description?: string }>(doc: T): Omit<T, 'description'> {
+		const rest: T = { ...doc };
+		delete rest.description;
+		return rest;
+	}
+
 	// Same look as the stock item form (item-master-form.svelte).
 	const sectionClass = $derived(
 		compact
@@ -171,6 +180,7 @@
 			$formData.ingredients = item.ingredients ? JSON.parse(JSON.stringify(item.ingredients)) : [];
 			$formData.standard_portions = item.standard_portions;
 			$formData.standard_duration_hours = item.standard_duration_hours;
+			$formData.description = item.description ?? '';
 			$formData.deactivated = item.deactivated ?? false;
 		}
 	});
@@ -224,19 +234,17 @@
 								{...props}
 								bind:value={$formData.label}
 								placeholder="เช่น ข้าวหอมมะลิ 100%, น้ำดื่ม 600ml"
-								class="h-11 sm:h-10"
+								class="h-10 rounded-lg shadow-2xs"
 							/>
 						{/snippet}
 					</Form.Control>
 					<Form.FieldErrors />
 				</Form.Field>
-				<!-- SECTION 2: รายการส่วนประกอบ (Ingredients / JSON) -->
+				<!-- SECTION 2: รายการวัตถุดิบ -->
 				<section class={sectionClass}>
 					<div class="flex items-center justify-between">
 						<div class="space-y-1">
-							<h2 class="text-sm font-bold text-foreground">
-								รายการส่วนประกอบ (Ingredients / JSON)
-							</h2>
+							<h2 class="text-sm font-bold text-foreground">รายการวัตถุดิบ</h2>
 							<Form.Field {form} name="ingredients">
 								<Form.Control>
 									{#snippet children({ props })}
@@ -299,7 +307,7 @@
 											onblur={() => {
 												if (conv.quantity === '') conv.quantity = '1';
 											}}
-											class="h-11 text-center font-medium sm:h-10"
+											class="h-10 rounded-lg text-center font-medium shadow-2xs"
 										/>
 										{#if qtyMessages.has(index)}
 											<p class="text-xs font-semibold text-destructive">{qtyMessages.get(index)}</p>
@@ -323,7 +331,7 @@
 											type="text"
 											bind:value={conv.uom}
 											placeholder="kg"
-											class="h-11 text-center font-semibold sm:h-10"
+											class="h-10 rounded-lg text-center font-semibold shadow-2xs"
 										/>
 									</div>
 
@@ -361,9 +369,7 @@
 						<Form.Field {form} name="standard_portions" class="space-y-1.5">
 							<Form.Control>
 								{#snippet children({ props })}
-									<Form.Label class="text-sm font-semibold">
-										ยอดกำลังผลิตมาตรฐาน (Portions)
-									</Form.Label>
+									<Form.Label class="text-sm font-semibold">ยอดกำลังผลิตมาตรฐาน (ที่)</Form.Label>
 									<Input
 										{...props}
 										type="text"
@@ -373,7 +379,7 @@
 										oninput={(e) => {
 											$formData.standard_portions = sanitizeInteger(e.currentTarget.value);
 										}}
-										class="h-11 sm:h-10"
+										class="h-10 rounded-lg shadow-2xs"
 									/>
 								{/snippet}
 							</Form.Control>
@@ -395,13 +401,35 @@
 										oninput={(e) => {
 											$formData.standard_duration_hours = sanitizeQuantity(e.currentTarget.value);
 										}}
-										class="h-11 sm:h-10"
+										class="h-10 rounded-lg shadow-2xs"
 									/>
 								{/snippet}
 							</Form.Control>
 							<Form.FieldErrors class="text-xs font-semibold text-destructive" />
 						</Form.Field>
 					</div>
+				</section>
+
+				<!-- SECTION: รายละเอียดสูตร (Description) -->
+				<section class={sectionClass}>
+					<Form.Field {form} name="description">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="text-sm font-semibold">รายละเอียดสูตร</Form.Label>
+								<Textarea
+									{...props}
+									bind:value={$formData.description}
+									maxlength={RECIPE_DESCRIPTION_MAX_LENGTH}
+									rows={4}
+									placeholder="เช่น เครื่องปรุงที่ไม่ตัดสต็อก: น้ำมันพืช 15 มล., น้ำปลา 5 มล."
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.Description>
+							บันทึกเพิ่มเติมของสูตร เช่น ส่วนผสมที่ไม่นับเป็นจำนวนเต็มและไม่ตัดสต็อก
+						</Form.Description>
+						<Form.FieldErrors class="text-xs font-semibold text-destructive" />
+					</Form.Field>
 				</section>
 
 				{#if isEdit}

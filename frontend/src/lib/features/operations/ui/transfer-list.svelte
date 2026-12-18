@@ -7,14 +7,16 @@
 	import { getShelterCode } from '$lib/db/shelter';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import {
-		useTransfers,
+		useTransferHistory,
+		usePendingTransfers,
 		useDispatchTransfer,
 		useReceiveTransfer,
 		useCancelTransfer,
 		useDisputeTransfer,
-		useResumeTransfer
+		useResumeTransfer,
+		useTransferDestinations
 	} from '../application/queries';
-	import { isTransferPending } from '../domain/transfer-pending';
+	import { isTransferPending, mergeTransferPages } from '../domain/transfer-pending';
 	import { transferItemLabel, transferItemNames } from '../domain/transfer-item-label';
 	import { formatUnit, useItemMasters, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { useSupplyItems } from '$lib/features/supply';
@@ -29,6 +31,7 @@
 	} from '../domain/operations';
 	import DispatchConfirmDialog from './dispatch-confirm-dialog.svelte';
 	import TransferDetailSheet from './transfer-detail-sheet.svelte';
+	import TruncatedText from './truncated-text.svelte';
 	import { STATUS_LABEL, statusBadgeClass } from './transfer-status';
 	import Truck from '@lucide/svelte/icons/truck';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
@@ -41,7 +44,8 @@
 	import PackagePlus from '@lucide/svelte/icons/package-plus';
 	import Eye from '@lucide/svelte/icons/eye';
 
-	const transfersQuery = useTransfers();
+	const transfersQuery = useTransferHistory();
+	const pendingQuery = usePendingTransfers();
 	const dispatchMutation = useDispatchTransfer();
 	const receiveMutation = useReceiveTransfer();
 	const cancelMutation = useCancelTransfer();
@@ -49,6 +53,18 @@
 	const resumeMutation = useResumeTransfer();
 
 	const ownShelter = getShelterCode();
+	const OWN_SHELTER_LABEL = 'ศูนย์นี้';
+
+	// Codes alone mean nothing to floor staff — name each shelter, and call our own one "ศูนย์นี้"
+	// (the page heading's word for it).
+	const destinationsQuery = useTransferDestinations();
+	const shelterNames = $derived(
+		new Map((destinationsQuery.data ?? []).map((s) => [s.code, s.name]))
+	);
+	function shelterLabel(code: string): string {
+		if (code === ownShelter) return OWN_SHELTER_LABEL;
+		return shelterNames.get(code) ?? code;
+	}
 
 	// Unfiltered catalog (not `useStockFormItems`): history must name deactivated/merged items too.
 	const supplyItemsQuery = useSupplyItems();
@@ -82,7 +98,9 @@
 	let reasonText = $state('');
 
 	const dispatchRoute = $derived(
-		dispatchTarget ? `${dispatchTarget.from_shelter} → ${dispatchTarget.to_shelter}` : ''
+		dispatchTarget
+			? `${shelterLabel(dispatchTarget.from_shelter)} → ${shelterLabel(dispatchTarget.to_shelter)}`
+			: ''
 	);
 
 	const reasonCopy = $derived(
@@ -116,36 +134,36 @@
 			resumeMutation.isPending
 	);
 
-	const transfers = $derived(transfersQuery.data ?? []);
+	const transfers = $derived(mergeTransferPages(transfersQuery.data?.pages ?? []));
+	const pendingTransfers = $derived(pendingQuery.data ?? []);
 	/** A refused or failed list is not an empty one — say which (#571). */
-	const listForbidden = $derived(transfersQuery.error instanceof TransferForbiddenError);
+	const listForbidden = $derived(
+		transfersQuery.error instanceof TransferForbiddenError ||
+			pendingQuery.error instanceof TransferForbiddenError
+	);
 	// A background refetch that fails keeps the list it already has, so only a refusal or a list
 	// that never loaded replaces the cards with the alert.
 	const listUnavailable = $derived(
-		transfersQuery.isError && (listForbidden || transfersQuery.data === undefined)
+		listForbidden ||
+			(transfersQuery.isError && transfersQuery.data === undefined) ||
+			(pendingQuery.isError && pendingQuery.data === undefined)
 	);
 
 	let detailId = $state<string | null>(null);
 	let detailOpen = $state(false);
-	const detailTransfer = $derived(transfers.find((t) => t._id === detailId) ?? null);
+	const detailTransfer = $derived(
+		pendingTransfers.find((t) => t._id === detailId) ??
+			transfers.find((t) => t._id === detailId) ??
+			null
+	);
 
 	function openDetail(t: StockTransfer) {
 		detailId = t._id;
 		detailOpen = true;
 	}
 
-	const incomingPending = $derived(
-		transfers.filter((t) => t.to_shelter === ownShelter && t.status === 'shipped')
-	);
-	const outgoingPending = $derived(
-		transfers.filter(
-			(t) => t.from_shelter === ownShelter && (t.status === 'requested' || t.status === 'disputed')
-		)
-	);
-
-	function isOutgoing(t: StockTransfer): boolean {
-		return t.from_shelter === ownShelter;
-	}
+	const incomingPending = $derived(pendingTransfers.filter((t) => t.to_shelter === ownShelter));
+	const outgoingPending = $derived(pendingTransfers.filter((t) => t.from_shelter === ownShelter));
 
 	function errorMessage(err: unknown): string {
 		return err instanceof Error ? err.message : 'เกิดข้อผิดพลาด';
@@ -247,6 +265,16 @@
 	}
 </script>
 
+{#snippet route(t: StockTransfer, inTable = false)}
+	<div class={['min-w-0', inTable && 'max-w-64']}>
+		<TruncatedText
+			class="text-sm font-semibold"
+			text="{shelterLabel(t.from_shelter)} → {shelterLabel(t.to_shelter)}"
+		/>
+		<p class="font-mono text-[11px] text-muted-foreground">{t.from_shelter} → {t.to_shelter}</p>
+	</div>
+{/snippet}
+
 <div class="@container flex flex-col gap-4">
 	{#if listUnavailable}
 		<!-- Without this the three cards read "nothing to receive / send / no transfers". -->
@@ -274,10 +302,13 @@
 						variant="outline"
 						size="sm"
 						class="min-h-11"
-						disabled={transfersQuery.isFetching}
-						onclick={() => transfersQuery.refetch()}
+						disabled={transfersQuery.isFetching || pendingQuery.isFetching}
+						onclick={() => {
+							transfersQuery.refetch();
+							pendingQuery.refetch();
+						}}
 					>
-						{transfersQuery.isFetching ? 'กำลังโหลด…' : 'ลองใหม่'}
+						{transfersQuery.isFetching || pendingQuery.isFetching ? 'กำลังโหลด…' : 'ลองใหม่'}
 					</Button>
 				</div>
 			{/if}
@@ -297,7 +328,7 @@
 						</span>
 					{/if}
 				</div>
-				{#if transfersQuery.isLoading}
+				{#if pendingQuery.isLoading}
 					<p class="text-sm text-muted-foreground">กำลังโหลด…</p>
 				{:else if incomingPending.length === 0}
 					<p class="text-sm text-muted-foreground">ไม่มีรายการรอตรวจรับ</p>
@@ -308,9 +339,7 @@
 								class="flex flex-col gap-3 rounded-xl border border-sky-200/80 bg-sky-50/40 p-3 sm:flex-row sm:items-center sm:justify-between"
 							>
 								<div class="min-w-0 space-y-1">
-									<p class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</p>
+									{@render route(t)}
 									<p class="truncate text-xs text-muted-foreground">{itemsSummary(t)}</p>
 								</div>
 								<button
@@ -319,7 +348,7 @@
 									disabled={receiveMutation.isPending || offline}
 									class={buttonVariants({ size: 'sm' })}
 								>
-									<PackageCheck class="mr-1 h-3.5 w-3.5" />ตรวจรับ
+									<PackageCheck class="size-3.5 translate-y-px" aria-hidden="true" />ตรวจรับ
 								</button>
 							</li>
 						{/each}
@@ -339,7 +368,7 @@
 						</span>
 					{/if}
 				</div>
-				{#if transfersQuery.isLoading}
+				{#if pendingQuery.isLoading}
 					<p class="text-sm text-muted-foreground">กำลังโหลด…</p>
 				{:else if outgoingPending.length === 0}
 					<p class="text-sm text-muted-foreground">ไม่มีรายการรอส่งมอบ</p>
@@ -350,9 +379,7 @@
 								class="@container/card flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200/80 bg-amber-50/40 p-3"
 							>
 								<div class="min-w-0 space-y-1">
-									<p class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</p>
+									{@render route(t)}
 									<p class="truncate text-xs text-muted-foreground">{itemsSummary(t)}</p>
 									<span
 										class="inline-flex rounded-md border px-1.5 py-0.5 text-[10px] font-bold {statusBadgeClass(
@@ -374,7 +401,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', class: 'col-span-2' })}
 										>
-											<Truck class="mr-1 h-3.5 w-3.5" />ยืนยันส่ง
+											<Truck class="size-3.5 translate-y-px" aria-hidden="true" />ยืนยันส่ง
 										</button>
 										<button
 											type="button"
@@ -382,7 +409,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', variant: 'outline' })}
 										>
-											<CirclePause class="mr-1 h-3.5 w-3.5" />ระงับ
+											<CirclePause class="size-3.5 translate-y-px" aria-hidden="true" />ระงับ
 										</button>
 										<button
 											type="button"
@@ -390,7 +417,7 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', variant: 'destructive' })}
 										>
-											<Ban class="mr-1 h-3.5 w-3.5" />ยกเลิก
+											<Ban class="size-3.5 translate-y-px" aria-hidden="true" />ยกเลิก
 										</button>
 									{:else if t.status === 'disputed'}
 										<button
@@ -399,7 +426,10 @@
 											disabled={outgoingBusy || offline}
 											class={buttonVariants({ size: 'sm', class: 'col-span-2' })}
 										>
-											<CirclePlay class="mr-1 h-3.5 w-3.5" />กลับมาดำเนินการต่อ
+											<CirclePlay
+												class="size-3.5 translate-y-px"
+												aria-hidden="true"
+											/>กลับมาดำเนินการต่อ
 										</button>
 									{/if}
 								</div>
@@ -440,14 +470,7 @@
 								onclick={() => openDetail(t)}
 							>
 								<Table.Cell>
-									<span class="font-mono text-xs font-semibold">
-										{t.from_shelter} → {t.to_shelter}
-									</span>
-									<span
-										class="mt-1 block w-fit rounded-md border border-border/60 px-1.5 py-0.5 text-[10px] font-bold text-muted-foreground"
-									>
-										{isOutgoing(t) ? 'ต้นทาง (เรา)' : 'ปลายทาง (เรา)'}
-									</span>
+									{@render route(t, true)}
 								</Table.Cell>
 								<Table.Cell class="text-xs">
 									{#each t.items as item (item.item_id)}
@@ -471,20 +494,35 @@
 								<Table.Cell class="text-right">
 									<button
 										type="button"
-										aria-label="ดูรายละเอียดการโอน {t.from_shelter} → {t.to_shelter}"
+										aria-label="ดูรายละเอียดการโอน {shelterLabel(t.from_shelter)} → {shelterLabel(
+											t.to_shelter
+										)}"
 										onclick={(e) => {
 											e.stopPropagation();
 											openDetail(t);
 										}}
 										class={buttonVariants({ size: 'sm', variant: 'outline' })}
 									>
-										<Eye class="mr-1 h-3.5 w-3.5" />รายละเอียด
+										<Eye class="size-3.5 translate-y-px" aria-hidden="true" />รายละเอียด
 									</button>
 								</Table.Cell>
 							</Table.Row>
 						{/each}
 					</Table.Body>
 				</Table.Root>
+				{#if transfersQuery.hasNextPage}
+					<div class="mt-4 flex justify-center">
+						<Button
+							variant="outline"
+							size="sm"
+							class="min-h-11"
+							disabled={transfersQuery.isFetchingNextPage}
+							onclick={() => transfersQuery.fetchNextPage()}
+						>
+							{transfersQuery.isFetchingNextPage ? 'กำลังโหลด…' : 'โหลดเพิ่ม'}
+						</Button>
+					</div>
+				{/if}
 			{/if}
 		</div>
 	{/if}
@@ -500,7 +538,7 @@
 <TransferDetailSheet
 	bind:open={detailOpen}
 	transfer={detailTransfer}
-	{ownShelter}
+	{shelterLabel}
 	{namesById}
 	formatUnitLabel={unitLabel}
 />
@@ -519,6 +557,7 @@
 				{reasonCopy.label} <span class="text-destructive">*</span>
 			</Label>
 			<Textarea
+				class="rounded-lg shadow-2xs"
 				id="transfer-reason"
 				bind:value={reasonText}
 				placeholder={reasonCopy.placeholder}

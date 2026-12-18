@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { isSystemAdmin, isShelterManager, isWarehouseStaff } from '$lib/auth/roles';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { langState } from '$lib/states/i18n.svelte';
 
@@ -28,7 +28,7 @@
 		useUpdateRecipe
 	} from '../application/queries';
 	import RecipeForm from './recipe-form.svelte';
-	import { canWriteShelterRecipe } from '../domain/catalog-permissions';
+	import { canManageShelterCatalog, canWriteShelterRecipe } from '../domain/catalog-permissions';
 	import MasterBadge from './master/master-badge.svelte';
 	import MasterFilterBar from './master/master-filter-bar.svelte';
 	import MasterPager from './master/master-pager.svelte';
@@ -59,8 +59,7 @@
 	const shelterCode = $derived(basePath.includes('system-management') ? null : getShelterCode());
 
 	const canWrite = $derived(
-		isSA ||
-			(basePath.includes('back-office') && (isShelterManager(roles) || isWarehouseStaff(roles)))
+		isSA || (basePath.includes('back-office') && canManageShelterCatalog(roles, shelterCode))
 	);
 	const canCreate = $derived(canWriteShelterRecipe(roles, shelterCode));
 
@@ -215,9 +214,7 @@
 		{/if}
 	</div>
 
-	<div
-		class="flex min-h-[40vh] flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
-	>
+	<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
 		<MasterFilterBar
 			bind:q
 			bind:showDeactivated
@@ -256,13 +253,15 @@
 					<span>ซ่อน {hiddenDeactivatedCount} สูตรที่ปิดใช้งาน</span>
 				{/if}
 				{#if filtersActive}
-					<button
+					<Button
 						type="button"
+						variant="outline"
 						onclick={clearFilters}
-						class="min-h-11 rounded px-2 font-semibold text-sky-800 underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+						class="h-9 px-2.5 text-xs font-medium"
 					>
+						<RotateCcw class="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
 						ล้างตัวกรอง
-					</button>
+					</Button>
 				{/if}
 			</p>
 
@@ -491,6 +490,12 @@
 			</Sheet.Header>
 
 			<div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+				{#if selected.description}
+					<section class="space-y-1 rounded-xl border border-slate-200/80 bg-slate-50 p-3.5">
+						<h3 class="text-sm font-bold text-slate-600">รายละเอียดสูตร</h3>
+						<p class="text-sm whitespace-pre-line text-slate-800">{selected.description}</p>
+					</section>
+				{/if}
 				<h3 class="text-sm font-bold text-slate-600">
 					วัตถุดิบ ({selected.ingredients.length}) · สำหรับ {selected.standard_portions} ที่ ต่อรอบ
 				</h3>

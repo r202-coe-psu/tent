@@ -213,7 +213,7 @@ describe('Daily SOP role repository', () => {
 		const saved = vi.mocked(couch.putDocStrict).mock.calls[0][1] as DailySopRoleAssessment;
 
 		expect(result._id).toBe(buildDailySopRoleId('SH001', '2026-09-25', 'FAC'));
-		expect(result.question_set_version).toBe('daily-sop-role-v1');
+		expect(result.question_set_version).toBe('daily-sop-role-v2');
 		expect(result.status).toBe('Completed');
 		expect(result.controls).toHaveLength(15);
 		expect(result.controls[0]).toMatchObject({

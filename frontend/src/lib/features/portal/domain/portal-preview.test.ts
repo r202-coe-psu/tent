@@ -84,7 +84,7 @@ describe('previewing pr_staff', () => {
 			preview: previewOf('pr_staff')
 		});
 		const views = filterPortalMenu({ roles, shelterCode: SH, features });
-		expect(views.map((v) => v.id)).toEqual(['pr', 'dailysop']);
+		expect(views.map((v) => v.id)).toEqual(['pr']);
 		expect(views[0].items.map((i) => i.item.id)).toEqual(['kiosk-banners']);
 	});
 
@@ -104,7 +104,7 @@ describe('previewing donation_staff (CR-227)', () => {
 			preview: previewOf('donation_staff')
 		});
 		const views = filterPortalMenu({ roles, shelterCode: SH, features });
-		expect(views.map((v) => v.id)).toEqual(['supply', 'dailysop']);
+		expect(views.map((v) => v.id)).toEqual(['supply']);
 		expect(views[0].items.map((i) => i.item.id)).toEqual(['warehouse', 'stock-donations']);
 		expect(portalPreviewRoleLabel('donation_staff')).toBe('รับบริจาค');
 	});

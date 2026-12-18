@@ -56,7 +56,8 @@ export function timeUntilExpiryMs(expiry: string, now: number = Date.now()): num
 export function formatAgeInStock(receivedAt: string, now: number = Date.now()): string | null {
 	const ms = ageInStockMs(receivedAt, now);
 	if (!Number.isFinite(ms) || ms < 0) return null;
-	return formatThaiDuration(ms);
+	if (ms < 2 * MS_MINUTE) return 'เพิ่งเข้า';
+	return formatDayFirstDistance(ms);
 }
 
 export function formatTimeSinceProduced(
@@ -68,11 +69,24 @@ export function formatTimeSinceProduced(
 	return formatThaiDuration(ms);
 }
 
+/** Leads every expired countdown, so callers can tell it from a time-left one. */
+const EXPIRED_PREFIX = 'หมดอายุแล้ว';
+
+/** Whole days once a day or more; hours, then minutes, below that. */
+function formatDayFirstDistance(abs: number): string {
+	if (abs >= MS_DAY) return `${Math.floor(abs / MS_DAY)} วัน`;
+	if (abs >= MS_HOUR) return `${Math.floor(abs / MS_HOUR)} ชม.`;
+	return `${Math.max(1, Math.floor(abs / MS_MINUTE))} นาที`;
+}
+
+/** Time left (`12 วัน`) or time past (`หมดอายุแล้ว 26 วัน`); expiry is entered by day. */
 export function formatTimeUntilExpiry(expiry: string, now: number = Date.now()): string | null {
 	const ms = timeUntilExpiryMs(expiry, now);
 	if (!Number.isFinite(ms)) return null;
-	if (ms < 0) return `หมดแล้ว ${formatThaiDuration(ms)}`;
-	return formatThaiDuration(ms);
+	if (ms < 0) {
+		return -ms < MS_MINUTE ? EXPIRED_PREFIX : `${EXPIRED_PREFIX} ${formatDayFirstDistance(-ms)}`;
+	}
+	return formatDayFirstDistance(ms);
 }
 
 export type ItemLotAgeSummary = {
@@ -133,6 +147,16 @@ export function summarizeItemLotAge(
 	return summary;
 }
 
+/**
+ * `lot.produced_at` when staff entered it. A receive without one stores the receive time
+ * there instead (`parseStockLedger`), which says nothing a reader does not already see.
+ */
+export function enteredProducedAt(lot: { received_at: string; lot?: StockLot }): string | null {
+	const producedAt = lot.lot?.produced_at;
+	if (!producedAt) return null;
+	return Date.parse(producedAt) === Date.parse(lot.received_at) ? null : producedAt;
+}
+
 /** One-line Thai label for a lot picker's secondary clocks. */
 export function formatLotClockLine(
 	lot: { received_at: string; lot?: StockLot },
@@ -140,12 +164,13 @@ export function formatLotClockLine(
 ): string {
 	const parts: string[] = [];
 	const inStock = formatAgeInStock(lot.received_at, now);
-	if (inStock) parts.push(`ในคลัง ${inStock}`);
-	const produced = lot.lot?.produced_at ? formatTimeSinceProduced(lot.lot.produced_at, now) : null;
+	if (inStock) parts.push(inStock === 'เพิ่งเข้า' ? 'เพิ่งเข้าคลัง' : `ในคลัง ${inStock}`);
+	const producedAt = enteredProducedAt(lot);
+	const produced = producedAt ? formatTimeSinceProduced(producedAt, now) : null;
 	if (produced) parts.push(`จากผลิต ${produced}`);
 	const until = lot.lot?.expiry ? formatTimeUntilExpiry(lot.lot.expiry, now) : null;
 	if (until) {
-		parts.push(until.startsWith('หมดแล้ว') ? until : `หมดอายุใน ${until}`);
+		parts.push(until.startsWith(EXPIRED_PREFIX) ? until : `หมดอายุใน ${until}`);
 	}
 	return parts.join(' · ');
 }
@@ -156,7 +181,7 @@ export function formatItemAgeLine(summary: ItemLotAgeSummary): string {
 	if (summary.inStock) parts.push(`ในคลัง ${summary.inStock}`);
 	if (summary.untilExpiry) {
 		parts.push(
-			summary.untilExpiry.startsWith('หมดแล้ว')
+			summary.untilExpiry.startsWith(EXPIRED_PREFIX)
 				? summary.untilExpiry
 				: `หมดอายุใน ${summary.untilExpiry}`
 		);

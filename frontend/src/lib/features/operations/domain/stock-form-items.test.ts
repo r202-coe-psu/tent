@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterStockFormItems, toStockFormItems } from './stock-form-items';
+import { filterStockFormItems, hasExactItemMatch, toStockFormItems } from './stock-form-items';
 
 describe('toStockFormItems', () => {
 	it('maps supply items with empty conversions and base_unit equal to unit', () => {
@@ -233,5 +233,32 @@ describe('merged items (CR-143 FR-F5)', () => {
 		const items = toStockFormItems([], [destination, source]);
 		expect(items[0].aliases).toEqual(['นมถั่วเหลือง 300 มล.']);
 		expect(filterStockFormItems(items, '300 มล.').map((i) => i._id)).toEqual(['item_master:B']);
+	});
+});
+
+describe('hasExactItemMatch', () => {
+	const items = toStockFormItems(
+		[],
+		[
+			{
+				_id: 'item_master:box',
+				name: 'ข้าวกล่องทั่วไป',
+				sku: 'RTE-01',
+				base_unit: 'box',
+				conversions: [{ uom_name: 'box', multiplier: '1', barcode: '8850000000012' }]
+			}
+		]
+	);
+
+	it('matches a whole name, SKU or barcode, ignoring case and outer spaces', () => {
+		expect(hasExactItemMatch(items, 'ข้าวกล่องทั่วไป')).toBe(true);
+		expect(hasExactItemMatch(items, '  rte-01 ')).toBe(true);
+		expect(hasExactItemMatch(items, '8850000000012')).toBe(true);
+	});
+
+	it('does not match part of a name or an empty query', () => {
+		expect(hasExactItemMatch(items, 'ข้าวกล่อง')).toBe(false);
+		expect(hasExactItemMatch(items, 'ข้าวกล่องฮาลาล')).toBe(false);
+		expect(hasExactItemMatch(items, '   ')).toBe(false);
 	});
 });

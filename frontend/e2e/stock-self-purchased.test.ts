@@ -190,7 +190,7 @@ test.describe('Self-purchased lots (/back-office/supply)', TAGS, () => {
 		const lots = sheet.getByRole('listitem');
 		await expect(lots.filter({ hasText: LOT_B })).toHaveCount(1);
 		await expect(lots.filter({ hasText: LOT_A })).toHaveCount(0);
-		await expect(lots.filter({ hasText: LOT_B })).toContainText('ลำดับที่ 2');
+		await expect(lots.filter({ hasText: LOT_B })).toContainText('ลำดับเบิกที่2');
 		await expect(lots.filter({ hasText: 'เบิกถัดไป' })).toHaveCount(0);
 
 		// Switch off: both lots, and A (earlier expiry) is the one to issue next.
@@ -209,7 +209,8 @@ test.describe('Self-purchased lots (/back-office/supply)', TAGS, () => {
 		await expect(rows.filter({ hasText: LOT_A })).toContainText('รับบริจาค');
 
 		// The type filter keeps only the self-purchased group and lands in the URL.
-		await page.getByRole('button', { name: 'ซื้อเอง', exact: true }).click();
+		await page.getByRole('button', { name: 'ประเภทรายการ' }).click();
+		await page.getByRole('option', { name: /^ซื้อเอง/ }).click();
 		await expect(page).toHaveURL(/type=self_purchased/);
 		await expect(rows).toHaveCount(1);
 		await expect(rows.first()).toContainText(LOT_B);

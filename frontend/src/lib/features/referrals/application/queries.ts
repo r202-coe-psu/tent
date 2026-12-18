@@ -2,6 +2,7 @@ import {
 	createInfiniteQuery,
 	createMutation,
 	createQuery,
+	keepPreviousData,
 	type InfiniteData,
 	useQueryClient,
 	type QueryClient
@@ -39,8 +40,22 @@ export const referralKeys = {
 	details: () => [...referralKeys.all, 'detail', getShelterCode()] as const,
 	detail: (id: string) => [...referralKeys.details(), id] as const,
 	batches: () => [...referralKeys.all, 'batch', getShelterCode()] as const,
-	batch: (id: string) => [...referralKeys.all, 'batch', getShelterCode(), id] as const
+	batch: (id: string) => [...referralKeys.all, 'batch', getShelterCode(), id] as const,
+	/**
+	 * Flat list of one evacuee's referrals. Deliberately not under `lists()`: those hold infinite
+	 * pages, and `findCachedReferral` / `replaceReferralInPages` expect that shape.
+	 */
+	byEvacuee: (evacueeId: string) => [...referralKeys.byEvacueeAll(), evacueeId] as const,
+	/** Prefix of every `byEvacuee` key of the current shelter (live-update invalidation). */
+	byEvacueeAll: () => [...referralKeys.all, 'by-evacuee', getShelterCode()] as const,
+	/** Under `all`, so every referral mutation's `invalidateQueries(all)` refreshes the marks. */
+	activeFor: (evacueeIds: readonly string[]) =>
+		[...referralKeys.all, 'active', getShelterCode(), activeLookupKey(evacueeIds)] as const
 };
+
+/** Order-free cache key for a set of evacuee ids. */
+export const activeLookupKey = (evacueeIds: readonly string[]): string[] =>
+	[...new Set(evacueeIds)].sort();
 
 export type ReferralPagesParams = {
 	direction: ReferralDirectionFilter;
@@ -83,6 +98,14 @@ export const useReferralPages = (params: () => ReferralPagesParams) =>
 		};
 	});
 
+/** Every referral of one evacuee in the active shelter, both directions, newest first. */
+export const useEvacueeReferrals = (evacueeId: () => string, enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: referralKeys.byEvacuee(evacueeId()),
+		queryFn: () => referralRepository().list({ evacuee_id: evacueeId() }),
+		enabled: enabled() && !!evacueeId()
+	}));
+
 export const useReferral = (id: () => string, enabled: () => boolean = () => true) => {
 	const queryClient = useQueryClient();
 	return createQuery(() => {
@@ -104,6 +127,21 @@ export const useReferralBatch = (id: () => string, enabled: () => boolean = () =
 		queryFn: () => referralRepository().getBatch(id()),
 		enabled: enabled() && !!id()
 	}));
+
+/**
+ * Which of the shown evacuees already has an active referral (#555), so the picker marks them
+ * before submit. Keeps the previous answer while a grown id list (load more) is refetched.
+ */
+export const useActiveReferralEvacueeIds = (evacueeIds: () => readonly string[]) =>
+	createQuery(() => {
+		const ids = activeLookupKey(evacueeIds());
+		return {
+			queryKey: referralKeys.activeFor(ids),
+			queryFn: async () => new Set(await referralRepository().activeReferralEvacueeIds(ids)),
+			enabled: ids.length > 0,
+			placeholderData: keepPreviousData
+		};
+	});
 
 /**
  * Seed for the detail query: the referral from any cached infinite list page, with the time that
@@ -244,14 +282,16 @@ export function useBulkTransition(queryClient: QueryClient) {
 }
 
 /**
- * Query keys a referral change event invalidates (F-09): lists and batches, plus that one detail
+ * Query keys a referral change event invalidates (F-09): lists, batches and every per-evacuee list, plus that one detail
  * when the doc id is known (every detail otherwise) — never unrelated referral caches.
  */
 export function referralKeysForChange(docId?: string): (readonly unknown[])[] {
 	return [
 		referralKeys.lists(),
 		referralKeys.batches(),
-		docId ? referralKeys.detail(docId) : referralKeys.details()
+		docId ? referralKeys.detail(docId) : referralKeys.details(),
+		// The evacuee-profile referral tab: one evacuee's list, whoever else changed it.
+		referralKeys.byEvacueeAll()
 	];
 }
 

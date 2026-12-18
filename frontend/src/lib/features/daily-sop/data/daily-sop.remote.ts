@@ -107,7 +107,13 @@ export class DailySopRoleRemoteRepository implements DailySopRoleRepository {
 			);
 		}
 		assertAuthorized(role, ctx);
-		if (!hasRoleDraftInput(draft, role))
+		if (
+			!hasRoleDraftInput(
+				draft,
+				role,
+				baseAssessment ? (baseAssessment.question_set_version ?? 'daily-sop-role-v1') : undefined
+			)
+		)
 			throw new Error('An empty Daily SOP assessment is not saved.');
 		const id = buildDailySopRoleId(ctx.shelterCode, date, role);
 		if (baseAssessment) {
@@ -168,7 +174,8 @@ export class DailySopRoleRemoteRepository implements DailySopRoleRepository {
 			throw new Error('Daily SOP cannot be edited outside its shelter scope.');
 		assertAuthorized(base.role_code, ctx);
 		const timestamp = new Date().toISOString();
-		const counts = summarizeRoleDraft(draft, base.role_code);
+		const version = base.question_set_version ?? 'daily-sop-role-v1';
+		const counts = summarizeRoleDraft(draft, base.role_code, version);
 		const controls = base.controls.map((previous) => {
 			const answer = draft[previous.id];
 			if (!answer) throw new Error(`Daily SOP draft is missing ${previous.id}.`);
@@ -185,7 +192,7 @@ export class DailySopRoleRemoteRepository implements DailySopRoleRepository {
 		const updated: DailySopRoleAssessment = {
 			...base,
 			_rev: base._rev,
-			status: roleAssessmentStatusFor(draft, base.role_code),
+			status: roleAssessmentStatusFor(draft, base.role_code, version),
 			pass_count: counts.pass,
 			fail_count: counts.fail,
 			pending_count: counts.pending,

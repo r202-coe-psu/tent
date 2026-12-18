@@ -16,6 +16,8 @@ import {
 	resolveOperationStatus,
 	isExternalShelter,
 	externalInvariantIssues,
+	sumOpenZoneCapacity,
+	zoneRuleIssues,
 	type ShelterMaster,
 	validateSiteKindChange
 } from '$lib/features/shelters/server';
@@ -33,9 +35,15 @@ export const GET: RequestHandler = async ({ request, params }) => {
 	if (!code) return error(400, { message: 'Missing code' });
 
 	try {
-		await requireShelterScopeOrSA(request.headers.get('cookie'), code);
+		const caller = await requireShelterScopeOrSA(request.headers.get('cookie'), code);
 
-		const master = await findMasterByCode(code);
+		// CR-277 FR-11/FR-21: a deleted shelter is "not found", except for the SA's read-only view
+		// page (`?include_deleted=1`). A hard-delete tombstone stays not found.
+		const includeDeleted =
+			caller.isSA && new URL(request.url).searchParams.get('include_deleted') === '1';
+		const master = await findMasterByCode(code, {
+			includeDeleted: includeDeleted ? 'soft' : false
+		});
 		if (!master) return error(404, { message: `Shelter "${code}" not found` });
 
 		const migrated = migrate(master);
@@ -91,7 +99,9 @@ export const GET: RequestHandler = async ({ request, params }) => {
 			created_by: createdBy,
 			updated_by: updatedBy,
 			created_by_name: displayName(createdBy),
-			updated_by_name: displayName(updatedBy)
+			updated_by_name: displayName(updatedBy),
+			deleted_at: migrated.deleted_at ?? null,
+			deleted_by: migrated.deleted_by ?? null
 		});
 	} catch (e) {
 		return serviceOrHttpError(e);
@@ -201,6 +211,13 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 				if (siteKindError) throw new ServiceError('VALIDATION', siteKindError);
 			}
 			const next: Record<string, unknown> = { ...patch };
+			if (input.zones !== undefined && current.is_external !== true) {
+				const issue = zoneRuleIssues({ is_external: false, zones: input.zones })[0];
+				if (issue) throw new ServiceError('VALIDATION', issue.message);
+				next.capacity = sumOpenZoneCapacity(input.zones);
+			} else if (current.is_external !== true) {
+				delete next.capacity;
+			}
 			if (input.common_areas && !sentSubStorage) {
 				// Keep the points added elsewhere (e.g. via /storage-points) since the form loaded.
 				next.common_areas = {

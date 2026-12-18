@@ -5,6 +5,7 @@ import {
 	deskFallbackForBackOfficeParams,
 	mergePoolParams,
 	onsiteDeskHref,
+	onsiteHandoutHref,
 	onsiteReturnsHref,
 	parseOnsiteDistributionParams,
 	parsePoolParams,
@@ -18,6 +19,17 @@ describe('desk href type', () => {
 	it('keeps the desk href type in sync with the warehouse guard', () => {
 		// Compile-time only (checked by `pnpm check`): fails on drift between the two copies.
 		expectTypeOf<OnsiteDistributionHref>().toEqualTypeOf<DeskFallbackHref>();
+	});
+});
+
+describe('onsiteHandoutHref', () => {
+	it("opens the desk's hand-out step in the ticket's own mode", () => {
+		expect(onsiteHandoutHref('food')).toBe('/onsite/distribution?mode=food&tab=food');
+		expect(onsiteHandoutHref('supplies')).toBe('/onsite/distribution?mode=supplies&tab=supplies');
+	});
+
+	it('falls back to the bare desk for a type the desk has no mode for', () => {
+		expect(onsiteHandoutHref('kitchen')).toBe('/onsite/distribution');
 	});
 });
 

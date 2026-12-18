@@ -148,7 +148,7 @@ test.describe('Bulk return pool — desk link for DST (#921)', { tag: DESK_TAGS 
 			document.body.append(a);
 			a.click();
 		});
-		const confirm = page.getByRole('alertdialog', { name: /สลับไปโหมดสิ่งของ/ });
+		const confirm = page.getByRole('alertdialog', { name: /สลับไปโหมดพัสดุ/ });
 		await expect(confirm).toBeVisible();
 		await confirm.getByRole('button', { name: 'อยู่โหมดเดิม' }).click();
 		await expect(confirm).toBeHidden();

@@ -3,9 +3,10 @@ import { z } from 'zod';
 import { isSystemAdmin } from '$lib/auth/roles';
 import { SOP_RATIO_KEYS, type SopRatioKey } from '$lib/features/sop-ratios/domain/sop-ratio';
 import {
-	DAILY_SOP_ROLE_QUESTION_IDS,
 	DAILY_SOP_ROLE_QUESTION_VERSION,
-	DAILY_SOP_ROLE_QUESTIONS
+	DAILY_SOP_ROLE_QUESTIONS,
+	DAILY_SOP_ROLE_V2_QUESTIONS,
+	type DailySopQuestionVersion
 } from './daily-sop.questions';
 
 export const DAILY_SOP_ROLE_DOCUMENT_TYPE = 'daily_sop_role_assessment' as const;
@@ -47,8 +48,14 @@ export const DAILY_SOP_ROLES = [
 	{
 		code: 'SC',
 		key: 'supply_coordinator',
-		label: 'คลัง พัสดุ และการแจกจ่าย',
+		label: 'คลังและพัสดุ',
 		capabilities: ['supply_coordinator', 'warehouse_staff']
+	},
+	{
+		code: 'DST',
+		key: 'distribution_staff',
+		label: 'จุดแจกจ่าย',
+		capabilities: ['distribution_staff']
 	},
 	{
 		code: 'VC',
@@ -69,7 +76,7 @@ export type DailySopRoleCode = (typeof DAILY_SOP_ROLES)[number]['code'];
 export type DailySopRoleKey = (typeof DAILY_SOP_ROLES)[number]['key'];
 export type DailySopRoleStatus = 'Pass' | 'Fail' | 'Pending';
 export type DailySopRoleAssessmentStatus = 'InProgress' | 'Completed';
-export type DailySopRoleQuestion = (typeof DAILY_SOP_ROLE_QUESTIONS)[number];
+export type DailySopRoleQuestion = { id: string; role: DailySopRoleCode; text: string };
 
 export const dailySopBangkokDate = (date: Date = new Date()): string => {
 	const parts = new Intl.DateTimeFormat('en-CA', {
@@ -485,8 +492,13 @@ export const questionText = (
 		: question.text;
 };
 
-export const questionsForRole = (role: DailySopRoleCode) =>
-	DAILY_SOP_ROLE_QUESTIONS.filter((question) => question.role === role);
+export const questionsForRole = (
+	role: DailySopRoleCode,
+	version: DailySopQuestionVersion = DAILY_SOP_ROLE_QUESTION_VERSION
+): DailySopRoleQuestion[] =>
+	(version === 'daily-sop-role-v1' ? DAILY_SOP_ROLE_QUESTIONS : DAILY_SOP_ROLE_V2_QUESTIONS).filter(
+		(question) => question.role === role
+	);
 
 export const roleForCode = (code: string) =>
 	DAILY_SOP_ROLES.find((role) => role.code === code) ?? null;
@@ -617,7 +629,7 @@ export interface DailySopRoleAssessment {
 	role_code: DailySopRoleCode;
 	role_key: DailySopRoleKey;
 	role_label: string;
-	question_set_version?: typeof DAILY_SOP_ROLE_QUESTION_VERSION;
+	question_set_version?: DailySopQuestionVersion;
 	assessed_at: string;
 	assessor_name: string;
 	status: DailySopRoleAssessmentStatus;
@@ -661,12 +673,19 @@ export const roleDraftFromAssessment = (assessment: DailySopRoleAssessment): Dai
 		])
 	);
 
-const controlsForRoleDraft = (draft: DailySopRoleDraft, role: DailySopRoleCode) =>
-	questionsForRole(role).map((question) => draft[question.id]);
+const controlsForRoleDraft = (
+	draft: DailySopRoleDraft,
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+) => questionsForRole(role, version).map((question) => draft[question.id]);
 
-export const summarizeRoleDraft = (draft: DailySopRoleDraft, role: DailySopRoleCode) => {
+export const summarizeRoleDraft = (
+	draft: DailySopRoleDraft,
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+) => {
 	const counts = { pass: 0, fail: 0, pending: 0, unanswered: 0 };
-	for (const control of controlsForRoleDraft(draft, role)) {
+	for (const control of controlsForRoleDraft(draft, role, version)) {
 		if (!control?.status) counts.unanswered++;
 		else if (control.status === 'Pass') counts.pass++;
 		else if (control.status === 'Fail') counts.fail++;
@@ -691,11 +710,49 @@ export const isControlComplete = (
 	return !notesRequired(control.status) || control.notes.trim().length > 0;
 };
 
-export const canCompleteRoleDraft = (draft: DailySopRoleDraft, role: DailySopRoleCode) =>
-	controlsForRoleDraft(draft, role).every(isControlComplete);
+/** Superforms client schema for the role assessment form (one entry per question id). */
+export const dailySopRoleFormSchema = z.object({
+	answers: z.record(
+		z.string(),
+		z
+			.object({
+				status: z.enum(['Pass', 'Fail', 'Pending']).nullable(),
+				notes: z.string(),
+				observations: z.string(),
+				measured_values: z.record(
+					z.string(),
+					z
+						.number({ error: 'กรุณากรอกเป็นตัวเลข' })
+						.refine(Number.isFinite, 'กรุณากรอกเป็นตัวเลข')
+						.refine((value) => value >= 0, 'ต้องไม่ติดลบ')
+						.nullable()
+				)
+			})
+			.superRefine((answer, ctx) => {
+				if (notesRequired(answer.status) && !answer.notes.trim())
+					ctx.addIssue({
+						code: 'custom',
+						path: ['notes'],
+						message: 'กรุณาระบุข้อมูลที่ยังรอ'
+					});
+			})
+	)
+});
 
-export const hasRoleDraftInput = (draft: DailySopRoleDraft, role: DailySopRoleCode) =>
-	controlsForRoleDraft(draft, role).some(
+export type DailySopRoleFormValues = z.infer<typeof dailySopRoleFormSchema>;
+
+export const canCompleteRoleDraft = (
+	draft: DailySopRoleDraft,
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+) => controlsForRoleDraft(draft, role, version).every(isControlComplete);
+
+export const hasRoleDraftInput = (
+	draft: DailySopRoleDraft,
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+) =>
+	controlsForRoleDraft(draft, role, version).some(
 		(control) =>
 			Boolean(control?.status || control?.notes.trim() || control?.observations.trim()) ||
 			Object.values(control?.measured_values ?? {}).some((item) => item !== null)
@@ -706,7 +763,8 @@ export const applySystemMetricSuggestionsForEditedControls = (
 	baseDraft: DailySopRoleDraft,
 	role: DailySopRoleCode,
 	suggestions: DailySopSystemMetricSuggestions,
-	sopRatios?: Partial<Record<SopRatioKey, string>>
+	sopRatios?: Partial<Record<SopRatioKey, string>>,
+	version?: DailySopQuestionVersion
 ): DailySopRoleDraft => {
 	const result = Object.fromEntries(
 		Object.entries(draft).map(([id, answer]) => [
@@ -714,7 +772,7 @@ export const applySystemMetricSuggestionsForEditedControls = (
 			{ ...answer, measured_values: { ...answer.measured_values } }
 		])
 	);
-	for (const question of questionsForRole(role)) {
+	for (const question of questionsForRole(role, version)) {
 		const answer = result[question.id];
 		const baseAnswer = baseDraft[question.id];
 		if (!answer || !baseAnswer) continue;
@@ -747,12 +805,18 @@ export const applySystemMetricSuggestionsForEditedControls = (
 
 export const roleAssessmentStatusFor = (
 	draft: DailySopRoleDraft,
-	role: DailySopRoleCode
-): DailySopRoleAssessmentStatus => (canCompleteRoleDraft(draft, role) ? 'Completed' : 'InProgress');
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+): DailySopRoleAssessmentStatus =>
+	canCompleteRoleDraft(draft, role, version) ? 'Completed' : 'InProgress';
 
-export const roleAssessmentProgress = (draft: DailySopRoleDraft, role: DailySopRoleCode) => {
-	const counts = summarizeRoleDraft(draft, role);
-	const total = questionsForRole(role).length;
+export const roleAssessmentProgress = (
+	draft: DailySopRoleDraft,
+	role: DailySopRoleCode,
+	version?: DailySopQuestionVersion
+) => {
+	const counts = summarizeRoleDraft(draft, role, version);
+	const total = questionsForRole(role, version).length;
 	return {
 		...counts,
 		total,
@@ -849,14 +913,22 @@ function validateControlContract(
 	control: DailySopRoleControlSnapshot,
 	question: DailySopRoleQuestion,
 	index: number,
-	ctx: z.RefinementCtx
+	ctx: z.RefinementCtx,
+	version: DailySopQuestionVersion
 ) {
 	const path: (string | number)[] = ['controls', index];
 	const definition = metricDefinitions[question.id];
 	if (!definition) {
 		if (control.metric_spec !== null || Object.keys(control.measured_values).length > 0)
 			issue(ctx, [...path, 'metric_spec'], 'Question must not have numeric metric fields');
-		if (control.question !== question.text)
+		if (
+			control.question !== question.text &&
+			!(
+				version === 'daily-sop-role-v1' &&
+				question.id === 'D-SC-09' &&
+				control.question === question.text.replace('ครอบครัว', 'ครัวเรือน')
+			)
+		)
 			issue(ctx, [...path, 'question'], 'Question text does not match the canonical snapshot');
 		return;
 	}
@@ -943,7 +1015,7 @@ export const dailySopRoleAssessmentSchema = z
 			DAILY_SOP_ROLES.map((role) => role.key) as [DailySopRoleKey, ...DailySopRoleKey[]]
 		),
 		role_label: nonEmptyTrimmed,
-		question_set_version: z.literal(DAILY_SOP_ROLE_QUESTION_VERSION).optional(),
+		question_set_version: z.enum(['daily-sop-role-v1', 'daily-sop-role-v2']).optional(),
 		assessed_at: timestampSchema,
 		assessor_name: nonEmptyTrimmed,
 		status: z.enum(['InProgress', 'Completed']),
@@ -961,16 +1033,25 @@ export const dailySopRoleAssessmentSchema = z
 	.strict()
 	.superRefine((assessment, ctx) => {
 		const role = roleForCode(assessment.role_code);
-		if (!role || assessment.role_key !== role.key || assessment.role_label !== role.label) {
+		const version = assessment.question_set_version ?? 'daily-sop-role-v1';
+		const label =
+			version === 'daily-sop-role-v1' && role?.code === 'SC'
+				? 'คลัง พัสดุ และการแจกจ่าย'
+				: role?.label;
+		if (
+			!role ||
+			(version === 'daily-sop-role-v1' && role.code === 'DST') ||
+			assessment.role_key !== role.key ||
+			assessment.role_label !== label
+		) {
 			issue(ctx, ['role_code'], 'Daily SOP role identity does not match role code');
 			return;
 		}
 		const expectedId = `${DAILY_SOP_ROLE_DOCUMENT_TYPE}:${assessment.shelter_code}:${assessment.assessment_date}:${assessment.role_code}`;
 		if (assessment._id !== expectedId)
 			issue(ctx, ['_id'], 'Daily SOP role assessment id is invalid');
-		const expectedQuestions = questionsForRole(assessment.role_code);
-		const questionIds = DAILY_SOP_ROLE_QUESTION_IDS[assessment.role_code];
-		if (assessment.controls.length !== questionIds.length) {
+		const expectedQuestions = questionsForRole(assessment.role_code, version);
+		if (assessment.controls.length !== expectedQuestions.length) {
 			issue(
 				ctx,
 				['controls'],
@@ -986,7 +1067,7 @@ export const dailySopRoleAssessmentSchema = z
 					['controls', index, 'id'],
 					'Question IDs and order must match the registered question set'
 				);
-			if (question) validateControlContract(control, question, index, ctx);
+			if (question) validateControlContract(control, question, index, ctx, version);
 			if (control.status === 'Pass') counts.pass++;
 			else if (control.status === 'Fail') counts.fail++;
 			else if (control.status === 'Pending') counts.pending++;
@@ -1008,4 +1089,4 @@ export const isDailySopRoleAssessment = (value: unknown): value is DailySopRoleA
 	dailySopRoleAssessmentSchema.safeParse(value).success;
 
 export const registeredDailySopQuestionIds = (role: DailySopRoleCode) =>
-	DAILY_SOP_ROLE_QUESTION_IDS[role];
+	questionsForRole(role).map((question) => question.id);

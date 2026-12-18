@@ -66,9 +66,9 @@ export interface SupplyItem extends BaseDoc {
 // ---------------------------------------------------------------- schema
 
 export const supplyItemSchema = z.object({
-	name: z.string().trim().min(1, 'Item name is required'),
+	name: z.string().trim().min(1, 'กรุณาระบุชื่อสินค้า'),
 	category: supplyCategorySchema,
-	unit: z.string().trim().min(1, 'Unit is required'),
+	unit: z.string().trim().min(1, 'กรุณาระบุหน่วย'),
 	reorder_level: z.coerce.number().positive().nullable().default(null),
 	perishable: z.boolean().default(false)
 });

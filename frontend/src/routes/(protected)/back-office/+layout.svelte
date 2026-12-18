@@ -5,6 +5,7 @@
 		backofficeNavbarGroups,
 		isGroup,
 		activeNavHref,
+		navPathFor,
 		navLeafHrefs,
 		type BackofficeNavbarNode,
 		type BackofficeNavbarLeaf
@@ -21,8 +22,12 @@
 	import { isSystemAdmin } from '$lib/auth/roles';
 	import { resolveShelterCode } from '$lib/db/shelter';
 	import { Button } from '$lib/components/ui/button';
+	import { providePageHeader } from '$lib/components/page-header-context.svelte';
 
 	let { children }: LayoutProps = $props();
+
+	// A page can name the record it shows; the header then reads "<section> / <record>".
+	const pageHeader = providePageHeader();
 
 	const sheltersQuery = useShelters();
 	const shelters = $derived(sheltersQuery.data ?? []);
@@ -52,24 +57,7 @@
 	}
 	// Find the current page info (label, icon) dynamically
 	const currentPageNode = $derived.by(() => {
-		let currentPath = page.url.pathname;
-		if (currentPath.startsWith('/back-office/households')) {
-			currentPath = '/back-office/evacuee-management';
-		}
-		// Reached from the ticket queue ("จัดการ"), not the kitchen overview — keep
-		// the header label matching where the user came from, not the /kitchen prefix.
-		if (currentPath.startsWith('/back-office/kitchen/receive-stock')) {
-			currentPath = '/back-office/tickets/kitchen';
-		}
-		// Ticket detail (/back-office/tickets/{id}) has no nav entry of its own —
-		// it's a drill-down from the kitchen ticket queue, so it should keep that
-		// queue's header label instead of falling back to the generic default.
-		if (
-			currentPath.startsWith('/back-office/tickets/') &&
-			!currentPath.startsWith('/back-office/tickets/kitchen')
-		) {
-			currentPath = '/back-office/tickets/kitchen';
-		}
+		const currentPath = navPathFor(page.url.pathname);
 		// Longest-match so a nested page (e.g. /kiosks/banners) keeps its own header label.
 		const fullPath = currentPath + (page.url.search || '');
 		const href = activeNavHref(fullPath, navHrefs);
@@ -113,7 +101,16 @@
 		>
 			<div class="flex h-16 min-h-16 items-center gap-2 px-4 sm:px-6">
 				<PageIcon class="size-4 shrink-0 text-primary" />
-				<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>
+				{#if pageHeader.crumb}
+					<h1 class="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
+						<span class="truncate sm:shrink-0">{pageTitle}</span>
+						<span class="hidden shrink-0 text-muted-foreground sm:inline" aria-hidden="true">/</span
+						>
+						<span class="hidden truncate sm:inline">{pageHeader.crumb}</span>
+					</h1>
+				{:else}
+					<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>
+				{/if}
 			</div>
 
 			{#if showStatusBanner}
