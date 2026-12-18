@@ -281,7 +281,9 @@
 				<span class="font-semibold text-muted-foreground">บัญชีระบบ:</span>
 				<VolunteerAccountBadge status={accessStatus} showLogin={false} />
 				{#if accessStatus.kind !== 'none'}
-					<span class="break-all text-muted-foreground">{accessStatus.loginName}</span>
+					<span class="w-full break-all text-muted-foreground sm:w-auto"
+						>{accessStatus.loginName}</span
+					>
 				{/if}
 			</div>
 			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} class="ml-auto" />

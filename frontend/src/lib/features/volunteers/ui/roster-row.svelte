@@ -353,7 +353,9 @@
 					testId="roster-account-status"
 				/>
 				{#if accessStatus.kind !== 'none'}
-					<span class="break-all text-muted-foreground">{accessStatus.loginName}</span>
+					<span class="w-full break-all text-muted-foreground sm:w-auto"
+						>{accessStatus.loginName}</span
+					>
 				{/if}
 			</div>
 			<VolunteerAccessActions
