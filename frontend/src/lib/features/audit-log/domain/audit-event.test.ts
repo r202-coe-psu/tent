@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUDIT_MAX_VALUE_JSON_CHARS } from '$lib/features/shared/domain/audit';
 import {
 	AUDIT_EVENTS,
 	auditShelterCodesForRoleChange,
@@ -15,16 +16,40 @@ describe('computeAuditChanges', () => {
 		]);
 	});
 
-	it('records only the field name for fields outside the allowlist', () => {
+	it('keeps from/to for every shelter field, objects included', () => {
 		expect(
-			computeAuditChanges('shelter', { contact: { phone: '081' } }, { contact: { phone: '089' } })
-		).toEqual([{ field: 'contact' }]);
+			computeAuditChanges(
+				'shelter',
+				{ contact: { phone: '081' }, operating_org: 'อบต. ก' },
+				{ contact: { phone: '089' }, operating_org: 'เทศบาล ข', is_external: false }
+			)
+		).toEqual([
+			{ field: 'contact', from: { phone: '081' }, to: { phone: '089' } },
+			{ field: 'is_external', from: null, to: false },
+			{ field: 'operating_org', from: 'อบต. ก', to: 'เทศบาล ข' }
+		]);
+	});
+
+	it('records a shelter field by name when its value is too long to keep', () => {
+		expect(
+			computeAuditChanges(
+				'shelter',
+				{ notes: '' },
+				{ notes: 'x'.repeat(AUDIT_MAX_VALUE_JSON_CHARS) }
+			)
+		).toEqual([{ field: 'notes' }]);
+	});
+
+	it('records only the field name for user fields outside the allowlist', () => {
+		expect(computeAuditChanges('user', { email: 'a@x' }, { email: 'b@x' })).toEqual([
+			{ field: 'email' }
+		]);
 	});
 
 	it('records only the field name for allowlisted fields holding objects', () => {
-		expect(computeAuditChanges('shelter', { name: 'A' }, { name: { th: 'B' } })).toEqual([
-			{ field: 'name' }
-		]);
+		expect(
+			computeAuditChanges('user', { display_name: 'A' }, { display_name: { th: 'B' } })
+		).toEqual([{ field: 'display_name' }]);
 	});
 
 	it('keeps string arrays such as user roles', () => {

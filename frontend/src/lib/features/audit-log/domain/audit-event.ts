@@ -3,6 +3,7 @@ import {
 	AUDIT_SCHEMA_V,
 	auditEntryBody,
 	auditEntryInputSchema,
+	computeAuditChanges as computeAllAuditChanges,
 	diffAuditFields,
 	type AuditAction as StoredAuditAction,
 	type AuditChange,
@@ -83,24 +84,10 @@ export interface AuditEventData {
 
 /**
  * Value allowlist for events the BFF records itself (`recordAudit`, CR-259 FR-30): only these
- * fields keep `from`/`to`; any other changed field is recorded by name. Evacuee
- * and medical changes are logged by the browser instead, with every value kept.
+ * fields keep `from`/`to`; any other changed field is recorded by name. A shelter keeps every
+ * value, like evacuee and medical changes, which the browser logs itself.
  */
 export const AUDIT_VALUE_ALLOWLIST: Partial<Record<AuditEntityType, readonly string[]>> = {
-	shelter: [
-		'name',
-		'operation_status',
-		'capacity',
-		'site_kind',
-		'shelter_type',
-		'project_level',
-		'area_m2',
-		'area_type',
-		'floor_count',
-		'province',
-		'district',
-		'subdistrict'
-	],
 	user: ['roles', 'display_name', 'active'],
 	master_data: [],
 	api_key: ['name', 'scopes', 'status', 'expires_at'],
@@ -118,6 +105,7 @@ export function computeAuditChanges(
 	before: object | null | undefined,
 	after: object | null | undefined
 ): AuditChange[] {
+	if (entityType === 'shelter') return computeAllAuditChanges(before, after);
 	const allowlist = new Set(AUDIT_VALUE_ALLOWLIST[entityType] ?? []);
 	return diffAuditFields(
 		before,

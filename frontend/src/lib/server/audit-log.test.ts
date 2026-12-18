@@ -138,7 +138,7 @@ describe('recordAuditedWrite', () => {
 		});
 		expect(adminRawMock.mock.calls[0][2].changes).toEqual([
 			{ field: 'capacity', from: 120, to: 150 },
-			{ field: 'contact' }
+			{ field: 'contact', from: { phone: '081' }, to: { phone: '089' } }
 		]);
 	});
 });
