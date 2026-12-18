@@ -108,8 +108,10 @@ export {
 export { filterShelterList, type ShelterListFilter } from './domain/shelter-list-filter';
 export {
 	filterDeletedShelters,
+	isHardDeleteConfirmed,
 	operationStatusLabel,
-	type DeletedShelterFilter
+	type DeletedShelterFilter,
+	type ShelterTombstone
 } from './domain/shelter-delete';
 
 export {

@@ -4,7 +4,8 @@ import {
 	ServiceError,
 	serviceOrHttpError,
 	requireShelterScopeOrSA,
-	requireShelterManagerOrSA
+	requireShelterManagerOrSA,
+	requireSystemAdmin
 } from '$lib/server/couch-admin';
 import {
 	updateShelterSchema,
@@ -27,6 +28,11 @@ import { getDisplayNames } from '$lib/server/user-service';
 import { recordAuditedWrite } from '$lib/server/audit-log';
 import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
 import { getShelterCloseStore } from '$lib/server/shelter-close-job-runtime';
+import {
+	hardDeleteAuditReason,
+	hardDeleteShelter,
+	ShelterHardDeleteFailedError
+} from '$lib/server/shelter-hard-delete';
 
 export const prerender = false;
 
@@ -243,6 +249,47 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
 		return json({ ok: true, code, rev: newRev });
 	} catch (e) {
 		// The guard's 403 / the close-block 400 keep their status (CR-219 FR-22).
+		return serviceOrHttpError(e);
+	}
+};
+
+/**
+ * DELETE /api/back-office/shelter/[code] — hard delete a soft-deleted shelter (CR-277 FR-10, FR-14).
+ *
+ * System admin only. Body `{ confirm_code }` must be the shelter code. 200 `{ ok, code, steps }`;
+ * 404 unknown / already hard-deleted; 409 not soft-deleted; 400 wrong `confirm_code`; 500 with
+ * `steps` when a step failed — pressing again picks up from there.
+ */
+export const DELETE: RequestHandler = async ({ request, params }) => {
+	const noStore = { 'cache-control': 'no-store' };
+	try {
+		const caller = await requireSystemAdmin(request.headers.get('cookie'));
+		const code = params.code?.trim().toUpperCase();
+		if (!code) error(400, { message: 'Missing code' });
+
+		const body = (await request.json().catch(() => ({}))) as { confirm_code?: unknown } | null;
+		const result = await hardDeleteShelter(code, caller.name, body?.confirm_code);
+		await recordAuditedWrite({
+			actor: caller.name,
+			event: AUDIT_EVENTS.shelterHardDeleted,
+			action: 'delete',
+			entityType: 'shelter',
+			entityId: result.code,
+			label: result.name,
+			shelterCode: result.code,
+			reason: hardDeleteAuditReason(result)
+		});
+		return json(
+			{ ok: true, code: result.code, steps: result.steps, users_stripped: result.users_stripped },
+			{ headers: noStore }
+		);
+	} catch (e) {
+		if (e instanceof ShelterHardDeleteFailedError) {
+			return json(
+				{ error: { code: 'INTERNAL', message: e.message }, steps: e.result.steps },
+				{ status: 500, headers: noStore }
+			);
+		}
 		return serviceOrHttpError(e);
 	}
 };
