@@ -766,6 +766,20 @@
 		{@render countryCell()}
 		{@render religionCell()}
 	</div>
+{:else if section === 'basic'}
+	<div class="space-y-4">
+		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
+			{@render firstNameCell()}
+			{@render lastNameCell()}
+		</div>
+		{@render mononymHint()}
+		{@render nicknameCell()}
+		<div class="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 sm:gap-3">
+			{@render phoneCell()}
+			{@render countryCell()}
+		</div>
+		{@render genderCell()}
+	</div>
 {:else if section === 'details'}
 	<div class="space-y-4">
 		<div class="grid gap-3 sm:grid-cols-2">

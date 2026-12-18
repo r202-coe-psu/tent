@@ -354,6 +354,9 @@
 			? primaryContactPhone
 			: (members[0]?.phone ?? null)}
 		layout={layout === 'split' ? 'chips' : 'details'}
+		positionLabel={layout === 'split'
+			? ''
+			: tw.memberPosition(existingTotal + editingIndex! + 1, existingTotal + members.length)}
 		bind:openParts
 		onRemove={() => onremove?.(editingIndex!)}
 		onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
@@ -374,11 +377,29 @@
 	</div>
 {/snippet}
 
+{#snippet wizardExtras()}
+	{#if channel === 'public' && thaidEnabled}
+		<Button
+			type="button"
+			variant="outline"
+			disabled={pending}
+			onclick={handleAddMemberViaThaiD}
+			class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+		>
+			<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
+			<span>{t.thaidAddMember}</span>
+		</Button>
+	{/if}
+	<p class="rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600">
+		{tw.membersMinimumHint}
+	</p>
+{/snippet}
+
 {#snippet wizardList()}
 	<RegistrationWizardMemberList
 		{members}
 		{editingIndex}
-		compact={layout === 'split'}
+		compact={layout === 'split' || editingMember !== null}
 		numberOffset={existingTotal}
 		{flagged}
 		{incomplete}
@@ -431,10 +452,18 @@
 {:else if variant === 'wizard'}
 	<div id="unified-members" class="space-y-4">
 		{#if editingMember && editingIndex !== null}
-			<p class="text-sm font-semibold text-slate-500 tabular-nums">
-				{tw.memberPosition(existingTotal + editingIndex + 1, existingTotal + members.length)}
-			</p>
-			{@render wizardEditor()}
+			<div class="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+				<div class="hidden space-y-3 lg:block">
+					<p class="text-xs font-semibold text-slate-500">{tw.memberListLabel}</p>
+					{@render wizardHeader()}
+					{@render wizardList()}
+					{@render wizardAddButton()}
+					{@render wizardExtras()}
+				</div>
+				<div class="min-w-0">
+					{@render wizardEditor()}
+				</div>
+			</div>
 		{:else}
 			{@render wizardHeader()}
 			{@render existingMembersInfo()}
@@ -443,21 +472,7 @@
 			{/if}
 			{@render wizardList()}
 			{@render wizardAddButton()}
-			{#if channel === 'public' && thaidEnabled}
-				<Button
-					type="button"
-					variant="outline"
-					disabled={pending}
-					onclick={handleAddMemberViaThaiD}
-					class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
-				>
-					<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
-					<span>{t.thaidAddMember}</span>
-				</Button>
-			{/if}
-			<p class="rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600">
-				{tw.membersMinimumHint}
-			</p>
+			{@render wizardExtras()}
 		{/if}
 	</div>
 {:else}

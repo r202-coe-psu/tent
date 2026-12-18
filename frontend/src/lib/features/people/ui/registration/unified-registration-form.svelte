@@ -2162,8 +2162,24 @@
 		moveWizard(editRegistrationStepFromReview(wizardState, channel, step));
 	}
 
+	function memberIssues(index: number): RegistrationErrorEntry[] {
+		return collectValidation().entries.filter(
+			(entry) => entry.path[0] === 'members' && entry.path[1] === index
+		);
+	}
+
 	function beginMemberEdit(index: number, isNew: boolean) {
 		if (fieldsLocked || !members[index]) return;
+		const current = editingMemberIndex;
+		if (current !== null && current !== index) {
+			const issues = memberIssues(current);
+			if (issues.length > 0) {
+				if (isNew) members = members.filter((_, i) => i !== index);
+				void showWizardIssues(issues, 'save');
+				return;
+			}
+			submittedEntries = null;
+		}
 		memberEditSnapshot = isNew ? null : ($state.snapshot(members[index]) as UnifiedMemberWithMeta);
 		memberEditIsNew = isNew;
 		editingMemberIndex = index;
@@ -2194,9 +2210,7 @@
 	function saveMemberEdit() {
 		const index = editingMemberIndex;
 		if (index === null) return;
-		const issues = collectValidation().entries.filter(
-			(entry) => entry.path[0] === 'members' && entry.path[1] === index
-		);
+		const issues = memberIssues(index);
 		if (issues.length > 0) {
 			void showWizardIssues(issues, 'save');
 			return;
