@@ -277,23 +277,15 @@ export async function addMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 }
 
-/** Edits apply as typed; below `lg` the editor is a page of its own, so go back to the list. */
-export async function closeMemberPage(page: Page): Promise<void> {
-	const back = page.getByTestId('wizard-footer').getByRole('button', { name: 'รายชื่อสมาชิก' });
-	if (await back.isVisible()) await back.click();
-}
-
 export async function fillEmergencyContact(
 	page: Page,
-	c: { name?: string; phone?: string; relation?: string },
-	{ save = true }: { save?: boolean } = {}
+	c: { name?: string; phone?: string; relation?: string }
 ): Promise<void> {
 	await editMember(page, 1);
 	await openMoreDetails(primaryCard(page));
 	if (c.name !== undefined) await page.locator('#emergency-name').fill(c.name);
 	if (c.phone !== undefined) await page.locator('#emergency-phone').fill(c.phone);
 	if (c.relation !== undefined) await page.locator('#emergency-relation').fill(c.relation);
-	if (save) await closeMemberPage(page);
 }
 
 export async function openPets(page: Page): Promise<void> {
@@ -304,11 +296,6 @@ export async function openPets(page: Page): Promise<void> {
 export async function addPet(page: Page, kind: 'สุนัข' | 'แมว' | 'สัตว์อื่นๆ'): Promise<void> {
 	await openPets(page);
 	await page.locator('#unified-pets').getByRole('button', { name: kind, exact: true }).click();
-}
-
-export async function closePetPage(page: Page): Promise<void> {
-	const back = page.getByTestId('wizard-footer').getByRole('button', { name: 'รายการสัตว์เลี้ยง' });
-	if (await back.isVisible()) await back.click();
 }
 
 export async function toContactStep(page: Page): Promise<void> {

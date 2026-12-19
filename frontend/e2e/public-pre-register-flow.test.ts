@@ -141,8 +141,6 @@ import {
 	openPreRegister,
 	pickSearchSelect,
 	primaryCard,
-	closeMemberPage,
-	closePetPage,
 	shelterSearch,
 	specificShelterChoice,
 	stepAlert,
@@ -505,7 +503,6 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await expect(pets.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้')).toBeEnabled();
 		await expect(pets.getByPlaceholder(/มีโรคประจำตัว/)).toBeEnabled();
 		await expect(pets.getByRole('checkbox', { name: 'มีกรง สายจูง ตะกร้า' })).toBeEnabled();
-		await closePetPage(page);
 		await expect(page.getByTestId('wizard-pet-row')).toHaveCount(1);
 
 		await addPet(page, 'สัตว์อื่นๆ');
@@ -664,11 +661,9 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await addMember(page);
 		await fillMember(page, 1, { firstName: 'สมาชิก', gender: 'female' });
 		await page.locator('#member-1-no-phone').click();
-		await closeMemberPage(page);
 		await nextStep(page);
 		await expectStep(page, 'pets');
 		await addPet(page, 'แมว');
-		await closePetPage(page);
 		await page.getByRole('button', { name: 'ใบลงทะเบียนของฉัน' }).click();
 		await expect(page.getByRole('heading', { name: 'ใบลงทะเบียนของฉัน', level: 2 })).toBeVisible();
 		await page.waitForLoadState('networkidle');
@@ -886,11 +881,7 @@ const ERROR_ROWS: ErrorRow[] = [
 		message: 'กรุณากรอกเบอร์ติดต่อฉุกเฉินให้ครบ 10 หลัก',
 		prepare: async (page) => {
 			await walkTo(page, 'members');
-			await fillEmergencyContact(
-				page,
-				{ name: 'ผู้ติดต่อ', phone: '12', relation: 'ญาติ' },
-				{ save: false }
-			);
+			await fillEmergencyContact(page, { name: 'ผู้ติดต่อ', phone: '12', relation: 'ญาติ' });
 		},
 		field: (page) => page.locator('#emergency-phone')
 	},
@@ -899,11 +890,7 @@ const ERROR_ROWS: ErrorRow[] = [
 		message: 'กรุณากรอกชื่อ-นามสกุลผู้ติดต่อฉุกเฉิน',
 		prepare: async (page) => {
 			await walkTo(page, 'members');
-			await fillEmergencyContact(
-				page,
-				{ name: '', phone: '0812345678', relation: 'ญาติ' },
-				{ save: false }
-			);
+			await fillEmergencyContact(page, { name: '', phone: '0812345678', relation: 'ญาติ' });
 		},
 		field: (page) => page.locator('#emergency-name')
 	},
@@ -912,11 +899,7 @@ const ERROR_ROWS: ErrorRow[] = [
 		message: 'กรุณาระบุความสัมพันธ์ของผู้ติดต่อฉุกเฉิน',
 		prepare: async (page) => {
 			await walkTo(page, 'members');
-			await fillEmergencyContact(
-				page,
-				{ name: 'ผู้ติดต่อ', phone: '0812345678', relation: '' },
-				{ save: false }
-			);
+			await fillEmergencyContact(page, { name: 'ผู้ติดต่อ', phone: '0812345678', relation: '' });
 		},
 		field: (page) => page.locator('#emergency-relation')
 	},
@@ -1011,7 +994,6 @@ const ERROR_ROWS: ErrorRow[] = [
 				await addMember(page);
 				await page.locator(`#member-${i}-first-name`).fill(`สมาชิก${i}`);
 				await page.locator(`#member-${i}-no-phone`).click();
-				await closeMemberPage(page);
 			}
 			await expect(memberRows(page)).toHaveCount(21);
 		},
@@ -1118,7 +1100,6 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 		await fillMember(page, 1, { firstName: 'สมาชิกสอง' });
 		await expectUnspecifiedPreselected(memberCard(page, 2));
 		await page.locator('#member-1-no-phone').click();
-		await closeMemberPage(page);
 		await expect(memberRows(page)).toHaveCount(2);
 		await nextStep(page);
 		await nextStep(page);
@@ -1474,7 +1455,6 @@ test.describe(
 			await chooseShelter(page, /ศูนย์ทดสอบ E2E/, 'ศูนย์ทดสอบ');
 			await walkTo(page, 'pets');
 			await addPet(page, 'สุนัข');
-			await closePetPage(page);
 			await nextStep(page);
 			await expectStep(page, 'review');
 			await acceptFullConsent(page);
@@ -1495,7 +1475,6 @@ test.describe(
 			await walkTo(page, 'pets');
 			for (let i = 0; i < 5; i++) {
 				await addPet(page, 'แมว');
-				await closePetPage(page);
 			}
 			await expect(page.getByTestId('wizard-pet-row')).toHaveCount(5);
 			const add = page.locator('#unified-pets').getByRole('button', { name: 'แมว', exact: true });
@@ -1823,7 +1802,6 @@ test.describe(
 			await page.locator('#vg-1-chronic_illness').click();
 			await openMemberFold(card2, 'ความต้องการพิเศษ');
 			await card2.getByRole('checkbox', { name: 'ใช้วีลแชร์', exact: true }).click();
-			await closeMemberPage(page);
 			await expect(memberRows(page)).toHaveCount(2);
 			await nextStep(page);
 
@@ -1832,7 +1810,6 @@ test.describe(
 			await page.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้').fill('มะลิ');
 			await page.getByPlaceholder(/มีโรคประจำตัว/).fill(`แมวทดสอบ E2E ${RUN_ID}`);
 			await page.getByText('มีกรง สายจูง ตะกร้า').click();
-			await closePetPage(page);
 			await nextStep(page);
 
 			await expectStep(page, 'review');
@@ -2095,7 +2072,6 @@ test.describe(
 			});
 			await editMember(page, 1);
 			await page.locator('#vg-0-pregnant').click();
-			await closeMemberPage(page);
 			await nextStep(page);
 			await expectStep(page, 'pets');
 			await nextStep(page);

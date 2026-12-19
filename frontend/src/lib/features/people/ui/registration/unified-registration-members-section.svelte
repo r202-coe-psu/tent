@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -48,8 +48,6 @@
 		editingIndex = null,
 		flagged = new Set<number>(),
 		incomplete = new Set<number>(),
-		stacked = false,
-		pageOpen = $bindable(false),
 		onbeginedit,
 		onremove,
 		onDirty
@@ -79,10 +77,6 @@
 		editingIndex?: number | null;
 		flagged?: ReadonlySet<number>;
 		incomplete?: ReadonlySet<number>;
-		/** Wizard below `lg`: list and editor are separate pages. */
-		stacked?: boolean;
-		/** Stacked wizard: the editor page is showing (the wizard footer reads it). */
-		pageOpen?: boolean;
 		onbeginedit?: (index: number, isNew: boolean) => void;
 		onremove?: (index: number) => void;
 		onDirty?: () => void;
@@ -128,21 +122,20 @@
 	const editingMember = $derived(
 		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
 	);
-	/** Stacked (below `lg`): the wizard shows a list page and a nested editor page. */
-	const showMemberPage = $derived(
-		variant === 'wizard' && stacked && pageOpen && editingMember !== null
-	);
+	const MEMBER_EDITOR_ID = 'unified-member-editor';
+	const narrowScreen = new MediaQuery('max-width: 1023.98px', false);
 
-	async function setMemberPage(open: boolean) {
-		pageOpen = open;
-		if (!stacked) return;
+	async function revealEditor() {
+		if (!narrowScreen.current) return;
 		await tick();
-		document.getElementById('unified-members')?.scrollIntoView({ block: 'start' });
+		document
+			.getElementById(MEMBER_EDITOR_ID)
+			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	function openMember(index: number) {
 		onbeginedit?.(index, false);
-		void setMemberPage(true);
+		void revealEditor();
 	}
 	const MEMBERS_ERROR_ID = 'members-limit-error';
 	/** Members already in the joined family — new cards are numbered after them. */
@@ -218,7 +211,7 @@
 		onDirty?.();
 		if (variant === 'wizard') {
 			onbeginedit?.(members.length - 1, true);
-			void setMemberPage(true);
+			void revealEditor();
 			return;
 		}
 		selectMemberTab(members.length - 1);
@@ -266,7 +259,7 @@
 		onDirty?.();
 		if (variant === 'wizard') {
 			onbeginedit?.(members.length - 1, true);
-			void setMemberPage(true);
+			void revealEditor();
 		}
 	}
 
@@ -382,10 +375,7 @@
 			layout="chips"
 			positionLabel=""
 			bind:openParts
-			onRemove={() => {
-				onremove?.(editingIndex!);
-				void setMemberPage(false);
-			}}
+			onRemove={() => onremove?.(editingIndex!)}
 			onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
 		/>
 	{/key}
@@ -425,7 +415,7 @@
 {#snippet wizardList()}
 	<RegistrationWizardMemberList
 		{members}
-		editingIndex={stacked ? null : editingIndex}
+		{editingIndex}
 		numberOffset={existingTotal}
 		{flagged}
 		{incomplete}
@@ -450,22 +440,7 @@
 	</Button>
 {/snippet}
 
-{#if variant === 'wizard' && showMemberPage}
-	<div
-		id="unified-members"
-		class="flex scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] flex-col gap-4"
-	>
-		<button
-			type="button"
-			onclick={() => setMemberPage(false)}
-			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-		>
-			<ChevronLeft class="size-4" aria-hidden="true" />
-			{tw.backToMemberList}
-		</button>
-		{@render wizardEditor()}
-	</div>
-{:else if variant === 'wizard'}
+{#if variant === 'wizard'}
 	<div
 		id="unified-members"
 		class="scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] space-y-4"
@@ -475,25 +450,28 @@
 		{#if membersError}
 			<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 		{/if}
-		<div class="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+		<div
+			class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[20rem_minmax(0,1fr)]"
+		>
 			<div class="space-y-2">
 				{@render wizardList()}
 				{@render wizardAddButton()}
 				{@render wizardExtras()}
 			</div>
-			{#if !stacked}
-				<div class="min-w-0">
-					{#if editingMember && editingIndex !== null}
-						{@render wizardEditor()}
-					{:else}
-						<p
-							class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
-						>
-							{tw.selectMemberHint}
-						</p>
-					{/if}
-				</div>
-			{/if}
+			<div
+				id={MEMBER_EDITOR_ID}
+				class="min-w-0 scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)]"
+			>
+				{#if editingMember && editingIndex !== null}
+					{@render wizardEditor()}
+				{:else}
+					<p
+						class="hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600 lg:block"
+					>
+						{tw.selectMemberHint}
+					</p>
+				{/if}
+			</div>
 		</div>
 	</div>
 {:else}

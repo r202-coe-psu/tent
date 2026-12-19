@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -10,6 +9,7 @@
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import { onDestroy, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -51,8 +51,6 @@
 		petsAnswer = $bindable<'no' | 'yes' | null>(null),
 		editingPetId = null,
 		flaggedPets = new Set<number>(),
-		stacked = false,
-		pageOpen = $bindable(false),
 		onbeginedit,
 		onsync
 	}: {
@@ -71,10 +69,6 @@
 		petsAnswer?: 'no' | 'yes' | null;
 		editingPetId?: number | null;
 		flaggedPets?: ReadonlySet<number>;
-		/** Wizard below `lg`: list and editor are separate pages. */
-		stacked?: boolean;
-		/** Stacked wizard: the editor page is showing (the wizard footer reads it). */
-		pageOpen?: boolean;
 		onbeginedit?: (id: number, isNew: boolean) => void;
 		onsync?: () => void;
 	} = $props();
@@ -87,19 +81,18 @@
 			: null
 	);
 	const editingPetIndex = $derived(editingPet ? petItems.indexOf(editingPet) : -1);
-	/** Stacked (below `lg`): the wizard shows a list page and a nested editor page. */
-	const showPetPage = $derived(variant === 'wizard' && stacked && pageOpen && editingPet !== null);
+	const PET_EDITOR_ID = 'unified-pet-editor';
+	const narrowScreen = new MediaQuery('max-width: 1023.98px', false);
 
-	async function setPetPage(open: boolean) {
-		pageOpen = open;
-		if (!stacked) return;
+	async function revealEditor() {
+		if (!narrowScreen.current) return;
 		await tick();
-		document.getElementById('unified-pets')?.scrollIntoView({ block: 'start' });
+		document.getElementById(PET_EDITOR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
 
 	function openPet(id: number) {
 		onbeginedit?.(id, false);
-		void setPetPage(true);
+		void revealEditor();
 	}
 	const showPetList = $derived(petsAnswer === 'yes' || petItems.length > 0);
 	const totalPetCount = $derived(petItems.length);
@@ -193,8 +186,10 @@
 		petItems = [...petItems, createPetCard(species, id)];
 		petsAnswer = 'yes';
 		notifySync();
-		if (variant === 'wizard') onbeginedit?.(id, true);
-		if (variant === 'wizard') void setPetPage(true);
+		if (variant === 'wizard') {
+			onbeginedit?.(id, true);
+			void revealEditor();
+		}
 	}
 
 	function choosePetsAnswer(answer: 'no' | 'yes') {
@@ -227,7 +222,6 @@
 		}
 		petItems = petItems.filter((p) => p.id !== id);
 		notifySync();
-		if (pageOpen) void setPetPage(false);
 	}
 
 	async function onPetPhotoChange(petId: number, e: Event) {
@@ -314,9 +308,7 @@
 		data-registration-item={channel === 'public' && familyPetTotal > 1 ? 'pet' : undefined}
 		data-registration-index={existingPetCount + petIndex + 1}
 		data-registration-total={familyPetTotal}
-		class={variant === 'wizard' && stacked
-			? ''
-			: 'rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs sm:p-3'}
+		class="rounded-xl border border-slate-200/80 bg-white p-2.5 shadow-2xs sm:p-3"
 	>
 		<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
 			<div class="flex min-w-0 items-center gap-2">
@@ -599,7 +591,7 @@
 		<ul class="space-y-2">
 			{#each petItems as pet, petIndex (pet.id)}
 				{@const needsFix = flaggedPets.has(petIndex)}
-				{@const selected = !stacked && editingPetId === pet.id}
+				{@const selected = editingPetId === pet.id}
 				<li>
 					<button
 						type="button"
@@ -658,22 +650,7 @@
 	</p>
 {/snippet}
 
-{#if variant === 'wizard' && showPetPage && editingPet}
-	<div
-		id="unified-pets"
-		class="flex scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] flex-col gap-4"
-	>
-		<button
-			type="button"
-			onclick={() => setPetPage(false)}
-			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-		>
-			<ChevronLeft class="size-4" aria-hidden="true" />
-			{tw.backToPetList}
-		</button>
-		{@render petCard(editingPet, editingPetIndex)}
-	</div>
-{:else if variant === 'wizard'}
+{#if variant === 'wizard'}
 	<div
 		id="unified-pets"
 		class="scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] space-y-4"
@@ -682,25 +659,27 @@
 		{@render existingPetsBlock()}
 		{@render petsAnswerChoice()}
 		{#if showPetList}
-			<div class="grid gap-4 lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start">
+			<div
+				class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[20rem_minmax(0,1fr)]"
+			>
 				<div class="space-y-3">
 					{@render petsList()}
 					{@render petsAdd()}
 				</div>
-				{#if !stacked}
-					<div class="min-w-0">
-						<!-- An empty list already says so on the left; this side only waits for a pick -->
-						{#if editingPet}
-							{@render petCard(editingPet, editingPetIndex)}
-						{:else if petItems.length > 0}
-							<p
-								class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
-							>
-								{tw.selectPetHint}
-							</p>
-						{/if}
-					</div>
-				{/if}
+				<div
+					id={PET_EDITOR_ID}
+					class="min-w-0 scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)]"
+				>
+					{#if editingPet}
+						{@render petCard(editingPet, editingPetIndex)}
+					{:else if petItems.length > 0}
+						<p
+							class="hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600 lg:block"
+						>
+							{tw.selectPetHint}
+						</p>
+					{/if}
+				</div>
 			</div>
 		{/if}
 	</div>
