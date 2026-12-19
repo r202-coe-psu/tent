@@ -2,23 +2,29 @@
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Calendar from '@lucide/svelte/icons/calendar';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
-	import MapPin from '@lucide/svelte/icons/map-pin';
 	import Plus from '@lucide/svelte/icons/plus';
 	import QrCode from '@lucide/svelte/icons/qr-code';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Users from '@lucide/svelte/icons/users';
 	import { onMount } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog';
 	import BookingTicketView from './booking-ticket.svelte';
-	import type { BookingTicket } from '../application/booking-store.svelte';
-	import { getStoredTickets, removeStoredTicket } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
+	import {
+		type StoredTicket,
+		clearStoredTickets,
+		getStoredTickets,
+		removeStoredTicket
+	} from '../data/ticket-storage';
 	import { checkTicketStatus } from '../data/public-register.api';
 	import { syncStoredTicketStatuses } from '../application/ticket-sync';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { PUBLIC_TICKET_HISTORY_I18N } from '$lib/constants/i18n';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { formatThaiDateTime } from '$lib/utils/date';
+	import { formatDisplayDateTime } from '$lib/utils/date';
 
 	interface Props {
 		onNewBooking?: () => void;
@@ -29,9 +35,10 @@
 
 	const copy = $derived(getTranslation(PUBLIC_TICKET_HISTORY_I18N, langState.current));
 
-	let tickets = $state<BookingTicket[]>([]);
-	let selectedTicket = $state<BookingTicket | null>(null);
+	let tickets = $state<StoredTicket[]>([]);
+	let selectedTicket = $state<StoredTicket | null>(null);
 	let checkingCode = $state<string | null>(null);
+	let clearDialogOpen = $state(false);
 
 	onMount(() => {
 		tickets = getStoredTickets();
@@ -59,6 +66,15 @@
 			}
 			onTicketsChange?.();
 		}
+	}
+
+	function handleClearDevice() {
+		clearDialogOpen = false;
+		clearStoredTickets();
+		tickets = [];
+		selectedTicket = null;
+		onTicketsChange?.();
+		toast.success(copy.clearedDeviceToast);
 	}
 
 	function handleConfirmVerified(code: string, e?: MouseEvent) {
@@ -101,7 +117,7 @@
 	}
 
 	function formatDate(dateStr: string): string {
-		return formatThaiDateTime(dateStr);
+		return formatDisplayDateTime(dateStr, langState.current === 'en' ? 'en' : 'th');
 	}
 </script>
 
@@ -151,17 +167,30 @@
 						{copy.subtitle}
 					</p>
 				</div>
-				{#if onNewBooking}
+				<div class="flex flex-col gap-2 sm:shrink-0 sm:flex-row sm:items-center">
 					<Button
+						type="button"
+						variant="ghost"
 						size="sm"
-						onclick={onNewBooking}
-						class="h-9 min-h-9 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
+						class="h-9 min-h-9 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
+						onclick={() => (clearDialogOpen = true)}
 					>
-						<Plus class="size-4" />
-						<span>{copy.newBooking}</span>
+						<Trash2 class="size-4" />
+						<span>{copy.clearDevice}</span>
 					</Button>
-				{/if}
+					{#if onNewBooking}
+						<Button
+							size="sm"
+							onclick={onNewBooking}
+							class="h-9 min-h-9 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
+						>
+							<Plus class="size-4" />
+							<span>{copy.newBooking}</span>
+						</Button>
+					{/if}
+				</div>
 			</div>
+			<TicketRetentionNotice />
 			<div class="grid gap-3">
 				{#each tickets as t (t.code)}
 					<div
@@ -188,26 +217,27 @@
 										? copy.unassignedBadge
 										: t.code}
 								</span>
+								<!-- No name on the device (#1516 C-FR-4): shelter, time and members tell slips apart. -->
 								<span class="text-sm font-bold text-foreground">
-									{[t.first_name, t.last_name].filter(Boolean).join(' ') || copy.registrantFallback}
+									{t.shelter_code === 'unassigned' || t.type === 'unassigned_queue'
+										? copy.unassignedShelter
+										: t.shelter_name || t.shelter_code}
 								</span>
 							</div>
 
 							<div
 								class="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-1"
 							>
-								<span class="flex min-w-0 items-center gap-1">
-									<MapPin class="size-3.5 shrink-0" />
-									<span class="truncate">
-										{t.shelter_code === 'unassigned' || t.type === 'unassigned_queue'
-											? copy.unassignedShelter
-											: t.shelter_name || t.shelter_code}
-									</span>
-								</span>
 								{#if t.booked_at}
 									<span class="flex items-center gap-1">
 										<Calendar class="size-3.5 shrink-0" />
 										{formatDate(t.booked_at)}
+									</span>
+								{/if}
+								{#if t.member_count}
+									<span class="flex items-center gap-1">
+										<Users class="size-3.5 shrink-0" />
+										{copy.memberCount(t.member_count)}
 									</span>
 								{/if}
 							</div>
@@ -256,3 +286,21 @@
 		</div>
 	{/if}
 </div>
+
+<AlertDialog.Root bind:open={clearDialogOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>{copy.clearDeviceTitle}</AlertDialog.Title>
+			<AlertDialog.Description>{copy.clearDeviceDesc}</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>{copy.clearDeviceCancel}</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class="bg-destructive text-white hover:bg-destructive/90"
+				onclick={handleClearDevice}
+			>
+				{copy.clearDeviceConfirm}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>

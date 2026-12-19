@@ -48,7 +48,8 @@ const TICKET = {
 	member_count: 1,
 	pet_count: 0,
 	status: 'pre_registered',
-	booked_at: '2026-08-21T03:00:00.000Z'
+	// Recent, so the 30-day on-device expiry (#1516) does not drop it.
+	booked_at: new Date().toISOString()
 };
 
 const LOCATIONS = {
@@ -246,6 +247,13 @@ test.describe(
 
 			await expect(page.getByText('สมชาย ใจดี')).toBeVisible();
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
+
+			// The slip on screen has the name; the copy kept on the device does not (#1516 C-FR-1).
+			const stored = await page.evaluate(() =>
+				localStorage.getItem('smartshelter_public_booking_tickets')
+			);
+			expect(stored).toContain(BOOKING_CODE);
+			expect(stored).not.toContain('สมชาย');
 
 			expect(submitted).toMatchObject({
 				shelter_code: 'SH001',
@@ -557,7 +565,7 @@ test.describe(
 						],
 						registered_via: 'web',
 						status: 'open',
-						created_at: '2026-09-09T03:00:00.000Z'
+						created_at: new Date().toISOString() // fresh: tickets older than 30 days are dropped from the device (#1516)
 					})
 				});
 			});
@@ -638,7 +646,7 @@ test.describe(
 							],
 							registered_via: 'web',
 							status: 'open',
-							created_at: '2026-09-09T03:00:00.000Z'
+							created_at: new Date().toISOString() // fresh: tickets older than 30 days are dropped from the device (#1516)
 						})
 					});
 				});
