@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Building2 from '@lucide/svelte/icons/building-2';
@@ -51,7 +53,7 @@
 
 	async function handleNavigateToExisting(actionUrl: string) {
 		open = false;
-		await goto(actionUrl);
+		await goto(resolve(actionUrl as '/'));
 	}
 </script>
 
@@ -170,6 +172,16 @@
 
 		<AlertDialog.Footer class="gap-2 sm:gap-2">
 			{#if isPublic}
+				<Button
+					href={`${resolve('/pre-register')}?tab=history`}
+					target="_blank"
+					rel="noopener"
+					variant="outline"
+					class="h-10 w-full gap-1.5 rounded-xl sm:w-auto"
+				>
+					{t.openMyTickets}
+					<ExternalLink class="size-4" aria-hidden="true" />
+				</Button>
 				<Button
 					type="button"
 					variant="default"

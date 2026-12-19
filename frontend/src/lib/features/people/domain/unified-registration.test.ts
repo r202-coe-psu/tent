@@ -13,6 +13,7 @@ import {
 	evacueeToUnifiedMember,
 	unifiedMemberInputSchema,
 	unifiedRegistrationInputSchema,
+	missingResidenceFields,
 	type UnifiedRegistrationInput
 } from './unified-registration';
 
@@ -592,5 +593,39 @@ describe('unified registration — collectMemberRuleIssues (one-pass validation)
 			})
 		]);
 		expect(issues).toEqual([]);
+	});
+});
+
+describe('missingResidenceFields', () => {
+	const residence = {
+		housing_type: 'owned_house',
+		residence_landmark: null,
+		address_no: '12',
+		village_no: '',
+		subdistrict: 'คอหงส์',
+		district: 'หาดใหญ่',
+		province: 'สงขลา',
+		postal_code: '90110'
+	};
+
+	it('names nothing when the address is complete', () => {
+		expect(missingResidenceFields(residence)).toEqual([]);
+	});
+
+	it('names each missing field', () => {
+		expect(
+			missingResidenceFields({ ...residence, address_no: ' ', province: '' }).map((i) => i.field)
+		).toEqual(['address_no', 'province']);
+	});
+
+	it('lets a dormitory use its landmark instead of a house number', () => {
+		expect(
+			missingResidenceFields({
+				...residence,
+				housing_type: 'apartment_dorm',
+				address_no: '',
+				residence_landmark: 'หอพักสุขใจ'
+			})
+		).toEqual([]);
 	});
 });

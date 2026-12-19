@@ -115,10 +115,6 @@ export interface MemberForm {
 	idCard?: { type: 'national_id' | 'passport'; number: string };
 }
 
-/** Station 1 switches to per-member tabs once a household reaches this many members
- *  (unified-registration-members-section.svelte) and hides every inactive tab's card. */
-const MEMBER_TABS_MIN = 3;
-
 /**
  * Station 1 registers people as `arriving`; only room confirmation makes them `active`. Public
  * search lists in-shelter people only (#1536), so suites that search for people they just
@@ -149,12 +145,43 @@ export async function admitArrivingEvacueesViaCouch(code: string, expected: numb
 	).toBe(true);
 }
 
+export async function nextWizardStep(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+}
+
+async function fillWizardMember(page: Page, index: number, member: MemberForm): Promise<void> {
+	const card = page.locator(`#unified-member-${index}`);
+	await card.getByPlaceholder('ชื่อจริง').fill(member.firstName);
+	await card.getByPlaceholder('เช่น มีสุข').fill(member.lastName);
+	await card.getByLabel(member.gender).check();
+	if (member.idCard) {
+		const idChip = card.getByRole('button', { name: 'เลขบัตร / ปีเกิด / ศาสนา' });
+		if ((await idChip.count()) > 0 && (await idChip.getAttribute('aria-pressed')) === 'false') {
+			await idChip.click();
+		}
+		if (member.idCard.type === 'passport') {
+			await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
+			await page.getByRole('option', { name: 'หนังสือเดินทาง' }).click();
+		}
+		await card.getByRole('textbox', { name: 'เลขที่บัตรประจำตัว' }).fill(member.idCard.number);
+	}
+	if (member.phone) {
+		await card.getByRole('textbox', { name: 'เบอร์โทรศัพท์ *' }).fill(member.phone);
+	} else {
+		await card.getByRole('checkbox', { name: 'ไม่มีเบอร์โทรศัพท์' }).check();
+	}
+}
+
 /** Onsite Station 1 → register one household (first member = primary contact). */
 export async function registerHouseholdViaUi(
 	page: Page,
 	{ houseNo, members }: { houseNo: string; members: MemberForm[] }
 ): Promise<void> {
 	await page.goto('/onsite/people/new');
+	const [head, ...others] = members;
+	if (head) await fillWizardMember(page, 0, head);
+	await nextWizardStep(page);
+
 	await page.getByRole('textbox', { name: 'บ้านเลขที่ *' }).fill(houseNo);
 	await page.getByRole('button', { name: 'จังหวัด *' }).click();
 	await page.getByRole('button', { name: 'สงขลา' }).click();
@@ -162,39 +189,18 @@ export async function registerHouseholdViaUi(
 	await page.getByRole('button', { name: 'หาดใหญ่' }).click();
 	await page.getByRole('button', { name: 'ตำบล / แขวง *' }).click();
 	await page.getByRole('button', { name: 'คอหงส์' }).click();
+	await nextWizardStep(page);
 
-	for (const [i, member] of members.entries()) {
-		if (i > 0) await page.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
-		// Once the tab bar exists, select this member's tab explicitly (the tab's accessible name
-		// is prefixed with its 1-based index, "3.สมาชิกคนที่ 3", so match by substring). Then locate
-		// the card by its position id, not by role — inactive tabs' cards are hidden, so counting
-		// visible "สมาชิก"-named regions no longer finds the new one.
-		if (i + 1 >= MEMBER_TABS_MIN) {
-			await page.getByRole('tab', { name: `สมาชิกคนที่ ${i + 1}` }).click();
-		}
-		const card = page.locator(`#unified-member-${i}`);
-		await card.getByPlaceholder('ชื่อจริง').fill(member.firstName);
-		await card.getByPlaceholder('เช่น มีสุข').fill(member.lastName);
-		await card.getByLabel(member.gender).check();
-		if (member.idCard) {
-			// The card type defaults to the Thai national ID.
-			if (member.idCard.type === 'passport') {
-				await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
-				await page.getByRole('option', { name: 'หนังสือเดินทาง' }).click();
-			}
-			await card.getByRole('textbox', { name: 'เลขที่บัตรประจำตัว' }).fill(member.idCard.number);
-		}
-		// A new member's phone field opens ready to type; "no phone" must be ticked explicitly.
-		if (member.phone) {
-			await card.getByRole('textbox', { name: 'เบอร์โทรศัพท์ *' }).fill(member.phone);
-		} else {
-			await card.getByRole('checkbox', { name: 'ไม่มีเบอร์โทรศัพท์' }).check();
-		}
+	for (const [offset, member] of others.entries()) {
+		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+		await fillWizardMember(page, offset + 1, member);
 	}
+	await nextWizardStep(page);
+	await nextWizardStep(page);
+	await nextWizardStep(page);
 
 	await acceptFullConsent(page);
 	await page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
-	// The possible-duplicate check may interpose a confirm dialog; the E2E people are distinct.
 	const confirmNew = page.getByRole('alertdialog').getByRole('button', {
 		name: 'ยืนยันลงทะเบียนใหม่',
 		exact: true

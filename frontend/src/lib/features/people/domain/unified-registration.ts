@@ -144,14 +144,40 @@ export const unifiedHouseholdInputSchema = z
 		}
 
 		if (!hasMinimumResidence(residence)) {
-			ctx.addIssue({
-				code: 'custom',
-				path: ['address_no'],
-				message: 'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล'
-			});
+			const missing = missingResidenceFields(residence);
+			const issues = missing.length > 0 ? missing : [RESIDENCE_FALLBACK_ISSUE];
+			for (const issue of issues) {
+				ctx.addIssue({ code: 'custom', path: [issue.field], message: issue.message });
+			}
 		}
 	})
 	.transform((household) => ({ ...household, ...dormFieldsFor(household) }));
+
+type ResidenceIssue = {
+	field: 'address_no' | 'province' | 'district' | 'subdistrict';
+	message: string;
+};
+
+const RESIDENCE_FALLBACK_ISSUE: ResidenceIssue = {
+	field: 'address_no',
+	message: 'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล'
+};
+
+export function missingResidenceFields(residence: ResidenceFields): ResidenceIssue[] {
+	const filled = (value: string | null | undefined) => Boolean(value?.trim());
+	const hasNumber =
+		residence.housing_type === 'apartment_dorm'
+			? filled(residence.address_no) || filled(residence.residence_landmark)
+			: filled(residence.address_no);
+	const issues: ResidenceIssue[] = [];
+	if (!hasNumber) issues.push({ field: 'address_no', message: 'กรุณากรอกบ้านเลขที่' });
+	if (!filled(residence.province)) issues.push({ field: 'province', message: 'กรุณาเลือกจังหวัด' });
+	if (!filled(residence.district)) issues.push({ field: 'district', message: 'กรุณาเลือกอำเภอ' });
+	if (!filled(residence.subdistrict)) {
+		issues.push({ field: 'subdistrict', message: 'กรุณาเลือกตำบล' });
+	}
+	return issues;
+}
 
 /** Equal member card fields — personal + emergency + VG + special needs. */
 export const unifiedMemberInputSchema = evacueeInputSchema
@@ -266,7 +292,7 @@ export function membersMissingPhoneChoice(
 	);
 }
 
-/** 「บันทึกเคสไม่มีบัตร / บุคคลนิรนาม」 — mint ANON-{ulid} without blocking submit. */
+/** 「ไม่มีบัตร」 — mint ANON-{ulid} without blocking submit. */
 export function applyAnonymousIdToMember(member: UnifiedMemberInput): UnifiedMemberInput {
 	return {
 		...member,
