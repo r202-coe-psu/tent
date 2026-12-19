@@ -114,11 +114,6 @@
 							<span class="text-sm font-medium text-secondary/80">{t.people}</span>
 						</div>
 					</div>
-
-					<div>
-						<div class="mb-1 text-xs font-semibold text-secondary/80">{t.occupancyRate}</div>
-						<div class="text-3xl font-bold text-white">{shelter.occupancy_rate ?? '-'}%</div>
-					</div>
 				{/if}
 
 				<div class="col-span-2 items-center justify-around md:col-span-1 md:space-y-2">

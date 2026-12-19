@@ -458,7 +458,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		// Header & Stepper
 		pageTitle: 'Donate & Queue — Smart Shelter',
 		donationBoard: 'DONATION BOARD',
-		heroTitlePrefix: 'What shelters',
+		heroTitlePrefix: 'What shelters ',
 		heroTitleHighlight: 'need now',
 		heroDesc:
 			'See what each shelter is still short of, choose what you can give, and set a delivery date with the shelter.',

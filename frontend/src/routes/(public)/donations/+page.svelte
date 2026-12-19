@@ -79,7 +79,7 @@
 				{t.donationBoard}
 			</div>
 			<h1 class="text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
-				{t.heroTitlePrefix} <span>{t.heroTitleHighlight}</span>
+				{t.heroTitlePrefix}<span>{t.heroTitleHighlight}</span>
 			</h1>
 			<p class="max-w-2xl text-sm leading-relaxed font-medium text-white/90 sm:text-base">
 				{t.heroDesc}
