@@ -529,7 +529,7 @@
 		<div class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 md:flex-row md:items-start">
 			<div>
 				<h2
-					class="flex items-center gap-2.5 text-lg font-black tracking-tight text-primary sm:gap-3 sm:text-xl md:text-2xl"
+					class="flex items-center gap-2.5 text-heading font-black tracking-tight text-primary sm:gap-3 sm:text-title md:text-title-lg"
 				>
 					<Briefcase class="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
 					<span>{t.jobBoardSectionTitle}</span>
@@ -542,7 +542,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder={t.searchPlaceholder}
-					class="w-full rounded-2xl border border-border/80 bg-white px-4 py-3 pl-10 text-base text-foreground shadow-sm outline-hidden transition-all placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary sm:px-5 sm:py-3.5 sm:pl-11 sm:text-sm"
+					class="w-full rounded-2xl border border-border/80 bg-white px-4 py-3 pl-10 text-heading font-normal text-foreground shadow-sm outline-hidden transition-all placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary sm:px-5 sm:py-3.5 sm:pl-11 sm:text-body"
 				/>
 				<Search
 					class="pointer-events-none absolute top-3.5 left-3.5 h-4.5 w-4.5 text-muted-foreground sm:top-4 sm:left-4"
@@ -555,7 +555,7 @@
 			<!-- Filter Status Pills -->
 			<div class="flex flex-wrap items-center gap-2 sm:gap-3">
 				<div
-					class="mr-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:mr-2 sm:text-sm"
+					class="mr-1 flex items-center gap-1.5 text-caption font-semibold text-muted-foreground sm:mr-2 sm:text-body"
 				>
 					<Filter class="h-4 w-4" />
 					<span>{t.filterLabel}</span>
@@ -564,7 +564,7 @@
 				<button
 					type="button"
 					onclick={() => (selectedFilter = 'all')}
-					class="cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
+					class="cursor-pointer rounded-full px-3.5 py-1.5 text-caption font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
 					'all'
 						? 'bg-primary text-white shadow-sm'
 						: 'border border-border/80 bg-white text-muted-foreground hover:bg-muted/30'}"
@@ -575,7 +575,7 @@
 				<button
 					type="button"
 					onclick={() => (selectedFilter = 'open')}
-					class="cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
+					class="cursor-pointer rounded-full px-3.5 py-1.5 text-caption font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
 					'open'
 						? 'border border-success bg-success/15 text-success shadow-sm'
 						: 'border border-success/30 bg-success/5 text-success hover:bg-success/10'}"
@@ -587,7 +587,7 @@
 				<button
 					type="button"
 					onclick={() => (selectedFilter = 'near_full')}
-					class="cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
+					class="cursor-pointer rounded-full px-3.5 py-1.5 text-caption font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
 					'near_full'
 						? 'border border-warning bg-warning/20 text-warning-foreground shadow-sm'
 						: 'border border-warning/40 bg-warning/10 text-warning-foreground hover:bg-warning/20'}"
@@ -599,7 +599,7 @@
 				<button
 					type="button"
 					onclick={() => (selectedFilter = 'controlled')}
-					class="cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
+					class="cursor-pointer rounded-full px-3.5 py-1.5 text-caption font-bold transition-all active:scale-95 sm:px-5 sm:py-2 {selectedFilter ===
 					'controlled'
 						? 'border border-accent-purple bg-accent-purple/15 text-accent-purple shadow-sm'
 						: 'border border-accent-purple/30 bg-accent-purple/5 text-accent-purple hover:bg-accent-purple/10'}"
@@ -612,10 +612,10 @@
 			{#if availableSkills.length > 0}
 				<div class="flex flex-col gap-2.5 border-t border-border/50 pt-3 sm:pt-4">
 					<div class="flex items-center justify-between">
-						<div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
+						<div class="flex items-center gap-1.5 text-caption font-bold text-muted-foreground">
 							<Tag class="h-3.5 w-3.5 text-primary" />
 							<span>{t.skillsLabel}</span>
-							<span class="text-3xs font-medium text-muted-foreground/70"
+							<span class="text-overline font-medium text-muted-foreground/70"
 								>({availableSkills.length})</span
 							>
 						</div>
@@ -623,7 +623,7 @@
 							<button
 								type="button"
 								onclick={() => (selectedSkill = 'all')}
-								class="cursor-pointer text-xs font-bold text-danger hover:underline"
+								class="cursor-pointer text-caption font-bold text-danger hover:underline"
 							>
 								{t.clearFilter}
 							</button>
@@ -634,7 +634,7 @@
 						<button
 							type="button"
 							onclick={() => (selectedSkill = 'all')}
-							class="cursor-pointer rounded-full px-3 py-1.5 text-xs font-bold transition-all active:scale-95 {selectedSkill ===
+							class="cursor-pointer rounded-full px-3 py-1.5 text-caption font-bold transition-all active:scale-95 {selectedSkill ===
 							'all'
 								? 'bg-primary text-white shadow-xs ring-2 ring-primary/20'
 								: 'border border-border/80 bg-muted/20 text-muted-foreground hover:bg-muted/50'}"
@@ -647,7 +647,7 @@
 							<button
 								type="button"
 								onclick={() => (selectedSkill = isSelected ? 'all' : skill.code)}
-								class="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-all active:scale-95 {isSelected
+								class="flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1.5 text-caption font-medium transition-all active:scale-95 {isSelected
 									? 'border border-primary bg-primary font-bold text-white shadow-xs ring-2 ring-primary/20'
 									: skill.isControlled
 										? 'border border-accent-purple/40 bg-accent-purple/5 text-accent-purple hover:bg-accent-purple/15'
@@ -664,13 +664,14 @@
 			<div
 				class="flex flex-col gap-2 border-t border-border/50 pt-1 sm:flex-row sm:items-center sm:gap-3"
 			>
-				<span class="w-auto shrink-0 text-xs font-bold text-muted-foreground sm:w-[60px] sm:text-sm"
+				<span
+					class="w-auto shrink-0 text-caption font-bold text-muted-foreground sm:w-[60px] sm:text-body"
 					>{t.shelterLabel}</span
 				>
 				<div class="relative w-full max-w-full sm:max-w-md">
 					<Select.Root type="single" bind:value={selectedShelter}>
 						<Select.Trigger
-							class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-xs font-bold text-foreground sm:h-11 sm:text-sm"
+							class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-caption font-bold text-foreground sm:h-11 sm:text-body"
 						>
 							{#if selectedShelter === 'all'}
 								{t.allShelters} ({availableShelters.length})
@@ -723,12 +724,12 @@
 				>
 					<Briefcase class="mb-3 h-10 w-10 text-muted-foreground/40" />
 					{#if boardQuery.isError}
-						<h3 role="alert" class="text-sm sm:text-base font-bold text-foreground">
+						<h3 role="alert" class="text-body sm:text-heading font-bold text-foreground">
 							{t.boardLoadError}
 						</h3>
 					{:else}
-						<h3 class="text-sm sm:text-base font-bold text-foreground">{t.noJobsFound}</h3>
-						<p class="mt-1 text-xs text-muted-foreground max-w-sm">
+						<h3 class="text-body sm:text-heading font-bold text-foreground">{t.noJobsFound}</h3>
+						<p class="mt-1 text-caption text-muted-foreground max-w-sm">
 							{t.noJobsFoundDesc}
 						</p>
 					{/if}
@@ -741,7 +742,7 @@
 		<div
 			class="grid grid-cols-1 items-center gap-4 border-t border-border/60 pt-4 sm:grid-cols-[1fr_auto_1fr]"
 		>
-			<p class="text-xs text-muted-foreground sm:justify-self-start">
+			<p class="text-caption text-muted-foreground sm:justify-self-start">
 				{t.paginationSummary(
 					(currentPage - 1) * PAGE_SIZE + 1,
 					Math.min(currentPage * PAGE_SIZE, totalJobs),

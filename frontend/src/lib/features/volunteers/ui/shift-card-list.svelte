@@ -66,7 +66,7 @@
 		if (held > 0) {
 			const index = shifts.findIndex((s) => s.id === id);
 			toast.error(
-				`ลบกะที่ ${index + 1} ไม่ได้ — มีอาสาถือที่นั่งอยู่ ${held} คน ให้ยกเลิกการมอบหมายในหน้ารายละเอียดงานก่อน`
+				`ลบกะที่ ${index + 1} ไม่ได้ — มีอาสาอยู่ในกะ ${held} คน ให้ยกเลิกการมอบหมายในหน้ารายละเอียดงานก่อน`
 			);
 			return;
 		}
@@ -79,7 +79,7 @@
 		shifts = kept;
 		touched.clear();
 		if (kept.length > 0) {
-			toast.warning(`เก็บกะที่มีอาสาถือที่นั่งไว้ ${kept.length} กะ — ลบกะเหล่านี้ไม่ได้`);
+			toast.warning(`เก็บกะที่มีอาสาอยู่แล้วไว้ ${kept.length} กะ — ลบกะเหล่านี้ไม่ได้`);
 		}
 	}
 
@@ -102,7 +102,7 @@
 <div class="space-y-3">
 	{#if shifts.length === 0}
 		<p
-			class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500"
+			class="rounded-xl border border-dashed border-slate-300 p-4 text-center text-body text-slate-500"
 		>
 			{emptyHint}
 		</p>
@@ -147,9 +147,9 @@
 	{/if}
 
 	{#if shifts.length > 0}
-		<div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
+		<div class="flex flex-wrap items-center justify-between gap-2 text-body text-slate-500">
 			<span class="tabular-nums">
-				{shifts.length} กะ · รวมจำนวนรับ
+				{shifts.length} กะ · รับทั้งหมด
 				<span class="font-semibold text-slate-900">{totalSeats}</span> คน
 			</span>
 			{#if shifts.length > heldCount}

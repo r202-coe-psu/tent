@@ -57,11 +57,11 @@
 <div class="flex min-w-0 flex-col gap-3 rounded-2xl border border-border bg-card p-3.5 shadow-xs">
 	<div class="flex items-start justify-between gap-2">
 		<div class="min-w-0">
-			<p class="flex items-center gap-1.5 text-sm font-bold text-foreground">
+			<p class="flex items-center gap-1.5 text-body font-bold text-foreground">
 				<CalendarDays class="h-3.5 w-3.5 text-primary" />
 				{shift.date}
 			</p>
-			<div class="mt-0.5 flex flex-col items-start gap-0.5 text-xs font-medium text-primary">
+			<div class="mt-0.5 flex flex-col items-start gap-0.5 text-caption font-medium text-primary">
 				<p class="flex items-center gap-1.5">
 					<Clock class="h-3.5 w-3.5" />
 					<span>{shift.start_time} - {shift.end_time} น.</span>
@@ -121,7 +121,7 @@
 		<div class="flex h-2 w-full overflow-hidden rounded-full bg-muted">
 			<div class="h-full bg-emerald-500" style:width="{(filled / total) * 100}%"></div>
 		</div>
-		<div class="mt-2 flex flex-wrap items-center gap-1.5 text-[11px]">
+		<div class="mt-2 flex flex-wrap items-center gap-1.5 text-overline font-normal">
 			<span
 				class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-muted-foreground"
 			>
@@ -134,7 +134,7 @@
 				<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/40"></span>
 				ยังขาดอีก: <span class="font-bold text-foreground tabular-nums">{missing}</span>
 			</span>
-			<span class="ml-auto text-muted-foreground">(เป้า {split.target} คน)</span>
+			<span class="ml-auto text-muted-foreground">(ต้องการ {split.target} คน)</span>
 		</div>
 	</div>
 
@@ -158,6 +158,6 @@
 		onclick={() => onassign(shift.id)}
 	>
 		<UserPlus class="h-3.5 w-3.5" />
-		มอบหมายอาสาในกะนี้ (Assign)
+		มอบหมายอาสาในกะนี้
 	</Button>
 </div>

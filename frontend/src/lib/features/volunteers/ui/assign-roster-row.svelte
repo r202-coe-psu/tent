@@ -97,7 +97,7 @@
 			<div class="min-w-0 space-y-2">
 				<label
 					for={rowId}
-					class="block cursor-pointer text-base font-bold break-words text-foreground"
+					class="block cursor-pointer text-heading font-bold break-words text-foreground"
 				>
 					{fullName}
 				</label>
@@ -105,35 +105,35 @@
 				<div class="flex flex-wrap items-center gap-1.5">
 					{#if identity === 'verified'}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200"
+							class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-caption font-medium whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200"
 						>
 							<BadgeCheck class="size-3.5 shrink-0" />
 							ยืนยันตัวตนแล้ว
 						</span>
 					{:else if identity === 'rejected'}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-rose-700 ring-1 ring-rose-200"
+							class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-caption font-medium whitespace-nowrap text-rose-700 ring-1 ring-rose-200"
 						>
 							<TriangleAlert class="size-3.5 shrink-0" />
 							ไม่ผ่านการยืนยันตัวตน
 						</span>
 					{:else}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-amber-800 ring-1 ring-amber-200"
+							class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-caption font-medium whitespace-nowrap text-amber-800 ring-1 ring-amber-200"
 						>
 							<Clock class="size-3.5 shrink-0" />
 							รอยืนยันตัวตน
 						</span>
 					{/if}
 					<span
-						class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium whitespace-nowrap text-muted-foreground"
+						class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-caption font-medium whitespace-nowrap text-muted-foreground"
 					>
 						<UserRound class="size-3.5 shrink-0" />
 						{v.personnel_type === 'staff' ? 'เจ้าหน้าที่' : 'อาสาสมัคร'}
 					</span>
 					{#if hasJobSkills && candidate.skillMatch}
 						<span
-							class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200"
+							class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-caption font-semibold whitespace-nowrap text-emerald-700 ring-1 ring-emerald-200"
 						>
 							<Target class="size-3.5 shrink-0" />
 							ทักษะตรงกับงาน
@@ -150,7 +150,7 @@
 								hasJobSkills &&
 								requiredSkills.some((req) => skillMatches(skill.code, req, skillOptions))}
 							<span
-								class="rounded-md px-2 py-0.5 text-xs font-medium transition-colors {isMatch
+								class="rounded-md px-2 py-0.5 text-caption font-medium transition-colors {isMatch
 									? 'bg-emerald-100 font-semibold text-emerald-800 ring-1 ring-emerald-300'
 									: 'bg-muted text-foreground'}"
 							>
@@ -158,7 +158,7 @@
 							</span>
 						{/each}
 						{#if skills.length > 3}
-							<span class="text-xs font-medium text-muted-foreground">
+							<span class="text-caption font-medium text-muted-foreground">
 								+{skills.length - 3}
 							</span>
 						{/if}
@@ -170,7 +170,7 @@
 				{#if candidate.state.kind === 'collision'}
 					{@const clash = candidate.state}
 					<span
-						class="inline-flex items-start gap-1.5 self-start rounded-xl bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 ring-1 ring-rose-200 @2xl:max-w-xs @2xl:self-end"
+						class="inline-flex items-start gap-1.5 self-start rounded-xl bg-rose-50 px-3 py-1.5 text-caption font-semibold text-rose-700 ring-1 ring-rose-200 @2xl:max-w-xs @2xl:self-end"
 					>
 						<TriangleAlert class="mt-0.5 size-3.5 shrink-0" />
 						<span>
@@ -182,14 +182,14 @@
 					</span>
 				{:else if candidate.state.kind === 'accepted'}
 					<span
-						class="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 @2xl:self-end"
+						class="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-50 px-3 py-1.5 text-caption font-semibold text-emerald-700 ring-1 ring-emerald-200 @2xl:self-end"
 					>
 						<CircleCheck class="size-3.5 shrink-0" />
 						ยืนยันเข้าร่วมกะนี้แล้ว
 					</span>
 				{:else}
 					<span
-						class="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200 @2xl:self-end"
+						class="inline-flex items-center gap-1.5 self-start rounded-xl bg-emerald-50 px-3 py-1.5 text-caption font-semibold text-emerald-700 ring-1 ring-emerald-200 @2xl:self-end"
 					>
 						<span class="size-1.5 shrink-0 rounded-full bg-emerald-500"></span>
 						ว่างในกะนี้ (พร้อมปฏิบัติงาน)
@@ -199,7 +199,7 @@
 				<div class="flex flex-wrap gap-2">
 					<Button
 						variant="outline"
-						class="min-h-11 flex-auto gap-1.5 text-sm sm:min-h-9 @md:flex-none"
+						class="min-h-11 flex-auto gap-1.5 text-body sm:min-h-9 @md:flex-none"
 						onclick={() => onDetails(candidate)}
 					>
 						<Eye class="size-4" />
@@ -209,7 +209,7 @@
 						<Button
 							variant={identity === 'verified' ? 'default' : 'outline'}
 							class={[
-								'min-h-11 flex-auto gap-1.5 text-sm sm:min-h-9 @md:flex-none',
+								'min-h-11 flex-auto gap-1.5 text-body sm:min-h-9 @md:flex-none',
 								identity === 'pending' && 'border-amber-300 text-amber-800 hover:bg-amber-50',
 								identity === 'rejected' && 'border-rose-300 text-rose-700 hover:bg-rose-50'
 							]}
@@ -222,7 +222,7 @@
 							{:else if identity === 'pending'}
 								มอบหมาย (ยังไม่ยืนยันตัวตน)
 							{:else if identity === 'rejected'}
-								มอบหมาย (ตัวตนไม่ผ่าน)
+								มอบหมาย (ไม่ผ่านการยืนยันตัวตน)
 							{:else}
 								มอบหมาย
 							{/if}

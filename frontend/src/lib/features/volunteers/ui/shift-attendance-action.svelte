@@ -33,8 +33,8 @@
 
 	const ASSIGNMENT_STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
-		checked_in: 'ปฏิบัติหน้าที่อยู่',
+		standby: 'รอเข้ากะ',
+		checked_in: 'กำลังปฏิบัติหน้าที่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',
 		cancelled: 'ยกเลิก'
@@ -71,7 +71,8 @@
 {:else if attendance.kind === 'check-out'}
 	<Button
 		size="sm"
-		class="h-9 gap-1 bg-amber-500 text-white hover:bg-amber-600"
+		variant="outline"
+		class="h-9 gap-1 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 		onclick={() => (checkOutOpen = true)}
 	>
 		<LogOut class="h-3.5 w-3.5" />
@@ -90,7 +91,7 @@
 	</Button>
 {:else if attendance.kind === 'status'}
 	<span
-		class="rounded-full bg-muted px-2.5 py-1 text-2xs font-bold text-muted-foreground ring-1 ring-border"
+		class="rounded-full bg-muted px-2.5 py-1 text-overline font-bold text-muted-foreground ring-1 ring-border"
 	>
 		{ASSIGNMENT_STATUS_LABELS[attendance.assignment.status]}
 	</span>

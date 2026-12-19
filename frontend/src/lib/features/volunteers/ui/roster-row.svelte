@@ -86,14 +86,14 @@
 		morning: 'กะเช้า (08:00–16:00)',
 		afternoon: 'กะบ่าย (16:00–00:00)',
 		night: 'กะดึก (00:00–08:00)',
-		flex: 'ยืดหยุ่น (Flex)',
+		flex: 'ยืดหยุ่น',
 		custom: 'กะกำหนดเอง'
 	};
 
 	const STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
-		checked_in: 'ปฏิบัติหน้าที่อยู่',
+		standby: 'รอเข้ากะ',
+		checked_in: 'กำลังปฏิบัติหน้าที่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',
 		cancelled: 'ยกเลิก'
@@ -160,14 +160,14 @@
 					? 'bg-emerald-500'
 					: 'bg-slate-300'}"
 			></span>
-			<span class="text-sm font-bold break-words text-foreground">{fullName}</span>
-			<Badge variant="outline" class="text-[11px]">
+			<span class="text-body font-bold break-words text-foreground">{fullName}</span>
+			<Badge variant="outline" class="text-overline font-normal">
 				{volunteer.personnel_type === 'staff' ? 'จนท.' : 'อาสา'}
 			</Badge>
 		</div>
-		<p class="pl-3.5 text-xs text-muted-foreground">ID: {volunteer.volunteer_code}</p>
+		<p class="pl-3.5 text-caption text-muted-foreground">ID: {volunteer.volunteer_code}</p>
 		{#if phoneLast4}
-			<p class="flex items-center gap-1.5 pl-3.5 text-xs text-muted-foreground">
+			<p class="flex items-center gap-1.5 pl-3.5 text-caption text-muted-foreground">
 				<Phone class="h-3.5 w-3.5" />
 				{volunteer.phone}
 			</p>
@@ -176,17 +176,19 @@
 
 	<!-- กะ / งานอาสาสมัคร -->
 	<div class="min-w-0 space-y-1">
-		<p class="text-sm font-semibold break-words text-foreground">
+		<p class="text-body font-semibold break-words text-foreground">
 			{jobTitle ?? assignment.station}
 		</p>
-		<p class="text-xs text-muted-foreground">
+		<p class="text-caption text-muted-foreground">
 			{dutyWindowLabel} ({SHIFT_LABELS[assignment.shift]})
 		</p>
 		{#if skills.length > 0}
-			<p class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11px] text-muted-foreground">
+			<p
+				class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-overline font-normal text-muted-foreground"
+			>
 				<span>ทักษะ:</span>
 				{#each skills as skill, i (`${skill.code}-${i}`)}
-					<span>{skill.icon}{skill.label}{i < skills.length - 1 ? ',' : ''}</span>
+					<span>{skill.label}{i < skills.length - 1 ? ',' : ''}</span>
 				{/each}
 			</p>
 		{/if}
@@ -197,7 +199,7 @@
 		<div class="flex flex-wrap items-center gap-1.5">
 			{#if volunteer.identity_verified}
 				<Badge
-					class="gap-1 border-emerald-300 bg-emerald-50 text-[11px] text-emerald-700"
+					class="gap-1 border-emerald-300 bg-emerald-50 text-overline font-normal text-emerald-700"
 					variant="outline"
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
@@ -205,7 +207,7 @@
 				</Badge>
 			{:else}
 				<Badge
-					class="gap-1 border-amber-300 bg-amber-50 text-[11px] text-amber-700"
+					class="gap-1 border-amber-300 bg-amber-50 text-overline font-normal text-amber-700"
 					variant="outline"
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
@@ -213,35 +215,48 @@
 				</Badge>
 			{/if}
 
+			{#if volunteer.status === 'inactive' && (assignment.status === 'checked_in' || assignment.status === 'completed')}
+				<Badge
+					class="gap-1 border-rose-200 bg-rose-50 text-overline font-normal text-rose-700"
+					variant="outline"
+					data-testid="roster-profile-closed"
+				>
+					{assignment.status === 'checked_in' ? 'ปิดใช้งานแล้ว · ยังเช็คอินอยู่' : 'ปิดใช้งานแล้ว'}
+				</Badge>
+			{/if}
+
 			{#if blockedByIdentity}
-				<Badge variant="outline" class="gap-1 text-[11px] text-muted-foreground">
+				<Badge variant="outline" class="gap-1 text-overline font-normal text-muted-foreground">
 					<Lock class="h-3 w-3" />
-					รอสแตนด์บาย
+					ยังเข้ากะไม่ได้
 				</Badge>
 			{:else if assignment.status === 'checked_in'}
 				<Badge
-					class="gap-1 border-emerald-300 bg-emerald-50 text-[11px] text-emerald-700"
+					class="gap-1 border-emerald-300 bg-emerald-50 text-overline font-normal text-emerald-700"
 					variant="outline"
 				>
 					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
 					{STATUS_LABELS[assignment.status]}
 				</Badge>
 			{:else if assignment.status === 'assigned' || assignment.status === 'standby'}
-				<Badge class="gap-1 border-sky-300 bg-sky-50 text-[11px] text-sky-700" variant="outline">
+				<Badge
+					class="gap-1 border-sky-300 bg-sky-50 text-overline font-normal text-sky-700"
+					variant="outline"
+				>
 					<span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
 					{STATUS_LABELS[assignment.status]}
 				</Badge>
 			{:else}
-				<Badge variant="outline" class="gap-1 text-[11px] text-muted-foreground">
+				<Badge variant="outline" class="gap-1 text-overline font-normal text-muted-foreground">
 					{STATUS_LABELS[assignment.status]}
 				</Badge>
 			{/if}
 		</div>
 
 		{#if blockedByIdentity}
-			<p class="text-[11px] text-amber-700">ต้องให้ จนท. ตรวจบัตร ปชช. ก่อนเข้ากะ</p>
+			<p class="text-overline font-normal text-amber-700">ต้องให้ จนท. ตรวจบัตร ปชช. ก่อนเข้ากะ</p>
 		{:else if assignment.status === 'checked_in' && assignment.check_in_at}
-			<p class="text-xs text-muted-foreground">
+			<p class="text-caption text-muted-foreground">
 				เข้า: {formatTime(assignment.check_in_at)} น. · {describeCheckEvent({
 					kind: 'check_in',
 					method: assignment.check_in_method,
@@ -250,7 +265,7 @@
 				}).actorLine}
 			</p>
 		{:else if assignment.status === 'completed' && assignment.check_out_at}
-			<p class="text-xs text-muted-foreground">
+			<p class="text-caption text-muted-foreground">
 				ออกกะล่าสุด: {formatTime(assignment.check_out_at)} น. · {describeCheckEvent({
 					kind: 'check_out',
 					method: assignment.check_out_method,
@@ -293,14 +308,15 @@
 					ยืนยันตัวตน
 				</Button>
 			{:else if blockedByIdentity}
-				<Badge variant="outline" class="gap-1.5 px-3 py-2 text-[11px] font-bold text-amber-700">
+				<Badge variant="outline" class="gap-1.5 px-3 py-2 text-overline font-bold text-amber-700">
 					<Lock class="h-3.5 w-3.5" />
 					รอยืนยันตัวตน
 				</Badge>
 			{:else if attendance.kind === 'check-out'}
 				<Button
 					size="sm"
-					class="flex-1 gap-1.5 bg-amber-700 text-white hover:bg-amber-800"
+					variant="outline"
+					class="flex-1 gap-1.5 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 					onclick={() => openAttendance('check_out')}
 				>
 					<LogOut class="h-3.5 w-3.5" />
@@ -316,7 +332,7 @@
 					เช็คอินเข้างาน
 				</Button>
 			{:else}
-				<Badge variant="outline" class="px-3 py-2 text-[11px] text-muted-foreground">
+				<Badge variant="outline" class="px-3 py-2 text-overline font-normal text-muted-foreground">
 					{STATUS_LABELS[assignment.status]}
 				</Badge>
 			{/if}
@@ -327,9 +343,9 @@
 		<Skeleton class="h-10 w-full rounded-lg lg:col-span-4" data-testid="roster-account-pending" />
 	{:else if accessStatus}
 		<div
-			class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 lg:col-span-4"
+			class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 lg:col-span-4"
 		>
-			<div class="flex min-w-0 flex-wrap items-center gap-1.5 text-xs">
+			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-caption">
 				<span class="font-semibold text-muted-foreground">บัญชีระบบ:</span>
 				<VolunteerAccountBadge
 					status={accessStatus}
@@ -337,7 +353,9 @@
 					testId="roster-account-status"
 				/>
 				{#if accessStatus.kind !== 'none'}
-					<span class="break-all text-muted-foreground">{accessStatus.loginName}</span>
+					<span class="w-full break-all text-muted-foreground sm:w-auto"
+						>{accessStatus.loginName}</span
+					>
 				{/if}
 			</div>
 			<VolunteerAccessActions
@@ -345,6 +363,7 @@
 				status={accessStatus}
 				{shelterLine}
 				hideVerify={offersVerify}
+				class="shrink-0"
 			/>
 		</div>
 	{/if}

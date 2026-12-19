@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * "บัญชีจิตอาสา" — `/back-office/volunteers/accounts` (CR-221 FR-5, FR-8). Every volunteer
+	 * "บัญชีอาสาสมัคร" — `/back-office/volunteers/accounts` (CR-221 FR-5, FR-8). Every volunteer
 	 * account of the active shelter with its roles here: who it is, what it may do, until when and
 	 * who gave it, plus the same access buttons as the people tab (`VolunteerAccessActions`, FR-9).
 	 *
@@ -113,21 +113,21 @@
 	}
 
 	const skeletonKeys = [0, 1, 2, 3, 4];
-	const headClass = 'p-4 text-sm font-bold whitespace-normal text-foreground/70';
+	const headClass = 'p-4 text-body font-bold whitespace-normal text-foreground/70';
 	const cellClass = 'p-4 align-top whitespace-normal';
 	/** One role per line in the three role columns, so a row with several roles lines up. */
-	const lineClass = 'flex min-h-7 flex-wrap items-center gap-1.5 text-sm';
+	const lineClass = 'flex min-h-7 flex-wrap items-center gap-1.5 text-body';
 </script>
 
 <StaffPageShell
-	title="บัญชีจิตอาสา"
+	title="บัญชีอาสาสมัคร"
 	description="บัญชีเข้าใช้ระบบของอาสาสมัครในศูนย์นี้ ตำแหน่งที่ได้รับ วันหมดอายุ และผู้ออกสิทธิ์"
 	maxWidth="7xl"
 >
 	{#snippet actions()}
 		<a
 			href={resolve('/back-office/volunteers')}
-			class="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
+			class="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-body font-medium transition-colors hover:bg-muted"
 		>
 			ไปที่รายชื่ออาสาสมัคร
 		</a>
@@ -153,7 +153,7 @@
 				<button
 					type="button"
 					aria-pressed={selected}
-					class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
+					class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-body font-medium transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
 						? 'border-primary bg-primary text-primary-foreground'
 						: 'border-border bg-background text-muted-foreground hover:bg-muted'}"
 					onclick={() => (filter = option.value)}
@@ -175,9 +175,9 @@
 		{:else if loadError}
 			<p
 				role="alert"
-				class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+				class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 			>
-				โหลดบัญชีจิตอาสาไม่สำเร็จ: {loadError instanceof Error
+				โหลดบัญชีอาสาสมัครไม่สำเร็จ: {loadError instanceof Error
 					? loadError.message
 					: 'เกิดข้อผิดพลาด'}
 			</p>
@@ -186,9 +186,9 @@
 				class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 			>
 				<Inbox class="h-8 w-8" />
-				<p class="text-sm font-medium">
+				<p class="text-body font-medium">
 					{rows.length === 0
-						? 'ยังไม่มีบัญชีจิตอาสาในศูนย์นี้'
+						? 'ยังไม่มีบัญชีอาสาสมัครในศูนย์นี้'
 						: 'ไม่มีบัญชีที่ตรงกับคำค้นหาหรือตัวกรองที่เลือก'}
 				</p>
 			</div>
@@ -208,7 +208,7 @@
 					<Table.Body>
 						{#each paginatedRows as row (row.volunteer._id)}
 							<Table.Row data-testid="account-row">
-								<Table.Cell class="{cellClass} text-sm font-medium text-foreground">
+								<Table.Cell class="{cellClass} text-body font-medium text-foreground">
 									<p>{row.displayName}</p>
 									{#if row.profileClosed}
 										<Badge variant="outline" class="mt-1 text-muted-foreground">
@@ -289,7 +289,7 @@
 
 			{#if totalPages > 1}
 				<div class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-					<p class="text-xs text-muted-foreground">
+					<p class="text-caption text-muted-foreground">
 						แสดงบัญชีที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 							safePage * PAGE_SIZE,
 							totalFiltered

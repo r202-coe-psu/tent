@@ -177,7 +177,7 @@
 		{:else}
 			<div class="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
 				<CameraOff class="size-10 text-red-400" />
-				<p class="text-xs font-semibold text-red-400">{cameraError}</p>
+				<p class="text-caption font-semibold text-red-400">{cameraError}</p>
 			</div>
 		{/if}
 	</div>
@@ -204,9 +204,9 @@
 			<ImageUp class="size-4" />
 			{readingFile ? t.qrUploadReading : t.qrUploadButton}
 		</Button>
-		<p class="text-center text-xs text-muted-foreground">{t.qrUploadHint}</p>
+		<p class="text-center text-caption text-muted-foreground">{t.qrUploadHint}</p>
 		{#if fileError}
-			<p role="alert" class="text-center text-sm font-medium text-destructive">{fileError}</p>
+			<p role="alert" class="text-center text-body font-medium text-destructive">{fileError}</p>
 		{/if}
 		<!-- html5-qrcode needs an element to decode a file into; it stays hidden. -->
 		<div id={fileReaderId} class="hidden"></div>
@@ -216,7 +216,9 @@
 {#if inline}
 	{@render cameraViewport()}
 	{#if !cameraError}
-		<p class="mb-3 text-center text-2xs text-muted-foreground">{t.cameraScanHint}</p>
+		<p class="mb-3 text-center text-overline font-normal text-muted-foreground">
+			{t.cameraScanHint}
+		</p>
 	{/if}
 	{@render imagePicker()}
 {:else if isOpen}
@@ -227,7 +229,7 @@
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-2">
 					<Camera class="h-4 w-4 text-primary" />
-					<h3 class="text-sm font-bold text-foreground">{displayTitle}</h3>
+					<h3 class="text-body font-bold text-foreground">{displayTitle}</h3>
 				</div>
 				<button
 					type="button"
@@ -241,7 +243,7 @@
 			{@render cameraViewport()}
 
 			{#if !cameraError}
-				<p class="mb-3 text-center text-2xs text-muted-foreground">
+				<p class="mb-3 text-center text-overline font-normal text-muted-foreground">
 					{t.cameraScanHint}
 				</p>
 			{/if}
@@ -251,7 +253,7 @@
 			<button
 				type="button"
 				onclick={handleClose}
-				class="w-full cursor-pointer rounded-xl border border-border py-2.5 text-xs font-bold text-muted-foreground transition-colors hover:bg-muted"
+				class="w-full cursor-pointer rounded-xl border border-border py-2.5 text-caption font-bold text-muted-foreground transition-colors hover:bg-muted"
 			>
 				{t.closeModal}
 			</button>

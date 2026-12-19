@@ -60,7 +60,7 @@
 		check_in: {
 			title: 'เช็คอินเข้างาน',
 			description: 'ยืนยันตัวอาสาสมัครด้วยการสแกน QR หรือเช็คอินแทนพร้อมเหตุผล',
-			done: 'เช็คอินเข้างาน',
+			done: 'เช็คอิน',
 			failed: 'เช็คอินไม่สำเร็จ',
 			manualHint: 'สแกนไม่ได้? เช็คอินโดยไม่สแกนต้องระบุเหตุผล',
 			manualLabel: 'เหตุผลที่เช็คอินโดยไม่สแกน',
@@ -70,7 +70,7 @@
 		check_out: {
 			title: 'เช็คเอาต์ออกงาน',
 			description: 'ยืนยันตัวอาสาสมัครด้วยการสแกน QR หรือเช็คเอาต์แทนพร้อมเหตุผล',
-			done: 'เช็คเอาต์ออกงาน',
+			done: 'เช็คเอาต์',
 			failed: 'เช็คเอาต์ไม่สำเร็จ',
 			manualHint: 'สแกนไม่ได้? เช็คเอาต์โดยไม่สแกนต้องระบุเหตุผล',
 			manualLabel: 'เหตุผลที่เช็คเอาต์โดยไม่สแกน',
@@ -156,7 +156,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				{#if mode === 'check_out'}
-					<LogOut class="h-4.5 w-4.5 text-amber-600" />
+					<LogOut class="h-4.5 w-4.5 text-rose-600" />
 				{:else}
 					<LogIn class="h-4.5 w-4.5 text-emerald-600" />
 				{/if}
@@ -165,21 +165,21 @@
 			<Dialog.Description>{copy.description}</Dialog.Description>
 		</Dialog.Header>
 
-		<div class="space-y-1 rounded-xl border border-border bg-muted/40 p-3 text-sm">
+		<div class="space-y-1 rounded-xl border border-border bg-muted/40 p-3 text-body">
 			<p class="font-bold break-words text-foreground">{personName}</p>
 			{#if volunteer?.volunteer_code}
-				<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+				<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 					<IdCard class="h-3.5 w-3.5" />
 					รหัสอาสาสมัคร:
 					<span class="font-mono font-bold text-foreground">{volunteer.volunteer_code}</span>
 				</p>
 			{/if}
-			<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+			<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 				<CalendarClock class="h-3.5 w-3.5" />
 				กะ: <span class="font-bold text-foreground">{shiftLabel}</span>
 			</p>
 			{#if mode === 'check_out' && assignment.check_in_at}
-				<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
+				<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
 					<LogIn class="h-3.5 w-3.5" />
 					เช็คอินเมื่อ:
 					<span class="font-bold text-foreground"
@@ -194,7 +194,7 @@
 			{#if scanError}
 				<p
 					role="alert"
-					class="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700"
+					class="flex items-start gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-body font-medium text-rose-700"
 				>
 					<CircleAlert class="mt-0.5 h-4 w-4 shrink-0" />
 					{scanError}
@@ -203,9 +203,9 @@
 		</section>
 
 		<section class="space-y-2 border-t border-border pt-3" aria-label={copy.manualSection}>
-			<p class="text-xs font-semibold text-muted-foreground">{copy.manualHint}</p>
+			<p class="text-caption font-semibold text-muted-foreground">{copy.manualHint}</p>
 			<div class="space-y-1.5">
-				<Label for={reasonId} class="text-sm font-semibold">
+				<Label for={reasonId} class="text-body font-semibold">
 					{copy.manualLabel} <span class="text-destructive">*</span>
 				</Label>
 				<Input
@@ -223,7 +223,7 @@
 			</Button>
 			<Button
 				class={mode === 'check_out'
-					? 'gap-1.5 bg-amber-700 text-white hover:bg-amber-800'
+					? 'gap-1.5 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800'
 					: 'gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700'}
 				disabled={!reason.trim() || busy}
 				onclick={confirmManual}

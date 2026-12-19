@@ -2,8 +2,8 @@
 	/**
 	 * Quota bar for the job board card (CR-094 FR-VOL-09.2).
 	 *
-	 * Counts APPROVED volunteers only: 🟢 ยืนยันแล้ว (`slots_confirmed`) vs
-	 * ⚪ ยังขาดอีก (`quota - slots_confirmed`). The former 🟡 "เสนอแล้ว"
+	 * Counts APPROVED volunteers only: ยืนยันแล้ว (`slots_confirmed`) vs
+	 * ยังขาดอีก (`quota - slots_confirmed`). The former "เสนอแล้ว"
 	 * (`slots_dispatched`) segment is deliberately gone — an offer that nobody
 	 * has accepted yet is not staffing, so it reads as a gap here, exactly like
 	 * an untouched slot. `computeQuota()` is still called so the job's quota
@@ -35,7 +35,9 @@
 		<div class="h-full bg-emerald-500" style:width="{confirmedPct}%" title="ยืนยันแล้ว"></div>
 		<div class="h-full bg-muted-foreground/20" style:width="{missingPct}%" title="ยังขาดอีก"></div>
 	</div>
-	<div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+	<div
+		class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-overline font-normal text-muted-foreground"
+	>
 		<span class="inline-flex items-center gap-1">
 			<span class="h-2 w-2 rounded-full bg-emerald-500"></span>
 			ยืนยันแล้ว {confirmed}

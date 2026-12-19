@@ -46,7 +46,7 @@
 	import { toast } from 'svelte-sonner';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { resolve } from '$app/paths';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import BackLink from '$lib/components/back-link.svelte';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -75,7 +75,8 @@
 	const checkOut = useCheckOut(queryClient);
 	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance();
-	const volunteersQuery = useVolunteers();
+	// Active profiles only: a closed profile is neither matched by a scan nor offered by the search.
+	const volunteersQuery = useVolunteers({ status: 'active' });
 	const jobsQuery = useJobs();
 
 	const volunteers = $derived(volunteersQuery.data ?? []);
@@ -168,6 +169,13 @@
 
 			if (!viaTicket) {
 				reportNotFound(code);
+				return;
+			}
+			if (viaTicket.status === 'inactive') {
+				matchedVolunteer = null;
+				notFoundCode = code;
+				selectedAssignmentId = null;
+				toast.error(`บัญชีอาสาสมัคร ${fullName(viaTicket)} ถูกปิดใช้งานแล้ว เช็คอินไม่ได้`);
 				return;
 			}
 			selectVolunteer(viaTicket);
@@ -312,27 +320,18 @@
 </script>
 
 <div class="mx-auto max-w-6xl px-4 py-8">
+	<BackLink anyPrevious href={resolve('/portal')} label="ย้อนกลับ" class="mb-2 -ml-3" />
 	<!-- Header -->
 	<div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 		<div class="flex min-w-0 items-center gap-4">
-			<Button
-				variant="secondary"
-				size="icon"
-				href={resolve('/portal')}
-				class="h-10 w-10 shrink-0 rounded-full"
-				title="กลับ"
-			>
-				<ArrowLeft class="size-5" />
-			</Button>
 			<div class="min-w-0">
 				<h1
-					class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xl font-bold text-foreground md:text-2xl"
+					class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
 				>
 					<ScanLine class="size-5 text-primary md:size-6" />
 					จุดเช็คอินอาสาสมัครหน้างาน
-					<span class="text-sm font-semibold text-muted-foreground">(On-Site Check-In)</span>
 				</h1>
-				<p class="mt-0.5 text-xs font-semibold text-muted-foreground">
+				<p class="mt-0.5 text-body text-muted-foreground">
 					สแกน QR หรือค้นหาเพื่อเช็คอิน/เช็คเอาต์อาสาสมัครเข้า-ออกกะ
 				</p>
 			</div>
@@ -341,22 +340,22 @@
 		<div class="flex flex-wrap items-center gap-2">
 			<Badge
 				variant="outline"
-				class="h-9 gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 px-3 text-xs font-bold text-emerald-700"
+				class="h-9 gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 px-3 text-caption font-bold text-emerald-700"
 			>
 				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
 				ปฏิบัติงานจริง: {hubMetrics.data?.checkedInNow ?? 0} คน
 			</Badge>
 			<Button
-				class="h-auto min-h-9 gap-1.5 rounded-xl text-xs font-bold whitespace-normal"
+				class="h-auto min-h-9 gap-1.5 rounded-xl bg-primary-dark text-caption font-bold whitespace-normal text-white hover:bg-primary-dark/90"
 				onclick={() => (showWalkIn = true)}
 			>
 				<UserPlus class="size-3.5" />
-				ลงทะเบียน Walk-in ด่วน
+				ลงทะเบียนอาสาหน้างานด่วน
 			</Button>
 		</div>
 	</div>
 
-	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+	<div class="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-2">
 		<!-- Left column: scanner + search fallback -->
 		<div class="space-y-4">
 			<VolunteerScannerCard {isProcessing} onsubmit={handleScanSubmit} />
@@ -364,10 +363,10 @@
 		</div>
 
 		<!-- Right column: scan result / placeholder + recent feed -->
-		<div class="space-y-4">
+		<div class="flex flex-col gap-4">
 			{#if matchedVolunteer && eligibleAssignments.length > 1}
 				<div class="rounded-2xl border border-border bg-card p-4 shadow-sm">
-					<p class="mb-3 text-xs font-bold text-foreground">
+					<p class="mb-3 text-caption font-bold text-foreground">
 						{fullName(matchedVolunteer)} มีงานวันนี้ {eligibleAssignments.length} งาน — เลือกงานที่จะเช็คอิน/เช็คเอาต์
 					</p>
 					<div class="space-y-2">
@@ -379,7 +378,7 @@
 								type="button"
 								disabled={isPending}
 								onclick={() => selectAssignment(assignment)}
-								class="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-colors {isPending
+								class="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-caption transition-colors {isPending
 									? 'cursor-not-allowed border-border bg-muted/30 opacity-70'
 									: isSelected
 										? 'border-primary bg-primary/5'
@@ -418,7 +417,12 @@
 				oncheckout={confirmCheckOut}
 				onclear={clearScreen}
 			/>
-			<VolunteerRecentFeed events={recentEvents} {jobsById} isPending={attendanceQuery.isPending} />
+			<VolunteerRecentFeed
+				class="flex-1"
+				events={recentEvents}
+				{jobsById}
+				isPending={attendanceQuery.isPending}
+			/>
 		</div>
 	</div>
 </div>

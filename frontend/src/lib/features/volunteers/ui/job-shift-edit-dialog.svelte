@@ -89,32 +89,32 @@
 			<CalendarClock class="h-4.5 w-4.5 text-primary" />
 			แก้ไขกะย่อย
 		</Dialog.Title>
-		<p class="text-sm text-muted-foreground">
-			เปลี่ยนวัน เวลา หรือจำนวนคนของกะนี้ — โควตารวมของงานจะถูกคำนวณใหม่จากทุกกะโดยอัตโนมัติ
+		<p class="text-body text-muted-foreground">
+			เปลี่ยนวัน เวลา หรือจำนวนคนของกะนี้ — จำนวนคนที่รับทั้งงานจะคำนวณใหม่จากทุกกะให้อัตโนมัติ
 		</p>
 
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 			<div class="space-y-1.5 sm:col-span-2">
-				<Label for="edit-shift-date" class="text-xs">
+				<Label for="edit-shift-date" class="text-caption">
 					วันที่ปฏิบัติงาน <span class="text-destructive">*</span>
 				</Label>
 				<DatePicker id="edit-shift-date" bind:value={date} />
 			</div>
 			<div class="space-y-1.5">
-				<Label for="edit-shift-start" class="text-xs">
+				<Label for="edit-shift-start" class="text-caption">
 					เวลาเข้ากะ <span class="text-destructive">*</span>
 				</Label>
 				<TimePicker id="edit-shift-start" bind:value={startTime} />
 			</div>
 			<div class="space-y-1.5">
-				<Label for="edit-shift-end" class="text-xs">
+				<Label for="edit-shift-end" class="text-caption">
 					เวลาออกกะ <span class="text-destructive">*</span>
 				</Label>
 				<TimePicker id="edit-shift-end" bind:value={endTime} />
 			</div>
 			<div class="space-y-1.5 sm:col-span-2">
-				<Label for="edit-shift-seats" class="text-xs">
-					จำนวนคน (คน/กะ) <span class="text-destructive">*</span>
+				<Label for="edit-shift-seats" class="text-caption">
+					จำนวนคนต่อกะ <span class="text-destructive">*</span>
 				</Label>
 				<Input
 					id="edit-shift-seats"
@@ -133,21 +133,21 @@
 					}}
 				/>
 				{#if minQuota > 0}
-					<p class="text-2xs text-muted-foreground">
-						มีอาสาถือที่นั่งในกะนี้แล้ว {minQuota} คน — ลดได้ไม่ต่ำกว่านี้
+					<p class="text-overline font-normal text-muted-foreground">
+						มีอาสาอยู่ในกะนี้แล้ว {minQuota} คน — ลดได้ไม่ต่ำกว่านี้
 					</p>
 				{/if}
 			</div>
 		</div>
 
 		{#if crossesMidnight}
-			<p class="text-xs text-muted-foreground">
+			<p class="text-caption text-muted-foreground">
 				กะนี้ข้ามเที่ยงคืน — จะบันทึกวันสิ้นสุดเป็น {endDate}
 			</p>
 		{/if}
 
 		{#if error}
-			<p class="rounded-lg bg-destructive/5 px-3 py-2 text-xs text-destructive">{error}</p>
+			<p class="rounded-lg bg-destructive/5 px-3 py-2 text-caption text-destructive">{error}</p>
 		{/if}
 
 		<div class="flex justify-end gap-2 pt-1">

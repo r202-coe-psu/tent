@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * Tab 2 — "ตารางกะและเช็คอินจิตอาสา (Roster & Live Attendance)"
+	 * Tab 2 — "ตารางกะและเช็คอินอาสาสมัคร (Roster & Live Attendance)"
 	 * (owner-approved mockup, 2026-08-29). Composes the Today's Live Attendance
 	 * Bar, the Fast Scan & Live Roster search/filter bar, and the roster list;
 	 * owns the Check-In Audit Trail dialog.
@@ -36,13 +36,13 @@
 	import History from '@lucide/svelte/icons/history';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import RosterLiveAttendanceBar, {
@@ -57,11 +57,13 @@
 		todayDateString,
 		useTodayAttendance,
 		useShiftAssignments,
-		useVolunteers,
+		useVolunteersByIds,
 		useJobs,
 		useShelterVolunteerAccounts
 	} from '../application/queries';
 	import { ASSIGNED_STATUSES } from '../domain/hub-metrics';
+	import { sortAttendance } from '../domain/attendance-order';
+	import { showOnDailyRoster } from '../domain/closed-profile-visibility';
 	import { accountsByVolunteer, rosterAccessStatus } from '../domain/volunteer-access-status';
 	import { toast } from 'svelte-sonner';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -90,9 +92,26 @@
 
 	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance(() => dateFilter);
-	const allAssignmentsQuery = useShiftAssignments();
-	const volunteersQuery = useVolunteers();
 	const jobsQuery = useJobs();
+
+	let auditDialogOpen = $state(false);
+	let auditPresetVolunteerId = $state<string | null>(null);
+	/**
+	 * The audit trail spans every assignment the shelter has, so it is read only while its
+	 * dialog is open (#1605), not on every visit to the roster.
+	 */
+	const allAssignmentsQuery = useShiftAssignments(undefined, () => auditDialogOpen);
+
+	/** Only the volunteers on this day's rows (plus the audit trail's, while it is open). */
+	const volunteerIds = $derived(
+		[
+			...new Set([
+				...(attendanceQuery.data ?? []).map((a) => a.volunteer_id),
+				...(auditDialogOpen ? (allAssignmentsQuery.data ?? []) : []).map((a) => a.volunteer_id)
+			])
+		].sort()
+	);
+	const volunteersQuery = useVolunteersByIds(() => volunteerIds);
 
 	const volunteersById = $derived.by(() => {
 		const map = new Map(volunteersQuery.data?.map((v) => [v._id, v]) ?? []);
@@ -138,19 +157,14 @@
 		return !!v && matchesVolunteerSearch(volunteerSearchFields(v), term);
 	}
 
-	// Priority order roughly matching the owner-approved mockup: on-site first,
-	// then still-expected, then wrapped-up/no-show/cancelled last.
-	const STATUS_PRIORITY: Record<ShiftAssignmentStatus, number> = {
-		checked_in: 0,
-		assigned: 1,
-		standby: 1,
-		completed: 2,
-		no_show: 3,
-		cancelled: 4
-	};
-
 	const rows = $derived.by(() => {
-		let list = (attendanceQuery.data ?? []).filter((a) => volunteersById.has(a.volunteer_id));
+		// A closed profile is shown only where it can be reopened (#1520), not on the roster —
+		// except a row still checked in (staff must check out) or, on today's list, finished
+		// (counted by the "completed" tile, which always describes today) (CR-272 FR-7).
+		let list = (attendanceQuery.data ?? []).filter((a) => {
+			const volunteer = volunteersById.get(a.volunteer_id);
+			return !!volunteer && showOnDailyRoster(a.status, volunteer.status === 'inactive', isToday);
+		});
 		if (tileFilter) {
 			const statuses = TILE_STATUS_GROUPS[tileFilter];
 			list = list.filter((a) => statuses.has(a.status));
@@ -158,7 +172,8 @@
 		if (shiftFilter) list = list.filter((a) => a.shift === shiftFilter);
 		if (statusFilter) list = list.filter((a) => a.status === statusFilter);
 		if (search) list = list.filter((a) => matchesSearch(a, search));
-		return [...list].sort((a, b) => STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status]);
+		// Checked in/out on top, then the shift closest to now (re-sorts every minute).
+		return sortAttendance(list, now.getTime());
 	});
 
 	const PAGE_SIZE = 10;
@@ -177,10 +192,10 @@
 	const safePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
 	const paginatedRows = $derived(rows.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE));
 
-	const isLoading = $derived(attendanceQuery.isPending || volunteersQuery.isPending);
+	const isLoading = $derived(
+		attendanceQuery.isPending || (volunteerIds.length > 0 && volunteersQuery.isPending)
+	);
 
-	let auditDialogOpen = $state(false);
-	let auditPresetVolunteerId = $state<string | null>(null);
 	function openAudit(volunteerId: string | null = null) {
 		auditPresetVolunteerId = volunteerId;
 		auditDialogOpen = true;
@@ -203,26 +218,13 @@
 				<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<CalendarDays class="h-4.5 w-4.5" />
 				</div>
-				<h2 class="text-lg font-bold text-foreground">
-					ตารางกะและเช็คอินจิตอาสา (Roster &amp; Live Attendance)
-				</h2>
+				<h2 class="text-heading font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
 			</div>
-			<Badge
-				variant="outline"
-				class="mt-2 gap-1.5 border-emerald-300 bg-emerald-50 text-[11px] text-emerald-700"
-			>
-				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-				Live On-Site Tracking
-			</Badge>
-			<p class="mt-1.5 max-w-2xl text-xs text-muted-foreground">
-				ติดตามสถานะรายงานตัวเข้ากะสดประจำวัน เช็คอิน/เช็คเอาต์ด้วยการสแกน QR ของอาสาสมัคร
-				หรือโดยไม่สแกนพร้อมระบุเหตุผล (Manual Override) ที่มี Audit Trail สมบูรณ์
-			</p>
 		</div>
 
 		<div class="flex shrink-0 flex-wrap items-center gap-2">
 			<Button
-				href={resolve('/onsite/volunteer-check-in')}
+				href={`${resolve('/onsite/volunteer-check-in')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`}
 				class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
 			>
 				<Monitor class="h-4 w-4" />
@@ -230,7 +232,7 @@
 			</Button>
 			<Button variant="outline" class="gap-1.5" onclick={() => openAudit(null)}>
 				<History class="h-4 w-4" />
-				ประวัติ Audit Trail ({auditEventCount})
+				ประวัติการดำเนินการ{allAssignmentsQuery.data ? ` (${auditEventCount})` : ''}
 			</Button>
 		</div>
 	</div>
@@ -255,7 +257,7 @@
 			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-amber-900"
 		>
 			<CalendarDays class="mt-0.5 h-4 w-4 shrink-0" />
-			<p class="text-xs">
+			<p class="text-caption">
 				กำลังดูตารางกะของวันที่ <span class="font-bold">{dateFilter}</span> (ไม่ใช่วันนี้) — ตัวเลขสรุป
 				3 ช่องด้านบนยังนับเฉพาะวันนี้เสมอ
 			</p>
@@ -270,7 +272,7 @@
 		</div>
 	{:else if attendanceQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
 			โหลดตารางกะไม่สำเร็จ: {attendanceQuery.error instanceof Error
 				? attendanceQuery.error.message
@@ -281,7 +283,7 @@
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
-			<p class="text-sm font-medium">
+			<p class="text-body font-medium">
 				{(attendanceQuery.data ?? []).length === 0
 					? isToday
 						? 'ยังไม่มีตารางกะของวันนี้'
@@ -311,7 +313,7 @@
 
 		{#if totalPages > 1}
 			<div class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-				<p class="text-xs text-muted-foreground">
+				<p class="text-caption text-muted-foreground">
 					แสดงรายการที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 						safePage * PAGE_SIZE,
 						totalFiltered
@@ -328,4 +330,7 @@
 	assignments={allAssignmentsQuery.data ?? []}
 	{volunteersById}
 	initialVolunteerId={auditPresetVolunteerId}
+	loading={allAssignmentsQuery.isPending ||
+		(volunteerIds.length > 0 && volunteersQuery.isPending) ||
+		volunteersQuery.isPlaceholderData}
 />

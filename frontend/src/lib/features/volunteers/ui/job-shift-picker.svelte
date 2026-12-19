@@ -35,7 +35,7 @@
 	import {
 		useJobs,
 		todayDateString,
-		useShiftAssignments,
+		useShiftAssignmentsWhere,
 		useSkillOptions
 	} from '../application/queries';
 	import { shiftDutyWindow } from '../domain/duty-window';
@@ -88,16 +88,22 @@
 	}
 
 	const jobsQuery = useJobs();
-	const assignmentsQuery = useShiftAssignments();
+	const openJobs = $derived(
+		(jobsQuery.data ?? []).filter((j) => j.tier === 'operational' && j.status === 'open')
+	);
+	// Only the open jobs' assignments (#1605), not the shelter's whole history.
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ jobIds: openJobs.map((j) => j._id).sort() }),
+		() => jobsQuery.data !== undefined
+	);
 
 	const assignableShifts = $derived.by<AssignableShift[]>(() => {
 		// Fail closed until the exact roster is available. Showing a projection
-		// here could let a walk-in flow offer a shift that is already full.
-		if (!assignmentsQuery.data) return [];
+		// here could let a walk-in flow offer a shift that is already full; rows
+		// kept from a previous job list are not the exact roster either.
+		if (!assignmentsQuery.data || assignmentsQuery.isPlaceholderData) return [];
 		const assignments = assignmentsQuery.data;
-		const jobs = (jobsQuery.data ?? []).filter(
-			(j) => j.tier === 'operational' && j.status === 'open'
-		);
+		const jobs = openJobs;
 		const out: AssignableShift[] = [];
 		for (const job of jobs) {
 			const required = job.skills_required ?? [];
@@ -193,11 +199,9 @@
 
 <div class="space-y-2">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="text-xs font-bold text-foreground">
-			3. เลือกงานเพื่อมอบหมายกะ (ASSIGN TO JOB) — ไม่บังคับ
-		</p>
+		<p class="text-caption font-bold text-foreground">3. เลือกงานเพื่อมอบหมายกะ — ไม่บังคับ</p>
 		{#if selectedSkills.length > 0}
-			<span class="flex items-center gap-1 text-[11px] text-muted-foreground">
+			<span class="flex items-center gap-1 text-overline font-normal text-muted-foreground">
 				<Sparkles class="h-3 w-3 text-domain-volunteer" />
 				แนะนำงานที่ตรงกับทักษะที่เลือกไว้ก่อน
 			</span>
@@ -206,13 +210,13 @@
 
 	{#if jobsQuery.isPending}
 		<p
-			class="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground"
+			class="rounded-xl border border-dashed border-border p-3 text-center text-caption text-muted-foreground"
 		>
 			กำลังโหลดงานที่เปิดรับ...
 		</p>
 	{:else if assignableShifts.length === 0}
 		<p
-			class="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground"
+			class="rounded-xl border border-dashed border-border p-3 text-center text-caption text-muted-foreground"
 		>
 			ไม่มีกะงานที่เปิดรับ — ลงทะเบียนแบบไม่ผูกงานได้ตามปกติ
 		</p>
@@ -229,7 +233,7 @@
 						type="button"
 						onclick={() => selectJob(group.job._id)}
 						aria-expanded={jobActive}
-						class="flex w-full items-center justify-between gap-2 p-3 text-left text-xs transition-colors {jobActive
+						class="flex w-full items-center justify-between gap-2 p-3 text-left text-caption transition-colors {jobActive
 							? 'bg-primary-dark text-white'
 							: 'text-foreground hover:bg-muted/40'}"
 					>
@@ -238,7 +242,7 @@
 								<span class="truncate font-bold">{group.job.title}</span>
 								{#if group.skillMatch}
 									<Badge
-										class="shrink-0 gap-1 border-none bg-domain-volunteer-strong text-[10px] text-white"
+										class="shrink-0 gap-1 border-none bg-domain-volunteer-strong text-overline font-normal text-white"
 									>
 										<Sparkles class="h-2.5 w-2.5" />
 										แนะนำ
@@ -250,7 +254,7 @@
 									{#each group.requiredSkillLabels as label (label)}
 										<Badge
 											variant="outline"
-											class="text-[10px] {jobActive
+											class="text-overline {jobActive
 												? 'border-white/40 text-white'
 												: 'text-muted-foreground'}"
 										>
@@ -273,7 +277,7 @@
 									type="button"
 									onclick={() => selectShift(item.key)}
 									aria-pressed={shiftActive}
-									class="rounded-lg border p-2.5 text-left text-xs transition-colors {shiftActive
+									class="rounded-lg border p-2.5 text-left text-caption transition-colors {shiftActive
 										? 'border-primary bg-primary/10 font-bold text-primary'
 										: 'border-border text-foreground hover:bg-muted/40'}"
 								>

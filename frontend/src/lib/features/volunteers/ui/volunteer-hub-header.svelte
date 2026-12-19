@@ -97,12 +97,12 @@
 <div class="@container space-y-5">
 	<header class="flex flex-col gap-3 @2xl:flex-row @2xl:items-end @2xl:justify-between @2xl:gap-8">
 		<div class="min-w-0 space-y-1">
-			<h2 class="text-2xl font-bold tracking-tight text-[#0A2647] sm:text-3xl">จัดการอาสาสมัคร</h2>
-			<p class="text-base text-slate-600">
-				ศูนย์ปฏิบัติการจิตอาสา: คำนวณด้วยฟังก์ชันมาตรฐานเดียว (Single Source of Truth)
-			</p>
+			<h2 class="text-title-lg font-bold tracking-tight text-[#0A2647] sm:text-title-lg">
+				จัดการอาสาสมัคร
+			</h2>
+			<p class="text-heading font-normal text-slate-600">ศูนย์ปฏิบัติการอาสาสมัคร</p>
 			{#if hubMetrics.isError}
-				<p class="text-sm font-medium text-red-700" role="alert">
+				<p class="text-body font-medium text-red-700" role="alert">
 					โหลดตัวนับไม่สำเร็จ: {hubMetrics.error instanceof Error
 						? hubMetrics.error.message
 						: 'เกิดข้อผิดพลาด'}
@@ -111,25 +111,22 @@
 		</div>
 	</header>
 
-	<!-- Narrow: one card per row, icon and label left and number right, so Thai labels never
-	     break mid-word in a half-width card. -->
+	<!-- Icon and label on top, the number underneath, so a Thai label can wrap without
+	     pushing the number around. -->
 	<dl class="grid grid-cols-1 gap-2 @md:grid-cols-2 @md:gap-3 @3xl:grid-cols-5 @3xl:gap-4">
 		{#each tiles as tile, index (tile.key)}
 			{@const needsAction = tile.actionable && (tile.value ?? 0) > 0}
 			<div
 				class={[
-					'flex items-center justify-between gap-3 rounded-xl border px-4 py-3 shadow-sm',
-					'@md:flex-col @md:items-stretch @md:p-4 @3xl:p-5',
+					'flex flex-col items-start gap-1.5 rounded-xl border px-3 py-2.5 shadow-sm',
 					needsAction ? 'border-amber-200 bg-amber-50' : 'border-border bg-card',
 					index === tiles.length - 1 && '@md:col-span-2 @3xl:col-span-1'
 				]}
 			>
-				<div
-					class="flex min-w-0 flex-row-reverse items-center justify-end gap-2 @md:flex-row @md:items-start @md:justify-between"
-				>
+				<div class="flex min-w-0 flex-row-reverse items-center justify-end gap-2">
 					<dt
 						class={[
-							'text-sm leading-snug font-medium',
+							'text-body leading-snug font-medium',
 							needsAction ? 'text-amber-900' : 'text-slate-700'
 						]}
 					>
@@ -137,19 +134,19 @@
 					</dt>
 					<tile.icon class="h-4 w-4 shrink-0 {tile.iconClass}" aria-hidden="true" />
 				</div>
-				<dd class="flex shrink-0 items-baseline gap-1">
+				<dd class="flex shrink-0 items-baseline gap-1 pl-6">
 					{#if hubMetrics.isPending}
 						<Skeleton class="h-7 w-12" />
 					{:else}
 						<span
 							class={[
-								'text-2xl leading-none font-bold tabular-nums',
+								'text-title-lg leading-none font-bold tabular-nums',
 								needsAction ? 'text-amber-900' : 'text-slate-900'
 							]}
 						>
 							{(tile.value ?? 0).toLocaleString()}
 						</span>
-						<span class="text-xs font-medium text-slate-500">{tile.unit}</span>
+						<span class="text-caption font-medium text-slate-500">{tile.unit}</span>
 					{/if}
 				</dd>
 			</div>

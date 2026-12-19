@@ -5,6 +5,7 @@
 	 * it has no application card of its own. One row per assignment, never grouped by person.
 	 */
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import { actorLabel } from '../domain/actor-label';
 	import ClipboardCheck from '@lucide/svelte/icons/clipboard-check';
 	import Clock from '@lucide/svelte/icons/clock';
 	import IdCard from '@lucide/svelte/icons/id-card';
@@ -37,16 +38,18 @@
 	<div class="flex flex-wrap items-start justify-between gap-2">
 		<div class="flex min-w-0 flex-wrap items-center gap-2">
 			{#if person.name}
-				<span class="text-sm font-bold break-words text-foreground">{person.name}</span>
+				<span class="text-body font-bold break-words text-foreground">{person.name}</span>
 			{:else}
-				<span class="text-sm font-bold text-muted-foreground"> ไม่พบข้อมูลอาสาสมัครในทะเบียน </span>
-				<span class="font-mono text-xs break-all text-muted-foreground">
+				<span class="text-body font-bold text-muted-foreground">
+					ไม่พบข้อมูลอาสาสมัครในทะเบียน
+				</span>
+				<span class="font-mono text-caption break-all text-muted-foreground">
 					{assignment.volunteer_id}
 				</span>
 			{/if}
 		</div>
 		<span
-			class="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-xs font-bold text-sky-700 ring-1 ring-sky-200"
+			class="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 text-caption font-bold text-sky-700 ring-1 ring-sky-200"
 		>
 			<ClipboardCheck class="h-3 w-3" />
 			มอบหมายโดยเจ้าหน้าที่
@@ -54,7 +57,7 @@
 	</div>
 
 	{#if person.code || person.phone}
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+		<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
 			{#if person.code}
 				<span class="inline-flex items-center gap-1.5">
 					<IdCard class="h-3.5 w-3.5" />
@@ -71,7 +74,7 @@
 	{/if}
 
 	<div
-		class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-xs"
+		class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-background px-3 py-2 text-caption"
 	>
 		<span class="inline-flex flex-wrap items-center gap-x-3 gap-y-1 font-bold text-foreground">
 			<span class="inline-flex items-center gap-1.5">
@@ -87,7 +90,7 @@
 		</span>
 		<span class="inline-flex flex-wrap items-center gap-2">
 			{#if shift}
-				<span class="text-2xs text-muted-foreground">{shift.label}</span>
+				<span class="text-overline font-normal text-muted-foreground">{shift.label}</span>
 			{/if}
 			<ShiftAttendanceAction
 				{attendance}
@@ -100,7 +103,9 @@
 		</span>
 	</div>
 
-	<p class="text-2xs text-muted-foreground">
-		มอบหมายโดย {assignment.created_by} · {formatThaiShortDate(assignment.created_at)}
+	<p class="text-overline font-normal text-muted-foreground">
+		มอบหมายโดย {actorLabel(assignment.created_by) ?? '—'} · {formatThaiShortDate(
+			assignment.created_at
+		)}
 	</p>
 </li>

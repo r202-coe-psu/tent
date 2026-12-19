@@ -74,27 +74,29 @@
 <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
 	<div class="min-w-0 space-y-4 lg:col-span-2">
 		<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
-			<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+			<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
 				<FileText class="h-4 w-4 text-primary" />
-				รายละเอียดงานอาสาสมัคร และแนวทางปฏิบัติ (SOP)
+				รายละเอียดงานอาสาสมัคร และแนวทางปฏิบัติ
 			</h3>
-			<p class="mt-3 text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground">
+			<p
+				class="mt-3 text-body leading-relaxed break-words whitespace-pre-line text-muted-foreground"
+			>
 				{job.description}
 			</p>
 		</div>
 
 		<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
+				<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
 					<Award class="h-4 w-4 text-primary" />
-					ทักษะที่ต้องการเป็นพิเศษ (Volunteer Skill Master List)
+					ทักษะที่ต้องการเป็นพิเศษ
 				</h3>
-				<span class="text-xs text-muted-foreground">{skills.length} ทักษะที่ต้องการ</span>
+				<span class="text-caption text-muted-foreground">{skills.length} ทักษะที่ต้องการ</span>
 			</div>
 
 			{#if skills.length === 0}
 				<p
-					class="mt-3 rounded-xl border border-dashed border-border p-4 text-xs text-muted-foreground"
+					class="mt-3 rounded-xl border border-dashed border-border p-4 text-caption text-muted-foreground"
 				>
 					งานนี้ไม่ระบุทักษะเฉพาะ — อาสาสมัครทั่วไปสมัครได้
 				</p>
@@ -102,13 +104,12 @@
 				<div class="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 					{#each skills as skill (skill.key)}
 						<div class="min-w-0 rounded-xl border border-border bg-muted/30 p-3">
-							<p class="flex items-start gap-1.5 text-sm font-bold break-words text-foreground">
+							<p class="flex items-start gap-1.5 text-body font-bold break-words text-foreground">
 								<Target class="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
-								<span aria-hidden="true">{skill.entry?.icon}</span>
 								<span>{skill.entry?.label}</span>
 							</p>
 							{#if skill.entry}
-								<p class="mt-1 pl-5 text-xs leading-relaxed break-words text-muted-foreground">
+								<p class="mt-1 pl-5 text-caption leading-relaxed break-words text-muted-foreground">
 									{skill.entry.description}
 								</p>
 							{/if}
@@ -123,7 +124,7 @@
 		<JobLifecyclePanel {job} pending={updateMutation.isPending} onselect={changeStatus} />
 		{#if statusError}
 			<p
-				class="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs break-words text-destructive"
+				class="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-caption break-words text-destructive"
 			>
 				{statusError}
 			</p>
