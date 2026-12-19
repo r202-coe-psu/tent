@@ -87,10 +87,11 @@
 							<td class="{VALUE_CLASS} bg-sky-50 font-semibold text-slate-900">
 								{@render changeValue(change.field, change.to)}
 							</td>
+						{:else if change.masked}
+							<td colspan="2" class="{VALUE_CLASS} text-center text-slate-600">มีการเปลี่ยนค่า</td>
 						{:else}
-							{@const hidden = change.masked ? 'ไม่แสดงค่าเพื่อความปลอดภัย' : '-'}
-							<td class="{VALUE_CLASS} text-slate-600">{hidden}</td>
-							<td class="{VALUE_CLASS} text-slate-600">{hidden}</td>
+							<td class="{VALUE_CLASS} text-slate-600">-</td>
+							<td class="{VALUE_CLASS} text-slate-600">-</td>
 						{/if}
 					</tr>
 				{/each}

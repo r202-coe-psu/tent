@@ -167,10 +167,9 @@ describe('audit log page', () => {
 		const rows = [...document.body.querySelectorAll('[role=dialog] tbody tr')].map((row) =>
 			[...row.children].slice(1).map((cell) => cell.textContent?.trim())
 		);
-		expect(rows).toEqual([
-			['ไม่แสดงค่าเพื่อความปลอดภัย', 'ไม่แสดงค่าเพื่อความปลอดภัย'],
-			['-', '-']
-		]);
+		expect(rows).toEqual([['มีการเปลี่ยนค่า'], ['-', '-']]);
+		const masked = document.body.querySelector('[role=dialog] tbody tr td');
+		expect(masked?.getAttribute('colspan')).toBe('2');
 	});
 
 	const pager = (label: string) =>
