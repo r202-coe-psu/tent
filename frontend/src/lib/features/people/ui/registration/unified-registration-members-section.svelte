@@ -2,7 +2,6 @@
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
 	import { tick, untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -122,20 +121,8 @@
 	const editingMember = $derived(
 		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
 	);
-	const MEMBER_EDITOR_ID = 'unified-member-editor';
-	const narrowScreen = new MediaQuery('max-width: 1023.98px', false);
-
-	async function revealEditor() {
-		if (!narrowScreen.current) return;
-		await tick();
-		document
-			.getElementById(MEMBER_EDITOR_ID)
-			?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-	}
-
 	function openMember(index: number) {
 		onbeginedit?.(index, false);
-		void revealEditor();
 	}
 	const MEMBERS_ERROR_ID = 'members-limit-error';
 	/** Members already in the joined family — new cards are numbered after them. */
@@ -211,7 +198,6 @@
 		onDirty?.();
 		if (variant === 'wizard') {
 			onbeginedit?.(members.length - 1, true);
-			void revealEditor();
 			return;
 		}
 		selectMemberTab(members.length - 1);
@@ -257,10 +243,7 @@
 		targetMemberIndex = members.length - 1;
 		scanDialogOpen = true;
 		onDirty?.();
-		if (variant === 'wizard') {
-			onbeginedit?.(members.length - 1, true);
-			void revealEditor();
-		}
+		if (variant === 'wizard') onbeginedit?.(members.length - 1, true);
 	}
 
 	function handleOpenScanForMember(index: number) {
@@ -397,47 +380,44 @@
 	</div>
 {/snippet}
 
-{#snippet wizardExtras()}
-	{#if channel === 'public' && thaidEnabled}
-		<Button
-			type="button"
-			variant="outline"
-			disabled={pending}
-			onclick={handleAddMemberViaThaiD}
-			class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
-		>
-			<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
-			<span>{t.thaidAddMember}</span>
-		</Button>
-	{/if}
-{/snippet}
-
 {#snippet wizardList()}
-	<RegistrationWizardMemberList
-		{members}
-		{editingIndex}
-		numberOffset={existingTotal}
-		{flagged}
-		{incomplete}
-		isJoining={isJoiningExistingHousehold}
-		disabled={pending}
-		onedit={openMember}
-	/>
-{/snippet}
-
-{#snippet wizardAddButton()}
-	<Button
-		type="button"
-		variant="outline"
-		disabled={pending}
-		onclick={addMember}
-		aria-invalid={membersError ? true : undefined}
-		aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
-		class="min-h-11 w-full gap-1.5 rounded-xl border-dashed text-sm font-semibold"
-	>
-		<Plus class="size-4" aria-hidden="true" />
-		{addMemberLabel}
-	</Button>
+	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+		<RegistrationWizardMemberList
+			{members}
+			{editingIndex}
+			numberOffset={existingTotal}
+			{flagged}
+			{incomplete}
+			disabled={pending}
+			onedit={openMember}
+		/>
+		<div class="flex flex-wrap gap-2 sm:contents">
+			<Button
+				type="button"
+				variant="outline"
+				disabled={pending}
+				onclick={addMember}
+				aria-invalid={membersError ? true : undefined}
+				aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
+				class="min-h-11 gap-1.5 rounded-full border-dashed px-4 text-sm font-semibold"
+			>
+				<Plus class="size-4" aria-hidden="true" />
+				{addMemberLabel}
+			</Button>
+			{#if channel === 'public' && thaidEnabled}
+				<Button
+					type="button"
+					variant="outline"
+					disabled={pending}
+					onclick={handleAddMemberViaThaiD}
+					class="min-h-11 gap-2 rounded-full px-4 text-sm font-semibold"
+				>
+					<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
+					<span>{t.thaidAddMember}</span>
+				</Button>
+			{/if}
+		</div>
+	</div>
 {/snippet}
 
 {#if variant === 'wizard'}
@@ -450,29 +430,16 @@
 		{#if membersError}
 			<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 		{/if}
-		<div
-			class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[20rem_minmax(0,1fr)]"
-		>
-			<div class="space-y-2">
-				{@render wizardList()}
-				{@render wizardAddButton()}
-				{@render wizardExtras()}
-			</div>
-			<div
-				id={MEMBER_EDITOR_ID}
-				class="min-w-0 scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)]"
+		{@render wizardList()}
+		{#if editingMember && editingIndex !== null}
+			{@render wizardEditor()}
+		{:else}
+			<p
+				class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
 			>
-				{#if editingMember && editingIndex !== null}
-					{@render wizardEditor()}
-				{:else}
-					<p
-						class="hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600 lg:block"
-					>
-						{tw.selectMemberHint}
-					</p>
-				{/if}
-			</div>
-		</div>
+				{tw.selectMemberHint}
+			</p>
+		{/if}
 	</div>
 {:else}
 	<UnifiedRegistrationSection

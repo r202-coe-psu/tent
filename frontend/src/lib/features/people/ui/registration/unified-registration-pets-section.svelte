@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import PawPrint from '@lucide/svelte/icons/paw-print';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -8,8 +7,7 @@
 	import X from '@lucide/svelte/icons/x';
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import { onDestroy, tick, untrack } from 'svelte';
-	import { MediaQuery } from 'svelte/reactivity';
+	import { onDestroy, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -81,18 +79,12 @@
 			: null
 	);
 	const editingPetIndex = $derived(editingPet ? petItems.indexOf(editingPet) : -1);
-	const PET_EDITOR_ID = 'unified-pet-editor';
-	const narrowScreen = new MediaQuery('max-width: 1023.98px', false);
-
-	async function revealEditor() {
-		if (!narrowScreen.current) return;
-		await tick();
-		document.getElementById(PET_EDITOR_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+	function revealChip(chip: HTMLElement) {
+		chip.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 	}
 
 	function openPet(id: number) {
 		onbeginedit?.(id, false);
-		void revealEditor();
 	}
 	const showPetList = $derived(petsAnswer === 'yes' || petItems.length > 0);
 	const totalPetCount = $derived(petItems.length);
@@ -186,10 +178,7 @@
 		petItems = [...petItems, createPetCard(species, id)];
 		petsAnswer = 'yes';
 		notifySync();
-		if (variant === 'wizard') {
-			onbeginedit?.(id, true);
-			void revealEditor();
-		}
+		if (variant === 'wizard') onbeginedit?.(id, true);
 	}
 
 	function choosePetsAnswer(answer: 'no' | 'yes') {
@@ -203,14 +192,6 @@
 
 	function petRowName(pet: PetCardItem): string {
 		return pet.name.trim() || petSpeciesLabel(pet);
-	}
-
-	/** An unnamed pet's row name is already its species, so the species is not repeated here. */
-	function petRowSummary(pet: PetCardItem): string {
-		const parts = pet.name.trim() ? [petSpeciesLabel(pet)] : [];
-		if (pet.has_cage) parts.push(tw.hasCage);
-		if (pet.details.trim()) parts.push(pet.details.trim());
-		return parts.join(' · ');
 	}
 
 	function removePet(id: number) {
@@ -512,24 +493,6 @@
 	{/if}
 {/snippet}
 
-{#snippet petStatus(needsFix: boolean)}
-	{#if needsFix}
-		<span
-			class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
-		>
-			<CircleAlert class="size-3.5" aria-hidden="true" />
-			{tw.statusNeedsFix}
-		</span>
-	{:else}
-		<span
-			class="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900"
-		>
-			<Check class="size-3.5" aria-hidden="true" />
-			{tw.statusComplete}
-		</span>
-	{/if}
-{/snippet}
-
 {#snippet petsHeader()}
 	<div class="flex items-start justify-between gap-3">
 		<div>
@@ -581,70 +544,62 @@
 {/snippet}
 
 {#snippet petsList()}
-	{#if petItems.length === 0}
-		<p
-			class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-center text-sm text-slate-600"
-		>
-			{tw.petsEmpty}
-		</p>
-	{:else}
-		<ul class="space-y-2">
-			{#each petItems as pet, petIndex (pet.id)}
-				{@const needsFix = flaggedPets.has(petIndex)}
-				{@const selected = editingPetId === pet.id}
-				<li>
-					<button
-						type="button"
-						data-testid="wizard-pet-row"
-						aria-current={selected ? 'true' : undefined}
-						disabled={pending}
-						onclick={() => openPet(pet.id)}
-						class="flex min-h-14 w-full items-start gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {selected
-							? 'border-domain-registration-strong bg-domain-registration-subtle'
-							: needsFix
-								? 'border-red-200 hover:border-red-300'
-								: 'border-slate-200/80 hover:border-domain-registration-border'}"
-					>
-						<span
-							class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums {selected
-								? 'bg-domain-registration-strong text-white'
-								: 'bg-domain-registration-subtle text-domain-registration-text'}"
+	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+		{#if petItems.length > 0}
+			<ul class="-m-1 flex gap-2 overflow-x-auto p-1 sm:contents">
+				{#each petItems as pet, petIndex (pet.id)}
+					{@const needsFix = flaggedPets.has(petIndex)}
+					{@const selected = editingPetId === pet.id}
+					<li class="max-w-[13rem] min-w-0 shrink-0 sm:max-w-full">
+						<button
+							type="button"
+							data-testid="wizard-pet-row"
+							{@attach selected ? revealChip : undefined}
+							aria-current={selected ? 'true' : undefined}
+							disabled={pending}
+							onclick={() => openPet(pet.id)}
+							class="inline-flex min-h-11 max-w-full items-center gap-2 rounded-full border py-1 pr-3 pl-1 text-left text-sm shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {selected
+								? 'border-domain-registration-strong bg-domain-registration-subtle'
+								: needsFix
+									? 'border-red-300 bg-red-50 hover:border-red-400'
+									: 'border-slate-200 bg-white hover:border-domain-registration-border'}"
 						>
-							{existingPetCount + petIndex + 1}
-						</span>
-						<span class="min-w-0 flex-1">
-							<span class="block text-base font-semibold break-words text-slate-900"
-								>{petRowName(pet)}</span
+							<span
+								class="flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-bold tabular-nums {selected
+									? 'bg-domain-registration-strong text-white'
+									: 'bg-domain-registration-subtle text-domain-registration-text'}"
 							>
-							<span class="block truncate text-sm text-slate-500">{petRowSummary(pet)}</span>
-							<span class="mt-1 block">{@render petStatus(needsFix)}</span>
-						</span>
-						<ChevronRight class="size-5 shrink-0 self-center text-slate-400" aria-hidden="true" />
-					</button>
-				</li>
+								{existingPetCount + petIndex + 1}
+							</span>
+							<span class="min-w-0 truncate font-semibold text-slate-900">{petRowName(pet)}</span>
+							{#if needsFix}
+								<CircleAlert class="size-4 shrink-0 text-red-600" aria-hidden="true" />
+								<span class="sr-only">{tw.statusNeedsFix}</span>
+							{:else}
+								<Check class="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
+								<span class="sr-only">{tw.statusComplete}</span>
+							{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		<div class="grid grid-cols-3 gap-2 sm:contents">
+			{#each [{ species: 'dog', label: tw.addDog }, { species: 'cat', label: tw.addCat }, { species: 'other', label: tw.addOtherPet }] as const as option (option.species)}
+				<Button
+					type="button"
+					variant="outline"
+					disabled={pending || petSlotsFull}
+					onclick={() => addPet(option.species)}
+					class="min-h-11 gap-1 rounded-full border-dashed px-2 text-sm font-semibold sm:gap-1.5 sm:px-4"
+				>
+					<Plus class="size-4" aria-hidden="true" />
+					{option.label}
+				</Button>
 			{/each}
-		</ul>
-	{/if}
-{/snippet}
-
-{#snippet petsAdd()}
-	<div class="grid grid-cols-3 gap-2">
-		{#each [{ species: 'dog', label: tw.addDog }, { species: 'cat', label: tw.addCat }, { species: 'other', label: tw.addOtherPet }] as const as option (option.species)}
-			<Button
-				type="button"
-				variant="outline"
-				disabled={pending || petSlotsFull}
-				onclick={() => addPet(option.species)}
-				class="min-h-11 gap-1.5 rounded-xl border-dashed text-sm font-semibold"
-			>
-				<Plus class="size-4" aria-hidden="true" />
-				{option.label}
-			</Button>
-		{/each}
+		</div>
 	</div>
-	<p
-		class="flex items-start gap-2 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600"
-	>
+	<p class="flex items-start gap-2 text-sm text-slate-600">
 		<PawPrint class="mt-0.5 size-4 shrink-0 text-slate-500" aria-hidden="true" />
 		{tw.petsLimitHint(PETS_MAX_COUNT)}
 	</p>
@@ -659,28 +614,16 @@
 		{@render existingPetsBlock()}
 		{@render petsAnswerChoice()}
 		{#if showPetList}
-			<div
-				class="grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start xl:grid-cols-[20rem_minmax(0,1fr)]"
-			>
-				<div class="space-y-3">
-					{@render petsList()}
-					{@render petsAdd()}
-				</div>
-				<div
-					id={PET_EDITOR_ID}
-					class="min-w-0 scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)]"
+			{@render petsList()}
+			{#if editingPet}
+				{@render petCard(editingPet, editingPetIndex)}
+			{:else if petItems.length > 0}
+				<p
+					class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
 				>
-					{#if editingPet}
-						{@render petCard(editingPet, editingPetIndex)}
-					{:else if petItems.length > 0}
-						<p
-							class="hidden rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600 lg:block"
-						>
-							{tw.selectPetHint}
-						</p>
-					{/if}
-				</div>
-			</div>
+					{tw.selectPetHint}
+				</p>
+			{/if}
 		{/if}
 	</div>
 {:else}
