@@ -69,7 +69,7 @@ const th = {
 		selectedReporting: 'เลือกแล้ว — รายงานตัวรอบนี้',
 		notSelected: 'ยังไม่เลือก — ไม่มาในรอบนี้',
 		unlinkPull: 'ยกเลิกการดึง',
-		preferredZoneTitle: 'โซนที่ต้องการ (ไม่บังคับ)',
+		preferredZoneTitle: 'โซนที่ต้องการ',
 		preferredZoneHint: 'เป็นค่าแนะนำให้จุดจัดโซน — ทุกคนยังต้องผ่านจุดคัดกรองและจัดโซน',
 		noOpenZones: 'ศูนย์นี้ยังไม่มีโซนที่เปิดใช้งาน',
 		preferredZoneAria: 'โซนที่ต้องการ',
@@ -157,7 +157,7 @@ const en: typeof th = {
 		selectedReporting: 'Selected — reporting in this round',
 		notSelected: 'Not selected — not coming this round',
 		unlinkPull: 'Undo pull',
-		preferredZoneTitle: 'Preferred zone (optional)',
+		preferredZoneTitle: 'Preferred zone',
 		preferredZoneHint:
 			'A suggestion for the zoning desk — everyone still goes through screening and zoning',
 		noOpenZones: 'This shelter has no active zones yet',

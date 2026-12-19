@@ -67,7 +67,7 @@ export async function revealMemberIdentity(card: Locator): Promise<void> {
 		if ((await chip.getAttribute('aria-pressed')) === 'false') await chip.click();
 		return;
 	}
-	const fold = card.getByRole('button', { name: /^ข้อมูลเพิ่มเติม \(ไม่บังคับ\)/ });
+	const fold = card.getByRole('button', { name: /^ข้อมูลเพิ่มเติม/ });
 	if ((await fold.count()) > 0 && (await fold.getAttribute('aria-expanded')) !== 'true') {
 		await fold.click();
 	}

@@ -246,19 +246,24 @@ export async function fillMember(page: Page, n: number, m: MemberInput): Promise
 	if (m.phone !== undefined) await id('phone').fill(m.phone);
 }
 
+/** The member editor shows optional sections as toggle chips ("+ ความต้องการพิเศษ"). */
+async function openMemberPart(card: Locator, chip: string): Promise<void> {
+	const toggle = card.getByRole('button', { name: chip, exact: true });
+	if ((await toggle.count()) === 0) return;
+	if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+}
+
 export async function openMemberFold(
 	card: Locator,
-	name: 'ความต้องการพิเศษ' | 'ข้อมูลเพิ่มเติม (ไม่บังคับ)'
+	name: 'ความต้องการพิเศษ' | 'ข้อมูลเพิ่มเติม'
 ): Promise<void> {
-	const trigger = card.getByRole('button', {
-		name: new RegExp(`^${name.replace(/[()]/g, '\\$&')}`)
-	});
-	if ((await trigger.count()) === 0) return;
-	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	if (name === 'ความต้องการพิเศษ') return openMemberPart(card, name);
+	await openMemberPart(card, 'เลขบัตร / ปีเกิด / ศาสนา');
+	await openMemberPart(card, 'ผู้ติดต่อฉุกเฉิน');
 }
 
 export async function openMoreDetails(card: Locator): Promise<void> {
-	await openMemberFold(card, 'ข้อมูลเพิ่มเติม (ไม่บังคับ)');
+	await openMemberFold(card, 'ข้อมูลเพิ่มเติม');
 }
 
 export async function editMember(page: Page, n: number): Promise<void> {
@@ -272,8 +277,10 @@ export async function addMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 }
 
-export async function saveMember(page: Page): Promise<void> {
-	await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
+/** Edits apply as typed; below `lg` the editor is a page of its own, so go back to the list. */
+export async function closeMemberPage(page: Page): Promise<void> {
+	const back = page.getByTestId('wizard-footer').getByRole('button', { name: 'รายชื่อสมาชิก' });
+	if (await back.isVisible()) await back.click();
 }
 
 export async function fillEmergencyContact(
@@ -286,7 +293,7 @@ export async function fillEmergencyContact(
 	if (c.name !== undefined) await page.locator('#emergency-name').fill(c.name);
 	if (c.phone !== undefined) await page.locator('#emergency-phone').fill(c.phone);
 	if (c.relation !== undefined) await page.locator('#emergency-relation').fill(c.relation);
-	if (save) await saveMember(page);
+	if (save) await closeMemberPage(page);
 }
 
 export async function openPets(page: Page): Promise<void> {
@@ -299,8 +306,9 @@ export async function addPet(page: Page, kind: 'สุนัข' | 'แมว' |
 	await page.locator('#unified-pets').getByRole('button', { name: kind, exact: true }).click();
 }
 
-export async function savePet(page: Page): Promise<void> {
-	await page.getByRole('button', { name: 'บันทึกตัวนี้', exact: true }).click();
+export async function closePetPage(page: Page): Promise<void> {
+	const back = page.getByTestId('wizard-footer').getByRole('button', { name: 'รายการสัตว์เลี้ยง' });
+	if (await back.isVisible()) await back.click();
 }
 
 export async function toContactStep(page: Page): Promise<void> {

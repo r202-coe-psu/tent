@@ -8,9 +8,3 @@ export type WizardRailStep = {
 	hasErrors: boolean;
 	enabled: boolean;
 };
-
-export type WizardSummaryItem = {
-	id: RegistrationWizardStepId;
-	label: string;
-	value: string | null;
-};

@@ -85,8 +85,7 @@
 {#if variant === 'wizard'}
 	<div id="unified-vehicles" class="space-y-4">
 		<div>
-			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.vehiclesTitle}</h2>
-			<p class="mt-1 text-base text-slate-600">{tw.vehiclesDesc}</p>
+			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.stepVehicles}</h2>
 		</div>
 		<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.vehiclesTitle}>
 			{#each [{ value: 'no', label: tw.vehiclesNo }, { value: 'yes', label: tw.vehiclesYes }] as const as option (option.value)}

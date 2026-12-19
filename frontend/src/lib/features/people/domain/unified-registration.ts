@@ -292,7 +292,7 @@ export function membersMissingPhoneChoice(
 	);
 }
 
-/** 「บันทึกเคสไม่มีบัตร / บุคคลนิรนาม」 — mint ANON-{ulid} without blocking submit. */
+/** 「ไม่มีบัตร」 — mint ANON-{ulid} without blocking submit. */
 export function applyAnonymousIdToMember(member: UnifiedMemberInput): UnifiedMemberInput {
 	return {
 		...member,

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Check from '@lucide/svelte/icons/check';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
-	import PencilLine from '@lucide/svelte/icons/pencil-line';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
@@ -16,7 +16,6 @@
 		editingIndex = null,
 		isJoining = false,
 		disabled = false,
-		compact = false,
 		onedit
 	}: {
 		members: UnifiedMemberWithMeta[];
@@ -26,7 +25,6 @@
 		editingIndex?: number | null;
 		isJoining?: boolean;
 		disabled?: boolean;
-		compact?: boolean;
 		onedit: (index: number) => void;
 	} = $props();
 
@@ -78,9 +76,7 @@
 		<li>
 			<button
 				type="button"
-				class="flex min-h-14 w-full gap-3 rounded-xl {compact
-					? 'items-start'
-					: 'items-center'} border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 {editing
+				class="flex min-h-14 w-full items-start gap-3 rounded-xl border bg-white px-3 py-2.5 text-left shadow-2xs transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 {editing
 					? 'border-domain-registration-strong bg-domain-registration-subtle'
 					: flagged.has(index)
 						? 'border-red-200 hover:border-red-300'
@@ -98,29 +94,17 @@
 					{numberOffset + index + 1}
 				</span>
 				<span class="min-w-0 flex-1">
-					<span
-						class="block text-base font-semibold text-slate-900 {compact
-							? 'break-words'
-							: 'truncate'}">{rowName(member, index)}</span
+					<span class="block text-base font-semibold break-words text-slate-900"
+						>{rowName(member, index)}</span
 					>
 					{#if editing}
 						<span class="block truncate text-sm text-slate-500">{t.statusEditing}</span>
 					{:else if rowSummary(member, index)}
 						<span class="block truncate text-sm text-slate-500">{rowSummary(member, index)}</span>
 					{/if}
-					{#if compact}
-						<span class="mt-1 block">{@render statusPill(index)}</span>
-					{/if}
+					<span class="mt-1 block">{@render statusPill(index)}</span>
 				</span>
-				{#if !compact}
-					{@render statusPill(index)}
-					<span
-						class="inline-flex shrink-0 items-center gap-1 text-sm font-semibold text-domain-registration-text underline underline-offset-2"
-					>
-						<PencilLine class="size-3.5" aria-hidden="true" />
-						{t.edit}
-					</span>
-				{/if}
+				<ChevronRight class="size-5 shrink-0 self-center text-slate-400" aria-hidden="true" />
 			</button>
 		</li>
 	{/each}

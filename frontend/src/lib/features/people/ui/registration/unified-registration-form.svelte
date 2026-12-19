@@ -7,10 +7,12 @@
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import Search from '@lucide/svelte/icons/search';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import IdCard from '@lucide/svelte/icons/id-card';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import { onMount, tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { toast } from 'svelte-sonner';
 	import { beforeNavigate, goto, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -150,7 +152,7 @@
 	import { REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import RegistrationWizardShell from './registration-wizard-shell.svelte';
 	import UnifiedRegistrationMemberCard from './unified-registration-member-card.svelte';
-	import type { WizardRailStep, WizardSummaryItem } from './registration-wizard-view';
+	import type { WizardRailStep } from './registration-wizard-view';
 	import type { Snippet } from 'svelte';
 
 	type FormSectionId = 'address' | 'pets' | 'vehicles' | 'members';
@@ -494,14 +496,10 @@
 	);
 	let wizardAlertKind = $state<'continue' | 'save' | 'names' | null>(null);
 	let wizardTopEl = $state<HTMLElement | null>(null);
-	let editingMemberIndex = $state<number | null>(null);
-	let memberEditSnapshot: UnifiedMemberWithMeta | null = null;
-	let memberEditIsNew = false;
-	let editingPetId = $state<number | null>(null);
-	let petEditSnapshot: PetCardItem | null = null;
-	let petEditIsNew = false;
-	const splitEditors = untrack(() => channel === 'onsite');
 	let selectedMemberIndex = $state(0);
+	/** Below `lg` the member/pet editors open as a page of their own over the list. */
+	const wizardStacked = new MediaQuery('max-width: 1023.98px', false);
+	let wizardPageStep = $state<'members' | 'pets' | null>(null);
 	let selectedPetId = $state<number | null>(null);
 	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
 	let vehiclesAnswer = $state<'no' | 'yes' | null>(
@@ -1634,7 +1632,7 @@
 	function placeScannedCard(card: ScannerCard, index: number) {
 		if (discardCardWhenLocked()) return;
 		members[index] = cardToUnifiedMember(card, members[index]);
-		if (wizard && splitEditors) selectedMemberIndex = index;
+		if (wizard) selectedMemberIndex = index;
 		if (index === 0) {
 			headCardRead = {
 				citizenId: card.citizen_id,
@@ -1941,9 +1939,6 @@
 	const flaggedMembers = $derived(memberIndexesWithErrors(shownEntries));
 	const incompleteMembers = $derived(memberIndexesWithErrors(wizardLiveEntries));
 	const flaggedPets = $derived(petIndexesWithErrors(wizardLiveEntries));
-	const activePetEditId = $derived(
-		editingPetId !== null && petItems.some((pet) => pet.id === editingPetId) ? editingPetId : null
-	);
 	const activeMemberIndex = $derived(
 		members.length > 0 ? Math.min(selectedMemberIndex, members.length - 1) : null
 	);
@@ -1952,7 +1947,6 @@
 			? selectedPetId
 			: (petItems[0]?.id ?? null)
 	);
-	const wizardEditing = $derived(editingMemberIndex !== null || activePetEditId !== null);
 	const wizardProgress = $derived(registrationWizardProgress(channel, wizardState.step));
 	const wizardAlert = $derived.by(() => {
 		if (!wizardAlertKind || shownEntries.length === 0) return null;
@@ -1969,13 +1963,21 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
-	const wizardFocusTitle = $derived(
-		editingMemberIndex !== null
-			? tw.editMemberTitle
-			: activePetEditId !== null
-				? tw.editPetTitle
-				: null
+	/** The member/pet editor page showing over its list (stacked layout only). */
+	const wizardSubpage = $derived(
+		wizardStacked.current &&
+			wizardPageStep === wizardState.step &&
+			(wizardPageStep === 'members' ? activeMemberIndex !== null : activeSelectedPetId !== null)
+			? wizardPageStep
+			: null
 	);
+
+	async function closeWizardSubpage() {
+		const step = wizardPageStep;
+		wizardPageStep = null;
+		await tick();
+		document.getElementById(`unified-${step}`)?.scrollIntoView({ block: 'start' });
+	}
 
 	function wizardStepLabel(step: RegistrationWizardStepId): string {
 		switch (step) {
@@ -2040,11 +2042,18 @@
 		}
 	}
 
+	/** Steps whose fields fail right now — live, so a step emptied after leaving it loses its tick. */
+	const wizardInvalidSteps = $derived(
+		new Set(wizard ? registrationStepsWithErrors(collectValidation().entries, channel) : [])
+	);
+
 	const wizardRailSteps = $derived.by((): WizardRailStep[] => {
 		const reachedIndex = registrationWizardStepIndex(channel, wizardState.reached);
 		return wizardSteps.map((id, index) => {
+			// Review is never ticked: it is only done once the registration is saved.
+			const passed = index <= reachedIndex && id !== 'review' && !wizardInvalidSteps.has(id);
 			const status: WizardRailStep['status'] =
-				id === wizardState.step ? 'current' : index <= reachedIndex ? 'done' : 'todo';
+				id === wizardState.step ? 'current' : passed ? 'done' : 'todo';
 			return {
 				id,
 				label: wizardStepLabel(id),
@@ -2052,22 +2061,9 @@
 				status,
 				hasErrors: wizardFlaggedSteps.has(id),
 				enabled:
-					!fieldsLocked && !wizardEditing && canJumpToRegistrationStep(wizardState, channel, id)
+					!fieldsLocked && canJumpToRegistrationStep(wizardState, channel, id, wizardInvalidSteps)
 			};
 		});
-	});
-
-	const wizardSummaryItems = $derived.by((): WizardSummaryItem[] | undefined => {
-		if (channel !== 'public') return undefined;
-		const currentIndex = registrationWizardStepIndex(channel, wizardState.step);
-		const reachedIndex = registrationWizardStepIndex(channel, wizardState.reached);
-		return wizardSteps
-			.filter((id) => id !== 'review')
-			.map((id) => {
-				const index = registrationWizardStepIndex(channel, id);
-				const filled = index < currentIndex || (index < reachedIndex && id !== wizardState.step);
-				return { id, label: wizardStepLabel(id), value: filled ? wizardStepSummary(id) : null };
-			});
 	});
 
 	const reviewItems = $derived(
@@ -2106,6 +2102,7 @@
 	function moveWizard(next: RegistrationWizardState) {
 		if (next === wizardState) return;
 		clearWizardErrors();
+		wizardPageStep = null;
 		wizardState = next;
 		void scrollWizardIntoView();
 	}
@@ -2122,11 +2119,9 @@
 				.sort((a, b) => a - b)[0] ?? null;
 		validationSeq += 1;
 		wizardAlertKind = kind;
-		if (splitEditors && firstErrorMember !== null) selectedMemberIndex = firstErrorMember;
-		if (splitEditors) {
-			const petIndex = [...petIndexesWithErrors(issues)].sort((a, b) => a - b)[0];
-			if (petIndex !== undefined && petItems[petIndex]) selectedPetId = petItems[petIndex].id;
-		}
+		if (firstErrorMember !== null) selectedMemberIndex = firstErrorMember;
+		const petIndex = [...petIndexesWithErrors(issues)].sort((a, b) => a - b)[0];
+		if (petIndex !== undefined && petItems[petIndex]) selectedPetId = petItems[petIndex].id;
 		await tick();
 		if (!focusFirstInvalid()) wizardTopEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 	}
@@ -2159,79 +2154,13 @@
 	}
 
 	function wizardJump(step: RegistrationWizardStepId) {
-		if (fieldsLocked || wizardEditing) return;
-		moveWizard(jumpToRegistrationStep(wizardState, channel, step));
+		if (fieldsLocked) return;
+		moveWizard(jumpToRegistrationStep(wizardState, channel, step, wizardInvalidSteps));
 	}
 
 	function wizardEditFromReview(step: RegistrationWizardStepId) {
 		if (fieldsLocked) return;
 		moveWizard(editRegistrationStepFromReview(wizardState, channel, step));
-	}
-
-	function memberIssues(index: number): RegistrationErrorEntry[] {
-		return collectValidation().entries.filter(
-			(entry) => entry.path[0] === 'members' && entry.path[1] === index
-		);
-	}
-
-	function beginMemberEdit(index: number, isNew: boolean) {
-		if (fieldsLocked || !members[index]) return;
-		const current = editingMemberIndex;
-		if (current !== null && current !== index) {
-			const issues = memberIssues(current);
-			if (issues.length > 0) {
-				if (isNew) members = members.filter((_, i) => i !== index);
-				void showWizardIssues(issues, 'save');
-				return;
-			}
-			submittedEntries = null;
-		}
-		memberEditSnapshot = isNew ? null : ($state.snapshot(members[index]) as UnifiedMemberWithMeta);
-		memberEditIsNew = isNew;
-		editingMemberIndex = index;
-		void scrollWizardIntoView();
-	}
-
-	function closeMemberEditor() {
-		editingMemberIndex = null;
-		memberEditSnapshot = null;
-		memberEditIsNew = false;
-		wizardAlertKind = null;
-		void scrollWizardIntoView();
-	}
-
-	function cancelMemberEdit() {
-		const index = editingMemberIndex;
-		if (index === null) return;
-		if (memberEditIsNew) {
-			members = members.filter((_, i) => i !== index);
-		} else if (memberEditSnapshot) {
-			members[index] = memberEditSnapshot;
-			members = [...members];
-		}
-		submittedEntries = null;
-		closeMemberEditor();
-	}
-
-	function saveMemberEdit() {
-		const index = editingMemberIndex;
-		if (index === null) return;
-		const issues = memberIssues(index);
-		if (issues.length > 0) {
-			void showWizardIssues(issues, 'save');
-			return;
-		}
-		submittedEntries = null;
-		markDirty();
-		closeMemberEditor();
-	}
-
-	function removeWizardMember(index: number) {
-		if (fieldsLocked || index === 0 || !members[index]) return;
-		members = members.filter((_, i) => i !== index);
-		submittedEntries = null;
-		markDirty();
-		closeMemberEditor();
 	}
 
 	function selectMember(index: number) {
@@ -2250,53 +2179,6 @@
 	function selectPet(id: number) {
 		if (fieldsLocked) return;
 		selectedPetId = id;
-	}
-
-	function beginPetEdit(id: number, isNew: boolean) {
-		const pet = petItems.find((item) => item.id === id);
-		if (fieldsLocked || !pet) return;
-		petEditSnapshot = isNew ? null : ($state.snapshot(pet) as PetCardItem);
-		petEditIsNew = isNew;
-		editingPetId = id;
-		void scrollWizardIntoView();
-	}
-
-	function closePetEditor() {
-		editingPetId = null;
-		petEditSnapshot = null;
-		petEditIsNew = false;
-		wizardAlertKind = null;
-		submittedEntries = null;
-		void scrollWizardIntoView();
-	}
-
-	function cancelPetEdit() {
-		const id = activePetEditId;
-		if (id === null) return;
-		if (petEditIsNew) {
-			petItems = petItems.filter((pet) => pet.id !== id);
-		} else if (petEditSnapshot) {
-			const snapshot = petEditSnapshot;
-			petItems = petItems.map((pet) => (pet.id === id ? snapshot : pet));
-		}
-		onPetsSynced();
-		closePetEditor();
-	}
-
-	function savePetEdit() {
-		const id = activePetEditId;
-		if (id === null) return;
-		const index = petItems.findIndex((pet) => pet.id === id);
-		const issues = collectValidation().entries.filter(
-			(entry) =>
-				entry.path[0] === 'household' && entry.path[1] === 'pets' && entry.path[2] === index
-		);
-		if (issues.length > 0) {
-			void showWizardIssues(issues, 'save');
-			return;
-		}
-		onPetsSynced();
-		closePetEditor();
 	}
 
 	/**
@@ -2339,9 +2221,7 @@
 	function handleSubmit(e: Event) {
 		e.preventDefault();
 		if (wizard && wizardState.step !== 'review') {
-			if (editingMemberIndex !== null) saveMemberEdit();
-			else if (activePetEditId !== null) savePetEdit();
-			else wizardNext();
+			wizardNext();
 			return;
 		}
 		void submit();
@@ -2358,6 +2238,7 @@
 			if (wizard) {
 				const target = registrationStepsWithErrors(entries, channel)[0] ?? 'review';
 				if (target !== wizardState.step) {
+					wizardPageStep = null;
 					wizardState = jumpToRegistrationStep(wizardState, channel, target);
 				}
 				await showWizardIssues(registrationEntriesForStep(entries, target, channel));
@@ -2858,10 +2739,6 @@
 				steps={wizardRailSteps}
 				current={wizardProgress.current}
 				total={wizardProgress.total}
-				railHint={channel === 'onsite' ? tw.railJumpHint : undefined}
-				focusTitle={wizardFocusTitle}
-				summaryItems={wizardSummaryItems}
-				summaryNote={channel === 'public' ? tw.summaryNote : undefined}
 				onjump={wizardJump}
 			>
 				{#if wizardAlert}
@@ -2882,15 +2759,17 @@
 					<div class="space-y-5">
 						<div>
 							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-								{hasJoinSelection ? tw.contactJoinTitle : tw.contactTitle}
+								{channel === 'onsite'
+									? wizardStepLabel('contact')
+									: hasJoinSelection
+										? tw.contactJoinTitle
+										: tw.contactTitle}
 							</h2>
-							<p class="mt-1 text-base text-slate-600">
-								{hasJoinSelection
-									? tw.contactJoinDesc
-									: channel === 'public'
-										? tw.contactDescPublic
-										: tw.contactDescOnsite}
-							</p>
+							{#if channel === 'public'}
+								<p class="mt-1 text-base text-slate-600">
+									{hasJoinSelection ? tw.contactJoinDesc : tw.contactDescPublic}
+								</p>
+							{/if}
 						</div>
 						{#if channel === 'onsite'}
 							<div class="grid gap-3 sm:grid-cols-2">
@@ -2999,9 +2878,11 @@
 					<div class="space-y-5">
 						<div>
 							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-								{channel === 'public' ? tw.addressTitlePublic : tw.addressTitleOnsite}
+								{channel === 'public' ? tw.addressTitlePublic : tw.stepAddress}
 							</h2>
-							<p class="mt-1 text-base text-slate-600">{tw.addressDesc}</p>
+							{#if channel === 'public'}
+								<p class="mt-1 text-base text-slate-600">{tw.addressDesc}</p>
+							{/if}
 						</div>
 						{@render addressFields()}
 						{@render familyMatches()}
@@ -3018,14 +2899,18 @@
 					<UnifiedRegistrationMembersSection
 						bind:members
 						variant="wizard"
-						layout={splitEditors ? 'split' : 'swap'}
-						editingIndex={splitEditors ? activeMemberIndex : editingMemberIndex}
+						editingIndex={activeMemberIndex}
 						flagged={flaggedMembers}
 						incomplete={incompleteMembers}
-						onbeginedit={splitEditors ? selectMember : beginMemberEdit}
-						onremove={splitEditors ? removeSplitMember : removeWizardMember}
+						onbeginedit={selectMember}
+						onremove={removeSplitMember}
 						memberFieldErrors={visibleErrors.members}
 						membersError={visibleErrors.membersLimit}
+						stacked={wizardStacked.current}
+						bind:pageOpen={
+							() => wizardPageStep === 'members',
+							(open) => (wizardPageStep = open ? 'members' : null)
+						}
 						{validationSeq}
 						{firstErrorMember}
 						pending={fieldsLocked}
@@ -3046,10 +2931,13 @@
 						bind:petItems
 						bind:petsAnswer
 						variant="wizard"
-						layout={splitEditors ? 'split' : 'swap'}
-						editingPetId={splitEditors ? activeSelectedPetId : activePetEditId}
+						editingPetId={activeSelectedPetId}
 						{flaggedPets}
-						onbeginedit={splitEditors ? selectPet : beginPetEdit}
+						stacked={wizardStacked.current}
+						bind:pageOpen={
+							() => wizardPageStep === 'pets', (open) => (wizardPageStep = open ? 'pets' : null)
+						}
+						onbeginedit={selectPet}
 						pending={fieldsLocked}
 						{showPetPhotoUpload}
 						{channel}
@@ -3077,10 +2965,12 @@
 				{:else}
 					<div class="space-y-5">
 						<div>
-							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{tw.reviewTitle}</h2>
-							<p class="mt-1 text-base text-slate-600">
-								{channel === 'public' ? tw.reviewDesc : tw.reviewDescOnsite}
-							</p>
+							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
+								{channel === 'public' ? tw.reviewTitle : tw.stepReviewOnsite}
+							</h2>
+							{#if channel === 'public'}
+								<p class="mt-1 text-base text-slate-600">{tw.reviewDesc}</p>
+							{/if}
 						</div>
 						{@render reviewTop?.()}
 						<ul
@@ -3132,60 +3022,29 @@
 				{/if}
 
 				{#snippet footer()}
-					{#if editingMemberIndex !== null}
-						<span></span>
-						<div class="ml-auto flex gap-2">
-							<Button
-								type="button"
-								variant="outline"
-								class="min-h-11"
-								disabled={fieldsLocked}
-								onclick={cancelMemberEdit}
-							>
-								{tw.cancel}
-							</Button>
-							<Button
-								type="button"
-								class="min-h-11 min-w-32"
-								disabled={fieldsLocked}
-								onclick={saveMemberEdit}
-							>
-								{tw.saveMember}
-							</Button>
-						</div>
-					{:else if activePetEditId !== null}
-						<span></span>
-						<div class="ml-auto flex gap-2">
-							<Button
-								type="button"
-								variant="outline"
-								class="min-h-11"
-								disabled={fieldsLocked}
-								onclick={cancelPetEdit}
-							>
-								{tw.cancel}
-							</Button>
-							<Button
-								type="button"
-								class="min-h-11 min-w-32"
-								disabled={fieldsLocked}
-								onclick={savePetEdit}
-							>
-								{tw.savePet}
-							</Button>
-						</div>
+					{#if wizardSubpage}
+						<Button
+							type="button"
+							variant="outline"
+							class="min-h-11 w-full gap-1"
+							onclick={closeWizardSubpage}
+						>
+							<ChevronLeft class="size-4" aria-hidden="true" />
+							{wizardSubpage === 'members' ? tw.backToMemberList : tw.backToPetList}
+						</Button>
 					{:else}
-						<div class="min-w-0 text-sm">
+						<!-- Below `sm` the buttons get the whole row; the review step's block shows what is missing -->
+						<div class="hidden min-w-0 text-sm sm:block">
 							{#if wizardState.step === 'review' && consentBlocksSubmit}
-								<p class="flex items-center gap-1.5 font-semibold text-red-700" role="status">
-									<CircleAlert class="size-4 shrink-0" aria-hidden="true" />
+								<p class="flex items-center gap-1.5 font-semibold text-slate-700" role="status">
+									<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
 									{tw.consentNeedFirst}
 								</p>
 							{:else if channel === 'onsite'}
 								<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
 							{/if}
 						</div>
-						<div class="ml-auto flex flex-wrap justify-end gap-2">
+						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto sm:flex-wrap sm:justify-end">
 							{#if wizardProgress.current > 1}
 								<Button
 									type="button"
@@ -3215,7 +3074,7 @@
 								{#if !readOnly}
 									<Button
 										type="submit"
-										class="min-h-11 min-w-40"
+										class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-40 sm:flex-none"
 										disabled={pending || effectiveSubmitDisabled}
 										aria-describedby={consentBlocksSubmit ? consentNeedId : undefined}
 									>
@@ -3230,7 +3089,7 @@
 							{:else}
 								<Button
 									type="button"
-									class="min-h-11 min-w-32"
+									class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-32 sm:flex-none"
 									disabled={fieldsLocked}
 									onclick={wizardNext}
 								>

@@ -150,14 +150,26 @@ describe('canJumpToRegistrationStep / jumpToRegistrationStep', () => {
 		expect(jumpToRegistrationStep(state, 'public', 'review')).toBe(state);
 	});
 
-	it('onsite may jump to any of its steps', () => {
+	it('onsite may not skip ahead past steps it has not reached (#1659)', () => {
 		const onsite = initialRegistrationWizardState('onsite');
-		expect(jumpToRegistrationStep(onsite, 'onsite', 'review')).toEqual({
-			step: 'review',
+		expect(jumpToRegistrationStep(onsite, 'onsite', 'review')).toBe(onsite);
+		expect(canJumpToRegistrationStep(onsite, 'onsite', 'shelter')).toBe(false);
+	});
+
+	it('blocks forward jumps behind a step that no longer passes, never backward ones', () => {
+		const back: RegistrationWizardState = {
+			step: 'contact',
 			reached: 'review',
 			returnToReview: false
-		});
-		expect(canJumpToRegistrationStep(onsite, 'onsite', 'shelter')).toBe(false);
+		};
+		const invalid = new Set(['contact'] as const);
+		expect(canJumpToRegistrationStep(back, 'onsite', 'address', invalid)).toBe(false);
+		expect(canJumpToRegistrationStep(back, 'onsite', 'review', invalid)).toBe(false);
+		expect(canJumpToRegistrationStep(back, 'onsite', 'address')).toBe(true);
+
+		const later: RegistrationWizardState = { ...back, step: 'pets' };
+		expect(canJumpToRegistrationStep(later, 'onsite', 'contact', invalid)).toBe(true);
+		expect(canJumpToRegistrationStep(later, 'onsite', 'vehicles', invalid)).toBe(false);
 	});
 
 	it('a jump leaves the return-to-review mode', () => {

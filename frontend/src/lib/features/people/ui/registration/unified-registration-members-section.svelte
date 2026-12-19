@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
 	import { tick, untrack } from 'svelte';
@@ -44,10 +45,11 @@
 		thaidEnabled = false,
 		existingMembers = [],
 		variant = 'section',
-		layout = 'swap',
 		editingIndex = null,
 		flagged = new Set<number>(),
 		incomplete = new Set<number>(),
+		stacked = false,
+		pageOpen = $bindable(false),
 		onbeginedit,
 		onremove,
 		onDirty
@@ -74,10 +76,13 @@
 		/** Joining a family: its current members, shown read-only before the new cards. */
 		existingMembers?: readonly Evacuee[];
 		variant?: 'section' | 'wizard';
-		layout?: 'swap' | 'split';
 		editingIndex?: number | null;
 		flagged?: ReadonlySet<number>;
 		incomplete?: ReadonlySet<number>;
+		/** Wizard below `lg`: list and editor are separate pages. */
+		stacked?: boolean;
+		/** Stacked wizard: the editor page is showing (the wizard footer reads it). */
+		pageOpen?: boolean;
 		onbeginedit?: (index: number, isNew: boolean) => void;
 		onremove?: (index: number) => void;
 		onDirty?: () => void;
@@ -86,18 +91,19 @@
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
 	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
 	const wizardTitle = $derived(
-		isJoiningExistingHousehold
-			? tw.membersTitleJoin
-			: channel === 'public'
-				? tw.membersTitlePublic
-				: tw.membersTitleOnsite
+		channel !== 'public'
+			? tw.stepMembers
+			: isJoiningExistingHousehold
+				? tw.membersTitleJoin
+				: tw.membersTitlePublic
 	);
+	/** Onsite shows the step name alone (#1659 feedback); public keeps its guidance line. */
 	const wizardDescription = $derived(
-		isJoiningExistingHousehold
-			? t.sectionMembersDescJoin
-			: channel === 'public'
-				? tw.membersDescPublic
-				: tw.membersDescOnsite
+		channel !== 'public'
+			? null
+			: isJoiningExistingHousehold
+				? t.sectionMembersDescJoin
+				: tw.membersDescPublic
 	);
 	const OPEN_PARTS_KEY = 'tent.registration.memberParts';
 	function readOpenParts(): string[] {
@@ -109,9 +115,9 @@
 			return [];
 		}
 	}
-	let openParts = $state<string[]>(untrack(() => (layout === 'split' ? readOpenParts() : [])));
+	let openParts = $state<string[]>(untrack(() => (variant === 'wizard' ? readOpenParts() : [])));
 	$effect(() => {
-		if (layout !== 'split') return;
+		if (variant !== 'wizard') return;
 		const value = JSON.stringify(openParts);
 		try {
 			localStorage.setItem(OPEN_PARTS_KEY, value);
@@ -122,6 +128,22 @@
 	const editingMember = $derived(
 		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
 	);
+	/** Stacked (below `lg`): the wizard shows a list page and a nested editor page. */
+	const showMemberPage = $derived(
+		variant === 'wizard' && stacked && pageOpen && editingMember !== null
+	);
+
+	async function setMemberPage(open: boolean) {
+		pageOpen = open;
+		if (!stacked) return;
+		await tick();
+		document.getElementById('unified-members')?.scrollIntoView({ block: 'start' });
+	}
+
+	function openMember(index: number) {
+		onbeginedit?.(index, false);
+		void setMemberPage(true);
+	}
 	const MEMBERS_ERROR_ID = 'members-limit-error';
 	/** Members already in the joined family — new cards are numbered after them. */
 	const existingTotal = $derived(existingMembers.length || (existingMemberCount ?? 0));
@@ -196,6 +218,7 @@
 		onDirty?.();
 		if (variant === 'wizard') {
 			onbeginedit?.(members.length - 1, true);
+			void setMemberPage(true);
 			return;
 		}
 		selectMemberTab(members.length - 1);
@@ -241,7 +264,10 @@
 		targetMemberIndex = members.length - 1;
 		scanDialogOpen = true;
 		onDirty?.();
-		if (variant === 'wizard') onbeginedit?.(members.length - 1, true);
+		if (variant === 'wizard') {
+			onbeginedit?.(members.length - 1, true);
+			void setMemberPage(true);
+		}
 	}
 
 	function handleOpenScanForMember(index: number) {
@@ -350,16 +376,16 @@
 			{validationSeq}
 			{isJoiningExistingHousehold}
 			numberOffset={existingTotal}
-			sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
 			primaryContactPhone={isJoiningExistingHousehold
 				? primaryContactPhone
 				: (members[0]?.phone ?? null)}
-			layout={layout === 'split' ? 'chips' : 'details'}
-			positionLabel={layout === 'split'
-				? ''
-				: tw.memberPosition(existingTotal + editingIndex! + 1, existingTotal + members.length)}
+			layout="chips"
+			positionLabel=""
 			bind:openParts
-			onRemove={() => onremove?.(editingIndex!)}
+			onRemove={() => {
+				onremove?.(editingIndex!);
+				void setMemberPage(false);
+			}}
 			onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
 		/>
 	{/key}
@@ -369,7 +395,9 @@
 	<div class="flex items-start justify-between gap-3">
 		<div>
 			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{wizardTitle}</h2>
-			<p class="mt-1 text-base text-slate-600">{wizardDescription}</p>
+			{#if wizardDescription}
+				<p class="mt-1 text-base text-slate-600">{wizardDescription}</p>
+			{/if}
 		</div>
 		<span
 			class="inline-flex shrink-0 items-center rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 text-xs font-semibold text-domain-registration-text tabular-nums"
@@ -392,22 +420,18 @@
 			<span>{t.thaidAddMember}</span>
 		</Button>
 	{/if}
-	<p class="rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm text-slate-600">
-		{tw.membersMinimumHint}
-	</p>
 {/snippet}
 
 {#snippet wizardList()}
 	<RegistrationWizardMemberList
 		{members}
-		{editingIndex}
-		compact={layout === 'split' || editingMember !== null}
+		editingIndex={stacked ? null : editingIndex}
 		numberOffset={existingTotal}
 		{flagged}
 		{incomplete}
 		isJoining={isJoiningExistingHousehold}
 		disabled={pending}
-		onedit={(index) => onbeginedit?.(index, false)}
+		onedit={openMember}
 	/>
 {/snippet}
 
@@ -426,8 +450,26 @@
 	</Button>
 {/snippet}
 
-{#if variant === 'wizard' && layout === 'split'}
-	<div id="unified-members" class="space-y-4">
+{#if variant === 'wizard' && showMemberPage}
+	<div
+		id="unified-members"
+		class="flex scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] flex-col gap-4"
+	>
+		<button
+			type="button"
+			onclick={() => setMemberPage(false)}
+			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+		>
+			<ChevronLeft class="size-4" aria-hidden="true" />
+			{tw.backToMemberList}
+		</button>
+		{@render wizardEditor()}
+	</div>
+{:else if variant === 'wizard'}
+	<div
+		id="unified-members"
+		class="scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] space-y-4"
+	>
 		{@render wizardHeader()}
 		{@render existingMembersInfo()}
 		{#if membersError}
@@ -437,45 +479,22 @@
 			<div class="space-y-2">
 				{@render wizardList()}
 				{@render wizardAddButton()}
+				{@render wizardExtras()}
 			</div>
-			<div class="min-w-0">
-				{#if editingMember && editingIndex !== null}
-					{@render wizardEditor()}
-				{:else}
-					<p
-						class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
-					>
-						{tw.selectMemberHint}
-					</p>
-				{/if}
-			</div>
-		</div>
-	</div>
-{:else if variant === 'wizard'}
-	<div id="unified-members" class="space-y-4">
-		{#if editingMember && editingIndex !== null}
-			<div class="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
-				<div class="hidden space-y-3 lg:block">
-					<p class="text-xs font-semibold text-slate-500">{tw.memberListLabel}</p>
-					{@render wizardHeader()}
-					{@render wizardList()}
-					{@render wizardAddButton()}
-					{@render wizardExtras()}
-				</div>
+			{#if !stacked}
 				<div class="min-w-0">
-					{@render wizardEditor()}
+					{#if editingMember && editingIndex !== null}
+						{@render wizardEditor()}
+					{:else}
+						<p
+							class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
+						>
+							{tw.selectMemberHint}
+						</p>
+					{/if}
 				</div>
-			</div>
-		{:else}
-			{@render wizardHeader()}
-			{@render existingMembersInfo()}
-			{#if membersError}
-				<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 			{/if}
-			{@render wizardList()}
-			{@render wizardAddButton()}
-			{@render wizardExtras()}
-		{/if}
+		</div>
 	</div>
 {:else}
 	<UnifiedRegistrationSection

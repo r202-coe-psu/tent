@@ -685,8 +685,6 @@
 			/>
 			{#if phoneHelperText}
 				<p class="text-xs text-muted-foreground">{phoneHelperText}</p>
-			{:else if !no_phone}
-				<p class="text-xs text-muted-foreground">{t.phoneIntlHint}</p>
 			{/if}
 			{#if errors?.phone}
 				<p id={fid('phone-error')} class="text-xs text-destructive">{errors.phone}</p>

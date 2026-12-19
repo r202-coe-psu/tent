@@ -400,7 +400,7 @@ async function fillMemberExtras(page: Page, index: number, m: Person): Promise<v
 		}
 	}
 	if (m.preferredZone) {
-		await card.getByRole('button', { name: /โซนที่ต้องการ \(ไม่บังคับ\)/ }).click();
+		await card.getByRole('button', { name: 'โซนที่ต้องการ', exact: true }).click();
 		await card.locator('[aria-label="โซนที่ต้องการ"]').click();
 		await page
 			.getByRole('option', { name: new RegExp(m.preferredZone) })
@@ -617,13 +617,11 @@ async function fillPublicFamily(page: Page, addressNo: string, members: Person[]
 	if (head.vulnerableGroups?.length) {
 		await page.getByTestId('wizard-member-row').first().click();
 		await fillMemberExtras(page, 0, head);
-		await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
 	}
 	for (const [offset, member] of others.entries()) {
 		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await fillMemberCard(page, offset + 1, member);
 		await fillMemberExtras(page, offset + 1, member);
-		await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
 	}
 	await wizardNext(page);
 }
@@ -793,8 +791,8 @@ async function walkInFlow(browser: Browser, run: Run, s: Sessions) {
 				.locator('#unified-pets')
 				.getByRole('button', { name: 'สุนัข', exact: true })
 				.click();
-			await desk.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill(dogName);
-			await desk.getByText('มีกรง / สายจูง / ตะกร้า').click();
+			await desk.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้').fill(dogName);
+			await desk.getByText('มีกรง สายจูง ตะกร้า').click();
 		} else skipped('pets: บันทึกสัตว์เลี้ยงตอนลงทะเบียน is off');
 		await wizardNext(desk);
 
@@ -1029,8 +1027,7 @@ async function preRegisterFlow(browser: Browser, run: Run, s: Sessions) {
 				.locator('#unified-pets')
 				.getByRole('button', { name: 'แมว', exact: true })
 				.click();
-			await screenA.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill('มะลิ');
-			await screenA.getByRole('button', { name: 'บันทึกตัวนี้', exact: true }).click();
+			await screenA.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้').fill('มะลิ');
 		}
 		await wizardNext(screenA);
 		if (opts.pet) {

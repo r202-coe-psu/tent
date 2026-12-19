@@ -38,7 +38,9 @@
 		formatOpenMemberName,
 		unassignedRegistrationRemote
 	} from '$lib/features/unassigned-registration';
+	import { useShelters } from '$lib/features/shelters';
 	import { resolveShelterCode } from '$lib/db/shelter';
+	import { formatDisplayDateTime, formatThaiLongDateTime } from '$lib/utils/date';
 	import { UlidReservation } from '$lib/db/ulid-reservation';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { languageStore } from '$lib/stores/language.svelte';
@@ -52,12 +54,17 @@
 	const createFamily = useCreateFamilyRegistration();
 	// CR-192: when the walk-in form was opened — the Station 1 `start` time (plain const: not reactive).
 	const formOpenedAt = new Date().toISOString();
-	const formOpenedTime = new Date(formOpenedAt).toLocaleTimeString('th-TH', {
-		hour: '2-digit',
-		minute: '2-digit'
-	});
+	const formOpenedLabel = $derived(
+		langState.current === 'th'
+			? formatThaiLongDateTime(formOpenedAt)
+			: formatDisplayDateTime(formOpenedAt, 'en')
+	);
 	// No 'SH001' fallback here: a walk-in must never be written to a guessed shelter.
 	const shelterCode = $derived(resolveShelterCode());
+	const sheltersQuery = useShelters();
+	const shelterName = $derived(
+		sheltersQuery.data?.find((shelter) => shelter.code === shelterCode)?.name ?? null
+	);
 
 	/** Without an active shelter the form is not mounted; scanned cards must not vanish silently. */
 	$effect(() => {
@@ -405,25 +412,31 @@
 				scannerEnabled
 			>
 				{#snippet wizardHeader({ reading })}
-					<div class="mb-5 flex flex-wrap items-end justify-between gap-3">
-						<div class="min-w-0">
+					<div class="mb-5">
+						<div class="flex items-center justify-between gap-3">
 							<h1 class="text-2xl font-extrabold tracking-tight text-[#0A2647] sm:text-3xl">
 								{tw.heading}
 							</h1>
-							<p class="mt-1 text-base text-slate-600">
-								{tw.saveInto} <span class="font-semibold text-slate-900">{shelterCode}</span>
-								· {tw.stationName} · {tw.formOpenedAt(formOpenedTime)}
-							</p>
+							<span
+								class="hidden min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold sm:inline-flex {reading
+									? 'border-sky-200 bg-sky-50 text-sky-900'
+									: 'border-slate-200 bg-white text-slate-700'}"
+								role="status"
+							>
+								<ScanLine class="size-4" aria-hidden="true" />
+								{reading ? tw.readerReading : tw.readerWaiting}
+							</span>
 						</div>
-						<span
-							class="inline-flex min-h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold {reading
-								? 'border-sky-200 bg-sky-50 text-sky-900'
-								: 'border-slate-200 bg-white text-slate-700'}"
-							role="status"
-						>
-							<ScanLine class="size-4" aria-hidden="true" />
-							{reading ? tw.readerReading : tw.readerWaiting}
-						</span>
+						<!-- Phones: the shelter on one line, station and time on a smaller second line -->
+						<p class="mt-1 text-base text-slate-600">
+							{tw.saveInto}
+							<span class="font-semibold text-slate-900"
+								>{shelterName ? `${shelterName} (${shelterCode})` : shelterCode}</span
+							><span class="hidden lg:inline">&nbsp;·&nbsp;</span>
+							<span class="block text-sm lg:inline lg:text-base">
+								{tw.stationName} · {tw.formOpenedAt(formOpenedLabel)}
+							</span>
+						</p>
 					</div>
 				{/snippet}
 			</UnifiedRegistrationForm>

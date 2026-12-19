@@ -375,7 +375,6 @@ test.describe(
 					const head = page.locator('#unified-member-0');
 					await expect(head.getByText('ผู้ป่วยติดเตียง')).toBeVisible();
 					await expect(head.getByText('ผู้สูงอายุช่วยเหลือตัวเองไม่ได้')).toBeVisible();
-					await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
 
 					await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 					const member2 = page.locator('#unified-member-1');
@@ -385,7 +384,6 @@ test.describe(
 					await page.locator('label[for="member-1-gender-female"]').click();
 					await member2.locator('#member-1-no-phone').click();
 					await member2.locator('#vg-1-elderly_dependent').click();
-					await page.getByRole('button', { name: 'บันทึกคนนี้', exact: true }).click();
 					await expect(page.getByTestId('wizard-member-row')).toHaveCount(2);
 				}
 			});
@@ -451,10 +449,9 @@ test.describe(
 						.locator('#unified-pets')
 						.getByRole('button', { name: 'สุนัข', exact: true })
 						.click();
-					await page.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill('โกโก้');
+					await page.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้').fill('โกโก้');
 					await page.getByPlaceholder(/มีโรคประจำตัว|สายพันธุ์/).fill('ชิวาว่า');
-					await page.getByText('มีกรง / สายจูง / ตะกร้า').click();
-					await page.getByRole('button', { name: 'บันทึกตัวนี้', exact: true }).click();
+					await page.getByText('มีกรง สายจูง ตะกร้า').click();
 				}
 			});
 

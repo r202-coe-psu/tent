@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
+	import Plus from '@lucide/svelte/icons/plus';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import IdCard from '@lucide/svelte/icons/id-card';
@@ -179,23 +180,26 @@
 	const cardClass = $derived(
 		layout === 'details'
 			? 'space-y-5'
-			: cn(
-					'rounded-xl p-4 shadow-xs sm:p-5 space-y-5',
-					isAlreadyReported && 'pointer-events-none',
-					isToggleableReportIn
-						? isReportingInSelected
-							? 'border-2 border-primary/50 bg-sky-100/5 ring-1 ring-primary/30'
-							: 'border-2 border-dashed border-border bg-white text-muted-foreground opacity-70'
-						: isAlreadyReported
-							? 'border border-border bg-muted/40 text-muted-foreground'
-							: isNewReportInMember
-								? 'border border-emerald-300 bg-emerald-50/50'
-								: cn(
-										'border border-border/60 bg-card',
-										// Public mobile: alternate surfaces so each person reads as a separate block.
-										channel === 'public' && sequenceNumber % 2 === 0 && 'max-sm:bg-slate-100'
-									)
-				)
+			: layout === 'chips' && !isToggleableReportIn && !isAlreadyReported && !isNewReportInMember
+				? // Below `lg` the editor is a page of its own, so a card border would only nest a box
+					'space-y-5 lg:rounded-xl lg:border lg:border-border/60 lg:bg-card lg:p-5 lg:shadow-xs'
+				: cn(
+						'rounded-xl p-4 shadow-xs sm:p-5 space-y-5',
+						isAlreadyReported && 'pointer-events-none',
+						isToggleableReportIn
+							? isReportingInSelected
+								? 'border-2 border-primary/50 bg-sky-100/5 ring-1 ring-primary/30'
+								: 'border-2 border-dashed border-border bg-white text-muted-foreground opacity-70'
+							: isAlreadyReported
+								? 'border border-border bg-muted/40 text-muted-foreground'
+								: isNewReportInMember
+									? 'border border-emerald-300 bg-emerald-50/50'
+									: cn(
+											'border border-border/60 bg-card',
+											// Public mobile: alternate surfaces so each person reads as a separate block.
+											channel === 'public' && sequenceNumber % 2 === 0 && 'max-sm:bg-slate-100'
+										)
+					)
 	);
 
 	function safeQuery<T>(fn: () => T, fallback: T): T {
@@ -278,7 +282,6 @@
 			{ id: 'special-needs', label: t.specialNeedsSection, show: true },
 			{ id: 'emergency', label: t.emergencySection, show: true },
 			{ id: 'preferred-zone', label: tm.preferredZoneTitle, show: showPreferredZone },
-			{ id: 'photo', label: t.facePhotoTitle, show: showPhotoUpload },
 			{ id: 'identity', label: tw.memberIdentityChip, show: true }
 		].filter((chip) => chip.show)
 	);
@@ -722,7 +725,6 @@
 			{/if}
 		</div>
 		<div class="flex min-w-0 flex-1 flex-col gap-1.5">
-			<p class="truncate text-2xs text-muted-foreground">{t.facePhotoHint}</p>
 			<div class="flex flex-wrap items-center gap-2">
 				<label
 					for={photoInputId}
@@ -895,9 +897,6 @@
 						{/if}
 					{/if}
 				</div>
-				{#if isPrimary}
-					<p class="text-xs text-muted-foreground">{t.primaryContactHint}</p>
-				{/if}
 			</div>
 			<div class="flex flex-wrap items-center gap-2">
 				{#if isReportIn}
@@ -1019,7 +1018,7 @@
 			{tw.anonymousPhotoHint}
 		</p>
 	{/if}
-	{#if showPhotoUpload && layout === 'accordion'}
+	{#if showPhotoUpload && (layout === 'accordion' || layout === 'chips')}
 		<!-- Collapsed by default on mobile (max-sm); open on sm+ so desktop keeps the full block -->
 		<Accordion.Root type="multiple" bind:value={photoSectionOpen} class="w-full">
 			<Accordion.Item
@@ -1030,11 +1029,6 @@
 					<span class="flex min-w-0 flex-1 items-center gap-2">
 						<Camera class="size-4 shrink-0 text-muted-foreground" />
 						<span class="text-sm font-semibold text-foreground">{t.facePhotoTitle}</span>
-						<span
-							class="rounded-md bg-muted px-1.5 py-0.5 text-2xs font-normal text-muted-foreground"
-						>
-							({t.optionalIfAny})
-						</span>
 						{#if photoPreviewUrl || member.photo}
 							<span class="size-2 shrink-0 rounded-full bg-primary" aria-label={t.facePhotoTitle}
 							></span>
@@ -1117,24 +1111,30 @@
 			</p>
 			{@render vulnerableBody()}
 		</div>
-		<div class="flex flex-wrap gap-2" role="group" aria-label={tw.memberPartsAria}>
-			{#each memberPartChips as chip (chip.id)}
-				{@const open = isPartOpen(chip.id)}
-				<button
-					type="button"
-					aria-pressed={open}
-					disabled={fieldsDisabled}
-					onclick={() => togglePart(chip.id)}
-					class="inline-flex min-h-11 items-center gap-1.5 rounded-lg border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {open
-						? 'border-domain-registration-strong bg-domain-registration-subtle font-semibold text-domain-registration-text'
-						: 'border-slate-300 bg-white text-slate-700 hover:border-domain-registration-border'}"
-				>
-					{#if open}
-						<Check class="size-4" aria-hidden="true" />
-					{/if}
-					{chip.label}
-				</button>
-			{/each}
+		<!-- Section toggles, not answers: dashed "+" chips so they never read as vulnerable-group picks -->
+		<div class="space-y-2 border-t border-slate-200/80 pt-4">
+			<p class="text-sm font-semibold text-slate-700">{tw.morePartsTitle}</p>
+			<div class="flex flex-wrap gap-2" role="group" aria-label={tw.memberPartsAria}>
+				{#each memberPartChips as chip (chip.id)}
+					{@const open = isPartOpen(chip.id)}
+					<button
+						type="button"
+						aria-pressed={open}
+						disabled={fieldsDisabled}
+						onclick={() => togglePart(chip.id)}
+						class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {open
+							? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
+							: 'border-dashed border-slate-300 bg-white text-domain-registration-text hover:border-domain-registration-border'}"
+					>
+						{#if open}
+							<Check class="size-4" aria-hidden="true" />
+						{:else}
+							<Plus class="size-4" aria-hidden="true" />
+						{/if}
+						{chip.label}
+					</button>
+				{/each}
+			</div>
 		</div>
 		{#if isPartOpen('special-needs')}
 			<div class="space-y-2 rounded-xl border border-slate-200/80 p-3">
@@ -1153,12 +1153,6 @@
 				<p class="text-sm font-semibold text-slate-700">{tm.preferredZoneTitle}</p>
 				<p class="text-sm text-slate-500">{tm.preferredZoneHint}</p>
 				{@render zoneBody()}
-			</div>
-		{/if}
-		{#if showPhotoUpload && isPartOpen('photo')}
-			<div class="space-y-2 rounded-xl border border-slate-200/80 p-3">
-				<p class="text-sm font-semibold text-slate-700">{t.facePhotoTitle}</p>
-				{@render photoBody()}
 			</div>
 		{/if}
 	{:else if part === 'all'}

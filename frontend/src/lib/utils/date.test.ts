@@ -4,6 +4,7 @@ import {
 	formatDisplayDateTime,
 	formatThaiTime,
 	formatCompactDateTime,
+	formatThaiLongDateTime,
 	formatThaiShortDate,
 	formatThaiDate,
 	daysBetween,
@@ -82,6 +83,19 @@ describe('date utilities', () => {
 
 		it('falls back to the raw string on an invalid date', () => {
 			expect(formatCompactDateTime('not-a-valid-date')).toBe('not-a-valid-date');
+		});
+	});
+
+	describe('formatThaiLongDateTime', () => {
+		it('spells out the month with the Buddhist year and a Thai time', () => {
+			// 2026-12-18T13:49Z = 20:49 Bangkok, Buddhist year 2569.
+			expect(formatThaiLongDateTime('2026-12-18T13:49:00.000Z')).toBe(
+				'18 ธันวาคม 2569 เวลา 20.49 น.'
+			);
+		});
+
+		it('falls back to the raw string on an invalid date', () => {
+			expect(formatThaiLongDateTime('not-a-valid-date')).toBe('not-a-valid-date');
 		});
 	});
 

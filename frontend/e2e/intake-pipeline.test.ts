@@ -164,7 +164,7 @@ async function fillMinimalUnifiedRegistration(
 	const next = () => page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 
 	const primary = page.locator('#unified-member-0');
-	await primary.getByRole('button', { name: 'ไม่มีบัตร / บุคคลนิรนาม' }).click();
+	await primary.getByRole('button', { name: 'ไม่มีบัตร', exact: true }).click();
 	await primary.locator('#member-0-first-name').fill(opts.firstName);
 	await primary.locator('#member-0-last-name').fill(opts.lastName);
 	await primary.locator('#member-0-gender-male').click({ force: true });
@@ -180,7 +180,7 @@ async function fillMinimalUnifiedRegistration(
 		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		const member2 = page.locator('#unified-member-1');
 		await expect(member2).toBeVisible();
-		await member2.getByRole('button', { name: 'ไม่มีบัตร / บุคคลนิรนาม' }).click();
+		await member2.getByRole('button', { name: 'ไม่มีบัตร', exact: true }).click();
 		await member2.locator('#member-1-first-name').fill('สมาชิก');
 		await member2.locator('#member-1-last-name').fill('คนที่สอง');
 		await member2.locator('#member-1-gender-female').click({ force: true });
@@ -192,7 +192,7 @@ async function fillMinimalUnifiedRegistration(
 	if (opts.customPet) {
 		await page.getByRole('radio', { name: 'มี', exact: true }).click();
 		await page.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
-		await page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์').fill('นกเขา');
+		await page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์').fill('นกเขา');
 	}
 	await next();
 	await next();
@@ -447,7 +447,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 		await expect(page.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 			timeout: 10_000
 		});
-		await expect(page.getByRole('heading', { name: 'ใครเป็นผู้ติดต่อหลัก?' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'ผู้ติดต่อหลัก', exact: true })).toBeVisible();
 		await expect(page.getByRole('textbox', { name: /ชื่อ/ }).first()).toBeVisible();
 	});
 
@@ -669,7 +669,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 			.first()
 			.click();
 		await page.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
-		await page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์').fill('นกเขา');
+		await page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์').fill('นกเขา');
 
 		await acceptFullConsent(page);
 		await page.getByRole('button', { name: 'ยืนยันรายงานตัวและพิมพ์บัตร' }).last().click();

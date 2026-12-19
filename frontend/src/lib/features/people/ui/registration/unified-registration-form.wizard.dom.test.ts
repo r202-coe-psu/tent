@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 import UnifiedRegistrationFormHarness from './__fixtures__/unified-registration-form-harness.svelte';
+import { blankUnifiedMember } from '../../domain/unified-registration';
 
 const toastLog = vi.hoisted(() => [] as { method: string; message: string | undefined }[]);
 vi.mock('svelte-sonner', () => {
@@ -102,10 +103,30 @@ async function click(button: HTMLButtonElement | undefined) {
 	await settle();
 }
 
+/** A primary contact and an address that pass, so Next can walk the steps in order. */
+function renderFilledOnsiteWizard() {
+	renderOnsiteWizard({
+		initialMembers: [{ ...blankUnifiedMember(), first_name: 'สมหญิง', phone: '0812345678' }],
+		initialHousehold: {
+			address_no: '9/9',
+			subdistrict: 'คอหงส์',
+			district: 'หาดใหญ่',
+			province: 'สงขลา',
+			postal_code: '90110'
+		}
+	});
+}
+
+/** The rail only opens steps already reached, so tests walk there with Next. */
+async function walkTo(title: string) {
+	for (let i = 0; i < 6 && heading() !== title; i++) await click(buttonByText('ถัดไป'));
+	if (heading() !== title) throw new Error(`stuck on ${heading()} (${stepAlert()})`);
+}
+
 describe('UnifiedRegistrationForm — onsite wizard', () => {
 	it('starts on the primary contact step and lists six steps on the rail', () => {
 		renderOnsiteWizard();
-		expect(heading()).toBe('ใครเป็นผู้ติดต่อหลัก?');
+		expect(heading()).toBe('ผู้ติดต่อหลัก');
 		expect(document.querySelectorAll('nav ol > li')).toHaveLength(6);
 		expect(document.querySelector('nav [aria-current="step"]')?.textContent).toContain(
 			'ผู้ติดต่อหลัก'
@@ -116,7 +137,7 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		renderOnsiteWizard();
 		await click(buttonByText('ถัดไป'));
 
-		expect(heading()).toBe('ใครเป็นผู้ติดต่อหลัก?');
+		expect(heading()).toBe('ผู้ติดต่อหลัก');
 		expect(stepAlert()).toMatch(/^แก้ไข \d+ ช่องก่อนไปต่อ$/);
 		expect(toastLog.filter((entry) => entry.method === 'error')).toEqual([]);
 	});
@@ -128,21 +149,40 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		await click(buttonByText('ถัดไป'));
 
 		expect(stepAlert()).toBeNull();
-		expect(heading()).toBe('ที่อยู่เดิมของครอบครัว');
+		expect(heading()).toBe('ที่อยู่เดิม');
 	});
 
-	it('lets staff jump to any step from the rail', async () => {
+	it('does not open a step on the rail before it is reached (#1659)', () => {
 		renderOnsiteWizard();
-		await click(railButton('ยานพาหนะและทรัพย์สิน'));
+		expect(railButton('ยานพาหนะและทรัพย์สิน')?.disabled).toBe(true);
+	});
 
-		expect(document.querySelector('nav [aria-current="step"]')?.textContent).toContain(
-			'ยานพาหนะและทรัพย์สิน'
-		);
+	it('jumps back and forth on the rail between reached steps', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('ยานพาหนะและทรัพย์สิน');
+		await click(railButton('ผู้ติดต่อหลัก'));
+		expect(heading()).toBe('ผู้ติดต่อหลัก');
+
+		await click(railButton('ยานพาหนะและทรัพย์สิน'));
+		expect(heading()).toBe('ยานพาหนะและทรัพย์สิน');
+	});
+
+	it('drops the tick and closes later steps once a passed step is emptied (#1659)', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('ยานพาหนะและทรัพย์สิน');
+		await click(railButton('ผู้ติดต่อหลัก'));
+		expect(railButton('ที่อยู่เดิม')?.querySelector('svg.lucide-check')).not.toBeNull();
+
+		type('input[id$="first-name"]', '');
+		await settle();
+
+		expect(railButton('ยานพาหนะและทรัพย์สิน')?.disabled).toBe(true);
+		expect(railButton('ตรวจสอบและยินยอม')?.querySelector('svg.lucide-check')).toBeNull();
 	});
 
 	it('shows the member list beside the editor and selects a new member', async () => {
-		renderOnsiteWizard();
-		await click(railButton('สมาชิก'));
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
 		expect(
 			document.querySelector('[data-testid="wizard-member-row"][aria-current="true"]')
@@ -158,8 +198,8 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 	});
 
 	it('flags a member without a name when going on from the members step', async () => {
-		renderOnsiteWizard();
-		await click(railButton('สมาชิก'));
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
 		await click(addMemberButton());
 		await click(buttonByText('ถัดไป'));
 
@@ -168,8 +208,8 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 	});
 
 	it('opens optional member details from chips', async () => {
-		renderOnsiteWizard();
-		await click(railButton('สมาชิก'));
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
 		await click(addMemberButton());
 		const chip = [...document.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')].find(
 			(button) => button.textContent?.trim() === 'ผู้ติดต่อฉุกเฉิน'
@@ -240,16 +280,16 @@ describe('UnifiedRegistrationForm — wizard Enter key', () => {
 		await settle();
 
 		expect(onsubmit).not.toHaveBeenCalled();
-		expect(heading()).toBe('ที่อยู่เดิมของครอบครัว');
+		expect(heading()).toBe('ที่อยู่เดิม');
 	});
 });
 
 describe('UnifiedRegistrationForm — wizard vehicles step', () => {
 	it('asks first and shows vehicles and valuables only after "Yes"', async () => {
-		renderOnsiteWizard();
-		await click(railButton('ยานพาหนะและทรัพย์สิน'));
+		renderFilledOnsiteWizard();
+		await walkTo('ยานพาหนะและทรัพย์สิน');
 
-		expect(heading()).toBe('มียานพาหนะหรือทรัพย์สินมีค่ามาด้วยไหม?');
+		expect(heading()).toBe('ยานพาหนะและทรัพย์สิน');
 		expect(document.querySelector('#family-assets')).toBeNull();
 
 		await click(
@@ -294,8 +334,8 @@ describe('UnifiedRegistrationForm — public wizard', () => {
 
 describe('UnifiedRegistrationForm — wizard keeps yes/no answers', () => {
 	it('still shows "No" for pets after leaving the step and coming back', async () => {
-		renderOnsiteWizard();
-		await click(railButton('สัตว์เลี้ยง'));
+		renderFilledOnsiteWizard();
+		await walkTo('สัตว์เลี้ยง');
 		const petsNo = () =>
 			[...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
 				(button) => button.textContent?.trim() === 'ไม่มี'
@@ -303,7 +343,7 @@ describe('UnifiedRegistrationForm — wizard keeps yes/no answers', () => {
 		await click(petsNo());
 		expect(petsNo()?.getAttribute('aria-checked')).toBe('true');
 
-		await click(railButton('ตรวจสอบและความยินยอม'));
+		await click(buttonByText('ถัดไป'));
 		await click(railButton('สัตว์เลี้ยง'));
 
 		expect(petsNo()?.getAttribute('aria-checked')).toBe('true');
@@ -312,13 +352,14 @@ describe('UnifiedRegistrationForm — wizard keeps yes/no answers', () => {
 
 describe('UnifiedRegistrationForm — onsite member editor state', () => {
 	it('does not carry "no phone" from the primary contact over to a new member', async () => {
-		renderOnsiteWizard();
+		renderFilledOnsiteWizard();
+		type('input[id="member-0-phone"]', '');
 		const headNoPhone = document.querySelector<HTMLElement>('#member-0-no-phone');
 		headNoPhone?.click();
 		await settle();
 		expect(headNoPhone?.getAttribute('aria-checked')).toBe('true');
 
-		await click(railButton('สมาชิก'));
+		await walkTo('สมาชิก');
 		await click(addMemberButton());
 
 		expect(document.querySelector('#member-1-no-phone')?.getAttribute('aria-checked')).toBe(

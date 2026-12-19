@@ -119,23 +119,32 @@ export function goToPreviousRegistrationStep(
 	return previous ? moveTo(state, channel, previous) : state;
 }
 
+/**
+ * Back is always open. Forward only to a step already reached, and only while every step before
+ * it still passes: a step emptied after leaving it must be fixed before anything past it.
+ */
 export function canJumpToRegistrationStep(
 	state: RegistrationWizardState,
 	channel: UnifiedRegistrationChannel,
-	target: RegistrationWizardStepId
+	target: RegistrationWizardStepId,
+	invalidSteps: ReadonlySet<RegistrationWizardStepId> = new Set()
 ): boolean {
 	const index = registrationWizardStepIndex(channel, target);
 	if (index < 0) return false;
-	if (channel === 'onsite') return true;
-	return index <= registrationWizardStepIndex(channel, state.reached);
+	if (index <= registrationWizardStepIndex(channel, state.step)) return true;
+	if (index > registrationWizardStepIndex(channel, state.reached)) return false;
+	return STEPS_BY_CHANNEL[channel].slice(0, index).every((step) => !invalidSteps.has(step));
 }
 
 export function jumpToRegistrationStep(
 	state: RegistrationWizardState,
 	channel: UnifiedRegistrationChannel,
-	target: RegistrationWizardStepId
+	target: RegistrationWizardStepId,
+	invalidSteps: ReadonlySet<RegistrationWizardStepId> = new Set()
 ): RegistrationWizardState {
-	return canJumpToRegistrationStep(state, channel, target) ? moveTo(state, channel, target) : state;
+	return canJumpToRegistrationStep(state, channel, target, invalidSteps)
+		? moveTo(state, channel, target)
+		: state;
 }
 
 export function editRegistrationStepFromReview(
