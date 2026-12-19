@@ -74,7 +74,7 @@
 
 <StaffPageShell
 	title="ลงทะเบียนล่วงหน้า"
-	description="ตรวจสอบผู้ลงทะเบียนล่วงหน้าทั้งหมด สถานะการเข้าศูนย์ และศูนย์พักพิงปลายทาง"
+	description="รายชื่อผู้ลงทะเบียนล่วงหน้า สถานะ และศูนย์ที่เลือก"
 >
 	<OverviewFilterBar
 		{filters}
@@ -99,7 +99,7 @@
 			{#if listQuery.isPending && items.length === 0}
 				<Skeleton class="h-48 w-full rounded-xl" />
 			{:else if items.length === 0}
-				<p class="py-8 text-center text-sm text-slate-500">ไม่พบรายการ</p>
+				<p class="py-8 text-center text-sm text-slate-500">ไม่พบผู้ลงทะเบียน</p>
 			{:else}
 				<ul
 					role="list"
@@ -127,7 +127,7 @@
 								<dd>{countryLabel(item)}</dd>
 								<dt class="text-slate-500">ช่วงอายุ</dt>
 								<dd>{AGE_BUCKET_LABELS[item.age_band] ?? item.age_band}</dd>
-								<dt class="text-slate-500">ลงทะเบียน</dt>
+								<dt class="text-slate-500">เวลาลงทะเบียน</dt>
 								<dd class="tabular-nums">{formatWhen(item.registered_at)}</dd>
 							</dl>
 						</li>
@@ -139,7 +139,7 @@
 							<Table.Row>
 								<Table.Head>ชื่อ</Table.Head>
 								<Table.Head>ครอบครัว</Table.Head>
-								<Table.Head>สถานะการเข้าศูนย์</Table.Head>
+								<Table.Head>สถานะการเข้าพัก</Table.Head>
 								<Table.Head>ศูนย์พักพิง</Table.Head>
 								<Table.Head>ที่อยู่ (จังหวัด / อำเภอ / ตำบล)</Table.Head>
 								<Table.Head>ประเทศ</Table.Head>
