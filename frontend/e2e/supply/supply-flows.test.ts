@@ -69,7 +69,31 @@ type CouchSecurity = {
  * take `shelter:{code}` back out of the central DBs' `_security`. Refuses any shelter that is
  * not an `E2E Supply …` one.
  */
+/** Requirement groups live in one central document; it holds every shelter's override. */
+const REQUIREMENT_GROUP_CONFIG = 'requirement_group_configuration:central';
+type RequirementGroupConfig = CouchDocument & {
+	baseline?: CouchDocument[];
+	overrides?: Record<string, unknown>;
+};
+const readRequirementGroupConfig = async () =>
+	(await getDocument('central_ops', REQUIREMENT_GROUP_CONFIG)) as RequirementGroupConfig | null;
+
+/** Drop this run's shelter from the central requirement-group document (zero-leak). */
+async function dropRequirementGroupOverrides(code: string): Promise<void> {
+	const config = await readRequirementGroupConfig();
+	if (!config?.overrides || !(code in config.overrides)) return;
+	const overrides = { ...config.overrides };
+	delete overrides[code];
+	const res = await couchReq(
+		'PUT',
+		`/central_ops/${encodeURIComponent(REQUIREMENT_GROUP_CONFIG)}`,
+		{ ...config, overrides }
+	);
+	if (res.status >= 400) throw new Error(`drop requirement-group overrides of ${code} failed`);
+}
+
 async function teardownSupplyShelter(code: string): Promise<void> {
+	await dropRequirementGroupOverrides(code);
 	const byCode = await couchReq(
 		'GET',
 		`/registry/_design/app/_view/by_code?key=${encodeURIComponent(JSON.stringify(code))}&include_docs=true`
@@ -250,6 +274,10 @@ const test = base.extend<{ run: SupplyRun }>({
 			const leaks: string[] = [];
 			for (const id of transferIds) {
 				if (await getDocument('central_ops', id)) leaks.push(`central_ops ${id}`);
+			}
+			const overrides = (await readRequirementGroupConfig())?.overrides ?? {};
+			for (const code of shelters) {
+				if (code in overrides) leaks.push(`requirement-group overrides ${code}`);
 			}
 			for (const name of users) {
 				const res = await couchReq('GET', `/_users/org.couchdb.user:${encodeURIComponent(name)}`);
@@ -447,8 +475,9 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 	test.beforeAll(async () => {
 		const catalog = await allDocuments('catalog');
 		const hasWater = catalog.some((d) => d.type === 'item_master' && d.name === WATER);
-		const hasWaterGroup = catalog.some(
-			(d) => d.type === 'requirement_group' && d.name === WATER_GROUP
+		// requirement groups are seeded into the central document, not the catalog
+		const hasWaterGroup = !!(await readRequirementGroupConfig())?.baseline?.some(
+			(d) => d.name === WATER_GROUP
 		);
 		test.skip(
 			!hasWater || !hasWaterGroup,

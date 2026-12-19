@@ -24,6 +24,7 @@ const VDUS = {
 
 const DON: UserCtx = { name: 'don', roles: ['shelter:SH001', 'SH001:donation_staff'] };
 const WS: UserCtx = { name: 'ws', roles: ['shelter:SH001', 'warehouse_staff'] };
+const SA: UserCtx = { name: 'sa', roles: ['system_admin'] };
 
 const item = {
 	_id: 'item_master:local-rice',
@@ -34,6 +35,25 @@ const item = {
 };
 
 describe.each(Object.entries(VDUS))('catalog VDU (%s) — CR-227 donation_staff', (_name, vdu) => {
+	it('blocks app sessions from writing legacy requirement_group docs', () => {
+		const group = { _id: 'requirement_group:FOOD_ENERGY', type: 'requirement_group' };
+		// VDUs throw a plain `{ forbidden }`, so read the reason rather than an Error message.
+		const reason = (run: () => void) => {
+			try {
+				run();
+			} catch (e) {
+				return (e as { forbidden?: string }).forbidden;
+			}
+			return null;
+		};
+		const rule = 'requirement_group is managed through the central service';
+		for (const user of [DON, WS, SA]) {
+			expect(reason(() => vdu(group, null, user))).toBe(rule);
+			expect(reason(() => vdu({ _id: group._id, _deleted: true }, group, user))).toBe(rule);
+		}
+		expect(() => vdu(group, null, { name: 'admin', roles: ['_admin'] })).not.toThrow();
+	});
+
 	it('lets donation_staff create and edit its own shelter item_master', () => {
 		expect(() => vdu(item, null, DON)).not.toThrow();
 		expect(() => vdu({ ...item, name: 'ข้าวหอม' }, item, DON)).not.toThrow();

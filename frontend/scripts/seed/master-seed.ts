@@ -556,6 +556,9 @@ export async function seedCatalog(): Promise<Map<string, string>> {
   if (userCtx.roles.indexOf('_admin') !== -1) {
     return;
   }
+  if (newDoc.type === 'requirement_group' || (oldDoc && oldDoc.type === 'requirement_group')) {
+    throw({ forbidden: 'requirement_group is managed through the central service' });
+  }
   if (oldDoc && oldDoc.type === 'item_category' && oldDoc.is_protected === true) {
     if (newDoc._deleted === true) {
       throw({ forbidden: 'Cannot delete system protected category: ' + oldDoc._id });
@@ -1733,6 +1736,7 @@ export async function seedCatalogFoodSphereParameters(
 	const idByName = itemMasterIdByName ?? new Map<string, string>();
 	const { status, data } = await couchReq('GET', '/catalog/_all_docs?include_docs=true');
 	const existingDocsById = new Map<string, { _rev?: string }>();
+	let legacyRequirementGroupFound = false;
 
 	if (status === 200 && data && typeof data === 'object' && 'rows' in data) {
 		for (const row of (
@@ -1743,6 +1747,7 @@ export async function seedCatalogFoodSphereParameters(
 				}>;
 			}
 		).rows) {
+			if (row.doc?.type === 'requirement_group') legacyRequirementGroupFound = true;
 			if (row.doc?._id && row.doc?._rev) {
 				existingDocsById.set(row.doc._id, { _rev: row.doc._rev });
 			}
@@ -1774,6 +1779,8 @@ export async function seedCatalogFoodSphereParameters(
 		ไข่ไก่: resolveItemMasterId('ไข่ไก่', 'item_master:egg'),
 		ปลากระป๋อง: resolveItemMasterId('ปลากระป๋อง', 'item_master:canned-fish'),
 		เนื้อไก่สด: resolveItemMasterId('เนื้อไก่สด', 'item_master:chicken'),
+		หมูสามชั้น: resolveItemMasterId('หมูสามชั้น', 'item_master:pork-belly'),
+		หมูสันคอ: resolveItemMasterId('หมูสันคอ', 'item_master:pork-neck'),
 		น้ำมันพืช: resolveItemMasterId('น้ำมันพืช', 'item_master:oil'),
 		'น้ำดื่ม 600 มล.': resolveItemMasterId('น้ำดื่ม 600 มล.', 'item_master:water-600ml'),
 		'น้ำดื่มถัง 5 ลิตร': resolveItemMasterId('น้ำดื่มถัง 5 ลิตร', 'item_master:water-5l')
@@ -1790,6 +1797,10 @@ export async function seedCatalogFoodSphereParameters(
 				resolvedId = itemNameToId['ปลากระป๋อง'];
 			else if (m.item_id === 'item_master:chicken' && itemNameToId['เนื้อไก่สด'])
 				resolvedId = itemNameToId['เนื้อไก่สด'];
+			else if (m.item_id === 'item_master:pork-belly' && itemNameToId['หมูสามชั้น'])
+				resolvedId = itemNameToId['หมูสามชั้น'];
+			else if (m.item_id === 'item_master:pork-neck' && itemNameToId['หมูสันคอ'])
+				resolvedId = itemNameToId['หมูสันคอ'];
 			else if (m.item_id === 'item_master:oil' && itemNameToId['น้ำมันพืช'])
 				resolvedId = itemNameToId['น้ำมันพืช'];
 			else if (m.item_id === 'item_master:water-600ml' && itemNameToId['น้ำดื่ม 600 มล.'])
@@ -1801,9 +1812,33 @@ export async function seedCatalogFoodSphereParameters(
 		return { ...rg, item_maps: itemMaps };
 	});
 
-	for (const doc of requirementGroups) {
-		const existing = existingDocsById.get(doc._id);
-		await putDoc('catalog', { ...doc, ...(existing?._rev ? { _rev: existing._rev } : {}) });
+	if (!legacyRequirementGroupFound) {
+		await ensureDb('central_ops');
+		const configPath = '/central_ops/requirement_group_configuration%3Acentral';
+		const current = await couchReq('GET', configPath);
+		if (current.status === 404) {
+			const databases = await couchReq('GET', '/_all_dbs');
+			if (databases.status !== 200 || !Array.isArray(databases.data))
+				throw new Error('Cannot verify shelter databases before seeding');
+			if (
+				databases.data.some(
+					(name) =>
+						typeof name === 'string' &&
+						name.startsWith('shelter_') &&
+						name !== 'shelter_import_audit'
+				)
+			)
+				throw new Error('Shelter databases exist; migrate requirement groups before seeding');
+			await putDoc('central_ops', {
+				_id: 'requirement_group_configuration:central',
+				type: 'requirement_group_configuration',
+				schema_v: 1,
+				baseline: requirementGroups,
+				overrides: {}
+			});
+		} else if (current.status !== 200) {
+			throw new Error(`Cannot read central requirement group configuration (${current.status})`);
+		}
 	}
 	for (const doc of DEFAULT_FOOD_SPHERE_STANDARDS) {
 		const existing = existingDocsById.get(doc._id);
@@ -1815,7 +1850,7 @@ export async function seedCatalogFoodSphereParameters(
 	}
 
 	console.log(
-		`  ✓ catalog: ${requirementGroups.length} requirement groups, ` +
+		`  ✓ central: ${legacyRequirementGroupFound ? 'legacy requirement groups retained for migration' : `${requirementGroups.length} baseline requirement groups`}, ` +
 			`${DEFAULT_FOOD_SPHERE_STANDARDS.length} food sphere standards, ` +
 			`${DEFAULT_REPLENISHMENT_POLICIES.length} replenishment policies seeded`
 	);
