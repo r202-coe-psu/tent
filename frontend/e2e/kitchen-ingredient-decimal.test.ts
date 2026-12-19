@@ -37,6 +37,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -143,10 +144,7 @@ async function openBoardWithRecipe(browser: Browser): Promise<{
 		page.getByRole('heading', { name: 'แผงควบคุมและจัดสรรเครื่องครัวภัยพิบัติ' })
 	).toBeVisible({ timeout: 15_000 });
 
-	const recipeSelect = page.locator('select');
-	const option = recipeSelect.locator('option', { hasText: RECIPE });
-	await expect(option).toHaveCount(1, { timeout: 15_000 });
-	await recipeSelect.selectOption((await option.getAttribute('value')) ?? '');
+	await pickRecipe(page, RECIPE);
 
 	const target = page
 		.locator('[data-slot="card"]')
@@ -154,7 +152,7 @@ async function openBoardWithRecipe(browser: Browser): Promise<{
 		.getByRole('spinbutton');
 	await expect(target).toHaveValue('1');
 	const bom = page.locator('[data-slot="card"]').filter({
-		hasText: '2. คำนวณวัตถุดิบ & สต็อกในคลัง'
+		hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 	});
 	return { page, target, bom };
 }
@@ -327,7 +325,7 @@ test.describe(
 				`/back-office/kitchen/production-board/${sessionId}?plan_id=${encodeURIComponent(planId)}`
 			);
 			const bom = page.locator('[data-slot="card"]').filter({
-				hasText: '2. คำนวณวัตถุดิบ & สต็อกในคลัง'
+				hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 			});
 			return { page, bom };
 		}
