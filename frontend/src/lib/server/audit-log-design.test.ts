@@ -90,11 +90,17 @@ describe('audit_log views', () => {
 });
 
 /** An in-memory CouchDB that holds one database: enough for the ensure helper. */
-function fakeCouch(initial: { exists: boolean; security?: object } = { exists: false }) {
+function fakeCouch(
+	initial: { exists: boolean; security?: object; legacy?: Record<string, { _rev: string }> } = {
+		exists: false
+	}
+) {
 	const state = {
 		exists: initial.exists,
 		security: initial.security ?? {},
 		design: null as Record<string, unknown> | null,
+		/** Design docs older work left behind, by id: `{ _rev }`. */
+		legacy: { ...(initial.legacy ?? {}) } as Record<string, { _rev: string }>,
 		calls: [] as string[]
 	};
 	const couchReq: CouchReq = async (method, path, body) => {
@@ -118,6 +124,18 @@ function fakeCouch(initial: { exists: boolean; security?: object } = { exists: f
 				? { status: 200, data: state.design }
 				: { status: 404, data: { error: 'not_found' } };
 		}
+		const legacyMatch = path.match(/^\/audit_log\/(_design\/[^/?]+)(?:\?rev=(.+))?$/);
+		const legacyDoc = legacyMatch ? state.legacy[legacyMatch[1]] : undefined;
+		if (legacyMatch && method === 'GET') {
+			return legacyDoc
+				? { status: 200, data: { _id: legacyMatch[1], ...legacyDoc } }
+				: { status: 404, data: { error: 'not_found' } };
+		}
+		if (legacyMatch && method === 'DELETE') {
+			if (!legacyDoc || legacyDoc._rev !== legacyMatch[2]) return { status: 409, data: {} };
+			delete state.legacy[legacyMatch[1]];
+			return { status: 200, data: { ok: true } };
+		}
 		throw new Error(`unexpected ${method} ${path}`);
 	};
 	return { state, couchReq };
@@ -127,7 +145,12 @@ describe('ensureAuditLogDatabase', () => {
 	it('creates the database, its design doc and _security for admins only', async () => {
 		const { state, couchReq } = fakeCouch();
 		const report = await ensureAuditLogDatabase(couchReq, false);
-		expect(report).toEqual({ database: 'created', design: 'deployed', security: 'updated' });
+		expect(report).toEqual({
+			database: 'created',
+			design: 'deployed',
+			security: 'updated',
+			legacyDesigns: []
+		});
 		expect(state.security).toEqual({
 			admins: { names: [], roles: ['_admin'] },
 			members: { names: [], roles: ['_admin', 'system_admin'] }
@@ -143,7 +166,8 @@ describe('ensureAuditLogDatabase', () => {
 		expect(report).toEqual({
 			database: 'existing',
 			design: 'current',
-			security: 'already_current'
+			security: 'already_current',
+			legacyDesigns: []
 		});
 		expect(state.calls.filter((call) => !call.startsWith('GET'))).toEqual([]);
 	});
@@ -163,10 +187,54 @@ describe('ensureAuditLogDatabase', () => {
 		expect(Object.keys(state.design?.views ?? {})).not.toContain(removedView);
 	});
 
+	it('restamps a design doc whose content is current but whose version is old', async () => {
+		const { state, couchReq } = fakeCouch();
+		await ensureAuditLogDatabase(couchReq, false);
+		state.design = { ...state.design!, version: 3 };
+		const report = await ensureAuditLogDatabase(couchReq, false);
+		expect(report.design).toBe('deployed');
+		expect(state.design?.version).toBe(4);
+	});
+
 	it('writes nothing on a dry run', async () => {
 		const { state, couchReq } = fakeCouch();
 		const report = await ensureAuditLogDatabase(couchReq, true);
-		expect(report).toEqual({ database: 'created', design: 'deployed', security: 'updated' });
+		expect(report).toEqual({
+			database: 'created',
+			design: 'deployed',
+			security: 'updated',
+			legacyDesigns: []
+		});
 		expect(state.calls.filter((call) => !call.startsWith('GET'))).toEqual([]);
+	});
+
+	describe('a database an older version already created (`_design/audit`)', () => {
+		const legacyDb = () =>
+			fakeCouch({ exists: true, legacy: { '_design/audit': { _rev: '1-legacy' } } });
+
+		it('removes the old design doc, whose write policy refuses every audit entry', async () => {
+			const { state, couchReq } = legacyDb();
+			const report = await ensureAuditLogDatabase(couchReq, false);
+			expect(report.legacyDesigns).toEqual(['_design/audit']);
+			expect(state.legacy).toEqual({});
+			expect(state.design?.validate_doc_update).toBe(buildAuditLogValidateDocUpdate());
+		});
+
+		it('removes it only once: the second run finds nothing left', async () => {
+			const { state, couchReq } = legacyDb();
+			await ensureAuditLogDatabase(couchReq, false);
+			state.calls.length = 0;
+			const report = await ensureAuditLogDatabase(couchReq, false);
+			expect(report.legacyDesigns).toEqual([]);
+			expect(state.calls.filter((call) => !call.startsWith('GET'))).toEqual([]);
+		});
+
+		it('reports it but deletes nothing on a dry run', async () => {
+			const { state, couchReq } = legacyDb();
+			const report = await ensureAuditLogDatabase(couchReq, true);
+			expect(report.legacyDesigns).toEqual(['_design/audit']);
+			expect(state.legacy).toEqual({ '_design/audit': { _rev: '1-legacy' } });
+			expect(state.calls.filter((call) => !call.startsWith('GET'))).toEqual([]);
+		});
 	});
 });

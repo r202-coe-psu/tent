@@ -682,6 +682,9 @@ async function main() {
 	console.log(
 		`  ✓ DB: ${AUDIT_LOG_DB} (${DRY_RUN && audit.database === 'created' ? 'would create' : audit.database})`
 	);
+	for (const id of audit.legacyDesigns) {
+		console.log(`  ✓ ${AUDIT_LOG_DB}: ${id} (${DRY_RUN ? 'would remove' : 'removed'}, legacy)`);
+	}
 	console.log(`  ✓ ${AUDIT_LOG_DB}: ${AUDIT_LOG_DESIGN_ID} (${would(audit.design)})`);
 	console.log(`  ✓ ${AUDIT_LOG_DB}: _security (${audit.security})`);
 

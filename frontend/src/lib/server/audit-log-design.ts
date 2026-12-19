@@ -12,6 +12,11 @@ import type { CouchReq } from './ensure-public-writer';
 
 export const AUDIT_LOG_DB = 'audit_log';
 export const AUDIT_LOG_DESIGN_ID = '_design/app';
+/**
+ * Design docs an earlier version put on `audit_log`. `_design/audit` accepted only `audit_event`
+ * documents, so left in place it refuses every `audit` entry the BFF or the migration writes.
+ */
+export const LEGACY_AUDIT_LOG_DESIGN_IDS = ['_design/audit'];
 /** Bump when a view or the write policy (`AUDIT_VDU_FUNCTION` included) changes. */
 export const AUDIT_LOG_DESIGN_VERSION = 4;
 
@@ -116,6 +121,26 @@ async function ensureDesign(couchReq: CouchReq, dryRun: boolean): Promise<'curre
 	return 'deployed';
 }
 
+/** Deletes the legacy design docs that exist; returns their ids (on a dry run: would delete). */
+async function removeLegacyDesigns(couchReq: CouchReq, dryRun: boolean): Promise<string[]> {
+	const removed: string[] = [];
+	for (const id of LEGACY_AUDIT_LOG_DESIGN_IDS) {
+		const existing = await couchReq('GET', `/${AUDIT_LOG_DB}/${id}`);
+		if (existing.status === 404) continue;
+		if (existing.status !== 200) fail(`${id} check`, existing);
+		if (!dryRun) {
+			const rev = (existing.data as { _rev?: string } | null)?._rev;
+			const res = await couchReq(
+				'DELETE',
+				`/${AUDIT_LOG_DB}/${id}?rev=${encodeURIComponent(rev ?? '')}`
+			);
+			if (res.status >= 400 && res.status !== 404) fail(`${id} removal`, res);
+		}
+		removed.push(id);
+	}
+	return removed;
+}
+
 type Security = {
 	admins?: { names?: string[]; roles?: string[] };
 	members?: { names?: string[]; roles?: string[] };
@@ -155,9 +180,14 @@ export interface EnsureAuditLogReport {
 	database: 'created' | 'existing';
 	design: 'current' | 'deployed';
 	security: 'already_current' | 'updated';
+	/** Legacy design docs removed (on a dry run: that would be removed). */
+	legacyDesigns: string[];
 }
 
-/** Idempotent: the database, its `_design/app` (views + write policy) and `_security`. */
+/**
+ * Idempotent: the database, its `_design/app` (views + write policy) and `_security`, and the
+ * removal of legacy design docs (their write policy would refuse every entry).
+ */
 export async function ensureAuditLogDatabase(
 	couchReq: CouchReq,
 	dryRun: boolean
@@ -165,9 +195,10 @@ export async function ensureAuditLogDatabase(
 	const database = await ensureDatabase(couchReq, dryRun);
 	// A dry run on a missing database cannot read its design doc or `_security`.
 	if (dryRun && database === 'created') {
-		return { database, design: 'deployed', security: 'updated' };
+		return { database, design: 'deployed', security: 'updated', legacyDesigns: [] };
 	}
+	const legacyDesigns = await removeLegacyDesigns(couchReq, dryRun);
 	const design = await ensureDesign(couchReq, dryRun);
 	const security = await ensureSecurity(couchReq, dryRun);
-	return { database, design, security };
+	return { database, design, security, legacyDesigns };
 }
