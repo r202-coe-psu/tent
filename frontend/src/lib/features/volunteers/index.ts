@@ -134,6 +134,7 @@ export { default as VolunteerFilterBar } from './ui/volunteer-filter-bar.svelte'
 export { default as VolunteerApprovalChips } from './ui/volunteer-approval-chips.svelte';
 export type { ApprovalChip } from './ui/volunteer-approval-chips.svelte';
 export { default as VolunteerCard } from './ui/volunteer-card.svelte';
+export { default as VolunteerProfilePage } from './ui/volunteer-profile-page.svelte';
 export { default as VolunteerManageDialog } from './ui/volunteer-manage-dialog.svelte';
 export { default as VolunteerAccountsPage } from './ui/volunteer-accounts-page.svelte';
 export { default as VolunteerAccessDialog } from './ui/volunteer-access-dialog.svelte';
