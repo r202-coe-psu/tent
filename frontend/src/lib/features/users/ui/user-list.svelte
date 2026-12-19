@@ -197,7 +197,7 @@
 					>
 					<Table.Head class="py-4 text-left font-bold text-slate-700">ชื่อ-สกุล</Table.Head>
 					<Table.Head class="py-4 text-left font-bold text-slate-700">ประเภท / สังกัด</Table.Head>
-					<Table.Head class="py-4 text-left font-bold text-slate-700">บทบาทในระบบ</Table.Head>
+					<Table.Head class="py-4 text-left font-bold text-slate-700">บทบาท</Table.Head>
 					<Table.Head class="py-4 text-center font-bold text-slate-700">MFA</Table.Head>
 					<Table.Head class="py-4 text-center font-bold text-slate-700">จัดการ</Table.Head>
 				</Table.Row>
