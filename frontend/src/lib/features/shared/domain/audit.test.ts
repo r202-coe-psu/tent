@@ -150,15 +150,36 @@ describe('computeAuditChanges', () => {
 describe('computeAuditChanges exclusions', () => {
 	it('exposes the excluded field names', () => {
 		expect(AUDIT_EXCLUDED_FIELDS.has('updated_at')).toBe(true);
-		expect(AUDIT_EXCLUDED_FIELDS.has('password_sha')).toBe(false);
+		expect(AUDIT_EXCLUDED_FIELDS.has('salt')).toBe(true);
+		expect(AUDIT_EXCLUDED_FIELDS.has('password')).toBe(false);
 		expect(AUDIT_EXCLUDED_FIELDS.has('phone')).toBe(false);
+	});
+
+	it.each(['salt', 'derived_key', 'iterations', 'pbkdf2_prf', 'password_scheme', 'password_sha'])(
+		'never records %s, which CouchDB derives from the password',
+		(field) => {
+			expect(computeAuditChanges({ [field]: 'a' }, { [field]: 'b' }, 'user')).toEqual([]);
+		}
+	);
+
+	it('records a password change as one masked password line', () => {
+		expect(
+			computeAuditChanges(
+				{ derived_key: 'k1', salt: 's1', iterations: 10, password_scheme: 'pbkdf2' },
+				{
+					password: 'new',
+					derived_key: 'k2',
+					salt: 's2',
+					iterations: 10,
+					password_scheme: 'pbkdf2'
+				},
+				'user'
+			)
+		).toEqual([{ field: 'password', masked: true }]);
 	});
 
 	it.each([
 		'password',
-		'password_sha',
-		'derived_key',
-		'salt',
 		'password_new',
 		'login_hash',
 		'client_secret',

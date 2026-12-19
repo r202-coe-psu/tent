@@ -171,32 +171,32 @@ export function buildAuditEntry(input: BuildAuditEntryInput): UnscopedAuditEntry
 /** A longer value (as JSON) is recorded by field name only, so one edit cannot bloat the log. */
 export const AUDIT_MAX_VALUE_JSON_CHARS = 2000;
 
-/** Never recorded, not even by name: the envelope and CouchDB metadata. */
+/**
+ * Never recorded, not even by name: the envelope, CouchDB metadata and the `_users` fields
+ * CouchDB derives from a new password (the masked `password` line stands for them).
+ */
 export const AUDIT_EXCLUDED_FIELDS: ReadonlySet<string> = new Set([
 	'type',
 	'schema_v',
 	'created_at',
 	'updated_at',
 	'created_by',
-	'updated_by'
+	'updated_by',
+	'salt',
+	'derived_key',
+	'iterations',
+	'pbkdf2_prf',
+	'password_scheme',
+	'password_sha'
 ]);
 
 const isExcludedField = (field: string): boolean =>
 	field.startsWith('_') || AUDIT_EXCLUDED_FIELDS.has(field);
 
-/** Credentials of any record type: the change is recorded, its values never are. */
-const AUDIT_CREDENTIAL_FIELDS: ReadonlySet<string> = new Set([
-	'derived_key',
-	'salt',
-	'iterations',
-	'pbkdf2_prf'
-]);
-
-/** `password*`, `*_hash`, `*secret*` and `*token*`. */
+/** Credentials of any record type (`password*`, `*_hash`, `*secret*`, `*token*`): the change is recorded, its values never are. */
 const AUDIT_CREDENTIAL_NAME_PATTERN = /^password|_hash$|secret|token/i;
 
-const isCredentialField = (field: string): boolean =>
-	AUDIT_CREDENTIAL_FIELDS.has(field) || AUDIT_CREDENTIAL_NAME_PATTERN.test(field);
+const isCredentialField = (field: string): boolean => AUDIT_CREDENTIAL_NAME_PATTERN.test(field);
 
 /**
  * Fields masked by record type, on top of the credentials: a change is recorded as

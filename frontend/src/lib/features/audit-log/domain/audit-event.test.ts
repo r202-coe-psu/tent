@@ -85,10 +85,7 @@ describe('computeAuditChanges', () => {
 				{ _rev: '1-a', updated_at: 'x', derived_key: 'old', password: 'a' },
 				{ _rev: '2-b', updated_at: 'y', derived_key: 'new', password: 'b' }
 			)
-		).toEqual([
-			{ field: 'derived_key', masked: true },
-			{ field: 'password', masked: true }
-		]);
+		).toEqual([{ field: 'password', masked: true }]);
 	});
 
 	it('treats objects with the same content in another key order as unchanged', () => {
