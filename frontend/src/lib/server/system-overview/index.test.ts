@@ -292,3 +292,75 @@ describe('buildPreRegistrationsList paging (#1502)', () => {
 		expect(out.items[0].evacuee_id).toBe('e1');
 	});
 });
+
+describe('unassigned registrations past the first FastAPI page (#1705)', () => {
+	// FastAPI caps `limit` at 200; 250 households with one open member each need two pages.
+	const TOTAL = 250;
+	const household = (n: number) => ({
+		id: `reg-${n}`,
+		reserved_household_id: `household:${n}`,
+		registered_via: 'web',
+		status: 'open',
+		created_at: '2026-12-01T00:00:00.000Z',
+		household: { province: 'สงขลา', district: 'หาดใหญ่', subdistrict: 'คอหงส์' },
+		open_members: [
+			{
+				reserved_evacuee_id: `evacuee:${n}`,
+				first_name: `ชื่อ${n}`,
+				last_name: 'ทดสอบ',
+				country: 'TH'
+			}
+		],
+		open_member_count: 1
+	});
+	const pagedFetch = vi.fn(async (input: RequestInfo | URL) => {
+		const url = new URL(String(input));
+		const limit = Number(url.searchParams.get('limit'));
+		const offset = Number(url.searchParams.get('offset') ?? 0);
+		const end = Math.min(offset + limit, TOTAL);
+		const items = Array.from({ length: Math.max(end - offset, 0) }, (_, i) =>
+			household(offset + i)
+		);
+		return new Response(
+			JSON.stringify({ items, total: TOTAL, open_member_count: TOTAL, limit, offset }),
+			{ status: 200 }
+		);
+	});
+
+	beforeEach(() => {
+		pagedFetch.mockClear();
+	});
+
+	it('counts every household in the origin table', async () => {
+		const out = await buildOverviewOrigin(
+			filters({ source: 'unassigned' }),
+			pagedFetch as unknown as typeof fetch,
+			null
+		);
+		expect(out.buckets).toHaveLength(1);
+		expect(out.buckets[0].count).toBe(TOTAL);
+		const offsets = pagedFetch.mock.calls.map(([u]) =>
+			new URL(String(u)).searchParams.get('offset')
+		);
+		expect(offsets).toEqual(['0', '200']);
+	});
+
+	it('lists every unassigned member in the pre-registrations list', async () => {
+		listShelterMasters.mockResolvedValue([]);
+		const out = await buildPreRegistrationsList(
+			filters({ source: 'unassigned', limit: 50 }),
+			pagedFetch as unknown as typeof fetch,
+			null
+		);
+		expect(out.total).toBe(TOTAL);
+	});
+
+	it('stops after the last page instead of asking again', async () => {
+		await buildOverviewOrigin(
+			filters({ source: 'unassigned' }),
+			pagedFetch as unknown as typeof fetch,
+			null
+		);
+		expect(pagedFetch).toHaveBeenCalledTimes(2);
+	});
+});
