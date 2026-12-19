@@ -2,6 +2,7 @@
 	import type { SuperForm } from 'sveltekit-superforms';
 	import type { SuperFormData } from 'sveltekit-superforms/client';
 	import type { Shelter, AreaType } from '../domain/schema';
+	import { AREA_TYPE_LABELS } from '../domain/shelter-value-labels';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as Form from '$lib/components/ui/form/index.js';
@@ -21,11 +22,9 @@
 		part?: 'all' | 'area' | 'wash';
 	} = $props();
 
-	const areaTypeOptions: { value: AreaType; label: string }[] = [
-		{ value: 'indoor', label: 'อาคารปิด (Indoor)' },
-		{ value: 'outdoor', label: 'ลานเปิด (Outdoor)' },
-		{ value: 'hybrid', label: 'แบบผสม (Hybrid)' }
-	];
+	const areaTypeOptions = (Object.entries(AREA_TYPE_LABELS) as [AreaType, string][]).map(
+		([value, label]) => ({ value, label })
+	);
 
 	function syncAreaFromZones(areaSum: number) {
 		$formData.area_m2 = areaSum;

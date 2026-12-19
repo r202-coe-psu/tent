@@ -2,6 +2,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { useAuditLog } from '../application/queries';
 	import AuditEventList from './audit-event-list.svelte';
+	import { keyOf } from './audit-event-view';
 
 	let {
 		entityType,
@@ -25,7 +26,12 @@
 		() => Boolean(entityId)
 	);
 
-	const items = $derived(query.data?.pages.flatMap((p) => p.items) ?? []);
+	/** An entry written between two loads pushes the last one onto the next page: show it once. */
+	const items = $derived([
+		...new Map(
+			(query.data?.pages.flatMap((p) => p.items) ?? []).map((item) => [keyOf(item), item])
+		).values()
+	]);
 </script>
 
 <section
@@ -35,17 +41,23 @@
 	<h3 class="text-base font-semibold text-slate-800">{title}</h3>
 	{#if query.isLoading}
 		<p class="text-sm text-slate-500" role="status">กำลังโหลดประวัติ...</p>
-	{:else if query.isError}
+	{:else if query.isError && items.length === 0}
 		<p class="text-sm text-red-700" role="status">โหลดประวัติไม่สำเร็จ</p>
-	{:else if items.length === 0 && !query.hasNextPage}
+		<Button
+			type="button"
+			variant="outline"
+			class="min-h-11 w-full sm:w-auto"
+			disabled={query.isFetching}
+			onclick={() => query.refetch()}
+		>
+			ลองใหม่
+		</Button>
+	{:else if items.length === 0}
 		<p class="text-sm text-slate-500">ยังไม่มีประวัติการแก้ไข</p>
 	{:else}
-		{#if items.length === 0}
-			<p class="text-sm text-slate-500">
-				ยังไม่พบประวัติในช่วงที่ค้นไปแล้ว — กดโหลดเพิ่มเพื่อค้นต่อ
-			</p>
-		{:else}
-			<AuditEventList {items} />
+		<AuditEventList {items} showShelter={!shelterCode} />
+		{#if query.isError}
+			<p class="text-sm text-red-700" role="status">โหลดประวัติเพิ่มไม่สำเร็จ</p>
 		{/if}
 		{#if query.hasNextPage}
 			<Button

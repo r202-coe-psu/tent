@@ -64,7 +64,7 @@ const auditRows = [
 	}
 ];
 
-function mockCouch() {
+function mockCouch({ hasView = true } = {}) {
 	vi.mocked(adminRaw).mockImplementation((path: string, method: string) => {
 		if (method === 'GET' && path.includes('/registry/')) {
 			return Promise.resolve({
@@ -74,6 +74,10 @@ function mockCouch() {
 		}
 		if (method === 'GET' && path.includes('donation:')) {
 			return Promise.resolve({ status: 200, data: { rows: [{ doc: donation }] } });
+		}
+		if (method === 'GET' && path.includes('_view/audit_by_target')) {
+			const rows = auditRows.filter((row) => path.includes(encodeURIComponent(row.doc.target_id)));
+			return Promise.resolve(hasView ? { status: 200, data: { rows } } : { status: 404, data: {} });
 		}
 		if (method === 'GET' && path.includes('audit:')) {
 			return Promise.resolve({ status: 200, data: { rows: auditRows } });
@@ -114,6 +118,23 @@ describe('GET /api/back-office/donations/[query]/audit', () => {
 		]);
 		expect(data.audits[0]).toMatchObject({ action: 'manual_adjust', created_by: 'warehouse' });
 		expect(data.donation).toMatchObject({ booking_ref: 'DN-999999', status: 'received' });
+	});
+
+	it('reads only this donation through the target view', async () => {
+		mockCouch();
+		await GET(event());
+		const paths = vi.mocked(adminRaw).mock.calls.map(([path]) => path);
+		expect(paths.some((path) => path.includes('_view/audit_by_target'))).toBe(true);
+		expect(paths.some((path) => path.includes('_all_docs') && path.includes('audit:'))).toBe(false);
+	});
+
+	it('returns the same entries from a database without the view', async () => {
+		mockCouch({ hasView: false });
+		const data = await (await GET(event())).json();
+		expect(data.audits.map((a: { reason: string }) => a.reason)).toEqual([
+			'ตรวจรับบริจาคที่ศูนย์ (DN-999999)',
+			'earlier entry'
+		]);
 	});
 
 	it('returns 403 for a caller outside the donation shelter scope', async () => {

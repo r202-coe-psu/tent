@@ -38,7 +38,8 @@ import {
 	REGISTRY_DESIGN_ID,
 	registryByCodePath,
 	registryHighestByCodePath,
-	registryByNamePath
+	registryByNamePath,
+	registrySheltersPath
 } from './registry-design';
 import {
 	isShelterDeleted,
@@ -102,7 +103,7 @@ function keepDeleted(doc: unknown, includeDeleted: IncludeDeleted): boolean {
 export async function listShelterMasters(
 	options: { includeDeleted?: IncludeDeleted } = {}
 ): Promise<ShelterMaster[]> {
-	const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_all_docs?include_docs=true`, 'GET');
+	const res = await adminRaw(registrySheltersPath(), 'GET');
 	if (res.status === 404) return [];
 	if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
 	const rows = (res.data as { rows?: { id: string; doc: ShelterMaster }[] })?.rows ?? [];

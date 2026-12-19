@@ -44,7 +44,7 @@ async function fetchMasterVersions(slug: string): Promise<SopMasterWithReason[]>
 		const ctx = a.context as Record<string, unknown> | undefined;
 		// Only stitch audits that represent version creation
 		const isVersionChange = a.action === 'created' || typeof ctx?.previous_id === 'string';
-		if (isVersionChange) reasonMap.set(a.target_id, a.reason);
+		if (isVersionChange && a.reason) reasonMap.set(a.target_id, a.reason);
 	}
 
 	return sorted.map((v) => ({
@@ -70,7 +70,7 @@ async function fetchOverrideVersions(
 		const ctx = a.context as Record<string, unknown> | undefined;
 		// Only stitch audits that represent version creation
 		const isVersionChange = a.action === 'created' || typeof ctx?.previous_id === 'string';
-		if (isVersionChange) reasonMap.set(a.target_id, a.reason);
+		if (isVersionChange && a.reason) reasonMap.set(a.target_id, a.reason);
 	}
 
 	return sorted.map((v) => ({
