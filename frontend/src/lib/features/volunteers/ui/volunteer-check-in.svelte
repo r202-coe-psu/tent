@@ -50,7 +50,6 @@
 	import ScanLine from '@lucide/svelte/icons/scan-line';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Badge } from '$lib/components/ui/badge/index.js';
 	import WalkInRegistrationDialog from './walk-in-registration-dialog.svelte';
 	import VolunteerScannerCard from './volunteer-scanner-card.svelte';
 	import VolunteerSearchFallback from './volunteer-search-fallback.svelte';
@@ -59,7 +58,6 @@
 	import {
 		useCheckIn,
 		useCheckOut,
-		useHubMetrics,
 		useTodayAttendance,
 		useVolunteers,
 		useJobs,
@@ -73,7 +71,6 @@
 	const queryClient = useQueryClient();
 	const checkIn = useCheckIn(queryClient);
 	const checkOut = useCheckOut(queryClient);
-	const hubMetrics = useHubMetrics();
 	const attendanceQuery = useTodayAttendance();
 	// Active profiles only: a closed profile is neither matched by a scan nor offered by the search.
 	const volunteersQuery = useVolunteers({ status: 'active' });
@@ -338,13 +335,6 @@
 		</div>
 		<!-- Wraps on narrow screens instead of pushing the walk-in button off-screen (#873). -->
 		<div class="flex flex-wrap items-center gap-2">
-			<Badge
-				variant="outline"
-				class="h-9 gap-1.5 rounded-xl border-emerald-300 bg-emerald-50 px-3 text-caption font-bold text-emerald-700"
-			>
-				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-				ปฏิบัติงานจริง: {hubMetrics.data?.checkedInNow ?? 0} คน
-			</Badge>
 			<Button
 				class="h-auto min-h-9 gap-1.5 rounded-xl bg-primary-dark text-caption font-bold whitespace-normal text-white hover:bg-primary-dark/90"
 				onclick={() => (showWalkIn = true)}

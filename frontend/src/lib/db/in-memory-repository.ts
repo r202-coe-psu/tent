@@ -29,6 +29,12 @@ function matchesSelector(doc: Record<string, unknown>, selector: Record<string, 
 					if (!Array.isArray(opVal) || !opVal.includes(val)) return false;
 				} else if (op === '$exists') {
 					if ((val !== undefined) !== Boolean(opVal)) return false;
+				} else if (op === '$regex') {
+					// Mango uses PCRE; the only flag the app sends is a leading `(?i)`.
+					if (typeof val !== 'string' || typeof opVal !== 'string') return false;
+					const insensitive = opVal.startsWith('(?i)');
+					if (!new RegExp(insensitive ? opVal.slice(4) : opVal, insensitive ? 'i' : '').test(val))
+						return false;
 				} else if (op === '$eq') {
 					if (val !== opVal) return false;
 				} else if (op === '$gte' || op === '$gt' || op === '$lte' || op === '$lt') {

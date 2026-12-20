@@ -9,7 +9,7 @@
 	 * output computed once by the parent tab, same as the card it replaces.
 	 */
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import UserMinus from '@lucide/svelte/icons/user-minus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Phone from '@lucide/svelte/icons/phone';
@@ -142,7 +142,7 @@
 													aria-label={`ลบ ${entry.volunteerName} ออกจากกะนี้`}
 													onclick={() => onunassign(entry)}
 												>
-													<UserMinus class="h-3.5 w-3.5" />
+													<Trash2 class="h-3.5 w-3.5" />
 												</Button>
 											{/snippet}
 										</Tooltip.Trigger>

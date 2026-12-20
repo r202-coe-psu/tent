@@ -4,7 +4,7 @@
 
 <script lang="ts">
 	/**
-	 * "สรุปยอดปฏิบัติงานสดประจำวันนี้ (Today's Live Attendance Bar)" — Roster tab
+	 * "สรุปยอดปฏิบัติงานประจำวันนี้" — Roster tab
 	 * (Tab 2), owner-approved mockup 2026-08-29.
 	 *
 	 * Purely presentational: `activeOnSite`/`expectedToday`/`completed` are
@@ -92,7 +92,7 @@
 <div class="rounded-2xl border border-border bg-card p-4">
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<p class="text-body font-bold text-foreground">สรุปยอดปฏิบัติงานสดประจำวันนี้</p>
+			<p class="text-body font-bold text-foreground">สรุปยอดปฏิบัติงานประจำวันนี้</p>
 			<p class="text-caption text-muted-foreground">
 				สถานะการเข้ากะและการปฏิบัติหน้าที่ของอาสาสมัคร ณ ศูนย์นี้
 			</p>

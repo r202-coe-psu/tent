@@ -3,7 +3,7 @@
 	 * Job detail hero (01-tab-job-board.md §01.5 "สรุปงาน + Quota Bar").
 	 *
 	 * Plain page header (no card), like the other back-office pages: status/urgent badges,
-	 * title + description, then the head count of today's
+	 * title, then the head count of today's
 	 * shifts (or the next shift day's), one shift at a time (#1520). APPROVED
 	 * volunteers only, like the job board card, so an offer nobody has accepted
 	 * yet is not read as staffing.
@@ -107,12 +107,9 @@
 				ผู้สมัคร {applicantCount} คน
 			</span>
 		</div>
-		<p class="mt-2 max-w-3xl text-body leading-relaxed break-words text-muted-foreground">
-			{job.description}
-		</p>
 	</div>
 
-	<div class="border-t border-border pt-4">
+	<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
 			<h2 class="text-body font-bold text-foreground">{focus.title}</h2>
 			<p class="text-caption text-muted-foreground tabular-nums" data-testid="hero-shifts-met">
@@ -121,9 +118,9 @@
 		</div>
 
 		{#if focus.rows.length > 0}
-			<ul class="mt-3 space-y-2.5" data-testid="hero-focus-shifts">
+			<ul class="mt-3 space-y-2" data-testid="hero-focus-shifts">
 				{#each focus.rows as row (row.id)}
-					<li>
+					<li class="rounded-xl border border-border bg-muted/50 px-3 py-2.5">
 						<div class="flex items-baseline justify-between gap-2 text-caption">
 							<span class="tabular-nums">{row.start_time}–{row.end_time} น.</span>
 							<span class="font-bold tabular-nums">
@@ -134,9 +131,9 @@
 								{/if}
 							</span>
 						</div>
-						<div class="mt-1 flex h-2 w-full overflow-hidden rounded-full bg-muted">
+						<div class="mt-2 flex h-3 w-full overflow-hidden rounded-full bg-slate-200">
 							<div
-								class="h-full bg-emerald-500"
+								class="h-full rounded-full {row.missing > 0 ? 'bg-amber-500' : 'bg-emerald-600'}"
 								style:width="{barWidth(row.confirmed, row.target)}%"
 							></div>
 						</div>

@@ -113,6 +113,8 @@ export interface VolunteerRepository {
 // ---------------------------------------------------------------------------
 
 export type JobFilter = {
+	/** Part of the job title, matched in CouchDB and ignoring case. */
+	title?: string;
 	status?: JobStatus;
 	tier?: JobTier;
 	isUrgent?: boolean;

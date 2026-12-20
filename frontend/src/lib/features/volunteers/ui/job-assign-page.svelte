@@ -613,24 +613,6 @@
 						{/if}
 					</div>
 				</div>
-				{#if shift}
-					<div class="flex flex-wrap items-center gap-2">
-						<div class="rounded-xl bg-muted px-3 py-2 text-center">
-							<p class="text-overline font-normal text-muted-foreground">เป้าหมายกะหลัก</p>
-							<p class="text-heading font-bold text-foreground tabular-nums">{shift.quota} คน</p>
-						</div>
-						<div class="rounded-xl bg-emerald-50 px-3 py-2 text-center ring-1 ring-emerald-200">
-							<p class="text-overline font-normal text-emerald-800">อยู่ในกะแล้ว</p>
-							<p class="text-heading font-bold text-emerald-700 tabular-nums">
-								{activeAssignedCount} คน
-							</p>
-						</div>
-						<div class="rounded-xl bg-muted px-3 py-2 text-center">
-							<p class="text-overline font-normal text-muted-foreground">ยังขาดอีก</p>
-							<p class="text-heading font-bold text-foreground tabular-nums">{remaining} คน</p>
-						</div>
-					</div>
-				{/if}
 			</div>
 		</div>
 

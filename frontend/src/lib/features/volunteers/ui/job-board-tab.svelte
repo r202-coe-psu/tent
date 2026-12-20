@@ -7,10 +7,12 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import JobCapacitySummary from './job-capacity-summary.svelte';
@@ -18,6 +20,7 @@
 	import JobCard from './job-card.svelte';
 	import {
 		useJobs,
+		useJobsWhere,
 		useJobApplicationsWhere,
 		useShiftAssignmentsWhere
 	} from '../application/queries';
@@ -33,11 +36,34 @@
 	let urgentOnly = $state(false);
 	let kpiFilter = $state<FillBucket | null>(null);
 
+	// Title search: typing waits for a pause, then CouchDB finds the matching jobs. The KPI summary
+	// keeps counting every job, so it uses `jobs`, not this.
+	const SEARCH_DEBOUNCE_MS = 300;
+	let searchText = $state('');
+	let searchTitle = $state('');
+	$effect(() => {
+		const value = searchText.trim();
+		const handle = setTimeout(() => (searchTitle = value), SEARCH_DEBOUNCE_MS);
+		return () => clearTimeout(handle);
+	});
+	const titleQuery = useJobsWhere(
+		() => ({ title: searchTitle }),
+		() => searchTitle !== '' && jobsQuery.data !== undefined
+	);
+	const searching = $derived(searchTitle !== '');
+	const searchLoading = $derived(searching && titleQuery.data === undefined && !titleQuery.isError);
+	const titleMatchedJobs = $derived.by<Job[]>(() => {
+		if (!searching) return jobs;
+		const ids = new Set((titleQuery.data ?? []).map((j) => j._id));
+		return jobs.filter((j) => ids.has(j._id));
+	});
+
 	/** The board's status chips only; the KPI filter below narrows this further. */
 	const statusFilteredJobs = $derived.by<Job[]>(() => {
-		if (statusFilter !== 'all') return jobs.filter((j) => j.status === statusFilter);
-		if (excludeClosed) return jobs.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
-		return jobs;
+		const base = titleMatchedJobs;
+		if (statusFilter !== 'all') return base.filter((j) => j.status === statusFilter);
+		if (excludeClosed) return base.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
+		return base;
 	});
 
 	/**
@@ -83,6 +109,7 @@
 		void excludeClosed;
 		void urgentOnly;
 		void kpiFilter;
+		void searchTitle;
 		currentPage = 1;
 	});
 
@@ -150,6 +177,19 @@
 		/>
 	{/if}
 
+	<div class="relative max-w-md">
+		<Search
+			class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+		/>
+		<Input
+			type="search"
+			placeholder="ค้นหาชื่องาน"
+			aria-label="ค้นหาชื่องาน"
+			bind:value={searchText}
+			class="h-10 rounded-xl bg-background pl-9 shadow-xs"
+		/>
+	</div>
+
 	<div class="flex flex-wrap items-center gap-3">
 		<div class="min-w-0 flex-1">
 			<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
@@ -163,18 +203,18 @@
 		</Button>
 	</div>
 
-	{#if jobsQuery.isPending}
+	{#if jobsQuery.isPending || searchLoading}
 		<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 			{#each cardSkeletonKeys as key (key)}
 				<Skeleton class="h-56 rounded-2xl" />
 			{/each}
 		</div>
-	{:else if jobsQuery.isError}
+	{:else if jobsQuery.isError || titleQuery.isError}
 		<p
 			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
 		>
-			โหลดรายการงานไม่สำเร็จ: {jobsQuery.error instanceof Error
-				? jobsQuery.error.message
+			โหลดรายการงานไม่สำเร็จ: {(jobsQuery.error ?? titleQuery.error) instanceof Error
+				? (jobsQuery.error ?? titleQuery.error)?.message
 				: 'เกิดข้อผิดพลาด'}
 		</p>
 	{:else if filteredJobs.length === 0}
@@ -183,7 +223,11 @@
 		>
 			<Inbox class="h-8 w-8" />
 			<p class="text-body font-medium">
-				{jobs.length === 0 ? 'ยังไม่มีงานอาสาสมัครในศูนย์นี้' : 'ไม่มีงานที่ตรงกับตัวกรองที่เลือก'}
+				{jobs.length === 0
+					? 'ยังไม่มีงานอาสาสมัครในศูนย์นี้'
+					: searching
+						? `ไม่พบงานที่ชื่อตรงกับ “${searchTitle}”`
+						: 'ไม่มีงานที่ตรงกับตัวกรองที่เลือก'}
 			</p>
 			{#if jobs.length === 0}
 				<Button variant="outline" size="sm" onclick={openCreate} class="mt-1">

@@ -359,11 +359,10 @@
 		<div>
 			<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
 				<Layers class="h-4 w-4 text-primary" />
-				เครื่องมือเพิ่มกะย่อย
+				เพิ่มกะย่อย
 			</h3>
 			<p class="mt-1 text-body text-muted-foreground">
-				เพิ่มกะใหม่เป็นการ์ดและแก้ไขในการ์ดได้เลย แล้วกดบันทึกครั้งเดียว —
-				กะที่บันทึกแล้วอยู่ในรายการด้านล่าง
+				เพิ่มหรือแก้ไขกะ แล้วกดบันทึก กะที่บันทึกแล้วจะแสดงในรายการด้านล่าง
 			</p>
 		</div>
 

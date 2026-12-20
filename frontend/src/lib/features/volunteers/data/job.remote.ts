@@ -1,3 +1,4 @@
+import { findAllDocs } from './find-all';
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterDb } from '$lib/db/shelter';
 import { touch, type AuthorContext } from '$lib/db/model';
@@ -21,6 +22,11 @@ import {
 	type JobQuota
 } from '../domain/quota';
 import type { JobFilter, JobQuotaUsage, JobRepository } from './volunteer.repository';
+
+/** Escapes a user's text so CouchDB's `$regex` reads it literally. */
+function escapeRegex(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 /** Read-modify-write retries on CouchDB 409 before giving up (00-foundation §00.3). */
 const MAX_QUOTA_RETRIES = 5;
@@ -82,10 +88,17 @@ export class JobRemoteRepository implements JobRepository {
 	async list(filter?: JobFilter): Promise<Job[]> {
 		// Normalise first: the guard runs against the raw doc, so a legacy
 		// `almost_full` job would otherwise be filtered out of every list.
-		let all = await this.repo.allByType(
-			'job',
-			(d): d is Job => typeof d === 'object' && d !== null && isJob(withNormalizedJobStatus(d))
-		);
+		const accept = (d: unknown): d is Job =>
+			typeof d === 'object' && d !== null && isJob(withNormalizedJobStatus(d));
+		const title = filter?.title?.trim();
+		let all = title
+			? // The title match runs in CouchDB, so the board does not read every job to search one.
+				await findAllDocs<Job>(
+					this.repo,
+					{ type: 'job', title: { $regex: `(?i)${escapeRegex(title)}` } },
+					(d) => (accept(d) ? (d as Job) : null)
+				)
+			: await this.repo.allByType('job', accept);
 		all = all.map(withNormalizedJobStatus);
 		if (filter?.status) all = all.filter((j) => j.status === filter.status);
 		if (filter?.tier) all = all.filter((j) => j.tier === filter.tier);
