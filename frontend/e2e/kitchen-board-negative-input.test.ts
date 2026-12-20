@@ -32,6 +32,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { expectRecipeListed, pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -270,10 +271,7 @@ test.describe(
 			const ingredientAmounts = page.locator('table input[type="number"]');
 
 			await expect(target).toHaveValue('20', { timeout: 20_000 });
-			const recipe = page.locator('select').first();
-			await expect(recipe.locator('option', { hasText: RECIPE_LABEL })).toHaveCount(1, {
-				timeout: 20_000
-			});
+			await expectRecipeListed(page, RECIPE_LABEL);
 
 			await target.fill('');
 			await target.focus();
@@ -290,7 +288,7 @@ test.describe(
 
 			await target.fill('-5');
 			await expect(target).toHaveValue('0');
-			await recipe.selectOption({ label: `${RECIPE_LABEL} (สูตรฐาน 10 จาน)` });
+			await pickRecipe(page, RECIPE_LABEL);
 			await expect(ingredientAmounts.first()).toBeVisible();
 			const amounts = await ingredientAmounts.evaluateAll((els) =>
 				els.map((el) => Number((el as HTMLInputElement).value))
@@ -452,17 +450,13 @@ test.describe(
 
 		test('ingredient table refuses negatives and flags a quantity of 0', async ({ page }) => {
 			await openBoard(page);
-			const recipe = page.locator('select').first();
 			const create = page.getByRole('button', { name: CREATE_REQUISITION });
 			const errors = page.getByRole('alert').filter({ hasText: QTY_ERROR });
 			const amount = page.locator('table input[type="number"]').first();
 			const pageErrors: string[] = [];
 			page.on('pageerror', (e) => pageErrors.push(e.message));
 
-			await expect(recipe.locator('option', { hasText: RECIPE_LABEL })).toHaveCount(1, {
-				timeout: 20_000
-			});
-			await recipe.selectOption({ label: `${RECIPE_LABEL} (สูตรฐาน 10 จาน)` });
+			await pickRecipe(page, RECIPE_LABEL);
 			await expect(amount).toBeVisible();
 			await expect(errors).toHaveCount(0);
 			await expect(create).toBeEnabled();
