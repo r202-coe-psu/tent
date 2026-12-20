@@ -176,7 +176,7 @@ describe('VolunteerCard account badge when the role here ended', () => {
 		});
 		const badge = byTestId('volunteer-account-status')!.textContent!;
 		// Compact in the people tab (#1520): one badge, then role · how · date on one line.
-		expect(badge).toContain('สิทธิ์สิ้นสุดแล้ว');
+		expect(badge).not.toContain('สิทธิ์สิ้นสุดแล้ว');
 		expect(badge).toContain('เจ้าหน้าที่คลัง');
 		expect(badge).not.toContain('เคยเป็น');
 		expect(badge).toContain('ถูกถอนเพราะปิดโปรไฟล์');

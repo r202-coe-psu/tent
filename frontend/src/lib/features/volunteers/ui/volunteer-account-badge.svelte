@@ -48,7 +48,7 @@
 		{:else if status.kind === 'lapsed'}
 			<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
 				<KeyRound class="h-3 w-3 shrink-0" />
-				สิทธิ์สิ้นสุดแล้ว
+				{ended?.how ?? 'สิทธิ์สิ้นสุดแล้ว'}
 			</Badge>
 			{#if ended && status.lastEnded}
 				<!-- Red: the role here ended, so staff do not take this person for someone with access. -->
@@ -56,9 +56,7 @@
 					class="w-full text-overline font-normal text-red-700"
 					data-testid="volunteer-account-ended"
 				>
-					{ended.role ? `${ended.role} · ` : ''}{ended.how} · {formatThaiShortDate(
-						status.lastEnded.at
-					)}
+					{ended.role ? `${ended.role} · ` : ''}เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 				</p>
 			{/if}
 		{:else}
@@ -90,10 +88,10 @@
 	{:else if status.kind === 'lapsed'}
 		<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
 			<KeyRound class="h-3 w-3 shrink-0" />
-			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
+			{ended?.how ?? 'สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว'}
 		</Badge>
 		{#if ended && status.lastEnded}
-			<!-- One line where it fits; when it does not, it breaks between the role and the ending,
+			<!-- One line where it fits; when it does not, it breaks between the role and the date,
 			     never inside a phrase. -->
 			<Badge
 				variant="outline"
@@ -102,11 +100,8 @@
 				{#if ended.role}
 					<span class="whitespace-nowrap">{ended.role} ·</span>
 				{/if}
-				<span class="whitespace-nowrap">
-					{ended.how}
-					<span class="font-normal text-muted-foreground">
-						เมื่อ {formatThaiShortDate(status.lastEnded.at)}
-					</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 				</span>
 			</Badge>
 		{/if}
