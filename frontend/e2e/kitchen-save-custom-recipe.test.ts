@@ -29,6 +29,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { expectRecipeListed, pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -242,10 +243,7 @@ test.describe(
 			expect(plans[0].recipes).toEqual([{ recipe_id: recipe._id, planned_qty: 10 }]);
 
 			const fresh = await openBoard(context);
-			const recipeSelect = fresh
-				.locator('select')
-				.filter({ hasText: '-- เลือกสูตรอาหาร (BOM) --' });
-			await expect(recipeSelect.locator(`option[value="${recipe._id}"]`)).toHaveCount(1);
+			await expectRecipeListed(fresh, RECIPE);
 		});
 
 		test('a duplicate recipe name warns and still opens the ticket', async ({ browser }) => {
@@ -404,10 +402,7 @@ test.describe(
 			const variant = `${RECIPE} ดัดแปลง`;
 			const checkbox = page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' });
 
-			await page
-				.locator('select')
-				.filter({ hasText: '-- เลือกสูตรอาหาร (BOM) --' })
-				.selectOption(base._id);
+			await pickRecipe(page, RECIPE);
 			await expect(page.getByRole('cell', { name: INGREDIENT, exact: true })).toBeVisible();
 			await expect(checkbox, 'an unedited BOM recipe offers no save').toHaveCount(0);
 
