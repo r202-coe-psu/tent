@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-18
+updated: 2026-12-20
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -167,12 +167,13 @@ related:
 
 ### API (BFF)
 
-| Method   | Path                                      | ผล                                                                |
-| -------- | ----------------------------------------- | ----------------------------------------------------------------- |
-| `POST`   | `/api/back-office/shelter/[code]/delete`  | soft delete (FR-7, FR-8) → 200 doc                                |
-| `POST`   | `/api/back-office/shelter/[code]/restore` | restore (FR-9) → 200 doc                                          |
-| `DELETE` | `/api/back-office/shelter/[code]`         | ลบถาวร body `{ confirm_code }` (FR-10, FR-14) → 200 `{ steps[] }` |
-| `GET`    | `/api/back-office/shelter/deleted`        | รายการศูนย์ที่ถูกลบ (summary + `deleted_at`, `deleted_by`)        |
+| Method   | Path                                                  | ผล                                                                     |
+| -------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `POST`   | `/api/back-office/shelter/[code]/delete`              | soft delete (FR-7, FR-8) → 200 doc                                     |
+| `POST`   | `/api/back-office/shelter/[code]/restore`             | restore (FR-9) → 200 doc                                               |
+| `DELETE` | `/api/back-office/shelter/[code]`                     | ลบถาวร body `{ confirm_code }` (FR-10, FR-14) → 200 `{ steps[] }`      |
+| `GET`    | `/api/back-office/shelter/deleted`                    | รายการศูนย์ที่ถูกลบ (summary + `deleted_at`, `deleted_by`)             |
+| `GET`    | `/api/back-office/shelter/[code]/hard-delete-preview` | จำนวน user ที่จะถูกถอด role (FR-23) → 200 `{ code, name, user_count }` |
 
 ## Acceptance
 
@@ -251,3 +252,8 @@ related:
   - D-4: ตัวหาชื่อจากรหัส (`useShelterNamesByCode`) อ่าน registry รวม tombstone · รายการโอนย้ายใช้เมื่อรหัสไม่อยู่ในรายการปลายทาง ·
     ใบส่งต่อ (รายการ, รายละเอียด, ชุดส่งต่อ, แผงในโปรไฟล์ผู้พักพิง) แสดง "ชื่อ (รหัส)" แทนรหัสอย่างเดียว — ทั้งศูนย์ปกติและศูนย์ที่ลบถาวร
   - runbook ถอด edge: `docs/couchdb-replication/README.md` §7.1
+- 2026-12-20 — รีวิว PR B (ก่อนเปิด PR) · ไม่เปลี่ยน requirement:
+  - ตาราง API เพิ่มแถว `GET …/[code]/hard-delete-preview` ที่บันทึกไว้ในรายการ 2026-12-18 ให้ตารางครบ
+  - FR-18: ลบถาวรที่ล้มกลางทางก็บันทึก `shelter.hard_deleted` (event เดิม ไม่เพิ่ม enum) โดย `reason` ขึ้นต้น
+    "ลบถาวรไม่สำเร็จ (ล้มที่ขั้น {step})" ตามด้วยจำนวน user และ `steps[]` — เพราะขั้นก่อนหน้าที่ทำไปแล้วย้อนไม่ได้ และรอบที่กดซ้ำนับ user ได้ 0
+    (ถอดไปแล้ว) จำนวนจริงจึงอยู่ใน audit ของรอบที่ล้ม. กรณี 400/403/404/409 ยังไม่มีขั้นใดทำงาน จึงไม่บันทึก
