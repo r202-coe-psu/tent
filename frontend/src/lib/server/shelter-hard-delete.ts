@@ -190,10 +190,16 @@ export async function hardDeleteShelter(
 	return result;
 }
 
-/** One line for `audit_event.reason` (FR-18): every step and the accounts changed. */
+/**
+ * One line for `audit_event.reason` (FR-18): every step and the accounts changed. A run that stopped
+ * at a failed step is audited too — steps 1–4 cannot be undone, and a retry finds the accounts
+ * already stripped (its count is 0), so the failed run is where the real count is kept.
+ */
 export function hardDeleteAuditReason(result: HardDeleteResult): string {
 	const steps = result.steps
 		.map((s) => `${s.step}:${s.status}${s.count !== undefined ? `(${s.count})` : ''}`)
 		.join(', ');
-	return `ลบถาวร — ถอดสิทธิ์ผู้ใช้ ${result.users_stripped} คน · ${steps}`;
+	const failed = result.steps.find((s) => s.status === 'failed');
+	const head = failed ? `ลบถาวรไม่สำเร็จ (ล้มที่ขั้น ${failed.step})` : 'ลบถาวร';
+	return `${head} — ถอดสิทธิ์ผู้ใช้ ${result.users_stripped} คน · ${steps}`;
 }

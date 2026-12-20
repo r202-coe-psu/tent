@@ -205,6 +205,9 @@ describe('hardDeleteShelter steps (CR-277 FR-14)', () => {
 			['catalog-security', 'ok'],
 			['shelter-db', 'failed']
 		]);
+		expect(hardDeleteAuditReason((failed as { result: never }).result)).toMatch(
+			/^ลบถาวรไม่สำเร็จ \(ล้มที่ขั้น shelter-db\) — ถอดสิทธิ์ผู้ใช้ 2 คน · users:ok\(2\)/
+		);
 		// Not a tombstone: still on the deleted page, the SA can press again.
 		expect(m.registry.get('shelter:01J')).toMatchObject({ capacity: 100, deleted_by: 'sa1' });
 		expect(m.kiosk).toHaveLength(3);

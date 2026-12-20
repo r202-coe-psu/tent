@@ -31,7 +31,8 @@ import { getShelterCloseStore } from '$lib/server/shelter-close-job-runtime';
 import {
 	hardDeleteAuditReason,
 	hardDeleteShelter,
-	ShelterHardDeleteFailedError
+	ShelterHardDeleteFailedError,
+	type HardDeleteResult
 } from '$lib/server/shelter-hard-delete';
 
 export const prerender = false;
@@ -259,18 +260,16 @@ export const PATCH: RequestHandler = async ({ request, params }) => {
  * System admin only. Body `{ confirm_code }` must be the shelter code. 200 `{ ok, code, steps }`;
  * 404 unknown / already hard-deleted; 409 not soft-deleted; 400 wrong `confirm_code`; 500 with
  * `steps` when a step failed — pressing again picks up from there.
+ *
+ * `shelter.hard_deleted` is audited for a failed run too (reason "ลบถาวรไม่สำเร็จ …"): the steps
+ * before the failure cannot be undone, and only that run knows how many accounts it stripped.
  */
 export const DELETE: RequestHandler = async ({ request, params }) => {
 	const noStore = { 'cache-control': 'no-store' };
-	try {
-		const caller = await requireSystemAdmin(request.headers.get('cookie'));
-		const code = params.code?.trim().toUpperCase();
-		if (!code) error(400, { message: 'Missing code' });
-
-		const body = (await request.json().catch(() => ({}))) as { confirm_code?: unknown } | null;
-		const result = await hardDeleteShelter(code, caller.name, body?.confirm_code);
-		await recordAuditedWrite({
-			actor: caller.name,
+	let actor: string | null = null;
+	const audit = (result: HardDeleteResult) =>
+		recordAuditedWrite({
+			actor: actor ?? 'unknown',
 			event: AUDIT_EVENTS.shelterHardDeleted,
 			action: 'delete',
 			entityType: 'shelter',
@@ -279,12 +278,22 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
 			shelterCode: result.code,
 			reason: hardDeleteAuditReason(result)
 		});
+	try {
+		const caller = await requireSystemAdmin(request.headers.get('cookie'));
+		actor = caller.name;
+		const code = params.code?.trim().toUpperCase();
+		if (!code) error(400, { message: 'Missing code' });
+
+		const body = (await request.json().catch(() => ({}))) as { confirm_code?: unknown } | null;
+		const result = await hardDeleteShelter(code, caller.name, body?.confirm_code);
+		await audit(result);
 		return json(
 			{ ok: true, code: result.code, steps: result.steps, users_stripped: result.users_stripped },
 			{ headers: noStore }
 		);
 	} catch (e) {
 		if (e instanceof ShelterHardDeleteFailedError) {
+			await audit(e.result);
 			return json(
 				{ error: { code: 'INTERNAL', message: e.message }, steps: e.result.steps },
 				{ status: 500, headers: noStore }

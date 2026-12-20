@@ -77,6 +77,7 @@ describe('DELETE [code]', () => {
 		expect(res.status).toBe(200);
 		expect(await res.json()).toMatchObject({ ok: true, code: 'SH009', steps: okSteps });
 		expect(m.hardDeleteShelter).toHaveBeenCalledWith('SH009', 'sa01', 'SH009');
+		expect(m.recordAuditedWrite).toHaveBeenCalledTimes(1);
 		expect(m.recordAuditedWrite).toHaveBeenCalledWith(
 			expect.objectContaining({
 				event: 'shelter.hard_deleted',
@@ -84,14 +85,14 @@ describe('DELETE [code]', () => {
 				actor: 'sa01',
 				entityId: 'SH009',
 				shelterCode: 'SH009',
-				reason: expect.stringContaining('ถอดสิทธิ์ผู้ใช้ 2 คน')
+				reason: expect.stringMatching(/^ลบถาวร — ถอดสิทธิ์ผู้ใช้ 2 คน/)
 			})
 		);
 	});
 
-	it('answers 500 with the steps so far when a step fails, and audits nothing', async () => {
+	it('answers 500 with the steps so far when a step fails, and audits the failed run', async () => {
 		const failedSteps = [
-			{ step: 'users', status: 'ok', count: 0 },
+			{ step: 'users', status: 'ok', count: 2 },
 			{ step: 'catalog-security', status: 'ok' },
 			{ step: 'shelter-db', status: 'failed', error: 'HTTP 500' }
 		];
@@ -100,7 +101,7 @@ describe('DELETE [code]', () => {
 				code: 'SH009',
 				name: 'x',
 				steps: failedSteps as never,
-				users_stripped: 0
+				users_stripped: 2
 			})
 		);
 
@@ -108,12 +109,25 @@ describe('DELETE [code]', () => {
 
 		expect(res.status).toBe(500);
 		expect((await res.json()).steps).toEqual(failedSteps);
-		expect(m.recordAuditedWrite).not.toHaveBeenCalled();
+		// Steps 1–2 already ran and cannot be undone; a retry would count 0 accounts (FR-18).
+		expect(m.recordAuditedWrite).toHaveBeenCalledTimes(1);
+		expect(m.recordAuditedWrite).toHaveBeenCalledWith(
+			expect.objectContaining({
+				event: 'shelter.hard_deleted',
+				actor: 'sa01',
+				entityId: 'SH009',
+				reason: expect.stringMatching(
+					/^ลบถาวรไม่สำเร็จ \(ล้มที่ขั้น shelter-db\) — ถอดสิทธิ์ผู้ใช้ 2 คน/
+				)
+			})
+		);
 	});
 
 	it('passes the service status through (409 not deleted, 400 wrong code)', async () => {
 		m.hardDeleteShelter.mockImplementationOnce(async () => error(400, 'รหัสยืนยันไม่ตรง'));
 		expect((await call(hardDelete as Handler, 'SH009', { confirm_code: 'X' })).status).toBe(400);
+		// Nothing ran, so nothing is audited.
+		expect(m.recordAuditedWrite).not.toHaveBeenCalled();
 	});
 });
 
