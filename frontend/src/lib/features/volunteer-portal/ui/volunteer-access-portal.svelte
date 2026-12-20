@@ -899,7 +899,7 @@
 									class="w-full rounded-xl border border-border bg-muted/20 py-3.5 pr-4 pl-10 text-xs font-medium text-foreground outline-hidden transition-all focus:border-primary focus:bg-card focus:ring-1 focus:ring-primary md:text-sm"
 								/>
 							</div>
-							<p class="text-2xs text-muted-foreground">
+							<p class="text-xs text-muted-foreground">
 								{t.phoneHint}
 							</p>
 						</div>
@@ -983,7 +983,7 @@
 
 						<div class="relative flex items-center justify-center">
 							<div class="w-full border-t border-border"></div>
-							<span class="absolute bg-card px-3 text-2xs font-bold text-muted-foreground"
+							<span class="absolute bg-card px-3 text-xs font-bold text-muted-foreground"
 								>{t.or}</span
 							>
 						</div>
@@ -1032,7 +1032,7 @@
 							class="mx-auto flex size-44 flex-col items-center justify-center gap-1.5 rounded-xl border border-border bg-white p-3 text-center text-muted-foreground sm:size-40"
 						>
 							<QrCode class="size-10" />
-							<p class="text-2xs leading-tight">{t.noQrShort}</p>
+							<p class="text-xs leading-tight">{t.noQrShort}</p>
 						</div>
 					{/if}
 				</div>
@@ -1047,14 +1047,14 @@
 					</div>
 					<div class="flex flex-wrap justify-center gap-1 sm:justify-start">
 						<span
-							class="rounded px-1.5 py-0.5 text-2xs font-bold {currentVolunteer.verified
+							class="rounded px-1.5 py-0.5 text-xs font-bold {currentVolunteer.verified
 								? 'bg-emerald-50 text-emerald-700'
 								: 'bg-amber-50 text-amber-800'}"
 						>
 							{currentVolunteer.verified ? t.verifiedBadge : t.unverifiedBadge}
 						</span>
 						<span
-							class="rounded px-1.5 py-0.5 text-2xs font-bold {currentVolunteer.statusType ===
+							class="rounded px-1.5 py-0.5 text-xs font-bold {currentVolunteer.statusType ===
 							'active'
 								? 'bg-emerald-50 text-emerald-700'
 								: 'bg-muted text-muted-foreground'}"
@@ -1062,11 +1062,11 @@
 							{currentVolunteer.statusType === 'active' ? t.onDutyBadge : t.offDutyBadge}
 						</span>
 					</div>
-					<p class="text-2xs text-muted-foreground">
+					<p class="text-xs text-muted-foreground">
 						{t.benefitsNote}
 					</p>
 					{#if !hasScannableToken}
-						<p class="text-2xs text-muted-foreground">
+						<p class="text-xs text-muted-foreground">
 							{t.needTokenForQr}
 						</p>
 					{/if}
@@ -1119,7 +1119,7 @@
 							{currentVolunteer.name}
 						</h2>
 						<span
-							class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold sm:text-2xs {currentVolunteer.verified
+							class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold {currentVolunteer.verified
 								? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
 								: 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'}"
 						>
@@ -1127,7 +1127,7 @@
 							{currentVolunteer.verified ? t.verified : t.unverified}
 						</span>
 						<span
-							class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold sm:text-2xs {currentVolunteer.statusType ===
+							class="inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold {currentVolunteer.statusType ===
 							'active'
 								? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
 								: 'border-border bg-muted text-muted-foreground'}"
@@ -1152,7 +1152,7 @@
 
 					<div class="pt-1">
 						<span
-							class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-800 sm:text-2xs dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
+							class="inline-flex items-center gap-1 rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-bold text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
 						>
 							{currentVolunteer.roleType}
 						</span>
@@ -1199,7 +1199,7 @@
 					<ClipboardList class="size-4" />
 					<span>{t.tabSchedule}</span>
 					<span
-						class="rounded-full bg-primary/10 px-2 py-0.5 text-3xs font-black text-primary dark:bg-primary/30"
+						class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-black text-primary dark:bg-primary/30"
 					>
 						{currentVolunteer.scheduleCount}
 					</span>
@@ -1220,7 +1220,7 @@
 							>{/if}</span
 					>
 					<span
-						class="rounded-full bg-amber-500/20 px-2 py-0.5 text-3xs font-black text-amber-800 dark:text-amber-300"
+						class="rounded-full bg-amber-500/20 px-2 py-0.5 text-xs font-black text-amber-800 dark:text-amber-300"
 					>
 						{openingsCount}
 					</span>
@@ -1238,9 +1238,9 @@
 							<h3 class="text-sm font-bold text-foreground md:text-base">
 								{t.listTitle}
 							</h3>
-							<p class="mt-1 text-2xs text-muted-foreground">{t.listHint}</p>
+							<p class="mt-1 text-xs text-muted-foreground">{t.listHint}</p>
 						</div>
-						<span class="rounded-full bg-primary/10 px-2.5 py-1 text-2xs font-bold text-primary">
+						<span class="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
 							{t.itemCount(visibleActivities.length)}
 						</span>
 					</div>
@@ -1251,7 +1251,7 @@
 							{t.filterTitle}
 						</div>
 						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.fromDate}</span>
 								<DatePicker
 									id="portal-filter-from-date"
@@ -1259,7 +1259,7 @@
 									placeholder={t.fromDatePlaceholder}
 								/>
 							</label>
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.toDate}</span>
 								<DatePicker
 									id="portal-filter-to-date"
@@ -1267,7 +1267,7 @@
 									placeholder={t.toDatePlaceholder}
 								/>
 							</label>
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.fromTime}</span>
 								<TimePicker
 									id="portal-filter-from-time"
@@ -1275,7 +1275,7 @@
 									placeholder={t.fromTimePlaceholder}
 								/>
 							</label>
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.toTime}</span>
 								<TimePicker
 									id="portal-filter-to-time"
@@ -1283,7 +1283,7 @@
 									placeholder={t.toTimePlaceholder}
 								/>
 							</label>
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.statusFilter}</span>
 								<Select.Root
 									type="single"
@@ -1306,7 +1306,7 @@
 									</Select.Content>
 								</Select.Root>
 							</label>
-							<label class="space-y-1 text-2xs font-semibold text-muted-foreground">
+							<label class="space-y-1 text-xs font-semibold text-muted-foreground">
 								<span>{t.jobName}</span>
 								<Input
 									type="search"
@@ -1321,7 +1321,7 @@
 							<button
 								type="button"
 								onclick={clearScheduleFilters}
-								class="mt-3 text-2xs font-bold text-primary hover:underline"
+								class="mt-3 text-xs font-bold text-primary hover:underline"
 							>
 								{t.clearFilters}
 							</button>
@@ -1364,13 +1364,13 @@
 										<div class="flex flex-wrap items-center gap-2">
 											{#if !activity.assignmentId}
 												<span
-													class="rounded-md bg-sky-50 px-2 py-0.5 text-2xs font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
+													class="rounded-md bg-sky-50 px-2 py-0.5 text-xs font-bold text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"
 												>
 													{activity.shiftPeriod || t.defaultShift}
 												</span>
 											{/if}
 											<span
-												class="rounded-md px-2 py-0.5 text-2xs font-bold {activityStatusClass(
+												class="rounded-md px-2 py-0.5 text-xs font-bold {activityStatusClass(
 													activity
 												)}"
 											>
@@ -1411,7 +1411,7 @@
 
 										<!-- Checkin info -->
 										<div
-											class="flex flex-wrap items-center gap-3 pt-1 text-2xs text-muted-foreground"
+											class="flex flex-wrap items-center gap-3 pt-1 text-xs text-muted-foreground"
 										>
 											{#if activity.checkinAt}
 												<span class="flex items-center gap-1 font-medium text-emerald-700">
@@ -1442,7 +1442,7 @@
 											<div
 												class="w-full space-y-2 rounded-xl border border-warning-border/50 bg-warning/5 p-3 md:w-64"
 											>
-												<p class="text-2xs leading-relaxed font-bold text-warning-foreground">
+												<p class="text-xs leading-relaxed font-bold text-warning-foreground">
 													{t.offerText}
 												</p>
 												<input
@@ -1455,7 +1455,7 @@
 													class="w-full rounded-lg border border-border bg-card px-3 py-2 text-xs text-foreground uppercase outline-hidden focus:border-primary focus:ring-1 focus:ring-primary"
 												/>
 												{#if dispatchErrors[activity.assignmentId]}
-													<p class="text-2xs text-destructive" role="alert">
+													<p class="text-xs text-destructive" role="alert">
 														{dispatchErrors[activity.assignmentId]}
 													</p>
 												{/if}
@@ -1464,7 +1464,7 @@
 														type="button"
 														disabled={answering === activity.assignmentId}
 														onclick={() => answerDispatch(activity, 'accepted')}
-														class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-2xs font-bold text-primary-foreground shadow-sm hover:opacity-95 disabled:opacity-60"
+														class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-sm hover:opacity-95 disabled:opacity-60"
 													>
 														<Check class="size-3.5" />
 														{t.accept}
@@ -1473,7 +1473,7 @@
 														type="button"
 														disabled={answering === activity.assignmentId}
 														onclick={() => answerDispatch(activity, 'declined')}
-														class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-2xs font-bold text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:opacity-60"
+														class="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-lg border border-border px-3 py-2 text-xs font-bold text-muted-foreground transition-colors hover:border-destructive hover:text-destructive disabled:opacity-60"
 													>
 														<X class="size-3.5" />
 														{t.decline}
@@ -1739,14 +1739,14 @@
 
 				<div class="flex justify-center gap-1.5 pt-1">
 					<span
-						class="rounded-md px-2 py-0.5 text-2xs font-bold {currentVolunteer.verified
+						class="rounded-md px-2 py-0.5 text-xs font-bold {currentVolunteer.verified
 							? 'bg-emerald-50 text-emerald-700'
 							: 'bg-amber-50 text-amber-800'}"
 					>
 						{currentVolunteer.verified ? t.verifiedBadge : t.unverifiedBadge}
 					</span>
 					<span
-						class="rounded-md px-2 py-0.5 text-2xs font-bold {currentVolunteer.statusType ===
+						class="rounded-md px-2 py-0.5 text-xs font-bold {currentVolunteer.statusType ===
 						'active'
 							? 'bg-emerald-50 text-emerald-700'
 							: 'bg-muted text-muted-foreground'}"
@@ -1755,7 +1755,7 @@
 					</span>
 				</div>
 
-				<p class="text-2xs text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					{t.passShowToStaff}
 				</p>
 

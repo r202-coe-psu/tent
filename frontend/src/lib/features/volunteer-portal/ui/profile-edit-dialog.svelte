@@ -131,17 +131,17 @@
 								{profile.first_name}
 								{profile.last_name}
 							</p>
-							<p class="mt-0.5 text-2xs text-muted-foreground">
+							<p class="mt-0.5 text-xs text-muted-foreground">
 								{profile.volunteer_code || t.noVolunteerCode} · {profile.phone_masked}
 							</p>
-							<p class="mt-0.5 text-2xs text-muted-foreground">
+							<p class="mt-0.5 text-xs text-muted-foreground">
 								<span class="font-medium text-foreground">{t.occupationLabel}:</span>
 								{profile.occupation || '—'}
 							</p>
 						</div>
 						{#if profile.identity_verified}
 							<span
-								class="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-3xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+								class="flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
 							>
 								<CheckCircle2 class="h-3 w-3" />
 								{t.verified}
@@ -149,11 +149,11 @@
 						{/if}
 					</div>
 					{#if profile.shelter_codes.length > 0}
-						<p class="text-2xs text-muted-foreground">
+						<p class="text-xs text-muted-foreground">
 							{t.shelters(profile.shelter_codes.join(' · '))}
 						</p>
 					{/if}
-					<p class="flex items-start gap-1.5 text-3xs text-muted-foreground">
+					<p class="flex items-start gap-1.5 text-xs text-muted-foreground">
 						<Lock class="mt-0.5 h-3 w-3 shrink-0" />
 						{t.readOnlyNote}
 					</p>
@@ -163,7 +163,7 @@
 				<div class="space-y-3">
 					<div class="flex items-center justify-between">
 						<p class="text-sm font-bold text-foreground">{t.skillsTitle}</p>
-						<span class="text-2xs text-muted-foreground">{t.selectedCount(selected.length)}</span>
+						<span class="text-xs text-muted-foreground">{t.selectedCount(selected.length)}</span>
 					</div>
 
 					<div class="flex flex-wrap gap-2">
@@ -183,7 +183,7 @@
 								{/if}
 								{option.label}
 								{#if option.controlled}
-									<span class="text-3xs font-normal opacity-70">{t.controlledTag}</span>
+									<span class="text-xs font-normal opacity-70">{t.controlledTag}</span>
 								{/if}
 							</button>
 						{/each}
@@ -193,7 +193,7 @@
 						class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-800 dark:bg-amber-950/40"
 					>
 						<ShieldAlert class="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-400" />
-						<p class="text-3xs leading-relaxed text-amber-900 dark:text-amber-200">
+						<p class="text-xs leading-relaxed text-amber-900 dark:text-amber-200">
 							{t.selfReportedNote}
 						</p>
 					</div>

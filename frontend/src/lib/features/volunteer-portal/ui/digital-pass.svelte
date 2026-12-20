@@ -266,7 +266,7 @@
 							{/if}
 						</div>
 
-						<div class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+						<div class="text-xs font-semibold tracking-wider text-slate-400 uppercase">
 							{t.ticketPassCodeLabel}
 						</div>
 						<div
@@ -318,7 +318,7 @@
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<div>
 							<div class="font-bold text-slate-800">{ticket.applicant_name}</div>
-							<div class="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
+							<div class="mt-0.5 flex items-center gap-1 text-xs text-slate-500">
 								<Phone class="size-3 text-slate-400" aria-hidden="true" />
 								{ticket.phone_masked}
 							</div>
@@ -327,7 +327,7 @@
 							<div class="flex flex-wrap items-center gap-1.5">
 								{#each renderedSkills as skill (skill.code)}
 									<span
-										class="flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] text-sky-700"
+										class="flex items-center gap-1 rounded-md border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs text-sky-700"
 									>
 										<span>{skill.name}</span>
 									</span>
