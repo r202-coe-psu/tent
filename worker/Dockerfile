@@ -5,6 +5,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 	UV_COMPILE_BYTECODE=1 \
 	UV_LINK_MODE=copy
 
+ENV UV_NO_SYNC=1
+
 WORKDIR /app
 
 RUN groupadd --system --gid 1000 app \
