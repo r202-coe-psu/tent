@@ -174,13 +174,13 @@ describe('accessEndingParts (#1044)', () => {
 	});
 
 	it.each([
-		[{ reason: 'expired' }, 'หมดอายุ'],
-		[{}, 'ถูกถอน'],
-		[{ cause: 'profile_inactive' }, 'ถูกถอนเพราะปิดโปรไฟล์'],
-		[{ reason: 'verification_revoked' }, 'ถูกถอนเพราะผลยืนยันตัวตนถูกยกเลิก'],
-		[{ role: '' }, 'ถูกถอน']
-	])('describes %o (the role it had is not part of the text)', (over, how) => {
-		expect(accessEndingParts(ending(over) as never)).toEqual({ how });
+		[{ reason: 'expired' }, 'เจ้าหน้าที่คลัง', 'หมดอายุ'],
+		[{}, 'เจ้าหน้าที่คลัง', 'ถูกถอน'],
+		[{ cause: 'profile_inactive' }, 'เจ้าหน้าที่คลัง', 'ถูกถอนเพราะปิดโปรไฟล์'],
+		[{ reason: 'verification_revoked' }, 'เจ้าหน้าที่คลัง', 'ถูกถอนเพราะผลยืนยันตัวตนถูกยกเลิก'],
+		[{ role: '' }, null, 'ถูกถอน']
+	])('describes %o (the role is its plain name, with no "เคยเป็น")', (over, role, how) => {
+		expect(accessEndingParts(ending(over) as never)).toEqual({ role, how });
 	});
 
 	it('is null without an ending', () => {
