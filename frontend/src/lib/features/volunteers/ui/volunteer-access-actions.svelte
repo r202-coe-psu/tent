@@ -93,9 +93,9 @@
 			<Button
 				size="sm"
 				variant="outline"
-				class="gap-1.5"
+				class="w-full gap-1.5"
 				href={resolve(
-					`/back-office/users/${encodeURIComponent(status.loginName)}` as '/back-office/users'
+					`/back-office/volunteers/accounts/${encodeURIComponent(status.loginName)}` as '/back-office/volunteers/accounts'
 				)}
 			>
 				<KeyRound class="h-3.5 w-3.5" />
@@ -114,7 +114,7 @@
 		{:else if needsVerification}
 			<Button
 				size="sm"
-				class="gap-1.5 bg-amber-600 text-white hover:bg-amber-700"
+				class="w-full gap-1.5 bg-amber-600 text-white hover:bg-amber-700"
 				onclick={openAccess}
 			>
 				<SearchCheck class="h-3.5 w-3.5" />
@@ -125,7 +125,7 @@
 			<Button
 				size="sm"
 				variant="outline"
-				class="gap-1.5 border-primary-dark/40 text-primary-dark hover:bg-primary-dark/5"
+				class="w-full gap-1.5 border-primary-dark/40 text-primary-dark hover:bg-primary-dark/5"
 				onclick={openAccess}
 			>
 				<UserPen class="h-3.5 w-3.5" />
@@ -134,7 +134,7 @@
 		{:else}
 			<Button
 				size="sm"
-				class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
+				class="w-full gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
 				onclick={openAccess}
 			>
 				<KeyRound class="h-3.5 w-3.5" />

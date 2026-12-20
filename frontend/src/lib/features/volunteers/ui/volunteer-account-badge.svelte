@@ -56,9 +56,7 @@
 					class="w-full text-overline font-normal text-red-700"
 					data-testid="volunteer-account-ended"
 				>
-					{ended.role ? `${ended.role} · ` : ''}{ended.how} · {formatThaiShortDate(
-						status.lastEnded.at
-					)}
+					{ended.how} · {formatThaiShortDate(status.lastEnded.at)}
 				</p>
 			{/if}
 		{:else}
@@ -93,15 +91,12 @@
 			มีบัญชี · สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว
 		</Badge>
 		{#if ended && status.lastEnded}
-			<!-- One line where it fits; when it does not, it breaks between the role and the ending,
-			     never inside a phrase. -->
+			<!-- One line where it fits; when it does not, it breaks before the date, never inside a
+			     phrase. -->
 			<Badge
 				variant="outline"
 				class="{wrap} flex-wrap items-center gap-x-1.5 gap-y-0 border-red-200 bg-background text-red-800"
 			>
-				{#if ended.role}
-					<span class="whitespace-nowrap">{ended.role} ·</span>
-				{/if}
 				<span class="whitespace-nowrap">
 					{ended.how}
 					<span class="font-normal text-muted-foreground">

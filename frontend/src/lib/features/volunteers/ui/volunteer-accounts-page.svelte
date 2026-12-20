@@ -126,7 +126,7 @@
 >
 	{#snippet actions()}
 		<a
-			href={resolve('/back-office/volunteers')}
+			href={`${resolve('/back-office/volunteers')}?tab=people`}
 			class="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-body font-medium transition-colors hover:bg-muted"
 		>
 			ไปที่รายชื่ออาสาสมัคร

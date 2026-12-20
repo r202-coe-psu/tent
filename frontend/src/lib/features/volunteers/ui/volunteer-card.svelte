@@ -393,7 +393,7 @@
 					<Button
 						size="sm"
 						variant="outline"
-						class="gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+						class="mt-1.5 w-full gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
 						onclick={reactivate}
 						disabled={reactivateMutation.isPending}
 					>

@@ -139,12 +139,9 @@ export function closeProfileBlockedReason(
 }
 
 /**
- * How an account's role here ended, split for display (#1044): the role it had ("เคยเป็น …",
- * null when the audit does not say) and how it ended ("หมดอายุ", "ถูกถอน…"). Null without one.
+ * How an account's role here ended, for display (#1044): "หมดอายุ", "ถูกถอน…". Null without one.
  */
-export function accessEndingParts(
-	ending: AccessEnding | null | undefined
-): { role: string | null; how: string } | null {
+export function accessEndingParts(ending: AccessEnding | null | undefined): { how: string } | null {
 	if (!ending) return null;
 	const how =
 		ending.reason === 'expired'
@@ -154,5 +151,5 @@ export function accessEndingParts(
 				: ending.cause === 'profile_inactive'
 					? 'ถูกถอนเพราะปิดโปรไฟล์'
 					: 'ถูกถอน';
-	return { role: ending.role ? `เคยเป็น ${roleOptionLabel(ending.role)}` : null, how };
+	return { how };
 }
