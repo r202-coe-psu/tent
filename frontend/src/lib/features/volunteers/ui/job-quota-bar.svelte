@@ -35,9 +35,7 @@
 		<div class="h-full bg-emerald-500" style:width="{confirmedPct}%" title="ยืนยันแล้ว"></div>
 		<div class="h-full bg-muted-foreground/20" style:width="{missingPct}%" title="ยังขาดอีก"></div>
 	</div>
-	<div
-		class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-overline font-normal text-muted-foreground"
-	>
+	<div class="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs font-normal text-muted-foreground">
 		<span class="inline-flex items-center gap-1">
 			<span class="h-2 w-2 rounded-full bg-emerald-500"></span>
 			ยืนยันแล้ว {confirmed}

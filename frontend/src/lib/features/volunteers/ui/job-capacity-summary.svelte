@@ -50,7 +50,7 @@
 	}
 </script>
 
-<p class="mb-2 text-caption text-muted-foreground" data-testid="capacity-scope">
+<p class="mb-2 text-xs text-muted-foreground" data-testid="capacity-scope">
 	นับเป็นรายกะ จากงานที่เปิดรับอยู่ {capacityJobs.length} งาน ({capacities.length} กะ)
 </p>
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -60,8 +60,8 @@
 				<TrendingUp class="h-4 w-4 text-primary" />
 			</div>
 			<div class="min-w-0">
-				<p class="text-caption text-muted-foreground">อัตราจองรวมทุกกะ</p>
-				<p class="text-heading leading-tight font-bold">{Math.round(overallRate * 100)}%</p>
+				<p class="text-xs text-muted-foreground">อัตราจองรวมทุกกะ</p>
+				<p class="text-base leading-tight font-bold">{Math.round(overallRate * 100)}%</p>
 			</div>
 		</Card.Content>
 	</Card.Root>
@@ -77,8 +77,8 @@
 					<AlertTriangle class="h-4 w-4 text-destructive" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-caption text-muted-foreground">กะขาดแคลนหนัก (&lt;50%)</p>
-					<p class="text-heading leading-tight font-bold text-destructive">{counts.critical}</p>
+					<p class="text-xs text-muted-foreground">กะขาดแคลนหนัก (&lt;50%)</p>
+					<p class="text-base leading-tight font-bold text-destructive">{counts.critical}</p>
 				</div>
 			</Card.Content>
 		</Card.Root>
@@ -95,8 +95,8 @@
 					<Gauge class="h-4 w-4 text-amber-600" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-caption text-muted-foreground">กะใกล้ครบเป้า (50–99%)</p>
-					<p class="text-heading leading-tight font-bold text-amber-600">{counts.near}</p>
+					<p class="text-xs text-muted-foreground">กะใกล้ครบเป้า (50–99%)</p>
+					<p class="text-base leading-tight font-bold text-amber-600">{counts.near}</p>
 				</div>
 			</Card.Content>
 		</Card.Root>
@@ -113,8 +113,8 @@
 					<CheckCircle2 class="h-4 w-4 text-emerald-600" />
 				</div>
 				<div class="min-w-0">
-					<p class="text-caption text-muted-foreground">กะครบตามเป้า (100%)</p>
-					<p class="text-heading leading-tight font-bold text-emerald-600">{counts.met}</p>
+					<p class="text-xs text-muted-foreground">กะครบตามเป้า (100%)</p>
+					<p class="text-base leading-tight font-bold text-emerald-600">{counts.met}</p>
 				</div>
 			</Card.Content>
 		</Card.Root>

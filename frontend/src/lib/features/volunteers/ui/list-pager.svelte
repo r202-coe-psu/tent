@@ -36,7 +36,7 @@
 			<ChevronLeft class="h-4 w-4" />
 			ก่อนหน้า
 		</Button>
-		<span class="text-caption text-muted-foreground tabular-nums">หน้า {page}</span>
+		<span class="text-xs text-muted-foreground tabular-nums">หน้า {page}</span>
 		<Button
 			type="button"
 			variant="outline"

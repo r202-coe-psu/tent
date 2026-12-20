@@ -231,10 +231,10 @@
 				<Settings2 class="h-4.5 w-4.5" />
 			</div>
 			<div class="min-w-0">
-				<Dialog.Title class="text-heading font-bold">
+				<Dialog.Title class="text-base font-bold">
 					จัดการข้อมูลอาสาสมัคร ({currentVolunteer.volunteer_code})
 				</Dialog.Title>
-				<p class="text-caption text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					แก้ไขข้อมูลส่วนบุคคล, ชนิดบุคลากร, กะที่มอบหมาย และทักษะรับรอง
 				</p>
 			</div>
@@ -242,7 +242,7 @@
 
 		<div class="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5">
 			<div class="space-y-2 rounded-xl border border-border bg-muted/20 p-3">
-				<p class="text-caption font-bold text-foreground">สถานะปัจจุบัน</p>
+				<p class="text-xs font-bold text-foreground">สถานะปัจจุบัน</p>
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Badge
 						variant="outline"
@@ -279,7 +279,7 @@
 						{currentVolunteer.checked_in ? 'กำลังปฏิบัติหน้าที่' : 'ไม่ได้ปฏิบัติหน้าที่'}
 					</Badge>
 				</div>
-				<p class="text-caption text-muted-foreground">สังกัดศูนย์: {shelterLine}</p>
+				<p class="text-xs text-muted-foreground">สังกัดศูนย์: {shelterLine}</p>
 				<div class="flex flex-wrap items-center gap-2 pt-1">
 					{#if identityStatus === 'verified'}
 						<Button
@@ -331,8 +331,8 @@
 
 			<div class="space-y-3">
 				<div class="flex items-center justify-between gap-2">
-					<p class="text-caption font-bold text-foreground">ข้อมูลพื้นฐาน</p>
-					<Badge variant="outline" class="text-overline font-normal"
+					<p class="text-xs font-bold text-foreground">ข้อมูลพื้นฐาน</p>
+					<Badge variant="outline" class="text-xs font-normal"
 						>ID: {currentVolunteer.volunteer_code}</Badge
 					>
 				</div>
@@ -346,7 +346,7 @@
 						<Input id="vm-phone" bind:value={phone} class="h-11" />
 						{#if phoneConflictExisting.length > 0}
 							<div
-								class="mt-2 space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-caption text-destructive"
+								class="mt-2 space-y-1.5 rounded-lg border border-destructive/20 bg-destructive/10 p-2.5 text-xs text-destructive"
 							>
 								<p class="font-medium">พบโปรไฟล์ที่ใช้เบอร์นี้แล้วในศูนย์</p>
 								{#if reactivateHint}<p>{reactivateHint}</p>{/if}
@@ -356,7 +356,7 @@
 											type="button"
 											size="sm"
 											variant="outline"
-											class="h-7 bg-background text-caption text-foreground hover:bg-muted"
+											class="h-7 bg-background text-xs text-foreground hover:bg-muted"
 											onclick={() => void openConflictVolunteer(ex._id)}
 										>
 											เปิดโปรไฟล์ {ex.volunteer_code || 'ดูข้อมูล'}{ex.status === 'inactive'
@@ -381,7 +381,7 @@
 			</div>
 
 			<div class="space-y-2">
-				<p class="text-caption font-bold text-foreground">ชนิดบุคคล</p>
+				<p class="text-xs font-bold text-foreground">ชนิดบุคคล</p>
 				<div class="grid grid-cols-2 gap-2">
 					<Button
 						type="button"
@@ -410,10 +410,10 @@
 
 			<div class="space-y-2 rounded-xl border border-border p-3">
 				<div class="flex flex-wrap items-center justify-between gap-2">
-					<p class="text-caption font-bold text-foreground">สิทธิ์ระบบหลังบ้าน</p>
+					<p class="text-xs font-bold text-foreground">สิทธิ์ระบบหลังบ้าน</p>
 					<button
 						type="button"
-						class="text-overline font-medium text-primary hover:underline"
+						class="text-xs font-medium text-primary hover:underline"
 						onclick={() => stub('จัดการสิทธิ์ย่อยที่ระบบ User Management')}
 					>
 						จัดการสิทธิ์ย่อยที่ระบบ User Management
@@ -421,17 +421,15 @@
 				</div>
 				<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted/30 p-3">
 					<div class="min-w-0">
-						<p
-							class="flex flex-wrap items-center gap-1.5 text-caption font-semibold text-foreground"
-						>
+						<p class="flex flex-wrap items-center gap-1.5 text-xs font-semibold text-foreground">
 							บัญชีผู้ใช้งานระบบหลังบ้าน
-							<Badge variant="outline" class="text-overline font-normal">
+							<Badge variant="outline" class="text-xs font-normal">
 								{currentVolunteer.user_name
 									? `มีบัญชี: ${currentVolunteer.user_name}`
 									: 'ยังไม่มีบัญชีหลังบ้าน'}
 							</Badge>
 						</p>
-						<p class="mt-0.5 text-overline font-normal text-muted-foreground">
+						<p class="mt-0.5 text-xs font-normal text-muted-foreground">
 							หากปฏิบัติตำแหน่งช่วยงานระบบเจ้าหน้าที่
 							สามารถออกสิทธิ์หลังบ้านโดยผูกบัญชีกับเบอร์โทรศัพท์
 						</p>
@@ -448,7 +446,7 @@
 			</div>
 
 			<div class="space-y-2">
-				<p class="text-caption font-bold text-foreground">กะที่มอบหมาย</p>
+				<p class="text-xs font-bold text-foreground">กะที่มอบหมาย</p>
 				<div class="grid grid-cols-2 gap-2 sm:grid-cols-5">
 					{#each SHIFT_TILES as tile (tile.value)}
 						<button
@@ -458,7 +456,7 @@
 								stub('เปลี่ยนกะที่มอบหมาย');
 							}}
 							aria-pressed={assignedShift === tile.value}
-							class="flex items-center justify-center rounded-xl border p-3 text-center text-caption font-bold transition-colors {assignedShift ===
+							class="flex items-center justify-center rounded-xl border p-3 text-center text-xs font-bold transition-colors {assignedShift ===
 							tile.value
 								? 'border-primary-dark bg-primary-dark text-white'
 								: 'border-border text-foreground hover:bg-muted/40'}"
@@ -471,14 +469,14 @@
 
 			<div class="space-y-2">
 				<div class="flex items-center justify-between gap-2">
-					<p class="text-caption font-bold text-foreground">ทักษะอาสาสมัคร</p>
-					<Badge variant="secondary" class="text-overline font-normal">
+					<p class="text-xs font-bold text-foreground">ทักษะอาสาสมัคร</p>
+					<Badge variant="secondary" class="text-xs font-normal">
 						ทักษะทั่วไปที่เลือก: {generalSelectedCount} ทักษะ
 					</Badge>
 				</div>
 
 				<div class="space-y-1.5">
-					<p class="text-overline font-medium text-muted-foreground">
+					<p class="text-xs font-medium text-muted-foreground">
 						ทักษะทั่วไป — คลิก/ปลดคลิกเพื่อแก้ไขได้อิสระ
 					</p>
 					<div class="grid gap-2 sm:grid-cols-2">
@@ -490,7 +488,7 @@
 									: 'border-border hover:bg-muted/40'}"
 							>
 								<Checkbox {checked} onCheckedChange={() => toggleSkill(skill.code)} />
-								<span class="min-w-0 text-caption">
+								<span class="min-w-0 text-xs">
 									<span class="flex items-center gap-1.5 font-medium">
 										<span class="truncate">{skill.label}</span>
 									</span>
@@ -503,14 +501,11 @@
 
 				<div class="space-y-1.5 rounded-xl border border-amber-200 bg-amber-50/40 p-3">
 					<div class="flex items-center justify-between gap-2">
-						<p class="flex items-center gap-1.5 text-overline font-semibold text-amber-800">
+						<p class="flex items-center gap-1.5 text-xs font-semibold text-amber-800">
 							<Lock class="h-3 w-3" />
 							ทักษะที่ต้องตรวจใบรับรอง (แก้ไขที่นี่ไม่ได้)
 						</p>
-						<Badge
-							variant="outline"
-							class="border-amber-300 text-overline font-normal text-amber-700"
-						>
+						<Badge variant="outline" class="border-amber-300 text-xs font-normal text-amber-700">
 							ต้องรับรองผ่าน EOC
 						</Badge>
 					</div>
@@ -520,17 +515,17 @@
 						<div
 							class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-background p-2.5"
 						>
-							<span class="min-w-0 text-caption">
+							<span class="min-w-0 text-xs">
 								<span class="flex flex-wrap items-center gap-1.5 font-medium">
 									<ShieldAlert class="h-3.5 w-3.5 text-amber-600" />
 									{skill.label}
-									<Badge variant="outline" class="text-overline font-normal">ควบคุม</Badge>
+									<Badge variant="outline" class="text-xs font-normal">ควบคุม</Badge>
 								</span>
 								<span class="mt-0.5 block text-muted-foreground">{skill.description}</span>
 							</span>
 							<Badge
 								variant="outline"
-								class="shrink-0 text-overline {skillStatus === 'verified'
+								class="shrink-0 text-xs {skillStatus === 'verified'
 									? 'border-emerald-300 text-emerald-700'
 									: skillStatus === 'rejected'
 										? 'border-rose-300 text-rose-700'
@@ -543,7 +538,7 @@
 									<Button
 										type="button"
 										size="sm"
-										class="h-8 gap-1.5 bg-primary-dark px-2.5 text-overline font-normal text-white hover:bg-primary-dark/90"
+										class="h-8 gap-1.5 bg-primary-dark px-2.5 text-xs font-normal text-white hover:bg-primary-dark/90"
 										disabled={overrideVolunteer !== null}
 										title={overrideVolunteer
 											? 'ปิดแล้วเปิดโปรไฟล์นี้จากรายการ เพื่อรับรองทักษะ'
@@ -557,7 +552,7 @@
 							{/if}
 						</div>
 					{/each}
-					<div class="flex items-center gap-2 text-overline font-normal text-muted-foreground">
+					<div class="flex items-center gap-2 text-xs font-normal text-muted-foreground">
 						<ClipboardCheck class="h-3.5 w-3.5 text-primary" />
 						การรับรองทักษะมีผลกับหลายงาน ส่วนการรับเข้าทำงานต้องตัดสินใจที่หน้า Job Details
 					</div>

@@ -53,10 +53,10 @@
 	aria-describedby={error ? errorId : undefined}
 >
 	<div class="flex items-center justify-between gap-2 pr-10">
-		<p class="text-body font-semibold text-slate-900">กะที่ {index + 1}</p>
+		<p class="text-sm font-semibold text-slate-900">กะที่ {index + 1}</p>
 		{#if minQuota > 0}
 			<span
-				class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-caption font-semibold text-sky-900 tabular-nums"
+				class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900 tabular-nums"
 			>
 				มีอาสาอยู่ในกะแล้ว {minQuota} คน
 			</span>
@@ -75,7 +75,7 @@
 
 	<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 		<div class="col-span-2 space-y-1.5 lg:col-span-1">
-			<Label for="{fieldId}-date" class="text-body font-semibold text-slate-700"
+			<Label for="{fieldId}-date" class="text-sm font-semibold text-slate-700"
 				>วันที่ปฏิบัติงาน</Label
 			>
 			<DatePicker
@@ -85,7 +85,7 @@
 			/>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="{fieldId}-start" class="text-body font-semibold text-slate-700">เวลาเข้ากะ</Label>
+			<Label for="{fieldId}-start" class="text-sm font-semibold text-slate-700">เวลาเข้ากะ</Label>
 			<TimePicker
 				id="{fieldId}-start"
 				{disabled}
@@ -93,7 +93,7 @@
 			/>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="{fieldId}-end" class="text-body font-semibold text-slate-700">เวลาออกกะ</Label>
+			<Label for="{fieldId}-end" class="text-sm font-semibold text-slate-700">เวลาออกกะ</Label>
 			<TimePicker
 				id="{fieldId}-end"
 				{disabled}
@@ -101,9 +101,7 @@
 			/>
 		</div>
 		<div class="col-span-2 space-y-1.5 lg:col-span-1">
-			<Label for="{fieldId}-quota" class="text-body font-semibold text-slate-700"
-				>จำนวนคนต่อกะ</Label
-			>
+			<Label for="{fieldId}-quota" class="text-sm font-semibold text-slate-700">จำนวนคนต่อกะ</Label>
 			<Input
 				id="{fieldId}-quota"
 				type="number"
@@ -130,18 +128,14 @@
 	</div>
 
 	{#if crossesMidnight}
-		<p class="flex items-center gap-1.5 text-caption text-slate-500">
+		<p class="flex items-center gap-1.5 text-xs text-slate-500">
 			<MoonStar class="h-3.5 w-3.5 shrink-0" />
 			ข้ามคืน — สิ้นสุดวันที่ <span class="tabular-nums">{shift.end_date}</span>
 		</p>
 	{/if}
 
 	{#if error}
-		<p
-			id={errorId}
-			role="alert"
-			class="flex items-start gap-1.5 text-body font-medium text-red-700"
-		>
+		<p id={errorId} role="alert" class="flex items-start gap-1.5 text-sm font-medium text-red-700">
 			<AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
 			{error}
 		</p>

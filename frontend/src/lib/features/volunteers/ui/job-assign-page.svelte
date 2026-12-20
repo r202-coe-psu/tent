@@ -552,7 +552,7 @@
 	// and leaving dead space beside it (owner feedback 2026-08-31).
 	// Segments wrap safely on small screens without blowing out containers or overflowing.
 	const SEGMENT_BASE =
-		'h-auto min-h-11 flex-auto shrink min-w-0 rounded-lg px-2.5 py-1.5 text-caption font-medium transition-colors sm:min-h-9 break-words text-center leading-snug whitespace-normal';
+		'h-auto min-h-11 flex-auto shrink min-w-0 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors sm:min-h-9 break-words text-center leading-snug whitespace-normal';
 </script>
 
 <div class="space-y-4">
@@ -566,7 +566,7 @@
 			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
 		/>
 		<h1
-			class="flex items-center gap-2 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
+			class="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl"
 		>
 			<UserPlus class="h-5 w-5 text-primary" />
 			มอบหมายอาสาเข้ากะ
@@ -578,9 +578,7 @@
 		<Skeleton class="h-24 w-full rounded-2xl" />
 		<Skeleton class="h-72 w-full rounded-2xl" />
 	{:else if !job}
-		<p
-			class="rounded-2xl border border-border bg-card py-16 text-center text-body text-destructive"
-		>
+		<p class="rounded-2xl border border-border bg-card py-16 text-center text-sm text-destructive">
 			ไม่พบงานอาสาสมัครนี้ (อาจถูกลบไปแล้ว)
 		</p>
 	{:else}
@@ -588,17 +586,17 @@
 		<div class="rounded-2xl border border-border bg-card p-4 sm:p-5">
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<div>
-					<p class="text-caption font-semibold tracking-wide text-muted-foreground uppercase">
+					<p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
 						งานอาสาสมัคร
 					</p>
-					<h2 class="text-heading font-bold text-foreground sm:text-title">{job.title}</h2>
-					<p class="mt-0.5 text-caption text-muted-foreground">ศูนย์: {shelterLabel}</p>
+					<h2 class="text-base font-bold text-foreground sm:text-xl">{job.title}</h2>
+					<p class="mt-0.5 text-xs text-muted-foreground">ศูนย์: {shelterLabel}</p>
 					<div class="mt-2 flex flex-wrap items-center gap-1.5">
-						<span class="text-caption font-medium text-muted-foreground">ทักษะที่ต้องการ:</span>
+						<span class="text-xs font-medium text-muted-foreground">ทักษะที่ต้องการ:</span>
 						{#if jobSkills.length > 0}
 							{#each jobSkills as s (s.code)}
 								<span
-									class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-caption font-semibold text-primary ring-1 ring-primary/20"
+									class="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary ring-1 ring-primary/20"
 								>
 									<Target class="size-3" />
 									{s.label}
@@ -606,7 +604,7 @@
 							{/each}
 						{:else}
 							<span
-								class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-caption font-medium text-muted-foreground"
+								class="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
 							>
 								ไม่จำกัดทักษะ (รับทุกทักษะ)
 							</span>
@@ -632,7 +630,7 @@
 
 			<div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
 				<div class="min-w-0 space-y-1.5 md:col-span-2 lg:col-span-1">
-					<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Target class="h-3.5 w-3.5 shrink-0" />
 						ตัวกรองความตรงของทักษะ:
 					</p>
@@ -662,7 +660,7 @@
 				</div>
 
 				<div class="min-w-0 space-y-1.5">
-					<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Timer class="h-3.5 w-3.5 shrink-0" />
 						ตัวกรองความพร้อมในกะ:
 					</p>
@@ -694,7 +692,7 @@
 				</div>
 
 				<div class="min-w-0 space-y-1.5">
-					<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<ShieldCheck class="h-3.5 w-3.5 shrink-0" />
 						ตัวกรองสิทธิ์/การยืนยันตัวตน:
 					</p>
@@ -731,24 +729,24 @@
 			<aside class="min-w-0 space-y-3 lg:sticky lg:top-4 lg:col-span-5 xl:col-span-4">
 				<div class="space-y-3 rounded-2xl border border-border bg-card p-3.5">
 					<div class="flex items-center justify-between gap-2 border-b border-border pb-2.5">
-						<h3 class="inline-flex items-center gap-1.5 text-body font-bold text-foreground">
+						<h3 class="inline-flex items-center gap-1.5 text-sm font-bold text-foreground">
 							<CalendarDays class="h-4 w-4 text-primary" />
 							เวลากะงาน ({orderedShifts.length} กะ)
 						</h3>
 						{#if targetShifts.length > 0}
 							<span
-								class="rounded-full bg-primary/10 px-2 py-0.5 text-caption font-semibold text-primary"
+								class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
 							>
 								เลือก {targetShifts.length} กะ
 							</span>
 						{/if}
 					</div>
-					<p class="text-caption text-muted-foreground">
+					<p class="text-xs text-muted-foreground">
 						คลิกที่กะเพื่อเลือกหลายกะพร้อมกัน (กะที่เต็มแล้วจะเลือกไม่ได้)
 					</p>
 
 					{#if orderedShifts.length === 0}
-						<p class="py-6 text-center text-caption text-muted-foreground">งานนี้ยังไม่มีกะย่อย</p>
+						<p class="py-6 text-center text-xs text-muted-foreground">งานนี้ยังไม่มีกะย่อย</p>
 					{:else}
 						<div class="space-y-2" data-testid="multi-shift">
 							{#each orderedShifts as s (s.id)}
@@ -784,16 +782,14 @@
 											</div>
 											<div>
 												<div class="flex flex-wrap items-center gap-1.5">
-													<span class="text-body font-bold text-foreground">
+													<span class="text-sm font-bold text-foreground">
 														{s.date}
 													</span>
 													{#if s.end_date !== s.date}
-														<span class="text-caption text-muted-foreground"
-															>(ถึง {s.end_date})</span
-														>
+														<span class="text-xs text-muted-foreground">(ถึง {s.end_date})</span>
 													{/if}
 												</div>
-												<p class="mt-0.5 text-caption font-medium text-muted-foreground">
+												<p class="mt-0.5 text-xs font-medium text-muted-foreground">
 													{s.start_time} - {s.end_time} น.
 												</p>
 											</div>
@@ -802,19 +798,19 @@
 										<div class="shrink-0">
 											{#if isFull}
 												<span
-													class="rounded-full bg-destructive/15 px-2 py-0.5 text-overline font-semibold text-destructive"
+													class="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive"
 												>
 													กะเต็มแล้ว
 												</span>
 											{:else if isSelected && s.id === activeShiftId && targetShifts.length > 1}
 												<span
-													class="rounded-full bg-primary/10 px-2 py-0.5 text-overline font-semibold text-primary"
+													class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
 												>
 													กะหลัก
 												</span>
 											{:else if isSelected}
 												<span
-													class="rounded-full bg-emerald-100 px-2 py-0.5 text-overline font-semibold text-emerald-800"
+													class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800"
 												>
 													เลือกแล้ว
 												</span>
@@ -822,7 +818,7 @@
 										</div>
 									</div>
 
-									<div class="mt-2.5 space-y-1 border-t border-border/60 pt-2 text-caption">
+									<div class="mt-2.5 space-y-1 border-t border-border/60 pt-2 text-xs">
 										<div class="flex items-center justify-between text-muted-foreground">
 											<span>โควตา {assigned}/{s.quota} คน</span>
 											<span
@@ -863,12 +859,12 @@
 							/>
 							<Label
 								for="assign-select-all"
-								class="min-w-0 cursor-pointer text-body font-bold break-words"
+								class="min-w-0 cursor-pointer text-sm font-bold break-words"
 							>
 								เลือกทั้งหมดที่ผ่านตัวกรอง ({assignableCount} คนที่สามารถมอบหมายได้)
 							</Label>
 						</div>
-						<p class="text-caption text-muted-foreground">
+						<p class="text-xs text-muted-foreground">
 							แสดงผล {visible.length} จากทั้งหมด {roster.rows.length} คน
 						</p>
 					</div>
@@ -892,9 +888,9 @@
 					{/snippet}
 
 					{#if roster.error}
-						<p class="py-8 text-center text-body text-destructive">{roster.error}</p>
+						<p class="py-8 text-center text-sm text-destructive">{roster.error}</p>
 					{:else if visible.length === 0}
-						<p class="py-8 text-center text-body text-muted-foreground">
+						<p class="py-8 text-center text-sm text-muted-foreground">
 							ไม่พบอาสาสมัครที่ตรงกับตัวกรอง
 						</p>
 					{:else}
@@ -904,9 +900,7 @@
 									<div
 										class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200"
 									>
-										<h4
-											class="inline-flex items-center gap-1.5 text-caption font-bold text-emerald-800"
-										>
+										<h4 class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800">
 											<CircleCheck class="h-4 w-4 shrink-0" />
 											อยู่ในกะนี้แล้ว
 											<span
@@ -915,7 +909,7 @@
 												{onShift.length} คน
 											</span>
 										</h4>
-										<p class="text-overline font-normal text-emerald-800/80">
+										<p class="text-xs font-normal text-emerald-800/80">
 											มอบหมายซ้ำไม่ได้ — ถอดออกได้ที่แท็บ “กะและตารางกะ”
 										</p>
 									</div>
@@ -927,22 +921,20 @@
 								<div
 									class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-muted px-3 py-2"
 								>
-									<h4
-										class="inline-flex items-center gap-1.5 text-caption font-bold text-foreground"
-									>
+									<h4 class="inline-flex items-center gap-1.5 text-xs font-bold text-foreground">
 										<UserRoundPlus class="h-4 w-4 shrink-0 text-primary" />
 										ยังไม่ได้มอบหมายในกะนี้
 										<span class="rounded-full bg-card px-2 py-0.5 tabular-nums ring-1 ring-border">
 											{unassigned.length} คน
 										</span>
 									</h4>
-									<p class="text-overline font-normal text-muted-foreground">
+									<p class="text-xs font-normal text-muted-foreground">
 										มอบหมายได้ {assignableCount} คน · เวลาชนกะอื่น {unassigned.length -
 											assignableCount} คน
 									</p>
 								</div>
 								{#if unassigned.length === 0}
-									<p class="py-6 text-center text-body text-muted-foreground">
+									<p class="py-6 text-center text-sm text-muted-foreground">
 										อาสาที่ผ่านตัวกรองทั้งหมดอยู่ในกะนี้แล้ว
 									</p>
 								{:else}
@@ -951,7 +943,7 @@
 										<div
 											class="mt-4 flex flex-col items-center justify-between gap-3 border-t border-border pt-3 sm:flex-row"
 										>
-											<p class="text-caption text-muted-foreground">
+											<p class="text-xs text-muted-foreground">
 												แสดงหน้าที่ {safePage} จาก {totalPages} ({paginatedUnassigned.length} จาก {unassignedTotal}
 												คน)
 											</p>
@@ -974,7 +966,7 @@
 		<div
 			class="sticky bottom-0 flex flex-col gap-2 rounded-2xl border border-border bg-card/95 px-4 py-3 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between sm:gap-3"
 		>
-			<p class="text-caption text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				เลือกไว้ <span class="font-bold text-foreground tabular-nums">{selectedCount}</span> คน ·
 				กะนี้รับได้อีก
 				<span class="font-bold text-foreground tabular-nums">{remaining}</span> คน
@@ -1024,8 +1016,8 @@
 		data-testid="bulk-result"
 	>
 		<div class="space-y-1 border-b border-border px-5 py-4 pr-12">
-			<Dialog.Title class="text-heading font-bold">ผลการมอบหมาย</Dialog.Title>
-			<Dialog.Description class="text-body">
+			<Dialog.Title class="text-base font-bold">ผลการมอบหมาย</Dialog.Title>
+			<Dialog.Description class="text-sm">
 				{#if bulkResult}
 					มอบหมายสำเร็จ <span class="font-bold text-emerald-700">{bulkResult.placedCount}</span>
 					รายการ ·
@@ -1039,7 +1031,7 @@
 					<section class="space-y-1.5 rounded-xl border border-border p-3">
 						<p class="font-bold text-foreground">{person.name}</p>
 						{#if person.placed.length > 0}
-							<div class="text-body">
+							<div class="text-sm">
 								<p class="font-semibold text-emerald-700">เข้ากะแล้ว</p>
 								<ul class="list-disc pl-5 text-foreground">
 									{#each person.placed as item (item.shiftId)}
@@ -1049,7 +1041,7 @@
 							</div>
 						{/if}
 						{#if person.notPlaced.length > 0}
-							<div class="text-body">
+							<div class="text-sm">
 								<p class="font-semibold text-amber-700">ไม่ได้เข้ากะ</p>
 								<ul class="list-disc pl-5 text-foreground">
 									{#each person.notPlaced as item (item.shiftId)}

@@ -97,12 +97,10 @@
 <div class="@container space-y-5">
 	<header class="flex flex-col gap-3 @2xl:flex-row @2xl:items-end @2xl:justify-between @2xl:gap-8">
 		<div class="min-w-0 space-y-1">
-			<h2 class="text-title-lg font-bold tracking-tight text-[#0A2647] sm:text-title-lg">
-				จัดการอาสาสมัคร
-			</h2>
-			<p class="text-heading font-normal text-slate-600">ศูนย์ปฏิบัติการอาสาสมัคร</p>
+			<h2 class="text-2xl font-bold tracking-tight text-[#0A2647] sm:text-2xl">จัดการอาสาสมัคร</h2>
+			<p class="text-base font-normal text-slate-600">ศูนย์ปฏิบัติการอาสาสมัคร</p>
 			{#if hubMetrics.isError}
-				<p class="text-body font-medium text-red-700" role="alert">
+				<p class="text-sm font-medium text-red-700" role="alert">
 					โหลดตัวนับไม่สำเร็จ: {hubMetrics.error instanceof Error
 						? hubMetrics.error.message
 						: 'เกิดข้อผิดพลาด'}
@@ -126,7 +124,7 @@
 				<div class="flex min-w-0 flex-row-reverse items-center justify-end gap-2">
 					<dt
 						class={[
-							'text-body leading-snug font-medium',
+							'text-sm leading-snug font-medium',
 							needsAction ? 'text-amber-900' : 'text-slate-700'
 						]}
 					>
@@ -140,13 +138,13 @@
 					{:else}
 						<span
 							class={[
-								'text-title-lg leading-none font-bold tabular-nums',
+								'text-2xl leading-none font-bold tabular-nums',
 								needsAction ? 'text-amber-900' : 'text-slate-900'
 							]}
 						>
 							{(tile.value ?? 0).toLocaleString()}
 						</span>
-						<span class="text-caption font-medium text-slate-500">{tile.unit}</span>
+						<span class="text-xs font-medium text-slate-500">{tile.unit}</span>
 					{/if}
 				</dd>
 			</div>

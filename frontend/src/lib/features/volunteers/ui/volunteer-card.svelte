@@ -204,39 +204,37 @@
 	<Table.Cell class="w-[27%] p-4 align-top whitespace-normal">
 		<div class="flex items-start gap-3">
 			<div
-				class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-body font-bold text-primary"
+				class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary/10 text-sm font-bold text-primary"
 			>
 				{initial}
 			</div>
 			<div class="min-w-0 space-y-1.5">
 				<div class="flex flex-wrap items-center gap-1.5">
-					<span class="text-body font-bold text-foreground">{fullName}</span>
-					<Badge variant="outline" class="text-overline font-normal"
-						>{volunteer.volunteer_code}</Badge
-					>
+					<span class="text-sm font-bold text-foreground">{fullName}</span>
+					<Badge variant="outline" class="text-xs font-normal">{volunteer.volunteer_code}</Badge>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Badge
 						variant="outline"
-						class="text-overline {volunteer.personnel_type === 'staff'
+						class="text-xs {volunteer.personnel_type === 'staff'
 							? 'border-indigo-200 bg-indigo-50 font-bold text-indigo-700'
 							: 'text-muted-foreground'}"
 					>
 						{volunteer.personnel_type === 'staff' ? 'จนท.ประจำ' : 'อาสาสมัคร'}
 					</Badge>
-					<Badge variant="outline" class="text-overline font-normal text-muted-foreground">
+					<Badge variant="outline" class="text-xs font-normal text-muted-foreground">
 						{SOURCE_LABELS[volunteer.source]}
 					</Badge>
 					{#if volunteer.status === 'inactive'}
 						<Badge
 							variant="outline"
-							class="border-rose-200 bg-rose-50 text-overline font-bold text-rose-700"
+							class="border-rose-200 bg-rose-50 text-xs font-bold text-rose-700"
 						>
 							ปิดใช้งาน
 						</Badge>
 					{/if}
 					{#if !volunteer.checked_in}
-						<Badge variant="outline" class="gap-1 text-overline font-normal text-muted-foreground">
+						<Badge variant="outline" class="gap-1 text-xs font-normal text-muted-foreground">
 							<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span>
 							นอกพื้นที่
 						</Badge>
@@ -244,28 +242,28 @@
 				</div>
 				{#if volunteer.checked_in}
 					<p
-						class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-caption font-semibold text-emerald-700"
+						class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700"
 					>
 						<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
 						อยู่ในพื้นที่
 					</p>
 				{/if}
 				{#if volunteer.phone}
-					<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
+					<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Phone class="h-3.5 w-3.5" />
 						{volunteer.phone}
 					</p>
 					{#if !isVolunteerMobile(volunteer.phone)}
 						<Badge
 							variant="outline"
-							class="gap-1 border-amber-300 bg-amber-50 text-overline font-normal text-amber-800"
+							class="gap-1 border-amber-300 bg-amber-50 text-xs font-normal text-amber-800"
 						>
 							เบอร์ไม่ใช่มือถือ 10 หลัก
 						</Badge>
 					{/if}
 				{/if}
 				{#if volunteer.occupation}
-					<p class="flex items-center gap-1.5 text-caption text-muted-foreground">
+					<p class="flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Briefcase class="h-3.5 w-3.5 shrink-0" />
 						<span>{volunteer.occupation}</span>
 					</p>
@@ -280,20 +278,20 @@
 			{#each skills as skill, idx (`${skill.code}-${idx}`)}
 				<Badge
 					variant="outline"
-					class="max-w-full gap-1 text-overline break-words {skill.controlled
+					class="max-w-full gap-1 text-xs break-words {skill.controlled
 						? 'border-amber-300 bg-amber-50 text-amber-800'
 						: ''}"
 				>
 					{skill.label}
 				</Badge>
 			{:else}
-				<span class="text-caption text-muted-foreground">—</span>
+				<span class="text-xs text-muted-foreground">—</span>
 			{/each}
 		</div>
 	</Table.Cell>
 
 	<!-- สังกัดศูนย์ (SHELTER) -->
-	<Table.Cell class="w-[17%] p-4 align-top text-body font-medium whitespace-normal text-foreground">
+	<Table.Cell class="w-[17%] p-4 align-top text-sm font-medium whitespace-normal text-foreground">
 		{shelterLine}
 	</Table.Cell>
 
@@ -320,7 +318,7 @@
 				{/if}
 
 				{#if nextShift}
-					<p class="text-caption text-muted-foreground" data-testid="volunteer-next-shift">
+					<p class="text-xs text-muted-foreground" data-testid="volunteer-next-shift">
 						กะถัดไป: {formatThaiShortDate(nextShift.duty_window.start_ts)}
 						{formatThaiTime(nextShift.duty_window.start_ts)}–{formatThaiTime(
 							nextShift.duty_window.end_ts
@@ -328,7 +326,7 @@
 						{#if moreShifts > 0}<span class="whitespace-nowrap">· อีก {moreShifts} กะ</span>{/if}
 					</p>
 				{:else if readiness.kind !== 'blocked' && nextShift === null}
-					<p class="text-caption text-muted-foreground">ยังไม่มีกะที่จะถึง</p>
+					<p class="text-xs text-muted-foreground">ยังไม่มีกะที่จะถึง</p>
 				{/if}
 
 				{#if needsSkillReview}
@@ -447,23 +445,23 @@
 			<AlertDialog.Title>ยืนยันการปิดใช้งานอาสาสมัคร?</AlertDialog.Title>
 			<AlertDialog.Description>
 				โปรไฟล์ <span class="font-semibold text-foreground">{fullName}</span>
-				(<code class="text-caption">{volunteer.volunteer_code}</code>) จะถูกปิดใช้งาน
+				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะถูกปิดใช้งาน
 				ประวัติยังเก็บไว้ในระบบ และรับงานใหม่ไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
 			</AlertDialog.Description>
 		</AlertDialog.Header>
-		<p class="text-body font-medium text-amber-800" data-testid="close-withdraws-upcoming">
+		<p class="text-sm font-medium text-amber-800" data-testid="close-withdraws-upcoming">
 			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที ถ้ากำลังเช็คอินอยู่
 			ระบบจะเช็คเอาต์ให้ทันที เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
 		</p>
 		{#if closeNotice.revokesGrants}
-			<p class="text-body text-muted-foreground" data-testid="close-revokes-grants">
+			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">
 				ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ
 			</p>
 		{/if}
 		{#if closeNotice.keepsManagerRole}
 			<p
 				role="alert"
-				class="text-body font-medium text-destructive"
+				class="text-sm font-medium text-destructive"
 				data-testid="close-keeps-manager-role"
 			>
 				ยังมีสิทธิ์ที่ผู้จัดการศูนย์ให้ ต้องให้ผู้จัดการศูนย์ถอน

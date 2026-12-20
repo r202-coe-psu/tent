@@ -164,9 +164,9 @@
 <li class="space-y-2.5 rounded-xl border border-border bg-muted/40 p-3.5">
 	<div class="flex flex-wrap items-start justify-between gap-2">
 		<div class="flex min-w-0 flex-wrap items-center gap-2">
-			<span class="text-body font-bold break-words text-foreground">{fullName}</span>
+			<span class="text-sm font-bold break-words text-foreground">{fullName}</span>
 			<span
-				class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-caption font-medium text-sky-700 ring-1 ring-sky-200"
+				class="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 ring-1 ring-sky-200"
 			>
 				<UserRound class="h-3 w-3" />
 				อาสาสมัคร
@@ -174,7 +174,7 @@
 		</div>
 		<span
 			class={[
-				'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-caption font-bold ring-1',
+				'inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold ring-1',
 				statusMeta.chipClass
 			]}
 		>
@@ -185,7 +185,7 @@
 		</span>
 	</div>
 
-	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-muted-foreground">
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
 		{#if volunteerCode}
 			<span class="inline-flex items-center gap-1.5">
 				<IdCard class="h-3.5 w-3.5" />
@@ -210,11 +210,11 @@
 
 	{#if skills.length > 0}
 		<div class="flex flex-wrap items-center gap-1.5">
-			<span class="text-caption text-muted-foreground">ทักษะ:</span>
+			<span class="text-xs text-muted-foreground">ทักษะ:</span>
 			{#each skills as skill, idx (`${skill.key}-${idx}`)}
 				<span
 					class={[
-						'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption font-medium',
+						'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium',
 						skill.controlled
 							? 'bg-amber-50 text-amber-800 ring-1 ring-amber-200'
 							: 'bg-background text-foreground ring-1 ring-border'
@@ -234,7 +234,7 @@
 
 	{#if missingCertifiedSkills.length > 0}
 		<p
-			class="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-caption text-amber-900 ring-1 ring-amber-200"
+			class="flex items-start gap-1.5 rounded-lg bg-amber-50 px-2 py-1.5 text-xs text-amber-900 ring-1 ring-amber-200"
 		>
 			<TriangleAlert class="mt-0.5 h-3.5 w-3.5 shrink-0" />
 			<span>
@@ -244,7 +244,7 @@
 		</p>
 	{/if}
 
-	<div class="flex flex-wrap items-center gap-1.5 text-caption">
+	<div class="flex flex-wrap items-center gap-1.5 text-xs">
 		<span class="font-semibold text-muted-foreground">ผลการตรวจ:</span>
 		{#if volunteer}
 			<span
@@ -277,7 +277,7 @@
 		<div
 			class="flex items-center justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2"
 		>
-			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-caption">
+			<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-xs">
 				<span class="font-semibold text-muted-foreground">บัญชีระบบ:</span>
 				<VolunteerAccountBadge status={accessStatus} showLogin={false} />
 				{#if accessStatus.kind !== 'none'}
@@ -298,7 +298,7 @@
 			{@const attendance = applicantAttendance(application, assignments, identityVerified, today)}
 			<li
 				class={[
-					'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-caption',
+					'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs',
 					shiftLabel === null ? 'border-amber-200 bg-amber-50/60' : 'border-border bg-background'
 				]}
 			>
@@ -321,9 +321,9 @@
 				</span>
 				<span class="inline-flex flex-wrap items-center gap-2">
 					{#if shiftLabel}
-						<span class="text-overline font-normal text-muted-foreground">{shiftLabel}</span>
+						<span class="text-xs font-normal text-muted-foreground">{shiftLabel}</span>
 					{:else}
-						<span class="inline-flex items-center gap-1 text-overline font-bold text-amber-700">
+						<span class="inline-flex items-center gap-1 text-xs font-bold text-amber-700">
 							<TriangleAlert class="h-3 w-3" />
 							กะนี้ถูกลบออกจากงานแล้ว
 						</span>
@@ -332,13 +332,13 @@
 						{@const seats = seatsOf(application)!}
 						{#if isFull(application)}
 							<span
-								class="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-overline font-bold text-rose-700 ring-1 ring-rose-200"
+								class="inline-flex items-center rounded-full bg-rose-50 px-2 py-0.5 text-xs font-bold text-rose-700 ring-1 ring-rose-200"
 								data-testid="applicant-shift-full"
 							>
 								กะเต็มแล้ว ({seats.held}/{seats.quota})
 							</span>
 						{:else}
-							<span class="text-overline font-normal text-muted-foreground tabular-nums">
+							<span class="text-xs font-normal text-muted-foreground tabular-nums">
 								ว่าง {seats.quota - seats.held} ที่ ({seats.held}/{seats.quota})
 							</span>
 						{/if}
@@ -379,7 +379,7 @@
 	</ul>
 
 	{#if !isPending && !several && (latest.reviewed_by || latest.reviewed_at || latest.review_notes)}
-		<p class="text-overline font-normal text-muted-foreground">
+		<p class="text-xs font-normal text-muted-foreground">
 			{#if latest.reviewed_by || latest.reviewed_at}
 				พิจารณาโดย {actorLabel(latest.reviewed_by) ?? '—'}{latest.reviewed_at
 					? ` · ${formatThaiShortDate(latest.reviewed_at)}`

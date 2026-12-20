@@ -218,7 +218,7 @@
 				<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
 					<CalendarDays class="h-4.5 w-4.5" />
 				</div>
-				<h2 class="text-heading font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
+				<h2 class="text-base font-bold text-foreground">ตารางกะและเช็คอินอาสาสมัคร</h2>
 			</div>
 		</div>
 
@@ -257,7 +257,7 @@
 			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-amber-900"
 		>
 			<CalendarDays class="mt-0.5 h-4 w-4 shrink-0" />
-			<p class="text-caption">
+			<p class="text-xs">
 				กำลังดูตารางกะของวันที่ <span class="font-bold">{dateFilter}</span> (ไม่ใช่วันนี้) — ตัวเลขสรุป
 				3 ช่องด้านบนยังนับเฉพาะวันนี้เสมอ
 			</p>
@@ -272,7 +272,7 @@
 		</div>
 	{:else if attendanceQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 		>
 			โหลดตารางกะไม่สำเร็จ: {attendanceQuery.error instanceof Error
 				? attendanceQuery.error.message
@@ -283,7 +283,7 @@
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
-			<p class="text-body font-medium">
+			<p class="text-sm font-medium">
 				{(attendanceQuery.data ?? []).length === 0
 					? isToday
 						? 'ยังไม่มีตารางกะของวันนี้'
@@ -313,7 +313,7 @@
 
 		{#if totalPages > 1}
 			<div class="flex flex-col items-center justify-between gap-3 pt-2 sm:flex-row">
-				<p class="text-caption text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					แสดงรายการที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
 						safePage * PAGE_SIZE,
 						totalFiltered

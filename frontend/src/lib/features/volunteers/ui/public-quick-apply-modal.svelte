@@ -635,8 +635,8 @@
 						<X class="h-5 w-5" />
 					</button>
 
-					<h2 class="mb-3 text-title-lg font-bold">{job.title}</h2>
-					<div class="flex flex-wrap items-center gap-4 text-caption text-white/80">
+					<h2 class="mb-3 text-2xl font-bold">{job.title}</h2>
+					<div class="flex flex-wrap items-center gap-4 text-xs text-white/80">
 						<span class="flex items-center gap-1.5">
 							<Building2 class="h-4 w-4 shrink-0" />
 							{job.shelter}
@@ -660,7 +660,7 @@
 				<form onsubmit={handleSubmit} novalidate class="px-6 py-6">
 					{#if errorMessage}
 						<div
-							class="mb-6 flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-caption text-danger"
+							class="mb-6 flex items-start gap-2.5 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-xs text-danger"
 						>
 							<AlertCircle class="mt-0.5 h-4 w-4 shrink-0" />
 							<span>{errorMessage}</span>
@@ -679,11 +679,11 @@
 								aria-modal="true"
 								tabindex="-1"
 							>
-								<h3 class="text-heading font-bold text-foreground">{t.existingTitle}</h3>
-								<p class="mt-2 text-body leading-relaxed text-muted-foreground">
+								<h3 class="text-base font-bold text-foreground">{t.existingTitle}</h3>
+								<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
 									{t.existingBody}
 								</p>
-								<div class="mt-4 space-y-3 rounded-xl bg-muted/30 p-4 text-body">
+								<div class="mt-4 space-y-3 rounded-xl bg-muted/30 p-4 text-sm">
 									<div class="flex items-center justify-between gap-3">
 										<span class="text-muted-foreground">{t.existingProfile}</span>
 										<span class="font-semibold text-foreground"
@@ -697,7 +697,7 @@
 										>
 									</div>
 									<div>
-										<p class="text-caption text-muted-foreground">{t.existingSkills}</p>
+										<p class="text-xs text-muted-foreground">{t.existingSkills}</p>
 										<p class="mt-1 font-medium text-foreground">
 											{preflightResult.existing_profile.existing_skills.join(', ') ||
 												t.existingSkillsNone}
@@ -705,7 +705,7 @@
 									</div>
 									{#if preflightResult.existing_profile.new_skills.length > 0}
 										<div>
-											<p class="text-caption text-muted-foreground">{t.existingNewSkills}</p>
+											<p class="text-xs text-muted-foreground">{t.existingNewSkills}</p>
 											<p class="mt-1 font-medium text-foreground">
 												{preflightResult.existing_profile.new_skills.join(', ')}
 											</p>
@@ -714,7 +714,7 @@
 								</div>
 								{#if preflightResult.existing_profile.new_controlled_skills.length > 0}
 									<div
-										class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-caption leading-relaxed text-amber-900"
+										class="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900"
 									>
 										{t.existingControlledNote}
 									</div>
@@ -727,7 +727,7 @@
 											confirmationOpen = false;
 											preflightResult = null;
 										}}
-										class="min-h-11 rounded-xl border border-border bg-muted/30 px-4 py-3 text-body font-bold text-foreground hover:bg-muted sm:flex-1"
+										class="min-h-11 rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm font-bold text-foreground hover:bg-muted sm:flex-1"
 									>
 										{t.existingCancel}
 									</button>
@@ -735,7 +735,7 @@
 										type="button"
 										disabled={isSubmitting}
 										onclick={submitApplication}
-										class="min-h-11 rounded-xl bg-primary px-4 py-3 text-body font-bold text-primary-foreground hover:bg-primary-strong disabled:opacity-70 sm:flex-[2]"
+										class="min-h-11 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground hover:bg-primary-strong disabled:opacity-70 sm:flex-[2]"
 									>
 										{isSubmitting ? t.existingSaving : t.existingConfirm}
 									</button>
@@ -757,43 +757,43 @@
 								aria-labelledby="apply-outcome-title"
 								tabindex="-1"
 							>
-								<h3 id="apply-outcome-title" class="text-heading font-bold text-foreground">
+								<h3 id="apply-outcome-title" class="text-base font-bold text-foreground">
 									{outcome.saved.length > 0 ? t.applyOutcomePartialTitle : t.applyOutcomeNoneTitle}
 								</h3>
 								{#if outcome.saved.length === 0}
-									<p class="mt-2 text-body leading-relaxed text-muted-foreground">
+									<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
 										{t.applyOutcomeNoneBody}
 									</p>
 								{/if}
 								{#if outcome.saved.length > 0}
-									<p class="mt-4 text-body font-bold text-foreground">
+									<p class="mt-4 text-sm font-bold text-foreground">
 										{t.applyOutcomeSaved}
 										{outcome.saved.length}
 										{t.shiftsUnit}
 									</p>
 									<ul class="mt-2 space-y-1.5">
 										{#each outcome.saved as result, index (`${result.shift_id}-${index}`)}
-											<li class="flex items-start gap-2 text-body text-foreground">
+											<li class="flex items-start gap-2 text-sm text-foreground">
 												<CheckCircle2 class="mt-0.5 h-4 w-4 shrink-0 text-success" />
 												<span class="tabular-nums">{shiftResultLabel(result.shift_id)}</span>
 											</li>
 										{/each}
 									</ul>
 								{/if}
-								<p class="mt-4 text-body font-bold text-foreground">
+								<p class="mt-4 text-sm font-bold text-foreground">
 									{t.applyOutcomeFailed}
 									{outcome.failed.length}
 									{t.shiftsUnit}
 								</p>
 								<ul class="mt-2 space-y-2">
 									{#each outcome.failed as result, index (`${result.shift_id}-${index}`)}
-										<li class="flex items-start gap-2 text-body">
+										<li class="flex items-start gap-2 text-sm">
 											<AlertCircle class="mt-0.5 h-4 w-4 shrink-0 text-danger" />
 											<span class="min-w-0">
 												<span class="block font-medium text-foreground tabular-nums"
 													>{shiftResultLabel(result.shift_id)}</span
 												>
-												<span class="block text-caption text-muted-foreground"
+												<span class="block text-xs text-muted-foreground"
 													>{shiftFailureReason(result)}</span
 												>
 											</span>
@@ -814,7 +814,7 @@
 													isSubmitting = false;
 												}
 											}}
-											class="min-h-11 rounded-xl bg-primary px-6 py-3 text-body font-bold text-primary-foreground hover:bg-primary-strong disabled:opacity-70"
+											class="min-h-11 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary-strong disabled:opacity-70"
 										>
 											{t.applyOutcomeContinue}
 										</button>
@@ -827,7 +827,7 @@
 												selectedShiftIds = selectedShiftIds.filter((id) => !failedIds.has(id));
 												applyOutcome = null;
 											}}
-											class="min-h-11 rounded-xl bg-primary px-6 py-3 text-body font-bold text-primary-foreground hover:bg-primary-strong"
+											class="min-h-11 rounded-xl bg-primary px-6 py-3 text-sm font-bold text-primary-foreground hover:bg-primary-strong"
 										>
 											{t.applyOutcomePickAgain}
 										</button>
@@ -839,7 +839,7 @@
 
 					{#if isPortalApplicant && applicantCredential && 'token' in applicantCredential}
 						<div
-							class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-caption text-amber-900"
+							class="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900"
 						>
 							<p class="font-bold">{t.portalNoteTitle}</p>
 							<p class="mt-1 leading-relaxed">
@@ -856,7 +856,7 @@
 								inputmode="tel"
 								maxlength={16}
 								placeholder="0812345678"
-								class="mt-1.5 w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-body outline-hidden focus:border-primary focus:ring-1 focus:ring-primary"
+								class="mt-1.5 w-full rounded-xl border border-amber-300 bg-white px-4 py-2.5 text-sm outline-hidden focus:border-primary focus:ring-1 focus:ring-primary"
 							/>
 						</div>
 					{/if}
@@ -866,7 +866,7 @@
 						{#if !isPortalApplicant}
 							<section>
 								<h3
-									class="mb-4 flex flex-wrap items-center gap-2 text-body font-bold text-foreground"
+									class="mb-4 flex flex-wrap items-center gap-2 text-sm font-bold text-foreground"
 								>
 									<User class="h-4 w-4 text-muted-foreground" />
 									{t.applyStep1Title}
@@ -874,10 +874,7 @@
 								<div class="space-y-4">
 									<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 										<div>
-											<label
-												for="firstName"
-												class="mb-1.5 block text-caption font-bold text-foreground"
-											>
+											<label for="firstName" class="mb-1.5 block text-xs font-bold text-foreground">
 												{t.applyFirstName} <span class="text-danger">*</span>
 											</label>
 											<input
@@ -888,14 +885,11 @@
 												readonly={isPortalApplicant}
 												aria-readonly={isPortalApplicant}
 												placeholder={t.firstNamePlaceholder}
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
 										</div>
 										<div>
-											<label
-												for="lastName"
-												class="mb-1.5 block text-caption font-bold text-foreground"
-											>
+											<label for="lastName" class="mb-1.5 block text-xs font-bold text-foreground">
 												{t.applyLastName} <span class="text-danger">*</span>
 											</label>
 											<input
@@ -906,16 +900,13 @@
 												readonly={isPortalApplicant}
 												aria-readonly={isPortalApplicant}
 												placeholder={t.lastNamePlaceholder}
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
 										</div>
 									</div>
 									<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 										<div>
-											<label
-												for="nickname"
-												class="mb-1.5 block text-caption font-bold text-foreground"
-											>
+											<label for="nickname" class="mb-1.5 block text-xs font-bold text-foreground">
 												{t.applyNickname}
 												<span class="font-normal text-muted-foreground">{t.applyOptional}</span>
 											</label>
@@ -926,14 +917,11 @@
 												readonly={isPortalApplicant}
 												aria-readonly={isPortalApplicant}
 												placeholder={t.nicknamePlaceholder}
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
 										</div>
 										<div>
-											<label
-												for="phone"
-												class="mb-1.5 block text-caption font-bold text-foreground"
-											>
+											<label for="phone" class="mb-1.5 block text-xs font-bold text-foreground">
 												{t.applyPhone} <span class="text-danger">*</span>
 											</label>
 											<input
@@ -946,19 +934,16 @@
 												inputmode="tel"
 												maxlength={16}
 												placeholder="0812345678"
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
-											<p class="mt-1 text-overline font-normal text-muted-foreground">
+											<p class="mt-1 text-xs font-normal text-muted-foreground">
 												{t.applyPhoneLimitHint}
 											</p>
 										</div>
 									</div>
 									<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 										<div>
-											<label
-												for="email"
-												class="mb-1.5 block text-caption font-bold text-foreground"
-											>
+											<label for="email" class="mb-1.5 block text-xs font-bold text-foreground">
 												{t.applyEmail}
 												<span class="font-normal text-muted-foreground">{t.applyOptional}</span>
 											</label>
@@ -969,13 +954,13 @@
 												readonly={isPortalApplicant}
 												aria-readonly={isPortalApplicant}
 												placeholder="volunteer@example.com"
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
 										</div>
 										<div>
 											<label
 												for="occupation"
-												class="mb-1.5 block text-caption font-bold text-foreground"
+												class="mb-1.5 block text-xs font-bold text-foreground"
 											>
 												{t.applyOccupation}
 												<span class="font-normal text-muted-foreground">{t.applyOptional}</span>
@@ -988,7 +973,7 @@
 												readonly={isPortalApplicant}
 												aria-readonly={isPortalApplicant}
 												placeholder={t.applyOccupationPlaceholder}
-												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-body outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
+												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
 										</div>
 									</div>
@@ -999,18 +984,18 @@
 						<!-- Shift selection; numbering is adjusted when the personal section is hidden. -->
 						<section>
 							<div class="mb-4 flex items-center justify-between">
-								<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
+								<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
 									<Clock class="h-4 w-4 text-muted-foreground" />
 									{shiftSectionTitle}
 								</h3>
 								{#if job.shifts && job.shifts.length > 1}
-									<span class="text-caption text-muted-foreground"
+									<span class="text-xs text-muted-foreground"
 										>{job.shifts.length} {t.applyShiftsAvailable}</span
 									>
 								{/if}
 							</div>
 							{#if job.shifts && job.shifts.length > 1}
-								<p class="-mt-2 mb-3 text-caption text-muted-foreground">{t.applyPickShiftsHint}</p>
+								<p class="-mt-2 mb-3 text-xs text-muted-foreground">{t.applyPickShiftsHint}</p>
 							{/if}
 
 							<!-- Shift picker as an agenda: one row per date, its times beside it. Every
@@ -1034,10 +1019,10 @@
 														? 'text-foreground'
 														: 'text-muted-foreground'}"
 												>
-													<span class="text-body font-bold whitespace-nowrap tabular-nums">
+													<span class="text-sm font-bold whitespace-nowrap tabular-nums">
 														{dayMonthLabel(group.date)}
 													</span>
-													<span class="text-caption">{weekdayLabel(group.date)}</span>
+													<span class="text-xs">{weekdayLabel(group.date)}</span>
 												</p>
 												<!-- Below 400px one full-width chip per time (time left, seats right) so nothing
 												     is cut off; two columns from 400px; a free-flowing row from 420px. -->
@@ -1090,11 +1075,11 @@
 															<span
 																class="flex flex-1 items-center justify-between gap-2 leading-tight min-[400px]:flex-col min-[400px]:items-start min-[400px]:justify-start min-[400px]:gap-0"
 															>
-																<span class="text-body font-bold whitespace-nowrap tabular-nums"
+																<span class="text-sm font-bold whitespace-nowrap tabular-nums"
 																	>{timeLabel}</span
 																>
 																<span
-																	class="text-caption font-semibold whitespace-nowrap {isBlocked
+																	class="text-xs font-semibold whitespace-nowrap {isBlocked
 																		? 'text-warning-foreground'
 																		: isFull
 																			? 'text-muted-foreground'
@@ -1112,7 +1097,7 @@
 											<button
 												type="button"
 												onclick={() => (showAllDates = true)}
-												class="min-h-11 w-full rounded-xl border border-dashed border-border px-4 py-2 text-body font-bold text-primary transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
+												class="min-h-11 w-full rounded-xl border border-dashed border-border px-4 py-2 text-sm font-bold text-primary transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
 											>
 												{t.applyMoreDatesPrefix}
 												{hiddenDateCount}
@@ -1125,18 +1110,18 @@
 										class="relative rounded-2xl border-2 border-primary/20 bg-card p-4 shadow-sm"
 									>
 										<div class="flex items-center justify-between">
-											<span class="text-caption font-bold text-foreground"
+											<span class="text-xs font-bold text-foreground"
 												>{t.applyDatePrefix} {activeShift.date}</span
 											>
 											<span class="rounded-full bg-primary p-0.5 text-primary-foreground">
 												<Check class="h-3 w-3" />
 											</span>
 										</div>
-										<p class="mt-1 text-body font-black text-primary">
+										<p class="mt-1 text-sm font-black text-primary">
 											{activeShift.time ||
 												`${activeShift.start_time} - ${activeShift.end_time}`}{t.timeSuffix}
 										</p>
-										<p class="mt-2 text-overline font-normal text-muted-foreground">
+										<p class="mt-2 text-xs font-normal text-muted-foreground">
 											{t.applyQuotaLabel}: {activeShift.quota}
 											{t.peopleUnit} ({t.confirmedCount}
 											{activeShift.confirmed}
@@ -1151,15 +1136,15 @@
 						<section>
 							<div class="mb-3 flex items-center justify-between">
 								<div>
-									<h3 class="flex items-center gap-2 text-body font-bold text-foreground">
+									<h3 class="flex items-center gap-2 text-sm font-bold text-foreground">
 										<Tag class="h-4 w-4 text-muted-foreground" />
 										{skillsSectionTitle}
 									</h3>
-									<p class="mt-0.5 text-overline font-normal text-muted-foreground">
+									<p class="mt-0.5 text-xs font-normal text-muted-foreground">
 										{t.applyStep3Subtitle}
 									</p>
 								</div>
-								<span class="text-caption font-bold text-primary">
+								<span class="text-xs font-bold text-primary">
 									{t.applySkillsSelected}
 									{formData.skills.length}
 									{t.skillsUnit}
@@ -1168,7 +1153,7 @@
 
 							{#if job?.skills_required && job.skills_required.length > 0}
 								<div
-									class="mb-3.5 flex items-center gap-2 rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle p-3 text-caption font-medium text-domain-volunteer-text"
+									class="mb-3.5 flex items-center gap-2 rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle p-3 text-xs font-medium text-domain-volunteer-text"
 								>
 									<Tag class="h-4 w-4 shrink-0 text-domain-volunteer" />
 									<span>{t.applySkillsSuggestion}</span>
@@ -1176,7 +1161,7 @@
 							{/if}
 
 							{#if isLoadingSkills}
-								<div class="flex items-center gap-2 py-4 text-caption text-muted-foreground">
+								<div class="flex items-center gap-2 py-4 text-xs text-muted-foreground">
 									<Loader2 class="h-4 w-4 animate-spin text-primary" />
 									<span>{t.applyLoadingSkills}</span>
 								</div>
@@ -1189,7 +1174,7 @@
 										<button
 											type="button"
 											onclick={() => toggleSkill(skill.code)}
-											class="flex cursor-pointer items-center gap-2 rounded-2xl border px-4 py-2.5 text-caption font-bold transition-all {isSelected
+											class="flex cursor-pointer items-center gap-2 rounded-2xl border px-4 py-2.5 text-xs font-bold transition-all {isSelected
 												? 'border-domain-volunteer-strong bg-domain-volunteer-strong text-white shadow-sm ring-2 ring-domain-volunteer-border'
 												: isSuggested
 													? 'border-domain-volunteer-border bg-domain-volunteer-subtle text-domain-volunteer-text hover:bg-domain-volunteer-border/40'
@@ -1207,7 +1192,7 @@
 
 											{#if isControlled}
 												<span
-													class="rounded-full px-1.5 py-0.5 text-overline font-black {isSelected
+													class="rounded-full px-1.5 py-0.5 text-xs font-black {isSelected
 														? 'bg-white/20 text-white'
 														: 'bg-warning/20 text-warning-foreground'}"
 												>
@@ -1217,7 +1202,7 @@
 
 											{#if isSuggested && !isSelected}
 												<span
-													class="rounded-full bg-primary/20 px-1.5 py-0.5 text-overline font-bold text-primary"
+													class="rounded-full bg-primary/20 px-1.5 py-0.5 text-xs font-bold text-primary"
 												>
 													{t.applyMatchesJobBadge}
 												</span>
@@ -1241,14 +1226,14 @@
 									class="mt-0.5 h-4 w-4 shrink-0 rounded border-border text-primary focus:ring-primary"
 								/>
 								<div>
-									<p class="text-caption leading-relaxed text-muted-foreground">
+									<p class="text-xs leading-relaxed text-muted-foreground">
 										<strong class="text-foreground">{t.applyPdpaTitle}</strong>
 										{t.applyPdpaText}
 									</p>
 								</div>
 							</label>
 							<div
-								class="mt-4 flex items-center justify-between border-t border-border/50 pt-3 text-overline font-normal text-muted-foreground"
+								class="mt-4 flex items-center justify-between border-t border-border/50 pt-3 text-xs font-normal text-muted-foreground"
 							>
 								<div class="flex items-center gap-1.5">
 									<ShieldAlert class="h-3 w-3" />
@@ -1269,14 +1254,14 @@
 						<button
 							type="button"
 							onclick={requestClose}
-							class="min-h-11 cursor-pointer rounded-2xl border border-border bg-muted/30 px-4 py-2.5 text-body font-bold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none sm:flex-1 sm:py-3"
+							class="min-h-11 cursor-pointer rounded-2xl border border-border bg-muted/30 px-4 py-2.5 text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none sm:flex-1 sm:py-3"
 						>
 							{t.applyCancelButton}
 						</button>
 						<button
 							type="submit"
 							disabled={isSubmitting}
-							class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-body font-bold text-primary-foreground shadow-sm transition-all hover:bg-primary-strong focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70 sm:flex-[2] sm:py-3"
+							class="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground shadow-sm transition-all hover:bg-primary-strong focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-70 sm:flex-[2] sm:py-3"
 						>
 							{isSubmitting ? t.applySubmitting : t.applySubmitButton}
 							{#if !isSubmitting}

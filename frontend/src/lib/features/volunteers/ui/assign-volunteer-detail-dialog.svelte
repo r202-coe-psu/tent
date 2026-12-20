@@ -52,7 +52,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="max-h-[88vh] gap-0 overflow-hidden p-0 sm:max-w-xl">
 		<div class="border-b border-border bg-muted/30 px-6 py-5">
-			<Dialog.Title class="flex items-start gap-3 text-heading font-bold">
+			<Dialog.Title class="flex items-start gap-3 text-base font-bold">
 				<span
 					class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
 				>
@@ -61,7 +61,7 @@
 				<span class="min-w-0">
 					<span class="block truncate">{fullName}</span>
 					{#if volunteer}
-						<span class="mt-1 block text-caption font-normal text-muted-foreground">
+						<span class="mt-1 block text-xs font-normal text-muted-foreground">
 							รหัสอาสา {volunteer.volunteer_code}
 						</span>
 					{/if}
@@ -74,21 +74,21 @@
 				<div class="flex flex-wrap items-center gap-2">
 					{#if volunteer.identity_verified}
 						<span
-							class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-caption font-semibold text-emerald-700 ring-1 ring-emerald-200"
+							class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-200"
 						>
 							<BadgeCheck class="h-3.5 w-3.5" />
 							ยืนยันตัวตนแล้ว
 						</span>
 					{:else}
 						<span
-							class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-caption font-semibold text-amber-700 ring-1 ring-amber-200"
+							class="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700 ring-1 ring-amber-200"
 						>
 							<Clock3 class="h-3.5 w-3.5" />
 							รอยืนยันตัวตน
 						</span>
 					{/if}
 					<span
-						class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-caption font-medium text-muted-foreground"
+						class="inline-flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground"
 					>
 						<BriefcaseBusiness class="h-3.5 w-3.5" />
 						{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่' : 'อาสาสมัคร'}
@@ -97,35 +97,29 @@
 
 				<div class="rounded-xl border border-border bg-card p-4">
 					<div class="flex items-center justify-between gap-3">
-						<h3 class="text-body font-bold">สถานะในกะนี้</h3>
+						<h3 class="text-sm font-bold">สถานะในกะนี้</h3>
 						{#if candidate.state.kind === 'available'}
-							<span
-								class="inline-flex items-center gap-1.5 text-caption font-semibold text-emerald-700"
-							>
+							<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
 								<CircleCheck class="h-3.5 w-3.5" /> ว่างในกะนี้
 							</span>
 						{:else if candidate.state.kind === 'accepted'}
-							<span
-								class="inline-flex items-center gap-1.5 text-caption font-semibold text-emerald-700"
-							>
+							<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
 								<CircleCheck class="h-3.5 w-3.5" /> อยู่ในกะนี้แล้ว
 							</span>
 						{:else}
-							<span
-								class="inline-flex items-center gap-1.5 text-caption font-semibold text-rose-700"
-							>
+							<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-700">
 								<TriangleAlert class="h-3.5 w-3.5" /> เวลาชนกะอื่น
 							</span>
 						{/if}
 					</div>
 					{#if candidate.state.kind === 'collision'}
-						<p class="mt-2 text-caption text-rose-700">
+						<p class="mt-2 text-xs text-rose-700">
 							{candidate.state.jobTitle} · {candidate.state.startTime}–{candidate.state.endTime} น.
 						</p>
 					{/if}
 				</div>
 
-				<div class="grid grid-cols-1 gap-2 text-body sm:grid-cols-2">
+				<div class="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
 					<div class="flex min-w-0 items-center gap-2 rounded-lg bg-muted/50 px-3 py-2.5">
 						<Phone class="h-4 w-4 shrink-0 text-primary" />
 						<span class="truncate">{volunteer.phone ?? 'ไม่ระบุเบอร์โทร'}</span>
@@ -145,27 +139,25 @@
 				</div>
 
 				<div>
-					<h3 class="inline-flex items-center gap-1.5 text-body font-bold">
+					<h3 class="inline-flex items-center gap-1.5 text-sm font-bold">
 						<Tag class="h-4 w-4 text-primary" /> ทักษะ
 					</h3>
 					{#if skills.length > 0}
 						<div class="mt-2 flex flex-wrap gap-1.5">
 							{#each skills as skill (skill.code)}
-								<span
-									class="rounded-md bg-muted px-2 py-1 text-caption font-medium text-foreground"
-								>
+								<span class="rounded-md bg-muted px-2 py-1 text-xs font-medium text-foreground">
 									{skill.label}
 								</span>
 							{/each}
 						</div>
 					{:else}
-						<p class="mt-2 text-caption text-muted-foreground">ยังไม่มีข้อมูลทักษะ</p>
+						<p class="mt-2 text-xs text-muted-foreground">ยังไม่มีข้อมูลทักษะ</p>
 					{/if}
 				</div>
 
 				{#if !volunteer.identity_verified}
 					<p
-						class="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-caption text-amber-800 ring-1 ring-amber-200"
+						class="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2.5 text-xs text-amber-800 ring-1 ring-amber-200"
 					>
 						<ShieldCheck class="mt-0.5 h-4 w-4 shrink-0" />
 						สถานะนี้เป็นข้อมูลประกอบการมอบหมาย กรุณาตรวจสอบเอกสารตามขั้นตอนของศูนย์ก่อนให้เข้าปฏิบัติงาน
@@ -187,7 +179,7 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="px-6 py-10 text-center text-body text-muted-foreground">ไม่พบข้อมูลอาสาสมัคร</div>
+			<div class="px-6 py-10 text-center text-sm text-muted-foreground">ไม่พบข้อมูลอาสาสมัคร</div>
 		{/if}
 	</Dialog.Content>
 </Dialog.Root>

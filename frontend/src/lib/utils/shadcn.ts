@@ -1,12 +1,5 @@
 import { clsx, type ClassValue } from 'clsx';
-import { extendTailwindMerge } from 'tailwind-merge';
-
-/** Type-scale tokens from `app.css` (`--text-title-lg` …) — without this twMerge reads `text-body` as a colour. */
-export const TYPE_SCALE = ['title-lg', 'title', 'heading', 'body', 'caption', 'overline'] as const;
-
-const twMerge = extendTailwindMerge({
-	extend: { classGroups: { 'font-size': [{ text: [...TYPE_SCALE] }] } }
-});
+import { twMerge } from 'tailwind-merge';
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));

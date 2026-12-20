@@ -102,11 +102,11 @@
 				จัดการบัญชีผู้ใช้
 			</Button>
 		{:else if managerCannotReach}
-			<p class="text-caption text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				ให้ผู้ประสานงานอาสาสมัครออกสิทธิ์อีกครั้ง หรือผู้ดูแลระบบจัดการบัญชี
 			</p>
 		{:else if accountSuspended}
-			<p class="text-caption text-muted-foreground">บัญชีถูกระงับโดยผู้ดูแลระบบ</p>
+			<p class="text-xs text-muted-foreground">บัญชีถูกระงับโดยผู้ดูแลระบบ</p>
 		{:else if profileClosed}
 			<!-- Nothing here: the card's "เปิดใช้งานอีกครั้ง" is the way back. -->
 		{:else if needsVerification && hideVerify}

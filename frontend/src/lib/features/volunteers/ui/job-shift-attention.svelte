@@ -81,7 +81,7 @@
 				<li
 					data-testid="shift-attention-group"
 					data-timing={row.timing}
-					class="pt-1 text-overline font-bold tracking-wide {TIMING_HEADING[row.timing]}"
+					class="pt-1 text-xs font-bold tracking-wide {TIMING_HEADING[row.timing]}"
 					aria-hidden="true"
 				>
 					{TIMING_LABEL[row.timing]}
@@ -91,7 +91,7 @@
 				data-testid="shift-attention-row"
 				data-shift-id={row.id}
 				data-timing={row.timing}
-				class="grid grid-cols-[1fr_auto] items-center gap-x-2 text-overline {row.timing === 'today'
+				class="grid grid-cols-[1fr_auto] items-center gap-x-2 text-xs {row.timing === 'today'
 					? 'rounded-md bg-primary/10 px-1.5 py-1 font-medium'
 					: row.timing === 'past'
 						? 'opacity-60'

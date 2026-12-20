@@ -106,25 +106,25 @@
 <div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50 p-4">
 	<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 		<label class="space-y-1">
-			<span class="text-body font-semibold text-slate-700">วันที่เริ่มสร้างกะ</span>
+			<span class="text-sm font-semibold text-slate-700">วันที่เริ่มสร้างกะ</span>
 			<DatePicker bind:value={startDate} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-body font-semibold text-slate-700">วันที่สิ้นสุด</span>
+			<span class="text-sm font-semibold text-slate-700">วันที่สิ้นสุด</span>
 			<DatePicker bind:value={endDate} {disabled} />
 		</label>
 	</div>
 	<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
 		<label class="space-y-1">
-			<span class="text-body font-semibold text-slate-700">เวลาเข้ากะ</span>
+			<span class="text-sm font-semibold text-slate-700">เวลาเข้ากะ</span>
 			<TimePicker bind:value={startTime} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-body font-semibold text-slate-700">เวลาออกกะ</span>
+			<span class="text-sm font-semibold text-slate-700">เวลาออกกะ</span>
 			<TimePicker bind:value={endTime} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-body font-semibold text-slate-700">จำนวนคนต่อกะ</span>
+			<span class="text-sm font-semibold text-slate-700">จำนวนคนต่อกะ</span>
 			<Input
 				type="number"
 				min="1"
@@ -145,7 +145,7 @@
 
 	<div class="space-y-2">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<span class="text-body font-semibold text-slate-700">วันในสัปดาห์ที่ต้องการเปิดกะ</span>
+			<span class="text-sm font-semibold text-slate-700">วันในสัปดาห์ที่ต้องการเปิดกะ</span>
 			<div class="flex flex-wrap gap-1">
 				<Button
 					type="button"
@@ -189,7 +189,7 @@
 					variant={active ? 'default' : 'outline'}
 					aria-pressed={active}
 					class={[
-						'h-auto min-h-11 w-full flex-col justify-center gap-0 px-1 py-1.5 text-caption leading-tight whitespace-normal',
+						'h-auto min-h-11 w-full flex-col justify-center gap-0 px-1 py-1.5 text-xs leading-tight whitespace-normal',
 						outOfRange && 'border-dashed opacity-60'
 					]}
 					{disabled}
@@ -204,7 +204,7 @@
 						>
 					</span>
 					{#if outOfRange}
-						<span class="text-caption font-normal">ไม่มีในช่วงนี้</span>
+						<span class="text-xs font-normal">ไม่มีในช่วงนี้</span>
 					{/if}
 				</Button>
 			{/each}
@@ -214,17 +214,17 @@
 	{#if blocker}
 		<p
 			role="alert"
-			class="rounded-lg border border-red-200 bg-red-50 p-3 text-body font-medium text-red-900"
+			class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-900"
 		>
 			{blocker}
 		</p>
 	{:else if check.missing.length > 0}
-		<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-body text-amber-900">
+		<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
 			ช่วงวันที่ที่เลือกไม่มีวัน{missingNames} — จะสร้างเฉพาะวันที่อยู่ในช่วง
 			<span class="font-semibold tabular-nums">{check.count}</span> กะ
 		</p>
 	{:else if check.count > 0}
-		<p class="text-body text-slate-600">
+		<p class="text-sm text-slate-600">
 			จะสร้าง <span class="font-semibold text-slate-900 tabular-nums">{check.count}</span> กะ
 		</p>
 	{/if}

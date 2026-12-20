@@ -118,11 +118,11 @@
 		</div>
 
 		<div class="min-w-0">
-			<h3 class="truncate text-heading leading-snug font-bold text-foreground" title={job.title}>
+			<h3 class="truncate text-base leading-snug font-bold text-foreground" title={job.title}>
 				{job.title}
 			</h3>
 			<p
-				class="mt-1 truncate text-caption leading-relaxed text-muted-foreground"
+				class="mt-1 truncate text-xs leading-relaxed text-muted-foreground"
 				title={job.description}
 			>
 				{job.description}
@@ -131,17 +131,17 @@
 
 		{#if skillLabels.length > 0}
 			<div class="flex min-w-0 items-start gap-2">
-				<span class="shrink-0 pt-0.5 text-overline font-semibold text-muted-foreground">ทักษะ</span>
+				<span class="shrink-0 pt-0.5 text-xs font-semibold text-muted-foreground">ทักษะ</span>
 				<div class="flex min-w-0 flex-1 flex-wrap items-center gap-1">
 					{#each skillLabels.slice(0, 2) as skill (skill.value)}
 						<Badge
 							variant="outline"
-							class="h-auto min-h-5 max-w-full text-overline leading-snug font-normal whitespace-normal"
+							class="h-auto min-h-5 max-w-full text-xs leading-snug font-normal whitespace-normal"
 							title={skill.entry?.label}>{skill.entry?.label}</Badge
 						>
 					{/each}
 					{#if skillLabels.length > 2}
-						<span class="shrink-0 text-overline font-semibold text-muted-foreground">
+						<span class="shrink-0 text-xs font-semibold text-muted-foreground">
 							+{skillLabels.length - 2}
 						</span>
 					{/if}
@@ -152,7 +152,7 @@
 		<JobShiftAttention {job} {assignments} />
 
 		<div class="mt-auto border-t border-border pt-4">
-			<div class="space-y-2 text-caption text-muted-foreground">
+			<div class="space-y-2 text-xs text-muted-foreground">
 				<div class="flex min-w-0 items-center gap-2">
 					<CalendarClock class="h-3.5 w-3.5 shrink-0 text-primary" />
 					<span class="truncate" title={shiftRangeLabel}

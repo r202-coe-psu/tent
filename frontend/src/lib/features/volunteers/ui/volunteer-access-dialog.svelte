@@ -320,8 +320,8 @@
 				<KeyRound class="h-4.5 w-4.5" />
 			</div>
 			<div class="min-w-0">
-				<Dialog.Title class="text-heading font-bold">{title}</Dialog.Title>
-				<p class="text-caption text-muted-foreground">{fullName} ({volunteer.volunteer_code})</p>
+				<Dialog.Title class="text-base font-bold">{title}</Dialog.Title>
+				<p class="text-xs text-muted-foreground">{fullName} ({volunteer.volunteer_code})</p>
 			</div>
 		</div>
 
@@ -329,10 +329,10 @@
 			{#if standing.kind === 'active'}
 				<div
 					role="status"
-					class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-body text-emerald-800"
+					class="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-800"
 				>
 					<p class="font-semibold">บัญชี ({grantedAccount}) มีสิทธิ์ในศูนย์นี้อยู่แล้ว</p>
-					<p class="mt-0.5 text-caption">
+					<p class="mt-0.5 text-xs">
 						{#if grants.length > 0}
 							เลือกบทบาทและวันหมดอายุใหม่เพื่อแก้ไขหรือต่ออายุ บทบาทที่เลือกจะแทนที่บทบาทเดิม
 						{:else}
@@ -340,7 +340,7 @@
 						{/if}
 					</p>
 					{#if standing.permanentRoles.length > 0}
-						<p class="mt-1 text-caption">
+						<p class="mt-1 text-xs">
 							สิทธิ์ถาวรจากผู้จัดการศูนย์: {standing.permanentRoles.map(roleOptionLabel).join(', ')}
 							(แก้ได้ที่หน้าผู้ใช้งาน)
 						</p>
@@ -349,13 +349,13 @@
 			{:else if standing.kind === 'lapsed'}
 				<div
 					role="status"
-					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-body text-amber-900"
+					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
 				>
 					<p class="font-semibold">
 						บัญชี ({grantedAccount}) มีอยู่แล้ว แต่ยังไม่มีสิทธิ์ในศูนย์นี้
 					</p>
 					{#if standing.lastEnded && lastEndedParts}
-						<p class="mt-0.5 text-caption">
+						<p class="mt-0.5 text-xs">
 							สิทธิ์ล่าสุด{standing.lastEnded.role
 								? ` (${roleOptionLabel(standing.lastEnded.role)})`
 								: ''}
@@ -368,14 +368,14 @@
 							{/if}
 						</p>
 					{/if}
-					<p class="mt-0.5 text-caption">ออกสิทธิ์อีกครั้งได้เลย รหัสผ่านเดิมของบัญชีไม่เปลี่ยน</p>
+					<p class="mt-0.5 text-xs">ออกสิทธิ์อีกครั้งได้เลย รหัสผ่านเดิมของบัญชีไม่เปลี่ยน</p>
 				</div>
 			{/if}
 			<div
 				class="space-y-3 rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle p-3"
 			>
-				<p class="text-caption font-bold text-domain-volunteer-text">ข้อมูลผู้ใช้งานใหม่</p>
-				<div class="grid grid-cols-1 gap-3 text-caption sm:grid-cols-2">
+				<p class="text-xs font-bold text-domain-volunteer-text">ข้อมูลผู้ใช้งานใหม่</p>
+				<div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
 					<div>
 						<p class="text-domain-volunteer-text">ชนิดคน:</p>
 						<p class="font-semibold text-foreground">อาสาสมัคร</p>
@@ -398,7 +398,7 @@
 			<div class="space-y-1.5">
 				<p
 					id={`volunteer-access-role-label-${volunteer._id}`}
-					class="text-caption font-bold text-foreground"
+					class="text-xs font-bold text-foreground"
 				>
 					บทบาท/สิทธิ์ใช้งานระบบ <span class="text-destructive">*</span>
 				</p>
@@ -417,7 +417,7 @@
 						>
 							<Label
 								for={`volunteer-access-role-${volunteer._id}-${capability}`}
-								class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-body font-medium text-foreground"
+								class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm font-medium text-foreground"
 							>
 								<RadioGroup.Item
 									id={`volunteer-access-role-${volunteer._id}-${capability}`}
@@ -427,7 +427,7 @@
 								<span class="flex min-w-0 flex-col">
 									<span>{roleOptionLabel(capability)}</span>
 									{#if permanentRoles.includes(capability)}
-										<span class="text-overline font-normal text-muted-foreground"
+										<span class="text-xs font-normal text-muted-foreground"
 											>{MANAGER_GIVEN_NOTE}</span
 										>
 									{/if}
@@ -442,7 +442,7 @@
 								>
 									<Info class="size-4" />
 								</Popover.Trigger>
-								<Popover.Content class="max-w-[280px] p-3 text-body" align="end" side="top">
+								<Popover.Content class="max-w-[280px] p-3 text-sm" align="end" side="top">
 									{STAFF_CAPABILITY_DESCRIPTIONS[capability]}
 								</Popover.Content>
 							</Popover.Root>
@@ -452,12 +452,12 @@
 				{#if roleError}
 					<p
 						id={`volunteer-access-role-error-${volunteer._id}`}
-						class="text-body font-medium text-destructive"
+						class="text-sm font-medium text-destructive"
 					>
 						{roleError}
 					</p>
 				{/if}
-				<p class="text-overline font-normal text-muted-foreground">
+				<p class="text-xs font-normal text-muted-foreground">
 					{#if limited}
 						* ผู้ประสานงานออกสิทธิ์ได้เฉพาะบทบาทเหล่านี้ ในศูนย์พักพิงนี้ แก้ไข ต่ออายุ ย่นอายุ
 						หรือถอนสิทธิ์ที่ออกให้ในศูนย์นี้ได้ ไม่ว่าใครเป็นผู้ออก (สิทธิ์ที่ผู้จัดการศูนย์ให้
@@ -470,12 +470,12 @@
 
 			{#if limited && grantedAccount && grants.length > 0}
 				<div class="space-y-2 rounded-xl border border-border p-4">
-					<p class="text-caption font-bold text-foreground">
+					<p class="text-xs font-bold text-foreground">
 						สิทธิ์ที่ออกให้บัญชี ({grantedAccount}) แล้ว
 					</p>
 					<ul class="divide-y divide-border">
 						{#each grants as grant (grant.role)}
-							<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-caption">
+							<li class="flex flex-wrap items-center justify-between gap-2 py-2 text-xs">
 								<div class="min-w-0">
 									<p class="font-semibold text-foreground">{roleOptionLabel(grant.role)}</p>
 									<p class="text-muted-foreground">
@@ -522,7 +522,7 @@
 				<div class="space-y-1.5">
 					<label
 						for={`volunteer-access-expiry-${volunteer._id}`}
-						class="block text-caption font-bold text-foreground"
+						class="block text-xs font-bold text-foreground"
 					>
 						วันหมดอายุของสิทธิ์ <span class="text-destructive">*</span>
 					</label>
@@ -538,27 +538,27 @@
 						/>
 					</div>
 					{#if currentGrant}
-						<p class="text-caption font-medium text-foreground" data-testid="previous-expiry">
+						<p class="text-xs font-medium text-foreground" data-testid="previous-expiry">
 							เดิม: {grantExpiryLabel(currentGrant)}{currentGrant.granted_by
 								? ` · ออกโดย ${currentGrant.granted_by}`
 								: ''}
 						</p>
 					{/if}
-					<p class="text-overline font-normal text-muted-foreground">
+					<p class="text-xs font-normal text-muted-foreground">
 						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ
 					</p>
 				</div>
 
 				{#if submitError}
-					<p role="alert" class="text-body font-medium text-destructive">{submitError}</p>
+					<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
 				{/if}
 			{/if}
 			{#if blockedReason}
-				<p role="alert" class="text-body font-medium text-destructive">{blockedReason}</p>
+				<p role="alert" class="text-sm font-medium text-destructive">{blockedReason}</p>
 			{/if}
 
 			<div class="space-y-3 rounded-xl border border-border p-4">
-				<p class="flex items-center gap-1.5 text-caption font-bold text-foreground">
+				<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 					<Lock class="h-3.5 w-3.5" />
 					กำหนดบัญชีผู้ใช้งานระบบ
 				</p>
@@ -567,7 +567,7 @@
 					<div class="space-y-1.5">
 						<span
 							id={`volunteer-access-username-label-${volunteer._id}`}
-							class="flex items-center gap-1.5 text-caption font-semibold text-foreground"
+							class="flex items-center gap-1.5 text-xs font-semibold text-foreground"
 						>
 							<Mail class="h-3.5 w-3.5" />
 							Username เข้าสู่ระบบ
@@ -576,13 +576,13 @@
 							id={`volunteer-access-username-${volunteer._id}`}
 							aria-labelledby={`volunteer-access-username-label-${volunteer._id}`}
 							data-testid="existing-username"
-							class="min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-body font-medium break-all text-foreground"
+							class="min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-sm font-medium break-all text-foreground"
 						>
 							{email}
 						</p>
 					</div>
 					<p
-						class="flex items-center gap-1.5 rounded-lg border border-border p-3 text-caption text-muted-foreground"
+						class="flex items-center gap-1.5 rounded-lg border border-border p-3 text-xs text-muted-foreground"
 					>
 						<KeyRound class="h-3.5 w-3.5 shrink-0" />
 						บัญชีนี้มีอยู่แล้ว การออกสิทธิ์ไม่เปลี่ยนรหัสผ่านเดิม
@@ -590,14 +590,11 @@
 				{:else}
 					<div class="space-y-1.5">
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<span class="flex items-center gap-1.5 text-caption font-semibold text-foreground">
+							<span class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
 								<Mail class="h-3.5 w-3.5" />
 								อีเมลสำหรับใช้เป็น Username เข้าสู่ระบบ <span class="text-destructive">*</span>
 							</span>
-							<Badge
-								variant="outline"
-								class="border-amber-300 text-overline font-normal text-amber-700"
-							>
+							<Badge variant="outline" class="border-amber-300 text-xs font-normal text-amber-700">
 								กรอกอีเมลเพื่ออัปเดตลงโปรไฟล์อัตโนมัติ
 							</Badge>
 						</div>
@@ -610,7 +607,7 @@
 							class="h-11"
 							placeholder="เช่น volunteer@example.com หรือ volunteer@gmail.com"
 						/>
-						<p class="text-overline font-normal text-muted-foreground">
+						<p class="text-xs font-normal text-muted-foreground">
 							* เมื่อบันทึก ระบบจะใช้อีเมลนี้เป็น Username เข้าสู่ระบบ
 							และบันทึกอัปเดตลงในโปรไฟล์อาสาสมัครให้อัตโนมัติ
 						</p>
@@ -619,7 +616,7 @@
 					<div class="space-y-1.5 rounded-lg border border-border p-3">
 						<label
 							for={`volunteer-access-password-${volunteer._id}`}
-							class="flex items-center gap-1.5 text-caption font-semibold text-foreground"
+							class="flex items-center gap-1.5 text-xs font-semibold text-foreground"
 						>
 							<KeyRound class="h-3.5 w-3.5" />
 							รหัสผ่านสำหรับบัญชีใหม่ <span class="text-destructive">*</span>
@@ -679,19 +676,19 @@
 						{#if passwordError}
 							<p
 								id={`volunteer-access-password-error-${volunteer._id}`}
-								class="text-body font-medium text-destructive"
+								class="text-sm font-medium text-destructive"
 							>
 								{passwordError}
 							</p>
 						{/if}
 						{#if loginPhone}
-							<p class="text-overline font-normal text-muted-foreground">
+							<p class="text-xs font-normal text-muted-foreground">
 								ค่าเริ่มต้นคือเบอร์โทรศัพท์ของอาสาสมัคร
 								และจะบังคับเปลี่ยนรหัสผ่านในการเข้าสู่ระบบครั้งแรก หากเปลี่ยนเป็นรหัสอื่น
 								ต้องมีอย่างน้อย 10 ตัวอักษร พร้อมตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก ตัวเลข และอักขระพิเศษ
 							</p>
 						{:else}
-							<p class="text-overline font-normal text-muted-foreground">
+							<p class="text-xs font-normal text-muted-foreground">
 								อาสาสมัครไม่มีเบอร์มือถือ 10 หลัก จึงใช้เบอร์เป็นรหัสผ่านเริ่มต้นไม่ได้
 								และบัญชีจะไม่มีเบอร์ กรุณาตั้งรหัสผ่านเองหรือกด "สร้างรหัส" (อย่างน้อย 10 ตัวอักษร
 								พร้อมตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก ตัวเลข และอักขระพิเศษ)
@@ -699,7 +696,7 @@
 								และเมื่อเข้าสู่ระบบครั้งแรกจะต้องตั้งรหัสผ่านใหม่และคำถามความปลอดภัยเหมือนบัญชีอื่น
 							</p>
 						{/if}
-						<p class="text-overline font-normal text-muted-foreground">
+						<p class="text-xs font-normal text-muted-foreground">
 							หากสร้างบัญชีแล้วแต่บันทึกโปรไฟล์ไม่สำเร็จ ให้ลองอีกครั้งด้วยอีเมลและบทบาทเดิม
 							ระบบจะผูกบัญชีที่สร้างไว้โดยไม่เปลี่ยนรหัสผ่านเดิม
 						</p>

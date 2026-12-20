@@ -152,11 +152,11 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
 		<div class="border-b border-border px-6 py-4">
-			<Dialog.Title class="flex items-center gap-2 text-heading font-bold">
+			<Dialog.Title class="flex items-center gap-2 text-base font-bold">
 				<History class="h-4.5 w-4.5 text-primary" />
 				ประวัติการเช็คอินและการตรวจสอบ
 			</Dialog.Title>
-			<p class="mt-1 text-caption text-muted-foreground">
+			<p class="mt-1 text-xs text-muted-foreground">
 				บันทึกย้อนหลังการลงเวลาเข้า-ออก
 				แยกชัดเจนระหว่างอาสาสมัครทำรายการเองและเจ้าหน้าที่ดำเนินการให้ (เช็คอินให้ / เช็คอินแทน)
 			</p>
@@ -213,41 +213,41 @@
 
 		<div class="flex-1 space-y-3 overflow-y-auto px-6 py-4">
 			{#if loading}
-				<p class="py-10 text-center text-body text-muted-foreground">กำลังโหลดประวัติ…</p>
+				<p class="py-10 text-center text-sm text-muted-foreground">กำลังโหลดประวัติ…</p>
 			{:else if filteredEvents.length === 0}
-				<p class="py-10 text-center text-body text-muted-foreground">
+				<p class="py-10 text-center text-sm text-muted-foreground">
 					ไม่มีประวัติการเช็คอิน/เช็คเอาต์
 				</p>
 			{:else}
 				{#each filteredEvents as event (event.key)}
 					<div class="rounded-xl border border-border p-3.5">
 						<div class="flex flex-wrap items-center gap-2">
-							<span class="text-body font-bold text-foreground">{event.volunteerName}</span>
+							<span class="text-sm font-bold text-foreground">{event.volunteerName}</span>
 							{#if event.kind === 'check_out'}
 								<span
-									class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-overline font-bold text-amber-700 ring-1 ring-amber-200"
+									class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700 ring-1 ring-amber-200"
 								>
 									<LogOut class="h-3 w-3" />
 									เช็คเอาต์
 								</span>
 							{:else}
 								<span
-									class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-overline font-bold text-emerald-700 ring-1 ring-emerald-200"
+									class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 ring-1 ring-emerald-200"
 								>
 									<LogIn class="h-3 w-3" />
 									เช็คอิน
 								</span>
 							{/if}
-							<span class="ml-auto text-overline font-normal text-muted-foreground"
+							<span class="ml-auto text-xs font-normal text-muted-foreground"
 								>{formatTs(event.ts)}</span
 							>
 						</div>
 						<dl class="mt-3 grid grid-cols-[4rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-2">
-							<dt class="text-caption text-muted-foreground">ทำโดย</dt>
-							<dd class="flex flex-wrap items-center gap-x-2 gap-y-1 text-body text-foreground">
+							<dt class="text-xs text-muted-foreground">ทำโดย</dt>
+							<dd class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-foreground">
 								<span class="font-medium">{event.actorLine}</span>
 								<span
-									class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-overline font-medium text-muted-foreground"
+									class="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground"
 								>
 									{#if event.group === 'self'}
 										<Smartphone class="h-3 w-3" />
@@ -257,8 +257,8 @@
 									{event.sourceLabel}
 								</span>
 							</dd>
-							<dt class="text-caption text-muted-foreground">เหตุผล</dt>
-							<dd class="text-body break-words text-foreground">{event.noteLine}</dd>
+							<dt class="text-xs text-muted-foreground">เหตุผล</dt>
+							<dd class="text-sm break-words text-foreground">{event.noteLine}</dd>
 						</dl>
 					</div>
 				{/each}

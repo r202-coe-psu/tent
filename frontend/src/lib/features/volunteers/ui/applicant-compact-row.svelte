@@ -37,15 +37,15 @@
 <li class="rounded-xl border border-border bg-background" data-testid="applicant-compact-row">
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5">
 		<div class="min-w-0 flex-1 basis-56">
-			<p class="truncate text-body font-bold text-foreground">
+			<p class="truncate text-sm font-bold text-foreground">
 				{name ?? 'ไม่พบข้อมูลอาสาสมัครในทะเบียน'}
-				{#if code}<span class="ml-1 font-mono text-caption font-medium text-muted-foreground"
+				{#if code}<span class="ml-1 font-mono text-xs font-medium text-muted-foreground"
 						>{code}</span
 					>{/if}
 			</p>
-			<p class="truncate text-caption text-muted-foreground tabular-nums">{shiftLine}</p>
+			<p class="truncate text-xs text-muted-foreground tabular-nums">{shiftLine}</p>
 		</div>
-		<span class="shrink-0 rounded-full px-2 py-0.5 text-overline font-bold ring-1 {chip.class}">
+		<span class="shrink-0 rounded-full px-2 py-0.5 text-xs font-bold ring-1 {chip.class}">
 			{chip.label}
 		</span>
 		<ShiftAttendanceAction
@@ -56,7 +56,7 @@
 		/>
 		<button
 			type="button"
-			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-caption font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+			class="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
 			aria-expanded={open}
 			onclick={() => (open = !open)}
 		>

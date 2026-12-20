@@ -76,44 +76,43 @@
 			<!-- Form area -->
 			<div class="lg:col-span-2">
 				<div class="rounded-3xl border border-border bg-card p-6 shadow-sm md:p-8">
-					<h2 class="text-heading font-bold text-foreground">{t.registerTitle}</h2>
-					<p class="mt-1 text-caption text-muted-foreground">
+					<h2 class="text-base font-bold text-foreground">{t.registerTitle}</h2>
+					<p class="mt-1 text-xs text-muted-foreground">
 						{t.registerIntro}
 					</p>
 
 					<form onsubmit={(e) => e.preventDefault()} class="mt-6 space-y-5">
 						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 							<div class="flex flex-col gap-1.5">
-								<label class="text-caption font-bold text-foreground" for="fullname"
+								<label class="text-xs font-bold text-foreground" for="fullname"
 									>{t.fullNameLabel}</label
 								>
 								<input
 									id="fullname"
 									type="text"
 									placeholder={t.fullNamePlaceholder}
-									class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-caption text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
+									class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-xs text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
 								/>
 							</div>
 							<div class="flex flex-col gap-1.5">
-								<label class="text-caption font-bold text-foreground" for="emergency-phone"
+								<label class="text-xs font-bold text-foreground" for="emergency-phone"
 									>{t.emergencyPhoneLabel}</label
 								>
 								<input
 									id="emergency-phone"
 									type="text"
 									placeholder="08X-XXX-XXXX"
-									class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-caption text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
+									class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-xs text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
 								/>
 							</div>
 						</div>
 
 						<div class="flex flex-col gap-1.5">
-							<label class="text-caption font-bold text-foreground" for="shelter"
-								>{t.shelterLabel}</label
+							<label class="text-xs font-bold text-foreground" for="shelter">{t.shelterLabel}</label
 							>
 							<select
 								id="shelter"
-								class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-caption text-foreground outline-hidden focus:ring-1 focus:ring-domain-volunteer-strong"
+								class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-xs text-foreground outline-hidden focus:ring-1 focus:ring-domain-volunteer-strong"
 							>
 								<option>{t.shelterHatYai}</option>
 								<option>{t.shelterKhlongHae}</option>
@@ -121,12 +120,10 @@
 						</div>
 
 						<div class="flex flex-col gap-1.5">
-							<label class="text-caption font-bold text-foreground" for="shift"
-								>{t.shiftLabel}</label
-							>
+							<label class="text-xs font-bold text-foreground" for="shift">{t.shiftLabel}</label>
 							<select
 								id="shift"
-								class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-caption text-foreground outline-hidden focus:ring-1 focus:ring-domain-volunteer-strong"
+								class="rounded-xl border border-border bg-muted/20 px-3.5 py-3 text-xs text-foreground outline-hidden focus:ring-1 focus:ring-domain-volunteer-strong"
 							>
 								<option>{t.shiftMorning}</option>
 								<option>{t.shiftAfternoon}</option>
@@ -136,7 +133,7 @@
 
 						<!-- Skills checklist with visual boxes -->
 						<div>
-							<span class="mb-3 block text-caption font-bold text-foreground">{t.skillsLabel}</span>
+							<span class="mb-3 block text-xs font-bold text-foreground">{t.skillsLabel}</span>
 							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 								<label
 									class="flex cursor-pointer items-start gap-3 rounded-2xl border border-border bg-card p-4 select-none hover:bg-muted/10"
@@ -146,11 +143,11 @@
 										class="mt-1 h-4.5 w-4.5 rounded border-border text-domain-volunteer-strong focus:ring-domain-volunteer-strong"
 									/>
 									<div>
-										<span class="flex items-center gap-1.5 text-caption font-bold text-foreground">
+										<span class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 											<ChefHat class="h-3.5 w-3.5 text-warning" />
 											{t.skillCooking}
 										</span>
-										<p class="mt-1 text-caption text-muted-foreground">
+										<p class="mt-1 text-xs text-muted-foreground">
 											{t.skillCookingNote}
 										</p>
 									</div>
@@ -164,11 +161,11 @@
 										class="mt-1 h-4.5 w-4.5 rounded border-border text-domain-volunteer-strong focus:ring-domain-volunteer-strong"
 									/>
 									<div>
-										<span class="flex items-center gap-1.5 text-caption font-bold text-foreground">
+										<span class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 											<Ambulance class="h-3.5 w-3.5 text-danger" />
 											{t.skillMedical}
 										</span>
-										<p class="mt-1 text-caption text-muted-foreground">
+										<p class="mt-1 text-xs text-muted-foreground">
 											{t.skillMedicalNote}
 										</p>
 									</div>
@@ -182,11 +179,11 @@
 										class="mt-1 h-4.5 w-4.5 rounded border-border text-domain-volunteer-strong focus:ring-domain-volunteer-strong"
 									/>
 									<div>
-										<span class="flex items-center gap-1.5 text-caption font-bold text-foreground">
+										<span class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 											<FileText class="h-3.5 w-3.5 text-domain-volunteer-strong" />
 											{t.skillScreening}
 										</span>
-										<p class="mt-1 text-caption text-muted-foreground">
+										<p class="mt-1 text-xs text-muted-foreground">
 											{t.skillScreeningNote}
 										</p>
 									</div>
@@ -200,11 +197,11 @@
 										class="mt-1 h-4.5 w-4.5 rounded border-border text-domain-volunteer-strong focus:ring-domain-volunteer-strong"
 									/>
 									<div>
-										<span class="flex items-center gap-1.5 text-caption font-bold text-foreground">
+										<span class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 											<Truck class="h-3.5 w-3.5 text-warning-foreground" />
 											{t.skillLogistics}
 										</span>
-										<p class="mt-1 text-caption text-muted-foreground">
+										<p class="mt-1 text-xs text-muted-foreground">
 											{t.skillLogisticsNote}
 										</p>
 									</div>
@@ -214,7 +211,7 @@
 
 						<button
 							type="submit"
-							class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-domain-volunteer-strong py-3.5 text-caption font-bold text-white shadow-sm transition-colors hover:bg-domain-volunteer-text"
+							class="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-domain-volunteer-strong py-3.5 text-xs font-bold text-white shadow-sm transition-colors hover:bg-domain-volunteer-text"
 						>
 							{t.submit}
 						</button>
@@ -226,35 +223,35 @@
 			<div class="flex flex-col gap-5">
 				<!-- Welfare list -->
 				<div class="rounded-3xl border border-border bg-card p-5 shadow-sm">
-					<h3 class="flex items-center gap-1.5 text-body font-bold text-foreground">
+					<h3 class="flex items-center gap-1.5 text-sm font-bold text-foreground">
 						<Heart class="h-4.5 w-4.5 text-danger" />
 						{t.welfareTitle}
 					</h3>
-					<p class="mt-2 text-caption leading-relaxed text-muted-foreground">
+					<p class="mt-2 text-xs leading-relaxed text-muted-foreground">
 						{t.welfareIntro}
 					</p>
 
 					<div class="mt-4 space-y-3.5">
 						<div class="flex gap-2.5">
 							<div>
-								<h4 class="text-caption font-bold text-foreground">{t.welfareMealTitle}</h4>
-								<p class="text-caption text-muted-foreground">
+								<h4 class="text-xs font-bold text-foreground">{t.welfareMealTitle}</h4>
+								<p class="text-xs text-muted-foreground">
 									{t.welfareMealBody}
 								</p>
 							</div>
 						</div>
 						<div class="flex gap-2.5">
 							<div>
-								<h4 class="text-caption font-bold text-foreground">{t.welfareWaterTitle}</h4>
-								<p class="text-caption text-muted-foreground">
+								<h4 class="text-xs font-bold text-foreground">{t.welfareWaterTitle}</h4>
+								<p class="text-xs text-muted-foreground">
 									{t.welfareWaterBody}
 								</p>
 							</div>
 						</div>
 						<div class="flex gap-2.5">
 							<div>
-								<h4 class="text-caption font-bold text-foreground">{t.welfareGearTitle}</h4>
-								<p class="text-caption text-muted-foreground">
+								<h4 class="text-xs font-bold text-foreground">{t.welfareGearTitle}</h4>
+								<p class="text-xs text-muted-foreground">
 									{t.welfareGearBody}
 								</p>
 							</div>
@@ -264,7 +261,7 @@
 
 				<!-- Safety Info -->
 				<div class="rounded-3xl border border-warning-border/40 bg-warning/5 p-5">
-					<h4 class="flex items-center gap-1.5 text-caption font-bold text-warning-foreground">
+					<h4 class="flex items-center gap-1.5 text-xs font-bold text-warning-foreground">
 						<Info class="h-4 w-4 text-warning-foreground" />
 						{t.safetyTitle}
 					</h4>
@@ -279,11 +276,11 @@
 	<!-- TAB 2: พอร์ทัล & บัตรงานอาสา -->
 	{#if activeTab === 'portal'}
 		<div class="mx-auto max-w-2xl rounded-3xl border border-border bg-card p-6 shadow-sm md:p-8">
-			<h2 class="flex items-center gap-2 text-heading font-bold text-foreground">
+			<h2 class="flex items-center gap-2 text-base font-bold text-foreground">
 				<UserCheck class="h-5 w-5 text-domain-volunteer-strong" />
 				{t.portalTitle}
 			</h2>
-			<p class="mt-1 text-caption text-muted-foreground">
+			<p class="mt-1 text-xs text-muted-foreground">
 				{t.portalIntro}
 			</p>
 
@@ -293,12 +290,12 @@
 					<input
 						type="text"
 						placeholder={t.portalSearchPlaceholder}
-						class="w-full rounded-xl border border-border bg-muted/20 px-3.5 py-3 pl-10 text-caption text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
+						class="w-full rounded-xl border border-border bg-muted/20 px-3.5 py-3 pl-10 text-xs text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
 					/>
 					<Search class="absolute top-3.5 left-3.5 h-4 w-4 text-muted-foreground" />
 				</div>
 				<button
-					class="rounded-xl bg-domain-volunteer-strong px-5 py-3 text-caption font-bold text-white shadow-sm transition-colors hover:bg-domain-volunteer-text"
+					class="rounded-xl bg-domain-volunteer-strong px-5 py-3 text-xs font-bold text-white shadow-sm transition-colors hover:bg-domain-volunteer-text"
 				>
 					{t.portalSearchButton}
 				</button>
@@ -311,8 +308,8 @@
 				>
 					<QrCode class="h-6 w-6" />
 				</div>
-				<h4 class="text-body font-bold text-foreground">{t.portalEmptyTitle}</h4>
-				<p class="mx-auto mt-1.5 max-w-sm text-caption text-muted-foreground">
+				<h4 class="text-sm font-bold text-foreground">{t.portalEmptyTitle}</h4>
+				<p class="mx-auto mt-1.5 max-w-sm text-xs text-muted-foreground">
 					{t.portalEmptyBody}
 				</p>
 			</div>
@@ -326,11 +323,11 @@
 				class="mb-6 flex flex-col justify-between gap-4 border-b border-border/60 pb-6 md:flex-row md:items-center"
 			>
 				<div>
-					<h2 class="flex items-center gap-2 text-heading font-bold text-foreground">
+					<h2 class="flex items-center gap-2 text-base font-bold text-foreground">
 						<ClipboardList class="h-5 w-5 text-domain-volunteer-strong" />
 						{t.needsTitle}
 					</h2>
-					<p class="mt-1 text-caption text-muted-foreground">
+					<p class="mt-1 text-xs text-muted-foreground">
 						{t.needsIntro}
 					</p>
 				</div>
@@ -339,7 +336,7 @@
 					<input
 						type="text"
 						placeholder={t.needsSearchPlaceholder}
-						class="w-full rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 pl-9 text-caption text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
+						class="w-full rounded-xl border border-border bg-muted/20 px-3.5 py-2.5 pl-9 text-xs text-foreground outline-hidden focus:border-domain-volunteer-strong focus:ring-1 focus:ring-domain-volunteer-strong"
 					/>
 					<Search class="absolute top-3 left-3 h-3.5 w-3.5 text-muted-foreground" />
 				</div>
@@ -353,36 +350,36 @@
 						class="mb-4 flex flex-col justify-between gap-4 border-b border-border/50 pb-4 sm:flex-row sm:items-start"
 					>
 						<div>
-							<h3 class="text-body font-bold text-foreground">
+							<h3 class="text-sm font-bold text-foreground">
 								{t.shelterHatYai}
 							</h3>
-							<p class="mt-0.5 text-caption text-muted-foreground">
+							<p class="mt-0.5 text-xs text-muted-foreground">
 								{t.needsHatYaiOwner}
 							</p>
 						</div>
 						<span
-							class="shrink-0 rounded-lg bg-danger-muted/30 px-3 py-1.5 text-caption font-bold text-danger"
+							class="shrink-0 rounded-lg bg-danger-muted/30 px-3 py-1.5 text-xs font-bold text-danger"
 						>
 							{t.needsMoreVolunteers(6)}
 						</span>
 					</div>
 
-					<div class="mb-3 text-caption font-bold text-foreground">{t.needsSkillsHeading}</div>
+					<div class="mb-3 text-xs font-bold text-foreground">{t.needsSkillsHeading}</div>
 					<div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsCook}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(2)}</span>
 						</div>
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsMedical}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(0)}</span>
 						</div>
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsScreening}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(1)}</span>
@@ -391,7 +388,7 @@
 
 					<button
 						onclick={() => (activeTab = 'register')}
-						class="flex w-full cursor-pointer items-center justify-center rounded-xl bg-domain-volunteer-strong py-3 text-caption font-bold text-primary-foreground shadow-sm transition-colors hover:bg-domain-volunteer-text"
+						class="flex w-full cursor-pointer items-center justify-center rounded-xl bg-domain-volunteer-strong py-3 text-xs font-bold text-primary-foreground shadow-sm transition-colors hover:bg-domain-volunteer-text"
 					>
 						{t.needsApply}
 					</button>
@@ -403,36 +400,36 @@
 						class="mb-4 flex flex-col justify-between gap-4 border-b border-border/50 pb-4 sm:flex-row sm:items-start"
 					>
 						<div>
-							<h3 class="text-body font-bold text-foreground">
+							<h3 class="text-sm font-bold text-foreground">
 								{t.shelterKhlongHae}
 							</h3>
-							<p class="mt-0.5 text-caption text-muted-foreground">
+							<p class="mt-0.5 text-xs text-muted-foreground">
 								{t.needsKhlongHaeOwner}
 							</p>
 						</div>
 						<span
-							class="shrink-0 rounded-lg bg-danger-muted/30 px-3 py-1.5 text-caption font-bold text-danger"
+							class="shrink-0 rounded-lg bg-danger-muted/30 px-3 py-1.5 text-xs font-bold text-danger"
 						>
 							{t.needsMoreVolunteers(6)}
 						</span>
 					</div>
 
-					<div class="mb-3 text-caption font-bold text-foreground">{t.needsSkillsHeading}</div>
+					<div class="mb-3 text-xs font-bold text-foreground">{t.needsSkillsHeading}</div>
 					<div class="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsCook}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(4)}</span>
 						</div>
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsMedical}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(1)}</span>
 						</div>
 						<div
-							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-caption"
+							class="flex items-center justify-between rounded-xl border border-border bg-card p-3 text-xs"
 						>
 							<span class="text-muted-foreground">• {t.needsScreening}</span>
 							<span class="font-bold text-foreground">{t.needsPeople(1)}</span>
@@ -441,7 +438,7 @@
 
 					<button
 						onclick={() => (activeTab = 'register')}
-						class="flex w-full cursor-pointer items-center justify-center rounded-xl bg-domain-volunteer-strong py-3 text-caption font-bold text-primary-foreground shadow-sm transition-colors hover:bg-domain-volunteer-text"
+						class="flex w-full cursor-pointer items-center justify-center rounded-xl bg-domain-volunteer-strong py-3 text-xs font-bold text-primary-foreground shadow-sm transition-colors hover:bg-domain-volunteer-text"
 					>
 						{t.needsApply}
 					</button>

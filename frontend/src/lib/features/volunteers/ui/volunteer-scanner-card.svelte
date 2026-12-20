@@ -114,18 +114,18 @@
 				>
 					{#if cameraError}
 						<CameraOff class="mb-3 size-12 text-destructive/70" />
-						<p class="text-caption font-semibold text-destructive/80">{cameraError}</p>
+						<p class="text-xs font-semibold text-destructive/80">{cameraError}</p>
 					{:else}
 						<ScanLine class="mb-4 size-16 text-primary/20" />
-						<p class="text-caption font-bold">กล้องสแกนปิดอยู่</p>
+						<p class="text-xs font-bold">กล้องสแกนปิดอยู่</p>
 					{/if}
 				</div>
 			{/if}
 		</div>
 
 		<div class="mt-6 text-center">
-			<h3 class="text-heading font-bold text-foreground">สแกน QR จากมือถือ</h3>
-			<p class="mt-2 max-w-sm text-caption leading-relaxed text-muted-foreground">
+			<h3 class="text-base font-bold text-foreground">สแกน QR จากมือถือ</h3>
+			<p class="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
 				ให้อาสาสมัครหันหน้าจอมือถือที่มี QR ของตั๋วเข้าหากล้อง
 			</p>
 		</div>

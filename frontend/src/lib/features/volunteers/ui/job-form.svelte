@@ -397,7 +397,7 @@
 		</Form.Field>
 
 		<div class="space-y-2">
-			<span class="text-body font-medium">ความด่วนของงานอาสาสมัคร</span>
+			<span class="text-sm font-medium">ความด่วนของงานอาสาสมัคร</span>
 			<div class="grid grid-cols-2 gap-2">
 				<Button
 					type="button"
@@ -425,7 +425,7 @@
 		</div>
 
 		<div class="space-y-2">
-			<span class="text-body font-medium">สถานะการรับสมัคร</span>
+			<span class="text-sm font-medium">สถานะการรับสมัคร</span>
 			<div class="grid grid-cols-2 gap-2 md:grid-cols-5">
 				{#each STATUS_OPTIONS as option (option.value)}
 					{@const selected = $formData.status === option.value}
@@ -440,7 +440,7 @@
 					</Button>
 				{/each}
 			</div>
-			<p class="text-caption text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				ค่าที่เลือกที่นี่จะถูกบันทึกตามที่เลือก — ระบบจะปรับเป็น "เต็มโควตา" ให้เองก็ต่อเมื่อ
 				โควตาถูกจองครบจริงในการมอบหมาย/ตอบรับครั้งถัดไป
 			</p>
@@ -451,10 +451,10 @@
 
 		<div class="space-y-2">
 			<div class="flex items-center justify-between gap-2">
-				<span class="text-body font-medium">ทักษะที่ต้องการเป็นพิเศษ </span>
+				<span class="text-sm font-medium">ทักษะที่ต้องการเป็นพิเศษ </span>
 				<Badge variant="secondary">เลือกแล้ว {selectedSkillCount} ทักษะ</Badge>
 			</div>
-			<p class="text-caption text-muted-foreground">
+			<p class="text-xs text-muted-foreground">
 				คลิกเพื่อเลือกทักษะ (ระบบจะใช้ในการแมตช์และคัดกรองอาสาสมัครที่มีทักษะรับรอง):
 			</p>
 			<div class="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 md:grid-cols-2">
@@ -468,11 +468,11 @@
 							: 'border-border hover:bg-muted/40'}"
 					>
 						<Checkbox {checked} onCheckedChange={() => toggleSkill(skill.code)} />
-						<span class="min-w-0 text-caption">
+						<span class="min-w-0 text-xs">
 							<span class="flex items-center gap-1.5 font-medium">
 								<span class="truncate">{skill.label}</span>
 								{#if skill.controlled}
-									<Badge variant="outline" class="shrink-0 text-caption">ควบคุม</Badge>
+									<Badge variant="outline" class="shrink-0 text-xs">ควบคุม</Badge>
 								{/if}
 							</span>
 							<span class="mt-0.5 block text-muted-foreground">{skill.description}</span>
@@ -487,14 +487,14 @@
 
 		<div class="space-y-3 rounded-xl border border-border p-4">
 			<div class="min-w-0">
-				<p class="text-body font-semibold">กำหนดกะย่อย</p>
-				<p class="text-body text-muted-foreground">
+				<p class="text-sm font-semibold">กำหนดกะย่อย</p>
+				<p class="text-sm text-muted-foreground">
 					แต่ละกะแก้ไขได้ในการ์ด — กด "เพิ่มกะ" เพื่อเพิ่มทีละกะ หรือสร้างหลายกะตามช่วงวัน
 				</p>
 			</div>
 
 			{#if isEdit && assignmentsQuery.isError}
-				<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-body text-amber-900">
+				<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
 					โหลดรายชื่ออาสาที่อยู่ในกะไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
 				</p>
 			{/if}
@@ -513,7 +513,7 @@
 		</div>
 
 		{#if $errors._errors && $errors._errors.length > 0}
-			<p class="text-body font-medium text-destructive">{$errors._errors.join(', ')}</p>
+			<p class="text-sm font-medium text-destructive">{$errors._errors.join(', ')}</p>
 		{/if}
 	</form>
 {/snippet}

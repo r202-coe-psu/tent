@@ -357,11 +357,11 @@
 <div class="space-y-4">
 	<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div>
-			<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
+			<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
 				<Layers class="h-4 w-4 text-primary" />
 				เพิ่มกะย่อย
 			</h3>
-			<p class="mt-1 text-body text-muted-foreground">
+			<p class="mt-1 text-sm text-muted-foreground">
 				เพิ่มหรือแก้ไขกะ แล้วกดบันทึก กะที่บันทึกแล้วจะแสดงในรายการด้านล่าง
 			</p>
 		</div>
@@ -392,7 +392,7 @@
 
 	<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<h3 class="inline-flex items-center gap-2 text-body font-bold text-foreground">
+			<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
 				<CalendarRange class="h-4 w-4 text-primary" />
 				รายการกะย่อยทั้งหมด ({job.shifts.length} กะ · รวม {job.quota} คน)
 			</h3>
@@ -420,7 +420,7 @@
 
 		{#if shiftTotalPages > 1}
 			<div class="flex flex-col items-center justify-between gap-3 pt-3 sm:flex-row">
-				<p class="text-caption text-muted-foreground">
+				<p class="text-xs text-muted-foreground">
 					แสดงกะที่ {(safeShiftPage - 1) * SHIFT_PAGE_SIZE + 1} - {Math.min(
 						safeShiftPage * SHIFT_PAGE_SIZE,
 						orderedShifts.length

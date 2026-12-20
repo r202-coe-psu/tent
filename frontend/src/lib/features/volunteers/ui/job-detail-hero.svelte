@@ -80,29 +80,29 @@
 
 <section class="space-y-4">
 	<div>
-		<h1 class="text-title font-bold tracking-tight break-words text-foreground sm:text-title-lg">
+		<h1 class="text-xl font-bold tracking-tight break-words text-foreground sm:text-2xl">
 			{job.title}
 		</h1>
 		<div class="mt-2 flex flex-wrap items-center gap-2">
 			{#if job.is_urgent}
 				<span
-					class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-overline font-bold text-rose-700 ring-1 ring-rose-200"
+					class="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700 ring-1 ring-rose-200"
 				>
 					<Flame class="h-3 w-3" />
 					ด่วนพิเศษ
 				</span>
 			{/if}
 			<span
-				class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-overline font-bold ring-1 {statusDisplay.class}"
+				class="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold ring-1 {statusDisplay.class}"
 			>
 				<span class="h-1.5 w-1.5 rounded-full bg-current"></span>
 				{statusDisplay.label}
 			</span>
-			<span class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+			<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 				<ChartColumn class="h-3.5 w-3.5" />
 				{job.shifts.length} กะ
 			</span>
-			<span class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+			<span class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 				<Users class="h-3.5 w-3.5" />
 				ผู้สมัคร {applicantCount} คน
 			</span>
@@ -111,8 +111,8 @@
 
 	<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 		<div class="flex flex-wrap items-baseline justify-between gap-2">
-			<h2 class="text-body font-bold text-foreground">{focus.title}</h2>
-			<p class="text-caption text-muted-foreground tabular-nums" data-testid="hero-shifts-met">
+			<h2 class="text-sm font-bold text-foreground">{focus.title}</h2>
+			<p class="text-xs text-muted-foreground tabular-nums" data-testid="hero-shifts-met">
 				ครบเป้า {attention.counts.met} จาก {attention.total} กะ
 			</p>
 		</div>
@@ -121,7 +121,7 @@
 			<ul class="mt-3 space-y-2" data-testid="hero-focus-shifts">
 				{#each focus.rows as row (row.id)}
 					<li class="rounded-xl border border-border bg-muted/50 px-3 py-2.5">
-						<div class="flex items-baseline justify-between gap-2 text-caption">
+						<div class="flex items-baseline justify-between gap-2 text-xs">
 							<span class="tabular-nums">{row.start_time}–{row.end_time} น.</span>
 							<span class="font-bold tabular-nums">
 								{row.confirmed} / {row.target}
@@ -141,7 +141,7 @@
 				{/each}
 			</ul>
 		{:else}
-			<p class="mt-2 text-caption text-muted-foreground">
+			<p class="mt-2 text-xs text-muted-foreground">
 				ไม่มีกะวันนี้หรือกะที่จะถึง ดูย้อนหลังได้ที่แท็บกะ
 			</p>
 		{/if}

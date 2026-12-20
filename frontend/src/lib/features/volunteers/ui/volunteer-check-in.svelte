@@ -323,12 +323,12 @@
 		<div class="flex min-w-0 items-center gap-4">
 			<div class="min-w-0">
 				<h1
-					class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-title font-bold tracking-tight text-foreground sm:text-title-lg"
+					class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xl font-bold tracking-tight text-foreground sm:text-2xl"
 				>
 					<ScanLine class="size-5 text-primary md:size-6" />
 					จุดเช็คอินอาสาสมัครหน้างาน
 				</h1>
-				<p class="mt-0.5 text-body text-muted-foreground">
+				<p class="mt-0.5 text-sm text-muted-foreground">
 					สแกน QR หรือค้นหาเพื่อเช็คอิน/เช็คเอาต์อาสาสมัครเข้า-ออกกะ
 				</p>
 			</div>
@@ -336,7 +336,7 @@
 		<!-- Wraps on narrow screens instead of pushing the walk-in button off-screen (#873). -->
 		<div class="flex flex-wrap items-center gap-2">
 			<Button
-				class="h-auto min-h-9 gap-1.5 rounded-xl bg-primary-dark text-caption font-bold whitespace-normal text-white hover:bg-primary-dark/90"
+				class="h-auto min-h-9 gap-1.5 rounded-xl bg-primary-dark text-xs font-bold whitespace-normal text-white hover:bg-primary-dark/90"
 				onclick={() => (showWalkIn = true)}
 			>
 				<UserPlus class="size-3.5" />
@@ -356,7 +356,7 @@
 		<div class="flex flex-col gap-4">
 			{#if matchedVolunteer && eligibleAssignments.length > 1}
 				<div class="rounded-2xl border border-border bg-card p-4 shadow-sm">
-					<p class="mb-3 text-caption font-bold text-foreground">
+					<p class="mb-3 text-xs font-bold text-foreground">
 						{fullName(matchedVolunteer)} มีงานวันนี้ {eligibleAssignments.length} งาน — เลือกงานที่จะเช็คอิน/เช็คเอาต์
 					</p>
 					<div class="space-y-2">
@@ -368,7 +368,7 @@
 								type="button"
 								disabled={isPending}
 								onclick={() => selectAssignment(assignment)}
-								class="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-caption transition-colors {isPending
+								class="flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left text-xs transition-colors {isPending
 									? 'cursor-not-allowed border-border bg-muted/30 opacity-70'
 									: isSelected
 										? 'border-primary bg-primary/5'

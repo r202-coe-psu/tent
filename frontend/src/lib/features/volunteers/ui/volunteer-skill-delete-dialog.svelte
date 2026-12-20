@@ -28,13 +28,13 @@
 					<Trash2 class="h-5 w-5" />
 				</div>
 				<div>
-					<h3 class="text-heading font-bold text-foreground">ยืนยันการลบทักษะมาตรฐาน</h3>
-					<p class="text-caption text-muted-foreground">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
+					<h3 class="text-base font-bold text-foreground">ยืนยันการลบทักษะมาตรฐาน</h3>
+					<p class="text-xs text-muted-foreground">การดำเนินการนี้ไม่สามารถย้อนกลับได้</p>
 				</div>
 			</div>
 
 			<div
-				class="space-y-3 rounded-xl border border-border/80 bg-muted/40 p-4 text-caption leading-relaxed text-foreground"
+				class="space-y-3 rounded-xl border border-border/80 bg-muted/40 p-4 text-xs leading-relaxed text-foreground"
 			>
 				<p>
 					คุณแน่ใจหรือไม่ว่าต้องการลบทักษะ <span class="font-bold text-danger"
@@ -49,7 +49,7 @@
 				<Button
 					type="button"
 					variant="outline"
-					class="rounded-xl border-border bg-background px-4 py-2 text-caption font-bold text-foreground hover:bg-muted"
+					class="rounded-xl border-border bg-background px-4 py-2 text-xs font-bold text-foreground hover:bg-muted"
 					onclick={onClose}
 				>
 					ยกเลิก
@@ -57,7 +57,7 @@
 				<Button
 					type="button"
 					variant="destructive"
-					class="inline-flex items-center gap-1.5 rounded-xl bg-danger px-4 py-2 text-caption font-bold text-danger-foreground shadow-xs hover:bg-danger/90"
+					class="inline-flex items-center gap-1.5 rounded-xl bg-danger px-4 py-2 text-xs font-bold text-danger-foreground shadow-xs hover:bg-danger/90"
 					onclick={onConfirm}
 				>
 					<Trash2 class="h-3.5 w-3.5" />

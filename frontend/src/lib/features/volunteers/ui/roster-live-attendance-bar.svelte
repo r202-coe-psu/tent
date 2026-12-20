@@ -92,8 +92,8 @@
 <div class="rounded-2xl border border-border bg-card p-4">
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<p class="text-body font-bold text-foreground">สรุปยอดปฏิบัติงานประจำวันนี้</p>
-			<p class="text-caption text-muted-foreground">
+			<p class="text-sm font-bold text-foreground">สรุปยอดปฏิบัติงานประจำวันนี้</p>
+			<p class="text-xs text-muted-foreground">
 				สถานะการเข้ากะและการปฏิบัติหน้าที่ของอาสาสมัคร ณ ศูนย์นี้
 			</p>
 		</div>
@@ -101,7 +101,7 @@
 			<Skeleton class="h-6 w-24 rounded-full" />
 		{:else}
 			<span
-				class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-caption font-bold text-foreground"
+				class="inline-flex items-center gap-1.5 rounded-full bg-muted px-3 py-1 text-xs font-bold text-foreground"
 			>
 				<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
 				ยอดรวมวันนี้: {total} คน
@@ -124,8 +124,8 @@
 			>
 				<div class="flex items-start justify-between gap-2">
 					<div class="min-w-0">
-						<p class="text-caption font-bold text-foreground">{tile.label}</p>
-						<p class="text-overline font-normal text-muted-foreground">{tile.sub}</p>
+						<p class="text-xs font-bold text-foreground">{tile.label}</p>
+						<p class="text-xs font-normal text-muted-foreground">{tile.sub}</p>
 					</div>
 					<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl {tile.iconClass}">
 						<Icon class="h-4.5 w-4.5" />
@@ -135,8 +135,8 @@
 					<Skeleton class="mt-3 h-8 w-16" />
 				{:else}
 					<p class="mt-2 flex items-baseline gap-1">
-						<span class="text-title-lg font-bold tabular-nums {tile.valueClass}">{tile.value}</span>
-						<span class="text-caption text-muted-foreground">คน</span>
+						<span class="text-2xl font-bold tabular-nums {tile.valueClass}">{tile.value}</span>
+						<span class="text-xs text-muted-foreground">คน</span>
 					</p>
 				{/if}
 			</button>

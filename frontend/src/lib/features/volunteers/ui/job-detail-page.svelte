@@ -78,7 +78,7 @@
 	}
 
 	const TRIGGER_CLASS =
-		'h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-caption font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:text-body';
+		'h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-xs font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none sm:text-sm';
 </script>
 
 <div class="space-y-4">
@@ -91,13 +91,13 @@
 		/>
 
 		<div class="flex flex-wrap items-center gap-3">
-			<p class="inline-flex items-center gap-1.5 text-caption text-muted-foreground">
+			<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 				<Building class="h-3.5 w-3.5" />
 				ศูนย์พักพิง: {shelterLabel}
 			</p>
 			<Button
 				variant="outline"
-				class="gap-1.5 rounded-xl text-caption"
+				class="gap-1.5 rounded-xl text-xs"
 				disabled={!job}
 				onclick={openEdit}
 			>
@@ -112,7 +112,7 @@
 		<Skeleton class="h-64 rounded-2xl" />
 	{:else if jobQuery.isError}
 		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-body text-destructive"
+			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 		>
 			โหลดรายละเอียดงานไม่สำเร็จ: {jobQuery.error instanceof Error
 				? jobQuery.error.message
@@ -122,7 +122,7 @@
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
-			<p class="text-body font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
+			<p class="text-sm font-medium">ไม่พบงานอาสาสมัครนี้ในศูนย์ที่เลือก</p>
 			<Button variant="outline" size="sm" onclick={() => goto(resolve('/back-office/volunteers'))}>
 				กลับไปหน้าเลือกงานอาสา
 			</Button>
@@ -146,7 +146,7 @@
 					<CalendarDays class="h-4 w-4 shrink-0" />
 					<span class="whitespace-nowrap">กะและตารางกะ</span>
 					<span
-						class="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-overline font-bold text-muted-foreground tabular-nums"
+						class="grid h-5 min-w-5 place-items-center rounded-full bg-muted px-1.5 text-xs font-bold text-muted-foreground tabular-nums"
 					>
 						{job.shifts.length}
 					</span>
@@ -157,7 +157,7 @@
 					<!-- One chip: what needs a decision (#1520). The totals are the tiles inside the tab. -->
 					{#if pendingCount > 0}
 						<span
-							class="rounded-full bg-rose-500 px-2 py-0.5 text-overline font-bold whitespace-nowrap text-white tabular-nums"
+							class="rounded-full bg-rose-500 px-2 py-0.5 text-xs font-bold whitespace-nowrap text-white tabular-nums"
 						>
 							{pendingCount} รออนุมัติ
 						</span>
