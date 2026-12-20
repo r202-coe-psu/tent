@@ -36,6 +36,7 @@ from worker.couch.client import CouchClient
 from worker.inbound.drain import BufferDrain
 from worker.inbound.external_bookings import FailureTracker, _ExceptionTypeOnly
 from worker.masking import shelter_db_name
+from worker.runtime.runner import beat
 
 logger = logging.getLogger(__name__)
 logger.addFilter(_ExceptionTypeOnly())
@@ -270,6 +271,10 @@ class M5TransferDrain(BufferDrain[dict[str, Any]]):
     marking synced is a CAS on ``applied_rev``. Every ``m5_sync_interval_s`` a poll first
     asks FastAPI to refresh the buffer from M5."""
 
+    # The FastAPI refresh cannot beat while it waits (timeout SYNC_TIMEOUT_SECONDS):
+    # the watchdog must allow one full timeout plus the rest of the pass.
+    stale_after = 2 * SYNC_TIMEOUT_SECONDS
+
     name = "m5-transfers"
 
     def __init__(
@@ -330,6 +335,7 @@ class M5TransferDrain(BufferDrain[dict[str, Any]]):
             if self._http is None:
                 self._http = httpx.AsyncClient(timeout=SYNC_TIMEOUT_SECONDS)
             await tick_sync(self.settings, self._http)
+            beat()
         try:
             await self.drain_pending(stop_event)
         except Exception:

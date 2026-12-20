@@ -27,6 +27,11 @@ DEFAULT_FEED_PROGRESS_SECONDS = 30.0
 # ค่าชั่วคราว — ปรับจากตัวเลข phase 0 (#1602)
 # On shutdown, in-flight ticks get this long to finish before they are cancelled.
 DEFAULT_SHUTDOWN_GRACE_SECONDS = 5.0
+# ค่าชั่วคราว — ปรับจากตัวเลข phase 0 (#1602)
+# Bootstrap crashes in a row (5 s, 10 s back-off between) before the worker exits 1 and
+# Docker restarts it — a bootstrap that never finishes would otherwise freeze the public
+# plane behind a healthy probe.
+DEFAULT_BOOTSTRAP_MAX_ATTEMPTS = 3
 
 
 def _positive_float(raw: str | None, default: float) -> float:
@@ -55,6 +60,7 @@ class RuntimeSettings:
     checkpoint_batch_seconds: float = DEFAULT_CHECKPOINT_BATCH_SECONDS
     feed_progress_seconds: float = DEFAULT_FEED_PROGRESS_SECONDS
     shutdown_grace_seconds: float = DEFAULT_SHUTDOWN_GRACE_SECONDS
+    bootstrap_max_attempts: int = DEFAULT_BOOTSTRAP_MAX_ATTEMPTS
 
     def stale_after(self, period: float | None) -> float:
         """Heartbeat staleness for a job ticking every ``period`` s (None = long-running)."""
@@ -89,5 +95,8 @@ def load_runtime_settings(env: Mapping[str, str]) -> RuntimeSettings:
         ),
         shutdown_grace_seconds=_positive_float(
             env.get("WORKER_SHUTDOWN_GRACE_SECONDS"), DEFAULT_SHUTDOWN_GRACE_SECONDS
+        ),
+        bootstrap_max_attempts=_positive_int(
+            env.get("WORKER_BOOTSTRAP_MAX_ATTEMPTS"), DEFAULT_BOOTSTRAP_MAX_ATTEMPTS
         ),
     )

@@ -225,7 +225,13 @@ class CheckpointBatch:
                 if self.pending is None:
                     self.pending, self._count, self._first_at = seq, count, first_at
                 raise
-            if moved and self._on_persist is not None:
+            if not moved:
+                logger.debug(
+                    "Checkpoint of %s already at or past %s", self.database, seq
+                )
+            # Called whether the stored value moved or not: the seq is covered either way
+            # (FR-2.4a keeps a higher stored one), and the feed did advance to it.
+            if self._on_persist is not None:
                 self._on_persist(seq)
 
     async def flush_quietly(self) -> None:

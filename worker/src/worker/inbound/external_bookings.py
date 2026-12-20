@@ -67,6 +67,7 @@ from tent_model.evacuee_consent import EVACUEE_SCHEMA_V
 from worker.couch.client import CouchClient
 from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
+from worker.runtime.runner import beat
 from worker.ulid import new_ulid
 
 logger = logging.getLogger(__name__)
@@ -1552,6 +1553,7 @@ async def reconcile_terminal_bookings(
     for booking in rows:
         if await _reconcile_booking(couch, booking, health):
             stamped += 1
+        beat()
     return stamped
 
 
@@ -1611,6 +1613,9 @@ async def _run_poll(
                 logger.exception("Booking group %s failed", booking_id)
         if ok:
             health.succeeded(key)
+        # A burst of partner bookings can take minutes: beat per group so the watchdog
+        # (CR-270 FR-2.3b) never cancels a pass mid-write.
+        beat()
 
     for booking in cancels:
         if stop_event.is_set():
@@ -1631,6 +1636,7 @@ async def _run_poll(
             health.succeeded(key)
         else:
             _record_failure(health, key)
+        beat()
 
 
 class ExternalBookingDrain(BufferDrain[ExternalBooking]):
@@ -1675,6 +1681,7 @@ class ExternalBookingDrain(BufferDrain[ExternalBooking]):
             await sweep_stale_staged()
         except Exception:
             logger.exception("Staged external booking sweep failed")
+        beat()
         # Reconcile terminal rows in the same pass, at most once per interval (#613).
         # Own try/except for the same reason; the timer is set first so a failing pass is
         # not retried on every 3 s poll.
@@ -1691,6 +1698,7 @@ class ExternalBookingDrain(BufferDrain[ExternalBooking]):
             await revert_abandoned_cancel_flags()
         except Exception:
             logger.exception("Abandoned cancel flag revert failed")
+        beat()
         await self.drain_pending(stop_event)
 
 

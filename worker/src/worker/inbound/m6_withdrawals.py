@@ -38,6 +38,7 @@ from worker.inbound.donations import DONATION_SCHEMA_V
 from worker.inbound.drain import BufferDrain
 from worker.inbound.external_bookings import FailureTracker, _ExceptionTypeOnly
 from worker.masking import shelter_db_name
+from worker.runtime.runner import beat
 from worker.timeutil import iso_utc
 
 logger = logging.getLogger(__name__)
@@ -362,6 +363,7 @@ async def queue_confirmations(couch: CouchClient, tracker: FailureTracker) -> in
     }
     inserted = 0
     for row in rows:
+        beat()
         if row["request_code"] in queued:
             continue
         key = f"m6-outbox:{row['_id']}"
@@ -430,6 +432,10 @@ class M6WithdrawalDrain(BufferDrain[dict[str, Any]]):
     ``applied_rev``. A poll first (every ``m6_sync_interval_s``) asks FastAPI to refresh
     the buffer from M6, and ends by queueing due confirmations."""
 
+    # The FastAPI refresh cannot beat while it waits (timeout SYNC_TIMEOUT_SECONDS):
+    # the watchdog must allow one full timeout plus the rest of the pass.
+    stale_after = 2 * SYNC_TIMEOUT_SECONDS
+
     name = "m6-withdrawals"
 
     def __init__(
@@ -495,6 +501,7 @@ class M6WithdrawalDrain(BufferDrain[dict[str, Any]]):
             if self._http is None:
                 self._http = httpx.AsyncClient(timeout=SYNC_TIMEOUT_SECONDS)
             await tick_sync(self.settings, self._http)
+            beat()
         try:
             await self.drain_pending(stop_event)
         except Exception:

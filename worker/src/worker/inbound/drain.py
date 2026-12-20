@@ -21,28 +21,25 @@ from __future__ import annotations
 import asyncio
 import logging
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import ClassVar
 
 from worker.couch.client import CouchClient
-from worker.runtime.runner import Job, JobContext
+from worker.runtime.runner import Job, JobContext, beat
 
 logger = logging.getLogger(__name__)
-
-
-def _no_beat() -> None:
-    return None
 
 
 class BufferDrain[Row](ABC):
     #: Runner job name (``inbound-<name>``).
     name: ClassVar[str]
+    #: Watchdog threshold of the job; None = runner default ``max(60 s, 3 × period)``.
+    #: Set it when one step cannot beat while it waits (e.g. an HTTP call with a timeout
+    #: close to that default). Every per-row / per-group loop calls ``beat()`` instead.
+    stale_after: ClassVar[float | None] = None
 
     def __init__(self, couch: CouchClient) -> None:
         self.couch = couch
-        # Liveness callback of the runner job (``JobContext.beat``): a long backlog pass
-        # beats per row, so the watchdog never mistakes progress for a hang.
-        self._beat: Callable[[], None] = _no_beat
 
     @property
     @abstractmethod
@@ -73,7 +70,9 @@ class BufferDrain[Row](ABC):
             if await self.apply(row):
                 await self.mark_synced(row)
                 applied += 1
-            self._beat()
+            # A long backlog pass beats per row: the watchdog must not take progress
+            # for a hang (CR-270 FR-2.3b).
+            beat()
         return applied
 
     async def drain_once(self, stop_event: asyncio.Event | None = None) -> None:
@@ -97,12 +96,12 @@ class BufferDrain[Row](ABC):
 
     def job(self) -> Job:
         async def tick(ctx: JobContext) -> None:
-            self._beat = ctx.beat
             await self.drain_once(ctx.stop)
 
         return Job(
             name=f"inbound-{self.name}",
             run=tick,
             period=self.poll_seconds,
+            stale_after=self.stale_after,
             on_stop=self.aclose,
         )

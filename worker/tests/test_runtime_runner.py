@@ -15,6 +15,7 @@ from worker.runtime import (
     JobContext,
     JobRunner,
     RuntimeSettings,
+    beat,
     current_health,
 )
 from worker.runtime.health import MANIFEST_FILE, job_file
@@ -305,6 +306,122 @@ async def test_failed_bootstrap_is_retried_and_dependents_keep_waiting(
     assert attempts == 3
 
 
+async def test_bootstrap_that_keeps_failing_exits_nonzero(monkeypatch, caplog) -> None:
+    """Review B2: a bootstrap that never finishes must not leave the worker healthy while
+    the feeds wait forever — after ``max_attempts`` crashes in a row the runner exits 1."""
+    monkeypatch.setattr("worker.runtime.runner._RESTART_DELAY_SECONDS", 0.01)
+    attempts = 0
+    fed = False
+
+    async def bootstrap(_ctx: JobContext) -> None:
+        nonlocal attempts
+        attempts += 1
+        raise RuntimeError("projector bug")
+
+    async def feeds(_ctx: JobContext) -> None:
+        nonlocal fed
+        fed = True
+
+    runner = _runner(
+        [
+            Job("bootstrap", run=bootstrap, once=True, max_attempts=3),
+            Job("feeds", run=feeds, period=30, after="bootstrap"),
+        ]
+    )
+    code = await asyncio.wait_for(runner.run(asyncio.Event()), 2)
+    assert code == EXIT_UNHEALTHY
+    assert attempts == 3
+    assert not fed
+    assert "failed 3 times in a row" in caplog.text
+
+
+async def test_a_crash_below_max_attempts_is_still_retried(monkeypatch) -> None:
+    monkeypatch.setattr("worker.runtime.runner._RESTART_DELAY_SECONDS", 0.01)
+    attempts = 0
+    fed = asyncio.Event()
+
+    async def bootstrap(_ctx: JobContext) -> None:
+        nonlocal attempts
+        attempts += 1
+        if attempts < 3:
+            raise RuntimeError("couch down")
+
+    async def feeds(_ctx: JobContext) -> None:
+        fed.set()
+
+    stop = asyncio.Event()
+    runner = _runner(
+        [
+            Job("bootstrap", run=bootstrap, once=True, max_attempts=3),
+            Job("feeds", run=feeds, period=30, after="bootstrap"),
+        ]
+    )
+    task = asyncio.create_task(runner.run(stop))
+    await asyncio.wait_for(fed.wait(), 2)
+    stop.set()
+    assert await task == EXIT_OK
+    assert attempts == 3
+
+
+# ------------------------------------------------------------------ beat() (review B1)
+
+
+async def test_beat_inside_a_long_tick_keeps_the_watchdog_away() -> None:
+    """A pass far longer than ``stale_after`` that calls ``beat()`` per unit of work is
+    progress, not a hang: it is neither restarted nor allowed to fail the runner."""
+    starts = 0
+    done = asyncio.Event()
+
+    async def slow_pass(_ctx: JobContext) -> None:
+        nonlocal starts
+        starts += 1
+        for _ in range(25):  # 25 x 0.02 s = 0.5 s, five times stale_after
+            await asyncio.sleep(0.02)
+            beat()  # deep inside the pass: no ctx in reach
+        done.set()
+
+    stop = asyncio.Event()
+    runner = _runner(
+        [Job("inbound", run=slow_pass, period=30, stale_after=0.1)],
+        watchdog_interval=0.01,
+    )
+    task = asyncio.create_task(runner.run(stop))
+    await asyncio.wait_for(done.wait(), 2)
+    stop.set()
+    assert await task == EXIT_OK
+    assert starts == 1
+
+
+async def test_beat_counts_only_for_the_job_that_calls_it() -> None:
+    """``beat()`` is bound per job task: a busy job cannot keep a hung one alive."""
+    busy_starts = 0
+
+    async def busy(ctx: JobContext) -> None:
+        nonlocal busy_starts
+        busy_starts += 1
+        while not ctx.stop.is_set():
+            beat()
+            await asyncio.sleep(0.01)
+
+    async def hung(_ctx: JobContext) -> None:
+        await asyncio.sleep(3600)
+
+    runner = _runner(
+        [
+            Job("busy", run=busy, stale_after=0.1),
+            Job("hung", run=hung, stale_after=0.1),
+        ],
+        watchdog_interval=0.02,
+    )
+    code = await asyncio.wait_for(runner.run(asyncio.Event()), 3)
+    assert code == EXIT_UNHEALTHY  # "hung" was restarted, stayed silent, failed the run
+    assert busy_starts == 1  # never restarted
+
+
+def test_beat_outside_a_runner_job_is_a_no_op() -> None:
+    beat()  # tools and tests call drain code directly: must not raise
+
+
 # ------------------------------------------------------------------ health files
 
 
@@ -383,6 +500,11 @@ def test_defaults_and_env_overrides() -> None:
     assert tuned.checkpoint_batch_changes == 10
     assert tuned.checkpoint_batch_seconds == 5
     assert tuned.stale_after(3) == 30
+
+
+def test_max_attempts_below_one_is_rejected() -> None:
+    with pytest.raises(ValueError, match="max_attempts"):
+        JobRunner([Job("b", run=_noop, once=True, max_attempts=0)])
 
 
 def test_invalid_job_graphs_are_rejected() -> None:

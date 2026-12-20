@@ -260,3 +260,127 @@ async def test_clean_shutdown_flushes_the_pending_checkpoint() -> None:
         install_health(previous)
     assert written == ["2-e", "4-e", "5-e"]
     assert DB not in health.feeds  # progress file removed with the feed
+
+
+# ------------------------------------------------------------------ review W1, W2
+
+
+async def test_flush_below_the_stored_checkpoint_still_reports_progress() -> None:
+    """W1: a seq at or below the stored one (moved ahead by a re-projection) is not
+    written (FR-2.4a) but the feed did advance to it — the feed must hear about it."""
+    seen: list[Any] = []
+    batch = CheckpointBatch(
+        DB,
+        max_changes=100,
+        max_seconds=60,
+        writer=AsyncMock(return_value=False),
+        on_persist=seen.append,
+    )
+    batch.record("7-a")
+    await batch.flush()
+    assert seen == ["7-a"]
+    assert batch.pending is None
+
+
+async def test_feed_behind_a_reprojected_checkpoint_is_not_judged_stalled() -> None:
+    """W1 end to end: shelter_X was re-projected (stored checkpoint S = 99) while its own
+    feed still tails from 0. Every flush returns moved=False; the feed must still count as
+    advancing, and once it has caught up the lag it reports is 0, not S - 0."""
+    now = [1_000_000]
+    health = HealthState(clock_ms=lambda: now[0])
+    previous = install_health(health)
+    done = asyncio.Event()
+
+    async def process(_couch: Any, database: str, change: dict[str, Any]) -> None:
+        now[0] += 200_000  # each change lands long after the feed connected
+        await save_checkpoint(database, change["seq"])
+        if change["seq"] == "99-z":
+            done.set()
+
+    couch = FakeCouch([{"seq": s, "id": s} for s in ("40-a", "98-b", "99-z")])
+    stop = asyncio.Event()
+    try:
+        with (
+            patch.object(changes, "process_change", process),
+            patch.object(changes, "get_last_seq", AsyncMock(return_value=0)),
+            patch(
+                "worker.couch.checkpoint.write_checkpoint",
+                AsyncMock(return_value=False),  # stored 99 is ahead of every flush
+            ),
+        ):
+            probing = RuntimeSettings(
+                checkpoint_batch_changes=1,
+                checkpoint_batch_seconds=3600,
+                feed_progress_seconds=0.01,  # idle-lag probe runs right away
+            )
+            task = await _tail(couch, stop, probing)
+            await asyncio.wait_for(done.wait(), 2)
+            # the clock moved with the last flush, not left at connect time
+            assert health.feeds[DB].last_checkpoint_at_ms == now[0]
+            # the probe measures lag from where the feed is (99 of 99), not from since=0
+            async with asyncio.timeout(2):
+                while health.feeds[DB].lag is None:
+                    await asyncio.sleep(0.005)
+            assert health.feeds[DB].lag == 0
+            now[0] += 600_000  # idle afterwards: caught up, so never a stall
+            assert health.stalled_feeds(300) == []
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        install_health(previous)
+
+
+def test_reconnect_keeps_the_stall_clock_but_first_connect_starts_it() -> None:
+    now = [1_000_000]
+    health = HealthState(clock_ms=lambda: now[0])
+    health.feed_connected(DB)
+    started = health.feeds[DB].last_checkpoint_at_ms
+    now[0] += 60_000
+    health.feed_connected(DB)  # reconnect after an error
+    assert health.feeds[DB].last_checkpoint_at_ms == started
+    health.feed_stopped(DB)
+    health.feed_connected(DB)  # a feed started afresh gets a fresh clock
+    assert health.feeds[DB].last_checkpoint_at_ms == now[0]
+
+
+class FailingCouch(FakeCouch):
+    """Connects, then the stream errors at once — forever."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.connects = 0
+
+    async def stream_changes(self, _db: str, *, since: Any):
+        self.connects += 1
+        raise RuntimeError("stream reset")
+        yield {}  # pragma: no cover — makes this an async generator
+
+
+async def test_feed_that_keeps_failing_shows_as_stalled(monkeypatch) -> None:
+    """W2: each reconnect used to restart the stall clock, so a feed erroring every few
+    seconds never looked stalled however far behind it fell (FR-2.3)."""
+    monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 0.001)
+    now = [1_000_000]
+    health = HealthState(clock_ms=lambda: now[0])
+    previous = install_health(health)
+    couch = FailingCouch()
+    stop = asyncio.Event()
+    try:
+        with patch.object(changes, "get_last_seq", AsyncMock(return_value="5-a")):
+            task = await _tail(couch, stop, _settings())
+            async with asyncio.timeout(2):
+                while couch.connects < 3:
+                    await asyncio.sleep(0.001)
+            health.feed_lag(DB, 94)  # what the idle probe would measure
+            now[0] += 301_000
+            async with asyncio.timeout(2):
+                start = couch.connects
+                while couch.connects < start + 3:  # more reconnects after the jump
+                    await asyncio.sleep(0.001)
+            assert health.stalled_feeds(300) == [DB]
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        install_health(previous)

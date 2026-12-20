@@ -26,6 +26,11 @@ Job kinds
               makes progress; it should return when ``ctx.stop`` is set.
     once      ``once=True``: ``run(ctx)`` runs to completion one time (e.g. bootstrap).
 
+Liveness from deep inside a job
+    ``beat()`` (module function) beats for the job whose task calls it — the runner binds
+    it per job task. Long passes call it per row / group / shelter without threading
+    ``ctx`` through every helper; outside a runner job it is a no-op.
+
 Supervision
     Every job runs in its own task. A service/once job that raises is restarted after a
     back-off (5 s doubling to 60 s). ``after="<once job>"`` holds a job back until that job
@@ -39,6 +44,9 @@ Heartbeat + watchdog (FR-2.3b)
     ``restart: unless-stopped`` restarts the container (health status alone restarts nothing).
     A ``_changes`` feed stalled beyond ``WORKER_FEED_STALL_SECONDS`` while no bootstrap runs
     has the same effect. ``once`` jobs are not watched unless given ``stale_after``.
+    A job with ``max_attempts`` that crashes that many times in a row also exits with
+    code 1 — a bootstrap that can never finish must not leave the worker "healthy" while
+    it projects nothing.
 
 Health files (FR-2.3a)
     ``run`` resets ``WORKER_HEALTH_DIR`` (see ``runtime.health``) before starting any job and
@@ -58,6 +66,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import contextvars
 import logging
 import signal
 import time
@@ -74,6 +83,22 @@ EXIT_UNHEALTHY = 1
 
 _RESTART_DELAY_SECONDS = 5.0
 _MAX_RESTART_DELAY_SECONDS = 60.0
+
+# The beat of the job whose task is running; set by the runner in every job task.
+_current_beat: contextvars.ContextVar[Callable[[], None] | None] = (
+    contextvars.ContextVar("worker_job_beat", default=None)
+)
+
+
+def beat() -> None:
+    """Report progress for the runner job running this code (no-op outside a job).
+
+    Call it per unit of a long pass (row, group, shelter) so the watchdog (FR-2.3b) never
+    takes a slow but advancing pass for a hang.
+    """
+    callback = _current_beat.get()
+    if callback is not None:
+        callback()
 
 
 @dataclass
@@ -113,6 +138,8 @@ class Job:
     on_stop: Callable[[], Awaitable[None]] | None = None
     # False logs only the exception type (jobs whose errors may carry tokens or bodies).
     log_traceback: bool = True
+    # Crashes in a row before the runner gives up and exits 1; None = retry forever.
+    max_attempts: int | None = None
 
     @property
     def kind(self) -> str:
@@ -154,6 +181,8 @@ class JobRunner:
                 raise ValueError(f"duplicate job name {job.name!r}")
             if job.once and job.period is not None:
                 raise ValueError(f"job {job.name!r}: once jobs take no period")
+            if job.max_attempts is not None and job.max_attempts < 1:
+                raise ValueError(f"job {job.name!r}: max_attempts must be >= 1")
             self._states[job.name] = _JobState(job=job, stale_after=self._stale(job))
         for job in jobs:
             if job.after is not None:
@@ -232,6 +261,8 @@ class JobRunner:
 
     async def _body(self, state: _JobState) -> bool | None:
         ctx = self._context(state)
+        # Runs inside the job's own task, so the binding is local to this job.
+        _current_beat.set(ctx.beat)
         if state.job.period is not None:
             await self._periodic(state, ctx)
             return None
@@ -269,6 +300,7 @@ class JobRunner:
         if not await self._wait_for_dependency(state):
             return
         delay = _RESTART_DELAY_SECONDS
+        crashes = 0
         while not self._stop.is_set():
             state.task = asyncio.create_task(self._body(state), name=f"job-{job.name}")
             state.running = True
@@ -301,6 +333,11 @@ class JobRunner:
                     delay = _RESTART_DELAY_SECONDS
                     await self._context(state).sleep(delay)
                 continue
+            crashes += 1
+            if job.max_attempts is not None and crashes >= job.max_attempts:
+                self._log_failure(job, f"crashed ({crashes}/{job.max_attempts})", exc)
+                self._fail(f"job {job.name} failed {crashes} times in a row")
+                return
             self._log_failure(job, f"crashed — restart in {delay:g}s", exc)
             if await self._context(state).sleep(delay):
                 return

@@ -39,6 +39,7 @@ from worker.runtime import (
     load_runtime_settings,
     run_until_signal,
 )
+from worker.runtime.settings import DEFAULT_BOOTSTRAP_MAX_ATTEMPTS
 
 logging.basicConfig(
     level=logging.INFO,
@@ -56,6 +57,7 @@ def build_jobs(
     *,
     force_bootstrap: bool,
     manager: ListenerManager | None = None,
+    bootstrap_max_attempts: int = DEFAULT_BOOTSTRAP_MAX_ATTEMPTS,
 ) -> list[Job]:
     """Every job of ``sync-worker`` (print housekeeping lives in ``jobs-worker``, FR-5.5)."""
     manager = manager or ListenerManager(couch)
@@ -69,7 +71,14 @@ def build_jobs(
         await manager.start()
 
     return [
-        Job(BOOTSTRAP_JOB, run=bootstrap, once=True),
+        # Retried with back-off, but a bootstrap that keeps failing exits the worker (as the
+        # pre-runner code did): the feeds wait for it, so the probe alone would stay healthy.
+        Job(
+            BOOTSTRAP_JOB,
+            run=bootstrap,
+            once=True,
+            max_attempts=bootstrap_max_attempts,
+        ),
         Job(
             FEEDS_JOB,
             run=reconcile_feeds,
@@ -103,9 +112,15 @@ async def run(*, force_bootstrap: bool, bootstrap_only: bool) -> int:
             await maybe_bootstrap(couch, force=True)
             logger.info("Bootstrap-only complete — exiting")
             return 0
+        runtime_settings = load_runtime_settings(os.environ)
         runner = JobRunner(
-            build_jobs(couch, settings, force_bootstrap=force_bootstrap),
-            settings=load_runtime_settings(os.environ),
+            build_jobs(
+                couch,
+                settings,
+                force_bootstrap=force_bootstrap,
+                bootstrap_max_attempts=runtime_settings.bootstrap_max_attempts,
+            ),
+            settings=runtime_settings,
         )
         logger.info("Sync worker running — Ctrl+C to stop")
         return await run_until_signal(runner)

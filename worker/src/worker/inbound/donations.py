@@ -22,6 +22,7 @@ from worker.inbound.donation_photos import (
 from worker.inbound.drain import BufferDrain
 from worker.masking import phone_hash, shelter_db_name
 from worker.quota.settle import settle_donation_quota
+from worker.runtime.runner import beat
 from worker.timeutil import iso_utc
 
 logger = logging.getLogger(__name__)
@@ -416,6 +417,7 @@ class DonationDrain(BufferDrain[DonationBuffer]):
             if stop_event is not None and stop_event.is_set():
                 return
             await _rebind_photos(self.couch, donation)
+            beat()
 
 
 async def run_inbound_once(

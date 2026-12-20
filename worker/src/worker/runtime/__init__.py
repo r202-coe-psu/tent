@@ -10,6 +10,7 @@ from worker.runtime.runner import (
     Job,
     JobContext,
     JobRunner,
+    beat,
     run_until_signal,
 )
 from worker.runtime.settings import RuntimeSettings, load_runtime_settings
@@ -22,6 +23,7 @@ __all__ = [
     "JobContext",
     "JobRunner",
     "RuntimeSettings",
+    "beat",
     "current_health",
     "install_health",
     "load_runtime_settings",

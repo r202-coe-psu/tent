@@ -87,6 +87,9 @@ async def tail_database(
     state: dict[str, str | int | None] = {"persisted": None, "moved": None}
 
     def _persisted(seq: str | int) -> None:
+        # Every flushed seq, moved or not: a flush at or below the stored checkpoint (moved
+        # ahead by a re-projection) is still this feed advancing, and lag must be measured
+        # from where the feed is, not from the stale ``since`` it started at.
         state["persisted"] = seq
         state["moved"] = seq
         health.feed_checkpointed(database)
@@ -109,7 +112,7 @@ async def tail_database(
                     continue
                 since = await get_last_seq(database)
                 state["persisted"] = since
-                health.feed_started(database)
+                health.feed_connected(database)
                 if maintain is None:
                     maintain = asyncio.create_task(
                         _maintain(couch, database, batch, state, settings),

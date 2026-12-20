@@ -203,6 +203,13 @@ class HealthState:
             progress.last_checkpoint_at_ms = self._clock_ms()
         self._write_feed(database)
 
+    def feed_connected(self, database: str) -> None:
+        """A feed connected. Starts its stall clock on the first connect only: a reconnect
+        after an error keeps the clock running, so a feed that keeps failing and
+        reconnecting still shows as stalled (FR-2.3)."""
+        if database not in self.feeds:
+            self.feed_started(database)
+
     def feed_checkpointed(self, database: str) -> None:
         """The feed's persisted checkpoint moved forward."""
         progress = self.feeds.setdefault(
