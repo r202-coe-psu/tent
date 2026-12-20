@@ -86,25 +86,25 @@
 			บัญชีถูกปิดใช้งาน
 		</Badge>
 	{:else if status.kind === 'lapsed'}
-		<Badge variant="outline" class="{wrap} border-red-300 bg-red-50 text-red-700">
-			<KeyRound class="h-3 w-3 shrink-0" />
-			{ended?.how ?? 'สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว'}
-		</Badge>
-		{#if ended && status.lastEnded}
-			<!-- One line where it fits; when it does not, it breaks between the role and the date,
-			     never inside a phrase. -->
-			<Badge
-				variant="outline"
-				class="{wrap} flex-wrap items-center gap-x-1.5 gap-y-0 border-red-200 bg-background text-red-800"
-			>
+		<!-- One badge: how it ended, which role it was and when. It breaks between those parts when
+		     the column is narrow, never inside one. -->
+		<Badge
+			variant="outline"
+			class="{wrap} flex-wrap items-center gap-x-1.5 gap-y-0 border-red-300 bg-red-50 text-red-700"
+		>
+			<span class="inline-flex items-center gap-1 whitespace-nowrap">
+				<KeyRound class="h-3 w-3 shrink-0" />
+				{ended?.how ?? 'สิทธิ์ในศูนย์นี้สิ้นสุดแล้ว'}
+			</span>
+			{#if ended && status.lastEnded}
 				{#if ended.role}
-					<span class="whitespace-nowrap">{ended.role} ·</span>
+					<span class="font-normal whitespace-nowrap">· {ended.role}</span>
 				{/if}
-				<span class="font-normal whitespace-nowrap text-muted-foreground">
-					เมื่อ {formatThaiShortDate(status.lastEnded.at)}
+				<span class="font-normal whitespace-nowrap">
+					· เมื่อ {formatThaiShortDate(status.lastEnded.at)}
 				</span>
-			</Badge>
-		{/if}
+			{/if}
+		</Badge>
 	{:else}
 		<Badge variant="outline" class="{wrap} border-emerald-300 bg-emerald-50 text-emerald-700">
 			<KeyRound class="h-3 w-3 shrink-0" />
