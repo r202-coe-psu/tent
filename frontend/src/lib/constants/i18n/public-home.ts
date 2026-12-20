@@ -215,7 +215,7 @@ export const PUBLIC_PORTAL_HOME_I18N = {
 		prevAriaLabel: 'ก่อนหน้า',
 		nextAriaLabel: 'ถัดไป',
 		urgentItemsNeededLabel: 'สิ่งของจำเป็นที่ขาดแคลน:',
-		criticalBadge: 'วิกฤติ',
+		criticalBadge: 'วิกฤต',
 		donateBtn: 'ร่วมบริจาค',
 		receivedLabel: 'ได้รับแล้ว',
 		moreItemsPrefix: '+',

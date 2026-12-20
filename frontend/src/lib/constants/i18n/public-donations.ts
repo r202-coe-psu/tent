@@ -75,7 +75,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		deleteItemAria: 'ลบรายการนี้',
 		categoryLabel: 'หมวดหมู่',
 		categorySelectPlaceholder: '-- เลือกหมวดหมู่ --',
-		categoryOther: 'อื่นๆ (ระบุในหมายเหตุ)',
+		categoryOther: 'อื่น ๆ (ระบุในหมายเหตุ)',
 		itemNameLabel: 'ชื่อสิ่งของ',
 		itemNamePlaceholder: 'ระบุชื่อสิ่งของ เช่น น้ำดื่ม 600ml หรือ ปีกไก่แช่แข็ง',
 		amountLabel: 'ปริมาณ',
@@ -83,7 +83,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		conditionLabel: 'สภาพสิ่งของ',
 		conditionNew: 'ของใหม่ 100%',
 		conditionUsed: 'ของมือสอง สภาพดี',
-		conditionOther: 'อื่นๆ',
+		conditionOther: 'อื่น ๆ',
 		conditionPrefix: 'สภาพ',
 		remarkLabel: 'หมายเหตุเพิ่มเติม (ไม่บังคับ)',
 		remarkPlaceholder: 'เช่น ข้าวกล่องมังสวิรัติ, เสื้อผ้าสำหรับเด็กอายุ 5 ขวบ',
@@ -277,7 +277,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		trackHeaderSubtitle: 'กรอกเบอร์โทรที่ใช้ตอนจอง เพื่อดูการจองทั้งหมดของเบอร์นี้',
 		bookingRefFieldLabel: 'รหัสอ้างอิง DN-… (ไม่บังคับ)',
 		bookingRefPlaceholder: 'เช่น DN-905176',
-		bookingRefHint: 'ถ้ากรอก ระบบจะเปิดตั๋วใบนั้นทันที ไม่ต้องเลือกจากรายการ',
+		bookingRefHint: 'ถ้ากรอก ระบบจะเปิดใบยืนยันการบริจาคนั้นทันที ไม่ต้องเลือกจากรายการ',
 		phoneUsedLabel: 'เบอร์โทรศัพท์ที่ใช้ตอนจอง',
 		phoneUsedPlaceholder: 'เช่น 0812345678',
 		trackBtn: 'ติดตามสถานะ',
@@ -286,13 +286,13 @@ export const PUBLIC_DONATIONS_I18N = {
 		lookupResultsCount: '{count} รายการ',
 		lookupEmptyTitle: 'ไม่พบการจองของเบอร์นี้',
 		lookupEmptyDesc:
-			'ตรวจสอบว่าเป็นเบอร์ที่ใช้ตอนจอง · การจองที่เลยกำหนดส่งมานานแล้วจะไม่แสดงในรายการนี้ ใช้ลิงก์หรือ QR บนตั๋ว (TX-…) เปิดแทนได้',
+			'ตรวจสอบว่าเป็นเบอร์ที่ใช้ตอนจอง · การจองที่เลยกำหนดส่งมานานแล้วจะไม่แสดงในรายการนี้ ใช้ลิงก์หรือ QR บนใบยืนยันการบริจาค (TX-…) เปิดแทนได้',
 		lookupShelterLabel: 'ศูนย์',
 		lookupScheduleLabel: 'นัดส่ง',
 		lookupItemsLabel: 'สิ่งของ',
 		lookupItemsCount: '{count} รายการ',
 		lookupBookedAt: 'จองเมื่อ',
-		lookupOpenTicket: 'เปิดตั๋ว',
+		lookupOpenTicket: 'เปิดใบยืนยัน',
 		lookupCaptchaUnavailable: 'โหลดระบบยืนยันตัวตนไม่ได้ กรุณารีเฟรชหน้าแล้วลองใหม่',
 		lookupErrCaptchaRequired: 'กรุณายืนยันว่าไม่ใช่โปรแกรมอัตโนมัติก่อนค้นหาต่อ',
 		lookupErrCaptchaFailed: 'ยืนยันตัวตนไม่ผ่าน กรุณาลองใหม่อีกครั้ง',
@@ -301,7 +301,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		whyPhoneTitle: 'ค้นด้วยเบอร์โทรเห็นอะไรบ้าง?',
 		whyPhoneDesc1:
 			'ผลการค้นแสดงการจองทุกใบของเบอร์นี้ที่ยังอยู่ในระบบ และเปิดดู แก้ไข หรือยกเลิกได้ — อย่าให้ผู้อื่นใช้เบอร์ของคุณค้นหา',
-		whyPhoneDesc2: 'ถ้ามีลิงก์/QR จากตั๋ว (รหัส TX-…) สามารถเปิดตรงได้โดยไม่ต้องค้นหา',
+		whyPhoneDesc2: 'ถ้ามีลิงก์/QR จากใบยืนยันการบริจาค (รหัส TX-…) สามารถเปิดตรงได้โดยไม่ต้องค้นหา',
 		valPhoneRequired: 'กรุณาระบุเบอร์โทรศัพท์ที่ใช้ตอนจองคิว',
 		searchFailed: 'ค้นหาไม่สำเร็จ',
 
@@ -372,7 +372,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		catClothing: 'เสื้อผ้า/เครื่องนุ่งห่ม',
 		catMedicine: 'ยารักษาโรค/เวชภัณฑ์',
 		catSupply: 'ของใช้ทั่วไป',
-		catOther: 'อื่นๆ',
+		catOther: 'อื่น ๆ',
 
 		// Cancel & Edit Dialogs
 		cancelDialogTitle: 'ยกเลิกการจองบริจาคนี้?',
@@ -458,7 +458,7 @@ export const PUBLIC_DONATIONS_I18N = {
 		// Header & Stepper
 		pageTitle: 'Donate & Queue — Smart Shelter',
 		donationBoard: 'DONATION BOARD',
-		heroTitlePrefix: 'What shelters ',
+		heroTitlePrefix: 'What shelters',
 		heroTitleHighlight: 'need now',
 		heroDesc:
 			'See what each shelter is still short of, choose what you can give, and set a delivery date with the shelter.',

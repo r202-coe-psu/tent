@@ -89,7 +89,7 @@
 		<div
 			class="flex flex-col justify-between gap-6 border-t border-white/10 pt-6 md:flex-row md:items-end"
 		>
-			<div class="grid grid-cols-2 gap-8 md:flex">
+			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-8 md:flex">
 				{#if isExternal}
 					<div data-testid="external-contact-note">
 						<div class="mb-1 text-xs font-semibold text-secondary/80">{t.maxCapacityLabel}</div>
@@ -116,7 +116,7 @@
 					</div>
 				{/if}
 
-				<div class="col-span-2 items-center justify-around md:col-span-1 md:space-y-2">
+				<div class="items-center justify-around md:space-y-2">
 					<div class="text-xs font-semibold text-secondary/80">{t.buildingStatus}</div>
 					<div class="flex items-center gap-1.5 text-lg leading-normal font-bold text-white">
 						<CheckCircle2 class="h-4 w-4 shrink-0 text-warning-subtle" />
