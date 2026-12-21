@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-16
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -11,7 +11,7 @@ affects:
   - docs/data/schema.md §3.1 `shelter` (field ใหม่ `deleted_at`, `deleted_by` + กฎ soft delete) · schema_v 12 → 13
   - docs/data/schema.md §9.1 `public_shelters` (ศูนย์ที่ถูกลบไม่มี projection)
   - docs/data/schema.md §11 `audit_event` (event ใหม่ 3 ตัว)
-  - worker PROJECTION_VERSION +1 จากค่าตอน merge (ตอนนี้ 25; CR-275 ก็ขอ 25 → 26 — ถ้าออกคนละรอบ ตัวที่ตามมาใช้ 27) (worker/src/worker/projection_version.py)
+  - worker PROJECTION_VERSION 26 → 27 (CR-275 merge ไปก่อนที่ 26) (worker/src/worker/projection_version.py)
   - worker/src/worker/projectors/shelter.py (`is_shelter_deleted`, `classify_registry_shelter`)
   - frontend/src/lib/features/shelters/domain/schema.ts (field ใหม่, migrate v12 → v13, `isShelterDeleted`)
   - frontend/src/lib/features/shelters/data/shelters.remote.ts (`listShelters`, `searchShelters`, `getShelter`)
@@ -150,13 +150,16 @@ related:
   - ตารางแบบเดียวกับ `ShelterList` + คอลัมน์ "ลบเมื่อ" (วันเวลาไทย) และ "ลบโดย"; เรียงตาม "ลบเมื่อ" ใหม่สุดก่อน
   - ไม่แสดง tombstone (ลบถาวรแล้ว) และ `GET /api/back-office/shelter/deleted` ไม่คืน tombstone
   - ค้นหาด้วยชื่อ/รหัส และกรองประเภทศูนย์ (`site_kind`) เหมือนหน้ารายการเดิม
-  - แต่ละแถวมีปุ่ม "กู้คืน" และ "ลบถาวร"; กดแถว → หน้ารายละเอียด
+  - แต่ละแถวมีปุ่ม "ดูรายละเอียด", "กู้คืน" และ "ลบถาวร"; กดแถวหรือกด "ดูรายละเอียด" → หน้ารายละเอียด
 - **FR-21** หน้ารายละเอียด: route `[mode]/[[id]]` รองรับ mode `view` — ใช้ฟอร์มเดิม ทุก field disabled, ไม่มีปุ่มบันทึก,
   มีปุ่ม "กู้คืน" และ "ลบถาวร". หน้า view โหลดศูนย์ที่ถูกลบผ่าน `GET /api/back-office/shelter/[code]?include_deleted=1` (FR-11)
   ไม่ใช้ `getShelter` ของ repository ซึ่งตอบ "ไม่พบ" ตาม FR-4.
 - **FR-22** หน้าแก้ไขศูนย์ (`/system-management/shelters/edit/[id]`): ปุ่ม "ลบศูนย์" (destructive, SA เท่านั้น).
 - **FR-23** dialog ยืนยัน:
-  - soft delete: แสดงชื่อ + รหัสศูนย์ และข้อความ "กู้คืนได้จากหน้าจัดการศูนย์พักพิงที่ถูกลบ"; ถ้า server ตอบ 409 (FR-7) แสดงจำนวนผู้พักพิงตามสถานะ + ลิงก์ไปปิดศูนย์
+  - soft delete: กด "ลบศูนย์" → ระบบอ่านจำนวนผู้พักพิงก่อน (`GET …/close`, อ่านสดทุกครั้ง)
+    - มีผู้พักพิง → เปิด dialog ปิดศูนย์ทันที (แสดงจำนวนตามสถานะ) พร้อม toast "ศูนย์นี้ยังมีผู้พักพิงอยู่ N คน ต้องปิดศูนย์ก่อนจึงจะลบได้"; ไม่เปิด dialog ลบ
+    - ไม่มีผู้พักพิง → dialog ยืนยันลบ: แสดงชื่อ + รหัสศูนย์ และข้อความ "กู้คืนได้จากหน้าจัดการศูนย์พักพิงที่ถูกลบ"
+    - server ตอบ 409 (FR-7) หลังกดยืนยันลบ (มีคนเข้ามาหลังตรวจ) → ปิด dialog ลบ แล้วเปิด dialog ปิดศูนย์พร้อม toast เดียวกัน
   - restore: ยืนยันธรรมดา "ศูนย์จะกลับมาด้วยสถานะ {operation_status เดิม}"
   - ลบถาวร: เตือน "กู้คืนไม่ได้", รายการสิ่งที่ถูกลบ (ข้อมูลผู้พักพิงและข้อมูลปฏิบัติการทั้งหมดของศูนย์, สิทธิ์ของผู้ใช้ N คน, kiosk banner; เหลือไว้เฉพาะรหัสกับชื่อศูนย์),
     คำเตือน edge (FR-17), ช่องพิมพ์รหัสศูนย์ — ปุ่มกดได้เมื่อพิมพ์ตรงเท่านั้น
@@ -176,6 +179,8 @@ related:
 - SA soft delete ศูนย์ว่าง → doc มี `deleted_at`, `deleted_by`; `operation_status` ไม่เปลี่ยน; หายจากรายการ staff, picker,
   `/api/v1/shelters`, `/public/v1/shelters` และ `public_shelters` ใน Mongo หลัง worker รอบถัดไป.
 - soft delete ศูนย์ที่มีผู้พักพิงตามชุดสถานะ D-1 → 409 และ doc ไม่เปลี่ยน.
+- หน้าแก้ไข: กด "ลบศูนย์" ที่ศูนย์ที่มีผู้พักพิง → เปิด dialog ปิดศูนย์พร้อม toast และไม่เปิด dialog ลบ; ศูนย์ว่าง → เปิด dialog ยืนยันลบ (FR-23).
+- หน้าแก้ไข: ศูนย์ว่างตอนตรวจแต่ server ตอบ 409 ตอนกดยืนยันลบ (มีคนเข้ามาหลังตรวจ) → dialog ลบปิด และ dialog ปิดศูนย์เปิด ไม่ใช่แค่ toast error (FR-23).
 - shelter_manager / non-SA เรียกทุก endpoint ใหม่ → 403 (unit test ต่อ endpoint).
 - restore → ศูนย์กลับมาในรายการด้วย `operation_status` เดิม และ projection กลับมาใน Mongo.
 - ลบถาวรศูนย์ที่ยังไม่ soft delete → 409; `confirm_code` ผิด → 400; สำเร็จ → `registry` เหลือเฉพาะ tombstone (`code`, `name`, `hard_deleted_at`; ไม่มี field อื่นของศูนย์), `GET /shelter_{code}` 404,
@@ -221,3 +226,19 @@ related:
   - ตัดทิ้ง: ใช้ `operation_status = cancelled` แทน soft delete — ทำ restore กลับสถานะเดิมไม่ได้ และยังโผล่ในรายการ staff.
   - ตัดทิ้ง: ลบ `edge_shelters` ของ user ตอนลบถาวร — ขัด CR-171 FR-2 (append-only; ใช้กำหนดปลายทาง replication เท่านั้น ไม่ให้สิทธิ์).
   - ตัดทิ้ง: ทำลบถาวรเป็น async job แบบ CR-243 — ขั้นตอนน้อยและ idempotent กดซ้ำได้ ไม่คุ้มเพิ่ม job/worker.
+- 2026-12-14 — build แบ่ง 2 PR (issue #1716):
+  - **PR A** = FR-1..13, FR-18..24 ส่วน soft delete / restore / หน้าที่ถูกลบ / mode `view` · `PROJECTION_VERSION` 26 → 27 (CR-275 merge ไปก่อน) ·
+    ยังไม่มีปุ่ม "ลบถาวร" ในหน้าที่ถูกลบและหน้า view.
+  - **PR B** = ลบถาวร: FR-14..17, `DELETE /api/back-office/shelter/[code]`, tombstone, event `shelter.hard_deleted`, runbook edge,
+    และ reader ที่วนทุกฐานศูนย์ (donation-intake, cross-shelter-verification, catalog unit-of-measure, registry-redeploy) ให้ข้าม tombstone.
+  - รายละเอียดที่เลือกตอน build (ไม่เปลี่ยน requirement): `POST …/delete` ตอบ `{ ok, code, deleted_at, deleted_by }` และ 409 ของ FR-7 แนบ
+    `{ total, by_status }` ไว้ข้าง error envelope · `POST …/restore` ตอบ `{ ok, code, operation_status }` · ใน dialog soft delete
+    "ลิงก์ไปปิดศูนย์" เป็นปุ่มไปหน้าแก้ไขศูนย์ (แท็บข้อมูลทั่วไปที่เปลี่ยนสถานะเป็นปิดศูนย์) — **ถูกแทนที่ด้วยรายการ 2026-12-16 ด้านล่าง** ·
+    PATCH ทิ้ง `deleted_at` / `deleted_by` ที่ client ส่งมา.
+  - E2E หนึ่งเส้นตาม Acceptance (ลบ → หน้าที่ถูกลบ → กู้คืน และลบถาวรต้องพิมพ์รหัส) ทำใน PR B พร้อมลบถาวร.
+- 2026-12-16 — ปรับ UI ตาม review ของ lead (Fishcanwalk) บน #1719 (ไม่เปลี่ยนกฎ — server ยังตอบ 409 ตาม FR-7):
+  - **FR-23 soft delete:** กด "ลบศูนย์" แล้วระบบอ่านจำนวนผู้พักพิง (`GET …/close`) ก่อน ถ้ายังมีคน → เปิด dialog ปิดศูนย์ทันที
+    (dialog นั้นแสดงจำนวนตามสถานะอยู่แล้ว) พร้อม toast "ต้องปิดศูนย์ก่อนจึงจะลบได้" แทน dialog ลบที่แสดงจำนวน + ปุ่มไปปิดศูนย์.
+    ศูนย์ว่าง → dialog ยืนยันลบตามเดิม. ถ้ามีคนเข้ามาหลังตรวจ (server ตอบ 409) ก็ส่งไป dialog ปิดศูนย์เหมือนกัน.
+  - **FR-20:** แต่ละแถวในหน้าศูนย์ที่ถูกลบมีปุ่ม "ดูรายละเอียด" (กดแถวยังเข้าได้เหมือนเดิม) และย้ายลิงก์กลับไปไว้เหนือหัวข้อแบบหน้าอื่น.
+- 2026-12-16 — decision sync (รีวิว #1719): แก้ตัวข้อกำหนด FR-20, FR-23 และเพิ่ม 2 ข้อใน Acceptance ให้ตรงกับรายการ 2026-12-16 ด้านบน และใส่หมายเหตุแทนที่ที่บันทึก 2026-12-14. ไม่เปลี่ยนกฎ ไม่เปลี่ยน schema.

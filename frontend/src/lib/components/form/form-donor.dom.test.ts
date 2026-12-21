@@ -127,7 +127,7 @@ describe('form-donor quantity (#822)', () => {
 		);
 		expect(first.value).toBe('0');
 		const hint = document.querySelector(`[data-testid="need-shortage-${store.items[0].id}"]`);
-		expect(hint?.textContent).toContain('ยังขาด 365');
+		expect(hint?.textContent).toContain('เปิดรับอีก 365');
 		expect(document.querySelector(`[data-testid="need-shortage-${store.items[1].id}"]`)).toBeNull();
 	});
 });

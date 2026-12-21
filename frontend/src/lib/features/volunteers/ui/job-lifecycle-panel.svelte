@@ -3,8 +3,8 @@
 	 * LIFECYCLE panel of the job detail Overview tab (approved mockup
 	 * 2026-08-27).
 	 *
-	 * Same option set AND same selected colours as the "สถานะการรับสมัคร
-	 * (LIFECYCLE STATUS)" control in `job-form.svelte` — one status must
+	 * Same option set AND same selected colours as the "สถานะการรับสมัคร"
+	 * (lifecycle status) control in `job-form.svelte` — one status must
 	 * not look different depending on which screen you change it from. Both
 	 * lists are the editable subset of `jobStatus`; only `cancelled` is left
 	 * out, because it is terminal.
@@ -51,13 +51,13 @@
 		{
 			value: 'paused',
 			label: 'พักรับ',
-			hint: 'พักรับสมัครชั่วคราว งานยังอยู่บนกระดาน',
+			hint: 'พักรับสมัครชั่วคราว งานยังแสดงในรายการงาน',
 			selectedClass: 'border-amber-300 bg-amber-50 text-amber-700 hover:bg-amber-100'
 		},
 		{
 			value: 'full',
 			label: 'เต็มโควตา',
-			hint: 'ปิดรับเพราะครบจำนวน — เลือกเองได้ และระบบจะตั้งให้เองเมื่อโควตาถูกจองครบ',
+			hint: 'ปิดรับเพราะครบจำนวน — เลือกเองได้ และระบบจะตั้งให้เองเมื่อมีคนครบตามจำนวนที่รับ',
 			selectedClass: 'border-violet-300 bg-violet-50 text-violet-700 hover:bg-violet-100'
 		},
 		{
@@ -80,7 +80,7 @@
 <div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 	<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
 		<RefreshCw class="h-4 w-4 shrink-0 text-primary" />
-		สถานะวงจรชีวิตงานอาสา (LIFECYCLE)
+		สถานะงานอาสา
 	</h3>
 
 	<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-1">
@@ -109,8 +109,7 @@
 		</p>
 	{/if}
 
-	<p class="mt-2 text-[11px] leading-relaxed break-words text-muted-foreground">
-		ค่าที่เลือกที่นี่จะถูกบันทึกตามที่เลือก — ระบบจะปรับเป็น "เต็มโควตา"
-		ให้เองก็ต่อเมื่อโควตาถูกจองครบจริง ในการมอบหมาย/ตอบรับครั้งถัดไป
+	<p class="mt-2 text-xs leading-relaxed font-normal break-words text-muted-foreground">
+		ระบบจะเปลี่ยนเป็น "เต็มโควตา" ให้เองเมื่อมีคนครบตามจำนวนที่รับ ในการมอบหมายหรือตอบรับครั้งถัดไป
 	</p>
 </div>

@@ -69,7 +69,8 @@ function parseLogoInput(form: FormData): FooterLogoInput {
 		alt_th: text(form, 'alt_th'),
 		alt_en: text(form, 'alt_en'),
 		link_url: text(form, 'link_url'),
-		is_published: text(form, 'is_published') === 'true'
+		is_published: text(form, 'is_published') === 'true',
+		tier: text(form, 'tier') || undefined
 	});
 	if (!parsed.success) {
 		throw new ServiceError(
