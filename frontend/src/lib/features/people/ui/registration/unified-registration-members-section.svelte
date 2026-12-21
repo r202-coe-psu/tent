@@ -417,6 +417,7 @@
 		{incomplete}
 		isJoining={isJoiningExistingHousehold}
 		disabled={pending}
+		photoMode={memberPhotoUpload}
 		onedit={openMember}
 	/>
 {/snippet}

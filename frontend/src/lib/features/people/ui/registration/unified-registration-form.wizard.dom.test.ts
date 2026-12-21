@@ -196,6 +196,32 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		expect(buttonByText('ถัดไป')).toBeDefined();
 	});
 
+	it('shows a member photo as the list row thumbnail', async () => {
+		const photo = 'data:image/png;base64,iVBORw0KGgo=';
+		renderOnsiteWizard({
+			initialMembers: [
+				{ ...blankUnifiedMember(), first_name: 'สมหญิง', phone: '0812345678', photo },
+				{ ...blankUnifiedMember(), first_name: 'สมชาย', phone: null }
+			],
+			initialHousehold: {
+				address_no: '9/9',
+				subdistrict: 'คอหงส์',
+				district: 'หาดใหญ่',
+				province: 'สงขลา',
+				postal_code: '90110'
+			}
+		});
+		await walkTo('สมาชิก');
+		await settle();
+
+		const rows = [...document.querySelectorAll('[data-testid="wizard-member-row"]')];
+		expect(rows[0]?.querySelector<HTMLImageElement>('[data-testid="wizard-row-thumb"]')?.src).toBe(
+			photo
+		);
+		expect(rows[1]?.querySelector('[data-testid="wizard-row-thumb"]')).toBeNull();
+		expect(rows[1]?.textContent).toContain('2');
+	});
+
 	it('names the members list on the member sub-page back button', async () => {
 		renderFilledOnsiteWizard();
 		await walkTo('สมาชิก');

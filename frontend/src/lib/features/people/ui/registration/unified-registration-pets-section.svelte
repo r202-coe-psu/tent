@@ -35,6 +35,7 @@
 	} from './registration-photo-preview';
 	import * as Accordion from '$lib/components/ui/accordion/index.js';
 	import { createPetCard, type PetCardItem } from './unified-registration-pets';
+	import RegistrationWizardRowBadge from './registration-wizard-row-badge.svelte';
 
 	let {
 		petItems = $bindable<PetCardItem[]>(),
@@ -625,11 +626,10 @@
 							? 'border-red-200 hover:border-red-300'
 							: 'border-slate-200/80 hover:border-domain-registration-border'}"
 					>
-						<span
-							class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
-						>
-							{existingPetCount + petIndex + 1}
-						</span>
+						<RegistrationWizardRowBadge
+							number={existingPetCount + petIndex + 1}
+							previewUrl={pet.previewUrl}
+						/>
 						<span class="min-w-0 flex-1">
 							<span class="block text-base font-semibold break-words text-slate-900"
 								>{petRowName(pet)}</span

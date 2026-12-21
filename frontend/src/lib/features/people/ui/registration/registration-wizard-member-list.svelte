@@ -6,7 +6,11 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import { evacueeAgeYears, formatPersonName } from '../../domain/people';
-	import type { UnifiedMemberWithMeta } from '../../domain/unified-registration';
+	import type {
+		MemberPhotoUploadMode,
+		UnifiedMemberWithMeta
+	} from '../../domain/unified-registration';
+	import RegistrationWizardRowBadge from './registration-wizard-row-badge.svelte';
 
 	let {
 		members,
@@ -15,6 +19,7 @@
 		incomplete = new Set<number>(),
 		isJoining = false,
 		disabled = false,
+		photoMode = 'none',
 		onedit
 	}: {
 		members: UnifiedMemberWithMeta[];
@@ -23,6 +28,7 @@
 		incomplete?: ReadonlySet<number>;
 		isJoining?: boolean;
 		disabled?: boolean;
+		photoMode?: MemberPhotoUploadMode;
 		onedit: (index: number) => void;
 	} = $props();
 
@@ -82,11 +88,11 @@
 				{disabled}
 				onclick={() => onedit(index)}
 			>
-				<span
-					class="flex size-8 shrink-0 items-center justify-center rounded-full bg-domain-registration-subtle text-sm font-bold text-domain-registration-text tabular-nums"
-				>
-					{numberOffset + index + 1}
-				</span>
+				<RegistrationWizardRowBadge
+					number={numberOffset + index + 1}
+					photoId={member.photo}
+					mode={photoMode}
+				/>
 				<span class="min-w-0 flex-1">
 					<span class="block text-base font-semibold break-words text-slate-900"
 						>{rowName(member, index)}</span
