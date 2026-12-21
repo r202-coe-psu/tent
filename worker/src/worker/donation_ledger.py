@@ -81,23 +81,28 @@ def recorded_donation_qty(stock_ledgers: list[dict[str, Any]]) -> RecordedQty:
 def still_owed(
     donation: dict[str, Any], keyed: set[str], recorded: RecordedQty
 ) -> Iterator[tuple[str | None, Decimal]]:
-    """Each line of ``donation`` with the qty not on the shelf yet.
+    """Each item of ``donation`` (lines of one ``item_id`` summed) with the qty not on the shelf yet.
 
     Status filtering stays with the caller — the projector and the reconciliation
     each have their own set. Lines with an unusable or fully recorded qty are dropped;
-    lines without ``item_id`` are kept so the caller can report them.
+    lines without ``item_id`` are kept, one row each, so the caller can report them.
     """
     donation_id = normalize_donation_id(str(donation.get("_id", "")))
     if donation.get("status") == "received" and donation_id in keyed:
         return
     already = recorded.get(donation_id, {})
+    declared: dict[str, Decimal] = {}
     for item in donation.get("items") or []:
         item_id = item.get("item_id")
         qty = _to_decimal(item.get("qty"))
-        if qty is None:
+        if qty is None or qty <= 0:
             continue
         if item_id:
-            qty -= already.get(str(item_id), Decimal(0))
-        if qty <= 0:
-            continue
-        yield item_id, qty
+            declared[str(item_id)] = declared.get(str(item_id), Decimal(0)) + qty
+        else:
+            yield None, qty
+    # The ledger records per item, not per line: sum duplicate lines before deducting once (#929).
+    for item_id, qty in declared.items():
+        qty -= already.get(item_id, Decimal(0))
+        if qty > 0:
+            yield item_id, qty
