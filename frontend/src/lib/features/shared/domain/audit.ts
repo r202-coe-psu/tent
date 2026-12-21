@@ -207,11 +207,14 @@ const isCredentialField = (field: string): boolean => AUDIT_CREDENTIAL_NAME_PATT
 /**
  * Fields masked by record type, on top of the credentials: a change is recorded as
  * `{ field, masked: true }`, never with its values. `'*'` masks every field of the type.
- * Empty for now: personal data keeps its values. A record whose values depend on the record
- * itself (a `medical` doc follows its evacuee's health consent) is masked per write instead,
- * with `maskValues` of {@link computeAuditChanges}.
+ * Every other field, personal data included, keeps its values (CR-260 A1). A record whose values
+ * depend on the record itself (a `medical` doc follows its evacuee's health consent) is masked
+ * per write instead, with `maskValues` of {@link computeAuditChanges}.
  */
-export const AUDIT_MASKED_FIELDS: Readonly<Record<string, readonly string[] | '*'>> = {};
+export const AUDIT_MASKED_FIELDS: Readonly<Record<string, readonly string[] | '*'>> = {
+	evacuee: ['person_id', 'card_snapshot', 'photo'],
+	user: ['security_question', 'mfa']
+};
 
 function isMaskedField(entityType: string | undefined, field: string): boolean {
 	if (isCredentialField(field)) return true;

@@ -257,7 +257,36 @@ describe('computeAuditChanges personal data', () => {
 		expect(entry.changes).toEqual([{ field: 'conditions', masked: true }]);
 	});
 
-	it('masks no field by record type', () => {
-		expect(AUDIT_MASKED_FIELDS).toEqual({});
+	it('masks only the identity card, its snapshot and the photo of an evacuee (CR-260 A1)', () => {
+		expect(AUDIT_MASKED_FIELDS.evacuee).toEqual(['person_id', 'card_snapshot', 'photo']);
+	});
+
+	it.each(['person_id', 'card_snapshot', 'photo'])(
+		'records a change of evacuee %s as masked',
+		(field) => {
+			expect(computeAuditChanges({ [field]: 'a' }, { [field]: 'b' }, 'evacuee')).toEqual([
+				{ field, masked: true }
+			]);
+		}
+	);
+
+	it.each(['security_question', 'mfa'])('records a change of user %s as masked', (field) => {
+		expect(
+			computeAuditChanges(
+				{ [field]: { answer_hash: 'a' } },
+				{ [field]: { answer_hash: 'b' } },
+				'user'
+			)
+		).toEqual([{ field, masked: true }]);
+	});
+
+	it('keeps the values of the same field names on another record type', () => {
+		expect(computeAuditChanges({ photo: 'a' }, { photo: 'b' }, 'household')).toEqual([
+			{ field: 'photo', from: 'a', to: 'b' }
+		]);
+	});
+
+	it('masks no household field by record type', () => {
+		expect(Object.hasOwn(AUDIT_MASKED_FIELDS, 'household')).toBe(false);
 	});
 });
