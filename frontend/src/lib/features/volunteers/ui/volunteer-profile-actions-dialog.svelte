@@ -39,7 +39,7 @@
 				{volunteer}
 				status={accessStatus}
 				{shelterLine}
-				class="[&_button]:min-h-11 [&_button]:w-full [&_button]:text-sm"
+				class="[&_:is(a,button)]:min-h-11 [&_:is(a,button)]:w-full [&_:is(a,button)]:text-sm"
 			/>
 			<VolunteerCloseControls
 				{volunteer}
