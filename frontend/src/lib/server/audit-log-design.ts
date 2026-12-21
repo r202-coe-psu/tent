@@ -18,7 +18,7 @@ export const AUDIT_LOG_DESIGN_ID = '_design/app';
  */
 export const LEGACY_AUDIT_LOG_DESIGN_IDS = ['_design/audit'];
 /** Bump when a view or the write policy (`AUDIT_VDU_FUNCTION` included) changes. */
-export const AUDIT_LOG_DESIGN_VERSION = 4;
+export const AUDIT_LOG_DESIGN_VERSION = 5;
 
 export const AUDIT_LOG_SECURITY = {
 	admins: { names: [] as string[], roles: ['_admin'] },

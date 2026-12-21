@@ -40,13 +40,25 @@ describe('AUDIT_VIEWS', () => {
 		expect(run('audit_by_actor', entry)).toEqual([
 			{ key: ['staff.a', entry.occurred_at], value: summary }
 		]);
+		expect(run('audit_by_type', entry)).toEqual([
+			{ key: ['evacuee', entry.occurred_at], value: summary }
+		]);
+		expect(run('audit_by_action', entry)).toEqual([
+			{ key: ['update', entry.occurred_at], value: summary }
+		]);
+		expect(run('audit_by_type_action', entry)).toEqual([
+			{ key: ['evacuee', 'update', entry.occurred_at], value: summary }
+		]);
 	});
 
 	it('has no module view', () => {
 		expect(Object.keys(AUDIT_VIEWS)).toEqual([
 			'audit_by_occurred_at',
 			'audit_by_target',
-			'audit_by_actor'
+			'audit_by_actor',
+			'audit_by_type',
+			'audit_by_action',
+			'audit_by_type_action'
 		]);
 	});
 

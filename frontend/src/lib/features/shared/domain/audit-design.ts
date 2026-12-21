@@ -13,6 +13,9 @@ const SUMMARY = `  var summary = {
   };`;
 
 /**
+ * `audit_by_type`, `audit_by_action` and `audit_by_type_action` let a filter on those alone reach
+ * entries older than the newest window of the time view.
+ *
  * `audit_by_target` also lists a `medical` entry under its evacuee, so a person's timeline is one
  * range read. Entries without `created_by` are the old zone copies; the real
  * event is in the shelter database, so every view leaves them out.
@@ -40,6 +43,27 @@ ${SUMMARY}
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
 ${SUMMARY}
   emit([doc.created_by, doc.occurred_at], summary);
+}`
+	},
+	audit_by_type: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+${SUMMARY}
+  emit([doc.target_type, doc.occurred_at], summary);
+}`
+	},
+	audit_by_action: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+${SUMMARY}
+  emit([doc.action, doc.occurred_at], summary);
+}`
+	},
+	audit_by_type_action: {
+		map: `function (doc) {
+  if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+${SUMMARY}
+  emit([doc.target_type, doc.action, doc.occurred_at], summary);
 }`
 	}
 } as const;
