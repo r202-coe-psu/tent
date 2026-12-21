@@ -44,7 +44,7 @@ export async function createShelterViaUi(page: Page, shelter: ShelterForm): Prom
 	// Labels come from the seeded master_data:site_kind (CR-198).
 	await page
 		.getByRole('option', {
-			name: shelter.siteKind === 'host_house' ? 'บ้านพี่เลี้ยง' : 'ศูนย์อพยพ',
+			name: shelter.siteKind === 'host_house' ? 'บ้านพี่เลี้ยง' : 'ศูนย์พักพิง',
 			exact: true
 		})
 		.click();
@@ -81,7 +81,7 @@ export async function createShelterViaUi(page: Page, shelter: ShelterForm): Prom
 /** Back-office sidebar → pick `code` as the active shelter for back-office / onsite screens. */
 export async function selectActiveShelter(page: Page, code: string): Promise<void> {
 	await page.goto('/back-office/stock-donations');
-	await page.getByRole('button', { name: 'เลือกศูนย์อพยพ' }).click();
+	await page.getByRole('button', { name: 'เลือกศูนย์พักพิง' }).click();
 	await page.getByRole('option', { name: new RegExp(`^${code} — `) }).click();
 	await expectActiveShelter(page, code);
 	// A pick must be remembered: a reload that fell back to another shelter would lose it (#1473).
@@ -98,7 +98,7 @@ export async function expectActiveShelter(
 	code: string,
 	options?: { timeout?: number }
 ): Promise<void> {
-	const trigger = page.getByRole('button', { name: 'เลือกศูนย์อพยพ' });
+	const trigger = page.getByRole('button', { name: 'เลือกศูนย์พักพิง' });
 	await expect
 		.poll(
 			async () => (await trigger.getAttribute('title')) ?? (await trigger.textContent()) ?? '',
@@ -179,7 +179,7 @@ export async function registerHouseholdViaUi(
 		if (member.idCard) {
 			// The card type defaults to the Thai national ID.
 			if (member.idCard.type === 'passport') {
-				await card.getByRole('button', { name: 'เลขประจำตัวประชาชน' }).click();
+				await card.getByRole('button', { name: 'ประเภทบัตรประจำตัว' }).click();
 				await page.getByRole('option', { name: 'หนังสือเดินทาง' }).click();
 			}
 			await card.getByRole('textbox', { name: 'เลขที่บัตรประจำตัว' }).fill(member.idCard.number);

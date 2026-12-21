@@ -108,6 +108,26 @@ describe('BackLink', () => {
 		expect(render({ fromParam: false }).getAttribute('href')).toBe('/back-office/tickets/kitchen');
 	});
 
+	it('goes back one step from any in-app page when anyPrevious is on', () => {
+		const link = render({ anyPrevious: true });
+		arriveFrom('/back-office/volunteers/jobs/j-1');
+
+		const event = click(link);
+
+		expect(history.back).toHaveBeenCalledOnce();
+		expect(event.defaultPrevented).toBe(true);
+	});
+
+	it('still follows the link on a direct visit when anyPrevious is on', () => {
+		const link = render({ anyPrevious: true });
+		arriveFrom(null);
+
+		const event = click(link);
+
+		expect(history.back).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+	});
+
 	it('goes back in history when the previous page is the destination, keeping its state', () => {
 		const link = render();
 		arriveFrom('/back-office/tickets/kitchen');

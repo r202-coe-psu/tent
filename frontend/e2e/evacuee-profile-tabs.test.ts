@@ -604,7 +604,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 			},
 			{
 				tab: ['ข้อมูลสุขภาพ', 'health'],
-				open: (p) => p.getByRole('button', { name: 'แก้ไขข้อมูลสุขภาพ' }),
+				open: (p) => cardBox(p, 'ข้อมูลสุขภาพ').getByRole('button', { name: 'แก้ไขข้อมูลสุขภาพ' }),
 				title: 'แก้ไขข้อมูลสุขภาพ'
 			},
 			{
@@ -722,7 +722,11 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(type).toHaveValue('ผู้เข้าพัก');
 		await expect(who).toHaveAttribute('readonly', '');
 		await expect(who).toHaveValue(HEAD_NAME);
-		await expect(drawer.getByText('ผู้แจ้งเป็นผู้พักพิงคนนี้', { exact: true })).toBeVisible();
+		await expect(
+			drawer
+				.locator('#evacuee-incident-form')
+				.getByText('ผู้แจ้งเป็นผู้พักพิงคนนี้', { exact: true })
+		).toBeVisible();
 		await expect(drawer.getByRole('button', { name: 'ล้างผู้เข้าพักที่เลือก' })).toHaveCount(0);
 		await expect(drawer.getByPlaceholder('ค้นหาผู้เข้าพัก')).toHaveCount(0);
 

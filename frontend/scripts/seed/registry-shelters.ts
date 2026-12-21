@@ -28,7 +28,8 @@ import {
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	shelterDbName,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from '$lib/server/shelter-access-design';
 import { buildRegistryDesignDoc, REGISTRY_DESIGN_ID } from '$lib/server/registry-design';
 import { shelterScopeRole } from '$lib/auth/roles';
@@ -57,7 +58,7 @@ import {
 export const REGISTRY_SHELTERS = [
 	{
 		code: SH001_CODE,
-		name: 'ศูนย์อพยพศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์',
+		name: 'ศูนย์พักพิงศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์',
 		name_short: 'ศูนย์กีฬา ม.อ.',
 		operating_org: 'มหาวิทยาลัยสงขลานครินทร์ วิทยาเขตหาดใหญ่',
 		location: {
@@ -126,7 +127,7 @@ export const REGISTRY_SHELTERS = [
 	},
 	{
 		code: SH002_CODE,
-		name: 'ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่',
+		name: 'ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่',
 		name_short: 'สนง.เทศบาลนครหาดใหญ่',
 		operating_org: 'เทศบาลนครหาดใหญ่',
 		delivery_note: 'รถบรรทุกเกิน 6 ล้อเข้าไม่ได้ ให้จอดลงของที่ลานหน้าอาคาร',
@@ -179,7 +180,7 @@ export const REGISTRY_SHELTERS = [
 	},
 	{
 		code: SH003_CODE,
-		name: 'ศูนย์อพยพสำนักงานเทศบาลเมืองบ้านพรุ',
+		name: 'ศูนย์พักพิงสำนักงานเทศบาลเมืองบ้านพรุ',
 		operating_org: 'เทศบาลเมืองบ้านพรุ',
 		delivery_note: 'ทางเข้าซอยแคบ รถเกิน 4 ล้อเข้าไม่ได้ช่วง 07:00–09:00 น.',
 		location: {
@@ -510,7 +511,8 @@ async function deployMangoIndexes(db: string): Promise<void> {
 		DONATION_BOOKING_REF_MANGO_INDEX,
 		STOCK_LEDGER_LOT_NO_MANGO_INDEX,
 		DONATION_PHOTO_ORPHAN_MANGO_INDEX,
-		ROLE_GRANT_AUDIT_MANGO_INDEX
+		ROLE_GRANT_AUDIT_MANGO_INDEX,
+		...VOLUNTEER_MANGO_INDEXES
 	];
 	for (const def of defs) {
 		const { status, data } = await couchReq('POST', `/${db}/_index`, def);
@@ -522,7 +524,7 @@ async function deployMangoIndexes(db: string): Promise<void> {
 		}
 	}
 	console.log(
-		`  ✓ ${db}: referral, ledger, people, requisition, Daily SOP role and donor photo Mango indexes deployed`
+		`  ✓ ${db}: referral, ledger, people, requisition, Daily SOP role, donor photo and volunteer Mango indexes deployed`
 	);
 }
 

@@ -12,6 +12,7 @@
 		restore = true,
 		fromParam = true,
 		keepOriginAcrossQuery = false,
+		anyPrevious = false,
 		class: className
 	}: {
 		href: string;
@@ -25,6 +26,8 @@
 		 * the previous query instead of the destination.
 		 */
 		keepOriginAcrossQuery?: boolean;
+		/** Go back one history step whenever the user arrived from inside the app, not only from the destination page. */
+		anyPrevious?: boolean;
 		class?: string;
 	} = $props();
 
@@ -39,7 +42,9 @@
 			: (from?.url?.pathname ?? null);
 	});
 
-	const restoresPreviousPage = $derived(restore && isSameDestination(cameFrom, destination));
+	const restoresPreviousPage = $derived(
+		restore && (anyPrevious ? cameFrom !== null : isSameDestination(cameFrom, destination))
+	);
 
 	function onclick(event: MouseEvent) {
 		if (!restoresPreviousPage) return;

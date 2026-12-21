@@ -1,7 +1,9 @@
 import type { CheckInMethod } from './shift-assignment.schema';
+import { actorLabel } from './actor-label';
+import { AUTO_CHECK_OUT_ACTOR } from './stale-check-in';
 
 /** Who performed a check-in/out, as shown in the roster audit trail (#871). */
-export type CheckEventSource = 'self' | 'staff_qr' | 'staff_manual' | 'unknown';
+export type CheckEventSource = 'self' | 'staff_qr' | 'staff_manual' | 'system' | 'unknown';
 
 export type CheckEventKind = 'check_in' | 'check_out';
 
@@ -41,9 +43,19 @@ function sourceOf(method: CheckInMethod | null | undefined): CheckEventSource {
  */
 export function describeCheckEvent(input: CheckEventInput): CheckEventDescription {
 	const { kind, by, volunteerName } = input;
-	const source = sourceOf(input.method);
 	const isIn = kind === 'check_in';
-	const actor = by?.trim() || null;
+	// The system closing a stale check-in (#1604) is not a staff member: say so in Thai.
+	if (by?.trim() === AUTO_CHECK_OUT_ACTOR) {
+		return {
+			source: 'system',
+			sourceLabel: 'ระบบปิดกะอัตโนมัติ',
+			actorLine: 'ระบบ (ปิดกะอัตโนมัติ)',
+			noteLine: input.reason?.trim() || 'ไม่ได้เช็คเอาต์ภายใน 1 วันหลังจบกะ',
+			group: 'unknown'
+		};
+	}
+	const source = sourceOf(input.method);
+	const actor = actorLabel(by);
 	const staff = actor ?? 'จนท.';
 	const defaultNote = isIn ? 'ตรงเวลากะทำงาน' : 'ปฏิบัติงานเสร็จสิ้น / ออกจากศูนย์';
 
@@ -51,7 +63,7 @@ export function describeCheckEvent(input: CheckEventInput): CheckEventDescriptio
 		case 'self':
 			return {
 				source,
-				sourceLabel: isIn ? 'จิตอาสาเช็คอินเอง' : 'จิตอาสาเช็คเอาต์เอง',
+				sourceLabel: isIn ? 'อาสาสมัครเช็คอินเอง' : 'อาสาสมัครเช็คเอาต์เอง',
 				actorLine: `${volunteerName} (${isIn ? 'เช็คอินด้วยตนเอง' : 'เช็คเอาต์ด้วยตนเอง'})`,
 				noteLine: defaultNote,
 				group: 'self'
