@@ -293,6 +293,7 @@ class JobRunner:
             finally:
                 for waiter in waiters:
                     waiter.cancel()
+                await asyncio.gather(*waiters, return_exceptions=True)
         return not self._stop.is_set()
 
     async def _supervise(self, state: _JobState) -> None:
@@ -435,11 +436,13 @@ class JobRunner:
     ) -> None:
         for helper in helpers:
             helper.cancel()
-        _, pending = await asyncio.wait(
-            supervisors, timeout=self._settings.shutdown_grace_seconds
-        )
-        for task in pending:
-            task.cancel()
+        # asyncio.wait raises ValueError on an empty set (no job enabled)
+        if supervisors:
+            _, pending = await asyncio.wait(
+                supervisors, timeout=self._settings.shutdown_grace_seconds
+            )
+            for task in pending:
+                task.cancel()
         await asyncio.gather(*supervisors, *helpers, return_exceptions=True)
         for state in reversed(list(self._states.values())):
             if state.job.on_stop is None:

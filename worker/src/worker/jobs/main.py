@@ -46,6 +46,8 @@ def main() -> None:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
+    # import-shelter polls every 3 s: httpx INFO would log every empty 204.
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     sys.exit(asyncio.run(run(os.environ)))
 
 

@@ -6,6 +6,7 @@ Every default below is provisional: tune it from the phase-0 baseline numbers (#
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -39,7 +40,7 @@ def _positive_float(raw: str | None, default: float) -> float:
         value = float(raw) if raw else default
     except ValueError:
         return default
-    return value if value > 0 else default
+    return value if math.isfinite(value) and value > 0 else default
 
 
 def _positive_int(raw: str | None, default: int) -> int:

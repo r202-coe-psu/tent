@@ -105,12 +105,24 @@ async def tail_database(
         with batching(batch):
             while not stop_event.is_set():
                 await batch.flush_quietly()
-                if not await couch.database_exists(database):
-                    logger.warning("Database %s not found — retry in 30s", database)
-                    health.feed_stopped(database)
-                    await asyncio.sleep(MISSING_DB_RETRY_SECONDS)
+                try:
+                    # Only a real 404 stops the feed: 401/5xx keep the stall clock running.
+                    if await couch.database_missing(database):
+                        logger.warning("Database %s not found — retry in 30s", database)
+                        health.feed_stopped(database)
+                        await asyncio.sleep(MISSING_DB_RETRY_SECONDS)
+                        continue
+                    since = await get_last_seq(database)
+                except asyncio.CancelledError:
+                    raise
+                except Exception:
+                    logger.exception(
+                        "Changes feed setup error for %s — retry in %gs",
+                        database,
+                        FEED_RETRY_SECONDS,
+                    )
+                    await asyncio.sleep(FEED_RETRY_SECONDS)
                     continue
-                since = await get_last_seq(database)
                 state["persisted"] = since
                 health.feed_connected(database)
                 if maintain is None:

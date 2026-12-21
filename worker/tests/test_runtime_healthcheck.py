@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -67,10 +68,12 @@ def test_manifest_from_a_previous_container_start_is_unhealthy(tmp_path) -> None
     state = HealthState(str(tmp_path), clock_ms=lambda: now[0])
     state.reset(jobs={"inbound": 60}, feed_stall_seconds=300)
     state.job_beat("inbound")
-    # manifest boot marker (None off Linux) vs a restarted PID 1
-    (tmp_path / MANIFEST_FILE).write_text(
-        (tmp_path / MANIFEST_FILE).read_text().replace('"boot": null', '"boot": "111"')
-    )
+    # manifest boot marker vs a restarted PID 1 — set via JSON so it holds on Linux too,
+    # where reset() records a real boot marker instead of null
+    manifest_path = tmp_path / MANIFEST_FILE
+    manifest = json.loads(manifest_path.read_text())
+    manifest["boot"] = "111"
+    manifest_path.write_text(json.dumps(manifest))
     problems = check(tmp_path, now=T0, boot_marker=lambda: "222")
     assert problems and "previous run" in problems[0]
     assert check(tmp_path, now=T0, boot_marker=lambda: "111") == []

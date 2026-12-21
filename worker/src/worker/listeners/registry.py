@@ -95,5 +95,17 @@ class ListenerManager:
         await self.sync_shelter_listeners()
 
     async def stop_all(self) -> None:
-        for db_name in list(self._tasks):
-            await self.stop_listener(db_name)
+        # In parallel: each stop flushes its pending checkpoint to Mongo, and one by one
+        # a few hundred shelters would outlast Docker's stop_grace_period.
+        databases = list(self._tasks)
+        results = await asyncio.gather(
+            *(self.stop_listener(db_name) for db_name in databases),
+            return_exceptions=True,
+        )
+        for db_name, result in zip(databases, results, strict=True):
+            if isinstance(result, Exception):
+                logger.error(
+                    "Listener for %s failed while stopping: %s",
+                    db_name,
+                    type(result).__name__,
+                )

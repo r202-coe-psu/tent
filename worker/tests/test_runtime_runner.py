@@ -478,6 +478,27 @@ async def test_manifest_lists_jobs_with_their_thresholds(tmp_path) -> None:
     assert manifest["feed_stall_ms"] == 300_000
 
 
+async def test_runner_with_no_jobs_shuts_down_cleanly() -> None:
+    """jobs-worker with no token set runs JobRunner([]); asyncio.wait({}) would raise."""
+    stop = asyncio.Event()
+    task = asyncio.create_task(_runner([]).run(stop))
+    await asyncio.sleep(0.01)
+    stop.set()
+    assert await asyncio.wait_for(task, 2) == EXIT_OK
+
+
+def test_non_finite_float_settings_fall_back_to_defaults() -> None:
+    tuned = load_runtime_settings(
+        {
+            "WORKER_FEED_STALL_SECONDS": "inf",
+            "WORKER_HEARTBEAT_STALE_MIN_SECONDS": "nan",
+        }
+    )
+    defaults = load_runtime_settings({})
+    assert tuned.feed_stall_seconds == defaults.feed_stall_seconds
+    assert tuned.heartbeat_stale_min_seconds == defaults.heartbeat_stale_min_seconds
+
+
 def test_defaults_and_env_overrides() -> None:
     defaults = load_runtime_settings({})
     assert defaults.health_dir == "/tmp/worker-health"

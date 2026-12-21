@@ -8,6 +8,7 @@ token is never logged.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -73,6 +74,13 @@ def print_housekeeping_job(env: Mapping[str, str]) -> Job | None:
     if cfg is None:
         logger.info("print housekeeping disabled: PRINT_HOUSEKEEPING_TOKEN is not set")
         return None
+    # An OK file left by an earlier run (``/tmp`` survives ``docker restart``) must not
+    # vouch for this one before its first 2xx (FR-17a).
+    with contextlib.suppress(OSError):
+        Path(cfg.ok_file).unlink(missing_ok=True)
+    logger.info(
+        "print housekeeping: posting %s every %d ms", cfg.endpoint, cfg.interval_ms
+    )
     interval = cfg.interval_ms / 1000
     client: httpx.AsyncClient | None = None
 

@@ -166,8 +166,8 @@ class FakeCouch:
     def __init__(self, rows: list[dict[str, Any]]) -> None:
         self.rows = rows
 
-    async def database_exists(self, _db: str) -> bool:
-        return True
+    async def database_missing(self, _db: str) -> bool:
+        return False
 
     async def db_update_seq(self, _db: str) -> str:
         return "99-z"
@@ -382,5 +382,42 @@ async def test_feed_that_keeps_failing_shows_as_stalled(monkeypatch) -> None:
             task.cancel()
             with pytest.raises(asyncio.CancelledError):
                 await task
+    finally:
+        install_health(previous)
+
+
+class UnavailableCouch(FakeCouch):
+    """CouchDB answers 5xx on the reconnect probe — forever (never a 404)."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.probes = 0
+
+    async def database_missing(self, _db: str) -> bool:
+        self.probes += 1
+        raise RuntimeError("503 Service Unavailable")
+
+
+async def test_couch_errors_on_reconnect_keep_the_stall_clock(monkeypatch) -> None:
+    """A 5xx/401 or network error before the feed opens is not "database missing":
+    it must not drop the feed state and restart the stall clock (FR-2.3)."""
+    monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 0.001)
+    now = [1_000_000]
+    health = HealthState(clock_ms=lambda: now[0])
+    previous = install_health(health)
+    health.feed_connected(DB)
+    started = health.feeds[DB].last_checkpoint_at_ms
+    couch = UnavailableCouch()
+    stop = asyncio.Event()
+    try:
+        task = await _tail(couch, stop, _settings())
+        async with asyncio.timeout(2):
+            while couch.probes < 3:
+                await asyncio.sleep(0.001)
+        assert DB in health.feeds
+        assert health.feeds[DB].last_checkpoint_at_ms == started
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
     finally:
         install_health(previous)

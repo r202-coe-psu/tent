@@ -187,3 +187,34 @@ def test_job_heartbeat_means_succeeded_recently() -> None:
     assert job.healthy_on_success_only
     assert job.period == 60
     assert job.stale_after == 240  # max(120 s, 4 x interval), as the old OK-file probe
+
+
+def test_job_removes_a_stale_ok_file_and_logs_its_start(tmp_path, caplog) -> None:
+    """/tmp survives `docker restart`: the last run's OK file must not vouch for this one."""
+    ok_file = tmp_path / "print-housekeeping.ok"
+    ok_file.write_text("1")
+
+    with caplog.at_level(logging.INFO, logger="worker.printing.housekeeping"):
+        job = print_housekeeping_job(
+            {
+                "PRINT_HOUSEKEEPING_TOKEN": TOKEN,
+                "PRINT_HOUSEKEEPING_URL": "http://frontend:3000",
+                "PRINT_HOUSEKEEPING_INTERVAL_MS": "30000",
+                "PRINT_HOUSEKEEPING_OK_FILE": str(ok_file),
+            }
+        )
+
+    assert job is not None
+    assert not ok_file.exists()
+    assert f"posting {ENDPOINT} every 30000 ms" in caplog.text
+    assert TOKEN not in caplog.text
+
+
+def test_job_starts_without_an_ok_file(tmp_path) -> None:
+    job = print_housekeeping_job(
+        {
+            "PRINT_HOUSEKEEPING_TOKEN": TOKEN,
+            "PRINT_HOUSEKEEPING_OK_FILE": str(tmp_path / "missing.ok"),
+        }
+    )
+    assert job is not None
