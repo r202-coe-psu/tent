@@ -1,4 +1,8 @@
-import { capabilitiesForShelter, shelterCodesFromRoles } from '$lib/auth/roles';
+import {
+	capabilitiesForShelter,
+	parseCompoundCapability,
+	shelterCodesFromRoles
+} from '$lib/auth/roles';
 import {
 	buildAuditEntry,
 	computeAuditChanges as computeRecordChanges,
@@ -187,6 +191,41 @@ export function auditShelterCodesForRoleChange(
 		if (hadScope !== hasScope || left !== right) changed.add(code);
 	}
 	return changed.size > 0 ? [...changed].sort() : [null];
+}
+
+/** The shelter a role belongs to (`shelter:{code}`, `{code}:{capability}`), or `null` for a global one. */
+function roleShelterCode(role: string): string | null {
+	if (role.startsWith('shelter:')) return role.slice('shelter:'.length);
+	return parseCompoundCapability(role)?.code ?? null;
+}
+
+/**
+ * The part of a `_users` doc a shelter's own audit entry may show: its roles, grants and edge
+ * scope narrowed to `shelterCode`, so staff of one shelter never read the user's other shelters.
+ * Global roles stay. An entry of no shelter (`audit_log`, system admins only) keeps the whole doc.
+ */
+export function userDocForShelterAudit<T extends object | null | undefined>(
+	doc: T,
+	shelterCode: string | null
+): T {
+	if (!doc || !shelterCode) return doc;
+	const user = doc as Record<string, unknown>;
+	const scoped: Record<string, unknown> = { ...user };
+	if (Array.isArray(user.roles)) {
+		scoped.roles = user.roles.filter((role) => {
+			const code = typeof role === 'string' ? roleShelterCode(role) : null;
+			return code === null || code === shelterCode;
+		});
+	}
+	if (Array.isArray(user.role_grants)) {
+		scoped.role_grants = user.role_grants.filter(
+			(grant) => (grant as { shelter_code?: unknown })?.shelter_code === shelterCode
+		);
+	}
+	if (Array.isArray(user.edge_shelters)) {
+		scoped.edge_shelters = user.edge_shelters.filter((code) => code === shelterCode);
+	}
+	return scoped as T;
 }
 
 export function auditShelterCodesFromRoles(

@@ -121,6 +121,68 @@ describe('recordAuditedWrites', () => {
 		]);
 		expect(adminRawMock.mock.calls[0][2]).toMatchObject({ action: 'created' });
 	});
+
+	const userBefore = {
+		name: 'somchai',
+		phone: '081',
+		roles: [
+			'shelter:SH001',
+			'SH001:kitchen_staff',
+			'shelter:SH002',
+			'SH002:medical_staff',
+			'volunteer'
+		],
+		role_grants: [
+			{ shelter_code: 'SH001', role: 'kitchen_staff', expires_at: 'a' },
+			{ shelter_code: 'SH002', role: 'medical_staff', expires_at: 'a' }
+		],
+		edge_shelters: ['SH001', 'SH002']
+	};
+	const userAfter = {
+		...userBefore,
+		phone: '089',
+		roles: [...userBefore.roles, 'SH002:triage_staff'],
+		role_grants: [
+			...userBefore.role_grants,
+			{ shelter_code: 'SH002', role: 'triage_staff', expires_at: 'b' }
+		]
+	};
+	const writeUser = (codes: Array<string | null>) =>
+		recordAuditedWrites(
+			{
+				actor: 'sa',
+				event: 'user.roles_changed',
+				action: 'update',
+				entityType: 'user',
+				entityId: 'somchai',
+				before: userBefore,
+				after: userAfter
+			},
+			codes
+		);
+	const changesIn = (db: string) =>
+		adminRawMock.mock.calls.find(([path]) => String(path).split('/')[1] === db)?.[2].changes;
+
+	it("shows a shelter only that shelter's roles, grants and edge scope of a user", async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: {} });
+		await writeUser(['SH001', 'SH002']);
+		// SH001 saw no role of its own change: only the phone.
+		expect(changesIn('shelter_sh001')).toEqual([{ field: 'phone', from: '081', to: '089' }]);
+		const sh002 = changesIn('shelter_sh002');
+		expect(sh002.find((c: { field: string }) => c.field === 'roles')).toEqual({
+			field: 'roles',
+			from: ['shelter:SH002', 'SH002:medical_staff', 'volunteer'],
+			to: ['shelter:SH002', 'SH002:medical_staff', 'volunteer', 'SH002:triage_staff']
+		});
+		expect(JSON.stringify(sh002)).not.toContain('SH001');
+	});
+
+	it('keeps every shelter of a user in the entry of audit_log', async () => {
+		adminRawMock.mockResolvedValue({ status: 201, data: {} });
+		await writeUser([null]);
+		const roles = changesIn('audit_log').find((c: { field: string }) => c.field === 'roles');
+		expect(roles.from).toEqual(userBefore.roles);
+	});
 });
 
 describe('recordAuditedWrite', () => {

@@ -1,5 +1,6 @@
 import {
 	buildBffAuditEntry,
+	userDocForShelterAudit,
 	type AuditEntityType,
 	type AuditEventInput,
 	type BffAuditEntry
@@ -65,6 +66,8 @@ export async function recordAuditedWrites(
 }
 
 export function recordAuditedWrite(write: AuditedWrite): Promise<boolean> {
+	const forShelter = <T extends object | null>(doc: T): T =>
+		write.entityType === 'user' ? userDocForShelterAudit(doc, write.shelterCode) : doc;
 	const doc = buildBffAuditEntry(
 		{
 			actor: write.actor,
@@ -72,8 +75,8 @@ export function recordAuditedWrite(write: AuditedWrite): Promise<boolean> {
 			event: write.event,
 			entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },
 			shelterCode: write.shelterCode,
-			before: write.before ?? null,
-			after: write.after ?? null,
+			before: forShelter(write.before ?? null),
+			after: forShelter(write.after ?? null),
 			reason: write.reason ?? null
 		},
 		ulid()
