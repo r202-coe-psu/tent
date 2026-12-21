@@ -2,7 +2,7 @@
 
 - **ชื่อ Doc:** เพิ่มสถานะ จอง (`reserved`) ให้การจองผ่าน Partner API กันที่ในศูนย์ได้จริง
 - **สถานะ:** Draft
-- **เปิดโดย:** Soravit Sukkarn (@Jackyzaz) จากสรุปประชุม Team Lead PO 2026-11-07 — GitHub #1244
+- **เปิดโดย:** Hopewalk — GitHub #1244
 - **Module:** 02-people (ลงทะเบียน / รายงานตัว) · กระทบ Partner API (EXT-002, 003, 008, 009, 010) และ Dashboard
 - **วันที่:** 2026-12-21
 
