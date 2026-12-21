@@ -24,6 +24,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { useSkillOptions } from '../application/queries';
 	import { shiftAssignmentStatusSchema } from '../domain/shift-assignment.schema';
@@ -82,7 +83,7 @@
 		transfer: 'โอนย้ายจากศูนย์อื่น'
 	};
 	const sourceOptions = [
-		{ value: '', label: 'แหล่งที่มา: ทั้งหมด' },
+		{ value: '', label: 'ทั้งหมด' },
 		...volunteerSourceSchema.options.map((v) => ({ value: v, label: SOURCE_LABELS[v] }))
 	];
 
@@ -91,15 +92,17 @@
 		staff: 'จนท.ประจำ'
 	};
 	const personnelTypeOptions = [
-		{ value: '', label: 'บุคลากร: ทั้งหมด' },
+		{ value: '', label: 'ทั้งหมด' },
 		...personnelTypeSchema.options.map((v) => ({ value: v, label: PERSONNEL_TYPE_LABELS[v] }))
 	];
 
 	const accountOptions: { value: AccountFilter; label: string }[] = [
-		{ value: '', label: 'บัญชีใช้งาน: ทั้งหมด' },
+		{ value: '', label: 'ทั้งหมด' },
 		{ value: 'has_account', label: 'มีบัญชีแล้ว' },
 		{ value: 'no_account', label: 'ยังไม่มีบัญชี' }
 	];
+
+	const uid = $props.id();
 
 	const anySet = $derived(
 		search.trim() !== '' ||
@@ -140,9 +143,16 @@
 	</div>
 
 	<div class="grid grid-cols-2 gap-2 lg:grid-cols-5">
-		<div class="min-w-0">
+		<div class="flex min-w-0 flex-col gap-1.5">
+			<Label id="{uid}-skill-label" for="{uid}-skill" class="text-xs font-semibold text-slate-600">
+				ทักษะ
+			</Label>
 			<Select.Root type="single" bind:value={skill}>
-				<Select.Trigger class={selectTriggerClass} aria-label="ทักษะ">
+				<Select.Trigger
+					class={selectTriggerClass}
+					id="{uid}-skill"
+					aria-labelledby="{uid}-skill-label {uid}-skill"
+				>
 					<span class="truncate">
 						{skillOptions.find((o) => o.value === skill)?.label ?? 'ทุกทักษะ'}
 					</span>
@@ -155,9 +165,16 @@
 			</Select.Root>
 		</div>
 
-		<div class="min-w-0">
+		<div class="flex min-w-0 flex-col gap-1.5">
+			<Label id="{uid}-shift-label" for="{uid}-shift" class="text-xs font-semibold text-slate-600">
+				สถานะกะ
+			</Label>
 			<Select.Root type="single" bind:value={shiftStatus}>
-				<Select.Trigger class={selectTriggerClass} aria-label="สถานะกะ">
+				<Select.Trigger
+					class={selectTriggerClass}
+					id="{uid}-shift"
+					aria-labelledby="{uid}-shift-label {uid}-shift"
+				>
 					<span class="truncate">
 						{shiftStatusOptions.find((o) => o.value === shiftStatus)?.label ?? 'ทุกสถานะกะ'}
 					</span>
@@ -170,11 +187,22 @@
 			</Select.Root>
 		</div>
 
-		<div class="min-w-0">
+		<div class="flex min-w-0 flex-col gap-1.5">
+			<Label
+				id="{uid}-source-label"
+				for="{uid}-source"
+				class="text-xs font-semibold text-slate-600"
+			>
+				แหล่งที่มา
+			</Label>
 			<Select.Root type="single" bind:value={source}>
-				<Select.Trigger class={selectTriggerClass} aria-label="แหล่งที่มา">
+				<Select.Trigger
+					class={selectTriggerClass}
+					id="{uid}-source"
+					aria-labelledby="{uid}-source-label {uid}-source"
+				>
 					<span class="truncate">
-						{sourceOptions.find((o) => o.value === source)?.label ?? 'แหล่งที่มา: ทั้งหมด'}
+						{sourceOptions.find((o) => o.value === source)?.label ?? 'ทั้งหมด'}
 					</span>
 				</Select.Trigger>
 				<Select.Content>
@@ -185,12 +213,22 @@
 			</Select.Root>
 		</div>
 
-		<div class="min-w-0">
+		<div class="flex min-w-0 flex-col gap-1.5">
+			<Label
+				id="{uid}-personnel-label"
+				for="{uid}-personnel"
+				class="text-xs font-semibold text-slate-600"
+			>
+				บุคลากร
+			</Label>
 			<Select.Root type="single" bind:value={personnelType}>
-				<Select.Trigger class={selectTriggerClass} aria-label="บุคลากร">
+				<Select.Trigger
+					class={selectTriggerClass}
+					id="{uid}-personnel"
+					aria-labelledby="{uid}-personnel-label {uid}-personnel"
+				>
 					<span class="truncate">
-						{personnelTypeOptions.find((o) => o.value === personnelType)?.label ??
-							'บุคลากร: ทั้งหมด'}
+						{personnelTypeOptions.find((o) => o.value === personnelType)?.label ?? 'ทั้งหมด'}
 					</span>
 				</Select.Trigger>
 				<Select.Content>
@@ -201,11 +239,22 @@
 			</Select.Root>
 		</div>
 
-		<div class="col-span-2 min-w-0 lg:col-span-1">
+		<div class="col-span-2 flex min-w-0 flex-col gap-1.5 lg:col-span-1">
+			<Label
+				id="{uid}-account-label"
+				for="{uid}-account"
+				class="text-xs font-semibold text-slate-600"
+			>
+				บัญชีใช้งานระบบ
+			</Label>
 			<Select.Root type="single" bind:value={account}>
-				<Select.Trigger class={selectTriggerClass} aria-label="บัญชีใช้งานระบบ">
+				<Select.Trigger
+					class={selectTriggerClass}
+					id="{uid}-account"
+					aria-labelledby="{uid}-account-label {uid}-account"
+				>
 					<span class="truncate">
-						{accountOptions.find((o) => o.value === account)?.label ?? 'บัญชีใช้งาน: ทั้งหมด'}
+						{accountOptions.find((o) => o.value === account)?.label ?? 'ทั้งหมด'}
 					</span>
 				</Select.Trigger>
 				<Select.Content>
