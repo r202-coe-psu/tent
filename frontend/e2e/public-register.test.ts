@@ -512,7 +512,7 @@ test.describe(
 
 			const picked = page.getByTestId('shelter-picked');
 			await expect(picked).toContainText('เทศบาลนครหาดใหญ่');
-			await expect(picked.getByRole('button', { name: 'เปลี่ยน' })).toBeEnabled();
+			await expect(picked.getByRole('button', { name: 'เปลี่ยนศูนย์พักพิง' })).toBeEnabled();
 		});
 
 		test('the hero search opens the family-search dialog when the query is empty', async ({

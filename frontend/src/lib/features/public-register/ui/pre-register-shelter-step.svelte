@@ -287,7 +287,7 @@
 					{/if}
 					{#if selected && !showSearch}
 						<div
-							class="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs"
+							class="flex items-start justify-between gap-2 rounded-xl border border-slate-200/80 bg-white p-3 shadow-2xs"
 							data-testid="shelter-picked"
 						>
 							<div class="min-w-0">
@@ -307,14 +307,14 @@
 								{/if}
 							</div>
 							{#if !locked}
-								<Button
+								<button
 									type="button"
-									variant="outline"
-									class="min-h-11"
+									class="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
 									onclick={() => (browsing = true)}
 								>
-									{t.shelterChange}
-								</Button>
+									<X class="size-5" aria-hidden="true" />
+									<span class="sr-only">{t.shelterChange}</span>
+								</button>
 							{/if}
 						</div>
 					{:else if showSearch}
