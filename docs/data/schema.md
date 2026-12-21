@@ -1046,7 +1046,7 @@ closed, cancelled = terminal (แก้อะไรไม่ได้อีก �
 
 **ใครอ่าน:** `GET /api/back-office/audit-log` — SA อ่าน `audit_log` + ทุก `shelter_*` · `shelter_manager` อ่านเฉพาะศูนย์ที่ถือ role (ขอศูนย์อื่น → 403) · role อื่น → 403 · DB ใดอ่านไม่ได้ = คำขอล้มทั้งหน้า
 
-**Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `audit_event` ใน DB `audit_log` ย้ายด้วย `pnpm migrate:audit-log` (`--write --confirm`, แล้ว `--drop --confirm`): `_id` = `audit:` + ส่วนหลัง `audit_event:` เดิม, ข้าม `worker_copy` เพราะต้นฉบับอยู่ใน DB ศูนย์แล้ว, รันซ้ำได้
+**Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `audit_event` ใน DB `audit_log` ย้ายด้วย `pnpm migrate:audit-log` (`--write --confirm` · ไม่ลบต้นฉบับ: `audit_event` เดิมคงอยู่ใน `audit_log`): `_id` = `audit:` + ส่วนหลัง `audit_event:` เดิม, ข้าม `worker_copy` เพราะต้นฉบับอยู่ใน DB ศูนย์แล้ว, รันซ้ำได้
 
 ### 2.13 `donation_slot` — `donation_slot:{mode}:{date}:{from}` (deterministic) · DN-5
 
