@@ -57,7 +57,8 @@ export function computeNeeds(
 			// ledger already — they are in onHand, so only the rest is still owed (FR-B9).
 			const alreadyRecorded = recorded.get(don._id);
 			for (const it of don.items ?? []) {
-				if (!it.item_id) continue;
+				// A line staff rejected one by one owes nothing, whatever the donation's status (#928).
+				if (!it.item_id || it.review_status === 'rejected') continue;
 				const stillOwed = subQty(it.qty, alreadyRecorded?.get(it.item_id) ?? '0');
 				if (!qtyGt(stillOwed, 0)) continue;
 				covered.set(it.item_id, addQty(covered.get(it.item_id) ?? '0', stillOwed));
