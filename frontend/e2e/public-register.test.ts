@@ -135,7 +135,7 @@ async function expectStep(page: Page, title: string) {
 
 async function selectShelter(page: Page, optionLabel: string | RegExp) {
 	if (optionLabel instanceof RegExp && optionLabel.test('ไม่ระบุศูนย์')) {
-		await page.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ }).click();
+		await page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ }).click();
 		return;
 	}
 	await page.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ }).click();
@@ -176,19 +176,19 @@ async function walkToReview(
 	hooks: { members?: () => Promise<void>; pets?: () => Promise<void> } = {}
 ) {
 	await next(page);
-	await expectStep(page, 'ใครเป็นผู้ติดต่อหลัก?');
+	await expectStep(page, 'ผู้ติดต่อหลัก');
 	await fillPrimaryMember(page, SOMCHAI);
 	await next(page);
-	await expectStep(page, 'บ้านเดิมอยู่ที่ไหน?');
+	await expectStep(page, 'ที่อยู่เดิม');
 	await fillAddress(page);
 	await next(page);
-	await expectStep(page, 'มากันกี่คน?');
+	await expectStep(page, 'สมาชิก');
 	await hooks.members?.();
 	await next(page);
-	await expectStep(page, 'มีสัตว์เลี้ยงมาด้วยไหม?');
+	await expectStep(page, 'สัตว์เลี้ยง');
 	await hooks.pets?.();
 	await next(page);
-	await expectStep(page, 'ตรวจสอบก่อนส่ง');
+	await expectStep(page, 'ตรวจสอบและยืนยัน');
 }
 
 const submit = (page: Page) =>
@@ -210,7 +210,7 @@ async function openBooking(page: Page) {
 		.first()
 		.click();
 	await page.waitForURL('**/pre-register');
-	await expectStep(page, 'เลือกศูนย์พักพิง');
+	await expectStep(page, 'ศูนย์พักพิง');
 	expect(pageErrors, `uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
 	return page;
 }
@@ -272,7 +272,7 @@ test.describe(
 			await next(page);
 			await next(page);
 			await next(page);
-			await expectStep(page, 'ตรวจสอบก่อนส่ง');
+			await expectStep(page, 'ตรวจสอบและยืนยัน');
 
 			await acceptFullConsent(page);
 			await submit(page);
@@ -311,7 +311,7 @@ test.describe(
 			await next(page);
 			await fillPrimaryMember(page, SOMCHAI);
 			await next(page);
-			await expectStep(page, 'บ้านเดิมอยู่ที่ไหน?');
+			await expectStep(page, 'ที่อยู่เดิม');
 			await fillAddress(page);
 
 			const readDraft = () =>
@@ -331,10 +331,10 @@ test.describe(
 			});
 
 			await expect(page.getByText(/กู้ข้อมูลที่กรอกไว้ให้แล้ว/)).toBeVisible();
-			await expectStep(page, 'บ้านเดิมอยู่ที่ไหน?');
+			await expectStep(page, 'ที่อยู่เดิม');
 			await expect(page.locator('#address-no')).toHaveValue('123/45');
 			await page.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click();
-			await expectStep(page, 'ใครเป็นผู้ติดต่อหลัก?');
+			await expectStep(page, 'ผู้ติดต่อหลัก');
 			await expect(page.locator('#member-0-first-name')).toHaveValue('สมชาย');
 			await expect(page.locator('#member-0-last-name')).toHaveValue('ใจดี');
 			await expect(page.locator('#member-0-phone')).toHaveValue('0812345678');
@@ -343,7 +343,7 @@ test.describe(
 			await next(page);
 			await next(page);
 			await next(page);
-			await expectStep(page, 'ตรวจสอบก่อนส่ง');
+			await expectStep(page, 'ตรวจสอบและยืนยัน');
 			await acceptFullConsent(page);
 			await submit(page);
 
@@ -580,8 +580,8 @@ test.describe(
 				.first()
 				.click();
 			await page.waitForURL('**/pre-register');
-			await expectStep(page, 'เลือกศูนย์พักพิง');
-			await expect(page.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ })).toHaveAttribute(
+			await expectStep(page, 'ศูนย์พักพิง');
+			await expect(page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ })).toHaveAttribute(
 				'aria-checked',
 				'true'
 			);

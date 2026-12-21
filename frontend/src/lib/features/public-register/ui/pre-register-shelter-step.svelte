@@ -187,7 +187,7 @@
 
 <div class="space-y-5" id="shelter-choice">
 	<div>
-		<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{t.shelterTitle}</h2>
+		<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">{t.stepShelter}</h2>
 		<p class="mt-1 text-base text-slate-600">{t.shelterDesc}</p>
 	</div>
 

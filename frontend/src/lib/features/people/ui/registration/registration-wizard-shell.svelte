@@ -42,7 +42,7 @@
 			: step.status === 'current'
 				? `border-domain-registration-strong bg-domain-registration-strong text-white ${large ? 'ring-4 ring-domain-registration-subtle' : ''}`
 				: step.status === 'done'
-					? 'border-domain-registration-border bg-white text-domain-registration-text'
+					? 'border-domain-registration-strong bg-domain-registration-strong text-white'
 					: 'border-slate-300 bg-white text-slate-500'}"
 	>
 		{#if step.hasErrors}

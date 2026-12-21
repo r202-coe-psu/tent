@@ -1051,7 +1051,7 @@ async function preRegisterFlow(browser: Browser, run: Run, s: Sessions) {
 	async function registerToQueue(opts: { addressNo: string; members: Person[] }): Promise<string> {
 		const screenA = await newPublicTab();
 		await screenA.goto('/pre-register');
-		await expect(screenA.getByRole('heading', { name: 'เลือกศูนย์พักพิง', level: 2 })).toBeVisible({
+		await expect(screenA.getByRole('heading', { name: 'ศูนย์พักพิง', level: 2 })).toBeVisible({
 			timeout: 20_000
 		});
 		await screenA.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ }).click();

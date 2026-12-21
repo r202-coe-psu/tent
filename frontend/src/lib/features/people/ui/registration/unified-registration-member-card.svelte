@@ -86,7 +86,7 @@
 		part = 'all',
 		layout = 'accordion',
 		openParts = $bindable<string[]>([]),
-		phoneFirst = false,
+		phoneAfterName = false,
 		positionLabel = '',
 		onRemove,
 		onReportingInChange,
@@ -113,7 +113,7 @@
 		part?: 'all' | 'identity';
 		layout?: 'accordion' | 'chips' | 'details';
 		openParts?: string[];
-		phoneFirst?: boolean;
+		phoneAfterName?: boolean;
 		positionLabel?: string;
 		onRemove?: () => void;
 		onReportingInChange?: (reportingIn: boolean) => void;
@@ -1072,7 +1072,7 @@
 					: t.joinPhoneOptionalHelper
 				: ''}
 			idPrefix="member-{index}"
-			{phoneFirst}
+			{phoneAfterName}
 			{hideIdentityDetails}
 			section={layout === 'details' && part === 'all' ? 'basic' : 'all'}
 			errors={fieldErrors}

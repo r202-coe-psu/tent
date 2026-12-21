@@ -68,7 +68,7 @@
  * ── Error matrix (C2.2) ──────────────────────────────────────────────────────────────────
  *  Each row brings the wizard to its step, then presses that step's Next (or the editor's
  *  save) and asserts: (1) the literal message under the field, (2) aria-invalid on the field
- *  with aria-describedby pointing at that message, (3) the step alert "แก้ไข n ช่องก่อนไปต่อ"
+ *  with aria-describedby pointing at that message, (3) the step alert "กรุณาแก้ไข n ช่องก่อนดำเนินการต่อ"
  *  ("…ก่อนบันทึก" in an editor) and keyboard focus moved into the field, (4) no toast and no POST.
  *
  *  id    message (literal)                                       step / trigger
@@ -88,7 +88,7 @@
  *  E18   กรุณาระบุชนิดสัตว์เมื่อเลือกอื่นๆ                         pets — other species, save
  *  E19–E21 dorm name / dorm room / homeless landmark             address
  *  E22   ลงทะเบียนได้สูงสุด 20 คนต่อครั้ง                         members — 21 people, Next
- *  E23   ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่                 contact — phone with no family
+ *  E23   ไม่พบเบอร์โทรศัพท์นี้ในระบบ ระบบจะสร้างข้อมูลครอบครัวใหม่                 contact — phone with no family
  *  E24   เบอร์โทรต้องเป็นตัวเลข 10 หลัก ขึ้นต้นด้วย 0               contact — joined family, phone "12"
  *  Gates (not field errors): consent unchecked → the review submit is disabled with its reason in
  *  the footer (V1); pets capped at 5 (S5); a linked shelter that cannot be booked (S2) /
@@ -618,7 +618,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await expect(stepAlert(page)).toHaveCount(0);
 
 		await nextStep(page);
-		await expect(stepAlert(page)).toHaveText(/แก้ไข \d+ ช่องก่อนไปต่อ$/);
+		await expect(stepAlert(page)).toHaveText(/แก้ไข \d+ ช่องก่อนดำเนินการต่อ$/);
 		expect(await invalidFields(page).count()).toBeGreaterThan(0);
 		await expectStep(page, 'contact');
 	});
@@ -772,7 +772,7 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 			await expect(field).toHaveAttribute('aria-invalid', 'true');
 			expect(await messageUnderField(field, message), message).toBe(true);
 		}
-		await expect(stepAlert(page)).toHaveText('แก้ไข 2 ช่องก่อนไปต่อ');
+		await expect(stepAlert(page)).toHaveText('กรุณาแก้ไข 2 ช่องก่อนดำเนินการต่อ');
 		await expect(radiogroup(page)).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.getByText('กรุณาเลือกเพศ')).toHaveCount(0);
 		await expect(toasts(page)).toHaveCount(0);
@@ -1029,7 +1029,7 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 			await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);
 			await nextStep(page);
 
-			await expect(stepAlert(page)).toHaveText(row.alert ?? /แก้ไข \d+ ช่องก่อนไปต่อ$/);
+			await expect(stepAlert(page)).toHaveText(row.alert ?? /แก้ไข \d+ ช่องก่อนดำเนินการต่อ$/);
 			const field = row.field(page);
 			await expect(field).toBeVisible();
 			expect(await messageUnderField(field, row.message), `${row.id} inline`).toBe(true);
@@ -1141,9 +1141,13 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 		await openPreRegister(page);
 		await toContactStep(page);
 		await page.locator('#member-0-phone').fill('0812345678');
-		await expect(page.getByText('ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่')).toBeVisible();
+		await expect(
+			page.getByText('ไม่พบเบอร์โทรศัพท์นี้ในระบบ ระบบจะสร้างข้อมูลครอบครัวใหม่')
+		).toBeVisible();
 		await page.locator('#member-0-phone').fill('');
-		await expect(page.getByText('ไม่พบเบอร์นี้ในระบบ — จะสร้างครอบครัวใหม่')).toHaveCount(0);
+		await expect(
+			page.getByText('ไม่พบเบอร์โทรศัพท์นี้ในระบบ ระบบจะสร้างข้อมูลครอบครัวใหม่')
+		).toHaveCount(0);
 		expect(health.registrationWrites).toEqual([]);
 	});
 
@@ -1212,7 +1216,7 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 		await nextStep(page);
 		await expect(phone).not.toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('#member-0-card-number')).toHaveAttribute('aria-invalid', 'true');
-		await expect(stepAlert(page)).toHaveText('แก้ไข 1 ช่องก่อนไปต่อ');
+		await expect(stepAlert(page)).toHaveText('กรุณาแก้ไข 1 ช่องก่อนดำเนินการต่อ');
 		await expectStep(page, 'contact');
 	});
 
@@ -1244,7 +1248,7 @@ test.describe('Pre-register: error matrix (E)', { tag: ['@pre-register', '@smoke
 
 		await expect(card).toHaveAttribute('aria-invalid', 'true');
 		await expect(page.locator('[aria-invalid="true"]')).toHaveCount(1);
-		await expect(stepAlert(page)).toHaveText('แก้ไข 1 ช่องก่อนไปต่อ');
+		await expect(stepAlert(page)).toHaveText('กรุณาแก้ไข 1 ช่องก่อนดำเนินการต่อ');
 
 		await card.fill(fictitiousNationalId(424242));
 		await expect(page.locator('[aria-invalid="true"]')).toHaveCount(0);

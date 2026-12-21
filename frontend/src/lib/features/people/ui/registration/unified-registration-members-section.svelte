@@ -86,13 +86,7 @@
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
 	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
-	const wizardTitle = $derived(
-		channel !== 'public'
-			? tw.stepMembers
-			: isJoiningExistingHousehold
-				? tw.membersTitleJoin
-				: tw.membersTitlePublic
-	);
+	const wizardTitle = $derived(tw.stepMembers);
 	/** Onsite shows the step name alone (#1659 feedback); public keeps its guidance line. */
 	const wizardDescription = $derived(
 		channel !== 'public'

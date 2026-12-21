@@ -289,10 +289,8 @@
 	const shelterPhotoEnabled = $derived(
 		channel === 'public' && !enableUnassignedPhoto && Boolean(shelterCode.trim())
 	);
-	/** Onsite / public-shelter → Couch image; public unassigned → GridFS. */
-	const showPetPhotoUpload = $derived(
-		channel === 'onsite' || enableUnassignedPhoto || shelterPhotoEnabled
-	);
+	/** Pet photos are staff-only: the public channel never uploads them (#1659 feedback). */
+	const showPetPhotoUpload = $derived(channel === 'onsite');
 	const memberPhotoUpload = $derived.by((): MemberPhotoUploadMode => {
 		if (channel === 'public') return 'none';
 		if (channel === 'onsite') return 'onsite-couch';
@@ -2755,11 +2753,7 @@
 					<div class="space-y-5">
 						<div>
 							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-								{channel === 'onsite'
-									? wizardStepLabel('contact')
-									: hasJoinSelection
-										? tw.contactJoinTitle
-										: tw.contactTitle}
+								{wizardStepLabel('contact')}
 							</h2>
 							{#if channel === 'public'}
 								<p class="mt-1 text-base text-slate-600">
@@ -2846,7 +2840,7 @@
 								}
 								index={0}
 								part="identity"
-								phoneFirst={channel === 'public'}
+								phoneAfterName={channel === 'public'}
 								{mode}
 								disabled={fieldsLocked}
 								photoUpload={memberPhotoUpload}
@@ -2874,7 +2868,7 @@
 					<div class="space-y-5">
 						<div>
 							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-								{channel === 'public' ? tw.addressTitlePublic : tw.stepAddress}
+								{tw.stepAddress}
 							</h2>
 							{#if channel === 'public'}
 								<p class="mt-1 text-base text-slate-600">{tw.addressDesc}</p>
@@ -2960,7 +2954,7 @@
 					<div class="space-y-5">
 						<div>
 							<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-								{channel === 'public' ? tw.reviewTitle : tw.stepReviewOnsite}
+								{wizardStepLabel('review')}
 							</h2>
 							{#if channel === 'public'}
 								<p class="mt-1 text-base text-slate-600">{tw.reviewDesc}</p>

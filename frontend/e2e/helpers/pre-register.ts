@@ -98,12 +98,12 @@ export function expectHealthy(health: PageHealth, allowFailed: string[] = []): v
 
 export const NEXT_LABEL = 'ถัดไป';
 export const STEP_TITLES = {
-	shelter: 'เลือกศูนย์พักพิง',
-	contact: 'ใครเป็นผู้ติดต่อหลัก?',
-	address: 'บ้านเดิมอยู่ที่ไหน?',
-	members: 'มากันกี่คน?',
-	pets: 'มีสัตว์เลี้ยงมาด้วยไหม?',
-	review: 'ตรวจสอบก่อนส่ง'
+	shelter: 'ศูนย์พักพิง',
+	contact: 'ผู้ติดต่อหลัก',
+	address: 'ที่อยู่เดิม',
+	members: 'สมาชิก',
+	pets: 'สัตว์เลี้ยง',
+	review: 'ตรวจสอบและยืนยัน'
 } as const;
 export type WizardStep = keyof typeof STEP_TITLES;
 const STEP_ORDER: WizardStep[] = ['shelter', 'contact', 'address', 'members', 'pets', 'review'];

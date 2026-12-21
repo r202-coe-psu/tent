@@ -138,7 +138,7 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		await click(buttonByText('ถัดไป'));
 
 		expect(heading()).toBe('ผู้ติดต่อหลัก');
-		expect(stepAlert()).toMatch(/^แก้ไข \d+ ช่องก่อนไปต่อ$/);
+		expect(stepAlert()).toMatch(/^กรุณาแก้ไข \d+ ช่องก่อนดำเนินการต่อ$/);
 		expect(toastLog.filter((entry) => entry.method === 'error')).toEqual([]);
 	});
 
@@ -203,7 +203,9 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		await click(buttonByText('บันทึก'));
 		await click(buttonByText('ถัดไป'));
 
-		expect(stepAlert()).toBe('มีสมาชิกที่ยังไม่มีชื่อ — เลือกคนที่มีป้าย "ต้องแก้" แล้วกรอกชื่อ');
+		expect(stepAlert()).toBe(
+			'มีสมาชิกที่ยังไม่ได้กรอกชื่อ กรุณาเลือกรายการที่มีป้าย "ต้องแก้" แล้วกรอกชื่อ'
+		);
 		expect(document.body.textContent).toContain('ต้องแก้');
 	});
 
@@ -306,7 +308,7 @@ describe('UnifiedRegistrationForm — wizard vehicles step', () => {
 });
 
 describe('UnifiedRegistrationForm — public wizard', () => {
-	it('puts the phone field first on the primary contact step', async () => {
+	it('puts name and surname before phone on the primary contact step', async () => {
 		instance = mount(UnifiedRegistrationFormHarness, {
 			target: document.body,
 			props: {
@@ -324,11 +326,12 @@ describe('UnifiedRegistrationForm — public wizard', () => {
 
 		await click(buttonByText('ถัดไป'));
 
-		expect(heading()).toBe('ใครเป็นผู้ติดต่อหลัก?');
+		expect(heading()).toBe('ผู้ติดต่อหลัก');
 		const fields = [...document.querySelectorAll<HTMLInputElement>('#unified-member-0 input')]
 			.map((input) => input.id)
 			.filter(Boolean);
-		expect(fields[0]).toBe('member-0-phone');
+		expect(fields.indexOf('member-0-phone')).toBeGreaterThan(fields.indexOf('member-0-last-name'));
+		expect(fields.indexOf('member-0-last-name')).toBeGreaterThan(-1);
 	});
 });
 

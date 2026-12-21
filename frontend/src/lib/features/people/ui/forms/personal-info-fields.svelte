@@ -69,7 +69,7 @@
 		onCardNumberBlur,
 		checkingPhone = false,
 		onPhoneBlur,
-		phoneFirst = false,
+		phoneAfterName = false,
 		hideIdentityDetails = false,
 		section = 'all'
 	}: {
@@ -97,7 +97,8 @@
 		onCardNumberBlur?: (e: FocusEvent) => void;
 		checkingPhone?: boolean;
 		onPhoneBlur?: (e: FocusEvent) => void;
-		phoneFirst?: boolean;
+		/** Render phone right after name + nickname, matching the wizard member editor. */
+		phoneAfterName?: boolean;
 		hideIdentityDetails?: boolean;
 		section?: 'all' | 'basic' | 'details';
 	} = $props();
@@ -792,9 +793,6 @@
 	</div>
 {:else}
 	<div class="space-y-4">
-		{#if phoneFirst}
-			{@render phoneCell()}
-		{/if}
 		<!-- Name & Surname — stack full-width on mobile (M10) -->
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
 			{@render firstNameCell()}
@@ -803,6 +801,10 @@
 		{@render mononymHint()}
 
 		{@render nicknameCell()}
+
+		{#if phoneAfterName}
+			{@render phoneCell()}
+		{/if}
 
 		{#if !hideIdentityDetails && section !== 'basic'}
 			<!-- Identity Document -->
@@ -829,7 +831,7 @@
 			{/if}
 		</div>
 
-		{#if !phoneFirst}
+		{#if !phoneAfterName}
 			{@render phoneCell()}
 		{/if}
 	</div>

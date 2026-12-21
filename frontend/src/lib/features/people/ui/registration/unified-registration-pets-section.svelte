@@ -536,7 +536,7 @@
 	<div class="flex items-start justify-between gap-3">
 		<div>
 			<h2 class="text-xl font-bold text-slate-900 sm:text-2xl">
-				{channel === 'public' ? tw.petsTitle : tw.stepPets}
+				{tw.stepPets}
 			</h2>
 			{#if channel === 'public'}
 				<p class="mt-1 text-base text-slate-600">{tw.petsDesc}</p>

@@ -194,7 +194,7 @@ export const PUBLIC_BOOKING_FORM_I18N = {
 		summaryShelter: 'ศูนย์พักพิงเป้าหมาย',
 		summaryShelterCode: 'ศูนย์พักพิงรหัส',
 		summaryNoShelter: '📍 ไม่ระบุศูนย์พักพิง',
-		summaryNoShelterHint: 'ลงทะเบียนเข้าคิวกลางเพื่อรอจัดสรร',
+		summaryNoShelterHint: 'ลงทะเบียนแบบไม่ระบุศูนย์',
 		summaryResidence: 'ที่พักอาศัย / ที่อยู่เดิม',
 		summaryEdit: 'แก้ไข',
 		summaryNoAddress: 'ยังไม่ได้ระบุที่อยู่',
