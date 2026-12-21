@@ -4,7 +4,7 @@
 
 <script lang="ts">
 	/**
-	 * "สรุปยอดปฏิบัติงานสดประจำวันนี้ (Today's Live Attendance Bar)" — Roster tab
+	 * "สรุปยอดปฏิบัติงานประจำวันนี้" — Roster tab
 	 * (Tab 2), owner-approved mockup 2026-08-29.
 	 *
 	 * Purely presentational: `activeOnSite`/`expectedToday`/`completed` are
@@ -58,8 +58,8 @@
 	const tiles: Tile[] = $derived([
 		{
 			key: 'active',
-			label: 'ปฏิบัติหน้าที่อยู่ขณะนี้',
-			sub: 'Active On-site (สแกนเข้างานแล้ว)',
+			label: 'กำลังปฏิบัติหน้าที่',
+			sub: 'สแกนเข้างานแล้ว',
 			value: activeOnSite,
 			icon: UserCheck,
 			cardClass: 'border-emerald-200 bg-emerald-50/40',
@@ -69,7 +69,7 @@
 		{
 			key: 'expected',
 			label: 'รอมารายงานตัวเข้ากะ',
-			sub: 'Expected Today (มีตารางกะวันนี้)',
+			sub: 'มีตารางกะวันนี้',
 			value: expectedToday,
 			icon: Clock,
 			cardClass: 'border-amber-200 bg-amber-50/40',
@@ -79,7 +79,7 @@
 		{
 			key: 'completed',
 			label: 'เสร็จสิ้นงานอาสาสมัคร/เช็คเอาต์แล้ว',
-			sub: 'Completed (เช็คเอาต์ออกงานวันนี้)',
+			sub: 'เช็คเอาต์ออกงานวันนี้',
 			value: completed,
 			icon: LogOut,
 			cardClass: 'border-border bg-muted/30',
@@ -92,9 +92,7 @@
 <div class="rounded-2xl border border-border bg-card p-4">
 	<div class="mb-3 flex flex-wrap items-center justify-between gap-2">
 		<div>
-			<p class="text-sm font-bold text-foreground">
-				สรุปยอดปฏิบัติงานสดประจำวันนี้ (Today's Live Attendance Bar)
-			</p>
+			<p class="text-sm font-bold text-foreground">สรุปยอดปฏิบัติงานประจำวันนี้</p>
 			<p class="text-xs text-muted-foreground">
 				สถานะการเข้ากะและการปฏิบัติหน้าที่ของอาสาสมัคร ณ ศูนย์นี้
 			</p>
@@ -127,7 +125,7 @@
 				<div class="flex items-start justify-between gap-2">
 					<div class="min-w-0">
 						<p class="text-xs font-bold text-foreground">{tile.label}</p>
-						<p class="text-[11px] text-muted-foreground">{tile.sub}</p>
+						<p class="text-xs font-normal text-muted-foreground">{tile.sub}</p>
 					</div>
 					<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl {tile.iconClass}">
 						<Icon class="h-4.5 w-4.5" />

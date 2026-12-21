@@ -138,7 +138,7 @@ describe('VolunteerManageDialog — phone already taken (CR-239 FR-11, FR-12)', 
 		expect(title).toContain('V-002');
 		expect(title).not.toContain('V-001');
 		expect(bodyText()).toContain('ไม่ได้ปฏิบัติหน้าที่');
-		expect(bodyText()).not.toContain('ปฏิบัติหน้าที่อยู่');
+		expect(bodyText()).not.toContain('กำลังปฏิบัติหน้าที่');
 		expect(bodyText()).toContain('ยังไม่มีบัญชีหลังบ้าน');
 		expect(bodyText()).not.toContain('acct-a');
 	});
