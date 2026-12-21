@@ -12,7 +12,7 @@ vi.mock('./user-service', () => ({ getDisplayNames: displayNamesMock }));
 import { AUDIT_VIEWS } from '$lib/features/shared/server';
 import { buildAuditLogDesignDoc } from './audit-log-design';
 import { parseAuditLogQuery } from '$lib/features/audit-log/server';
-import { queryAuditLog } from './audit-log-reader';
+import { auditAuthorsIn, queryAuditLog } from './audit-log-reader';
 
 type Doc = Record<string, unknown> & { _id: string };
 type Row = { id: string; key: unknown; value: unknown; doc: Doc };
@@ -453,5 +453,23 @@ describe('queryAuditLog: names of people and households', () => {
 		);
 		const page = await queryAuditLog(query({ shelter_code: 'SH001' }));
 		expect(page.items.map((i) => i.entity.label)).toEqual([null]);
+	});
+});
+
+describe('auditAuthorsIn', () => {
+	it('keeps only the names that wrote an entry in the shelter', async () => {
+		dbs.shelter_sh001.docs.push(entry(7, { created_by: 'sa.one' }));
+		dbs.shelter_sh002.docs.push(entry(8, { created_by: 'sa.two' }));
+		const authors = await auditAuthorsIn('SH001', ['sa.one', 'sa.two', 'sm.user']);
+		expect([...authors].sort()).toEqual(['sa.one', 'sm.user']);
+	});
+
+	it('reads a shelter database without views from its audit: range (external shelter)', async () => {
+		dbs.shelter_sh001 = { docs: [entry(7, { created_by: 'sa.one' })], views: false };
+		expect([...(await auditAuthorsIn('SH001', ['sa.one', 'sa.two']))]).toEqual(['sa.one']);
+	});
+
+	it('finds no one when the shelter database does not exist', async () => {
+		expect((await auditAuthorsIn('SH009', ['sa.one'])).size).toBe(0);
 	});
 });

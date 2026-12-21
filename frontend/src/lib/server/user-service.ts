@@ -1002,10 +1002,14 @@ function technicalAccountNames(): Set<string> {
 /**
  * Accounts the audit log may be filtered by: those of the shelter (inactive ones and volunteers
  * too, their entries remain), then the system admins, who act in every shelter. Without a scope,
- * every account but the technical ones; with the central one, system admins only. Names only,
- * no contact/PII.
+ * every account but the technical ones; with the central one, system admins only. `adminsActed`
+ * narrows the system admins to those it returns (for a shelter: the ones its log names). Names
+ * only, no contact/PII.
  */
-export async function listAuditActors(scope?: string): Promise<AuditActorOption[]> {
+export async function listAuditActors(
+	scope?: string,
+	adminsActed?: (admins: readonly string[]) => Promise<Set<string>>
+): Promise<AuditActorOption[]> {
 	const bootstrap = bootstrapAdminName();
 	const option = (d: CouchUserDoc): AuditActorOption => ({
 		name: d.name,
@@ -1020,6 +1024,8 @@ export async function listAuditActors(scope?: string): Promise<AuditActorOption[
 	if (!admins.some((a) => a.name === bootstrap)) {
 		admins.push({ name: bootstrap, display_name: null });
 	}
+	const shown = adminsActed ? await adminsActed(admins.map((a) => a.name)) : null;
+	const listedAdmins = shown ? admins.filter((a) => shown.has(a.name)) : admins;
 	const technical = technicalAccountNames();
 	const members = docs
 		.filter((d) => !isAdmin(d) && !technical.has(d.name))
@@ -1028,7 +1034,7 @@ export async function listAuditActors(scope?: string): Promise<AuditActorOption[
 			return scope !== AUDIT_CENTRAL_SCOPE && hasShelterScope(d.roles ?? [], scope);
 		})
 		.map(option);
-	return [...members.sort(byLabel), ...admins.sort(byLabel)];
+	return [...members.sort(byLabel), ...listedAdmins.sort(byLabel)];
 }
 
 /** Minimal colleague entry — enough to pick a handover target, no contact/PII fields. */

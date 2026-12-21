@@ -296,3 +296,51 @@ export async function queryAuditLog(query: AuditLogQuery): Promise<AuditLogPage>
 		capped
 	};
 }
+
+/**
+ * Which of `names` wrote at least one entry in the shelter's log: one `audit_by_actor` row each.
+ * A shelter database without views (external shelter) is scanned instead; a missing one has none.
+ */
+export async function auditAuthorsIn(
+	shelterCode: string,
+	names: readonly string[]
+): Promise<Set<string>> {
+	const db = shelterDbName(shelterCode);
+	const authors = new Set<string>();
+	let scan: Promise<Set<string>> | null = null;
+	const scanAll = async (): Promise<Set<string>> => {
+		const params = new URLSearchParams({
+			include_docs: 'true',
+			startkey: JSON.stringify('audit:'),
+			endkey: JSON.stringify('audit:￰')
+		});
+		const res = await adminRaw(`/${db}/_all_docs?${params}`, 'GET');
+		if (res.status === 404) return new Set();
+		if (res.status >= 400) {
+			throw new ServiceError('INTERNAL', `audit read failed in ${db} (${res.status})`);
+		}
+		const rows = (res.data as { rows?: { doc?: AuditEntry | null }[] } | null)?.rows ?? [];
+		return new Set(
+			rows.map((row) => row.doc).flatMap((doc) => (isAuditEntry(doc) ? [doc.created_by] : []))
+		);
+	};
+	await runParallel(names, async (name) => {
+		const params = new URLSearchParams({
+			descending: 'true',
+			startkey: JSON.stringify([name, {}]),
+			endkey: JSON.stringify([name]),
+			limit: '1'
+		});
+		const res = await adminRaw(`/${db}/_design/app/_view/audit_by_actor?${params}`, 'GET');
+		if (res.status === 404) {
+			scan ??= scanAll();
+			if ((await scan).has(name)) authors.add(name);
+			return;
+		}
+		if (res.status >= 400) {
+			throw new ServiceError('INTERNAL', `audit read failed in ${db} (${res.status})`);
+		}
+		if (((res.data as { rows?: unknown[] } | null)?.rows ?? []).length > 0) authors.add(name);
+	});
+	return authors;
+}

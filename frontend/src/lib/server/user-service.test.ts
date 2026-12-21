@@ -786,6 +786,16 @@ describe('user-service', () => {
 		it('returns names only, never contact details', async () => {
 			expect((await listAuditActors('SH001'))[1]).toEqual({ name: 'staff', display_name: 'ข' });
 		});
+
+		it('keeps only the system admins the shelter log names, when asked to', async () => {
+			const acted = vi.fn(async (admins: readonly string[]) => new Set(admins.slice(0, 1)));
+			expect((await listAuditActors('SH001', acted)).map((a) => a.name)).toEqual([
+				'left',
+				'staff',
+				'sa'
+			]);
+			expect(acted).toHaveBeenCalledWith(['sa', 'root']);
+		});
 	});
 
 	describe('listShelterStaffDirectory (incident handover, IL-P5)', () => {
