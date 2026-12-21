@@ -27,7 +27,7 @@ export const EVACUEE_REGISTRATION_I18N = {
 				passport: 'หนังสือเดินทาง (Passport)',
 				pink_card: 'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย (Pink Card)',
 				other: 'อื่นๆ (Other)',
-				anonymous: 'บัตรไม่ระบุตัวตน (Anonymous ID)'
+				anonymous: 'ไม่มีบัตร'
 			}
 		},
 		idNumber: {
@@ -185,7 +185,7 @@ export const EVACUEE_REGISTRATION_I18N = {
 				passport: 'Passport',
 				pink_card: 'Non-Thai ID Card (Pink Card)',
 				other: 'Other',
-				anonymous: 'Anonymous ID'
+				anonymous: 'No ID card'
 			}
 		},
 		idNumber: {

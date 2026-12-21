@@ -566,7 +566,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 			'หนังสือเดินทาง',
 			'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย',
 			'บัตรประเภทอื่น',
-			'บัตรไม่ระบุตัวตน (Anonymous ID)'
+			'ไม่มีบัตร'
 		]);
 		await page.keyboard.press('Escape');
 

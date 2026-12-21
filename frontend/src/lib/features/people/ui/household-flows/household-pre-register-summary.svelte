@@ -92,7 +92,7 @@
 		{ value: 'passport', label: 'หนังสือเดินทาง (Passport)' },
 		{ value: 'pink_card', label: 'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย (Pink Card)' },
 		{ value: 'other', label: 'อื่นๆ (Other)' },
-		{ value: 'anonymous', label: 'บัตรไม่ระบุตัวตน (Anonymous ID)' }
+		{ value: 'anonymous', label: 'ไม่มีบัตร' }
 	];
 
 	const genderOptions = [
