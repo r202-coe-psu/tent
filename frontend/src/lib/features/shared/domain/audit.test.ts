@@ -219,6 +219,44 @@ describe('computeAuditChanges personal data', () => {
 		).toEqual([{ field: 'token', masked: true }]);
 	});
 
+	it('names every changed field as masked when maskValues is set, excluded fields still left out', () => {
+		expect(
+			computeAuditChanges(
+				{ conditions: ['a'], notes: 'x', updated_at: '1' },
+				{ conditions: ['b'], notes: 'x', updated_at: '2' },
+				'medical',
+				{ maskValues: true }
+			)
+		).toEqual([{ field: 'conditions', masked: true }]);
+	});
+
+	it('masks even a value too long to keep when maskValues is set', () => {
+		expect(
+			computeAuditChanges(
+				{ notes: '' },
+				{ notes: 'x'.repeat(AUDIT_MAX_VALUE_JSON_CHARS) },
+				'medical',
+				{
+					maskValues: true
+				}
+			)
+		).toEqual([{ field: 'notes', masked: true }]);
+	});
+
+	it('buildAuditEntry passes maskValues to the diff', () => {
+		const entry = buildAuditEntry({
+			entityType: 'medical',
+			entityId: 'medical:1',
+			action: 'update',
+			actor: 'staff01',
+			shelterCode: 'SH001',
+			before: { conditions: ['a'] },
+			after: { conditions: ['b'] },
+			maskValues: true
+		});
+		expect(entry.changes).toEqual([{ field: 'conditions', masked: true }]);
+	});
+
 	it('masks no field by record type', () => {
 		expect(AUDIT_MASKED_FIELDS).toEqual({});
 	});

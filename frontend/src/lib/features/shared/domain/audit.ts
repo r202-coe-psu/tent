@@ -118,6 +118,8 @@ export interface BuildAuditEntryInput {
 	/** Changes the caller already has; used instead of diffing `before`/`after`. */
 	changes?: AuditChange[];
 	changesUnknown?: boolean;
+	/** The diff names each changed field as `{ field, masked: true }` without values. */
+	maskValues?: boolean;
 	label?: string | null;
 	event?: string;
 	reason?: string;
@@ -148,7 +150,11 @@ export function buildAuditEntry(input: BuildAuditEntryInput): UnscopedAuditEntry
 		event: input.event,
 		changes:
 			input.changes ??
-			(diffed ? computeAuditChanges(input.before, input.after, input.entityType) : undefined),
+			(diffed
+				? computeAuditChanges(input.before, input.after, input.entityType, {
+						maskValues: input.maskValues
+					})
+				: undefined),
 		changes_unknown: input.changesUnknown,
 		source: input.source,
 		source_ref: input.sourceRef,
@@ -201,7 +207,9 @@ const isCredentialField = (field: string): boolean => AUDIT_CREDENTIAL_NAME_PATT
 /**
  * Fields masked by record type, on top of the credentials: a change is recorded as
  * `{ field, masked: true }`, never with its values. `'*'` masks every field of the type.
- * Empty for now: personal data keeps its values.
+ * Empty for now: personal data keeps its values. A record whose values depend on the record
+ * itself (a `medical` doc follows its evacuee's health consent) is masked per write instead,
+ * with `maskValues` of {@link computeAuditChanges}.
  */
 export const AUDIT_MASKED_FIELDS: Readonly<Record<string, readonly string[] | '*'>> = {};
 
@@ -225,12 +233,13 @@ function canonical(value: unknown): string {
 /**
  * Changed top-level fields of a record, the one diff both the browser and the BFF record with.
  * A masked field of `entityType` is named with `masked: true`; a value longer than
- * `AUDIT_MAX_VALUE_JSON_CHARS` is named only.
+ * `AUDIT_MAX_VALUE_JSON_CHARS` is named only. With `maskValues` every changed field is masked.
  */
 export function computeAuditChanges(
 	before: object | null | undefined,
 	after: object | null | undefined,
-	entityType?: string
+	entityType?: string,
+	options: { maskValues?: boolean } = {}
 ): AuditChange[] {
 	const prev = (before ?? {}) as Record<string, unknown>;
 	const next = (after ?? {}) as Record<string, unknown>;
@@ -241,7 +250,7 @@ export function computeAuditChanges(
 		.sort()
 		.filter((field) => canonical(prev[field]) !== canonical(next[field]))
 		.map((field): AuditChange => {
-			if (isMaskedField(entityType, field)) return { field, masked: true };
+			if (options.maskValues || isMaskedField(entityType, field)) return { field, masked: true };
 			return fits(prev[field]) && fits(next[field])
 				? { field, from: prev[field] ?? null, to: next[field] ?? null }
 				: { field };

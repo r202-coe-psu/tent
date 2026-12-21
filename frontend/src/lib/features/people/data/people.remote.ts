@@ -184,8 +184,28 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			types: ['evacuee', 'medical'],
 			// A medical record is listed under its evacuee.
 			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
-			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status
+			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status,
+			// Health data is recorded only for an evacuee who consented to it; anything else masks.
+			maskValuesOf: (doc) => this.medicalValuesMasked(doc)
 		});
+	}
+
+	/**
+	 * Whether the values of a `medical` doc's changes stay out of the audit log: unless its
+	 * evacuee gave `consent.health` (missing consent, refusal or an unreadable evacuee all mask).
+	 */
+	private async medicalValuesMasked(doc: {
+		type?: string;
+		evacuee_id?: unknown;
+	}): Promise<boolean> {
+		if (doc.type !== 'medical') return false;
+		if (typeof doc.evacuee_id !== 'string') return true;
+		try {
+			const evacuee = await this.unauditedRepo.get<Evacuee>(doc.evacuee_id);
+			return evacuee?.consent?.health !== true;
+		} catch {
+			return true;
+		}
 	}
 
 	/**

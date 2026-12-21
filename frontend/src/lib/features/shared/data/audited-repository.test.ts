@@ -78,4 +78,56 @@ describe('createAuditedRepository', () => {
 		expect(await audits()).toEqual([]);
 		expect(report).toHaveBeenCalledTimes(1);
 	});
+
+	describe('maskValuesOf', () => {
+		const lookup = (mask: boolean | (() => Promise<boolean>)) =>
+			vi.fn(typeof mask === 'function' ? mask : async () => mask);
+
+		it('names each changed field without values when it answers true', async () => {
+			const maskValuesOf = lookup(true);
+			const repo = createAuditedRepository(memory, { types: ['zone'], maskValuesOf });
+			const created = await repo.put(shelter);
+			await repo.put({ ...created, name: 'B' });
+			const [, update] = await audits();
+			expect(update.changes).toEqual([{ field: 'name', masked: true }]);
+			expect(maskValuesOf).toHaveBeenCalledWith(expect.objectContaining({ _id: 'zone:A' }));
+		});
+
+		it('keeps the values when it answers false', async () => {
+			const repo = createAuditedRepository(memory, {
+				types: ['zone'],
+				maskValuesOf: lookup(false)
+			});
+			const created = await repo.put(shelter);
+			await repo.put({ ...created, name: 'B' });
+			const [, update] = await audits();
+			expect(update.changes).toEqual([{ field: 'name', from: 'A', to: 'B' }]);
+		});
+
+		it('waits for an async answer', async () => {
+			const maskValuesOf = lookup(async () => {
+				await Promise.resolve();
+				return true;
+			});
+			const repo = createAuditedRepository(memory, { types: ['zone'], maskValuesOf });
+			const created = await repo.put(shelter);
+			await repo.put({ ...created, name: 'B' });
+			expect((await audits())[1].changes).toEqual([{ field: 'name', masked: true }]);
+		});
+
+		it('masks, saves and reports nothing when the lookup throws', async () => {
+			const report = vi.fn();
+			onAuditWriteError(report);
+			const maskValuesOf = lookup(async () => {
+				throw new Error('boom');
+			});
+			const repo = createAuditedRepository(memory, { types: ['zone'], maskValuesOf });
+			const created = await repo.put(shelter);
+			const saved = await repo.put({ ...created, name: 'B' });
+			expect(saved).toMatchObject({ name: 'B' });
+			expect(await memory.get('zone:A')).toMatchObject({ name: 'B' });
+			expect((await audits())[1].changes).toEqual([{ field: 'name', masked: true }]);
+			expect(report).not.toHaveBeenCalled();
+		});
+	});
 });

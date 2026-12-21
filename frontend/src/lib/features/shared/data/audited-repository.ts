@@ -18,6 +18,12 @@ export type AuditedRepositoryOptions = {
 	contextOf?: (doc: StoredDoc) => Record<string, unknown> | undefined;
 	/** Value whose change makes an update a `status_change`; defaults to `doc.status`. */
 	statusOf?: (doc: StoredDoc) => unknown;
+	/**
+	 * True when the values of this doc's changes must not be recorded: each changed field is then
+	 * named as `{ field, masked: true }`. Asked only for an update. A lookup that throws counts as
+	 * true, so a failure never leaks values.
+	 */
+	maskValuesOf?: (doc: StoredDoc) => boolean | Promise<boolean>;
 };
 
 type StoredDoc = {
@@ -48,7 +54,7 @@ const clone = (doc: StoredDoc): StoredDoc => JSON.parse(JSON.stringify(doc));
 
 type Described = Pick<
 	BuildAuditEntryInput,
-	'action' | 'event' | 'before' | 'after' | 'changesUnknown'
+	'action' | 'event' | 'before' | 'after' | 'changesUnknown' | 'maskValues'
 >;
 
 export function createAuditedRepository(
@@ -107,11 +113,22 @@ export function createAuditedRepository(
 		}
 	}
 
+	async function shouldMaskValues(doc: StoredDoc): Promise<boolean> {
+		if (!options.maskValuesOf) return false;
+		try {
+			return await options.maskValuesOf(doc);
+		} catch {
+			return true;
+		}
+	}
+
 	/** Never rejects: the data is already saved. */
 	async function record(doc: StoredDoc, describe: () => Described): Promise<void> {
 		try {
+			const described = describe();
 			const entry = buildAuditEntry({
-				...describe(),
+				...described,
+				...(described.after && (await shouldMaskValues(doc)) ? { maskValues: true } : {}),
 				entityType: doc.type!,
 				entityId: doc._id,
 				// The database only accepts the signed-in name here.

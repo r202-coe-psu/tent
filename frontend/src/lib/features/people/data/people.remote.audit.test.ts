@@ -100,8 +100,15 @@ describe('people repository audit log (#1693)', () => {
 		expect(entries[0].changes?.map((c) => c.field)).toContain('current_stay');
 	});
 
+	/** Sets the evacuee's `consent` straight in the store, leaving no audit entry. */
+	async function setConsent(evacueeId: string, consent: unknown): Promise<void> {
+		const stored = await memoryRepo.get<Record<string, unknown> & { _id: string }>(evacueeId);
+		await memoryRepo.put({ ...stored!, consent });
+	}
+
 	it('records medical update and delete against the evacuee', async () => {
 		const ev = await repo.createEvacuee(evInput(), ctx);
+		await setConsent(ev._id, { health: true });
 		const medical = await repo.createMedical({ evacuee_id: ev._id, conditions: ['a'] }, ctx);
 		const [updated] = await auditsOf(() => repo.patchMedical(medical._id, { conditions: ['b'] }));
 		expect(updated).toMatchObject({
@@ -116,6 +123,56 @@ describe('people repository audit log (#1693)', () => {
 			event: 'medical.deleted',
 			target_id: medical._id,
 			context: { evacuee_id: ev._id }
+		});
+	});
+
+	describe('medical values follow the evacuee health consent', () => {
+		async function patchedMedical(consent: unknown) {
+			const ev = await repo.createEvacuee(evInput(), ctx);
+			if (consent !== undefined) await setConsent(ev._id, consent);
+			const medical = await repo.createMedical({ evacuee_id: ev._id, conditions: ['a'] }, ctx);
+			const [entry] = await auditsOf(() => repo.patchMedical(medical._id, { conditions: ['b'] }));
+			return entry;
+		}
+
+		it('records the values with health consent', async () => {
+			const entry = await patchedMedical({ health: true });
+			expect(entry.changes).toEqual([{ field: 'conditions', from: ['a'], to: ['b'] }]);
+		});
+
+		it.each([
+			['health consent is refused', { health: false }],
+			['the consent has no health answer', {}],
+			['the consent is null', null],
+			['the evacuee has no consent (legacy)', undefined]
+		])('names the field only when %s', async (_name, consent) => {
+			const entry = await patchedMedical(consent);
+			expect(entry).toMatchObject({ event: 'medical.updated' });
+			expect(entry.changes).toEqual([{ field: 'conditions', masked: true }]);
+		});
+
+		it('names the field only when the evacuee cannot be read, and still saves', async () => {
+			const ev = await repo.createEvacuee(evInput(), ctx);
+			await setConsent(ev._id, { health: true });
+			const medical = await repo.createMedical({ evacuee_id: ev._id, conditions: ['a'] }, ctx);
+			const get = memoryRepo.get.bind(memoryRepo);
+			vi.spyOn(memoryRepo, 'get').mockImplementation(async (id) => {
+				if (id === ev._id) throw new Error('unreachable');
+				return get(id);
+			});
+			const [entry] = await auditsOf(() => repo.patchMedical(medical._id, { conditions: ['b'] }));
+			expect(entry.changes).toEqual([{ field: 'conditions', masked: true }]);
+			expect(
+				await memoryRepo.get<{ _id: string; conditions: string[] }>(medical._id)
+			).toMatchObject({
+				conditions: ['b']
+			});
+		});
+
+		it('keeps the values of an evacuee change whatever the consent', async () => {
+			const ev = await repo.createEvacuee(evInput(), ctx);
+			const [entry] = await auditsOf(() => repo.patchEvacuee(ev._id, { first_name: 'Somsak' }));
+			expect(entry.changes).toEqual([{ field: 'first_name', from: 'Somchai', to: 'Somsak' }]);
 		});
 	});
 
