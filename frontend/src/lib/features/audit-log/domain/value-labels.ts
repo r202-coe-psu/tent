@@ -12,10 +12,12 @@ import {
 	genderLabelTh,
 	type Gender
 } from '$lib/features/people/domain/people';
+import {
+	CARE_TRACK_LABELS_TH,
+	ID_DOCUMENT_LABELS_TH,
+	REGISTERED_VIA_LABELS_TH
+} from '$lib/features/people/domain/people-value-labels';
 import { RELIGION_CHOICES, SPECIAL_NEED_CHOICES } from '$lib/features/people-import/domain/columns';
-import { EVACUEE_PROFILE_I18N } from '$lib/features/people/ui/_constants/evacuee-profile.i18n';
-import { HEALTH_MEDICAL_FIELDS_I18N } from '$lib/features/people/ui/_constants/health-medical-fields.i18n';
-import { SHARED_BADGES_I18N } from '$lib/features/people/ui/_constants/shared-badges.i18n';
 import {
 	AREA_TYPE_LABELS,
 	OPERATION_STATUS_LABELS,
@@ -36,7 +38,6 @@ const fromChoices = (choices: readonly { value: string; label: string }[]) =>
 	fromMap(Object.fromEntries(choices.map(({ value, label }) => [value, label])));
 
 const stayStatus = fromMap(STATUS_LABELS);
-const careTrack = HEALTH_MEDICAL_FIELDS_I18N.th;
 
 const CODE_LABELS = new Map<string, CodeLabel>(
 	Object.entries({
@@ -44,16 +45,13 @@ const CODE_LABELS = new Map<string, CodeLabel>(
 		'evacuee.religion': fromChoices(RELIGION_CHOICES),
 		'evacuee.special_needs': fromChoices(SPECIAL_NEED_CHOICES),
 		'evacuee.registered_via': fromMap({
-			...SHARED_BADGES_I18N.th.via,
+			...REGISTERED_VIA_LABELS_TH,
 			api: 'ระบบภายนอก (API)'
 		}),
 		'evacuee.country': (code: string) => getCountryName(code, 'th'),
 		'household.status': fromMap(HOUSEHOLD_STATUS_LABELS),
 		'medical.blood_group': fromMap({ unknown: 'ไม่ทราบ' }),
-		'medical.track': fromMap({
-			normal: careTrack.careTrackNormalLabel,
-			fast_track: careTrack.careTrackFastLabel
-		}),
+		'medical.track': fromMap(CARE_TRACK_LABELS_TH),
 		'shelter.operation_status': fromMap(OPERATION_STATUS_LABELS),
 		'shelter.project_level': fromMap(PROJECT_LEVEL_LABELS),
 		'shelter.area_type': fromMap(AREA_TYPE_LABELS),
@@ -135,9 +133,7 @@ const OBJECT_TEXT = new Map<string, (value: object, lookup?: CodeLabel) => strin
 		'evacuee.person_id',
 		(value) => {
 			const { cardType = '', number } = value as { cardType?: string; number?: string };
-			return [EVACUEE_PROFILE_I18N.th.personalCard.documents[cardType] ?? cardType, number]
-				.filter(Boolean)
-				.join(' ');
+			return [ID_DOCUMENT_LABELS_TH[cardType] ?? cardType, number].filter(Boolean).join(' ');
 		}
 	],
 	[
