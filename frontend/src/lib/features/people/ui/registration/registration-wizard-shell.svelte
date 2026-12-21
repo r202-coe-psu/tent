@@ -92,18 +92,16 @@
 				{/each}
 			</ol>
 		</div>
-		<div class="mt-1 flex items-baseline justify-between gap-3 text-sm">
-			<p class="min-w-0 text-slate-500 tabular-nums">
-				{t.progress(current, total)}
+		<div class="mt-1.5 space-y-0.5">
+			<p class="text-sm leading-snug text-slate-500 tabular-nums">
+				<span class="whitespace-nowrap">{t.progress(current, total)}</span>
 				{#if currentStep}
 					<span aria-hidden="true">·</span>
 					<span class="font-semibold text-slate-900">{currentStep.label}</span>
 				{/if}
 			</p>
 			{#if upcomingStep}
-				<p class="max-w-[45%] shrink-0 truncate text-right text-xs text-slate-500">
-					{t.nextUp(upcomingStep.label)}
-				</p>
+				<p class="text-xs leading-snug text-slate-500">{t.nextUp(upcomingStep.label)}</p>
 			{/if}
 		</div>
 	</div>

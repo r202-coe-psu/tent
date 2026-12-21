@@ -54,7 +54,6 @@ export const REGISTRATION_WIZARD_I18N = {
 		petsNotAllowed: (shelter: string) =>
 			`${shelter.startsWith('ศูนย์พักพิง') ? shelter : `ศูนย์พักพิง${shelter}`} ไม่มีนโยบายรับสัตว์เลี้ยง`,
 		petsCount: (count: number) => `${count} ตัว`,
-		skipNoPets: 'ข้าม — ไม่มี',
 		addDog: 'สุนัข',
 		addCat: 'แมว',
 		addOtherPet: 'สัตว์อื่นๆ',
@@ -194,7 +193,6 @@ export const REGISTRATION_WIZARD_I18N = {
 		petsClearFirst: 'Remove the pets in the list before choosing "No".',
 		petsNotAllowed: (shelter: string) => `${shelter} does not accept pets.`,
 		petsCount: (count: number) => `${count} ${count === 1 ? 'pet' : 'pets'}`,
-		skipNoPets: 'Skip — no pets',
 		addDog: 'Dog',
 		addCat: 'Cat',
 		addOtherPet: 'Other animal',

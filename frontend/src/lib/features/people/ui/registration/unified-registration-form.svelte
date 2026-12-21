@@ -3015,18 +3015,18 @@
 
 				{#snippet footer()}
 					{#if wizardSubpage}
-						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+						<div class="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
 							<Button
 								type="button"
 								variant="outline"
-								class="h-auto min-h-11 whitespace-normal"
+								class="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
 								onclick={closeWizardSubpage}
 							>
 								{wizardSubpage === 'members' ? tw.backToMembers : tw.backToPets}
 							</Button>
 							<Button
 								type="button"
-								class="min-h-11 flex-1 gap-1.5 sm:min-w-40 sm:flex-none"
+								class="min-h-11 w-full gap-1.5 sm:w-auto sm:min-w-40"
 								onclick={closeWizardSubpage}
 							>
 								<Check class="size-4" aria-hidden="true" />
@@ -3055,20 +3055,6 @@
 									onclick={wizardBack}
 								>
 									{tw.back}
-								</Button>
-							{/if}
-							{#if wizardState.step === 'pets' && petItems.length === 0 && !wizardState.returnToReview}
-								<Button
-									type="button"
-									variant="outline"
-									class="min-h-11"
-									disabled={fieldsLocked}
-									onclick={() => {
-										petsAnswer = 'no';
-										wizardNext();
-									}}
-								>
-									{tw.skipNoPets}
 								</Button>
 							{/if}
 							{#if wizardState.step === 'review'}
