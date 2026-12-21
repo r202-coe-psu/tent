@@ -777,6 +777,12 @@ describe('user-service', () => {
 			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
 		});
 
+		it('leaves the technical service accounts out of the unscoped list', async () => {
+			put('public_writer', {});
+			put('printing_service', {});
+			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
+		});
+
 		it('returns names only, never contact details', async () => {
 			expect((await listAuditActors('SH001'))[1]).toEqual({ name: 'staff', display_name: 'ข' });
 		});

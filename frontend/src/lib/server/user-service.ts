@@ -34,6 +34,8 @@ import {
 	type RoleGrant
 } from '$lib/auth/role-grants';
 import { assertUsersWritable, isEdgeMode } from '$lib/server/edge-mode';
+import { printingServiceName } from '$lib/server/couch-printing-service';
+import { publicWriterName } from '$lib/server/couch-public-writer';
 import { recordRoleGrantAudit } from '$lib/server/role-grant-audit';
 import { validatePassword, validateProvisionedPassword } from '$lib/server/password-policy';
 import {
@@ -988,10 +990,20 @@ export async function listUsers(caller: Caller): Promise<UserSummary[]> {
 	return all.filter((u) => codes.some((code) => hasShelterScope(u.roles, code)));
 }
 
+/** Roleless technical logins (BFF public writer, printing service) — never a person acting. */
+function technicalAccountNames(): Set<string> {
+	return new Set(
+		[publicWriterName(), printingServiceName(), 'public_writer', 'printing_service'].filter(
+			(name): name is string => !!name
+		)
+	);
+}
+
 /**
  * Accounts the audit log may be filtered by: those of the shelter (inactive ones and volunteers
  * too, their entries remain), then the system admins, who act in every shelter. Without a scope,
- * every account; with the central one, system admins only. Names only, no contact/PII.
+ * every account but the technical ones; with the central one, system admins only. Names only,
+ * no contact/PII.
  */
 export async function listAuditActors(scope?: string): Promise<AuditActorOption[]> {
 	const bootstrap = bootstrapAdminName();
@@ -1008,8 +1020,9 @@ export async function listAuditActors(scope?: string): Promise<AuditActorOption[
 	if (!admins.some((a) => a.name === bootstrap)) {
 		admins.push({ name: bootstrap, display_name: null });
 	}
+	const technical = technicalAccountNames();
 	const members = docs
-		.filter((d) => !isAdmin(d))
+		.filter((d) => !isAdmin(d) && !technical.has(d.name))
 		.filter((d) => {
 			if (scope === undefined) return true;
 			return scope !== AUDIT_CENTRAL_SCOPE && hasShelterScope(d.roles ?? [], scope);
