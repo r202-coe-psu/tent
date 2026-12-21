@@ -122,7 +122,7 @@
 		const switched = lastView?.search === search && lastView.shelter !== shelterCode;
 		lastView = { shelter: shelterCode, search };
 		// The page number and the person belong to the previous shelter.
-		if (switched) navigate({ ...applied, actor: '' });
+		if (switched && search) navigate({ ...applied, actor: '' });
 	});
 
 	/** A shared link may name a page that no longer exists. */
@@ -139,13 +139,12 @@
 			void query.refetch();
 			return;
 		}
-		void goto(
-			resolve(
-				`${allShelters ? '/system-management' : '/back-office'}/audit-log${qs ? `?${qs}` : ''}` as
-					'/back-office/audit-log' | `/back-office/audit-log?${string}`
-			),
-			{ replaceState, keepFocus: true, noScroll: true }
-		);
+		const base = allShelters ? '/system-management/audit-log' : '/back-office/audit-log';
+		void goto(resolve(qs ? `${base}?${qs}` : base), {
+			replaceState,
+			keepFocus: true,
+			noScroll: true
+		});
 	}
 
 	function clearFilters() {

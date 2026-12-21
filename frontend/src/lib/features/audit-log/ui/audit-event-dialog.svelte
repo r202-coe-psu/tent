@@ -31,7 +31,7 @@
 								size="icon"
 								variant="outline"
 								aria-label="ดูรายละเอียด"
-								class="size-8 shrink-0 rounded-full border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800"
+								class="size-11 shrink-0 rounded-full border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800"
 							>
 								<Eye class="size-4" aria-hidden="true" />
 							</Button>
