@@ -1,5 +1,4 @@
 <script lang="ts">
-	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
 	import { tick, untrack } from 'svelte';
@@ -447,14 +446,6 @@
 		id="unified-members"
 		class="flex scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] flex-col gap-4"
 	>
-		<button
-			type="button"
-			onclick={() => setMemberPage(false)}
-			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-		>
-			<ChevronLeft class="size-4" aria-hidden="true" />
-			{tw.backToMemberList}
-		</button>
 		{@render wizardEditor()}
 	</div>
 {:else if variant === 'wizard'}

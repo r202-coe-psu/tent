@@ -3017,14 +3017,19 @@
 
 				{#snippet footer()}
 					{#if wizardSubpage}
-						<Button
-							type="button"
-							class="min-h-11 w-full gap-1.5 sm:ml-auto sm:w-auto sm:min-w-40"
-							onclick={closeWizardSubpage}
-						>
-							<Check class="size-4" aria-hidden="true" />
-							{tw.saveEntry}
-						</Button>
+						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+							<Button type="button" variant="outline" class="min-h-11" onclick={closeWizardSubpage}>
+								{tw.back}
+							</Button>
+							<Button
+								type="button"
+								class="min-h-11 flex-1 gap-1.5 sm:min-w-40 sm:flex-none"
+								onclick={closeWizardSubpage}
+							>
+								<Check class="size-4" aria-hidden="true" />
+								{tw.saveEntry}
+							</Button>
+						</div>
 					{:else}
 						<!-- Below `sm` the buttons get the whole row; the review step's block shows what is missing -->
 						<div class="hidden min-w-0 text-sm sm:block">

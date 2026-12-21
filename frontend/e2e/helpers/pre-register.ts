@@ -285,7 +285,7 @@ export async function addMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 }
 
-/** Edits apply as typed; below `lg` the editor is a page of its own, so go back to the list. */
+/** Edits apply as typed; the editor is a page of its own, so go back to the list. */
 export async function closeMemberPage(page: Page): Promise<void> {
 	await leaveWizardSubpage(page);
 }

@@ -2,7 +2,6 @@
 	import Check from '@lucide/svelte/icons/check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import type { Snippet } from 'svelte';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
@@ -26,15 +25,22 @@
 	} = $props();
 
 	const t = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
-	const progressPercent = $derived(Math.round((current / Math.max(total, 1)) * 100));
+	const trackPercent = $derived(
+		Math.round((Math.max(current - 1, 0) / Math.max(total - 1, 1)) * 100)
+	);
+	const currentIndex = $derived(steps.findIndex((step) => step.status === 'current'));
+	const currentStep = $derived(currentIndex >= 0 ? steps[currentIndex] : undefined);
+	const upcomingStep = $derived(currentIndex >= 0 ? steps[currentIndex + 1] : undefined);
 </script>
 
-{#snippet stepBadge(step: WizardRailStep, index: number)}
+{#snippet stepBadge(step: WizardRailStep, index: number, large = false)}
 	<span
-		class="flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-bold tabular-nums {step.hasErrors
+		class="flex shrink-0 {large
+			? 'size-8 text-sm'
+			: 'size-7 text-xs'} items-center justify-center rounded-full border font-bold tabular-nums {step.hasErrors
 			? 'border-red-200 bg-red-50 text-red-900'
 			: step.status === 'current'
-				? 'border-domain-registration-strong bg-domain-registration-strong text-white'
+				? `border-domain-registration-strong bg-domain-registration-strong text-white ${large ? 'ring-4 ring-domain-registration-subtle' : ''}`
 				: step.status === 'done'
 					? 'border-domain-registration-border bg-white text-domain-registration-text'
 					: 'border-slate-300 bg-white text-slate-500'}"
@@ -54,53 +60,51 @@
 	class="overflow-clip rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
 	data-testid="registration-wizard"
 >
-	<div class="border-b border-slate-200/80 px-4 py-3 lg:hidden">
-		<!-- Below lg the rail is hidden, so the position doubles as a step picker -->
-		<Select.Root
-			type="single"
-			value={steps.find((step) => step.status === 'current')?.id ?? ''}
-			onValueChange={(id) => {
-				const step = steps.find((candidate) => candidate.id === id);
-				if (step && step.enabled && step.status !== 'current') onjump(step.id);
-			}}
-		>
-			<Select.Trigger
-				class="-mx-2 h-11 min-h-11 w-[calc(100%+1rem)] border-none px-2 text-sm font-semibold text-slate-700 tabular-nums shadow-none hover:bg-slate-50"
-				aria-label={t.stepsNavAria}
-			>
-				{t.progress(current, total)}
-			</Select.Trigger>
-			<Select.Content align="start" class="w-[min(100vw-2rem,22rem)]">
-				{#each steps as step, index (step.id)}
-					<Select.Item
-						value={step.id}
-						label={step.label}
-						disabled={!step.enabled && step.status !== 'current'}
-						class="min-h-12 py-2"
-					>
-						{@render stepBadge(step, index)}
-						<span class="min-w-0">
-							<span class="block font-semibold text-slate-900">{step.label}</span>
-							{#if step.summary}
-								<span class="block truncate text-xs text-slate-500">{step.summary}</span>
-							{/if}
-						</span>
-					</Select.Item>
-				{/each}
-			</Select.Content>
-		</Select.Root>
-		<div
-			class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
-			role="progressbar"
-			aria-valuemin={1}
-			aria-valuemax={total}
-			aria-valuenow={current}
-			aria-label={t.progress(current, total)}
-		>
+	<div class="border-b border-slate-200/80 px-4 pt-2 pb-3 lg:hidden">
+		<div class="relative">
 			<div
-				class="h-full rounded-full bg-domain-registration-strong transition-all duration-300 motion-reduce:transition-none"
-				style="width: {progressPercent}%"
-			></div>
+				class="absolute inset-x-[1.375rem] top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-slate-200"
+				role="progressbar"
+				aria-valuemin={1}
+				aria-valuemax={total}
+				aria-valuenow={current}
+				aria-label={t.progress(current, total)}
+			>
+				<div
+					class="h-full rounded-full bg-domain-registration-strong transition-all duration-300 motion-reduce:transition-none"
+					style="width: {trackPercent}%"
+				></div>
+			</div>
+			<ol class="relative flex items-center justify-between" aria-label={t.stepsNavAria}>
+				{#each steps as step, index (step.id)}
+					<li>
+						<button
+							type="button"
+							class="flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed"
+							aria-label={step.hasErrors ? `${step.label} — ${t.stepHasErrors}` : step.label}
+							aria-current={step.status === 'current' ? 'step' : undefined}
+							disabled={!step.enabled || step.status === 'current'}
+							onclick={() => onjump(step.id)}
+						>
+							{@render stepBadge(step, index, true)}
+						</button>
+					</li>
+				{/each}
+			</ol>
+		</div>
+		<div class="mt-1 flex items-baseline justify-between gap-3 text-sm">
+			<p class="min-w-0 text-slate-500 tabular-nums">
+				{t.progress(current, total)}
+				{#if currentStep}
+					<span aria-hidden="true">·</span>
+					<span class="font-semibold text-slate-900">{currentStep.label}</span>
+				{/if}
+			</p>
+			{#if upcomingStep}
+				<p class="max-w-[45%] shrink-0 truncate text-right text-xs text-slate-500">
+					{t.nextUp(upcomingStep.label)}
+				</p>
+			{/if}
 		</div>
 	</div>
 
