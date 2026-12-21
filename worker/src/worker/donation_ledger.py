@@ -92,6 +92,9 @@ def still_owed(
         return
     already = recorded.get(donation_id, {})
     for item in donation.get("items") or []:
+        # A line staff rejected one by one owes nothing, whatever the donation's status (#928).
+        if item.get("review_status") == "rejected":
+            continue
         item_id = item.get("item_id")
         qty = _to_decimal(item.get("qty"))
         if qty is None:
