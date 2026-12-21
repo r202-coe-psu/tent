@@ -192,10 +192,16 @@
 		onpick(shelter);
 	}
 
-	function capacityText(shelter: ShelterOption): string {
-		return shelter.available === null
-			? t.capacityPlaces(shelter.capacity)
-			: t.capacityFree(shelter.available, shelter.capacity);
+	/** Code · capacity · district province · distance — the line under a shelter's name. */
+	function shelterMeta(shelter: ShelterOption): string {
+		return [
+			shelter.code,
+			shelter.capacity > 0 ? t.capacityTotal(shelter.capacity) : null,
+			[shelter.district, shelter.province].filter(Boolean).join(' '),
+			distanceText(shelter)
+		]
+			.filter(Boolean)
+			.join(' · ');
 	}
 
 	function distanceText(shelter: ShelterOption): string | null {
@@ -293,16 +299,8 @@
 							<div class="min-w-0">
 								<p class="text-xs font-semibold text-slate-500">{t.shelterSelected}</p>
 								<p class="text-base font-semibold text-slate-900">{selected.name}</p>
-								<p class="text-sm text-slate-600">
-									{[
-										selected.code,
-										[selected.district, selected.province].filter(Boolean).join(' '),
-										distanceText(selected)
-									]
-										.filter(Boolean)
-										.join(' · ')}
-								</p>
-								{#if selected.capacity > 0}
+								<p class="text-sm text-slate-600">{shelterMeta(selected)}</p>
+								{#if selected.available !== null}
 									{@render capacityBadge(selected)}
 								{/if}
 							</div>
@@ -493,7 +491,7 @@
 		class="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-900 tabular-nums"
 	>
 		<MapPin class="size-3.5" aria-hidden="true" />
-		{capacityText(shelter)}
+		{t.capacityFree(shelter.available ?? 0)}
 	</span>
 {/snippet}
 
@@ -533,15 +531,7 @@
 						shelter.name
 					)}{:else}{shelter.name}{/if}</span
 			>
-			<span class="block text-sm text-slate-600">
-				{[
-					shelter.code,
-					[shelter.district, shelter.province].filter(Boolean).join(' '),
-					distanceText(shelter)
-				]
-					.filter(Boolean)
-					.join(' · ')}
-			</span>
+			<span class="block text-sm text-slate-600">{shelterMeta(shelter)}</span>
 		</span>
 		{#if full}
 			<span
@@ -550,7 +540,7 @@
 				<CircleAlert class="size-3.5" aria-hidden="true" />
 				{t.shelterFull}
 			</span>
-		{:else if shelter.capacity > 0}
+		{:else if shelter.available !== null}
 			{@render capacityBadge(shelter)}
 		{/if}
 	</li>

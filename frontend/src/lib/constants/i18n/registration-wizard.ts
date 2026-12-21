@@ -128,8 +128,8 @@ export const REGISTRATION_WIZARD_I18N = {
 		shelterEnableLocation: 'เปิดสิทธิ์ตำแหน่งเพื่อเรียงศูนย์ที่ใกล้ที่สุด',
 		shelterAllowLocation: 'อนุญาตตำแหน่ง',
 		distanceKm: (km: string) => `${km} กม.`,
-		capacityFree: (free: number, capacity: number) => `ว่าง ${free} ที่ จากทั้งหมด ${capacity} ที่`,
-		capacityPlaces: (capacity: number) => `${capacity} ที่`,
+		capacityFree: (free: number) => `พร้อมรับ ${free} คน`,
+		capacityTotal: (capacity: number) => `รองรับสูงสุด ${capacity} คน`,
 		capacityExceededTitle: 'ศูนย์นี้เต็มแล้ว',
 		capacityExceededBody:
 			'ศูนย์พักพิงนี้มีผู้ลงทะเบียนครบตามจำนวนที่รองรับแล้ว ท่านสามารถลงทะเบียนแบบไม่ระบุศูนย์แทนได้ โดยข้อมูลที่กรอกไว้ยังคงอยู่ครบถ้วน',
@@ -269,9 +269,9 @@ export const REGISTRATION_WIZARD_I18N = {
 		shelterEnableLocation: 'Allow location to sort shelters by distance',
 		shelterAllowLocation: 'Allow location',
 		distanceKm: (km: string) => `${km} km`,
-		capacityFree: (free: number, capacity: number) =>
-			`${free} of ${capacity} ${capacity === 1 ? 'place' : 'places'} free`,
-		capacityPlaces: (capacity: number) => `${capacity} places`,
+		capacityFree: (free: number) => `Can take ${free} more ${free === 1 ? 'person' : 'people'}`,
+		capacityTotal: (capacity: number) =>
+			`up to ${capacity} ${capacity === 1 ? 'person' : 'people'}`,
 		capacityExceededTitle: 'This shelter is full',
 		capacityExceededBody:
 			'This shelter has reached its capacity. You can register without specifying a shelter instead; everything you entered is kept.',
