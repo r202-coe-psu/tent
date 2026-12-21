@@ -27,7 +27,7 @@
 	import { toast } from 'svelte-sonner';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import BackLink from '$lib/components/back-link.svelte';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Search from '@lucide/svelte/icons/search';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
@@ -61,6 +61,7 @@
 	} from '../domain/bulk-assign';
 	import type { JobShift } from '../domain/job.schema';
 	import {
+		assignmentDatesForShifts,
 		buildAssignRoster,
 		countAssignable,
 		filterAssignRoster,
@@ -74,7 +75,7 @@
 		useAssignVolunteers,
 		useJob,
 		useJobs,
-		useShiftAssignments,
+		useShiftAssignmentsWhere,
 		useSkillOptions,
 		useVolunteers
 	} from '../application/queries';
@@ -92,18 +93,27 @@
 	const assignMutation = useAssignVolunteers(queryClient);
 
 	/**
-	 * The lists are fetched unfiltered on purpose. `useVolunteers(filter)` & co.
-	 * capture their filter once at setup, so a filter derived from the selected
-	 * shift would freeze to whichever shift rendered first. Narrowing happens
-	 * below, against the live selection.
+	 * Every active volunteer is a candidate; a closed profile is never offered
+	 * (it can be reopened only from the people tab). Narrowing to the selected
+	 * shift happens below.
 	 */
 	const jobQuery = useJob(() => jobId);
 	const skillCatalog = useSkillOptions();
-	const volunteersQuery = useVolunteers();
-	const assignmentsQuery = useShiftAssignments();
+	const volunteersQuery = useVolunteers({ status: 'active' });
 	const jobsQuery = useJobs();
 
 	const job = $derived(jobQuery.data ?? null);
+
+	/**
+	 * Every assignment dated on one of this job's shift days (#1605): the job's own seats plus
+	 * any other job's shift that can overlap them — the same days, the end day of a shift crossing
+	 * midnight, and the day before (another job's overnight shift is filed under its start day).
+	 */
+	const assignmentDates = $derived(assignmentDatesForShifts(job?.shifts ?? []));
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ dates: assignmentDates }),
+		() => job !== null
+	);
 	const shelterQuery = useShelter(() => job?.shelter_code ?? '');
 	const shelterLabel = $derived(shelterQuery.data?.name ?? job?.shelter_code ?? '—');
 
@@ -113,7 +123,7 @@
 	 * encode (same as `job-card.svelte`).
 	 */
 	function backToDetail() {
-		goto(resolve(`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}`));
+		goto(resolve(`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}?tab=shifts`));
 	}
 
 	/**
@@ -546,18 +556,20 @@
 </script>
 
 <div class="space-y-4">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<Button
-			variant="outline"
-			class="h-auto min-h-11 max-w-full gap-1.5 rounded-xl py-2 text-left text-xs whitespace-normal sm:min-h-9 sm:text-sm"
-			onclick={backToDetail}
+	<div class="space-y-2">
+		<BackLink
+			anyPrevious
+			href={resolve(
+				`/back-office/volunteers/jobs/${encodeURIComponent(jobId)}?tab=shifts` as '/back-office/volunteers'
+			)}
+			label="ย้อนกลับไปหน้ารายละเอียดงานอาสาสมัคร"
+			class="-ml-3 h-auto max-w-full py-2 text-left whitespace-normal"
+		/>
+		<h1
+			class="flex items-center gap-2 text-xl font-bold tracking-tight text-foreground sm:text-2xl"
 		>
-			<ArrowLeft class="h-4 w-4 shrink-0" />
-			ย้อนกลับไปหน้ารายละเอียดงานอาสาสมัคร
-		</Button>
-		<h1 class="inline-flex items-center gap-2 text-base font-bold sm:text-lg">
 			<UserPlus class="h-5 w-5 text-primary" />
-			มอบหมายอาสาเข้ากะ (Assign Volunteers)
+			มอบหมายอาสาเข้ากะ
 		</h1>
 	</div>
 
@@ -577,7 +589,7 @@
 					<p class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
 						งานอาสาสมัคร
 					</p>
-					<h2 class="text-lg font-bold text-foreground sm:text-xl">{job.title}</h2>
+					<h2 class="text-base font-bold text-foreground sm:text-xl">{job.title}</h2>
 					<p class="mt-0.5 text-xs text-muted-foreground">ศูนย์: {shelterLabel}</p>
 					<div class="mt-2 flex flex-wrap items-center gap-1.5">
 						<span class="text-xs font-medium text-muted-foreground">ทักษะที่ต้องการ:</span>
@@ -599,28 +611,119 @@
 						{/if}
 					</div>
 				</div>
-				{#if shift}
-					<div class="flex flex-wrap items-center gap-2">
-						<div class="rounded-xl bg-muted px-3 py-2 text-center">
-							<p class="text-[11px] text-muted-foreground">เป้าหมายกะหลัก</p>
-							<p class="text-base font-bold text-foreground tabular-nums">{shift.quota} คน</p>
-						</div>
-						<div class="rounded-xl bg-emerald-50 px-3 py-2 text-center ring-1 ring-emerald-200">
-							<p class="text-[11px] text-emerald-800">อยู่ในกะแล้ว</p>
-							<p class="text-base font-bold text-emerald-700 tabular-nums">
-								{activeAssignedCount} คน
-							</p>
-						</div>
-						<div class="rounded-xl bg-muted px-3 py-2 text-center">
-							<p class="text-[11px] text-muted-foreground">ยังขาดอีก</p>
-							<p class="text-base font-bold text-foreground tabular-nums">{remaining} คน</p>
-						</div>
-					</div>
-				{/if}
 			</div>
 		</div>
 
-		<!-- 2 Columns Layout: Left = กะงาน, Right = จิตอาสา -->
+		<!-- Search + the three filter groups -->
+		<div class="space-y-3 rounded-2xl border border-border bg-card p-3.5">
+			<div class="relative">
+				<Search
+					class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+				/>
+				<Input
+					bind:value={search}
+					class="!h-11 pl-9"
+					placeholder="ค้นหาชื่อ-นามสกุล, ชื่อเล่น, เบอร์โทรศัพท์, รหัสประจำตัวอาสาสมัคร..."
+					aria-label="ค้นหาอาสาสมัคร"
+				/>
+			</div>
+
+			<div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+				<div class="min-w-0 space-y-1.5 md:col-span-2 lg:col-span-1">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+						<Target class="h-3.5 w-3.5 shrink-0" />
+						ตัวกรองความตรงของทักษะ:
+					</p>
+					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
+						<Button
+							variant={skillFilter === 'all' ? 'default' : 'ghost'}
+							class={SEGMENT_BASE}
+							onclick={() => (skillFilter = 'all')}
+						>
+							ทั้งหมด ({roster.rows.length})
+						</Button>
+						<Button
+							variant={skillFilter === 'match' ? 'default' : 'ghost'}
+							class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
+							onclick={() => (skillFilter = 'match')}
+						>
+							<Target class="h-3.5 w-3.5 shrink-0" />
+							<span class="break-words">
+								{#if hasJobSkills}
+									ตรงกับงานอาสาสมัครนี้ ({matchedCandidateCount})
+								{:else}
+									ตรงกับงานอาสาสมัครนี้
+								{/if}
+							</span>
+						</Button>
+					</div>
+				</div>
+
+				<div class="min-w-0 space-y-1.5">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+						<Timer class="h-3.5 w-3.5 shrink-0" />
+						ตัวกรองความพร้อมในกะ:
+					</p>
+					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
+						<Button
+							variant={availabilityFilter === 'all' ? 'default' : 'ghost'}
+							class={SEGMENT_BASE}
+							onclick={() => (availabilityFilter = 'all')}
+						>
+							ทั้งหมด
+						</Button>
+						<Button
+							variant={availabilityFilter === 'ready' ? 'default' : 'ghost'}
+							class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
+							onclick={() => (availabilityFilter = 'ready')}
+						>
+							<CircleCheck class="h-3.5 w-3.5 shrink-0" />
+							<span class="break-words">พร้อมปฏิบัติงาน</span>
+						</Button>
+						<Button
+							variant={availabilityFilter === 'no_collision' ? 'default' : 'ghost'}
+							class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
+							onclick={() => (availabilityFilter = 'no_collision')}
+						>
+							<Timer class="h-3.5 w-3.5 shrink-0" />
+							<span class="break-words">เวลาไม่ชนกะ</span>
+						</Button>
+					</div>
+				</div>
+
+				<div class="min-w-0 space-y-1.5">
+					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+						<ShieldCheck class="h-3.5 w-3.5 shrink-0" />
+						ตัวกรองสิทธิ์/การยืนยันตัวตน:
+					</p>
+					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
+						<Button
+							variant={eligibilityFilter === 'all' ? 'default' : 'ghost'}
+							class={SEGMENT_BASE}
+							onclick={() => (eligibilityFilter = 'all')}
+						>
+							ทั้งหมด
+						</Button>
+						<Button
+							variant={eligibilityFilter === 'verified' ? 'default' : 'ghost'}
+							class={SEGMENT_BASE}
+							onclick={() => (eligibilityFilter = 'verified')}
+						>
+							<span class="break-words">ยืนยันตัวตนแล้ว</span>
+						</Button>
+						<Button
+							variant={eligibilityFilter === 'professional' ? 'default' : 'ghost'}
+							class={SEGMENT_BASE}
+							onclick={() => (eligibilityFilter = 'professional')}
+						>
+							<span class="break-words">ทักษะวิชาชีพ/เจ้าหน้าที่</span>
+						</Button>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- 2 Columns Layout: Left = กะงาน, Right = อาสาสมัคร -->
 		<div class="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
 			<!-- Col ซ้าย: เลือกเวลากะงาน (Multi-select โดยคลิกที่การ์ด กะเต็ม disabled) -->
 			<aside class="min-w-0 space-y-3 lg:sticky lg:top-4 lg:col-span-5 xl:col-span-4">
@@ -695,19 +798,19 @@
 										<div class="shrink-0">
 											{#if isFull}
 												<span
-													class="rounded-full bg-destructive/15 px-2 py-0.5 text-2xs font-semibold text-destructive"
+													class="rounded-full bg-destructive/15 px-2 py-0.5 text-xs font-semibold text-destructive"
 												>
 													กะเต็มแล้ว
 												</span>
 											{:else if isSelected && s.id === activeShiftId && targetShifts.length > 1}
 												<span
-													class="rounded-full bg-primary/10 px-2 py-0.5 text-2xs font-semibold text-primary"
+													class="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary"
 												>
 													กะหลัก
 												</span>
 											{:else if isSelected}
 												<span
-													class="rounded-full bg-emerald-100 px-2 py-0.5 text-2xs font-semibold text-emerald-800"
+													class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800"
 												>
 													เลือกแล้ว
 												</span>
@@ -740,117 +843,8 @@
 				</div>
 			</aside>
 
-			<!-- Col ขวา: จิตอาสา -->
+			<!-- Col ขวา: อาสาสมัคร -->
 			<main class="min-w-0 space-y-4 lg:col-span-7 xl:col-span-8">
-				<!-- Search + the three filter groups -->
-				<div class="space-y-3 rounded-2xl border border-border bg-card p-3.5">
-					<div class="relative">
-						<Search
-							class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-						/>
-						<Input
-							bind:value={search}
-							class="!h-11 pl-9"
-							placeholder="ค้นหาชื่อ-นามสกุล, ชื่อเล่น, เบอร์โทรศัพท์, รหัสประจำตัวจิตอาสา..."
-							aria-label="ค้นหาอาสาสมัคร"
-						/>
-					</div>
-
-					<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-						<div class="min-w-0 space-y-1.5 md:col-span-2 xl:col-span-1">
-							<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-								<Target class="h-3.5 w-3.5 shrink-0" />
-								ตัวกรองความตรงของทักษะ:
-							</p>
-							<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
-								<Button
-									variant={skillFilter === 'all' ? 'default' : 'ghost'}
-									class={SEGMENT_BASE}
-									onclick={() => (skillFilter = 'all')}
-								>
-									ทั้งหมด ({roster.rows.length})
-								</Button>
-								<Button
-									variant={skillFilter === 'match' ? 'default' : 'ghost'}
-									class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
-									onclick={() => (skillFilter = 'match')}
-								>
-									<Target class="h-3.5 w-3.5 shrink-0" />
-									<span class="break-words">
-										{#if hasJobSkills}
-											ตรงกับงานอาสาสมัครนี้ ({matchedCandidateCount})
-										{:else}
-											ตรงกับงานอาสาสมัครนี้
-										{/if}
-									</span>
-								</Button>
-							</div>
-						</div>
-
-						<div class="min-w-0 space-y-1.5">
-							<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-								<Timer class="h-3.5 w-3.5 shrink-0" />
-								ตัวกรองความพร้อมในกะ:
-							</p>
-							<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
-								<Button
-									variant={availabilityFilter === 'all' ? 'default' : 'ghost'}
-									class={SEGMENT_BASE}
-									onclick={() => (availabilityFilter = 'all')}
-								>
-									ทั้งหมด
-								</Button>
-								<Button
-									variant={availabilityFilter === 'ready' ? 'default' : 'ghost'}
-									class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
-									onclick={() => (availabilityFilter = 'ready')}
-								>
-									<CircleCheck class="h-3.5 w-3.5 shrink-0" />
-									<span class="break-words">พร้อมปฏิบัติงาน</span>
-								</Button>
-								<Button
-									variant={availabilityFilter === 'no_collision' ? 'default' : 'ghost'}
-									class="{SEGMENT_BASE} inline-flex items-center justify-center gap-1.5"
-									onclick={() => (availabilityFilter = 'no_collision')}
-								>
-									<Timer class="h-3.5 w-3.5 shrink-0" />
-									<span class="break-words">เวลาไม่ชนกะ</span>
-								</Button>
-							</div>
-						</div>
-
-						<div class="min-w-0 space-y-1.5">
-							<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-								<ShieldCheck class="h-3.5 w-3.5 shrink-0" />
-								ตัวกรองสิทธิ์/การยืนยันตัวตน:
-							</p>
-							<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
-								<Button
-									variant={eligibilityFilter === 'all' ? 'default' : 'ghost'}
-									class={SEGMENT_BASE}
-									onclick={() => (eligibilityFilter = 'all')}
-								>
-									ทั้งหมด
-								</Button>
-								<Button
-									variant={eligibilityFilter === 'verified' ? 'default' : 'ghost'}
-									class={SEGMENT_BASE}
-									onclick={() => (eligibilityFilter = 'verified')}
-								>
-									<span class="break-words">ยืนยันตัวตนแล้ว</span>
-								</Button>
-								<Button
-									variant={eligibilityFilter === 'professional' ? 'default' : 'ghost'}
-									class={SEGMENT_BASE}
-									onclick={() => (eligibilityFilter = 'professional')}
-								>
-									<span class="break-words">ทักษะวิชาชีพ/เจ้าหน้าที่</span>
-								</Button>
-							</div>
-						</div>
-					</div>
-				</div>
-
 				<!-- Roster -->
 				<div class="rounded-2xl border border-border bg-card p-3.5">
 					<div
@@ -915,7 +909,7 @@
 												{onShift.length} คน
 											</span>
 										</h4>
-										<p class="text-[11px] text-emerald-800/80">
+										<p class="text-xs font-normal text-emerald-800/80">
 											มอบหมายซ้ำไม่ได้ — ถอดออกได้ที่แท็บ “กะและตารางกะ”
 										</p>
 									</div>
@@ -934,7 +928,7 @@
 											{unassigned.length} คน
 										</span>
 									</h4>
-									<p class="text-[11px] text-muted-foreground">
+									<p class="text-xs font-normal text-muted-foreground">
 										มอบหมายได้ {assignableCount} คน · เวลาชนกะอื่น {unassigned.length -
 											assignableCount} คน
 									</p>
@@ -985,7 +979,7 @@
 				>
 				<Button
 					type="button"
-					class="h-auto min-h-11 w-full gap-1.5 py-2 whitespace-normal sm:w-auto sm:min-w-[220px]"
+					class="h-auto min-h-11 w-full gap-1.5 bg-primary-dark py-2 whitespace-normal text-white hover:bg-primary-dark/90 sm:w-auto sm:min-w-[220px]"
 					aria-label={sending
 						? undefined
 						: multiShift
@@ -1064,7 +1058,13 @@
 			{/if}
 		</div>
 		<div class="flex justify-end border-t border-border px-5 py-3">
-			<Button type="button" onclick={() => (bulkResultOpen = false)}>รับทราบ</Button>
+			<Button
+				type="button"
+				class="bg-primary-dark text-white hover:bg-primary-dark/90"
+				onclick={() => (bulkResultOpen = false)}
+			>
+				รับทราบ
+			</Button>
 		</div>
 	</Dialog.Content>
 </Dialog.Root>

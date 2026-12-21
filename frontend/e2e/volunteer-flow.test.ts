@@ -305,7 +305,8 @@ async function mockCouch(page: Page, world: World): Promise<{ writes: Record<str
 				must_change_password: false,
 				has_security_question: true,
 				mfa_enrolled: false,
-				pending_mfa: false
+				pending_mfa: false,
+				consent: { agreed: true, agreed_at: '2026-01-01T00:00:00Z', version: '1.0' }
 			})
 		)
 	);
@@ -701,9 +702,9 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await expect(
 				page.getByRole('alert').filter({ hasText: 'กรุณาเลือกวันที่ปฏิบัติงาน' })
 			).toBeVisible();
-			await page.getByLabel('วันที่ทำงาน').click();
+			await page.getByLabel('วันที่ปฏิบัติงาน').click();
 			await page.locator('[data-today]').first().click();
-			await expect(page.getByText(/1 กะ · รวมจำนวนรับ/)).toBeVisible();
+			await expect(page.getByText(/1 กะ · รับทั้งหมด/)).toBeVisible();
 
 			await page.getByRole('button', { name: /บันทึกและเผยแพร่/ }).click();
 			// Saving lands on the new job's detail page only once the create mutation
@@ -785,13 +786,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			const description = 'แจกจ่ายอาหารกลางวันและอาหารเย็นให้ผู้พักพิงที่จุดครัวกลาง';
 			await page.getByLabel(/รายละเอียดงาน/).fill(description);
 
-			const leaveWarning = page.waitForEvent('dialog').then(async (dialog) => {
-				const message = dialog.message();
-				await dialog.dismiss();
-				return message;
-			});
 			await page.getByRole('link', { name: 'กลับไปรายละเอียดงานอาสาสมัคร' }).click();
-			expect(await leaveWarning).toContain('ยังไม่ได้บันทึก');
+			const leaveDialog = page.getByRole('alertdialog');
+			await expect(leaveDialog).toContainText('ยังไม่ได้บันทึก');
+			await leaveDialog.getByRole('button', { name: 'อยู่ต่อ' }).click();
 			await expect(page).toHaveURL(/\/edit$/);
 
 			await page.getByRole('button', { name: 'บันทึกการแก้ไข' }).click();
@@ -814,7 +812,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await form.locator('#phone').fill(APPLICANT_PHONE);
 			await form.locator('#occupation').fill(APPLICANT_OCCUPATION);
 			await form.getByRole('button', { name: SKILL_ITEMS[0].label_th }).click();
-			await form.locator('label', { hasText: 'PDPA' }).getByRole('checkbox').check();
+			await form
+				.locator('label', { hasText: 'ความยินยอมให้ใช้ข้อมูลส่วนบุคคล' })
+				.getByRole('checkbox')
+				.check();
 			await form.getByRole('button', { name: /ยืนยันการสมัครและรับตั๋วดิจิทัล/ }).click();
 
 			await expect(page).toHaveURL(/\/volunteer\/ticket\//);
@@ -846,7 +847,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 			const row = page.locator('tr', { hasText: FULL_NAME });
 			await expect(row).toBeVisible();
-			await expect(row.getByText('รอยืนยันตัวตน')).toBeVisible();
+			await expect(row.getByText('ยังรับกะไม่ได้')).toBeVisible();
 			await row.getByRole('button', { name: 'ตรวจสอบ & อนุมัติ' }).click();
 
 			const dialog = page.getByRole('dialog');
@@ -916,7 +917,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await expect(page.getByRole('dialog').getByText(APPLICANT_OCCUPATION)).toBeVisible();
 			await page.keyboard.press('Escape');
 
-			await page.getByRole('button', { name: /งานจิตอาสา/ }).click();
+			await page.getByRole('button', { name: /งานอาสาสมัคร/ }).click();
 			await expect(page).toHaveURL(/\/openings$/);
 			await expect(page.getByText(SECOND_JOB.title)).toBeVisible();
 
@@ -925,7 +926,10 @@ test.describe('Volunteer end-to-end operational flow', () => {
 				.first()
 				.click();
 			const form = page.locator('form');
-			await form.locator('label', { hasText: 'PDPA' }).getByRole('checkbox').check();
+			await form
+				.locator('label', { hasText: 'ความยินยอมให้ใช้ข้อมูลส่วนบุคคล' })
+				.getByRole('checkbox')
+				.check();
 			await form.getByRole('button', { name: /ยืนยันการสมัครและรับตั๋วดิจิทัล/ }).click();
 
 			// A signed-in portal applicant already has a profile — no fresh ticket to view;
@@ -952,7 +956,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			).toBeTruthy();
 
 			await page
-				.getByPlaceholder('พิมพ์เบอร์โทร, ชื่อ, ชื่อเล่น, รหัส หรือ Token...')
+				.getByPlaceholder('พิมพ์เบอร์โทร ชื่อ ชื่อเล่น รหัสอาสา หรือรหัสตั๋ว...')
 				.fill(volunteerToken);
 			await page.getByRole('button', { name: new RegExp(FULL_NAME) }).click();
 
@@ -962,7 +966,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			// before a slow runner's next poll catches it) and the precondition for
 			// the next click anyway.
 			const checkOutButton = page.getByRole('button', {
-				name: 'กดยืนยันเช็คเอาต์ออกงาน (Check-Out)'
+				name: 'กดยืนยันเช็คเอาต์ออกงาน'
 			});
 			await expect(checkOutButton).toBeVisible();
 
@@ -1007,6 +1011,30 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			expect(leaveWarnings).toEqual([]);
 		});
 
+		await test.step('cancel with unsaved input asks in a dialog, not a browser prompt (#1520)', async () => {
+			await page.goto(`${BASE}/back-office/volunteers`);
+			await page.getByRole('button', { name: 'ประกาศงานอาสาสมัครใหม่', exact: true }).click();
+			await expect(page).toHaveURL(/\/jobs\/new$/);
+			await page.getByLabel(/หัวข้องานอาสาสมัคร/).fill(`ร่างที่ยังไม่บันทึก ${RUN_ID}`);
+			await page.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+
+			const leaveDialog = page.getByRole('alertdialog');
+			await expect(leaveDialog).toContainText('ออกจากหน้านี้โดยไม่บันทึก?');
+			// Staying keeps the page and the typed text.
+			await leaveDialog.getByRole('button', { name: 'อยู่ต่อ' }).click();
+			await expect(leaveDialog).toHaveCount(0);
+			await expect(page).toHaveURL(/\/jobs\/new$/);
+			await expect(page.getByLabel(/หัวข้องานอาสาสมัคร/)).toHaveValue(
+				`ร่างที่ยังไม่บันทึก ${RUN_ID}`
+			);
+
+			// Leaving replays the cancelled navigation.
+			await page.getByRole('button', { name: 'ยกเลิก', exact: true }).click();
+			await page.getByRole('alertdialog').getByRole('button', { name: 'ออกโดยไม่บันทึก' }).click();
+			await expect(page).toHaveURL(board);
+			expect(leaveWarnings).toEqual([]);
+		});
+
 		await test.step("a job card's edit button opens the edit page (#639)", async () => {
 			await page.getByRole('button', { name: `แก้ไขงาน ${SECOND_JOB.title}` }).click();
 			await expect(page).toHaveURL(
@@ -1021,7 +1049,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 			for (const index of [0, 1]) {
 				await page.getByRole('button', { name: 'เพิ่มกะ', exact: true }).click();
-				await page.getByLabel('วันที่ทำงาน').nth(index).click();
+				await page.getByLabel('วันที่ปฏิบัติงาน').nth(index).click();
 				await page.locator('[data-today]').first().click();
 			}
 			// Card 2 copied card 1's times and got the same date: both cards say so.
@@ -1059,7 +1087,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 			await page.getByRole('button', { name: 'สร้างกะตามช่วงวัน' }).click();
 
 			await expect(page.getByText(/^กะที่ \d+$/)).toHaveCount(5);
-			await expect(page.getByText(/5 กะ · รวมจำนวนรับ/)).toBeVisible();
+			await expect(page.getByText(/5 กะ · รับทั้งหมด/)).toBeVisible();
 		});
 	});
 
@@ -1135,17 +1163,17 @@ test.describe('Volunteer end-to-end operational flow', () => {
 		await search.fill('v013');
 		await expect(search).toHaveValue('v013');
 		// A non-search filter is changed too, so the reset below covers every filter, not just search.
-		const statusFilter = page.getByRole('button', { name: 'สถานะการพิจารณา (เจ้าหน้าที่)' });
-		const statusDefault = await statusFilter.innerText();
-		await statusFilter.click();
+		const shiftFilter = page.getByRole('button', { name: 'กรองตามกะ / วันที่' });
+		const shiftDefault = await shiftFilter.innerText();
+		await shiftFilter.click();
 		await page.getByRole('option').nth(1).click();
-		await expect(statusFilter).not.toHaveText(statusDefault);
+		await expect(shiftFilter).not.toHaveText(shiftDefault);
 
 		await followLink(jobUrl(jobB));
 		await expect(page.getByRole('heading', { name: jobB.title })).toBeVisible();
 		await openApplicants();
 		await expect(search).toHaveValue('');
-		await expect(statusFilter).toHaveText(statusDefault);
+		await expect(shiftFilter).toHaveText(shiftDefault);
 	});
 
 	test('the assign roster search finds a volunteer by code with or without the dash (#1087)', async ({
@@ -1269,7 +1297,9 @@ test.describe('Volunteer end-to-end operational flow', () => {
 
 		// One card for the person, all three shifts on it.
 		await expect(page.getByText(FULL_NAME)).toHaveCount(1);
-		await expect(page.getByText('รอพิจารณา (1 คน · 3 กะ)')).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: /รอพิจารณา\s*\(1 คน · 3 กะในหน้านี้\)/ })
+		).toBeVisible();
 		await expect(page.getByRole('list', { name: 'กะที่สมัคร' }).getByRole('listitem')).toHaveCount(
 			3
 		);

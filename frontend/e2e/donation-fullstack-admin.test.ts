@@ -148,7 +148,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await clearSession(page);
 			// Opening the line proves it is bookable at THIS shelter, not just listed somewhere.
 			await openNeed(page, shelter, CAMPAIGN_ITEM);
-			await expect(page.getByRole('textbox', { name: 'ประเภทสิ่งของ' })).toHaveValue(CAMPAIGN_ITEM);
+			await expect(page.getByRole('textbox', { name: 'ชื่อสิ่งของ' })).toHaveValue(CAMPAIGN_ITEM);
 
 			// ── Edit the target ─────────────────────────────────────────────────────
 			await openBackOffice(page, staff);
