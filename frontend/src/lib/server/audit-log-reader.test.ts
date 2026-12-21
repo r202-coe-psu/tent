@@ -197,6 +197,13 @@ describe('queryAuditLog', () => {
 		expect(requestedDbs()).toEqual(new Set(['shelter_sh001']));
 	});
 
+	it('returns the shelter code upper-cased whatever case was asked for', async () => {
+		const page = await queryAuditLog(query({ shelter_code: 'sh001' }));
+		expect(page.items.length).toBeGreaterThan(0);
+		expect(new Set(page.items.map((i) => i.shelter_code))).toEqual(new Set(['SH001']));
+		expect(requestedDbs()).toEqual(new Set(['shelter_sh001']));
+	});
+
 	it('reads only audit_log for the central scope', async () => {
 		expect(await readAll({ shelter_code: '_central' })).toEqual(['-:005', '-:002']);
 		expect(requestedDbs()).toEqual(new Set(['audit_log']));

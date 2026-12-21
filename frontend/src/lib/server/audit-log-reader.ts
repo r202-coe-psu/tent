@@ -49,7 +49,7 @@ async function auditSources(query: AuditLogQuery): Promise<Source[]> {
 		if (!/^[A-Za-z0-9_-]+$/.test(code)) {
 			throw new ServiceError('VALIDATION', 'shelter_code is not valid');
 		}
-		return [{ db: shelterDbName(code), shelterCode: code }];
+		return [{ db: shelterDbName(code), shelterCode: code.toUpperCase() }];
 	}
 	const res = await adminRaw(`/${REGISTRY_DB}/${REGISTRY_DESIGN_ID}/_view/by_code`, 'GET');
 	if (res.status >= 400) {
