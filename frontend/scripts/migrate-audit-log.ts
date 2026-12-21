@@ -1,12 +1,15 @@
 /**
- * Copies the `audit` entries of no shelter from `registry` to the `audit_log` database (#1693).
+ * Moves audit entries to where the readers look (#1693): the `audit` entries of no shelter from
+ * `registry` to `audit_log`, and the old `audit_event` documents of `audit_log` to `audit` entries
+ * (in the shelter's own database when the event has a `shelter_code`).
  *
  *   pnpm migrate:audit-log                    # dry-run: counts only
  *   pnpm migrate:audit-log --write --confirm
  *
  * Run `pnpm db:sync` first so `audit_log` exists with its design doc. Idempotent: an entry that
- * `audit_log` holds already is skipped. Nothing is deleted, and old shelter copies stay in
- * `registry`. Needs COUCHDB_ADMIN_URL in the environment or frontend/.env.
+ * its target already holds is skipped. Nothing is deleted: old shelter copies stay in `registry`
+ * and the `audit_event` documents stay in `audit_log`. Needs COUCHDB_ADMIN_URL in the
+ * environment or frontend/.env.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
