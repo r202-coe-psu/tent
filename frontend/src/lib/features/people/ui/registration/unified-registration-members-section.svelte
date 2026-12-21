@@ -366,7 +366,7 @@
 				? primaryContactPhone
 				: (members[0]?.phone ?? null)}
 			layout="chips"
-			phoneAfterName={channel === 'public'}
+			phoneAfterName
 			positionLabel=""
 			bind:openParts
 			onRemove={() => {
@@ -550,7 +550,7 @@
 						{isJoiningExistingHousehold}
 						numberOffset={existingTotal}
 						sequenceTotal={channel === 'public' ? existingTotal + members.length : undefined}
-						phoneAfterName={channel === 'public'}
+						phoneAfterName
 						primaryContactPhone={isJoiningExistingHousehold
 							? primaryContactPhone
 							: (members[0]?.phone ?? null)}

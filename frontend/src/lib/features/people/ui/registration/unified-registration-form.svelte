@@ -2843,7 +2843,7 @@
 								}
 								index={0}
 								part="identity"
-								phoneAfterName={channel === 'public'}
+								phoneAfterName
 								{mode}
 								disabled={fieldsLocked}
 								photoUpload={memberPhotoUpload}

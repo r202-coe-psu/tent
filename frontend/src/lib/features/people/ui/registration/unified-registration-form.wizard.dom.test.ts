@@ -247,6 +247,35 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 	});
 });
 
+describe('UnifiedRegistrationForm — onsite field order', () => {
+	function expectPhoneAfterNames(index: number) {
+		const fields = [
+			...document.querySelectorAll<HTMLInputElement>(`#unified-member-${index} input`)
+		]
+			.map((input) => input.id)
+			.filter(Boolean);
+		const lastName = fields.indexOf(`member-${index}-last-name`);
+		expect(lastName).toBeGreaterThan(fields.indexOf(`member-${index}-first-name`));
+		expect(fields.indexOf(`member-${index}-phone`)).toBeGreaterThan(lastName);
+		const phone = document.getElementById(`member-${index}-phone`)!;
+		const country = document.getElementById(`member-${index}-country`)!;
+		expect(phone.compareDocumentPosition(country) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	}
+
+	it('puts name, surname then phone on the primary contact step', () => {
+		renderOnsiteWizard();
+		expect(heading()).toBe('ผู้ติดต่อหลัก');
+		expectPhoneAfterNames(0);
+	});
+
+	it('puts name, surname then phone in the member editor', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+		expectPhoneAfterNames(1);
+	});
+});
+
 describe('UnifiedRegistrationForm — onsite primary contact entry', () => {
 	it('shows the card reader entry and a banner once a card fills the primary contact', async () => {
 		renderOnsiteWizard({ scannerEnabled: true });
