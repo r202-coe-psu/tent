@@ -11,6 +11,7 @@ import {
 	memberIndexesWithErrors,
 	petIndexesWithErrors,
 	registrationEntriesForStep,
+	registrationEntriesToLeaveStep,
 	registrationStepForEntry,
 	registrationStepsWithErrors,
 	registrationWizardProgress,
@@ -232,6 +233,17 @@ describe('step-scoped errors', () => {
 		expect(registrationEntriesForStep(entries, 'members', 'public').map((e) => e.key)).toEqual([
 			'members.1.first_name',
 			'members.1.country'
+		]);
+	});
+
+	it('registrationEntriesToLeaveStep also checks the primary contact when leaving members', () => {
+		expect(registrationEntriesToLeaveStep(entries, 'members', 'public').map((e) => e.key)).toEqual([
+			'members.0.phone',
+			'members.1.first_name',
+			'members.1.country'
+		]);
+		expect(registrationEntriesToLeaveStep(entries, 'address', 'public').map((e) => e.key)).toEqual([
+			'household.province'
 		]);
 	});
 

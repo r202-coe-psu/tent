@@ -190,10 +190,31 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(0);
 		expect(buttonByText('ถัดไป')).toBeUndefined();
 
+		type('#member-1-first-name', 'สมศรี');
+		type('#member-1-phone', '0812345678');
 		await click(buttonByText('บันทึก'));
 
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(2);
 		expect(buttonByText('ถัดไป')).toBeDefined();
+	});
+
+	it('keeps the member page open when save finds errors in that member', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+		await click(buttonByText('บันทึก'));
+
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(0);
+		expect(stepAlert()).toContain('ก่อนบันทึก');
+	});
+
+	it('drops a member that was added but never filled in when going back', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+		await click(buttonByText('ย้อนกลับไปหน้าสมาชิก'));
+
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
 	});
 
 	it('shows a member photo as the list row thumbnail', async () => {
@@ -249,7 +270,8 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		renderFilledOnsiteWizard();
 		await walkTo('สมาชิก');
 		await click(addMemberButton());
-		await click(buttonByText('บันทึก'));
+		type('#member-1-last-name', 'ใจดี');
+		await click(buttonByText('ย้อนกลับไปหน้าสมาชิก'));
 		await click(buttonByText('ถัดไป'));
 
 		expect(stepAlert()).toBe(

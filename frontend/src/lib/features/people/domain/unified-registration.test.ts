@@ -5,6 +5,7 @@ import {
 	applyAnonymousIdToMember,
 	blankUnifiedMember,
 	membersMissingPhoneChoice,
+	isUntouchedMember,
 	memberCardLabel,
 	parseUnifiedRegistration,
 	planFamilyRegistration,
@@ -223,6 +224,16 @@ describe('unified registration — mononym and anonymous ID', () => {
 
 	it('blankUnifiedMember opens the phone field ready to type (not "no phone")', () => {
 		expect(blankUnifiedMember().phone).toBe('');
+	});
+
+	it('isUntouchedMember is true only for a card nobody has typed into', () => {
+		expect(isUntouchedMember(blankUnifiedMember())).toBe(true);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), first_name: 'ก' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), phone: null })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), vulnerable_groups: ['pregnant'] })).toBe(
+			false
+		);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), first_name: '   ' })).toBe(true);
 	});
 
 	it('membersMissingPhoneChoice flags blank phones but not "no phone" (null) or filled ones', () => {

@@ -5,12 +5,14 @@
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
+	import { tick } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
+	import { nextEnabledIndex, radioGroupKeyboard } from '$lib/utils/radio-group';
 	import {
 		distanceKm,
 		listPublicShelters,
@@ -41,7 +43,8 @@
 		showRequiredError = false,
 		refusedFullCodes = [],
 		onpick,
-		onunassigned
+		onunassigned,
+		onclear
 	}: {
 		choice?: ShelterChoice;
 		selected: ShelterOption | null;
@@ -51,6 +54,7 @@
 		refusedFullCodes?: readonly string[];
 		onpick: (shelter: ShelterOption) => void;
 		onunassigned: () => void;
+		onclear?: () => void;
 	} = $props();
 
 	const t = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
@@ -83,9 +87,7 @@
 			...(q ? { q } : {}),
 			...(from ? { lat: from.lat, lng: from.lng } : {})
 		});
-		const cards = pickableShelters(
-			(res?.shelters ?? []).map((item) => toPublicShelterCard(item as never))
-		);
+		const cards = pickableShelters((res?.shelters ?? []).map((item) => toPublicShelterCard(item)));
 		const occupancy = await fetchShelterOccupancy(cards.map((card) => card.code)).catch(
 			() => ({}) as Record<string, number | null>
 		);
@@ -185,6 +187,13 @@
 		if (locationState === 'unknown') requestLocation();
 	}
 
+	async function clearSelection() {
+		browsing = true;
+		onclear?.();
+		await tick();
+		document.getElementById(inputId)?.focus();
+	}
+
 	function pick(shelter: ShelterOption) {
 		if (isShelterFull(shelter, refusedFullCodes)) return;
 		browsing = false;
@@ -219,8 +228,11 @@
 		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
 		if (listOptions.length === 0) return;
 		event.preventDefault();
-		const step = event.key === 'ArrowDown' ? 1 : -1;
-		activeIndex = (activeIndex + step + listOptions.length) % listOptions.length;
+		activeIndex = nextEnabledIndex(
+			listOptions.map((shelter) => isShelterFull(shelter, refusedFullCodes)),
+			activeIndex,
+			event.key === 'ArrowDown' ? 1 : -1
+		);
 	}
 </script>
 
@@ -230,7 +242,7 @@
 		<p class="mt-1 text-base text-slate-600">{t.shelterDesc}</p>
 	</div>
 
-	<div class="space-y-3" role="radiogroup" aria-label={t.shelterTitle}>
+	<div class="space-y-3" role="radiogroup" aria-label={t.shelterTitle} {@attach radioGroupKeyboard}>
 		<button
 			type="button"
 			role="radio"
@@ -308,7 +320,8 @@
 								<button
 									type="button"
 									class="-mt-1 -mr-1 flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
-									onclick={() => (browsing = true)}
+									data-testid="shelter-change"
+									onclick={clearSelection}
 								>
 									<X class="size-5" aria-hidden="true" />
 									<span class="sr-only">{t.shelterChange}</span>
@@ -507,6 +520,7 @@
 
 {#snippet optionRow(shelter: RankedOption, index: number)}
 	{@const full = isShelterFull(shelter, refusedFullCodes)}
+	<!-- svelte-ignore a11y_click_events_have_key_events -->
 	<li
 		id="{listboxId}-{index}"
 		role="option"
@@ -518,12 +532,6 @@
 				? 'cursor-pointer border-domain-registration-strong'
 				: 'cursor-pointer border-slate-200/80 hover:border-domain-registration-border'}"
 		onclick={() => pick(shelter)}
-		onkeydown={(event) => {
-			if (event.key === 'Enter' || event.key === ' ') {
-				event.preventDefault();
-				pick(shelter);
-			}
-		}}
 	>
 		<span class="min-w-0">
 			<span class="block text-base font-semibold text-slate-900"

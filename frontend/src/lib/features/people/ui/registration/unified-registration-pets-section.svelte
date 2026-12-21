@@ -25,6 +25,7 @@
 	import { compressImage } from '$lib/utils/image-compress';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
+	import { radioGroupKeyboard } from '$lib/utils/radio-group';
 	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import { PETS_MAX_COUNT, isMeaningfulOtherPetNotes } from '../../domain/people';
 	import type { UnifiedRegistrationChannel } from '../../domain/unified-registration';
@@ -434,10 +435,11 @@
 					{/if}
 
 					<div class="space-y-1">
-						<Label class="text-xs font-semibold text-foreground">
+						<Label for="pet-name-{pet.id}" class="text-xs font-semibold text-foreground">
 							{t.petNameLabel}
 						</Label>
 						<Input
+							id="pet-name-{pet.id}"
 							placeholder={t.petNamePlaceholder}
 							bind:value={pet.name}
 							disabled={pending}
@@ -448,10 +450,11 @@
 				</div>
 
 				<div class="space-y-1">
-					<Label class="text-xs font-semibold text-foreground">
+					<Label for="pet-details-{pet.id}" class="text-xs font-semibold text-foreground">
 						{t.petExtraLabel}
 					</Label>
 					<Textarea
+						id="pet-details-{pet.id}"
 						placeholder={t.petExtraPlaceholder}
 						bind:value={pet.details}
 						disabled={pending}
@@ -562,7 +565,12 @@
 {/snippet}
 
 {#snippet petsAnswerChoice()}
-	<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.petsTitle}>
+	<div
+		class="grid grid-cols-2 gap-3"
+		role="radiogroup"
+		aria-label={tw.petsTitle}
+		{@attach radioGroupKeyboard}
+	>
 		{#each [{ value: 'no', label: tw.petsNo }, { value: 'yes', label: tw.petsYes }] as const as option (option.value)}
 			{@const selected =
 				option.value === 'yes'

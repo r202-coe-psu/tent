@@ -374,6 +374,7 @@ export {
 	editRegistrationStepFromReview,
 	registrationStepForEntry,
 	registrationEntriesForStep,
+	registrationEntriesToLeaveStep,
 	registrationStepsWithErrors,
 	countRegistrationFieldsToFix,
 	memberIndexesWithErrors,

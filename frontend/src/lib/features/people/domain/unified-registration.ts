@@ -292,6 +292,35 @@ export function membersMissingPhoneChoice(
 	);
 }
 
+function isFilled(value: unknown): boolean {
+	if (value === null || value === undefined) return false;
+	if (typeof value === 'string') return value.trim() !== '';
+	if (Array.isArray(value)) return value.length > 0;
+	return true;
+}
+
+/** A card the user added but has not typed into yet — safe to drop when they back out. */
+export function isUntouchedMember(member: UnifiedMemberInput): boolean {
+	return !(
+		isFilled(member.first_name) ||
+		isFilled(member.last_name) ||
+		isFilled(member.nickname) ||
+		member.phone === null ||
+		isFilled(member.phone) ||
+		isFilled(member.person_id?.number) ||
+		isFilled(member.birth_year) ||
+		isFilled(member.age) ||
+		isFilled(member.vulnerable_groups) ||
+		isFilled(member.special_needs) ||
+		isFilled(member.medical_conditions) ||
+		isFilled(member.medical_allergies) ||
+		isFilled(member.medical_medications) ||
+		isFilled(member.photo) ||
+		isFilled(member.emergency_contact?.name) ||
+		isFilled(member.emergency_contact?.phone)
+	);
+}
+
 /** 「ไม่มีบัตร」 — mint ANON-{ulid} without blocking submit. */
 export function applyAnonymousIdToMember(member: UnifiedMemberInput): UnifiedMemberInput {
 	return {

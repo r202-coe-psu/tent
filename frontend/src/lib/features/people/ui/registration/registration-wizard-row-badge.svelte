@@ -1,6 +1,10 @@
 <script lang="ts">
 	import type { MemberPhotoUploadMode } from '../../domain/unified-registration';
-	import { resolvePhotoPreviewUrl } from './registration-photo-preview';
+	import {
+		recallPhotoPreview,
+		rememberPhotoPreview,
+		resolvePhotoPreviewUrl
+	} from './registration-photo-preview';
 
 	/** A list row's number, or the photo's thumbnail once one is uploaded. */
 	let {
@@ -25,12 +29,32 @@
 		if (previewUrl || !id) return;
 		let cancelled = false;
 		void resolvePhotoPreviewUrl(id, resolveMode).then((url) => {
-			if (!cancelled) resolvedUrl = url;
+			const fresh = isFreshObjectUrl(id, url);
+			if (cancelled) {
+				if (fresh) URL.revokeObjectURL(url);
+				return;
+			}
+			if (!fresh) {
+				resolvedUrl = url;
+				return;
+			}
+			const cached = recallPhotoPreview(id);
+			if (cached) {
+				URL.revokeObjectURL(url);
+				resolvedUrl = cached;
+				return;
+			}
+			rememberPhotoPreview(id, url);
+			resolvedUrl = url;
 		});
 		return () => {
 			cancelled = true;
 		};
 	});
+
+	function isFreshObjectUrl(id: string, url: string | null): url is string {
+		return !!url && url.startsWith('blob:') && url !== id && url !== recallPhotoPreview(id);
+	}
 
 	const src = $derived(previewUrl ?? resolvedUrl);
 </script>

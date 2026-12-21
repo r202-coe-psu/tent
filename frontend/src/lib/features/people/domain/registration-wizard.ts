@@ -183,6 +183,19 @@ export function registrationEntriesForStep<T extends Pick<RegistrationErrorEntry
 	return entries.filter((entry) => registrationStepForEntry(entry, channel) === step);
 }
 
+/** Leaving the members step also checks the primary contact: their card can be edited there too. */
+export function registrationEntriesToLeaveStep<T extends Pick<RegistrationErrorEntry, 'path'>>(
+	entries: readonly T[],
+	step: RegistrationWizardStepId,
+	channel: UnifiedRegistrationChannel
+): T[] {
+	return entries.filter(
+		(entry) =>
+			registrationStepForEntry(entry, channel) === step ||
+			(step === 'members' && entry.path[0] === 'members')
+	);
+}
+
 export function registrationStepsWithErrors(
 	entries: readonly Pick<RegistrationErrorEntry, 'path'>[],
 	channel: UnifiedRegistrationChannel

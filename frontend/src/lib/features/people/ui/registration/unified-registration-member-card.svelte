@@ -271,12 +271,6 @@
 			(key) => Boolean(fieldErrors?.[key])
 		)
 	);
-	const hideIdentityDetails = $derived(
-		layout === 'chips' &&
-			!openParts.includes('identity') &&
-			!identityDetailsHaveError &&
-			!member.person_id?.number?.trim()
-	);
 	const memberPartChips = $derived(
 		[
 			{ id: 'special-needs', label: t.specialNeedsSection, show: true },
@@ -300,18 +294,44 @@
 		openParts.includes('more') || identityDetailsHaveError || hasEmergencyError
 	);
 
+	const filledParts = $derived(
+		new Set(
+			[
+				(identityDetailsHaveError ||
+					Boolean(member.person_id?.number?.trim()) ||
+					resolvedBirthYear !== undefined ||
+					resolvedAge !== undefined ||
+					(Boolean(member.religion) && member.religion !== 'unknown') ||
+					Boolean(member.religion_other?.trim())) &&
+					'identity',
+				(hasEmergencyError ||
+					[emergency.name, emergency.phone, emergency.relation].some((v) => v.trim())) &&
+					'emergency',
+				(member.special_needs?.length ?? 0) > 0 && 'special-needs',
+				Boolean(member.preferred_zone) && 'preferred-zone'
+			].filter((id): id is string => typeof id === 'string')
+		)
+	);
+	const keptParts = new SvelteSet<string>();
+	$effect(() => {
+		for (const id of filledParts) untrack(() => keptParts.add(id));
+	});
+
 	function isPartOpen(id: string): boolean {
-		if (id === 'emergency' && hasEmergencyError) return true;
-		if (id === 'photo' && isAnonymousCard) return true;
-		if (id === 'identity') return !hideIdentityDetails;
-		return openParts.includes(id);
+		return filledParts.has(id) || keptParts.has(id) || openParts.includes(id);
 	}
 
 	function togglePart(id: string) {
-		openParts = openParts.includes(id)
-			? openParts.filter((part) => part !== id)
-			: [...openParts, id];
+		if (filledParts.has(id)) return;
+		if (isPartOpen(id)) {
+			keptParts.delete(id);
+			openParts = openParts.filter((part) => part !== id);
+		} else {
+			openParts = [...openParts, id];
+		}
 	}
+
+	const hideIdentityDetails = $derived(layout === 'chips' && !isPartOpen('identity'));
 
 	let photoPreviewUrl = $state<string | null>(null);
 	let uploadingPhoto = $state(false);
@@ -1117,12 +1137,15 @@
 			<div class="flex flex-wrap gap-2" role="group" aria-label={tw.memberPartsAria}>
 				{#each memberPartChips as chip (chip.id)}
 					{@const open = isPartOpen(chip.id)}
+					{@const locked = filledParts.has(chip.id)}
 					<button
 						type="button"
 						aria-pressed={open}
-						disabled={fieldsDisabled}
+						disabled={fieldsDisabled || locked}
 						onclick={() => togglePart(chip.id)}
-						class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 {open
+						class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-default {fieldsDisabled
+							? 'opacity-60'
+							: ''} {open
 							? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
 							: 'border-dashed border-slate-300 bg-white text-domain-registration-text hover:border-domain-registration-border'}"
 					>

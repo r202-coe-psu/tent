@@ -133,6 +133,9 @@
 			(pickedShelter?.code === selectedShelterCode && pickedShelter.accepts_pre_registration)
 	);
 	const hasShelter = $derived(selected !== null && selectedIsBookable && !selectedIsFull);
+	const shelterStepValid = $derived(
+		shelterChoice === 'unassigned' ? isUnassigned : !isUnassigned && hasShelter
+	);
 	const shelterUnavailableNotice = $derived(
 		isUnassigned || !selected
 			? null
@@ -158,6 +161,12 @@
 		shelterStepError = false;
 		capacityRefused = false;
 		updateShelterSelection(UNASSIGNED_SHELTER_CODE);
+	}
+
+	function clearShelterSelection() {
+		pickedShelter = null;
+		capacityRefused = false;
+		updateShelterSelection('');
 	}
 
 	function chooseOtherShelter() {
@@ -263,8 +272,8 @@
 			consent: registrationConsent.decision,
 			consent_member_keys: [...registrationConsent.memberKeys]
 		};
-		if (!isUnassigned && !selectedIsBookable) {
-			const err = t.shelterNotBookable;
+		if (!isUnassigned && (!selectedIsBookable || selectedIsFull)) {
+			const err = selectedIsFull ? t.shelterFullWarning : t.shelterNotBookable;
 			toast.error(err);
 			throw new Error(err);
 		}
@@ -398,6 +407,7 @@
 		consent={consentConfig}
 		{consentAcknowledgement}
 		{shelterSummary}
+		{shelterStepValid}
 		onShelterStepNext={shelterStepCanContinue}
 		bind:requestedStep
 		onsubmit={handleUnifiedSubmit}
@@ -420,6 +430,7 @@
 				{refusedFullCodes}
 				onpick={pickShelter}
 				onunassigned={useCentralQueue}
+				onclear={clearShelterSelection}
 			/>
 		{/snippet}
 		{#snippet reviewTop()}

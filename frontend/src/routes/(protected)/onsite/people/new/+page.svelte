@@ -38,7 +38,7 @@
 		formatOpenMemberName,
 		unassignedRegistrationRemote
 	} from '$lib/features/unassigned-registration';
-	import { useShelters } from '$lib/features/shelters';
+	import { useShelter } from '$lib/features/shelters';
 	import { resolveShelterCode } from '$lib/db/shelter';
 	import { formatDisplayDateTime, formatThaiLongDateTime } from '$lib/utils/date';
 	import { UlidReservation } from '$lib/db/ulid-reservation';
@@ -61,10 +61,8 @@
 	);
 	// No 'SH001' fallback here: a walk-in must never be written to a guessed shelter.
 	const shelterCode = $derived(resolveShelterCode());
-	const sheltersQuery = useShelters();
-	const shelterName = $derived(
-		sheltersQuery.data?.find((shelter) => shelter.code === shelterCode)?.name ?? null
-	);
+	const shelterQuery = useShelter(() => shelterCode ?? '');
+	const shelterName = $derived(shelterQuery.data?.name ?? null);
 
 	/** Without an active shelter the form is not mounted; scanned cards must not vanish silently. */
 	$effect(() => {
@@ -375,72 +373,68 @@
 				onRegisterAnother={registerAnother}
 			/>
 		</div>
+	{:else if !shelterCode}
+		<button
+			type="button"
+			onclick={backToQueue}
+			class="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+		>
+			<ArrowLeft class="size-4" />
+			<span>{td.common.backToQueue}</span>
+		</button>
+		<h1 class="mb-4 text-2xl font-bold md:text-3xl">{tw.heading}</h1>
+		<div
+			role="alert"
+			class="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+		>
+			{tw.noShelterAlert}
+		</div>
 	{:else}
-		{#if !shelterCode}
-			<button
-				type="button"
-				onclick={backToQueue}
-				class="mb-3 inline-flex min-h-11 cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
-			>
-				<ArrowLeft class="size-4" />
-				<span>{td.common.backToQueue}</span>
-			</button>
-			<h1 class="mb-4 text-2xl font-bold md:text-3xl">{tw.heading}</h1>
+		{#if saveError}
+			<RegistrationSaveErrorAlert report={saveError} ondismiss={() => (saveError = null)} />
 		{/if}
-		{#if !shelterCode}
-			<div
-				role="alert"
-				class="rounded-md border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
-			>
-				{tw.noShelterAlert}
-			</div>
-		{:else}
-			{#if saveError}
-				<RegistrationSaveErrorAlert report={saveError} ondismiss={() => (saveError = null)} />
-			{/if}
 
-			<UnifiedRegistrationForm
-				wizard
-				channel="onsite"
-				includeVehiclesAssets={true}
-				{shelterCode}
-				pending={createFamily.isPending || checkingDuplicate}
-				consent={consentConfig}
-				onsubmit={handleRegister}
-				onDirtyChange={(dirty) => (isDirty = dirty)}
-				{findScannedCardDuplicate}
-				scannerEnabled
-			>
-				{#snippet wizardHeader({ reading })}
-					<div class="mb-5">
-						<div class="flex items-center justify-between gap-3">
-							<h1 class="text-2xl font-extrabold tracking-tight text-[#0A2647] sm:text-3xl">
-								{tw.heading}
-							</h1>
-							<span
-								class="hidden min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold sm:inline-flex {reading
-									? 'border-sky-200 bg-sky-50 text-sky-900'
-									: 'border-slate-200 bg-white text-slate-700'}"
-								role="status"
-							>
-								<ScanLine class="size-4" aria-hidden="true" />
-								{reading ? tw.readerReading : tw.readerWaiting}
-							</span>
-						</div>
-						<!-- Phones: the shelter on one line, station and time on a smaller second line -->
-						<p class="mt-1 text-base text-slate-600">
-							{tw.saveInto}
-							<span class="font-semibold text-slate-900"
-								>{shelterName ? `${shelterName} (${shelterCode})` : shelterCode}</span
-							><span class="hidden lg:inline">&nbsp;·&nbsp;</span>
-							<span class="block text-sm lg:inline lg:text-base">
-								{tw.stationName} · {tw.formOpenedAt(formOpenedLabel)}
-							</span>
-						</p>
+		<UnifiedRegistrationForm
+			wizard
+			channel="onsite"
+			includeVehiclesAssets={true}
+			{shelterCode}
+			pending={createFamily.isPending || checkingDuplicate}
+			consent={consentConfig}
+			onsubmit={handleRegister}
+			onDirtyChange={(dirty) => (isDirty = dirty)}
+			{findScannedCardDuplicate}
+			scannerEnabled
+		>
+			{#snippet wizardHeader({ reading })}
+				<div class="mb-5">
+					<div class="flex items-center justify-between gap-3">
+						<h1 class="text-2xl font-extrabold tracking-tight text-[#0A2647] sm:text-3xl">
+							{tw.heading}
+						</h1>
+						<span
+							class="hidden min-h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold sm:inline-flex {reading
+								? 'border-sky-200 bg-sky-50 text-sky-900'
+								: 'border-slate-200 bg-white text-slate-700'}"
+							role="status"
+						>
+							<ScanLine class="size-4" aria-hidden="true" />
+							{reading ? tw.readerReading : tw.readerWaiting}
+						</span>
 					</div>
-				{/snippet}
-			</UnifiedRegistrationForm>
-		{/if}
+					<!-- Phones: the shelter on one line, station and time on a smaller second line -->
+					<p class="mt-1 text-base text-slate-600">
+						{tw.saveInto}
+						<span class="font-semibold text-slate-900"
+							>{shelterName ? `${shelterName} (${shelterCode})` : shelterCode}</span
+						><span class="hidden lg:inline">&nbsp;·&nbsp;</span>
+						<span class="block text-sm lg:inline lg:text-base">
+							{tw.stationName} · {tw.formOpenedAt(formOpenedLabel)}
+						</span>
+					</p>
+				</div>
+			{/snippet}
+		</UnifiedRegistrationForm>
 	{/if}
 </div>
 

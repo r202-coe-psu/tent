@@ -68,12 +68,14 @@
 		pickActiveSectionId
 	} from './registration-scroll-spy';
 	import {
+		isUntouchedPet,
 		parseInitialPets,
 		syncPetsToHousehold,
 		type PetCardItem
 	} from './unified-registration-pets';
 	import {
 		blankUnifiedMember,
+		isUntouchedMember,
 		memberFormKey,
 		membersMissingPhoneChoice,
 		unifiedRegistrationInputSchema,
@@ -141,6 +143,7 @@
 		memberIndexesWithErrors,
 		petIndexesWithErrors,
 		registrationEntriesForStep,
+		registrationEntriesToLeaveStep,
 		registrationStepsWithErrors,
 		registrationWizardProgress,
 		registrationWizardStepIndex,
@@ -200,6 +203,7 @@
 		wizard = false,
 		shelterStep,
 		shelterSummary = null,
+		shelterStepValid = true,
 		onShelterStepNext,
 		reviewTop,
 		wizardHeader,
@@ -267,6 +271,7 @@
 		wizard?: boolean;
 		shelterStep?: Snippet;
 		shelterSummary?: string | null;
+		shelterStepValid?: boolean;
 		onShelterStepNext?: () => boolean;
 		reviewTop?: Snippet;
 		wizardHeader?: Snippet<[{ reading: boolean }]>;
@@ -498,6 +503,9 @@
 	let wizardTopEl = $state<HTMLElement | null>(null);
 	let selectedMemberIndex = $state(0);
 	let wizardPageStep = $state<'members' | 'pets' | null>(null);
+	let wizardNewEntry = $state<
+		{ step: 'members'; key: string } | { step: 'pets'; id: number } | null
+	>(null);
 	let selectedPetId = $state<number | null>(null);
 	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
 	let vehiclesAnswer = $state<'no' | 'yes' | null>(
@@ -1876,6 +1884,11 @@
 			}
 		});
 
+		if (petsNotAllowed && petItems.length > 0 && !reported(['household', 'pets'])) {
+			extras.push({ path: ['household', 'pets'], message: tw.petsNotAllowed(summaryShelterName) });
+			fallbackSection ??= 'pets';
+		}
+
 		// Station 1 join: staff must pick the family or confirm a new one (no silent duplicate).
 		if (allowHouseholdJoin && !hasJoinSelection && householdDecision !== 'create') {
 			extras.push({ path: ['household_decision'], message: t.joinChooseOrCreate });
@@ -1925,13 +1938,15 @@
 	 * while it is still invalid. Fields the submit did not flag never show an error before the next
 	 * submit.
 	 */
-	const liveEntries = $derived(submittedEntries ? collectValidation().entries : null);
+	const wizardLiveEntries = $derived(wizard ? collectValidation().entries : []);
+	const liveEntries = $derived(
+		submittedEntries ? (wizard ? wizardLiveEntries : collectValidation().entries) : null
+	);
 	const shownEntries = $derived(
 		submittedEntries && liveEntries ? stillInvalidEntries(submittedEntries, liveEntries) : []
 	);
 	const visibleErrors = $derived(toRegistrationFieldErrors(shownEntries));
 
-	const wizardLiveEntries = $derived(wizard ? collectValidation().entries : []);
 	const wizardSteps = $derived(registrationWizardSteps(channel));
 	const wizardFlaggedSteps = $derived(new Set(registrationStepsWithErrors(shownEntries, channel)));
 	const flaggedMembers = $derived(memberIndexesWithErrors(shownEntries));
@@ -2041,7 +2056,12 @@
 
 	/** Steps whose fields fail right now — live, so a step emptied after leaving it loses its tick. */
 	const wizardInvalidSteps = $derived(
-		new Set(wizard ? registrationStepsWithErrors(collectValidation().entries, channel) : [])
+		new Set<RegistrationWizardStepId>([
+			...(wizard ? registrationStepsWithErrors(wizardLiveEntries, channel) : []),
+			...(wizard && !shelterStepValid && wizardSteps.includes('shelter')
+				? (['shelter'] as const)
+				: [])
+		])
 	);
 
 	const wizardRailSteps = $derived.by((): WizardRailStep[] => {
@@ -2131,7 +2151,7 @@
 			moveWizard(goToNextRegistrationStep(wizardState, channel));
 			return;
 		}
-		const issues = registrationEntriesForStep(collectValidation().entries, step, channel);
+		const issues = registrationEntriesToLeaveStep(collectValidation().entries, step, channel);
 		if (issues.length > 0) {
 			const missingName = issues.some(
 				(entry) => entry.path[0] === 'members' && entry.path[2] === 'first_name'
@@ -2160,9 +2180,10 @@
 		moveWizard(editRegistrationStepFromReview(wizardState, channel, step));
 	}
 
-	function selectMember(index: number) {
+	function selectMember(index: number, isNew = false) {
 		if (fieldsLocked || !members[index]) return;
 		selectedMemberIndex = index;
+		wizardNewEntry = isNew ? { step: 'members', key: memberFormKey(members[index]) } : null;
 	}
 
 	function removeSplitMember(index: number) {
@@ -2173,9 +2194,56 @@
 		markDirty();
 	}
 
-	function selectPet(id: number) {
+	function selectPet(id: number, isNew = false) {
 		if (fieldsLocked) return;
 		selectedPetId = id;
+		wizardNewEntry = isNew ? { step: 'pets', id } : null;
+	}
+
+	function subpageIssues(): RegistrationErrorEntry[] {
+		const entries = collectValidation().entries;
+		if (wizardSubpage === 'members' && activeMemberIndex !== null) {
+			const index = activeMemberIndex;
+			return entries.filter((entry) => entry.path[0] === 'members' && entry.path[1] === index);
+		}
+		if (wizardSubpage === 'pets') {
+			const index = petItems.findIndex((pet) => pet.id === activeSelectedPetId);
+			return entries.filter(
+				(entry) =>
+					entry.path[0] === 'household' && entry.path[1] === 'pets' && entry.path[2] === index
+			);
+		}
+		return [];
+	}
+
+	function saveWizardSubpage() {
+		if (fieldsLocked || !wizardSubpage) return;
+		const issues = subpageIssues();
+		if (issues.length > 0) {
+			void showWizardIssues(issues, 'save');
+			return;
+		}
+		wizardNewEntry = null;
+		clearWizardErrors();
+		void closeWizardSubpage();
+	}
+
+	function backFromWizardSubpage() {
+		if (fieldsLocked || !wizardSubpage) return;
+		const added = wizardNewEntry;
+		wizardNewEntry = null;
+		if (added?.step === 'members' && wizardSubpage === 'members') {
+			const index = members.findIndex((member) => memberFormKey(member) === added.key);
+			if (index > 0 && isUntouchedMember(members[index])) removeSplitMember(index);
+		} else if (added?.step === 'pets' && wizardSubpage === 'pets') {
+			const pet = petItems.find((item) => item.id === added.id);
+			if (pet && isUntouchedPet(pet)) {
+				petItems = petItems.filter((item) => item.id !== added.id);
+				onPetsSynced();
+			}
+		}
+		clearWizardErrors();
+		void closeWizardSubpage();
 	}
 
 	/**
@@ -2217,6 +2285,10 @@
 
 	function handleSubmit(e: Event) {
 		e.preventDefault();
+		if (wizard && wizardSubpage) {
+			saveWizardSubpage();
+			return;
+		}
 		if (wizard && wizardState.step !== 'review') {
 			wizardNext();
 			return;
@@ -2228,6 +2300,14 @@
 		if (pending || readOnly) return;
 
 		household.pets = syncPetsToHousehold(petItems);
+
+		if (wizard && !shelterStepValid && wizardSteps.includes('shelter')) {
+			wizardPageStep = null;
+			wizardState = jumpToRegistrationStep(wizardState, channel, 'shelter');
+			onShelterStepNext?.();
+			await scrollWizardIntoView();
+			return;
+		}
 
 		const { parsed, entries, fallbackSection } = collectValidation();
 
@@ -3015,19 +3095,19 @@
 
 				{#snippet footer()}
 					{#if wizardSubpage}
-						<div class="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
+						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
 							<Button
 								type="button"
 								variant="outline"
-								class="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
-								onclick={closeWizardSubpage}
+								class="h-auto min-h-11 whitespace-normal"
+								onclick={backFromWizardSubpage}
 							>
 								{wizardSubpage === 'members' ? tw.backToMembers : tw.backToPets}
 							</Button>
 							<Button
 								type="button"
-								class="min-h-11 w-full gap-1.5 sm:w-auto sm:min-w-40"
-								onclick={closeWizardSubpage}
+								class="min-h-11 flex-1 gap-1.5 sm:min-w-40 sm:flex-none"
+								onclick={saveWizardSubpage}
 							>
 								<Check class="size-4" aria-hidden="true" />
 								{tw.saveEntry}
