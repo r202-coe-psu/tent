@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import {
 	FOOTER_LOGO_IMAGE_MAX_BYTES,
-	FOOTER_LOGO_MAX,
+	FOOTER_LOGO_PRIMARY_MAX,
 	appendFooterLogo,
-	canAddFooterLogo,
+	canBePrimary,
+	homeFooterLogos,
+	matchesFooterLogoQuery,
 	footerLogoImageUrl,
 	footerLogoInputSchema,
 	moveFooterLogo,
@@ -12,13 +14,20 @@ import {
 	removeFooterLogo,
 	replaceFooterLogo,
 	validateFooterLogoFile,
-	type FooterLogo
+	type FooterLogo,
+	type FooterLogoTier
 } from './footer-logo';
 
-const logo = (id: string, order: number, is_published = true): FooterLogo => ({
+const logo = (
+	id: string,
+	order: number,
+	is_published = true,
+	tier: FooterLogoTier = 'primary'
+): FooterLogo => ({
 	id,
 	order,
 	is_published,
+	tier,
 	alt_th: `โลโก้ ${id}`,
 	alt_en: '',
 	link_url: ''
@@ -27,7 +36,13 @@ const logo = (id: string, order: number, is_published = true): FooterLogo => ({
 describe('footerLogoInputSchema', () => {
 	it('trims and defaults optional fields', () => {
 		const parsed = footerLogoInputSchema.parse({ alt_th: '  มอ.  ' });
-		expect(parsed).toEqual({ alt_th: 'มอ.', alt_en: '', link_url: '', is_published: true });
+		expect(parsed).toEqual({
+			alt_th: 'มอ.',
+			alt_en: '',
+			link_url: '',
+			is_published: true,
+			tier: 'primary'
+		});
 	});
 
 	it('requires alt_th and caps it at 120 characters', () => {
@@ -51,6 +66,55 @@ describe('parseFooterLogos', () => {
 		expect(parseFooterLogos(undefined)).toEqual([]);
 		expect(parseFooterLogos([logo('a', 1), { id: 'b' }])).toEqual([logo('a', 1)]);
 	});
+
+	it('reads a logo stored before #1730 (no tier) as primary, rejects an unknown tier', () => {
+		const legacy: Partial<FooterLogo> = logo('a', 1);
+		delete legacy.tier;
+		expect(parseFooterLogos([legacy])).toEqual([logo('a', 1)]);
+		expect(parseFooterLogos([{ ...legacy, tier: 'gold' }])).toEqual([]);
+	});
+});
+
+const primaries = (count: number) =>
+	Array.from({ length: count }, (_, i) => logo(`p${String(i).padStart(2, '0')}`, i + 1));
+
+describe('canBePrimary (#1730)', () => {
+	it(`allows a new primary below ${FOOTER_LOGO_PRIMARY_MAX}, not at it`, () => {
+		expect(canBePrimary(primaries(FOOTER_LOGO_PRIMARY_MAX - 1))).toBe(true);
+		expect(canBePrimary(primaries(FOOTER_LOGO_PRIMARY_MAX))).toBe(false);
+	});
+
+	it('counts hidden primary logos and ignores secondary ones', () => {
+		const list = [...primaries(11), logo('h', 12, false), logo('s', 13, true, 'secondary')];
+		expect(canBePrimary(list)).toBe(false);
+		expect(canBePrimary(list, 's')).toBe(false);
+		expect(
+			canBePrimary(
+				list.filter((l) => l.id !== 'h'),
+				's'
+			)
+		).toBe(true);
+	});
+
+	it('lets a logo already in the primary tier stay there, even over the cap', () => {
+		const over = primaries(FOOTER_LOGO_PRIMARY_MAX + 1);
+		expect(canBePrimary(over, 'p00')).toBe(true);
+	});
+});
+
+describe('homeFooterLogos (#1730)', () => {
+	it('keeps the first 12 published primary, then every published secondary', () => {
+		const list = [
+			...primaries(14),
+			logo('s1', 15, true, 'secondary'),
+			logo('s2', 16, false, 'secondary'),
+			logo('s3', 17, true, 'secondary')
+		];
+		const ids = homeFooterLogos(list).map((l) => l.id);
+		expect(ids).toHaveLength(FOOTER_LOGO_PRIMARY_MAX + 2);
+		expect(ids.slice(-2)).toEqual(['s1', 's3']);
+		expect(ids).not.toContain('p12');
+	});
 });
 
 describe('publishedFooterLogos', () => {
@@ -66,7 +130,8 @@ describe('appendFooterLogo', () => {
 			alt_th: 'ใหม่',
 			alt_en: '',
 			link_url: '',
-			is_published: true
+			is_published: true,
+			tier: 'primary'
 		});
 		expect(result.map((l) => [l.id, l.order])).toEqual([
 			['a', 1],
@@ -74,17 +139,17 @@ describe('appendFooterLogo', () => {
 			['c', 3]
 		]);
 	});
-
-	it(`allows at most ${FOOTER_LOGO_MAX} logos`, () => {
-		const full = Array.from({ length: FOOTER_LOGO_MAX }, (_, i) => logo(`l${i}`, i + 1));
-		expect(canAddFooterLogo(full.slice(1))).toBe(true);
-		expect(canAddFooterLogo(full)).toBe(false);
-	});
 });
 
 describe('replaceFooterLogo', () => {
 	it('keeps id and order, returns null for an unknown id', () => {
-		const input = { alt_th: 'แก้', alt_en: 'Edited', link_url: '', is_published: false };
+		const input = {
+			alt_th: 'แก้',
+			alt_en: 'Edited',
+			link_url: '',
+			is_published: false,
+			tier: 'secondary' as const
+		};
 		expect(replaceFooterLogo([logo('a', 1)], 'a', input)).toEqual([
 			{ ...input, id: 'a', order: 1 }
 		]);
@@ -119,6 +184,12 @@ describe('moveFooterLogo', () => {
 	it('returns null for an unknown id', () => {
 		expect(moveFooterLogo(list, 'x', 'up')).toBeNull();
 	});
+
+	it('swaps only within the same tier (#1730)', () => {
+		const mixed = [logo('a', 1), logo('s', 2, true, 'secondary'), logo('b', 3)];
+		expect(moveFooterLogo(mixed, 'b', 'up')?.map((l) => l.id)).toEqual(['b', 's', 'a']);
+		expect(moveFooterLogo(mixed, 's', 'up')?.map((l) => l.id)).toEqual(['a', 's', 'b']);
+	});
 });
 
 describe('footerLogoImageUrl', () => {
@@ -146,5 +217,20 @@ describe('validateFooterLogoFile', () => {
 		expect(validateFooterLogoFile({ type: 'image/svg+xml', size: 10 })).toBe(
 			'รองรับเฉพาะรูป png / jpeg / webp'
 		);
+	});
+});
+
+describe('matchesFooterLogoQuery (#1730)', () => {
+	const psu = { alt_th: 'มหาวิทยาลัยสงขลานครินทร์', alt_en: 'Prince of Songkla University' };
+
+	it('matches the Thai or English name, ignoring case and surrounding spaces', () => {
+		expect(matchesFooterLogoQuery(psu, 'สงขลา')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, '  SONGKLA ')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, 'วช')).toBe(false);
+	});
+
+	it('matches everything for a blank query', () => {
+		expect(matchesFooterLogoQuery(psu, '')).toBe(true);
+		expect(matchesFooterLogoQuery(psu, '   ')).toBe(true);
 	});
 });

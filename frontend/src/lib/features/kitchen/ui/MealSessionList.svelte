@@ -418,7 +418,7 @@
 							class="min-h-11 gap-1.5"
 						>
 							<Calendar class="h-3.5 w-3.5" />
-							ฐานสูตร BOM
+							ฐานสูตรอาหาร
 						</Button>
 						<Button onclick={openCreateDialog} class="min-h-11 gap-1.5">
 							<Plus class="h-4 w-4" />
@@ -809,7 +809,7 @@
 											<div class="p-3">
 												{#if sessionPlans.length === 0}
 													<p class="py-4 text-center text-xs text-muted-foreground">
-														ยังไม่มีเมนูผลิตในมื้อนี้ กด "+ เพิ่มเมนูผลิต" เพื่อตั้งค่า BOM
+														ยังไม่มีเมนูผลิตในมื้อนี้ กด "+ เพิ่มเมนูผลิต" เพื่อเลือกสูตรอาหาร
 														และขอเบิกวัตถุดิบ
 													</p>
 												{:else}
@@ -1141,7 +1141,7 @@
 							>เป้าหมายจำนวนจานแยกกลุ่ม (5 กลุ่ม)</span
 						>
 						<p class="text-xs text-muted-foreground">
-							จัดสรรตามกลุ่มผู้เข้าพักและกำลังพลปฏิบัติงาน
+							จัดสรรตามกลุ่มผู้พักพิง และเจ้าหน้าที่และอาสาสมัคร
 						</p>
 					</div>
 					<span
@@ -1223,7 +1223,7 @@
 						</div>
 						<div class="rounded-lg border border-border bg-card p-3 shadow-2xs">
 							<Label for="count-infant" class="text-xs font-medium text-foreground"
-								>ทารก/เด็กอ่อน</Label
+								>อาหารทารก/เด็กเล็ก</Label
 							>
 							<Input
 								id="count-infant"

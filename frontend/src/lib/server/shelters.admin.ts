@@ -30,7 +30,8 @@ import {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 import {
 	buildRegistryDesignDoc,
@@ -64,7 +65,8 @@ export {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 
 export interface ViewResult {
@@ -100,16 +102,65 @@ function keepDeleted(doc: unknown, includeDeleted: IncludeDeleted): boolean {
  * Deleted shelters are left out unless `includeDeleted` asks for them (CR-277 FR-4).
  */
 export async function listShelterMasters(
-	options: { includeDeleted?: IncludeDeleted } = {}
+	options: { includeDeleted?: IncludeDeleted; publicVisibility?: 'visible' | 'hidden' } = {}
 ): Promise<ShelterMaster[]> {
+	const includeDeleted = options.includeDeleted ?? false;
+	if (options.publicVisibility) {
+		return findShelterMastersByPublicVisibility(options.publicVisibility, includeDeleted);
+	}
 	const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_all_docs?include_docs=true`, 'GET');
 	if (res.status === 404) return [];
 	if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
 	const rows = (res.data as { rows?: { id: string; doc: ShelterMaster }[] })?.rows ?? [];
-	const includeDeleted = options.includeDeleted ?? false;
 	return rows
 		.filter((r) => r.id.startsWith('shelter:') && r.doc && keepDeleted(r.doc, includeDeleted))
 		.map((r) => r.doc);
+}
+
+const SHELTER_MASTER_ID_RANGE = { $gt: 'shelter:', $lt: 'shelter:\ufff0' } as const;
+const SHELTER_MASTER_FIND_PAGE = 500;
+
+/**
+ * Shelter masters filtered in CouchDB by `feature_flags.public_visible` (#1515), page by page with
+ * the bookmark. Deleted shelters are left out unless `includeDeleted` asks for them (CR-277). A missing flag means shown on public, so `visible` also matches docs without it.
+ */
+async function findShelterMastersByPublicVisibility(
+	visibility: 'visible' | 'hidden',
+	includeDeleted: IncludeDeleted
+): Promise<ShelterMaster[]> {
+	const flag = 'feature_flags.public_visible';
+	const selector =
+		visibility === 'hidden'
+			? { _id: SHELTER_MASTER_ID_RANGE, [flag]: false }
+			: {
+					_id: SHELTER_MASTER_ID_RANGE,
+					$or: [{ [flag]: { $exists: false } }, { [flag]: { $ne: false } }]
+				};
+	const docs: ShelterMaster[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_find`, 'POST', {
+			selector,
+			limit: SHELTER_MASTER_FIND_PAGE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status === 404) return [];
+		if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
+		const page = res.data as { docs?: ShelterMaster[]; bookmark?: string } | null;
+		const pageDocs = page?.docs ?? [];
+		// `_find` does not go through the filter of `listShelterMasters`, so a deleted shelter
+		// (CR-277) is dropped here, after the page is read, so the page-size end check is unchanged.
+		docs.push(...pageDocs.filter((d) => keepDeleted(d, includeDeleted)));
+		// A short page is the end; a bookmark that does not move would loop forever.
+		if (
+			pageDocs.length < SHELTER_MASTER_FIND_PAGE ||
+			!page?.bookmark ||
+			page.bookmark === bookmark
+		) {
+			return docs;
+		}
+		bookmark = page.bookmark;
+	}
 }
 
 /**
@@ -554,6 +605,20 @@ export async function deployReferralMangoIndexes(db: string): Promise<void> {
 /** Idempotent deploy of the kiosk lookup Mango indexes on a shelter DB. */
 export async function deployKioskLookupMangoIndexes(db: string): Promise<void> {
 	for (const def of KIOSK_LOOKUP_MANGO_INDEXES) {
+		const res = await adminRaw(`/${db}/_index`, 'POST', def);
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+	}
+}
+
+/** Idempotent deploy of the volunteer roster / applicant Mango indexes (#1534, #1605). */
+export async function deployVolunteerMangoIndexes(db: string): Promise<void> {
+	for (const def of VOLUNTEER_MANGO_INDEXES) {
 		const res = await adminRaw(`/${db}/_index`, 'POST', def);
 		if (res.status >= 400) {
 			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};

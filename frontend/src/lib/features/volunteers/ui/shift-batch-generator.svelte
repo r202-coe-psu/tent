@@ -106,25 +106,25 @@
 <div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50 p-4">
 	<div class="grid grid-cols-1 gap-3 md:grid-cols-2">
 		<label class="space-y-1">
-			<span class="text-sm font-semibold text-slate-700">📅 วันที่เริ่มสร้างกะ</span>
+			<span class="text-sm font-semibold text-slate-700">วันที่เริ่มสร้างกะ</span>
 			<DatePicker bind:value={startDate} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-sm font-semibold text-slate-700">🏁 วันที่สิ้นสุด</span>
+			<span class="text-sm font-semibold text-slate-700">วันที่สิ้นสุด</span>
 			<DatePicker bind:value={endDate} {disabled} />
 		</label>
 	</div>
 	<div class="grid grid-cols-1 gap-3 md:grid-cols-3">
 		<label class="space-y-1">
-			<span class="text-sm font-semibold text-slate-700">⏰ เวลาเข้ากะ</span>
+			<span class="text-sm font-semibold text-slate-700">เวลาเข้ากะ</span>
 			<TimePicker bind:value={startTime} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-sm font-semibold text-slate-700">⏰ เวลาออกกะ</span>
+			<span class="text-sm font-semibold text-slate-700">เวลาออกกะ</span>
 			<TimePicker bind:value={endTime} {disabled} />
 		</label>
 		<label class="space-y-1">
-			<span class="text-sm font-semibold text-slate-700">👥 จำนวนคนต่อกะ</span>
+			<span class="text-sm font-semibold text-slate-700">จำนวนคนต่อกะ</span>
 			<Input
 				type="number"
 				min="1"
@@ -145,7 +145,7 @@
 
 	<div class="space-y-2">
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<span class="text-sm font-semibold text-slate-700">📅 วันในสัปดาห์ที่ต้องการเปิดกะ</span>
+			<span class="text-sm font-semibold text-slate-700">วันในสัปดาห์ที่ต้องการเปิดกะ</span>
 			<div class="flex flex-wrap gap-1">
 				<Button
 					type="button"
