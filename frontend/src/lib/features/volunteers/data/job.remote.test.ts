@@ -203,40 +203,6 @@ describe('JobRemoteRepository — quota mutations', () => {
 		expect((await repo.list({ tier: 'operational' })).length).toBe(2);
 	});
 
-	it('list({ title }) matches part of the title in the DB query, ignoring case', async () => {
-		const repo = createJobRepositoryForTest('shelter_sh001');
-		await repo.create({ ...baseInput, title: 'ผู้ช่วยครัว' }, ctx);
-		await repo.create({ ...baseInput, title: 'Kitchen Helper' }, ctx);
-		await repo.create({ ...baseInput, title: 'ดูแลเด็ก (กะเช้า)' }, ctx);
-		const findPage = vi.spyOn(memoryRepo, 'findPage');
-
-		expect((await repo.list({ title: 'ครัว' })).map((j) => j.title)).toEqual(['ผู้ช่วยครัว']);
-		expect((await repo.list({ title: 'kitchen' })).map((j) => j.title)).toEqual(['Kitchen Helper']);
-		// The search text is literal: regex characters must not widen the match or throw.
-		expect((await repo.list({ title: '(กะเช้า)' })).map((j) => j.title)).toEqual([
-			'ดูแลเด็ก (กะเช้า)'
-		]);
-		expect(await repo.list({ title: '.*' })).toEqual([]);
-		expect(findPage).toHaveBeenCalled();
-	});
-
-	it('list({ title }) still applies the other filters to the matched jobs', async () => {
-		const repo = createJobRepositoryForTest('shelter_sh001');
-		await repo.create({ ...baseInput, title: 'ครัวเช้า' }, ctx);
-		await repo.create({ ...baseInput, title: 'ครัวเย็น', is_urgent: true }, ctx);
-
-		const urgent = await repo.list({ title: 'ครัว', isUrgent: true });
-		expect(urgent.map((j) => j.title)).toEqual(['ครัวเย็น']);
-	});
-
-	it('list({ title: blank }) reads every job', async () => {
-		const repo = createJobRepositoryForTest('shelter_sh001');
-		await repo.create(baseInput, ctx);
-		await repo.create({ ...baseInput, title: 'อีกงาน' }, ctx);
-
-		expect((await repo.list({ title: '   ' })).length).toBe(2);
-	});
-
 	it('update() rejects a document shape the schema forbids (D2 — F-AUTO bypass)', async () => {
 		const repo = createJobRepositoryForTest('shelter_sh001');
 		const created = await repo.create({ ...baseInput, tier: 'operational' }, ctx);

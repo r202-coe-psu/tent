@@ -20,13 +20,13 @@
 	import JobCard from './job-card.svelte';
 	import {
 		useJobs,
-		useJobsWhere,
 		useJobApplicationsWhere,
 		useShiftAssignmentsWhere
 	} from '../application/queries';
 	import type { FillBucket } from '../domain/capacity';
 	import { shiftFillRate, bucketFillRate, jobShiftCapacities } from '../domain/capacity';
 	import type { Job } from '../domain/job.schema';
+	import { filterJobsByTitle } from '../domain/job-title-search';
 
 	const jobsQuery = useJobs();
 	const jobs = $derived(jobsQuery.data ?? []);
@@ -36,27 +36,12 @@
 	let urgentOnly = $state(false);
 	let kpiFilter = $state<FillBucket | null>(null);
 
-	// Title search: typing waits for a pause, then CouchDB finds the matching jobs. The KPI summary
-	// keeps counting every job, so it uses `jobs`, not this.
-	const SEARCH_DEBOUNCE_MS = 300;
+	// Title search: the board already holds every job, so it filters them here instead of asking
+	// CouchDB again. The KPI summary keeps counting every job, so it uses `jobs`, not this.
 	let searchText = $state('');
-	let searchTitle = $state('');
-	$effect(() => {
-		const value = searchText.trim();
-		const handle = setTimeout(() => (searchTitle = value), SEARCH_DEBOUNCE_MS);
-		return () => clearTimeout(handle);
-	});
-	const titleQuery = useJobsWhere(
-		() => ({ title: searchTitle }),
-		() => searchTitle !== '' && jobsQuery.data !== undefined
-	);
+	const searchTitle = $derived(searchText.trim());
 	const searching = $derived(searchTitle !== '');
-	const searchLoading = $derived(searching && titleQuery.data === undefined && !titleQuery.isError);
-	const titleMatchedJobs = $derived.by<Job[]>(() => {
-		if (!searching) return jobs;
-		const ids = new Set((titleQuery.data ?? []).map((j) => j._id));
-		return jobs.filter((j) => ids.has(j._id));
-	});
+	const titleMatchedJobs = $derived(filterJobsByTitle(jobs, searchTitle));
 
 	/** The board's status chips only; the KPI filter below narrows this further. */
 	const statusFilteredJobs = $derived.by<Job[]>(() => {
@@ -203,18 +188,18 @@
 		</Button>
 	</div>
 
-	{#if jobsQuery.isPending || searchLoading}
+	{#if jobsQuery.isPending}
 		<div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
 			{#each cardSkeletonKeys as key (key)}
 				<Skeleton class="h-56 rounded-2xl" />
 			{/each}
 		</div>
-	{:else if jobsQuery.isError || titleQuery.isError}
+	{:else if jobsQuery.isError}
 		<p
 			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 		>
-			โหลดรายการงานไม่สำเร็จ: {(jobsQuery.error ?? titleQuery.error) instanceof Error
-				? (jobsQuery.error ?? titleQuery.error)?.message
+			โหลดรายการงานไม่สำเร็จ: {jobsQuery.error instanceof Error
+				? jobsQuery.error.message
 				: 'เกิดข้อผิดพลาด'}
 		</p>
 	{:else if filteredJobs.length === 0}

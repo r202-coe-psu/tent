@@ -214,21 +214,6 @@ export const useJobs = (filter?: JobFilter) =>
 		queryFn: () => jobRepository().list(filter)
 	}));
 
-/**
- * Jobs matching a live filter (the board's title search), read in CouchDB. Keeps the previous
- * list on screen while a new search loads. Use `useJobs()` when every job is needed.
- */
-export const useJobsWhere = (filter: () => JobFilter, enabled: () => boolean = () => true) =>
-	createQuery(() => {
-		const current = filter();
-		return {
-			queryKey: volunteerKeys.jobsList(current),
-			queryFn: () => jobRepository().list(current),
-			enabled: enabled(),
-			placeholderData: keepPreviousData
-		};
-	});
-
 export const useJob = (id: () => string, enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: volunteerKeys.jobDetail(id()),

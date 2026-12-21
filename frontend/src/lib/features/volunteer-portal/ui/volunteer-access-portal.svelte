@@ -10,6 +10,7 @@
 	import LogIn from '@lucide/svelte/icons/log-in';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import MapPin from '@lucide/svelte/icons/map-pin';
+	import Megaphone from '@lucide/svelte/icons/megaphone';
 	import Maximize2 from '@lucide/svelte/icons/maximize-2';
 	import Phone from '@lucide/svelte/icons/phone';
 	import Ticket from '@lucide/svelte/icons/ticket';
@@ -1147,7 +1148,11 @@
 							/>{t.affiliation}
 							{currentVolunteer.shelterName}
 						</span>
-						<span class="whitespace-nowrap">📞 {currentVolunteer.phone}</span>
+						<span class="whitespace-nowrap"
+							><Phone
+								class="mr-1 inline size-3.5 -translate-y-px align-middle"
+							/>{currentVolunteer.phone}</span
+						>
 					</p>
 
 					<div class="pt-1">
@@ -1561,7 +1566,7 @@
 					<!-- WIDGET 1: กติกาการเข้ากะ -->
 					<div class="rounded-3xl border border-border bg-card p-6 shadow-sm">
 						<h4 class="flex items-center gap-2 text-sm font-bold text-foreground">
-							<span>📢</span>
+							<Megaphone class="size-4" />
 							{t.rulesTitle}
 						</h4>
 						<ul class="mt-3.5 space-y-2.5 text-xs leading-relaxed text-muted-foreground">

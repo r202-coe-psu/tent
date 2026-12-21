@@ -405,7 +405,8 @@
 						<Tooltip.Root>
 							<Tooltip.Trigger>
 								{#snippet child({ props })}
-									<!-- A disabled button gets no pointer events, so the span carries the tooltip. -->
+									<!-- A disabled button gets no pointer events or focus, so the span carries the tooltip and keeps keyboard users able to reach the reason. -->
+									<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 									<span {...props} class="inline-flex" tabindex="0">
 										{@render closeButton()}
 									</span>
