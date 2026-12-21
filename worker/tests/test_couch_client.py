@@ -389,7 +389,7 @@ def test_feed_cap_comes_from_the_environment(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_iter_all_docs_with_a_prefix_stays_in_that_range_across_pages():
-    """``registry`` also holds the audit log, so listing shelters must not read it."""
+    """``registry`` also holds non-shelter docs (e.g. ``audit:`` ids), so listing shelters must not read them."""
     ids = ["audit:1", "shelter:1", "shelter:2", "shelter:3", "shelter_import_job:1"]
     read: list[str] = []
 

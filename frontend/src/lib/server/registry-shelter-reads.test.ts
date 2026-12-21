@@ -38,7 +38,7 @@ beforeEach(() => {
 	});
 });
 
-/** `registry` also holds the central audit log, which only grows. */
+/** `registry` also holds imports, locks and other docs that listing shelters must not read. */
 describe('listing shelters reads only shelter docs from registry', () => {
 	it.each([
 		['donation intake', listShelterCodes],
