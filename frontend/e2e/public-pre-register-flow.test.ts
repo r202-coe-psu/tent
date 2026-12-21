@@ -334,7 +334,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await expect(specificShelterChoice(page)).toHaveAttribute('aria-checked', 'false');
 		await expect(
 			page.getByText(
-				'การลงทะเบียนล่วงหน้าเป็นเพียงการบันทึกข้อมูลเพื่อความสะดวก ไม่ใช่การการันตีที่พัก สมาชิกทุกคนยังต้องผ่านการคัดกรองที่ศูนย์'
+				'การลงทะเบียนล่วงหน้าเป็นการบันทึกข้อมูลเพื่ออำนวยความสะดวกเท่านั้น ไม่ได้เป็นการรับประกันที่พัก สมาชิกทุกคนยังต้องผ่านการคัดกรองที่ศูนย์พักพิง'
 			)
 		).toBeVisible();
 
@@ -355,7 +355,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		const card = primaryCard(page);
 		await expect(page.locator('#member-0-nickname')).toHaveCount(0);
 		const inputs = card.locator('input:not([type="hidden"]):not([type="file"])');
-		await expect(inputs.first()).toHaveAttribute('id', 'member-0-phone');
+		await expect(inputs.first()).toHaveAttribute('id', 'member-0-first-name');
 		const memberControls: [string, string][] = [
 			['#member-0-first-name', 'ชื่อ *'],
 			['#member-0-last-name', 'นามสกุล'],
@@ -498,7 +498,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		for (const label of ['สุนัข', 'แมว', 'สัตว์อื่นๆ']) {
 			await expect(pets.getByRole('button', { name: label, exact: true }), label).toBeEnabled();
 		}
-		await expect(pets.getByText('ยังไม่มีสัตว์เลี้ยงในรายการ — กดเพิ่มด้านล่าง')).toBeVisible();
+		await expect(pets.getByText('ยังไม่มีสัตว์เลี้ยงในรายการ กรุณากดเพิ่มด้านล่าง')).toBeVisible();
 
 		await addPet(page, 'แมว');
 		await expect(pets.getByText('สัตว์เลี้ยงตัวที่ 1', { exact: true })).toBeVisible();
@@ -725,7 +725,7 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		await toContactStep(page);
 		await nextStep(page);
 		await expect(stepAlert(page)).toBeVisible();
-		await expect(page.locator('#member-0-phone')).toBeFocused();
+		await expect(page.locator('#member-0-first-name')).toBeFocused();
 		expect(health.registrationWrites).toEqual([]);
 
 		await fillMember(page, 0, BASE_HEAD);
@@ -892,7 +892,8 @@ const ERROR_ROWS: ErrorRow[] = [
 				{ save: false }
 			);
 		},
-		field: (page) => page.locator('#emergency-phone')
+		field: (page) => page.locator('#emergency-phone'),
+		alert: /แก้ไข \d+ ช่องก่อนบันทึก$/
 	},
 	{
 		id: 'E09',
@@ -905,7 +906,8 @@ const ERROR_ROWS: ErrorRow[] = [
 				{ save: false }
 			);
 		},
-		field: (page) => page.locator('#emergency-name')
+		field: (page) => page.locator('#emergency-name'),
+		alert: /แก้ไข \d+ ช่องก่อนบันทึก$/
 	},
 	{
 		id: 'E10',
@@ -918,7 +920,8 @@ const ERROR_ROWS: ErrorRow[] = [
 				{ save: false }
 			);
 		},
-		field: (page) => page.locator('#emergency-relation')
+		field: (page) => page.locator('#emergency-relation'),
+		alert: /แก้ไข \d+ ช่องก่อนบันทึก$/
 	},
 	{
 		id: 'E11',
@@ -964,7 +967,8 @@ const ERROR_ROWS: ErrorRow[] = [
 			await walkTo(page, 'members');
 			await addMember(page);
 		},
-		field: (page) => memberCard(page, 2).locator('#member-1-first-name')
+		field: (page) => memberCard(page, 2).locator('#member-1-first-name'),
+		alert: /แก้ไข \d+ ช่องก่อนบันทึก$/
 	},
 	{
 		id: 'E18',
@@ -973,7 +977,8 @@ const ERROR_ROWS: ErrorRow[] = [
 			await walkTo(page, 'pets');
 			await addPet(page, 'สัตว์อื่นๆ');
 		},
-		field: (page) => page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์')
+		field: (page) => page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์'),
+		alert: /แก้ไข \d+ ช่องก่อนบันทึก$/
 	},
 	{
 		id: 'E19',

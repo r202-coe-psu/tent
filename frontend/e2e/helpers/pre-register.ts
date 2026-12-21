@@ -130,15 +130,21 @@ export function nextButton(page: Page): Locator {
 	return page.getByRole('button', { name: NEXT_LABEL, exact: true });
 }
 
-export async function leaveWizardSubpage(page: Page): Promise<void> {
+/** Saves the open member/pet page. False when the save found errors and the page stayed open. */
+export async function leaveWizardSubpage(page: Page): Promise<boolean> {
 	const save = page
 		.getByTestId('wizard-footer')
 		.getByRole('button', { name: 'บันทึก', exact: true });
-	if (await save.isVisible()) await save.click();
+	if (!(await save.isVisible())) return true;
+	await save.click();
+	return save.waitFor({ state: 'hidden', timeout: 3_000 }).then(
+		() => true,
+		() => false
+	);
 }
 
 export async function nextStep(page: Page): Promise<void> {
-	await leaveWizardSubpage(page);
+	if (!(await leaveWizardSubpage(page))) return;
 	await nextButton(page).click();
 }
 
@@ -148,7 +154,7 @@ export async function openPreRegister(page: Page, path = PRE_REGISTER_PATH): Pro
 }
 
 export function unassignedChoice(page: Page): Locator {
-	return page.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ });
+	return page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ });
 }
 
 export function specificShelterChoice(page: Page): Locator {

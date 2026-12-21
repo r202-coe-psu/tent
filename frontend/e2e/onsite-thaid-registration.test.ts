@@ -24,6 +24,8 @@ import { CAN_WRITE, LOCAL_RUN_ID as RUN_ID, READ_ONLY_REASON } from './helpers/e
 import { injectSession, routeBrowserCouchThroughApp } from './helpers/login';
 import {
 	expectStay,
+	fillMemberCard,
+	fillWalkInAddress,
 	finishPrintScreen,
 	expectPrintScreen,
 	openAsShelterStaff,
@@ -252,9 +254,11 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 			await scanThaid(desk, `${member.firstName} ${LAST_NAME}`);
 
 			await expect(card.locator('#member-1-first-name')).toHaveValue(member.firstName);
-			await expect(desk.getByTestId('wizard-member-row').first()).toContainText(head.firstName);
 			// ThaiD returns no phone; the member has none either.
 			await card.locator('#member-1-no-phone').click();
+			await leaveWizardSubpage(desk);
+			await expect(desk.getByTestId('wizard-member-row').first()).toContainText(head.firstName);
+			await expect(desk.getByTestId('wizard-member-row').nth(1)).toContainText(member.firstName);
 		});
 
 		await test.step('save → evacuees carry the ThaiD national ids', async () => {
@@ -285,10 +289,16 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 		await stubThaid(desk, false);
 		await openNewRegistration(desk);
 		await expect(desk.getByRole('button', { name: /ThaiD สแกน QR/ })).toHaveCount(0);
-		await desk
-			.getByRole('navigation')
-			.getByRole('button', { name: /สมาชิก/ })
-			.click();
+		await fillMemberCard(desk, 0, {
+			firstName: 'ปิดธง',
+			lastName: LAST_NAME,
+			gender: 'male',
+			nationalId: fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 23) % 1e11),
+			phone: fictitiousPhone(6)
+		});
+		await nextStep(desk);
+		await fillWalkInAddress(desk, ADDRESS.address_no, ADDRESS.village_no);
+		await nextStep(desk);
 		await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await expect(desk.locator('#unified-member-1')).toBeVisible();
 

@@ -27,6 +27,7 @@ import { CONSENT_COPY } from '../src/lib/features/consent/domain/consent-notice.
 import { injectSession, clearSession } from './helpers/login';
 import { mockCouchRoutes, SHELTER_DB } from './helpers/mock-couch';
 import { expectFitsViewport } from './helpers/mobile';
+import { leaveWizardSubpage } from './helpers/pre-register';
 
 const RUN_ID = Date.now().toString(36);
 
@@ -161,7 +162,10 @@ async function fillMinimalUnifiedRegistration(
 	page: Page,
 	opts: { firstName: string; lastName: string; addSecondMember?: boolean; customPet?: boolean }
 ) {
-	const next = () => page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+	const next = async () => {
+		await leaveWizardSubpage(page);
+		await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+	};
 
 	const primary = page.locator('#unified-member-0');
 	await primary.getByRole('button', { name: 'ไม่มีบัตร', exact: true }).click();

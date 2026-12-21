@@ -66,6 +66,7 @@ import {
 	revealMemberIdentity,
 	wizardNext
 } from './helpers/onsite';
+import { leaveWizardSubpage } from './helpers/pre-register';
 
 // ─── Run identity ──────────────────────────────────────────────────────────────
 
@@ -617,11 +618,13 @@ async function fillPublicFamily(page: Page, addressNo: string, members: Person[]
 	if (head.vulnerableGroups?.length) {
 		await page.getByTestId('wizard-member-row').first().click();
 		await fillMemberExtras(page, 0, head);
+		await leaveWizardSubpage(page);
 	}
 	for (const [offset, member] of others.entries()) {
 		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await fillMemberCard(page, offset + 1, member);
 		await fillMemberExtras(page, offset + 1, member);
+		await leaveWizardSubpage(page);
 	}
 	await wizardNext(page);
 }
@@ -779,7 +782,9 @@ async function walkInFlow(browser: Browser, run: Run, s: Sessions) {
 		await expect(desk.locator('#postal_code')).not.toHaveValue('');
 		await wizardNext(desk);
 
+		await desk.getByTestId('wizard-member-row').first().click();
 		await fillMemberExtras(desk, 0, head);
+		await leaveWizardSubpage(desk);
 		await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await fillMemberCard(desk, 1, child);
 		await fillMemberExtras(desk, 1, child);
@@ -1062,7 +1067,7 @@ async function preRegisterFlow(browser: Browser, run: Run, s: Sessions) {
 		await expect(
 			screenA.getByRole('option', { name: /ศูนย์กีฬามหาวิทยาลัยสงขลานครินทร์/ })
 		).toHaveCount(0);
-		await screenA.getByRole('radio', { name: /^ไม่ระบุศูนย์ \(คิวกลาง\)/ }).click();
+		await screenA.getByRole('radio', { name: /^ไม่ระบุศูนย์/ }).click();
 		await wizardNext(screenA);
 
 		await fillPublicFamily(screenA, opts.addressNo, opts.members);

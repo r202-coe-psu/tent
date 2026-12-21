@@ -9,6 +9,7 @@
 import { expect, type Page } from '@playwright/test';
 import { acceptFullConsent } from './consent';
 import { couchReq } from './couch';
+import { leaveWizardSubpage } from './pre-register';
 
 export interface ShelterForm {
 	name: string;
@@ -146,6 +147,7 @@ export async function admitArrivingEvacueesViaCouch(code: string, expected: numb
 }
 
 export async function nextWizardStep(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 }
 
@@ -194,6 +196,7 @@ export async function registerHouseholdViaUi(
 	for (const [offset, member] of others.entries()) {
 		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await fillWizardMember(page, offset + 1, member);
+		await leaveWizardSubpage(page);
 	}
 	await nextWizardStep(page);
 	await nextWizardStep(page);
