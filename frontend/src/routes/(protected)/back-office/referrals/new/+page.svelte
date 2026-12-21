@@ -31,10 +31,16 @@
 				})
 			: null
 	);
-	// Fire once, and never over a navigation already under way (a card click, the back link, a
-	// menu item): the default only fills an empty pick, it must not hijack where the user went.
+	// Fire once per empty pick, and never over a navigation already under way (a card click, the
+	// back link, a menu item): the default only fills an empty pick, it must not hijack where the
+	// user went. The page instance is reused across query changes, so a pick re-arms it: coming
+	// back to a bare /new in the same mount must open the default card again.
 	let defaultApplied = false;
 	$effect(() => {
+		if (step.selected !== null) {
+			defaultApplied = false;
+			return;
+		}
 		if (!defaultOption || defaultApplied || navigating.to) return;
 		defaultApplied = true;
 		void goto(referralCreateOptionPath(defaultOption), { replaceState: true, noScroll: true });

@@ -47,7 +47,8 @@
 	} from '$lib/features/integrations';
 
 	// `receive` (CR-274 FR-8, D-2): the central-warehouse deliveries (donation `channel: m6`) are
-	// received here, not on "บริจาค" — SA, SM and warehouse_staff, same as this page (FR-16).
+	// received here by SA, SM and warehouse_staff, same as this page (FR-16). They are on "บริจาค"
+	// too, where donation_staff receives them (decision sync 2026-12-15).
 	const TABS = ['warehouses', 'catalog', 'cart', 'requests', 'receive'] as const;
 	type TabKey = (typeof TABS)[number];
 

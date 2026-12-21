@@ -4,10 +4,9 @@
  */
 export function donationLookupFailedMessage(status: number, query: string): string {
 	if (status === 404) return `ไม่พบใบจองบริจาค “${query}” — ตรวจรหัสอีกครั้ง`;
-	// 403 is another shelter's booking, or a central-warehouse receipt this role may not open
-	// (CR-274 FR-16 — donation_staff).
-	if (status === 403)
-		return `ใบจอง “${query}” รับเข้าที่นี่ไม่ได้ — เป็นของศูนย์อื่น หรือเป็นใบรับของจากคลังกลาง`;
+	// 403 is another shelter's booking. Every role that reaches this lookup may open an M6
+	// receipt of its own shelter (CR-274 FR-16, decision sync 2026-12-15), so that is not a cause.
+	if (status === 403) return `ใบจอง “${query}” รับเข้าที่นี่ไม่ได้ — เป็นของศูนย์อื่น`;
 	return 'ตรวจสอบใบจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
 }
 

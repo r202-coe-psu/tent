@@ -128,7 +128,8 @@
 		onReferralTypeChange={(next: 'all' | ReferralType) =>
 			updateParams({
 				referralType: next,
-				channel: next === 'medical-emergency' ? params.channel : 'all',
+				// D-11: a type change always resets the channel, so a hidden stale one is not revived.
+				channel: 'all',
 				page: 1
 			})}
 		channel={params.channel}

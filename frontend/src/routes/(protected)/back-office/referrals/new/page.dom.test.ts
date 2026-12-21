@@ -143,6 +143,24 @@ describe('/back-office/referrals/new — default card (CR-274 D-8, AC-8a)', () =
 		expect(goto).toHaveBeenCalledOnce();
 	});
 
+	it('opens the default again when the same mount comes back to a bare /new', async () => {
+		await render(pick(null));
+		pageEnv.m5State = 'ready';
+		await settle();
+		// The goto landed: the reused page instance now shows the M5 card.
+		pageEnv.step = pick('m5');
+		await settle();
+		// A link or redirect back to /new with nothing picked.
+		pageEnv.step = pick(null);
+		await settle();
+
+		expect(goto).toHaveBeenCalledTimes(2);
+		expect(goto).toHaveBeenLastCalledWith(
+			'/back-office/referrals/new?task=hospital&dispatch_mode=m5',
+			expect.anything()
+		);
+	});
+
 	it('leaves a card picked in the URL alone', async () => {
 		await render(pick('transfer'));
 		pageEnv.m5State = 'ready';

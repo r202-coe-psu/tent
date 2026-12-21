@@ -8,8 +8,9 @@ import type { ReceivedSearchBy } from '../domain/received-search';
  * empty list: an empty queue and a refused request used to look identical.
  */
 /**
- * Back-office list channel (CR-274 FR-8): omitted = the "บริจาค" page (every channel but m6),
- * `m6` = central-warehouse receipts on the "สิ่งของจากคลังกลาง" page.
+ * Back-office list channel (CR-274 FR-8): omitted = the "บริจาค" page (every channel, m6
+ * included — decision sync 2026-12-15), `m6` = central-warehouse receipts only, on the
+ * "สิ่งของจากคลังกลาง" page.
  */
 export type BackOfficeDonationChannel = 'm6' | undefined;
 

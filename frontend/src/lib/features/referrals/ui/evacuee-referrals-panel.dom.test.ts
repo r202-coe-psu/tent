@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import QueryHost from '$lib/testing/query-host.svelte';
 import EvacueeReferralsPanel from './evacuee-referrals-panel.svelte';
+import { referralCreateOptionPath } from './referral.ui-helpers';
 
 const mocks = vi.hoisted(() => ({
 	roles: [] as string[],
@@ -142,7 +143,7 @@ describe('EvacueeReferralsPanel list', () => {
 		expect(capacity).not.toContain('ด่วน');
 		expect(document.body.textContent).toContain('การส่งต่อ');
 		expect(document.body.textContent).toContain(
-			'ส่งต่อเข้าพักศูนย์อื่น ส่งต่อทรัพยากร และส่งต่อทางการแพทย์ของคนนี้'
+			'ส่งผู้ป่วยไปโรงพยาบาล และย้ายผู้เข้าพักไปศูนย์อื่นของคนนี้'
 		);
 	});
 });
@@ -166,11 +167,11 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		el.dispatchEvent(new Event('input', { bubbles: true }));
 	};
 
-	async function fillResourceForm(drawer: Element) {
-		(drawer.querySelector('[data-referral-type="resource"]') as HTMLElement).click();
+	async function fillMedicalForm(drawer: Element) {
+		(drawer.querySelector('[data-referral-type="medical-emergency"]') as HTMLElement).click();
 		await settle(3);
-		fill(drawer.querySelector('input[name="to_org.name"]')!, 'มูลนิธิร่วมกตัญญู');
-		fill(drawer.querySelector('textarea[name="reason"]')!, 'ขอผ้าอ้อมผู้ใหญ่');
+		fill(drawer.querySelector('input[name="to_org.name"]')!, 'โรงพยาบาลหาดใหญ่');
+		fill(drawer.querySelector('textarea[name="reason"]')!, 'เจ็บหน้าอก');
 		await settle(2);
 	}
 
@@ -196,7 +197,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 			r.getAttribute('tabindex')
 		);
 		expect(tabindexes.filter((t) => t === '0')).toHaveLength(1);
-		expect(tabindexes.filter((t) => t === '-1')).toHaveLength(2);
+		expect(tabindexes.filter((t) => t === '-1')).toHaveLength(1);
 	});
 
 	it('does not let Enter in a field submit with the mobile "send" button (first submit is draft)', async () => {
@@ -217,7 +218,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		mocks.createBatch.mockReturnValue(new Promise(() => {}));
 		await render();
 		const drawer = await openDrawer();
-		await fillResourceForm(drawer);
+		await fillMedicalForm(drawer);
 
 		findButton('บันทึกร่าง')!.click();
 		await settle(6);
@@ -238,14 +239,13 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(mocks.listCalls).toBe(0);
 	});
 
-	it('shows the three types with their sub-labels, capacity picked first, for a manager', async () => {
+	it('shows capacity and medical (no resource, CR-274 D-1), capacity picked first, for a manager', async () => {
 		await render();
 
 		const drawer = await openDrawer();
 
 		expect(radios(drawer)).toEqual([
 			['capacity', 'true', 'ย้ายศูนย์พักพิง ส่งต่อเข้าพักศูนย์อื่น'],
-			['resource', 'false', 'ขอสนับสนุนทรัพยากร ส่งต่อไปหน่วยงาน'],
 			['medical-emergency', 'false', 'ส่งต่อทางการแพทย์ ฉุกเฉิน / โรงพยาบาล']
 		]);
 		expect(drawer.textContent).toContain('ส่งต่อผู้พักพิง');
@@ -262,10 +262,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(drawer.textContent).toContain('ระดับความเร่งด่วน');
 		expect(drawer.textContent).toContain('เหตุผลการส่งต่อ / ความจำเป็น');
 		expect(drawer.textContent).toContain('บันทึกข้อความเพิ่มเติม / หมายเหตุ');
-		(drawer.querySelector('[data-referral-type="resource"]') as HTMLElement).click();
-		await settle(3);
-		expect(drawer.textContent).toContain('ชื่อหน่วยงานปลายทาง');
-		expect(drawer.textContent).toContain('ข้อมูลการติดต่อ / เบอร์โทรศัพท์');
+		expect(drawer.querySelector('[data-referral-type="resource"]')).toBeNull();
 	});
 
 	it('shows no validation error until the user submits', async () => {
@@ -299,9 +296,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		const drawer = await openDrawer();
 
 		expect(radios(drawer).map(([type]) => type)).toEqual(['medical-emergency']);
-		expect(drawer.textContent).toContain(
-			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
-		);
+		expect(drawer.textContent).toContain('ส่งผ่านระบบส่งต่อผู้ป่วย');
 		expect(drawer.querySelector('input[name="to_org.name"]')).not.toBeNull();
 	});
 
@@ -312,21 +307,21 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		const drawer = await openDrawer();
 
 		const note = drawer.querySelector('[data-testid="medical-note"]')!;
-		expect(note.textContent).toContain(
-			'ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)'
-		);
+		expect(note.textContent).toContain('ฟอร์มนี้บันทึกติดตามเมื่อประสานโรงพยาบาลเอง');
 		expect(note.textContent).toContain('นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์');
 		const link = [...note.querySelectorAll('a')].find((a) =>
-			a.textContent?.includes('ไปที่ OneData (M5)')
+			a.textContent?.includes('ส่งผ่านระบบส่งต่อผู้ป่วย (OneData M5)')
 		);
-		expect(link?.getAttribute('href')).toContain('/back-office/onedata/m5/new');
+		// The M5 card of the referrals create page, not the old /onedata/m5 redirect (CR-274 FR-5).
+		expect(link?.getAttribute('href')).toBe(referralCreateOptionPath('m5'));
+		expect(link?.getAttribute('href')).not.toContain('/onedata/m5');
 	});
 
 	it('creates the referral for this evacuee, as a draft, from the footer button', async () => {
 		mocks.createBatch.mockResolvedValue({ created: [], failed: [] });
 		await render();
 		const drawer = await openDrawer();
-		await fillResourceForm(drawer);
+		await fillMedicalForm(drawer);
 
 		findButton('บันทึกร่าง')!.click();
 		await settle(6);
@@ -334,7 +329,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 		expect(mocks.createBatch).toHaveBeenCalledTimes(1);
 		const [template, evacueeIds, options] = mocks.createBatch.mock.calls[0]!;
 		expect(evacueeIds).toEqual(['evacuee:01A']);
-		expect(template).toMatchObject({ referral_type: 'resource', reason: 'ขอผ้าอ้อมผู้ใหญ่' });
+		expect(template).toMatchObject({ referral_type: 'medical-emergency', reason: 'เจ็บหน้าอก' });
 		expect(options).toMatchObject({ intent: 'draft' });
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 	});
@@ -342,7 +337,7 @@ describe('EvacueeReferralsPanel create drawer', () => {
 	it('asks for confirmation before sending when using "สร้างและส่ง"', async () => {
 		await render();
 		const drawer = await openDrawer();
-		await fillResourceForm(drawer);
+		await fillMedicalForm(drawer);
 
 		findButton('สร้างและส่ง')!.click();
 		await settle(6);

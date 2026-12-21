@@ -215,7 +215,10 @@
 {/snippet}
 
 {#snippet emptyText()}
-	{#if searchTerm}
+	{#if hasMore}
+		<!-- The server stopped short before finding a match (CR-274 FR-8): more may still match. -->
+		ยังไม่พบในช่วงที่ค้นแล้ว กด "โหลดเพิ่ม" เพื่อค้นต่อ
+	{:else if searchTerm}
 		ไม่พบรายการที่ตรงกับ "{searchTerm.label}"
 	{:else}
 		{copy.empty}
@@ -426,7 +429,7 @@
 	</Table.Root>
 </div>
 
-{#if !loading && !error && rows.length > 0}
+{#if !loading && !error && (rows.length > 0 || hasMore)}
 	<!-- Footer — same place and tone as the queue's pagination footer -->
 	<div
 		class="flex flex-col items-center justify-between gap-3 border-t border-border/60 p-4 sm:flex-row"

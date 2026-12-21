@@ -316,6 +316,16 @@ describe('ReceivedDonationsList', () => {
 		expect(onLoadMore).toHaveBeenCalledTimes(1);
 	});
 
+	it('keeps "โหลดเพิ่ม" on an empty page the server cut short (has more, nothing matched yet)', () => {
+		const onLoadMore = vi.fn();
+		mountList({ rows: [], hasMore: true, onLoadMore });
+
+		expect(text()).toContain('ยังไม่พบในช่วงที่ค้นแล้ว');
+		loadMore()?.click();
+
+		expect(onLoadMore).toHaveBeenCalledTimes(1);
+	});
+
 	it('hides "โหลดเพิ่ม" at the end of the data', () => {
 		mountList({ rows: [row(1)], hasMore: false });
 

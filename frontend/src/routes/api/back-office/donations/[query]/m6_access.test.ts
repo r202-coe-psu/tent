@@ -14,17 +14,18 @@ vi.mock('$lib/server/couch-admin', () => ({
 }));
 
 /**
- * CR-274 FR-16 / AC-6b — a central-warehouse (`m6`) donation is handled by SA, SM and
- * warehouse_staff of its shelter only. Every route under `[query]/**` answers 403 to anyone
- * else and writes nothing; other channels keep the Donation row's audience (donation_staff).
+ * CR-274 FR-16 / AC-6b — a central-warehouse (`m6`) donation is handled by SA, SM,
+ * warehouse_staff and donation_staff (decision sync 2026-12-15) of its own shelter only. Every
+ * route under `[query]/**` answers 403 to anyone else (supply_coordinator, another shelter's
+ * staff) and writes nothing.
  */
-const donation = (channel: string) => ({
+const donation = (channel: string, shelter_code = 'SH001') => ({
 	_id: `donation:${channel}-1`,
 	_rev: '1-a',
 	type: 'donation',
 	status: 'declared',
 	channel,
-	shelter_code: 'SH001',
+	shelter_code,
 	items: [{ item_id: 'item:water', qty: '10', unit: 'ขวด' }],
 	tracking_token_hash: 'h'
 });
@@ -43,7 +44,12 @@ const handlers = {
 function mockCouch(doc: ReturnType<typeof donation>) {
 	vi.mocked(adminRaw).mockImplementation(async (path: string, method: string) => {
 		if (method === 'GET' && path.includes('/registry/')) {
-			return { status: 200, data: { rows: [{ id: 'shelter:SH001', doc: { code: 'SH001' } }] } };
+			return {
+				status: 200,
+				data: {
+					rows: ['SH001', 'SH002'].map((code) => ({ id: `shelter:${code}`, doc: { code } }))
+				}
+			};
 		}
 		if (method === 'GET' && path.includes('donation:')) {
 			return { status: 200, data: { rows: [{ doc }] } };
@@ -105,6 +111,40 @@ describe('m6 donations under [query]/** (CR-274 FR-16, AC-6b)', () => {
 			expect((await call(audit, 'donation:m6-1')).status).toBe(200);
 		}
 	);
+
+	// Passes authorizeDonation (warehouse_staff in SH001), so only isInCallerScope can refuse:
+	// the m6 donation's own shelter is checked, not the caller's first one.
+	describe('a caller of several shelters (isInCallerScope)', () => {
+		const multi = (other: string) =>
+			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+				name: 'u',
+				roles: ['shelter:SH001', 'SH001:warehouse_staff', 'shelter:SH002', `SH002:${other}`],
+				isSA: false,
+				shelterCode: 'SH001'
+			});
+
+		for (const [name, handler] of Object.entries(handlers)) {
+			it(`${name}: 403 and nothing written on an m6 donation of the shelter where they are supply_coordinator`, async () => {
+				multi('supply_coordinator');
+				mockCouch(donation('m6', 'SH002'));
+				const res = await call(handler, 'donation:m6-1');
+				expect(res.status).toBe(403);
+				expect(writes()).toEqual([]);
+			});
+		}
+
+		it('opens an m6 donation of the other shelter where they are donation_staff', async () => {
+			multi('donation_staff');
+			mockCouch(donation('m6', 'SH002'));
+			expect((await call(getOne, 'donation:m6-1')).status).toBe(200);
+		});
+
+		it('opens an m6 donation of their warehouse_staff shelter', async () => {
+			multi('supply_coordinator');
+			mockCouch(donation('m6', 'SH001'));
+			expect((await call(getOne, 'donation:m6-1')).status).toBe(200);
+		});
+	});
 
 	it('donation_staff still opens a donation of another channel', async () => {
 		as('donation_staff');

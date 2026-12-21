@@ -770,6 +770,14 @@ describe('received search — channel filter (CR-274 FR-8, FR-16)', () => {
 		expect([...ids(first), ...ids(second)]).toEqual(expected('all'));
 	});
 
+	it('name: a full page whose lookahead row matches reads the view once', async () => {
+		mockCouch(fake());
+		const first = await (await search({ by: 'name', q: NAME })).json();
+		expect(first.donations).toHaveLength(20);
+		expect(first.has_more).toBe(true);
+		expect(calls('/_view/')).toHaveLength(1);
+	});
+
 	it('name: channel=m6 returns the m6 rows only, with a cursor that carries on exactly', async () => {
 		const many = Array.from({ length: 45 }, (_, i) =>
 			donation(i + 1, { channel: i % 2 === 0 ? 'm6' : 'walk_in', received_at: time(i + 1) })

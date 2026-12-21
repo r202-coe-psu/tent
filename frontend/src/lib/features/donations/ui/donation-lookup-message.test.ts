@@ -7,7 +7,7 @@ import {
 describe('donationLookupFailedMessage', () => {
 	it.each([
 		[404, 'ไม่พบใบจองบริจาค “DN-1” — ตรวจรหัสอีกครั้ง'],
-		[403, 'ใบจอง “DN-1” รับเข้าที่นี่ไม่ได้ — เป็นของศูนย์อื่น หรือเป็นใบรับของจากคลังกลาง'],
+		[403, 'ใบจอง “DN-1” รับเข้าที่นี่ไม่ได้ — เป็นของศูนย์อื่น'],
 		[500, 'ตรวจสอบใบจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง']
 	])('explains a %i lookup in Thai', (status, message) => {
 		expect(donationLookupFailedMessage(status, 'DN-1')).toBe(message);

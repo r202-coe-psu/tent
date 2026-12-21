@@ -165,6 +165,14 @@ async function searchView(
 		}
 		const unread = rows.length > RECEIVED_PAGE_SIZE ? rows[RECEIVED_PAGE_SIZE] : null;
 		if (!unread) return { docs, next: null };
+		// A full page whose lookahead row already matches is done: no second round just to see it.
+		if (
+			docs.length === RECEIVED_PAGE_SIZE &&
+			isReceivedDonation(unread.doc) &&
+			matchesDonationChannel(unread.doc, channel)
+		) {
+			return { docs, next: { key: unread.key, docid: unread.id } };
+		}
 		after = { key: unread.key, docid: unread.id };
 	}
 	return { docs, next: after };
