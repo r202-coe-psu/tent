@@ -71,7 +71,7 @@ export const PUBLIC_BOOKING_FORM_I18N = {
 		lastNamePlaceholderOptional: 'นามสกุล',
 		mononymHint: 'ถ้าไม่มีนามสกุล ใส่ชื่อเต็มในช่องชื่อ และเว้นนามสกุลได้',
 		nicknameLabel: 'ชื่อเล่น',
-		nicknamePlaceholder: 'ชื่อเล่น (ถ้ามี)',
+		nicknamePlaceholder: 'ชื่อเล่น',
 		cardTypeLabel: 'ประเภทบัตรประจำตัว',
 		cardTypeNationalId: 'เลขประจำตัวประชาชน',
 		cardTypePassport: 'หนังสือเดินทาง',

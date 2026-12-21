@@ -57,7 +57,7 @@ export const EVACUEE_REGISTRATION_I18N = {
 			},
 			nickname: {
 				label: 'ชื่อเล่น',
-				placeholder: 'ชื่อเล่น (ถ้ามี)'
+				placeholder: 'ชื่อเล่น'
 			},
 			birthYear: {
 				label: 'ปีเกิด (พ.ศ.)',

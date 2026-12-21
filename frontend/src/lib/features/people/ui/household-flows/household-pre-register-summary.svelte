@@ -623,11 +623,7 @@
 							<Form.Control>
 								{#snippet children({ props })}
 									<Form.Label>ชื่อเล่น</Form.Label>
-									<Input
-										{...props}
-										placeholder="ชื่อเล่น (ถ้ามี)"
-										bind:value={$memberFormData.nickname}
-									/>
+									<Input {...props} placeholder="ชื่อเล่น" bind:value={$memberFormData.nickname} />
 								{/snippet}
 							</Form.Control>
 							<Form.FieldErrors />
