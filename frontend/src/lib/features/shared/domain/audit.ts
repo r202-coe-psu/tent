@@ -32,7 +32,10 @@ export const auditChangeSchema = z.object({
 	field: z.string().min(1),
 	from: z.unknown().optional(),
 	to: z.unknown().optional(),
-	/** The field changed but its values (credentials) were deliberately not recorded. */
+	/**
+	 * The field changed but its values were deliberately not recorded: a credential, a field of
+	 * `AUDIT_MASKED_FIELDS` (CR-260 A1) or a `medical` record without health consent.
+	 */
 	masked: z.literal(true).optional()
 });
 export type AuditChange = { field: string; from?: unknown; to?: unknown; masked?: true };
