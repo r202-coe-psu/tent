@@ -118,7 +118,7 @@ export function closeProfileAccessNotice(status: VolunteerAccessStatus): {
 }
 
 export const COORDINATOR_CLOSE_BLOCKED_MESSAGE =
-	'จิตอาสามีสิทธิ์ถาวรจากผู้จัดการศูนย์ ให้ผู้จัดการศูนย์ปิดหรือถอนสิทธิ์ก่อน';
+	'อาสาสมัครมีสิทธิ์ถาวรจากผู้จัดการศูนย์ ให้ผู้จัดการศูนย์ปิดหรือถอนสิทธิ์ก่อน';
 export const CLOSE_WAITS_FOR_ROLES_MESSAGE = 'กำลังตรวจสิทธิ์ของบัญชี กรุณารอสักครู่';
 
 /**
@@ -139,8 +139,8 @@ export function closeProfileBlockedReason(
 }
 
 /**
- * How an account's role here ended, split for display (#1044): the role it had ("เคยเป็น …",
- * null when the audit does not say) and how it ended ("หมดอายุ", "ถูกถอน…"). Null without one.
+ * How an account's role here ended, split for display (#1044): which role it was (the plain role
+ * name, null when the audit does not say) and how it ended ("หมดอายุ", "ถูกถอน…"). Null without one.
  */
 export function accessEndingParts(
 	ending: AccessEnding | null | undefined
@@ -154,5 +154,5 @@ export function accessEndingParts(
 				: ending.cause === 'profile_inactive'
 					? 'ถูกถอนเพราะปิดโปรไฟล์'
 					: 'ถูกถอน';
-	return { role: ending.role ? `เคยเป็น ${roleOptionLabel(ending.role)}` : null, how };
+	return { role: ending.role ? roleOptionLabel(ending.role) : null, how };
 }

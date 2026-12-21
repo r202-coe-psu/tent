@@ -852,9 +852,9 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 		const headcount = RESIDENTS + 1;
 		const perDay = (n: number) => n.toLocaleString('en-US');
 		const openFoodSphere = async () => {
-			await moreTools(page).getByRole('link', { name: 'วิเคราะห์เสบียงอาหาร' }).click();
+			await moreTools(page).getByRole('link', { name: 'วิเคราะห์อาหาร' }).click();
 			await expect(page).toHaveURL(/tab=food-sphere/);
-			await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'วิเคราะห์อาหาร' })).toBeVisible();
 			await expect(page.getByRole('button', { name: /^ทั้งหมด \d+ คน$/ }).first()).toBeVisible();
 		};
 

@@ -5,6 +5,7 @@ import type {
 	ScheduleShift
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import {
+	findAllAsPublicWriter,
 	findAsPublicWriter,
 	getAsPublicWriter,
 	putAsPublicWriter
@@ -434,23 +435,31 @@ export async function readPublicVolunteerSchedule(
 	const identities = await resolveIdentities(credential);
 	const rows = new Map<string, ScheduleShift>();
 	for (const identity of identities) {
-		const result = await findAsPublicWriter(
-			identity.ref.dbName,
-			{ type: 'shift_assignment', volunteer_id: { $in: [...identity.volunteerIds] } },
-			{ limit: 100 }
-		);
-		for (const assignment of docsFrom(result.data)) {
+		// Every page (#1605): a volunteer with more than one page of shifts used to lose the rest.
+		const result = await findAllAsPublicWriter(identity.ref.dbName, {
+			type: 'shift_assignment',
+			volunteer_id: { $in: [...identity.volunteerIds] }
+		});
+		// One read per job, not per shift: a volunteer often holds many shifts of the same job.
+		const jobs = new Map<string, Promise<CouchDoc | null>>();
+		for (const assignment of docsFrom({ docs: result.docs })) {
 			if (
 				!['assigned', 'standby', 'checked_in', 'completed', 'no_show'].includes(
 					String(assignment.status)
 				)
 			)
 				continue;
-			const job =
-				typeof assignment.job_id === 'string'
-					? ((await getAsPublicWriter(identity.ref.dbName, assignment.job_id))
-							.data as CouchDoc | null)
-					: null;
+			let job: CouchDoc | null = null;
+			if (typeof assignment.job_id === 'string') {
+				const jobId = assignment.job_id;
+				if (!jobs.has(jobId)) {
+					jobs.set(
+						jobId,
+						getAsPublicWriter(identity.ref.dbName, jobId).then((res) => res.data as CouchDoc | null)
+					);
+				}
+				job = await jobs.get(jobId)!;
+			}
 			rows.set(assignment._id, scheduleShift(assignment, job, identity.ref));
 		}
 	}

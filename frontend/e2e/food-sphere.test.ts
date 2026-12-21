@@ -149,12 +149,13 @@ async function openFoodSphereAnalysis(page: Page) {
 		return route.fulfill({ json: { rows: docs[type].map((doc) => ({ id: doc._id, doc })) } });
 	});
 	await page.goto(`${BASE}${FOOD_SPHERE_ANALYSIS_PATH}`);
-	await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible({
+	await expect(page.getByRole('heading', { name: 'วิเคราะห์อาหาร' })).toBeVisible({
 		timeout: 30_000
 	});
-	await expect(
-		page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์เสบียงอาหาร/ })
-	).toHaveCount(0, { timeout: 30_000 });
+	await expect(page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์อาหาร/ })).toHaveCount(
+		0,
+		{ timeout: 30_000 }
+	);
 }
 
 // ─── Types ────────────────────────────────────────────────────────────────────

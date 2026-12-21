@@ -23,7 +23,9 @@
 	 * `domain/shift-batch.ts`, which is pure and unit-tested.
 	 */
 	import { untrack } from 'svelte';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
+	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { defaults, superForm, setError } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
 	import { toast } from 'svelte-sonner';
@@ -46,7 +48,7 @@
 	import ShiftCardList from './shift-card-list.svelte';
 	import {
 		useCreateJob,
-		useShiftAssignments,
+		useJobAssignments,
 		useSkillOptions,
 		useUpdateJob
 	} from '../application/queries';
@@ -77,7 +79,11 @@
 	const queryClient = useQueryClient();
 	const createMutation = useCreateJob(queryClient);
 	const updateMutation = useUpdateJob(queryClient);
-	const assignmentsQuery = useShiftAssignments();
+	// Only this job's assignments (#1605): the held-seat check never needs other jobs.
+	const assignmentsQuery = useJobAssignments(
+		() => job?._id ?? '',
+		() => job !== null
+	);
 
 	/**
 	 * Master Data `volunteer_skills`, effective for this shelter (CR-100) —
@@ -278,16 +284,45 @@
 	let savedOnce = false;
 
 	// Ask before leaving with unsaved changes — the reason this form left its modal
-	// (#639): a stray click outside it used to throw the input away.
+	// (#639): a stray click outside it used to throw the input away. The question is a dialog,
+	// not `confirm()`: the navigation is cancelled here, held, and replayed once the user agrees.
+	let pendingLeave = $state<{ url: URL; popDelta: number | null } | null>(null);
+	/** Set when the held navigation is replayed, so the guard lets that one through. */
+	let leaveConfirmed = false;
+
 	beforeNavigate((nav) => {
+		if (leaveConfirmed) {
+			leaveConfirmed = false;
+			return;
+		}
 		if (savedOnce || !form.isTainted()) return;
 		// Refresh / closing the tab: the browser shows its own prompt when cancelled.
-		if (nav.type === 'leave') {
+		if (nav.type === 'leave' || nav.willUnload || nav.to === null) {
 			nav.cancel();
 			return;
 		}
-		if (!confirm('มีข้อมูลที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?')) nav.cancel();
+		nav.cancel();
+		pendingLeave = {
+			url: nav.to.url,
+			popDelta: nav.type === 'popstate' && nav.delta !== undefined ? nav.delta : null
+		};
 	});
+
+	function stayOnForm() {
+		pendingLeave = null;
+	}
+
+	function confirmLeave() {
+		const held = pendingLeave;
+		if (!held) return;
+		pendingLeave = null;
+		leaveConfirmed = true;
+		if (held.popDelta !== null) {
+			history.go(held.popDelta);
+			return;
+		}
+		void goto(held.url);
+	}
 
 	/**
 	 * Tick/untick one master skill. Comparison goes through the catalog, not
@@ -362,7 +397,7 @@
 		</Form.Field>
 
 		<div class="space-y-2">
-			<span class="text-sm font-medium">ความด่วนของงานอาสาสมัคร / URGENCY</span>
+			<span class="text-sm font-medium">ความด่วนของงานอาสาสมัคร</span>
 			<div class="grid grid-cols-2 gap-2">
 				<Button
 					type="button"
@@ -373,7 +408,7 @@
 					aria-pressed={!$formData.is_urgent}
 					onclick={() => ($formData.is_urgent = false)}
 				>
-					🟢 งานทั่วไป <span class="hidden sm:inline">(Normal)</span>
+					งานทั่วไป
 				</Button>
 				<Button
 					type="button"
@@ -384,13 +419,13 @@
 					aria-pressed={$formData.is_urgent}
 					onclick={() => ($formData.is_urgent = true)}
 				>
-					🚨 ด่วนพิเศษ <span class="hidden sm:inline">(Urgent)</span>
+					ด่วนพิเศษ
 				</Button>
 			</div>
 		</div>
 
 		<div class="space-y-2">
-			<span class="text-sm font-medium">สถานะการรับสมัคร (LIFECYCLE STATUS)</span>
+			<span class="text-sm font-medium">สถานะการรับสมัคร</span>
 			<div class="grid grid-cols-2 gap-2 md:grid-cols-5">
 				{#each STATUS_OPTIONS as option (option.value)}
 					{@const selected = $formData.status === option.value}
@@ -416,14 +451,11 @@
 
 		<div class="space-y-2">
 			<div class="flex items-center justify-between gap-2">
-				<span class="text-sm font-medium">
-					🧍 ทักษะที่ต้องการเป็นพิเศษ (VOLUNTEER SKILL MASTER LIST)
-				</span>
+				<span class="text-sm font-medium">ทักษะที่ต้องการเป็นพิเศษ </span>
 				<Badge variant="secondary">เลือกแล้ว {selectedSkillCount} ทักษะ</Badge>
 			</div>
 			<p class="text-xs text-muted-foreground">
-				คลิกเพื่อเลือกทักษะที่อ้างอิงจาก Master List
-				(ระบบจะใช้ในการแมตช์และคัดกรองจิตอาสาที่มีทักษะรับรอง):
+				คลิกเพื่อเลือกทักษะ (ระบบจะใช้ในการแมตช์และคัดกรองอาสาสมัครที่มีทักษะรับรอง):
 			</p>
 			<div class="grid grid-cols-1 gap-2 rounded-xl border border-border p-3 md:grid-cols-2">
 				{#each skillsList as skill (skill.code)}
@@ -438,10 +470,9 @@
 						<Checkbox {checked} onCheckedChange={() => toggleSkill(skill.code)} />
 						<span class="min-w-0 text-xs">
 							<span class="flex items-center gap-1.5 font-medium">
-								<span aria-hidden="true">{skill.icon}</span>
 								<span class="truncate">{skill.label}</span>
 								{#if skill.controlled}
-									<Badge variant="outline" class="shrink-0 text-xs">🔒 ควบคุม</Badge>
+									<Badge variant="outline" class="shrink-0 text-xs">ควบคุม</Badge>
 								{/if}
 							</span>
 							<span class="mt-0.5 block text-muted-foreground">{skill.description}</span>
@@ -456,7 +487,7 @@
 
 		<div class="space-y-3 rounded-xl border border-border p-4">
 			<div class="min-w-0">
-				<p class="text-sm font-semibold">📚 กำหนดกะย่อย (Shifts Schedule Configuration)</p>
+				<p class="text-sm font-semibold">กำหนดกะย่อย</p>
 				<p class="text-sm text-muted-foreground">
 					แต่ละกะแก้ไขได้ในการ์ด — กด "เพิ่มกะ" เพื่อเพิ่มทีละกะ หรือสร้างหลายกะตามช่วงวัน
 				</p>
@@ -464,7 +495,7 @@
 
 			{#if isEdit && assignmentsQuery.isError}
 				<p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-					โหลดรายชื่ออาสาที่ถือที่นั่งไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
+					โหลดรายชื่ออาสาที่อยู่ในกะไม่สำเร็จ — แก้ไขกะได้หลังโหลดหน้าใหม่
 				</p>
 			{/if}
 
@@ -505,9 +536,7 @@
 			{:else}
 				<Check class="mr-1 size-4" />
 				<span class="sm:hidden">{isEdit ? 'บันทึกการแก้ไข' : 'บันทึกและเผยแพร่'}</span>
-				<span class="hidden sm:inline"
-					>{isEdit ? 'บันทึกการแก้ไข' : 'บันทึกและเผยแพร่ (Save & Post)'}</span
-				>
+				<span class="hidden sm:inline">{isEdit ? 'บันทึกการแก้ไข' : 'บันทึกและเผยแพร่'}</span>
 			{/if}
 		</Button>
 	</div>
@@ -523,3 +552,31 @@
 >
 	{@render jobFormActions()}
 </div>
+
+<AlertDialog.Root
+	open={pendingLeave !== null}
+	onOpenChange={(next) => {
+		if (!next) stayOnForm();
+	}}
+>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title class="flex items-center gap-2">
+				<TriangleAlert class="h-4.5 w-4.5 text-amber-600" />
+				ออกจากหน้านี้โดยไม่บันทึก?
+			</AlertDialog.Title>
+			<AlertDialog.Description>
+				มีข้อมูลที่ยังไม่ได้บันทึก หากออกตอนนี้ข้อมูลที่กรอกไว้จะหายไป
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel>อยู่ต่อ</AlertDialog.Cancel>
+			<AlertDialog.Action
+				class="bg-destructive text-white hover:bg-destructive/90"
+				onclick={confirmLeave}
+			>
+				ออกโดยไม่บันทึก
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
