@@ -338,6 +338,32 @@ async def test_apply_writes_recomputed_reserved_qty(db: None) -> None:
     assert await _reserved() == Decimal(20)
 
 
+async def test_apply_deducts_received_qty_once_for_duplicate_item_lines(
+    db: None,
+) -> None:
+    """#929: rice 10 + rice 5 with 10 already booked still owes 5, not 0."""
+    await _seed()
+    couch = _couch_stub(
+        [
+            {
+                "_id": "donation:1",
+                "type": "donation",
+                "campaign_id": CAMPAIGN,
+                "status": "verifying",
+                "items": [
+                    {"item_id": "item:rice", "qty": "10"},
+                    {"item_id": "item:rice", "qty": "5"},
+                ],
+            },
+            _ledger("donation:1", "10"),
+        ]
+    )
+
+    await reconcile_shelter(couch, SHELTER, now=datetime.now(UTC), apply=True)
+
+    assert await _reserved() == Decimal(5)
+
+
 async def test_apply_stamps_last_recalculated_at(db: None) -> None:
     await _seed()
     couch = _couch_stub(
