@@ -183,6 +183,7 @@
 		allowHouseholdJoin = false,
 		shelterCode = '',
 		shelterName = '',
+		petsNotAllowed = false,
 		initialThaidProfile = null,
 		onsubmit,
 		onselectshelter,
@@ -224,6 +225,8 @@
 		allowHouseholdJoin?: boolean;
 		shelterCode?: string;
 		shelterName?: string;
+		/** Public: the chosen shelter's policy takes no pets (feature_flags.allow_pets false). */
+		petsNotAllowed?: boolean;
 		initialThaidProfile?: ThaiDAutofillProfile | null;
 		onsubmit: (
 			input: UnifiedRegistrationInput,
@@ -2934,6 +2937,7 @@
 						existingPets={readOnlyPets}
 						petErrors={visibleErrors.pets}
 						{validationSeq}
+						petsNotAllowedNotice={petsNotAllowed ? tw.petsNotAllowed(summaryShelterName) : null}
 						onsync={onPetsSynced}
 					/>
 				{:else if wizardState.step === 'vehicles'}
@@ -3012,8 +3016,13 @@
 				{#snippet footer()}
 					{#if wizardSubpage}
 						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
-							<Button type="button" variant="outline" class="min-h-11" onclick={closeWizardSubpage}>
-								{tw.back}
+							<Button
+								type="button"
+								variant="outline"
+								class="h-auto min-h-11 whitespace-normal"
+								onclick={closeWizardSubpage}
+							>
+								{wizardSubpage === 'members' ? tw.backToMembers : tw.backToPets}
 							</Button>
 							<Button
 								type="button"

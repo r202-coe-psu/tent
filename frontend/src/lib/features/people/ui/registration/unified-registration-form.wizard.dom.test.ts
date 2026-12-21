@@ -196,6 +196,29 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		expect(buttonByText('ถัดไป')).toBeDefined();
 	});
 
+	it('names the members list on the member sub-page back button', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+		expect(buttonByText('ย้อนกลับไปหน้าสมาชิก')).toBeDefined();
+		await click(buttonByText('ย้อนกลับไปหน้าสมาชิก'));
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]').length).toBeGreaterThan(
+			0
+		);
+	});
+
+	it('names the pets list on the pet sub-page back button', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สัตว์เลี้ยง');
+		await click(
+			[...document.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find(
+				(button) => button.textContent?.trim() === 'มี'
+			)
+		);
+		await click(buttonByText('สุนัข'));
+		expect(buttonByText('ย้อนกลับไปหน้าสัตว์เลี้ยง')).toBeDefined();
+	});
+
 	it('flags a member without a name when going on from the members step', async () => {
 		renderFilledOnsiteWizard();
 		await walkTo('สมาชิก');
@@ -332,6 +355,88 @@ describe('UnifiedRegistrationForm — public wizard', () => {
 			.filter(Boolean);
 		expect(fields.indexOf('member-0-phone')).toBeGreaterThan(fields.indexOf('member-0-last-name'));
 		expect(fields.indexOf('member-0-last-name')).toBeGreaterThan(-1);
+	});
+
+	it('puts name and surname before phone in the member editor too', async () => {
+		instance = mount(UnifiedRegistrationFormHarness, {
+			target: document.body,
+			props: {
+				client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+				wizard: true,
+				channel: 'public',
+				includeVehiclesAssets: false,
+				onsubmit: vi.fn(),
+				initialMembers: [{ ...blankUnifiedMember(), first_name: 'สมหญิง', phone: '0812345678' }],
+				initialHousehold: {
+					address_no: '9/9',
+					subdistrict: 'คอหงส์',
+					district: 'หาดใหญ่',
+					province: 'สงขลา',
+					postal_code: '90110'
+				}
+			}
+		});
+		flushSync();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+
+		const fields = [...document.querySelectorAll<HTMLInputElement>('#unified-member-1 input')]
+			.map((input) => input.id)
+			.filter(Boolean);
+		expect(fields.indexOf('member-1-last-name')).toBeGreaterThan(-1);
+		expect(fields.indexOf('member-1-phone')).toBeGreaterThan(fields.indexOf('member-1-last-name'));
+		const phone = document.getElementById('member-1-phone')!;
+		const country = document.getElementById('member-1-country')!;
+		expect(phone.compareDocumentPosition(country) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	});
+});
+
+describe('UnifiedRegistrationForm — public wizard, shelter without pets', () => {
+	function renderNoPetsWizard(petsNotAllowed: boolean) {
+		instance = mount(UnifiedRegistrationFormHarness, {
+			target: document.body,
+			props: {
+				client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+				wizard: true,
+				channel: 'public',
+				includeVehiclesAssets: false,
+				onsubmit: vi.fn(),
+				shelterName: 'บ้านพักทดสอบ',
+				petsNotAllowed,
+				initialMembers: [{ ...blankUnifiedMember(), first_name: 'สมหญิง', phone: '0812345678' }],
+				initialHousehold: {
+					address_no: '9/9',
+					subdistrict: 'คอหงส์',
+					district: 'หาดใหญ่',
+					province: 'สงขลา',
+					postal_code: '90110'
+				}
+			}
+		});
+		flushSync();
+	}
+	const petsRadio = (label: string) =>
+		[...document.querySelectorAll<HTMLButtonElement>('#unified-pets [role="radio"]')].find(
+			(button) => button.textContent?.trim() === label
+		);
+
+	it('keeps the pets step but disables "Yes" with the shelter\'s no-pets note', async () => {
+		renderNoPetsWizard(true);
+		await walkTo('สัตว์เลี้ยง');
+
+		expect(petsRadio('มี')?.disabled).toBe(true);
+		expect(petsRadio('ไม่มี')?.getAttribute('aria-checked')).toBe('true');
+		expect(document.querySelector('[data-testid="pets-not-allowed"]')?.textContent?.trim()).toBe(
+			'ศูนย์พักพิงบ้านพักทดสอบ ไม่มีนโยบายรับสัตว์เลี้ยง'
+		);
+	});
+
+	it('lets "Yes" be chosen when the shelter takes pets', async () => {
+		renderNoPetsWizard(false);
+		await walkTo('สัตว์เลี้ยง');
+
+		expect(petsRadio('มี')?.disabled).toBe(false);
+		expect(document.querySelector('[data-testid="pets-not-allowed"]')).toBeNull();
 	});
 });
 

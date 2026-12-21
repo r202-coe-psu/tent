@@ -51,6 +51,7 @@
 		editingPetId = null,
 		flaggedPets = new Set<number>(),
 		pageOpen = $bindable(false),
+		petsNotAllowedNotice = null,
 		onbeginedit,
 		onsync
 	}: {
@@ -71,6 +72,8 @@
 		flaggedPets?: ReadonlySet<number>;
 		/** Wizard: the pet editor page is showing (the wizard footer reads it). */
 		pageOpen?: boolean;
+		/** Wizard: the chosen shelter takes no pets — "Yes" is disabled with this note under it. */
+		petsNotAllowedNotice?: string | null;
 		onbeginedit?: (id: number, isNew: boolean) => void;
 		onsync?: () => void;
 	} = $props();
@@ -95,7 +98,11 @@
 		onbeginedit?.(id, false);
 		void setPetPage(true);
 	}
-	const showPetList = $derived(petsAnswer === 'yes' || petItems.length > 0);
+	const uid = $props.id();
+	const petsNoticeId = `${uid}-pets-not-allowed`;
+	const petsNotAllowed = $derived(petsNotAllowedNotice !== null);
+	/** Pets added before switching to a no-pets shelter stay listed so they can be removed. */
+	const showPetList = $derived((petsAnswer === 'yes' && !petsNotAllowed) || petItems.length > 0);
 	const totalPetCount = $derived(petItems.length);
 	const existingPetCount = $derived(
 		existingPets.reduce((sum, p) => sum + (Number(p.count) || 1), 0)
@@ -193,6 +200,7 @@
 
 	function choosePetsAnswer(answer: 'no' | 'yes') {
 		if (pending) return;
+		if (answer === 'yes' && petsNotAllowed) return;
 		if (answer === 'no' && petItems.length > 0) {
 			toast.info(tw.petsClearFirst);
 			return;
@@ -555,16 +563,20 @@
 {#snippet petsAnswerChoice()}
 	<div class="grid grid-cols-2 gap-3" role="radiogroup" aria-label={tw.petsTitle}>
 		{#each [{ value: 'no', label: tw.petsNo }, { value: 'yes', label: tw.petsYes }] as const as option (option.value)}
-			{@const selected = option.value === 'yes' ? showPetList : petsAnswer === 'no'}
+			{@const selected =
+				option.value === 'yes'
+					? showPetList
+					: petsAnswer === 'no' || (petsNotAllowed && petItems.length === 0)}
 			<button
 				type="button"
 				role="radio"
 				aria-checked={selected}
-				disabled={pending}
+				aria-describedby={option.value === 'yes' && petsNotAllowed ? petsNoticeId : undefined}
+				disabled={pending || (option.value === 'yes' && petsNotAllowed)}
 				onclick={() => choosePetsAnswer(option.value)}
 				class="flex min-h-12 items-center gap-3 rounded-xl border px-4 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none {selected
 					? 'border-domain-registration-strong bg-domain-registration-subtle text-domain-registration-text'
-					: 'border-slate-200/80 bg-white text-slate-700 hover:border-domain-registration-border'}"
+					: 'border-slate-200/80 bg-white text-slate-700 hover:border-domain-registration-border'} disabled:cursor-not-allowed disabled:opacity-60"
 			>
 				<span
 					class="flex size-5 shrink-0 items-center justify-center rounded-full border-2 {selected
@@ -580,6 +592,16 @@
 			</button>
 		{/each}
 	</div>
+	{#if petsNotAllowedNotice}
+		<p
+			id={petsNoticeId}
+			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+			data-testid="pets-not-allowed"
+		>
+			<CircleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+			{petsNotAllowedNotice}
+		</p>
+	{/if}
 {/snippet}
 
 {#snippet petsList()}
@@ -629,7 +651,7 @@
 			<Button
 				type="button"
 				variant="outline"
-				disabled={pending || petSlotsFull}
+				disabled={pending || petSlotsFull || petsNotAllowed}
 				onclick={() => addPet(option.species)}
 				class="min-h-11 gap-1.5 rounded-xl border-dashed text-sm font-semibold"
 			>

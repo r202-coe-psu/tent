@@ -19,6 +19,8 @@ export const REGISTRATION_WIZARD_I18N = {
 		next: 'ถัดไป',
 		back: 'ย้อนกลับ',
 		backToReview: 'กลับไปหน้าตรวจสอบ',
+		backToMembers: 'ย้อนกลับไปหน้าสมาชิก',
+		backToPets: 'ย้อนกลับไปหน้าสัตว์เลี้ยง',
 		fixFieldsToContinue: (count: number) => `กรุณาแก้ไข ${count} ช่องก่อนดำเนินการต่อ`,
 		fixFieldsToSave: (count: number) => `กรุณาแก้ไข ${count} ช่องก่อนบันทึก`,
 		contactDescPublic:
@@ -49,6 +51,8 @@ export const REGISTRATION_WIZARD_I18N = {
 		petsEmpty: 'ยังไม่มีสัตว์เลี้ยงในรายการ กรุณากดเพิ่มด้านล่าง',
 		petsLimitHint: (max: number) => `ศูนย์พักพิงจำกัดสัตว์เลี้ยงสูงสุด ${max} ตัวต่อครอบครัว`,
 		petsClearFirst: 'กรุณาลบสัตว์เลี้ยงในรายการก่อน จึงจะเลือก "ไม่มี" ได้',
+		petsNotAllowed: (shelter: string) =>
+			`${shelter.startsWith('ศูนย์พักพิง') ? shelter : `ศูนย์พักพิง${shelter}`} ไม่มีนโยบายรับสัตว์เลี้ยง`,
 		petsCount: (count: number) => `${count} ตัว`,
 		skipNoPets: 'ข้าม — ไม่มี',
 		addDog: 'สุนัข',
@@ -124,7 +128,7 @@ export const REGISTRATION_WIZARD_I18N = {
 		shelterEnableLocation: 'เปิดสิทธิ์ตำแหน่งเพื่อเรียงศูนย์ที่ใกล้ที่สุด',
 		shelterAllowLocation: 'อนุญาตตำแหน่ง',
 		distanceKm: (km: string) => `${km} กม.`,
-		capacityFree: (free: number, capacity: number) => `ว่าง ${free} / ${capacity}`,
+		capacityFree: (free: number, capacity: number) => `ว่าง ${free} ที่ จากทั้งหมด ${capacity} ที่`,
 		capacityPlaces: (capacity: number) => `${capacity} ที่`,
 		capacityExceededTitle: 'ศูนย์นี้เต็มแล้ว',
 		capacityExceededBody:
@@ -154,6 +158,8 @@ export const REGISTRATION_WIZARD_I18N = {
 		next: 'Next',
 		back: 'Back',
 		backToReview: 'Back to review',
+		backToMembers: 'Back to members',
+		backToPets: 'Back to pets',
 		fixFieldsToContinue: (count: number) =>
 			`Fix ${count} ${count === 1 ? 'field' : 'fields'} before continuing`,
 		fixFieldsToSave: (count: number) =>
@@ -186,6 +192,7 @@ export const REGISTRATION_WIZARD_I18N = {
 		petsEmpty: 'No pets in the list yet. Add one below.',
 		petsLimitHint: (max: number) => `Shelters allow up to ${max} pets per family.`,
 		petsClearFirst: 'Remove the pets in the list before choosing "No".',
+		petsNotAllowed: (shelter: string) => `${shelter} does not accept pets.`,
 		petsCount: (count: number) => `${count} ${count === 1 ? 'pet' : 'pets'}`,
 		skipNoPets: 'Skip — no pets',
 		addDog: 'Dog',
@@ -262,7 +269,8 @@ export const REGISTRATION_WIZARD_I18N = {
 		shelterEnableLocation: 'Allow location to sort shelters by distance',
 		shelterAllowLocation: 'Allow location',
 		distanceKm: (km: string) => `${km} km`,
-		capacityFree: (free: number, capacity: number) => `${free} / ${capacity} free`,
+		capacityFree: (free: number, capacity: number) =>
+			`${free} of ${capacity} ${capacity === 1 ? 'place' : 'places'} free`,
 		capacityPlaces: (capacity: number) => `${capacity} places`,
 		capacityExceededTitle: 'This shelter is full',
 		capacityExceededBody:

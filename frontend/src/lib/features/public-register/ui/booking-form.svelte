@@ -392,6 +392,7 @@
 		enableUnassignedPhoto={isUnassigned}
 		shelterCode={isUnassigned ? '' : selectedShelterCode}
 		shelterName={selected?.name ?? (isUnassigned ? t.unassignedShelterName : selectedShelterCode)}
+		petsNotAllowed={!isUnassigned && shelterPolicy?.feature_flags?.allow_pets === false}
 		bookableShelterCodes={bookable.map((s) => s.code)}
 		{joinResetKey}
 		consent={consentConfig}
