@@ -1,7 +1,7 @@
 ---
-id: draft
+id: CR-282
 title: แยกที่เก็บ Audit Log ตาม scope และเลิก sync log ศูนย์ขึ้น audit_log
-status: proposed
+status: approved
 date: 2026-12-15
 updated: 2026-12-21
 requested_by: Saktanuth Praditukrit (Peak) — GitHub #1693
@@ -81,3 +81,4 @@ affects:
 - 17/12/2026 — update decision
 - 19/12/2026 — update docs
 - 21/12/2026 — แถว denylist แยกเป็น `AUDIT_EXCLUDED_FIELDS` (ไม่บันทึก) และ `AUDIT_MASKED_FIELDS` (เก็บแค่ชื่อ field) ตาม CR-260 A1
+- 21/12/2026 — approved โดย Soravit Sukkarn (Team Lead) · รันเลข CR-282 (ย้ายจาก `draft-audit-log-scope-split.md` เข้า `01-core/`)
