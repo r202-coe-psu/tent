@@ -7,8 +7,8 @@ vi.mock('$lib/stores/auth.svelte', () => ({ authStore: { user: { name: 'staff01'
 vi.mock('svelte-sonner', () => ({ toast: { warning: vi.fn() } }));
 
 import { toast } from 'svelte-sonner';
-import { createAuditedRepository } from '../data/audited-repository';
-import './audit-write-warning';
+// The browser entry registers the warning itself: importing it is all a feature does.
+import { createAuditedRepository } from '../client';
 
 describe('audit write warning', () => {
 	beforeEach(() => {
