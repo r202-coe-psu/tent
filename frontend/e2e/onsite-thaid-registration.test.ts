@@ -30,7 +30,7 @@ import {
 	STAY_STATUS,
 	type OnsitePerson
 } from './helpers/onsite';
-import { fictitiousNationalId, fictitiousPhone } from './helpers/pre-register';
+import { fictitiousNationalId, fictitiousPhone, leaveWizardSubpage } from './helpers/pre-register';
 import { purgeCreatedData, recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
 import { createShelterViaUi, pinActiveShelter } from './helpers/staff-ui';
 
@@ -123,6 +123,7 @@ async function openNewRegistration(page: Page): Promise<void> {
 }
 
 async function nextStep(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 }
 

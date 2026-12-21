@@ -180,20 +180,19 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		expect(railButton('ตรวจสอบและยินยอม')?.querySelector('svg.lucide-check')).toBeNull();
 	});
 
-	it('shows the member list beside the editor and selects a new member', async () => {
+	it('opens a new member on a page of its own and saves back to the list', async () => {
 		renderFilledOnsiteWizard();
 		await walkTo('สมาชิก');
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
-		expect(
-			document.querySelector('[data-testid="wizard-member-row"][aria-current="true"]')
-		).not.toBeNull();
 
 		await click(addMemberButton());
 
-		const rows = document.querySelectorAll('[data-testid="wizard-member-row"]');
-		expect(rows).toHaveLength(2);
-		expect(rows[1]?.getAttribute('aria-current')).toBe('true');
-		expect(buttonByText('บันทึกคนนี้')).toBeUndefined();
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(0);
+		expect(buttonByText('ถัดไป')).toBeUndefined();
+
+		await click(buttonByText('บันทึก'));
+
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(2);
 		expect(buttonByText('ถัดไป')).toBeDefined();
 	});
 
@@ -201,6 +200,7 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		renderFilledOnsiteWizard();
 		await walkTo('สมาชิก');
 		await click(addMemberButton());
+		await click(buttonByText('บันทึก'));
 		await click(buttonByText('ถัดไป'));
 
 		expect(stepAlert()).toBe('มีสมาชิกที่ยังไม่มีชื่อ — เลือกคนที่มีป้าย "ต้องแก้" แล้วกรอกชื่อ');

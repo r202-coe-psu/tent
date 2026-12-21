@@ -7,6 +7,7 @@ import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { type TestUser } from './couch';
 import { injectSession, routeBrowserCouchThroughApp } from './login';
+import { leaveWizardSubpage } from './pre-register';
 import { pinActiveShelter } from './staff-ui';
 
 export const INTAKE_SEARCH_LABEL = 'เลขบัตรประชาชน / หนังสือเดินทาง / ชื่อ-นามสกุล / เบอร์โทร';
@@ -58,6 +59,7 @@ export async function searchStation1(page: Page, query: string): Promise<void> {
 }
 
 export async function wizardNext(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 }
 

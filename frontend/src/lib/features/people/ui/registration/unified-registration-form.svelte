@@ -7,6 +7,7 @@
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import Search from '@lucide/svelte/icons/search';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
+	import Check from '@lucide/svelte/icons/check';
 	import ChevronUp from '@lucide/svelte/icons/chevron-up';
 	import IdCard from '@lucide/svelte/icons/id-card';
 	import ScanLine from '@lucide/svelte/icons/scan-line';
@@ -495,6 +496,7 @@
 	let wizardAlertKind = $state<'continue' | 'save' | 'names' | null>(null);
 	let wizardTopEl = $state<HTMLElement | null>(null);
 	let selectedMemberIndex = $state(0);
+	let wizardPageStep = $state<'members' | 'pets' | null>(null);
 	let selectedPetId = $state<number | null>(null);
 	let petsAnswer = $state<'no' | 'yes' | null>(untrack(() => (petItems.length > 0 ? 'yes' : null)));
 	let vehiclesAnswer = $state<'no' | 'yes' | null>(
@@ -1958,6 +1960,21 @@
 			.filter(Boolean)
 			.join(' · ')
 	);
+	/** The member/pet editor page showing over its list. */
+	const wizardSubpage = $derived(
+		wizardPageStep === wizardState.step &&
+			(wizardPageStep === 'members' ? activeMemberIndex !== null : activeSelectedPetId !== null)
+			? wizardPageStep
+			: null
+	);
+
+	async function closeWizardSubpage() {
+		const step = wizardPageStep;
+		wizardPageStep = null;
+		await tick();
+		document.getElementById(`unified-${step}`)?.scrollIntoView({ block: 'start' });
+	}
+
 	function wizardStepLabel(step: RegistrationWizardStepId): string {
 		switch (step) {
 			case 'shelter':
@@ -2081,6 +2098,7 @@
 	function moveWizard(next: RegistrationWizardState) {
 		if (next === wizardState) return;
 		clearWizardErrors();
+		wizardPageStep = null;
 		wizardState = next;
 		void scrollWizardIntoView();
 	}
@@ -2216,6 +2234,7 @@
 			if (wizard) {
 				const target = registrationStepsWithErrors(entries, channel)[0] ?? 'review';
 				if (target !== wizardState.step) {
+					wizardPageStep = null;
 					wizardState = jumpToRegistrationStep(wizardState, channel, target);
 				}
 				await showWizardIssues(registrationEntriesForStep(entries, target, channel));
@@ -2883,6 +2902,10 @@
 						onremove={removeSplitMember}
 						memberFieldErrors={visibleErrors.members}
 						membersError={visibleErrors.membersLimit}
+						bind:pageOpen={
+							() => wizardPageStep === 'members',
+							(open) => (wizardPageStep = open ? 'members' : null)
+						}
 						{validationSeq}
 						{firstErrorMember}
 						pending={fieldsLocked}
@@ -2905,6 +2928,9 @@
 						variant="wizard"
 						editingPetId={activeSelectedPetId}
 						{flaggedPets}
+						bind:pageOpen={
+							() => wizardPageStep === 'pets', (open) => (wizardPageStep = open ? 'pets' : null)
+						}
 						onbeginedit={selectPet}
 						pending={fieldsLocked}
 						{showPetPhotoUpload}
@@ -2990,70 +3016,81 @@
 				{/if}
 
 				{#snippet footer()}
-					<!-- Below `sm` the buttons get the whole row; the review step's block shows what is missing -->
-					<div class="hidden min-w-0 text-sm sm:block">
-						{#if wizardState.step === 'review' && consentBlocksSubmit}
-							<p class="flex items-center gap-1.5 font-semibold text-slate-700" role="status">
-								<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
-								{tw.consentNeedFirst}
-							</p>
-						{:else if channel === 'onsite'}
-							<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
-						{/if}
-					</div>
-					<div class="flex w-full gap-2 sm:ml-auto sm:w-auto sm:flex-wrap sm:justify-end">
-						{#if wizardProgress.current > 1}
-							<Button
-								type="button"
-								variant="outline"
-								class="min-h-11"
-								disabled={fieldsLocked}
-								onclick={wizardBack}
-							>
-								{tw.back}
-							</Button>
-						{/if}
-						{#if wizardState.step === 'pets' && petItems.length === 0 && !wizardState.returnToReview}
-							<Button
-								type="button"
-								variant="outline"
-								class="min-h-11"
-								disabled={fieldsLocked}
-								onclick={() => {
-									petsAnswer = 'no';
-									wizardNext();
-								}}
-							>
-								{tw.skipNoPets}
-							</Button>
-						{/if}
-						{#if wizardState.step === 'review'}
-							{#if !readOnly}
+					{#if wizardSubpage}
+						<Button
+							type="button"
+							class="min-h-11 w-full gap-1.5 sm:ml-auto sm:w-auto sm:min-w-40"
+							onclick={closeWizardSubpage}
+						>
+							<Check class="size-4" aria-hidden="true" />
+							{tw.saveEntry}
+						</Button>
+					{:else}
+						<!-- Below `sm` the buttons get the whole row; the review step's block shows what is missing -->
+						<div class="hidden min-w-0 text-sm sm:block">
+							{#if wizardState.step === 'review' && consentBlocksSubmit}
+								<p class="flex items-center gap-1.5 font-semibold text-slate-700" role="status">
+									<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
+									{tw.consentNeedFirst}
+								</p>
+							{:else if channel === 'onsite'}
+								<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
+							{/if}
+						</div>
+						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto sm:flex-wrap sm:justify-end">
+							{#if wizardProgress.current > 1}
 								<Button
-									type="submit"
-									class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-40 sm:flex-none"
-									disabled={pending || effectiveSubmitDisabled}
-									aria-describedby={consentBlocksSubmit ? consentNeedId : undefined}
+									type="button"
+									variant="outline"
+									class="min-h-11"
+									disabled={fieldsLocked}
+									onclick={wizardBack}
 								>
-									{#if pending}
-										<Loader2 class="size-4 animate-spin" aria-hidden="true" />
-										{t.submitting}
-									{:else}
-										{effectiveSubmitLabel}
-									{/if}
+									{tw.back}
 								</Button>
 							{/if}
-						{:else}
-							<Button
-								type="button"
-								class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-32 sm:flex-none"
-								disabled={fieldsLocked}
-								onclick={wizardNext}
-							>
-								{wizardState.returnToReview ? tw.backToReview : tw.next}
-							</Button>
-						{/if}
-					</div>
+							{#if wizardState.step === 'pets' && petItems.length === 0 && !wizardState.returnToReview}
+								<Button
+									type="button"
+									variant="outline"
+									class="min-h-11"
+									disabled={fieldsLocked}
+									onclick={() => {
+										petsAnswer = 'no';
+										wizardNext();
+									}}
+								>
+									{tw.skipNoPets}
+								</Button>
+							{/if}
+							{#if wizardState.step === 'review'}
+								{#if !readOnly}
+									<Button
+										type="submit"
+										class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-40 sm:flex-none"
+										disabled={pending || effectiveSubmitDisabled}
+										aria-describedby={consentBlocksSubmit ? consentNeedId : undefined}
+									>
+										{#if pending}
+											<Loader2 class="size-4 animate-spin" aria-hidden="true" />
+											{t.submitting}
+										{:else}
+											{effectiveSubmitLabel}
+										{/if}
+									</Button>
+								{/if}
+							{:else}
+								<Button
+									type="button"
+									class="h-auto min-h-11 min-w-0 flex-1 whitespace-normal sm:min-w-32 sm:flex-none"
+									disabled={fieldsLocked}
+									onclick={wizardNext}
+								>
+									{wizardState.returnToReview ? tw.backToReview : tw.next}
+								</Button>
+							{/if}
+						</div>
+					{/if}
 				{/snippet}
 			</RegistrationWizardShell>
 		</div>

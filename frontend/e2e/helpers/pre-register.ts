@@ -130,7 +130,15 @@ export function nextButton(page: Page): Locator {
 	return page.getByRole('button', { name: NEXT_LABEL, exact: true });
 }
 
+export async function leaveWizardSubpage(page: Page): Promise<void> {
+	const save = page
+		.getByTestId('wizard-footer')
+		.getByRole('button', { name: 'บันทึก', exact: true });
+	if (await save.isVisible()) await save.click();
+}
+
 export async function nextStep(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 	await nextButton(page).click();
 }
 
@@ -277,15 +285,22 @@ export async function addMember(page: Page): Promise<void> {
 	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 }
 
+/** Edits apply as typed; below `lg` the editor is a page of its own, so go back to the list. */
+export async function closeMemberPage(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
+}
+
 export async function fillEmergencyContact(
 	page: Page,
-	c: { name?: string; phone?: string; relation?: string }
+	c: { name?: string; phone?: string; relation?: string },
+	{ save = true }: { save?: boolean } = {}
 ): Promise<void> {
 	await editMember(page, 1);
 	await openMoreDetails(primaryCard(page));
 	if (c.name !== undefined) await page.locator('#emergency-name').fill(c.name);
 	if (c.phone !== undefined) await page.locator('#emergency-phone').fill(c.phone);
 	if (c.relation !== undefined) await page.locator('#emergency-relation').fill(c.relation);
+	if (save) await closeMemberPage(page);
 }
 
 export async function openPets(page: Page): Promise<void> {
@@ -296,6 +311,10 @@ export async function openPets(page: Page): Promise<void> {
 export async function addPet(page: Page, kind: 'สุนัข' | 'แมว' | 'สัตว์อื่นๆ'): Promise<void> {
 	await openPets(page);
 	await page.locator('#unified-pets').getByRole('button', { name: kind, exact: true }).click();
+}
+
+export async function closePetPage(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 }
 
 export async function toContactStep(page: Page): Promise<void> {

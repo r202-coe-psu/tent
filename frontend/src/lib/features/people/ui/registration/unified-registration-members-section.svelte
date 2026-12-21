@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Users from '@lucide/svelte/icons/users';
 	import { tick, untrack } from 'svelte';
@@ -47,6 +48,7 @@
 		editingIndex = null,
 		flagged = new Set<number>(),
 		incomplete = new Set<number>(),
+		pageOpen = $bindable(false),
 		onbeginedit,
 		onremove,
 		onDirty
@@ -76,6 +78,8 @@
 		editingIndex?: number | null;
 		flagged?: ReadonlySet<number>;
 		incomplete?: ReadonlySet<number>;
+		/** Wizard: the member editor page is showing (the wizard footer reads it). */
+		pageOpen?: boolean;
 		onbeginedit?: (index: number, isNew: boolean) => void;
 		onremove?: (index: number) => void;
 		onDirty?: () => void;
@@ -121,8 +125,17 @@
 	const editingMember = $derived(
 		variant === 'wizard' && editingIndex !== null ? (members[editingIndex] ?? null) : null
 	);
+	const showMemberPage = $derived(variant === 'wizard' && pageOpen && editingMember !== null);
+
+	async function setMemberPage(open: boolean) {
+		pageOpen = open;
+		await tick();
+		document.getElementById('unified-members')?.scrollIntoView({ block: 'start' });
+	}
+
 	function openMember(index: number) {
 		onbeginedit?.(index, false);
+		void setMemberPage(true);
 	}
 	const MEMBERS_ERROR_ID = 'members-limit-error';
 	/** Members already in the joined family — new cards are numbered after them. */
@@ -198,6 +211,7 @@
 		onDirty?.();
 		if (variant === 'wizard') {
 			onbeginedit?.(members.length - 1, true);
+			void setMemberPage(true);
 			return;
 		}
 		selectMemberTab(members.length - 1);
@@ -243,7 +257,10 @@
 		targetMemberIndex = members.length - 1;
 		scanDialogOpen = true;
 		onDirty?.();
-		if (variant === 'wizard') onbeginedit?.(members.length - 1, true);
+		if (variant === 'wizard') {
+			onbeginedit?.(members.length - 1, true);
+			void setMemberPage(true);
+		}
 	}
 
 	function handleOpenScanForMember(index: number) {
@@ -358,7 +375,10 @@
 			layout="chips"
 			positionLabel=""
 			bind:openParts
-			onRemove={() => onremove?.(editingIndex!)}
+			onRemove={() => {
+				onremove?.(editingIndex!);
+				void setMemberPage(false);
+			}}
 			onScanThaiD={thaidEnabled ? () => handleOpenScanForMember(editingIndex!) : undefined}
 		/>
 	{/key}
@@ -380,47 +400,64 @@
 	</div>
 {/snippet}
 
-{#snippet wizardList()}
-	<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
-		<RegistrationWizardMemberList
-			{members}
-			{editingIndex}
-			numberOffset={existingTotal}
-			{flagged}
-			{incomplete}
+{#snippet wizardExtras()}
+	{#if channel === 'public' && thaidEnabled}
+		<Button
+			type="button"
+			variant="outline"
 			disabled={pending}
-			onedit={openMember}
-		/>
-		<div class="flex flex-wrap gap-2 sm:contents">
-			<Button
-				type="button"
-				variant="outline"
-				disabled={pending}
-				onclick={addMember}
-				aria-invalid={membersError ? true : undefined}
-				aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
-				class="min-h-11 gap-1.5 rounded-full border-dashed px-4 text-sm font-semibold"
-			>
-				<Plus class="size-4" aria-hidden="true" />
-				{addMemberLabel}
-			</Button>
-			{#if channel === 'public' && thaidEnabled}
-				<Button
-					type="button"
-					variant="outline"
-					disabled={pending}
-					onclick={handleAddMemberViaThaiD}
-					class="min-h-11 gap-2 rounded-full px-4 text-sm font-semibold"
-				>
-					<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
-					<span>{t.thaidAddMember}</span>
-				</Button>
-			{/if}
-		</div>
-	</div>
+			onclick={handleAddMemberViaThaiD}
+			class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
+		>
+			<img src="/thaid-logo.png" alt="" class="size-5 rounded object-contain" />
+			<span>{t.thaidAddMember}</span>
+		</Button>
+	{/if}
 {/snippet}
 
-{#if variant === 'wizard'}
+{#snippet wizardList()}
+	<RegistrationWizardMemberList
+		{members}
+		numberOffset={existingTotal}
+		{flagged}
+		{incomplete}
+		isJoining={isJoiningExistingHousehold}
+		disabled={pending}
+		onedit={openMember}
+	/>
+{/snippet}
+
+{#snippet wizardAddButton()}
+	<Button
+		type="button"
+		variant="outline"
+		disabled={pending}
+		onclick={addMember}
+		aria-invalid={membersError ? true : undefined}
+		aria-describedby={membersError ? MEMBERS_ERROR_ID : undefined}
+		class="min-h-11 w-full gap-1.5 rounded-xl border-dashed text-sm font-semibold"
+	>
+		<Plus class="size-4" aria-hidden="true" />
+		{addMemberLabel}
+	</Button>
+{/snippet}
+
+{#if variant === 'wizard' && showMemberPage}
+	<div
+		id="unified-members"
+		class="flex scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] flex-col gap-4"
+	>
+		<button
+			type="button"
+			onclick={() => setMemberPage(false)}
+			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+		>
+			<ChevronLeft class="size-4" aria-hidden="true" />
+			{tw.backToMemberList}
+		</button>
+		{@render wizardEditor()}
+	</div>
+{:else if variant === 'wizard'}
 	<div
 		id="unified-members"
 		class="scroll-mt-[calc(var(--registration-sticky-top,0px)+1rem)] space-y-4"
@@ -430,16 +467,11 @@
 		{#if membersError}
 			<p id={MEMBERS_ERROR_ID} class="text-sm font-medium text-destructive">{membersError}</p>
 		{/if}
-		{@render wizardList()}
-		{#if editingMember && editingIndex !== null}
-			{@render wizardEditor()}
-		{:else}
-			<p
-				class="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-sm text-slate-600"
-			>
-				{tw.selectMemberHint}
-			</p>
-		{/if}
+		<div class="space-y-2">
+			{@render wizardList()}
+			{@render wizardAddButton()}
+			{@render wizardExtras()}
+		</div>
 	</div>
 {:else}
 	<UnifiedRegistrationSection
