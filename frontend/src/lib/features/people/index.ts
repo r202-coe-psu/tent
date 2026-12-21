@@ -458,11 +458,14 @@ export {
 export { default as EvacueeProfileView } from './ui/evacuee-profile/evacuee-profile-view.svelte';
 export { default as EmergencyContactOfList } from './ui/evacuee-profile/relations/emergency-contact-of-list.svelte';
 export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
-// Design tokens of the evacuee profile (chips + topic tile colours), shared with the volunteer profile.
+// Design tokens of the evacuee profile (chips, topic colours, folder-tab styles), shared with the volunteer profile.
 export {
 	PROFILE_CHIP_CLASS,
 	PROFILE_CHIP_TONE,
-	PROFILE_TAB_STYLE
+	PROFILE_TAB_STYLE,
+	profilePanelStyle,
+	profileTabButtonStyle,
+	profileTabIconStyle
 } from './ui/evacuee-profile/tabs/evacuee-profile-tab-style';
 export { default as ConsentGiverCard } from './ui/evacuee-profile/relations/consent-giver-card.svelte';
 export { default as RegistrationShell } from './ui/registration/registration-shell.svelte';

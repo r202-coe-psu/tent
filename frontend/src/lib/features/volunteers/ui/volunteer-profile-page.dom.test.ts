@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import type { JobApplication } from '../domain/job-application.schema';
 import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 import type { Volunteer } from '../domain/volunteer.schema';
+import { goto } from '$app/navigation';
 import VolunteerProfilePage from './volunteer-profile-page.svelte';
 
 type Q<T> = {
@@ -65,11 +66,11 @@ vi.mock('../application/queries', () => ({
 	useSkillOptions: () => ({ isPending: false, options: [], controlledValues: [] }),
 	useShelterVolunteerAccounts: () => settled([])
 }));
-// Dialogs and the section panel have their own behaviour; this test is about the page's states.
+// Dialogs and the topic content have their own behaviour; this test is about the page's states.
 vi.mock('./volunteer-manage-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-profile-actions-dialog.svelte', () => ({ default: function Stub() {} }));
-vi.mock('./volunteer-profile-section-sheet.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-profile-section-content.svelte', () => ({ default: function Stub() {} }));
 
 const volunteer = {
 	_id: 'volunteer:001',
@@ -177,5 +178,29 @@ describe('VolunteerProfilePage topic rows', () => {
 		);
 		expect(failedRows).toHaveLength(1);
 		expect(failedRows[0].textContent).toContain('การสมัครงาน');
+	});
+});
+
+describe('VolunteerProfilePage folder tabs', () => {
+	it('lists the six topics as tabs with the first one selected', async () => {
+		await render();
+		const tabs = [...document.body.querySelectorAll('[role="tab"]')];
+		expect(tabs).toHaveLength(6);
+		expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1);
+		expect(tabs[0].getAttribute('aria-label')).toBe('ข้อมูลทั่วไป');
+		expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+		expect(document.body.querySelector('[role="tabpanel"]')).not.toBeNull();
+	});
+
+	it('swaps the topic in place when a tab is picked, without adding a history entry', async () => {
+		await render();
+		const skills = document.body.querySelector<HTMLButtonElement>(
+			'[role="tab"][aria-label="ทักษะและใบรับรอง"]'
+		)!;
+		skills.click();
+		expect(goto).toHaveBeenCalledWith(
+			expect.stringContaining('?section=skills'),
+			expect.objectContaining({ replaceState: true })
+		);
 	});
 });
