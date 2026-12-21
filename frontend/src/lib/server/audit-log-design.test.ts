@@ -196,6 +196,22 @@ describe('ensureAuditLogDatabase', () => {
 		expect(state.design?.version).toBe(4);
 	});
 
+	it('drops a reader an older _security let in, so only system admins read the log', async () => {
+		const { state, couchReq } = fakeCouch({
+			exists: true,
+			security: {
+				admins: { names: [], roles: ['_admin'] },
+				members: { names: ['someone'], roles: ['_admin', 'system_admin', 'shelter_manager'] }
+			}
+		});
+		const report = await ensureAuditLogDatabase(couchReq, false);
+		expect(report.security).toBe('updated');
+		expect(state.security).toEqual({
+			admins: { names: [], roles: ['_admin'] },
+			members: { names: [], roles: ['_admin', 'system_admin'] }
+		});
+	});
+
 	it('writes nothing on a dry run', async () => {
 		const { state, couchReq } = fakeCouch();
 		const report = await ensureAuditLogDatabase(couchReq, true);

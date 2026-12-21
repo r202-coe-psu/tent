@@ -146,32 +146,27 @@ type Security = {
 	members?: { names?: string[]; roles?: string[] };
 };
 
+const sameList = (have: string[] | undefined, want: string[]): boolean =>
+	JSON.stringify([...(have ?? [])].sort()) === JSON.stringify([...want].sort());
+
+/**
+ * Sets `_security` to exactly {@link AUDIT_LOG_SECURITY}: a reader an older version (or a manual
+ * edit) let in is dropped, since every entry of no shelter is for system admins only.
+ */
 async function ensureSecurity(
 	couchReq: CouchReq,
 	dryRun: boolean
 ): Promise<'already_current' | 'updated'> {
 	const res = await couchReq('GET', `/${AUDIT_LOG_DB}/_security`);
 	const existing = (res.status === 200 ? res.data : null) as Security | null;
-	const hasAll = (have: string[] | undefined, want: string[]) =>
-		want.every((role) => have?.includes(role));
-	if (
-		hasAll(existing?.admins?.roles, AUDIT_LOG_SECURITY.admins.roles) &&
-		hasAll(existing?.members?.roles, AUDIT_LOG_SECURITY.members.roles)
-	) {
-		return 'already_current';
-	}
+	const current = (['admins', 'members'] as const).every(
+		(part) =>
+			sameList(existing?.[part]?.names, AUDIT_LOG_SECURITY[part].names) &&
+			sameList(existing?.[part]?.roles, AUDIT_LOG_SECURITY[part].roles)
+	);
+	if (current) return 'already_current';
 	if (dryRun) return 'updated';
-	const merge = (a: string[] = [], b: string[] = []) => [...new Set([...a, ...b])];
-	const put = await couchReq('PUT', `/${AUDIT_LOG_DB}/_security`, {
-		admins: {
-			names: merge(existing?.admins?.names, AUDIT_LOG_SECURITY.admins.names),
-			roles: merge(existing?.admins?.roles, AUDIT_LOG_SECURITY.admins.roles)
-		},
-		members: {
-			names: merge(existing?.members?.names, AUDIT_LOG_SECURITY.members.names),
-			roles: merge(existing?.members?.roles, AUDIT_LOG_SECURITY.members.roles)
-		}
-	});
+	const put = await couchReq('PUT', `/${AUDIT_LOG_DB}/_security`, AUDIT_LOG_SECURITY);
 	if (put.status >= 400) fail('_security update', put);
 	return 'updated';
 }
