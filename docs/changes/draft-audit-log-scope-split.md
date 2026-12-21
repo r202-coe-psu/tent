@@ -3,7 +3,7 @@ id: draft
 title: แยกที่เก็บ Audit Log ตาม scope และเลิก sync log ศูนย์ขึ้น audit_log
 status: proposed
 date: 2026-12-15
-updated: 2026-12-19
+updated: 2026-12-21
 requested_by: Saktanuth Praditukrit (Peak) — GitHub #1693
 decided_by: Soravit Sukkarn (Team Lead)
 layer: stable
@@ -30,6 +30,7 @@ affects:
   - log ของศูนย์เก็บใน `shelter_{code}` ที่เดียว
   - ลบ worker ที่ sync audit จากศูนย์ขึ้น `audit_log`
   - ลบสำเนา log ศูนย์ที่ค้างอยู่ใน `audit_log` ออก
+  - เพิ่ม scope ของค่าที่เก็บใน log ในเเต่ละข้อมูล
 
 # Why
 
@@ -40,15 +41,16 @@ affects:
 
 # Changes
 
-| เรื่อง                                                                                 | ก่อน                                                       | หลัง                                                                                                                                                                                    |
-| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ที่เก็บ log ศูนย์                                                                | `shelter_{code}` + สำเนาใน `audit_log`              | `shelter_{code}` ที่เดียว                                                                                                                                                         |
-| ที่เก็บ log ส่วนกลาง (API key, third-party client, master data, ผู้ใช้) | `audit_log`                                                  | `audit_log` (เหมือนเดิม, `_admin` อ่านได้เท่านั้น, central เท่านั้น)                                                                                   |
-| คนเขียน log แก้ evacuee / medical                                                  | worker diff                                                    | browser เขียน `audit:*` ลง DB ศูนย์ที่ `people.remote.ts`                                                                                                                |
-| Worker                                                                                       | sync `audit:*` ขึ้น `audit_log` + worker diff          | ลบทั้งคู่ และลบ flag `AUDIT_DIFF_ENABLED`                                                                                                                                   |
-| denylist                                                                                     | field ใน denylist เก็บแค่ชื่อ field               | เหมือนเดิม แต่ใช้เฉพาะ field ลับ (password, token, secret ของ API key / third-party client) · field อื่นของ evacuee / medical เก็บ `from` / `to` |
-| `/back-office/audit-log`                                                                   | SA เห็นทุกศูนย์, SM เห็นศูนย์ตัวเอง | SM และ SA เห็นเฉพาะศูนย์ที่ใช้งานอยู่                                                                                                                         |
-| `/system-management/audit-log`                                                             | ไม่มี                                                     | ใหม่ · SA เท่านั้น (`requireAdmin`) · เห็นทุกศูนย์ + log ส่วนกลาง พร้อมตัวกรองศูนย์ / ส่วนกลาง                                 |
+| เรื่อง                                                                                 | ก่อน                                                                                          | หลัง                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ที่เก็บ log ศูนย์                                                                | `shelter_{code}` + สำเนาใน `audit_log`                                                 | `shelter_{code}` ที่เดียว                                                                                                                                                                                                                                                                                                                              |
+| ที่เก็บ log ส่วนกลาง (API key, third-party client, master data, ผู้ใช้) | `audit_log`                                                                                     | `audit_log` (เหมือนเดิม, `_admin` อ่านได้เท่านั้น, central เท่านั้น)                                                                                                                                                                                                                                                        |
+| คนเขียน log แก้ evacuee / medical                                                  | worker diff                                                                                       | browser เขียน `audit:*` ลง DB ศูนย์ที่ `people.remote.ts`                                                                                                                                                                                                                                                                                     |
+| Worker                                                                                       | sync `audit:*` ขึ้น `audit_log` + worker diff                                             | ลบทั้งคู่ และลบ flag `AUDIT_DIFF_ENABLED`                                                                                                                                                                                                                                                                                                        |
+| ไม่บันทึกเลย (`AUDIT_EXCLUDED_FIELDS`)                                         | `_rev`, envelope (`type`, `schema_v`, `created_*`, `updated_*`) ไม่อยู่ใน diff | เหมือนเดิม + field ที่ CouchDB สร้างจากรหัสผ่าน (`salt`, `derived_key`, `iterations`, `pbkdf2_prf`, `password_scheme`, `password_sha`) — ไม่บันทึกแม้ชื่อ field                                                                                                                                        |
+| เก็บแค่ชื่อ field (`AUDIT_MASKED_FIELDS`)                                       | field ใน denylist เก็บแค่ชื่อ field                                                  | `{field, masked: true}` ไม่เก็บค่า: credential ทุก type (`password*`, `*_hash`, `*secret*`, `*token*`) · `evacuee` → `person_id`, `card_snapshot`, `photo` · `user` → `security_question`, `mfa` · `medical` เมื่อผู้พักไม่มี health consent (CR-260 A1) · field อื่นเก็บ `from` / `to` |
+| `/back-office/audit-log`                                                                   | SA เห็นทุกศูนย์, SM เห็นศูนย์ตัวเอง                                    | SM และ SA เห็นเฉพาะศูนย์ที่ใช้งานอยู่                                                                                                                                                                                                                                                                                              |
+| `/system-management/audit-log`                                                             | ไม่มี                                                                                        | ใหม่ · SA เท่านั้น (`requireAdmin`) · เห็นทุกศูนย์ + log ส่วนกลาง พร้อมตัวกรองศูนย์ / ส่วนกลาง                                                                                                                                                                                                      |
 
 - **Schema** — type `audit` (§2.12) bump `schema_v` 1 → 2 แบบ additive: เพิ่ม field opt `event`, `changes`, `source` (`bff` / `browser`), `target_label`, `actor_kind` · `action` เพิ่ม `update` / `delete` / `status_change` · `reason` เป็น opt · doc v1 เดิมยังอ่านได้
 - **BFF** — log ที่ผูกศูนย์เขียนลง `shelter_{code}` · log ที่ไม่ผูกศูนย์เขียนลง `audit_log`
@@ -71,10 +73,11 @@ affects:
 
 มันจะ save phone เเค่บอกว่าถูกเเก้ เเต่ไม่ได้บอกว่าเเก้จากค่าอะไร เเละ เเก้เป็นอะไร เเตกต่างจาก field status decision ที่อยากจะถามคือ เราจะยังเอา allow list ไว้อยู่ไหม หรือเอาออกไปเลยดี (เอาไว้เหมือนเดิม เเต่เปลี่ยนชื่อเรียกเเละเปลี่ยน scope ว่าเราจะกําหนดว่า field ไหนจะเก็บไว้ field ไหน จะไม่ต้องเก็บ change ใน log)
 
-* ตอนนี้ log ในหน้าของ /back-office/audit-log แสดง log ของทุกศูนย์ถ้า User นั้นเป็น System admin เเต่ถ้าเป็น Shelter manager จะเเสดงเเค่ศูนย์ของตนเอง ส่วนตัวคิดว่า หน้านี้วางผิดที่และอาจทําให้งงได้ เลยคิดว่าหน้า /back-office/audit-log จะปรับให้แสดงเเค่ scope ของศูนย์นั้นไปเลยดีไหม เเล้วก็ทําหน้า /system-management/audit-log ขึ้นมาใหม่ สําหรับเห็น log ทุกศูนย์เเละ log ของส่วนกลางได้ (ตัดสินเเล้วว่าทําตามนี้ได้เลย)
+- ตอนนี้ log ในหน้าของ /back-office/audit-log แสดง log ของทุกศูนย์ถ้า User นั้นเป็น System admin เเต่ถ้าเป็น Shelter manager จะเเสดงเเค่ศูนย์ของตนเอง ส่วนตัวคิดว่า หน้านี้วางผิดที่และอาจทําให้งงได้ เลยคิดว่าหน้า /back-office/audit-log จะปรับให้แสดงเเค่ scope ของศูนย์นั้นไปเลยดีไหม เเล้วก็ทําหน้า /system-management/audit-log ขึ้นมาใหม่ สําหรับเห็น log ทุกศูนย์เเละ log ของส่วนกลางได้ (ตัดสินเเล้วว่าทําตามนี้ได้เลย)
 
 # Changes Log
 
 - 15/12/2026 — สร้าง draft
 - 17/12/2026 — update decision
 - 19/12/2026 — update docs
+- 21/12/2026 — แถว denylist แยกเป็น `AUDIT_EXCLUDED_FIELDS` (ไม่บันทึก) และ `AUDIT_MASKED_FIELDS` (เก็บแค่ชื่อ field) ตาม CR-260 A1
