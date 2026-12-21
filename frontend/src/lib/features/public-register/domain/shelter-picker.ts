@@ -1,6 +1,7 @@
 export const SHELTER_SEARCH_MIN_CHARS = 2;
 export const SHELTER_SEARCH_PAGE_SIZE = 10;
 export const SHELTER_SEARCH_DEBOUNCE_MS = 300;
+export const SHELTER_RECOMMEND_LIMIT = 3;
 
 export interface PickableShelterSource {
 	code: string;
@@ -37,6 +38,33 @@ export function isShelterFull(
 		(shelter.available !== null && shelter.available <= 0) ||
 		refusedCodes.includes(shelter.code)
 	);
+}
+
+export interface RecommendableShelter extends ShelterFullnessSource {
+	/** Forecast headcount; `null` when the shelter's count is unknown. */
+	occupied: number | null;
+	/** Km from the registrant; `null` without location or shelter geo. */
+	distanceKm: number | null;
+}
+
+/**
+ * Top shelters shown before any search: nearest first when the registrant shared
+ * their location, otherwise the busiest. Full shelters are never recommended.
+ */
+export function recommendShelters<T extends RecommendableShelter>(
+	shelters: readonly T[],
+	by: 'distance' | 'occupancy',
+	refusedCodes: readonly string[] = [],
+	limit = SHELTER_RECOMMEND_LIMIT
+): T[] {
+	const busiestFirst = (a: T, b: T) => (b.occupied ?? -1) - (a.occupied ?? -1);
+	const nearestFirst = (a: T, b: T) =>
+		(a.distanceKm ?? Number.POSITIVE_INFINITY) - (b.distanceKm ?? Number.POSITIVE_INFINITY) ||
+		busiestFirst(a, b);
+	return shelters
+		.filter((shelter) => !isShelterFull(shelter, refusedCodes))
+		.sort(by === 'distance' ? nearestFirst : busiestFirst)
+		.slice(0, limit);
 }
 
 export function visibleShelterCount(total: number, pages: number): number {

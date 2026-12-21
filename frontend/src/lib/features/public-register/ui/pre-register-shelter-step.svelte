@@ -26,10 +26,12 @@
 		isShelterFull,
 		isShelterSearchQuery,
 		pickableShelters,
+		recommendShelters,
 		visibleShelterCount
 	} from '../domain/shelter-picker';
 
 	type ShelterOption = PublicShelterCardModel & { available: number | null };
+	type RankedOption = ShelterOption & { occupied: number | null; distanceKm: number | null };
 
 	let {
 		choice = $bindable<ShelterChoice>('unassigned'),
@@ -58,7 +60,7 @@
 	const inputId = `${ids}-search`;
 
 	let query = $state('');
-	let results = $state.raw<ShelterOption[]>([]);
+	let results = $state.raw<RankedOption[]>([]);
 	let searchStatus = $state<'idle' | 'loading' | 'done' | 'error'>('idle');
 	let pages = $state(1);
 	let activeIndex = $state(-1);
@@ -66,11 +68,56 @@
 	let locationState = $state<'unknown' | 'granted' | 'denied'>('unknown');
 	let retrySeq = $state(0);
 	let browsing = $state(false);
+	let recommended = $state.raw<RankedOption[]>([]);
 
 	const showSearch = $derived(choice === 'specific' && !locked && (browsing || !selected));
 	const shownCount = $derived(visibleShelterCount(results.length, pages));
 	const shownResults = $derived(results.slice(0, shownCount));
 	const requiredError = $derived(showRequiredError && choice === 'specific' && !selected);
+	const recommendBy = $derived<'distance' | 'occupancy'>(origin ? 'distance' : 'occupancy');
+	/** Options the keyboard walks: recommendations before a search, results after. */
+	const listOptions = $derived(searchStatus === 'idle' ? recommended : shownResults);
+
+	async function loadOptions(q: string, from: SearchOrigin | null): Promise<RankedOption[]> {
+		const res = await listPublicShelters({
+			...(q ? { q } : {}),
+			...(from ? { lat: from.lat, lng: from.lng } : {})
+		});
+		const cards = pickableShelters(
+			(res?.shelters ?? []).map((item) => toPublicShelterCard(item as never))
+		);
+		const occupancy = await fetchShelterOccupancy(cards.map((card) => card.code)).catch(
+			() => ({}) as Record<string, number | null>
+		);
+		return cards.map((card) => {
+			const used = occupancy[card.code];
+			const occupied = typeof used === 'number' ? used : null;
+			return {
+				...card,
+				available: occupied === null ? null : Math.max(0, card.capacity - occupied),
+				occupied,
+				distanceKm: distanceKm(from, card.geo)
+			};
+		});
+	}
+
+	$effect(() => {
+		if (!showSearch) return;
+		const from = origin;
+		const by = recommendBy;
+		const refused = refusedFullCodes;
+		let ignore = false;
+		loadOptions('', from)
+			.then((options) => {
+				if (!ignore) recommended = recommendShelters(options, by, refused);
+			})
+			.catch(() => {
+				if (!ignore) recommended = [];
+			});
+		return () => {
+			ignore = true;
+		};
+	});
 
 	$effect(() => {
 		if (!showSearch) return;
@@ -80,6 +127,7 @@
 		if (!isShelterSearchQuery(q)) {
 			results = [];
 			searchStatus = 'idle';
+			activeIndex = -1;
 			return;
 		}
 		searchStatus = 'loading';
@@ -87,24 +135,9 @@
 		const timer = setTimeout(() => {
 			void (async () => {
 				try {
-					const res = await listPublicShelters({
-						q,
-						...(from ? { lat: from.lat, lng: from.lng } : {})
-					});
-					const cards = pickableShelters(
-						(res?.shelters ?? []).map((item) => toPublicShelterCard(item as never))
-					);
-					const occupancy = await fetchShelterOccupancy(cards.map((card) => card.code)).catch(
-						() => ({}) as Record<string, number | null>
-					);
+					const options = await loadOptions(q, from);
 					if (ignore) return;
-					results = cards.map((card) => {
-						const used = occupancy[card.code];
-						return {
-							...card,
-							available: typeof used === 'number' ? Math.max(0, card.capacity - used) : null
-						};
-					});
+					results = options;
 					pages = 1;
 					activeIndex = -1;
 					searchStatus = 'done';
@@ -173,15 +206,15 @@
 	function onSearchKeydown(event: KeyboardEvent) {
 		if (event.key === 'Enter') {
 			event.preventDefault();
-			const shelter = shownResults[activeIndex];
+			const shelter = listOptions[activeIndex];
 			if (shelter) pick(shelter);
 			return;
 		}
 		if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-		if (shownResults.length === 0) return;
+		if (listOptions.length === 0) return;
 		event.preventDefault();
 		const step = event.key === 'ArrowDown' ? 1 : -1;
-		activeIndex = (activeIndex + step + shownResults.length) % shownResults.length;
+		activeIndex = (activeIndex + step + listOptions.length) % listOptions.length;
 	}
 </script>
 
@@ -303,7 +336,7 @@
 								type="search"
 								autocomplete="off"
 								role="combobox"
-								aria-expanded={searchStatus === 'done' && results.length > 0}
+								aria-expanded={listOptions.length > 0}
 								aria-controls={listboxId}
 								aria-autocomplete="list"
 								aria-activedescendant={activeIndex >= 0 ? `${listboxId}-${activeIndex}` : undefined}
@@ -339,6 +372,25 @@
 						{/if}
 
 						{#if searchStatus === 'idle'}
+							{#if recommended.length > 0}
+								<div class="space-y-2" data-testid="shelter-recommended">
+									<p class="text-sm font-semibold text-slate-700">
+										{recommendBy === 'distance'
+											? t.shelterRecommendedNearby
+											: t.shelterRecommendedBusiest}
+									</p>
+									<ul
+										id={listboxId}
+										role="listbox"
+										aria-label={t.shelterRecommendedLabel}
+										class="space-y-2"
+									>
+										{#each recommended as shelter, index (shelter.code)}
+											{@render optionRow(shelter, index)}
+										{/each}
+									</ul>
+								</div>
+							{/if}
 							<p class="text-sm text-slate-500">{t.shelterSearchMinChars}</p>
 						{:else if searchStatus === 'loading'}
 							<div role="status" aria-live="polite" class="space-y-2">
@@ -379,50 +431,7 @@
 						{:else}
 							<ul id={listboxId} role="listbox" aria-label={t.shelterSearchLabel} class="space-y-2">
 								{#each shownResults as shelter, index (shelter.code)}
-									{@const full = isShelterFull(shelter, refusedFullCodes)}
-									<li
-										id="{listboxId}-{index}"
-										role="option"
-										aria-selected={activeIndex === index}
-										aria-disabled={full || undefined}
-										class="flex min-h-14 items-start justify-between gap-3 rounded-xl border bg-white px-3 py-2.5 {full
-											? 'cursor-not-allowed border-slate-200 opacity-70'
-											: activeIndex === index
-												? 'cursor-pointer border-domain-registration-strong'
-												: 'cursor-pointer border-slate-200/80 hover:border-domain-registration-border'}"
-										onclick={() => pick(shelter)}
-										onkeydown={(event) => {
-											if (event.key === 'Enter' || event.key === ' ') {
-												event.preventDefault();
-												pick(shelter);
-											}
-										}}
-									>
-										<span class="min-w-0">
-											<span class="block text-base font-semibold text-slate-900"
-												>{@render highlighted(shelter.name)}</span
-											>
-											<span class="block text-sm text-slate-600">
-												{[
-													shelter.code,
-													[shelter.district, shelter.province].filter(Boolean).join(' '),
-													distanceText(shelter)
-												]
-													.filter(Boolean)
-													.join(' · ')}
-											</span>
-										</span>
-										{#if full}
-											<span
-												class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
-											>
-												<CircleAlert class="size-3.5" aria-hidden="true" />
-												{t.shelterFull}
-											</span>
-										{:else if shelter.capacity > 0}
-											{@render capacityBadge(shelter)}
-										{/if}
-									</li>
+									{@render optionRow(shelter, index)}
 								{/each}
 							</ul>
 							<div class="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-500">
@@ -496,4 +505,53 @@
 			{part.text}
 		{/if}
 	{/each}
+{/snippet}
+
+{#snippet optionRow(shelter: RankedOption, index: number)}
+	{@const full = isShelterFull(shelter, refusedFullCodes)}
+	<li
+		id="{listboxId}-{index}"
+		role="option"
+		aria-selected={activeIndex === index}
+		aria-disabled={full || undefined}
+		class="flex min-h-14 items-start justify-between gap-3 rounded-xl border bg-white px-3 py-2.5 {full
+			? 'cursor-not-allowed border-slate-200 opacity-70'
+			: activeIndex === index
+				? 'cursor-pointer border-domain-registration-strong'
+				: 'cursor-pointer border-slate-200/80 hover:border-domain-registration-border'}"
+		onclick={() => pick(shelter)}
+		onkeydown={(event) => {
+			if (event.key === 'Enter' || event.key === ' ') {
+				event.preventDefault();
+				pick(shelter);
+			}
+		}}
+	>
+		<span class="min-w-0">
+			<span class="block text-base font-semibold text-slate-900"
+				>{#if searchStatus === 'done'}{@render highlighted(
+						shelter.name
+					)}{:else}{shelter.name}{/if}</span
+			>
+			<span class="block text-sm text-slate-600">
+				{[
+					shelter.code,
+					[shelter.district, shelter.province].filter(Boolean).join(' '),
+					distanceText(shelter)
+				]
+					.filter(Boolean)
+					.join(' · ')}
+			</span>
+		</span>
+		{#if full}
+			<span
+				class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
+			>
+				<CircleAlert class="size-3.5" aria-hidden="true" />
+				{t.shelterFull}
+			</span>
+		{:else if shelter.capacity > 0}
+			{@render capacityBadge(shelter)}
+		{/if}
+	</li>
 {/snippet}

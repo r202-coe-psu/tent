@@ -4,6 +4,7 @@ import {
 	isShelterFull,
 	isShelterSearchQuery,
 	pickableShelters,
+	recommendShelters,
 	visibleShelterCount
 } from './shelter-picker';
 
@@ -62,5 +63,46 @@ describe('highlightParts', () => {
 		expect(highlightParts('หาดใหญ่', ' ')).toEqual([{ text: 'หาดใหญ่', match: false }]);
 		expect(highlightParts('หาดใหญ่', 'สงขลา')).toEqual([{ text: 'หาดใหญ่', match: false }]);
 		expect(highlightParts('', 'x')).toEqual([]);
+	});
+});
+
+describe('recommendShelters', () => {
+	const shelter = (
+		code: string,
+		occupied: number | null,
+		distanceKm: number | null = null,
+		available: number | null = 10
+	) => ({ code, status: 'OPEN', available, occupied, distanceKm });
+
+	it('picks the three busiest shelters without location', () => {
+		const shelters = [
+			shelter('A', 5),
+			shelter('B', 40),
+			shelter('C', null),
+			shelter('D', 12),
+			shelter('E', 30)
+		];
+		expect(recommendShelters(shelters, 'occupancy').map((s) => s.code)).toEqual(['B', 'E', 'D']);
+	});
+
+	it('picks the three nearest shelters with location, busiest first on a tie', () => {
+		const shelters = [
+			shelter('A', 50, 9),
+			shelter('B', 1, 2),
+			shelter('C', 3, null),
+			shelter('D', 4, 5),
+			shelter('E', 8, 5)
+		];
+		expect(recommendShelters(shelters, 'distance').map((s) => s.code)).toEqual(['B', 'E', 'D']);
+	});
+
+	it('never recommends a full or refused shelter', () => {
+		const shelters = [
+			shelter('A', 99, null, 0),
+			{ ...shelter('B', 80), status: 'FULL' },
+			shelter('C', 70),
+			shelter('D', 60)
+		];
+		expect(recommendShelters(shelters, 'occupancy', ['C']).map((s) => s.code)).toEqual(['D']);
 	});
 });
