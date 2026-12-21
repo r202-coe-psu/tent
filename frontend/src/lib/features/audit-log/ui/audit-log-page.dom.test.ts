@@ -131,6 +131,14 @@ describe('audit log page', () => {
 		expect(rows).toEqual([['ความจุสูงสุด', '1', '2']]);
 	});
 
+	it('names the shelter behind its code for whoever points at it', async () => {
+		render();
+		await vi.waitFor(() => expect(text()).toContain('ศูนย์ 1'));
+		const code = document.body.querySelector('tbody td:nth-child(6) button');
+		expect(code?.textContent?.trim()).toBe('SH001');
+		expect(code?.getAttribute('aria-label')).toBe('SH001 ศูนย์หนึ่ง');
+	});
+
 	it('marks an unknown actor, a central entry and an entry without details', async () => {
 		fetchMock.mockResolvedValue({
 			items: [

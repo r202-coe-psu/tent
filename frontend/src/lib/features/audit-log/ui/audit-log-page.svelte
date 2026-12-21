@@ -41,6 +41,9 @@
 
 	let props: Props = $props();
 	const allShelters = $derived(props.scope === 'all');
+	const shelterNames = $derived(
+		new Map(props.scope === 'all' ? props.shelters.map(({ code, name }) => [code, name]) : [])
+	);
 	const shelterCode = $derived(props.scope === 'shelter' ? props.shelterCode : null);
 	const ready = $derived(allShelters || Boolean(shelterCode));
 
@@ -333,7 +336,7 @@
 					aria-busy={query.isPlaceholderData}
 				>
 					<div class="hidden md:block">
-						<AuditEventTable {items} showShelter={allShelters} />
+						<AuditEventTable {items} showShelter={allShelters} {shelterNames} />
 					</div>
 					<div
 						class="rounded-xl border border-slate-200/80 bg-white px-4 py-1 shadow-2xs md:hidden"
