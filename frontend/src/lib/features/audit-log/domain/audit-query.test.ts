@@ -79,8 +79,32 @@ describe('chooseAuditView', () => {
 		});
 	});
 
-	it('falls back to the time view, also for an entity type alone', () => {
+	it('reads an entity type, an action or both from their own view', () => {
 		expect(chooseAuditView(parse({ entity_type: 'user' }))).toEqual({
+			view: 'audit_by_type',
+			prefix: ['user']
+		});
+		expect(chooseAuditView(parse({ action: 'delete' }))).toEqual({
+			view: 'audit_by_action',
+			prefix: ['delete']
+		});
+		expect(chooseAuditView(parse({ entity_type: 'user', action: 'delete' }))).toEqual({
+			view: 'audit_by_type_action',
+			prefix: ['user', 'delete']
+		});
+	});
+
+	it('keeps the target and actor views ahead of type and action', () => {
+		expect(
+			chooseAuditView(parse({ entity_type: 'user', entity_id: 'u1', action: 'delete' }))
+		).toMatchObject({ view: 'audit_by_target' });
+		expect(chooseAuditView(parse({ actor: 'sm', action: 'delete' }))).toMatchObject({
+			view: 'audit_by_actor'
+		});
+	});
+
+	it('falls back to the time view without a filter that has a view', () => {
+		expect(chooseAuditView(parse({ entity_id: 'u1' }))).toEqual({
 			view: 'audit_by_occurred_at',
 			prefix: []
 		});

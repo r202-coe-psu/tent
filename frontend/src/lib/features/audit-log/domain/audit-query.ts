@@ -74,7 +74,13 @@ export function auditLogSearchParams(filters: AuditLogFilters): URLSearchParams 
 	return params;
 }
 
-export type AuditViewName = 'audit_by_occurred_at' | 'audit_by_target' | 'audit_by_actor';
+export type AuditViewName =
+	| 'audit_by_occurred_at'
+	| 'audit_by_target'
+	| 'audit_by_actor'
+	| 'audit_by_type'
+	| 'audit_by_action'
+	| 'audit_by_type_action';
 /** `prefix` is the fixed part of the view key; `occurred_at` always comes last. */
 export type AuditViewRange = { view: AuditViewName; prefix: string[] };
 
@@ -83,6 +89,11 @@ export function chooseAuditView(query: AuditLogQuery): AuditViewRange {
 		return { view: 'audit_by_target', prefix: [query.entity_type, query.entity_id] };
 	}
 	if (query.actor) return { view: 'audit_by_actor', prefix: [query.actor] };
+	if (query.entity_type && query.action) {
+		return { view: 'audit_by_type_action', prefix: [query.entity_type, query.action] };
+	}
+	if (query.entity_type) return { view: 'audit_by_type', prefix: [query.entity_type] };
+	if (query.action) return { view: 'audit_by_action', prefix: [query.action] };
 	return { view: 'audit_by_occurred_at', prefix: [] };
 }
 

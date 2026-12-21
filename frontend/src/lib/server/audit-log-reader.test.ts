@@ -348,6 +348,28 @@ describe('queryAuditLog', () => {
 		});
 	});
 
+	it('finds an entity type or an action older than the newest 10,000 entries', async () => {
+		const old = { occurred_at: '2025-01-01T00:00:00.000Z' };
+		dbs = {
+			audit_log: { docs: [] },
+			shelter_sh001: {
+				docs: [
+					...series(10_001),
+					entry(0, { ...old, _id: 'audit:medical', target_type: 'medical' }),
+					entry(0, { ...old, _id: 'audit:delete', action: 'delete' })
+				]
+			}
+		};
+		const byType = await queryAuditLog(query({ entity_type: 'medical' }));
+		expect(byType).toMatchObject({ total: 1, capped: false });
+		expect(byType.items.map(idOf)).toEqual(['SH001:medical']);
+		const byAction = await queryAuditLog(query({ action: 'delete' }));
+		expect(byAction).toMatchObject({ total: 1, capped: false });
+		expect(byAction.items.map(idOf)).toEqual(['SH001:delete']);
+		const both = await queryAuditLog(query({ entity_type: 'medical', action: 'delete' }));
+		expect(both).toMatchObject({ total: 0, capped: false });
+	});
+
 	it('reads less from each database when there are many', async () => {
 		dbs = Object.fromEntries(
 			Array.from({ length: 200 }, (_, i) => [`shelter_sh${100 + i}`, { docs: [] }])
