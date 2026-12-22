@@ -159,7 +159,7 @@ describe('BookingTicketView (#415 Verification)', () => {
 
 		it('says the same in English', () => {
 			const block = printable(renderIn('en', stored));
-			expect(block).toContain('This slip will be removed after');
+			expect(block).toContain('This ticket will be removed after');
 			expect(block).toContain('Staff will see your name after scanning the QR');
 			expect(block).toContain(
 				'If the QR does not work, give your full name to the staff at the shelter gate'

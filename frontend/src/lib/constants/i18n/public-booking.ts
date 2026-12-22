@@ -9,9 +9,9 @@ export const PUBLIC_BOOKING_I18N = {
 		loadingShelters: 'กำลังโหลดรายชื่อศูนย์พักพิง…'
 	},
 	en: {
-		modalTitleTicket: 'Pre-registration Slip',
+		modalTitleTicket: 'Pre-registration Ticket',
 		modalTitleBook: 'Shelter Pre-registration',
-		modalDescTicket: 'Please save or download this slip',
+		modalDescTicket: 'Please save or download this ticket',
 		modalDescBook:
 			'Send your details before traveling to reduce wait times and help the shelter prepare enough food and bedding',
 		loadError: 'Failed to load shelters. Please try again.',

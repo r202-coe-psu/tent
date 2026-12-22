@@ -38,7 +38,7 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 	en: {
 		successHeaderTitle: 'Pre-registration successful',
 		successHeaderDesc:
-			'You are now counted as an expected arrival at this shelter, but you still need to pass screening on site. Please keep this slip.',
+			'You are now counted as an expected arrival at this shelter, but you still need to pass screening on site. Please keep this ticket.',
 		shelterCodeLabel: 'Shelter Code',
 		showQrInstruction: 'Show this QR code to staff to be admitted to the shelter',
 		qrAlt: 'QR code for identity verification at the shelter gate',
@@ -53,8 +53,8 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		statusActive: 'Checked in',
 		statusCancelled: 'Pre-registration cancelled',
 		downloadingBtn: 'Generating file…',
-		downloadBtn: 'Download Slip (PDF)',
-		downloadErrorFallback: 'Failed to download slip. Please try again.',
+		downloadBtn: 'Download Ticket (PDF)',
+		downloadErrorFallback: 'Failed to download ticket. Please try again.',
 		downloadPngBtn: 'Save as image (PNG)',
 		statusAwaitingShelter: 'Awaiting shelter admission',
 		unassignedShelter: 'No shelter selected',
@@ -62,14 +62,14 @@ export const PUBLIC_BOOKING_TICKET_I18N = {
 		registrationCodeLabel: 'Code',
 		memberCountLabel: 'Members',
 		memberCountValue: (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`,
-		retentionTitle: 'Booking slips stay on this device for 30 days',
+		retentionTitle: 'Booking tickets stay on this device for 30 days',
 		retentionBody:
-			'30 days after the booking date, the slip is removed from this device. Please download it or save it as a picture.',
-		retentionRemovalAtLabel: 'This slip will be removed after',
+			'30 days after the booking date, the ticket is removed from this device. Please download it or save it as a picture.',
+		retentionRemovalAtLabel: 'This ticket will be removed after',
 		nameAfterScanNote: 'Staff will see your name after scanning the QR',
 		qrFailsGiveNameNote:
 			'If the QR does not work, give your full name to the staff at the shelter gate',
 		unassignedSuccessDesc:
-			'Your details are saved, but no shelter was chosen, so a place is not guaranteed. Please keep this slip.'
+			'Your details are saved, but no shelter was chosen, so a place is not guaranteed. Please keep this ticket.'
 	}
 } as const;

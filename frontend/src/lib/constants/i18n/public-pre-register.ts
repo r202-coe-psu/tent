@@ -18,7 +18,7 @@ export const PUBLIC_PRE_REGISTER_I18N = {
 	en: {
 		pageTitle: 'Pre-registration | SmartShelter',
 		backHome: 'Back to home',
-		tabTicket: 'Registration slip',
+		tabTicket: 'Registration ticket',
 		tabNew: 'New registration',
 		tabHistory: 'My registrations',
 		heading: 'Pre-registration',
@@ -27,7 +27,7 @@ export const PUBLIC_PRE_REGISTER_I18N = {
 		ticketsClaimedToast:
 			'Your registration was confirmed at the shelter, so it has been removed from this device.',
 		loadError: 'Could not load shelters. Please try again.',
-		verifiedToast: 'Confirmed at the shelter. The slip has been removed from this device.',
+		verifiedToast: 'Confirmed at the shelter. The ticket has been removed from this device.',
 		registerAnother: 'Register another family',
 		viewAllTickets: 'View all saved registrations',
 		loadingShelters: 'Loading shelters…'
@@ -51,8 +51,7 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 		verifiedToast: 'ยืนยันที่ศูนย์แล้ว ระบบได้ลบใบลงทะเบียนนี้ออกจากอุปกรณ์เรียบร้อย',
 		statusVerified:
 			'ใบลงทะเบียนนี้ได้รับการยืนยันเข้าศูนย์พักพิงแล้ว ระบบได้ลบข้อมูลออกจากอุปกรณ์เรียบร้อย',
-		statusNotFound:
-			'ไม่พบใบลงทะเบียนนี้ในระบบ (อาจหมดอายุหรือถูกลบแล้ว) หากไม่ใช้แล้วสามารถลบออกจากอุปกรณ์ได้เอง',
+		statusNotFound: 'ยังไม่พบใบลงทะเบียนนี้ในระบบ กรุณาแสดง QR ให้เจ้าหน้าที่ของศูนย์',
 		statusPending: 'ใบลงทะเบียนนี้ยังอยู่ระหว่างรอการยืนยันเข้าพักที่ศูนย์',
 		statusCheckFailed: 'ไม่สามารถตรวจสอบสถานะได้ในขณะนี้',
 		backToList: 'กลับไปยังรายการใบลงทะเบียนทั้งหมด',
@@ -74,37 +73,37 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 	en: {
 		ticketsClaimedToast:
 			'Your registration was confirmed at the shelter, so it has been removed from this device.',
-		confirmRemove: 'Remove this registration slip from this device?',
+		confirmRemove: 'Remove this registration ticket from this device?',
 		clearDevice: 'Clear this device',
-		clearDeviceTitle: 'Remove every registration slip from this device?',
+		clearDeviceTitle: 'Remove every registration ticket from this device?',
 		clearDeviceDesc:
-			'Every slip on this device will be removed and cannot be restored. If you have not checked in yet, note down the codes first.',
+			'Every ticket on this device will be removed and cannot be restored. If you have not checked in yet, note down the codes first.',
 		clearDeviceCancel: 'Cancel',
 		clearDeviceConfirm: 'Remove all',
-		clearedDeviceToast: 'All registration slips were removed from this device',
+		clearedDeviceToast: 'All registration tickets were removed from this device',
 		confirmVerified:
-			'Have you already used this slip to check in at the shelter?\n\nThe slip will be removed from this device.',
-		verifiedToast: 'Confirmed at the shelter. The slip has been removed from this device.',
+			'Have you already used this ticket to check in at the shelter?\n\nThe ticket will be removed from this device.',
+		verifiedToast: 'Confirmed at the shelter. The ticket has been removed from this device.',
 		statusVerified:
 			'This registration was confirmed at the shelter, so it has been removed from this device.',
 		statusNotFound:
-			'This registration was not found (it may have expired or been deleted). You can remove it from this device yourself.',
+			'This registration was not found in the system yet. Please show the QR code to the shelter staff.',
 		statusPending: 'This registration is still waiting to be confirmed at the shelter.',
 		statusCheckFailed: 'Could not check the status right now.',
-		backToList: 'Back to all registration slips',
-		title: 'My registration slips',
+		backToList: 'Back to all registration tickets',
+		title: 'My registration tickets',
 		subtitle: 'Tap to open the QR for staff',
 		newBooking: 'New registration',
-		emptyTitle: 'No registration slips yet',
+		emptyTitle: 'No registration tickets yet',
 		emptyDesc: 'After you register, the QR is saved here.',
 		startBooking: 'Register now',
 		unassignedBadge: 'No shelter yet',
 		unassignedShelter: 'No shelter selected',
 		memberCount: (count: number) => `${count} ${count === 1 ? 'person' : 'people'}`,
-		checkStatusTitle: 'Check whether this slip has been confirmed at the shelter',
+		checkStatusTitle: 'Check whether this ticket has been confirmed at the shelter',
 		checkStatus: 'Check status',
-		markVerifiedTitle: 'Mark this slip as used and remove it from this device',
+		markVerifiedTitle: 'Mark this ticket as used and remove it from this device',
 		markVerified: 'Confirmed',
-		removeAria: 'Remove registration slip'
+		removeAria: 'Remove registration ticket'
 	}
 } as const;
