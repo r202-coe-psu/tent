@@ -4,7 +4,6 @@
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
 	import Plus from '@lucide/svelte/icons/plus';
 	import QrCode from '@lucide/svelte/icons/qr-code';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Users from '@lucide/svelte/icons/users';
 	import { onMount } from 'svelte';
@@ -19,7 +18,6 @@
 		getStoredTickets,
 		removeStoredTicket
 	} from '../data/ticket-storage';
-	import { checkTicketStatus } from '../data/public-register.api';
 	import { syncStoredTicketStatuses } from '../application/ticket-sync';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { PUBLIC_TICKET_HISTORY_I18N } from '$lib/constants/i18n';
@@ -37,7 +35,6 @@
 
 	let tickets = $state<StoredTicket[]>([]);
 	let selectedTicket = $state<StoredTicket | null>(null);
-	let checkingCode = $state<string | null>(null);
 	let clearDialogOpen = $state(false);
 
 	onMount(() => {
@@ -87,32 +84,6 @@
 			}
 			onTicketsChange?.();
 			toast.success(copy.verifiedToast);
-		}
-	}
-
-	async function handleCheckStatus(code: string, e?: MouseEvent) {
-		e?.stopPropagation();
-		checkingCode = code;
-		try {
-			const res = await checkTicketStatus(code);
-			if (res.verified) {
-				removeStoredTicket(code);
-				tickets = getStoredTickets();
-				if (selectedTicket?.code === code) {
-					selectedTicket = null;
-				}
-				onTicketsChange?.();
-				toast.success(copy.statusVerified);
-			} else if (res.notFound) {
-				// Keep the ticket — the user can delete it manually; never auto-drop the only QR.
-				toast.info(copy.statusNotFound);
-			} else {
-				toast.info(copy.statusPending);
-			}
-		} catch {
-			toast.error(copy.statusCheckFailed);
-		} finally {
-			checkingCode = null;
 		}
 	}
 
@@ -248,15 +219,12 @@
 						>
 							<Button
 								type="button"
-								variant="outline"
 								size="sm"
-								title={copy.checkStatusTitle}
-								class="h-9 min-h-9 flex-1 gap-1 px-2 text-xs font-semibold sm:h-8 sm:min-h-0 sm:flex-none"
-								disabled={checkingCode === t.code}
-								onclick={(e) => handleCheckStatus(t.code, e)}
+								class="h-9 min-h-9 flex-1 gap-1 px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0 sm:flex-none"
+								onclick={() => (selectedTicket = t)}
 							>
-								<RefreshCw class="size-3.5 {checkingCode === t.code ? 'animate-spin' : ''}" />
-								<span class="hidden sm:inline">{copy.checkStatus}</span>
+								<QrCode class="size-3.5" />
+								<span>{copy.viewQr}</span>
 							</Button>
 							<Button
 								type="button"

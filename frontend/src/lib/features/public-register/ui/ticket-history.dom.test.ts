@@ -63,7 +63,7 @@ describe('TicketHistory clear this device (#1516)', () => {
 		expect(document.body.textContent).toContain('T-1');
 		expect(document.body.textContent).toContain('T-2');
 
-		await click(byText('ล้างข้อมูลในเครื่องนี้'));
+		await click(byText('ลบใบลงทะเบียนทั้งหมด'));
 		expect(document.body.textContent).toContain('ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้?');
 
 		await click(byText('ยกเลิก'));
@@ -71,7 +71,7 @@ describe('TicketHistory clear this device (#1516)', () => {
 		expect(document.body.textContent).toContain('T-1');
 		expect(onTicketsChange).not.toHaveBeenCalled();
 
-		await click(byText('ล้างข้อมูลในเครื่องนี้'));
+		await click(byText('ลบใบลงทะเบียนทั้งหมด'));
 		await click(byText('ลบทั้งหมด'));
 
 		expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
@@ -88,6 +88,12 @@ describe('TicketHistory clear this device (#1516)', () => {
 		expect(text).toContain('3 คน');
 		const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
 		expect(stored[0]).not.toHaveProperty('first_name');
+	});
+
+	it('opens the ticket from the View QR button', async () => {
+		await click(byText('ดู QR'));
+		expect(document.body.textContent).toContain('กลับไปยังรายการใบลงทะเบียนทั้งหมด');
+		expect(document.body.textContent).not.toContain('ลบใบลงทะเบียนทั้งหมด');
 	});
 
 	it('shows the booking time in the UI language, with no Thai month in English', async () => {
