@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { authorizeSession, serviceOrHttpError } from '$lib/server/couch-admin';
+import { authorizeSession, ServiceError, serviceOrHttpError } from '$lib/server/couch-admin';
 import { auditShelterScope } from '$lib/server/audit-log-scope';
 import { auditAuthorsIn } from '$lib/server/audit-log-reader';
 import { AUDIT_CENTRAL_SCOPE } from '$lib/features/audit-log/server';
@@ -12,7 +12,11 @@ export const prerender = false;
 export const GET: RequestHandler = async ({ request, url }) => {
 	try {
 		const caller = await authorizeSession(request.headers.get('cookie'));
-		const requested = url.searchParams.get('shelter_code')?.trim() || undefined;
+		const raw = url.searchParams.get('shelter_code')?.trim() || undefined;
+		if (raw && raw !== AUDIT_CENTRAL_SCOPE && !/^[A-Za-z0-9_-]+$/.test(raw)) {
+			throw new ServiceError('VALIDATION', 'shelter_code is not valid');
+		}
+		const requested = raw && raw !== AUDIT_CENTRAL_SCOPE ? raw.toUpperCase() : raw;
 		const scope = auditShelterScope(caller, requested);
 		// A shelter's filter names only the system admins who acted there, not every one of them.
 		const shelter = scope && scope !== AUDIT_CENTRAL_SCOPE ? scope : undefined;

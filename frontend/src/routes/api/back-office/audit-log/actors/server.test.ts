@@ -31,6 +31,7 @@ describe('GET /api/back-office/audit-log/actors', () => {
 	it.each([
 		['', undefined, undefined],
 		['?shelter_code=SH002', 'SH002', expect.any(Function)],
+		['?shelter_code=sh002', 'SH002', expect.any(Function)],
 		['?shelter_code=_central', '_central', undefined]
 	])('gives a system admin the actors of any scope (%s)', async (search, scope, acted) => {
 		sessionMock.mockResolvedValue(sa);
@@ -38,6 +39,13 @@ describe('GET /api/back-office/audit-log/actors', () => {
 		expect(res.status).toBe(200);
 		expect(await res.json()).toEqual([{ name: 'a', display_name: 'ก' }]);
 		expect(actorsMock).toHaveBeenCalledWith(scope, acted);
+	});
+
+	it('refuses a shelter_code that is not a plain code', async () => {
+		sessionMock.mockResolvedValue(sa);
+		const res = await call('?shelter_code=a/../_users');
+		expect(res.status).toBe(422);
+		expect(actorsMock).not.toHaveBeenCalled();
 	});
 
 	it('keeps a manager inside the shelter they manage', async () => {
