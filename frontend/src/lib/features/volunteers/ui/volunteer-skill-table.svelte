@@ -33,8 +33,8 @@
 			<Table.Header class="border-b border-border bg-muted/50 font-bold text-muted-foreground">
 				<Table.Row class="hover:bg-transparent">
 					<Table.Head class="w-12 text-center">#</Table.Head>
-					<Table.Head class="w-48">รหัสทักษะ (Value / Key)</Table.Head>
-					<Table.Head>ชื่อทักษะ (Label & Description)</Table.Head>
+					<Table.Head class="w-48">รหัสทักษะ</Table.Head>
+					<Table.Head>ชื่อทักษะ</Table.Head>
 					<Table.Head class="w-44">ประเภททักษะ</Table.Head>
 					<Table.Head class="w-28 text-center">สถานะ</Table.Head>
 					<Table.Head class="w-36 text-right">การจัดการ</Table.Head>
@@ -52,7 +52,7 @@
 						</Table.Cell>
 						<Table.Cell>
 							<span
-								class="inline-block rounded-md border border-border/80 bg-muted px-2.5 py-1 font-mono text-2xs font-bold text-foreground"
+								class="inline-block rounded-md border border-border/80 bg-muted px-2.5 py-1 font-mono text-xs font-bold text-foreground"
 							>
 								{item.code}
 							</span>
@@ -63,19 +63,21 @@
 									>{formatMasterLabel(item, 'th')}</span
 								>
 								{#if item.label_en && item.label_en !== item.label_th}
-									<span class="text-2xs text-muted-foreground">({item.label_en})</span>
+									<span class="text-xs font-normal text-muted-foreground">({item.label_en})</span>
 								{/if}
 								{#if item.is_default}
 									<Badge
 										variant="outline"
-										class="inline-flex items-center gap-1 rounded-full border-primary/20 bg-primary/10 px-2 py-0.5 text-3xs font-bold text-primary"
+										class="inline-flex items-center gap-1 rounded-full border-primary/20 bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary"
 									>
 										<Star class="h-2.5 w-2.5 fill-primary" /> ค่าเริ่มต้น
 									</Badge>
 								{/if}
 							</div>
 							{#if item.description}
-								<p class="mt-0.5 line-clamp-2 text-2xs leading-relaxed text-muted-foreground">
+								<p
+									class="mt-0.5 line-clamp-2 text-xs leading-relaxed font-normal text-muted-foreground"
+								>
 									{item.description}
 								</p>
 							{/if}
@@ -84,15 +86,15 @@
 							{#if isControlled}
 								<Badge
 									variant="outline"
-									class="inline-flex items-center gap-1.5 rounded-full border-warning/30 bg-warning/15 px-2.5 py-1 text-2xs font-bold text-warning-foreground"
+									class="inline-flex items-center gap-1.5 rounded-full border-warning/30 bg-warning/15 px-2.5 py-1 text-xs font-bold text-warning-foreground"
 								>
 									<ShieldAlert class="h-3 w-3 shrink-0" />
-									ทักษะควบคุม
+									ต้องตรวจใบรับรอง
 								</Badge>
 							{:else}
 								<Badge
 									variant="outline"
-									class="inline-flex items-center gap-1.5 rounded-full border-success/20 bg-success/10 px-2.5 py-1 text-2xs font-bold text-success"
+									class="inline-flex items-center gap-1.5 rounded-full border-success/20 bg-success/10 px-2.5 py-1 text-xs font-bold text-success"
 								>
 									<Sparkles class="h-3 w-3 shrink-0" />
 									ทักษะทั่วไป
@@ -101,12 +103,12 @@
 						</Table.Cell>
 						<Table.Cell class="text-center">
 							{#if isActive}
-								<span class="inline-flex items-center gap-1 text-2xs font-bold text-success">
+								<span class="inline-flex items-center gap-1 text-xs font-bold text-success">
 									<span class="h-1.5 w-1.5 rounded-full bg-success"></span> ใช้งาน
 								</span>
 							{:else}
 								<span
-									class="inline-flex items-center gap-1 text-2xs font-bold text-muted-foreground"
+									class="inline-flex items-center gap-1 text-xs font-bold text-muted-foreground"
 								>
 									<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground"></span> ปิดใช้งาน
 								</span>

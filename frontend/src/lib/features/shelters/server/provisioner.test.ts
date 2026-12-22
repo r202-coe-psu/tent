@@ -332,5 +332,6 @@ describe('provisionShelter seeding', () => {
 			'SH005'
 		);
 		expect(result.steps.map((s) => s.step)).toContain('design-dashboard');
+		expect(result.steps.map((s) => s.step)).toContain('volunteer-mango');
 	});
 });

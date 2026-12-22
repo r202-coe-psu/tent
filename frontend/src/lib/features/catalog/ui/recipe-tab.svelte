@@ -314,7 +314,7 @@
 							<Table.Row class="text-xs font-semibold text-slate-600">
 								<Table.Head class="px-4 py-3">สูตรอาหาร</Table.Head>
 								<Table.Head class="px-4 py-3">วัตถุดิบ</Table.Head>
-								<Table.Head class="px-4 py-3">ผลิตมาตรฐาน</Table.Head>
+								<Table.Head class="px-4 py-3">ปริมาณที่ได้ต่อสูตร</Table.Head>
 								<Table.Head class="px-4 py-3">ที่มา</Table.Head>
 								<Table.Head class="px-4 py-3">สถานะ</Table.Head>
 								<Table.Head class="w-10 px-3 py-3">
@@ -421,7 +421,7 @@
 
 				<dl class="grid grid-cols-3 gap-2">
 					<div class="rounded-xl border border-slate-200/80 bg-slate-50 p-2.5">
-						<dt class="text-xs text-slate-500">ผลิตมาตรฐาน</dt>
+						<dt class="text-xs text-slate-500">ปริมาณที่ได้ต่อสูตร</dt>
 						<dd class="mt-0.5 text-lg font-bold text-slate-900 tabular-nums">
 							{selected.standard_portions}
 							<span class="text-xs font-normal text-slate-500">ที่</span>
@@ -531,7 +531,7 @@
 					</Button>
 				{/if}
 				<Sheet.Title class="text-xl font-bold text-slate-900">
-					{sheetMode === 'create' ? 'เพิ่มสูตรอาหารมาตรฐาน (BOM)' : 'แก้ไขสูตรอาหารมาตรฐาน (BOM)'}
+					{sheetMode === 'create' ? 'เพิ่มสูตรอาหารมาตรฐาน' : 'แก้ไขสูตรอาหารมาตรฐาน'}
 				</Sheet.Title>
 				<Sheet.Description class="text-sm text-slate-500">
 					{sheetMode === 'edit' ? (selected?.label ?? '') : 'กำหนดวัตถุดิบและยอดผลิตมาตรฐาน'}

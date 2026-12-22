@@ -223,7 +223,7 @@ test.describe(
 
 			await buildCustomBatch(page, '2');
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(RECIPE);
+			await page.getByLabel('ชื่อเมนู').fill(RECIPE);
 			await page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 
 			await expect(page.getByText(`บันทึกสูตร "${RECIPE}" เรียบร้อยแล้ว`)).toBeVisible();
@@ -253,7 +253,7 @@ test.describe(
 
 			await buildCustomBatch(page, '1');
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(`  ${RECIPE.toUpperCase()}  `);
+			await page.getByLabel('ชื่อเมนู').fill(`  ${RECIPE.toUpperCase()}  `);
 			await page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 
 			await expect(page.getByText(/จึงไม่บันทึกซ้ำ/)).toBeVisible();
@@ -278,7 +278,7 @@ test.describe(
 
 			await buildCustomBatch(page, '1');
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(retryRecipe);
+			await page.getByLabel('ชื่อเมนู').fill(retryRecipe);
 			const submit = page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' });
 			await submit.click();
 			await expect(page.getByText(`บันทึกสูตร "${retryRecipe}" เรียบร้อยแล้ว`)).toBeVisible();
@@ -308,7 +308,7 @@ test.describe(
 
 			await buildCustomBatch(page, '1');
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(editedRecipe);
+			await page.getByLabel('ชื่อเมนู').fill(editedRecipe);
 			const submit = page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' });
 			await submit.click();
 			await expect(
@@ -345,7 +345,7 @@ test.describe(
 
 			await buildCustomBatch(page, '1');
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(failedRecipe);
+			await page.getByLabel('ชื่อเมนู').fill(failedRecipe);
 			await page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 
 			await expect(
@@ -370,7 +370,7 @@ test.describe(
 			const checkbox = page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' });
 			await checkbox.check();
 
-			await page.getByRole('tab', { name: 'เลือกจากฐานสูตร (BOM)' }).click();
+			await page.getByRole('tab', { name: 'เลือกจากฐานสูตร' }).click();
 			await page.getByRole('tab', { name: 'สร้างสูตรเอง' }).click();
 
 			await expect(checkbox).not.toBeChecked();
@@ -388,7 +388,7 @@ test.describe(
 			await page.getByRole('checkbox', { name: 'บันทึกเป็นสูตรใหม่' }).check();
 			await page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 
-			await expect(page.getByText('กรุณาระบุชื่อเมนูที่แสดง เพื่อใช้เป็นชื่อสูตร')).toBeVisible();
+			await expect(page.getByText('กรุณาระบุชื่อเมนู เพื่อใช้เป็นชื่อสูตร')).toBeVisible();
 			expect(await mealPlansOfRun(), 'no plan opened').toHaveLength(plansBefore);
 		});
 
@@ -408,7 +408,7 @@ test.describe(
 
 			await addIngredient(page, '1');
 			await checkbox.check();
-			await page.getByLabel('ชื่อเมนูที่แสดง').fill(variant);
+			await page.getByLabel('ชื่อเมนู').fill(variant);
 			await page.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 
 			await expect(page.getByText(`บันทึกสูตร "${variant}" เรียบร้อยแล้ว`)).toBeVisible();
@@ -441,9 +441,7 @@ test.describe(
 
 			await page.getByRole('button', { name: 'เพิ่มสูตรอาหาร' }).click();
 			const sheet = page.getByRole('dialog');
-			await expect(
-				sheet.getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน (BOM)' })
-			).toBeVisible();
+			await expect(sheet.getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน' })).toBeVisible();
 			await expect(sheet.getByText('คุณไม่มีสิทธิ์เข้าถึงส่วนนี้')).toHaveCount(0);
 			await page.keyboard.press('Escape');
 			await expect(sheet).toHaveCount(0);

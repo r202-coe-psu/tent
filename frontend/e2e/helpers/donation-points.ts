@@ -156,14 +156,14 @@ export async function bookTypedAsDonor(
 	}
 ): Promise<PointBooking> {
 	await openShelter(page, opts.shelter);
-	await page.getByRole('button', { name: 'บริจาคสิ่งของอื่นๆ' }).click();
+	await page.getByRole('button', { name: 'บริจาคสิ่งของอื่น ๆ' }).click();
 	await expect(page.getByRole('heading', { name: 'ส่วนที่ 1: ข้อมูลผู้บริจาค' })).toBeVisible();
 	await page.locator('#donor-name').fill(opts.donorName);
 	await page.locator('#donor-phone').fill(opts.phone);
 
 	for (const [index, itemName] of opts.itemNames.entries()) {
 		if (index > 0) await page.getByRole('button', { name: 'เพิ่มรายการสิ่งของ' }).click();
-		await page.getByRole('textbox', { name: 'ประเภทสิ่งของ' }).nth(index).fill(itemName);
+		await page.getByRole('textbox', { name: 'ชื่อสิ่งของ' }).nth(index).fill(itemName);
 		await page
 			.getByRole('button', { name: /^หน่วย/ })
 			.nth(index)

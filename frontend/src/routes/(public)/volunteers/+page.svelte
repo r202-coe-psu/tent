@@ -233,7 +233,6 @@
 
 					<div class="mt-4 space-y-3.5">
 						<div class="flex gap-2.5">
-							<span class="text-sm">🍱</span>
 							<div>
 								<h4 class="text-xs font-bold text-foreground">{t.welfareMealTitle}</h4>
 								<p class="text-xs text-muted-foreground">
@@ -242,7 +241,6 @@
 							</div>
 						</div>
 						<div class="flex gap-2.5">
-							<span class="text-sm">💧</span>
 							<div>
 								<h4 class="text-xs font-bold text-foreground">{t.welfareWaterTitle}</h4>
 								<p class="text-xs text-muted-foreground">
@@ -251,7 +249,6 @@
 							</div>
 						</div>
 						<div class="flex gap-2.5">
-							<span class="text-sm">🦺</span>
 							<div>
 								<h4 class="text-xs font-bold text-foreground">{t.welfareGearTitle}</h4>
 								<p class="text-xs text-muted-foreground">

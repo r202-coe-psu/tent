@@ -305,8 +305,11 @@ function stubApi(
 	return fetchMock;
 }
 
-async function openBooking() {
-	instance = mount(ScanStation, { target: document.body, props: { initialQuery: 'DN-206' } });
+async function openBooking(channel?: 'm6') {
+	instance = mount(ScanStation, {
+		target: document.body,
+		props: { initialQuery: 'DN-206', channel }
+	});
 	for (let i = 0; i < 5; i++) {
 		await settle();
 		await new Promise((resolve) => setTimeout(resolve, 0));
@@ -611,6 +614,45 @@ describe('scan-station point by point (CR-206)', () => {
 		expect(toastMock.success).toHaveBeenCalledWith(expect.stringContaining('ปิดใบ DN-206 แล้ว'));
 	});
 
+	describe('the page a booking belongs to (CR-274 FR-8, D-2)', () => {
+		// Decision sync 2026-12-15: the "บริจาค" page receives M6 deliveries too.
+		it('opens an m6 booking on the donation page as well', async () => {
+			stubApi({ booking_ref: 'DN-206', status: 'verifying', channel: 'm6', items: [] });
+			await openBooking();
+			expect(toastMock.error).not.toHaveBeenCalled();
+			expect(document.querySelector('[data-testid="close-m6-empty-button"]')).not.toBeNull();
+		});
+
+		it('turns any other booking away on the central warehouse page', async () => {
+			stubApi({ booking_ref: 'DN-206', status: 'verifying', channel: 'walk_in', items: [] });
+			await openBooking('m6');
+			expect(toastMock.error).toHaveBeenCalledWith(expect.stringContaining('"บริจาค"'));
+		});
+
+		it('has no walk-in button on the central warehouse page', async () => {
+			vi.stubGlobal('fetch', vi.fn());
+			instance = mount(ScanStation, { target: document.body, props: { channel: 'm6' } });
+			await settle();
+			expect(buttonIn(document.body, 'รับบริจาคหน้าเคาน์เตอร์')).toBeUndefined();
+		});
+
+		it('speaks of the M6 request code, not a donor booking, on the central warehouse page', async () => {
+			vi.stubGlobal('fetch', vi.fn());
+			instance = mount(ScanStation, {
+				target: document.body,
+				props: { channel: 'm6', onClose: () => {} }
+			});
+			await settle();
+			const body = document.body.textContent ?? '';
+			expect(body).toContain('กลับไปรายการสิ่งของจากคลังกลาง');
+			expect(body).toContain('เลขคำขอเบิก');
+			expect(body).not.toContain('ผู้บริจาค');
+			expect(document.querySelector<HTMLInputElement>('#scan-booking-ref')?.placeholder).toBe(
+				'หรือกรอกเลขคำขอเบิก'
+			);
+		});
+	});
+
 	describe('an m6 (central warehouse) booking — D19 / D20', () => {
 		const m6Booking = (extra: Record<string, unknown> = {}) => ({
 			rev: '3-abc',
@@ -632,7 +674,7 @@ describe('scan-station point by point (CR-206)', () => {
 
 		it('offers no reject, but a close "ไม่ได้รับของ" while nothing is recorded', async () => {
 			stubApi(m6Booking());
-			await openBooking();
+			await openBooking('m6');
 
 			expect(document.body.textContent).toContain('คลังกลาง M6 · คลังกลาง A');
 			expect(buttonIn(document.body, 'ปฏิเสธคำขอ')).toBeUndefined();
@@ -641,7 +683,7 @@ describe('scan-station point by point (CR-206)', () => {
 
 		it('closes through the close route only after the confirm dialog', async () => {
 			const fetchMock = stubApi(m6Booking(), { success: true, donation: { status: 'received' } });
-			await openBooking();
+			await openBooking('m6');
 
 			document.querySelector<HTMLButtonElement>('[data-testid="close-m6-empty-button"]')!.click();
 			await settle();
@@ -665,7 +707,7 @@ describe('scan-station point by point (CR-206)', () => {
 
 		it('a donor booking with no receipt gets no ไม่ได้รับของ close', async () => {
 			stubApi(splitBooking());
-			await openBooking();
+			await openBooking('m6');
 			expect(document.querySelector('[data-testid="close-m6-empty-button"]')).toBeNull();
 		});
 	});
