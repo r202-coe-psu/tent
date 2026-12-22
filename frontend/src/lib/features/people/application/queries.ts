@@ -288,6 +288,8 @@ export const usePatchEvacuee = () => {
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuee(evacuee._id) });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
+			// Joining or leaving a family changes the status derived from its members.
+			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
@@ -403,6 +405,28 @@ export const useChangeEvacueeZone = () => {
 			qc.invalidateQueries({ queryKey: auditLogKeys.all });
 			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuees'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.evacuee(evacuee._id) });
+			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
+			qc.invalidateQueries({ queryKey: peopleKeys.households() });
+		}
+	}));
+};
+
+export const useChangeHouseholdZone = () => {
+	const qc = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: ({
+			householdId,
+			ctx,
+			zone
+		}: {
+			householdId: string;
+			ctx: AuthorContext;
+			zone: string;
+		}) => peopleRepository().changeHouseholdZone(householdId, ctx, zone),
+		// Settled, not success: a partly failed move has still moved some people.
+		onSettled: () => {
+			qc.invalidateQueries({ queryKey: auditLogKeys.all });
+			qc.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
 			qc.invalidateQueries({ queryKey: peopleKeys.households() });
 		}
@@ -665,6 +689,7 @@ export const useUpdateHousehold = () => {
 	return createMutation(() => ({
 		mutationFn: (household: Household) => peopleRepository().updateHousehold(household),
 		onSuccess: (household) => {
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.household(household._id) });
 		}
@@ -677,6 +702,7 @@ export const usePatchHousehold = () => {
 		mutationFn: ({ id, patch }: { id: string; patch: HouseholdPatch }) =>
 			peopleRepository().patchHousehold(id, patch),
 		onSuccess: (household) => {
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.household(household._id) });
 		}

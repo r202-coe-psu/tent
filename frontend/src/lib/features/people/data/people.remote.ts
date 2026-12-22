@@ -34,6 +34,8 @@ import {
 	matchesEvacueeSearch,
 	formatPersonName,
 	assertEvacueeHouseholdAssignment,
+	assertHouseholdEditable,
+	planHouseholdZoneMove,
 	assertHouseholdStatusTransition,
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
@@ -89,6 +91,7 @@ import type {
 	EvacueePatch,
 	HouseholdFilters,
 	HouseholdPatch,
+	HouseholdZoneMoveResult,
 	HouseholdSearchLabels,
 	MedicalPatch,
 	PeopleRepository,
@@ -935,6 +938,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(householdId);
 		if (!latestDoc) return;
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		if (latest.status === 'merged') return;
 		const members = await this.listHouseholdMembers(householdId);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		if (derived === latest.status) return;
@@ -945,6 +949,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(household._id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		assertHouseholdEditable(latest);
 		const members = await this.listHouseholdMembers(household._id);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		const next = { ...household, status: derived, _rev: latest._rev };
@@ -958,6 +963,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		assertHouseholdEditable(latest);
 		const members = await this.listHouseholdMembers(id);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		// Patch may carry status; derived member stays always win (CR-112 A2).
@@ -1362,6 +1368,30 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const updated = await this.repo.put(applyMovementToStay(latest, movement));
 		await this.refreshDerivedHouseholdStatus(updated.household_id);
 		return updated;
+	}
+	async changeHouseholdZone(
+		householdId: string,
+		ctx: AuthorContext,
+		zone: string
+	): Promise<HouseholdZoneMoveResult> {
+		const household = await this.getHousehold(householdId);
+		if (!household) throw new Error('ไม่พบข้อมูลครอบครัว');
+		assertHouseholdEditable(household);
+		const target = zone.trim();
+		if (!target) throw new Error('การเปลี่ยนโซนต้องระบุโซนปลายทาง');
+
+		const members = await this.listHouseholdMembers(householdId);
+		const { movers, skipped } = planHouseholdZoneMove(members, target);
+		const result: HouseholdZoneMoveResult = { moved: [], skipped, failed: [] };
+		// One at a time: every move also refreshes the same household doc.
+		for (const evacuee of movers) {
+			try {
+				result.moved.push(await this.changeEvacueeZone(evacuee, ctx, target));
+			} catch (error) {
+				result.failed.push({ evacuee, error });
+			}
+		}
+		return result;
 	}
 
 	/**
@@ -1893,9 +1923,8 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!sourceHh) throw new Error('ไม่พบครอบครัวต้นทาง');
 		const targetHh = await this.getHousehold(targetHouseholdId);
 		if (!targetHh) throw new Error('ไม่พบครอบครัวปลายทาง');
-		if (sourceHh.status === 'merged') {
-			throw new Error('ครอบครัวต้นทางถูกรวมเข้ากับครอบครัวอื่นแล้ว');
-		}
+		assertHouseholdEditable(sourceHh);
+		assertHouseholdEditable(targetHh);
 
 		// 1. Get all members of source household
 		const sourceMembers = await this.listHouseholdMembers(sourceHouseholdId);

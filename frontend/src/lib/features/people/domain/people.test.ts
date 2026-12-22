@@ -47,6 +47,7 @@ import {
 	migrateHouseholdV3ToV4,
 	checkEvacueeHouseholdConflict,
 	assertEvacueeHouseholdAssignment,
+	planHouseholdZoneMove,
 	assertHouseholdStatusTransition,
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
@@ -2559,5 +2560,31 @@ describe('buildKioskSelfCheckout (#1401)', () => {
 
 	it('refuses an empty reason', () => {
 		expect(() => buildKioskSelfCheckout(evacueeIn('active'), kioskCtx, '   ')).toThrow(/เหตุผล/);
+	});
+});
+
+describe('planHouseholdZoneMove', () => {
+	const at = (id: string, status: StayStatus, zone: string | null) =>
+		({ _id: id, current_stay: { status, zone, since: '2026-12-22T03:00:00.000Z' } }) as Evacuee;
+	const family = [
+		at('evacuee:a', 'active', 'A1'),
+		at('evacuee:b', 'room_confirmed', 'B1'),
+		at('evacuee:c', 'temporary_leave', 'A1'),
+		at('evacuee:d', 'pre_registered', null)
+	];
+
+	it('moves people staying and says why each other person is skipped', () => {
+		const plan = planHouseholdZoneMove(family);
+		expect(plan.movers.map((e) => e._id)).toEqual(['evacuee:a', 'evacuee:b']);
+		expect(plan.skipped.map((s) => [s.evacuee._id, s.reason])).toEqual([
+			['evacuee:c', 'temporary_leave'],
+			['evacuee:d', 'pre_registered']
+		]);
+	});
+
+	it('skips a person already in the chosen zone', () => {
+		const plan = planHouseholdZoneMove(family, 'B1');
+		expect(plan.movers.map((e) => e._id)).toEqual(['evacuee:a']);
+		expect(plan.skipped[0]).toMatchObject({ evacuee: { _id: 'evacuee:b' }, reason: 'same_zone' });
 	});
 });

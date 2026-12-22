@@ -627,6 +627,20 @@ export function isActiveHouseholdStatus(status: HouseholdStatus): boolean {
 	return ACTIVE_HOUSEHOLD_STATUSES.includes(status);
 }
 
+/** Closed families are read-only: `merged` is final, `cancelled` reopens only via its members (CR-112 A1). */
+export function isHouseholdReadOnly(status: HouseholdStatus): boolean {
+	return status === 'merged' || status === 'cancelled';
+}
+
+export function assertHouseholdEditable(household: Pick<Household, 'status'>): void {
+	if (!isHouseholdReadOnly(household.status)) return;
+	throw new Error(
+		household.status === 'merged'
+			? 'ครอบครัวนี้ถูกรวมเข้าครอบครัวอื่นแล้ว จึงเปิดดูได้อย่างเดียว'
+			: 'ครอบครัวนี้ถูกยกเลิกแล้ว จึงเปิดดูได้อย่างเดียว'
+	);
+}
+
 /**
  * Returns a conflict only when assigning an evacuee away from an active household
  * that still has other members. A solo membership can be moved and the repository
@@ -2189,6 +2203,32 @@ export function canChangeEvacueeZone(evacuee: Evacuee): boolean {
 	return (ZONE_CHANGE_ELIGIBLE_STATUSES as readonly StayStatus[]).includes(
 		evacuee.current_stay.status
 	);
+}
+
+/** Why a member stays put in a family zone move: their stay status, or already being there. */
+export type ZoneMoveSkipReason = StayStatus | 'same_zone';
+
+export type HouseholdZoneMovePlan = {
+	movers: Evacuee[];
+	skipped: { evacuee: Evacuee; reason: ZoneMoveSkipReason }[];
+};
+
+/** Who a family zone move takes along. Without `zone` yet, only the stay status decides. */
+export function planHouseholdZoneMove(
+	members: readonly Evacuee[],
+	zone?: string
+): HouseholdZoneMovePlan {
+	const plan: HouseholdZoneMovePlan = { movers: [], skipped: [] };
+	for (const evacuee of members) {
+		if (!canChangeEvacueeZone(evacuee)) {
+			plan.skipped.push({ evacuee, reason: evacuee.current_stay.status });
+		} else if (zone && evacuee.current_stay.zone === zone) {
+			plan.skipped.push({ evacuee, reason: 'same_zone' });
+		} else {
+			plan.movers.push(evacuee);
+		}
+	}
+	return plan;
 }
 
 export function canTransferOutEvacuee(evacuee: Evacuee): boolean {
