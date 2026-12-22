@@ -1,5 +1,5 @@
 import { touch, type AuthorContext } from '$lib/db/model';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 import {
 	CONSENT_NOTICE_VERSION,
 	EVACUEE_SCHEMA_V,
@@ -45,19 +45,18 @@ export function planSearchVisibilityChange(
 		next = { ...next, schema_v: EVACUEE_SCHEMA_V, consent };
 	}
 
-	const audit = createAuditEntry(
-		{
-			action: 'privacy_change',
-			target_type: 'evacuee',
-			target_id: evacuee._id,
-			reason: SEARCH_VISIBILITY_AUDIT_REASON,
-			context: {
-				search_excluded: { from, to },
-				...(upgradesConsent ? { consent_mode: { from: 'basic', to: 'full' } } : {})
-			},
-			occurred_at: at.toISOString()
+	const audit = buildAuditEntry({
+		actor: ctx.createdBy,
+		shelterCode: ctx.shelterCode,
+		action: 'privacy_change',
+		entityType: 'evacuee',
+		entityId: evacuee._id,
+		reason: SEARCH_VISIBILITY_AUDIT_REASON,
+		context: {
+			search_excluded: { from, to },
+			...(upgradesConsent ? { consent_mode: { from: 'basic', to: 'full' } } : {})
 		},
-		ctx
-	);
+		occurredAt: at.toISOString()
+	});
 	return { evacuee: touch(next), audit };
 }

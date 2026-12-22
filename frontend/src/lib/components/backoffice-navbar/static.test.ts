@@ -166,7 +166,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		'ข้อมูลหลัก'
 	];
 	const incidentLog = 'บันทึกเหตุการณ์ประจำวัน';
-	const auditLog = 'บันทึกการใช้งาน (Audit Log)';
+	const auditLog = 'ประวัติการแก้ไขข้อมูล';
 	/** Tree-ordered ungated leaves plus the gated ones the role may open. */
 	const labelsFor = (...gated: (string | string[])[]): string[] => {
 		const allowed = new Set([...ungated, ...gated.flat()]);

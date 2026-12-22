@@ -84,7 +84,8 @@ describe('DELETE [code]', () => {
 				action: 'delete',
 				actor: 'sa01',
 				entityId: 'SH009',
-				shelterCode: 'SH009',
+				// `shelter_SH009` is gone by now: the entry belongs in `audit_log`.
+				shelterCode: null,
 				reason: expect.stringMatching(/^ลบถาวร — ถอดสิทธิ์ผู้ใช้ 2 คน/)
 			})
 		);
@@ -116,6 +117,7 @@ describe('DELETE [code]', () => {
 				event: 'shelter.hard_deleted',
 				actor: 'sa01',
 				entityId: 'SH009',
+				shelterCode: null,
 				reason: expect.stringMatching(
 					/^ลบถาวรไม่สำเร็จ \(ล้มที่ขั้น shelter-db\) — ถอดสิทธิ์ผู้ใช้ 2 คน/
 				)
