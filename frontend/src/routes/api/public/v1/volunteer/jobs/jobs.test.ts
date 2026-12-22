@@ -334,7 +334,7 @@ describe('GET /api/public/v1/volunteer/jobs — CouchDB fallback matches FastAPI
 	beforeEach(() => {
 		vi.clearAllMocks();
 		adminRaw.mockImplementation(async (path: string) => {
-			if (path === '/registry/_all_docs?include_docs=true') {
+			if (path.startsWith('/registry/_all_docs?')) {
 				return {
 					status: 200,
 					data: {

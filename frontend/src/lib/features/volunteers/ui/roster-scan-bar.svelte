@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * "แถบสแกนและค้นหาด่วน (Fast Scan & Live Roster)" — Roster tab (Tab 2),
+	 * "แถบสแกนและค้นหาด่วน" — Roster tab (Tab 2),
 	 * owner-approved mockup 2026-08-29.
 	 *
 	 * `date` is the ONE server-side filter here: it re-keys
@@ -21,6 +21,7 @@
 	import * as Select from '$lib/components/ui/select/index.js';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { shiftKindSchema, shiftAssignmentStatusSchema } from '../domain/shift-assignment.schema';
 	import type { ShiftAssignmentStatus, ShiftKind } from '../domain/shift-assignment.schema';
 	import { todayDateString } from '../application/queries';
@@ -43,7 +44,7 @@
 		morning: 'กะเช้า',
 		afternoon: 'กะบ่าย',
 		night: 'กะดึก',
-		flex: 'ยืดหยุ่น (Flex)',
+		flex: 'ยืดหยุ่น',
 		custom: 'กะกำหนดเอง'
 	};
 	const shiftOptions = [
@@ -53,8 +54,8 @@
 
 	const STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
-		checked_in: 'ปฏิบัติหน้าที่อยู่',
+		standby: 'รอเข้ากะ',
+		checked_in: 'กำลังปฏิบัติหน้าที่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',
 		cancelled: 'ยกเลิก'
@@ -69,7 +70,7 @@
 
 <div class="space-y-3 rounded-2xl border border-border bg-card p-4">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="text-sm font-bold text-foreground">แถบสแกนและค้นหาด่วน (Fast Scan & Live Roster)</p>
+		<p class="text-sm font-bold text-foreground">แถบสแกนและค้นหาด่วน</p>
 		<p class="text-[11px] text-muted-foreground">
 			รองรับ Barcode / QR Scanner ยิงค้นหา หรือพิมพ์เบอร์โทรศัพท์ 4 ตัวท้าย
 		</p>
@@ -127,7 +128,7 @@
 		{/if}
 
 		<Button
-			href={resolve('/onsite/volunteer-check-in')}
+			href={`${resolve('/onsite/volunteer-check-in')}?from=${encodeURIComponent(page.url.pathname + page.url.search)}`}
 			class="!h-11 shrink-0 gap-1.5 rounded-xl bg-primary-dark text-white hover:bg-primary-dark/90"
 		>
 			<Camera class="h-4 w-4" />

@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { adminRaw } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import {
 	isExternalShelter,
 	isShelterCancelled,
@@ -32,7 +33,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		);
 		const own = resolveShelterCode(caller, url.searchParams.get('shelter_code')).toUpperCase();
 
-		const res = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+		const res = await adminRaw(registrySheltersPath(), 'GET');
 		if (res.status >= 400) {
 			return json({ error: 'Could not read the shelter registry' }, { status: 502 });
 		}

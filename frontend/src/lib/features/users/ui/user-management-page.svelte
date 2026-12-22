@@ -132,7 +132,7 @@
 	const typeFilterOptions = [
 		{ value: '', label: 'ทั้งหมด' },
 		{ value: 'staff', label: 'เจ้าหน้าที่' },
-		{ value: 'volunteer', label: 'จิตอาสา' }
+		{ value: 'volunteer', label: 'อาสาสมัคร' }
 	];
 
 	function applyFilters() {
@@ -380,7 +380,7 @@
 					<Input
 						id="user-query-filter"
 						type="search"
-						placeholder="ชื่อผู้ใช้, เบอร์โทร หรือชื่อ-นามสกุล"
+						placeholder="ชื่อผู้ใช้ เบอร์โทร หรือชื่อ-สกุล"
 						bind:value={queryDraft}
 						class="h-11 min-h-11 rounded-xl border-input bg-background px-3 shadow-xs"
 					/>
@@ -496,8 +496,8 @@
 					<UserPlus class="h-6 w-6" />
 				</div>
 				<div class="min-w-0">
-					<h2 class="text-lg font-bold">จัดการผู้ใช้งาน (User Management)</h2>
-					<p class="mt-1 text-sm text-muted-foreground">ค้นหา เพิ่ม และจัดการสิทธิ์บุคลากรในระบบ</p>
+					<h2 class="text-lg font-bold">จัดการผู้ใช้งานและสิทธิ์</h2>
+					<p class="mt-1 text-sm text-muted-foreground">เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน</p>
 				</div>
 			</div>
 
@@ -513,8 +513,8 @@
 	</div>
 {:else}
 	<StaffPageShell
-		title="จัดการผู้ใช้งาน (User Management)"
-		description="ค้นหา เพิ่ม และจัดการสิทธิ์บุคลากรในระบบ"
+		title="จัดการผู้ใช้งานและสิทธิ์"
+		description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน"
 	>
 		{#snippet actions()}
 			<Button

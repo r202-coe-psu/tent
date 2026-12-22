@@ -100,6 +100,41 @@ export function restoreShelter(
 	});
 }
 
+// ===== Hard delete (CR-277 FR-10, FR-14, FR-23) =====
+
+export type HardDeleteStepName =
+	'users' | 'catalog-security' | 'shelter-db' | 'kiosk-banners' | 'registry-tombstone';
+
+export interface HardDeleteStep {
+	step: HardDeleteStepName;
+	status: 'ok' | 'failed';
+	count?: number;
+	error?: string;
+}
+
+/** `GET …/[code]/hard-delete-preview`: how many accounts lose the shelter's roles (FR-23). */
+export function getShelterHardDeletePreview(
+	code: string
+): Promise<{ code: string; name: string; user_count: number }> {
+	return serviceFetch(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}/hard-delete-preview`, {
+		cache: 'no-store'
+	});
+}
+
+/**
+ * `DELETE …/[code]` with `{ confirm_code }` (FR-10, FR-14). A failed step answers 500 and throws
+ * with the server's message; pressing again resumes.
+ */
+export function hardDeleteShelter(
+	code: string,
+	confirmCode: string
+): Promise<{ ok: true; code: string; steps: HardDeleteStep[]; users_stripped: number }> {
+	return serviceFetch(`${SHELTER_ENDPOINT}/${encodeURIComponent(code)}`, {
+		method: 'DELETE',
+		body: JSON.stringify({ confirm_code: confirmCode })
+	});
+}
+
 /** `GET /api/back-office/shelter/deleted` (FR-20), newest deletion first. */
 export function listDeletedShelters(): Promise<DeletedShelterSummary[]> {
 	return serviceFetch<DeletedShelterSummary[]>(`${SHELTER_ENDPOINT}/deleted`, {

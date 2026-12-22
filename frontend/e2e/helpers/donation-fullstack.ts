@@ -276,7 +276,7 @@ export async function catalogItem(name: string): Promise<{ id: string; unit: str
 export async function openShelter(page: Page, shelter: Pick<PublicShelter, 'name'>) {
 	await page.goto('/donations');
 	await expect(
-		page.getByRole('heading', { name: /ของที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
+		page.getByRole('heading', { name: /สิ่งของบริจาคที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
 	).toBeVisible();
 	// The board lists only the first few shelters (most urgent first) and other suites' E2E
 	// shelters run alongside this one — filter by name so the card is never behind "show more".
@@ -340,7 +340,7 @@ export async function fillBooking(
 
 	if (unsolicited) {
 		await openShelter(page, shelter);
-		await page.getByRole('button', { name: 'บริจาคสิ่งของอื่นๆ' }).click();
+		await page.getByRole('button', { name: 'บริจาคสิ่งของอื่น ๆ' }).click();
 	} else {
 		if (!need) throw new Error('fillBooking needs either `need` or `unsolicited`');
 		await openNeed(page, shelter, need.name, need.drop_off_point_name);
@@ -351,11 +351,11 @@ export async function fillBooking(
 	await page.locator('#donor-name').fill(donorName);
 	await page.locator('#donor-phone').fill(phone);
 	if (unsolicited) {
-		await page.getByRole('textbox', { name: 'ประเภทสิ่งของ' }).fill(unsolicited.itemName);
+		await page.getByRole('textbox', { name: 'ชื่อสิ่งของ' }).fill(unsolicited.itemName);
 		await page.getByRole('button', { name: /^หน่วย/ }).click();
 		await page.getByRole('option', { name: unsolicited.unitLabel, exact: true }).click();
 	} else {
-		await expect(page.getByRole('textbox', { name: 'ประเภทสิ่งของ' })).toHaveValue(need!.name);
+		await expect(page.getByRole('textbox', { name: 'ชื่อสิ่งของ' })).toHaveValue(need!.name);
 	}
 	await page.getByRole('spinbutton', { name: 'ปริมาณ' }).fill(String(opts.qty ?? 1));
 	if (opts.photos?.length) await attachDonorPhotos(page, opts.photos);
@@ -491,7 +491,9 @@ export async function bookAsDonor(page: Page, opts: BookingOptions): Promise<Boo
 			page.getByRole('heading', { name: 'ส่งรายการรอเจ้าหน้าที่ตรวจสอบ' })
 		).toBeVisible();
 	} else {
-		await expect(page.getByRole('heading', { name: 'สำเร็จ! ตั๋วบริจาคของคุณ' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'สำเร็จ! ใบยืนยันการบริจาคของคุณ' })
+		).toBeVisible();
 		await expect(page.getByTestId('ticket-qr')).toBeVisible();
 		await expect(page.getByTestId('ticket-box-label-link')).toHaveAttribute(
 			'href',

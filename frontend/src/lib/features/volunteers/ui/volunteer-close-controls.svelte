@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * Close / reopen a volunteer profile (#882, CR-221 FR-20 / A1-6): the trash button, the
-	 * "reopen" button, the reason it may be blocked, and the confirm dialog. Shared by the people
+	 * "reopen" button, the reason it may be blocked, and the confirm dialog, which says what
+	 * closing withdraws and reports what it did (#1520). Shared by the people
 	 * tab row and the mobile profile's action sheet so both keep the same guards.
 	 */
 	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
@@ -13,6 +14,7 @@
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { useDeactivateVolunteer, useReactivateVolunteer } from '../application/queries';
 	import {
 		closeProfileAccessNotice,
@@ -24,14 +26,14 @@
 	let {
 		volunteer,
 		accessStatus = { kind: 'none' },
-		layout = 'icon',
+		layout = 'row',
 		onChanged
 	}: {
 		volunteer: Volunteer;
 		/** Computed by the host (`volunteerAccessStatus`) — this control only renders it. */
 		accessStatus?: VolunteerAccessStatus;
-		/** `icon`: compact row of the people table. `list`: full-width labelled buttons. */
-		layout?: 'icon' | 'list';
+		/** `row`: compact buttons of the people table. `list`: full-width, reason written out. */
+		layout?: 'row' | 'list';
 		/** Called after a close or reopen succeeded. */
 		onChanged?: () => void;
 	} = $props();
@@ -75,9 +77,19 @@
 	function confirmDeactivate(event: MouseEvent) {
 		event.preventDefault();
 		deactivateMutation.mutate(volunteer._id, {
-			onSuccess: () => {
+			onSuccess: (result) => {
 				deleteDialogOpen = false;
-				toast.success(`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว`);
+				const withdrawn = [
+					result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
+					result.checkedOut > 0 ? `เช็คเอาต์กะที่กำลังทำ ${result.checkedOut} กะ` : '',
+					result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
+				].filter(Boolean);
+				toast.success(
+					`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว${withdrawn.length > 0 ? ` · ${withdrawn.join(' · ')}` : ''}`
+				);
+				if (result.failed > 0) {
+					toast.error(`ยกเลิกไม่สำเร็จ ${result.failed} รายการ กรุณาตรวจในหน้างานนั้น`);
+				}
 				onChanged?.();
 			},
 			onError: (error) => {
@@ -87,13 +99,28 @@
 	}
 </script>
 
-{#if layout === 'icon'}
-	<div class="flex items-center gap-1.5">
+{#snippet rowCloseButton()}
+	<Button
+		size="sm"
+		variant="outline"
+		class="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+		aria-label="ปิดใช้งานอาสาสมัคร"
+		aria-describedby={closeBlockedReason ? `volunteer-close-blocked-${volunteer._id}` : undefined}
+		onclick={() => (deleteDialogOpen = true)}
+		disabled={closeDisabled}
+	>
+		<Trash2 class="h-3.5 w-3.5" />
+		ปิดใช้งาน
+	</Button>
+{/snippet}
+
+{#if layout === 'row'}
+	<div class="flex flex-col items-stretch gap-1.5">
 		{#if volunteer.status === 'inactive' && canReactivate}
 			<Button
 				size="sm"
 				variant="outline"
-				class="flex-1 gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+				class="mt-1.5 w-full gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
 				onclick={reactivate}
 				disabled={reactivateMutation.isPending}
 			>
@@ -102,17 +129,27 @@
 			</Button>
 		{/if}
 
-		<Button
-			size="icon"
-			variant="outline"
-			class="shrink-0 border-rose-200 text-rose-600 hover:bg-rose-50"
-			aria-label="ปิดใช้งานอาสาสมัคร"
-			aria-describedby={closeBlockedReason ? `volunteer-close-blocked-${volunteer._id}` : undefined}
-			onclick={() => (deleteDialogOpen = true)}
-			disabled={closeDisabled}
-		>
-			<Trash2 class="h-4 w-4" />
-		</Button>
+		{#if closeBlockedReason && volunteer.status !== 'inactive'}
+			<Tooltip.Provider delayDuration={150}>
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<!-- A disabled button gets no pointer events or focus, so the span carries the tooltip and keeps keyboard users able to reach the reason. -->
+							<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+							<span {...props} class="inline-flex" tabindex="0">
+								{@render rowCloseButton()}
+							</span>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content class="max-w-64 text-center">{closeBlockedReason}</Tooltip.Content>
+				</Tooltip.Root>
+			</Tooltip.Provider>
+			<span class="sr-only" id={`volunteer-close-blocked-${volunteer._id}`}>
+				{closeBlockedReason}
+			</span>
+		{:else}
+			{@render rowCloseButton()}
+		{/if}
 	</div>
 {:else}
 	<div class="flex flex-col gap-2">
@@ -144,7 +181,7 @@
 		{/if}
 	</div>
 {/if}
-{#if closeBlockedReason && volunteer.status !== 'inactive'}
+{#if layout === 'list' && closeBlockedReason && volunteer.status !== 'inactive'}
 	<p id={`volunteer-close-blocked-${volunteer._id}`} class="text-xs text-muted-foreground">
 		{closeBlockedReason}
 	</p>
@@ -156,10 +193,14 @@
 			<AlertDialog.Title>ยืนยันการปิดใช้งานอาสาสมัคร?</AlertDialog.Title>
 			<AlertDialog.Description>
 				โปรไฟล์ <span class="font-semibold text-foreground">{fullName}</span>
-				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะเปลี่ยนสถานะเป็น
-				<code class="text-xs">inactive</code> และเก็บประวัติไว้ในระบบ อาสาสมัครจะไม่สามารถรับงานใหม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
+				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะถูกปิดใช้งาน
+				ประวัติยังเก็บไว้ในระบบ และรับงานใหม่ไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
 			</AlertDialog.Description>
 		</AlertDialog.Header>
+		<p class="text-sm font-medium text-amber-800" data-testid="close-withdraws-upcoming">
+			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที ถ้ากำลังเช็คอินอยู่
+			ระบบจะเช็คเอาต์ให้ทันที เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
+		</p>
 		{#if closeNotice.revokesGrants}
 			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">
 				ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ

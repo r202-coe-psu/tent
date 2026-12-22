@@ -39,7 +39,9 @@
 	} from '../domain/verification';
 	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { Volunteer, VolunteerSource } from '../domain/volunteer.schema';
-	import type { ShiftAssignment, ShiftKind } from '../domain/shift-assignment.schema';
+	import { shiftReadiness } from '../domain/shift-readiness';
+	import { formatThaiShortDate, formatThaiTime } from '$lib/utils/date';
+	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 
 	let {
 		volunteer,
@@ -47,6 +49,8 @@
 		shelterType,
 		skillOptions = [],
 		todayAssignment,
+		nextShift,
+		moreShifts = 0,
 		accessStatus = { kind: 'none' }
 	}: {
 		volunteer: Volunteer;
@@ -54,23 +58,21 @@
 		shelterType: string | null | undefined;
 		skillOptions?: readonly SkillOption[];
 		todayAssignment: Pick<ShiftAssignment, 'shift' | 'station' | 'status'> | null | undefined;
+		/**
+		 * The next shift still to come (`null` = none, `undefined` = not loaded yet) and how many
+		 * more after it (#1520).
+		 */
+		nextShift?: Pick<ShiftAssignment, 'duty_window'> | null;
+		moreShifts?: number;
 		/** Computed by the tab (`volunteerAccessStatus`) — this row only renders it. */
 		accessStatus?: VolunteerAccessStatus;
 	} = $props();
 
 	const SOURCE_LABELS: Record<VolunteerSource, string> = {
 		public_apply: 'สมัครออนไลน์',
-		walk_in: 'Walk-in',
+		walk_in: 'ลงทะเบียนหน้างาน',
 		staff_entry: 'เจ้าหน้าที่บันทึก',
 		transfer: 'โอนย้ายจากศูนย์อื่น'
-	};
-
-	const SHIFT_LABELS: Record<ShiftKind, string> = {
-		morning: 'กะเช้า (08:00–16:00)',
-		afternoon: 'กะบ่าย (16:00–00:00)',
-		night: 'กะดึก (00:00–08:00)',
-		flex: 'ยืดหยุ่น (Flex)',
-		custom: 'กะกำหนดเอง'
 	};
 
 	const initial = $derived(volunteer.first_name.trim().charAt(0) || '?');
@@ -91,6 +93,7 @@
 		shelterName ? (shelterType ? `${shelterName} (${shelterType})` : shelterName) : '—'
 	);
 	const identityStatus = $derived(identityVerificationStatus(volunteer));
+	const readiness = $derived(shiftReadiness(volunteer, identityStatus));
 	const needsSkillReview = $derived(
 		hasPendingControlledSkill(
 			volunteer,
@@ -100,11 +103,12 @@
 				.flatMap((option) => [option.code, option.label])
 		)
 	);
-	const pendingSkillCode = $derived(
+	const pendingSkill = $derived(
 		skills.find(
 			(skill) => skill.controlled && skillVerificationStatus(volunteer, skill.code) !== 'verified'
-		)?.code ?? null
+		) ?? null
 	);
+	const pendingSkillCode = $derived(pendingSkill?.code ?? null);
 
 	let manageDialogOpen = $state(false);
 	let qualificationDialogOpen = $state(false);
@@ -133,32 +137,32 @@
 					>
 						{fullName}
 					</a>
-					<Badge variant="outline" class="text-[11px]">{volunteer.volunteer_code}</Badge>
+					<Badge variant="outline" class="text-xs font-normal">{volunteer.volunteer_code}</Badge>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
 					<Badge
 						variant="outline"
-						class="text-[11px] {volunteer.personnel_type === 'staff'
+						class="text-xs {volunteer.personnel_type === 'staff'
 							? 'border-indigo-200 bg-indigo-50 font-bold text-indigo-700'
 							: 'text-muted-foreground'}"
 					>
-						{volunteer.personnel_type === 'staff' ? '🏢 จนท.ประจำ' : '🎫 อาสาสมัคร'}
+						{volunteer.personnel_type === 'staff' ? 'จนท.ประจำ' : 'อาสาสมัคร'}
 					</Badge>
-					<Badge variant="outline" class="text-[11px] text-muted-foreground">
+					<Badge variant="outline" class="text-xs font-normal text-muted-foreground">
 						{SOURCE_LABELS[volunteer.source]}
 					</Badge>
 					{#if volunteer.status === 'inactive'}
 						<Badge
 							variant="outline"
-							class="border-rose-200 bg-rose-50 text-[11px] font-bold text-rose-700"
+							class="border-rose-200 bg-rose-50 text-xs font-bold text-rose-700"
 						>
 							ปิดใช้งาน
 						</Badge>
 					{/if}
 					{#if !volunteer.checked_in}
-						<Badge variant="outline" class="gap-1 text-[11px] text-muted-foreground">
+						<Badge variant="outline" class="gap-1 text-xs font-normal text-muted-foreground">
 							<span class="h-1.5 w-1.5 rounded-full bg-muted-foreground/50"></span>
-							Off-site
+							นอกพื้นที่
 						</Badge>
 					{/if}
 				</div>
@@ -167,7 +171,7 @@
 						class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700"
 					>
 						<span class="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500"></span>
-						On-site
+						อยู่ในพื้นที่
 					</p>
 				{/if}
 				{#if volunteer.phone}
@@ -178,7 +182,7 @@
 					{#if !isVolunteerMobile(volunteer.phone)}
 						<Badge
 							variant="outline"
-							class="gap-1 border-amber-300 bg-amber-50 text-[11px] text-amber-800"
+							class="gap-1 border-amber-300 bg-amber-50 text-xs font-normal text-amber-800"
 						>
 							เบอร์ไม่ใช่มือถือ 10 หลัก
 						</Badge>
@@ -200,11 +204,10 @@
 			{#each skills as skill, idx (`${skill.code}-${idx}`)}
 				<Badge
 					variant="outline"
-					class="max-w-full gap-1 text-[11px] break-words {skill.controlled
+					class="max-w-full gap-1 text-xs break-words {skill.controlled
 						? 'border-amber-300 bg-amber-50 text-amber-800'
 						: ''}"
 				>
-					<span aria-hidden="true">{skill.icon}</span>
 					{skill.label}
 				</Badge>
 			{:else}
@@ -218,58 +221,64 @@
 		{shelterLine}
 	</Table.Cell>
 
-	<!-- สถานะยืนยันตัวตน & กะงาน -->
+	<!-- การรับกะ & บัญชีระบบ (#1520): can staff give this person another shift, when is their
+	     next one, and what their system account may do here. -->
 	<Table.Cell class="w-[22%] p-4 align-top whitespace-normal">
-		<div class="space-y-1.5">
-			{#if identityStatus === 'verified'}
-				<Badge class="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700" variant="outline">
-					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-					ยืนยันตัวตนแล้ว
-				</Badge>
-			{:else}
-				<Badge class="gap-1 border-amber-300 bg-amber-50 text-amber-700" variant="outline">
-					<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-					รอยืนยันตัวตน
-				</Badge>
-			{/if}
+		<div class="space-y-3">
+			<div class="space-y-1.5" data-testid="volunteer-shift-readiness" data-kind={readiness.kind}>
+				{#if readiness.kind === 'on_duty'}
+					<Badge class="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700" variant="outline">
+						<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+						กำลังปฏิบัติหน้าที่
+					</Badge>
+				{:else if readiness.kind === 'available'}
+					<Badge class="gap-1 border-sky-300 bg-sky-50 text-sky-700" variant="outline">
+						<span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
+						รับกะเพิ่มได้
+					</Badge>
+				{:else}
+					<Badge class="gap-1 border-amber-300 bg-amber-50 text-amber-800" variant="outline">
+						<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
+						ยังรับกะไม่ได้
+					</Badge>
+				{/if}
 
-			{#if needsSkillReview}
-				<Badge class="gap-1 border-amber-300 bg-amber-50 text-amber-800" variant="outline">
-					<Lock class="h-3 w-3" />
-					รอรับรองทักษะควบคุม
-				</Badge>
-			{/if}
+				{#if nextShift}
+					<p class="text-xs text-muted-foreground" data-testid="volunteer-next-shift">
+						กะถัดไป: {formatThaiShortDate(nextShift.duty_window.start_ts)}
+						{formatThaiTime(nextShift.duty_window.start_ts)}–{formatThaiTime(
+							nextShift.duty_window.end_ts
+						)}
+						{#if moreShifts > 0}<span class="whitespace-nowrap">· อีก {moreShifts} กะ</span>{/if}
+					</p>
+				{:else if readiness.kind !== 'blocked' && nextShift === null}
+					<p class="text-xs text-muted-foreground">ยังไม่มีกะที่จะถึง</p>
+				{/if}
 
-			{#if volunteer.checked_in}
-				<Badge class="gap-1 border-emerald-300 bg-emerald-50 text-emerald-700" variant="outline">
-					<span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
-					ปฏิบัติหน้าที่อยู่
-				</Badge>
-			{:else if identityStatus === 'verified'}
-				<Badge class="gap-1 border-sky-300 bg-sky-50 text-sky-700" variant="outline">
-					<span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
-					รอสแตนด์บาย
-				</Badge>
-			{:else}
-				<Badge variant="outline" class="gap-1 text-muted-foreground">
-					<Lock class="h-3 w-3" />
-					รอสแตนด์บาย
-				</Badge>
-			{/if}
+				{#if needsSkillReview}
+					<!-- A controlled skill (e.g. medical) needs its licence or certificate checked by
+					     staff before a job that asks for it (#1571). Limits those jobs only. -->
+					<Badge
+						class="h-auto gap-1 border-amber-300 bg-amber-50 text-left whitespace-normal text-amber-800"
+						variant="outline"
+						title="ทักษะนี้ต้องให้เจ้าหน้าที่ตรวจใบประกอบวิชาชีพหรือใบรับรองก่อน จึงจะรับงานที่ใช้ทักษะนี้ได้"
+					>
+						<Lock class="h-3 w-3 shrink-0" />
+						รอตรวจใบรับรองทักษะ{pendingSkill ? `: ${pendingSkill.label}` : ''}
+					</Badge>
+				{/if}
+			</div>
 
-			<VolunteerAccountBadge status={accessStatus} />
-
-			{#if todayAssignment}
-				<p class="text-xs text-muted-foreground">{SHIFT_LABELS[todayAssignment.shift]}</p>
-			{:else if identityStatus !== 'verified'}
-				<p class="text-[11px] text-amber-700">ต้องให้ จนท. ตรวจบัตร ปชช. ก่อนเข้ากะ</p>
-			{/if}
+			<div class="border-t border-border pt-2">
+				<VolunteerAccountBadge status={accessStatus} compact />
+			</div>
 		</div>
 	</Table.Cell>
 
 	<!-- จัดการ (ACTIONS) -->
 	<Table.Cell class="w-[18%] p-4 align-top whitespace-normal">
-		<div class="flex flex-wrap items-center gap-1.5 lg:flex-col lg:items-stretch">
+		<!-- One column of same-width buttons, the main action first (#1571). -->
+		<div class="flex flex-col items-stretch gap-1.5">
 			{#if identityStatus !== 'verified' || needsSkillReview}
 				<Button
 					size="sm"
@@ -294,7 +303,14 @@
 				</Button>
 			{/if}
 
-			<VolunteerAccessActions {volunteer} status={accessStatus} {shelterLine} />
+			<!-- Until identity is checked, "ตรวจสอบ & อนุมัติ" above is the one way in, so the access
+			     button does not repeat it. -->
+			<VolunteerAccessActions
+				{volunteer}
+				status={accessStatus}
+				{shelterLine}
+				hideVerify={identityStatus !== 'verified'}
+			/>
 
 			<VolunteerCloseControls {volunteer} {accessStatus} />
 		</div>

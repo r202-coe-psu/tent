@@ -1,12 +1,17 @@
 export type { AuditEntry } from './domain/audit';
 
 export {
+	AUDIT_EXCLUDED_FIELDS,
+	AUDIT_MASKED_FIELDS,
+	AUDIT_SCHEMA_V,
 	auditActionSchema,
-	auditEntryInputSchema,
-	createAuditEntry,
+	buildAuditEntry,
+	computeAuditChanges,
 	isAuditEntry,
 	type AuditAction,
-	type AuditEntryInput
+	type AuditChange,
+	type BuildAuditEntryInput,
+	type UnscopedAuditEntry
 } from './domain/audit';
 
 export {

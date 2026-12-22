@@ -11,11 +11,13 @@ import {
 	buildSecurityMutationLock,
 	deployDonationReceivedMangoIndex,
 	deployRoleGrantAuditMangoIndex,
+	deployVolunteerMangoIndexes,
 	findMasterByCode,
 	findMasterByName,
 	listShelterMasters,
 	updateMaster
 } from './shelters.admin';
+import { registrySheltersPath } from './registry-design';
 
 describe('buildSecurityMutationLock', () => {
 	it('writes a regular CouchDB type field instead of the reserved _type member', () => {
@@ -188,6 +190,32 @@ describe('deployRoleGrantAuditMangoIndex (CR-221)', () => {
 	});
 });
 
+describe('deployVolunteerMangoIndexes', () => {
+	beforeEach(() => adminRawMock.mockReset());
+
+	it('posts every volunteer index to the shelter database', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { result: 'created' } });
+		await deployVolunteerMangoIndexes('shelter_sh001');
+		expect(adminRawMock).toHaveBeenCalledWith(
+			'/shelter_sh001/_index',
+			'POST',
+			expect.objectContaining({
+				ddoc: 'volunteer-type-date',
+				name: 'volunteer-type-date',
+				index: { fields: ['type', 'date'] }
+			})
+		);
+		expect(adminRawMock).toHaveBeenCalledTimes(5);
+	});
+
+	it('fails, naming the index, when CouchDB refuses it', async () => {
+		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
+		await expect(deployVolunteerMangoIndexes('shelter_sh001')).rejects.toThrow(
+			'volunteer-type-date'
+		);
+	});
+});
+
 describe('updateMaster actor (CR-259 FR-6)', () => {
 	const NOW = '2026-11-17T03:00:00.000Z';
 
@@ -243,6 +271,80 @@ describe('updateMaster actor (CR-259 FR-6)', () => {
 		const written = await update({}, { capacity: 120 });
 		expect(written.created_by).toBeUndefined();
 		expect(written.updated_by).toBe('sm.user');
+	});
+});
+
+describe('listShelterMasters public visibility (#1515)', () => {
+	beforeEach(() => adminRawMock.mockReset());
+
+	const findBodies = () =>
+		adminRawMock.mock.calls
+			.filter(([path]) => path === '/registry/_find')
+			.map(([, , body]) => body as { selector: Record<string, unknown>; bookmark?: string });
+
+	it('asks CouchDB for the hidden shelters only', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { docs: [{ code: 'SH004' }] } });
+		await expect(listShelterMasters({ publicVisibility: 'hidden' })).resolves.toEqual([
+			{ code: 'SH004' }
+		]);
+		expect(findBodies()[0].selector).toMatchObject({ 'feature_flags.public_visible': false });
+	});
+
+	it('counts a shelter with no flag as shown on public', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { docs: [] } });
+		await listShelterMasters({ publicVisibility: 'visible' });
+		expect(findBodies()[0].selector.$or).toEqual([
+			{ 'feature_flags.public_visible': { $exists: false } },
+			{ 'feature_flags.public_visible': { $ne: false } }
+		]);
+	});
+
+	it('follows the bookmark until a short page', async () => {
+		const full = Array.from({ length: 500 }, (_, i) => ({ code: `SH${i}` }));
+		adminRawMock
+			.mockResolvedValueOnce({ status: 200, data: { docs: full, bookmark: 'b1' } })
+			.mockResolvedValueOnce({ status: 200, data: { docs: [{ code: 'LAST' }], bookmark: 'b2' } });
+		const out = await listShelterMasters({ publicVisibility: 'visible' });
+		expect(out).toHaveLength(501);
+		expect(findBodies().map((b) => b.bookmark)).toEqual([undefined, 'b1']);
+	});
+
+	it('reads every master through _all_docs when no visibility is asked for', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
+		await listShelterMasters();
+		expect(adminRawMock).toHaveBeenCalledWith(registrySheltersPath(), 'GET');
+	});
+
+	it('leaves a deleted shelter out of both visibility filters (CR-277 FR-4)', async () => {
+		const live = { _id: 'shelter:01', code: 'SH001' };
+		const soft = { _id: 'shelter:02', code: 'SH002', deleted_at: '2026-12-14T00:00:00.000Z' };
+		const tombstone = {
+			_id: 'shelter:03',
+			code: 'SH003',
+			deleted_at: '2026-12-01T00:00:00.000Z',
+			hard_deleted_at: '2026-12-10T00:00:00.000Z'
+		};
+		adminRawMock.mockResolvedValue({ status: 200, data: { docs: [live, soft, tombstone] } });
+		for (const publicVisibility of ['visible', 'hidden'] as const) {
+			const codes = (await listShelterMasters({ publicVisibility })).map((m) => m.code);
+			expect(codes).toEqual(['SH001']);
+		}
+		const withSoft = await listShelterMasters({
+			publicVisibility: 'hidden',
+			includeDeleted: 'soft'
+		});
+		expect(withSoft.map((m) => m.code)).toEqual(['SH001', 'SH002']);
+	});
+
+	it('still follows the bookmark when a full page is mostly deleted shelters', async () => {
+		const deleted = { deleted_at: '2026-12-14T00:00:00.000Z' };
+		const full = Array.from({ length: 500 }, (_, i) => ({ code: `SH${i}`, ...deleted }));
+		adminRawMock
+			.mockResolvedValueOnce({ status: 200, data: { docs: full, bookmark: 'b1' } })
+			.mockResolvedValueOnce({ status: 200, data: { docs: [{ code: 'LIVE' }], bookmark: 'b2' } });
+		const out = await listShelterMasters({ publicVisibility: 'visible' });
+		expect(out.map((m) => m.code)).toEqual(['LIVE']);
+		expect(findBodies()).toHaveLength(2);
 	});
 });
 

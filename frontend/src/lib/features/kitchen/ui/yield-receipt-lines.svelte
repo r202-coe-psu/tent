@@ -129,7 +129,7 @@
 
 			<div class="space-y-1.5">
 				<Label class="text-sm font-semibold text-slate-700">
-					ชนิดอาหาร <span class="text-red-500">*</span>
+					เมนู <span class="text-red-500">*</span>
 				</Label>
 				<Combobox
 					items={comboItems}
@@ -138,7 +138,7 @@
 					placeholder="เลือกอาหารปรุงสำเร็จ"
 					searchPlaceholder="ค้นหาชื่ออาหาร..."
 					emptyText="ไม่พบอาหารชื่อนี้ในรายการ"
-					createLabel="สร้างชนิดอาหารใหม่"
+					createLabel="สร้างเมนูใหม่"
 					onCreate={oncreatenew && (() => oncreatenew(line.key))}
 					class="h-11 sm:h-10"
 				/>
@@ -150,7 +150,7 @@
 						onclick={() => oncreatenew(line.key)}
 					>
 						<PackagePlus class="h-4 w-4" />
-						สร้างชนิดอาหารใหม่
+						สร้างเมนูใหม่
 					</Button>
 				{/if}
 			</div>

@@ -7,7 +7,7 @@ vi.mock('$lib/server/couch-admin', async (importOriginal) => ({
 }));
 
 import { adminAttachment, adminRaw, ServiceError } from '$lib/server/couch-admin';
-import type { FooterLogo } from '$lib/features/public-portal';
+import type { FooterLogo, FooterLogoTier } from '$lib/features/public-portal';
 import {
 	createFooterLogo,
 	decodeFooterLogoFile,
@@ -26,12 +26,24 @@ const adminAttachmentMock = vi.mocked(adminAttachment);
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const IMAGE = { bytes: PNG, contentType: 'image/png' } as const;
-const INPUT = { alt_th: 'มอ.', alt_en: 'PSU', link_url: '', is_published: true };
+const INPUT = {
+	alt_th: 'มอ.',
+	alt_en: 'PSU',
+	link_url: '',
+	is_published: true,
+	tier: 'primary'
+} as const;
 
-const logo = (id: string, order: number, is_published = true): FooterLogo => ({
+const logo = (
+	id: string,
+	order: number,
+	is_published = true,
+	tier: FooterLogoTier = 'primary'
+): FooterLogo => ({
 	id,
 	order,
 	is_published,
+	tier,
 	alt_th: `โลโก้ ${id}`,
 	alt_en: '',
 	link_url: ''
@@ -111,7 +123,7 @@ describe('createFooterLogo', () => {
 		expect(body.footer_logos).toHaveLength(1);
 	});
 
-	it('rejects a 13th logo without writing', async () => {
+	it('rejects a 13th primary logo without writing (#1730)', async () => {
 		const full = Array.from({ length: 12 }, (_, i) => logo(`l${i}`, i + 1));
 		givenDoc(configDoc({ footer_logos: full }));
 
@@ -119,6 +131,17 @@ describe('createFooterLogo', () => {
 			code: 'VALIDATION'
 		});
 		expect(adminRawMock).toHaveBeenCalledTimes(1);
+	});
+
+	it('appends secondary logos past 12 — no cap on the secondary tier (#1730)', async () => {
+		const full = Array.from({ length: 12 }, (_, i) => logo(`l${i}`, i + 1));
+		givenDoc(configDoc({ footer_logos: full }));
+
+		await createFooterLogo('sa', '3-a', { ...INPUT, tier: 'secondary' }, IMAGE);
+
+		const logos = putBody().footer_logos as FooterLogo[];
+		expect(logos).toHaveLength(13);
+		expect(logos.at(-1)).toMatchObject({ order: 13, tier: 'secondary' });
 	});
 
 	it('maps a stale _rev (409) to CONFLICT', async () => {
@@ -131,6 +154,16 @@ describe('createFooterLogo', () => {
 });
 
 describe('updateFooterLogo', () => {
+	it('refuses to move a secondary logo into a full primary tier (#1730)', async () => {
+		const full = Array.from({ length: 12 }, (_, i) => logo(`l${i}`, i + 1));
+		givenDoc(configDoc({ footer_logos: [...full, logo('s', 13, true, 'secondary')] }));
+
+		await expect(updateFooterLogo('sa', '3-a', 's', INPUT, null)).rejects.toMatchObject({
+			code: 'VALIDATION'
+		});
+		expect(adminRawMock).toHaveBeenCalledTimes(1);
+	});
+
 	it('keeps the existing image stub when no new image is given', async () => {
 		givenDoc(configDoc());
 
@@ -218,16 +251,32 @@ describe('publicFooterLogos', () => {
 				alt_th: 'โลโก้ b',
 				alt_en: '',
 				link_url: '',
-				image_url: '/api/public/v1/config/footer-logos/b/image?v=md5-b'
+				image_url: '/api/public/v1/config/footer-logos/b/image?v=md5-b',
+				tier: 'primary'
 			},
 			{
 				id: 'a',
 				alt_th: 'โลโก้ a',
 				alt_en: '',
 				link_url: '',
-				image_url: '/api/public/v1/config/footer-logos/a/image?v=md5-a'
+				image_url: '/api/public/v1/config/footer-logos/a/image?v=md5-a',
+				tier: 'primary'
 			}
 		]);
+	});
+
+	it('caps the primary tier at 12 and appends every secondary after it (#1730)', () => {
+		const primaries = Array.from({ length: 13 }, (_, i) => logo(`p${i}`, i + 1));
+		const all = [...primaries, logo('s', 14, true, 'secondary')];
+		const doc = configDoc({
+			footer_logos: all,
+			_attachments: Object.fromEntries(all.map((l) => [`footer_logo_${l.id}`, stub(l.id)]))
+		});
+
+		const result = publicFooterLogos(doc);
+		expect(result).toHaveLength(13);
+		expect(result.at(-1)).toMatchObject({ id: 's', tier: 'secondary' });
+		expect(result.map((l) => l.id)).not.toContain('p12');
 	});
 });
 

@@ -117,16 +117,16 @@
 						<p class="text-xs font-semibold text-destructive/80">{cameraError}</p>
 					{:else}
 						<ScanLine class="mb-4 size-16 text-primary/20" />
-						<p class="text-xs font-bold">กล้องสแกนเนอร์ปิดอยู่</p>
+						<p class="text-xs font-bold">กล้องสแกนปิดอยู่</p>
 					{/if}
 				</div>
 			{/if}
 		</div>
 
 		<div class="mt-6 text-center">
-			<h3 class="text-base font-bold text-foreground">สแกน QR Code ตัวมือถือ</h3>
+			<h3 class="text-base font-bold text-foreground">สแกน QR จากมือถือ</h3>
 			<p class="mt-2 max-w-sm text-xs leading-relaxed text-muted-foreground">
-				ถือตั๋ว QR Code บนมือถืออาสาสมัครจ่อหน้าระบบสแกน
+				ให้อาสาสมัครหันหน้าจอมือถือที่มี QR ของตั๋วเข้าหากล้อง
 			</p>
 		</div>
 	</Card.Content>
