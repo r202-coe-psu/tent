@@ -258,6 +258,67 @@ export const KIOSK_LOOKUP_WARMUP_SELECTORS: Readonly<Record<string, Record<strin
 	'evacuee-type-emergency-phone-idx': { type: 'evacuee', 'emergency_contact.phone': '__warmup__' }
 };
 
+/**
+ * Mango indexes behind the volunteer roster, applicant tab and check-in/out reads (draft CR
+ * "volunteer mango indexes", #1534/#1605). `type` leads every index, so the job, status and
+ * volunteer indexes serve both `shift_assignment` and `job_application`. Each index sits in a
+ * ddoc of its own name so a rollback can delete it by name. A status-only read (the stale
+ * check-in close) uses `referral-type-status-idx`, which already indexes `(type, status)`.
+ */
+export const VOLUNTEER_MANGO_INDEXES = [
+	{
+		index: { fields: ['type', 'date'] },
+		ddoc: 'volunteer-type-date',
+		name: 'volunteer-type-date',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'date', 'status'] },
+		ddoc: 'volunteer-assignment-type-date-status',
+		name: 'volunteer-assignment-type-date-status',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'date', 'shift'] },
+		ddoc: 'volunteer-assignment-type-date-shift',
+		name: 'volunteer-assignment-type-date-shift',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'volunteer_id'] },
+		ddoc: 'volunteer-type-volunteer',
+		name: 'volunteer-type-volunteer',
+		type: 'json' as const
+	},
+	{
+		index: { fields: ['type', 'job_id'] },
+		ddoc: 'volunteer-type-job',
+		name: 'volunteer-type-job',
+		type: 'json' as const
+	}
+];
+
+/**
+ * Warm-up `_find` selector per volunteer index, keyed by index name. `redeploy-access.ts` runs one
+ * query per index after creating it so CouchDB builds the index before the first page load. Must
+ * cover every entry of `VOLUNTEER_MANGO_INDEXES` (see the unit test).
+ */
+export const VOLUNTEER_MANGO_WARMUP_SELECTORS: Readonly<Record<string, Record<string, string>>> = {
+	'volunteer-type-date': { type: 'shift_assignment', date: '__warmup__' },
+	'volunteer-assignment-type-date-status': {
+		type: 'shift_assignment',
+		date: '__warmup__',
+		status: '__warmup__'
+	},
+	'volunteer-assignment-type-date-shift': {
+		type: 'shift_assignment',
+		date: '__warmup__',
+		shift: '__warmup__'
+	},
+	'volunteer-type-volunteer': { type: 'shift_assignment', volunteer_id: '__warmup__' },
+	'volunteer-type-job': { type: 'shift_assignment', job_id: '__warmup__' }
+};
+
 /** Mango index definitions required by stock_transfer list/find (CR-059). */
 export const TRANSFER_MANGO_INDEXES = [
 	{
@@ -434,6 +495,10 @@ export const TICKET_DISTRIBUTION_MANGO_INDEXES = [
  *    (schema.md §2.3 state machine).
  *  - **role gate** on `stock_ledger` — only warehouse staff / managers may move stock; the one
  *    exception for `donation_staff` is a positive `reason: 'donation'` receipt (CR-227).
+ *  - **M6 receipts** (CR-274 FR-16) — a `channel: m6` donation and a `stock_ledger` whose `ref_id`
+ *    is `donation:m6-*` are SA / SM / warehouse_staff / donation_staff only (donation_staff added by
+ *    decision sync 2026-12-15); m6 donations are created by the server
+ *    (`_admin` / `repl:<code>`) and never deleted by a session user.
  *  - **role gate** on `recipe` — SM, warehouse, supply and kitchen staff of this shelter (CR-217).
  *  - **role gate** on `replenishment_policy` / `requirement_group` / `food_sphere_standard` — SM and
  *    warehouse staff of this shelter (CR-235); on `sop_override` — SM only (CR-235). Both cover `_deleted`.
@@ -570,6 +635,39 @@ ${consentVduClause()}
     }
   }
   if (isCouchAdmin && !isRoleAssessmentWrite) return;
+  // CR-274 FR-16 (D-2a, D-2b): central-warehouse (M6) receipts belong to SA, SM, warehouse_staff
+  // and donation_staff of this shelter (donation_staff receives them on the "บริจาค" page —
+  // decision sync 2026-12-15) — not supply_coordinator. Placed after the
+  // _admin / repl:<code> bypass so the donations BFF (admin), the worker that creates m6 donations
+  // (admin) and edge replication still write. Covers create, update and _deleted: only the server
+  // creates an m6 donation, nobody else deletes one, and no write turns a donation into or out of
+  // channel m6. isRole is a function declaration (hoisted), so it is usable here.
+  function canHandleM6Receipt() {
+    return isRole('warehouse_staff') || isRole('shelter_manager') || isRole('donation_staff');
+  }
+  var oldIsM6Donation = !!oldDoc && oldDoc._deleted !== true && oldDoc.type === 'donation' &&
+    oldDoc.channel === 'm6';
+  var touchesM6Donation = oldIsM6Donation ||
+    (newDoc.type === 'donation' && newDoc.channel === 'm6') ||
+    (typeof newDoc._id === 'string' && newDoc._id.indexOf('donation:m6-') === 0);
+  if (touchesM6Donation) {
+    if (!oldIsM6Donation) {
+      throw { forbidden: 'Central warehouse (m6) donations are created by the server only' };
+    }
+    if (newDoc._deleted === true) {
+      throw { forbidden: 'Central warehouse (m6) donations cannot be deleted' };
+    }
+    if (newDoc.type !== 'donation' || newDoc.channel !== 'm6') {
+      throw { forbidden: 'Central warehouse (m6) donation type and channel cannot change' };
+    }
+    if (!canHandleM6Receipt()) {
+      throw { forbidden: 'Only shelter managers, warehouse or donation staff of this shelter can handle central warehouse (m6) donations' };
+    }
+  }
+  if (newDoc.type === 'stock_ledger' && typeof newDoc.ref_id === 'string' &&
+      newDoc.ref_id.indexOf('donation:m6-') === 0 && !canHandleM6Receipt()) {
+    throw { forbidden: 'Only shelter managers, warehouse or donation staff of this shelter can write central warehouse (m6) stock ledger' };
+  }
   if (newDoc.type === 'unit_of_measure' || (oldDoc && oldDoc.type === 'unit_of_measure')) {
     throw { forbidden: 'unit_of_measure is central-only' };
   }

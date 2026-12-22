@@ -41,10 +41,10 @@
 			<UserPlus class="h-4 w-4" aria-hidden="true" />
 			{t.heroBadge}
 		</span>
-		<h1 class="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-3xl lg:text-4xl">
+		<h1 class="mt-4 text-2xl font-extrabold tracking-tight text-white sm:text-2xl lg:text-2xl">
 			{t.heroTitle}
 		</h1>
-		<p class="mx-auto mt-3 max-w-2xl text-base text-white/85 sm:text-lg">
+		<p class="mx-auto mt-3 max-w-2xl text-base font-normal text-white/85 sm:text-base">
 			{t.heroDescription}
 		</p>
 	</div>

@@ -75,6 +75,34 @@ describe('VolunteerRemoteRepository', () => {
 		expect((await repo.list()).length).toBe(2);
 	});
 
+	it('activeIdentityFlags() reads only active volunteers, projected in CouchDB (#1605)', async () => {
+		const repo = createVolunteerRepositoryForTest('shelter_sh001');
+		await repo.create({ ...baseInput, phone: '0811111111' }, ctx, { status: 'active' });
+		await repo.create({ ...baseInput, phone: '0822222222' }, ctx, { status: 'inactive' });
+		const findPage = vi.spyOn(memoryRepo, 'findPage');
+
+		expect(await repo.activeIdentityFlags()).toEqual([
+			{ status: 'active', identity_verified: false }
+		]);
+		expect(findPage.mock.calls[0][0]).toMatchObject({
+			selector: { type: 'volunteer', status: 'active' },
+			fields: ['status', 'identity_verified']
+		});
+	});
+
+	it('getMany() reads only the asked volunteers by id and skips missing ones (#1605)', async () => {
+		const repo = createVolunteerRepositoryForTest('shelter_sh001');
+		const a = await repo.create({ ...baseInput, phone: '0811111111' }, ctx);
+		await repo.create({ ...baseInput, phone: '0822222222' }, ctx);
+		const allByType = vi.spyOn(memoryRepo, 'allByType');
+
+		const got = await repo.getMany([a._id, a._id, 'volunteer:missing', 'job:not-a-volunteer']);
+
+		expect(got.map((v) => v._id)).toEqual([a._id]);
+		expect(allByType).not.toHaveBeenCalled();
+		expect(await repo.getMany([])).toEqual([]);
+	});
+
 	it('setCheckedIn flips checked_in + current_shelter_code with a fresh _rev', async () => {
 		const repo = createVolunteerRepositoryForTest('shelter_sh001');
 		const created = await repo.create(baseInput, ctx);

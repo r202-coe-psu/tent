@@ -19,7 +19,6 @@
 	import MedicalReferralForm from './medical-referral-form.svelte';
 	import RedactionBanner from './redaction-banner.svelte';
 	import ReferralConfirmDialog from './referral-confirm-dialog.svelte';
-	import ResourceReferralForm from './resource-referral-form.svelte';
 	import {
 		DRAWER_BTN,
 		DRAWER_BTN_PRIMARY,
@@ -29,7 +28,7 @@
 		PROFILE_URGENT_CHIP_STYLE,
 		REFERRAL_TYPE_OPTIONS
 	} from './referral.drawer-styles';
-	import { referralDetailPath } from './referral.ui-helpers';
+	import { referralCreateOptionPath, referralDetailPath } from './referral.ui-helpers';
 
 	const {
 		evacueeId,
@@ -147,7 +146,7 @@
 				<div class="min-w-0">
 					<h3 class="m-0 text-[17px] font-bold text-[#0F172A]">การส่งต่อ</h3>
 					<span class="text-[13px] text-[#64748B]">
-						ส่งต่อเข้าพักศูนย์อื่น ส่งต่อทรัพยากร และส่งต่อทางการแพทย์ของคนนี้
+						ส่งผู้ป่วยไปโรงพยาบาล และย้ายผู้เข้าพักไปศูนย์อื่นของคนนี้
 					</span>
 				</div>
 			</div>
@@ -273,7 +272,7 @@
 			<RadioGroup.Root
 				aria-label="ประเภทการส่งต่อ"
 				bind:value={() => selectedType ?? '', (v) => (selectedType = v as ReferralType)}
-				class="grid grid-cols-1 gap-2 sm:grid-cols-3"
+				class="grid grid-cols-1 gap-2 sm:grid-cols-2"
 			>
 				{#each allowedTypes as option (option.type)}
 					{@const on = selectedType === option.type}
@@ -293,21 +292,24 @@
 		</section>
 
 		{#if selectedType === 'medical-emergency'}
-			<!-- D17: sending to a hospital goes through OneData M5; this form only records tracking. -->
+			<!-- D17 / CR-274: sending to a hospital goes through OneData M5; this form only records tracking. -->
 			<div
 				data-testid="medical-note"
 				class="flex flex-col gap-2.5 rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3 py-2.5 text-sm text-[#7F1D1D]"
 			>
 				<div class="flex items-start gap-2">
 					<Info class="mt-[3px] size-4 flex-none" aria-hidden="true" />
-					<span>ส่งผู้ป่วยไปโรงพยาบาล ให้ใช้ OneData ระบบส่งต่อผู้ป่วย (M5)</span>
+					<span
+						>ส่งผู้ป่วยไปโรงพยาบาลผ่านระบบ ให้ใช้ "ส่งผ่านระบบส่งต่อผู้ป่วย" (OneData M5)
+						ฟอร์มนี้บันทึกติดตามเมื่อประสานโรงพยาบาลเอง</span
+					>
 				</div>
 				<RedactionBanner embedded />
 				<a
-					href={resolve('/back-office/onedata/m5/new')}
+					href={resolve(referralCreateOptionPath('m5') as '/back-office/referrals/new')}
 					class="{DRAWER_BTN} justify-center border border-[#B91C1C] bg-[#B91C1C] text-white sm:self-start"
 				>
-					ไปที่ OneData (M5)
+					ส่งผ่านระบบส่งต่อผู้ป่วย (OneData M5)
 					<ArrowRight class="size-4" aria-hidden="true" />
 				</a>
 			</div>
@@ -324,14 +326,6 @@
 				/>
 			{:else if selectedType === 'capacity'}
 				<CapacityReferralForm
-					variant="drawer"
-					formId={FORM_ID}
-					{evacueeId}
-					onSubmit={handleSubmit}
-					submitting={batchMutation.isPending}
-				/>
-			{:else if selectedType === 'resource'}
-				<ResourceReferralForm
 					variant="drawer"
 					formId={FORM_ID}
 					{evacueeId}
