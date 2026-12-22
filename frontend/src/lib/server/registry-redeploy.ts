@@ -16,6 +16,7 @@ import {
 	REGISTRY_DESIGN_ID,
 	REGISTRY_MANGO_INDEXES
 } from './registry-design';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 export interface ShelterMasterRow {
 	code: string;
@@ -31,8 +32,10 @@ export async function listShelterMasters(couchReq: CouchReq): Promise<ShelterMas
 		);
 	}
 	const rows = (res.data as { rows?: { id: string; doc?: { code?: string } }[] })?.rows ?? [];
+	// CR-277 FR-14: a hard-delete tombstone has no database to redeploy into, and must not get its
+	// `shelter:{code}` scope back on catalog (`pnpm sync:central` lists shelters from here).
 	return rows
-		.filter((r) => r.id.startsWith('shelter:') && r.doc?.code)
+		.filter((r) => r.id.startsWith('shelter:') && r.doc?.code && !isShelterTombstone(r.doc))
 		.map((r) => ({ code: r.doc!.code! }));
 }
 

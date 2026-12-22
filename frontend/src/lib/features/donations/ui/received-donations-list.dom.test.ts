@@ -316,6 +316,16 @@ describe('ReceivedDonationsList', () => {
 		expect(onLoadMore).toHaveBeenCalledTimes(1);
 	});
 
+	it('keeps "โหลดเพิ่ม" on an empty page the server cut short (has more, nothing matched yet)', () => {
+		const onLoadMore = vi.fn();
+		mountList({ rows: [], hasMore: true, onLoadMore });
+
+		expect(text()).toContain('ยังไม่พบในช่วงที่ค้นแล้ว');
+		loadMore()?.click();
+
+		expect(onLoadMore).toHaveBeenCalledTimes(1);
+	});
+
 	it('hides "โหลดเพิ่ม" at the end of the data', () => {
 		mountList({ rows: [row(1)], hasMore: false });
 
@@ -330,6 +340,15 @@ describe('ReceivedDonationsList', () => {
 
 		mountList({ rows: [], error: 'พัง' });
 		expect(text()).toContain('พัง');
+	});
+
+	it('names the central warehouse and searches by request code in the m6 variant', () => {
+		mountList({ variant: 'm6' });
+		expect(text()).toContain('ยังไม่มีสิ่งของจากคลังกลางที่รับแล้ว');
+		expect(text()).toContain('คลังต้นทางและเลขคำขอ');
+		expect(text()).toContain('ยืนยันกับ OneData M6');
+		expect(text()).not.toContain('บริจาค');
+		expect(document.getElementById('received-search-by')?.textContent).toContain('เลขคำขอ');
 	});
 
 	it('opens the row it was asked about', () => {

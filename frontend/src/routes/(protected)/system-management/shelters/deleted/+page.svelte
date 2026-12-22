@@ -12,6 +12,7 @@
 	import {
 		DeletedShelterList,
 		ShelterRestoreDialog,
+		ShelterHardDeleteDialog,
 		filterDeletedShelters,
 		useDeletedShelters,
 		type DeletedShelterSummary
@@ -21,6 +22,8 @@
 	let searchQuery = $state('');
 	let restoreTarget = $state.raw<DeletedShelterSummary | null>(null);
 	let restoreOpen = $state(false);
+	let hardDeleteTarget = $state.raw<DeletedShelterSummary | null>(null);
+	let hardDeleteOpen = $state(false);
 
 	const siteKindQuery = useMasterData(() => 'site_kind');
 	const siteKindOptions = $derived([
@@ -42,6 +45,11 @@
 	function askRestore(shelter: DeletedShelterSummary) {
 		restoreTarget = shelter;
 		restoreOpen = true;
+	}
+
+	function askHardDelete(shelter: DeletedShelterSummary) {
+		hardDeleteTarget = shelter;
+		hardDeleteOpen = true;
 	}
 </script>
 
@@ -126,7 +134,12 @@
 				เกิดข้อผิดพลาด: {deletedQuery.error?.message}
 			</div>
 		{:else}
-			<DeletedShelterList shelters={filtered} onopen={openDetail} onrestore={askRestore} />
+			<DeletedShelterList
+				shelters={filtered}
+				onopen={openDetail}
+				onrestore={askRestore}
+				onharddelete={askHardDelete}
+			/>
 		{/if}
 	</div>
 </StaffPageShell>
@@ -137,5 +150,13 @@
 		code={restoreTarget.code}
 		name={restoreTarget.name}
 		operationStatus={restoreTarget.operation_status}
+	/>
+{/if}
+
+{#if hardDeleteTarget}
+	<ShelterHardDeleteDialog
+		bind:open={hardDeleteOpen}
+		code={hardDeleteTarget.code}
+		name={hardDeleteTarget.name}
 	/>
 {/if}

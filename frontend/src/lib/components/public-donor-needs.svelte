@@ -951,7 +951,7 @@
 										class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-2xs font-bold tracking-wider text-emerald-700 uppercase shadow-2xs"
 									>
 										<span class="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500"></span>
-										{t.openDonationBadge}
+										{t.normalBadge}
 									</span>
 								{/if}
 							</div>

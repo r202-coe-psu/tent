@@ -191,7 +191,7 @@ describe('AC-F1 — merge A (2 lots, 24 + 6) into B', () => {
 			_id: 'item_master:A',
 			merged_into: 'item_master:B',
 			deactivated: true,
-			schema_v: 6
+			schema_v: 7
 		});
 	});
 

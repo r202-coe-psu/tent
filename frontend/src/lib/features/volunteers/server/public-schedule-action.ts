@@ -5,6 +5,7 @@ import type {
 	ScheduleShift
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import {
+	findAllAsPublicWriter,
 	findAsPublicWriter,
 	getAsPublicWriter,
 	putAsPublicWriter
@@ -19,6 +20,7 @@ import {
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import { isWithinDutyWindow } from '../domain/duty-window';
 import { normalizeThaiPhone } from '$lib/db/model';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 const MAX_WRITE_RETRIES = 5;
 /** Assignment statuses still open: a check-in, withdraw or pass cancel may act on them. */
@@ -99,6 +101,8 @@ export async function shelterRefs(): Promise<ShelterRef[]> {
 		for (const row of rows) {
 			const doc = row.doc;
 			if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+			// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+			if (isShelterTombstone(doc)) continue;
 			const code = doc.code.toUpperCase();
 			refs.set(shelterDbName(code), {
 				dbName: shelterDbName(code),
@@ -434,23 +438,31 @@ export async function readPublicVolunteerSchedule(
 	const identities = await resolveIdentities(credential);
 	const rows = new Map<string, ScheduleShift>();
 	for (const identity of identities) {
-		const result = await findAsPublicWriter(
-			identity.ref.dbName,
-			{ type: 'shift_assignment', volunteer_id: { $in: [...identity.volunteerIds] } },
-			{ limit: 100 }
-		);
-		for (const assignment of docsFrom(result.data)) {
+		// Every page (#1605): a volunteer with more than one page of shifts used to lose the rest.
+		const result = await findAllAsPublicWriter(identity.ref.dbName, {
+			type: 'shift_assignment',
+			volunteer_id: { $in: [...identity.volunteerIds] }
+		});
+		// One read per job, not per shift: a volunteer often holds many shifts of the same job.
+		const jobs = new Map<string, Promise<CouchDoc | null>>();
+		for (const assignment of docsFrom({ docs: result.docs })) {
 			if (
 				!['assigned', 'standby', 'checked_in', 'completed', 'no_show'].includes(
 					String(assignment.status)
 				)
 			)
 				continue;
-			const job =
-				typeof assignment.job_id === 'string'
-					? ((await getAsPublicWriter(identity.ref.dbName, assignment.job_id))
-							.data as CouchDoc | null)
-					: null;
+			let job: CouchDoc | null = null;
+			if (typeof assignment.job_id === 'string') {
+				const jobId = assignment.job_id;
+				if (!jobs.has(jobId)) {
+					jobs.set(
+						jobId,
+						getAsPublicWriter(identity.ref.dbName, jobId).then((res) => res.data as CouchDoc | null)
+					);
+				}
+				job = await jobs.get(jobId)!;
+			}
 			rows.set(assignment._id, scheduleShift(assignment, job, identity.ref));
 		}
 	}

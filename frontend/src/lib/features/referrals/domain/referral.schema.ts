@@ -300,8 +300,13 @@ export const referralFilterSchema = z.object({
 	bookmark: z.string().max(2000).optional(),
 	/** Server-side role limit (D16): only these referral types. Never from the query string. */
 	referral_types: z.array(referralTypeSchema).optional(),
-	/** `m5` = only batches sent through OneData M5 (the OneData M5 page, D17). */
-	dispatch_mode: z.literal('m5').optional()
+	/** Client → BFF only (`?referral_type=`); the BFF turns it into `referral_types` (CR-274 FR-4a). */
+	referral_type: referralTypeSchema.optional(),
+	/**
+	 * Channel filter (CR-274 FR-4a): `m5` = OneData M5 referrals, `tracking` = referrals with no
+	 * `dispatch_mode` or `tracking`. Either one also limits the list to `medical-emergency`.
+	 */
+	dispatch_mode: dispatchModeSchema.optional()
 });
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -324,7 +329,9 @@ export const referralListQuerySchema = z.object({
 	direction: referralDirectionFilterSchema.optional(),
 	sort: z.enum(['created_at_desc', 'created_at_asc']).optional(),
 	evacuee_id: z.string().optional(),
-	dispatch_mode: z.literal('m5').optional()
+	dispatch_mode: dispatchModeSchema.optional(),
+	/** CR-274 FR-4a: one referral type. Omitted = `medical-emergency` + `capacity` (no `resource`). */
+	referral_type: referralTypeSchema.optional()
 });
 
 export type ReferralDirectionFilter = z.infer<typeof referralDirectionFilterSchema>;

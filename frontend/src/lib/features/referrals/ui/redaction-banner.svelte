@@ -19,7 +19,7 @@
 		<h4
 			class={embedded ? 'text-sm leading-snug font-semibold' : 'text-sm leading-none font-semibold'}
 		>
-			นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์ (NFR-5 / FR-48)
+			นโยบายความเป็นส่วนตัวของข้อมูลทางการแพทย์
 		</h4>
 		<p
 			class={embedded

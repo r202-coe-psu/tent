@@ -3,7 +3,7 @@ id: CR-277
 title: ลบศูนย์พักพิงแบบ soft delete + หน้าจัดการศูนย์ที่ถูกลบ (restore / ลบถาวร) สำหรับ system admin
 status: approved
 date: 2026-12-11
-updated: 2026-12-16
+updated: 2026-12-20
 requested_by: ทีม (issue #1526 — grill session, ผู้เปิด @Hopewalk)
 decided_by: kong
 layer: stable # ลบถาวรแตะ `_users.roles`/`role_grants` และ `_security` ของ catalog — ต้อง review ก่อน
@@ -167,12 +167,13 @@ related:
 
 ### API (BFF)
 
-| Method   | Path                                      | ผล                                                                |
-| -------- | ----------------------------------------- | ----------------------------------------------------------------- |
-| `POST`   | `/api/back-office/shelter/[code]/delete`  | soft delete (FR-7, FR-8) → 200 doc                                |
-| `POST`   | `/api/back-office/shelter/[code]/restore` | restore (FR-9) → 200 doc                                          |
-| `DELETE` | `/api/back-office/shelter/[code]`         | ลบถาวร body `{ confirm_code }` (FR-10, FR-14) → 200 `{ steps[] }` |
-| `GET`    | `/api/back-office/shelter/deleted`        | รายการศูนย์ที่ถูกลบ (summary + `deleted_at`, `deleted_by`)        |
+| Method   | Path                                                  | ผล                                                                     |
+| -------- | ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `POST`   | `/api/back-office/shelter/[code]/delete`              | soft delete (FR-7, FR-8) → 200 doc                                     |
+| `POST`   | `/api/back-office/shelter/[code]/restore`             | restore (FR-9) → 200 doc                                               |
+| `DELETE` | `/api/back-office/shelter/[code]`                     | ลบถาวร body `{ confirm_code }` (FR-10, FR-14) → 200 `{ steps[] }`      |
+| `GET`    | `/api/back-office/shelter/deleted`                    | รายการศูนย์ที่ถูกลบ (summary + `deleted_at`, `deleted_by`)             |
+| `GET`    | `/api/back-office/shelter/[code]/hard-delete-preview` | จำนวน user ที่จะถูกถอด role (FR-23) → 200 `{ code, name, user_count }` |
 
 ## Acceptance
 
@@ -242,3 +243,17 @@ related:
     ศูนย์ว่าง → dialog ยืนยันลบตามเดิม. ถ้ามีคนเข้ามาหลังตรวจ (server ตอบ 409) ก็ส่งไป dialog ปิดศูนย์เหมือนกัน.
   - **FR-20:** แต่ละแถวในหน้าศูนย์ที่ถูกลบมีปุ่ม "ดูรายละเอียด" (กดแถวยังเข้าได้เหมือนเดิม) และย้ายลิงก์กลับไปไว้เหนือหัวข้อแบบหน้าอื่น.
 - 2026-12-16 — decision sync (รีวิว #1719): แก้ตัวข้อกำหนด FR-20, FR-23 และเพิ่ม 2 ข้อใน Acceptance ให้ตรงกับรายการ 2026-12-16 ด้านบน และใส่หมายเหตุแทนที่ที่บันทึก 2026-12-14. ไม่เปลี่ยนกฎ ไม่เปลี่ยน schema.
+- 2026-12-18 — build PR B (ลบถาวร) · รายละเอียดที่เลือกตอน build (ไม่เปลี่ยน requirement):
+  - `DELETE /api/back-office/shelter/[code]` ตอบ `{ ok, code, steps[], users_stripped }` · `steps[]` = `{ step, status: ok|failed, count?, error? }`
+    ตามลำดับ `users` → `catalog-security` → `shelter-db` → `kiosk-banners` → `registry-tombstone` · ขั้นล้ม → 500 พร้อม `steps[]` ถึงขั้นที่ล้ม
+  - endpoint เพิ่ม `GET /api/back-office/shelter/[code]/hard-delete-preview` (SA) → `{ code, name, user_count }` ให้ dialog แสดง "สิทธิ์ของผู้ใช้ N คน" (FR-23)
+  - audit `shelter.hard_deleted` เก็บจำนวน user และผลทุกขั้นใน `reason` (`recordAuditedWrite` ไม่มี field metadata แยก)
+  - ขั้น 1 ไม่บันทึก role-grant audit ราย grant เพราะ audit นั้นอยู่ใน `shelter_{code}` ที่ถูกลบในขั้น 3 · user ที่เป็น SA และถือ role ศูนย์ด้วย คง `system_admin`
+  - D-4: ตัวหาชื่อจากรหัส (`useShelterNamesByCode`) อ่าน registry รวม tombstone · รายการโอนย้ายใช้เมื่อรหัสไม่อยู่ในรายการปลายทาง ·
+    ใบส่งต่อ (รายการ, รายละเอียด, ชุดส่งต่อ, แผงในโปรไฟล์ผู้พักพิง) แสดง "ชื่อ (รหัส)" แทนรหัสอย่างเดียว — ทั้งศูนย์ปกติและศูนย์ที่ลบถาวร
+  - runbook ถอด edge: `docs/couchdb-replication/README.md` §7.1
+- 2026-12-20 — รีวิว PR B (ก่อนเปิด PR) · ไม่เปลี่ยน requirement:
+  - ตาราง API เพิ่มแถว `GET …/[code]/hard-delete-preview` ที่บันทึกไว้ในรายการ 2026-12-18 ให้ตารางครบ
+  - FR-18: ลบถาวรที่ล้มกลางทางก็บันทึก `shelter.hard_deleted` (event เดิม ไม่เพิ่ม enum) โดย `reason` ขึ้นต้น
+    "ลบถาวรไม่สำเร็จ (ล้มที่ขั้น {step})" ตามด้วยจำนวน user และ `steps[]` — เพราะขั้นก่อนหน้าที่ทำไปแล้วย้อนไม่ได้ และรอบที่กดซ้ำนับ user ได้ 0
+    (ถอดไปแล้ว) จำนวนจริงจึงอยู่ใน audit ของรอบที่ล้ม. กรณี 400/403/404/409 ยังไม่มีขั้นใดทำงาน จึงไม่บันทึก

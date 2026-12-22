@@ -26,6 +26,8 @@ export interface ShiftRosterEntry {
 	station: string;
 	checkInAt: string | null;
 	checkOutAt: string | null;
+	/** The volunteer's profile is closed; the row still holds a seat until it is removed (#1520). */
+	profileClosed: boolean;
 }
 
 /**
@@ -211,7 +213,8 @@ export function shiftRoster(
 	assignments: readonly ShiftAssignment[],
 	volunteersById: ReadonlyMap<
 		string,
-		Pick<Volunteer, 'first_name' | 'last_name' | 'volunteer_code' | 'phone'>
+		Pick<Volunteer, 'first_name' | 'last_name' | 'volunteer_code' | 'phone'> &
+			Partial<Pick<Volunteer, 'status'>>
 	>
 ): ShiftRosterEntry[] {
 	let window: ReturnType<typeof shiftDutyWindow> | null = null;
@@ -236,7 +239,8 @@ export function shiftRoster(
 			phone: volunteer?.phone ?? null,
 			station: a.station,
 			checkInAt: a.check_in_at ?? null,
-			checkOutAt: a.check_out_at ?? null
+			checkOutAt: a.check_out_at ?? null,
+			profileClosed: volunteer?.status === 'inactive'
 		};
 	});
 }
@@ -244,7 +248,7 @@ export function shiftRoster(
 /** Thai label for a roster entry's `status` — used by the shift card's roster list. */
 export const SHIFT_ASSIGNMENT_STATUS_LABEL: Record<ShiftAssignmentStatus, string> = {
 	assigned: 'มอบหมายแล้ว',
-	standby: 'สแตนด์บาย',
+	standby: 'รอเข้ากะ',
 	checked_in: 'เช็คอินแล้ว',
 	completed: 'ปฏิบัติงานเสร็จแล้ว',
 	no_show: 'ไม่มาตามนัด',

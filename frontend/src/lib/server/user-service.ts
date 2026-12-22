@@ -21,6 +21,7 @@ import {
 	managerShelterCodes,
 	mergeShelterAssignment,
 	rolesFromAssignments,
+	rolesWithoutShelter,
 	shelterCodeFromRoles,
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
@@ -559,7 +560,7 @@ export async function createOrMergeUser(
 			if (capabilitiesForShelter(input.roles, code).length === 0) {
 				throw new ServiceError(
 					'VALIDATION',
-					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+					`บัญชีอาสาสมัครไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
 				);
 			}
 		}
@@ -1161,6 +1162,68 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
 }
 
+// ===== Shelter hard delete (CR-277 FR-14 step 1, FR-16) =====
+
+/** Does this account hold anything of the shelter — a role or a time-limited grant? */
+function holdsShelter(doc: CouchUserDoc, code: string): boolean {
+	const roles = doc.roles ?? [];
+	return (
+		rolesWithoutShelter(roles, code).length !== roles.length ||
+		(doc.role_grants ?? []).some((g) => g.shelter_code === code)
+	);
+}
+
+/** Every account (deleted ones too — they may still carry grants) except repl:* (#1298). */
+async function fetchUserDocsHolding(code: string): Promise<CouchUserDoc[]> {
+	const res = await adminRaw('/_users/_all_docs?include_docs=true', 'GET');
+	if (res.status >= 400) throw serviceErrorFromCouch('list users', res.status, res.data);
+	const rows = (res.data as { rows?: { id: string; doc: CouchUserDoc }[] })?.rows ?? [];
+	return rows
+		.filter((r) => r.id.startsWith(USER_PREFIX) && r.doc && !isReplUserDoc(r.doc))
+		.map((r) => r.doc)
+		.filter((doc) => holdsShelter(doc, code));
+}
+
+/** How many accounts a hard delete of the shelter would take its roles from (FR-23 dialog). */
+export async function countUsersHoldingShelter(code: string): Promise<number> {
+	return (await fetchUserDocsHolding(code)).length;
+}
+
+/**
+ * FR-14 step 1: take the shelter's `shelter:{code}`, `{code}:*` roles and `role_grants` off every
+ * account. `edge_shelters` keeps the code (CR-171 FR-2, append-only) and an account left with no
+ * shelter stays as it is (FR-16, D-5). The grants are not audited per grant: that audit lives in
+ * `shelter_{code}`, which the hard delete removes next. Idempotent — a re-run finds nobody left.
+ * Returns how many accounts changed.
+ */
+export async function stripShelterFromAllUsers(code: string): Promise<number> {
+	assertUsersWritable();
+	let changed = 0;
+	for (const listed of await fetchUserDocsHolding(code)) {
+		for (let attempt = 0; ; attempt++) {
+			const doc =
+				attempt === 0 ? listed : await readUserDocIncludingDeleted(listed.name, 'read user');
+			if (!holdsShelter(doc, code)) break;
+			const roles = rolesWithoutShelter(doc.roles ?? [], code);
+			const updated: CouchUserDoc = {
+				...doc,
+				roles,
+				...(doc.role_grants !== undefined
+					? { role_grants: doc.role_grants.filter((g) => g.shelter_code !== code) }
+					: {}),
+				shelter_id: shelterCodeFromRoles(roles),
+				edge_shelters: nextEdgeShelters(doc, roles)
+			};
+			const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', updated);
+			if (res.status === 409 && attempt < 3) continue;
+			if (res.status >= 400) throw serviceErrorFromCouch('update user', res.status, res.data);
+			changed++;
+			break;
+		}
+	}
+	return changed;
+}
+
 /** How a save checks roles it newly gives a volunteer account (CR-221 A1-7). Required: no default. */
 export type VolunteerRoleOptions = {
 	/**
@@ -1212,7 +1275,7 @@ export async function updateUser(
 		doc.personnel_type === 'volunteer' &&
 		input.active !== (doc.active ?? true)
 	) {
-		throw new ServiceError('FORBIDDEN', 'บัญชีจิตอาสาใช้การถอนสิทธิ์ในศูนย์แทนการปิดบัญชี');
+		throw new ServiceError('FORBIDDEN', 'บัญชีอาสาสมัครใช้การถอนสิทธิ์ในศูนย์แทนการปิดบัญชี');
 	}
 
 	// One volunteer profile, one account (CR FR-5b) — also when an edit relinks the profile.
@@ -1290,7 +1353,7 @@ export async function updateUser(
 			if (capabilitiesForShelter(rawRoles, code).length === 0) {
 				throw new ServiceError(
 					'VALIDATION',
-					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+					`บัญชีอาสาสมัครไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
 				);
 			}
 		}

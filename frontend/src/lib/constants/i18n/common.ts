@@ -67,6 +67,7 @@ export const PUBLIC_FOOTER_I18N = {
 		lineOa: 'LINE OA ฉุกเฉิน',
 		facebook: 'Facebook ข่าวสาร EOC',
 		partners: 'สนับสนุนโดย',
+		projectPartners: 'ผู้ร่วมโครงการ',
 		copyright: '© 2026 SmartShelter สงวนลิขสิทธิ์'
 	},
 	en: {
@@ -79,6 +80,7 @@ export const PUBLIC_FOOTER_I18N = {
 		lineOa: 'Emergency LINE OA',
 		facebook: 'EOC news on Facebook',
 		partners: 'Supported by',
+		projectPartners: 'Project partners',
 		copyright: '© 2026 SmartShelter. All rights reserved.'
 	}
 } as const;

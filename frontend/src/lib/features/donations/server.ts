@@ -16,10 +16,14 @@ export { walkInIntakeInputSchema } from './domain/back-office';
 export type { PendingDonationRow } from './domain/back-office';
 export {
 	buildReceivedFindBody,
+	donationChannelSelector,
+	matchesDonationChannel,
+	parseDonationChannel,
 	isAllowedDonationStatus,
 	RECEIVED_BOOKMARK_MAX_LENGTH,
 	RECEIVED_PAGE_SIZE
 } from './domain/donation-queue';
+export type { DonationChannelFilter } from './domain/donation-queue';
 export { maskDonorEmail, maskDonorName, maskDonorPhone } from './domain/donor-contact';
 export { canCloseM6WithoutGoods, closeM6Donation, isM6Donation, toM6Summary } from './domain/m6';
 export type { M6Summary } from './domain/m6';

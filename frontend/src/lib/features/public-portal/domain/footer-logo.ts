@@ -1,7 +1,19 @@
 import { z } from 'zod';
 
-/** Footer partner logos on `config:public_portal` (CR-184 FR-1..5). */
-export const FOOTER_LOGO_MAX = 12;
+/** Footer partner logos on `config:public_portal` (CR-184 FR-1..5; tiers since #1730). */
+
+/**
+ * `primary` = the home-page grid (2 rows × 6, capped); `secondary` = the scrolling strip
+ * (no cap). A stored logo without `tier` predates #1730 and counts as `primary`.
+ */
+export const FOOTER_LOGO_TIERS = ['primary', 'secondary'] as const;
+export type FooterLogoTier = (typeof FOOTER_LOGO_TIERS)[number];
+export const FOOTER_LOGO_PRIMARY_MAX = 12;
+export const FOOTER_LOGO_TIER_LABEL: Record<FooterLogoTier, string> = {
+	primary: 'หลัก',
+	secondary: 'รอง'
+};
+export const FOOTER_LOGO_PRIMARY_FULL_MESSAGE = `โลโก้หลักมีได้สูงสุด ${FOOTER_LOGO_PRIMARY_MAX} รายการ — เลือกเป็นโลโก้รอง หรือย้ายโลโก้หลักอื่นเป็นรองก่อน`;
 export const FOOTER_LOGO_ALT_MAX = 120;
 /** Smaller than a kiosk banner's 2 MB: a logo renders 48 px tall and rides the singleton (CR-184 Q1). */
 export const FOOTER_LOGO_IMAGE_MAX_BYTES = 512 * 1024;
@@ -40,7 +52,8 @@ export const footerLogoInputSchema = z.object({
 		.max(FOOTER_LOGO_ALT_MAX, `ไม่เกิน ${FOOTER_LOGO_ALT_MAX} ตัวอักษร`)
 		.default(''),
 	link_url: httpsUrl.or(z.literal('')).default(''),
-	is_published: z.boolean().default(true)
+	is_published: z.boolean().default(true),
+	tier: z.enum(FOOTER_LOGO_TIERS).default('primary')
 });
 
 export const footerLogoSchema = footerLogoInputSchema.extend({
@@ -58,6 +71,7 @@ export interface PublicFooterLogo {
 	alt_en: string;
 	link_url: string;
 	image_url: string;
+	tier: FooterLogoTier;
 }
 
 /** Admin list row: the stored logo plus a preview URL (`null` when the attachment is missing). */
@@ -93,10 +107,42 @@ export function publishedFooterLogos(logos: readonly FooterLogo[]): FooterLogo[]
 const renumber = (logos: readonly FooterLogo[]): FooterLogo[] =>
 	logos.map((logo, index) => ({ ...logo, order: index + 1 }));
 
-export const canAddFooterLogo = (logos: readonly FooterLogo[]): boolean =>
-	logos.length < FOOTER_LOGO_MAX;
+const primaryCount = (logos: readonly FooterLogo[], exceptId?: string): number =>
+	logos.filter((logo) => logo.tier === 'primary' && logo.id !== exceptId).length;
 
-/** Append at the end (FR-2 `order` ต่อท้าย); caller checks {@link canAddFooterLogo} first. */
+/**
+ * Whether `id` (or a new logo when `id` is omitted) may be `primary`. Hidden primary logos hold
+ * their slot too. Data saved before the cap may already exceed it — such logos stay as they are,
+ * but no logo may join the primary tier until the count drops below the cap.
+ */
+export function canBePrimary(logos: readonly FooterLogo[], id?: string): boolean {
+	if (id && logos.some((logo) => logo.id === id && logo.tier === 'primary')) return true;
+	return primaryCount(logos, id) < FOOTER_LOGO_PRIMARY_MAX;
+}
+
+/**
+ * Admin search (#1730): case-insensitive substring of the Thai or English name. A blank query
+ * matches everything.
+ */
+export function matchesFooterLogoQuery(
+	logo: Pick<FooterLogo, 'alt_th' | 'alt_en'>,
+	query: string
+): boolean {
+	const needle = query.trim().toLocaleLowerCase();
+	if (!needle) return true;
+	return [logo.alt_th, logo.alt_en].some((name) => name.toLocaleLowerCase().includes(needle));
+}
+
+/** Published logos for the home page: the first 12 primary, then every secondary, in order. */
+export function homeFooterLogos(logos: readonly FooterLogo[]): FooterLogo[] {
+	const published = publishedFooterLogos(logos);
+	return [
+		...published.filter((logo) => logo.tier === 'primary').slice(0, FOOTER_LOGO_PRIMARY_MAX),
+		...published.filter((logo) => logo.tier === 'secondary')
+	];
+}
+
+/** Append at the end (FR-2 `order` ต่อท้าย). */
 export function appendFooterLogo(
 	logos: readonly FooterLogo[],
 	id: string,
@@ -121,7 +167,10 @@ export function removeFooterLogo(logos: readonly FooterLogo[], id: string): Foot
 	return renumber(sortFooterLogos(logos.filter((logo) => logo.id !== id)));
 }
 
-/** Swap with the neighbour; moving past either end leaves the order unchanged. */
+/**
+ * Swap with the nearest logo of the same tier — each tier is ordered on its own (#1730).
+ * Moving past either end of the tier leaves the order unchanged.
+ */
 export function moveFooterLogo(
 	logos: readonly FooterLogo[],
 	id: string,
@@ -130,7 +179,11 @@ export function moveFooterLogo(
 	const sorted = sortFooterLogos(logos);
 	const from = sorted.findIndex((logo) => logo.id === id);
 	if (from === -1) return null;
-	const to = direction === 'up' ? from - 1 : from + 1;
-	if (to >= 0 && to < sorted.length) [sorted[from], sorted[to]] = [sorted[to], sorted[from]];
+	const sameTier = sorted.flatMap((logo, index) =>
+		logo.tier === sorted[from].tier ? [index] : []
+	);
+	const at = sameTier.indexOf(from);
+	const to = sameTier[direction === 'up' ? at - 1 : at + 1];
+	if (to !== undefined) [sorted[from], sorted[to]] = [sorted[to], sorted[from]];
 	return renumber(sorted);
 }

@@ -149,13 +149,12 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		'ค้นหาและแก้ไขข้อมูลผู้พักพิง',
 		'สแกนเข้า-ออกศูนย์'
 	];
-	const volunteers = ['งานและรายชื่ออาสาสมัคร', 'บัญชีจิตอาสา'];
+	const volunteers = ['งานและรายชื่ออาสาสมัคร', 'บัญชีอาสาสมัคร'];
 	const distributionDesk = 'จุดแจกจ่ายพัสดุและอาหาร';
 	const volunteerCheckIn = 'เช็คอินอาสาสมัคร';
 	const referrals = 'การส่งต่อผู้เข้าพัก';
-	/** Draft CR M5 D17: OneData shortcuts. M5 = referral audience; M6 = SA, SM, warehouse_staff (not supply_coordinator). */
-	const oneDataM5 = 'OneData ระบบส่งต่อผู้ป่วย (M5)';
-	const oneDataM6 = 'OneData ระบบบริหารทรัพยากร (M6)';
+	/** CR-274 §3: the M6 page next to the warehouse — SA, SM, warehouse_staff (not supply_coordinator). */
+	const centralWarehouse = 'สิ่งของจากคลังกลาง';
 	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
 	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', 'คลังสินค้า', 'พารามิเตอร์'];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
@@ -183,10 +182,9 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		volunteerCheckIn,
 		referrals,
 		...warehouse,
+		centralWarehouse,
 		kitchenTickets,
 		kitchen,
-		oneDataM5,
-		oneDataM6,
 		...managerOnly
 	];
 	const withIncidents = (labels: string[]): string[] => {
@@ -219,19 +217,19 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		expect(visibleLeafLabels(ctx(sh('kitchen_staff')))).toEqual(labelsFor(kitchenTickets, kitchen));
 	});
 
-	it('medical_staff sees referrals and OneData M5 only (M5 D8, D17)', () => {
-		expect(visibleLeafLabels(ctx(sh('medical_staff')))).toEqual(labelsFor(referrals, oneDataM5));
+	it('medical_staff sees the referral list only — one way in for hospital sends (CR-274 FR-13)', () => {
+		expect(visibleLeafLabels(ctx(sh('medical_staff')))).toEqual(labelsFor(referrals));
 	});
 
-	it('supply_coordinator sees warehouse menus and kitchen requisitions, not the central kitchen or OneData M6 (M6 D2) (#842)', () => {
+	it('supply_coordinator sees warehouse menus and kitchen requisitions, not the central kitchen or the central warehouse request (M6 D2) (#842)', () => {
 		expect(visibleLeafLabels(ctx(sh('supply_coordinator')))).toEqual(
 			labelsFor(warehouse, kitchenTickets)
 		);
 	});
 
-	it('warehouse_staff sees warehouse menus, kitchen requisitions and OneData M6, not the central kitchen (M6 D2) (#842)', () => {
+	it('warehouse_staff sees warehouse menus, kitchen requisitions and the central warehouse request, not the central kitchen (M6 D2, CR-274 AC-5) (#842)', () => {
 		expect(visibleLeafLabels(ctx(sh('warehouse_staff')))).toEqual(
-			labelsFor(warehouse, kitchenTickets, oneDataM6)
+			labelsFor(warehouse, centralWarehouse, kitchenTickets)
 		);
 	});
 
@@ -243,7 +241,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		const children = group && isGroup(group) ? group.children : [];
 		expect(children.map((c) => [c.label, String(c.href)])).toEqual([
 			['งานและรายชื่ออาสาสมัคร', '/back-office/volunteers'],
-			['บัญชีจิตอาสา', '/back-office/volunteers/accounts'],
+			['บัญชีอาสาสมัคร', '/back-office/volunteers/accounts'],
 			['เช็คอินอาสาสมัคร', '/onsite/volunteer-check-in']
 		]);
 	});
@@ -293,7 +291,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 			backofficeNavbarGroups
 				.filter((g) => g.items.some((n) => canSeeNavNode(n, c)))
 				.map((g) => g.title);
-		expect(visibleGroups(ctx(sh('kiosk_staff')))).toEqual(['5. ตั้งค่าระบบ']);
+		expect(visibleGroups(ctx(sh('kiosk_staff')))).toEqual(['4. ตั้งค่าระบบ']);
 		expect(visibleGroups(ctx(sh('distribution_staff')))).not.toContain('1. ทะเบียนและกำลังพล');
 	});
 
@@ -449,7 +447,7 @@ describe('kiosk banner management nav child (FR-KBR-22)', () => {
 
 describe('printer management nav item', () => {
 	it('is its own settings item right after the kiosk group, not a kiosk child', () => {
-		const settings = backofficeNavbarGroups.find((g) => g.title === '5. ตั้งค่าระบบ');
+		const settings = backofficeNavbarGroups.find((g) => g.title === '4. ตั้งค่าระบบ');
 		const labels = settings?.items.map((n) => n.label) ?? [];
 		const printer = settings?.items.find((n) => n.label === 'จัดการเครื่องพิมพ์');
 
@@ -500,5 +498,29 @@ describe('navPathFor', () => {
 	it('leaves the queue itself and other pages untouched', () => {
 		expect(navPathFor('/back-office/tickets/kitchen')).toBe('/back-office/tickets/kitchen');
 		expect(navPathFor('/back-office/supply')).toBe('/back-office/supply');
+	});
+});
+
+describe('menu names are task names, not system codes (CR-274 §5, AC-7)', () => {
+	const SYSTEM_CODE = /M5|M6|OneData/i;
+	const allNodes = (nodes: readonly BackofficeNavbarNode[]): BackofficeNavbarNode[] =>
+		nodes.flatMap((n) => [n, ...(isGroup(n) ? allNodes(n.children) : [])]);
+
+	it('no group title or item label carries M5 / M6 / OneData', () => {
+		for (const group of backofficeNavbarGroups) {
+			expect(group.title).not.toMatch(SYSTEM_CODE);
+			for (const node of allNodes(group.items)) expect(node.label).not.toMatch(SYSTEM_CODE);
+		}
+	});
+
+	it('has no OneData group; the central warehouse request sits next to the warehouse (FR-7)', () => {
+		const titles = backofficeNavbarGroups.map((g) => g.title);
+		expect(titles.some((t) => /OneData/.test(t))).toBe(false);
+		const resources = backofficeNavbarGroups.find((g) => g.title === '2. บริหารทรัพยากร');
+		const labels = resources?.items.map((n) => n.label) ?? [];
+		expect(labels.indexOf('สิ่งของจากคลังกลาง')).toBe(labels.indexOf('บริจาค') + 1);
+		const hrefs = navLeafHrefs(backofficeNavbarGroups);
+		expect(hrefs).toContain('/back-office/onedata/m6');
+		expect(hrefs.some((h) => h.startsWith('/back-office/onedata/m5'))).toBe(false);
 	});
 });
