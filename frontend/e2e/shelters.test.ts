@@ -1096,7 +1096,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 			.filter({ hasText: 'กรุณาระบุชื่อที่จอดรถ' });
 		await nameError.scrollIntoViewIfNeeded();
 		await expect(nameError).toBeVisible();
-		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
+		await expect(page.locator('#tab-service-points')).toHaveAccessibleName(/มีข้อมูลที่ต้องแก้ไข/);
 		expect(getPatchBody()).toBeNull();
 	});
 
@@ -1173,7 +1173,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		const dupError = page.getByTestId('parking-vehicles-0').getByRole('alert');
 		await dupError.scrollIntoViewIfNeeded();
 		await expect(dupError).toHaveText('ประเภทรถซ้ำในจุดเดียวกัน');
-		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
+		await expect(page.locator('#tab-service-points')).toHaveAccessibleName(/มีข้อมูลที่ต้องแก้ไข/);
 		expect(getPatchBody()).toBeNull();
 	});
 });

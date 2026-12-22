@@ -51,6 +51,7 @@
 	import { sectionProgress, type SectionId } from '../domain/section-progress';
 	import {
 		SHELTER_TAB_LABELS,
+		SHELTER_TAB_SHORT_LABELS,
 		SHELTER_TAB_SAVE_LABELS,
 		applySavedTab,
 		dirtyTabs,
@@ -86,6 +87,8 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import BackLink from '$lib/components/back-link.svelte';
+	import FolderTabs from '$lib/components/folder-tabs.svelte';
+	import { TAB_TONE_CLASS, type FolderTab, type TabTone } from '$lib/components/folder-tabs';
 	import { usePageHeader } from '$lib/components/page-header-context.svelte';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -461,62 +464,41 @@
 		{
 			icon: typeof MapPin;
 			subtitle: string;
-			active: string;
-			iconActive: string;
-			iconIdle: string;
-			panel: string;
+			tone: TabTone;
 		}
 	> = {
 		general: {
 			icon: Building2,
 			subtitle: 'ศูนย์นี้คืออะไร อยู่ไหน ติดต่อใคร สถานะตอนนี้ และโซนที่พักกับความจุ',
-			active: 'border-t-2 border-t-[#0A5C99] bg-sky-50',
-			iconActive: 'bg-[#0A5C99] text-white',
-			iconIdle: 'bg-sky-100 text-sky-700',
-			panel: 'border-sky-200 bg-sky-50/70'
+			tone: 'sky'
 		},
 		features: {
 			icon: SlidersHorizontal,
 			subtitle:
 				'เปิด/ปิดฟีเจอร์ที่ศูนย์นี้ใช้ — หน้าสาธารณะ การส่งต่อ ตู้ Kiosk และขั้นตอนที่บันทึกตอนลงทะเบียน',
-			active: 'border-t-2 border-t-violet-600 bg-violet-50',
-			iconActive: 'bg-violet-600 text-white',
-			iconIdle: 'bg-violet-100 text-violet-700',
-			panel: 'border-violet-200 bg-violet-50/70'
+			tone: 'violet'
 		},
 		'service-points': {
 			icon: MapPin,
 			subtitle: 'จุดแจกอาหาร จุดเก็บของ และจุดจอดรถภายในศูนย์',
-			active: 'border-t-2 border-t-teal-600 bg-teal-50',
-			iconActive: 'bg-teal-700 text-white',
-			iconIdle: 'bg-teal-100 text-teal-700',
-			panel: 'border-teal-200 bg-teal-50/70'
+			tone: 'teal'
 		},
 		site: {
 			icon: BookText,
 			subtitle:
 				'กรอกครั้งเดียว แก้น้อย — พื้นที่ใช้สอย ที่อยู่ บุคลากร ห้องน้ำและพื้นที่ส่วนกลาง สาธารณูปโภค ความเสี่ยง',
-			active: 'border-t-2 border-t-amber-700 bg-amber-50',
-			iconActive: 'bg-amber-700 text-white',
-			iconIdle: 'bg-amber-100 text-amber-700',
-			panel: 'border-amber-200 bg-amber-50/70'
+			tone: 'amber'
 		},
 		policy: {
 			icon: ShieldCheck,
 			subtitle:
 				'กติกาที่ศูนย์ใช้กับผู้เข้าพัก — การรับผู้พักพิงและกลุ่มเปราะบาง สัตว์เลี้ยง สัมภาระ และการจอดรถ',
-			active: 'border-t-2 border-t-rose-700 bg-rose-50',
-			iconActive: 'bg-rose-700 text-white',
-			iconIdle: 'bg-rose-100 text-rose-700',
-			panel: 'border-rose-200 bg-rose-50/70'
+			tone: 'rose'
 		},
 		history: {
 			icon: HistoryIcon,
 			subtitle: 'การเปลี่ยนแปลงข้อมูลศูนย์ทุกแท็บ — ใคร แก้อะไร เมื่อไร',
-			active: 'border-t-2 border-t-slate-600 bg-slate-50',
-			iconActive: 'bg-slate-600 text-white',
-			iconIdle: 'bg-slate-100 text-slate-600',
-			panel: 'border-slate-200 bg-slate-50/70'
+			tone: 'slate'
 		}
 	};
 
@@ -537,27 +519,6 @@
 		goto(url, { replaceState, keepFocus: true, noScroll: true }).finally(() => {
 			if (pendingTabParam === value) pendingTabParam = undefined;
 		});
-	}
-
-	const TAB_KEYS = ['ArrowRight', 'ArrowLeft', 'Home', 'End'];
-
-	async function onTabKeydown(event: KeyboardEvent, tab: ShelterTabId) {
-		if (!TAB_KEYS.includes(event.key)) return;
-		event.preventDefault();
-		const count = visibleTabs.length;
-		const index = visibleTabs.indexOf(tab);
-		const nextIndex =
-			event.key === 'Home'
-				? 0
-				: event.key === 'End'
-					? count - 1
-					: event.key === 'ArrowRight'
-						? (index + 1) % count
-						: (index - 1 + count) % count;
-		const next = visibleTabs[nextIndex];
-		selectTab(next);
-		await tick();
-		document.getElementById(`tab-${next}`)?.focus();
 	}
 
 	function selectTab(tab: ShelterTabId) {
@@ -663,6 +624,25 @@
 	);
 
 	const dirtyTabIds = $derived(isEdit ? dirtyTabs($formData, baseline) : []);
+
+	function tabStatus(tab: ShelterTabId): FolderTab['status'] {
+		if (invalidTabIds.includes(tab)) return { kind: 'invalid', label: 'มีข้อมูลที่ต้องแก้ไข' };
+		if (dirtyTabIds.includes(tab)) return { kind: 'dirty', label: 'มีการแก้ไขที่ยังไม่บันทึก' };
+		return undefined;
+	}
+
+	const folderTabs = $derived(
+		visibleTabs.map((tab): FolderTab<ShelterTabId> => ({
+			id: tab,
+			domId: `tab-${tab}`,
+			panelId: `panel-${tab}`,
+			label: SHELTER_TAB_LABELS[tab],
+			short: SHELTER_TAB_SHORT_LABELS[tab],
+			icon: TAB_META[tab].icon,
+			tone: TAB_META[tab].tone,
+			status: tabStatus(tab)
+		}))
+	);
 
 	if (!$formData.location) $formData.location = {};
 	if (!$formData.contact) $formData.contact = {};
@@ -856,11 +836,11 @@
 	)}
 	{@const saving = savingTab === tab && isPending}
 	<div
-		class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4"
+		class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4"
 	>
 		<div class="min-w-0">
-			<h2 class="text-lg font-bold text-[#0A2647]">{SHELTER_TAB_LABELS[tab]}</h2>
-			<p class="text-xs text-slate-500">{TAB_META[tab].subtitle}</p>
+			<h2 class="text-xl font-bold text-slate-900">{SHELTER_TAB_LABELS[tab]}</h2>
+			<p class="mt-0.5 text-sm text-slate-500">{TAB_META[tab].subtitle}</p>
 		</div>
 		{#if liveEdit && tab !== 'history'}
 			<div class="flex flex-wrap items-center gap-2.5">
@@ -1265,7 +1245,9 @@
 									data-testid="mobile-section-{tab}"
 								>
 									<span
-										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {meta.iconActive}"
+										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {TAB_TONE_CLASS[
+											meta.tone
+										].solid}"
 									>
 										<Icon class="h-5 w-5" />
 									</span>
@@ -1324,67 +1306,22 @@
 							mobileMenuMode && 'hidden md:block'
 						]}
 					>
-						<div
-							role="tablist"
-							aria-label="หมวดข้อมูลศูนย์พักพิง"
-							class={[
-								'grid grid-cols-2 gap-2 sm:grid-cols-3',
-								visibleTabs.length > 5 ? 'xl:grid-cols-6' : 'xl:grid-cols-5'
-							]}
-						>
-							{#each visibleTabs as tab (tab)}
-								{@const meta = TAB_META[tab]}
-								{@const Icon = meta.icon}
-								{@const isActive = activeTab === tab}
-								{@const dirty = dirtyTabIds.includes(tab)}
-								{@const invalid = invalidTabIds.includes(tab)}
-								<button
-									type="button"
-									role="tab"
-									id="tab-{tab}"
-									aria-selected={isActive}
-									aria-controls="panel-{tab}"
-									tabindex={isActive ? 0 : -1}
-									onclick={() => selectTab(tab)}
-									onkeydown={(event) => onTabKeydown(event, tab)}
-									class={[
-										'relative flex cursor-pointer items-center gap-3 border px-4 py-3 text-left text-sm font-semibold transition',
-										tabBarStuck ? 'rounded-xl' : 'rounded-xl xl:rounded-b-none xl:border-b-0',
-										isActive
-											? `${meta.active} border-slate-200 text-[#0A2647]`
-											: 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-									]}
-								>
-									<span
-										class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg {isActive
-											? meta.iconActive
-											: meta.iconIdle}"
-									>
-										<Icon class="h-5 w-5" />
-									</span>
-									<span class="min-w-0 flex-1 leading-snug">{SHELTER_TAB_LABELS[tab]}</span>
-									{#if invalid}
-										<AlertCircle class="h-4 w-4 shrink-0 text-red-600" aria-hidden="true" />
-										<span class="sr-only">มีข้อมูลที่ต้องแก้ไข</span>
-									{:else if dirty}
-										<span
-											class="h-2.5 w-2.5 shrink-0 rounded-full bg-amber-500"
-											data-testid="tab-dirty-{tab}"
-											aria-hidden="true"
-										></span>
-										<span class="sr-only">มีการแก้ไขที่ยังไม่บันทึก</span>
-									{/if}
-								</button>
-							{/each}
-						</div>
+						<FolderTabs
+							tabs={folderTabs}
+							active={activeTab}
+							ariaLabel="หมวดข้อมูลศูนย์พักพิง"
+							detached={tabBarStuck}
+							onSelect={selectTab}
+						/>
 					</div>
 				{/if}
 
 				<div
 					class={[
-						'border p-2.5 sm:p-5',
-						TAB_META[activeTab].panel,
-						visibleTabs.length > 1 ? 'mt-3 rounded-xl xl:mt-0 xl:rounded-t-none' : 'rounded-xl',
+						'rounded-2xl p-3 sm:p-5',
+						TAB_TONE_CLASS[TAB_META[activeTab].tone].panel,
+						visibleTabs.length > 1 &&
+							(mobileMenuMode ? 'max-md:mt-3 md:rounded-t-none' : 'rounded-t-none'),
 						showMobileMenu && 'hidden md:block'
 					]}
 				>
