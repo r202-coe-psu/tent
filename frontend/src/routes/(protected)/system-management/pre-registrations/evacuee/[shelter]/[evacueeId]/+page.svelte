@@ -36,7 +36,7 @@
 				<button
 					type="button"
 					onclick={() => goto(resolve('/system-management/pre-registrations'))}
-					class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-white/90 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+					class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
 				>
 					<ArrowLeft class="size-4" />
 					<span>ย้อนกลับ</span>
