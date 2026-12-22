@@ -12,12 +12,15 @@
 	let {
 		shelters,
 		onopen,
-		onrestore
+		onrestore,
+		onharddelete
 	}: {
 		shelters: DeletedShelterSummary[];
 		/** FR-20: the row opens the read-only detail page. */
 		onopen: (shelter: DeletedShelterSummary) => void;
 		onrestore: (shelter: DeletedShelterSummary) => void;
+		/** CR-277 FR-20: "ลบถาวร" opens the hard-delete dialog. */
+		onharddelete: (shelter: DeletedShelterSummary) => void;
 	} = $props();
 
 	const siteKindQuery = useMasterData(() => 'site_kind');
@@ -130,6 +133,19 @@
 								>
 									<ArchiveRestore class="mr-1 size-3.5" aria-hidden="true" />
 									กู้คืน
+								</Button>
+								<Button
+									variant="outline"
+									size="sm"
+									onclick={(e: MouseEvent) => {
+										e.stopPropagation();
+										onharddelete(shelter);
+									}}
+									class="h-7 border-red-200 px-2.5 text-xs font-medium text-red-700 hover:bg-red-50 hover:text-red-800"
+									data-testid="hard-delete-{shelter.code}"
+								>
+									<Trash2 class="mr-1 size-3.5" aria-hidden="true" />
+									ลบถาวร
 								</Button>
 							</div>
 						</td>

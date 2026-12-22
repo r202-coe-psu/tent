@@ -2001,6 +2001,7 @@ Authorization และ Bangkok current-day write rule ถูกบังคั�
 | `opened_at` / `closed_at` | ts / ts\|null | sys | `closed_at` = จุดเริ่มนาฬิกา retention ของ public plane (data-model §7, [CR-183](../changes/11-famsearch/CR-183-closed-shelter-search-retention.md)): PATCH back-office shelter stamp `closed_at` = เวลาปัจจุบัน (ISO UTC) โดย server เมื่อ `operation_status` เปลี่ยนเป็น `closed` และยังไม่มีค่า — ไม่รับค่าจาก client; เปลี่ยนจาก `closed` เป็นสถานะอื่น → `closed_at = null` (ปิดใหม่ = นับใหม่); แก้ field อื่นของศูนย์ปิดต้องไม่ reset `closed_at`. นำเข้า CSV ห้ามตั้ง `operation_status = closed` (ปฏิเสธแถว) — ปิดศูนย์ได้จากหน้า staff เท่านั้น. ศูนย์ `closed` legacy ที่ไม่มีค่า backfill ด้วย `pnpm migrate:shelter-closed-at` (ไม่ bump `schema_v`) |
 | `created_by` / `updated_by` | str / str | sys | `_users` name ของผู้สร้าง / ผู้เขียนครั้งล่าสุด ([CR-259](../changes/01-core/CR-259-audit-log.md)) · `created_by` immutable · `updated_by` ประทับทุกครั้งที่เขียนผ่าน `updateMaster` พร้อม `updated_at` · import = `imported_by` · seed = `system:seed` · doc ก่อน CR-259 ไม่มี key → อ่านเป็น `null` |
 | `deleted_at` / `deleted_by` | ts\|null / str\|null | sys | soft delete ([CR-277](../changes/01-core/CR-277-shelter-soft-delete.md), schema_v 13) — เวลา / `_users` name ของ SA ที่ลบ · เขียนผ่าน `POST /api/back-office/shelter/[code]/delete` เท่านั้น · restore ตั้งกลับเป็น `null` · ค่าที่ client ส่งมาทาง PATCH ถูกทิ้ง |
+| `hard_deleted_at` / `hard_deleted_by` | ts / str | sys | มีเฉพาะใน **tombstone** ของศูนย์ที่ลบถาวร ([CR-277](../changes/01-core/CR-277-shelter-soft-delete.md) FR-14 ขั้น 5) — tombstone เก็บแค่ `_id`, `type`, `code`, `name`, `deleted_at`, `deleted_by`, `hard_deleted_at`, `hard_deleted_by`, `schema_v` · เขียนผ่าน `DELETE /api/back-office/shelter/[code]` เท่านั้น · ไม่อยู่ในรายการ / picker ใด ๆ (`isShelterDeleted`) แต่ใช้แสดงชื่อของรหัสเก่าได้ (FR-15) |
 
 **Migration (schema_v 3 → 4):** additive default-fill บน read/write — field ใหม่เติม `null`/`[]`/default object ตาม domain schema; `status` เดิม migrate เป็น `operation_status` (`open`→`active`, `closed`→`closed`).
 
@@ -3879,7 +3880,7 @@ registry `printing_db:*` อ่านด้วย `_all_docs` ช่วง key `
 
 > **CR-260 (เฟส C):** worker สร้าง event จาก `_changes` ของ `shelter_{code}` และ `catalog` (`source: worker_diff`, เปิดด้วย `AUDIT_DIFF_ENABLED`) สำหรับ type ใน `AUDITED_TYPES` ([CR-260](../changes/01-core/CR-260-audit-log-phase-c.md) §Change) · ไม่สร้าง event ย้อนหลังตอน bootstrap · append-only types และ doc ประสานงานไม่มี event
 
-> **CR-277:** event ของศูนย์เพิ่ม `shelter.soft_deleted` (`action = delete`) และ `shelter.restored` (`action = other`) — `entity.type = shelter`, `shelter_code` = รหัสศูนย์, actor = SA ผู้ทำ ([CR-277](../changes/01-core/CR-277-shelter-soft-delete.md) FR-18; `shelter.hard_deleted` มากับการลบถาวร)
+> **CR-277:** event ของศูนย์เพิ่ม `shelter.soft_deleted` (`action = delete`) และ `shelter.restored` (`action = other`) — `entity.type = shelter`, `shelter_code` = รหัสศูนย์, actor = SA ผู้ทำ · ลบถาวรเพิ่ม `shelter.hard_deleted` (`action = delete`, `reason` = จำนวน user ที่ถูกถอด role + ผลทุกขั้นของ FR-14) — `entity.type = shelter`, `shelter_code` = รหัสศูนย์, actor = SA ผู้ทำ ([CR-277](../changes/01-core/CR-277-shelter-soft-delete.md) FR-18)
 
 ### 11.1 `audit_event` — `audit_event:{ulid}` · **append-only** · schema_v 1
 

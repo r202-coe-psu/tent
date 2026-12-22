@@ -37,14 +37,15 @@ afterEach(() => {
 async function render() {
 	const onopen = vi.fn();
 	const onrestore = vi.fn();
+	const onharddelete = vi.fn();
 	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	instance = mount(Harness, {
 		target: document.body,
-		props: { client, shelters: [shelter], onopen, onrestore }
+		props: { client, shelters: [shelter], onopen, onrestore, onharddelete }
 	});
 	flushSync();
 	await tick();
-	return { onopen, onrestore };
+	return { onopen, onrestore, onharddelete };
 }
 
 describe('DeletedShelterList — row actions (CR-277 FR-20, lead review on #1719)', () => {
@@ -73,5 +74,19 @@ describe('DeletedShelterList — row actions (CR-277 FR-20, lead review on #1719
 
 		expect(onrestore).toHaveBeenCalledWith(shelter);
 		expect(onopen).not.toHaveBeenCalled();
+	});
+
+	it('offers "ลบถาวร" per row, without opening the view (FR-20)', async () => {
+		const { onopen, onrestore, onharddelete } = await render();
+		const hardDelete = document.body.querySelector<HTMLButtonElement>(
+			'[data-testid="hard-delete-SH002"]'
+		)!;
+
+		expect(hardDelete.textContent).toContain('ลบถาวร');
+		hardDelete.click();
+
+		expect(onharddelete).toHaveBeenCalledWith(shelter);
+		expect(onopen).not.toHaveBeenCalled();
+		expect(onrestore).not.toHaveBeenCalled();
 	});
 });

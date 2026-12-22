@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+	rolesWithoutShelter,
 	formatRoleList,
 	canCancelHold,
 	canAccessUnassignedRegistrationQueue,
@@ -844,5 +845,35 @@ describe('canAccessCentralWarehouse (M6 D2)', () => {
 		]) {
 			expect(canAccessCentralWarehouse(['shelter:SH001', `SH001:${cap}`], 'SH001')).toBe(false);
 		}
+	});
+});
+
+describe('rolesWithoutShelter (CR-277 FR-14 step 1)', () => {
+	it('drops the scope and compound roles of that shelter only', () => {
+		expect(
+			rolesWithoutShelter(
+				[
+					'shelter:SH010',
+					'SH010:shelter_manager',
+					'SH010:kitchen',
+					'shelter:SH011',
+					'SH011:kitchen'
+				],
+				'SH010'
+			)
+		).toEqual(['shelter:SH011', 'SH011:kitchen']);
+	});
+
+	it('keeps system_admin and other roles of an SA who also holds the shelter', () => {
+		expect(
+			rolesWithoutShelter(['system_admin', 'shelter:SH010', 'SH010:kitchen'], 'SH010')
+		).toEqual(['system_admin']);
+	});
+
+	it('does not touch a shelter whose code only starts with the same text', () => {
+		expect(rolesWithoutShelter(['shelter:SH0100', 'SH0100:kitchen'], 'SH010')).toEqual([
+			'shelter:SH0100',
+			'SH0100:kitchen'
+		]);
 	});
 });

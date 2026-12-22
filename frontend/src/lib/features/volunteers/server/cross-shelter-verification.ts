@@ -17,6 +17,7 @@ import {
 	skillVerificationStatus,
 	type VerificationRecord
 } from '../domain/verification';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 export type { CrossShelterMatch };
 export type CrossShelterVerifications = { matches: CrossShelterMatch[] };
@@ -61,6 +62,8 @@ async function registryShelters(): Promise<ShelterRef[]> {
 	const shelters = new Map<string, ShelterRef>();
 	for (const { doc } of rows) {
 		if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+		// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+		if (isShelterTombstone(doc)) continue;
 		const code = doc.code.toUpperCase();
 		shelters.set(code, { code, name: typeof doc.name === 'string' ? doc.name : code });
 	}

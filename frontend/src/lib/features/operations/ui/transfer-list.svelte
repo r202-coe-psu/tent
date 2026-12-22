@@ -20,6 +20,7 @@
 	import { transferItemLabel, transferItemNames } from '../domain/transfer-item-label';
 	import { formatUnit, useItemMasters, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { useSupplyItems } from '$lib/features/supply';
+	import { useShelterNamesByCode } from '$lib/features/shelters';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { toast } from 'svelte-sonner';
 	import {
@@ -61,9 +62,12 @@
 	const shelterNames = $derived(
 		new Map((destinationsQuery.data ?? []).map((s) => [s.code, s.name]))
 	);
+	// CR-277 FR-15 (D-4): a deleted or hard-deleted shelter is no destination any more, but old
+	// transfers still name it — from the registry, tombstones included.
+	const allShelterNamesQuery = useShelterNamesByCode();
 	function shelterLabel(code: string): string {
 		if (code === ownShelter) return OWN_SHELTER_LABEL;
-		return shelterNames.get(code) ?? code;
+		return shelterNames.get(code) ?? allShelterNamesQuery.data?.[code] ?? code;
 	}
 
 	// Unfiltered catalog (not `useStockFormItems`): history must name deactivated/merged items too.
