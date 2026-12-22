@@ -10,16 +10,24 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import type { TabTone } from '$lib/components/folder-tabs';
 	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 
 	let {
 		show,
 		household,
+		centered = false,
+		title,
+		tone = 'teal',
 		onClose,
 		onSave
 	}: {
 		show: boolean;
 		household: Household;
+		/** Household page: centred at every width, address fields only, its own title and tab colour. */
+		centered?: boolean;
+		title?: string;
+		tone?: TabTone;
 		onClose: () => void;
 		onSave: (data: {
 			addressNo: string;
@@ -118,9 +126,10 @@
 <form method="POST" use:form.enhance class="contents">
 	<EvacueeEditModalShell
 		{show}
-		title={t.title}
+		title={title ?? t.title}
 		description={shellT.desc.address}
-		tone="teal"
+		{tone}
+		{centered}
 		cancelLabel={t.cancel}
 		submitLabel={t.save}
 		savingLabel={t.saving}
@@ -129,7 +138,7 @@
 		{onClose}
 		submitType="submit"
 	>
-		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+		<div class={['grid grid-cols-1 gap-3 sm:grid-cols-2', centered && 'mb-3']}>
 			<div class="space-y-1.5">
 				<Label for="municipality-zone" class="text-xs font-semibold text-foreground">
 					{t.municipalityZone}
@@ -161,6 +170,7 @@
 		</div>
 
 		<HouseholdAddressFields
+			showHousing={!centered}
 			bind:address_no={addressNo}
 			bind:village_no={villageNo}
 			bind:province

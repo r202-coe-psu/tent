@@ -90,6 +90,16 @@ describe('EvacueeEditModalShell', () => {
 		expect(saving.every((b) => b.disabled)).toBe(true);
 	});
 
+	it('stays one centred window with a single save button when asked to', async () => {
+		const { onSubmit, onClose } = await renderShell({ centered: true });
+
+		expect(buttons('Save')).toHaveLength(1);
+		buttons('Save')[0].click();
+		buttons('Cancel')[0].click();
+		expect(onSubmit).toHaveBeenCalledTimes(1);
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
+
 	it('renders nothing when hidden', async () => {
 		await renderShell({ show: false });
 
