@@ -82,6 +82,6 @@ export const useAuditHouseholdLabel = (id: () => string, shelterCode: () => stri
 			const household = await peopleRepository(shelterCode() ?? undefined).getHousehold(id());
 			return household?.label ?? null;
 		},
-		enabled: Boolean(id()),
+		enabled: Boolean(id() && shelterCode()),
 		staleTime: 5 * 60_000
 	}));
