@@ -10,18 +10,13 @@
 	<title>ข้อมูลครอบครัว · SmartShelter</title>
 </svelte:head>
 
-<div class="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
-	<div>
+<HouseholdProfileView householdId={data.id}>
+	{#snippet backLink()}
 		<BackLink
 			href={resolve('/back-office/evacuee-management?tab=household')}
 			label="กลับไปรายการครอบครัว"
-			class="mb-4 -ml-3"
+			keepOriginAcrossQuery
+			class="-ml-3 gap-1 text-sm font-medium text-[#475569] [&_svg]:size-4"
 		/>
-
-		<h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl dark:text-slate-50">
-			ทะเบียนครอบครัว (Household Registry)
-		</h1>
-	</div>
-
-	<HouseholdProfileView householdId={data.id} />
-</div>
+	{/snippet}
+</HouseholdProfileView>
