@@ -34,7 +34,7 @@ describe('recordRoleGrantAudit (FR-14)', () => {
 		expect(path).toMatch(/^\/shelter_sh001\/audit%3A[0-9A-Z]{26}$/);
 		expect(doc).toMatchObject({
 			type: 'audit',
-			schema_v: 1,
+			schema_v: 2,
 			shelter_code: 'SH001',
 			created_by: 'staff03',
 			action: 'other',

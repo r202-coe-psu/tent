@@ -11,6 +11,7 @@ import {
 	DAILY_SOP_ROLES,
 	questionsForRole
 } from '$lib/features/daily-sop/server';
+import { AUDIT_VDU_FUNCTION } from '$lib/features/shared/server';
 import { consentVduClause } from '$lib/features/consent/server';
 
 /** Database name for a shelter's own per-shelter CouchDB. */
@@ -495,6 +496,10 @@ export const TICKET_DISTRIBUTION_MANGO_INDEXES = [
  *    (schema.md §2.3 state machine).
  *  - **role gate** on `stock_ledger` — only warehouse staff / managers may move stock; the one
  *    exception for `donation_staff` is a positive `reason: 'donation'` receipt (CR-227).
+ *  - **M6 receipts** (CR-274 FR-16) — a `channel: m6` donation and a `stock_ledger` whose `ref_id`
+ *    is `donation:m6-*` are SA / SM / warehouse_staff / donation_staff only (donation_staff added by
+ *    decision sync 2026-12-15); m6 donations are created by the server
+ *    (`_admin` / `repl:<code>`) and never deleted by a session user.
  *  - **role gate** on `recipe` — SM, warehouse, supply and kitchen staff of this shelter (CR-217).
  *  - **role gate** on `replenishment_policy` / `requirement_group` / `food_sphere_standard` — SM and
  *    warehouse staff of this shelter (CR-235); on `sop_override` — SM only (CR-235). Both cover `_deleted`.
@@ -631,6 +636,39 @@ ${consentVduClause()}
     }
   }
   if (isCouchAdmin && !isRoleAssessmentWrite) return;
+  // CR-274 FR-16 (D-2a, D-2b): central-warehouse (M6) receipts belong to SA, SM, warehouse_staff
+  // and donation_staff of this shelter (donation_staff receives them on the "บริจาค" page —
+  // decision sync 2026-12-15) — not supply_coordinator. Placed after the
+  // _admin / repl:<code> bypass so the donations BFF (admin), the worker that creates m6 donations
+  // (admin) and edge replication still write. Covers create, update and _deleted: only the server
+  // creates an m6 donation, nobody else deletes one, and no write turns a donation into or out of
+  // channel m6. isRole is a function declaration (hoisted), so it is usable here.
+  function canHandleM6Receipt() {
+    return isRole('warehouse_staff') || isRole('shelter_manager') || isRole('donation_staff');
+  }
+  var oldIsM6Donation = !!oldDoc && oldDoc._deleted !== true && oldDoc.type === 'donation' &&
+    oldDoc.channel === 'm6';
+  var touchesM6Donation = oldIsM6Donation ||
+    (newDoc.type === 'donation' && newDoc.channel === 'm6') ||
+    (typeof newDoc._id === 'string' && newDoc._id.indexOf('donation:m6-') === 0);
+  if (touchesM6Donation) {
+    if (!oldIsM6Donation) {
+      throw { forbidden: 'Central warehouse (m6) donations are created by the server only' };
+    }
+    if (newDoc._deleted === true) {
+      throw { forbidden: 'Central warehouse (m6) donations cannot be deleted' };
+    }
+    if (newDoc.type !== 'donation' || newDoc.channel !== 'm6') {
+      throw { forbidden: 'Central warehouse (m6) donation type and channel cannot change' };
+    }
+    if (!canHandleM6Receipt()) {
+      throw { forbidden: 'Only shelter managers, warehouse or donation staff of this shelter can handle central warehouse (m6) donations' };
+    }
+  }
+  if (newDoc.type === 'stock_ledger' && typeof newDoc.ref_id === 'string' &&
+      newDoc.ref_id.indexOf('donation:m6-') === 0 && !canHandleM6Receipt()) {
+    throw { forbidden: 'Only shelter managers, warehouse or donation staff of this shelter can write central warehouse (m6) stock ledger' };
+  }
   if (newDoc.type === 'unit_of_measure' || (oldDoc && oldDoc.type === 'unit_of_measure')) {
     throw { forbidden: 'unit_of_measure is central-only' };
   }
@@ -897,6 +935,9 @@ ${consentVduClause()}
   if (appendOnly.indexOf(newDoc.type) !== -1 && oldDoc) {
     throw { forbidden: 'Cannot update append-only ' + newDoc.type + ' documents' };
   }
+  // #1693: a browser may only log as itself. Admin writes (the BFF, worker) returned above.
+  ${AUDIT_VDU_FUNCTION}
+  if (newDoc.type === 'audit') assertAuditEntry(newDoc, userCtx.name, false);
   if (newDoc.type === 'kitchen_requisition' && oldDoc) {
     if (oldDoc.status === 'approved' || oldDoc.status === 'rejected') {
       throw { forbidden: 'Cannot update finalized kitchen_requisition documents' };

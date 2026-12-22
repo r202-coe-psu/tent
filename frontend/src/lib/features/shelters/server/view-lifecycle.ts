@@ -238,6 +238,36 @@ export async function retireSnapshots(
 	return { removed, keep };
 }
 
+/**
+ * A manifest version can move without its views moving (a view added in one release and removed
+ * in the next). The hash then matches and nothing is redeployed, yet `checkViewDeployment` compares
+ * `tent_view.version` and would call the database stale forever. Metadata-only write: the views
+ * (and every other field) stay as they are, so the index is not rebuilt.
+ */
+async function stampVersion(
+	db: string,
+	manifest: ShelterViewManifest,
+	targetHash: string,
+	stable: DesignDocument,
+	request: ViewLifecycleClient
+): Promise<void> {
+	const deployed = (stable.tent_view as { version?: number } | undefined)?.version;
+	if (deployed === manifest.version) return;
+	await putDesign(
+		db,
+		manifest.designName,
+		(existing) => ({
+			...(existing ?? stable),
+			tent_view: {
+				...((existing ?? stable).tent_view as object | undefined),
+				version: manifest.version,
+				hash: targetHash
+			}
+		}),
+		request
+	);
+}
+
 function candidateName(designName: string, targetHash: string): string {
 	return `${designName}__next_${targetHash.slice(0, 12)}`;
 }
@@ -305,6 +335,7 @@ export async function deployCandidate(
 	}
 
 	if (hashViews(stable.views ?? {}) === targetHash) {
+		await stampVersion(db, manifest, targetHash, stable, request);
 		// Warm even when nothing changed: the document can be current while the
 		// index was never built (a fresh replica, or a database nobody queried yet).
 		await warmViews(db, designName, views, request);
@@ -380,6 +411,7 @@ export async function promoteCandidate(
 	}
 
 	if (hashViews(stable.views ?? {}) === targetHash) {
+		await stampVersion(db, manifest, targetHash, stable, request);
 		await warmViews(db, designName, views, request);
 		return lifecycleResult(db, manifest, 'promote', targetHash, 'deployed', 'already_current');
 	}

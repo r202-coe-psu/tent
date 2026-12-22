@@ -6,6 +6,7 @@ import {
 	isProtectedBootstrapAdmin
 } from '$lib/server/couch-admin';
 import { ServiceError, serviceErrorFromCouch, type Caller } from '$lib/server/couch-admin';
+import { AUDIT_CENTRAL_SCOPE, type AuditActorOption } from '$lib/features/audit-log/server';
 import {
 	SHELTER_MANAGER,
 	STAFF_CAPABILITIES,
@@ -21,6 +22,7 @@ import {
 	managerShelterCodes,
 	mergeShelterAssignment,
 	rolesFromAssignments,
+	rolesWithoutShelter,
 	shelterCodeFromRoles,
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
@@ -33,6 +35,8 @@ import {
 	type RoleGrant
 } from '$lib/auth/role-grants';
 import { assertUsersWritable, isEdgeMode } from '$lib/server/edge-mode';
+import { printingServiceName } from '$lib/server/couch-printing-service';
+import { publicWriterName } from '$lib/server/couch-public-writer';
 import { recordRoleGrantAudit } from '$lib/server/role-grant-audit';
 import { validatePassword, validateProvisionedPassword } from '$lib/server/password-policy';
 import {
@@ -44,7 +48,7 @@ import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
 import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
 
 /**
  * User service — the ONLY module that writes CouchDB `_users` with admin creds.
@@ -987,6 +991,53 @@ export async function listUsers(caller: Caller): Promise<UserSummary[]> {
 	return all.filter((u) => codes.some((code) => hasShelterScope(u.roles, code)));
 }
 
+/** Roleless technical logins (BFF public writer, printing service) — never a person acting. */
+function technicalAccountNames(): Set<string> {
+	return new Set(
+		[publicWriterName(), printingServiceName(), 'public_writer', 'printing_service'].filter(
+			(name): name is string => !!name
+		)
+	);
+}
+
+/**
+ * Accounts the audit log may be filtered by: those of the shelter (inactive ones and volunteers
+ * too, their entries remain), then the system admins, who act in every shelter. Without a scope,
+ * every account but the technical ones; with the central one, system admins only. `adminsActed`
+ * narrows the system admins to those it returns (for a shelter: the ones its log names). Names
+ * only, no contact/PII.
+ */
+export async function listAuditActors(
+	scope?: string,
+	adminsActed?: (admins: readonly string[]) => Promise<Set<string>>
+): Promise<AuditActorOption[]> {
+	const bootstrap = bootstrapAdminName();
+	const option = (d: CouchUserDoc): AuditActorOption => ({
+		name: d.name,
+		display_name: toSummary(d).display_name ?? null
+	});
+	const byLabel = (a: AuditActorOption, b: AuditActorOption) =>
+		(a.display_name ?? a.name).localeCompare(b.display_name ?? b.name, 'th');
+	const docs = await fetchAllUserDocs();
+	const isAdmin = (d: CouchUserDoc) => d.name === bootstrap || isSystemAdmin(d.roles ?? []);
+	const admins = docs.filter(isAdmin).map(option);
+	// The bootstrap admin lives in CouchDB's config and usually has no `_users` doc.
+	if (!admins.some((a) => a.name === bootstrap)) {
+		admins.push({ name: bootstrap, display_name: null });
+	}
+	const shown = adminsActed ? await adminsActed(admins.map((a) => a.name)) : null;
+	const listedAdmins = shown ? admins.filter((a) => shown.has(a.name)) : admins;
+	const technical = technicalAccountNames();
+	const members = docs
+		.filter((d) => !isAdmin(d) && !technical.has(d.name))
+		.filter((d) => {
+			if (scope === undefined) return true;
+			return scope !== AUDIT_CENTRAL_SCOPE && hasShelterScope(d.roles ?? [], scope);
+		})
+		.map(option);
+	return [...members.sort(byLabel), ...listedAdmins.sort(byLabel)];
+}
+
 /** Minimal colleague entry — enough to pick a handover target, no contact/PII fields. */
 export interface StaffDirectoryEntry {
 	name: string;
@@ -1159,6 +1210,68 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', softDeleted);
 	if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
 	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
+}
+
+// ===== Shelter hard delete (CR-277 FR-14 step 1, FR-16) =====
+
+/** Does this account hold anything of the shelter — a role or a time-limited grant? */
+function holdsShelter(doc: CouchUserDoc, code: string): boolean {
+	const roles = doc.roles ?? [];
+	return (
+		rolesWithoutShelter(roles, code).length !== roles.length ||
+		(doc.role_grants ?? []).some((g) => g.shelter_code === code)
+	);
+}
+
+/** Every account (deleted ones too — they may still carry grants) except repl:* (#1298). */
+async function fetchUserDocsHolding(code: string): Promise<CouchUserDoc[]> {
+	const res = await adminRaw('/_users/_all_docs?include_docs=true', 'GET');
+	if (res.status >= 400) throw serviceErrorFromCouch('list users', res.status, res.data);
+	const rows = (res.data as { rows?: { id: string; doc: CouchUserDoc }[] })?.rows ?? [];
+	return rows
+		.filter((r) => r.id.startsWith(USER_PREFIX) && r.doc && !isReplUserDoc(r.doc))
+		.map((r) => r.doc)
+		.filter((doc) => holdsShelter(doc, code));
+}
+
+/** How many accounts a hard delete of the shelter would take its roles from (FR-23 dialog). */
+export async function countUsersHoldingShelter(code: string): Promise<number> {
+	return (await fetchUserDocsHolding(code)).length;
+}
+
+/**
+ * FR-14 step 1: take the shelter's `shelter:{code}`, `{code}:*` roles and `role_grants` off every
+ * account. `edge_shelters` keeps the code (CR-171 FR-2, append-only) and an account left with no
+ * shelter stays as it is (FR-16, D-5). The grants are not audited per grant: that audit lives in
+ * `shelter_{code}`, which the hard delete removes next. Idempotent — a re-run finds nobody left.
+ * Returns how many accounts changed.
+ */
+export async function stripShelterFromAllUsers(code: string): Promise<number> {
+	assertUsersWritable();
+	let changed = 0;
+	for (const listed of await fetchUserDocsHolding(code)) {
+		for (let attempt = 0; ; attempt++) {
+			const doc =
+				attempt === 0 ? listed : await readUserDocIncludingDeleted(listed.name, 'read user');
+			if (!holdsShelter(doc, code)) break;
+			const roles = rolesWithoutShelter(doc.roles ?? [], code);
+			const updated: CouchUserDoc = {
+				...doc,
+				roles,
+				...(doc.role_grants !== undefined
+					? { role_grants: doc.role_grants.filter((g) => g.shelter_code !== code) }
+					: {}),
+				shelter_id: shelterCodeFromRoles(roles),
+				edge_shelters: nextEdgeShelters(doc, roles)
+			};
+			const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', updated);
+			if (res.status === 409 && attempt < 3) continue;
+			if (res.status >= 400) throw serviceErrorFromCouch('update user', res.status, res.data);
+			changed++;
+			break;
+		}
+	}
+	return changed;
 }
 
 /** How a save checks roles it newly gives a volunteer account (CR-221 A1-7). Required: no default. */
@@ -1929,21 +2042,20 @@ export async function recordUserConsent(
 	}
 
 	// Record audit entry in central_ops
-	const auditDoc = createAuditEntry(
-		{
-			action: 'privacy_change',
-			target_type: 'user',
-			target_id: `org.couchdb.user:${username}`,
-			reason: 'PDPA and Non-disclosure Agreement accepted',
-			context: {
-				version: CURRENT_CONSENT_VERSION,
-				personnel_type: doc.personnel_type ?? null,
-				roles: doc.roles ?? []
-			},
-			occurred_at: nowIso
+	const auditDoc = buildAuditEntry({
+		actor: username,
+		shelterCode: 'central',
+		action: 'privacy_change',
+		entityType: 'user',
+		entityId: `org.couchdb.user:${username}`,
+		reason: 'PDPA and Non-disclosure Agreement accepted',
+		context: {
+			version: CURRENT_CONSENT_VERSION,
+			personnel_type: doc.personnel_type ?? null,
+			roles: doc.roles ?? []
 		},
-		{ shelterCode: 'central', createdBy: username, roles: doc.roles ?? [] }
-	);
+		occurredAt: nowIso
+	});
 
 	try {
 		const auditRes = await adminRaw(`/central_ops/${auditDoc._id}`, 'PUT', auditDoc);

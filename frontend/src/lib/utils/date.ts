@@ -98,6 +98,18 @@ export function formatThaiShortDate(iso: string): string {
 	});
 }
 
+/** แปลง ISO timestamp string → วันที่ภาษาไทยพร้อมปี (เช่น "4 ก.ค. 2569") */
+export function formatThaiMediumDate(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return iso;
+	return date.toLocaleDateString(DISPLAY_LOCALE, {
+		timeZone: DISPLAY_TIME_ZONE,
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric'
+	});
+}
+
 /** แปลง ISO timestamp string → ข้อความวันเวลาภาษาไทย (เช่น "4 ก.ค. 2569, 21:30") */
 export function formatThaiDateTime(iso?: string | null): string {
 	return formatDisplayDateTime(iso, 'th');

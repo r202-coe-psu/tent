@@ -4,6 +4,7 @@ import {
 	parseQty,
 	persistQty,
 	qtyGt,
+	qtyStrCoerceNonNegativeSchema,
 	qtyStrCoercePositiveSchema,
 	type QtyValue
 } from '$lib/utils/qty';
@@ -266,9 +267,10 @@ export interface ItemCategory extends CatalogDoc {
 
 /**
  * Current persisted `item_master` shape. Every new writer stamps this.
- * v5 (CR-143 §F) adds `merged_into`; v6 (#607) stores `allergens` as `string[]`.
+ * v5 (CR-143 §F) adds `merged_into`; v6 (#607) stores `allergens` as `string[]`;
+ * v7 (CR-278) stores `qty_per_person` as a qty_str.
  */
-export const ITEM_MASTER_SCHEMA_V = 6;
+export const ITEM_MASTER_SCHEMA_V = 7;
 
 export interface ItemMaster extends CatalogDoc {
 	type: 'item_master';
@@ -304,7 +306,11 @@ export interface ItemMaster extends CatalogDoc {
 	dietary: Dietary[];
 
 	// Durable & Equipment specific fields
-	qty_per_person?: number;
+	/**
+	 * schema_v 7 (CR-278): a qty_str. Docs up to schema_v 6 hold a JSON number — compute only
+	 * through `$lib/utils/qty`, never `Number()` or float maths.
+	 */
+	qty_per_person?: string | number;
 	returnable?: boolean;
 	asset_status?: AssetStatus;
 
@@ -681,7 +687,8 @@ const itemMasterFieldsSchema = z
 		dietary: z.array(dietarySchema).default([]),
 
 		// Durable & Equipment specific fields
-		qty_per_person: z.number().min(0).optional(),
+		// CR-278: qty_str; a number from a doc up to schema_v 6 is coerced.
+		qty_per_person: qtyStrCoerceNonNegativeSchema.optional(),
 		returnable: z.boolean().optional(),
 		asset_status: assetStatusSchema.optional(),
 		override: z.boolean().optional(),
@@ -856,13 +863,17 @@ export function itemAllergens(item: Pick<ItemMaster, 'allergens'>): string[] {
 
 /**
  * Bring an edited `item_master` up to {@link ITEM_MASTER_SCHEMA_V} before it is written back:
- * stamps the version and turns a pre-v6 `allergens` string into the array shape (#607).
+ * stamps the version, turns a pre-v6 `allergens` string into the array shape (#607) and writes
+ * `qty_per_person` as a qty_str, including a pre-v7 number (CR-278). An empty value is dropped.
  */
 export function upgradeItemMasterShape<T extends ItemMaster>(item: T): T {
-	const { allergens, ...rest } = item;
+	const { allergens, qty_per_person, ...rest } = item;
+	const hasQtyPerPerson =
+		qty_per_person !== undefined && qty_per_person !== null && qty_per_person !== '';
 	return {
 		...rest,
 		...(allergens === undefined ? {} : { allergens: itemAllergens({ allergens }) }),
+		...(hasQtyPerPerson ? { qty_per_person: persistQty(qty_per_person) } : {}),
 		schema_v: ITEM_MASTER_SCHEMA_V
 	} as T;
 }
@@ -912,7 +923,7 @@ export function createItemMaster(
 					}),
 
 			// Durable & Equipment specific fields
-			qty_per_person: d.qty_per_person,
+			...(d.qty_per_person === undefined ? {} : { qty_per_person: persistQty(d.qty_per_person) }),
 			returnable: d.returnable,
 			asset_status: d.asset_status,
 

@@ -328,6 +328,11 @@ export class CouchDbReferralServerRepository implements Omit<ReferralRepository,
 	 */
 	async listPage(filter?: ReferralFilter): Promise<ReferralPage> {
 		const parsed = referralFilterSchema.parse(filter ?? {});
+		// A channel exists on `medical-emergency` only (CR-274 FR-4a): intersect, never overwrite.
+		const types = parsed.dispatch_mode
+			? (parsed.referral_types ?? ['medical-emergency']).filter((t) => t === 'medical-emergency')
+			: parsed.referral_types;
+		if (types && types.length === 0) return { items: [], bookmark: null, hasMore: false };
 		const selector: Record<string, unknown> = { type: 'referral' };
 		const dir = parsed.sort === 'created_at_asc' ? 'asc' : 'desc';
 		let sort: Record<string, string>[];
@@ -350,11 +355,19 @@ export class CouchDbReferralServerRepository implements Omit<ReferralRepository,
 		if (parsed.evacuee_id) {
 			selector.evacuee_id = parsed.evacuee_id;
 		}
-		if (parsed.referral_types) {
-			selector.referral_type = { $in: parsed.referral_types };
+		if (types) {
+			selector.referral_type = { $in: types };
 		}
-		if (parsed.dispatch_mode) {
-			selector.dispatch_mode = parsed.dispatch_mode;
+		if (parsed.dispatch_mode === 'm5') {
+			selector.dispatch_mode = 'm5';
+		} else if (parsed.dispatch_mode === 'tracking') {
+			// No field = tracking (M5 CR D3). Joined with the shelter `$or` by `$and`, never replacing it.
+			const tracking = {
+				$or: [{ dispatch_mode: { $exists: false } }, { dispatch_mode: 'tracking' }]
+			};
+			const shelterOr = selector.$or;
+			delete selector.$or;
+			selector.$and = shelterOr ? [{ $or: shelterOr }, tracking] : [tracking];
 		}
 
 		const body: Record<string, unknown> = { selector, limit: parsed.limit, sort };

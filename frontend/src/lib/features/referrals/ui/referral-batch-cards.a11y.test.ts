@@ -2,6 +2,12 @@ import { describe, it, expect, vi } from 'vitest';
 import { render } from 'svelte/server';
 import type { Referral } from '../domain/referral.schema';
 
+vi.mock('$lib/features/shelters', () => ({
+	// CR-277 D-4: code → registry name (tombstones included).
+	useShelterNamesByCode: () => ({ data: {} }),
+	shelterCodeLabel: (code: string | null | undefined, names: Record<string, string> | undefined) =>
+		!code ? '' : names?.[code] ? `${names[code]} (${code})` : code
+}));
 vi.mock('@tanstack/svelte-query', () => ({
 	useQueryClient: () => ({})
 }));

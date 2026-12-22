@@ -336,11 +336,11 @@ describe('catalog domain', () => {
 			returnable: true
 		};
 		const durableParsed = itemMasterInputSchema.parse(durableInput);
-		expect(durableParsed.qty_per_person).toBe(0.5);
+		expect(durableParsed.qty_per_person).toBe('0.5');
 		expect(durableParsed.returnable).toBe(true);
 
 		const durableDoc = createItemMaster(durableInput, ctx);
-		expect(durableDoc.qty_per_person).toBe(0.5);
+		expect(durableDoc.qty_per_person).toBe('0.5');
 		expect(durableDoc.returnable).toBe(true);
 
 		// Equipment
@@ -677,15 +677,78 @@ describe('item_master allergens (#607)', () => {
 		expect(itemAllergens({})).toEqual([]);
 	});
 
-	it('upgrades an edited pre-v6 doc to the array shape and stamps schema_v 6', () => {
+	it('upgrades an edited pre-v6 doc to the array shape and stamps the current schema_v', () => {
 		const legacy = { _id: 'item_master:x', schema_v: 5, allergens: 'นม, ไข่' } as ItemMaster;
 		const upgraded = upgradeItemMasterShape(legacy);
-		expect(upgraded.schema_v).toBe(6);
+		expect(upgraded.schema_v).toBe(ITEM_MASTER_SCHEMA_V);
 		expect(upgraded.allergens).toEqual(['นม', 'ไข่']);
 	});
 
 	it('leaves allergens absent when the doc has none', () => {
 		const fuel = { _id: 'item_master:gas', schema_v: 5 } as ItemMaster;
 		expect('allergens' in upgradeItemMasterShape(fuel)).toBe(false);
+	});
+});
+
+describe('item_master qty_per_person as qty_str (CR-278)', () => {
+	const ctx = { shelterCode: 'SH001', createdBy: 'staff' };
+	const durable = {
+		name: 'ผ้าห่ม',
+		base_unit: 'cloth',
+		distribution_type: 'one_time' as const,
+		type_class: 'DURABLE' as const
+	};
+
+	it('stamps schema_v 7', () => {
+		expect(ITEM_MASTER_SCHEMA_V).toBe(7);
+	});
+
+	it.each([
+		['a string', '0.1', '0.1'],
+		['a legacy number', 0.25, '0.25'],
+		['zero', '0', '0'],
+		['trailing zeros', '1.50', '1.5']
+	])('coerces %s to a qty_str', (_label, input, expected) => {
+		const parsed = itemMasterInputSchema.parse({ ...durable, qty_per_person: input });
+		expect(parsed.qty_per_person).toBe(expected);
+	});
+
+	it.each([
+		['a negative number', -1],
+		['a negative string', '-0.5'],
+		['text that is not a number', 'abc'],
+		['an empty string', '']
+	])('rejects %s', (_label, input) => {
+		const result = itemMasterInputSchema.safeParse({ ...durable, qty_per_person: input });
+		expect(result.success).toBe(false);
+	});
+
+	it('leaves the field out when it is not set', () => {
+		expect(itemMasterInputSchema.parse(durable).qty_per_person).toBeUndefined();
+		expect('qty_per_person' in createItemMaster(durable, ctx)).toBe(false);
+	});
+
+	it('persists 0.1 typed in the form as the string "0.1" with schema_v 7', () => {
+		const doc = createItemMaster({ ...durable, qty_per_person: '0.1' }, ctx);
+		expect(doc.qty_per_person).toBe('0.1');
+		expect(doc.schema_v).toBe(7);
+	});
+
+	it('upgrades a schema_v 6 doc holding the number 0.25 to "0.25" on write-back', () => {
+		const legacy = {
+			_id: 'item_master:blanket',
+			schema_v: 6,
+			qty_per_person: 0.25
+		} as ItemMaster;
+		const upgraded = upgradeItemMasterShape(legacy);
+		expect(upgraded.qty_per_person).toBe('0.25');
+		expect(upgraded.schema_v).toBe(7);
+	});
+
+	it('normalises a string value and drops an empty one on write-back', () => {
+		const base = { _id: 'item_master:x', schema_v: 7 } as ItemMaster;
+		expect(upgradeItemMasterShape({ ...base, qty_per_person: '2.50' }).qty_per_person).toBe('2.5');
+		expect('qty_per_person' in upgradeItemMasterShape({ ...base, qty_per_person: '' })).toBe(false);
+		expect('qty_per_person' in upgradeItemMasterShape(base)).toBe(false);
 	});
 });

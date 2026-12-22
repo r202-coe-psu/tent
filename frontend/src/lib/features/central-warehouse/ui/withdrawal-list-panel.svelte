@@ -30,7 +30,7 @@
 	}: {
 		/** False while the M6 gate is closed: the snapshot still shows, cancel is off. */
 		cancelEnabled: boolean;
-		/** Link to the donation intake page — the route layer renders it with `resolve()`. */
+		/** Link to where the delivery is received (the M6 page's receive tab, CR-274 FR-8) — rendered by the route with `resolve()`. */
 		donationLink: Snippet;
 	} = $props();
 
@@ -188,7 +188,7 @@
 
 					{#if w.donation_id}
 						<p class="text-sm text-slate-700">
-							ของจากใบนี้เข้าเป็นรายการบริจาคแล้ว รับของที่
+							ของจากใบนี้ส่งออกจากคลังกลางแล้ว รับของที่
 							{@render donationLink()}
 							{#if w.confirm_error}
 								<span class="mt-1 flex items-start gap-1.5 font-semibold text-amber-900">
