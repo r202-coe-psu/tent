@@ -7,20 +7,33 @@
 	import { Label } from '$lib/components/ui/label';
 	import { Button } from '$lib/components/ui/button';
 	import { Switch } from '$lib/components/ui/switch';
+	import * as RadioGroup from '$lib/components/ui/radio-group';
 	import Upload from '@lucide/svelte/icons/upload';
-	import type { FooterLogoRecord } from '../domain/footer-logo';
+	import {
+		FOOTER_LOGO_PRIMARY_MAX,
+		FOOTER_LOGO_TIER_LABEL,
+		FOOTER_LOGO_TIERS,
+		type FooterLogoRecord,
+		type FooterLogoTier
+	} from '../domain/footer-logo';
 	import { logoActionResult } from './footer-logo-action';
 	import { prepareFooterLogoUpload } from './footer-logo-upload';
 
 	let {
 		open = $bindable(false),
 		logo,
-		rev
+		rev,
+		primaryAvailable,
+		onSaved
 	}: {
 		open: boolean;
 		/** `null` = create */
 		logo: FooterLogoRecord | null;
 		rev: string;
+		/** `false` when the primary tier is full and this logo is not already in it (#1730). */
+		primaryAvailable: boolean;
+		/** Called with the saved tier so the list can open that group. */
+		onSaved?: (tier: FooterLogoTier) => void;
 	} = $props();
 
 	// The parent re-mounts this dialog (`{#key}`) per open, so fields start from the row once.
@@ -29,6 +42,13 @@
 	let altEn = $state(initial?.alt_en ?? '');
 	let linkUrl = $state(initial?.link_url ?? '');
 	let isPublished = $state(initial?.is_published ?? true);
+	let tier = $state<FooterLogoTier>(
+		initial?.tier ?? (untrack(() => primaryAvailable) ? 'primary' : 'secondary')
+	);
+	const TIER_HINT: Record<FooterLogoTier, string> = {
+		primary: `ตารางหน้าหลัก 2 แถว แถวละ 6 · สูงสุด ${FOOTER_LOGO_PRIMARY_MAX} รายการ`,
+		secondary: 'แถบเลื่อนอัตโนมัติใต้โลโก้หลัก · ไม่จำกัดจำนวน'
+	};
 	let file = $state<File | null>(null);
 	let fileError = $state<string | null>(null);
 	let submitting = $state(false);
@@ -96,14 +116,17 @@
 				submitting = true;
 				return async ({ result, update }) => {
 					submitting = false;
-					if (logoActionResult(result, toast)) open = false;
+					if (logoActionResult(result, toast)) {
+						open = false;
+						onSaved?.(tier);
+					}
 					await update({ reset: false });
 				};
 			}}
 		>
 			<Dialog.Header>
 				<Dialog.Title>{isEdit ? 'แก้ไขโลโก้' : 'เพิ่มโลโก้หน่วยงานที่สนับสนุน'}</Dialog.Title>
-				<Dialog.Description>โลโก้จะแสดงที่ส่วนท้ายของหน้าเว็บสาธารณะ</Dialog.Description>
+				<Dialog.Description>โลโก้จะแสดงที่ส่วนท้ายของหน้าหลักเว็บสาธารณะ</Dialog.Description>
 			</Dialog.Header>
 
 			<input type="hidden" name="rev" value={rev} />
@@ -111,6 +134,7 @@
 				<input type="hidden" name="id" value={logo.id} />
 			{/if}
 			<input type="hidden" name="is_published" value={String(isPublished)} />
+			<input type="hidden" name="tier" value={tier} />
 
 			<div class="space-y-2">
 				<span class="block pb-1.5 text-sm font-semibold text-slate-700">
@@ -212,6 +236,46 @@
 					placeholder="https://www.psu.ac.th"
 				/>
 				<p class="text-xs text-slate-500">ต้องขึ้นต้นด้วย https:// · เว้นว่างได้</p>
+			</div>
+
+			<div class="space-y-2">
+				<span id="footer-logo-tier-label" class="block text-sm font-semibold text-slate-700">
+					ประเภทโลโก้ <span class="text-red-500">*</span>
+				</span>
+				<RadioGroup.Root
+					bind:value={tier}
+					aria-labelledby="footer-logo-tier-label"
+					class="grid gap-2 sm:grid-cols-2"
+				>
+					{#each FOOTER_LOGO_TIERS as option (option)}
+						{@const disabled = option === 'primary' && !primaryAvailable}
+						<label
+							for="footer-logo-tier-{option}"
+							class={[
+								'flex min-h-11 items-start gap-3 rounded-lg border px-3 py-2.5 text-sm',
+								tier === option ? 'border-primary bg-primary/5' : 'border-slate-200/80',
+								disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'
+							]}
+						>
+							<RadioGroup.Item
+								value={option}
+								id="footer-logo-tier-{option}"
+								{disabled}
+								class="mt-0.5 size-4"
+							/>
+							<span>
+								<span class="block font-semibold text-slate-900">
+									โลโก้{FOOTER_LOGO_TIER_LABEL[option]}
+								</span>
+								<span class="block text-xs text-slate-500">
+									{disabled
+										? `โลโก้หลักครบ ${FOOTER_LOGO_PRIMARY_MAX} รายการแล้ว`
+										: TIER_HINT[option]}
+								</span>
+							</span>
+						</label>
+					{/each}
+				</RadioGroup.Root>
 			</div>
 
 			<div class="flex items-center justify-between rounded-lg border border-slate-200/80 p-3">

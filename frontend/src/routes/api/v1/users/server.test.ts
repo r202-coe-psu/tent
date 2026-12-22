@@ -249,6 +249,39 @@ describe('POST and PUT /api/v1/users — CR-259 FR-24 audit wiring', () => {
 	});
 });
 
+describe('PUT /api/v1/users — password-only save', () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		mockUpdateUser.mockResolvedValue({ before: null, after: null });
+	});
+
+	it('records user.password_reset when only the password moves', async () => {
+		// The real updateUser returns `after` with the new password; the diff names it, masked.
+		mockUpdateUser.mockResolvedValue({
+			before: { display_name: 'Staff 01', roles: ['shelter:SH001'] },
+			after: { display_name: 'Staff 01', roles: ['shelter:SH001'], password: 'New-Pass-456' }
+		});
+
+		await put({ name: 'staff01', password: 'New-Pass-456' });
+
+		expect(mockRecordAuditedWrites.mock.calls[0][0]).toMatchObject({
+			event: 'user.password_reset',
+			action: 'update'
+		});
+	});
+
+	it('records user.updated when the password moves with another field', async () => {
+		mockUpdateUser.mockResolvedValue({
+			before: { display_name: 'เดิม', roles: ['shelter:SH001'] },
+			after: { display_name: 'ใหม่', roles: ['shelter:SH001'], password: 'New-Pass-456' }
+		});
+
+		await put({ name: 'staff01', password: 'New-Pass-456', display_name: 'ใหม่' });
+
+		expect(mockRecordAuditedWrites.mock.calls[0][0]).toMatchObject({ event: 'user.updated' });
+	});
+});
+
 describe('DELETE /api/v1/users — CR-259 audit reflects what the write did', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();

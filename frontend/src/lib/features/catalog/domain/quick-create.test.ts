@@ -49,6 +49,15 @@ describe('validateQuickCreate', () => {
 	it('rejects a pack row with a bad multiplier or the base unit', () => {
 		expect(validateQuickCreate(draft({ packUnit: 'pack', packMultiplier: '0' })).pack).toBeTruthy();
 		expect(validateQuickCreate(draft({ packUnit: 'pack', packMultiplier: '' })).pack).toBeTruthy();
+		// CR-278 FR-6: checked as a Decimal, same message as before.
+		for (const bad of ['0', '-1', 'abc', '0.0']) {
+			expect(validateQuickCreate(draft({ packUnit: 'pack', packMultiplier: bad })).pack).toBe(
+				'จำนวนต่อแพ็คต้องมากกว่า 0'
+			);
+		}
+		expect(
+			validateQuickCreate(draft({ packUnit: 'pack', packMultiplier: '0.5' })).pack
+		).toBeUndefined();
 		expect(validateQuickCreate(draft({ packUnit: 'box', packMultiplier: '12' })).pack).toBeTruthy();
 		expect(
 			validateQuickCreate(draft({ packUnit: 'pack', packMultiplier: '12' })).pack

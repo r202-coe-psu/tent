@@ -120,6 +120,9 @@
 		if (backHref === '/system-management/users') {
 			return goto(resolve('/system-management/users'));
 		}
+		if (backHref === '/back-office/volunteers/accounts') {
+			return goto(resolve('/back-office/volunteers/accounts'));
+		}
 		return goto(resolve('/back-office/users'));
 	}
 
@@ -186,7 +189,11 @@
 		onclick={() => goBack()}
 	>
 		<ArrowLeft class="size-4" />
-		<span>กลับไปหน้ารายชื่อผู้ใช้งาน</span>
+		<span
+			>{backHref === '/back-office/volunteers/accounts'
+				? 'กลับไปหน้าบัญชีอาสาสมัคร'
+				: 'กลับไปหน้ารายชื่อผู้ใช้งาน'}</span
+		>
 	</button>
 
 	<div class="mb-6 flex items-center gap-4">

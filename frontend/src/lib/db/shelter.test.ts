@@ -23,6 +23,7 @@ describe('shelter database config', () => {
 	beforeEach(() => {
 		shelterStore.selectedShelterCode = undefined;
 		shelterStore.listDefaultCode = undefined;
+		shelterStore.deletedCodes = [];
 		mockRoles = [];
 	});
 
@@ -51,6 +52,15 @@ describe('shelter database config', () => {
 	it('resolveShelterCode returns null instead of SH001 when nothing scopes a shelter', () => {
 		mockRoles = ['user', 'system_admin'];
 
+		expect(resolveShelterCode()).toBeNull();
+	});
+
+	it('resolveShelterCode never falls back to a role on a deleted shelter (CR-277 FR-4)', () => {
+		mockRoles = ['shelter:SH001', 'shelter:SH002', 'shelter:SH003'];
+		shelterStore.deletedCodes = ['SH001', 'SH002'];
+		expect(resolveShelterCode()).toBe('SH003');
+
+		shelterStore.deletedCodes = ['SH001', 'SH002', 'SH003'];
 		expect(resolveShelterCode()).toBeNull();
 	});
 

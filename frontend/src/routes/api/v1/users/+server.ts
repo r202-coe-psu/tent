@@ -6,6 +6,7 @@ import {
 	serviceError,
 	ServiceError
 } from '$lib/server/couch-admin';
+import { requestedShelterParam } from '$lib/server/requested-shelter';
 import {
 	createOrMergeUser,
 	deleteUser,
@@ -30,13 +31,6 @@ import { assertVolunteerVerifiedForAccess } from '$lib/features/volunteers/serve
 // Holds CouchDB admin creds server-side; authorizes the caller by role first.
 // Absent from the static prod build (a reverse proxy routes /api/v1/* → FastAPI).
 export const prerender = false;
-
-/**
- * The shelter the request works in (`?shelter_code=`, #477): the manager capability is checked
- * in it, and a manager of several shelters must name one (`VALIDATION`, 422). Absent = `null`.
- */
-const requestedShelter = (request: Request): string | null =>
-	new URL(request.url).searchParams.get('shelter_code')?.trim() || null;
 
 interface CreateUserBody {
 	name?: unknown;
@@ -79,7 +73,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	try {
 		const caller = await authorizeUserWrite(
 			request.headers.get('cookie'),
-			requestedShelter(request)
+			requestedShelterParam(request)
 		);
 		const body = (await request.json().catch(() => ({}))) as CreateUserBody;
 
@@ -180,7 +174,7 @@ export const PUT: RequestHandler = async ({ request }) => {
 	try {
 		const caller = await authorizeUserWrite(
 			request.headers.get('cookie'),
-			requestedShelter(request)
+			requestedShelterParam(request)
 		);
 		const body = (await request.json().catch(() => ({}))) as UpdateUserBody;
 
@@ -258,7 +252,10 @@ export const PUT: RequestHandler = async ({ request }) => {
 		const rolesChanged =
 			JSON.stringify([...(saved?.roles ?? [])].sort()) !==
 			JSON.stringify([...(after?.roles ?? [])].sort());
-		const otherFieldsChanged = computeAuditChanges('user', saved, after).length > 0;
+		// The masked `password` line is the password change itself, not another field.
+		const otherFieldsChanged = computeAuditChanges('user', saved, after).some(
+			(change) => change.field !== 'password'
+		);
 		await recordAuditedWrites(
 			{
 				actor: caller.name,
@@ -289,7 +286,7 @@ export const GET: RequestHandler = async ({ request }) => {
 	try {
 		const caller = await authorizeUserWrite(
 			request.headers.get('cookie'),
-			requestedShelter(request)
+			requestedShelterParam(request)
 		);
 		return json(await listUsers(caller));
 	} catch (e) {
@@ -305,7 +302,7 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 	try {
 		const caller = await authorizeUserWrite(
 			request.headers.get('cookie'),
-			requestedShelter(request)
+			requestedShelterParam(request)
 		);
 		const name = url.searchParams.get('name');
 		if (!name) throw new ServiceError('VALIDATION', 'name is required');

@@ -68,6 +68,25 @@ export interface IncomingItemTotal {
 	rows: IncomingRow[];
 }
 
+/** How many rows per item the stock endpoint sends; the total always covers every row (#1280). */
+export const INCOMING_ROWS_PER_ITEM = 20;
+
+/**
+ * One item as `GET /api/back-office/stock/incoming` sends it (#1280): the total over every row,
+ * with only the first {@link INCOMING_ROWS_PER_ITEM} rows (in {@link IncomingItemTotal} order).
+ */
+export interface IncomingItemSummary extends IncomingItemTotal {
+	/** Number of rows the total covers — more than `rows.length` when the list was cut. */
+	row_count: number;
+}
+
+/** Response body of `GET /api/back-office/stock/incoming` — sized by items, not by bookings. */
+export interface IncomingStockResponse {
+	items: IncomingItemSummary[];
+	/** Approved lines that cannot be matched to a catalog item (only the count is shown). */
+	unmatched_count: number;
+}
+
 /** Donation statuses whose goods are not on their way any more, or already arrived (FR-1). */
 export const DONATION_NOT_INCOMING_STATUSES: readonly DonationStatus[] = [
 	'received',
@@ -212,4 +231,20 @@ export function aggregateIncoming(rows: readonly IncomingRow[]): IncomingItemTot
 				rows: sorted
 			};
 		});
+}
+
+/**
+ * Per-item totals for the wire (#1280): every row counts toward `qty`, `earliest_date` and
+ * `row_count`, but only the first `limit` rows are kept, so the response grows with the number
+ * of items rather than the number of bookings.
+ */
+export function summarizeIncoming(
+	rows: readonly IncomingRow[],
+	limit: number = INCOMING_ROWS_PER_ITEM
+): IncomingItemSummary[] {
+	return aggregateIncoming(rows).map((t) => ({
+		...t,
+		rows: t.rows.slice(0, limit),
+		row_count: t.rows.length
+	}));
 }

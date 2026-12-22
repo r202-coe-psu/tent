@@ -18,12 +18,16 @@
 		donationStatusLabel,
 		filterDonationQueue,
 		isM6Donation,
+		matchesDonationSource,
 		M6SourceBadge,
 		queueGroupOf,
 		type DonationQueueFilter,
+		type DonationSourceFilter,
 		type PendingDonationRow
 	} from '$lib/features/donations';
 	import { formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
+	import { useStockFormItems } from '$lib/features/operations';
+	import { resolveShelterCode } from '$lib/db/shelter';
 	import { langState } from '$lib/states/i18n.svelte';
 	import BoardSectionHeader from '$lib/components/board-section-header.svelte';
 
@@ -40,7 +44,8 @@
 		onRetry,
 		actions,
 		received,
-		onViewDetails
+		onViewDetails,
+		variant = 'donation'
 	}: {
 		requests: PendingDonationRow[];
 		loading?: boolean;
@@ -53,7 +58,44 @@
 		/** Body of the "รับแล้ว" filter (#821) — loaded page by page, so not part of `requests`. */
 		received?: Snippet;
 		onViewDetails: (request: PendingDonationRow) => void;
+		/**
+		 * `m6` = the "รับของ" tab of "สิ่งของจากคลังกลาง" (CR-274 FR-8): deliveries from the central
+		 * warehouse, not donations. They arrive in `verifying` (never reviewed), so the "รอประเมิน"
+		 * filter and the ตามประกาศ source filter are left out, and the copy names the warehouse.
+		 */
+		variant?: 'donation' | 'm6';
 	} = $props();
+
+	const COPY = {
+		donation: {
+			title: 'รายการของบริจาค',
+			description:
+				'ใบจองที่รอประเมินและรอมาส่ง — เปิดใบรอประเมินเพื่ออนุมัติหรือปฏิเสธ เปิดใบรอมาส่งเพื่อตรวจรับเข้าคลัง',
+			loadError: 'โหลดรายการของบริจาคไม่สำเร็จ',
+			empty: 'ไม่มีรายการของบริจาคในสถานะนี้',
+			searchPlaceholder: 'ค้นหาชื่อผู้บริจาค, รหัสคำขอ, หรือรายการสิ่งของ...',
+			searchLabel: 'ค้นหาชื่อผู้บริจาค รหัสคำขอ หรือรายการสิ่งของ',
+			sourceHead: 'ผู้บริจาคและรหัสคำขอ',
+			itemsHead: 'รายการที่เสนอ'
+		},
+		m6: {
+			title: 'รายการสิ่งของจากคลังกลาง',
+			description:
+				'ของที่คลังกลางส่งออกมาแล้วตามคำขอเบิกของศูนย์ — เปิดใบเพื่อตรวจรับเข้าคลังเมื่อของมาถึง',
+			loadError: 'โหลดรายการสิ่งของจากคลังกลางไม่สำเร็จ',
+			empty: 'ไม่มีรายการสิ่งของจากคลังกลางในสถานะนี้',
+			searchPlaceholder: 'ค้นหาเลขคำขอ, คลังต้นทาง, หรือรายการสิ่งของ...',
+			searchLabel: 'ค้นหาเลขคำขอ คลังต้นทาง หรือรายการสิ่งของ',
+			sourceHead: 'คลังต้นทางและเลขคำขอ',
+			itemsHead: 'รายการที่ส่งมา'
+		}
+	} as const;
+	const copy = $derived(COPY[variant]);
+	const statusFilters = $derived(
+		variant === 'm6'
+			? DONATION_QUEUE_FILTERS.filter((f) => f.value !== 'pending')
+			: DONATION_QUEUE_FILTERS
+	);
 
 	const STATUS_BADGE: Record<'pending' | 'awaiting' | 'received', string> = {
 		received: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -62,6 +104,11 @@
 	};
 	const unitsQuery = useUnitsOfMeasure();
 	const units = $derived(unitsQuery.data ?? []);
+	// Catalog lines carry only `item_id`: name them from the item master, not the raw id.
+	const stockItems = useStockFormItems(() => resolveShelterCode() ?? '');
+	const itemNameById = $derived(new Map(stockItems.items.map((item) => [item._id, item.name])));
+	const lineName = (it: { free_text?: string; item_id?: string }) =>
+		it.free_text ?? (it.item_id && itemNameById.get(it.item_id)) ?? it.item_id ?? 'ไม่ระบุ';
 
 	const uid = $props.id();
 	const sourceId = `${uid}-source`;
@@ -89,10 +136,7 @@
 	function itemsSummary(req: PendingDonationRow): string {
 		if (req.items.length === 0) return '—';
 		return req.items
-			.map(
-				(it) =>
-					`${it.free_text ?? it.item_id ?? 'ไม่ระบุ'} ${it.qty} ${formatUnit(it.unit, units, langState.current)}`
-			)
+			.map((it) => `${lineName(it)} ${it.qty} ${formatUnit(it.unit, units, langState.current)}`)
 			.join(', ');
 	}
 
@@ -130,9 +174,15 @@
 			return 'อนุมัติแล้ว — รอผู้บริจาคนำของมาส่ง (เปิดเพื่อตรวจรับ)';
 		}
 		if (req.is_unsolicited) {
-			return 'สิ่งของนอกเหนือรายการแจ้งความต้องการ (Unsolicited Donation)';
+			return 'สิ่งของนอกเหนือรายการแจ้งความต้องการ';
 		}
 		return 'รายการตามประกาศ — รอเจ้าหน้าที่ยืนยันก่อนเข้าขั้นตรวจรับ';
+	}
+
+	/** Where the booking came from — the short form of {@link getTriggerReason} for the table. */
+	function bookingKind(req: PendingDonationRow): string {
+		if (isM6Donation(req)) return 'จากคลังกลาง';
+		return req.is_unsolicited ? 'นอกรายการประกาศ' : 'ตามประกาศ';
 	}
 
 	const filteredRequests = $derived.by(() => {
@@ -146,18 +196,13 @@
 					r.booking_ref?.toLowerCase().includes(q) ||
 					r.m6?.request_code.toLowerCase().includes(q) ||
 					r.m6?.source_warehouse_name?.toLowerCase().includes(q);
-				const itemMatch = r.items?.some(
-					(it) => it.free_text?.toLowerCase().includes(q) || it.item_id?.toLowerCase().includes(q)
-				);
+				const itemMatch = r.items?.some((it) => lineName(it).toLowerCase().includes(q));
 				return nameMatch || refMatch || itemMatch;
 			});
 		}
 
-		if (sourceFilter === 'unsolicited') {
-			list = list.filter((r) => r.is_unsolicited);
-		} else if (sourceFilter === 'solicited') {
-			list = list.filter((r) => !r.is_unsolicited);
-		}
+		// The Select binds a plain string; its options are the three DonationSourceFilter values.
+		list = list.filter((r) => matchesDonationSource(r, sourceFilter as DonationSourceFilter));
 
 		list.sort((a, b) => {
 			const dateA = a.declared_at ?? '';
@@ -184,7 +229,7 @@
 		class="flex flex-col items-center gap-3 rounded-xl border border-red-200 bg-white p-6 text-center"
 		role="alert"
 	>
-		<p class="text-base font-semibold text-red-900">โหลดรายการของบริจาคไม่สำเร็จ</p>
+		<p class="text-base font-semibold text-red-900">{copy.loadError}</p>
 		<p class="text-sm text-slate-600">{error}</p>
 		{#if onRetry}
 			<Button type="button" variant="outline" class="min-h-11" onclick={onRetry}>ลองใหม่</Button>
@@ -195,8 +240,8 @@
 <div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
 	<BoardSectionHeader
 		icon={ClipboardCheck}
-		title="รายการของบริจาค"
-		description="ใบจองที่รอประเมินและรอมาส่ง — เปิดใบรอประเมินเพื่ออนุมัติหรือปฏิเสธ เปิดใบรอมาส่งเพื่อตรวจรับเข้าคลัง"
+		title={copy.title}
+		description={copy.description}
 		{actions}
 	/>
 
@@ -206,7 +251,7 @@
 		role="group"
 		aria-label="กรองตามสถานะ"
 	>
-		{#each DONATION_QUEUE_FILTERS as option (option.value)}
+		{#each statusFilters as option (option.value)}
 			{@const count =
 				option.value === 'received'
 					? null
@@ -236,46 +281,47 @@
 		<div class="border-b border-border/60 bg-card p-4">
 			<div class="flex flex-col gap-3 md:flex-row md:items-end">
 				<!-- Search input -->
-				<div class="relative flex-1">
-					<Search
-						class="absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-					/>
+				<div class="relative w-full md:flex-1">
+					<Search class="absolute top-2.5 left-3 h-4 w-4 text-slate-400" aria-hidden="true" />
 					<Input
 						type="text"
-						placeholder="ค้นหาชื่อผู้บริจาค, รหัสคำขอ, หรือรายการสิ่งของ..."
+						placeholder={copy.searchPlaceholder}
+						aria-label={copy.searchLabel}
 						bind:value={searchQuery}
-						class="h-9 rounded-xl pl-9 text-xs"
+						class="h-10 w-full rounded-lg pl-9 text-sm shadow-2xs placeholder:text-slate-400"
 					/>
 				</div>
 
 				<!-- Filter dropdowns -->
-				<div class="flex flex-wrap items-end gap-2">
-					<div class="space-y-1">
-						<Label
-							id="{sourceId}-label"
-							for={sourceId}
-							class="text-xs font-semibold text-slate-600"
-						>
-							ที่มา
-						</Label>
-						<Select.Root type="single" bind:value={sourceFilter}>
-							<!-- Label + own text, so a screen reader also hears the selected value. -->
-							<Select.Trigger
-								id={sourceId}
-								aria-labelledby="{sourceId}-label {sourceId}"
-								class="h-9 rounded-xl text-xs data-[size=default]:h-9"
+				<div class="flex shrink-0 flex-wrap items-end gap-3">
+					{#if variant === 'donation'}
+						<div class="flex flex-col gap-1.5">
+							<Label
+								id="{sourceId}-label"
+								for={sourceId}
+								class="text-xs font-semibold text-slate-600"
 							>
-								{sourceLabel}
-							</Select.Trigger>
-							<Select.Content>
-								{#each SOURCE_OPTIONS as option (option.value)}
-									<Select.Item value={option.value} label={option.label} />
-								{/each}
-							</Select.Content>
-						</Select.Root>
-					</div>
+								ที่มา
+							</Label>
+							<Select.Root type="single" bind:value={sourceFilter}>
+								<!-- Label + own text, so a screen reader also hears the selected value. -->
+								<Select.Trigger
+									id={sourceId}
+									aria-labelledby="{sourceId}-label {sourceId}"
+									class="h-10 rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10"
+								>
+									{sourceLabel}
+								</Select.Trigger>
+								<Select.Content>
+									{#each SOURCE_OPTIONS as option (option.value)}
+										<Select.Item value={option.value} label={option.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+					{/if}
 
-					<div class="space-y-1">
+					<div class="flex flex-col gap-1.5">
 						<Label id="{sortId}-label" for={sortId} class="text-xs font-semibold text-slate-600">
 							เรียง
 						</Label>
@@ -283,7 +329,7 @@
 							<Select.Trigger
 								id={sortId}
 								aria-labelledby="{sortId}-label {sortId}"
-								class="h-9 rounded-xl text-xs data-[size=default]:h-9"
+								class="h-10 rounded-lg bg-white px-2.5 text-sm shadow-2xs data-[size=default]:h-10"
 							>
 								{sortLabel}
 							</Select.Trigger>
@@ -312,7 +358,7 @@
 				<div
 					class="rounded-xl border border-slate-200/80 bg-white p-8 text-center text-sm text-slate-500 shadow-2xs"
 				>
-					ไม่มีรายการของบริจาคในสถานะนี้
+					{copy.empty}
 				</div>
 			{:else}
 				{#each pagedRequests as req (donationActionRef(req) ?? req.declared_at)}
@@ -339,7 +385,7 @@
 						</div>
 
 						<div class="rounded-lg border border-slate-200/80 bg-slate-50/80 p-3">
-							<p class="text-xs font-semibold text-slate-500">รายการที่เสนอ</p>
+							<p class="text-xs font-semibold text-slate-500">{copy.itemsHead}</p>
 							<p class="mt-1 text-sm font-medium text-slate-800">{itemsSummary(req)}</p>
 						</div>
 
@@ -371,42 +417,46 @@
 					<Table.Row
 						class="border-b border-border bg-muted/15 text-xs font-bold text-muted-foreground"
 					>
-						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
-							>ผู้ส่งและรหัสคำขอ (DONOR INFO)</Table.Head
+						<Table.Head class="px-4 py-3 text-xs font-bold whitespace-nowrap text-foreground/80"
+							>{copy.sourceHead}</Table.Head
 						>
-						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
-							>รายการที่เสนอ (ITEMS PROPOSED)</Table.Head
+						<Table.Head class="px-4 py-3 text-xs font-bold whitespace-nowrap text-foreground/80"
+							>{copy.itemsHead}</Table.Head
 						>
-						<Table.Head class="px-6 py-4 text-xs font-bold text-foreground/80"
-							>ประเด็นการตรวจสอบ (TRIGGER REASON)</Table.Head
+						<Table.Head class="px-4 py-3 text-xs font-bold whitespace-nowrap text-foreground/80"
+							>ประเภท</Table.Head
 						>
-						<Table.Head class="px-6 py-4 text-right text-xs font-bold text-foreground/80"
-							>การจัดการคำขอ (ACTION)</Table.Head
+						<Table.Head class="px-4 py-3 text-xs font-bold whitespace-nowrap text-foreground/80"
+							>สถานะ</Table.Head
+						>
+						<Table.Head
+							class="px-4 py-3 text-right text-xs font-bold whitespace-nowrap text-foreground/80"
+							><span class="sr-only">จัดการ</span></Table.Head
 						>
 					</Table.Row>
 				</Table.Header>
 				<Table.Body class="divide-y divide-border/60 text-xs">
 					{#if loading}
 						<Table.Row>
-							<Table.Cell colspan={4} class="px-6 py-12 text-center text-muted-foreground">
+							<Table.Cell colspan={5} class="px-6 py-12 text-center text-muted-foreground">
 								กำลังโหลดข้อมูล...
 							</Table.Cell>
 						</Table.Row>
 					{:else if error}
 						<Table.Row>
-							<Table.Cell colspan={4} class="px-6 py-8">{@render loadError()}</Table.Cell>
+							<Table.Cell colspan={5} class="px-6 py-8">{@render loadError()}</Table.Cell>
 						</Table.Row>
 					{:else if filteredRequests.length === 0}
 						<Table.Row>
-							<Table.Cell colspan={4} class="px-6 py-12 text-center text-muted-foreground">
-								ไม่มีรายการของบริจาคในสถานะนี้
+							<Table.Cell colspan={5} class="px-6 py-12 text-center text-muted-foreground">
+								{copy.empty}
 							</Table.Cell>
 						</Table.Row>
 					{:else}
 						{#each pagedRequests as req (donationActionRef(req) ?? req.declared_at)}
 							<Table.Row class="transition-colors hover:bg-muted/10">
 								<!-- Donor Info & Ref -->
-								<Table.Cell class="min-w-[240px] px-6 py-4">
+								<Table.Cell class="px-4 py-3">
 									{#if isM6Donation(req)}
 										<M6SourceBadge row={req} showCode={false} />
 									{:else}
@@ -414,13 +464,7 @@
 											{req.donor_name || 'ไม่ระบุชื่อ'}
 										</div>
 									{/if}
-									<div class="mt-1.5 flex flex-wrap items-center gap-2 text-2xs">
-										<Badge
-											variant="outline"
-											class="text-2xs font-bold {STATUS_BADGE[queueGroupOf(req.status)]}"
-										>
-											{donationStatusLabel(req.status)}
-										</Badge>
+									<div class="mt-1 flex flex-wrap items-center gap-x-2 text-2xs">
 										<span class="font-semibold text-muted-foreground">
 											{donationRefLabel(req)}
 										</span>
@@ -432,22 +476,36 @@
 								</Table.Cell>
 
 								<!-- Items Proposed -->
-								<Table.Cell class="min-w-[260px] px-6 py-4 text-xs font-medium text-foreground">
-									{itemsSummary(req)}
+								<Table.Cell class="max-w-md px-4 py-3 text-xs font-medium text-foreground">
+									<p class="line-clamp-2 break-words" title={itemsSummary(req)}>
+										{itemsSummary(req)}
+									</p>
 								</Table.Cell>
 
-								<!-- Trigger Reason -->
-								<Table.Cell class="min-w-[300px] px-6 py-4">
-									<div
-										class="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-1.5 text-xs font-medium text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-300"
+								<!-- Source: the full sentence stays in the tooltip -->
+								<Table.Cell class="px-4 py-3">
+									<span
+										class="inline-flex items-center gap-1 text-xs font-medium whitespace-nowrap text-slate-700"
+										title={getTriggerReason(req)}
 									>
-										<Info class="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" />
-										<span>{getTriggerReason(req)}</span>
-									</div>
+										<Info class="h-3.5 w-3.5 shrink-0 text-blue-600" aria-hidden="true" />
+										{bookingKind(req)}
+									</span>
+								</Table.Cell>
+
+								<Table.Cell class="px-4 py-3">
+									<Badge
+										variant="outline"
+										class="text-2xs font-bold whitespace-nowrap {STATUS_BADGE[
+											queueGroupOf(req.status)
+										]}"
+									>
+										{donationStatusLabel(req.status)}
+									</Badge>
 								</Table.Cell>
 
 								<!-- Action Button -->
-								<Table.Cell class="px-6 py-4 text-right">
+								<Table.Cell class="px-4 py-3 text-right">
 									<Button
 										variant="outline"
 										type="button"

@@ -52,7 +52,7 @@
 <Dialog.Root bind:open>
 	<Dialog.Content class="max-h-[88vh] gap-0 overflow-hidden p-0 sm:max-w-xl">
 		<div class="border-b border-border bg-muted/30 px-6 py-5">
-			<Dialog.Title class="flex items-start gap-3 text-lg font-bold">
+			<Dialog.Title class="flex items-start gap-3 text-base font-bold">
 				<span
 					class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
 				>

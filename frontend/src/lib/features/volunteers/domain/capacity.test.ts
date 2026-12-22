@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
+	jobShiftAttention,
+	orderShiftsForDisplay,
 	shiftFillRate,
 	bucketFillRate,
 	overallBookingRate,
@@ -244,5 +246,149 @@ describe('jobShiftQuotaSplits', () => {
 		expect(splits.every((s) => s.confirmed >= 0 && s.dispatched >= 0 && s.remaining >= 0)).toBe(
 			true
 		);
+	});
+});
+
+describe('jobShiftAttention (#1521)', () => {
+	const shift = (n: number, quota: number, confirmed: number) => ({
+		id: `s${n}`,
+		date: `2026-12-${String((n % 28) + 1).padStart(2, '0')}`,
+		start_time: '08:00',
+		end_time: '12:00',
+		quota,
+		confirmed
+	});
+	const many = (count: number) =>
+		// every shift is full (met) except the LAST one, which is empty: the worst shortage is
+		// the latest by date, so a "first three by date" list would hide it.
+		Array.from({ length: count }, (_, i) => shift(i, 5, i === count - 1 ? 0 : 5));
+
+	it('lists the emptiest shifts first, not the earliest', () => {
+		const { rows } = jobShiftAttention(many(35));
+		expect(rows[0].id).toBe('s34');
+		expect(rows[0]).toMatchObject({ target: 5, confirmed: 0, missing: 5, bucket: 'critical' });
+	});
+
+	it.each([4, 35, 180])('shows at most three rows for %i shifts and counts the rest', (n) => {
+		const result = jobShiftAttention(many(n));
+		expect(result.rows.length).toBeLessThanOrEqual(3);
+		expect(result.hidden).toBe(n - result.rows.length);
+		expect(result.total).toBe(n);
+	});
+
+	it('splits the shifts into the three summary buckets, adding up to the shift count', () => {
+		const shifts = [
+			shift(0, 10, 0),
+			shift(1, 10, 4),
+			shift(2, 10, 5),
+			shift(3, 10, 9),
+			shift(4, 10, 10)
+		];
+		const { counts, total } = jobShiftAttention(shifts);
+		expect(counts).toEqual({ critical: 2, near: 2, met: 1 });
+		expect(counts.critical + counts.near + counts.met).toBe(total);
+	});
+
+	it('breaks ties by date, then id, so the list is stable', () => {
+		const { rows } = jobShiftAttention([shift(5, 10, 0), shift(2, 10, 0), shift(9, 10, 0)]);
+		expect(rows.map((r) => r.id)).toEqual(['s2', 's5', 's9']);
+	});
+
+	it('keeps the whole-job total as the sum over every shift', () => {
+		const { totalTarget, totalConfirmed } = jobShiftAttention([
+			shift(0, 5, 3),
+			shift(1, 10, 1),
+			shift(2, 5, 0)
+		]);
+		expect(totalTarget).toBe(20);
+		expect(totalConfirmed).toBe(4);
+	});
+
+	it('has no rows for a job without shifts', () => {
+		expect(jobShiftAttention([])).toMatchObject({ rows: [], hidden: 0, total: 0 });
+	});
+
+	it('counts a shift beyond its quota once, as met', () => {
+		const { rows, counts } = jobShiftAttention([shift(0, 5, 7)]);
+		expect(rows[0].missing).toBe(0);
+		expect(counts.met).toBe(1);
+	});
+});
+
+describe('jobShiftAttention by today (#1520)', () => {
+	const row = (id: string, date: string, start = '08:00', end_date?: string) => ({
+		id,
+		date,
+		end_date,
+		start_time: start,
+		end_time: '12:00',
+		quota: 5,
+		confirmed: id === 'full' ? 5 : 0
+	});
+
+	it('puts today first, then what is to come, then the past newest first', () => {
+		const { rows } = jobShiftAttention(
+			[
+				row('past-old', '2026-11-20'),
+				row('next-2', '2026-12-05'),
+				row('today-late', '2026-11-30', '18:00'),
+				row('past-new', '2026-11-29'),
+				row('next-1', '2026-12-01'),
+				row('full', '2026-11-30', '08:00')
+			],
+			10,
+			'2026-11-30'
+		);
+		expect(rows.map((r) => r.id)).toEqual([
+			'full',
+			'today-late',
+			'next-1',
+			'next-2',
+			'past-new',
+			'past-old'
+		]);
+		expect(rows.map((r) => r.timing)).toEqual([
+			'today',
+			'today',
+			'upcoming',
+			'upcoming',
+			'past',
+			'past'
+		]);
+	});
+
+	it('counts a shift that started yesterday and ends today as today', () => {
+		const { rows } = jobShiftAttention(
+			[row('night', '2026-11-29', '22:00', '2026-11-30')],
+			10,
+			'2026-11-30'
+		);
+		expect(rows[0].timing).toBe('today');
+	});
+});
+
+describe('orderShiftsForDisplay (#1520)', () => {
+	const s = (id: string, date: string, start = '08:00', end_date?: string) => ({
+		id,
+		date,
+		end_date: end_date ?? date,
+		start_time: start
+	});
+
+	it('keeps today and upcoming first in date order, and puts the past at the back newest first', () => {
+		const rows = [
+			s('past-old', '2026-11-20'),
+			s('next', '2026-12-03'),
+			s('today', '2026-12-01', '18:00'),
+			s('past-new', '2026-11-30'),
+			s('night', '2026-11-30', '22:00', '2026-12-01')
+		];
+		expect(orderShiftsForDisplay(rows, '2026-12-01').map((r) => r.id)).toEqual([
+			'night',
+			'today',
+			'next',
+			'past-new',
+			'past-old'
+		]);
 	});
 });

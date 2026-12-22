@@ -105,7 +105,7 @@ export type VolunteerTicket = {
 };
 
 /**
- * One shift on ตารางทำงานจิตอาสา (CR-092 หน้าจอ 6).
+ * One shift on ตารางทำงานอาสาสมัคร (CR-092 หน้าจอ 6).
  *
  * Sourced from `shift_assignment`, not from an application: this is what the volunteer
  * is rostered to turn up for, and it carries the duty window the Time-Bound access
@@ -554,9 +554,9 @@ export function shiftStatusLabel(status: string, lang: LanguageCode = 'th'): str
 		case 'assigned':
 			return 'ได้รับมอบหมาย';
 		case 'standby':
-			return 'รอสแตนด์บาย';
+			return 'รอเข้ากะ';
 		case 'checked_in':
-			return 'ปฏิบัติหน้าที่อยู่';
+			return 'กำลังปฏิบัติหน้าที่';
 		case 'completed':
 		case 'done':
 			return 'เช็คเอาต์แล้ว';

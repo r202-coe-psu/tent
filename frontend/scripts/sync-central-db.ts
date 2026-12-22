@@ -1,5 +1,5 @@
 /**
- * Synchronize central CouchDB databases (registry, catalog, thailand_locations)
+ * Synchronize central CouchDB databases (registry, catalog, thailand_locations, audit_log)
  *
  * Ensures:
  * 1. Central databases exist (registry, catalog, thailand_locations, central_ops, _users)
@@ -39,8 +39,7 @@ import { deployUsersGuardDesign, USERS_GUARD_DESIGN_ID } from '$lib/server/users
 import {
 	AUDIT_LOG_DB,
 	AUDIT_LOG_DESIGN_ID,
-	AUDIT_LOG_SECURITY,
-	deployAuditLogDesign
+	ensureAuditLogDatabase
 } from '$lib/server/audit-log-design';
 
 // ─── env loader ─────────────────────────────────────────────────────────────
@@ -455,6 +454,23 @@ async function syncThailandLocationIndexes(
 	return { created, existing };
 }
 
+/** The SOP master version history looks its audit entries up by target. */
+async function syncCatalogAuditIndex(dryRun: boolean): Promise<string> {
+	if (dryRun) return 'would ensure';
+	const res = await couchReq('POST', '/catalog/_index', {
+		index: { fields: ['type', 'target_id'] },
+		name: 'audit-by-type-target_id',
+		type: 'json'
+	});
+	if (res.status >= 400) {
+		const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+		throw new Error(
+			`Mango index audit-by-type-target_id on catalog failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+		);
+	}
+	return (res.data as { result?: string } | null)?.result ?? 'created';
+}
+
 async function syncMasterSopBaseline(
 	dryRun: boolean
 ): Promise<'already_exists' | 'created' | 'upgraded'> {
@@ -580,14 +596,7 @@ async function main() {
 	console.log('');
 
 	// 1. Ensure databases
-	const CENTRAL_DBS = [
-		'registry',
-		'catalog',
-		'thailand_locations',
-		'central_ops',
-		'_users',
-		AUDIT_LOG_DB
-	];
+	const CENTRAL_DBS = ['registry', 'catalog', 'thailand_locations', 'central_ops', '_users'];
 	for (const db of CENTRAL_DBS) {
 		const res = await ensureDb(db, DRY_RUN);
 		console.log(`  ✓ DB: ${db} (${res === 'created' && DRY_RUN ? 'would create' : res})`);
@@ -619,6 +628,8 @@ async function main() {
 	console.log(
 		`  ✓ thailand_locations: indexes (${locIndexes.created} created/would create, ${locIndexes.existing} existing)`
 	);
+
+	console.log(`  ✓ catalog: audit target index (${await syncCatalogAuditIndex(DRY_RUN)})`);
 
 	// 5. Baseline SOP profile
 	const sopRes = await syncMasterSopBaseline(DRY_RUN);
@@ -665,12 +676,17 @@ async function main() {
 		`  ✓ _users: ${USERS_GUARD_DESIGN_ID} (${guard === 'deployed' && DRY_RUN ? 'would deploy' : guard})`
 	);
 
-	const auditDesign = await deployAuditLogDesign(couchReq, DRY_RUN);
+	// 9. `audit_log`: audit entries that belong to no shelter (#1693)
+	const audit = await ensureAuditLogDatabase(couchReq, DRY_RUN);
+	const would = (state: string) => (DRY_RUN && state !== 'current' ? `would ${state}` : state);
 	console.log(
-		`  ✓ ${AUDIT_LOG_DB}: ${AUDIT_LOG_DESIGN_ID} (${auditDesign === 'deployed' && DRY_RUN ? 'would deploy' : auditDesign})`
+		`  ✓ DB: ${AUDIT_LOG_DB} (${DRY_RUN && audit.database === 'created' ? 'would create' : audit.database})`
 	);
-	const auditSecurity = await syncSecurity(AUDIT_LOG_DB, AUDIT_LOG_SECURITY, DRY_RUN);
-	console.log(`  ✓ ${AUDIT_LOG_DB}: _security (${auditSecurity})`);
+	for (const id of audit.legacyDesigns) {
+		console.log(`  ✓ ${AUDIT_LOG_DB}: ${id} (${DRY_RUN ? 'would remove' : 'removed'}, legacy)`);
+	}
+	console.log(`  ✓ ${AUDIT_LOG_DB}: ${AUDIT_LOG_DESIGN_ID} (${would(audit.design)})`);
+	console.log(`  ✓ ${AUDIT_LOG_DB}: _security (${audit.security})`);
 
 	console.log('');
 	console.log('✨ Central database synchronization completed successfully');

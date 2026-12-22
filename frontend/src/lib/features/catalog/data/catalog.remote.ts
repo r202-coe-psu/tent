@@ -33,6 +33,7 @@ import {
 } from '../domain/catalog-deletion';
 import { NotFoundError, CouchAuthError, AuthError } from '$lib/utils/errors';
 import type { CatalogRepository } from './catalog.repository';
+import { isShelterTombstone } from '$lib/features/shelters';
 
 export const CATALOG_DB = 'catalog';
 
@@ -598,7 +599,9 @@ export class CatalogRemoteRepository implements CatalogRepository {
 					!!doc &&
 					typeof doc === 'object' &&
 					(doc as { type?: unknown }).type === 'shelter' &&
-					typeof (doc as { code?: unknown }).code === 'string'
+					typeof (doc as { code?: unknown }).code === 'string' &&
+					// CR-277 FR-14: a hard-delete tombstone has no database to check.
+					!isShelterTombstone(doc)
 			);
 			for (const shelter of shelters) {
 				databases.add(`shelter_${String(shelter.code).toLowerCase()}`);
