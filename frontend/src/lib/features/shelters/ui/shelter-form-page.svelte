@@ -106,6 +106,7 @@
 	import ArchiveRestore from '@lucide/svelte/icons/archive-restore';
 	import ShelterSoftDeleteDialog from './shelter-soft-delete-dialog.svelte';
 	import ShelterRestoreDialog from './shelter-restore-dialog.svelte';
+	import ShelterHardDeleteDialog from './shelter-hard-delete-dialog.svelte';
 	import * as Alert from '$lib/components/ui/alert/index.js';
 
 	let {
@@ -181,6 +182,7 @@
 		}
 	}
 	let restoreOpen = $state(false);
+	let hardDeleteOpen = $state(false);
 	// `include_deleted=1` also answers a live shelter: the deleted badge, banner and restore follow
 	// the doc, not the route, and a live shelter (restored elsewhere, or a hand-typed URL) goes to edit.
 	const isDeleted = $derived(deletedView && !!shelterQuery.data?.deleted_at);
@@ -1008,6 +1010,15 @@
 							<ArchiveRestore class="h-4 w-4" aria-hidden="true" />
 							<span>กู้คืนศูนย์</span>
 						</Button>
+						<Button
+							type="button"
+							class="btn-destructive-brand min-h-11 gap-1.5 sm:min-h-9"
+							onclick={() => (hardDeleteOpen = true)}
+							data-testid="hard-delete-shelter"
+						>
+							<Trash2 class="h-4 w-4" aria-hidden="true" />
+							<span>ลบถาวร</span>
+						</Button>
 					{/if}
 					{#if liveEdit && allowSoftDelete && isSA && shelterQuery.data}
 						<Button
@@ -1197,6 +1208,14 @@
 								>
 									<ArchiveRestore class="h-4 w-4" aria-hidden="true" />
 									<span>กู้คืนศูนย์</span>
+								</Button>
+								<Button
+									type="button"
+									class="btn-destructive-brand min-h-11 w-full gap-1.5"
+									onclick={() => (hardDeleteOpen = true)}
+								>
+									<Trash2 class="h-4 w-4" aria-hidden="true" />
+									<span>ลบถาวร</span>
 								</Button>
 							</div>
 						{:else if id}
@@ -1598,6 +1617,12 @@
 				operationStatus={shelterQuery.data.operation_status}
 				onrestored={() =>
 					goto(resolve(`/system-management/shelters/edit/${encodeURIComponent(id)}`))}
+			/>
+			<ShelterHardDeleteDialog
+				bind:open={hardDeleteOpen}
+				code={id}
+				name={shelterQuery.data.name}
+				ondeleted={() => goto(resolve('/system-management/shelters/deleted'))}
 			/>
 		{/if}
 		{#if liveEdit && allowSoftDelete && shelterQuery.data}

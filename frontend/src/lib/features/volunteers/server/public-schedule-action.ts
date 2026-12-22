@@ -11,6 +11,7 @@ import {
 	putAsPublicWriter
 } from '$lib/server/couch-public-writer';
 import { adminRaw } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import {
 	formatMintedTicketToken,
@@ -20,6 +21,7 @@ import {
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import { isWithinDutyWindow } from '../domain/duty-window';
 import { normalizeThaiPhone } from '$lib/db/model';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 const MAX_WRITE_RETRIES = 5;
 /** Assignment statuses still open: a check-in, withdraw or pass cancel may act on them. */
@@ -95,11 +97,13 @@ export async function shelterRefs(): Promise<ShelterRef[]> {
 	const refs = new Map<string, ShelterRef>();
 	for (const ref of assignmentDbFallback()) refs.set(ref.dbName, ref);
 	try {
-		const result = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+		const result = await adminRaw(registrySheltersPath(), 'GET');
 		const rows = (result.data as { rows?: { doc?: Record<string, unknown> }[] } | null)?.rows ?? [];
 		for (const row of rows) {
 			const doc = row.doc;
 			if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+			// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+			if (isShelterTombstone(doc)) continue;
 			const code = doc.code.toUpperCase();
 			refs.set(shelterDbName(code), {
 				dbName: shelterDbName(code),

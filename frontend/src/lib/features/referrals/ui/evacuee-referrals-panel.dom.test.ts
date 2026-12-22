@@ -25,7 +25,11 @@ vi.mock('$lib/features/shelters', () => ({
 		isError: false,
 		error: null,
 		refetch: vi.fn()
-	})
+	}),
+	// CR-277 D-4: code → registry name (tombstones included).
+	useShelterNamesByCode: () => ({ data: { SH002: 'ศูนย์สอง (ลบถาวรแล้ว)' } }),
+	shelterCodeLabel: (code: string | null | undefined, names: Record<string, string> | undefined) =>
+		!code ? '' : names?.[code] ? `${names[code]} (${code})` : code
 }));
 vi.mock('$lib/stores/auth.svelte', () => ({
 	authStore: {
@@ -138,7 +142,8 @@ describe('EvacueeReferralsPanel list', () => {
 		expect(urgent).toContain('ส่งแล้ว รอตอบรับ');
 		expect(urgent).toContain('ด่วน');
 		const capacity = text.find((t) => t.includes('ส่งต่อเข้าพักศูนย์อื่น'))!;
-		expect(capacity).toContain('ไป SH002');
+		// CR-277 D-4: the destination is named even after a hard delete (tombstone name).
+		expect(capacity).toContain('ไป ศูนย์สอง (ลบถาวรแล้ว) (SH002)');
 		expect(capacity).toContain('ฉบับร่าง');
 		expect(capacity).not.toContain('ด่วน');
 		expect(document.body.textContent).toContain('การส่งต่อ');

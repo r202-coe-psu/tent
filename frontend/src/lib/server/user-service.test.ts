@@ -26,6 +26,7 @@ import {
 	resolveLoginName,
 	findUserNameByPhone,
 	listShelterStaffDirectory,
+	listAuditActors,
 	getDisplayNames
 } from './user-service';
 import type { CouchUserDoc } from './user-service';
@@ -743,6 +744,57 @@ describe('user-service', () => {
 			expect(found?.name).toBe('0820000009');
 			expect(await findUserByThaidSubject('not-exist')).toBeNull();
 			expect(await findUserByThaidSubject('')).toBeNull();
+		});
+	});
+
+	describe('listAuditActors', () => {
+		const put = (name: string, extra: Partial<FakeUserDoc>) => {
+			fakeUsersDb[`org.couchdb.user:${name}`] = {
+				_id: `org.couchdb.user:${name}`,
+				_rev: '1-a',
+				name,
+				type: 'user',
+				roles: [],
+				...extra
+			} as FakeUserDoc;
+		};
+		const names = async (scope?: string) => (await listAuditActors(scope)).map((a) => a.name);
+
+		beforeEach(() => {
+			vi.spyOn(couchAdmin, 'bootstrapAdminName').mockReturnValue('root');
+			put('staff', { roles: ['shelter:SH001'], display_name: 'ข', phone: '0800000000' });
+			put('left', { roles: ['shelter:SH001'], active: false, display_name: 'ก' });
+			put('other', { roles: ['shelter:SH002', 'SH002:kitchen_staff'], display_name: 'ค' });
+			put('sa', { roles: ['system_admin'], display_name: 'ง' });
+		});
+
+		it('lists the shelter accounts, inactive ones too, then the system admins', async () => {
+			expect(await names('SH001')).toEqual(['left', 'staff', 'sa', 'root']);
+		});
+
+		it('lists only system admins for the central scope and everyone without a scope', async () => {
+			expect(await names('_central')).toEqual(['sa', 'root']);
+			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
+		});
+
+		it('leaves the technical service accounts out of the unscoped list', async () => {
+			put('public_writer', {});
+			put('printing_service', {});
+			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
+		});
+
+		it('returns names only, never contact details', async () => {
+			expect((await listAuditActors('SH001'))[1]).toEqual({ name: 'staff', display_name: 'ข' });
+		});
+
+		it('keeps only the system admins the shelter log names, when asked to', async () => {
+			const acted = vi.fn(async (admins: readonly string[]) => new Set(admins.slice(0, 1)));
+			expect((await listAuditActors('SH001', acted)).map((a) => a.name)).toEqual([
+				'left',
+				'staff',
+				'sa'
+			]);
+			expect(acted).toHaveBeenCalledWith(['sa', 'root']);
 		});
 	});
 

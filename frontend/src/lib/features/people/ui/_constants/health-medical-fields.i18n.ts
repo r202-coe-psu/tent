@@ -1,8 +1,10 @@
+import { CARE_TRACK_LABELS_TH } from '../../domain/people-value-labels';
+
 const th = {
 	careTrackLabel: 'แนวทางดูแล (Care Track)',
-	careTrackNormalLabel: 'ดูแลตามปกติ (Normal)',
+	careTrackNormalLabel: CARE_TRACK_LABELS_TH.normal,
 	careTrackNormalDesc: 'ไม่มีภาวะเร่งด่วน จัดกลุ่มการดูแลตามปกติ',
-	careTrackFastLabel: 'Fast track',
+	careTrackFastLabel: CARE_TRACK_LABELS_TH.fast_track,
 	careTrackFastDesc: 'มีภาวะเร่งด่วนหรือต้องการการติดตามอย่างใกล้ชิด',
 	conditionsLabel: 'โรคประจำตัว',
 	conditionsPlaceholder: 'เลือกหรือพิมพ์ เช่น เบาหวาน, โรคหัวใจ',

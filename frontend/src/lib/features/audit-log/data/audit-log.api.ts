@@ -1,6 +1,7 @@
 import { serviceFetch } from '$lib/api/service';
 import {
 	auditLogSearchParams,
+	type AuditActorOption,
 	type AuditLogFilters,
 	type AuditLogPage
 } from '../domain/audit-query';
@@ -15,4 +16,11 @@ export function fetchAuditLog(filters: AuditLogFilters): Promise<AuditLogPage> {
 			cache: 'no-store'
 		}
 	);
+}
+
+export function fetchAuditActors(shelterCode: string | undefined): Promise<AuditActorOption[]> {
+	const query = shelterCode ? `?shelter_code=${encodeURIComponent(shelterCode)}` : '';
+	return serviceFetch<AuditActorOption[]>(`${AUDIT_LOG_ENDPOINT}/actors${query}`, {
+		cache: 'no-store'
+	});
 }

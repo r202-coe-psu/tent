@@ -1793,6 +1793,103 @@ describe('buildValidateDocUpdate', () => {
 		});
 	});
 
+	describe('audit entries name their real author (#1693)', () => {
+		const audit = (over: Doc = {}): Doc => ({
+			...envelope,
+			schema_v: 2,
+			_id: 'audit:01J',
+			type: 'audit',
+			created_by: WAREHOUSE.name,
+			action: 'update',
+			target_type: 'evacuee',
+			target_id: 'evacuee:01J',
+			occurred_at: envelope.created_at,
+			event: 'evacuee.updated',
+			changes: [{ field: 'phone', from: '1', to: '2' }],
+			source: 'browser',
+			...over
+		});
+
+		it('accepts a v2 entry and a v1 entry written by the session user', () => {
+			expect(() => compile()(audit(), null, WAREHOUSE)).not.toThrow();
+			expect(() =>
+				compile()(
+					audit({
+						schema_v: 1,
+						action: 'export',
+						reason: 'x',
+						event: undefined,
+						changes: undefined,
+						source: undefined
+					}),
+					null,
+					WAREHOUSE
+				)
+			).not.toThrow();
+		});
+
+		it('rejects an entry that names someone else, system_admin included', () => {
+			const SA: UserCtx = { name: 'sa', roles: ['system_admin'] };
+			for (const user of [WAREHOUSE, SA]) {
+				expectForbidden(
+					() => compile()(audit({ created_by: 'someone.else' }), null, user),
+					/audit created_by must match the authenticated user/
+				);
+			}
+		});
+
+		it('rejects source bff from a non-admin and accepts it from the BFF credential', () => {
+			expectForbidden(
+				() => compile()(audit({ source: 'bff' }), null, WAREHOUSE),
+				/audit source bff is written by the server only/
+			);
+			expect(() =>
+				compile()(audit({ source: 'bff', created_by: 'sm' }), null, {
+					name: 'admin',
+					roles: ['_admin']
+				})
+			).not.toThrow();
+		});
+
+		it('rejects deleting an entry', () => {
+			expectForbidden(
+				() => compile()({ _id: 'audit:01J', _deleted: true }, audit(), WAREHOUSE),
+				/Cannot delete append-only audit/
+			);
+		});
+
+		it.each([
+			[{ schema_v: 3 }, /schema_v/],
+			[{ _id: 'other:1' }, /_id/],
+			[{ target_id: '' }, /target_id/],
+			[{ occurred_at: undefined }, /occurred_at/],
+			[{ source: 'worker_diff' }, /source/],
+			[{ changes: 'x' }, /changes/],
+			[{ changes: [{ from: 1 }] }, /changes/],
+			[{ event: 1 }, /event/],
+			[{ actor_kind: 1 }, /actor_kind/],
+			[{ changes_unknown: 'yes' }, /changes_unknown/]
+		])('rejects a malformed entry %j', (over, message) => {
+			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
+		});
+
+		it.each([
+			['a system author', { actor_kind: 'system' }, /actor_kind/],
+			['a time that is not ISO UTC', { occurred_at: '9999' }, /occurred_at/],
+			[
+				'a time days ahead',
+				{ occurred_at: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+				/future/
+			]
+		])('rejects %s from a browser', (_name, over, message) => {
+			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
+		});
+
+		it('accepts a browser entry that says it is by a user', () => {
+			expect(() => compile()(audit({ actor_kind: 'user' }), null, WAREHOUSE)).not.toThrow();
+		});
+	});
+
 	describe('donation status is forward-only (schema.md §2.3)', () => {
 		it('allows declared → received', () => {
 			expect(() =>

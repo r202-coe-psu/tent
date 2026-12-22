@@ -88,6 +88,7 @@
 	import EvacueeHandoverSlipModal from './evacuee-handover-slip-modal.svelte';
 	import EvacueeAddressModal from './evacuee-address-modal.svelte';
 	import EvacueeAssetsModal from './evacuee-assets-modal.svelte';
+	import { personalAgeToSave, personalPersonIdToSave } from './evacuee-personal-patch';
 	import EvacueePersonalModal, {
 		type EvacueePersonalEditData
 	} from './evacuee-personal-modal.svelte';
@@ -674,10 +675,10 @@
 					last_name: data.lastName,
 					nickname: data.nickname || undefined,
 					birth_year: data.birthYear,
-					age: data.age,
+					age: personalAgeToSave(evacuee, data.birthYear, data.age, new Date().getFullYear() + 543),
 					gender: data.gender,
 					phone: data.phone,
-					person_id: { cardType: data.cardType, number: data.cardNumber || undefined },
+					person_id: personalPersonIdToSave(evacuee, data.cardType, data.cardNumber),
 					country: data.country,
 					religion: data.religion,
 					religion_other: data.religion === 'other' ? data.religionOther || null : null

@@ -18,7 +18,7 @@ export const REGISTRY_DESIGN_ID = '_design/app';
  * Bump when a view or the registry write policy changes so deployers can tell a
  * stale design doc from a current one without diffing every function body.
  */
-export const REGISTRY_DESIGN_VERSION = 10;
+export const REGISTRY_DESIGN_VERSION = 12;
 
 export interface RegistryDesignDoc {
 	_id: string;
@@ -272,6 +272,19 @@ export const REGISTRY_MANGO_INDEXES = [
 	KIOSK_BANNER_MANGO_INDEX,
 	KIOSK_BANNER_TV_CODE_MANGO_INDEX
 ] as const;
+
+/**
+ * Path for every shelter doc, and only those, so listing shelters does not read every other
+ * kind of doc `registry` holds.
+ */
+export function registrySheltersPath(): string {
+	const range = new URLSearchParams({
+		include_docs: 'true',
+		startkey: JSON.stringify('shelter:'),
+		endkey: JSON.stringify('shelter:\ufff0')
+	});
+	return `/${REGISTRY_DB}/_all_docs?${range}`;
+}
 
 /** Path for a single-shelter lookup by code (already URL-encoded). */
 export function registryByCodePath(code: string): string {
