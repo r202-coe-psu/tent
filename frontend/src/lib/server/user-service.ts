@@ -1379,11 +1379,16 @@ export async function updateUser(
 		}
 	}
 
-	// Closing an account, volunteer or staff, takes every shelter role and grant with it (CR A3-7).
-	// A volunteer account is closed by an SA only (FR-23 above); the roles of the same save are
-	// dropped, not merged.
+	// Closing an account takes its roles and grants with it (CR A3-7): every shelter's when a system
+	// admin closes it, only the manager's own shelter's when a manager closes a staff account. The
+	// roles of the same save are dropped, not merged — and a manager's never decide other shelters'.
 	const closesAccount = input.active === false && (doc.active ?? true);
-	if (closesAccount) nextRoles = withoutShelterRoles(input.roles ?? doc.roles ?? []);
+	const closingShelter = caller.isSA ? undefined : (activeManagerShelter(caller) ?? undefined);
+	if (closesAccount) {
+		nextRoles = caller.isSA
+			? withoutShelterRoles(input.roles ?? doc.roles ?? [])
+			: withoutShelterRoles(doc.roles ?? [], closingShelter);
+	}
 
 	const permanentRoles = input.permanent_roles ?? [];
 	if (!caller.isSA) {
@@ -1474,7 +1479,7 @@ export async function updateUser(
 	assertGrantWritten('update user', res);
 
 	if (closesAccount) {
-		await auditClosedAccountRoles(name, doc, caller.name);
+		await auditClosedAccountRoles(name, doc, caller.name, closingShelter);
 	} else {
 		await auditDroppedGrants(
 			name,
@@ -1497,7 +1502,8 @@ export async function updateUser(
 async function auditClosedAccountRoles(
 	name: string,
 	doc: CouchUserDoc,
-	actor: string
+	actor: string,
+	onlyShelter?: string
 ): Promise<void> {
 	const roles = doc.roles ?? [];
 	const codes = new Set([
@@ -1505,6 +1511,7 @@ async function auditClosedAccountRoles(
 		...roles.flatMap((r) => parseCompoundCapability(r)?.code ?? [])
 	]);
 	for (const code of codes) {
+		if (onlyShelter !== undefined && code !== onlyShelter) continue;
 		for (const role of capabilitiesForShelter(roles, code)) {
 			const grant = grantFor(doc.role_grants, code, role);
 			await recordRoleGrantAudit({

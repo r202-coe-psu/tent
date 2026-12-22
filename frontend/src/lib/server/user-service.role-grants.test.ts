@@ -710,6 +710,31 @@ describe('coordinator role grants on _users (#955)', () => {
 				);
 			});
 
+			it('takes only its own shelter off when a manager closes a staff account', async () => {
+				const other = ['shelter:SH002', 'SH002:medical_staff'];
+				const otherGrant = grant('medical_staff', { shelter_code: 'SH002' });
+				seed('staff@example.com', {
+					personnel_type: 'staff',
+					roles: [...granted, ...other, 'some_other_role'],
+					role_grants: [grant(), otherGrant]
+				});
+				await updateUser('staff@example.com', { active: false }, sm, noCheck);
+				const after = db[key('staff@example.com')];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual([...other, 'some_other_role']);
+				expect(after.role_grants).toEqual([otherGrant]);
+				expect(after.shelter_id).toBe('SH002');
+				expect(after.edge_shelters).toEqual(expect.arrayContaining(['SH001', 'SH002']));
+				expect(audits().map((a) => a.db)).toEqual(['shelter_sh001', 'shelter_sh001']);
+			});
+
+			it('does not let a manager change other shelters through the roles of a closing save', async () => {
+				const other = ['shelter:SH002', 'SH002:medical_staff'];
+				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, ...other] });
+				await updateUser('staff@example.com', { active: false, roles: granted }, sm, noCheck);
+				expect(db[key('staff@example.com')].roles).toEqual(other);
+			});
+
 			it('keeps a role that is not a shelter capability on a closed account', async () => {
 				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, 'SH001:other'] });
 				await updateUser('staff@example.com', { active: false }, sa, noCheck);
