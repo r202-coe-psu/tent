@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { AUDIT_SCHEMA_V } from '$lib/features/shared/server';
 import {
 	MIGRATION_ACTOR,
 	closedRoleAuditDoc,
@@ -93,6 +94,9 @@ describe('closedRoleAuditDoc', () => {
 		);
 		expect(out).toMatchObject({
 			_id: 'audit:01ABC',
+			schema_v: AUDIT_SCHEMA_V,
+			shelter_code: 'SH001',
+			occurred_at: '2026-12-17T00:00:00.000Z',
 			reason: 'role_grant.revoked',
 			target_id: 'org.couchdb.user:vol@example.com',
 			created_by: MIGRATION_ACTOR,

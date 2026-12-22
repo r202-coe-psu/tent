@@ -4,7 +4,7 @@
  *
  * Closing an account takes every shelter role and grant with it (A3-7). Accounts closed
  * before that rule still hold theirs; this plans the same change for one `_users` doc. Free of I/O
- * (only the pure role kernel is imported) so `scripts/migrate-closed-account-roles.ts` runs under
+ * (only the pure role kernel and audit builder are imported) so `scripts/migrate-closed-account-roles.ts` runs under
  * plain `tsx`.
  */
 
@@ -16,6 +16,7 @@ import {
 	shelterCodesFromRoles,
 	withoutShelterRoles
 } from '$lib/auth/roles';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared/server';
 
 /** `actor` stamped on every audit the migration writes. */
 export const MIGRATION_ACTOR = 'system:migrate-closed-account-roles';
@@ -105,24 +106,20 @@ export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 	};
 }
 
-/** The `audit` doc for one revoked role, in the shape `recordRoleGrantAudit` writes (schema.md §2.12). */
+/** The `audit` doc for one revoked role, built the way `recordRoleGrantAudit` builds it (schema.md §2.12). */
 export function closedRoleAuditDoc(
 	userName: string,
 	audit: ClosedRoleAudit,
 	id: string,
 	now: string
-): Record<string, unknown> {
-	return {
-		_id: `audit:${id}`,
-		type: 'audit',
-		schema_v: 1,
-		shelter_code: audit.shelter_code,
-		created_at: now,
-		updated_at: now,
-		created_by: MIGRATION_ACTOR,
+): AuditEntry {
+	return buildAuditEntry({
+		id,
+		actor: MIGRATION_ACTOR,
+		shelterCode: audit.shelter_code,
 		action: 'other',
-		target_type: 'user',
-		target_id: `org.couchdb.user:${userName}`,
+		entityType: 'user',
+		entityId: `org.couchdb.user:${userName}`,
 		reason: 'role_grant.revoked',
 		context: {
 			role: audit.role,
@@ -130,6 +127,6 @@ export function closedRoleAuditDoc(
 			actor: MIGRATION_ACTOR,
 			cause: 'account_disabled'
 		},
-		occurred_at: now
-	};
+		occurredAt: now
+	});
 }

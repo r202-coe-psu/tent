@@ -7,23 +7,28 @@
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { roleDisplayLabel } from '$lib/auth/roles';
+	import { langState } from '$lib/states/i18n.svelte';
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import { useMyAccessNotice } from '../application/queries';
-	import {
-		ACCESS_NOTICE_FAILED,
-		ACCESS_NOTICE_PENDING,
-		accessNoticeText
-	} from '../domain/access-notice';
+	import { ACCESS_NOTICE_COPY, accessNoticeText, roleNameEn } from '../domain/access-notice';
 
 	const noticeQuery = useMyAccessNotice(() => true);
 	// Never show "no access yet" before the answer arrives: an expired account would read it too.
 	const notice = $derived(noticeQuery.data?.kind ?? (noticeQuery.isError ? 'error' : 'loading'));
+	const language = $derived(langState.current === 'en' ? 'en' : 'th');
+	const copy = $derived(ACCESS_NOTICE_COPY[language]);
+	// The date stays in the Thai calendar in both languages, like every date in the app.
 	const text = $derived(
 		noticeQuery.data
-			? accessNoticeText(noticeQuery.data, roleDisplayLabel, formatThaiShortDate)
+			? accessNoticeText(
+					noticeQuery.data,
+					language === 'en' ? roleNameEn : roleDisplayLabel,
+					formatThaiShortDate,
+					language
+				)
 			: notice === 'error'
-				? ACCESS_NOTICE_FAILED
-				: ACCESS_NOTICE_PENDING
+				? copy.failed
+				: copy.pending
 	);
 </script>
 
@@ -46,7 +51,7 @@
 			disabled={noticeQuery.isFetching}
 			onclick={() => noticeQuery.refetch()}
 		>
-			ลองอีกครั้ง
+			{copy.retry}
 		</Button>
 	{/if}
 </div>

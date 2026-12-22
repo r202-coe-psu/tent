@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { langState } from '$lib/states/i18n.svelte';
 import MyAccessNotice from './my-access-notice.svelte';
 
 const query = vi.hoisted(() => ({
@@ -25,6 +26,7 @@ afterEach(() => {
 	if (component) unmount(component);
 	component = null;
 	document.body.innerHTML = '';
+	langState.current = 'th';
 });
 
 describe('MyAccessNotice (#1077)', () => {
@@ -68,5 +70,12 @@ describe('MyAccessNotice (#1077)', () => {
 		const box = render({ data: { kind: 'none' } });
 		expect(box.dataset.notice).toBe('none');
 		expect(box.textContent).toContain('บัญชีนี้ยังไม่ได้รับสิทธิ์ใช้งานในศูนย์ใด');
+	});
+
+	it('follows the language picked on the portal', () => {
+		langState.current = 'en';
+		const box = render({ isError: true });
+		expect(box.textContent).toContain('Could not check your access');
+		expect(box.querySelector('button')!.textContent).toContain('Try again');
 	});
 });

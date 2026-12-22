@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { accessNoticeText, holdsNoShelterRole } from './access-notice';
+import { accessNoticeText, holdsNoShelterRole, roleNameEn } from './access-notice';
 
 const label = (role: string) => (role === 'kitchen_staff' ? 'ฝ่ายครัว' : role);
 const date = () => '20 พ.ย. 69';
@@ -74,5 +74,51 @@ describe('accessNoticeText (#1077)', () => {
 		);
 		expect(text.title).toBe('สิทธิ์ใช้งานระบบของคุณถูกเพิกถอนแล้ว');
 		expect(text.body).toContain('สิทธิ์ที่ศูนย์หนึ่ง');
+	});
+});
+
+describe('accessNoticeText in English (#1077)', () => {
+	it('names the role, shelter and date in English', () => {
+		const text = accessNoticeText(
+			{
+				kind: 'ended',
+				shelter_code: 'SH001',
+				shelter_name: 'Shelter One',
+				role: 'SH001:kitchen_staff',
+				reason: 'expired',
+				ended_at: '2026-11-20T00:00:00.000Z'
+			},
+			roleNameEn,
+			date,
+			'en'
+		);
+		expect(text.title).toBe('Your system access has expired');
+		expect(text.body).toBe(
+			"Your Kitchen staff access at Shelter One ended on 20 พ.ย. 69 — contact the shelter's volunteer coordinator to ask for access again"
+		);
+	});
+
+	it('leaves the role out when the audit kept none, without doubled spaces', () => {
+		const text = accessNoticeText(
+			{
+				kind: 'ended',
+				shelter_code: 'SH001',
+				shelter_name: 'Shelter One',
+				role: '',
+				reason: 'revoked',
+				ended_at: '2026-11-20T00:00:00.000Z'
+			},
+			roleNameEn,
+			date,
+			'en'
+		);
+		expect(text.body).toContain('Your access at Shelter One');
+		expect(text.body).not.toMatch(/\s{2}/);
+	});
+
+	it('has English for an account that never had a role', () => {
+		expect(accessNoticeText({ kind: 'none' }, roleNameEn, date, 'en').title).toBe(
+			'This account has no access to any shelter yet'
+		);
 	});
 });
