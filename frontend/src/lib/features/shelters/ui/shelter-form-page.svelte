@@ -955,7 +955,7 @@
 		<div
 			class={[
 				'mx-auto max-w-7xl px-4 pt-3 sm:px-6 sm:pt-3.5 lg:px-8',
-				showMobileMenu && 'hidden md:block'
+				showMobileMenu && 'hidden min-[641px]:block'
 			]}
 			data-testid="shelter-page-back"
 		>
@@ -968,7 +968,7 @@
 		bind:clientHeight={titleBarHeight}
 		class={[
 			'z-20 bg-white sm:sticky sm:top-[var(--bo-sticky-top)]',
-			mobileMenuMode && 'hidden md:block'
+			mobileMenuMode && 'hidden min-[641px]:block'
 		]}
 	>
 		<div class="mx-auto max-w-7xl px-4 py-1.5 sm:px-6 lg:px-8">
@@ -1073,7 +1073,7 @@
 			</div>
 		</div>
 	</header>
-	<div class={['bg-white', mobileMenuMode && 'hidden md:block']}>
+	<div class={['bg-white', mobileMenuMode && 'hidden min-[641px]:block']}>
 		<div class="mx-auto max-w-7xl space-y-0.5 px-4 pb-3 sm:px-6 sm:pb-3.5 lg:px-8">
 			<p class="text-xs leading-relaxed text-slate-500">
 				{#if isEdit}
@@ -1167,7 +1167,7 @@
 			{/if}
 
 			{#if showMobileMenu}
-				<div class="space-y-5 md:hidden" data-testid="shelter-mobile-menu">
+				<div class="space-y-5 min-[641px]:hidden" data-testid="shelter-mobile-menu">
 					<div>
 						<BackLink href={resolvedBasePath} label={backLabel} class="-ml-3" />
 						<h1 class="mt-1 text-3xl font-bold tracking-tight text-[#0A2647]">ศูนย์พักพิง</h1>
@@ -1304,7 +1304,7 @@
 				<button
 					type="button"
 					onclick={backToMenu}
-					class="mb-3 -ml-1 inline-flex max-w-full cursor-pointer items-center gap-1 text-sm font-semibold text-[#0A2647] md:hidden"
+					class="mb-3 -ml-1 inline-flex max-w-full cursor-pointer items-center gap-1 text-sm font-semibold text-[#0A2647] min-[641px]:hidden"
 					data-testid="mobile-back-to-menu"
 				>
 					<ChevronLeft class="h-4 w-4 shrink-0" />
@@ -1322,7 +1322,7 @@
 						class={[
 							'z-10 bg-white pt-2 transition-shadow sm:sticky sm:top-[calc(var(--bo-sticky-top)+var(--shelter-title-h))]',
 							tabBarStuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm',
-							mobileMenuMode && 'hidden md:block'
+							mobileMenuMode && 'hidden min-[641px]:block'
 						]}
 					>
 						<FolderTabs
@@ -1340,8 +1340,8 @@
 						'rounded-2xl p-3 sm:p-5',
 						TAB_TONE_CLASS[TAB_META[activeTab].tone].panel,
 						visibleTabs.length > 1 &&
-							(mobileMenuMode ? 'max-md:mt-3 md:rounded-t-none' : 'rounded-t-none'),
-						showMobileMenu && 'hidden md:block'
+							(mobileMenuMode ? 'max-[641px]:mt-3 min-[641px]:rounded-t-none' : 'rounded-t-none'),
+						showMobileMenu && 'hidden min-[641px]:block'
 					]}
 				>
 					{#if showValidationSummary && invalidTabIds.length > 0}
