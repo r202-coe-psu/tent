@@ -4,10 +4,11 @@
 	import type { SuperFormData } from 'sveltekit-superforms/client';
 	import {
 		DEFAULT_SHELTER_FEATURE_FLAGS,
-		UNKNOWN_STATUS_LABEL,
+		type OperationStatus,
 		type Shelter,
 		type ProjectLevel
 	} from '../domain/schema';
+	import { OPERATION_STATUS_LABELS, PROJECT_LEVEL_LABELS } from '../domain/shelter-value-labels';
 	import {
 		applyAllowAssets,
 		applyAllowPets,
@@ -74,14 +75,9 @@
 		if (!on) $formData.external_url = null;
 	}
 
-	const operationStatusOptions: { value: Shelter['operation_status']; label: string }[] = [
-		{ value: 'standby', label: 'กำลังเตรียมการ (Preparing)' },
-		{ value: 'active', label: 'เปิดรับผู้พักพิง (Active)' },
-		{ value: 'full_capacity', label: 'เต็มความจุ (Full Capacity)' },
-		{ value: 'closed', label: 'ปิดศูนย์ (Closed)' },
-		{ value: 'cancelled', label: 'ยกเลิกศูนย์ (Cancelled)' },
-		{ value: 'unknown', label: `${UNKNOWN_STATUS_LABEL} (Unknown)` }
-	];
+	const operationStatusOptions = (
+		Object.entries(OPERATION_STATUS_LABELS) as [OperationStatus, string][]
+	).map(([value, label]) => ({ value, label }));
 
 	const visibleOperationStatusOptions = $derived(
 		isExternal
@@ -112,11 +108,9 @@
 		$formData.operation_status = value as Shelter['operation_status'];
 	}
 
-	const projectLevelOptions: { value: ProjectLevel; label: string }[] = [
-		{ value: 'community', label: 'ระดับชุมชน (จุดพักพิงย่อย/บ้านพี่เลี้ยง)' },
-		{ value: 'lao', label: 'ระดับ อปท. (ศูนย์พักพิงหลักของเทศบาล)' },
-		{ value: 'provincial', label: 'ระดับเมือง/จังหวัด (ศูนย์บัญชาการขนาดใหญ่/จุดยุทธศาสตร์)' }
-	];
+	const projectLevelOptions = (
+		Object.entries(PROJECT_LEVEL_LABELS) as [ProjectLevel, string][]
+	).map(([value, label]) => ({ value, label }));
 
 	// Master data (live query) — shelter_type (CR-019/CR-011 pattern).
 	const shelterTypeQuery = useMasterData(() => 'shelter_type');

@@ -108,8 +108,11 @@ export {
 export { filterShelterList, type ShelterListFilter } from './domain/shelter-list-filter';
 export {
 	filterDeletedShelters,
+	isHardDeleteConfirmed,
 	operationStatusLabel,
-	type DeletedShelterFilter
+	shelterCodeLabel,
+	type DeletedShelterFilter,
+	type ShelterTombstone
 } from './domain/shelter-delete';
 
 export {
@@ -232,7 +235,10 @@ export {
 	useDeletedShelterCodes,
 	useSoftDeleteShelter,
 	usePrepareSoftDelete,
-	useRestoreShelter
+	useRestoreShelter,
+	useHardDeleteShelter,
+	useShelterHardDeletePreview,
+	useShelterNamesByCode
 } from './application/queries';
 
 // UI (public — single page now handles create+edit via isEdit prop)
@@ -242,6 +248,7 @@ export { default as ShelterList } from './ui/shelter-list.svelte';
 export { default as DeletedShelterList } from './ui/deleted-shelter-list.svelte';
 export { default as ShelterSoftDeleteDialog } from './ui/shelter-soft-delete-dialog.svelte';
 export { default as ShelterRestoreDialog } from './ui/shelter-restore-dialog.svelte';
+export { default as ShelterHardDeleteDialog } from './ui/shelter-hard-delete-dialog.svelte';
 export { default as BasicInfoSection } from './ui/basic-info-section.svelte';
 export { default as ZonesSection } from './ui/zones-section.svelte';
 export { default as SiteFacilitiesSection } from './ui/site-facilities-section.svelte';

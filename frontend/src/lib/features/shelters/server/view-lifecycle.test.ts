@@ -257,6 +257,66 @@ describe('shelter Map/Reduce lifecycle', () => {
 	});
 });
 
+describe('a manifest version bump that leaves the views unchanged', () => {
+	const key = 'shelter_sh001/_design/app';
+	const onOldVersion = (version: unknown) =>
+		fakeCouch({
+			[key]: {
+				_id: '_design/app',
+				_rev: '1-old',
+				language: 'javascript',
+				views: SHELTER_VIEW_MANIFEST.views,
+				tent_view: {
+					version,
+					hash: hashViews(SHELTER_VIEW_MANIFEST.views),
+					promoted_from: 'app__next_abc'
+				}
+			}
+		});
+	const writes = (fake: ReturnType<typeof fakeCouch>) =>
+		fake.calls.filter((call) => call.method === 'PUT');
+
+	it('stamps the new version on a design whose views already match (write)', async () => {
+		const fake = onOldVersion(SHELTER_VIEW_MANIFEST.version - 2);
+		await runViewLifecycle('shelter_sh001', SHELTER_VIEW_MANIFEST, fake.client, { mode: 'write' });
+
+		const app = fake.designs.get(key);
+		expect(app?.tent_view).toMatchObject({
+			version: SHELTER_VIEW_MANIFEST.version,
+			hash: hashViews(SHELTER_VIEW_MANIFEST.views)
+		});
+		expect(app?.views).toEqual(SHELTER_VIEW_MANIFEST.views);
+		expect([...fake.designs.keys()]).toEqual([key]);
+	});
+
+	it('stamps it in the two-phase CI path too (deploy-candidate, then promote)', async () => {
+		const fake = onOldVersion(SHELTER_VIEW_MANIFEST.version - 1);
+		await runViewLifecycle('shelter_sh001', SHELTER_VIEW_MANIFEST, fake.client, {
+			mode: 'deploy-candidate'
+		});
+		await runViewLifecycle('shelter_sh001', SHELTER_VIEW_MANIFEST, fake.client, {
+			mode: 'promote'
+		});
+		expect(fake.designs.get(key)?.tent_view).toMatchObject({
+			version: SHELTER_VIEW_MANIFEST.version
+		});
+	});
+
+	it('stamps a design that has no version at all', async () => {
+		const fake = onOldVersion(undefined);
+		await runViewLifecycle('shelter_sh001', SHELTER_VIEW_MANIFEST, fake.client, { mode: 'write' });
+		expect(fake.designs.get(key)?.tent_view).toMatchObject({
+			version: SHELTER_VIEW_MANIFEST.version
+		});
+	});
+
+	it('writes nothing when the version is already current', async () => {
+		const fake = onOldVersion(SHELTER_VIEW_MANIFEST.version);
+		await runViewLifecycle('shelter_sh001', SHELTER_VIEW_MANIFEST, fake.client, { mode: 'write' });
+		expect(writes(fake)).toEqual([]);
+	});
+});
+
 describe('deployCandidate / promoteCandidate barrier', () => {
 	it('deployCandidate never touches stable when a candidate is needed', async () => {
 		const oldViews = { old_view: { map: 'function (doc) { emit(doc.type, 1); }' } };

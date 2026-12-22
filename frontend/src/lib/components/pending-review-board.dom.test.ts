@@ -16,10 +16,10 @@ vi.mock('$lib/db/shelter', () => ({ resolveShelterCode: () => 'SH001' }));
 
 let instance: ReturnType<typeof mount> | null = null;
 
-async function render(requests: PendingDonationRow[] = []) {
+async function render(requests: PendingDonationRow[] = [], variant?: 'donation' | 'm6') {
 	instance = mount(PendingReviewBoard, {
 		target: document.body,
-		props: { requests, onViewDetails: vi.fn() }
+		props: { requests, onViewDetails: vi.fn(), variant }
 	});
 	flushSync();
 	await tick();
@@ -78,5 +78,39 @@ describe('items column', () => {
 		expect(document.body.textContent).toContain('ข้าวสาร 50');
 		expect(document.body.textContent).toContain('ชุดนักเรียน 3');
 		expect(document.body.textContent).not.toContain('item_master:rice');
+	});
+});
+
+describe('m6 variant (CR-274 FR-8: central-warehouse deliveries, not donations)', () => {
+	const buttonLabels = () => [...document.body.querySelectorAll('button')].map((b) => text(b));
+
+	it('names the central warehouse instead of donations', async () => {
+		await render([], 'm6');
+		const body = text(document.body);
+		expect(body).toContain('รายการสิ่งของจากคลังกลาง');
+		expect(body).toContain('คลังต้นทางและเลขคำขอ');
+		expect(body).toContain('ไม่มีรายการสิ่งของจากคลังกลางในสถานะนี้');
+		expect(body).not.toContain('บริจาค');
+	});
+
+	it('drops the review filter and the source select — M6 deliveries are never reviewed', async () => {
+		await render([], 'm6');
+		expect(buttonLabels().some((l) => l.startsWith('รอประเมิน'))).toBe(false);
+		expect(buttonLabels().some((l) => l.startsWith('รอมาส่ง'))).toBe(true);
+		const labels = [...document.body.querySelectorAll('label')].map((l) => text(l));
+		expect(labels).not.toContain('ที่มา');
+		expect(labels).toContain('เรียง');
+	});
+
+	it('keeps the donation wording and filters by default', async () => {
+		await render();
+		expect(text(document.body)).toContain('รายการของบริจาค');
+		expect(buttonLabels().some((l) => l.startsWith('รอประเมิน'))).toBe(true);
+	});
+
+	it('shows the donation empty text verbatim, not a template placeholder', async () => {
+		await render();
+		expect(text(document.body)).toContain('ไม่มีรายการของบริจาคในสถานะนี้');
+		expect(text(document.body)).not.toContain('{copy.empty}');
 	});
 });

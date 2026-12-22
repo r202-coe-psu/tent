@@ -1,14 +1,8 @@
+import { REGISTERED_VIA_LABELS_TH } from '../../domain/people-value-labels';
+
 const th = {
 	unspecified: 'ไม่ระบุ',
-	via: {
-		kiosk: 'ตู้ Kiosk',
-		web: 'ออนไลน์ Web',
-		staff: 'โต๊ะเจ้าหน้าที่',
-		backoffice: 'Backoffice',
-		import: 'นำเข้าไฟล์',
-		paper: 'เอกสารกระดาษ',
-		app: 'แอปพลิเคชัน'
-	} as Record<string, string>
+	via: REGISTERED_VIA_LABELS_TH as Record<string, string>
 };
 
 const en: typeof th = {

@@ -428,6 +428,7 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 		expect((input as { capacity?: number }).capacity).toBeUndefined();
 	});
 
+	// Types key by key through the whole form: about 3 s alone, more when the full suite runs.
 	it('keeps typed spaces in trimmed text fields while editing a valid shelter', async () => {
 		async function typeKeystrokes(input: HTMLInputElement, text: string) {
 			for (const ch of text) {
@@ -453,5 +454,6 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 			await typeKeystrokes(input, text);
 			expect(input.value, selector).toBe(text);
 		}
+		// ~30 keystrokes with a 20 ms pause each: past the 5 s default when the full suite runs.
 	}, 30_000);
 });

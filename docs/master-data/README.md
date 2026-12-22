@@ -2,8 +2,8 @@
 title: Smart Shelter — Master Data Seed SSoT
 status: draft
 created: 2026-09-17
-updated: 2026-11-27
-note: decision sync 2026-11-27 — Partner API EXT-002/003 ไม่ส่ง `test_center` · decision sync 2026-11-24 — `site_kind` += `test_center` (ศูนย์ทดสอบ) · decision sync 2026-11-10 (#1161, PR #1279) — ชี้แจงป้าย homeless ให้ตรง schema โดยคง code และความหมายเดิม
+updated: 2026-12-18
+note: CR-278 (#935) — ตัวอย่าง `qty_per_person` เป็น qty_str `"1"` · decision sync 2026-11-27 — Partner API EXT-002/003 ไม่ส่ง `test_center` · decision sync 2026-11-24 — `site_kind` += `test_center` (ศูนย์ทดสอบ) · decision sync 2026-11-10 (#1161, PR #1279) — ชี้แจงป้าย homeless ให้ตรง schema โดยคง code และความหมายเดิม
 language: th
 ---
 
@@ -344,10 +344,10 @@ code เสมอ. หากไม่มีค่า default เฉพาะ ร
 | `item_master:{ulid}` | ถุงมือ | `item_category:volunteer_ppe` | `pair` | `EQUIPMENT` | — | — / — | — | `returnable: true`, `asset_status: 'READY'` |
 | `item_master:{ulid}` | ข้าวกล่องทั่วไป | `item_category:ready_meal` | `box` | `CONSUMABLE` | — | box / box | DRY / 1 วัน | `distribution_type: 'recurring'` |
 | `item_master:{ulid}` | ข้าวกล่องฮาลาล | `item_category:ready_meal` | `box` | `CONSUMABLE` | — | box / box | DRY / 1 วัน | `distribution_type: 'recurring'`, `dietary: ['HALAL']` |
-| `item_master:{ulid}` | ผ้าห่มกันหนาว | `item_category:bedding` | `cloth` | `DURABLE` | `bundle` (x10) | `bundle` / cloth | — | `returnable: true`, `qty_per_person: 1`, `one_time` |
-| `item_master:{ulid}` | เสื่อปูนอน | `item_category:bedding` | `cloth` | `DURABLE` | `bundle` (x10) | `bundle` / cloth | — | `returnable: true`, `qty_per_person: 1`, `one_time` |
-| `item_master:{ulid}` | เต็นท์ครอบครัว | `item_category:bedding` | `piece` | `DURABLE` | — | piece / piece | — | `returnable: true`, `qty_per_person: 1`, `one_time` |
-| `item_master:{ulid}` | มุ้ง | `item_category:bedding` | `cloth` | `DURABLE` | — | cloth / cloth | — | `returnable: true`, `qty_per_person: 1`, `one_time` |
+| `item_master:{ulid}` | ผ้าห่มกันหนาว | `item_category:bedding` | `cloth` | `DURABLE` | `bundle` (x10) | `bundle` / cloth | — | `returnable: true`, `qty_per_person: "1"`, `one_time` |
+| `item_master:{ulid}` | เสื่อปูนอน | `item_category:bedding` | `cloth` | `DURABLE` | `bundle` (x10) | `bundle` / cloth | — | `returnable: true`, `qty_per_person: "1"`, `one_time` |
+| `item_master:{ulid}` | เต็นท์ครอบครัว | `item_category:bedding` | `piece` | `DURABLE` | — | piece / piece | — | `returnable: true`, `qty_per_person: "1"`, `one_time` |
+| `item_master:{ulid}` | มุ้ง | `item_category:bedding` | `cloth` | `DURABLE` | — | cloth / cloth | — | `returnable: true`, `qty_per_person: "1"`, `one_time` |
 | `item_master:{ulid}` | ถังแก๊สหุงต้ม LPG 15 กก. | `item_category:fuel_energy` | `cylinder` | `CONSUMABLE` | — | cylinder / cylinder | — | `fuel_type: 'LPG'`, `capacity_kg: '15'`, `burn_rate: '0.35'` |
 | `item_master:{ulid}` | ถุงยังชีพธารน้ำใจ | `item_category:kits` | `set` | `CONSUMABLE` | — | set / set | DRY / 180 วัน | `distribution_type: 'one_time'` |
 

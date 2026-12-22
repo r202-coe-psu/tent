@@ -1,4 +1,4 @@
-"""Checkpoint: never backwards (FR-2.4a), batched per feed (FR-2.5), audit hold (FR-2.6)."""
+"""Checkpoint: never backwards (FR-2.4a), batched per feed (FR-2.5), failure hold (FR-2.6)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from tent_model import SyncCheckpoint
 
-from worker.audit_log import AuditCopyIncomplete
 from worker.couch import changes
 from worker.couch.checkpoint import (
     CheckpointBatch,
@@ -192,10 +191,10 @@ async def _tail(couch: FakeCouch, stop: asyncio.Event, settings: RuntimeSettings
     )
 
 
-async def test_audit_copy_failure_never_lets_the_checkpoint_pass_its_seq(
+async def test_processing_failure_never_lets_the_checkpoint_pass_its_seq(
     monkeypatch,
 ) -> None:
-    """AC-2.4: changes 1, 2 succeed, 3 raises AuditCopyIncomplete → stored seq is 2."""
+    """AC-2.4: changes 1, 2 succeed, 3 raises → stored seq is 2."""
     monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 3600)
     written: list[Any] = []
     failed = asyncio.Event()
@@ -207,7 +206,7 @@ async def test_audit_copy_failure_never_lets_the_checkpoint_pass_its_seq(
     async def process(_couch: Any, database: str, change: dict[str, Any]) -> None:
         if change["seq"] == "3-c":
             failed.set()
-            raise AuditCopyIncomplete("audit_log down")
+            raise RuntimeError("mongo down")
         await save_checkpoint(database, change["seq"])
 
     couch = FakeCouch([{"seq": s, "id": s} for s in ("1-a", "2-b", "3-c", "4-d")])

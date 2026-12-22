@@ -10,11 +10,9 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from worker.audit_diff import audit_diff_config
 from worker.couch.bootstrap import REGISTRY_DB, list_listened_shelters
 from worker.couch.changes import tail_database
-from worker.couch.checkpoint import get_checkpoint, save_checkpoint
-from worker.couch.client import CATALOG_DB, CouchClient
+from worker.couch.client import CouchClient
 from worker.masking import shelter_db_name
 
 logger = logging.getLogger(__name__)
@@ -36,7 +34,7 @@ class ListenerManager:
         for db_name in desired:
             await self.ensure_listener(db_name)
         for db_name in list(self._tasks):
-            if db_name not in (REGISTRY_DB, CATALOG_DB) and db_name not in desired:
+            if db_name != REGISTRY_DB and db_name not in desired:
                 await self.stop_listener(db_name)
 
     async def ensure_listener(self, database: str) -> None:
@@ -73,25 +71,10 @@ class ListenerManager:
                 pass
         logger.info("Stopped listener for %s", database)
 
-    async def start_catalog_listener(self) -> None:
-        if await get_checkpoint(
-            CATALOG_DB
-        ) is None and await self._couch.database_exists(CATALOG_DB):
-            await save_checkpoint(
-                CATALOG_DB, await self._couch.db_update_seq(CATALOG_DB)
-            )
-        await self.ensure_listener(CATALOG_DB)
-
-    def is_listening(self, database: str) -> bool:
-        task = self._tasks.get(database)
-        return task is not None and not task.done()
-
     async def start(self) -> None:
-        """Start (or restart any dead) registry/catalog/shelter feeds. Idempotent: the
+        """Start (or restart any dead) registry/shelter feeds. Idempotent: the
         ``projection-feeds`` job calls it on every tick (``REGISTRY_WATCH_SECONDS``)."""
         await self.ensure_listener(REGISTRY_DB)
-        if audit_diff_config().enabled and not self.is_listening(CATALOG_DB):
-            await self.start_catalog_listener()
         await self.sync_shelter_listeners()
 
     async def stop_all(self) -> None:

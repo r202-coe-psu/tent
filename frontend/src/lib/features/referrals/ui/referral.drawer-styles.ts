@@ -54,7 +54,10 @@ export const PROFILE_STATUS = {
 export const PROFILE_URGENT_CHIP_STYLE =
 	'border:1px solid #FECACA;background:#FEF2F2;color:#7F1D1D';
 
-/** Type picker colours: [text, background, border] of the selected card. */
+/**
+ * Type picker colours: [text, background, border] of the selected card. No `resource`: new
+ * resource referrals are no longer created (CR-274 D-1); old ones still read via PROFILE_KIND_LABEL.
+ */
 export const REFERRAL_TYPE_OPTIONS = [
 	{
 		type: 'capacity',
@@ -62,13 +65,6 @@ export const REFERRAL_TYPE_OPTIONS = [
 		sub: 'ส่งต่อเข้าพักศูนย์อื่น',
 		color: '#0369A1',
 		bg: '#F0F9FF'
-	},
-	{
-		type: 'resource',
-		label: 'ขอสนับสนุนทรัพยากร',
-		sub: 'ส่งต่อไปหน่วยงาน',
-		color: '#B45309',
-		bg: '#FFFBEB'
 	},
 	{
 		type: 'medical-emergency',

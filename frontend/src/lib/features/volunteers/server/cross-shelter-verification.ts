@@ -1,6 +1,7 @@
 import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
-import { ulid } from '$lib/db/ulid';
+import { buildAuditEntry } from '$lib/features/shared/server';
 import { ServiceError, adminRaw, type Caller } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import { readEffectiveMasterDoc } from '$lib/server/master-data-server';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import type { CrossShelterMatch } from '../domain/cross-shelter-verification';
@@ -17,6 +18,7 @@ import {
 	skillVerificationStatus,
 	type VerificationRecord
 } from '../domain/verification';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 export type { CrossShelterMatch };
 export type CrossShelterVerifications = { matches: CrossShelterMatch[] };
@@ -53,7 +55,7 @@ const SHELTER_CODE_RE = /^[A-Z0-9_-]{2,32}$/;
 
 /** Every shelter in the registry, closed and cancelled included (FR-2). No SH001 fallback: 503. */
 async function registryShelters(): Promise<ShelterRef[]> {
-	const res = await adminRaw('/registry/_all_docs?include_docs=true', 'GET').catch(() => null);
+	const res = await adminRaw(registrySheltersPath(), 'GET').catch(() => null);
 	const rows = (res?.data as { rows?: { doc?: Record<string, unknown> }[] } | null)?.rows;
 	if (!res || res.status !== 200 || !Array.isArray(rows)) {
 		throw unavailable('รายชื่อศูนย์', res ? `registry HTTP ${res.status}` : 'registry unreachable');
@@ -61,6 +63,8 @@ async function registryShelters(): Promise<ShelterRef[]> {
 	const shelters = new Map<string, ShelterRef>();
 	for (const { doc } of rows) {
 		if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+		// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+		if (isShelterTombstone(doc)) continue;
 		const code = doc.code.toUpperCase();
 		shelters.set(code, { code, name: typeof doc.name === 'string' ? doc.name : code });
 	}
@@ -182,28 +186,21 @@ async function auditSearch(input: {
 	match_count: number;
 	shelters_searched: number;
 }): Promise<void> {
-	const now = new Date().toISOString();
 	const context = {
 		actor: input.actor,
 		shelter_code: input.shelter_code,
 		match_count: input.match_count,
 		shelters_searched: input.shelters_searched
 	};
-	const doc = {
-		_id: `audit:${ulid()}`,
-		type: 'audit',
-		schema_v: 1,
-		shelter_code: input.shelter_code,
-		created_at: now,
-		updated_at: now,
-		created_by: input.actor,
+	const doc = buildAuditEntry({
+		actor: input.actor,
+		shelterCode: input.shelter_code,
 		action: 'other',
-		target_type: 'volunteer',
-		target_id: input.volunteer_id,
+		entityType: 'volunteer',
+		entityId: input.volunteer_id,
 		reason: 'cross_shelter_verification.search',
-		context,
-		occurred_at: now
-	};
+		context
+	});
 	const path = `/${shelterDbName(input.shelter_code)}/${encodeURIComponent(doc._id)}`;
 	let lastError: unknown = null;
 	for (let attempt = 1; attempt <= AUDIT_WRITE_ATTEMPTS; attempt++) {
@@ -220,7 +217,7 @@ async function auditSearch(input: {
 		target_id: doc.target_id,
 		reason: doc.reason,
 		context,
-		occurred_at: now,
+		occurred_at: doc.occurred_at,
 		error: lastError
 	});
 }

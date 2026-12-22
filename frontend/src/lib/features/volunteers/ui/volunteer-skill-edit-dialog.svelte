@@ -85,7 +85,7 @@
 	const codeErrorMessage = $derived.by(() => {
 		if (editingItem) return null;
 		if (!formTouched) return null;
-		if (!formCode.trim()) return 'กรุณาระบุรหัสทักษะ (Value/Key)';
+		if (!formCode.trim()) return 'กรุณาระบุรหัสทักษะ';
 		if (!isCodeValid)
 			return 'รหัสทักษะต้องเป็นตัวอักษรภาษาอังกฤษตัวพิมพ์เล็ก ตัวเลข และ _ เท่านั้น (ห้ามมีเว้นวรรค)';
 		if (isCodeDuplicate) return 'รหัสทักษะนี้มีอยู่แล้วในระบบ กรุณาใช้รหัสอื่น';
@@ -143,7 +143,7 @@
 		>
 			<header class="mb-5 flex items-center justify-between border-b border-border pb-4">
 				<div>
-					<h2 class="flex items-center gap-2 text-lg font-bold text-foreground">
+					<h2 class="flex items-center gap-2 text-base font-bold text-foreground">
 						{#if editingItem}
 							<Pencil class="h-4 w-4 text-primary" /> แก้ไขทักษะมาตรฐาน
 						{:else}
@@ -167,7 +167,7 @@
 			<form onsubmit={handleSubmit} class="space-y-4">
 				<div>
 					<label for="formCode" class="mb-1.5 block text-xs font-bold text-foreground">
-						รหัสทักษะ (Value / Key)
+						รหัสทักษะ
 						{#if !editingItem}
 							<span class="text-danger">* ห้ามมีเว้นวรรค</span>
 						{:else}
@@ -186,13 +186,13 @@
 							: ''}"
 					/>
 					{#if editingItem}
-						<p class="mt-1 text-3xs text-muted-foreground">
-							รหัสทักษะ (ID) เป็นค่าคงที่สำหรับอ้างอิงในระบบ ไม่สามารถแก้ไขได้
+						<p class="mt-1 text-xs font-normal text-muted-foreground">
+							รหัสทักษะ เป็นค่าคงที่สำหรับอ้างอิงในระบบ ไม่สามารถแก้ไขได้
 						</p>
 					{:else if codeErrorMessage}
-						<p class="mt-1 text-2xs font-medium text-danger">{codeErrorMessage}</p>
+						<p class="mt-1 text-xs font-medium text-danger">{codeErrorMessage}</p>
 					{:else}
-						<p class="mt-1 text-3xs text-muted-foreground">
+						<p class="mt-1 text-xs font-normal text-muted-foreground">
 							ใช้ตัวอักษรภาษาอังกฤษพิมพ์เล็ก ตัวเลข และ _ เท่านั้น (ห้ามมีเว้นวรรค)
 						</p>
 					{/if}
@@ -212,7 +212,7 @@
 							: ''}"
 					/>
 					{#if labelThErrorMessage}
-						<p class="mt-1 text-2xs font-medium text-danger">{labelThErrorMessage}</p>
+						<p class="mt-1 text-xs font-medium text-danger">{labelThErrorMessage}</p>
 					{/if}
 				</div>
 
@@ -230,13 +230,13 @@
 							: ''}"
 					/>
 					{#if labelEnErrorMessage}
-						<p class="mt-1 text-2xs font-medium text-danger">{labelEnErrorMessage}</p>
+						<p class="mt-1 text-xs font-medium text-danger">{labelEnErrorMessage}</p>
 					{/if}
 				</div>
 
 				<div>
 					<span class="mb-2 block text-xs font-bold text-foreground">
-						ประเภททักษะ (Skill Type / Category) <span class="text-danger">*</span>
+						ประเภททักษะ <span class="text-danger">*</span>
 					</span>
 					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<label
@@ -255,10 +255,10 @@
 							<div>
 								<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 									<Sparkles class="h-3.5 w-3.5 text-success" />
-									ทักษะทั่วไป (Operational)
+									ทักษะทั่วไป
 								</p>
-								<p class="mt-0.5 text-3xs text-muted-foreground">
-									ปฏิบัติหน้าที่ทั่วไป อนุมัติอัตโนมัติ (Auto-Approve) ได้
+								<p class="mt-0.5 text-xs font-normal text-muted-foreground">
+									ปฏิบัติหน้าที่ทั่วไป อนุมัติอัตโนมัติได้
 								</p>
 							</div>
 						</label>
@@ -279,9 +279,9 @@
 							<div>
 								<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 									<ShieldAlert class="h-3.5 w-3.5 text-warning" />
-									ทักษะควบคุม (Controlled)
+									ทักษะที่ต้องตรวจใบรับรอง
 								</p>
-								<p class="mt-0.5 text-3xs text-muted-foreground">
+								<p class="mt-0.5 text-xs font-normal text-muted-foreground">
 									วิชาชีพ/การแพทย์ ต้องมีใบประกอบวิชาชีพและรออนุมัติ
 								</p>
 							</div>
@@ -291,7 +291,7 @@
 
 				<div>
 					<label for="formDescription" class="mb-1.5 block text-xs font-bold text-foreground">
-						คำอธิบายขอบเขตหน้าที่ (Description)
+						คำอธิบายขอบเขตหน้าที่
 					</label>
 					<Textarea
 						id="formDescription"
@@ -309,9 +309,7 @@
 							bind:checked={formIsDefault}
 							class="h-4 w-4 rounded border-border text-primary focus:ring-primary"
 						/>
-						<span class="text-xs font-medium text-foreground">
-							ตั้งเป็นทักษะค่าเริ่มต้น (Default Selection)
-						</span>
+						<span class="text-xs font-medium text-foreground"> ตั้งเป็นทักษะค่าเริ่มต้น </span>
 					</label>
 				</div>
 

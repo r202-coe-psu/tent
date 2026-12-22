@@ -17,7 +17,6 @@ import sys
 
 from tent_model import close_db, init_db
 
-from worker.audit_diff import configure_audit_diff
 from worker.config import Settings, load_settings
 from worker.couch.bootstrap import maybe_bootstrap
 from worker.couch.client import CouchClient
@@ -66,7 +65,7 @@ def build_jobs(
         await maybe_bootstrap(couch, force=force_bootstrap)
 
     async def reconcile_feeds(_ctx: JobContext) -> None:
-        # Starts the registry (+ catalog) and shelter feeds on the first tick, then
+        # Starts the registry and shelter feeds on the first tick, then
         # reconciles them with the registry — the old `registry-watch` loop.
         await manager.start()
 
@@ -101,10 +100,6 @@ def build_jobs(
 
 async def run(*, force_bootstrap: bool, bootstrap_only: bool) -> int:
     settings = load_settings()
-    configure_audit_diff(
-        enabled=settings.audit_diff_enabled,
-        public_writer=settings.public_writer_name,
-    )
     await init_db(settings.mongodb_uri)
     couch = CouchClient(settings)
     try:

@@ -14,10 +14,10 @@ CR-270 phase 2:
   its database; while it is installed, ``save_checkpoint(db, seq)`` for that same database
   only records "every change up to ``seq`` is done" and the batch persists the latest
   such seq every N changes or T seconds (whichever first) with one upsert, and on
-  reconnect / clean shutdown. Everywhere else (bootstrap, catalog start) it writes at once.
-- **Audit-copy hold (FR-2.6).** ``process_change`` raises ``AuditCopyIncomplete`` *before*
-  calling ``save_checkpoint`` for the seq it could not copy, so that seq is never recorded
-  and the batch can only persist the last seq that fully succeeded before it.
+  reconnect / clean shutdown. Everywhere else (bootstrap) it writes at once.
+- **Failure hold (FR-2.6).** A ``process_change`` that raises never reaches
+  ``save_checkpoint`` for that seq, so it is never recorded and the batch can only persist
+  the last seq that fully succeeded before it.
 - **Replay (FR-2.7).** A batch means a restart replays up to N changes / T seconds. Every
   ``process_change`` path is a replay-safe upsert/delete of the doc's projection or a full
   recompute of a shelter aggregate; the non-trivial ones are listed in

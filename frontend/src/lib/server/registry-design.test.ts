@@ -14,7 +14,7 @@ describe('registry shelter lookup design', () => {
 		const design = buildRegistryDesignDoc();
 
 		expect(design.version).toBe(REGISTRY_DESIGN_VERSION);
-		expect(REGISTRY_DESIGN_VERSION).toBe(10);
+		expect(REGISTRY_DESIGN_VERSION).toBe(12);
 		expect(design.views.by_normalized_name.map).toContain("doc.type === 'shelter'");
 		expect(design.views.by_normalized_name.map).toContain("replace(/\\s+/g, ' ')");
 	});
@@ -379,5 +379,13 @@ describe('registry Mango indexes', () => {
 		expect(KIOSK_BANNER_TV_CODE_MANGO_INDEX.name).toBe('kiosk-banner-group-by-tv-code');
 		expect(KIOSK_BANNER_TV_CODE_MANGO_INDEX.index.fields).toEqual(['type', 'tv_code']);
 		expect(REGISTRY_MANGO_INDEXES).toContain(KIOSK_BANNER_TV_CODE_MANGO_INDEX);
+	});
+});
+
+describe('registry and the audit log', () => {
+	it('leaves audit entries to the audit_log database', () => {
+		const design = buildRegistryDesignDoc();
+		expect(Object.keys(design.views).filter((name) => name.startsWith('audit_'))).toEqual([]);
+		expect(design.validate_doc_update).not.toContain('assertAuditEntry');
 	});
 });

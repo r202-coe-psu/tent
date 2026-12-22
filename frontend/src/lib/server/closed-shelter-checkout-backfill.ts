@@ -10,7 +10,7 @@
 import type { AuthorContext } from '$lib/db/model';
 // The shared barrel re-exports .svelte components, which plain `tsx` (the migrate script) cannot load.
 // eslint-disable-next-line no-restricted-imports
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
 import { resolveOperationStatus } from '$lib/features/shelters/server';
 import type { ShelterCloseRun } from './shelter-close';
 
@@ -124,21 +124,20 @@ export function buildBackfillSummaryAudit(
 		return null;
 	}
 	const ctx: AuthorContext = { shelterCode: target.code.toUpperCase(), createdBy };
-	return createAuditEntry(
-		{
-			action: 'other',
-			target_type: 'shelter',
-			target_id: target.code,
-			reason: SHELTER_CLOSED_REASON,
-			context: {
-				...BACKFILL_AUDIT_CONTEXT,
-				shelter_closed_at: target.closed_at,
-				checked_out: run.checked_out,
-				cancelled: run.cancelled,
-				failed: run.failed.length,
-				households_repaired: run.households_repaired
-			}
-		},
-		ctx
-	);
+	return buildAuditEntry({
+		actor: ctx.createdBy,
+		shelterCode: ctx.shelterCode,
+		action: 'other',
+		entityType: 'shelter',
+		entityId: target.code,
+		reason: SHELTER_CLOSED_REASON,
+		context: {
+			...BACKFILL_AUDIT_CONTEXT,
+			shelter_closed_at: target.closed_at,
+			checked_out: run.checked_out,
+			cancelled: run.cancelled,
+			failed: run.failed.length,
+			households_repaired: run.households_repaired
+		}
+	});
 }

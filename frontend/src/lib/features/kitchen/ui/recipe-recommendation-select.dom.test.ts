@@ -120,7 +120,7 @@ describe('RecipeRecommendationSelect', () => {
 		expect(option('ข้าวมันไก่').getAttribute('aria-selected')).toBe('true');
 		unmount(instance!);
 		document.body.innerHTML = '';
-		expect(text(render(''))).toBe('-- เลือกสูตรอาหาร (BOM) --');
+		expect(text(render(''))).toBe('-- เลือกสูตรอาหาร --');
 	});
 
 	it('lets a recipe the stock cannot cover still be picked, then closes the list', () => {

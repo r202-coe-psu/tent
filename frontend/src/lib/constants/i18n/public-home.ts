@@ -189,7 +189,7 @@ export const PUBLIC_PORTAL_HOME_I18N = {
 
 		// KPI Stats
 		sheltersUnit: 'ศูนย์',
-		sheltersDesc: 'ศูนย์พักพิงที่เปิดรับความช่วยเหลือ',
+		sheltersDesc: 'ศูนย์พักพิงที่เปิดให้บริการ',
 		itemsUnit: 'รายการ',
 		itemsDeficitPrefix: 'ขาดอีก',
 		itemsDeficitSuffix: 'ชิ้น',
@@ -215,7 +215,7 @@ export const PUBLIC_PORTAL_HOME_I18N = {
 		prevAriaLabel: 'ก่อนหน้า',
 		nextAriaLabel: 'ถัดไป',
 		urgentItemsNeededLabel: 'สิ่งของจำเป็นที่ขาดแคลน:',
-		criticalBadge: 'วิกฤติ',
+		criticalBadge: 'วิกฤต',
 		donateBtn: 'ร่วมบริจาค',
 		receivedLabel: 'ได้รับแล้ว',
 		moreItemsPrefix: '+',
@@ -273,7 +273,7 @@ export const PUBLIC_PORTAL_HOME_I18N = {
 
 		// KPI Stats
 		sheltersUnit: 'Shelters',
-		sheltersDesc: 'Shelters open for assistance',
+		sheltersDesc: 'Shelters open for service',
 		itemsUnit: 'Items',
 		itemsDeficitPrefix: '',
 		itemsDeficitSuffix: 'pcs lacking',

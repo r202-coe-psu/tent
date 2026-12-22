@@ -21,13 +21,13 @@ export class ShiftBatchError extends Error {
 export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 export const WEEKDAYS: readonly { value: Weekday; label: string }[] = [
-	{ value: 0, label: 'อาทิตย์ (Sun)' },
-	{ value: 1, label: 'จันทร์ (Mon)' },
-	{ value: 2, label: 'อังคาร (Tue)' },
-	{ value: 3, label: 'พุธ (Wed)' },
-	{ value: 4, label: 'พฤหัสบดี (Thu)' },
-	{ value: 5, label: 'ศุกร์ (Fri)' },
-	{ value: 6, label: 'เสาร์ (Sat)' }
+	{ value: 0, label: 'อาทิตย์' },
+	{ value: 1, label: 'จันทร์' },
+	{ value: 2, label: 'อังคาร' },
+	{ value: 3, label: 'พุธ' },
+	{ value: 4, label: 'พฤหัสบดี' },
+	{ value: 5, label: 'ศุกร์' },
+	{ value: 6, label: 'เสาร์' }
 ];
 
 export const ALL_WEEKDAYS: readonly Weekday[] = [0, 1, 2, 3, 4, 5, 6];

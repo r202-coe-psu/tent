@@ -246,7 +246,10 @@ export const PUT: RequestHandler = async ({ request }) => {
 		const rolesChanged =
 			JSON.stringify([...(saved?.roles ?? [])].sort()) !==
 			JSON.stringify([...(after?.roles ?? [])].sort());
-		const otherFieldsChanged = computeAuditChanges('user', saved, after).length > 0;
+		// The masked `password` line is the password change itself, not another field.
+		const otherFieldsChanged = computeAuditChanges('user', saved, after).some(
+			(change) => change.field !== 'password'
+		);
 		await recordAuditedWrites(
 			{
 				actor: caller.name,

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { qtyGt } from '$lib/utils/qty';
-import { isPositiveQty } from './positive-qty';
+import { isPositiveQty } from '$lib/features/donations';
 
 /**
  * Zod rules for the create / edit campaign forms (superforms, `zod4Client`).
