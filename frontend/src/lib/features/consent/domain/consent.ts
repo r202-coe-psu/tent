@@ -75,12 +75,21 @@ export type UnboundConsent = DistributiveOmit<EvacueeConsent, 'giver_evacuee_id'
 
 export interface SurfaceCaps {
 	verbal: boolean;
+	healthRequired: boolean;
+	/** Ticks a new registration opens with. */
+	defaults: { full: boolean; health: boolean; searchVisible: boolean };
 }
 
+const REQUIRED_TICKED = { full: true, health: true, searchVisible: false };
+
 export const SURFACE_CAPS: Record<BlockChannel, SurfaceCaps> = {
-	staff: { verbal: true },
-	web: { verbal: false },
-	kiosk: { verbal: false }
+	staff: { verbal: true, healthRequired: true, defaults: REQUIRED_TICKED },
+	web: { verbal: false, healthRequired: true, defaults: REQUIRED_TICKED },
+	kiosk: {
+		verbal: false,
+		healthRequired: false,
+		defaults: { full: false, health: false, searchVisible: true }
+	}
 };
 
 /**
@@ -91,7 +100,7 @@ export const SURFACE_CAPS: Record<BlockChannel, SurfaceCaps> = {
 function decisionSchemaFor(caps: SurfaceCaps) {
 	return z.strictObject({
 		mode: z.literal('full'),
-		health: z.boolean(),
+		health: caps.healthRequired ? z.literal(true) : z.boolean(),
 		search_visible: z.boolean(),
 		guardian_for: z.array(z.string()).max(0),
 		verbal: caps.verbal ? z.boolean() : z.literal(false),
@@ -218,7 +227,7 @@ export function resolveRegistrationConsent(
 }
 
 /**
- * FR-12 default for C3. New people start visible. When any person the block will write to is
+ * FR-12 default for C3 on report-in, from what is already stored. When any person the block will write to is
  * already search-excluded, start unticked so nobody is pulled back into search by accident (T-40).
  */
 export function initialSearchVisible(targets: readonly { search_excluded: boolean }[]): boolean {

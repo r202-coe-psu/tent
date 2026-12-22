@@ -18,7 +18,6 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -30,7 +29,6 @@
 
 	let {
 		block,
-		hasMedicalInput = false,
 		disabled = false,
 		confirm = 'embedded',
 		size = 'default',
@@ -40,7 +38,6 @@
 		onconfirm
 	}: {
 		block: ConsentBlockState;
-		hasMedicalInput?: boolean;
 		disabled?: boolean;
 		/** 'embedded': the host form's submit is the confirm (FR-19). 'standalone': the block renders it. */
 		confirm?: 'embedded' | 'standalone';
@@ -95,7 +92,7 @@
 	const ackMissing = $derived(acknowledgement !== undefined && !acknowledgement.checked);
 	const needMessages = $derived([
 		...(ackMissing && acknowledgement ? [acknowledgement.needMessage] : []),
-		...(block.canConfirm ? [] : [copy.needMain])
+		...(block.missing ? [{ main: copy.needMain, health: copy.needHealth }[block.missing]] : [])
 	]);
 
 	function acceptAll() {
@@ -278,15 +275,6 @@
 			</div>
 		{/if}
 	</div>
-
-	{#if block.discardsMedical(hasMedicalInput)}
-		<p
-			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900"
-		>
-			<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-			{copy.healthDiscardWarning}
-		</p>
-	{/if}
 
 	{#if needMessages.length > 0}
 		<div id={needMessageId} class="space-y-1 text-sm font-semibold text-red-700" aria-live="polite">

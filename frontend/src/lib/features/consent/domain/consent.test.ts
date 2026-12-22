@@ -212,15 +212,22 @@ describe('verbal recording per channel', () => {
 	});
 
 	it('exposes the caps the surfaces share', () => {
-		expect(SURFACE_CAPS).toEqual({
-			staff: { verbal: true },
-			web: { verbal: false },
-			kiosk: { verbal: false }
+		expect(SURFACE_CAPS).toMatchObject({
+			staff: { verbal: true, healthRequired: true },
+			web: { verbal: false, healthRequired: true },
+			kiosk: { verbal: false, healthRequired: false }
 		});
 	});
 });
 
 describe('decision schema', () => {
+	it('requires health consent on staff and web only', () => {
+		const declined = full({ health: false });
+		expect(consentDecisionSchemaFor('staff').safeParse(declined).success).toBe(false);
+		expect(consentDecisionSchemaFor('web').safeParse(declined).success).toBe(false);
+		expect(consentDecisionSchemaFor('kiosk').safeParse(declined).success).toBe(true);
+	});
+
 	it('rejects unknown keys and a malformed ref', () => {
 		const schema = consentDecisionSchemaFor('staff');
 		expect(schema.safeParse(full({ extra: 1 })).success).toBe(false);

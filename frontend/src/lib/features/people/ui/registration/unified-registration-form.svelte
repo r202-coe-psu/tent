@@ -86,7 +86,6 @@
 		collectMemberRuleIssues,
 		dormFieldsFor,
 		formatPersonName,
-		hasMedicalInput,
 		type HousingType,
 		type HouseholdVehicle,
 		type PetGroup
@@ -341,7 +340,6 @@
 		consentBlock !== null &&
 			members.some((m) => !consent?.consentedKeys?.includes(memberFormKey(m)))
 	);
-	const consentHasMedicalInput = $derived(members.some(hasMedicalInput));
 	let household = $state<UnifiedRegistrationInput['household']>(
 		untrack(() => restoredDraft?.household ?? buildInitialHousehold())
 	);
@@ -400,7 +398,7 @@
 				: null
 	});
 	const acknowledgement = $derived(consentAcknowledgement?.(visibleHousehold));
-	/** FR-11/FR-22: C1 (and the pre-register acknowledgement) must be ticked to submit. */
+	/** FR-11/FR-22: required consents (and the pre-register acknowledgement) must be ticked to submit. */
 	const consentBlocksSubmit = $derived(
 		consentActive &&
 			(!consentBlock!.canConfirm || (acknowledgement !== undefined && !acknowledgement.checked))
@@ -2542,7 +2540,6 @@
 			{#if consentActive && consentBlock}
 				<ConsentBlock
 					block={consentBlock}
-					hasMedicalInput={consentHasMedicalInput}
 					disabled={fieldsLocked}
 					{acknowledgement}
 					needId={consentNeedId}

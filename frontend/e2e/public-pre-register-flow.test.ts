@@ -551,7 +551,7 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await openPreRegister(page);
 		const consent = page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL });
 		await expect(consent).toBeEnabled();
-		await expect(consent).not.toBeChecked();
+		await expect(consent).toBeChecked();
 
 		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		const card = memberCard(page, 2);
@@ -765,7 +765,7 @@ async function focusIsWithin(field: Locator): Promise<boolean> {
 }
 
 test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@smoke'] }, () => {
-	test('V1 the confirm buttons stay disabled until the consent box is ticked; an empty form sends nothing', async ({
+	test('V1 the confirm buttons are disabled while the consent box is unticked; an empty form sends nothing', async ({
 		page,
 		health
 	}) => {
@@ -773,9 +773,6 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		// the bottom bar and the summary aside each carry a confirm button
 		const buttons = page.getByRole('button', { name: SUBMIT_LABEL });
 		await expect(buttons).toHaveCount(2);
-		for (const button of await buttons.all()) await expect(button).toBeDisabled();
-
-		await acceptDisclaimer(page);
 		for (const button of await buttons.all()) await expect(button).toBeEnabled();
 		await page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL }).uncheck();
 		for (const button of await buttons.all()) await expect(button).toBeDisabled();

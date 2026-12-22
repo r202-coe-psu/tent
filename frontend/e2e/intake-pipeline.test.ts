@@ -535,7 +535,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 		await expect(page.getByText('2 คน', { exact: true })).toBeVisible();
 	});
 
-	test('walk-in registration without the main consent cannot be saved', async ({ page }) => {
+	test('walk-in registration without a required consent cannot be saved', async ({ page }) => {
 		await setupPage(page, STAFF, staffSession);
 		await page.goto('/onsite/people/new');
 		await expect(page.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
@@ -545,14 +545,25 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 		await fillMinimalUnifiedRegistration(page, { firstName: 'พื้นฐาน', lastName: 'ครอบครัว' });
 
 		const mainConsent = page.getByRole('checkbox', { name: CONSENT_COPY.main.short });
-		await expect(mainConsent).not.toBeChecked();
+		const healthConsent = page.getByRole('checkbox', { name: CONSENT_COPY.health.short });
+		const save = page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last();
+		await expect(mainConsent).toBeChecked();
+		await expect(healthConsent).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.search.short })).not.toBeChecked();
+		await expect(save).toBeEnabled();
+
+		await mainConsent.uncheck();
 		await expect(page.getByText(CONSENT_COPY.needMain)).toBeVisible();
-		await expect(
-			page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last()
-		).toBeDisabled();
+		await expect(save).toBeDisabled();
+
+		await mainConsent.check();
+		await healthConsent.uncheck();
+		await expect(page.getByText(CONSENT_COPY.needHealth)).toBeVisible();
+		await expect(save).toBeDisabled();
 
 		await page.getByRole('button', { name: CONSENT_COPY.acceptAll }).click();
 		await expect(mainConsent).toBeChecked();
+		await expect(healthConsent).toBeChecked();
 		await page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 
 		await expect(page.getByRole('heading', { name: 'ลงทะเบียนสำเร็จ' })).toBeVisible({
