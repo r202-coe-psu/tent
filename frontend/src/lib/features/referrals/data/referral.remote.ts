@@ -66,6 +66,7 @@ export class ReferralRemoteRepository implements ReferralRepository {
 			if (filter.direction) qs.append('direction', filter.direction);
 			if (filter.bookmark) qs.append('bookmark', filter.bookmark);
 			if (filter.dispatch_mode) qs.append('dispatch_mode', filter.dispatch_mode);
+			if (filter.referral_type) qs.append('referral_type', filter.referral_type);
 		}
 		const res = await fetch(`/api/back-office/referral?${qs}`, {
 			credentials: 'include',

@@ -4,10 +4,12 @@ import {
 	assertCountedAgainstCatalog,
 	assertDonationLedgerRows,
 	authorizeDonation,
+	canHandleM6In,
 	DONATION_SHELTER_REQUIRED,
 	donationScopeCodes,
 	resolveDonationWriteShelter,
 	listShelterCodes,
+	resolveDonationChannel,
 	resolveReceivedShelter,
 	routeErrorResponse,
 	shelterDb,
@@ -19,6 +21,7 @@ import { toPendingRow, toReceivedRow } from '$lib/server/donation-rows';
 import {
 	buildReceivedFindBody,
 	isAllowedDonationStatus,
+	matchesDonationChannel,
 	RECEIVED_BOOKMARK_MAX_LENGTH,
 	RECEIVED_PAGE_SIZE,
 	walkInIntakeInputSchema,
@@ -52,8 +55,14 @@ async function receivedPage(caller: Caller, url: URL): Promise<Response> {
 	const shelter = await resolveReceivedShelter(caller, url.searchParams.get('shelter'));
 	if ('response' in shelter) return shelter.response;
 	const { code } = shelter;
+	// CR-274 FR-8: the channel goes into the Mango selector so `limit` / `has_more` stay exact.
+	const channel = resolveDonationChannel(caller, url.searchParams.get('channel'), [code]);
 
-	const res = await adminRaw(`/${shelterDb(code)}/_find`, 'POST', buildReceivedFindBody(bookmark));
+	const res = await adminRaw(
+		`/${shelterDb(code)}/_find`,
+		'POST',
+		buildReceivedFindBody(bookmark, channel)
+	);
 	if (res.status === 404) {
 		return json({ success: true, donations: [], bookmark: null, has_more: false });
 	}
@@ -71,7 +80,7 @@ async function receivedPage(caller: Caller, url: URL): Promise<Response> {
 	let hasMore = false;
 	if ((body.docs ?? []).length === RECEIVED_PAGE_SIZE && body.bookmark) {
 		const probe = await adminRaw(`/${shelterDb(code)}/_find`, 'POST', {
-			...buildReceivedFindBody(body.bookmark),
+			...buildReceivedFindBody(body.bookmark, channel),
 			limit: 1
 		});
 		hasMore =
@@ -95,15 +104,23 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		if (status === 'received') return await receivedPage(caller, url);
 
 		// Scope first, then read: a non-SA caller never reaches another shelter's db.
-		const codes = caller.isSA
-			? await listShelterCodes()
-			: donationScopeCodes(caller, url.searchParams.get('shelter_code'));
+		const requested = url.searchParams.get('shelter_code');
+		let codes = caller.isSA ? await listShelterCodes() : donationScopeCodes(caller, requested);
+		// `channel=m6` without a named shelter covers only the shelters the caller handles M6 in;
+		// a named one they do not is a 403 (CR-274 FR-8, FR-16).
+		const rawChannel = url.searchParams.get('channel');
+		if (rawChannel === 'm6' && !caller.isSA && !requested?.trim()) {
+			codes = codes.filter((code) => canHandleM6In(caller.roles, code));
+		}
+		const channel = resolveDonationChannel(caller, rawChannel, codes);
 
 		const rows: PendingDonationRow[] = [];
 		for (const code of codes) {
 			const donations = await fetchDocs<PublicDonationDoc>(shelterDb(code), 'donation:');
 			for (const d of donations) {
-				if (d?.type === 'donation' && d.status === status) rows.push(toPendingRow(d));
+				if (d?.type === 'donation' && d.status === status && matchesDonationChannel(d, channel)) {
+					rows.push(toPendingRow(d));
+				}
 			}
 		}
 

@@ -48,7 +48,6 @@ import Cpu from '@lucide/svelte/icons/cpu';
 import MonitorSmartphone from '@lucide/svelte/icons/monitor-smartphone';
 import Images from '@lucide/svelte/icons/images';
 import Printer from '@lucide/svelte/icons/printer';
-import Ambulance from '@lucide/svelte/icons/ambulance';
 import Boxes from '@lucide/svelte/icons/boxes';
 import House from '@lucide/svelte/icons/house';
 import HeartPulse from '@lucide/svelte/icons/heart-pulse';
@@ -211,6 +210,7 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 				]
 			},
 			{
+				// CR-274: one referral list for hospital sends (M5 or tracking) and moves to another shelter.
 				label: 'การส่งต่อผู้เข้าพัก',
 				href: resolve('/back-office/referrals'),
 				icon: ClipboardList,
@@ -246,6 +246,14 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 				href: resolve('/back-office/stock-donations'),
 				icon: HandHeart,
 				visibleTo: ({ roles, shelterCode }) => canAccessDonations(roles, shelterCode)
+			},
+			{
+				// CR-274 §3: the M6 page (path unchanged, D-4) sits next to the warehouse, named for the task.
+				// M6 D2: SA, SM, warehouse_staff — not supply_coordinator (`canAccessWarehouse` would admit it).
+				label: 'สิ่งของจากคลังกลาง',
+				href: resolve('/back-office/onedata/m6'),
+				icon: Boxes,
+				visibleTo: ({ roles, shelterCode }) => canAccessCentralWarehouse(roles, shelterCode)
 			},
 			{
 				label: 'จัดการคำร้องเบิกจ่าย',
@@ -301,28 +309,7 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 		]
 	},
 	{
-		// Draft CR M5 D17: OneData platform shortcuts (M5 patient referral, M6 resources).
-		title: '4. OneData Platform',
-		items: [
-			{
-				label: 'OneData ระบบส่งต่อผู้ป่วย (M5)',
-				href: resolve('/back-office/onedata/m5'),
-				icon: Ambulance,
-				visibleTo: ({ roles, shelterCode }) =>
-					canAccessManagerPages(roles, shelterCode) ||
-					hasCapabilityInShelter(roles, shelterCode, MEDICAL_STAFF)
-			},
-			{
-				// M6 D2: SA, SM, warehouse_staff — not supply_coordinator (`canAccessWarehouse` would admit it).
-				label: 'OneData ระบบบริหารทรัพยากร (M6)',
-				href: resolve('/back-office/onedata/m6'),
-				icon: Boxes,
-				visibleTo: ({ roles, shelterCode }) => canAccessCentralWarehouse(roles, shelterCode)
-			}
-		]
-	},
-	{
-		title: '5. ตั้งค่าระบบ',
+		title: '4. ตั้งค่าระบบ',
 		items: [
 			{
 				label: 'จัดการศูนย์พักพิง',

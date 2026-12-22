@@ -809,16 +809,21 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(drawer).toBeHidden();
 		expect(writes).toEqual([]);
 
-		// Open: the evacuee is fixed, no error text, resource type chosen.
+		// Open: the evacuee is fixed, no error text, no resource type (CR-274 D-1), medical chosen.
 		await openDrawer();
 		drawer = dialog(page);
 		await expect(drawer.getByText('ส่งต่อผู้พักพิง').locator('xpath=..')).toContainText(HEAD_NAME);
 		await expect(drawer.locator('[aria-invalid="true"]')).toHaveCount(0);
-		await drawer.locator('[data-referral-type="resource"]').click();
-		await expect(drawer.locator('[data-referral-type="resource"]')).toHaveAttribute(
+		await expect(drawer.locator('[data-referral-type="resource"]')).toHaveCount(0);
+		await drawer.locator('[data-referral-type="medical-emergency"]').click();
+		await expect(drawer.locator('[data-referral-type="medical-emergency"]')).toHaveAttribute(
 			'aria-checked',
 			'true'
 		);
+		// Sending through M5 goes to the referrals create page, not the old /onedata/m5 redirect.
+		await expect(
+			drawer.getByRole('link', { name: 'ส่งผ่านระบบส่งต่อผู้ป่วย (OneData M5)' })
+		).toHaveAttribute('href', /\/back-office\/referrals\/new\?task=hospital&dispatch_mode=m5$/);
 		await expect(drawer.getByText('กรุณากรอกเหตุผลการส่งต่อ')).toHaveCount(0);
 
 		// Empty submit: Thai messages + aria-invalid, nothing sent.
@@ -828,20 +833,23 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 			'aria-invalid',
 			'true'
 		);
-		await expect(drawer.getByLabel('ชื่อหน่วยงานปลายทาง')).toHaveAttribute('aria-invalid', 'true');
+		await expect(drawer.getByLabel('ชื่อสถานพยาบาลปลายทาง')).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
 		await expect(drawer).toBeVisible();
 		expect(writes).toEqual([]);
 		expect(await referralDocs()).toHaveLength(0);
 
 		// Valid draft.
-		await drawer.getByLabel('ชื่อหน่วยงานปลายทาง').fill(ORG_NAME);
+		await drawer.getByLabel('ชื่อสถานพยาบาลปลายทาง').fill(ORG_NAME);
 		await drawer.getByLabel('เหตุผลการส่งต่อ / ความจำเป็น').fill('E2E ทดสอบสร้างการส่งต่อ');
 		await drawer.getByRole('button', { name: 'บันทึกร่าง' }).filter({ visible: true }).click();
 		await expect(page.getByText('บันทึกร่างสำเร็จ')).toBeVisible();
 		await expect(drawer).toBeHidden();
 
 		const timeline = page.getByRole('list', { name: 'ไทม์ไลน์การส่งต่อ เรียงจากล่าสุด' });
-		await expect(timeline.getByRole('link', { name: 'ส่งต่อทรัพยากร' })).toBeVisible();
+		await expect(timeline.getByRole('link', { name: 'ส่งต่อทางการแพทย์' })).toBeVisible();
 		await expect(timeline).toContainText(`ไป ${ORG_NAME}`);
 		await expect(timeline).toContainText('ฉบับร่าง');
 		const docs = await referralDocs();
@@ -849,7 +857,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await Promise.allSettled([...pendingReferralReads]);
 		expect([...referralIds]).toEqual([docs[0]._id]);
 		expect(docs[0]).toMatchObject({
-			referral_type: 'resource',
+			referral_type: 'medical-emergency',
 			evacuee_id: headId,
 			status: 'draft',
 			to_org: { name: ORG_NAME }

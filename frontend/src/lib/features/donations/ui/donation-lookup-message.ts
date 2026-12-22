@@ -1,0 +1,22 @@
+/**
+ * Thai toast for a failed booking lookup. The API answers in English and staff read Thai;
+ * a 403 is a booking of another shelter, which retrying never fixes.
+ */
+export function donationLookupFailedMessage(status: number, query: string): string {
+	if (status === 404) return `ไม่พบใบจองบริจาค “${query}” — ตรวจรหัสอีกครั้ง`;
+	// 403 is another shelter's booking. Every role that reaches this lookup may open an M6
+	// receipt of its own shelter (CR-274 FR-16, decision sync 2026-12-15), so that is not a cause.
+	if (status === 403) return `ใบจอง “${query}” รับเข้าที่นี่ไม่ได้ — เป็นของศูนย์อื่น`;
+	return 'ตรวจสอบใบจองไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+}
+
+/**
+ * A booking scanned on the wrong page (CR-274 FR-8, D-2): "สิ่งของจากคลังกลาง" takes
+ * central-warehouse receipts only. "บริจาค" takes every booking, M6 included (decision sync
+ * 2026-12-15), so only the `isM6 === false` message is shown today.
+ */
+export function donationChannelMismatchMessage(query: string, isM6: boolean): string {
+	return isM6
+		? `“${query}” เป็นใบรับของจากคลังกลาง — รับเข้าที่หน้า "สิ่งของจากคลังกลาง"`
+		: `“${query}” ไม่ใช่ใบรับของจากคลังกลาง — รับเข้าที่หน้า "บริจาค"`;
+}
