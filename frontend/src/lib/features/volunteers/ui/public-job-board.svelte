@@ -554,9 +554,13 @@
 		<!-- Filters Area -->
 		<div class="flex flex-col gap-4 sm:gap-5">
 			<!-- Filter Status Pills -->
-			<div class="flex flex-wrap items-center gap-2 sm:gap-3">
+			<div
+				role="group"
+				aria-label={t.filterLabel}
+				class="flex flex-wrap items-center gap-2 sm:gap-3"
+			>
 				<div
-					class="mr-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:mr-2 sm:text-sm"
+					class="flex w-full items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm"
 				>
 					<Filter class="h-4 w-4" />
 					<span>{t.filterLabel}</span>

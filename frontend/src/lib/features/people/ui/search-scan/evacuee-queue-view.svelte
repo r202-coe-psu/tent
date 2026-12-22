@@ -704,8 +704,8 @@
 			<div
 				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
 			>
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-xs font-semibold text-slate-700">{t.channelFilter}</span>
+				<div role="group" aria-label={t.channelFilter} class="flex flex-wrap items-center gap-2">
+					<span class="w-full text-xs font-semibold text-slate-700">{t.channelFilter}</span>
 					<button
 						type="button"
 						onclick={() => (preRegChannelFilter = 'all')}
@@ -914,8 +914,8 @@
 			<div
 				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
 			>
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-xs font-semibold text-slate-700">{t.stepFilter}</span>
+				<div role="group" aria-label={t.stepFilter} class="flex flex-wrap items-center gap-2">
+					<span class="w-full text-xs font-semibold text-slate-700">{t.stepFilter}</span>
 					<button
 						type="button"
 						onclick={() => (arrivingSubTab = 'all')}
