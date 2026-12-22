@@ -305,6 +305,11 @@ export function isUntouchedMember(member: UnifiedMemberInput): boolean {
 		isFilled(member.first_name) ||
 		isFilled(member.last_name) ||
 		isFilled(member.nickname) ||
+		isFilled(member.gender) ||
+		isFilled(member.preferred_zone) ||
+		(isFilled(member.country) && member.country !== 'THAILAND') ||
+		(isFilled(member.religion) && member.religion !== 'unknown') ||
+		isFilled(member.religion_other) ||
 		member.phone === null ||
 		isFilled(member.phone) ||
 		isFilled(member.person_id?.number) ||

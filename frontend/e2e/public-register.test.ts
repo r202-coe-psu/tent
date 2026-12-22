@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { acceptFullConsent } from './helpers/consent';
+import { leaveWizardSubpage } from './helpers/pre-register';
 
 const SHELTERS = {
 	shelters: [
@@ -125,7 +126,10 @@ async function mockReferenceData(page: Page) {
 	);
 }
 
-const next = (page: Page) => page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+const next = async (page: Page) => {
+	await leaveWizardSubpage(page);
+	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+};
 
 async function expectStep(page: Page, title: string) {
 	await expect(
@@ -375,6 +379,7 @@ test.describe(
 					const head = page.locator('#unified-member-0');
 					await expect(head.getByText('ผู้ป่วยติดเตียง')).toBeVisible();
 					await expect(head.getByText('ผู้สูงอายุช่วยเหลือตัวเองไม่ได้')).toBeVisible();
+					await leaveWizardSubpage(page);
 
 					await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 					const member2 = page.locator('#unified-member-1');
@@ -384,6 +389,7 @@ test.describe(
 					await page.locator('label[for="member-1-gender-female"]').click();
 					await member2.locator('#member-1-no-phone').click();
 					await member2.locator('#vg-1-elderly_dependent').click();
+					await leaveWizardSubpage(page);
 					await expect(page.getByTestId('wizard-member-row')).toHaveCount(2);
 				}
 			});

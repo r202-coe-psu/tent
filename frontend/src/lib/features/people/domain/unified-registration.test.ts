@@ -234,6 +234,10 @@ describe('unified registration — mononym and anonymous ID', () => {
 			false
 		);
 		expect(isUntouchedMember({ ...blankUnifiedMember(), first_name: '   ' })).toBe(true);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), gender: 'female' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), preferred_zone: 'Z1' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), country: 'MYANMAR' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), religion: 'muslim' })).toBe(false);
 	});
 
 	it('membersMissingPhoneChoice flags blank phones but not "no phone" (null) or filled ones', () => {

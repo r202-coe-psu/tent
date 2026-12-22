@@ -23,7 +23,7 @@ vi.mock('$lib/features/images', () => ({
 
 const PHOTO_ID = 'image:member-1';
 let instance: ReturnType<typeof mount> | null = null;
-let revoke: ReturnType<typeof vi.spyOn<typeof URL, 'revokeObjectURL'>>;
+let revoke: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
 	thumbnail.count = 0;

@@ -111,10 +111,14 @@
 		let ignore = false;
 		loadOptions('', from)
 			.then((options) => {
-				if (!ignore) recommended = recommendShelters(options, by, refused);
+				if (ignore) return;
+				recommended = recommendShelters(options, by, refused);
+				if (searchStatus === 'idle') activeIndex = -1;
 			})
 			.catch(() => {
-				if (!ignore) recommended = [];
+				if (ignore) return;
+				recommended = [];
+				if (searchStatus === 'idle') activeIndex = -1;
 			});
 		return () => {
 			ignore = true;

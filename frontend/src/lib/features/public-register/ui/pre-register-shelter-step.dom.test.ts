@@ -121,4 +121,51 @@ describe('PreRegisterShelterStep', () => {
 		press(input, 'Enter');
 		expect(onpick).toHaveBeenCalledWith(expect.objectContaining({ code: 'SH-C' }));
 	});
+
+	it('drops the highlighted shelter when the nearby list arrives for a new location', async () => {
+		let reply: PositionCallback | undefined;
+		vi.stubGlobal('navigator', {
+			...navigator,
+			geolocation: {
+				getCurrentPosition: (ok: PositionCallback) => {
+					reply = ok;
+				}
+			}
+		});
+		instance = mount(PreRegisterShelterStep, {
+			target: document.body,
+			props: { choice: 'specific', selected: null, onpick: vi.fn(), onunassigned: vi.fn() }
+		});
+		flushSync();
+		radios()[1].click();
+		flushSync();
+		expect(reply).toBeDefined();
+		await vi.waitFor(
+			() => expect(document.querySelectorAll('[role="option"]')).not.toHaveLength(0),
+			{
+				timeout: 3000
+			}
+		);
+		const input = searchInput()!;
+		press(input, 'ArrowDown');
+		flushSync();
+		expect(input.getAttribute('aria-activedescendant')).not.toBeNull();
+
+		let release: (() => void) | undefined;
+		const pending = listPublicShelters({});
+		vi.mocked(listPublicShelters).mockImplementationOnce(
+			() => new Promise((done) => (release = () => done(pending)))
+		);
+		reply?.({ coords: { latitude: 7, longitude: 100 } } as GeolocationPosition);
+		flushSync();
+		press(input, 'ArrowDown');
+		flushSync();
+		expect(input.getAttribute('aria-activedescendant')).not.toBeNull();
+
+		release?.();
+		await vi.waitFor(() => expect(input.getAttribute('aria-activedescendant')).toBeNull(), {
+			timeout: 3000
+		});
+		vi.unstubAllGlobals();
+	});
 });

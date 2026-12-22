@@ -367,7 +367,6 @@
 				: (members[0]?.phone ?? null)}
 			layout="chips"
 			phoneAfterName
-			positionLabel=""
 			bind:openParts
 			onRemove={() => {
 				onremove?.(editingIndex!);

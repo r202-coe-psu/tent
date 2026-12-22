@@ -2118,6 +2118,7 @@
 
 	function moveWizard(next: RegistrationWizardState) {
 		if (next === wizardState) return;
+		if (!fieldsLocked) discardUntouchedNewEntry();
 		clearWizardErrors();
 		wizardPageStep = null;
 		wizardState = next;
@@ -2228,10 +2229,10 @@
 		void closeWizardSubpage();
 	}
 
-	function backFromWizardSubpage() {
-		if (fieldsLocked || !wizardSubpage) return;
+	function discardUntouchedNewEntry() {
 		const added = wizardNewEntry;
 		wizardNewEntry = null;
+		if (!wizardSubpage) return;
 		if (added?.step === 'members' && wizardSubpage === 'members') {
 			const index = members.findIndex((member) => memberFormKey(member) === added.key);
 			if (index > 0 && isUntouchedMember(members[index])) removeSplitMember(index);
@@ -2242,6 +2243,11 @@
 				onPetsSynced();
 			}
 		}
+	}
+
+	function backFromWizardSubpage() {
+		if (fieldsLocked || !wizardSubpage) return;
+		discardUntouchedNewEntry();
 		clearWizardErrors();
 		void closeWizardSubpage();
 	}
@@ -3095,18 +3101,18 @@
 
 				{#snippet footer()}
 					{#if wizardSubpage}
-						<div class="flex w-full gap-2 sm:ml-auto sm:w-auto">
+						<div class="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:flex-row">
 							<Button
 								type="button"
 								variant="outline"
-								class="h-auto min-h-11 whitespace-normal"
+								class="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
 								onclick={backFromWizardSubpage}
 							>
 								{wizardSubpage === 'members' ? tw.backToMembers : tw.backToPets}
 							</Button>
 							<Button
 								type="button"
-								class="min-h-11 flex-1 gap-1.5 sm:min-w-40 sm:flex-none"
+								class="min-h-11 w-full gap-1.5 sm:w-auto sm:min-w-40"
 								onclick={saveWizardSubpage}
 							>
 								<Check class="size-4" aria-hidden="true" />

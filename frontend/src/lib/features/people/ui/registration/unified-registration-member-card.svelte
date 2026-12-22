@@ -1,10 +1,7 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
-	import ScanLine from '@lucide/svelte/icons/scan-line';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import IdCard from '@lucide/svelte/icons/id-card';
 	import Loader2 from '@lucide/svelte/icons/loader-2';
 	import PhoneCall from '@lucide/svelte/icons/phone-call';
@@ -50,7 +47,7 @@
 		type UnifiedMemberWithMeta,
 		type UnifiedRegistrationChannel
 	} from '../../domain/unified-registration';
-	import { formatPersonName, type Evacuee } from '../../domain/people';
+	import type { Evacuee } from '../../domain/people';
 	import {
 		isValidThaiIdCandidate,
 		performFederatedDuplicateLookup,
@@ -87,7 +84,6 @@
 		layout = 'accordion',
 		openParts = $bindable<string[]>([]),
 		phoneAfterName = false,
-		positionLabel = '',
 		onRemove,
 		onReportingInChange,
 		onScanThaiD
@@ -111,10 +107,9 @@
 		/** Bumped by the form on every failed submit — re-opens a collapsed section holding an error. */
 		validationSeq?: number;
 		part?: 'all' | 'identity';
-		layout?: 'accordion' | 'chips' | 'details';
+		layout?: 'accordion' | 'chips';
 		openParts?: string[];
 		phoneAfterName?: boolean;
-		positionLabel?: string;
 		onRemove?: () => void;
 		onReportingInChange?: (reportingIn: boolean) => void;
 		onScanThaiD?: () => void;
@@ -178,28 +173,26 @@
 	/** Lock fields when parent says so, or when this member already reported in. */
 	const fieldsDisabled = $derived(disabled || isAlreadyReported);
 	const cardClass = $derived(
-		layout === 'details'
-			? 'space-y-5'
-			: layout === 'chips' && !isToggleableReportIn && !isAlreadyReported && !isNewReportInMember
-				? // Below `lg` the editor is a page of its own, so a card border would only nest a box
-					'space-y-5 lg:rounded-xl lg:border lg:border-border/60 lg:bg-card lg:p-5 lg:shadow-xs'
-				: cn(
-						'rounded-xl p-4 shadow-xs sm:p-5 space-y-5',
-						isAlreadyReported && 'pointer-events-none',
-						isToggleableReportIn
-							? isReportingInSelected
-								? 'border-2 border-primary/50 bg-sky-100/5 ring-1 ring-primary/30'
-								: 'border-2 border-dashed border-border bg-white text-muted-foreground opacity-70'
-							: isAlreadyReported
-								? 'border border-border bg-muted/40 text-muted-foreground'
-								: isNewReportInMember
-									? 'border border-emerald-300 bg-emerald-50/50'
-									: cn(
-											'border border-border/60 bg-card',
-											// Public mobile: alternate surfaces so each person reads as a separate block.
-											channel === 'public' && sequenceNumber % 2 === 0 && 'max-sm:bg-slate-100'
-										)
-					)
+		layout === 'chips' && !isToggleableReportIn && !isAlreadyReported && !isNewReportInMember
+			? // Below `lg` the editor is a page of its own, so a card border would only nest a box
+				'space-y-5 lg:rounded-xl lg:border lg:border-border/60 lg:bg-card lg:p-5 lg:shadow-xs'
+			: cn(
+					'rounded-xl p-4 shadow-xs sm:p-5 space-y-5',
+					isAlreadyReported && 'pointer-events-none',
+					isToggleableReportIn
+						? isReportingInSelected
+							? 'border-2 border-primary/50 bg-sky-100/5 ring-1 ring-primary/30'
+							: 'border-2 border-dashed border-border bg-white text-muted-foreground opacity-70'
+						: isAlreadyReported
+							? 'border border-border bg-muted/40 text-muted-foreground'
+							: isNewReportInMember
+								? 'border border-emerald-300 bg-emerald-50/50'
+								: cn(
+										'border border-border/60 bg-card',
+										// Public mobile: alternate surfaces so each person reads as a separate block.
+										channel === 'public' && sequenceNumber % 2 === 0 && 'max-sm:bg-slate-100'
+									)
+				)
 	);
 
 	function safeQuery<T>(fn: () => T, fallback: T): T {
@@ -242,6 +235,26 @@
 	let age = $state<string | number | undefined>(
 		typeof member.age === 'number' || typeof member.age === 'string' ? member.age : ''
 	);
+	const resolvedBirthYear = $derived.by(() => {
+		const parsed =
+			typeof birthYear === 'string'
+				? Number.parseInt(birthYear, 10)
+				: typeof birthYear === 'number'
+					? birthYear
+					: Number.NaN;
+		return Number.isFinite(parsed) ? parsed : undefined;
+	});
+
+	const resolvedAge = $derived.by(() => {
+		const parsed =
+			typeof age === 'string'
+				? Number.parseInt(age, 10)
+				: typeof age === 'number'
+					? age
+					: Number.NaN;
+		return Number.isFinite(parsed) ? parsed : undefined;
+	});
+
 	let emergency = $state({
 		name: member.emergency_contact?.name ?? '',
 		phone: member.emergency_contact?.phone ?? '',
@@ -286,13 +299,6 @@
 			photoSectionOpen = [...untrack(() => photoSectionOpen), 'photo'];
 		}
 	});
-
-	const specialNeedsOpen = $derived(
-		openParts.includes('special-needs') || (member.special_needs?.length ?? 0) > 0
-	);
-	const moreDetailsOpen = $derived(
-		openParts.includes('more') || identityDetailsHaveError || hasEmergencyError
-	);
 
 	const filledParts = $derived(
 		new Set(
@@ -529,26 +535,6 @@
 		}
 	});
 
-	const resolvedBirthYear = $derived.by(() => {
-		const parsed =
-			typeof birthYear === 'string'
-				? Number.parseInt(birthYear, 10)
-				: typeof birthYear === 'number'
-					? birthYear
-					: Number.NaN;
-		return Number.isFinite(parsed) ? parsed : undefined;
-	});
-
-	const resolvedAge = $derived.by(() => {
-		const parsed =
-			typeof age === 'string'
-				? Number.parseInt(age, 10)
-				: typeof age === 'number'
-					? age
-					: Number.NaN;
-		return Number.isFinite(parsed) ? parsed : undefined;
-	});
-
 	let lastSyncedBirthYear = member.birth_year;
 	$effect(() => {
 		if (member.birth_year !== lastSyncedBirthYear) {
@@ -680,57 +666,6 @@
 	}
 </script>
 
-{#snippet foldCard(id: string, label: string, hint: string, open: boolean, body: Snippet)}
-	<div class="rounded-xl border border-slate-200/80 bg-white">
-		<button
-			type="button"
-			aria-expanded={open}
-			aria-controls="member-{id}-{index}"
-			disabled={fieldsDisabled}
-			onclick={() => togglePart(id)}
-			class="flex min-h-14 w-full items-center justify-between gap-3 rounded-xl px-4 py-2 text-left focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
-		>
-			<span class="min-w-0">
-				<span class="block text-base font-semibold text-slate-900">{label}</span>
-				<span class="block text-sm text-slate-500">{hint}</span>
-			</span>
-			<ChevronDown
-				class="size-4 shrink-0 text-slate-500 transition-transform {open ? 'rotate-180' : ''}"
-				aria-hidden="true"
-			/>
-		</button>
-		{#if open}
-			<div id="member-{id}-{index}" class="space-y-4 border-t border-slate-200/80 p-4">
-				{@render body()}
-			</div>
-		{/if}
-	</div>
-{/snippet}
-
-{#snippet specialNeedsFold()}
-	{@render specialNeedsBody()}
-{/snippet}
-
-{#snippet moreDetailsFold()}
-	<PersonalInfoFields
-		bind:person_id={member.person_id}
-		bind:birth_year={birthYear}
-		bind:age
-		bind:religion={member.religion}
-		bind:religion_other={member.religion_other}
-		disabled={fieldsDisabled}
-		idPrefix="member-{index}"
-		section="details"
-		errors={fieldErrors}
-		checkingCardNumber={isCheckingCard}
-		onCardNumberBlur={handleCardNumberBlur}
-	/>
-	<div class="space-y-3">
-		<p class="text-sm font-semibold text-slate-700">{t.emergencySection}</p>
-		{@render emergencyBody()}
-	</div>
-{/snippet}
-
 {#snippet photoBody()}
 	<div class="flex items-center gap-3 pb-3">
 		<div
@@ -848,186 +783,148 @@
 	inert={isAlreadyReported || undefined}
 	aria-labelledby="member-card-title-{index}"
 >
-	{#if layout === 'details'}
-		<div class="flex items-start justify-between gap-3">
-			<div class="min-w-0">
-				{#if positionLabel}
-					<p class="text-sm font-semibold text-slate-500 tabular-nums">{positionLabel}</p>
+	<div class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
+		<div>
+			<div class="flex flex-wrap items-center gap-2">
+				{#if isPrimary}
+					<ContactRound class="size-4 shrink-0 text-primary" aria-hidden="true" />
 				{/if}
-				<h3 id="member-card-title-{index}" class="text-xl font-bold break-words text-slate-900">
-					{formatPersonName({ first_name: member.first_name ?? '', last_name: member.last_name }) ||
-						title}
+				<h3
+					id="member-card-title-{index}"
+					class={cn(
+						'text-base font-bold',
+						isToggleableReportIn && !isReportingInSelected
+							? 'text-muted-foreground'
+							: 'text-foreground'
+					)}
+				>
+					{title}
 				</h3>
+				{#if isReportIn && !isAlreadyReported}
+					{#if member._id}
+						<Badge
+							variant="outline"
+							class="border-amber-500/40 bg-amber-500/10 text-2xs text-amber-700 dark:text-amber-400"
+						>
+							{tm.badgePreRegistered}
+						</Badge>
+					{:else}
+						<Badge variant="default" class="bg-emerald-600 text-2xs text-white">
+							{tm.badgeNewMember}
+						</Badge>
+					{/if}
+				{/if}
 			</div>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if isReportIn}
+				{#if isAlreadyReported}
+					<span
+						class="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-500"
+					>
+						{tm.alreadyReportedIn}
+					</span>
+				{:else if isNewReportInMember}
+					<span
+						class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800"
+					>
+						<Check class="size-4 shrink-0" aria-hidden="true" />
+						{tm.reportingThisRound}
+					</span>
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						disabled={fieldsDisabled}
+						onclick={() => (pullDialogOpen = true)}
+						class="h-9 gap-1.5 rounded-xl border-blue-300 bg-blue-50/80 px-3 text-xs font-semibold text-blue-700 shadow-2xs hover:bg-blue-100 hover:text-blue-900"
+					>
+						<UserSearch class="size-4 text-blue-600" />
+						<span>{tm.pullFromQueue}</span>
+					</Button>
+				{:else}
+					<label
+						class={cn(
+							'flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition-colors select-none',
+							isReportingInSelected
+								? 'border-primary/50 bg-primary/10 text-primary shadow-2xs ring-1 ring-primary/30'
+								: 'border-dashed border-border bg-muted/50 text-muted-foreground'
+						)}
+					>
+						<Checkbox
+							checked={isReportingInSelected}
+							disabled={fieldsDisabled}
+							onCheckedChange={(checked) => {
+								member.reporting_in = checked === true;
+								onReportingInChange?.(checked === true);
+							}}
+						/>
+						{#if isReportingInSelected}
+							<Check class="size-4 shrink-0 text-primary" aria-hidden="true" />
+							<span>{tm.selectedReporting}</span>
+						{:else}
+							<span>{tm.notSelected}</span>
+						{/if}
+					</label>
+					{#if wasPulled}
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={fieldsDisabled}
+							onclick={handleUnlinkQueue}
+							class="h-11 gap-1 text-xs text-muted-foreground hover:text-destructive"
+						>
+							<RotateCcw class="size-3.5" />
+							<span>{tm.unlinkPull}</span>
+						</Button>
+					{/if}
+				{/if}
+			{/if}
+
+			{#if !isPrimary && onScanThaiD && !isAlreadyReported}
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={fieldsDisabled}
+					onclick={onScanThaiD}
+					class="h-9 gap-1.5 border-primary/30 text-xs text-primary hover:bg-primary/10"
+				>
+					<img src="/thaid-logo.png" alt="" class="size-4 rounded object-contain" />
+					<span>{t.memberScanThaid}</span>
+				</Button>
+			{/if}
+
+			{#if channel !== 'public' && !isAlreadyReported}
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={fieldsDisabled}
+					onclick={applyAnonymous}
+					class="h-9 gap-1.5 text-xs"
+				>
+					<IdCard class="size-3.5" />
+					{t.anonymousBtn}
+				</Button>
+			{/if}
 			{#if canRemove && !isAlreadyReported}
 				<Button
 					type="button"
 					variant="ghost"
+					size="sm"
 					disabled={fieldsDisabled}
 					onclick={() => onRemove?.()}
-					class="min-h-11 shrink-0 gap-1.5 text-red-700 hover:bg-red-50 hover:text-red-800"
+					class="h-9 gap-1.5 text-xs text-destructive hover:text-destructive"
+					aria-label={t.removeMemberAria}
 				>
-					<Trash2 class="size-4" aria-hidden="true" />
+					<Trash2 class="size-3.5" />
 					{t.removeBtn}
 				</Button>
 			{/if}
 		</div>
-		{#if !isPrimary && onScanThaiD && !isAlreadyReported}
-			<Button
-				type="button"
-				variant="outline"
-				disabled={fieldsDisabled}
-				onclick={onScanThaiD}
-				class="min-h-11 w-full gap-2 rounded-xl text-sm font-semibold"
-			>
-				<ScanLine class="size-4" aria-hidden="true" />
-				{t.memberScanThaid}
-			</Button>
-		{/if}
-	{:else}
-		<div class="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-3">
-			<div>
-				<div class="flex flex-wrap items-center gap-2">
-					{#if isPrimary}
-						<ContactRound class="size-4 shrink-0 text-primary" aria-hidden="true" />
-					{/if}
-					<h3
-						id="member-card-title-{index}"
-						class={cn(
-							'text-base font-bold',
-							isToggleableReportIn && !isReportingInSelected
-								? 'text-muted-foreground'
-								: 'text-foreground'
-						)}
-					>
-						{title}
-					</h3>
-					{#if isReportIn && !isAlreadyReported}
-						{#if member._id}
-							<Badge
-								variant="outline"
-								class="border-amber-500/40 bg-amber-500/10 text-2xs text-amber-700 dark:text-amber-400"
-							>
-								{tm.badgePreRegistered}
-							</Badge>
-						{:else}
-							<Badge variant="default" class="bg-emerald-600 text-2xs text-white">
-								{tm.badgeNewMember}
-							</Badge>
-						{/if}
-					{/if}
-				</div>
-			</div>
-			<div class="flex flex-wrap items-center gap-2">
-				{#if isReportIn}
-					{#if isAlreadyReported}
-						<span
-							class="inline-flex min-h-11 items-center rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-500"
-						>
-							{tm.alreadyReportedIn}
-						</span>
-					{:else if isNewReportInMember}
-						<span
-							class="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3 text-sm font-semibold text-emerald-800"
-						>
-							<Check class="size-4 shrink-0" aria-hidden="true" />
-							{tm.reportingThisRound}
-						</span>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							disabled={fieldsDisabled}
-							onclick={() => (pullDialogOpen = true)}
-							class="h-9 gap-1.5 rounded-xl border-blue-300 bg-blue-50/80 px-3 text-xs font-semibold text-blue-700 shadow-2xs hover:bg-blue-100 hover:text-blue-900"
-						>
-							<UserSearch class="size-4 text-blue-600" />
-							<span>{tm.pullFromQueue}</span>
-						</Button>
-					{:else}
-						<label
-							class={cn(
-								'flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border-2 px-3.5 py-2.5 text-sm font-semibold transition-colors select-none',
-								isReportingInSelected
-									? 'border-primary/50 bg-primary/10 text-primary shadow-2xs ring-1 ring-primary/30'
-									: 'border-dashed border-border bg-muted/50 text-muted-foreground'
-							)}
-						>
-							<Checkbox
-								checked={isReportingInSelected}
-								disabled={fieldsDisabled}
-								onCheckedChange={(checked) => {
-									member.reporting_in = checked === true;
-									onReportingInChange?.(checked === true);
-								}}
-							/>
-							{#if isReportingInSelected}
-								<Check class="size-4 shrink-0 text-primary" aria-hidden="true" />
-								<span>{tm.selectedReporting}</span>
-							{:else}
-								<span>{tm.notSelected}</span>
-							{/if}
-						</label>
-						{#if wasPulled}
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								disabled={fieldsDisabled}
-								onclick={handleUnlinkQueue}
-								class="h-11 gap-1 text-xs text-muted-foreground hover:text-destructive"
-							>
-								<RotateCcw class="size-3.5" />
-								<span>{tm.unlinkPull}</span>
-							</Button>
-						{/if}
-					{/if}
-				{/if}
-
-				{#if !isPrimary && onScanThaiD && !isAlreadyReported}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={fieldsDisabled}
-						onclick={onScanThaiD}
-						class="h-9 gap-1.5 border-primary/30 text-xs text-primary hover:bg-primary/10"
-					>
-						<img src="/thaid-logo.png" alt="" class="size-4 rounded object-contain" />
-						<span>{t.memberScanThaid}</span>
-					</Button>
-				{/if}
-
-				{#if channel !== 'public' && !isAlreadyReported}
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						disabled={fieldsDisabled}
-						onclick={applyAnonymous}
-						class="h-9 gap-1.5 text-xs"
-					>
-						<IdCard class="size-3.5" />
-						{t.anonymousBtn}
-					</Button>
-				{/if}
-				{#if canRemove && !isAlreadyReported}
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						disabled={fieldsDisabled}
-						onclick={() => onRemove?.()}
-						class="h-9 gap-1.5 text-xs text-destructive hover:text-destructive"
-						aria-label={t.removeMemberAria}
-					>
-						<Trash2 class="size-3.5" />
-						{t.removeBtn}
-					</Button>
-				{/if}
-			</div>
-		</div>
-	{/if}
+	</div>
 
 	{#if showPhotoUpload && isAnonymousCard}
 		<p
@@ -1038,7 +935,7 @@
 			{tw.anonymousPhotoHint}
 		</p>
 	{/if}
-	{#if showPhotoUpload && (layout === 'accordion' || layout === 'chips')}
+	{#if showPhotoUpload}
 		<!-- Collapsed by default on mobile (max-sm); open on sm+ so desktop keeps the full block -->
 		<Accordion.Root type="multiple" bind:value={photoSectionOpen} class="w-full">
 			<Accordion.Item
@@ -1063,12 +960,10 @@
 	{/if}
 
 	<div class="space-y-4">
-		{#if layout !== 'details'}
-			<div class="flex items-center gap-2">
-				<IdCard class="size-4 text-primary" />
-				<h4 class="text-sm font-semibold text-foreground">{t.identitySection}</h4>
-			</div>
-		{/if}
+		<div class="flex items-center gap-2">
+			<IdCard class="size-4 text-primary" />
+			<h4 class="text-sm font-semibold text-foreground">{t.identitySection}</h4>
+		</div>
 		<PersonalInfoFields
 			bind:first_name={member.first_name}
 			bind:last_name={member.last_name}
@@ -1094,36 +989,13 @@
 			idPrefix="member-{index}"
 			{phoneAfterName}
 			{hideIdentityDetails}
-			section={layout === 'details' && part === 'all' ? 'basic' : 'all'}
 			errors={fieldErrors}
 			checkingCardNumber={isCheckingCard}
 			onCardNumberBlur={handleCardNumberBlur}
 		/>
 	</div>
 
-	{#if part === 'all' && layout === 'details'}
-		<div class="space-y-2">
-			<p class="text-sm font-semibold text-slate-700">
-				{tw.vulnerableTitle}
-				<span class="font-normal text-slate-500">{tw.vulnerableHint}</span>
-			</p>
-			{@render vulnerableBody()}
-		</div>
-		{@render foldCard(
-			'special-needs',
-			t.specialNeedsSection,
-			tw.specialNeedsHint,
-			specialNeedsOpen,
-			specialNeedsFold
-		)}
-		{@render foldCard(
-			'more',
-			tw.moreDetailsTitle,
-			tw.moreDetailsHint,
-			moreDetailsOpen,
-			moreDetailsFold
-		)}
-	{:else if part === 'all' && layout === 'chips'}
+	{#if part === 'all' && layout === 'chips'}
 		<div class="space-y-2">
 			<p class="text-sm font-semibold text-slate-700">
 				{tw.vulnerableTitle}

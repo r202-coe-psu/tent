@@ -217,6 +217,16 @@ describe('UnifiedRegistrationForm — onsite wizard', () => {
 		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
 	});
 
+	it('drops a member that was added but never filled in when leaving through the rail', async () => {
+		renderFilledOnsiteWizard();
+		await walkTo('สมาชิก');
+		await click(addMemberButton());
+		await click(railButton('ที่อยู่เดิม'));
+		await click(railButton('สมาชิก'));
+
+		expect(document.querySelectorAll('[data-testid="wizard-member-row"]')).toHaveLength(1);
+	});
+
 	it('shows a member photo as the list row thumbnail', async () => {
 		const photo = 'data:image/png;base64,iVBORw0KGgo=';
 		renderOnsiteWizard({
