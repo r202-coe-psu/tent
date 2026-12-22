@@ -3,23 +3,25 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import { CONSENT_BLOCK_I18N } from '$lib/features/consent';
+	import { CONSENT_BLOCK_I18N, ConsentRecord } from '$lib/features/consent';
 	import type { AuthorContext } from '$lib/db/model';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import EvacueeProfileCard from './evacuee-profile-card.svelte';
-	import type { Evacuee } from '../../domain/people';
+	import { formatPersonName, type Evacuee } from '../../domain/people';
 	import { showingNeedsFullNotice } from '../../domain/search-visibility';
 	import { useSetSearchVisibility } from '../../application/queries';
 
 	let {
 		evacuee,
+		householdMembers = [],
 		readonly,
 		getAuthorContext
 	}: {
 		evacuee: Evacuee;
+		/** The consent giver is always in the same household. */
+		householdMembers?: readonly Evacuee[];
 		readonly: boolean;
 		getAuthorContext: () => AuthorContext;
 	} = $props();
@@ -28,6 +30,9 @@
 	const consent = $derived(getTranslation(CONSENT_BLOCK_I18N, langState.current));
 	const mutation = useSetSearchVisibility();
 
+	const giver = $derived(
+		householdMembers.find((member) => member._id === evacuee.consent?.giver_evacuee_id)
+	);
 	const visible = $derived(!evacuee.privacy?.search_excluded);
 	let pending = $state<boolean | null>(null);
 	const dialogOpen = $derived(pending !== null);
@@ -59,21 +64,19 @@
 </script>
 
 <EvacueeProfileCard title={t.title} icon={ShieldCheck} tab="consent">
-	<div class="flex items-center justify-between gap-4">
-		<div class="min-w-0 space-y-0.5">
-			<Label for="search-visibility" class="text-sm font-semibold text-slate-700">
-				{t.searchLabel}
-			</Label>
-			<p class="text-sm text-slate-500">
-				{visible ? t.visibleHint : t.hiddenHint}
-			</p>
-		</div>
-		<Switch
-			id="search-visibility"
-			disabled={readonly || mutation.isPending}
-			bind:checked={() => visible, (next) => (pending = next)}
-		/>
-	</div>
+	<ConsentRecord
+		consent={evacuee.consent ?? null}
+		searchExcluded={!visible}
+		giverName={giver && formatPersonName(giver)}
+	>
+		{#snippet searchControl()}
+			<Switch
+				aria-label={t.searchLabel}
+				disabled={readonly || mutation.isPending}
+				bind:checked={() => visible, (next) => (pending = next)}
+			/>
+		{/snippet}
+	</ConsentRecord>
 </EvacueeProfileCard>
 
 <AlertDialog.Root

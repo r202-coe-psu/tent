@@ -146,7 +146,7 @@ describe('EvacueeProfileTabNav', () => {
 		const tile = nav.querySelector<HTMLElement>(
 			'[data-profile-menu-item="general"] [data-menu-tile]'
 		)!;
-		expect(tile.style.background.toLowerCase()).toBe('#0369a1');
+		expect(tile.classList.contains('bg-tab-sky')).toBe(true);
 		expect(nav.querySelectorAll('[data-menu-chevron]')).toHaveLength(2);
 	});
 });

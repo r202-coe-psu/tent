@@ -1,11 +1,12 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+	import { TAB_TONE_CLASS } from '$lib/components/folder-tabs';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../../_constants/evacuee-profile.i18n';
 	import type { ProfileTabId } from './evacuee-profile-tabs';
-	import { profilePanelId, profilePanelStyle, profileTabId } from './evacuee-profile-tab-style';
+	import { PROFILE_TAB_STYLE, profilePanelId, profileTabId } from './evacuee-profile-tab-style';
 
 	let {
 		tab,
@@ -30,10 +31,9 @@
 	role="tabpanel"
 	id={profilePanelId(tab)}
 	aria-labelledby={profileTabId(tab)}
-	style={profilePanelStyle(tab)}
-	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {mobileMenuOpen
-		? 'max-[640px]:hidden'
-		: ''}"
+	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {TAB_TONE_CLASS[
+		PROFILE_TAB_STYLE[tab].tone
+	].panel} {mobileMenuOpen ? 'max-[640px]:hidden' : ''}"
 >
 	<button
 		type="button"

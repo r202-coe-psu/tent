@@ -70,7 +70,7 @@
 
 <header class="min-w-0 border-b border-[#E2E8F0] bg-white">
 	<div
-		class="mx-auto flex w-full max-w-[1280px] flex-col gap-2 px-6 pt-3 pb-5 max-[640px]:px-4 max-[640px]:pt-1 max-[640px]:pb-4"
+		class="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pt-3 pb-5 max-[640px]:pt-1 max-[640px]:pb-4 sm:px-6 lg:px-8"
 	>
 		{@render backLink?.()}
 		<div class="flex flex-wrap items-center justify-between gap-4">
