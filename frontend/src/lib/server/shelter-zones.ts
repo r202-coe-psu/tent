@@ -1,5 +1,4 @@
-import { adminRaw, ServiceError } from './couch-admin';
-import { ulid } from '$lib/db/ulid';
+import { ServiceError } from './couch-admin';
 import { sumOpenZoneCapacity, type Zone } from '$lib/features/shelters/server';
 import { nowIso, updateMaster } from './shelters.admin';
 import { recordAuditedWrite } from './audit-log';
@@ -11,7 +10,6 @@ type TransitionSpec = {
 	nextStatus: Zone['status'];
 	blockedWhen: Zone['status'];
 	blockedMessage: (zoneCode: string) => string;
-	legacyAction: string;
 	event: string;
 };
 
@@ -20,14 +18,12 @@ const SPECS: Record<ZoneTransition, TransitionSpec> = {
 		nextStatus: 'closed',
 		blockedWhen: 'closed',
 		blockedMessage: (zoneCode) => `Zone "${zoneCode}" is already closed`,
-		legacyAction: 'zone.close',
 		event: AUDIT_EVENTS.shelterZoneClosed
 	},
 	reopen: {
 		nextStatus: 'active',
 		blockedWhen: 'active',
 		blockedMessage: (zoneCode) => `Zone "${zoneCode}" is already active`,
-		legacyAction: 'zone.reopen',
 		event: AUDIT_EVENTS.shelterZoneReopened
 	}
 };
@@ -86,25 +82,6 @@ export async function applyZoneTransition(
 
 	if (!meta) return { lost: true };
 
-	const auditDoc = {
-		_id: `audit:${ulid()}`,
-		type: 'audit',
-		schema_v: 1,
-		shelter_code: code,
-		action: spec.legacyAction,
-		target_type: 'shelter_zone',
-		target_id: `${code}:${zoneCode}`,
-		reason: reason ?? '',
-		context: { zone_code: zoneCode, previous_status: meta.previousStatus, actor },
-		occurred_at: nowIso()
-	};
-	const legacy = await adminRaw(`/registry/${encodeURIComponent(auditDoc._id)}`, 'PUT', auditDoc);
-	if (legacy.status >= 400) {
-		console.error('[audit-log] legacy zone audit doc not written', {
-			id: auditDoc._id,
-			status: legacy.status
-		});
-	}
 	await recordAuditedWrite({
 		actor,
 		event: spec.event,

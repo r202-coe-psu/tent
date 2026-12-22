@@ -124,9 +124,9 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 		expect(manageHref()).toBe('/system-management/users/vol%40example.com');
 	});
 
-	it('keeps the shelter users page for an active account', async () => {
+	it('keeps the shelter-locked volunteers account page for an active account', async () => {
 		await render(MANAGER, active);
-		expect(manageHref()).toBe('/back-office/users/vol%40example.com');
+		expect(manageHref()).toBe('/back-office/volunteers/accounts/vol%40example.com');
 	});
 
 	it('still gives a verified, open profile with no account the grant button', async () => {

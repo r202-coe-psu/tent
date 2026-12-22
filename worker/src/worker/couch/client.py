@@ -217,9 +217,11 @@ class CouchClient:
         return info.get("update_seq", 0)
 
     async def iter_all_docs(
-        self, database: str, *, batch_size: int = 500
+        self, database: str, *, prefix: str | None = None, batch_size: int = 500
     ) -> AsyncIterator[dict[str, Any]]:
-        """Paginate ``_all_docs`` with ``include_docs=true``."""
+        """Paginate ``_all_docs`` with ``include_docs=true``.
+
+        ``prefix`` reads only the docs whose ``_id`` starts with it."""
         startkey: str | None = None
         while True:
             params: dict[str, Any] = {
@@ -229,6 +231,10 @@ class CouchClient:
             if startkey:
                 params["startkey"] = json.dumps(startkey)
                 params["skip"] = 1
+            elif prefix:
+                params["startkey"] = json.dumps(prefix)
+            if prefix:
+                params["endkey"] = json.dumps(f"{prefix}\ufff0")
             data = await self.get_json(f"/{database}/_all_docs", params=params)
             rows = data.get("rows") or []
             if not rows:

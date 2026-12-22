@@ -15,6 +15,7 @@
 	 * `VolunteerFilter` per keystroke/toggle.
 	 */
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import UsersRound from '@lucide/svelte/icons/users-round';
 	import Zap from '@lucide/svelte/icons/zap';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button/index.js';
@@ -24,6 +25,7 @@
 	import { getShelterCode } from '$lib/db/shelter';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { useShelter } from '$lib/features/shelters';
+	import { formatMasterLabel, useMasterData } from '$lib/features/master-data';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import VolunteerStatPills, { type PeopleStatFilter } from './volunteer-stat-pills.svelte';
@@ -35,8 +37,12 @@
 		useShelterVolunteerAccounts,
 		useVolunteers,
 		useTodayAttendance,
-		useSkillOptions
+		useShiftAssignmentsWhere,
+		useSkillOptions,
+		todayDateString
 	} from '../application/queries';
+	import { upcomingShifts, upcomingWindowStart } from '../domain/shift-readiness';
+	import { createMinuteClock } from './minute-clock.svelte';
 	import { hasPendingControlledSkill, identityVerificationStatus } from '../domain/verification';
 	import { skillMatches } from '../domain/skill-catalog';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
@@ -46,6 +52,14 @@
 
 	const shelterCode = $derived(shelterStore.selectedShelterCode ?? getShelterCode());
 	const shelterQuery = useShelter(() => shelterCode);
+	// The shelter's type is a master-data code (e.g. `college_university`); show its label, and
+	// nothing rather than the raw code while the list loads or when the code is gone (#1571).
+	const shelterTypeQuery = useMasterData(() => 'shelter_type');
+	const shelterTypeLabel = $derived.by(() => {
+		const code = shelterQuery.data?.shelter_type;
+		const item = code ? shelterTypeQuery.data?.items.find((i) => i.code === code) : undefined;
+		return item ? formatMasterLabel(item, 'th') : undefined;
+	});
 
 	// The shelter's volunteer accounts with their roles here (#1044): SA / SM / coordinator, the
 	// same people who see the grant button (the server 403s anyone else).
@@ -141,7 +155,16 @@
 			list = list.filter((v) => attendanceByVolunteer.get(v._id)?.status === shiftStatusFilter);
 		}
 
-		return list;
+		// Whoever staff must check or approve comes first (#1520), closed profiles last; the order
+		// is otherwise kept (stable sort).
+		const rank = (v: Volunteer) =>
+			v.status === 'inactive'
+				? 2
+				: identityVerificationStatus(v) !== 'verified' ||
+					  hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
+					? 0
+					: 1;
+		return [...list].sort((a, b) => rank(a) - rank(b));
 	});
 
 	const PAGE_SIZE = 10;
@@ -166,19 +189,49 @@
 		filteredVolunteers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 	);
 
+	// The next shift of each person on this page (#1520), read by `volunteer_id` for these ten
+	// only, from shifts starting yesterday on (yesterday: an overnight shift may still be running).
+	const { now } = createMinuteClock();
+	const sinceIso = $derived(upcomingWindowStart(todayDateString(now)));
+	const pageVolunteerIds = $derived(paginatedVolunteers.map((v) => v._id).sort());
+	const upcomingQuery = useShiftAssignmentsWhere(
+		() => ({ volunteerIds: pageVolunteerIds, dutyWindowStart: sinceIso }),
+		() => pageVolunteerIds.length > 0
+	);
+	function upcomingFor(volunteerId: string) {
+		if (!upcomingQuery.data) return { next: undefined, more: 0 };
+		return upcomingShifts(upcomingQuery.data, volunteerId, now.getTime());
+	}
+
 	let walkInDialogOpen = $state(false);
 
 	const cardSkeletonKeys = [0, 1, 2, 3];
 </script>
 
 <div class="space-y-4">
-	<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+	<!-- Same shape as a job's applicants list (#1520): title and action, tabs, then one toolbar
+		that stays put whichever tab is open. -->
+	<div class="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
+		<div class="flex flex-wrap items-center justify-between gap-3">
+			<h2 class="inline-flex items-center gap-2 text-base font-bold text-foreground">
+				<span
+					class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"
+				>
+					<UsersRound class="h-4.5 w-4.5" />
+				</span>
+				รายชื่อและการอนุมัติ
+			</h2>
+			<Button
+				class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
+				onclick={() => (walkInDialogOpen = true)}
+			>
+				<Zap class="h-4 w-4" />
+				ลงทะเบียนอาสาหน้างาน
+			</Button>
+		</div>
+
 		{#if volunteersQuery.isPending}
-			<div class="flex gap-2">
-				{#each [0, 1, 2] as key (key)}
-					<Skeleton class="h-10 w-28 rounded-xl" />
-				{/each}
-			</div>
+			<Skeleton class="h-11 w-full rounded-xl" />
 		{:else}
 			<VolunteerStatPills
 				total={volunteers.length}
@@ -188,31 +241,26 @@
 			/>
 		{/if}
 
-		<div class="flex flex-wrap items-center gap-2">
-			<Button class="gap-1.5" onclick={() => (walkInDialogOpen = true)}>
-				<Zap class="h-4 w-4" />
-				ลงทะเบียนอาสา Walk-in
-			</Button>
-		</div>
+		<VolunteerFilterBar
+			bind:search
+			bind:skill={skillFilter}
+			bind:shiftStatus={shiftStatusFilter}
+			bind:source={sourceFilter}
+			bind:personnelType={personnelTypeFilter}
+			bind:account={accountFilter}
+		>
+			{#snippet leading()}
+				{#if statFilter === 'pending'}
+					<VolunteerApprovalChips
+						countAll={pendingCount}
+						countIdentity={pendingIdentityCount}
+						countSkillCert={pendingSkillCount}
+						bind:selected={approvalChip}
+					/>
+				{/if}
+			{/snippet}
+		</VolunteerFilterBar>
 	</div>
-
-	<VolunteerFilterBar
-		bind:search
-		bind:skill={skillFilter}
-		bind:shiftStatus={shiftStatusFilter}
-		bind:source={sourceFilter}
-		bind:personnelType={personnelTypeFilter}
-		bind:account={accountFilter}
-	/>
-
-	{#if statFilter === 'pending'}
-		<VolunteerApprovalChips
-			countAll={pendingCount}
-			countIdentity={pendingIdentityCount}
-			countSkillCert={pendingSkillCount}
-			bind:selected={approvalChip}
-		/>
-	{/if}
 
 	{#if volunteersQuery.isPending}
 		<div class="space-y-3">
@@ -245,19 +293,19 @@
 				<Table.Header class="bg-muted/30">
 					<Table.Row class="hover:bg-transparent">
 						<Table.Head class="w-[27%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							ข้อมูลบุคคล (VOLUNTEER INFO)
+							รายละเอียด
 						</Table.Head>
 						<Table.Head class="w-[16%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							ทักษะ (SKILLS)
+							ทักษะ
 						</Table.Head>
 						<Table.Head class="w-[17%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							สังกัดศูนย์ (SHELTER)
+							ศูนย์ที่อยู่
 						</Table.Head>
 						<Table.Head class="w-[22%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							สถานะยืนยันตัวตน &amp; กะงาน
+							สถานะบัญชี
 						</Table.Head>
 						<Table.Head class="w-[18%] p-4 text-sm font-bold whitespace-normal text-foreground/70">
-							จัดการ (ACTIONS)
+							จัดการ
 						</Table.Head>
 					</Table.Row>
 				</Table.Header>
@@ -267,8 +315,10 @@
 							{volunteer}
 							skillOptions={skillCatalog.options}
 							shelterName={shelterQuery.data?.name}
-							shelterType={shelterQuery.data?.shelter_type}
+							shelterType={shelterTypeLabel}
 							todayAssignment={attendanceByVolunteer.get(volunteer._id)}
+							nextShift={upcomingFor(volunteer._id).next}
+							moreShifts={upcomingFor(volunteer._id).more}
 							accessStatus={volunteerAccessStatus(volunteer, accounts)}
 						/>
 					{/each}

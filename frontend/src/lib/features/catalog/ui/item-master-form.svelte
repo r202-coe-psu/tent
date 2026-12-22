@@ -38,6 +38,7 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { toast } from 'svelte-sonner';
+	import { persistQty } from '$lib/utils/qty';
 	import { langState } from '$lib/states/i18n.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -362,7 +363,9 @@
 			$formData.target_gender = item.target_gender || 'ALL';
 			$formData.age_group = item.age_group || 'ALL';
 			$formData.dietary = item.dietary || [];
-			$formData.qty_per_person = item.qty_per_person;
+			// CR-278: a pre-v7 doc holds a number; the form keeps the qty_str text.
+			$formData.qty_per_person =
+				item.qty_per_person == null ? undefined : persistQty(item.qty_per_person);
 			$formData.returnable = item.returnable ?? false;
 			$formData.asset_status = item.asset_status || 'READY';
 			$formData.deactivated = item.deactivated ?? false;
@@ -1125,12 +1128,13 @@
 												value={$formData.qty_per_person ?? ''}
 												oninput={(e) => {
 													const val = e.currentTarget.value;
-													$formData.qty_per_person = val === '' ? undefined : Number(val);
+													$formData.qty_per_person = val === '' ? undefined : val;
 												}}
 												class="h-10 rounded-lg shadow-2xs"
 											/>
 										{/snippet}
 									</Form.Control>
+									<Form.FieldErrors class="text-xs font-semibold text-destructive" />
 								</Form.Field>
 
 								<Form.Field {form} name="returnable" class={fieldClass}>

@@ -5,7 +5,8 @@ import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
+import { createAuditedRepository } from '$lib/features/shared/client';
 import {
 	createEvacuee as buildEvacuee,
 	evacueeInputSchema,
@@ -174,9 +175,37 @@ function storedPhoneSpellings(normalized: string): string[] {
 
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
+	/** For a write whose own audit entry already describes it. */
+	private readonly unauditedRepo: Repository;
 
 	constructor(private readonly dbName: string) {
-		this.repo = createRemoteRepository(dbName);
+		this.unauditedRepo = createRemoteRepository(dbName);
+		this.repo = createAuditedRepository(this.unauditedRepo, {
+			types: ['evacuee', 'medical'],
+			// A medical record is listed under its evacuee.
+			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
+			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status,
+			// Health data is recorded only for an evacuee who consented to it; anything else masks.
+			maskValuesOf: (doc) => this.medicalValuesMasked(doc)
+		});
+	}
+
+	/**
+	 * Whether the values of a `medical` doc's changes stay out of the audit log: unless its
+	 * evacuee gave `consent.health` (missing consent, refusal or an unreadable evacuee all mask).
+	 */
+	private async medicalValuesMasked(doc: {
+		type?: string;
+		evacuee_id?: unknown;
+	}): Promise<boolean> {
+		if (doc.type !== 'medical') return false;
+		if (typeof doc.evacuee_id !== 'string') return true;
+		try {
+			const evacuee = await this.unauditedRepo.get<Evacuee>(doc.evacuee_id);
+			return evacuee?.consent?.health !== true;
+		} catch {
+			return true;
+		}
 	}
 
 	/**
@@ -1432,21 +1461,20 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		});
 		await this.repo.put(updatedHousehold);
 
-		const audit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'household',
-				target_id: householdId,
-				reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า',
-				context: {
-					previous_status: household.status,
-					next_status: 'cancelled',
-					member_count: members.length,
-					cancelled_member_count: cancelledMembers
-				}
-			},
-			ctx
-		);
+		const audit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'household',
+			entityId: householdId,
+			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า',
+			context: {
+				previous_status: household.status,
+				next_status: 'cancelled',
+				member_count: members.length,
+				cancelled_member_count: cancelledMembers
+			}
+		});
 		await this.repo.put(audit);
 	}
 
@@ -1460,7 +1488,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		}
 
 		const since = now();
-		await this.repo.put(
+		await this.unauditedRepo.put(
 			touch({
 				...evacuee,
 				current_stay: {
@@ -1471,20 +1499,19 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			})
 		);
 
-		const audit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'evacuee',
-				target_id: evacueeId,
-				reason: 'ยกเลิกการลงทะเบียนล่วงหน้า',
-				context: {
-					previous_status: evacuee.current_stay.status,
-					next_status: 'cancelled',
-					household_id: evacuee.household_id
-				}
-			},
-			ctx
-		);
+		const audit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'evacuee',
+			entityId: evacueeId,
+			reason: 'ยกเลิกการลงทะเบียนล่วงหน้า',
+			context: {
+				previous_status: evacuee.current_stay.status,
+				next_status: 'cancelled',
+				household_id: evacuee.household_id
+			}
+		});
 		await this.repo.put(audit);
 
 		if (!evacuee.household_id) return;
@@ -1508,20 +1535,19 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			})
 		);
 
-		const householdAudit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'household',
-				target_id: household._id,
-				reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered',
-				context: {
-					previous_status: 'pre_registered',
-					next_status: 'cancelled',
-					triggered_by_evacuee_id: evacueeId
-				}
-			},
-			ctx
-		);
+		const householdAudit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'household',
+			entityId: household._id,
+			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered',
+			context: {
+				previous_status: 'pre_registered',
+				next_status: 'cancelled',
+				triggered_by_evacuee_id: evacueeId
+			}
+		});
 		await this.repo.put(householdAudit);
 	}
 

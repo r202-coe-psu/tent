@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { PendingDonationRow } from './back-office';
 import {
 	buildReceivedFindBody,
+	donationChannelSelector,
+	matchesDonationChannel,
+	matchesDonationSource,
+	parseDonationChannel,
 	DONATION_QUEUE_FILTERS,
 	DONATION_QUEUE_STATUSES,
 	DONATION_STATUS_ALLOWLIST,
@@ -127,5 +131,63 @@ describe('received filter (#821)', () => {
 		expect(buildReceivedFindBody('bm')).toMatchObject({ bookmark: 'bm' });
 		expect(buildReceivedFindBody(null)).not.toHaveProperty('bookmark');
 		expect(first).not.toHaveProperty('skip');
+	});
+});
+
+describe('donation channel filter (CR-274 FR-8)', () => {
+	it('parseDonationChannel: omitted = default, m6 = m6, anything else null (400)', () => {
+		expect(parseDonationChannel(null)).toBe('default');
+		expect(parseDonationChannel(undefined)).toBe('default');
+		expect(parseDonationChannel('')).toBe('default');
+		expect(parseDonationChannel('m6')).toBe('m6');
+		for (const bad of ['M6', 'walk_in', 'default', ' m6'])
+			expect(parseDonationChannel(bad)).toBeNull();
+	});
+
+	it('donationChannelSelector: default adds no clause, so every channel and legacy docs match', () => {
+		expect(donationChannelSelector('default')).toEqual({});
+		expect(donationChannelSelector('m6')).toEqual({ channel: 'm6' });
+	});
+
+	it('matchesDonationChannel: default keeps every channel (M6 included), m6 only m6', () => {
+		expect(matchesDonationChannel({}, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: null }, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: 'walk_in' }, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: 'm6' }, 'default')).toBe(true);
+		expect(matchesDonationChannel({ channel: 'm6' }, 'm6')).toBe(true);
+		expect(matchesDonationChannel({}, 'm6')).toBe(false);
+	});
+
+	it('buildReceivedFindBody puts the m6 channel in the selector, never after the query', () => {
+		expect(buildReceivedFindBody(null, 'm6').selector).toEqual({
+			type: 'donation',
+			status: 'received',
+			channel: 'm6'
+		});
+	});
+});
+
+describe('matchesDonationSource — the "ที่มา" filter', () => {
+	const solicited = { is_unsolicited: false, channel: 'public' };
+	const unsolicited = { is_unsolicited: true, channel: 'walk_in' };
+	const legacy = {};
+	const m6 = { is_unsolicited: false, channel: 'm6' };
+
+	it('keeps every row under "ทั้งหมด", M6 deliveries included', () => {
+		for (const row of [solicited, unsolicited, legacy, m6])
+			expect(matchesDonationSource(row, 'all')).toBe(true);
+	});
+
+	it('splits donations by the announcement, a row without the flag counting as on it', () => {
+		expect(matchesDonationSource(solicited, 'solicited')).toBe(true);
+		expect(matchesDonationSource(legacy, 'solicited')).toBe(true);
+		expect(matchesDonationSource(unsolicited, 'solicited')).toBe(false);
+		expect(matchesDonationSource(unsolicited, 'unsolicited')).toBe(true);
+		expect(matchesDonationSource(solicited, 'unsolicited')).toBe(false);
+	});
+
+	it('leaves an M6 delivery out of both "ตามประกาศ" and "ไม่อยู่ในประกาศ"', () => {
+		expect(matchesDonationSource(m6, 'solicited')).toBe(false);
+		expect(matchesDonationSource(m6, 'unsolicited')).toBe(false);
 	});
 });

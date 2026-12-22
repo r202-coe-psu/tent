@@ -12,8 +12,9 @@
 		onRetry: () => void;
 	} = $props();
 
+	// CR-274 D-5b: only the send is off — drafts still save, and the tracking channel is the fallback.
 	const description =
-		'ส่งเข้า OneData ไม่ได้ในตอนนี้ บันทึกร่างไว้ก่อนได้ หรือประสานโรงพยาบาลเองแล้วบันทึกติดตามที่เมนู "การส่งต่อผู้เข้าพัก"';
+		'ส่งเข้าระบบส่งต่อผู้ป่วยไม่ได้ในตอนนี้ บันทึกร่างไว้ก่อนได้ หรือประสานโรงพยาบาลเองแล้วเลือก "บันทึกติดตามการส่งผู้ป่วย"';
 </script>
 
 <IntegrationGateAlert title={M5_GATE_MESSAGES[state]} {description} {checking} {onRetry} />

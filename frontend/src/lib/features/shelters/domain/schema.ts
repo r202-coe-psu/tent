@@ -929,6 +929,9 @@ export interface ShelterMaster {
 	deleted_at?: string | null;
 	/** `_users` name of who soft-deleted it (CR-277); cleared on restore. */
 	deleted_by?: string | null;
+	/** Set only on a hard-delete tombstone (CR-277 FR-14 step 5) — see `ShelterTombstone`. */
+	hard_deleted_at?: string | null;
+	hard_deleted_by?: string | null;
 	created_at: string;
 	updated_at: string;
 	created_by?: string | null;

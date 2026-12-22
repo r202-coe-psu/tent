@@ -26,6 +26,8 @@ import {
 	deleteStoragePoint,
 	softDeleteShelter,
 	restoreShelter,
+	getShelterHardDeletePreview,
+	hardDeleteShelter,
 	listDeletedShelters,
 	type StoragePointInput
 } from '../data/shelters.api';
@@ -48,6 +50,10 @@ export const sheltersKeys = {
 	deletedDetail: (code: string) => [...sheltersKeys.all, 'deleted', code] as const,
 	deleted: () => [...sheltersKeys.all, 'deleted'] as const,
 	deletedCodes: () => [...sheltersKeys.all, 'deleted-codes'] as const,
+	/** CR-277 FR-23: accounts a hard delete would take the shelter's roles from. */
+	hardDeletePreview: (code: string) => [...sheltersKeys.all, 'hard-delete-preview', code] as const,
+	/** CR-277 FR-15 (D-4): code → name of every shelter, tombstones included. Display only. */
+	namesByCode: () => [...sheltersKeys.all, 'names-by-code'] as const,
 	actors: (code: string) => [...sheltersKeys.detail(code), 'actors'] as const,
 	storagePoints: (code: string) => [...sheltersKeys.all, 'storage-points', code] as const,
 	closePreview: (code: string) => [...sheltersKeys.all, 'close-preview', code] as const,
@@ -149,6 +155,45 @@ export const useRestoreShelter = () => {
 		}
 	}));
 };
+
+/** CR-277 FR-23: the hard-delete dialog's user count, read fresh while the dialog is open. */
+export const useShelterHardDeletePreview = (code: () => string, enabled: () => boolean) =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.hardDeletePreview(code()),
+		queryFn: () => getShelterHardDeletePreview(code()),
+		enabled: enabled() && !!code(),
+		staleTime: 0,
+		gcTime: 0
+	}));
+
+/**
+ * CR-277 FR-14, FR-24: hard delete. Refreshes every shelter list (the deleted page drops the row),
+ * the names map (the tombstone keeps the name) and the audit log; the caller toasts.
+ */
+export const useHardDeleteShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (input: { code: string; confirmCode: string }) =>
+			hardDeleteShelter(input.code, input.confirmCode),
+		// Stale without refetch: the view page of this shelter is leaving and would 404.
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.all, refetchType: 'none' });
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.deleted() });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
+
+/**
+ * CR-277 FR-15 (D-4): code → display name of every shelter in the registry, hard-deleted ones
+ * included. For naming a code an old record quotes — never for a list or picker.
+ */
+export const useShelterNamesByCode = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.namesByCode(),
+		queryFn: () => sheltersRepository().listShelterNamesByCode(),
+		staleTime: 5 * 60_000
+	}));
 
 export const useShelterActors = (code: () => string) =>
 	createQuery(() => ({

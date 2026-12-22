@@ -141,6 +141,16 @@ export function shelterCodeFromRoles(roles: readonly string[]): string | null {
 	return codes.length > 0 ? codes[0] : null;
 }
 
+/**
+ * `roles` without anything of one shelter: its `shelter:{code}` scope and every `{code}:{capability}`
+ * compound role. Every other role — `system_admin`, other shelters, bare keys — is kept as it was
+ * (CR-277 FR-14 step 1; unlike {@link mergeShelterAssignment}, which rebuilds assignments only).
+ */
+export function rolesWithoutShelter(roles: readonly string[], shelterCode: string): string[] {
+	const scope = shelterScopeRole(shelterCode);
+	return roles.filter((r) => r !== scope && parseCompoundCapability(r)?.code !== shelterCode);
+}
+
 /** True when roles include database access for this shelter (`shelter:{code}`). */
 export function hasShelterScope(roles: readonly string[], shelterCode: string): boolean {
 	return roles.includes(shelterScopeRole(shelterCode));
@@ -757,7 +767,7 @@ const STAFF_CAPABILITY_LABELS: Record<StaffCapability, string> = {
 	kitchen_staff: 'เจ้าหน้าที่ครัว',
 	supply_coordinator: 'ผู้ประสานงานพัสดุและคลัง',
 	warehouse_staff: 'เจ้าหน้าที่คลัง',
-	volunteer_coordinator: 'ผู้ประสานงานจิตอาสา',
+	volunteer_coordinator: 'ผู้ประสานงานอาสาสมัคร',
 	security_officer: 'เจ้าหน้าที่รักษาความปลอดภัย',
 	facility_staff: 'เจ้าหน้าที่ฝ่ายอาคารสถานที่',
 	distribution_staff: 'เจ้าหน้าที่แจกจ่าย',
