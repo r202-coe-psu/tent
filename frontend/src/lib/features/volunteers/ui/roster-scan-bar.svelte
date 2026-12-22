@@ -126,7 +126,8 @@
 
 		<FilterField label="วันที่" class="lg:w-44">
 			{#snippet children({ id })}
-				<DatePicker {id} bind:value={date} placeholder="เลือกวันที่ของตารางกะ" />
+				<!-- Described by itself: the label replaces its name, so the chosen date would go unread. -->
+				<DatePicker {id} describedby={id} bind:value={date} placeholder="เลือกวันที่ของตารางกะ" />
 			{/snippet}
 		</FilterField>
 
