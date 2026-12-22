@@ -21,6 +21,7 @@ import {
 } from '$lib/features/volunteer-portal/domain/volunteer';
 import { isWithinDutyWindow } from '../domain/duty-window';
 import { normalizeThaiPhone } from '$lib/db/model';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 const MAX_WRITE_RETRIES = 5;
 /** Assignment statuses still open: a check-in, withdraw or pass cancel may act on them. */
@@ -101,6 +102,8 @@ export async function shelterRefs(): Promise<ShelterRef[]> {
 		for (const row of rows) {
 			const doc = row.doc;
 			if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+			// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+			if (isShelterTombstone(doc)) continue;
 			const code = doc.code.toUpperCase();
 			refs.set(shelterDbName(code), {
 				dbName: shelterDbName(code),

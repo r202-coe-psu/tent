@@ -1469,7 +1469,7 @@ describe('OperationsRemoteRepository.mergeItems (CR-143 §F)', () => {
 		expect(stored).toMatchObject({
 			merged_into: 'item_master:B',
 			deactivated: true,
-			schema_v: 6
+			schema_v: 7
 		});
 		// the destination is untouched
 		expect(

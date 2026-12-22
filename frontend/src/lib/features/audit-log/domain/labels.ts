@@ -54,6 +54,7 @@ const EVENT_LABELS: Record<string, string> = {
 	'evacuee.updated': 'แก้ไขข้อมูลผู้พักพิง',
 	'shelter.soft_deleted': 'ลบศูนย์',
 	'shelter.restored': 'กู้คืนศูนย์',
+	'shelter.hard_deleted': 'ลบศูนย์ถาวร',
 	'user.created': 'สร้างผู้ใช้',
 	'user.updated': 'แก้ไขผู้ใช้',
 	'user.roles_changed': 'เปลี่ยนสิทธิ์ผู้ใช้',

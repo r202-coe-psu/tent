@@ -79,4 +79,14 @@ describe('SheltersRemoteRepository leaves deleted shelters out (CR-277 FR-4)', (
 		expect(await repo.listDeletedShelterCodes()).toEqual(['SH002', 'SH003']);
 		expect(shelterStore.deletedCodes).toEqual(['SH002', 'SH003']);
 	});
+
+	it('listShelterNamesByCode names every code, tombstones included (FR-15, D-4)', async () => {
+		roles.value = ['shelter:SH001'];
+		const repo = new SheltersRemoteRepository();
+		expect(await repo.listShelterNamesByCode()).toEqual({
+			SH001: 'ศูนย์ A',
+			SH002: 'ศูนย์ B',
+			SH003: 'ศูนย์ C'
+		});
+	});
 });

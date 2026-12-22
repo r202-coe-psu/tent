@@ -50,6 +50,7 @@ export const AUDIT_EVENTS = {
 	shelterImported: 'shelter.imported',
 	shelterSoftDeleted: 'shelter.soft_deleted',
 	shelterRestored: 'shelter.restored',
+	shelterHardDeleted: 'shelter.hard_deleted',
 	userCreated: 'user.created',
 	userUpdated: 'user.updated',
 	userRolesChanged: 'user.roles_changed',

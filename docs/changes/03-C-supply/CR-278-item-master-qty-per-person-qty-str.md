@@ -1,9 +1,9 @@
 ---
 id: CR-278
 title: item_master.qty_per_person — เก็บเป็น qty_str ตาม schema.md (schema_v 6 → 7)
-status: approved
+status: done
 date: 2026-12-05
-updated: 2026-12-12
+updated: 2026-12-18
 requested_by: "#935 (parent #794 — Decimal qty ทั้งระบบ)"
 decided_by: kong
 layer: volatile
@@ -69,3 +69,4 @@ affects:
 
 - 2026-12-05 — proposed (วิธี track = CR ไฟล์ใหม่ ตามที่ผู้รับผิดชอบเลือก)
 - 2026-12-12 — approved โดย kong · รันเลข CR-278 จาก `draft-item-master-qty-per-person-qty-str` (หมวด 03-C-supply) · แก้ FR-7 จากรีวิว: เงื่อนไข "ไม่ได้ตั้งค่า" ของ one-time demand ต้องเช็คแบบ Decimal เพื่อให้ `"0"` ใช้ 1 และ flag
+- 2026-12-18 — done: build FR-1..8 (#935) · quick-create validate ผ่าน `qtyStrCoercePositiveSchema` (refine `qtyGt(…, 0)` ตัวเดียวกับตอนบันทึก) · seed stamp `ITEM_MASTER_SCHEMA_V` แทน `4` · ฟอร์มแสดง error ใต้ช่อง "จำนวนต่อคน"

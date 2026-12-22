@@ -519,6 +519,56 @@ export async function mergeShelterSecurity(
 	}
 }
 
+/**
+ * The reverse of {@link mergeShelterSecurity} for member roles: drop `roles` from `db`'s
+ * `_security.members`, under the same lock, leaving every other entry. `'absent'` when the
+ * database does not exist (nothing to remove); `'unchanged'` when no role was there.
+ * CR-277 FR-14 step 2 (catalog scope of a hard-deleted shelter).
+ */
+export async function removeSecurityMemberRoles(
+	db: string,
+	roles: readonly string[]
+): Promise<'removed' | 'unchanged' | 'absent'> {
+	const exists = await adminRaw(`/${db}`, 'GET');
+	if (exists.status === 404) return 'absent';
+	if (exists.status >= 400) {
+		throw new ServiceError('INTERNAL', `${db} read failed (${exists.status})`);
+	}
+	const lock = await acquireSecurityMutationLock(db);
+	try {
+		const current = await adminRaw(`/${db}/_security`, 'GET');
+		if (current.status >= 400) {
+			const detail = (current.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`_security read failed (${current.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+		const existing =
+			(current.data as {
+				admins?: { names?: string[]; roles?: string[] };
+				members?: { names?: string[]; roles?: string[] };
+			} | null) ?? {};
+		const memberRoles = existing.members?.roles ?? [];
+		const kept = memberRoles.filter((r) => !roles.includes(r));
+		if (kept.length === memberRoles.length) return 'unchanged';
+		const put = await adminRaw(`/${db}/_security`, 'PUT', {
+			...existing,
+			members: { ...existing.members, roles: kept }
+		});
+		if (put.status >= 400) {
+			const detail = (put.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`_security write failed (${put.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+		return 'removed';
+	} finally {
+		await releaseSecurityMutationLock(lock);
+	}
+}
+
 function uniq<T>(arr: T[]): T[] {
 	return [...new Set(arr)];
 }

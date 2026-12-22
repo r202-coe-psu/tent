@@ -36,6 +36,7 @@ import {
 	windowsOverlap,
 	type BookingWindow
 } from '$lib/features/volunteer-portal/domain/booking-overlap';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 const MAX_QUOTA_RETRIES = 5;
 
@@ -212,7 +213,9 @@ async function findShelterCodeForJob(jobId: string, preferred?: string): Promise
 	const rows = (registry.data as { rows?: { doc?: { type?: string; code?: string } }[] } | null)
 		?.rows;
 	for (const row of rows ?? []) {
-		const code = row.doc?.type === 'shelter' ? row.doc.code : undefined;
+		// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+		const code =
+			row.doc?.type === 'shelter' && !isShelterTombstone(row.doc) ? row.doc.code : undefined;
 		if (!code) continue;
 		const found = await getAsPublicWriter(shelterDbName(code), jobId);
 		if (found.status === 200) return code.toUpperCase();

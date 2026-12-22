@@ -25,6 +25,7 @@ import {
 } from '$lib/features/donations/server';
 import { fetchDocs } from '$lib/server/donation-docs';
 import { sha256Hex } from '$lib/db/hash';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 /**
  * Shared server helpers for the back-office donation intake surface (T-16).
@@ -128,7 +129,10 @@ export function assertDonationLedgerRows(rows: readonly StockLedger[]): void {
 	}
 }
 
-/** Every shelter code in the registry (`shelter:{ulid}` docs carry `code`). */
+/**
+ * Every shelter code in the registry (`shelter:{ulid}` docs carry `code`). A hard-delete tombstone
+ * has no database left and is skipped (CR-277 FR-14); a soft-deleted shelter still has one.
+ */
 export async function listShelterCodes(): Promise<string[]> {
 	const resRegistry = await adminRaw(registrySheltersPath(), 'GET');
 	if (resRegistry.status >= 400) {
@@ -136,7 +140,7 @@ export async function listShelterCodes(): Promise<string[]> {
 	}
 	const registryRows = (resRegistry.data as RegistryAllDocs)?.rows ?? [];
 	return registryRows
-		.filter((r) => r.id.startsWith('shelter:') && r.doc?.code)
+		.filter((r) => r.id.startsWith('shelter:') && r.doc?.code && !isShelterTombstone(r.doc))
 		.map((r) => r.doc!.code as string);
 }
 

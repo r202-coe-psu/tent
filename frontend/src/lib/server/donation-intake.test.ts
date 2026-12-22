@@ -5,13 +5,14 @@ import {
 	canHandleM6In,
 	donationScopeCodes,
 	isInCallerScope,
+	listShelterCodes,
 	resolveDonationChannel,
 	resolveDonationWriteShelter,
 	routeErrorResponse
 } from './donation-intake';
 import { error } from '@sveltejs/kit';
 import type { PublicDonationDoc } from '$lib/features/donations';
-import { requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
+import { adminRaw, requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
 import type { StockLedger } from '$lib/features/operations/server';
 
 vi.mock('$lib/server/couch-admin', () => ({
@@ -236,5 +237,27 @@ describe('routeErrorResponse', () => {
 	it('keeps a plain Error message as a 500, and hides anything else', () => {
 		expect(routeErrorResponse(new Error('boom'))).toEqual({ status: 500, message: 'boom' });
 		expect(routeErrorResponse('x')).toEqual({ status: 500, message: 'Internal Server Error' });
+	});
+});
+
+describe('listShelterCodes (CR-277 FR-14)', () => {
+	it('skips a hard-delete tombstone, which has no database left', async () => {
+		vi.mocked(adminRaw).mockResolvedValueOnce({
+			status: 200,
+			data: {
+				rows: [
+					{ id: 'shelter:01', doc: { type: 'shelter', code: 'SH001' } },
+					{
+						id: 'shelter:02',
+						doc: { type: 'shelter', code: 'SH002', deleted_at: '2026-12-10T00:00:00Z' }
+					},
+					{
+						id: 'shelter:03',
+						doc: { type: 'shelter', code: 'SH003', hard_deleted_at: '2026-12-11T00:00:00Z' }
+					}
+				]
+			}
+		});
+		await expect(listShelterCodes()).resolves.toEqual(['SH001', 'SH002']);
 	});
 });
