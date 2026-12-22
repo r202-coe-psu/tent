@@ -153,7 +153,7 @@ describe('BookingTicketView (#415 Verification)', () => {
 				const block = printable(renderIn('th', ticket));
 				expect(block).toContain('ใบนี้จะถูกนำออกหลัง');
 				expect(block).toMatch(/9 พ\.ย\. 2569/);
-				expect(block).toContain('หาก QR ใช้ไม่ได้ ให้แจ้งชื่อ-นามสกุลกับเจ้าหน้าที่ที่ประตูศูนย์');
+				expect(block).toContain('หาก QR ใช้ไม่ได้ ให้แจ้งชื่อ-นามสกุลกับเจ้าหน้าที่ลงทะเบียน');
 			}
 		});
 
@@ -162,7 +162,7 @@ describe('BookingTicketView (#415 Verification)', () => {
 			expect(block).toContain('This ticket will be removed after');
 			expect(block).toContain('Staff will see your name after scanning the QR');
 			expect(block).toContain(
-				'If the QR does not work, give your full name to the staff at the shelter gate'
+				'If the QR does not work, give your full name to the registration staff'
 			);
 		});
 	});
