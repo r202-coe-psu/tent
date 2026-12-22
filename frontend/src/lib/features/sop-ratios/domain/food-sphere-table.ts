@@ -9,6 +9,7 @@ import {
 	type DocAlertStatus
 } from './replenishment-calc';
 import { calculateTotalDailyDemandDecimal, type HeadcountBySegment } from './food-sphere-calc';
+import { InvalidRatioQtyError } from './qty-input';
 
 /** Thrown when a stock balance string is not a finite number. */
 export class InvalidStockQtyError extends Error {
@@ -140,6 +141,20 @@ export function buildFoodSphereTable(options: BuildFoodSphereTableOptions): {
 		headcounts,
 		latestLotInfo = {}
 	} = options;
+
+	const itemGroups = new Map<string, string>();
+	for (const group of requirementGroups) {
+		if (group.status === 'inactive') continue;
+		for (const map of group.item_maps ?? []) {
+			const previous = itemGroups.get(map.item_id);
+			if (previous !== undefined) {
+				const error = new InvalidRatioQtyError(group._id, 'item_maps');
+				error.message = `สินค้า ${map.item_id} ซ้ำในกลุ่ม ${previous} และ ${group.name} กรุณาแก้ไขกลุ่มก่อนคำนวณ`;
+				throw error;
+			}
+			itemGroups.set(map.item_id, group.name);
+		}
+	}
 
 	const itemMasterMap = new Map(itemMasters.map((im) => [im._id, im]));
 	// Also map by clean id
