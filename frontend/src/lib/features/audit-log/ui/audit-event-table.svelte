@@ -78,7 +78,7 @@
 									<Tooltip.Root>
 										<Tooltip.Trigger
 											aria-label="{item.shelter_code} {shelterName}"
-											class="cursor-default rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary tabular-nums"
+											class="cursor-default rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary tabular-nums focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none"
 										>
 											{item.shelter_code}
 										</Tooltip.Trigger>
