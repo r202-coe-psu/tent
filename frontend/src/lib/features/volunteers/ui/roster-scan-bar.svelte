@@ -124,7 +124,11 @@
 			{/snippet}
 		</FilterField>
 
-		<DatePicker bind:value={date} placeholder="เลือกวันที่ของตารางกะ" class="lg:w-44" />
+		<FilterField label="วันที่" class="lg:w-44">
+			{#snippet children({ id })}
+				<DatePicker {id} bind:value={date} placeholder="เลือกวันที่ของตารางกะ" />
+			{/snippet}
+		</FilterField>
 
 		{#if !isToday}
 			<Button
