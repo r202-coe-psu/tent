@@ -46,10 +46,32 @@
 			};
 		})
 	);
+
+	// Same pinning as the shelter settings tab bar: once the marker right before the bar has
+	// scrolled above it, the tabs turn into whole cards so they do not look joined to the content
+	// passing underneath.
+	let marker = $state<HTMLElement | null>(null);
+	let bar = $state<HTMLElement | null>(null);
+	let stuck = $state(false);
+	function measureStuck() {
+		if (!marker || !bar) return;
+		stuck = marker.getBoundingClientRect().top < bar.getBoundingClientRect().top - 1;
+	}
 </script>
 
-<div class="hidden min-w-0 min-[641px]:block">
-	<FolderTabs tabs={folderTabs} {active} ariaLabel={t.navAria} {onSelect} />
+<svelte:window onscroll={measureStuck} onresize={measureStuck} />
+
+<!-- Routes outside the back-office shell set `--profile-sticky-top` to their own chrome height. -->
+<div bind:this={marker} class="min-[641px]:-mt-2" aria-hidden="true"></div>
+<div
+	bind:this={bar}
+	data-testid="profile-tab-bar"
+	class={[
+		'sticky top-[var(--profile-sticky-top,var(--bo-sticky-top))] z-10 hidden min-w-0 bg-[#F8FAFC] pt-2 transition-shadow min-[641px]:block',
+		stuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm'
+	]}
+>
+	<FolderTabs tabs={folderTabs} {active} ariaLabel={t.navAria} detached={stuck} {onSelect} />
 </div>
 
 <!-- <=640px: design MobileMenu — one bordered group, 56px rows, solid colour tiles, chevrons -->

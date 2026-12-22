@@ -88,6 +88,25 @@ describe('EvacueeProfileTabNav', () => {
 		expect(onSelect).toHaveBeenCalledWith('health');
 	});
 
+	it('turns the pinned tabs into whole cards once the bar is stuck, and back', async () => {
+		await renderNav({ tabs: ['general', 'health'], active: 'general' });
+		const bar = document.body.querySelector<HTMLElement>('[data-testid="profile-tab-bar"]')!;
+		const marker = bar.previousElementSibling as HTMLElement;
+		const markerRect = vi.spyOn(marker, 'getBoundingClientRect');
+		vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 64, 0, 0));
+
+		expect(bar.classList.contains('sticky')).toBe(true);
+		markerRect.mockReturnValue(new DOMRect(0, -100, 0, 0));
+		window.dispatchEvent(new Event('scroll'));
+		await settle();
+		expect(tabButtons()[0]!.classList.contains('rounded-xl')).toBe(true);
+
+		markerRect.mockReturnValue(new DOMRect(0, 64, 0, 0));
+		window.dispatchEvent(new Event('scroll'));
+		await settle();
+		expect(tabButtons()[0]!.classList.contains('rounded-t-xl')).toBe(true);
+	});
+
 	it('does not render a tab that is not in the visible list', async () => {
 		await renderNav({ tabs: ['general', 'food'], active: 'general' });
 

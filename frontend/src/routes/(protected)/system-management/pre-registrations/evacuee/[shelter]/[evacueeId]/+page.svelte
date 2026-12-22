@@ -30,16 +30,18 @@
 </svelte:head>
 
 {#if shelterReady && evacueeId}
-	<EvacueeProfilePage {evacueeId}>
-		{#snippet backLink()}
-			<button
-				type="button"
-				onclick={() => goto(resolve('/system-management/pre-registrations'))}
-				class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
-			>
-				<ArrowLeft class="size-4" />
-				<span>ย้อนกลับ</span>
-			</button>
-		{/snippet}
-	</EvacueeProfilePage>
+	<div class="contents" style="--profile-sticky-top: 4rem">
+		<EvacueeProfilePage {evacueeId}>
+			{#snippet backLink()}
+				<button
+					type="button"
+					onclick={() => goto(resolve('/system-management/pre-registrations'))}
+					class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
+				>
+					<ArrowLeft class="size-4" />
+					<span>ย้อนกลับ</span>
+				</button>
+			{/snippet}
+		</EvacueeProfilePage>
+	</div>
 {/if}
