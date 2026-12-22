@@ -46,7 +46,8 @@ export const SHELTER_VIEW_MANIFEST: ShelterViewManifest = {
 	// v11: a per-department audit view; every audit view also emitted the department in its summary.
 	// v12: the department view and the summary field are gone again; shelter databases redeploy.
 	// v13: audit_by_type / audit_by_action / audit_by_type_action (filters past the window).
-	version: 13,
+	// v14: audit_by_action / audit_by_type_action emit normalized view action (`create` / `other`).
+	version: 14,
 	designName: 'app',
 	views: { ...SHELTER_DASHBOARD_VIEWS.views, ...AUDIT_VIEWS }
 };

@@ -356,7 +356,30 @@ describe('queryAuditLog', () => {
 				docs: [
 					...series(10_001),
 					entry(0, { ...old, _id: 'audit:medical', target_type: 'medical' }),
-					entry(0, { ...old, _id: 'audit:delete', action: 'delete' })
+					entry(0, { ...old, _id: 'audit:delete', action: 'delete' }),
+					entry(0, {
+						...old,
+						_id: 'audit:created',
+						target_type: 'evacuee',
+						action: 'created',
+						event: 'evacuee.created'
+					}),
+					entry(0, {
+						...old,
+						_id: 'audit:export',
+						target_type: 'shelter',
+						action: 'export',
+						event: undefined,
+						reason: 'consulate_export'
+					}),
+					entry(0, {
+						...old,
+						_id: 'audit:manual',
+						target_type: 'donation',
+						action: 'manual_adjust',
+						event: undefined,
+						reason: 'approve'
+					})
 				]
 			}
 		};
@@ -366,6 +389,15 @@ describe('queryAuditLog', () => {
 		const byAction = await queryAuditLog(query({ action: 'delete' }));
 		expect(byAction).toMatchObject({ total: 1, capped: false });
 		expect(byAction.items.map(idOf)).toEqual(['SH001:delete']);
+		const byCreate = await queryAuditLog(query({ action: 'create' }));
+		expect(byCreate).toMatchObject({ total: 1, capped: false });
+		expect(byCreate.items.map(idOf)).toEqual(['SH001:created']);
+		const byTypeCreate = await queryAuditLog(query({ entity_type: 'evacuee', action: 'create' }));
+		expect(byTypeCreate).toMatchObject({ total: 1, capped: false });
+		expect(byTypeCreate.items.map(idOf)).toEqual(['SH001:created']);
+		const byOther = await queryAuditLog(query({ action: 'other' }));
+		expect(byOther).toMatchObject({ total: 2, capped: false });
+		expect(byOther.items.map(idOf).sort()).toEqual(['SH001:export', 'SH001:manual']);
 		const both = await queryAuditLog(query({ entity_type: 'medical', action: 'delete' }));
 		expect(both).toMatchObject({ total: 0, capped: false });
 	});

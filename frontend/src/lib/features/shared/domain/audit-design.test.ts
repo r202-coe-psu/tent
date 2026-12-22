@@ -75,6 +75,29 @@ describe('AUDIT_VIEWS', () => {
 		]);
 	});
 
+	it('normalizes stored action values to the reader filter buckets in action views', () => {
+		const created = { ...entry, action: 'created', event: 'evacuee.created' };
+		expect(run('audit_by_action', created).map((r) => r.key)).toEqual([
+			['create', entry.occurred_at]
+		]);
+		expect(run('audit_by_type_action', created).map((r) => r.key)).toEqual([
+			['evacuee', 'create', entry.occurred_at]
+		]);
+
+		const exported = { ...entry, action: 'export', event: undefined };
+		expect(run('audit_by_action', exported).map((r) => r.key)).toEqual([
+			['other', entry.occurred_at]
+		]);
+		expect(run('audit_by_type_action', exported).map((r) => r.key)).toEqual([
+			['evacuee', 'other', entry.occurred_at]
+		]);
+
+		const eventlessCreated = { ...entry, action: 'created', event: undefined };
+		expect(run('audit_by_action', eventlessCreated).map((r) => r.key)).toEqual([
+			['other', entry.occurred_at]
+		]);
+	});
+
 	it('skips other docs and legacy zone entries that name no author', () => {
 		const legacy = { ...entry, created_by: undefined };
 		for (const view of Object.keys(AUDIT_VIEWS) as (keyof typeof AUDIT_VIEWS)[]) {

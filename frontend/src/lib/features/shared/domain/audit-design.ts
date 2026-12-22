@@ -13,6 +13,17 @@ const SUMMARY = `  var summary = {
   };`;
 
 /**
+ * Maps the stored `action` to the reader's 5 filter buckets (`toAuditEvent` in
+ * `audit-log/domain/audit-event.ts`): stored `created` with an `event` indexes as `create`,
+ * and feature-written entries without an `event` (e.g. `export`, `manual_adjust`) index as `other`.
+ */
+const VIEW_ACTION = `  var viewAction = 'other';
+  if (doc.event) {
+    if (doc.action === 'created') viewAction = 'create';
+    else if (doc.action === 'update' || doc.action === 'delete' || doc.action === 'status_change') viewAction = doc.action;
+  }`;
+
+/**
  * `audit_by_type`, `audit_by_action` and `audit_by_type_action` let a filter on those alone reach
  * entries older than the newest window of the time view.
  *
@@ -55,15 +66,17 @@ ${SUMMARY}
 	audit_by_action: {
 		map: `function (doc) {
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+${VIEW_ACTION}
 ${SUMMARY}
-  emit([doc.action, doc.occurred_at], summary);
+  emit([viewAction, doc.occurred_at], summary);
 }`
 	},
 	audit_by_type_action: {
 		map: `function (doc) {
   if (doc.type !== 'audit' || !doc.created_by || !doc.occurred_at) return;
+${VIEW_ACTION}
 ${SUMMARY}
-  emit([doc.target_type, doc.action, doc.occurred_at], summary);
+  emit([doc.target_type, viewAction, doc.occurred_at], summary);
 }`
 	}
 } as const;

@@ -91,12 +91,12 @@ describe('audit_log views', () => {
 		expect(rowsOf('audit_by_type_action', audit({ shelter_code: 'SH001' }))).toEqual([]);
 	});
 
-	it('lists an entry without a shelter by entity type and by action', () => {
+	it('lists an entry without a shelter by entity type and by normalized action', () => {
 		const doc = audit();
 		expect(rowsOf('audit_by_type', doc)).toEqual([[doc.target_type, doc.occurred_at]]);
-		expect(rowsOf('audit_by_action', doc)).toEqual([[doc.action, doc.occurred_at]]);
+		expect(rowsOf('audit_by_action', doc)).toEqual([['create', doc.occurred_at]]);
 		expect(rowsOf('audit_by_type_action', doc)).toEqual([
-			[doc.target_type, doc.action, doc.occurred_at]
+			[doc.target_type, 'create', doc.occurred_at]
 		]);
 	});
 });
@@ -195,7 +195,7 @@ describe('ensureAuditLogDatabase', () => {
 		state.design = { ...state.design!, version: 3, views };
 		const report = await ensureAuditLogDatabase(couchReq, false);
 		expect(report.design).toBe('deployed');
-		expect(state.design?.version).toBe(5);
+		expect(state.design?.version).toBe(6);
 		expect(Object.keys(state.design?.views ?? {})).not.toContain(removedView);
 	});
 
@@ -205,7 +205,7 @@ describe('ensureAuditLogDatabase', () => {
 		state.design = { ...state.design!, version: 3 };
 		const report = await ensureAuditLogDatabase(couchReq, false);
 		expect(report.design).toBe('deployed');
-		expect(state.design?.version).toBe(5);
+		expect(state.design?.version).toBe(6);
 	});
 
 	it('drops a reader an older _security let in, so only system admins read the log', async () => {
