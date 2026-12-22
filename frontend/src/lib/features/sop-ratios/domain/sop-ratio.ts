@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { makeDoc, catalogDoc, type AuthorContext, touch, shelterCodeSchema } from '$lib/db/model';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
 import { parseQty, qtyStrPositiveSchema } from '$lib/utils/qty';
 
 export const SOP_RATIO_KEYS = [
@@ -363,18 +363,17 @@ export function createInitialProfile(
 
 		sopMasterSchema.parse(profile);
 
-		const audit = createAuditEntry(
-			{
-				action: 'created',
-				target_type: 'sop_profile',
-				target_id: profile._id,
-				reason: 'Initial creation',
-				context: {
-					ratios: profile.ratios
-				}
-			},
-			{ shelterCode: 'catalog', createdBy: ctx.createdBy }
-		);
+		const audit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: 'catalog',
+			action: 'created',
+			entityType: 'sop_profile',
+			entityId: profile._id,
+			reason: 'Initial creation',
+			context: {
+				ratios: profile.ratios
+			}
+		});
 
 		return { profile, audit };
 	} else {
@@ -395,19 +394,18 @@ export function createInitialProfile(
 
 		sopOverrideSchema.parse(profile);
 
-		const audit = createAuditEntry(
-			{
-				action: 'created',
-				target_type: 'sop_override',
-				target_id: profile._id,
-				reason: 'Initial creation',
-				context: {
-					ratios: profile.ratios,
-					base_profile_id: overrideCtx.base_profile_id
-				}
-			},
-			overrideCtx
-		);
+		const audit = buildAuditEntry({
+			actor: overrideCtx.createdBy,
+			shelterCode: overrideCtx.shelterCode,
+			action: 'created',
+			entityType: 'sop_override',
+			entityId: profile._id,
+			reason: 'Initial creation',
+			context: {
+				ratios: profile.ratios,
+				base_profile_id: overrideCtx.base_profile_id
+			}
+		});
 
 		return { profile, audit };
 	}
@@ -487,16 +485,15 @@ export function createNewVersion<T extends SopMaster | SopOverride>(
 
 		sopMasterSchema.parse(profile);
 
-		const audit = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'sop_profile',
-				target_id: profile._id,
-				reason,
-				context: { previous_version: prev.version, previous_id: prev._id, changes: safeChanges }
-			},
-			{ shelterCode: 'catalog', createdBy }
-		);
+		const audit = buildAuditEntry({
+			actor: createdBy,
+			shelterCode: 'catalog',
+			action: 'manual_adjust',
+			entityType: 'sop_profile',
+			entityId: profile._id,
+			reason,
+			context: { previous_version: prev.version, previous_id: prev._id, changes: safeChanges }
+		});
 
 		const deactivatedPrev: SopMaster = {
 			...prev,
@@ -524,21 +521,20 @@ export function createNewVersion<T extends SopMaster | SopOverride>(
 
 		sopOverrideSchema.parse(profile);
 
-		const audit = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'sop_override',
-				target_id: profile._id,
-				reason,
-				context: {
-					previous_version: overridePrev.version,
-					previous_id: overridePrev._id,
-					changes: safeChanges,
-					base_profile_id: overridePrev.base_profile_id
-				}
-			},
-			overrideCtx
-		);
+		const audit = buildAuditEntry({
+			actor: overrideCtx.createdBy,
+			shelterCode: overrideCtx.shelterCode,
+			action: 'manual_adjust',
+			entityType: 'sop_override',
+			entityId: profile._id,
+			reason,
+			context: {
+				previous_version: overridePrev.version,
+				previous_id: overridePrev._id,
+				changes: safeChanges,
+				base_profile_id: overridePrev.base_profile_id
+			}
+		});
 
 		const deactivatedPrev = {
 			...touch(overridePrev),

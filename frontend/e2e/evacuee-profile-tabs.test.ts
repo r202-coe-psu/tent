@@ -411,7 +411,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(card(page, 'พิกัดโซนและศูนย์พักพิง')).toBeVisible();
 		await expect(card(page, 'สิ่งที่นำมาด้วย')).toBeVisible();
 		await expect(card(page, 'การส่งต่อ')).toBeVisible();
-		await expect(card(page, 'บันทึกการตรวจสอบ (Audit Log)')).toBeVisible();
+		await expect(card(page, 'ประวัติการเข้า-ออกศูนย์ (Movement History)')).toBeVisible();
 		await expect(card(page, 'ประวัติการแก้ไข')).toBeVisible();
 
 		// health
