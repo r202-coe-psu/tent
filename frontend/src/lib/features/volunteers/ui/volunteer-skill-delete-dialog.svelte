@@ -42,7 +42,7 @@
 					>
 					(รหัส <code class="font-mono font-semibold">{item.code}</code>) ออกจากระบบ Master Data?
 				</p>
-				<p class="text-muted-foreground">⚠️ ทักษะนี้จะถูกนำออกจากรายการ Master Data ทันที</p>
+				<p class="text-muted-foreground">ทักษะนี้จะถูกนำออกจากรายการ Master Data ทันที</p>
 			</div>
 
 			<div class="mt-6 flex items-center justify-end gap-2.5">

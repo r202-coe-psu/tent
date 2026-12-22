@@ -19,6 +19,7 @@ import {
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
@@ -29,7 +30,8 @@ import {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 import {
 	buildRegistryDesignDoc,
@@ -37,9 +39,12 @@ import {
 	REGISTRY_DESIGN_ID,
 	registryByCodePath,
 	registryHighestByCodePath,
-	registryByNamePath
+	registryByNamePath,
+	registrySheltersPath
 } from './registry-design';
 import {
+	isShelterDeleted,
+	isShelterTombstone,
 	migrateShelterV2ToCurrent,
 	nextClosedAt,
 	resolveOperationStatus,
@@ -61,7 +66,8 @@ export {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
 
 export interface ViewResult {
@@ -76,16 +82,86 @@ export function nowIso(): string {
 }
 
 /**
+ * Which deleted shelters a registry read keeps (CR-277). Default `false`: none — a deleted shelter
+ * is "not found" like one that never existed (FR-4, FR-11). `'soft'`: also soft-deleted ones
+ * (restore, the deleted list, name reservation) but not a hard-delete tombstone, which has no
+ * shelter fields left. `'all'`: tombstones too — only for "is this code taken?" (a code is never
+ * reused, FR-13).
+ */
+export type IncludeDeleted = false | 'soft' | 'all';
+
+function keepDeleted(doc: unknown, includeDeleted: IncludeDeleted): boolean {
+	if (!isShelterDeleted(doc) || includeDeleted === 'all') return true;
+	return includeDeleted === 'soft' && !isShelterTombstone(doc);
+}
+
+/**
  * Read every shelter master doc from the registry. Returns an empty list when
  * the registry db has not been created yet (404) — that is the legitimate
  * "no shelters" state on a fresh install. Any other 4xx/5xx bubbles up.
+ *
+ * Deleted shelters are left out unless `includeDeleted` asks for them (CR-277 FR-4).
  */
-export async function listShelterMasters(): Promise<ShelterMaster[]> {
-	const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_all_docs?include_docs=true`, 'GET');
+export async function listShelterMasters(
+	options: { includeDeleted?: IncludeDeleted; publicVisibility?: 'visible' | 'hidden' } = {}
+): Promise<ShelterMaster[]> {
+	const includeDeleted = options.includeDeleted ?? false;
+	if (options.publicVisibility) {
+		return findShelterMastersByPublicVisibility(options.publicVisibility, includeDeleted);
+	}
+	const res = await adminRaw(registrySheltersPath(), 'GET');
 	if (res.status === 404) return [];
 	if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
 	const rows = (res.data as { rows?: { id: string; doc: ShelterMaster }[] })?.rows ?? [];
-	return rows.filter((r) => r.id.startsWith('shelter:') && r.doc).map((r) => r.doc);
+	return rows
+		.filter((r) => r.id.startsWith('shelter:') && r.doc && keepDeleted(r.doc, includeDeleted))
+		.map((r) => r.doc);
+}
+
+const SHELTER_MASTER_ID_RANGE = { $gt: 'shelter:', $lt: 'shelter:\ufff0' } as const;
+const SHELTER_MASTER_FIND_PAGE = 500;
+
+/**
+ * Shelter masters filtered in CouchDB by `feature_flags.public_visible` (#1515), page by page with
+ * the bookmark. Deleted shelters are left out unless `includeDeleted` asks for them (CR-277). A missing flag means shown on public, so `visible` also matches docs without it.
+ */
+async function findShelterMastersByPublicVisibility(
+	visibility: 'visible' | 'hidden',
+	includeDeleted: IncludeDeleted
+): Promise<ShelterMaster[]> {
+	const flag = 'feature_flags.public_visible';
+	const selector =
+		visibility === 'hidden'
+			? { _id: SHELTER_MASTER_ID_RANGE, [flag]: false }
+			: {
+					_id: SHELTER_MASTER_ID_RANGE,
+					$or: [{ [flag]: { $exists: false } }, { [flag]: { $ne: false } }]
+				};
+	const docs: ShelterMaster[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const res = await adminRaw(`/${SHELTER_REGISTRY_DB}/_find`, 'POST', {
+			selector,
+			limit: SHELTER_MASTER_FIND_PAGE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status === 404) return [];
+		if (res.status >= 400) throw new ServiceError('INTERNAL', 'Could not read registry');
+		const page = res.data as { docs?: ShelterMaster[]; bookmark?: string } | null;
+		const pageDocs = page?.docs ?? [];
+		// `_find` does not go through the filter of `listShelterMasters`, so a deleted shelter
+		// (CR-277) is dropped here, after the page is read, so the page-size end check is unchanged.
+		docs.push(...pageDocs.filter((d) => keepDeleted(d, includeDeleted)));
+		// A short page is the end; a bookmark that does not move would loop forever.
+		if (
+			pageDocs.length < SHELTER_MASTER_FIND_PAGE ||
+			!page?.bookmark ||
+			page.bookmark === bookmark
+		) {
+			return docs;
+		}
+		bookmark = page.bookmark;
+	}
 }
 
 /**
@@ -96,11 +172,17 @@ export async function listShelterMasters(): Promise<ShelterMaster[]> {
  * scan only when the design doc is missing — a registry provisioned before the
  * view existed and not yet run through `pnpm redeploy:access`.
  */
-export async function findMasterByCode(code: string): Promise<ShelterMaster | null> {
+export async function findMasterByCode(
+	code: string,
+	options: { includeDeleted?: IncludeDeleted } = {}
+): Promise<ShelterMaster | null> {
 	const res = await adminRaw(registryByCodePath(code), 'GET');
 	if (res.status === 200) {
 		const rows = (res.data as { rows?: { doc?: unknown }[] })?.rows ?? [];
-		return (rows[0]?.doc as ShelterMaster) ?? null;
+		const doc = rows[0]?.doc;
+		// CR-277 FR-4/FR-11: a deleted shelter answers like a missing one unless asked for.
+		if (!doc || !keepDeleted(doc, options.includeDeleted ?? false)) return null;
+		return doc as ShelterMaster;
 	}
 	if (res.status === 404) {
 		// Missing database vs missing design doc: fail closed if the design doc is missing
@@ -114,13 +196,16 @@ export async function findMasterByCode(code: string): Promise<ShelterMaster | nu
 /**
  * Find a shelter master by normalized name through the registry view. The
  * import worker uses this keyed lookup instead of scanning every master for
- * each item in a batch.
+ * each item in a batch. Soft-deleted shelters count (they reserve their name); tombstones do not.
  */
 export async function findMasterByName(name: string): Promise<ShelterMaster | null> {
 	const res = await adminRaw(registryByNamePath(name), 'GET');
 	if (res.status === 200) {
 		const rows = (res.data as { rows?: { doc?: unknown }[] })?.rows ?? [];
-		return (rows[0]?.doc as ShelterMaster) ?? null;
+		// CR-277 FR-13: a soft-deleted shelter keeps its name reserved (so a restore cannot clash);
+		// a hard-delete tombstone frees it.
+		const match = rows.find((r) => r.doc && keepDeleted(r.doc, 'soft'))?.doc;
+		return (match as ShelterMaster) ?? null;
 	}
 	if (res.status === 404) {
 		const reason = (res.data as { reason?: string } | null)?.reason ?? '';
@@ -231,16 +316,21 @@ export async function updateMaster<T = void>(
 	) =>
 		| { patch: Partial<ShelterMaster>; meta?: T }
 		| Promise<{ patch: Partial<ShelterMaster>; meta?: T }>,
-	options?: { assertActive?: () => Promise<void> }
+	options?: {
+		assertActive?: () => Promise<void>;
+		/** CR-277: soft delete / restore read a soft-deleted doc; every other edit sees "not found". */
+		includeDeleted?: IncludeDeleted;
+	}
 ): Promise<{ id: string; rev: string; meta?: T; before: ShelterMaster; after: ShelterMaster }> {
 	const MAX_RETRIES = 3;
 	let lastStatus = 0;
 	let lastReason: string | null = null;
 
 	for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
-		const current = await findMasterByCode(code);
+		const current = await findMasterByCode(code, { includeDeleted: options?.includeDeleted });
 		if (!current) {
-			throw new ServiceError('VALIDATION', `Shelter "${code}" not found`);
+			// CR-277 FR-11: a deleted shelter answers 404 like one that does not exist.
+			throw new ServiceError('NOT_FOUND', `Shelter "${code}" not found`);
 		}
 		const migrated = migrate(current);
 		const next = await mutator(migrated);
@@ -429,6 +519,56 @@ export async function mergeShelterSecurity(
 	}
 }
 
+/**
+ * The reverse of {@link mergeShelterSecurity} for member roles: drop `roles` from `db`'s
+ * `_security.members`, under the same lock, leaving every other entry. `'absent'` when the
+ * database does not exist (nothing to remove); `'unchanged'` when no role was there.
+ * CR-277 FR-14 step 2 (catalog scope of a hard-deleted shelter).
+ */
+export async function removeSecurityMemberRoles(
+	db: string,
+	roles: readonly string[]
+): Promise<'removed' | 'unchanged' | 'absent'> {
+	const exists = await adminRaw(`/${db}`, 'GET');
+	if (exists.status === 404) return 'absent';
+	if (exists.status >= 400) {
+		throw new ServiceError('INTERNAL', `${db} read failed (${exists.status})`);
+	}
+	const lock = await acquireSecurityMutationLock(db);
+	try {
+		const current = await adminRaw(`/${db}/_security`, 'GET');
+		if (current.status >= 400) {
+			const detail = (current.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`_security read failed (${current.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+		const existing =
+			(current.data as {
+				admins?: { names?: string[]; roles?: string[] };
+				members?: { names?: string[]; roles?: string[] };
+			} | null) ?? {};
+		const memberRoles = existing.members?.roles ?? [];
+		const kept = memberRoles.filter((r) => !roles.includes(r));
+		if (kept.length === memberRoles.length) return 'unchanged';
+		const put = await adminRaw(`/${db}/_security`, 'PUT', {
+			...existing,
+			members: { ...existing.members, roles: kept }
+		});
+		if (put.status >= 400) {
+			const detail = (put.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`_security write failed (${put.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+		return 'removed';
+	} finally {
+		await releaseSecurityMutationLock(lock);
+	}
+}
+
 function uniq<T>(arr: T[]): T[] {
 	return [...new Set(arr)];
 }
@@ -516,6 +656,20 @@ export async function deployReferralMangoIndexes(db: string): Promise<void> {
 /** Idempotent deploy of the kiosk lookup Mango indexes on a shelter DB. */
 export async function deployKioskLookupMangoIndexes(db: string): Promise<void> {
 	for (const def of KIOSK_LOOKUP_MANGO_INDEXES) {
+		const res = await adminRaw(`/${db}/_index`, 'POST', def);
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+	}
+}
+
+/** Idempotent deploy of the volunteer roster / applicant Mango indexes (#1534, #1605). */
+export async function deployVolunteerMangoIndexes(db: string): Promise<void> {
+	for (const def of VOLUNTEER_MANGO_INDEXES) {
 		const res = await adminRaw(`/${db}/_index`, 'POST', def);
 		if (res.status >= 400) {
 			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
@@ -633,15 +787,20 @@ export async function deployDailySopRoleMangoIndexes(db: string): Promise<void> 
 	}
 }
 
-/** Idempotent deploy of the index behind the meal coverage report's logs-by-day read (#1300). */
+/**
+ * Idempotent deploy of the `distribution_log` indexes: logs by Thai day (meal coverage report,
+ * #1300) and logs by recipient (evacuee profile food tab, #1646).
+ */
 export async function deployDistributionLogDayMangoIndex(db: string): Promise<void> {
-	const res = await adminRaw(`/${db}/_index`, 'POST', DISTRIBUTION_LOG_DAY_MANGO_INDEX);
-	if (res.status >= 400) {
-		const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
-		throw new ServiceError(
-			'INTERNAL',
-			`Mango index ${DISTRIBUTION_LOG_DAY_MANGO_INDEX.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
-		);
+	for (const def of [DISTRIBUTION_LOG_DAY_MANGO_INDEX, DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX]) {
+		const res = await adminRaw(`/${db}/_index`, 'POST', def);
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			throw new ServiceError(
+				'INTERNAL',
+				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
 	}
 }
 

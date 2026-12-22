@@ -14,6 +14,8 @@ import {
 	DEFAULT_SHELTER_FEATURE_FLAGS,
 	DEFAULT_SITE_KIND,
 	validateSiteKindChange,
+	sumOpenZoneCapacity,
+	zoneRuleIssues,
 	type ShelterMaster
 } from '$lib/features/shelters/server';
 import { shelterCodesFromRoles } from '$lib/auth/roles';
@@ -26,6 +28,31 @@ import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
 
 export const prerender = false;
 
+type ZoneList = Parameters<typeof sumOpenZoneCapacity>[0];
+
+function internalZones(body: unknown): ZoneList | null {
+	if (!body || typeof body !== 'object') return null;
+	const record = body as Record<string, unknown>;
+	if (record.is_external === true || !Array.isArray(record.zones)) return null;
+	return record.zones as ZoneList;
+}
+
+function withDerivedCapacity(body: unknown): unknown {
+	const zones = internalZones(body);
+	if (!zones) return body;
+	if (zones.some((zone) => !zone || typeof zone !== 'object')) return body;
+	const zoneIssue = zoneRuleIssues({ is_external: false, zones: zones as never })[0];
+	if (zoneIssue) throw new ServiceError('VALIDATION', zoneIssue.message);
+	const capacity = sumOpenZoneCapacity(zones);
+	if (capacity <= 0) {
+		throw new ServiceError(
+			'VALIDATION',
+			'ความจุศูนย์คำนวณจากผลรวมความจุโซนที่เปิด — ต้องมีโซนที่เปิดและมีความจุรวมมากกว่า 0'
+		);
+	}
+	return { ...(body as Record<string, unknown>), capacity };
+}
+
 /**
  * POST shelter (5-section v3 schema) — provision a shelter; code is auto-assigned.
  * SA (`system_admin`) or Couch `_admin` — provisioning itself runs on admin credentials.
@@ -34,11 +61,13 @@ export const POST: RequestHandler = async ({ request }) => {
 	const caller = await requireSystemAdmin(request.headers.get('cookie'));
 	try {
 		const body = (await request.json().catch(() => ({}))) as unknown;
-		const parsed = createShelterSchema.safeParse(body);
+		const parsed = createShelterSchema.safeParse(withDerivedCapacity(body));
 		if (!parsed.success) {
 			// Zod re-validation on the server (CR-252 FR-5): a 4xx naming the first problem, not a 500.
 			throw new ServiceError('VALIDATION', parsed.error.issues[0]?.message ?? 'ข้อมูลไม่ถูกต้อง');
 		}
+		const zoneIssue = zoneRuleIssues(parsed.data)[0];
+		if (zoneIssue) throw new ServiceError('VALIDATION', zoneIssue.message);
 		const input = parsed.data;
 		const siteKindError = validateSiteKindChange(
 			input.site_kind,

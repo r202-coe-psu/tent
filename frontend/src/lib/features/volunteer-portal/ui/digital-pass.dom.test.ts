@@ -51,7 +51,7 @@ function render(t: VolunteerTicket) {
 
 const cancelButton = () =>
 	[...document.body.querySelectorAll('button')].find((b) =>
-		b.textContent?.includes('ขอยกเลิกการสมัครล่วงหน้า')
+		b.textContent?.includes('ยกเลิกการสมัคร (คืนที่ว่าง')
 	);
 
 beforeEach(() => vi.clearAllMocks());

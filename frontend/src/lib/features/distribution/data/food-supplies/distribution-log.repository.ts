@@ -102,6 +102,15 @@ export interface DistributionLogRepository {
 		to: string
 	): Promise<{ items: DistributionLog[]; skipped: SkippedDoc[] }>;
 	/**
+	 * Every log whose `recipient_id` is `recipientId` in this shelter's db, voided ones included,
+	 * read through `_find` page by page (Mango index `[type, recipient_id, status]`). Logs another
+	 * person collected for them match; logs they collected for others do not (`recipient_id` only).
+	 * Any failed request rejects.
+	 */
+	listByRecipient(
+		recipientId: string
+	): Promise<{ items: DistributionLog[]; skipped: SkippedDoc[] }>;
+	/**
 	 * Batch get by id (`_all_docs` keys, chunked). Ids with no doc are simply absent from `items`;
 	 * malformed docs are reported in `skipped` instead of failing the read.
 	 */
@@ -160,11 +169,33 @@ export class DistributionLogRemoteRepository implements DistributionLogRepositor
 		const { start } = thailandDayBounds(from);
 		const { end } = thailandDayBounds(to);
 		if (end <= start) throw new RangeError(`Range ends before it starts: ${from}..${to}`);
+		return this.findAllPages({
+			type: 'distribution_log',
+			distributed_at: { $gte: start, $lt: end }
+		});
+	}
+
+	async listByRecipient(
+		recipientId: string
+	): Promise<{ items: DistributionLog[]; skipped: SkippedDoc[] }> {
+		// `status` is not filtered: `$gt: null` only puts every indexed field in the selector so
+		// the `[type, recipient_id, status]` index can answer it (voided logs are wanted too).
+		return this.findAllPages({
+			type: 'distribution_log',
+			recipient_id: recipientId,
+			status: { $gt: null }
+		});
+	}
+
+	/** Reads every page of `_find` for `selector` by bookmark; any failed request rejects. */
+	private async findAllPages(
+		selector: Record<string, unknown>
+	): Promise<{ items: DistributionLog[]; skipped: SkippedDoc[] }> {
 		const docs: unknown[] = [];
 		let bookmark: string | undefined;
 		for (;;) {
 			const page = await findDocsPage<unknown>(this.dbName, {
-				selector: { type: 'distribution_log', distributed_at: { $gte: start, $lt: end } },
+				selector,
 				limit: FIND_PAGE_SIZE,
 				...(bookmark ? { bookmark } : {})
 			});

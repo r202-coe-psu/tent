@@ -16,7 +16,7 @@ describe('PUBLIC_DONATIONS_I18N dictionary', () => {
 		expect(t.step1).toBe('ความต้องการ');
 		expect(t.step2).toBe('รายการบริจาค');
 		expect(t.step3).toBe('นัดหมาย');
-		expect(t.step4).toBe('ตั๋วบริจาค');
+		expect(t.step4).toBe('ใบยืนยันการบริจาค');
 	});
 
 	it('returns proper English translations when locale is "en"', () => {

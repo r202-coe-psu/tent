@@ -2,7 +2,7 @@
 title: Password Policy
 status: active
 created: 2026-07-01
-updated: 2026-09-01 # CR-105: Memorable Temporary Passphrase & Security Questions Policy
+updated: 2026-12-12 # CR-276: SM รีเซ็ตรหัสผ่านได้เฉพาะศูนย์ที่ทำงานอยู่ + ดูแลทุกศูนย์ของผู้ใช้ · 2026-09-01 CR-105: Memorable Temporary Passphrase & Security Questions Policy
 note: นโยบายการตั้งรหัสผ่านสำหรับระบบ Smart Shelter
 ---
 
@@ -34,6 +34,7 @@ note: นโยบายการตั้งรหัสผ่านสำห�
 2. **พูลคำศัพท์ (Word Pool):** สุ่มจับคู่จากพูล 100 คำศัพท์ภาษาอังกฤษที่จำง่าย ออกเสียงชัดเจน และไม่กำกวมทางโทรศัพท์/วิทยุสื่อสาร
 3. **ความสอดคล้องกับนโยบาย:** รูปแบบ Passphrase นี้ผ่านเกณฑ์ความยาว $\ge 10$ ตัวอักษร, มีตัวพิมพ์ใหญ่, ตัวพิมพ์เล็ก, ตัวเลข 4 หลัก และเครื่องหมาย `!`
 4. **การบังคับเปลี่ยนรหัสผ่าน:** เมื่อถูกรีเซ็ต เอกสาร `_users` จะถูกตั้งค่า `must_change_password: true` เพื่อบังคับให้ผู้ใช้ต้องตั้งรหัสผ่านถาวรของตนเองทันทีที่เข้าสู่ระบบ
+5. **ขอบเขตของผู้จัดการศูนย์ ([CR-276](../changes/01-core/CR-276-user-write-active-shelter.md) FR-10):** SM รีเซ็ตรหัสผ่าน (และถอด MFA) ได้เฉพาะผู้ใช้ที่มี `shelter:{ศูนย์ที่ทำงานอยู่}` (`?shelter_code=`), ไม่ใช่ SA/SM ของศูนย์ใด และ SM ดูแล**ทุก**ศูนย์ของผู้ใช้คนนั้น — ไม่พบหรืออยู่นอกศูนย์ตอบ `404` เดียวกัน, ไม่ผ่านข้ออื่นตอบ `403`. SM ตั้งรหัสผ่านผ่าน `PUT /api/v1/users` ไม่ได้ (`403`) — ใช้ `POST /api/v1/users/reset-password` ทางเดียว
 
 ---
 
@@ -73,3 +74,4 @@ note: นโยบายการตั้งรหัสผ่านสำห�
 | --- | --- | --- | --- | --- |
 | 2026-07-01 | 1.0 | กำหนดมาตรฐานความยาว 10 ตัวอักษร, พิมพ์ใหญ่, พิมพ์เล็ก, ตัวเลข และอักขระพิเศษ | [CR-027](../changes/01-core/CR-027-user-schema-update-and-password-policy.md) | Soravit Sukkarn |
 | 2026-09-01 | 2.0 | เพิ่มมาตรฐาน Memorable Temporary Passphrase (Admin OTP) และนโยบายคำถามความปลอดภัยสำหรับ Self-Service Recovery | [CR-105](../changes/01-core/CR-105-user-form-redesign-security-questions-and-passphrase-reset.md) | Project Owner |
+| 2026-12-12 | 2.1 | §2 ข้อ 5: ขอบเขตการรีเซ็ตรหัสผ่านของผู้จัดการศูนย์ (ศูนย์ที่ทำงานอยู่, ดูแลทุกศูนย์ของผู้ใช้, `404` นอกศูนย์, ห้ามตั้งรหัสผ่านผ่าน `PUT`) | [CR-276](../changes/01-core/CR-276-user-write-active-shelter.md) | Soravit Sukkarn |

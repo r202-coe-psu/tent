@@ -69,7 +69,7 @@ import { createSessionLotCounterConnector } from './lot-reservation.couch';
 import { assertDonationSlotDeletable, countSlotBookings, slotMode } from '../domain/donation-slot';
 import { ItemMergeError, planItemMerge } from '../domain/item-merge';
 import type { MergeItemsInput, ItemMergeResult } from '../domain/item-merge';
-import { createAuditEntry, type AuditAction } from '$lib/features/shared';
+import { buildAuditEntry, type AuditAction } from '$lib/features/shared';
 import {
 	deriveDonationReceiptLineId,
 	donationShortfall,
@@ -1245,15 +1245,14 @@ export class OperationsRemoteRepository implements OperationsRepository {
 
 		const updated = await this.repo.put(touch(merged));
 		if (auditInput) {
-			const audit = createAuditEntry(
-				{
-					action: auditInput.action,
-					target_type: 'donation_campaign',
-					target_id: campaign._id,
-					reason: auditInput.reason
-				},
-				auditInput.ctx
-			);
+			const audit = buildAuditEntry({
+				actor: auditInput.ctx.createdBy,
+				shelterCode: auditInput.ctx.shelterCode,
+				action: auditInput.action,
+				entityType: 'donation_campaign',
+				entityId: campaign._id,
+				reason: auditInput.reason
+			});
 			await this.repo.put(audit);
 		}
 
@@ -1356,6 +1355,8 @@ export class OperationsRemoteRepository implements OperationsRepository {
 	async listTransfers(filter?: TransferFilter): Promise<StockTransfer[]> {
 		const qs = new URLSearchParams({ shelter_code: getShelterCode() });
 		if (filter?.status) qs.append('status', filter.status);
+		if (filter?.limit !== undefined) qs.append('limit', String(filter.limit));
+		if (filter?.skip !== undefined) qs.append('skip', String(filter.skip));
 		for (const id of filter?.ids ?? []) qs.append('id', id);
 		const res = await fetch(`/api/back-office/transfer?${qs}`, {
 			credentials: 'include',

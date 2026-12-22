@@ -16,7 +16,7 @@ import { ConflictError } from '$lib/utils/errors';
 import type { LanguageCode } from '$lib/utils/language';
 // Deep import on purpose: the `$lib/features/shared` barrel re-exports `.svelte` files, which
 // plain `tsx` cannot load — and `scripts/migrate-closed-shelter-checkout.ts` imports this domain.
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
 import {
 	EVACUEE_SCHEMA_V,
 	type EvacueeConsent,
@@ -207,6 +207,15 @@ export const householdStatusSchema = z.enum([
 	'merged'
 ]);
 export type HouseholdStatus = z.infer<typeof householdStatusSchema>;
+
+export const HOUSEHOLD_STATUS_LABELS: Record<HouseholdStatus, string> = {
+	pre_registered: 'ลงทะเบียนล่วงหน้า',
+	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
+	checked_in: 'เช็คอินแล้ว',
+	checked_out: 'ออกจากศูนย์แล้ว',
+	cancelled: 'ยกเลิก',
+	merged: 'รวมแล้ว'
+};
 
 export const ACTIVE_HOUSEHOLD_STATUSES: readonly HouseholdStatus[] = [
 	'pre_registered',
@@ -2607,20 +2616,19 @@ export function buildShelterCloseCancelAudit(
 	ctx: AuthorContext,
 	context: Record<string, unknown> = {}
 ): AuditEntry {
-	return createAuditEntry(
-		{
-			action: 'other',
-			target_type: 'household',
-			target_id: householdId,
-			reason: SHELTER_CLOSED_REASON,
-			context: {
-				cancelled_member_count: evacueeIds.length,
-				evacuee_ids: [...evacueeIds],
-				...context
-			}
-		},
-		ctx
-	);
+	return buildAuditEntry({
+		actor: ctx.createdBy,
+		shelterCode: ctx.shelterCode,
+		action: 'other',
+		entityType: 'household',
+		entityId: householdId,
+		reason: SHELTER_CLOSED_REASON,
+		context: {
+			cancelled_member_count: evacueeIds.length,
+			evacuee_ids: [...evacueeIds],
+			...context
+		}
+	});
 }
 
 // ---------------------------------------------------------------- display helpers

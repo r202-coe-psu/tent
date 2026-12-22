@@ -43,7 +43,7 @@ describe('OverviewPhaseStrip copy (#1503)', () => {
 		const text = render();
 		expect(text).toContain('ลงทะเบียนล่วงหน้า (รอเข้าศูนย์)');
 		expect(text).toContain('ยังไม่ได้เลือกศูนย์');
-		expect(text).toContain('ลงทะเบียนล่วงหน้าที่ระบุศูนย์แล้ว');
+		expect(text).toContain('ลงทะเบียนล่วงหน้าที่เลือกศูนย์แล้ว');
 		expect(text).toContain('ตอนนี้ 50% · คาดการณ์ 85%');
 		expect(text).not.toMatch(/Pre-reg|ผูกศูนย์|พร้อมรับ/);
 	});

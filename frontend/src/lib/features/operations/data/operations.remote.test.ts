@@ -1469,7 +1469,7 @@ describe('OperationsRemoteRepository.mergeItems (CR-143 §F)', () => {
 		expect(stored).toMatchObject({
 			merged_into: 'item_master:B',
 			deactivated: true,
-			schema_v: 6
+			schema_v: 7
 		});
 		// the destination is untouched
 		expect(
@@ -1807,6 +1807,16 @@ describe('OperationsRemoteRepository — transfer via BFF (CR-059 Flow 1 / T-13)
 			expect.stringContaining('shelter_code=SH001'),
 			expect.objectContaining({ credentials: 'include' })
 		);
+	});
+
+	it('sends limit and skip in the query string (#949)', async () => {
+		fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+
+		await repo.listTransfers({ limit: 50, skip: 100 });
+
+		const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+		expect(url.searchParams.get('limit')).toBe('50');
+		expect(url.searchParams.get('skip')).toBe('100');
 	});
 
 	it('reads ledger transfer refs by id from the transfer API, not the shelter DB (#811)', async () => {

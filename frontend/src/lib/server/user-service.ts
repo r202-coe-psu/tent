@@ -6,6 +6,7 @@ import {
 	isProtectedBootstrapAdmin
 } from '$lib/server/couch-admin';
 import { ServiceError, serviceErrorFromCouch, type Caller } from '$lib/server/couch-admin';
+import { AUDIT_CENTRAL_SCOPE, type AuditActorOption } from '$lib/features/audit-log/server';
 import {
 	SHELTER_MANAGER,
 	STAFF_CAPABILITIES,
@@ -21,6 +22,7 @@ import {
 	managerShelterCodes,
 	mergeShelterAssignment,
 	rolesFromAssignments,
+	rolesWithoutShelter,
 	shelterCodeFromRoles,
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
@@ -33,6 +35,8 @@ import {
 	type RoleGrant
 } from '$lib/auth/role-grants';
 import { assertUsersWritable, isEdgeMode } from '$lib/server/edge-mode';
+import { printingServiceName } from '$lib/server/couch-printing-service';
+import { publicWriterName } from '$lib/server/couch-public-writer';
 import { recordRoleGrantAudit } from '$lib/server/role-grant-audit';
 import { validatePassword, validateProvisionedPassword } from '$lib/server/password-policy';
 import {
@@ -44,7 +48,7 @@ import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
 import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
 
 /**
  * User service — the ONLY module that writes CouchDB `_users` with admin creds.
@@ -559,7 +563,7 @@ export async function createOrMergeUser(
 			if (capabilitiesForShelter(input.roles, code).length === 0) {
 				throw new ServiceError(
 					'VALIDATION',
-					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+					`บัญชีอาสาสมัครไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
 				);
 			}
 		}
@@ -987,6 +991,53 @@ export async function listUsers(caller: Caller): Promise<UserSummary[]> {
 	return all.filter((u) => codes.some((code) => hasShelterScope(u.roles, code)));
 }
 
+/** Roleless technical logins (BFF public writer, printing service) — never a person acting. */
+function technicalAccountNames(): Set<string> {
+	return new Set(
+		[publicWriterName(), printingServiceName(), 'public_writer', 'printing_service'].filter(
+			(name): name is string => !!name
+		)
+	);
+}
+
+/**
+ * Accounts the audit log may be filtered by: those of the shelter (inactive ones and volunteers
+ * too, their entries remain), then the system admins, who act in every shelter. Without a scope,
+ * every account but the technical ones; with the central one, system admins only. `adminsActed`
+ * narrows the system admins to those it returns (for a shelter: the ones its log names). Names
+ * only, no contact/PII.
+ */
+export async function listAuditActors(
+	scope?: string,
+	adminsActed?: (admins: readonly string[]) => Promise<Set<string>>
+): Promise<AuditActorOption[]> {
+	const bootstrap = bootstrapAdminName();
+	const option = (d: CouchUserDoc): AuditActorOption => ({
+		name: d.name,
+		display_name: toSummary(d).display_name ?? null
+	});
+	const byLabel = (a: AuditActorOption, b: AuditActorOption) =>
+		(a.display_name ?? a.name).localeCompare(b.display_name ?? b.name, 'th');
+	const docs = await fetchAllUserDocs();
+	const isAdmin = (d: CouchUserDoc) => d.name === bootstrap || isSystemAdmin(d.roles ?? []);
+	const admins = docs.filter(isAdmin).map(option);
+	// The bootstrap admin lives in CouchDB's config and usually has no `_users` doc.
+	if (!admins.some((a) => a.name === bootstrap)) {
+		admins.push({ name: bootstrap, display_name: null });
+	}
+	const shown = adminsActed ? await adminsActed(admins.map((a) => a.name)) : null;
+	const listedAdmins = shown ? admins.filter((a) => shown.has(a.name)) : admins;
+	const technical = technicalAccountNames();
+	const members = docs
+		.filter((d) => !isAdmin(d) && !technical.has(d.name))
+		.filter((d) => {
+			if (scope === undefined) return true;
+			return scope !== AUDIT_CENTRAL_SCOPE && hasShelterScope(d.roles ?? [], scope);
+		})
+		.map(option);
+	return [...members.sort(byLabel), ...listedAdmins.sort(byLabel)];
+}
+
 /** Minimal colleague entry — enough to pick a handover target, no contact/PII fields. */
 export interface StaffDirectoryEntry {
 	name: string;
@@ -1037,6 +1088,74 @@ function managerMayMutateTarget(caller: Caller, targetRoles: readonly string[]):
 		throw new ServiceError('FORBIDDEN', 'A manager may only manage staff users in their shelter');
 	}
 	return code;
+}
+
+/**
+ * One `404` for "no such account" and "not in the shelter you work in" (CR-276 FR-14): a phone
+ * number is the username, so a different answer would let a manager probe other shelters.
+ */
+export const MANAGED_TARGET_NOT_FOUND = 'ไม่พบผู้ใช้';
+
+/**
+ * Read the target of a manager's per-user action (reset password, MFA unlink, staff card —
+ * CR-276 FR-9..14). Missing, soft-deleted (CR-171), replication accounts and accounts without
+ * `shelter:{shelter the caller works in}` all throw the same `NOT_FOUND`, before any other rule
+ * (volunteer `409`, manager/SA `403`, …) so none of those leak that the account exists. The
+ * bootstrap admin is answered as not found too (CR-276 Acceptance), never `403`.
+ */
+export async function readManagerTarget(caller: Caller, name: string): Promise<CouchUserDoc> {
+	const code = activeManagerShelter(caller);
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	const missingDb =
+		got.status === 404 &&
+		(got.data as { reason?: string } | null)?.reason === 'Database does not exist.';
+	if (missingDb || (got.status >= 400 && got.status !== 404)) {
+		throw serviceErrorFromCouch('read user', got.status, got.data);
+	}
+	const doc = got.status === 404 ? null : (got.data as CouchUserDoc);
+	if (doc && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		logBlockedBootstrapAdmin(caller.name, name, 'manager action');
+	}
+	if (
+		!doc ||
+		!code ||
+		isDeletedUserDoc(doc) ||
+		isReplUserDoc(doc) ||
+		isProtectedBootstrapAdmin(doc, bootstrapAdminName()) ||
+		!hasShelterScope(doc.roles ?? [], code)
+	) {
+		throw new ServiceError('NOT_FOUND', MANAGED_TARGET_NOT_FOUND);
+	}
+	return doc;
+}
+
+/**
+ * Every shelter the target belongs to must be one the caller manages (CR-276 FR-10 step 3,
+ * CR-211 FR-SQR-12): otherwise a manager could pull an SH001 staff into SH002, reset the password
+ * or unlink MFA, sign in as them and act in SH001.
+ */
+export function assertManagerCoversTarget(
+	caller: Caller,
+	targetRoles: readonly string[],
+	message: string
+): void {
+	const managed = managerShelterCodes(caller.roles);
+	const targetCodes = shelterCodesFromRoles(targetRoles);
+	if (targetCodes.length === 0 || targetCodes.some((code) => !managed.includes(code))) {
+		throw new ServiceError('FORBIDDEN', message);
+	}
+}
+
+/** A manager's reset / MFA unlink of `name` (CR-276 FR-10): `404` first, then the `403` rules. */
+async function readTargetForCredentialChange(caller: Caller, name: string): Promise<CouchUserDoc> {
+	const doc = await readManagerTarget(caller, name);
+	managerMayMutateTarget(caller, doc.roles ?? []);
+	assertManagerCoversTarget(
+		caller,
+		doc.roles ?? [],
+		'A manager may only change sign-in for users whose every shelter they manage'
+	);
+	return doc;
 }
 
 /** Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain. */
@@ -1093,6 +1212,68 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
 }
 
+// ===== Shelter hard delete (CR-277 FR-14 step 1, FR-16) =====
+
+/** Does this account hold anything of the shelter — a role or a time-limited grant? */
+function holdsShelter(doc: CouchUserDoc, code: string): boolean {
+	const roles = doc.roles ?? [];
+	return (
+		rolesWithoutShelter(roles, code).length !== roles.length ||
+		(doc.role_grants ?? []).some((g) => g.shelter_code === code)
+	);
+}
+
+/** Every account (deleted ones too — they may still carry grants) except repl:* (#1298). */
+async function fetchUserDocsHolding(code: string): Promise<CouchUserDoc[]> {
+	const res = await adminRaw('/_users/_all_docs?include_docs=true', 'GET');
+	if (res.status >= 400) throw serviceErrorFromCouch('list users', res.status, res.data);
+	const rows = (res.data as { rows?: { id: string; doc: CouchUserDoc }[] })?.rows ?? [];
+	return rows
+		.filter((r) => r.id.startsWith(USER_PREFIX) && r.doc && !isReplUserDoc(r.doc))
+		.map((r) => r.doc)
+		.filter((doc) => holdsShelter(doc, code));
+}
+
+/** How many accounts a hard delete of the shelter would take its roles from (FR-23 dialog). */
+export async function countUsersHoldingShelter(code: string): Promise<number> {
+	return (await fetchUserDocsHolding(code)).length;
+}
+
+/**
+ * FR-14 step 1: take the shelter's `shelter:{code}`, `{code}:*` roles and `role_grants` off every
+ * account. `edge_shelters` keeps the code (CR-171 FR-2, append-only) and an account left with no
+ * shelter stays as it is (FR-16, D-5). The grants are not audited per grant: that audit lives in
+ * `shelter_{code}`, which the hard delete removes next. Idempotent — a re-run finds nobody left.
+ * Returns how many accounts changed.
+ */
+export async function stripShelterFromAllUsers(code: string): Promise<number> {
+	assertUsersWritable();
+	let changed = 0;
+	for (const listed of await fetchUserDocsHolding(code)) {
+		for (let attempt = 0; ; attempt++) {
+			const doc =
+				attempt === 0 ? listed : await readUserDocIncludingDeleted(listed.name, 'read user');
+			if (!holdsShelter(doc, code)) break;
+			const roles = rolesWithoutShelter(doc.roles ?? [], code);
+			const updated: CouchUserDoc = {
+				...doc,
+				roles,
+				...(doc.role_grants !== undefined
+					? { role_grants: doc.role_grants.filter((g) => g.shelter_code !== code) }
+					: {}),
+				shelter_id: shelterCodeFromRoles(roles),
+				edge_shelters: nextEdgeShelters(doc, roles)
+			};
+			const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', updated);
+			if (res.status === 409 && attempt < 3) continue;
+			if (res.status >= 400) throw serviceErrorFromCouch('update user', res.status, res.data);
+			changed++;
+			break;
+		}
+	}
+	return changed;
+}
+
 /** How a save checks roles it newly gives a volunteer account (CR-221 A1-7). Required: no default. */
 export type VolunteerRoleOptions = {
 	/**
@@ -1144,7 +1325,7 @@ export async function updateUser(
 		doc.personnel_type === 'volunteer' &&
 		input.active !== (doc.active ?? true)
 	) {
-		throw new ServiceError('FORBIDDEN', 'บัญชีจิตอาสาใช้การถอนสิทธิ์ในศูนย์แทนการปิดบัญชี');
+		throw new ServiceError('FORBIDDEN', 'บัญชีอาสาสมัครใช้การถอนสิทธิ์ในศูนย์แทนการปิดบัญชี');
 	}
 
 	// One volunteer profile, one account (CR FR-5b) — also when an edit relinks the profile.
@@ -1155,6 +1336,14 @@ export async function updateUser(
 	let nextRoles = input.roles;
 
 	if (!caller.isSA) {
+		// Another user's password goes through reset-password only, which checks the manager covers
+		// every shelter of the target (CR-276 FR-10) — closes "add to my shelter, then set password".
+		if (input.password !== undefined || input.must_change_password !== undefined) {
+			throw new ServiceError(
+				'FORBIDDEN',
+				'A manager may not set a password here; use reset password instead'
+			);
+		}
 		const code = managerMayMutateTarget(caller, doc.roles ?? []);
 		if (!hasShelterScope(doc.roles ?? [], code)) {
 			// Add-from-outside: a target not yet in this shelter may only be pulled in via `roles`.
@@ -1214,7 +1403,7 @@ export async function updateUser(
 			if (capabilitiesForShelter(rawRoles, code).length === 0) {
 				throw new ServiceError(
 					'VALIDATION',
-					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+					`บัญชีอาสาสมัครไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
 				);
 			}
 		}
@@ -1442,17 +1631,14 @@ export async function resetUserPasswordByAdmin(
 	caller: Caller
 ): Promise<{ temporary_password: string; user: CouchUserDoc }> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'read user');
-
-	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
-		rejectBootstrapMutation(caller, name, 'reset password');
-	}
-
-	if (!caller.isSA) {
-		const code = managerMayMutateTarget(caller, doc.roles ?? []);
-		if (!hasShelterScope(doc.roles ?? [], code)) {
-			throw new ServiceError('FORBIDDEN', 'A manager may only reset users in their own shelter');
+	let doc: CouchUserDoc;
+	if (caller.isSA) {
+		doc = await readUserDoc(name, 'read user');
+		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+			rejectBootstrapMutation(caller, name, 'reset password');
 		}
+	} else {
+		doc = await readTargetForCredentialChange(caller, name);
 	}
 
 	const temporary_password = generateTemporaryPassphrase();
@@ -1639,20 +1825,13 @@ export async function linkGoogleMfa(
 /** Clear Google MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
 export async function unlinkGoogleMfa(name: string, caller?: Caller): Promise<void> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'unlink google mfa');
-
-	if (caller) {
-		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+	let doc: CouchUserDoc;
+	if (caller && !caller.isSA) {
+		doc = await readTargetForCredentialChange(caller, name);
+	} else {
+		doc = await readUserDoc(name, 'unlink google mfa');
+		if (caller && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
 			rejectBootstrapMutation(caller, name, 'unlink google mfa');
-		}
-		if (!caller.isSA) {
-			const code = managerMayMutateTarget(caller, doc.roles ?? []);
-			if (!hasShelterScope(doc.roles ?? [], code)) {
-				throw new ServiceError(
-					'FORBIDDEN',
-					'A manager may only unlink MFA for users in their own shelter'
-				);
-			}
 		}
 	}
 
@@ -1758,20 +1937,13 @@ export async function linkThaidMfa(
 /** Clear ThaID MFA link. Pass `caller` for admin/manager authz; omit for self-service. */
 export async function unlinkThaidMfa(name: string, caller?: Caller): Promise<void> {
 	assertUsersWritable();
-	const doc = await readUserDoc(name, 'unlink thaid mfa');
-
-	if (caller) {
-		if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+	let doc: CouchUserDoc;
+	if (caller && !caller.isSA) {
+		doc = await readTargetForCredentialChange(caller, name);
+	} else {
+		doc = await readUserDoc(name, 'unlink thaid mfa');
+		if (caller && isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
 			rejectBootstrapMutation(caller, name, 'unlink thaid mfa');
-		}
-		if (!caller.isSA) {
-			const code = managerMayMutateTarget(caller, doc.roles ?? []);
-			if (!hasShelterScope(doc.roles ?? [], code)) {
-				throw new ServiceError(
-					'FORBIDDEN',
-					'A manager may only unlink MFA for users in their own shelter'
-				);
-			}
 		}
 	}
 
@@ -1870,21 +2042,20 @@ export async function recordUserConsent(
 	}
 
 	// Record audit entry in central_ops
-	const auditDoc = createAuditEntry(
-		{
-			action: 'privacy_change',
-			target_type: 'user',
-			target_id: `org.couchdb.user:${username}`,
-			reason: 'PDPA and Non-disclosure Agreement accepted',
-			context: {
-				version: CURRENT_CONSENT_VERSION,
-				personnel_type: doc.personnel_type ?? null,
-				roles: doc.roles ?? []
-			},
-			occurred_at: nowIso
+	const auditDoc = buildAuditEntry({
+		actor: username,
+		shelterCode: 'central',
+		action: 'privacy_change',
+		entityType: 'user',
+		entityId: `org.couchdb.user:${username}`,
+		reason: 'PDPA and Non-disclosure Agreement accepted',
+		context: {
+			version: CURRENT_CONSENT_VERSION,
+			personnel_type: doc.personnel_type ?? null,
+			roles: doc.roles ?? []
 		},
-		{ shelterCode: 'central', createdBy: username, roles: doc.roles ?? [] }
-	);
+		occurredAt: nowIso
+	});
 
 	try {
 		const auditRes = await adminRaw(`/central_ops/${auditDoc._id}`, 'PUT', auditDoc);

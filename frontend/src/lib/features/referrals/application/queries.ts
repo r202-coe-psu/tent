@@ -41,6 +41,13 @@ export const referralKeys = {
 	detail: (id: string) => [...referralKeys.details(), id] as const,
 	batches: () => [...referralKeys.all, 'batch', getShelterCode()] as const,
 	batch: (id: string) => [...referralKeys.all, 'batch', getShelterCode(), id] as const,
+	/**
+	 * Flat list of one evacuee's referrals. Deliberately not under `lists()`: those hold infinite
+	 * pages, and `findCachedReferral` / `replaceReferralInPages` expect that shape.
+	 */
+	byEvacuee: (evacueeId: string) => [...referralKeys.byEvacueeAll(), evacueeId] as const,
+	/** Prefix of every `byEvacuee` key of the current shelter (live-update invalidation). */
+	byEvacueeAll: () => [...referralKeys.all, 'by-evacuee', getShelterCode()] as const,
 	/** Under `all`, so every referral mutation's `invalidateQueries(all)` refreshes the marks. */
 	activeFor: (evacueeIds: readonly string[]) =>
 		[...referralKeys.all, 'active', getShelterCode(), activeLookupKey(evacueeIds)] as const
@@ -54,8 +61,10 @@ export type ReferralPagesParams = {
 	direction: ReferralDirectionFilter;
 	status?: ReferralStatus;
 	sort?: ReferralFilter['sort'];
-	/** `m5` = OneData M5 batches only. */
+	/** Channel filter (CR-274 FR-4a): `m5` or `tracking`; either limits to medical-emergency. */
 	dispatchMode?: ReferralFilter['dispatch_mode'];
+	/** One referral type; omitted = medical-emergency + capacity (CR-274 FR-4). */
+	referralType?: ReferralFilter['referral_type'];
 };
 
 /** Next bookmark to fetch, or `undefined` when the last page was reached. */
@@ -80,8 +89,14 @@ export function replaceReferralInPages(
 /** Server-paged referral list for one direction (+ optional status), loaded via `bookmark`. */
 export const useReferralPages = (params: () => ReferralPagesParams) =>
 	createInfiniteQuery(() => {
-		const { direction, status, sort, dispatchMode } = params();
-		const filter: ReferralFilter = { direction, status, sort, dispatch_mode: dispatchMode };
+		const { direction, status, sort, dispatchMode, referralType } = params();
+		const filter: ReferralFilter = {
+			direction,
+			status,
+			sort,
+			dispatch_mode: dispatchMode,
+			referral_type: referralType
+		};
 		return {
 			queryKey: referralKeys.list(filter),
 			initialPageParam: undefined as string | undefined,
@@ -90,6 +105,14 @@ export const useReferralPages = (params: () => ReferralPagesParams) =>
 			getNextPageParam: getNextReferralPageParam
 		};
 	});
+
+/** Every referral of one evacuee in the active shelter, both directions, newest first. */
+export const useEvacueeReferrals = (evacueeId: () => string, enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: referralKeys.byEvacuee(evacueeId()),
+		queryFn: () => referralRepository().list({ evacuee_id: evacueeId() }),
+		enabled: enabled() && !!evacueeId()
+	}));
 
 export const useReferral = (id: () => string, enabled: () => boolean = () => true) => {
 	const queryClient = useQueryClient();
@@ -267,14 +290,16 @@ export function useBulkTransition(queryClient: QueryClient) {
 }
 
 /**
- * Query keys a referral change event invalidates (F-09): lists and batches, plus that one detail
+ * Query keys a referral change event invalidates (F-09): lists, batches and every per-evacuee list, plus that one detail
  * when the doc id is known (every detail otherwise) — never unrelated referral caches.
  */
 export function referralKeysForChange(docId?: string): (readonly unknown[])[] {
 	return [
 		referralKeys.lists(),
 		referralKeys.batches(),
-		docId ? referralKeys.detail(docId) : referralKeys.details()
+		docId ? referralKeys.detail(docId) : referralKeys.details(),
+		// The evacuee-profile referral tab: one evacuee's list, whoever else changed it.
+		referralKeys.byEvacueeAll()
 	];
 }
 

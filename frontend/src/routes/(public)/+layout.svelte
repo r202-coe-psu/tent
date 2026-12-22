@@ -10,6 +10,8 @@
 	const isShelterSearch = $derived(
 		page.url.pathname === '/shelters' || page.url.pathname === '/shelters/'
 	);
+	// Partner logos sit above the footer on the home page only (#1730).
+	const isHome = $derived(page.url.pathname === '/');
 	const isVolunteerPortal = $derived(
 		page.url.pathname === '/volunteer/portal' ||
 			page.url.pathname === '/volunteers/portal' ||
@@ -30,7 +32,7 @@
 			{@render children?.()}
 		</main>
 		{#if !isShelterSearch}
-			<PublicFooter configData={data.configData} />
+			<PublicFooter configData={data.configData} showPartners={isHome} />
 		{/if}
 	</div>
 {/if}

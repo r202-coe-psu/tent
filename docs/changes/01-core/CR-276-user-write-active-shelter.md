@@ -1,9 +1,9 @@
 ---
 id: CR-276 # renumbered from draft-user-write-active-shelter
 title: จัดการผู้ใช้ (User Management) ตรวจสิทธิ์ SM ในศูนย์ที่ทำงานอยู่ แทนศูนย์แรก
-status: approved
+status: done
 date: 2026-11-11
-updated: 2026-12-11
+updated: 2026-12-12
 requested_by: RBAC audit follow-ups (#473 → #477 ส่วน user management; #1560 reset-password / staff-card / MFA unlink)
 decided_by: "Soravit Sukkarn (Team Lead)"
 decision_date: 2026-12-11
@@ -12,8 +12,8 @@ affects:
   - docs/prd/role-permission-matrix.md §3 แถว User Management (ไม่เปลี่ยนตาราง — ดู "Why")
   - docs/prd/role-permission-matrix.md §3.1 บัตร QR เจ้าหน้าที่ (FR-11 แคบลง, FR-12 + ศูนย์ที่ resolve — แก้แล้วใน PR นี้)
   - docs/changes/03-C-supply/CR-211-staff-qr-card.md (ส่วนที่ปรับ A3 — FR-SQR-11/12 ตาม FR-11/12/14)
-  - docs/data/api-contract.md §2.5 บัตร QR เจ้าหน้าที่ (แก้แล้วใน PR นี้) และ blockquote กติกา user management ใน §3 (ยังไม่มี reset-password — อัปเดตพร้อมตอน build)
-  - docs/data/password-policy.md §2 (SM รีเซ็ตรหัสผ่านให้ผู้ใช้ — เพิ่มเงื่อนไขศูนย์ที่ resolve; อัปเดตพร้อมตอน build)
+  - docs/data/api-contract.md §2.5 บัตร QR เจ้าหน้าที่ (แก้แล้วใน PR นี้) และ blockquote กติกา user management ใน §3 (อัปเดตแล้วใน #1560)
+  - docs/data/password-policy.md §2 (SM รีเซ็ตรหัสผ่านให้ผู้ใช้ — เพิ่มเงื่อนไขศูนย์ที่ resolve; อัปเดตแล้วใน #1560)
   - frontend/src/lib/server/couch-admin.ts (authorizeUserWrite, assertCanGrant, activeManagerShelter)
   - frontend/src/lib/server/user-service.ts (createOrMergeUser, listUsers, managerMayMutateTarget → updateUser/deleteUser/resetUserPasswordByAdmin/unlinkGoogleMfa/unlinkThaidMfa, การตรวจ permanent_roles)
   - frontend/src/lib/server/staff-card-service.ts (getStaffCardForAdmin, rotateStaffCard) — #1560
@@ -31,7 +31,7 @@ affects:
 
 > **สรุป (TL;DR)**
 >
-> - **สถานะ:** FR-1..7 merged (#1523, `28fba4ec9`) · FR-5 ส่วน prefix ของ role และ FR-8..14 รอ build (#1560)
+> - **สถานะ:** done — FR-1..7 merged (#1523, `28fba4ec9`) · FR-5 ส่วน prefix ของ role และ FR-8..14 build แล้ว (#1560)
 > - **เปลี่ยนอะไร:** งานเขียนผู้ใช้ (สร้าง/merge/แก้/ลบ/ดูรายชื่อผู้ใช้ และรีเซ็ตรหัสผ่าน/ดู-ออก QR บัตรเจ้าหน้าที่/ถอด MFA — #1560) ของ SM ที่ดูแลหลายศูนย์ ต้องตรวจและใช้ศูนย์ที่ระบุใน request (`shelter_code`) แทนศูนย์แรกใน roles
 > - **เพื่อใคร/ทำไม:** SM หลายศูนย์ ปัจจุบันถูกผูกกับศูนย์แรก ทำให้จัดการผู้ใช้ของศูนย์อื่นที่ตนเป็น SM ไม่ได้ และ grant ผิดศูนย์ได้
 > - **dev ต้อง build (ที่เหลือ):** route ของ #1560 (FR-9..14) ส่ง active shelter เข้า `authorizeUserWrite` → service (รวม `staff-card-service`) และ client ส่ง `shelter_code`; reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย และ `PUT /api/v1/users` ของ non-SA ห้ามส่ง `password`/`must_change_password` (FR-10); เป้าหมายนอกศูนย์หรือไม่พบตอบ `404` เดียวกันก่อนตรวจเงื่อนไขอื่นทั้งหมด (FR-14); `assertCanGrant` ตรวจ prefix ของทุก role (FR-5)
@@ -58,7 +58,7 @@ affects:
 - **FR-3** — non-SA ไม่ส่ง `shelter_code`: นับเฉพาะศูนย์ที่ถือ `shelter_manager` (ไม่นับศูนย์ที่เป็นแค่ staff) — หลายศูนย์ → `422` (`VALIDATION`); ศูนย์เดียว → ใช้ศูนย์นั้น; ไม่มีศูนย์ที่เป็น SM เลย → `403`
 - **FR-4** — `createOrMergeUser` (ทาง CONFLICT merge), `listUsers`, `managerMayMutateTarget` (ใช้ใน `updateUser`/`deleteUser`) และการตรวจ `permanent_roles` ใน `updateUser` ต้องใช้ศูนย์ที่ resolve แล้วจาก FR-1 ไม่ใช้ `managerShelterCodes(...)[0]`; `listUsers` ของ SM คืนเฉพาะผู้ใช้ของศูนย์นั้น (เดิมคืนทุกศูนย์ที่ดูแล)
 - **FR-5** — SM grant/แก้ role ได้เฉพาะเมื่อ **ทุก role ที่มี prefix ศูนย์** (ทั้ง `shelter:{code}` และ `{code}:<capability>`) เป็นศูนย์ที่ resolve; มี role ของศูนย์อื่นแม้แต่ตัวเดียว → `403`; กฎเดิม "เฉพาะ staff, ห้าม shelter_manager/system_admin" คงเดิม
-  - **สถานะ:** #1523 บังคับแล้วเฉพาะ entry `shelter:{code}` (`assertCanGrant` เทียบ `shelterCodesFromRoles` กับ `activeManagerShelter`) ส่วน `{code}:<capability>` ของศูนย์อื่น **โค้ดยังไม่ตรวจ** — เช่น roles `["shelter:SH002","SH002:registration_staff","SH001:registration_staff"]` ยังผ่าน (`isStaffOnly` ตรวจแค่ว่าเป็น role ระดับ staff) ส่วนนี้เป็น requirement ที่ต้อง build ใน #1560
+  - **สถานะ:** #1523 บังคับเฉพาะ entry `shelter:{code}`; #1560 เพิ่มการตรวจ `{code}:<capability>` ใน `assertCanGrant` แล้ว — roles `["shelter:SH002","SH002:registration_staff","SH001:registration_staff"]` ได้ `403`
   - **ทำไม:** role `SH001:…` ที่ติดมายังไม่มีผลเพราะไม่มี `shelter:SH001` แต่จะค้างใน `_users` และเริ่มมีผลทันทีเมื่อมีคนเพิ่ม `shelter:SH001` ให้ผู้ใช้คนนี้ภายหลัง
 - **FR-5a** — SM ห้ามแก้/ลบ/รีเซ็ตรหัสผ่าน/ถอด MFA ของผู้ใช้ที่เป็น `shelter_manager` ใน**ศูนย์ใดก็ได้** (ไม่จำกัดเฉพาะศูนย์ที่ caller ดูแล) เพราะการแก้รวมถึงยึดบัญชีได้ — มีแค่ SA ที่แก้ SM ได้ (รวมถึงการเพิ่ม role ในศูนย์ตนให้ SM ศูนย์อื่น)
   - **แก้ไขตัวเอง:** ผลของกฎนี้คือ SM แก้/ลบ/รีเซ็ตรหัสผ่านของตนเองผ่าน `/api/v1/users` และ `/api/v1/users/reset-password` ไม่ได้ (ตนเองเป็น `shelter_manager`) — การเปลี่ยนรหัสผ่านและถอด MFA ของตนเองใช้ทาง self-service แยก (ไม่ผ่าน `authorizeUserWrite`, ดู FR-9) และไม่เปลี่ยน
@@ -148,3 +148,4 @@ N/A — ไม่เปลี่ยนรูป doc ที่ persist; ไม่
 - 2026-12-11 — Jackyzaz ตัดสิน Open questions ใน PR #1650: (1) ก — reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย (FR-10 ข้อ 3) · (2) นอกศูนย์ตอบ `404` รวมกับไม่พบ (FR-14 ใหม่) · (3) ก — FR-11 แคบลงเหลือศูนย์ที่ resolve และแก้ CR-211 (ส่วนที่ปรับ A3), matrix §3.1, api-contract §2.5 ใน PR นี้ · (4) ถอด SM คนสุดท้ายไม่ทำใน CR นี้; ตัด NEEDS DECISION และ Open questions ออก แทนด้วยผลการตัดสิน
 - 2026-12-11 — แก้ตาม review รอบ 2 ของ PR #1650: ปิดช่องยึดบัญชีข้ามศูนย์คู่กันบน `PUT /api/v1/users` (`updateUser` ของ non-SA ห้ามส่ง `password`/`must_change_password` → `403`, ใช้ `reset-password` ตาม FR-10 ทางเดียว); ขยาย FR-14 ให้ชัดว่าตรวจ `404` (รวม soft-delete/repl user ใน `staff-card-service.ts`) ก่อน `isProtectedBootstrapAdmin` (`403`) และ `409 CONFLICT` บัญชีจิตอาสา; แก้เลขข้อ `FR-8..14` ที่ตกหล่นใน TL;DR, FR-8, Acceptance และระบุสถานะเอกสารที่เหลือใน `affects`
 - 2026-12-11 — **approved (Soravit Sukkarn, Team Lead)** — อนุมัติ CR ใน PR #1650, รันเลข `CR-276` จาก `draft-user-write-active-shelter`, ย้ายเข้าหมวด `01-core/`
+- 2026-12-12 — **done** — build FR-5 (prefix ของ `{code}:<capability>`) และ FR-8..14 ใน #1560: 5 route รับ `?shelter_code=`, ตอบ `404` เดียวกันสำหรับไม่พบ/นอกศูนย์ที่ resolve (รวม bootstrap admin) ก่อนเงื่อนไขอื่น, reset/unlink ต้องดูแลทุกศูนย์ของเป้าหมาย, `PUT /api/v1/users` ของ non-SA ห้ามส่ง `password`/`must_change_password`, client 5 ฟังก์ชันส่ง `shelter_code`; อัปเดต api-contract §3 และ password-policy §2 ตาม `affects`

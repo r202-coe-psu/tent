@@ -71,9 +71,22 @@ describe('footer logo actions', () => {
 		expect(mockCreate).toHaveBeenCalledWith(
 			'sa',
 			'3-a',
-			{ alt_th: 'มอ.', alt_en: '', link_url: '', is_published: true },
+			{ alt_th: 'มอ.', alt_en: '', link_url: '', is_published: true, tier: 'primary' },
 			expect.objectContaining({ contentType: 'image/png' })
 		);
+	});
+
+	it('createLogo passes the chosen tier; an unknown tier is 422 (#1730)', async () => {
+		mockAuthorize.mockResolvedValue(SA as never);
+		const image = new File([PNG], 'psu.png', { type: 'image/png' });
+
+		await actions.createLogo(formRequest('createLogo', logoForm({ image, tier: 'secondary' })));
+		expect(mockCreate.mock.calls[0][2]).toMatchObject({ tier: 'secondary' });
+
+		const bad = await actions.createLogo(
+			formRequest('createLogo', logoForm({ image, tier: 'gold' }))
+		);
+		expect(bad).toMatchObject({ status: 422 });
 	});
 
 	it('createLogo without an image is 422', async () => {

@@ -609,7 +609,7 @@ describe('staff card administration', () => {
 
 			const err = await rejection(rotateStaffCard(systemAdmin, 'vol@x.com'));
 
-			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรจิตอาสา' });
+			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรอาสาสมัคร' });
 			expect(puts).toEqual([]);
 		});
 
@@ -620,26 +620,38 @@ describe('staff card administration', () => {
 
 			const err = await rejection(rotateStaffCard(systemAdmin, 'vol@x.com'));
 
-			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรจิตอาสา' });
+			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรอาสาสมัคร' });
 			expect(puts).toEqual([]);
 		});
 
-		it.each([
-			['a shelter the manager does not manage', ['shelter:SH001', 'shelter:SH002']],
-			['only a shelter the manager does not manage', ['shelter:SH002', 'SH002:registration_staff']]
-		])('forbids a manager from rotating staff who also belong to %s', async (_label, roles) => {
+		it('answers NOT_FOUND to a manager rotating staff of only a shelter they do not work in (CR-276 FR-14)', async () => {
 			usersDb['org.couchdb.user:somchai@x.com'] = staffUser('somchai@x.com', {
-				roles,
+				roles: ['shelter:SH002', 'SH002:registration_staff'],
 				staff_token_hash: HASH_A
 			});
 
 			const err = await rejection(rotateStaffCard(managerSH001, 'somchai@x.com'));
 
-			expect(err.code).toBe('FORBIDDEN');
+			expect(err).toMatchObject({ code: 'NOT_FOUND', message: 'ไม่พบผู้ใช้' });
 			expect(puts).toEqual([]);
 		});
 
-		it('forbids a manager from rotating a user who belongs to no shelter', async () => {
+		it.each([['a shelter the manager does not manage', ['shelter:SH001', 'shelter:SH002']]])(
+			'forbids a manager from rotating staff who also belong to %s',
+			async (_label, roles) => {
+				usersDb['org.couchdb.user:somchai@x.com'] = staffUser('somchai@x.com', {
+					roles,
+					staff_token_hash: HASH_A
+				});
+
+				const err = await rejection(rotateStaffCard(managerSH001, 'somchai@x.com'));
+
+				expect(err.code).toBe('FORBIDDEN');
+				expect(puts).toEqual([]);
+			}
+		);
+
+		it('answers NOT_FOUND to a manager rotating a user who belongs to no shelter', async () => {
 			usersDb['org.couchdb.user:floating@x.com'] = staffUser('floating@x.com', {
 				roles: [],
 				staff_token_hash: HASH_A
@@ -647,7 +659,7 @@ describe('staff card administration', () => {
 
 			const err = await rejection(rotateStaffCard(managerSH001, 'floating@x.com'));
 
-			expect(err.code).toBe('FORBIDDEN');
+			expect(err.code).toBe('NOT_FOUND');
 			expect(puts).toEqual([]);
 		});
 
@@ -784,16 +796,19 @@ describe('staff card administration', () => {
 		it.each([
 			['a manager of an unrelated shelter', otherShelterManager, ['shelter:SH001']],
 			['a manager when the user belongs to no shelter', managerSH001, []]
-		])('forbids %s from fetching the card', async (_label, caller, roles) => {
-			usersDb['org.couchdb.user:somchai@x.com'] = staffUser('somchai@x.com', {
-				roles,
-				staff_token_hash: HASH_A
-			});
+		])(
+			'answers NOT_FOUND to %s fetching the card (CR-276 FR-14)',
+			async (_label, caller, roles) => {
+				usersDb['org.couchdb.user:somchai@x.com'] = staffUser('somchai@x.com', {
+					roles,
+					staff_token_hash: HASH_A
+				});
 
-			const err = await rejection(getStaffCardForAdmin(caller, 'somchai@x.com'));
+				const err = await rejection(getStaffCardForAdmin(caller, 'somchai@x.com'));
 
-			expect(err.code).toBe('FORBIDDEN');
-		});
+				expect(err).toMatchObject({ code: 'NOT_FOUND', message: 'ไม่พบผู้ใช้' });
+			}
+		);
 
 		it.each([
 			['another manager of the same shelter', ['shelter:SH001', 'SH001:shelter_manager']],
@@ -855,7 +870,7 @@ describe('staff card administration', () => {
 
 			const err = await rejection(getStaffCardForAdmin(systemAdmin, 'vol@x.com'));
 
-			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรจิตอาสา' });
+			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรอาสาสมัคร' });
 		});
 
 		it('rejects a volunteer-type user without a linked profile as CONFLICT', async () => {
@@ -866,7 +881,99 @@ describe('staff card administration', () => {
 
 			const err = await rejection(getStaffCardForAdmin(systemAdmin, 'vol@x.com'));
 
-			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรจิตอาสา' });
+			expect(err).toMatchObject({ code: 'CONFLICT', message: 'ผู้ใช้นี้ใช้บัตรอาสาสมัคร' });
+		});
+	});
+
+	describe('a manager of SH001 + SH002 working in SH002 (CR-276 FR-11/12/14)', () => {
+		const inSH002: Caller = {
+			name: 'multi@x.com',
+			roles: ['shelter:SH001', 'SH001:shelter_manager', 'shelter:SH002', 'SH002:shelter_manager'],
+			isSA: false,
+			shelterCode: 'SH002'
+		};
+		const sh002Staff = ['shelter:SH002', 'SH002:registration_staff'];
+		const sh001Staff = ['shelter:SH001', 'SH001:registration_staff'];
+
+		it('fetches and rotates the card of staff in SH002', async () => {
+			usersDb['org.couchdb.user:a@x.com'] = staffUser('a@x.com', {
+				roles: sh002Staff,
+				staff_token_hash: HASH_A
+			});
+
+			await expect(getStaffCardForAdmin(inSH002, 'a@x.com')).resolves.toMatchObject({
+				name: 'a@x.com'
+			});
+			await rotateStaffCard(inSH002, 'a@x.com');
+			expect(puts).toHaveLength(1);
+		});
+
+		it('answers staff of only SH001 exactly like an unknown account, on both routes', async () => {
+			usersDb['org.couchdb.user:a@x.com'] = staffUser('a@x.com', {
+				roles: sh001Staff,
+				staff_token_hash: HASH_A
+			});
+
+			const outside = [
+				await rejection(getStaffCardForAdmin(inSH002, 'a@x.com')),
+				await rejection(rotateStaffCard(inSH002, 'a@x.com'))
+			];
+			const unknown = [
+				await rejection(getStaffCardForAdmin(inSH002, 'nobody@x.com')),
+				await rejection(rotateStaffCard(inSH002, 'nobody@x.com'))
+			];
+
+			for (const err of [...outside, ...unknown]) {
+				expect({ code: err.code, message: err.message }).toEqual({
+					code: 'NOT_FOUND',
+					message: 'ไม่พบผู้ใช้'
+				});
+			}
+			expect(puts).toEqual([]);
+		});
+
+		it.each([
+			['a volunteer account of only SH001', { roles: sh001Staff, volunteer_id: 'volunteer:01V' }],
+			[
+				'a soft-deleted volunteer account of SH002',
+				{ roles: sh002Staff, volunteer_id: 'volunteer:01V', deleted_at: '2026-01-01T00:00:00Z' }
+			]
+		])('answers NOT_FOUND, not CONFLICT, for %s', async (_label, overrides) => {
+			usersDb['org.couchdb.user:v@x.com'] = staffUser('v@x.com', {
+				...overrides,
+				staff_token_hash: HASH_A
+			});
+
+			for (const err of [
+				await rejection(getStaffCardForAdmin(inSH002, 'v@x.com')),
+				await rejection(rotateStaffCard(inSH002, 'v@x.com'))
+			]) {
+				expect(err).toMatchObject({ code: 'NOT_FOUND', message: 'ไม่พบผู้ใช้' });
+			}
+			expect(puts).toEqual([]);
+		});
+
+		it('still answers CONFLICT for a volunteer account in SH002', async () => {
+			usersDb['org.couchdb.user:v@x.com'] = staffUser('v@x.com', {
+				roles: sh002Staff,
+				volunteer_id: 'volunteer:01V'
+			});
+
+			const err = await rejection(getStaffCardForAdmin(inSH002, 'v@x.com'));
+
+			expect(err.code).toBe('CONFLICT');
+		});
+
+		it('shows, but does not rotate, the card of staff in SH002 and a shelter the manager does not manage', async () => {
+			usersDb['org.couchdb.user:a@x.com'] = staffUser('a@x.com', {
+				roles: [...sh002Staff, 'shelter:SH003', 'SH003:registration_staff'],
+				staff_token_hash: HASH_A
+			});
+
+			await expect(getStaffCardForAdmin(inSH002, 'a@x.com')).resolves.toBeTruthy();
+			const err = await rejection(rotateStaffCard(inSH002, 'a@x.com'));
+			expect(err.code).toBe('FORBIDDEN');
+			expect(puts).toEqual([]);
 		});
 	});
 });

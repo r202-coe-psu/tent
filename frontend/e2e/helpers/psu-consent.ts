@@ -9,8 +9,8 @@ import type { Page } from '@playwright/test';
  */
 const PSU_CONSENT_URL = /^https:\/\/web-consent\.psu\.ac\.th\//;
 
-export function stubPsuConsent(page: Page): Promise<void> {
-	return page.route(PSU_CONSENT_URL, (route) =>
+export async function stubPsuConsent(page: Page): Promise<void> {
+	await page.route(PSU_CONSENT_URL, (route) =>
 		route.fulfill({ status: 200, contentType: 'application/javascript', body: '' })
 	);
 }

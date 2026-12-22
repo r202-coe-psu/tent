@@ -61,4 +61,8 @@ per deploy, so batch related projector changes into one bump per release when po
 #: and ``profile`` (utilities, facilities, risk, policies, zone metadata).
 #: 25 — CR-265 (#1464): ``config:volunteer_skills.skills`` (code + display names of every active
 #: skill) so the public jobs board can search by skill label; a rescan re-projects it.
-PROJECTION_VERSION: int = 25
+#: 26 — #1658: ``capacity`` of an internal shelter whose zones are all closed is 0 (no
+#: fallback to the closed zones or 100); the fallbacks count only open zones.
+#: 27 — CR-277 (#1716): a deleted shelter (``deleted_at`` / ``hard_deleted_at``) is hidden like
+#: ``cancelled`` (row and shelter-scoped projections purged); a restore re-projects it.
+PROJECTION_VERSION: int = 27
