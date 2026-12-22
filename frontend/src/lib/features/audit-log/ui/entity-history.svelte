@@ -2,18 +2,24 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { useAuditLog } from '../application/queries';
 	import AuditEventList from './audit-event-list.svelte';
-	import { keyOf } from './audit-event-view';
+	import { keyOf, type AuditValueNamer } from './audit-event-view';
 
 	let {
 		entityType,
 		entityId,
 		shelterCode = null,
-		title = 'ประวัติการแก้ไข'
+		title = 'ประวัติการแก้ไข',
+		hideEntity = false,
+		valueText
 	}: {
 		entityType: string;
 		entityId: string;
 		shelterCode?: string | null;
 		title?: string;
+		/** Leaves out the record's name and id, for a page that is already about that record. */
+		hideEntity?: boolean;
+		/** Names a changed value the page knows better (e.g. a person's id); `null` keeps the default. */
+		valueText?: AuditValueNamer;
 	} = $props();
 
 	const query = useAuditLog(
@@ -55,7 +61,7 @@
 	{:else if items.length === 0}
 		<p class="text-sm text-slate-500">ยังไม่มีประวัติการแก้ไข</p>
 	{:else}
-		<AuditEventList {items} showShelter={!shelterCode} />
+		<AuditEventList {items} showShelter={!shelterCode} {hideEntity} {valueText} />
 		{#if query.isError}
 			<p class="text-sm text-red-700" role="status">โหลดประวัติเพิ่มไม่สำเร็จ</p>
 		{/if}
