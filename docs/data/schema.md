@@ -221,15 +221,11 @@ implement — ไม่กระทบ migration นี้
 
 `merged` ไม่ได้มาจากกฎ derive ข้างบน — ตั้งโดย flow รวมครอบครัวเท่านั้น (ย้ายสมาชิกทั้งหมดไปครอบครัวปลายทาง) และเป็นสถานะสุดท้าย
 
-**Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `pnpm migrate:audit-log` (`lib/server/audit-log-migration.ts`; รัน `pnpm db:sync` ก่อน) — ไม่ใส่ flag = dry-run นับอย่างเดียว · `--write --confirm` = เขียน:
-
-- `audit` ใน `registry` ที่ไม่ผูกศูนย์ → คัดลอกไป `audit_log` ด้วย `_id` เดิม (ข้ามสำเนาที่มี `shelter_code`, `source: worker_copy` หรือไม่มี `created_by`)
-- `audit_event` ใน `audit_log` ที่ `source` ≠ `worker_copy` → แปลงเป็น `audit`: มี `shelter_code` → `shelter_{code}` · ไม่มี → `audit_log` · `_id` = `audit:` + ส่วนหลัง `audit_event:` เดิม
-- รันซ้ำได้ (target มีแล้ว = ข้าม) · **ไม่ลบอะไร** — doc เดิมอยู่ที่เดิม · รายงาน JSON: `found`, `skipped`, `to_copy`, `copied`, `events_found`, `events_skipped`, `events_to_convert`, `events_converted`, `failed`, `complete` (โหมดเขียนและ `complete: false` → exit code 1)
-  **Migration (schema_v 2 → 3):** `assets`/`vehicles` optional/default-empty — doc เดิมไม่ต้อง backfill; ไม่มีข้อมูล production ณ วันที่ bump จึง ignore `vehicle` เดี่ยว (ถ้ามี) แล้วเริ่มต้น `vehicles: []`.
-  **Migration (schema_v 3 → 4):** lazy read-on-open — doc ที่ไม่มี `status` ได้ `status: 'checked-in'` (สมมติอยู่ในศูนย์แล้ว); `checkout_destination` default `null`; ไม่ต้อง backfill batch
-  **Migration (schema_v 5 → 6, CR-148):** purely additive — `dorm_*` default `null`; หอพักเดิมคงข้อมูลใน `address_no`/`residence_landmark` (ไม่ parse ย้อนหลัง); เขียนใหม่ stamp schema_v 6
-  **Migration (schema_v 4 → 5, CR-112):** additive `housing_type`/`residence_landmark`; **backfill pets** `bird` → `other` + `notes = "นก"`; เขียนใหม่ stamp schema_v 5
+**Migration (schema_v 1 → 2):** ลบ `zone`; field ใหม่ทั้งหมด optional → doc เดิมไม่ต้อง backfill.
+**Migration (schema_v 2 → 3):** `assets`/`vehicles` optional/default-empty — doc เดิมไม่ต้อง backfill; ไม่มีข้อมูล production ณ วันที่ bump จึง ignore `vehicle` เดี่ยว (ถ้ามี) แล้วเริ่มต้น `vehicles: []`.
+**Migration (schema_v 3 → 4):** lazy read-on-open — doc ที่ไม่มี `status` ได้ `status: 'checked-in'` (สมมติอยู่ในศูนย์แล้ว); `checkout_destination` default `null`; ไม่ต้อง backfill batch
+**Migration (schema_v 5 → 6, CR-148):** purely additive — `dorm_*` default `null`; หอพักเดิมคงข้อมูลใน `address_no`/`residence_landmark` (ไม่ parse ย้อนหลัง); เขียนใหม่ stamp schema_v 6
+**Migration (schema_v 4 → 5, CR-112):** additive `housing_type`/`residence_landmark`; **backfill pets** `bird` → `other` + `notes = "นก"`; เขียนใหม่ stamp schema_v 5
 
 ### 1.4 `movement` — `movement:{ulid}` · **append-only**
 
@@ -1046,7 +1042,11 @@ closed, cancelled = terminal (แก้อะไรไม่ได้อีก �
 
 **ใครอ่าน:** `GET /api/back-office/audit-log` — SA อ่าน `audit_log` + ทุก `shelter_*` · `shelter_manager` อ่านเฉพาะศูนย์ที่ถือ role (ขอศูนย์อื่น → 403) · role อื่น → 403 · DB ใดอ่านไม่ได้ = คำขอล้มทั้งหน้า
 
-**Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `audit_event` ใน DB `audit_log` ย้ายด้วย `pnpm migrate:audit-log` (`--write --confirm` · ไม่ลบต้นฉบับ: `audit_event` เดิมคงอยู่ใน `audit_log`): `_id` = `audit:` + ส่วนหลัง `audit_event:` เดิม, ข้าม `worker_copy` เพราะต้นฉบับอยู่ใน DB ศูนย์แล้ว, รันซ้ำได้
+**Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `pnpm migrate:audit-log` (`lib/server/audit-log-migration.ts`; รัน `pnpm db:sync` ก่อน) — ไม่ใส่ flag = dry-run นับอย่างเดียว · `--write --confirm` = เขียน:
+
+- `audit` ใน `registry` ที่ไม่ผูกศูนย์ → คัดลอกไป `audit_log` ด้วย `_id` เดิม (ข้ามสำเนาที่มี `shelter_code`, `source: worker_copy` หรือไม่มี `created_by`)
+- `audit_event` ใน `audit_log` ที่ `source` ≠ `worker_copy` → แปลงเป็น `audit`: มี `shelter_code` → `shelter_{code}` · ไม่มี → `audit_log` · `_id` = `audit:` + ส่วนหลัง `audit_event:` เดิม
+- รันซ้ำได้ (target มีแล้ว = ข้าม) · **ไม่ลบอะไร** — doc เดิมอยู่ที่เดิม · รายงาน JSON: `found`, `skipped`, `to_copy`, `copied`, `events_found`, `events_skipped`, `events_to_convert`, `events_converted`, `failed`, `complete` (โหมดเขียนและ `complete: false` → exit code 1)
 
 ### 2.13 `donation_slot` — `donation_slot:{mode}:{date}:{from}` (deterministic) · DN-5
 
