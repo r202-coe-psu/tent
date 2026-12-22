@@ -30,7 +30,7 @@
 					const from = page.url.searchParams.get('from');
 					goto(resolve((from?.trim() || '/onsite/people') as '/onsite/people'));
 				}}
-				class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
+				class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-white/90 transition-colors hover:text-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
 			>
 				<ArrowLeft class="size-4" />
 				<span>{t.back}</span>

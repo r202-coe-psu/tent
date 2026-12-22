@@ -15,7 +15,7 @@
 		<BackLink
 			href={resolve('/back-office/evacuee-management?tab=evacuee')}
 			label="กลับไปรายชื่อผู้เข้าพัก"
-			class="-ml-3 gap-1 text-sm font-medium text-[#475569] [&_svg]:size-4"
+			class="-ml-3 gap-1 text-sm font-medium text-white/90 hover:bg-white/10 hover:text-white focus-visible:ring-white [&_svg]:size-4"
 		/>
 	{/snippet}
 </EvacueeProfilePage>

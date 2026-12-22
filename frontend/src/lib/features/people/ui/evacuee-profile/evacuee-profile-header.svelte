@@ -65,10 +65,10 @@
 	});
 
 	const outlineButton =
-		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none';
+		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary focus-visible:outline-none';
 </script>
 
-<header class="min-w-0 border-b border-[#E2E8F0] bg-white">
+<header class="min-w-0 bg-primary text-primary-foreground">
 	<div
 		class="mx-auto flex w-full max-w-7xl flex-col gap-2 px-4 pt-3 pb-5 max-[640px]:pt-1 max-[640px]:pb-4 sm:px-6 lg:px-8"
 	>
@@ -89,7 +89,7 @@
 							aria-label={t.editPhotoAria}
 							aria-haspopup="dialog"
 							onclick={onOpenPhoto}
-							class="absolute -right-[15px] -bottom-[15px] flex size-11 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+							class="absolute -right-[15px] -bottom-[15px] flex size-11 cursor-pointer items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-primary focus-visible:outline-none"
 						>
 							<!-- 44px hit area around the 30px badge of the design -->
 							<span
@@ -104,11 +104,11 @@
 				<div class="flex min-w-0 flex-col gap-1">
 					<div class="flex flex-wrap items-center gap-2.5">
 						<h1
-							class="min-w-0 text-[26px] leading-[1.25] font-extrabold break-words text-[#0A2647] max-[640px]:text-[22px]"
+							class="min-w-0 text-[26px] leading-[1.25] font-extrabold break-words text-white max-[640px]:text-[22px]"
 						>
 							{displayName}
 							{#if evacuee.nickname}
-								<span class="text-base font-medium text-slate-500">({evacuee.nickname})</span>
+								<span class="text-base font-medium text-white/80">({evacuee.nickname})</span>
 							{/if}
 						</h1>
 						{#if statusInfo}
@@ -133,31 +133,30 @@
 					</div>
 					<p class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
 						<span class="inline-flex gap-1">
-							<span class="text-[#64748B]">{t.gender}</span>
-							<span class="font-semibold text-[#0F172A]"
+							<span class="text-white/80">{t.gender}</span>
+							<span class="font-semibold text-white"
 								>{genderLabel(evacuee.gender, langState.current)}</span
 							>
 						</span>
 						<span class="inline-flex gap-1">
-							<span class="text-[#64748B]">{t.age}</span>
-							<span class="font-semibold text-[#0F172A] tabular-nums">
+							<span class="text-white/80">{t.age}</span>
+							<span class="font-semibold text-white tabular-nums">
 								{ageYears !== null ? t.ageYears(ageYears) : t.unspecified}
 							</span>
 						</span>
 						<span class="inline-flex gap-1">
-							<span class="text-[#64748B]">{t.phone}</span>
-							<span class="font-semibold text-[#0F172A] tabular-nums"
-								>{evacuee.phone || t.noPhone}</span
+							<span class="text-white/80">{t.phone}</span>
+							<span class="font-semibold text-white tabular-nums">{evacuee.phone || t.noPhone}</span
 							>
 						</span>
 						<span class="inline-flex gap-1">
-							<span class="text-[#64748B]">{t.zone}</span>
-							<span class="font-semibold text-[#0F172A]">{zoneText}</span>
+							<span class="text-white/80">{t.zone}</span>
+							<span class="font-semibold text-white">{zoneText}</span>
 						</span>
 						{#if household}
 							<span class="inline-flex gap-1">
-								<span class="text-[#64748B]">{t.household}</span>
-								<span class="font-semibold text-[#0F172A] tabular-nums">{household.label}</span>
+								<span class="text-white/80">{t.household}</span>
+								<span class="font-semibold text-white tabular-nums">{household.label}</span>
 							</span>
 						{/if}
 					</p>
@@ -170,7 +169,7 @@
 						type="button"
 						aria-haspopup="dialog"
 						onclick={onOpenQr}
-						class="{outlineButton} border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50 max-[640px]:flex-1"
+						class="{outlineButton} border-white/60 bg-transparent text-white hover:bg-white/10 max-[640px]:flex-1"
 					>
 						<QrCode class="size-4" />
 						{t.qr}
@@ -179,7 +178,7 @@
 						type="button"
 						aria-haspopup="dialog"
 						onclick={onOpenActions}
-						class="{outlineButton} border-[#0A2647] bg-[#0A2647] text-white hover:bg-[#0A2647]/90 max-[640px]:flex-1"
+						class="{outlineButton} border-white bg-white text-primary hover:bg-white/90 max-[640px]:flex-1"
 					>
 						{t.actions}
 						<ChevronDown class="size-4" />
@@ -188,7 +187,7 @@
 					<button
 						type="button"
 						onclick={() => goto(resolve(fullProfileHref as '/'))}
-						class="{outlineButton} border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-slate-50"
+						class="{outlineButton} border-white bg-white text-primary hover:bg-white/90"
 					>
 						<ExternalLink class="size-4" />
 						{t.viewFull}
