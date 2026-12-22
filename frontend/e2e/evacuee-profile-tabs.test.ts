@@ -676,7 +676,11 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(answer('main', 'ยินยอม')).toBeVisible();
 		await expect(answer('health', 'ไม่ยินยอม')).toBeVisible();
 		await expect(answer('search', 'ยินยอม')).toBeVisible();
-		await expect(panel(page).getByText(`${HEAD_NAME} (สมาชิกครัวเรือน)`)).toBeVisible();
+		await expect(panel(page).getByText('(สมาชิกครัวเรือน)')).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: HEAD_NAME })).toHaveAttribute(
+			'href',
+			new RegExp(`/onsite/people/evacuee-profile-view/${headId}`)
+		);
 		await expect(panel(page).getByText('เจ้าหน้าที่ลงทะเบียนให้')).toBeVisible();
 		// A record, not a form: the search switch is the only control that changes anything.
 		await expect(panel(page).getByRole('checkbox')).toHaveCount(0);
@@ -690,10 +694,14 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		// No consent record: say so instead of implying a refusal.
 		await openProfile(page, headId, '?tab=consent');
 		await expect(panel(page).getByText('ยังไม่มีบันทึกความยินยอมของคนนี้')).toBeVisible();
-		for (const key of ['main', 'health', 'search']) {
-			await expect(answer(key, 'ไม่ยินยอม')).toBeVisible();
+		for (const key of ['main', 'health']) {
+			await expect(answer(key, 'ยังไม่มีบันทึก')).toBeVisible();
 		}
+		// The search row follows its switch, which is on.
+		await expect(answer('search', 'ยินยอม')).toBeVisible();
 		await expect(panel(page).getByText('ผู้ให้ความยินยอม')).toHaveCount(0);
+		await expect(panel(page).getByText('ให้ความยินยอมแทน', { exact: true })).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: MEMBER_NAME })).toBeVisible();
 
 		expectProfileHealthy(health);
 		await page.context().close();

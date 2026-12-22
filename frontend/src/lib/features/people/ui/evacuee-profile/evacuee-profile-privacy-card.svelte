@@ -16,12 +16,15 @@
 	let {
 		evacuee,
 		householdMembers = [],
+		profileHref,
 		readonly,
 		getAuthorContext
 	}: {
 		evacuee: Evacuee;
 		/** The consent giver is always in the same household. */
 		householdMembers?: readonly Evacuee[];
+		/** Profile URL of another evacuee, on the same surface as this page. */
+		profileHref: (evacueeId: string) => string;
 		readonly: boolean;
 		getAuthorContext: () => AuthorContext;
 	} = $props();
@@ -33,6 +36,16 @@
 	const giver = $derived(
 		householdMembers.find((member) => member._id === evacuee.consent?.giver_evacuee_id)
 	);
+	const consentedFor = $derived(
+		householdMembers.filter(
+			(member) => member._id !== evacuee._id && member.consent?.giver_evacuee_id === evacuee._id
+		)
+	);
+	const toPerson = (person: Evacuee) => ({
+		id: person._id,
+		name: formatPersonName(person),
+		href: profileHref(person._id)
+	});
 	const visible = $derived(!evacuee.privacy?.search_excluded);
 	let pending = $state<boolean | null>(null);
 	const dialogOpen = $derived(pending !== null);
@@ -67,7 +80,8 @@
 	<ConsentRecord
 		consent={evacuee.consent ?? null}
 		searchExcluded={!visible}
-		giverName={giver && formatPersonName(giver)}
+		giver={giver && toPerson(giver)}
+		consentedFor={consentedFor.map(toPerson)}
 	>
 		{#snippet searchControl()}
 			<Switch

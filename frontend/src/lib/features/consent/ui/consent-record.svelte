@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleMinus from '@lucide/svelte/icons/circle-minus';
 	import CircleX from '@lucide/svelte/icons/circle-x';
 	import Info from '@lucide/svelte/icons/info';
 	import { getTranslation } from '$lib/utils/i18n';
@@ -9,18 +10,27 @@
 	import { CONSENT_BLOCK_I18N, CONSENT_NOTICE_VERSION } from '../domain/consent-notice.i18n';
 	import { CONSENT_RECORD_I18N } from './consent-record.i18n';
 
+	interface ConsentPerson {
+		id: string;
+		name: string;
+		href: string;
+	}
+
 	let {
 		consent,
 		searchExcluded,
-		giverName,
+		giver,
+		consentedFor = [],
 		searchControl
 	}: {
 		/** Missing on people registered through a channel without the consent block. */
 		consent: EvacueeConsent | null;
 		/** The person's current `privacy.search_excluded`; the original choice is not stored. */
 		searchExcluded: boolean;
-		/** Name of the person who consented on this person's behalf, when known. */
-		giverName?: string;
+		/** The person who consented on this person's behalf, when known. */
+		giver?: ConsentPerson;
+		/** People this person consented for. */
+		consentedFor?: readonly ConsentPerson[];
 		/** Control that changes the search setting, shown beside it. */
 		searchControl?: Snippet;
 	} = $props();
@@ -34,30 +44,45 @@
 	const sameNotice = $derived(!consent || consent.notice_version === CONSENT_NOTICE_VERSION);
 	const summary = $derived(copy.summary);
 
-	type Choice = { key: string; label: string; full?: string; given: boolean };
+	type Choice = { key: string; label: string; full?: string; answer: Answer };
+	/** `none` = never asked; `system` = filled in later, so nobody chose it. */
+	type Answer = { kind: 'yes' | 'no' | 'none' | 'system'; label: string };
+
+	const yesNo = (given: boolean): Answer =>
+		given ? { kind: 'yes', label: summary.yes } : { kind: 'no', label: summary.no };
+
+	function recorded(given: boolean): Answer {
+		if (!consent) return { kind: 'none', label: t.notRecorded };
+		const answer = yesNo(given);
+		return backfilled ? { kind: 'system', label: t.bySystem(answer.label) } : answer;
+	}
+
 	const choices = $derived<Choice[]>([
 		{
 			key: 'main',
 			label: sameNotice ? copy.main.short : summary.general,
 			full: sameNotice ? copy.main.full : undefined,
-			given: consent?.mode === 'full'
+			answer: recorded(consent?.mode === 'full')
 		},
 		{
 			key: 'health',
 			label: sameNotice ? copy.health.short : summary.health,
 			full: sameNotice ? copy.health.full : undefined,
-			given: consent?.health ?? false
+			answer: recorded(consent?.health ?? false)
 		}
 	]);
 
 	/** Who ticked the block: "consented" alone would read as the person's own answer. */
-	const giver = $derived.by(() => {
+	const giverDetail = $derived.by((): Detail | null => {
 		if (!consent || consent.given_by === 'backfill') return null;
 		const role = t.givers[consent.given_by];
-		return consent.given_by !== 'self' && giverName ? `${giverName} (${role})` : role;
+		return consent.given_by !== 'self' && giver
+			? { key: 'giver', label: t.giver, value: `(${role})`, people: [giver] }
+			: { key: 'giver', label: t.giver, value: role };
 	});
 
-	const details = $derived(
+	type Detail = { key: string; label: string; value?: string; people?: readonly ConsentPerson[] };
+	const recordDetails = $derived<Detail[]>(
 		consent
 			? [
 					{
@@ -65,13 +90,18 @@
 						label: summary.time,
 						value: formatConsentTime(consent.given_at, langState.current)
 					},
-					...(giver ? [{ key: 'giver', label: t.giver, value: giver }] : []),
+					...(giverDetail ? [giverDetail] : []),
 					{ key: 'channel', label: t.channel, value: t.channels[consent.channel] },
 					...(consent.recorded_verbally_by
 						? [{ key: 'verbal', label: summary.verbal, value: consent.recorded_verbally_by }]
 						: [])
 				]
 			: []
+	);
+	const details = $derived<Detail[]>(
+		consentedFor.length > 0
+			? [...recordDetails, { key: 'consented-for', label: t.consentedFor, people: consentedFor }]
+			: recordDetails
 	);
 
 	let expanded = $state<string[]>([]);
@@ -91,27 +121,31 @@
 {/snippet}
 
 <!-- Same boxes as the registration form, with the answer where its checkbox was: this is a record,
-     so nothing here may look tickable. Without a record the notice above says they were never asked. -->
+     so nothing here may look tickable. Only a real answer gets the yes / no colours. -->
 {#snippet row(choice: Choice, hint?: string, control?: Snippet)}
 	{@const isOpen = expanded.includes(choice.key)}
 	<li
 		data-choice={choice.key}
 		class={[
 			'flex items-start gap-4 rounded-xl border p-3.5',
-			choice.given
+			choice.answer.kind === 'yes'
 				? 'border-domain-registration-border bg-domain-registration-subtle/40'
 				: 'border-slate-200/80 bg-white'
 		]}
 	>
-		<div class="grid min-w-0 flex-1 gap-x-3 sm:grid-cols-[9rem_1fr]">
+		<div class="grid min-w-0 flex-1 gap-x-3 sm:grid-cols-[11rem_1fr]">
 			<div class="text-base leading-relaxed font-semibold">
-				{#if choice.given}
+				{#if choice.answer.kind === 'yes'}
 					<span class="inline-flex items-center gap-1.5 text-emerald-800">
-						<CircleCheck class="size-4.5" aria-hidden="true" />{summary.yes}
+						<CircleCheck class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
+					</span>
+				{:else if choice.answer.kind === 'no'}
+					<span class="inline-flex items-center gap-1.5 text-red-800">
+						<CircleX class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
 					</span>
 				{:else}
-					<span class="inline-flex items-center gap-1.5 text-red-800">
-						<CircleX class="size-4.5" aria-hidden="true" />{summary.no}
+					<span class="inline-flex items-center gap-1.5 text-slate-600">
+						<CircleMinus class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
 					</span>
 				{/if}
 			</div>
@@ -159,7 +193,7 @@
 		{/each}
 		<!-- The one live setting, changed with its switch. -->
 		{@render row(
-			{ key: 'search', label: summary.search, given: !!consent && !searchExcluded },
+			{ key: 'search', label: summary.search, answer: yesNo(!searchExcluded) },
 			searchExcluded ? t.hidden : t.shown,
 			searchControl
 		)}
@@ -170,7 +204,16 @@
 			{#each details as detail (detail.key)}
 				<div class="min-w-0">
 					<dt class="text-slate-500">{detail.label}</dt>
-					<dd class="font-semibold break-words text-slate-900 tabular-nums">{detail.value}</dd>
+					<dd class="font-semibold break-words text-slate-900 tabular-nums">
+						{#each detail.people ?? [] as person (person.id)}
+							<a
+								href={person.href}
+								class="mr-1.5 inline-block rounded-sm text-sky-700 underline underline-offset-2 hover:text-sky-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+								>{person.name}</a
+							>
+						{/each}
+						{detail.value}
+					</dd>
 				</div>
 			{/each}
 		</dl>

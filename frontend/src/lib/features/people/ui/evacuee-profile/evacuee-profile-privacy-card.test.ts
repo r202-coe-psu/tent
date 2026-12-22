@@ -65,6 +65,7 @@ function renderCard(
 			props: {
 				evacuee: { ...evacuee, privacy: { search_excluded: searchExcluded }, consent },
 				householdMembers,
+				profileHref: (id: string) => `/profile/${id}`,
 				readonly: false,
 				getAuthorContext: () => ({ shelterCode: 'SH001', createdBy: 'staff-1' })
 			}
@@ -106,11 +107,26 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(renderCard('th', { consent, searchExcluded: true })).toContain('ญาติค้นหาคนนี้ไม่พบ');
 	});
 
-	it('shows every item as not consented, and says why, when there is no consent record', () => {
+	it('says "not recorded", not "refused", when there is no consent record', () => {
 		const html = renderCard('th');
 		expect(html).toContain('ยังไม่มีบันทึกความยินยอมของคนนี้');
-		expect(choice(html, 'main')).toContain('ไม่ยินยอม');
-		expect(choice(html, 'health')).toContain('ไม่ยินยอม');
+		for (const key of ['main', 'health']) {
+			expect(choice(html, key)).toContain('ยังไม่มีบันทึก');
+			expect(choice(html, key)).not.toContain('ไม่ยินยอม');
+		}
+	});
+
+	it.each([
+		['with a record', consent],
+		['without a record', undefined]
+	])('keeps the search answer in step with its switch %s', (_, recorded) => {
+		const shown = choice(renderCard('th', { consent: recorded }), 'search');
+		expect(shown).not.toContain('ไม่ยินยอม');
+		expect(shown).toContain('aria-checked="true"');
+
+		const hidden = choice(renderCard('th', { consent: recorded, searchExcluded: true }), 'search');
+		expect(hidden).toContain('ไม่ยินยอม');
+		expect(hidden).toContain('aria-checked="false"');
 	});
 
 	it('does not quote the current wording for a consent given under another notice', () => {
@@ -129,11 +145,27 @@ describe('EvacueeProfilePrivacyCard', () => {
 			giver_evacuee_id: 'evacuee:mom'
 		};
 		const mom = { ...evacuee, _id: 'evacuee:mom', first_name: 'แม่', last_name: 'ศรีสุข' };
-		expect(renderCard('th', { consent: byMother, householdMembers: [mom] })).toContain(
-			'แม่ ศรีสุข (สมาชิกครัวเรือน)'
-		);
+		const named = renderCard('th', { consent: byMother, householdMembers: [mom] });
+		expect(named).toMatch(/href="\/profile\/evacuee:mom"[^>]*>แม่ ศรีสุข</);
+		expect(named).toContain('(สมาชิกครัวเรือน)');
 		// The giver may have left the household since.
 		expect(renderCard('th', { consent: byMother })).toContain('สมาชิกครัวเรือน');
+	});
+
+	it('links to the people this person consented for, even without a record of their own', () => {
+		const child: Evacuee = {
+			...evacuee,
+			_id: 'evacuee:child',
+			first_name: 'ลูก',
+			last_name: 'ศรีสุข',
+			consent: { ...consent, given_by: 'household_member', giver_evacuee_id: evacuee._id }
+		};
+		const other = { ...evacuee, _id: 'evacuee:other', first_name: 'คนอื่น' };
+		const html = renderCard('th', { householdMembers: [evacuee, child, other] });
+		expect(html).toContain('ให้ความยินยอมแทน');
+		expect(html).toMatch(/href="\/profile\/evacuee:child"[^>]*>ลูก ศรีสุข</);
+		expect(html).not.toContain('คนอื่น');
+		expect(renderCard('th', { consent })).not.toContain('ให้ความยินยอมแทน');
 	});
 
 	it('says a backfilled record was not chosen by the person', () => {
@@ -141,5 +173,9 @@ describe('EvacueeProfilePrivacyCard', () => {
 			consent: { ...consent, given_by: 'backfill', channel: 'backfill', notice_version: 'backfill' }
 		});
 		expect(html).toContain('ไม่ใช่สิ่งที่เจ้าตัวกดเลือกเอง');
+		expect(choice(html, 'main')).toContain('ยินยอม (ระบบเติม)');
+		expect(choice(html, 'main')).not.toContain('text-emerald-800');
+		expect(choice(html, 'health')).toContain('ไม่ยินยอม (ระบบเติม)');
+		expect(choice(html, 'health')).not.toContain('text-red-800');
 	});
 });
