@@ -33,7 +33,7 @@
 	aria-labelledby={profileTabId(tab)}
 	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {TAB_TONE_CLASS[
 		PROFILE_TAB_STYLE[tab].tone
-	].panel} {mobileMenuOpen ? 'max-[640px]:hidden' : ''}"
+	].panel} {mobileMenuOpen ? 'max-[641px]:hidden' : ''}"
 >
 	<button
 		type="button"
