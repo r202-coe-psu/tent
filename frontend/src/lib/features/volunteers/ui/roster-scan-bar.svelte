@@ -19,6 +19,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import DatePicker from '$lib/components/date-picker.svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -76,7 +77,7 @@
 		</p>
 	</div>
 
-	<div class="flex flex-col gap-2 lg:flex-row">
+	<div class="flex flex-col gap-2 lg:flex-row lg:items-end">
 		<div class="relative flex-1">
 			<Search
 				class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -89,31 +90,39 @@
 			/>
 		</div>
 
-		<Select.Root type="single" bind:value={shift}>
-			<Select.Trigger class="{selectTriggerClass} lg:w-48" aria-label="กะทำงาน">
-				<span class="truncate"
-					>{shiftOptions.find((o) => o.value === shift)?.label ?? 'ทุกกะทำงาน'}</span
-				>
-			</Select.Trigger>
-			<Select.Content>
-				{#each shiftOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<FilterField label="กะทำงาน" class="lg:w-48">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={shift}>
+					<Select.Trigger {...field} class={selectTriggerClass}>
+						<span class="truncate"
+							>{shiftOptions.find((o) => o.value === shift)?.label ?? 'ทุกกะทำงาน'}</span
+						>
+					</Select.Trigger>
+					<Select.Content>
+						{#each shiftOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
-		<Select.Root type="single" bind:value={status}>
-			<Select.Trigger class="{selectTriggerClass} lg:w-56" aria-label="สถานะการเข้างาน">
-				<span class="truncate">
-					{statusOptions.find((o) => o.value === status)?.label ?? 'ทุกสถานะการเข้างาน'}
-				</span>
-			</Select.Trigger>
-			<Select.Content>
-				{#each statusOptions as opt (opt.value)}
-					<Select.Item value={opt.value} label={opt.label} />
-				{/each}
-			</Select.Content>
-		</Select.Root>
+		<FilterField label="สถานะการเข้างาน" class="lg:w-56">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={status}>
+					<Select.Trigger {...field} class={selectTriggerClass}>
+						<span class="truncate">
+							{statusOptions.find((o) => o.value === status)?.label ?? 'ทุกสถานะการเข้างาน'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each statusOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
 		<DatePicker bind:value={date} placeholder="เลือกวันที่ของตารางกะ" class="lg:w-44" />
 

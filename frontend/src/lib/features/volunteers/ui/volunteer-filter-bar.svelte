@@ -24,7 +24,7 @@
 	import Search from '@lucide/svelte/icons/search';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { useSkillOptions } from '../application/queries';
 	import { shiftAssignmentStatusSchema } from '../domain/shift-assignment.schema';
@@ -102,8 +102,6 @@
 		{ value: 'no_account', label: 'ยังไม่มีบัญชี' }
 	];
 
-	const uid = $props.id();
-
 	const anySet = $derived(
 		search.trim() !== '' ||
 			skill !== '' ||
@@ -143,127 +141,90 @@
 	</div>
 
 	<div class="grid grid-cols-2 gap-2 lg:grid-cols-5">
-		<div class="flex min-w-0 flex-col gap-1.5">
-			<Label id="{uid}-skill-label" for="{uid}-skill" class="text-xs font-semibold text-slate-600">
-				ทักษะ
-			</Label>
-			<Select.Root type="single" bind:value={skill}>
-				<Select.Trigger
-					class={selectTriggerClass}
-					id="{uid}-skill"
-					aria-labelledby="{uid}-skill-label {uid}-skill"
-				>
-					<span class="truncate">
-						{skillOptions.find((o) => o.value === skill)?.label ?? 'ทุกทักษะ'}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each skillOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<FilterField label="ทักษะ">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={skill}>
+					<Select.Trigger class={selectTriggerClass} {...field}>
+						<span class="truncate">
+							{skillOptions.find((o) => o.value === skill)?.label ?? 'ทุกทักษะ'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each skillOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
-		<div class="flex min-w-0 flex-col gap-1.5">
-			<Label id="{uid}-shift-label" for="{uid}-shift" class="text-xs font-semibold text-slate-600">
-				สถานะกะ
-			</Label>
-			<Select.Root type="single" bind:value={shiftStatus}>
-				<Select.Trigger
-					class={selectTriggerClass}
-					id="{uid}-shift"
-					aria-labelledby="{uid}-shift-label {uid}-shift"
-				>
-					<span class="truncate">
-						{shiftStatusOptions.find((o) => o.value === shiftStatus)?.label ?? 'ทุกสถานะกะ'}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each shiftStatusOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<FilterField label="สถานะกะ">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={shiftStatus}>
+					<Select.Trigger class={selectTriggerClass} {...field}>
+						<span class="truncate">
+							{shiftStatusOptions.find((o) => o.value === shiftStatus)?.label ?? 'ทุกสถานะกะ'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each shiftStatusOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
-		<div class="flex min-w-0 flex-col gap-1.5">
-			<Label
-				id="{uid}-source-label"
-				for="{uid}-source"
-				class="text-xs font-semibold text-slate-600"
-			>
-				แหล่งที่มา
-			</Label>
-			<Select.Root type="single" bind:value={source}>
-				<Select.Trigger
-					class={selectTriggerClass}
-					id="{uid}-source"
-					aria-labelledby="{uid}-source-label {uid}-source"
-				>
-					<span class="truncate">
-						{sourceOptions.find((o) => o.value === source)?.label ?? 'ทั้งหมด'}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each sourceOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<FilterField label="แหล่งที่มา">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={source}>
+					<Select.Trigger class={selectTriggerClass} {...field}>
+						<span class="truncate">
+							{sourceOptions.find((o) => o.value === source)?.label ?? 'ทั้งหมด'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each sourceOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
-		<div class="flex min-w-0 flex-col gap-1.5">
-			<Label
-				id="{uid}-personnel-label"
-				for="{uid}-personnel"
-				class="text-xs font-semibold text-slate-600"
-			>
-				บุคลากร
-			</Label>
-			<Select.Root type="single" bind:value={personnelType}>
-				<Select.Trigger
-					class={selectTriggerClass}
-					id="{uid}-personnel"
-					aria-labelledby="{uid}-personnel-label {uid}-personnel"
-				>
-					<span class="truncate">
-						{personnelTypeOptions.find((o) => o.value === personnelType)?.label ?? 'ทั้งหมด'}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each personnelTypeOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<FilterField label="บุคลากร">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={personnelType}>
+					<Select.Trigger class={selectTriggerClass} {...field}>
+						<span class="truncate">
+							{personnelTypeOptions.find((o) => o.value === personnelType)?.label ?? 'ทั้งหมด'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each personnelTypeOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 
-		<div class="col-span-2 flex min-w-0 flex-col gap-1.5 lg:col-span-1">
-			<Label
-				id="{uid}-account-label"
-				for="{uid}-account"
-				class="text-xs font-semibold text-slate-600"
-			>
-				บัญชีใช้งานระบบ
-			</Label>
-			<Select.Root type="single" bind:value={account}>
-				<Select.Trigger
-					class={selectTriggerClass}
-					id="{uid}-account"
-					aria-labelledby="{uid}-account-label {uid}-account"
-				>
-					<span class="truncate">
-						{accountOptions.find((o) => o.value === account)?.label ?? 'ทั้งหมด'}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each accountOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+		<FilterField label="บัญชีใช้งานระบบ" class="col-span-2 lg:col-span-1">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={account}>
+					<Select.Trigger class={selectTriggerClass} {...field}>
+						<span class="truncate">
+							{accountOptions.find((o) => o.value === account)?.label ?? 'ทั้งหมด'}
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each accountOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 	</div>
 
 	<div class="flex flex-wrap items-center justify-between gap-2">

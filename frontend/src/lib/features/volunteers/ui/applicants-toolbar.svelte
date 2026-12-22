@@ -9,6 +9,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 
 	let {
 		search = $bindable(''),
@@ -38,7 +39,7 @@
 <div
 	role="search"
 	aria-label="ค้นหาและกรองผู้สมัคร"
-	class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center"
+	class="mt-3 flex flex-col gap-2 sm:flex-row sm:items-end"
 	data-testid="applicants-toolbar"
 >
 	<div class="relative min-w-0 flex-1">
@@ -53,22 +54,24 @@
 			class="h-10 rounded-xl bg-background pl-9 shadow-xs"
 		/>
 	</div>
-	<div class="flex items-center gap-2">
-		<div class="min-w-0 flex-1 sm:w-72 sm:flex-none">
-			<Select.Root type="single" bind:value={shift}>
-				<Select.Trigger class={selectTriggerClass} aria-label="กรองตามกะ / วันที่">
-					<span class="inline-flex min-w-0 items-center gap-2">
-						<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" />
-						<span class="truncate" data-testid="applicants-shift-label">{shiftLabel}</span>
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each shiftOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-		</div>
+	<div class="flex items-end gap-2">
+		<FilterField label="กะ / วันที่" class="flex-1 sm:w-72 sm:flex-none">
+			{#snippet children(field)}
+				<Select.Root type="single" bind:value={shift}>
+					<Select.Trigger {...field} class={selectTriggerClass}>
+						<span class="inline-flex min-w-0 items-center gap-2">
+							<CalendarDays class="h-4 w-4 shrink-0 text-muted-foreground" />
+							<span class="truncate" data-testid="applicants-shift-label">{shiftLabel}</span>
+						</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each shiftOptions as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+			{/snippet}
+		</FilterField>
 		<Button
 			type="button"
 			variant="ghost"

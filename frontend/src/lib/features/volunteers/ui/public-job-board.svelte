@@ -7,6 +7,7 @@
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import Tag from '@lucide/svelte/icons/tag';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import * as Pagination from '$lib/components/ui/pagination/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { fetchVolunteerSkills } from '$lib/features/volunteer-portal/data/volunteer-api';
@@ -661,37 +662,36 @@
 			{/if}
 
 			<!-- Shelter Selector Dropdown -->
-			<div
-				class="flex flex-col gap-2 border-t border-border/50 pt-1 sm:flex-row sm:items-center sm:gap-3"
-			>
-				<span class="w-auto shrink-0 text-xs font-bold text-muted-foreground sm:w-[60px] sm:text-sm"
-					>{t.shelterLabel}</span
-				>
-				<div class="relative w-full max-w-full sm:max-w-md">
-					<Select.Root type="single" bind:value={selectedShelter}>
-						<Select.Trigger
-							class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-xs font-bold text-foreground sm:h-11 sm:text-sm"
-						>
-							{#if selectedShelter === 'all'}
-								{t.allShelters} ({availableShelters.length})
-							{:else}
-								{availableShelters.find((s) => s.code === selectedShelter)?.name ?? t.selectShelter}
-							{/if}
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Group>
-								<Select.Item value="all" label={`${t.allShelters} (${availableShelters.length})`}>
+			<div class="border-t border-border/50 pt-1">
+				<FilterField label={t.shelterLabel} class="w-full sm:max-w-md">
+					{#snippet children(field)}
+						<Select.Root type="single" bind:value={selectedShelter}>
+							<Select.Trigger
+								{...field}
+								class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-xs font-bold text-foreground sm:h-11 sm:text-sm"
+							>
+								{#if selectedShelter === 'all'}
 									{t.allShelters} ({availableShelters.length})
-								</Select.Item>
-								{#each availableShelters as shelter (shelter.code)}
-									<Select.Item value={shelter.code} label={shelter.name}>
-										{shelter.name}
+								{:else}
+									{availableShelters.find((s) => s.code === selectedShelter)?.name ??
+										t.selectShelter}
+								{/if}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Group>
+									<Select.Item value="all" label={`${t.allShelters} (${availableShelters.length})`}>
+										{t.allShelters} ({availableShelters.length})
 									</Select.Item>
-								{/each}
-							</Select.Group>
-						</Select.Content>
-					</Select.Root>
-				</div>
+									{#each availableShelters as shelter (shelter.code)}
+										<Select.Item value={shelter.code} label={shelter.name}>
+											{shelter.name}
+										</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FilterField>
 			</div>
 		</div>
 	</div>
