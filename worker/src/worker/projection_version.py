@@ -65,6 +65,8 @@ per deploy, so batch related projector changes into one bump per release when po
 #: fallback to the closed zones or 100); the fallbacks count only open zones.
 #: 27 — CR-277 (#1716): a deleted shelter (``deleted_at`` / ``hard_deleted_at``) is hidden like
 #: ``cancelled`` (row and shelter-scoped projections purged); a restore re-projects it.
-#: 28 — #929: ``public_needs.reserved`` / ``qty_needed`` sum lines of one ``item_id`` before
+#: 28 — #928: ``public_needs.reserved`` / ``qty_needed`` skip lines staff rejected one by one
+#: (``items[].review_status: rejected``) in a donation that is still ``verifying``.
+#: 29 — #929: ``public_needs.reserved`` / ``qty_needed`` sum lines of one ``item_id`` before
 #: the received qty is deducted, once.
-PROJECTION_VERSION: int = 28
+PROJECTION_VERSION: int = 29

@@ -364,6 +364,35 @@ async def test_apply_deducts_received_qty_once_for_duplicate_item_lines(
     assert await _reserved() == Decimal(5)
 
 
+async def test_apply_does_not_count_a_line_staff_rejected(db: None) -> None:
+    """#928: a verifying donation keeps its approved lines and releases the rejected ones."""
+    await _seed()
+    await _seed(qty_target="200", item_id="item:water")
+    couch = _couch_stub(
+        [
+            {
+                "_id": "donation:1",
+                "type": "donation",
+                "campaign_id": CAMPAIGN,
+                "status": "verifying",
+                "items": [
+                    {"item_id": "item:rice", "qty": "12", "review_status": "approved"},
+                    {
+                        "item_id": "item:water",
+                        "qty": "100",
+                        "review_status": "rejected",
+                    },
+                ],
+            },
+        ]
+    )
+
+    await reconcile_shelter(couch, SHELTER, now=datetime.now(UTC), apply=True)
+
+    assert await _reserved() == Decimal(12)
+    assert await _reserved("item:water") == Decimal(0)
+
+
 async def test_apply_stamps_last_recalculated_at(db: None) -> None:
     await _seed()
     couch = _couch_stub(

@@ -59,7 +59,8 @@ export function computeNeeds(
 			// The ledger is per item, so sum duplicate lines of one item before deducting once (#929).
 			const declared = new Map<string, string>();
 			for (const it of don.items ?? []) {
-				if (!it.item_id || !qtyGt(it.qty, 0)) continue;
+				// A line staff rejected one by one owes nothing, whatever the donation's status (#928).
+				if (!it.item_id || it.review_status === 'rejected' || !qtyGt(it.qty, 0)) continue;
 				declared.set(it.item_id, addQty(declared.get(it.item_id) ?? '0', it.qty));
 			}
 			for (const [itemId, qty] of declared) {
