@@ -111,7 +111,7 @@
 	checked: boolean,
 	onchange: (value: boolean) => void,
 	text: string,
-	opts: { full?: string; locked?: boolean; nested?: boolean } = {}
+	opts: { full?: string; locked?: boolean; nested?: boolean; required?: boolean } = {}
 )}
 	{@const id = `${uid}-${key}`}
 	{@const isOpen = expanded.includes(key)}
@@ -135,6 +135,7 @@
 				{id}
 				{checked}
 				disabled={disabled || opts.locked}
+				required={opts.required}
 				onCheckedChange={(value) => onchange(value === true)}
 				class={[
 					'mt-0.5 shrink-0 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
@@ -142,7 +143,7 @@
 				]}
 			/>
 			<span class={['leading-relaxed text-slate-800', sz.optionText]}>
-				{text}
+				{text}{#if opts.required}<span class="text-destructive" aria-hidden="true"> *</span>{/if}
 				{#if opts.locked}
 					<span class="block text-xs text-slate-500">{copy.lockedHint}</span>
 				{/if}
@@ -243,7 +244,8 @@
 				'ack',
 				acknowledgement.checked,
 				acknowledgement.onchange,
-				acknowledgement.text
+				acknowledgement.text,
+				{ required: true }
 			)}
 		</div>
 	{/if}
@@ -251,12 +253,14 @@
 	<div class="space-y-2">
 		<h4 class={['font-semibold text-slate-900', sz.groupHeading]}>{copy.consentHeading}</h4>
 		{@render option('main', block.full, (value) => (block.full = value), copy.main.short, {
-			full: copy.main.full
+			full: copy.main.full,
+			required: true
 		})}
 		{@render option('health', block.health, (value) => (block.health = value), copy.health.short, {
 			full: copy.health.full,
 			locked: !block.full,
-			nested: true
+			nested: true,
+			required: block.caps.healthRequired
 		})}
 		{@render option(
 			'search',
