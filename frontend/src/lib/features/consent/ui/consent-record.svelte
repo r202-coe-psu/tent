@@ -3,6 +3,8 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleMinus from '@lucide/svelte/icons/circle-minus';
 	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
 	import Info from '@lucide/svelte/icons/info';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -45,8 +47,11 @@
 	const summary = $derived(copy.summary);
 
 	type Choice = { key: string; label: string; full?: string; answer: Answer };
-	/** `none` = never asked; `system` = filled in later, so nobody chose it. */
-	type Answer = { kind: 'yes' | 'no' | 'none' | 'system'; label: string };
+	/**
+	 * `none` = never asked; `system` = filled in later, so nobody chose it;
+	 * `shown` / `hidden` = the current search setting, which is not a consent answer.
+	 */
+	type Answer = { kind: 'yes' | 'no' | 'none' | 'system' | 'shown' | 'hidden'; label: string };
 
 	const yesNo = (given: boolean): Answer =>
 		given ? { kind: 'yes', label: summary.yes } : { kind: 'no', label: summary.no };
@@ -144,8 +149,14 @@
 						<CircleX class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
 					</span>
 				{:else}
+					{@const Icon =
+						choice.answer.kind === 'shown'
+							? Eye
+							: choice.answer.kind === 'hidden'
+								? EyeOff
+								: CircleMinus}
 					<span class="inline-flex items-center gap-1.5 text-slate-600">
-						<CircleMinus class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
+						<Icon class="size-4.5 shrink-0" aria-hidden="true" />{choice.answer.label}
 					</span>
 				{/if}
 			</div>
@@ -193,7 +204,13 @@
 		{/each}
 		<!-- The one live setting, changed with its switch. -->
 		{@render row(
-			{ key: 'search', label: summary.search, answer: yesNo(!searchExcluded) },
+			{
+				key: 'search',
+				label: summary.search,
+				answer: searchExcluded
+					? { kind: 'hidden', label: t.searchOff }
+					: { kind: 'shown', label: t.searchOn }
+			},
 			searchExcluded ? t.hidden : t.shown,
 			searchControl
 		)}
@@ -205,10 +222,10 @@
 				<div class="min-w-0">
 					<dt class="text-slate-500">{detail.label}</dt>
 					<dd class="font-semibold break-words text-slate-900 tabular-nums">
-						{#each detail.people ?? [] as person (person.id)}
-							<a
+						{#each detail.people ?? [] as person, index (person.id)}
+							{index > 0 ? ', ' : ''}<a
 								href={person.href}
-								class="mr-1.5 inline-block rounded-sm text-sky-700 underline underline-offset-2 hover:text-sky-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+								class="inline-block rounded-sm text-sky-700 underline underline-offset-2 hover:text-sky-900 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
 								>{person.name}</a
 							>
 						{/each}

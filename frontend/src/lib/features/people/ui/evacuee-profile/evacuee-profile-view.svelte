@@ -1132,7 +1132,7 @@
 						{:else}
 							<EvacueeProfilePrivacyCard
 								{evacuee}
-								householdMembers={householdMembersQuery.data ?? []}
+								{householdMembers}
 								profileHref={memberProfileHref}
 								readonly={profileReadonly}
 								{getAuthorContext}

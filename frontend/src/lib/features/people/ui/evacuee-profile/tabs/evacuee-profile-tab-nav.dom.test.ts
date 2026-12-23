@@ -73,7 +73,22 @@ describe('EvacueeProfileTabNav', () => {
 		await renderNav({ tabs: ['general', 'health', 'consent'], active: 'general' });
 
 		const list = document.body.querySelector<HTMLElement>('[role="tablist"]')!;
-		expect(list.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+		expect(list.style.getPropertyValue('--tab-cols').trim()).toBe('3');
+	});
+
+	it('draws the bar as pinned when the page is already scrolled past it on mount', async () => {
+		const rect = vi
+			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockImplementation(function (this: HTMLElement) {
+				return new DOMRect(0, this.dataset.testid === 'profile-tab-bar' ? 64 : -200, 0, 0);
+			});
+		try {
+			await renderNav({ tabs: ['general', 'health'], active: 'general' });
+			const bar = document.body.querySelector<HTMLElement>('[data-testid="profile-tab-bar"]')!;
+			expect(bar.className).toContain('shadow-sm');
+		} finally {
+			rect.mockRestore();
+		}
 	});
 
 	it('moves selection with the arrow keys (roving tabindex)', async () => {

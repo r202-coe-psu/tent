@@ -53,6 +53,7 @@
 
 	function loaded(event: Event & { currentTarget: EventTarget & Element }) {
 		const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+		if (!naturalWidth || !naturalHeight) return onUnreadable();
 		image = { width: naturalWidth, height: naturalHeight };
 		view = initialCropView(image);
 	}
@@ -64,6 +65,11 @@
 	/** Moves the picture under the frame by screen pixels. */
 	function moveBy(dx: number, dy: number) {
 		if (scale) change({ cx: view.cx - dx / scale, cy: view.cy - dy / scale });
+	}
+
+	/** A second finger lifting must not end the first one's drag. */
+	function endDrag(event: PointerEvent) {
+		if (event.isPrimary) drag = null;
 	}
 
 	const ARROWS: Record<string, [number, number]> = {
@@ -91,7 +97,7 @@
 		disabled={saving}
 		bind:clientWidth={frameWidth}
 		onpointerdown={(event) => {
-			if (!event.isPrimary) return;
+			if (saving || !event.isPrimary || event.button !== 0) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			drag = { x: event.clientX, y: event.clientY };
 		}}
@@ -100,8 +106,9 @@
 			moveBy(event.clientX - drag.x, event.clientY - drag.y);
 			drag = { x: event.clientX, y: event.clientY };
 		}}
-		onpointerup={() => (drag = null)}
-		onpointercancel={() => (drag = null)}
+		onpointerup={endDrag}
+		onpointercancel={endDrag}
+		onlostpointercapture={() => (drag = null)}
 		onkeydown={onKeydown}
 		class={[
 			'relative mx-auto block aspect-square w-full max-w-[300px] touch-none overflow-hidden rounded-2xl bg-slate-100 select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
@@ -155,7 +162,7 @@
 			type="button"
 			disabled={saving || !image}
 			onclick={() => image && onConfirm(toCropRect(image, view))}
-			class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
+			class="{actionButton} border-primary bg-primary text-primary-foreground hover:bg-primary/90"
 		>
 			{saving ? t.saving : t.cropSave}
 		</button>

@@ -1340,7 +1340,10 @@
 						'rounded-2xl p-3 sm:p-5',
 						TAB_TONE_CLASS[TAB_META[activeTab].tone].panel,
 						visibleTabs.length > 1 &&
-							(mobileMenuMode ? 'max-[641px]:mt-3 min-[641px]:rounded-t-none' : 'rounded-t-none'),
+							(mobileMenuMode
+								? 'max-[641px]:mt-3 min-[641px]:rounded-t-none'
+								: // Below this width the tabs wrap into cards, apart from the panel.
+									'min-[432px]:rounded-t-none'),
 						showMobileMenu && 'hidden min-[641px]:block'
 					]}
 				>

@@ -63,4 +63,9 @@ describe('FolderTabs', () => {
 		expect(folderTabClass('sky', false)).toContain('border-b-0');
 		expect(folderTabClass('sky', false, true)).not.toContain('border-b-0');
 	});
+
+	it('gives a wrapped tab a bottom edge in its own colour', () => {
+		expect(folderTabClass('sky', true)).toContain('@max-[400px]:border-b-tab-sky-border');
+		expect(folderTabClass('sky', false)).toContain('@max-[400px]:border-b-slate-200');
+	});
 });

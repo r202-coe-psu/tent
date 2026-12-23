@@ -103,6 +103,15 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(html).not.toContain('CS-0A1B2C3D');
 	});
 
+	it('shows a refusal of the main consent as "no"', () => {
+		const main = choice(
+			renderCard('th', { consent: { ...consent, mode: 'basic', health: false } }),
+			'main'
+		);
+		expect(main).toContain('ไม่ยินยอม');
+		expect(main).toContain('text-red-800');
+	});
+
 	it('shows the current search setting', () => {
 		expect(renderCard('th', { consent, searchExcluded: true })).toContain('ญาติค้นหาคนนี้ไม่พบ');
 	});
@@ -121,11 +130,13 @@ describe('EvacueeProfilePrivacyCard', () => {
 		['without a record', undefined]
 	])('keeps the search answer in step with its switch %s', (_, recorded) => {
 		const shown = choice(renderCard('th', { consent: recorded }), 'search');
-		expect(shown).not.toContain('ไม่ยินยอม');
+		expect(shown).toContain('แสดงอยู่');
 		expect(shown).toContain('aria-checked="true"');
 
 		const hidden = choice(renderCard('th', { consent: recorded, searchExcluded: true }), 'search');
-		expect(hidden).toContain('ไม่ยินยอม');
+		expect(hidden).toContain('ซ่อนอยู่');
+		// A setting, not an answer the person gave.
+		expect(shown + hidden).not.toMatch(/ยินยอม|text-emerald-800|text-red-800/);
 		expect(hidden).toContain('aria-checked="false"');
 	});
 
@@ -166,6 +177,30 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(html).toMatch(/href="\/profile\/evacuee:child"[^>]*>ลูก ศรีสุข</);
 		expect(html).not.toContain('คนอื่น');
 		expect(renderCard('th', { consent })).not.toContain('ให้ความยินยอมแทน');
+	});
+
+	it('separates the names when this person consented for several people', () => {
+		const child = (id: string, first_name: string): Evacuee => ({
+			...evacuee,
+			_id: id,
+			first_name,
+			last_name: 'ศรีสุข',
+			consent: { ...consent, given_by: 'household_member', giver_evacuee_id: evacuee._id }
+		});
+		const html = renderCard('th', {
+			householdMembers: [child('evacuee:c1', 'หนึ่ง'), child('evacuee:c2', 'สอง')]
+		});
+		const text = html.replace(/<!--.*?-->|<[^>]+>/g, '');
+		expect(text).toMatch(/หนึ่ง ศรีสุข\s*, สอง ศรีสุข/);
+	});
+
+	it('names the staff member who recorded a verbal consent', () => {
+		const html = renderCard('th', {
+			consent: { ...consent, recorded_verbally_by: 'staff-somchai' }
+		});
+		expect(html).toContain(CONSENT_COPY.summary.verbal);
+		expect(html).toContain('staff-somchai');
+		expect(renderCard('th', { consent })).not.toContain(CONSENT_COPY.summary.verbal);
 	});
 
 	it('says a backfilled record was not chosen by the person', () => {

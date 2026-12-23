@@ -1,4 +1,5 @@
 <script lang="ts" generics="Id extends string">
+	import { onMount } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import FolderTabs from '$lib/components/folder-tabs.svelte';
 	import { TAB_TONE_CLASS, type FolderTab } from '$lib/components/folder-tabs';
@@ -46,6 +47,8 @@
 		if (!marker || !bar) return;
 		stuck = marker.getBoundingClientRect().top < bar.getBoundingClientRect().top - 1;
 	}
+	// The page may already be scrolled when the bar appears, with no scroll event to follow.
+	onMount(measureStuck);
 </script>
 
 <svelte:window onscroll={measureStuck} onresize={measureStuck} />

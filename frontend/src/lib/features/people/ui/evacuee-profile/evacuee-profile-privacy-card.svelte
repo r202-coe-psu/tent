@@ -85,7 +85,8 @@
 	>
 		{#snippet searchControl()}
 			<Switch
-				aria-label={t.searchLabel}
+				aria-label={consent.summary.search}
+				class="after:-inset-y-3.5"
 				disabled={readonly || mutation.isPending}
 				bind:checked={() => visible, (next) => (pending = next)}
 			/>
