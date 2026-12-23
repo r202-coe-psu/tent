@@ -363,7 +363,7 @@ const en: typeof th = {
 			passport: 'Passport',
 			pink_card: 'Pink card',
 			other: 'Other document',
-			anonymous: 'Anonymous ID card'
+			anonymous: 'No ID card'
 		},
 		religions: {
 			buddhist: 'Buddhist',
