@@ -81,7 +81,8 @@ export const peopleKeys = {
 	evacueesNamingAsEmergencyContact: (evacueeId: string, phone: string) =>
 		[...peopleKeys.evacuees(), 'naming-as-emergency-contact', evacueeId, phone] as const,
 	households: () => [...peopleKeys.all, 'households', getShelterCode()] as const,
-	household: (id: string) => [...peopleKeys.all, 'household', getShelterCode(), id] as const,
+	/** Nested under `households()` so whatever refreshes the list also refreshes an open family. */
+	household: (id: string) => [...peopleKeys.households(), 'detail', id] as const,
 	householdsPaginated: (
 		page: number,
 		pageSize: number,
@@ -288,8 +289,6 @@ export const usePatchEvacuee = () => {
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuee(evacuee._id) });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			// Joining or leaving a family changes the status derived from its members.
-			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
@@ -351,6 +350,7 @@ export const useCheckOutEvacuee = () => {
 			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuees'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.evacuee(updated._id) });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
+			qc.invalidateQueries({ queryKey: peopleKeys.households() });
 		}
 	}));
 };
@@ -430,7 +430,6 @@ export const useChangeHouseholdZone = () => {
 			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuee'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
 			qc.invalidateQueries({ queryKey: peopleKeys.households() });
-			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
@@ -460,6 +459,7 @@ export const useRecordMovement = () => {
 			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuees'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.evacuee(updated._id) });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
+			qc.invalidateQueries({ queryKey: peopleKeys.households() });
 		}
 	}));
 };
@@ -486,6 +486,7 @@ export const useRevertEvacueeStatus = () => {
 			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuees'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.evacuee(updated._id) });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
+			qc.invalidateQueries({ queryKey: peopleKeys.households() });
 		}
 	}));
 };
@@ -655,11 +656,10 @@ export const useSubmitFamilyReportIn = () => {
 				(stationLog) => peopleRepository().submitFamilyReportIn(payload, stationLog),
 				{ startedAt: stationStartedAt }
 			),
-		onSuccess: (result) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: peopleKeys.household(result.household._id) });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.medicals() });
 		}
 	}));
@@ -683,7 +683,6 @@ export const useMergeHouseholds = () => {
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuee'] });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
@@ -692,10 +691,9 @@ export const useUpdateHousehold = () => {
 	const queryClient = useQueryClient();
 	return createMutation(() => ({
 		mutationFn: (household: Household) => peopleRepository().updateHousehold(household),
-		onSuccess: (household) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: peopleKeys.household(household._id) });
 		}
 	}));
 };
@@ -705,10 +703,9 @@ export const usePatchHousehold = () => {
 	return createMutation(() => ({
 		mutationFn: ({ id, patch }: { id: string; patch: HouseholdPatch }) =>
 			peopleRepository().patchHousehold(id, patch),
-		onSuccess: (household) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: peopleKeys.household(household._id) });
 		}
 	}));
 };
@@ -722,11 +719,11 @@ export const useCancelPreRegistration = () => {
 			}
 			return peopleRepository().cancelPreRegistration(householdId, ctx);
 		},
-		onSuccess: (_data, variables) => {
+		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: peopleKeys.household(variables.householdId) });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
+			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuee'] });
 		}
 	}));
 };
