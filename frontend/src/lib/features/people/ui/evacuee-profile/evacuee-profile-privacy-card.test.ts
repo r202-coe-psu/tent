@@ -103,6 +103,12 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(html).not.toContain('CS-0A1B2C3D');
 	});
 
+	it('shows a refusal of the main consent as "no"', () => {
+		const main = choice(renderCard('th', { consent: { ...consent, mode: 'basic' } }), 'main');
+		expect(main).toContain('ไม่ยินยอม');
+		expect(main).toContain('text-red-800');
+	});
+
 	it('shows the current search setting', () => {
 		expect(renderCard('th', { consent, searchExcluded: true })).toContain('ญาติค้นหาคนนี้ไม่พบ');
 	});

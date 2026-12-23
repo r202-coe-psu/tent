@@ -187,7 +187,6 @@ const th = {
 	},
 	privacyCard: {
 		title: 'ความยินยอมเรื่องข้อมูล (PDPA)',
-		searchLabel: 'แสดงในระบบค้นหาญาติ',
 		noCurrentUser: 'ไม่พบผู้ใช้งานปัจจุบัน',
 		shownToast: 'เปิดการแสดงในระบบค้นหาญาติแล้ว',
 		hiddenToast: 'ซ่อนจากระบบค้นหาญาติแล้ว',
@@ -535,7 +534,6 @@ const en: typeof th = {
 	},
 	privacyCard: {
 		title: 'Data consent (PDPA)',
-		searchLabel: 'Show in relative search',
 		noCurrentUser: 'Current user not found',
 		shownToast: 'Now shown in relative search',
 		hiddenToast: 'Now hidden from relative search',
