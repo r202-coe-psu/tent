@@ -4,12 +4,15 @@
  * (nothing mocked).
  *
  * Arrange: the CouchDB server admin provisions an `E2E HouseholdTabs …` shelter through the UI;
- * two households at the same address are written to its database (existing families are the
- * precondition of this page, not what the suite tests); a shelter_manager is created in `_users`.
+ * two households at the same address, one booked ahead and one of a single person are written to
+ * its database (existing families are the precondition of this page, not what the suite tests);
+ * a shelter_manager is created in `_users`.
  *
  * Proves what only a real browser and a real database can:
  *   - tabs on desktop, the menu at 375px, no sideways scrolling, `?tab=` deep link;
  *   - every popup is centred and fits the screen on desktop and on a phone;
+ *   - changing the main contact, adding and removing a member are stored, and each family's status
+ *     follows who is in it: the family a person leaves empty is cancelled and opens view-only;
  *   - a zone move writes one `zone_change` movement per person staying and leaves the others alone;
  *   - after a merge the source family opens view-only and links to the family it joined.
  *
@@ -54,16 +57,22 @@ const UPPER = RUN_ID.toUpperCase();
 const LAST_NAME = `Hh${RUN_ID}`;
 const FAMILY = `E2E ครอบครัว ${RUN_ID}`;
 const TWIN = `E2E ครอบครัวซ้ำ ${RUN_ID}`;
+const BOOKED = `E2E ครอบครัวจอง ${RUN_ID}`;
+const SOLO = `E2E ครอบครัวเดี่ยว ${RUN_ID}`;
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 812 };
 
 const id = {
 	family: `household:E2EHH${UPPER}A`,
 	twin: `household:E2EHH${UPPER}B`,
+	booked: `household:E2EHH${UPPER}C`,
+	solo: `household:E2EHH${UPPER}D`,
 	head: `evacuee:E2EHH${UPPER}HEAD`,
 	member: `evacuee:E2EHH${UPPER}MEMBER`,
 	away: `evacuee:E2EHH${UPPER}AWAY`,
-	twinHead: `evacuee:E2EHH${UPPER}TWIN`
+	twinHead: `evacuee:E2EHH${UPPER}TWIN`,
+	bookedHead: `evacuee:E2EHH${UPPER}BOOKED`,
+	mover: `evacuee:E2EHH${UPPER}MOVER`
 };
 const fullName = (first: string) => `${first} ${LAST_NAME}`;
 
@@ -167,6 +176,10 @@ const panel = (page: Page) => page.getByRole('tabpanel');
 /** Everything on this page that opens an edit window (the sidebar has none). */
 const editButtons = (page: Page) => page.locator('main [aria-haspopup="dialog"]');
 
+/** The members tab's button for taking this person out of the family. */
+const removeButton = (page: Page, first: string) =>
+	panel(page).getByRole('button', { name: `นำสมาชิกออกจากครอบครัว ${fullName(first)}` });
+
 async function expectNoSidewaysScroll(page: Page): Promise<void> {
 	const overflow = await page.evaluate(
 		() => document.documentElement.scrollWidth - document.documentElement.clientWidth
@@ -213,7 +226,7 @@ test.describe('Household profile (own E2E shelter)', { tag: ['@critical', '@back
 		);
 	});
 
-	test('arrange: an E2E shelter with two zones, two families and a manager', async ({ page }) => {
+	test('arrange: an E2E shelter with two zones, its families and a manager', async ({ page }) => {
 		test.setTimeout(240_000);
 		liveWritesStarted = true;
 		const admin = await bootstrapAdminSession();
@@ -252,10 +265,19 @@ test.describe('Household profile (own E2E shelter)', { tag: ['@critical', '@back
 			docs: [
 				householdDoc(id.family, FAMILY, id.head),
 				householdDoc(id.twin, TWIN, id.twinHead),
+				// Other addresses, so only TWIN is offered as a duplicate of FAMILY.
+				{
+					...householdDoc(id.booked, BOOKED, id.bookedHead),
+					status: 'pre_registered',
+					address_no: '55'
+				},
+				{ ...householdDoc(id.solo, SOLO, id.mover), address_no: '77' },
 				evacueeDoc(id.head, 'E2EHead', id.family),
 				evacueeDoc(id.member, 'E2EMember', id.family, 'room_confirmed'),
 				evacueeDoc(id.away, 'E2EAway', id.family, 'temporary_leave'),
-				evacueeDoc(id.twinHead, 'E2ETwin', id.twin)
+				evacueeDoc(id.twinHead, 'E2ETwin', id.twin),
+				evacueeDoc(id.bookedHead, 'E2EBooked', id.booked, 'pre_registered'),
+				evacueeDoc(id.mover, 'E2EMover', id.solo)
 			]
 		});
 		for (const row of seeded.data as { ok?: boolean; error?: string; reason?: string }[]) {
@@ -391,6 +413,92 @@ test.describe('Household profile (own E2E shelter)', { tag: ['@critical', '@back
 			assets: { description: 'แฟ้มเอกสาร' },
 			vehicles: [{ type: 'car', license_plate: 'กก 0000' }],
 			status: 'checked_in'
+		});
+		expectHealthy(health);
+	});
+
+	test('the main contact changes to another member and is stored', async ({ browser }) => {
+		test.setTimeout(120_000);
+		const { page, health } = await openHousehold(browser, DESKTOP);
+		await page.getByRole('button', { name: 'เปลี่ยน', exact: true }).click();
+		await dialog(page)
+			.getByRole('button', { name: `เลือก ${fullName('E2EMember')}` })
+			.click();
+		await expect(page.getByText('เปลี่ยนผู้ติดต่อหลักแล้ว')).toBeVisible();
+		await expect(dialog(page)).toBeHidden();
+		// The main contact is the one person the members tab does not offer to remove.
+		await expect(removeButton(page, 'E2EHead')).toBeVisible();
+		await expect(removeButton(page, 'E2EMember')).toHaveCount(0);
+
+		expect(await readDoc(id.family)).toMatchObject({
+			head_evacuee_id: id.member,
+			label: FAMILY,
+			status: 'checked_in'
+		});
+		expect(await readDoc(id.head), 'the former contact stays in the family').toMatchObject({
+			household_id: id.family
+		});
+		expectHealthy(health);
+	});
+
+	test('adding a person moves them in and cancels the family they left empty', async ({
+		browser
+	}) => {
+		test.setTimeout(120_000);
+		const { page, health } = await openHousehold(browser, DESKTOP, id.booked);
+		await page.getByRole('button', { name: 'จัดการสมาชิก', exact: true }).click();
+		await dialog(page).getByLabel('ค้นหาผู้พักพิงเพื่อเพิ่ม').fill(fullName('E2EMover'));
+		await dialog(page)
+			.getByRole('button', { name: `เพิ่ม ${fullName('E2EMover')}` })
+			.click();
+		await expect(dialog(page).getByRole('status')).toHaveText(`เพิ่ม ${fullName('E2EMover')} แล้ว`);
+		await dialog(page).getByRole('button', { name: 'เสร็จสิ้น' }).click();
+		await expect(panel(page)).toContainText(fullName('E2EMover'));
+
+		expect(await readDoc(id.mover)).toMatchObject({ household_id: id.booked });
+		expect(await readDoc(id.booked), 'someone staying makes the family checked in').toMatchObject({
+			head_evacuee_id: id.bookedHead,
+			status: 'checked_in'
+		});
+		expect(await readDoc(id.solo)).toMatchObject({ head_evacuee_id: null, status: 'cancelled' });
+		expectHealthy(health);
+	});
+
+	test('a cancelled family opens view-only on every tab', async ({ browser }) => {
+		test.setTimeout(120_000);
+		const { page, health } = await openHousehold(browser, DESKTOP, id.solo);
+		await expect(page.getByRole('heading', { level: 1, name: SOLO })).toBeVisible();
+		await expect(
+			page.getByText('การลงทะเบียนนี้ถูกยกเลิกแล้ว จึงเปิดดูได้อย่างเดียว')
+		).toBeVisible();
+		for (const label of ['สมาชิก', 'ที่อยู่', 'ทรัพย์สินและสัตว์เลี้ยง', 'ประวัติ']) {
+			await page.getByRole('tab', { name: label, exact: true }).click();
+			await expect(page.getByRole('tab', { name: label, exact: true })).toHaveAttribute(
+				'aria-selected',
+				'true'
+			);
+			await expect(editButtons(page)).toHaveCount(0);
+		}
+		expectHealthy(health);
+	});
+
+	test('removing a person leaves their stay alone and updates the family', async ({ browser }) => {
+		test.setTimeout(120_000);
+		const before = await readDoc(id.mover);
+		const { page, health } = await openHousehold(browser, DESKTOP, id.booked);
+		await removeButton(page, 'E2EMover').click();
+		await dialog(page).getByRole('button', { name: 'นำออก', exact: true }).click();
+		await expect(page.getByText('นำออกจากครอบครัวแล้ว')).toBeVisible();
+		await expect(dialog(page)).toBeHidden();
+		await expect(panel(page)).not.toContainText(fullName('E2EMover'));
+
+		expect(await readDoc(id.mover)).toMatchObject({
+			household_id: null,
+			current_stay: before.current_stay
+		});
+		expect(await readDoc(id.booked), 'only the person booked ahead is left').toMatchObject({
+			head_evacuee_id: id.bookedHead,
+			status: 'pre_registered'
 		});
 		expectHealthy(health);
 	});
