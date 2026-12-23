@@ -3,6 +3,7 @@ id: CR-183
 title: ศูนย์ปิด — คงข้อมูลคนใน public search ไว้ตามระยะ retention พร้อมระบุ "ศูนย์อพยพปิดแล้ว"
 status: approved
 date: 2026-10-21
+updated: 2026-12-23 # Amendment A1 proposed
 requested_by: feedback หน้างาน (ค้นหาคน public ข้อ 1.1.1 / 1.1.2) — GitHub #644, #645
 decided_by: kong
 layer: volatile # rule retention/privacy · FR-7/FR-8 แตะ listener scope ของ sync worker (stable core ตาม CLAUDE.md) — kong ยืนยันขอบเขตนี้แล้ว (D-4, 2026-10-22); ดู Impact
@@ -152,7 +153,16 @@ affects:
 - **Mongo:** `PROJECTION_VERSION` 10 → full bootstrap หลัง deploy; ด้วย FR-8 bootstrap scan เฉพาะศูนย์ที่ยังอยู่ในระยะ retention (รวมค่าที่ backfill ใน FR-22) จึง **ฟื้น `public_persons` ของศูนย์ที่ปิดภายใน 3 เดือน** ที่ถูกลบโดย retention เดิม (D-3). ศูนย์ที่เลยระยะแล้วไม่ถูกฟื้น.
 - **Rollback:** revert worker → retention เดิมลบศูนย์ปิดทั้งหมดในรอบถัดไป (ไม่มีข้อมูลเสีย — CouchDB ยังเป็น SoR).
 
+## Amendment A1 — public search แสดงคนที่เช็คเอาต์แล้ว (#1092)
+
+> **สถานะ:** proposed 2026-12-23 · รอ owner approve · แก้ decision sync 2026-11-24 เฉพาะ `checked_out`
+
+- **FR-A1-1** — `POST /public/v1/occupants` ต้องคืนคนที่ `checked_out` และเปิด「แสดงในระบบค้นหาญาติ」(`privacy.search_excluded` ไม่เป็น `true`) ทั้งศูนย์ที่เปิดและปิด เพิ่มจาก `active` / `room_confirmed` / `temporary_leave`
+- **FR-A1-2** — สถานะอื่นยังถูกซ่อน · ไม่คืน `family_members` · ระยะ retention ตาม FR-2 / FR-3 เดิม · `/external/v1/*` ไม่เปลี่ยน
+
 ## Decision log
+
+- 2026-12-23 — proposed Amendment A1
 
 - 2026-10-21 — proposed (จาก #644, #645)
 - 2026-10-22 — **approved** โดย kong — รันเลข CR-183 · D-1..D-4 ตัดสินครบ · D-4 ยังต้อง review ผลต่อ CR-017 listener scope ตอน implement

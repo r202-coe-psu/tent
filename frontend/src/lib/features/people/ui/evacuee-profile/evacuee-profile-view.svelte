@@ -61,7 +61,7 @@
 		HouseholdVehicle,
 		MovementAction
 	} from '$lib/features/people';
-	import { useShelter } from '$lib/features/shelters';
+	import { resolveOperationStatus, useShelter } from '$lib/features/shelters';
 	import { imageRepository, useSaveImage } from '$lib/features/images';
 	import { now } from '$lib/db/model';
 	import { getTranslation } from '$lib/utils/i18n';
@@ -1128,7 +1128,12 @@
 								{@render emptyPanel()}
 							{/if}
 						{:else}
-							<EvacueeProfilePrivacyCard {evacuee} readonly={profileReadonly} {getAuthorContext} />
+							<EvacueeProfilePrivacyCard
+								{evacuee}
+								readonly={profileReadonly}
+								shelterStatus={shelterQuery.data && resolveOperationStatus(shelterQuery.data)}
+								{getAuthorContext}
+							/>
 							{@render consentExtra?.({ evacuee })}
 						{/if}
 					</EvacueeProfileTabPanel>

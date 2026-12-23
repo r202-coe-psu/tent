@@ -17,6 +17,15 @@ export function showingNeedsFullNotice(evacuee: Evacuee, visible: boolean): bool
 }
 
 /**
+ * A closed shelter cannot show a person again (#1092): the worker adds no new `public_persons`
+ * row there (CR-183), so relatives would still not find them. Hiding stays allowed.
+ * `undefined` means the shelter has not loaded yet, which also blocks showing.
+ */
+export function canShowInSearch(operationStatus: string | null | undefined): boolean {
+	return operationStatus !== undefined && operationStatus !== 'closed';
+}
+
+/**
  * Staff flip a person's relative-search visibility at the person's own request. Showing a
  * `basic`-consent person upgrades the consent to `full` in the same doc (the person acknowledged
  * the full notice), because the validator requires basic ⇒ search_excluded. Returns `null` when

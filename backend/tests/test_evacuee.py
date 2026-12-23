@@ -240,7 +240,6 @@ async def test_public_search_omits_family_members(
         "kiosk_registered",
         "arriving",
         "transferred",
-        "checked_out",
         "deceased",
         "cancelled",
         "teleported",
@@ -255,7 +254,7 @@ async def test_public_search_hides_people_not_in_a_shelter(
 ):
     """Decision sync 2026-11-24: the public search lists only people in a shelter.
 
-    A pre-registered booking, a person still arriving, one who left, and any status the API
+    A pre-registered booking, a person still arriving, one transferred, and any status the API
     has not been taught (`teleported`) all stay out of the anonymous results.
     """
     phone = "0822222222"
@@ -283,8 +282,10 @@ async def test_public_search_hides_people_not_in_a_shelter(
     assert response.json()["count"] == 0
 
 
-@pytest.mark.parametrize("stay_status", ["active", "room_confirmed", "temporary_leave"])
-async def test_public_search_returns_people_in_a_shelter(
+@pytest.mark.parametrize(
+    "stay_status", ["active", "room_confirmed", "temporary_leave", "checked_out"]
+)
+async def test_public_search_returns_visible_stays(
     client: AsyncClient,
     db_client: AsyncMongoClient,
     settings: Settings,

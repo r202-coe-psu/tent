@@ -7,7 +7,11 @@ import {
 	type EvacueeConsent
 } from '$lib/features/consent/server';
 import { createEvacuee, type Evacuee } from './people';
-import { planSearchVisibilityChange, showingNeedsFullNotice } from './search-visibility';
+import {
+	planSearchVisibilityChange,
+	showingNeedsFullNotice,
+	canShowInSearch
+} from './search-visibility';
 
 const ctx = { shelterCode: 'SH001', createdBy: 'staff01' };
 const AT = new Date('2026-10-30T04:00:00.000Z');
@@ -125,5 +129,18 @@ describe('showingNeedsFullNotice', () => {
 				true
 			)
 		).toBe(false);
+	});
+});
+
+describe('canShowInSearch (#1092)', () => {
+	it('blocks a closed shelter and one that has not loaded', () => {
+		expect(canShowInSearch('closed')).toBe(false);
+		expect(canShowInSearch(undefined)).toBe(false);
+	});
+
+	it('allows every other status', () => {
+		for (const status of ['open', 'standby', 'full_capacity', null]) {
+			expect(canShowInSearch(status)).toBe(true);
+		}
 	});
 });
