@@ -96,16 +96,22 @@ describe('EvacuePhotoModal', () => {
 			decodeAs(4000, 3000);
 			const frame = document.body.querySelector<HTMLButtonElement>('button.touch-none')!;
 			frame.setPointerCapture = () => {};
-			const pointer = (type: string, clientX: number) => {
+			const pointer = (type: string, clientX: number, init: PointerEventInit = {}) => {
 				frame.dispatchEvent(
-					new PointerEvent(type, { clientX, clientY: 0, isPrimary: true, bubbles: true })
+					new PointerEvent(type, { clientX, clientY: 0, isPrimary: true, bubbles: true, ...init })
 				);
 				flushSync();
 			};
 
 			frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
 			flushSync();
+			// A right click is not a drag.
+			pointer('pointerdown', 100, { button: 2 });
+			pointer('pointermove', 0);
 			pointer('pointerdown', 100);
+			pointer('pointermove', 90);
+			// A second finger lifting leaves the first one dragging.
+			pointer('pointerup', 0, { isPrimary: false });
 			pointer('pointermove', 80);
 			// The system took the gesture away: no pointerup follows.
 			pointer('lostpointercapture', 80);

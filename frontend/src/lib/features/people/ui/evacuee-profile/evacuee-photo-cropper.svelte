@@ -67,6 +67,11 @@
 		if (scale) change({ cx: view.cx - dx / scale, cy: view.cy - dy / scale });
 	}
 
+	/** A second finger lifting must not end the first one's drag. */
+	function endDrag(event: PointerEvent) {
+		if (event.isPrimary) drag = null;
+	}
+
 	const ARROWS: Record<string, [number, number]> = {
 		ArrowLeft: [-10, 0],
 		ArrowRight: [10, 0],
@@ -92,7 +97,7 @@
 		disabled={saving}
 		bind:clientWidth={frameWidth}
 		onpointerdown={(event) => {
-			if (saving || !event.isPrimary) return;
+			if (saving || !event.isPrimary || event.button !== 0) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			drag = { x: event.clientX, y: event.clientY };
 		}}
@@ -101,8 +106,8 @@
 			moveBy(event.clientX - drag.x, event.clientY - drag.y);
 			drag = { x: event.clientX, y: event.clientY };
 		}}
-		onpointerup={() => (drag = null)}
-		onpointercancel={() => (drag = null)}
+		onpointerup={endDrag}
+		onpointercancel={endDrag}
 		onlostpointercapture={() => (drag = null)}
 		onkeydown={onKeydown}
 		class={[
@@ -157,7 +162,7 @@
 			type="button"
 			disabled={saving || !image}
 			onclick={() => image && onConfirm(toCropRect(image, view))}
-			class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
+			class="{actionButton} border-primary bg-primary text-primary-foreground hover:bg-primary/90"
 		>
 			{saving ? t.saving : t.cropSave}
 		</button>

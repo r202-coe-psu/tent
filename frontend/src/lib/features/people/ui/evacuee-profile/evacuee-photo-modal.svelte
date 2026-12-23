@@ -164,7 +164,7 @@
 						type="button"
 						disabled={saving}
 						onclick={() => uploadInput?.click()}
-						class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
+						class="{actionButton} border-primary bg-primary text-primary-foreground hover:bg-primary/90"
 					>
 						<ImageUp class="size-[18px]" />
 						{t.upload}
