@@ -675,7 +675,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await openProfile(page, memberId, '?tab=consent');
 		await expect(answer('main', 'ยินยอม')).toBeVisible();
 		await expect(answer('health', 'ไม่ยินยอม')).toBeVisible();
-		await expect(answer('search', 'ยินยอม')).toBeVisible();
+		await expect(answer('search', 'แสดงอยู่')).toBeVisible();
 		await expect(panel(page).getByText('(สมาชิกครัวเรือน)')).toBeVisible();
 		await expect(panel(page).getByRole('link', { name: HEAD_NAME })).toHaveAttribute(
 			'href',
@@ -698,7 +698,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 			await expect(answer(key, 'ยังไม่มีบันทึก')).toBeVisible();
 		}
 		// The search row follows its switch, which is on.
-		await expect(answer('search', 'ยินยอม')).toBeVisible();
+		await expect(answer('search', 'แสดงอยู่')).toBeVisible();
 		await expect(panel(page).getByText('ผู้ให้ความยินยอม')).toHaveCount(0);
 		await expect(panel(page).getByText('ให้ความยินยอมแทน', { exact: true })).toBeVisible();
 		await expect(panel(page).getByRole('link', { name: MEMBER_NAME })).toBeVisible();
