@@ -24,13 +24,15 @@ import { CAN_WRITE, LOCAL_RUN_ID as RUN_ID, READ_ONLY_REASON } from './helpers/e
 import { injectSession, routeBrowserCouchThroughApp } from './helpers/login';
 import {
 	expectStay,
+	fillMemberCard,
+	fillWalkInAddress,
 	finishPrintScreen,
 	expectPrintScreen,
 	openAsShelterStaff,
 	STAY_STATUS,
 	type OnsitePerson
 } from './helpers/onsite';
-import { fictitiousNationalId, fictitiousPhone } from './helpers/pre-register';
+import { fictitiousNationalId, fictitiousPhone, leaveWizardSubpage } from './helpers/pre-register';
 import { purgeCreatedData, recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
 import { createShelterViaUi, pinActiveShelter } from './helpers/staff-ui';
 
@@ -120,6 +122,11 @@ async function openNewRegistration(page: Page): Promise<void> {
 	await expect(page.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 		timeout: 20_000
 	});
+}
+
+async function nextStep(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
+	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
 }
 
 /** Wait for the QR dialog to show, then for the stubbed scan to fill the form. */
@@ -214,7 +221,7 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 		await test.step('head: typed phone survives, mistyped last name is overwritten', async () => {
 			await desk.locator('#member-0-phone').fill(HEAD_PHONE);
 			await desk.locator('#member-0-last-name').fill('นามสกุลผิด');
-			await desk.getByRole('button', { name: 'เชื่อมต่อ ThaiD' }).click();
+			await desk.getByRole('button', { name: /ThaiD สแกน QR/ }).click();
 			await scanThaid(desk, `${head.firstName} ${LAST_NAME}`);
 
 			expect(desk.url()).toBe(formUrl);
@@ -224,8 +231,6 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 				new RegExp(`^${HEAD_ID.split('').join('[- ]?')}$`)
 			);
 			await expect(desk.locator('#member-0-phone')).toHaveValue(HEAD_PHONE);
-			await expect(desk.locator('#address-no')).toHaveValue(ADDRESS.address_no);
-			await expect(desk.locator('#postal_code')).toHaveValue(ADDRESS.postal_code);
 		});
 
 		await test.step('head stays editable after the fill', async () => {
@@ -235,20 +240,31 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 			await desk.locator('#member-0-last-name').fill(LAST_NAME);
 		});
 
+		await test.step('address: filled from the head ThaiD profile', async () => {
+			await nextStep(desk);
+			await expect(desk.locator('#address-no')).toHaveValue(ADDRESS.address_no);
+			await expect(desk.locator('#postal_code')).toHaveValue(ADDRESS.postal_code);
+			await nextStep(desk);
+		});
+
 		await test.step('member 2: scan fills only that row', async () => {
-			await desk.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+			await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 			const card = desk.locator('#unified-member-1');
 			await card.getByRole('button', { name: 'สแกน ThaiD' }).click();
 			await scanThaid(desk, `${member.firstName} ${LAST_NAME}`);
 
 			await expect(card.locator('#member-1-first-name')).toHaveValue(member.firstName);
-			await expect(desk.locator('#member-0-first-name')).toHaveValue(head.firstName);
-			await expect(desk.locator('#member-0-phone')).toHaveValue(HEAD_PHONE);
 			// ThaiD returns no phone; the member has none either.
 			await card.locator('#member-1-no-phone').click();
+			await leaveWizardSubpage(desk);
+			await expect(desk.getByTestId('wizard-member-row').first()).toContainText(head.firstName);
+			await expect(desk.getByTestId('wizard-member-row').nth(1)).toContainText(member.firstName);
 		});
 
 		await test.step('save → evacuees carry the ThaiD national ids', async () => {
+			await nextStep(desk);
+			await nextStep(desk);
+			await nextStep(desk);
 			await acceptFullConsent(desk);
 			await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 			const confirmNew = desk.getByRole('alertdialog').getByRole('button', {
@@ -272,10 +288,20 @@ test.describe('Station 1 ThaiD autofill (#588)', { tag: ['@onsite', '@critical']
 		const desk = await openAsShelterStaff(browser, registrar!, registrarSession!, shelterCode!);
 		await stubThaid(desk, false);
 		await openNewRegistration(desk);
-		await desk.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+		await expect(desk.getByRole('button', { name: /ThaiD สแกน QR/ })).toHaveCount(0);
+		await fillMemberCard(desk, 0, {
+			firstName: 'ปิดธง',
+			lastName: LAST_NAME,
+			gender: 'male',
+			nationalId: fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 23) % 1e11),
+			phone: fictitiousPhone(6)
+		});
+		await nextStep(desk);
+		await fillWalkInAddress(desk, ADDRESS.address_no, ADDRESS.village_no);
+		await nextStep(desk);
+		await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 		await expect(desk.locator('#unified-member-1')).toBeVisible();
 
-		await expect(desk.getByRole('button', { name: 'เชื่อมต่อ ThaiD' })).toHaveCount(0);
 		await expect(desk.getByRole('button', { name: 'สแกน ThaiD' })).toHaveCount(0);
 	});
 });

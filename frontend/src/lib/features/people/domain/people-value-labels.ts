@@ -20,7 +20,7 @@ export const ID_DOCUMENT_LABELS_TH: Readonly<Record<string, string>> = {
 	passport: 'หนังสือเดินทาง',
 	pink_card: 'บัตรชมพู',
 	other: 'เอกสารอื่นๆ',
-	anonymous: 'บัตรไม่ระบุตัวตน'
+	anonymous: 'ไม่มีบัตร'
 };
 
 /** The care tracks of a medical record (`medical.track`). */
