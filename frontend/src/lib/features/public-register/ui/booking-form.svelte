@@ -1,16 +1,11 @@
 <script lang="ts">
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
-	import Info from '@lucide/svelte/icons/info';
-	import MapPin from '@lucide/svelte/icons/map-pin';
-	import QrCode from '@lucide/svelte/icons/qr-code';
 	import { onMount, tick, untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { env } from '$env/dynamic/public';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Label } from '$lib/components/ui/label';
-	import * as Select from '$lib/components/ui/select/index.js';
 	import type { PublicShelterCardModel } from '$lib/features/public-portal';
 	import {
 		useCreateBooking,
@@ -23,7 +18,7 @@
 	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { PUBLIC_BOOKING_FORM_I18N } from '$lib/constants/i18n';
+	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
 	import { buildDisclaimerGroups } from '$lib/features/people/domain/disclaimer';
 	import type { ConsentAcknowledgement } from '$lib/features/consent';
 	import { UNASSIGNED_SHELTER_CODE } from '../domain/booking';
@@ -31,10 +26,15 @@
 		PUBLIC_PRE_REGISTER_DRAFT_KEY,
 		UnifiedRegistrationForm,
 		localizeRegistrationMessage,
+		validateShelterChoice,
 		type RegistrationConsent,
 		type RegistrationConsentConfig,
+		type RegistrationWizardStepId,
+		type ShelterChoice,
 		type UnifiedRegistrationInput
 	} from '$lib/features/people';
+	import PreRegisterShelterStep from './pre-register-shelter-step.svelte';
+	import { isShelterFull as shelterIsFull } from '../domain/shelter-picker';
 	import { fetchRecaptchaEnabled } from '$lib/api/recaptcha-status';
 	import { ensureRecaptchaLoaded } from '$lib/api/recaptcha-script';
 	import {
@@ -53,6 +53,8 @@
 	let { shelters, lockedShelterCode = '', initialShelterCode = '', onbooked }: Props = $props();
 
 	let t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
+	const tw = $derived(getTranslation(REGISTRATION_WIZARD_I18N, langState.current));
+	type ShelterOption = PublicShelterCardModel & { available: number | null };
 
 	const consentConfig: RegistrationConsentConfig = { channel: 'web', staff: null };
 
@@ -80,6 +82,13 @@
 
 	let selectedShelterCode = $state(untrack(() => resolveInitialShelter()));
 	let disclaimerAcknowledged = $state(false);
+	let shelterChoice = $state<ShelterChoice>(
+		untrack(() => (selectedShelterCode === UNASSIGNED_SHELTER_CODE ? 'unassigned' : 'specific'))
+	);
+	let pickedShelter = $state<ShelterOption | null>(null);
+	let shelterStepError = $state(false);
+	let capacityRefused = $state(false);
+	let requestedStep = $state<RegistrationWizardStepId | null>(null);
 
 	function updateShelterSelection(code: string) {
 		selectedShelterCode = code;
@@ -108,23 +117,72 @@
 	const bookable = $derived(
 		shelters.filter((s) => s.status !== 'CLOSED' && s.accepts_pre_registration === true)
 	);
-	const selected = $derived(shelters.find((s) => s.code === selectedShelterCode) ?? null);
+	const selected = $derived(
+		shelters.find((s) => s.code === selectedShelterCode) ??
+			(pickedShelter?.code === selectedShelterCode ? pickedShelter : null)
+	);
 	/** Shelters the server already refused as full this session (CAPACITY_EXCEEDED on submit). */
 	let refusedFullCodes = $state<string[]>([]);
 	/** Full = status FULL, no places left, or the server just refused it — booking would be refused. */
 	function isShelterFull(s: { code: string; status?: string; available: number | null }): boolean {
-		return (
-			s.status === 'FULL' ||
-			(s.available !== null && s.available <= 0) ||
-			refusedFullCodes.includes(s.code)
-		);
+		return shelterIsFull(s, refusedFullCodes);
 	}
 	const selectedIsFull = $derived(selected !== null && !isUnassigned && isShelterFull(selected));
 	const selectedIsBookable = $derived(
-		isUnassigned || bookable.some((s) => s.code === selectedShelterCode)
+		isUnassigned ||
+			bookable.some((s) => s.code === selectedShelterCode) ||
+			(pickedShelter?.code === selectedShelterCode && pickedShelter.accepts_pre_registration)
 	);
 	const hasShelter = $derived(selected !== null && selectedIsBookable && !selectedIsFull);
-	const isShelterOrQueueChosen = $derived(hasShelter || isUnassigned);
+	const shelterStepValid = $derived(
+		shelterChoice === 'unassigned' ? isUnassigned : !isUnassigned && hasShelter
+	);
+	const shelterUnavailableNotice = $derived(
+		isUnassigned || !selected
+			? null
+			: !selectedIsBookable
+				? t.shelterNotBookable
+				: selectedIsFull
+					? t.shelterFullWarning
+					: null
+	);
+	const shelterSummary = $derived(
+		isUnassigned ? tw.shelterOptUnassigned : (selected?.name ?? null)
+	);
+
+	function pickShelter(shelter: ShelterOption) {
+		pickedShelter = shelter;
+		shelterStepError = false;
+		capacityRefused = false;
+		updateShelterSelection(shelter.code);
+	}
+
+	function useCentralQueue() {
+		shelterChoice = 'unassigned';
+		shelterStepError = false;
+		capacityRefused = false;
+		updateShelterSelection(UNASSIGNED_SHELTER_CODE);
+	}
+
+	function clearShelterSelection() {
+		pickedShelter = null;
+		capacityRefused = false;
+		updateShelterSelection('');
+	}
+
+	function chooseOtherShelter() {
+		shelterChoice = 'specific';
+		capacityRefused = false;
+		requestedStep = 'shelter';
+	}
+
+	function shelterStepCanContinue(): boolean {
+		const code = shelterChoice === 'specific' && !isUnassigned ? selectedShelterCode : '';
+		const error = validateShelterChoice(shelterChoice, code);
+		const ok = !error && (isUnassigned || hasShelter);
+		shelterStepError = !ok;
+		return ok;
+	}
 
 	const shelterPolicyQuery = useShelterPolicy(() => selected?.code ?? '');
 	const shelterPolicy = $derived(shelterPolicyQuery.data);
@@ -164,12 +222,6 @@
 			}
 		}
 	});
-
-	function capacityLabel(s: { capacity: number; available: number | null }): string {
-		return s.available === null
-			? `${s.capacity} ${t.unitPlaces}`
-			: t.capacityAvailable(s.available, s.capacity, t.unitPlaces);
-	}
 
 	async function captchaToken(): Promise<string | null> {
 		const injected = (window as unknown as { __captchaToken?: string }).__captchaToken || '';
@@ -221,8 +273,8 @@
 			consent: registrationConsent.decision,
 			consent_member_keys: [...registrationConsent.memberKeys]
 		};
-		if (!isUnassigned && !selectedIsBookable) {
-			const err = t.shelterNotBookable;
+		if (!isUnassigned && (!selectedIsBookable || selectedIsFull)) {
+			const err = selectedIsFull ? t.shelterFullWarning : t.shelterNotBookable;
 			toast.error(err);
 			throw new Error(err);
 		}
@@ -314,13 +366,11 @@
 			}
 			onbooked(ticket);
 		} catch (err) {
-			toast.error(submitErrorMessage(err));
 			if (err instanceof PublicApiError && err.code === 'CAPACITY_EXCEEDED' && selected) {
-				// Filled up since the page loaded — show it as full and point to the central queue.
 				refusedFullCodes = [...refusedFullCodes, selected.code];
-				document
-					.getElementById('shelter-choice')
-					?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+				capacityRefused = true;
+			} else {
+				toast.error(submitErrorMessage(err));
 			}
 			if (isJoinSelectionInvalidError(err)) {
 				joinResetKey += 1;
@@ -342,178 +392,80 @@
 	{/if}
 </svelte:head>
 
-<div class="unified-reg-bleed space-y-5">
-	<!-- Guidance banner -->
-	<div
-		class="flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-4 text-sm text-foreground shadow-2xs"
+<div class="unified-reg-bleed">
+	<UnifiedRegistrationForm
+		wizard
+		channel="public"
+		draftKey={PUBLIC_PRE_REGISTER_DRAFT_KEY}
+		includeVehiclesAssets={false}
+		pending={isSubmitting}
+		enableUnassignedPhoto={isUnassigned}
+		shelterCode={isUnassigned ? '' : selectedShelterCode}
+		shelterName={selected?.name ?? (isUnassigned ? t.unassignedShelterName : selectedShelterCode)}
+		petsNotAllowed={!isUnassigned && shelterPolicy?.feature_flags?.allow_pets === false}
+		bookableShelterCodes={bookable.map((s) => s.code)}
+		{joinResetKey}
+		consent={consentConfig}
+		{consentAcknowledgement}
+		{shelterSummary}
+		{shelterStepValid}
+		onShelterStepNext={shelterStepCanContinue}
+		bind:requestedStep
+		onsubmit={handleUnifiedSubmit}
+		onselectshelter={(code, name) => {
+			if (code && selectedShelterCode !== code) {
+				shelterChoice = 'specific';
+				updateShelterSelection(code);
+				toast.success(t.shelterChangedToast(name || code));
+			}
+		}}
+		submitLabel={t.submitRegistration}
 	>
-		<QrCode class="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-		<div>
-			<p class="font-bold text-primary">{t.guidanceTitle}</p>
-			<ul class="mt-1 space-y-1 text-xs text-muted-foreground">
-				{#each t.guidanceBullets ?? [t.guidanceDesc] as bullet (bullet)}
-					<li>{bullet}</li>
-				{/each}
-			</ul>
-		</div>
-	</div>
-
-	<!-- Before booking: the slip stays on this device for 30 days only (#1516). -->
-	<TicketRetentionNotice />
-
-	<!-- ── 1. ศูนย์พักพิงและผู้ติดต่อหลัก ───────────────────────────────── -->
-	<section
-		data-surface="light"
-		class="unified-reg-band space-y-5 rounded-2xl border border-sky-200 bg-sky-50/70 p-5 shadow-2xs sm:p-6"
-	>
-		<div class="flex items-center gap-2.5 border-b border-border/60 pb-3">
-			<MapPin class="size-5 text-primary" />
-			<h3 class="text-base font-bold text-foreground sm:text-lg">{t.step1Title}</h3>
-		</div>
-
-		<div id="shelter-choice" class="space-y-2">
-			<div class="flex items-center justify-between gap-2">
-				<Label class="text-xs font-semibold text-foreground">
-					{t.shelterLabel} <span class="text-destructive">*</span>
-				</Label>
-				{#if selected && selected.capacity > 0 && !selectedIsFull}
-					<span
-						class="rounded-full border border-success/30 bg-success-muted/40 px-2 py-0.5 text-2xs font-semibold text-success"
-					>
-						{capacityLabel(selected)}
-					</span>
-				{/if}
-			</div>
-			<Select.Root
-				type="single"
-				value={selectedShelterCode}
-				onValueChange={updateShelterSelection}
-				disabled={Boolean(lockedShelterCode)}
-			>
-				<Select.Trigger class="!h-10 w-full text-sm font-semibold">
-					{isUnassigned ? t.unassignedOption : (selected?.name ?? t.selectShelterPlaceholder)}
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value={UNASSIGNED_SHELTER_CODE} label={t.unassignedOption}>
-						<span class="flex flex-col gap-0.5 text-left">
-							<span class="font-bold text-foreground">{t.unassignedOption}</span>
-							<span class="text-2xs break-words whitespace-normal text-muted-foreground"
-								>{t.unassignedOptionHint}</span
-							>
-						</span>
-					</Select.Item>
-					<Select.Separator />
-					{#each bookable as shelter (shelter.code)}
-						{@const full = isShelterFull(shelter)}
-						<Select.Item
-							value={shelter.code}
-							label="{shelter.name}{full ? t.shelterFullSuffix : ''}"
-							disabled={full}
-						>
-							<span class="flex w-full items-center justify-between gap-2">
-								<span class="truncate">
-									{shelter.name}{full ? t.shelterFullSuffix : ''}
-								</span>
-								{#if full}
-									<span
-										class="inline-flex shrink-0 items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
-									>
-										<AlertTriangle class="h-3 w-3" />
-										{t.shelterFullBadge}
-									</span>
-								{:else if shelter.capacity > 0}
-									<span
-										class="shrink-0 rounded-full bg-success-muted px-2 py-0.5 text-2xs font-bold text-success"
-									>
-										{capacityLabel(shelter)}
-									</span>
-								{/if}
-							</span>
-						</Select.Item>
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			<div
-				class="flex items-start gap-2.5 rounded-xl border border-primary/30 bg-primary/10 p-3.5 text-xs text-foreground"
-			>
-				<Info class="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-				<div>
-					<p class="font-bold text-primary">{t.shelterNoticeTitle}</p>
-					<p class="mt-0.5 text-muted-foreground">
-						{t.shelterNoticeDesc}
+		{#snippet shelterStep()}
+			<!-- Before booking: the ticket stays on this device for 30 days only (#1516). -->
+			<TicketRetentionNotice class="mb-5" />
+			<PreRegisterShelterStep
+				bind:choice={shelterChoice}
+				selected={isUnassigned || shelterUnavailableNotice ? null : selected}
+				unavailableNotice={shelterUnavailableNotice}
+				locked={Boolean(lockedShelterCode)}
+				showRequiredError={shelterStepError}
+				{refusedFullCodes}
+				onpick={pickShelter}
+				onunassigned={useCentralQueue}
+				onclear={clearShelterSelection}
+			/>
+		{/snippet}
+		{#snippet reviewTop()}
+			{#if capacityRefused}
+				<div
+					class="space-y-3 rounded-xl border border-red-200 bg-red-50 p-4 text-red-900"
+					role="alert"
+					data-testid="capacity-exceeded-alert"
+				>
+					<p class="flex items-start gap-2 text-base font-semibold">
+						<AlertTriangle class="mt-0.5 size-4 shrink-0 text-red-600" aria-hidden="true" />
+						{tw.capacityExceededTitle}
 					</p>
+					<p class="text-sm">{tw.capacityExceededBody}</p>
+					<div class="flex flex-wrap gap-2">
+						<Button type="button" class="min-h-11" onclick={useCentralQueue}>
+							{tw.useQueueInstead}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							class="min-h-11 border-red-200 bg-white text-red-900 hover:bg-red-100"
+							onclick={chooseOtherShelter}
+						>
+							{tw.chooseOtherShelter}
+						</Button>
+					</div>
 				</div>
-			</div>
-			{#if selected && !selectedIsBookable}
-				<p
-					class="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning-muted/40 p-2.5 text-xs text-warning"
-				>
-					<AlertTriangle class="mt-0.5 h-3.5 w-3.5 shrink-0" />
-					<span>{t.shelterNotBookable}</span>
-				</p>
-			{:else if selected}
-				<p class="flex items-start gap-1 text-xs text-muted-foreground">
-					<MapPin class="mt-0.5 h-3 w-3 shrink-0" />
-					<span>{selected.address}</span>
-				</p>
 			{/if}
-		</div>
-
-		{#if selectedIsFull}
-			<div
-				class="flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-900 sm:flex-row sm:items-center sm:justify-between"
-				role="alert"
-			>
-				<p class="flex items-start gap-2">
-					<AlertTriangle class="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-					<span>{t.shelterFullWarning}</span>
-				</p>
-				<Button
-					type="button"
-					variant="outline"
-					class="min-h-11 shrink-0 border-red-200 bg-white text-red-900 hover:bg-red-100"
-					onclick={() => updateShelterSelection(UNASSIGNED_SHELTER_CODE)}
-				>
-					{t.shelterFullUseQueue}
-				</Button>
-			</div>
+		{/snippet}
+		{#if captchaEnabled}
+			<p class="text-center text-xs text-muted-foreground">{t.recaptchaBranding}</p>
 		{/if}
-	</section>
-
-	{#if isShelterOrQueueChosen}
-		<!-- Issue #254: Mount Shared Unified Registration Form -->
-		<UnifiedRegistrationForm
-			channel="public"
-			draftKey={PUBLIC_PRE_REGISTER_DRAFT_KEY}
-			includeVehiclesAssets={false}
-			pending={isSubmitting}
-			enableUnassignedPhoto={isUnassigned}
-			shelterCode={isUnassigned ? '' : selectedShelterCode}
-			shelterName={selected?.name ?? (isUnassigned ? t.unassignedShelterName : selectedShelterCode)}
-			bookableShelterCodes={bookable.map((s) => s.code)}
-			{joinResetKey}
-			consent={consentConfig}
-			{consentAcknowledgement}
-			onsubmit={handleUnifiedSubmit}
-			onselectshelter={(code, name) => {
-				if (code && selectedShelterCode !== code) {
-					updateShelterSelection(code);
-					toast.success(t.shelterChangedToast(name || code));
-				}
-			}}
-			submitLabel={t.submitRegistration}
-		>
-			{#if captchaEnabled}
-				<p class="mt-4 text-center text-2xs text-muted-foreground">{t.recaptchaBranding}</p>
-			{/if}
-		</UnifiedRegistrationForm>
-	{:else}
-		<div class="rounded-2xl border border-dashed border-border/80 bg-card/50 p-8 text-center">
-			<MapPin class="mx-auto mb-2 size-8 text-muted-foreground/60" />
-			<h4 class="text-sm font-bold text-foreground">{t.chooseShelterTitle}</h4>
-			<p class="mt-1 text-xs text-muted-foreground">
-				{t.chooseShelterDesc}
-			</p>
-		</div>
-	{/if}
+	</UnifiedRegistrationForm>
 </div>

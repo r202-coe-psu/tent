@@ -208,6 +208,15 @@
 	<div class="flex flex-wrap items-center justify-center gap-3 print:hidden">
 		<Button
 			type="button"
+			class="min-h-11"
+			disabled={downloading !== null}
+			onclick={() => downloadTicket('png')}
+		>
+			<ImageDown class="h-4 w-4" />
+			{downloading === 'png' ? t.downloadingBtn : t.downloadPngBtn}
+		</Button>
+		<Button
+			type="button"
 			variant="outline"
 			class="min-h-11"
 			disabled={downloading !== null}
@@ -215,16 +224,6 @@
 		>
 			<Download class="h-4 w-4" />
 			{downloading === 'pdf' ? t.downloadingBtn : t.downloadBtn}
-		</Button>
-		<Button
-			type="button"
-			variant="outline"
-			class="min-h-11"
-			disabled={downloading !== null}
-			onclick={() => downloadTicket('png')}
-		>
-			<ImageDown class="h-4 w-4" />
-			{downloading === 'png' ? t.downloadingBtn : t.downloadPngBtn}
 		</Button>
 	</div>
 </div>
