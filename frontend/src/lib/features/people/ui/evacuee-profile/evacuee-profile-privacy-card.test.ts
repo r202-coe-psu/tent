@@ -104,7 +104,10 @@ describe('EvacueeProfilePrivacyCard', () => {
 	});
 
 	it('shows a refusal of the main consent as "no"', () => {
-		const main = choice(renderCard('th', { consent: { ...consent, mode: 'basic' } }), 'main');
+		const main = choice(
+			renderCard('th', { consent: { ...consent, mode: 'basic', health: false } }),
+			'main'
+		);
 		expect(main).toContain('ไม่ยินยอม');
 		expect(main).toContain('text-red-800');
 	});
