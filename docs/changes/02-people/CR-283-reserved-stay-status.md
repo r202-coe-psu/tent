@@ -1,10 +1,31 @@
+---
+id: CR-283
+title: เพิ่มสถานะ จอง (`reserved`) ให้การจองผ่าน Partner API กันที่ในศูนย์ได้จริง
+status: approved
+date: 2026-12-21
+updated: 2026-12-23
+requested_by: Hopewalk — GitHub #1244
+decided_by: Jakee (PO)
+layer: volatile
+why: การจองผ่าน Partner API (EXT-008) สร้างผู้อพยพเป็น pre_registered จึงไม่กันที่จริงและไม่เช็กความจุศูนย์
+migration: ไม่ migrate ข้อมูลเดิมที่สร้างผ่าน EXT-008 (ปล่อยเป็น pre_registered); bump schema_v และ worker PROJECTION_VERSION เมื่อ implement
+affects:
+  - docs/data/schema.md (enum สถานะผู้อพยพและครัวเรือน + bump schema_v)
+  - CONTEXT.md (นิยาม จอง และ Hold)
+  - Partner API contract (EXT-002, EXT-003, EXT-008, EXT-009, EXT-010)
+  - worker (bump PROJECTION_VERSION, เพิ่ม occupancy_reserved)
+  - frontend (หน้าจอฝั่งเจ้าหน้าที่, Station 1, Dashboard)
+---
+
 # Docs Header
 
+- **CR:** CR-283
 - **ชื่อ Doc:** เพิ่มสถานะ จอง (`reserved`) ให้การจองผ่าน Partner API กันที่ในศูนย์ได้จริง
-- **สถานะ:** Draft
+- **สถานะ:** Approved (by Jakee (PO))
 - **เปิดโดย:** Hopewalk — GitHub #1244
+- **อนุมัติโดย:** Jakee (PO) — 2026-12-23
 - **Module:** 02-people (ลงทะเบียน / รายงานตัว) · กระทบ Partner API (EXT-002, 003, 008, 009, 010) และ Dashboard
-- **วันที่:** 2026-12-21
+- **วันที่:** 2026-12-21 (อัปเดต 2026-12-23)
 
 ---
 
@@ -82,7 +103,7 @@
 - ไม่ migrate ข้อมูลเดิม
 
 
-- [ ] อนุมัติ CR นี้และออกเลข CR
+- [x] อนุมัติ CR นี้และออกเลข CR — อนุมัติเป็น CR-283 โดย Jakee (PO) (2026-12-23)
 - [ ] สี badge「จอง」บนหน้าจอเจ้าหน้าที่
 - [ ] ถ้าศูนย์มีคนอยู่เกินความจุอยู่แล้ว (Hold > ความจุ) ให้ Dashboard แสดงที่ว่างเป็น 0 หรือติดลบ
 
@@ -91,3 +112,4 @@
 - **2026-11-07** — เปิด issue #1244 จากประชุม Team Lead PO (Soravit Sukkarn)
 - **2026-11-29** — ขอรายละเอียดเพิ่มใน issue
 - **2026-12-21** — ร่าง CR ฉบับแรก (draft) จาก requirement ใน #1244
+- **2026-12-23** — อนุมัติ (approved) โดย Jakee (PO) และรันเลข **CR-283** (ถัดจาก CR-282 บน `develop`)
