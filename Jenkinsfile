@@ -43,7 +43,7 @@ pipeline {
                                 docker compose -f docker-compose.staging.no-nginx.yml run --rm frontend pnpm db:sync
 
                                 echo '==> Starting services...'
-                                docker compose -f docker-compose.staging.no-nginx.yml up -d --build --force-recreate
+                                docker compose -f docker-compose.staging.no-nginx.yml up -d --build --force-recreate --remove-orphans
                             "
                             echo "Deployment process finished successfully!"
                         '''
@@ -157,7 +157,7 @@ REMOTE
                                 docker compose -f docker-compose.production.no-nginx.yml run --rm frontend pnpm db:sync
 
                                 echo '==> Starting services...'
-                                docker compose -f docker-compose.production.no-nginx.yml up -d --build --force-recreate
+                                docker compose -f docker-compose.production.no-nginx.yml up -d --build --force-recreate --remove-orphans
                             "
                             echo "Deployment process finished successfully!"
                         '''
