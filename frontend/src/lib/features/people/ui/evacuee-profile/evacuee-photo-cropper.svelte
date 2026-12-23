@@ -53,6 +53,7 @@
 
 	function loaded(event: Event & { currentTarget: EventTarget & Element }) {
 		const { naturalWidth, naturalHeight } = event.currentTarget as HTMLImageElement;
+		if (!naturalWidth || !naturalHeight) return onUnreadable();
 		image = { width: naturalWidth, height: naturalHeight };
 		view = initialCropView(image);
 	}
@@ -91,7 +92,7 @@
 		disabled={saving}
 		bind:clientWidth={frameWidth}
 		onpointerdown={(event) => {
-			if (!event.isPrimary) return;
+			if (saving || !event.isPrimary) return;
 			event.currentTarget.setPointerCapture(event.pointerId);
 			drag = { x: event.clientX, y: event.clientY };
 		}}
@@ -102,6 +103,7 @@
 		}}
 		onpointerup={() => (drag = null)}
 		onpointercancel={() => (drag = null)}
+		onlostpointercapture={() => (drag = null)}
 		onkeydown={onKeydown}
 		class={[
 			'relative mx-auto block aspect-square w-full max-w-[300px] touch-none overflow-hidden rounded-2xl bg-slate-100 select-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',

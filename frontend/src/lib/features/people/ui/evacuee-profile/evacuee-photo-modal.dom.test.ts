@@ -87,6 +87,46 @@ describe('EvacuePhotoModal', () => {
 		expect(onClose).not.toHaveBeenCalled();
 	});
 
+	it('moves the crop with the arrow keys and by dragging', async () => {
+		// happy-dom has no layout: a 300px frame over a 3000px crop is 10 source pixels per pixel.
+		const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(300);
+		try {
+			const { onPick } = await renderModal(false);
+			const file = chooseFile();
+			decodeAs(4000, 3000);
+			const frame = document.body.querySelector<HTMLButtonElement>('button.touch-none')!;
+			frame.setPointerCapture = () => {};
+			const pointer = (type: string, clientX: number) => {
+				frame.dispatchEvent(
+					new PointerEvent(type, { clientX, clientY: 0, isPrimary: true, bubbles: true })
+				);
+				flushSync();
+			};
+
+			frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+			flushSync();
+			pointer('pointerdown', 100);
+			pointer('pointermove', 80);
+			// The system took the gesture away: no pointerup follows.
+			pointer('lostpointercapture', 80);
+			pointer('pointermove', 0);
+			byText('Use this photo')!.click();
+
+			// Starts at x 500; the key moves it 100 and the drag 200.
+			expect(onPick).toHaveBeenCalledExactlyOnceWith(file, { x: 800, y: 0, size: 3000 });
+		} finally {
+			width.mockRestore();
+		}
+	});
+
+	it('returns to the photo when the file decodes to an empty image', async () => {
+		await renderModal(false);
+		chooseFile();
+		decodeAs(0, 0);
+
+		expect(byText('Upload from device')).toBeDefined();
+	});
+
 	it('keeps the crop on screen when saving fails, so it can be retried', async () => {
 		const { onPick } = await renderModal(false);
 		onPick.mockResolvedValue(false);
