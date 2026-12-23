@@ -17,16 +17,14 @@
 		show,
 		household,
 		centered = false,
-		title,
 		tone = 'teal',
 		onClose,
 		onSave
 	}: {
 		show: boolean;
 		household: Household;
-		/** Household page: centred at every width, address fields only, its own title and tab colour. */
+		/** Household page: centred at every width, address fields only, its own tab colour. */
 		centered?: boolean;
-		title?: string;
 		tone?: TabTone;
 		onClose: () => void;
 		onSave: (data: {
@@ -126,7 +124,7 @@
 <form method="POST" use:form.enhance class="contents">
 	<EvacueeEditModalShell
 		{show}
-		title={title ?? t.title}
+		title={t.title}
 		description={shellT.desc.address}
 		{tone}
 		{centered}

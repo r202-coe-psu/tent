@@ -51,7 +51,6 @@ import {
 	assertHouseholdStatusTransition,
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
-	MANUAL_HOUSEHOLD_STATUS_TRANSITIONS,
 	evacueeInputSchema,
 	station1EvacueeInputSchema,
 	withoutBookingRef,
@@ -1986,14 +1985,6 @@ describe('household status transitions', () => {
 
 	it('allows cancelling a pre-registered household (CR-029)', () => {
 		expect(() => assertHouseholdStatusTransition('pre_registered', 'cancelled')).not.toThrow();
-	});
-
-	it('restricts the manual (free-form UI) transition table — CR-112 no override', () => {
-		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.pre_registered).toEqual([]);
-		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.arriving).toEqual([]);
-		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.checked_in).toEqual([]);
-		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.checked_out).toEqual([]);
-		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.cancelled).toEqual([]);
 	});
 });
 

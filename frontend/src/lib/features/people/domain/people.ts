@@ -235,22 +235,6 @@ export const HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
 };
 
 /**
- * Transitions safe to offer as a free-standing status override in UI.
- * CR-112: Household status is derived from member Evacuee stays (A2) — no
- * independent UI override. Cancel-hold stays on `cancelPreRegistration`.
- */
-export const MANUAL_HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
-	Record<HouseholdStatus, readonly HouseholdStatus[]>
-> = {
-	pre_registered: [],
-	arriving: [],
-	checked_in: [],
-	checked_out: [],
-	cancelled: [],
-	merged: []
-};
-
-/**
  * `shelter_closed` (CR-219 FR-1) is written only by the shelter-close flow — a manual checkout
  * destination picker must not offer it.
  */

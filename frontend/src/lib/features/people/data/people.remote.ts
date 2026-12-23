@@ -1369,6 +1369,8 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.refreshDerivedHouseholdStatus(updated.household_id);
 		return updated;
 	}
+
+	/** Rezone the members who are staying, one at a time; a failure is reported, not thrown. */
 	async changeHouseholdZone(
 		householdId: string,
 		ctx: AuthorContext,
