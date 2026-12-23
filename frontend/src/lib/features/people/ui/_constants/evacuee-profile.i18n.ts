@@ -185,7 +185,7 @@ const th = {
 		visibleHint: 'ญาติค้นหาชื่อและศูนย์ที่พักได้',
 		hiddenHint: 'ซ่อนจากระบบค้นหาญาติ',
 		closedShowBlocked: 'ศูนย์ปิดแล้ว จึงเปิดแสดงในระบบค้นหาญาติไม่ได้',
-		closedHideWarning: 'ศูนย์ปิดแล้ว ถ้าซ่อนแล้วจะเปิดแสดงกลับไม่ได้',
+		closedHideWarning: 'ศูนย์ปิดแล้ว ถ้าซ่อนแล้วจะเปิดแสดงกลับไม่ได้จนกว่าจะเปิดศูนย์อีกครั้ง',
 		noCurrentUser: 'ไม่พบผู้ใช้งานปัจจุบัน',
 		shownToast: 'เปิดการแสดงในระบบค้นหาญาติแล้ว',
 		hiddenToast: 'ซ่อนจากระบบค้นหาญาติแล้ว',
@@ -531,7 +531,8 @@ const en: typeof th = {
 		visibleHint: 'Relatives can search by name and shelter',
 		hiddenHint: 'Hidden from relative search',
 		closedShowBlocked: 'This shelter is closed, so showing in relative search is unavailable',
-		closedHideWarning: 'This shelter is closed. Once hidden, this person cannot be shown again',
+		closedHideWarning:
+			'This shelter is closed. Once hidden, this person cannot be shown again until the shelter reopens',
 		noCurrentUser: 'Current user not found',
 		shownToast: 'Now shown in relative search',
 		hiddenToast: 'Now hidden from relative search',
