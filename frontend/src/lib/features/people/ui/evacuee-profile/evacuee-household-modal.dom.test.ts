@@ -51,7 +51,8 @@ async function open(
 	evacuee: Evacuee,
 	memberCount: number | undefined,
 	language: 'th' | 'en',
-	family: Household = household
+	family: Household = household,
+	onSave: (data: unknown) => Promise<void> = async () => {}
 ) {
 	langState.current = language;
 	instance = mount(EvacueeHouseholdModal, {
@@ -62,7 +63,7 @@ async function open(
 			households: [family],
 			memberCount,
 			onClose: () => {},
-			onSave: async () => {}
+			onSave
 		}
 	});
 	flushSync();
@@ -107,5 +108,21 @@ describe('EvacueeHouseholdModal main contact', () => {
 
 		await open(member, 1, 'th', { ...household, status: 'cancelled' });
 		expect(headCheckbox().disabled).toBe(true);
+	});
+
+	it('does not ask for a main contact change on a closed family', async () => {
+		const onSave = vi.fn(async () => {});
+		const closed = {
+			...household,
+			status: 'cancelled',
+			head_evacuee_id: member._id
+		} as Household;
+		await open(member, 1, 'th', closed, onSave);
+		[...document.body.querySelectorAll<HTMLButtonElement>('button')]
+			.find((b) => b.textContent?.trim() === 'บันทึก')!
+			.click();
+		await vi.waitFor(() =>
+			expect(onSave).toHaveBeenCalledWith({ householdId: household._id, setAsHead: false })
+		);
 	});
 });

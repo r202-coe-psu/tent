@@ -214,7 +214,7 @@
 		try {
 			await onSave({
 				householdId: validation.data.householdId || null,
-				setAsHead: !!validation.data.householdId && validation.data.setAsHead
+				setAsHead: canSetHead && validation.data.setAsHead
 			});
 		} finally {
 			saving = false;
