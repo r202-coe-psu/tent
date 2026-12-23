@@ -167,7 +167,6 @@ const th = {
 		operations: 'ปฏิบัติการ',
 		changeZone: 'ย้ายโซน',
 		changeStatus: 'เปลี่ยนสถานะ',
-		printSlip: 'พิมพ์ใบส่งตัว',
 		viewFull: 'ดูข้อมูลเต็ม'
 	},
 	headerCard: {
@@ -511,7 +510,6 @@ const en: typeof th = {
 		operations: 'Operations',
 		changeZone: 'Change zone',
 		changeStatus: 'Change status',
-		printSlip: 'Print handover slip',
 		viewFull: 'View full record'
 	},
 	headerCard: {
