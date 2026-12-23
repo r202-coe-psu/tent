@@ -11,6 +11,11 @@ vi.mock('$lib/db/shelter', async (importActual) => ({
 	...(await importActual<typeof import('$lib/db/shelter')>()),
 	resolveShelterCode: () => null
 }));
+// The header reads the shelter name from its detail query; this page is mounted without a QueryClient.
+vi.mock('$lib/features/shelters', async (importActual) => ({
+	...(await importActual<typeof import('$lib/features/shelters')>()),
+	useShelter: () => ({ data: undefined })
+}));
 vi.mock('$lib/features/people', async (importActual) => ({
 	...(await importActual<typeof import('$lib/features/people')>()),
 	useCreateFamilyRegistration: () => ({ mutateAsync: vi.fn(), isPending: false })

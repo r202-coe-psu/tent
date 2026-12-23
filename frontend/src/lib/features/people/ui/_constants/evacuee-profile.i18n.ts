@@ -1,3 +1,5 @@
+import { ID_DOCUMENT_LABELS_TH } from '../../domain/people-value-labels';
+
 const th = {
 	personalCard: {
 		title: 'ข้อมูลส่วนบุคคล',
@@ -18,13 +20,7 @@ const th = {
 		noPhone: 'ไม่มีเบอร์ติดต่อ',
 		ageYears: (years: number) => `${years} ปี`,
 		beYear: (year: number) => `พ.ศ. ${year}`,
-		documents: {
-			national_id: 'บัตรประชาชน',
-			passport: 'หนังสือเดินทาง',
-			pink_card: 'บัตรชมพู',
-			other: 'เอกสารอื่นๆ',
-			anonymous: 'บัตรไม่ระบุตัวตน'
-		} as Record<string, string>,
+		documents: ID_DOCUMENT_LABELS_TH as Record<string, string>,
 		religions: {
 			buddhist: 'พุทธ',
 			muslim: 'อิสลาม',
@@ -160,7 +156,13 @@ const th = {
 		saving: 'กำลังบันทึกรูป…',
 		removeConfirm: 'ลบรูปโปรไฟล์นี้หรือไม่?',
 		removeConfirmYes: 'ยืนยันลบรูป',
-		removeCancel: 'ไม่ลบ'
+		removeCancel: 'ไม่ลบ',
+		cropFrame: 'จัดตำแหน่งรูป ลากหรือใช้ปุ่มลูกศรเพื่อเลื่อน',
+		cropHint: 'ลากรูปให้ใบหน้าอยู่กลางกรอบ แล้วเลื่อนแถบเพื่อซูม',
+		cropZoom: 'ซูมรูป',
+		cropSave: 'ใช้รูปนี้',
+		cropBack: 'ย้อนกลับ',
+		unreadable: 'เปิดไฟล์รูปนี้ไม่ได้ — ลองใช้ไฟล์ JPG หรือ PNG'
 	},
 	actionsSheet: {
 		title: 'การดำเนินการ',
@@ -171,7 +173,6 @@ const th = {
 		operations: 'ปฏิบัติการ',
 		changeZone: 'ย้ายโซน',
 		changeStatus: 'เปลี่ยนสถานะ',
-		printSlip: 'พิมพ์ใบส่งตัว',
 		viewFull: 'ดูข้อมูลเต็ม'
 	},
 	headerCard: {
@@ -184,10 +185,7 @@ const th = {
 		noPhoto: 'ไม่มีรูปภาพ'
 	},
 	privacyCard: {
-		title: 'ความเป็นส่วนตัว',
-		searchLabel: 'แสดงในระบบค้นหาญาติ',
-		visibleHint: 'ญาติค้นหาชื่อและศูนย์ที่พักได้',
-		hiddenHint: 'ซ่อนจากระบบค้นหาญาติ',
+		title: 'ความยินยอมเรื่องข้อมูล (PDPA)',
 		noCurrentUser: 'ไม่พบผู้ใช้งานปัจจุบัน',
 		shownToast: 'เปิดการแสดงในระบบค้นหาญาติแล้ว',
 		hiddenToast: 'ซ่อนจากระบบค้นหาญาติแล้ว',
@@ -252,7 +250,7 @@ const th = {
 			short: 'ความยินยอม',
 			menuSub: 'ความยินยอมและความเป็นส่วนตัว',
 			title: 'ความยินยอมและความเป็นส่วนตัว',
-			desc: 'ความยินยอมในการใช้ข้อมูล ใครให้ความยินยอมแทนคนนี้ และคนนี้ให้ความยินยอมแทนใคร'
+			desc: 'ความยินยอมในการใช้ข้อมูล และการแสดงในระบบค้นหาญาติ'
 		}
 	},
 	view: {
@@ -297,7 +295,7 @@ const th = {
 			zone_change: 'ย้ายโซน (Zone change)',
 			revert_status: 'ปรับสถานะด้วยตนเอง (Status overridden)'
 		} as Record<string, string>,
-		auditLog: 'บันทึกการตรวจสอบ (Audit Log)',
+		auditLog: 'ประวัติการเข้า-ออกศูนย์ (Movement History)',
 		updated: 'แก้ไขข้อมูลล่าสุด (Updated)',
 		registered: 'ลงทะเบียนข้อมูล (Registered)',
 		registeredBy: (by: string) => `โดย ${by}`,
@@ -367,7 +365,7 @@ const en: typeof th = {
 			passport: 'Passport',
 			pink_card: 'Pink card',
 			other: 'Other document',
-			anonymous: 'Anonymous ID card'
+			anonymous: 'No ID card'
 		},
 		religions: {
 			buddhist: 'Buddhist',
@@ -504,7 +502,13 @@ const en: typeof th = {
 		saving: 'Saving photo…',
 		removeConfirm: 'Remove this profile photo?',
 		removeConfirmYes: 'Yes, remove it',
-		removeCancel: 'Keep it'
+		removeCancel: 'Keep it',
+		cropFrame: 'Position the photo: drag it or use the arrow keys',
+		cropHint: 'Drag the photo to centre the face, then use the slider to zoom',
+		cropZoom: 'Zoom photo',
+		cropSave: 'Use this photo',
+		cropBack: 'Back',
+		unreadable: 'This image could not be opened — try a JPG or PNG file'
 	},
 	actionsSheet: {
 		title: 'Actions',
@@ -515,7 +519,6 @@ const en: typeof th = {
 		operations: 'Operations',
 		changeZone: 'Change zone',
 		changeStatus: 'Change status',
-		printSlip: 'Print handover slip',
 		viewFull: 'View full record'
 	},
 	headerCard: {
@@ -528,10 +531,7 @@ const en: typeof th = {
 		noPhoto: 'No photo'
 	},
 	privacyCard: {
-		title: 'Privacy',
-		searchLabel: 'Show in relative search',
-		visibleHint: 'Relatives can search by name and shelter',
-		hiddenHint: 'Hidden from relative search',
+		title: 'Data consent (PDPA)',
 		noCurrentUser: 'Current user not found',
 		shownToast: 'Now shown in relative search',
 		hiddenToast: 'Now hidden from relative search',
@@ -597,7 +597,7 @@ const en: typeof th = {
 			short: 'Consent',
 			menuSub: 'Consent and privacy',
 			title: 'Consent and privacy',
-			desc: 'Data-use consent, who consented on behalf of this person, and whom this person consented for'
+			desc: 'Data-use consent and visibility in relative search'
 		}
 	},
 	view: {

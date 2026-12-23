@@ -9,7 +9,7 @@ from tent_model.evacuee_consent import EvacueeConsent, WebConsentGrant
 from tent_model.public_shelter import GeoPoint
 
 # CR-148 — household animal cap (count per row and total per household).
-PETS_MAX_COUNT = 10
+PETS_MAX_COUNT = 5
 RELIGION_OTHER_MAX_LEN = 60
 DISABILITY_OTHER_DETAIL_MAX_LEN = 120
 DORM_FIELD_MAX_LEN = 120

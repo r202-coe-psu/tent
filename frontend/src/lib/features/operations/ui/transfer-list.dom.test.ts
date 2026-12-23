@@ -52,6 +52,10 @@ vi.mock('$lib/features/catalog', async (importOriginal) => ({
 	useUnitsOfMeasure: () => ({ data: [] })
 }));
 vi.mock('$lib/features/supply', () => ({ useSupplyItems: () => ({ data: [] }) }));
+// CR-277 D-4: every registry name, tombstones included — SH009 was hard-deleted.
+vi.mock('$lib/features/shelters', () => ({
+	useShelterNamesByCode: () => ({ data: { SH002: 'ชื่อจาก registry', SH009: 'ศูนย์ที่ลบถาวร' } })
+}));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 let instance: ReturnType<typeof mount> | null = null;
@@ -171,6 +175,30 @@ describe('transfer route', () => {
 		const row = document.body.querySelector('tbody tr');
 		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่');
 		expect(row?.textContent).toContain('SH001 → SH002');
+	});
+
+	it('names a hard-deleted shelter from its tombstone (CR-277 FR-15, D-4)', async () => {
+		await render({
+			data: [
+				{
+					_id: 'stock_transfer:02',
+					type: 'stock_transfer',
+					schema_v: 2,
+					shelter_code: 'SH001',
+					created_at: '2026-08-22T05:00:00.000Z',
+					updated_at: '2026-08-22T05:00:00.000Z',
+					created_by: 'Staff A',
+					from_shelter: 'SH009',
+					to_shelter: 'SH001',
+					items: [{ item_id: 'item:rice', qty: '100', unit: 'kg' }],
+					status: 'requested',
+					timeline: { requested: { at: '2026-08-22T05:00:00.000Z', by: 'Staff A' } }
+				}
+			]
+		});
+
+		const row = document.body.querySelector('tbody tr');
+		expect(row?.textContent).toContain('ศูนย์ที่ลบถาวร → ศูนย์นี้');
 	});
 });
 

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Referral } from './referral.schema';
 import {
+	listReferralTypes,
 	assertActorMayTransition,
 	canActorRespond,
 	isIncomingCapacityReferral,
@@ -96,4 +97,33 @@ describe('referral.authorization', () => {
 			);
 		}
 	);
+});
+
+describe('listReferralTypes (CR-274 FR-4a)', () => {
+	it('defaults to medical-emergency + capacity, never resource', () => {
+		expect(listReferralTypes({ allowed: null, withChannel: false })).toEqual([
+			'medical-emergency',
+			'capacity'
+		]);
+	});
+
+	it('returns resource only when asked for, and only to a role that sees it', () => {
+		expect(listReferralTypes({ requested: 'resource', allowed: null, withChannel: false })).toEqual(
+			['resource']
+		);
+		expect(
+			listReferralTypes({
+				requested: 'resource',
+				allowed: ['medical-emergency'],
+				withChannel: false
+			})
+		).toEqual([]);
+	});
+
+	it('limits a channel filter to medical-emergency and empties a clash', () => {
+		expect(listReferralTypes({ allowed: null, withChannel: true })).toEqual(['medical-emergency']);
+		expect(listReferralTypes({ requested: 'capacity', allowed: null, withChannel: true })).toEqual(
+			[]
+		);
+	});
 });

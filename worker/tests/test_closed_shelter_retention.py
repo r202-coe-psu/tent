@@ -281,6 +281,12 @@ async def test_retention_cycle_reads_the_months_from_registry_config(db: None) -
         "retention_months_after_close": 1200,
     }
 
+    async def no_users(_database: str):
+        return
+        yield
+
+    couch.iter_all_docs = no_users  # role-grant sweep: empty ``_users``
+
     with (
         patch("worker.retention.job.expire_declared_donations", new_callable=AsyncMock),
         patch(
@@ -447,9 +453,12 @@ async def test_closed_shelter_ignores_operational_changes(db: None) -> None:
 
 
 def _registry_couch(docs: list[dict], config_app: dict | None = None) -> AsyncMock:
-    async def iter_all_docs(_database):
+    async def iter_all_docs(database, *, prefix=""):
+        if database == "registry":
+            assert prefix == "shelter:", "must not read all of registry"
         for doc in docs:
-            yield doc
+            if doc["_id"].startswith(prefix):
+                yield doc
 
     couch = AsyncMock()
     couch.database_exists = AsyncMock(return_value=True)
@@ -514,7 +523,6 @@ async def test_bootstrap_all_scans_closed_shelters_for_persons_only() -> None:
         patch.object(
             bs, "refresh_shelter_occupants", new_callable=AsyncMock
         ) as occupants,
-        patch.object(bs, "copy_all_audit_docs", new_callable=AsyncMock) as audit_copy,
     ):
         couch = AsyncMock()
         await bs.bootstrap_all(couch)
@@ -530,7 +538,6 @@ async def test_bootstrap_all_scans_closed_shelters_for_persons_only() -> None:
         call(couch, "SH004"),
     ]
     occupants.assert_not_awaited()
-    audit_copy.assert_awaited_once_with(couch, "shelter_sh004")
 
 
 async def test_bootstrap_persons_only_skips_operational_docs() -> None:

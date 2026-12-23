@@ -783,3 +783,149 @@ describe('GET /api/back-office/donations — capability in the active shelter (#
 		expect((await refused.json()).error).toContain('SH001');
 	});
 });
+
+describe('GET /api/back-office/donations — channel filter and M6 access (CR-274 FR-8, FR-16)', () => {
+	const declared = (id: string, channel?: string) => ({
+		doc: {
+			_id: `donation:${id}`,
+			type: 'donation',
+			status: 'declared',
+			shelter_code: 'SH001',
+			booking_ref: `DN-${id}`,
+			donor: { name: id, phone: '0800000000' },
+			items: [],
+			tracking_token_hash: `hash-${id}`,
+			...(channel ? { channel } : {})
+		}
+	});
+	const rows = [declared('legacy'), declared('walkin', 'walk_in'), declared('m6', 'm6')];
+	const as = (roles: string[]) =>
+		vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+			name: 'u',
+			roles,
+			isSA: false,
+			shelterCode: 'SH001'
+		});
+	const refs = async (search: string) => {
+		const res = await GET(event(search));
+		return { status: res.status, body: await res.json() };
+	};
+	const findBody = () =>
+		vi.mocked(adminRaw).mock.calls.find((c) => String(c[0]).includes('_find'))?.[2] as {
+			selector: Record<string, unknown>;
+		};
+
+	/** Just enough Mango to check which docs a selector keeps. */
+	type Sel = Record<string, unknown>;
+	const matches = (doc: Record<string, unknown>, sel: Sel): boolean =>
+		Object.entries(sel).every(([key, cond]) =>
+			key === '$not' ? !matches(doc, cond as Sel) : doc[key] === cond
+		);
+
+	beforeEach(() => {
+		vi.resetAllMocks();
+		vi.mocked(adminRaw).mockImplementation((path: string, method: string) =>
+			Promise.resolve(
+				method === 'GET' && path.includes('/shelter_sh001/')
+					? { status: 200, data: { rows } }
+					: path.includes('_find')
+						? { status: 200, data: { docs: [] } }
+						: { status: 404, data: {} }
+			)
+		);
+	});
+
+	// Decision sync 2026-12-15: the "บริจาค" page lists every channel, M6 included.
+	it('lists every channel on the donation page by default, m6 and legacy docs included', async () => {
+		as(['shelter:SH001', 'SH001:donation_staff']);
+		const { status, body } = await refs('');
+		expect(status).toBe(200);
+		expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref).sort()).toEqual([
+			'DN-legacy',
+			'DN-m6',
+			'DN-walkin'
+		]);
+	});
+
+	it('channel=m6 returns only m6 donations to warehouse_staff, SM and donation_staff', async () => {
+		for (const cap of ['warehouse_staff', 'shelter_manager', 'donation_staff']) {
+			as(['shelter:SH001', `SH001:${cap}`]);
+			const { status, body } = await refs('?channel=m6');
+			expect(status).toBe(200);
+			expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref)).toEqual(['DN-m6']);
+		}
+	});
+
+	it('channel=m6 is a 403 for supply_coordinator', async () => {
+		as(['shelter:SH001', 'SH001:supply_coordinator']);
+		expect((await refs('?channel=m6')).status).toBe(403);
+		expect((await refs('?channel=m6&status=received')).status).toBe(403);
+	});
+
+	it('answers 400 for a channel off the allowlist', async () => {
+		as(['shelter:SH001', 'SH001:warehouse_staff']);
+		expect((await refs('?channel=walk_in')).status).toBe(400);
+		expect((await refs('?channel=bogus&status=received')).status).toBe(400);
+	});
+
+	it('received: the default selector keeps every channel, m6 narrows inside the selector', async () => {
+		as(['shelter:SH001', 'SH001:warehouse_staff']);
+		const docs = [
+			{ type: 'donation', status: 'received' },
+			{ type: 'donation', status: 'received', channel: 'walk_in' },
+			{ type: 'donation', status: 'received', channel: 'm6' }
+		];
+
+		await refs('?status=received');
+		const byDefault = findBody().selector;
+		expect(docs.filter((d) => matches(d, byDefault)).map((d) => d.channel ?? 'none')).toEqual([
+			'none',
+			'walk_in',
+			'm6'
+		]);
+
+		vi.mocked(adminRaw).mockClear();
+		await refs('?status=received&channel=m6');
+		const m6 = findBody().selector;
+		expect(docs.filter((d) => matches(d, m6)).map((d) => d.channel)).toEqual(['m6']);
+	});
+
+	it('received: the has_more probe carries the same channel selector as the page', async () => {
+		as(['shelter:SH001', 'SH001:warehouse_staff']);
+		const page = Array.from({ length: 20 }, (_, i) => ({
+			_id: `donation:m${i}`,
+			type: 'donation',
+			status: 'received',
+			channel: 'm6',
+			shelter_code: 'SH001',
+			items: []
+		}));
+		let call = 0;
+		vi.mocked(adminRaw).mockImplementation(() =>
+			Promise.resolve(
+				call++ === 0
+					? { status: 200, data: { docs: page, bookmark: 'b1' } }
+					: { status: 200, data: { docs: [page[0]] } }
+			)
+		);
+		const { body } = await refs('?status=received&channel=m6');
+		expect(body.has_more).toBe(true);
+		const finds = vi.mocked(adminRaw).mock.calls.map((c) => c[2] as { selector: Sel });
+		expect(finds[1].selector).toEqual(finds[0].selector);
+	});
+
+	it('channel=m6 with no named shelter reads only the shelters the caller handles M6 in', async () => {
+		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:supply_coordinator']);
+		const { status, body } = await refs('?channel=m6');
+		expect(status).toBe(200);
+		expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref)).toEqual(['DN-m6']);
+		const read = vi.mocked(adminRaw).mock.calls.map((c) => String(c[0]));
+		expect(read.some((path) => path.includes('/shelter_sh002/'))).toBe(false);
+	});
+
+	it('channel=m6 naming a shelter the caller cannot handle M6 in is a 403, nothing read', async () => {
+		as(['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:supply_coordinator']);
+		expect((await refs('?channel=m6&shelter_code=SH002')).status).toBe(403);
+		expect(vi.mocked(adminRaw)).not.toHaveBeenCalled();
+	});
+});

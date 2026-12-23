@@ -98,4 +98,10 @@ export interface SheltersRepository {
 	 * can drop them from the user's role codes instead of falling back to one.
 	 */
 	listDeletedShelterCodes(): Promise<string[]>;
+	/**
+	 * Display name of every shelter code in the registry — live, soft-deleted and hard-delete
+	 * tombstones alike (CR-277 FR-15, D-4), so screens that still quote an old code (transfers,
+	 * referrals) can name it. Display only: never a source for a list or picker (FR-4).
+	 */
+	listShelterNamesByCode(): Promise<Record<string, string>>;
 }

@@ -13,6 +13,8 @@
  *   - forms: photo modal (upload button only), edit modals open + cancel write nothing, personal
  *     edit error contract + valid save, incident drawer (locked complainant, empty submit refused,
  *     valid create appears in the tab), referral drawer (same contract, draft shows in the list);
+ *   - consent tab: what a person consented to, who gave it, and people never asked for consent;
+ *   - photo: a chosen file is cropped, stored at the CR-054 sizes and can be removed again;
  *   - roles: the incidents tab is absent for registration_staff and a `?tab=incidents` link falls back.
  *
  * Teardown: ledger (`recordCreatedShelter`) + `teardownShelter` + user delete; the Z test asserts
@@ -51,6 +53,7 @@ import {
 	watchPage,
 	type PageHealth
 } from './helpers/pre-register';
+import { CONSENT_NOTICE_VERSION } from '../src/lib/features/consent/domain/consent-notice.i18n';
 import { purgeCreatedData, recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
 import { createShelterViaUi } from './helpers/staff-ui';
 
@@ -107,6 +110,19 @@ const openContexts = new Set<BrowserContext>();
 const shelterDb = () => `shelter_${shelterCode!.toLowerCase()}`;
 const profileUrl = (id: string, query = '') =>
 	`/onsite/people/evacuee-profile-view/${encodeURIComponent(id)}${query}`;
+
+/** The head registered the member: consent to everything except health data. */
+const memberConsent = () => ({
+	mode: 'full',
+	health: false,
+	ref: 'CS-E2E0PDPA',
+	given_at: '2026-12-01T03:00:00.000Z',
+	given_by: 'household_member',
+	giver_evacuee_id: headId,
+	recorded_verbally_by: null,
+	channel: 'staff',
+	notice_version: CONSENT_NOTICE_VERSION
+});
 
 function evacueeDoc(id: string, firstName: string, n: number) {
 	const now = new Date().toISOString();
@@ -355,7 +371,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 			docs: [
 				householdDoc(),
 				evacueeDoc(headId, HEAD_FIRST, 1),
-				evacueeDoc(memberId, MEMBER_FIRST, 2)
+				{ ...evacueeDoc(memberId, MEMBER_FIRST, 2), consent: memberConsent() }
 			]
 		});
 		expect(seeded.status).toBeLessThan(300);
@@ -411,7 +427,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(card(page, 'พิกัดโซนและศูนย์พักพิง')).toBeVisible();
 		await expect(card(page, 'สิ่งที่นำมาด้วย')).toBeVisible();
 		await expect(card(page, 'การส่งต่อ')).toBeVisible();
-		await expect(card(page, 'บันทึกการตรวจสอบ (Audit Log)')).toBeVisible();
+		await expect(card(page, 'ประวัติการเข้า-ออกศูนย์ (Movement History)')).toBeVisible();
 		await expect(card(page, 'ประวัติการแก้ไข')).toBeVisible();
 
 		// health
@@ -452,9 +468,8 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		// consent
 		await selectTab(page, 'ความยินยอม', 'consent');
 		await expect(panelTitle(page, 'ความยินยอมและความเป็นส่วนตัว')).toBeVisible();
-		await expect(card(page, 'ความเป็นส่วนตัว')).toBeVisible();
+		await expect(card(page, 'ความยินยอมเรื่องข้อมูล (PDPA)')).toBeVisible();
 		await expect(page.getByRole('switch', { name: 'แสดงในระบบค้นหาญาติ' })).toBeChecked();
-		await expect(card(page, 'ผู้ให้ความยินยอม')).toBeVisible();
 
 		expectProfileHealthy(health);
 		await page.context().close();
@@ -575,6 +590,118 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(modal).toBeHidden();
 		expect(writes).toEqual([]);
 		expect((await readDoc(headId))._rev).toBe(before);
+
+		expectProfileHealthy(health);
+		await page.context().close();
+	});
+
+	test('photo: a chosen file is cropped, saved at the standard sizes, and can be removed', async ({
+		browser
+	}) => {
+		test.setTimeout(120_000);
+		const { page, health } = await openAs(browser, manager!, managerSession);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		await openProfile(page, headId);
+		const base64 = await page.evaluate(() => {
+			const canvas = document.createElement('canvas');
+			canvas.width = 1600;
+			canvas.height = 1200;
+			const ctx = canvas.getContext('2d')!;
+			ctx.fillStyle = '#0369a1';
+			ctx.fillRect(0, 0, 1600, 1200);
+			return canvas.toDataURL('image/png').split(',')[1]!;
+		});
+		const writes = watchWrites(page);
+
+		await page.getByRole('button', { name: 'แก้ไขรูปโปรไฟล์' }).click();
+		const modal = page.getByRole('dialog', { name: 'รูปโปรไฟล์' });
+		const choose = () =>
+			modal.locator('input[type="file"]').setInputFiles({
+				name: 'e2e-photo.png',
+				mimeType: 'image/png',
+				buffer: Buffer.from(base64, 'base64')
+			});
+
+		// Back discards the choice.
+		await choose();
+		await expect(modal.getByRole('button', { name: 'ใช้รูปนี้' })).toBeEnabled();
+		await modal.getByRole('button', { name: 'ย้อนกลับ' }).click();
+		await expect(modal.getByRole('button', { name: 'อัปโหลดจากเครื่อง' })).toBeVisible();
+		expect(writes).toEqual([]);
+
+		// Zoom in, then save: the modal stays open on the new photo.
+		await choose();
+		await expect(modal.getByRole('button', { name: 'ใช้รูปนี้' })).toBeEnabled();
+		await modal.getByRole('slider', { name: 'ซูมรูป' }).press('ArrowRight');
+		await modal.getByRole('button', { name: 'ใช้รูปนี้' }).click();
+		await expect(page.getByText('บันทึกรูปโปรไฟล์เรียบร้อย')).toBeVisible();
+		await expect(modal.getByRole('button', { name: 'ลบรูป' })).toBeVisible();
+
+		const photoId = (await readDoc(headId)).photo as string;
+		const image = await readDoc(photoId);
+		// 1200px short edge zoomed to 1.01 is a 1188px square, stored at the 1024px maximum.
+		expect([image.width, image.height]).toEqual([1024, 1024]);
+		const thumb = await page.evaluate(
+			async (url) => {
+				const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+				return [bitmap.width, bitmap.height];
+			},
+			`/couch/${shelterDb()}/${encodeURIComponent(photoId)}/thumb`
+		);
+		expect(thumb).toEqual([200, 200]);
+
+		await modal.getByRole('button', { name: 'ลบรูป' }).click();
+		await modal.getByRole('button', { name: 'ยืนยันลบรูป' }).click();
+		await expect(modal.getByRole('button', { name: 'ลบรูป' })).toHaveCount(0);
+		await expect(modal.getByRole('button', { name: 'อัปโหลดจากเครื่อง' })).toBeEnabled();
+		expect((await readDoc(headId)).photo ?? null).toBeNull();
+		await modal.getByRole('button', { name: 'ปิด' }).click();
+		await expect(modal).toBeHidden();
+
+		expectProfileHealthy(health);
+		await page.context().close();
+	});
+
+	test('consent tab: shows each answer, who gave it, and people who were never asked', async ({
+		browser
+	}) => {
+		test.setTimeout(120_000);
+		const { page, health } = await openAs(browser, manager!, managerSession);
+		await page.setViewportSize({ width: 1280, height: 900 });
+		const row = (key: string) => panel(page).locator(`[data-choice="${key}"]`);
+		const answer = (key: string, text: string) => row(key).getByText(text, { exact: true });
+
+		// The head consented for the member, to everything except health data.
+		await openProfile(page, memberId, '?tab=consent');
+		await expect(answer('main', 'ยินยอม')).toBeVisible();
+		await expect(answer('health', 'ไม่ยินยอม')).toBeVisible();
+		await expect(answer('search', 'แสดงอยู่')).toBeVisible();
+		await expect(panel(page).getByText('(สมาชิกครัวเรือน)')).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: HEAD_NAME })).toHaveAttribute(
+			'href',
+			new RegExp(`/onsite/people/evacuee-profile-view/${headId}`)
+		);
+		await expect(panel(page).getByText('เจ้าหน้าที่ลงทะเบียนให้')).toBeVisible();
+		// A record, not a form: the search switch is the only control that changes anything.
+		await expect(panel(page).getByRole('checkbox')).toHaveCount(0);
+		await expect(panel(page).getByRole('switch')).toHaveCount(1);
+
+		const full = row('main').getByText(/^ข้าพเจ้ายินยอมให้ระบบเก็บรวบรวม/);
+		await expect(full).toBeHidden();
+		await row('main').getByRole('button', { name: 'ดูข้อความเต็ม' }).click();
+		await expect(full).toBeVisible();
+
+		// No consent record: say so instead of implying a refusal.
+		await openProfile(page, headId, '?tab=consent');
+		await expect(panel(page).getByText('ยังไม่มีบันทึกความยินยอมของคนนี้')).toBeVisible();
+		for (const key of ['main', 'health']) {
+			await expect(answer(key, 'ยังไม่มีบันทึก')).toBeVisible();
+		}
+		// The search row follows its switch, which is on.
+		await expect(answer('search', 'แสดงอยู่')).toBeVisible();
+		await expect(panel(page).getByText('ผู้ให้ความยินยอม')).toHaveCount(0);
+		await expect(panel(page).getByText('ให้ความยินยอมแทน', { exact: true })).toBeVisible();
+		await expect(panel(page).getByRole('link', { name: MEMBER_NAME })).toBeVisible();
 
 		expectProfileHealthy(health);
 		await page.context().close();
@@ -809,16 +936,21 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await expect(drawer).toBeHidden();
 		expect(writes).toEqual([]);
 
-		// Open: the evacuee is fixed, no error text, resource type chosen.
+		// Open: the evacuee is fixed, no error text, no resource type (CR-274 D-1), medical chosen.
 		await openDrawer();
 		drawer = dialog(page);
 		await expect(drawer.getByText('ส่งต่อผู้พักพิง').locator('xpath=..')).toContainText(HEAD_NAME);
 		await expect(drawer.locator('[aria-invalid="true"]')).toHaveCount(0);
-		await drawer.locator('[data-referral-type="resource"]').click();
-		await expect(drawer.locator('[data-referral-type="resource"]')).toHaveAttribute(
+		await expect(drawer.locator('[data-referral-type="resource"]')).toHaveCount(0);
+		await drawer.locator('[data-referral-type="medical-emergency"]').click();
+		await expect(drawer.locator('[data-referral-type="medical-emergency"]')).toHaveAttribute(
 			'aria-checked',
 			'true'
 		);
+		// Sending through M5 goes to the referrals create page, not the old /onedata/m5 redirect.
+		await expect(
+			drawer.getByRole('link', { name: 'ส่งผ่านระบบส่งต่อผู้ป่วย (OneData M5)' })
+		).toHaveAttribute('href', /\/back-office\/referrals\/new\?task=hospital&dispatch_mode=m5$/);
 		await expect(drawer.getByText('กรุณากรอกเหตุผลการส่งต่อ')).toHaveCount(0);
 
 		// Empty submit: Thai messages + aria-invalid, nothing sent.
@@ -828,20 +960,23 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 			'aria-invalid',
 			'true'
 		);
-		await expect(drawer.getByLabel('ชื่อหน่วยงานปลายทาง')).toHaveAttribute('aria-invalid', 'true');
+		await expect(drawer.getByLabel('ชื่อสถานพยาบาลปลายทาง')).toHaveAttribute(
+			'aria-invalid',
+			'true'
+		);
 		await expect(drawer).toBeVisible();
 		expect(writes).toEqual([]);
 		expect(await referralDocs()).toHaveLength(0);
 
 		// Valid draft.
-		await drawer.getByLabel('ชื่อหน่วยงานปลายทาง').fill(ORG_NAME);
+		await drawer.getByLabel('ชื่อสถานพยาบาลปลายทาง').fill(ORG_NAME);
 		await drawer.getByLabel('เหตุผลการส่งต่อ / ความจำเป็น').fill('E2E ทดสอบสร้างการส่งต่อ');
 		await drawer.getByRole('button', { name: 'บันทึกร่าง' }).filter({ visible: true }).click();
 		await expect(page.getByText('บันทึกร่างสำเร็จ')).toBeVisible();
 		await expect(drawer).toBeHidden();
 
 		const timeline = page.getByRole('list', { name: 'ไทม์ไลน์การส่งต่อ เรียงจากล่าสุด' });
-		await expect(timeline.getByRole('link', { name: 'ส่งต่อทรัพยากร' })).toBeVisible();
+		await expect(timeline.getByRole('link', { name: 'ส่งต่อทางการแพทย์' })).toBeVisible();
 		await expect(timeline).toContainText(`ไป ${ORG_NAME}`);
 		await expect(timeline).toContainText('ฉบับร่าง');
 		const docs = await referralDocs();
@@ -849,7 +984,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 		await Promise.allSettled([...pendingReferralReads]);
 		expect([...referralIds]).toEqual([docs[0]._id]);
 		expect(docs[0]).toMatchObject({
-			referral_type: 'resource',
+			referral_type: 'medical-emergency',
 			evacuee_id: headId,
 			status: 'draft',
 			to_org: { name: ORG_NAME }

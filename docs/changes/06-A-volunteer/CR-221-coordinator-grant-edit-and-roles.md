@@ -3,7 +3,7 @@ id: CR-221 # renumbered from draft-coordinator-grant-edit-and-roles
 title: ผู้ประสานงานจิตอาสาจัดการบัญชีจิตอาสาได้ครบวงจร — 10 ตำแหน่ง, แก้สิทธิ์, หน้าบัญชีจิตอาสา, พากลับมา, สถานะใน portal และ 1 บัญชีใช้ได้หลายศูนย์
 status: approved
 date: 2026-10-30
-updated: 2026-11-08 # A1-7 / A1-8 implemented (PR #1199)
+updated: 2026-12-22 # Decision log: VC ออกหลายตำแหน่งต่อศูนย์ (proposed, #1755)
 requested_by: "@mhapong จากการทดสอบ CR-213 บน develop (2026-10-30) — #1044, #1045"
 decided_by: Soravit Sukkarn (Team Lead)
 decision_date: 2026-11-01
@@ -364,3 +364,12 @@ affects:
   - กติกา "1 role ต่อศูนย์" ของ SM อยู่ที่เส้นทางการ์ด (`volunteer-access.ts`) ไม่ใช่ `user-form.svelte` (A1-3, A1-4) · ใส่หมายเหตุ CR-213 TL;DR, FR-7, FR-10, AC-3, AC-6 · อัปเดต role-permission-matrix และ `_index.md`
   - ตัดรหัส A1–A7 ออกจากหัวข้อย่อยของ Part A (ไม่มีโค้ดหรือเอกสารอ้างถึง) ให้ "A1-x" / "A2" หมายถึง Amendment อย่างเดียว · ไม่เปลี่ยนรหัส Amendment เพราะโค้ด (`public-access-status.ts`, `volunteer-portal/domain/volunteer.ts`), `api-contract.md` และ CR-213 อ้าง "Amendment A1-2" / "Amendment A2" อยู่แล้ว
 - 2026-11-04 — **Amendment A1 approved (Soravit Sukkarn (Team Lead), review PR #1123)** — อนุมัติตามที่เสนอ และตัดสิน A1-4: SM / SA เพิ่ม role ให้บัญชีจิตอาสาที่มี role ในศูนย์นี้อยู่แล้วที่หน้าผู้ใช้งานเท่านั้น (A1-3) การ์ดของบัญชี `active` คงปุ่ม "จัดการบัญชีผู้ใช้" ตาม FR-9 · เส้นทางการ์ดของ SM / SA ใช้กับบัญชีที่ยังไม่มี role ในศูนย์นี้ (1 role ต่อครั้ง) · ลบป้าย proposed ใน api-contract §2.6, role-permission-matrix, `_index.md` และหมายเหตุใน CR-213 · เพิ่ม `role_grant.permanent_issued` ใน schema.md §2.12 · ยังไม่ตัดสิน (ติดไว้ก่อน): ลำดับ 403 / 422 เมื่อเข้าทั้งสองเงื่อนไขของ A1-2 และขอบเขตศูนย์ที่ A1-7 ตรวจเมื่อ `PUT` ส่ง roles ทั้งชุด
+- 2026-12-20 — **เสนอโดย @mhapong (#1755, จากการทดสอบ PR #1520) · `proposed` รอ review — ยังไม่เปลี่ยน FR-4 / FR-16 / FR-18 / A1-1 และยังไม่ implement:** VC ออก grant ให้จิตอาสาคนเดียวได้หลายตำแหน่งในศูนย์เดียว (layer: stable)
+  - **ปัญหา:** กติกา "ไม่เกิน 1 grant ของ VC ต่อศูนย์" (FR-4, A1-1) ทำให้การเลือกตำแหน่งที่สองแทนที่ตำแหน่งแรกทันที (FR-18) · คนหนึ่งที่ทำหลายหน้าที่ต้องรอ SM ให้ role ถาวร ซึ่งไม่หมดอายุเอง
+  - **จำนวน grant:** หลายตัวต่อจิตอาสาต่อศูนย์ ตัวละหนึ่งตำแหน่ง ไม่จำกัดจำนวน (ได้ครบ 10 ตำแหน่งที่ VC ออกได้)
+  - **dialog:** radio → checkbox · ตำแหน่งที่ติ๊กคือชุดสิทธิ์หลังบันทึก: ติ๊กเพิ่ม = ออก grant ใหม่ · เอาติ๊กออก = ถอน grant นั้น · ติ๊กค้าง = คง grant เดิม · role ถาวรจาก SM ติ๊กไว้และ disabled
+  - **วันหมดอายุ:** วันเดียวใช้กับทุกตำแหน่งที่ติ๊กตอนบันทึก · ตำแหน่งที่วันหมดไม่เปลี่ยนไม่เขียน audit `renewed`
+  - **API:** `POST /api/v1/volunteer-access` รับ `roles[]` (ยังรับ `role` เดี่ยว) เขียน `_users` ครั้งเดียว ตรวจสิทธิ์และการยืนยันตัวตนครั้งเดียวทั้งชุด (ไม่ผ่าน = `422` ไม่เขียนอะไร) · `DELETE` ถอนทีละตำแหน่ง · "ถอนทั้งหมด" เรียกหลายครั้งหรือส่ง `roles[]`
+  - **การแสดงผล:** หน้าบัญชีจิตอาสาแสดงทุกตำแหน่ง · `GET /api/public/v1/volunteer/access-status` คืน `roles[]` พร้อมวันหมดของแต่ละตำแหน่ง และคง `role_label` / `expires_at` (FR-28 / A1-5) ให้ client เก่า
+  - **คงเดิม:** ชุด 10 ตำแหน่งที่ VC ออกได้, ต้องยืนยันตัวตนในศูนย์นี้ก่อน, วันหมดไม่เกินสิ้นวันที่ +7 (Asia/Bangkok), audit ต่อ grant, การถอนของ worker, role ถาวรของ SM (A1-2), รูป `_users` / `role_grants[]` · ไม่ bump `schema_v` · ไม่มี migration
+  - **เมื่อ approve:** ใส่หมายเหตุที่ FR-4, FR-16, FR-18, A1-1 และ CR-213 ข้อ "1 role ต่อศูนย์" · อัปเดต `api-contract.md` §2.6 และ `role-permission-matrix.md` (แถว VC) · โค้ดแยก PR

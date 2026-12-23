@@ -1,5 +1,8 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
+	import FolderTabs from '$lib/components/folder-tabs.svelte';
+	import { TAB_TONE_CLASS, type FolderTab } from '$lib/components/folder-tabs';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../../_constants/evacuee-profile.i18n';
@@ -9,8 +12,6 @@
 		PROFILE_TAB_STYLE,
 		type ProfileMenuMeta,
 		profilePanelId,
-		profileTabButtonStyle,
-		profileTabIconStyle,
 		profileTabId
 	} from './evacuee-profile-tab-style';
 
@@ -31,64 +32,49 @@
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).tabs);
 
-	function onTabKeydown(event: KeyboardEvent, index: number) {
-		const last = tabs.length - 1;
-		const next =
-			event.key === 'ArrowRight'
-				? (index + 1) % tabs.length
-				: event.key === 'ArrowLeft'
-					? (index - 1 + tabs.length) % tabs.length
-					: event.key === 'Home'
-						? 0
-						: event.key === 'End'
-							? last
-							: null;
-		if (next === null) return;
-		event.preventDefault();
-		const id = tabs[next]!;
-		onSelect(id);
-		document.getElementById(profileTabId(id))?.focus();
+	const folderTabs = $derived(
+		tabs.map((id): FolderTab<ProfileTabId> => {
+			const { icon, tone } = PROFILE_TAB_STYLE[id];
+			return {
+				id,
+				domId: profileTabId(id),
+				// Only the active panel is mounted.
+				panelId: id === active ? profilePanelId(id) : undefined,
+				label: t[id].label,
+				short: t[id].short,
+				icon,
+				tone
+			};
+		})
+	);
+
+	// Same pinning as the shelter settings tab bar: once the marker right before the bar has
+	// scrolled above it, the tabs turn into whole cards so they do not look joined to the content
+	// passing underneath.
+	let marker = $state<HTMLElement | null>(null);
+	let bar = $state<HTMLElement | null>(null);
+	let stuck = $state(false);
+	function measureStuck() {
+		if (!marker || !bar) return;
+		stuck = marker.getBoundingClientRect().top < bar.getBoundingClientRect().top - 1;
 	}
+	// The page may already be scrolled when the bar appears, with no scroll event to follow.
+	onMount(measureStuck);
 </script>
 
-<!-- >=641px: folder tabs, N equal columns; the panel below is attached to the active tab.
-     Compact / stacked sizes follow the parent @container (the profile's content width). -->
+<svelte:window onscroll={measureStuck} onresize={measureStuck} />
+
+<!-- Routes outside the back-office shell set `--profile-sticky-top` to their own chrome height. -->
+<div bind:this={marker} class="min-[641px]:-mt-2" aria-hidden="true"></div>
 <div
-	role="tablist"
-	aria-label={t.navAria}
-	style="grid-template-columns: repeat({tabs.length}, minmax(0, 1fr))"
-	class="hidden min-w-0 items-stretch gap-2 min-[641px]:grid min-[641px]:@max-[1200px]:gap-1"
+	bind:this={bar}
+	data-testid="profile-tab-bar"
+	class={[
+		'sticky top-[var(--profile-sticky-top,var(--bo-sticky-top))] z-10 hidden min-w-0 bg-[#F8FAFC] pt-2 transition-shadow min-[641px]:block',
+		stuck && '-mb-2 border-b border-slate-200 pb-2 shadow-sm'
+	]}
 >
-	{#each tabs as id, index (id)}
-		{@const style = PROFILE_TAB_STYLE[id]}
-		{@const selected = id === active}
-		<button
-			type="button"
-			role="tab"
-			id={profileTabId(id)}
-			aria-label={t[id].label}
-			aria-selected={selected}
-			aria-controls={selected ? profilePanelId(id) : undefined}
-			tabindex={selected ? 0 : -1}
-			style={profileTabButtonStyle(id, selected)}
-			onclick={() => onSelect(id)}
-			onkeydown={(event) => onTabKeydown(event, index)}
-			class="relative z-[1] -mb-px flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden rounded-t-xl border px-3 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:@max-[1200px]:min-h-14 min-[641px]:@max-[1200px]:gap-2 min-[641px]:@max-[1200px]:px-2.5 min-[641px]:@max-[1200px]:py-2 min-[641px]:@max-[1200px]:whitespace-nowrap min-[641px]:@max-[860px]:flex-col min-[641px]:@max-[860px]:justify-center min-[641px]:@max-[860px]:gap-1 min-[641px]:@max-[860px]:px-1 min-[641px]:@max-[860px]:text-center min-[641px]:@max-[860px]:text-xs"
-		>
-			<span
-				style={profileTabIconStyle(id, selected)}
-				class="flex size-9 shrink-0 items-center justify-center rounded-[10px] min-[641px]:@max-[1200px]:size-[30px] min-[641px]:@max-[1200px]:rounded-lg"
-			>
-				<style.icon class="size-5 min-[641px]:@max-[1200px]:size-4" />
-			</span>
-			<span
-				class="min-w-0 flex-1 truncate py-0.5 leading-normal min-[641px]:@max-[860px]:max-w-full min-[641px]:@max-[860px]:flex-none"
-			>
-				<span class="tl-full min-[641px]:@max-[1200px]:hidden">{t[id].label}</span>
-				<span class="tl-short hidden min-[641px]:@max-[1200px]:inline">{t[id].short}</span>
-			</span>
-		</button>
-	{/each}
+	<FolderTabs tabs={folderTabs} {active} ariaLabel={t.navAria} detached={stuck} {onSelect} />
 </div>
 
 <!-- <=640px: design MobileMenu — one bordered group, 56px rows, solid colour tiles, chevrons -->
@@ -107,8 +93,9 @@
 					>
 						<span
 							data-menu-tile
-							style="background:{style.c}"
-							class="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
+							class="flex size-8 shrink-0 items-center justify-center rounded-lg {TAB_TONE_CLASS[
+								style.tone
+							].solid}"
 						>
 							<style.icon class="size-[18px]" />
 						</span>
@@ -119,8 +106,10 @@
 						{#if meta?.badge}
 							<span
 								data-menu-badge
-								class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap"
-								style={PROFILE_CHIP_TONE[meta.badge.tone]}>{meta.badge.label}</span
+								class={[
+									'inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap',
+									PROFILE_CHIP_TONE[meta.badge.tone]
+								]}>{meta.badge.label}</span
 							>
 						{/if}
 						<ChevronRight data-menu-chevron class="size-[18px] shrink-0 text-[#94A3B8]" />

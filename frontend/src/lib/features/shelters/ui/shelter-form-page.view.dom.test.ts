@@ -137,23 +137,16 @@ describe('ShelterFormPage — nothing on the deleted shelter view edits (CR-277 
 	const label = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 	// Moving between tabs and sections, and restoring, are the only things left to do.
-	const NAVIGATION = [
-		'ข้อมูลทั่วไป',
-		'ตั้งค่าฟีเจอร์',
-		'จุดบริการ',
-		'ข้อมูลสถานที่',
-		'ข้อมูลนโยบาย',
-		'จุดแจกอาหาร',
-		'จุดเก็บของ / คลัง',
-		'จุดจอดรถ'
-	];
+	const NAVIGATION = ['จุดแจกอาหาร', 'จุดเก็บของ / คลัง', 'จุดจอดรถ'];
 	const isNavigationOrRestore = (el: Element) =>
 		el.tagName === 'BUTTON' &&
-		(NAVIGATION.includes(label(el)) ||
+		(el.matches('[role="tab"]') ||
+			NAVIGATION.includes(label(el)) ||
 			el.matches('[data-testid^="mobile-section-"]') ||
-			label(el) === 'กู้คืนศูนย์');
+			label(el) === 'กู้คืนศูนย์' ||
+			label(el) === 'ลบถาวร');
 
-	it('locks every field, switch and select on every tab; only navigation and restore stay', async () => {
+	it('locks every field, switch and select on every tab; only navigation, restore and hard delete stay', async () => {
 		served = doc({ deleted_at: '2026-12-14T00:00:00.000Z' } as Partial<ShelterSummary>);
 		await render(true, true);
 
@@ -206,5 +199,19 @@ describe('ShelterFormPage — "ลบศูนย์" with people still in the s
 		expect(dialogTitles().some((t) => t.startsWith('ยืนยันลบศูนย์'))).toBe(true);
 		expect(dialogTitles().some((t) => t.startsWith('ยืนยันปิดศูนย์'))).toBe(false);
 		expect(document.body.querySelector('[data-testid="confirm-soft-delete"]')).not.toBeNull();
+	});
+});
+
+describe('ShelterFormPage — "ลบถาวร" on the deleted shelter view (CR-277 FR-21)', () => {
+	it('offers hard delete beside restore for a deleted shelter only', async () => {
+		served = doc({ deleted_at: '2026-12-14T00:00:00.000Z' } as Partial<ShelterSummary>);
+		await render(true, true);
+		expect(document.body.querySelector('[data-testid="hard-delete-shelter"]')).not.toBeNull();
+	});
+
+	it('has no hard delete on the edit page of a live shelter', async () => {
+		served = doc();
+		await render(false, true);
+		expect(document.body.querySelector('[data-testid="hard-delete-shelter"]')).toBeNull();
 	});
 });
