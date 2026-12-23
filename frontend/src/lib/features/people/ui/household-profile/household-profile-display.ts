@@ -55,6 +55,9 @@ export function zoneText(zone: string, zones: Zones): string {
 	return name.startsWith('โซน') ? name : `โซน ${name}`;
 }
 
+/** "โซน A2, B1"; text that already says "โซน" ("ยังไม่จัดโซน") stays as it is. */
+export const zonesChipText = (text: string) => (text.includes('โซน') ? text : `โซน ${text}`);
+
 export function memberZoneText({ current_stay }: Evacuee, zones: Zones): string {
 	if (ENDED.includes(current_stay.status)) return 'ไม่มีโซน';
 	return current_stay.zone ? zoneText(current_stay.zone, zones) : 'ยังไม่จัดโซน';

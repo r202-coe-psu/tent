@@ -37,8 +37,9 @@
 <div
 	role="tabpanel"
 	id={panelId}
+	tabindex="-1"
 	aria-labelledby={tabId}
-	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {TAB_TONE_CLASS[
+	class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 outline-none min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:rounded-b-2xl min-[641px]:p-5 {TAB_TONE_CLASS[
 		tone
 	].panel} {mobileMenuOpen ? 'max-[641px]:hidden' : ''}"
 >

@@ -32,6 +32,7 @@
 		members,
 		zones,
 		readonly,
+		canChangeHead,
 		memberHref,
 		onChangeHead,
 		onManageMembers,
@@ -43,6 +44,7 @@
 		members: Evacuee[];
 		zones: ZoneLabelSource[];
 		readonly: boolean;
+		canChangeHead: boolean;
 		memberHref: (evacueeId: string) => string;
 		onChangeHead: () => void;
 		onManageMembers: () => void;
@@ -166,7 +168,7 @@
 </div>
 
 {#snippet changeHead()}
-	{#if !readonly && members.length > 0}
+	{#if canChangeHead}
 		<button type="button" aria-haspopup="dialog" class={SECONDARY_BUTTON} onclick={onChangeHead}>
 			<Pencil class="size-4" />
 			{head ? 'เปลี่ยน' : 'เลือกผู้ติดต่อหลัก'}

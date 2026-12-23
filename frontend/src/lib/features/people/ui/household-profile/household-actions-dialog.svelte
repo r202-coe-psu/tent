@@ -8,7 +8,11 @@
 	import type { Household } from '../../domain/people';
 	import HouseholdChip from './household-chip.svelte';
 	import HouseholdDialog from './household-dialog.svelte';
-	import { HOUSEHOLD_STATUS_CHIP, SECONDARY_BUTTON } from './household-profile-display';
+	import {
+		HOUSEHOLD_STATUS_CHIP,
+		SECONDARY_BUTTON,
+		zonesChipText
+	} from './household-profile-display';
 
 	let {
 		household,
@@ -16,6 +20,7 @@
 		zonesText,
 		canMoveZone,
 		canCancel,
+		cancelCount,
 		onClose,
 		onMerge,
 		onMoveZone,
@@ -26,6 +31,8 @@
 		zonesText: string;
 		canMoveZone: boolean;
 		canCancel: boolean;
+		/** Members still waiting to arrive: the ones a cancellation applies to. */
+		cancelCount: number;
 		onClose: () => void;
 		onMerge: () => void;
 		onMoveZone: () => void;
@@ -75,7 +82,7 @@
 			<span class="flex flex-wrap gap-1.5">
 				<HouseholdChip {...HOUSEHOLD_STATUS_CHIP[household.status]} dot />
 				<HouseholdChip label="สมาชิก {memberCount} คน" />
-				{#if zonesText}<HouseholdChip label="โซน {zonesText}" />{/if}
+				{#if zonesText}<HouseholdChip label={zonesChipText(zonesText)} />{/if}
 			</span>
 		</div>
 	</div>
@@ -92,7 +99,7 @@
 			{@render action(
 				CircleX,
 				'ยกเลิกการลงทะเบียนล่วงหน้า',
-				`ยกเลิกทั้งครอบครัว ${memberCount} คน`,
+				`ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า ${cancelCount} คน`,
 				onCancel,
 				{ danger: true }
 			)}

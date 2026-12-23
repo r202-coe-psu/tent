@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 		ensureInitialized: async () => {}
 	},
 	data: { households: [] as unknown[], evacuees: [] as unknown[], audit: [] as unknown[] },
+	failed: { evacuees: false, households: false },
 	patchHousehold: vi.fn(),
 	patchEvacuee: vi.fn(),
 	changeZone: vi.fn(),
@@ -25,6 +26,14 @@ const mocks = vi.hoisted(() => ({
 		isLoading: false,
 		isError: false,
 		error: null,
+		refetch: async () => {}
+	}),
+	failedQuery: () => ({
+		data: undefined,
+		isPending: false,
+		isLoading: false,
+		isError: true,
+		error: new Error('offline'),
 		refetch: async () => {}
 	})
 }));
@@ -47,8 +56,10 @@ vi.mock('../../application/queries', async (importOriginal) => {
 	const mutation = (mutateAsync: unknown) => () => ({ mutateAsync, isPending: false });
 	return {
 		...(await importOriginal<typeof import('../../application/queries')>()),
-		useEvacuees: () => mocks.query(mocks.data.evacuees),
-		useHouseholds: () => mocks.query(mocks.data.households),
+		useEvacuees: () =>
+			mocks.failed.evacuees ? mocks.failedQuery() : mocks.query(mocks.data.evacuees),
+		useHouseholds: () =>
+			mocks.failed.households ? mocks.failedQuery() : mocks.query(mocks.data.households),
 		useHousehold: (id: () => string) =>
 			mocks.query((mocks.data.households as { _id: string }[]).find((h) => h._id === id()) ?? null),
 		usePatchHousehold: mutation(mocks.patchHousehold),
@@ -203,6 +214,7 @@ const openTab = async (label: string) => {
 beforeEach(() => {
 	shelterStore.selectedShelterCode = 'SH002';
 	mocks.data.audit = [];
+	mocks.failed = { evacuees: false, households: false };
 	for (const fn of [mocks.patchHousehold, mocks.patchEvacuee, mocks.merge, mocks.cancel]) {
 		fn.mockResolvedValue({ mergedMembers: [] });
 	}
@@ -275,6 +287,55 @@ describe('household profile tabs', () => {
 		expect(all<HTMLAnchorElement>('a', panel()).map((a) => a.getAttribute('href'))).toContain(
 			`/back-office/evacuee-management/edit/evacuee/evacuee:m2?from=/back-office/households/edit/${HOUSEHOLD_ID}`
 		);
+	});
+});
+
+describe('when data cannot be loaded', () => {
+	it('says so instead of showing a family without members', async () => {
+		mocks.failed.evacuees = true;
+		await render();
+		expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('ไม่สำเร็จ');
+		expect(document.body.textContent).not.toContain('ยังไม่มีสมาชิก');
+	});
+
+	it('does not claim that no family matches when the family list failed', async () => {
+		await render();
+		mocks.failed.households = true;
+		unmount(instance!);
+		await render();
+		await click('จัดการ', document.querySelector('header')!);
+		await click('รวมครอบครัว');
+		expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain('ไม่สำเร็จ');
+		expect(dialog()!.textContent).not.toContain('ไม่พบครอบครัวที่ตรงกับคำค้น');
+	});
+});
+
+describe('family that has left the shelter', () => {
+	const left = (over: Partial<Household> = {}) => ({
+		families: [household({ status: 'checked_out', ...over })],
+		people: [person('m1', 'สมมุติ', 'checked_out'), person('m2', 'มานี', 'checked_out')]
+	});
+
+	it('does not offer to add people, which is always refused', async () => {
+		await render(left());
+		await click('จัดการสมาชิก', panel());
+		expect(dialog()!.querySelector('input')).toBeNull();
+		expect(dialog()!.textContent).toContain('ออกจากศูนย์แล้ว จึงเพิ่มสมาชิกไม่ได้');
+	});
+
+	it('offers edits only when a checkout destination was recorded', async () => {
+		await render(left());
+		expect(button('เปลี่ยน', panel())).toBeUndefined();
+		await openTab('ที่อยู่');
+		expect(button('แก้ไขที่อยู่', panel())).toBeUndefined();
+		expect(panel().textContent).toContain('ปลายทาง');
+		unmount(instance!);
+		document.body.innerHTML = '';
+
+		await render(left({ checkout_destination: { type: 'returned_home' } }));
+		expect(button('เปลี่ยน', panel())).toBeDefined();
+		await openTab('ที่อยู่');
+		expect(button('แก้ไขที่อยู่', panel())).toBeDefined();
 	});
 });
 
@@ -376,6 +437,55 @@ describe('editing', () => {
 		// The window stays open, so the outcome is reported inside it, not in a toast over it.
 		expect(toast.success).not.toHaveBeenCalled();
 		expect(dialog()!.querySelector('[role="status"]')?.textContent).toContain('มานี');
+	});
+
+	it('warns that removing the last member closes the family, then leaves the member window', async () => {
+		await render({
+			families: [household({ head_evacuee_id: null })],
+			people: [person('m1', 'สมมุติ', 'active')]
+		});
+		await click('จัดการสมาชิก', panel());
+		await click('นำ สมมุติ');
+		expect(dialog()!.textContent).toContain('ครอบครัวนี้จะถูกปิด');
+		await click('นำออก');
+		expect(mocks.patchEvacuee).toHaveBeenCalled();
+		expect(dialog()).toBeNull();
+		expect(toast.success).toHaveBeenCalled();
+	});
+
+	it('does not warn about closing while others remain', async () => {
+		await render();
+		await click('นำสมาชิกออกจากครอบครัว มานี', panel());
+		expect(dialog()!.textContent).not.toContain('ครอบครัวนี้จะถูกปิด');
+	});
+
+	it('moves focus to the tab when the button that opened the window is gone', async () => {
+		await render();
+		const opener = button('นำสมาชิกออกจากครอบครัว มานี', panel())!;
+		opener.focus();
+		opener.click();
+		await settle();
+		opener.remove();
+		await click('นำออก');
+		await settle();
+		expect(document.activeElement).toBe(panel());
+	});
+
+	it.each([
+		['room_confirmed', true],
+		['active', true],
+		['pre_registered', false]
+	] as const)('a staying family can take in someone who is %s: %s', async (status, allowed) => {
+		await render({
+			people: [...FAMILY(), person('x', 'ผู้มาใหม่', status, { household_id: null })]
+		});
+		await click('จัดการสมาชิก', panel());
+		const input = dialog()!.querySelector('input')!;
+		input.value = 'ผู้มาใหม่';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(dialog()!.textContent).toContain('ผู้มาใหม่');
+		expect(button('เพิ่ม ผู้มาใหม่') !== undefined).toBe(allowed);
 	});
 
 	it('keeps the popup open with the reason when a save fails', async () => {
@@ -512,6 +622,41 @@ describe('merging and cancelling', () => {
 		expect(mocks.cancel).toHaveBeenCalledWith(
 			expect.objectContaining({ householdId: HOUSEHOLD_ID })
 		);
+	});
+
+	it('counts only the people a cancellation really cancels', async () => {
+		await render({
+			roles: MANAGER,
+			families: [household({ status: 'pre_registered' })],
+			people: [person('m1', 'สมมุติ', 'pre_registered'), person('m2', 'มานี', 'checked_out')]
+		});
+		await click('จัดการ', document.querySelector('header')!);
+		expect(button('ยกเลิกการลงทะเบียนล่วงหน้า')!.textContent).toContain('1 คน');
+		await click('ยกเลิกการลงทะเบียนล่วงหน้า');
+		expect(dialog()!.textContent).toContain('1 คน');
+		expect(dialog()!.textContent).not.toContain('2 คน');
+	});
+
+	it('says a zone once, and does not call "not assigned yet" a zone', async () => {
+		await render({
+			families: [household({ status: 'pre_registered' })],
+			people: [person('m1', 'สมมุติ', 'pre_registered')]
+		});
+		await click('จัดการ', document.querySelector('header')!);
+		expect(dialog()!.textContent).toContain('ยังไม่จัดโซน');
+		expect(dialog()!.textContent).not.toContain('โซน ยังไม่จัดโซน');
+	});
+
+	it('finds a family to merge by its notes', async () => {
+		await render({ families: [household(), other(), { ...twin(), notes: 'รถเข็นสีแดง' }] });
+		await click('จัดการ', document.querySelector('header')!);
+		await click('รวมครอบครัว');
+		const input = dialog()!.querySelector('input')!;
+		input.value = 'รถเข็น';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(dialog()!.textContent).toContain('ครอบครัว ใจกล้า');
+		expect(dialog()!.textContent).not.toContain('ครอบครัว ร่มเย็น');
 	});
 
 	it('hides cancelling for a family that is already staying', async () => {

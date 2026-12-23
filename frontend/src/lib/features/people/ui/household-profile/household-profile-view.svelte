@@ -93,7 +93,9 @@
 	const households = $derived(householdsQuery.data ?? []);
 	const household = $derived(householdQuery.data ?? null);
 	const isLoading = $derived(peopleQuery.isLoading || householdQuery.isLoading);
-	const loadFailed = $derived(peopleQuery.isError || householdQuery.isError);
+	const loadFailed = $derived(
+		(peopleQuery.isError && !peopleQuery.data) || (householdQuery.isError && !householdQuery.data)
+	);
 
 	const shelterQuery = useShelter(
 		() => household?.shelter_code ?? shelterStore.selectedShelterCode ?? getShelterCode()
@@ -111,8 +113,17 @@
 	);
 	const head = $derived(members.find((m) => m._id === household?.head_evacuee_id) ?? null);
 	const readonly = $derived(!household || isHouseholdReadOnly(household.status));
-	// A family's status follows its members, so saving one with none would close it for good.
-	const canEditDetails = $derived(!readonly && members.length > 0);
+	/** Why an open family still cannot be saved; empty when it can. */
+	const editBlockedReason = $derived.by(() => {
+		if (readonly) return '';
+		// A family's status follows its members, so saving one with none would close it for good.
+		if (members.length === 0) return 'เพิ่มสมาชิกอย่างน้อย 1 คนก่อน จึงแก้ไขข้อมูลส่วนนี้ได้';
+		// Saving a family that has left requires the destination (R-29-8), which is not set here.
+		if (household?.status === 'checked_out' && !household.checkout_destination)
+			return 'ครอบครัวนี้ออกจากศูนย์แล้วโดยยังไม่ได้ระบุปลายทาง จึงแก้ไขข้อมูลไม่ได้';
+		return '';
+	});
+	const canEditDetails = $derived(!readonly && !editBlockedReason);
 	const zonesText = $derived(householdZonesText(members, zones));
 	const canMoveZone = $derived(planHouseholdZoneMove(members).movers.length > 0);
 	const mergedInto = $derived(
@@ -124,6 +135,10 @@
 		profileShelterCode(household?.shelter_code, resolveContextShelterCode())
 	);
 	const canSeeChanges = $derived(canAccessInShelter(roles, shelterCode, canAccessManagerPages));
+	/** Cancelling a pre-registration leaves everyone past that stage as they are. */
+	const cancelCount = $derived(
+		members.filter((m) => m.current_stay.status === 'pre_registered').length
+	);
 	const canCancel = $derived(
 		household?.status === 'pre_registered' && canAccessInShelter(roles, shelterCode, canCancelHold)
 	);
@@ -220,6 +235,8 @@
 		// Windows replace one another, so the last one no longer knows the button that began it.
 		await tick();
 		if (opener?.isConnected) opener.focus();
+		// The button can go with the change it made (a removed member's row, a closed family).
+		else document.getElementById(active.panelId)?.focus();
 	}
 
 	/** Runs a save for the open window; a failure stays inside it. */
@@ -256,10 +273,14 @@
 		notice = `เพิ่ม ${formatPersonName(person)} แล้ว`;
 	}
 
+	/** The family is cancelled, and so read-only, once nobody is left in it (CR-112 A1). */
+	const isLastMember = (member: Evacuee) => members.every((m) => m._id === member._id);
+
 	async function removeMember({ member, fromMembers }: { member: Evacuee; fromMembers: boolean }) {
 		const patch = { household_id: null };
+		const closesFamily = isLastMember(member);
 		if (!(await run(() => patchEvacuee.mutateAsync({ id: member._id, patch })))) return;
-		if (fromMembers) {
+		if (fromMembers && !closesFamily) {
 			open({ kind: 'members' });
 			notice = `นำ ${formatPersonName(member)} ออกจากครอบครัวแล้ว`;
 			return;
@@ -376,7 +397,7 @@
 
 {#if isLoading}
 	{@render message('กำลังโหลดข้อมูลครอบครัว...')}
-{:else if !household}
+{:else if !household || loadFailed}
 	{@render message(
 		loadFailed ? 'โหลดข้อมูลครอบครัวไม่สำเร็จ ลองเปิดหน้านี้ใหม่' : 'ไม่พบข้อมูลครอบครัวนี้ในระบบ',
 		true
@@ -485,6 +506,7 @@
 								{members}
 								{zones}
 								{readonly}
+								canChangeHead={canEditDetails}
 								{memberHref}
 								onChangeHead={() => open({ kind: 'contact' })}
 								onManageMembers={() => open({ kind: 'members' })}
@@ -510,10 +532,8 @@
 								valueText={auditValueNamer(people, households)}
 							/>
 						{/if}
-						{#if !readonly && !canEditDetails && (activeId === 'address' || activeId === 'assets')}
-							<p class="m-0 mt-4 text-[15px] text-[#475569]">
-								เพิ่มสมาชิกอย่างน้อย 1 คนก่อน จึงแก้ไขข้อมูลส่วนนี้ได้
-							</p>
+						{#if editBlockedReason && (activeId === 'address' || activeId === 'assets')}
+							<p class="m-0 mt-4 text-[15px] text-[#475569]">{editBlockedReason}</p>
 						{/if}
 					</ProfileTabPanel>
 				</div>
@@ -528,6 +548,7 @@
 			{zonesText}
 			{canMoveZone}
 			{canCancel}
+			{cancelCount}
 			onClose={close}
 			onMerge={() => open({ kind: 'merge' })}
 			onMoveZone={() => open({ kind: 'zone' })}
@@ -571,6 +592,11 @@
 		>
 			<strong class="text-[#0F172A]">{formatPersonName(removing.member)}</strong>
 			จะไม่อยู่ในครอบครัวนี้ แต่ข้อมูลส่วนตัวและสถานะเข้าพักยังอยู่เหมือนเดิม
+			{#if isLastMember(removing.member)}
+				<strong class="text-[#B91C1C]">
+					ไม่เหลือสมาชิกคนอื่น ครอบครัวนี้จะถูกปิดและเปิดดูได้อย่างเดียว
+				</strong>
+			{/if}
 		</HouseholdConfirmDialog>
 	{:else if popup?.kind === 'zone'}
 		<HouseholdZoneDialog
@@ -588,6 +614,8 @@
 			{households}
 			duplicateIds={duplicates.map((h) => h._id)}
 			memberCount={(id) => memberCounts[id] ?? 0}
+			loading={householdsQuery.isLoading}
+			failed={householdsQuery.isError && !householdsQuery.data}
 			onClose={close}
 			onPick={(source) => open({ kind: 'merge-confirm', source })}
 		/>
@@ -621,7 +649,8 @@
 			onConfirm={cancelFamily}
 		>
 			<strong class="text-[#0F172A]">{household.label}</strong>
-			และสมาชิก {members.length} คนจะถูกยกเลิก หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา ต้องลงทะเบียนใหม่
+			และสมาชิกที่ลงทะเบียนล่วงหน้า {cancelCount} คนจะถูกยกเลิก หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา
+			ต้องลงทะเบียนใหม่
 		</HouseholdConfirmDialog>
 	{:else if popup?.kind === 'address'}
 		<EvacueeAddressModal

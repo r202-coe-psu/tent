@@ -5,7 +5,12 @@
 	import { isHouseholdReadOnly, type Household } from '../../domain/people';
 	import HouseholdChip from './household-chip.svelte';
 	import HouseholdDialog from './household-dialog.svelte';
-	import { EMPTY_HINT, SECONDARY_BUTTON, householdAddressText } from './household-profile-display';
+	import {
+		EMPTY_HINT,
+		SECONDARY_BUTTON,
+		householdAddressText,
+		withoutHouseholdIds
+	} from './household-profile-display';
 
 	const MAX_RESULTS = 15;
 
@@ -14,6 +19,8 @@
 		households,
 		duplicateIds,
 		memberCount,
+		loading,
+		failed,
 		onClose,
 		onPick
 	}: {
@@ -22,6 +29,9 @@
 		/** Families at what looks like the same address: listed first, with a badge. */
 		duplicateIds: string[];
 		memberCount: (householdId: string) => number;
+		/** The family list is still on its way, or could not be fetched. */
+		loading: boolean;
+		failed: boolean;
 		onClose: () => void;
 		onPick: (source: Household) => void;
 	} = $props();
@@ -36,7 +46,9 @@
 				(h) =>
 					h._id !== household._id &&
 					!isHouseholdReadOnly(h.status) &&
-					`${h.label} ${householdAddressText(h)}`.toLowerCase().includes(query)
+					`${h.label} ${householdAddressText(h)} ${withoutHouseholdIds(h.notes ?? '')}`
+						.toLowerCase()
+						.includes(query)
 			)
 			.sort((a, b) => Number(isDuplicate(b)) - Number(isDuplicate(a)));
 	});
@@ -57,11 +69,15 @@
 			id="household-merge-search"
 			bind:value={search}
 			autocomplete="off"
-			placeholder="ชื่อครอบครัว หรือที่อยู่"
+			placeholder="ชื่อครอบครัว ที่อยู่ หรือหมายเหตุ"
 			class="h-12 rounded-[10px] text-base"
 		/>
 	</div>
-	{#if found.length === 0}
+	{#if loading}
+		<p role="status" class={EMPTY_HINT}>กำลังโหลดรายชื่อครอบครัว...</p>
+	{:else if failed}
+		<p role="alert" class={EMPTY_HINT}>โหลดรายชื่อครอบครัวไม่สำเร็จ ลองเปิดหน้านี้ใหม่</p>
+	{:else if found.length === 0}
 		<p class={EMPTY_HINT}>ไม่พบครอบครัวที่ตรงกับคำค้น</p>
 	{/if}
 	<ul class="m-0 flex list-none flex-col gap-2 p-0">

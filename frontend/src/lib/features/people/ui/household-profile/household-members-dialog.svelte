@@ -2,6 +2,7 @@
 	import UserMinus from '@lucide/svelte/icons/user-minus';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import { isInShelterStayStatus } from '$lib/features/shared';
 	import {
 		checkEvacueeHouseholdConflict,
 		formatPersonName,
@@ -122,49 +123,10 @@
 			</ul>
 		</div>
 		<div class="flex min-w-0 flex-col gap-2.5">
-			<div class="flex flex-col gap-1.5">
-				<Label for="household-member-search" class="text-[15px] font-semibold text-[#0F172A]">
-					ค้นหาผู้พักพิงเพื่อเพิ่ม
-				</Label>
-				<Input
-					id="household-member-search"
-					bind:value={search}
-					autocomplete="off"
-					placeholder="ชื่อ เบอร์โทร หรือเลขบัตร"
-					class="h-12 rounded-[10px] text-base"
-				/>
-			</div>
-			{#if !query}
-				<p class={EMPTY_HINT}>พิมพ์ชื่อ เบอร์โทร หรือเลขบัตร</p>
-			{:else if found.length === 0}
-				<p class={EMPTY_HINT}>ไม่พบผู้พักพิงที่ตรงกับคำค้น</p>
+			{#if household.status === 'checked_out'}
+				<p class={EMPTY_HINT}>ครอบครัวนี้ออกจากศูนย์แล้ว จึงเพิ่มสมาชิกไม่ได้</p>
 			{:else}
-				<ul class="m-0 flex list-none flex-col gap-2 p-0">
-					{#each found.slice(0, MAX_RESULTS) as person (person._id)}
-						<li class={row}>
-							{@render who(person)}
-							{#if household.status === 'checked_in' && person.current_stay.status !== 'active'}
-								<!-- A family already staying only takes in people who have checked in. -->
-								<HouseholdChip {...stayChip(person.current_stay.status)} />
-							{:else}
-								<button
-									type="button"
-									aria-label="เพิ่ม {formatPersonName(person)}"
-									class={PRIMARY_BUTTON}
-									disabled={busy}
-									onclick={() => onAdd(person)}
-								>
-									เพิ่ม
-								</button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-				{#if found.length > MAX_RESULTS}
-					<p class="m-0 text-sm text-[#64748B]">
-						แสดง {MAX_RESULTS} จาก {found.length} คน พิมพ์เพิ่มเพื่อค้นให้แคบลง
-					</p>
-				{/if}
+				{@render addPeople()}
 			{/if}
 		</div>
 	</div>
@@ -173,3 +135,50 @@
 		>
 	{/snippet}
 </HouseholdDialog>
+
+{#snippet addPeople()}
+	<div class="flex flex-col gap-1.5">
+		<Label for="household-member-search" class="text-[15px] font-semibold text-[#0F172A]">
+			ค้นหาผู้พักพิงเพื่อเพิ่ม
+		</Label>
+		<Input
+			id="household-member-search"
+			bind:value={search}
+			autocomplete="off"
+			placeholder="ชื่อ เบอร์โทร หรือเลขบัตร"
+			class="h-12 rounded-[10px] text-base"
+		/>
+	</div>
+	{#if !query}
+		<p class={EMPTY_HINT}>พิมพ์ชื่อ เบอร์โทร หรือเลขบัตร</p>
+	{:else if found.length === 0}
+		<p class={EMPTY_HINT}>ไม่พบผู้พักพิงที่ตรงกับคำค้น</p>
+	{:else}
+		<ul class="m-0 flex list-none flex-col gap-2 p-0">
+			{#each found.slice(0, MAX_RESULTS) as person (person._id)}
+				<li class={row}>
+					{@render who(person)}
+					{#if household.status === 'checked_in' && !isInShelterStayStatus(person.current_stay.status)}
+						<!-- A family already staying only takes in people who have checked in. -->
+						<HouseholdChip {...stayChip(person.current_stay.status)} />
+					{:else}
+						<button
+							type="button"
+							aria-label="เพิ่ม {formatPersonName(person)}"
+							class={PRIMARY_BUTTON}
+							disabled={busy}
+							onclick={() => onAdd(person)}
+						>
+							เพิ่ม
+						</button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+		{#if found.length > MAX_RESULTS}
+			<p class="m-0 text-sm text-[#64748B]">
+				แสดง {MAX_RESULTS} จาก {found.length} คน พิมพ์เพิ่มเพื่อค้นให้แคบลง
+			</p>
+		{/if}
+	{/if}
+{/snippet}
