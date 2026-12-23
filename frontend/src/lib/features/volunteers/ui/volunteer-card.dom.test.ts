@@ -9,6 +9,7 @@ vi.mock('@tanstack/svelte-query', () => ({ useQueryClient: () => ({}) }));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
 const auth = vi.hoisted(() => ({ roles: [] as string[] }));
+const deactivate = vi.hoisted(() => vi.fn());
 vi.mock('$lib/stores/auth.svelte', () => ({
 	authStore: {
 		get user() {
@@ -18,7 +19,7 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 }));
 vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCode: 'SH001' } }));
 vi.mock('../application/queries', () => ({
-	useDeactivateVolunteer: () => ({ mutate: vi.fn(), isPending: false }),
+	useDeactivateVolunteer: () => ({ mutate: deactivate, isPending: false }),
 	useReactivateVolunteer: () => ({ mutate: vi.fn(), isPending: false })
 }));
 // The dialogs and the access button have their own tests.
@@ -100,7 +101,7 @@ afterEach(async () => {
 	document.body.innerHTML = '';
 });
 
-describe('VolunteerCard close-profile notices (CR-221 FR-20)', () => {
+describe('VolunteerCard close-profile notices', () => {
 	it('warns that upcoming shifts and pending applications are cancelled on close (#1520)', async () => {
 		await render({ kind: 'none' });
 		await openCloseDialog();
@@ -112,52 +113,60 @@ describe('VolunteerCard close-profile notices (CR-221 FR-20)', () => {
 		);
 	});
 
-	it('says a coordinator grant is revoked on close, and nothing about a manager role', async () => {
+	it('says the account is deleted too and waits for a reason (CR-221 2026-12-23)', async () => {
 		await render({ kind: 'active', loginName: 'vol@example.com', roles: [grantRole] });
 		await openCloseDialog();
-		expect(byTestId('close-revokes-grants')?.textContent).toContain(
-			'ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ'
-		);
-		expect(byTestId('close-keeps-manager-role')).toBeNull();
+		expect(byTestId('close-deletes-account')?.textContent).toContain('vol@example.com');
+		const confirm = () =>
+			[...document.body.querySelectorAll('button')].find((b) =>
+				b.textContent?.includes('ยืนยันการปิดใช้งาน')
+			)!;
+		expect(confirm().disabled).toBe(true);
+		const field = byTestId('account-delete-reason') as HTMLTextAreaElement;
+		field.value = 'จบภารกิจแล้ว';
+		field.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		expect(confirm().disabled).toBe(false);
+		confirm().click();
+		expect(deactivate.mock.calls[0][0]).toMatchObject({
+			volunteer: { _id: 'volunteer:001' },
+			reason: 'จบภารกิจแล้ว'
+		});
 	});
 
-	it('warns a shelter manager that a manager-given role stays and only the manager can take it back', async () => {
-		auth.roles = ['shelter:SH001', 'SH001:shelter_manager'];
-		await render({ kind: 'active', loginName: 'vol@example.com', roles: [managerRole] });
-		await openCloseDialog();
-		expect(byTestId('close-keeps-manager-role')?.textContent).toContain('ต้องให้ผู้จัดการศูนย์ถอน');
-		expect(byTestId('close-revokes-grants')).toBeNull();
-	});
-
-	it('shows no access notice for a profile without an account', async () => {
+	it('asks for a reason when the profile has no account', async () => {
 		await render({ kind: 'none' });
 		await openCloseDialog();
-		expect(byTestId('close-revokes-grants')).toBeNull();
-		expect(byTestId('close-keeps-manager-role')).toBeNull();
+		expect(byTestId('close-deletes-account')).toBeNull();
+		expect(byTestId('account-delete-reason')).not.toBeNull();
+		expect(document.body.textContent).toContain('เหตุผลที่ปิดใช้งาน');
+	});
+
+	it('tells a coordinator a suspended account stays suspended, and still asks for a reason', async () => {
+		await render({ kind: 'deactivated', loginName: 'vol@example.com', roles: [managerRole] });
+		await openCloseDialog();
+		expect(byTestId('close-keeps-suspended')).not.toBeNull();
+		expect(byTestId('account-delete-reason')).not.toBeNull();
 	});
 });
 
-describe('VolunteerCard close button for a manager-given role (CR-221 A1-6)', () => {
+describe('VolunteerCard close button (CR-221 2026-12-23, replaces A1-6)', () => {
 	const closeButton = () =>
 		document.body.querySelector<HTMLButtonElement>('[aria-label="ปิดใช้งานอาสาสมัคร"]')!;
-	const REASON = 'อาสาสมัครมีสิทธิ์ถาวรจากผู้จัดการศูนย์ ให้ผู้จัดการศูนย์ปิดหรือถอนสิทธิ์ก่อน';
 
-	it('is disabled for a coordinator, with the reason', async () => {
+	it('is open to a coordinator when a manager gave a permanent role', async () => {
 		await render({ kind: 'active', loginName: 'vol@example.com', roles: [grantRole, managerRole] });
+		expect(closeButton().disabled).toBe(false);
+	});
+
+	it('is disabled for a coordinator, with the reason, when the account is a coordinator', async () => {
+		await render({
+			kind: 'active',
+			loginName: 'vol@example.com',
+			roles: [{ role: 'volunteer_coordinator', label: 'ผู้ประสานงาน', expiresAt: null }]
+		});
 		expect(closeButton().disabled).toBe(true);
-		expect(document.body.textContent).toContain(REASON);
-	});
-
-	it('stays open to a coordinator when the account holds coordinator grants only', async () => {
-		await render({ kind: 'active', loginName: 'vol@example.com', roles: [grantRole] });
-		expect(closeButton().disabled).toBe(false);
-		expect(document.body.textContent).not.toContain(REASON);
-	});
-
-	it('stays open to a shelter manager', async () => {
-		auth.roles = ['shelter:SH001', 'SH001:shelter_manager'];
-		await render({ kind: 'active', loginName: 'vol@example.com', roles: [managerRole] });
-		expect(closeButton().disabled).toBe(false);
+		expect(document.body.textContent).toContain('ให้ผู้จัดการศูนย์จัดการ');
 	});
 });
 

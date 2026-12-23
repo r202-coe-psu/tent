@@ -260,7 +260,9 @@ export const coordinatorAccessSchema = z
 		/** `YYYY-MM-DD` (Asia/Bangkok), required, no default. */
 		expires_on: z.string().min(1, 'กรุณาเลือกวันหมดอายุ'),
 		/** The linked account already exists (standing `active` / `lapsed`): no password. */
-		account_exists: z.boolean().optional()
+		account_exists: z.boolean().optional(),
+		/** Bring back the profile's deleted account with this grant; asks for a new password. */
+		restore: z.boolean().optional()
 	})
 	.superRefine((value, ctx) => {
 		if (!value.account_exists && value.password === '') {
@@ -276,7 +278,7 @@ export async function grantVolunteerAccessAsCoordinator(
 	volunteer: Volunteer,
 	input: z.infer<typeof coordinatorAccessSchema>
 ): Promise<{ created: boolean; unchanged: boolean }> {
-	const { email, password, role, expires_on, account_exists } =
+	const { email, password, role, expires_on, account_exists, restore } =
 		coordinatorAccessSchema.parse(input);
 	const expiryError = grantExpiryError(expires_on);
 	if (expiryError) throw new Error(expiryError);
@@ -302,7 +304,8 @@ export async function grantVolunteerAccessAsCoordinator(
 			email,
 			password,
 			role,
-			expires_on
+			expires_on,
+			...(restore ? { restore } : {})
 		})
 	});
 	await linkVolunteerProfile(repository, volunteer, profile, result.name ?? email, result.created);
@@ -352,6 +355,8 @@ export type VolunteerAccessView = {
 	grants: VolunteerGrant[];
 	permanent_roles: string[];
 	last_ended: GrantEnding | null;
+	/** The profile's own account when it was deleted: the coordinator may restore it. */
+	deleted_account?: { name: string; deleted_at: string } | null;
 };
 
 /** The account the volunteer profile is linked to, as the coordinator sees it. */
@@ -362,10 +367,9 @@ export async function fetchVolunteerGrants(
 		shelter_code: volunteer.shelter_code,
 		volunteer_id: volunteer._id
 	});
-	const { email, has_account, grants, permanent_roles, last_ended } = await serviceFetch<
-		{ ok: true } & VolunteerAccessView
-	>(`/api/v1/volunteer-access?${query}`);
-	return { email, has_account, grants, permanent_roles, last_ended };
+	const { email, has_account, grants, permanent_roles, last_ended, deleted_account } =
+		await serviceFetch<{ ok: true } & VolunteerAccessView>(`/api/v1/volunteer-access?${query}`);
+	return { email, has_account, grants, permanent_roles, last_ended, deleted_account };
 }
 
 /**
@@ -415,6 +419,47 @@ export async function revokeVolunteerGrant(
 			role: input.role
 		})
 	});
+}
+
+/** What became of the account: see `removeVolunteerAccount` on the server. */
+export type AccountRemovalOutcome = 'deleted' | 'removed_here' | 'suspended' | 'none';
+
+/**
+ * Delete the account behind the profile: this shelter's roles go, and the account with them unless
+ * it is used in another shelter. SA, SM and VC (CR-221 decision log 2026-12-23).
+ */
+export async function deleteVolunteerAccount(
+	volunteer: Pick<Volunteer, '_id' | 'shelter_code'>,
+	reason: string,
+	options: { closingProfile?: boolean } = {}
+): Promise<AccountRemovalOutcome> {
+	const { outcome } = await serviceFetch<{ ok: true; outcome: AccountRemovalOutcome }>(
+		'/api/v1/volunteer-access/account',
+		{
+			method: 'DELETE',
+			body: JSON.stringify({
+				shelter_code: volunteer.shelter_code,
+				volunteer_id: volunteer._id,
+				reason: reason.trim(),
+				...(options.closingProfile ? { closing_profile: true } : {})
+			})
+		}
+	);
+	return outcome;
+}
+
+/** How the result of a delete reads in a toast; null when there was nothing to delete. */
+export function accountRemovalLabel(outcome: AccountRemovalOutcome): string | null {
+	switch (outcome) {
+		case 'deleted':
+			return 'ลบบัญชีแล้ว';
+		case 'removed_here':
+			return 'ถอนสิทธิ์ของศูนย์นี้แล้ว บัญชียังใช้ที่ศูนย์อื่นอยู่';
+		case 'suspended':
+			return 'บัญชียังถูกระงับโดยผู้ดูแลระบบ';
+		case 'none':
+			return null;
+	}
 }
 
 /**

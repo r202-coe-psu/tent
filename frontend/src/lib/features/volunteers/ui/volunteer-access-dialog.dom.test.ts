@@ -805,6 +805,8 @@ describe('VolunteerAccessDialog restores a deleted account (#1681 FR-14–FR-16)
 		mocks.deleted = deleted();
 		await render(MANAGER, linked);
 		expect(banner()?.textContent).toContain('บัญชี vol@example.com ถูกปิดเมื่อ');
+		expect(banner()?.textContent).toContain('1 ธ.ค. 2569');
+		expect(banner()?.textContent).not.toContain('2026-12-01T');
 		expect(banner()?.textContent).toContain('โดย ผู้ดูแลระบบ');
 		expect(banner()?.textContent).toContain('เหตุผล: ลาออกชั่วคราว');
 		expect(
@@ -882,5 +884,46 @@ describe('VolunteerAccessDialog restores a deleted account (#1681 FR-14–FR-16)
 		mocks.deleted = deleted();
 		await render(COORDINATOR, linked);
 		expect(banner()).toBeNull();
+	});
+});
+
+describe('VolunteerAccessDialog: a coordinator restores a deleted account (CR-221 2026-12-23)', () => {
+	const linked = { user_name: 'vol@example.com' } as Partial<Volunteer>;
+	const view = {
+		email: 'vol@example.com',
+		has_account: false,
+		grants: [],
+		permanent_roles: [],
+		last_ended: null,
+		deleted_account: { name: 'vol@example.com', deleted_at: '2026-12-01T03:00:00.000Z' }
+	};
+
+	it('says the account was closed, but not by whom or why (CR-273 FR-24)', async () => {
+		mocks.grants = view;
+		await render(COORDINATOR, linked);
+		const text = document.body.querySelector('[data-testid="deleted-account-banner"]')?.textContent;
+		expect(text).toContain('vol@example.com');
+		expect(text).not.toContain('เหตุผล');
+		expect(text).not.toContain('โดย');
+		expect(document.body.querySelector('input[type="email"]')).toBeNull();
+	});
+
+	it('restores it with a role, an expiry and a new password', async () => {
+		mocks.grants = view;
+		mocks.grantLimited.mockResolvedValue({ created: false, unchanged: false });
+		await render(COORDINATOR, linked);
+		await pickRole('registration_staff');
+		const { max } = grantExpiryRange();
+		await pickExpiry(max);
+		buttonText('กู้คืนบัญชีและออกสิทธิ์')!.click();
+		await settle();
+		expect(mocks.grantLimited.mock.calls[0][1]).toMatchObject({
+			email: 'vol@example.com',
+			role: 'registration_staff',
+			expires_on: max,
+			password: '0812345678',
+			restore: true
+		});
+		expect(vi.mocked(toast.success).mock.calls[0][0]).toContain('กู้คืนบัญชี');
 	});
 });

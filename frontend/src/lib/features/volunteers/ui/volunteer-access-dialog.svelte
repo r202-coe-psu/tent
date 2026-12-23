@@ -31,7 +31,7 @@
 	} from '$lib/auth/roles';
 	import { MAX_GRANT_DAYS, grantExpiryLabel, grantExpiryRange } from '$lib/auth/role-grants';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { formatThaiDate, formatThaiShortDate } from '$lib/utils/date';
+	import { formatThaiDateTime, formatThaiShortDate } from '$lib/utils/date';
 	import { DeletionHistoryList } from '$lib/features/users';
 	import { generateTemporaryPassphrase } from '$lib/auth/passphrase-generator';
 	import {
@@ -116,7 +116,13 @@
 		() => open && !limited
 	);
 	const deletedAccount = $derived(limited ? null : (deletedQuery.data ?? null));
-	const restoring = $derived(isRestorableVolunteerAccount(deletedAccount, volunteer));
+	// A coordinator restores it too (CR-221 decision log 2026-12-23), with a grant that expires; they
+	// are told its name and date, not who closed it or why (CR-273 FR-24).
+	const coordinatorDeleted = $derived(limited ? (grantsQuery.data?.deleted_account ?? null) : null);
+	const restoring = $derived(
+		coordinatorDeleted !== null || isRestorableVolunteerAccount(deletedAccount, volunteer)
+	);
+	const restoringName = $derived(coordinatorDeleted?.name ?? deletedAccount?.name ?? '');
 	const grants = $derived(grantsQuery.data?.grants ?? []);
 	// Where the volunteer stands here (#1044): drives the title, the save label and the note.
 	const standing = $derived(limited ? accessState(grantsQuery.data ?? null) : accessState(null));
@@ -296,7 +302,8 @@
 			password: accountExists ? '' : password,
 			role,
 			expires_on: expiresOn,
-			account_exists: accountExists
+			account_exists: accountExists,
+			restore: coordinatorDeleted !== null
 		});
 		if (!parsed.success) {
 			submitError = parsed.error.issues[0]?.message ?? 'กรุณาตรวจสอบข้อมูล';
@@ -317,7 +324,9 @@
 					? `บัญชี (${parsed.data.email}) มีสิทธิ์นี้อยู่แล้ว ไม่เปลี่ยนแปลง`
 					: result.created
 						? `สร้างบัญชี (${parsed.data.email}) และออกสิทธิ์ถึงสิ้นวันที่ ${until} แล้ว`
-						: `ออกสิทธิ์ให้บัญชี (${parsed.data.email}) ถึงสิ้นวันที่ ${until} แล้ว รหัสผ่านเดิมไม่เปลี่ยนแปลง`
+						: parsed.data.restore
+							? `กู้คืนบัญชี (${parsed.data.email}) และออกสิทธิ์ถึงสิ้นวันที่ ${until} แล้ว`
+							: `ออกสิทธิ์ให้บัญชี (${parsed.data.email}) ถึงสิ้นวันที่ ${until} แล้ว รหัสผ่านเดิมไม่เปลี่ยนแปลง`
 			);
 			password = '';
 			open = false;
@@ -416,14 +425,30 @@
 					<p class="mt-0.5 text-xs">ออกสิทธิ์อีกครั้งได้เลย รหัสผ่านเดิมของบัญชีไม่เปลี่ยน</p>
 				</div>
 			{/if}
-			{#if restoring && deletedAccount}
+			{#if coordinatorDeleted}
 				<div
 					role="status"
 					data-testid="deleted-account-banner"
 					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
 				>
 					<p class="font-semibold">
-						บัญชี {deletedAccount.name} ถูกปิดเมื่อ {formatThaiDate(deletedAccount.deleted_at)}
+						บัญชี {coordinatorDeleted.name} ถูกปิดเมื่อ {formatThaiDateTime(
+							coordinatorDeleted.deleted_at
+						)}
+					</p>
+					<p class="mt-1 text-xs">
+						กู้คืนบัญชีเดิมแล้วออกสิทธิ์แบบมีวันหมดอายุ ใช้ชื่อผู้ใช้เดิม ตั้งรหัสผ่านใหม่
+						และต้องเปลี่ยนรหัสผ่านตอนเข้าสู่ระบบครั้งแรก
+					</p>
+				</div>
+			{:else if restoring && deletedAccount}
+				<div
+					role="status"
+					data-testid="deleted-account-banner"
+					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+				>
+					<p class="font-semibold">
+						บัญชี {deletedAccount.name} ถูกปิดเมื่อ {formatThaiDateTime(deletedAccount.deleted_at)}
 						โดย {deletedAccount.deleted_by_display_name ?? deletedAccount.deleted_by ?? '—'}
 					</p>
 					<p class="mt-0.5 text-xs break-words whitespace-pre-line">
@@ -630,7 +655,7 @@
 			{#if blockedReason}
 				<p role="alert" class="text-sm font-medium text-destructive">{blockedReason}</p>
 			{/if}
-			{#if restoring && submitError}
+			{#if restoring && !limited && submitError}
 				<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
 			{/if}
 
@@ -655,7 +680,7 @@
 							data-testid="existing-username"
 							class="min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-sm font-medium break-all text-foreground"
 						>
-							{restoring && deletedAccount ? deletedAccount.name : email}
+							{restoring ? restoringName : email}
 						</p>
 					</div>
 				{/if}

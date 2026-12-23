@@ -745,7 +745,7 @@
 			<Dialog.Title class="text-lg font-bold text-red-600">ยืนยันการลบผู้ใช้งาน</Dialog.Title>
 			<Dialog.Description class="pt-2 text-sm text-slate-500">
 				คุณแน่ใจหรือไม่ว่าต้องการลบผู้ใช้งาน <strong class="text-slate-900">{userToDelete}</strong>?
-				การดำเนินการนี้ไม่สามารถย้อนกลับได้
+				ผู้ใช้จะเข้าระบบไม่ได้จนกว่าจะกู้คืนบัญชี
 				{#if deletingIsSa}
 					<span class="mt-2 block font-medium text-amber-700"
 						>บัญชีนี้เป็นผู้ดูแลระบบ — ลบได้เฉพาะเมื่อยังมี SA คนอื่นในระบบ</span

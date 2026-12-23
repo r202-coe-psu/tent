@@ -7,7 +7,7 @@
  * errored, viewer not allowed): the status then falls back to the profile's `user_name` and
  * leaves the role unknown.
  */
-import { roleOptionLabel } from '$lib/auth/roles';
+import { SHELTER_MANAGER, VOLUNTEER_COORDINATOR, roleOptionLabel } from '$lib/auth/roles';
 
 /** One account linked to a volunteer profile, with its roles in the active shelter only. */
 export type VolunteerAccount = {
@@ -100,41 +100,39 @@ export function hasVolunteerAccount(status: VolunteerAccessStatus): boolean {
 	return status.kind !== 'none';
 }
 
+/** Who is acting on the account, from their roles in the active shelter. */
+export type AccountActor = { name: string; isSA: boolean; isManager: boolean };
+
+export const DELETE_OWN_ACCOUNT_MESSAGE = 'ลบบัญชีของตัวเองไม่ได้';
+export const DELETE_NEEDS_SA_MESSAGE = 'บัญชีนี้เป็นผู้จัดการศูนย์ ให้ผู้ดูแลระบบจัดการ';
+export const DELETE_NEEDS_MANAGER_MESSAGE =
+	'บัญชีนี้เป็นผู้ประสานงานอาสาสมัคร ให้ผู้จัดการศูนย์จัดการ';
+
 /**
- * What closing the profile does to the account's access here (CR-221 FR-20): coordinator grants
- * are revoked by the worker sweep, a role a shelter manager gave (no expiry) is not touched and
- * only the manager can take it back. Roles unknown (`null`) or no account: nothing to say.
+ * Does the actor's delete, or their closing of the profile, take the account out of this shelter
+ * (CR-221 decision log 2026-12-23)? Not for a coordinator when an admin suspended the account: it
+ * stays suspended, or a restore would lift the suspension (FR-23).
  */
-export function closeProfileAccessNotice(status: VolunteerAccessStatus): {
-	revokesGrants: boolean;
-	keepsManagerRole: boolean;
-} {
-	const roles =
-		status.kind === 'active' || status.kind === 'deactivated' ? (status.roles ?? []) : [];
-	return {
-		revokesGrants: roles.some((r) => r.expiresAt !== null),
-		keepsManagerRole: roles.some((r) => r.expiresAt === null)
-	};
+export function removesAccount(status: VolunteerAccessStatus, actor: AccountActor): boolean {
+	if (status.kind === 'none') return false;
+	return status.kind !== 'deactivated' || actor.isManager;
 }
 
-export const COORDINATOR_CLOSE_BLOCKED_MESSAGE =
-	'อาสาสมัครมีสิทธิ์ถาวรจากผู้จัดการศูนย์ ให้ผู้จัดการศูนย์ปิดหรือถอนสิทธิ์ก่อน';
-export const CLOSE_WAITS_FOR_ROLES_MESSAGE = 'กำลังตรวจสิทธิ์ของบัญชี กรุณารอสักครู่';
-
 /**
- * Why the caller may not close the profile, or null (CR-221 A1-6): a role a shelter manager gave
- * here makes the account the manager's, so only SA / SM close it. Checked in the UI only — the
- * shelter database cannot read `_users` — so it fails closed: while a linked account's roles are
- * not known yet, a coordinator waits.
+ * Why the actor may not delete the account, or close the profile it belongs to; null when they
+ * may. Display only: the server applies the same rules.
  */
-export function closeProfileBlockedReason(
+export function accountRemovalBlockedReason(
 	status: VolunteerAccessStatus,
-	callerIsManager: boolean
+	actor: AccountActor
 ): string | null {
-	if (callerIsManager) return null;
-	if (status.kind === 'active' && status.roles === null) return CLOSE_WAITS_FOR_ROLES_MESSAGE;
-	return closeProfileAccessNotice(status).keepsManagerRole
-		? COORDINATOR_CLOSE_BLOCKED_MESSAGE
+	if (status.kind === 'none') return null;
+	if (status.loginName === actor.name) return DELETE_OWN_ACCOUNT_MESSAGE;
+	if (status.kind === 'lapsed' || actor.isSA) return null;
+	const held = (status.roles ?? []).map((r) => r.role);
+	if (held.includes(SHELTER_MANAGER)) return DELETE_NEEDS_SA_MESSAGE;
+	return held.includes(VOLUNTEER_COORDINATOR) && !actor.isManager
+		? DELETE_NEEDS_MANAGER_MESSAGE
 		: null;
 }
 

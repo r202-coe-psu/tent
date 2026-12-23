@@ -17,6 +17,7 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 }));
 // The dialogs have their own tests; here only whether the button is offered matters.
 vi.mock('./volunteer-access-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-account-delete-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
@@ -40,12 +41,13 @@ let instance: ReturnType<typeof mount> | null = null;
 async function render(
 	roles: string[],
 	status: VolunteerAccessStatus,
-	profile: Partial<Volunteer> = {}
+	profile: Partial<Volunteer> = {},
+	extra: Record<string, unknown> = {}
 ) {
 	mocks.roles = roles;
 	instance = mount(VolunteerAccessActions, {
 		target: document.body,
-		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001' }
+		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001', ...extra }
 	});
 	await tick();
 	flushSync();
@@ -115,5 +117,34 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 	it('asks an unverified profile with no account to be verified first', async () => {
 		await render(COORDINATOR, { kind: 'none' }, unverified);
 		expect(labels()).toContain('ยืนยันตัวตนก่อนออกสิทธิ์');
+	});
+});
+
+describe('VolunteerAccessActions delete button (CR-221 2026-12-23)', () => {
+	const allowDelete = { allowDelete: true };
+
+	it.each([
+		['SA', ['system_admin']],
+		['SM', MANAGER],
+		['VC', COORDINATOR]
+	])('offers it to %s, also on a closed profile', async (_who, roles) => {
+		await render(roles, active, { status: 'inactive' } as Partial<Volunteer>, allowDelete);
+		expect(labels()).toContain('ลบบัญชี');
+	});
+
+	it('is left out where the host does not ask for it, and without an account', async () => {
+		await render(MANAGER, active);
+		expect(labels()).not.toContain('ลบบัญชี');
+		await unmount(instance!);
+		await render(MANAGER, { kind: 'none' }, {}, allowDelete);
+		expect(labels()).not.toContain('ลบบัญชี');
+	});
+
+	it('is not offered to a coordinator for a suspended account, nor to other staff', async () => {
+		await render(COORDINATOR, suspended, {}, allowDelete);
+		expect(labels()).not.toContain('ลบบัญชี');
+		await unmount(instance!);
+		await render(['shelter:SH001', 'SH001:kitchen_staff'], active, {}, allowDelete);
+		expect(labels()).not.toContain('ลบบัญชี');
 	});
 });

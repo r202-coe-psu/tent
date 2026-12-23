@@ -15,11 +15,17 @@ import { shelterDbName } from '$lib/server/shelter-access-design';
 import {
 	grantCoordinatorRole,
 	readShelterVolunteerAccounts,
+	readDeletedVolunteerAccount,
 	readVolunteerAccount,
+	removeVolunteerAccount,
+	restoreVolunteerWithGrant,
 	revokeCoordinatorGrant,
-	type ShelterVolunteerAccount
+	type ShelterVolunteerAccount,
+	type VolunteerAccountRemoval
 } from '$lib/server/user-service';
-import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
+import { canAccessVolunteerBackoffice, isShelterManager, isSystemAdmin } from '$lib/auth/roles';
+import { recordAuditedWrites } from '$lib/server/audit-log';
+import { AUDIT_EVENTS } from '$lib/features/audit-log/server';
 import { normalizeThaiPhone } from '$lib/db/model';
 import { isVolunteerMobile } from '../domain/phone';
 import { identityVerificationStatus } from '../domain/verification';
@@ -39,6 +45,8 @@ export type CoordinatorGrantInput = {
 	role: unknown;
 	/** `YYYY-MM-DD`, Asia/Bangkok. Required: there is no default. */
 	expires_on: unknown;
+	/** `true` = bring back the profile's own deleted account under its name, with this grant. */
+	restore?: unknown;
 };
 
 type VolunteerDoc = {
@@ -199,6 +207,30 @@ export async function grantVolunteerAccessAsCoordinator(
 		granted_at: now.toISOString(),
 		...(verifiedBy ? { verified_by: verifiedBy } : {})
 	};
+	if (input.restore === true) {
+		if (!volunteer.user_name) throw new ServiceError('VALIDATION', 'โปรไฟล์นี้ไม่มีบัญชีให้กู้คืน');
+		const { before, after, record } = await restoreVolunteerWithGrant({
+			name: volunteer.user_name,
+			volunteer_id: volunteerId,
+			password,
+			grant
+		});
+		await recordAuditedWrites(
+			{
+				actor: caller.name,
+				event: AUDIT_EVENTS.userRestored,
+				action: 'update',
+				entityType: 'user',
+				entityId: volunteer.user_name,
+				label: after?.display_name ?? null,
+				before,
+				after,
+				reason: record.deleted_reason
+			},
+			[shelterCode]
+		);
+		return { created: false, unchanged: false, name: volunteer.user_name };
+	}
 	return grantCoordinatorRole({
 		name: email,
 		password,
@@ -239,6 +271,63 @@ export async function revokeVolunteerAccessAsCoordinator(
 	});
 }
 
+/** What the volunteer pages send to delete an account. */
+export type VolunteerAccountDeleteInput = {
+	shelter_code: unknown;
+	volunteer_id: unknown;
+	reason: unknown;
+	/** `true` while the profile is being closed too. */
+	closing_profile?: unknown;
+};
+
+/**
+ * SA, or the SM / VC of the shelter, deletes the account behind a volunteer profile
+ * (CR-221 decision log 2026-12-23). The account is named by the profile, never by the request.
+ */
+export async function deleteVolunteerAccount(
+	caller: Pick<Caller, 'name' | 'roles'>,
+	input: VolunteerAccountDeleteInput
+): Promise<{ outcome: VolunteerAccountRemoval['outcome'] }> {
+	const shelterCode = asString(input.shelter_code);
+	if (!shelterCode) throw new ServiceError('VALIDATION', 'shelter_code is required');
+	if (!canAccessVolunteerBackoffice(caller.roles, shelterCode)) {
+		throw new ServiceError('FORBIDDEN', 'Requires volunteer back-office access in this shelter');
+	}
+	const volunteerId = asString(input.volunteer_id);
+	if (!volunteerId) throw new ServiceError('VALIDATION', 'volunteer_id is required');
+	const volunteer = await readVolunteer(shelterCode, volunteerId);
+	const name = volunteer.user_name?.trim();
+	if (!name) return { outcome: 'none' };
+
+	const actorIsSA = isSystemAdmin(caller.roles);
+	const { outcome, before, after } = await removeVolunteerAccount({
+		name,
+		volunteer_id: volunteerId,
+		shelter_code: shelterCode,
+		reason: input.reason,
+		actor: caller.name,
+		actorIsSA,
+		asCoordinator: !actorIsSA && !isShelterManager(caller.roles, shelterCode),
+		closingProfile: input.closing_profile === true
+	});
+	if ((outcome === 'deleted' || outcome === 'removed_here') && before !== after) {
+		const entry = {
+			actor: caller.name,
+			entityType: 'user',
+			entityId: before?.name ?? name,
+			label: before?.display_name ?? null,
+			reason: asString(input.reason)
+		} as const;
+		await recordAuditedWrites(
+			outcome === 'deleted'
+				? { ...entry, event: AUDIT_EVENTS.userDeleted, action: 'delete' }
+				: { ...entry, event: AUDIT_EVENTS.userRolesChanged, action: 'update', before, after },
+			[shelterCode]
+		);
+	}
+	return { outcome };
+}
+
 /**
  * A grant as the coordinator dialog shows it; `mine` (issued by the caller) is display-only
  * (FR-17). `granted_by` is the original issuer, shown as "ออกโดย …" beside the old expiry (FR-13).
@@ -269,6 +358,8 @@ export type VolunteerAccessView = {
 	/** Roles a manager gave in this shelter (no expiry); the coordinator cannot change them. */
 	permanent_roles: string[];
 	last_ended: GrantEnding | null;
+	/** The profile's own account when it was deleted, so it can be restored here. */
+	deleted_account?: { name: string; deleted_at: string } | null;
 };
 
 const ENDING_REASONS = {
@@ -359,7 +450,14 @@ export async function listVolunteerGrantsAsCoordinator(
 		volunteer_id: volunteerId,
 		shelter_code: shelterCode
 	});
-	if (!account.exists) return { email, ...empty };
+	if (!account.exists) {
+		const deleted_account = await readDeletedVolunteerAccount({
+			name: email,
+			volunteer_id: volunteerId,
+			shelter_code: shelterCode
+		});
+		return { email, ...empty, deleted_account };
+	}
 	const holdsRole = account.grants.length > 0 || account.permanent_roles.length > 0;
 	return {
 		email,

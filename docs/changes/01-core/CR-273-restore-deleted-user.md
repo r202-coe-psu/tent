@@ -3,7 +3,7 @@ id: CR-273
 title: กู้คืนบัญชีผู้ใช้ที่ถูกลบ (soft delete) โดย SA / ผู้จัดการศูนย์ — แก้ CR-171 FR-6
 status: approved
 date: 2026-12-09
-updated: 2026-12-11
+updated: 2026-12-23
 requested_by: "@mhapong (#1681 — พบบน production)"
 decided_by: kong
 decision_date: 2026-12-11
@@ -181,3 +181,4 @@ related:
 - 2026-12-11 — kong ตัดสินตอน review PR #1682: เก็บ `deletion_history` บน doc `_users` ต่อไป และกันเจ้าของบัญชีที่ระดับแอป (ไม่ส่งใน `/auth/me`, `listUsers`, สถานะบัญชีอาสาของผู้ประสานงาน) ไม่ย้ายไป DB แยก (FR-24)
 - 2026-12-11 — แก้ตามรีวิว PR #1682 (ไม่ใช่การตัดสินใหม่): FR-1 รับ `options` ตัวตรวจอาสา · FR-3 ใช้ `assertCanGrant` ผู้จัดการให้ `shelter_manager` ไม่ได้ · FR-7 ย้อนกลับด้วยการคืนเอกสารก่อนกู้คืนทั้งก้อน · FR-12 `roles` ว่างหรือผิดรูป → 400 · เพิ่ม Acceptance 5 ข้อและขอบความยาวเหตุผล · จัดลำดับ FR ใหม่ (1–13, 14–16, 17–24)
 - 2026-12-11 — kong อนุมัติ CR นี้ (PR #1682) · รันเลข CR-273 จาก `draft-restore-deleted-user` · หมวด 01-core (แก้ CR-171) · note amendment ใน CR-171 FR-6 · schema.md §6 ชี้มา CR-273
+- 2026-12-23 — @mhapong, **รอ Team Lead ยืนยัน**: VC กู้คืนบัญชีอาสาที่เคยอยู่ศูนย์ตนได้ ด้วย role ที่มีวันหมดเท่านั้น (ขยาย FR-1, FR-3) · FR-24 คงเดิม · รายละเอียดอยู่ใน [CR-221 Decision log 2026-12-23](../06-A-volunteer/CR-221-coordinator-grant-edit-and-roles.md#decision-log)
