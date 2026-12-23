@@ -1,58 +1,41 @@
 <script lang="ts">
-	import Check from '@lucide/svelte/icons/check';
+	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+	import UserPlus from '@lucide/svelte/icons/user-plus';
 	import Copy from '@lucide/svelte/icons/copy';
 	import ShieldAlert from '@lucide/svelte/icons/shield-alert';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import Users from '@lucide/svelte/icons/users';
-	import Package from '@lucide/svelte/icons/package';
 	import Compass from '@lucide/svelte/icons/compass';
-	import Sparkles from '@lucide/svelte/icons/sparkles';
-	import Terminal from '@lucide/svelte/icons/terminal';
+	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
+	import Clock from '@lucide/svelte/icons/clock';
+	import House from '@lucide/svelte/icons/house';
+	import CircleCheck from '@lucide/svelte/icons/circle-check';
+	import CircleAlert from '@lucide/svelte/icons/circle-alert';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Check from '@lucide/svelte/icons/check';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Upload from '@lucide/svelte/icons/upload';
+	import Camera from '@lucide/svelte/icons/camera';
 	import Eye from '@lucide/svelte/icons/eye';
+	import EyeOff from '@lucide/svelte/icons/eye-off';
+	import Search from '@lucide/svelte/icons/search';
 	import Code from '@lucide/svelte/icons/code';
-	import WifiOff from '@lucide/svelte/icons/wifi-off';
-	import Bell from '@lucide/svelte/icons/bell';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
-	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import ChevronUp from '@lucide/svelte/icons/chevron-up';
-	import UserPlus from '@lucide/svelte/icons/user-plus';
-	import Phone from '@lucide/svelte/icons/phone';
-	import Home from '@lucide/svelte/icons/home';
 	import HeartPulse from '@lucide/svelte/icons/heart-pulse';
-	import Bed from '@lucide/svelte/icons/bed';
-	import Baby from '@lucide/svelte/icons/baby';
-	import Dog from '@lucide/svelte/icons/dog';
-	import HeartHandshake from '@lucide/svelte/icons/heart-handshake';
-	import Utensils from '@lucide/svelte/icons/utensils';
-	import Tag from '@lucide/svelte/icons/tag';
-	import ExternalLink from '@lucide/svelte/icons/external-link';
-	import Filter from '@lucide/svelte/icons/filter';
-	import MoreHorizontal from '@lucide/svelte/icons/more-horizontal';
-	import ArrowRight from '@lucide/svelte/icons/arrow-right';
 	import Layers from '@lucide/svelte/icons/layers';
+	import LayoutGrid from '@lucide/svelte/icons/layout-grid';
 	import Palette from '@lucide/svelte/icons/palette';
 	import Type from '@lucide/svelte/icons/type';
-	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
-	import Radio from '@lucide/svelte/icons/radio';
-	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
-	import XCircle from '@lucide/svelte/icons/x-circle';
 	import Ruler from '@lucide/svelte/icons/ruler';
-	import Box from '@lucide/svelte/icons/box';
-	import Sun from '@lucide/svelte/icons/sun';
 	import MousePointerClick from '@lucide/svelte/icons/mouse-pointer-click';
 	import Smartphone from '@lucide/svelte/icons/smartphone';
 	import Tablet from '@lucide/svelte/icons/tablet';
 	import Laptop from '@lucide/svelte/icons/laptop';
 	import Monitor from '@lucide/svelte/icons/monitor';
-	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Accessibility from '@lucide/svelte/icons/accessibility';
-	import CommandIcon from '@lucide/svelte/icons/command';
-	import Database from '@lucide/svelte/icons/database';
-	import AlertOctagon from '@lucide/svelte/icons/alert-octagon';
-	import Search from '@lucide/svelte/icons/search';
-	import MapPin from '@lucide/svelte/icons/map-pin';
 
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -61,27 +44,101 @@
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-	import { Combobox } from '$lib/components/ui/combobox/index.js';
-	import { DatePicker } from '$lib/components/ui/date-picker/index.js';
+	import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
+	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
+	import { SearchSelect } from '$lib/components/ui/search-select/index.js';
+	import * as ToggleGroup from '$lib/components/ui/toggle-group/index.js';
+	import DatePicker from '$lib/components/date-picker.svelte';
+	import TimePicker from '$lib/components/time-picker.svelte';
+	import * as Alert from '$lib/components/ui/alert/index.js';
+	import { Badge } from '$lib/components/ui/badge/index.js';
+	import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
+	import * as Card from '$lib/components/ui/card/index.js';
+	import LoadingScreen from '$lib/components/loading-screen.svelte';
+	import * as Table from '$lib/components/ui/table/index.js';
+	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
+	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
+	import SystemBanner from '$lib/components/system-banner.svelte';
+	import { QtyStepper } from '$lib/features/distribution';
+	import { MasterTagInput } from '$lib/features/master-data';
+	import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import { toast } from 'svelte-sonner';
-	import CivicCommandPalette from '$lib/components/CivicCommandPalette.svelte';
-	import { AI_STUDIO_SYSTEM_PROMPT, colors, DOMAIN_IDS, type DomainId } from '$lib/tokens';
+	import { colors, DOMAIN_IDS } from '$lib/tokens';
 
-	const DOMAIN_USED_FOR: Record<DomainId, string> = {
-		registration:
-			'สาธารณะ: ลงทะเบียนล่วงหน้า ค้นหาศูนย์พักพิง ค้นหาผู้พักพิง/ครอบครัว · เจ้าหน้าที่: ฝ่ายทะเบียน (จุดลงทะเบียน คัดกรองสุขภาพ จัดโซน และเครื่องมือ)',
-		donation: 'สาธารณะ: บริจาคและติดตามสถานะ · เจ้าหน้าที่: ฝ่ายคลัง',
-		volunteer: 'สาธารณะ: จิตอาสา / กระดานงานอาสา · เจ้าหน้าที่: ฝ่ายอาสาสมัคร',
-		kitchen: 'เจ้าหน้าที่: ฝ่ายครัว (หน้าครัวทั้งหมด)',
-		facility: 'เจ้าหน้าที่: ฝ่ายอาคารสถานที่',
-		security: 'เจ้าหน้าที่: ฝ่ายรักษาความปลอดภัย',
-		admin: 'เจ้าหน้าที่: ฝ่ายบริหารศูนย์ (base) และส่วนกลาง (strong)',
-		pr: 'เจ้าหน้าที่: ฝ่ายประชาสัมพันธ์ (ข่าวสารบนตู้ Kiosk)'
-	};
+	// Same look as the count cards on /onsite/people (evacuee-queue-view.svelte)
+	const specCards = [
+		{
+			title: 'รอรายงานตัว',
+			value: 148,
+			note: 'ลงทะเบียนล่วงหน้า / ออนไลน์',
+			icon: CalendarClock,
+			card: 'border-blue-300 bg-blue-50 ring-2 ring-blue-500/20',
+			titleColor: 'text-blue-900',
+			iconBox: 'bg-blue-100 text-blue-700'
+		},
+		{
+			title: 'รอส่งต่อจุดคัดกรองสุขภาพ',
+			value: 8,
+			note: 'รอตรวจแพทย์ 7 · รอจัดโซน 1',
+			icon: Clock,
+			card: 'border-slate-200/80 bg-white',
+			titleColor: 'text-amber-900',
+			iconBox: 'bg-amber-100 text-amber-700'
+		},
+		{
+			title: 'พักในศูนย์แล้ว',
+			value: 6,
+			note: 'ยืนยันถึงโซนแล้ว 4 คน',
+			icon: House,
+			card: 'border-slate-200/80 bg-white',
+			titleColor: 'text-green-900',
+			iconBox: 'bg-green-100 text-green-700'
+		}
+	];
+
+	const mainColors = [
+		{ name: 'ปุ่มหลัก', use: '#124481', code: 'bg-primary', bg: 'bg-primary' },
+		{
+			name: 'กรมเข้ม (ชื่อหน้าหลังบ้าน, Footer)',
+			use: '#0A2647',
+			code: 'bg-[#0A2647]',
+			bg: 'bg-[#0A2647]'
+		},
+		{ name: 'พื้นหลังหน้า', use: '#F8FAFC', code: 'bg-[#F8FAFC]', bg: 'bg-[#F8FAFC]' },
+		{ name: 'พื้นการ์ด', use: '#FFFFFF', code: 'bg-white', bg: 'bg-white' },
+		{ name: 'สำเร็จ / พร้อม', use: 'เขียว', code: 'emerald', bg: 'bg-emerald-600' },
+		{ name: 'ต้องระวัง', use: 'เหลือง', code: 'amber', bg: 'bg-amber-500' },
+		{ name: 'ผิดพลาด / ลบ', use: 'แดง', code: 'destructive', bg: 'bg-destructive' },
+		{ name: 'กำลังดำเนินการ', use: 'ฟ้า', code: 'blue', bg: 'bg-blue-600' }
+	];
+
+	const textStyles = [
+		{
+			name: 'ชื่อหน้า (ลงทะเบียน)',
+			classes: 'text-2xl font-bold tracking-tight text-slate-900 md:text-3xl'
+		},
+		{
+			name: 'ชื่อหน้า (หลังบ้านอื่น)',
+			classes: 'text-2xl sm:text-3xl font-bold tracking-tight text-[#0A2647]'
+		},
+		{ name: 'หัวข้อใหญ่', classes: 'text-xl font-bold text-slate-900' },
+		{ name: 'ชื่อการ์ด', classes: 'text-base font-semibold text-slate-800' },
+		{ name: 'เนื้อหาทั่วไป', classes: 'text-base text-slate-700' },
+		{ name: 'ชื่อช่องกรอก', classes: 'text-sm font-semibold text-slate-700' },
+		{ name: 'คำอธิบายเพิ่มเติม', classes: 'text-sm text-slate-500' },
+		{ name: '1,234', classes: 'text-4xl font-bold text-slate-900 tabular-nums' }
+	];
 
 	// Page State
-	let activeTab = $state<'components' | 'prompt-guide'>('components');
 	let copiedKey = $state<string | null>(null);
+	const deviceNotes = {
+		mobile: 'มือถือ: เรียงลงมาแถวเดียว ปุ่มเต็มความกว้าง',
+		'tablet-portrait': 'แท็บเล็ตแนวตั้ง: วางข้างกัน 2 ช่อง',
+		'tablet-landscape': 'แท็บเล็ตแนวนอน: รายชื่ออยู่ซ้าย รายละเอียดอยู่ขวา',
+		desktop: 'คอมพิวเตอร์: เหมือนแท็บเล็ตแนวนอน และใส่การ์ดได้ 4 ใบต่อแถว'
+	};
 	let responsivePreviewMode = $state<'mobile' | 'tablet-portrait' | 'tablet-landscape' | 'desktop'>(
 		'tablet-portrait'
 	);
@@ -95,31 +152,159 @@
 		motion: false,
 		colors: false,
 		typography: false,
-		telemetry: false,
 		forms: false,
 		badges: false,
 		alerts: false,
+		cards: false,
 		tables: false,
 		dialogs: false,
-		navigation: false,
-		commandPalette: false,
-		syncIndicators: false
+		navigation: false
 	});
 
 	// Interactive Demo States
-	let faqOpenItem = $state<number | null>(1);
 	let sampleName = $state('สมชาย ใจดี');
-	let sampleCid = $state('1-5099-00123-45-6');
 	let sampleErrorInput = $state('REF-ERR-999');
 	let sampleZone = $state('zone-a');
 	let sampleDate = $state('2026-09-05');
-	let sampleFacility = $state('fac-1');
 	let sampleNote = $state('');
-	let isEmergencyMode = $state(true);
-	let isOfflineMode = $state(false);
+	let isNotifyOn = $state(false);
+	const NOTE_MAX = 500;
+	let sampleFind = $state('');
+	let samplePassword = $state('example');
+	let showPassword = $state(false);
+	let sampleQty = $state('2');
+	let sampleTags = $state(['diabetes', 'hypertension']);
+	const tagOptions = [
+		{
+			code: 'diabetes',
+			label_th: 'เบาหวาน',
+			label_en: 'Diabetes',
+			status: 'active' as const,
+			is_default: false
+		},
+		{
+			code: 'hypertension',
+			label_th: 'ความดันสูง',
+			label_en: 'Hypertension',
+			status: 'active' as const,
+			is_default: false
+		},
+		{
+			code: 'asthma',
+			label_th: 'หอบหืด',
+			label_en: 'Asthma',
+			status: 'active' as const,
+			is_default: false
+		}
+	];
+	let sampleSearch = $state('');
+	let sampleTime = $state('08:30');
+	let sampleRange = $state({ from: '2026-12-01', to: '2026-12-07' });
+	let sampleMeal = $state('normal');
+	let uploadName = $state('');
+	let uploadError = $state('');
+	let uploadDrag = $state(false);
+	let photoUrl = $state('');
+
+	// Dropped files skip the input's `accept`, so the type is checked here too.
+	function pickUpload(file: File | undefined) {
+		if (!file) return;
+		const ok = ['image/png', 'image/jpeg', 'image/webp'].includes(file.type);
+		uploadName = ok ? file.name : '';
+		uploadError = ok ? '' : 'ไฟล์นี้ใช้ไม่ได้ เลือกไฟล์ png, jpeg หรือ webp';
+	}
+
+	function clearPhoto() {
+		if (photoUrl) URL.revokeObjectURL(photoUrl);
+		photoUrl = '';
+	}
+
+	function pickPhoto(file: File | undefined) {
+		if (!file?.type.startsWith('image/')) return;
+		clearPhoto();
+		photoUrl = URL.createObjectURL(file);
+	}
+
+	let sampleStatus = $state('fully_ready');
+	let sampleTypes = $state(['อาหารปรุงสุก', 'ยา']);
+	// Same colours as ReadinessQuestionItem.svelte
+	const statusChoices = [
+		{
+			value: 'fully_ready',
+			label: 'มีครบ',
+			icon: CircleCheck,
+			activeClass:
+				'text-emerald-700 hover:bg-emerald-50/60 hover:text-emerald-800 data-[state=on]:border-emerald-400 data-[state=on]:bg-emerald-50 data-[state=on]:font-bold data-[state=on]:text-emerald-800'
+		},
+		{
+			value: 'partial',
+			label: 'มีบางส่วน',
+			icon: CircleAlert,
+			activeClass:
+				'text-amber-700 hover:bg-amber-50/60 hover:text-amber-800 data-[state=on]:border-amber-400 data-[state=on]:bg-amber-50 data-[state=on]:font-bold data-[state=on]:text-amber-800'
+		},
+		{
+			value: 'none',
+			label: 'ไม่มี',
+			icon: CircleX,
+			activeClass:
+				'text-rose-700 hover:bg-rose-50/60 hover:text-rose-800 data-[state=on]:border-rose-400 data-[state=on]:bg-rose-50 data-[state=on]:font-bold data-[state=on]:text-rose-800'
+		}
+	];
+	const typeChoices = ['ทั่วไป', 'อาหารเด็ก', 'อาหารแห้ง', 'อาหารปรุงสุก', 'ยา', 'น้ำดื่ม'];
 	let needSpecialCare = $state(true);
 	let isDialogOpen = $state(false);
-	let isLoadingDemo = $state(false);
+	type ShelterRow = {
+		name: string;
+		capacity: number;
+		verdict: 'ready' | 'conditional_pass' | 'not_ready';
+		updated: string;
+	};
+	const shelterRows: ShelterRow[] = [
+		{ name: 'โรงเรียนเทศบาล 1', capacity: 200, verdict: 'ready', updated: '2026-09-05' },
+		{ name: 'สนามกีฬาเทศบาล', capacity: 1500, verdict: 'conditional_pass', updated: '2026-09-04' },
+		{ name: 'หอประชุมอำเภอ', capacity: 350, verdict: 'not_ready', updated: '2026-09-04' },
+		{ name: 'วัดกลางเมือง', capacity: 180, verdict: 'ready', updated: '2026-09-03' },
+		{ name: 'โรงเรียนบ้านเหนือ', capacity: 240, verdict: 'ready', updated: '2026-09-02' },
+		{ name: 'ศาลาประชาคม', capacity: 120, verdict: 'conditional_pass', updated: '2026-09-02' },
+		{ name: 'โรงยิมวิทยาลัย', capacity: 600, verdict: 'ready', updated: '2026-09-01' },
+		{ name: 'อาคารอเนกประสงค์', capacity: 90, verdict: 'not_ready', updated: '2026-08-31' }
+	];
+	const verdictOptions = [
+		{ value: 'ready', label: 'พร้อมเปิดใช้งาน' },
+		{ value: 'conditional_pass', label: 'พร้อมแบบมีเงื่อนไข' },
+		{ value: 'not_ready', label: 'ยังไม่พร้อมเปิดใช้งาน' }
+	];
+	const TABLE_PAGE_SIZE = 5;
+	let tableName = $state('');
+	let tableVerdict = $state('');
+	let tableFrom = $state('');
+	let tableApplied = $state({ name: '', verdict: '', from: '' });
+	let tablePage = $state(1);
+	const tableFiltered = $derived(
+		shelterRows.filter(
+			(r) =>
+				r.name.includes(tableApplied.name) &&
+				(!tableApplied.verdict || r.verdict === tableApplied.verdict) &&
+				(!tableApplied.from || r.updated >= tableApplied.from)
+		)
+	);
+	const tableStart = $derived((tablePage - 1) * TABLE_PAGE_SIZE);
+	const tableRows = $derived(tableFiltered.slice(tableStart, tableStart + TABLE_PAGE_SIZE));
+
+	function searchTable(event: SubmitEvent) {
+		event.preventDefault();
+		tableApplied = { name: tableName.trim(), verdict: tableVerdict, from: tableFrom };
+		tablePage = 1;
+	}
+
+	function clearTable() {
+		tableName = '';
+		tableVerdict = '';
+		tableFrom = '';
+		tableApplied = { name: '', verdict: '', from: '' };
+		tablePage = 1;
+	}
 
 	const zoneOptions = [
 		{ value: 'zone-a', label: 'อาคาร 1 - โซน A (กลุ่มทั่วไป)' },
@@ -127,22 +312,6 @@
 		{ value: 'zone-c', label: 'อาคาร 3 - โซน C (ครอบครัวมีเด็กเล็ก)' },
 		{ value: 'zone-p', label: 'อาคาร 4 - โซน Pet (มีสัตว์เลี้ยง)' }
 	];
-
-	const facilityItems = [
-		{ value: 'fac-1', label: 'โรงเรียนเทศบาล 1 (ศูนย์หลัก)' },
-		{ value: 'fac-2', label: 'สนามกีฬาเทศบาลนคร (จุดพักคอย)' },
-		{ value: 'fac-3', label: 'หอประชุมอำเภอเมือง (ศูนย์สำรอง)' }
-	];
-
-	// New Feature States
-	let isCommandPaletteOpen = $state(false);
-	let syncState = $state<'online' | 'syncing' | 'offline' | 'conflict'>('online');
-	let unsyncedRecords = $state(3);
-
-	function triggerLoadingDemo() {
-		isLoadingDemo = true;
-		setTimeout(() => (isLoadingDemo = false), 2000);
-	}
 
 	function toggleCode(section: string) {
 		showCode[section] = !showCode[section];
@@ -158,115 +327,102 @@
 	}
 
 	const SNIPPETS = {
-		commandPalette: `<!-- Civic Command Palette (⌘K) Trigger & Modal Integration -->
-<!-- In your +layout.svelte or page: -->
-<!-- import CivicCommandPalette from '$lib/components/CivicCommandPalette.svelte'; -->
-<!-- let isCommandOpen = $state(false); -->
+		a11y: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
+  import Settings from '@lucide/svelte/icons/settings';
+<${'/script'}>
 
-<!-- Quick Open Button -->
-<button 
-  onclick={() => isCommandOpen = true}
-  class="h-10 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-3 shadow-2xs"
->
-  <Search class="h-4 w-4 text-slate-400" />
-  <span>ค้นหาหรือพิมพ์คำสั่ง...</span>
-  <kbd class="px-1.5 py-0.5 text-xs font-mono bg-slate-100 border border-slate-200 rounded text-slate-500">⌘K</kbd>
-</button>
+<!-- 1. Accessible Icon Button with Screen Reader Label & Touch Target (min 44x44px) -->
+<Button variant="outline" size="icon" class="size-11" aria-label="ตั้งค่าระบบ">
+  <Settings />
+</Button>
 
-<CivicCommandPalette bind:open={isCommandOpen} />`,
+<!-- 2. Standard Button: h-11 -->
+<Button class="h-11">ปุ่มหลัก</Button>
+<Button variant="outline" class="h-11">ปุ่มรอง</Button>
 
-		syncIndicators: `<!-- Remote-First CouchDB Sync Status Indicator -->
-<!-- 1. Floating / Navbar Sync Status Pill -->
-<div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800">
-  <span class="relative flex h-2 w-2">
-    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-  </span>
-  <span class="font-semibold">ออนไลน์ & ซิงก์สมบูรณ์</span>
-</div>
+<!-- 3. Accessible Multi-modal Status Badge (Color + Icon + Text) -->
+<ReadinessStatusBadge verdict="ready" />
+<ReadinessStatusBadge verdict="not_ready" />
 
-<!-- 2. Offline Mode Disaster Banner -->
-<div class="rounded-xl border border-slate-300 bg-slate-100/90 p-4 text-slate-800 flex items-center justify-between shadow-2xs">
-  <div class="flex items-center gap-3">
-    <WifiOff class="h-5 w-5 text-slate-500" />
-    <div>
-      <div class="text-xs font-bold text-slate-900">กำลังทำงานในโหมดออฟไลน์ (Local CouchDB)</div>
-      <div class="text-xs text-slate-500">ข้อมูลจะถูกบันทึกในเครื่องและซิงก์ขึ้นคลาวด์อัตโนมัติเมื่อมีสัญญาณ</div>
-    </div>
-  </div>
-  <span class="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-700">3 รายการรอซิงก์</span>
-</div>`,
-		a11y: `<!-- 1. Accessible Icon Button with Screen Reader Label & Touch Target (min 44x44px) -->
-<button 
-  class="relative inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 active:scale-[0.98]"
-  aria-label="ตั้งค่าระบบ"
->
-  <Settings class="h-5 w-5" />
-  <span class="sr-only">ตั้งค่าระบบ</span>
-</button>
+<!-- 4. Keyboard focus ring: 2px -->
+<Button variant="outline" class="h-11 whitespace-normal focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">
+  ลองกด Tab มาที่ปุ่มนี้
+</Button>`,
 
-<!-- 2. Accessible Multi-modal Status Badge (Color + Icon + Text) -->
-<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-  <CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-  <span>ปกติ 75%</span>
-</span>`,
+		uistates: `<script lang="ts">
+  import * as Alert from '$lib/components/ui/alert/index.js';
+  import { Button } from '$lib/components/ui/button/index.js';
+  import * as Card from '$lib/components/ui/card/index.js';
+  import LoadingScreen from '$lib/components/loading-screen.svelte';
+  import AlertCircle from '@lucide/svelte/icons/alert-circle';
+  import Inbox from '@lucide/svelte/icons/inbox';
+<${'/script'}>
 
-		uistates: `<!-- 1. Empty State Pattern -->
-<div class="rounded-xl border border-dashed border-slate-300 p-8 text-center bg-white space-y-3">
-  <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-    <Inbox class="h-6 w-6" />
-  </div>
-  <h4 class="text-base font-bold text-slate-900">ยังไม่มีรายชื่อผู้พักพิงในศูนย์นี้</h4>
-  <p class="text-xs text-slate-500 max-w-sm mx-auto">เริ่มลงทะเบียนผู้พักพิงคนแรกเพื่อจัดสรรเตียงและบันทึกประวัติการรับเสบียง</p>
-  <button class="btn-primary mt-2">+ เริ่มลงทะเบียน</button>
-</div>
+<!-- 1. Empty State Pattern -->
+<Card.Root class="shadow-2xs border-dashed text-center">
+  <Card.Content class="space-y-2">
+    <Inbox class="mx-auto h-5 w-5 text-slate-400" />
+    <h4 class="text-sm font-bold text-slate-900">ยังไม่มีรายชื่อผู้พักพิงในโซนนี้</h4>
+    <p class="text-xs text-slate-500">เมื่อมีคนมาถึง กดปุ่มด้านล่างเพื่อลงทะเบียน</p>
+    <Button class="h-11 w-full">+ เริ่มลงทะเบียนคนแรก</Button>
+  </Card.Content>
+</Card.Root>
 
-<!-- 2. Skeleton Shimmer Loading Pattern -->
-<div class="rounded-xl border border-slate-200/80 bg-white p-5 space-y-3 animate-pulse">
-  <div class="flex justify-between items-center">
-    <div class="h-4 w-24 bg-slate-200 rounded"></div>
-    <div class="h-4 w-16 bg-slate-100 rounded-full"></div>
-  </div>
-  <div class="h-8 w-20 bg-slate-200 rounded"></div>
-  <div class="h-2 w-full bg-slate-100 rounded-full"></div>
-</div>`,
+<!-- 2. Loading Pattern -->
+<LoadingScreen />
 
-		responsive: `<!-- 1. Tablet-Optimized Split View (Master-Detail) -->
-<div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+<!-- 3. Error / Recovery Pattern -->
+<Alert.Root variant="destructive" class="content-start border-destructive/40 bg-destructive/5">
+  <AlertCircle />
+  <Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
+  <Alert.Description>
+    <p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
+    <Button variant="outline" class="h-11">ลองใหม่อีกครั้ง</Button>
+  </Alert.Description>
+</Alert.Root>`,
+
+		responsive: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import * as Card from '$lib/components/ui/card/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
+<${'/script'}>
+
+<!-- 1. Tablet-Optimized Split View (Master-Detail) -->
+<div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
   <!-- Left Master List (5 cols on Tablet Landscape / Desktop) -->
-  <div class="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-4 space-y-2">
-    <input type="text" placeholder="ค้นหาผู้พักพิง..." class="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" />
-    <div class="space-y-1.5">
-      <div class="p-3 rounded-lg bg-slate-100 font-semibold text-sm">นายสมชาย ใจดี (เต็นท์ A-12)</div>
-      <div class="p-3 rounded-lg hover:bg-slate-50 text-sm">นางกัญญารัตน์ สุขสวัสดิ์</div>
-    </div>
-  </div>
+  <Card.Root class="shadow-2xs gap-2 p-4 lg:col-span-5">
+    <Input type="text" placeholder="ค้นหาผู้พักพิง..." class="h-11" />
+    <div class="rounded-lg bg-slate-100 p-3 text-sm font-semibold">นายสมชาย ใจดี (เต็นท์ A-12)</div>
+    <div class="rounded-lg p-3 text-sm">นางกัญญารัตน์ สุขสวัสดิ์</div>
+  </Card.Root>
 
   <!-- Right Detail View (7 cols on Tablet Landscape / Desktop) -->
-  <div class="lg:col-span-7 rounded-xl border border-slate-200 bg-white p-6 space-y-4">
+  <Card.Root class="shadow-2xs gap-4 p-6 lg:col-span-7">
     <h3 class="text-lg font-bold text-slate-900">รายละเอียดผู้พักพิง: นายสมชาย ใจดี</h3>
-    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label class="text-xs font-semibold text-slate-500">เลขบัตร ปชช.</label>
-        <div class="font-bold tabular-nums text-sm text-slate-800">1-5099-00123-45-6</div>
+        <div class="text-xs font-semibold text-slate-500">เลขบัตร ปชช.</div>
+        <div class="text-sm font-bold text-slate-800 tabular-nums">1-5099-00123-45-6</div>
       </div>
       <div>
-        <label class="text-xs font-semibold text-slate-500">สถานะ Triage</label>
+        <div class="text-xs font-semibold text-slate-500">สถานะ Triage</div>
         <div class="text-sm font-semibold text-emerald-700">ปกติ (Green)</div>
       </div>
     </div>
-  </div>
+  </Card.Root>
 </div>
 
-<!-- 2. Responsive 48px Field Tablet Touch Target Button -->
-<button class="h-12 w-full sm:w-auto px-6 rounded-xl bg-[#0A2647] text-white font-semibold text-sm active:scale-[0.98]">
-  + บันทึกข้อมูลคัดกรอง
-</button>`,
+<!-- 2. Responsive Field Tablet Button: h-11 -->
+<Button class="h-11 w-full sm:w-auto">+ บันทึกข้อมูลคัดกรอง</Button>`,
 
-		motion: `<!-- Snappy Micro-interactions & Tactile Feedback -->
-<button class="transition-all duration-150 ease-out hover:bg-[#051930] active:scale-[0.98] active:duration-75">
-  Interactive Button
-</button>`,
+		motion: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+<${'/script'}>
+
+<!-- Button moves down 1px while pressed (built into Button) -->
+<Button class="h-11">ลองกดดู</Button>`,
 
 		spatial: `<!-- Page Container: max-w-7xl, px-4 sm:px-6 lg:px-8, py-10 sm:py-16 -->
 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12 sm:space-y-16">
@@ -276,200 +432,413 @@
   </section>
 </div>`,
 
-		colors: `<!-- 1. Brand & Action Foundations -->
-<div class="bg-[#0A2647] text-white">Brand Navy Primary #0A2647</div>
-<div class="bg-[#0284C7] text-white">GovTech Cerulean Secondary #0284C7</div>
-<div class="bg-[#DC2626] text-white">Destructive Red #DC2626</div>
+		colors: `<!-- ปุ่มหลัก: ไม่ต้องใส่สีเอง -->
+<Button class="h-11">บันทึก</Button>
 
-<!-- 2. Surface, Accent & Structural Tokens -->
-<div class="bg-[#F0F9FF] border border-[#BAE6FD] text-[#0369A1]">Accent Ice Blue #F0F9FF</div>
-<div class="bg-[#F8FAFC] text-slate-900">Canvas Background #F8FAFC</div>
-<div class="bg-white border border-slate-200/80">Card Surface #FFFFFF</div>
-<div class="border border-[#E2E8F0]">Border Standard #E2E8F0</div>
-<div class="border border-[#CBD5E1]">Border Strong #CBD5E1</div>
+<!-- สีประจำฝ่าย เช่น ฝ่ายครัว -->
+<div class="border border-domain-kitchen-border bg-domain-kitchen-subtle text-domain-kitchen-text">ครัว</div>`,
 
-<!-- 3. Domain Color Tokens (one work domain = one family; steps: base / strong / subtle / border / text) -->
-<div class="border border-domain-registration-border bg-domain-registration-subtle text-domain-registration-text">Registration #124481</div>
-<div class="border border-domain-donation-border bg-domain-donation-subtle text-domain-donation-text">Donation / Supply #FF5C00 (strong #C2410C)</div>
-<div class="border border-domain-volunteer-border bg-domain-volunteer-subtle text-domain-volunteer-text">Volunteer #295F8E (strong #1E4A71)</div>
-<div class="border border-domain-kitchen-border bg-domain-kitchen-subtle text-domain-kitchen-text">Kitchen #DB2777</div>
-<div class="border border-domain-facility-border bg-domain-facility-subtle text-domain-facility-text">Facility #0D9488</div>
-<div class="border border-domain-security-border bg-domain-security-subtle text-domain-security-text">Security #7C3AED</div>
-<div class="border border-domain-admin-border bg-domain-admin-subtle text-domain-admin-text">Admin / Central #475569 (strong #334155)</div>
-<!-- Solid button: bg-domain-donation-strong text-white hover:bg-domain-donation-text -->
+		typography: `<h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">ชื่อหน้า (ลงทะเบียน)</h1>
+<h1 class="text-2xl sm:text-3xl font-bold tracking-tight text-[#0A2647]">ชื่อหน้า (หลังบ้านอื่น)</h1>
+<h2 class="text-xl font-bold text-slate-900">หัวข้อใหญ่</h2>
+<h3 class="text-base font-semibold text-slate-800">ชื่อการ์ด</h3>
+<p class="text-base text-slate-700">เนื้อหาทั่วไป</p>
+<p class="text-sm text-slate-500">คำอธิบายเพิ่มเติม</p>`,
 
-<!-- 4. Real-world Public Portal Application (4 Service Cards) -->
-<div class="border-2 border-domain-registration-border bg-white">1. ค้นหาศูนย์พักพิง (registration)</div>
-<div class="border-2 border-domain-registration-border bg-white">2. ผู้พักพิง (registration)</div>
-<div class="border-2 border-domain-donation-border bg-white">3. บริจาค (donation)</div>
-<div class="border-2 border-domain-volunteer-border bg-white">4. อาสาสมัคร (volunteer)</div>
+		forms: `<script lang="ts">
+  import Camera from '@lucide/svelte/icons/camera';
+  import Eye from '@lucide/svelte/icons/eye';
+  import EyeOff from '@lucide/svelte/icons/eye-off';
+  import Search from '@lucide/svelte/icons/search';
+  import Upload from '@lucide/svelte/icons/upload';
+  import { Button, buttonVariants } from '$lib/components/ui/button/index.js';
+  import DatePicker from '$lib/components/date-picker.svelte';
+  import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
+  import { formatThaiShortDate } from '$lib/utils/date';
+  import { Input } from '$lib/components/ui/input/index.js';
+  import { Label } from '$lib/components/ui/label/index.js';
+  import { SearchSelect } from '$lib/components/ui/search-select/index.js';
+  import { Textarea } from '$lib/components/ui/textarea/index.js';
+  import TimePicker from '$lib/components/time-picker.svelte';
+  import { QtyStepper } from '$lib/features/distribution';
+  import { MasterTagInput, type MasterDataItem } from '$lib/features/master-data';
 
-<!-- 5. 360° Refined Status Borders -->
-<div class="border border-emerald-200 bg-white text-emerald-900">Operational Green #16A34A</div>
-<div class="border border-amber-200 bg-white text-amber-900">Warning Amber #F59E0B</div>
-<div class="border border-red-200 bg-white text-red-900">Critical Red #DC2626</div>
-<div class="border border-sky-200 bg-white text-sky-900">Logistics Sky #0284C7</div>
-<div class="border border-purple-200 bg-white text-purple-900">EOC Purple #9333EA</div>`,
+  const NOTE_MAX = 500;
+  let name = $state('');
+  let find = $state('');
+  let password = $state('');
+  let showPassword = $state(false);
+  let note = $state('');
+  let qty = $state('1');
+  let tags = $state<string[]>([]);
+  let zone = $state('');
+  let date = $state('');
+  let time = $state('');
+  let range = $state({ from: '', to: '' });
+  let fileName = $state('');
+  let photoUrl = $state('');
 
-		typography: `<!-- Minimal Modern Typography Hierarchy -->
-<h1 class="text-3xl sm:text-4xl font-extrabold text-[#0A2647] tracking-tight">H1: Page Title (36px-40px)</h1>
-<h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">H2: Section Header (24px-28px)</h2>
-<h3 class="text-lg sm:text-xl font-bold text-slate-900">H3: Card / Modal Title (18px-20px)</h3>
-<h4 class="text-base font-semibold text-slate-800">H4: Group Title (15px-16px)</h4>
-<p class="text-lg text-slate-700 leading-relaxed">p.lead: Field Reading Text (18px)</p>
-<p class="text-base text-slate-700 leading-normal">p: Standard Body Text (16px)</p>
-<p class="text-sm text-slate-500 leading-normal">p.small: Helper Text (14px)</p>
-<label class="text-sm font-semibold text-slate-700">label: Form Label (14px)</label>
-<span class="text-xs font-semibold tracking-wide">span.badge: Badge Text (12px)</span>
-<div class="text-3xl sm:text-4xl font-bold text-slate-900 tabular-nums">4,150 (Metric Number)</div>`,
+  // ตรวจชนิดไฟล์ในนี้ด้วย เพราะไฟล์ที่ลากมาวางไม่ผ่าน accept
+  function pickFile(file?: File) {
+    if (file && ['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) fileName = file.name;
+  }
+  function pickPhoto(file?: File) {
+    if (!file?.type.startsWith('image/')) return;
+    if (photoUrl) URL.revokeObjectURL(photoUrl);
+    photoUrl = URL.createObjectURL(file);
+  }
+  let items: MasterDataItem[] = [];
+  const zones = [{ value: 'a', label: 'โซน A' }];
+<${'/script'}>
 
-		telemetry: `<div class="rounded-xl border border-emerald-200/90 bg-white p-5 shadow-2xs space-y-3 transition-all hover:border-emerald-300">
-  <div class="flex items-center justify-between">
-    <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">ศูนย์เปิดทำการ</span>
-    <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-      <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-      พร้อมรับ 75%
-    </span>
+<div class="space-y-1.5">
+  <Label for="name" class="text-sm font-semibold text-slate-700">ชื่อ-นามสกุล</Label>
+  <Input id="name" bind:value={name} class="h-11 text-sm" />
+</div>
+
+<!-- กรอกผิด -->
+<div class="space-y-1.5">
+  <Label for="ref" class="text-sm font-semibold text-slate-700">รหัสส่งต่อ</Label>
+  <Input id="ref" aria-invalid={true} aria-describedby="ref-msg" class="h-11 text-sm" />
+  <p id="ref-msg" class="text-xs text-red-600">ไม่พบรหัสนี้ ตรวจสอบแล้วกรอกใหม่</p>
+</div>
+
+<!-- ค้นหา -->
+<div class="relative">
+  <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
+  <Input type="search" aria-label="ค้นหา" bind:value={find} placeholder="พิมพ์ชื่อหรือเบอร์โทร" class="h-11 pl-9 text-sm" />
+</div>
+
+<!-- รหัสผ่านมีปุ่มตา -->
+<div class="relative">
+  <Input type={showPassword ? 'text' : 'password'} aria-label="รหัสผ่าน" bind:value={password} class="h-11 pr-12 text-sm" />
+  <Button
+    variant="ghost"
+    size="icon"
+    class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent"
+    aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+    onclick={() => (showPassword = !showPassword)}
+  >
+    {#if showPassword}<EyeOff class="size-4" />{:else}<Eye class="size-4" />{/if}
+  </Button>
+</div>
+
+<!-- ข้อความยาว มีตัวนับ -->
+<Textarea rows={3} aria-label="หมายเหตุ" maxlength={NOTE_MAX} bind:value={note} class="text-sm" />
+<p class="text-right text-xs text-slate-600 tabular-nums">{note.length}/{NOTE_MAX}</p>
+
+<!-- เพิ่มลดจำนวน: max คือจำนวนที่เหลือ -->
+<QtyStepper id="qty" label="จำนวนที่แจก" bind:value={qty} max="40" unit="ชุด" />
+
+<!-- เลือกเป็นแท็ก: items มาจากข้อมูลหลัก -->
+<div
+  class="[&_li]:rounded-lg [&_li]:border-primary [&_li]:bg-primary/10 [&_li]:font-bold [&_li]:text-primary [&_li_button]:rounded-lg [&_li_button]:text-primary [&_li_button:hover]:bg-primary/10 [&_li_button:hover]:text-primary"
+>
+  <MasterTagInput id="tags" {items} bind:value={tags} placeholder="เลือกหรือพิมพ์เพิ่ม" listLabel="รายการที่เลือก" />
+</div>
+
+<!-- เลือกแบบค้นหา: พิมพ์ในช่องแล้วเลือกจากรายการ -->
+<Label for="zone" class="text-sm font-semibold text-slate-700">โซน</Label>
+<SearchSelect
+  items={zones}
+  bind:value={zone}
+  placeholder="พิมพ์ชื่อโซน"
+  emptyText="ไม่พบโซน"
+  class="h-11 w-full text-sm"
+  controlProps={{ id: 'zone' }}
+/>
+
+<!-- วันที่และเวลา -->
+<DatePicker bind:value={date} format={formatThaiShortDate} class="h-11 w-full text-sm" />
+<TimePicker bind:value={time} class="h-11 w-full text-sm" />
+<DateRangePicker
+  from={range.from}
+  to={range.to}
+  onRangeChange={(next) => (range = next)}
+  class="h-11 min-w-0 text-sm [&_svg]:mr-1.5"
+/>
+
+<!-- แนบไฟล์และรูปขนาดใหญ่: คลิกหรือลากมาวาง -->
+<label
+  ondragover={(e) => e.preventDefault()}
+  ondrop={(e) => { e.preventDefault(); pickFile(e.dataTransfer?.files[0]); }}
+  class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-slate-400 px-6 py-8 text-center focus-within:ring-2 focus-within:ring-slate-900 focus-within:ring-offset-2 hover:bg-muted/40"
+>
+  <Upload class="size-8 text-slate-500" aria-hidden="true" />
+  <span class="text-sm font-medium">{fileName || 'ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์'}</span>
+  <span class="text-xs text-slate-500">png / jpeg / webp</span>
+  <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" onchange={(e) => pickFile(e.currentTarget.files?.[0])} />
+</label>
+
+<!-- รูปคนหรือสัตว์เลี้ยง: รูปตัวอย่างคู่กับปุ่ม -->
+<div class="flex items-center gap-4">
+  <div class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/30">
+    {#if photoUrl}
+      <img src={photoUrl} alt="รูปที่เลือก" class="size-full object-cover" />
+    {:else}
+      <Camera class="size-6 text-slate-400" aria-hidden="true" />
+    {/if}
   </div>
-  <div class="flex items-baseline gap-2">
-    <span class="text-3xl sm:text-4xl font-bold text-slate-900 tabular-nums">18</span>
-    <span class="text-xs font-semibold text-slate-400">/ 24 แห่ง</span>
-  </div>
-  <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-    <div class="h-full rounded-full bg-emerald-600" style="width: 75%"></div>
+  <div>
+    <input id="photo" type="file" accept="image/*" class="peer sr-only" onchange={(e) => pickPhoto(e.currentTarget.files?.[0])} />
+    <label for="photo" class={[buttonVariants({ variant: 'outline' }), 'h-11 cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900 peer-focus-visible:ring-offset-2']}>
+      <Camera aria-hidden="true" /> {photoUrl ? 'เปลี่ยนรูป' : 'เลือกรูป'}
+    </label>
   </div>
 </div>`,
 
-		forms: `<!-- shadcn-svelte Form Controls with Svelte 5 Runes -->
-<script lang="ts">
-  import { Label } from '$lib/components/ui/label/index.js';
-  import { Input } from '$lib/components/ui/input/index.js';
-  import { Textarea } from '$lib/components/ui/textarea/index.js';
-  import { Switch } from '$lib/components/ui/switch/index.js';
-  import { Checkbox } from '$lib/components/ui/checkbox/index.js';
-  import * as Select from '$lib/components/ui/select/index.js';
-  import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
-
-  let name = $state('สมชาย ใจดี');
-  let cid = $state('1-5099-00123-45-6');
-  let zone = $state('zone-a');
-  let isEmergency = $state(true);
+		badges: `<script lang="ts">
+  import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
 <${'/script'}>
 
-<div class="space-y-4">
-  <!-- 1. Text Input with Label -->
-  <div class="space-y-1.5">
-    <Label for="name" class="text-sm font-semibold text-slate-700">ชื่อ-นามสกุล <span class="text-red-500">*</span></Label>
-    <Input id="name" type="text" bind:value={name} placeholder="ระบุชื่อจริงตามบัตรประชาชน" />
-  </div>
+<ReadinessStatusBadge verdict="ready" />
+<ReadinessStatusBadge verdict="conditional_pass" />
+<ReadinessStatusBadge verdict="not_ready" />
+<ReadinessStatusBadge verdict="pending_improvement" />
+<ReadinessStatusBadge />`,
 
-  <!-- 2. Validated Input with Status Icon -->
-  <div class="space-y-1.5">
-    <Label for="cid" class="text-sm font-semibold text-slate-700">เลขประจำตัวประชาชน</Label>
-    <div class="relative">
-      <Input id="cid" type="text" bind:value={cid} class="tabular-nums pr-9" />
-      <CheckCircle2 class="absolute right-3 top-2.5 h-4 w-4 text-emerald-600" />
-    </div>
-  </div>
+		alerts: `<script lang="ts">
+  import * as Alert from '$lib/components/ui/alert/index.js';
+  import SystemBanner from '$lib/components/system-banner.svelte';
+  import AlertCircle from '@lucide/svelte/icons/alert-circle';
+<${'/script'}>
 
-  <!-- 3. shadcn-svelte Select -->
+<!-- แจ้งข้อผิดพลาดในหน้า -->
+<Alert.Root variant="destructive" class="border-destructive/40 bg-destructive/5">
+  <AlertCircle />
+  <Alert.Title>บันทึกข้อมูลไม่สำเร็จ</Alert.Title>
+  <Alert.Description>ตรวจสอบเน็ตแล้วลองใหม่</Alert.Description>
+</Alert.Root>
+
+<!-- แถบเตือนด้านบนของเว็บ -->
+<SystemBanner variant="warning" message="เชื่อมต่อฐานข้อมูลไม่ได้" />`,
+
+		cards: `<script lang="ts">
+  import * as Card from '$lib/components/ui/card/index.js';
+  import Users from '@lucide/svelte/icons/users';
+<${'/script'}>
+
+<!-- ใบที่เลือก: border-blue-300 bg-blue-50 ring-2 ring-blue-500/20 -->
+<!-- ใบอื่น: border-slate-200/80 bg-white -->
+<Card.Root class="gap-2 border-blue-300 bg-blue-50 p-4 shadow-2xs ring-2 ring-blue-500/20">
+  <div class="flex items-center justify-between gap-2">
+    <h3 class="text-sm font-semibold text-blue-900">ทั้งหมด</h3>
+    <span class="flex size-7 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+      <Users class="size-4" aria-hidden="true" />
+    </span>
+  </div>
+  <div>
+    <p class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+      128 <span class="text-xs font-normal text-slate-500">คน</span>
+    </p>
+    <p class="text-xs text-slate-500">ผู้พักพิงในศูนย์</p>
+  </div>
+</Card.Root>`,
+
+		tables: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import { Input } from '$lib/components/ui/input/index.js';
+  import { Label } from '$lib/components/ui/label/index.js';
+  import * as Select from '$lib/components/ui/select/index.js';
+  import * as Table from '$lib/components/ui/table/index.js';
+  import DatePicker from '$lib/components/date-picker.svelte';
+  import PaginationControls from '$lib/components/pagination-controls.svelte';
+  import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
+  import { formatThaiShortDate } from '$lib/utils/date';
+
+  const PAGE_SIZE = 10;
+  let name = $state('');
+  let status = $state('');
+  let from = $state('');
+  let applied = $state({ name: '', status: '', from: '' });
+  let page = $state(1);
+
+  // shelters = ข้อมูลจาก query ของหน้า
+  const filtered = $derived(
+    shelters.filter(
+      (r) =>
+        r.name.includes(applied.name) &&
+        (!applied.status || r.verdict === applied.status) &&
+        (!applied.from || r.updated >= applied.from)
+    )
+  );
+  const start = $derived((page - 1) * PAGE_SIZE);
+  const rows = $derived(filtered.slice(start, start + PAGE_SIZE));
+
+  function search(event: SubmitEvent) {
+    event.preventDefault();
+    applied = { name: name.trim(), status, from };
+    page = 1;
+  }
+
+  function clear() {
+    name = status = from = '';
+    applied = { name: '', status: '', from: '' };
+    page = 1;
+  }
+<${'/script'}>
+
+<form
+  class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:grid-cols-2 lg:grid-cols-3"
+  onsubmit={search}
+>
   <div class="space-y-1.5">
-    <Label for="zone" class="text-sm font-semibold text-slate-700">อาคาร / โซนพักพิง</Label>
-    <Select.Root type="single" bind:value={zone}>
-      <Select.Trigger id="zone" class="w-full">
-        <span>{zone === 'zone-a' ? 'อาคาร 1 - โซน A' : 'เลือกโซน'}</span>
+    <Label for="t-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label>
+    <Input id="t-name" bind:value={name} placeholder="เช่น โรงเรียนเทศบาล" class="h-11" />
+  </div>
+  <div class="space-y-1.5">
+    <Label for="t-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
+    <Select.Root type="single" bind:value={status}>
+      <Select.Trigger id="t-status" class="w-full data-[size=default]:h-11">
+        {verdictOptions.find((o) => o.value === status)?.label ?? 'ทั้งหมด'}
       </Select.Trigger>
       <Select.Content>
-        <Select.Item value="zone-a">อาคาร 1 - โซน A</Select.Item>
-        <Select.Item value="zone-b">อาคาร 2 - โซน B</Select.Item>
+        <Select.Item value="" label="ทั้งหมด" />
+        {#each verdictOptions as option (option.value)}
+          <Select.Item value={option.value} label={option.label} />
+        {/each}
       </Select.Content>
     </Select.Root>
   </div>
-</div>`,
-
-		badges: `<!-- 1. Triage Severity Badges -->
-<span class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900">
-  <span class="h-1.5 w-1.5 rounded-full bg-red-600"></span>วิกฤต (Red)
-</span>
-<span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-  <span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>เฝ้าระวัง (Yellow)
-</span>
-<span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900">
-  <span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>ปกติ (Green)
-</span>
-
-<!-- 2. Domain Badges (badge-domain-<id>; badge-family stays rose) -->
-<span class="badge-domain-kitchen">ครัวกลาง & LPG</span>
-<span class="badge-family">แม่และเด็ก / นมผง</span>
-<span class="badge-domain-donation">ของบริจาค & คลัง SPHERE</span>
-<span class="badge-domain-volunteer">จิตอาสา</span>
-
-<!-- 3. Functional Badges -->
-<span class="badge-accent">ไฮไลท์เน้น</span>
-<span class="badge-warning-advisory">ข้อแนะนำเฝ้าระวัง</span>
-<span class="badge-muted">ไม่ระบุ / ปิดรับ</span>`,
-
-		alerts: `<!-- Minimal Alert Callout -->
-<div class="rounded-xl border border-red-200/90 bg-red-50/60 p-4 text-red-950 flex items-start gap-3 shadow-2xs">
-  <AlertTriangle class="h-4 w-4 text-red-600 shrink-0 mt-0.5" />
-  <div>
-    <h4 class="text-sm font-bold text-red-900">ประกาศเตือนภัยระดับ 3: น้ำท่วมฉับพลัน</h4>
-    <p class="text-xs text-red-800 mt-0.5">ให้อพยพประชาชนในโซนริมน้ำเข้าศูนย์พักพิงหลักทันที</p>
+  <div class="space-y-1.5">
+    <Label for="t-from" class="text-sm font-semibold text-slate-700">อัปเดตตั้งแต่วันที่</Label>
+    <DatePicker id="t-from" bind:value={from} format={formatThaiShortDate} class="h-11" />
   </div>
+  <div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row-reverse lg:col-span-3">
+    <Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
+    <Button type="button" variant="outline" class="h-11 w-full sm:w-auto" onclick={clear}>
+      ล้างตัวกรอง
+    </Button>
+  </div>
+</form>
+
+<div class="space-y-4">
+  {#if filtered.length === 0}
+    <p class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500" role="status">ไม่พบรายการ</p>
+  {:else}
+    <Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+      <Table.Header class="bg-slate-50">
+        <Table.Row class="hover:bg-transparent">
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
+          <Table.Head class="px-4 text-right text-xs font-semibold text-slate-600">รับได้ (คน)</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
+          <Table.Head class="px-4 text-right text-xs font-semibold text-slate-600">จัดการ</Table.Head>
+        </Table.Row>
+      </Table.Header>
+      <Table.Body>
+        {#each rows as row (row.name)}
+          <Table.Row>
+            <Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
+            <Table.Cell class="px-4 text-right tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
+            <Table.Cell class="px-4"><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell>
+            <Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.updated)}</Table.Cell>
+            <Table.Cell class="px-4 text-right">
+              <Button variant="ghost" class="h-11">แก้ไข</Button>
+            </Table.Cell>
+          </Table.Row>
+        {/each}
+      </Table.Body>
+    </Table.Root>
+    <div class="space-y-2">
+      <PaginationControls
+        bind:page={page}
+        count={filtered.length}
+        perPage={PAGE_SIZE}
+        class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+      />
+      <p class="text-center text-sm text-slate-500 tabular-nums">
+        ทั้งหมด {filtered.length.toLocaleString('th-TH')} รายการ
+      </p>
+    </div>
+  {/if}
 </div>`,
 
-		tables: `<div class="overflow-x-auto rounded-xl border border-slate-200/80 bg-white shadow-2xs">
-  <table class="w-full text-left text-sm">
-    <thead class="bg-slate-50/75 border-b border-slate-200/80 text-xs font-medium text-slate-500">
-      <tr>
-        <th class="px-4 py-3">ผู้พักพิง</th>
-        <th class="px-4 py-3">ระดับ Triage</th>
-        <th class="px-4 py-3">กลุ่มเปราะบาง</th>
-        <th class="px-4 py-3">เตียง</th>
-        <th class="px-4 py-3 text-right">การจัดการ</th>
-      </tr>
-    </thead>
-    <tbody class="divide-y divide-slate-100 text-xs">
-      <tr class="hover:bg-slate-50/60 transition-colors">
-        <td class="px-4 py-3 font-semibold text-slate-900">นายสมชาย ใจดี</td>
-        <td class="px-4 py-3"><span class="badge-status-critical">วิกฤต (Red)</span></td>
-        <td class="px-4 py-3"><span class="badge-vulnerable">ผู้ป่วยติดเตียง</span></td>
-        <td class="px-4 py-3 text-slate-600 font-medium tabular-nums">B-104</td>
-        <td class="px-4 py-3 text-right"><button class="text-xs font-semibold text-slate-700 hover:text-slate-900">แก้ไข</button></td>
-      </tr>
-    </tbody>
-  </table>
-</div>`,
+		dialogs: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import * as Dialog from '$lib/components/ui/dialog/index.js';
+  import { toast } from 'svelte-sonner';
 
-		dialogs: `<Dialog.Root bind:open>
-  <Dialog.Trigger class="btn-primary">เปิดคำสั่งฉุกเฉิน</Dialog.Trigger>
-  <Dialog.Content class="sm:max-w-[420px] rounded-2xl border border-slate-200/80 bg-white p-6 shadow-md">
-    <Dialog.Header class="space-y-1.5">
-      <Dialog.Title class="text-lg font-bold text-slate-900">ยืนยันการประกาศปิดรับผู้พักพิง</Dialog.Title>
-      <Dialog.Description class="text-xs text-slate-500">
-        เมื่อสั่งปิดรับ ระบบจะแจ้งเตือนจุดคัดกรองให้เปลี่ยนเส้นทางไปยังศูนย์สำรอง
-      </Dialog.Description>
+  let open = $state(false);
+<${'/script'}>
+
+<Dialog.Root bind:open={open}>
+  <Dialog.Trigger>
+    {#snippet child({ props })}
+      <Button variant="outline" class="h-11" {...props}>เปิดหน้าต่าง</Button>
+    {/snippet}
+  </Dialog.Trigger>
+  <Dialog.Content>
+    <Dialog.Header>
+      <Dialog.Title>บันทึกการแก้ไข?</Dialog.Title>
+      <Dialog.Description>ข้อมูลใหม่จะแทนที่ข้อมูลเดิมของศูนย์นี้</Dialog.Description>
     </Dialog.Header>
-    <Dialog.Footer class="gap-2 mt-5">
-      <button onclick={() => open = false} class="btn-outline">ยกเลิก</button>
-      <button onclick={() => open = false} class="btn-destructive">ยืนยันปิดรับ</button>
+    <Dialog.Footer>
+      <Button variant="outline" class="h-11" onclick={() => (open = false)}>ยกเลิก</Button>
+      <Button
+        class="h-11"
+        onclick={() => {
+          open = false;
+          toast.success('บันทึกแล้ว');
+        }}>บันทึก</Button
+      >
     </Dialog.Footer>
   </Dialog.Content>
 </Dialog.Root>`,
 
-		navigation: `<!-- 1. Minimal Breadcrumbs -->
-<nav class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-  <a href="/shelters" class="hover:text-slate-900 transition-colors">ศูนย์พักพิงทั้งหมด</a>
-  <ChevronRight class="h-3.5 w-3.5 text-slate-400" />
-  <a href="/shelters/sh-01" class="hover:text-slate-900 transition-colors">ศูนย์โรงเรียนเทศบาล 1</a>
-  <ChevronRight class="h-3.5 w-3.5 text-slate-400" />
-  <span class="font-semibold text-slate-900">ข้อมูลผู้พักพิง</span>
-</nav>
+		navigation: `<script lang="ts">
+  import { Button } from '$lib/components/ui/button/index.js';
+  import * as Tabs from '$lib/components/ui/tabs/index.js';
+  import ArrowLeft from '@lucide/svelte/icons/arrow-left';
+  import ClipboardList from '@lucide/svelte/icons/clipboard-list';
+  import Plus from '@lucide/svelte/icons/plus';
+  import UserPlus from '@lucide/svelte/icons/user-plus';
+  import StaffPageShell from '$lib/components/staff-page-shell.svelte';
+<${'/script'}>
 
-<!-- 2. Civic Action Button Variants -->
-<button class="btn-primary-brand">Primary Action</button>
-<button class="btn-secondary-brand">Secondary (GovTech Cerulean)</button>
-<button class="btn-secondary-outline">Secondary Outline</button>`
+<!-- หัวหน้าเพจ แบบที่ 1: ส่วนลงทะเบียน -->
+<header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex items-center gap-3">
+    <Button
+      href="/portal"
+      variant="outline"
+      size="icon"
+      class="size-11 shrink-0 rounded-full bg-white shadow-2xs"
+      aria-label="ย้อนกลับ"
+    >
+      <ArrowLeft />
+    </Button>
+    <div>
+      <div class="flex items-center gap-2">
+        <ClipboardList class="size-6 shrink-0 text-domain-registration" aria-hidden="true" />
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">ทะเบียนผู้พักพิง</h1>
+      </div>
+      <p class="mt-0.5 text-sm text-slate-500">รับรายงานตัวและลงทะเบียนหน้างาน</p>
+    </div>
+  </div>
+  <Button class="h-11"><UserPlus /> ลงทะเบียน</Button>
+</header>
+
+<!-- หัวหน้าเพจ แบบที่ 2: หน้าหลังบ้านอื่น -->
+<StaffPageShell title="จัดการผู้ใช้งานและสิทธิ์" description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน">
+  {#snippet actions()}
+    <Button class="h-11"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
+  {/snippet}
+  <!-- เนื้อหาหน้า -->
+</StaffPageShell>
+
+<!-- แท็บ -->
+<Tabs.Root value="overview">
+  <Tabs.List class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
+    <Tabs.Trigger value="overview" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none">ภาพรวม</Tabs.Trigger>
+    <Tabs.Trigger value="people" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none">ผู้พักพิง</Tabs.Trigger>
+  </Tabs.List>
+</Tabs.Root>
+
+<!-- ปุ่ม -->
+<Button class="h-11">ปุ่มหลัก</Button>
+<Button variant="outline" class="h-11">ปุ่มรอง</Button>
+<Button variant="destructive" class="h-11">ลบ</Button>`
 	};
 </script>
 
@@ -485,3970 +854,1944 @@
 		>
 			<div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
 				<div class="space-y-3">
-					<div
-						class="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-700"
-					>
-						<Sparkles class="h-3.5 w-3.5 text-[#0A2647]" />
-						<span>SMARTSHELTER CIVIC LIGHT v2.4</span>
-					</div>
 					<h1 class="text-3xl font-extrabold tracking-tight text-[#0A2647] sm:text-4xl">
-						Civic Light UI Standards & Design System
+						มาตรฐานหน้าจอ (Design System)
 					</h1>
-					<p class="max-w-3xl text-base leading-relaxed font-normal text-slate-600">
-						สถาปัตยกรรม UI ที่ครบถ้วนสมบูรณ์ระดับสากล: ครอบคลุมทั้ง Accessibility (a11y), UI States
-						(Empty/Loading/Error), Responsive Matrix, Motion และ Spatial Geometry ตามหลัก Minimal,
-						Modern & Clean
+					<p class="max-w-3xl text-base text-slate-600">
+						รวมแบบที่ทุกหน้าในเว็บต้องใช้เหมือนกัน เช่น การ์ด ปุ่ม สี และฟอร์ม ดูตัวอย่างแล้วกด View
+						Code เพื่อนำโค้ดไปใช้
 					</p>
-				</div>
-
-				<!-- SEGMENTED TAB SWITCHER -->
-				<div
-					class="flex shrink-0 items-center gap-1 self-start rounded-xl border border-slate-200/80 bg-slate-100/80 p-1 md:self-auto"
-				>
-					<button
-						onclick={() => (activeTab = 'components')}
-						class="flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all {activeTab ===
-						'components'
-							? 'bg-white text-slate-900 shadow-2xs'
-							: 'text-slate-600 hover:text-slate-900'}"
-					>
-						<Eye class="h-3.5 w-3.5" />
-						<span>Living Showcase</span>
-					</button>
-					<button
-						onclick={() => (activeTab = 'prompt-guide')}
-						class="flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-all {activeTab ===
-						'prompt-guide'
-							? 'bg-[#0A2647] text-white shadow-2xs'
-							: 'text-slate-600 hover:text-slate-900'}"
-					>
-						<Terminal class="h-3.5 w-3.5" />
-						<span>AI Studio Prompt</span>
-					</button>
 				</div>
 			</div>
 		</div>
 
-		{#if activeTab === 'components'}
-			<!-- 🏛️ 1. CORE PILLARS -->
-			<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-				<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-					<div class="font-mono text-xs font-bold tracking-wider text-slate-400">01 / THEME</div>
-					<h3 class="text-base font-bold text-slate-900">Always Light Canvas</h3>
-					<p class="text-xs leading-relaxed text-slate-500">
-						พื้นหลัง Slate-50 (#F8FAFC) คมชัด สบายตา อ่านง่ายแม้อยู่กลางแจ้ง
-					</p>
-				</div>
-
-				<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-					<div class="font-mono text-xs font-bold tracking-wider text-emerald-600/70">
-						02 / BORDER
+		<!-- ♿ 1. ACCESSIBILITY (A11Y) & INCLUSIVE DESIGN STANDARD -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Accessibility class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">1. กดง่าย อ่านออก ใช้คีย์บอร์ดได้</h2>
 					</div>
-					<h3 class="text-base font-bold text-slate-900">360° Framing</h3>
-					<p class="text-xs leading-relaxed text-slate-500">
-						เส้นขอบระบุสถานะรอบตัวการ์ดทั้งใบ ไม่มีเส้นขีดข้างเดียว ดูเป็นระเบียบ
-					</p>
+					<p class="mt-0.5 text-xs text-slate-500">ทุกหน้าต้องทำตาม 3 ข้อนี้</p>
 				</div>
-
-				<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-					<div class="font-mono text-xs font-bold tracking-wider text-blue-600/70">03 / TYPE</div>
-					<h3 class="text-base font-bold text-slate-900">Large & Readable</h3>
-					<p class="text-xs leading-relaxed text-slate-500">
-						Noto Sans Thai Looped ชัดเจนระยะ 1 เมตร พร้อม tabular-nums สำหรับจัดหลักตัวเลข
-					</p>
-				</div>
-
-				<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-6 shadow-2xs">
-					<div class="font-mono text-xs font-bold tracking-wider text-amber-600/70">04 / DEPTH</div>
-					<h3 class="text-base font-bold text-slate-900">Micro-Elevation</h3>
-					<p class="text-xs leading-relaxed text-slate-500">
-						เงาระดับไมโคร (shadow-2xs) ร่วมกับเส้นขอบคมชัด แบนราบ ไม่ลอยหลอกตา
-					</p>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('a11y')}>
+						<Code />
+						<span>{showCode.a11y ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.a11y, 'a11y Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
 				</div>
 			</div>
 
-			<!-- ♿ 1. ACCESSIBILITY (A11Y) & INCLUSIVE DESIGN STANDARD -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
+			{#if showCode.a11y}
 				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
 				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Accessibility class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								1. Accessibility (a11y) & Inclusive Design
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							มาตรฐานการเข้าถึงสำหรับทุกคน: Touch Targets, Contrast Ratios, Focus Rings และ Screen
-							Reader Support
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('a11y')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.a11y ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.a11y, 'a11y Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
+					<pre>{SNIPPETS.a11y}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+				<!-- Touch Target Spec Card -->
+				<div class="space-y-3">
+					<h3 class="text-sm font-bold text-slate-900">ขนาดปุ่ม</h3>
+					<p class="text-sm text-slate-600">
+						ทุกปุ่มสูง <code class="font-mono text-xs text-slate-500">h-11</code> ใส่ถุงมือก็กดโดน
+					</p>
+					<div class="flex items-center gap-3 pt-2">
+						<Button class="h-11">ปุ่มหลัก</Button>
+						<Button variant="outline" class="h-11">ปุ่มรอง</Button>
 					</div>
 				</div>
 
-				{#if showCode.a11y}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.a11y}</pre>
-					</div>
-				{/if}
-
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-					<!-- Touch Target Spec Card -->
-					<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-								>Touch Target Sizes</span
-							>
-							<span class="rounded bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800"
-								>WCAG 2.5.5</span
-							>
-						</div>
-						<p class="text-xs text-slate-600">
-							ขนาดเป้าสัมผัสขั้นต่ำสำหรับการกดผ่าน Tablet หรือมือถือภาคสนามที่สวมถุงมือ
-						</p>
-						<div class="flex items-center gap-3 pt-2">
-							<button
-								class="flex h-11 min-w-[44px] items-center justify-center rounded-lg bg-[#0A2647] px-3.5 text-xs font-semibold text-white shadow-2xs"
-							>
-								44x44px (Mobile)
-							</button>
-							<button
-								class="flex h-12 min-w-[48px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-800 shadow-2xs"
-							>
-								48x48px (Field Tablet)
-							</button>
-						</div>
-					</div>
-
-					<!-- Contrast & Multi-modal Indicator -->
-					<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-								>Contrast & Multi-modal</span
-							>
-							<span class="rounded bg-blue-100 px-2 py-0.5 text-xs font-bold text-blue-800"
-								>WCAG 2.1 AA 4.5:1</span
-							>
-						</div>
-						<p class="text-xs text-slate-600">
-							ไม่พึ่งพาสีเพียงอย่างเดียว (Color + Icon + Label)
-							ช่วยให้ผู้มีความบกพร่องทางสายตาอ่านได้ชัดเจน
-						</p>
-						<div class="flex flex-wrap items-center gap-2 pt-1">
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-950"
-							>
-								<CheckCircle2 class="h-3.5 w-3.5 text-emerald-600" />
-								<span>พร้อมรับ (Green)</span>
-							</span>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-950"
-							>
-								<AlertCircle class="h-3.5 w-3.5 text-red-600" />
-								<span>วิกฤต (Red)</span>
-							</span>
-						</div>
-					</div>
-
-					<!-- Focus Ring & Keyboard Navigation -->
-					<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-								>Focus Indicator & ARIA</span
-							>
-							<span class="rounded bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800"
-								>Keyboard Ready</span
-							>
-						</div>
-						<p class="text-xs text-slate-600">
-							Focus Ring คมชัด 2px พร้อม Offset ชัดเจนเมื่อกดปุ่ม Tab บนคีย์บอร์ด
-						</p>
-						<div class="pt-1">
-							<button
-								class="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
-							>
-								<span>ทดสอบกด Tab ที่นี่</span>
-							</button>
-						</div>
+				<!-- Contrast & Multi-modal Indicator -->
+				<div class="space-y-3">
+					<h3 class="text-sm font-bold text-slate-900">ป้ายสถานะ</h3>
+					<p class="text-sm text-slate-600">มีไอคอนและคำกำกับเสมอ ไม่ใช้สีอย่างเดียว</p>
+					<div class="flex flex-wrap items-center gap-2 pt-1">
+						<ReadinessStatusBadge verdict="ready" />
+						<ReadinessStatusBadge verdict="not_ready" />
 					</div>
 				</div>
-			</section>
 
-			<!-- ⏳ 2. UI STATES & EDGE CASES (EMPTY, LOADING, ERROR, DISABLED) -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+				<!-- Focus Ring & Keyboard Navigation -->
+				<div class="space-y-3">
+					<h3 class="text-sm font-bold text-slate-900">กรอบตอนใช้คีย์บอร์ด</h3>
+					<p class="text-sm text-slate-600">กด Tab แล้วต้องเห็นกรอบเข้มรอบปุ่มที่เลือกอยู่</p>
+					<div class="pt-1">
+						<Button
+							variant="outline"
+							class="h-11 whitespace-normal focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+						>
+							ลองกด Tab มาที่ปุ่มนี้
+						</Button>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- ⏳ 2. UI STATES & EDGE CASES (EMPTY, LOADING, ERROR, DISABLED) -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
 			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Layers class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">2. UI State Management & Edge Cases</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							แบบแผนการแสดงผลในทุกสถานะ: Empty State, Skeleton Shimmer Loading, Error Recovery และ
-							Disabled Controls
-						</p>
-					</div>
+				<div>
 					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('uistates')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.uistates ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.uistates, 'UI States Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
+						<Layers class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">2. หน้าจอตอนยังไม่มีข้อมูล</h2>
 					</div>
+					<p class="mt-0.5 text-xs text-slate-500">อย่าปล่อยให้จอว่าง ทุกหน้าต้องมีครบ 3 แบบนี้</p>
 				</div>
-
-				{#if showCode.uistates}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('uistates')}>
+						<Code />
+						<span>{showCode.uistates ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.uistates, 'UI States Snippet')}
 					>
-						<pre>{SNIPPETS.uistates}</pre>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.uistates}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.uistates}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+				<!-- 1. Empty State Card -->
+				<div class="flex flex-col gap-3">
+					<div>
+						<h3 class="text-sm font-bold text-slate-900">ไม่มีข้อมูล</h3>
+						<p class="text-sm text-slate-600">บอกว่าว่างเพราะอะไร และทำอะไรต่อได้</p>
 					</div>
-				{/if}
-
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-					<!-- 1. Empty State Card -->
-					<div
-						class="flex flex-col justify-between rounded-xl border border-dashed border-slate-300 bg-slate-50/30 p-6 text-center"
-					>
-						<div class="space-y-2">
+					<Card.Root class="flex-1 justify-between border-dashed text-center shadow-2xs">
+						<Card.Content class="space-y-2">
 							<div
 								class="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-400"
 							>
 								<Inbox class="h-5 w-5" />
 							</div>
 							<h4 class="text-sm font-bold text-slate-900">ยังไม่มีรายชื่อผู้พักพิงในโซนนี้</h4>
-							<p class="text-xs leading-relaxed text-slate-500">
-								เมื่อมีประชาชนเดินทางมาถึง ให้กดปุ่มด้านล่างเพื่อเริ่มลงทะเบียนคัดกรอง
+							<p class="text-sm leading-relaxed text-slate-600">
+								เมื่อมีคนมาถึง กดปุ่มด้านล่างเพื่อลงทะเบียน
 							</p>
-						</div>
-						<div class="pt-4">
-							<button
-								class="w-full rounded-lg bg-[#0A2647] px-3.5 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#051930]"
-							>
-								+ เริ่มลงทะเบียนคนแรก
-							</button>
-						</div>
-					</div>
-
-					<!-- 2. Skeleton Shimmer Loading Demo -->
-					<div
-						class="flex flex-col justify-between space-y-4 rounded-xl border border-slate-200/80 bg-white p-6"
-					>
-						<div class="flex items-center justify-between border-b border-slate-100 pb-2">
-							<span class="text-xs font-bold text-slate-900">Skeleton Shimmer State</span>
-							<button
-								onclick={triggerLoadingDemo}
-								class="flex items-center gap-1 text-xs font-semibold text-blue-700 hover:underline"
-							>
-								<RefreshCw class="h-3 w-3 {isLoadingDemo ? 'animate-spin' : ''}" />
-								<span>{isLoadingDemo ? 'กำลังจำลอง...' : 'กดทดสอบโหลด'}</span>
-							</button>
-						</div>
-
-						{#if isLoadingDemo}
-							<div class="animate-pulse space-y-3">
-								<div class="flex items-center justify-between">
-									<div class="h-3.5 w-28 rounded bg-slate-200"></div>
-									<div class="h-3.5 w-16 rounded-full bg-slate-100"></div>
-								</div>
-								<div class="h-7 w-24 rounded bg-slate-200"></div>
-								<div class="h-1.5 w-full rounded-full bg-slate-100"></div>
-							</div>
-						{:else}
-							<div class="space-y-3">
-								<div class="flex items-center justify-between">
-									<span class="text-xs font-semibold text-slate-500">ยอดผู้พักพิงรวม</span>
-									<span
-										class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"
-										>Loaded</span
-									>
-								</div>
-								<div class="text-2xl font-bold text-slate-900">
-									<span class="tabular-nums">412</span> คน
-								</div>
-								<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-									<div class="h-full rounded-full bg-emerald-600" style="width: 75%"></div>
-								</div>
-							</div>
-						{/if}
-
-						<p class="text-xs text-slate-400">
-							ใช้ความสูงและรูปทรงเทียบเท่าเนื้อหาจริง ป้องกัน Layout Shift
-						</p>
-					</div>
-
-					<!-- 3. Error / Recovery State Card -->
-					<div
-						class="flex flex-col justify-between rounded-xl border border-red-200/80 bg-red-50/30 p-6"
-					>
-						<div class="space-y-2">
-							<div class="flex items-center gap-2 text-red-900">
-								<AlertCircle class="h-4 w-4 shrink-0 text-red-600" />
-								<h4 class="text-sm font-bold">ไม่สามารถดึงข้อมูลคลังเสบียงได้</h4>
-							</div>
-							<p class="text-xs leading-relaxed text-red-800/80">
-								การเชื่อมต่อไปยังฐานข้อมูลส่วนกลางขัดข้อง ข้อมูลออฟไลน์ล่าสุดถูกแคชไว้เมื่อ 5
-								นาทีที่แล้ว
-							</p>
-						</div>
-						<div class="flex items-center gap-2 pt-4">
-							<button
-								class="w-full rounded-lg border border-red-300 bg-white px-3 py-1.5 text-xs font-semibold text-red-900 transition-colors hover:bg-red-50"
-							>
-								ลองใหม่อีกครั้ง (Retry)
-							</button>
-						</div>
-					</div>
+						</Card.Content>
+						<Card.Content>
+							<Button class="h-11 w-full whitespace-normal">+ เริ่มลงทะเบียนคนแรก</Button>
+						</Card.Content>
+					</Card.Root>
 				</div>
-			</section>
 
-			<!-- 📱 3. RESPONSIVE BREAKPOINTS & STACKING MATRIX -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
+				<!-- 2. Loading State -->
+				<div class="flex flex-col gap-3">
 					<div>
-						<div class="flex items-center gap-2">
-							<Smartphone class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								3. Responsive Breakpoint & Layout Stacking
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							กฎเกณฑ์การปรับเปลี่ยนโครงสร้าง Layout เมื่อเปิดบน Mobile, Tablet ภาคสนาม และ Desktop
-							EOC
-						</p>
+						<h3 class="text-sm font-bold text-slate-900">กำลังโหลด</h3>
+						<p class="text-sm text-slate-600">แสดงวงหมุนระหว่างรอ</p>
 					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('responsive')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.responsive ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.responsive, 'Responsive Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
+					<LoadingScreen />
 				</div>
 
-				{#if showCode.responsive}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				<!-- 3. Error / Recovery State Card -->
+				<div class="flex flex-col gap-3">
+					<div>
+						<h3 class="text-sm font-bold text-slate-900">โหลดไม่สำเร็จ</h3>
+						<p class="text-sm text-slate-600">บอกว่าอะไรเสีย และมีปุ่มลองใหม่</p>
+					</div>
+					<Alert.Root
+						variant="destructive"
+						class="flex-1 content-start border-destructive/40 bg-destructive/5"
 					>
-						<pre>{SNIPPETS.responsive}</pre>
+						<AlertCircle />
+						<Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
+						<Alert.Description>
+							<p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
+							<Button variant="outline" class="h-11">ลองใหม่อีกครั้ง</Button>
+						</Alert.Description>
+					</Alert.Root>
+				</div>
+			</div>
+		</section>
+
+		<!-- 📱 3. RESPONSIVE BREAKPOINTS & STACKING MATRIX -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Smartphone class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">3. ขนาดหน้าจอ</h2>
 					</div>
-				{/if}
+					<p class="mt-0.5 text-xs text-slate-500">จอยิ่งกว้าง ยิ่งวางข้อมูลข้างกันได้มากขึ้น</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('responsive')}>
+						<Code />
+						<span>{showCode.responsive ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.responsive, 'Responsive Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
 
-				<div class="space-y-6">
-					<!-- 4 Breakpoint Cards Grid -->
-					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-						<!-- 1. Mobile -->
-						<div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-							<div class="flex items-center gap-2 text-sm font-bold text-slate-900">
-								<Smartphone class="h-4 w-4 text-slate-600" />
-								<span>1. Mobile (&lt; 640px)</span>
-							</div>
-							<ul class="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-slate-600">
-								<li>Grid จัดเรียง 1 Column Stacking</li>
-								<li>
-									ปุ่ม Action กว้างเต็มจอ <code class="font-mono text-[#0A2647]">w-full</code>
-								</li>
-								<li>ตารางแสดงผลแบบแนวนอนเลื่อนได้</li>
-								<li>ใช้ Bottom Sheet แทน Modal ขนาดใหญ่</li>
-							</ul>
+			{#if showCode.responsive}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.responsive}</pre>
+				</div>
+			{/if}
+
+			<div class="space-y-6">
+				<!-- Screen sizes -->
+				<dl class="divide-y divide-slate-100 text-sm">
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">มือถือ</dt>
+						<dd class="text-slate-600 tabular-nums">น้อยกว่า 640px</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">แท็บเล็ตแนวตั้ง</dt>
+						<dd class="text-slate-600 tabular-nums">640–1023px</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">แท็บเล็ตแนวนอน</dt>
+						<dd class="text-slate-600 tabular-nums">1024–1279px</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">คอมพิวเตอร์</dt>
+						<dd class="text-slate-600 tabular-nums">1280px ขึ้นไป</dd>
+					</div>
+				</dl>
+
+				<!-- Interactive Viewport Simulator -->
+				<div class="space-y-4 rounded-xl border border-slate-200/90 bg-slate-50/60 p-5 sm:p-6">
+					<div class="space-y-3">
+						<div class="space-y-0.5">
+							<h3 class="text-sm font-bold text-slate-900">ลองดูแต่ละขนาดจอ</h3>
+							<p class="text-sm text-slate-600">{deviceNotes[responsivePreviewMode]}</p>
 						</div>
 
-						<!-- 2. Tablet Portrait -->
-						<div
-							class="space-y-2.5 rounded-xl border border-blue-200/90 bg-blue-50/20 p-5 shadow-2xs"
+						<!-- Device Switcher -->
+						<Tabs.Root
+							class="min-w-0"
+							value={responsivePreviewMode}
+							onValueChange={(v) => (responsivePreviewMode = v as typeof responsivePreviewMode)}
 						>
-							<div class="flex items-center gap-2 text-sm font-bold text-[#0A2647]">
-								<Tablet class="h-4 w-4 text-[#0A2647]" />
-								<span>2. Tablet Portrait (768px)</span>
-							</div>
-							<ul class="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-slate-600">
-								<li>Grid จัดเรียง 2 Columns สำหรับ KPI & ฟอร์ม</li>
-								<li>Touch Target ขยายเป็น 48px รองรับถุงมือแพทย์</li>
-								<li>วางปุ่มหลักในโซนนิ้วโป้ง (Thumb Zone)</li>
-								<li>Filter Toolbar ปรับเป็นชิปเลื่อนแนวนอน</li>
-							</ul>
-						</div>
-
-						<!-- 3. Tablet Landscape -->
-						<div
-							class="space-y-2.5 rounded-xl border border-indigo-200/90 bg-indigo-50/20 p-5 shadow-2xs"
-						>
-							<div class="flex items-center gap-2 text-sm font-bold text-indigo-950">
-								<Laptop class="h-4 w-4 text-indigo-700" />
-								<span>3. Tablet Landscape (1024px)</span>
-							</div>
-							<ul class="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-slate-600">
-								<li>แบ่งหน้าจอ <strong>Master-Detail Split View</strong> (5:7)</li>
-								<li>KPI Telemetry วางเรียง 3 Columns</li>
-								<li>เมนูนำทางปรับเป็น Slim Rail ด้านข้าง</li>
-								<li>ดูรายชื่อพร้อมแก้ไขข้อมูลได้ในหน้าจอเดียว</li>
-							</ul>
-						</div>
-
-						<!-- 4. Desktop -->
-						<div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-							<div class="flex items-center gap-2 text-sm font-bold text-slate-900">
-								<Monitor class="h-4 w-4 text-slate-600" />
-								<span>4. Desktop EOC (&gt; 1280px)</span>
-							</div>
-							<ul class="list-inside list-disc space-y-1.5 text-xs leading-relaxed text-slate-600">
-								<li>Grid วางเต็ม 4 Columns สำหรับแดชบอร์ด EOC</li>
-								<li>Sidebar Navigation เต็มรูปแบบคงที่ด้านข้าง</li>
-								<li>ตารางแสดงผลครบทุกคอลัมน์และเมนูด่วน</li>
-								<li>
-									จำกัดความกว้างสูงสุด <code class="text-slate-700 tabular-nums">max-w-7xl</code>
-								</li>
-							</ul>
-						</div>
+							<Tabs.List
+								class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
+							>
+								<Tabs.Trigger
+									value="mobile"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+								>
+									<Smartphone />
+									<span>มือถือ</span>
+								</Tabs.Trigger>
+								<Tabs.Trigger
+									value="tablet-portrait"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+								>
+									<Tablet />
+									<span>แท็บเล็ตแนวตั้ง</span>
+								</Tabs.Trigger>
+								<Tabs.Trigger
+									value="tablet-landscape"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+								>
+									<Laptop />
+									<span>แท็บเล็ตแนวนอน</span>
+								</Tabs.Trigger>
+								<Tabs.Trigger
+									value="desktop"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+								>
+									<Monitor />
+									<span>คอมพิวเตอร์</span>
+								</Tabs.Trigger>
+							</Tabs.List>
+						</Tabs.Root>
 					</div>
 
-					<!-- Interactive Viewport Simulator -->
-					<div class="space-y-4 rounded-xl border border-slate-200/90 bg-slate-50/60 p-5 sm:p-6">
+					<!-- Simulated Frame Box -->
+					<div class="flex justify-center transition-all duration-300">
 						<div
-							class="flex flex-col justify-between gap-3 border-b border-slate-200/80 pb-3 sm:flex-row sm:items-center"
+							class="w-full space-y-4 rounded-xl border border-slate-300/80 bg-white p-4 shadow-md transition-all duration-300 sm:p-5 {responsivePreviewMode ===
+							'mobile'
+								? 'max-w-[375px]'
+								: responsivePreviewMode === 'tablet-portrait'
+									? 'max-w-[768px]'
+									: responsivePreviewMode === 'tablet-landscape'
+										? 'max-w-[1024px]'
+										: 'max-w-full'}"
 						>
-							<div class="space-y-0.5">
-								<h3 class="text-sm font-bold text-slate-900">
-									Interactive Viewport Simulator (ทดสอบสลับขนาดหน้าจอจำลอง)
-								</h3>
-								<p class="text-xs text-slate-500">
-									เลือกดูการปรับตัวของ Component เมื่อเปิดใช้งานบนอุปกรณ์แต่ละประเภท
-								</p>
-							</div>
-
-							<!-- Device Switcher Buttons -->
-							<div
-								class="flex flex-wrap items-center gap-1 self-start rounded-lg border border-slate-200 bg-white p-1 shadow-2xs sm:self-auto"
-							>
-								<button
-									type="button"
-									onclick={() => (responsivePreviewMode = 'mobile')}
-									class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all {responsivePreviewMode ===
-									'mobile'
-										? 'bg-[#0A2647] text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									<Smartphone class="h-3.5 w-3.5" />
-									<span>Mobile (375px)</span>
-								</button>
-								<button
-									type="button"
-									onclick={() => (responsivePreviewMode = 'tablet-portrait')}
-									class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all {responsivePreviewMode ===
-									'tablet-portrait'
-										? 'bg-[#0A2647] text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									<Tablet class="h-3.5 w-3.5" />
-									<span>Tablet Portrait (768px)</span>
-								</button>
-								<button
-									type="button"
-									onclick={() => (responsivePreviewMode = 'tablet-landscape')}
-									class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all {responsivePreviewMode ===
-									'tablet-landscape'
-										? 'bg-[#0A2647] text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									<Laptop class="h-3.5 w-3.5" />
-									<span>Tablet Landscape (1024px)</span>
-								</button>
-								<button
-									type="button"
-									onclick={() => (responsivePreviewMode = 'desktop')}
-									class="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all {responsivePreviewMode ===
-									'desktop'
-										? 'bg-[#0A2647] text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									<Monitor class="h-3.5 w-3.5" />
-									<span>Desktop (Full)</span>
-								</button>
-							</div>
-						</div>
-
-						<!-- Simulated Frame Box -->
-						<div class="flex justify-center transition-all duration-300">
-							<div
-								class="w-full space-y-4 rounded-xl border border-slate-300/80 bg-white p-4 shadow-md transition-all duration-300 sm:p-5 {responsivePreviewMode ===
-								'mobile'
-									? 'max-w-[375px]'
-									: responsivePreviewMode === 'tablet-portrait'
-										? 'max-w-[768px]'
-										: responsivePreviewMode === 'tablet-landscape'
-											? 'max-w-[1024px]'
-											: 'max-w-full'}"
-							>
-								<!-- Top Status Header -->
-								<div class="flex items-center justify-between border-b border-slate-100 pb-3">
-									<div class="flex items-center gap-2">
-										<div
-											class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A2647] text-xs font-bold text-white"
-										>
-											T1
-										</div>
-										<div>
-											<div class="text-xs font-bold text-slate-900">
-												ศูนย์โรงเรียนเทศบาล 1 (ช้างคลาน)
-											</div>
-											<div class="text-xs text-slate-500 tabular-nums">
-												Viewport: {responsivePreviewMode}
-											</div>
-										</div>
-									</div>
-									<span
-										class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 tabular-nums"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-										Online
-									</span>
-								</div>
-
-								<!-- Responsive Telemetry Grid -->
-								<div
-									class="grid gap-3 transition-all {responsivePreviewMode === 'mobile'
-										? 'grid-cols-1'
-										: responsivePreviewMode === 'tablet-portrait'
-											? 'grid-cols-2'
-											: responsivePreviewMode === 'tablet-landscape'
-												? 'grid-cols-3'
-												: 'grid-cols-4'}"
-								>
-									<div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-										<div class="text-xs font-semibold text-slate-500">ยอดผู้พักพิง</div>
-										<div class="text-xl font-bold text-slate-900">
-											<span class="tabular-nums">412</span> คน
-										</div>
-									</div>
-									<div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-										<div class="text-xs font-semibold text-slate-500">เตียงว่าง</div>
-										<div class="text-xl font-bold text-emerald-700">
-											<span class="tabular-nums">88</span> เตียง
-										</div>
-									</div>
-									{#if responsivePreviewMode !== 'mobile'}
-										<div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-											<div class="text-xs font-semibold text-slate-500">กลุ่มเปราะบาง</div>
-											<div class="text-xl font-bold text-amber-700">
-												<span class="tabular-nums">64</span> คน
-											</div>
-										</div>
-									{/if}
-									{#if responsivePreviewMode === 'desktop'}
-										<div class="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
-											<div class="text-xs font-semibold text-slate-500">ถุงยังชีพคงเหลือ</div>
-											<div class="text-xl font-bold text-blue-700">
-												<span class="tabular-nums">1,250</span> ชุด
-											</div>
-										</div>
-									{/if}
-								</div>
-
-								<!-- Layout Content Area: Split View for Tablet Landscape / Desktop vs Stacked for Mobile / Tablet Portrait -->
-								{#if responsivePreviewMode === 'tablet-landscape' || responsivePreviewMode === 'desktop'}
-									<!-- Tablet Landscape: Master-Detail Split View -->
+							<!-- Top Status Header -->
+							<div class="flex items-center justify-between border-b border-slate-100 pb-3">
+								<div class="flex items-center gap-2">
 									<div
-										class="grid grid-cols-12 gap-4 rounded-xl border border-slate-200/80 bg-slate-50/30 p-3"
+										class="flex h-7 w-7 items-center justify-center rounded-lg bg-[#0A2647] text-xs font-bold text-white"
 									>
-										<!-- Left Master List (5 cols) -->
-										<div
-											class="col-span-5 space-y-2 rounded-lg border border-slate-200 bg-white p-3"
-										>
-											<div class="text-xs font-bold text-slate-700">
-												รายชื่อผู้พักพิง (Master List)
-											</div>
-											<div class="space-y-1.5">
-												<div
-													class="flex items-center justify-between rounded-lg border border-[#0A2647]/20 bg-[#0A2647]/5 p-2.5"
-												>
-													<div>
-														<div class="text-xs font-bold text-[#0A2647]">นายสมชาย ใจดี</div>
-														<div class="text-xs text-slate-500">เต็นท์ A-12 • Triage: ปกติ</div>
-													</div>
-													<ChevronRight class="h-3.5 w-3.5 text-[#0A2647]" />
-												</div>
-												<div
-													class="flex items-center justify-between rounded-lg border border-slate-100 p-2.5 hover:bg-slate-50"
-												>
-													<div>
-														<div class="text-xs font-bold text-slate-800">
-															นางกัญญารัตน์ สุขสวัสดิ์
-														</div>
-														<div class="text-xs text-slate-500">เต็นท์ M-02 • ผู้ป่วยติดเตียง</div>
-													</div>
-													<ChevronRight class="h-3.5 w-3.5 text-slate-400" />
-												</div>
-											</div>
-										</div>
-
-										<!-- Right Detail Card (7 cols) -->
-										<div
-											class="col-span-7 space-y-3 rounded-lg border border-slate-200 bg-white p-4"
-										>
-											<div class="flex items-center justify-between border-b border-slate-100 pb-2">
-												<div>
-													<h4 class="text-xs font-bold text-slate-900">
-														ข้อมูลผู้พักพิง: นายสมชาย ใจดี
-													</h4>
-													<p class="text-xs text-slate-500 tabular-nums">CID: 1-5099-00123-45-6</p>
-												</div>
-												<span
-													class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700"
-												>
-													ตรวจคัดกรองแล้ว
-												</span>
-											</div>
-
-											<div class="grid grid-cols-2 gap-3 text-xs">
-												<div class="rounded bg-slate-50 p-2">
-													<span class="block text-xs text-slate-400">โซนพักอาศัย</span>
-													<span class="font-bold text-slate-800">เต็นท์ โซน A (A-12)</span>
-												</div>
-												<div class="rounded bg-slate-50 p-2">
-													<span class="block text-xs text-slate-400">สิทธิการรับเสบียง</span>
-													<span class="font-bold text-emerald-700">รับแล้ว (1 ชุด/วัน)</span>
-												</div>
-											</div>
-
-											<div class="flex items-center gap-2 pt-1">
-												<button
-													class="h-10 rounded-lg bg-[#0A2647] px-4 text-xs font-semibold text-white hover:bg-[#051930] active:scale-[0.98]"
-												>
-													จ่ายสิ่งของเพิ่ม
-												</button>
-												<button
-													class="h-10 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-												>
-													พิมพ์บัตร
-												</button>
-											</div>
-										</div>
+										T1
 									</div>
-								{:else if responsivePreviewMode === 'tablet-portrait'}
-									<!-- Tablet Portrait: 2-Column Form with 48px Touch Targets -->
-									<div class="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
-										<div class="flex items-center justify-between">
-											<div class="text-xs font-bold text-slate-900">
-												ฟอร์มคัดกรองภาคสนาม (Field Intake Form)
-											</div>
-											<span
-												class="rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700"
-											>
-												Touch Target: 48px
-											</span>
-										</div>
-										<div class="grid grid-cols-2 gap-3">
-											<div class="space-y-1">
-												<Label for="sim-name" class="text-xs font-semibold text-slate-700"
-													>ชื่อ-นามสกุล</Label
-												>
-												<Input
-													id="sim-name"
-													type="text"
-													value="นายสมชาย ใจดี"
-													class="h-11 text-sm sm:h-12"
-												/>
-											</div>
-											<div class="space-y-1">
-												<Label for="sim-cid" class="text-xs font-semibold text-slate-700"
-													>เลขบัตร ปชช.</Label
-												>
-												<Input
-													id="sim-cid"
-													type="text"
-													value="1-5099-00123-45-6"
-													class="h-11 text-sm tabular-nums sm:h-12"
-												/>
-											</div>
-										</div>
-										<div class="grid grid-cols-2 gap-3 pt-1">
-											<button
-												class="h-12 w-full rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 active:scale-[0.98]"
-											>
-												สแกนบัตรประชาชน
-											</button>
-											<button
-												class="h-12 w-full rounded-xl bg-[#0A2647] text-xs font-semibold text-white hover:bg-[#051930] active:scale-[0.98]"
-											>
-												+ บันทึกรับเข้าเต็นท์
-											</button>
-										</div>
-									</div>
-								{:else}
-									<!-- Mobile: 1-Column Stack with Full-Width 44px Button -->
-									<div class="space-y-3 rounded-xl border border-slate-200 bg-white p-3">
+									<div>
 										<div class="text-xs font-bold text-slate-900">
-											ผู้พักพิงล่าสุด: นายสมชาย ใจดี
+											ศูนย์โรงเรียนเทศบาล 1 (ช้างคลาน)
 										</div>
-										<div class="space-y-1 rounded bg-slate-50 p-2.5 text-xs text-slate-600">
-											<div>CID: <span class="tabular-nums">1-5099-00123-45-6</span></div>
-											<div>เต็นท์: โซน A (A-12) • Triage: ปกติ</div>
-										</div>
-										<button
-											class="h-11 w-full rounded-lg bg-[#0A2647] text-xs font-semibold text-white hover:bg-[#051930] active:scale-[0.98]"
-										>
-											+ ลงทะเบียนผู้พักพิงใหม่
-										</button>
 									</div>
+								</div>
+								<Badge variant="outline" class="border-emerald-200 bg-emerald-50 text-emerald-800">
+									<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
+									ออนไลน์
+								</Badge>
+							</div>
+
+							<!-- Responsive Telemetry Grid -->
+							<div
+								class="grid gap-3 transition-all {responsivePreviewMode === 'mobile'
+									? 'grid-cols-1'
+									: responsivePreviewMode === 'tablet-portrait'
+										? 'grid-cols-2'
+										: responsivePreviewMode === 'tablet-landscape'
+											? 'grid-cols-3'
+											: 'grid-cols-4'}"
+							>
+								<Card.Root class="gap-0 p-3 shadow-2xs">
+									<div class="text-xs font-semibold text-slate-500">ยอดผู้พักพิง</div>
+									<div class="text-xl font-bold text-slate-900">
+										<span class="tabular-nums">412</span> คน
+									</div>
+								</Card.Root>
+								<Card.Root class="gap-0 p-3 shadow-2xs">
+									<div class="text-xs font-semibold text-slate-500">เตียงว่าง</div>
+									<div class="text-xl font-bold text-emerald-700">
+										<span class="tabular-nums">88</span> เตียง
+									</div>
+								</Card.Root>
+								{#if responsivePreviewMode !== 'mobile'}
+									<Card.Root class="gap-0 p-3 shadow-2xs">
+										<div class="text-xs font-semibold text-slate-500">กลุ่มเปราะบาง</div>
+										<div class="text-xl font-bold text-amber-700">
+											<span class="tabular-nums">64</span> คน
+										</div>
+									</Card.Root>
+								{/if}
+								{#if responsivePreviewMode === 'desktop'}
+									<Card.Root class="gap-0 p-3 shadow-2xs">
+										<div class="text-xs font-semibold text-slate-500">ถุงยังชีพคงเหลือ</div>
+										<div class="text-xl font-bold text-blue-700">
+											<span class="tabular-nums">1,250</span> ชุด
+										</div>
+									</Card.Root>
 								{/if}
 							</div>
-						</div>
-					</div>
-				</div>
-			</section>
 
-			<!-- ✨ 4. MOTION & MICRO-INTERACTIONS SYSTEM -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<MousePointerClick class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								4. Motion & Micro-interactions Token System
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ระบบการเคลื่อนไหวที่นุ่มนวล รวดเร็ว และให้ Tactile Feedback ทันทีเมื่อผู้ใช้สัมผัส
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('motion')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.motion ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.motion, 'Motion Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.motion}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.motion}</pre>
-					</div>
-				{/if}
-
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
-					<div class="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-							>Duration Tokens</span
-						>
-						<ul class="space-y-1 text-xs text-slate-600">
-							<li><strong>100ms (Fast)</strong>: สถานะ Hover สีปุ่ม, Border highlight</li>
-							<li><strong>150ms-200ms (Normal)</strong>: สวิตช์เปิด-ปิด, Dropdown menu</li>
-							<li><strong>300ms (Slow)</strong>: Modal Dialog, Drawer overlay</li>
-						</ul>
-					</div>
-
-					<div class="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-							>Easing Curve</span
-						>
-						<p class="text-xs text-slate-600">
-							ใช้ <strong>Snappy Ease-Out</strong> (<code class="font-mono text-xs text-blue-900"
-								>cubic-bezier(0.16, 1, 0.3, 1)</code
-							>) เพื่อให้แอนิเมชันเริ่มตอบสนองทันทีโดยไม่รู้สึกหน่วง
-						</p>
-					</div>
-
-					<div
-						class="flex flex-col justify-between space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5"
-					>
-						<div>
-							<span class="text-xs font-bold tracking-wider text-slate-500 uppercase"
-								>Tactile Click Feedback</span
-							>
-							<p class="mt-1 text-xs text-slate-600">
-								ทดสอบการกดยุบตัวแบบไมโคร (active:scale-[0.98])
-							</p>
-						</div>
-						<button
-							class="w-full rounded-lg bg-[#0A2647] px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-all duration-150 hover:bg-[#051930] active:scale-[0.98]"
-						>
-							ลองกดเพื่อดู Feedback
-						</button>
-					</div>
-				</div>
-			</section>
-
-			<!-- 📐 5. SPATIAL, RADIUS, SHADOW & DEPTH SYSTEM -->
-			<section
-				class="space-y-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Ruler class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								5. Spatial, Radius & Elevation System
-							</h2>
-						</div>
-						<p class="mt-1 text-xs text-slate-500">
-							ข้อกำหนดระยะห่าง (Margins/Padding), ความโค้งมน (Border Radius), แสงเงา (Elevation)
-							และความหนา-บาง (Borders)
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('spatial')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.spatial ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.spatial, 'Spatial Spec')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.spatial}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.spatial}</pre>
-					</div>
-				{/if}
-
-				<!-- Interactive Visual Architecture Map of 1 Page -->
-				<div class="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-6">
-					<div class="flex items-center justify-between">
-						<span
-							class="flex items-center gap-1.5 text-xs font-bold tracking-wider text-slate-600 uppercase"
-						>
-							<Box class="h-4 w-4 text-[#0A2647]" />
-							<span>แผนผังโครงสร้างระยะและสัดส่วนใน 1 หน้าเว็บ (Visual 1-Page Layout Anatomy)</span>
-						</span>
-						<span class="font-mono text-xs text-slate-400">Standard Grid System</span>
-					</div>
-
-					<div
-						class="relative space-y-4 rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 sm:p-6"
-					>
-						<!-- Annotation Overlay Top -->
-						<div
-							class="flex items-center justify-between border-b border-dashed border-slate-200 pb-2 font-mono text-xs text-slate-400"
-						>
-							<span>PAGE CONTAINER: max-w-7xl (1280px)</span>
-							<span>PADDING: px-4 sm:px-6 lg:px-8 | py-10 sm:py-16</span>
-						</div>
-
-						<!-- Section Container Representation -->
-						<div class="space-y-3 rounded-2xl border border-blue-200 bg-blue-50/20 p-4 sm:p-6">
-							<div class="flex items-center justify-between">
-								<span class="font-mono text-xs font-bold text-[#0A2647]"
-									>SECTION CONTAINER: rounded-2xl (16px) | p-6 sm:p-10 | shadow-2xs</span
-								>
-								<span class="rounded bg-blue-100 px-2 py-0.5 font-mono text-xs text-blue-700"
-									>border border-slate-200/80 (1px)</span
-								>
-							</div>
-
-							<!-- Sub Grid Representation -->
-							<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-								<div class="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-									<div class="font-mono text-xs font-bold text-slate-700">
-										KPI CARD (12px rounded-xl)
-									</div>
-									<div class="text-xs text-slate-500">Padding: p-4 sm:p-5</div>
-									<div class="h-1.5 w-full rounded-full bg-slate-100"></div>
-								</div>
-								<div
-									class="space-y-2 rounded-xl border border-emerald-200 bg-white p-3.5 shadow-2xs"
-								>
-									<div class="font-mono text-xs font-bold text-emerald-900">
-										STATUS (360° Framing)
-									</div>
-									<div class="text-xs text-emerald-700">Border: 1px emerald-200</div>
-									<div class="h-1.5 w-full rounded-full bg-emerald-100"></div>
-								</div>
-								<div class="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-									<div class="font-mono text-xs font-bold text-slate-700">
-										FORM INPUT (8px rounded-lg)
-									</div>
-									<div class="text-xs text-slate-500">Height: h-10 (40px) | px-3.5</div>
-									<div class="h-1.5 w-full rounded-full bg-slate-100"></div>
-								</div>
-								<div class="space-y-2 rounded-xl border border-slate-200 bg-white p-3.5 shadow-2xs">
-									<div class="font-mono text-xs font-bold text-slate-700">
-										ACTION BTN (8px rounded-lg)
-									</div>
-									<div class="text-xs text-slate-500">Padding: px-4 py-2 | shadow-2xs</div>
-									<div class="h-1.5 w-full rounded-full bg-slate-100"></div>
-								</div>
-							</div>
-						</div>
-
-						<div class="py-1 text-center font-mono text-xs text-slate-400">
-							▲ SECTION-TO-SECTION VERTICAL GAP: space-y-12 sm:space-y-16 (48px - 64px) ▲
-						</div>
-					</div>
-				</div>
-
-				<!-- 4 In-Depth Specification Grids -->
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-					<!-- 1. Spacing & Rhythm Tokens -->
-					<div class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-5">
-						<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-							<Ruler class="h-4 w-4 text-[#0A2647]" />
-							<h3 class="text-sm font-bold text-slate-900">Spacing & Layout Rhythm (ระยะห่าง)</h3>
-						</div>
-
-						<div class="space-y-2.5 text-xs">
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Section Gap (ระหว่างหมวด)</div>
-									<div class="text-xs text-slate-500">ระยะห่างระหว่างการ์ด Section ใหญ่</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>48px - 64px (space-y-12 sm:space-y-16)</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Section Inner Padding</div>
-									<div class="text-xs text-slate-500">ระยะขอบภายในการ์ดใหญ่</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>24px - 40px (p-6 sm:p-10)</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Card & Tile Padding</div>
-									<div class="text-xs text-slate-500">ระยะขอบในการ์ดย่อย / Telemetry</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>16px - 20px (p-4 sm:p-5)</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Grid Column Gutters</div>
-									<div class="text-xs text-slate-500">ระยะห่างระหว่างคอลัมน์ในการ์ด</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>16px - 24px (gap-4 sm:gap-6)</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Input & Label Gap</div>
-									<div class="text-xs text-slate-500">ระยะห่าง Label ถึงตัวช่องกรอก</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>6px (space-y-1.5)</span
-								>
-							</div>
-						</div>
-					</div>
-
-					<!-- 2. Border Radius Scale -->
-					<div class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-5">
-						<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-							<Box class="h-4 w-4 text-[#0A2647]" />
-							<h3 class="text-sm font-bold text-slate-900">Border Radius Hierarchy (ความโค้งมน)</h3>
-						</div>
-
-						<div class="space-y-2.5 text-xs">
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div class="flex items-center gap-2.5">
-									<div
-										class="h-7 w-7 shrink-0 rounded-2xl border-2 border-slate-400 bg-white"
-									></div>
-									<div>
-										<div class="font-bold text-slate-900">rounded-2xl (16px / 1rem)</div>
-										<div class="text-xs text-slate-500">Outer Sections, Hero Banner, Modals</div>
-									</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">16px</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div class="flex items-center gap-2.5">
-									<div class="h-7 w-7 shrink-0 rounded-xl border-2 border-slate-400 bg-white"></div>
-									<div>
-										<div class="font-bold text-slate-900">rounded-xl (12px / 0.75rem)</div>
-										<div class="text-xs text-slate-500">Standard Cards, Status Cards, Code Box</div>
-									</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">12px</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div class="flex items-center gap-2.5">
-									<div class="h-7 w-7 shrink-0 rounded-lg border-2 border-slate-400 bg-white"></div>
-									<div>
-										<div class="font-bold text-slate-900">rounded-lg (8px / 0.5rem)</div>
-										<div class="text-xs text-slate-500">Buttons, Inputs, Select, Search Bar</div>
-									</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">8px</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div class="flex items-center gap-2.5">
-									<div class="h-7 w-7 shrink-0 rounded-md border-2 border-slate-400 bg-white"></div>
-									<div>
-										<div class="font-bold text-slate-900">rounded-md (6px / 0.375rem)</div>
-										<div class="text-xs text-slate-500">Vulnerability Tags, Chips, Tooltips</div>
-									</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">6px</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div class="flex items-center gap-2.5">
-									<div
-										class="h-7 w-7 shrink-0 rounded-full border-2 border-slate-400 bg-white"
-									></div>
-									<div>
-										<div class="font-bold text-slate-900">rounded-full (9999px)</div>
-										<div class="text-xs text-slate-500">
-											Status Pills, Triage Badges, Indicators
-										</div>
-									</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">Pill</span>
-							</div>
-						</div>
-					</div>
-
-					<!-- 3. Elevation & Shadow Depth -->
-					<div class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-5">
-						<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-							<Sun class="h-4 w-4 text-[#0A2647]" />
-							<h3 class="text-sm font-bold text-slate-900">
-								Elevation & Lighting Depth (แสงเงาและความลึก)
-							</h3>
-						</div>
-
-						<div class="space-y-2.5 text-xs">
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Level 0: Canvas (แบนราบ)</div>
-									<div class="text-xs text-slate-500">พื้นหลังหน้าจอทั้งหมด #F8FAFC</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">shadow-none</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Level 1: Micro-Elevation</div>
-									<div class="text-xs text-slate-500">การ์ดทั่วไป, Input, Swatches</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>shadow-2xs (0 1px 2px rgba(15,23,42,0.03))</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Level 2: Soft Elevation</div>
-									<div class="text-xs text-slate-500">สถานะ Card Hover, Dropdown Popover</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>shadow-xs (0 1px 3px rgba(15,23,42,0.05))</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Level 3: Overlay Modal</div>
-									<div class="text-xs text-slate-500">Confirmation Dialog, Drawer Layer</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>shadow-md (0 8px 30px rgba(0,0,0,0.06))</span
-								>
-							</div>
-						</div>
-					</div>
-
-					<!-- 4. Border Thickness & Stroke Hierarchy -->
-					<div class="space-y-4 rounded-xl border border-slate-200/80 bg-white p-5">
-						<div class="flex items-center gap-2 border-b border-slate-100 pb-3">
-							<Layers class="h-4 w-4 text-[#0A2647]" />
-							<h3 class="text-sm font-bold text-slate-900">
-								Border Thickness & Stroke (ความหนา-บางของเส้นขอบ)
-							</h3>
-						</div>
-
-						<div class="space-y-2.5 text-xs">
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">1px Standard Border (บางเบา)</div>
-									<div class="text-xs text-slate-500">การ์ดทั่วไป, เส้นแบ่งตาราง, Divider</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700"
-									>border border-slate-200/80</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">1px Input Border (คมชัด)</div>
-									<div class="text-xs text-slate-500">ช่องกรอกฟอร์ม Text Input, Textarea</div>
-								</div>
-								<span class="font-mono font-semibold text-slate-700">border border-slate-300</span>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">1px 360° Semantic Tint (สถานะวิกฤต)</div>
-									<div class="text-xs text-slate-500">การ์ด Triage Green, Amber, Red, Sky</div>
-								</div>
-								<span
-									class="rounded bg-emerald-50 px-2 py-1 font-mono font-semibold text-emerald-900"
-									>border border-emerald-200</span
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 p-2"
-							>
-								<div>
-									<div class="font-bold text-slate-900">Focus Ring (สถานะโฟกัส)</div>
-									<div class="text-xs text-slate-500">
-										เมื่อคลิกหรือ Tab เข้าใช้งาน Form Control
-									</div>
-								</div>
-								<span class="rounded bg-blue-50 px-2 py-1 font-mono font-semibold text-blue-900"
-									>focus:ring-2 focus:ring-slate-900/5</span
-								>
-							</div>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- 🎨 6. COLOR TOKENS, DOMAIN & PUBLIC PORTAL PALETTE STANDARDS -->
-			<section
-				class="space-y-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Palette class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								6. Color Tokens, Domain & Public Portal Palette Standards
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ระบบโทนสีแม่บท, สีย่อยเชิงฟังก์ชัน, กลุ่มงานเฉพาะทาง 5 ด้าน
-							และการประยุกต์ใช้ในการ์ดบริการ Portal ประชาชนจริง
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('colors')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.colors ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.colors, 'Unified Color Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.colors}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.colors}</pre>
-					</div>
-				{/if}
-
-				<!-- 1. Brand & Foundation Swatches (Divided into 2 Logical Rows) -->
-				<div class="space-y-5">
-					<!-- Row 1: Brand & Action Foundations -->
-					<div class="space-y-2.5">
-						<div class="flex items-center justify-between">
-							<h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-								1. Brand & Action Foundations (สีสั่งการและอัตลักษณ์หลัก)
-							</h3>
-							<span class="text-xs text-slate-400">ปุ่มหลัก คำสั่งรอง และการลบ/ยกเลิก</span>
-						</div>
-						<div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-							<!-- 1. Brand Navy -->
-							<div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-white p-3.5">
-								<div class="flex h-12 w-full items-end rounded-lg bg-[#0A2647] p-2 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-white/90">Primary #0A2647</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Brand Navy (Primary)</div>
-									<div class="mt-0.5 text-xs text-slate-500">
-										อำนาจสั่งการ, บันทึกข้อมูล, หัวข้อหลัก
-									</div>
-									<div class="mt-1 font-mono text-xs text-slate-400">.btn-primary-brand</div>
-								</div>
-							</div>
-
-							<!-- 2. Navy Hover -->
-							<div class="space-y-2.5 rounded-xl border border-slate-200/80 bg-white p-3.5">
-								<div class="flex h-12 w-full items-end rounded-lg bg-[#051930] p-2 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-white/90">Hover #051930</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Navy Hover & Focus</div>
-									<div class="mt-0.5 text-xs text-slate-500">สถานะชี้เมาส์และกดปุ่มหลัก</div>
-									<div class="mt-1 font-mono text-xs text-slate-400">hover:bg-[#051930]</div>
-								</div>
-							</div>
-
-							<!-- 3. GovTech Cerulean -->
-							<div class="space-y-2.5 rounded-xl border border-sky-200/80 bg-white p-3.5">
-								<div class="flex h-12 w-full items-end rounded-lg bg-[#0284C7] p-2 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-white/95">Secondary #0284C7</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">GovTech Cerulean</div>
-									<div class="mt-0.5 text-xs text-slate-500">
-										คำสั่งรองเชิงปฏิบัติการ, แผนที่, ส่งออก
-									</div>
-									<div class="mt-1 font-mono text-xs text-slate-400">.btn-secondary-brand</div>
-								</div>
-							</div>
-
-							<!-- 4. Destructive Red -->
-							<div class="space-y-2.5 rounded-xl border border-red-200/80 bg-white p-3.5">
-								<div class="flex h-12 w-full items-end rounded-lg bg-[#DC2626] p-2 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-white/95"
-										>Destructive #DC2626</span
-									>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Destructive Red</div>
-									<div class="mt-0.5 text-xs text-slate-500">
-										ลบข้อมูล, ปิดรับผู้พักพิง, สั่งหยุดฉุกเฉิน
-									</div>
-									<div class="mt-1 font-mono text-xs text-slate-400">.btn-destructive-brand</div>
-								</div>
-							</div>
-						</div>
-					</div>
-
-					<!-- Row 2: Surface, Accent & Structural Borders -->
-					<div class="space-y-2.5 pt-1">
-						<div class="flex items-center justify-between">
-							<h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-								2. Surface, Accent & Structural Borders (พื้นผิวและเส้นโครงสร้าง)
-							</h3>
-							<span class="text-xs text-slate-400">ความคมชัด 360° และระบบไฮไลท์</span>
-						</div>
-						<div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
-							<!-- 1. Accent Ice Blue -->
-							<div class="space-y-2 rounded-xl border border-sky-200 bg-sky-50/40 p-3">
-								<div
-									class="flex h-10 w-full items-end rounded-lg border border-[#BAE6FD] bg-[#F0F9FF] p-1.5 shadow-2xs"
-								>
-									<span class="font-mono text-xs font-bold text-[#0369A1]">#F0F9FF</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Ice Blue Accent</div>
-									<div class="text-xs text-slate-500">ไฮไลท์แถว & โฟกัสนุ่มนวล</div>
-									<div class="mt-0.5 font-mono text-xs text-slate-400">bg-sky-50/40</div>
-								</div>
-							</div>
-
-							<!-- 2. Canvas Slate -->
-							<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
-								<div
-									class="flex h-10 w-full items-end rounded-lg border border-slate-200 bg-[#F8FAFC] p-1.5 shadow-2xs"
-								>
-									<span class="font-mono text-xs font-medium text-slate-600">#F8FAFC</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Canvas Slate</div>
-									<div class="text-xs text-slate-500">พื้นหลังแอปพลิเคชัน</div>
-									<div class="mt-0.5 font-mono text-xs text-slate-400">bg-[#F8FAFC]</div>
-								</div>
-							</div>
-
-							<!-- 3. Card Surface -->
-							<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
-								<div
-									class="flex h-10 w-full items-end rounded-lg border border-slate-200 bg-white p-1.5 shadow-2xs"
-								>
-									<span class="font-mono text-xs font-medium text-slate-600">#FFFFFF</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Card Surface</div>
-									<div class="text-xs text-slate-500">การ์ดข้อมูลและโมดอล</div>
-									<div class="mt-0.5 font-mono text-xs text-slate-400">bg-white</div>
-								</div>
-							</div>
-
-							<!-- 4. Border Standard -->
-							<div class="space-y-2 rounded-xl border border-slate-200/80 bg-white p-3">
-								<div class="flex h-10 w-full items-end rounded-lg bg-[#E2E8F0] p-1.5 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-slate-600">#E2E8F0</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Border Standard</div>
-									<div class="text-xs text-slate-500">เส้นแบ่งการ์ด 1px มาตรฐาน</div>
-									<div class="mt-0.5 font-mono text-xs text-slate-400">border-slate-200/80</div>
-								</div>
-							</div>
-
-							<!-- 5. Border Strong -->
-							<div class="space-y-2 rounded-xl border border-slate-300 bg-white p-3">
-								<div class="flex h-10 w-full items-end rounded-lg bg-[#CBD5E1] p-1.5 shadow-2xs">
-									<span class="font-mono text-xs font-medium text-slate-700">#CBD5E1</span>
-								</div>
-								<div>
-									<div class="text-xs font-bold text-slate-900">Border Strong</div>
-									<div class="text-xs text-slate-500">กรอบฟอร์มคอนโทรล</div>
-									<div class="mt-0.5 font-mono text-xs text-slate-400">border-slate-300</div>
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				<!-- 2. Domain Colour Families (one work domain = one colour family) -->
-				<div class="space-y-4 pt-2">
-					<div class="flex flex-wrap items-center justify-between gap-2">
-						<h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-							3. Domain Color Tokens (สีประจำกลุ่มงาน 7 ด้าน)
-						</h3>
-						<span class="text-xs font-medium text-slate-400"
-							>1 กลุ่มงาน = 1 ตระกูลสี ใช้เหมือนกันทั้งเว็บสาธารณะและแอปเจ้าหน้าที่</span
-						>
-					</div>
-
-					<div
-						class="rounded-xl border border-slate-200/80 bg-slate-50/60 p-4 text-xs text-slate-600"
-					>
-						<ul class="list-disc space-y-1 pl-4">
-							<li>
-								<strong>base</strong> = ตัวตนกลุ่มงาน / ไอคอน / ตัวอักษรขนาดใหญ่ ·
-								<strong>strong</strong> = พื้นปุ่มทึบ (ตัวอักษรขาว ผ่าน WCAG AA) ·
-								<strong>subtle</strong> = พื้นอ่อน · <strong>border</strong> = กรอบ 360° ·
-								<strong>text</strong> = ตัวอักษรบนพื้น subtle (และสี hover ของปุ่มทึบ)
-							</li>
-							<li>
-								เมนูทุกรายการในฝ่ายเดียวกันใช้สีของฝ่ายนั้น — แยกกันด้วยไอคอนและเลขสถานี ไม่ใช่สี
-							</li>
-							<li>
-								สีกลุ่มงานห้ามใช้สื่อ “สถานะ” — สถานะสงวนไว้: วิกฤต #DC2626 · เฝ้าระวัง #F59E0B ·
-								ปกติ #16A34A · EOC #9333EA และต้องมีข้อความ/ไอคอนกำกับเสมอ
-							</li>
-						</ul>
-					</div>
-
-					<div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-						{#each DOMAIN_IDS as id (id)}
-							{@const d = colors.domain[id]}
-							<div
-								class="space-y-3 rounded-xl border-2 bg-white p-4 shadow-2xs"
-								style:border-color="var(--domain-{id}-border)"
-							>
-								<div class="flex items-start justify-between gap-2">
-									<div>
-										<div class="text-sm font-bold text-slate-900">{d.name}</div>
-										<code class="font-mono text-xs text-slate-500">domain-{id}</code>
-									</div>
-									<span
-										class={d.badge +
-											' inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs'}
-									>
-										<Tag class="h-3.5 w-3.5" aria-hidden="true" />
-										{d.name}
-									</span>
-								</div>
-
-								<div
-									class="grid grid-cols-5 overflow-hidden rounded-lg border border-slate-200 text-center text-[0px]"
-								>
-									{#each [['base', d.base], ['strong', d.strong], ['subtle', d.subtle], ['border', d.border], ['text', d.text]] as [step, hex] (step)}
-										<div class="space-y-1 pb-1.5">
+							<!-- Layout Content Area: Split View for Tablet Landscape / Desktop vs Stacked for Mobile / Tablet Portrait -->
+							{#if responsivePreviewMode === 'tablet-landscape' || responsivePreviewMode === 'desktop'}
+								<!-- Tablet Landscape: Master-Detail Split View -->
+								<div class="grid grid-cols-12 gap-4">
+									<!-- Left Master List (5 cols) -->
+									<Card.Root class="col-span-5 gap-2 p-3 shadow-2xs">
+										<div class="text-xs font-bold text-slate-700">รายชื่อผู้พักพิง</div>
+										<div class="space-y-1.5">
 											<div
-												class="h-9"
-												style:background-color={step === 'base'
-													? `var(--domain-${id})`
-													: `var(--domain-${id}-${step})`}
-											></div>
-											<div class="text-xs font-semibold text-slate-700">{step}</div>
-											<div class="font-mono text-2xs text-slate-500">{hex}</div>
+												class="flex items-center justify-between rounded-lg border border-[#0A2647]/20 bg-[#0A2647]/5 p-2.5"
+											>
+												<div>
+													<div class="text-xs font-bold text-[#0A2647]">นายสมชาย ใจดี</div>
+													<div class="text-xs text-slate-500">เต็นท์ A-12 • คัดกรอง: ปกติ</div>
+												</div>
+												<ChevronRight class="h-3.5 w-3.5 text-[#0A2647]" />
+											</div>
+											<div
+												class="flex items-center justify-between rounded-lg border border-slate-100 p-2.5 hover:bg-slate-50"
+											>
+												<div>
+													<div class="text-xs font-bold text-slate-800">
+														นางกัญญารัตน์ สุขสวัสดิ์
+													</div>
+													<div class="text-xs text-slate-500">เต็นท์ M-02 • ผู้ป่วยติดเตียง</div>
+												</div>
+												<ChevronRight class="h-3.5 w-3.5 text-slate-400" />
+											</div>
 										</div>
-									{/each}
+									</Card.Root>
+
+									<!-- Right Detail Card (7 cols) -->
+									<Card.Root class="col-span-7 gap-3 p-4 shadow-2xs">
+										<div class="flex items-center justify-between border-b border-slate-100 pb-2">
+											<div>
+												<h4 class="text-xs font-bold text-slate-900">
+													ข้อมูลผู้พักพิง: นายสมชาย ใจดี
+												</h4>
+												<p class="text-xs text-slate-500 tabular-nums">
+													เลขบัตร: 1-5099-00123-45-6
+												</p>
+											</div>
+											<Badge
+												variant="outline"
+												class="border-emerald-200 bg-emerald-50 text-emerald-700"
+											>
+												ตรวจคัดกรองแล้ว
+											</Badge>
+										</div>
+
+										<div class="grid grid-cols-2 gap-3 text-xs">
+											<div class="rounded bg-slate-50 p-2">
+												<span class="block text-xs text-slate-400">โซนพักอาศัย</span>
+												<span class="font-bold text-slate-800">เต็นท์ โซน A (A-12)</span>
+											</div>
+											<div class="rounded bg-slate-50 p-2">
+												<span class="block text-xs text-slate-400">สิทธิการรับเสบียง</span>
+												<span class="font-bold text-emerald-700">รับแล้ว (1 ชุด/วัน)</span>
+											</div>
+										</div>
+
+										<div class="flex items-center gap-2 pt-1">
+											<Button class="h-11">จ่ายสิ่งของเพิ่ม</Button>
+											<Button variant="outline" class="h-11">พิมพ์บัตร</Button>
+										</div>
+									</Card.Root>
 								</div>
-
-								<div class="flex flex-wrap items-center gap-2">
-									<span
-										class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-bold shadow-2xs {d.solid}"
-									>
-										<Package class="h-4 w-4" aria-hidden="true" />
-										ปุ่มทึบ (strong)
-									</span>
-									<span
-										class="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold {d.subtleBtn}"
-									>
-										ปุ่มอ่อน (subtle)
-									</span>
-									<span class="flex size-11 items-center justify-center rounded-xl {d.iconBox}">
-										<Users class="h-5 w-5" aria-hidden="true" />
-									</span>
-								</div>
-
-								<p class="text-xs leading-relaxed text-slate-600">{DOMAIN_USED_FOR[id]}</p>
-								<div class="font-mono text-xs text-slate-400">
-									<code class="font-semibold text-slate-700">colors.domain.{id}</code> ·
-									<code>bg-domain-{id}-strong</code>
-								</div>
-							</div>
-						{/each}
-					</div>
-
-					<!-- Family Care keeps its own rose family (not a work domain) -->
-					<div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-500">
-						<span class="badge-family">
-							<Baby class="h-3.5 w-3.5" />
-							<span>แม่และเด็ก / สตรีมีครรภ์ (#E11D48)</span>
-						</span>
-						<span>ยังคงโทนกุหลาบเดิม — ไม่ใช่กลุ่มงาน (<code>colors.operations.family</code>)</span>
-					</div>
-				</div>
-
-				<!-- 3. Functional UI Tokens -->
-				<div class="space-y-3 pt-2">
-					<h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-						4. Functional UI Tokens (Accent, Warning Advisory & Muted)
-					</h3>
-					<div class="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-						<!-- Accent -->
-						<div class="space-y-2 rounded-xl border border-sky-200 bg-sky-50/40 p-3.5">
-							<div class="flex items-center justify-between">
-								<span class="badge-accent">Accent Ice Blue</span>
-								<span class="font-mono text-xs text-slate-500">#0284C7 / #F0F9FF</span>
-							</div>
-							<p class="text-xs text-slate-600">
-								ใช้สำหรับไฮไลท์แถวใน Data Table ที่กำลังเลือก (Row Selection), กรอบโฟกัสที่นุ่มนวล
-								และแท็กเน้นฟีเจอร์สำคัญ
-							</p>
-							<div class="text-xs font-semibold text-sky-800">
-								คลาส: <code>.badge-accent</code> / <code>bg-sky-50/40 border-sky-200</code>
-							</div>
-						</div>
-
-						<!-- Warning Advisory -->
-						<div class="space-y-2 rounded-xl border border-amber-200 bg-amber-50/40 p-3.5">
-							<div class="flex items-center justify-between">
-								<span class="badge-warning-advisory">Warning Advisory</span>
-								<span class="font-mono text-xs text-slate-500">#F59E0B / #FFFBEB</span>
-							</div>
-							<p class="text-xs text-slate-600">
-								ใช้สำหรับข้อความคำแนะนำทั่วไป กล่องข้อสังเกต หรือการแจ้งเตือนที่ไม่ใช่วิกฤตเร่งด่วน
-								(Non-emergency notice)
-							</p>
-							<div class="text-xs font-semibold text-amber-900">
-								คลาส: <code>.badge-warning-advisory</code> /
-								<code>border-amber-200 bg-amber-50</code>
-							</div>
-						</div>
-
-						<!-- Muted Slate -->
-						<div class="space-y-2 rounded-xl border border-slate-200 bg-slate-100/70 p-3.5">
-							<div class="flex items-center justify-between">
-								<span class="badge-muted">Muted Slate</span>
-								<span class="font-mono text-xs text-slate-500">#64748B / #F1F5F9</span>
-							</div>
-							<p class="text-xs text-slate-600">
-								ใช้สำหรับสถานะที่ไม่ระบุ รายการที่ปิดใช้งานแล้ว ข้อมูลเก่า
-								หรือกล่องข้อความช่วยเหลือรอง (Secondary panels)
-							</p>
-							<div class="text-xs font-semibold text-slate-700">
-								คลาส: <code>.badge-muted</code> / <code>bg-slate-100 border-slate-200</code>
-							</div>
+							{:else if responsivePreviewMode === 'tablet-portrait'}
+								<!-- Tablet Portrait: 2-Column Form with h-11 Touch Targets -->
+								<Card.Root class="gap-3 p-4 shadow-2xs">
+									<div class="flex items-center justify-between">
+										<div class="text-xs font-bold text-slate-900">ฟอร์มคัดกรอง</div>
+									</div>
+									<div class="grid grid-cols-2 gap-3">
+										<div class="space-y-1">
+											<Label for="sim-name" class="text-sm font-semibold text-slate-700"
+												>ชื่อ-นามสกุล</Label
+											>
+											<Input id="sim-name" type="text" value="นายสมชาย ใจดี" class="h-11 text-sm" />
+										</div>
+										<div class="space-y-1">
+											<Label for="sim-cid" class="text-sm font-semibold text-slate-700"
+												>เลขบัตร ปชช.</Label
+											>
+											<Input
+												id="sim-cid"
+												type="text"
+												value="1-5099-00123-45-6"
+												class="h-11 text-sm tabular-nums"
+											/>
+										</div>
+									</div>
+									<div class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+										<Button variant="outline" class="h-11 w-full">สแกนบัตรประชาชน</Button>
+										<Button class="h-11 w-full">+ บันทึกรับเข้าเต็นท์</Button>
+									</div>
+								</Card.Root>
+							{:else}
+								<!-- Mobile: 1-Column Stack with Full-Width 44px Button -->
+								<Card.Root class="gap-3 p-3 shadow-2xs">
+									<div class="text-xs font-bold text-slate-900">ผู้พักพิงล่าสุด: นายสมชาย ใจดี</div>
+									<div class="space-y-1 rounded bg-slate-50 p-2.5 text-xs text-slate-600">
+										<div>เลขบัตร: <span class="tabular-nums">1-5099-00123-45-6</span></div>
+										<div>เต็นท์: โซน A (A-12) • คัดกรอง: ปกติ</div>
+									</div>
+									<Button class="h-11 w-full">+ ลงทะเบียนผู้พักพิงใหม่</Button>
+								</Card.Root>
+							{/if}
 						</div>
 					</div>
 				</div>
+			</div>
+		</section>
 
-				<!-- 4. Public Portal Application (4 Essential Service Cards) -->
-				<div class="space-y-4 border-t border-slate-100 pt-2">
-					<div class="flex items-center justify-between">
+		<!-- ✨ 4. MOTION & MICRO-INTERACTIONS SYSTEM -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<MousePointerClick class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">4. การเคลื่อนไหว</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">ขยับสั้น ๆ พอให้รู้ว่ากดติดแล้ว</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('motion')}>
+						<Code />
+						<span>{showCode.motion ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.motion, 'Motion Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.motion}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.motion}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+				<dl class="divide-y divide-slate-100 text-sm">
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">ชี้ที่ปุ่ม แล้วเปลี่ยนสี</dt>
+						<dd class="text-slate-600 tabular-nums">100ms</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">เปิดเมนู เปิดปิดสวิตช์</dt>
+						<dd class="text-slate-600 tabular-nums">150–200ms</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">เปิดหน้าต่างซ้อนและแถบด้านข้าง</dt>
+						<dd class="text-slate-600 tabular-nums">300ms</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">กดปุ่ม แล้วปุ่มขยับลง</dt>
+						<dd class="text-slate-600 tabular-nums">1px</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">จังหวะ เริ่มเร็วแล้วค่อยช้าลง</dt>
+						<dd class="text-slate-600 tabular-nums">
+							<code class="font-mono text-xs text-slate-500">cubic-bezier(0.16, 1, 0.3, 1)</code>
+						</dd>
+					</div>
+				</dl>
+
+				<div class="flex items-center justify-center">
+					<Button class="h-11">ลองกดดู</Button>
+				</div>
+			</div>
+		</section>
+
+		<!-- 📐 5. SPATIAL, RADIUS, SHADOW & DEPTH SYSTEM -->
+		<section
+			class="space-y-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Ruler class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">5. ระยะห่าง มุมโค้ง เงา และเส้นขอบ</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						ใช้ค่าเหล่านี้ทุกหน้า ค่าที่ขึ้นต้นด้วย sm: ใช้กับจอกว้างตั้งแต่ 640px
+					</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('spatial')}>
+						<Code />
+						<span>{showCode.spatial ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.spatial, 'Spatial Spec')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.spatial}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.spatial}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-x-12 gap-y-6 lg:grid-cols-2">
+				<div class="min-w-0 space-y-1">
+					<h3 class="text-sm font-bold text-slate-900">ระยะห่าง</h3>
+					<dl class="divide-y divide-slate-100 text-sm">
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+							<dt class="font-semibold text-slate-900">ระหว่างหัวข้อใหญ่</dt>
+							<dd class="text-slate-600 tabular-nums">
+								<code class="font-mono text-xs text-slate-500">space-y-12</code>
+							</dd>
+						</div>
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+							<dt class="font-semibold text-slate-900">ขอบในกล่องหัวข้อ</dt>
+							<dd class="text-slate-600 tabular-nums">
+								<code class="font-mono text-xs text-slate-500">p-6 sm:p-10</code>
+							</dd>
+						</div>
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+							<dt class="font-semibold text-slate-900">ขอบในการ์ด</dt>
+							<dd class="text-slate-600 tabular-nums">
+								<code class="font-mono text-xs text-slate-500">p-4 sm:p-5</code>
+							</dd>
+						</div>
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+							<dt class="font-semibold text-slate-900">ระหว่างการ์ด</dt>
+							<dd class="text-slate-600 tabular-nums">
+								<code class="font-mono text-xs text-slate-500">gap-4 sm:gap-6</code>
+							</dd>
+						</div>
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+							<dt class="font-semibold text-slate-900">ชื่อช่องกับช่องกรอก</dt>
+							<dd class="text-slate-600 tabular-nums">
+								<code class="font-mono text-xs text-slate-500">space-y-1.5</code>
+							</dd>
+						</div>
+					</dl>
+				</div>
+				<div class="min-w-0 space-y-3">
+					<div class="rounded-2xl border border-slate-200/80 bg-sky-100 p-6 sm:p-10">
+						<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+							<Card.Root class="gap-0 rounded-xl bg-amber-100 p-4 shadow-2xs sm:p-5">
+								<div class="space-y-1.5 bg-white">
+									<Label for="sp-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label
+									>
+									<Input id="sp-name" class="h-11" placeholder="เช่น วัดกลาง" />
+								</div>
+							</Card.Root>
+							<Card.Root class="gap-0 rounded-xl bg-amber-100 p-4 shadow-2xs sm:p-5">
+								<div class="space-y-1.5 bg-white">
+									<Label for="sp-cap" class="text-sm font-semibold text-slate-700"
+										>รับได้ (คน)</Label
+									>
+									<Input id="sp-cap" class="h-11" placeholder="เช่น 200" />
+								</div>
+							</Card.Root>
+						</div>
+					</div>
+					<ul class="flex flex-wrap gap-x-6 gap-y-2 text-sm text-slate-600">
+						<li class="flex items-center gap-2">
+							<span class="size-4 rounded bg-sky-100 ring-1 ring-sky-300" aria-hidden="true"
+							></span>ขอบในกล่องหัวข้อ และระหว่างการ์ด
+						</li>
+						<li class="flex items-center gap-2">
+							<span class="size-4 rounded bg-amber-100 ring-1 ring-amber-300" aria-hidden="true"
+							></span>ขอบในการ์ด
+						</li>
+					</ul>
+				</div>
+			</div>
+
+			<div class="grid grid-cols-1 gap-x-12 gap-y-10 lg:grid-cols-2">
+				<div class="min-w-0 space-y-1">
+					<h3 class="text-sm font-bold text-slate-900">มุมโค้ง</h3>
+					<ul class="divide-y divide-slate-100">
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">กล่องหัวข้อ หน้าต่างซ้อน</p>
+								<code class="font-mono text-xs text-slate-500">rounded-2xl</code>
+							</div>
+							<Card.Root class="w-36 shrink-0 gap-3 rounded-2xl p-3 shadow-2xs sm:w-60 sm:p-4">
+								<p class="border-b border-slate-100 pb-2 text-sm font-bold text-slate-900">
+									กล่องหัวข้อ
+								</p>
+								<div class="grid grid-cols-2 gap-2 sm:gap-3">
+									<Card.Root
+										class="h-14 items-center justify-center p-0 text-sm text-slate-600 shadow-2xs"
+										>การ์ด</Card.Root
+									>
+									<Card.Root
+										class="h-14 items-center justify-center p-0 text-sm text-slate-600 shadow-2xs"
+										>การ์ด</Card.Root
+									>
+								</div>
+							</Card.Root>
+						</li>
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">การ์ด</p>
+								<code class="font-mono text-xs text-slate-500">rounded-xl</code>
+							</div>
+							<div class="flex w-36 shrink-0 justify-center">
+								<Card.Root
+									class="h-16 w-36 items-center justify-center rounded-xl p-0 text-sm text-slate-600 shadow-2xs"
+									>การ์ด</Card.Root
+								>
+							</div>
+						</li>
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">ปุ่ม</p>
+								<code class="font-mono text-xs text-slate-500">rounded-lg</code>
+							</div>
+							<div class="flex w-36 shrink-0 justify-center">
+								<Button class="h-11 rounded-lg px-6">บันทึก</Button>
+							</div>
+						</li>
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">ช่องกรอก</p>
+								<code class="font-mono text-xs text-slate-500">rounded-lg</code>
+							</div>
+							<div class="flex w-36 shrink-0 justify-center">
+								<Input
+									class="h-11 rounded-lg"
+									placeholder="ชื่อศูนย์"
+									aria-label="ตัวอย่างมุมโค้งช่องกรอก"
+								/>
+							</div>
+						</li>
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">ป้ายเล็ก</p>
+								<code class="font-mono text-xs text-slate-500">rounded-md</code>
+							</div>
+							<div class="flex w-36 shrink-0 justify-center">
+								<Badge variant="secondary" class="rounded-md">SH001</Badge>
+							</div>
+						</li>
+						<li class="flex items-center justify-between gap-4 py-3">
+							<div class="min-w-0 space-y-0.5">
+								<p class="text-sm font-semibold text-slate-900">ป้ายสถานะ</p>
+								<code class="font-mono text-xs text-slate-500">rounded-full</code>
+							</div>
+							<div class="flex w-36 shrink-0 justify-center">
+								<ReadinessStatusBadge verdict="ready" />
+							</div>
+						</li>
+					</ul>
+				</div>
+				<div class="min-w-0 space-y-10">
+					<div class="min-w-0 space-y-1">
+						<h3 class="text-sm font-bold text-slate-900">เงา</h3>
+						<ul class="divide-y divide-slate-100">
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">พื้นหลังหน้า ไม่มีเงา</p>
+									<code class="font-mono text-xs text-slate-500">shadow-none</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-none"
+										>ไม่มีเงา</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">การ์ดทั่วไป</p>
+									<code class="font-mono text-xs text-slate-500">shadow-2xs</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-2xs"
+										>การ์ด</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">ตอนชี้การ์ด เมนูเลือก</p>
+									<code class="font-mono text-xs text-slate-500">shadow-xs</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-xs"
+										>เมนูเลือก</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">หน้าต่างซ้อน</p>
+									<code class="font-mono text-xs text-slate-500">shadow-md</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-md"
+										>หน้าต่างซ้อน</Card.Root
+									>
+								</div>
+							</li>
+						</ul>
+					</div>
+					<div class="min-w-0 space-y-1">
+						<h3 class="text-sm font-bold text-slate-900">เส้นขอบ</h3>
+						<ul class="divide-y divide-slate-100">
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">การ์ดและเส้นแบ่ง</p>
+									<code class="font-mono text-xs text-slate-500">border-slate-200/80</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center border border-slate-200/80 p-0 text-sm text-slate-600 shadow-2xs ring-0"
+										>การ์ด</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">ช่องกรอก</p>
+									<code class="font-mono text-xs text-slate-500">border-slate-300</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Input
+										class="h-11 border-slate-300"
+										placeholder="ชื่อศูนย์"
+										aria-label="ตัวอย่างเส้นขอบช่องกรอก"
+									/>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">การ์ดมีสถานะ เช่น พร้อม</p>
+									<code class="font-mono text-xs text-slate-500">border-emerald-200</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center border border-emerald-200 p-0 text-sm text-slate-600 shadow-2xs ring-0"
+										>พร้อม</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">กรอบตอนใช้คีย์บอร์ด</p>
+									<code class="font-mono text-xs text-slate-500"
+										>ring-2 ring-slate-900 ring-offset-2</code
+									>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Button variant="outline" class="h-11 px-6 ring-2 ring-slate-900 ring-offset-2"
+										>ค้นหา</Button
+									>
+								</div>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- 6. สี -->
+		<section
+			class="space-y-8 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Palette class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">6. สี</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">สีที่ใช้ทั้งเว็บ และสีประจำแต่ละฝ่าย</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('colors')}>
+						<Code />
+						<span>{showCode.colors ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.colors, 'Unified Color Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.colors}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.colors}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
+				{#each mainColors as c (c.name)}
+					<div class="space-y-2">
+						<div class="h-14 rounded-lg border border-slate-200/80 {c.bg}"></div>
 						<div>
-							<h3 class="text-xs font-bold tracking-wider text-slate-700 uppercase">
-								5. Public Portal Practical Application (การประยุกต์ใช้สีหลักในพอร์ทัลบริการประชาชน)
-							</h3>
-							<p class="mt-0.5 text-xs text-slate-500">
-								เชื่อมโยง 4 บริการหลักด้วยสีแม่บท สอดประสาน 360° Tinted Border และปุ่ม Action ชัดเจน
-							</p>
-						</div>
-						<span
-							class="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700"
-						>
-							100% Harmonized Tokens
-						</span>
-					</div>
-
-					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-						<!-- Card 1: Shelter Search (Registration domain) -->
-						<div
-							class="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-domain-registration-border bg-white p-5 shadow-2xs transition-all hover:border-domain-registration hover:shadow-xs"
-						>
-							<div class="space-y-3">
-								<div class="flex items-center justify-between">
-									<div
-										class="flex h-11 w-11 items-center justify-center rounded-xl border border-domain-registration-border bg-domain-registration-subtle text-domain-registration"
-									>
-										<ShieldAlert class="h-5 w-5" />
-									</div>
-									<span
-										class="rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 font-mono text-xs font-bold text-domain-registration-text"
-									>
-										#124481
-									</span>
-								</div>
-								<div>
-									<h4 class="text-base font-bold text-slate-900">1. ค้นหาศูนย์พักพิง</h4>
-									<p class="mt-1 text-xs leading-relaxed text-slate-500">
-										ค้นหาศูนย์พักพิงใกล้ตัว ตรวจสอบเตียงว่าง
-										และลงทะเบียนแจ้งความประสงค์เข้าพักพิงล่วงหน้า
-									</p>
-								</div>
-							</div>
-							<div class="space-y-2 border-t border-domain-registration-border pt-1">
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl bg-domain-registration-strong px-3 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-domain-registration-text"
-								>
-									<span>ค้นหาศูนย์พักพิง</span>
-									<ChevronRight class="h-3.5 w-3.5" />
-								</button>
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl border border-domain-registration-border bg-domain-registration-subtle px-3 py-2 text-xs font-semibold text-domain-registration-text transition-colors hover:bg-domain-registration-border/40"
-								>
-									<span>ลงทะเบียนเข้าพักล่วงหน้า</span>
-									<ChevronRight class="h-3.5 w-3.5" />
-								</button>
-								<div class="pt-0.5 text-center font-mono text-xs text-slate-400">
-									Token: <code class="font-semibold text-domain-registration-text"
-										>portalServices.shelter</code
-									>
-								</div>
-							</div>
-						</div>
-
-						<!-- Card 2: Family Tracing (Registration domain) -->
-						<div
-							class="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-domain-registration-border bg-white p-5 shadow-2xs transition-all hover:border-domain-registration hover:shadow-xs"
-						>
-							<div class="space-y-3">
-								<div class="flex items-center justify-between">
-									<div
-										class="flex h-11 w-11 items-center justify-center rounded-xl border border-domain-registration-border bg-domain-registration-subtle text-[#0284C7]"
-									>
-										<Search class="h-5 w-5" />
-									</div>
-									<span
-										class="rounded-full border border-domain-registration-border bg-domain-registration-subtle px-2.5 py-0.5 font-mono text-xs font-bold text-domain-registration-text"
-									>
-										#124481
-									</span>
-								</div>
-								<div>
-									<h4 class="text-base font-bold text-slate-900">2. ผู้พักพิง</h4>
-									<p class="mt-1 text-xs leading-relaxed text-slate-500">
-										ค้นหารายชื่อผู้พักพิง ตรวจสอบสถานะความปลอดภัย
-										และพิกัดศูนย์พักพิงที่คนในครอบครัวเข้าพักอยู่
-									</p>
-								</div>
-							</div>
-							<div class="space-y-2 border-t border-domain-registration-border pt-1">
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl bg-[#124481] px-3 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-[#051930]"
-								>
-									<span>ค้นหารายชื่อผู้พักพิง</span>
-									<ArrowRight class="h-3.5 w-3.5" />
-								</button>
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl border border-domain-registration-border bg-domain-registration-subtle px-3 py-2 text-xs font-semibold text-domain-registration-text transition-colors hover:bg-domain-registration-border/40"
-								>
-									<MapPin class="h-3.5 w-3.5 text-domain-registration" />
-									<span>ดูแผนที่พิกัดศูนย์พักพิง</span>
-								</button>
-								<div class="pt-0.5 text-center font-mono text-xs text-slate-400">
-									Token: <code class="font-semibold text-domain-registration-text"
-										>portalServices.tracing</code
-									>
-								</div>
-							</div>
-						</div>
-
-						<!-- Card 3: Donors & Supplies (Donation domain) -->
-						<div
-							class="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-domain-donation-border bg-white p-5 shadow-2xs transition-all hover:border-domain-donation hover:shadow-xs"
-						>
-							<div class="space-y-3">
-								<div class="flex items-center justify-between">
-									<div
-										class="flex h-11 w-11 items-center justify-center rounded-xl border border-domain-donation-border bg-domain-donation-subtle text-domain-donation"
-									>
-										<Package class="h-5 w-5" />
-									</div>
-									<span
-										class="rounded-full border border-domain-donation-border bg-domain-donation-subtle px-2.5 py-0.5 font-mono text-xs font-bold text-domain-donation-text"
-									>
-										#C2410C
-									</span>
-								</div>
-								<div>
-									<h4 class="text-base font-bold text-slate-900">3. บริจาค</h4>
-									<p class="mt-1 text-xs leading-relaxed text-slate-500">
-										ประสานงานมอบอาหารปรุงสุก น้ำดื่ม สิ่งของจำเป็น หรือสมทบทุนช่วยเหลือผู้ประสบภัย
-									</p>
-								</div>
-							</div>
-							<div class="space-y-2 border-t border-domain-donation-border pt-1">
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl bg-domain-donation-strong px-3 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-domain-donation-text"
-								>
-									<span>แจ้งความประสงค์บริจาค</span>
-									<ChevronRight class="h-3.5 w-3.5" />
-								</button>
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl border border-domain-donation-border bg-domain-donation-subtle px-3 py-2 text-xs font-semibold text-domain-donation-text transition-colors hover:bg-domain-donation-border/40"
-								>
-									<span>ตรวจสอบสถานะการบริจาค</span>
-									<ArrowRight class="h-3.5 w-3.5" />
-								</button>
-								<div class="pt-0.5 text-center font-mono text-xs text-slate-400">
-									Token: <code class="font-semibold text-domain-donation-text"
-										>portalServices.donation</code
-									>
-								</div>
-							</div>
-						</div>
-
-						<!-- Card 4: Volunteers & Community (Volunteer domain) -->
-						<div
-							class="flex flex-col justify-between space-y-4 rounded-2xl border-2 border-domain-volunteer-border bg-white p-5 shadow-2xs transition-all hover:border-domain-volunteer hover:shadow-xs"
-						>
-							<div class="space-y-3">
-								<div class="flex items-center justify-between">
-									<div
-										class="flex h-11 w-11 items-center justify-center rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle text-domain-volunteer"
-									>
-										<UserPlus class="h-5 w-5" />
-									</div>
-									<span
-										class="rounded-full border border-domain-volunteer-border bg-domain-volunteer-subtle px-2.5 py-0.5 font-mono text-xs font-bold text-domain-volunteer-text"
-									>
-										#1E4A71
-									</span>
-								</div>
-								<div>
-									<h4 class="text-base font-bold text-slate-900">4. อาสาสมัคร</h4>
-									<p class="mt-1 text-xs leading-relaxed text-slate-500">
-										ลงทะเบียนร่วมช่วยเหลือ เลือกลงกะตามความถนัด เช่น ทีมแพทย์สนาม ครัวกลาง
-										และขนย้ายผู้พักพิง
-									</p>
-								</div>
-							</div>
-							<div class="space-y-2 border-t border-domain-volunteer-border pt-1">
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl bg-domain-volunteer-strong px-3 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors hover:bg-domain-volunteer-text"
-								>
-									<span>สมัครอาสาสมัคร (เลือกลงกะ)</span>
-									<ChevronRight class="h-3.5 w-3.5" />
-								</button>
-								<button
-									class="flex w-full items-center justify-center gap-1 rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle px-3 py-2 text-xs font-semibold text-domain-volunteer-text transition-colors hover:bg-domain-volunteer-border/40"
-								>
-									<Home class="h-3.5 w-3.5 text-domain-volunteer" />
-									<span>ลงทะเบียนเปิดบ้านพี่เลี้ยง</span>
-								</button>
-								<div class="pt-0.5 text-center font-mono text-xs text-slate-400">
-									Token: <code class="font-semibold text-domain-volunteer-text"
-										>portalServices.volunteer</code
-									>
-								</div>
-							</div>
+							<div class="text-sm font-semibold text-slate-900">{c.name}</div>
+							<div class="text-xs text-slate-500">{c.use}</div>
+							<code class="font-mono text-xs text-slate-500">{c.code}</code>
 						</div>
 					</div>
-				</div>
+				{/each}
+			</div>
 
-				<!-- 5. Interactive FAQ Accordion & Emergency Quick Callouts -->
-				<div class="grid grid-cols-1 gap-5 pt-2 lg:grid-cols-12">
-					<!-- FAQ Accordion (7 cols) -->
-					<div
-						class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5 lg:col-span-7"
-					>
-						<div class="flex items-center justify-between">
-							<h3 class="text-xs font-bold tracking-wider text-slate-700 uppercase">
-								6. Emergency FAQ Accordion Standards
-							</h3>
-							<span class="text-xs text-slate-500">คลิกเพื่อทดสอบ Active/Inactive State</span>
-						</div>
+			<div class="space-y-3">
+				<h3 class="text-sm font-bold text-slate-900">สีประจำฝ่าย</h3>
+				<p class="text-sm text-slate-600">
+					แต่ละฝ่ายใช้สีเดียวกันทุกหน้า บอกว่าเป็นงานของฝ่ายไหนเท่านั้น ไม่ใช้บอกสถานะ
+				</p>
+				<ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					{#each DOMAIN_IDS as id (id)}
+						<li class="flex items-center gap-3 text-sm">
+							<span class="size-8 shrink-0 rounded-lg" style:background-color="var(--domain-{id})"
+							></span>
+							<span class="font-semibold text-slate-900">{colors.domain[id].name}</span>
+							<code class="font-mono text-xs text-slate-500">domain-{id}</code>
+						</li>
+					{/each}
+				</ul>
+			</div>
+		</section>
 
-						<div class="space-y-2.5">
-							<!-- FAQ Item 1 (Active by default) -->
-							<div
-								class="rounded-xl border transition-all {faqOpenItem === 1
-									? 'border-sky-300 bg-white shadow-2xs'
-									: 'border-slate-200 bg-white hover:border-slate-300'}"
-							>
-								<button
-									onclick={() => (faqOpenItem = faqOpenItem === 1 ? null : 1)}
-									class="flex w-full items-center justify-between p-3.5 text-left"
-								>
-									<div class="flex items-center gap-3">
-										<span
-											class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors {faqOpenItem ===
-											1
-												? 'bg-[#0A2647] text-white'
-												: 'bg-slate-100 text-slate-600'}"
-										>
-											1
-										</span>
-										<span class="text-xs font-bold text-slate-900 sm:text-sm">
-											นำสัตว์เลี้ยง (สุนัข/แมว) เข้าพักที่ศูนย์ไหนได้บ้าง?
-										</span>
-									</div>
-									{#if faqOpenItem === 1}
-										<ChevronUp class="h-4 w-4 shrink-0 text-slate-500" />
-									{:else}
-										<ChevronDown class="h-4 w-4 shrink-0 text-slate-400" />
-									{/if}
-								</button>
-								{#if faqOpenItem === 1}
-									<div
-										class="border-t border-sky-50 px-3.5 pt-1 pb-3.5 text-xs leading-relaxed text-slate-600"
-									>
-										ศูนย์ประชุม ม.สงขลานครินทร์ (ม.อ.) มีการจัด ‘โซนคนและสัตว์เลี้ยง (Pet-Friendly
-										Zone)’ เฉพาะ โดยขอให้เตรียมกรงหรือสายจูง และสมุดวัคซีนหากมี
-										เพื่อสุขอนามัยและความปลอดภัยของผู้พักพิงทุกท่าน
-									</div>
-								{/if}
-							</div>
-
-							<!-- FAQ Item 2 -->
-							<div
-								class="rounded-xl border transition-all {faqOpenItem === 2
-									? 'border-sky-300 bg-white shadow-2xs'
-									: 'border-slate-200 bg-white hover:border-slate-300'}"
-							>
-								<button
-									onclick={() => (faqOpenItem = faqOpenItem === 2 ? null : 2)}
-									class="flex w-full items-center justify-between p-3.5 text-left"
-								>
-									<div class="flex items-center gap-3">
-										<span
-											class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors {faqOpenItem ===
-											2
-												? 'bg-[#0A2647] text-white'
-												: 'bg-slate-100 text-slate-600'}"
-										>
-											2
-										</span>
-										<span class="text-xs font-bold text-slate-900 sm:text-sm">
-											การสืบค้นรายชื่อญาติ มีการป้องกันข้อมูลส่วนบุคคล (PDPA) อย่างไร?
-										</span>
-									</div>
-									{#if faqOpenItem === 2}
-										<ChevronUp class="h-4 w-4 shrink-0 text-slate-500" />
-									{:else}
-										<ChevronDown class="h-4 w-4 shrink-0 text-slate-400" />
-									{/if}
-								</button>
-								{#if faqOpenItem === 2}
-									<div
-										class="border-t border-sky-50 px-3.5 pt-1 pb-3.5 text-xs leading-relaxed text-slate-600"
-									>
-										ระบบค้นหาผู้พักพิงจะ Mask เลขบัตรประชาชนและข้อมูลส่วนตัวที่ละเอียดอ่อน
-										จะแสดงเฉพาะชื่อ-นามสกุล, สถานะความปลอดภัย (Safe)
-										และชื่อศูนย์พักพิงที่ลงทะเบียนไว้เท่านั้น เพื่อความปลอดภัยสูงสุด
-									</div>
-								{/if}
-							</div>
-
-							<!-- FAQ Item 3 -->
-							<div
-								class="rounded-xl border transition-all {faqOpenItem === 3
-									? 'border-sky-300 bg-white shadow-2xs'
-									: 'border-slate-200 bg-white hover:border-slate-300'}"
-							>
-								<button
-									onclick={() => (faqOpenItem = faqOpenItem === 3 ? null : 3)}
-									class="flex w-full items-center justify-between p-3.5 text-left"
-								>
-									<div class="flex items-center gap-3">
-										<span
-											class="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold transition-colors {faqOpenItem ===
-											3
-												? 'bg-[#0A2647] text-white'
-												: 'bg-slate-100 text-slate-600'}"
-										>
-											3
-										</span>
-										<span class="text-xs font-bold text-slate-900 sm:text-sm">
-											หากต้องการเปิดบ้านเป็น 'บ้านพี่เลี้ยง' พักพิงชั่วคราว ต้องทำอย่างไร?
-										</span>
-									</div>
-									{#if faqOpenItem === 3}
-										<ChevronUp class="h-4 w-4 shrink-0 text-slate-500" />
-									{:else}
-										<ChevronDown class="h-4 w-4 shrink-0 text-slate-400" />
-									{/if}
-								</button>
-								{#if faqOpenItem === 3}
-									<div
-										class="border-t border-sky-50 px-3.5 pt-1 pb-3.5 text-xs leading-relaxed text-slate-600"
-									>
-										สามารถกดปุ่ม ‘ลงทะเบียนเปิดบ้านพี่เลี้ยง’ ในการ์ดที่ 4
-										โดยระบุจำนวนคนที่รองรับได้และสิ่งอำนวยความสะดวก เจ้าหน้าที่ EOC
-										จะตรวจสอบและติดต่อกลับเพื่อส่งต่อผู้พักพิง
-									</div>
-								{/if}
-							</div>
-						</div>
-					</div>
-
-					<!-- Floating Controls & Online Hub (5 cols) -->
-					<div
-						class="flex flex-col justify-between space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 sm:p-5 lg:col-span-5"
-					>
-						<div>
-							<h3 class="text-xs font-bold tracking-wider text-slate-700 uppercase">
-								7. Floating Emergency Pills & Online Channels
-							</h3>
-							<p class="mt-1 text-xs text-slate-500">
-								ปุ่มด่วนมุมขวาล่าง และช่องทางออนไลน์ด่วนบนพื้นหลัง Brand Navy
-							</p>
-
-							<!-- Floating Pills Demo -->
-							<div class="flex flex-wrap items-center gap-2.5 pt-3">
-								<a
-									href="tel:1669"
-									class="inline-flex items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-xs font-bold text-white shadow-md transition-all hover:bg-red-700 active:scale-95"
-								>
-									<Phone class="h-4 w-4" />
-									<span>1669 โทรฉุกเฉิน</span>
-								</a>
-								<button
-									class="inline-flex items-center gap-2 rounded-full bg-[#0284C7] px-4 py-2 text-xs font-bold text-white shadow-md transition-all hover:bg-[#0369a1] active:scale-95"
-								>
-									<Bell class="h-4 w-4 text-amber-200" />
-									<span>แจ้งเตือนภัย (2)</span>
-								</button>
-							</div>
-						</div>
-
-						<!-- Footer Online Channels Hub Preview -->
-						<div class="space-y-2.5 rounded-xl bg-[#0A2647] p-3.5 text-white">
-							<div
-								class="flex items-center justify-between border-b border-white/10 pb-2 text-xs font-semibold text-slate-300"
-							>
-								<span>ช่องทางออนไลน์ด่วน (EOC Channels)</span>
-								<span class="font-mono text-xs text-sky-400">#0A2647</span>
-							</div>
-							<div class="space-y-2">
-								<div
-									class="flex cursor-pointer items-center justify-between rounded-lg border border-white/5 bg-white/10 px-3 py-2 text-xs transition-colors hover:bg-white/15"
-								>
-									<div class="flex items-center gap-2">
-										<span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-										<span>LINE OA ฉุกเฉิน</span>
-									</div>
-									<ExternalLink class="h-3.5 w-3.5 text-slate-400" />
-								</div>
-								<div
-									class="flex cursor-pointer items-center justify-between rounded-lg border border-white/5 bg-white/10 px-3 py-2 text-xs transition-colors hover:bg-white/15"
-								>
-									<div class="flex items-center gap-2">
-										<span class="h-2 w-2 rounded-full bg-sky-400"></span>
-										<span>Facebook ข่าวสาร EOC</span>
-									</div>
-									<ExternalLink class="h-3.5 w-3.5 text-slate-400" />
-								</div>
-							</div>
-						</div>
-					</div>
-				</div>
-
-				<!-- 3. Extraction & Token Mapping Specification Table -->
-				<div class="space-y-3 pt-2">
-					<div class="flex items-center justify-between">
-						<h3 class="text-xs font-bold tracking-wider text-slate-500 uppercase">
-							4. Color Extraction & Civic Light Token Mapping Matrix
-						</h3>
-						<span class="text-xs text-slate-400">การเทียบค่าสีจาก Mockup สู่ Invariant Token</span>
-					</div>
-
-					<div class="overflow-x-auto rounded-xl border border-slate-200">
-						<table class="w-full text-left text-xs">
-							<thead class="border-b border-slate-200 bg-slate-50 font-semibold text-slate-700">
-								<tr>
-									<th class="px-4 py-2.5">UI Component / Service Role</th>
-									<th class="px-4 py-2.5">Extracted Hex</th>
-									<th class="px-4 py-2.5">Civic Light Token</th>
-									<th class="px-4 py-2.5">Accessibility Contrast</th>
-									<th class="px-4 py-2.5">Standard Usage Rule</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y divide-slate-100 text-slate-600">
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-domain-registration"></span>
-										ค้นหาศูนย์พักพิง (Card 1)
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#124481</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-domain-registration-text"
-										>portalServices.shelter (domain-registration)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700">9.7:1 (WCAG AAA)</td>
-									<td class="px-4 py-2.5"
-										>ปุ่ม registration-strong (ไม่ใช้สีแดง — แดงสงวนไว้สำหรับสถานะวิกฤต) กรอบ 360°</td
-									>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-domain-registration"></span>
-										ผู้พักพิง (Card 2)
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#124481</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-domain-registration-text"
-										>portalServices.tracing (domain-registration)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700">9.7:1 (WCAG AAA)</td>
-									<td class="px-4 py-2.5"
-										>ปุ่ม registration-strong สำหรับค้นหาผู้พักพิง กรอบ 360° สีเดียวกับ Card 1</td
-									>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-domain-donation-strong"></span>
-										บริจาค (Card 3)
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#FF5C00 / #C2410C</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-domain-donation-text"
-										>portalServices.donation (domain-donation)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700"
-										>5.2:1 (WCAG AA, ขาวบน strong)</td
-									>
-									<td class="px-4 py-2.5"
-										>ไอคอน/ตัวตนใช้ base #FF5C00 ส่วนปุ่มที่มีข้อความใช้ strong #C2410C</td
-									>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-domain-volunteer"></span>
-										อาสาสมัคร (Card 4)
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#295F8E / #1E4A71</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-domain-volunteer-text"
-										>portalServices.volunteer (domain-volunteer)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700"
-										>9.2:1 (WCAG AA, ขาวบน strong)</td
-									>
-									<td class="px-4 py-2.5"
-										>ไอคอน/ตัวตนใช้ base #295F8E ส่วนปุ่มที่มีข้อความใช้ strong #1E4A71</td
-									>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-[#0A2647]"></span>
-										Hero Banner & Footer
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#0C3C78</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-slate-800"
-										>colors.brand.navy (#0A2647)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700">14.2:1 (WCAG AAA)</td>
-									<td class="px-4 py-2.5">ใช้ Brand Navy ของ Civic Light เป็น Invariant หลัก</td>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-red-600"></span>
-										Floating 1669 Hotline
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#EA202A</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-red-700"
-										>colors.destructive.red (#DC2626)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700">4.8:1 (WCAG AA)</td>
-									<td class="px-4 py-2.5">Pill ลอยมุมขวาเพื่อการโทรด่วนฉุกเฉิน 1669</td>
-								</tr>
-								<tr class="hover:bg-slate-50/60">
-									<td class="flex items-center gap-2 px-4 py-2.5 font-bold text-slate-900">
-										<span class="h-3 w-3 rounded-full bg-[#0284C7]"></span>
-										Floating Alert (แจ้งเตือนภัย)
-									</td>
-									<td class="px-4 py-2.5 font-mono text-slate-500">#0C3C78</td>
-									<td class="px-4 py-2.5 font-mono font-semibold text-sky-700"
-										>colors.brand.secondary (#0284C7)</td
-									>
-									<td class="px-4 py-2.5 font-semibold text-emerald-700">4.5:1 (WCAG AA)</td>
-									<td class="px-4 py-2.5"
-										>ปรับเป็น Secondary Cerulean เพื่อแยกชั้นความสำคัญจากการโทร 1669 และไม่กลืนกับ
-										Footer</td
-									>
-								</tr>
-							</tbody>
-						</table>
-					</div>
-				</div>
-			</section>
-
-			<!-- ✍️ 7. TYPOGRAPHY SCALE & HIERARCHY SPECIFICATION -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		<!-- 7. ตัวอักษร -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
 			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Type class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								7. Typography Scale & Hierarchy Standards
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							กำหนดขนาดตัวอักษร ความหนา Line-height และการใช้งานสำหรับ H1-H4, p, span, badge, metric
-						</p>
-					</div>
+				<div>
 					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('typography')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.typography ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.typography, 'Typography Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
+						<Type class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">7. ตัวอักษร</h2>
 					</div>
+					<p class="mt-0.5 text-xs text-slate-500">ใช้ขนาดตามหน้าที่ของข้อความ</p>
 				</div>
-
-				{#if showCode.typography}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('typography')}>
+						<Code />
+						<span>{showCode.typography ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.typography, 'Typography Snippet')}
 					>
-						<pre>{SNIPPETS.typography}</pre>
-					</div>
-				{/if}
-
-				<!-- Typography Scale Table -->
-				<div class="overflow-x-auto rounded-xl border border-slate-200/80">
-					<table class="w-full text-left text-sm">
-						<thead
-							class="border-b border-slate-200/80 bg-slate-50/75 text-xs font-medium text-slate-500"
-						>
-							<tr>
-								<th class="px-4 py-3">Tag / Type</th>
-								<th class="px-4 py-3">Size (px / rem)</th>
-								<th class="px-4 py-3">Weight</th>
-								<th class="px-4 py-3">Color</th>
-								<th class="px-4 py-3">Tailwind Classes</th>
-								<th class="px-4 py-3">การใช้งาน (Usage)</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-100 font-sans text-xs">
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-[#0A2647]">h1</td>
-								<td class="px-4 py-3 font-mono">36px - 40px (2.25 - 2.5rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Extrabold (800)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#0A2647</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-3xl sm:text-4xl font-extrabold text-[#0A2647] tracking-tight</td
-								>
-								<td class="px-4 py-3 text-slate-600">ชื่อหน้าหลัก (Page Hero Title)</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-900">h2</td>
-								<td class="px-4 py-3 font-mono">24px - 28px (1.5 - 1.75rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Bold (700)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#0F172A</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight</td
-								>
-								<td class="px-4 py-3 text-slate-600">หัวข้อหมวดหมู่ใหญ่ (Section Title)</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-900">h3</td>
-								<td class="px-4 py-3 font-mono">18px - 20px (1.125 - 1.25rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Bold (700)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#0F172A</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-lg sm:text-xl font-bold text-slate-900</td
-								>
-								<td class="px-4 py-3 text-slate-600"
-									>หัวข้อการ์ด, บอร์ด, โมดอล (Card / Modal Title)</td
-								>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-800">h4</td>
-								<td class="px-4 py-3 font-mono">15px - 16px (0.9375 - 1rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Semibold (600)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#1E293B</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-base font-semibold text-slate-800</td
-								>
-								<td class="px-4 py-3 text-slate-600">หัวข้อย่อยในฟอร์ม, ชื่อกลุ่มตัวเลือก</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-700">p.lead</td>
-								<td class="px-4 py-3 font-mono">18px (1.125rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Medium (500)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#334155</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-lg text-slate-700 leading-relaxed</td
-								>
-								<td class="px-4 py-3 text-slate-600"
-									>ข้อความสำคัญสำหรับอ่านระยะ 1 เมตร (Field Lead)</td
-								>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-700">p</td>
-								<td class="px-4 py-3 font-mono">16px (1rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Normal (400)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#334155</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-base text-slate-700 leading-normal</td
-								>
-								<td class="px-4 py-3 text-slate-600">ข้อความเนื้อหาทั่วไป (Standard Body Text)</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-500">p.small</td>
-								<td class="px-4 py-3 font-mono">14px (0.875rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Normal (400)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#64748B</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-sm text-slate-500 leading-normal</td
-								>
-								<td class="px-4 py-3 text-slate-600">คำอธิบายใต้ช่องกรอก (Helper Text), หมายเหตุ</td
-								>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-700">label</td>
-								<td class="px-4 py-3 font-mono">14px (0.875rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Semibold (600)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#334155</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-sm font-semibold text-slate-700</td
-								>
-								<td class="px-4 py-3 text-slate-600">ป้ายกำกับฟิลด์ (Form Label)</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-slate-600">span.badge</td>
-								<td class="px-4 py-3 font-mono">12px (0.75rem)</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Semibold (600)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">Semantic Tint</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-xs font-semibold tracking-wide</td
-								>
-								<td class="px-4 py-3 text-slate-600">ป้ายระบุสถานะ, Triage Tag</td>
-							</tr>
-							<tr class="hover:bg-slate-50/50">
-								<td class="px-4 py-3 font-mono font-bold text-[#0A2647]">.metric-lg</td>
-								<td class="px-4 py-3 font-mono">36px - 44px</td>
-								<td class="px-4 py-3 font-semibold text-slate-900">Bold (700)</td>
-								<td class="px-4 py-3 font-mono text-slate-600">#0F172A / Status</td>
-								<td class="px-4 py-3 font-mono text-blue-900"
-									>text-3xl sm:text-4xl font-bold tabular-nums</td
-								>
-								<td class="px-4 py-3 text-slate-600"
-									>ตัวเลขชี้วัดสถิติความจุศูนย์ (Telemetry KPI)</td
-								>
-							</tr>
-						</tbody>
-					</table>
+						<Copy />
+						<span>Copy</span>
+					</Button>
 				</div>
-			</section>
+			</div>
 
-			<!-- 📊 8. STATUS TELEMETRY CARDS (FULL 360° BORDER) -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+			{#if showCode.typography}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.typography}</pre>
+				</div>
+			{/if}
+
+			<ul class="divide-y divide-slate-100">
+				{#each textStyles as t (t.name)}
+					<li
+						class="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+					>
+						<span class="shrink-0 {t.classes}">{t.name}</span>
+						<code class="font-mono text-xs text-slate-500">{t.classes}</code>
+					</li>
+				{/each}
+			</ul>
+		</section>
+
+		<!-- 8. ฟอร์ม -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
 			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<LayoutDashboard class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								8. Status Telemetry Cards (360° Framing)
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							การ์ดสถิติตัวชี้วัดความจุและระดับความวิกฤต (360-degree border, ตัวเลข 36px
-							tabular-nums)
-						</p>
-					</div>
+				<div>
 					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('telemetry')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.telemetry ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.telemetry, 'Telemetry Card Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
+						<Layers class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">8. ฟอร์ม</h2>
 					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						ชื่อช่องเป็นตัวหนา อยู่เหนือช่องกรอก และช่องสูง h-11
+					</p>
 				</div>
-
-				{#if showCode.telemetry}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('forms')}>
+						<Code />
+						<span>{showCode.forms ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.forms, 'Forms Snippet')}
 					>
-						<pre>{SNIPPETS.telemetry}</pre>
-					</div>
-				{/if}
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
 
-				<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-					<!-- Operational Card -->
-					<div
-						class="space-y-3 rounded-xl border border-emerald-200/90 bg-white p-5 shadow-2xs transition-all hover:border-emerald-300"
-					>
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-semibold tracking-wider text-slate-500 uppercase"
-								>ศูนย์เปิดทำการ</span
-							>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-								พร้อมรับ <span class="tabular-nums">75%</span>
-							</span>
-						</div>
-						<div class="flex items-baseline gap-2">
-							<span class="text-3xl font-bold text-slate-900 tabular-nums sm:text-4xl">18</span>
-							<span class="text-xs font-semibold text-slate-400"
-								>/ <span class="tabular-nums">24</span> แห่ง</span
-							>
-						</div>
-						<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-							<div class="h-full rounded-full bg-emerald-600" style="width: 75%"></div>
-						</div>
-					</div>
+			{#if showCode.forms}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.forms}</pre>
+				</div>
+			{/if}
 
-					<!-- Warning Card -->
-					<div
-						class="space-y-3 rounded-xl border border-amber-200/90 bg-white p-5 shadow-2xs transition-all hover:border-amber-300"
-					>
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-semibold tracking-wider text-slate-500 uppercase"
-								>อัตราครองเตียง</span
-							>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-								โหลดสูง <span class="tabular-nums">82%</span>
-							</span>
-						</div>
-						<div class="flex items-baseline gap-2">
-							<span class="text-3xl font-bold text-slate-900 tabular-nums sm:text-4xl">3,420</span>
-							<span class="text-xs font-semibold text-slate-400"
-								>/ <span class="tabular-nums">4,150</span> เตียง</span
-							>
-						</div>
-						<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-							<div class="h-full rounded-full bg-amber-500" style="width: 82.4%"></div>
-						</div>
-					</div>
-
-					<!-- Critical Card -->
-					<div
-						class="space-y-3 rounded-xl border border-red-200/90 bg-white p-5 shadow-2xs transition-all hover:border-red-300"
-					>
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-semibold tracking-wider text-slate-500 uppercase"
-								>กลุ่มเปราะบาง (Red)</span
-							>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-red-600"></span>
-								<span class="tabular-nums">48</span> วิกฤต
-							</span>
-						</div>
-						<div class="flex items-baseline gap-2">
-							<span class="text-3xl font-bold text-red-600 tabular-nums sm:text-4xl">412</span>
-							<span class="text-xs font-semibold text-slate-400">คน</span>
-						</div>
-						<div class="grid grid-cols-2 gap-2 pt-1 text-xs font-medium text-slate-700">
-							<div
-								class="rounded-lg border border-red-100 bg-red-50/70 p-1.5 text-center text-red-900"
-							>
-								ติดเตียง: <strong class="font-bold tabular-nums">48</strong>
+			<div class="space-y-8">
+				<div class="space-y-4">
+					<h3 class="text-sm font-bold text-slate-900">พิมพ์</h3>
+					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-name" class="text-sm font-semibold text-slate-700"
+									>ข้อความ <span class="text-red-500">*</span></Label
+								><code class="font-mono text-xs text-slate-500">Input</code>
 							</div>
-							<div
-								class="rounded-lg border border-slate-200/80 bg-slate-50 p-1.5 text-center text-slate-700"
-							>
-								สูงอายุ: <strong class="font-bold tabular-nums">284</strong>
+							<Input id="f-name" bind:value={sampleName} class="h-11 text-sm" />
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-num" class="text-sm font-semibold text-slate-700">ตัวเลข</Label><code
+									class="font-mono text-xs text-slate-500">Input type="number"</code
+								>
+							</div>
+							<Input id="f-num" type="number" min="0" value="4" class="h-11 text-sm" />
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-pass" class="text-sm font-semibold text-slate-700">รหัสผ่าน</Label
+								><code class="font-mono text-xs text-slate-500">Input + ปุ่มตา</code>
+							</div>
+							<div class="relative">
+								<Input
+									id="f-pass"
+									type={showPassword ? 'text' : 'password'}
+									bind:value={samplePassword}
+									autocomplete="off"
+									class="h-11 pr-12 text-sm"
+								/>
+								<Button
+									variant="ghost"
+									size="icon"
+									class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent"
+									aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+									onclick={() => (showPassword = !showPassword)}
+								>
+									{#if showPassword}<EyeOff class="size-4 text-slate-500" />{:else}<Eye
+											class="size-4 text-slate-500"
+										/>{/if}
+								</Button>
 							</div>
 						</div>
-					</div>
-
-					<!-- Supply Card -->
-					<div
-						class="space-y-3 rounded-xl border border-sky-200/90 bg-white p-5 shadow-2xs transition-all hover:border-sky-300"
-					>
-						<div class="flex items-center justify-between">
-							<span class="text-xs font-semibold tracking-wider text-slate-500 uppercase"
-								>สำรองอาหาร (DoC)</span
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-find" class="text-sm font-semibold text-slate-700">ค้นหา</Label><code
+									class="font-mono text-xs text-slate-500">Input type="search"</code
+								>
+							</div>
+							<div class="relative">
+								<Search
+									class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+									aria-hidden="true"
+								/>
+								<Input
+									id="f-find"
+									type="search"
+									bind:value={sampleFind}
+									placeholder="พิมพ์ชื่อหรือเบอร์โทร"
+									autocomplete="off"
+									class="h-11 pl-9 text-sm"
+								/>
+							</div>
+						</div>
+						<div class="relative min-w-0">
+							<code class="absolute top-0 right-0 font-mono text-xs text-slate-500">QtyStepper</code
 							>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-sky-600"></span>
-								สำรอง <span class="tabular-nums">4.8</span> วัน
-							</span>
-						</div>
-						<div class="flex items-baseline gap-2">
-							<span class="text-3xl font-bold text-[#0A2647] tabular-nums sm:text-4xl">10,260</span>
-							<span class="text-xs font-semibold text-slate-400">มื้อ/วัน</span>
-						</div>
-						<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-							<div class="h-full rounded-full bg-sky-600" style="width: 68%"></div>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- 📝 9. FORM CONTROLS & INPUTS (SHADCN-SVELTE) -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Layers class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								9. Form Controls & shadcn-svelte Inputs
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							แบบฟอร์มมาตรฐาน shadcn-svelte ช่องกรอกข้อมูล ตัวเลือก วันที่ สวิตช์
-							และการตรวจสอบความถูกต้อง
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('forms')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.forms ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.forms, 'Forms Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.forms}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.forms}</pre>
-					</div>
-				{/if}
-
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-					<!-- Standard Input with Label -->
-					<div class="space-y-1.5">
-						<Label
-							for="f-name"
-							class="flex items-center justify-between text-sm font-semibold text-slate-700"
-						>
-							<span>ชื่อ-นามสกุล <span class="text-red-500">*</span></span>
-							<span class="text-xs font-normal text-slate-400">ภาษาไทย</span>
-						</Label>
-						<Input
-							id="f-name"
-							type="text"
-							bind:value={sampleName}
-							placeholder="ระบุชื่อจริงตามบัตรประชาชน"
-							class="h-10 text-sm"
-						/>
-						<p class="text-xs text-slate-500">ระบุชื่อจริงและนามสกุลตามบัตรประชาชน</p>
-					</div>
-
-					<!-- Valid Input with Leading Icon -->
-					<div class="space-y-1.5">
-						<Label
-							for="f-cid"
-							class="flex items-center justify-between text-sm font-semibold text-slate-700"
-						>
-							<span
-								>เลขประจำตัวประชาชน <span class="font-medium text-emerald-600">✓ ถูกต้อง</span
-								></span
-							>
-							<span class="text-xs text-slate-400">13 หลัก</span>
-						</Label>
-						<div class="relative">
-							<Input
-								id="f-cid"
-								type="text"
-								bind:value={sampleCid}
-								class="h-10 border-emerald-500/80 bg-emerald-50/10 pr-9 text-sm tabular-nums focus-visible:ring-emerald-500/30"
-							/>
-							<CheckCircle2
-								class="pointer-events-none absolute top-2.5 right-3 h-4 w-4 text-emerald-600"
+							<QtyStepper
+								id="f-qty"
+								label="เพิ่มลดจำนวน"
+								bind:value={sampleQty}
+								max="40"
+								unit="ชุด"
 							/>
 						</div>
-						<p class="text-xs text-emerald-700">ตรวจสอบฐานข้อมูลประชากรเรียบร้อย</p>
-					</div>
-
-					<!-- Invalid Input State -->
-					<div class="space-y-1.5">
-						<Label
-							for="f-err"
-							class="flex items-center justify-between text-sm font-semibold text-red-700"
-						>
-							<span>รหัสส่งต่อ <span class="font-medium text-red-600">✕ ไม่ถูกต้อง</span></span>
-							<span class="text-xs font-semibold text-red-400">REF-ID</span>
-						</Label>
-						<div class="relative">
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-err" class="text-sm font-semibold text-slate-700">กรอกผิด</Label><code
+									class="font-mono text-xs text-slate-500">Input aria-invalid</code
+								>
+							</div>
 							<Input
 								id="f-err"
-								type="text"
 								bind:value={sampleErrorInput}
 								aria-invalid={true}
-								class="h-10 border-red-300 bg-red-50/20 pr-9 text-sm text-red-900 tabular-nums focus-visible:ring-red-500/30"
+								aria-describedby="f-err-msg"
+								class="h-11 text-sm"
 							/>
-							<XCircle class="pointer-events-none absolute top-2.5 right-3 h-4 w-4 text-red-600" />
+							<p id="f-err-msg" class="text-xs text-red-600">ไม่พบรหัสนี้ ตรวจสอบแล้วกรอกใหม่</p>
 						</div>
-						<p class="text-xs text-red-600">ไม่พบรหัสส่งต่อนี้ในระบบบัญชาการ EOC</p>
-					</div>
-
-					<!-- shadcn Select Dropdown -->
-					<div class="space-y-1.5">
-						<Label for="f-zone" class="text-sm font-semibold text-slate-700"
-							>อาคาร / โซนพักพิง</Label
-						>
-						<Select.Root type="single" bind:value={sampleZone}>
-							<Select.Trigger id="f-zone" class="h-10 w-full text-sm">
-								<span
-									>{zoneOptions.find((o) => o.value === sampleZone)?.label ??
-										'เลือกโซนพักพิง'}</span
-								>
-							</Select.Trigger>
-							<Select.Content>
-								{#each zoneOptions as opt (opt.value)}
-									<Select.Item value={opt.value} label={opt.label}>
-										{opt.label}
-									</Select.Item>
-								{/each}
-							</Select.Content>
-						</Select.Root>
-						<p class="text-xs text-slate-500">เลือกโซนตามกลุ่มการคัดกรอง</p>
-					</div>
-
-					<!-- Combobox / Search Select -->
-					<div class="space-y-1.5">
-						<Label class="text-sm font-semibold text-slate-700">ศูนย์พักพิงปลายทาง (Combobox)</Label
-						>
-						<Combobox
-							items={facilityItems}
-							bind:value={sampleFacility}
-							placeholder="เลือกศูนย์พักพิง..."
-							searchPlaceholder="ค้นหาชื่อศูนย์พักพิง..."
-							class="h-10 w-full text-sm"
-						/>
-						<p class="text-xs text-slate-500">ค้นหาศูนย์พักพิงจากฐานข้อมูลกลาง</p>
-					</div>
-
-					<!-- Date Picker -->
-					<div class="space-y-1.5">
-						<Label for="f-date" class="text-sm font-semibold text-slate-700"
-							>วันที่รับเข้าศูนย์ (DatePicker)</Label
-						>
-						<DatePicker
-							id="f-date"
-							bind:value={sampleDate}
-							placeholder="วว/ดด/ปปปป"
-							class="h-10 w-full text-sm"
-						/>
-						<p class="text-xs text-slate-500">กำหนดวันที่เข้าพักในระบบ</p>
-					</div>
-
-					<!-- Textarea -->
-					<div class="space-y-1.5 md:col-span-2 lg:col-span-3">
-						<Label
-							for="f-note"
-							class="flex items-center justify-between text-sm font-semibold text-slate-700"
-						>
-							<span>ประวัติการแพ้ยา / ความต้องการพิเศษ</span>
-							<span class="text-xs text-slate-400">ถ้ามี</span>
-						</Label>
-						<Textarea
-							id="f-note"
-							rows={3}
-							bind:value={sampleNote}
-							placeholder="ระบุยาที่ต้องรับประจำ อาหารพิเศษ หรืออุปกรณ์ช่วยเหลือทางการแพทย์..."
-							class="w-full text-sm"
-						/>
-					</div>
-				</div>
-
-				<!-- shadcn Switches & Checkboxes -->
-				<div class="grid grid-cols-1 gap-4 border-t border-slate-100 pt-4 sm:grid-cols-3">
-					<!-- Emergency Mode Switch -->
-					<div
-						class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5"
-					>
-						<div class="space-y-0.5">
-							<Label for="sw-emergency" class="cursor-pointer text-sm font-bold text-slate-900"
-								>Emergency Broadcast</Label
-							>
-							<p class="text-xs text-slate-500">ส่งแจ้งเตือนไซเรนระดับ 3</p>
-						</div>
-						<Switch id="sw-emergency" bind:checked={isEmergencyMode} />
-					</div>
-
-					<!-- Offline Mode Switch -->
-					<div
-						class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5"
-					>
-						<div class="space-y-0.5">
-							<Label for="sw-offline" class="cursor-pointer text-sm font-bold text-slate-900"
-								>Offline Local Sync</Label
-							>
-							<p class="text-xs text-slate-500">บันทึกลง Local Storage</p>
-						</div>
-						<Switch id="sw-offline" bind:checked={isOfflineMode} />
-					</div>
-
-					<!-- Checkbox Option -->
-					<div
-						class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5"
-					>
-						<div class="space-y-0.5">
-							<Label for="chk-special" class="cursor-pointer text-sm font-bold text-slate-900"
-								>ขอรับเตียงพยาบาล</Label
-							>
-							<p class="text-xs text-slate-500">สำหรับผู้ป่วยติดเตียง</p>
-						</div>
-						<Checkbox id="chk-special" bind:checked={needSpecialCare} />
-					</div>
-				</div>
-			</section>
-
-			<!-- 🏷️ 10. BADGES & TRIAGE STATUS PILLS -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<HeartPulse class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">10. Badges & Triage Status Pills</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ป้ายระบุระดับความวิกฤต Triage กลุ่มเปราะบาง และสถานะเสบียงคงคลัง
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('badges')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.badges ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.badges, 'Badges Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.badges}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.badges}</pre>
-					</div>
-				{/if}
-
-				<div class="space-y-5">
-					<!-- Triage Status Badges -->
-					<div class="space-y-2">
-						<span class="text-xs font-bold tracking-wider text-slate-400 uppercase"
-							>Triage Severity Badges</span
-						>
-						<div class="flex flex-wrap items-center gap-2.5">
-							<!-- Red -->
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-red-600"></span>
-								วิกฤตฉุกเฉิน (Triage Red)
-							</span>
-
-							<!-- Amber -->
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-								เร่งด่วน / กึ่งวิกฤต (Yellow)
-							</span>
-
-							<!-- Green -->
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-								อาการทั่วไป / ปกติ (Green)
-							</span>
-
-							<!-- Sky -->
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-sky-600"></span>
-								ส่งต่อโรงพยาบาล (Blue)
-							</span>
-
-							<!-- Purple -->
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-900"
-							>
-								<span class="h-1.5 w-1.5 rounded-full bg-purple-600"></span>
-								คำสั่ง EOC บัญชาการ
-							</span>
-						</div>
-					</div>
-
-					<!-- Domain Operations & Functional Badges -->
-					<div class="space-y-2">
-						<span class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-							Domain Operations & Functional Badges (ป้ายกำกับเฉพาะทางและระบบการทำงาน)
-						</span>
-						<div class="flex flex-wrap items-center gap-2.5">
-							<!-- Kitchen -->
-							<span class="badge-domain-kitchen">
-								<Utensils class="h-3.5 w-3.5" />
-								<span>ครัวกลาง & ก๊าซ LPG (#DB2777)</span>
-							</span>
-
-							<!-- Family -->
-							<span class="badge-family">
-								<Baby class="h-3.5 w-3.5" />
-								<span>แม่และเด็ก / สตรีมีครรภ์ (#E11D48)</span>
-							</span>
-
-							<!-- Donor -->
-							<span class="badge-domain-donation">
-								<HeartHandshake class="h-3.5 w-3.5" />
-								<span>ผู้บริจาค (#FF5C00)</span>
-							</span>
-
-							<!-- Inventory -->
-							<span class="badge-domain-donation">
-								<Package class="h-3.5 w-3.5" />
-								<span>คลังสิ่งของ SPHERE (#FF5C00)</span>
-							</span>
-
-							<!-- Accent -->
-							<span class="badge-accent">
-								<Tag class="h-3.5 w-3.5" />
-								<span>แท็กเน้นพิเศษ (Accent Ice Blue)</span>
-							</span>
-
-							<!-- Advisory -->
-							<span class="badge-warning-advisory">
-								<AlertTriangle class="h-3.5 w-3.5 text-amber-600" />
-								<span>คำแนะนำเฝ้าระวัง (Warning Advisory)</span>
-							</span>
-
-							<!-- Muted -->
-							<span class="badge-muted">
-								<span class="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
-								<span>ไม่ระบุ / ปิดรับ (Muted)</span>
-							</span>
-						</div>
-					</div>
-
-					<!-- Vulnerability Group Tags -->
-					<div class="space-y-2">
-						<span class="text-xs font-bold tracking-wider text-slate-400 uppercase"
-							>Vulnerability Group Tags (กลุ่มเปราะบาง)</span
-						>
-						<div class="flex flex-wrap items-center gap-2">
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border border-red-200/80 bg-red-50/60 px-2.5 py-1 text-xs font-medium text-red-900"
-							>
-								<Bed class="h-3.5 w-3.5 text-red-600" />
-								<span>ผู้ป่วยติดเตียง (Bedridden)</span>
-							</span>
-
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border border-amber-200/80 bg-amber-50/60 px-2.5 py-1 text-xs font-medium text-amber-900"
-							>
-								<Users class="h-3.5 w-3.5 text-amber-600" />
-								<span>ผู้สูงอายุ 60+ (Elderly)</span>
-							</span>
-
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border border-rose-200/80 bg-rose-50/60 px-2.5 py-1 text-xs font-medium text-rose-900"
-							>
-								<Baby class="h-3.5 w-3.5 text-rose-600" />
-								<span>เด็กทารก / หญิงมีครรภ์</span>
-							</span>
-
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200/80 bg-emerald-50/60 px-2.5 py-1 text-xs font-medium text-emerald-900"
-							>
-								<Dog class="h-3.5 w-3.5 text-emerald-600" />
-								<span>สัตว์เลี้ยงร่วม (Pet Zone)</span>
-							</span>
-
-							<span
-								class="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100/70 px-2.5 py-1 text-xs font-medium text-slate-800"
-							>
-								<ShieldAlert class="h-3.5 w-3.5 text-slate-600" />
-								<span>ผู้พิการทางการเคลื่อนไหว</span>
-							</span>
-						</div>
-					</div>
-
-					<!-- Stock Runway Status -->
-					<div class="space-y-2">
-						<span class="text-xs font-bold tracking-wider text-slate-400 uppercase"
-							>Supply Runway Status</span
-						>
-						<div class="flex flex-wrap items-center gap-2">
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"
-							>
-								● สำรองพอเพียง (> 7 วัน)
-							</span>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800"
-							>
-								▲ เฝ้าระวังต่ำกว่า 3 วัน
-							</span>
-							<span
-								class="inline-flex items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-800"
-							>
-								✕ ขาดแคลนวิกฤต (Stock Out)
-							</span>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- 🚨 11. ALERTS, BANNERS & EMERGENCY CALLOUTS -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<AlertTriangle class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">11. Alerts, Banners & Callouts</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							แบนเนอร์แจ้งเตือนภัยพิบัติ แถบสถานะออฟไลน์ และประกาศจากศูนย์บัญชาการ
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('alerts')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.alerts ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.alerts, 'Alerts Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.alerts}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.alerts}</pre>
-					</div>
-				{/if}
-
-				<div class="space-y-3">
-					<!-- Emergency Red Alert Banner -->
-					<div
-						class="flex flex-col justify-between gap-3 rounded-xl border border-red-200/90 bg-red-50/60 p-4 text-red-950 shadow-2xs sm:flex-row sm:items-center"
-					>
-						<div class="flex items-start gap-3">
-							<div class="shrink-0 rounded-lg bg-red-100 p-2 text-red-800">
-								<AlertTriangle class="h-4 w-4" />
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-dis" class="text-sm font-semibold text-slate-700">แก้ไม่ได้</Label
+								><code class="font-mono text-xs text-slate-500">Input disabled</code>
 							</div>
-							<div>
-								<div class="flex items-center gap-2">
-									<h4 class="text-sm font-bold text-red-900">
-										ประกาศเตือนภัยฉุกเฉินระดับ 3: น้ำท่วมฉับพลัน
-									</h4>
-									<span class="rounded bg-red-600 px-1.5 py-0.5 text-xs font-bold text-white"
-										>LIVE</span
-									>
-								</div>
-								<p class="mt-0.5 text-xs text-red-800">
-									ระดับน้ำแม่น้ำปิงเกินจุดวิกฤต 4.20 เมตร
-									ให้อพยพประชาชนในโซนช้างคลานมายังศูนย์หลักทันที
-								</p>
+							<Input id="f-dis" value="HH-0001" disabled class="h-11 text-sm" />
+						</div>
+						<div class="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-3">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-note" class="text-sm font-semibold text-slate-700"
+									>ข้อความยาว มีตัวนับ</Label
+								><code class="font-mono text-xs text-slate-500">Textarea</code>
 							</div>
-						</div>
-						<button
-							class="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-red-700"
-						>
-							<span>ดูแผนที่อพยพ</span>
-							<ArrowRight class="h-3.5 w-3.5" />
-						</button>
-					</div>
-
-					<!-- Offline Mode Banner -->
-					<div
-						class="flex flex-col justify-between gap-3 rounded-xl border border-amber-200/90 bg-amber-50/60 p-4 text-amber-950 shadow-2xs sm:flex-row sm:items-center"
-					>
-						<div class="flex items-center gap-3">
-							<div class="shrink-0 rounded-lg bg-amber-100 p-2 text-amber-800">
-								<WifiOff class="h-4 w-4" />
-							</div>
-							<div>
-								<span class="text-xs font-bold text-amber-950"
-									>โหมดการทำงานออฟไลน์ (Offline Mode Active)</span
-								>
-								<p class="mt-0.5 text-xs text-amber-800">
-									ข้อมูลทั้งหมดจะถูกบันทึกไว้ในอุปกรณ์นี้อย่างปลอดภัย และจะทำการ Sync
-									ทันทีเมื่อต่อเน็ต
-								</p>
-							</div>
-						</div>
-						<div class="flex shrink-0 items-center gap-2">
-							<span
-								class="rounded-full border border-amber-300 bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-950"
-							>
-								4 รายการรอ Sync
-							</span>
-							<button
-								class="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-50"
-							>
-								ลองเชื่อมต่อใหม่
-							</button>
-						</div>
-					</div>
-
-					<!-- EOC Purple Broadcast -->
-					<div
-						class="flex items-start gap-3 rounded-xl border border-purple-200/90 bg-purple-50/40 p-4 text-purple-950 shadow-2xs"
-					>
-						<div class="shrink-0 rounded-lg bg-purple-100 p-2 text-purple-800">
-							<Radio class="h-4 w-4" />
-						</div>
-						<div>
-							<h4 class="text-xs font-bold text-purple-950">
-								คำสั่งศูนย์บัญชาการเหตุการณ์ (EOC Command) #2026-08
-							</h4>
-							<p class="mt-0.5 text-xs text-purple-800">
-								ทีมแพทย์เคลื่อนที่กำลังเดินทางมาถึงศูนย์ฯ ภายในเวลา 18:30 น. โปรดเตรียมโซน B
-								รองรับผู้ป่วยคัดกรอง
+							<Textarea
+								id="f-note"
+								rows={3}
+								maxlength={NOTE_MAX}
+								bind:value={sampleNote}
+								aria-describedby="f-note-count"
+								class="w-full text-sm"
+							/>
+							<p id="f-note-count" class="text-right text-xs text-slate-600 tabular-nums">
+								{sampleNote.length}/{NOTE_MAX}
 							</p>
 						</div>
 					</div>
 				</div>
-			</section>
-
-			<!-- 📋 12. DATA TABLES & OCCUPANT REGISTRY LIST -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Users class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								12. Data Tables & Operational Registry
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ตารางข้อมูลรายชื่อผู้พักพิง/คลังสิ่งของ พร้อมระบบค้นหา ป้าย Triage และ Pagination
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('tables')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.tables ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.tables, 'Table Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.tables}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.tables}</pre>
-					</div>
-				{/if}
-
-				<!-- Search & Filter Controls -->
-				<div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
-					<div class="relative w-full sm:w-80">
-						<Search class="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
-						<Input
-							type="text"
-							placeholder="ค้นหาชื่อ, เลขบัตร, รหัสเตียง..."
-							class="h-9 w-full pr-4 pl-8 text-xs"
-						/>
-					</div>
-					<div class="flex w-full items-center justify-end gap-2 sm:w-auto">
-						<button
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50"
-						>
-							<Filter class="h-3.5 w-3.5" />
-							<span>ตัวกรอง (Triage)</span>
-						</button>
-						<button
-							class="inline-flex items-center gap-1.5 rounded-lg bg-[#0A2647] px-3.5 py-1.5 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-[#051930]"
-						>
-							<span>+ ลงทะเบียน</span>
-						</button>
-					</div>
-				</div>
-
-				<!-- Minimal Table -->
-				<div class="overflow-x-auto rounded-xl border border-slate-200/80">
-					<table class="w-full text-left text-sm">
-						<thead
-							class="border-b border-slate-200/80 bg-slate-50/75 text-xs font-medium text-slate-500"
-						>
-							<tr>
-								<th class="px-4 py-3">ผู้พักพิง / เลขบัตร</th>
-								<th class="px-4 py-3">ระดับ Triage</th>
-								<th class="px-4 py-3">กลุ่มเปราะบาง</th>
-								<th class="px-4 py-3">โซน / เตียง</th>
-								<th class="px-4 py-3">เวลาเช็คอิน</th>
-								<th class="px-4 py-3 text-right">การจัดการ</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-100 text-xs">
-							<tr class="transition-colors hover:bg-slate-50/60">
-								<td class="px-4 py-3">
-									<div class="font-semibold text-slate-900">นายสมชาย ใจดี</div>
-									<div class="text-xs text-slate-400 tabular-nums">1-5099-00123-xx-x</div>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded-full border border-red-200 bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-900"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-red-600"></span>
-										Red (วิกฤต)
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded border border-red-200/80 bg-red-50/60 px-2 py-0.5 text-xs font-medium text-red-900"
-									>
-										<Bed class="h-3 w-3 text-red-600" />
-										ผู้ป่วยติดเตียง
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span class="font-bold text-slate-900">Zone B</span>
-									<span class="ml-1 text-xs text-slate-400">(เตียง B-102)</span>
-								</td>
-								<td class="px-4 py-3 text-slate-500 tabular-nums">14:20 น.</td>
-								<td class="px-4 py-3 text-right">
-									<button
-										class="rounded px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-										>แก้ไข</button
-									>
-								</td>
-							</tr>
-
-							<!-- Row 2: Demonstrating Accent Ice Blue Row Selection -->
-							<tr class="bg-sky-50/50 transition-colors hover:bg-sky-50/75">
-								<td class="px-4 py-3">
-									<div class="flex items-center gap-2">
-										<div class="font-semibold text-slate-900">นางนภา พิทักษ์ไทย</div>
-										<span class="badge-accent px-1.5 py-0 text-[11px]">เลือกอยู่ (Selected)</span>
-									</div>
-									<div class="text-xs text-slate-400 tabular-nums">3-5001-00456-xx-x</div>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-amber-500"></span>
-										Yellow (เฝ้าระวัง)
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded border border-amber-200/80 bg-amber-50/60 px-2 py-0.5 text-xs font-medium text-amber-900"
-									>
-										<Users class="h-3 w-3 text-amber-600" />
-										ผู้สูงอายุ 74 ปี
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span class="font-bold text-slate-900">Zone B</span>
-									<span class="ml-1 text-xs text-slate-400">(เตียง B-105)</span>
-								</td>
-								<td class="px-4 py-3 text-slate-500 tabular-nums">15:05 น.</td>
-								<td class="px-4 py-3 text-right">
-									<button
-										class="rounded px-2 py-1 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-100 hover:text-sky-950"
-										>แก้ไข</button
-									>
-								</td>
-							</tr>
-
-							<!-- Row 3: Standard Row with Mapped Family Care Badge -->
-							<tr class="transition-colors hover:bg-slate-50/60">
-								<td class="px-4 py-3">
-									<div class="font-semibold text-slate-900">ด.ช. ภูมิภัทร ดวงแก้ว</div>
-									<div class="text-xs text-slate-400 tabular-nums">1-5099-00987-xx-x</div>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-900"
-									>
-										<span class="h-1.5 w-1.5 rounded-full bg-emerald-600"></span>
-										Green (ปกติ)
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span
-										class="inline-flex items-center gap-1 rounded border border-rose-200/80 bg-rose-50/60 px-2 py-0.5 text-xs font-medium text-rose-900"
-									>
-										<Baby class="h-3 w-3 text-rose-600" />
-										เด็กเล็ก 3 ขวบ
-									</span>
-								</td>
-								<td class="px-4 py-3">
-									<span class="font-bold text-slate-900">Zone C</span>
-									<span class="ml-1 text-xs text-slate-400">(เตียง C-204)</span>
-								</td>
-								<td class="px-4 py-3 text-slate-500 tabular-nums">15:45 น.</td>
-								<td class="px-4 py-3 text-right">
-									<button
-										class="rounded px-2 py-1 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900"
-										>แก้ไข</button
-									>
-								</td>
-							</tr>
-						</tbody>
-					</table>
-				</div>
-
-				<!-- Pagination Bar -->
-				<div
-					class="flex flex-col items-center justify-between gap-3 text-xs font-normal text-slate-500 sm:flex-row"
-				>
-					<div>
-						แสดง <span class="font-semibold text-slate-900">1-3</span> จากทั้งหมด
-						<span class="font-semibold text-slate-900">412</span> ราย
-					</div>
-					<div class="flex items-center gap-1">
-						<button
-							class="rounded-lg border border-slate-200 px-2.5 py-1 transition-colors hover:bg-slate-50 disabled:opacity-40"
-							disabled
-						>
-							ก่อนหน้า
-						</button>
-						<button class="rounded-lg bg-[#0A2647] px-2.5 py-1 font-semibold text-white">1</button>
-						<button
-							class="rounded-lg border border-slate-200 px-2.5 py-1 transition-colors hover:bg-slate-50"
-							>2</button
-						>
-						<button
-							class="rounded-lg border border-slate-200 px-2.5 py-1 transition-colors hover:bg-slate-50"
-							>3</button
-						>
-						<span class="px-1 text-slate-400">...</span>
-						<button
-							class="rounded-lg border border-slate-200 px-2.5 py-1 transition-colors hover:bg-slate-50"
-							>14</button
-						>
-						<button
-							class="rounded-lg border border-slate-200 px-2.5 py-1 transition-colors hover:bg-slate-50"
-						>
-							ถัดไป
-						</button>
-					</div>
-				</div>
-			</section>
-
-			<!-- 🪟 13. OVERLAYS, MODALS & TOAST NOTIFICATIONS -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<ShieldAlert class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">13. Overlays & User Feedback</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ไดอะล็อกยืนยันคำสั่งฉุกเฉิน และระบบแจ้งเตือน Sonner Toasts แบบ Interactive
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('dialogs')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.dialogs ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.dialogs, 'Dialog Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.dialogs}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.dialogs}</pre>
-					</div>
-				{/if}
-
-				<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-					<!-- Modal Trigger Demo -->
-					<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<h3 class="text-sm font-bold text-slate-900">Emergency Confirmation Dialog</h3>
-						<p class="text-xs text-slate-500">
-							ทดสอบเปิด Modal ยืนยันการปิดรับผู้พักพิงหรือส่งต่อเคสวิกฤต
-						</p>
-
-						<Dialog.Root bind:open={isDialogOpen}>
-							<Dialog.Trigger>
-								<button
-									class="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-colors hover:bg-red-700"
+				<div class="space-y-4">
+					<h3 class="text-sm font-bold text-slate-900">แนบไฟล์</h3>
+					<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+						<div class="min-w-0 space-y-1.5">
+							<span class="text-sm font-semibold text-slate-700">ไฟล์และรูปขนาดใหญ่</span>
+							<label
+								for="f-upload"
+								ondragover={(e) => {
+									e.preventDefault();
+									uploadDrag = true;
+								}}
+								ondragleave={() => (uploadDrag = false)}
+								ondrop={(e) => {
+									e.preventDefault();
+									uploadDrag = false;
+									pickUpload(e.dataTransfer?.files[0]);
+								}}
+								class={[
+									'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors focus-within:ring-2 focus-within:ring-slate-900 focus-within:ring-offset-2 hover:bg-muted/40',
+									uploadDrag
+										? 'border-primary bg-primary/5'
+										: uploadError
+											? 'border-destructive'
+											: 'border-slate-400 hover:border-slate-500'
+								]}
+							>
+								<Upload class="size-8 text-slate-500" aria-hidden="true" />
+								<span class="max-w-full text-sm font-medium break-words"
+									>{uploadName || 'ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์'}</span
 								>
-									<AlertTriangle class="h-3.5 w-3.5" />
-									<span>เปิด Dialog คำสั่งฉุกเฉิน</span>
-								</button>
-							</Dialog.Trigger>
-							<Dialog.Content
-								class="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-md sm:max-w-[420px]"
-							>
-								<Dialog.Header class="space-y-2">
-									<div
-										class="inline-flex w-fit items-center gap-1.5 rounded-full border border-red-200 bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-red-900"
-									>
-										<AlertTriangle class="h-3 w-3 text-red-600" />
-										<span>EMERGENCY ACTION</span>
-									</div>
-									<Dialog.Title class="text-lg font-bold text-slate-900">
-										ยืนยันการประกาศปิดรับผู้พักพิง?
-									</Dialog.Title>
-									<Dialog.Description class="text-xs leading-relaxed text-slate-500">
-										เมื่อสั่งปิดรับ ระบบจะเปลี่ยนสถานะศูนย์เป็น "ความจุเต็ม 100%"
-										และแจ้งเตือนไปยังจุดคัดกรองส่วนหน้าเพื่อกระจายผู้พักพิงไปยังศูนย์สำรองทันที
-									</Dialog.Description>
-								</Dialog.Header>
-								<Dialog.Footer class="mt-5 gap-2">
-									<button
-										onclick={() => (isDialogOpen = false)}
-										class="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-									>
-										ยกเลิก
-									</button>
-									<button
-										onclick={() => {
-											isDialogOpen = false;
-											toast.error('ประกาศปิดรับผู้พักพิงเรียบร้อยแล้ว');
-										}}
-										class="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-red-700"
-									>
-										ยืนยันปิดรับ
-									</button>
-								</Dialog.Footer>
-							</Dialog.Content>
-						</Dialog.Root>
-					</div>
-
-					<!-- Toast Triggers Demo -->
-					<div class="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/40 p-5">
-						<h3 class="text-sm font-bold text-slate-900">Interactive Sonner Toasts</h3>
-						<p class="text-xs text-slate-500">
-							ทดสอบการแสดงผลข้อความแจ้งเตือนสถานะต่างๆ แบบ Interactive
-						</p>
-
-						<div class="flex flex-wrap items-center gap-2 pt-1">
-							<button
-								onclick={() => toast.success('บันทึกข้อมูลผู้พักพิงสำเร็จ')}
-								class="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-900 transition-colors hover:bg-emerald-100"
-							>
-								Success Toast
-							</button>
-
-							<button
-								onclick={() => toast.warning('เสบียงอาหารเหลือสำรองต่ำกว่า 3 วัน')}
-								class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100"
-							>
-								Warning Toast
-							</button>
-
-							<button
-								onclick={() => toast.error('ไม่สามารถเชื่อมต่อฐานข้อมูลส่วนกลางได้')}
-								class="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-900 transition-colors hover:bg-red-100"
-							>
-								Error Toast
-							</button>
-
-							<button
-								onclick={() => toast.info('ระบบกำลังสำรองข้อมูลลงเครื่อง (Offline)')}
-								class="rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-900 transition-colors hover:bg-sky-100"
-							>
-								Info Toast
-							</button>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- 🧭 14. NAVIGATION & ACTION CONTROLS -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Compass class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">14. Navigation & Action Controls</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							เมนูนำทาง Breadcrumbs ปุ่มคำสั่งหลัก (Civic Buttons) และแถบ Search พร้อม Shortcut Hint
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('navigation')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.navigation ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.navigation, 'Navigation Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.navigation}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.navigation}</pre>
-					</div>
-				{/if}
-
-				<div class="space-y-6">
-					<!-- Breadcrumb Demo -->
-					<div class="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3.5">
-						<span class="mb-1.5 block text-xs font-bold tracking-wider text-slate-400 uppercase"
-							>Field Breadcrumbs Trail</span
-						>
-						<nav class="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-							<a href="/shelters" class="transition-colors hover:text-slate-900">
-								ศูนย์พักพิงทั้งหมด
-							</a>
-							<ChevronRight class="h-3.5 w-3.5 text-slate-400" />
-							<a href="/shelters/sh-01" class="transition-colors hover:text-slate-900">
-								ศูนย์โรงเรียนเทศบาล 1 (ช้างคลาน)
-							</a>
-							<ChevronRight class="h-3.5 w-3.5 text-slate-400" />
-							<span class="font-semibold text-slate-900">รายชื่อผู้พักพิงและกลุ่มเปราะบาง</span>
-						</nav>
-					</div>
-
-					<!-- Button Variants & Sizes -->
-					<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
-						<div class="space-y-2.5">
-							<span class="block text-xs font-bold tracking-wider text-slate-400 uppercase"
-								>Civic Button Variants</span
-							>
-							<div class="flex flex-wrap items-center gap-2.5">
-								<!-- Primary Navy -->
-								<button class="btn-primary-brand">
-									<span>Primary Action</span>
-								</button>
-
-								<!-- Secondary GovTech Cerulean -->
-								<button class="btn-secondary-brand">
-									<Compass class="h-3.5 w-3.5" />
-									<span>Secondary (Cerulean)</span>
-								</button>
-
-								<!-- Secondary Outline -->
-								<button class="btn-secondary-outline">
-									<span>Secondary Outline</span>
-								</button>
-
-								<!-- Destructive -->
-								<button
-									class="inline-flex items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-red-700 active:scale-[0.98]"
-								>
-									<span>Destructive</span>
-								</button>
-
-								<!-- Ghost Icon -->
-								<button
-									class="rounded-lg p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"
-									aria-label="ตัวเลือกเพิ่มเติม"
-								>
-									<MoreHorizontal class="h-4 w-4" />
-								</button>
-							</div>
-						</div>
-
-						<!-- Command Search Bar -->
-						<div class="space-y-2.5">
-							<span class="block text-xs font-bold tracking-wider text-slate-400 uppercase"
-								>Quick Command Bar with Shortcut</span
-							>
-							<div class="relative">
-								<Search class="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400" />
-								<Input
-									type="text"
-									placeholder="ค้นหาศูนย์พักพิง, รายชื่อญาติ, รหัสสิ่งของ..."
-									class="h-10 w-full bg-slate-50/60 pr-14 pl-9 text-xs placeholder:text-slate-400"
+								<span id="f-upload-help" class="text-xs text-slate-500">png / jpeg / webp</span>
+								<input
+									id="f-upload"
+									type="file"
+									accept="image/png,image/jpeg,image/webp"
+									class="sr-only"
+									aria-invalid={uploadError ? true : undefined}
+									aria-describedby={uploadError ? 'f-upload-help f-upload-error' : 'f-upload-help'}
+									onchange={(e) => pickUpload(e.currentTarget.files?.[0])}
 								/>
-								<span
-									class="absolute top-2 right-2.5 rounded border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-bold text-slate-500"
-								>
-									⌘K
-								</span>
-							</div>
+							</label>
+							{#if uploadError}<p id="f-upload-error" class="text-xs text-red-600">
+									{uploadError}
+								</p>{/if}
 						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- ⌨️ 15. COMMAND PALETTE (⌘K) & KEYBOARD SHORTCUTS SYSTEM -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<CommandIcon class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">15. Command Palette (⌘K) & Shortcuts</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ศูนย์รวมการค้นหาและการสั่งการด่วนด้วยคีย์บอร์ด
-							สำหรับเจ้าหน้าที่ภาคสนามในสถานการณ์ฉุกเฉิน
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('commandPalette')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.commandPalette ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.commandPalette, 'Command Palette Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.commandPalette}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.commandPalette}</pre>
-					</div>
-				{/if}
-
-				<div class="space-y-6">
-					<!-- Interactive Trigger Card -->
-					<div
-						class="flex flex-col gap-6 rounded-xl border border-slate-200/90 bg-gradient-to-r from-slate-50 via-white to-slate-50 p-6 md:flex-row md:items-center md:justify-between"
-					>
-						<div class="space-y-1.5">
-							<div
-								class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-semibold text-slate-700 shadow-2xs"
-							>
-								<Sparkles class="h-3.5 w-3.5 text-[#0A2647]" />
-								<span>Interactive Global Component</span>
-							</div>
-							<h3 class="text-base font-bold text-slate-900">
-								ทดสอบเปิดใช้งาน Civic Command Palette
-							</h3>
-							<p class="max-w-xl text-xs text-slate-500">
-								กดคีย์ลัด <kbd
-									class="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 shadow-2xs"
-									>⌘K</kbd
-								>
-								(Mac) หรือ
-								<kbd
-									class="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 shadow-2xs"
-									>Ctrl+K</kbd
-								> (Windows) จากที่ใดก็ได้บนหน้านี้ หรือคลิกปุ่มด้านข้างเพื่อเปิด
-							</p>
-						</div>
-
-						<button
-							type="button"
-							onclick={() => (isCommandPaletteOpen = true)}
-							class="inline-flex shrink-0 items-center justify-center gap-3 rounded-xl bg-[#0A2647] px-6 py-3.5 text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#051930] active:scale-[0.98]"
-						>
-							<Search class="h-4 w-4" />
-							<span>เปิด Command Palette</span>
-							<kbd
-								class="rounded border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-xs font-bold text-slate-200"
-								>⌘K</kbd
-							>
-						</button>
-					</div>
-
-					<!-- Shortcuts Matrix Table -->
-					<div class="space-y-3">
-						<h4 class="text-xs font-bold tracking-wider text-slate-400 uppercase">
-							คีย์ลัดมาตรฐานของระบบ (Standard Keyboard Shortcuts Matrix)
-						</h4>
-						<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-							<div
-								class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-							>
-								<div class="space-y-0.5">
-									<div class="text-xs font-bold text-slate-900">ค้นหา & คำสั่งด่วน</div>
-									<div class="text-xs text-slate-500">เปิด Command Palette</div>
-								</div>
-								<kbd
-									class="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 shadow-2xs"
-									>⌘K</kbd
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-							>
-								<div class="space-y-0.5">
-									<div class="text-xs font-bold text-slate-900">ลงทะเบียนผู้พักพิง</div>
-									<div class="text-xs text-slate-500">New Evacuee Intake</div>
-								</div>
-								<kbd
-									class="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 shadow-2xs"
-									>⌘N</kbd
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-							>
-								<div class="space-y-0.5">
-									<div class="text-xs font-bold text-slate-900">จ่ายถุงยังชีพ</div>
-									<div class="text-xs text-slate-500">Distribute Supplies</div>
-								</div>
-								<kbd
-									class="rounded-md border border-slate-200 bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-700 shadow-2xs"
-									>⌘D</kbd
-								>
-							</div>
-
-							<div
-								class="flex items-center justify-between rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs"
-							>
-								<div class="space-y-0.5">
-									<div class="text-xs font-bold text-slate-900">เตือนภัยฉุกเฉิน</div>
-									<div class="text-xs text-slate-500">Broadcast Alert</div>
-								</div>
-								<kbd
-									class="rounded-md border border-red-200 bg-red-50 px-2 py-1 font-mono text-xs font-bold text-red-700 shadow-2xs"
-									>⌘E</kbd
-								>
-							</div>
-						</div>
-					</div>
-				</div>
-			</section>
-
-			<!-- 💾 16. OFFLINE & COUCHDB REMOTE-FIRST SYNC INDICATORS -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
-				>
-					<div>
-						<div class="flex items-center gap-2">
-							<Database class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-slate-900">
-								16. Offline & CouchDB Remote-First Sync Indicators
-							</h2>
-						</div>
-						<p class="mt-0.5 text-xs text-slate-500">
-							ระบบแสดงผลความพร้อมของข้อมูลและสถานะการเชื่อมต่อ CouchDB/LocalDB
-							ในภาวะฉุกเฉินและสัญญาณอินเทอร์เน็ตขาดหาย
-						</p>
-					</div>
-					<div class="flex items-center gap-2">
-						<button
-							onclick={() => toggleCode('syncIndicators')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Code class="h-3.5 w-3.5" />
-							<span>{showCode.syncIndicators ? 'Hide Code' : 'View Code'}</span>
-						</button>
-						<button
-							onclick={() => copySnippet(SNIPPETS.syncIndicators, 'Sync Indicators Snippet')}
-							class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50"
-						>
-							<Copy class="h-3.5 w-3.5" />
-							<span>Copy</span>
-						</button>
-					</div>
-				</div>
-
-				{#if showCode.syncIndicators}
-					<div
-						class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
-					>
-						<pre>{SNIPPETS.syncIndicators}</pre>
-					</div>
-				{/if}
-
-				<div class="space-y-6">
-					<!-- State Switcher Playground -->
-					<div
-						class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4"
-					>
-						<div class="flex items-center gap-2">
-							<span class="text-xs font-bold text-slate-700">จำลองสถานะการเชื่อมต่อ:</span>
-							<div
-								class="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1 shadow-2xs"
-							>
-								<button
-									type="button"
-									onclick={() => (syncState = 'online')}
-									class="rounded-md px-3 py-1 text-xs font-semibold transition-all {syncState ===
-									'online'
-										? 'bg-emerald-600 text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									Online (Synced)
-								</button>
-								<button
-									type="button"
-									onclick={() => (syncState = 'syncing')}
-									class="rounded-md px-3 py-1 text-xs font-semibold transition-all {syncState ===
-									'syncing'
-										? 'bg-amber-500 text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									Syncing...
-								</button>
-								<button
-									type="button"
-									onclick={() => (syncState = 'offline')}
-									class="rounded-md px-3 py-1 text-xs font-semibold transition-all {syncState ===
-									'offline'
-										? 'bg-slate-800 text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									Offline Mode
-								</button>
-								<button
-									type="button"
-									onclick={() => (syncState = 'conflict')}
-									class="rounded-md px-3 py-1 text-xs font-semibold transition-all {syncState ===
-									'conflict'
-										? 'bg-red-600 text-white shadow-2xs'
-										: 'text-slate-600 hover:text-slate-900'}"
-								>
-									Sync Conflict
-								</button>
-							</div>
-						</div>
-
-						<div class="flex items-center gap-2">
-							<span class="text-xs font-medium text-slate-500">จำนวนข้อมูลรอซิงก์:</span>
-							<div
-								class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1"
-							>
-								<button
-									type="button"
-									onclick={() => (unsyncedRecords = Math.max(0, unsyncedRecords - 1))}
-									class="flex h-5 w-5 items-center justify-center rounded text-xs font-bold text-slate-500 hover:text-slate-900"
-									>-</button
-								>
-								<span class="px-2 text-xs font-bold text-slate-800 tabular-nums"
-									>{unsyncedRecords}</span
-								>
-								<button
-									type="button"
-									onclick={() => (unsyncedRecords = unsyncedRecords + 1)}
-									class="flex h-5 w-5 items-center justify-center rounded text-xs font-bold text-slate-500 hover:text-slate-900"
-									>+</button
-								>
-							</div>
-						</div>
-					</div>
-
-					<!-- Visual State Render Demonstrations -->
-					<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-						<!-- 1. Floating Pill Indicator -->
-						<div class="space-y-3 rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-							<span class="block text-xs font-bold tracking-wider text-slate-400 uppercase">
-								1. Floating / Navbar Status Indicator
-							</span>
-							<div class="flex items-center gap-3">
-								{#if syncState === 'online'}
-									<div
-										class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-semibold text-emerald-900"
-									>
-										<span class="relative flex h-2.5 w-2.5">
-											<span
-												class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"
-											></span>
-											<span class="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"
-											></span>
-										</span>
-										<span>ออนไลน์ • ซิงก์สมบูรณ์ (CouchDB Cloud)</span>
-									</div>
-								{:else if syncState === 'syncing'}
-									<div
-										class="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-semibold text-amber-900"
-									>
-										<RefreshCw class="h-3.5 w-3.5 animate-spin text-amber-600" />
-										<span>กำลังส่งถ่ายข้อมูล ({unsyncedRecords} รายการ)...</span>
-									</div>
-								{:else if syncState === 'offline'}
-									<div
-										class="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-800"
-									>
-										<WifiOff class="h-3.5 w-3.5 text-slate-500" />
-										<span>โหมดออฟไลน์ • รอซิงก์ {unsyncedRecords} รายการ</span>
-									</div>
-								{:else}
-									<div
-										class="inline-flex items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-semibold text-red-900"
-									>
-										<AlertOctagon class="h-3.5 w-3.5 text-red-600" />
-										<span>พบข้อมูลขัดแย้ง (Sync Conflict)</span>
-									</div>
-								{/if}
-							</div>
-							<p class="text-xs leading-relaxed text-slate-500">
-								แสดงผลบนมุมขวาบนของ Header หรือเป็น Floating Pill
-								ให้เจ้าหน้าที่มั่นใจตลอดเวลาว่าข้อมูลที่คีย์ลงไปถูกบันทึกปลอดภัย
-							</p>
-						</div>
-
-						<!-- 2. LocalDB Storage Card -->
-						<div class="space-y-3 rounded-xl border border-slate-200/80 bg-white p-5 shadow-2xs">
-							<span class="block text-xs font-bold tracking-wider text-slate-400 uppercase">
-								2. Local Storage Partition (PouchDB / IndexedDB)
-							</span>
-							<div class="flex items-center justify-between">
-								<div class="flex items-center gap-3">
-									<div
-										class="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-700"
-									>
-										<Database class="h-4 w-4" />
-									</div>
-									<div>
-										<div class="text-xs font-bold text-slate-900">
-											Local CouchDB Replicate Queue
-										</div>
-										<div class="text-xs text-slate-500 tabular-nums">
-											_changes sequence: #84,209
-										</div>
-									</div>
-								</div>
-								<span
-									class="rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 tabular-nums"
-								>
-									{unsyncedRecords} Unsynced
-								</span>
-							</div>
-							<div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+						<div class="min-w-0 space-y-1.5">
+							<span class="text-sm font-semibold text-slate-700">รูปคนหรือสัตว์เลี้ยง</span>
+							<div class="flex items-center gap-4">
 								<div
-									class="h-full rounded-full transition-all duration-300 {syncState === 'online'
-										? 'bg-emerald-500'
-										: syncState === 'syncing'
-											? 'bg-amber-500'
-											: 'bg-slate-400'}"
-									style="width: {syncState === 'online' ? '100%' : '65%'}"
-								></div>
+									class="flex size-24 shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-border bg-muted/30"
+								>
+									{#if photoUrl}
+										<img src={photoUrl} alt="รูปที่เลือก" class="size-full object-cover" />
+									{:else}
+										<Camera class="size-6 text-slate-400" aria-hidden="true" />
+									{/if}
+								</div>
+								<div class="flex flex-wrap items-center gap-2">
+									<div>
+										<input
+											id="f-photo"
+											type="file"
+											accept="image/*"
+											class="peer sr-only"
+											onchange={(e) => {
+												pickPhoto(e.currentTarget.files?.[0]);
+												e.currentTarget.value = '';
+											}}
+										/>
+										<label
+											for="f-photo"
+											class="{buttonVariants({
+												variant: 'outline'
+											})} h-11 cursor-pointer peer-focus-visible:ring-2 peer-focus-visible:ring-slate-900 peer-focus-visible:ring-offset-2"
+										>
+											<Camera aria-hidden="true" />
+											{photoUrl ? 'เปลี่ยนรูป' : 'เลือกรูป'}
+										</label>
+									</div>
+									{#if photoUrl}<Button
+											variant="ghost"
+											class="h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+											onclick={clearPhoto}>ลบรูป</Button
+										>{/if}
+								</div>
 							</div>
 						</div>
 					</div>
-
-					<!-- 3. Disaster Persistent Offline & Conflict Banners -->
-					{#if syncState === 'offline'}
-						<div
-							class="flex animate-in flex-col justify-between gap-3 rounded-xl border border-slate-300/90 bg-slate-100/90 p-4 text-slate-800 shadow-2xs duration-150 fade-in sm:flex-row sm:items-center"
-						>
-							<div class="flex items-center gap-3">
-								<WifiOff class="h-5 w-5 shrink-0 text-slate-600" />
-								<div>
-									<h4 class="text-xs font-bold text-slate-900">
-										ระบบกำลังทำงานในโหมดออฟไลน์สมบูรณ์ (Remote-First)
-									</h4>
-									<p class="mt-0.5 text-xs text-slate-600">
-										สามารถลงทะเบียนผู้พักพิงและจ่ายของได้ตามปกติ
-										ข้อมูลจะถูกจัดเก็บในเครื่องอย่างปลอดภัย และซิงก์ขึ้นส่วนกลางทันทีที่มีสัญญาณ
-									</p>
-								</div>
-							</div>
-							<button
-								type="button"
-								onclick={() => (syncState = 'syncing')}
-								class="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50"
-							>
-								<RefreshCw class="h-3 w-3" />
-								<span>ทดสอบเชื่อมต่อใหม่</span>
-							</button>
-						</div>
-					{:else if syncState === 'conflict'}
-						<div
-							class="flex animate-in flex-col justify-between gap-3 rounded-xl border border-red-200/90 bg-red-50/70 p-4 text-red-950 shadow-2xs duration-150 fade-in sm:flex-row sm:items-center"
-						>
-							<div class="flex items-center gap-3">
-								<AlertOctagon class="h-5 w-5 shrink-0 text-red-600" />
-								<div>
-									<h4 class="text-xs font-bold text-red-900">
-										พบการแก้ไขข้อมูลพร้อมกันจากหลายเครื่อง (Sync Conflict Detected)
-									</h4>
-									<p class="mt-0.5 text-xs text-red-700">
-										ข้อมูลผู้พักพิง CID 1-5099-00123-45-6 มีการอัปเดตจากจุดคัดกรอง 2 แห่งพร้อมกัน
-										กรุณาเลือกเวอร์ชันที่ถูกต้อง
-									</p>
-								</div>
-							</div>
-							<div class="flex shrink-0 items-center gap-2">
-								<button
-									type="button"
-									onclick={() => {
-										toast.success('แก้ไขข้อขัดแย้งเรียบร้อย');
-										syncState = 'online';
-									}}
-									class="rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white shadow-2xs hover:bg-red-700"
-								>
-									ตรวจสอบและเลือกเวอร์ชัน
-								</button>
-							</div>
-						</div>
-					{/if}
 				</div>
-			</section>
-		{:else}
-			<!-- 🤖 TAB 2: GOOGLE AI STUDIO PROMPT KIT -->
-			<section
-				class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
-			>
-				<div
-					class="flex flex-col gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between"
-				>
-					<div class="space-y-1">
-						<div class="flex items-center gap-2">
-							<Terminal class="h-5 w-5 text-[#0A2647]" />
-							<h2 class="text-xl font-bold text-[#0A2647]">
-								Google AI Studio System Prompt Kit (v2.4 Full Spectrum)
-							</h2>
+				<div class="space-y-4">
+					<h3 class="text-sm font-bold text-slate-900">เลือกจากรายการ</h3>
+					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-zone" class="text-sm font-semibold text-slate-700">รายการสั้น</Label
+								><code class="font-mono text-xs text-slate-500">Select</code>
+							</div>
+							<Select.Root type="single" bind:value={sampleZone}>
+								<Select.Trigger id="f-zone" class="w-full text-sm data-[size=default]:h-11">
+									<span class="truncate"
+										>{zoneOptions.find((o) => o.value === sampleZone)?.label ?? 'เลือกโซน'}</span
+									>
+								</Select.Trigger>
+								<Select.Content>
+									{#each zoneOptions as opt (opt.value)}
+										<Select.Item value={opt.value} label={opt.label}>{opt.label}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
 						</div>
-						<p class="text-xs text-slate-500">
-							คัดลอกข้อความด้านล่างนี้ไปวางในช่อง <strong>System Instructions</strong> ของ Google AI Studio
-							เพื่อให้โมเดลสร้าง UI ได้ตรงตามสเปกสากล ครอบคลุม a11y, UI states, Responsive, Motion, สี,
-							Typography, Spatial Scale, ⌘K Command Palette และ Offline Sync 100%
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-search" class="text-sm font-semibold text-slate-700"
+									>เลือกแบบค้นหา</Label
+								><code class="font-mono text-xs text-slate-500">ui/search-select</code>
+							</div>
+							<SearchSelect
+								items={zoneOptions}
+								bind:value={sampleSearch}
+								placeholder="พิมพ์ชื่อโซน"
+								emptyText="ไม่พบโซน"
+								class="h-11 w-full text-sm"
+								controlProps={{ id: 'f-search' }}
+							/>
+						</div>
+						<div class="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-3">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-tags" class="text-sm font-semibold text-slate-700"
+									>เลือกเป็นแท็ก</Label
+								><code class="font-mono text-xs text-slate-500">MasterTagInput</code>
+							</div>
+							<div
+								class="[&_li]:rounded-lg [&_li]:border-primary [&_li]:bg-primary/10 [&_li]:font-bold [&_li]:text-primary [&_li_button]:rounded-lg [&_li_button]:text-primary [&_li_button:hover]:bg-primary/10 [&_li_button:hover]:text-primary"
+							>
+								<MasterTagInput
+									id="f-tags"
+									items={tagOptions}
+									bind:value={sampleTags}
+									placeholder="เลือกหรือพิมพ์เพิ่ม"
+									searchPlaceholder="ค้นหาโรคประจำตัว"
+									listLabel="โรคประจำตัวที่เลือก"
+								/>
+							</div>
+						</div>
+					</div>
+				</div>
+				<div class="space-y-4">
+					<h3 class="text-sm font-bold text-slate-900">วันที่และเวลา</h3>
+					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-date" class="text-sm font-semibold text-slate-700">วันที่</Label><code
+									class="font-mono text-xs text-slate-500">DatePicker</code
+								>
+							</div>
+							<DatePicker
+								id="f-date"
+								bind:value={sampleDate}
+								format={formatThaiShortDate}
+								class="h-11 w-full text-sm"
+							/>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<Label for="f-time" class="text-sm font-semibold text-slate-700">เวลา</Label><code
+									class="font-mono text-xs text-slate-500">TimePicker</code
+								>
+							</div>
+							<TimePicker id="f-time" bind:value={sampleTime} class="h-11 w-full text-sm" />
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">ช่วงวันที่</span><code
+									class="font-mono text-xs text-slate-500">DateRangePicker</code
+								>
+							</div>
+							<DateRangePicker
+								from={sampleRange.from}
+								to={sampleRange.to}
+								onRangeChange={(next) => (sampleRange = next)}
+								ariaLabel="ช่วงวันที่"
+								class="h-11 min-w-0 text-sm [&_svg]:mr-1.5"
+							/>
+						</div>
+					</div>
+				</div>
+				<div class="space-y-4">
+					<h3 class="text-sm font-bold text-slate-900">ติ๊กและเปิดปิด</h3>
+					<div class="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">เลือกได้หลายข้อ</span><code
+									class="font-mono text-xs text-slate-500">Checkbox</code
+								>
+							</div>
+							<div class="flex min-h-11 items-center gap-3">
+								<Checkbox id="chk-special" bind:checked={needSpecialCare} /><Label
+									for="chk-special"
+									class="text-sm">ขอเตียงพยาบาล</Label
+								>
+							</div>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">เลือกได้ข้อเดียว</span><code
+									class="font-mono text-xs text-slate-500">RadioGroup</code
+								>
+							</div>
+							<RadioGroup.Root
+								bind:value={sampleMeal}
+								aria-label="ประเภทอาหาร"
+								class="flex min-h-11 flex-wrap items-center gap-5"
+							>
+								<div class="flex items-center gap-2">
+									<RadioGroup.Item value="normal" id="r-normal" /><Label
+										for="r-normal"
+										class="text-sm">ทั่วไป</Label
+									>
+								</div>
+								<div class="flex items-center gap-2">
+									<RadioGroup.Item value="halal" id="r-halal" /><Label for="r-halal" class="text-sm"
+										>ฮาลาล</Label
+									>
+								</div>
+							</RadioGroup.Root>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">เปิดหรือปิด</span><code
+									class="font-mono text-xs text-slate-500">Switch</code
+								>
+							</div>
+							<div class="flex min-h-11 items-center gap-3">
+								<Switch id="sw-notify" bind:checked={isNotifyOn} /><Label
+									for="sw-notify"
+									class="text-sm">รับการแจ้งเตือน</Label
+								>
+							</div>
+						</div>
+						<div class="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-3">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">เลือกสถานะ ได้ข้อเดียว</span
+								><code class="font-mono text-xs text-slate-500">ToggleGroup</code>
+							</div>
+							<ToggleGroup.Root
+								type="single"
+								variant="outline"
+								size="sm"
+								spacing={1}
+								class="flex-wrap"
+								aria-label="สถานะ"
+								bind:value={() => sampleStatus, (v) => v && (sampleStatus = v)}
+							>
+								{#each statusChoices as opt (opt.value)}
+									<ToggleGroup.Item
+										value={opt.value}
+										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold {opt.activeClass}"
+									>
+										<opt.icon class="size-3.5" aria-hidden="true" />
+										{opt.label}
+									</ToggleGroup.Item>
+								{/each}
+							</ToggleGroup.Root>
+							<p class="text-xs text-slate-500">ใช้ในหน้าประเมินความพร้อมศูนย์</p>
+						</div>
+						<div class="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-3">
+							<div class="flex items-baseline justify-between gap-2">
+								<span class="text-sm font-semibold text-slate-700">เลือกประเภท ได้หลายข้อ</span
+								><code class="font-mono text-xs text-slate-500">ToggleGroup</code>
+							</div>
+							<ToggleGroup.Root
+								type="multiple"
+								variant="outline"
+								size="sm"
+								spacing={1}
+								class="flex-wrap"
+								aria-label="ประเภทของที่เก็บได้"
+								bind:value={sampleTypes}
+							>
+								{#each typeChoices as label (label)}
+									<ToggleGroup.Item
+										value={label}
+										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-primary/5 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:font-bold data-[state=on]:text-primary"
+									>
+										{#if sampleTypes.includes(label)}<Check
+												class="size-3.5"
+												aria-hidden="true"
+											/>{/if}
+										{label}
+									</ToggleGroup.Item>
+								{/each}
+							</ToggleGroup.Root>
+							<p class="text-xs text-slate-500">
+								ปุ่มแบบเดียวกับข้างบน ตัวที่เลือกมีเครื่องหมายถูก
+							</p>
+						</div>
+					</div>
+				</div>
+			</div>
+		</section>
+
+		<!-- 9. ป้ายสถานะ -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<HeartPulse class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">9. ป้ายสถานะ</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">ทุกป้ายมีขอบ ไอคอน และคำบอกสถานะ</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('badges')}>
+						<Code />
+						<span>{showCode.badges ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.badges, 'Badges Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.badges}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.badges}</pre>
+				</div>
+			{/if}
+
+			<div class="flex flex-wrap items-center gap-2.5">
+				<ReadinessStatusBadge verdict="ready" />
+				<ReadinessStatusBadge verdict="conditional_pass" />
+				<ReadinessStatusBadge verdict="not_ready" />
+				<ReadinessStatusBadge verdict="pending_improvement" />
+				<ReadinessStatusBadge />
+			</div>
+		</section>
+
+		<!-- 10. กล่องแจ้งเตือน -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<AlertTriangle class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">10. กล่องแจ้งเตือน</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						ใช้ไอคอนคู่กับข้อความ บอกว่าเกิดอะไรขึ้นและต้องทำอะไรต่อ
+					</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('alerts')}>
+						<Code />
+						<span>{showCode.alerts ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.alerts, 'Alerts Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.alerts}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.alerts}</pre>
+				</div>
+			{/if}
+
+			<div class="space-y-3">
+				<Alert.Root variant="destructive" class="border-destructive/40 bg-destructive/5">
+					<AlertCircle />
+					<Alert.Title>บันทึกข้อมูลไม่สำเร็จ</Alert.Title>
+					<Alert.Description>ตรวจสอบเน็ตแล้วลองใหม่</Alert.Description>
+				</Alert.Root>
+				<SystemBanner variant="warning" message="เชื่อมต่อฐานข้อมูลไม่ได้" fixed={false} />
+			</div>
+		</section>
+
+		<!-- 11. การ์ด -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<LayoutGrid class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">11. การ์ด</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">ใช้แสดงตัวเลขสรุป กดเลือกเพื่อกรองรายการได้</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('cards')}>
+						<Code />
+						<span>{showCode.cards ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.cards, 'Card Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.cards}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.cards}</pre>
+				</div>
+			{/if}
+
+			<div class="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-10">
+				<ul class="list-disc space-y-4 pl-5 text-sm text-slate-600 marker:text-slate-400">
+					<li>
+						<strong class="text-slate-900">การ์ดขาวบนพื้นสีอ่อน</strong> — หน้างานใช้พื้นสีอ่อนของฝ่าย
+						เช่น ฟ้าอ่อน (#E4F0FF) หน้าอื่นใช้เทาอ่อน (#F8FAFC)
+					</li>
+					<li>
+						<strong class="text-slate-900">ชื่อซ้าย ไอคอนขวา</strong> — ชื่อการ์ดและไอคอนใช้สีเดียวกัน
+						ไอคอนอยู่ในกล่องสีอ่อน
+					</li>
+					<li>
+						<strong class="text-slate-900">ตัวเลขเด่นที่สุด</strong> — ตัวเลขใหญ่และหนา หน่วยตัวเล็กอยู่ข้าง
+						ๆ คำอธิบายสั้น ๆ อยู่บรรทัดล่าง
+					</li>
+					<li>
+						<strong class="text-slate-900">ใบที่เลือกมีขอบสีรอบใบ</strong> — พื้นเป็นสีอ่อนด้วย ใบที่ไม่ได้เลือกใช้ขอบเทาบาง
+						ไม่ใช้แถบสีด้านเดียว
+					</li>
+				</ul>
+
+				<div class="grid content-center gap-4 rounded-xl bg-domain-registration-subtle p-6">
+					{#each specCards as c (c.title)}
+						<Card.Root class="gap-2 p-4 shadow-2xs {c.card}">
+							<div class="flex items-center justify-between gap-2">
+								<h3 class="text-sm font-semibold {c.titleColor}">{c.title}</h3>
+								<span class="flex size-7 items-center justify-center rounded-lg {c.iconBox}">
+									<c.icon class="size-4" aria-hidden="true" />
+								</span>
+							</div>
+							<div>
+								<p class="text-2xl font-bold tracking-tight text-slate-900 tabular-nums">
+									{c.value} <span class="text-xs font-normal text-slate-500">คน</span>
+								</p>
+								<p class="text-xs text-slate-500">{c.note}</p>
+							</div>
+						</Card.Root>
+					{/each}
+				</div>
+			</div>
+		</section>
+
+		<!-- 12. ตาราง -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Users class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">12. ตาราง</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">ค้นหาและตัวกรองอยู่กล่องบน ตารางอยู่กล่องล่าง</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('tables')}>
+						<Code />
+						<span>{showCode.tables ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.tables, 'Table Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.tables}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.tables}</pre>
+				</div>
+			{/if}
+
+			<form
+				class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:grid-cols-2 lg:grid-cols-3"
+				onsubmit={searchTable}
+			>
+				<div class="space-y-1.5">
+					<Label for="t-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label>
+					<Input
+						id="t-name"
+						bind:value={tableName}
+						placeholder="เช่น โรงเรียนเทศบาล"
+						class="h-11"
+					/>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="t-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
+					<Select.Root type="single" bind:value={tableVerdict}>
+						<Select.Trigger id="t-status" class="w-full data-[size=default]:h-11">
+							{verdictOptions.find((o) => o.value === tableVerdict)?.label ?? 'ทั้งหมด'}
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="" label="ทั้งหมด" />
+							{#each verdictOptions as option (option.value)}
+								<Select.Item value={option.value} label={option.label} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				</div>
+				<div class="space-y-1.5">
+					<Label for="t-from" class="text-sm font-semibold text-slate-700"
+						>อัปเดตตั้งแต่วันที่</Label
+					>
+					<DatePicker
+						id="t-from"
+						bind:value={tableFrom}
+						format={formatThaiShortDate}
+						class="h-11"
+					/>
+				</div>
+				<div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row-reverse lg:col-span-3">
+					<Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
+					<Button
+						type="button"
+						variant="outline"
+						class="h-11 w-full sm:w-auto"
+						onclick={clearTable}
+					>
+						ล้างตัวกรอง
+					</Button>
+				</div>
+			</form>
+
+			<div class="space-y-4">
+				{#if tableFiltered.length === 0}
+					<p
+						class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
+						role="status"
+					>
+						ไม่พบรายการ
+					</p>
+				{:else}
+					<Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+						<Table.Header class="bg-slate-50">
+							<Table.Row class="hover:bg-transparent">
+								<Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
+								<Table.Head class="px-4 text-right text-xs font-semibold text-slate-600"
+									>รับได้ (คน)</Table.Head
+								>
+								<Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
+								<Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
+								<Table.Head class="px-4 text-right text-xs font-semibold text-slate-600"
+									>จัดการ</Table.Head
+								>
+							</Table.Row>
+						</Table.Header>
+						<Table.Body>
+							{#each tableRows as row (row.name)}
+								<Table.Row>
+									<Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
+									<Table.Cell class="px-4 text-right tabular-nums"
+										>{row.capacity.toLocaleString()}</Table.Cell
+									>
+									<Table.Cell class="px-4"
+										><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell
+									>
+									<Table.Cell class="px-4 tabular-nums"
+										>{formatThaiShortDate(row.updated)}</Table.Cell
+									>
+									<Table.Cell class="px-4 text-right">
+										<Button variant="ghost" class="h-11">แก้ไข</Button>
+									</Table.Cell>
+								</Table.Row>
+							{/each}
+						</Table.Body>
+					</Table.Root>
+					<div class="space-y-2">
+						<PaginationControls
+							bind:page={tablePage}
+							count={tableFiltered.length}
+							perPage={TABLE_PAGE_SIZE}
+							class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+						/>
+						<p class="text-center text-sm text-slate-500 tabular-nums">
+							ทั้งหมด {tableFiltered.length.toLocaleString('th-TH')} รายการ
 						</p>
 					</div>
+				{/if}
+			</div>
+		</section>
 
-					<button
-						onclick={() => copySnippet(AI_STUDIO_SYSTEM_PROMPT, 'AI Studio System Prompt')}
-						class="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0A2647] px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition-all hover:bg-[#051930] active:scale-95"
+		<!-- 13. หน้าต่างซ้อนและข้อความแจ้งผล -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<ShieldAlert class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">13. หน้าต่างซ้อนและข้อความแจ้งผล</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						หน้าต่างซ้อนมีแค่หัวข้อกับคำอธิบาย ปุ่มยกเลิกอยู่ซ้าย ปุ่มหลักอยู่ขวา
+					</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('dialogs')}>
+						<Code />
+						<span>{showCode.dialogs ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.dialogs, 'Dialog Snippet')}
 					>
-						{#if copiedKey === 'AI Studio System Prompt'}
-							<Check class="h-3.5 w-3.5 text-emerald-400" />
-							<span>คัดลอกเรียบร้อย!</span>
-						{:else}
-							<Copy class="h-3.5 w-3.5" />
-							<span>คัดลอก System Prompt</span>
-						{/if}
-					</button>
+						<Copy />
+						<span>Copy</span>
+					</Button>
 				</div>
+			</div>
 
-				<div class="relative">
-					<pre
-						class="max-h-[700px] overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-6 font-mono text-xs leading-relaxed whitespace-pre-wrap text-slate-300">{AI_STUDIO_SYSTEM_PROMPT}</pre>
+			{#if showCode.dialogs}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.dialogs}</pre>
 				</div>
-			</section>
-		{/if}
+			{/if}
+
+			<div class="flex flex-wrap items-center gap-3">
+				<Dialog.Root bind:open={isDialogOpen}>
+					<Dialog.Trigger>
+						{#snippet child({ props })}
+							<Button variant="outline" class="h-11" {...props}>เปิดหน้าต่าง</Button>
+						{/snippet}
+					</Dialog.Trigger>
+					<Dialog.Content>
+						<Dialog.Header>
+							<Dialog.Title>บันทึกการแก้ไข?</Dialog.Title>
+							<Dialog.Description>ข้อมูลใหม่จะแทนที่ข้อมูลเดิมของศูนย์นี้</Dialog.Description>
+						</Dialog.Header>
+						<Dialog.Footer>
+							<Button variant="outline" class="h-11" onclick={() => (isDialogOpen = false)}
+								>ยกเลิก</Button
+							>
+							<Button
+								class="h-11"
+								onclick={() => {
+									isDialogOpen = false;
+									toast.success('บันทึกแล้ว');
+								}}>บันทึก</Button
+							>
+						</Dialog.Footer>
+					</Dialog.Content>
+				</Dialog.Root>
+				<Button variant="outline" class="h-11" onclick={() => toast.success('บันทึกแล้ว')}
+					>แจ้งว่าสำเร็จ</Button
+				>
+				<Button
+					variant="outline"
+					class="h-11"
+					onclick={() => toast.error('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}>แจ้งว่าไม่สำเร็จ</Button
+				>
+			</div>
+		</section>
+
+		<!-- 14. หัวหน้าเพจ แท็บ และปุ่ม -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Compass class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">14. หัวหน้าเพจ แท็บ และปุ่ม</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						หัวหน้าเพจมี 2 แบบ: ส่วนลงทะเบียน และหน้าหลังบ้านอื่น ปุ่มหลักอยู่ขวาทั้งคู่
+					</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('navigation')}>
+						<Code />
+						<span>{showCode.navigation ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.navigation, 'Navigation Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.navigation}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.navigation}</pre>
+				</div>
+			{/if}
+
+			<div class="space-y-6">
+				<div class="space-y-2">
+					<h3 class="text-sm font-bold text-slate-900">แบบที่ 1 ส่วนลงทะเบียน</h3>
+					<div class="rounded-xl bg-domain-registration-subtle p-6">
+						<header class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+							<div class="flex items-center gap-3">
+								<Button
+									href="/design-system"
+									variant="outline"
+									size="icon"
+									class="size-11 shrink-0 rounded-full bg-white shadow-2xs"
+									aria-label="ย้อนกลับ"
+								>
+									<ArrowLeft />
+								</Button>
+								<div>
+									<div class="flex items-center gap-2">
+										<ClipboardList
+											class="size-6 shrink-0 text-domain-registration"
+											aria-hidden="true"
+										/>
+										<h4 class="text-2xl font-bold tracking-tight text-slate-900 md:text-3xl">
+											ทะเบียนผู้พักพิง
+										</h4>
+									</div>
+									<p class="mt-0.5 text-sm text-slate-500">รับรายงานตัวและลงทะเบียนหน้างาน</p>
+								</div>
+							</div>
+							<Button class="h-11"><UserPlus /> ลงทะเบียน</Button>
+						</header>
+					</div>
+				</div>
+				<div class="space-y-2">
+					<h3 class="text-sm font-bold text-slate-900">แบบที่ 2 หน้าหลังบ้านอื่น</h3>
+					<div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC]">
+						<StaffPageShell
+							title="จัดการผู้ใช้งานและสิทธิ์"
+							description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน"
+						>
+							{#snippet actions()}
+								<Button class="h-11"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
+							{/snippet}
+							<Tabs.Root value="overview">
+								<Tabs.List
+									class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0"
+								>
+									<Tabs.Trigger
+										value="overview"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										>ภาพรวม</Tabs.Trigger
+									>
+									<Tabs.Trigger
+										value="people"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										>ผู้พักพิง</Tabs.Trigger
+									>
+									<Tabs.Trigger
+										value="stock"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										>คลังสิ่งของ</Tabs.Trigger
+									>
+								</Tabs.List>
+							</Tabs.Root>
+						</StaffPageShell>
+					</div>
+				</div>
+				<div class="flex flex-wrap items-center gap-2.5">
+					<Button class="h-11">ปุ่มหลัก</Button>
+					<Button variant="outline" class="h-11">ปุ่มรอง</Button>
+					<Button variant="destructive" class="h-11">ลบ</Button>
+				</div>
+			</div>
+		</section>
 	</div>
 </div>
-
-<!-- Global Civic Command Palette Modal -->
-<CivicCommandPalette bind:open={isCommandPaletteOpen} />
