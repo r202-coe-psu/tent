@@ -3,24 +3,29 @@
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
-	import { Label } from '$lib/components/ui/label/index.js';
-	import { CONSENT_BLOCK_I18N } from '$lib/features/consent';
+	import { CONSENT_BLOCK_I18N, ConsentRecord } from '$lib/features/consent';
 	import type { AuthorContext } from '$lib/db/model';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import EvacueeProfileCard from './evacuee-profile-card.svelte';
-	import type { Evacuee } from '../../domain/people';
+	import { formatPersonName, type Evacuee } from '../../domain/people';
 	import { canShowInSearch, showingNeedsFullNotice } from '../../domain/search-visibility';
 	import { useSetSearchVisibility } from '../../application/queries';
 
 	let {
 		evacuee,
+		householdMembers = [],
+		profileHref,
 		readonly,
 		shelterStatus,
 		getAuthorContext
 	}: {
 		evacuee: Evacuee;
+		/** The consent giver is always in the same household. */
+		householdMembers?: readonly Evacuee[];
+		/** Profile URL of another evacuee, on the same surface as this page. */
+		profileHref: (evacueeId: string) => string;
 		readonly: boolean;
 		/** The shelter's operation status; `undefined` while it loads. */
 		shelterStatus: string | null | undefined;
@@ -31,6 +36,19 @@
 	const consent = $derived(getTranslation(CONSENT_BLOCK_I18N, langState.current));
 	const mutation = useSetSearchVisibility();
 
+	const giver = $derived(
+		householdMembers.find((member) => member._id === evacuee.consent?.giver_evacuee_id)
+	);
+	const consentedFor = $derived(
+		householdMembers.filter(
+			(member) => member._id !== evacuee._id && member.consent?.giver_evacuee_id === evacuee._id
+		)
+	);
+	const toPerson = (person: Evacuee) => ({
+		id: person._id,
+		name: formatPersonName(person),
+		href: profileHref(person._id)
+	});
 	const visible = $derived(!evacuee.privacy?.search_excluded);
 	const closed = $derived(shelterStatus === 'closed');
 	const showBlocked = $derived(!visible && !canShowInSearch(shelterStatus));
@@ -64,24 +82,24 @@
 </script>
 
 <EvacueeProfileCard title={t.title} icon={ShieldCheck} tab="consent">
-	<div class="flex items-center justify-between gap-4">
-		<div class="min-w-0 space-y-0.5">
-			<Label for="search-visibility" class="text-sm font-semibold text-slate-700">
-				{t.searchLabel}
-			</Label>
-			<p class="text-sm text-slate-500">
-				{visible ? t.visibleHint : t.hiddenHint}
-			</p>
-			{#if closed && !visible}
-				<p class="text-sm text-slate-500">{t.closedShowBlocked}</p>
-			{/if}
-		</div>
-		<Switch
-			id="search-visibility"
-			disabled={readonly || mutation.isPending || showBlocked}
-			bind:checked={() => visible, (next) => (pending = next)}
-		/>
-	</div>
+	<ConsentRecord
+		consent={evacuee.consent ?? null}
+		searchExcluded={!visible}
+		giver={giver && toPerson(giver)}
+		consentedFor={consentedFor.map(toPerson)}
+	>
+		{#snippet searchControl()}
+			<Switch
+				aria-label={consent.summary.search}
+				class="after:-inset-y-3.5"
+				disabled={readonly || mutation.isPending || showBlocked}
+				bind:checked={() => visible, (next) => (pending = next)}
+			/>
+		{/snippet}
+	</ConsentRecord>
+	{#if closed && !visible}
+		<p class="mt-3 text-sm text-slate-500">{t.closedShowBlocked}</p>
+	{/if}
 </EvacueeProfileCard>
 
 <AlertDialog.Root
