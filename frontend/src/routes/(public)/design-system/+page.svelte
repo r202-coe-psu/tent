@@ -855,7 +855,7 @@
 			<div class="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
 				<div class="space-y-3">
 					<h1 class="text-3xl font-extrabold tracking-tight text-[#0A2647] sm:text-4xl">
-						มาตรฐานหน้าจอ (Design System)
+						Design System
 					</h1>
 					<p class="max-w-3xl text-base text-slate-600">
 						รวมแบบที่ทุกหน้าในเว็บต้องใช้เหมือนกัน เช่น การ์ด ปุ่ม สี และฟอร์ม ดูตัวอย่างแล้วกด View
