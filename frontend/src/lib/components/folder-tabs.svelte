@@ -40,13 +40,14 @@
 </script>
 
 <!-- Folder tabs, N equal columns; the panel below is attached to the active tab.
-     Compact / stacked sizes follow the row's own width, not the viewport. -->
+     Compact / stacked sizes follow the row's own width, not the viewport. A phone-width row
+     wraps into whole cards, three to a line, so no name is cut off. -->
 <div class="@container relative z-[1] min-w-0">
 	<div
 		role="tablist"
 		aria-label={ariaLabel}
-		style="grid-template-columns: repeat({tabs.length}, minmax(0, 1fr))"
-		class="grid min-w-0 items-stretch gap-2 @max-[1200px]:gap-1"
+		style="--tab-cols: {tabs.length}; --tab-cols-narrow: {Math.min(tabs.length, 3)}"
+		class="grid min-w-0 grid-cols-[repeat(var(--tab-cols),minmax(0,1fr))] items-stretch gap-2 @max-[1200px]:gap-1 @max-[400px]:mb-2 @max-[400px]:grid-cols-[repeat(var(--tab-cols-narrow),minmax(0,1fr))] @max-[400px]:gap-2"
 	>
 		{#each tabs as tab, index (tab.id)}
 			{@const selected = tab.id === active}
@@ -64,6 +65,7 @@
 					'relative flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden px-3 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
 					'@max-[1200px]:min-h-14 @max-[1200px]:gap-2 @max-[1200px]:px-2.5 @max-[1200px]:py-2 @max-[1200px]:whitespace-nowrap',
 					'@max-[860px]:flex-col @max-[860px]:justify-center @max-[860px]:gap-1 @max-[860px]:px-1 @max-[860px]:text-center @max-[860px]:text-xs',
+					'@max-[400px]:mb-0 @max-[400px]:rounded-xl @max-[400px]:border-b @max-[400px]:border-b-slate-200',
 					folderTabClass(tab.tone, selected, detached)
 				]}
 			>

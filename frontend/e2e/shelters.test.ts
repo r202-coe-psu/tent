@@ -1203,4 +1203,27 @@ test.describe('Shelter Form — Tab navigation', () => {
 		await expect(page.locator('#tab-site')).toBeFocused();
 		await expect(page.locator('#panel-site')).toBeVisible();
 	});
+
+	test('create form on a phone: no tab name is cut off and Save stays reachable', async ({
+		page
+	}) => {
+		await injectSession(page, SA, sessions[SA.name]);
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('http://localhost:4173/back-office/shelters/create');
+		await expect(page.getByRole('tab')).toHaveCount(5);
+		await expect(page.getByRole('button', { name: 'บันทึกข้อมูล' })).toBeVisible();
+
+		for (const width of [320, 375, 480, 640]) {
+			await page.setViewportSize({ width, height: 640 });
+			const cutOff = await page.getByRole('tab').evaluateAll((tabs) =>
+				tabs
+					.filter((tab) => {
+						const label = tab.querySelector('.truncate')!;
+						return label.scrollWidth > label.clientWidth;
+					})
+					.map((tab) => tab.id)
+			);
+			expect(cutOff, `cut off at ${width}px`).toEqual([]);
+		}
+	});
 });

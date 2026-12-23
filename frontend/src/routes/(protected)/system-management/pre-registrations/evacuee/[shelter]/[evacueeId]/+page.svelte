@@ -30,7 +30,7 @@
 </svelte:head>
 
 {#if shelterReady && evacueeId}
-	<div class="contents" style="--profile-sticky-top: 4rem">
+	<div class="contents" style="--profile-sticky-top: calc(4rem + env(safe-area-inset-top, 0px))">
 		<EvacueeProfilePage {evacueeId}>
 			{#snippet backLink()}
 				<button
