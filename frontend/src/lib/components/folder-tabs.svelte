@@ -65,7 +65,7 @@
 					'relative flex min-h-16 min-w-0 cursor-pointer items-center gap-2.5 overflow-hidden px-3 py-2.5 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset',
 					'@max-[1200px]:min-h-14 @max-[1200px]:gap-2 @max-[1200px]:px-2.5 @max-[1200px]:py-2 @max-[1200px]:whitespace-nowrap',
 					'@max-[860px]:flex-col @max-[860px]:justify-center @max-[860px]:gap-1 @max-[860px]:px-1 @max-[860px]:text-center @max-[860px]:text-xs',
-					'@max-[400px]:mb-0 @max-[400px]:rounded-xl @max-[400px]:border-b @max-[400px]:border-b-slate-200',
+					'@max-[400px]:mb-0 @max-[400px]:rounded-xl @max-[400px]:border-b',
 					folderTabClass(tab.tone, selected, detached)
 				]}
 			>
@@ -87,7 +87,7 @@
 						{#if tab.status.kind === 'invalid'}
 							<AlertCircle class="size-4 text-red-600" aria-hidden="true" />
 						{:else}
-							<span class="block size-2.5 rounded-full bg-amber-500"></span>
+							<span class="block size-2.5 rounded-full bg-amber-500" aria-hidden="true"></span>
 						{/if}
 					</span>
 				{/if}
