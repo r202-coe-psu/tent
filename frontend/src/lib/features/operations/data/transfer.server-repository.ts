@@ -51,6 +51,11 @@ const HTTP_CREATED = 201;
 const HTTP_NOT_FOUND = 404;
 const HTTP_FORBIDDEN = 403;
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_INTERNAL_ERROR = 500;
+
+const LEDGER_PAGE_SIZE = 1000;
+/** Safety cap of 100,000 rows; a longer ledger blocks the dispatch instead of being cut short. */
+const LEDGER_MAX_PAGES = 100;
 
 export class TransferServerRepositoryError extends Error {
 	constructor(
@@ -69,6 +74,7 @@ interface MangoFindResponse {
 	// type-checks against an `unknown` element type (interfaces aren't implicitly index-signature
 	// compatible the way `type` aliases are).
 	docs: unknown[];
+	bookmark?: string;
 	warning?: string;
 }
 
@@ -155,6 +161,36 @@ export class TransferServerRepository {
 		return (data.docs || []).length > 0;
 	}
 
+	/** Every ledger row of `itemIds`, or a throw: a balance summed from part of the ledger can be
+	 * wrong in either direction (#1738). */
+	private async readFullLedger(dbName: string, itemIds: string[]): Promise<StockLedger[]> {
+		const ledger: StockLedger[] = [];
+		let bookmark: string | undefined;
+		for (let page = 0; page < LEDGER_MAX_PAGES; page++) {
+			const { status, data } = await this.couchPost<MangoFindResponse>(dbName, '/_find', {
+				selector: { type: 'stock_ledger', item_id: { $in: itemIds } },
+				limit: LEDGER_PAGE_SIZE,
+				...(bookmark ? { bookmark } : {})
+			});
+			if (status !== HTTP_OK) {
+				throw new TransferServerRepositoryError(
+					'Failed to read stock ledger for balance check',
+					status,
+					data
+				);
+			}
+			const docs = data.docs || [];
+			ledger.push(...docs.filter(isStockLedger));
+			if (docs.length < LEDGER_PAGE_SIZE) return ledger;
+			if (!data.bookmark || data.bookmark === bookmark) break;
+			bookmark = data.bookmark;
+		}
+		throw new TransferServerRepositoryError(
+			'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจยอดคงเหลือไม่ได้และยังไม่ได้ส่งมอบ กรุณาแจ้งผู้ดูแลระบบ',
+			HTTP_INTERNAL_ERROR
+		);
+	}
+
 	/** Mirrors `OperationsRemoteRepository.distributeStock`'s balance check (same non-atomic
 	 * read-then-write caveat), run against the source shelter's own DB via admin access. */
 	private async assertSufficientStock(
@@ -163,18 +199,7 @@ export class TransferServerRepository {
 	): Promise<void> {
 		const db = shelterDbName(shelterCode);
 		const itemIds = items.map((i) => i.item_id);
-		const { status, data } = await this.couchPost<MangoFindResponse>(db, '/_find', {
-			selector: { type: 'stock_ledger', item_id: { $in: itemIds } },
-			limit: 10000
-		});
-		if (status !== HTTP_OK) {
-			throw new TransferServerRepositoryError(
-				'Failed to read stock ledger for balance check',
-				status,
-				data
-			);
-		}
-		const ledger = (data.docs || []).filter(isStockLedger);
+		const ledger = await this.readFullLedger(db, itemIds);
 		const balances = stockBalance(ledger);
 		for (const item of items) {
 			const currentQty = balances.get(item.item_id) ?? '0';

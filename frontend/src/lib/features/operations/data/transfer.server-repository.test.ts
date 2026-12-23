@@ -294,6 +294,90 @@ describe('TransferServerRepository', () => {
 		).rejects.toMatchObject({ status: 422 });
 	});
 
+	describe('stock check on a ledger longer than one page (#1738)', () => {
+		const ledgerRow = (qty: string) => ({
+			type: 'stock_ledger',
+			item_id: 'item:rice',
+			qty,
+			reason: 'receive'
+		});
+
+		/** Serves the balance `_find` through `findLedger` and records every write. */
+		function mockCouch(findLedger: (query: { limit: number; bookmark?: string }) => unknown) {
+			const writes: string[] = [];
+			adminRaw.mockImplementation(async (path: string, method: string, body?: unknown) => {
+				const decoded = decodeURIComponent(path);
+				if (method === 'GET' && decoded === `/central_ops/${TRANSFER_ID}`) {
+					return { status: 200, data: requestedTransfer() };
+				}
+				if (method === 'POST' && decoded === '/shelter_sh001/_find') {
+					if (isFindWithField(body, 'ref_id')) return { status: 200, data: { docs: [] } };
+					return {
+						status: 200,
+						data: findLedger(body as unknown as { limit: number; bookmark?: string })
+					};
+				}
+				if (method === 'PUT' && decoded !== '/central_ops') {
+					writes.push(decoded);
+					return { status: 201, data: { ok: true, id: 'x', rev: '2-shipped' } };
+				}
+				return { status: 200, data: {} };
+			});
+			return writes;
+		}
+
+		function pagedLedger(rows: unknown[]) {
+			return ({ limit, bookmark }: { limit: number; bookmark?: string }) => {
+				const start = Number(bookmark ?? 0);
+				const docs = rows.slice(start, start + limit);
+				return { docs, bookmark: docs.length ? String(start + docs.length) : 'nil' };
+			};
+		}
+
+		const dispatch = () =>
+			new TransferServerRepository('central_ops', 'SH001').transition(
+				TRANSFER_ID,
+				'shipped',
+				'Staff A',
+				'SH001',
+				DISPATCH_OPTS
+			);
+
+		it('rejects when an issue past row 10,000 leaves too little stock', async () => {
+			const rows = [...Array.from({ length: 10_000 }, () => ledgerRow('1')), ledgerRow('-9950')];
+			const writes = mockCouch(pagedLedger(rows));
+
+			await expect(dispatch()).rejects.toMatchObject({ status: 422 });
+			expect(writes).toEqual([]);
+		});
+
+		it('dispatches when the receipt that covers the transfer is past row 10,000', async () => {
+			const rows = [
+				...Array.from({ length: 10_000 }, (_, i) => ledgerRow(i % 2 ? '-1' : '1')),
+				ledgerRow('100')
+			];
+			const writes = mockCouch(pagedLedger(rows));
+
+			await expect(dispatch()).resolves.toMatchObject({ status: 'shipped' });
+			expect(writes.some((path) => path.startsWith('/shelter_sh001/stock_ledger:'))).toBe(true);
+		});
+
+		it.each([
+			['the bookmark stops moving', () => 'stuck'],
+			['a full page has no bookmark', () => undefined],
+			['the ledger never ends', (page: number) => `b${page}`]
+		])('refuses to dispatch, writing nothing, when %s', async (_case, bookmarkOf) => {
+			let page = 0;
+			const writes = mockCouch(({ limit }) => ({
+				docs: Array.from({ length: limit }, () => ledgerRow('1')),
+				bookmark: bookmarkOf(++page)
+			}));
+
+			await expect(dispatch()).rejects.toMatchObject({ status: 500 });
+			expect(writes).toEqual([]);
+		});
+	});
+
 	it('dispatches: writes transfer_out ledger to the source shelter and updates central status', async () => {
 		const doc = requestedTransfer();
 		const putCalls: { path: string; body: unknown }[] = [];
