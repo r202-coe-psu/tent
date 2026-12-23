@@ -21,6 +21,16 @@ export const SHELTER_TAB_LABELS: Record<ShelterTabId, string> = {
 	history: 'ประวัติการแก้ไข'
 };
 
+/** For a tab row too narrow for the full labels. */
+export const SHELTER_TAB_SHORT_LABELS: Record<ShelterTabId, string> = {
+	general: 'ทั่วไป',
+	features: 'ฟีเจอร์',
+	'service-points': 'จุดบริการ',
+	site: 'สถานที่',
+	policy: 'นโยบาย',
+	history: 'ประวัติ'
+};
+
 export const SHELTER_TAB_SAVE_LABELS: Record<ShelterTabId, string> = {
 	general: 'บันทึกข้อมูลทั่วไป',
 	features: 'บันทึกการตั้งค่าฟีเจอร์',

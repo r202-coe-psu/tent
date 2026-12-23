@@ -15,6 +15,7 @@ export { PUBLIC_SHELTER_MAP_I18N } from './i18n/public-shelter-map';
 export type { Language } from './i18n/common';
 export { PUBLIC_BOOKING_I18N } from './i18n/public-booking';
 export { PUBLIC_BOOKING_FORM_I18N } from './i18n/public-booking-form';
+export { REGISTRATION_WIZARD_I18N } from './i18n/registration-wizard';
 export { PUBLIC_BOOKING_TICKET_I18N } from './i18n/public-booking-ticket';
 export { PUBLIC_PRE_REGISTER_I18N, PUBLIC_TICKET_HISTORY_I18N } from './i18n/public-pre-register';
 export { PUBLIC_DONATIONS_I18N } from './i18n/public-donations';

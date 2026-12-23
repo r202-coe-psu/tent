@@ -17,6 +17,7 @@ import {
 	listShelterMasters,
 	updateMaster
 } from './shelters.admin';
+import { registrySheltersPath } from './registry-design';
 
 describe('buildSecurityMutationLock', () => {
 	it('writes a regular CouchDB type field instead of the reserved _type member', () => {
@@ -311,7 +312,7 @@ describe('listShelterMasters public visibility (#1515)', () => {
 	it('reads every master through _all_docs when no visibility is asked for', async () => {
 		adminRawMock.mockResolvedValue({ status: 200, data: { rows: [] } });
 		await listShelterMasters();
-		expect(adminRawMock).toHaveBeenCalledWith('/registry/_all_docs?include_docs=true', 'GET');
+		expect(adminRawMock).toHaveBeenCalledWith(registrySheltersPath(), 'GET');
 	});
 
 	it('leaves a deleted shelter out of both visibility filters (CR-277 FR-4)', async () => {

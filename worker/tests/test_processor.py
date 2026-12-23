@@ -799,3 +799,20 @@ async def test_a_received_booking_settles_its_shortfall(
         assert settle_shelved.await_args.args == (couch, "SH001")
     else:
         settle_shelved.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_process_audit_change_only_moves_the_checkpoint():
+    """Audit entries stay in their own database; nothing is copied out of it."""
+    couch = AsyncMock()
+    change = {
+        "seq": 7,
+        "id": "audit:01",
+        "doc": {"_id": "audit:01", "type": "audit", "target_type": "evacuee"},
+    }
+    with patch(
+        "worker.couch.processor.save_checkpoint", new_callable=AsyncMock
+    ) as save_cp:
+        await process_change(couch, "shelter_sh001", change)
+    save_cp.assert_awaited_once_with("shelter_sh001", 7)
+    assert couch.mock_calls == []

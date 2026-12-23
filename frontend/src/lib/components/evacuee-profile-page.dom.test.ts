@@ -103,7 +103,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 }));
 vi.mock('$lib/features/audit-log/application/queries', () => ({
 	useAuditLog: () => ({
-		data: { pages: [{ items: [], next_cursor: null }] },
+		data: { pages: [{ items: [], total: 0, capped: false }] },
 		isLoading: false,
 		isError: false,
 		hasNextPage: false,

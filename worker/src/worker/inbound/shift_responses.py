@@ -10,13 +10,13 @@ composed earlier. A conflict simply leaves the row unsynced for the next pass.
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import UTC, datetime
 
 from tent_model.shift_response_buffer import ShiftResponseBuffer
 
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
 
 logger = logging.getLogger(__name__)
@@ -71,18 +71,18 @@ async def _apply_response(couch: CouchClient, response: ShiftResponseBuffer) -> 
     return True
 
 
-async def run_shift_response_inbound_loop(
-    couch: CouchClient, *, stop_event: asyncio.Event
-) -> None:
-    while not stop_event.is_set():
-        try:
-            pending = await ShiftResponseBuffer.find(
-                ShiftResponseBuffer.synced_to_couch == False
-            ).to_list()
-            for response in pending:
-                if stop_event.is_set():
-                    break
-                await _apply_response(couch, response)
-        except Exception:
-            logger.exception("Inbound shift response poll failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+class ShiftResponseDrain(BufferDrain[ShiftResponseBuffer]):
+    name = "shift-responses"
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[ShiftResponseBuffer]:
+        return await ShiftResponseBuffer.find(
+            ShiftResponseBuffer.synced_to_couch == False
+        ).to_list()
+
+    async def apply(self, row: ShiftResponseBuffer) -> bool:
+        # Flips ``synced_to_couch`` itself, on the skip paths too.
+        return await _apply_response(self.couch, row)

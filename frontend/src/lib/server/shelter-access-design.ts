@@ -11,6 +11,7 @@ import {
 	DAILY_SOP_ROLES,
 	questionsForRole
 } from '$lib/features/daily-sop/server';
+import { AUDIT_VDU_FUNCTION } from '$lib/features/shared/server';
 import { consentVduClause } from '$lib/features/consent/server';
 
 /** Database name for a shelter's own per-shelter CouchDB. */
@@ -934,6 +935,9 @@ ${consentVduClause()}
   if (appendOnly.indexOf(newDoc.type) !== -1 && oldDoc) {
     throw { forbidden: 'Cannot update append-only ' + newDoc.type + ' documents' };
   }
+  // #1693: a browser may only log as itself. Admin writes (the BFF, worker) returned above.
+  ${AUDIT_VDU_FUNCTION}
+  if (newDoc.type === 'audit') assertAuditEntry(newDoc, userCtx.name, false);
   if (newDoc.type === 'kitchen_requisition' && oldDoc) {
     if (oldDoc.status === 'approved' || oldDoc.status === 'rejected') {
       throw { forbidden: 'Cannot update finalized kitchen_requisition documents' };

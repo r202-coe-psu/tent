@@ -56,7 +56,7 @@ async def _all_shelter_codes(couch: CouchClient) -> list[str]:
     """
     codes: set[str] = set()
     if await couch.database_exists(REGISTRY_DB):
-        async for doc in couch.iter_all_docs(REGISTRY_DB):
+        async for doc in couch.iter_all_docs(REGISTRY_DB, prefix="shelter:"):
             if doc.get("type") == "shelter" and doc.get("code"):
                 codes.add(str(doc["code"]))
     # Counters may outlive their registry entry — never silently drop those.

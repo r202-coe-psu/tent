@@ -20,6 +20,7 @@ import {
 } from '$lib/server/couch-public-writer';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import { adminRaw } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import { readEffectiveMasterDoc } from '$lib/server/master-data-server';
 import {
 	makeShiftAssignment,
@@ -208,7 +209,7 @@ async function readJob(dbName: string, jobId: string): Promise<CouchJob> {
 
 async function findShelterCodeForJob(jobId: string, preferred?: string): Promise<string | null> {
 	if (preferred) return preferred.toUpperCase();
-	const registry = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+	const registry = await adminRaw(registrySheltersPath(), 'GET');
 	const rows = (registry.data as { rows?: { doc?: { type?: string; code?: string } }[] } | null)
 		?.rows;
 	for (const row of rows ?? []) {

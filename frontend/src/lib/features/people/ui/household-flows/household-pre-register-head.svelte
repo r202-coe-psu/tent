@@ -65,7 +65,7 @@
 		{ value: 'passport', label: 'หนังสือเดินทาง (Passport)' },
 		{ value: 'pink_card', label: 'บัตรประจำตัวคนซึ่งไม่มีสัญชาติไทย (Pink Card)' },
 		{ value: 'other', label: 'อื่นๆ (Other)' },
-		{ value: 'anonymous', label: 'บัตรไม่ระบุตัวตน (Anonymous ID)' }
+		{ value: 'anonymous', label: 'ไม่มีบัตร' }
 	];
 
 	const genderOptions = [
@@ -401,11 +401,7 @@
 							<Form.Control>
 								{#snippet children({ props })}
 									<Form.Label>นามสกุล (Last Name)</Form.Label>
-									<Input
-										{...props}
-										placeholder="เว้นว่างได้ถ้าไม่มีนามสกุล"
-										bind:value={$formData.last_name}
-									/>
+									<Input {...props} placeholder="นามสกุล" bind:value={$formData.last_name} />
 								{/snippet}
 							</Form.Control>
 							<Form.FieldErrors />
@@ -417,11 +413,7 @@
 							<Form.Control>
 								{#snippet children({ props })}
 									<Form.Label>ชื่อเล่น</Form.Label>
-									<Input
-										{...props}
-										placeholder="ชื่อเล่น (ถ้ามี)"
-										bind:value={$formData.nickname}
-									/>
+									<Input {...props} placeholder="ชื่อเล่น" bind:value={$formData.nickname} />
 								{/snippet}
 							</Form.Control>
 							<Form.FieldErrors />

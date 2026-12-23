@@ -28,7 +28,7 @@ describe('KioskRegisterConsent', () => {
 
 		expect(confirmButton).not.toBeNull();
 		expect(confirmButton?.[0]).toContain('disabled');
-		expect(body).toContain('กรุณายอมรับข้อแรกก่อนบันทึก');
+		expect(body).toContain('ยอมรับข้อตกลงและนโยบายความเป็นส่วนตัวก่อนบันทึก');
 	});
 
 	it('does not link to the term and policy pages on the kiosk', () => {

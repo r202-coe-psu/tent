@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import uuid
 from datetime import UTC, datetime
@@ -30,6 +29,7 @@ from worker.quota.expiry import expire_declared_donations
 from worker.retention.audit import audit_and_delete
 from worker.retention.donation_photos import sweep_orphan_donation_photos
 from worker.role_grants import expire_role_grants
+from worker.runtime.runner import Job, JobContext, beat
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +69,7 @@ async def reconcile_closed_shelters(
     """
     closed = await PublicShelter.find(PublicShelter.status == "closed").to_list()
     for shelter in closed:
+        beat()  # per shelter: the watchdog must see a long pass advance (FR-2.3b)
         code = shelter.shelter_code
         await delete_closed_shelter_operations(
             code, trigger="scheduled", job_run_id=job_run_id
@@ -94,6 +95,7 @@ async def reconcile_closed_shelters(
             continue
         persons = await PublicPerson.find(PublicPerson.shelter_code == code).to_list()
         for person in persons:
+            beat()
             await audit_and_delete(
                 job_run_id=job_run_id,
                 trigger="scheduled",
@@ -116,6 +118,7 @@ async def purge_expired_buffers(job_run_id: str) -> None:
     ).to_list()
 
     for donation in candidates:
+        beat()
         action = classify_expired_buffer(
             synced_to_couch=donation.synced_to_couch,
             expires_at=donation.expires_at,
@@ -194,14 +197,18 @@ async def run_retention_once(couch: CouchClient | None = None) -> None:
         await reconcile_closed_shelters(
             job_run_id, retention_months=retention_months, now=datetime.now(UTC)
         )
+        beat()
         await purge_expired_buffers(job_run_id)
+        beat()
         if couch is not None:
             # Same cycle as the quota release above so the counter and the CouchDB status
             # move together (T-21 TTL). Runs after the purge: releasing first and flipping
             # second means a crash in between leaves the doc "declared", and the next cycle
             # retries the release harmlessly thanks to the underflow guard.
             await expire_declared_donations(couch, now=datetime.now(UTC))
+            beat()
             await sweep_orphan_donation_photos(couch, now=datetime.now(UTC))
+            beat()
     except Exception as exc:  # noqa: BLE001 - re-raised below, after the grant sweep
         mongo_error = exc
     if couch is not None:
@@ -216,12 +223,13 @@ async def run_retention_once(couch: CouchClient | None = None) -> None:
     logger.info("Retention job %s complete", job_run_id)
 
 
-async def run_retention_loop(
-    *, stop_event: asyncio.Event, couch: CouchClient | None = None
-) -> None:
-    while not stop_event.is_set():
-        try:
-            await run_retention_once(couch)
-        except Exception:
-            logger.exception("Retention job failed")
-        await asyncio.sleep(RETENTION_INTERVAL_SECONDS)
+def retention_job(couch: CouchClient | None = None) -> Job:
+    """Retention, quota expiry, photo sweep and role-grant expiry, every
+    ``RETENTION_INTERVAL_SECONDS`` as one ``JobRunner`` job (CR-270 FR-2.2). Starts with
+    the worker, not after bootstrap (FR-2.4): role grants must lapse on time even while a
+    re-projection runs."""
+
+    async def tick(_ctx: JobContext) -> None:
+        await run_retention_once(couch)
+
+    return Job(name="retention", run=tick, period=RETENTION_INTERVAL_SECONDS)

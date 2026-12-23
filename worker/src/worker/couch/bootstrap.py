@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
+import functools
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
 import httpx
 
-from worker.audit_log import (
-    AuditCopy,
-    AuditCopyIncomplete,
-    copy_all_audit_docs,
-    copy_audit_doc,
-)
 from worker.couch.checkpoint import (
+    allow_checkpoint_rewind,
     get_checkpoint,
     get_projection_version,
     save_checkpoint,
@@ -61,10 +58,26 @@ from worker.projectors.shelter import (
 )
 from worker.projectors.shift_assignment import project_shift_assignment
 from worker.projectors.volunteer import project_volunteer
+from worker.runtime.health import current_health
 
 logger = logging.getLogger(__name__)
 
 REGISTRY_DB = "registry"
+
+
+def _marks_bootstrap[**P, R](
+    fn: Callable[P, Awaitable[R]],
+) -> Callable[P, Awaitable[R]]:
+    """Flag a scan in the runner's health state while ``fn`` runs (CR-270 FR-2.4):
+    feed stall is not judged meanwhile, by the watchdog nor by ``worker-healthcheck``.
+    Covers the start-up bootstrap job and a re-projection run from the registry feed."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+        with current_health().bootstrapping():
+            return await fn(*args, **kwargs)
+
+    return wrapper
 
 
 async def _load_households(
@@ -77,6 +90,7 @@ async def _load_households(
     return households
 
 
+@_marks_bootstrap
 async def bootstrap_database(
     couch: CouchClient, database: str, *, persons_only: bool = False
 ) -> None:
@@ -92,7 +106,6 @@ async def bootstrap_database(
     # lands mid-scan (after its doc was already read) is then replayed by the _changes
     # tail instead of being skipped. Projection writes are upserts, so replay is safe.
     seq = await couch.db_update_seq(database)
-    audit_retry = False
 
     shelter_code = shelter_code_from_db_name(database)
     if database == REGISTRY_DB:
@@ -144,15 +157,6 @@ async def bootstrap_database(
                 )
                 await apply_person(action, payload)
                 await sync_booking_stay(doc)
-            elif (
-                doc.get("type") == "audit"
-                and await copy_audit_doc(couch, doc, database) is AuditCopy.RETRY
-            ):
-                audit_retry = True
-        if audit_retry:
-            raise AuditCopyIncomplete(
-                f"{database}: bootstrap left audit events uncopied; checkpoint held"
-            )
         await save_checkpoint(database, seq)
         logger.info("Bootstrap complete for %s, persons only (seq=%s)", database, seq)
         return
@@ -214,11 +218,6 @@ async def bootstrap_database(
             # projected here too, or their own profile screen comes back empty.
             action, payload = project_volunteer(doc, shelter_code=shelter_code)
             await apply_volunteer(action, payload)
-        elif (
-            doc_type == "audit"
-            and await copy_audit_doc(couch, doc, database) is AuditCopy.RETRY
-        ):
-            audit_retry = True
 
     for job_id, shift_id in sorted(shift_slots):
         await sync_job_shift_slot(job_id=job_id, shift_id=shift_id)
@@ -244,10 +243,6 @@ async def bootstrap_database(
     for action, payload in need_actions:
         await apply_need(action, payload)
 
-    if audit_retry:
-        raise AuditCopyIncomplete(
-            f"{database}: bootstrap left audit events uncopied; checkpoint held"
-        )
     await save_checkpoint(database, seq)
     logger.info("Bootstrap complete for %s (seq=%s)", database, seq)
 
@@ -273,7 +268,7 @@ async def list_listened_shelters(
     retention_months = await read_retention_months(couch)
     now = now or datetime.now(UTC)
     listened: dict[str, RetentionPhase] = {}
-    async for doc in couch.iter_all_docs(REGISTRY_DB):
+    async for doc in couch.iter_all_docs(REGISTRY_DB, prefix="shelter:"):
         if doc.get("type") != "shelter" or not doc.get("code"):
             continue
         phase = classify_registry_shelter(
@@ -293,7 +288,7 @@ async def list_all_shelter_codes(couch: CouchClient) -> list[str]:
     if not await couch.database_exists(REGISTRY_DB):
         return []
     codes: list[str] = []
-    async for doc in couch.iter_all_docs(REGISTRY_DB):
+    async for doc in couch.iter_all_docs(REGISTRY_DB, prefix="shelter:"):
         if doc.get("type") != "shelter":
             continue
         if is_shelter_external(doc):
@@ -305,6 +300,7 @@ async def list_all_shelter_codes(couch: CouchClient) -> list[str]:
     return sorted(set(codes))
 
 
+@_marks_bootstrap
 async def bootstrap_all(couch: CouchClient) -> None:
     """Full scan; records PROJECTION_VERSION only once every database has succeeded.
 
@@ -315,7 +311,6 @@ async def bootstrap_all(couch: CouchClient) -> None:
     listened = await list_listened_shelters(couch)
     for code, phase in listened.items():
         if not phase.is_bootstrapped:
-            await copy_all_audit_docs(couch, shelter_db_name(code))
             continue
         await bootstrap_database(
             couch,
@@ -371,5 +366,10 @@ async def maybe_bootstrap(couch: CouchClient, *, force: bool) -> bool:
         )
         return False
     logger.info("Bootstrap triggered: %s", reason)
-    await bootstrap_all(couch)
+    if force:
+        # FR-2.4a: an explicit --bootstrap is the one deliberate checkpoint reset.
+        with allow_checkpoint_rewind():
+            await bootstrap_all(couch)
+    else:
+        await bootstrap_all(couch)
     return True

@@ -275,7 +275,8 @@ export const DELETE: RequestHandler = async ({ request, params }) => {
 			entityType: 'shelter',
 			entityId: result.code,
 			label: result.name,
-			shelterCode: result.code,
+			// Not the shelter's own database: this delete drops it, and the entry with it.
+			shelterCode: null,
 			reason: hardDeleteAuditReason(result)
 		});
 	try {

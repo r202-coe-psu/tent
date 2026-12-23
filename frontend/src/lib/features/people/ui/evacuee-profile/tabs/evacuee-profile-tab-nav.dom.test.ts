@@ -73,7 +73,22 @@ describe('EvacueeProfileTabNav', () => {
 		await renderNav({ tabs: ['general', 'health', 'consent'], active: 'general' });
 
 		const list = document.body.querySelector<HTMLElement>('[role="tablist"]')!;
-		expect(list.style.gridTemplateColumns).toBe('repeat(3, minmax(0, 1fr))');
+		expect(list.style.getPropertyValue('--tab-cols').trim()).toBe('3');
+	});
+
+	it('draws the bar as pinned when the page is already scrolled past it on mount', async () => {
+		const rect = vi
+			.spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+			.mockImplementation(function (this: HTMLElement) {
+				return new DOMRect(0, this.dataset.testid === 'profile-tab-bar' ? 64 : -200, 0, 0);
+			});
+		try {
+			await renderNav({ tabs: ['general', 'health'], active: 'general' });
+			const bar = document.body.querySelector<HTMLElement>('[data-testid="profile-tab-bar"]')!;
+			expect(bar.className).toContain('shadow-sm');
+		} finally {
+			rect.mockRestore();
+		}
 	});
 
 	it('moves selection with the arrow keys (roving tabindex)', async () => {
@@ -86,6 +101,25 @@ describe('EvacueeProfileTabNav', () => {
 		);
 
 		expect(onSelect).toHaveBeenCalledWith('health');
+	});
+
+	it('turns the pinned tabs into whole cards once the bar is stuck, and back', async () => {
+		await renderNav({ tabs: ['general', 'health'], active: 'general' });
+		const bar = document.body.querySelector<HTMLElement>('[data-testid="profile-tab-bar"]')!;
+		const marker = bar.previousElementSibling as HTMLElement;
+		const markerRect = vi.spyOn(marker, 'getBoundingClientRect');
+		vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 64, 0, 0));
+
+		expect(bar.classList.contains('sticky')).toBe(true);
+		markerRect.mockReturnValue(new DOMRect(0, -100, 0, 0));
+		window.dispatchEvent(new Event('scroll'));
+		await settle();
+		expect(tabButtons()[0]!.classList.contains('rounded-xl')).toBe(true);
+
+		markerRect.mockReturnValue(new DOMRect(0, 64, 0, 0));
+		window.dispatchEvent(new Event('scroll'));
+		await settle();
+		expect(tabButtons()[0]!.classList.contains('rounded-t-xl')).toBe(true);
 	});
 
 	it('does not render a tab that is not in the visible list', async () => {
@@ -146,7 +180,7 @@ describe('EvacueeProfileTabNav', () => {
 		const tile = nav.querySelector<HTMLElement>(
 			'[data-profile-menu-item="general"] [data-menu-tile]'
 		)!;
-		expect(tile.style.background.toLowerCase()).toBe('#0369a1');
+		expect(tile.classList.contains('bg-tab-sky')).toBe(true);
 		expect(nav.querySelectorAll('[data-menu-chevron]')).toHaveLength(2);
 	});
 });
