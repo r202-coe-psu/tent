@@ -27,6 +27,7 @@ from worker.couch.client import CouchClient
 from worker.donation_close import close_donation_by_points
 from worker.donation_status import DONATION_OUTSTANDING_STATUSES
 from worker.masking import shelter_db_name
+from worker.runtime.runner import beat
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +96,7 @@ async def expire_declared_donations(couch: CouchClient, *, now: datetime) -> int
     """
     total = 0
     for code in await list_all_shelter_codes(couch):
+        beat()  # per shelter: a full sweep of every shelter DB is long (FR-2.3b)
         database = shelter_db_name(code)
         if not await couch.database_exists(database):
             continue
@@ -114,6 +116,7 @@ async def expire_declared_donations(couch: CouchClient, *, now: datetime) -> int
         ]
 
         for doc in stale:
+            beat()
             try:
                 # Strict: the decision was read off this revision (CR-206 FR-MP-29a). A
                 # point that recorded a receipt since would be overwritten by a replay
