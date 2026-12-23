@@ -427,8 +427,10 @@ export const useChangeHouseholdZone = () => {
 		onSettled: () => {
 			qc.invalidateQueries({ queryKey: auditLogKeys.all });
 			qc.invalidateQueries({ queryKey: peopleKeys.evacuees() });
+			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuee'] });
 			qc.invalidateQueries({ queryKey: peopleKeys.movements() });
 			qc.invalidateQueries({ queryKey: peopleKeys.households() });
+			qc.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
@@ -675,11 +677,13 @@ export const useMergeHouseholds = () => {
 			targetHouseholdId: string;
 			ctx: AuthorContext;
 		}) => peopleRepository().mergeHouseholds(sourceHouseholdId, targetHouseholdId, ctx),
-		onSuccess: (result) => {
+		// Settled, not success: a merge that failed part way has still moved some people.
+		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
+			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'evacuee'] });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
-			queryClient.invalidateQueries({ queryKey: peopleKeys.household(result.targetHousehold._id) });
+			queryClient.invalidateQueries({ queryKey: [...peopleKeys.all, 'household'] });
 		}
 	}));
 };
