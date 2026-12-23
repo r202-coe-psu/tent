@@ -80,11 +80,11 @@ export interface SurfaceCaps {
 	defaults: { full: boolean; health: boolean; searchVisible: boolean };
 }
 
-const REQUIRED_TICKED = { full: true, health: true, searchVisible: false };
+const ALL_TICKED = { full: true, health: true, searchVisible: true };
 
 export const SURFACE_CAPS: Record<BlockChannel, SurfaceCaps> = {
-	staff: { verbal: true, healthRequired: true, defaults: REQUIRED_TICKED },
-	web: { verbal: false, healthRequired: true, defaults: REQUIRED_TICKED },
+	staff: { verbal: true, healthRequired: true, defaults: ALL_TICKED },
+	web: { verbal: false, healthRequired: true, defaults: ALL_TICKED },
 	kiosk: {
 		verbal: false,
 		healthRequired: false,

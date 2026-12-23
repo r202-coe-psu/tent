@@ -25,7 +25,7 @@ affects:
 > - การ์ด「ข้อตกลงและนโยบายความเป็นส่วนตัว」 อยู่ **ท้ายฟอร์มลงทะเบียน** ทุกช่องทาง (onsite, kiosk, public pre-register) มีปุ่ม「ยอมรับทั้งหมด」 และคำสั้นอ่านง่าย พร้อม「ดูข้อความเต็ม」
 > - ผู้ลงทะเบียนกดครั้งเดียว ผลบันทึกลง **ทุก evacuee ในการลงทะเบียนนั้น** เป็น `evacuee.consent` (schema_v 15) — ไม่มีช่องผู้ปกครอง (C4) แล้ว
 > - **ไม่ติ๊กช่องหลัก (C1) = บันทึกไม่ได้** ทุกช่องทาง (ยกเลิกโหมดพื้นฐานสำหรับการลงทะเบียนใหม่, 2026-10-27). **Onsite และ pre-register: C1 และช่องสุขภาพ (C2) ติ๊กไว้ก่อนและจำเป็น** (#1644). Kiosk: ช่องสุขภาพไม่บังคับ ไม่ติ๊ก = ไม่บันทึก `medical` ตอนลงทะเบียน
-> - ค้นหาญาติ (C3) ไม่บังคับ: onsite และ pre-register **ไม่ติ๊กไว้ก่อน** ต้องติ๊กเองจึงค้นเจอ (#1644); kiosk ยังติ๊กไว้ก่อน (opt-out, K-15). Pre-register แสดงกลุ่ม A เฉพาะเมื่อเลือกศูนย์และมีเงื่อนไขศูนย์ (คิวกลางไม่มีช่อง A)
+> - ค้นหาญาติ (C3) ไม่บังคับ แต่**ติ๊กไว้ก่อนทุกช่องทาง** (opt-out, K-15). Pre-register แสดงกลุ่ม A เฉพาะเมื่อเลือกศูนย์และมีเงื่อนไขศูนย์ (คิวกลางไม่มีช่อง A)
 
 ## 1. ขอบเขต
 
@@ -68,7 +68,7 @@ affects:
 ความยินยอมเรื่องข้อมูล (มีผลกับทุกคนในการลงทะเบียนนี้)  ← กลุ่ม B
   ☑ C1 ยอมรับข้อตกลง/นโยบาย (จำเป็น)            [ดูข้อความเต็ม]
       ☑ C2 ข้อมูลสุขภาพ (จำเป็นบน onsite/pre-register) [ดูข้อความเต็ม]
-      ☐ C3 อนุญาตให้ค้นหาชื่อและศูนย์             [ดูข้อความเต็ม]
+      ☑ C3 อนุญาตให้ค้นหาชื่อและศูนย์             [ดูข้อความเต็ม]
   ☐ C5 เจ้าหน้าที่อ่านให้ฟัง                        ← onsite เท่านั้น
 
 [ ปุ่มยืนยัน ]  ← ล็อกจนกว่า C1 (และ A ถ้ามี) จะติ๊ก
@@ -79,12 +79,12 @@ affects:
 | A | รับทราบเงื่อนไขศูนย์ (เลือกศูนย์) | A (จำเป็นเมื่อแสดง) | ไม่ติ๊ก | pre-register เมื่อเลือกศูนย์และมีรายการเงื่อนไข; **คิวกลางไม่แสดง** (D24) | ✅ |
 | C1 | ยินยอมให้ใช้ข้อมูลเพื่อใช้งานระบบ (ช่องหลัก) | B (จำเป็น) | **ติ๊ก** (onsite, pre-register) / ไม่ติ๊ก (kiosk) | ทุกช่องทาง | ✅ |
 | C2 | ยินยอมโดยชัดแจ้งเรื่องข้อมูลสุขภาพ | B ใต้ C1 (จำเป็นบน onsite, pre-register) | **ติ๊ก** (onsite, pre-register) / ไม่ติ๊ก (kiosk) | ทุกช่องทาง | ✅ |
-| C3 | ยินยอมให้แสดงชื่อและศูนย์ในระบบค้นหาญาติ | B ใต้ C1 | ไม่ติ๊ก (คนใหม่บน onsite, pre-register) / **ติ๊ก** (kiosk) / `!privacy.search_excluded` (คนที่มี doc แล้ว) | ทุกช่องทาง | ✅ |
+| C3 | ยินยอมให้แสดงชื่อและศูนย์ในระบบค้นหาญาติ | B ใต้ C1 | **ติ๊ก** (คนใหม่ ทุกช่องทาง) / `!privacy.search_excluded` (คนที่มี doc แล้ว) | ทุกช่องทาง | ✅ |
 | C5 | เจ้าหน้าที่อ่านให้ฟังและบันทึกตามวาจา | B | ไม่ติ๊ก | onsite เท่านั้น | ❌ |
 
 - **FR-10** — C2 และ C3 แสดงซ้อนใต้ C1 และกดได้เฉพาะเมื่อ C1 ติ๊ก. C1 ไม่ติ๊ก → C2/C3 เป็น disabled
 - **FR-11** — ปุ่มยืนยันถูก disable จนกว่า C1 จะติ๊ก, C2 จะติ๊ก (onsite, pre-register) และ (pre-register เมื่อมีกลุ่ม A) A จะติ๊ก. ขณะ disable ให้แสดงข้อความในบล็อกและผูกกับปุ่มด้วย `aria-describedby`: C1 ไม่ติ๊ก →「ข้อความตอนปุ่มถูกล็อก」 (§3.1); C1 ติ๊กแต่ C2 ไม่ติ๊ก (onsite, pre-register) →「กรุณายินยอมให้เก็บข้อมูลสุขภาพก่อนบันทึก」; A ไม่ติ๊ก → `shelterDisclaimerRequired`. ใช้กับทุกช่องทาง. ข้อที่บังคับในช่องทางนั้นมีดอกจันสีแดงต่อท้ายข้อความ และ checkbox มี `aria-required`
-- **FR-12** — C3 คนใหม่: ไม่ติ๊กบน onsite และ pre-register, ติ๊กไว้ก่อนบน kiosk (D26). evacuee ที่มี doc อยู่แล้ว (report-in, claim): ค่าเริ่มต้น = `!privacy.search_excluded` ของคนนั้น — ห้ามดึงคนที่ opt-out ไว้แล้วกลับเข้าการค้นหาโดยไม่ได้ตั้งใจ (T-40). เอาติ๊กออก = ขอไม่แสดงในระบบค้นหาญาติ
+- **FR-12** — C3 คนใหม่: ติ๊กไว้ก่อนทุกช่องทาง (D26). evacuee ที่มี doc อยู่แล้ว (report-in, claim): ค่าเริ่มต้น = `!privacy.search_excluded` ของคนนั้น — ห้ามดึงคนที่ opt-out ไว้แล้วกลับเข้าการค้นหาโดยไม่ได้ตั้งใจ (T-40). เอาติ๊กออก = ขอไม่แสดงในระบบค้นหาญาติ
 - **FR-13** — *(ยกเลิก 2026-10-27, D17 — ไม่มีช่องผู้ปกครอง C4)*
 - **FR-14** — *(ยกเลิก 2026-10-27, D17)*
 - **FR-15** — เมื่อติ๊ก C5 ให้แสดงชื่อและรหัสผู้ใช้ของเจ้าหน้าที่ที่ login อยู่ (จาก `authStore`) แบบอ่านอย่างเดียว ห้ามพิมพ์แก้
@@ -188,14 +188,14 @@ affects:
 
 - [ ] Report-in ของคนที่ `search_excluded=true` อยู่แล้ว: C3 เริ่มต้นไม่ติ๊ก และหลังบันทึกยังเป็น `true`
 - [ ] Kiosk, C2 ไม่ติ๊ก: `vulnerable_groups`/`special_needs`/EWAR ยังถูกบันทึก; screening ที่ Station 2 ยังสร้าง `medical` ได้
-- [ ] Onsite: C1+C2 คงติ๊ก, ติ๊ก C3 → ทุก evacuee ได้ `mode=full, health=true`, `search_excluded=false`, `ref` เดียวกัน, มี `medical` ตามที่กรอก
+- [ ] Onsite: C1+C2+C3 คงติ๊ก → ทุก evacuee ได้ `mode=full, health=true`, `search_excluded=false`, `ref` เดียวกัน, มี `medical` ตามที่กรอก
 - [ ] ทุกช่องทาง: C1 ไม่ติ๊ก → ปุ่มยืนยัน disable + ข้อความ「กรุณายินยอมข้อแรกก่อนบันทึก」; ไม่มีปุ่ม「ไม่ยินยอม」/notice โหมดพื้นฐาน; C2/C3 disable
 - [ ] กด「ยอมรับทั้งหมด」 → A (ถ้ามี) + C1 + C2 + C3 ติ๊ก, C5 ไม่ติ๊ก, ฟอร์มยังไม่ถูกส่ง; เอาติ๊กรายข้อออกได้
 - [ ] กด「ดูข้อความเต็ม」 → ข้อความเต็มกางออก ค่าติ๊กไม่เปลี่ยน
 - [ ] Pre-register เลือกศูนย์ที่มีเงื่อนไข: ไม่ติ๊ก A → ปุ่มส่ง disable (ไม่ใช่ toast หลังกด); ไม่ระบุศูนย์: เหมือนกัน
 - [ ] Onsite/pre-register เห็นลิงก์ `/term` และ `/policy` เปิดแท็บใหม่; kiosk ไม่เห็นลิงก์
 - [ ] payload `mode=basic` หรือ `guardian_for` ไม่ว่าง → kiosk register ได้ 400, public registrations/unassigned-registrations ได้ 422 และไม่มี evacuee/คิวถูกสร้าง
-- [ ] Onsite/pre-register: เปิดหน้ามา C1+C2 ติ๊ก, C3 ไม่ติ๊ก และบันทึกได้โดยไม่ต้องแตะช่อง (C3 ไม่ติ๊ก → `search_excluded=true`); เอาติ๊ก C2 ออก → ปุ่มบันทึก disable + ข้อความ「กรุณายินยอมให้เก็บข้อมูลสุขภาพก่อนบันทึก」; ติ๊กกลับ → บันทึกได้
+- [ ] Onsite/pre-register: เปิดหน้ามา C1+C2+C3 ติ๊ก และบันทึกได้โดยไม่ต้องแตะช่อง (→ `search_excluded=false`); เอาติ๊ก C2 ออก → ปุ่มบันทึก disable + ข้อความ「กรุณายินยอมให้เก็บข้อมูลสุขภาพก่อนบันทึก」; ติ๊กกลับ → บันทึกได้
 - [ ] Kiosk: C2 เริ่มต้นไม่ติ๊ก และยืนยันได้โดยไม่ติ๊ก C2
 - [ ] payload ของ public registrations/unassigned-registrations ที่ `health=false` → 422 และไม่มี evacuee/คิวถูกสร้าง
 - [ ] เอาติ๊ก C3 ออก → `search_excluded=true`, `mode=full`
@@ -217,7 +217,7 @@ affects:
 > **decision sync 2026-10-26 (PDPA D8 — aggregate นับคนที่ `search_excluded`, ไม่ bump `schema_v`)** — worker ลบ `public_persons` ของ evacuee ที่ `privacy.search_excluded = true` (โหมดพื้นฐาน หรือไม่ติ๊ก C3) จึงห้ามนับยอด aggregate จาก `public_persons`. เพิ่ม `public_shelters.occupancy_by_status` (`{stay status: count}`, worker `refresh_occupancy` นับจาก evacuee **ทุกคน** ใน `shelter_{code}` ไม่สนใจ `privacy`) — public transparency `occupancy_total` (รวมเฉพาะศูนย์ `is_active`) และ shelter detail `occupancy`/`present`/`in_zone` รวมจาก field นี้ตามชุดสถานะเดิม (CR-112). `occupancy_total`/`occupancy_breakdown` ของ EXT-005 คงเดิม (`active` only). เพิ่ม `external_bookings.stay_status` (worker คัดลอก `current_stay.status` ของ evacuee ที่มี `booking_ref` ลงแถวของมัน โดยไม่แตะ `updated_at`) — EXT-009 cancel ใช้ค่านี้เมื่อคนนั้นไม่มีแถว `public_persons` → คนที่ check-in แล้วได้ `409 booking_not_cancellable` ไม่ใช่ 200. Migration: additive; bump `PROJECTION_VERSION` (→ 9) เพื่อให้ bootstrap เติมค่าให้ทุกศูนย์/ทุก booking; แถว `public_shelters` ที่ยังไม่มี key (`null`) → backend นับจาก `public_persons` แบบเดิมจนกว่าจะ re-project. EXT-008 ตรวจซ้ำยังอ่าน `public_persons` — คนที่ search-excluded ได้ 201 แล้ว worker ปฏิเสธ `duplicate` ทีหลัง (owner ยอมรับ, ปิด #903).
 > **decision sync 2026-10-27 (PDPA consent UX — ไม่ bump `schema_v`)** — บล็อกเปลี่ยนเป็นการ์ด「ข้อตกลงและความยินยอม」 พร้อมปุ่ม「ยอมรับทั้งหมด」 และคำสั้น +「ดูข้อความเต็ม」 (`notice_version` `2026-10-27`). ยกเลิกช่องผู้ปกครอง (C4): สมาชิกที่ไม่ใช่ผู้ลงทะเบียนได้ `given_by = household_member` ทุกคน. ยกเลิกโหมดพื้นฐานสำหรับการลงทะเบียนใหม่: C1 ไม่ติ๊ก → บันทึกไม่ได้ทุกช่องทาง. Decision payload (kiosk register, public registrations/unassigned-registrations) รับเฉพาะ `mode = "full"` และ `guardian_for = []` — payload อื่น → kiosk `400` / public `422 INVALID_INPUT`; key ของ payload ไม่เปลี่ยน. `evacuee.consent.mode` enum คง `basic` และ `given_by` คง `guardian` เพื่ออ่าน doc เดิม (VDU + FastAPI `members[].consent` ไม่แก้). ตัดประโยค "ไม่ยินยอม/ถอนความยินยอมก็ยังได้รับความช่วยเหลือขั้นพื้นฐาน" ออกจาก `/policy` และ `/term`. Migration: ไม่มี — doc เดิมที่เป็น `basic`/`guardian` คงค่าเดิม. Owner อนุมัติ 2026-10-27.
 > **decision sync 2026-11-04 (PDPA copy + คิวกลาง — ไม่ bump `schema_v`, #1051)** — ปรับหัวการ์ดและคำสั้น C1–C3 ให้อ่านง่าย (`notice_version` `2026-11-04`); ข้อความเต็ม C1–C3 คงตาม D11/D18. ตัดช่อง A ของคิวกลาง (「เข้าใจว่าข้อมูลจะรอในคิว…」) และตัด BFF `400 DISCLAIMER_REQUIRED` / การบังคับ `disclaimerAcknowledged` ของ `POST /api/public/v1/unassigned-registrations` — field นี้เป็นแค่ request gate ไม่ได้อยู่ใน Couch/Mongo schema. กลุ่ม A คงเฉพาะเมื่อเลือกศูนย์และมีเงื่อนไขศูนย์. Migration: ไม่มี.
-> **decision sync 2026-12-23 (PDPA ค่าเริ่มต้น C1–C3 + ช่องสุขภาพจำเป็น — ไม่ bump `schema_v`, #1644)** — onsite และ pre-register: C1 และ C2 (ข้อมูลสุขภาพ) ติ๊กไว้ก่อนและ**จำเป็น** ไม่ติ๊ก → บันทึกไม่ได้. C3 (ค้นหาญาติ) ไม่บังคับและ**ไม่ติ๊กไว้ก่อน** คนใหม่ที่ไม่ติ๊กได้ `privacy.search_excluded = true` (ค้นหาญาติไม่เจอ). Report-in ใช้ค่าที่บันทึกไว้ของคนนั้น. Kiosk คงเดิมทุกช่อง. Decision payload ของ public registrations/unassigned-registrations ที่ `health = false` → `422 INVALID_INPUT`. ยกเลิกคำเตือน FR-16. `notice_version` ใหม่ `2026-12-23`. Shape ของ `evacuee.consent`, VDU และ FastAPI `members[].consent` ไม่แก้: doc และคิวเดิมที่ `health = false` ยังอ่านและ claim ได้. Migration: ไม่มี.
+> **decision sync 2026-12-23 (PDPA ค่าเริ่มต้น C1–C3 + ช่องสุขภาพจำเป็น — ไม่ bump `schema_v`, #1644)** — onsite และ pre-register: C1 และ C2 (ข้อมูลสุขภาพ) ติ๊กไว้ก่อนและ**จำเป็น** ไม่ติ๊ก → บันทึกไม่ได้. C3 (ค้นหาญาติ) ไม่บังคับแต่**ติ๊กไว้ก่อน** (opt-out, K-15) คนใหม่ที่เอาติ๊กออกได้ `privacy.search_excluded = true` (ค้นหาญาติไม่เจอ). Report-in ใช้ค่าที่บันทึกไว้ของคนนั้น. Kiosk คงเดิมทุกช่อง. Decision payload ของ public registrations/unassigned-registrations ที่ `health = false` → `422 INVALID_INPUT`. ยกเลิกคำเตือน FR-16. `notice_version` ใหม่ `2026-12-23`. Shape ของ `evacuee.consent`, VDU และ FastAPI `members[].consent` ไม่แก้: doc และคิวเดิมที่ `health = false` ยังอ่านและ claim ได้. Migration: ไม่มี.
 
 ## 10. Open issues (ไม่ block งานนี้)
 
@@ -256,6 +256,6 @@ affects:
 | D23 | Pre-register ย้ายข้อรับทราบศูนย์/คิวกลางเข้ากลุ่ม A ของบล็อก, ตัด「และยินยอมให้เก็บข้อมูล…」 ออก (ซ้ำกับ C1), ไม่ติ๊ก A → ปุ่มส่ง disable | การ์ดแยกเดิม + toast หลังกดส่ง — แยกหลายจุด และเลือกศูนย์แล้วกดส่งได้ก่อนติ๊ก |
 | D24 | คิวกลางไม่มีช่อง A; ตัด `DISCLAIMER_REQUIRED` ที่ BFF unassigned-registrations (ไม่กระทบ schema ที่ persist) | คงช่อง「เข้าใจว่าข้อมูลจะรอในคิว…」 — ซ้ำกับคำอธิบายคิวและกีดขวางการส่งโดยไม่จำเป็น (#1051) |
 | D25 | คำสั้น C1/C2/C3 + หัวการ์ดตาม #1051 (`notice_version` `2026-11-04`); ข้อความเต็มคง D11/D18 | คงคำสั้นยาว — อ่านยากบนมือถือ |
-| D26 | Onsite และ pre-register: C1 และ C2 ติ๊กไว้ก่อนและจำเป็น; C3 ไม่บังคับและไม่ติ๊กไว้ก่อน; kiosk คงเดิม; ยกเลิกคำเตือน FR-16 (`notice_version` `2026-12-23`, #1644). **แทนที่ D7 ส่วน "ไม่ติ๊กสุขภาพแล้วบันทึกได้" และแทนที่ D1/D2 (C3 ติ๊กไว้ก่อน) บนสองช่องทางนี้** | จำเป็นแต่ไม่ติ๊กไว้ก่อน — owner เลือกตาม #1644; รอ DPO ก่อน — owner ให้ทำก่อนและบันทึกเป็น open issue |
+| D26 | Onsite และ pre-register: C1 และ C2 ติ๊กไว้ก่อนและจำเป็น; C3 ไม่บังคับแต่ติ๊กไว้ก่อน; kiosk คงเดิม; ยกเลิกคำเตือน FR-16 (`notice_version` `2026-12-23`, #1644). **แทนที่ D7 ส่วน "ไม่ติ๊กสุขภาพแล้วบันทึกได้" บนสองช่องทางนี้** | จำเป็นแต่ไม่ติ๊กไว้ก่อน — owner เลือกตาม #1644; รอ DPO ก่อน — owner ให้ทำก่อนและบันทึกเป็น open issue |
 
 Owner อนุมัติ spec 2026-10-25. รอบปรับ UX (D17–D23) owner อนุมัติ 2026-10-27. รอบคำสั้น + ตัด A คิวกลาง (D24–D25) owner อนุมัติ 2026-11-04 (#1051). รอบช่องสุขภาพจำเป็น (D26) owner อนุมัติ 2026-12-23 (#1644).

@@ -12,8 +12,8 @@ function decided(gate: ConsentGate) {
 
 describe('ConsentBlockState defaults', () => {
 	it.each([
-		['staff', [true, true, false, false]],
-		['web', [true, true, false, false]],
+		['staff', [true, true, true, false]],
+		['web', [true, true, true, false]],
 		['kiosk', [false, false, true, false]]
 	] as const)('on %s starts with [C1, C2, C3, C5] ticked as %j', (channel, expected) => {
 		const block = new ConsentBlockState({ channel, staff: STAFF });
@@ -66,7 +66,7 @@ describe('ConsentBlockState.confirm', () => {
 
 	it.each(['staff', 'web'] as const)('decides on %s without touching a tick', (channel) => {
 		const block = new ConsentBlockState({ channel });
-		expect(decided(block.confirm(T0))).toMatchObject({ health: true, search_visible: false });
+		expect(decided(block.confirm(T0))).toMatchObject({ health: true, search_visible: true });
 	});
 
 	it('decides on kiosk without health consent', () => {
@@ -132,7 +132,7 @@ describe('consent stamp reuse', () => {
 		const block = new ConsentBlockState({ channel: 'staff' });
 		block.full = true;
 		const first = decided(block.confirm(T0));
-		block.searchVisible = true;
+		block.searchVisible = false;
 		const changed = decided(block.confirm(T1));
 		expect(changed.ref).not.toBe(first.ref);
 		expect(changed.given_at).toBe(T1.toISOString());

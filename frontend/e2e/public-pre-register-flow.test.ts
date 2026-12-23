@@ -553,6 +553,8 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		const consent = page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL });
 		await expect(consent).toBeEnabled();
 		await expect(consent).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.health.short })).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.search.short })).toBeChecked();
 	});
 
 	test('R3 every dropdown opens with its real options', async ({ page }) => {

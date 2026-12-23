@@ -555,7 +555,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 		const save = page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last();
 		await expect(mainConsent).toBeChecked();
 		await expect(healthConsent).toBeChecked();
-		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.search.short })).not.toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.search.short })).toBeChecked();
 		await expect(save).toBeEnabled();
 
 		await mainConsent.uncheck();
