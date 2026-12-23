@@ -153,12 +153,27 @@ describe('schema issue paths the form depends on', () => {
 		expect(errors.pets[0]).toBe('กรุณาระบุชนิดสัตว์เมื่อเลือกอื่นๆ');
 	});
 
-	it('reports a missing address on household.address_no', () => {
+	it('reports a missing province on its own field', () => {
 		const input = payload();
 		input.household.province = '';
 		const result = unifiedRegistrationInputSchema.safeParse(input);
 		expect(result.success).toBe(false);
 		const errors = toRegistrationFieldErrors(toRegistrationEntries(result.error!.issues));
-		expect(errors.household.address_no).toBe('กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล');
+		expect(errors.household.province).toBe('กรุณาเลือกจังหวัด');
+		expect(errors.household.address_no).toBeUndefined();
+	});
+
+	it('reports each missing part of the address on its own field', () => {
+		const input = payload();
+		input.household.address_no = '';
+		input.household.district = '';
+		input.household.subdistrict = '';
+		const result = unifiedRegistrationInputSchema.safeParse(input);
+		const errors = toRegistrationFieldErrors(toRegistrationEntries(result.error!.issues));
+		expect(errors.household).toMatchObject({
+			address_no: 'กรุณากรอกบ้านเลขที่',
+			district: 'กรุณาเลือกอำเภอ',
+			subdistrict: 'กรุณาเลือกตำบล'
+		});
 	});
 });

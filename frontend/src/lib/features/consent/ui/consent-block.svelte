@@ -65,7 +65,7 @@
 			optionText: 'text-sm sm:text-base',
 			fullText: 'text-xs sm:text-sm',
 			checkbox: 'size-5',
-			nested: 'ms-8',
+			nested: 'ms-4 sm:ms-8',
 			button: 'min-h-12'
 		},
 		kiosk: {
@@ -115,14 +115,19 @@
 )}
 	{@const id = `${uid}-${key}`}
 	{@const isOpen = expanded.includes(key)}
-	<div class={['space-y-1', opts.nested && sz.nested]}>
+	<!-- One card per item: the checkbox row, then its full text toggle inside the same border -->
+	<div
+		class={[
+			'rounded-xl border border-slate-200/80 bg-white p-3.5 transition-colors has-[[data-state=checked]]:border-domain-registration-border has-[[data-state=checked]]:bg-domain-registration-subtle/40',
+			!opts.locked && 'hover:border-domain-registration-border',
+			opts.nested && sz.nested
+		]}
+	>
 		<label
 			for={id}
 			class={[
-				'flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 transition-colors has-[[data-state=checked]]:border-domain-registration-border has-[[data-state=checked]]:bg-domain-registration-subtle/40',
-				opts.locked
-					? 'cursor-not-allowed opacity-60'
-					: 'cursor-pointer hover:border-domain-registration-border',
+				'flex items-start gap-3',
+				opts.locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
 				sz.option
 			]}
 		>
@@ -138,10 +143,13 @@
 			/>
 			<span class={['leading-relaxed text-slate-800', sz.optionText]}>
 				{text}
+				{#if opts.locked}
+					<span class="block text-xs text-slate-500">{copy.lockedHint}</span>
+				{/if}
 			</span>
 		</label>
 		{#if opts.full}
-			<div class="ps-11">
+			<div class="ps-8">
 				<button
 					type="button"
 					class="min-h-8 text-sm font-semibold text-domain-registration-text underline underline-offset-2 hover:text-domain-registration-strong focus-visible:rounded focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
@@ -259,25 +267,22 @@
 		)}
 
 		{#if block.showsVerbal && block.staff}
-			<div class="space-y-2 rounded-xl border border-dashed border-slate-300 p-2">
-				{@render option(
-					'verbal',
-					block.verbal,
-					(value) => (block.verbal = value),
-					copy.verbal.text
-				)}
-				{#if block.verbal}
-					<p class="ms-8 text-sm text-slate-700">
-						<span class="font-semibold">{copy.verbal.staffLabel}:</span>
-						{block.staff.name} <span class="tabular-nums">({block.staff.userId})</span>
-					</p>
-				{/if}
-			</div>
+			{@render option('verbal', block.verbal, (value) => (block.verbal = value), copy.verbal.text)}
+			{#if block.verbal}
+				<p class="ps-11 text-sm text-slate-700">
+					<span class="font-semibold">{copy.verbal.staffLabel}:</span>
+					{block.staff.name} <span class="tabular-nums">({block.staff.userId})</span>
+				</p>
+			{/if}
 		{/if}
 	</div>
 
 	{#if needMessages.length > 0}
-		<div id={needMessageId} class="space-y-1 text-sm font-semibold text-red-700" aria-live="polite">
+		<div
+			id={needMessageId}
+			class="space-y-1 text-sm font-semibold text-slate-700"
+			aria-live="polite"
+		>
 			{#each needMessages as message (message)}
 				<p>{message}</p>
 			{/each}
