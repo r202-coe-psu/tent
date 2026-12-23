@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { acceptFullConsent } from './helpers/consent';
+import { leaveWizardSubpage } from './helpers/pre-register';
 
 const SHELTERS = {
 	shelters: [
@@ -125,13 +126,26 @@ async function mockReferenceData(page: Page) {
 	);
 }
 
-/** Pick a shadcn Select option from the shelter trigger (bits Select = button, not combobox). */
+const next = async (page: Page) => {
+	await leaveWizardSubpage(page);
+	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+};
+
+async function expectStep(page: Page, title: string) {
+	await expect(
+		page.getByTestId('registration-wizard').getByRole('heading', { name: title, level: 2 })
+	).toBeVisible({ timeout: 15_000 });
+}
+
 async function selectShelter(page: Page, optionLabel: string | RegExp) {
-	await page
-		.getByRole('button', { name: /เลือกศูนย์พักพิง|ไม่ระบุศูนย์พักพิง|เทศบาล|โรงเรียน/ })
-		.first()
-		.click();
+	if (optionLabel instanceof RegExp && optionLabel.test('ไม่ระบุศูนย์')) {
+		await page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ }).click();
+		return;
+	}
+	await page.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ }).click();
+	await page.getByRole('combobox', { name: 'ค้นหาศูนย์พักพิง' }).fill('เทศบาล');
 	await page.getByRole('option', { name: optionLabel }).click();
+	await expect(page.getByTestId('shelter-picked')).toBeVisible();
 }
 
 /** Fill domicile via HouseholdAddressFields (SearchSelect triggers use id, not name). */
@@ -147,7 +161,6 @@ async function fillAddress(page: Page) {
 	}
 }
 
-/** Fill primary contact on UnifiedRegistrationForm (idPrefix member-0). */
 async function fillPrimaryMember(
 	page: Page,
 	opts: { firstName: string; lastName: string; phone: string; gender?: 'male' | 'female' }
@@ -155,9 +168,35 @@ async function fillPrimaryMember(
 	const gender = opts.gender ?? 'male';
 	await page.locator('#member-0-first-name').fill(opts.firstName);
 	await page.locator('#member-0-last-name').fill(opts.lastName);
-	await page.locator(`#member-0-gender-${gender}`).click({ force: true });
+	await page.locator(`label[for="member-0-gender-${gender}"]`).click();
+	await expect(page.locator(`#member-0-gender-${gender}`)).toBeChecked();
 	await page.locator('#member-0-phone').fill(opts.phone);
 }
+
+const SOMCHAI = { firstName: 'สมชาย', lastName: 'ใจดี', phone: '0812345678' };
+
+async function walkToReview(
+	page: Page,
+	hooks: { members?: () => Promise<void>; pets?: () => Promise<void> } = {}
+) {
+	await next(page);
+	await expectStep(page, 'ผู้ติดต่อหลัก');
+	await fillPrimaryMember(page, SOMCHAI);
+	await next(page);
+	await expectStep(page, 'ที่อยู่เดิม');
+	await fillAddress(page);
+	await next(page);
+	await expectStep(page, 'สมาชิก');
+	await hooks.members?.();
+	await next(page);
+	await expectStep(page, 'สัตว์เลี้ยง');
+	await hooks.pets?.();
+	await next(page);
+	await expectStep(page, 'ตรวจสอบและยืนยัน');
+}
+
+const submit = (page: Page) =>
+	page.getByTestId('wizard-footer').getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).click();
 
 /** Open the booking page and wait for the shelter step. */
 async function openBooking(page: Page) {
@@ -175,10 +214,7 @@ async function openBooking(page: Page) {
 		.first()
 		.click();
 	await page.waitForURL('**/pre-register');
-	// Shelter heading lives outside UnifiedRegistrationForm — also require the address
-	// field so a props_invalid_value crash in the form cannot look like a green open.
-	await expect(page.getByRole('heading', { name: 'ศูนย์พักพิงที่ต้องการเข้าพัก' })).toBeVisible();
-	await expect(page.locator('#address-no')).toBeVisible({ timeout: 15_000 });
+	await expectStep(page, 'ศูนย์พักพิง');
 	expect(pageErrors, `uncaught page errors:\n${pageErrors.join('\n')}`).toEqual([]);
 	return page;
 }
@@ -187,7 +223,9 @@ test.describe(
 	'Public shelter booking (T-71 / CR-070)',
 	{ tag: ['@pre-register', '@regression'] },
 	() => {
-		test('a failed submit jumps straight to the first invalid field', async ({ page }) => {
+		test('Next on the primary contact step jumps straight to the missing phone', async ({
+			page
+		}) => {
 			await mockReferenceData(page);
 			let posted = false;
 			await page.route('**/api/public/v1/registrations', (route) => {
@@ -196,19 +234,16 @@ test.describe(
 			});
 
 			await openBooking(page);
-			await selectShelter(page, /ไม่ระบุศูนย์พักพิง/);
-			await fillAddress(page);
+			await selectShelter(page, /ไม่ระบุศูนย์/);
+			await next(page);
 			await page.locator('#member-0-first-name').fill('สมชาย');
 			await page.locator('#member-0-last-name').fill('ใจดี');
 			await page.locator('#member-0-gender-male').click({ force: true });
-			await acceptFullConsent(page);
+			await next(page);
 
-			// The sticky summary aside repeats the submit button; use the one in the form body.
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
-
-			// No extra "go to field" click needed — the missing phone is focused on submit.
 			await expect(page.locator('#member-0-phone')).toBeFocused();
 			await expect(page.locator('#member-0-phone')).toBeInViewport();
+			await expect(page.getByTestId('wizard-step-alert')).toBeVisible();
 			expect(posted).toBe(false);
 		});
 
@@ -227,25 +262,27 @@ test.describe(
 
 			await openBooking(page);
 
-			await page.getByRole('button', { name: /เลือกศูนย์พักพิง|ไม่ระบุศูนย์พักพิง/ }).click();
-			// Unassigned + one open shelter (closed shelters omitted).
-			await expect(page.getByRole('option')).toHaveCount(2);
+			await page.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ }).click();
+			await page.getByRole('combobox', { name: 'ค้นหาศูนย์พักพิง' }).fill('ศูนย์พักพิง');
+			await expect(page.getByRole('option')).toHaveCount(1);
 			await page.getByRole('option', { name: /เทศบาลนครหาดใหญ่/ }).click();
 
-			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
-			});
+			await next(page);
+			await fillPrimaryMember(page, SOMCHAI);
 			// Public head must enter phone — no「ไม่มีเบอร์」checkbox.
 			await expect(page.locator('#member-0-no-phone')).toHaveCount(0);
+			await next(page);
+			await fillAddress(page);
+			await next(page);
+			await next(page);
+			await next(page);
+			await expectStep(page, 'ตรวจสอบและยืนยัน');
 
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 
-			await expect(page.getByText('สมชาย ใจดี')).toBeVisible();
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
+			await expect(page.getByText('สมชาย ใจดี', { exact: true })).toBeVisible();
 
 			expect(submitted).toMatchObject({
 				shelter_code: 'SH001',
@@ -260,7 +297,9 @@ test.describe(
 			});
 		});
 
-		test('restores draft after reload and clears draft on submit (#358)', async ({ page }) => {
+		test('restores draft and step after reload and clears draft on submit (#358)', async ({
+			page
+		}) => {
 			await mockReferenceData(page);
 
 			await page.route('**/api/public/v1/registrations', async (route) => {
@@ -272,50 +311,47 @@ test.describe(
 			});
 
 			await openBooking(page);
-
-			await page.getByRole('button', { name: /เลือกศูนย์พักพิง|ไม่ระบุศูนย์พักพิง/ }).click();
-			await page.getByRole('option', { name: /เทศบาลนครหาดใหญ่/ }).click();
-
+			await selectShelter(page, /เทศบาลนครหาดใหญ่/);
+			await next(page);
+			await fillPrimaryMember(page, SOMCHAI);
+			await next(page);
+			await expectStep(page, 'ที่อยู่เดิม');
 			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
-			});
 
-			// Wait for autosave debounce (500ms) to write draft into sessionStorage
-			await expect
-				.poll(
-					() =>
-						page.evaluate(() =>
-							sessionStorage.getItem('tent.registrationDraft:public-pre-register')
-						),
-					{ timeout: 5000 }
-				)
-				.not.toBeNull();
+			const readDraft = () =>
+				page.evaluate(() => sessionStorage.getItem('tent.registrationDraft:public-pre-register'));
+			await expect.poll(readDraft, { timeout: 5000 }).toContain('"step":"address"');
+			const draft = await readDraft();
+			await page.addInitScript((saved) => {
+				if (saved && !sessionStorage.getItem('e2e-draft-restored')) {
+					sessionStorage.setItem('tent.registrationDraft:public-pre-register', saved);
+					sessionStorage.setItem('e2e-draft-restored', '1');
+				}
+			}, draft);
 
-			// Reload page (simulates browser memory eviction or camera reload)
 			await page.reload();
 			await page.evaluate(() => {
 				(window as Window & { __captchaToken?: string }).__captchaToken = 'e2e-captcha-token';
 			});
 
-			// Toast should announce restoration
 			await expect(page.getByText(/กู้ข้อมูลที่กรอกไว้ให้แล้ว/)).toBeVisible();
-
-			// Form fields should be restored
+			await expectStep(page, 'ที่อยู่เดิม');
+			await expect(page.locator('#address-no')).toHaveValue('123/45');
+			await page.getByRole('button', { name: 'ย้อนกลับ', exact: true }).click();
+			await expectStep(page, 'ผู้ติดต่อหลัก');
 			await expect(page.locator('#member-0-first-name')).toHaveValue('สมชาย');
 			await expect(page.locator('#member-0-last-name')).toHaveValue('ใจดี');
 			await expect(page.locator('#member-0-phone')).toHaveValue('0812345678');
 
-			// Submit the form
+			await next(page);
+			await next(page);
+			await next(page);
+			await next(page);
+			await expectStep(page, 'ตรวจสอบและยืนยัน');
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 
-			// Ticket screen shown
-			await expect(page.getByText('สมชาย ใจดี')).toBeVisible();
-
-			// After submit, draft should be wiped from sessionStorage
+			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
 			const draftAfter = await page.evaluate(() =>
 				sessionStorage.getItem('tent.registrationDraft:public-pre-register')
 			);
@@ -337,35 +373,29 @@ test.describe(
 
 			await openBooking(page);
 			await selectShelter(page, /เทศบาลนครหาดใหญ่/);
-			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
+			await walkToReview(page, {
+				members: async () => {
+					await page.getByTestId('wizard-member-row').first().click();
+					const head = page.locator('#unified-member-0');
+					await expect(head.getByText('ผู้ป่วยติดเตียง')).toBeVisible();
+					await expect(head.getByText('ผู้สูงอายุช่วยเหลือตัวเองไม่ได้')).toBeVisible();
+					await leaveWizardSubpage(page);
+
+					await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+					const member2 = page.locator('#unified-member-1');
+					await expect(member2).toBeVisible();
+					await member2.locator('#member-1-first-name').fill('สมหญิง');
+					await member2.locator('#member-1-last-name').fill('ใจดี');
+					await page.locator('label[for="member-1-gender-female"]').click();
+					await member2.locator('#member-1-no-phone').click();
+					await member2.locator('#vg-1-elderly_dependent').click();
+					await leaveWizardSubpage(page);
+					await expect(page.getByTestId('wizard-member-row')).toHaveCount(2);
+				}
 			});
 
-			// The vulnerable-group checklist sits in a collapsed accordion on every member card.
-			await page
-				.getByRole('region', { name: 'ผู้ติดต่อหลัก' })
-				.getByRole('button', { name: 'กลุ่มเปราะบาง' })
-				.click();
-			await expect(page.getByText('ผู้ป่วยติดเตียง').first()).toBeVisible();
-			await expect(page.getByText('ผู้สูงอายุช่วยเหลือตัวเองไม่ได้').first()).toBeVisible();
-
-			await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
-			const member2 = page.getByRole('region', { name: 'สมาชิกคนที่ 2' });
-			await expect(member2).toBeVisible();
-			await member2.locator('#member-1-first-name').fill('สมหญิง');
-			await member2.locator('#member-1-last-name').fill('ใจดี');
-			// The label is the real click target (the radio itself is a tiny button).
-			await page.locator('label[for="member-1-gender-female"]').click();
-			// No phone for this member — the field opens ready to type, so say so (roleplay #10).
-			await member2.locator('#member-1-no-phone').click();
-			await member2.getByRole('button', { name: 'กลุ่มเปราะบาง' }).click();
-			await member2.locator('#vg-1-elderly_dependent').click();
-
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
 
 			expect(submitted).toMatchObject({
@@ -385,18 +415,16 @@ test.describe(
 			await mockReferenceData(page);
 			await openBooking(page);
 			await selectShelter(page, /เทศบาลนครหาดใหญ่/);
+			await next(page);
 
 			await expect(page.locator('#member-0-no-phone')).toHaveCount(0);
 			await expect(page.locator('#member-0-gender-male')).toBeVisible();
 			await expect(page.locator('#member-0-gender-female')).toBeVisible();
 
-			// Open religion select — options are พุทธ / อิสลาม / คริสต์ / ไม่ระบุ
-			const religionTrigger = page
-				.getByRole('region', { name: 'ผู้ติดต่อหลัก' })
-				.locator('button')
-				.filter({ hasText: /ไม่ระบุ|พุทธ|อิสลาม|คริสต์/ })
-				.first();
-			await religionTrigger.click();
+			await page
+				.locator('#unified-member-0')
+				.getByRole('button', { name: 'ศาสนา', exact: true })
+				.click();
 			await expect(page.getByRole('option', { name: 'พุทธ' })).toBeVisible();
 			await expect(page.getByRole('option', { name: 'อิสลาม' })).toBeVisible();
 			await expect(page.getByRole('option', { name: 'คริสต์' })).toBeVisible();
@@ -420,27 +448,22 @@ test.describe(
 
 			await openBooking(page);
 			await selectShelter(page, /เทศบาลนครหาดใหญ่/);
-			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
+			await walkToReview(page, {
+				pets: async () => {
+					await page.getByRole('radio', { name: 'มี', exact: true }).click();
+					await page
+						.locator('#unified-pets')
+						.getByRole('button', { name: 'สุนัข', exact: true })
+						.click();
+					await page.getByPlaceholder('เช่น ถุงเงิน เจ้าส้ม บ๊อบบี้').fill('โกโก้');
+					await page.getByPlaceholder(/มีโรคประจำตัว|สายพันธุ์/).fill('ชิวาว่า');
+					await page.getByText('มีกรง สายจูง ตะกร้า').click();
+				}
 			});
 
-			// The pets section is a collapsed accordion until opened.
-			await page
-				.locator('#unified-pets')
-				.getByRole('button', { name: /^สัตว์เลี้ยง/ })
-				.click();
-			await page.getByRole('button', { name: 'เพิ่มสุนัข' }).click();
-			await page.getByPlaceholder('เช่น ถุงเงิน, เจ้าส้ม, บ๊อบบี้').fill('โกโก้');
-			await page.getByPlaceholder(/มีโรคประจำตัว|สายพันธุ์/).fill('ชิวาว่า');
-			await page.getByText('มีกรง / สายจูง / ตะกร้า').click();
-
 			await page.getByLabel(/รับทราบและจะปฏิบัติตามกฎความปลอดภัยของศูนย์/).check();
-
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
 
 			const household = (submitted as Record<string, unknown> | null)?.household as {
@@ -466,16 +489,10 @@ test.describe(
 
 			await openBooking(page);
 			await selectShelter(page, /เทศบาลนครหาดใหญ่/);
-			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
-			});
+			await walkToReview(page);
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 
-			// Server errors surface as toast (booking-form catch); form alert is for client validation.
 			await expect(
 				page.getByText(/ปิดรับผู้เข้าพัก|ศูนย์.*ปิด|ไม่สามารถ|ไม่สำเร็จ/i).first()
 			).toBeVisible({
@@ -499,11 +516,9 @@ test.describe(
 			await page.getByRole('link', { name: 'ลงทะเบียนล่วงหน้าที่ศูนย์นี้' }).first().click();
 			await page.waitForURL('**/pre-register?shelter=SH001');
 
-			// /pre-register is a page, not a modal: the shelter is preselected but still changeable.
-			const trigger = page.getByRole('button', { name: /เทศบาลนครหาดใหญ่/ });
-			await expect(trigger).toBeEnabled();
-			await expect(trigger).toContainText('เทศบาลนครหาดใหญ่');
-			await expect(page.locator('#address-no')).toBeVisible();
+			const picked = page.getByTestId('shelter-picked');
+			await expect(picked).toContainText('เทศบาลนครหาดใหญ่');
+			await expect(picked.getByRole('button', { name: 'เปลี่ยนศูนย์พักพิง' })).toBeEnabled();
 		});
 
 		test('the hero search opens the family-search dialog when the query is empty', async ({
@@ -571,23 +586,15 @@ test.describe(
 				.first()
 				.click();
 			await page.waitForURL('**/pre-register');
-			await expect(
-				page.getByRole('heading', { name: 'ศูนย์พักพิงที่ต้องการเข้าพัก' })
-			).toBeVisible();
+			await expectStep(page, 'ศูนย์พักพิง');
+			await expect(page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ })).toHaveAttribute(
+				'aria-checked',
+				'true'
+			);
 
-			await page.getByRole('button', { name: /เลือกศูนย์พักพิง|ไม่ระบุศูนย์พักพิง/ }).click();
-			await page.getByRole('option', { name: /ไม่ระบุศูนย์พักพิง/ }).click();
-
-			await fillAddress(page);
-			await fillPrimaryMember(page, {
-				firstName: 'สมชาย',
-				lastName: 'ใจดี',
-				phone: '0812345678'
-			});
-			await expect(page.locator('#member-0-no-phone')).toHaveCount(0);
-
+			await walkToReview(page);
 			await acceptFullConsent(page);
-			await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+			await submit(page);
 
 			await expect(page.getByText('ลงทะเบียนล่วงหน้าสำเร็จ')).toBeVisible();
 			await expect(
@@ -643,15 +650,10 @@ test.describe(
 					});
 				});
 				await openBooking(page);
-				await selectShelter(page, /ไม่ระบุศูนย์พักพิง/);
-				await fillAddress(page);
-				await fillPrimaryMember(page, {
-					firstName: 'สมชาย',
-					lastName: 'ใจดี',
-					phone: '0812345678'
-				});
+				await selectShelter(page, /ไม่ระบุศูนย์/);
+				await walkToReview(page);
 				await acceptFullConsent(page);
-				await page.getByRole('button', { name: 'ยืนยันการลงทะเบียน' }).last().click();
+				await submit(page);
 				await expect(page.getByText('ลงทะเบียนล่วงหน้าสำเร็จ')).toBeVisible();
 				await expect.poll(() => storedCodes(page)).toContain(REG_ID);
 			}

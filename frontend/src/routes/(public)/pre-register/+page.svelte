@@ -4,6 +4,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		BookingForm,
@@ -35,7 +36,9 @@
 
 	const t = $derived(getTranslation(PUBLIC_PRE_REGISTER_I18N, langState.current));
 
-	let activeTab = $state<'form' | 'history'>('form');
+	let activeTab = $state<'form' | 'history'>(
+		page.url.searchParams.get('tab') === 'history' ? 'history' : 'form'
+	);
 	let ticket = $state<BookingTicketModel | null>(null);
 
 	let shelters = $state<(PublicShelterCardModel & { available: number | null })[]>([]);

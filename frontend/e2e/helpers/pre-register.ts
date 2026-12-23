@@ -11,11 +11,8 @@ import { stubPsuConsent } from './psu-consent';
 
 export const PRE_REGISTER_PATH = '/pre-register?shelter=unassigned';
 export const SUBMIT_LABEL = 'ยืนยันการลงทะเบียน';
-export const UNASSIGNED_OPTION = /ไม่ระบุศูนย์พักพิง/;
 export const CONSENT_HEADING = CONSENT_COPY.heading;
 export const CONSENT_MAIN_LABEL = CONSENT_COPY.main.short;
-export const SUMMARY_TITLE = 'ตรวจสอบข้อมูลก่อนบันทึก';
-export const JUMP_BUTTON = 'ไปยังช่องที่ต้องแก้';
 
 // ------------------------------------------------------------------ identities
 
@@ -99,38 +96,101 @@ export function expectHealthy(health: PageHealth, allowFailed: string[] = []): v
 
 // ------------------------------------------------------------------ navigation
 
-/** Open the form for the central queue and wait until the address section has rendered. */
+export const NEXT_LABEL = 'ถัดไป';
+export const STEP_TITLES = {
+	shelter: 'ศูนย์พักพิง',
+	contact: 'ผู้ติดต่อหลัก',
+	address: 'ที่อยู่เดิม',
+	members: 'สมาชิก',
+	pets: 'สัตว์เลี้ยง',
+	review: 'ตรวจสอบและยืนยัน'
+} as const;
+export type WizardStep = keyof typeof STEP_TITLES;
+const STEP_ORDER: WizardStep[] = ['shelter', 'contact', 'address', 'members', 'pets', 'review'];
+
+export function wizard(page: Page): Locator {
+	return page.getByTestId('registration-wizard');
+}
+
+export function stepHeading(page: Page): Locator {
+	return wizard(page).getByRole('heading', { level: 2 }).first();
+}
+
+export async function expectStep(page: Page, step: WizardStep): Promise<void> {
+	await expect(
+		wizard(page).getByRole('heading', { name: STEP_TITLES[step], level: 2 })
+	).toBeVisible({ timeout: 20_000 });
+}
+
+export function stepAlert(page: Page): Locator {
+	return page.getByTestId('wizard-step-alert');
+}
+
+export function nextButton(page: Page): Locator {
+	return page.getByRole('button', { name: NEXT_LABEL, exact: true });
+}
+
+/** Saves the open member/pet page. False when the save found errors and the page stayed open. */
+export async function leaveWizardSubpage(page: Page): Promise<boolean> {
+	const save = page
+		.getByTestId('wizard-footer')
+		.getByRole('button', { name: 'บันทึก', exact: true });
+	if (!(await save.isVisible())) return true;
+	await save.click();
+	return save.waitFor({ state: 'hidden', timeout: 3_000 }).then(
+		() => true,
+		() => false
+	);
+}
+
+export async function nextStep(page: Page): Promise<void> {
+	if (!(await leaveWizardSubpage(page))) return;
+	await nextButton(page).click();
+}
+
 export async function openPreRegister(page: Page, path = PRE_REGISTER_PATH): Promise<void> {
 	await page.goto(path);
-	await expect(page.locator('#address-no')).toBeVisible({ timeout: 20_000 });
+	await expectStep(page, 'shelter');
 }
 
-/** The shelter dropdown trigger (the label above it is not bound to the control). */
-export function shelterTrigger(page: Page): Locator {
-	return page
-		.locator('section')
-		.filter({ has: page.getByRole('heading', { name: 'ศูนย์พักพิงที่ต้องการเข้าพัก' }) })
-		.getByRole('button')
-		.first();
+export function unassignedChoice(page: Page): Locator {
+	return page.getByRole('radio', { name: /^ไม่ระบุศูนย์/ });
 }
 
-export async function chooseShelter(page: Page, option: string | RegExp): Promise<void> {
-	await shelterTrigger(page).click();
-	await page.getByRole('option', { name: option }).click();
+export function specificShelterChoice(page: Page): Locator {
+	return page.getByRole('radio', { name: /^ระบุศูนย์ที่ต้องการ/ });
+}
+
+export function shelterSearch(page: Page): Locator {
+	return page.getByRole('combobox', { name: 'ค้นหาศูนย์พักพิง' });
+}
+
+export async function chooseShelter(
+	page: Page,
+	name: string | RegExp,
+	query?: string
+): Promise<void> {
+	await specificShelterChoice(page).click();
+	const text = query ?? (typeof name === 'string' ? name : '');
+	await shelterSearch(page).fill(text);
+	await page.getByRole('option', { name }).first().click();
+	await expect(page.getByTestId('shelter-picked')).toBeVisible();
 }
 
 export function primaryCard(page: Page): Locator {
-	return page.getByRole('region', { name: 'ผู้ติดต่อหลัก' });
+	return page.locator('#unified-member-0');
 }
 
 export function memberCard(page: Page, n: number): Locator {
-	// Cards are titled "สมาชิกคนที่ N" (roleplay #11); the head card is "…(ผู้ติดต่อหลักของครอบครัว)".
-	return page.getByRole('region', { name: `สมาชิกคนที่ ${n}` });
+	return page.locator(`#unified-member-${n - 1}`);
 }
 
-/** The submit button in the bottom bar (the summary aside repeats the same label). */
+export function memberRows(page: Page): Locator {
+	return page.getByTestId('wizard-member-row');
+}
+
 export function submitButton(page: Page): Locator {
-	return page.getByRole('button', { name: SUBMIT_LABEL }).last();
+	return page.getByTestId('wizard-footer').getByRole('button', { name: SUBMIT_LABEL });
 }
 
 /** Ticks the main consent (C1). Central-queue pre-register has no group A row. */
@@ -155,7 +215,6 @@ export async function pickSearchSelect(page: Page, id: string, option: string): 
 	await page.getByRole('button', { name: option, exact: true }).click();
 }
 
-/** Fill the domicile; `postal_code` fills itself from the subdistrict. */
 export async function fillAddress(page: Page, a: AddressInput = {}): Promise<void> {
 	const v = {
 		houseNo: '123/45',
@@ -184,71 +243,130 @@ export interface MemberInput {
 	age?: string;
 }
 
-/** Fill one member card (`#member-<n>-*`); only the keys passed are touched. */
 export async function fillMember(page: Page, n: number, m: MemberInput): Promise<void> {
 	const id = (name: string) => page.locator(`#member-${n}-${name}`);
 	if (m.firstName !== undefined) await id('first-name').fill(m.firstName);
 	if (m.lastName !== undefined) await id('last-name').fill(m.lastName);
-	// Public pre-register omits nickname (`showNickname={channel !== 'public'}`).
 	if (m.nickname !== undefined && (await id('nickname').count()) > 0) {
 		await id('nickname').fill(m.nickname);
+	}
+	if (m.nationalId !== undefined || m.birthYear !== undefined || m.age !== undefined) {
+		await openMoreDetails(page.locator(`#unified-member-${n}`));
 	}
 	if (m.nationalId !== undefined) await id('card-number').fill(m.nationalId);
 	if (m.birthYear !== undefined) await id('birth-year').fill(m.birthYear);
 	if (m.age !== undefined) await id('age').fill(m.age);
-	// the label is the real click target (the radio itself is a tiny button)
 	if (m.gender) await page.locator(`label[for="member-${n}-gender-${m.gender}"]`).click();
 	if (m.phone !== undefined) await id('phone').fill(m.phone);
 }
 
-/** Expand an accordion of a member card ('ผู้ติดต่อฉุกเฉิน' | 'กลุ่มเปราะบาง' | 'ความต้องการพิเศษ'). */
-export async function openMemberAccordion(
+/** The member editor shows optional sections as toggle chips ("+ ความต้องการพิเศษ"). */
+async function openMemberPart(card: Locator, chip: string): Promise<void> {
+	const toggle = card.getByRole('button', { name: chip, exact: true });
+	if ((await toggle.count()) === 0) return;
+	if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+}
+
+export async function openMemberFold(
 	card: Locator,
-	name: 'ผู้ติดต่อฉุกเฉิน' | 'กลุ่มเปราะบาง' | 'ความต้องการพิเศษ'
+	name: 'ความต้องการพิเศษ' | 'ข้อมูลเพิ่มเติม'
 ): Promise<void> {
-	// The emergency trigger also carries a one-line hint (roleplay #11), so match the title only.
-	const trigger = card.getByRole('button', { name: new RegExp(`^${name}`) });
-	if ((await trigger.getAttribute('aria-expanded')) !== 'true') await trigger.click();
+	if (name === 'ความต้องการพิเศษ') return openMemberPart(card, name);
+	await openMemberPart(card, 'เลขบัตร / ปีเกิด / ศาสนา');
+	await openMemberPart(card, 'ผู้ติดต่อฉุกเฉิน');
+}
+
+export async function openMoreDetails(card: Locator): Promise<void> {
+	await openMemberFold(card, 'ข้อมูลเพิ่มเติม');
+}
+
+export async function editMember(page: Page, n: number): Promise<void> {
+	await memberRows(page)
+		.nth(n - 1)
+		.click();
+	await expect(memberCard(page, n)).toBeVisible();
+}
+
+export async function addMember(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+}
+
+/** Edits apply as typed; the editor is a page of its own, so go back to the list. */
+export async function closeMemberPage(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
 }
 
 export async function fillEmergencyContact(
 	page: Page,
-	c: { name?: string; phone?: string; relation?: string }
+	c: { name?: string; phone?: string; relation?: string },
+	{ save = true }: { save?: boolean } = {}
 ): Promise<void> {
-	await openMemberAccordion(primaryCard(page), 'ผู้ติดต่อฉุกเฉิน');
+	await editMember(page, 1);
+	await openMoreDetails(primaryCard(page));
 	if (c.name !== undefined) await page.locator('#emergency-name').fill(c.name);
 	if (c.phone !== undefined) await page.locator('#emergency-phone').fill(c.phone);
 	if (c.relation !== undefined) await page.locator('#emergency-relation').fill(c.relation);
+	if (save) await closeMemberPage(page);
 }
 
-/** Expand the pets accordion (collapsed by default). */
 export async function openPets(page: Page): Promise<void> {
-	const trigger = page.locator('#unified-pets').getByRole('button', { name: /^สัตว์เลี้ยง/ });
-	if ((await trigger.first().getAttribute('aria-expanded')) !== 'true')
-		await trigger.first().click();
+	const yes = page.getByRole('radio', { name: 'มี', exact: true });
+	if ((await yes.getAttribute('aria-checked')) !== 'true') await yes.click();
 }
 
-/** Complete minimum valid input for the central queue (everything but the disclaimer). */
+export async function addPet(page: Page, kind: 'สุนัข' | 'แมว' | 'สัตว์อื่นๆ'): Promise<void> {
+	await openPets(page);
+	await page.locator('#unified-pets').getByRole('button', { name: kind, exact: true }).click();
+}
+
+export async function closePetPage(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
+}
+
+export async function toContactStep(page: Page): Promise<void> {
+	await nextStep(page);
+	await expectStep(page, 'contact');
+}
+
+export const BASE_HEAD: MemberInput = {
+	firstName: 'ทดสอบ',
+	lastName: 'ระบบ',
+	gender: 'male',
+	phone: '0899999999'
+};
+
+export async function walkTo(
+	page: Page,
+	target: Exclude<WizardStep, 'shelter'>,
+	o: { head?: MemberInput; address?: AddressInput } = {}
+): Promise<void> {
+	const stop = STEP_ORDER.indexOf(target);
+	await toContactStep(page);
+	if (stop === STEP_ORDER.indexOf('contact')) return;
+	await fillMember(page, 0, { ...BASE_HEAD, ...o.head });
+	await nextStep(page);
+	await expectStep(page, 'address');
+	if (stop === STEP_ORDER.indexOf('address')) return;
+	await fillAddress(page, o.address);
+	await nextStep(page);
+	await expectStep(page, 'members');
+	if (stop === STEP_ORDER.indexOf('members')) return;
+	await nextStep(page);
+	await expectStep(page, 'pets');
+	if (stop === STEP_ORDER.indexOf('pets')) return;
+	await nextStep(page);
+	await expectStep(page, 'review');
+}
+
 export async function fillMinimalValid(
 	page: Page,
 	m: MemberInput & { phone: string } = { phone: fictitiousPhone() }
 ): Promise<void> {
-	await fillAddress(page);
-	await fillMember(page, 0, {
-		firstName: 'ทดสอบ',
-		lastName: 'ระบบ',
-		gender: 'male',
-		...m
-	});
+	await walkTo(page, 'review', { head: m });
 }
 
-/** Number of invalid fields currently flagged in the form. */
 export function invalidFields(page: Page): Locator {
 	return page.locator('form [aria-invalid="true"]');
-}
-
-export function summaryAlert(page: Page): Locator {
-	return page.getByRole('alert').filter({ hasText: SUMMARY_TITLE });
 }
 
 /** Mock the system banner so layout checks do not depend on the target's live setting. */

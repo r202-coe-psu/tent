@@ -89,7 +89,7 @@ describe('shiftCardErrors', () => {
 
 	it('rejects cutting a saved shift below the seats it already holds', () => {
 		const errors = shiftCardErrors([shift({ quota: 2 })], { minQuotaById: { 'js-1': 3 } });
-		expect(errors['js-1']).toMatch(/ถือที่นั่งอยู่แล้ว 3 คน/);
+		expect(errors['js-1']).toMatch(/มีอาสาอยู่แล้ว 3 คน/);
 	});
 
 	it('rejects a zero headcount', () => {

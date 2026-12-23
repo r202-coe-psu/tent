@@ -5,9 +5,9 @@ const th = {
 		staffPhoneTitle: 'พบข้อมูลเบอร์โทรศัพท์ซ้ำในระบบ',
 		staffIdTitle: 'พบข้อมูลซ้ำในระบบ',
 		publicPhoneDesc:
-			'ตรวจพบเบอร์โทรศัพท์นี้มีการลงทะเบียนในระบบแล้ว หากท่านเคยลงทะเบียนไว้แล้ว สามารถใช้เบอร์โทรศัพท์ตรวจสอบสถานะได้ที่หน้าประวัติ',
+			'ตรวจพบเบอร์โทรศัพท์นี้มีการลงทะเบียนในระบบแล้ว หากคุณเคยลงทะเบียนไว้แล้ว สามารถใช้เบอร์โทรศัพท์ตรวจสอบสถานะได้ที่หน้าประวัติ',
 		publicIdDesc:
-			'ตรวจพบเลขประจำตัวประชาชนนี้มีการลงทะเบียนในระบบแล้ว หากท่านเคยลงทะเบียนไว้แล้ว สามารถตรวจสอบสถานะได้ที่หน้าประวัติ',
+			'ตรวจพบเลขประจำตัวประชาชนนี้มีการลงทะเบียนในระบบแล้ว หากคุณเคยลงทะเบียนไว้แล้ว สามารถตรวจสอบสถานะได้ที่หน้าประวัติ',
 		staffPhonePrefix: 'ตรวจพบเบอร์โทรศัพท์',
 		staffIdPrefix: 'ตรวจพบเลขบัตรประชาชน',
 		staffSuffix: 'มีข้อมูลผู้พักพิงอยู่ในระบบแล้ว กรุณาตรวจสอบก่อนกรอกข้อมูลซ้ำ',
@@ -18,6 +18,7 @@ const th = {
 		acknowledge: 'รับทราบ / ปิด',
 		notThisPerson: 'ไม่ใช่คนนี้ / กรอกต่อ',
 		goToExisting: 'ไปที่ข้อมูลเดิม / เช็คอิน',
+		openMyTickets: 'ดูใบลงทะเบียนของฉัน',
 		shelterStatusPrefix: 'ในศูนย์พักพิง',
 		poolStatus: 'คิวกลาง — ลงทะเบียนออนไลน์'
 	},
@@ -68,7 +69,7 @@ const th = {
 		selectedReporting: 'เลือกแล้ว — รายงานตัวรอบนี้',
 		notSelected: 'ยังไม่เลือก — ไม่มาในรอบนี้',
 		unlinkPull: 'ยกเลิกการดึง',
-		preferredZoneTitle: 'โซนที่ต้องการ (ไม่บังคับ)',
+		preferredZoneTitle: 'โซนที่ต้องการ',
 		preferredZoneHint: 'เป็นค่าแนะนำให้จุดจัดโซน — ทุกคนยังต้องผ่านจุดคัดกรองและจัดโซน',
 		noOpenZones: 'ศูนย์นี้ยังไม่มีโซนที่เปิดใช้งาน',
 		preferredZoneAria: 'โซนที่ต้องการ',
@@ -104,6 +105,7 @@ const en: typeof th = {
 		acknowledge: 'Got it / Close',
 		notThisPerson: 'Not this person / Continue',
 		goToExisting: 'Go to existing record / Check in',
+		openMyTickets: 'View my registrations',
 		shelterStatusPrefix: 'In shelter',
 		poolStatus: 'Central queue — registered online'
 	},
@@ -155,7 +157,7 @@ const en: typeof th = {
 		selectedReporting: 'Selected — reporting in this round',
 		notSelected: 'Not selected — not coming this round',
 		unlinkPull: 'Undo pull',
-		preferredZoneTitle: 'Preferred zone (optional)',
+		preferredZoneTitle: 'Preferred zone',
 		preferredZoneHint:
 			'A suggestion for the zoning desk — everyone still goes through screening and zoning',
 		noOpenZones: 'This shelter has no active zones yet',

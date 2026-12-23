@@ -1,3 +1,5 @@
+import { ID_DOCUMENT_LABELS_TH } from '../../domain/people-value-labels';
+
 const th = {
 	personalCard: {
 		title: 'ข้อมูลส่วนบุคคล',
@@ -18,13 +20,7 @@ const th = {
 		noPhone: 'ไม่มีเบอร์ติดต่อ',
 		ageYears: (years: number) => `${years} ปี`,
 		beYear: (year: number) => `พ.ศ. ${year}`,
-		documents: {
-			national_id: 'บัตรประชาชน',
-			passport: 'หนังสือเดินทาง',
-			pink_card: 'บัตรชมพู',
-			other: 'เอกสารอื่นๆ',
-			anonymous: 'บัตรไม่ระบุตัวตน'
-		} as Record<string, string>,
+		documents: ID_DOCUMENT_LABELS_TH as Record<string, string>,
 		religions: {
 			buddhist: 'พุทธ',
 			muslim: 'อิสลาม',
@@ -297,7 +293,7 @@ const th = {
 			zone_change: 'ย้ายโซน (Zone change)',
 			revert_status: 'ปรับสถานะด้วยตนเอง (Status overridden)'
 		} as Record<string, string>,
-		auditLog: 'บันทึกการตรวจสอบ (Audit Log)',
+		auditLog: 'ประวัติการเข้า-ออกศูนย์ (Movement History)',
 		updated: 'แก้ไขข้อมูลล่าสุด (Updated)',
 		registered: 'ลงทะเบียนข้อมูล (Registered)',
 		registeredBy: (by: string) => `โดย ${by}`,
@@ -367,7 +363,7 @@ const en: typeof th = {
 			passport: 'Passport',
 			pink_card: 'Pink card',
 			other: 'Other document',
-			anonymous: 'Anonymous ID card'
+			anonymous: 'No ID card'
 		},
 		religions: {
 			buddhist: 'Buddhist',

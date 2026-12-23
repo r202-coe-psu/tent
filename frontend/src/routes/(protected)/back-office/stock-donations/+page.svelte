@@ -13,10 +13,6 @@
 	import NeedsBoardAdmin from '$lib/components/needs-board-admin.svelte';
 	import PendingReviewBoard from '$lib/components/pending-review-board.svelte';
 	import PendingReviewDetail from '$lib/components/pending-review-detail.svelte';
-	import ReceivedDonationsList, {
-		type SubmittedReceivedSearch
-	} from './components/received-donations-list.svelte';
-	import ScanStation from './components/scan-station.svelte';
 	import CreateCampaignForm from './components/create-campaign-form.svelte';
 	import EditCampaignForm from './components/edit-campaign-form.svelte';
 	import ForceCutoffDialog from './components/force-cutoff-dialog.svelte';
@@ -32,6 +28,9 @@
 		filterForLegacyTab,
 		parseQueueFilter,
 		queueGroupOf,
+		ReceivedDonationsList,
+		ScanStation,
+		type SubmittedReceivedSearch,
 		useDonationQueue,
 		useReceivedDonations,
 		useReceivedSearch,
@@ -48,6 +47,10 @@
 	 * largely the same bookings: everything waiting for review or for drop-off, one list
 	 * with a status filter, the scanner and walk-in at its top right. The old `?tab=scan`
 	 * and `?tab=pending` links still land here, on the matching filter.
+	 *
+	 * Central-warehouse (M6) receipts show here too, alongside the "รับของ" tab of
+	 * "สิ่งของจากคลังกลาง" (decision sync 2026-12-15, amends CR-274 D-2); `donation_staff` may
+	 * receive them here (amends D-2a).
 	 *
 	 * Two older tabs were taken off on 2026-09-01 (D-11 / D-9) — **กำลังตรวจรับ** (the
 	 * drop-off queue, now part of this list) and **ส่งต่อเข้ามา** (read-only, with no

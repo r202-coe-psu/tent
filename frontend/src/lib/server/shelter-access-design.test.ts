@@ -37,7 +37,9 @@ import {
 	PEOPLE_MANGO_INDEXES,
 	REFERRAL_MANGO_INDEXES,
 	REQUISITION_TICKET_MANGO_INDEXES,
-	TRANSFER_LEDGER_MANGO_INDEXES
+	TRANSFER_LEDGER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_INDEXES,
+	VOLUNTEER_MANGO_WARMUP_SELECTORS
 } from './shelter-access-design';
 
 const validRatios = {
@@ -356,6 +358,30 @@ describe('buildValidateDocUpdate', () => {
 		);
 	});
 
+	it('gives every volunteer index its own ddoc and a warm-up selector on its fields', () => {
+		for (const { name, ddoc, index } of VOLUNTEER_MANGO_INDEXES) {
+			expect(name.startsWith('volunteer-'), name).toBe(true);
+			expect(ddoc, name).toBe(name);
+			const selector = VOLUNTEER_MANGO_WARMUP_SELECTORS[name];
+			expect(selector, name).toBeDefined();
+			expect(Object.keys(selector).sort(), name).toEqual([...index.fields].sort());
+		}
+		expect(Object.keys(VOLUNTEER_MANGO_WARMUP_SELECTORS).sort()).toEqual(
+			VOLUNTEER_MANGO_INDEXES.map(({ name }) => name).sort()
+		);
+	});
+
+	it('indexes a date alone, a volunteer and a job for the volunteer reads (#1605)', () => {
+		const fields = VOLUNTEER_MANGO_INDEXES.map(({ index }) => index.fields.join(','));
+		expect(fields).toEqual(
+			expect.arrayContaining(['type,date', 'type,volunteer_id', 'type,job_id'])
+		);
+		// The stale check-in close reads by status alone through the referral index.
+		expect(REFERRAL_MANGO_INDEXES.map(({ index }) => index.fields.join(','))).toContain(
+			'type,status'
+		);
+	});
+
 	it('gives a shared index name one identical definition across every shelter DB list', () => {
 		// CouchDB dedupes by definition, so two same-named lists that diverge would
 		// silently create a second index under the same name.
@@ -374,7 +400,8 @@ describe('buildValidateDocUpdate', () => {
 			[DONATION_BOOKING_REF_MANGO_INDEX],
 			[STOCK_LEDGER_LOT_NO_MANGO_INDEX],
 			[DONATION_PHOTO_ORPHAN_MANGO_INDEX],
-			[ROLE_GRANT_AUDIT_MANGO_INDEX]
+			[ROLE_GRANT_AUDIT_MANGO_INDEX],
+			VOLUNTEER_MANGO_INDEXES
 		];
 		const byName = new Map<string, string>();
 		for (const { name, index } of lists.flat()) {
@@ -1763,6 +1790,103 @@ describe('buildValidateDocUpdate', () => {
 				() => compile()({ ...audit, reason: 'edited' }, audit, WAREHOUSE),
 				/Cannot update append-only audit/
 			);
+		});
+	});
+
+	describe('audit entries name their real author (#1693)', () => {
+		const audit = (over: Doc = {}): Doc => ({
+			...envelope,
+			schema_v: 2,
+			_id: 'audit:01J',
+			type: 'audit',
+			created_by: WAREHOUSE.name,
+			action: 'update',
+			target_type: 'evacuee',
+			target_id: 'evacuee:01J',
+			occurred_at: envelope.created_at,
+			event: 'evacuee.updated',
+			changes: [{ field: 'phone', from: '1', to: '2' }],
+			source: 'browser',
+			...over
+		});
+
+		it('accepts a v2 entry and a v1 entry written by the session user', () => {
+			expect(() => compile()(audit(), null, WAREHOUSE)).not.toThrow();
+			expect(() =>
+				compile()(
+					audit({
+						schema_v: 1,
+						action: 'export',
+						reason: 'x',
+						event: undefined,
+						changes: undefined,
+						source: undefined
+					}),
+					null,
+					WAREHOUSE
+				)
+			).not.toThrow();
+		});
+
+		it('rejects an entry that names someone else, system_admin included', () => {
+			const SA: UserCtx = { name: 'sa', roles: ['system_admin'] };
+			for (const user of [WAREHOUSE, SA]) {
+				expectForbidden(
+					() => compile()(audit({ created_by: 'someone.else' }), null, user),
+					/audit created_by must match the authenticated user/
+				);
+			}
+		});
+
+		it('rejects source bff from a non-admin and accepts it from the BFF credential', () => {
+			expectForbidden(
+				() => compile()(audit({ source: 'bff' }), null, WAREHOUSE),
+				/audit source bff is written by the server only/
+			);
+			expect(() =>
+				compile()(audit({ source: 'bff', created_by: 'sm' }), null, {
+					name: 'admin',
+					roles: ['_admin']
+				})
+			).not.toThrow();
+		});
+
+		it('rejects deleting an entry', () => {
+			expectForbidden(
+				() => compile()({ _id: 'audit:01J', _deleted: true }, audit(), WAREHOUSE),
+				/Cannot delete append-only audit/
+			);
+		});
+
+		it.each([
+			[{ schema_v: 3 }, /schema_v/],
+			[{ _id: 'other:1' }, /_id/],
+			[{ target_id: '' }, /target_id/],
+			[{ occurred_at: undefined }, /occurred_at/],
+			[{ source: 'worker_diff' }, /source/],
+			[{ changes: 'x' }, /changes/],
+			[{ changes: [{ from: 1 }] }, /changes/],
+			[{ event: 1 }, /event/],
+			[{ actor_kind: 1 }, /actor_kind/],
+			[{ changes_unknown: 'yes' }, /changes_unknown/]
+		])('rejects a malformed entry %j', (over, message) => {
+			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
+		});
+
+		it.each([
+			['a system author', { actor_kind: 'system' }, /actor_kind/],
+			['a time that is not ISO UTC', { occurred_at: '9999' }, /occurred_at/],
+			[
+				'a time days ahead',
+				{ occurred_at: new Date(Date.now() + 3 * 86_400_000).toISOString() },
+				/future/
+			]
+		])('rejects %s from a browser', (_name, over, message) => {
+			expectForbidden(() => compile()(audit(over as Doc), null, WAREHOUSE), message);
+		});
+
+		it('accepts a browser entry that says it is by a user', () => {
+			expect(() => compile()(audit({ actor_kind: 'user' }), null, WAREHOUSE)).not.toThrow();
 		});
 	});
 
@@ -8865,5 +8989,111 @@ describe('updated_by must be the writer (CR-260 FR-C10)', () => {
 		['is absent', {}]
 	])('accepts a write when updated_by %s', (_label, fields) => {
 		expect(() => compile()(evacuee(fields), evacuee(), REGISTRATION)).not.toThrow();
+	});
+});
+
+// CR-274 FR-16 (D-2a, D-2b): central-warehouse receipts are SA / SM / warehouse_staff / donation_staff
+// only (donation_staff added by decision sync 2026-12-15) — never supply_coordinator.
+describe('buildValidateDocUpdate — central warehouse (m6) receipts (CR-274 AC-6b)', () => {
+	const DONATION_STAFF: UserCtx = { name: 'don', roles: ['shelter:SH001', 'SH001:donation_staff'] };
+	const SUPPLY: UserCtx = { name: 'sc', roles: ['shelter:SH001', 'SH001:supply_coordinator'] };
+	const WS: UserCtx = { name: 'ws', roles: ['shelter:SH001', 'SH001:warehouse_staff'] };
+	const SM: UserCtx = { name: 'sm', roles: ['shelter:SH001', 'SH001:shelter_manager'] };
+	const COUCH_ADMIN: UserCtx = { name: 'admin', roles: ['_admin'] };
+	const EDGE: UserCtx = { name: 'edge', roles: ['repl:SH001'] };
+	const OTHER_EDGE: UserCtx = { name: 'edge2', roles: ['repl:SH002'] };
+
+	const m6 = (over: Doc = {}): Doc =>
+		donation({ _id: 'donation:m6-REQ-1', channel: 'm6', status: 'declared', ...over });
+	const m6Rev = (over: Doc = {}): Doc => m6({ _rev: '1-a', ...over });
+	const m6Ledger = (over: Doc = {}): Doc =>
+		ledger({ ref_id: 'donation:m6-REQ-1', created_by: 'x', ...over });
+	const deleted = (doc: Doc): Doc => ({ _id: doc._id, _rev: '2-b', _deleted: true });
+
+	describe.each([['supply_coordinator', SUPPLY]])('%s writing CouchDB directly', (_label, user) => {
+		it('cannot update an m6 donation', () => {
+			expectForbidden(
+				() => compile()(m6Rev({ status: 'received' }), m6Rev(), user),
+				/central warehouse \(m6\)/
+			);
+		});
+
+		it('cannot delete an m6 donation', () => {
+			expectForbidden(() => compile()(deleted(m6()), m6Rev(), user), /cannot be deleted/);
+		});
+
+		it('cannot create an m6 donation, by channel or by _id', () => {
+			expectForbidden(() => compile()(m6(), null, user), /created by the server only/);
+			expectForbidden(
+				() => compile()(donation({ _id: 'donation:m6-X', channel: 'walk_in' }), null, user),
+				/created by the server only/
+			);
+		});
+
+		it('cannot turn another donation into channel m6', () => {
+			const walkIn = donation({ _rev: '1-a', channel: 'walk_in' });
+			expectForbidden(
+				() => compile()({ ...walkIn, channel: 'm6' }, walkIn, user),
+				/created by the server only/
+			);
+		});
+
+		it('cannot write a stock_ledger row of an m6 donation', () => {
+			expectForbidden(
+				() => compile()(m6Ledger({ created_by: user.name }), null, user),
+				/central warehouse \(m6\) stock ledger/
+			);
+		});
+	});
+
+	it('donation_staff still writes a donation stock_ledger row of another channel', () => {
+		expect(() =>
+			compile()(ledger({ ref_id: 'donation:01J', created_by: 'don' }), null, DONATION_STAFF)
+		).not.toThrow();
+	});
+
+	describe.each([
+		['warehouse_staff', WS],
+		['shelter_manager', SM],
+		['donation_staff', DONATION_STAFF],
+		['system_admin', ADMIN]
+	])('%s', (_label, user) => {
+		it('updates an m6 donation and writes its stock_ledger row', () => {
+			expect(() => compile()(m6Rev({ status: 'received' }), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(m6Ledger({ created_by: user.name }), null, user)).not.toThrow();
+		});
+
+		it('still cannot delete, create or re-channel an m6 donation', () => {
+			expectForbidden(() => compile()(deleted(m6()), m6Rev(), user), /cannot be deleted/);
+			expectForbidden(() => compile()(m6(), null, user), /created by the server only/);
+			expectForbidden(
+				() => compile()(m6Rev({ channel: 'walk_in' }), m6Rev(), user),
+				/type and channel cannot change/
+			);
+		});
+	});
+
+	it.each([
+		['warehouse_staff', 'SH002:warehouse_staff'],
+		['donation_staff', 'SH002:donation_staff']
+	])('%s of another shelter cannot update one', (_label, role) => {
+		const other: UserCtx = { name: 'x2', roles: ['shelter:SH002', role] };
+		expectForbidden(() => compile()(m6Rev({ status: 'received' }), m6Rev(), other), /m6/);
+	});
+
+	describe.each([
+		['_admin (BFF, worker)', COUCH_ADMIN],
+		['repl:SH001 (edge replication)', EDGE]
+	])('%s', (_label, user) => {
+		it('creates, updates, deletes m6 donations and writes their stock_ledger rows', () => {
+			expect(() => compile()(m6(), null, user)).not.toThrow();
+			expect(() => compile()(m6Rev({ status: 'received' }), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(deleted(m6()), m6Rev(), user)).not.toThrow();
+			expect(() => compile()(m6Ledger(), null, user)).not.toThrow();
+		});
+	});
+
+	it('repl of another shelter is not the bypass', () => {
+		expectForbidden(() => compile()(m6(), null, OTHER_EDGE), /created by the server only/);
 	});
 });
