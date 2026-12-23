@@ -1,13 +1,14 @@
-"""Print-queue housekeeping loop (CR-222 FR-17).
+"""Print-queue housekeeping job (CR-222 FR-17) — runs in ``jobs-worker`` (CR-270 FR-5.5).
 
 Every ``PRINT_HOUSEKEEPING_INTERVAL_MS`` it POSTs the frontend's internal housekeeping endpoint
-(sweep + retention live there, in TypeScript). After each 2xx it writes epoch ms to the OK file,
-which the container healthcheck reads. The bearer token is never logged.
+(sweep + retention live there, in TypeScript). After each 2xx it writes epoch ms to the OK file
+(FR-17a); container health comes from the job heartbeat (``worker-healthcheck``). The bearer
+token is never logged.
 """
 
 from __future__ import annotations
 
-import asyncio
+import contextlib
 import logging
 import time
 from collections.abc import Callable, Mapping
@@ -16,10 +17,15 @@ from pathlib import Path
 import httpx
 
 from worker.printing.config import HousekeepingConfig, load_housekeeping_config
+from worker.runtime.runner import Job, JobContext
 
 logger = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 25.0
+# Healthcheck age of the job heartbeat — same rule as the old OK-file probe: a slower
+# interval would otherwise make every probe fail.
+MIN_HEALTHY_AGE_SECONDS = 120.0
+MISSED_TICKS = 4
 
 
 def _write_ok_file(path: str, data: str) -> None:
@@ -56,47 +62,51 @@ async def run_housekeeping_tick(
         return False
 
 
-async def run_print_housekeeping_loop(
-    *,
-    stop_event: asyncio.Event,
-    cfg: HousekeepingConfig,
-    client: httpx.AsyncClient | None = None,
-) -> None:
-    owns_client = client is None
-    if client is None:
-        client = httpx.AsyncClient()
-    logger.info(
-        "print housekeeping: posting %s every %s ms", cfg.endpoint, cfg.interval_ms
-    )
-    # /tmp survives `docker restart`; a stale stamp would make the first probes lie.
-    Path(cfg.ok_file).unlink(missing_ok=True)
-    try:
-        while not stop_event.is_set():
-            await run_housekeeping_tick(
-                client,
-                cfg,
-                now=lambda: time.time_ns() // 1_000_000,
-                write_ok=_write_ok_file,
-            )
-            try:
-                await asyncio.wait_for(stop_event.wait(), cfg.interval_ms / 1000)
-            except TimeoutError:
-                pass
-    finally:
-        if owns_client:
-            await client.aclose()
-    logger.info("print housekeeping: stopped")
+def print_housekeeping_job(env: Mapping[str, str]) -> Job | None:
+    """The loop as a ``JobRunner`` job (CR-270 FR-2.2), or ``None`` when no token is set.
 
-
-def start_print_housekeeping(
-    env: Mapping[str, str], stop_event: asyncio.Event
-) -> asyncio.Task[None] | None:
-    """Start the loop as a task, or return ``None`` when no token is set."""
+    Its heartbeat file is written only after a 2xx (``healthy_on_success_only``), so
+    ``worker-healthcheck`` keeps the old OK-file meaning: unhealthy when housekeeping has
+    not succeeded for ``max(120 s, 4 × interval)``. The watchdog still sees every finished
+    tick — the frontend being down must not restart the worker.
+    """
     cfg = load_housekeeping_config(env)
     if cfg is None:
         logger.info("print housekeeping disabled: PRINT_HOUSEKEEPING_TOKEN is not set")
         return None
-    return asyncio.create_task(
-        run_print_housekeeping_loop(stop_event=stop_event, cfg=cfg),
+    # An OK file left by an earlier run (``/tmp`` survives ``docker restart``) must not
+    # vouch for this one before its first 2xx (FR-17a).
+    with contextlib.suppress(OSError):
+        Path(cfg.ok_file).unlink(missing_ok=True)
+    logger.info(
+        "print housekeeping: posting %s every %d ms", cfg.endpoint, cfg.interval_ms
+    )
+    interval = cfg.interval_ms / 1000
+    client: httpx.AsyncClient | None = None
+
+    async def tick(_ctx: JobContext) -> bool:
+        nonlocal client
+        if client is None:
+            client = httpx.AsyncClient()
+        return await run_housekeeping_tick(
+            client,
+            cfg,
+            now=lambda: time.time_ns() // 1_000_000,
+            write_ok=_write_ok_file,
+        )
+
+    async def close() -> None:
+        nonlocal client
+        if client is not None:
+            await client.aclose()
+            client = None
+
+    return Job(
         name="print-housekeeping",
+        run=tick,
+        period=interval,
+        stale_after=max(MIN_HEALTHY_AGE_SECONDS, MISSED_TICKS * interval),
+        healthy_on_success_only=True,
+        on_stop=close,
+        log_traceback=False,
     )
