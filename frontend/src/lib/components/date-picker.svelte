@@ -90,6 +90,8 @@
 	<Popover.Content class="w-auto p-0">
 		<Calendar
 			type="single"
+			locale={langState.current === 'en' ? 'en-US' : 'th-TH'}
+			weekdayFormat={langState.current === 'en' ? 'short' : 'narrow'}
 			value={selected}
 			{minValue}
 			{maxValue}
