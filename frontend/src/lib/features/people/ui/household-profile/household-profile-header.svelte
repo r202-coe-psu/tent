@@ -5,6 +5,7 @@
 	import { formatPersonName, type Evacuee, type Household } from '../../domain/people';
 	import HouseholdChip from './household-chip.svelte';
 	import { HOUSEHOLD_STATUS_CHIP, BUTTON, withoutHouseholdIds } from './household-profile-display';
+	import { HOUSEHOLD_NAME_ID } from './household-profile-tabs';
 
 	let {
 		household,
@@ -51,7 +52,9 @@
 				<div class="flex min-w-0 flex-col gap-1">
 					<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 						<h1
-							class="m-0 min-w-0 text-[26px] leading-[1.3] font-extrabold break-words text-[#0A2647] max-[640px]:text-[22px]"
+							id={HOUSEHOLD_NAME_ID}
+							tabindex="-1"
+							class="m-0 min-w-0 text-[26px] leading-[1.3] font-extrabold break-words text-[#0A2647] outline-none max-[640px]:text-[22px]"
 						>
 							{household.label}
 						</h1>

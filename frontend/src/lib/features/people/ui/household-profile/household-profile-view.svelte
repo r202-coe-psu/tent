@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import { canAccessManagerPages, canCancelHold } from '$lib/auth/roles';
 	import { getShelterCode, resolveContextShelterCode } from '$lib/db/shelter';
+	import { isInShelterStayStatus } from '$lib/features/shared';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -62,6 +63,7 @@
 	} from './household-profile-display';
 	import HouseholdProfileHeader from './household-profile-header.svelte';
 	import {
+		HOUSEHOLD_NAME_ID,
 		HOUSEHOLD_TABS,
 		isHouseholdTab,
 		parseHouseholdTab,
@@ -140,7 +142,9 @@
 		members.filter((m) => m.current_stay.status === 'pre_registered').length
 	);
 	const canCancel = $derived(
-		household?.status === 'pre_registered' && canAccessInShelter(roles, shelterCode, canCancelHold)
+		household?.status === 'pre_registered' &&
+			(cancelCount > 0 || members.length === 0) &&
+			canAccessInShelter(roles, shelterCode, canCancelHold)
 	);
 
 	const duplicates = $derived(
@@ -165,7 +169,7 @@
 	const zoneOccupants = $derived.by(() => {
 		const counts: Record<string, number> = {};
 		for (const { current_stay } of people) {
-			if (current_stay.zone && ['active', 'room_confirmed'].includes(current_stay.status)) {
+			if (current_stay.zone && isInShelterStayStatus(current_stay.status)) {
 				counts[current_stay.zone] = (counts[current_stay.zone] ?? 0) + 1;
 			}
 		}
@@ -235,8 +239,22 @@
 		// Windows replace one another, so the last one no longer knows the button that began it.
 		await tick();
 		if (opener?.isConnected) opener.focus();
-		// The button can go with the change it made (a removed member's row, a closed family).
-		else document.getElementById(active.panelId)?.focus();
+		else focusPage();
+	}
+
+	/** Closes after a change that also takes away the button the window was opened from. */
+	async function closeAfterChange() {
+		opener = null;
+		await close();
+	}
+
+	/** The open tab, or the family's name while the phone menu hides the tab. */
+	function focusPage() {
+		const panel = document.getElementById(active.panelId);
+		panel?.focus({ preventScroll: true });
+		if (document.activeElement !== panel) {
+			document.getElementById(HOUSEHOLD_NAME_ID)?.focus({ preventScroll: true });
+		}
 	}
 
 	/** Runs a save for the open window; a failure stays inside it. */
@@ -285,7 +303,7 @@
 			notice = `นำ ${formatPersonName(member)} ออกจากครอบครัวแล้ว`;
 			return;
 		}
-		void close();
+		void closeAfterChange();
 		toast.success('นำออกจากครอบครัวแล้ว', { description: formatPersonName(member) });
 	}
 
@@ -298,7 +316,7 @@
 			})
 		);
 		if (!done) return;
-		void close();
+		void closeAfterChange();
 		toast.success('รวมครอบครัวแล้ว', {
 			description: `สมาชิก ${done.value.mergedMembers.length} คนย้ายมาจาก ${source.label}`
 		});
@@ -306,7 +324,7 @@
 
 	async function cancelFamily() {
 		if (!(await run(() => cancelRegistration.mutateAsync({ householdId, ctx: author() })))) return;
-		void close();
+		void closeAfterChange();
 		toast.success('ยกเลิกการลงทะเบียนล่วงหน้าแล้ว');
 	}
 
@@ -315,9 +333,12 @@
 		if (!done) return;
 		const { moved, skipped, failed } = done.value;
 		if (failed.length > 0) {
+			const reasons = new Set(
+				failed.map(({ error: e }) => (e instanceof Error ? e.message : String(e)))
+			);
 			error = `ย้ายแล้ว ${moved.length} คน ย้ายไม่สำเร็จ ${failed.length} คน: ${failed
 				.map((f) => formatPersonName(f.evacuee))
-				.join(', ')} กดย้ายอีกครั้งเพื่อลองเฉพาะคนที่เหลือ`;
+				.join(', ')} (${[...reasons].join(', ')}) กดย้ายอีกครั้งเพื่อลองเฉพาะคนที่เหลือ`;
 			return;
 		}
 		void close();
@@ -635,6 +656,9 @@
 			<strong class="text-[#0F172A]">{source.label}</strong>
 			จะย้ายมาอยู่ใน <strong class="text-[#0F172A]">{household.label}</strong>
 			จากนั้นครอบครัวเดิมจะเปิดดูได้อย่างเดียว
+			{#if source.assets?.description?.trim()}
+				รายการของมีค่าไม่ถูกย้ายมาด้วย ดูได้ที่ครอบครัวเดิม
+			{/if}
 		</HouseholdConfirmDialog>
 	{:else if popup?.kind === 'cancel'}
 		<HouseholdConfirmDialog
@@ -648,9 +672,14 @@
 			onClose={close}
 			onConfirm={cancelFamily}
 		>
-			<strong class="text-[#0F172A]">{household.label}</strong>
-			และสมาชิกที่ลงทะเบียนล่วงหน้า {cancelCount} คนจะถูกยกเลิก หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา
-			ต้องลงทะเบียนใหม่
+			{#if cancelCount === members.length}
+				<strong class="text-[#0F172A]">{household.label}</strong>
+				{#if cancelCount > 0}และสมาชิก {cancelCount} คน{/if}จะถูกยกเลิก
+				หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา ต้องลงทะเบียนใหม่
+			{:else}
+				สมาชิกของ <strong class="text-[#0F172A]">{household.label}</strong>
+				ที่ลงทะเบียนล่วงหน้า {cancelCount} คนจะถูกยกเลิก ส่วนคนอื่นยังเหมือนเดิม
+			{/if}
 		</HouseholdConfirmDialog>
 	{:else if popup?.kind === 'address'}
 		<EvacueeAddressModal

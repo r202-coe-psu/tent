@@ -459,16 +459,27 @@ describe('editing', () => {
 		expect(dialog()!.textContent).not.toContain('ครอบครัวนี้จะถูกปิด');
 	});
 
-	it('moves focus to the tab when the button that opened the window is gone', async () => {
+	it('moves focus to the tab after a removal, since the row that opened the window goes', async () => {
 		await render();
 		const opener = button('นำสมาชิกออกจากครอบครัว มานี', panel())!;
 		opener.focus();
 		opener.click();
 		await settle();
-		opener.remove();
 		await click('นำออก');
 		await settle();
 		expect(document.activeElement).toBe(panel());
+	});
+
+	it('moves focus to the family name when the tab is hidden behind the phone menu', async () => {
+		await render();
+		const opener = button('นำสมาชิกออกจากครอบครัว มานี', panel())!;
+		opener.focus();
+		opener.click();
+		await settle();
+		panel().focus = () => {}; // what a browser does for a `display: none` element
+		await click('นำออก');
+		await settle();
+		expect(document.activeElement).toBe(document.querySelector('h1'));
 	});
 
 	it.each([
@@ -548,7 +559,7 @@ describe('moving zone', () => {
 		mocks.changeZone.mockResolvedValue({
 			moved: [one],
 			skipped: [],
-			failed: [{ evacuee: two, error: new Error('x') }]
+			failed: [{ evacuee: two, error: new Error('ไม่มีสิทธิ์แก้ไข') }]
 		});
 		await render();
 		await openZone();
@@ -557,6 +568,7 @@ describe('moving zone', () => {
 		const alert = dialog()!.querySelector('[role="alert"]')!.textContent!;
 		expect(alert).toContain('ย้ายแล้ว 1 คน');
 		expect(alert).toContain('มานี ตัวอย่างดี');
+		expect(alert).toContain('ไม่มีสิทธิ์แก้ไข');
 		expect(toast.success).not.toHaveBeenCalled();
 	});
 
@@ -635,6 +647,30 @@ describe('merging and cancelling', () => {
 		await click('ยกเลิกการลงทะเบียนล่วงหน้า');
 		expect(dialog()!.textContent).toContain('1 คน');
 		expect(dialog()!.textContent).not.toContain('2 คน');
+		// Someone has already left, so the family is not closed by this.
+		expect(dialog()!.textContent).not.toContain('เปิดดูได้อย่างเดียว');
+	});
+
+	it('does not offer a cancellation that would cancel nobody', async () => {
+		await render({
+			roles: MANAGER,
+			families: [household({ status: 'pre_registered' })],
+			people: [person('m1', 'สมมุติ', 'kiosk_registered')]
+		});
+		await click('จัดการ', document.querySelector('header')!);
+		expect(button('ยกเลิกการลงทะเบียนล่วงหน้า')).toBeUndefined();
+	});
+
+	it.each([
+		['แหวนทอง', true],
+		['', false]
+	])('says valuables stay behind only when there are some (%s)', async (description, expected) => {
+		await render({
+			families: [household(), { ...twin(), assets: { description, image_url: null } }]
+		});
+		await click('ตรวจและรวมครอบครัว');
+		await click('รวม ครอบครัว ใจกล้า');
+		expect(dialog()!.textContent!.includes('ของมีค่า')).toBe(expected);
 	});
 
 	it('says a zone once, and does not call "not assigned yet" a zone', async () => {

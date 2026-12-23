@@ -7,6 +7,9 @@ import type { ProfileTab } from '../profile-tabs/profile-tabs';
 /** The `?tab=` values of the household profile. */
 export type HouseholdTabId = 'members' | 'address' | 'assets' | 'history';
 
+/** DOM id of the page heading, where focus goes when no tab is showing. */
+export const HOUSEHOLD_NAME_ID = 'household-profile-name';
+
 export interface HouseholdTab extends ProfileTab<HouseholdTabId> {
 	/** Heading and lead-in of the tab's panel. */
 	title: string;
