@@ -54,7 +54,7 @@ const HTTP_UNPROCESSABLE = 422;
 const HTTP_INTERNAL_ERROR = 500;
 
 const LEDGER_PAGE_SIZE = 1000;
-/** Safety cap of 100,000 rows; a longer ledger blocks the dispatch instead of being cut short. */
+/** Safety cap per item: 100,000 rows or more block the dispatch instead of being cut short. */
 const LEDGER_MAX_PAGES = 100;
 
 export class TransferServerRepositoryError extends Error {
@@ -66,6 +66,15 @@ export class TransferServerRepositoryError extends Error {
 		super(message);
 		this.name = 'TransferServerRepositoryError';
 	}
+}
+
+/** The stock check could not read the whole ledger, so nothing was dispatched (#1738). */
+function incompleteLedgerError(details?: unknown): TransferServerRepositoryError {
+	return new TransferServerRepositoryError(
+		'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจยอดคงเหลือไม่ได้และยังไม่ได้ส่งมอบ กรุณาแจ้งผู้ดูแลระบบ',
+		HTTP_INTERNAL_ERROR,
+		details
+	);
 }
 
 interface MangoFindResponse {
@@ -161,34 +170,32 @@ export class TransferServerRepository {
 		return (data.docs || []).length > 0;
 	}
 
-	/** Every ledger row of `itemIds`, or a throw: a balance summed from part of the ledger can be
-	 * wrong in either direction (#1738). */
-	private async readFullLedger(dbName: string, itemIds: string[]): Promise<StockLedger[]> {
+	/** Every ledger row of one item, or a throw: a balance summed from part of the ledger can be
+	 * wrong in either direction (#1738). One equality read per item, because an `$in` cannot
+	 * range-scan `ledger-type-itemid-idx` and would read the shelter's whole ledger. */
+	private async readFullLedger(dbName: string, itemId: string): Promise<StockLedger[]> {
 		const ledger: StockLedger[] = [];
 		let bookmark: string | undefined;
 		for (let page = 0; page < LEDGER_MAX_PAGES; page++) {
-			const { status, data } = await this.couchPost<MangoFindResponse>(dbName, '/_find', {
-				selector: { type: 'stock_ledger', item_id: { $in: itemIds } },
-				limit: LEDGER_PAGE_SIZE,
-				...(bookmark ? { bookmark } : {})
+			const { status, data } = await this.couchPost<Partial<MangoFindResponse> | null>(
+				dbName,
+				'/_find',
+				{
+					selector: { type: 'stock_ledger', item_id: itemId },
+					limit: LEDGER_PAGE_SIZE,
+					...(bookmark ? { bookmark } : {})
+				}
+			).catch((e: unknown) => {
+				// `adminRaw` rejects on a timeout or network error.
+				throw incompleteLedgerError(e);
 			});
-			if (status !== HTTP_OK) {
-				throw new TransferServerRepositoryError(
-					'Failed to read stock ledger for balance check',
-					status,
-					data
-				);
-			}
-			const docs = data.docs || [];
-			ledger.push(...docs.filter(isStockLedger));
-			if (docs.length < LEDGER_PAGE_SIZE) return ledger;
+			if (status !== HTTP_OK || !Array.isArray(data?.docs)) throw incompleteLedgerError(data);
+			ledger.push(...data.docs.filter(isStockLedger));
+			if (data.docs.length < LEDGER_PAGE_SIZE) return ledger;
 			if (!data.bookmark || data.bookmark === bookmark) break;
 			bookmark = data.bookmark;
 		}
-		throw new TransferServerRepositoryError(
-			'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจยอดคงเหลือไม่ได้และยังไม่ได้ส่งมอบ กรุณาแจ้งผู้ดูแลระบบ',
-			HTTP_INTERNAL_ERROR
-		);
+		throw incompleteLedgerError();
 	}
 
 	/** Mirrors `OperationsRemoteRepository.distributeStock`'s balance check (same non-atomic
@@ -198,9 +205,10 @@ export class TransferServerRepository {
 		items: { item_id: string; qty: string }[]
 	): Promise<void> {
 		const db = shelterDbName(shelterCode);
-		const itemIds = items.map((i) => i.item_id);
-		const ledger = await this.readFullLedger(db, itemIds);
-		const balances = stockBalance(ledger);
+		// Unique ids: reading an item twice would count its stock twice.
+		const itemIds = [...new Set(items.map((i) => i.item_id))];
+		const ledgers = await Promise.all(itemIds.map((id) => this.readFullLedger(db, id)));
+		const balances = stockBalance(ledgers.flat());
 		for (const item of items) {
 			const currentQty = balances.get(item.item_id) ?? '0';
 			if (!qtyGte(currentQty, item.qty)) {

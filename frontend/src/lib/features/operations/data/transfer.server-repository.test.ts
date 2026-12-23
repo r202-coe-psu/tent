@@ -295,27 +295,33 @@ describe('TransferServerRepository', () => {
 	});
 
 	describe('stock check on a ledger longer than one page (#1738)', () => {
-		const ledgerRow = (qty: string) => ({
+		type LedgerQuery = { selector: { item_id: unknown }; limit: number; bookmark?: string };
+		const INCOMPLETE = {
+			status: 500,
+			message: expect.stringContaining('อ่านประวัติสต็อกได้ไม่ครบ')
+		};
+
+		const ledgerRow = (qty: string, itemId = 'item:rice') => ({
 			type: 'stock_ledger',
-			item_id: 'item:rice',
+			item_id: itemId,
 			qty,
 			reason: 'receive'
 		});
 
-		/** Serves the balance `_find` through `findLedger` and records every write. */
-		function mockCouch(findLedger: (query: { limit: number; bookmark?: string }) => unknown) {
+		/** Answers the balance `_find` with `findLedger`'s response and records every write. */
+		function mockCouch(
+			findLedger: (query: LedgerQuery) => { status: number; data: unknown },
+			transfer = requestedTransfer()
+		) {
 			const writes: string[] = [];
 			adminRaw.mockImplementation(async (path: string, method: string, body?: unknown) => {
 				const decoded = decodeURIComponent(path);
 				if (method === 'GET' && decoded === `/central_ops/${TRANSFER_ID}`) {
-					return { status: 200, data: requestedTransfer() };
+					return { status: 200, data: transfer };
 				}
 				if (method === 'POST' && decoded === '/shelter_sh001/_find') {
 					if (isFindWithField(body, 'ref_id')) return { status: 200, data: { docs: [] } };
-					return {
-						status: 200,
-						data: findLedger(body as unknown as { limit: number; bookmark?: string })
-					};
+					return findLedger(body as LedgerQuery);
 				}
 				if (method === 'PUT' && decoded !== '/central_ops') {
 					writes.push(decoded);
@@ -326,11 +332,16 @@ describe('TransferServerRepository', () => {
 			return writes;
 		}
 
-		function pagedLedger(rows: unknown[]) {
-			return ({ limit, bookmark }: { limit: number; bookmark?: string }) => {
+		function pagedLedger(rows: { item_id: string }[]) {
+			return ({ selector, limit, bookmark }: LedgerQuery) => {
 				const start = Number(bookmark ?? 0);
-				const docs = rows.slice(start, start + limit);
-				return { docs, bookmark: docs.length ? String(start + docs.length) : 'nil' };
+				const docs = rows
+					.filter((row) => row.item_id === selector.item_id)
+					.slice(start, start + limit);
+				return {
+					status: 200,
+					data: { docs, bookmark: docs.length ? String(start + docs.length) : 'nil' }
+				};
 			};
 		}
 
@@ -369,11 +380,66 @@ describe('TransferServerRepository', () => {
 		])('refuses to dispatch, writing nothing, when %s', async (_case, bookmarkOf) => {
 			let page = 0;
 			const writes = mockCouch(({ limit }) => ({
-				docs: Array.from({ length: limit }, () => ledgerRow('1')),
-				bookmark: bookmarkOf(++page)
+				status: 200,
+				data: {
+					docs: Array.from({ length: limit }, () => ledgerRow('1')),
+					bookmark: bookmarkOf(++page)
+				}
 			}));
 
-			await expect(dispatch()).rejects.toMatchObject({ status: 500 });
+			await expect(dispatch()).rejects.toMatchObject(INCOMPLETE);
+			expect(writes).toEqual([]);
+		});
+
+		it.each([
+			[
+				'times out',
+				() => {
+					throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+				}
+			],
+			['returns an error status', () => ({ status: 503, data: { error: 'unavailable' } })],
+			['has no docs', () => ({ status: 200, data: { error: 'timeout' } })],
+			['has an unreadable body', () => ({ status: 200, data: null })]
+		])('refuses to dispatch, writing nothing, when the second page %s', async (_case, page2) => {
+			// Page 1 alone covers the transfer, so a check that settled for it would dispatch.
+			const firstPage = pagedLedger(Array.from({ length: 1500 }, () => ledgerRow('1')));
+			const writes = mockCouch((query) => (query.bookmark ? page2() : firstPage(query)));
+
+			const error = await dispatch().catch((e: unknown) => e);
+			expect(error).toBeInstanceOf(TransferServerRepositoryError);
+			expect(error).toMatchObject(INCOMPLETE);
+			expect(writes).toEqual([]);
+		});
+
+		const twoItems = (second: string) =>
+			requestedTransfer({
+				items: [
+					{ item_id: 'item:rice', qty: '100', unit: 'kg' },
+					{ item_id: second, qty: '100', unit: 'kg' }
+				]
+			});
+
+		it('reads each item with an equality selector and checks every item', async () => {
+			const selectors: unknown[] = [];
+			const find = pagedLedger([ledgerRow('100'), ledgerRow('99', 'item:fish')]);
+			const writes = mockCouch((query) => {
+				selectors.push(query.selector.item_id);
+				return find(query);
+			}, twoItems('item:fish'));
+
+			await expect(dispatch()).rejects.toMatchObject({
+				status: 422,
+				message: expect.stringContaining('item:fish')
+			});
+			expect(selectors).toEqual(['item:rice', 'item:fish']);
+			expect(writes).toEqual([]);
+		});
+
+		it('does not count stock twice when two lines name the same item', async () => {
+			const writes = mockCouch(pagedLedger([ledgerRow('60')]), twoItems('item:rice'));
+
+			await expect(dispatch()).rejects.toMatchObject({ status: 422 });
 			expect(writes).toEqual([]);
 		});
 	});
