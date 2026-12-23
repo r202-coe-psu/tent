@@ -38,6 +38,9 @@
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
 	import VolunteerAccountBadge from './volunteer-account-badge.svelte';
+	import AccountDeleteReasonField from './account-delete-reason-field.svelte';
+	import { deleteReasonError } from '$lib/features/users';
+	import { accountRemovalLabel } from '../application/volunteer-access';
 	import { useDeactivateVolunteer, useReactivateVolunteer } from '../application/queries';
 	import { resolveSkillOption, type SkillOption } from '../domain/skill-catalog';
 	import {
@@ -46,8 +49,8 @@
 		skillVerificationStatus
 	} from '../domain/verification';
 	import {
-		closeProfileAccessNotice,
-		closeProfileBlockedReason,
+		accountRemovalBlockedReason,
+		removesAccount,
 		type VolunteerAccessStatus
 	} from '../domain/volunteer-access-status';
 	import type { Volunteer, VolunteerSource } from '../domain/volunteer.schema';
@@ -133,15 +136,21 @@
 
 	const queryClient = useQueryClient();
 	const deactivateMutation = useDeactivateVolunteer(queryClient);
-	// CR-221 FR-20: closing the profile takes the coordinator grants away (worker sweep, about 5
-	// minutes; reopening before it runs keeps them) but not a role a shelter manager gave.
-	const closeNotice = $derived(closeProfileAccessNotice(accessStatus));
-	// CR-221 A1-6: a role a shelter manager gave makes closing the profile the manager's call.
-	const closeBlockedReason = $derived.by(() => {
+	const actor = $derived.by(() => {
 		const roles = authStore.user?.roles ?? [];
-		const isManager = isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code);
-		return closeProfileBlockedReason(accessStatus, isManager);
+		const isSA = isSystemAdmin(roles);
+		return {
+			name: authStore.user?.name ?? '',
+			isSA,
+			isManager: isSA || isShelterManager(roles, volunteer.shelter_code)
+		};
 	});
+	// Closing the profile deletes its account too (CR-221 decision log 2026-12-23), so whoever may
+	// not delete the account may not close the profile. Every close gives a reason, account or not.
+	const closeDeletesAccount = $derived(removesAccount(accessStatus, actor));
+	const closeBlockedReason = $derived(accountRemovalBlockedReason(accessStatus, actor));
+	let closeReason = $state('');
+	const closeReasonMissing = $derived(deleteReasonError(closeReason) !== null);
 	const reactivateMutation = useReactivateVolunteer(queryClient);
 
 	function openQualificationAudit(skillCode?: string) {
@@ -160,25 +169,31 @@
 
 	function confirmDeactivate(event: MouseEvent) {
 		event.preventDefault();
-		deactivateMutation.mutate(volunteer._id, {
-			onSuccess: (result) => {
-				deleteDialogOpen = false;
-				const withdrawn = [
-					result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
-					result.checkedOut > 0 ? `เช็คเอาต์กะที่กำลังทำ ${result.checkedOut} กะ` : '',
-					result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
-				].filter(Boolean);
-				toast.success(
-					`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว${withdrawn.length > 0 ? ` · ${withdrawn.join(' · ')}` : ''}`
-				);
-				if (result.failed > 0) {
-					toast.error(`ยกเลิกไม่สำเร็จ ${result.failed} รายการ กรุณาตรวจในหน้างานนั้น`);
+		if (closeReasonMissing) return;
+		deactivateMutation.mutate(
+			{ volunteer, reason: closeReason },
+			{
+				onSuccess: (result) => {
+					deleteDialogOpen = false;
+					closeReason = '';
+					const withdrawn = [
+						accountRemovalLabel(result.account) ?? '',
+						result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
+						result.checkedOut > 0 ? `เช็คเอาต์กะที่กำลังทำ ${result.checkedOut} กะ` : '',
+						result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
+					].filter(Boolean);
+					toast.success(
+						`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว${withdrawn.length > 0 ? ` · ${withdrawn.join(' · ')}` : ''}`
+					);
+					if (result.failed > 0) {
+						toast.error(`ยกเลิกไม่สำเร็จ ${result.failed} รายการ กรุณาตรวจในหน้างานนั้น`);
+					}
+				},
+				onError: (error) => {
+					toast.error(error instanceof Error ? error.message : 'ปิดใช้งานอาสาสมัครไม่สำเร็จ');
 				}
-			},
-			onError: (error) => {
-				toast.error(error instanceof Error ? error.message : 'ปิดใช้งานอาสาสมัครไม่สำเร็จ');
 			}
-		});
+		);
 	}
 </script>
 
@@ -384,6 +399,7 @@
 				status={accessStatus}
 				{shelterLine}
 				hideVerify={identityStatus !== 'verified'}
+				allowDelete
 			/>
 
 			<div class="flex flex-col items-stretch gap-1.5">
@@ -454,26 +470,27 @@
 			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที ถ้ากำลังเช็คอินอยู่
 			ระบบจะเช็คเอาต์ให้ทันที เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
 		</p>
-		{#if closeNotice.revokesGrants}
-			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">
-				ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ
+		{#if closeDeletesAccount && accessStatus.kind !== 'none'}
+			<p class="text-sm font-medium text-destructive" data-testid="close-deletes-account">
+				บัญชี <span class="break-all">{accessStatus.loginName}</span> จะถูกลบทันที ถ้ายังมีสิทธิ์ที่ศูนย์อื่น
+				จะถอนเฉพาะสิทธิ์ของศูนย์นี้ เปิดใช้งานคืนแล้วต้องกู้คืนบัญชีเอง
+			</p>
+		{:else if accessStatus.kind === 'deactivated'}
+			<p class="text-sm text-muted-foreground" data-testid="close-keeps-suspended">
+				บัญชีถูกระงับโดยผู้ดูแลระบบ จะยังถูกระงับต่อไป
 			</p>
 		{/if}
-		{#if closeNotice.keepsManagerRole}
-			<p
-				role="alert"
-				class="text-sm font-medium text-destructive"
-				data-testid="close-keeps-manager-role"
-			>
-				ยังมีสิทธิ์ที่ผู้จัดการศูนย์ให้ ต้องให้ผู้จัดการศูนย์ถอน
-			</p>
-		{/if}
+		<AccountDeleteReasonField
+			bind:value={closeReason}
+			disabled={deactivateMutation.isPending}
+			label="เหตุผลที่ปิดใช้งาน"
+		/>
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel disabled={deactivateMutation.isPending}>ยกเลิก</AlertDialog.Cancel>
 			<AlertDialog.Action
 				class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
 				onclick={confirmDeactivate}
-				disabled={deactivateMutation.isPending}
+				disabled={deactivateMutation.isPending || closeReasonMissing}
 			>
 				{deactivateMutation.isPending ? 'กำลังปิดใช้งาน...' : 'ยืนยันการปิดใช้งาน'}
 			</AlertDialog.Action>

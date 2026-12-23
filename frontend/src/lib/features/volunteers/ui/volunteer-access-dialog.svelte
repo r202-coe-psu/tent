@@ -31,9 +31,14 @@
 	} from '$lib/auth/roles';
 	import { MAX_GRANT_DAYS, grantExpiryLabel, grantExpiryRange } from '$lib/auth/role-grants';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { formatThaiShortDate } from '$lib/utils/date';
+	import { formatThaiDateTime, formatThaiShortDate } from '$lib/utils/date';
+	import { DeletionHistoryList } from '$lib/features/users';
 	import { generateTemporaryPassphrase } from '$lib/auth/passphrase-generator';
-	import { useVolunteerGrants, volunteerKeys } from '../application/queries';
+	import {
+		useDeletedVolunteerAccount,
+		useVolunteerGrants,
+		volunteerKeys
+	} from '../application/queries';
 	import { errorMessage } from '$lib/utils/errors';
 	import {
 		ROLE_REQUIRED_MESSAGE,
@@ -45,6 +50,8 @@
 		grantVolunteerAccess,
 		grantVolunteerAccessAsCoordinator,
 		hasInvalidAccessPhone,
+		isRestorableVolunteerAccount,
+		restoreVolunteerAccess,
 		revokeVolunteerGrant,
 		volunteerAccessSchema,
 		volunteerPasswordError
@@ -102,6 +109,20 @@
 	// should the account turn out to be gone, it is recreated with that phone password and a
 	// forced change, never an unknown one.
 	const linkedAccountKnown = $derived(Boolean(volunteer.user_name) && loginPhone !== null);
+	// #1681 FR-14 — the profile may still name an account that was deleted since: SA / SM may
+	// restore it under its own name instead of being sent to create a reserved one.
+	const deletedQuery = useDeletedVolunteerAccount(
+		() => volunteer,
+		() => open && !limited
+	);
+	const deletedAccount = $derived(limited ? null : (deletedQuery.data ?? null));
+	// A coordinator restores it too (CR-221 decision log 2026-12-23), with a grant that expires; they
+	// are told its name and date, not who closed it or why (CR-273 FR-24).
+	const coordinatorDeleted = $derived(limited ? (grantsQuery.data?.deleted_account ?? null) : null);
+	const restoring = $derived(
+		coordinatorDeleted !== null || isRestorableVolunteerAccount(deletedAccount, volunteer)
+	);
+	const restoringName = $derived(coordinatorDeleted?.name ?? deletedAccount?.name ?? '');
 	const grants = $derived(grantsQuery.data?.grants ?? []);
 	// Where the volunteer stands here (#1044): drives the title, the save label and the note.
 	const standing = $derived(limited ? accessState(grantsQuery.data ?? null) : accessState(null));
@@ -114,7 +135,7 @@
 	// do, so a linked profile never flashes an editable email and a password; the save path reads
 	// the same value, so it asks for no password then either (the server keeps an existing one).
 	const accountExists = $derived(
-		limited && grantsQuery.data ? standing.kind !== 'none' : linkedAccountKnown
+		limited && grantsQuery.data ? standing.kind !== 'none' : linkedAccountKnown && !deletedAccount
 	);
 	// CR-221 FR-13: the grant being edited, shown as "เดิม: …" under the expiry picker, which
 	// itself starts empty so the expiry is chosen again on every edit.
@@ -148,11 +169,13 @@
 				: 'ออกสิทธิ์ใช้งานระบบ'
 	);
 	const saveLabel = $derived(
-		standing.kind === 'active'
-			? 'บันทึกการแก้ไข'
-			: standing.kind === 'lapsed'
-				? 'ออกสิทธิ์อีกครั้ง'
-				: 'บันทึกและออกสิทธิ์ใหม่'
+		restoring
+			? 'กู้คืนบัญชีและออกสิทธิ์'
+			: standing.kind === 'active'
+				? 'บันทึกการแก้ไข'
+				: standing.kind === 'lapsed'
+					? 'ออกสิทธิ์อีกครั้ง'
+					: 'บันทึกและออกสิทธิ์ใหม่'
 	);
 	const lastEndedParts = $derived(
 		standing.kind === 'lapsed' ? accessEndingParts(standing.lastEnded) : null
@@ -212,6 +235,10 @@
 			await submitLimited();
 			return;
 		}
+		if (restoring && deletedAccount) {
+			await submitRestore(deletedAccount, role);
+			return;
+		}
 		const parsed = volunteerAccessSchema.safeParse({ email, password, role });
 		if (!parsed.success) {
 			toast.error(parsed.error.issues[0]?.message ?? 'กรุณาตรวจสอบข้อมูล');
@@ -245,13 +272,38 @@
 		}
 	}
 
+	async function submitRestore(
+		deleted: NonNullable<typeof deletedAccount>,
+		picked: StaffCapability
+	) {
+		passwordError = volunteerPasswordError(password, loginPhone);
+		if (passwordError) {
+			toast.error(passwordError);
+			return;
+		}
+		pending = true;
+		try {
+			await restoreVolunteerAccess(volunteer, deleted, { password, role: picked });
+			toast.success(`กู้คืนบัญชี (${deleted.name}) และออกสิทธิ์แล้ว`);
+			password = '';
+			open = false;
+		} catch (err) {
+			// FR-16 — stays open with the reason under the button (e.g. the phone is taken now).
+			submitError = errorMessage(err);
+			toast.error(submitError);
+		} finally {
+			await refresh();
+		}
+	}
+
 	async function submitLimited() {
 		const parsed = coordinatorAccessSchema.safeParse({
 			email,
 			password: accountExists ? '' : password,
 			role,
 			expires_on: expiresOn,
-			account_exists: accountExists
+			account_exists: accountExists,
+			restore: coordinatorDeleted !== null
 		});
 		if (!parsed.success) {
 			submitError = parsed.error.issues[0]?.message ?? 'กรุณาตรวจสอบข้อมูล';
@@ -272,7 +324,9 @@
 					? `บัญชี (${parsed.data.email}) มีสิทธิ์นี้อยู่แล้ว ไม่เปลี่ยนแปลง`
 					: result.created
 						? `สร้างบัญชี (${parsed.data.email}) และออกสิทธิ์ถึงสิ้นวันที่ ${until} แล้ว`
-						: `ออกสิทธิ์ให้บัญชี (${parsed.data.email}) ถึงสิ้นวันที่ ${until} แล้ว รหัสผ่านเดิมไม่เปลี่ยนแปลง`
+						: parsed.data.restore
+							? `กู้คืนบัญชี (${parsed.data.email}) และออกสิทธิ์ถึงสิ้นวันที่ ${until} แล้ว`
+							: `ออกสิทธิ์ให้บัญชี (${parsed.data.email}) ถึงสิ้นวันที่ ${until} แล้ว รหัสผ่านเดิมไม่เปลี่ยนแปลง`
 			);
 			password = '';
 			open = false;
@@ -369,6 +423,51 @@
 						</p>
 					{/if}
 					<p class="mt-0.5 text-xs">ออกสิทธิ์อีกครั้งได้เลย รหัสผ่านเดิมของบัญชีไม่เปลี่ยน</p>
+				</div>
+			{/if}
+			{#if coordinatorDeleted}
+				<div
+					role="status"
+					data-testid="deleted-account-banner"
+					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+				>
+					<p class="font-semibold">
+						บัญชี {coordinatorDeleted.name} ถูกปิดเมื่อ {formatThaiDateTime(
+							coordinatorDeleted.deleted_at
+						)}
+					</p>
+					<p class="mt-1 text-xs">
+						กู้คืนบัญชีเดิมแล้วออกสิทธิ์แบบมีวันหมดอายุ ใช้ชื่อผู้ใช้เดิม ตั้งรหัสผ่านใหม่
+						และต้องเปลี่ยนรหัสผ่านตอนเข้าสู่ระบบครั้งแรก
+					</p>
+				</div>
+			{:else if restoring && deletedAccount}
+				<div
+					role="status"
+					data-testid="deleted-account-banner"
+					class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+				>
+					<p class="font-semibold">
+						บัญชี {deletedAccount.name} ถูกปิดเมื่อ {formatThaiDateTime(deletedAccount.deleted_at)}
+						โดย {deletedAccount.deleted_by_display_name ?? deletedAccount.deleted_by ?? '—'}
+					</p>
+					<p class="mt-0.5 text-xs break-words whitespace-pre-line">
+						เหตุผล: {deletedAccount.deleted_reason ?? 'ไม่ได้บันทึกเหตุผล'}
+					</p>
+					<p class="mt-1 text-xs">
+						กู้คืนบัญชีเดิมแล้วออกสิทธิ์ ใช้ชื่อผู้ใช้เดิม ตั้งรหัสผ่านใหม่
+						และต้องเปลี่ยนรหัสผ่านตอนเข้าสู่ระบบครั้งแรก
+					</p>
+					{#if deletedAccount.deletion_history.length > 0}
+						<details class="mt-2 text-xs">
+							<summary class="cursor-pointer font-medium">
+								เคยถูกปิดและกู้คืนมาแล้ว {deletedAccount.deletion_history.length} ครั้ง
+							</summary>
+							<div class="mt-2 text-foreground">
+								<DeletionHistoryList history={deletedAccount.deletion_history} />
+							</div>
+						</details>
+					{/if}
 				</div>
 			{/if}
 			<div
@@ -556,6 +655,9 @@
 			{#if blockedReason}
 				<p role="alert" class="text-sm font-medium text-destructive">{blockedReason}</p>
 			{/if}
+			{#if restoring && !limited && submitError}
+				<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
+			{/if}
 
 			<div class="space-y-3 rounded-xl border border-border p-4">
 				<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
@@ -563,7 +665,7 @@
 					กำหนดบัญชีผู้ใช้งานระบบ
 				</p>
 
-				{#if accountExists}
+				{#if accountExists || restoring}
 					<div class="space-y-1.5">
 						<span
 							id={`volunteer-access-username-label-${volunteer._id}`}
@@ -578,9 +680,11 @@
 							data-testid="existing-username"
 							class="min-h-11 rounded-lg border border-border bg-muted px-3 py-2.5 text-sm font-medium break-all text-foreground"
 						>
-							{email}
+							{restoring ? restoringName : email}
 						</p>
 					</div>
+				{/if}
+				{#if accountExists}
 					<p
 						class="flex items-center gap-1.5 rounded-lg border border-border p-3 text-xs text-muted-foreground"
 					>
@@ -588,30 +692,35 @@
 						บัญชีนี้มีอยู่แล้ว การออกสิทธิ์ไม่เปลี่ยนรหัสผ่านเดิม
 					</p>
 				{:else}
-					<div class="space-y-1.5">
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<span class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
-								<Mail class="h-3.5 w-3.5" />
-								อีเมลสำหรับใช้เป็น Username เข้าสู่ระบบ <span class="text-destructive">*</span>
-							</span>
-							<Badge variant="outline" class="border-amber-300 text-xs font-normal text-amber-700">
-								กรอกอีเมลเพื่ออัปเดตลงโปรไฟล์อัตโนมัติ
-							</Badge>
+					{#if !restoring}
+						<div class="space-y-1.5">
+							<div class="flex flex-wrap items-center justify-between gap-2">
+								<span class="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+									<Mail class="h-3.5 w-3.5" />
+									อีเมลสำหรับใช้เป็น Username เข้าสู่ระบบ <span class="text-destructive">*</span>
+								</span>
+								<Badge
+									variant="outline"
+									class="border-amber-300 text-xs font-normal text-amber-700"
+								>
+									กรอกอีเมลเพื่ออัปเดตลงโปรไฟล์อัตโนมัติ
+								</Badge>
+							</div>
+							<Input
+								type="email"
+								bind:value={email}
+								disabled={pending}
+								autocomplete="off"
+								aria-label="อีเมลสำหรับเข้าสู่ระบบ"
+								class="h-11"
+								placeholder="เช่น volunteer@example.com หรือ volunteer@gmail.com"
+							/>
+							<p class="text-xs font-normal text-muted-foreground">
+								* เมื่อบันทึก ระบบจะใช้อีเมลนี้เป็น Username เข้าสู่ระบบ
+								และบันทึกอัปเดตลงในโปรไฟล์อาสาสมัครให้อัตโนมัติ
+							</p>
 						</div>
-						<Input
-							type="email"
-							bind:value={email}
-							disabled={pending}
-							autocomplete="off"
-							aria-label="อีเมลสำหรับเข้าสู่ระบบ"
-							class="h-11"
-							placeholder="เช่น volunteer@example.com หรือ volunteer@gmail.com"
-						/>
-						<p class="text-xs font-normal text-muted-foreground">
-							* เมื่อบันทึก ระบบจะใช้อีเมลนี้เป็น Username เข้าสู่ระบบ
-							และบันทึกอัปเดตลงในโปรไฟล์อาสาสมัครให้อัตโนมัติ
-						</p>
-					</div>
+					{/if}
 
 					<div class="space-y-1.5 rounded-lg border border-border p-3">
 						<label
@@ -619,7 +728,8 @@
 							class="flex items-center gap-1.5 text-xs font-semibold text-foreground"
 						>
 							<KeyRound class="h-3.5 w-3.5" />
-							รหัสผ่านสำหรับบัญชีใหม่ <span class="text-destructive">*</span>
+							{restoring ? 'รหัสผ่านใหม่ของบัญชีที่กู้คืน' : 'รหัสผ่านสำหรับบัญชีใหม่'}
+							<span class="text-destructive">*</span>
 						</label>
 						<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
 							<div class="relative min-w-0 flex-1">
@@ -696,10 +806,12 @@
 								และเมื่อเข้าสู่ระบบครั้งแรกจะต้องตั้งรหัสผ่านใหม่และคำถามความปลอดภัยเหมือนบัญชีอื่น
 							</p>
 						{/if}
-						<p class="text-xs font-normal text-muted-foreground">
-							หากสร้างบัญชีแล้วแต่บันทึกโปรไฟล์ไม่สำเร็จ ให้ลองอีกครั้งด้วยอีเมลและบทบาทเดิม
-							ระบบจะผูกบัญชีที่สร้างไว้โดยไม่เปลี่ยนรหัสผ่านเดิม
-						</p>
+						{#if !restoring}
+							<p class="text-xs font-normal text-muted-foreground">
+								หากสร้างบัญชีแล้วแต่บันทึกโปรไฟล์ไม่สำเร็จ ให้ลองอีกครั้งด้วยอีเมลและบทบาทเดิม
+								ระบบจะผูกบัญชีที่สร้างไว้โดยไม่เปลี่ยนรหัสผ่านเดิม
+							</p>
+						{/if}
 					</div>
 				{/if}
 			</div>

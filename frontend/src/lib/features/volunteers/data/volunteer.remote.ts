@@ -3,6 +3,7 @@ import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterDb } from '$lib/db/shelter';
 import { normalizeThaiPhone, touch, type AuthorContext } from '$lib/db/model';
 import { sha256Hex } from '$lib/db/hash';
+import { createAuditedRepository } from '$lib/features/shared/client';
 import {
 	isVolunteer,
 	volunteerSchema,
@@ -59,8 +60,8 @@ export class VolunteerRemoteRepository implements VolunteerRepository {
 	 * nothing, so without this an invalid document shape persists and is then
 	 * trusted on read by the rest of the slice.
 	 */
-	private save(doc: Volunteer): Promise<Volunteer> {
-		return this.repo.put(volunteerSchema.parse(doc) as Volunteer);
+	private save(doc: Volunteer, repo: Repository = this.repo): Promise<Volunteer> {
+		return repo.put(volunteerSchema.parse(doc) as Volunteer);
 	}
 
 	async activeIdentityFlags(): Promise<Pick<Volunteer, 'status' | 'identity_verified'>[]> {
@@ -230,10 +231,15 @@ export class VolunteerRemoteRepository implements VolunteerRepository {
 		);
 	}
 
-	async deactivate(id: string): Promise<Volunteer> {
-		const latest = await this.repo.get<Volunteer>(id);
+	/** Closes the profile and logs who closed it, when and why (CR-221 decision log 2026-12-23). */
+	async deactivate(id: string, reason: string): Promise<Volunteer> {
+		const audited = createAuditedRepository(this.repo, {
+			types: ['volunteer'],
+			reasonOf: () => reason.trim()
+		});
+		const latest = await audited.get<Volunteer>(id);
 		if (!latest) throw new Error(`ไม่พบข้อมูลอาสาสมัคร: ${id}`);
-		return this.save(touch({ ...latest, status: 'inactive', _rev: latest._rev }));
+		return this.save(touch({ ...latest, status: 'inactive', _rev: latest._rev }), audited);
 	}
 
 	async reactivate(id: string): Promise<Volunteer> {

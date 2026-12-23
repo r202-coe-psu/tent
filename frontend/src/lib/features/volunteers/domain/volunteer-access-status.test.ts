@@ -1,11 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import {
-	CLOSE_WAITS_FOR_ROLES_MESSAGE,
-	COORDINATOR_CLOSE_BLOCKED_MESSAGE,
+	DELETE_NEEDS_MANAGER_MESSAGE,
+	DELETE_NEEDS_SA_MESSAGE,
+	DELETE_OWN_ACCOUNT_MESSAGE,
 	accessEndingParts,
 	accountsByVolunteer,
-	closeProfileAccessNotice,
-	closeProfileBlockedReason,
+	accountRemovalBlockedReason,
+	removesAccount,
 	rosterAccessStatus,
 	hasVolunteerAccount,
 	volunteerAccessStatus,
@@ -84,83 +85,57 @@ describe('volunteerAccessStatus', () => {
 	});
 });
 
-describe('closeProfileAccessNotice (CR-221 FR-20)', () => {
-	const notice = (over: Partial<VolunteerAccount>) =>
-		closeProfileAccessNotice(volunteerAccessStatus(vol, [account(over)]));
-	const GRANT = {
-		role: 'kitchen_staff',
-		expires_at: '2026-11-03T16:59:59.999Z',
-		granted_by: 'coord01'
-	};
-
-	it('says the grants are revoked and a manager-given role is kept', () => {
-		expect(notice({ grants: [GRANT], permanent_roles: ['registration_staff'] })).toEqual({
-			revokesGrants: true,
-			keepsManagerRole: true
-		});
-	});
-
-	it('flags only grants when the manager gave nothing', () => {
-		expect(notice({ grants: [GRANT] })).toEqual({ revokesGrants: true, keepsManagerRole: false });
-	});
-
-	it('flags only the manager-given role when there is no grant', () => {
-		expect(notice({ permanent_roles: ['registration_staff'] })).toEqual({
-			revokesGrants: false,
-			keepsManagerRole: true
-		});
-	});
+describe('deleting the account, alone or with the profile (CR-221 2026-12-23)', () => {
+	const SA = { name: 'sa01', isSA: true, isManager: true };
+	const SM = { name: 'sm01', isSA: false, isManager: true };
+	const VC = { name: 'vc01', isSA: false, isManager: false };
+	const status = (over: Partial<VolunteerAccount> = {}) =>
+		volunteerAccessStatus(vol, [account(over)]);
 
 	it.each([
-		['no account', closeProfileAccessNotice({ kind: 'none' })],
-		[
-			'a lapsed account',
-			closeProfileAccessNotice({ kind: 'lapsed', loginName: 'a@x.com', lastEnded: null })
-		],
-		[
-			'roles not known yet',
-			closeProfileAccessNotice({ kind: 'active', loginName: 'a@x.com', roles: null })
-		]
-	])('has nothing to say for %s', (_what, result) => {
-		expect(result).toEqual({ revokesGrants: false, keepsManagerRole: false });
+		['SA', SA],
+		['SM', SM],
+		['VC', VC]
+	])('%s may delete an account with a permanent role', (_who, actor) => {
+		const held = status({ permanent_roles: ['kitchen_staff'] });
+		expect(accountRemovalBlockedReason(held, actor)).toBeNull();
+		expect(removesAccount(held, actor)).toBe(true);
 	});
-});
 
-describe('closeProfileBlockedReason (CR-221 A1-6)', () => {
-	const status = (over: Partial<VolunteerAccount>) => volunteerAccessStatus(vol, [account(over)]);
-	const GRANT = {
-		role: 'kitchen_staff',
-		expires_at: '2026-11-03T16:59:59.999Z',
-		granted_by: 'coord01'
-	};
-
-	it('stops a coordinator closing a profile whose account has a manager-given role', () => {
+	it('lets a coordinator delete a lapsed account, and one whose roles are not known yet', () => {
+		const lapsed = status({ permanent_roles: [], grants: [] });
+		expect(lapsed.kind).toBe('lapsed');
+		expect(accountRemovalBlockedReason(lapsed, VC)).toBeNull();
 		expect(
-			closeProfileBlockedReason(
-				status({ grants: [GRANT], permanent_roles: ['registration_staff'] }),
-				false
-			)
-		).toBe(COORDINATOR_CLOSE_BLOCKED_MESSAGE);
+			accountRemovalBlockedReason({ kind: 'active', loginName: 'a@x.com', roles: null }, VC)
+		).toBeNull();
 	});
 
-	it('lets a shelter manager or system admin close it', () => {
-		expect(closeProfileBlockedReason(status({ permanent_roles: ['kitchen_staff'] }), true)).toBe(
-			null
+	it('leaves a coordinator account to SA / SM and a manager account to SA', () => {
+		const coordinator = status({ permanent_roles: ['volunteer_coordinator'] });
+		expect(accountRemovalBlockedReason(coordinator, VC)).toBe(DELETE_NEEDS_MANAGER_MESSAGE);
+		expect(accountRemovalBlockedReason(coordinator, SM)).toBeNull();
+		const manager = status({ permanent_roles: ['shelter_manager'] });
+		expect(accountRemovalBlockedReason(manager, SM)).toBe(DELETE_NEEDS_SA_MESSAGE);
+		expect(accountRemovalBlockedReason(manager, SA)).toBeNull();
+	});
+
+	it('never offers the own account', () => {
+		expect(accountRemovalBlockedReason(status(), { ...SM, name: 'a@x.com' })).toBe(
+			DELETE_OWN_ACCOUNT_MESSAGE
 		);
 	});
 
-	it('lets a coordinator close a profile that holds coordinator grants only', () => {
-		expect(closeProfileBlockedReason(status({ grants: [GRANT] }), false)).toBe(null);
+	it('keeps a suspended account out of a coordinator’s reach but lets them close the profile', () => {
+		const suspended = status({ active: false, permanent_roles: ['kitchen_staff'] });
+		expect(removesAccount(suspended, VC)).toBe(false);
+		expect(accountRemovalBlockedReason(suspended, VC)).toBeNull();
+		expect(removesAccount(suspended, SM)).toBe(true);
 	});
 
-	it('makes a coordinator wait while the roles are not known yet (fail-closed)', () => {
-		expect(
-			closeProfileBlockedReason({ kind: 'active', loginName: 'a@x.com', roles: null }, false)
-		).toBe(CLOSE_WAITS_FOR_ROLES_MESSAGE);
-		expect(
-			closeProfileBlockedReason({ kind: 'active', loginName: 'a@x.com', roles: null }, true)
-		).toBe(null);
-		expect(closeProfileBlockedReason({ kind: 'none' }, false)).toBe(null);
+	it('has nothing to delete without an account', () => {
+		expect(removesAccount({ kind: 'none' }, SA)).toBe(false);
+		expect(accountRemovalBlockedReason({ kind: 'none' }, VC)).toBeNull();
 	});
 });
 

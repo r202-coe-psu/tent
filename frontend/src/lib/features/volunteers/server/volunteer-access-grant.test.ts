@@ -5,12 +5,20 @@ const {
 	grantCoordinatorRole,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
+	readDeletedVolunteerAccount,
+	recordAuditedWrites,
+	removeVolunteerAccount,
+	restoreVolunteerWithGrant,
 	revokeCoordinatorGrant
 } = vi.hoisted(() => ({
 	adminRaw: vi.fn(),
 	grantCoordinatorRole: vi.fn(),
 	readShelterVolunteerAccounts: vi.fn(),
 	readVolunteerAccount: vi.fn(),
+	readDeletedVolunteerAccount: vi.fn(),
+	recordAuditedWrites: vi.fn(),
+	removeVolunteerAccount: vi.fn(),
+	restoreVolunteerWithGrant: vi.fn(),
 	revokeCoordinatorGrant: vi.fn()
 }));
 
@@ -30,12 +38,17 @@ vi.mock('$lib/server/user-service', () => ({
 	grantCoordinatorRole,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
+	readDeletedVolunteerAccount,
+	removeVolunteerAccount,
+	restoreVolunteerWithGrant,
 	revokeCoordinatorGrant
 }));
+vi.mock('$lib/server/audit-log', () => ({ recordAuditedWrites }));
 
 import { sha256Hex } from '$lib/db/hash';
 import {
 	assertVolunteerVerifiedForAccess,
+	deleteVolunteerAccount,
 	grantVolunteerAccessAsCoordinator,
 	listShelterVolunteerAccounts,
 	listVolunteerGrantsAsCoordinator,
@@ -764,5 +777,129 @@ describe('listShelterVolunteerAccounts (#1044)', () => {
 		await expect(
 			listShelterVolunteerAccounts({ roles: COORDINATOR.roles }, { shelter_code: '' })
 		).rejects.toMatchObject({ code: 'VALIDATION' });
+	});
+});
+
+describe('restoring a deleted account as a coordinator (CR-221 2026-12-23)', () => {
+	const linked = (over = {}) => volunteer({ user_name: 'Vol@example.com', ...over });
+
+	beforeEach(() => {
+		restoreVolunteerWithGrant.mockResolvedValue({
+			before: {},
+			after: { display_name: 'สมชาย ใจดี' },
+			record: { deleted_reason: 'จบภารกิจ' }
+		});
+	});
+
+	it("restores the profile's own account with a grant that expires", async () => {
+		couch(linked());
+		await grant(body({ restore: true, email: 'other@example.com' }));
+		expect(restoreVolunteerWithGrant).toHaveBeenCalledWith({
+			name: 'Vol@example.com',
+			volunteer_id: 'volunteer:V1',
+			password: 'Temp-Pass-123!',
+			grant: expect.objectContaining({
+				shelter_code: 'SH001',
+				role: 'distribution_staff',
+				expires_at: '2026-10-31T16:59:59.999Z',
+				granted_by: 'staff03',
+				verified_by: expect.objectContaining({ shelter_code: 'SH001' })
+			})
+		});
+		expect(grantCoordinatorRole).not.toHaveBeenCalled();
+		expect(recordAuditedWrites).toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'user.restored', actor: 'staff03' }),
+			['SH001']
+		);
+	});
+
+	it.each([
+		['a closed profile', { status: 'inactive' }, {}],
+		['an unverified volunteer', { identity_verified: false, identity_verification: null }, {}],
+		['no expiry', {}, { expires_on: '' }],
+		['more than 7 days', {}, { expires_on: '2026-11-30' }]
+	])('refuses %s', async (_what, profile, input) => {
+		couch(linked(profile));
+		await expect(grant(body({ restore: true, ...input }))).rejects.toMatchObject({
+			code: 'VALIDATION'
+		});
+		expect(restoreVolunteerWithGrant).not.toHaveBeenCalled();
+	});
+
+	it('refuses a role a coordinator may not give', async () => {
+		couch(linked());
+		await expect(
+			grant(body({ restore: true, role: 'volunteer_coordinator' }))
+		).rejects.toMatchObject({ code: 'FORBIDDEN' });
+	});
+
+	it('shows the deleted account in the dialog view', async () => {
+		couch(linked());
+		readDeletedVolunteerAccount.mockResolvedValue({ name: 'Vol@example.com', deleted_at: 'x' });
+		expect(
+			await listVolunteerGrantsAsCoordinator(COORDINATOR, {
+				shelter_code: 'SH001',
+				volunteer_id: 'volunteer:V1'
+			})
+		).toMatchObject({
+			has_account: false,
+			deleted_account: { name: 'Vol@example.com', deleted_at: 'x' }
+		});
+	});
+});
+
+describe('deleteVolunteerAccount (CR-221 2026-12-23)', () => {
+	const input = { shelter_code: 'SH001', volunteer_id: 'volunteer:V1', reason: ' จบภารกิจแล้ว ' };
+	const SM = { name: 'sm01', roles: ['shelter:SH001', 'SH001:shelter_manager'] };
+	const SA = { name: 'sa01', roles: ['system_admin'] };
+
+	beforeEach(() => {
+		couch(volunteer({ user_name: 'vol@example.com' }));
+		removeVolunteerAccount.mockResolvedValue({
+			outcome: 'deleted',
+			before: { name: 'vol@example.com', display_name: 'สมชาย' },
+			after: {}
+		});
+	});
+
+	it.each([
+		['SA', SA, { actorIsSA: true, asCoordinator: false }],
+		['SM', SM, { actorIsSA: false, asCoordinator: false }],
+		['VC', COORDINATOR, { actorIsSA: false, asCoordinator: true }]
+	])("lets %s delete the profile's own account and audits it", async (_who, caller, scope) => {
+		expect(await deleteVolunteerAccount(caller, input)).toEqual({ outcome: 'deleted' });
+		expect(removeVolunteerAccount).toHaveBeenCalledWith(
+			expect.objectContaining({
+				name: 'vol@example.com',
+				shelter_code: 'SH001',
+				actor: caller.name,
+				closingProfile: false,
+				...scope
+			})
+		);
+		expect(recordAuditedWrites).toHaveBeenCalledWith(
+			expect.objectContaining({ event: 'user.deleted', reason: 'จบภารกิจแล้ว' }),
+			['SH001']
+		);
+	});
+
+	it.each([
+		['another shelter', { name: 'x', roles: ['shelter:SH002', 'SH002:shelter_manager'] }],
+		['other staff', { name: 'x', roles: ['shelter:SH001', 'SH001:kitchen_staff'] }]
+	])('refuses %s before reading anything', async (_who, caller) => {
+		await expect(deleteVolunteerAccount(caller, input)).rejects.toMatchObject({
+			code: 'FORBIDDEN'
+		});
+		expect(adminRaw).not.toHaveBeenCalled();
+	});
+
+	it('has nothing to do for a profile without an account, and audits nothing for `none`', async () => {
+		couch(volunteer());
+		expect(await deleteVolunteerAccount(SM, input)).toEqual({ outcome: 'none' });
+		expect(removeVolunteerAccount).not.toHaveBeenCalled();
+		couch(volunteer({ user_name: 'vol@example.com' }));
+		removeVolunteerAccount.mockResolvedValue({ outcome: 'none', before: null, after: null });
+		await deleteVolunteerAccount(SM, input);
+		expect(recordAuditedWrites).not.toHaveBeenCalled();
 	});
 });

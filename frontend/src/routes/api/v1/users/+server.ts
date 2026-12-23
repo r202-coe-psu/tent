@@ -7,7 +7,13 @@ import {
 	ServiceError
 } from '$lib/server/couch-admin';
 import { requestedShelterParam } from '$lib/server/requested-shelter';
-import { createOrMergeUser, deleteUser, listUsers, updateUser } from '$lib/server/user-service';
+import {
+	createOrMergeUser,
+	deleteUser,
+	listUsers,
+	normalizeDeleteReason,
+	updateUser
+} from '$lib/server/user-service';
 import { recordAuditedWrites } from '$lib/server/audit-log';
 import { assertUsersWritable } from '$lib/server/edge-mode';
 import {
@@ -288,7 +294,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	}
 };
 
-/** DELETE ?name= — remove a user (SM scoped to own shelter). */
+/**
+ * DELETE ?name= with body `{ reason }` — remove a user (SM scoped to own shelter). The reason is
+ * required and sent in the body, not the URL, so proxies do not log it (#1681 FR-17).
+ */
 export const DELETE: RequestHandler = async ({ request, url }) => {
 	try {
 		const caller = await authorizeUserWrite(
@@ -297,8 +306,10 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 		);
 		const name = url.searchParams.get('name');
 		if (!name) throw new ServiceError('VALIDATION', 'name is required');
+		const body = (await request.json().catch(() => ({}))) as { reason?: unknown };
+		const reason = normalizeDeleteReason(body.reason);
 		assertUsersWritable();
-		const { deleted: removed, before, after } = await deleteUser(name, caller);
+		const { deleted: removed, before, after } = await deleteUser(name, caller, reason);
 		await recordAuditedWrites(
 			removed
 				? {
@@ -307,7 +318,8 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 						action: 'delete',
 						entityType: 'user',
 						entityId: name,
-						label: before?.display_name ?? null
+						label: before?.display_name ?? null,
+						reason
 					}
 				: {
 						actor: caller.name,
@@ -317,7 +329,8 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 						entityId: name,
 						label: after?.display_name ?? before?.display_name ?? null,
 						before: before,
-						after: after
+						after: after,
+						reason
 					},
 			removed
 				? auditShelterCodesFromRoles(before?.roles)

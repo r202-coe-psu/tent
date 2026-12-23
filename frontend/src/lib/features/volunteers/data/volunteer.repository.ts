@@ -75,7 +75,7 @@ export interface VolunteerRepository {
 	/** Read-modify-write an edited volunteer (LWW: bumps `updated_at`). */
 	update(volunteer: Volunteer): Promise<Volunteer>;
 	/** Soft-delete a volunteer profile by marking it inactive using the latest CouchDB `_rev`. */
-	deactivate(id: string): Promise<Volunteer>;
+	deactivate(id: string, reason: string): Promise<Volunteer>;
 	/** Undo `deactivate` (#882): marks the profile active again using the latest `_rev`. */
 	reactivate(id: string): Promise<Volunteer>;
 	/**

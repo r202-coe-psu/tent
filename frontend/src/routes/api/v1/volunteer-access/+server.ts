@@ -34,7 +34,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
 /**
  * POST — grant `role` until the end of `expires_on` to a volunteer of the coordinator's shelter.
  * Posting again renews it, or shortens it (an earlier `expires_on`), for any grant in the shelter
- * (CR-221 FR-17); another role replaces the shelter's grants.
+ * (CR-221 FR-17); another role replaces the shelter's grants. `restore: true` brings back the
+ * volunteer's own deleted account with this grant.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	try {
@@ -49,7 +50,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				email: body.email,
 				password: body.password,
 				role: body.role,
-				expires_on: body.expires_on
+				expires_on: body.expires_on,
+				...(body.restore === true ? { restore: true } : {})
 			}
 		);
 		return json({ ok: true, ...result });
