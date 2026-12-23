@@ -330,6 +330,7 @@
 		a11y: `<script lang="ts">
   import { Button } from '$lib/components/ui/button/index.js';
   import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
+  import Eye from '@lucide/svelte/icons/eye';
   import Settings from '@lucide/svelte/icons/settings';
 <${'/script'}>
 
@@ -341,6 +342,12 @@
 <!-- 2. Standard Button: h-11 -->
 <Button class="h-11">ปุ่มหลัก</Button>
 <Button variant="outline" class="h-11">ปุ่มรอง</Button>
+
+<!-- ปุ่มในตาราง -->
+<Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700">
+  <Eye class="size-3.5" />
+  <span>ดูรายละเอียด</span>
+</Button>
 
 <!-- 3. Accessible Multi-modal Status Badge (Color + Icon + Text) -->
 <ReadinessStatusBadge verdict="ready" />
@@ -636,6 +643,7 @@
 </Card.Root>`,
 
 		tables: `<script lang="ts">
+  import Eye from '@lucide/svelte/icons/eye';
   import { Button } from '$lib/components/ui/button/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   import { Label } from '$lib/components/ui/label/index.js';
@@ -720,21 +728,27 @@
       <Table.Header class="bg-slate-50">
         <Table.Row class="hover:bg-transparent">
           <Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
-          <Table.Head class="px-4 text-right text-xs font-semibold text-slate-600">รับได้ (คน)</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">รับได้ (คน)</Table.Head>
           <Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
           <Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
-          <Table.Head class="px-4 text-right text-xs font-semibold text-slate-600">จัดการ</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">จัดการ</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
         {#each rows as row (row.name)}
           <Table.Row>
             <Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
-            <Table.Cell class="px-4 text-right tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
+            <Table.Cell class="px-4 tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
             <Table.Cell class="px-4"><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell>
             <Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.updated)}</Table.Cell>
-            <Table.Cell class="px-4 text-right">
-              <Button variant="ghost" class="h-11">แก้ไข</Button>
+            <Table.Cell class="px-4">
+              <Button
+                variant="outline"
+                class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+              >
+                <Eye class="size-3.5" />
+                <span>ดูรายละเอียด</span>
+              </Button>
             </Table.Cell>
           </Table.Row>
         {/each}
@@ -908,11 +922,20 @@
 				<div class="space-y-3">
 					<h3 class="text-sm font-bold text-slate-900">ขนาดปุ่ม</h3>
 					<p class="text-sm text-slate-600">
-						ทุกปุ่มสูง <code class="font-mono text-xs text-slate-500">h-11</code> ใส่ถุงมือก็กดโดน
+						ปุ่มทั่วไปสูง <code class="font-mono text-xs text-slate-500">h-11</code>
+						ใส่ถุงมือก็กดโดน ยกเว้นปุ่มในตารางใช้
+						<code class="font-mono text-xs text-slate-500">h-9</code>
 					</p>
-					<div class="flex items-center gap-3 pt-2">
+					<div class="flex flex-wrap items-center gap-3 pt-2">
 						<Button class="h-11">ปุ่มหลัก</Button>
 						<Button variant="outline" class="h-11">ปุ่มรอง</Button>
+						<Button
+							variant="outline"
+							class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+						>
+							<Eye class="size-3.5" />
+							<span>ในตาราง</span>
+						</Button>
 					</div>
 				</div>
 
@@ -2468,7 +2491,9 @@
 						<Users class="h-5 w-5 text-[#0A2647]" />
 						<h2 class="text-xl font-bold text-slate-900">12. ตาราง</h2>
 					</div>
-					<p class="mt-0.5 text-xs text-slate-500">ค้นหาและตัวกรองอยู่กล่องบน ตารางอยู่กล่องล่าง</p>
+					<p class="mt-0.5 text-xs text-slate-500">
+						ค้นหาและตัวกรองอยู่กล่องบน ตารางอยู่กล่องล่าง ทุกคอลัมน์ชิดซ้าย
+					</p>
 				</div>
 				<div class="flex items-center gap-2">
 					<Button variant="outline" class="h-11" onclick={() => toggleCode('tables')}>
@@ -2558,31 +2583,33 @@
 						<Table.Header class="bg-slate-50">
 							<Table.Row class="hover:bg-transparent">
 								<Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
-								<Table.Head class="px-4 text-right text-xs font-semibold text-slate-600"
+								<Table.Head class="px-4 text-xs font-semibold text-slate-600"
 									>รับได้ (คน)</Table.Head
 								>
 								<Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
 								<Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
-								<Table.Head class="px-4 text-right text-xs font-semibold text-slate-600"
-									>จัดการ</Table.Head
-								>
+								<Table.Head class="px-4 text-xs font-semibold text-slate-600">จัดการ</Table.Head>
 							</Table.Row>
 						</Table.Header>
 						<Table.Body>
 							{#each tableRows as row (row.name)}
 								<Table.Row>
 									<Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
-									<Table.Cell class="px-4 text-right tabular-nums"
-										>{row.capacity.toLocaleString()}</Table.Cell
-									>
+									<Table.Cell class="px-4 tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
 									<Table.Cell class="px-4"
 										><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell
 									>
 									<Table.Cell class="px-4 tabular-nums"
 										>{formatThaiShortDate(row.updated)}</Table.Cell
 									>
-									<Table.Cell class="px-4 text-right">
-										<Button variant="ghost" class="h-11">แก้ไข</Button>
+									<Table.Cell class="px-4">
+										<Button
+											variant="outline"
+											class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+										>
+											<Eye class="size-3.5" />
+											<span>ดูรายละเอียด</span>
+										</Button>
 									</Table.Cell>
 								</Table.Row>
 							{/each}
