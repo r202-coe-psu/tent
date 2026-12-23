@@ -72,7 +72,8 @@ function hasValidWorkerToken(request: Request, expected: string): boolean {
 /**
  * Claim and process exactly one import item. This endpoint is intentionally
  * token-authenticated rather than cookie-authenticated: it is only reachable
- * by the private import-worker service on the compose network.
+ * by the private jobs-worker service (its `import-shelter` job, CR-270 phase 5) on the
+ * compose network.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	const expected = env.SHELTER_IMPORT_WORKER_TOKEN;

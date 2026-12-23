@@ -6715,7 +6715,7 @@
 					"species": { "type": "string", "enum": ["dog", "cat", "other"], "title": "Species" },
 					"count": {
 						"type": "integer",
-						"maximum": 10.0,
+						"maximum": 5.0,
 						"minimum": 1.0,
 						"title": "Count",
 						"default": 1

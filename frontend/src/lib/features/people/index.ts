@@ -355,6 +355,33 @@ export {
 export { PUBLIC_PRE_REGISTER_DRAFT_KEY } from './domain/registration-draft';
 
 export {
+	REGISTRATION_WIZARD_STEP_IDS,
+	isRegistrationWizardStepId,
+	registrationWizardSteps,
+	registrationWizardStepIndex,
+	registrationWizardProgress,
+	initialRegistrationWizardState,
+	goToNextRegistrationStep,
+	goToPreviousRegistrationStep,
+	canJumpToRegistrationStep,
+	jumpToRegistrationStep,
+	editRegistrationStepFromReview,
+	registrationStepForEntry,
+	registrationEntriesForStep,
+	registrationEntriesToLeaveStep,
+	registrationStepsWithErrors,
+	countRegistrationFieldsToFix,
+	memberIndexesWithErrors,
+	petIndexesWithErrors,
+	validateShelterChoice,
+	type RegistrationWizardStepId,
+	type RegistrationWizardState,
+	type RegistrationWizardProgress,
+	type ShelterChoice,
+	type ShelterChoiceError
+} from './domain/registration-wizard';
+
+export {
 	defaultBirthCalendar,
 	toDisplayBirthYear,
 	toPersistBirthYearBE,

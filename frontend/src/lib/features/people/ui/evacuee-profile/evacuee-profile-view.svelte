@@ -85,7 +85,6 @@
 	import EvacueeStatusModal from './evacuee-status-modal.svelte';
 	import EvacueeQrModal from './evacuee-qr-modal.svelte';
 	import EvacueeQrStaleAlert from './evacuee-qr-stale-alert.svelte';
-	import EvacueeHandoverSlipModal from './evacuee-handover-slip-modal.svelte';
 	import EvacueeAddressModal from './evacuee-address-modal.svelte';
 	import EvacueeAssetsModal from './evacuee-assets-modal.svelte';
 	import { personalAgeToSave, personalPersonIdToSave } from './evacuee-personal-patch';
@@ -471,7 +470,6 @@
 	}
 	let showStatusModal = $state(false);
 	let showQrModal = $state(false);
-	let showHandoverSlip = $state(false);
 	let showAddressModal = $state(false);
 	let showAssetModal = $state(false);
 	let showPersonalModal = $state(false);
@@ -1153,7 +1151,6 @@
 			{hasHealthAlert}
 			onOpenZoneModal={() => (showZoneModal = true)}
 			onOpenStatusModal={() => (showStatusModal = true)}
-			onOpenHandoverSlip={() => (showHandoverSlip = true)}
 		/>
 
 		<EvacueePhotoModal
@@ -1192,15 +1189,6 @@
 		{/if}
 
 		<EvacueeQrModal show={showQrModal} {evacuee} onClose={() => (showQrModal = false)} />
-
-		{#if showHandoverSlip}
-			<EvacueeHandoverSlipModal
-				show={showHandoverSlip}
-				{evacuee}
-				symptoms={screening?.symptoms ?? []}
-				onClose={() => (showHandoverSlip = false)}
-			/>
-		{/if}
 
 		{#if showAddressModal && household}
 			<EvacueeAddressModal

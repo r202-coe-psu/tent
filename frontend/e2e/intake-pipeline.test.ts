@@ -27,6 +27,7 @@ import { CONSENT_COPY } from '../src/lib/features/consent/domain/consent-notice.
 import { injectSession, clearSession } from './helpers/login';
 import { mockCouchRoutes, SHELTER_DB } from './helpers/mock-couch';
 import { expectFitsViewport } from './helpers/mobile';
+import { leaveWizardSubpage } from './helpers/pre-register';
 
 const RUN_ID = Date.now().toString(36);
 
@@ -157,41 +158,48 @@ async function setupPage(
 	await injectSession(page, user, authSession);
 }
 
-/** Minimal Unified Registration: homeless + landmark + anonymous primary contact. */
 async function fillMinimalUnifiedRegistration(
 	page: Page,
 	opts: { firstName: string; lastName: string; addSecondMember?: boolean; customPet?: boolean }
 ) {
+	const next = async () => {
+		await leaveWizardSubpage(page);
+		await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+	};
+
+	const primary = page.locator('#unified-member-0');
+	await primary.getByRole('button', { name: 'ไม่มีบัตร', exact: true }).click();
+	await primary.locator('#member-0-first-name').fill(opts.firstName);
+	await primary.locator('#member-0-last-name').fill(opts.lastName);
+	await primary.locator('#member-0-gender-male').click({ force: true });
+	await primary.locator('#member-0-no-phone').click();
+	await next();
+
 	await page.locator('#housing-type').click();
 	await page.getByRole('option', { name: /ไร้ที่อยู่อาศัย/ }).click();
 	await page.locator('#residence-landmark').fill('ริมคลอง E2E');
-
-	if (opts.customPet) {
-		// Pets are an optional, collapsed section.
-		await page.getByRole('button', { name: /^สัตว์เลี้ยง ไม่จำเป็น/ }).click();
-		await page.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
-		await page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์').fill('นกเขา');
-	}
-
-	const primary = page.getByRole('region', { name: 'ผู้ติดต่อหลัก' });
-	await primary.getByRole('button', { name: 'ไม่มีบัตร / บุคคลนิรนาม' }).click();
-	await primary.locator('#member-0-first-name').fill(opts.firstName);
-	await primary.locator('#member-0-last-name').fill(opts.lastName);
-	// Gender radios required (blankUnifiedMember no longer defaults gender).
-	await primary.locator('#member-0-gender-male').click({ force: true });
-	// No phone: the field opens ready to type, so tick "no phone" (roleplay #10).
-	await primary.locator('#member-0-no-phone').click();
+	await next();
 
 	if (opts.addSecondMember) {
-		await page.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
-		const member2 = page.getByRole('region', { name: 'สมาชิกคนที่ 2' });
+		await page.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
+		const member2 = page.locator('#unified-member-1');
 		await expect(member2).toBeVisible();
-		await member2.getByRole('button', { name: 'ไม่มีบัตร / บุคคลนิรนาม' }).click();
+		await member2.getByRole('button', { name: 'ไม่มีบัตร', exact: true }).click();
 		await member2.locator('#member-1-first-name').fill('สมาชิก');
 		await member2.locator('#member-1-last-name').fill('คนที่สอง');
 		await member2.locator('#member-1-gender-female').click({ force: true });
 		await member2.locator('#member-1-no-phone').click();
+		await expect(member2.locator('#member-1-no-phone')).toHaveAttribute('aria-checked', 'true');
 	}
+	await next();
+
+	if (opts.customPet) {
+		await page.getByRole('radio', { name: 'มี', exact: true }).click();
+		await page.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
+		await page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์').fill('นกเขา');
+	}
+	await next();
+	await next();
 }
 
 const OPEN_PET_DOG = {
@@ -443,9 +451,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 		await expect(page.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 			timeout: 10_000
 		});
-		await expect(
-			page.getByRole('heading', { name: /ข้อมูลครอบครัวร่วม|ข้อมูลที่อยู่อาศัย/ })
-		).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'ผู้ติดต่อหลัก', exact: true })).toBeVisible();
 		await expect(page.getByRole('textbox', { name: /ชื่อ/ }).first()).toBeVisible();
 	});
 
@@ -546,7 +552,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 
 		const mainConsent = page.getByRole('checkbox', { name: CONSENT_COPY.main.short });
 		await expect(mainConsent).not.toBeChecked();
-		await expect(page.getByText(CONSENT_COPY.needMain)).toBeVisible();
+		await expect(page.getByText(CONSENT_COPY.needMain).first()).toBeVisible();
 		await expect(
 			page.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last()
 		).toBeDisabled();
@@ -667,7 +673,7 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 			.first()
 			.click();
 		await page.getByRole('button', { name: 'สัตว์อื่นๆ', exact: true }).click();
-		await page.getByPlaceholder('เช่น นกแก้ว, กระต่าย, ชูก้าไรเดอร์').fill('นกเขา');
+		await page.getByPlaceholder('เช่น นกแก้ว กระต่าย ชูก้าไรเดอร์').fill('นกเขา');
 
 		await acceptFullConsent(page);
 		await page.getByRole('button', { name: 'ยืนยันรายงานตัวและพิมพ์บัตร' }).last().click();
@@ -747,9 +753,10 @@ test.describe('Phase 2 intake pipeline (#252)', { tag: ['@onsite', '@regression'
 			if (target.reportIn) await setupReportInPage(page, staffSession);
 			else await setupPage(page, STAFF, staffSession);
 			await page.goto(target.path());
-			await expect(page.getByRole('navigation', { name: 'ขั้นตอนการลงทะเบียน' })).toBeVisible({
-				timeout: 15_000
-			});
+			const ready = target.reportIn
+				? page.getByRole('navigation', { name: 'ขั้นตอนการลงทะเบียน' })
+				: page.getByRole('progressbar', { name: 'ขั้นที่ 1 จาก 6' });
+			await expect(ready).toBeVisible({ timeout: 15_000 });
 			await page.waitForLoadState('networkidle');
 
 			await expectFitsViewport(page);
