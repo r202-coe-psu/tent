@@ -528,6 +528,13 @@ def test_max_attempts_below_one_is_rejected() -> None:
         JobRunner([Job("b", run=_noop, once=True, max_attempts=0)])
 
 
+@pytest.mark.parametrize("field", ["period", "stale_after"])
+@pytest.mark.parametrize("value", [0, -1, float("nan")])
+def test_non_positive_durations_are_rejected(field: str, value: float) -> None:
+    with pytest.raises(ValueError, match=field):
+        JobRunner([Job("a", run=_noop, **{field: value})])
+
+
 def test_invalid_job_graphs_are_rejected() -> None:
     with pytest.raises(ValueError, match="duplicate"):
         JobRunner([Job("a", run=_noop, period=1), Job("a", run=_noop, period=1)])

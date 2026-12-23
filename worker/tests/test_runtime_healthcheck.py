@@ -79,6 +79,15 @@ def test_manifest_from_a_previous_container_start_is_unhealthy(tmp_path) -> None
     assert check(tmp_path, now=T0, boot_marker=lambda: "111") == []
 
 
+def test_heartbeat_is_written_after_the_wall_clock_steps_back(tmp_path) -> None:
+    now = [T0]
+    state = _state(tmp_path, now)
+    state.job_beat("inbound")
+    now[0] -= 3_600_000
+    state.job_beat("inbound")
+    assert (tmp_path / job_file("inbound")).read_text() == str(now[0])
+
+
 def test_stale_job_heartbeat_is_unhealthy(tmp_path) -> None:
     now = [T0]
     state = _state(tmp_path, now)

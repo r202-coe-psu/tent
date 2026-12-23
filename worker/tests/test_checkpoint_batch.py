@@ -385,8 +385,8 @@ async def test_feed_that_keeps_failing_shows_as_stalled(monkeypatch) -> None:
         install_health(previous)
 
 
-class UnavailableCouch(FakeCouch):
-    """CouchDB answers 5xx on the reconnect probe — forever (never a 404)."""
+class UnreachableCouch(FakeCouch):
+    """Network error on the reconnect probe — forever."""
 
     def __init__(self) -> None:
         super().__init__([])
@@ -394,10 +394,30 @@ class UnavailableCouch(FakeCouch):
 
     async def database_missing(self, _db: str) -> bool:
         self.probes += 1
+        raise RuntimeError("connection refused")
+
+
+class UnavailableCouch(FakeCouch):
+    """CouchDB answers 5xx/401: the probe says "not a 404", then the stream raises —
+    what ``CouchClient`` really does (``database_missing`` does not raise on status)."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.probes = 0
+
+    async def database_missing(self, _db: str) -> bool:
+        self.probes += 1
+        return False
+
+    async def stream_changes(self, _db: str, *, since: Any):
         raise RuntimeError("503 Service Unavailable")
+        yield {}  # pragma: no cover — makes this an async generator
 
 
-async def test_couch_errors_on_reconnect_keep_the_stall_clock(monkeypatch) -> None:
+@pytest.mark.parametrize("couch_type", [UnreachableCouch, UnavailableCouch])
+async def test_couch_errors_on_reconnect_keep_the_stall_clock(
+    monkeypatch, couch_type
+) -> None:
     """A 5xx/401 or network error before the feed opens is not "database missing":
     it must not drop the feed state and restart the stall clock (FR-2.3)."""
     monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 0.001)
@@ -406,17 +426,71 @@ async def test_couch_errors_on_reconnect_keep_the_stall_clock(monkeypatch) -> No
     previous = install_health(health)
     health.feed_connected(DB)
     started = health.feeds[DB].last_checkpoint_at_ms
-    couch = UnavailableCouch()
+    couch = couch_type()
     stop = asyncio.Event()
     try:
-        task = await _tail(couch, stop, _settings())
-        async with asyncio.timeout(2):
-            while couch.probes < 3:
-                await asyncio.sleep(0.001)
-        assert DB in health.feeds
-        assert health.feeds[DB].last_checkpoint_at_ms == started
+        with patch.object(changes, "get_last_seq", AsyncMock(return_value="5-a")):
+            task = await _tail(couch, stop, _settings())
+            async with asyncio.timeout(2):
+                while couch.probes < 3:
+                    await asyncio.sleep(0.001)
+            assert DB in health.feeds
+            assert health.feeds[DB].last_checkpoint_at_ms == started
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await task
+    finally:
+        install_health(previous)
+
+
+class ClosingCouch(FakeCouch):
+    """The stream ends cleanly at once, without an error."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+        self.connects = 0
+
+    async def stream_changes(self, _db: str, *, since: Any):
+        self.connects += 1
+        return
+        yield {}  # pragma: no cover — makes this an async generator
+
+
+async def test_cleanly_closed_feed_backs_off_before_reconnecting(monkeypatch) -> None:
+    monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 3600)
+    couch = ClosingCouch()
+    with patch.object(changes, "get_last_seq", AsyncMock(return_value="5-a")):
+        task = await _tail(couch, asyncio.Event(), _settings())
+        await asyncio.sleep(0.05)
+        assert couch.connects == 1
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
-    finally:
-        install_health(previous)
+
+
+class DroppedCouch(ClosingCouch):
+    """The database is there for the first connect, then answers 404."""
+
+    async def database_missing(self, _db: str) -> bool:
+        return self.connects > 0
+
+
+async def test_database_dropped_mid_run_stops_the_lag_probe(monkeypatch) -> None:
+    monkeypatch.setattr(changes, "FEED_RETRY_SECONDS", 0.001)
+    monkeypatch.setattr(changes, "MISSING_DB_RETRY_SECONDS", 3600)
+    couch = DroppedCouch()
+
+    def probes() -> list[asyncio.Task[Any]]:
+        return [t for t in asyncio.all_tasks() if t.get_name() == f"checkpoint-{DB}"]
+
+    with patch.object(changes, "get_last_seq", AsyncMock(return_value="5-a")):
+        task = await _tail(couch, asyncio.Event(), _settings())
+        async with asyncio.timeout(2):
+            while not probes():
+                await asyncio.sleep(0)
+            while probes():
+                await asyncio.sleep(0.001)
+        assert not task.done()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task

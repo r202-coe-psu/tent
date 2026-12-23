@@ -183,6 +183,10 @@ class JobRunner:
                 raise ValueError(f"job {job.name!r}: once jobs take no period")
             if job.max_attempts is not None and job.max_attempts < 1:
                 raise ValueError(f"job {job.name!r}: max_attempts must be >= 1")
+            if job.period is not None and not job.period > 0:
+                raise ValueError(f"job {job.name!r}: period must be > 0")
+            if job.stale_after is not None and not job.stale_after > 0:
+                raise ValueError(f"job {job.name!r}: stale_after must be > 0")
             self._states[job.name] = _JobState(job=job, stale_after=self._stale(job))
         for job in jobs:
             if job.after is not None:

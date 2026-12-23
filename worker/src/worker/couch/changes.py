@@ -109,6 +109,13 @@ async def tail_database(
                     # Only a real 404 stops the feed: 401/5xx keep the stall clock running.
                     if await couch.database_missing(database):
                         logger.warning("Database %s not found — retry in 30s", database)
+                        if maintain is not None:
+                            # Nothing left to probe; also keeps it from re-adding the
+                            # feed state dropped just below.
+                            maintain.cancel()
+                            with contextlib.suppress(asyncio.CancelledError):
+                                await maintain
+                            maintain = None
                         health.feed_stopped(database)
                         await asyncio.sleep(MISSING_DB_RETRY_SECONDS)
                         continue
@@ -148,6 +155,17 @@ async def tail_database(
                     )
                     await batch.flush_quietly()
                     await asyncio.sleep(FEED_RETRY_SECONDS)
+                else:
+                    # A continuous feed should not end by itself: a clean EOF (CouchDB
+                    # or a proxy closed it) backs off too, or this loop spins.
+                    if not stop_event.is_set():
+                        logger.warning(
+                            "Changes feed for %s closed — retry in %gs",
+                            database,
+                            FEED_RETRY_SECONDS,
+                        )
+                        await batch.flush_quietly()
+                        await asyncio.sleep(FEED_RETRY_SECONDS)
     finally:
         if maintain is not None:
             maintain.cancel()

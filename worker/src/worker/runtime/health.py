@@ -173,7 +173,8 @@ class HealthState:
     def job_beat(self, name: str) -> None:
         now = self._clock_ms()
         last = self._last_beat_write.get(name)
-        if last is not None and now - last < _BEAT_WRITE_INTERVAL_MS:
+        # A wall clock stepped backwards (NTP) must not hold heartbeats back.
+        if last is not None and 0 <= now - last < _BEAT_WRITE_INTERVAL_MS:
             return
         self._last_beat_write[name] = now
         self._write(job_file(name), str(now))
