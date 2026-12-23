@@ -416,6 +416,83 @@ describe('PeopleRemoteRepository', () => {
 		});
 	});
 
+	describe('mergeHouseholds', () => {
+		it('does not add the pets twice when a failed merge is tried again', async () => {
+			const base = { head_evacuee_id: null, status: 'pre_registered' as const };
+			const source = await repo.createHousehold(
+				{
+					...base,
+					label: 'ต้นทาง',
+					pets: [{ species: 'cat', count: 1 }],
+					vehicles: [{ type: 'car', license_plate: 'กก 1' }]
+				},
+				ctx
+			);
+			const target = await repo.createHousehold({ ...base, label: 'ปลายทาง' }, ctx);
+			await repo.createEvacuee(evInput({ household_id: source._id }), ctx);
+			await repo.createEvacuee(evInput({ household_id: target._id }), ctx);
+
+			const real = { put: memoryRepo.put, bulkDocs: memoryRepo.bulkDocs };
+			const refuseMerged = (docs: unknown[]) => {
+				if ((docs as { status?: string }[]).some((d) => d.status === 'merged')) {
+					throw new Error('เครือข่ายขัดข้อง');
+				}
+			};
+			memoryRepo.put = async (doc) => (refuseMerged([doc]), real.put(doc));
+			memoryRepo.bulkDocs = async (docs) => (refuseMerged(docs), real.bulkDocs(docs));
+			await expect(repo.mergeHouseholds(source._id, target._id, ctx)).rejects.toThrow();
+
+			Object.assign(memoryRepo, real);
+			await repo.mergeHouseholds(source._id, target._id, ctx);
+
+			const merged = await repo.getHousehold(target._id);
+			expect(merged?.pets).toHaveLength(1);
+			expect(merged?.vehicles).toHaveLength(1);
+			expect((await repo.getHousehold(source._id))?.status).toBe('merged');
+		});
+
+		describe('when someone else saves a family at the same moment', () => {
+			async function pair() {
+				const base = { head_evacuee_id: null, status: 'pre_registered' as const };
+				const source = await repo.createHousehold(
+					{ ...base, label: 'ต้นทาง', pets: [{ species: 'cat', count: 1 }] },
+					ctx
+				);
+				const target = await repo.createHousehold({ ...base, label: 'ปลายทาง' }, ctx);
+				await repo.createEvacuee(evInput({ household_id: source._id }), ctx);
+				await repo.createEvacuee(evInput({ household_id: target._id }), ctx);
+				return { source: source._id, target: target._id };
+			}
+
+			/** The real `bulkDocs` hands a conflicting document back unsaved instead of throwing. */
+			function conflictOn(...ids: string[]) {
+				memoryRepo.bulkDocs = async (docs) =>
+					Promise.all(docs.map((doc) => (ids.includes(doc._id) ? doc : memoryRepo.put(doc))));
+			}
+
+			it.each(['source', 'target'] as const)(
+				'finishes the merge when only the %s lost',
+				async (side) => {
+					const ids = await pair();
+					conflictOn(ids[side]);
+
+					await repo.mergeHouseholds(ids.source, ids.target, ctx);
+
+					expect((await repo.getHousehold(ids.source))?.status).toBe('merged');
+					expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+				}
+			);
+
+			it('reports a failure when neither was saved', async () => {
+				const ids = await pair();
+				conflictOn(ids.source, ids.target);
+
+				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow(/ลองใหม่/);
+				expect((await repo.getHousehold(ids.source))?.status).not.toBe('merged');
+			});
+		});
+	});
+
 	describe('household membership invariant', () => {
 		it('rejects moving the head away from an active household with other members', async () => {
 			const first = await repo.createEvacuee(evInput({ first_name: 'First' }), ctx);
@@ -1728,6 +1805,29 @@ describe('check-in / check-out', () => {
 				}
 			});
 		});
+
+		it.each(['whole family', 'one person'] as const)(
+			'does not close the family over members who already left (%s)',
+			async (scope) => {
+				const hh = await repo.createHousehold(
+					{ label: 'บ้านทดสอบ', head_evacuee_id: null, status: 'pre_registered' },
+					ctx
+				);
+				const waiting = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+				const left = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+				await memoryRepo.put({
+					...left,
+					current_stay: { ...left.current_stay, status: 'checked_out' }
+				});
+
+				if (scope === 'whole family') await repo.cancelPreRegistration(hh._id, ctx);
+				else await repo.cancelEvacueePreRegistration(waiting._id, ctx);
+
+				expect((await repo.getEvacuee(waiting._id))?.current_stay.status).toBe('cancelled');
+				expect((await repo.getEvacuee(left._id))?.current_stay.status).toBe('checked_out');
+				expect((await repo.getHousehold(hh._id))?.status).toBe('checked_out');
+			}
+		);
 
 		it('throws an error if the household is not in pre_registered status', async () => {
 			const member = await repo.createEvacuee(evInput(), ctx);

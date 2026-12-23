@@ -1487,11 +1487,13 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			cancelledMembers += 1;
 		}
 
-		const updatedHousehold = touch({
-			...household,
-			status: 'cancelled' as const
-		});
-		await this.repo.put(updatedHousehold);
+		// Derived, not `cancelled` outright: members past pre-registration keep their stay (CR-112 A2).
+		const status = deriveHouseholdStatus(
+			members.map(({ current_stay }) =>
+				current_stay.status === 'pre_registered' ? 'cancelled' : current_stay.status
+			)
+		);
+		await this.repo.put(touch({ ...household, status }));
 
 		const audit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1502,7 +1504,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า',
 			context: {
 				previous_status: household.status,
-				next_status: 'cancelled',
+				next_status: status,
 				member_count: members.length,
 				cancelled_member_count: cancelledMembers
 			}
@@ -1560,12 +1562,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (stillPreRegistered) return;
 
 		assertHouseholdStatusTransition(household.status, 'cancelled');
-		await this.repo.put(
-			touch({
-				...household,
-				status: 'cancelled' as const
-			})
+		const status = deriveHouseholdStatus(
+			members.map((m) => (m._id === evacueeId ? 'cancelled' : m.current_stay.status))
 		);
+		await this.repo.put(touch({ ...household, status }));
 
 		const householdAudit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1576,7 +1576,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered',
 			context: {
 				previous_status: 'pre_registered',
-				next_status: 'cancelled',
+				next_status: status,
 				triggered_by_evacuee_id: evacueeId
 			}
 		});
@@ -1939,33 +1939,41 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			updatedMembers.push(updated);
 		}
 
-		// 3. Append pets and vehicles to target household
-		const appendPets = sourceHh.pets ?? [];
-		const appendVehicles = sourceHh.vehicles ?? [];
-		const latestTarget = (await this.repo.get<Household>(targetHouseholdId)) ?? targetHh;
-		const updatedTarget = await this.repo.put(
+		// 3. Append pets and vehicles to the target and mark the source `merged`, in one request: were
+		// they apart, trying again after a failure in between would append everything twice.
+		const latest = async (household: Household) =>
+			(await this.repo.get<Household>(household._id)) ?? household;
+		const withBelongings = (target: Household) =>
 			touch({
-				...latestTarget,
-				pets: [...(latestTarget.pets ?? []), ...appendPets],
-				vehicles: [...(latestTarget.vehicles ?? []), ...appendVehicles]
-			})
-		);
-
-		// 4. Update source household status to 'merged'
-		const latestSource = (await this.repo.get<Household>(sourceHouseholdId)) ?? sourceHh;
-		await this.repo.put(
+				...target,
+				pets: [...(target.pets ?? []), ...(sourceHh.pets ?? [])],
+				vehicles: [...(target.vehicles ?? []), ...(sourceHh.vehicles ?? [])]
+			});
+		const asMerged = (source: Household) =>
 			touch({
-				...latestSource,
+				...source,
 				status: 'merged' as const,
 				merged_to_household_id: targetHouseholdId,
-				notes: [
-					latestSource.notes,
-					`รวมเข้ากับครอบครัว ${targetHouseholdId} (${latestTarget.label})`
-				]
+				notes: [source.notes, `รวมเข้ากับครอบครัว ${targetHouseholdId} (${targetHh.label})`]
 					.filter(Boolean)
 					.join('\n')
-			})
-		);
+			});
+		const [target, source] = [await latest(targetHh), await latest(sourceHh)];
+		const [savedTarget, savedSource] = await this.repo.bulkDocs([
+			withBelongings(target),
+			asMerged(source)
+		]);
+
+		// `bulkDocs` does not throw on a conflict: that document comes back with its old revision.
+		const targetSaved = savedTarget._rev !== target._rev;
+		const sourceSaved = savedSource._rev !== source._rev;
+		if (!targetSaved && !sourceSaved) {
+			throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
+		}
+		const updatedTarget = targetSaved
+			? savedTarget
+			: await this.repo.put(withBelongings(await latest(targetHh)));
+		if (!sourceSaved) await this.repo.put(asMerged(await latest(sourceHh)));
 
 		await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
 		await this.refreshDerivedHouseholdStatus(targetHouseholdId);
