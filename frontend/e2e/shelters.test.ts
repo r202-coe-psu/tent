@@ -1226,4 +1226,35 @@ test.describe('Shelter Form — Tab navigation', () => {
 			expect(cutOff, `cut off at ${width}px`).toEqual([]);
 		}
 	});
+
+	for (const area of ['system-management', 'back-office']) {
+		test(`${area}: the pinned title and tabs leave no gap under the top bars`, async ({ page }) => {
+			await injectSession(page, SA, sessions[SA.name]);
+			await page.goto(`/${area}/shelters/create`);
+			await expect(page.getByRole('tab')).toHaveCount(5, { timeout: 15_000 });
+			for (const width of [700, 834, 1023, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 700 });
+				await page.evaluate(() => window.scrollTo(0, 700));
+				// What is painted from the top of the page down to the tabs must all be pinned.
+				await expect
+					.poll(
+						() =>
+							page.evaluate(() => {
+								const x =
+									document.querySelector('#shelter-form')!.getBoundingClientRect().left + 40;
+								const end = document.querySelector('[role="tablist"]')!.getBoundingClientRect().top;
+								const loose: number[] = [];
+								for (let y = 2; y < end; y += 4) {
+									let el = document.elementFromPoint(x, y);
+									while (el && getComputedStyle(el).position !== 'sticky') el = el.parentElement;
+									if (!el) loose.push(y);
+								}
+								return loose;
+							}),
+						{ message: `scrolling content shows through at ${width}px` }
+					)
+					.toEqual([]);
+			}
+		});
+	}
 });
