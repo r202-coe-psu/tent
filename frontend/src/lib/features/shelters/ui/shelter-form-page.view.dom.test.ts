@@ -137,19 +137,11 @@ describe('ShelterFormPage — nothing on the deleted shelter view edits (CR-277 
 	const label = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
 
 	// Moving between tabs and sections, and restoring, are the only things left to do.
-	const NAVIGATION = [
-		'ข้อมูลทั่วไป',
-		'ตั้งค่าฟีเจอร์',
-		'จุดบริการ',
-		'ข้อมูลสถานที่',
-		'ข้อมูลนโยบาย',
-		'จุดแจกอาหาร',
-		'จุดเก็บของ / คลัง',
-		'จุดจอดรถ'
-	];
+	const NAVIGATION = ['จุดแจกอาหาร', 'จุดเก็บของ / คลัง', 'จุดจอดรถ'];
 	const isNavigationOrRestore = (el: Element) =>
 		el.tagName === 'BUTTON' &&
-		(NAVIGATION.includes(label(el)) ||
+		(el.matches('[role="tab"]') ||
+			NAVIGATION.includes(label(el)) ||
 			el.matches('[data-testid^="mobile-section-"]') ||
 			label(el) === 'กู้คืนศูนย์' ||
 			label(el) === 'ลบถาวร');
