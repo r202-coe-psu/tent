@@ -8,7 +8,7 @@
 	}: { label: string; tone?: ChipTone; dot?: boolean } = $props();
 </script>
 
-<span class={[CHIP_CLASS, CHIP_TONE_CLASS[tone], 'shrink-0 text-[13px] whitespace-nowrap']}>
+<span class={[CHIP_CLASS, CHIP_TONE_CLASS[tone], 'shrink-0 text-xs whitespace-nowrap']}>
 	{#if dot}
 		<span class="size-1.5 shrink-0 rounded-full bg-current opacity-70" aria-hidden="true"></span>
 	{/if}

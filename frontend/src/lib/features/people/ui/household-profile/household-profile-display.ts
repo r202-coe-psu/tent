@@ -121,7 +121,7 @@ export function auditValueNamer(people: readonly Evacuee[], households: readonly
 }
 
 export const BUTTON =
-	'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-[15px] font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45';
+	'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45';
 export const PRIMARY_BUTTON = `${BUTTON} border-[#0A2647] bg-[#0A2647] text-white enabled:hover:bg-[#051930]`;
 export const SECONDARY_BUTTON = `${BUTTON} border-[#CBD5E1] bg-white whitespace-nowrap text-[#0F172A] enabled:hover:bg-slate-50`;
 export const DANGER_BUTTON = `${BUTTON} border-[#DC2626] bg-[#DC2626] text-white enabled:hover:bg-red-700`;
@@ -130,4 +130,4 @@ export const REMOVE_ICON_BUTTON =
 export const NAME_LINK =
 	'font-bold break-words text-[#124481] no-underline hover:text-[#0B2647] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0284C7]';
 export const EMPTY_HINT =
-	'm-0 rounded-[10px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-[15px] text-[#64748B]';
+	'm-0 rounded-[10px] border border-dashed border-[#CBD5E1] bg-[#F8FAFC] px-3 py-4 text-center text-sm text-[#64748B]';
