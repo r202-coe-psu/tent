@@ -6,6 +6,7 @@
 	import {
 		checkEvacueeHouseholdConflict,
 		formatPersonName,
+		isHouseholdReadOnly,
 		type Evacuee,
 		type Household
 	} from '../../domain/people';
@@ -67,14 +68,25 @@
 		});
 	});
 
+	/** Where a person is now, and whether taking them away closes that family (CR-112 A1). */
+	function currentFamilyText(person: Evacuee): string {
+		const current = households.find((h) => h._id === person.household_id);
+		if (!current || isHouseholdReadOnly(current.status)) return '';
+		const alone = !people.some((p) => p.household_id === current._id && p._id !== person._id);
+		return alone
+			? `อยู่คนเดียวใน ${current.label} ถ้าเพิ่ม ${current.label} จะถูกปิด`
+			: `อยู่ใน${current.label}`;
+	}
+
 	const row =
 		'flex min-h-12 items-center justify-between gap-2.5 rounded-[10px] border border-[#E2E8F0] bg-[#F8FAFC] py-2 pr-2.5 pl-3.5';
 </script>
 
-{#snippet who(person: Evacuee)}
+{#snippet who(person: Evacuee, note = '')}
 	<span class="flex min-w-0 flex-col">
 		<span class="font-semibold break-words text-[#0F172A]">{formatPersonName(person)}</span>
 		<span class="text-sm text-[#64748B] tabular-nums">{personText(person)}</span>
+		{#if note}<span class="text-sm break-words text-[#475569]">{note}</span>{/if}
 	</span>
 {/snippet}
 
@@ -157,7 +169,7 @@
 		<ul class="m-0 flex list-none flex-col gap-2 p-0">
 			{#each found.slice(0, MAX_RESULTS) as person (person._id)}
 				<li class={row}>
-					{@render who(person)}
+					{@render who(person, currentFamilyText(person))}
 					{#if household.status === 'checked_in' && !isInShelterStayStatus(person.current_stay.status)}
 						<!-- A family already staying only takes in people who have checked in. -->
 						<HouseholdChip {...stayChip(person.current_stay.status)} />

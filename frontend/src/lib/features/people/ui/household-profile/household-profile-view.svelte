@@ -26,8 +26,10 @@
 	} from '../../application/queries';
 	import type { HouseholdPatch } from '../../data/people.repository';
 	import {
+		deriveHouseholdStatus,
 		formatPersonName,
 		isHouseholdReadOnly,
+		movementConflictMessage,
 		planHouseholdZoneMove,
 		type Evacuee,
 		type Household,
@@ -141,9 +143,17 @@
 	const cancelCount = $derived(
 		members.filter((m) => m.current_stay.status === 'pre_registered').length
 	);
+	/** Also true when an earlier cancellation stopped halfway: members done, family still open. */
+	const cancelClosesFamily = $derived(
+		deriveHouseholdStatus(
+			members.map(({ current_stay: { status } }) =>
+				status === 'pre_registered' ? 'cancelled' : status
+			)
+		) === 'cancelled'
+	);
 	const canCancel = $derived(
 		household?.status === 'pre_registered' &&
-			(cancelCount > 0 || members.length === 0) &&
+			(cancelCount > 0 || cancelClosesFamily) &&
 			canAccessInShelter(roles, shelterCode, canCancelHold)
 	);
 
@@ -265,7 +275,7 @@
 		try {
 			return { value: await task() };
 		} catch (e) {
-			error = `บันทึกไม่สำเร็จ: ${e instanceof Error ? e.message : String(e)}`;
+			error = `บันทึกไม่สำเร็จ: ${movementConflictMessage(e)}`;
 			return null;
 		} finally {
 			busy = false;
@@ -333,9 +343,7 @@
 		if (!done) return;
 		const { moved, skipped, failed } = done.value;
 		if (failed.length > 0) {
-			const reasons = new Set(
-				failed.map(({ error: e }) => (e instanceof Error ? e.message : String(e)))
-			);
+			const reasons = new Set(failed.map((f) => movementConflictMessage(f.error)));
 			error = `ย้ายแล้ว ${moved.length} คน ย้ายไม่สำเร็จ ${failed.length} คน: ${failed
 				.map((f) => formatPersonName(f.evacuee))
 				.join(', ')} (${[...reasons].join(', ')}) กดย้ายอีกครั้งเพื่อลองเฉพาะคนที่เหลือ`;
@@ -353,7 +361,11 @@
 
 	/** For the shared edit windows, which show a thrown error themselves. */
 	async function saveDetails(patch: HouseholdPatch, message: string) {
-		await patchHousehold.mutateAsync({ id: householdId, patch });
+		try {
+			await patchHousehold.mutateAsync({ id: householdId, patch });
+		} catch (e) {
+			throw new Error(movementConflictMessage(e), { cause: e });
+		}
 		void close();
 		toast.success(message);
 	}
@@ -672,7 +684,7 @@
 			onClose={close}
 			onConfirm={cancelFamily}
 		>
-			{#if cancelCount === members.length}
+			{#if cancelClosesFamily}
 				<strong class="text-[#0F172A]">{household.label}</strong>
 				{#if cancelCount > 0}และสมาชิก {cancelCount} คน{/if}จะถูกยกเลิก
 				หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา ต้องลงทะเบียนใหม่

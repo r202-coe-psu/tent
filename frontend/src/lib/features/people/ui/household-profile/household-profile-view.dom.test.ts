@@ -4,6 +4,7 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import { toast } from 'svelte-sonner';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
+import { ConflictError } from '$lib/utils/errors';
 import { shelterStore } from '$lib/stores/shelter.svelte';
 import type { Evacuee, Household, StayStatus } from '../../domain/people';
 import HouseholdProfileView from './household-profile-view.svelte';
@@ -507,6 +508,40 @@ describe('editing', () => {
 		expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain('เครือข่ายขัดข้อง');
 	});
 
+	it('explains a save conflict in Thai', async () => {
+		mocks.patchHousehold.mockRejectedValue(new ConflictError());
+		await render();
+		await click('เปลี่ยน', panel());
+		await click('เลือก มานี');
+		const alert = dialog()!.querySelector('[role="alert"]')!.textContent!;
+		expect(alert).toContain('ข้อมูลถูกแก้ไขจากที่อื่นแล้ว');
+		expect(alert).not.toContain('conflict');
+	});
+
+	it('says when adding someone closes the family they are alone in', async () => {
+		const other = (id: string) => household({ _id: `household:${id}`, label: `ครอบครัว ${id}` });
+		const at = (id: string, head: string) => ({ ...other(id), head_evacuee_id: head });
+		const link = (id: string) => ({ household_id: `household:${id}` });
+		await render({
+			families: [household(), at('เดี่ยว', 'evacuee:x1'), at('คู่', 'evacuee:x3')],
+			people: [
+				...FAMILY(),
+				person('x1', 'ค้นหาเดี่ยว', 'active', link('เดี่ยว')),
+				person('x2', 'ค้นหาคู่', 'active', link('คู่')),
+				person('x3', 'หัวหน้าคู่', 'active', link('คู่'))
+			]
+		});
+		await click('จัดการสมาชิก', panel());
+		const input = dialog()!.querySelector('input')!;
+		input.value = 'ค้นหา';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+		const row = (label: string) => button(label)!.closest('li')!.textContent!;
+		expect(row('เพิ่ม ค้นหาเดี่ยว')).toContain('ครอบครัว เดี่ยว จะถูกปิด');
+		expect(row('เพิ่ม ค้นหาคู่')).toContain('อยู่ในครอบครัว คู่');
+		expect(row('เพิ่ม ค้นหาคู่')).not.toContain('จะถูกปิด');
+	});
+
 	it('offers no address or belongings edit until the family has a member', async () => {
 		await render({
 			families: [household({ status: 'pre_registered', head_evacuee_id: null })],
@@ -649,6 +684,18 @@ describe('merging and cancelling', () => {
 		expect(dialog()!.textContent).not.toContain('2 คน');
 		// Someone has already left, so the family is not closed by this.
 		expect(dialog()!.textContent).not.toContain('เปิดดูได้อย่างเดียว');
+	});
+
+	it('still offers to close a family whose members were all cancelled already', async () => {
+		await render({
+			roles: MANAGER,
+			families: [household({ status: 'pre_registered' })],
+			people: [person('m1', 'สมมุติ', 'cancelled')]
+		});
+		await click('จัดการ', document.querySelector('header')!);
+		expect(button('ยกเลิกการลงทะเบียนล่วงหน้า')!.textContent).toContain('สมาชิกทุกคนถูกยกเลิกแล้ว');
+		await click('ยกเลิกการลงทะเบียนล่วงหน้า');
+		expect(dialog()!.textContent).toContain('เปิดดูได้อย่างเดียว');
 	});
 
 	it('does not offer a cancellation that would cancel nobody', async () => {
