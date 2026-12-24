@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import type { JobApplication } from '../domain/job-application.schema';
 import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 import type { Volunteer } from '../domain/volunteer.schema';
 import { goto } from '$app/navigation';
@@ -37,15 +36,22 @@ const failed = <T>(): Q<T> => ({
 });
 
 const state = vi.hoisted(() => ({
+	roles: [] as string[],
+	accounts: [] as unknown[] | undefined,
 	volunteer: null as unknown,
 	assignments: null as unknown,
 	applications: null as unknown
 }));
+const route = vi.hoisted(() => ({ url: new URL('http://localhost/profile') }));
 
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), afterNavigate: vi.fn() }));
-vi.mock('$app/state', () => ({ page: { url: new URL('http://localhost/profile') } }));
+vi.mock('$app/state', () => ({ page: route }));
 vi.mock('$lib/stores/auth.svelte', () => ({
-	authStore: { user: { name: 'u', roles: ['shelter:SH001', 'SH001:volunteer_coordinator'] } }
+	authStore: {
+		get user() {
+			return { name: 'u', roles: state.roles };
+		}
+	}
 }));
 vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCode: 'SH001' } }));
 vi.mock('$lib/db/shelter', () => ({ getShelterCode: () => 'SH001' }));
@@ -63,11 +69,21 @@ vi.mock('../application/queries', () => ({
 	useShiftAssignments: () => state.assignments,
 	useJobApplications: () => state.applications,
 	useJobs: () => settled([]),
-	useSkillOptions: () => ({ isPending: false, options: [], controlledValues: [] }),
-	useShelterVolunteerAccounts: () => settled([])
+	useSkillOptions: () => ({
+		isPending: false,
+		isError: false,
+		error: null,
+		refetch: () => {},
+		options: [],
+		controlledValues: []
+	}),
+	useShelterVolunteerAccounts: () => settled(state.accounts)
 }));
 // Dialogs and the topic content have their own behaviour; this test is about the page's states.
-vi.mock('./volunteer-manage-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-profile-assign-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-profile-checkout-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-profile-edit-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-profile-skills-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-profile-actions-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-profile-section-content.svelte', () => ({ default: function Stub() {} }));
@@ -111,7 +127,14 @@ async function render() {
 
 const text = () => document.body.textContent ?? '';
 
+const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
+const MANAGER = ['shelter:SH001', 'SH001:shelter_manager'];
+
 beforeEach(() => {
+	vi.mocked(goto).mockClear();
+	route.url = new URL('http://localhost/profile');
+	state.roles = COORDINATOR;
+	state.accounts = [];
 	state.volunteer = settled(volunteer);
 	state.assignments = settled([]);
 	state.applications = settled([]);
@@ -152,55 +175,200 @@ describe('VolunteerProfilePage loading states', () => {
 });
 
 describe('VolunteerProfilePage topic rows', () => {
-	it('keeps a row on a skeleton until its own data arrives (never a made-up zero)', async () => {
+	it('keeps a badge out until its own data arrives (never a made-up zero)', async () => {
 		state.assignments = pending<ShiftAssignment[]>();
 		await render();
-		expect(text()).toContain('กะงาน');
-		expect(text()).not.toContain('ไม่มีกะที่จะถึง');
-		expect(text()).not.toContain('ยังไม่มีประวัติเช็คอิน');
+		expect(text()).toContain('ประวัติเข้างาน');
+		expect(text()).not.toContain('กำลังจะถึง 0');
 		// The other rows are not held back by it.
-		expect(text()).toContain('ยังไม่เคยสมัครงาน');
+		expect(text()).toContain('ไม่มีบัญชี');
 	});
 
-	it('summarises each topic from its own data once it is in', async () => {
+	it('badges a topic from its own data once it is in', async () => {
 		state.assignments = settled([upcoming]);
-		state.applications = settled([{ status: 'pending_review' } as unknown as JobApplication]);
 		await render();
-		expect(text()).toContain('กะที่จะถึง 1 กะ');
-		expect(text()).toContain('รอพิจารณา 1');
+		expect(text()).toContain('กำลังจะถึง 1');
 	});
 
 	it('marks only the failed topic as failed', async () => {
-		state.applications = failed<JobApplication[]>();
+		state.assignments = failed<ShiftAssignment[]>();
 		await render();
 		const failedRows = [...document.body.querySelectorAll('nav a')].filter((a) =>
 			a.textContent?.includes('โหลดข้อมูลไม่สำเร็จ')
 		);
 		expect(failedRows).toHaveLength(1);
-		expect(failedRows[0].textContent).toContain('การสมัครงาน');
+		expect(failedRows[0].textContent).toContain('ประวัติเข้างาน');
 	});
 });
 
 describe('VolunteerProfilePage folder tabs', () => {
-	it('lists the six topics as tabs with the first one selected', async () => {
+	const tabLabels = () =>
+		[...document.body.querySelectorAll('[role="tab"]')].map((t) => t.getAttribute('aria-label'));
+
+	it('lists the topics as tabs with the first one selected', async () => {
 		await render();
-		const tabs = [...document.body.querySelectorAll('[role="tab"]')];
-		expect(tabs).toHaveLength(6);
-		expect(tabs.filter((t) => t.getAttribute('aria-selected') === 'true')).toHaveLength(1);
-		expect(tabs[0].getAttribute('aria-label')).toBe('ข้อมูลทั่วไป');
-		expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+		expect(tabLabels()).toEqual([
+			'ข้อมูลทั่วไป',
+			'ประวัติเข้างาน',
+			'บัญชีหลังบ้าน',
+			'การรับอาหาร',
+			'ประวัติการใช้งาน'
+		]);
+		const selected = document.body.querySelectorAll('[role="tab"][aria-selected="true"]');
+		expect(selected).toHaveLength(1);
+		expect(selected[0].getAttribute('aria-label')).toBe('ข้อมูลทั่วไป');
 		expect(document.body.querySelector('[role="tabpanel"]')).not.toBeNull();
+	});
+
+	it.each([
+		['a shelter manager', MANAGER],
+		['the coordinator of the shelter', undefined]
+	])('shows %s the change log tab before the volunteer has an account', async (_who, roles) => {
+		if (roles) state.roles = roles;
+		state.accounts = [];
+		await render();
+		expect(tabLabels()).toContain('ประวัติการใช้งาน');
+	});
+
+	it('pins the tab row while the page scrolls', async () => {
+		await render();
+		const bar = document.body.querySelector('[data-testid="volunteer-profile-tab-bar"]')!;
+		expect(bar.classList.contains('sticky')).toBe(true);
+		expect(bar.querySelector('[role="tablist"]')).not.toBeNull();
 	});
 
 	it('swaps the topic in place when a tab is picked, without adding a history entry', async () => {
 		await render();
-		const skills = document.body.querySelector<HTMLButtonElement>(
-			'[role="tab"][aria-label="ทักษะและใบรับรอง"]'
-		)!;
-		skills.click();
+		document.body
+			.querySelector<HTMLButtonElement>('[role="tab"][aria-label="ประวัติเข้างาน"]')!
+			.click();
 		expect(goto).toHaveBeenCalledWith(
-			expect.stringContaining('?section=skills'),
+			expect.stringContaining('?section=work'),
 			expect.objectContaining({ replaceState: true })
 		);
+
+		// The URL has not changed yet (its guards still run): the topic is already open.
+		flushSync();
+		expect(document.body.querySelector('#volunteer-profile-panel-work')).not.toBeNull();
+	});
+});
+
+describe('VolunteerProfilePage header', () => {
+	const header = () => document.body.querySelector('header')?.textContent ?? '';
+	const buttonNamed = (label: string) =>
+		[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+
+	it('keeps the header on screen while a topic is open', async () => {
+		route.url = new URL('http://localhost/profile?section=work');
+		await render();
+		expect(document.body.querySelector('h1')?.textContent?.trim()).toBe('สมชาย ใจดี');
+		expect(document.body.querySelector('h1')?.closest('.max-\\[640px\\]\\:hidden')).toBeNull();
+		for (const fact of ['V-001', '0812345678', 'ศูนย์ทดสอบ', 'ยืนยันตัวตนแล้ว']) {
+			expect(header()).toContain(fact);
+		}
+	});
+
+	it('offers the review first while something waits for a reviewer', async () => {
+		state.volunteer = settled({
+			...volunteer,
+			identity_verified: false,
+			identity_verification: null
+		});
+		await render();
+		expect(header()).toContain('รอยืนยันตัวตน');
+		expect(buttonNamed('ตรวจสอบและอนุมัติ')).toBeDefined();
+		expect(buttonNamed('แก้ไขข้อมูล')).toBeUndefined();
+	});
+
+	it('leads back to the list even before the profile has loaded', async () => {
+		state.volunteer = pending<Volunteer | null>();
+		await render();
+		const back = document.body.querySelector('[data-back-link]');
+		expect(back?.textContent?.trim()).toBe('กลับไปรายชื่ออาสาสมัคร');
+		expect(back?.getAttribute('href')).toContain('/back-office/volunteers?tab=people');
+	});
+});
+
+describe('VolunteerProfilePage back to the menu', () => {
+	const back = () =>
+		[...document.body.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('กลับไปเมนู')
+		)!;
+
+	it('replaces the entry when the topic was opened by its link', async () => {
+		route.url = new URL('http://localhost/profile?section=work');
+		await render();
+		back().click();
+		expect(goto).toHaveBeenCalledWith(
+			expect.not.stringContaining('section='),
+			expect.objectContaining({ replaceState: true })
+		);
+	});
+
+	const openWorkFromMenu = () => {
+		document.body.querySelector<HTMLAnchorElement>('nav a[href*="section=work"]')!.click();
+		flushSync();
+	};
+
+	it('opens a menu row at once and steps back in history to close it', async () => {
+		const stepBack = vi.spyOn(history, 'back').mockImplementation(() => {});
+		await render();
+		openWorkFromMenu();
+		expect(document.body.querySelector('nav')).toBeNull();
+		expect(goto).toHaveBeenCalledExactlyOnceWith(
+			expect.stringContaining('?section=work'),
+			expect.not.objectContaining({ replaceState: true })
+		);
+
+		route.url = new URL('http://localhost/profile?section=work');
+		back().click();
+		expect(stepBack).toHaveBeenCalledOnce();
+		expect(goto).toHaveBeenCalledOnce();
+		stepBack.mockRestore();
+	});
+
+	it('stays on the profile when a topic is closed before the URL changed', async () => {
+		const stepBack = vi.spyOn(history, 'back').mockImplementation(() => {});
+		await render();
+		openWorkFromMenu();
+		back().click();
+		flushSync();
+		expect(stepBack).not.toHaveBeenCalled();
+		expect(goto).toHaveBeenLastCalledWith(
+			expect.not.stringContaining('section='),
+			expect.objectContaining({ replaceState: true })
+		);
+		expect(document.body.querySelector('nav')).not.toBeNull();
+		stepBack.mockRestore();
+	});
+
+	it('leaves a modified click on a menu row to the browser', async () => {
+		await render();
+		const row = document.body.querySelector<HTMLAnchorElement>('nav a[href*="section=work"]')!;
+		const click = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true });
+		row.dispatchEvent(click);
+		flushSync();
+		expect(click.defaultPrevented).toBe(false);
+		expect(goto).not.toHaveBeenCalled();
+		expect(document.body.querySelector('nav')).not.toBeNull();
+	});
+});
+
+describe('VolunteerProfilePage tab counts', () => {
+	const count = () => document.body.querySelector('[data-tab-count]')?.textContent?.trim();
+
+	it('counts the shifts once they are in', async () => {
+		state.assignments = settled([upcoming]);
+		await render();
+		expect(count()).toBe('1');
+	});
+
+	it.each([
+		['loading', () => pending<ShiftAssignment[]>()],
+		['failed', () => failed<ShiftAssignment[]>()]
+	])('shows no count while the shifts are %s', async (_, query) => {
+		state.assignments = query();
+		await render();
+		expect(count()).toBeUndefined();
 	});
 });

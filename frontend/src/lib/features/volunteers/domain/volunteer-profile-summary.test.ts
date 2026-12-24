@@ -5,18 +5,16 @@ import type { ShiftAssignment } from './shift-assignment.schema';
 import type { VolunteerAccessStatus } from './volunteer-access-status';
 import type { Volunteer } from './volunteer.schema';
 import {
-	checkInHistory,
 	parseProfileSection,
 	pendingControlledSkills,
 	resolveVolunteerSkills,
+	sortApplications,
 	sortAssignmentsForProfile,
 	summarizeAccess,
-	summarizeApplications,
-	summarizeCheckIns,
 	summarizeGeneral,
-	summarizeShifts,
-	summarizeSkills,
-	unresolvedSkillValues
+	summarizeWork,
+	unresolvedSkillValues,
+	visibleProfileSections
 } from './volunteer-profile-summary';
 
 const TODAY = '2026-12-18';
@@ -43,16 +41,24 @@ function assignment(overrides: Partial<ShiftAssignment>) {
 	return { date: TODAY, status: 'assigned', check_in_at: null, ...overrides } as ShiftAssignment;
 }
 
-function application(status: JobApplication['status']) {
-	return { status } as JobApplication;
-}
+describe('profile sections', () => {
+	it('hides the change log from a viewer who may not read it', () => {
+		expect(visibleProfileSections({ canSeeLog: false })).toEqual([
+			'general',
+			'work',
+			'account',
+			'food'
+		]);
+		expect(visibleProfileSections({ canSeeLog: true })).toContain('log');
+	});
 
-describe('parseProfileSection', () => {
-	it('accepts a known section and rejects anything else', () => {
-		expect(parseProfileSection('skills')).toBe('skills');
-		expect(parseProfileSection('nope')).toBeNull();
-		expect(parseProfileSection(null)).toBeNull();
-		expect(parseProfileSection('')).toBeNull();
+	it('accepts a section the viewer can open and rejects anything else', () => {
+		const sm = { canSeeLog: true };
+		expect(parseProfileSection('work', sm)).toBe('work');
+		expect(parseProfileSection('log', sm)).toBe('log');
+		expect(parseProfileSection('log', { canSeeLog: false })).toBeNull();
+		expect(parseProfileSection('nope', sm)).toBeNull();
+		expect(parseProfileSection(null, sm)).toBeNull();
 	});
 });
 
@@ -60,6 +66,7 @@ describe('resolveVolunteerSkills / pendingControlledSkills', () => {
 	it('resolves by code or label and drops duplicates and unknown skills', () => {
 		const v = volunteer({ skills: ['first_aid', 'ปฐมพยาบาล', 'cooking', 'ghost'] });
 		expect(resolveVolunteerSkills(v, options).map((s) => s.code)).toEqual(['first_aid', 'cooking']);
+		expect(unresolvedSkillValues(v, options)).toEqual(['ghost']);
 	});
 
 	it('lists only controlled skills that are still pending', () => {
@@ -68,171 +75,90 @@ describe('resolveVolunteerSkills / pendingControlledSkills', () => {
 		const reviewed = volunteer({
 			skills: ['first_aid'],
 			skill_verifications: { first_aid: { status: 'verified' } }
-		});
+		} as unknown as Partial<Volunteer>);
 		expect(pendingControlledSkills(reviewed, options)).toEqual([]);
 	});
 });
 
-describe('unresolvedSkillValues', () => {
-	it('keeps values the catalog cannot resolve, once each', () => {
-		const v = volunteer({ skills: ['cooking', 'ghost', ' ghost ', '', 'ผีสาง'] });
-		expect(unresolvedSkillValues(v, options)).toEqual(['ghost', 'ผีสาง']);
-	});
-
-	it('counts them, so a failed catalog lookup never reads as "no skills"', () => {
-		const v = volunteer({ skills: ['cooking', 'ghost'] });
-		expect(summarizeSkills(v, []).subtitle).toBe('2 ทักษะ · ยืนยันตัวตนแล้ว');
-	});
-});
-
 describe('summarizeGeneral', () => {
-	it('flags a closed profile over on-duty', () => {
-		const s = summarizeGeneral(volunteer({ status: 'inactive', checked_in: true }));
-		expect(s.badge).toEqual({ label: 'ปิดใช้งาน', tone: 'danger' });
-	});
-
-	it('shows on-duty, and nothing when off duty', () => {
-		expect(summarizeGeneral(volunteer({ checked_in: true })).badge?.label).toBe(
-			'ปฏิบัติหน้าที่อยู่'
-		);
-		expect(summarizeGeneral(volunteer()).badge).toBeNull();
-	});
-});
-
-describe('summarizeSkills', () => {
-	it('asks for identity first, whatever the skills say', () => {
+	it('counts the identity check and unreviewed controlled skills', () => {
 		const v = volunteer({
 			skills: ['first_aid'],
 			identity_verified: false,
-			identity_verification: { status: 'pending' }
+			identity_verification: null
 		});
-		expect(summarizeSkills(v, options)).toEqual({
-			subtitle: '1 ทักษะ · รอยืนยันตัวตน',
-			badge: { label: 'รอยืนยันตัวตน', tone: 'warning' }
-		});
+		expect(summarizeGeneral(v, options).badge).toEqual({ label: 'รอตรวจสอบ 2', tone: 'warning' });
 	});
 
-	it('marks a rejected identity as danger', () => {
-		const v = volunteer({ identity_verification: { status: 'rejected' } });
-		expect(summarizeSkills(v, options).badge).toEqual({
-			label: 'ไม่ผ่านยืนยันตัวตน',
-			tone: 'danger'
-		});
+	it('says nothing when everything is reviewed', () => {
+		expect(summarizeGeneral(volunteer(), options).badge).toBeNull();
 	});
 
-	it('counts controlled skills waiting for a certificate once identity is verified', () => {
-		const v = volunteer({ skills: ['first_aid', 'cooking'] });
-		expect(summarizeSkills(v, options).badge).toEqual({ label: 'รอรับรอง 1', tone: 'warning' });
-	});
-
-	it('has no badge when everything is reviewed, and says so when there are no skills', () => {
-		expect(summarizeSkills(volunteer(), options)).toEqual({
-			subtitle: 'ยังไม่ระบุทักษะ · ยืนยันตัวตนแล้ว',
-			badge: null
-		});
+	it('puts a closed profile and a rejected identity first', () => {
+		expect(summarizeGeneral(volunteer({ status: 'inactive' }), options).badge?.tone).toBe('danger');
+		const rejected = volunteer({
+			identity_verified: false,
+			identity_verification: { status: 'rejected' }
+		} as unknown as Partial<Volunteer>);
+		expect(summarizeGeneral(rejected, options).badge?.label).toBe('ไม่ผ่านยืนยันตัวตน');
 	});
 });
 
-describe('summarizeShifts', () => {
-	it('counts upcoming live shifts and highlights today', () => {
-		const s = summarizeShifts(
+describe('summarizeWork', () => {
+	it('counts live shifts from today on, not the one being worked', () => {
+		const badge = summarizeWork(
 			[
-				assignment({ date: TODAY }),
-				assignment({ date: '2026-12-20', status: 'standby' }),
-				assignment({ date: '2026-12-21', status: 'cancelled' }),
-				assignment({ date: '2026-12-10', status: 'completed' })
+				assignment({ date: '2026-12-20' }),
+				assignment({ date: '2026-12-17', status: 'checked_in' }),
+				assignment({ date: '2026-12-17' }),
+				assignment({ date: '2026-12-20', status: 'cancelled' })
 			],
 			TODAY
-		);
-		expect(s.subtitle).toBe('กะที่จะถึง 2 กะ');
-		expect(s.badge).toEqual({ label: 'วันนี้ 1 กะ', tone: 'info' });
+		).badge;
+		expect(badge).toEqual({ label: 'กำลังจะถึง 1', tone: 'info' });
 	});
 
-	it('says there is nothing coming up, with no badge', () => {
-		expect(summarizeShifts([], TODAY)).toEqual({ subtitle: 'ไม่มีกะที่จะถึง', badge: null });
-	});
-
-	it('puts upcoming shifts first (soonest), then past ones newest first', () => {
-		const rows = [
-			assignment({ date: '2026-12-01' }),
-			assignment({ date: '2026-12-25' }),
-			assignment({ date: '2026-12-10' }),
-			assignment({ date: '2026-12-19' })
-		];
-		expect(sortAssignmentsForProfile(rows, TODAY).map((a) => a.date)).toEqual([
-			'2026-12-19',
-			'2026-12-25',
-			'2026-12-10',
-			'2026-12-01'
-		]);
-	});
-});
-
-describe('summarizeApplications', () => {
-	it('flags applications waiting for review', () => {
-		const s = summarizeApplications([
-			application('pending_review'),
-			application('pending_review'),
-			application('confirmed')
-		]);
-		expect(s).toEqual({
-			subtitle: '3 ใบสมัคร',
-			badge: { label: 'รอพิจารณา 2', tone: 'warning' }
-		});
-	});
-
-	it('has an empty state that is not a zero count', () => {
-		expect(summarizeApplications([])).toEqual({ subtitle: 'ยังไม่เคยสมัครงาน', badge: null });
-	});
-});
-
-describe('check-in history', () => {
-	const rows = [
-		assignment({
-			date: '2026-12-10',
-			check_in_at: '2026-12-10T01:00:00.000Z',
-			status: 'completed'
-		}),
-		assignment({
-			date: '2026-12-12',
-			check_in_at: '2026-12-12T01:00:00.000Z',
-			status: 'completed'
-		}),
-		assignment({ date: '2026-12-14', status: 'no_show' })
-	];
-
-	it('keeps only checked-in rows, newest first', () => {
-		expect(checkInHistory(rows).map((a) => a.date)).toEqual(['2026-12-12', '2026-12-10']);
-	});
-
-	it('summarises the count, the latest day and no-shows', () => {
-		const s = summarizeCheckIns(rows);
-		expect(s.subtitle).toMatch(/^เช็คอิน 2 ครั้ง · ล่าสุด /);
-		expect(s.badge).toEqual({ label: 'ขาด 1 ครั้ง', tone: 'danger' });
-	});
-
-	it('has an empty state', () => {
-		expect(summarizeCheckIns([])).toEqual({ subtitle: 'ยังไม่มีประวัติเช็คอิน', badge: null });
+	it('has no badge with nothing ahead', () => {
+		expect(summarizeWork([], TODAY).badge).toBeNull();
 	});
 });
 
 describe('summarizeAccess', () => {
-	const cases: [VolunteerAccessStatus, string | undefined][] = [
-		[{ kind: 'none' }, undefined],
-		[{ kind: 'active', loginName: 'u', roles: null }, 'มีบัญชี'],
-		[{ kind: 'lapsed', loginName: 'u', lastEnded: null }, 'สิทธิ์สิ้นสุด'],
-		[{ kind: 'deactivated', loginName: 'u', roles: [] }, 'ปิดบัญชี']
-	];
-	it.each(cases)('%j', (status, label) => {
+	it.each<[VolunteerAccessStatus, string]>([
+		[{ kind: 'none' }, 'ไม่มีบัญชี'],
+		[{ kind: 'active', loginName: 'a', roles: null }, 'มีบัญชี'],
+		[
+			{
+				kind: 'active',
+				loginName: 'a',
+				roles: [{ role: 'r', label: 'R', expiresAt: null }]
+			},
+			'1 ตำแหน่ง'
+		],
+		[{ kind: 'lapsed', loginName: 'a', lastEnded: null }, 'สิทธิ์สิ้นสุด'],
+		[{ kind: 'deactivated', loginName: 'a', roles: [] }, 'ปิดบัญชี']
+	])('badges %o', (status, label) => {
 		expect(summarizeAccess(status).badge?.label).toBe(label);
 	});
+});
 
-	it('counts the roles held in this shelter', () => {
-		const s = summarizeAccess({
-			kind: 'active',
-			loginName: 'u',
-			roles: [{ role: 'r', label: 'R', expiresAt: null }]
-		});
-		expect(s.subtitle).toBe('1 สิทธิ์ในศูนย์นี้');
+describe('sorting', () => {
+	it('puts upcoming shifts first, soonest on top, then past ones newest first', () => {
+		const sorted = sortAssignmentsForProfile(
+			['2026-12-10', '2026-12-25', '2026-12-15', '2026-12-19'].map((date) => assignment({ date })),
+			TODAY
+		);
+		expect(sorted.map((a) => a.date)).toEqual([
+			'2026-12-19',
+			'2026-12-25',
+			'2026-12-15',
+			'2026-12-10'
+		]);
+	});
+
+	it('sorts applications newest first without touching the input', () => {
+		const input = [{ created_at: '2026-12-01' }, { created_at: '2026-12-09' }] as JobApplication[];
+		expect(sortApplications(input)[0].created_at).toBe('2026-12-09');
+		expect(input[0].created_at).toBe('2026-12-01');
 	});
 });

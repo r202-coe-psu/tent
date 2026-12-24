@@ -1,44 +1,33 @@
 <script lang="ts">
 	/**
 	 * `/back-office/volunteers/profile/[id]` — one volunteer, laid out like the evacuee profile
-	 * (#1743): a head card with the two main buttons ("จัดการข้อมูล"/"ตรวจสอบ" and "การดำเนินการ"),
-	 * then the topics. On a wide screen (>=641px) they are folder tabs over a tinted panel; on a
-	 * phone they are a list, and a topic opens in place of it. The open topic is `?section=`, so
-	 * the phone's back gesture returns to the list.
+	 * (#1743): a white header band, then the topics. On a wide screen (>=641px) they are folder
+	 * tabs over a tinted panel; on a phone they are a menu, and an open topic replaces it with its
+	 * panel and a "กลับไปเมนู" button. The open topic is `?section=`, so the phone's back gesture
+	 * returns to the menu.
 	 *
-	 * Data is the existing `volunteer` / `shift_assignment` / `job_application` documents only.
 	 * Every query has its own loading and error state: a row shows a skeleton until its own data
 	 * is in, and "not found" is only said once the profile query has settled with nothing.
 	 */
 	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import Award from '@lucide/svelte/icons/award';
-	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
-	import Check from '@lucide/svelte/icons/check';
+	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
-	import Ellipsis from '@lucide/svelte/icons/ellipsis';
-	import FileText from '@lucide/svelte/icons/file-text';
 	import History from '@lucide/svelte/icons/history';
-	import KeyRound from '@lucide/svelte/icons/key-round';
-	import Pencil from '@lucide/svelte/icons/pencil';
-	import SearchCheck from '@lucide/svelte/icons/search-check';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import type { Component } from 'svelte';
-	import BackLink from '$lib/components/back-link.svelte';
+	import Utensils from '@lucide/svelte/icons/utensils';
+	import type { Component, Snippet } from 'svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
-	import {
-		PROFILE_CHIP_CLASS,
-		PROFILE_CHIP_TONE,
-		PROFILE_TAB_STYLE,
-		profilePanelStyle
-	} from '$lib/features/people';
+	import { PROFILE_TAB_STYLE, profilePanelStyle } from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
+	import { formatThaiMediumDate, formatThaiTime } from '$lib/utils/date';
 	import {
 		todayDateString,
 		useJobApplications,
@@ -54,23 +43,33 @@
 		parseProfileSection,
 		pendingControlledSkills,
 		summarizeAccess,
-		summarizeApplications,
-		summarizeCheckIns,
 		summarizeGeneral,
-		summarizeShifts,
-		summarizeSkills,
+		summarizeWork,
+		visibleProfileSections,
 		type LoadState,
 		type ProfileSectionKey,
 		type SectionSummary
 	} from '../domain/volunteer-profile-summary';
-	import VolunteerManageDialog from './volunteer-manage-dialog.svelte';
+	import type { Volunteer } from '../domain/volunteer.schema';
 	import VolunteerProfileActionsDialog from './volunteer-profile-actions-dialog.svelte';
+	import VolunteerProfileAssignDialog from './volunteer-profile-assign-dialog.svelte';
+	import VolunteerProfileCheckoutDialog from './volunteer-profile-checkout-dialog.svelte';
+	import VolunteerProfileEditDialog from './volunteer-profile-edit-dialog.svelte';
+	import VolunteerProfileHeader from './volunteer-profile-header.svelte';
 	import VolunteerProfileMenuRow from './volunteer-profile-menu-row.svelte';
 	import VolunteerProfileSectionContent from './volunteer-profile-section-content.svelte';
+	import VolunteerProfileSkillsDialog from './volunteer-profile-skills-dialog.svelte';
 	import VolunteerProfileTabNav from './volunteer-profile-tab-nav.svelte';
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 
-	let { volunteerId }: { volunteerId: string } = $props();
+	let {
+		volunteerId,
+		foodPanel
+	}: {
+		volunteerId: string;
+		/** Meal history of the person; composed by the route. */
+		foodPanel?: Snippet<[{ volunteer: Volunteer }]>;
+	} = $props();
 
 	// The filters below are plain objects (not getters), so the route renders this page inside
 	// `{#key volunteerId}`: moving to another profile mounts a fresh page and refetches.
@@ -134,9 +133,24 @@
 
 	const assignments = $derived(toLoadState(assignmentsQuery));
 	const applications = $derived(toLoadState(applicationsQuery));
-	const skillOptions = $derived<LoadState<typeof skillCatalog.options>>(
-		skillCatalog.isPending ? { kind: 'loading' } : { kind: 'ready', data: skillCatalog.options }
+	const skillOptions = $derived(
+		toLoadState<typeof skillCatalog.options>({
+			isPending: skillCatalog.isPending,
+			isError: skillCatalog.isError,
+			error: skillCatalog.error,
+			data: skillCatalog.isPending ? undefined : skillCatalog.options,
+			refetch: skillCatalog.refetch
+		})
 	);
+	/** Set when the accounts were asked for and did not come: access is unknown, not absent. */
+	const accountsError = $derived(
+		canReadAccounts && accountsQuery.isError
+			? { message: errorText(accountsQuery.error), retry: () => void accountsQuery.refetch() }
+			: null
+	);
+	// The change log is the account's, for whoever may read the accounts (SA / SM / coordinator of
+	// the shelter). The tab is there before any account exists; the server decides what they read.
+	const visibility = $derived({ canSeeLog: canReadAccounts });
 	// Job titles only decorate rows: a failed jobs query falls back to a generic label.
 	const jobTitles = $derived(new Map((jobsQuery.data ?? []).map((job) => [job._id, job.title])));
 
@@ -148,112 +162,120 @@
 			pendingControlledSkills(volunteer, skillOptions.data).length > 0
 		);
 	});
-	const todayShift = $derived.by(() => {
-		if (assignments.kind !== 'ready') return null;
-		return (
-			assignments.data.find(
-				(a) => a.date === today && (a.status === 'assigned' || a.status === 'checked_in')
-			)?.shift ?? null
-		);
-	});
+	const checkedInShift = $derived(
+		assignments.kind === 'ready'
+			? (assignments.data.find((a) => a.status === 'checked_in') ?? null)
+			: null
+	);
 
 	// --- topic rows -------------------------------------------------------------------------
 
 	type RowState =
-		| { kind: 'loading' }
-		| { kind: 'error' }
-		| { kind: 'ready'; subtitle: string; badge: SectionSummary['badge'] };
+		{ kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; badge: SectionSummary['badge'] };
 
-	function ready(summary: SectionSummary): RowState {
-		return { kind: 'ready', ...summary };
-	}
-
-	function fromLoad<T>(load: LoadState<T>, summarize: (data: T) => SectionSummary): RowState {
-		if (load.kind === 'ready') return ready(summarize(load.data));
-		return { kind: load.kind };
-	}
+	const ready = (summary: SectionSummary): RowState => ({ kind: 'ready', ...summary });
+	const PLAIN: RowState = { kind: 'ready', badge: null };
 
 	type TabStyleKey = keyof typeof PROFILE_TAB_STYLE;
 
-	const rows = $derived.by<
-		{
-			key: ProfileSectionKey;
-			title: string;
-			/** Shorter label for a narrow tab bar. */
-			short: string;
-			desc: string;
-			icon: Component<{ class?: string }>;
-			style: TabStyleKey;
-			state: RowState;
-		}[]
-	>(() => {
+	type TopicRow = {
+		key: ProfileSectionKey;
+		title: string;
+		/** Shorter label for a narrow tab bar. */
+		short: string;
+		desc: string;
+		/** What the topic holds, in a few words: the menu row's second line. */
+		sub: string;
+		/** Extra line of the open topic's header. */
+		meta?: string;
+		/** Records behind the tab; absent until they are loaded. */
+		count?: number;
+		icon: Component<{ class?: string }>;
+		style: TabStyleKey;
+		state: RowState;
+	};
+
+	const rows = $derived.by<TopicRow[]>(() => {
 		const v = volunteer;
 		if (!v) return [];
-		return [
+		const all: TopicRow[] = [
 			{
 				key: 'general',
 				title: 'ข้อมูลทั่วไป',
 				short: 'ทั่วไป',
-				desc: 'ชื่อ ข้อมูลติดต่อ และสังกัดของอาสาสมัคร',
+				desc: 'ข้อมูลส่วนบุคคล การยืนยันตัวตน และทักษะ',
+				sub: 'ส่วนบุคคล · ยืนยันตัวตน · ทักษะ',
+				meta: v.updated_at
+					? `แก้ไขล่าสุด ${formatThaiMediumDate(v.updated_at)} · ${formatThaiTime(v.updated_at)}`
+					: undefined,
 				icon: UserRound,
 				style: 'general',
-				state: ready(summarizeGeneral(v))
+				state:
+					skillOptions.kind === 'ready'
+						? ready(summarizeGeneral(v, skillOptions.data))
+						: { kind: skillOptions.kind }
 			},
 			{
-				key: 'skills',
-				title: 'ทักษะและใบรับรอง',
-				short: 'ทักษะ',
-				desc: 'ทักษะที่ระบุและผลการตรวจสอบใบรับรอง',
-				icon: Award,
-				style: 'health',
-				state: fromLoad(skillOptions, (options) => summarizeSkills(v, options))
-			},
-			{
-				key: 'shifts',
-				title: 'กะงาน',
-				short: 'กะงาน',
-				desc: 'กะที่ได้รับมอบหมาย เรียงจากกะที่ใกล้ที่สุด',
-				icon: CalendarClock,
+				key: 'work',
+				title: 'ประวัติเข้างาน',
+				short: 'เข้างาน',
+				desc: 'กะงานที่กำลังปฏิบัติ กำลังจะถึง และที่ผ่านมา',
+				sub: 'งานที่สมัคร · กะงาน',
+				meta: 'ตัวเลขสรุปนับจากทุกกะที่ตรงตัวกรอง ไม่ใช่เฉพาะหน้าที่แสดง',
+				count: assignments.kind === 'ready' ? assignments.data.length : undefined,
+				icon: BriefcaseBusiness,
 				style: 'family',
-				state: fromLoad(assignments, (data) => summarizeShifts(data, today))
+				state:
+					assignments.kind === 'ready'
+						? ready(summarizeWork(assignments.data, today))
+						: { kind: assignments.kind }
 			},
 			{
-				key: 'applications',
-				title: 'การสมัครงาน',
-				short: 'สมัครงาน',
-				desc: 'งานที่เคยสมัครและสถานะการพิจารณา',
-				icon: FileText,
-				style: 'food',
-				state: fromLoad(applications, summarizeApplications)
-			},
-			{
-				key: 'checkins',
-				title: 'ประวัติเช็คอิน',
-				short: 'เช็คอิน',
-				desc: 'เวลาเข้าและออกงานที่ผ่านมา',
-				icon: History,
+				key: 'account',
+				title: 'บัญชีหลังบ้าน',
+				short: 'บัญชีหลังบ้าน',
+				desc: 'บัญชีผู้ใช้และสิทธิ์ตำแหน่งในศูนย์นี้',
+				sub: 'บัญชี · ตำแหน่งในศูนย์',
+				icon: ShieldCheck,
 				style: 'incidents',
-				state: fromLoad(assignments, summarizeCheckIns)
-			},
-			{
-				key: 'access',
-				title: 'สิทธิ์ใช้งานระบบ',
-				short: 'สิทธิ์',
-				desc: 'สถานะสิทธิ์เข้าใช้ระบบของอาสาสมัครในศูนย์นี้',
-				icon: KeyRound,
-				style: 'consent',
 				state: accessLoading
 					? { kind: 'loading' }
-					: canReadAccounts && accountsQuery.isError
+					: accountsError
 						? { kind: 'error' }
 						: ready(summarizeAccess(accessStatus))
+			},
+			{
+				key: 'food',
+				title: 'การรับอาหาร',
+				short: 'รับอาหาร',
+				desc: 'ประวัติการรับอาหาร',
+				sub: 'ประวัติการรับอาหาร',
+				meta: 'เริ่มที่ 7 วันล่าสุด',
+				icon: Utensils,
+				style: 'food',
+				state: PLAIN
+			},
+			{
+				key: 'log',
+				title: 'ประวัติการใช้งาน',
+				short: 'ประวัติ',
+				desc: 'การเปลี่ยนแปลงบัญชีและสิทธิ์',
+				sub: 'การเปลี่ยนแปลงบัญชีและสิทธิ์',
+				icon: History,
+				style: 'consent',
+				state: PLAIN
 			}
 		];
+		const shown = visibleProfileSections(visibility);
+		return all.filter((row) => shown.includes(row.key));
 	});
 
 	// --- topic panel, driven by ?section= ----------------------------------------------------
 
-	const section = $derived(parseProfileSection(page.url.searchParams.get('section')));
+	// Re-derived on every navigation; a tap sets it at once, so the topic does not wait for the
+	// route guards that run before the URL changes (same as the evacuee profile's tabs).
+	let sectionParam = $derived(page.url.searchParams.get('section'));
+	const section = $derived(parseProfileSection(sectionParam, visibility));
 	// On a wide screen a topic is always open (the first by default); on a phone none is.
 	const activeKey = $derived<ProfileSectionKey>(section ?? 'general');
 	const activeRow = $derived(rows.find((r) => r.key === activeKey) ?? null);
@@ -262,274 +284,203 @@
 	// stacking a new entry (the phone's back gesture then behaves the same as the close button).
 	let openedFromList = false;
 	afterNavigate(() => {
-		if (!parseProfileSection(page.url.searchParams.get('section'))) openedFromList = false;
+		if (!page.url.searchParams.get('section')) openedFromList = false;
 	});
 
+	/** This profile, with a topic open when given. */
+	function profilePath(key?: ProfileSectionKey) {
+		return `/back-office/volunteers/profile/${encodeURIComponent(volunteerId)}${key ? `?section=${key}` : ''}` as '/';
+	}
+
+	/** A menu row was tapped: open it now and push a history entry for the phone's back gesture. */
+	function openFromMenu(event: MouseEvent, key: ProfileSectionKey) {
+		// A modified click opens the row's link in a new tab; this page stays on its menu.
+		if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+			return;
+		}
+		event.preventDefault();
+		openedFromList = true;
+		sectionParam = key;
+		void goto(resolve(profilePath(key)), { noScroll: true });
+	}
+
 	function closeSection() {
-		if (openedFromList) {
+		sectionParam = null;
+		// Closed before its entry was pushed: stepping back would leave the profile, so replace.
+		if (openedFromList && page.url.searchParams.has('section')) {
 			openedFromList = false;
 			history.back();
 			return;
 		}
-		void goto(resolve(`/back-office/volunteers/profile/${encodeURIComponent(volunteerId)}`), {
-			replaceState: true,
-			noScroll: true,
-			keepFocus: true
-		});
+		openedFromList = false;
+		void goto(resolve(profilePath()), { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
 	// --- dialogs -----------------------------------------------------------------------------
 
-	let manageOpen = $state(false);
+	/** The form open over the profile; each is mounted only while open, so it starts fresh. */
+	let form = $state<'edit' | 'skills' | 'assign' | 'checkout' | null>(null);
+	const closeForm = () => (form = null);
 	let qualificationOpen = $state(false);
-	let qualificationFocusSkill = $state<string | null>(null);
 	let actionsOpen = $state(false);
 
 	/** A folder tab was picked: swap in place, no history entry (the list rows push one instead). */
 	function selectTab(key: ProfileSectionKey) {
-		void goto(
-			`${resolve(`/back-office/volunteers/profile/${encodeURIComponent(volunteerId)}`)}?section=${key}`,
-			{ replaceState: true, noScroll: true, keepFocus: true }
-		);
+		sectionParam = key;
+		void goto(resolve(profilePath(key)), { replaceState: true, noScroll: true, keepFocus: true });
 	}
-
-	function openManage() {
-		closeSectionIfOpen();
-		manageOpen = true;
-	}
-
-	function openQualification(skillCode?: string) {
-		closeSectionIfOpen();
-		manageOpen = false;
-		qualificationFocusSkill = skillCode ?? null;
-		qualificationOpen = true;
-	}
-
-	// The edit/review dialogs open from a topic; on a phone that topic closes first so the dialog
-	// is not stacked on top of it.
-	function closeSectionIfOpen() {
-		if (section && !window.matchMedia?.('(min-width: 641px)').matches) closeSection();
-	}
-
-	const initial = $derived(volunteer?.first_name.trim().charAt(0) || '?');
-	const fullName = $derived(
-		volunteer ? `${volunteer.first_name} ${volunteer.last_name}`.trim() : ''
-	);
-	const identityVerified = $derived(
-		volunteer ? identityVerificationStatus(volunteer) === 'verified' : false
-	);
 </script>
 
-<div class="@container mx-auto w-full max-w-6xl space-y-3 min-[641px]:space-y-4">
-	<div class="space-y-1">
-		<BackLink
-			href={`${resolve('/back-office/volunteers')}?tab=people`}
-			label="รายชื่ออาสาสมัคร"
-			class="-ml-3"
-		/>
-		<h1 class="text-3xl font-extrabold tracking-tight text-[#0A2647]">อาสาสมัคร</h1>
-	</div>
+<div class="min-h-screen min-w-0 bg-[#F8FAFC]">
+	<VolunteerProfileHeader
+		{volunteer}
+		{shelterName}
+		{needsReview}
+		onReview={() => (qualificationOpen = true)}
+		onEdit={() => (form = 'edit')}
+		onActions={() => (actionsOpen = true)}
+	/>
 
-	{#if volunteerQuery.isPending}
-		<div class="space-y-3" role="status" aria-label="กำลังโหลดโปรไฟล์อาสาสมัคร">
-			<Skeleton class="h-44 rounded-xl" />
-			<Skeleton class="h-80 rounded-xl" />
-		</div>
-	{:else if volunteerQuery.isError}
-		<div
-			role="alert"
-			class="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
-		>
-			<p>โหลดโปรไฟล์อาสาสมัครไม่สำเร็จ: {errorText(volunteerQuery.error)}</p>
-			<Button variant="outline" class="min-h-11" onclick={() => void volunteerQuery.refetch()}>
-				ลองอีกครั้ง
-			</Button>
-		</div>
-	{:else if !volunteer}
-		<div
-			class="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground"
-		>
-			<p class="font-medium">ไม่พบอาสาสมัครคนนี้ในศูนย์ที่เลือก</p>
-			<Button
-				variant="outline"
-				class="min-h-11"
-				href={`${resolve('/back-office/volunteers')}?tab=people`}
+	<div
+		class="mx-auto w-full max-w-[1280px] min-w-0 px-6 pt-5 pb-16 max-[640px]:px-4 max-[640px]:pt-3 max-[640px]:pb-12"
+	>
+		{#if volunteerQuery.isPending}
+			<div class="space-y-3" role="status" aria-label="กำลังโหลดโปรไฟล์อาสาสมัคร">
+				<Skeleton class="h-16 rounded-xl" />
+				<Skeleton class="h-80 rounded-xl" />
+			</div>
+		{:else if volunteerQuery.isError}
+			<div
+				role="alert"
+				class="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
 			>
-				กลับไปรายชื่ออาสาสมัคร
-			</Button>
-		</div>
-	{:else}
-		<!-- Head card + the two main buttons (same layout as the evacuee mobile profile) -->
-		<section
-			class="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white"
-			aria-label="ข้อมูลอาสาสมัคร"
-		>
-			<div class="flex items-start gap-3 p-3.5">
-				<div
-					class="grid size-[52px] shrink-0 place-items-center rounded-xl text-xl font-bold"
-					style="background:#E0F2FE;color:#0369A1"
-					aria-hidden="true"
-				>
-					{initial}
-				</div>
-				<div class="min-w-0 flex-1 space-y-0.5">
-					<h2 class="text-lg leading-snug font-bold break-words text-[#0F172A]">{fullName}</h2>
-					<p class="text-sm text-[#64748B] tabular-nums">
-						{[volunteer.volunteer_code, volunteer.phone].filter(Boolean).join(' · ')}
-					</p>
-					<p class="line-clamp-2 text-sm text-[#64748B]">{shelterName}</p>
-					<div class="flex flex-wrap items-center gap-1.5 pt-1">
-						{#if identityVerified}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
-								<Check class="size-3 stroke-[2.6]" />
-								ยืนยันตัวตนแล้ว
-							</span>
-						{:else}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.amber}>รอยืนยันตัวตน</span>
-						{/if}
-						{#if volunteer.status === 'inactive'}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.red}>ปิดใช้งาน</span>
-						{:else if volunteer.checked_in}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
-								ปฏิบัติหน้าที่อยู่
-							</span>
-						{:else}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.slate}>
-								{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
-							</span>
-						{/if}
-					</div>
-				</div>
+				<p>โหลดโปรไฟล์อาสาสมัครไม่สำเร็จ: {errorText(volunteerQuery.error)}</p>
+				<Button variant="outline" class="min-h-11" onclick={() => void volunteerQuery.refetch()}>
+					ลองอีกครั้ง
+				</Button>
 			</div>
-			<div class="grid grid-cols-2 divide-x divide-[#E2E8F0] border-t border-[#E2E8F0]">
-				{#if needsReview}
-					<button
-						type="button"
-						class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-amber-800 hover:bg-amber-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-						onclick={() => openQualification()}
+		{:else if !volunteer}
+			<p
+				class="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center font-medium text-[#64748B]"
+			>
+				ไม่พบอาสาสมัครคนนี้ในศูนย์ที่เลือก
+			</p>
+		{:else}
+			<!-- A size container: the tabs and the panel's grids follow the space left beside the
+			     back-office sidebar, not the viewport. -->
+			<div class="@container min-w-0">
+				<VolunteerProfileTabNav
+					tabs={rows.map((r) => ({
+						key: r.key,
+						label: r.title,
+						short: r.short,
+						count: r.count,
+						icon: r.icon,
+						style: r.style
+					}))}
+					active={activeKey}
+					onSelect={selectTab}
+				/>
+
+				<!-- Phone: one bordered group of rows, like the evacuee mobile menu -->
+				{#if !section}
+					<nav
+						aria-label="หัวข้อโปรไฟล์อาสาสมัคร"
+						class="divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white min-[641px]:hidden"
 					>
-						<SearchCheck class="size-4" />
-						ตรวจสอบและอนุมัติ
-					</button>
-				{:else}
-					<button
-						type="button"
-						class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-						onclick={openManage}
-					>
-						<Pencil class="size-4" />
-						จัดการข้อมูล
-					</button>
+						{#each rows as row (row.key)}
+							<VolunteerProfileMenuRow
+								href={resolve(profilePath(row.key))}
+								icon={row.icon}
+								tileColor={PROFILE_TAB_STYLE[row.style].c}
+								title={row.title}
+								subtitle={row.sub}
+								state={row.state}
+								onclick={(event) => openFromMenu(event, row.key)}
+							/>
+						{/each}
+					</nav>
 				{/if}
-				<button
-					type="button"
-					class="flex min-h-11 cursor-pointer items-center justify-center gap-2 text-sm font-semibold text-[#0A2647] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset"
-					onclick={() => (actionsOpen = true)}
-				>
-					<Ellipsis class="size-4" />
-					การดำเนินการ
-				</button>
+
+				{#if activeRow}
+					<div
+						role="tabpanel"
+						id="volunteer-profile-panel-{activeRow.key}"
+						aria-labelledby="volunteer-profile-tab-{activeRow.key}"
+						style={profilePanelStyle(activeRow.style)}
+						class="flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {section
+							? ''
+							: 'max-[640px]:hidden'}"
+					>
+						<button
+							type="button"
+							onclick={closeSection}
+							class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:hidden"
+						>
+							<ChevronLeft class="size-4" />
+							กลับไปเมนู
+						</button>
+						<header
+							class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:px-5"
+						>
+							<div class="min-w-0 flex-[1_1_20rem]">
+								<h2 class="text-xl font-bold break-words text-[#0F172A]">{activeRow.title}</h2>
+								<p class="mt-0.5 text-sm break-words text-[#64748B]">{activeRow.desc}</p>
+							</div>
+							{#if activeRow.meta}
+								<span class="text-sm text-[#64748B] tabular-nums">{activeRow.meta}</span>
+							{/if}
+						</header>
+						{#key activeRow.key}
+							<VolunteerProfileSectionContent
+								section={activeRow.key}
+								{volunteer}
+								{shelterLine}
+								{today}
+								{skillOptions}
+								{assignments}
+								{applications}
+								{jobTitles}
+								{accessStatus}
+								{accessLoading}
+								{accountsError}
+								{foodPanel}
+								onEdit={() => (form = 'edit')}
+								onEditSkills={() => (form = 'skills')}
+								onReview={() => (qualificationOpen = true)}
+							/>
+						{/key}
+					</div>
+				{/if}
 			</div>
-		</section>
+		{/if}
+	</div>
+</div>
 
-		<div class="min-w-0">
-			<VolunteerProfileTabNav
-				tabs={rows.map((r) => ({
-					key: r.key,
-					label: r.title,
-					short: r.short,
-					icon: r.icon,
-					style: r.style
-				}))}
-				active={activeKey}
-				onSelect={selectTab}
-			/>
-
-			<!-- Phone: one bordered group of rows, like the evacuee mobile menu (hidden once a topic is open) -->
-			{#if !section}
-				<nav
-					aria-label="หัวข้อโปรไฟล์อาสาสมัคร"
-					class="divide-y divide-[#E2E8F0] overflow-hidden rounded-xl border border-[#E2E8F0] bg-white min-[641px]:hidden"
-				>
-					{#each rows as row (row.key)}
-						<VolunteerProfileMenuRow
-							{volunteerId}
-							section={row.key}
-							icon={row.icon}
-							tileColor={PROFILE_TAB_STYLE[row.style].c}
-							title={row.title}
-							state={row.state}
-							onnavigate={() => (openedFromList = true)}
-						/>
-					{/each}
-				</nav>
-			{/if}
-
-			{#if activeRow}
-				<div
-					role="tabpanel"
-					id="volunteer-profile-panel-{activeRow.key}"
-					aria-labelledby="volunteer-profile-tab-{activeRow.key}"
-					style={profilePanelStyle(activeRow.style)}
-					class="mt-3 flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:mt-0 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {section
-						? ''
-						: 'max-[640px]:hidden'}"
-				>
-					<button
-						type="button"
-						onclick={closeSection}
-						class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:hidden"
-					>
-						<ChevronLeft class="size-4" />
-						กลับไปหัวข้อทั้งหมด
-					</button>
-					<header
-						class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:px-5"
-					>
-						<div class="min-w-0 flex-[1_1_20rem]">
-							<h2 class="text-xl font-bold break-words text-[#0F172A]">{activeRow.title}</h2>
-							<p class="mt-0.5 text-sm break-words text-[#64748B]">{activeRow.desc}</p>
-						</div>
-						{#if activeRow.state.kind === 'ready'}
-							<span class="text-sm text-[#64748B] tabular-nums">{activeRow.state.subtitle}</span>
-						{/if}
-					</header>
-					<VolunteerProfileSectionContent
-						section={activeRow.key}
-						{volunteer}
-						{shelterLine}
-						{today}
-						{skillOptions}
-						{assignments}
-						{applications}
-						{jobTitles}
-						{accessStatus}
-						{accessLoading}
-						onEdit={openManage}
-						onReview={() => openQualification()}
-					/>
-				</div>
-			{/if}
-		</div>
-
-		<VolunteerProfileActionsDialog
-			bind:open={actionsOpen}
+{#if volunteer}
+	<VolunteerProfileActionsDialog
+		bind:open={actionsOpen}
+		{volunteer}
+		{shelterLine}
+		{accessStatus}
+		canCheckOut={checkedInShift !== null}
+		onAssign={() => (form = 'assign')}
+		onCheckOut={() => (form = 'checkout')}
+		onEdit={() => (form = 'edit')}
+	/>
+	<VolunteerQualificationDialog bind:open={qualificationOpen} {volunteer} {shelterLine} />
+	{#if form === 'edit'}
+		<VolunteerProfileEditDialog {volunteer} onClose={closeForm} />
+	{:else if form === 'skills'}
+		<VolunteerProfileSkillsDialog {volunteer} onClose={closeForm} />
+	{:else if form === 'assign'}
+		<VolunteerProfileAssignDialog {volunteer} {assignments} {jobTitles} onClose={closeForm} />
+	{:else if form === 'checkout' && checkedInShift}
+		<VolunteerProfileCheckoutDialog
 			{volunteer}
-			{shelterLine}
-			{accessStatus}
-		/>
-		<VolunteerManageDialog
-			bind:open={manageOpen}
-			{volunteer}
-			{shelterLine}
-			{todayShift}
-			onOpenQualificationAudit={openQualification}
-		/>
-		<VolunteerQualificationDialog
-			bind:open={qualificationOpen}
-			{volunteer}
-			{shelterLine}
-			focusSkillCode={qualificationFocusSkill}
+			assignment={checkedInShift}
+			jobTitle={jobTitles.get(checkedInShift.job_id) ?? 'งานอาสาสมัคร'}
+			onClose={closeForm}
 		/>
 	{/if}
-</div>
+{/if}

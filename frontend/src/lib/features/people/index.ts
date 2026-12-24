@@ -458,6 +458,8 @@ export {
 export { default as EvacueeProfileView } from './ui/evacuee-profile/evacuee-profile-view.svelte';
 export { default as EmergencyContactOfList } from './ui/evacuee-profile/relations/emergency-contact-of-list.svelte';
 export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
+// Full-screen (phone) / modal or right-drawer (wide) edit form of the evacuee profile, shared with the volunteer profile.
+export { default as EvacueeEditModalShell } from './ui/evacuee-profile/evacuee-edit-modal-shell.svelte';
 // Design tokens of the evacuee profile (chips, topic colours, folder-tab styles), shared with the volunteer profile.
 export {
 	PROFILE_CHIP_CLASS,
