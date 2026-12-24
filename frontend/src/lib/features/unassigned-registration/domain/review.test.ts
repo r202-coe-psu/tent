@@ -3,7 +3,6 @@ import {
 	countPetGroups,
 	petsForReportIn,
 	petsOverCapAfterClaim,
-	typedPetsFor,
 	petsOverCapForConfirm,
 	unassignedMemberToUnifiedMember
 } from './review';
@@ -141,13 +140,6 @@ describe('petsOverCapForConfirm (CR-148 cap stays enforced across both sources)'
 		expect(petsOverCapForConfirm([], 4, [{ species: 'cat', count: 2 }]).over).toBe(1);
 	});
 
-	it('lets people in when the family is already over the cap and nothing is added', () => {
-		const six = [{ species: 'cat' as const, count: 6 }];
-		expect(petsOverCapForConfirm(six, 0, []).over).toBe(0);
-		expect(petsOverCapForConfirm(six, 1, []).over).toBe(2);
-		expect(petsOverCapForConfirm(six, 0, [{ species: 'dog', count: 1 }]).over).toBe(2);
-	});
-
 	it('ignores a negative claim count', () => {
 		expect(petsOverCapForConfirm([], -5, [{ species: 'cat', count: 1 }]).total).toBe(1);
 	});
@@ -157,30 +149,18 @@ describe('petsOverCapForConfirm (CR-148 cap stays enforced across both sources)'
 	});
 });
 
-describe('typedPetsFor (CR-112 A1-8)', () => {
-	const typed = [{ species: 'dog' as const, count: 1 }];
-
-	it('keeps the pets typed for a family that is still its own, or not there yet', () => {
-		expect(typedPetsFor({ _id: 'household:a' }, 'household:a', typed)).toEqual(typed);
-		expect(typedPetsFor(null, 'household:a', typed)).toEqual(typed);
-	});
-
-	it('drops them when the family was merged into another', () => {
-		expect(typedPetsFor({ _id: 'household:b' }, 'household:a', typed)).toEqual([]);
-	});
-});
-
 describe('petsOverCapAfterClaim (the snapshot is what actually gets written)', () => {
 	it('passes the rows claim wrote plus the rows staff typed when they fit', () => {
 		expect(
-			petsOverCapAfterClaim([{ species: 'dog', count: 3 }], [{ species: 'cat', count: 2 }]).over
+			petsOverCapAfterClaim(
+				petsForReportIn([{ species: 'dog', count: 3 }], [{ species: 'cat', count: 2 }])
+			).over
 		).toBe(0);
 	});
 
 	it('catches a claim that wrote more than the form could predict', () => {
 		const check = petsOverCapAfterClaim(
-			[{ species: 'dog', count: 4 }],
-			[{ species: 'cat', count: 3 }]
+			petsForReportIn([{ species: 'dog', count: 4 }], [{ species: 'cat', count: 3 }])
 		);
 
 		expect(check.total).toBe(7);
@@ -189,11 +169,7 @@ describe('petsOverCapAfterClaim (the snapshot is what actually gets written)', (
 	});
 
 	it('is empty-safe', () => {
-		expect(petsOverCapAfterClaim(null, null)).toEqual({ total: 0, over: 0, cap: 5 });
-		expect(petsOverCapAfterClaim([], [])).toEqual({ total: 0, over: 0, cap: 5 });
-	});
-
-	it('does not stop people already claimed when nothing was typed on the form', () => {
-		expect(petsOverCapAfterClaim([{ species: 'cat', count: 6 }], []).over).toBe(0);
+		expect(petsOverCapAfterClaim(null)).toEqual({ total: 0, over: 0, cap: 5 });
+		expect(petsOverCapAfterClaim([])).toEqual({ total: 0, over: 0, cap: 5 });
 	});
 });

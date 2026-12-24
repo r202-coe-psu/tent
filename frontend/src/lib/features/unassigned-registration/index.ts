@@ -28,7 +28,6 @@ export {
 	petsForReportIn,
 	petsOverCapAfterClaim,
 	petsOverCapForConfirm,
-	typedPetsFor,
 	unassignedHouseholdToUnifiedInput,
 	unassignedMemberToUnifiedMember,
 	unassignedPhotoUrl,

@@ -320,39 +320,6 @@ async function appendPetsWithRetry(
 }
 
 /**
- * Id of the household a merged one ended up in: staff may merge a family before all of it has
- * arrived, and the merged one is read-only (CR-112 A1). Any other household, or a merged one whose
- * target is missing or circular, keeps its own id.
- */
-export async function followMergedHousehold(dbName: string, householdId: string): Promise<string> {
-	const seen = new Set<string>();
-	let id = householdId;
-	while (!seen.has(id)) {
-		seen.add(id);
-		let household: { status?: string; merged_to_household_id?: string | null };
-		try {
-			household = await adminFetch(`/${dbName}/${encodeURIComponent(id)}`);
-		} catch (error) {
-			if (httpStatus(error) === 404) return householdId;
-			throw error;
-		}
-		if (household.status !== 'merged') return id;
-		if (!household.merged_to_household_id) return householdId;
-		id = household.merged_to_household_id;
-	}
-	return householdId;
-}
-
-/** The same claim with its people and pets going to another household already in Couch. */
-function claimInto(prepared: PreparedUnassignedClaim, householdId: string) {
-	return {
-		...prepared,
-		household: { ...prepared.household, _id: householdId },
-		evacuees: prepared.evacuees.map((doc) => ({ ...doc, household_id: householdId }))
-	};
-}
-
-/**
  * Birth the prepared docs in one `_bulk_docs`; a conflict means they were already born. Docs
  * already in Couch are left out first, so a repair claim (FR-KUC-15) never writes the `image:` doc
  * prepare minted afresh for an evacuee that already exists (FR-KUC-10).
@@ -362,10 +329,12 @@ function claimInto(prepared: PreparedUnassignedClaim, householdId: string) {
  * else meanwhile without them, so it also takes the append path.
  * Throws `PreparedClaimWriteError` carrying whether the household write (new or append) landed.
  */
-async function writePreparedClaim(dbName: string, claim: PreparedUnassignedClaim): Promise<void> {
-	let prepared = claim;
-	const householdId = claim.household._id;
-	const hasPets = claim.pets.length > 0;
+async function writePreparedClaim(
+	dbName: string,
+	prepared: PreparedUnassignedClaim
+): Promise<void> {
+	const householdId = prepared.household._id;
+	const hasPets = prepared.pets.length > 0;
 	// Unknown until the household write is known to be unneeded or to have landed.
 	let householdWritten = false;
 	// Set once a request carrying the household (or its pets) is sent.
@@ -376,9 +345,6 @@ async function writePreparedClaim(dbName: string, claim: PreparedUnassignedClaim
 		);
 		const newHousehold = missing.has(householdId);
 		householdWritten = !newHousehold && !hasPets;
-		if (!newHousehold) {
-			prepared = claimInto(claim, await followMergedHousehold(dbName, householdId));
-		}
 
 		const evacuees = prepared.evacuees.filter((doc) => missing.has(doc._id));
 		const imageIds = new Set(

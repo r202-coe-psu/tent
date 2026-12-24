@@ -197,8 +197,6 @@ export interface PeopleRepository {
 	listCancellableHouseholdIds(ids: readonly string[]): Promise<string[]>;
 	/** One household by `_id`, or `null` when absent. */
 	getHousehold(id: string): Promise<Household | null>;
-	/** The family itself, or the one it ended up in when it has been merged (CR-112 A1-7). */
-	getOpenHousehold(id: string): Promise<Household | null>;
 	/** Persist an edited household (LWW: bumps `updated_at`). */
 	updateHousehold(household: Household): Promise<Household>;
 	/** Merge section-owned household fields into the latest persisted revision. */

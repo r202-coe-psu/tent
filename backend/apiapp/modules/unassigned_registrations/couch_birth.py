@@ -56,8 +56,7 @@ class CouchBirthPort(Protocol):
         """Write household (if absent) + evacuees (+ optional images) into shelter_{code}.
 
         When household already exists and ``append_pets`` is non-empty, merge those
-        Couch pet rows onto ``household.pets`` (draft-persistent-unassigned-family). When it
-        was merged into another one, the evacuees and pets go to that one instead.
+        Couch pet rows onto ``household.pets`` (draft-persistent-unassigned-family).
 
         ``writer`` is the CouchDB user behind ``cookie_header``; every doc in the batch is
         stamped ``updated_by = writer`` (CR-260 FR-C1), which the shelter ``_design/access``
@@ -295,40 +294,6 @@ def _stamped(doc: dict, writer: str) -> dict:
     return {**doc, "updated_by": writer}
 
 
-def _json_household(response: httpx.Response) -> dict:
-    try:
-        body = response.json()
-    except ValueError as exc:
-        raise CouchBirthError("Couch household GET returned invalid JSON") from exc
-    if not isinstance(body, dict):
-        raise CouchBirthError("Couch household GET returned unexpected payload")
-    return body
-
-
-async def _follow_merges(
-    client: httpx.AsyncClient, *, db_url: str, household: dict, headers: dict
-) -> dict:
-    """The household a merged one ended up in: staff may merge a family before all of it is claimed.
-
-    The merged household is read-only (CR-112 A1), so late arrivals and their pets belong in the
-    target. A missing or circular target leaves the original household in place.
-    """
-    seen = {household["_id"]}
-    current = household
-    while current.get("status") == "merged":
-        target_id = current.get("merged_to_household_id")
-        if not isinstance(target_id, str) or target_id in seen:
-            return household
-        seen.add(target_id)
-        response = await client.get(f"{db_url}/{target_id}", headers=headers)
-        if response.status_code == 404:
-            return household
-        if response.status_code >= 400:
-            raise CouchBirthError(f"Could not read merged household: HTTP {response.status_code}")
-        current = _json_household(response)
-    return current
-
-
 class HttpCouchBirth:
     """Birth Couch docs using the caller's AuthSession cookie (shelter-scoped write)."""
 
@@ -373,29 +338,26 @@ class HttpCouchBirth:
                     raise CouchBirthError(
                         f"Could not read household in {db}: HTTP {existing.status_code}"
                     )
-                else:
-                    target = await _follow_merges(
-                        client,
-                        db_url=f"{couch_url}/{db}",
-                        household={**_json_household(existing), "_id": household_id},
-                        headers=headers,
+                elif append_pets:
+                    # HH already at this shelter — append claimed pets onto existing pets[].
+                    try:
+                        existing_body = existing.json()
+                    except ValueError as exc:
+                        raise CouchBirthError("Couch household GET returned invalid JSON") from exc
+                    if not isinstance(existing_body, dict):
+                        raise CouchBirthError("Couch household GET returned unexpected payload")
+                    rev = existing_body.get("_rev")
+                    if not isinstance(rev, str) or not rev:
+                        raise CouchBirthError("Couch household missing _rev for pet append")
+                    merged = deepcopy(existing_body)
+                    current_pets = merged.get("pets")
+                    if not isinstance(current_pets, list):
+                        current_pets = []
+                    merged["pets"] = [*current_pets, *append_pets]
+                    merged["updated_at"] = household_doc.get("updated_at") or merged.get(
+                        "updated_at"
                     )
-                    if target["_id"] != household_id:
-                        docs = [{**doc, "household_id": target["_id"]} for doc in docs]
-                    if append_pets:
-                        # HH already at this shelter — append claimed pets onto existing pets[].
-                        rev = target.get("_rev")
-                        if not isinstance(rev, str) or not rev:
-                            raise CouchBirthError("Couch household missing _rev for pet append")
-                        updated = deepcopy(target)
-                        current_pets = updated.get("pets")
-                        if not isinstance(current_pets, list):
-                            current_pets = []
-                        updated["pets"] = [*current_pets, *append_pets]
-                        updated["updated_at"] = household_doc.get("updated_at") or updated.get(
-                            "updated_at"
-                        )
-                        docs.insert(0, updated)
+                    docs.insert(0, merged)
 
                 # Image metadata docs go in the same bulk write; attachments follow.
                 for payload in image_payloads or []:

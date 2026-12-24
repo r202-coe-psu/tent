@@ -24,7 +24,6 @@
 		useEvacuee,
 		useEvacuees,
 		useHousehold,
-		useOpenHousehold,
 		useSubmitFamilyReportIn,
 		buildSaveFailureReport,
 		householdToUnifiedInput,
@@ -52,11 +51,6 @@
 		() => Boolean(evacuee?.household_id)
 	);
 	const household = $derived(householdQuery.data ?? null);
-	const openHouseholdQuery = useOpenHousehold(
-		() => household?._id ?? '',
-		() => household?.status === 'merged'
-	);
-	const openHousehold = $derived(openHouseholdQuery.data ?? null);
 
 	const evacueesQuery = useEvacuees();
 	const allEvacuees = $derived(evacueesQuery.data ?? []);
@@ -182,9 +176,6 @@
 			completed = { ...result, consentRef: consent?.decision.ref ?? null };
 			await focusCompletionHeading();
 			toast.success(t.toastSuccess(result.members.length));
-			if (targetHouseholdId && result.household._id !== targetHouseholdId) {
-				toast.warning(td.common.joinedMerged(result.household.label), { duration: 15_000 });
-			}
 		} catch (err) {
 			saveError = buildSaveFailureReport(err, {
 				summaryTh: t.failSummary,
@@ -211,14 +202,6 @@
 </svelte:head>
 
 {#snippet registrationForm(readOnly: boolean)}
-	{#if !readOnly && household && openHousehold && openHousehold._id !== household._id}
-		<p
-			role="status"
-			class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
-		>
-			{td.common.mergedNotice(openHousehold.label)}
-		</p>
-	{/if}
 	<UnifiedRegistrationForm
 		mode="report-in"
 		channel="onsite"

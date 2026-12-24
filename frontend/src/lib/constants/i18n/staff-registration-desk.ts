@@ -2,11 +2,7 @@
 const th = {
 	common: {
 		leaveConfirm: 'มีการแก้ไขที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?',
-		backToQueue: 'กลับคิวทะเบียน',
-		mergedNotice: (label: string) =>
-			`ครอบครัวนี้ถูกรวมเข้ากับ ${label} แล้ว สมาชิกที่รายงานตัวจะไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มจะไม่ถูกบันทึก`,
-		joinedMerged: (label: string) =>
-			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สมาชิกจึงไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มไม่ได้บันทึก`
+		backToQueue: 'กลับคิวทะเบียน'
 	},
 	desk: {
 		pageTitle: 'จุดลงทะเบียน | SmartShelter',
@@ -81,8 +77,6 @@ const th = {
 			'รับเข้าศูนย์แล้ว — กดยืนยันอีกครั้งเพื่อบันทึกการรายงานตัว หรือไปที่หน้ารายงานตัวของผู้พักพิงแต่ละคนแทน',
 		confirmFailedToast: 'ยืนยันไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
 		petsClaimed: (count: number) => `รับเข้าศูนย์ ${count} สัตว์สำเร็จ`,
-		petsJoinedMerged: (label: string) =>
-			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สัตว์เลี้ยงจึงไปอยู่ที่นั่น`,
 		petsCapSummary: 'ยังรับเข้าศูนย์ไม่ได้ — สัตว์เลี้ยงเกินเพดานของครอบครัว',
 		claimFailedToast: 'รับเข้าศูนย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
 		undoClaimAll: 'เลือกเฉพาะสัตว์เลี้ยงที่ติ๊กมาตอนแรก',
@@ -140,11 +134,7 @@ const th = {
 const en: typeof th = {
 	common: {
 		leaveConfirm: 'You have unsaved changes. Leave this page?',
-		backToQueue: 'Back to registration queue',
-		mergedNotice: (label: string) =>
-			`This family was merged into ${label}. Members who report in will join it. Any address, belongings, vehicles and pets added in this form will not be saved.`,
-		joinedMerged: (label: string) =>
-			`This family was merged into ${label}, so the members were added there. The address, belongings, vehicles and pets added in the form were not saved.`
+		backToQueue: 'Back to registration queue'
 	},
 	desk: {
 		pageTitle: 'Registration desk | SmartShelter',
@@ -221,8 +211,6 @@ const en: typeof th = {
 			'Already admitted — confirm again to save the report-in, or go to each evacuee’s report-in page instead',
 		confirmFailedToast: 'Confirmation failed. Please try again.',
 		petsClaimed: (count: number) => `Admitted ${count} ${count === 1 ? 'pet' : 'pets'}`,
-		petsJoinedMerged: (label: string) =>
-			`This family was merged into ${label}, so the pets were added there.`,
 		petsCapSummary: 'Cannot admit yet — pets exceed the household limit',
 		claimFailedToast: 'Admission failed. Please try again.',
 		undoClaimAll: 'Select only the pets that were ticked originally',

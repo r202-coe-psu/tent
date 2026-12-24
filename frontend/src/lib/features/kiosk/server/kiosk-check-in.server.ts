@@ -21,7 +21,6 @@ import { kioskPhotoPayloadSchema, type KioskPhotoPayload } from '../domain/kiosk
 import {
 	claimUnassignedMembers,
 	findQueuePrimaryHouseholdId,
-	followMergedHousehold,
 	findUnassignedRegistration,
 	KioskUnassignedPersonMismatchError,
 	KioskUnassignedUnavailableError,
@@ -819,11 +818,7 @@ export async function checkInSelectedMembers(
 		primary =
 			householdId === null
 				? null
-				: await findStandInPrimary(
-						dbName,
-						await followMergedHousehold(dbName, householdId),
-						normalizedEvacueeIds
-					);
+				: await findStandInPrimary(dbName, householdId, normalizedEvacueeIds);
 	} else if (
 		options.requiredPrimaryCitizenId !== undefined &&
 		primary?.person_id?.number !== options.requiredPrimaryCitizenId
@@ -950,8 +945,7 @@ export async function refreshHouseholdStatus(
 				})
 			})
 		]);
-		// `merged` is final: a person still linked to it must not reopen it (CR-112 A1-4).
-		if (household.type !== 'household' || household.status === 'merged') return;
+		if (household.type !== 'household') return;
 		const statuses = (memberResult.docs ?? [])
 			.filter(isEvacueeDoc)
 			.map((doc) => stayStatusSchema.safeParse(doc.current_stay?.status))

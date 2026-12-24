@@ -389,11 +389,11 @@ describe('history tab', () => {
 		expect(document.querySelector('[data-testid="entity-history"]')).toBeNull();
 	});
 
-	it('does not claim the family was never edited, since older edits are not listed', async () => {
+	it('says that edits to the family are not listed yet', async () => {
 		mocks.data.audit = [];
 		await render({ roles: MANAGER, query: '?tab=history' });
 		expect(panel().textContent).not.toContain('ยังไม่มีประวัติการแก้ไข');
-		expect(panel().textContent).toContain('ยังไม่มีการแก้ไขที่บันทึกไว้');
+		expect(panel().textContent).toContain('ยังไม่บันทึกการแก้ไขข้อมูลครอบครัว');
 	});
 
 	it('names people and hides the household id in the change list', async () => {

@@ -176,9 +176,6 @@ function storedPhoneSpellings(normalized: string): string[] {
 	];
 }
 
-/** How often a family merge starts over because someone else saved one of the two families. */
-const MERGE_ATTEMPTS = 3;
-
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
 	/** For a write whose own audit entry already describes it. */
@@ -187,13 +184,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	constructor(private readonly dbName: string) {
 		this.unauditedRepo = createRemoteRepository(dbName);
 		this.repo = createAuditedRepository(this.unauditedRepo, {
-			types: ['evacuee', 'medical', 'household'],
+			types: ['evacuee', 'medical'],
 			// A medical record is listed under its evacuee.
 			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
-			statusOf: (doc) =>
-				doc.type === 'household'
-					? doc.status
-					: (doc.current_stay as { status?: string } | undefined)?.status,
+			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status,
 			// Health data is recorded only for an evacuee who consented to it; anything else masks.
 			maskValuesOf: (doc) => this.medicalValuesMasked(doc)
 		});
@@ -951,29 +945,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.repo.put(touch({ ...latest, status: derived }));
 	}
 
-	async getOpenHousehold(id: string): Promise<Household | null> {
-		const household = await this.getHousehold(id);
-		// Without a usable target the merged family is all there is to show, as for a claim (A1-7).
-		return household && ((await this.followMerges(household)) ?? household);
-	}
-
-	/**
-	 * The family a merged one ended up in; any other family is returned as it is. `null` when that
-	 * family is missing or the merges go round in a circle.
-	 */
-	private async followMerges(household: Household): Promise<Household | null> {
-		const seen = new Set<string>();
-		let current = household;
-		while (current.status === 'merged') {
-			seen.add(current._id);
-			const nextId = current.merged_to_household_id;
-			const next = nextId && !seen.has(nextId) ? await this.getHousehold(nextId) : null;
-			if (!next) return null;
-			current = next;
-		}
-		return current;
-	}
-
 	async updateHousehold(household: Household): Promise<Household> {
 		const latestDoc = await this.repo.get<Household>(household._id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
@@ -1525,7 +1496,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (cancelledMembers === 0 && status === 'pre_registered') {
 			throw new Error('ไม่มีสมาชิกที่ยกเลิกได้');
 		}
-		await this.unauditedRepo.put(touch({ ...household, status }));
+		await this.repo.put(touch({ ...household, status }));
 
 		const audit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1600,7 +1571,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const status = deriveHouseholdStatus(
 			members.map((m) => (m._id === evacueeId ? 'cancelled' : m.current_stay.status))
 		);
-		await this.unauditedRepo.put(touch({ ...household, status }));
+		await this.repo.put(touch({ ...household, status }));
 
 		const householdAudit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1678,13 +1649,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const reservedHouseholdUlid = requestedHouseholdId ? null : nextUlid();
 		const targetHouseholdId =
 			requestedHouseholdId || makeDocId('household', reservedHouseholdUlid as string);
-		const requestedHousehold = await this.getHousehold(targetHouseholdId);
-		if (requestedHouseholdId && !requestedHousehold) {
+		const existingHousehold = await this.getHousehold(targetHouseholdId);
+		if (requestedHouseholdId && !existingHousehold) {
 			throw new Error('ไม่พบครอบครัวปลายทาง');
 		}
-		// The family may have been merged since the form was opened or the registration claimed.
-		const existingHousehold = requestedHousehold && (await this.followMerges(requestedHousehold));
-		if (requestedHousehold && !existingHousehold) assertHouseholdEditable(requestedHousehold);
 		let savedHousehold: Household;
 
 		const normalizedPets: import('../domain/people').PetGroup[] = (householdInput.pets ?? []).map(
@@ -1751,9 +1719,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				householdUlid
 			);
 			docsToWrite.push(savedHousehold);
-		} else if (existingHousehold._id !== targetHouseholdId) {
-			// The form described the merged family, so its details must not overwrite this one's.
-			savedHousehold = existingHousehold;
 		} else {
 			const updatedHouseholdDoc: Household = touch({
 				...existingHousehold,
@@ -1795,20 +1760,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
 			}
 			existingEvacuees.push(existing);
-		}
-		// A cancelled family reopens for its own members (CR-112 A1-5), including one still linked to
-		// a family merged into it, unless their own stay is cancelled; nobody else can be added (A1-2).
-		const ownIds = [targetHouseholdId, effectiveHouseholdId];
-		if (
-			existingHousehold &&
-			!existingEvacuees.some(
-				(e) =>
-					e?.household_id &&
-					ownIds.includes(e.household_id) &&
-					e.current_stay.status !== 'cancelled'
-			)
-		) {
-			assertHouseholdEditable(existingHousehold);
 		}
 		// FR-41: the stored doc, not the form, decides who already has consent.
 		const consentPlans = planMemberConsents(
@@ -1986,88 +1937,52 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		assertHouseholdEditable(sourceHh);
 		assertHouseholdEditable(targetHh);
 
-		const updateTarget = async () => {
-			await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
-			await this.refreshDerivedHouseholdStatus(targetHouseholdId);
-		};
-		let mergedMembers: Evacuee[];
-		let targetHousehold: Household;
-		try {
-			mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
-			targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
-			// Anyone who reached the source while it was still open.
-			mergedMembers.push(...(await this.moveMembers(sourceHouseholdId, targetHouseholdId)));
-		} catch (error) {
-			// Some or all members are in the target already; the reason the merge failed matters more.
-			await updateTarget().catch(() => undefined);
-			throw error;
-		}
-		await updateTarget();
+		// 1. Get all members of source household
+		const sourceMembers = await this.listHouseholdMembers(sourceHouseholdId);
 
-		return { targetHousehold, mergedMembers };
-	}
-
-	private async moveMembers(fromHouseholdId: string, toHouseholdId: string): Promise<Evacuee[]> {
-		const moved: Evacuee[] = [];
-		for (const m of await this.listHouseholdMembers(fromHouseholdId)) {
+		// 2. Reassign members to targetHouseholdId
+		const updatedMembers: Evacuee[] = [];
+		for (const m of sourceMembers) {
 			const latest = (await this.repo.get<Evacuee>(m._id)) ?? m;
-			moved.push(await this.repo.put(touch({ ...latest, household_id: toHouseholdId })));
+			const updated = await this.repo.put(touch({ ...latest, household_id: targetHouseholdId }));
+			updatedMembers.push(updated);
 		}
-		return moved;
-	}
 
-	/**
-	 * Appends the source's pets and vehicles to the target and marks the source `merged`, in one
-	 * request. When someone else saved either family meanwhile, the half that did land is put back
-	 * and both are read again, so nothing is lost or appended twice. CouchDB has no transaction over
-	 * two documents: if putting it back fails as well, staff are told to check the belongings.
-	 */
-	private async mergeHouseholdDocs(sourceId: string, targetId: string): Promise<Household> {
-		for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt++) {
-			const [source, target] = [
-				await this.getHousehold(sourceId),
-				await this.getHousehold(targetId)
-			];
-			if (!source || !target) throw new Error('ไม่พบข้อมูลครอบครัว');
-			// The last write landed but its answer was lost, and the resend conflicted with it.
-			if (source.status === 'merged' && source.merged_to_household_id === targetId) return target;
-			// The source was open when the merge began. Its members have left since, so an edit saved
-			// meanwhile may have closed it; its pets and vehicles still have to come along.
-			if (source.status === 'merged') assertHouseholdEditable(source);
-			assertHouseholdEditable(target);
-
-			const [savedTarget, savedSource] = await this.repo.bulkDocs([
-				touch({
-					...target,
-					pets: [...(target.pets ?? []), ...(source.pets ?? [])],
-					vehicles: [...(target.vehicles ?? []), ...(source.vehicles ?? [])]
-				}),
-				touch({
-					...source,
-					status: 'merged' as const,
-					merged_to_household_id: targetId,
-					notes: [source.notes, `รวมเข้ากับครอบครัว ${targetId} (${target.label})`]
-						.filter(Boolean)
-						.join('\n')
-				})
-			]);
-			// `bulkDocs` does not throw on a conflict: that document comes back with its old revision.
-			const targetSaved = savedTarget._rev !== target._rev;
-			const sourceSaved = savedSource._rev !== source._rev;
-			if (targetSaved && sourceSaved) return savedTarget;
-			try {
-				if (targetSaved) await this.repo.put(touch({ ...target, _rev: savedTarget._rev }));
-				if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
-			} catch (cause) {
-				throw new Error(
-					`รวมครอบครัวไม่ครบ สมาชิกย้ายแล้ว แต่กรุณาตรวจสัตว์เลี้ยงและยานพาหนะของ ${source.label} และ ${target.label}`,
-					{ cause }
-				);
-			}
-		}
-		throw new Error(
-			'สมาชิกย้ายแล้ว แต่สัตว์เลี้ยงและยานพาหนะยังไม่ย้าย เพราะมีคนอื่นแก้ครอบครัวนี้พร้อมกัน กรุณาลองใหม่'
+		// 3. Append pets and vehicles to target household
+		const appendPets = sourceHh.pets ?? [];
+		const appendVehicles = sourceHh.vehicles ?? [];
+		const latestTarget = (await this.repo.get<Household>(targetHouseholdId)) ?? targetHh;
+		const updatedTarget = await this.repo.put(
+			touch({
+				...latestTarget,
+				pets: [...(latestTarget.pets ?? []), ...appendPets],
+				vehicles: [...(latestTarget.vehicles ?? []), ...appendVehicles]
+			})
 		);
+
+		// 4. Update source household status to 'merged'
+		const latestSource = (await this.repo.get<Household>(sourceHouseholdId)) ?? sourceHh;
+		await this.repo.put(
+			touch({
+				...latestSource,
+				status: 'merged' as const,
+				merged_to_household_id: targetHouseholdId,
+				notes: [
+					latestSource.notes,
+					`รวมเข้ากับครอบครัว ${targetHouseholdId} (${latestTarget.label})`
+				]
+					.filter(Boolean)
+					.join('\n')
+			})
+		);
+
+		await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
+		await this.refreshDerivedHouseholdStatus(targetHouseholdId);
+
+		return {
+			targetHousehold: updatedTarget,
+			mergedMembers: updatedMembers
+		};
 	}
 }
 

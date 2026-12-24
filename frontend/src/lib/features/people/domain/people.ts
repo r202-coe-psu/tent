@@ -2631,13 +2631,11 @@ export function buildShelterCloseCancel(evacuee: Evacuee, since: Timestamp = now
 /**
  * CR-219 FR-5/FR-6b: re-derive a household after its members were closed out. A household
  * that becomes `checked_out` with no destination gets `{ type: 'shelter_closed' }`; an
- * existing destination is kept. Returns `null` when nothing changes, and for a `merged` household,
- * whose status is final (CR-112 A1-4).
+ * existing destination is kept. Returns `null` when nothing changes.
  */
 export function deriveShelterCloseHousehold<
 	H extends Pick<Household, 'status' | 'checkout_destination' | 'updated_at'>
 >(household: H, memberStayStatuses: readonly StayStatus[]): H | null {
-	if (household.status === 'merged') return null;
 	const status = deriveHouseholdStatus(memberStayStatuses);
 	const destination =
 		status === 'checked_out' && !household.checkout_destination

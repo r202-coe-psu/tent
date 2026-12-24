@@ -99,11 +99,8 @@ type FormPetGroups = NonNullable<UnifiedHouseholdInput['pets']>;
 
 export type PetCapCheck = { total: number; over: number; cap: number };
 
-/** Only added pets can break the cap: a merge may leave a family above it, and people still join. */
-function capCheckFor(current: number, added: number): PetCapCheck {
-	const total = current + added;
-	const over = added > 0 ? Math.max(0, total - PETS_MAX_COUNT) : 0;
-	return { total, over, cap: PETS_MAX_COUNT };
+function capCheckFor(total: number): PetCapCheck {
+	return { total, over: Math.max(0, total - PETS_MAX_COUNT), cap: PETS_MAX_COUNT };
 }
 
 export function countPetGroups(
@@ -118,25 +115,16 @@ export function petsOverCapForConfirm(
 	petsTypedOnForm: FormPetGroups | null | undefined
 ): PetCapCheck {
 	return capCheckFor(
-		countPetGroups(householdPetsBeforeClaim),
-		Math.max(0, petsClaimWillAdd) + countPetGroups(petsTypedOnForm)
+		countPetGroups(householdPetsBeforeClaim) +
+			Math.max(0, petsClaimWillAdd) +
+			countPetGroups(petsTypedOnForm)
 	);
 }
 
 export function petsOverCapAfterClaim(
-	petsWrittenByClaim: readonly PetGroup[] | null | undefined,
-	petsTypedOnForm: FormPetGroups | null | undefined
+	petsAboutToBeWritten: FormPetGroups | readonly PetGroup[] | null | undefined
 ): PetCapCheck {
-	return capCheckFor(countPetGroups(petsWrittenByClaim), countPetGroups(petsTypedOnForm));
-}
-
-/** Pets typed on the form are not saved on a family joined through a merge (CR-112 A1-8). */
-export function typedPetsFor(
-	family: { _id: string } | null,
-	ownHouseholdId: string | undefined,
-	typed: FormPetGroups | undefined
-): FormPetGroups {
-	return family && family._id !== ownHouseholdId ? [] : (typed ?? []);
+	return capCheckFor(countPetGroups(petsAboutToBeWritten));
 }
 
 export function petsForReportIn(
