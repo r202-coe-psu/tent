@@ -591,16 +591,16 @@
 <${'/script'}>
 
 <!-- 1. Accessible Icon Button with Screen Reader Label & Touch Target (min 44x44px) -->
-<Button variant="outline" size="icon" class="size-11" aria-label="ตั้งค่าระบบ">
+<Button variant="outline" size="icon" class="size-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" aria-label="ตั้งค่าระบบ">
   <Settings />
 </Button>
 
 <!-- 2. Standard Button: h-11 -->
-<Button class="h-11">ปุ่มหลัก</Button>
-<Button variant="outline" class="h-11">ปุ่มรอง</Button>
+<Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ปุ่มหลัก</Button>
+<Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ปุ่มรอง</Button>
 
 <!-- ปุ่มในตาราง -->
-<Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700">
+<Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">
   <Eye class="size-3.5" />
   <span>ดูรายละเอียด</span>
 </Button>
@@ -629,7 +629,7 @@
     <Inbox class="mx-auto h-5 w-5 text-slate-400" />
     <h4 class="text-sm font-bold text-slate-900">ยังไม่มีรายชื่อผู้พักพิงในโซนนี้</h4>
     <p class="text-xs text-slate-500">เมื่อมีคนมาถึง กดปุ่มด้านล่างเพื่อลงทะเบียน</p>
-    <Button class="h-11 w-full">+ เริ่มลงทะเบียนคนแรก</Button>
+    <Button class="h-11 w-full focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">+ เริ่มลงทะเบียนคนแรก</Button>
   </Card.Content>
 </Card.Root>
 
@@ -642,7 +642,7 @@
   <Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
   <Alert.Description>
     <p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
-    <Button variant="outline" class="h-11">ลองใหม่อีกครั้ง</Button>
+    <Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ลองใหม่อีกครั้ง</Button>
   </Alert.Description>
 </Alert.Root>`,
 
@@ -656,7 +656,7 @@
 <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
   <!-- Left Master List (5 cols on Tablet Landscape / Desktop) -->
   <Card.Root class="shadow-2xs gap-2 p-4 lg:col-span-5">
-    <Input type="text" placeholder="ค้นหาผู้พักพิง..." class="h-11" />
+    <Input type="text" placeholder="ค้นหาผู้พักพิง..." class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
     <div class="rounded-lg bg-slate-100 p-3 text-sm font-semibold">นายสมชาย ใจดี (เต็นท์ A-12)</div>
     <div class="rounded-lg p-3 text-sm">นางกัญญารัตน์ สุขสวัสดิ์</div>
   </Card.Root>
@@ -678,14 +678,14 @@
 </div>
 
 <!-- 2. Responsive Field Tablet Button: h-11 -->
-<Button class="h-11 w-full sm:w-auto">+ บันทึกข้อมูลคัดกรอง</Button>`,
+<Button class="h-11 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">+ บันทึกข้อมูลคัดกรอง</Button>`,
 
 		motion: `<script lang="ts">
   import { Button } from '$lib/components/ui/button/index.js';
 <${'/script'}>
 
 <!-- Button moves down 1px while pressed (built into Button) -->
-<Button class="h-11">ลองกดดู</Button>`,
+<Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ลองกดดู</Button>`,
 
 		spatial: `<!-- Page Container: max-w-7xl, px-4 sm:px-6 lg:px-8, py-10 sm:py-16 -->
 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12 sm:space-y-16">
@@ -696,7 +696,7 @@
 </div>`,
 
 		colors: `<!-- ปุ่มหลัก: ไม่ต้องใส่สีเอง -->
-<Button class="h-11">บันทึก</Button>
+<Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">บันทึก</Button>
 
 <!-- สีประจำฝ่าย เช่น ฝ่ายครัว -->
 <div class="border border-domain-kitchen-border bg-domain-kitchen-subtle text-domain-kitchen-text">ครัว</div>`,
@@ -756,29 +756,29 @@
 
 <div class="space-y-1.5">
   <Label for="name" class="text-sm font-semibold text-slate-700">ชื่อ-นามสกุล</Label>
-  <Input id="name" bind:value={name} class="h-11 text-sm" />
+  <Input id="name" bind:value={name} class="h-11 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
 </div>
 
 <!-- กรอกผิด -->
 <div class="space-y-1.5">
   <Label for="ref" class="text-sm font-semibold text-slate-700">รหัสส่งต่อ</Label>
-  <Input id="ref" aria-invalid={true} aria-describedby="ref-msg" class="h-11 text-sm" />
+  <Input id="ref" aria-invalid={true} aria-describedby="ref-msg" class="h-11 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
   <p id="ref-msg" class="text-xs text-red-600">ไม่พบรหัสนี้ ตรวจสอบแล้วกรอกใหม่</p>
 </div>
 
 <!-- ค้นหา -->
 <div class="relative">
   <Search class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
-  <Input type="search" aria-label="ค้นหา" bind:value={find} placeholder="พิมพ์ชื่อหรือเบอร์โทร" class="h-11 pl-9 text-sm" />
+  <Input type="search" aria-label="ค้นหา" bind:value={find} placeholder="พิมพ์ชื่อหรือเบอร์โทร" class="h-11 pl-9 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
 </div>
 
 <!-- รหัสผ่านมีปุ่มตา -->
 <div class="relative">
-  <Input type={showPassword ? 'text' : 'password'} aria-label="รหัสผ่าน" bind:value={password} class="h-11 pr-12 text-sm" />
+  <Input type={showPassword ? 'text' : 'password'} aria-label="รหัสผ่าน" bind:value={password} class="h-11 pr-12 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
   <Button
     variant="ghost"
     size="icon"
-    class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent"
+    class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
     aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
     onclick={() => (showPassword = !showPassword)}
   >
@@ -787,7 +787,7 @@
 </div>
 
 <!-- ข้อความยาว มีตัวนับ -->
-<Textarea rows={3} aria-label="หมายเหตุ" maxlength={NOTE_MAX} bind:value={note} class="text-sm" />
+<Textarea rows={3} aria-label="หมายเหตุ" maxlength={NOTE_MAX} bind:value={note} class="text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
 <p class="text-right text-xs text-slate-600 tabular-nums">{note.length}/{NOTE_MAX}</p>
 
 <!-- เพิ่มลดจำนวน: max คือจำนวนที่เหลือ -->
@@ -812,13 +812,13 @@
 />
 
 <!-- วันที่และเวลา -->
-<DatePicker bind:value={date} format={formatThaiShortDate} class="h-11 w-full text-sm" />
-<TimePicker bind:value={time} class="h-11 w-full text-sm" />
+<DatePicker bind:value={date} format={formatThaiShortDate} class="h-11 w-full text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
+<TimePicker bind:value={time} class="h-11 w-full text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
 <DateRangePicker
   from={range.from}
   to={range.to}
   onRangeChange={(next) => (range = next)}
-  class="h-11 min-w-0 text-sm [&_svg]:mr-1.5"
+  class="h-11 min-w-0 text-sm [&_svg]:mr-1.5 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
 />
 
 <!-- แนบไฟล์และรูปขนาดใหญ่: คลิกหรือลากมาวาง -->
@@ -984,14 +984,14 @@
               bind:value={filter.text}
               placeholder="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
               autocomplete="off"
-              class="h-11 pl-9 text-sm"
+              class="h-11 pl-9 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
             />
           </div>
         </div>
         <div class="min-w-0 space-y-1.5">
           <Label for="ff-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
           <Select.Root type="single" bind:value={filter.status}>
-            <Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11">
+            <Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">
               {statuses.find((o) => o.value === filter.status)?.label ?? 'ทุกสถานะ'}
             </Select.Trigger>
             <Select.Content>
@@ -1010,13 +1010,13 @@
             from={filter.from}
             to={filter.to}
             onRangeChange={(next) => (filter = { ...filter, ...next })}
-            class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5"
+            class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
           />
         </div>
       </div>
       <div class="flex flex-col gap-2 sm:flex-row-reverse">
-        <Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
-        <Button type="button" variant="outline" class="h-11 w-full sm:w-auto" onclick={clear}>
+        <Button type="submit" class="h-11 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ค้นหา</Button>
+        <Button type="button" variant="outline" class="h-11 w-full sm:w-auto focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" onclick={clear}>
           ล้างตัวกรอง
         </Button>
       </div>
@@ -1050,7 +1050,7 @@
               <Table.Cell class="px-4"><TicketStatusBadge status={row.status} /></Table.Cell>
               <Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.at)}</Table.Cell>
               <Table.Cell class="px-4">
-                <Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700">
+                <Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">
                   <Eye class="size-3.5" />
                   <span>ดูรายละเอียด</span>
                 </Button>
@@ -1110,7 +1110,7 @@
 <Dialog.Root bind:open={open}>
   <Dialog.Trigger>
     {#snippet child({ props })}
-      <Button variant="outline" class="h-11" {...props}>เปิดหน้าต่าง</Button>
+      <Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" {...props}>เปิดหน้าต่าง</Button>
     {/snippet}
   </Dialog.Trigger>
   <Dialog.Content>
@@ -1119,9 +1119,9 @@
       <Dialog.Description>ข้อมูลใหม่จะแทนที่ข้อมูลเดิมของศูนย์นี้</Dialog.Description>
     </Dialog.Header>
     <Dialog.Footer>
-      <Button variant="outline" class="h-11" onclick={() => (open = false)}>ยกเลิก</Button>
+      <Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" onclick={() => (open = false)}>ยกเลิก</Button>
       <Button
-        class="h-11"
+        class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
         onclick={() => {
           open = false;
           toast.success('บันทึกแล้ว');
@@ -1148,7 +1148,7 @@
       href="/portal"
       variant="outline"
       size="icon"
-      class="size-11 shrink-0 rounded-full bg-white shadow-2xs"
+      class="size-11 shrink-0 rounded-full bg-white shadow-2xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
       aria-label="ย้อนกลับ"
     >
       <ArrowLeft />
@@ -1161,13 +1161,13 @@
       <p class="mt-0.5 text-sm text-slate-500">รับรายงานตัวและลงทะเบียนหน้างาน</p>
     </div>
   </div>
-  <Button class="h-11"><UserPlus /> ลงทะเบียน</Button>
+  <Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"><UserPlus /> ลงทะเบียน</Button>
 </header>
 
 <!-- หัวหน้าเพจ แบบที่ 2: หน้าหลังบ้านอื่น -->
 <StaffPageShell title="จัดการผู้ใช้งานและสิทธิ์" description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน">
   {#snippet actions()}
-    <Button class="h-11"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
+    <Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
   {/snippet}
   <!-- เนื้อหาหน้า -->
 </StaffPageShell>
@@ -1181,9 +1181,9 @@
 </Tabs.Root>
 
 <!-- ปุ่ม -->
-<Button class="h-11">ปุ่มหลัก</Button>
-<Button variant="outline" class="h-11">ปุ่มรอง</Button>
-<Button variant="destructive" class="h-11">ลบ</Button>`,
+<Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ปุ่มหลัก</Button>
+<Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ปุ่มรอง</Button>
+<Button variant="destructive" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ลบ</Button>`,
 
 		folderTabs: `<script lang="ts">
   import FolderTabs from '$lib/components/folder-tabs.svelte';
@@ -1311,6 +1311,12 @@
 				<div class="space-y-3">
 					<h3 class="text-sm font-bold text-slate-900">กรอบตอนใช้คีย์บอร์ด</h3>
 					<p class="text-sm text-slate-600">กด Tab แล้วต้องเห็นกรอบเข้มรอบปุ่มที่เลือกอยู่</p>
+					<p class="text-sm text-slate-600">
+						ปุ่มและช่องกรอกกลางยังไม่มีกรอบนี้ให้ ต้องใส่ class เอง
+						<code class="font-mono text-xs break-words text-slate-500"
+							>focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2</code
+						>
+					</p>
 					<div class="pt-1">
 						<Button
 							variant="outline"
@@ -1752,24 +1758,28 @@
 				<dl class="divide-y divide-slate-100 text-sm">
 					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
 						<dt class="font-semibold text-slate-900">ชี้ที่ปุ่ม แล้วเปลี่ยนสี</dt>
-						<dd class="text-slate-600 tabular-nums">100ms</dd>
+						<dd class="text-slate-600 tabular-nums">150ms</dd>
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-						<dt class="font-semibold text-slate-900">เปิดเมนู เปิดปิดสวิตช์</dt>
-						<dd class="text-slate-600 tabular-nums">150–200ms</dd>
+						<dt class="font-semibold text-slate-900">เปิดปิดสวิตช์</dt>
+						<dd class="text-slate-600 tabular-nums">150ms</dd>
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-						<dt class="font-semibold text-slate-900">เปิดหน้าต่างซ้อนและแถบด้านข้าง</dt>
-						<dd class="text-slate-600 tabular-nums">300ms</dd>
+						<dt class="font-semibold text-slate-900">หน้าต่างซ้อน ช่องเลือก ปฏิทิน</dt>
+						<dd class="text-slate-600 tabular-nums">เปิดทันที ไม่มีเฟด</dd>
+					</div>
+					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+						<dt class="font-semibold text-slate-900">แถบด้านข้าง</dt>
+						<dd class="text-slate-600 tabular-nums">เปิด 500ms ปิด 300ms</dd>
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
 						<dt class="font-semibold text-slate-900">กดปุ่ม แล้วปุ่มขยับลง</dt>
 						<dd class="text-slate-600 tabular-nums">1px</dd>
 					</div>
 					<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
-						<dt class="font-semibold text-slate-900">จังหวะ เริ่มเร็วแล้วค่อยช้าลง</dt>
+						<dt class="font-semibold text-slate-900">จังหวะ เริ่มช้า เร็วตรงกลาง แล้วช้าลง</dt>
 						<dd class="text-slate-600 tabular-nums">
-							<code class="font-mono text-xs text-slate-500">cubic-bezier(0.16, 1, 0.3, 1)</code>
+							<code class="font-mono text-xs text-slate-500">cubic-bezier(0.4, 0, 0.2, 1)</code>
 						</dd>
 					</div>
 				</dl>
@@ -1895,7 +1905,7 @@
 					<ul class="divide-y divide-slate-100">
 						<li class="flex items-center justify-between gap-4 py-3">
 							<div class="min-w-0 space-y-0.5">
-								<p class="text-sm font-semibold text-slate-900">กล่องหัวข้อ หน้าต่างซ้อน</p>
+								<p class="text-sm font-semibold text-slate-900">กล่องหัวข้อ</p>
 								<code class="font-mono text-xs text-slate-500">rounded-2xl</code>
 							</div>
 							<Card.Root class="w-36 shrink-0 gap-3 rounded-2xl p-3 shadow-2xs sm:w-60 sm:p-4">
@@ -1916,7 +1926,9 @@
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
 							<div class="min-w-0 space-y-0.5">
-								<p class="text-sm font-semibold text-slate-900">การ์ด</p>
+								<p class="text-sm font-semibold text-slate-900">
+									การ์ด หน้าต่างซ้อน ช่องเลือกที่กางออก
+								</p>
 								<code class="font-mono text-xs text-slate-500">rounded-xl</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
@@ -1928,7 +1940,7 @@
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
 							<div class="min-w-0 space-y-0.5">
-								<p class="text-sm font-semibold text-slate-900">ปุ่ม</p>
+								<p class="text-sm font-semibold text-slate-900">ปุ่ม ปฏิทินที่เด้งขึ้น</p>
 								<code class="font-mono text-xs text-slate-500">rounded-lg</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
@@ -1938,23 +1950,19 @@
 						<li class="flex items-center justify-between gap-4 py-3">
 							<div class="min-w-0 space-y-0.5">
 								<p class="text-sm font-semibold text-slate-900">ช่องกรอก</p>
-								<code class="font-mono text-xs text-slate-500">rounded-lg</code>
+								<code class="font-mono text-xs text-slate-500">rounded-md</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
-								<Input
-									class="h-11 rounded-lg"
-									placeholder="ชื่อศูนย์"
-									aria-label="ตัวอย่างมุมโค้งช่องกรอก"
-								/>
+								<Input class="h-11" placeholder="ชื่อศูนย์" aria-label="ตัวอย่างมุมโค้งช่องกรอก" />
 							</div>
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
 							<div class="min-w-0 space-y-0.5">
 								<p class="text-sm font-semibold text-slate-900">ป้ายเล็ก</p>
-								<code class="font-mono text-xs text-slate-500">rounded-md</code>
+								<code class="font-mono text-xs text-slate-500">rounded-4xl</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
-								<Badge variant="secondary" class="rounded-md">SH001</Badge>
+								<Badge variant="secondary">SH001</Badge>
 							</div>
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
@@ -1998,24 +2006,50 @@
 							</li>
 							<li class="flex items-center justify-between gap-4 py-3">
 								<div class="min-w-0 space-y-0.5">
-									<p class="text-sm font-semibold text-slate-900">ตอนชี้การ์ด เมนูเลือก</p>
+									<p class="text-sm font-semibold text-slate-900">ตอนชี้การ์ด</p>
 									<code class="font-mono text-xs text-slate-500">shadow-xs</code>
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
 									<Card.Root
 										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-xs"
-										>เมนูเลือก</Card.Root
+										>การ์ด</Card.Root
 									>
 								</div>
 							</li>
 							<li class="flex items-center justify-between gap-4 py-3">
 								<div class="min-w-0 space-y-0.5">
-									<p class="text-sm font-semibold text-slate-900">หน้าต่างซ้อน</p>
+									<p class="text-sm font-semibold text-slate-900">ปฏิทินที่เด้งขึ้น</p>
 									<code class="font-mono text-xs text-slate-500">shadow-md</code>
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
 									<Card.Root
 										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-md"
+										>ปฏิทิน</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">ช่องเลือกที่กางออก</p>
+									<code class="font-mono text-xs text-slate-500">shadow-lg</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center p-0 text-sm text-slate-600 shadow-lg"
+										>ช่องเลือก</Card.Root
+									>
+								</div>
+							</li>
+							<li class="flex items-center justify-between gap-4 py-3">
+								<div class="min-w-0 space-y-0.5">
+									<p class="text-sm font-semibold text-slate-900">
+										หน้าต่างซ้อน ไม่มีเงา มีแค่เส้นขอบบาง
+									</p>
+									<code class="font-mono text-xs text-slate-500">ring-1 ring-foreground/10</code>
+								</div>
+								<div class="flex w-36 shrink-0 justify-center">
+									<Card.Root
+										class="h-16 w-36 items-center justify-center border-0 p-0 text-sm text-slate-600 shadow-none ring-1 ring-foreground/10"
 										>หน้าต่างซ้อน</Card.Root
 									>
 								</div>
@@ -2040,11 +2074,11 @@
 							<li class="flex items-center justify-between gap-4 py-3">
 								<div class="min-w-0 space-y-0.5">
 									<p class="text-sm font-semibold text-slate-900">ช่องกรอก</p>
-									<code class="font-mono text-xs text-slate-500">border-slate-300</code>
+									<code class="font-mono text-xs text-slate-500">border-input</code>
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
 									<Input
-										class="h-11 border-slate-300"
+										class="h-11"
 										placeholder="ชื่อศูนย์"
 										aria-label="ตัวอย่างเส้นขอบช่องกรอก"
 									/>
@@ -2064,7 +2098,9 @@
 							</li>
 							<li class="flex items-center justify-between gap-4 py-3">
 								<div class="min-w-0 space-y-0.5">
-									<p class="text-sm font-semibold text-slate-900">กรอบตอนใช้คีย์บอร์ด</p>
+									<p class="text-sm font-semibold text-slate-900">
+										กรอบตอนใช้คีย์บอร์ด (ต้องใส่เอง)
+									</p>
 									<code class="font-mono text-xs text-slate-500"
 										>ring-2 ring-slate-900 ring-offset-2</code
 									>
