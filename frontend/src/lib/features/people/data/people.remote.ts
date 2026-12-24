@@ -945,7 +945,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.repo.put(touch({ ...latest, status: derived }));
 	}
 
-	/** The open family a merged one ended up in; any other family is returned as it is. */
+	/** The family a merged one ended up in; any other family is returned as it is. */
 	private async followMerges(household: Household): Promise<Household> {
 		const seen = new Set<string>();
 		let current = household;
@@ -1773,6 +1773,15 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
 			}
 			existingEvacuees.push(existing);
+		}
+		// A cancelled family reopens for its own members (CR-112 A1-5), including one still linked to
+		// a family merged into it; nobody else can be added to it (A1-2).
+		const ownIds = [targetHouseholdId, effectiveHouseholdId];
+		if (
+			existingHousehold &&
+			!existingEvacuees.some((e) => e?.household_id && ownIds.includes(e.household_id))
+		) {
+			assertHouseholdEditable(existingHousehold);
 		}
 		// FR-41: the stored doc, not the form, decides who already has consent.
 		const consentPlans = planMemberConsents(

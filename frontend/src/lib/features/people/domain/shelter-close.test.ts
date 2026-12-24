@@ -203,6 +203,10 @@ describe('CR-219 FR-5 / FR-6b — deriveShelterCloseHousehold', () => {
 		});
 	});
 
+	it('leaves a merged household merged (CR-112 A1-4)', () => {
+		expect(deriveShelterCloseHousehold({ ...hh, status: 'merged' }, ['checked_out'])).toBeNull();
+	});
+
 	it('returns null when nothing changes', () => {
 		expect(
 			deriveShelterCloseHousehold(

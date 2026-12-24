@@ -2867,6 +2867,25 @@ describe('submitFamilyReportIn', () => {
 			});
 		});
 
+		it.each([
+			['takes back its own member', true],
+			['refuses people from outside', false]
+		])('a cancelled family %s', async (_title, belongs) => {
+			const hh = await repo.createHousehold(
+				{ label: 'ยกเลิก', head_evacuee_id: null, status: 'pre_registered' },
+				ctx
+			);
+			const person = await repo.createEvacuee(evInput(), ctx);
+			await memoryRepo.put({ ...person, household_id: belongs ? hh._id : null });
+			await memoryRepo.put({ ...hh, status: 'cancelled' });
+
+			const reporting = reportIn(hh._id, person._id);
+
+			if (belongs) await reporting;
+			else await expect(reporting).rejects.toThrow(/ถูกยกเลิก/);
+			expect((await repo.getHousehold(hh._id))?.status).toBe(belongs ? 'arriving' : 'cancelled');
+		});
+
 		it('refuses when the family it joined cannot be found', async () => {
 			const { source, late } = await mergedPair();
 			const doc = (await repo.getHousehold(source))!;
