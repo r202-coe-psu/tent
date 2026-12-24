@@ -55,8 +55,14 @@ function renderCard(
 	{
 		searchExcluded = false,
 		consent,
-		householdMembers
-	}: { searchExcluded?: boolean; consent?: EvacueeConsent; householdMembers?: Evacuee[] } = {}
+		householdMembers,
+		shelterStatus = 'open'
+	}: {
+		searchExcluded?: boolean;
+		consent?: EvacueeConsent;
+		householdMembers?: Evacuee[];
+		shelterStatus?: string;
+	} = {}
 ) {
 	const previous = langState.current;
 	langState.current = language;
@@ -67,6 +73,7 @@ function renderCard(
 				householdMembers,
 				profileHref: (id: string) => `/profile/${id}`,
 				readonly: false,
+				shelterStatus,
 				getAuthorContext: () => ({ shelterCode: 'SH001', createdBy: 'staff-1' })
 			}
 		}).body;
@@ -212,5 +219,20 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(choice(html, 'main')).not.toContain('text-emerald-800');
 		expect(choice(html, 'health')).toContain('ไม่ยินยอม (ระบบเติม)');
 		expect(choice(html, 'health')).not.toContain('text-red-800');
+	});
+
+	const switchTag = (body: string) =>
+		body.match(/<button[^>]*aria-label="แสดงในระบบค้นหาญาติ"[^>]*>/)![0];
+	const isDisabled = (body: string) => /\sdisabled(=""|\s|>)/.test(switchTag(body));
+
+	it('blocks showing a hidden person again in a closed shelter (#1092)', () => {
+		const body = renderCard('th', { searchExcluded: true, shelterStatus: 'closed' });
+		expect(isDisabled(body)).toBe(true);
+		expect(body).toContain('ศูนย์ปิดแล้ว จึงเปิดแสดงในระบบค้นหาญาติไม่ได้');
+	});
+
+	it('still allows hiding in a closed shelter, and showing in an open one', () => {
+		expect(isDisabled(renderCard('th', { shelterStatus: 'closed' }))).toBe(false);
+		expect(isDisabled(renderCard('th', { searchExcluded: true }))).toBe(false);
 	});
 });

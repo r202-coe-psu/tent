@@ -62,10 +62,12 @@ PUBLIC_STAY_STATUSES = frozenset(
 )
 
 
-#: The only stays the anonymous public search returns (decision sync 2026-11-24): people
-#: physically in a shelter. Pre-registered, arriving, moved-out and cancelled people are hidden.
-#: Mirrors `isInShelterStatus` in the frontend public-portal feature.
-PUBLIC_SEARCH_VISIBLE_STATUSES = frozenset({"active", "room_confirmed", "temporary_leave"})
+#: The only stays the anonymous public search returns (decision sync 2026-11-24, CR-183 A1):
+#: people in a shelter, plus those who checked out. Pre-registered, arriving, transferred,
+#: deceased and cancelled people are hidden. A search-excluded person has no projected row.
+PUBLIC_SEARCH_VISIBLE_STATUSES = frozenset(
+    {"active", "room_confirmed", "temporary_leave", "checked_out"}
+)
 
 
 def map_public_status(stay_status: str) -> str:
@@ -167,7 +169,7 @@ class EvacueeUseCase:
     ) -> SearchResponse:
         """`POST /public/v1/occupants` (CR-231): the audit is fail-closed (503, no results).
 
-        Only people in a shelter are returned, without their household (decision sync 2026-11-24).
+        Returns people in a shelter or checked out, without their household (CR-183 A1).
         """
         parsed, persons = await self._parse_and_find(
             raw_query, only_statuses=PUBLIC_SEARCH_VISIBLE_STATUSES

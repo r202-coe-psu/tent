@@ -10,7 +10,7 @@
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import EvacueeProfileCard from './evacuee-profile-card.svelte';
 	import { formatPersonName, type Evacuee } from '../../domain/people';
-	import { showingNeedsFullNotice } from '../../domain/search-visibility';
+	import { canShowInSearch, showingNeedsFullNotice } from '../../domain/search-visibility';
 	import { useSetSearchVisibility } from '../../application/queries';
 
 	let {
@@ -18,6 +18,7 @@
 		householdMembers = [],
 		profileHref,
 		readonly,
+		shelterStatus,
 		getAuthorContext
 	}: {
 		evacuee: Evacuee;
@@ -26,6 +27,8 @@
 		/** Profile URL of another evacuee, on the same surface as this page. */
 		profileHref: (evacueeId: string) => string;
 		readonly: boolean;
+		/** The shelter's operation status; `undefined` while it loads. */
+		shelterStatus: string | null | undefined;
 		getAuthorContext: () => AuthorContext;
 	} = $props();
 
@@ -47,6 +50,8 @@
 		href: profileHref(person._id)
 	});
 	const visible = $derived(!evacuee.privacy?.search_excluded);
+	const closed = $derived(shelterStatus === 'closed');
+	const showBlocked = $derived(!visible && !canShowInSearch(shelterStatus));
 	let pending = $state<boolean | null>(null);
 	const dialogOpen = $derived(pending !== null);
 	const needsNotice = $derived(pending !== null && showingNeedsFullNotice(evacuee, pending));
@@ -87,11 +92,14 @@
 			<Switch
 				aria-label={consent.summary.search}
 				class="after:-inset-y-3.5"
-				disabled={readonly || mutation.isPending}
+				disabled={readonly || mutation.isPending || showBlocked}
 				bind:checked={() => visible, (next) => (pending = next)}
 			/>
 		{/snippet}
 	</ConsentRecord>
+	{#if closed && !visible}
+		<p class="mt-3 text-sm text-slate-500">{t.closedShowBlocked}</p>
+	{/if}
 </EvacueeProfileCard>
 
 <AlertDialog.Root
@@ -106,6 +114,9 @@
 				{t.confirmDescription}
 			</AlertDialog.Description>
 		</AlertDialog.Header>
+		{#if closed && pending === false}
+			<p class="text-sm font-medium text-slate-900">{t.closedHideWarning}</p>
+		{/if}
 		{#if needsNotice}
 			<div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
 				<p class="font-semibold text-slate-900">{consent.heading}</p>

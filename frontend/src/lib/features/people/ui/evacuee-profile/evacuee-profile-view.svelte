@@ -61,7 +61,7 @@
 		HouseholdVehicle,
 		MovementAction
 	} from '$lib/features/people';
-	import { useShelter } from '$lib/features/shelters';
+	import { resolveOperationStatus, useShelter } from '$lib/features/shelters';
 	import { imageRepository, useSaveImage } from '$lib/features/images';
 	import { now } from '$lib/db/model';
 	import type { CropRect } from '$lib/utils/image-compress';
@@ -1133,6 +1133,7 @@
 								{householdMembers}
 								profileHref={memberProfileHref}
 								readonly={profileReadonly}
+								shelterStatus={shelterQuery.data && resolveOperationStatus(shelterQuery.data)}
 								{getAuthorContext}
 							/>
 						{/if}
