@@ -14,6 +14,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { langState } from '$lib/states/i18n.svelte';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import type { Snippet } from 'svelte';
 
 	let {
@@ -25,7 +26,7 @@
 		max,
 		invalid = false,
 		describedby,
-		format = (iso: string) => iso,
+		format = formatThaiShortDate,
 		footer,
 		class: className = ''
 	}: {
@@ -39,7 +40,7 @@
 		max?: string;
 		invalid?: boolean;
 		describedby?: string;
-		/** How the chosen day reads on the button; defaults to `YYYY-MM-DD`. */
+		/** How the chosen day reads on the button; defaults to a numeric พ.ศ. date (`5/9/2569`). */
 		format?: (iso: string) => string;
 		/** Extra controls under the calendar (e.g. a "no day" choice); `close` shuts the popover. */
 		footer?: Snippet<[close: () => void]>;
@@ -90,7 +91,7 @@
 	<Popover.Content class="w-auto p-0">
 		<Calendar
 			type="single"
-			locale={langState.current === 'en' ? 'en-US' : 'th-TH'}
+			locale={langState.current === 'en' ? 'en-US-u-ca-buddhist' : 'th-TH'}
 			weekdayFormat={langState.current === 'en' ? 'short' : 'narrow'}
 			value={selected}
 			{minValue}

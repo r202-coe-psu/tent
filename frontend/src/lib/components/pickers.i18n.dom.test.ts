@@ -7,9 +7,9 @@ import DatePicker from './date-picker.svelte';
 
 let instance: ReturnType<typeof mount> | null = null;
 
-function show(component: typeof TimePicker | typeof DatePicker, language: 'th' | 'en') {
+function show(component: typeof TimePicker | typeof DatePicker, language: 'th' | 'en', value = '') {
 	langState.current = language;
-	instance = mount(component as typeof TimePicker, { target: document.body, props: {} });
+	instance = mount(component as typeof TimePicker, { target: document.body, props: { value } });
 	flushSync();
 	return document.body.textContent ?? '';
 }
@@ -57,5 +57,24 @@ describe('DatePicker', () => {
 
 	it('keeps the Thai default placeholder when the language is TH', () => {
 		expect(show(DatePicker, 'th')).toContain('เลือกวันที่');
+	});
+
+	it.each(['th', 'en'] as const)('shows the chosen day in พ.ศ. when the language is %s', (lang) => {
+		const text = show(DatePicker, lang, '2026-09-05');
+		expect(text).toContain('5/9/2569');
+		expect(text).not.toContain('2026');
+	});
+
+	it.each([
+		['th', 'กันยายน'],
+		['en', 'September']
+	] as const)('heads the calendar with a พ.ศ. year when the language is %s', (lang, month) => {
+		show(DatePicker, lang, '2026-09-05');
+		document.body.querySelector('button')!.click();
+		flushSync();
+		const heading = document.body.querySelector('[data-calendar-header]')?.textContent ?? '';
+		expect(heading).toContain(month);
+		expect(heading).toContain('2569');
+		expect(heading).not.toContain('2026');
 	});
 });
