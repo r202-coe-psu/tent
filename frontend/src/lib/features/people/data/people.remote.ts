@@ -5,6 +5,7 @@ import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
+import { ConflictError } from '$lib/utils/errors';
 import { buildAuditEntry } from '$lib/features/shared';
 import { createAuditedRepository } from '$lib/features/shared/client';
 import {
@@ -943,6 +944,21 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		if (derived === latest.status) return;
 		await this.repo.put(touch({ ...latest, status: derived }));
+	}
+
+	/** Saves a change on top of the stored family, again if someone else saves it in between. */
+	private async putOverLatest(
+		household: Household,
+		change: (latest: Household) => Household
+	): Promise<Household> {
+		for (let retries = 2; ; retries--) {
+			const latest = (await this.repo.get<Household>(household._id)) ?? household;
+			try {
+				return await this.repo.put(change(latest));
+			} catch (err) {
+				if (!(err instanceof ConflictError) || retries === 0) throw err;
+			}
+		}
 	}
 
 	/** The family a merged one ended up in; any other family is returned as it is. */
@@ -2001,10 +2017,17 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!targetSaved && !sourceSaved) {
 			throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
 		}
-		const updatedTarget = targetSaved
-			? savedTarget
-			: await this.repo.put(withBelongings(await latest(targetHh)));
-		if (!sourceSaved) await this.repo.put(asMerged(await latest(sourceHh)));
+		let updatedTarget = savedTarget;
+		if (!targetSaved) {
+			try {
+				updatedTarget = await this.putOverLatest(targetHh, withBelongings);
+			} catch (err) {
+				// A source left `merged` could not be merged again, and its belongings would be stuck.
+				if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
+				throw err;
+			}
+		}
+		if (!sourceSaved) await this.putOverLatest(sourceHh, asMerged);
 
 		await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
 		await this.refreshDerivedHouseholdStatus(targetHouseholdId);

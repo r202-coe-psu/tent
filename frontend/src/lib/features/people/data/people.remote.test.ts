@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { ConflictError } from '$lib/utils/errors';
 import { createInMemoryRepository } from '$lib/db/in-memory-repository';
 import { isAuditEntry } from '$lib/features/shared';
 
@@ -482,6 +483,44 @@ describe('PeopleRemoteRepository', () => {
 					expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
 				}
 			);
+
+			it('keeps trying the target through more than one conflict', async () => {
+				const ids = await pair();
+				conflictOn(ids.target);
+				const put = memoryRepo.put.bind(memoryRepo);
+				let conflicts = 2;
+				memoryRepo.put = async (doc) => {
+					if (doc._id === ids.target && conflicts-- > 0) throw new ConflictError();
+					return put(doc);
+				};
+
+				await repo.mergeHouseholds(ids.source, ids.target, ctx);
+
+				expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+			});
+
+			it('reopens the source when the target cannot be saved, so the merge can be retried', async () => {
+				const ids = await pair();
+				conflictOn(ids.target);
+				const put = memoryRepo.put.bind(memoryRepo);
+				let down = true;
+				memoryRepo.put = async (doc) => {
+					if (down && doc._id === ids.target) throw new Error('offline');
+					return put(doc);
+				};
+
+				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow('offline');
+				const reopened = (await repo.getHousehold(ids.source))!;
+				expect(reopened.status).not.toBe('merged');
+				expect(reopened.merged_to_household_id ?? null).toBeNull();
+				expect(reopened.pets).toHaveLength(1);
+
+				down = false;
+				memoryRepo.bulkDocs = async (docs) => Promise.all(docs.map((doc) => memoryRepo.put(doc)));
+				await repo.mergeHouseholds(ids.source, ids.target, ctx);
+				expect((await repo.getHousehold(ids.source))?.status).toBe('merged');
+				expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+			});
 
 			it('reports a failure when neither was saved', async () => {
 				const ids = await pair();
