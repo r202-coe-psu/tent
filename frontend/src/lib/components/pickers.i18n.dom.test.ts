@@ -4,6 +4,7 @@ import { flushSync, mount, unmount } from 'svelte';
 import { langState } from '$lib/states/i18n.svelte';
 import TimePicker from './time-picker.svelte';
 import DatePicker from './date-picker.svelte';
+import { DateRangePicker } from './ui/date-picker';
 
 let instance: ReturnType<typeof mount> | null = null;
 
@@ -76,5 +77,17 @@ describe('DatePicker', () => {
 		expect(heading).toContain(month);
 		expect(heading).toContain('2569');
 		expect(heading).not.toContain('2026');
+	});
+});
+
+describe('DateRangePicker', () => {
+	it.each([
+		['both days', '2026-12-01', '2026-12-07', '1/12/2569 – 7/12/2569'],
+		['a range across years', '2025-12-30', '2026-01-02', '30/12/2568 – 2/1/2569'],
+		['only the start day', '2026-12-01', '', '1/12/2569 – …']
+	])('shows %s in พ.ศ. on the button', (_case, from, to, label) => {
+		instance = mount(DateRangePicker, { target: document.body, props: { from, to } });
+		flushSync();
+		expect(document.body.querySelector('button')?.textContent?.trim()).toBe(label);
 	});
 });
