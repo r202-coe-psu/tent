@@ -3,7 +3,7 @@ id: draft # draft (ตอน proposed) -> เปลี่ยนเป็น CR-N
 title: แจ้งเหตุที่ไม่มีสิทธิ์ใช้งานที่ /portal และแยกตัวกรองบัญชีตามสิทธิ์ (amend CR-221)
 status: proposed
 date: 2026-11-30
-updated: 2026-12-23
+updated: 2026-12-24
 requested_by: "@mhapong (#1077)"
 decided_by: <รอ @fishcanwalk>
 layer: volatile
@@ -17,6 +17,7 @@ affects:
   - frontend/src/lib/features/volunteers/domain/volunteer-access-status.ts, ui/volunteer-filter-bar.svelte, ui/people-tab.svelte
   - frontend/src/lib/features/volunteers/ui/volunteer-account-badge.svelte (A3-6)
   - frontend/src/lib/server/user-service.ts (A3-7: `updateUser` ถอน role / grant เมื่อปิดบัญชี), frontend/src/lib/features/volunteers/ui/volunteer-access-actions.svelte (A3-9), frontend/scripts/ (A3-10 script migration ใหม่)
+  - docs/data/api-contract.md (`GET /api/v1/me/access-notice`, `PUT /api/v1/users` field `active`)
   - docs/data/schema.md (§2.12 audit `role_grant.revoked` เพิ่ม `context.cause: account_disabled`)
   - ไม่เปลี่ยนรูป doc ไม่ bump schema_v
 why: บัญชีที่สิทธิ์สิ้นสุดแล้วยัง login ได้แต่เห็นเมนูว่างโดยไม่รู้เหตุ และตัวกรอง "มีบัญชีแล้ว" นับคนที่ใช้ระบบไม่ได้แล้วรวมอยู่ (#1077)
@@ -99,7 +100,7 @@ portal จิตอาสาแสดงสถานะสิทธิ์ต่�
   - ขอบเขต: ทุกบัญชีที่ปิดด้วย `active: false` (ผู้ใช้ตัดสิน 2026-12-17 ให้รวมบัญชีเจ้าหน้าที่)
 - **A3-8 เปิดบัญชีกลับไม่คืนตำแหน่ง:** `active` เท็จ → จริง เปลี่ยนแค่ `active` ตำแหน่งที่ถอนไปแล้วไม่ถูกกู้ ต้องออกสิทธิ์ใหม่ตามขั้นตอนปกติ (ยืนยันตัวตนก่อนตาม FR-15)
 - **A3-9 ปุ่มและป้ายของบัญชีที่ถูกปิด (แก้ FR-9):** บัญชีที่ SA ปิดไม่มีตำแหน่งในศูนย์ใด (บัญชีเจ้าหน้าที่ที่ SM ปิดยังมีตำแหน่งของศูนย์อื่น) ป้ายยังเป็น "บัญชีถูกปิดใช้งาน" ปุ่ม "จัดการบัญชีผู้ใช้" เฉพาะ SA ไป `/system-management/users/<ชื่อ>` (ไม่ล็อกศูนย์) เหมือน `lapsed` SM ไม่มีปุ่ม แสดง "ผู้ดูแลระบบเป็นผู้จัดการบัญชีนี้" ตัวกรอง "บัญชีถูกปิดใช้งาน" (A3-5) จึงตรงกับบัญชีที่ถูกปิดทุกบัญชี
-- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-account-roles` (`frontend/scripts/migrate-closed-account-roles.ts`) หา `_users` ที่ `active: false` (ยกเว้นบัญชี replication `repl:SHxxx`) และยังมี role ของศูนย์หรือ `role_grants` แล้วถอนให้เฉพาะบัญชีจิตอาสาทุกบัญชี และบัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์ศูนย์เดียว · บัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์หลายศูนย์ (นับ `edge_shelters` ด้วย) script แสดงรายชื่อและไม่แก้ เพราะข้อมูลบอกไม่ได้ว่า SA หรือ SM เป็นผู้ปิด ให้ SA ตัดสินทีละบัญชี · เขียน audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (บัญชีที่ไม่มีตำแหน่งเหลือถูกข้าม) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
+- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-account-roles` (`frontend/scripts/migrate-closed-account-roles.ts`) หา `_users` ที่ `active: false` (ยกเว้นบัญชี replication `repl:SHxxx`) และยังมี role ของศูนย์หรือ `role_grants` แล้วถอนให้เฉพาะบัญชีจิตอาสาทุกบัญชี และบัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์ศูนย์เดียว · บัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์หลายศูนย์ (นับ `edge_shelters` ด้วย) script แสดงรายชื่อและไม่แก้ เพราะข้อมูลบอกไม่ได้ว่า SA หรือ SM เป็นผู้ปิด ให้ SA ตัดสินทีละบัญชี (ถอนบางศูนย์: แก้ที่หน้าผู้ใช้ส่วนกลาง · ถอนทั้งหมด: หน้านั้นและ `PUT` แบบส่ง `roles` เหลือ 0 ศูนย์ไม่ได้ ให้ SA ส่ง `PUT /api/v1/users` `active: true` แล้ว `active: false` ติดกัน การปิดโดย SA ถอนทุกศูนย์พร้อม audit ตาม A3-7 บัญชีเข้าสู่ระบบได้ช่วงสั้น ๆ ระหว่างสองคำสั่ง · คงตำแหน่งไว้: ไม่ต้องทำอะไร) · เขียน audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (บัญชีที่ไม่มีตำแหน่งเหลือถูกข้าม) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
 - **ไม่เปลี่ยน:** sweep ของ worker (`role_grants.py`) · กล่องแจ้งเหตุที่ `/portal` (บัญชีที่ถูกปิดล็อกอินไม่ได้อยู่แล้ว) · SM ปิดบัญชีจิตอาสาไม่ได้ (FR-23 เดิม)
 
 ## Why
@@ -144,3 +145,4 @@ A3-1 ถึง A3-6 ไม่มี (ไม่มี field ใหม่) · A3-1
 - 2026-12-22 — ผู้ใช้ตัดสิน (review PR #1612): กล่องแจ้งเหตุแสดงสองภาษาตามภาษาที่เลือกที่ `/portal` (A3-2)
 - 2026-12-22 — ผู้ใช้ตัดสิน (review PR #1612): SM ปิดบัญชีเจ้าหน้าที่ถอนเฉพาะศูนย์ตัวเอง (แก้ A3-7) SA ปิดยังถอนทุกศูนย์ · ขอบเขต script A3-10 รอตัดสิน · A3-6 ปรับให้ตรงกับป้ายแบบย่อในแท็บรายชื่อที่มาจาก #1520 หลัง merge develop
 - 2026-12-23 — ผู้ใช้ตัดสิน (review PR #1612 รอบ 4): ขอบเขต script A3-10 = บัญชีจิตอาสาทุกบัญชี และเจ้าหน้าที่ศูนย์เดียว · เจ้าหน้าที่หลายศูนย์ script แสดงรายชื่อให้ SA ตัดสินและไม่แก้ (แทนที่ขอบเขต "ทุกบัญชี" ของ 2026-12-17) · A3-7 เพิ่มคำอธิบายกรณีไม่เหลือตำแหน่งในศูนย์ (บันทึกพฤติกรรมที่มีอยู่ ไม่เปลี่ยนกติกา)
+- 2026-12-24 — review PR #1612: A3-10 เพิ่มขั้นตอนที่ SA ใช้กับบัญชีที่ script ไม่แก้ · เพิ่ม `GET /api/v1/me/access-notice` และผลของ `active: false` ใน `docs/data/api-contract.md` (บันทึกพฤติกรรมตาม CR นี้ ไม่เปลี่ยนกติกา)

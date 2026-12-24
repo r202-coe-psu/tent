@@ -96,10 +96,6 @@ export function rosterAccessStatus(
 	return volunteerAccessStatus(volunteer, account ? [account] : []);
 }
 
-export function hasVolunteerAccount(status: VolunteerAccessStatus): boolean {
-	return status.kind !== 'none';
-}
-
 /**
  * The people tab's account filter (#1077, CR-221 A3-5): an account that holds a role here is kept
  * apart from one whose grant expired or was revoked, and an account a system admin switched off
@@ -116,7 +112,8 @@ export function matchesAccountFilter(
 		case '':
 			return true;
 		case 'has_access':
-			return status.kind === 'active';
+			// `roles: null` is "not known yet", not "holds a role".
+			return status.kind === 'active' && status.roles !== null;
 		case 'no_access':
 			return status.kind === 'lapsed';
 		case 'disabled':

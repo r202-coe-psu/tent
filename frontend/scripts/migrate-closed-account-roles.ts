@@ -12,7 +12,11 @@
  * Scope (A3-10): every closed volunteer account, and a closed staff account of a single shelter. A
  * closed staff account that holds or ever held several shelters is listed and never written: a
  * manager's close takes only their own shelter (A3-7) and the account does not say who closed it.
- * A system admin decides those one by one, on the account's page under system-management.
+ * A system admin decides those one by one. To take some shelters' roles and keep others, edit the
+ * account under system-management. Neither that form nor `PUT /api/v1/users` `roles` can leave an
+ * account with no shelter, so to take them all open the account and close it again as a system
+ * admin (`PUT /api/v1/users` `active: true`, then `active: false`): that close takes every
+ * shelter's roles and writes their audits (A3-7). Leaving the roles in place needs no action.
  *
  * Run it after the code that closes accounts the new way is deployed (staging before production,
  * central before edge), so no account is closed with the old code in between.

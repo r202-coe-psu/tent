@@ -35,7 +35,11 @@ export async function readMyAccessNotice(
 			try {
 				const ending = (await deps.endings(shelter.code, [name])).get(name);
 				return ending ? { shelter, ending } : null;
-			} catch {
+			} catch (err) {
+				console.error('[access-notice] grant audits not read', {
+					shelter_code: shelter.code,
+					error: err instanceof Error ? err.message : String(err)
+				});
 				return null;
 			}
 		})

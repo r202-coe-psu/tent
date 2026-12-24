@@ -735,6 +735,24 @@ describe('coordinator role grants on _users (#955)', () => {
 				expect(db[key('staff@example.com')].roles).toEqual(other);
 			});
 
+			it('lets a system admin clear a closed account by reopening and closing it (A3-10)', async () => {
+				seed('staff@example.com', {
+					personnel_type: 'staff',
+					active: false,
+					roles: [...granted, 'shelter:SH002', permanent],
+					role_grants: [grant()]
+				});
+				await updateUser('staff@example.com', { active: true }, sa, noCheck);
+				await updateUser('staff@example.com', { active: false }, sa, noCheck);
+				const after = db[key('staff@example.com')];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual([]);
+				expect(after.role_grants).toEqual([]);
+				expect(audits().map((a) => a.db)).toEqual(
+					expect.arrayContaining(['shelter_sh001', 'shelter_sh002'])
+				);
+			});
+
 			it('keeps a role that is not a shelter capability on a closed account', async () => {
 				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, 'SH001:other'] });
 				await updateUser('staff@example.com', { active: false }, sa, noCheck);

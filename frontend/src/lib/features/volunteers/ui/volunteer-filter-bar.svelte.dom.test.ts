@@ -90,7 +90,7 @@ describe('VolunteerFilterBar (#1520)', () => {
 			shiftStatus: 'checked_in',
 			source: 'walk_in',
 			personnelType: 'staff',
-			account: 'has_account'
+			account: 'has_access'
 		});
 		clearButton().click();
 		flushSync();

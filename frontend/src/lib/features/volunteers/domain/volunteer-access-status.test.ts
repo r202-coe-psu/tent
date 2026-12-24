@@ -9,7 +9,6 @@ import {
 	closeProfileAccessNotice,
 	closeProfileBlockedReason,
 	rosterAccessStatus,
-	hasVolunteerAccount,
 	volunteerAccessStatus,
 	type VolunteerAccount
 } from './volunteer-access-status';
@@ -55,19 +54,19 @@ describe('volunteerAccessStatus', () => {
 	it('is lapsed when the account holds nothing here any more', () => {
 		const s = volunteerAccessStatus(vol, [account()]);
 		expect(s).toEqual({ kind: 'lapsed', loginName: 'a@x.com', lastEnded: null });
-		expect(hasVolunteerAccount(s)).toBe(true);
+		expect(s.kind).not.toBe('none');
 	});
 
 	it('returns none without an account', () => {
 		const s = volunteerAccessStatus({ _id: 'V-1' }, [account({ volunteer_id: 'V-2' })]);
 		expect(s).toEqual({ kind: 'none' });
-		expect(hasVolunteerAccount(s)).toBe(false);
+		expect(s.kind).toBe('none');
 	});
 
 	it('flags a deactivated account', () => {
 		const s = volunteerAccessStatus(vol, [account({ active: false })]);
 		expect(s).toEqual({ kind: 'deactivated', loginName: 'a@x.com', roles: [] });
-		expect(hasVolunteerAccount(s)).toBe(true);
+		expect(s.kind).not.toBe('none');
 	});
 
 	describe('accounts not known yet', () => {

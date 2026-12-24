@@ -43,7 +43,12 @@ export function parseMigrationArgs(argv: readonly string[]): MigrationArgs {
 	return { ok: true, write };
 }
 
-type RoleGrantLike = { shelter_code: string; role: string; expires_at?: string | null };
+type RoleGrantLike = {
+	shelter_code: string;
+	role: string;
+	expires_at?: string | null;
+	granted_by?: string;
+};
 
 export interface ClosedAccountDoc {
 	_id: string;
@@ -62,6 +67,8 @@ export interface ClosedRoleAudit {
 	shelter_code: string;
 	role: string;
 	expires_at: string | null;
+	/** Who issued the grant, when there was one (CR-221 FR-19). */
+	granted_by?: string;
 }
 
 export type ClosedAccountPlan<T extends ClosedAccountDoc> = {
@@ -117,11 +124,15 @@ export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 		...roles.flatMap((r) => parseCompoundCapability(r)?.code ?? [])
 	]);
 	const audits = [...codes].flatMap((code) =>
-		capabilitiesForShelter(roles, code).map((role) => ({
-			shelter_code: code,
-			role,
-			expires_at: grants.find((g) => g.shelter_code === code && g.role === role)?.expires_at ?? null
-		}))
+		capabilitiesForShelter(roles, code).map((role) => {
+			const grant = grants.find((g) => g.shelter_code === code && g.role === role);
+			return {
+				shelter_code: code,
+				role,
+				expires_at: grant?.expires_at ?? null,
+				...(grant?.granted_by ? { granted_by: grant.granted_by } : {})
+			};
+		})
 	);
 	return {
 		doc: {
@@ -132,7 +143,13 @@ export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 			edge_shelters: mergeEdgeShelters(doc.edge_shelters, roles)
 		},
 		audits,
-		removed: roles.filter((r) => !kept.includes(r))
+		removed: [
+			...roles.filter((r) => !kept.includes(r)),
+			// A grant whose role is already gone owes no audit; name it so the report is not empty.
+			...grants
+				.filter((g) => !new Set<string>(capabilitiesForShelter(roles, g.shelter_code)).has(g.role))
+				.map((g) => `grant ${g.shelter_code}:${g.role}`)
+		]
 	};
 }
 
@@ -154,6 +171,7 @@ export function closedRoleAuditDoc(
 		context: {
 			role: audit.role,
 			expires_at: audit.expires_at,
+			...(audit.granted_by ? { granted_by: audit.granted_by } : {}),
 			actor: MIGRATION_ACTOR,
 			cause: 'account_disabled'
 		},

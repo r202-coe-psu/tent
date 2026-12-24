@@ -276,7 +276,7 @@
 				selectedShelterCode={selectedCode}
 				features={menu.features}
 				{username}
-				emptyNotice={holdsNoShelterRole(roles) ? accessNotice : undefined}
+				emptyNotice={authStore.user && holdsNoShelterRole(roles) ? accessNotice : undefined}
 			/>
 		</main>
 	</div>

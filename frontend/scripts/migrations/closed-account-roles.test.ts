@@ -83,6 +83,13 @@ describe('planClosedAccountRoles (CR A3-10)', () => {
 		const plan = planClosedAccountRoles(doc());
 		expect(planClosedAccountRoles(plan!.doc)).toBeNull();
 	});
+
+	it('names a grant left without its role, which owes no audit', () => {
+		const plan = planClosedAccountRoles(doc({ roles: [], edge_shelters: [] }));
+		expect(plan?.removed).toEqual(['grant SH001:kitchen_staff']);
+		expect(plan?.audits).toEqual([]);
+		expect(plan?.doc.role_grants).toEqual([]);
+	});
 });
 
 describe('ambiguousShelters (CR A3-10)', () => {
@@ -123,6 +130,26 @@ describe('ambiguousShelters (CR A3-10)', () => {
 });
 
 describe('closedRoleAuditDoc', () => {
+	it('keeps who issued a grant it takes back (CR-221 FR-19)', () => {
+		const plan = planClosedAccountRoles(
+			doc({
+				role_grants: [
+					{
+						shelter_code: 'SH001',
+						role: 'kitchen_staff',
+						expires_at: '2026-12-31T00:00:00Z',
+						granted_by: 'vc01'
+					}
+				]
+			})
+		);
+		const [issued, permanent] = plan!.audits.map((audit) =>
+			closedRoleAuditDoc('vol@example.com', audit, '01ABC', '2026-12-17T00:00:00.000Z')
+		);
+		expect(issued.context).toMatchObject({ role: 'kitchen_staff', granted_by: 'vc01' });
+		expect(permanent.context).not.toHaveProperty('granted_by');
+	});
+
 	it('writes the role_grant.revoked audit with the account_disabled cause', () => {
 		const out = closedRoleAuditDoc(
 			'vol@example.com',

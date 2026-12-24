@@ -276,6 +276,26 @@
 				? volunteersQuery.error.message
 				: 'เกิดข้อผิดพลาด'}
 		</p>
+	{:else if accountFilter && canReadAccounts && !accounts}
+		<!-- Without the accounts the filter would answer wrongly, so say why there is no list. -->
+		{#if accountsQuery.isError}
+			<div
+				role="alert"
+				class="flex flex-col items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			>
+				<p>โหลดข้อมูลบัญชีไม่สำเร็จ จึงยังกรองตามบัญชีไม่ได้</p>
+				<Button variant="outline" size="sm" onclick={() => accountsQuery.refetch()}>
+					ลองอีกครั้ง
+				</Button>
+			</div>
+		{:else}
+			<p
+				role="status"
+				class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+			>
+				กำลังโหลดข้อมูลบัญชี…
+			</p>
+		{/if}
 	{:else if filteredVolunteers.length === 0}
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
