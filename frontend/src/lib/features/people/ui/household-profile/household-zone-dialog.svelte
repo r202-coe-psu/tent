@@ -3,7 +3,9 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleMinus from '@lucide/svelte/icons/circle-minus';
 	import { ZONE_TYPE_LABELS, type ZoneType } from '$lib/features/shelters';
+	import { recommendZoneKind } from '../../domain/intake-pipeline';
 	import { formatPersonName, planHouseholdZoneMove, type Evacuee } from '../../domain/people';
+	import HouseholdChip from './household-chip.svelte';
 	import HouseholdDialog from './household-dialog.svelte';
 	import {
 		EMPTY_HINT,
@@ -44,6 +46,18 @@
 	const openZones = $derived(zones.filter((zone) => zone.status !== 'closed'));
 	const plan = $derived(planHouseholdZoneMove(members, target || undefined));
 
+	/** One zone for the whole family, so one person who needs the vulnerable zone decides it. */
+	const recommendedType = $derived(
+		planHouseholdZoneMove(members).movers.some((m) => recommendZoneKind(m) === 'vulnerable')
+			? 'vulnerable'
+			: 'general'
+	);
+	const hasRecommended = $derived(openZones.some(isRecommended));
+
+	function isRecommended(zone: Zone): boolean {
+		return (zone.type || 'general') === recommendedType;
+	}
+
 	function capacityText(zone: Zone): string {
 		const count = occupants[zone.code] ?? 0;
 		const used = zone.capacity ? `${count} / ${zone.capacity} คน` : `${count} คน`;
@@ -64,6 +78,10 @@
 		<p class="m-0 text-[15px] font-semibold text-[#0F172A]">เลือกโซนปลายทาง</p>
 		{#if openZones.length === 0}
 			<p class={EMPTY_HINT}>ศูนย์นี้ยังไม่มีโซนที่เปิดใช้งาน</p>
+		{:else if !hasRecommended}
+			<p class="m-0 text-sm text-amber-900">
+				แนะนำโซน{ZONE_TYPE_LABELS[recommendedType]} แต่ตอนนี้ไม่มีโซนประเภทนี้เปิดอยู่
+			</p>
 		{/if}
 		<div class="grid grid-cols-1 gap-2.5 min-[641px]:grid-cols-2">
 			{#each openZones as zone (zone.code)}
@@ -84,7 +102,10 @@
 						<span class="font-bold break-words text-[#0F172A]">{zoneText(zone.code, zones)}</span>
 						<span class="text-sm text-[#475569] tabular-nums">{capacityText(zone)}</span>
 					</span>
-					{#if selected}<Check class="size-5 shrink-0 text-[#0A2647]" />{/if}
+					<span class="flex shrink-0 items-center gap-2">
+						{#if isRecommended(zone)}<HouseholdChip label="แนะนำ" tone="teal" />{/if}
+						{#if selected}<Check class="size-5 text-[#0A2647]" />{/if}
+					</span>
 				</button>
 			{/each}
 		</div>

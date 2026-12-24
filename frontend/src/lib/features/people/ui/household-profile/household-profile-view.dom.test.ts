@@ -381,6 +381,13 @@ describe('history tab', () => {
 		expect(document.querySelector('[data-testid="entity-history"]')).toBeNull();
 	});
 
+	it('says that edits to the family are not listed yet', async () => {
+		mocks.data.audit = [];
+		await render({ roles: MANAGER, query: '?tab=history' });
+		expect(panel().textContent).not.toContain('ยังไม่มีประวัติการแก้ไข');
+		expect(panel().textContent).toContain('ยังไม่บันทึกการแก้ไขข้อมูลครอบครัว');
+	});
+
 	it('names people and hides the household id in the change list', async () => {
 		mocks.data.audit = [
 			{
@@ -606,6 +613,20 @@ describe('moving zone', () => {
 		expect(alert).toContain('มานี ตัวอย่างดี');
 		expect(alert).toContain('ไม่มีสิทธิ์แก้ไข');
 		expect(toast.success).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		[['elderly_dependent'], 'โซน B1'],
+		[[], 'โซน A2']
+	])('recommends a zone type for those who move (%j)', async (groups, zone) => {
+		await render({
+			people: [person('m1', 'สมมุติ', 'active', { vulnerable_groups: groups, special_needs: [] })]
+		});
+		await openZone();
+		const recommended = all('button[aria-pressed]', dialog()!).filter((b) =>
+			b.textContent!.includes('แนะนำ')
+		);
+		expect(recommended.map((b) => b.textContent)).toEqual([expect.stringContaining(zone)]);
 	});
 
 	it('does not call it a success when nobody was left to move', async () => {

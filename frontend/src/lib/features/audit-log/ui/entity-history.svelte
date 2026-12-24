@@ -9,6 +9,7 @@
 		entityId,
 		shelterCode = null,
 		title = 'ประวัติการแก้ไข',
+		emptyText = 'ยังไม่มีประวัติการแก้ไข',
 		hideEntity = false,
 		valueText
 	}: {
@@ -16,6 +17,8 @@
 		entityId: string;
 		shelterCode?: string | null;
 		title?: string;
+		/** For a record whose edits are not all logged, where "no edits yet" would be untrue. */
+		emptyText?: string;
 		/** Leaves out the record's name and id, for a page that is already about that record. */
 		hideEntity?: boolean;
 		/** Names a changed value the page knows better (e.g. a person's id); `null` keeps the default. */
@@ -59,7 +62,7 @@
 			ลองใหม่
 		</Button>
 	{:else if items.length === 0}
-		<p class="text-sm text-slate-500">ยังไม่มีประวัติการแก้ไข</p>
+		<p class="text-sm text-slate-500">{emptyText}</p>
 	{:else}
 		<AuditEventList {items} showShelter={!shelterCode} {hideEntity} {valueText} />
 		{#if query.isError}
