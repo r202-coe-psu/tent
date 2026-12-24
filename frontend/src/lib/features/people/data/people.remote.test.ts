@@ -1829,6 +1829,29 @@ describe('check-in / check-out', () => {
 			}
 		);
 
+		it.each([
+			['finishes a cancellation that stopped before the family was saved', 'cancelled'],
+			['refuses when it would cancel nobody', 'kiosk_registered']
+		] as const)('%s', async (_title, stay) => {
+			const hh = await repo.createHousehold(
+				{ label: 'บ้านทดสอบ', head_evacuee_id: null, status: 'pre_registered' },
+				ctx
+			);
+			const member = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			await memoryRepo.put({
+				...member,
+				current_stay: { ...member.current_stay, status: stay }
+			});
+
+			const cancelling = repo.cancelPreRegistration(hh._id, ctx);
+
+			if (stay === 'cancelled') await cancelling;
+			else await expect(cancelling).rejects.toThrow('ไม่มีสมาชิกที่ยกเลิกได้');
+			expect((await repo.getHousehold(hh._id))?.status).toBe(
+				stay === 'cancelled' ? 'cancelled' : 'pre_registered'
+			);
+		});
+
 		it('throws an error if the household is not in pre_registered status', async () => {
 			const member = await repo.createEvacuee(evInput(), ctx);
 			const hh = await repo.createHousehold(
@@ -2788,6 +2811,69 @@ describe('submitFamilyReportIn', () => {
 
 		expect(result.members[0]?.photo).toBe('data:image/jpeg;base64,AA==');
 		expect(result.members[0]?.card_snapshot?.photo_base64).toBe('data:image/jpeg;base64,AA==');
+	});
+
+	describe('when the family was merged into another one meanwhile', () => {
+		const details = {
+			housing_type: 'owned_house' as const,
+			address_no: '99',
+			subdistrict: 'ในเมือง',
+			district: 'เมือง',
+			province: 'เชียงใหม่',
+			pets: [{ species: 'dog' as const, count: 3 }],
+			vehicles: [],
+			assets: null
+		};
+
+		async function mergedPair() {
+			const base = { head_evacuee_id: null, status: 'pre_registered' as const };
+			const source = await repo.createHousehold({ ...base, label: 'ต้นทาง' }, ctx);
+			const target = await repo.createHousehold(
+				{ ...base, label: 'ปลายทาง', village_no: '7', pets: [{ species: 'cat', count: 1 }] },
+				ctx
+			);
+			await repo.createEvacuee(evInput({ household_id: source._id }), ctx);
+			await repo.createEvacuee(evInput({ household_id: target._id }), ctx);
+			await repo.mergeHouseholds(source._id, target._id, ctx);
+			// FastAPI's claim can still write a late arrival into the merged family.
+			const late = await repo.createEvacuee(evInput({ first_name: 'มาทีหลัง' }), ctx);
+			await memoryRepo.put({ ...late, household_id: source._id });
+			return { source: source._id, target: target._id, late: late._id };
+		}
+
+		const reportIn = (householdId: string, memberId: string) =>
+			repo.submitFamilyReportIn({
+				householdId,
+				household: details,
+				members: [{ ...evInput({ first_name: 'มาทีหลัง' }), _id: memberId, reporting_in: true }],
+				ctx
+			});
+
+		it('reports people into the family it joined and leaves both families details alone', async () => {
+			const { source, target, late } = await mergedPair();
+			const sourceBefore = await repo.getHousehold(source);
+
+			const result = await reportIn(source, late);
+
+			expect(result.household._id).toBe(target);
+			expect(await repo.getEvacuee(late)).toMatchObject({
+				household_id: target,
+				current_stay: { status: 'arriving' }
+			});
+			expect(await repo.getHousehold(source)).toEqual(sourceBefore);
+			expect(await repo.getHousehold(target)).toMatchObject({
+				village_no: '7',
+				pets: [{ species: 'cat', count: 1 }]
+			});
+		});
+
+		it('refuses when the family it joined cannot be found', async () => {
+			const { source, late } = await mergedPair();
+			const doc = (await repo.getHousehold(source))!;
+			await memoryRepo.put({ ...doc, merged_to_household_id: 'household:missing' });
+			await expect(reportIn(source, late)).rejects.toThrow(/ถูกรวม/);
+			expect((await repo.getEvacuee(late))?.household_id).toBe(source);
+		});
 	});
 
 	it('rejects an empty household target unless the caller explicitly opts into creation', async () => {

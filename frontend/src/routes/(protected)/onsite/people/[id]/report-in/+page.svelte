@@ -176,6 +176,9 @@
 			completed = { ...result, consentRef: consent?.decision.ref ?? null };
 			await focusCompletionHeading();
 			toast.success(t.toastSuccess(result.members.length));
+			if (targetHouseholdId && result.household._id !== targetHouseholdId) {
+				toast.warning(t.joinedMerged(result.household.label), { duration: 15_000 });
+			}
 		} catch (err) {
 			saveError = buildSaveFailureReport(err, {
 				summaryTh: t.failSummary,

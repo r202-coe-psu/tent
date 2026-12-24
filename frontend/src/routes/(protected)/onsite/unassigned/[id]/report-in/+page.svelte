@@ -231,6 +231,9 @@
 			isNavigatingAfterSave = true;
 			completed = { ...result, consentRef: consent?.decision.ref ?? null };
 			toast.success(t.claimed(result.members.length));
+			if (result.household._id !== claimedHouseholdId) {
+				toast.warning(t.joinedMerged(result.household.label), { duration: 15_000 });
+			}
 		} catch (err) {
 			if (err instanceof ValidationError) {
 				saveError = buildSaveFailureReport(err, {

@@ -945,6 +945,20 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.repo.put(touch({ ...latest, status: derived }));
 	}
 
+	/** The open family a merged one ended up in; any other family is returned as it is. */
+	private async followMerges(household: Household): Promise<Household> {
+		const seen = new Set<string>();
+		let current = household;
+		while (current.status === 'merged') {
+			seen.add(current._id);
+			const nextId = current.merged_to_household_id;
+			const next = nextId && !seen.has(nextId) ? await this.getHousehold(nextId) : null;
+			if (!next) assertHouseholdEditable(current);
+			else current = next;
+		}
+		return current;
+	}
+
 	async updateHousehold(household: Household): Promise<Household> {
 		const latestDoc = await this.repo.get<Household>(household._id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
@@ -1493,6 +1507,9 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				current_stay.status === 'pre_registered' ? 'cancelled' : current_stay.status
 			)
 		);
+		if (cancelledMembers === 0 && status === 'pre_registered') {
+			throw new Error('ไม่มีสมาชิกที่ยกเลิกได้');
+		}
 		await this.repo.put(touch({ ...household, status }));
 
 		const audit = buildAuditEntry({
@@ -1640,10 +1657,12 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const reservedHouseholdUlid = requestedHouseholdId ? null : nextUlid();
 		const targetHouseholdId =
 			requestedHouseholdId || makeDocId('household', reservedHouseholdUlid as string);
-		const existingHousehold = await this.getHousehold(targetHouseholdId);
-		if (requestedHouseholdId && !existingHousehold) {
+		const requestedHousehold = await this.getHousehold(targetHouseholdId);
+		if (requestedHouseholdId && !requestedHousehold) {
 			throw new Error('ไม่พบครอบครัวปลายทาง');
 		}
+		// The family may have been merged since the form was opened or the registration claimed.
+		const existingHousehold = requestedHousehold && (await this.followMerges(requestedHousehold));
 		let savedHousehold: Household;
 
 		const normalizedPets: import('../domain/people').PetGroup[] = (householdInput.pets ?? []).map(
@@ -1710,6 +1729,9 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				householdUlid
 			);
 			docsToWrite.push(savedHousehold);
+		} else if (existingHousehold._id !== targetHouseholdId) {
+			// The form described the merged family, so its details must not overwrite this one's.
+			savedHousehold = existingHousehold;
 		} else {
 			const updatedHouseholdDoc: Household = touch({
 				...existingHousehold,
