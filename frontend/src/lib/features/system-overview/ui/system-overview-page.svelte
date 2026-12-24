@@ -56,6 +56,7 @@
 		summaryQuery.isError ||
 			siteKindSummaryQuery.isError ||
 			sitesQuery.isError ||
+			sitesQuery.data?.sites.some((site) => site.checkin === null) ||
 			originQuery.isError ||
 			demographicsQuery.isError
 	);
@@ -122,6 +123,7 @@
 			countries={demographicsQuery.data?.countries}
 			age_by_country={demographicsQuery.data?.age_by_country}
 			loading={demographicsQuery.isPending}
+			failed={demographicsQuery.isError}
 		/>
 	</div>
 </StaffPageShell>

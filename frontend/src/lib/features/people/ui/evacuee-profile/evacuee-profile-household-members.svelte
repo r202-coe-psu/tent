@@ -26,8 +26,8 @@
 	}: {
 		evacuee: Evacuee;
 		household: Household | null;
-		/** Every member of the household (head included), already sorted. */
-		members: Evacuee[];
+		/** Every member of the household (head included), already sorted; undefined = the read failed. */
+		members: Evacuee[] | undefined;
 		zones: { code: string; name?: string }[] | undefined;
 		readonly: boolean;
 		/** Profile URL of one member (route-specific). */
@@ -39,9 +39,10 @@
 
 	const headId = $derived(household?.head_evacuee_id ?? null);
 	const isHead = $derived(!!household && headId === evacuee._id);
-	const head = $derived(headId ? (members.find((m) => m._id === headId) ?? null) : null);
+	const role = $derived(isHead ? t.roleHead : t.roleMember);
+	const head = $derived(headId ? (members?.find((m) => m._id === headId) ?? null) : null);
 	// The head has their own row above the list, so the list holds everyone else.
-	const others = $derived(members.filter((m) => m._id !== headId));
+	const others = $derived(members?.filter((m) => m._id !== headId) ?? []);
 
 	function meta(person: Evacuee): string {
 		const age = evacueeAgeYears(person);
@@ -74,7 +75,7 @@
 						{t.title(household.label)}
 					</h3>
 					<span class="text-[13px] text-[#64748B]">
-						{t.subtitle(members.length, isHead ? t.roleHead : t.roleMember)}
+						{members ? t.subtitle(members.length, role) : t.subtitleFailed(role)}
 					</span>
 				</div>
 			</div>
@@ -113,11 +114,17 @@
 						{formatPersonName(head)}
 					</a>
 					<span class="block text-[13px] text-[#64748B] tabular-nums">{meta(head)}</span>
+				{:else if headId && !members}
+					<span class="block text-[13px] text-[#64748B]">—</span>
 				{:else}
 					<span class="block text-[13px] text-[#64748B] italic">{t.noHead}</span>
 				{/if}
 			</div>
 		</div>
+
+		{#if !members}
+			<p role="alert" class="m-0 text-sm text-[#B91C1C]">{t.membersFailed}</p>
+		{/if}
 
 		<ul class="m-0 flex list-none flex-col gap-2 p-0">
 			{#each others as member (member._id)}
