@@ -495,6 +495,164 @@ describe('TransferServerRepository', () => {
 		expect(centralPut).toBeTruthy();
 	});
 
+	describe('dispatch safety on a small in-memory CouchDB', () => {
+		type Row = { _id: string; item_id: string; qty: string; ref_id?: string; reason: string };
+		type Query = { selector: { item_id?: string; ref_id?: string; reason?: string } };
+
+		/** Holds the ledger and the transfer; `fail` can break one request like a real outage. */
+		function fakeCouch(transfer: StockTransfer, stock: Record<string, string>) {
+			const ledger: Row[] = Object.entries(stock).map(([item_id, qty], i) => ({
+				_id: `stock_ledger:in${i}`,
+				type: 'stock_ledger',
+				item_id,
+				qty,
+				reason: 'receive'
+			}));
+			const state = {
+				transfer,
+				ledger,
+				fail: undefined as
+					| ((
+							path: string,
+							method: string,
+							query?: Query
+					  ) => { status: number; data: unknown } | void)
+					| undefined,
+				out: () => ledger.filter((r) => r.reason === 'transfer_out').map((r) => [r.item_id, r.qty])
+			};
+			adminRaw.mockImplementation(async (path: string, method: string, body?: unknown) => {
+				const decoded = decodeURIComponent(path);
+				const failure = state.fail?.(decoded, method, body as Query);
+				if (failure) return failure;
+				if (decoded.startsWith('/catalog/_all_docs')) {
+					const docs: Record<string, unknown> = {
+						'item:rice': { _id: 'item:rice', type: 'item', name: 'ข้าวสาร' },
+						'unit_of_measure:kg': {
+							_id: 'unit_of_measure:kg',
+							type: 'unit_of_measure',
+							code: 'kg',
+							label_th: 'กิโลกรัม',
+							label_en: 'kg'
+						}
+					};
+					const { keys } = body as { keys: string[] };
+					return {
+						status: 200,
+						data: {
+							rows: keys.map((key) =>
+								docs[key] ? { key, doc: docs[key] } : { key, error: 'not_found' }
+							)
+						}
+					};
+				}
+				if (decoded === `/central_ops/${TRANSFER_ID}`) {
+					if (method === 'GET') return { status: 200, data: state.transfer };
+					state.transfer = body as StockTransfer;
+					return { status: 201, data: { ok: true, id: TRANSFER_ID, rev: '2-b' } };
+				}
+				if (decoded.endsWith('/_find') && decoded.startsWith('/shelter_')) {
+					const { selector } = body as Query;
+					const docs = ledger.filter(
+						(r) =>
+							r.item_id === selector.item_id &&
+							(!selector.ref_id || (r.ref_id === selector.ref_id && r.reason === selector.reason))
+					);
+					return { status: 200, data: { docs, bookmark: 'nil' } };
+				}
+				if (method === 'PUT' && decoded.startsWith('/shelter_')) {
+					ledger.push(body as Row);
+					return { status: 201, data: { ok: true, id: 'x', rev: '1-a' } };
+				}
+				return { status: 200, data: {} };
+			});
+			return state;
+		}
+
+		const dispatch = () =>
+			new TransferServerRepository('central_ops', 'SH001').transition(
+				TRANSFER_ID,
+				'shipped',
+				'Staff A',
+				'SH001',
+				DISPATCH_OPTS
+			);
+		const twoLines = (first: string, second: string) =>
+			requestedTransfer({
+				items: [
+					{ item_id: 'item:rice', qty: first, unit: 'kg' },
+					{ item_id: 'item:rice', qty: second, unit: 'kg' }
+				]
+			});
+
+		it.each([
+			['returns an error status', () => ({ status: 503, data: { error: 'unavailable' } })],
+			['has no docs', () => ({ status: 200, data: null })],
+			[
+				'times out',
+				() => {
+					throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+				}
+			]
+		])(
+			'deducts stock once when a retry cannot tell whether it was deducted: the check %s',
+			async (_case, brokenCheck) => {
+				const couch = fakeCouch(requestedTransfer(), { 'item:rice': '500' });
+				couch.fail = (path, method) =>
+					method === 'PUT' && path === `/central_ops/${TRANSFER_ID}`
+						? { status: 500, data: {} }
+						: undefined;
+				await expect(dispatch()).rejects.toMatchObject({ status: 500 });
+
+				couch.fail = (_path, _method, query) =>
+					query?.selector?.ref_id ? brokenCheck() : undefined;
+				const error = await dispatch().catch((e: unknown) => e);
+				expect(error).toBeInstanceOf(TransferServerRepositoryError);
+				expect(error).toMatchObject({ status: 500 });
+
+				couch.fail = undefined;
+				await expect(dispatch()).resolves.toMatchObject({ status: 'shipped' });
+				expect(couch.out()).toEqual([['item:rice', '-100']]);
+			}
+		);
+
+		it('refuses when the lines of one item together exceed its stock', async () => {
+			const couch = fakeCouch(twoLines('60', '60'), { 'item:rice': '100' });
+
+			await expect(dispatch()).rejects.toMatchObject({ status: 422 });
+			expect(couch.out()).toEqual([]);
+			expect(couch.transfer.status).toBe('requested');
+		});
+
+		it('deducts the sum of the lines of one item', async () => {
+			const couch = fakeCouch(twoLines('60', '40'), { 'item:rice': '100' });
+
+			await expect(dispatch()).resolves.toMatchObject({ status: 'shipped' });
+			expect(couch.out()).toEqual([['item:rice', '-100']]);
+		});
+
+		it('names the item and unit in Thai when stock is short', async () => {
+			fakeCouch(requestedTransfer(), { 'item:rice': '50' });
+
+			await expect(dispatch()).rejects.toMatchObject({
+				status: 422,
+				message: 'ข้าวสารมีไม่พอ: ขอโอน 100 กิโลกรัม คงเหลือ 50 กิโลกรัม'
+			});
+		});
+
+		it('still refuses short stock when the item name cannot be read', async () => {
+			const couch = fakeCouch(requestedTransfer(), { 'item:rice': '50' });
+			couch.fail = (path) => {
+				if (path.startsWith('/catalog/')) throw new TypeError('fetch failed');
+			};
+
+			await expect(dispatch()).rejects.toMatchObject({
+				status: 422,
+				message: expect.stringContaining('item:rice')
+			});
+			expect(couch.out()).toEqual([]);
+		});
+	});
+
 	it('skips the ledger write on retry when it was already written (idempotency)', async () => {
 		const doc = requestedTransfer();
 		const ledgerPuts: unknown[] = [];

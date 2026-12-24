@@ -217,6 +217,18 @@ describe('PATCH /api/back-office/transfer/[id]/transition', () => {
 		expect(data.error).toBe('Failed to write x');
 	});
 
+	it('reports short stock as 422 without a retry when the message contains "409"', async () => {
+		mockTransition.mockRejectedValue(
+			new TransferServerRepositoryError('ข้าวสารมีไม่พอ: ขอโอน 500 กก. คงเหลือ 409 กก.', 422)
+		);
+
+		const res = await PATCH(createMockEvent('stock_transfer:1', { to: 'shipped' }));
+
+		expect(res.status).toBe(422);
+		expect((await res.json()).error).toContain('คงเหลือ 409');
+		expect(mockTransition).toHaveBeenCalledTimes(1);
+	});
+
 	it('fails after 3 retries on conflict', async () => {
 		mockTransition.mockRejectedValue({ status: 409, message: 'Conflict' });
 
