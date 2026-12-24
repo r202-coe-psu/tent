@@ -719,7 +719,8 @@ export const useCancelPreRegistration = () => {
 			}
 			return peopleRepository().cancelPreRegistration(householdId, ctx);
 		},
-		onSuccess: () => {
+		// Also after a failure: people are saved one by one, so some may have changed.
+		onSettled: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.households() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
@@ -737,7 +738,7 @@ export const useCancelEvacueePreRegistration = () => {
 			}
 			return peopleRepository().cancelEvacueePreRegistration(evacueeId, ctx);
 		},
-		onSuccess: (_data, variables) => {
+		onSettled: (_data, _error, variables) => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuees() });
 			queryClient.invalidateQueries({ queryKey: peopleKeys.evacuee(variables.evacueeId) });

@@ -41,7 +41,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('$lib/stores/auth.svelte', () => ({ authStore: mocks.auth }));
 vi.mock('svelte-sonner', () => ({
-	toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn() }
+	toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() }
 }));
 vi.mock('$app/navigation', () => ({
 	goto: vi.fn(),
@@ -327,6 +327,7 @@ describe('family that has left the shelter', () => {
 	it('offers edits only when a checkout destination was recorded', async () => {
 		await render(left());
 		expect(button('เปลี่ยน', panel())).toBeUndefined();
+		expect(panel().textContent).toContain('ยังไม่ได้ระบุปลายทาง');
 		await openTab('ที่อยู่');
 		expect(button('แก้ไขที่อยู่', panel())).toBeUndefined();
 		expect(panel().textContent).toContain('ปลายทาง');
@@ -605,6 +606,16 @@ describe('moving zone', () => {
 		expect(alert).toContain('มานี ตัวอย่างดี');
 		expect(alert).toContain('ไม่มีสิทธิ์แก้ไข');
 		expect(toast.success).not.toHaveBeenCalled();
+	});
+
+	it('does not call it a success when nobody was left to move', async () => {
+		mocks.changeZone.mockResolvedValue({ moved: [], skipped: [], failed: [] });
+		await render();
+		await openZone();
+		await click('โซน B1');
+		await click('ย้าย 2 คนไปโซน B1');
+		expect(toast.success).not.toHaveBeenCalled();
+		expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('ไม่มีใคร'));
 	});
 
 	it('is disabled with a reason while nobody is staying', async () => {

@@ -350,6 +350,10 @@
 			return;
 		}
 		void close();
+		if (moved.length === 0) {
+			toast.info('ไม่มีใครต้องย้ายแล้ว ข้อมูลอาจถูกแก้ไขจากที่อื่น');
+			return;
+		}
 		const names = skipped.map(
 			({ evacuee, reason }) => `${formatPersonName(evacuee)} (${skipReasonText(reason)})`
 		);
@@ -565,7 +569,7 @@
 								valueText={auditValueNamer(people, households)}
 							/>
 						{/if}
-						{#if editBlockedReason && (activeId === 'address' || activeId === 'assets')}
+						{#if editBlockedReason && (activeId === 'address' || activeId === 'assets' || (activeId === 'members' && members.length > 0))}
 							<p class="m-0 mt-4 text-[15px] text-[#475569]">{editBlockedReason}</p>
 						{/if}
 					</ProfileTabPanel>

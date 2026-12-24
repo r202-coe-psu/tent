@@ -68,10 +68,12 @@ describe.each([
 });
 
 describe.each([
+	["cancelling one person's pre-registration", useCancelEvacueePreRegistration],
+	['cancelling a family', useCancelPreRegistration],
 	['a family zone move', useChangeHouseholdZone],
 	['a family merge', useMergeHouseholds]
 ])('after %s that failed part way', (_name, hook) => {
-	it('still refreshes the people it had already moved', () => {
+	it('still refreshes the people it had already changed', () => {
 		(hook() as unknown as Mutation).onSettled?.(undefined, new Error('offline'), variables);
 
 		expect(refreshed(peopleKeys.evacuee(MEMBER))).toBe(true);
