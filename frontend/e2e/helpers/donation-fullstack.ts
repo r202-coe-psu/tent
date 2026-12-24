@@ -737,10 +737,25 @@ export function slotRow(page: Page, w: SlotWindow) {
 		.filter({ hasText: 'จองแล้ว' });
 }
 
+/** Choose `HH:mm` in the shared `TimePicker` behind `trigger` (minutes in steps of 5). */
+export async function pickTime(page: Page, trigger: string, time: string) {
+	const button = page.locator(trigger);
+	const popover = page.locator('[data-slot="popover-content"]');
+	await button.click();
+	for (const [index, part] of time.split(':').entries()) {
+		await popover.locator('[data-slot="select-trigger"]').nth(index).click();
+		await page.getByRole('option', { name: part, exact: true }).click();
+	}
+	await expect(button).toHaveText(time);
+	// Toggle shut with the trigger: Escape would also close a dialog the picker sits in.
+	await button.click();
+	await expect(popover).toBeHidden();
+}
+
 /** Add `w` today on the slot screen already open (`openSlots`); returns its list row. */
 export async function addSlotViaUi(page: Page, w: SlotWindow, capacity?: number, note = '') {
-	await page.locator('#slot-from').fill(w.from);
-	await page.locator('#slot-to').fill(w.to);
+	await pickTime(page, '#slot-from', w.from);
+	await pickTime(page, '#slot-to', w.to);
 	if (capacity !== undefined) await page.locator('#slot-capacity').fill(String(capacity));
 	await page.locator('#slot-note').fill(note || `e2e ${RUN_ID}`);
 	await page.getByRole('button', { name: 'เพิ่มช่วงเวลา' }).click();
