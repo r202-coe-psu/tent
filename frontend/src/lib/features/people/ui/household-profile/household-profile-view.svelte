@@ -330,7 +330,10 @@
 		if (!done) return;
 		void closeAfterChange();
 		toast.success('รวมครอบครัวแล้ว', {
-			description: `สมาชิก ${done.value.mergedMembers.length} คนย้ายมาจาก ${source.label}`
+			// A retry after a merge that stopped halfway has nobody left to move.
+			description: done.value.mergedMembers.length
+				? `สมาชิก ${done.value.mergedMembers.length} คนย้ายมาจาก ${source.label}`
+				: `รวมกับ ${source.label} แล้ว`
 		});
 	}
 
