@@ -97,6 +97,54 @@ async def test_pet_append_onto_a_household_last_written_by_someone_else() -> Non
     assert couch.docs["evacuee:01"]["updated_by"] == SESSION_USER
 
 
+async def test_late_arrivals_join_the_family_theirs_was_merged_into() -> None:
+    couch = FakeShelterCouch(SESSION_USER)
+    for household_id, merged_into in (("01", "02"), ("02", "03"), ("03", None)):
+        couch.docs[f"household:{household_id}"] = {
+            **_household(pets=[{"name": f"เดิม{household_id}"}]),
+            "_id": f"household:{household_id}",
+            "_rev": "3-old",
+            "status": "merged" if merged_into else "checked_in",
+            "merged_to_household_id": merged_into and f"household:{merged_into}",
+        }
+    evacuee = {"_id": "evacuee:01", "type": "evacuee", "household_id": "household:01"}
+
+    await HttpCouchBirth(httpx.MockTransport(couch.handler)).birth(
+        shelter_code="SH001",
+        household_doc=_household(updated_at="2026-11-25T00:00:00Z"),
+        evacuee_docs=[evacuee],
+        cookie_header="AuthSession=abc",
+        writer=SESSION_USER,
+        append_pets=[{"name": "ใหม่"}],
+    )
+
+    assert couch.docs["evacuee:01"]["household_id"] == "household:03"
+    assert [pet["name"] for pet in couch.docs["household:03"]["pets"]] == ["เดิม03", "ใหม่"]
+    assert couch.docs["household:01"]["_rev"] == "3-old"
+    assert evacuee["household_id"] == "household:01"
+
+
+@pytest.mark.parametrize("target", [None, "household:gone", "household:01"])
+async def test_a_merged_family_without_a_usable_target_still_takes_the_person(
+    target: str | None,
+) -> None:
+    couch = FakeShelterCouch(SESSION_USER)
+    couch.docs["household:01"] = {
+        **_household(status="merged", merged_to_household_id=target),
+        "_rev": "3-old",
+    }
+
+    await HttpCouchBirth(httpx.MockTransport(couch.handler)).birth(
+        shelter_code="SH001",
+        household_doc=_household(),
+        evacuee_docs=[{"_id": "evacuee:01", "type": "evacuee", "household_id": "household:01"}],
+        cookie_header="AuthSession=abc",
+        writer=SESSION_USER,
+    )
+
+    assert couch.docs["evacuee:01"]["household_id"] == "household:01"
+
+
 async def test_every_doc_in_the_batch_names_the_claimer() -> None:
     couch = FakeShelterCouch(SESSION_USER)
     image = CouchImagePayload(
