@@ -1995,13 +1995,13 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		try {
 			mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
 			targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
+			// Anyone who reached the source while it was still open.
+			mergedMembers.push(...(await this.moveMembers(sourceHouseholdId, targetHouseholdId)));
 		} catch (error) {
 			// Some or all members are in the target already; the reason the merge failed matters more.
 			await updateTarget().catch(() => undefined);
 			throw error;
 		}
-		// Anyone who reached the source while it was still open.
-		mergedMembers.push(...(await this.moveMembers(sourceHouseholdId, targetHouseholdId)));
 		await updateTarget();
 
 		return { targetHousehold, mergedMembers };

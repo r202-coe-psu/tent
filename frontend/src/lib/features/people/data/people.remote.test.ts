@@ -635,6 +635,25 @@ describe('PeopleRemoteRepository', () => {
 				expect((await repo.getHousehold(ids.target))?.status).toBe('checked_in');
 			});
 
+			it('brings the target up to date when a late member cannot be moved', async () => {
+				const ids = await pair();
+				const [member] = await repo.listHouseholdMembers(ids.source);
+				await memoryRepo.put({
+					...member,
+					current_stay: { ...member.current_stay, status: 'active' as const, zone: 'A1' }
+				});
+				const list = repo.listHouseholdMembers.bind(repo);
+				let reads = 0;
+				vi.spyOn(repo, 'listHouseholdMembers').mockImplementation(async (id) => {
+					if (id === ids.source && ++reads === 2) throw new Error('offline');
+					return list(id);
+				});
+
+				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow('offline');
+
+				expect((await repo.getHousehold(ids.target))?.status).toBe('checked_in');
+			});
+
 			it('finishes when the write landed but its answer was lost and the resend conflicted', async () => {
 				const ids = await pair();
 				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
