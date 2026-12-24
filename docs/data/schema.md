@@ -1034,8 +1034,8 @@ closed, cancelled = terminal (แก้อะไรไม่ได้อีก �
 **ใครเขียน (v2):**
 
 - **BFF** (`source: bff`) — `recordAudit()` ใน `lib/server/audit-log.ts` เรียกหลังการเขียนหลักสำเร็จ ลองใหม่ 3 ครั้งด้วย `_id` เดิม (409 = มีแล้ว) · ล้มเหลว → log error ไม่ rollback
-- **browser** (`source: browser`) — ทุกการเขียน `evacuee` และ `medical` ผ่าน people repository · `status_change` เมื่อ `current_stay.status` เปลี่ยน · ไม่มี field เปลี่ยน = ไม่เขียน · `medical` ต้องมี `context.evacuee_id` · ล้มเหลวหลังลองใหม่ 3 ครั้ง → toast เตือน ไม่ rollback · `privacy_change` และการยกเลิกลงทะเบียนล่วงหน้ารายคนใช้ doc เดิมของฟีเจอร์ ไม่เขียนซ้ำ
-- การเขียน `evacuee` / `medical` ฝั่ง server (ตู้ kiosk, ลงทะเบียน public, ปิดศูนย์, ส่งต่อ) ไม่มี log แบบ `changes`
+- **browser** (`source: browser`) — ทุกการเขียน `evacuee`, `medical` และ `household` (CR-112 A1-11, proposed) ผ่าน people repository · `status_change` เมื่อ `current_stay.status` (หรือ `household.status`) เปลี่ยน · ไม่มี field เปลี่ยน = ไม่เขียน · `medical` ต้องมี `context.evacuee_id` · ล้มเหลวหลังลองใหม่ 3 ครั้ง → toast เตือน ไม่ rollback · `privacy_change` และการยกเลิกลงทะเบียนล่วงหน้ารายคนหรือทั้งครอบครัว (เฉพาะ doc `household`) ใช้ doc เดิมของฟีเจอร์ ไม่เขียนซ้ำ
+- การเขียน `evacuee` / `medical` / `household` ฝั่ง server (ตู้ kiosk, ลงทะเบียน public, ปิดศูนย์, ส่งต่อ) ไม่มี log แบบ `changes`
 
 **ค่า `from` / `to`:** BFF และ browser ใช้ `computeAuditChanges()` ชุดเดียวกัน (`shared/domain/audit.ts`) — ไม่มี value allowlist
 

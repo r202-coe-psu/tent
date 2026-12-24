@@ -3,6 +3,7 @@ id: CR-140
 title: Persistent Unassigned Registration family — no hard-delete; pet claim tracking; reopen on late join; claim on Report-in confirm
 status: approved
 date: 2026-09-29
+updated: 2026-12-24
 requested_by: product / persistent family queue
 decided_by: project owner
 layer: volatile
@@ -63,7 +64,7 @@ Couch `household.pets` schema **ไม่เปลี่ยน** — claim appen
 
 1. รับ `member_ids` และ/หรือ `pet_ids` (อย่างน้อยหนึ่งรายการ; ต้องเป็น `open`)
 2. Option B: mark Mongo (คน+สัตว์) → birth/append Couch → revert คน+สัตว์ถ้า Couch ล้ม
-3. ศูนย์เดิม: reuse `reserved_household_id` ถ้า HH มีแล้ว; **append pets** เข้า HH ที่มี
+3. ศูนย์เดิม: reuse `reserved_household_id` ถ้า HH มีแล้ว; **append pets** เข้า HH ที่มี · ถ้า HH นั้นถูกรวมไปแล้ว ใช้ครอบครัวปลายทาง — CR-112 Amendment A1 ข้อ A1-7 (proposed)
 4. คนละศูนย์: สมาชิก/สัตว์ในใบเดียวกันไปคนละศูนย์ได้ — ไม่ auto-merge ข้ามศูนย์
 5. หลัง mark ครบ open → ตั้งเอกสาร `closed`; **ห้าม** hard-delete (ยกเว้น `system_admin` purge ที่มีอยู่ — FR-UR-04 admin path คงไว้)
 
@@ -119,7 +120,7 @@ field ที่ `UnifiedRegistrationForm` เติมค่าจากข้�
 - FR-PUF-09 — FastAPI เพิ่ม `GET /staff/v1/unassigned-registrations/photos/{photo_id}` guard `require_registration_staff` · stream bytes จาก GridFS พร้อม `Content-Type` ที่เก็บไว้ · คืนเฉพาะ `photo_id` ที่ถูกอ้างอิงโดย member `photo` หรือ pet `image_url` ของ registration ที่ยังมีอยู่ (ไม่อ้างอิง → 404) · header `Cache-Control: private, no-store`
 - FR-PUF-10 — SvelteKit BFF เพิ่ม `GET /api/staff/v1/unassigned-registrations/[id]/review` และ `GET /api/staff/v1/unassigned-registrations/photos/[photoId]` ส่งต่อ staff cookie แบบเดียวกับ `…/search` และ `…/[id]/claim` · UI เรียกผ่าน BFF เท่านั้น
 - FR-PUF-11 — หน้า review `/onsite/unassigned/[id]/report-in` (guard `requireAuth`) · โหลด review data แล้วเติม `UnifiedRegistrationForm` ด้วยเฉพาะคน/สัตว์ที่อยู่ใน query และยัง `open` · แสดงรูปผ่าน FR-PUF-10 · ออกจากหน้าโดยไม่กดยืนยัน = ไม่มีการเขียน Mongo/Couch และ row ยังคง `open`
-- FR-PUF-12 — ถ้า `reserved_household_id` มี household ใน Couch ศูนย์นี้แล้ว (claim รอบก่อน) หน้า review ต้องเติมส่วน household จาก Couch HH นั้น และรวม `pets[]` เดิมกับสัตว์ที่เลือก — **ห้าม** ให้ report-in submit เขียนทับจนสัตว์/ข้อมูลเดิมหาย
+- FR-PUF-12 — ถ้า `reserved_household_id` มี household ใน Couch ศูนย์นี้แล้ว (claim รอบก่อน) หน้า review ต้องเติมส่วน household จาก Couch HH นั้น และรวม `pets[]` เดิมกับสัตว์ที่เลือก — **ห้าม** ให้ report-in submit เขียนทับจนสัตว์/ข้อมูลเดิมหาย · ถ้า HH นั้นถูกรวมไปแล้ว ให้แสดงและรวม `pets[]` ของครอบครัวปลายทางแทน เตือนเจ้าหน้าที่ และไม่บันทึกข้อมูลครอบครัวที่กรอกในฟอร์ม — CR-112 Amendment A1 ข้อ A1-7, A1-8 (proposed)
 - FR-PUF-13 — กด "ยืนยันรายงานตัว": (1) เรียก claim ด้วย `member_ids` / `pet_ids` / `shelter_code` (2) เรียก family report-in ด้วยข้อมูลที่แก้ในฟอร์มสำหรับ evacuee ที่ birth แล้ว (`pre_registered` → `arriving`) (3) toast "รับเข้าศูนย์สำเร็จ" หลังผ่านทั้ง (1) และ (2) เท่านั้น
 - FR-PUF-14 — claim ล้มเหลว → ไม่มีอะไรถูกเขียน, toast error, อยู่หน้าเดิม · ถ้ารายการไม่ `open` แล้ว (ศูนย์อื่น claim ไปก่อน) → แจ้งข้อความแล้ว reload review data
 - FR-PUF-15 — claim สำเร็จแต่ report-in ล้มเหลว → อยู่หน้าเดิม เก็บค่าฟอร์มไว้ แสดง `RegistrationSaveErrorAlert` + ปุ่มลองใหม่ที่รันเฉพาะขั้น (2) (ไม่ claim ซ้ำ) · staff ยังแก้ต่อได้ที่ `/onsite/people/{id}/report-in` เดิม (row อยู่ที่ `pre_registered`)
