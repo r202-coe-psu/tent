@@ -528,7 +528,7 @@
 			const f = ticketApplied;
 			const text = f.text.trim().toLowerCase();
 			return (
-				(r.no.toLowerCase().includes(text) || r.by.includes(text)) &&
+				(r.no.toLowerCase().includes(text) || r.by.toLowerCase().includes(text)) &&
 				(!f.status || r.status === f.status) &&
 				(!f.from || r.at >= f.from) &&
 				(!f.to || r.at <= f.to)
@@ -924,7 +924,7 @@
     tickets.filter((r) => {
       const text = applied.text.trim().toLowerCase();
       return (
-        (r.no.toLowerCase().includes(text) || r.by.includes(text)) &&
+        (r.no.toLowerCase().includes(text) || r.by.toLowerCase().includes(text)) &&
         (!applied.status || r.status === applied.status) &&
         (!applied.from || r.at >= applied.from) &&
         (!applied.to || r.at <= applied.to)
@@ -1996,6 +1996,7 @@
 								<div class="min-w-0 space-y-0.5">
 									<p class="text-sm font-semibold text-slate-900">การ์ดทั่วไป</p>
 									<code class="font-mono text-xs text-slate-500">shadow-2xs</code>
+									<p class="text-xs text-slate-500">การ์ดกลางให้ shadow-sm มา ต้องใส่ค่านี้เอง</p>
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
 									<Card.Root
