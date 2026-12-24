@@ -2,8 +2,9 @@
  * Pure planning for the closed-account-roles migration (CR A3-10 of draft-volunteer-access-notice,
  * #1735).
  *
- * Closing an account takes every shelter role and grant with it (A3-7). Accounts closed
- * before that rule still hold theirs; this plans the same change for one `_users` doc. Free of I/O
+ * Closing an account takes its shelter roles and grants with it (A3-7). Accounts closed before that
+ * rule still hold theirs; this plans the same change for one `_users` doc, and names the accounts
+ * a system admin has to decide. Free of I/O
  * (only the pure role kernel and audit builder are imported) so `scripts/migrate-closed-account-roles.ts` runs under
  * plain `tsx`.
  */
@@ -71,7 +72,36 @@ export type ClosedAccountPlan<T extends ClosedAccountDoc> = {
 	removed: string[];
 };
 
-/** The change for one `_users` doc, or `null` when it is not a closed account holding shelter roles. */
+/** Every shelter the account holds or ever held, in the order first seen. */
+function shelterCodesOf(doc: ClosedAccountDoc): string[] {
+	const roles = doc.roles ?? [];
+	return [
+		...new Set([
+			...mergeEdgeShelters(doc.edge_shelters, roles),
+			...roles.flatMap((r) => parseCompoundCapability(r)?.code ?? []),
+			...(doc.role_grants ?? []).map((g) => g.shelter_code)
+		])
+	];
+}
+
+/**
+ * The shelters of a closed staff account the migration must not decide for, or `null` when it may.
+ *
+ * A manager closing a staff account takes only their own shelter's roles (A3-7), and the doc does
+ * not say who closed it. With one shelter both rules give the same result; with several, the roles
+ * left may be there on purpose. `edge_shelters` counts too: it still names the shelter a manager
+ * already took. A volunteer account can only be closed by a system admin (FR-23), so it never is.
+ */
+export function ambiguousShelters(doc: ClosedAccountDoc): string[] | null {
+	if (doc.personnel_type === 'volunteer' || !planClosedAccountRoles(doc)) return null;
+	const codes = shelterCodesOf(doc);
+	return codes.length > 1 ? codes : null;
+}
+
+/**
+ * The change for one `_users` doc, or `null` when it is not a closed account holding shelter roles.
+ * Check `ambiguousShelters` first: this plans the change whoever closed the account.
+ */
 export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 	doc: T
 ): ClosedAccountPlan<T> | null {

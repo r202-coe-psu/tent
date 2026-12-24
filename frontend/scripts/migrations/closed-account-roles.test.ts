@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { AUDIT_SCHEMA_V } from '$lib/features/shared/server';
 import {
 	MIGRATION_ACTOR,
+	ambiguousShelters,
 	closedRoleAuditDoc,
 	parseMigrationArgs,
 	planClosedAccountRoles,
@@ -81,6 +82,43 @@ describe('planClosedAccountRoles (CR A3-10)', () => {
 	it('is idempotent: its own result plans nothing', () => {
 		const plan = planClosedAccountRoles(doc());
 		expect(planClosedAccountRoles(plan!.doc)).toBeNull();
+	});
+});
+
+describe('ambiguousShelters (CR A3-10)', () => {
+	const staff = (over: Partial<ClosedAccountDoc> = {}) =>
+		doc({
+			personnel_type: 'staff',
+			roles: ['shelter:SH001', 'SH001:kitchen_staff'],
+			role_grants: [],
+			edge_shelters: ['SH001'],
+			...over
+		});
+
+	it('lets a volunteer account through, whatever its shelters', () => {
+		expect(ambiguousShelters(doc())).toBeNull();
+	});
+
+	it('lets a staff account of one shelter through', () => {
+		expect(ambiguousShelters(staff())).toBeNull();
+	});
+
+	it.each([
+		['roles in two shelters', { roles: ['SH001:kitchen_staff', 'SH002:medical_staff'] }],
+		['one shelter left after a manager took the other', { edge_shelters: ['SH002', 'SH001'] }],
+		[
+			'a grant in another shelter',
+			{ role_grants: [{ shelter_code: 'SH002', role: 'medical_staff' }] }
+		],
+		['no personnel type', { personnel_type: undefined, edge_shelters: ['SH001', 'SH002'] }]
+	])('stops a staff account with %s', (_label, over) => {
+		expect(ambiguousShelters(staff(over))?.toSorted()).toEqual(['SH001', 'SH002']);
+	});
+
+	it('says nothing about an account the migration leaves alone anyway', () => {
+		const shelters = { edge_shelters: ['SH001', 'SH002'] };
+		expect(ambiguousShelters(staff({ ...shelters, active: true }))).toBeNull();
+		expect(ambiguousShelters(staff({ ...shelters, roles: [] }))).toBeNull();
 	});
 });
 

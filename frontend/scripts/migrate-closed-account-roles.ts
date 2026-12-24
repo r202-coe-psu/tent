@@ -9,6 +9,11 @@
  *
  * Needs: COUCHDB_ADMIN_URL in the environment or frontend/.env
  *
+ * Scope (A3-10): every closed volunteer account, and a closed staff account of a single shelter. A
+ * closed staff account that holds or ever held several shelters is listed and never written: a
+ * manager's close takes only their own shelter (A3-7) and the account does not say who closed it.
+ * A system admin decides those one by one, on the account's page under system-management.
+ *
  * Run it after the code that closes accounts the new way is deployed (staging before production,
  * central before edge), so no account is closed with the old code in between.
  * Each account is re-read and re-planned against its latest `_rev` before it is written, then one
@@ -23,6 +28,7 @@ import { resolve } from 'node:path';
 
 import { ulid } from '$lib/db/ulid';
 import {
+	ambiguousShelters,
 	closedRoleAuditDoc,
 	parseMigrationArgs,
 	planClosedAccountRoles,
@@ -124,7 +130,7 @@ async function writeAudit(
 	return false;
 }
 
-const totals = { planned: 0, written: 0, skipped: 0, problems: 0, auditsMissing: 0 };
+const totals = { planned: 0, written: 0, skipped: 0, ambiguous: 0, problems: 0, auditsMissing: 0 };
 
 async function main(): Promise<void> {
 	console.log(
@@ -143,6 +149,14 @@ async function main(): Promise<void> {
 			totals.skipped += 1;
 			continue;
 		}
+		const shelters = ambiguousShelters(row.doc);
+		if (shelters) {
+			totals.ambiguous += 1;
+			console.log(
+				`${row.doc.name}\n  ! left for a system admin, staff of several shelters: ${shelters.join(' · ')}`
+			);
+			continue;
+		}
 		totals.planned += 1;
 		console.log(
 			`${row.doc.name}\n  ${WRITE ? 'removing' : 'would remove'}: ${plan.removed.join(' · ')}`
@@ -156,6 +170,11 @@ async function main(): Promise<void> {
 		if (latest.status >= 400) {
 			totals.problems += 1;
 			console.log(`  ✗ could not re-read (${failure(latest)})`);
+			continue;
+		}
+		if (ambiguousShelters(latest.data as ClosedAccountDoc)) {
+			totals.ambiguous += 1;
+			console.log('  ! now holds several shelters; left for a system admin');
 			continue;
 		}
 		if (!fresh) {
@@ -181,7 +200,7 @@ async function main(): Promise<void> {
 
 	console.log(
 		`\n${WRITE ? 'WRITE' : 'DRY-RUN'} — to change ${totals.planned}, written ${totals.written}, ` +
-			`left alone ${totals.skipped}, failed ${totals.problems}, audits missing ${totals.auditsMissing}` +
+			`left alone ${totals.skipped}, for a system admin ${totals.ambiguous}, failed ${totals.problems}, audits missing ${totals.auditsMissing}` +
 			(WRITE ? '' : ' (re-run with --write --confirm)')
 	);
 	if (totals.problems > 0 || totals.auditsMissing > 0) process.exit(1);
