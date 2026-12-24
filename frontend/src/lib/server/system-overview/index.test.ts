@@ -6,7 +6,9 @@ const listShelterMasters = vi.fn();
 vi.mock('$lib/server/couch-admin', () => ({
 	adminRaw: (...a: unknown[]) => adminRaw(...a),
 	requireShelterScopeOrSA: vi.fn(),
-	ServiceError: class extends Error {}
+	ServiceError: class extends Error {},
+	serviceErrorFromCouch: (action: string, status: number) =>
+		new Error(`Could not ${action}: ${status}`)
 }));
 vi.mock('$lib/server/shelters.admin', () => ({
 	listShelterMasters: (...a: unknown[]) => listShelterMasters(...a),
@@ -22,6 +24,7 @@ vi.mock('$lib/features/shelters/server', () => ({
 }));
 
 import {
+	buildBoundEvacueeProfile,
 	buildOverviewDemographics,
 	buildOverviewOrigin,
 	buildOverviewSites,
@@ -410,5 +413,91 @@ describe('buildOverviewOrigin — source shelter (#1515)', () => {
 		expect(out.offset).toBe(2);
 		// Largest count first: ค(3), ข(2), ก(1) — page 2 holds the last one.
 		expect(out.buckets.map((b) => b.province)).toEqual(['ก']);
+	});
+});
+
+describe('pre-registration reads are complete or fail (#1741)', () => {
+	type Doc = { _id: string } & Record<string, unknown>;
+
+	/** One shelter in memory; `_find` honours `limit` and `bookmark` as CouchDB does. */
+	function shelterWith(
+		evacuees: Doc[],
+		households: Doc[],
+		failing: 'evacuee' | 'household' | null = null
+	) {
+		listShelterMasters.mockResolvedValue([master('A', 10)]);
+		const failure = { status: 500, data: { error: 'internal_server_error' } };
+		adminRaw.mockImplementation(async (path: string, _m: string, body?: unknown) => {
+			if (path.includes('/_find')) {
+				const { selector, limit, bookmark } = body as {
+					selector: { type: 'evacuee' | 'household' };
+					limit: number;
+					bookmark?: string;
+				};
+				if (selector.type === failing) return failure;
+				const all = selector.type === 'evacuee' ? evacuees : households;
+				const start = Number(bookmark ?? 0);
+				const docs = all.slice(start, start + limit);
+				return { status: 200, data: { docs, bookmark: String(start + docs.length) } };
+			}
+			if (path.includes('/_all_docs')) {
+				if (failing === 'household') return failure;
+				const keys = new Set((body as { keys: string[] }).keys);
+				return {
+					status: 200,
+					data: { rows: households.filter((h) => keys.has(h._id)).map((doc) => ({ doc })) }
+				};
+			}
+			const evacuee = evacuees.find((e) => path.endsWith(`/${encodeURIComponent(e._id)}`));
+			return evacuee ? { status: 200, data: evacuee } : { status: 404, data: null };
+		});
+	}
+
+	const people = (count: number): Doc[] =>
+		Array.from({ length: count }, (_, i) => ({
+			_id: `evacuee:${i}`,
+			type: 'evacuee',
+			first_name: `P${i}`,
+			household_id: `household:${i}`,
+			current_stay: { status: 'pre_registered' }
+		}));
+	const homes = (count: number): Doc[] =>
+		Array.from({ length: count }, (_, i) => ({
+			_id: `household:${i}`,
+			type: 'household',
+			province: 'สงขลา'
+		}));
+
+	const bound = (over: Record<string, unknown> = {}) => filters({ source: 'bound', ...over });
+	const songkhla = { residence_province: 'สงขลา' };
+
+	it('counts every registrant of a shelter with more than 10,000', async () => {
+		shelterWith(people(10_050), homes(10_050));
+		const origin = await buildOverviewOrigin(bound(songkhla), fetch, null);
+		expect(origin.buckets.map((b) => b.count)).toEqual([10_050]);
+		const list = await buildPreRegistrationsList(bound(songkhla), fetch, null);
+		expect(list.total).toBe(10_050);
+	});
+
+	it('counts a shelter whose registrants exactly fill a page', async () => {
+		shelterWith(people(1000), homes(1000));
+		const origin = await buildOverviewOrigin(bound(), fetch, null);
+		expect(origin.buckets.map((b) => b.count)).toEqual([1000]);
+	});
+
+	it.each(['evacuee', 'household'] as const)(
+		'rejects instead of reporting 0 when the %s read fails',
+		async (failing) => {
+			shelterWith(people(2), homes(2), failing);
+			await expect(buildOverviewOrigin(bound(songkhla), fetch, null)).rejects.toThrow('500');
+			await expect(buildPreRegistrationsList(bound(songkhla), fetch, null)).rejects.toThrow('500');
+		}
+	);
+
+	it('still opens a profile, without the residence, when the household read fails', async () => {
+		shelterWith(people(1), homes(1), 'household');
+		const profile = await buildBoundEvacueeProfile('A', 'evacuee:0');
+		expect(profile.display_name).toBe('P0');
+		expect(profile.residence).toBeNull();
 	});
 });

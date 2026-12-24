@@ -147,3 +147,22 @@ describe('OverviewOriginSection — source shelter (#1515)', () => {
 		expect(document.body.textContent).not.toContain('จาก 1 แถว');
 	});
 });
+
+describe('OverviewOriginSection — empty and failed reads (#1741)', () => {
+	async function mountEmpty(props: { buckets: OriginBucket[] | undefined; failed?: boolean }) {
+		instance = mount(OverviewOriginSection, { target: document.body, props });
+		await tick();
+		flushSync();
+	}
+
+	it('says no home-area data when the read succeeded with no rows', async () => {
+		await mountEmpty({ buckets: [] });
+		expect(document.body.textContent).toContain('ไม่พบข้อมูลภูมิลำเนา');
+	});
+
+	it('says the data could not be loaded when the read failed', async () => {
+		await mountEmpty({ buckets: undefined, failed: true });
+		expect(document.body.textContent).toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
+		expect(document.body.textContent).not.toContain('ไม่พบข้อมูลภูมิลำเนา');
+	});
+});

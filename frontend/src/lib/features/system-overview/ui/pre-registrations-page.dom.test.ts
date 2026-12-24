@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 	seen: [] as { limit?: number; offset?: number; q?: string }[],
 	total: 45,
 	placeholder: false,
+	failed: false,
 	onFilters: undefined as ((next: Record<string, unknown>) => void) | undefined,
 	filters: {} as Record<string, unknown>
 }));
@@ -16,9 +17,12 @@ vi.mock('../application/queries', () => ({
 		get data() {
 			const f = get();
 			mocks.seen.push({ ...f });
+			if (mocks.failed) return undefined;
 			return { items: [], total: mocks.total, limit: f.limit, offset: f.offset };
 		},
-		isError: false,
+		get isError() {
+			return mocks.failed;
+		},
 		isPending: false,
 		get isPlaceholderData() {
 			return mocks.placeholder;
@@ -39,6 +43,7 @@ beforeEach(() => {
 	mocks.seen.length = 0;
 	mocks.total = 45;
 	mocks.placeholder = false;
+	mocks.failed = false;
 });
 afterEach(() => {
 	if (instance) unmount(instance);
@@ -91,5 +96,20 @@ describe('pre-registrations-page paging', () => {
 		await tick();
 		flushSync();
 		expect(mocks.seen.at(-1)).toMatchObject({ offset: 0, q: 'สมชาย' });
+	});
+});
+
+describe('pre-registrations-page empty and failed reads (#1741)', () => {
+	it('says no registrants only when the read succeeded', async () => {
+		mocks.total = 0;
+		await render();
+		expect(document.body.textContent).toContain('ไม่พบผู้ลงทะเบียน');
+	});
+
+	it('shows the error and not "no registrants" when the read fails', async () => {
+		mocks.failed = true;
+		await render();
+		expect(document.body.textContent).toContain('ไม่สามารถโหลดรายการลงทะเบียนล่วงหน้าได้');
+		expect(document.body.textContent).not.toContain('ไม่พบผู้ลงทะเบียน');
 	});
 });
