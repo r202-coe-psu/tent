@@ -22,7 +22,8 @@ import {
 	assertActorMayTransition,
 	TransferAuthorizationError
 } from '../domain/transfer.authorization';
-import { qtyAbs, qtyGte } from '$lib/utils/qty';
+import { formatUnit, type UnitOfMeasure } from '$lib/features/catalog/server';
+import { formatQty, qtyAbs, qtyGte } from '$lib/utils/qty';
 
 /**
  * Server-only repository for `stock_transfer` (CR-059 Flow 1 / T-13) — writes
@@ -72,6 +73,15 @@ export class TransferServerRepositoryError extends Error {
 function incompleteLedgerError(details?: unknown): TransferServerRepositoryError {
 	return new TransferServerRepositoryError(
 		'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจยอดคงเหลือไม่ได้และยังไม่ได้ส่งมอบ กรุณาแจ้งผู้ดูแลระบบ',
+		HTTP_INTERNAL_ERROR,
+		details
+	);
+}
+
+/** Whether this transfer's ledger row exists is unknown, so writing it is not safe. */
+function ledgerCheckError(details?: unknown): TransferServerRepositoryError {
+	return new TransferServerRepositoryError(
+		'ตรวจไม่ได้ว่าใบโอนนี้บันทึกสต็อกไปแล้วหรือยัง จึงยังไม่ดำเนินการต่อ กรุณาลองใหม่',
 		HTTP_INTERNAL_ERROR,
 		details
 	);
@@ -154,20 +164,27 @@ export class TransferServerRepository {
 	}
 
 	/** Retry-safety state-check (see file header) — has this transition's ledger entry already
-	 * been written for this transfer? */
+	 * been written for this transfer? Throws when CouchDB does not answer: guessing "no" would
+	 * deduct the same stock twice. */
 	private async ledgerAlreadyWritten(
 		dbName: string,
 		transferId: string,
 		itemId: string,
 		reason: string
 	): Promise<boolean> {
-		const { status, data } = await this.couchPost<MangoFindResponse>(dbName, '/_find', {
-			selector: { type: 'stock_ledger', ref_id: transferId, item_id: itemId, reason },
-			limit: 1,
-			fields: ['_id']
+		const { status, data } = await this.couchPost<Partial<MangoFindResponse> | null>(
+			dbName,
+			'/_find',
+			{
+				selector: { type: 'stock_ledger', ref_id: transferId, item_id: itemId, reason },
+				limit: 1,
+				fields: ['_id']
+			}
+		).catch((e: unknown) => {
+			throw ledgerCheckError(e);
 		});
-		if (status !== HTTP_OK) return false;
-		return (data.docs || []).length > 0;
+		if (status !== HTTP_OK || !Array.isArray(data?.docs)) throw ledgerCheckError(data);
+		return data.docs.length > 0;
 	}
 
 	/** Every ledger row of one item, or a throw: a balance summed from part of the ledger can be
@@ -202,7 +219,7 @@ export class TransferServerRepository {
 	 * read-then-write caveat), run against the source shelter's own DB via admin access. */
 	private async assertSufficientStock(
 		shelterCode: string,
-		items: { item_id: string; qty: string }[]
+		items: { item_id: string; qty: string; unit: string }[]
 	): Promise<void> {
 		const db = shelterDbName(shelterCode);
 		// Unique ids: reading an item twice would count its stock twice.
@@ -213,11 +230,31 @@ export class TransferServerRepository {
 			const currentQty = balances.get(item.item_id) ?? '0';
 			if (!qtyGte(currentQty, item.qty)) {
 				throw new TransferServerRepositoryError(
-					`Insufficient stock for item ${item.item_id} (requested ${item.qty}, have ${currentQty})`,
+					await this.insufficientStockMessage(item, currentQty),
 					HTTP_UNPROCESSABLE
 				);
 			}
 		}
+	}
+
+	/** Names the item and unit for staff; falls back to the raw codes if the catalog is unreadable,
+	 * because the refusal itself must not depend on it. */
+	private async insufficientStockMessage(
+		item: { item_id: string; qty: string; unit: string },
+		currentQty: string
+	): Promise<string> {
+		const unitId = `unit_of_measure:${item.unit}`;
+		const response = await adminRaw('/catalog/_all_docs?include_docs=true', 'POST', {
+			keys: [item.item_id, unitId]
+		}).catch(() => null);
+		const rows =
+			(response?.data as { rows?: { doc?: { _id: string; name?: string } | null }[] } | null)
+				?.rows ?? [];
+		const docs = rows.flatMap((row) => row.doc ?? []);
+		const name = docs.find((doc) => doc._id === item.item_id)?.name || item.item_id;
+		const unitDoc = docs.find((doc) => doc._id === unitId) as UnitOfMeasure | undefined;
+		const unit = formatUnit(item.unit, unitDoc ? [unitDoc] : []);
+		return `${name}มีไม่พอ: ขอโอน ${formatQty(item.qty)} ${unit} คงเหลือ ${formatQty(currentQty)} ${unit}`;
 	}
 
 	private async validateTransferUnits(items: { item_id: string; unit: string }[]): Promise<void> {
@@ -412,7 +449,11 @@ export class TransferServerRepository {
 		if (to === 'shipped' && pendingLedgers.length > 0) {
 			await this.assertSufficientStock(
 				latest.from_shelter,
-				pendingLedgers.map((ledger) => ({ item_id: ledger.item_id, qty: qtyAbs(ledger.qty) }))
+				pendingLedgers.map((ledger) => ({
+					item_id: ledger.item_id,
+					qty: qtyAbs(ledger.qty),
+					unit: ledger.unit
+				}))
 			);
 		}
 
