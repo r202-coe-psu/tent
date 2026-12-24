@@ -56,11 +56,17 @@ export function computeNeeds(
 			// A batch receipt interrupted half way (CR-143 FR-B7) has part of its goods in the
 			// ledger already — they are in onHand, so only the rest is still owed (FR-B9).
 			const alreadyRecorded = recorded.get(don._id);
+			// The ledger is per item, so sum duplicate lines of one item before deducting once (#929).
+			const declared = new Map<string, string>();
 			for (const it of don.items ?? []) {
-				if (!it.item_id) continue;
-				const stillOwed = subQty(it.qty, alreadyRecorded?.get(it.item_id) ?? '0');
+				// A line staff rejected one by one owes nothing, whatever the donation's status (#928).
+				if (!it.item_id || it.review_status === 'rejected' || !qtyGt(it.qty, 0)) continue;
+				declared.set(it.item_id, addQty(declared.get(it.item_id) ?? '0', it.qty));
+			}
+			for (const [itemId, qty] of declared) {
+				const stillOwed = subQty(qty, alreadyRecorded?.get(itemId) ?? '0');
 				if (!qtyGt(stillOwed, 0)) continue;
-				covered.set(it.item_id, addQty(covered.get(it.item_id) ?? '0', stillOwed));
+				covered.set(itemId, addQty(covered.get(itemId) ?? '0', stillOwed));
 			}
 		}
 		for (const need of campaign.needs) {

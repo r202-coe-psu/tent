@@ -19,7 +19,9 @@ class NeedCounterSeed(NamedTuple):
     qty_target: Decimal
 
 
-def plan_need_counters(campaign: dict[str, Any], *, shelter_code: str) -> list[NeedCounterSeed]:
+def plan_need_counters(
+    campaign: dict[str, Any], *, shelter_code: str
+) -> list[NeedCounterSeed]:
     """One seed per entry in ``needs[]`` of an **open** campaign (CR-060 FR-1).
 
     Returns ``[]`` for anything else — a campaign that flips to ``closed`` yields no
@@ -43,7 +45,7 @@ def plan_need_counters(campaign: dict[str, Any], *, shelter_code: str) -> list[N
             continue
         try:
             qty_target = Decimal(str(need.get("qty_target")))
-        except (InvalidOperation, TypeError):
+        except InvalidOperation, TypeError:
             continue
         # A target of 0 is seeded on purpose: "ไม่ต้องการของชิ้นนี้" must reject
         # reservations, and skipping it would instead leave FastAPI's NOT_SEEDED

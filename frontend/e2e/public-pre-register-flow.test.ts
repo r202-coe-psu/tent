@@ -103,6 +103,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
+import { CONSENT_COPY } from '../src/lib/features/consent/domain/consent-notice.i18n';
 import { acceptFullConsent } from './helpers/consent';
 import { bootstrapAdminSession, couchReq } from './helpers/couch';
 import {
@@ -551,7 +552,9 @@ test.describe('Pre-register: render contract (R)', { tag: ['@pre-register', '@sm
 		await expectStep(page, 'review');
 		const consent = page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL });
 		await expect(consent).toBeEnabled();
-		await expect(consent).not.toBeChecked();
+		await expect(consent).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.health.short })).toBeChecked();
+		await expect(page.getByRole('checkbox', { name: CONSENT_COPY.search.short })).toBeChecked();
 	});
 
 	test('R3 every dropdown opens with its real options', async ({ page }) => {
@@ -717,7 +720,7 @@ async function focusIsWithin(field: Locator): Promise<boolean> {
 const toasts = (page: Page) => page.locator('[data-sonner-toast]');
 
 test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@smoke'] }, () => {
-	test('V1 the confirm button stays disabled until the consent box is ticked; an empty step sends nothing', async ({
+	test('V1 the confirm button is disabled while a required consent is unticked; an empty step sends nothing', async ({
 		page,
 		health
 	}) => {
@@ -736,15 +739,21 @@ test.describe('Pre-register: validation gates (V)', { tag: ['@pre-register', '@s
 		await nextStep(page);
 		await expectStep(page, 'review');
 		await expect(page.getByRole('button', { name: SUBMIT_LABEL })).toHaveCount(1);
+		await expect(submitButton(page)).toBeEnabled();
+
+		await page.getByRole('checkbox', { name: CONSENT_COPY.health.short }).uncheck();
+		await expect(submitButton(page)).toBeDisabled();
+		await expect(page.getByTestId('wizard-footer')).toContainText(
+			'ยินยอมให้เก็บข้อมูลสุขภาพก่อนบันทึก'
+		);
+
+		await page.getByRole('checkbox', { name: CONSENT_COPY.health.short }).check();
+		await expect(submitButton(page)).toBeEnabled();
+		await page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL }).uncheck();
 		await expect(submitButton(page)).toBeDisabled();
 		await expect(page.getByTestId('wizard-footer')).toContainText(
 			'ยอมรับข้อตกลงและนโยบายความเป็นส่วนตัวก่อนบันทึก'
 		);
-
-		await acceptDisclaimer(page);
-		await expect(submitButton(page)).toBeEnabled();
-		await page.getByRole('checkbox', { name: CONSENT_MAIN_LABEL }).uncheck();
-		await expect(submitButton(page)).toBeDisabled();
 		expect(health.registrationWrites).toEqual([]);
 	});
 
