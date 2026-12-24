@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
 import logging
 
 from tent_model import SearchAudit
 
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 
 logger = logging.getLogger(__name__)
 
@@ -53,18 +53,16 @@ async def _persist_search_audit(couch: CouchClient, audit: SearchAudit) -> bool:
     return True
 
 
-async def run_search_audit_inbound_loop(
-    couch: CouchClient, *, stop_event: asyncio.Event
-) -> None:
-    while not stop_event.is_set():
-        try:
-            pending = await SearchAudit.find(
-                SearchAudit.synced_to_couch == False
-            ).to_list()
-            for audit in pending:
-                if stop_event.is_set():
-                    break
-                await _persist_search_audit(couch, audit)
-        except Exception:
-            logger.exception("Inbound search_audit poll failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+class SearchAuditDrain(BufferDrain[SearchAudit]):
+    name = "search-audit"
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[SearchAudit]:
+        return await SearchAudit.find(SearchAudit.synced_to_couch == False).to_list()
+
+    async def apply(self, row: SearchAudit) -> bool:
+        # Flips ``synced_to_couch`` itself, on the skip paths too.
+        return await _persist_search_audit(self.couch, row)

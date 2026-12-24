@@ -1,5 +1,4 @@
 <script lang="ts">
-	import FileText from '@lucide/svelte/icons/file-text';
 	import MapPin from '@lucide/svelte/icons/map-pin';
 	import X from '@lucide/svelte/icons/x';
 	import { formatPersonName, type Evacuee } from '$lib/features/people';
@@ -23,8 +22,7 @@
 		zoneText = '',
 		hasHealthAlert = false,
 		onOpenZoneModal,
-		onOpenStatusModal,
-		onOpenHandoverSlip
+		onOpenStatusModal
 	}: {
 		open: boolean;
 		evacuee: Evacuee;
@@ -35,7 +33,6 @@
 		hasHealthAlert?: boolean;
 		onOpenZoneModal: () => void;
 		onOpenStatusModal: () => void;
-		onOpenHandoverSlip: () => void;
 	} = $props();
 
 	const lang = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current));
@@ -122,14 +119,6 @@
 		>
 			<span class="size-1.5 rounded-full {statusInfo?.dotClass ?? 'bg-slate-400'}"></span>
 			{t.changeStatus}
-		</button>
-		<button
-			type="button"
-			onclick={() => runAction(onOpenHandoverSlip)}
-			class="{actionButton} border-[#CBD5E1] bg-white text-[#0F172A]"
-		>
-			<FileText class="size-4" />
-			{t.printSlip}
 		</button>
 		<button
 			type="button"

@@ -14,7 +14,7 @@ export const CONSENT_COPY = {
 		term: 'ข้อตกลงการใช้งาน',
 		and: 'และ',
 		policy: 'นโยบายความเป็นส่วนตัว',
-		after: ' แล้วกด「ยอมรับทั้งหมด」 หรือเลือกเฉพาะข้อที่ต้องการ',
+		after: '',
 		kiosk: 'กด「ยอมรับทั้งหมด」 หรือเลือกเฉพาะข้อที่ต้องการ'
 	},
 	acceptAll: 'ยอมรับทั้งหมด',
@@ -39,7 +39,8 @@ export const CONSENT_COPY = {
 	showFull: 'ดูข้อความเต็ม',
 	hideFull: 'ย่อ',
 	healthDiscardWarning: 'ข้อมูลสุขภาพที่กรอกไว้จะไม่ถูกบันทึก',
-	needMain: 'กรุณายอมรับข้อแรกก่อนบันทึก',
+	needMain: 'ยอมรับข้อตกลงและนโยบายความเป็นส่วนตัวก่อนบันทึก',
+	lockedHint: 'เลือกได้หลังยอมรับข้อตกลงด้านบน',
 	actions: {
 		confirm: 'ยืนยัน'
 	},
@@ -73,7 +74,7 @@ const CONSENT_COPY_EN: ConsentCopy = {
 		term: 'Terms of Use',
 		and: ' and ',
 		policy: 'Privacy Policy',
-		after: ', then press "Accept all" or choose only the items you agree to.',
+		after: '.',
 		kiosk: 'Press "Accept all" or choose only the items you agree to.'
 	},
 	acceptAll: 'Accept all',
@@ -98,7 +99,8 @@ const CONSENT_COPY_EN: ConsentCopy = {
 	showFull: 'Show full text',
 	hideFull: 'Collapse',
 	healthDiscardWarning: 'The health information you entered will not be saved.',
-	needMain: 'Please accept the first item before saving.',
+	needMain: 'Accept the terms and privacy policy before saving.',
+	lockedHint: 'Available after you accept the terms above',
 	actions: {
 		confirm: 'Confirm'
 	},

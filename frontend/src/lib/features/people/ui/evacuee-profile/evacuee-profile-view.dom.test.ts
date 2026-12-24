@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
+import { toast } from 'svelte-sonner';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import { langState } from '$lib/states/i18n.svelte';
@@ -17,7 +18,12 @@ const mockAuth = vi.hoisted(() => ({
 
 vi.mock('$lib/stores/auth.svelte', () => ({ authStore: mockAuth }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
-vi.mock('$app/navigation', () => ({ goto: vi.fn(), replaceState: vi.fn() }));
+vi.mock('$app/navigation', () => ({
+	goto: vi.fn(),
+	replaceState: vi.fn(),
+	beforeNavigate: vi.fn(),
+	invalidateAll: vi.fn()
+}));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
 vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/'), params: {}, route: { id: null } }
@@ -352,15 +358,26 @@ describe('EvacueeProfileView folder tabs', () => {
 		expect(panelText()).toContain('meals of Anna');
 		expect(panelText()).not.toContain('No data yet');
 	});
+});
 
-	it('renders consent extra under the privacy card', async () => {
-		const consentExtra = createRawSnippet<[{ evacuee: Evacuee }]>(() => ({
-			render: () => `<p>consent extra slot</p>`
-		}));
-		await mountView(MANAGER_ROLES, { consentExtra });
+describe('EvacueeProfileView saving an edit modal', () => {
+	const dialog = () => document.body.querySelector('[role="dialog"]');
+	/** The desktop footer's save button, whatever its label is while saving. */
+	const saveButton = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].at(-1)!;
 
-		await clickTab('Consent');
+	async function savePersonal() {
+		await mountView(MANAGER_ROLES);
+		document.body
+			.querySelector<HTMLButtonElement>('button[aria-label="Edit personal information"]')!
+			.click();
+		await settle();
+		saveButton().click();
+		await vi.waitFor(() => expect(toast.success).toHaveBeenCalled());
+	}
 
-		expect(panelText()).toContain('consent extra slot');
+	it('closes the modal once saved', async () => {
+		await savePersonal();
+
+		await vi.waitFor(() => expect(dialog()).toBeNull());
 	});
 });
