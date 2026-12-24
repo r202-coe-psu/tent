@@ -3,6 +3,7 @@ import {
 	countPetGroups,
 	petsForReportIn,
 	petsOverCapAfterClaim,
+	typedPetsFor,
 	petsOverCapForConfirm,
 	unassignedMemberToUnifiedMember
 } from './review';
@@ -153,6 +154,19 @@ describe('petsOverCapForConfirm (CR-148 cap stays enforced across both sources)'
 
 	it('is empty-safe', () => {
 		expect(petsOverCapForConfirm(null, 0, null)).toEqual({ total: 0, over: 0, cap: 5 });
+	});
+});
+
+describe('typedPetsFor (CR-112 A1-8)', () => {
+	const typed = [{ species: 'dog' as const, count: 1 }];
+
+	it('keeps the pets typed for a family that is still its own, or not there yet', () => {
+		expect(typedPetsFor({ _id: 'household:a' }, 'household:a', typed)).toEqual(typed);
+		expect(typedPetsFor(null, 'household:a', typed)).toEqual(typed);
+	});
+
+	it('drops them when the family was merged into another', () => {
+		expect(typedPetsFor({ _id: 'household:b' }, 'household:a', typed)).toEqual([]);
 	});
 });
 

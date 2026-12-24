@@ -43,6 +43,7 @@
 		petsLeftBehind,
 		petsOverCapAfterClaim,
 		petsOverCapForConfirm,
+		typedPetsFor,
 		totalOpenPetCount,
 		unassignedHouseholdToUnifiedInput,
 		unassignedSearchCopyByLanguage,
@@ -88,6 +89,9 @@
 		() => Boolean(review?.reserved_household_id)
 	);
 	const existingHousehold = $derived(existingHouseholdQuery.data ?? null);
+	const joinsOtherFamily = $derived(
+		Boolean(existingHousehold && existingHousehold._id !== review?.reserved_household_id)
+	);
 	/** The family that takes the arrivals, as it was right before the claim. */
 	let familyAtClaim = $state.raw<Household | null>(null);
 	const householdPetsBeforeClaim = $derived((familyAtClaim ?? existingHousehold)?.pets ?? []);
@@ -173,15 +177,6 @@
 		return householdId ? peopleRepository().getOpenHousehold(householdId) : null;
 	}
 
-	/** Pets typed on the form are not saved on a family joined through a merge (CR-112 A1-8). */
-	function typedPetsFor(
-		family: Household | null,
-		ownHouseholdId: string | undefined,
-		typed: UnifiedRegistrationInput['household']['pets']
-	) {
-		return family && family._id !== ownHouseholdId ? [] : typed;
-	}
-
 	async function handleConfirm(
 		input: UnifiedRegistrationInput,
 		meta?: {
@@ -241,7 +236,7 @@
 			completed = { ...result, consentRef: consent?.decision.ref ?? null };
 			toast.success(t.claimed(result.members.length));
 			if (result.household._id !== claimedHouseholdId) {
-				toast.warning(t.joinedMerged(result.household.label), { duration: 15_000 });
+				toast.warning(td.common.joinedMerged(result.household.label), { duration: 15_000 });
 			}
 		} catch (err) {
 			if (err instanceof ValidationError) {
@@ -472,6 +467,14 @@
 			</Card.Root>
 			{@render leftBehindWarning()}
 		{:else if initialHousehold}
+			{#if joinsOtherFamily && existingHousehold}
+				<p
+					role="status"
+					class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+				>
+					{td.common.mergedNotice(existingHousehold.label)}
+				</p>
+			{/if}
 			{@render leftBehindWarning()}
 			{#if openPets.length > 0}
 				<Card.Root class="mb-4 border-border bg-card p-4 shadow-sm">

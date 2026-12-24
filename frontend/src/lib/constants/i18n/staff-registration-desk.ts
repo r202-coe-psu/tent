@@ -2,7 +2,11 @@
 const th = {
 	common: {
 		leaveConfirm: 'มีการแก้ไขที่ยังไม่ได้บันทึก ต้องการออกจากหน้านี้หรือไม่?',
-		backToQueue: 'กลับคิวทะเบียน'
+		backToQueue: 'กลับคิวทะเบียน',
+		mergedNotice: (label: string) =>
+			`ครอบครัวนี้ถูกรวมเข้ากับ ${label} แล้ว สมาชิกที่รายงานตัวจะไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มจะไม่ถูกบันทึก`,
+		joinedMerged: (label: string) =>
+			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สมาชิกจึงไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มไม่ได้บันทึก`
 	},
 	desk: {
 		pageTitle: 'จุดลงทะเบียน | SmartShelter',
@@ -43,8 +47,6 @@ const th = {
 	reportIn: {
 		pageTitle: (name: string | null) => (name ? `รายงานตัว · ${name}` : 'รายงานตัว'),
 		toastSuccess: (count: number) => `รายงานตัวสำเร็จ ${count} คน`,
-		joinedMerged: (label: string) =>
-			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สมาชิกจึงไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มไม่ได้บันทึก`,
 		failSummary: 'บันทึกการรายงานตัวไม่สำเร็จ',
 		failToast: 'บันทึกการรายงานตัวไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
 		heading: 'รายงานตัวผู้พักพิง',
@@ -72,8 +74,6 @@ const th = {
 		readHouseholdFailed:
 			'อ่านข้อมูลครอบครัวหลังรับเข้าศูนย์ไม่ได้ — กดยืนยันอีกครั้งเพื่อบันทึกการรายงานตัว',
 		claimed: (count: number) => `รับเข้าศูนย์สำเร็จ ${count} คน`,
-		joinedMerged: (label: string) =>
-			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สมาชิกจึงไปอยู่ที่นั่น ส่วนที่อยู่ ทรัพย์สิน และสัตว์เลี้ยงที่กรอกเพิ่มในฟอร์มไม่ได้บันทึก`,
 		confirmCapSummary: 'ยังยืนยันไม่ได้ — สัตว์เลี้ยงเกินเพดานของครอบครัว',
 		claimFailedSummary: 'รับเข้าศูนย์ไม่สำเร็จ',
 		reportInFailedSummary: 'บันทึกการรายงานตัวไม่สำเร็จ',
@@ -140,7 +140,11 @@ const th = {
 const en: typeof th = {
 	common: {
 		leaveConfirm: 'You have unsaved changes. Leave this page?',
-		backToQueue: 'Back to registration queue'
+		backToQueue: 'Back to registration queue',
+		mergedNotice: (label: string) =>
+			`This family was merged into ${label}. Members who report in will join it. Any address, belongings, vehicles and pets added in this form will not be saved.`,
+		joinedMerged: (label: string) =>
+			`This family was merged into ${label}, so the members were added there. The address, belongings, vehicles and pets added in the form were not saved.`
 	},
 	desk: {
 		pageTitle: 'Registration desk | SmartShelter',
@@ -183,8 +187,6 @@ const en: typeof th = {
 	reportIn: {
 		pageTitle: (name: string | null) => (name ? `Report in · ${name}` : 'Report in'),
 		toastSuccess: (count: number) => `Reported in ${count} ${count === 1 ? 'person' : 'people'}`,
-		joinedMerged: (label: string) =>
-			`This family was merged into ${label}, so the members were added there. The address, belongings and pets entered in the form were not saved.`,
 		failSummary: 'Could not save the report-in',
 		failToast: 'Could not save the report-in. Please try again.',
 		heading: 'Evacuee Report-in',
@@ -212,8 +214,6 @@ const en: typeof th = {
 		readHouseholdFailed:
 			'Could not read the household after admission — confirm again to save the report-in',
 		claimed: (count: number) => `Admitted ${count} ${count === 1 ? 'person' : 'people'}`,
-		joinedMerged: (label: string) =>
-			`This family was merged into ${label}, so the members were added there. The address, belongings and pets entered in the form were not saved.`,
 		confirmCapSummary: 'Cannot confirm yet — pets exceed the household limit',
 		claimFailedSummary: 'Admission failed',
 		reportInFailedSummary: 'Could not save the report-in',

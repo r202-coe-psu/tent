@@ -130,6 +130,15 @@ export function petsOverCapAfterClaim(
 	return capCheckFor(countPetGroups(petsWrittenByClaim), countPetGroups(petsTypedOnForm));
 }
 
+/** Pets typed on the form are not saved on a family joined through a merge (CR-112 A1-8). */
+export function typedPetsFor(
+	family: { _id: string } | null,
+	ownHouseholdId: string | undefined,
+	typed: FormPetGroups | undefined
+): FormPetGroups {
+	return family && family._id !== ownHouseholdId ? [] : (typed ?? []);
+}
+
 export function petsForReportIn(
 	petsWrittenByClaim: readonly PetGroup[] | null | undefined,
 	petsTypedOnForm: FormPetGroups | null | undefined
