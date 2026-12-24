@@ -3383,6 +3383,101 @@ async def test_failed_first_attempt_releases_the_key_so_a_retry_can_proceed(
     assert len(await _keys()) == 1
 
 
+async def _assert_same_key_retry_books(client: AsyncClient, body: dict[str, Any], key: str) -> None:
+    retry = await client.post(URL, json=body, headers=_idem(key))
+    assert retry.status_code == 201
+    booking_id = retry.json()["result"]["booking_id"]
+    assert len(await _rows(booking_id)) == len(body["persons"])
+    assert [(row.booking_id, row.status) for row in await _keys()] == [(booking_id, "completed")]
+
+
+async def test_staged_insert_error_releases_the_key(
+    client: AsyncClient, shelters: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apiapp.modules.thirdparty_bookings import use_case
+
+    held: list[str] = []
+
+    async def broken(rows: Any, **kwargs: Any) -> Any:
+        held.extend(row.status for row in await _keys())
+        await ExternalBooking.get_pymongo_collection().insert_one(rows[0].model_dump(by_alias=True))
+        raise RuntimeError("boom")
+
+    body = _group_payload(3)
+    monkeypatch.setattr(use_case.ExternalBooking, "insert_many", broken)
+    with pytest.raises(RuntimeError):
+        await client.post(URL, json=body, headers=_idem("insert-error"))
+    assert held == ["in_progress"]  # the key was reserved when the insert failed
+    assert await _keys() == []
+    assert await _rows() == []
+
+    monkeypatch.undo()
+    await _assert_same_key_retry_books(client, body, "insert-error")
+
+
+async def test_duplicate_race_during_insert_releases_the_key(
+    client: AsyncClient, shelters: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apiapp.modules.thirdparty_bookings import use_case
+
+    real = use_case.ExternalBooking.insert_many
+    held: list[str] = []
+
+    async def racing(rows: Any, **kwargs: Any) -> Any:
+        held.extend(row.status for row in await _keys())
+        await _booking(cid=_cid(2), booking_id="BK-WINNER")
+        return await real(rows, **kwargs)
+
+    body = _group_payload(4)
+    monkeypatch.setattr(use_case.ExternalBooking, "insert_many", racing)
+    rejected = await client.post(URL, json=body, headers=_idem("insert-race"))
+    assert rejected.status_code == 409
+    assert rejected.json()["code"] == "duplicate_booking"
+    assert held == ["in_progress"]
+    assert await _keys() == []
+    assert [row["booking_id"] for row in await _rows()] == ["BK-WINNER"]
+
+    monkeypatch.undo()
+    # the winner goes away, so the same request is bookable again
+    await ExternalBooking.get_pymongo_collection().delete_many({"booking_id": "BK-WINNER"})
+    await _assert_same_key_retry_books(client, body, "insert-race")
+
+
+async def test_cancel_during_insert_releases_the_key(
+    client: AsyncClient, shelters: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from apiapp.modules.thirdparty_bookings import use_case
+
+    real = use_case.ExternalBooking.insert_many
+    started, release = asyncio.Event(), asyncio.Event()
+    applied: list[bool] = []
+
+    async def slow(rows: Any, **kwargs: Any) -> Any:
+        started.set()
+        await release.wait()
+        result = await real(rows, **kwargs)
+        applied.append(True)
+        return result
+
+    body = _group_payload(3)
+    monkeypatch.setattr(use_case.ExternalBooking, "insert_many", slow)
+    request = asyncio.create_task(_create_directly(body, idempotency_key="insert-cancel"))
+    await started.wait()
+    assert [row.status for row in await _keys()] == ["in_progress"]
+    request.cancel()
+    await asyncio.sleep(0)
+    release.set()
+    with pytest.raises(asyncio.CancelledError):
+        await request
+    await _drain_detached()
+    assert applied == [True]
+    assert await _keys() == []
+    assert await _rows() == []
+
+    monkeypatch.undo()
+    await _assert_same_key_retry_books(client, body, "insert-cancel")
+
+
 async def test_key_is_scoped_per_client(client: AsyncClient, shelters: None) -> None:
     first = await client.post(URL, json=_group_payload(1), headers=_idem("shared-key"))
     other = await client.post(
