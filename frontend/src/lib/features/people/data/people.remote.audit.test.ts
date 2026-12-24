@@ -176,6 +176,92 @@ describe('people repository audit log (#1693)', () => {
 		});
 	});
 
+	describe('household edits (CR-112 A1-11)', () => {
+		const family = (over = {}) =>
+			repo.createHousehold(
+				{ label: 'ครอบครัว', head_evacuee_id: null, status: 'pre_registered', ...over },
+				ctx
+			);
+		const ofHousehold = (entries: AuditEntry[]) =>
+			entries.filter((a) => a.target_type === 'household');
+
+		it('records a new family without field values', async () => {
+			const entries = await auditsOf(() => family());
+			expect(entries).toHaveLength(1);
+			expect(entries[0]).toMatchObject({ action: 'created', event: 'household.created' });
+			expect(entries[0]).not.toHaveProperty('changes');
+		});
+
+		it('records an edited field with its old and new value', async () => {
+			const hh = await family({ address_no: '1' });
+			await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			const entries = await auditsOf(() => repo.patchHousehold(hh._id, { address_no: '2' }));
+			expect(entries).toHaveLength(1);
+			expect(entries[0]).toMatchObject({
+				action: 'update',
+				event: 'household.updated',
+				target_id: hh._id,
+				created_by: 'staff01',
+				source: 'browser',
+				changes: [{ field: 'address_no', from: '1', to: '2' }]
+			});
+		});
+
+		it('records the status a family gets from its members as status_change', async () => {
+			const hh = await family();
+			const ev = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			const entries = ofHousehold(await auditsOf(() => repo.promoteReportIn(ev._id)));
+			expect(entries).toHaveLength(1);
+			expect(entries[0]).toMatchObject({
+				action: 'status_change',
+				event: 'household.status_changed'
+			});
+			expect(entries[0].changes).toContainEqual({
+				field: 'status',
+				from: 'pre_registered',
+				to: 'arriving'
+			});
+		});
+
+		it('records a merge on both families', async () => {
+			const [source, target] = [await family(), await family()];
+			await repo.createEvacuee(evInput({ household_id: source._id }), ctx);
+			const entries = ofHousehold(
+				await auditsOf(() => repo.mergeHouseholds(source._id, target._id, ctx))
+			);
+			expect(entries.find((a) => a.target_id === source._id)?.changes).toContainEqual({
+				field: 'status',
+				from: 'pre_registered',
+				to: 'merged'
+			});
+		});
+
+		it('does not say the family was cancelled when someone had already checked out', async () => {
+			const hh = await family();
+			const left = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			await memoryRepo.put({
+				...(await repo.getEvacuee(left._id))!,
+				current_stay: { ...left.current_stay, status: 'checked_out' as const }
+			});
+			await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			const entries = ofHousehold(await auditsOf(() => repo.cancelPreRegistration(hh._id, ctx)));
+			expect(entries).toHaveLength(1);
+			expect(entries[0]).toMatchObject({
+				reason: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
+				context: { next_status: 'checked_out' }
+			});
+		});
+
+		it('keeps the single existing entry when the last person cancels', async () => {
+			const hh = await family();
+			const ev = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			const entries = ofHousehold(
+				await auditsOf(() => repo.cancelEvacueePreRegistration(ev._id, ctx))
+			);
+			expect(entries.map((a) => a.action)).toEqual(['other']);
+		});
+	});
+
 	it('records each member cancelled with a household', async () => {
 		const hh = await repo.createHousehold(
 			{ label: 'ครอบครัว', head_evacuee_id: null, status: 'pre_registered' },

@@ -1970,9 +1970,9 @@ describe('check-in / check-out', () => {
 				limit: 10_000
 			});
 
-			// Evacuee saves write their own entries (people.remote.audit.test.ts).
+			// Creating the family and saving evacuees write their own entries (people.remote.audit.test.ts).
 			const audits = (await memoryRepo.allByType('audit', isAuditEntry)).filter(
-				(audit) => audit.target_type === 'household'
+				(audit) => audit.target_type === 'household' && audit.action !== 'created'
 			);
 			expect(audits).toHaveLength(1);
 			expect(audits[0]).toMatchObject({

@@ -187,10 +187,13 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	constructor(private readonly dbName: string) {
 		this.unauditedRepo = createRemoteRepository(dbName);
 		this.repo = createAuditedRepository(this.unauditedRepo, {
-			types: ['evacuee', 'medical'],
+			types: ['evacuee', 'medical', 'household'],
 			// A medical record is listed under its evacuee.
 			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
-			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status,
+			statusOf: (doc) =>
+				doc.type === 'household'
+					? doc.status
+					: (doc.current_stay as { status?: string } | undefined)?.status,
 			// Health data is recorded only for an evacuee who consented to it; anything else masks.
 			maskValuesOf: (doc) => this.medicalValuesMasked(doc)
 		});
@@ -1522,7 +1525,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (cancelledMembers === 0 && status === 'pre_registered') {
 			throw new Error('ไม่มีสมาชิกที่ยกเลิกได้');
 		}
-		await this.repo.put(touch({ ...household, status }));
+		await this.unauditedRepo.put(touch({ ...household, status }));
 
 		const audit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1530,7 +1533,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			action: 'other',
 			entityType: 'household',
 			entityId: householdId,
-			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า',
+			reason:
+				status === 'cancelled'
+					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า'
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
 			context: {
 				previous_status: household.status,
 				next_status: status,
@@ -1594,7 +1600,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const status = deriveHouseholdStatus(
 			members.map((m) => (m._id === evacueeId ? 'cancelled' : m.current_stay.status))
 		);
-		await this.repo.put(touch({ ...household, status }));
+		await this.unauditedRepo.put(touch({ ...household, status }));
 
 		const householdAudit = buildAuditEntry({
 			actor: ctx.createdBy,
@@ -1602,7 +1608,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			action: 'other',
 			entityType: 'household',
 			entityId: household._id,
-			reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered',
+			reason:
+				status === 'cancelled'
+					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered'
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
 			context: {
 				previous_status: 'pre_registered',
 				next_status: status,
