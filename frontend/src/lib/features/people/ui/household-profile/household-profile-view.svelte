@@ -33,14 +33,12 @@
 		isHouseholdReadOnly,
 		movementConflictMessage,
 		planHouseholdZoneMove,
+		totalPetCount,
 		type Evacuee,
-		type Household,
-		type HouseholdVehicle,
-		type PetGroup
+		type Household
 	} from '../../domain/people';
 	import { suggestHouseholdsByResidence } from '../../domain/registration-shell';
 	import EvacueeAddressModal from '../evacuee-profile/evacuee-address-modal.svelte';
-	import EvacueeAssetsModal from '../evacuee-profile/evacuee-assets-modal.svelte';
 	import { canAccessInShelter, profileShelterCode } from '../evacuee-profile/evacuee-profile-scope';
 	import ProfileTabNav from '../profile-tabs/profile-tab-nav.svelte';
 	import ProfileTabPanel from '../profile-tabs/profile-tab-panel.svelte';
@@ -51,6 +49,7 @@
 	} from '../profile-tabs/profile-tabs';
 	import HouseholdActionsDialog from './household-actions-dialog.svelte';
 	import HouseholdAddressTab from './household-address-tab.svelte';
+	import HouseholdAssetsDialog from './household-assets-dialog.svelte';
 	import HouseholdAssetsTab from './household-assets-tab.svelte';
 	import HouseholdConfirmDialog from './household-confirm-dialog.svelte';
 	import HouseholdContactDialog from './household-contact-dialog.svelte';
@@ -61,10 +60,13 @@
 	import {
 		SECONDARY_BUTTON,
 		auditValueNamer,
+		hasBelongings,
 		householdZonesText,
 		skipReasonText,
 		zoneText
 	} from './household-profile-display';
+	import HouseholdPetsDialog from './household-pets-dialog.svelte';
+	import HouseholdPetsTab from './household-pets-tab.svelte';
 	import HouseholdProfileHeader from './household-profile-header.svelte';
 	import {
 		HOUSEHOLD_NAME_ID,
@@ -73,7 +75,11 @@
 		parseHouseholdTab,
 		type HouseholdTabId
 	} from './household-profile-tabs';
+	import HouseholdVehiclesDialog from './household-vehicles-dialog.svelte';
+	import HouseholdVehiclesTab from './household-vehicles-tab.svelte';
 	import HouseholdZoneDialog from './household-zone-dialog.svelte';
+
+	type BelongingsTab = 'assets' | 'vehicles' | 'pets';
 
 	let { householdId, backLink }: { householdId: string; backLink?: Snippet } = $props();
 
@@ -81,7 +87,14 @@
 	type Popup =
 		| {
 				kind:
-					'actions' | 'contact' | 'members' | 'zone' | 'merge' | 'cancel' | 'address' | 'assets';
+					| 'actions'
+					| 'contact'
+					| 'members'
+					| 'zone'
+					| 'merge'
+					| 'cancel'
+					| 'address'
+					| BelongingsTab;
 		  }
 		| { kind: 'remove'; member: Evacuee; fromMembers: boolean }
 		| { kind: 'merge-confirm'; source: Household };
@@ -205,13 +218,26 @@
 	const lastEdited = $derived(
 		household?.updated_at ? `แก้ไขล่าสุด ${formatThaiDateTime(household.updated_at)}` : ''
 	);
+	const vehicleCount = $derived(household?.vehicles?.length ?? 0);
+	const petCount = $derived(totalPetCount(household?.pets ?? []));
+	/** The open tab, when it holds something the panel's button can edit. */
+	const editableTab = $derived.by((): BelongingsTab | null => {
+		if (!canEditDetails) return null;
+		if (activeId === 'vehicles') return vehicleCount ? 'vehicles' : null;
+		if (activeId === 'pets') return petCount ? 'pets' : null;
+		return activeId === 'assets' && hasBelongings(household?.assets) ? 'assets' : null;
+	});
+	const panelMeta = $derived.by(() => {
+		if (activeId === 'address') return lastEdited;
+		if (activeId === 'vehicles' && vehicleCount) return `${vehicleCount} คัน`;
+		if (activeId === 'pets' && petCount) return `${petCount} ตัว`;
+		return '';
+	});
 	const menuMeta = $derived.by((): TabMenuMeta<HouseholdTabId> => {
-		const petCount = (household?.pets ?? []).reduce((sum, pet) => sum + pet.count, 0);
 		return {
 			members: { sub: `ผู้ติดต่อหลัก · สมาชิก ${members.length} คน` },
-			assets: {
-				sub: `ยานพาหนะ ${household?.vehicles?.length ?? 0} · สัตว์เลี้ยง ${petCount}`
-			},
+			vehicles: { sub: vehicleCount ? `${vehicleCount} คัน` : 'ยังไม่มียานพาหนะ' },
+			pets: { sub: petCount ? `${petCount} ตัว` : 'ยังไม่มีสัตว์เลี้ยง' },
 			...(lastEdited && { history: { sub: lastEdited } })
 		};
 	});
@@ -403,23 +429,12 @@
 			'บันทึกที่อยู่แล้ว'
 		);
 
-	const saveAssets = (data: {
-		vehicles: HouseholdVehicle[];
-		valuables: string;
-		pets: PetGroup[];
-	}) => {
-		const description = data.valuables.trim();
-		return saveDetails(
-			{
-				vehicles: data.vehicles,
-				pets: data.pets,
-				assets: description
-					? { description, image_url: household?.assets?.image_url ?? null }
-					: null
-			},
-			'บันทึกทรัพย์สินและสัตว์เลี้ยงแล้ว'
-		);
-	};
+	/** Sends only the edited section, so the other two keep whatever is stored by now. */
+	async function saveBelongings(patch: Pick<HouseholdPatch, BelongingsTab>, message: string) {
+		if (!(await run(() => patchHousehold.mutateAsync({ id: householdId, patch })))) return;
+		void close();
+		toast.success(message);
+	}
 </script>
 
 {#snippet message(text: string, isError = false)}
@@ -539,8 +554,8 @@
 						desc={active.desc}
 						backLabel="กลับไปเมนู"
 						{mobileMenuOpen}
-						meta={activeId === 'address' ? lastEdited : ''}
-						action={activeId === 'assets' && canEditDetails ? editAssets : undefined}
+						meta={panelMeta}
+						action={editableTab ? editTab : undefined}
 						onBackToMenu={() => showTab(null)}
 					>
 						{#if activeId === 'members'}
@@ -568,6 +583,18 @@
 								canEdit={canEditDetails}
 								onEdit={() => open({ kind: 'assets' })}
 							/>
+						{:else if activeId === 'vehicles'}
+							<HouseholdVehiclesTab
+								{household}
+								canEdit={canEditDetails}
+								onEdit={() => open({ kind: 'vehicles' })}
+							/>
+						{:else if activeId === 'pets'}
+							<HouseholdPetsTab
+								{household}
+								canEdit={canEditDetails}
+								onEdit={() => open({ kind: 'pets' })}
+							/>
 						{:else}
 							<HouseholdHistoryTab
 								{household}
@@ -576,7 +603,7 @@
 								valueText={auditValueNamer(people, households)}
 							/>
 						{/if}
-						{#if editBlockedReason && (activeId === 'address' || activeId === 'assets' || (activeId === 'members' && members.length > 0))}
+						{#if editBlockedReason && activeId !== 'history' && (activeId !== 'members' || members.length > 0)}
 							<p class="m-0 mt-4 text-[15px] text-[#475569]">{editBlockedReason}</p>
 						{/if}
 					</ProfileTabPanel>
@@ -718,26 +745,41 @@
 			onSave={saveAddress}
 		/>
 	{:else if popup?.kind === 'assets'}
-		<EvacueeAssetsModal
-			show
-			centered
-			tone="amber"
-			title="แก้ไขทรัพย์สินและสัตว์เลี้ยง"
-			{household}
+		<HouseholdAssetsDialog
+			assets={household.assets ?? null}
+			{busy}
+			{error}
 			onClose={close}
-			onSave={saveAssets}
+			onSave={(assets) => saveBelongings({ assets }, 'บันทึกทรัพย์สินแล้ว')}
+		/>
+	{:else if popup?.kind === 'vehicles'}
+		<HouseholdVehiclesDialog
+			vehicles={household.vehicles ?? []}
+			{busy}
+			{error}
+			onClose={close}
+			onSave={(vehicles) => saveBelongings({ vehicles }, 'บันทึกยานพาหนะแล้ว')}
+		/>
+	{:else if popup?.kind === 'pets'}
+		<HouseholdPetsDialog
+			pets={household.pets ?? []}
+			{author}
+			{busy}
+			{error}
+			onClose={close}
+			onSave={(pets) => saveBelongings({ pets }, 'บันทึกสัตว์เลี้ยงแล้ว')}
 		/>
 	{/if}
 {/if}
 
-{#snippet editAssets()}
+{#snippet editTab()}
 	<button
 		type="button"
 		aria-haspopup="dialog"
 		class="{SECONDARY_BUTTON} max-[640px]:w-full"
-		onclick={() => open({ kind: 'assets' })}
+		onclick={() => editableTab && open({ kind: editableTab })}
 	>
 		<Pencil class="size-4" />
-		แก้ไขรายการ
+		แก้ไข{active.title}
 	</button>
 {/snippet}

@@ -14,24 +14,16 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
-	import type { TabTone } from '$lib/components/folder-tabs';
 	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 
 	let {
 		show,
 		household,
-		centered = false,
-		title,
-		tone = 'sky',
 		onClose,
 		onSave
 	}: {
 		show: boolean;
 		household: Household;
-		/** Household page: centred at every width, with its own title and tab colour. */
-		centered?: boolean;
-		title?: string;
-		tone?: TabTone;
 		onClose: () => void;
 		onSave: (data: {
 			vehicles: HouseholdVehicle[];
@@ -56,8 +48,6 @@
 		untrack(() => (household.pets ? JSON.parse(JSON.stringify(household.pets)) : []))
 	);
 	let saving = $state(false);
-	/** Centred window only: a toast would cover its header. */
-	let formError = $state('');
 	let lastOpenedHouseholdId = $state<string | null>(null);
 
 	const form = superForm(
@@ -89,7 +79,6 @@
 		}
 		if (lastOpenedHouseholdId === household._id) return;
 		lastOpenedHouseholdId = household._id;
-		formError = '';
 		vehicles = (household.vehicles ?? []).map((v) => ({
 			type: v.type,
 			license_plate: v.license_plate ?? ''
@@ -110,17 +99,12 @@
 		};
 		const validation = await validateForm({ update: true, focusOnError: true });
 		if (!validation.valid) {
-			if (centered) formError = t.invalidForm;
-			else toast.error(t.invalidForm);
+			toast.error(t.invalidForm);
 			return;
 		}
 		saving = true;
-		formError = '';
 		try {
 			await onSave(validation.data);
-		} catch (error) {
-			if (!centered) throw error;
-			formError = error instanceof Error ? error.message : String(error);
 		} finally {
 			saving = false;
 		}
@@ -129,10 +113,9 @@
 
 <EvacueeEditModalShell
 	{show}
-	title={title ?? t.title}
+	title={t.title}
 	description={shellT.desc.assets}
-	{tone}
-	{centered}
+	tone="sky"
 	cancelLabel={t.cancel}
 	submitLabel={t.save}
 	savingLabel={t.saving}
@@ -142,12 +125,4 @@
 	onSubmit={save}
 >
 	<PetAssetVehicleFields bind:vehicles bind:valuables bind:pets={petsList} disabled={saving} />
-	{#if formError}
-		<p
-			class="mt-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-			role="alert"
-		>
-			{formError}
-		</p>
-	{/if}
 </EvacueeEditModalShell>

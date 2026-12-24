@@ -9,6 +9,8 @@
 		titleId,
 		widthClass = 'max-w-[460px]',
 		busy = false,
+		keepOpen = false,
+		stickyFooter = false,
 		error = '',
 		onClose,
 		children,
@@ -20,6 +22,10 @@
 		widthClass?: string;
 		/** A save is running: the window cannot be closed under it. */
 		busy?: boolean;
+		/** Only Escape and the buttons close it, not a click beside it. */
+		keepOpen?: boolean;
+		/** Keep the footer in view while a long window scrolls. */
+		stickyFooter?: boolean;
 		/** Shown inside the window; a toast would sit on top of it. */
 		error?: string;
 		onClose: () => void;
@@ -28,7 +34,14 @@
 	} = $props();
 </script>
 
-<EvacueeDialogFrame show {titleId} {widthClass} escapeDisabled={busy} {onClose}>
+<EvacueeDialogFrame
+	show
+	{titleId}
+	{widthClass}
+	escapeDisabled={busy}
+	outsideDisabled={busy || keepOpen}
+	{onClose}
+>
 	<div class="flex flex-col gap-4">
 		<div class="flex items-start justify-between gap-3">
 			<div class="min-w-0">
@@ -58,7 +71,16 @@
 			</p>
 		{/if}
 		{#if footer}
-			<div class="flex flex-wrap justify-end gap-2.5 pt-1">{@render footer()}</div>
+			<div
+				class={[
+					'flex flex-wrap justify-end gap-2.5',
+					stickyFooter
+						? 'sticky -bottom-5 z-10 -mx-5 -mb-5 border-t border-[#E2E8F0] bg-white px-5 py-3.5'
+						: 'pt-1'
+				]}
+			>
+				{@render footer()}
+			</div>
 		{/if}
 	</div>
 </EvacueeDialogFrame>

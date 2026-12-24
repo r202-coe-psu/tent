@@ -1,11 +1,13 @@
 import Backpack from '@lucide/svelte/icons/backpack';
+import Car from '@lucide/svelte/icons/car';
 import History from '@lucide/svelte/icons/history';
 import MapPin from '@lucide/svelte/icons/map-pin';
+import PawPrint from '@lucide/svelte/icons/paw-print';
 import Users from '@lucide/svelte/icons/users';
 import type { ProfileTab } from '../profile-tabs/profile-tabs';
 
 /** The `?tab=` values of the household profile. */
-export type HouseholdTabId = 'members' | 'address' | 'assets' | 'history';
+export type HouseholdTabId = 'members' | 'address' | 'assets' | 'vehicles' | 'pets' | 'history';
 
 /** DOM id of the page heading, where focus goes when no tab is showing. */
 export const HOUSEHOLD_NAME_ID = 'household-profile-name';
@@ -44,13 +46,31 @@ export const HOUSEHOLD_TABS: HouseholdTab[] = [
 		tone: 'sky'
 	}),
 	tab('assets', {
-		label: 'ทรัพย์สินและสัตว์เลี้ยง',
+		label: 'ทรัพย์สิน',
 		short: 'ทรัพย์สิน',
-		menuSub: 'ยานพาหนะ · สัตว์เลี้ยง · ของมีค่า',
-		title: 'ทรัพย์สินและสัตว์เลี้ยง',
-		desc: 'ยานพาหนะ สัตว์เลี้ยง และของมีค่าที่นำมาด้วย',
+		menuSub: 'ของมีค่าและสัมภาระ',
+		title: 'ทรัพย์สิน',
+		desc: 'ของมีค่าและสัมภาระที่ครอบครัวนำมาด้วย',
 		icon: Backpack,
 		tone: 'amber'
+	}),
+	tab('vehicles', {
+		label: 'ยานพาหนะ',
+		short: 'ยานพาหนะ',
+		menuSub: 'ประเภทรถ · เลขทะเบียน',
+		title: 'ยานพาหนะ',
+		desc: 'รถที่ครอบครัวนำมาที่ศูนย์ และเลขทะเบียน',
+		icon: Car,
+		tone: 'violet'
+	}),
+	tab('pets', {
+		label: 'สัตว์เลี้ยง',
+		short: 'สัตว์เลี้ยง',
+		menuSub: 'รูป · ชนิด · ชื่อ · รายละเอียด',
+		title: 'สัตว์เลี้ยง',
+		desc: 'รูป ชนิด ชื่อ รายละเอียด และกรงหรือสายจูงของสัตว์เลี้ยง',
+		icon: PawPrint,
+		tone: 'rose'
 	}),
 	tab('history', {
 		label: 'ประวัติ',

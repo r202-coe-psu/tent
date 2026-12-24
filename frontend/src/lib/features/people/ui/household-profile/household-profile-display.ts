@@ -7,6 +7,7 @@ import {
 	type Evacuee,
 	type Household,
 	type HouseholdStatus,
+	type HouseholdVehicle,
 	type StayStatus,
 	type ZoneLabelSource,
 	type ZoneMoveSkipReason
@@ -95,6 +96,9 @@ export function householdAddressText(h: Household): string {
 export const hasAddress = (h: Household) =>
 	[h.address_no, h.village_no, h.subdistrict, h.district, h.province, h.postal_code].some(Boolean);
 
+export const hasBelongings = (assets: Household['assets']) =>
+	Boolean(assets?.description?.trim() || assets?.image_url?.trim());
+
 export function skipReasonText(reason: ZoneMoveSkipReason): string {
 	return reason === 'same_zone' ? 'อยู่โซนนี้แล้ว' : stayChip(reason).label;
 }
@@ -119,6 +123,19 @@ export function auditValueNamer(people: readonly Evacuee[], households: readonly
 		return null;
 	};
 }
+
+export const VEHICLE_LABEL: Record<HouseholdVehicle['type'], string> = {
+	car: 'รถยนต์',
+	motorcycle: 'รถจักรยานยนต์',
+	other: 'ยานพาหนะอื่นๆ'
+};
+
+/** Form fields inside the household windows. */
+export const FIELD_LABEL = 'text-sm font-semibold text-[#0F172A]';
+export const CONTROL =
+	'h-12! w-full rounded-[10px] border-[#CBD5E1] bg-white px-3.5 text-base placeholder:text-base md:text-base';
+export const TEXTAREA =
+	'rounded-[10px] border-[#CBD5E1] bg-white px-3.5 py-2.5 text-base leading-relaxed placeholder:text-base md:text-base';
 
 export const BUTTON =
 	'inline-flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-45';

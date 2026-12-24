@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 	failed: { evacuees: false, households: false, screenings: false },
 	patchHousehold: vi.fn(),
 	patchEvacuee: vi.fn(),
+	saveImage: vi.fn(),
 	changeZone: vi.fn(),
 	merge: vi.fn(),
 	cancel: vi.fn(),
@@ -55,6 +56,14 @@ vi.mock('$app/navigation', () => ({
 	invalidateAll: vi.fn()
 }));
 vi.mock('$app/paths', () => ({ resolve: (path: string) => path }));
+vi.mock('$lib/features/images', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/features/images')>()),
+	imageRepository: () => ({
+		getThumbnailUrl: async (id: string) => `data:image/png;base64,${id}`,
+		getFullImageUrl: async (id: string) => `data:image/png;base64,${id}`
+	}),
+	useSaveImage: () => ({ mutateAsync: mocks.saveImage, isPending: false })
+}));
 vi.mock('$app/state', () => ({
 	page: { url: new URL('http://localhost/'), params: {}, route: { id: null } }
 }));
@@ -100,6 +109,7 @@ vi.mock('$lib/features/audit-log/application/queries', () => ({
 	})
 }));
 
+const TABS = ['สมาชิก', 'ที่อยู่', 'ทรัพย์สิน', 'ยานพาหนะ', 'สัตว์เลี้ยง', 'ประวัติ'];
 const HOUSEHOLD_ULID = '01TESTHOUSEHOLD';
 const HOUSEHOLD_ID = `household:${HOUSEHOLD_ULID}`;
 const MANAGER = ['shelter:SH002', 'SH002:shelter_manager'];
@@ -239,14 +249,9 @@ afterEach(async () => {
 });
 
 describe('household profile tabs', () => {
-	it('opens on the members tab and shows four tabs', async () => {
+	it('opens on the members tab and shows six tabs', async () => {
 		await render();
-		expect(all('[role="tab"]').map(name)).toEqual([
-			'สมาชิก',
-			'ที่อยู่',
-			'ทรัพย์สินและสัตว์เลี้ยง',
-			'ประวัติ'
-		]);
+		expect(all('[role="tab"]').map(name)).toEqual(TABS);
 		expect(selected()).toBe('สมาชิก');
 	});
 
@@ -255,9 +260,9 @@ describe('household profile tabs', () => {
 		expect(selected()).toBe('ที่อยู่');
 		expect(panel().textContent).toContain('ตำบลตัวอย่าง');
 
-		await openTab('ทรัพย์สินและสัตว์เลี้ยง');
+		await openTab('ยานพาหนะ');
 		expect(panel().textContent).toContain('กก 0000');
-		expect(goto).toHaveBeenLastCalledWith('/?tab=assets', {
+		expect(goto).toHaveBeenLastCalledWith('/?tab=vehicles', {
 			replaceState: true,
 			keepFocus: true,
 			noScroll: true
@@ -278,7 +283,7 @@ describe('household profile tabs', () => {
 		]) {
 			expect(header()).toContain(part);
 		}
-		for (const tab of ['สมาชิก', 'ที่อยู่', 'ทรัพย์สินและสัตว์เลี้ยง', 'ประวัติ']) {
+		for (const tab of TABS) {
 			await openTab(tab);
 			expect(document.body.textContent).not.toContain(HOUSEHOLD_ULID);
 		}
@@ -358,7 +363,7 @@ describe('closed household', () => {
 	] as const)('is view-only when %s', async (status, people) => {
 		await render({ families: [household({ status })], people: [...people] });
 		expect(document.body.textContent).toContain('เปิดดูได้อย่างเดียว');
-		for (const tab of ['สมาชิก', 'ที่อยู่', 'ทรัพย์สินและสัตว์เลี้ยง', 'ประวัติ']) {
+		for (const tab of TABS) {
 			await openTab(tab);
 			expect(
 				all('button')
@@ -585,8 +590,212 @@ describe('editing', () => {
 		expect(button('เพิ่มสมาชิก', panel())).toBeDefined();
 		await openTab('ที่อยู่');
 		expect(button('แก้ไขที่อยู่', panel())).toBeUndefined();
-		await openTab('ทรัพย์สินและสัตว์เลี้ยง');
-		expect(button('แก้ไขรายการ', panel())).toBeUndefined();
+		for (const tab of ['ทรัพย์สิน', 'ยานพาหนะ', 'สัตว์เลี้ยง']) {
+			await openTab(tab);
+			expect(button(`แก้ไข${tab}`, panel())).toBeUndefined();
+			expect(button(`เพิ่ม${tab}`, panel())).toBeUndefined();
+			expect(panel().textContent).toContain('เพิ่มสมาชิกอย่างน้อย 1 คนก่อน');
+		}
+	});
+});
+
+describe('belongings, vehicles and pets', () => {
+	const photos = (root: HTMLElement = panel()) =>
+		all<HTMLImageElement>('img', root).map((img) => img.getAttribute('src'));
+	const field = (label: string, nth = 0) => {
+		const id = all('label', dialog()!)
+			.filter((l) => l.textContent!.trim().startsWith(label))
+			.at(nth)!
+			.getAttribute('for')!;
+		return document.getElementById(id) as HTMLInputElement;
+	};
+	async function type(input: HTMLInputElement, value: string) {
+		input.value = value;
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		await settle();
+	}
+	const expectSaved = (patch: Partial<Household>) =>
+		expect(mocks.patchHousehold).toHaveBeenCalledExactlyOnceWith({ id: HOUSEHOLD_ID, patch });
+	const GROUP = { species: 'cat' as const, count: 2, notes: 'ชื่อ:ส้ม|ลายส้ม', image_url: 'cats' };
+	const RABBIT = {
+		species: 'other' as const,
+		count: 1,
+		notes: 'กระต่าย | ชื่อ: ปุยฝ้าย | ขนขาว',
+		has_cage: true,
+		image_url: 'rabbit'
+	};
+
+	it('shows each on its own tab only', async () => {
+		await render({ query: '?tab=assets' });
+		expect(panel().textContent).toContain('แฟ้มเอกสาร');
+		expect(panel().textContent).not.toMatch(/กก 0000|แมว/);
+		await openTab('ยานพาหนะ');
+		expect(panel().textContent).toContain('รถยนต์');
+		expect(panel().textContent).not.toMatch(/แฟ้มเอกสาร|แมว/);
+		await openTab('สัตว์เลี้ยง');
+		expect(panel().textContent).toContain('แมว 2 ตัว');
+		expect(panel().textContent).not.toMatch(/แฟ้มเอกสาร|กก 0000/);
+	});
+
+	it('shows a card per animal with its photo and unpacked details', async () => {
+		await render({
+			query: '?tab=pets',
+			families: [household({ pets: [RABBIT, { species: 'dog', count: 1, has_cage: false }] })]
+		});
+		const [rabbit, dog, ...rest] = all('section', panel());
+		expect(rest).toEqual([]);
+		for (const part of ['ปุยฝ้าย', 'กระต่าย', 'ขนขาว', 'มีกรง / สายจูง']) {
+			expect(rabbit!.textContent).toContain(part);
+		}
+		for (const part of ['ไม่มีรูป', 'ไม่ได้บันทึกชื่อ', 'ไม่มีกรง / สายจูง', 'ไม่ระบุ']) {
+			expect(dog!.textContent).toContain(part);
+		}
+		expect(photos()).toEqual(['data:image/png;base64,rabbit']);
+	});
+
+	it('shows a group once, saying its photo and name are not of each animal', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [GROUP] })] });
+		expect(all('section', panel())).toHaveLength(1);
+		expect(photos()).toHaveLength(1);
+		for (const part of [
+			'แมว 2 ตัว',
+			'ชื่อที่บันทึกไว้: ส้ม',
+			'กรง / สายจูง: ไม่ระบุ',
+			'บันทึกรวมเป็นรายการเดียว 2 ตัว'
+		]) {
+			expect(panel().textContent!.replace(/\s+/g, ' ')).toContain(part);
+		}
+	});
+
+	it('shows the photo of the belongings even without a description', async () => {
+		await render({
+			query: '?tab=assets',
+			families: [household({ assets: { description: '', image_url: 'bags' } })]
+		});
+		expect(photos()).toEqual(['data:image/png;base64,bags']);
+	});
+
+	it.each(['ทรัพย์สิน', 'ยานพาหนะ', 'สัตว์เลี้ยง'])(
+		'%s without anything offers only to add, in its own window',
+		async (tab) => {
+			await render({ families: [household({ pets: [], vehicles: [], assets: null })] });
+			await openTab(tab);
+			expect(panel().textContent).toContain(`ยังไม่มี${tab}`);
+			expect(button(`แก้ไข${tab}`, panel())).toBeUndefined();
+			await click(`เพิ่ม${tab}`, panel());
+			expect(dialog()!.querySelector('h2')!.textContent).toBe(`แก้ไข${tab}`);
+		}
+	);
+
+	it('saves vehicles alone, starting from a first row when there are none', async () => {
+		await render({ query: '?tab=vehicles', families: [household({ vehicles: [] })] });
+		await click('เพิ่มยานพาหนะ', panel());
+		await type(dialog()!.querySelector('input[aria-label="เลขทะเบียน"]')!, ' ขข 0000 ');
+		await click('บันทึก');
+		expectSaved({ vehicles: [{ type: 'car', license_plate: 'ขข 0000' }] });
+		expect(dialog()).toBeNull();
+		expect(toast.success).toHaveBeenCalledWith('บันทึกยานพาหนะแล้ว');
+	});
+
+	it.each([
+		['สมุดบัญชี', 'สมุดบัญชี'],
+		['  ', '']
+	])('saves belongings "%s" alone and keeps their photo', async (typed, description) => {
+		await render({
+			query: '?tab=assets',
+			families: [household({ assets: { description: 'แฟ้ม', image_url: 'bags' } })]
+		});
+		await click('แก้ไขทรัพย์สิน', panel());
+		expect(photos(dialog()!)).toEqual(['data:image/png;base64,bags']);
+		await type(field('ของมีค่าและสัมภาระ'), typed);
+		await click('บันทึก');
+		expectSaved({ assets: { description, image_url: 'bags' } });
+	});
+
+	it('writes pets back unchanged when nothing was edited', async () => {
+		const pets = [GROUP, RABBIT, { species: 'dog' as const, count: 1 }];
+		await render({ query: '?tab=pets', families: [household({ pets })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		expect(all('section', dialog()!)).toHaveLength(3);
+		await click('บันทึก');
+		const [{ patch }] = mocks.patchHousehold.mock.calls[0]!;
+		expect(patch).toStrictEqual({ pets });
+	});
+
+	it('edits, removes and adds pets in separate fields', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT, GROUP] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		await click('ลบสัตว์เลี้ยงตัวที่ 2–3');
+		expect(field('ชนิดสัตว์ *').value).toBe('กระต่าย');
+		await type(field('ชื่อสัตว์เลี้ยง'), 'ปุย');
+		await type(field('รายละเอียด'), 'ขนเทา');
+		field('มีกรง สายจูง ตะกร้า').click();
+		await settle();
+		await click('แมว', dialog()!);
+		await type(field('ชื่อสัตว์เลี้ยง', 1), 'มะลิ');
+		await click('บันทึก');
+		expectSaved({
+			pets: [
+				{ ...RABBIT, notes: 'กระต่าย | ชื่อ: ปุย | ขนเทา', has_cage: false },
+				{ species: 'cat', count: 1, notes: 'ชื่อ: มะลิ', has_cage: false, image_url: null }
+			]
+		});
+	});
+
+	it('does not save another animal without its species, nor a group without a count', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [GROUP] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		await type(field('จำนวน (ตัว)'), '');
+		await click('สัตว์อื่นๆ', dialog()!);
+		await click('บันทึก');
+		expect(mocks.patchHousehold).not.toHaveBeenCalled();
+		expect(dialog()!.textContent).toContain('กรุณาระบุชนิดสัตว์สำหรับสัตว์เลี้ยงอื่นๆ');
+		expect(dialog()!.textContent).toContain('กรุณาระบุจำนวนตั้งแต่ 1 ตัว');
+
+		await type(field('จำนวน (ตัว)'), '1');
+		await type(field('ชนิดสัตว์ *'), 'นก');
+		await click('บันทึก');
+		expectSaved({
+			pets: [
+				{ ...GROUP, count: 1 },
+				{ species: 'other', count: 1, notes: 'นก', has_cage: false, image_url: null }
+			]
+		});
+	});
+
+	it('uploads, replaces and removes a photo, and says when an upload fails', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		const pick = async () => {
+			const input = dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
+			Object.defineProperty(input, 'files', {
+				configurable: true,
+				value: [new File(['x'], 'pet.png', { type: 'image/png' })]
+			});
+			input.dispatchEvent(new Event('change', { bubbles: true }));
+			await settle();
+		};
+		mocks.saveImage.mockRejectedValueOnce(new Error('offline'));
+		await pick();
+		expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('อัปโหลดรูปไม่สำเร็จ');
+		expect(photos(dialog()!)).toEqual(['data:image/png;base64,rabbit']);
+		await click('ลบรูป');
+		expect(photos(dialog()!)).toEqual([]);
+		mocks.saveImage.mockResolvedValueOnce({ _id: 'newphoto' });
+		await pick();
+		expect(photos(dialog()!)).toEqual(['data:image/png;base64,newphoto']);
+		await click('บันทึก');
+		expectSaved({ pets: [{ ...RABBIT, image_url: 'newphoto' }] });
+	});
+
+	it('keeps the window and its edits when the save fails', async () => {
+		mocks.patchHousehold.mockRejectedValue(new Error('เครือข่ายขัดข้อง'));
+		await render({ query: '?tab=assets' });
+		await click('แก้ไขทรัพย์สิน', panel());
+		await type(field('ของมีค่าและสัมภาระ'), 'สมุดบัญชี');
+		await click('บันทึก');
+		expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('เครือข่ายขัดข้อง');
+		expect(field('ของมีค่าและสัมภาระ').value).toBe('สมุดบัญชี');
 	});
 });
 
