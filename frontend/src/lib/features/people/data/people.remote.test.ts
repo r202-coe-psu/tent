@@ -596,6 +596,24 @@ describe('PeopleRemoteRepository', () => {
 				}
 			);
 
+			it('brings the target up to date even when the belongings could not be moved', async () => {
+				const ids = await pair();
+				const [member] = await repo.listHouseholdMembers(ids.source);
+				await memoryRepo.put({
+					...member,
+					current_stay: { ...member.current_stay, status: 'active' as const, zone: 'A1' }
+				});
+				raceOn([ids.source], 99);
+
+				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow(
+					/สมาชิกย้ายแล้ว/
+				);
+
+				const target = await repo.getHousehold(ids.target);
+				expect(target?.status).toBe('checked_in');
+				expect(target?.head_evacuee_id).not.toBeNull();
+			});
+
 			it('finishes when the write landed but its answer was lost and the resend conflicted', async () => {
 				const ids = await pair();
 				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
@@ -623,6 +641,14 @@ describe('PeopleRemoteRepository', () => {
 				merged_to_household_id: target._id
 			});
 			expect((await repo.getOpenHousehold(source._id))?._id).toBe(target._id);
+
+			const get = memoryRepo.get.bind(memoryRepo);
+			memoryRepo.get = async (id) => {
+				if (id === target._id) throw new Error('offline');
+				return get(id);
+			};
+			await expect(repo.getOpenHousehold(source._id)).rejects.toThrow('offline');
+			memoryRepo.get = get;
 
 			await memoryRepo.remove(target);
 			expect((await repo.getOpenHousehold(source._id))?._id).toBe(source._id);

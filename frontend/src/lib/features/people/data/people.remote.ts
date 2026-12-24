@@ -951,19 +951,22 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	async getOpenHousehold(id: string): Promise<Household | null> {
 		const household = await this.getHousehold(id);
 		// Without a usable target the merged family is all there is to show, as for a claim (A1-7).
-		return household && this.followMerges(household).catch(() => household);
+		return household && ((await this.followMerges(household)) ?? household);
 	}
 
-	/** The family a merged one ended up in; any other family is returned as it is. */
-	private async followMerges(household: Household): Promise<Household> {
+	/**
+	 * The family a merged one ended up in; any other family is returned as it is. `null` when that
+	 * family is missing or the merges go round in a circle.
+	 */
+	private async followMerges(household: Household): Promise<Household | null> {
 		const seen = new Set<string>();
 		let current = household;
 		while (current.status === 'merged') {
 			seen.add(current._id);
 			const nextId = current.merged_to_household_id;
 			const next = nextId && !seen.has(nextId) ? await this.getHousehold(nextId) : null;
-			if (!next) assertHouseholdEditable(current);
-			else current = next;
+			if (!next) return null;
+			current = next;
 		}
 		return current;
 	}
@@ -1672,6 +1675,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		}
 		// The family may have been merged since the form was opened or the registration claimed.
 		const existingHousehold = requestedHousehold && (await this.followMerges(requestedHousehold));
+		if (requestedHousehold && !existingHousehold) assertHouseholdEditable(requestedHousehold);
 		let savedHousehold: Household;
 
 		const normalizedPets: import('../domain/people').PetGroup[] = (householdInput.pets ?? []).map(
@@ -1974,12 +1978,21 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		assertHouseholdEditable(targetHh);
 
 		const mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
-		const targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
+		const updateTarget = async () => {
+			await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
+			await this.refreshDerivedHouseholdStatus(targetHouseholdId);
+		};
+		let targetHousehold: Household;
+		try {
+			targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
+		} catch (error) {
+			// The members are in the target already; the reason the merge failed matters more.
+			await updateTarget().catch(() => undefined);
+			throw error;
+		}
 		// Anyone who reached the source while it was still open.
 		mergedMembers.push(...(await this.moveMembers(sourceHouseholdId, targetHouseholdId)));
-
-		await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
-		await this.refreshDerivedHouseholdStatus(targetHouseholdId);
+		await updateTarget();
 
 		return { targetHousehold, mergedMembers };
 	}
@@ -2042,7 +2055,9 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				);
 			}
 		}
-		throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
+		throw new Error(
+			'สมาชิกย้ายแล้ว แต่สัตว์เลี้ยงและยานพาหนะยังไม่ย้าย เพราะมีคนอื่นแก้ครอบครัวนี้พร้อมกัน กรุณาลองใหม่'
+		);
 	}
 }
 
