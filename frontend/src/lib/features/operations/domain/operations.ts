@@ -2098,7 +2098,7 @@ export function calculateReserved(
 		const declared = new Map<string, string>();
 		for (const item of don.items ?? []) {
 			// A line staff rejected one by one owes nothing, whatever the donation's status (#928).
-			if (!item.item_id || item.review_status === 'rejected') continue;
+			if (!item.item_id || item.review_status === 'rejected' || !qtyGt(item.qty, 0)) continue;
 			declared.set(item.item_id, addQty(declared.get(item.item_id) ?? '0', item.qty));
 		}
 
