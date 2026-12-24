@@ -3,7 +3,7 @@ id: CR-112
 title: Registration foundation — Evacuee/Household/Pet schema, vulnerable groups, stay room_confirmed, occupancy triple, master seeds
 status: approved
 date: 2026-09-06
-updated: 2026-12-24
+updated: 2026-12-22
 requested_by: เจ้าของโครงการ (grill-with-docs session)
 decided_by: เจ้าของโครงการ · Amendment A1 — proposed 2026-12-22 (รอเจ้าของโครงการอนุมัติ)
 layer: volatile
@@ -18,7 +18,6 @@ affects:
   - frontend/src/lib/features/people/domain/people.ts
   - frontend/scripts/seed.ts
   - backend public/external occupancy + stay allow-lists
-  - Amendment A1 — docs/data/schema.md §1.3 / §2.12, docs/data/api-contract.md (claim), CR-113, CR-140, couch_birth.py, kiosk check-in, ปิดศูนย์
 tracking_note: >-
   track=CR file. sheet=OK 2026-09-06. Owner approved 2026-09-06.
   Pair: CR-113 (Unassigned Registration Mongo). Schema delta merged from
@@ -198,19 +197,10 @@ checked_out | transferred → active   (re-entry ผ่าน check_in; ไม�
 | A1-4 | การ derive ใหม่จากสมาชิกต้องไม่เขียนทับ `merged` |
 | A1-5 | `cancelled` ยัง derive ใหม่จากสมาชิกได้ตาม A2: ถ้าสมาชิกถูกย้อนสถานะ ครอบครัวกลับมาแก้ได้ |
 | A1-6 | สมาชิกที่ยังผูกกับครอบครัว `cancelled` ย้ายไปครอบครัวอื่นได้ตามเดิม |
-| A1-7 | **คนที่มาทีหลัง:** ถ้าครอบครัวที่จองไว้ (`reserved_household_id`) ถูกรวมไปแล้ว สมาชิกที่รับเข้าศูนย์หลังจากนั้นและสัตว์เลี้ยงที่รับเข้าพร้อมกัน ต้องเข้าครอบครัวปลายทาง (ตาม `merged_to_household_id` จนถึงครอบครัวที่ไม่ใช่ `merged`) ทั้งที่โต๊ะลงทะเบียน (FastAPI claim) และตู้ kiosk · ถ้าหาครอบครัวปลายทางไม่พบ คนนั้นยังเข้าครอบครัวที่จองไว้ |
-| A1-8 | การรายงานตัวที่โต๊ะลงทะเบียนโดยอ้างครอบครัวที่ถูกรวมไปแล้ว ต้องย้ายสมาชิกไปครอบครัวปลายทาง และไม่บันทึกที่อยู่ ทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยงที่กรอกในฟอร์ม พร้อมเตือนเจ้าหน้าที่ · ถ้าหาครอบครัวปลายทางไม่พบ ต้องไม่บันทึก |
-| A1-9 | ครอบครัว `cancelled` กลับมาเปิดได้เมื่อสมาชิกของครอบครัวนั้น หรือของครอบครัวที่รวมเข้ามา มารายงานตัว (ตาม A1-5) ยกเว้นคนที่สถานะของตัวเองเป็น `cancelled` อยู่ ต้องเปลี่ยนสถานะกลับก่อน · เพิ่มคนนอกผ่านการรายงานตัวไม่ได้ · ถ้ารับเฉพาะสัตว์เลี้ยงที่เหลือในใบลงทะเบียนโดยไม่มีคนมาด้วย ระบบเพิ่มสัตว์เข้าครอบครัวที่จองไว้ได้แม้เป็น `cancelled` และครอบครัวยังเป็น `cancelled` (ข้อยกเว้นของ A1-1) |
-| A1-10 | ตู้ kiosk และการปิดศูนย์ (CR-219) ต้องไม่เขียนทับ `merged` แม้ยังมีสมาชิกผูกอยู่ |
-| A1-11 | การสร้างและแก้ข้อมูลครอบครัวจากหน้าจอเจ้าหน้าที่ต้องลง `audit` (schema.md §2.12) แบบเดียวกับ `evacuee`: ผู้แก้ เวลา และค่าเดิม/ค่าใหม่ของ field ที่เปลี่ยน · สถานะเปลี่ยน = `status_change` · การยกเลิกลงทะเบียนล่วงหน้าใช้ entry เดิม ไม่เขียนซ้ำ · การเขียนฝั่ง server (FastAPI claim, ตู้ kiosk, ปิดศูนย์) ยังไม่ลง |
 
 **ผลที่ตามมา:** ครอบครัวที่ไม่เหลือสมาชิกจะเป็น `cancelled` ตาม A2 ข้อ 1 จึงถูกล็อก และเพิ่มคนกลับเข้าครอบครัวเดิมไม่ได้ ต้องสร้างครอบครัวใหม่
 
-**แก้ไขข้อเสนอ 2026-12-24:** เพิ่ม A1-7 ถึง A1-10 เพราะศูนย์รวมครอบครัวได้ก่อนที่สมาชิกจะมาครบ เดิมคนที่มาทีหลังจะค้างอยู่ในครอบครัวที่อ่านอย่างเดียว
-
-**แก้ไขข้อเสนอ 2026-12-24 (2):** เพิ่ม A1-11 และแก้ CR-113, CR-140 กับ `api-contract.md` ให้ตรงกับ A1-7
-
-**Impact:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่ต้อง migrate · `docs/data/schema.md` §1.3, §2.12 · `docs/data/api-contract.md` (claim) · CR-113 · CR-140 · `couch_birth.py` (FastAPI) · kiosk check-in · ปิดศูนย์
+**Impact:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่ต้อง migrate · `docs/data/schema.md` §1.3
 
 ## Appendix A — Implementable contracts
 

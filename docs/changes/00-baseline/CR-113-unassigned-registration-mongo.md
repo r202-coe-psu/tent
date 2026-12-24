@@ -3,7 +3,7 @@ id: CR-113
 title: Unassigned Registration — Mongo-only pre-registration without shelter until claim
 status: done
 date: 2026-09-06
-updated: 2026-12-24
+updated: 2026-11-12
 requested_by: เจ้าของโครงการ (grill-with-docs session)
 decided_by: เจ้าของโครงการ
 layer: stable
@@ -81,7 +81,7 @@ unassigned_registrations
 
 1. Staff โหลดเอกสาร · ติ๊กสมาชิกที่จะรับเข้าศูนย์นี้ (ต้องเลือกเอง — ไม่ pre-check ทั้งชุด)
 2. **Atomic mark ใน Mongo:** สำหรับทุกคนที่ติ๊กที่ยัง `open` → ตั้ง `members[].status = claimed` (+ shelter/time/actor) และอัปเดต identity indexes / document status — ถ้า mark ไม่ผ่าน (แข่ง claim) → 409 ไม่แตะ Couch
-3. **Birth Couch SoR:** สร้าง `evacuee` ด้วย `reserved_evacuee_id` + `household` ด้วย `reserved_household_id` (สร้าง household ครั้งแรกถ้ายังไม่มีในศูนย์) สถานะ `pre_registered` · `_bulk_docs` `conflict` บน reserved id = สำเร็จแบบ idempotent (เอกสารเกิดแล้ว) · ถ้า `reserved_household_id` ถูกรวมไปแล้ว (`merged`) คนและสัตว์เลี้ยงเข้าครอบครัวปลายทางแทน — CR-112 Amendment A1 ข้อ A1-7 (proposed)
+3. **Birth Couch SoR:** สร้าง `evacuee` ด้วย `reserved_evacuee_id` + `household` ด้วย `reserved_household_id` (สร้าง household ครั้งแรกถ้ายังไม่มีในศูนย์) สถานะ `pre_registered` · `_bulk_docs` `conflict` บน reserved id = สำเร็จแบบ idempotent (เอกสารเกิดแล้ว)
 4. ถ้า Couch birth ล้มเหลว (ยกเว้น conflict ที่ถือว่าสำเร็จ) → **revert** สมาชิกที่ mark ไปกลับเป็น `open` ใน Mongo แล้วตอบ 503 `ONLINE_REQUIRED`
 5. คนที่ไม่ติ๊กคง `open`
 6. ถ้าไม่มีสมาชิก `open` เหลือ → **best-effort** hard-delete เอกสาร `unassigned_registrations` (ไม่ atomic กับ birth; orphan claimed-without-delete ยอมได้จนกว่า cleanup). ถ้า delete ล้มหลัง birth สำเร็จแล้ว → ยังตอบ **HTTP 200** claim success ด้วย `deleted: false` และ `id: <registration_id>` (ตาม orphan ได้) + log ฝั่งเซิร์ฟเวอร์ — **ไม่** ตอบ 503
