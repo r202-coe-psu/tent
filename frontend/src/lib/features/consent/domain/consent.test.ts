@@ -93,9 +93,17 @@ describe('full mode (FR-30, FR-32)', () => {
 	it('keeps the health choice on the consent and gates medical on it', () => {
 		const yes = plan(full({ health: true }));
 		expect(yes.every((p) => p.consent.health && p.medicalAllowed)).toBe(true);
-		const no = plan(full({ health: false }));
+		const no = plan(full({ health: false }), { channel: 'kiosk' });
 		expect(no.every((p) => !p.consent.health && !p.medicalAllowed)).toBe(true);
 		expect(no.every((p) => p.consent.mode === 'full')).toBe(true);
+	});
+
+	it('refuses health: false on channels where health consent is required (D26)', () => {
+		for (const channel of ['staff', 'web'] as const) {
+			expect(() => plan(full({ health: false }), { channel })).toThrow(
+				`channel ${channel} requires health consent`
+			);
+		}
 	});
 });
 
@@ -127,12 +135,16 @@ describe('who gave consent (FR-33)', () => {
 	});
 
 	it('produces only consents the persisted schema accepts', () => {
-		const decisions = [full(), full({ health: false, search_visible: false })];
-		for (const decision of decisions) {
+		const cases: { decision: ConsentDecision; channel: BlockChannel }[] = [
+			{ decision: full(), channel: 'web' },
+			{ decision: full({ search_visible: false }), channel: 'web' },
+			{ decision: full({ health: false, search_visible: false }), channel: 'kiosk' }
+		];
+		for (const { decision, channel } of cases) {
 			const writes = resolveRegistrationConsent(
 				decision,
 				family.map((m) => ({ ...m, evacueeId: `evacuee:${m.key}` })),
-				{ channel: 'web', recordedBy: null }
+				{ channel, recordedBy: null }
 			);
 			for (const write of writes.values()) {
 				expect(evacueeConsentSchema.safeParse(write.consent).success).toBe(true);
@@ -473,9 +485,14 @@ describe('consentVduClause (FR-34)', () => {
 
 	it('accepts everything the policy and backfill produce', () => {
 		const members = family.map((m) => ({ ...m, evacueeId: `evacuee:${m.key}` }));
-		for (const decision of [full(), full({ health: false, search_visible: false })]) {
+		const cases: { decision: ConsentDecision; channel: BlockChannel }[] = [
+			{ decision: full(), channel: 'web' },
+			{ decision: full({ search_visible: false }), channel: 'web' },
+			{ decision: full({ health: false, search_visible: false }), channel: 'kiosk' }
+		];
+		for (const { decision, channel } of cases) {
 			const writes = resolveRegistrationConsent(decision, members, {
-				channel: 'web',
+				channel,
 				recordedBy: null
 			});
 			for (const write of writes.values()) {

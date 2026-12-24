@@ -161,6 +161,9 @@ export function planRegistrationConsent(
 	if (new Set(members.map((m) => m.key)).size !== members.length) {
 		throw new Error('consent member keys must be unique');
 	}
+	if (caps.healthRequired && !decision.health) {
+		throw new Error(`channel ${channel} requires health consent`);
+	}
 	if (decision.verbal && !caps.verbal) {
 		throw new Error(`channel ${channel} cannot record consent verbally`);
 	}

@@ -3122,7 +3122,11 @@
 							{#if wizardState.step === 'review' && consentBlocksSubmit}
 								<p class="flex items-center gap-1.5 font-semibold text-slate-700" role="status">
 									<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
-									{consentBlock?.missing === 'health' ? tw.consentNeedHealth : tw.consentNeedFirst}
+									{acknowledgement && !acknowledgement.checked
+										? acknowledgement.needMessage
+										: consentBlock?.missing === 'health'
+											? tw.consentNeedHealth
+											: tw.consentNeedFirst}
 								</p>
 							{:else if channel === 'onsite'}
 								<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
