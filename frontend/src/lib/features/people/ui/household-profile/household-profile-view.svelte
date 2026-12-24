@@ -478,7 +478,7 @@
 								การลงทะเบียนนี้ถูกยกเลิกแล้ว จึงเปิดดูได้อย่างเดียว
 							</p>
 							<p class="m-0 text-[#475569] tabular-nums">
-								{#if household.updated_at}ยกเลิกเมื่อ {formatThaiDateTime(
+								{#if household.updated_at}แก้ไขล่าสุด {formatThaiDateTime(
 										household.updated_at
 									)}{/if}
 								{members.length > 0

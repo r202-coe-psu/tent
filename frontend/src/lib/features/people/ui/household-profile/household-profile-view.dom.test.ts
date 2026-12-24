@@ -676,6 +676,7 @@ describe('moving zone', () => {
 		await render();
 		await openZone();
 		expect(dialog()!.textContent).not.toContain('แนะนำ');
+		expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('ผลคัดกรอง');
 	});
 
 	it('does not call it a success when nobody was left to move', async () => {

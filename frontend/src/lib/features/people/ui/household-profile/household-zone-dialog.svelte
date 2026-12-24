@@ -105,6 +105,10 @@
 		<p class="m-0 text-[15px] font-semibold text-[#0F172A]">เลือกโซนปลายทาง</p>
 		{#if openZones.length === 0}
 			<p class={EMPTY_HINT}>ศูนย์นี้ยังไม่มีโซนที่เปิดใช้งาน</p>
+		{:else if !screenings}
+			<p role="status" class="m-0 text-sm text-amber-900">
+				ยังไม่มีผลคัดกรองให้ตรวจ จึงบอกไม่ได้ว่ามีใครควรแยกโซนหรือไม่
+			</p>
 		{:else if quarantined.length > 0}
 			<p
 				role="status"
