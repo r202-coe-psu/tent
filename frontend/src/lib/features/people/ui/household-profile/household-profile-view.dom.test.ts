@@ -718,6 +718,16 @@ describe('merging and cancelling', () => {
 		expect(dialog()!.textContent).not.toContain('เปิดดูได้อย่างเดียว');
 	});
 
+	it('offers no edits on a family whose members were all cancelled, since saving closes it', async () => {
+		await render({
+			families: [household({ status: 'pre_registered' })],
+			people: [person('m1', 'สมมุติ', 'cancelled')]
+		});
+		await openTab('ที่อยู่');
+		expect(button('แก้ไขที่อยู่', panel())).toBeUndefined();
+		expect(panel().textContent).toContain('สมาชิกทุกคนถูกยกเลิกแล้ว');
+	});
+
 	it('still offers to close a family whose members were all cancelled already', async () => {
 		await render({
 			roles: MANAGER,

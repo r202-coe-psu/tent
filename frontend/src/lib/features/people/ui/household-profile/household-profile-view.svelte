@@ -120,8 +120,10 @@
 	/** Why an open family still cannot be saved; empty when it can. */
 	const editBlockedReason = $derived.by(() => {
 		if (readonly) return '';
-		// A family's status follows its members, so saving one with none would close it for good.
+		// A family's status follows its members, so saving one with nobody left would close it.
 		if (members.length === 0) return 'เพิ่มสมาชิกอย่างน้อย 1 คนก่อน จึงแก้ไขข้อมูลส่วนนี้ได้';
+		if (members.every((m) => m.current_stay.status === 'cancelled'))
+			return 'สมาชิกทุกคนถูกยกเลิกแล้ว จึงแก้ไขข้อมูลส่วนนี้ไม่ได้';
 		// Saving a family that has left requires the destination (R-29-8), which is not set here.
 		if (household?.status === 'checked_out' && !household.checkout_destination)
 			return 'ครอบครัวนี้ออกจากศูนย์แล้วโดยยังไม่ได้ระบุปลายทาง จึงแก้ไขข้อมูลไม่ได้';
