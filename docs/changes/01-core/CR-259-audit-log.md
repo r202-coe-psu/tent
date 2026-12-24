@@ -142,7 +142,7 @@ migration: >
 **API อ่าน**
 
 - FR-34 — `GET /api/back-office/audit-log` · query: `shelter_code`, `entity_type`, `entity_id`, `actor`, `action`, `from`, `to` (ISO), `cursor`, `limit` (default 50, สูงสุด 200) · เรียงใหม่ → เก่า · คืน `{ items, next_cursor }`
-- FR-35 — สิทธิ์: SA เห็นทุก event รวม `shelter_code = null` · SM เห็นเฉพาะ event ที่ `shelter_code` เป็นศูนย์ที่ตนถือ role `shelter_manager` · SM ไม่ส่ง `shelter_code` → ใช้ศูนย์ปัจจุบันของตน · SM ขอศูนย์ที่ไม่ได้ถือ → 403 · role อื่น → 403 (คำตอบ Q1 ของ #1357)
+- FR-35 — สิทธิ์: SA เห็นทุก event รวม `shelter_code = null` · SM เห็นเฉพาะ event ที่ `shelter_code` เป็นศูนย์ที่ตนถือ role `shelter_manager` · SM ไม่ส่ง `shelter_code` → ใช้ศูนย์ปัจจุบันของตน · SM ขอศูนย์ที่ไม่ได้ถือ → 403 · role อื่น → 403 (คำตอบ Q1 ของ #1357) · ข้อยกเว้นของ `volunteer_coordinator`: ดู Decision log 2026-12-23
 - FR-36 — แต่ละ item มี `actor.display_name` จาก `getDisplayNames` (fallback username) · เรียกครั้งเดียวต่อ request
 - FR-37 — `_design` ของ `audit_log` มี index รองรับ 4 รูปแบบ เรียงตาม `occurred_at`: ทั้งหมด · ตาม `shelter_code` · ตาม `entity.type` + `entity.id` · ตาม `actor.name` · filter อื่นกรองต่อจากผลของ index
 
@@ -250,3 +250,8 @@ migration: >
 - 2026-11-17 — approved โดย Soravit Sukkarn (Team Lead) · รันเลข CR-259
 - 2026-11-18 — เปลี่ยนเลขจาก CR-258 เป็น CR-259 เพราะ CR-258 ถูกใช้โดย `00-baseline/CR-258-station2-triage-reinstate.md` (#1438) ที่ merge เข้า develop ก่อน · เนื้อหาไม่เปลี่ยน
 - 2026-11-18 — แก้ allowlist ของ `user` จาก `disabled` เป็น `active` ให้ตรงกับ field จริงใน `_users` (ความหมายเดิม: สถานะเปิด/ปิดบัญชี)
+- 2026-12-23 — `volunteer_coordinator` (VC) อ่านประวัติบัญชีของจิตอาสาในศูนย์ตนได้ (แก้ FR-35 เฉพาะกรณีนี้) — เสนอโดย mhapong, **รอ Team Lead ยืนยัน** (#1743, PR #1745)
+  - **อ่านได้:** `GET /api/back-office/audit-log` ที่ส่งครบ `shelter_code` = ศูนย์ที่ถือ role VC · `entity_type=user` · `entity_id` = บัญชีจิตอาสาที่ผูกกับโปรไฟล์ในศูนย์นั้นทั้งสองทาง (`volunteer.user_name` ↔ `_users.volunteer_id`, `personnel_type = volunteer`)
+  - **ยังตอบ 403:** log ทั้งศูนย์ · log ส่วนกลาง · ศูนย์อื่น · entity type อื่น · บัญชี staff (รวมกรณีที่โปรไฟล์จิตอาสาใส่ `user_name` เป็นบัญชี staff) · `/api/back-office/audit-log/actors`
+  - **หน้าจอ:** แท็บ "ประวัติการใช้งาน" ในโปรไฟล์จิตอาสา · เมนูและหน้า `/back-office/audit-log` ยังเป็นของ SA / SM
+  - **เหตุผล:** VC ออก / แก้ / ถอน grant ของจิตอาสาในศูนย์ได้อยู่แล้ว (CR-213 / CR-221) จึงต้องเห็นว่าใครเปลี่ยนสิทธิ์ของบัญชีนั้นและเมื่อไร
