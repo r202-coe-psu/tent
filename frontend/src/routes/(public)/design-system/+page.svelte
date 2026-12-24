@@ -36,6 +36,17 @@
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import Accessibility from '@lucide/svelte/icons/accessibility';
+	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
+	import Utensils from '@lucide/svelte/icons/utensils';
+	import BookText from '@lucide/svelte/icons/book-text';
+	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
+	import HistoryIcon from '@lucide/svelte/icons/history';
+	import MapPin from '@lucide/svelte/icons/map-pin';
+	import Building2 from '@lucide/svelte/icons/building-2';
+	import User from '@lucide/svelte/icons/user';
+	import Heart from '@lucide/svelte/icons/heart';
+	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import Folder from '@lucide/svelte/icons/folder';
 
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
@@ -57,6 +68,8 @@
 	import LoadingScreen from '$lib/components/loading-screen.svelte';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as Tabs from '$lib/components/ui/tabs/index.js';
+	import FolderTabs from '$lib/components/folder-tabs.svelte';
+	import { TAB_TONE_CLASS, type FolderTab } from '$lib/components/folder-tabs';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import SystemBanner from '$lib/components/system-banner.svelte';
@@ -143,6 +156,143 @@
 		'tablet-portrait'
 	);
 
+	// Same tabs as the evacuee profile and the shelter settings page
+	type DemoTab = FolderTab & { desc: string };
+	const personTabs: DemoTab[] = [
+		{
+			id: 'general',
+			domId: 'ds-person-tab-general',
+			label: 'ข้อมูลทั่วไป',
+			short: 'ทั่วไป',
+			icon: User,
+			tone: 'sky',
+			desc: 'ข้อมูลส่วนบุคคล โซนที่พัก การส่งต่อ สิ่งที่นำมาด้วย และบันทึกการเปลี่ยนแปลง'
+		},
+		{
+			id: 'health',
+			domId: 'ds-person-tab-health',
+			label: 'ข้อมูลสุขภาพ',
+			short: 'สุขภาพ',
+			icon: Heart,
+			tone: 'rose',
+			desc: 'โรคประจำตัว ยา การแพ้ และความต้องการพิเศษ'
+		},
+		{
+			id: 'family',
+			domId: 'ds-person-tab-family',
+			label: 'ข้อมูลครัวเรือน',
+			short: 'ครัวเรือน',
+			icon: Users,
+			tone: 'teal',
+			desc: 'สมาชิกครัวเรือน หัวหน้าครัวเรือน ผู้ติดต่อฉุกเฉิน และใครระบุคนนี้เป็นผู้ติดต่อ'
+		},
+		{
+			id: 'food',
+			domId: 'ds-person-tab-food',
+			label: 'การรับอาหาร',
+			short: 'การรับอาหาร',
+			icon: Utensils,
+			tone: 'amber',
+			desc: 'ประวัติการรับอาหารทั้งหมดของคนนี้ รวมครั้งที่มีคนรับแทน'
+		},
+		{
+			id: 'incidents',
+			domId: 'ds-person-tab-incidents',
+			label: 'บันทึกเหตุการณ์',
+			short: 'เหตุการณ์',
+			icon: NotebookPen,
+			tone: 'violet',
+			desc: 'เหตุที่แจ้งผ่านระบบแจ้งเหตุซึ่งคนนี้เป็นผู้แจ้ง ผู้เสียหาย หรือคู่กรณี'
+		},
+		{
+			id: 'consent',
+			domId: 'ds-person-tab-consent',
+			label: 'ความยินยอม',
+			short: 'ความยินยอม',
+			icon: ShieldCheck,
+			tone: 'slate',
+			desc: 'ความยินยอมในการใช้ข้อมูล และการแสดงในระบบค้นหาญาติ'
+		}
+	];
+	const shelterTabs: DemoTab[] = [
+		{
+			id: 'general',
+			domId: 'ds-shelter-tab-general',
+			label: 'ข้อมูลทั่วไป',
+			short: 'ทั่วไป',
+			icon: Building2,
+			tone: 'sky',
+			desc: 'ศูนย์นี้คืออะไร อยู่ไหน ติดต่อใคร สถานะตอนนี้ และโซนที่พักกับความจุ',
+			status: { kind: 'dirty', label: 'มีการแก้ไขที่ยังไม่บันทึก' }
+		},
+		{
+			id: 'features',
+			domId: 'ds-shelter-tab-features',
+			label: 'ตั้งค่าฟีเจอร์',
+			short: 'ฟีเจอร์',
+			icon: SlidersHorizontal,
+			tone: 'violet',
+			desc: 'เปิด/ปิดฟีเจอร์ที่ศูนย์นี้ใช้ — หน้าสาธารณะ การส่งต่อ ตู้ Kiosk และขั้นตอนที่บันทึกตอนลงทะเบียน'
+		},
+		{
+			id: 'service-points',
+			domId: 'ds-shelter-tab-service-points',
+			label: 'จุดบริการ',
+			short: 'จุดบริการ',
+			icon: MapPin,
+			tone: 'teal',
+			desc: 'จุดแจกอาหาร จุดเก็บของ และจุดจอดรถภายในศูนย์'
+		},
+		{
+			id: 'site',
+			domId: 'ds-shelter-tab-site',
+			label: 'ข้อมูลสถานที่',
+			short: 'สถานที่',
+			icon: BookText,
+			tone: 'amber',
+			desc: 'กรอกครั้งเดียว แก้น้อย — พื้นที่ใช้สอย ที่อยู่ บุคลากร ห้องน้ำและพื้นที่ส่วนกลาง สาธารณูปโภค ความเสี่ยง',
+			status: { kind: 'invalid', label: 'มีข้อมูลที่ต้องแก้ไข' }
+		},
+		{
+			id: 'policy',
+			domId: 'ds-shelter-tab-policy',
+			label: 'ข้อมูลนโยบาย',
+			short: 'นโยบาย',
+			icon: ShieldCheck,
+			tone: 'rose',
+			desc: 'กติกาที่ศูนย์ใช้กับผู้เข้าพัก — การรับผู้พักพิงและกลุ่มเปราะบาง สัตว์เลี้ยง สัมภาระ และการจอดรถ'
+		},
+		{
+			id: 'history',
+			domId: 'ds-shelter-tab-history',
+			label: 'ประวัติการแก้ไข',
+			short: 'ประวัติ',
+			icon: HistoryIcon,
+			tone: 'slate',
+			desc: 'การเปลี่ยนแปลงข้อมูลศูนย์ทุกแท็บ — ใคร แก้อะไร เมื่อไร'
+		}
+	];
+	let personTab = $state('general');
+	let shelterTab = $state('general');
+	const folderTabDemos = $derived([
+		{
+			key: 'ds-person',
+			title: 'โปรไฟล์ผู้พักพิง',
+			aria: 'หมวดข้อมูลผู้พักพิง',
+			tabs: personTabs,
+			active: personTab,
+			select: (id: string) => (personTab = id)
+		},
+		{
+			key: 'ds-shelter',
+			title: 'ตั้งค่าศูนย์พักพิง',
+			aria: 'หมวดข้อมูลศูนย์พักพิง',
+			tabs: shelterTabs,
+			active: shelterTab,
+			select: (id: string) => (shelterTab = id)
+		}
+	]);
+
 	// Section Code View Toggles
 	let showCode = $state<Record<string, boolean>>({
 		spatial: false,
@@ -158,7 +308,8 @@
 		cards: false,
 		tables: false,
 		dialogs: false,
-		navigation: false
+		navigation: false,
+		folderTabs: false
 	});
 
 	// Interactive Demo States
@@ -852,7 +1003,34 @@
 <!-- ปุ่ม -->
 <Button class="h-11">ปุ่มหลัก</Button>
 <Button variant="outline" class="h-11">ปุ่มรอง</Button>
-<Button variant="destructive" class="h-11">ลบ</Button>`
+<Button variant="destructive" class="h-11">ลบ</Button>`,
+
+		folderTabs: `<script lang="ts">
+  import FolderTabs from '$lib/components/folder-tabs.svelte';
+  import { TAB_TONE_CLASS, type FolderTab } from '$lib/components/folder-tabs';
+  import Heart from '@lucide/svelte/icons/heart';
+  import User from '@lucide/svelte/icons/user';
+
+  type TabId = 'general' | 'health';
+  let active = $state<TabId>('general');
+
+  const tabs = $derived<FolderTab<TabId>[]>([
+    { id: 'general', domId: 'tab-general', panelId: active === 'general' ? 'panel-general' : undefined, label: 'ข้อมูลทั่วไป', short: 'ทั่วไป', icon: User, tone: 'sky' },
+    // status: จุดส้ม = ยังไม่บันทึก (dirty), ไอคอนแดง = ต้องแก้ไข (invalid)
+    { id: 'health', domId: 'tab-health', panelId: active === 'health' ? 'panel-health' : undefined, label: 'ข้อมูลสุขภาพ', short: 'สุขภาพ', icon: Heart, tone: 'rose', status: { kind: 'dirty', label: 'มีการแก้ไขที่ยังไม่บันทึก' } }
+  ]);
+  const current = $derived(tabs.find((tab) => tab.id === active)!);
+<${'/script'}>
+
+<FolderTabs {tabs} {active} ariaLabel="หมวดข้อมูลผู้พักพิง" onSelect={(id) => (active = id)} />
+<div
+  role="tabpanel"
+  id="panel-{active}"
+  aria-labelledby={current.domId}
+  class="rounded-2xl p-3 min-[641px]:rounded-t-none min-[641px]:p-5 {TAB_TONE_CLASS[current.tone].panel}"
+>
+  <!-- เนื้อหาของแท็บ -->
+</div>`
 	};
 </script>
 
@@ -2819,6 +2997,84 @@
 					<Button variant="destructive" class="h-11">ลบ</Button>
 				</div>
 			</div>
+		</section>
+
+		<!-- 15. แท็บหมวดข้อมูล -->
+		<section
+			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
+		>
+			<div
+				class="flex flex-col justify-between gap-4 border-b border-slate-100 pb-4 sm:flex-row sm:items-center"
+			>
+				<div>
+					<div class="flex items-center gap-2">
+						<Folder class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">15. แท็บหมวดข้อมูล</h2>
+					</div>
+					<p class="mt-0.5 text-xs text-slate-500">
+						ใช้กับหน้าข้อมูลของคนหรือศูนย์ที่มีหลายหมวด หน้าอื่นใช้แท็บเส้นใต้ในหัวข้อ 14
+					</p>
+				</div>
+				<div class="flex items-center gap-2">
+					<Button variant="outline" class="h-11" onclick={() => toggleCode('folderTabs')}>
+						<Code />
+						<span>{showCode.folderTabs ? 'Hide Code' : 'View Code'}</span>
+					</Button>
+					<Button
+						variant="outline"
+						class="h-11"
+						onclick={() => copySnippet(SNIPPETS.folderTabs, 'Folder Tabs Snippet')}
+					>
+						<Copy />
+						<span>Copy</span>
+					</Button>
+				</div>
+			</div>
+
+			{#if showCode.folderTabs}
+				<div
+					class="overflow-x-auto rounded-xl border border-slate-800 bg-[#0B1120] p-4 font-mono text-xs text-slate-300"
+				>
+					<pre>{SNIPPETS.folderTabs}</pre>
+				</div>
+			{/if}
+
+			<ul class="list-disc space-y-1 pl-5 text-sm text-slate-600">
+				<li>แต่ละหมวดมีไอคอนและสีของตัวเอง แผงเนื้อหาใช้สีเดียวกับแท็บที่เลือก</li>
+				<li>จุดสีส้มคือยังไม่บันทึก ไอคอนสีแดงคือมีข้อมูลที่ต้องแก้ไข</li>
+				<li>จอแคบใช้ชื่อย่อ และเลื่อนแท็บด้วยปุ่มลูกศรซ้ายขวาได้</li>
+			</ul>
+
+			{#each folderTabDemos as demo (demo.key)}
+				{@const current = demo.tabs.find((tab) => tab.id === demo.active) ?? demo.tabs[0]!}
+				<div class="space-y-2">
+					<h3 class="text-sm font-bold text-slate-900">{demo.title}</h3>
+					<div>
+						<FolderTabs
+							tabs={demo.tabs.map((tab) => ({
+								...tab,
+								panelId: tab.id === current.id ? `${demo.key}-panel` : undefined
+							}))}
+							active={demo.active}
+							ariaLabel={demo.aria}
+							onSelect={demo.select}
+						/>
+						<div
+							role="tabpanel"
+							id="{demo.key}-panel"
+							aria-labelledby={current.domId}
+							class="rounded-2xl p-3 min-[641px]:rounded-t-none min-[641px]:p-5 {TAB_TONE_CLASS[
+								current.tone
+							].panel}"
+						>
+							<div class="rounded-2xl border border-slate-200 bg-white px-4 py-4 min-[641px]:px-5">
+								<h4 class="text-xl font-bold text-slate-900">{current.label}</h4>
+								<p class="mt-0.5 text-sm text-slate-500">{current.desc}</p>
+							</div>
+						</div>
+					</div>
+				</div>
+			{/each}
 		</section>
 	</div>
 </div>
