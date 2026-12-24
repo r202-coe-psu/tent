@@ -100,7 +100,7 @@
 			<dl class="m-0 grid grid-cols-2 gap-x-6 gap-y-4">
 				<HouseholdField label="อายุ" value={headAge === null ? null : `${headAge} ปี`} />
 				<HouseholdField label="เบอร์โทร" value={head.phone} />
-				<HouseholdField label="เลขบัตรประชาชน" value={maskNationalId(head.person_id?.number)} />
+				<HouseholdField label="เลขบัตร" value={maskNationalId(head.person_id?.number)} />
 				<HouseholdField label="โซนที่พัก" value={memberZoneText(head, zones)} />
 			</dl>
 		{:else}

@@ -20,6 +20,7 @@
 		useEvacuees,
 		useHousehold,
 		useHouseholds,
+		useScreenings,
 		useMergeHouseholds,
 		usePatchEvacuee,
 		usePatchHousehold
@@ -233,6 +234,7 @@
 	// ---- popups
 
 	let popup = $state.raw<Popup | null>(null);
+	const screeningsQuery = useScreenings(() => popup?.kind === 'zone');
 	let busy = $state(false);
 	let error = $state('');
 	/** Outcome shown inside the member window, which stays open between changes. */
@@ -479,7 +481,9 @@
 								{#if household.updated_at}ยกเลิกเมื่อ {formatThaiDateTime(
 										household.updated_at
 									)}{/if}
-								หากครอบครัวกลับมา ให้ลงทะเบียนใหม่
+								{members.length > 0
+									? 'หากครอบครัวกลับมา ให้ผู้จัดการศูนย์เปลี่ยนสถานะที่หน้าข้อมูลของสมาชิก'
+									: 'หากครอบครัวกลับมา ให้ลงทะเบียนใหม่'}
 							</p>
 						{/if}
 					</div>
@@ -642,6 +646,7 @@
 			{members}
 			{zones}
 			occupants={zoneOccupants}
+			screenings={screeningsQuery.data}
 			{busy}
 			{error}
 			onClose={close}
@@ -693,7 +698,10 @@
 			{#if cancelClosesFamily}
 				<strong class="text-[#0F172A]">{household.label}</strong>
 				{#if cancelCount > 0}และสมาชิก {cancelCount} คน{/if}จะถูกยกเลิก
-				หลังจากนั้นเปิดดูได้อย่างเดียว หากครอบครัวกลับมา ต้องลงทะเบียนใหม่
+				หลังจากนั้นเปิดดูได้อย่างเดียว
+				{members.length > 0
+					? 'หากครอบครัวกลับมา ผู้จัดการศูนย์เปลี่ยนสถานะกลับได้ที่หน้าข้อมูลของสมาชิก'
+					: 'หากครอบครัวกลับมา ต้องลงทะเบียนใหม่'}
 			{:else}
 				สมาชิกของ <strong class="text-[#0F172A]">{household.label}</strong>
 				ที่ลงทะเบียนล่วงหน้า {cancelCount} คนจะถูกยกเลิก ส่วนคนอื่นยังเหมือนเดิม

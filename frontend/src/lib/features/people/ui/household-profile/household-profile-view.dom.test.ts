@@ -14,8 +14,13 @@ const mocks = vi.hoisted(() => ({
 		user: null as { name: string; roles: string[] } | null,
 		ensureInitialized: async () => {}
 	},
-	data: { households: [] as unknown[], evacuees: [] as unknown[], audit: [] as unknown[] },
-	failed: { evacuees: false, households: false },
+	data: {
+		households: [] as unknown[],
+		evacuees: [] as unknown[],
+		audit: [] as unknown[],
+		screenings: [] as unknown[]
+	},
+	failed: { evacuees: false, households: false, screenings: false },
 	patchHousehold: vi.fn(),
 	patchEvacuee: vi.fn(),
 	changeZone: vi.fn(),
@@ -59,6 +64,8 @@ vi.mock('../../application/queries', async (importOriginal) => {
 		...(await importOriginal<typeof import('../../application/queries')>()),
 		useEvacuees: () =>
 			mocks.failed.evacuees ? mocks.failedQuery() : mocks.query(mocks.data.evacuees),
+		useScreenings: () =>
+			mocks.failed.screenings ? mocks.failedQuery() : mocks.query(mocks.data.screenings),
 		useHouseholds: () =>
 			mocks.failed.households ? mocks.failedQuery() : mocks.query(mocks.data.households),
 		useHousehold: (id: () => string) =>
@@ -215,7 +222,8 @@ const openTab = async (label: string) => {
 beforeEach(() => {
 	shelterStore.selectedShelterCode = 'SH002';
 	mocks.data.audit = [];
-	mocks.failed = { evacuees: false, households: false };
+	mocks.data.screenings = [];
+	mocks.failed = { evacuees: false, households: false, screenings: false };
 	for (const fn of [mocks.patchHousehold, mocks.patchEvacuee, mocks.merge, mocks.cancel]) {
 		fn.mockResolvedValue({ mergedMembers: [] });
 	}
@@ -627,6 +635,47 @@ describe('moving zone', () => {
 			b.textContent!.includes('แนะนำ')
 		);
 		expect(recommended.map((b) => b.textContent)).toEqual([expect.stringContaining(zone)]);
+	});
+
+	const screening = (
+		triage_level: string | null,
+		screened_at: string,
+		symptoms: string[] = []
+	) => ({
+		evacuee_id: 'evacuee:m1',
+		created_at: screened_at,
+		screened_at,
+		triage_level,
+		symptoms
+	});
+
+	it.each([
+		['a red triage', [screening('red', '2026-12-02T00:00:00.000Z')]],
+		['a watched symptom', [screening('green', '2026-12-02T00:00:00.000Z', ['fever'])]]
+	])('recommends no zone for the whole family after %s', async (_name, screenings) => {
+		mocks.data.screenings = screenings;
+		await render();
+		await openZone();
+		expect(dialog()!.textContent).not.toContain('แนะนำ');
+		expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('สมมุติ');
+		expect(dialog()!.querySelector('[role="status"]')!.textContent).toContain('จัดโซน');
+	});
+
+	it('goes by the latest screening', async () => {
+		mocks.data.screenings = [
+			screening('green', '2026-12-03T00:00:00.000Z'),
+			screening('red', '2026-12-02T00:00:00.000Z')
+		];
+		await render();
+		await openZone();
+		expect(dialog()!.textContent).toContain('แนะนำ');
+	});
+
+	it('recommends nothing while screenings are unknown', async () => {
+		mocks.failed.screenings = true;
+		await render();
+		await openZone();
+		expect(dialog()!.textContent).not.toContain('แนะนำ');
 	});
 
 	it('does not call it a success when nobody was left to move', async () => {

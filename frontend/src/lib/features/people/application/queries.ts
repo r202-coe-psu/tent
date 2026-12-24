@@ -879,10 +879,11 @@ export const useMovementsByEvacuee = (id: () => string, enabled: () => boolean =
 		enabled: enabled() && !!id()
 	}));
 
-export const useScreenings = () =>
+export const useScreenings = (enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: peopleKeys.screenings(),
-		queryFn: () => peopleRepository().listScreenings()
+		queryFn: () => peopleRepository().listScreenings(),
+		enabled: enabled()
 	}));
 
 export const useScreeningsByEvacuee = (id: () => string, enabled: () => boolean = () => true) =>

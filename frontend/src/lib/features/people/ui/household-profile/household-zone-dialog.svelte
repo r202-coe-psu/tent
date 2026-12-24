@@ -3,8 +3,13 @@
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import CircleMinus from '@lucide/svelte/icons/circle-minus';
 	import { ZONE_TYPE_LABELS, type ZoneType } from '$lib/features/shelters';
-	import { recommendZoneKind } from '../../domain/intake-pipeline';
-	import { formatPersonName, planHouseholdZoneMove, type Evacuee } from '../../domain/people';
+	import { latestScreeningByEvacuee, recommendZoneKind } from '../../domain/intake-pipeline';
+	import {
+		formatPersonName,
+		planHouseholdZoneMove,
+		type Evacuee,
+		type Screening
+	} from '../../domain/people';
 	import HouseholdChip from './household-chip.svelte';
 	import HouseholdDialog from './household-dialog.svelte';
 	import {
@@ -27,6 +32,7 @@
 		members,
 		zones,
 		occupants,
+		screenings,
 		busy,
 		error,
 		onClose,
@@ -36,6 +42,8 @@
 		zones: Zone[];
 		/** People staying per zone code. */
 		occupants: Record<string, number>;
+		/** `undefined` until loaded: nothing is recommended without knowing who needs quarantine. */
+		screenings: Screening[] | undefined;
 		busy: boolean;
 		error: string;
 		onClose: () => void;
@@ -46,11 +54,30 @@
 	const openZones = $derived(zones.filter((zone) => zone.status !== 'closed'));
 	const plan = $derived(planHouseholdZoneMove(members, target || undefined));
 
-	/** One zone for the whole family, so one person who needs the vulnerable zone decides it. */
+	const latestScreenings = $derived(latestScreeningByEvacuee(screenings ?? []));
+	const kinds = $derived(
+		planHouseholdZoneMove(members).movers.map((person) => {
+			const screening = latestScreenings.get(person._id);
+			return {
+				person,
+				kind: recommendZoneKind(person, {
+					symptoms: screening?.symptoms,
+					triage: screening?.triage_level
+				})
+			};
+		})
+	);
+	const quarantined = $derived(kinds.filter(({ kind }) => kind === 'quarantine'));
+	/**
+	 * One zone for the whole family, so one person who needs the vulnerable zone decides it. Someone
+	 * who needs quarantine gets a zone of their own, so then no zone suits everyone.
+	 */
 	const recommendedType = $derived(
-		planHouseholdZoneMove(members).movers.some((m) => recommendZoneKind(m) === 'vulnerable')
-			? 'vulnerable'
-			: 'general'
+		!screenings || quarantined.length > 0
+			? null
+			: kinds.some(({ kind }) => kind === 'vulnerable')
+				? 'vulnerable'
+				: 'general'
 	);
 	const hasRecommended = $derived(openZones.some(isRecommended));
 
@@ -78,7 +105,15 @@
 		<p class="m-0 text-[15px] font-semibold text-[#0F172A]">เลือกโซนปลายทาง</p>
 		{#if openZones.length === 0}
 			<p class={EMPTY_HINT}>ศูนย์นี้ยังไม่มีโซนที่เปิดใช้งาน</p>
-		{:else if !hasRecommended}
+		{:else if quarantined.length > 0}
+			<p
+				role="status"
+				class="m-0 rounded-[10px] border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900"
+			>
+				ไม่ควรย้ายทั้งครอบครัวไปโซนเดียวกัน ควรจัดโซนแยกให้
+				{quarantined.map(({ person }) => formatPersonName(person)).join(', ')} ที่หน้าจัดโซน
+			</p>
+		{:else if recommendedType && !hasRecommended}
 			<p class="m-0 text-sm text-amber-900">
 				แนะนำโซน{ZONE_TYPE_LABELS[recommendedType]} แต่ตอนนี้ไม่มีโซนประเภทนี้เปิดอยู่
 			</p>
