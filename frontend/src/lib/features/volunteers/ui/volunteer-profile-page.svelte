@@ -23,7 +23,7 @@
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
-	import { PROFILE_TAB_STYLE, profilePanelStyle } from '$lib/features/people';
+	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
 	import { useShelter } from '$lib/features/shelters';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -176,8 +176,6 @@
 	const ready = (summary: SectionSummary): RowState => ({ kind: 'ready', ...summary });
 	const PLAIN: RowState = { kind: 'ready', badge: null };
 
-	type TabStyleKey = keyof typeof PROFILE_TAB_STYLE;
-
 	type TopicRow = {
 		key: ProfileSectionKey;
 		title: string;
@@ -191,7 +189,7 @@
 		/** Records behind the tab; absent until they are loaded. */
 		count?: number;
 		icon: Component<{ class?: string }>;
-		style: TabStyleKey;
+		tone: TabTone;
 		state: RowState;
 	};
 
@@ -209,7 +207,7 @@
 					? `แก้ไขล่าสุด ${formatThaiMediumDate(v.updated_at)} · ${formatThaiTime(v.updated_at)}`
 					: undefined,
 				icon: UserRound,
-				style: 'general',
+				tone: 'sky',
 				state:
 					skillOptions.kind === 'ready'
 						? ready(summarizeGeneral(v, skillOptions.data))
@@ -224,7 +222,7 @@
 				meta: 'ตัวเลขสรุปนับจากทุกกะที่ตรงตัวกรอง ไม่ใช่เฉพาะหน้าที่แสดง',
 				count: assignments.kind === 'ready' ? assignments.data.length : undefined,
 				icon: BriefcaseBusiness,
-				style: 'family',
+				tone: 'teal',
 				state:
 					assignments.kind === 'ready'
 						? ready(summarizeWork(assignments.data, today))
@@ -237,7 +235,7 @@
 				desc: 'บัญชีผู้ใช้และสิทธิ์ตำแหน่งในศูนย์นี้',
 				sub: 'บัญชี · ตำแหน่งในศูนย์',
 				icon: ShieldCheck,
-				style: 'incidents',
+				tone: 'violet',
 				state: accessLoading
 					? { kind: 'loading' }
 					: accountsError
@@ -252,7 +250,7 @@
 				sub: 'ประวัติการรับอาหาร',
 				meta: 'เริ่มที่ 7 วันล่าสุด',
 				icon: Utensils,
-				style: 'food',
+				tone: 'amber',
 				state: PLAIN
 			},
 			{
@@ -262,7 +260,7 @@
 				desc: 'การเปลี่ยนแปลงบัญชีและสิทธิ์',
 				sub: 'การเปลี่ยนแปลงบัญชีและสิทธิ์',
 				icon: History,
-				style: 'consent',
+				tone: 'slate',
 				state: PLAIN
 			}
 		];
@@ -376,7 +374,7 @@
 						short: r.short,
 						count: r.count,
 						icon: r.icon,
-						style: r.style
+						tone: r.tone
 					}))}
 					active={activeKey}
 					onSelect={selectTab}
@@ -392,7 +390,7 @@
 							<VolunteerProfileMenuRow
 								href={resolve(profilePath(row.key))}
 								icon={row.icon}
-								tileColor={PROFILE_TAB_STYLE[row.style].c}
+								tone={row.tone}
 								title={row.title}
 								subtitle={row.sub}
 								state={row.state}
@@ -407,10 +405,9 @@
 						role="tabpanel"
 						id="volunteer-profile-panel-{activeRow.key}"
 						aria-labelledby="volunteer-profile-tab-{activeRow.key}"
-						style={profilePanelStyle(activeRow.style)}
-						class="flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {section
-							? ''
-							: 'max-[640px]:hidden'}"
+						class="flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {TAB_TONE_CLASS[
+							activeRow.tone
+						].panel} {section ? '' : 'max-[640px]:hidden'}"
 					>
 						<button
 							type="button"

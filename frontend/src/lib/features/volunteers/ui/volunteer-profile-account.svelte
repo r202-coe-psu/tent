@@ -40,7 +40,7 @@
 {#if accessLoading}
 	<Skeleton class="h-40 rounded-xl" />
 {:else if error}
-	<VolunteerProfileCard title="บัญชีผู้ใช้" icon={KeyRound} tone="incidents">
+	<VolunteerProfileCard title="บัญชีผู้ใช้" icon={KeyRound} tone="violet">
 		<div role="alert" class="space-y-2 text-sm text-destructive">
 			<p>โหลดข้อมูลบัญชีไม่สำเร็จ: {error.message}</p>
 			<Button variant="outline" class="min-h-11" onclick={error.retry}>ลองอีกครั้ง</Button>
@@ -73,7 +73,7 @@
 				</h3>
 				{#if accessStatus.kind === 'active'}
 					<!-- The roles have their own card, so the badge's role chips would say it twice. -->
-					<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>ใช้งานได้</span>
+					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}>ใช้งานได้</span>
 				{:else}
 					<VolunteerAccountBadge
 						status={accessStatus}
@@ -91,7 +91,7 @@
 		/>
 	</section>
 
-	<VolunteerProfileCard title="สิทธิ์ตำแหน่งในศูนย์นี้" icon={ShieldCheck} tone="incidents">
+	<VolunteerProfileCard title="สิทธิ์ตำแหน่งในศูนย์นี้" icon={ShieldCheck} tone="violet">
 		{#if roles === null}
 			<p
 				class="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-sm text-[#64748B]"
@@ -115,10 +115,10 @@
 							</span>
 						</span>
 						<span
-							class={PROFILE_CHIP_CLASS}
-							style={accessStatus.kind === 'active'
-								? PROFILE_CHIP_TONE.green
-								: PROFILE_CHIP_TONE.slate}
+							class={[
+								PROFILE_CHIP_CLASS,
+								accessStatus.kind === 'active' ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate
+							]}
 						>
 							{accessStatus.kind === 'active' ? 'ใช้งานอยู่' : 'บัญชีปิดอยู่'}
 						</span>

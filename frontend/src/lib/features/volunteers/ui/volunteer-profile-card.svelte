@@ -4,7 +4,7 @@
 	 * action, the same shape as the evacuee profile's cards.
 	 */
 	import type { Component, Snippet } from 'svelte';
-	import { PROFILE_TAB_STYLE } from '$lib/features/people';
+	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
 
 	let {
 		title,
@@ -16,12 +16,10 @@
 		title: string;
 		icon: Component<{ class?: string }>;
 		/** Which evacuee topic colour the tile takes. */
-		tone: keyof typeof PROFILE_TAB_STYLE;
+		tone: TabTone;
 		action?: Snippet;
 		children: Snippet;
 	} = $props();
-
-	const colors = $derived(PROFILE_TAB_STYLE[tone]);
 </script>
 
 <section
@@ -30,8 +28,8 @@
 	<div class="mb-3 flex items-center justify-between gap-2">
 		<div class="flex min-w-0 items-center gap-2.5">
 			<span
-				class="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
-				style="background:{colors.soft};color:{colors.c}"
+				class="flex size-9 shrink-0 items-center justify-center rounded-[10px] {TAB_TONE_CLASS[tone]
+					.soft}"
 				aria-hidden="true"
 			>
 				<Icon class="size-[18px]" />

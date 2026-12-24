@@ -158,7 +158,7 @@
 
 {#if section === 'general'}
 	<div class="grid grid-cols-1 items-start gap-3 min-[641px]:gap-5 @min-[900px]:grid-cols-2">
-		<VolunteerProfileCard title="ข้อมูลส่วนบุคคล" icon={IdCard} tone="general" action={editAction}>
+		<VolunteerProfileCard title="ข้อมูลส่วนบุคคล" icon={IdCard} tone="sky" action={editAction}>
 			<dl class="divide-y divide-[#E2E8F0]">
 				{#each personalRows as [Icon, label, value] (label)}
 					<div
@@ -184,7 +184,7 @@
 		</VolunteerProfileCard>
 
 		<div class="grid grid-cols-1 gap-3 min-[641px]:gap-5">
-			<VolunteerProfileCard title="ประวัติการยืนยันตัวตน" icon={BadgeCheck} tone="general">
+			<VolunteerProfileCard title="ประวัติการยืนยันตัวตน" icon={BadgeCheck} tone="sky">
 				<div
 					class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border p-3 {IDENTITY_BOX[
 						identityStatus
@@ -209,7 +209,7 @@
 				</Button>
 			</VolunteerProfileCard>
 
-			<VolunteerProfileCard title="ทักษะ" icon={Award} tone="general" action={skillsAction}>
+			<VolunteerProfileCard title="ทักษะ" icon={Award} tone="sky" action={skillsAction}>
 				{#if skillOptions.kind === 'loading'}
 					{@render loadingRows()}
 				{:else if skillOptions.kind === 'error'}
@@ -237,7 +237,7 @@
 									</span>
 									{#if skill.controlled}
 										{@const status = skillVerificationStatus(volunteer, skill.code)}
-										<span class={PROFILE_CHIP_CLASS} style={SKILL_TONE[status]}>
+										<span class={[PROFILE_CHIP_CLASS, SKILL_TONE[status]]}>
 											{VERIFICATION_STATUS_LABEL[status]}
 										</span>
 									{/if}

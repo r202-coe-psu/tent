@@ -8,13 +8,14 @@
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import type { Component } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
 	import { PROFILE_CHIP_TONE } from '$lib/features/people';
 	import type { SectionBadge } from '../domain/volunteer-profile-summary';
 
 	let {
 		href,
 		icon: Icon,
-		tileColor,
+		tone,
 		title,
 		subtitle,
 		state,
@@ -23,8 +24,8 @@
 		/** The profile with this topic open, already resolved. */
 		href: string;
 		icon: Component<{ class?: string }>;
-		/** Solid tile colour (same tokens as the evacuee profile menu). */
-		tileColor: string;
+		/** Topic colour of the tile (same tokens as the evacuee profile menu). */
+		tone: TabTone;
 		title: string;
 		/** What the topic holds. */
 		subtitle: string;
@@ -50,8 +51,7 @@
 	class="box-border flex min-h-14 w-full items-center gap-3 bg-white px-3.5 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset active:bg-[#F8FAFC]"
 >
 	<span
-		style="background:{tileColor}"
-		class="flex size-8 shrink-0 items-center justify-center rounded-lg text-white"
+		class="flex size-8 shrink-0 items-center justify-center rounded-lg {TAB_TONE_CLASS[tone].solid}"
 	>
 		<Icon class="size-[18px]" />
 	</span>
@@ -68,8 +68,10 @@
 	{/if}
 	{#if state.kind === 'ready' && state.badge}
 		<span
-			class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap"
-			style={CHIP_TONE[state.badge.tone]}>{state.badge.label}</span
+			class={[
+				'inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap',
+				CHIP_TONE[state.badge.tone]
+			]}>{state.badge.label}</span
 		>
 	{/if}
 	<ChevronRight class="size-[18px] shrink-0 text-[#94A3B8]" aria-hidden="true" />

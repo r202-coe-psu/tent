@@ -65,17 +65,15 @@
 				<span class="text-base font-bold break-words text-[#0F172A]">{fullName}</span>
 				<span class="flex flex-wrap gap-1.5">
 					{#if volunteer.status === 'inactive'}
-						<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.red}>ปิดใช้งาน</span>
+						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>ปิดใช้งาน</span>
 					{:else if volunteer.checked_in}
-						<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
-							กำลังปฏิบัติงาน
-						</span>
+						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}> กำลังปฏิบัติงาน </span>
 					{/if}
-					<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.slate}>
+					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.slate]}>
 						{volunteer.volunteer_code}
 					</span>
 					{#if identityVerificationStatus(volunteer) === 'verified'}
-						<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>ยืนยันตัวตนแล้ว</span>
+						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>ยืนยันตัวตนแล้ว</span>
 					{/if}
 				</span>
 			</div>

@@ -81,6 +81,14 @@
 					<span class="tl-full @max-[1200px]:hidden">{tab.label}</span>
 					<span class="tl-short hidden @max-[1200px]:inline">{tab.short}</span>
 				</span>
+				{#if tab.count !== undefined}
+					<span
+						data-tab-count
+						class="ml-auto min-w-6 shrink-0 rounded-full border border-slate-200 bg-white px-2 py-px text-center text-xs font-bold text-slate-600 tabular-nums @max-[860px]:hidden"
+					>
+						{tab.count}
+					</span>
+				{/if}
 				{#if tab.status}
 					<!-- In the corner, so the label keeps its full width when it appears. -->
 					<span class="absolute top-1.5 right-1.5" data-testid="tab-{tab.status.kind}-{tab.id}">

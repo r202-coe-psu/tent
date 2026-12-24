@@ -86,6 +86,8 @@ export interface FolderTab<Id extends string = string> {
 	short: string;
 	icon: Component<{ class?: string }>;
 	tone: TabTone;
+	/** Records behind the tab, shown after the name; leave out while unknown. */
+	count?: number;
 	/** Marker in the tab's corner; `label` is read out after the tab name. */
 	status?: { kind: 'dirty' | 'invalid'; label: string };
 }

@@ -226,7 +226,7 @@
 	</div>
 {/snippet}
 
-<VolunteerProfileCard title="งานที่สมัคร" icon={FileText} tone="family">
+<VolunteerProfileCard title="งานที่สมัคร" icon={FileText} tone="teal">
 	{#if applications.kind === 'loading'}
 		{@render loadingRows()}
 	{:else if applications.kind === 'error'}
@@ -247,7 +247,7 @@
 							{app.selected_shift.start_time}–{app.selected_shift.end_time}
 						</p>
 					</div>
-					<span class={PROFILE_CHIP_CLASS} style={APPLICATION_TONE[app.status]}>
+					<span class={[PROFILE_CHIP_CLASS, APPLICATION_TONE[app.status]]}>
 						{APPLICATION_STATUS_LABEL[app.status]}
 					</span>
 				</li>
@@ -258,7 +258,7 @@
 </VolunteerProfileCard>
 
 {#if assignments.kind !== 'ready' || all.length === 0}
-	<VolunteerProfileCard title="กะงาน" icon={BriefcaseBusiness} tone="family">
+	<VolunteerProfileCard title="กะงาน" icon={BriefcaseBusiness} tone="teal">
 		{#if assignments.kind === 'loading'}
 			{@render loadingRows()}
 		{:else if assignments.kind === 'error'}
@@ -426,7 +426,7 @@
 							{a.check_out_at ? formatThaiTime(a.check_out_at) : '—'}
 						</div>
 						<div role="cell" class={CELL}>
-							<span class={PROFILE_CHIP_CLASS} style={STATUS_TONE[a.status]}>
+							<span class={[PROFILE_CHIP_CLASS, STATUS_TONE[a.status]]}>
 								{STATUS_LABEL[a.status]}
 							</span>
 						</div>

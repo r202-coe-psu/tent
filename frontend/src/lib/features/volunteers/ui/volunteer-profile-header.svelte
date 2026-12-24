@@ -81,28 +81,26 @@
 								{fullName}
 							</h1>
 							{#if volunteer.status === 'inactive'}
-								<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.red}>ปิดใช้งาน</span>
+								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>ปิดใช้งาน</span>
 							{:else if volunteer.checked_in}
-								<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.green}>
+								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}>
 									<span class="size-2 shrink-0 rounded-full bg-[#10B981]" aria-hidden="true"></span>
 									กำลังปฏิบัติงาน
 								</span>
 							{/if}
 							{#if identityStatus === 'verified'}
-								<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>
+								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>
 									<BadgeCheck class="size-3.5 shrink-0" />
 									ยืนยันตัวตนแล้ว
 								</span>
 							{:else if identityStatus === 'rejected'}
-								<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.red}>
+								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>
 									ไม่ผ่านยืนยันตัวตน
 								</span>
 							{:else}
-								<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.amber}>
-									รอยืนยันตัวตน
-								</span>
+								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.amber]}> รอยืนยันตัวตน </span>
 							{/if}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.slate}>
+							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.slate]}>
 								<HandHeart class="size-3.5 shrink-0" />
 								{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
 							</span>
