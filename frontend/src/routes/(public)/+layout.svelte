@@ -7,8 +7,8 @@
 	import type { LayoutData } from './$types';
 
 	let { data, children }: { data: LayoutData; children?: Snippet } = $props();
-	// Booking tickets hold a citizen's name: drop expired ones whenever the public site opens,
-	// not only when the booking page reads them (#1516).
+	// Booking tickets leave this device after 30 days: drop expired ones whenever the public site
+	// opens, not only when the booking page reads them (#1516).
 	onMount(() => pruneExpiredTickets());
 	// `/shelters` is one full viewport (#1419): the map fills the screen, so no footer under it.
 	const isShelterSearch = $derived(

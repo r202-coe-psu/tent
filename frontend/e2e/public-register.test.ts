@@ -285,6 +285,14 @@ test.describe(
 			await expect(page.getByAltText('QR สำหรับยืนยันตัวตนที่ประตูศูนย์')).toBeVisible();
 			await expect(page.getByText('สมชาย ใจดี', { exact: true })).toBeVisible();
 
+			// Printing the page puts the slip, with its lines under the QR, on one sheet.
+			await page.emulateMedia({ media: 'print' });
+			const sheets = (await page.pdf({ format: 'A4' }))
+				.toString('latin1')
+				.match(/\/Type \/Page\b/g);
+			expect(sheets).toHaveLength(1);
+			await page.emulateMedia({ media: 'screen' });
+
 			// The slip on screen has the name; the copy kept on the device does not (#1516 C-FR-1).
 			const stored = await page.evaluate(() =>
 				localStorage.getItem('smartshelter_public_booking_tickets')

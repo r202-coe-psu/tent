@@ -6,12 +6,10 @@
 	import { cn } from '$lib/utils/shadcn.js';
 
 	interface Props {
-		/** When this slip leaves the device, already formatted; omit where no slip exists yet. */
-		removalAt?: string;
 		class?: string;
 	}
 
-	const { removalAt = '', class: className }: Props = $props();
+	const { class: className }: Props = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_TICKET_I18N, langState.current));
 </script>
@@ -33,13 +31,5 @@
 	<div class="min-w-0 space-y-1">
 		<p class="text-base font-bold sm:text-lg">{t.retentionTitle}</p>
 		<p class="text-base leading-relaxed">{t.retentionBody}</p>
-		{#if removalAt}
-			<p class="text-base font-semibold">
-				{t.retentionRemovalAtLabel}
-				<span class="whitespace-nowrap tabular-nums" data-testid="ticket-removal-at"
-					>{removalAt}</span
-				>
-			</p>
-		{/if}
 	</div>
 </div>

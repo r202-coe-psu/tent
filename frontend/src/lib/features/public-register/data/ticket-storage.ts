@@ -11,9 +11,8 @@ const STORAGE_KEY = 'smartshelter_public_booking_tickets';
 const MAX_TICKETS = 20;
 
 /**
- * How long a ticket stays on the device after it was booked (#1516). A ticket holds the
- * citizen's first and last name, so it should not sit in the browser indefinitely; a booking
- * still unused a month later is no longer the way in.
+ * How long a ticket stays on the device after it was booked (#1516), so that a booking does not
+ * sit in a shared browser indefinitely. The QR itself does not expire (D-HOLD-TTL=none).
  */
 export const TICKET_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -62,7 +61,7 @@ function expiresAtMs(ticket: Pick<BookingTicket, 'booked_at' | 'expires_at'>): n
 
 /**
  * Whether a stored ticket is past its time on this device. A ticket whose expiry cannot be
- * read is treated as expired, so a damaged entry cannot keep a citizen's name here forever.
+ * read is treated as expired, so a damaged entry cannot stay here forever.
  */
 export function isTicketExpired(
 	ticket: Pick<BookingTicket, 'booked_at' | 'expires_at'>,

@@ -143,7 +143,7 @@
 						type="button"
 						variant="ghost"
 						size="sm"
-						class="h-9 min-h-9 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
+						class="h-11 min-h-11 w-full gap-1.5 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0 sm:w-auto"
 						onclick={() => (clearDialogOpen = true)}
 					>
 						<Trash2 class="size-4" />
@@ -153,7 +153,7 @@
 						<Button
 							size="sm"
 							onclick={onNewBooking}
-							class="h-9 min-h-9 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
+							class="h-11 min-h-11 w-full gap-1.5 font-semibold sm:h-8 sm:min-h-0 sm:w-auto"
 						>
 							<Plus class="size-4" />
 							<span>{copy.newBooking}</span>
@@ -222,7 +222,7 @@
 							<Button
 								type="button"
 								size="sm"
-								class="h-9 min-h-9 flex-1 gap-1 px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0 sm:flex-none"
+								class="h-11 min-h-11 flex-1 gap-1 px-2.5 text-xs font-semibold sm:h-8 sm:min-h-0 sm:flex-none"
 								onclick={() => (selectedTicket = t)}
 							>
 								<QrCode class="size-3.5" />
@@ -233,7 +233,7 @@
 								variant="secondary"
 								size="sm"
 								title={copy.markVerifiedTitle}
-								class="h-9 min-h-9 flex-1 gap-1 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 sm:h-8 sm:min-h-0 sm:flex-none dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+								class="h-11 min-h-11 flex-1 gap-1 px-2.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 sm:h-8 sm:min-h-0 sm:flex-none dark:text-emerald-300 dark:hover:bg-emerald-950/50"
 								onclick={(e) => handleConfirmVerified(t.code, e)}
 							>
 								<CheckCircle class="size-3.5 text-emerald-600" />
@@ -244,7 +244,7 @@
 								variant="ghost"
 								size="icon-sm"
 								aria-label={copy.removeAria}
-								class="h-9 min-h-9 shrink-0 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0"
+								class="h-11 min-h-11 shrink-0 text-muted-foreground hover:text-destructive sm:h-8 sm:min-h-0"
 								onclick={(e) => handleRemove(t.code, e)}
 							>
 								<Trash2 class="size-4" />

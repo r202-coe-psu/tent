@@ -3,11 +3,11 @@ import { render } from 'svelte/server';
 import { langState } from '$lib/states/i18n.svelte';
 import TicketRetentionNotice from './ticket-retention-notice.svelte';
 
-function renderIn(language: 'th' | 'en', props: { removalAt?: string } = {}) {
+function renderIn(language: 'th' | 'en') {
 	const previous = langState.current;
 	langState.current = language;
 	try {
-		return render(TicketRetentionNotice, { props }).body;
+		return render(TicketRetentionNotice).body;
 	} finally {
 		langState.current = previous;
 	}
@@ -30,21 +30,9 @@ describe('TicketRetentionNotice (#1516)', () => {
 		expect(body).not.toMatch(/text-2xs|text-\[1[01]px\]/);
 	});
 
-	it('names the date when this slip leaves the device', () => {
-		const body = renderIn('th', { removalAt: '7 ม.ค. 2570 14:30' });
-		expect(body).toContain('ใบนี้จะถูกนำออกหลัง');
-		// the date never breaks across lines
-		expect(body).toMatch(/class="whitespace-nowrap[^"]*"[^>]*>7 ม\.ค\. 2570 14:30</);
-	});
-
-	it('leaves the date line out when there is no date', () => {
-		expect(renderIn('th')).not.toContain('ใบนี้จะถูกนำออกหลัง');
-	});
-
 	it('has an English version with no Thai script', () => {
-		const body = renderIn('en', { removalAt: '7/1/2570 14:30' });
+		const body = renderIn('en');
 		expect(body).toContain('30 days');
-		expect(body).toContain('7/1/2570 14:30');
 		expect(body).not.toMatch(/[฀-๿]/);
 	});
 });

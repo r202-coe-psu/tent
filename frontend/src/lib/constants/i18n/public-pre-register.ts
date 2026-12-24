@@ -42,7 +42,7 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 		clearDevice: 'ลบใบลงทะเบียนทั้งหมด',
 		clearDeviceTitle: 'ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้?',
 		clearDeviceDesc:
-			'ใบลงทะเบียนทุกใบในเครื่องนี้จะถูกลบและกู้คืนไม่ได้ ถ้ายังไม่ได้เข้าศูนย์ ให้จดหรือบันทึกรหัสไว้ก่อน',
+			'ใบลงทะเบียนทุกใบในเครื่องนี้จะถูกลบและกู้คืนไม่ได้ ถ้ายังไม่ได้เข้าศูนย์ ให้ดาวน์โหลดหรือบันทึกรูปใบจองเก็บไว้ก่อน',
 		clearDeviceCancel: 'ยกเลิก',
 		clearDeviceConfirm: 'ลบทั้งหมด',
 		clearedDeviceToast: 'ลบใบลงทะเบียนทั้งหมดออกจากเครื่องนี้แล้ว',
@@ -71,7 +71,7 @@ export const PUBLIC_TICKET_HISTORY_I18N = {
 		clearDevice: 'Remove all tickets',
 		clearDeviceTitle: 'Remove every registration ticket from this device?',
 		clearDeviceDesc:
-			'Every ticket on this device will be removed and cannot be restored. If you have not checked in yet, note down the codes first.',
+			'Every ticket on this device will be removed and cannot be restored. If you have not checked in yet, download or save a picture of each ticket first.',
 		clearDeviceCancel: 'Cancel',
 		clearDeviceConfirm: 'Remove all',
 		clearedDeviceToast: 'All registration tickets were removed from this device',
