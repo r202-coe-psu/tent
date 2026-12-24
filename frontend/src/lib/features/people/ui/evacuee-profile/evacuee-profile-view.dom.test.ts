@@ -53,7 +53,8 @@ const evacuee = {
 } as Evacuee;
 
 // The view builds a dozen TanStack hooks on mount and needs no QueryClient here — serve fixed results.
-const { query, mutation } = vi.hoisted(() => ({
+const { query, mutation, family } = vi.hoisted(() => ({
+	family: { household: null as unknown, members: { data: [], isError: false } as object },
 	query: <T>(data: T) => ({ data, isPending: false, isLoading: false, error: null }),
 	mutation: () => ({ mutateAsync: vi.fn(async () => ({})), isPending: false })
 }));
@@ -61,10 +62,10 @@ const { query, mutation } = vi.hoisted(() => ({
 // Mock at the hooks module: the barrel re-exports it, and the privacy card imports it directly.
 vi.mock('../../application/queries', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../../application/queries')>()),
-	useEvacuee: () => query(evacuee),
-	useHousehold: () => query(null),
+	useEvacuee: () => query(family.household ? { ...evacuee, household_id: 'household:1' } : evacuee),
+	useHousehold: () => query(family.household),
 	useHouseholds: () => query([]),
-	useHouseholdMembers: () => query([]),
+	useHouseholdMembers: () => ({ ...query([]), ...family.members }),
 	useMedicalByEvacuee: () => query(null),
 	useScreeningsByEvacuee: () => query([]),
 	useMovementsByEvacuee: () => query([]),
@@ -357,6 +358,43 @@ describe('EvacueeProfileView folder tabs', () => {
 
 		expect(panelText()).toContain('meals of Anna');
 		expect(panelText()).not.toContain('No data yet');
+	});
+});
+
+describe('EvacueeProfileView household members (#1780)', () => {
+	afterEach(() => {
+		family.household = null;
+		family.members = { data: [], isError: false };
+	});
+
+	async function openFamilyTab(members: object) {
+		family.household = { _id: 'household:1', label: 'HH-1', head_evacuee_id: evacuee._id };
+		family.members = members;
+		langState.current = 'en';
+		mockAuth.user = { name: 'staff-1', roles: ['shelter_manager', 'shelter:SH002'] };
+		shelterStore.selectedShelterCode = 'SH002';
+		instance = mount(EvacueeProfileView, {
+			target: document.body,
+			props: { evacueeId: evacuee._id, readonly: false }
+		});
+		await settle();
+		[...document.body.querySelectorAll<HTMLElement>('[role="tab"]')]
+			.find((tab) => tab.textContent?.includes('Famil'))!
+			.click();
+		await settle();
+		return document.body.textContent ?? '';
+	}
+
+	it('says the members could not be loaded when the read failed', async () => {
+		const text = await openFamilyTab({ data: undefined, isError: true });
+		expect(text).toContain('Could not load the member list');
+		expect(text).not.toContain('0 members');
+	});
+
+	it('keeps the members already loaded when only a refresh failed', async () => {
+		const text = await openFamilyTab({ data: [evacuee], isError: true });
+		expect(text).toContain('1 members');
+		expect(text).not.toContain('Could not load the member list');
 	});
 });
 
