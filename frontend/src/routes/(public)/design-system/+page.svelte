@@ -73,7 +73,7 @@
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import SystemBanner from '$lib/components/system-banner.svelte';
-	import { QtyStepper } from '$lib/features/distribution';
+	import { QtyStepper, TICKET_STATUS_LABELS, TicketStatusBadge } from '$lib/features/distribution';
 	import { MasterTagInput } from '$lib/features/master-data';
 	import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
 	import { formatThaiShortDate } from '$lib/utils/date';
@@ -405,58 +405,6 @@
 	const typeChoices = ['ทั่วไป', 'อาหารเด็ก', 'อาหารแห้ง', 'อาหารปรุงสุก', 'ยา', 'น้ำดื่ม'];
 	let needSpecialCare = $state(true);
 	let isDialogOpen = $state(false);
-	type ShelterRow = {
-		name: string;
-		capacity: number;
-		verdict: 'ready' | 'conditional_pass' | 'not_ready';
-		updated: string;
-	};
-	const shelterRows: ShelterRow[] = [
-		{ name: 'โรงเรียนเทศบาล 1', capacity: 200, verdict: 'ready', updated: '2026-09-05' },
-		{ name: 'สนามกีฬาเทศบาล', capacity: 1500, verdict: 'conditional_pass', updated: '2026-09-04' },
-		{ name: 'หอประชุมอำเภอ', capacity: 350, verdict: 'not_ready', updated: '2026-09-04' },
-		{ name: 'วัดกลางเมือง', capacity: 180, verdict: 'ready', updated: '2026-09-03' },
-		{ name: 'โรงเรียนบ้านเหนือ', capacity: 240, verdict: 'ready', updated: '2026-09-02' },
-		{ name: 'ศาลาประชาคม', capacity: 120, verdict: 'conditional_pass', updated: '2026-09-02' },
-		{ name: 'โรงยิมวิทยาลัย', capacity: 600, verdict: 'ready', updated: '2026-09-01' },
-		{ name: 'อาคารอเนกประสงค์', capacity: 90, verdict: 'not_ready', updated: '2026-08-31' }
-	];
-	const verdictOptions = [
-		{ value: 'ready', label: 'พร้อมเปิดใช้งาน' },
-		{ value: 'conditional_pass', label: 'พร้อมแบบมีเงื่อนไข' },
-		{ value: 'not_ready', label: 'ยังไม่พร้อมเปิดใช้งาน' }
-	];
-	const TABLE_PAGE_SIZE = 5;
-	let tableName = $state('');
-	let tableVerdict = $state('');
-	let tableFrom = $state('');
-	let tableApplied = $state({ name: '', verdict: '', from: '' });
-	let tablePage = $state(1);
-	const tableFiltered = $derived(
-		shelterRows.filter(
-			(r) =>
-				r.name.includes(tableApplied.name) &&
-				(!tableApplied.verdict || r.verdict === tableApplied.verdict) &&
-				(!tableApplied.from || r.updated >= tableApplied.from)
-		)
-	);
-	const tableStart = $derived((tablePage - 1) * TABLE_PAGE_SIZE);
-	const tableRows = $derived(tableFiltered.slice(tableStart, tableStart + TABLE_PAGE_SIZE));
-
-	function searchTable(event: SubmitEvent) {
-		event.preventDefault();
-		tableApplied = { name: tableName.trim(), verdict: tableVerdict, from: tableFrom };
-		tablePage = 1;
-	}
-
-	function clearTable() {
-		tableName = '';
-		tableVerdict = '';
-		tableFrom = '';
-		tableApplied = { name: '', verdict: '', from: '' };
-		tablePage = 1;
-	}
-
 	const zoneOptions = [
 		{ value: 'zone-a', label: 'อาคาร 1 - โซน A (กลุ่มทั่วไป)' },
 		{ value: 'zone-b', label: 'อาคาร 2 - โซน B (กลุ่มเปราะบาง/ติดเตียง)' },
@@ -476,6 +424,154 @@
 			if (copiedKey === label) copiedKey = null;
 		}, 2000);
 	}
+
+	const ticketRows = [
+		{
+			no: 'REQ-0012',
+			by: 'สมชาย ใจดี',
+			type: 'food',
+			place: 'อาคาร 1',
+			qty: 120,
+			status: 'PENDING_PICK',
+			at: '2026-12-05'
+		},
+		{
+			no: 'REQ-0011',
+			by: 'วิภา แสงทอง',
+			type: 'supplies',
+			place: 'อาคาร 2',
+			qty: 40,
+			status: 'IN_TRANSIT',
+			at: '2026-12-04'
+		},
+		{
+			no: 'REQ-0010',
+			by: 'อนันต์ ศรีสุข',
+			type: 'food',
+			place: 'โรงอาหาร',
+			qty: 1500,
+			status: 'DISTRIBUTING',
+			at: '2026-12-04'
+		},
+		{
+			no: 'REQ-0009',
+			by: 'สมชาย ใจดี',
+			type: 'supplies',
+			place: 'จุดปฐมพยาบาล',
+			qty: 25,
+			status: 'COMPLETED',
+			at: '2026-12-02'
+		},
+		{
+			no: 'REQ-0008',
+			by: 'มาลี พูนผล',
+			type: 'food',
+			place: 'อาคาร 1',
+			qty: 300,
+			status: 'CANCELLED',
+			at: '2026-12-01'
+		},
+		{
+			no: 'REQ-0007',
+			by: 'วิภา แสงทอง',
+			type: 'food',
+			place: 'อาคาร 2',
+			qty: 180,
+			status: 'COMPLETED',
+			at: '2026-12-01'
+		},
+		{
+			no: 'REQ-0006',
+			by: 'อนันต์ ศรีสุข',
+			type: 'supplies',
+			place: 'อาคาร 1',
+			qty: 60,
+			status: 'PENDING_PICK',
+			at: '2026-12-01'
+		},
+		{
+			no: 'REQ-0005',
+			by: 'มาลี พูนผล',
+			type: 'food',
+			place: 'โรงอาหาร',
+			qty: 950,
+			status: 'COMPLETED',
+			at: '2026-12-01'
+		}
+	] as const;
+	const ticketTypes = [
+		{ value: 'food', label: 'อาหาร' },
+		{ value: 'supplies', label: 'พัสดุ' }
+	];
+	const ticketStatuses = (
+		['PENDING_PICK', 'IN_TRANSIT', 'DISTRIBUTING', 'COMPLETED', 'CANCELLED'] as const
+	).map((value) => ({ value, label: TICKET_STATUS_LABELS[value] }));
+	const ticketPlaces = ['อาคาร 1', 'อาคาร 2', 'โรงอาหาร', 'จุดปฐมพยาบาล'].map((name) => ({
+		value: name,
+		label: name
+	}));
+	const EMPTY_FILTER = {
+		text: '',
+		status: '',
+		type: '',
+		place: '',
+		from: '',
+		to: '',
+		openOnly: false
+	};
+	let ticketFilter = $state({ ...EMPTY_FILTER });
+	let ticketApplied = $state({ ...EMPTY_FILTER });
+	const ticketFound = $derived(
+		ticketRows.filter((r) => {
+			const f = ticketApplied;
+			const text = f.text.trim().toLowerCase();
+			return (
+				(r.no.toLowerCase().includes(text) || r.by.includes(text)) &&
+				(!f.status || r.status === f.status) &&
+				(!f.type || r.type === f.type) &&
+				(!f.place || r.place === f.place) &&
+				(!f.from || r.at >= f.from) &&
+				(!f.to || r.at <= f.to) &&
+				(!f.openOnly || (r.status !== 'COMPLETED' && r.status !== 'CANCELLED'))
+			);
+		})
+	);
+	const TICKET_PAGE_SIZE = 5;
+	let ticketPage = $state(1);
+	const ticketStart = $derived((ticketPage - 1) * TICKET_PAGE_SIZE);
+	const ticketShown = $derived(ticketFound.slice(ticketStart, ticketStart + TICKET_PAGE_SIZE));
+
+	function searchTickets(event: SubmitEvent) {
+		event.preventDefault();
+		ticketApplied = { ...ticketFilter };
+		ticketPage = 1;
+	}
+
+	function clearTickets() {
+		ticketFilter = { ...EMPTY_FILTER };
+		ticketApplied = { ...EMPTY_FILTER };
+		ticketPage = 1;
+	}
+
+	const filterRules = [
+		{
+			data: 'ชื่อ เลขที่ เบอร์โทร รหัส',
+			field: 'ช่องค้นหา',
+			code: 'Input type="search"'
+		},
+		{
+			data: 'สถานะ ประเภท หมวด',
+			field: 'ช่องเลือก',
+			code: 'Select'
+		},
+		{
+			data: 'ตัวเลือกยาว เช่น จังหวัด อำเภอ',
+			field: 'ช่องเลือกแบบค้นหา',
+			code: 'SearchSelect'
+		},
+		{ data: 'ช่วงวันที่', field: 'ช่องช่วงวันที่', code: 'DateRangePicker' },
+		{ data: 'เอาหรือไม่เอา', field: 'สวิตช์', code: 'Switch' }
+	];
 
 	const SNIPPETS = {
 		a11y: `<script lang="ts">
@@ -795,108 +891,167 @@
 
 		tables: `<script lang="ts">
   import Eye from '@lucide/svelte/icons/eye';
+  import Search from '@lucide/svelte/icons/search';
   import { Button } from '$lib/components/ui/button/index.js';
+  import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
   import { Input } from '$lib/components/ui/input/index.js';
   import { Label } from '$lib/components/ui/label/index.js';
+  import { SearchSelect } from '$lib/components/ui/search-select/index.js';
   import * as Select from '$lib/components/ui/select/index.js';
+  import { Switch } from '$lib/components/ui/switch/index.js';
   import * as Table from '$lib/components/ui/table/index.js';
-  import DatePicker from '$lib/components/date-picker.svelte';
   import PaginationControls from '$lib/components/pagination-controls.svelte';
-  import { ReadinessStatusBadge } from '$lib/features/shelter-readiness';
+  import { TicketStatusBadge } from '$lib/features/distribution';
   import { formatThaiShortDate } from '$lib/utils/date';
 
+  // tickets = ข้อมูลจาก query ของหน้า, statuses / types / places = [{ value, label }]
   const PAGE_SIZE = 10;
-  let name = $state('');
-  let status = $state('');
-  let from = $state('');
-  let applied = $state({ name: '', status: '', from: '' });
+  const EMPTY = { text: '', status: '', type: '', place: '', from: '', to: '', openOnly: false };
+  let filter = $state({ ...EMPTY });
+  // ใช้ applied กรองรายการ ค่าจะเปลี่ยนเมื่อกดปุ่มค้นหา
+  let applied = $state({ ...EMPTY });
   let page = $state(1);
 
-  // shelters = ข้อมูลจาก query ของหน้า
-  const filtered = $derived(
-    shelters.filter(
-      (r) =>
-        r.name.includes(applied.name) &&
-        (!applied.status || r.verdict === applied.status) &&
-        (!applied.from || r.updated >= applied.from)
-    )
+  const found = $derived(
+    tickets.filter((r) => {
+      const text = applied.text.trim().toLowerCase();
+      return (
+        (r.no.toLowerCase().includes(text) || r.by.includes(text)) &&
+        (!applied.status || r.status === applied.status) &&
+        (!applied.type || r.type === applied.type) &&
+        (!applied.place || r.place === applied.place) &&
+        (!applied.from || r.at >= applied.from) &&
+        (!applied.to || r.at <= applied.to) &&
+        (!applied.openOnly || !['COMPLETED', 'CANCELLED'].includes(r.status))
+      );
+    })
   );
   const start = $derived((page - 1) * PAGE_SIZE);
-  const rows = $derived(filtered.slice(start, start + PAGE_SIZE));
+  const rows = $derived(found.slice(start, start + PAGE_SIZE));
 
   function search(event: SubmitEvent) {
     event.preventDefault();
-    applied = { name: name.trim(), status, from };
+    applied = { ...filter };
     page = 1;
   }
 
   function clear() {
-    name = status = from = '';
-    applied = { name: '', status: '', from: '' };
+    filter = { ...EMPTY };
+    applied = { ...EMPTY };
     page = 1;
   }
 <${'/script'}>
 
-<form
-  class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:grid-cols-2 lg:grid-cols-3"
-  onsubmit={search}
->
-  <div class="space-y-1.5">
-    <Label for="t-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label>
-    <Input id="t-name" bind:value={name} placeholder="เช่น โรงเรียนเทศบาล" class="h-11" />
+<form onsubmit={search} role="search" aria-label="ค้นหาและกรองตั๋ว" class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs">
+  <div class="relative">
+    <Search
+      class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+      aria-hidden="true"
+    />
+    <Input
+      type="search"
+      aria-label="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
+      bind:value={filter.text}
+      placeholder="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
+      autocomplete="off"
+      class="h-11 pl-9 text-sm"
+    />
   </div>
-  <div class="space-y-1.5">
-    <Label for="t-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
-    <Select.Root type="single" bind:value={status}>
-      <Select.Trigger id="t-status" class="w-full data-[size=default]:h-11">
-        {verdictOptions.find((o) => o.value === status)?.label ?? 'ทั้งหมด'}
-      </Select.Trigger>
-      <Select.Content>
-        <Select.Item value="" label="ทั้งหมด" />
-        {#each verdictOptions as option (option.value)}
-          <Select.Item value={option.value} label={option.label} />
-        {/each}
-      </Select.Content>
-    </Select.Root>
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div class="min-w-0 space-y-1.5">
+      <Label for="ff-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
+      <Select.Root type="single" bind:value={filter.status}>
+        <Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11">
+          {statuses.find((o) => o.value === filter.status)?.label ?? 'ทุกสถานะ'}
+        </Select.Trigger>
+        <Select.Content>
+          <Select.Item value="" label="ทุกสถานะ" />
+          {#each statuses as option (option.value)}
+            <Select.Item value={option.value} label={option.label} />
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </div>
+    <div class="min-w-0 space-y-1.5">
+      <Label for="ff-type" class="text-sm font-semibold text-slate-700">ประเภท</Label>
+      <Select.Root type="single" bind:value={filter.type}>
+        <Select.Trigger id="ff-type" class="w-full data-[size=default]:h-11">
+          {types.find((o) => o.value === filter.type)?.label ?? 'ทุกประเภท'}
+        </Select.Trigger>
+        <Select.Content>
+          <Select.Item value="" label="ทุกประเภท" />
+          {#each types as option (option.value)}
+            <Select.Item value={option.value} label={option.label} />
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </div>
+    <div class="min-w-0 space-y-1.5">
+      <Label for="ff-place" class="text-sm font-semibold text-slate-700">จุดหมาย</Label>
+      <SearchSelect
+        items={places}
+        bind:value={filter.place}
+        placeholder="ทุกจุดหมาย"
+        emptyText="ไม่พบจุดหมาย"
+        class="h-11 w-full text-sm"
+        controlProps={{ id: 'ff-place' }}
+      />
+    </div>
+    <div class="min-w-0 space-y-1.5">
+      <Label for="ff-range" class="text-sm font-semibold text-slate-700">วันที่สร้าง</Label>
+      <DateRangePicker
+        id="ff-range"
+        ariaLabel="วันที่สร้าง"
+        from={filter.from}
+        to={filter.to}
+        onRangeChange={(next) => (filter = { ...filter, ...next })}
+        class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5"
+      />
+    </div>
   </div>
-  <div class="space-y-1.5">
-    <Label for="t-from" class="text-sm font-semibold text-slate-700">อัปเดตตั้งแต่วันที่</Label>
-    <DatePicker id="t-from" bind:value={from} format={formatThaiShortDate} class="h-11" />
-  </div>
-  <div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row-reverse lg:col-span-3">
-    <Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
-    <Button type="button" variant="outline" class="h-11 w-full sm:w-auto" onclick={clear}>
-      ล้างตัวกรอง
-    </Button>
+  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div class="flex min-h-11 items-center gap-2.5">
+      <Switch id="ff-open" bind:checked={filter.openOnly} />
+      <Label for="ff-open" class="cursor-pointer text-sm text-slate-700">เฉพาะตั๋วที่ยังไม่เสร็จ</Label>
+    </div>
+    <div class="flex flex-col gap-2 sm:flex-row-reverse">
+      <Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
+      <Button type="button" variant="outline" class="h-11 w-full sm:w-auto" onclick={clear}>
+        ล้างตัวกรอง
+      </Button>
+    </div>
   </div>
 </form>
 
 <div class="space-y-4">
-  {#if filtered.length === 0}
+  {#if found.length === 0}
     <p class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500" role="status">ไม่พบรายการ</p>
   {:else}
     <Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
       <Table.Header class="bg-slate-50">
         <Table.Row class="hover:bg-transparent">
-          <Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
-          <Table.Head class="px-4 text-xs font-semibold text-slate-600">รับได้ (คน)</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">เลขที่ตั๋ว</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">ผู้ร้องขอ</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">ประเภท</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">จุดหมาย</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">จำนวน</Table.Head>
           <Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
-          <Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
+          <Table.Head class="px-4 text-xs font-semibold text-slate-600">วันที่สร้าง</Table.Head>
           <Table.Head class="px-4 text-xs font-semibold text-slate-600">จัดการ</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {#each rows as row (row.name)}
+        {#each rows as row (row.no)}
           <Table.Row>
-            <Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
-            <Table.Cell class="px-4 tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
-            <Table.Cell class="px-4"><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell>
-            <Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.updated)}</Table.Cell>
+            <Table.Cell class="px-4 font-semibold text-slate-900">{row.no}</Table.Cell>
+            <Table.Cell class="px-4">{row.by}</Table.Cell>
+            <Table.Cell class="px-4">{types.find((o) => o.value === row.type)?.label}</Table.Cell>
+            <Table.Cell class="px-4">{row.place}</Table.Cell>
+            <Table.Cell class="px-4 tabular-nums">{row.qty.toLocaleString('th-TH')}</Table.Cell>
+            <Table.Cell class="px-4"><TicketStatusBadge status={row.status} /></Table.Cell>
+            <Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.at)}</Table.Cell>
             <Table.Cell class="px-4">
-              <Button
-                variant="outline"
-                class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
-              >
+              <Button variant="outline" class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700">
                 <Eye class="size-3.5" />
                 <span>ดูรายละเอียด</span>
               </Button>
@@ -908,12 +1063,12 @@
     <div class="space-y-2">
       <PaginationControls
         bind:page={page}
-        count={filtered.length}
+        count={found.length}
         perPage={PAGE_SIZE}
         class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
       />
       <p class="text-center text-sm text-slate-500 tabular-nums">
-        ทั้งหมด {filtered.length.toLocaleString('th-TH')} รายการ
+        ทั้งหมด {found.length.toLocaleString('th-TH')} รายการ
       </p>
     </div>
   {/if}
@@ -2657,7 +2812,7 @@
 			</div>
 		</section>
 
-		<!-- 12. ตาราง -->
+		<!-- 12. ค้นหา ตัวกรอง และตาราง -->
 		<section
 			class="space-y-6 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-2xs sm:p-10"
 		>
@@ -2666,8 +2821,8 @@
 			>
 				<div>
 					<div class="flex items-center gap-2">
-						<Users class="h-5 w-5 text-[#0A2647]" />
-						<h2 class="text-xl font-bold text-slate-900">12. ตาราง</h2>
+						<Search class="h-5 w-5 text-[#0A2647]" />
+						<h2 class="text-xl font-bold text-slate-900">12. ค้นหา ตัวกรอง และตาราง</h2>
 					</div>
 					<p class="mt-0.5 text-xs text-slate-500">
 						ค้นหาและตัวกรองอยู่กล่องบน ตารางอยู่กล่องล่าง ทุกคอลัมน์ชิดซ้าย
@@ -2697,114 +2852,197 @@
 				</div>
 			{/if}
 
-			<form
-				class="grid grid-cols-1 gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs sm:grid-cols-2 lg:grid-cols-3"
-				onsubmit={searchTable}
-			>
-				<div class="space-y-1.5">
-					<Label for="t-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label>
-					<Input
-						id="t-name"
-						bind:value={tableName}
-						placeholder="เช่น โรงเรียนเทศบาล"
-						class="h-11"
-					/>
-				</div>
-				<div class="space-y-1.5">
-					<Label for="t-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
-					<Select.Root type="single" bind:value={tableVerdict}>
-						<Select.Trigger id="t-status" class="w-full data-[size=default]:h-11">
-							{verdictOptions.find((o) => o.value === tableVerdict)?.label ?? 'ทั้งหมด'}
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="" label="ทั้งหมด" />
-							{#each verdictOptions as option (option.value)}
-								<Select.Item value={option.value} label={option.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				</div>
-				<div class="space-y-1.5">
-					<Label for="t-from" class="text-sm font-semibold text-slate-700"
-						>อัปเดตตั้งแต่วันที่</Label
-					>
-					<DatePicker
-						id="t-from"
-						bind:value={tableFrom}
-						format={formatThaiShortDate}
-						class="h-11"
-					/>
-				</div>
-				<div class="flex flex-col gap-2 sm:col-span-2 sm:flex-row-reverse lg:col-span-3">
-					<Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
-					<Button
-						type="button"
-						variant="outline"
-						class="h-11 w-full sm:w-auto"
-						onclick={clearTable}
-					>
-						ล้างตัวกรอง
-					</Button>
-				</div>
-			</form>
-
-			<div class="space-y-4">
-				{#if tableFiltered.length === 0}
-					<p
-						class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
-						role="status"
-					>
-						ไม่พบรายการ
-					</p>
-				{:else}
-					<Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
-						<Table.Header class="bg-slate-50">
-							<Table.Row class="hover:bg-transparent">
-								<Table.Head class="px-4 text-xs font-semibold text-slate-600">ศูนย์</Table.Head>
-								<Table.Head class="px-4 text-xs font-semibold text-slate-600"
-									>รับได้ (คน)</Table.Head
-								>
-								<Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
-								<Table.Head class="px-4 text-xs font-semibold text-slate-600">อัปเดต</Table.Head>
-								<Table.Head class="px-4 text-xs font-semibold text-slate-600">จัดการ</Table.Head>
+			<div class="space-y-3">
+				<h3 class="text-sm font-bold text-slate-900">ใช้ช่องไหนกับข้อมูลอะไร</h3>
+				<Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+					<Table.Header class="bg-slate-50">
+						<Table.Row>
+							<Table.Head class="px-4 text-xs font-semibold text-slate-600"
+								>ข้อมูลที่กรอง</Table.Head
+							>
+							<Table.Head class="px-4 text-xs font-semibold text-slate-600">ใช้ช่อง</Table.Head>
+						</Table.Row>
+					</Table.Header>
+					<Table.Body>
+						{#each filterRules as rule (rule.code)}
+							<Table.Row>
+								<Table.Cell class="px-4 py-3">{rule.data}</Table.Cell>
+								<Table.Cell class="px-4 py-3">
+									<span class="font-semibold text-slate-900">{rule.field}</span>
+									<code class="ml-1 font-mono text-xs text-slate-500">{rule.code}</code>
+								</Table.Cell>
 							</Table.Row>
-						</Table.Header>
-						<Table.Body>
-							{#each tableRows as row (row.name)}
-								<Table.Row>
-									<Table.Cell class="px-4 font-semibold text-slate-900">{row.name}</Table.Cell>
-									<Table.Cell class="px-4 tabular-nums">{row.capacity.toLocaleString()}</Table.Cell>
-									<Table.Cell class="px-4"
-										><ReadinessStatusBadge verdict={row.verdict} /></Table.Cell
-									>
-									<Table.Cell class="px-4 tabular-nums"
-										>{formatThaiShortDate(row.updated)}</Table.Cell
-									>
-									<Table.Cell class="px-4">
-										<Button
-											variant="outline"
-											class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
-										>
-											<Eye class="size-3.5" />
-											<span>ดูรายละเอียด</span>
-										</Button>
-									</Table.Cell>
-								</Table.Row>
-							{/each}
-						</Table.Body>
-					</Table.Root>
-					<div class="space-y-2">
-						<PaginationControls
-							bind:page={tablePage}
-							count={tableFiltered.length}
-							perPage={TABLE_PAGE_SIZE}
-							class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</div>
+
+			<div class="space-y-3">
+				<div>
+					<h3 class="text-sm font-bold text-slate-900">ตัวอย่าง: ตั๋วเบิก</h3>
+					<p class="text-sm text-slate-600">
+						ช่องค้นหาอยู่บนสุด ตัวกรองอยู่แถวถัดมา กดปุ่มค้นหาแล้วรายการจึงเปลี่ยน
+					</p>
+				</div>
+				<form
+					onsubmit={searchTickets}
+					role="search"
+					aria-label="ค้นหาและกรองตั๋ว"
+					class="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
+				>
+					<div class="relative">
+						<Search
+							class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+							aria-hidden="true"
 						/>
-						<p class="text-center text-sm text-slate-500 tabular-nums">
-							ทั้งหมด {tableFiltered.length.toLocaleString('th-TH')} รายการ
-						</p>
+						<Input
+							type="search"
+							aria-label="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
+							bind:value={ticketFilter.text}
+							placeholder="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
+							autocomplete="off"
+							class="h-11 pl-9 text-sm"
+						/>
 					</div>
-				{/if}
+					<div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+						<div class="min-w-0 space-y-1.5">
+							<Label for="ff-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
+							<Select.Root type="single" bind:value={ticketFilter.status}>
+								<Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11">
+									{ticketStatuses.find((o) => o.value === ticketFilter.status)?.label ?? 'ทุกสถานะ'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="" label="ทุกสถานะ" />
+									{#each ticketStatuses as option (option.value)}
+										<Select.Item value={option.value} label={option.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<Label for="ff-type" class="text-sm font-semibold text-slate-700">ประเภท</Label>
+							<Select.Root type="single" bind:value={ticketFilter.type}>
+								<Select.Trigger id="ff-type" class="w-full data-[size=default]:h-11">
+									{ticketTypes.find((o) => o.value === ticketFilter.type)?.label ?? 'ทุกประเภท'}
+								</Select.Trigger>
+								<Select.Content>
+									<Select.Item value="" label="ทุกประเภท" />
+									{#each ticketTypes as option (option.value)}
+										<Select.Item value={option.value} label={option.label} />
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<Label for="ff-place" class="text-sm font-semibold text-slate-700">จุดหมาย</Label>
+							<SearchSelect
+								items={ticketPlaces}
+								bind:value={ticketFilter.place}
+								placeholder="ทุกจุดหมาย"
+								emptyText="ไม่พบจุดหมาย"
+								class="h-11 w-full text-sm"
+								controlProps={{ id: 'ff-place' }}
+							/>
+						</div>
+						<div class="min-w-0 space-y-1.5">
+							<Label for="ff-range" class="text-sm font-semibold text-slate-700">วันที่สร้าง</Label>
+							<DateRangePicker
+								id="ff-range"
+								ariaLabel="วันที่สร้าง"
+								from={ticketFilter.from}
+								to={ticketFilter.to}
+								onRangeChange={(next) => (ticketFilter = { ...ticketFilter, ...next })}
+								class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5"
+							/>
+						</div>
+					</div>
+					<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+						<div class="flex min-h-11 items-center gap-2.5">
+							<Switch id="ff-open" bind:checked={ticketFilter.openOnly} />
+							<Label for="ff-open" class="cursor-pointer text-sm text-slate-700"
+								>เฉพาะตั๋วที่ยังไม่เสร็จ</Label
+							>
+						</div>
+						<div class="flex flex-col gap-2 sm:flex-row-reverse">
+							<Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
+							<Button
+								type="button"
+								variant="outline"
+								class="h-11 w-full sm:w-auto"
+								onclick={clearTickets}>ล้างตัวกรอง</Button
+							>
+						</div>
+					</div>
+				</form>
+
+				<div class="space-y-4">
+					{#if ticketFound.length === 0}
+						<p
+							class="rounded-xl border border-dashed border-border bg-white py-16 text-center text-sm text-slate-500"
+							role="status"
+						>
+							ไม่พบรายการ
+						</p>
+					{:else}
+						<Table.Root containerClass="rounded-xl border border-slate-200/80 bg-white shadow-2xs">
+							<Table.Header class="bg-slate-50">
+								<Table.Row class="hover:bg-transparent">
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600"
+										>เลขที่ตั๋ว</Table.Head
+									>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600"
+										>ผู้ร้องขอ</Table.Head
+									>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600">ประเภท</Table.Head>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600">จุดหมาย</Table.Head>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600">จำนวน</Table.Head>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600">สถานะ</Table.Head>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600"
+										>วันที่สร้าง</Table.Head
+									>
+									<Table.Head class="px-4 text-xs font-semibold text-slate-600">จัดการ</Table.Head>
+								</Table.Row>
+							</Table.Header>
+							<Table.Body>
+								{#each ticketShown as row (row.no)}
+									<Table.Row>
+										<Table.Cell class="px-4 font-semibold text-slate-900">{row.no}</Table.Cell>
+										<Table.Cell class="px-4">{row.by}</Table.Cell>
+										<Table.Cell class="px-4"
+											>{ticketTypes.find((o) => o.value === row.type)?.label}</Table.Cell
+										>
+										<Table.Cell class="px-4">{row.place}</Table.Cell>
+										<Table.Cell class="px-4 tabular-nums"
+											>{row.qty.toLocaleString('th-TH')}</Table.Cell
+										>
+										<Table.Cell class="px-4"><TicketStatusBadge status={row.status} /></Table.Cell>
+										<Table.Cell class="px-4 tabular-nums">{formatThaiShortDate(row.at)}</Table.Cell>
+										<Table.Cell class="px-4">
+											<Button
+												variant="outline"
+												class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+											>
+												<Eye class="size-3.5" />
+												<span>ดูรายละเอียด</span>
+											</Button>
+										</Table.Cell>
+									</Table.Row>
+								{/each}
+							</Table.Body>
+						</Table.Root>
+						<div class="space-y-2">
+							<PaginationControls
+								bind:page={ticketPage}
+								count={ticketFound.length}
+								perPage={TICKET_PAGE_SIZE}
+								class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+							/>
+							<p class="text-center text-sm text-slate-500 tabular-nums">
+								ทั้งหมด {ticketFound.length.toLocaleString('th-TH')} รายการ
+							</p>
+						</div>
+					{/if}
+				</div>
 			</div>
 		</section>
 
