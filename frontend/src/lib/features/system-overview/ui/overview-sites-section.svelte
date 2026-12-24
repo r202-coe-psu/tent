@@ -24,6 +24,7 @@
 		offset = 0,
 		onOffsetChange,
 		loading = false,
+		failed = false,
 		stale = false,
 		movementFrom,
 		movementTo,
@@ -37,6 +38,8 @@
 		offset?: number;
 		onOffsetChange?: (next: number) => void;
 		loading?: boolean;
+		/** The read failed: say so instead of "no data" (#1741). */
+		failed?: boolean;
 		/** Showing the previous query's rows while the next ones load. */
 		stale?: boolean;
 		movementFrom: string; // YYYY-MM-DD
@@ -103,7 +106,9 @@
 		{#if loading && !sites}
 			<Skeleton class="h-48 w-full rounded-xl" />
 		{:else if !sites || sites.length === 0}
-			<p class="py-6 text-center text-sm text-slate-500">{t.sitesEmpty}</p>
+			<p class="py-6 text-center text-sm text-slate-500">
+				{failed ? t.errorBody : t.sitesEmpty}
+			</p>
 		{:else}
 			<div
 				class="overflow-x-auto rounded-xl border border-slate-200/80 transition-opacity {stale

@@ -6,7 +6,7 @@
 import { env } from '$env/dynamic/private';
 import { getRequestEvent } from '$app/server';
 import { json } from '@sveltejs/kit';
-import type { ServiceErrorCode } from './couch-admin';
+import { ServiceError, type ServiceErrorCode } from './session-auth';
 
 export function fastapiBaseUrl(): string {
 	return env.FASTAPI_INTERNAL_URL || env.PUBLIC_FASTAPI_PROXY || 'http://localhost:9000';
@@ -76,6 +76,14 @@ function serviceCodeForStatus(status: number): ServiceErrorCode {
 	if (status === 409) return 'CONFLICT';
 	if (status === 422 || status === 400) return 'VALIDATION';
 	return 'INTERNAL';
+}
+
+/** The BFF error for a FastAPI answer that is not 2xx. */
+export function fastapiServiceError(status: number, body: unknown): ServiceError {
+	return new ServiceError(
+		serviceCodeForStatus(status),
+		fastapiErrorMessage(body, `Upstream request failed (${status})`)
+	);
 }
 
 /**

@@ -172,8 +172,9 @@ export function pct(numerator: number, denominator: number): number | null {
 }
 
 export const overviewSummarySchema = z.object({
-	unassigned_members: z.number().int().nonnegative(),
-	unassigned_registrations: z.number().int().nonnegative(),
+	/** null = the unassigned queue could not be read, which is not the same as 0 (#1741). */
+	unassigned_members: z.number().int().nonnegative().nullable(),
+	unassigned_registrations: z.number().int().nonnegative().nullable(),
 	pre_registered_at_sites: z.number().int().nonnegative(),
 	present_total: z.number().int().nonnegative(),
 	forecast_total: z.number().int().nonnegative(),
