@@ -144,6 +144,10 @@
 		{ name: '1,234', classes: 'text-4xl font-bold text-slate-900 tabular-nums' }
 	];
 
+	// Standard keyboard focus ring; the shared components still ship a faint one.
+	const FOCUS_RING =
+		'focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
+
 	// Page State
 	let copiedKey = $state<string | null>(null);
 	const deviceNotes = {
@@ -574,7 +578,7 @@
 	];
 
 	const VIEW_TAB =
-		'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs';
+		'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
 	let ticketView = $state('ticket');
 	const ticketsByPlace = $derived(
 		ticketPlaces
@@ -762,7 +766,7 @@
 <!-- กรอกผิด -->
 <div class="space-y-1.5">
   <Label for="ref" class="text-sm font-semibold text-slate-700">รหัสส่งต่อ</Label>
-  <Input id="ref" aria-invalid={true} aria-describedby="ref-msg" class="h-11 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2" />
+  <Input id="ref" aria-invalid={true} aria-describedby="ref-msg" class="h-11 text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 aria-invalid:focus-visible:ring-slate-900" />
   <p id="ref-msg" class="text-xs text-red-600">ไม่พบรหัสนี้ ตรวจสอบแล้วกรอกใหม่</p>
 </div>
 
@@ -807,7 +811,7 @@
   bind:value={zone}
   placeholder="พิมพ์ชื่อโซน"
   emptyText="ไม่พบโซน"
-  class="h-11 w-full text-sm"
+  class="h-11 w-full text-sm focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
   controlProps={{ id: 'zone' }}
 />
 
@@ -936,7 +940,7 @@
 
   // ปุ่มสลับมุมมอง: รายการชุดเดิมหลังกรอง จัดกลุ่มใหม่ตามจุดหมาย
   const VIEW_TAB =
-    'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs';
+    'min-h-9 px-4 font-semibold text-slate-700 data-[state=inactive]:hover:bg-slate-100 data-[state=inactive]:hover:text-slate-900 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-xs focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
   let view = $state('ticket');
   const byPlace = $derived(
     places
@@ -1064,7 +1068,7 @@
           bind:page={page}
           count={found.length}
           perPage={PAGE_SIZE}
-          class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+          class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
         />
         <p class="text-center text-sm text-slate-500 tabular-nums">
           ทั้งหมด {found.length.toLocaleString('th-TH')} รายการ
@@ -1175,8 +1179,8 @@
 <!-- แท็บ -->
 <Tabs.Root value="overview">
   <Tabs.List class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
-    <Tabs.Trigger value="overview" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none">ภาพรวม</Tabs.Trigger>
-    <Tabs.Trigger value="people" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none">ผู้พักพิง</Tabs.Trigger>
+    <Tabs.Trigger value="overview" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:ring-inset">ภาพรวม</Tabs.Trigger>
+    <Tabs.Trigger value="people" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:ring-inset">ผู้พักพิง</Tabs.Trigger>
   </Tabs.List>
 </Tabs.Root>
 
@@ -1252,13 +1256,13 @@
 					<p class="mt-0.5 text-xs text-slate-500">ทุกหน้าต้องทำตาม 3 ข้อนี้</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('a11y')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('a11y')}>
 						<Code />
 						<span>{showCode.a11y ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.a11y, 'a11y Snippet')}
 					>
 						<Copy />
@@ -1285,11 +1289,11 @@
 						<code class="font-mono text-xs text-slate-500">h-9</code>
 					</p>
 					<div class="flex flex-wrap items-center gap-3 pt-2">
-						<Button class="h-11">ปุ่มหลัก</Button>
-						<Button variant="outline" class="h-11">ปุ่มรอง</Button>
+						<Button class="h-11 {FOCUS_RING}">ปุ่มหลัก</Button>
+						<Button variant="outline" class="h-11 {FOCUS_RING}">ปุ่มรอง</Button>
 						<Button
 							variant="outline"
-							class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+							class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700 {FOCUS_RING}"
 						>
 							<Eye class="size-3.5" />
 							<span>ในตาราง</span>
@@ -1344,13 +1348,17 @@
 					<p class="mt-0.5 text-xs text-slate-500">อย่าปล่อยให้จอว่าง ทุกหน้าต้องมีครบ 3 แบบนี้</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('uistates')}>
+					<Button
+						variant="outline"
+						class="h-11 {FOCUS_RING}"
+						onclick={() => toggleCode('uistates')}
+					>
 						<Code />
 						<span>{showCode.uistates ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.uistates, 'UI States Snippet')}
 					>
 						<Copy />
@@ -1387,7 +1395,9 @@
 							</p>
 						</Card.Content>
 						<Card.Content>
-							<Button class="h-11 w-full whitespace-normal">+ เริ่มลงทะเบียนคนแรก</Button>
+							<Button class="h-11 w-full whitespace-normal {FOCUS_RING}"
+								>+ เริ่มลงทะเบียนคนแรก</Button
+							>
 						</Card.Content>
 					</Card.Root>
 				</div>
@@ -1415,7 +1425,7 @@
 						<Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
 						<Alert.Description>
 							<p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
-							<Button variant="outline" class="h-11">ลองใหม่อีกครั้ง</Button>
+							<Button variant="outline" class="h-11 {FOCUS_RING}">ลองใหม่อีกครั้ง</Button>
 						</Alert.Description>
 					</Alert.Root>
 				</div>
@@ -1437,13 +1447,17 @@
 					<p class="mt-0.5 text-xs text-slate-500">จอยิ่งกว้าง ยิ่งวางข้อมูลข้างกันได้มากขึ้น</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('responsive')}>
+					<Button
+						variant="outline"
+						class="h-11 {FOCUS_RING}"
+						onclick={() => toggleCode('responsive')}
+					>
 						<Code />
 						<span>{showCode.responsive ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.responsive, 'Responsive Snippet')}
 					>
 						<Copy />
@@ -1500,28 +1514,28 @@
 							>
 								<Tabs.Trigger
 									value="mobile"
-									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 								>
 									<Smartphone />
 									<span>มือถือ</span>
 								</Tabs.Trigger>
 								<Tabs.Trigger
 									value="tablet-portrait"
-									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 								>
 									<Tablet />
 									<span>แท็บเล็ตแนวตั้ง</span>
 								</Tabs.Trigger>
 								<Tabs.Trigger
 									value="tablet-landscape"
-									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 								>
 									<Laptop />
 									<span>แท็บเล็ตแนวนอน</span>
 								</Tabs.Trigger>
 								<Tabs.Trigger
 									value="desktop"
-									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+									class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 								>
 									<Monitor />
 									<span>คอมพิวเตอร์</span>
@@ -1664,8 +1678,8 @@
 										</div>
 
 										<div class="flex items-center gap-2 pt-1">
-											<Button class="h-11">จ่ายสิ่งของเพิ่ม</Button>
-											<Button variant="outline" class="h-11">พิมพ์บัตร</Button>
+											<Button class="h-11 {FOCUS_RING}">จ่ายสิ่งของเพิ่ม</Button>
+											<Button variant="outline" class="h-11 {FOCUS_RING}">พิมพ์บัตร</Button>
 										</div>
 									</Card.Root>
 								</div>
@@ -1680,7 +1694,12 @@
 											<Label for="sim-name" class="text-sm font-semibold text-slate-700"
 												>ชื่อ-นามสกุล</Label
 											>
-											<Input id="sim-name" type="text" value="นายสมชาย ใจดี" class="h-11 text-sm" />
+											<Input
+												id="sim-name"
+												type="text"
+												value="นายสมชาย ใจดี"
+												class="h-11 text-sm {FOCUS_RING}"
+											/>
 										</div>
 										<div class="space-y-1">
 											<Label for="sim-cid" class="text-sm font-semibold text-slate-700"
@@ -1690,13 +1709,15 @@
 												id="sim-cid"
 												type="text"
 												value="1-5099-00123-45-6"
-												class="h-11 text-sm tabular-nums"
+												class="h-11 text-sm tabular-nums {FOCUS_RING}"
 											/>
 										</div>
 									</div>
 									<div class="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
-										<Button variant="outline" class="h-11 w-full">สแกนบัตรประชาชน</Button>
-										<Button class="h-11 w-full">+ บันทึกรับเข้าเต็นท์</Button>
+										<Button variant="outline" class="h-11 w-full {FOCUS_RING}"
+											>สแกนบัตรประชาชน</Button
+										>
+										<Button class="h-11 w-full {FOCUS_RING}">+ บันทึกรับเข้าเต็นท์</Button>
 									</div>
 								</Card.Root>
 							{:else}
@@ -1707,7 +1728,7 @@
 										<div>เลขบัตร: <span class="tabular-nums">1-5099-00123-45-6</span></div>
 										<div>เต็นท์: โซน A (A-12) • คัดกรอง: ปกติ</div>
 									</div>
-									<Button class="h-11 w-full">+ ลงทะเบียนผู้พักพิงใหม่</Button>
+									<Button class="h-11 w-full {FOCUS_RING}">+ ลงทะเบียนผู้พักพิงใหม่</Button>
 								</Card.Root>
 							{/if}
 						</div>
@@ -1731,13 +1752,13 @@
 					<p class="mt-0.5 text-xs text-slate-500">ขยับสั้น ๆ พอให้รู้ว่ากดติดแล้ว</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('motion')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('motion')}>
 						<Code />
 						<span>{showCode.motion ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.motion, 'Motion Snippet')}
 					>
 						<Copy />
@@ -1785,7 +1806,7 @@
 				</dl>
 
 				<div class="flex items-center justify-center">
-					<Button class="h-11">ลองกดดู</Button>
+					<Button class="h-11 {FOCUS_RING}">ลองกดดู</Button>
 				</div>
 			</div>
 		</section>
@@ -1807,13 +1828,13 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('spatial')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('spatial')}>
 						<Code />
 						<span>{showCode.spatial ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.spatial, 'Spatial Spec')}
 					>
 						<Copy />
@@ -1873,7 +1894,7 @@
 								<div class="space-y-1.5 bg-white">
 									<Label for="sp-name" class="text-sm font-semibold text-slate-700">ชื่อศูนย์</Label
 									>
-									<Input id="sp-name" class="h-11" placeholder="เช่น วัดกลาง" />
+									<Input id="sp-name" class="h-11 {FOCUS_RING}" placeholder="เช่น วัดกลาง" />
 								</div>
 							</Card.Root>
 							<Card.Root class="gap-0 rounded-xl bg-amber-100 p-4 shadow-2xs sm:p-5">
@@ -1881,7 +1902,7 @@
 									<Label for="sp-cap" class="text-sm font-semibold text-slate-700"
 										>รับได้ (คน)</Label
 									>
-									<Input id="sp-cap" class="h-11" placeholder="เช่น 200" />
+									<Input id="sp-cap" class="h-11 {FOCUS_RING}" placeholder="เช่น 200" />
 								</div>
 							</Card.Root>
 						</div>
@@ -1944,7 +1965,7 @@
 								<code class="font-mono text-xs text-slate-500">rounded-lg</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
-								<Button class="h-11 rounded-lg px-6">บันทึก</Button>
+								<Button class="h-11 rounded-lg px-6 {FOCUS_RING}">บันทึก</Button>
 							</div>
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
@@ -1953,7 +1974,11 @@
 								<code class="font-mono text-xs text-slate-500">rounded-md</code>
 							</div>
 							<div class="flex w-36 shrink-0 justify-center">
-								<Input class="h-11" placeholder="ชื่อศูนย์" aria-label="ตัวอย่างมุมโค้งช่องกรอก" />
+								<Input
+									class="h-11 {FOCUS_RING}"
+									placeholder="ชื่อศูนย์"
+									aria-label="ตัวอย่างมุมโค้งช่องกรอก"
+								/>
 							</div>
 						</li>
 						<li class="flex items-center justify-between gap-4 py-3">
@@ -2079,7 +2104,7 @@
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
 									<Input
-										class="h-11"
+										class="h-11 {FOCUS_RING}"
 										placeholder="ชื่อศูนย์"
 										aria-label="ตัวอย่างเส้นขอบช่องกรอก"
 									/>
@@ -2107,8 +2132,9 @@
 									>
 								</div>
 								<div class="flex w-36 shrink-0 justify-center">
-									<Button variant="outline" class="h-11 px-6 ring-2 ring-slate-900 ring-offset-2"
-										>ค้นหา</Button
+									<Button
+										variant="outline"
+										class="h-11 px-6 ring-2 ring-slate-900 ring-offset-2 {FOCUS_RING}">ค้นหา</Button
 									>
 								</div>
 							</li>
@@ -2133,13 +2159,13 @@
 					<p class="mt-0.5 text-xs text-slate-500">สีที่ใช้ทั้งเว็บ และสีประจำแต่ละฝ่าย</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('colors')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('colors')}>
 						<Code />
 						<span>{showCode.colors ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.colors, 'Unified Color Snippet')}
 					>
 						<Copy />
@@ -2202,13 +2228,17 @@
 					<p class="mt-0.5 text-xs text-slate-500">ใช้ขนาดตามหน้าที่ของข้อความ</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('typography')}>
+					<Button
+						variant="outline"
+						class="h-11 {FOCUS_RING}"
+						onclick={() => toggleCode('typography')}
+					>
 						<Code />
 						<span>{showCode.typography ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.typography, 'Typography Snippet')}
 					>
 						<Copy />
@@ -2254,13 +2284,13 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('forms')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('forms')}>
 						<Code />
 						<span>{showCode.forms ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.forms, 'Forms Snippet')}
 					>
 						<Copy />
@@ -2287,7 +2317,7 @@
 									>ข้อความ <span class="text-red-500">*</span></Label
 								><code class="font-mono text-xs text-slate-500">Input</code>
 							</div>
-							<Input id="f-name" bind:value={sampleName} class="h-11 text-sm" />
+							<Input id="f-name" bind:value={sampleName} class="h-11 text-sm {FOCUS_RING}" />
 						</div>
 						<div class="min-w-0 space-y-1.5">
 							<div class="flex items-baseline justify-between gap-2">
@@ -2295,7 +2325,7 @@
 									class="font-mono text-xs text-slate-500">Input type="number"</code
 								>
 							</div>
-							<Input id="f-num" type="number" min="0" value="4" class="h-11 text-sm" />
+							<Input id="f-num" type="number" min="0" value="4" class="h-11 text-sm {FOCUS_RING}" />
 						</div>
 						<div class="min-w-0 space-y-1.5">
 							<div class="flex items-baseline justify-between gap-2">
@@ -2308,12 +2338,12 @@
 									type={showPassword ? 'text' : 'password'}
 									bind:value={samplePassword}
 									autocomplete="off"
-									class="h-11 pr-12 text-sm"
+									class="h-11 pr-12 text-sm {FOCUS_RING}"
 								/>
 								<Button
 									variant="ghost"
 									size="icon"
-									class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent"
+									class="absolute top-0 right-0 h-full min-w-11 hover:bg-transparent {FOCUS_RING}"
 									aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
 									onclick={() => (showPassword = !showPassword)}
 								>
@@ -2340,7 +2370,7 @@
 									bind:value={sampleFind}
 									placeholder="พิมพ์ชื่อหรือเบอร์โทร"
 									autocomplete="off"
-									class="h-11 pl-9 text-sm"
+									class="h-11 pl-9 text-sm {FOCUS_RING}"
 								/>
 							</div>
 						</div>
@@ -2366,7 +2396,7 @@
 								bind:value={sampleErrorInput}
 								aria-invalid={true}
 								aria-describedby="f-err-msg"
-								class="h-11 text-sm"
+								class="h-11 text-sm {FOCUS_RING} aria-invalid:focus-visible:ring-slate-900"
 							/>
 							<p id="f-err-msg" class="text-xs text-red-600">ไม่พบรหัสนี้ ตรวจสอบแล้วกรอกใหม่</p>
 						</div>
@@ -2375,7 +2405,7 @@
 								<Label for="f-dis" class="text-sm font-semibold text-slate-700">แก้ไม่ได้</Label
 								><code class="font-mono text-xs text-slate-500">Input disabled</code>
 							</div>
-							<Input id="f-dis" value="HH-0001" disabled class="h-11 text-sm" />
+							<Input id="f-dis" value="HH-0001" disabled class="h-11 text-sm {FOCUS_RING}" />
 						</div>
 						<div class="min-w-0 space-y-1.5 sm:col-span-2 lg:col-span-3">
 							<div class="flex items-baseline justify-between gap-2">
@@ -2389,7 +2419,7 @@
 								maxlength={NOTE_MAX}
 								bind:value={sampleNote}
 								aria-describedby="f-note-count"
-								class="w-full text-sm"
+								class="w-full text-sm {FOCUS_RING}"
 							/>
 							<p id="f-note-count" class="text-right text-xs text-slate-600 tabular-nums">
 								{sampleNote.length}/{NOTE_MAX}
@@ -2478,7 +2508,7 @@
 									</div>
 									{#if photoUrl}<Button
 											variant="ghost"
-											class="h-11 text-destructive hover:bg-destructive/10 hover:text-destructive"
+											class="h-11 text-destructive hover:bg-destructive/10 hover:text-destructive {FOCUS_RING}"
 											onclick={clearPhoto}>ลบรูป</Button
 										>{/if}
 								</div>
@@ -2495,7 +2525,10 @@
 								><code class="font-mono text-xs text-slate-500">Select</code>
 							</div>
 							<Select.Root type="single" bind:value={sampleZone}>
-								<Select.Trigger id="f-zone" class="w-full text-sm data-[size=default]:h-11">
+								<Select.Trigger
+									id="f-zone"
+									class="w-full text-sm data-[size=default]:h-11 {FOCUS_RING}"
+								>
 									<span class="truncate"
 										>{zoneOptions.find((o) => o.value === sampleZone)?.label ?? 'เลือกโซน'}</span
 									>
@@ -2518,7 +2551,7 @@
 								bind:value={sampleSearch}
 								placeholder="พิมพ์ชื่อโซน"
 								emptyText="ไม่พบโซน"
-								class="h-11 w-full text-sm"
+								class="h-11 w-full text-sm {FOCUS_RING}"
 								controlProps={{ id: 'f-search' }}
 							/>
 						</div>
@@ -2556,7 +2589,7 @@
 								id="f-date"
 								bind:value={sampleDate}
 								format={formatThaiShortDate}
-								class="h-11 w-full text-sm"
+								class="h-11 w-full text-sm {FOCUS_RING}"
 							/>
 						</div>
 						<div class="min-w-0 space-y-1.5">
@@ -2565,7 +2598,11 @@
 									class="font-mono text-xs text-slate-500">TimePicker</code
 								>
 							</div>
-							<TimePicker id="f-time" bind:value={sampleTime} class="h-11 w-full text-sm" />
+							<TimePicker
+								id="f-time"
+								bind:value={sampleTime}
+								class="h-11 w-full text-sm {FOCUS_RING}"
+							/>
 						</div>
 						<div class="min-w-0 space-y-1.5">
 							<div class="flex items-baseline justify-between gap-2">
@@ -2578,7 +2615,7 @@
 								to={sampleRange.to}
 								onRangeChange={(next) => (sampleRange = next)}
 								ariaLabel="ช่วงวันที่"
-								class="h-11 min-w-0 text-sm [&_svg]:mr-1.5"
+								class="h-11 min-w-0 text-sm [&_svg]:mr-1.5 {FOCUS_RING}"
 							/>
 						</div>
 					</div>
@@ -2593,10 +2630,11 @@
 								>
 							</div>
 							<div class="flex min-h-11 items-center gap-3">
-								<Checkbox id="chk-special" bind:checked={needSpecialCare} /><Label
-									for="chk-special"
-									class="text-sm">ขอเตียงพยาบาล</Label
-								>
+								<Checkbox
+									id="chk-special"
+									bind:checked={needSpecialCare}
+									class={FOCUS_RING}
+								/><Label for="chk-special" class="text-sm">ขอเตียงพยาบาล</Label>
 							</div>
 						</div>
 						<div class="min-w-0 space-y-1.5">
@@ -2611,14 +2649,15 @@
 								class="flex min-h-11 flex-wrap items-center gap-5"
 							>
 								<div class="flex items-center gap-2">
-									<RadioGroup.Item value="normal" id="r-normal" /><Label
+									<RadioGroup.Item value="normal" id="r-normal" class={FOCUS_RING} /><Label
 										for="r-normal"
 										class="text-sm">ทั่วไป</Label
 									>
 								</div>
 								<div class="flex items-center gap-2">
-									<RadioGroup.Item value="halal" id="r-halal" /><Label for="r-halal" class="text-sm"
-										>ฮาลาล</Label
+									<RadioGroup.Item value="halal" id="r-halal" class={FOCUS_RING} /><Label
+										for="r-halal"
+										class="text-sm">ฮาลาล</Label
 									>
 								</div>
 							</RadioGroup.Root>
@@ -2630,7 +2669,7 @@
 								>
 							</div>
 							<div class="flex min-h-11 items-center gap-3">
-								<Switch id="sw-notify" bind:checked={isNotifyOn} /><Label
+								<Switch id="sw-notify" bind:checked={isNotifyOn} class={FOCUS_RING} /><Label
 									for="sw-notify"
 									class="text-sm">รับการแจ้งเตือน</Label
 								>
@@ -2653,7 +2692,7 @@
 								{#each statusChoices as opt (opt.value)}
 									<ToggleGroup.Item
 										value={opt.value}
-										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold {opt.activeClass}"
+										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold {opt.activeClass} {FOCUS_RING}"
 									>
 										<opt.icon class="size-3.5" aria-hidden="true" />
 										{opt.label}
@@ -2679,7 +2718,7 @@
 								{#each typeChoices as label (label)}
 									<ToggleGroup.Item
 										value={label}
-										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-primary/5 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:font-bold data-[state=on]:text-primary"
+										class="h-auto min-h-11 rounded-lg border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-primary/5 hover:text-primary data-[state=on]:border-primary data-[state=on]:bg-primary/10 data-[state=on]:font-bold data-[state=on]:text-primary {FOCUS_RING}"
 									>
 										{#if sampleTypes.includes(label)}<Check
 												class="size-3.5"
@@ -2713,13 +2752,13 @@
 					<p class="mt-0.5 text-xs text-slate-500">ทุกป้ายมีขอบ ไอคอน และคำบอกสถานะ</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('badges')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('badges')}>
 						<Code />
 						<span>{showCode.badges ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.badges, 'Badges Snippet')}
 					>
 						<Copy />
@@ -2762,13 +2801,13 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('alerts')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('alerts')}>
 						<Code />
 						<span>{showCode.alerts ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.alerts, 'Alerts Snippet')}
 					>
 						<Copy />
@@ -2810,13 +2849,13 @@
 					<p class="mt-0.5 text-xs text-slate-500">ใช้แสดงตัวเลขสรุป กดเลือกเพื่อกรองรายการได้</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('cards')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('cards')}>
 						<Code />
 						<span>{showCode.cards ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.cards, 'Card Snippet')}
 					>
 						<Copy />
@@ -2893,13 +2932,13 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('tables')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('tables')}>
 						<Code />
 						<span>{showCode.tables ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.tables, 'Table Snippet')}
 					>
 						<Copy />
@@ -2929,7 +2968,7 @@
 							bind:value={fieldDemo.text}
 							placeholder="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
 							autocomplete="off"
-							class="h-11 pl-9 text-sm"
+							class="h-11 pl-9 text-sm {FOCUS_RING}"
 						/>
 					</div>
 				{:else if code === 'Select'}
@@ -2937,7 +2976,7 @@
 						<div class="min-w-0 space-y-1.5">
 							<Label for="ff-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
 							<Select.Root type="single" bind:value={fieldDemo.status}>
-								<Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11">
+								<Select.Trigger id="ff-status" class="w-full data-[size=default]:h-11 {FOCUS_RING}">
 									{ticketStatuses.find((o) => o.value === fieldDemo.status)?.label ?? 'ทุกสถานะ'}
 								</Select.Trigger>
 								<Select.Content>
@@ -2951,7 +2990,7 @@
 						<div class="min-w-0 space-y-1.5">
 							<Label for="ff-type" class="text-sm font-semibold text-slate-700">ประเภท</Label>
 							<Select.Root type="single" bind:value={fieldDemo.type}>
-								<Select.Trigger id="ff-type" class="w-full data-[size=default]:h-11">
+								<Select.Trigger id="ff-type" class="w-full data-[size=default]:h-11 {FOCUS_RING}">
 									{ticketTypes.find((o) => o.value === fieldDemo.type)?.label ?? 'ทุกประเภท'}
 								</Select.Trigger>
 								<Select.Content>
@@ -2971,7 +3010,7 @@
 							bind:value={fieldDemo.place}
 							placeholder="ทุกจุดหมาย"
 							emptyText="ไม่พบจุดหมาย"
-							class="h-11 w-full text-sm"
+							class="h-11 w-full text-sm {FOCUS_RING}"
 							controlProps={{ id: 'ff-place' }}
 						/>
 					</div>
@@ -2984,12 +3023,12 @@
 							from={fieldDemo.from}
 							to={fieldDemo.to}
 							onRangeChange={(next) => (fieldDemo = { ...fieldDemo, ...next })}
-							class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5"
+							class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5 {FOCUS_RING}"
 						/>
 					</div>
 				{:else if code === 'Switch'}
 					<div class="flex min-h-11 items-center gap-2.5">
-						<Switch id="ff-open" bind:checked={fieldDemo.openOnly} />
+						<Switch id="ff-open" bind:checked={fieldDemo.openOnly} class={FOCUS_RING} />
 						<Label for="ff-open" class="cursor-pointer text-sm text-slate-700"
 							>เฉพาะตั๋วที่ยังไม่เสร็จ</Label
 						>
@@ -3082,14 +3121,17 @@
 											bind:value={ticketFilter.text}
 											placeholder="ค้นหาเลขที่ตั๋วหรือผู้ร้องขอ"
 											autocomplete="off"
-											class="h-11 pl-9 text-sm"
+											class="h-11 pl-9 text-sm {FOCUS_RING}"
 										/>
 									</div>
 								</div>
 								<div class="min-w-0 space-y-1.5">
 									<Label for="tf-status" class="text-sm font-semibold text-slate-700">สถานะ</Label>
 									<Select.Root type="single" bind:value={ticketFilter.status}>
-										<Select.Trigger id="tf-status" class="w-full data-[size=default]:h-11">
+										<Select.Trigger
+											id="tf-status"
+											class="w-full data-[size=default]:h-11 {FOCUS_RING}"
+										>
 											{ticketStatuses.find((o) => o.value === ticketFilter.status)?.label ??
 												'ทุกสถานะ'}
 										</Select.Trigger>
@@ -3111,16 +3153,16 @@
 										from={ticketFilter.from}
 										to={ticketFilter.to}
 										onRangeChange={(next) => (ticketFilter = { ...ticketFilter, ...next })}
-										class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5"
+										class="h-11 min-w-0 bg-white text-sm [&_svg]:mr-1.5 {FOCUS_RING}"
 									/>
 								</div>
 							</div>
 							<div class="flex flex-col gap-2 sm:flex-row-reverse">
-								<Button type="submit" class="h-11 w-full sm:w-auto">ค้นหา</Button>
+								<Button type="submit" class="h-11 w-full sm:w-auto {FOCUS_RING}">ค้นหา</Button>
 								<Button
 									type="button"
 									variant="outline"
-									class="h-11 w-full sm:w-auto"
+									class="h-11 w-full sm:w-auto {FOCUS_RING}"
 									onclick={clearTickets}>ล้างตัวกรอง</Button
 								>
 							</div>
@@ -3181,7 +3223,7 @@
 											<Table.Cell class="px-4">
 												<Button
 													variant="outline"
-													class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700"
+													class="h-9 gap-1.5 rounded-lg border-slate-200 px-3 font-semibold text-slate-700 {FOCUS_RING}"
 												>
 													<Eye class="size-3.5" />
 													<span>ดูรายละเอียด</span>
@@ -3196,7 +3238,7 @@
 									bind:page={ticketPage}
 									count={ticketFound.length}
 									perPage={TICKET_PAGE_SIZE}
-									class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5"
+									class="min-h-11 min-w-10 px-0 sm:min-w-11 sm:px-2.5 {FOCUS_RING}"
 								/>
 								<p class="text-center text-sm text-slate-500 tabular-nums">
 									ทั้งหมด {ticketFound.length.toLocaleString('th-TH')} รายการ
@@ -3265,13 +3307,13 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('dialogs')}>
+					<Button variant="outline" class="h-11 {FOCUS_RING}" onclick={() => toggleCode('dialogs')}>
 						<Code />
 						<span>{showCode.dialogs ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.dialogs, 'Dialog Snippet')}
 					>
 						<Copy />
@@ -3292,7 +3334,7 @@
 				<Dialog.Root bind:open={isDialogOpen}>
 					<Dialog.Trigger>
 						{#snippet child({ props })}
-							<Button variant="outline" class="h-11" {...props}>เปิดหน้าต่าง</Button>
+							<Button variant="outline" class="h-11 {FOCUS_RING}" {...props}>เปิดหน้าต่าง</Button>
 						{/snippet}
 					</Dialog.Trigger>
 					<Dialog.Content>
@@ -3301,11 +3343,13 @@
 							<Dialog.Description>ข้อมูลใหม่จะแทนที่ข้อมูลเดิมของศูนย์นี้</Dialog.Description>
 						</Dialog.Header>
 						<Dialog.Footer>
-							<Button variant="outline" class="h-11" onclick={() => (isDialogOpen = false)}
-								>ยกเลิก</Button
+							<Button
+								variant="outline"
+								class="h-11 {FOCUS_RING}"
+								onclick={() => (isDialogOpen = false)}>ยกเลิก</Button
 							>
 							<Button
-								class="h-11"
+								class="h-11 {FOCUS_RING}"
 								onclick={() => {
 									isDialogOpen = false;
 									toast.success('บันทึกแล้ว');
@@ -3314,12 +3358,14 @@
 						</Dialog.Footer>
 					</Dialog.Content>
 				</Dialog.Root>
-				<Button variant="outline" class="h-11" onclick={() => toast.success('บันทึกแล้ว')}
-					>แจ้งว่าสำเร็จ</Button
+				<Button
+					variant="outline"
+					class="h-11 {FOCUS_RING}"
+					onclick={() => toast.success('บันทึกแล้ว')}>แจ้งว่าสำเร็จ</Button
 				>
 				<Button
 					variant="outline"
-					class="h-11"
+					class="h-11 {FOCUS_RING}"
 					onclick={() => toast.error('บันทึกไม่สำเร็จ ลองใหม่อีกครั้ง')}>แจ้งว่าไม่สำเร็จ</Button
 				>
 			</div>
@@ -3342,13 +3388,17 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('navigation')}>
+					<Button
+						variant="outline"
+						class="h-11 {FOCUS_RING}"
+						onclick={() => toggleCode('navigation')}
+					>
 						<Code />
 						<span>{showCode.navigation ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.navigation, 'Navigation Snippet')}
 					>
 						<Copy />
@@ -3375,7 +3425,7 @@
 									href="/design-system"
 									variant="outline"
 									size="icon"
-									class="size-11 shrink-0 rounded-full bg-white shadow-2xs"
+									class="size-11 shrink-0 rounded-full bg-white shadow-2xs {FOCUS_RING}"
 									aria-label="ย้อนกลับ"
 								>
 									<ArrowLeft />
@@ -3393,7 +3443,7 @@
 									<p class="mt-0.5 text-sm text-slate-500">รับรายงานตัวและลงทะเบียนหน้างาน</p>
 								</div>
 							</div>
-							<Button class="h-11"><UserPlus /> ลงทะเบียน</Button>
+							<Button class="h-11 {FOCUS_RING}"><UserPlus /> ลงทะเบียน</Button>
 						</header>
 					</div>
 				</div>
@@ -3405,7 +3455,7 @@
 							description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน"
 						>
 							{#snippet actions()}
-								<Button class="h-11"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
+								<Button class="h-11 {FOCUS_RING}"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
 							{/snippet}
 							<Tabs.Root value="overview">
 								<Tabs.List
@@ -3413,17 +3463,17 @@
 								>
 									<Tabs.Trigger
 										value="overview"
-										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 										>ภาพรวม</Tabs.Trigger
 									>
 									<Tabs.Trigger
 										value="people"
-										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 										>ผู้พักพิง</Tabs.Trigger
 									>
 									<Tabs.Trigger
 										value="stock"
-										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none"
+										class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none {FOCUS_RING} focus-visible:ring-inset"
 										>คลังสิ่งของ</Tabs.Trigger
 									>
 								</Tabs.List>
@@ -3432,9 +3482,9 @@
 					</div>
 				</div>
 				<div class="flex flex-wrap items-center gap-2.5">
-					<Button class="h-11">ปุ่มหลัก</Button>
-					<Button variant="outline" class="h-11">ปุ่มรอง</Button>
-					<Button variant="destructive" class="h-11">ลบ</Button>
+					<Button class="h-11 {FOCUS_RING}">ปุ่มหลัก</Button>
+					<Button variant="outline" class="h-11 {FOCUS_RING}">ปุ่มรอง</Button>
+					<Button variant="destructive" class="h-11 {FOCUS_RING}">ลบ</Button>
 				</div>
 			</div>
 		</section>
@@ -3456,13 +3506,17 @@
 					</p>
 				</div>
 				<div class="flex items-center gap-2">
-					<Button variant="outline" class="h-11" onclick={() => toggleCode('folderTabs')}>
+					<Button
+						variant="outline"
+						class="h-11 {FOCUS_RING}"
+						onclick={() => toggleCode('folderTabs')}
+					>
 						<Code />
 						<span>{showCode.folderTabs ? 'Hide Code' : 'View Code'}</span>
 					</Button>
 					<Button
 						variant="outline"
-						class="h-11"
+						class="h-11 {FOCUS_RING}"
 						onclick={() => copySnippet(SNIPPETS.folderTabs, 'Folder Tabs Snippet')}
 					>
 						<Copy />
