@@ -29,7 +29,6 @@
 		formatPersonName,
 		type Evacuee,
 		type Household,
-		type PetGroup,
 		type RegistrationConsent,
 		type RegistrationConsentConfig,
 		type SaveFailureReport,
@@ -89,8 +88,9 @@
 		() => Boolean(review?.reserved_household_id)
 	);
 	const existingHousehold = $derived(existingHouseholdQuery.data ?? null);
-	let householdPetsAtClaim = $state<PetGroup[] | null>(null);
-	const householdPetsBeforeClaim = $derived(householdPetsAtClaim ?? existingHousehold?.pets ?? []);
+	/** The family that takes the arrivals, as it was right before the claim. */
+	let familyAtClaim = $state.raw<Household | null>(null);
+	const householdPetsBeforeClaim = $derived((familyAtClaim ?? existingHousehold)?.pets ?? []);
 	const householdPetCountBeforeClaim = $derived(countPetGroups(householdPetsBeforeClaim));
 	const recordedPets = $derived([
 		...claimedPetSummaries(householdPetsBeforeClaim, lang),
@@ -135,7 +135,8 @@
 	let isNavigatingAfterSave = $state(false);
 	/** Set once claim succeeds — a retry after a Report-in failure must not claim again (FR-PUF-15). */
 	let claimedHouseholdId = $state<string | null>(null);
-	let petsWrittenByClaim = $state<PetGroup[] | null>(null);
+	/** The family that took the arrivals, read once after the claim. */
+	let familyAfterClaim = $state.raw<Household | null>(null);
 
 	beforeNavigate((nav) => {
 		if (isNavigatingAfterSave || completed) return;
@@ -165,13 +166,20 @@
 		return new ValidationError(t.petCapError(check.total, check.cap, check.over, advice));
 	}
 
-	async function petsOnHouseholdBeforeClaim(): Promise<PetGroup[]> {
-		if (householdPetsAtClaim) return householdPetsAtClaim;
-		if (existingHousehold) return existingHousehold.pets ?? [];
+	async function familyBeforeClaim(): Promise<Household | null> {
+		const known = familyAtClaim ?? existingHousehold;
+		if (known) return known;
 		const householdId = review?.reserved_household_id;
-		if (!householdId) return [];
-		const fresh = await peopleRepository().getOpenHousehold(householdId);
-		return fresh?.pets ?? [];
+		return householdId ? peopleRepository().getOpenHousehold(householdId) : null;
+	}
+
+	/** Pets typed on the form are not saved on a family joined through a merge (CR-112 A1-8). */
+	function typedPetsFor(
+		family: Household | null,
+		ownHouseholdId: string | undefined,
+		typed: UnifiedRegistrationInput['household']['pets']
+	) {
+		return family && family._id !== ownHouseholdId ? [] : typed;
 	}
 
 	async function handleConfirm(
@@ -186,16 +194,16 @@
 		const consent = meta?.consent ?? null;
 		try {
 			if (!claimedHouseholdId) {
-				const petsBefore = await petsOnHouseholdBeforeClaim();
+				const family = await familyBeforeClaim();
 				const petsCheck = petsOverCapForConfirm(
-					petsBefore,
+					family?.pets,
 					totalOpenPetCount(openPets),
-					input.household.pets
+					typedPetsFor(family, review?.reserved_household_id, input.household.pets)
 				);
 				if (petsCheck.over > 0) {
 					throw petCapError(petsCheck, t.adviceReduceOrPool);
 				}
-				householdPetsAtClaim = petsBefore;
+				familyAtClaim = family;
 				const claimResult = await claimMutation.mutateAsync(claimPayload());
 				claimedHouseholdId = claimResult.household_id;
 			}
@@ -203,16 +211,16 @@
 			// Claim's Couch birth already wrote its own `pets[]` — read them once, here, rather
 			// than resubmitting the review form's own (pre-claim) copy. Snapshotting instead of
 			// re-reading keeps a retry after a partial write from appending the typed rows twice.
-			if (petsWrittenByClaim === null) {
-				const freshHousehold = await peopleRepository().getOpenHousehold(claimedHouseholdId);
-				if (!freshHousehold) {
+			if (!familyAfterClaim) {
+				familyAfterClaim = await peopleRepository().getOpenHousehold(claimedHouseholdId);
+				if (!familyAfterClaim) {
 					throw new Error(t.readHouseholdFailed);
 				}
-				petsWrittenByClaim = freshHousehold.pets ?? [];
 			}
 
-			const mergedPets = petsForReportIn(petsWrittenByClaim, input.household.pets);
-			const mergedCheck = petsOverCapAfterClaim(mergedPets);
+			const typedPets = typedPetsFor(familyAfterClaim, claimedHouseholdId, input.household.pets);
+			const mergedPets = petsForReportIn(familyAfterClaim.pets, typedPets);
+			const mergedCheck = petsOverCapAfterClaim(familyAfterClaim.pets, typedPets);
 			if (mergedCheck.over > 0) {
 				throw petCapError(mergedCheck, t.adviceReduceRetry);
 			}
@@ -261,7 +269,7 @@
 		isConfirmingPetsOnly = true;
 		try {
 			const petsCheck = petsOverCapForConfirm(
-				await petsOnHouseholdBeforeClaim(),
+				(await familyBeforeClaim())?.pets,
 				totalOpenPetCount(openPets),
 				[]
 			);
@@ -271,8 +279,12 @@
 			const result = await claimMutation.mutateAsync(claimPayload());
 			isNavigatingAfterSave = true;
 			toast.success(t.petsClaimed(result.claimed_pets.length));
-			if (existingHousehold && existingHousehold._id !== result.household_id) {
-				toast.warning(t.petsJoinedMerged(existingHousehold.label), { duration: 15_000 });
+			// Read again: the merge may be newer than this page. The claim stands even if this fails.
+			const family = await peopleRepository()
+				.getOpenHousehold(result.household_id)
+				.catch(() => null);
+			if (family && family._id !== result.household_id) {
+				toast.warning(t.petsJoinedMerged(family.label), { duration: 15_000 });
 			}
 			await goto(resolve('/onsite/people'));
 		} catch (err) {

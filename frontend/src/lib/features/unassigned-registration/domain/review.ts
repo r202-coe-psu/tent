@@ -99,8 +99,11 @@ type FormPetGroups = NonNullable<UnifiedHouseholdInput['pets']>;
 
 export type PetCapCheck = { total: number; over: number; cap: number };
 
-function capCheckFor(total: number): PetCapCheck {
-	return { total, over: Math.max(0, total - PETS_MAX_COUNT), cap: PETS_MAX_COUNT };
+/** Only added pets can break the cap: a merge may leave a family above it, and people still join. */
+function capCheckFor(current: number, added: number): PetCapCheck {
+	const total = current + added;
+	const over = added > 0 ? Math.max(0, total - PETS_MAX_COUNT) : 0;
+	return { total, over, cap: PETS_MAX_COUNT };
 }
 
 export function countPetGroups(
@@ -115,16 +118,16 @@ export function petsOverCapForConfirm(
 	petsTypedOnForm: FormPetGroups | null | undefined
 ): PetCapCheck {
 	return capCheckFor(
-		countPetGroups(householdPetsBeforeClaim) +
-			Math.max(0, petsClaimWillAdd) +
-			countPetGroups(petsTypedOnForm)
+		countPetGroups(householdPetsBeforeClaim),
+		Math.max(0, petsClaimWillAdd) + countPetGroups(petsTypedOnForm)
 	);
 }
 
 export function petsOverCapAfterClaim(
-	petsAboutToBeWritten: FormPetGroups | readonly PetGroup[] | null | undefined
+	petsWrittenByClaim: readonly PetGroup[] | null | undefined,
+	petsTypedOnForm: FormPetGroups | null | undefined
 ): PetCapCheck {
-	return capCheckFor(countPetGroups(petsAboutToBeWritten));
+	return capCheckFor(countPetGroups(petsWrittenByClaim), countPetGroups(petsTypedOnForm));
 }
 
 export function petsForReportIn(
