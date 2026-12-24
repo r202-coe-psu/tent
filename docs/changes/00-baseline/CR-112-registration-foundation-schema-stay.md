@@ -18,6 +18,7 @@ affects:
   - frontend/src/lib/features/people/domain/people.ts
   - frontend/scripts/seed.ts
   - backend public/external occupancy + stay allow-lists
+  - Amendment A1 — docs/data/schema.md §1.3 / §2.12, docs/data/api-contract.md (claim), CR-113, CR-140, couch_birth.py, kiosk check-in, ปิดศูนย์
 tracking_note: >-
   track=CR file. sheet=OK 2026-09-06. Owner approved 2026-09-06.
   Pair: CR-113 (Unassigned Registration Mongo). Schema delta merged from
