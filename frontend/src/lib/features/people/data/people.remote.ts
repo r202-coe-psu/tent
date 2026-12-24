@@ -1996,7 +1996,8 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	/**
 	 * Appends the source's pets and vehicles to the target and marks the source `merged`, in one
 	 * request. When someone else saved either family meanwhile, the half that did land is put back
-	 * and both are read again, so nothing is lost or appended twice and a failure leaves both open.
+	 * and both are read again, so nothing is lost or appended twice. CouchDB has no transaction over
+	 * two documents: if putting it back fails as well, staff are told to check the belongings.
 	 */
 	private async mergeHouseholdDocs(sourceId: string, targetId: string): Promise<Household> {
 		for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt++) {
@@ -2031,8 +2032,15 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			const targetSaved = savedTarget._rev !== target._rev;
 			const sourceSaved = savedSource._rev !== source._rev;
 			if (targetSaved && sourceSaved) return savedTarget;
-			if (targetSaved) await this.repo.put(touch({ ...target, _rev: savedTarget._rev }));
-			if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
+			try {
+				if (targetSaved) await this.repo.put(touch({ ...target, _rev: savedTarget._rev }));
+				if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
+			} catch (cause) {
+				throw new Error(
+					`รวมครอบครัวไม่ครบ สมาชิกย้ายแล้ว แต่กรุณาตรวจสัตว์เลี้ยงและยานพาหนะของ ${source.label} และ ${target.label}`,
+					{ cause }
+				);
+			}
 		}
 		throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
 	}

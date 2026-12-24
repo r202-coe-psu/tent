@@ -571,6 +571,31 @@ describe('PeopleRemoteRepository', () => {
 				}
 			);
 
+			it.each(['source', 'target'] as const)(
+				'says to check the belongings when the %s half cannot be undone',
+				async (landed) => {
+					const ids = await pair();
+					raceOn([ids[landed === 'source' ? 'target' : 'source']]);
+					const put = memoryRepo.put.bind(memoryRepo);
+					memoryRepo.put = async (doc) => {
+						const undoing = doc._id === ids[landed] && (doc as { _rev?: string })._rev === halfRev;
+						if (undoing) throw new Error('offline');
+						return put(doc);
+					};
+					let halfRev: string | undefined;
+					const bulk = memoryRepo.bulkDocs;
+					memoryRepo.bulkDocs = async (docs) => {
+						const saved = await bulk(docs);
+						halfRev = saved.find((doc) => doc._id === ids[landed])!._rev;
+						return saved;
+					};
+
+					await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow(
+						/ตรวจสัตว์เลี้ยงและยานพาหนะ/
+					);
+				}
+			);
+
 			it('finishes when the write landed but its answer was lost and the resend conflicted', async () => {
 				const ids = await pair();
 				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
