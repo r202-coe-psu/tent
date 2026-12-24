@@ -23,7 +23,7 @@
 		RegistrationSaveErrorAlert,
 		UnifiedRegistrationForm,
 		peopleRepository,
-		useHousehold,
+		useOpenHousehold,
 		useSubmitFamilyReportIn,
 		buildSaveFailureReport,
 		formatPersonName,
@@ -83,7 +83,8 @@
 	/** Ticked members no longer open (claimed elsewhere between dialog and page load). */
 	const staleMemberSelection = $derived(Boolean(review) && !isPetsOnly && openMembers.length === 0);
 
-	const existingHouseholdQuery = useHousehold(
+	// Pets claimed now go to the family that takes the late arrivals, so that one is counted.
+	const existingHouseholdQuery = useOpenHousehold(
 		() => review?.reserved_household_id ?? '',
 		() => Boolean(review?.reserved_household_id)
 	);
@@ -169,7 +170,7 @@
 		if (existingHousehold) return existingHousehold.pets ?? [];
 		const householdId = review?.reserved_household_id;
 		if (!householdId) return [];
-		const fresh = await peopleRepository().getHousehold(householdId);
+		const fresh = await peopleRepository().getOpenHousehold(householdId);
 		return fresh?.pets ?? [];
 	}
 
@@ -203,7 +204,7 @@
 			// than resubmitting the review form's own (pre-claim) copy. Snapshotting instead of
 			// re-reading keeps a retry after a partial write from appending the typed rows twice.
 			if (petsWrittenByClaim === null) {
-				const freshHousehold = await peopleRepository().getHousehold(claimedHouseholdId);
+				const freshHousehold = await peopleRepository().getOpenHousehold(claimedHouseholdId);
 				if (!freshHousehold) {
 					throw new Error(t.readHouseholdFailed);
 				}
@@ -270,6 +271,9 @@
 			const result = await claimMutation.mutateAsync(claimPayload());
 			isNavigatingAfterSave = true;
 			toast.success(t.petsClaimed(result.claimed_pets.length));
+			if (existingHousehold && existingHousehold._id !== result.household_id) {
+				toast.warning(t.petsJoinedMerged(existingHousehold.label), { duration: 15_000 });
+			}
 			await goto(resolve('/onsite/people'));
 		} catch (err) {
 			if (err instanceof ValidationError) {

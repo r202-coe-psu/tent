@@ -5,7 +5,6 @@ import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
-import { ConflictError } from '$lib/utils/errors';
 import { buildAuditEntry } from '$lib/features/shared';
 import { createAuditedRepository } from '$lib/features/shared/client';
 import {
@@ -176,6 +175,9 @@ function storedPhoneSpellings(normalized: string): string[] {
 		`66${national}`
 	];
 }
+
+/** How often a family merge starts over because someone else saved one of the two families. */
+const MERGE_ATTEMPTS = 3;
 
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
@@ -946,19 +948,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		await this.repo.put(touch({ ...latest, status: derived }));
 	}
 
-	/** Saves a change on top of the stored family, again if someone else saves it in between. */
-	private async putOverLatest(
-		household: Household,
-		change: (latest: Household) => Household
-	): Promise<Household> {
-		for (let retries = 2; ; retries--) {
-			const latest = (await this.repo.get<Household>(household._id)) ?? household;
-			try {
-				return await this.repo.put(change(latest));
-			} catch (err) {
-				if (!(err instanceof ConflictError) || retries === 0) throw err;
-			}
-		}
+	async getOpenHousehold(id: string): Promise<Household | null> {
+		const household = await this.getHousehold(id);
+		// Without a usable target the merged family is all there is to show, as for a claim (A1-7).
+		return household && this.followMerges(household).catch(() => household);
 	}
 
 	/** The family a merged one ended up in; any other family is returned as it is. */
@@ -1975,67 +1968,66 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		assertHouseholdEditable(sourceHh);
 		assertHouseholdEditable(targetHh);
 
-		// 1. Get all members of source household
-		const sourceMembers = await this.listHouseholdMembers(sourceHouseholdId);
-
-		// 2. Reassign members to targetHouseholdId
-		const updatedMembers: Evacuee[] = [];
-		for (const m of sourceMembers) {
-			const latest = (await this.repo.get<Evacuee>(m._id)) ?? m;
-			const updated = await this.repo.put(touch({ ...latest, household_id: targetHouseholdId }));
-			updatedMembers.push(updated);
-		}
-
-		// 3. Append pets and vehicles to the target and mark the source `merged`, in one request: were
-		// they apart, trying again after a failure in between would append everything twice.
-		const latest = async (household: Household) =>
-			(await this.repo.get<Household>(household._id)) ?? household;
-		const withBelongings = (target: Household) =>
-			touch({
-				...target,
-				pets: [...(target.pets ?? []), ...(sourceHh.pets ?? [])],
-				vehicles: [...(target.vehicles ?? []), ...(sourceHh.vehicles ?? [])]
-			});
-		const asMerged = (source: Household) =>
-			touch({
-				...source,
-				status: 'merged' as const,
-				merged_to_household_id: targetHouseholdId,
-				notes: [source.notes, `รวมเข้ากับครอบครัว ${targetHouseholdId} (${targetHh.label})`]
-					.filter(Boolean)
-					.join('\n')
-			});
-		const [target, source] = [await latest(targetHh), await latest(sourceHh)];
-		const [savedTarget, savedSource] = await this.repo.bulkDocs([
-			withBelongings(target),
-			asMerged(source)
-		]);
-
-		// `bulkDocs` does not throw on a conflict: that document comes back with its old revision.
-		const targetSaved = savedTarget._rev !== target._rev;
-		const sourceSaved = savedSource._rev !== source._rev;
-		if (!targetSaved && !sourceSaved) {
-			throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
-		}
-		let updatedTarget = savedTarget;
-		if (!targetSaved) {
-			try {
-				updatedTarget = await this.putOverLatest(targetHh, withBelongings);
-			} catch (err) {
-				// A source left `merged` could not be merged again, and its belongings would be stuck.
-				if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
-				throw err;
-			}
-		}
-		if (!sourceSaved) await this.putOverLatest(sourceHh, asMerged);
+		const mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
+		const targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
+		// Anyone who reached the source while it was still open.
+		mergedMembers.push(...(await this.moveMembers(sourceHouseholdId, targetHouseholdId)));
 
 		await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
 		await this.refreshDerivedHouseholdStatus(targetHouseholdId);
 
-		return {
-			targetHousehold: updatedTarget,
-			mergedMembers: updatedMembers
-		};
+		return { targetHousehold, mergedMembers };
+	}
+
+	private async moveMembers(fromHouseholdId: string, toHouseholdId: string): Promise<Evacuee[]> {
+		const moved: Evacuee[] = [];
+		for (const m of await this.listHouseholdMembers(fromHouseholdId)) {
+			const latest = (await this.repo.get<Evacuee>(m._id)) ?? m;
+			moved.push(await this.repo.put(touch({ ...latest, household_id: toHouseholdId })));
+		}
+		return moved;
+	}
+
+	/**
+	 * Appends the source's pets and vehicles to the target and marks the source `merged`, in one
+	 * request. When someone else saved either family meanwhile, the half that did land is put back
+	 * and both are read again, so nothing is lost or appended twice and a failure leaves both open.
+	 */
+	private async mergeHouseholdDocs(sourceId: string, targetId: string): Promise<Household> {
+		for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt++) {
+			const [source, target] = [
+				await this.getHousehold(sourceId),
+				await this.getHousehold(targetId)
+			];
+			if (!source || !target) throw new Error('ไม่พบข้อมูลครอบครัว');
+			// The last write landed but its answer was lost, and the resend conflicted with it.
+			if (source.status === 'merged' && source.merged_to_household_id === targetId) return target;
+			assertHouseholdEditable(source);
+			assertHouseholdEditable(target);
+
+			const [savedTarget, savedSource] = await this.repo.bulkDocs([
+				touch({
+					...target,
+					pets: [...(target.pets ?? []), ...(source.pets ?? [])],
+					vehicles: [...(target.vehicles ?? []), ...(source.vehicles ?? [])]
+				}),
+				touch({
+					...source,
+					status: 'merged' as const,
+					merged_to_household_id: targetId,
+					notes: [source.notes, `รวมเข้ากับครอบครัว ${targetId} (${target.label})`]
+						.filter(Boolean)
+						.join('\n')
+				})
+			]);
+			// `bulkDocs` does not throw on a conflict: that document comes back with its old revision.
+			const targetSaved = savedTarget._rev !== target._rev;
+			const sourceSaved = savedSource._rev !== source._rev;
+			if (targetSaved && sourceSaved) return savedTarget;
+			if (targetSaved) await this.repo.put(touch({ ...target, _rev: savedTarget._rev }));
+			if (sourceSaved) await this.repo.put(touch({ ...source, _rev: savedSource._rev }));
+		}
+		throw new Error('มีคนอื่นแก้ข้อมูลครอบครัวนี้พร้อมกัน กรุณาลองใหม่');
 	}
 }
 

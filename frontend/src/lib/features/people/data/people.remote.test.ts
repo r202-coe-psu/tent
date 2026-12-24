@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { ConflictError } from '$lib/utils/errors';
 import { createInMemoryRepository } from '$lib/db/in-memory-repository';
 import { isAuditEntry } from '$lib/features/shared';
 
@@ -27,7 +26,7 @@ import {
 } from './people.remote';
 import { UlidReservation } from '$lib/db/ulid-reservation';
 import { mintConsentStamp } from '$lib/features/consent/server';
-import type { Evacuee, EvacueeInput, Medical } from '../domain/people';
+import type { Evacuee, EvacueeInput, Household, Medical } from '../domain/people';
 import type { EvacueeSearchCursor, EvacueeSearchPage } from '../domain/evacuee-search';
 import type { EvacueeSort } from '../domain/evacuee-sort';
 import type { EvacueeFilters } from './people.repository';
@@ -465,70 +464,124 @@ describe('PeopleRemoteRepository', () => {
 				return { source: source._id, target: target._id };
 			}
 
-			/** The real `bulkDocs` hands a conflicting document back unsaved instead of throwing. */
-			function conflictOn(...ids: string[]) {
-				memoryRepo.bulkDocs = async (docs) =>
-					Promise.all(docs.map((doc) => (ids.includes(doc._id) ? doc : memoryRepo.put(doc))));
+			/**
+			 * Someone else saves a family right before each of the next `times` merge writes. Like the
+			 * real `bulkDocs`, a conflicting document comes back unsaved instead of throwing.
+			 */
+			function raceOn(ids: string[], times = 1, change: Partial<Household> = {}) {
+				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
+				memoryRepo.bulkDocs = async (docs) => {
+					if (times-- <= 0) return bulk(docs);
+					for (const id of ids) {
+						const doc = (await memoryRepo.get<Household>(id))!;
+						await memoryRepo.put({ ...doc, ...change });
+					}
+					return Promise.all(
+						docs.map(async (doc) => (ids.includes(doc._id) ? doc : await memoryRepo.put(doc)))
+					);
+				};
 			}
+			const pets = async (id: string) =>
+				(await repo.getHousehold(id))!.pets!.map((pet) => pet.species);
 
-			it.each(['source', 'target'] as const)(
-				'finishes the merge when only the %s lost',
-				async (side) => {
+			it.each([
+				['source', ['source']],
+				['target', ['target']],
+				['source and target', ['source', 'target']]
+			] as const)(
+				'starts over and moves everything once when the %s lost',
+				async (_name, sides) => {
 					const ids = await pair();
-					conflictOn(ids[side]);
+					raceOn(sides.map((side) => ids[side]));
 
 					await repo.mergeHouseholds(ids.source, ids.target, ctx);
 
-					expect((await repo.getHousehold(ids.source))?.status).toBe('merged');
-					expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+					expect(await repo.getHousehold(ids.source)).toMatchObject({
+						status: 'merged',
+						merged_to_household_id: ids.target
+					});
+					expect(await pets(ids.target)).toEqual(['cat']);
 				}
 			);
 
-			it('keeps trying the target through more than one conflict', async () => {
+			it('takes along a pet that reaches the source during the merge', async () => {
 				const ids = await pair();
-				conflictOn(ids.target);
-				const put = memoryRepo.put.bind(memoryRepo);
-				let conflicts = 2;
-				memoryRepo.put = async (doc) => {
-					if (doc._id === ids.target && conflicts-- > 0) throw new ConflictError();
-					return put(doc);
-				};
+				raceOn([ids.source], 1, {
+					pets: [
+						{ species: 'cat', count: 1 },
+						{ species: 'dog', count: 1 }
+					]
+				});
 
 				await repo.mergeHouseholds(ids.source, ids.target, ctx);
 
-				expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+				expect(await pets(ids.target)).toEqual(['cat', 'dog']);
 			});
 
-			it('reopens the source when the target cannot be saved, so the merge can be retried', async () => {
+			it('takes along a person who reaches the source during the merge', async () => {
 				const ids = await pair();
-				conflictOn(ids.target);
-				const put = memoryRepo.put.bind(memoryRepo);
-				let down = true;
-				memoryRepo.put = async (doc) => {
-					if (down && doc._id === ids.target) throw new Error('offline');
-					return put(doc);
+				const late = await repo.createEvacuee(evInput(), ctx);
+				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
+				memoryRepo.bulkDocs = async (docs) => {
+					await memoryRepo.put({ ...late, household_id: ids.source });
+					return bulk(docs);
 				};
 
-				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow('offline');
-				const reopened = (await repo.getHousehold(ids.source))!;
-				expect(reopened.status).not.toBe('merged');
-				expect(reopened.merged_to_household_id ?? null).toBeNull();
-				expect(reopened.pets).toHaveLength(1);
+				const { mergedMembers } = await repo.mergeHouseholds(ids.source, ids.target, ctx);
 
-				down = false;
-				memoryRepo.bulkDocs = async (docs) => Promise.all(docs.map((doc) => memoryRepo.put(doc)));
+				expect((await repo.getEvacuee(late._id))?.household_id).toBe(ids.target);
+				expect(mergedMembers).toHaveLength(2);
+			});
+
+			it.each(['source', 'target'] as const)(
+				'leaves both families open and unchanged when the %s keeps losing',
+				async (side) => {
+					const ids = await pair();
+					raceOn([ids[side]], 99);
+
+					await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow(
+						/ลองใหม่/
+					);
+
+					const source = (await repo.getHousehold(ids.source))!;
+					expect(source.status).not.toBe('merged');
+					expect(source.merged_to_household_id ?? null).toBeNull();
+					expect(await pets(ids.source)).toEqual(['cat']);
+					expect(await pets(ids.target)).toEqual([]);
+				}
+			);
+
+			it('finishes when the write landed but its answer was lost and the resend conflicted', async () => {
+				const ids = await pair();
+				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
+				memoryRepo.bulkDocs = async (docs) => {
+					await bulk(docs);
+					return docs;
+				};
+
 				await repo.mergeHouseholds(ids.source, ids.target, ctx);
+
 				expect((await repo.getHousehold(ids.source))?.status).toBe('merged');
-				expect((await repo.getHousehold(ids.target))?.pets).toHaveLength(1);
+				expect(await pets(ids.target)).toEqual(['cat']);
 			});
+		});
 
-			it('reports a failure when neither was saved', async () => {
-				const ids = await pair();
-				conflictOn(ids.source, ids.target);
+		it('getOpenHousehold follows merges, and stays put when the target is gone', async () => {
+			const base = { head_evacuee_id: null, status: 'pre_registered' as const };
+			const source = await repo.createHousehold({ ...base, label: 'ต้นทาง' }, ctx);
+			const target = await repo.createHousehold({ ...base, label: 'ปลายทาง' }, ctx);
+			expect((await repo.getOpenHousehold(source._id))?._id).toBe(source._id);
 
-				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow(/ลองใหม่/);
-				expect((await repo.getHousehold(ids.source))?.status).not.toBe('merged');
+			await memoryRepo.put({
+				...source,
+				status: 'merged',
+				merged_to_household_id: target._id
 			});
+			expect((await repo.getOpenHousehold(source._id))?._id).toBe(target._id);
+
+			await memoryRepo.remove(target);
+			expect((await repo.getOpenHousehold(source._id))?._id).toBe(source._id);
+			expect(await repo.getOpenHousehold('household:none')).toBeNull();
 		});
 	});
 

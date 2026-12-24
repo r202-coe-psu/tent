@@ -549,6 +549,14 @@ export const useHousehold = (id: () => string, enabled: () => boolean = () => tr
 		enabled: enabled() && !!id()
 	}));
 
+/** Like `useHousehold`, but a merged family gives the one it ended up in. */
+export const useOpenHousehold = (id: () => string, enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: [...peopleKeys.household(id()), 'open'],
+		queryFn: () => peopleRepository().getOpenHousehold(id()),
+		enabled: enabled() && !!id()
+	}));
+
 export const useHouseholdsPaginated = (
 	page: () => number,
 	pageSize: () => number,

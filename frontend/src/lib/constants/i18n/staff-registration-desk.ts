@@ -81,6 +81,8 @@ const th = {
 			'รับเข้าศูนย์แล้ว — กดยืนยันอีกครั้งเพื่อบันทึกการรายงานตัว หรือไปที่หน้ารายงานตัวของผู้พักพิงแต่ละคนแทน',
 		confirmFailedToast: 'ยืนยันไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
 		petsClaimed: (count: number) => `รับเข้าศูนย์ ${count} สัตว์สำเร็จ`,
+		petsJoinedMerged: (label: string) =>
+			`ครอบครัวเดิมถูกรวมเข้ากับ ${label} แล้ว สัตว์เลี้ยงจึงไปอยู่ที่นั่น`,
 		petsCapSummary: 'ยังรับเข้าศูนย์ไม่ได้ — สัตว์เลี้ยงเกินเพดานของครอบครัว',
 		claimFailedToast: 'รับเข้าศูนย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง',
 		undoClaimAll: 'เลือกเฉพาะสัตว์เลี้ยงที่ติ๊กมาตอนแรก',
@@ -219,6 +221,8 @@ const en: typeof th = {
 			'Already admitted — confirm again to save the report-in, or go to each evacuee’s report-in page instead',
 		confirmFailedToast: 'Confirmation failed. Please try again.',
 		petsClaimed: (count: number) => `Admitted ${count} ${count === 1 ? 'pet' : 'pets'}`,
+		petsJoinedMerged: (label: string) =>
+			`This family was merged into ${label}, so the pets were added there.`,
 		petsCapSummary: 'Cannot admit yet — pets exceed the household limit',
 		claimFailedToast: 'Admission failed. Please try again.',
 		undoClaimAll: 'Select only the pets that were ticked originally',

@@ -427,6 +427,7 @@ export {
 	type FederatedScanLookupDeps,
 	useHouseholds,
 	useHousehold,
+	useOpenHousehold,
 	useHouseholdMembers,
 	useEvacueesNamingAsEmergencyContact,
 	useHouseholdsPaginated,
