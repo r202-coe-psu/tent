@@ -7,7 +7,12 @@
  * Match other back-office routes: domain / `shelters/server` deep paths only.
  */
 /* eslint-disable no-restricted-imports -- server-safe domain imports; barrels pull client UI */
-import { adminRaw, requireShelterScopeOrSA, ServiceError } from '$lib/server/couch-admin';
+import {
+	adminRaw,
+	requireShelterScopeOrSA,
+	ServiceError,
+	serviceErrorFromCouch
+} from '$lib/server/couch-admin';
 import { listShelterMasters, migrate } from '$lib/server/shelters.admin';
 import { fastapiBaseUrl, unwrapFastapiError } from '$lib/server/fastapi';
 import {
@@ -122,22 +127,32 @@ async function fetchOccupancyCounts(code: string): Promise<StatusCounts> {
 	return counts;
 }
 
-function movementTotals(
-	code: string,
-	from: string,
-	to: string
-): Promise<{ checkin: number; checkout: number }> {
-	return memo(`mov:${code}:${from}:${to}`, () => fetchMovementTotals(code, from, to)).catch(() => ({
-		checkin: 0,
-		checkout: 0
-	}));
+/** Rows of a shelter view. A failed read throws, so it never counts as 0 (#1780). */
+function viewRows<T>(
+	master: ShelterMaster,
+	view: string,
+	res: Awaited<ReturnType<typeof adminRaw>>
+): T[] {
+	// An external shelter is provisioned with an empty database and no views (CR-252 FR-11).
+	if (res.status === 404 && isExternalShelter(master)) return [];
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read ${view} of "${master.code}"`, res.status, res.data);
+	}
+	return (res.data as { rows?: T[] } | null)?.rows ?? [];
+}
+
+type MovementTotals = { checkin: number; checkout: number };
+
+function movementTotals(master: ShelterMaster, from: string, to: string): Promise<MovementTotals> {
+	return memo(`mov:${master.code}:${from}:${to}`, () => fetchMovementTotals(master, from, to));
 }
 
 async function fetchMovementTotals(
-	code: string,
+	master: ShelterMaster,
 	from: string,
 	to: string
-): Promise<{ checkin: number; checkout: number }> {
+): Promise<MovementTotals> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const SENTINEL = '\ufff0';
 	const viewPath =
@@ -147,8 +162,7 @@ async function fetchMovementTotals(
 	const res = await adminRaw(viewPath, 'GET');
 	let checkin = 0;
 	let checkout = 0;
-	if (res.status >= 400) throw new Error(`movements view ${res.status}`);
-	const rows = (res.data as { rows?: { key: [string, string]; value: number }[] })?.rows ?? [];
+	const rows = viewRows<{ key: [string, string]; value: number }>(master, 'movements', res);
 	for (const row of rows) {
 		const series = row.key?.[1];
 		if (series === 'checkin') checkin += row.value;
@@ -157,12 +171,12 @@ async function fetchMovementTotals(
 	return { checkin, checkout };
 }
 
-async function demographicsForShelter(code: string): Promise<{
+async function demographicsForShelter(master: ShelterMaster): Promise<{
 	age_groups: ReturnType<typeof emptyAgeGroups>;
 	countries: Record<string, number>;
 	age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>>;
 }> {
-	const db = `shelter_${code.toLowerCase()}`;
+	const db = `shelter_${master.code.toLowerCase()}`;
 	const ageGroups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
 	const ageByCountry: Record<string, ReturnType<typeof emptyAgeGroups>> = {};
@@ -197,19 +211,13 @@ async function demographicsForShelter(code: string): Promise<{
 		adminRaw(`/${db}/_design/app/_view/demographics_by_age?group=true`, 'GET'),
 		adminRaw(`/${db}/_design/app/_view/demographics_by_country?group=true`, 'GET')
 	]);
-	if (ageRes.status < 400) {
-		const rows = (ageRes.data as { rows?: { key: number | null; value: number }[] })?.rows ?? [];
-		for (const row of rows) {
-			const band = ageBandForBirthYear(typeof row.key === 'number' ? row.key : null, currentYear);
-			ageGroups[band] += row.value;
-		}
+	for (const row of viewRows<{ key: number | null; value: number }>(master, 'ages', ageRes)) {
+		const band = ageBandForBirthYear(typeof row.key === 'number' ? row.key : null, currentYear);
+		ageGroups[band] += row.value;
 	}
-	if (countryRes.status < 400) {
-		const rows = (countryRes.data as { rows?: { key: string; value: number }[] })?.rows ?? [];
-		for (const row of rows) {
-			if (typeof row.key !== 'string') continue;
-			countries[row.key] = (countries[row.key] ?? 0) + row.value;
-		}
+	for (const row of viewRows<{ key: string; value: number }>(master, 'countries', countryRes)) {
+		if (typeof row.key !== 'string') continue;
+		countries[row.key] = (countries[row.key] ?? 0) + row.value;
 	}
 	return { age_groups: ageGroups, countries, age_by_country: ageByCountry };
 }
@@ -387,8 +395,10 @@ export async function buildOverviewSummary(
 		fastapiJson<UnassignedStats>(fetchFn, cookie, '/staff/v1/unassigned-registrations/stats')
 	]);
 	const { from, to } = resolveMovementDateRange(filters);
-	const movements = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
-	const checkouts = movements.reduce((sum, m) => sum + m.checkout, 0);
+	// Unknown, not fatal: the other counts in the summary are still right without it.
+	const checkouts = await Promise.all(sites.map((s) => movementTotals(s.master, from, to)))
+		.then((movements) => movements.reduce((sum, m) => sum + m.checkout, 0))
+		.catch(() => null);
 
 	// CR-266 FR-4: closed / cancelled shelters are not counted in sites_total / per-kind /
 	// external counts (no exception for the status filter); they get their own count (FR-7b).
@@ -467,11 +477,11 @@ export async function buildOverviewSites(filters: OverviewFilters) {
 	const { from, to } = resolveMovementDateRange(filters);
 	const rows = await Promise.all(
 		pageSites.map(async (s) => {
-			const movements = await movementTotals(s.master.code, from, to);
+			const movements = await movementTotals(s.master, from, to).catch(() => null);
 			return {
 				...s.row,
-				checkin: movements.checkin,
-				checkout: movements.checkout
+				checkin: movements?.checkin ?? null,
+				checkout: movements?.checkout ?? null
 			} satisfies OverviewSiteRow;
 		})
 	);
@@ -489,7 +499,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 	const age_groups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
 	const age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>> = {};
-	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master.code)));
+	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master)));
 	for (const part of parts) {
 		for (const key of Object.keys(age_groups) as (keyof typeof age_groups)[]) {
 			age_groups[key] += part.age_groups[key];
@@ -533,7 +543,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 export async function buildOverviewMovements(filters: OverviewFilters) {
 	const sites = await loadSiteMetrics(filters);
 	const { from, to } = resolveMovementDateRange(filters);
-	const parts = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
+	const parts = await Promise.all(sites.map((s) => movementTotals(s.master, from, to)));
 	const usedExplicitRange = Boolean(filters.movement_from || filters.movement_to);
 	return overviewMovementsPayloadSchema.parse({
 		...(usedExplicitRange ? {} : { window: filters.movement_window }),

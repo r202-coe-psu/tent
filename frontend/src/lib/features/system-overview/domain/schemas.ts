@@ -184,7 +184,8 @@ export const overviewSummarySchema = z.object({
 	sites_by_site_kind: z.record(z.string(), z.number().int().nonnegative()),
 	/** External shelters (`is_external`) — counted here only, never inside sites_by_site_kind. */
 	sites_external: z.number().int().nonnegative(),
-	checkouts_in_window: z.number().int().nonnegative(),
+	/** null = a shelter's movements could not be read, which is not the same as 0 (#1780). */
+	checkouts_in_window: z.number().int().nonnegative().nullable(),
 	sites_closed: z.number().int().nonnegative(),
 	sites_open_with_present: z.number().int().nonnegative(),
 	/** CR-266 FR-7b: closed + cancelled shelters (excluded from sites_total). */
@@ -209,10 +210,10 @@ export const overviewSiteRowSchema = z.object({
 	pre_registered: z.number().int().nonnegative(),
 	present_pct: z.number().nullable(),
 	forecast_pct: z.number().nullable(),
-	/** Check-ins in movement_from…movement_to (inclusive). */
-	checkin: z.number().int().nonnegative(),
-	/** Check-outs in movement_from…movement_to (inclusive). */
-	checkout: z.number().int().nonnegative(),
+	/** Check-ins in movement_from…movement_to (inclusive); null = could not be read (#1780). */
+	checkin: z.number().int().nonnegative().nullable(),
+	/** Check-outs in movement_from…movement_to (inclusive); null = could not be read (#1780). */
+	checkout: z.number().int().nonnegative().nullable(),
 	has_coords: z.boolean(),
 	/** CR-252: shelter run in another system. */
 	is_external: z.boolean(),

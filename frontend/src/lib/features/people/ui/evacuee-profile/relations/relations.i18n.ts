@@ -3,6 +3,8 @@ const th = {
 	householdHead: {
 		title: (code: string) => `สมาชิกครัวเรือน ${code}`,
 		subtitle: (count: number, role: string) => `สมาชิก ${count} คน · บทบาทของคนนี้: ${role}`,
+		subtitleFailed: (role: string) => `บทบาทของคนนี้: ${role}`,
+		membersFailed: 'โหลดรายชื่อสมาชิกไม่ได้ กรุณาลองใหม่อีกครั้ง',
 		roleHead: 'หัวหน้าครัวเรือน (head)',
 		roleMember: 'สมาชิก (member)',
 		headLabel: 'หัวหน้าครัวเรือน',
@@ -27,6 +29,8 @@ const en: typeof th = {
 	householdHead: {
 		title: (code: string) => `Household members ${code}`,
 		subtitle: (count: number, role: string) => `${count} members · This person's role: ${role}`,
+		subtitleFailed: (role: string) => `This person's role: ${role}`,
+		membersFailed: 'Could not load the member list. Please try again.',
 		roleHead: 'Head',
 		roleMember: 'Member',
 		headLabel: 'Household head',

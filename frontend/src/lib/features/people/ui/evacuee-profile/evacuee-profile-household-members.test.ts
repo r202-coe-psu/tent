@@ -35,7 +35,7 @@ function renderMembers(
 	over: Partial<{
 		evacuee: Evacuee;
 		household: Household | null;
-		members: Evacuee[];
+		members: Evacuee[] | undefined;
 		readonly: boolean;
 		language: 'th' | 'en';
 	}> = {}
@@ -47,7 +47,7 @@ function renderMembers(
 			props: {
 				evacuee: over.evacuee ?? wife,
 				household: over.household === undefined ? household('evacuee:head') : over.household,
-				members: over.members ?? [head, wife, kid],
+				members: 'members' in over ? over.members : [head, wife, kid],
 				zones: [{ code: 'B-12', name: 'อาคาร B ห้อง 12' }],
 				readonly: over.readonly ?? false,
 				memberHref: (id: string) => `/people/${encodeURIComponent(id)}`,
@@ -102,6 +102,19 @@ describe('EvacueeProfileHouseholdMembers', () => {
 
 	it('renders nothing when the evacuee has no household', () => {
 		expect(renderMembers({ household: null })).not.toContain('ครัวเรือน');
+	});
+
+	it('says the members could not be loaded instead of counting 0 (#1780)', () => {
+		const html = renderMembers({ members: undefined });
+		expect(html).toContain('โหลดรายชื่อสมาชิกไม่ได้');
+		expect(html).toContain('บทบาทของคนนี้: สมาชิก (member)');
+		expect(html).not.toContain('0 คน');
+		expect(html).not.toContain('ยังไม่ได้ระบุหัวหน้าครัวเรือน');
+	});
+
+	it('still says no head is recorded when the household has none', () => {
+		const html = renderMembers({ household: household(null), members: undefined });
+		expect(html).toContain('ยังไม่ได้ระบุหัวหน้าครัวเรือน');
 	});
 
 	it('shows English copy and no Thai UI text when the staff language is EN', () => {

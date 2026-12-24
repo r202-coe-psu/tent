@@ -340,6 +340,9 @@
 			(screening !== null && screening.symptoms.length > 0) ||
 			medical?.track === 'fast_track'
 	);
+	const householdMembersFailed = $derived(
+		householdMembersQuery.isError && !householdMembersQuery.data
+	);
 	const householdMembers = $derived.by(() => {
 		if (!evacuee?.household_id || !householdMembersQuery.data) return [];
 		const headId = household?.head_evacuee_id ?? null;
@@ -1100,7 +1103,7 @@
 								<EvacueeProfileHouseholdMembers
 									{evacuee}
 									{household}
-									members={householdMembers}
+									members={householdMembersFailed ? undefined : householdMembers}
 									zones={shelterZones}
 									readonly={profileReadonly}
 									memberHref={memberProfileHref}
@@ -1242,7 +1245,7 @@
 				show={showHouseholdModal}
 				{evacuee}
 				households={householdsQuery.data ?? []}
-				memberCount={householdMembers.length}
+				memberCount={householdMembersFailed ? undefined : householdMembers.length}
 				onClose={() => (showHouseholdModal = false)}
 				onSave={saveHousehold}
 			/>
