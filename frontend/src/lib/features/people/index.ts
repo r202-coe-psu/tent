@@ -174,12 +174,6 @@ export {
 	type MasterHousingItem
 } from './domain/housing-type-ui';
 
-export {
-	consentGiverRelations,
-	type ConsentGivenBy,
-	type ConsentGiverRelations
-} from './domain/consent-giver-relations';
-
 export { startStaffStationVisit } from './application/station-log';
 
 export {
@@ -361,6 +355,33 @@ export {
 export { PUBLIC_PRE_REGISTER_DRAFT_KEY } from './domain/registration-draft';
 
 export {
+	REGISTRATION_WIZARD_STEP_IDS,
+	isRegistrationWizardStepId,
+	registrationWizardSteps,
+	registrationWizardStepIndex,
+	registrationWizardProgress,
+	initialRegistrationWizardState,
+	goToNextRegistrationStep,
+	goToPreviousRegistrationStep,
+	canJumpToRegistrationStep,
+	jumpToRegistrationStep,
+	editRegistrationStepFromReview,
+	registrationStepForEntry,
+	registrationEntriesForStep,
+	registrationEntriesToLeaveStep,
+	registrationStepsWithErrors,
+	countRegistrationFieldsToFix,
+	memberIndexesWithErrors,
+	petIndexesWithErrors,
+	validateShelterChoice,
+	type RegistrationWizardStepId,
+	type RegistrationWizardState,
+	type RegistrationWizardProgress,
+	type ShelterChoice,
+	type ShelterChoiceError
+} from './domain/registration-wizard';
+
+export {
 	defaultBirthCalendar,
 	toDisplayBirthYear,
 	toPersistBirthYearBE,
@@ -460,16 +481,11 @@ export { default as EmergencyContactOfList } from './ui/evacuee-profile/relation
 export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
 // Full-screen (phone) / modal or right-drawer (wide) edit form of the evacuee profile, shared with the volunteer profile.
 export { default as EvacueeEditModalShell } from './ui/evacuee-profile/evacuee-edit-modal-shell.svelte';
-// Design tokens of the evacuee profile (chips, topic colours, folder-tab styles), shared with the volunteer profile.
+// Chip tokens of the evacuee profile, shared with the volunteer profile.
 export {
 	PROFILE_CHIP_CLASS,
-	PROFILE_CHIP_TONE,
-	PROFILE_TAB_STYLE,
-	profilePanelStyle,
-	profileTabButtonStyle,
-	profileTabIconStyle
+	PROFILE_CHIP_TONE
 } from './ui/evacuee-profile/tabs/evacuee-profile-tab-style';
-export { default as ConsentGiverCard } from './ui/evacuee-profile/relations/consent-giver-card.svelte';
 export { default as RegistrationShell } from './ui/registration/registration-shell.svelte';
 export { default as EvacueeList } from './ui/search-scan/evacuee-list.svelte';
 export { default as HouseholdForm } from './ui/household-form/household-form.svelte';

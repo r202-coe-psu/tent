@@ -5,7 +5,6 @@
 	import { EvacueeFoodPanel } from '$lib/features/distribution';
 	import { EvacueeIncidentsPanel } from '$lib/features/incidents';
 	import {
-		ConsentGiverCard,
 		EmergencyContactOfList,
 		EvacueeProfileView,
 		evacueeProfilePath
@@ -44,8 +43,5 @@
 	{/snippet}
 	{#snippet incidentsPanel({ evacuee })}
 		<EvacueeIncidentsPanel evacueeId={evacuee._id} evacueeName={fullName(evacuee)} />
-	{/snippet}
-	{#snippet consentExtra({ evacuee })}
-		<ConsentGiverCard {evacuee} {profileHref} />
 	{/snippet}
 </EvacueeProfileView>

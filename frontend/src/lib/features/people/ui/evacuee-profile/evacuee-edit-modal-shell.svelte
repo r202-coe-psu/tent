@@ -3,21 +3,11 @@
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import X from '@lucide/svelte/icons/x';
+	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import { Dialog } from 'bits-ui';
-
-	type Tone = 'sky' | 'rose' | 'teal' | 'slate' | 'amber';
-
-	// Icon tile colours from the design hand-off (EIC).
-	const TONE_STYLE: Record<Tone, string> = {
-		sky: 'background:#E0F2FE;color:#0369A1',
-		rose: 'background:#FFE4E6;color:#BE123C',
-		teal: 'background:#CCFBF1;color:#0F766E',
-		slate: 'background:#F1F5F9;color:#334155',
-		amber: 'background:#FEF3C7;color:#B45309'
-	};
 
 	let {
 		show,
@@ -42,7 +32,7 @@
 		show: boolean;
 		title: string;
 		description?: string;
-		tone?: Tone;
+		tone?: TabTone;
 		cancelLabel: string;
 		submitLabel: string;
 		savingLabel?: string;
@@ -131,8 +121,9 @@
 			>
 				<div class="flex min-w-0 items-center gap-3">
 					<span
-						class="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
-						style={TONE_STYLE[tone]}
+						class="flex size-9 shrink-0 items-center justify-center rounded-[10px] {TAB_TONE_CLASS[
+							tone
+						].soft}"
 					>
 						<Icon class="size-[18px]" />
 					</span>

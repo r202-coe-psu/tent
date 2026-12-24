@@ -12,6 +12,7 @@ from tent_model.public_shelter import PublicShelter
 from tent_model.unassigned_registration import UNASSIGNED_SCHEMA_V, UnassignedRegistration
 
 from apiapp.core.config import Settings
+from apiapp.modules.unassigned_registrations.schemas import PETS_MAX_COUNT
 from apiapp.utils.ulid import new_ulid
 
 
@@ -1268,11 +1269,14 @@ async def test_create_clears_dorm_fields_for_other_housing_types(
     )
 
 
-async def test_create_rejects_pet_total_over_10(
+async def test_create_rejects_pet_total_over_cap(
     client: AsyncClient, auth_headers: dict[str, str]
 ) -> None:
     payload = _create_payload()
-    payload["household"]["pets"] = [{"species": "dog", "count": 6}, {"species": "cat", "count": 5}]
+    payload["household"]["pets"] = [
+        {"species": "dog", "count": PETS_MAX_COUNT},
+        {"species": "cat", "count": 1},
+    ]
     response = await client.post(
         "/public/v1/unassigned-registrations", headers=auth_headers, json=payload
     )
@@ -1280,33 +1284,35 @@ async def test_create_rejects_pet_total_over_10(
     assert await UnassignedRegistration.count() == 0
 
 
-async def test_create_rejects_pet_row_count_over_10(
+async def test_create_rejects_pet_row_count_over_cap(
     client: AsyncClient, auth_headers: dict[str, str]
 ) -> None:
     payload = _create_payload()
-    payload["household"]["pets"] = [{"species": "dog", "count": 11}]
+    payload["household"]["pets"] = [{"species": "dog", "count": PETS_MAX_COUNT + 1}]
     response = await client.post(
         "/public/v1/unassigned-registrations", headers=auth_headers, json=payload
     )
     assert response.status_code == 422
 
 
-async def test_create_allows_pet_total_of_exactly_10(
+async def test_create_allows_pet_total_of_exactly_the_cap(
     client: AsyncClient, auth_headers: dict[str, str]
 ) -> None:
     payload = _create_payload()
-    payload["household"]["pets"] = [{"species": "dog", "count": 1} for _ in range(10)]
+    payload["household"]["pets"] = [{"species": "dog", "count": 1} for _ in range(PETS_MAX_COUNT)]
     response = await client.post(
         "/public/v1/unassigned-registrations", headers=auth_headers, json=payload
     )
     assert response.status_code == 201
 
 
-async def test_join_rejects_pets_pushing_household_over_10(
+async def test_join_rejects_pets_pushing_household_over_cap(
     client: AsyncClient, auth_headers: dict[str, str]
 ) -> None:
     first_payload = _create_payload()
-    first_payload["household"]["pets"] = [{"species": "dog", "count": 1} for _ in range(9)]
+    first_payload["household"]["pets"] = [
+        {"species": "dog", "count": 1} for _ in range(PETS_MAX_COUNT - 1)
+    ]
     first = await client.post(
         "/public/v1/unassigned-registrations", headers=auth_headers, json=first_payload
     )
@@ -1328,7 +1334,7 @@ async def test_join_rejects_pets_pushing_household_over_10(
     assert joined.json()["errors"][0]["error"] == "PETS_LIMIT_EXCEEDED"
     stored = await UnassignedRegistration.get(first.json()["id"])
     assert stored is not None
-    assert len(stored.household.pets) == 9
+    assert len(stored.household.pets) == PETS_MAX_COUNT - 1
     assert len(stored.members) == 1
 
 

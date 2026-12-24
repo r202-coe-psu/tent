@@ -127,3 +127,15 @@ export function getPetTitle(
 	const label = item.customSpecies.trim() ? item.customSpecies.trim() : labels.otherPetTitle;
 	return `${label} — ${labels.petIndexSuffix} ${indexInSpecies}`;
 }
+
+/** A pet the user added but has not filled in yet — safe to drop when they back out. */
+export function isUntouchedPet(pet: PetCardItem): boolean {
+	return (
+		!pet.name.trim() &&
+		!pet.details.trim() &&
+		!pet.customSpecies.trim() &&
+		!pet.has_cage &&
+		!pet.image_url &&
+		!pet.previewUrl
+	);
+}

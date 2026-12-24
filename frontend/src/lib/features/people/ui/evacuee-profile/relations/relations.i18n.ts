@@ -1,4 +1,4 @@
-/** Copy for the "family and contacts" and "consent" tabs of the evacuee profile (#1646). */
+/** Copy for the "family and contacts" tab of the evacuee profile (#1646). */
 const th = {
 	householdHead: {
 		title: (code: string) => `สมาชิกครัวเรือน ${code}`,
@@ -20,17 +20,6 @@ const th = {
 		relation: (relation: string) => `ระบุว่าเป็น “${relation}”`,
 		empty: 'ยังไม่มีใครระบุคนนี้เป็นผู้ติดต่อฉุกเฉิน',
 		noPhone: 'ไม่มีเบอร์โทรของคนนี้ จึงจับคู่ไม่ได้'
-	},
-	consentGiver: {
-		title: 'ผู้ให้ความยินยอม',
-		subtitle: 'ค้นจากสมาชิกในครัวเรือนเดียวกัน',
-		givenByHeading: 'ใครให้ความยินยอมแทนคนนี้',
-		self: 'ให้ความยินยอมด้วยตนเอง',
-		backfill: 'บันทึกย้อนหลัง (backfill)',
-		none: 'ไม่มีบันทึกความยินยอม',
-		givesForHeading: (count: number) => `คนนี้ให้ความยินยอมแทน · ${count} คน`,
-		givesForEmpty: 'ไม่ได้ให้ความยินยอมแทนใคร',
-		role: { guardian: 'ผู้ปกครอง', household_member: 'สมาชิกครัวเรือน' } as Record<string, string>
 	}
 };
 
@@ -56,18 +45,6 @@ const en: typeof th = {
 		relation: (relation: string) => `Listed as “${relation}”`,
 		empty: 'Nobody has named this person as an emergency contact',
 		noPhone: 'This person has no phone number, so nobody can be matched'
-	},
-	consentGiver: {
-		title: 'Consent giver',
-		subtitle: 'Looked up among members of the same household',
-		givenByHeading: 'Who gave consent for this person',
-		self: 'Gave consent in person',
-		backfill: 'Recorded retroactively (backfill)',
-		none: 'No consent record',
-		givesForHeading: (count: number) =>
-			`Gave consent for · ${count} ${count === 1 ? 'person' : 'people'}`,
-		givesForEmpty: 'Has not given consent for anyone',
-		role: { guardian: 'Guardian', household_member: 'Household member' }
 	}
 };
 
