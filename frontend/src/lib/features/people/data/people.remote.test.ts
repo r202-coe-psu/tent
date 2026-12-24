@@ -518,6 +518,26 @@ describe('PeopleRemoteRepository', () => {
 				expect(await pets(ids.target)).toEqual(['cat', 'dog']);
 			});
 
+			it('still moves the pets when an edit closes the emptied source during the merge', async () => {
+				const ids = await pair();
+				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
+				let edited = false;
+				memoryRepo.bulkDocs = async (docs) => {
+					if (edited) return bulk(docs);
+					edited = true;
+					const closed = await repo.patchHousehold(ids.source, { address_no: '7' });
+					expect(closed.status).toBe('cancelled');
+					return Promise.all(
+						docs.map(async (doc) => (doc._id === ids.source ? doc : await memoryRepo.put(doc)))
+					);
+				};
+
+				await repo.mergeHouseholds(ids.source, ids.target, ctx);
+
+				expect((await repo.getHousehold(ids.source))?.status).toBe('merged');
+				expect(await pets(ids.target)).toEqual(['cat']);
+			});
+
 			it('takes along a person who reaches the source during the merge', async () => {
 				const ids = await pair();
 				const late = await repo.createEvacuee(evInput(), ctx);
@@ -2960,22 +2980,28 @@ describe('submitFamilyReportIn', () => {
 		});
 
 		it.each([
-			['takes back its own member', true],
-			['refuses people from outside', false]
-		])('a cancelled family %s', async (_title, belongs) => {
+			['takes back its own member', true, 'pre_registered'],
+			['refuses its member whose stay is cancelled', true, 'cancelled'],
+			['refuses people from outside', false, 'pre_registered']
+		] as const)('a cancelled family %s', async (_title, belongs, stay) => {
+			const allowed = belongs && stay === 'pre_registered';
 			const hh = await repo.createHousehold(
 				{ label: 'ยกเลิก', head_evacuee_id: null, status: 'pre_registered' },
 				ctx
 			);
 			const person = await repo.createEvacuee(evInput(), ctx);
-			await memoryRepo.put({ ...person, household_id: belongs ? hh._id : null });
+			await memoryRepo.put({
+				...person,
+				household_id: belongs ? hh._id : null,
+				current_stay: { ...person.current_stay, status: stay }
+			});
 			await memoryRepo.put({ ...hh, status: 'cancelled' });
 
 			const reporting = reportIn(hh._id, person._id);
 
-			if (belongs) await reporting;
+			if (allowed) await reporting;
 			else await expect(reporting).rejects.toThrow(/ถูกยกเลิก/);
-			expect((await repo.getHousehold(hh._id))?.status).toBe(belongs ? 'arriving' : 'cancelled');
+			expect((await repo.getHousehold(hh._id))?.status).toBe(allowed ? 'arriving' : 'cancelled');
 		});
 
 		it('refuses when the family it joined cannot be found', async () => {

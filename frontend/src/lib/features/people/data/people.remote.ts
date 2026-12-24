@@ -1784,11 +1784,16 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			existingEvacuees.push(existing);
 		}
 		// A cancelled family reopens for its own members (CR-112 A1-5), including one still linked to
-		// a family merged into it; nobody else can be added to it (A1-2).
+		// a family merged into it, unless their own stay is cancelled; nobody else can be added (A1-2).
 		const ownIds = [targetHouseholdId, effectiveHouseholdId];
 		if (
 			existingHousehold &&
-			!existingEvacuees.some((e) => e?.household_id && ownIds.includes(e.household_id))
+			!existingEvacuees.some(
+				(e) =>
+					e?.household_id &&
+					ownIds.includes(e.household_id) &&
+					e.current_stay.status !== 'cancelled'
+			)
 		) {
 			assertHouseholdEditable(existingHousehold);
 		}
@@ -2002,7 +2007,9 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			if (!source || !target) throw new Error('ไม่พบข้อมูลครอบครัว');
 			// The last write landed but its answer was lost, and the resend conflicted with it.
 			if (source.status === 'merged' && source.merged_to_household_id === targetId) return target;
-			assertHouseholdEditable(source);
+			// The source was open when the merge began. Its members have left since, so an edit saved
+			// meanwhile may have closed it; its pets and vehicles still have to come along.
+			if (source.status === 'merged') assertHouseholdEditable(source);
 			assertHouseholdEditable(target);
 
 			const [savedTarget, savedSource] = await this.repo.bulkDocs([
