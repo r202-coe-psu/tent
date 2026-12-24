@@ -115,6 +115,7 @@
 				: (originQuery.data?.offset ?? originOffset)}
 			onOffsetChange={(next) => (originOffset = next)}
 			loading={originQuery.isPending}
+			failed={originQuery.isError}
 			stale={originQuery.isPlaceholderData}
 		/>
 		<OverviewDemographicsSection

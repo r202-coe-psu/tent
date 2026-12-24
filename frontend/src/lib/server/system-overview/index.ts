@@ -7,7 +7,12 @@
  * Match other back-office routes: domain / `shelters/server` deep paths only.
  */
 /* eslint-disable no-restricted-imports -- server-safe domain imports; barrels pull client UI */
-import { adminRaw, requireShelterScopeOrSA, ServiceError } from '$lib/server/couch-admin';
+import {
+	adminRaw,
+	requireShelterScopeOrSA,
+	ServiceError,
+	serviceErrorFromCouch
+} from '$lib/server/couch-admin';
 import { listShelterMasters, migrate } from '$lib/server/shelters.admin';
 import { fastapiBaseUrl, unwrapFastapiError } from '$lib/server/fastapi';
 import {
@@ -576,38 +581,37 @@ type HouseholdDoc = {
 	address_no?: string | null;
 };
 
+const EVACUEE_FIND_PAGE = 1000;
+
+/** Every matching evacuee, page by page. A failed read throws, so it never counts as 0 (#1741). */
 async function findPreRegisteredEvacuees(code: string): Promise<EvacueeDoc[]> {
 	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: {
-			type: 'evacuee',
-			$or: [
-				{ 'current_stay.status': 'pre_registered' },
-				{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
-			]
-		},
-		limit: 10_000
-	});
-	if (res.status >= 400) return [];
-	return ((res.data as { docs?: EvacueeDoc[] })?.docs ?? []).filter((d) => d.type === 'evacuee');
-}
-
-async function getHouseholdsMap(code: string): Promise<Map<string, HouseholdDoc>> {
-	const map = new Map<string, HouseholdDoc>();
-	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: { type: 'household' },
-		limit: 10_000
-	});
-	if (res.status < 400 && res.data) {
-		const docs = ((res.data as { docs?: HouseholdDoc[] }).docs ?? []).filter(
-			(d) => d.type === 'household' || d._id?.startsWith('household:')
-		);
-		for (const d of docs) {
-			map.set(d._id, d);
+	const evacuees: EvacueeDoc[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const res = await adminRaw(`/${db}/_find`, 'POST', {
+			selector: {
+				type: 'evacuee',
+				$or: [
+					{ 'current_stay.status': 'pre_registered' },
+					{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
+				]
+			},
+			limit: EVACUEE_FIND_PAGE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status >= 400) {
+			throw serviceErrorFromCouch(`read pre-registrations of "${code}"`, res.status, res.data);
 		}
+		const page = res.data as { docs?: EvacueeDoc[]; bookmark?: string } | null;
+		const docs = page?.docs ?? [];
+		evacuees.push(...docs);
+		// A short page is the end; a bookmark that does not move would loop forever.
+		if (docs.length < EVACUEE_FIND_PAGE || !page?.bookmark || page.bookmark === bookmark) {
+			return evacuees;
+		}
+		bookmark = page.bookmark;
 	}
-	return map;
 }
 
 /** Fetch households by id in one `_all_docs` call (#1502) instead of one GET per evacuee. */
@@ -620,7 +624,9 @@ async function getHouseholdsByIds(
 	if (keys.length === 0) return map;
 	const db = `shelter_${code.toLowerCase()}`;
 	const res = await adminRaw(`/${db}/_all_docs?include_docs=true`, 'POST', { keys });
-	if (res.status >= 400) return map;
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read households of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { doc?: HouseholdDoc | null }[] })?.rows ?? [];
 	for (const row of rows) {
 		if (row.doc && row.doc._id) map.set(row.doc._id, row.doc);
@@ -977,10 +983,11 @@ export async function buildPreRegistrationsList(
 
 	if (filters.source !== 'unassigned') {
 		for (const master of filteredMasters) {
-			const [evacuees, hhMap] = await Promise.all([
-				findPreRegisteredEvacuees(master.code),
-				getHouseholdsMap(master.code)
-			]);
+			const evacuees = await findPreRegisteredEvacuees(master.code);
+			const hhMap = await getHouseholdsByIds(
+				master.code,
+				evacuees.map((ev) => ev.household_id ?? '')
+			);
 			for (const ev of evacuees) {
 				const stayStatus = ev.current_stay?.status ?? 'pre_registered';
 				if (!matchesStayBucket(stayStatus, filters.stay_bucket)) {
@@ -1095,9 +1102,11 @@ export async function buildBoundEvacueeProfile(
 	}
 	const masters = (await listShelterMasters()).map(migrate);
 	const master = masters.find((m) => m.code === shelterCode);
-	const hh = ev.household_id
-		? ((await getHouseholdsByIds(shelterCode, [ev.household_id])).get(ev.household_id) ?? null)
-		: null;
+	// The profile counts nothing, so it opens without a residence when the household read fails.
+	const households = await getHouseholdsByIds(shelterCode, [ev.household_id ?? '']).catch(
+		() => new Map<string, HouseholdDoc>()
+	);
+	const hh = ev.household_id ? (households.get(ev.household_id) ?? null) : null;
 	let members: PreRegistrationProfile['members'] = [];
 	if (ev.household_id) {
 		const findRes = await adminRaw(`/${db}/_find`, 'POST', {

@@ -15,6 +15,7 @@
 		offset = 0,
 		onOffsetChange,
 		loading = false,
+		failed = false,
 		stale = false
 	}: {
 		buckets: OriginBucket[] | undefined;
@@ -24,6 +25,8 @@
 		offset?: number;
 		onOffsetChange?: (next: number) => void;
 		loading?: boolean;
+		/** The read failed: say so instead of "no data" (#1741). */
+		failed?: boolean;
 		/** Showing the previous page while the next one loads. */
 		stale?: boolean;
 	} = $props();
@@ -46,7 +49,9 @@
 		{#if loading && !buckets}
 			<Skeleton class="h-40 w-full rounded-xl" />
 		{:else if !buckets || buckets.length === 0}
-			<p class="py-6 text-center text-sm text-slate-500">{t.originEmpty}</p>
+			<p class="py-6 text-center text-sm text-slate-500">
+				{failed ? t.errorBody : t.originEmpty}
+			</p>
 		{:else}
 			<div
 				class="overflow-x-auto rounded-xl border border-slate-200/80 transition-opacity {stale
