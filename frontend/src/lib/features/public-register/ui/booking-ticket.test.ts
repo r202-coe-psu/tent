@@ -69,6 +69,12 @@ describe('BookingTicketView (#415 Verification)', () => {
 			expect(body).toContain('9/11/2569 09:00');
 		});
 
+		it('writes the booking date the same way as the removal date in English (#1516)', () => {
+			const body = renderIn('en');
+			expect(body).toContain('10/10/2569 09:00');
+			expect(body).not.toContain('ต.ค.');
+		});
+
 		it('still states the 30-day rule, without a date, when the booking time cannot be read', () => {
 			const body = renderIn('th', { ...sampleTicket, booked_at: '' });
 			expect(body).toContain('ใบจองเก็บไว้ในเครื่องนี้ได้ 30 วัน');
@@ -81,6 +87,18 @@ describe('BookingTicketView (#415 Verification)', () => {
 				body.indexOf('ดาวน์โหลดใบลงทะเบียน (PDF)')
 			);
 		});
+	});
+
+	it('names the shelter inside the block the file is made from (#1516)', () => {
+		const { body } = render(BookingTicketView, {
+			props: {
+				ticket: { ...sampleTicket, first_name: '', last_name: '' },
+				showSuccessHeader: false
+			}
+		});
+		const file = body.slice(body.indexOf('id="booking-ticket-print"'), body.indexOf('<dl'));
+		expect(file).toContain('ศูนย์พักพิงโรงเรียนทดสอบ');
+		expect(file).toContain('SH01');
 	});
 
 	describe('unassigned-queue ticket', () => {

@@ -10,7 +10,7 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { downloadElementAsPdf, downloadElementAsPng } from '$lib/utils/pdf';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { formatDisplayDateTime, formatThaiDateTime } from '$lib/utils/date';
+	import { formatDisplayDateTime } from '$lib/utils/date';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { ticketRemovalAt } from '../data/ticket-storage';
 	import TicketRetentionNotice from './ticket-retention-notice.svelte';
@@ -50,12 +50,13 @@
 		})
 	);
 
-	const bookedAt = $derived(ticket.booked_at ? formatThaiDateTime(ticket.booked_at) : '');
+	const dateLanguage = $derived(langState.current === 'en' ? 'en' : 'th');
+	const bookedAt = $derived(formatDisplayDateTime(ticket.booked_at, dateLanguage));
 
 	/** When this slip leaves the device (#1516), in the UI language; empty when unknown. */
 	const removalAt = $derived.by(() => {
 		const at = ticketRemovalAt(ticket);
-		return at ? formatDisplayDateTime(at, langState.current === 'en' ? 'en' : 'th') : '';
+		return at ? formatDisplayDateTime(at, dateLanguage) : '';
 	});
 
 	/**
@@ -118,64 +119,63 @@
 	<div
 		class="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-black/[0.04] bg-card shadow-sm print:border-0 print:shadow-none"
 	>
-		<div
-			class="{isUnassigned ? 'bg-indigo-900' : 'bg-primary-dark'} px-6 py-4 text-center text-white"
-		>
-			<p class="mt-1 text-base font-bold">
-				{isUnassigned ? t.unassignedShelter : ticket.shelter_name}
-			</p>
-			{#if !isUnassigned}
-				<p class="text-xs opacity-80">{t.shelterCodeLabel} {ticket.shelter_code}</p>
-			{/if}
-		</div>
-
 		<!--
 			Printable target: only this block should end up on paper (QR + the holder's
-			name when the slip was just booked + shelter name + removal date — no wristband chrome, no accent bars, no ID-card panels).
+			name when the slip was just booked + shelter + removal date — no wristband chrome, no accent bars, no ID-card panels).
 			The code is deliberately not shown (shelter and unassigned tickets alike):
 			it is the ULID / registration id the QR already carries — unreadable to a
 			human, and staff find the person by QR, name or phone, never by typing it.
 			The `booking-ticket-print` id is picked up by the @media print isolation
 			below (visibility-hidden-then-override),
-			so it stays visible while the rest of the page (header banner, dl, page
-			chrome outside this component) is hidden for print.
+			so it stays visible while the rest of the page (dl, page chrome
+			outside this component) is hidden for print.
 		-->
-		<div
-			bind:this={ticketEl}
-			id="booking-ticket-print"
-			class="flex flex-col items-center gap-3 bg-card px-6 py-6"
-		>
-			<p class="hidden text-center text-sm font-bold text-foreground print:block">
-				{isUnassigned ? t.unassignedShelterPrint : ticket.shelter_name}
-			</p>
-			<QrNameTag
-				src={qrPromise}
-				alt={isUnassigned ? t.qrAltUnassigned : t.qrAlt}
-				caption={t.bookerNameLabel}
-				name={fullName}
-				detail={isUnassigned ? `${t.registrationCodeLabel}: ${ticket.code}` : undefined}
-				fallback={isUnassigned ? t.qrErrorFallbackUnassigned : t.qrErrorFallback}
-			/>
-			{#if !fullName}
-				<!-- Opened from the device: the name is not kept there (#1516 C-FR-3). -->
-				<p class="text-center text-sm text-muted-foreground">{t.nameAfterScanNote}</p>
-			{/if}
-			<p class="text-center text-sm font-semibold text-foreground">{t.showQrInstruction}</p>
-			<!--
-				Inside the downloaded / printed block, so the file says it too (#1516 C-FR-5, C-FR-8):
-				when this slip leaves the device, and what to do at the gate if the QR fails.
-			-->
-			<div class="w-full space-y-1 border-t border-border pt-3 text-center text-sm text-foreground">
-				{#if removalAt}
-					<p>
-						{t.retentionRemovalAtLabel}
-						<span
-							class="font-semibold whitespace-nowrap tabular-nums"
-							data-testid="ticket-removal-at">{removalAt}</span
-						>
-					</p>
+		<div bind:this={ticketEl} id="booking-ticket-print" class="bg-card">
+			<!-- In the file too: a slip opened from the device has no name to tell it from another. -->
+			<div
+				class="{isUnassigned
+					? 'bg-indigo-900'
+					: 'bg-primary-dark'} px-6 py-4 text-center text-white print:bg-white print:text-black"
+			>
+				<p class="mt-1 text-base font-bold">
+					{isUnassigned ? t.unassignedShelter : ticket.shelter_name || ticket.shelter_code}
+				</p>
+				{#if !isUnassigned}
+					<p class="text-xs opacity-80">{t.shelterCodeLabel} {ticket.shelter_code}</p>
 				{/if}
-				<p>{t.qrFailsGiveNameNote}</p>
+			</div>
+			<div class="flex flex-col items-center gap-3 px-6 py-6">
+				<QrNameTag
+					src={qrPromise}
+					alt={isUnassigned ? t.qrAltUnassigned : t.qrAlt}
+					caption={t.bookerNameLabel}
+					name={fullName}
+					detail={isUnassigned ? `${t.registrationCodeLabel}: ${ticket.code}` : undefined}
+					fallback={isUnassigned ? t.qrErrorFallbackUnassigned : t.qrErrorFallback}
+				/>
+				{#if !fullName}
+					<!-- Opened from the device: the name is not kept there (#1516 C-FR-3). -->
+					<p class="text-center text-sm text-muted-foreground">{t.nameAfterScanNote}</p>
+				{/if}
+				<p class="text-center text-sm font-semibold text-foreground">{t.showQrInstruction}</p>
+				<!--
+					Inside the downloaded / printed block, so the file says it too (#1516 C-FR-5, C-FR-8):
+					when this slip leaves the device, and what to do if the QR fails.
+				-->
+				<div
+					class="w-full space-y-1 border-t border-border pt-3 text-center text-sm text-foreground"
+				>
+					{#if removalAt}
+						<p>
+							{t.retentionRemovalAtLabel}
+							<span
+								class="font-semibold whitespace-nowrap tabular-nums"
+								data-testid="ticket-removal-at">{removalAt}</span
+							>
+						</p>
+					{/if}
+					<p>{t.qrFailsGiveNameNote}</p>
+				</div>
 			</div>
 		</div>
 

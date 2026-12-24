@@ -169,6 +169,8 @@
 						tabindex="0"
 						onclick={() => (selectedTicket = t)}
 						onkeydown={(e) => {
+							// A key pressed on a button inside the card belongs to that button.
+							if (e.target !== e.currentTarget) return;
 							if (e.key === 'Enter' || e.key === ' ') {
 								e.preventDefault();
 								selectedTicket = t;
@@ -215,7 +217,7 @@
 						</div>
 
 						<div
-							class="flex items-center gap-1.5 border-t border-border/60 pt-3 sm:shrink-0 sm:gap-2 sm:border-0 sm:pt-0"
+							class="flex flex-wrap items-center gap-1.5 border-t border-border/60 pt-3 sm:shrink-0 sm:gap-2 sm:border-0 sm:pt-0"
 						>
 							<Button
 								type="button"

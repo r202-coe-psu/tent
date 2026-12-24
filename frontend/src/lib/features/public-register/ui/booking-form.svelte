@@ -422,8 +422,6 @@
 		submitLabel={t.submitRegistration}
 	>
 		{#snippet shelterStep()}
-			<!-- Before booking: the ticket stays on this device for 30 days only (#1516). -->
-			<TicketRetentionNotice class="mb-5" />
 			<PreRegisterShelterStep
 				bind:choice={shelterChoice}
 				selected={isUnassigned || shelterUnavailableNotice ? null : selected}
@@ -435,6 +433,11 @@
 				onunassigned={useCentralQueue}
 				onclear={clearShelterSelection}
 			/>
+			<!--
+				Before booking: the ticket stays on this device for 30 days only (#1516). Below the
+				choices, so on a phone they are not pushed off the first screen.
+			-->
+			<TicketRetentionNotice class="mt-5" />
 		{/snippet}
 		{#snippet reviewTop()}
 			{#if capacityRefused}

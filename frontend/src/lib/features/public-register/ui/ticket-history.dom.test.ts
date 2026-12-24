@@ -96,6 +96,24 @@ describe('TicketHistory clear this device (#1516)', () => {
 		expect(document.body.textContent).not.toContain('ลบใบลงทะเบียนทั้งหมด');
 	});
 
+	it.each(['Enter', ' '])('leaves %j on a button in the card to that button', async (key) => {
+		const press = async (el: Element | null | undefined) => {
+			expect(el).toBeTruthy();
+			const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+			el!.dispatchEvent(event);
+			flushSync();
+			await tick();
+			return event;
+		};
+
+		const onButton = await press(byText('ยืนยันแล้ว'));
+		expect(onButton.defaultPrevented).toBe(false);
+		expect(document.body.textContent).not.toContain('กลับไปยังรายการใบลงทะเบียนทั้งหมด');
+
+		await press(document.querySelector('[role="button"][tabindex="0"]'));
+		expect(document.body.textContent).toContain('กลับไปยังรายการใบลงทะเบียนทั้งหมด');
+	});
+
 	it('shows the booking time in the UI language, with no Thai month in English', async () => {
 		// booked now: a fixed date would expire after 30 days and the list would turn empty
 		const bookedAt = new Date().toISOString();
