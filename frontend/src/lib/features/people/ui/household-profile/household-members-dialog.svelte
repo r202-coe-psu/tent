@@ -6,6 +6,7 @@
 	import {
 		checkEvacueeHouseholdConflict,
 		formatPersonName,
+		householdClosesWithout,
 		isHouseholdReadOnly,
 		type Evacuee,
 		type Household
@@ -72,9 +73,9 @@
 	function currentFamilyText(person: Evacuee): string {
 		const current = households.find((h) => h._id === person.household_id);
 		if (!current || isHouseholdReadOnly(current.status)) return '';
-		const alone = !people.some((p) => p.household_id === current._id && p._id !== person._id);
-		return alone
-			? `อยู่คนเดียวใน ${current.label} ถ้าเพิ่ม ${current.label} จะถูกปิด`
+		const currentMembers = people.filter((p) => p.household_id === current._id);
+		return householdClosesWithout(currentMembers, person._id)
+			? `อยู่ใน${current.label} ถ้าเพิ่ม ${current.label} จะถูกปิด`
 			: `อยู่ใน${current.label}`;
 	}
 

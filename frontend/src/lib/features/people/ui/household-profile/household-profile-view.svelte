@@ -28,6 +28,7 @@
 	import type { HouseholdPatch } from '../../data/people.repository';
 	import {
 		deriveHouseholdStatus,
+		householdClosesWithout,
 		formatPersonName,
 		isHouseholdReadOnly,
 		movementConflictMessage,
@@ -305,12 +306,9 @@
 		notice = `เพิ่ม ${formatPersonName(person)} แล้ว`;
 	}
 
-	/** The family is cancelled, and so read-only, once nobody is left in it (CR-112 A1). */
-	const isLastMember = (member: Evacuee) => members.every((m) => m._id === member._id);
-
 	async function removeMember({ member, fromMembers }: { member: Evacuee; fromMembers: boolean }) {
 		const patch = { household_id: null };
-		const closesFamily = isLastMember(member);
+		const closesFamily = householdClosesWithout(members, member._id);
 		if (!(await run(() => patchEvacuee.mutateAsync({ id: member._id, patch })))) return;
 		if (fromMembers && !closesFamily) {
 			open({ kind: 'members' });
@@ -635,9 +633,9 @@
 		>
 			<strong class="text-[#0F172A]">{formatPersonName(removing.member)}</strong>
 			จะไม่อยู่ในครอบครัวนี้ แต่ข้อมูลส่วนตัวและสถานะเข้าพักยังอยู่เหมือนเดิม
-			{#if isLastMember(removing.member)}
+			{#if householdClosesWithout(members, removing.member._id)}
 				<strong class="text-[#B91C1C]">
-					ไม่เหลือสมาชิกคนอื่น ครอบครัวนี้จะถูกปิดและเปิดดูได้อย่างเดียว
+					ไม่เหลือสมาชิกที่ยังไม่ถูกยกเลิก ครอบครัวนี้จะถูกปิดและเปิดดูได้อย่างเดียว
 				</strong>
 			{/if}
 		</HouseholdConfirmDialog>

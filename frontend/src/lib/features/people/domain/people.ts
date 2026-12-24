@@ -720,6 +720,18 @@ export function deriveHouseholdStatus(memberStayStatuses: readonly StayStatus[])
 }
 
 /**
+ * Whether a family is cancelled, and so read-only, once this person leaves it (CR-112 A1): nobody
+ * else is in it, or everyone else is cancelled.
+ */
+export function householdClosesWithout(
+	members: readonly Pick<Evacuee, '_id' | 'current_stay'>[],
+	evacueeId: string
+): boolean {
+	const others = members.filter((m) => m._id !== evacueeId);
+	return deriveHouseholdStatus(others.map((m) => m.current_stay.status)) === 'cancelled';
+}
+
+/**
  * Enforce R-29-8: checking a household out always requires a destination,
  * with additional required fields depending on `type` — `destination_name`
  * for `transferred_shelter`/`referred_facility`, `notes` for `other`.

@@ -470,6 +470,17 @@ describe('editing', () => {
 		expect(toast.success).toHaveBeenCalled();
 	});
 
+	it('warns too when everyone who would remain is cancelled', async () => {
+		await render({
+			people: [person('m1', 'สมมุติ', 'cancelled'), person('m2', 'มานี', 'active')]
+		});
+		await click('จัดการสมาชิก', panel());
+		await click('นำ มานี');
+		expect(dialog()!.textContent).toContain('ครอบครัวนี้จะถูกปิด');
+		await click('นำออก');
+		expect(dialog()).toBeNull();
+	});
+
 	it('does not warn about closing while others remain', async () => {
 		await render();
 		await click('นำสมาชิกออกจากครอบครัว มานี', panel());
@@ -539,12 +550,19 @@ describe('editing', () => {
 		const at = (id: string, head: string) => ({ ...other(id), head_evacuee_id: head });
 		const link = (id: string) => ({ household_id: `household:${id}` });
 		await render({
-			families: [household(), at('เดี่ยว', 'evacuee:x1'), at('คู่', 'evacuee:x3')],
+			families: [
+				household(),
+				at('เดี่ยว', 'evacuee:x1'),
+				at('คู่', 'evacuee:x3'),
+				at('ยกเลิก', 'evacuee:x5')
+			],
 			people: [
 				...FAMILY(),
 				person('x1', 'ค้นหาเดี่ยว', 'active', link('เดี่ยว')),
 				person('x2', 'ค้นหาคู่', 'active', link('คู่')),
-				person('x3', 'หัวหน้าคู่', 'active', link('คู่'))
+				person('x3', 'หัวหน้าคู่', 'active', link('คู่')),
+				person('x4', 'ค้นหาเหลือ', 'active', link('ยกเลิก')),
+				person('x5', 'คนยกเลิก', 'cancelled', link('ยกเลิก'))
 			]
 		});
 		await click('จัดการสมาชิก', panel());
@@ -554,6 +572,7 @@ describe('editing', () => {
 		await settle();
 		const row = (label: string) => button(label)!.closest('li')!.textContent!;
 		expect(row('เพิ่ม ค้นหาเดี่ยว')).toContain('ครอบครัว เดี่ยว จะถูกปิด');
+		expect(row('เพิ่ม ค้นหาเหลือ')).toContain('ครอบครัว ยกเลิก จะถูกปิด');
 		expect(row('เพิ่ม ค้นหาคู่')).toContain('อยู่ในครอบครัว คู่');
 		expect(row('เพิ่ม ค้นหาคู่')).not.toContain('จะถูกปิด');
 	});
