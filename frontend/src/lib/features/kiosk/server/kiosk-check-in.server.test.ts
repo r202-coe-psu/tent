@@ -101,6 +101,7 @@ interface FixtureHousehold {
 	updated_at?: string;
 	notes?: string;
 	pets?: Array<Record<string, unknown>>;
+	merged_to_household_id?: string;
 }
 
 let evacuees: FixtureEvacuee[] = [];
@@ -1325,6 +1326,18 @@ describe('checkInSelectedMembers', () => {
 		configureCheckInCouchMocks();
 	});
 
+	it('never reopens a merged household (CR-112 A1-4)', async () => {
+		const primary = evacuee(0);
+		setHousehold([primary]);
+		households[0].status = 'merged';
+		configureCheckInCouchMocks();
+
+		const results = await checkInSelectedMembers(shelterCode, primary._id, [primary._id]);
+
+		expect(results[0].status).toBe('checked_in');
+		expect(households[0].status).toBe('merged');
+	});
+
 	it('checks in pre-registered members of any channel in the primary household and refreshes household status', async () => {
 		const primary = evacuee(0);
 		const member = evacuee(1);
@@ -2055,6 +2068,29 @@ describe('checkInSelectedMembers kiosk claim of unassigned members', () => {
 			});
 			expect(bulkWrittenDocs().map((doc) => doc._id)).toContain(petImageId);
 			expect(households[0].pets).toEqual([existingPet, dogRow, catRow]);
+		});
+
+		it.each([
+			['the primary selected', [first, second]],
+			['a stand-in for the primary', [second]]
+		])('takes late arrivals to the family theirs was merged into (%s)', async (_name, selected) => {
+			const openId = 'household:open';
+			const merged = {
+				...existingHousehold(),
+				status: 'merged',
+				merged_to_household_id: openId
+			};
+			households.push(merged, { ...existingHousehold(), _id: openId, status: 'checked_in' });
+			stubPetClaim();
+
+			const results = await checkInSelectedMembers(shelterCode, first, selected, { deviceId });
+
+			expect(results.map((result) => result.status)).toEqual(selected.map(() => 'checked_in'));
+			for (const id of selected) {
+				expect(evacuees.find((doc) => doc._id === id)?.household_id).toBe(openId);
+			}
+			expect(households[0]).toEqual(merged);
+			expect(households[1].pets).toEqual([existingPet, dogRow, catRow]);
 		});
 
 		it('appends the pets when someone else births the household between read and write', async () => {
