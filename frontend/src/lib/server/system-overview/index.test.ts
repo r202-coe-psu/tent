@@ -16,7 +16,7 @@ vi.mock('$lib/server/shelters.admin', () => ({
 }));
 vi.mock('$lib/server/fastapi', () => ({
 	fastapiBaseUrl: () => 'http://fastapi',
-	unwrapFastapiError: vi.fn()
+	fastapiServiceError: (status: number) => new Error(`FastAPI ${status}`)
 }));
 vi.mock('$lib/features/shelters/server', () => ({
 	resolveOperationStatus: (m: { operation_status?: string }) => m.operation_status ?? 'active',
@@ -28,6 +28,7 @@ import {
 	buildOverviewDemographics,
 	buildOverviewOrigin,
 	buildOverviewSites,
+	buildOverviewSummary,
 	buildPreRegistrationsList,
 	clearOverviewViewCache
 } from './index';
@@ -55,6 +56,7 @@ function route(table: Record<string, (path: string, body?: unknown) => unknown>)
 		for (const [needle, fn] of Object.entries(table)) {
 			if (path.includes(needle)) return { status: 200, data: fn(path, body) };
 		}
+		if (path.includes('/_view/occupancy')) return { status: 200, data: { rows: [] } };
 		return { status: 404, data: null };
 	});
 }
@@ -110,7 +112,7 @@ describe('buildOverviewSites ordering (#1502 review)', () => {
 });
 
 describe('failed reads are not memoised and offsets are clamped (#1502 review)', () => {
-	it('retries a failed occupancy read instead of caching the empty result', async () => {
+	it('retries a failed occupancy read instead of caching the failure', async () => {
 		listShelterMasters.mockResolvedValue([master('A', 10)]);
 		let calls = 0;
 		adminRaw.mockImplementation(async (path: string) => {
@@ -122,8 +124,7 @@ describe('failed reads are not memoised and offsets are clamped (#1502 review)',
 			}
 			return { status: 200, data: { rows: [] } };
 		});
-		const first = await buildOverviewSites(filters());
-		expect(first.sites[0].present).toBe(0);
+		await expect(buildOverviewSites(filters())).rejects.toThrow('503');
 		const second = await buildOverviewSites(filters());
 		expect(second.sites[0].present).toBe(4);
 	});
@@ -448,6 +449,7 @@ describe('pre-registration reads are complete or fail (#1741)', () => {
 					data: { rows: households.filter((h) => keys.has(h._id)).map((doc) => ({ doc })) }
 				};
 			}
+			if (path.includes('/_view/occupancy')) return { status: 200, data: { rows: [] } };
 			const evacuee = evacuees.find((e) => path.endsWith(`/${encodeURIComponent(e._id)}`));
 			return evacuee ? { status: 200, data: evacuee } : { status: 404, data: null };
 		});
@@ -499,5 +501,62 @@ describe('pre-registration reads are complete or fail (#1741)', () => {
 		const profile = await buildBoundEvacueeProfile('A', 'evacuee:0');
 		expect(profile.display_name).toBe('P0');
 		expect(profile.residence).toBeNull();
+	});
+});
+
+describe('overview counts never turn a failed read into 0 (#1741)', () => {
+	const stats = (async () =>
+		new Response(JSON.stringify({ open_registrations: 2, open_members: 3 }))) as typeof fetch;
+
+	/** Shelter A answers; shelter B's occupancy view answers `status`. */
+	function occupancyOfB(status: number, b: Record<string, unknown> = {}) {
+		listShelterMasters.mockResolvedValue([master('A', 10), { ...master('B', 10), ...b }]);
+		adminRaw.mockImplementation(async (path: string) =>
+			path.includes('/shelter_b/') && path.includes('/_view/occupancy')
+				? { status, data: null }
+				: { status: 200, data: { rows: [{ key: 'pre_registered', value: 4 }] } }
+		);
+	}
+
+	it.each([404, 500])('rejects the shelter counts when occupancy answers %i', async (status) => {
+		occupancyOfB(status);
+		await expect(buildOverviewSummary(filters(), stats, null)).rejects.toThrow(String(status));
+		await expect(buildOverviewSites(filters())).rejects.toThrow(String(status));
+	});
+
+	it('does not drop the unread shelter from the origin table under a stay filter', async () => {
+		occupancyOfB(500);
+		await expect(
+			buildOverviewOrigin(filters({ source: 'bound', stay_bucket: 'pre_registered' }), stats, null)
+		).rejects.toThrow('500');
+	});
+
+	it('counts an external shelter without the view as empty', async () => {
+		occupancyOfB(404, { is_external: true });
+		const out = await buildOverviewSummary(filters(), stats, null);
+		expect(out.pre_registered_at_sites).toBe(4);
+		expect(out.sites_external).toBe(1);
+	});
+
+	it('rejects when an external shelter fails for another reason', async () => {
+		occupancyOfB(500, { is_external: true });
+		await expect(buildOverviewSummary(filters(), stats, null)).rejects.toThrow('500');
+	});
+
+	it.each([
+		['is unreachable', () => Promise.reject(new TypeError('fetch failed'))],
+		['answers 500', () => Promise.resolve(new Response('{}', { status: 500 }))],
+		['answers 200 without JSON', () => Promise.resolve(new Response('<html>'))]
+	])('reports unassigned registrants as unknown when FastAPI %s', async (_label, answer) => {
+		const fetchFn = vi.fn(answer) as unknown as typeof fetch;
+		occupancyOfB(200);
+		const unassigned = filters({ source: 'unassigned' });
+		await expect(buildOverviewOrigin(unassigned, fetchFn, null)).rejects.toThrow();
+		await expect(buildPreRegistrationsList(unassigned, fetchFn, null)).rejects.toThrow();
+
+		const summary = await buildOverviewSummary(filters(), fetchFn, null);
+		expect(summary.unassigned_members).toBeNull();
+		expect(summary.unassigned_registrations).toBeNull();
+		expect(summary.pre_registered_at_sites).toBe(4);
 	});
 });

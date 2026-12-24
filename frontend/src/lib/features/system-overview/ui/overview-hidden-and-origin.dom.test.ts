@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import OverviewSitesSection from './overview-sites-section.svelte';
 import OverviewOriginSection from './overview-origin-section.svelte';
+import OverviewDemographicsSection from './overview-demographics-section.svelte';
 import type { OriginBucket, OverviewSiteRow } from '../domain/schemas';
 
 vi.mock('$lib/features/master-data', () => ({
@@ -164,5 +165,40 @@ describe('OverviewOriginSection — empty and failed reads (#1741)', () => {
 		await mountEmpty({ buckets: undefined, failed: true });
 		expect(document.body.textContent).toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
 		expect(document.body.textContent).not.toContain('ไม่พบข้อมูลภูมิลำเนา');
+	});
+});
+
+describe('overview sections after a failed read (#1741)', () => {
+	it('does not say there are no shelters', async () => {
+		instance = mount(OverviewSitesSection, {
+			target: document.body,
+			props: {
+				sites: undefined,
+				failed: true,
+				movementFrom: '2026-11-01',
+				movementTo: '2026-11-14',
+				onMovementRangeChange: () => {}
+			}
+		});
+		await tick();
+		flushSync();
+		expect(document.body.textContent).toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
+		expect(document.body.textContent).not.toContain('ไม่พบศูนย์');
+	});
+
+	it('does not list every age band as 0', async () => {
+		instance = mount(OverviewDemographicsSection, {
+			target: document.body,
+			props: {
+				age_groups: undefined,
+				countries: undefined,
+				age_by_country: undefined,
+				failed: true
+			}
+		});
+		await tick();
+		flushSync();
+		expect(document.body.textContent).toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
+		expect(document.body.querySelectorAll('li')).toHaveLength(0);
 	});
 });
