@@ -1977,16 +1977,17 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		assertHouseholdEditable(sourceHh);
 		assertHouseholdEditable(targetHh);
 
-		const mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
 		const updateTarget = async () => {
 			await this.repairHouseholdHeadIfNeeded(targetHouseholdId);
 			await this.refreshDerivedHouseholdStatus(targetHouseholdId);
 		};
+		let mergedMembers: Evacuee[];
 		let targetHousehold: Household;
 		try {
+			mergedMembers = await this.moveMembers(sourceHouseholdId, targetHouseholdId);
 			targetHousehold = await this.mergeHouseholdDocs(sourceHouseholdId, targetHouseholdId);
 		} catch (error) {
-			// The members are in the target already; the reason the merge failed matters more.
+			// Some or all members are in the target already; the reason the merge failed matters more.
 			await updateTarget().catch(() => undefined);
 			throw error;
 		}

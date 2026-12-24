@@ -614,6 +614,27 @@ describe('PeopleRemoteRepository', () => {
 				expect(target?.head_evacuee_id).not.toBeNull();
 			});
 
+			it('brings the target up to date when moving the members stops halfway', async () => {
+				const ids = await pair();
+				const [first] = await repo.listHouseholdMembers(ids.source);
+				await memoryRepo.put({
+					...first,
+					current_stay: { ...first.current_stay, status: 'active' as const, zone: 'A1' }
+				});
+				await repo.createEvacuee(evInput({ household_id: ids.source }), ctx);
+				const last = (await repo.listHouseholdMembers(ids.source)).at(-1)!;
+				const put = memoryRepo.put.bind(memoryRepo);
+				memoryRepo.put = async (doc) => {
+					if (doc._id === last._id) throw new Error('offline');
+					return put(doc);
+				};
+
+				await expect(repo.mergeHouseholds(ids.source, ids.target, ctx)).rejects.toThrow('offline');
+
+				expect((await repo.getEvacuee(first._id))?.household_id).toBe(ids.target);
+				expect((await repo.getHousehold(ids.target))?.status).toBe('checked_in');
+			});
+
 			it('finishes when the write landed but its answer was lost and the resend conflicted', async () => {
 				const ids = await pair();
 				const bulk = memoryRepo.bulkDocs.bind(memoryRepo);
