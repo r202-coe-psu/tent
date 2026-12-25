@@ -56,6 +56,8 @@ export interface ClosedAccountDoc {
 	roles?: string[];
 	role_grants?: RoleGrantLike[];
 	edge_shelters?: string[];
+	/** Set on a soft-deleted account (CR-171 FR-3). */
+	deleted_at?: string | null;
 	shelter_id?: string | null;
 	personnel_type?: string;
 	active?: boolean;
@@ -106,7 +108,8 @@ export function ambiguousShelters(doc: ClosedAccountDoc): string[] | null {
 }
 
 /**
- * The change for one `_users` doc, or `null` when it is not a closed account holding shelter roles.
+ * The change for one `_users` doc, or `null` when it is not a closed account holding shelter roles,
+ * or it was deleted: deleting took its roles, and restoring replaces the grants left behind.
  * Check `ambiguousShelters` first: this plans the change whoever closed the account.
  */
 export function planClosedAccountRoles<T extends ClosedAccountDoc>(
@@ -114,6 +117,7 @@ export function planClosedAccountRoles<T extends ClosedAccountDoc>(
 ): ClosedAccountPlan<T> | null {
 	// An edge replication account (`repl:{code}`) is provisioned by script and never closed here.
 	if (doc.active !== false || (doc.roles ?? []).some((r) => r.startsWith('repl:'))) return null;
+	if (doc.deleted_at) return null;
 	const roles = doc.roles ?? [];
 	const grants = doc.role_grants ?? [];
 	const kept = withoutShelterRoles(roles);

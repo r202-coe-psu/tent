@@ -9,8 +9,10 @@
  *
  * Needs: COUCHDB_ADMIN_URL in the environment or frontend/.env
  *
- * Scope (A3-10): every closed volunteer account, and a closed staff account of a single shelter. A
- * closed staff account that holds or ever held several shelters is listed and never written: a
+ * Scope (A3-10): every closed volunteer account, and a closed staff account of a single shelter.
+ * A soft-deleted account is skipped: deleting it took its roles, it cannot be opened from the user
+ * page, and the grants left on it are replaced if it is ever restored.
+ * A closed staff account that holds or ever held several shelters is listed and never written: a
  * manager's close takes only their own shelter (A3-7) and the account does not say who closed it.
  * A system admin decides those one by one. To take some shelters' roles and keep others, edit the
  * account under system-management. Neither that form nor `PUT /api/v1/users` `roles` can leave an

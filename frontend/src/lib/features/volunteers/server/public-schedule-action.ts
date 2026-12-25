@@ -11,6 +11,7 @@ import {
 	putAsPublicWriter
 } from '$lib/server/couch-public-writer';
 import { adminRaw } from '$lib/server/couch-admin';
+import { ServiceError } from '$lib/server/session-auth';
 import { registrySheltersPath } from '$lib/server/registry-design';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import {
@@ -93,27 +94,48 @@ function assignmentDbFallback(): ShelterRef[] {
 	return [{ dbName: shelterDbName('SH001'), code: 'SH001', name: 'ศูนย์พักพิงหลัก (SH001)' }];
 }
 
+/** Adds every shelter of the registry to `refs`. Throws when the registry cannot be read. */
+async function addRegistryShelters(refs: Map<string, ShelterRef>): Promise<void> {
+	const result = await adminRaw(registrySheltersPath(), 'GET');
+	if (result.status >= 400) {
+		throw new ServiceError('INTERNAL', 'Could not read the shelter registry');
+	}
+	const rows = (result.data as { rows?: { doc?: Record<string, unknown> }[] } | null)?.rows ?? [];
+	for (const row of rows) {
+		const doc = row.doc;
+		if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
+		// CR-277 FR-14: a hard-delete tombstone has no database to look in.
+		if (isShelterTombstone(doc)) continue;
+		const code = doc.code.toUpperCase();
+		refs.set(shelterDbName(code), {
+			dbName: shelterDbName(code),
+			code,
+			name: typeof doc.name === 'string' ? doc.name : code
+		});
+	}
+}
+
+function seededShelterRefs(): Map<string, ShelterRef> {
+	return new Map(assignmentDbFallback().map((ref) => [ref.dbName, ref]));
+}
+
 export async function shelterRefs(): Promise<ShelterRef[]> {
-	const refs = new Map<string, ShelterRef>();
-	for (const ref of assignmentDbFallback()) refs.set(ref.dbName, ref);
+	const refs = seededShelterRefs();
 	try {
-		const result = await adminRaw(registrySheltersPath(), 'GET');
-		const rows = (result.data as { rows?: { doc?: Record<string, unknown> }[] } | null)?.rows ?? [];
-		for (const row of rows) {
-			const doc = row.doc;
-			if (doc?.type !== 'shelter' || typeof doc.code !== 'string') continue;
-			// CR-277 FR-14: a hard-delete tombstone has no database to look in.
-			if (isShelterTombstone(doc)) continue;
-			const code = doc.code.toUpperCase();
-			refs.set(shelterDbName(code), {
-				dbName: shelterDbName(code),
-				code,
-				name: typeof doc.name === 'string' ? doc.name : code
-			});
-		}
+		await addRegistryShelters(refs);
 	} catch {
 		// The seeded SH001 fallback keeps local development usable when registry is offline.
 	}
+	return [...refs.values()];
+}
+
+/**
+ * {@link shelterRefs} for a caller whose answer would be wrong with a shelter missing: an
+ * unreadable registry is an error, not a list of SH001 alone.
+ */
+export async function shelterRefsStrict(): Promise<ShelterRef[]> {
+	const refs = seededShelterRefs();
+	await addRegistryShelters(refs);
 	return [...refs.values()];
 }
 

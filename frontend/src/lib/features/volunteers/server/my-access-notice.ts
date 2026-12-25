@@ -1,10 +1,13 @@
 import { lastGrantEndings } from './volunteer-access-grant';
-import { shelterRefs } from './public-schedule-action';
+import { shelterRefsStrict } from './public-schedule-action';
 
 /**
  * Why a signed-in account holds no role (#1077, draft CR amending CR-221): the newest grant that
  * ended for it in any shelter, or `none` when no grant of it ever ended (never given one, or a
  * self-signup account). Only the account's own history is read; nothing names who ended it.
+ *
+ * Throws when the shelter registry cannot be read, so `/portal` offers a retry: with shelters
+ * missing, access that ended in one of them would read as never given (A3-4).
  */
 export type MyAccessNotice =
 	| { kind: 'none' }
@@ -22,7 +25,7 @@ type Deps = {
 	endings: typeof lastGrantEndings;
 };
 
-const defaultDeps: Deps = { shelters: shelterRefs, endings: lastGrantEndings };
+const defaultDeps: Deps = { shelters: shelterRefsStrict, endings: lastGrantEndings };
 
 export async function readMyAccessNotice(
 	name: string,

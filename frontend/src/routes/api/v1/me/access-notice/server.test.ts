@@ -61,4 +61,14 @@ describe('/api/v1/me/access-notice +server (#1077)', () => {
 		const [, init] = fetchSpy.mock.calls[0];
 		expect(new Headers(init?.headers).get('Cookie')).toBe('AuthSession=ok');
 	});
+
+	it('answers 500, never "no access yet", when the notice cannot be read (A3-4)', async () => {
+		sessionAnswers('vol@example.com');
+		readMyAccessNotice.mockRejectedValue(new Error('registry down'));
+
+		const res = await get('AuthSession=ok');
+
+		expect(res.status).toBe(500);
+		expect(await res.json()).toMatchObject({ error: { code: 'INTERNAL' } });
+	});
 });

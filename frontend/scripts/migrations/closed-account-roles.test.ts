@@ -61,9 +61,17 @@ describe('planClosedAccountRoles (CR A3-10)', () => {
 			'an edge replication account',
 			doc({ roles: ['repl:SH001', 'shelter:SH001', 'SH001:kitchen_staff'] })
 		],
-		['a closed account with nothing left to take', doc({ roles: ['other'], role_grants: [] })]
+		['a closed account with nothing left to take', doc({ roles: ['other'], role_grants: [] })],
+		[
+			'a deleted account with grants left on it',
+			doc({ deleted_at: '2026-12-01T00:00:00.000Z', roles: [] })
+		]
 	])('leaves %s alone', (_label, input) => {
 		expect(planClosedAccountRoles(input)).toBeNull();
+	});
+
+	it('still plans a live account, which stores deleted_at as null once restored', () => {
+		expect(planClosedAccountRoles(doc({ deleted_at: null }))).not.toBeNull();
 	});
 
 	it('plans a closed staff account the same way', () => {
@@ -120,6 +128,16 @@ describe('ambiguousShelters (CR A3-10)', () => {
 		['no personnel type', { personnel_type: undefined, edge_shelters: ['SH001', 'SH002'] }]
 	])('stops a staff account with %s', (_label, over) => {
 		expect(ambiguousShelters(staff(over))?.toSorted()).toEqual(['SH001', 'SH002']);
+	});
+
+	it('does not list a deleted account: there is nothing a system admin can open', () => {
+		const deleted = doc({
+			personnel_type: 'staff',
+			roles: [],
+			edge_shelters: ['SH001', 'SH002'],
+			deleted_at: '2026-12-01T00:00:00.000Z'
+		});
+		expect(ambiguousShelters(deleted)).toBeNull();
 	});
 
 	it('says nothing about an account the migration leaves alone anyway', () => {

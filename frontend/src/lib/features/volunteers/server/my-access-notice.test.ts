@@ -1,4 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const adminRaw = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/couch-admin', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/server/couch-admin')>()),
+	adminRaw
+}));
+
 import { readMyAccessNotice } from './my-access-notice';
 import type { GrantEnding } from './volunteer-access-grant';
 
@@ -63,5 +70,14 @@ describe('readMyAccessNotice (#1077)', () => {
 				endings: endingsBy({ SH001: down, SH002: down })
 			})
 		).toEqual({ kind: 'none' });
+	});
+
+	it.each([
+		['answers an error', () => Promise.resolve({ status: 500, data: null })],
+		['cannot be reached', () => Promise.reject(new Error('fetch failed'))]
+	])('fails rather than guess when the shelter registry %s (A3-4)', async (_label, answer) => {
+		adminRaw.mockImplementationOnce(answer);
+
+		await expect(readMyAccessNotice('vol')).rejects.toThrow();
 	});
 });
