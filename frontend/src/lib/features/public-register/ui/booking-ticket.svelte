@@ -10,8 +10,10 @@
 	import { langState } from '$lib/states/i18n.svelte';
 	import { downloadElementAsPdf, downloadElementAsPng } from '$lib/utils/pdf';
 	import { getTranslation } from '$lib/utils/i18n';
-	import { formatThaiDateTime } from '$lib/utils/date';
+	import { formatDisplayDateTime } from '$lib/utils/date';
 	import type { BookingTicket } from '../application/booking-store.svelte';
+	import { ticketRemovalAt } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 
 	interface Props {
 		ticket: BookingTicket;
@@ -48,7 +50,14 @@
 		})
 	);
 
-	const bookedAt = $derived(ticket.booked_at ? formatThaiDateTime(ticket.booked_at) : '');
+	const dateLanguage = $derived(langState.current === 'en' ? 'en' : 'th');
+	const bookedAt = $derived(formatDisplayDateTime(ticket.booked_at, dateLanguage));
+
+	/** When this slip leaves the device (#1516), in the UI language; empty when unknown. */
+	const removalAt = $derived.by(() => {
+		const at = ticketRemovalAt(ticket);
+		return at ? formatDisplayDateTime(at, dateLanguage) : '';
+	});
 
 	/**
 	 * Save the ticket straight to the device as `preregister-<code>.pdf` or `.png`
@@ -58,8 +67,9 @@
 	 * Deliberately a download, not `window.print()` and not the preview tab the
 	 * staff QR card opens: a citizen on a phone at a shelter gate wants the file in
 	 * their downloads, not a print dialog to dismiss or a popup their browser may
-	 * block. Only the QR block is rasterized, matching what the print stylesheet
-	 * below isolates — the QR plus the booking code as a human-readable fallback.
+	 * block. Only the printable block is rasterized, matching what the print
+	 * stylesheet below isolates: shelter, QR, the name when just booked and the
+	 * removal date.
 	 */
 	async function downloadTicket(format: 'pdf' | 'png') {
 		if (!ticketEl || downloading) return;
@@ -110,45 +120,64 @@
 	<div
 		class="mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-black/[0.04] bg-card shadow-sm print:border-0 print:shadow-none"
 	>
-		<div
-			class="{isUnassigned ? 'bg-indigo-900' : 'bg-primary-dark'} px-6 py-4 text-center text-white"
-		>
-			<p class="mt-1 text-base font-bold">
-				{isUnassigned ? t.unassignedShelter : ticket.shelter_name}
-			</p>
-			{#if !isUnassigned}
-				<p class="text-xs opacity-80">{t.shelterCodeLabel} {ticket.shelter_code}</p>
-			{/if}
-		</div>
-
 		<!--
 			Printable target: only this block should end up on paper (QR + the holder's
-			name + shelter name — no wristband chrome, no accent bars, no ID-card panels).
+			name when the slip was just booked + shelter + removal date — no wristband chrome, no accent bars, no ID-card panels).
 			The code is deliberately not shown (shelter and unassigned tickets alike):
 			it is the ULID / registration id the QR already carries — unreadable to a
 			human, and staff find the person by QR, name or phone, never by typing it.
 			The `booking-ticket-print` id is picked up by the @media print isolation
 			below (visibility-hidden-then-override),
-			so it stays visible while the rest of the page (header banner, dl, page
-			chrome outside this component) is hidden for print.
+			so it stays visible while the rest of the page (dl, page chrome
+			outside this component) is hidden for print.
 		-->
-		<div
-			bind:this={ticketEl}
-			id="booking-ticket-print"
-			class="flex flex-col items-center gap-3 bg-card px-6 py-6"
-		>
-			<p class="hidden text-center text-sm font-bold text-foreground print:block">
-				{isUnassigned ? t.unassignedShelterPrint : ticket.shelter_name}
-			</p>
-			<QrNameTag
-				src={qrPromise}
-				alt={isUnassigned ? t.qrAltUnassigned : t.qrAlt}
-				caption={t.bookerNameLabel}
-				name={fullName}
-				detail={isUnassigned ? `${t.registrationCodeLabel}: ${ticket.code}` : undefined}
-				fallback={isUnassigned ? t.qrErrorFallbackUnassigned : t.qrErrorFallback}
-			/>
-			<p class="text-center text-sm font-semibold text-foreground">{t.showQrInstruction}</p>
+		<div bind:this={ticketEl} id="booking-ticket-print" class="bg-card">
+			<!-- In the file too: a slip opened from the device has no name to tell it from another. -->
+			<div
+				class="{isUnassigned
+					? 'bg-indigo-900'
+					: 'bg-primary-dark'} px-6 py-4 text-center text-white print:bg-white print:text-black"
+			>
+				<p class="mt-1 text-base font-bold">
+					{isUnassigned ? t.unassignedShelter : ticket.shelter_name || ticket.shelter_code}
+				</p>
+				{#if !isUnassigned}
+					<p class="text-xs opacity-80">{t.shelterCodeLabel} {ticket.shelter_code}</p>
+				{/if}
+			</div>
+			<div class="flex flex-col items-center gap-3 px-6 py-6">
+				<QrNameTag
+					src={qrPromise}
+					alt={isUnassigned ? t.qrAltUnassigned : t.qrAlt}
+					caption={t.bookerNameLabel}
+					name={fullName}
+					detail={isUnassigned ? `${t.registrationCodeLabel}: ${ticket.code}` : undefined}
+					fallback={isUnassigned ? t.qrErrorFallbackUnassigned : t.qrErrorFallback}
+				/>
+				{#if !fullName}
+					<!-- Opened from the device: the name is not kept there (#1516 C-FR-3). -->
+					<p class="text-center text-sm text-muted-foreground">{t.nameAfterScanNote}</p>
+				{/if}
+				<p class="text-center text-sm font-semibold text-foreground">{t.showQrInstruction}</p>
+				<!--
+					Inside the downloaded / printed block, so the file says it too (#1516 C-FR-5, C-FR-8):
+					when this slip leaves the device, and what to do if the QR fails.
+				-->
+				<div
+					class="w-full space-y-1 border-t border-border pt-3 text-center text-sm text-foreground"
+				>
+					{#if removalAt}
+						<p>
+							{t.retentionRemovalAtLabel}
+							<span
+								class="font-semibold whitespace-nowrap tabular-nums"
+								data-testid="ticket-removal-at">{removalAt}</span
+							>
+						</p>
+					{/if}
+					<p>{t.qrFailsGiveNameNote}</p>
+				</div>
+			</div>
 		</div>
 
 		<!-- The name lives in the QR block above (it prints); no need to repeat it here. -->
@@ -173,6 +202,9 @@
 			{/if}
 		</dl>
 	</div>
+
+	<!-- The date itself is on the slip above, so it reaches the downloaded file. -->
+	<TicketRetentionNotice class="mx-auto w-full max-w-md print:hidden" />
 
 	<div class="flex flex-wrap items-center justify-center gap-3 print:hidden">
 		<Button
@@ -199,15 +231,15 @@
 
 <style>
 	/*
-		Print QR-only: deliberately thinner than a wristband/ID-card print. Shelter
+		Print the ticket block only: deliberately thinner than a wristband/ID-card print. Shelter
 		booking needs the gate scanner to read `evacuee:{ulid}`; unassigned tickets
 		encode the Mongo registration id only
-		(queue reference — not Station-1 Person QR until claim). Plus the holder's
-		name as a human-readable fallback.
+		(queue reference — not Station-1 Person QR until claim). Around it: the shelter,
+		the holder's name when the slip was just booked, and the removal date.
 
 		The download button no longer calls `window.print()`, but these rules still
 		earn their place: a user who hits Ctrl+P (or "Print" from the browser menu)
-		on an open ticket gets the same one-page QR instead of the whole landing page.
+		on an open ticket gets the same one-page ticket instead of the whole landing page.
 
 		The ticket renders inside a bits-ui Dialog (booking-modal.svelte), portalled
 		to <body>, sitting on top of the public landing page's own CTA buttons.
@@ -238,21 +270,35 @@
 			visibility: visible !important;
 		}
 		/*
-			`visibility: hidden` stops the painting but KEEPS the layout box, so the
-			(invisible) landing page underneath still contributed its full height and
-			printed as trailing blank pages — a 2-3 page PDF for one QR. Collapsing
-			every body-level subtree that does not contain the ticket removes that
-			height entirely; the dialog's own chrome is `position: fixed`, so what is
-			left contributes nothing to the flow and the QR fits one page.
+			`visibility: hidden` stops the painting but KEEPS the layout box, so whatever
+			surrounds the ticket would still print as trailing pages. Drop every box that is
+			neither the ticket nor one of its ancestors, then flatten the ancestors, so the
+			ticket starts at the top of the sheet and fits one page.
 		*/
-		:global(body:where(:has(#booking-ticket-print)) > *:not(:has(#booking-ticket-print))) {
+		:global(
+			body:where(:has(#booking-ticket-print))
+				*:not(:has(#booking-ticket-print), #booking-ticket-print, #booking-ticket-print *)
+		) {
 			display: none !important;
 		}
+		:global(body:where(:has(#booking-ticket-print))),
+		:global(body:where(:has(#booking-ticket-print)) :has(#booking-ticket-print)) {
+			display: block !important;
+			position: static !important;
+			transform: none !important;
+			width: auto !important;
+			max-width: none !important;
+			height: auto !important;
+			min-height: 0 !important;
+			max-height: none !important;
+			margin: 0 !important;
+			padding: 0 !important;
+			border: 0 !important;
+			overflow: visible !important;
+		}
 		#booking-ticket-print {
-			position: absolute;
-			left: 50%;
-			top: 50%;
-			transform: translate(-50%, -50%);
+			margin: 0 auto;
+			max-width: 28rem;
 			display: flex;
 			flex-direction: column;
 			align-items: center;

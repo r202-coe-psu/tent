@@ -6,6 +6,7 @@
 		src: string | Promise<string> | null | undefined;
 		alt: string;
 		caption: string;
+		/** Empty: the caption and name lines are left out (a slip with no name on it). */
 		name: string;
 		detail?: string;
 		/** Shown in place of the QR when `src` rejects. */
@@ -68,9 +69,13 @@
 				{fallback}
 			</p>{:else}{@render placeholder()}{/if}
 	{/await}
-	<div class={styles.text}>
-		<p class={styles.caption}>{caption}</p>
-		<p class={styles.name}>{name}</p>
-		{#if detail}<p class={styles.detail}>{detail}</p>{/if}
-	</div>
+	{#if name || detail}
+		<div class={styles.text}>
+			{#if name}
+				<p class={styles.caption}>{caption}</p>
+				<p class={styles.name}>{name}</p>
+			{/if}
+			{#if detail}<p class={styles.detail}>{detail}</p>{/if}
+		</div>
+	{/if}
 </div>
