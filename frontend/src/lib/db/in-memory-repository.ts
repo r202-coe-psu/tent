@@ -31,6 +31,16 @@ function matchesSelector(doc: Record<string, unknown>, selector: Record<string, 
 					if ((val !== undefined) !== Boolean(opVal)) return false;
 				} else if (op === '$eq') {
 					if (val !== opVal) return false;
+				} else if (op === '$regex') {
+					// CouchDB runs PCRE, where case-insensitivity is the inline flag `(?i)`.
+					const source = String(opVal);
+					const insensitive = source.startsWith('(?i)');
+					const regex = new RegExp(insensitive ? source.slice(4) : source, insensitive ? 'i' : '');
+					if (typeof val !== 'string' || !regex.test(val)) return false;
+				} else if (op === '$elemMatch') {
+					if (!Array.isArray(val)) return false;
+					if (!val.some((element) => matchesSelector({ element }, { element: opVal })))
+						return false;
 				} else if (op === '$gte' || op === '$gt' || op === '$lte' || op === '$lt') {
 					// Mango sorts null below every value, so `{ $gt: null }` means "field is present",
 					// which the covering indexes rely on.
