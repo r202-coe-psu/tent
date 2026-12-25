@@ -24,6 +24,9 @@ vi.mock('$lib/server/couch-public-writer', () => ({
 vi.mock('$lib/server/couch-admin', () => ({ adminRaw: state.admin }));
 vi.mock('$lib/server/master-data-server', () => ({ readEffectiveMasterDoc: state.master }));
 vi.mock('$lib/server/shelter-access-design', () => ({ shelterDbName: () => 'shelter_sh001' }));
+vi.mock('$lib/server/shelters.admin', () => ({
+	findMasterByCode: vi.fn(async (code: string) => ({ type: 'shelter', code }))
+}));
 
 import { applyPublicVolunteerApplication } from './public-application';
 
