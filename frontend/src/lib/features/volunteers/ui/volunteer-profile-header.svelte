@@ -47,9 +47,14 @@
 		'inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-[10px] border px-4 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none max-[640px]:flex-1 max-[640px]:px-3';
 </script>
 
+<!-- Running text on phones, so a long shelter name wraps centred like the rest of the header. -->
 {#snippet fact(Icon: Component<{ class?: string }>, label: string, value: string)}
-	<span class="inline-flex min-w-0 items-baseline gap-1">
-		<Icon class="size-3.5 shrink-0 translate-y-0.5 text-[#64748B]" />
+	<span
+		class="inline-flex min-w-0 items-baseline gap-1 max-[640px]:block max-[640px]:text-center max-[640px]:text-balance"
+	>
+		<Icon
+			class="size-3.5 shrink-0 translate-y-0.5 text-[#64748B] max-[640px]:inline max-[640px]:-translate-y-px"
+		/>
 		<span class="shrink-0 text-[#64748B]">{label}</span>
 		<span class="min-w-0 font-semibold break-words text-[#0F172A] tabular-nums">{value}</span>
 	</span>
@@ -67,7 +72,7 @@
 		{#if volunteer}
 			<div class="flex flex-wrap items-center justify-between gap-4">
 				<div
-					class="flex min-w-0 flex-[1_1_420px] items-center gap-4 max-[640px]:flex-col max-[640px]:items-start max-[640px]:gap-3"
+					class="flex min-w-0 flex-[1_1_420px] items-center gap-4 max-[640px]:flex-col max-[640px]:gap-3"
 				>
 					<div
 						class="grid size-16 shrink-0 place-items-center rounded-xl border border-[#BFD4F2] bg-[#E4F0FF] text-2xl font-bold text-[#124481]"
@@ -75,10 +80,12 @@
 					>
 						{volunteer.first_name.trim().charAt(0) || '?'}
 					</div>
-					<div class="flex min-w-0 flex-col gap-1">
-						<div class="flex flex-wrap items-center gap-2.5 max-[640px]:gap-2">
+					<div class="flex min-w-0 flex-col gap-1 max-[640px]:w-full max-[640px]:gap-2.5">
+						<div
+							class="flex flex-wrap items-center gap-2.5 max-[640px]:justify-center max-[640px]:gap-2"
+						>
 							<h1
-								class="min-w-0 text-[26px] leading-[1.25] font-extrabold break-words text-[#0A2647] max-[640px]:text-[22px]"
+								class="min-w-0 text-[26px] leading-[1.25] font-extrabold break-words text-[#0A2647] max-[640px]:w-full max-[640px]:text-center max-[640px]:text-[22px]"
 							>
 								{fullName}
 							</h1>
@@ -107,7 +114,7 @@
 								{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
 							</span>
 						</div>
-						<p class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+						<p class="flex flex-wrap gap-x-4 gap-y-1 text-sm max-[640px]:justify-center">
 							{@render fact(IdCard, 'รหัสอาสา', volunteer.volunteer_code)}
 							{@render fact(Phone, 'โทร', volunteer.phone || '—')}
 							{@render fact(MapPin, 'ศูนย์', shelterName)}
