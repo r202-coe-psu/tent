@@ -20,6 +20,14 @@ const REF_KIND_LABELS: Record<string, string> = {
 	bulk_return_pool: 'คืนของรวม'
 };
 
+/** The `ref_id` prefixes whose document name holds `text` (any case) — "ใบบริจาค" → `donation`. */
+export function ledgerRefPrefixesByLabel(text: string): string[] {
+	const needle = text.toLowerCase();
+	return Object.keys(REF_KIND_LABELS).filter((prefix) =>
+		REF_KIND_LABELS[prefix].toLowerCase().includes(needle)
+	);
+}
+
 const REF_TAIL_LENGTH = 5;
 
 /** `donation:01M5…YAKTK` → `ใบบริจาค · …YAKTK`, for a ref whose doc cannot be read. */

@@ -1,5 +1,7 @@
 import type { AuthorContext } from '$lib/db/model';
+import type { ViewQuery, ViewRow } from '$lib/db/couch-view';
 import type { LedgerRefDoc } from '../domain/ledger-ref';
+import type { DayRange, LedgerFilter, LedgerMovementCounts } from '../domain/ledger-query';
 import type {
 	DonationCampaign,
 	CampaignInput,
@@ -29,6 +31,15 @@ import type { AuditAction } from '$lib/features/shared';
  * A lot number is never typed by the user (schema.md §2.1).
  */
 export type ReceiveOptions = { issueLotNo?: boolean };
+
+/** One bookmarked read of ledger rows, newest first. */
+export interface LedgerFindPage {
+	entries: StockLedger[];
+	/** Rows CouchDB answered: whether the read came up short is judged on this. */
+	rowCount: number;
+	/** Where the next read continues; `null` when there is nothing to continue from. */
+	bookmark: string | null;
+}
 
 /**
  * Persistence contract for the `operations` feature (stock, campaigns, donations).
@@ -71,6 +82,30 @@ export interface OperationsRepository {
 	 * Bounded by those items, paged by bookmark to the end (never the default `limit` of 25).
 	 */
 	listLedgerByItems(itemIds: readonly string[]): Promise<StockLedger[]>;
+
+	/** One read of the rows `filter` matches, by the `stock-ledger-by-occurred-at` index (CR-281). */
+	findLedgerPage(
+		filter: LedgerFilter,
+		options: { limit: number; bookmark?: string | null }
+	): Promise<LedgerFindPage>;
+
+	/** The bookmark after the first `skip` rows of `filter`, and how many rows there really were. */
+	findLedgerBookmark(
+		filter: LedgerFilter,
+		skip: number
+	): Promise<Pick<LedgerFindPage, 'rowCount' | 'bookmark'>>;
+
+	/**
+	 * Movement counts of a date range from the `stock_ledger_movements` view. `null` when this
+	 * shelter does not have the view version this build reads, which is not the same as zero.
+	 */
+	countLedgerMovements(range: DayRange): Promise<LedgerMovementCounts | null>;
+
+	/** Items that ever had a self-purchased lot; `null` as in {@link countLedgerMovements}. */
+	listSelfPurchasedItemIds(): Promise<string[] | null>;
+
+	/** Rows of one query on a `_design/app` view of this shelter. */
+	readAppView(view: string, query: ViewQuery): Promise<ViewRow[]>;
 
 	/**
 	 * The docs ledger rows point at by `ref_id`. Missing or deleted ids are left out,

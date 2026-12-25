@@ -3,6 +3,7 @@ import {
 	allDocsByType,
 	bulkDocs,
 	bulkDocsDetailed,
+	couchDbFetch,
 	findDocsPage,
 	getDoc,
 	putDocStrict
@@ -11,7 +12,9 @@ import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterCode, getShelterDb } from '$lib/db/shelter';
 import { now, touch, type AuthorContext } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
-import { ConflictError } from '$lib/utils/errors';
+import { queryView, queryViewBatch, type ViewQuery, type ViewRow } from '$lib/db/couch-view';
+import { ConflictError, NotFoundError } from '$lib/utils/errors';
+import { SHELTER_VIEW_MANIFEST } from '$lib/features/shelters';
 import {
 	makeLotReservationDocId,
 	createStockLotReservation,
@@ -85,7 +88,17 @@ import {
 	type CycleCountResult,
 	type CycleCountSubmission
 } from '../domain/cycle-count';
-import type { OperationsRepository, ReceiveOptions } from './operations.repository';
+import type { LedgerFindPage, OperationsRepository, ReceiveOptions } from './operations.repository';
+import {
+	buildLedgerFindBody,
+	buildMovementCountQueries,
+	LEDGER_MOVEMENTS_VIEW,
+	readMovementCounts,
+	SELF_PURCHASED_ITEMS_QUERY,
+	type DayRange,
+	type LedgerFilter,
+	type LedgerMovementCounts
+} from '../domain/ledger-query';
 import { isLedgerRefDoc, type LedgerRefDoc } from '../domain/ledger-ref';
 import { supplyRepository, type SupplyItem } from '$lib/features/supply';
 import {
@@ -254,6 +267,58 @@ export class OperationsRemoteRepository implements OperationsRepository {
 			}
 			bookmark = page.bookmark;
 		}
+	}
+
+	async findLedgerPage(
+		filter: LedgerFilter,
+		options: { limit: number; bookmark?: string | null }
+	): Promise<LedgerFindPage> {
+		const page = await findDocsPage<StockLedger>(this.dbName, buildLedgerFindBody(filter, options));
+		return {
+			entries: page.docs.filter(isStockLedger),
+			rowCount: page.docs.length,
+			// An empty answer's bookmark can be "nil", which would start over from the first row.
+			bookmark: page.docs.length > 0 ? page.bookmark : null
+		};
+	}
+
+	async findLedgerBookmark(
+		filter: LedgerFilter,
+		skip: number
+	): Promise<Pick<LedgerFindPage, 'rowCount' | 'bookmark'>> {
+		const page = await findDocsPage<{ _id: string }>(
+			this.dbName,
+			buildLedgerFindBody(filter, { limit: skip, fields: ['_id'] })
+		);
+		return { rowCount: page.docs.length, bookmark: page.docs.length > 0 ? page.bookmark : null };
+	}
+
+	async countLedgerMovements(range: DayRange): Promise<LedgerMovementCounts | null> {
+		const results = await this.readMovementsView(buildMovementCountQueries(range));
+		return results && readMovementCounts(results);
+	}
+
+	async listSelfPurchasedItemIds(): Promise<string[] | null> {
+		const results = await this.readMovementsView([SELF_PURCHASED_ITEMS_QUERY]);
+		return results && results[0].map((row) => String((row.key as unknown[])[2]));
+	}
+
+	/** `null` when `_design/app` is missing or another version: its rows cannot be trusted. */
+	private async readMovementsView(queries: readonly ViewQuery[]): Promise<ViewRow[][] | null> {
+		try {
+			const [design, results] = await Promise.all([
+				couchDbFetch<{ tent_view?: { version?: number } }>(this.dbName, '/_design/app'),
+				queryViewBatch(this.dbName, LEDGER_MOVEMENTS_VIEW, queries)
+			]);
+			return design.tent_view?.version === SHELTER_VIEW_MANIFEST.version ? results : null;
+		} catch (e) {
+			if (e instanceof NotFoundError) return null;
+			throw e;
+		}
+	}
+
+	readAppView(view: string, query: ViewQuery): Promise<ViewRow[]> {
+		return queryView(this.dbName, view, query);
 	}
 
 	async listLedgerRefDocs(refIds: readonly string[]): Promise<LedgerRefDoc[]> {
