@@ -5,9 +5,15 @@
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Truck from '@lucide/svelte/icons/truck';
 	import ShoppingCart from '@lucide/svelte/icons/shopping-cart';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import LedgerLoading from './ledger-loading.svelte';
 	import type { DaySummaryCard, LedgerGroup } from './ledger-view';
 
-	let { cards, label }: { cards: DaySummaryCard[]; label: string } = $props();
+	let {
+		cards,
+		label,
+		loading = false
+	}: { cards: DaySummaryCard[]; label: string; loading?: boolean } = $props();
 
 	const TONE: Record<LedgerGroup, { number: string; icon: string; Icon: Component }> = {
 		in: { number: 'text-emerald-800', icon: 'text-emerald-600', Icon: ArrowDownToLine },
@@ -18,7 +24,11 @@
 	};
 </script>
 
-<section aria-label={label} class="grid grid-cols-2 gap-2.5 md:grid-cols-5 xl:gap-3">
+<section
+	aria-label={label}
+	aria-busy={loading}
+	class="grid grid-cols-2 gap-2.5 md:grid-cols-5 xl:gap-3"
+>
 	{#each cards as card (card.group)}
 		{@const tone = TONE[card.group]}
 		<div
@@ -28,8 +38,18 @@
 				<span class="text-sm font-semibold text-slate-700">{card.label}</span>
 				<tone.Icon class="h-4 w-4 shrink-0 {tone.icon}" aria-hidden="true" />
 			</span>
-			<span class="text-2xl font-bold tabular-nums xl:text-3xl {tone.number}">{card.count}</span>
-			<span class="hidden text-xs text-slate-500 xl:block">{card.hint}</span>
+			{#if loading}
+				<Skeleton class="h-8 w-14 xl:h-9" />
+				<Skeleton class="hidden h-4 w-28 xl:block" />
+			{:else}
+				<span class="text-2xl font-bold tabular-nums xl:text-3xl {tone.number}">
+					{card.count ?? '—'}
+				</span>
+				<span class="hidden text-xs text-slate-500 xl:block">{card.hint}</span>
+			{/if}
 		</div>
 	{/each}
+	{#if loading}
+		<div class="col-span-full"><LedgerLoading /></div>
+	{/if}
 </section>

@@ -102,13 +102,18 @@ describe('mergeLedgerParams', () => {
 });
 
 describe('resolveDayRange', () => {
-	const now = new Date(2026, 9, 2, 12, 0);
+	const now = new Date('2026-10-02T12:00:00+07:00');
 
-	it('today = one local day', () => {
+	it('today = one Bangkok day', () => {
 		expect(resolveDayRange(LEDGER_URL_DEFAULTS, now)).toEqual({
 			from: '2026-10-02',
 			to: '2026-10-02'
 		});
+	});
+
+	it('starts the new day at Bangkok midnight', () => {
+		const justAfter = new Date('2026-10-02T17:00:00.000Z');
+		expect(resolveDayRange(LEDGER_URL_DEFAULTS, justAfter).from).toBe('2026-10-03');
 	});
 
 	it('7d and 30d include today', () => {

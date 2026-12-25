@@ -5,20 +5,29 @@
 	import { toast } from 'svelte-sonner';
 	import Clock from '@lucide/svelte/icons/clock';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import PaginationControls from '$lib/components/pagination-controls.svelte';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { useSupplyItems } from '$lib/features/supply';
 	import { useItemMasters, formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getShelterCode } from '$lib/db/shelter';
-	import { useLedger, useLedgerRefLabels } from '../../application/queries';
+	import {
+		useHasLedger,
+		useLedgerDonorSearch,
+		useLedgerMovementCounts,
+		useLedgerPage,
+		useLedgerRefLabels
+	} from '../../application/queries';
+	import { donorNameKey, DONOR_SEARCH_MAX } from '../../application/ledger-donor-search';
 	import { useStoragePoints } from '../../application/use-storage-points.svelte';
-	import { clampPage, pageSlice } from '../stock/stock-view';
+	import { ledgerSearchText, totalMovements, type LedgerFilter } from '../../domain/ledger-query';
 	import DaySummaryCards from './day-summary-cards.svelte';
+	import LedgerExportButton from './ledger-export.svelte';
 	import LedgerFilters from './ledger-filters.svelte';
+	import LedgerLoading from './ledger-loading.svelte';
+	import LedgerPager from './ledger-pager.svelte';
 	import LedgerRowView from './ledger-row.svelte';
 	import LedgerCard from './ledger-card.svelte';
 	import SelfPurchasedSummary from './self-purchased-summary.svelte';
-	import { downloadCsv } from '$lib/utils/download-csv';
 	import {
 		LEDGER_PAGE_SIZE,
 		mergeLedgerParams,
@@ -27,17 +36,14 @@
 		type LedgerUrlState
 	} from './ledger-url-state';
 	import {
-		buildLedgerRows,
 		dayHeading,
-		filterByRange,
-		filterLedger,
 		groupByDay,
-		ledgerToCsv,
-		summarizeRows,
+		resolveLedgerSearch,
+		summaryCards,
+		toLedgerRow,
 		type LedgerLookup
 	} from './ledger-view';
 
-	const ledgerQuery = useLedger();
 	const itemsQuery = useSupplyItems();
 	const itemMastersQuery = useItemMasters(() => getShelterCode());
 	const unitsQuery = useUnitsOfMeasure();
@@ -67,8 +73,58 @@
 		return names;
 	});
 
+	const range = $derived(resolveDayRange(urlState));
+	// Arrays, not `||`: svelte-query only refreshes a prop that was read before it changed.
+	const itemsLoading = $derived([itemsQuery.isLoading, itemMastersQuery.isLoading].some(Boolean));
+
+	// A ledger row holds ids, so a search text is first looked up: donor names in CouchDB, items and
+	// storage points in the lists already read. The rows wait until every part is there.
+	const searchText = $derived(ledgerSearchText(urlState.q));
+	const nameKey = $derived(donorNameKey(searchText));
+	let donorProgress = $state.raw({ nameKey: '', rowsRead: 0 });
+	const donorSearch = useLedgerDonorSearch(
+		() => nameKey,
+		(key, rowsRead) => (donorProgress = { nameKey: key, rowsRead })
+	);
+	const donorRowsRead = $derived(donorProgress.nameKey === nameKey ? donorProgress.rowsRead : 0);
+
+	const namesLoading = $derived([itemsLoading, storagePoints.isLoading].some(Boolean));
+	const namesFailed = $derived(
+		[itemsQuery.isError, itemMastersQuery.isError, storagePoints.isError].some(Boolean)
+	);
+	const searchFailed = $derived(searchText !== '' && (donorSearch.isError || namesFailed));
+	// No key, no lookup: a text of nothing but spaces names no donor.
+	const donationIds = $derived(nameKey === '' ? [] : donorSearch.data?.ids);
+
+	const filter = $derived.by<LedgerFilter | null>(() => {
+		const base = { range, type: urlState.type, reason: urlState.reason };
+		if (!searchText) return { ...base, search: null };
+		if (searchFailed || namesLoading || !donationIds) return null;
+		return {
+			...base,
+			search: resolveLedgerSearch(searchText, {
+				itemNames,
+				points: storagePoints.points,
+				donationIds
+			})
+		};
+	});
+
+	const pageQuery = useLedgerPage(
+		() => filter,
+		() => urlState.page,
+		LEDGER_PAGE_SIZE
+	);
+	const noRows = $derived(!!pageQuery.data && pageQuery.data.entries.length === 0);
+	const hasLedger = useHasLedger(() => noRows);
+
+	const listFailed = $derived(searchFailed || pageQuery.isError || (noRows && hasLedger.isError));
+	const listLoading = $derived(
+		!pageQuery.data || itemsLoading || (noRows && hasLedger.data === undefined)
+	);
+
 	const refLabelsQuery = useLedgerRefLabels(() =>
-		(ledgerQuery.data ?? []).flatMap((entry) => (entry.ref_id ? [entry.ref_id] : []))
+		(pageQuery.data?.entries ?? []).flatMap((entry) => (entry.ref_id ? [entry.ref_id] : []))
 	);
 
 	const lookup = $derived<LedgerLookup>({
@@ -78,80 +134,90 @@
 		refLabel: (refId) => refLabelsQuery.data?.get(refId) ?? undefined
 	});
 
-	const allRows = $derived(buildLedgerRows(ledgerQuery.data ?? [], lookup));
-	const range = $derived(resolveDayRange(urlState));
-	// The cards describe the whole range; the type chips and search only narrow the list below.
-	const inRange = $derived(filterByRange(allRows, range));
-	const cards = $derived(summarizeRows(inRange));
-	const filtered = $derived(
-		filterLedger(allRows, {
-			range,
-			type: urlState.type,
-			reason: urlState.reason,
-			q: urlState.q
-		})
-	);
+	const rows = $derived((pageQuery.data?.entries ?? []).map((entry) => toLedgerRow(entry, lookup)));
+	const groups = $derived(groupByDay(rows));
 
-	const currentPage = $derived(clampPage(urlState.page, filtered.length, LEDGER_PAGE_SIZE));
-	const pageRows = $derived(pageSlice(filtered, currentPage, LEDGER_PAGE_SIZE));
-	const groups = $derived(groupByDay(pageRows));
-	const rangeStart = $derived(filtered.length === 0 ? 0 : (currentPage - 1) * LEDGER_PAGE_SIZE + 1);
-	const rangeEnd = $derived(Math.min(currentPage * LEDGER_PAGE_SIZE, filtered.length));
-
-	const isLoading = $derived(
-		ledgerQuery.isLoading || itemsQuery.isLoading || itemMastersQuery.isLoading
+	// The cards describe the whole range; the type filter and search only narrow the list below.
+	const countsQuery = useLedgerMovementCounts(() => range);
+	const counts = $derived(countsQuery.isError ? null : (countsQuery.data ?? null));
+	const total = $derived(
+		counts && !searchText ? totalMovements(counts, urlState.type, urlState.reason) : null
 	);
 	const summaryLabel = $derived(urlState.range === 'today' ? 'สรุปวันนี้' : 'สรุปช่วงที่เลือก');
 
-	function exportCsv() {
-		if (filtered.length === 0) {
-			toast.error('ไม่มีรายการให้ส่งออก');
-			return;
-		}
-		const span = [range.from, range.to].filter(Boolean).join('_') || 'all';
-		downloadCsv(`stock-movements-${span}.csv`, ledgerToCsv(filtered));
-		toast.success('ส่งออกรายการแล้ว');
-	}
+	$effect(() => {
+		if (listFailed) toast.error('โหลดรายการเคลื่อนไหวคลังไม่สำเร็จ', { id: 'ledger-list' });
+	});
+
+	const summaryMissing = $derived(
+		countsQuery.isError || (countsQuery.isSuccess && countsQuery.data === null)
+	);
+	let toldSummaryMissing = false;
+	$effect(() => {
+		if (!summaryMissing || toldSummaryMissing) return;
+		toldSummaryMissing = true;
+		toast.error('ข้อมูลสรุปยังไม่พร้อม การ์ดและจำนวนรวมจึงยังไม่แสดง');
+	});
 
 	const HEAD_CLASS = 'px-4 py-3 text-sm font-semibold text-slate-600';
 </script>
 
 <div class="space-y-4">
-	{#if ledgerQuery.isError}
-		<p class="text-sm font-semibold text-destructive" role="alert">
-			เกิดข้อผิดพลาด: {ledgerQuery.error?.message}
-		</p>
-	{:else}
-		<DaySummaryCards {cards} label={summaryLabel} />
+	<DaySummaryCards
+		cards={summaryCards(counts)}
+		label={summaryLabel}
+		loading={countsQuery.isPending}
+	/>
 
-		<SelfPurchasedSummary
-			ledger={ledgerQuery.data ?? []}
-			itemName={lookup.itemName}
-			unitLabel={lookup.unitLabel}
-		/>
+	<SelfPurchasedSummary itemName={lookup.itemName} unitLabel={lookup.unitLabel} />
 
-		<section class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-			<LedgerFilters state={urlState} onchange={updateUrl} onexport={exportCsv} />
+	<section class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
+		<LedgerFilters state={urlState} onchange={updateUrl}>
+			{#snippet searchNote()}
+				{#if donorSearch.isError}
+					<p class="text-sm font-semibold text-destructive" role="alert">
+						ค้นชื่อผู้บริจาคไม่สำเร็จ จึงยังแสดงผลค้นหาไม่ได้ กรุณาโหลดหน้าใหม่
+					</p>
+				{:else if donorSearch.isLoading}
+					<LedgerLoading
+						message={donorRowsRead > 0
+							? `กำลังค้นชื่อผู้บริจาค… อ่านแล้ว ${donorRowsRead.toLocaleString('th-TH')} รายการ…`
+							: 'กำลังค้นชื่อผู้บริจาค…'}
+					/>
+				{:else if donorSearch.data?.truncated}
+					<p class="text-xs text-amber-800" role="note">
+						ผลค้นชื่อผู้บริจาคแสดงจากใบบริจาค {DONOR_SEARCH_MAX.toLocaleString('th-TH')} ใบล่าสุดที่ตรง
+						พิมพ์ชื่อให้เจาะจงขึ้นเพื่อดูใบเก่ากว่า
+					</p>
+				{/if}
+			{/snippet}
+			{#snippet actions()}
+				<LedgerExportButton {filter} {lookup} disabled={listLoading || listFailed} />
+			{/snippet}
+		</LedgerFilters>
 
-			{#if isLoading}
+		{#if listFailed}
+			<p class="p-6 text-center text-sm font-semibold text-destructive" role="alert">
+				โหลดรายการเคลื่อนไหวคลังไม่สำเร็จ ตรวจสอบเครือข่ายแล้วโหลดหน้าใหม่
+			</p>
+		{:else if noRows && !listLoading}
+			<div class="flex flex-col items-center justify-center p-10 text-center">
+				<Clock class="mb-3 h-10 w-10 text-slate-300" aria-hidden="true" />
+				<p class="text-sm font-medium text-slate-600">
+					{hasLedger.data ? 'ไม่พบรายการตามตัวกรองที่เลือก' : 'ยังไม่มีรายการเคลื่อนไหวคลังในระบบ'}
+				</p>
+				<p class="mt-1 text-xs text-slate-500">
+					{hasLedger.data
+						? 'ลองเปลี่ยนช่วงเวลา ประเภท หรือคำค้นหา'
+						: 'ทำรายการ "รับเข้า" เพื่อเริ่มบันทึกประวัติคลัง'}
+				</p>
+			</div>
+		{:else}
+			{#if listLoading}
 				<div class="space-y-2 p-4" aria-busy="true">
-					{#each [0, 1, 2] as i (i)}
-						<div class="h-12 animate-pulse rounded-xl bg-slate-100"></div>
+					{#each [0, 1, 2, 3, 4] as i (i)}
+						<Skeleton class="h-12 rounded-xl" />
 					{/each}
-				</div>
-			{:else if filtered.length === 0}
-				<div class="flex flex-col items-center justify-center p-10 text-center">
-					<Clock class="mb-3 h-10 w-10 text-slate-300" aria-hidden="true" />
-					<p class="text-sm font-medium text-slate-600">
-						{allRows.length === 0
-							? 'ยังไม่มีรายการเคลื่อนไหวคลังในระบบ'
-							: 'ไม่พบรายการตามตัวกรองที่เลือก'}
-					</p>
-					<p class="mt-1 text-xs text-slate-500">
-						{allRows.length === 0
-							? 'ทำรายการ "รับเข้า" เพื่อเริ่มบันทึกประวัติคลัง'
-							: 'ลองเปลี่ยนช่วงเวลา ประเภท หรือคำค้นหา'}
-					</p>
 				</div>
 			{:else}
 				<!-- md+: one table, one <tbody> per day -->
@@ -196,20 +262,18 @@
 						</section>
 					{/each}
 				</div>
-
-				<div
-					class="flex flex-col items-center justify-between gap-2 border-t border-slate-200/80 p-3 sm:flex-row"
-				>
-					<span class="text-sm text-slate-600">
-						แสดง {rangeStart}–{rangeEnd} จาก {filtered.length} รายการ
-					</span>
-					<PaginationControls
-						bind:page={() => currentPage, (p) => updateUrl({ page: p })}
-						count={filtered.length}
-						perPage={LEDGER_PAGE_SIZE}
-					/>
-				</div>
 			{/if}
-		</section>
-	{/if}
+
+			<LedgerPager
+				page={pageQuery.data?.page ?? urlState.page}
+				perPage={LEDGER_PAGE_SIZE}
+				rowCount={rows.length}
+				hasNext={pageQuery.data?.hasNext ?? false}
+				{total}
+				totalLoading={!searchText && countsQuery.isPending}
+				loading={listLoading}
+				onpage={(next) => updateUrl({ page: next })}
+			/>
+		{/if}
+	</section>
 </div>
