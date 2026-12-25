@@ -20,7 +20,7 @@ import {
 	revokeCoordinatorGrants,
 	type ShelterVolunteerAccount
 } from '$lib/server/user-service';
-import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
+import { canAccessVolunteerBackoffice, isShelterManager, isSystemAdmin } from '$lib/auth/roles';
 import { normalizeThaiPhone } from '$lib/db/model';
 import { isVolunteerMobile } from '../domain/phone';
 import { identityVerificationStatus } from '../domain/verification';
@@ -145,6 +145,21 @@ function coordinatorShelter(caller: Pick<Caller, 'roles'>, requested: unknown): 
 	return code;
 }
 
+/**
+ * The shelter timed grants are read, issued or taken back in. SA in any shelter and the shelter's
+ * own manager may too (CR-221 decision 2026-12-25), under the coordinator's roles, identity check
+ * and 7-day limit; they must name the shelter. Everyone else is resolved as a coordinator.
+ */
+function grantShelter(caller: Pick<Caller, 'roles'>, requested: unknown): string {
+	const code = asString(requested);
+	if (isSystemAdmin(caller.roles)) {
+		if (!code) throw new ServiceError('VALIDATION', 'shelter_code is required');
+		return code;
+	}
+	if (code && isShelterManager(caller.roles, code)) return code;
+	return coordinatorShelter(caller, requested);
+}
+
 /** The volunteer's own account already holds a coordinator grant in this shelter. */
 async function holdsGrantHere(
 	shelterCode: string,
@@ -160,8 +175,8 @@ async function holdsGrantHere(
 }
 
 /**
- * A `volunteer_coordinator` gives a volunteer system access (#955, #879 item 2). Every rule is
- * enforced here, not in the UI: own shelter only (from the session), the coordinator roles (`COORDINATOR_GRANTABLE_CAPABILITIES`), identity
+ * A `volunteer_coordinator`, or SA / the shelter's manager who picks an expiry ({@link grantShelter}),
+ * gives a volunteer system access (#955, #879 item 2). Every rule is enforced here, not in the UI: own shelter only (from the session), the coordinator roles (`COORDINATOR_GRANTABLE_CAPABILITIES`), identity
  * verified in this shelter, and a required expiry within
  * 7 days. `roles` is the whole set after the save and is checked and written once (#1755).
  * Authorization runs first; the existing-account rules run in `grantCoordinatorRoles`.
@@ -171,9 +186,9 @@ export async function grantVolunteerAccessAsCoordinator(
 	input: CoordinatorGrantInput,
 	now: Date = new Date()
 ): Promise<{ created: boolean; unchanged: boolean; name: string }> {
-	const shelterCode = coordinatorShelter(caller, input.shelter_code);
+	const shelterCode = grantShelter(caller, input.shelter_code);
 
-	const roles = requestedRoles(input, 'A coordinator may not grant this role');
+	const roles = requestedRoles(input, 'This role may not be granted with an expiry');
 	const expiryError = grantExpiryError(input.expires_on, now);
 	if (expiryError) throw new ServiceError('VALIDATION', expiryError);
 	const email = asString(input.email).toLowerCase();
@@ -224,7 +239,7 @@ export async function grantVolunteerAccessAsCoordinator(
 }
 
 /**
- * A coordinator takes back coordinator grants in their shelter (CR-221 FR-17), whoever issued them.
+ * A coordinator, SA or the shelter's manager takes back timed grants in the shelter (CR-221 FR-17), whoever issued them.
  * Same caller scope as the grant; the account is named like the grant names it (`email` +
  * `volunteer_id`). A role a manager gave (no grant) is 403 and nothing is written.
  */
@@ -232,8 +247,8 @@ export async function revokeVolunteerAccessAsCoordinator(
 	caller: Pick<Caller, 'name' | 'roles'>,
 	input: CoordinatorRevokeInput
 ): Promise<void> {
-	const shelterCode = coordinatorShelter(caller, input.shelter_code);
-	const roles = requestedRoles(input, 'A coordinator may not revoke this role');
+	const shelterCode = grantShelter(caller, input.shelter_code);
+	const roles = requestedRoles(input, 'This role is not a timed grant');
 	const email = asString(input.email).toLowerCase();
 	const volunteerId = asString(input.volunteer_id);
 	if (!email || !volunteerId) {
@@ -356,7 +371,7 @@ export async function listVolunteerGrantsAsCoordinator(
 	caller: Pick<Caller, 'name' | 'roles'>,
 	input: Pick<CoordinatorGrantInput, 'shelter_code' | 'volunteer_id'>
 ): Promise<VolunteerAccessView> {
-	const shelterCode = coordinatorShelter(caller, input.shelter_code);
+	const shelterCode = grantShelter(caller, input.shelter_code);
 	const volunteerId = asString(input.volunteer_id);
 	if (!volunteerId) throw new ServiceError('VALIDATION', 'volunteer_id is required');
 	const volunteer = await readVolunteer(shelterCode, volunteerId);

@@ -582,10 +582,112 @@ describe('VolunteerAccessDialog with several roles (#1755)', () => {
 });
 
 describe('VolunteerAccessDialog for a shelter manager', () => {
-	it('keeps the full form: no expiry field', async () => {
-		await render(MANAGER);
+	const expiryBox = () =>
+		document.body.querySelector<HTMLButtonElement>('[id^="volunteer-access-has-expiry-volunteer"]');
+	const toggleExpiry = async () => {
+		expiryBox()!.click();
+		await settle();
+	};
+	const SYSTEM_ADMIN = ['system_admin'];
 
+	it('gives the role for good by default: the expiry box is off and shows no picker', async () => {
+		mocks.grantFull.mockResolvedValue({ created: true, roleAdded: false });
+		await render(MANAGER);
+		expect(expiryBox()!.getAttribute('aria-checked')).toBe('false');
 		expect(expiryButton()).toBeNull();
+
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantFull).toHaveBeenCalled();
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['shelter manager', MANAGER],
+		['system admin', SYSTEM_ADMIN]
+	])('lets a %s give several roles until a chosen day', async (_label, roles) => {
+		await render(roles);
+		await pickRole('registration_staff');
+		await toggleExpiry();
+		// The role picked before the box was ticked stays picked.
+		expect(checkedRoles()).toEqual(['registration_staff']);
+		await fillCredentials();
+		await pickRole('kitchen_staff');
+		await pickExpiry(grantExpiryRange().max);
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantLimited).toHaveBeenCalledWith(
+			expect.objectContaining({ _id: volunteer._id }),
+			expect.objectContaining({
+				roles: ['registration_staff', 'kitchen_staff'],
+				expires_on: grantExpiryRange().max,
+				password: '0812345678'
+			})
+		);
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('asks for the day once the box is ticked, and never falls back to a permanent role', async () => {
+		await render(MANAGER);
+		await toggleExpiry();
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(toast.error).toHaveBeenCalledWith('กรุณาเลือกวันหมดอายุ');
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('clears and disables a role that cannot carry an expiry', async () => {
+		await render(MANAGER);
+		await pickRole('volunteer_coordinator');
+		await toggleExpiry();
+
+		const box = roleControls().find((r) => r.id.endsWith('-volunteer_coordinator'))!;
+		expect(box.disabled).toBe(true);
+		expect(checkedRoles()).toEqual([]);
+		expect(document.body.textContent).toContain('บทบาทนี้กำหนดวันหมดอายุไม่ได้');
+	});
+
+	it('starts on the grants the account already holds, so a save never drops one unseen', async () => {
+		mocks.grants = {
+			email: 'vol@example.com',
+			has_account: true,
+			grants: [
+				{
+					role: 'kitchen_staff',
+					expires_at: '2099-01-01T16:59:59.999Z',
+					granted_by: 'coord@example.com',
+					mine: false
+				}
+			],
+			permanent_roles: [],
+			last_ended: null
+		};
+		await render(MANAGER, { user_name: 'vol@example.com' } as Partial<Volunteer>);
+		await toggleExpiry();
+		expect(checkedRoles()).toEqual(['kitchen_staff']);
+	});
+
+	it('goes back to one permanent role when the box is cleared', async () => {
+		await render(MANAGER);
+		await toggleExpiry();
+		await pickRole('registration_staff');
+		await toggleExpiry();
+		expect(expiryButton()).toBeNull();
+		expect(checkedRoles()).toEqual([]);
+	});
+
+	it('is not offered to a coordinator, whose access always ends', async () => {
+		await render(COORDINATOR);
+		expect(expiryBox()).toBeNull();
+		expect(expiryButton()).not.toBeNull();
 	});
 });
 

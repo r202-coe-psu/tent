@@ -93,6 +93,11 @@ function couch(local: Record<string, unknown>, others: Record<string, unknown[]>
 const grant = (input = body(), caller: { name: string; roles: string[] } = COORDINATOR) =>
 	grantVolunteerAccessAsCoordinator(caller, input, NOW);
 
+const MANAGERS: [string, { name: string; roles: string[] }][] = [
+	['the shelter manager', { name: 'sm01', roles: ['shelter:SH001', 'SH001:shelter_manager'] }],
+	['a system admin', { name: 'sa01', roles: ['system_admin'] }]
+];
+
 beforeEach(() => {
 	vi.clearAllMocks();
 	grantCoordinatorRoles.mockResolvedValue({ created: true, unchanged: false });
@@ -149,14 +154,50 @@ describe('grantVolunteerAccessAsCoordinator', () => {
 		it.each([
 			['another shelter', ['shelter:SH002', 'SH002:volunteer_coordinator']],
 			['no coordinator role', ['shelter:SH001', 'SH001:registration_staff']],
-			['shelter manager only', ['shelter:SH001', 'SH001:shelter_manager']],
-			['system admin', ['system_admin']],
+			['the manager role of another shelter', ['shelter:SH002', 'SH002:shelter_manager']],
 			['nothing', []]
 		])('rejects a caller with %s', async (_label, roles) => {
 			await expect(grant(body(), { name: 'x', roles })).rejects.toMatchObject({
 				code: 'FORBIDDEN'
 			});
 			expect(grantCoordinatorRoles).not.toHaveBeenCalled();
+		});
+
+		// CR-221 decision 2026-12-25: SA / SM may end the access they give on a chosen day.
+		describe.each(MANAGERS)('issued by %s', (_label, caller) => {
+			it('writes every timed grant in their name', async () => {
+				await grant(body({ role: undefined, roles: ['kitchen_staff', 'pr_staff'] }), caller);
+				const { grants } = grantCoordinatorRoles.mock.calls[0][0];
+				expect(grants.map((g: { role: string }) => g.role)).toEqual(['kitchen_staff', 'pr_staff']);
+				for (const g of grants) {
+					expect(g).toMatchObject({
+						shelter_code: 'SH001',
+						granted_by: caller.name,
+						expires_at: '2026-10-31T16:59:59.999Z'
+					});
+				}
+			});
+
+			it.each([
+				['an expiry past 7 days', { expires_on: '2026-11-05' }, 'VALIDATION'],
+				['no expiry', { expires_on: undefined }, 'VALIDATION'],
+				['a role that carries no expiry', { role: 'volunteer_coordinator' }, 'FORBIDDEN']
+			])('refuses %s', async (_case, over, code) => {
+				await expect(grant(body(over), caller)).rejects.toMatchObject({ code });
+				expect(grantCoordinatorRoles).not.toHaveBeenCalled();
+			});
+
+			it('refuses a volunteer not verified here', async () => {
+				couch(unverified());
+				await expect(grant(body(), caller)).rejects.toMatchObject({ code: 'VALIDATION' });
+				expect(grantCoordinatorRoles).not.toHaveBeenCalled();
+			});
+		});
+
+		it('needs a system admin to name the shelter', async () => {
+			await expect(
+				grant(body({ shelter_code: undefined }), { name: 'sa01', roles: ['system_admin'] })
+			).rejects.toMatchObject({ code: 'VALIDATION' });
 		});
 
 		it('rejects a shelter the coordinator does not hold', async () => {
@@ -465,14 +506,21 @@ describe('revokeVolunteerAccessAsCoordinator', () => {
 		['another shelter', input({ shelter_code: 'SH002' }), COORDINATOR],
 		['a role the coordinator may not grant', input({ role: 'kiosk_staff' }), COORDINATOR],
 		[
-			'a shelter manager',
+			'the manager of another shelter',
 			input(),
-			{ name: 'm', roles: ['shelter:SH001', 'SH001:shelter_manager'] }
+			{ name: 'm', roles: ['shelter:SH002', 'SH002:shelter_manager'] }
 		],
 		['no roles', input(), { name: 'x', roles: [] }]
 	])('refuses %s with 403 and writes nothing', async (_label, i, caller) => {
 		await expect(revoke(i, caller)).rejects.toMatchObject({ code: 'FORBIDDEN' });
 		expect(revokeCoordinatorGrants).not.toHaveBeenCalled();
+	});
+
+	it.each(MANAGERS)('lets %s take a timed grant back', async (_label, caller) => {
+		await revoke(input(), caller);
+		expect(revokeCoordinatorGrants).toHaveBeenCalledWith(
+			expect.objectContaining({ shelter_code: 'SH001', actor: caller.name })
+		);
 	});
 
 	it('needs the account and the volunteer', async () => {
@@ -531,6 +579,18 @@ describe('listVolunteerGrantsAsCoordinator', () => {
 			volunteer_id: 'volunteer:V1',
 			shelter_code: 'SH001'
 		});
+	});
+
+	it.each(MANAGERS)('shows %s the grants a save would replace', async (_label, caller) => {
+		couch(volunteer({ user_name: 'vol@example.com' }));
+		readVolunteerAccount.mockResolvedValue({
+			exists: true,
+			grants: [stored('staff03')],
+			permanent_roles: []
+		});
+		expect((await list(undefined, caller)).grants).toMatchObject([
+			{ role: 'kitchen_staff', granted_by: 'staff03', mine: false }
+		]);
 	});
 
 	it('has nothing to read for a profile without an account', async () => {
