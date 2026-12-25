@@ -707,7 +707,7 @@
 			<strong class="text-[#0F172A]">{source.label}</strong>
 			จะย้ายมาอยู่ใน <strong class="text-[#0F172A]">{household.label}</strong>
 			จากนั้นครอบครัวเดิมจะเปิดดูได้อย่างเดียว
-			{#if source.assets?.description?.trim()}
+			{#if hasBelongings(source.assets)}
 				รายการของมีค่าไม่ถูกย้ายมาด้วย ดูได้ที่ครอบครัวเดิม
 			{/if}
 		</HouseholdConfirmDialog>

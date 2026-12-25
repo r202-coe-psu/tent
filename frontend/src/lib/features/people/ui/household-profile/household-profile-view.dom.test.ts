@@ -616,6 +616,16 @@ describe('belongings, vehicles and pets', () => {
 	}
 	const expectSaved = (patch: Partial<Household>) =>
 		expect(mocks.patchHousehold).toHaveBeenCalledExactlyOnceWith({ id: HOUSEHOLD_ID, patch });
+	async function pick() {
+		const input = dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
+		Object.defineProperty(input, 'files', {
+			configurable: true,
+			value: [new File(['x'], 'pet.png', { type: 'image/png' })]
+		});
+		input.dispatchEvent(new Event('change', { bubbles: true }));
+		await settle();
+	}
+	const alertText = () => dialog()!.querySelector('[role="alert"]')?.textContent ?? '';
 	const GROUP = { species: 'cat' as const, count: 2, notes: 'ชื่อ:ส้ม|ลายส้ม', image_url: 'cats' };
 	const RABBIT = {
 		species: 'other' as const,
@@ -766,15 +776,6 @@ describe('belongings, vehicles and pets', () => {
 	it('uploads, replaces and removes a photo, and says when an upload fails', async () => {
 		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT] })] });
 		await click('แก้ไขสัตว์เลี้ยง', panel());
-		const pick = async () => {
-			const input = dialog()!.querySelector<HTMLInputElement>('input[type="file"]')!;
-			Object.defineProperty(input, 'files', {
-				configurable: true,
-				value: [new File(['x'], 'pet.png', { type: 'image/png' })]
-			});
-			input.dispatchEvent(new Event('change', { bubbles: true }));
-			await settle();
-		};
 		mocks.saveImage.mockRejectedValueOnce(new Error('offline'));
 		await pick();
 		expect(dialog()!.querySelector('[role="alert"]')!.textContent).toContain('อัปโหลดรูปไม่สำเร็จ');
@@ -786,6 +787,44 @@ describe('belongings, vehicles and pets', () => {
 		expect(photos(dialog()!)).toEqual(['data:image/png;base64,newphoto']);
 		await click('บันทึก');
 		expectSaved({ pets: [{ ...RABBIT, image_url: 'newphoto' }] });
+	});
+
+	it('shows why a save failed instead of an earlier upload failure', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		mocks.saveImage.mockRejectedValue(new Error('offline'));
+		await pick();
+		expect(alertText()).toContain('อัปโหลดรูปไม่สำเร็จ');
+		mocks.patchHousehold.mockRejectedValueOnce(new Error('เครือข่ายขัดข้อง'));
+		await click('บันทึก');
+		expect(alertText()).toContain('เครือข่ายขัดข้อง');
+		expect(alertText()).not.toContain('อัปโหลดรูปไม่สำเร็จ');
+		// The other way round too: the latest failure is the one shown.
+		await pick();
+		expect(alertText()).toContain('อัปโหลดรูปไม่สำเร็จ');
+	});
+
+	it('drops the upload failure along with the animal it was about', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		mocks.saveImage.mockRejectedValueOnce(new Error('offline'));
+		await pick();
+		await click('ลบสัตว์เลี้ยง');
+		expect(alertText()).toBe('');
+	});
+
+	it('does not add an animal while a photo is uploading', async () => {
+		await render({ query: '?tab=pets', families: [household({ pets: [RABBIT] })] });
+		await click('แก้ไขสัตว์เลี้ยง', panel());
+		let finish!: (image: { _id: string }) => void;
+		mocks.saveImage.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+		const add = () =>
+			all<HTMLButtonElement>('button', dialog()!).find((b) => b.textContent!.trim() === 'สุนัข')!;
+		await pick();
+		expect(add().disabled).toBe(true);
+		finish({ _id: 'newphoto' });
+		await settle();
+		expect(add().disabled).toBe(false);
 	});
 
 	it('keeps the window and its edits when the save fails', async () => {
@@ -964,6 +1003,17 @@ describe('merging and cancelling', () => {
 			})
 		);
 		expect(dialog()).toBeNull();
+	});
+
+	it.each([
+		['a description', { description: 'แฟ้มเอกสาร', image_url: null }, true],
+		['only a photo', { description: '', image_url: 'bags' }, true],
+		['nothing', null, false]
+	])('says belongings stay behind when the source has %s', async (_, assets, warned) => {
+		await render({ families: [household(), { ...twin(), assets }] });
+		await click('ตรวจและรวมครอบครัว');
+		await click('รวม ครอบครัว ใจกล้า');
+		expect(dialog()!.textContent!.includes('รายการของมีค่าไม่ถูกย้ายมาด้วย')).toBe(warned);
 	});
 
 	it('cancels a pre-registration in an in-app window, only for those allowed to', async () => {

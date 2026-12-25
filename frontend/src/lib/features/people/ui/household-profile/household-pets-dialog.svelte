@@ -76,7 +76,13 @@
 		}
 	}
 
+	function remove(id: number) {
+		uploadError = '';
+		drafts = drafts.filter((d) => d.id !== id);
+	}
+
 	async function save() {
+		uploadError = '';
 		const invalid = drafts.find((d) => isMissingSpecies(d) || isMissingCount(d));
 		if (invalid) {
 			showErrors = true;
@@ -108,7 +114,7 @@
 			uploading={uploadingId === draft.id}
 			{showErrors}
 			onPickPhoto={(file) => pickPhoto(draft.id, file)}
-			onRemove={() => (drafts = drafts.filter((d) => d.id !== draft.id))}
+			onRemove={() => remove(draft.id)}
 		/>
 	{:else}
 		<p class={EMPTY_HINT}>ยังไม่มีสัตว์เลี้ยง เลือกชนิดด้านล่างเพื่อเพิ่ม</p>
@@ -117,7 +123,12 @@
 		<h3 class="m-0 text-base font-bold text-[#0F172A]">เพิ่มสัตว์เลี้ยง</h3>
 		<div class="flex flex-wrap gap-2">
 			{#each ADD as { kind, icon: Icon } (kind)}
-				<button type="button" class={SECONDARY_BUTTON} disabled={busy} onclick={() => add(kind)}>
+				<button
+					type="button"
+					class={SECONDARY_BUTTON}
+					disabled={busy || uploadingId !== null}
+					onclick={() => add(kind)}
+				>
 					<Icon class="size-[18px]" aria-hidden="true" />
 					{PET_KIND_LABEL[kind]}
 				</button>
