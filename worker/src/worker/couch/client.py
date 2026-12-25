@@ -72,8 +72,12 @@ class CouchClient:
         response.raise_for_status()
         return response.json()
 
-    async def get_doc(self, database: str, doc_id: str) -> dict[str, Any] | None:
-        response = await self._client.get(_doc_path(database, doc_id))
+    async def get_doc(
+        self, database: str, doc_id: str, *, conflicts: bool = False
+    ) -> dict[str, Any] | None:
+        """The winning revision; ``conflicts`` adds ``_conflicts`` when it has live siblings."""
+        params = {"conflicts": "true"} if conflicts else None
+        response = await self._client.get(_doc_path(database, doc_id), params=params)
         if response.status_code == 404:
             return None
         response.raise_for_status()
@@ -217,17 +221,25 @@ class CouchClient:
         return info.get("update_seq", 0)
 
     async def iter_all_docs(
-        self, database: str, *, prefix: str | None = None, batch_size: int = 500
+        self,
+        database: str,
+        *,
+        prefix: str | None = None,
+        batch_size: int = 500,
+        conflicts: bool = False,
     ) -> AsyncIterator[dict[str, Any]]:
         """Paginate ``_all_docs`` with ``include_docs=true``.
 
-        ``prefix`` reads only the docs whose ``_id`` starts with it."""
+        ``prefix`` reads only the docs whose ``_id`` starts with it. ``conflicts`` adds
+        ``_conflicts`` to each doc that has live sibling revisions."""
         startkey: str | None = None
         while True:
             params: dict[str, Any] = {
                 "include_docs": "true",
                 "limit": batch_size,
             }
+            if conflicts:
+                params["conflicts"] = "true"
             if startkey:
                 params["startkey"] = json.dumps(startkey)
                 params["skip"] = 1

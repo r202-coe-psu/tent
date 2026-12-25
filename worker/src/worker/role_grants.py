@@ -168,11 +168,14 @@ def build_grant_audit(
     grant: dict[str, Any],
     reason: str,
     now: datetime,
+    actor: str = ACTOR,
 ) -> dict[str, Any]:
     """The ``audit`` doc of a revoked grant (schema.md §2.12; draft CR FR-14).
 
     Same envelope as the staff app's ``createAuditEntry``; ``action: other`` because the
     ``audit.action`` enum has no role-grant value, so ``reason`` says what happened.
+    ``actor`` goes to ``context.actor`` only: ``created_by`` stays ``worker``, which is what
+    the audit log screen reads as "the system" rather than a person's account.
     """
     stamp = iso_utc(now)
     return {
@@ -192,7 +195,7 @@ def build_grant_audit(
         "context": {
             "role": grant.get("role"),
             "expires_at": grant.get("expires_at"),
-            "actor": ACTOR,
+            "actor": actor,
             **({"cause": CAUSES[reason]} if reason in CAUSES else {}),
         },
         "occurred_at": stamp,
