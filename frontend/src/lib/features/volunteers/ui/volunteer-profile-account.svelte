@@ -6,15 +6,16 @@
 	 */
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from '$lib/features/people';
 	import { formatThaiMediumDate } from '$lib/utils/date';
 	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { Volunteer } from '../domain/volunteer.schema';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
 	import VolunteerAccountBadge from './volunteer-account-badge.svelte';
 	import VolunteerProfileCard from './volunteer-profile-card.svelte';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
+	import VolunteerProfileEmpty from './volunteer-profile-empty.svelte';
+	import VolunteerProfileLoadError from './volunteer-profile-load-error.svelte';
 
 	let {
 		volunteer,
@@ -41,10 +42,11 @@
 	<Skeleton class="h-40 rounded-xl" />
 {:else if error}
 	<VolunteerProfileCard title="บัญชีผู้ใช้" icon={KeyRound} tone="violet">
-		<div role="alert" class="space-y-2 text-sm text-destructive">
-			<p>โหลดข้อมูลบัญชีไม่สำเร็จ: {error.message}</p>
-			<Button variant="outline" class="min-h-11" onclick={error.retry}>ลองอีกครั้ง</Button>
-		</div>
+		<VolunteerProfileLoadError
+			title="โหลดข้อมูลบัญชีไม่สำเร็จ"
+			message={error.message}
+			onRetry={error.retry}
+		/>
 	</VolunteerProfileCard>
 {:else}
 	<section
@@ -73,7 +75,7 @@
 				</h3>
 				{#if accessStatus.kind === 'active'}
 					<!-- The roles have their own card, so the badge's role chips would say it twice. -->
-					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}>ใช้งานได้</span>
+					<VolunteerProfileChip tone="success" label="ใช้งานได้" />
 				{:else}
 					<VolunteerAccountBadge
 						status={accessStatus}
@@ -93,17 +95,9 @@
 
 	<VolunteerProfileCard title="สิทธิ์ตำแหน่งในศูนย์นี้" icon={ShieldCheck} tone="violet">
 		{#if roles === null}
-			<p
-				class="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-sm text-[#64748B]"
-			>
-				ยังไม่ทราบสิทธิ์ตำแหน่งในศูนย์นี้
-			</p>
+			<VolunteerProfileEmpty title="ยังไม่ทราบสิทธิ์ตำแหน่งในศูนย์นี้" />
 		{:else if roles.length === 0}
-			<p
-				class="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-sm text-[#64748B]"
-			>
-				ไม่มีสิทธิ์ตำแหน่งในศูนย์นี้
-			</p>
+			<VolunteerProfileEmpty title="ไม่มีสิทธิ์ตำแหน่งในศูนย์นี้" />
 		{:else}
 			<ul class="space-y-2">
 				{#each roles as role (role.role)}
@@ -114,14 +108,10 @@
 								{role.expiresAt ? `ถึง ${formatThaiMediumDate(role.expiresAt)}` : 'ไม่มีวันหมดอายุ'}
 							</span>
 						</span>
-						<span
-							class={[
-								PROFILE_CHIP_CLASS,
-								accessStatus.kind === 'active' ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate
-							]}
-						>
-							{accessStatus.kind === 'active' ? 'ใช้งานอยู่' : 'บัญชีปิดอยู่'}
-						</span>
+						<VolunteerProfileChip
+							tone={accessStatus.kind === 'active' ? 'success' : 'neutral'}
+							label={accessStatus.kind === 'active' ? 'ใช้งานอยู่' : 'บัญชีปิดอยู่'}
+						/>
 					</li>
 				{/each}
 			</ul>

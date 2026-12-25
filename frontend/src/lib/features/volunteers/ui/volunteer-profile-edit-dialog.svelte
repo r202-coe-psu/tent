@@ -68,11 +68,12 @@
 	type = 'text'
 )}
 	<div class="space-y-1.5">
-		<Label for="vp-{name}">
+		<Label for="vp-{name}" class="text-sm font-semibold text-slate-700">
 			{label}{#if required}<span class="text-destructive"> *</span>{/if}
 		</Label>
 		<Input
 			id="vp-{name}"
+			class="h-11"
 			{type}
 			bind:value={$formData[name]}
 			aria-invalid={$errors[name] ? true : undefined}

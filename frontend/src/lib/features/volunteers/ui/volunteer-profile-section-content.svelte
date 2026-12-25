@@ -9,6 +9,8 @@
 	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import Building2 from '@lucide/svelte/icons/building-2';
+	import CircleX from '@lucide/svelte/icons/circle-x';
+	import Clock from '@lucide/svelte/icons/clock';
 	import Globe from '@lucide/svelte/icons/globe';
 	import IdCard from '@lucide/svelte/icons/id-card';
 	import Mail from '@lucide/svelte/icons/mail';
@@ -21,7 +23,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { EntityHistory } from '$lib/features/audit-log';
-	import { maskNationalId, PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from '$lib/features/people';
+	import { maskNationalId } from '$lib/features/people';
 	import { formatThaiMediumDate, formatThaiTime } from '$lib/utils/date';
 	import { isVolunteerMobile } from '../domain/phone';
 	import type { JobApplication } from '../domain/job-application.schema';
@@ -42,6 +44,9 @@
 	import type { Volunteer, VolunteerSource } from '../domain/volunteer.schema';
 	import VolunteerProfileAccount from './volunteer-profile-account.svelte';
 	import VolunteerProfileCard from './volunteer-profile-card.svelte';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
+	import VolunteerProfileEmpty from './volunteer-profile-empty.svelte';
+	import VolunteerProfileLoadError from './volunteer-profile-load-error.svelte';
 	import VolunteerProfileWork from './volunteer-profile-work.svelte';
 
 	let {
@@ -109,12 +114,15 @@
 	]);
 
 	const identityStatus = $derived(identityVerificationStatus(volunteer));
+	const IdentityIcon = $derived(
+		{ verified: BadgeCheck, rejected: CircleX, pending: Clock }[identityStatus]
+	);
 	const identityRecord = $derived(volunteer.identity_verification ?? null);
 
 	const SKILL_TONE = {
-		verified: PROFILE_CHIP_TONE.green,
-		rejected: PROFILE_CHIP_TONE.red,
-		pending: PROFILE_CHIP_TONE.amber
+		verified: 'success',
+		rejected: 'danger',
+		pending: 'warning'
 	} as const;
 	const IDENTITY_BOX = {
 		verified: 'border-emerald-200 bg-emerald-50 text-emerald-900',
@@ -190,7 +198,8 @@
 						identityStatus
 					]}"
 				>
-					<p class="min-w-0 font-semibold break-words">
+					<p class="flex min-w-0 items-center gap-2 font-semibold break-words">
+						<IdentityIcon class="size-4 shrink-0" />
 						{VERIFICATION_STATUS_LABEL[identityStatus]}{identityRecord?.reviewed_by
 							? ` โดย ${identityRecord.reviewed_by}`
 							: ''}
@@ -213,21 +222,12 @@
 				{#if skillOptions.kind === 'loading'}
 					{@render loadingRows()}
 				{:else if skillOptions.kind === 'error'}
-					<div role="alert" class="space-y-2 text-sm text-destructive">
-						<p>โหลดข้อมูลไม่สำเร็จ: {skillOptions.message}</p>
-						<Button variant="outline" class="min-h-11" onclick={skillOptions.retry}>
-							ลองอีกครั้ง
-						</Button>
-					</div>
+					<VolunteerProfileLoadError message={skillOptions.message} onRetry={skillOptions.retry} />
 				{:else}
 					{@const skills = resolveVolunteerSkills(volunteer, skillOptions.data)}
 					{@const unresolved = unresolvedSkillValues(volunteer, skillOptions.data)}
 					{#if skills.length === 0 && unresolved.length === 0}
-						<p
-							class="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-sm text-[#64748B]"
-						>
-							ยังไม่ได้ระบุทักษะ
-						</p>
+						<VolunteerProfileEmpty title="ยังไม่ได้ระบุทักษะ" hint="กดรูปดินสอเพื่อเพิ่มทักษะ" />
 					{:else}
 						<ul class="space-y-2">
 							{#each skills as skill (skill.code)}
@@ -237,9 +237,10 @@
 									</span>
 									{#if skill.controlled}
 										{@const status = skillVerificationStatus(volunteer, skill.code)}
-										<span class={[PROFILE_CHIP_CLASS, SKILL_TONE[status]]}>
-											{VERIFICATION_STATUS_LABEL[status]}
-										</span>
+										<VolunteerProfileChip
+											tone={SKILL_TONE[status]}
+											label={VERIFICATION_STATUS_LABEL[status]}
+										/>
 									{/if}
 								</li>
 							{/each}
@@ -272,16 +273,12 @@
 	{#if accessLoading}
 		{@render loadingRows()}
 	{:else if accountsError}
-		<div role="alert" class="space-y-2 text-sm text-destructive">
-			<p>โหลดข้อมูลไม่สำเร็จ: {accountsError.message}</p>
-			<Button variant="outline" class="min-h-11" onclick={accountsError.retry}>ลองอีกครั้ง</Button>
-		</div>
+		<VolunteerProfileLoadError message={accountsError.message} onRetry={accountsError.retry} />
 	{:else if accessStatus.kind === 'none'}
-		<p
-			class="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-6 text-center text-sm text-[#64748B]"
-		>
-			อาสาคนนี้ยังไม่มีบัญชีผู้ใช้ จึงยังไม่มีประวัติบัญชีและสิทธิ์
-		</p>
+		<VolunteerProfileEmpty
+			title="ยังไม่มีประวัติบัญชีและสิทธิ์"
+			hint="อาสาคนนี้ยังไม่มีบัญชีผู้ใช้"
+		/>
 	{:else}
 		<EntityHistory
 			entityType="user"

@@ -57,6 +57,22 @@ async function click(selector: (b: HTMLButtonElement) => boolean) {
 	[...document.body.querySelectorAll('button')].find(selector)!.click();
 	await settle();
 }
+/** bits-ui's Select opens and picks on pointer events, not on a bare click. */
+async function press(el: HTMLElement) {
+	const mouse = { bubbles: true, button: 0, pointerType: 'mouse' };
+	el.dispatchEvent(new PointerEvent('pointerdown', mouse));
+	el.dispatchEvent(new PointerEvent('pointerup', mouse));
+	el.click();
+	await settle();
+}
+async function choose(trigger: string, option: string) {
+	await press(document.body.querySelector<HTMLElement>(trigger)!);
+	await press(
+		[...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find(
+			(o) => o.textContent?.trim() === option
+		)!
+	);
+}
 const nextPage = () => click((b) => b.getAttribute('aria-label') === 'ไปหน้าถัดไป');
 const twelve = Array.from({ length: 12 }, (_, i) => shift(i + 1));
 
@@ -81,7 +97,7 @@ describe('VolunteerProfileWork', () => {
 		await render(twelve);
 		await nextPage();
 
-		await click((b) => b.textContent?.trim() === 'ที่ผ่านมาแล้ว');
+		await choose('#vp-view', 'ที่ผ่านมาแล้ว');
 		expect(rows()).toHaveLength(10);
 		expect(document.body.textContent).toContain('แสดง 1–10 จาก 12 กะ');
 	});

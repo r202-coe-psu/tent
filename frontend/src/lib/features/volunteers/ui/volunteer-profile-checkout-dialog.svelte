@@ -72,7 +72,7 @@
 			</p>
 		</div>
 		<div class="space-y-1.5">
-			<Label for="vp-checkout-reason">
+			<Label for="vp-checkout-reason" class="text-sm font-semibold text-slate-700">
 				เหตุผลที่เช็คเอาต์โดยไม่สแกน<span class="text-destructive"> *</span>
 			</Label>
 			<Textarea id="vp-checkout-reason" bind:value={reason} rows={3} />

@@ -19,8 +19,7 @@
 	import UserRound from '@lucide/svelte/icons/user-round';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import type { Component, Snippet } from 'svelte';
-	import { Button } from '$lib/components/ui/button/index.js';
-	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import LoadingScreen from '$lib/components/loading-screen.svelte';
 	import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
@@ -55,7 +54,9 @@
 	import VolunteerProfileAssignDialog from './volunteer-profile-assign-dialog.svelte';
 	import VolunteerProfileCheckoutDialog from './volunteer-profile-checkout-dialog.svelte';
 	import VolunteerProfileEditDialog from './volunteer-profile-edit-dialog.svelte';
+	import VolunteerProfileEmpty from './volunteer-profile-empty.svelte';
 	import VolunteerProfileHeader from './volunteer-profile-header.svelte';
+	import VolunteerProfileLoadError from './volunteer-profile-load-error.svelte';
 	import VolunteerProfileMenuRow from './volunteer-profile-menu-row.svelte';
 	import VolunteerProfileSectionContent from './volunteer-profile-section-content.svelte';
 	import VolunteerProfileSkillsDialog from './volunteer-profile-skills-dialog.svelte';
@@ -219,7 +220,6 @@
 				short: 'เข้างาน',
 				desc: 'กะงานที่กำลังปฏิบัติ กำลังจะถึง และที่ผ่านมา',
 				sub: 'งานที่สมัคร · กะงาน',
-				meta: 'ตัวเลขสรุปนับจากทุกกะที่ตรงตัวกรอง ไม่ใช่เฉพาะหน้าที่แสดง',
 				count: assignments.kind === 'ready' ? assignments.data.length : undefined,
 				icon: BriefcaseBusiness,
 				tone: 'teal',
@@ -343,26 +343,20 @@
 		class="mx-auto w-full max-w-[1280px] min-w-0 px-6 pt-5 pb-16 max-[640px]:px-4 max-[640px]:pt-3 max-[640px]:pb-12"
 	>
 		{#if volunteerQuery.isPending}
-			<div class="space-y-3" role="status" aria-label="กำลังโหลดโปรไฟล์อาสาสมัคร">
-				<Skeleton class="h-16 rounded-xl" />
-				<Skeleton class="h-80 rounded-xl" />
+			<div role="status">
+				<LoadingScreen message="กำลังโหลดโปรไฟล์อาสาสมัคร..." />
 			</div>
 		{:else if volunteerQuery.isError}
-			<div
-				role="alert"
-				class="space-y-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
-			>
-				<p>โหลดโปรไฟล์อาสาสมัครไม่สำเร็จ: {errorText(volunteerQuery.error)}</p>
-				<Button variant="outline" class="min-h-11" onclick={() => void volunteerQuery.refetch()}>
-					ลองอีกครั้ง
-				</Button>
-			</div>
+			<VolunteerProfileLoadError
+				title="โหลดโปรไฟล์อาสาสมัครไม่สำเร็จ"
+				message={errorText(volunteerQuery.error)}
+				onRetry={() => void volunteerQuery.refetch()}
+			/>
 		{:else if !volunteer}
-			<p
-				class="rounded-xl border border-dashed border-[#CBD5E1] bg-white p-10 text-center font-medium text-[#64748B]"
-			>
-				ไม่พบอาสาสมัครคนนี้ในศูนย์ที่เลือก
-			</p>
+			<VolunteerProfileEmpty
+				title="ไม่พบอาสาสมัครคนนี้ในศูนย์ที่เลือก"
+				hint="ตรวจสอบศูนย์ที่เลือก หรือกลับไปรายชื่ออาสาสมัคร"
+			/>
 		{:else}
 			<!-- A size container: the tabs and the panel's grids follow the space left beside the
 			     back-office sidebar, not the viewport. -->

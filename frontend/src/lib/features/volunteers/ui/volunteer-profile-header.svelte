@@ -13,12 +13,13 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Phone from '@lucide/svelte/icons/phone';
 	import SearchCheck from '@lucide/svelte/icons/search-check';
+	import Timer from '@lucide/svelte/icons/timer';
 	import type { Component } from 'svelte';
 	import { resolve } from '$app/paths';
 	import BackLink from '$lib/components/back-link.svelte';
-	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from '$lib/features/people';
 	import { identityVerificationStatus } from '../domain/verification';
 	import type { Volunteer } from '../domain/volunteer.schema';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
 
 	let {
 		volunteer,
@@ -90,29 +91,22 @@
 								{fullName}
 							</h1>
 							{#if volunteer.status === 'inactive'}
-								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>ปิดใช้งาน</span>
+								<VolunteerProfileChip tone="danger" label="ปิดใช้งาน" />
 							{:else if volunteer.checked_in}
-								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}>
-									<span class="size-2 shrink-0 rounded-full bg-[#10B981]" aria-hidden="true"></span>
-									กำลังปฏิบัติงาน
-								</span>
+								<VolunteerProfileChip tone="success" label="กำลังปฏิบัติงาน" icon={Timer} />
 							{/if}
 							{#if identityStatus === 'verified'}
-								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>
-									<BadgeCheck class="size-3.5 shrink-0" />
-									ยืนยันตัวตนแล้ว
-								</span>
+								<VolunteerProfileChip tone="info" label="ยืนยันตัวตนแล้ว" icon={BadgeCheck} />
 							{:else if identityStatus === 'rejected'}
-								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>
-									ไม่ผ่านยืนยันตัวตน
-								</span>
+								<VolunteerProfileChip tone="danger" label="ไม่ผ่านยืนยันตัวตน" />
 							{:else}
-								<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.amber]}> รอยืนยันตัวตน </span>
+								<VolunteerProfileChip tone="warning" label="รอยืนยันตัวตน" />
 							{/if}
-							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.slate]}>
-								<HandHeart class="size-3.5 shrink-0" />
-								{volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
-							</span>
+							<VolunteerProfileChip
+								tone="neutral"
+								label={volunteer.personnel_type === 'staff' ? 'เจ้าหน้าที่ประจำ' : 'อาสาสมัคร'}
+								icon={HandHeart}
+							/>
 						</div>
 						<p class="flex flex-wrap gap-x-4 gap-y-1 text-sm max-[640px]:justify-center">
 							{@render fact(IdCard, 'รหัสอาสา', volunteer.volunteer_code)}
@@ -148,7 +142,7 @@
 						type="button"
 						aria-haspopup="dialog"
 						onclick={onActions}
-						class="{BUTTON} border-[#0A2647] bg-[#0A2647] text-white hover:bg-[#0A2647]/90"
+						class="{BUTTON} border-primary bg-primary text-primary-foreground hover:bg-primary/90"
 					>
 						การดำเนินการ
 						<ChevronDown class="size-4" />

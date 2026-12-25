@@ -10,8 +10,8 @@
 	import type { Component } from 'svelte';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { TAB_TONE_CLASS, type TabTone } from '$lib/components/folder-tabs';
-	import { PROFILE_CHIP_TONE } from '$lib/features/people';
 	import type { SectionBadge } from '../domain/volunteer-profile-summary';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
 
 	let {
 		href,
@@ -34,14 +34,6 @@
 		state: { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; badge: SectionBadge | null };
 		onclick?: (event: MouseEvent) => void;
 	} = $props();
-
-	const CHIP_TONE = {
-		success: PROFILE_CHIP_TONE.green,
-		info: PROFILE_CHIP_TONE.sky,
-		warning: PROFILE_CHIP_TONE.amber,
-		danger: PROFILE_CHIP_TONE.red,
-		neutral: PROFILE_CHIP_TONE.slate
-	} as const;
 </script>
 
 <!-- eslint-disable svelte/no-navigation-without-resolve -- the caller resolves it -->
@@ -67,12 +59,11 @@
 			<Skeleton class="mt-1.5 h-5 w-14 rounded-full" />
 		{/if}
 		{#if state.kind === 'ready' && state.badge}
-			<span
-				class={[
-					'mt-1.5 inline-flex max-w-full items-center gap-1 self-start rounded-full px-2 text-xs leading-5 font-medium',
-					CHIP_TONE[state.badge.tone]
-				]}>{state.badge.label}</span
-			>
+			<VolunteerProfileChip
+				tone={state.badge.tone}
+				label={state.badge.label}
+				class="mt-1.5 self-start"
+			/>
 		{/if}
 	</span>
 	<ChevronRight class="size-[18px] shrink-0 text-[#94A3B8]" aria-hidden="true" />

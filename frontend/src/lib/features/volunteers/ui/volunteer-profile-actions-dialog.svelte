@@ -5,17 +5,20 @@
 	 * permission checks (`volunteer-access-actions`, `volunteer-close-controls`) — nothing here
 	 * decides who may do what. The form actions close this dialog and are opened by the page.
 	 */
+	import BadgeCheck from '@lucide/svelte/icons/badge-check';
 	import CalendarPlus from '@lucide/svelte/icons/calendar-plus';
+	import IdCard from '@lucide/svelte/icons/id-card';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import Timer from '@lucide/svelte/icons/timer';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from '$lib/features/people';
 	import { identityVerificationStatus } from '../domain/verification';
 	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { Volunteer } from '../domain/volunteer.schema';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
 	import VolunteerCloseControls from './volunteer-close-controls.svelte';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
 
 	let {
 		open = $bindable(false),
@@ -65,15 +68,13 @@
 				<span class="text-base font-bold break-words text-[#0F172A]">{fullName}</span>
 				<span class="flex flex-wrap gap-1.5">
 					{#if volunteer.status === 'inactive'}
-						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.red]}>ปิดใช้งาน</span>
+						<VolunteerProfileChip tone="danger" label="ปิดใช้งาน" />
 					{:else if volunteer.checked_in}
-						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.green]}> กำลังปฏิบัติงาน </span>
+						<VolunteerProfileChip tone="success" label="กำลังปฏิบัติงาน" icon={Timer} />
 					{/if}
-					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.slate]}>
-						{volunteer.volunteer_code}
-					</span>
+					<VolunteerProfileChip tone="neutral" label={volunteer.volunteer_code} icon={IdCard} />
 					{#if identityVerificationStatus(volunteer) === 'verified'}
-						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>ยืนยันตัวตนแล้ว</span>
+						<VolunteerProfileChip tone="info" label="ยืนยันตัวตนแล้ว" icon={BadgeCheck} />
 					{/if}
 				</span>
 			</div>

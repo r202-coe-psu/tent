@@ -4,6 +4,7 @@
 	 * attendance figures and the shifts themselves. Figures count every shift that matches the
 	 * filters, not only the ones shown. Each query keeps its own loading and error state.
 	 */
+	import Ban from '@lucide/svelte/icons/ban';
 	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
@@ -13,13 +14,13 @@
 	import Percent from '@lucide/svelte/icons/percent';
 	import Timer from '@lucide/svelte/icons/timer';
 	import type { Component } from 'svelte';
+	import { TAB_TONE_CLASS } from '$lib/components/folder-tabs';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { Input } from '$lib/components/ui/input/index.js';
+	import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
-	import { PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE } from '$lib/features/people';
 	import { formatThaiMediumDate, formatThaiTime } from '$lib/utils/date';
 	import type { JobApplication } from '../domain/job-application.schema';
 	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
@@ -29,6 +30,7 @@
 		CHECK_METHOD_LABEL,
 		SHIFT_KIND_LABEL,
 		sortApplications,
+		type BadgeTone,
 		type LoadState
 	} from '../domain/volunteer-profile-summary';
 	import {
@@ -42,6 +44,9 @@
 		type WorkView
 	} from '../domain/volunteer-work-history';
 	import VolunteerProfileCard from './volunteer-profile-card.svelte';
+	import VolunteerProfileChip from './volunteer-profile-chip.svelte';
+	import VolunteerProfileEmpty from './volunteer-profile-empty.svelte';
+	import VolunteerProfileLoadError from './volunteer-profile-load-error.svelte';
 
 	let {
 		assignments,
@@ -128,28 +133,35 @@
 		return jobTitles.get(jobId) ?? 'งานอาสาสมัคร';
 	}
 
-	const APPLICATION_TONE = {
-		pending_review: PROFILE_CHIP_TONE.amber,
-		confirmed: PROFILE_CHIP_TONE.green,
-		rejected: PROFILE_CHIP_TONE.red,
-		cancelled: PROFILE_CHIP_TONE.slate
-	} as const;
-	const STATUS_TONE = {
-		assigned: PROFILE_CHIP_TONE.sky,
-		standby: PROFILE_CHIP_TONE.sky,
-		checked_in: PROFILE_CHIP_TONE.green,
-		completed: PROFILE_CHIP_TONE.slate,
-		no_show: PROFILE_CHIP_TONE.red,
-		cancelled: PROFILE_CHIP_TONE.amber
-	} as const;
+	const APPLICATION_TONE: Record<JobApplication['status'], BadgeTone> = {
+		pending_review: 'warning',
+		confirmed: 'success',
+		rejected: 'danger',
+		cancelled: 'neutral'
+	};
+	const STATUS_TONE: Record<ShiftAssignment['status'], BadgeTone> = {
+		assigned: 'info',
+		standby: 'info',
+		checked_in: 'success',
+		completed: 'neutral',
+		no_show: 'danger',
+		cancelled: 'warning'
+	};
+	/** Where the tone's own icon would say the wrong thing. */
+	const STATUS_ICON: Partial<Record<ShiftAssignment['status'], Component<{ class?: string }>>> = {
+		checked_in: Timer,
+		completed: CircleCheck,
+		cancelled: Ban
+	};
+	const FIELD_LABEL = 'text-sm font-semibold text-slate-700';
 	const ITEM = 'rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3';
 	/** A card without a title of its own (filters, the shift list). */
 	const CARD =
 		'min-w-0 rounded-xl border border-[#E2E8F0] bg-white p-4 min-[641px]:rounded-2xl min-[641px]:p-5';
 	const HEAD_CELL = 'px-2 py-2.5 text-sm font-semibold text-[#475569] @min-[900px]:px-3.5';
-	const CELL = 'min-w-0 px-2 py-3 max-[640px]:p-0 @min-[900px]:px-3.5';
+	const CELL = 'min-w-0 px-2 py-3 @max-[760px]:p-0 @min-[900px]:px-3.5';
 	const COLUMNS =
-		'grid grid-cols-[34px_minmax(0,1.3fr)_minmax(0,1.3fr)_76px_76px_128px] @min-[900px]:grid-cols-[34px_minmax(0,1.6fr)_minmax(0,1.2fr)_110px_110px_150px]';
+		'grid grid-cols-[34px_minmax(0,1.3fr)_minmax(120px,1.3fr)_76px_76px_148px] @min-[900px]:grid-cols-[34px_minmax(0,1.6fr)_minmax(0,1.2fr)_110px_110px_168px]';
 </script>
 
 {#snippet loadingRows()}
@@ -159,21 +171,6 @@
 	</div>
 {/snippet}
 
-{#snippet errorBox(message: string, retry: () => void)}
-	<div role="alert" class="space-y-2 text-sm text-destructive">
-		<p>โหลดข้อมูลไม่สำเร็จ: {message}</p>
-		<Button variant="outline" class="min-h-11" onclick={retry}>ลองอีกครั้ง</Button>
-	</div>
-{/snippet}
-
-{#snippet emptyBox(text: string)}
-	<p
-		class="rounded-xl border border-dashed border-[#CBD5E1] p-6 text-center text-sm text-[#64748B]"
-	>
-		{text}
-	</p>
-{/snippet}
-
 {#snippet picker(
 	id: string,
 	label: string,
@@ -181,10 +178,10 @@
 	options: [string, string][],
 	onPick: (value: string) => void
 )}
-	<div class="space-y-1.5">
-		<Label for={id}>{label}</Label>
+	<div class="min-w-0 space-y-1.5">
+		<Label for={id} class={FIELD_LABEL}>{label}</Label>
 		<Select.Root type="single" {value} onValueChange={onPick}>
-			<Select.Trigger {id} class="min-h-11 w-full bg-white">
+			<Select.Trigger {id} class="w-full bg-white data-[size=default]:h-11">
 				{options.find(([key]) => key === value)?.[1] ?? ''}
 			</Select.Trigger>
 			<Select.Content>
@@ -216,13 +213,24 @@
 	{/if}
 {/snippet}
 
-{#snippet stat(Icon: Component<{ class?: string }>, label: string, value: string)}
-	<div class="min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:py-5">
-		<dt class="flex items-center gap-2 text-sm text-[#64748B]">
-			<Icon class="size-4 shrink-0" />
+{#snippet stat(Icon: Component<{ class?: string }>, label: string, value: string, unit: string)}
+	<div class="min-w-0 rounded-xl border border-[#E2E8F0] bg-white p-4 min-[641px]:p-5">
+		<dt
+			class="flex items-start justify-between gap-2 text-sm font-semibold break-words text-tab-teal"
+		>
 			{label}
+			<span
+				class="flex size-7 shrink-0 items-center justify-center rounded-lg {TAB_TONE_CLASS.teal
+					.soft}"
+				aria-hidden="true"
+			>
+				<Icon class="size-4" />
+			</span>
 		</dt>
-		<dd class="mt-2 text-[26px] leading-tight font-bold text-[#0A2647] tabular-nums">{value}</dd>
+		<dd class="mt-2 text-2xl leading-tight font-bold text-slate-900 tabular-nums">
+			{value}
+			<span class="text-sm font-normal text-slate-500">{unit}</span>
+		</dd>
 	</div>
 {/snippet}
 
@@ -230,9 +238,12 @@
 	{#if applications.kind === 'loading'}
 		{@render loadingRows()}
 	{:else if applications.kind === 'error'}
-		{@render errorBox(applications.message, applications.retry)}
+		<VolunteerProfileLoadError message={applications.message} onRetry={applications.retry} />
 	{:else if applications.data.length === 0}
-		{@render emptyBox('ยังไม่เคยสมัครงาน')}
+		<VolunteerProfileEmpty
+			title="ยังไม่เคยสมัครงาน"
+			hint="ใบสมัครจะแสดงที่นี่เมื่ออาสาคนนี้สมัครงาน"
+		/>
 	{:else}
 		<ul class="space-y-2" aria-label="งานที่สมัคร">
 			{#each applicationRows.rows as app (app._id)}
@@ -247,9 +258,10 @@
 							{app.selected_shift.start_time}–{app.selected_shift.end_time}
 						</p>
 					</div>
-					<span class={[PROFILE_CHIP_CLASS, APPLICATION_TONE[app.status]]}>
-						{APPLICATION_STATUS_LABEL[app.status]}
-					</span>
+					<VolunteerProfileChip
+						tone={APPLICATION_TONE[app.status]}
+						label={APPLICATION_STATUS_LABEL[app.status]}
+					/>
 				</li>
 			{/each}
 		</ul>
@@ -262,73 +274,50 @@
 		{#if assignments.kind === 'loading'}
 			{@render loadingRows()}
 		{:else if assignments.kind === 'error'}
-			{@render errorBox(assignments.message, assignments.retry)}
+			<VolunteerProfileLoadError message={assignments.message} onRetry={assignments.retry} />
 		{:else}
-			{@render emptyBox('ยังไม่มีกะงาน')}
+			<VolunteerProfileEmpty
+				title="ยังไม่มีกะงาน"
+				hint="กะจะแสดงที่นี่เมื่ออาสาคนนี้ได้รับมอบหมายงาน"
+			/>
 		{/if}
 	</VolunteerProfileCard>
 {:else}
 	<section class="{CARD} space-y-3" aria-label="ตัวกรองกะ">
-		<div class="flex flex-wrap items-center gap-2" role="group" aria-labelledby="vp-view">
-			<span id="vp-view" class="text-sm font-semibold text-[#334155]">แสดงกะ</span>
-			{#each VIEWS as [key, label] (key)}
-				<button
-					type="button"
-					aria-pressed={filters.view === key}
-					onclick={() => set({ view: key })}
-					class="min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none {filters.view ===
-					key
-						? 'border-[#0A2647] bg-[#0A2647] text-white'
-						: 'border-[#CBD5E1] bg-white text-[#334155]'}"
-				>
-					{label}
-				</button>
-			{/each}
-			{#if filtered}
-				<Button
-					variant="ghost"
-					class="min-h-11 min-[641px]:ml-auto"
-					onclick={() => set({ ...DEFAULT_WORK_FILTERS })}
-				>
-					ล้างตัวกรอง
-				</Button>
-			{/if}
-		</div>
-		<div
-			class="grid grid-cols-1 gap-3 min-[641px]:grid-cols-2 @min-[900px]:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)]"
-		>
+		<div class="grid grid-cols-1 gap-3 min-[641px]:grid-cols-2 @min-[900px]:grid-cols-3">
+			{@render picker('vp-view', 'แสดงกะ', filters.view, VIEWS, (v) =>
+				set({ view: v as WorkView })
+			)}
 			{@render picker('vp-status', 'สถานะ', filters.status, statusOptions, (v) =>
 				set({ status: v as WorkFilters['status'] })
 			)}
 			{@render picker('vp-job', 'งาน', filters.jobId, jobOptions, (v) => set({ jobId: v }))}
-			<div class="space-y-1.5" role="group" aria-labelledby="vp-dates">
-				<span id="vp-dates" class="block text-sm leading-none font-medium">ช่วงวันที่ของกะ</span>
-				<div class="flex items-center gap-1.5">
-					<Input
-						type="date"
-						aria-label="ตั้งแต่วันที่"
-						class="min-h-11 min-w-0 flex-1 px-2"
-						value={filters.from}
-						onchange={(e) => set({ from: e.currentTarget.value })}
-					/>
-					<span class="text-[#64748B]" aria-hidden="true">–</span>
-					<Input
-						type="date"
-						aria-label="ถึงวันที่"
-						class="min-h-11 min-w-0 flex-1 px-2"
-						value={filters.to}
-						onchange={(e) => set({ to: e.currentTarget.value })}
-					/>
-				</div>
+			<div class="min-w-0 space-y-1.5">
+				<Label for="vp-dates" class={FIELD_LABEL}>ช่วงวันที่ของกะ</Label>
+				<DateRangePicker
+					id="vp-dates"
+					ariaLabel="ช่วงวันที่ของกะ"
+					from={filters.from}
+					to={filters.to}
+					onRangeChange={set}
+					class="h-11 min-w-0 bg-white text-sm"
+				/>
 			</div>
 			{@render picker('vp-kind', 'ช่วงของวัน', filters.kind, kindOptions, (v) =>
 				set({ kind: v as WorkFilters['kind'] })
 			)}
 		</div>
+		{#if filtered}
+			<div class="flex justify-end">
+				<Button variant="ghost" class="min-h-11" onclick={() => set({ ...DEFAULT_WORK_FILTERS })}>
+					ล้างตัวกรอง
+				</Button>
+			</div>
+		{/if}
 	</section>
 
-	<dl class="grid grid-cols-2 gap-2.5">
-		<div class="min-w-0 rounded-[10px] border border-[#E2E8F0] bg-white px-3 py-2">
+	<dl class="grid grid-cols-1 gap-2.5 min-[641px]:grid-cols-2">
+		<div class="min-w-0 rounded-xl border border-[#E2E8F0] bg-white px-3 py-2">
 			<dt class="flex items-center gap-1.5 text-sm text-[#64748B]">
 				<CalendarCheck class="size-3.5 shrink-0" />
 				การมาปฏิบัติงานตามนัด · 30 วันล่าสุด
@@ -339,7 +328,7 @@
 					: '—'}
 			</dd>
 		</div>
-		<div class="min-w-0 rounded-[10px] border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2">
+		<div class="min-w-0 rounded-xl border border-[#BAE6FD] bg-[#F0F9FF] px-3 py-2">
 			<dt class="flex items-center gap-1.5 text-sm text-[#0C4A6E]">
 				<Timer class="size-3.5 shrink-0" />
 				กะถัดไป
@@ -352,26 +341,35 @@
 		</div>
 	</dl>
 
-	<dl class="grid grid-cols-2 gap-2.5 min-[641px]:gap-3 @min-[560px]:grid-cols-4">
-		{@render stat(Clock, 'ชั่วโมงรวม', stats.hours.toFixed(1))}
-		{@render stat(CircleCheck, 'กะที่เสร็จ', String(stats.completed))}
-		{@render stat(CircleAlert, 'ไม่มาตามเวลา', String(stats.noShow))}
-		{@render stat(Percent, 'อัตรามาตามนัด', stats.rate === null ? '—' : `${stats.rate}%`)}
+	<dl class="grid grid-cols-2 gap-2.5 min-[641px]:gap-3 @min-[720px]:grid-cols-4">
+		{@render stat(Clock, 'ชั่วโมงรวม', stats.hours.toFixed(1), 'ชม.')}
+		{@render stat(CircleCheck, 'กะที่เสร็จ', String(stats.completed), 'กะ')}
+		{@render stat(CircleAlert, 'ไม่มาตามเวลา', String(stats.noShow), 'กะ')}
+		{@render stat(
+			Percent,
+			'อัตรามาตามนัด',
+			stats.rate === null ? '—' : String(stats.rate),
+			stats.rate === null ? '' : '%'
+		)}
 	</dl>
 
 	<section class={CARD} aria-label="รายการกะ">
 		{#if matching.length === 0}
-			{@render emptyBox('ไม่มีกะที่ตรงกับตัวกรอง')}
+			<VolunteerProfileEmpty
+				title="ไม่มีกะที่ตรงกับตัวกรอง"
+				hint="ลองเปลี่ยนตัวกรอง หรือล้างตัวกรองทั้งหมด"
+			/>
 		{:else}
-			<!-- One set of rows: a grid table on a wide screen, a card per shift on a phone -->
+			<!-- One set of rows: a grid table where it fits, a card per shift in a
+			     narrower space (phones, small tablets, beside the sidebar) -->
 			<div
 				role="table"
 				aria-label="กะงาน"
-				class="overflow-hidden rounded-[10px] border border-[#E2E8F0] max-[640px]:space-y-2 max-[640px]:overflow-visible max-[640px]:rounded-none max-[640px]:border-0"
+				class="overflow-hidden rounded-xl border border-[#E2E8F0] @max-[760px]:space-y-2 @max-[760px]:overflow-visible @max-[760px]:rounded-none @max-[760px]:border-0"
 			>
 				<div
 					role="row"
-					class="{COLUMNS} border-b border-[#E2E8F0] bg-[#F8FAFC] max-[640px]:sr-only"
+					class="{COLUMNS} border-b border-[#E2E8F0] bg-[#F8FAFC] @max-[760px]:sr-only"
 				>
 					<span aria-hidden="true"></span>
 					<span role="columnheader" class={HEAD_CELL}>ชื่องาน</span>
@@ -385,9 +383,9 @@
 					<div
 						role="row"
 						data-shift-row
-						class="{COLUMNS} items-center max-[640px]:flex max-[640px]:flex-wrap max-[640px]:items-start max-[640px]:gap-x-3 max-[640px]:gap-y-1 max-[640px]:rounded-xl max-[640px]:border max-[640px]:border-[#E2E8F0] max-[640px]:bg-[#F8FAFC] max-[640px]:p-3"
+						class="{COLUMNS} items-center @max-[760px]:flex @max-[760px]:flex-wrap @max-[760px]:items-start @max-[760px]:gap-x-3 @max-[760px]:gap-y-1 @max-[760px]:rounded-xl @max-[760px]:border @max-[760px]:border-[#E2E8F0] @max-[760px]:bg-[#F8FAFC] @max-[760px]:p-3"
 					>
-						<span class="relative min-h-12 self-stretch max-[640px]:hidden" aria-hidden="true">
+						<span class="relative min-h-12 self-stretch @max-[760px]:hidden" aria-hidden="true">
 							{#if shiftRows.rows.length > 1}
 								<span
 									class="absolute left-[21px] w-0.5 bg-[#BFD4F2] {i === 0
@@ -397,14 +395,14 @@
 							{/if}
 							<span class="absolute top-1/2 left-4 -mt-1.5 size-3 rounded-full bg-[#124481]"></span>
 						</span>
-						<div role="cell" class="{CELL} max-[640px]:flex-1">
+						<div role="cell" class="{CELL} @max-[760px]:basis-full">
 							<span class="block font-semibold break-words text-[#0F172A]">{titleOf(a.job_id)}</span
 							>
 							{#if note}<span class="block text-sm text-[#64748B] tabular-nums">{note}</span>{/if}
 						</div>
 						<div
 							role="cell"
-							class="{CELL} text-[#334155] tabular-nums max-[640px]:order-1 max-[640px]:basis-full"
+							class="{CELL} text-[#334155] tabular-nums @max-[760px]:order-1 @max-[760px]:basis-full"
 						>
 							{formatThaiMediumDate(a.date)} ·
 							<span class="whitespace-nowrap">
@@ -413,22 +411,27 @@
 						</div>
 						<div
 							role="cell"
-							class="{CELL} text-[#334155] tabular-nums max-[640px]:order-1 max-[640px]:text-sm max-[640px]:text-[#64748B]"
+							class="{CELL} text-[#334155] tabular-nums @max-[760px]:order-1 @max-[760px]:text-sm @max-[760px]:text-[#64748B]"
 						>
-							<span class="min-[641px]:hidden" aria-hidden="true">เข้า</span>
+							<span class="@min-[760px]:hidden" aria-hidden="true">เข้า</span>
 							{a.check_in_at ? formatThaiTime(a.check_in_at) : '—'}
 						</div>
 						<div
 							role="cell"
-							class="{CELL} text-[#334155] tabular-nums max-[640px]:order-1 max-[640px]:text-sm max-[640px]:text-[#64748B]"
+							class="{CELL} text-[#334155] tabular-nums @max-[760px]:order-1 @max-[760px]:text-sm @max-[760px]:text-[#64748B]"
 						>
-							<span class="min-[641px]:hidden" aria-hidden="true">ออก</span>
+							<span class="@min-[760px]:hidden" aria-hidden="true">ออก</span>
 							{a.check_out_at ? formatThaiTime(a.check_out_at) : '—'}
 						</div>
-						<div role="cell" class={CELL}>
-							<span class={[PROFILE_CHIP_CLASS, STATUS_TONE[a.status]]}>
-								{STATUS_LABEL[a.status]}
-							</span>
+						<div
+							role="cell"
+							class="{CELL} @max-[760px]:order-2 @max-[760px]:mt-1 @max-[760px]:basis-full"
+						>
+							<VolunteerProfileChip
+								tone={STATUS_TONE[a.status]}
+								label={STATUS_LABEL[a.status]}
+								icon={STATUS_ICON[a.status]}
+							/>
 						</div>
 					</div>
 				{/each}

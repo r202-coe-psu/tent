@@ -114,14 +114,16 @@ describe('VolunteerProfilePage failed loads', () => {
 	it('says the skill catalog failed, not that the skills are unknown', async () => {
 		state.skillsFailed = true;
 		await open('general');
-		expect(text()).toContain('โหลดข้อมูลไม่สำเร็จ: catalog down');
+		expect(text()).toContain('โหลดข้อมูลไม่สำเร็จ');
+		expect(text()).toContain('catalog down');
 		expect(text()).not.toContain('ไม่พบในทะเบียนทักษะ');
 	});
 
 	it('says the accounts failed, not that there is no account or role', async () => {
 		state.accountsFailed = true;
 		await open('account');
-		expect(text()).toContain('โหลดข้อมูลบัญชีไม่สำเร็จ: accounts down');
+		expect(text()).toContain('โหลดข้อมูลบัญชีไม่สำเร็จ');
+		expect(text()).toContain('accounts down');
 		expect(text()).not.toContain('ไม่มีสิทธิ์ตำแหน่งในศูนย์นี้');
 	});
 
@@ -133,7 +135,8 @@ describe('VolunteerProfilePage failed loads', () => {
 	it('says the accounts failed in the change log, not that there is no account', async () => {
 		state.accountsFailed = true;
 		await open('log');
-		expect(text()).toContain('โหลดข้อมูลไม่สำเร็จ: accounts down');
+		expect(text()).toContain('โหลดข้อมูลไม่สำเร็จ');
+		expect(text()).toContain('accounts down');
 		expect(text()).not.toContain('ยังไม่มีบัญชีผู้ใช้');
 	});
 
