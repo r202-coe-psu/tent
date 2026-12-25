@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 import type { Volunteer } from '../domain/volunteer.schema';
-import { goto } from '$app/navigation';
+import { afterNavigate, goto } from '$app/navigation';
 import VolunteerProfilePage from './volunteer-profile-page.svelte';
 
 type Q<T> = {
@@ -370,5 +370,103 @@ describe('VolunteerProfilePage tab counts', () => {
 		state.assignments = query();
 		await render();
 		expect(count()).toBeUndefined();
+	});
+});
+
+describe('VolunteerProfilePage account form', () => {
+	const MANAGE = 'http://localhost/profile?section=account&manage=1';
+	const account = {
+		volunteer_id: 'volunteer:001',
+		name: 'vol@example.com',
+		active: true,
+		grants: [],
+		permanent_roles: ['kitchen_staff']
+	};
+	type EditorArgs = { loginName: string; shelterCode: string | undefined; onDone: () => void };
+	let editor: EditorArgs | null = null;
+
+	async function renderManaging() {
+		editor = null;
+		vi.mocked(afterNavigate).mockClear();
+		instance = mount(VolunteerProfilePage, {
+			target: document.body,
+			props: {
+				volunteerId: 'volunteer:001',
+				accountEditor: createRawSnippet<[EditorArgs]>((args) => ({
+					render: () => '<p data-testid="account-form"></p>',
+					setup: () => {
+						editor = args();
+					}
+				}))
+			}
+		});
+		await tick();
+		flushSync();
+	}
+	/** The page and its back link both listen. */
+	const arrive = (from: string | null) => {
+		for (const [listener] of vi.mocked(afterNavigate).mock.calls) {
+			listener({
+				from: from ? { url: new URL(from) } : null,
+				to: { url: new URL(MANAGE) }
+			} as never);
+		}
+	};
+	const button = (label: string) =>
+		[...document.body.querySelectorAll('button')].find((b) => b.textContent?.includes(label));
+
+	beforeEach(() => {
+		state.roles = MANAGER;
+		state.accounts = [account];
+		route.url = new URL(MANAGE);
+	});
+
+	it('opens in the account topic, on the profile, with one way back', async () => {
+		await renderManaging();
+		expect(document.body.querySelector('[data-testid="account-form"]')).not.toBeNull();
+		expect(editor).toMatchObject({ loginName: 'vol@example.com', shelterCode: 'SH001' });
+		expect(document.body.querySelector('h1')?.textContent).toContain('สมชาย ใจดี');
+		expect(button('กลับไปบัญชีหลังบ้าน')).toBeDefined();
+		expect(button('กลับไปเมนู')).toBeUndefined();
+	});
+
+	it('keeps the form from a coordinator who types the address', async () => {
+		state.roles = COORDINATOR;
+		await renderManaging();
+		expect(document.body.querySelector('[data-testid="account-form"]')).toBeNull();
+	});
+
+	it('gives a system admin every shelter when the account has no role here', async () => {
+		state.roles = ['system_admin'];
+		state.accounts = [{ ...account, permanent_roles: [] }];
+		await renderManaging();
+		expect(editor).toMatchObject({ loginName: 'vol@example.com', shelterCode: undefined });
+	});
+
+	it('steps back to the account topic it was opened from', async () => {
+		const stepBack = vi.spyOn(history, 'back').mockImplementation(() => {});
+		await renderManaging();
+		arrive('http://localhost/profile?section=account');
+		editor!.onDone();
+		expect(stepBack).toHaveBeenCalledOnce();
+		expect(goto).not.toHaveBeenCalled();
+		stepBack.mockRestore();
+	});
+
+	it.each([
+		['the actions menu over the phone menu', 'http://localhost/profile'],
+		['its own link', null],
+		['another page', 'http://localhost/other?section=account']
+	])('shows the account topic after closing when opened from %s', async (_l, from) => {
+		const stepBack = vi.spyOn(history, 'back').mockImplementation(() => {});
+		await renderManaging();
+		arrive(from);
+		editor!.onDone();
+		expect(stepBack).not.toHaveBeenCalled();
+		expect(goto).toHaveBeenCalledExactlyOnceWith(
+			expect.stringMatching(/\?section=account$/),
+			expect.objectContaining({ replaceState: true })
+		);
+		stepBack.mockRestore();
 	});
 });

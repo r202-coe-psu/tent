@@ -62,6 +62,7 @@
 		accessLoading,
 		accountsError,
 		foodPanel,
+		manageHref,
 		onEdit,
 		onEditSkills,
 		onReview
@@ -80,6 +81,8 @@
 		accessLoading: boolean;
 		accountsError: { message: string; retry: () => void } | null;
 		foodPanel?: Snippet<[{ volunteer: Volunteer }]>;
+		/** The account form inside this profile. */
+		manageHref: string;
 		onEdit: () => void;
 		onEditSkills: () => void;
 		onReview: () => void;
@@ -265,6 +268,7 @@
 		{accessStatus}
 		{accessLoading}
 		error={accountsError}
+		{manageHref}
 	/>
 {:else if section === 'food'}
 	{@render foodPanel?.({ volunteer })}

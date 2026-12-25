@@ -40,12 +40,13 @@ let instance: ReturnType<typeof mount> | null = null;
 async function render(
 	roles: string[],
 	status: VolunteerAccessStatus,
-	profile: Partial<Volunteer> = {}
+	profile: Partial<Volunteer> = {},
+	manage?: { href: string; onOpen?: () => void }
 ) {
 	mocks.roles = roles;
 	instance = mount(VolunteerAccessActions, {
 		target: document.body,
-		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001' }
+		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001', manage }
 	});
 	await tick();
 	flushSync();
@@ -90,6 +91,27 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 		await render(MANAGER, suspended);
 		expect(labels()).toContain('จัดการบัญชีผู้ใช้');
 		expect(document.body.textContent).not.toContain('บัญชีถูกระงับโดยผู้ดูแลระบบ');
+	});
+
+	const manageLink = () =>
+		[...document.body.querySelectorAll('a')].find((a) =>
+			a.textContent?.includes('จัดการบัญชีผู้ใช้')
+		)!;
+
+	it('leads a manager to the account page from a list', async () => {
+		await render(MANAGER, active);
+		expect(manageLink().getAttribute('href')).toBe(
+			'/back-office/volunteers/accounts/vol%40example.com'
+		);
+	});
+
+	it('stays in the host that has the account form itself', async () => {
+		const onOpen = vi.fn();
+		await render(MANAGER, active, {}, { href: '/profile?section=account&manage=1', onOpen });
+		expect(manageLink().getAttribute('href')).toBe('/profile?section=account&manage=1');
+		manageLink().addEventListener('click', (e) => e.preventDefault());
+		manageLink().click();
+		expect(onOpen).toHaveBeenCalledOnce();
 	});
 
 	it.each([

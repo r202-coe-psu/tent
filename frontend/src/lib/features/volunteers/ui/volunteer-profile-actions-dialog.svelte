@@ -26,6 +26,7 @@
 		shelterLine,
 		accessStatus,
 		canCheckOut,
+		manageHref,
 		onAssign,
 		onCheckOut,
 		onEdit
@@ -36,6 +37,8 @@
 		accessStatus: VolunteerAccessStatus;
 		/** A shift is checked in right now. */
 		canCheckOut: boolean;
+		/** The account form inside this profile. */
+		manageHref: string;
 		onAssign: () => void;
 		onCheckOut: () => void;
 		onEdit: () => void;
@@ -106,6 +109,7 @@
 				{volunteer}
 				status={accessStatus}
 				{shelterLine}
+				manage={{ href: manageHref, onOpen: () => (open = false) }}
 				class="[&_:is(a,button)]:min-h-11 [&_:is(a,button)]:w-full [&_:is(a,button)]:text-sm"
 			/>
 			<VolunteerCloseControls

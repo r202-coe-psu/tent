@@ -22,7 +22,8 @@
 		shelterLine,
 		accessStatus,
 		accessLoading,
-		error
+		error,
+		manageHref
 	}: {
 		volunteer: Volunteer;
 		shelterLine: string;
@@ -30,6 +31,8 @@
 		accessLoading: boolean;
 		/** The accounts did not load: say so instead of "no account" or "no role". */
 		error: { message: string; retry: () => void } | null;
+		/** The account form inside this profile. */
+		manageHref: string;
 	} = $props();
 
 	/** `null` while the roles are not known, which is not the same as holding none. */
@@ -89,6 +92,7 @@
 			{volunteer}
 			status={accessStatus}
 			{shelterLine}
+			manage={{ href: manageHref }}
 			class="max-[640px]:w-full [&_:is(a,button)]:min-h-11 [&_:is(a,button)]:px-4 [&_:is(a,button)]:text-sm"
 		/>
 	</section>

@@ -37,7 +37,10 @@
 		useVolunteer
 	} from '../application/queries';
 	import { identityVerificationStatus } from '../domain/verification';
-	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import {
+		managesVolunteerAccount,
+		volunteerAccessStatus
+	} from '../domain/volunteer-access-status';
 	import {
 		parseProfileSection,
 		pendingControlledSkills,
@@ -65,11 +68,19 @@
 
 	let {
 		volunteerId,
-		foodPanel
+		foodPanel,
+		accountEditor
 	}: {
 		volunteerId: string;
 		/** Meal history of the person; composed by the route. */
 		foodPanel?: Snippet<[{ volunteer: Volunteer }]>;
+		/**
+		 * The full account form (SA / shelter manager), composed by the route. `shelterCode` is unset
+		 * when the account has no role here any more: the form then covers every shelter.
+		 */
+		accountEditor?: Snippet<
+			[{ loginName: string; shelterCode: string | undefined; onDone: () => void }]
+		>;
 	} = $props();
 
 	// The filters below are plain objects (not getters), so the route renders this page inside
@@ -281,13 +292,54 @@
 	// True once the panel was opened from this page, so closing can step back in history instead of
 	// stacking a new entry (the phone's back gesture then behaves the same as the close button).
 	let openedFromList = false;
-	afterNavigate(() => {
+	/** True while the entry below the account form is this profile's account topic. */
+	let managedFromAccount = false;
+	afterNavigate(({ from, to }) => {
 		if (!page.url.searchParams.get('section')) openedFromList = false;
+		if (!to?.url.searchParams.has('manage')) return;
+		const inProfile = from?.url.pathname === to.url.pathname;
+		const before = inProfile ? from?.url.searchParams.get('section') : undefined;
+		managedFromAccount = before === 'account' && !from?.url.searchParams.has('manage');
+		// Opened from the actions menu: closing the form shows the account topic in its place, so
+		// the phone's menu is one step below only when the form was opened over the menu itself.
+		if (!managedFromAccount) openedFromList = before === null;
+		// On a phone the profile header fills the screen: bring the form up to the reader.
+		if (window.matchMedia('(max-width: 640px)').matches) {
+			document.getElementById('volunteer-profile-panel-account')?.scrollIntoView();
+		}
 	});
 
 	/** This profile, with a topic open when given. */
 	function profilePath(key?: ProfileSectionKey) {
 		return `/back-office/volunteers/profile/${encodeURIComponent(volunteerId)}${key ? `?section=${key}` : ''}` as '/';
+	}
+
+	// --- the account form, over the account topic (`&manage=1`) --------------------------------
+
+	const manageHref = $derived(resolve(`${profilePath('account')}&manage=1` as '/'));
+	/** The account being managed; `null` unless the form is open and this viewer may use it. */
+	const managed = $derived(
+		accountEditor &&
+			section === 'account' &&
+			page.url.searchParams.has('manage') &&
+			!accessLoading &&
+			managesVolunteerAccount(authStore.user?.roles ?? [], shelterCode, accessStatus)
+			? {
+					loginName: accessStatus.loginName,
+					shelterCode: accessStatus.kind === 'lapsed' ? undefined : shelterCode
+				}
+			: null
+	);
+
+	/** Saved or cancelled: back to the account topic, with the roles as they are now. */
+	function closeManage() {
+		void accountsQuery.refetch();
+		if (managedFromAccount) {
+			managedFromAccount = false;
+			history.back();
+			return;
+		}
+		void goto(resolve(profilePath('account')), { replaceState: true });
 	}
 
 	/** A menu row was tapped: open it now and push a history entry for the phone's back gesture. */
@@ -399,48 +451,59 @@
 						role="tabpanel"
 						id="volunteer-profile-panel-{activeRow.key}"
 						aria-labelledby="volunteer-profile-tab-{activeRow.key}"
-						class="flex min-w-0 flex-col gap-3 rounded-2xl p-3 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {TAB_TONE_CLASS[
+						class="flex min-w-0 scroll-mt-20 flex-col gap-3 rounded-2xl p-3 min-[641px]:gap-5 min-[641px]:rounded-t-none min-[641px]:p-5 {TAB_TONE_CLASS[
 							activeRow.tone
 						].panel} {section ? '' : 'max-[640px]:hidden'}"
 					>
 						<button
 							type="button"
-							onclick={closeSection}
-							class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none min-[641px]:hidden"
+							onclick={managed ? closeManage : closeSection}
+							class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start rounded-md pr-3 text-sm font-semibold text-slate-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none {managed
+								? ''
+								: 'min-[641px]:hidden'}"
 						>
 							<ChevronLeft class="size-4" />
-							กลับไปเมนู
+							{managed ? 'กลับไปบัญชีหลังบ้าน' : 'กลับไปเมนู'}
 						</button>
 						<header
 							class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-4 min-[641px]:px-5"
 						>
 							<div class="min-w-0 flex-[1_1_20rem]">
-								<h2 class="text-xl font-bold break-words text-[#0F172A]">{activeRow.title}</h2>
-								<p class="mt-0.5 text-sm break-words text-[#64748B]">{activeRow.desc}</p>
+								<h2 class="text-xl font-bold break-words text-[#0F172A]">
+									{managed ? 'จัดการบัญชีผู้ใช้' : activeRow.title}
+								</h2>
+								<p class="mt-0.5 text-sm break-words text-[#64748B]">
+									{managed ? managed.loginName : activeRow.desc}
+								</p>
 							</div>
 							{#if activeRow.meta}
 								<span class="text-sm text-[#64748B] tabular-nums">{activeRow.meta}</span>
 							{/if}
 						</header>
-						{#key activeRow.key}
-							<VolunteerProfileSectionContent
-								section={activeRow.key}
-								{volunteer}
-								{shelterLine}
-								{today}
-								{skillOptions}
-								{assignments}
-								{applications}
-								{jobTitles}
-								{accessStatus}
-								{accessLoading}
-								{accountsError}
-								{foodPanel}
-								onEdit={() => (form = 'edit')}
-								onEditSkills={() => (form = 'skills')}
-								onReview={() => (qualificationOpen = true)}
-							/>
-						{/key}
+						{#if managed}
+							{@render accountEditor?.({ ...managed, onDone: closeManage })}
+						{:else}
+							{#key activeRow.key}
+								<VolunteerProfileSectionContent
+									section={activeRow.key}
+									{volunteer}
+									{shelterLine}
+									{today}
+									{skillOptions}
+									{assignments}
+									{applications}
+									{jobTitles}
+									{accessStatus}
+									{accessLoading}
+									{accountsError}
+									{foodPanel}
+									{manageHref}
+									onEdit={() => (form = 'edit')}
+									onEditSkills={() => (form = 'skills')}
+									onReview={() => (qualificationOpen = true)}
+								/>
+							{/key}
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -455,6 +518,7 @@
 		{shelterLine}
 		{accessStatus}
 		canCheckOut={checkedInShift !== null}
+		{manageHref}
 		onAssign={() => (form = 'assign')}
 		onCheckOut={() => (form = 'checkout')}
 		onEdit={() => (form = 'edit')}
