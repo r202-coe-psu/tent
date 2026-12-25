@@ -124,6 +124,17 @@ export const DONATION_RECEIVED_PHONE_MANGO_INDEX = {
 };
 
 /**
+ * Index behind the donor profile (#1749): every donation of one `donor.phone_hash`, any status.
+ * The "รับแล้ว" phone index above has `status` before the hash, so it cannot serve this read.
+ */
+export const DONATION_DONOR_PHONE_MANGO_INDEX = {
+	index: { fields: ['type', 'donor.phone_hash'] },
+	ddoc: 'donation-donor-phone',
+	name: 'donation-donor-phone',
+	type: 'json' as const
+};
+
+/**
  * Index behind the "รับแล้ว" search by booking reference (#821 FR-8 `booking_ref`): equality on
  * `booking_ref` among the donations. A shelter DB had no `booking_ref` index before (the unique
  * one lives in Mongo), so without it the search could only filter the received list in memory.

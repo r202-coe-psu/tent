@@ -110,7 +110,7 @@ describe('updateMaster closed_at (CR-183 FR-14/FR-15)', () => {
 describe('deployDonationReceivedMangoIndex (#821)', () => {
 	beforeEach(() => adminRawMock.mockReset());
 
-	it('creates the list, phone, booking-ref and ledger lot-number indexes on the shelter database', async () => {
+	it('creates the list, phone, donor-phone, booking-ref and ledger lot-number indexes on the shelter database', async () => {
 		adminRawMock.mockResolvedValue({ status: 200, data: { result: 'created' } });
 
 		await deployDonationReceivedMangoIndex('shelter_sh001');
@@ -136,6 +136,13 @@ describe('deployDonationReceivedMangoIndex (#821)', () => {
 				ddoc: 'donation-received-phone',
 				name: 'donation-received-phone',
 				fields: ['type', 'status', 'donor.phone_hash', 'received_at']
+			},
+			{
+				path: '/shelter_sh001/_index',
+				method: 'POST',
+				ddoc: 'donation-donor-phone',
+				name: 'donation-donor-phone',
+				fields: ['type', 'donor.phone_hash']
 			},
 			{
 				path: '/shelter_sh001/_index',
