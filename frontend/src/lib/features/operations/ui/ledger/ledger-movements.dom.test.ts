@@ -68,6 +68,7 @@ vi.mock('../../data/operations.remote', () => ({
 }));
 
 const LedgerMovements = (await import('./ledger-movements.svelte')).default;
+const { operationsKeys } = await import('../../application/queries');
 
 const row = (n: number): StockLedger =>
 	({
@@ -190,6 +191,16 @@ describe('stock movements tab (CR-281 part C)', () => {
 		await until(() => expect(text()).toContain('แสดง 51–100 จาก 120 รายการ'));
 		expect(repo.findLedgerBookmark).not.toHaveBeenCalled();
 		expect(isOff(button('ไปหน้าถัดไป'))).toBe(false);
+	});
+
+	it('looks the bookmark up again after a ledger change, so no row is stepped over', async () => {
+		open();
+		await until(() => expect(text()).toContain('แสดง 1–50'));
+		button('ไปหน้าถัดไป')!.click();
+		await until(() => expect(text()).toContain('แสดง 51–100'));
+		expect(repo.findLedgerBookmark).not.toHaveBeenCalled();
+		await client.invalidateQueries({ queryKey: operationsKeys.ledger() });
+		expect(repo.findLedgerBookmark).toHaveBeenCalledExactlyOnceWith(expect.anything(), 50);
 	});
 
 	it('shows the last page for a page number past the end', async () => {

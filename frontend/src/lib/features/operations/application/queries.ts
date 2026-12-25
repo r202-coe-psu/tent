@@ -257,9 +257,13 @@ export const useLedgerPage = (
 				? operationsKeys.ledgerPage(current, asked)
 				: ([...operationsKeys.ledger(), 'page', 'waiting'] as const),
 			queryFn: () =>
-				readLedgerPage(operationsRepository(), current!, asked, pageSize, (n) =>
-					queryClient.getQueryData<LedgerPage>(operationsKeys.ledgerPage(current!, n))
-				),
+				readLedgerPage(operationsRepository(), current!, asked, pageSize, (n) => {
+					const before = queryClient.getQueryState<LedgerPage>(
+						operationsKeys.ledgerPage(current!, n)
+					);
+					// Rows moved since an invalidated page was read: its bookmark could step over one.
+					return before?.isInvalidated ? undefined : before?.data;
+				}),
 			enabled: current !== null,
 			notifyOnChangeProps: 'all' as const
 		};
