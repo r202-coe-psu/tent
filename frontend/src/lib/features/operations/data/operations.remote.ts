@@ -209,8 +209,7 @@ export class OperationsRemoteRepository implements OperationsRepository {
 	}
 
 	async listLedgerByItem(itemId: string): Promise<StockLedger[]> {
-		const ledger = await this.listLedger();
-		return ledger.filter((entry) => entry.item_id === itemId);
+		return this.listLedgerOfItem(itemId);
 	}
 
 	async listDonationLedger(donationId: string): Promise<StockLedger[]> {

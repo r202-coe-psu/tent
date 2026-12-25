@@ -94,4 +94,19 @@ describe('OperationsRemoteRepository ledger reads for a donation (#821 FR-12)', 
 		expect(await repo.listLedgerByItems([])).toEqual([]);
 		expect(findDocsPage).not.toHaveBeenCalled();
 	});
+
+	it('listLedgerByItem reads only that item through the index, never the whole ledger (#1672)', async () => {
+		findDocsPage.mockResolvedValue({ docs: [ledger(1), ledger(2)], bookmark: null });
+		const listLedger = vi.spyOn(repo, 'listLedger');
+
+		const rows = await repo.listLedgerByItem('item_master:rice');
+
+		expect(rows.map((r) => r._id)).toEqual(['stock_ledger:0001', 'stock_ledger:0002']);
+		expect(findDocsPage).toHaveBeenCalledTimes(1);
+		expect(findDocsPage).toHaveBeenCalledWith('shelter_sh001', {
+			selector: { type: 'stock_ledger', item_id: 'item_master:rice' },
+			limit: 1000
+		});
+		expect(listLedger).not.toHaveBeenCalled();
+	});
 });
