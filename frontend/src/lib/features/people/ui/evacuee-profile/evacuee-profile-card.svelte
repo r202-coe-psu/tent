@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Component, Snippet } from 'svelte';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import { TAB_TONE_CLASS } from '$lib/components/folder-tabs';
 	import type { ProfileTabId } from './tabs/evacuee-profile-tabs';
 	import { PROFILE_TAB_STYLE } from './tabs/evacuee-profile-tab-style';
 
@@ -22,7 +23,7 @@
 		children: Snippet;
 	} = $props();
 
-	const tone = $derived(PROFILE_TAB_STYLE[tab]);
+	const tone = $derived(TAB_TONE_CLASS[PROFILE_TAB_STYLE[tab].tone]);
 </script>
 
 <!-- Design .card: white, 1px #E2E8F0, radius 12, padding 20, gap 16, soft shadow -->
@@ -31,10 +32,7 @@
 >
 	<div class="flex items-center justify-between gap-3">
 		<div class="flex min-w-0 items-center gap-2.5">
-			<span
-				class="flex size-9 shrink-0 items-center justify-center rounded-[10px]"
-				style="background:{tone.soft};color:{tone.c}"
-			>
+			<span class="flex size-9 shrink-0 items-center justify-center rounded-[10px] {tone.soft}">
 				<Icon class="size-[18px]" />
 			</span>
 			<h3 class="m-0 min-w-0 text-[17px] font-bold break-words text-[#0F172A]">{title}</h3>

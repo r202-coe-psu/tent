@@ -130,33 +130,35 @@ describe('createFamilyRegistration with consent', () => {
 		expect(await medicalsOf(members[0]._id)).toHaveLength(1);
 	});
 
-	it('drops medical input but keeps vulnerable groups when health is refused', async () => {
-		const { members } = await repo.createFamilyRegistration(
-			{
-				members: [member('พ่อ', { ...withMedical, vulnerable_groups: ['elderly'] })],
-				household
-			},
-			ctx,
-			'onsite',
-			undefined,
-			consentFor(full({ health: false }), ['k-head'])
-		);
-		expect(await medicalsOf(members[0]._id)).toHaveLength(0);
-		expect(members[0].vulnerable_groups).toHaveLength(1);
-		expect(members[0].consent).toMatchObject({ mode: 'full', health: false });
+	it('rejects onsite and public registrations without health consent (D26)', async () => {
+		for (const channel of ['onsite', 'public'] as const) {
+			await expect(
+				repo.createFamilyRegistration(
+					{
+						members: [member('พ่อ', { ...withMedical, vulnerable_groups: ['elderly'] })],
+						household
+					},
+					ctx,
+					channel,
+					undefined,
+					consentFor(full({ health: false }), ['k-head'])
+				)
+			).rejects.toThrow(/requires health consent/);
+		}
+		expect(await repo.listEvacuees()).toHaveLength(0);
 	});
 
-	it('hides everyone from search and writes no medical doc when C2 and C3 are unticked (FR-30/FR-32)', async () => {
+	it('excludes everyone from search while keeping health consent when C3 is unticked (FR-30)', async () => {
 		const { members } = await repo.createFamilyRegistration(
 			{ members: [member('พ่อ', withMedical), member('ลูก')], household },
 			ctx,
 			'onsite',
 			undefined,
-			consentFor(full({ health: false, search_visible: false }), ['k-head', 'k-child'])
+			consentFor(full({ search_visible: false }), ['k-head', 'k-child'])
 		);
 		expect(members.every((m) => m.privacy.search_excluded)).toBe(true);
-		expect(members.every((m) => m.consent?.mode === 'full' && !m.consent.health)).toBe(true);
-		expect(await medicalsOf(members[0]._id)).toHaveLength(0);
+		expect(members.every((m) => m.consent?.mode === 'full' && m.consent.health)).toBe(true);
+		expect(await medicalsOf(members[0]._id)).toHaveLength(1);
 	});
 
 	it('excludes from search when C3 is unticked in full mode (FR-30)', async () => {
@@ -250,7 +252,7 @@ describe('submitFamilyReportIn with consent (FR-41)', () => {
 	it('gives a member added at report-in the new consent from the registrant', async () => {
 		const family = await preRegisteredFamily();
 		const [dad, mom] = family.members;
-		const decision = full({ health: false, search_visible: false });
+		const decision = full({ search_visible: false });
 		await repo.submitFamilyReportIn({
 			householdId: family.householdId,
 			household,
@@ -267,13 +269,27 @@ describe('submitFamilyReportIn with consent (FR-41)', () => {
 		const child = all.find((e) => e.first_name === 'ลูก');
 		expect(child?.consent).toMatchObject({
 			mode: 'full',
-			health: false,
+			health: true,
 			given_by: 'household_member',
 			giver_evacuee_id: dad._id
 		});
 		expect(child?.privacy.search_excluded).toBe(true);
 		expect(child?.schema_v).toBe(15);
-		expect(await medicalsOf(child!._id)).toHaveLength(0);
+		expect(await medicalsOf(child!._id)).toHaveLength(1);
+	});
+
+	it('rejects report-in consent without health consent (D26)', async () => {
+		const family = await preRegisteredFamily();
+		const [dad] = family.members;
+		await expect(
+			repo.submitFamilyReportIn({
+				householdId: family.householdId,
+				household,
+				members: [{ ...member('พ่อ'), _id: dad._id, reporting_in: true }],
+				ctx,
+				consent: consentFor(full({ health: false }), [dad._id])
+			})
+		).rejects.toThrow(/requires health consent/);
 	});
 
 	it('leaves consent, privacy and schema_v alone without a block', async () => {
