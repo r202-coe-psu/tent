@@ -7,9 +7,14 @@
  * Match other back-office routes: domain / `shelters/server` deep paths only.
  */
 /* eslint-disable no-restricted-imports -- server-safe domain imports; barrels pull client UI */
-import { adminRaw, requireShelterScopeOrSA, ServiceError } from '$lib/server/couch-admin';
+import {
+	adminRaw,
+	requireShelterScopeOrSA,
+	ServiceError,
+	serviceErrorFromCouch
+} from '$lib/server/couch-admin';
 import { listShelterMasters, migrate } from '$lib/server/shelters.admin';
-import { fastapiBaseUrl, unwrapFastapiError } from '$lib/server/fastapi';
+import { fastapiBaseUrl, fastapiServiceError } from '$lib/server/fastapi';
 import {
 	isExternalShelter,
 	resolveOperationStatus,
@@ -106,17 +111,22 @@ export function clearOverviewViewCache(): void {
 	viewCache.clear();
 }
 
-// Loaders THROW on a failed read so memo() drops the entry; callers degrade to "no data"
-// without a transient CouchDB error being cached for the whole TTL.
-function occupancyCounts(code: string): Promise<StatusCounts> {
-	return memo(`occ:${code}`, () => fetchOccupancyCounts(code)).catch(() => ({}));
+// Loaders THROW on a failed read so memo() drops the entry and a transient CouchDB error is not
+// cached for the whole TTL. A failed occupancy read reaches the caller: it must not count as 0 (#1741).
+function occupancyCounts(master: ShelterMaster): Promise<StatusCounts> {
+	return memo(`occ:${master.code}`, () => fetchOccupancyCounts(master));
 }
 
-async function fetchOccupancyCounts(code: string): Promise<StatusCounts> {
+async function fetchOccupancyCounts(master: ShelterMaster): Promise<StatusCounts> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const res = await adminRaw(`/${db}/_design/app/_view/occupancy?group=true`, 'GET');
 	const counts: StatusCounts = {};
-	if (res.status >= 400) throw new Error(`occupancy view ${res.status}`);
+	// An external shelter is provisioned with an empty database and no views (CR-252 FR-11).
+	if (res.status === 404 && isExternalShelter(master)) return counts;
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read occupancy of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { key: string; value: number }[] })?.rows ?? [];
 	for (const row of rows) counts[row.key] = (counts[row.key] ?? 0) + row.value;
 	return counts;
@@ -238,7 +248,7 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 		.filter((m) => matchesShelterGeo(m, filters));
 	const settled = await Promise.all(
 		masters.map(async (master) => {
-			const counts = await occupancyCounts(master.code);
+			const counts = await occupancyCounts(master);
 			const present = presentFromCounts(counts);
 			const forecast = forecastFromCounts(counts);
 			const pre_registered = (counts.pre_registered ?? 0) + (counts.kiosk_registered ?? 0);
@@ -292,11 +302,12 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 
 type FastapiFetch = typeof fetch;
 
+/** GET a FastAPI staff route. Any failure throws, so a caller never reads it as "none" (#1741). */
 async function fastapiJson<T>(
 	fetchFn: FastapiFetch,
 	cookie: string | null,
 	path: string
-): Promise<T | null> {
+): Promise<T> {
 	const url = `${fastapiBaseUrl()}${path}`;
 	let apiRes: Response;
 	try {
@@ -307,12 +318,12 @@ async function fastapiJson<T>(
 			}
 		});
 	} catch {
-		return null;
+		throw new ServiceError('DEPENDENCY_UNAVAILABLE', 'Could not reach FastAPI');
 	}
-	const body = await apiRes.json().catch(() => ({}));
-	if (!apiRes.ok) {
-		unwrapFastapiError(body, 'ONLINE_REQUIRED');
-		return null;
+	const body = await apiRes.json().catch(() => null);
+	if (!apiRes.ok) throw fastapiServiceError(apiRes.status, body);
+	if (body === null) {
+		throw new ServiceError('DEPENDENCY_UNAVAILABLE', 'FastAPI answered without JSON');
 	}
 	return body as T;
 }
@@ -384,7 +395,10 @@ export async function buildOverviewSummary(
 ) {
 	const [sites, stats] = await Promise.all([
 		loadSiteMetrics(filters),
-		fastapiJson<UnassignedStats>(fetchFn, cookie, '/staff/v1/unassigned-registrations/stats')
+		// Unknown, not fatal: the shelter counts in the same summary are still right without it.
+		fastapiJson<UnassignedStats>(fetchFn, cookie, '/staff/v1/unassigned-registrations/stats').catch(
+			() => null
+		)
 	]);
 	const { from, to } = resolveMovementDateRange(filters);
 	const movements = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
@@ -423,8 +437,8 @@ export async function buildOverviewSummary(
 	}
 
 	return overviewSummarySchema.parse({
-		unassigned_members: stats?.open_members ?? 0,
-		unassigned_registrations: stats?.open_registrations ?? 0,
+		unassigned_members: stats?.open_members ?? null,
+		unassigned_registrations: stats?.open_registrations ?? null,
 		pre_registered_at_sites,
 		present_total,
 		forecast_total,
@@ -576,38 +590,37 @@ type HouseholdDoc = {
 	address_no?: string | null;
 };
 
+const EVACUEE_FIND_PAGE = 1000;
+
+/** Every matching evacuee, page by page. A failed read throws, so it never counts as 0 (#1741). */
 async function findPreRegisteredEvacuees(code: string): Promise<EvacueeDoc[]> {
 	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: {
-			type: 'evacuee',
-			$or: [
-				{ 'current_stay.status': 'pre_registered' },
-				{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
-			]
-		},
-		limit: 10_000
-	});
-	if (res.status >= 400) return [];
-	return ((res.data as { docs?: EvacueeDoc[] })?.docs ?? []).filter((d) => d.type === 'evacuee');
-}
-
-async function getHouseholdsMap(code: string): Promise<Map<string, HouseholdDoc>> {
-	const map = new Map<string, HouseholdDoc>();
-	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: { type: 'household' },
-		limit: 10_000
-	});
-	if (res.status < 400 && res.data) {
-		const docs = ((res.data as { docs?: HouseholdDoc[] }).docs ?? []).filter(
-			(d) => d.type === 'household' || d._id?.startsWith('household:')
-		);
-		for (const d of docs) {
-			map.set(d._id, d);
+	const evacuees: EvacueeDoc[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const res = await adminRaw(`/${db}/_find`, 'POST', {
+			selector: {
+				type: 'evacuee',
+				$or: [
+					{ 'current_stay.status': 'pre_registered' },
+					{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
+				]
+			},
+			limit: EVACUEE_FIND_PAGE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status >= 400) {
+			throw serviceErrorFromCouch(`read pre-registrations of "${code}"`, res.status, res.data);
 		}
+		const page = res.data as { docs?: EvacueeDoc[]; bookmark?: string } | null;
+		const docs = page?.docs ?? [];
+		evacuees.push(...docs);
+		// A short page is the end; a bookmark that does not move would loop forever.
+		if (docs.length < EVACUEE_FIND_PAGE || !page?.bookmark || page.bookmark === bookmark) {
+			return evacuees;
+		}
+		bookmark = page.bookmark;
 	}
-	return map;
 }
 
 /** Fetch households by id in one `_all_docs` call (#1502) instead of one GET per evacuee. */
@@ -620,7 +633,9 @@ async function getHouseholdsByIds(
 	if (keys.length === 0) return map;
 	const db = `shelter_${code.toLowerCase()}`;
 	const res = await adminRaw(`/${db}/_all_docs?include_docs=true`, 'POST', { keys });
-	if (res.status >= 400) return map;
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read households of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { doc?: HouseholdDoc | null }[] })?.rows ?? [];
 	for (const row of rows) {
 		if (row.doc && row.doc._id) map.set(row.doc._id, row.doc);
@@ -684,7 +699,7 @@ export async function buildOverviewOrigin(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs}`
 		);
-		for (const item of list?.items ?? []) {
+		for (const item of list.items) {
 			for (let i = 0; i < item.open_member_count; i++) {
 				bump(
 					item.household.province ?? '',
@@ -908,7 +923,7 @@ export async function buildPreRegistrationsList(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs}`
 		);
-		for (const reg of list?.items ?? []) {
+		for (const reg of list.items) {
 			if (filters.household_id && reg.reserved_household_id !== filters.household_id) {
 				continue;
 			}
@@ -977,10 +992,11 @@ export async function buildPreRegistrationsList(
 
 	if (filters.source !== 'unassigned') {
 		for (const master of filteredMasters) {
-			const [evacuees, hhMap] = await Promise.all([
-				findPreRegisteredEvacuees(master.code),
-				getHouseholdsMap(master.code)
-			]);
+			const evacuees = await findPreRegisteredEvacuees(master.code);
+			const hhMap = await getHouseholdsByIds(
+				master.code,
+				evacuees.map((ev) => ev.household_id ?? '')
+			);
 			for (const ev of evacuees) {
 				const stayStatus = ev.current_stay?.status ?? 'pre_registered';
 				if (!matchesStayBucket(stayStatus, filters.stay_bucket)) {
@@ -1033,9 +1049,6 @@ export async function buildUnassignedProfile(
 		cookie,
 		`/staff/v1/unassigned-registrations/${encodeURIComponent(id)}`
 	);
-	if (!detail) {
-		throw new ServiceError('VALIDATION', 'Unassigned registration not found');
-	}
 	const head = detail.members.find((m) => m.status === 'open') ?? detail.members[0] ?? null;
 	const profile = preRegistrationProfileSchema.parse({
 		source: 'unassigned',
@@ -1095,9 +1108,11 @@ export async function buildBoundEvacueeProfile(
 	}
 	const masters = (await listShelterMasters()).map(migrate);
 	const master = masters.find((m) => m.code === shelterCode);
-	const hh = ev.household_id
-		? ((await getHouseholdsByIds(shelterCode, [ev.household_id])).get(ev.household_id) ?? null)
-		: null;
+	// The profile still opens, without a residence, when the household read fails.
+	const households = await getHouseholdsByIds(shelterCode, [ev.household_id ?? '']).catch(
+		() => new Map<string, HouseholdDoc>()
+	);
+	const hh = ev.household_id ? (households.get(ev.household_id) ?? null) : null;
 	let members: PreRegistrationProfile['members'] = [];
 	if (ev.household_id) {
 		const findRes = await adminRaw(`/${db}/_find`, 'POST', {
@@ -1219,7 +1234,7 @@ export async function searchHouseholds(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs.toString()}`
 		);
-		for (const reg of list?.items ?? []) {
+		for (const reg of list.items) {
 			if (seenIds.has(reg.reserved_household_id)) continue;
 			seenIds.add(reg.reserved_household_id);
 			const label =

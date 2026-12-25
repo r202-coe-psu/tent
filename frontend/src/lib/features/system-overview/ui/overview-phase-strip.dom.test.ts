@@ -24,8 +24,11 @@ const summary = {
 
 let instance: ReturnType<typeof mount> | undefined;
 
-function render() {
-	instance = mount(OverviewPhaseStrip, { target: document.body, props: { summary } });
+function render(over: Partial<OverviewSummary> = {}) {
+	instance = mount(OverviewPhaseStrip, {
+		target: document.body,
+		props: { summary: { ...summary, ...over } }
+	});
 	flushSync();
 	return document.body.textContent ?? '';
 }
@@ -54,5 +57,13 @@ describe('OverviewPhaseStrip copy (#1503)', () => {
 		expect(text).toContain('Pre-registered (waiting to arrive)');
 		expect(text).toContain('Now 50% · forecast 85%');
 		expect(text).not.toMatch(/[฀-๿]/);
+	});
+});
+
+describe('OverviewPhaseStrip unknown count (#1741)', () => {
+	it('shows a dash, not 0, when the unassigned count could not be read', () => {
+		const text = render({ unassigned_members: null }).replace(/\s+/g, ' ');
+		expect(text).toMatch(/ยังไม่ได้เลือกศูนย์ —/);
+		expect(text).toMatch(/ลงทะเบียนล่วงหน้าที่เลือกศูนย์แล้ว 7/);
 	});
 });

@@ -54,6 +54,7 @@
 
 	const isError = $derived(
 		summaryQuery.isError ||
+			summaryQuery.data?.unassigned_members === null ||
 			siteKindSummaryQuery.isError ||
 			sitesQuery.isError ||
 			originQuery.isError ||
@@ -96,6 +97,7 @@
 		offset={sitesQuery.isPlaceholderData ? sitesOffset : (sitesQuery.data?.offset ?? sitesOffset)}
 		onOffsetChange={(next) => (sitesOffset = next)}
 		loading={sitesQuery.isPending}
+		failed={sitesQuery.isError}
 		stale={sitesQuery.isPlaceholderData}
 		movementFrom={filters.movement_from ?? defaultRange.from}
 		movementTo={filters.movement_to ?? defaultRange.to}
@@ -115,6 +117,7 @@
 				: (originQuery.data?.offset ?? originOffset)}
 			onOffsetChange={(next) => (originOffset = next)}
 			loading={originQuery.isPending}
+			failed={originQuery.isError}
 			stale={originQuery.isPlaceholderData}
 		/>
 		<OverviewDemographicsSection
@@ -122,6 +125,7 @@
 			countries={demographicsQuery.data?.countries}
 			age_by_country={demographicsQuery.data?.age_by_country}
 			loading={demographicsQuery.isPending}
+			failed={demographicsQuery.isError}
 		/>
 	</div>
 </StaffPageShell>
