@@ -75,6 +75,7 @@
 	} from '../model/my-pool-point-storage';
 	import { useStoragePoints } from '$lib/features/operations';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import BulkReturnPoolWorkQueue from './BulkReturnPoolWorkQueue.svelte';
 	import { listOpenPools } from '../model/bulk-return-add-entry';
 	import AddBulkReturnEntriesDialog from './AddBulkReturnEntriesDialog.svelte';
@@ -484,7 +485,7 @@
 	</div>
 
 	<div class="flex flex-col gap-3">
-		<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+		<div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
 			<div role="group" aria-label="กรองกองรับคืนตามสถานะ" class="flex flex-wrap gap-2">
 				{#each POOL_STATUS_FILTER_VALUES as value (value)}
 					<Button
@@ -501,63 +502,59 @@
 			</div>
 
 			{#if itemOptions.length > 0}
-				<div class="flex items-center gap-2 sm:ml-auto">
-					<Label for="bulk-pool-item-filter" class="shrink-0 text-sm font-medium text-slate-700">
-						ชนิดสินค้า
-					</Label>
-					<Select.Root
-						type="single"
-						value={itemFilter}
-						onValueChange={(val) => {
-							if (val) itemFilter = val;
-						}}
-					>
-						<Select.Trigger
-							id="bulk-pool-item-filter"
-							aria-label="กรองตามชนิดสินค้า"
-							class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
+				<FilterField label="ชนิดสินค้า" class="sm:ml-auto">
+					{#snippet children(field)}
+						<Select.Root
+							type="single"
+							value={itemFilter}
+							onValueChange={(val) => {
+								if (val) itemFilter = val;
+							}}
 						>
-							<span class="truncate">{itemFilterLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="all" label="ทุกชนิด" />
-							{#each itemOptions as option (option.id)}
-								<Select.Item value={option.id} label={option.name} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				</div>
+							<Select.Trigger
+								{...field}
+								class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
+							>
+								<span class="truncate">{itemFilterLabel}</span>
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="all" label="ทุกชนิด" />
+								{#each itemOptions as option (option.id)}
+									<Select.Item value={option.id} label={option.name} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FilterField>
 			{/if}
 		</div>
 
-		<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+		<div class="flex flex-wrap items-end gap-x-4 gap-y-2">
 			{#if storageOptions.length >= 2}
-				<div class="flex items-center gap-2">
-					<Label for="bulk-pool-storage-filter" class="shrink-0 text-sm font-medium text-slate-700">
-						ที่เก็บ
-					</Label>
-					<Select.Root
-						type="single"
-						value={storageFilter}
-						onValueChange={(val) => {
-							if (val) storageFilter = val;
-						}}
-					>
-						<Select.Trigger
-							id="bulk-pool-storage-filter"
-							aria-label="กรองตามที่เก็บ"
-							class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
+				<FilterField label="ที่เก็บ">
+					{#snippet children(field)}
+						<Select.Root
+							type="single"
+							value={storageFilter}
+							onValueChange={(val) => {
+								if (val) storageFilter = val;
+							}}
 						>
-							<span class="truncate">{storageFilterLabel}</span>
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Item value="all" label="ทุกโซนจัดเก็บ" />
-							{#each storageOptions as option (option.value)}
-								<Select.Item value={option.value} label={option.label} />
-							{/each}
-						</Select.Content>
-					</Select.Root>
-				</div>
+							<Select.Trigger
+								{...field}
+								class="h-11 min-w-[160px] shadow-2xs data-[size=default]:h-11 sm:h-10 sm:data-[size=default]:h-10"
+							>
+								<span class="truncate">{storageFilterLabel}</span>
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="all" label="ทุกโซนจัดเก็บ" />
+								{#each storageOptions as option (option.value)}
+									<Select.Item value={option.value} label={option.label} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FilterField>
 			{/if}
 
 			<div class="flex min-h-11 items-center gap-2">
