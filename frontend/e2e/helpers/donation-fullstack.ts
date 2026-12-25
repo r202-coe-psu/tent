@@ -747,6 +747,8 @@ export async function pickTime(page: Page, trigger: string, time: string) {
 		await page.getByRole('option', { name: part, exact: true }).click();
 	}
 	await expect(button).toHaveText(time);
+	// A click while the option list is still closing is swallowed and leaves the picker open.
+	await expect(page.locator('[data-slot="select-content"]')).toHaveCount(0);
 	// Toggle shut with the trigger: Escape would also close a dialog the picker sits in.
 	await button.click();
 	await expect(popover).toBeHidden();

@@ -39,6 +39,7 @@
 		class?: string;
 	} = $props();
 
+	const uid = $props.id();
 	let open = $state(false);
 
 	const copy = $derived(
@@ -58,6 +59,12 @@
 	const hour = $derived(parsed ? parsed[1] : '');
 	const minute = $derived(parsed ? parsed[2] : '');
 
+	// A `<label for>` replaces the button text as its accessible name, so the chosen
+	// time is exposed as the description instead.
+	const describedByIds = $derived(
+		[`${uid}-value`, invalid ? describedBy : undefined].filter(Boolean).join(' ')
+	);
+
 	function setHour(next: string) {
 		value = `${next}:${minute || '00'}`;
 	}
@@ -65,6 +72,10 @@
 	function setMinute(next: string) {
 		value = `${hour || '00'}:${next}`;
 	}
+
+	// The list's default cap ignores the scroll buttons and the room left on screen, so
+	// on short screens its last options fall outside the window. 4rem covers both buttons.
+	const listClass = 'max-h-[min(20rem,calc(var(--bits-select-content-available-height)-4rem))]';
 
 	const triggerClass =
 		'flex !h-11 w-full items-center rounded-md border border-input bg-background px-3 text-sm font-medium';
@@ -80,7 +91,7 @@
 				variant="outline"
 				{disabled}
 				aria-invalid={invalid || undefined}
-				aria-describedby={invalid ? describedBy : undefined}
+				aria-describedby={describedByIds}
 				class={cn(
 					'!h-11 w-full justify-start px-3 font-normal',
 					!parsed && 'text-muted-foreground',
@@ -88,7 +99,7 @@
 				)}
 			>
 				<ClockIcon class="mr-2 size-4 opacity-60" />
-				{parsed ? value : (placeholder ?? copy.placeholder)}
+				<span id="{uid}-value">{parsed ? value : (placeholder ?? copy.placeholder)}</span>
 			</Button>
 		{/snippet}
 	</Popover.Trigger>
@@ -98,7 +109,7 @@
 				<span class="text-xs font-medium text-muted-foreground">{copy.hour}</span>
 				<Select.Root type="single" value={hour} onValueChange={setHour}>
 					<Select.Trigger class={cn(triggerClass, 'w-20')}>{hour || '--'}</Select.Trigger>
-					<Select.Content>
+					<Select.Content viewportClass={listClass}>
 						{#each hours as h (h)}
 							<Select.Item value={h} label={h} />
 						{/each}
@@ -110,7 +121,7 @@
 				<span class="text-xs font-medium text-muted-foreground">{copy.minute}</span>
 				<Select.Root type="single" value={minute} onValueChange={setMinute}>
 					<Select.Trigger class={cn(triggerClass, 'w-20')}>{minute || '--'}</Select.Trigger>
-					<Select.Content>
+					<Select.Content viewportClass={listClass}>
 						{#each minutes as m (m)}
 							<Select.Item value={m} label={m} />
 						{/each}

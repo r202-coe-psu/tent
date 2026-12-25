@@ -49,6 +49,12 @@ describe('TimePicker', () => {
 		expect(text).toContain('ชั่วโมง');
 		expect(text).toContain('นาที');
 	});
+
+	it('describes the trigger with the chosen time, which a label would otherwise hide', () => {
+		show(TimePicker, 'th', '08:05');
+		const id = document.body.querySelector('button')!.getAttribute('aria-describedby')!;
+		expect(document.getElementById(id)?.textContent).toBe('08:05');
+	});
 });
 
 describe('DatePicker', () => {
