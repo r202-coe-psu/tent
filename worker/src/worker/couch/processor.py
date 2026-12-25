@@ -16,6 +16,8 @@ to run again:
 - ``settle_donation_quota`` compares the buffer's settled state with the doc and
   releases nothing when they already agree; ``apply_need_counters`` seeds/realigns
   targets (never increments);
+- ``remove_uncontrolled_reviews`` (skill catalog) only deletes ``pending`` entries of skills
+  that are not controlled; a second run finds none and writes no audit;
 - a re-projection (``_reproject_shelter_database``) is a full rescan, idempotent by
   construction; closed-shelter person changes never add rows (see below).
 
@@ -75,6 +77,24 @@ from worker.quota.settle import (
 logger = logging.getLogger(__name__)
 
 REGISTRY_DB = "registry"
+SKILL_CATALOG_ID = "master_data:volunteer_skills"
+
+
+async def _drop_uncontrolled_reviews(couch: Any, doc_id: str) -> None:
+    """Follow a skill catalog change onto the volunteers (CR-281 part E).
+
+    Runs before ``apply_config``: the projection still names the skills controlled until
+    now, so a crash half-way replays with the same list."""
+    from worker.mongo.config import read_config
+    from worker.projectors.master_data import volunteer_skills_config_id
+    from worker.skill_review import remove_uncontrolled_reviews
+
+    shelter_code = doc_id.removeprefix(SKILL_CATALOG_ID).lstrip(":") or None
+    await remove_uncontrolled_reviews(
+        couch,
+        shelter_code=shelter_code,
+        previous=await read_config(volunteer_skills_config_id(shelter_code)),
+    )
 
 
 async def _reproject_needs(couch: Any, shelter_code: str) -> None:
@@ -177,6 +197,7 @@ async def process_change(couch: Any, database: str, change: dict[str, Any]) -> N
                 from worker.mongo.config import apply_config
                 from worker.projectors.master_data import volunteer_skills_config_id
 
+                await _drop_uncontrolled_reviews(couch, doc_id)
                 suffix = doc_id.split("master_data:volunteer_skills", 1)[1].lstrip(":")
                 await apply_config(
                     "delete", {"_id": volunteer_skills_config_id(suffix or None)}
@@ -295,6 +316,8 @@ async def process_change(couch: Any, database: str, change: dict[str, Any]) -> N
             from worker.projectors.master_data import project_master_data
 
             action, payload = project_master_data(doc)
+            if action == "upsert":
+                await _drop_uncontrolled_reviews(couch, str(doc["_id"]))
             await apply_config(action, payload)
     else:
         shelter_code = shelter_code_from_db_name(database)
