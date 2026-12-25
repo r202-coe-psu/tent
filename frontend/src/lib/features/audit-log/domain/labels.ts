@@ -91,7 +91,8 @@ const EVENT_LABELS: Record<string, string> = {
 	'role_grant.permanent_issued': 'ให้สิทธิ์ถาวร',
 	'cross_shelter_verification.search': 'ค้นหาอาสาสมัครข้ามศูนย์',
 	shelter_closed: 'ปรับสถานะของผู้พักพิงเนื่องจากปิดศูนย์',
-	donor_contact_view: 'เปิดดูข้อมูลติดต่อผู้บริจาค'
+	donor_contact_view: 'เปิดดูข้อมูลติดต่อผู้บริจาค',
+	donor_profile_view: 'เปิดดูโปรไฟล์ผู้บริจาค'
 };
 
 export function auditEventLabel(event: string): string {

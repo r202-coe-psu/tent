@@ -22,6 +22,7 @@ import {
 	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
+	DONATION_DONOR_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
 	DONATION_PHOTO_ORPHAN_MANGO_INDEX,
 	PEOPLE_MANGO_INDEXES,
@@ -59,6 +60,7 @@ export {
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
+	DONATION_DONOR_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
 	KIOSK_LOOKUP_MANGO_INDEXES,
 	PEOPLE_MANGO_INDEXES,
@@ -806,12 +808,14 @@ export async function deployDistributionLogDayMangoIndex(db: string): Promise<vo
 
 /**
  * Idempotent deploy of the indexes behind the back-office "รับแล้ว" list and its search (#821):
- * the list index, the phone and booking-ref indexes, and the `stock_ledger` lot-number index.
+ * the list index, the phone and booking-ref indexes, and the `stock_ledger` lot-number index; plus
+ * the donor-phone index of the donor profile (#1749).
  */
 export async function deployDonationReceivedMangoIndex(db: string): Promise<void> {
 	for (const def of [
 		DONATION_RECEIVED_MANGO_INDEX,
 		DONATION_RECEIVED_PHONE_MANGO_INDEX,
+		DONATION_DONOR_PHONE_MANGO_INDEX,
 		DONATION_BOOKING_REF_MANGO_INDEX,
 		STOCK_LEDGER_LOT_NO_MANGO_INDEX
 	]) {

@@ -1,6 +1,7 @@
 /** Back-office booking queue via the SvelteKit BFF (`/api/back-office/donations`). */
 import type { PendingDonationRow } from '../domain/back-office';
 import { DONATION_QUEUE_STATUSES, mergeQueueResponses } from '../domain/donation-queue';
+import type { DonorProfile } from '../domain/donor-profile';
 import type { ReceivedSearchBy } from '../domain/received-search';
 
 /**
@@ -152,4 +153,30 @@ export async function fetchDonorContact(ref: string): Promise<DonorContact> {
 		phone: contact.phone ?? null,
 		email: contact.email ?? null
 	};
+}
+
+/** What staff are told for each way a donor profile is refused. */
+function donorProfileErrorMessage(status: number, code?: string): string {
+	if (code === 'NO_DONOR_PROFILE') return 'ใบนี้ไม่มีเบอร์โทรของผู้บริจาค จึงไม่มีโปรไฟล์';
+	if (code === 'AUDIT_UNAVAILABLE') {
+		return 'ยังบันทึกการเปิดดูข้อมูลไม่ได้ จึงไม่แสดงโปรไฟล์ กรุณาลองใหม่';
+	}
+	if (code === 'DONATION_INDEX_UNAVAILABLE') {
+		return 'ยังไม่พร้อมแสดงโปรไฟล์ (ฐานข้อมูลของศูนย์ยังไม่มีดัชนี) กรุณาติดต่อผู้ดูแลระบบ';
+	}
+	if (status === 403) return 'ไม่มีสิทธิ์ดูโปรไฟล์ผู้บริจาคของใบนี้';
+	if (status === 404) return 'ไม่พบใบบริจาคนี้';
+	return 'โหลดโปรไฟล์ผู้บริจาคไม่สำเร็จ';
+}
+
+/** The donor behind a donation (#1749). Every call is audited server-side: never prefetch it. */
+export async function fetchDonorProfile(ref: string): Promise<DonorProfile> {
+	const res = await fetch(`/api/back-office/donations/${encodeURIComponent(ref)}/donor-profile`, {
+		method: 'POST'
+	});
+	const data = await res.json().catch(() => ({ success: false }));
+	if (!res.ok || !data.success) {
+		throw new Error(donorProfileErrorMessage(res.status, data.error_code));
+	}
+	return data.profile as DonorProfile;
 }
