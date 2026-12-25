@@ -3,7 +3,7 @@ id: CR-171
 title: "`_users.edge_shelters` + soft delete — ถอดสิทธิ์/ลบ user ที่ central ต้องตามไปถึง edge"
 status: approved
 date: 2026-10-17
-updated: 2026-12-11
+updated: 2026-12-25
 requested_by: ทีม (review PR #348 edge replication — ข้อจำกัด A ใน docs/couchdb-replication/README.md §7)
 decided_by: "@net-lynx (project owner) — อนุมัติ 2026-10-18 · amendment #1179: kong — อนุมัติ 2026-11-09"
 layer: stable
@@ -142,6 +142,8 @@ login ไม่ได้ (ทดสอบ CouchDB 3.5, 2026-10-18). ขอบเ
   เท่านั้น — ไม่ใช่ BFF runtime; `shelter-close` / `registry-redeploy` import แค่ type `CouchReq`) และ
   `_users/_design/tent_guard` (deploy จาก central ด้วย `sync:central`). ห้ามรันสคริปต์เหล่านี้กับ CouchDB ของ edge (runbook).
   จำกัดที่เหลือ: เขียน `_users` ตรง (Fauxton / admin API) ที่ edge ยังข้ามได้ — เหมือนข้อจำกัดเดิมของ CR นี้.
+- **ข้อยกเว้น A2 / `EDGE_MODE` — รายเดียว:** service `edge-grant-sweep` เขียน `_users` ที่ edge ได้ (CouchDB ตรงด้วย admin ของ edge ไม่ผ่าน BFF)
+  เพื่อถอน grant ที่หมดอายุระหว่าง central ล่ม และล้าง conflict ที่ตัวเองสร้าง — [CR-242](CR-242-edge-role-grant-expiry.md) FR-11.
 
 ### Acceptance
 

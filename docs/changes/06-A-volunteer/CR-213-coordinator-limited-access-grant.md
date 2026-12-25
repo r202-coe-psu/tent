@@ -3,7 +3,7 @@ id: CR-213
 title: ผู้ประสานงานจิตอาสาออกสิทธิ์ใช้งานระบบให้จิตอาสาได้แบบจำกัด role และมีวันหมดอายุ
 status: approved
 date: 2026-10-27
-updated: 2026-11-06 # แก้หมายเหตุข้ามศูนย์ใน Impact: #886 (CR-228) จับคู่ด้วย phone_hash + national_id_hash ไม่ใช่ phone_hash อย่างเดียว; 2026-11-04 CR-221 Amendment A1 approved 2026-11-04 (Soravit Sukkarn, Team Lead) — ลบป้าย proposed ในหมายเหตุ A1 · หมายเหตุ CR-221 Amendment A1 (proposed) ที่ TL;DR, FR-7, FR-10, AC-3, AC-6 · แก้คำเรียก @Mhapong เป็นผู้รับงาน / ผู้เสนอ · 2026-11-03 FR-10 หมายเหตุ CR-221 Amendment A1 (proposed) · 2026-11-01 amend FR-2, FR-3, FR-5, FR-7, FR-8, FR-10, FR-11, FR-12 โดย CR-221 (coordinator-grant-edit-and-roles)
+updated: 2026-12-25 # ชี้ "edge fallback" ในนอกขอบเขตไป CR-242 (#1002); 2026-11-06 แก้หมายเหตุข้ามศูนย์ใน Impact: #886 (CR-228) จับคู่ด้วย phone_hash + national_id_hash ไม่ใช่ phone_hash อย่างเดียว; 2026-11-04 CR-221 Amendment A1 approved 2026-11-04 (Soravit Sukkarn, Team Lead) — ลบป้าย proposed ในหมายเหตุ A1 · หมายเหตุ CR-221 Amendment A1 (proposed) ที่ TL;DR, FR-7, FR-10, AC-3, AC-6 · แก้คำเรียก @Mhapong เป็นผู้รับงาน / ผู้เสนอ · 2026-11-03 FR-10 หมายเหตุ CR-221 Amendment A1 (proposed) · 2026-11-01 amend FR-2, FR-3, FR-5, FR-7, FR-8, FR-10, FR-11, FR-12 โดย CR-221 (coordinator-grant-edit-and-roles)
 requested_by: "@net-lynx ใน #879 ข้อ 2 (2026-10-27) + ผู้รับงาน (@Mhapong) เสนอรายละเอียด"
 decided_by: Soravit Sukkarn (Team Lead)
 layer: stable
@@ -151,7 +151,7 @@ affects:
 
 ## นอกขอบเขต
 
-- **edge fallback:** การถอน role บน edge CouchDB (ระหว่าง WAN ล่ม และ filtered replication ไม่ส่งการถอด `shelter:SHxxx` ลง edge) ติดตามใน #1002 ตอนนี้ยังไม่มีโค้ด replicate `_users` ลง edge
+- **edge fallback:** การถอน role บน edge CouchDB (ระหว่าง WAN ล่ม และ filtered replication ไม่ส่งการถอด `shelter:SHxxx` ลง edge) → [CR-242](../01-core/CR-242-edge-role-grant-expiry.md) (#1002)
 - **role ตามช่วงกะ (§4):** ไม่ทำใน CR นี้ (FR-15)
 
 ## Acceptance
