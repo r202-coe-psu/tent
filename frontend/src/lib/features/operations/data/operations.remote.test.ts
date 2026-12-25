@@ -128,6 +128,13 @@ vi.mock('$lib/db/couch-db', async (importOriginal) => {
 		},
 		putDocStrict: async (_dbName: string, doc: { _id: string; _rev?: string }) =>
 			mockPutDoc(doc, true),
+		// Equality selectors only, which is all the ledger reads use.
+		findDocsPage: async (_dbName: string, query: { selector: Record<string, unknown> }) => ({
+			docs: [...couchDocs.values()].filter((doc) =>
+				Object.entries(query.selector).every(([field, value]) => doc[field] === value)
+			),
+			bookmark: null
+		}),
 		bulkDocs: async (_dbName: string, docs: { _id: string }[]) => {
 			const saved = [];
 			for (const doc of docs) saved.push(mockPutDoc(doc, false));
