@@ -1,8 +1,9 @@
 <script lang="ts">
 	/**
 	 * One topic row of the mobile volunteer profile, laid out like the evacuee profile's mobile
-	 * menu: a solid colour tile with a white icon, title + one-line subtitle, a small status chip
-	 * and a chevron. The chip's data has three states — loading (skeleton), failed (message) and
+	 * menu: a solid colour tile with a white icon, then title, subtitle and a small status chip in
+	 * one column, and a chevron. The chip sits under the text, not beside it, so the text keeps the
+	 * full width of a phone. The chip's data has three states — loading (skeleton), failed (message) and
 	 * ready — so a row never shows a count it does not have yet.
 	 */
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -48,7 +49,7 @@
 	{href}
 	data-sveltekit-noscroll
 	{onclick}
-	class="box-border flex min-h-14 w-full items-center gap-3 bg-white px-3.5 py-2 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset active:bg-[#F8FAFC]"
+	class="box-border flex min-h-14 w-full items-center gap-3 bg-white px-3.5 py-3 text-left text-[#0F172A] hover:bg-[#F8FAFC] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset active:bg-[#F8FAFC]"
 >
 	<span
 		class="flex size-8 shrink-0 items-center justify-center rounded-lg {TAB_TONE_CLASS[tone].solid}"
@@ -62,17 +63,17 @@
 		{:else}
 			<span class="text-sm text-[#64748B]">{subtitle}</span>
 		{/if}
+		{#if state.kind === 'loading'}
+			<Skeleton class="mt-1.5 h-5 w-14 rounded-full" />
+		{/if}
+		{#if state.kind === 'ready' && state.badge}
+			<span
+				class={[
+					'mt-1.5 inline-flex max-w-full items-center gap-1 self-start rounded-full px-2 text-xs leading-5 font-medium',
+					CHIP_TONE[state.badge.tone]
+				]}>{state.badge.label}</span
+			>
+		{/if}
 	</span>
-	{#if state.kind === 'loading'}
-		<Skeleton class="h-5 w-14 shrink-0 rounded-full" />
-	{/if}
-	{#if state.kind === 'ready' && state.badge}
-		<span
-			class={[
-				'inline-flex shrink-0 items-center gap-1 rounded-full px-2 text-xs leading-5 font-medium whitespace-nowrap',
-				CHIP_TONE[state.badge.tone]
-			]}>{state.badge.label}</span
-		>
-	{/if}
 	<ChevronRight class="size-[18px] shrink-0 text-[#94A3B8]" aria-hidden="true" />
 </a>
