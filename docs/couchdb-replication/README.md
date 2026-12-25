@@ -557,6 +557,9 @@ curl -s "$E/$U?conflicts=true"           # ไม่มี _conflicts และ�
 **ผ่านเมื่อ:** ขั้น 2 role หายภายใน 1 รอบหลังหมดอายุและครบ 60 วินาที · role ถาวรและ role ของศูนย์อื่นในบัญชีเดียวกันอยู่ครบ ·
 ขั้น 3 `_rev` ที่ edge ตรงกับ central และ login ได้ role ตาม central · audit `role_grant.expired` ที่ `context.actor` = `edge-worker` ขึ้น central
 
+เสร็จแล้วลบ `EDGE_GRANT_SWEEP_*` ออกจาก `.env` แล้ว `docker compose -f docker-compose.edge.yml up -d edge-grant-sweep` —
+ถ้าค้างไว้ WAN กระตุกสั้น ๆ ก็จะถอน grant และเกิด conflict บ่อย
+
 ### 5.5 ข้อจำกัดเรื่อง monitoring (OD-4)
 
 job ทั้งหมดรันที่ edge และ central เรียกเข้าหา edge ไม่ได้เพราะติด NAT ดังนั้น
