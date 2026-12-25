@@ -19,7 +19,7 @@ import {
 	revokeCoordinatorGrant,
 	type ShelterVolunteerAccount
 } from '$lib/server/user-service';
-import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
+import { canAccessVolunteerBackoffice, isShelterManager, isSystemAdmin } from '$lib/auth/roles';
 import { normalizeThaiPhone } from '$lib/db/model';
 import { isVolunteerMobile } from '../domain/phone';
 import { identityVerificationStatus } from '../domain/verification';
@@ -377,6 +377,45 @@ export async function listVolunteerGrantsAsCoordinator(
 	};
 }
 
+/** Each volunteer profile of the shelter that names an account, with that account's name. */
+async function volunteerAccountLinks(
+	shelterCode: string
+): Promise<{ volunteer_id: string; name: string }[]> {
+	const res = await adminRaw(`/${shelterDbName(shelterCode)}/_find`, 'POST', {
+		selector: { type: 'volunteer', shelter_code: shelterCode, user_name: { $type: 'string' } },
+		fields: ['_id', 'user_name'],
+		limit: 10000
+	});
+	if (res.status === 404) return [];
+	if (res.status >= 400) throw serviceErrorFromCouch('find volunteers', res.status, res.data);
+	const docs = ((res.data as { docs?: unknown[] } | null)?.docs ?? []) as VolunteerDoc[];
+	return docs.flatMap((doc) =>
+		doc.user_name?.trim() ? [{ volunteer_id: doc._id, name: doc.user_name.trim() }] : []
+	);
+}
+
+const USER_DOC_PREFIX = 'org.couchdb.user:';
+
+/**
+ * True when a coordinator asks for the change history of one volunteer account of their own
+ * shelter (CR-259, decision 2026-12-23) — the only audit entries they may read. The account must
+ * be the volunteer's own (two-way link), so a profile whose `user_name` names a staff account
+ * opens nothing. SA and the shelter's manager are not decided here: `auditShelterScope` is.
+ */
+export async function isCoordinatorVolunteerHistory(
+	caller: Pick<Caller, 'roles'>,
+	query: { shelter_code?: string; entity_type?: string; entity_id?: string }
+): Promise<boolean> {
+	const { shelter_code: shelterCode, entity_type: type, entity_id: id } = query;
+	if (!shelterCode || type !== 'user' || !id?.startsWith(USER_DOC_PREFIX)) return false;
+	if (isSystemAdmin(caller.roles) || isShelterManager(caller.roles, shelterCode)) return false;
+	if (!canAccessVolunteerBackoffice(caller.roles, shelterCode)) return false;
+	const name = id.slice(USER_DOC_PREFIX.length);
+	const links = (await volunteerAccountLinks(shelterCode)).filter((link) => link.name === name);
+	const accounts = await readShelterVolunteerAccounts(links, shelterCode, { narrow: true });
+	return accounts.length > 0;
+}
+
 /**
  * Every volunteer account of a shelter with its roles there (#1044), so the people tab and a
  * job's applicants show what each volunteer may do now — the coordinator included, who cannot
@@ -391,18 +430,8 @@ export async function listShelterVolunteerAccounts(
 	if (!canAccessVolunteerBackoffice(caller.roles, shelterCode)) {
 		throw new ServiceError('FORBIDDEN', 'Requires volunteer back-office access in this shelter');
 	}
-	const res = await adminRaw(`/${shelterDbName(shelterCode)}/_find`, 'POST', {
-		selector: { type: 'volunteer', shelter_code: shelterCode, user_name: { $type: 'string' } },
-		fields: ['_id', 'user_name'],
-		limit: 10000
-	});
-	if (res.status === 404) return [];
-	if (res.status >= 400) throw serviceErrorFromCouch('find volunteers', res.status, res.data);
-	const docs = ((res.data as { docs?: unknown[] } | null)?.docs ?? []) as VolunteerDoc[];
 	const accounts = await readShelterVolunteerAccounts(
-		docs.flatMap((doc) =>
-			doc.user_name?.trim() ? [{ volunteer_id: doc._id, name: doc.user_name.trim() }] : []
-		),
+		await volunteerAccountLinks(shelterCode),
 		shelterCode
 	);
 	// An account that holds nothing here says how its last role ended (expired / revoked, when),

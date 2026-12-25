@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import LoaderCircle from '@lucide/svelte/icons/loader-circle';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import X from '@lucide/svelte/icons/x';
@@ -23,6 +23,8 @@
 		escapeDisabled = false,
 		submitType = 'button',
 		titleId,
+		placement = 'center',
+		icon: Icon = Pencil,
 		onClose,
 		onSubmit,
 		children
@@ -43,6 +45,10 @@
 		/** `submit` lets a wrapping `<form>` handle the click (keep the shell inside that form). */
 		submitType?: 'button' | 'submit';
 		titleId: string;
+		/** `drawer` docks the >=768px dialog to the right edge; the phone sheet is the same. */
+		placement?: 'center' | 'drawer';
+		/** Glyph of the desktop header tile. */
+		icon?: Component<{ class?: string }>;
 		onClose: () => void;
 		onSubmit?: () => void;
 		children: Snippet;
@@ -73,7 +79,10 @@
 			aria-labelledby={titleId}
 			escapeKeydownBehavior={saving || escapeDisabled ? 'ignore' : 'close'}
 			interactOutsideBehavior="ignore"
-			class="fixed inset-0 z-50 flex min-h-0 w-full flex-col overflow-hidden bg-[#F1F5F9] outline-none md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[92vh] md:w-[calc(100%-3rem)] md:max-w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:bg-white md:shadow-md"
+			class="fixed inset-0 z-50 flex min-h-0 w-full flex-col overflow-hidden bg-[#F1F5F9] outline-none md:bg-white md:shadow-md {placement ===
+			'drawer'
+				? 'md:left-auto md:max-w-[480px] md:rounded-l-2xl'
+				: 'md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[92vh] md:w-[calc(100%-3rem)] md:max-w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl'}"
 		>
 			<!-- One heading names the dialog at every width; the visible titles below are aria-hidden copies. -->
 			<h2 id={titleId} class="sr-only">{title}</h2>
@@ -116,7 +125,7 @@
 							tone
 						].soft}"
 					>
-						<Pencil class="size-[18px]" />
+						<Icon class="size-[18px]" />
 					</span>
 					<div class="min-w-0" aria-hidden="true">
 						<p class="text-xl font-bold break-words text-[#0F172A]">{title}</p>

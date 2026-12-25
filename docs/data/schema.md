@@ -1041,7 +1041,7 @@ closed, cancelled = terminal (แก้อะไรไม่ได้อีก �
 - ค่าที่ยาวเกิน 2,000 ตัวอักษรเมื่อเป็น JSON → เก็บแค่ `field`
 - `medical`: เก็บ `from` / `to` เฉพาะเมื่อ evacuee เจ้าของมี `consent.health = true` · ไม่มี `consent`, `health = false` หรืออ่าน evacuee ไม่ได้ → ทุก field เป็น `{field, masked: true}` (CR-260 A1, approved 2026-12-21)
 
-**ใครอ่าน:** `GET /api/back-office/audit-log` — SA อ่าน `audit_log` + ทุก `shelter_*` · `shelter_manager` อ่านเฉพาะศูนย์ที่ถือ role (ขอศูนย์อื่น → 403) · role อื่น → 403 · DB ใดอ่านไม่ได้ = คำขอล้มทั้งหน้า
+**ใครอ่าน:** `GET /api/back-office/audit-log` — SA อ่าน `audit_log` + ทุก `shelter_*` · `shelter_manager` อ่านเฉพาะศูนย์ที่ถือ role (ขอศูนย์อื่น → 403) · `volunteer_coordinator` อ่านได้เฉพาะ `entity_type=user` ของบัญชีจิตอาสาที่ผูกกับโปรไฟล์ในศูนย์ตน (CR-259 Decision log 2026-12-23) · role อื่น → 403 · DB ใดอ่านไม่ได้ = คำขอล้มทั้งหน้า
 
 **Migration (schema_v 1 → 2):** additive — doc v1 คงเดิม ตัวอ่านรับทั้งสองรุ่น · `pnpm migrate:audit-log` (`lib/server/audit-log-migration.ts`; รัน `pnpm db:sync` ก่อน) — ไม่ใส่ flag = dry-run นับอย่างเดียว · `--write --confirm` = เขียน:
 

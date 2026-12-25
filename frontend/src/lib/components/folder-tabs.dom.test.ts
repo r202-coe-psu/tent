@@ -42,6 +42,13 @@ describe('FolderTabs', () => {
 		expect(document.querySelectorAll('[data-testid^="tab-dirty-"]')).toHaveLength(1);
 	});
 
+	it('shows a record count only on a tab that has one, a zero included', () => {
+		render([tab('a', { count: 0 }), tab('b')], 'a');
+
+		expect(button('a').querySelector('[data-tab-count]')?.textContent?.trim()).toBe('0');
+		expect(button('b').querySelector('[data-tab-count]')).toBeNull();
+	});
+
 	it.each([
 		['ArrowLeft', 'a', 'c'],
 		['ArrowRight', 'c', 'a'],

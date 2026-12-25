@@ -558,6 +558,14 @@ export function useSkillOptions() {
 		get isPending() {
 			return masterQuery.isPending;
 		},
+		/** A failed load is not an empty catalog: screens that list skills must say which. */
+		get isError() {
+			return masterQuery.isError;
+		},
+		get error() {
+			return masterQuery.error;
+		},
+		refetch: () => masterQuery.refetch(),
 		get options(): readonly SkillOption[] {
 			const items = masterQuery.data?.items ?? [];
 			return skillOptionsFromMaster(items);

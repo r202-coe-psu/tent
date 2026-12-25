@@ -1,4 +1,5 @@
 import type { DistributionLog, MealPeriod } from '../../domain/food-supplies';
+import { bangkokToday } from '$lib/utils/date';
 import { getMealPeriodLabel } from './ticket-status';
 
 export type FoodHistoryLog = Pick<
@@ -83,4 +84,33 @@ export function formatFoodTime(iso: string): string {
 /** Meal as the design words it: `มื้อเช้า`; a snack is not a meal, so it reads `ของว่าง`. */
 export function foodMealName(meal: MealPeriod): string {
 	return meal === 'snack' ? 'ของว่าง' : `มื้อ${getMealPeriodLabel(meal)}`;
+}
+
+export type FoodRange = 'today' | '7d' | '30d' | 'all' | 'custom';
+
+const DAYS_BACK: Partial<Record<FoodRange, number>> = { today: 0, '7d': 6, '30d': 29 };
+
+/** Inclusive `YYYY-MM-DD` Bangkok days of a range; an empty end is open. */
+export function foodRangeDays(
+	range: FoodRange,
+	today: string,
+	custom: { from: string; to: string }
+): { from: string; to: string } {
+	if (range === 'custom') return custom;
+	const back = DAYS_BACK[range];
+	if (back === undefined) return { from: '', to: '' };
+	const start = new Date(`${today}T00:00:00Z`);
+	start.setUTCDate(start.getUTCDate() - back);
+	return { from: start.toISOString().slice(0, 10), to: today };
+}
+
+/** Rows whose Bangkok day is inside the range; the order is kept. */
+export function foodRowsInRange(
+	rows: readonly FoodHistoryRow[],
+	{ from, to }: { from: string; to: string }
+): FoodHistoryRow[] {
+	return rows.filter((row) => {
+		const day = bangkokToday(new Date(row.at));
+		return (!from || day >= from) && (!to || day <= to);
+	});
 }

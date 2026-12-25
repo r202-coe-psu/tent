@@ -479,6 +479,13 @@ export {
 export { default as EvacueeProfileView } from './ui/evacuee-profile/evacuee-profile-view.svelte';
 export { default as EmergencyContactOfList } from './ui/evacuee-profile/relations/emergency-contact-of-list.svelte';
 export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
+// Full-screen (phone) / modal or right-drawer (wide) edit form of the evacuee profile, shared with the volunteer profile.
+export { default as EvacueeEditModalShell } from './ui/evacuee-profile/evacuee-edit-modal-shell.svelte';
+// Chip tokens of the evacuee profile, shared with the volunteer profile.
+export {
+	PROFILE_CHIP_CLASS,
+	PROFILE_CHIP_TONE
+} from './ui/evacuee-profile/tabs/evacuee-profile-tab-style';
 export { default as RegistrationShell } from './ui/registration/registration-shell.svelte';
 export { default as EvacueeList } from './ui/search-scan/evacuee-list.svelte';
 export { default as HouseholdForm } from './ui/household-form/household-form.svelte';

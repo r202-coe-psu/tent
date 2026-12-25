@@ -11,6 +11,7 @@
 		isSystemAdmin,
 		shelterCodesFromRoles,
 		SYSTEM_ADMIN,
+		mergeShelterAssignment,
 		rolesFromAssignments,
 		COUCH_ADMIN,
 		type ShelterAssignment
@@ -29,12 +30,19 @@
 		name,
 		lockedShelterCode,
 		allowSystemAdminRole = false,
-		backHref
+		backHref = '/back-office/users',
+		onDone
 	}: {
 		name: string;
 		lockedShelterCode?: string;
 		allowSystemAdminRole?: boolean;
-		backHref: string;
+		backHref?: string;
+		/**
+		 * Shown inside another screen (the volunteer profile): called after a save or a cancel
+		 * instead of leaving for `backHref`. That screen has its own title, way back and history, so
+		 * only the form is rendered.
+		 */
+		onDone?: () => void;
 	} = $props();
 
 	const roles = $derived(authStore.user?.roles ?? []);
@@ -76,6 +84,14 @@
 		if (input.is_system_admin || input.capabilities?.includes(SYSTEM_ADMIN)) {
 			return [SYSTEM_ADMIN];
 		}
+		// The form showed one shelter only. A system admin's save replaces the whole role list, so
+		// the roles the account holds in other shelters go back in with it.
+		if (isSA && effectiveLock && selectedUser) {
+			const caps =
+				input.assignments?.find((a) => a.shelter_code === effectiveLock)?.capabilities ?? [];
+			if (caps.length === 0) return null;
+			return mergeShelterAssignment(selectedUser.roles, effectiveLock, caps);
+		}
 		if (input.assignments && input.assignments.length > 0) {
 			return rolesFromAssignments(input.assignments as ShelterAssignment[]);
 		}
@@ -88,6 +104,7 @@
 	}
 
 	function goBack() {
+		if (onDone) return onDone();
 		const from = safeReturnPath(page.url.searchParams.get('from'), '');
 		if (from.startsWith('/back-office/shelters/edit/')) {
 			const path = from.split('?')[0] ?? '';
@@ -167,39 +184,10 @@
 </script>
 
 <svelte:head>
-	<title>แก้ไขข้อมูลผู้ใช้งาน — SmartShelter</title>
+	{#if !onDone}<title>แก้ไขข้อมูลผู้ใช้งาน — SmartShelter</title>{/if}
 </svelte:head>
 
-<div class="container mx-auto max-w-[1200px] p-4 sm:p-6">
-	<button
-		type="button"
-		class="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
-		onclick={() => goBack()}
-	>
-		<ArrowLeft class="size-4" />
-		<span
-			>{backHref === '/back-office/volunteers/accounts'
-				? 'กลับไปหน้าบัญชีอาสาสมัคร'
-				: 'กลับไปหน้ารายชื่อผู้ใช้งาน'}</span
-		>
-	</button>
-
-	<div class="mb-6 flex items-center gap-4">
-		<div class="text-blue-900/80">
-			<UserCog class="h-8 w-8" />
-		</div>
-		<div class="min-w-0">
-			<h1 class="text-2xl font-bold text-slate-900">แก้ไขข้อมูลผู้ใช้งาน</h1>
-			<p class="mt-1 truncate text-sm text-muted-foreground">
-				{selectedUser?.display_name ?? name}
-				{#if selectedUser && selectedUser.display_name}
-					<span class="text-slate-400"> · </span>
-					<span class="font-mono">{selectedUser.name}</span>
-				{/if}
-			</p>
-		</div>
-	</div>
-
+{#snippet editor()}
 	<div class="rounded-2xl border bg-white shadow-xs">
 		{#if usersQuery.isLoading}
 			<div class="p-8 text-center text-sm text-muted-foreground">กำลังโหลดข้อมูลผู้ใช้งาน...</div>
@@ -226,16 +214,53 @@
 			/>
 		{/if}
 	</div>
-	{#if selectedUser && !outOfScope && (isSA || effectiveLock)}
-		<div class="mt-6">
-			<EntityHistory
-				entityType="user"
-				entityId={selectedUser.name}
-				shelterCode={isSA ? null : (effectiveLock ?? null)}
-			/>
+{/snippet}
+
+{#if onDone}
+	{@render editor()}
+{:else}
+	<div class="container mx-auto max-w-[1200px] p-4 sm:p-6">
+		<button
+			type="button"
+			class="mb-4 inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground hover:underline"
+			onclick={() => goBack()}
+		>
+			<ArrowLeft class="size-4" />
+			<span
+				>{backHref === '/back-office/volunteers/accounts'
+					? 'กลับไปหน้าบัญชีอาสาสมัคร'
+					: 'กลับไปหน้ารายชื่อผู้ใช้งาน'}</span
+			>
+		</button>
+
+		<div class="mb-6 flex items-center gap-4">
+			<div class="text-blue-900/80">
+				<UserCog class="h-8 w-8" />
+			</div>
+			<div class="min-w-0">
+				<h1 class="text-2xl font-bold text-slate-900">แก้ไขข้อมูลผู้ใช้งาน</h1>
+				<p class="mt-1 truncate text-sm text-muted-foreground">
+					{selectedUser?.display_name ?? name}
+					{#if selectedUser && selectedUser.display_name}
+						<span class="text-slate-400"> · </span>
+						<span class="font-mono">{selectedUser.name}</span>
+					{/if}
+				</p>
+			</div>
 		</div>
-	{/if}
-</div>
+
+		{@render editor()}
+		{#if selectedUser && !outOfScope && (isSA || effectiveLock)}
+			<div class="mt-6">
+				<EntityHistory
+					entityType="user"
+					entityId={selectedUser.name}
+					shelterCode={isSA ? null : (effectiveLock ?? null)}
+				/>
+			</div>
+		{/if}
+	</div>
+{/if}
 
 <Dialog.Root bind:open={demoteDialogOpen}>
 	<Dialog.Content class="rounded-2xl p-6 sm:max-w-[400px]">

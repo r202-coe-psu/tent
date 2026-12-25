@@ -2,7 +2,7 @@
 	/**
 	 * The system-access button for one volunteer (#1044), shared by the people tab and a job's
 	 * applicants. Its label follows the account: give access, edit it, or give it again once it
-	 * ended. SA / SM manage an existing account on the users page; a coordinator edits or revokes
+	 * ended. SA / SM manage an existing account in the full account form; a coordinator edits or revokes
 	 * it in `volunteer-access-dialog.svelte`. Access is given only to a volunteer whose identity
 	 * is verified in this shelter: before that the button opens the identity check instead.
 	 */
@@ -17,7 +17,10 @@
 	import VolunteerAccessDialog from './volunteer-access-dialog.svelte';
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 	import { identityVerificationStatus } from '../domain/verification';
-	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
+	import {
+		managesVolunteerAccount,
+		type VolunteerAccessStatus
+	} from '../domain/volunteer-access-status';
 	import type { Volunteer } from '../domain/volunteer.schema';
 
 	let {
@@ -25,6 +28,7 @@
 		status,
 		shelterLine,
 		hideVerify = false,
+		manage,
 		class: className = ''
 	}: {
 		volunteer: Volunteer;
@@ -32,6 +36,11 @@
 		shelterLine: string;
 		/** The host already offers the identity check (the shift roster's row): leave out the copy. */
 		hideVerify?: boolean;
+		/**
+		 * The host has the account form itself (the volunteer profile): where it opens, and what to
+		 * do when it does. Without it the button leads to the account's own page.
+		 */
+		manage?: { href: string; onOpen?: () => void };
 		class?: string;
 	} = $props();
 
@@ -45,21 +54,17 @@
 	const isManager = $derived(
 		isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code)
 	);
-	// An existing account is managed on the users page, which only SA/SM can open. A coordinator
-	// keeps the dialog: it lists the grants to change or revoke (#955 FR-8). An account whose role
-	// here ended has lost this shelter's scope, so only SA still reaches it there; a shelter
-	// manager leaves it to the coordinator's "ออกสิทธิ์อีกครั้ง".
-	const managesOnUsersPage = $derived(
-		isManager && status.kind !== 'none' && (status.kind !== 'lapsed' || isSystemAdmin(roles))
-	);
-	const managerCannotReach = $derived(isManager && !managesOnUsersPage && status.kind === 'lapsed');
+	// A coordinator keeps the dialog: it lists the grants to change or revoke (#955 FR-8). A shelter
+	// manager leaves an account whose role here ended to the coordinator's "ออกสิทธิ์อีกครั้ง".
+	const managesAccount = $derived(managesVolunteerAccount(roles, volunteer.shelter_code, status));
+	const managerCannotReach = $derived(isManager && !managesAccount && status.kind === 'lapsed');
 	// A closed profile is reopened first (card button "เปิดใช้งานอีกครั้ง"): no access button
 	// (CR-221 FR-9, FR-21). An account an admin disabled gives a coordinator nothing to press:
 	// a save would be refused (FR-9, FR-23).
 	const profileClosed = $derived(volunteer.status === 'inactive');
 	const accountSuspended = $derived(status.kind === 'deactivated' && !isManager);
 	const hidesAccessButton = $derived(
-		!managesOnUsersPage && !managerCannotReach && (profileClosed || accountSuspended)
+		!managesAccount && !managerCannotReach && (profileClosed || accountSuspended)
 	);
 	const verified = $derived(identityVerificationStatus(volunteer) === 'verified');
 	const label = $derived(
@@ -89,14 +94,16 @@
 
 {#if canGrant}
 	<div class="flex flex-col gap-1 {className}">
-		{#if managesOnUsersPage && status.kind !== 'none'}
+		{#if managesAccount && status.kind !== 'none'}
 			<Button
 				size="sm"
 				variant="outline"
 				class="w-full gap-1.5"
-				href={resolve(
-					`/back-office/volunteers/accounts/${encodeURIComponent(status.loginName)}` as '/back-office/volunteers/accounts'
-				)}
+				href={manage?.href ??
+					resolve(
+						`/back-office/volunteers/accounts/${encodeURIComponent(status.loginName)}` as '/back-office/volunteers/accounts'
+					)}
+				onclick={manage?.onOpen}
 			>
 				<KeyRound class="h-3.5 w-3.5" />
 				จัดการบัญชีผู้ใช้
@@ -143,7 +150,7 @@
 		{/if}
 	</div>
 
-	{#if !managesOnUsersPage && !managerCannotReach && !hidesAccessButton}
+	{#if !managesAccount && !managerCannotReach && !hidesAccessButton}
 		<VolunteerAccessDialog bind:open={accessOpen} {volunteer} {shelterLine} />
 	{/if}
 	<VolunteerQualificationDialog bind:open={verifyOpen} {volunteer} {shelterLine} />

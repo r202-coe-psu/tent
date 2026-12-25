@@ -16,40 +16,28 @@
 	 * (Cross-shelter transfer was cut by CR-104 AC-104-10 — a volunteer now
 	 * applies directly to any shelter's jobs via the Job Board instead.)
 	 */
+	import { resolve } from '$app/paths';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import SearchCheck from '@lucide/svelte/icons/search-check';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
 	import Phone from '@lucide/svelte/icons/phone';
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import Lock from '@lucide/svelte/icons/lock';
-	import { toast } from 'svelte-sonner';
-	import { useQueryClient } from '@tanstack/svelte-query';
-	import { canAccessVolunteerBackoffice, isShelterManager, isSystemAdmin } from '$lib/auth/roles';
-	import { authStore } from '$lib/stores/auth.svelte';
-	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { isVolunteerMobile } from '../domain/phone';
 	import * as Table from '$lib/components/ui/table/index.js';
-	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import VolunteerManageDialog from './volunteer-manage-dialog.svelte';
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
 	import VolunteerAccountBadge from './volunteer-account-badge.svelte';
-	import { useDeactivateVolunteer, useReactivateVolunteer } from '../application/queries';
+	import VolunteerCloseControls from './volunteer-close-controls.svelte';
 	import { resolveSkillOption, type SkillOption } from '../domain/skill-catalog';
 	import {
 		hasPendingControlledSkill,
 		identityVerificationStatus,
 		skillVerificationStatus
 	} from '../domain/verification';
-	import {
-		closeProfileAccessNotice,
-		closeProfileBlockedReason,
-		type VolunteerAccessStatus
-	} from '../domain/volunteer-access-status';
+	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { Volunteer, VolunteerSource } from '../domain/volunteer.schema';
 	import { shiftReadiness } from '../domain/shift-readiness';
 	import { formatThaiShortDate, formatThaiTime } from '$lib/utils/date';
@@ -125,79 +113,12 @@
 	let manageDialogOpen = $state(false);
 	let qualificationDialogOpen = $state(false);
 	let qualificationFocusSkillCode = $state<string | null>(null);
-	// Re-activating a deactivated profile (#882, CR FR-12): SA / SM / volunteer_coordinator.
-	const canReactivate = $derived(
-		canAccessVolunteerBackoffice(authStore.user?.roles ?? [], shelterStore.selectedShelterCode)
-	);
-	let deleteDialogOpen = $state(false);
-
-	const queryClient = useQueryClient();
-	const deactivateMutation = useDeactivateVolunteer(queryClient);
-	// CR-221 FR-20: closing the profile takes the coordinator grants away (worker sweep, about 5
-	// minutes; reopening before it runs keeps them) but not a role a shelter manager gave.
-	const closeNotice = $derived(closeProfileAccessNotice(accessStatus));
-	// CR-221 A1-6: a role a shelter manager gave makes closing the profile the manager's call.
-	const closeBlockedReason = $derived.by(() => {
-		const roles = authStore.user?.roles ?? [];
-		const isManager = isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code);
-		return closeProfileBlockedReason(accessStatus, isManager);
-	});
-	const reactivateMutation = useReactivateVolunteer(queryClient);
-
 	function openQualificationAudit(skillCode?: string) {
 		manageDialogOpen = false;
 		qualificationFocusSkillCode = skillCode ?? null;
 		qualificationDialogOpen = true;
 	}
-
-	function reactivate() {
-		reactivateMutation.mutate(volunteer._id, {
-			onSuccess: () => toast.success(`เปิดใช้งานอาสาสมัคร ${fullName} อีกครั้งแล้ว`),
-			onError: (error) =>
-				toast.error(error instanceof Error ? error.message : 'เปิดใช้งานอาสาสมัครไม่สำเร็จ')
-		});
-	}
-
-	function confirmDeactivate(event: MouseEvent) {
-		event.preventDefault();
-		deactivateMutation.mutate(volunteer._id, {
-			onSuccess: (result) => {
-				deleteDialogOpen = false;
-				const withdrawn = [
-					result.shifts > 0 ? `ยกเลิกกะที่จะถึง ${result.shifts} กะ` : '',
-					result.checkedOut > 0 ? `เช็คเอาต์กะที่กำลังทำ ${result.checkedOut} กะ` : '',
-					result.applications > 0 ? `ยกเลิกใบสมัครที่รอ ${result.applications} ใบ` : ''
-				].filter(Boolean);
-				toast.success(
-					`ปิดใช้งานอาสาสมัคร ${fullName} แล้ว${withdrawn.length > 0 ? ` · ${withdrawn.join(' · ')}` : ''}`
-				);
-				if (result.failed > 0) {
-					toast.error(`ยกเลิกไม่สำเร็จ ${result.failed} รายการ กรุณาตรวจในหน้างานนั้น`);
-				}
-			},
-			onError: (error) => {
-				toast.error(error instanceof Error ? error.message : 'ปิดใช้งานอาสาสมัครไม่สำเร็จ');
-			}
-		});
-	}
 </script>
-
-{#snippet closeButton()}
-	<Button
-		size="sm"
-		variant="outline"
-		class="gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
-		aria-label="ปิดใช้งานอาสาสมัคร"
-		aria-describedby={closeBlockedReason ? `volunteer-close-blocked-${volunteer._id}` : undefined}
-		onclick={() => (deleteDialogOpen = true)}
-		disabled={deactivateMutation.isPending ||
-			volunteer.status === 'inactive' ||
-			closeBlockedReason !== null}
-	>
-		<Trash2 class="h-3.5 w-3.5" />
-		ปิดใช้งาน
-	</Button>
-{/snippet}
 
 <Table.Row>
 	<!-- ข้อมูลบุคคล (VOLUNTEER INFO) -->
@@ -210,7 +131,12 @@
 			</div>
 			<div class="min-w-0 space-y-1.5">
 				<div class="flex flex-wrap items-center gap-1.5">
-					<span class="text-sm font-bold text-foreground">{fullName}</span>
+					<a
+						href={resolve(`/back-office/volunteers/profile/${encodeURIComponent(volunteer._id)}`)}
+						class="rounded-sm text-sm font-bold text-foreground underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+					>
+						{fullName}
+					</a>
 					<Badge variant="outline" class="text-xs font-normal">{volunteer.volunteer_code}</Badge>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
@@ -386,42 +312,7 @@
 				hideVerify={identityStatus !== 'verified'}
 			/>
 
-			<div class="flex flex-col items-stretch gap-1.5">
-				{#if volunteer.status === 'inactive' && canReactivate}
-					<Button
-						size="sm"
-						variant="outline"
-						class="mt-1.5 w-full gap-1.5 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
-						onclick={reactivate}
-						disabled={reactivateMutation.isPending}
-					>
-						<RotateCcw class="h-3.5 w-3.5" />
-						{reactivateMutation.isPending ? 'กำลังเปิดใช้งาน...' : 'เปิดใช้งานอีกครั้ง'}
-					</Button>
-				{/if}
-
-				{#if closeBlockedReason && volunteer.status !== 'inactive'}
-					<Tooltip.Provider delayDuration={150}>
-						<Tooltip.Root>
-							<Tooltip.Trigger>
-								{#snippet child({ props })}
-									<!-- A disabled button gets no pointer events or focus, so the span carries the tooltip and keeps keyboard users able to reach the reason. -->
-									<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-									<span {...props} class="inline-flex" tabindex="0">
-										{@render closeButton()}
-									</span>
-								{/snippet}
-							</Tooltip.Trigger>
-							<Tooltip.Content class="max-w-64 text-center">{closeBlockedReason}</Tooltip.Content>
-						</Tooltip.Root>
-					</Tooltip.Provider>
-					<span class="sr-only" id={`volunteer-close-blocked-${volunteer._id}`}>
-						{closeBlockedReason}
-					</span>
-				{:else}
-					{@render closeButton()}
-				{/if}
-			</div>
+			<VolunteerCloseControls {volunteer} {accessStatus} />
 		</div>
 	</Table.Cell>
 </Table.Row>
@@ -439,44 +330,3 @@
 	{shelterLine}
 	focusSkillCode={qualificationFocusSkillCode}
 />
-
-<AlertDialog.Root bind:open={deleteDialogOpen}>
-	<AlertDialog.Content>
-		<AlertDialog.Header>
-			<AlertDialog.Title>ยืนยันการปิดใช้งานอาสาสมัคร?</AlertDialog.Title>
-			<AlertDialog.Description>
-				โปรไฟล์ <span class="font-semibold text-foreground">{fullName}</span>
-				(<code class="text-xs">{volunteer.volunteer_code}</code>) จะถูกปิดใช้งาน
-				ประวัติยังเก็บไว้ในระบบ และรับงานใหม่ไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง
-			</AlertDialog.Description>
-		</AlertDialog.Header>
-		<p class="text-sm font-medium text-amber-800" data-testid="close-withdraws-upcoming">
-			กะที่ยังไม่เริ่มและใบสมัครที่รอพิจารณาของคนนี้จะถูกยกเลิกทันที ถ้ากำลังเช็คอินอยู่
-			ระบบจะเช็คเอาต์ให้ทันที เปิดใช้งานคืนแล้วกะและใบสมัครเหล่านี้จะไม่กลับมา
-		</p>
-		{#if closeNotice.revokesGrants}
-			<p class="text-sm text-muted-foreground" data-testid="close-revokes-grants">
-				ถ้าไม่เปิดใช้งานคืนภายใน 5 นาที สิทธิ์ใช้งานระบบที่ผู้ประสานงานออกให้จะถูกถอนอัตโนมัติ
-			</p>
-		{/if}
-		{#if closeNotice.keepsManagerRole}
-			<p
-				role="alert"
-				class="text-sm font-medium text-destructive"
-				data-testid="close-keeps-manager-role"
-			>
-				ยังมีสิทธิ์ที่ผู้จัดการศูนย์ให้ ต้องให้ผู้จัดการศูนย์ถอน
-			</p>
-		{/if}
-		<AlertDialog.Footer>
-			<AlertDialog.Cancel disabled={deactivateMutation.isPending}>ยกเลิก</AlertDialog.Cancel>
-			<AlertDialog.Action
-				class="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-				onclick={confirmDeactivate}
-				disabled={deactivateMutation.isPending}
-			>
-				{deactivateMutation.isPending ? 'กำลังปิดใช้งาน...' : 'ยืนยันการปิดใช้งาน'}
-			</AlertDialog.Action>
-		</AlertDialog.Footer>
-	</AlertDialog.Content>
-</AlertDialog.Root>

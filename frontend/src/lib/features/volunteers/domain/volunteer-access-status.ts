@@ -7,7 +7,7 @@
  * errored, viewer not allowed): the status then falls back to the profile's `user_name` and
  * leaves the role unknown.
  */
-import { roleOptionLabel } from '$lib/auth/roles';
+import { isShelterManager, isSystemAdmin, roleOptionLabel } from '$lib/auth/roles';
 
 /** One account linked to a volunteer profile, with its roles in the active shelter only. */
 export type VolunteerAccount = {
@@ -155,4 +155,18 @@ export function accessEndingParts(
 					? 'ถูกถอนเพราะปิดโปรไฟล์'
 					: 'ถูกถอน';
 	return { role: ending.role ? roleOptionLabel(ending.role) : null, how };
+}
+
+/**
+ * May this viewer open the full account form of the volunteer: SA, or a manager of the shelter.
+ * An account whose role here ended has left the shelter's scope, so only SA still reaches it.
+ */
+export function managesVolunteerAccount(
+	roles: readonly string[],
+	shelterCode: string,
+	status: VolunteerAccessStatus
+): status is Exclude<VolunteerAccessStatus, { kind: 'none' }> {
+	if (status.kind === 'none') return false;
+	if (isSystemAdmin(roles)) return true;
+	return status.kind !== 'lapsed' && isShelterManager(roles, shelterCode);
 }

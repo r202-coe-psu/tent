@@ -7,7 +7,11 @@
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import X from '@lucide/svelte/icons/x';
 	import { canManageBanners } from '$lib/auth/roles';
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { KioskBannerCallDialog, type CallBannerCandidate } from '$lib/features/kiosk-banners';
@@ -23,8 +27,11 @@
 	import {
 		foodHistoryRows,
 		foodMealName,
+		foodRangeDays,
+		foodRowsInRange,
 		formatFoodDay,
-		formatFoodTime
+		formatFoodTime,
+		type FoodRange
 	} from '../model/evacuee-food-history';
 	import { servedMealsOfDay } from '../model/meal-coverage-served';
 	import { thaiToday } from '../model/meal-coverage-view';
@@ -39,11 +46,24 @@
 		};
 		/** Where a person's own record lives, for the link on who collected for them. */
 		profileHref: (evacueeId: string) => string;
+		/**
+		 * Adds a date range (last 7 days at first) and numbered pages of ten, as the volunteer
+		 * profile shows it (#1743). Off, the history is one list with "show more".
+		 */
+		dateFilter?: boolean;
 	}
 
-	let { evacuee, profileHref }: Props = $props();
+	let { evacuee, profileHref, dateFilter = false }: Props = $props();
 
 	const PAGE_SIZE = 30;
+	const FILTERED_PAGE_SIZE = 10;
+	const RANGES: [FoodRange, string][] = [
+		['today', 'วันนี้'],
+		['7d', '7 วันล่าสุด'],
+		['30d', '30 วันล่าสุด'],
+		['all', 'ทั้งหมด'],
+		['custom', 'กำหนดเอง']
+	];
 
 	// Fixed when the tab opens, like the meal coverage report: a day change needs a reopen.
 	const now = new Date();
@@ -91,7 +111,42 @@
 	const visibleCount = $derived(
 		PAGE_SIZE + (more.evacueeId === evacuee._id ? more.pages * PAGE_SIZE : 0)
 	);
-	const visibleRows = $derived(rows.slice(0, visibleCount));
+
+	let range = $state<FoodRange>('7d');
+	let custom = $state({ from: '', to: '' });
+	let foodPage = $state(1);
+	const rangeDays = $derived(foodRangeDays(range, thaiToday(now), custom));
+	const inRange = $derived(foodRowsInRange(rows, rangeDays));
+	/** The days a preset range covers; a custom range already shows its own two dates. */
+	const rangeText = $derived.by(() => {
+		if (range === 'custom' || !rangeDays.from) return null;
+		const [from, to] = [rangeDays.from, rangeDays.to].map((day) =>
+			formatFoodDay(`${day}T00:00:00+07:00`)
+		);
+		return from === to ? from : `${from} – ${to}`;
+	});
+	const voidedInRange = $derived(inRange.filter((row) => row.voided).length);
+	// Clamped: a live update can take the last page's only row away.
+	const currentPage = $derived(
+		Math.min(foodPage, Math.max(1, Math.ceil(inRange.length / FILTERED_PAGE_SIZE)))
+	);
+	const firstShown = $derived((currentPage - 1) * FILTERED_PAGE_SIZE);
+
+	const visibleRows = $derived(
+		dateFilter
+			? inRange.slice(firstShown, firstShown + FILTERED_PAGE_SIZE)
+			: rows.slice(0, visibleCount)
+	);
+	/** The list carries on below the last row shown ("show more" extends it; pages do not). */
+	const continuesBelow = $derived(!dateFilter && rows.length > visibleRows.length);
+
+	function pickRange(value: string) {
+		const days = rangeDays;
+		range = value as FoodRange;
+		// Start from the days on screen, so switching to a custom range does not jump.
+		if (range === 'custom') custom = days;
+		foodPage = 1;
+	}
 
 	const collectorIds = $derived([...new Set(rows.flatMap((r) => r.collectedById ?? []))]);
 	const namesQuery = useEvacueeNames(
@@ -194,7 +249,7 @@
 	<section
 		class="flex min-w-0 flex-col gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_1px_rgba(15,23,42,0.04)] max-[640px]:gap-3 max-[640px]:p-4"
 	>
-		<div class="flex items-center justify-between gap-3">
+		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
 			<div class="flex min-w-0 items-center gap-2.5">
 				<span
 					class="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[#FEF3C7] text-[#B45309]"
@@ -277,7 +332,86 @@
 					<span class="text-[#64748B]">รับเอง</span>
 				{/if}
 			{/snippet}
+			{#if dateFilter}
+				<div class="flex flex-wrap items-end justify-between gap-3">
+					<div class="flex flex-wrap items-end gap-3 max-[640px]:w-full">
+						<!-- Phone: every range one tap away; wider: a select -->
+						<div
+							class="flex flex-wrap items-center gap-2 min-[641px]:hidden"
+							role="group"
+							aria-labelledby="food-range-pills"
+						>
+							<span id="food-range-pills" class="text-sm font-semibold text-[#334155]">
+								ช่วงวันที่
+							</span>
+							{#each RANGES as [key, label] (key)}
+								<button
+									type="button"
+									aria-pressed={range === key}
+									onclick={() => pickRange(key)}
+									class="min-h-11 cursor-pointer rounded-full border px-3.5 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none {range ===
+									key
+										? 'border-[#0A2647] bg-[#0A2647] text-white'
+										: 'border-[#CBD5E1] bg-white text-[#334155]'}"
+								>
+									{label}
+								</button>
+							{/each}
+						</div>
+						<div class="space-y-1.5 max-[640px]:hidden">
+							<Label for="food-range">ช่วงวันที่</Label>
+							<Select.Root type="single" value={range} onValueChange={pickRange}>
+								<Select.Trigger id="food-range" class="min-h-11 w-52 bg-white">
+									{RANGES.find(([key]) => key === range)?.[1] ?? ''}
+								</Select.Trigger>
+								<Select.Content>
+									{#each RANGES as [key, label] (key)}
+										<Select.Item value={key} {label}>{label}</Select.Item>
+									{/each}
+								</Select.Content>
+							</Select.Root>
+						</div>
+						{#if range === 'custom'}
+							<div class="flex items-center gap-1.5 max-[640px]:w-full">
+								<Input
+									type="date"
+									aria-label="ตั้งแต่วันที่"
+									class="min-h-11 min-w-0 flex-1 px-2"
+									value={custom.from}
+									onchange={(e) => {
+										custom = { ...custom, from: e.currentTarget.value };
+										foodPage = 1;
+									}}
+								/>
+								<span class="text-[#64748B]" aria-hidden="true">–</span>
+								<Input
+									type="date"
+									aria-label="ถึงวันที่"
+									class="min-h-11 min-w-0 flex-1 px-2"
+									value={custom.to}
+									onchange={(e) => {
+										custom = { ...custom, to: e.currentTarget.value };
+										foodPage = 1;
+									}}
+								/>
+							</div>
+						{/if}
+					</div>
+					<p class="m-0 text-sm text-[#64748B] tabular-nums" role="status">
+						{#if rangeText}{rangeText} ·{/if}
+						รับแล้ว {inRange.length - voidedInRange} รายการ · ยกเลิก {voidedInRange} รายการ
+					</p>
+				</div>
+			{/if}
+			{#if visibleRows.length === 0}
+				<p
+					class="m-0 rounded-[10px] border border-dashed border-[#CBD5E1] px-4 py-8 text-center text-[#475569]"
+				>
+					ไม่มีบันทึกการรับอาหารในช่วงวันที่เลือก
+				</p>
+			{/if}
 			<div
+				hidden={visibleRows.length === 0}
 				class="overflow-x-auto rounded-[10px] border border-[#E2E8F0] max-[640px]:overflow-visible max-[640px]:border-0"
 			>
 				<div
@@ -331,7 +465,7 @@
 									<span
 										class="absolute left-[21px] w-0.5 bg-[#BFD4F2] {i === 0
 											? 'top-1/2 bottom-0'
-											: i === visibleRows.length - 1 && rows.length === visibleRows.length
+											: i === visibleRows.length - 1 && !continuesBelow
 												? 'top-0 bottom-1/2'
 												: 'top-0 bottom-0'}"
 									></span>
@@ -394,7 +528,24 @@
 				</div>
 			</div>
 
-			{#if rows.length > visibleRows.length}
+			{#if dateFilter && inRange.length > FILTERED_PAGE_SIZE}
+				<div
+					class="flex flex-col items-center gap-2 border-t border-[#E2E8F0] pt-4 sm:flex-row sm:justify-between"
+				>
+					<p class="m-0 shrink-0 text-sm text-[#64748B] tabular-nums">
+						แสดง {firstShown + 1}–{firstShown + visibleRows.length} จาก {inRange.length} รายการ
+					</p>
+					<div class="sm:ml-auto">
+						<PaginationControls
+							bind:page={() => currentPage, (value) => (foodPage = value)}
+							count={inRange.length}
+							perPage={FILTERED_PAGE_SIZE}
+							class="min-h-11 min-w-11"
+						/>
+					</div>
+				</div>
+			{/if}
+			{#if continuesBelow}
 				<Button
 					variant="outline"
 					class="h-11 gap-2 self-center rounded-[10px] border-[#CBD5E1] bg-white px-4 text-sm font-semibold text-[#0F172A]"

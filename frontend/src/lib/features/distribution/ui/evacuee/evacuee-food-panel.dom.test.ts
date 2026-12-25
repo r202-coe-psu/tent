@@ -91,10 +91,10 @@ function log(n: number, extra: Record<string, unknown> = {}) {
 
 let instance: ReturnType<typeof mount> | null = null;
 
-function render() {
+function render(options: { dateFilter?: boolean } = {}) {
 	instance = mount(EvacueeFoodPanel, {
 		target: document.body,
-		props: { evacuee: current, profileHref: (id: string) => `/people/${id}` }
+		props: { evacuee: current, profileHref: (id: string) => `/people/${id}`, ...options }
 	});
 	flushSync();
 }
@@ -360,5 +360,60 @@ describe('EvacueeFoodPanel — history', () => {
 		render();
 
 		expect(text()).toContain('มีบันทึก 1 รายการที่อ่านไม่ได้');
+	});
+});
+
+describe('EvacueeFoodPanel with a date range', () => {
+	const at = (day: number, extra: Record<string, unknown> = {}) =>
+		log(day, {
+			distributed_at: `2026-12-${String(day).padStart(2, '0')}T05:00:00.000Z`,
+			...extra
+		});
+
+	it('starts at the last seven days, today included', () => {
+		env.logs.data = {
+			items: [at(12), at(6, { status: 'voided' }), at(5)],
+			skipped: []
+		};
+		render({ dateFilter: true });
+		expect(rows()).toHaveLength(2);
+		expect(text()).toContain('รับแล้ว 1 รายการ · ยกเลิก 1 รายการ');
+	});
+
+	it('names the days shown and widens to the whole history from the phone buttons', () => {
+		env.logs.data = { items: [at(12), at(1)], skipped: [] };
+		render({ dateFilter: true });
+		expect(rows()).toHaveLength(1);
+		expect(text()).toContain('6 ธ.ค. 69 – 12 ธ.ค. 69 · รับแล้ว 1 รายการ');
+
+		button('ทั้งหมด')!.click();
+		flushSync();
+		expect(rows()).toHaveLength(2);
+		expect(button('ทั้งหมด')!.getAttribute('aria-pressed')).toBe('true');
+	});
+
+	it('says the range is empty, not that there is no history', () => {
+		env.logs.data = { items: [at(1)], skipped: [] };
+		render({ dateFilter: true });
+		expect(text()).toContain('ไม่มีบันทึกการรับอาหารในช่วงวันที่เลือก');
+		expect(text()).not.toContain('ยังไม่มีบันทึกการรับอาหารในศูนย์นี้');
+	});
+
+	it('pages ten at a time', () => {
+		env.logs.data = {
+			items: Array.from({ length: 12 }, (_, i) => log(i)),
+			skipped: []
+		};
+		render({ dateFilter: true });
+		expect(rows()).toHaveLength(10);
+		expect(text()).toContain('แสดง 1–10 จาก 12 รายการ');
+		expect(button('แสดงเพิ่ม')).toBeUndefined();
+	});
+
+	it('leaves the evacuee history as one list without a range', () => {
+		env.logs.data = { items: [at(12), at(1)], skipped: [] };
+		render();
+		expect(rows()).toHaveLength(2);
+		expect(text()).not.toContain('7 วันล่าสุด');
 	});
 });

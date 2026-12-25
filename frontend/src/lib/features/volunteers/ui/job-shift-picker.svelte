@@ -45,12 +45,17 @@
 	let {
 		open,
 		selectedSkills,
-		onchange
+		onchange,
+		heading = '3. เลือกงานเพื่อมอบหมายกะ — ไม่บังคับ',
+		emptyText = 'ไม่มีกะงานที่เปิดรับ — ลงทะเบียนแบบไม่ผูกงานได้ตามปกติ'
 	}: {
 		/** Reset trigger — clears the picker's own expand/pick state when this goes false. */
 		open: boolean;
 		selectedSkills: string[];
 		onchange?: (selection: JobShiftSelection | null) => void;
+		/** Defaults read as section 3 of the walk-in form. */
+		heading?: string;
+		emptyText?: string;
 	} = $props();
 
 	const skillCatalog = useSkillOptions();
@@ -199,7 +204,7 @@
 
 <div class="space-y-2">
 	<div class="flex flex-wrap items-center justify-between gap-2">
-		<p class="text-xs font-bold text-foreground">3. เลือกงานเพื่อมอบหมายกะ — ไม่บังคับ</p>
+		<p class="text-xs font-bold text-foreground">{heading}</p>
 		{#if selectedSkills.length > 0}
 			<span class="flex items-center gap-1 text-xs font-normal text-muted-foreground">
 				<Sparkles class="h-3 w-3 text-domain-volunteer" />
@@ -218,7 +223,7 @@
 		<p
 			class="rounded-xl border border-dashed border-border p-3 text-center text-xs text-muted-foreground"
 		>
-			ไม่มีกะงานที่เปิดรับ — ลงทะเบียนแบบไม่ผูกงานได้ตามปกติ
+			{emptyText}
 		</p>
 	{:else}
 		<div class="space-y-2">

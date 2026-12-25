@@ -9,7 +9,9 @@ import {
 	rosterAccessStatus,
 	hasVolunteerAccount,
 	volunteerAccessStatus,
-	type VolunteerAccount
+	type VolunteerAccount,
+	managesVolunteerAccount,
+	type VolunteerAccessStatus
 } from './volunteer-access-status';
 
 const vol = { _id: 'V-011', user_name: 'a@x.com' };
@@ -228,5 +230,28 @@ describe('rosterAccessStatus (CR-221 FR-25)', () => {
 		expect(rosterAccessStatus({ _id: 'V-999', user_name: 'z@x.com' }, true, byVolunteer)).toEqual({
 			kind: 'none'
 		});
+	});
+});
+
+describe('managesVolunteerAccount', () => {
+	const SM = ['shelter:SH001', 'SH001:shelter_manager'];
+	const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
+	const active: VolunteerAccessStatus = { kind: 'active', loginName: 'vol', roles: [] };
+	const lapsed: VolunteerAccessStatus = { kind: 'lapsed', loginName: 'vol', lastEnded: null };
+
+	it('is for a system admin and a manager of that shelter', () => {
+		expect(managesVolunteerAccount(['system_admin'], 'SH001', active)).toBe(true);
+		expect(managesVolunteerAccount(SM, 'SH001', active)).toBe(true);
+		expect(managesVolunteerAccount(SM, 'SH002', active)).toBe(false);
+		expect(managesVolunteerAccount(COORDINATOR, 'SH001', active)).toBe(false);
+	});
+
+	it('leaves an account with no role here any more to a system admin', () => {
+		expect(managesVolunteerAccount(['system_admin'], 'SH001', lapsed)).toBe(true);
+		expect(managesVolunteerAccount(SM, 'SH001', lapsed)).toBe(false);
+	});
+
+	it('has nothing to manage without an account', () => {
+		expect(managesVolunteerAccount(['system_admin'], 'SH001', { kind: 'none' })).toBe(false);
 	});
 });

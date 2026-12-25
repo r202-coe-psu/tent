@@ -4,6 +4,8 @@ import {
 	formatFoodDay,
 	formatFoodTime,
 	foodMealName,
+	foodRangeDays,
+	foodRowsInRange,
 	type FoodHistoryLog,
 	type FoodHistoryTicket
 } from './evacuee-food-history';
@@ -127,5 +129,37 @@ describe('foodMealName', () => {
 		expect(foodMealName('lunch')).toBe('มื้อกลางวัน');
 		expect(foodMealName('dinner')).toBe('มื้อเย็น');
 		expect(foodMealName('snack')).toBe('ของว่าง');
+	});
+});
+
+describe('food history range', () => {
+	const NONE = { from: '', to: '' };
+
+	it.each([
+		['today', '2026-12-12', '2026-12-12'],
+		['7d', '2026-12-06', '2026-12-12'],
+		['30d', '2026-11-13', '2026-12-12'],
+		['all', '', '']
+	] as const)('%s runs from %s to %s', (range, from, to) => {
+		expect(foodRangeDays(range, '2026-12-12', NONE)).toEqual({ from, to });
+	});
+
+	it('takes the custom days as given', () => {
+		const custom = { from: '2026-12-01', to: '' };
+		expect(foodRangeDays('custom', '2026-12-12', custom)).toEqual(custom);
+	});
+
+	it('goes by the Bangkok day, both ends included', () => {
+		const rows = foodHistoryRows({
+			logs: [
+				log({ _id: 'distribution_log:late', distributed_at: '2026-12-05T17:00:00.000Z' }),
+				log({ _id: 'distribution_log:before', distributed_at: '2026-12-05T16:59:00.000Z' })
+			],
+			tickets
+		});
+		expect(
+			foodRowsInRange(rows, { from: '2026-12-06', to: '2026-12-06' }).map((r) => r.id)
+		).toEqual(['distribution_log:late']);
+		expect(foodRowsInRange(rows, NONE)).toHaveLength(2);
 	});
 });
