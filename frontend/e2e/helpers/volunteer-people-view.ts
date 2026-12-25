@@ -8,7 +8,7 @@ type Emit = (key: unknown[], value: null) => void;
 
 /** What CouchDB answers for {@link VOLUNTEER_PEOPLE_VIEW}, from the real map function. */
 export function volunteerPeopleView(
-	docs: readonly { _id: string }[],
+	docs: readonly Record<string, unknown>[],
 	params: URLSearchParams
 ): { rows: unknown[] } {
 	const rows: Row[] = [];
@@ -17,9 +17,11 @@ export function volunteerPeopleView(
 		`return (${SHELTER_DASHBOARD_VIEWS.views.volunteer_people.map});`
 	);
 	for (const doc of docs) {
-		(map(((key, value) => rows.push({ id: doc._id, key, value })) as Emit) as (d: unknown) => void)(
-			doc
-		);
+		(
+			map(((key, value) => rows.push({ id: String(doc._id), key, value })) as Emit) as (
+				d: unknown
+			) => void
+		)(doc);
 	}
 	if (params.has('group_level')) {
 		const counts = new Map<unknown, number>();
