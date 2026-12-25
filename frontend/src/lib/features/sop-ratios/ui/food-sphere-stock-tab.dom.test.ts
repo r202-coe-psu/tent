@@ -1,10 +1,14 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { createQuery, QueryClient } from '@tanstack/svelte-query';
 import { InvalidRatioQtyError } from '../domain/qty-input';
 
 const state = vi.hoisted(() => ({
 	error: null as Error | null,
+	people: null as (() => object) | null,
+	occupancy: null as (() => object) | null,
+	toast: vi.fn(),
 	build: vi.fn(() => ({
 		groups: [],
 		summary: {
@@ -36,11 +40,11 @@ vi.mock('../application/food-sphere-queries', () => ({
 vi.mock('../application/requirement-group-queries', () => ({ useRequirementGroups: () => ok([]) }));
 vi.mock('../application/replenishment-queries', () => ({ useReplenishmentPolicies: () => ok([]) }));
 vi.mock('../application/shelter-people-queries', () => ({
-	useShelterPeopleCounts: () => ok({ evacuees: 0, staff: 0, volunteers: 0 })
+	useShelterPeopleCounts: () => state.people?.() ?? ok({ evacuees: 0, staff: 0, volunteers: 0 })
 }));
 vi.mock('$lib/features/dashboard', () => ({
 	useDashboardDemographics: () => ok(null),
-	useDashboardOccupancy: () => ok(null)
+	useDashboardOccupancy: () => state.occupancy?.() ?? ok(null)
 }));
 vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCode: 'SH001' } }));
 vi.mock('$lib/stores/auth.svelte', () => ({ authStore: { user: { roles: [] } } }));
@@ -49,7 +53,7 @@ vi.mock('$lib/auth/roles', () => ({
 	canEditStockParameters: () => false,
 	isSystemAdmin: () => false
 }));
-vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
+vi.mock('svelte-sonner', () => ({ toast: { error: state.toast } }));
 vi.mock('../domain/food-sphere-table', () => ({
 	buildFoodSphereTable: state.build,
 	InvalidStockQtyError: class extends Error {}
@@ -64,6 +68,9 @@ afterEach(() => {
 	component = undefined;
 	document.body.innerHTML = '';
 	state.error = null;
+	state.people = null;
+	state.occupancy = null;
+	state.toast.mockClear();
 	state.build.mockClear();
 });
 async function render() {
@@ -147,4 +154,71 @@ it('shows and filters the badge for each stock status', async () => {
 				expect(document.querySelector(`[data-testid="doc-badge-${other}"]`)).toBeNull();
 		}
 	}
+});
+
+describe('when the head count cannot be read (CR-281)', () => {
+	const failed = { data: undefined, isLoading: false, isError: true, error: new Error('missing') };
+	const pending = { data: undefined, isLoading: true, isError: false, error: null };
+	const cards = () => document.querySelector('[aria-label="สรุปสถานะเสบียง"]');
+
+	it('shows an error and a toast instead of a table sized for 0 people', async () => {
+		state.people = () => failed;
+		state.occupancy = () => failed;
+		await render();
+		expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+			'โหลดจำนวนคนในศูนย์ไม่สำเร็จ'
+		);
+		expect(cards()).toBeNull();
+		expect(state.build).not.toHaveBeenCalled();
+		expect(state.toast).toHaveBeenCalledTimes(1);
+	});
+
+	it('keeps loading while the number of evacuees is still unknown', async () => {
+		state.people = () => failed;
+		state.occupancy = () => pending;
+		await render();
+		expect(document.querySelector('[role="status"]')).not.toBeNull();
+		expect(document.querySelector('[role="alert"]')).toBeNull();
+		expect(cards()?.textContent).not.toMatch(/\d/);
+		expect(document.body.textContent).not.toContain('ฐานคำนวณนี้ต่ำกว่าความเป็นจริง');
+		expect(state.toast).not.toHaveBeenCalled();
+	});
+
+	it('keeps the table with a warning when the dashboard still knows the evacuees', async () => {
+		state.people = () => failed;
+		state.occupancy = () => ok({ in_shelter: 210 });
+		await render();
+		expect(cards()).not.toBeNull();
+		expect(document.body.textContent).toContain('ฐานคำนวณนี้ต่ำกว่าความเป็นจริง');
+		expect(state.toast).toHaveBeenCalledTimes(1);
+	});
+
+	// Real queries: TanStack only reports the fields the tab has read, in whatever order they fail.
+	it.each([
+		['people', 40, 10],
+		['the dashboard', 10, 40]
+	])('stops loading when %s fails last', async (_last, peopleMs, occupancyMs) => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const failingAfter = (name: string, ms: number) => () =>
+			createQuery(
+				() => ({
+					queryKey: [name],
+					queryFn: async () => {
+						await new Promise((done) => setTimeout(done, ms));
+						throw new Error('missing');
+					}
+				}),
+				() => client
+			);
+		state.people = failingAfter('people', peopleMs);
+		state.occupancy = failingAfter('occupancy', occupancyMs);
+		await render();
+		await vi.waitFor(
+			() =>
+				expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+					'โหลดจำนวนคนในศูนย์ไม่สำเร็จ'
+				),
+			{ timeout: 5000 }
+		);
+	});
 });
