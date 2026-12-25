@@ -198,7 +198,7 @@ function isClosedUserDoc(doc: { active?: boolean } | null | undefined): boolean 
  * CouchDB hashes it with a new salt, which also ends every session signed with the old one, and
  * the change replicates to edge. Opening the account again needs a new password.
  */
-function withLockedPassword<T extends CouchUserDoc>(doc: T): T & { password: string } {
+function withLockedPassword<T extends object>(doc: T): T & { password: string } {
 	const locked = { ...doc, password: randomBytes(32).toString('hex') } as T & {
 		password: string;
 		password_sha?: string;
