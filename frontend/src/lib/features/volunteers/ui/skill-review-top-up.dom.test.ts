@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { toast } from 'svelte-sonner';
+import { NotFoundError } from '$lib/utils/errors';
 
 const mocks = vi.hoisted(() => ({
 	readControlledSkills: vi.fn(),
@@ -126,7 +127,7 @@ describe('SkillReviewTopUp (CR-281 part E)', () => {
 		expect(text()).toContain('SH001: ล่ม');
 	});
 
-	it('runs once more when a second save lands during a run', async () => {
+	it('gives a save that lands during a run its own run', async () => {
 		await render();
 		mocks.countMissingReviews.mockResolvedValue(1);
 		let finish!: (left: number) => void;
@@ -135,9 +136,36 @@ describe('SkillReviewTopUp (CR-281 part E)', () => {
 		);
 		const first = instance!.afterSave();
 		await wait();
-		await instance!.afterSave();
+		const second = instance!.afterSave();
 		finish(0);
-		await first;
+		await Promise.all([first, second]);
 		expect(mocks.topUpSkillReviews).toHaveBeenCalledTimes(2);
+	});
+
+	it('still reports a failure when the save lands during the check on opening', async () => {
+		let counted!: (missing: number) => void;
+		mocks.countMissingReviews.mockImplementationOnce(
+			() => new Promise((resolve) => (counted = resolve))
+		);
+		await render();
+		const saving = instance!.afterSave();
+		mocks.countMissingReviews.mockResolvedValue(2);
+		mocks.topUpSkillReviews.mockRejectedValue(new Error('เน็ตหลุด'));
+		counted(0);
+		await saving;
+		flushSync();
+		expect(toast.error).toHaveBeenCalledTimes(1);
+		expect(text()).toContain('เติมต่อ');
+	});
+
+	it('skips a shelter that has no database yet, but no other failure', async () => {
+		mocks.countMissingReviews.mockImplementation(async (db: string) => {
+			if (db === 'shelter_sh002') throw new NotFoundError();
+			return 0;
+		});
+		await render('global');
+		expect(text()).toBe('');
+		await instance!.afterSave();
+		expect(toast.error).not.toHaveBeenCalled();
 	});
 });

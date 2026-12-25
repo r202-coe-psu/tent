@@ -2,6 +2,7 @@
  * skill-review-top-up.svelte.ts — runs the top-up of missing review entries for the shelters a
  * catalog covers, and holds only its progress (CR-281 part E).
  */
+import { NotFoundError } from '$lib/utils/errors';
 import { readControlledSkills } from '../data/controlled-skills.remote';
 import { countMissingReviews, topUpSkillReviews } from '../data/skill-review-top-up.remote';
 import type { ControlledSkill } from '../domain/skill-review';
@@ -22,13 +23,16 @@ export class SkillReviewTopUpRun {
 	filled = $state(0);
 	total = $state(0);
 	message = $state('');
-	#again = false;
+	/** Checks and runs take turns: a save during one gets its own run, and its own result. */
+	#tail: Promise<unknown> = Promise.resolve();
 
 	/** `shelters` is read when a run starts: one shelter, or all of them for the central catalog. */
 	constructor(private readonly shelters: () => readonly string[] | Promise<readonly string[]>) {}
 
-	get busy() {
-		return this.phase === 'checking' || this.phase === 'running';
+	#enqueue<T>(job: () => Promise<T>): Promise<T> {
+		const turn = this.#tail.then(job);
+		this.#tail = turn;
+		return turn;
 	}
 
 	/** Count who misses an entry; a page closed half-way is offered "เติมต่อ" from here. */
@@ -43,6 +47,8 @@ export class SkillReviewTopUpRun {
 				const missing = await countMissingReviews(dbOf(code), controlled);
 				if (missing > 0) work.push({ code, controlled, missing });
 			} catch (error) {
+				// A shelter whose database is not there yet has no volunteers to fill.
+				if (error instanceof NotFoundError) continue;
 				problems.push(`${code}: ${messageOf(error)}`);
 			}
 		}
@@ -52,30 +58,21 @@ export class SkillReviewTopUpRun {
 		return work;
 	}
 
-	async check(): Promise<void> {
-		if (this.busy) return;
-		try {
-			await this.#check();
-			this.phase = this.total > 0 ? 'missing' : this.message ? 'check_failed' : 'idle';
-		} catch (error) {
-			this.message = messageOf(error);
-			this.phase = 'check_failed';
-		}
-		if (this.#again) await this.run();
+	check(): Promise<void> {
+		return this.#enqueue(async () => {
+			try {
+				await this.#check();
+				this.phase = this.total > 0 ? 'missing' : this.message ? 'check_failed' : 'idle';
+			} catch (error) {
+				this.message = messageOf(error);
+				this.phase = 'check_failed';
+			}
+		});
 	}
 
-	/**
-	 * Fill every missing entry. Resolves to the number filled, or `null` when some are left. Asked
-	 * for again while busy (a second save), it starts over once the current pass ends.
-	 */
-	async run(): Promise<number | null> {
-		if (this.busy) {
-			this.#again = true;
-			return 0;
-		}
-		let filledInAll = 0;
-		do {
-			this.#again = false;
+	/** Fill every missing entry. Resolves to the number filled, or `null` when some are left. */
+	run(): Promise<number | null> {
+		return this.#enqueue(async () => {
 			try {
 				const work = await this.#check();
 				const problems = this.message ? [this.message] : [];
@@ -84,7 +81,6 @@ export class SkillReviewTopUpRun {
 					try {
 						const left = await topUpSkillReviews(dbOf(code), controlled, (count) => {
 							this.filled += count;
-							filledInAll += count;
 							// Someone may have been added since the count.
 							this.total = Math.max(this.total, this.filled);
 						});
@@ -97,8 +93,8 @@ export class SkillReviewTopUpRun {
 			} catch (error) {
 				this.message = messageOf(error);
 			}
-		} while (this.#again);
-		this.phase = this.message ? 'failed' : 'idle';
-		return this.message ? null : filledInAll;
+			this.phase = this.message ? 'failed' : 'idle';
+			return this.message ? null : this.filled;
+		});
 	}
 }
