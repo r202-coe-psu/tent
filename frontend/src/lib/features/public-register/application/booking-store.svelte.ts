@@ -7,10 +7,17 @@ export interface BookingTicket {
 	code: string;
 	shelter_code: string;
 	shelter_name: string;
-	first_name: string;
-	last_name: string;
+	/**
+	 * The booker's name: only on a ticket just booked (held in memory, printed on the slip and in
+	 * the downloaded file). Never stored on the device (#1516 C-FR-1), so a ticket read back from
+	 * storage has none.
+	 */
+	first_name?: string;
+	last_name?: string;
 	status: string;
 	booked_at: string;
+	/** When this ticket leaves the device (ISO), set when it is saved (#1516). */
+	expires_at?: string;
 	type?: 'shelter_booking' | 'unassigned_queue';
 	member_count?: number;
 }
