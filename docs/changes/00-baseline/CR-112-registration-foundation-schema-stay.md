@@ -3,9 +3,9 @@ id: CR-112
 title: Registration foundation — Evacuee/Household/Pet schema, vulnerable groups, stay room_confirmed, occupancy triple, master seeds
 status: approved
 date: 2026-09-06
-updated: 2026-12-22
+updated: 2026-12-25
 requested_by: เจ้าของโครงการ (grill-with-docs session)
-decided_by: เจ้าของโครงการ · Amendment A1 — proposed 2026-12-22 (รอเจ้าของโครงการอนุมัติ)
+decided_by: เจ้าของโครงการ · Amendment A1 — approved 2026-12-25 โดย Soravit Sukkarn (Team Lead)
 layer: volatile
 affects:
   - docs/data/schema.md §1.1 evacuee (schema_v 9 → 10)
@@ -174,6 +174,7 @@ checked_out | transferred → active   (re-entry ผ่าน check_in; ไม�
 - 2026-09-06 — Q1–Q38 ล็อก; Q39+ sheet=OK (foundation bits: country, VG migrate, bird migrate, kitchen=active only; no-show report deferred)
 - 2026-09-06 — Owner approve: `track=CR file` → **CR-112**; merge delta เข้า `schema.md`
 - 2026-12-22 — Amendment A1 proposed: ครอบครัว `merged` / `cancelled` อ่านอย่างเดียว (รออนุมัติ)
+- 2026-12-25 — Amendment A1 approved โดย Soravit Sukkarn (Team Lead) (review PR #1767)
 
 ## Open / out of scope here
 
@@ -183,9 +184,9 @@ checked_out | transferred → active   (re-entry ผ่าน check_in; ไม�
 - No-show aging report / SOP
 
 
-## Amendment A1 — ครอบครัว `merged` / `cancelled` อ่านอย่างเดียว (proposed 2026-12-22)
+## Amendment A1 — ครอบครัว `merged` / `cancelled` อ่านอย่างเดียว (approved 2026-12-25)
 
-> **สถานะ: proposed** — ข้อเสนอจากทีมพัฒนา รอเจ้าของโครงการอนุมัติ ตัว CR-112 เดิมยัง approved ตามปกติ
+> **สถานะ: approved 2026-12-25** — อนุมัติโดย Soravit Sukkarn (Team Lead, review PR #1767) ตัว CR-112 เดิมยัง approved ตามปกติ
 
 **Why:** A2 กำหนดที่มาของ `household.status` แต่ไม่ได้บอกว่าแก้ข้อมูลครอบครัวที่ปิดไปแล้วได้หรือไม่ ผลคือ ถ้าแก้ครอบครัวที่ `merged` (ไม่เหลือสมาชิก) กฎ derive ข้อ 1 จะเขียนทับสถานะเป็น `cancelled` และร่องรอยการรวมหายไป ทั้งที่ schema.md §1.3 ระบุว่า `merged` เป็นสถานะสุดท้าย
 
