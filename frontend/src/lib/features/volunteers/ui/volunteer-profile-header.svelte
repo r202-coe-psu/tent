@@ -66,7 +66,9 @@
 		/>
 		{#if volunteer}
 			<div class="flex flex-wrap items-center justify-between gap-4">
-				<div class="flex min-w-0 flex-[1_1_420px] items-center gap-4">
+				<div
+					class="flex min-w-0 flex-[1_1_420px] items-center gap-4 max-[640px]:flex-col max-[640px]:items-start max-[640px]:gap-3"
+				>
 					<div
 						class="grid size-16 shrink-0 place-items-center rounded-xl border border-[#BFD4F2] bg-[#E4F0FF] text-2xl font-bold text-[#124481]"
 						aria-hidden="true"
