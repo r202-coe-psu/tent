@@ -665,15 +665,17 @@ function assertGrantableTarget(existing: CouchUserDoc, volunteerId: string, acto
 }
 
 /**
- * Give a volunteer one time-limited staff role on their account (#955). Creates the account on
- * first grant; on a re-grant it renews or shortens the grant of the same role, or replaces the
- * coordinator grants in this shelter with the new role (#1044), and never touches the password.
- * A role the account already holds without a grant (given by a shelter manager) is left alone.
+ * Set the time-limited staff roles a volunteer holds in one shelter (#955, #1755): `grants` is the
+ * whole set after the save, one per role, all of one shelter, issuer and expiry. In one `_users`
+ * write a new role is issued, a role already granted is renewed or shortened (or left as it is when
+ * its expiry is the same), and a coordinator grant here that is not in the set is revoked. Creates
+ * the account on first grant and never touches an existing password. A role the account holds
+ * without a grant (given by a shelter manager) is left alone.
  * Who may grant, and what, is decided by the caller except the target-account rules, which are
- * enforced here before any write. The audit is written after the `_users` write succeeds
- * (FR-14).
+ * enforced here before any write. The audits, one per grant that changed, are written after the
+ * `_users` write succeeds (FR-14).
  */
-export async function grantCoordinatorRole(input: {
+export async function grantCoordinatorRoles(input: {
 	name: string;
 	password: string;
 	display_name: string;
@@ -682,13 +684,14 @@ export async function grantCoordinatorRole(input: {
 	volunteer_id: string;
 	/** `volunteer.user_name` of the profile, when it is already linked to an account. */
 	linked_user_name: string | null;
-	grant: RoleGrant;
+	grants: readonly RoleGrant[];
 }): Promise<{ created: boolean; unchanged: boolean; name: string }> {
 	assertUsersWritable();
-	const { volunteer_id, grant } = input;
-	const code = grant.shelter_code;
-	const actor = grant.granted_by;
-	if (!isCoordinatorGrantableRole(grant.role)) {
+	const { volunteer_id, grants } = input;
+	if (grants.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	const { shelter_code: code, granted_by: actor } = grants[0];
+	const requested = grants.map((g) => g.role);
+	if (!requested.every(isCoordinatorGrantableRole)) {
 		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
 	}
 	const docs = await fetchAllUserDocs();
@@ -717,77 +720,84 @@ export async function grantCoordinatorRole(input: {
 			name,
 			password: input.password,
 			display_name: input.display_name,
-			roles: rolesFromAssignments([{ shelter_code: code, capabilities: [grant.role] }]),
+			roles: rolesFromAssignments([{ shelter_code: code, capabilities: requested }]),
 			personnel_type: 'volunteer',
 			organization: input.organization,
 			phone: input.phone,
 			email: name,
 			volunteer_id,
 			must_change_password: true,
-			role_grants: [grant]
+			role_grants: [...grants]
 		});
-		await recordRoleGrantAudit({
-			shelter_code: code,
-			user_name: name,
-			reason: 'role_grant.issued',
-			role: grant.role,
-			expires_at: grant.expires_at,
-			actor,
-			verified_by: grant.verified_by
-		});
+		for (const grant of grants) {
+			await recordRoleGrantAudit({
+				shelter_code: code,
+				user_name: name,
+				reason: 'role_grant.issued',
+				role: grant.role,
+				expires_at: grant.expires_at,
+				actor,
+				verified_by: grant.verified_by
+			});
+		}
 		return { created: true, unchanged: false, name };
 	}
 
 	const roles = existing.roles ?? [];
-	const previous = grantFor(existing.role_grants, code, grant.role);
-	const hasRole = hasCapabilityInShelter(roles, code, grant.role);
+	const holds = (role: string) => hasCapabilityInShelter(roles, code, role);
+	const previousOf = (role: string) => grantFor(existing.role_grants, code, role);
 	// A role a manager gave here (no grant) stays the manager's (CR-221 A1-2): a grant of the same
 	// role would share its compound role, and its expiry would take the permanent role with it.
 	// Other roles may still be granted beside it.
-	if (hasRole && previous === null) {
+	if (requested.some((role) => holds(role) && previousOf(role) === null)) {
 		throw new ServiceError('FORBIDDEN', 'ตำแหน่งนี้ผู้จัดการศูนย์ให้ไว้แล้ว');
 	}
-	// Any coordinator of the shelter may renew or shorten any grant here (CR-221 FR-17); the issuer
-	// stays on the grant and the audit records the caller as `actor`.
-	const shortened =
-		previous !== null && Date.parse(grant.expires_at) < Date.parse(previous.expires_at);
-	// A volunteer holds one coordinator grant per shelter (CR-221 FR-18, A1-1): picking another
-	// role replaces the coordinator grants here in this same write, so the shelter scope never
-	// lapses in between. Roles a manager gave (no grant) stay as they are.
-	const replaced = (existing.role_grants ?? []).filter(
-		(g) => g.shelter_code === code && g.role !== grant.role
+	// Any coordinator of the shelter may renew, shorten or drop any grant here (CR-221 FR-17); the
+	// issuer stays on the grant and the audit records the caller as `actor`. One write for the whole
+	// set, so the shelter scope never lapses in between. Roles a manager gave stay as they are.
+	const here = (existing.role_grants ?? []).filter((g) => g.shelter_code === code);
+	const kept = new Set<string>(requested);
+	const dropped = here.filter((g) => !kept.has(g.role));
+	const changed = grants.filter(
+		(g) => !holds(g.role) || Date.parse(previousOf(g.role)!.expires_at) !== Date.parse(g.expires_at)
 	);
-	const replacedRoles = new Set(replaced.map((g) => g.role));
-	const keptCapabilities = capabilitiesForShelter(roles, code).filter(
-		(cap) => !replacedRoles.has(cap)
-	);
+	if (dropped.length === 0 && changed.length === 0) {
+		return { created: false, unchanged: true, name };
+	}
+	const droppedRoles = new Set(dropped.map((g) => g.role));
 	const nextRoles =
-		hasRole && replaced.length === 0
+		dropped.length === 0 && requested.every(holds)
 			? roles
 			: mergeShelterAssignment(roles, code, [
-					...keptCapabilities.filter((cap) => cap !== grant.role),
-					grant.role
+					...capabilitiesForShelter(roles, code).filter(
+						(cap) => !droppedRoles.has(cap) && !kept.has(cap)
+					),
+					...requested
 				]);
-	// Editing a grant needs no new identity check (CR-221 FR-3), so `grant` may carry none: the
-	// grant keeps the verification it was issued under.
-	const inheritedVerification = previous?.verified_by ?? replaced[0]?.verified_by;
-	const base = {
-		...grant,
-		...(grant.verified_by || !inheritedVerification ? {} : { verified_by: inheritedVerification })
-	};
-	const role_grants = [
-		...(existing.role_grants ?? []).filter((g) => g.shelter_code !== code),
-		previous ? { ...base, granted_by: previous.granted_by, granted_at: previous.granted_at } : base
-	];
+	// Editing a grant needs no new identity check (CR-221 FR-3), so a grant may carry none: it
+	// keeps the verification it, or the grants already here, were issued under.
+	const inherited = here.find((g) => g.verified_by)?.verified_by;
+	const nextGrants = grants.map((grant): RoleGrant => {
+		const previous = previousOf(grant.role);
+		const verified_by = grant.verified_by ?? previous?.verified_by ?? inherited;
+		return {
+			...grant,
+			...(previous ? { granted_by: previous.granted_by, granted_at: previous.granted_at } : {}),
+			...(verified_by ? { verified_by } : {})
+		};
+	});
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
 		...existing,
 		roles: nextRoles,
 		shelter_id: shelterCodeFromRoles(nextRoles),
-		role_grants,
+		role_grants: [
+			...(existing.role_grants ?? []).filter((g) => g.shelter_code !== code),
+			...nextGrants
+		],
 		edge_shelters: nextEdgeShelters(existing, nextRoles) // CR-171 FR-1
 	});
 	assertGrantWritten('grant volunteer role', res);
-	for (const old of replaced) {
+	for (const old of dropped) {
 		await recordRoleGrantAudit({
 			shelter_code: code,
 			user_name: name,
@@ -798,50 +808,58 @@ export async function grantCoordinatorRole(input: {
 			granted_by: old.granted_by
 		});
 	}
-	await recordRoleGrantAudit({
-		shelter_code: code,
-		user_name: name,
-		reason: !previous
-			? 'role_grant.issued'
-			: shortened
-				? 'role_grant.shortened'
-				: 'role_grant.renewed',
-		role: grant.role,
-		expires_at: grant.expires_at,
-		...(previous ? { previous_expires_at: previous.expires_at } : {}),
-		actor,
-		...(previous ? { granted_by: previous.granted_by } : {}),
-		verified_by: base.verified_by
-	});
+	for (const { role, expires_at } of changed) {
+		const previous = previousOf(role);
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: !previous
+				? 'role_grant.issued'
+				: Date.parse(expires_at) < Date.parse(previous.expires_at)
+					? 'role_grant.shortened'
+					: 'role_grant.renewed',
+			role,
+			expires_at,
+			...(previous ? { previous_expires_at: previous.expires_at } : {}),
+			actor,
+			...(previous ? { granted_by: previous.granted_by } : {}),
+			verified_by: nextGrants.find((g) => g.role === role)?.verified_by
+		});
+	}
 	return { created: false, unchanged: false, name };
 }
 
 /**
- * A coordinator takes back any coordinator grant in their shelter (CR-221 FR-17), not only one
- * they issued: the role and its grant go, and the shelter scope with the last role there, as the
- * worker sweep does for an expiry. A role without a grant (given by a manager) is 403 and stays.
+ * A coordinator takes back coordinator grants in their shelter (CR-221 FR-17), not only ones
+ * they issued, in one `_users` write: each role and its grant go, and the shelter scope with the
+ * last role there, as the worker sweep does for an expiry. Any role without a grant (given by a
+ * manager) is 403 and nothing is written.
  * The audit records the caller as `actor` and the original issuer as `granted_by`. The account
  * and password stay.
  */
-export async function revokeCoordinatorGrant(input: {
+export async function revokeCoordinatorGrants(input: {
 	name: string;
 	volunteer_id: string;
 	shelter_code: string;
-	role: string;
+	roles: readonly string[];
 	actor: string;
 }): Promise<void> {
 	assertUsersWritable();
-	const { volunteer_id, shelter_code: code, role, actor } = input;
-	if (!isCoordinatorGrantableRole(role)) {
+	const { volunteer_id, shelter_code: code, roles, actor } = input;
+	if (roles.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	if (!roles.every(isCoordinatorGrantableRole)) {
 		throw new ServiceError('FORBIDDEN', 'A coordinator may not revoke this role');
 	}
 	const doc = await readUserDoc(await storedUserName(input.name), 'read user');
 	const name = doc.name;
-	const grant = grantFor(doc.role_grants, code, role);
-	if (doc.volunteer_id !== volunteer_id || !grant) {
+	const revoked = roles.flatMap((role) => grantFor(doc.role_grants, code, role) ?? []);
+	if (doc.volunteer_id !== volunteer_id || revoked.length !== roles.length) {
 		throw new ServiceError('FORBIDDEN', 'ไม่พบสิทธิ์ที่ผู้ประสานงานถอนได้ในศูนย์นี้');
 	}
-	const next = withoutGrantedRole(doc.roles ?? [], doc.role_grants, code, role);
+	const next = revoked.reduce(
+		(left, grant) => withoutGrantedRole(left.roles, left.role_grants, code, grant.role),
+		{ roles: doc.roles ?? [], role_grants: doc.role_grants ?? [] }
+	);
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
 		...doc,
 		roles: next.roles,
@@ -850,15 +868,17 @@ export async function revokeCoordinatorGrant(input: {
 		edge_shelters: nextEdgeShelters(doc, next.roles) // CR-171 FR-1
 	});
 	assertGrantWritten('revoke volunteer role', res);
-	await recordRoleGrantAudit({
-		shelter_code: code,
-		user_name: name,
-		reason: 'role_grant.revoked',
-		role,
-		expires_at: grant.expires_at,
-		actor,
-		granted_by: grant.granted_by
-	});
+	for (const grant of revoked) {
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: 'role_grant.revoked',
+			role: grant.role,
+			expires_at: grant.expires_at,
+			actor,
+			granted_by: grant.granted_by
+		});
+	}
 }
 
 /**

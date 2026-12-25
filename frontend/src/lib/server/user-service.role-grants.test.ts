@@ -3,10 +3,10 @@ import * as couchAdmin from './couch-admin';
 import {
 	createOrMergeUser,
 	deleteUser,
-	grantCoordinatorRole,
+	grantCoordinatorRoles,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
-	revokeCoordinatorGrant,
+	revokeCoordinatorGrants,
 	updateUser,
 	type CouchUserDoc
 } from './user-service';
@@ -30,7 +30,7 @@ const grant = (role = 'kitchen_staff', over: Partial<RoleGrant> = {}): RoleGrant
 	...over
 });
 
-const input = (g: RoleGrant = grant(), over: Record<string, unknown> = {}) => ({
+const input = (g: RoleGrant | RoleGrant[] = grant(), over: Record<string, unknown> = {}) => ({
 	name: EMAIL,
 	password: PASSWORD,
 	display_name: 'สมชาย ใจดี',
@@ -38,7 +38,7 @@ const input = (g: RoleGrant = grant(), over: Record<string, unknown> = {}) => ({
 	phone: null,
 	volunteer_id: 'volunteer:V1',
 	linked_user_name: null,
-	grant: g,
+	grants: Array.isArray(g) ? g : [g],
 	...over
 });
 
@@ -148,7 +148,7 @@ describe('coordinator role grants on _users (#955)', () => {
 	});
 
 	it('creates the account with compound roles, the grant and a forced password change', async () => {
-		await expect(grantCoordinatorRole(input())).resolves.toEqual({
+		await expect(grantCoordinatorRoles(input())).resolves.toEqual({
 			created: true,
 			unchanged: false,
 			name: EMAIL
@@ -173,7 +173,7 @@ describe('coordinator role grants on _users (#955)', () => {
 		seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [grant()] });
 		const next = grant('warehouse_staff');
 		await expect(
-			grantCoordinatorRole(input(next, { password: 'Other-Pass-999!' }))
+			grantCoordinatorRoles(input(next, { password: 'Other-Pass-999!' }))
 		).resolves.toEqual({
 			created: false,
 			unchanged: false,
@@ -195,7 +195,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:facility_staff'],
 			role_grants: [grant(), grant('facility_staff')]
 		});
-		await grantCoordinatorRole(input(grant('warehouse_staff')));
+		await grantCoordinatorRoles(input(grant('warehouse_staff')));
 		expect(db[key(EMAIL)].roles).toEqual(['shelter:SH001', 'SH001:warehouse_staff']);
 		expect(db[key(EMAIL)].role_grants).toEqual([grant('warehouse_staff')]);
 	});
@@ -205,7 +205,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 			role_grants: [grant('kitchen_staff', { granted_by: 'coord-other' })]
 		});
-		await grantCoordinatorRole(input(grant('warehouse_staff')));
+		await grantCoordinatorRoles(input(grant('warehouse_staff')));
 		expect(db[key(EMAIL)].roles).toEqual(['shelter:SH001', 'SH001:warehouse_staff']);
 	});
 
@@ -214,7 +214,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			roles: ['shelter:SH001', 'SH001:registration_staff', 'SH001:kitchen_staff'],
 			role_grants: [grant()]
 		});
-		await grantCoordinatorRole(input(grant('warehouse_staff')));
+		await grantCoordinatorRoles(input(grant('warehouse_staff')));
 		expect(db[key(EMAIL)].roles).toEqual([
 			'shelter:SH001',
 			'SH001:registration_staff',
@@ -229,7 +229,7 @@ describe('coordinator role grants on _users (#955)', () => {
 
 	it('grants beside the permanent roles of an account with no grant here (CR-221 A1-2)', async () => {
 		seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'] });
-		await grantCoordinatorRole(input(grant('warehouse_staff')));
+		await grantCoordinatorRoles(input(grant('warehouse_staff')));
 		expect(db[key(EMAIL)].roles).toEqual([
 			'shelter:SH001',
 			'SH001:kitchen_staff',
@@ -251,18 +251,18 @@ describe('coordinator role grants on _users (#955)', () => {
 			roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 			role_grants: [grant('kitchen_staff', { verified_by })]
 		});
-		await grantCoordinatorRole(
+		await grantCoordinatorRoles(
 			input(grant('kitchen_staff', { expires_at: '2026-11-03T16:59:59.999Z' }))
 		);
 		expect(db[key(EMAIL)].role_grants?.[0].verified_by).toEqual(verified_by);
-		await grantCoordinatorRole(input(grant('warehouse_staff')));
+		await grantCoordinatorRoles(input(grant('warehouse_staff')));
 		expect(db[key(EMAIL)].role_grants?.[0]).toMatchObject({ role: 'warehouse_staff', verified_by });
 	});
 
 	it('renews an existing grant instead of duplicating it', async () => {
 		seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [grant()] });
 		const renewed = grant('kitchen_staff', { expires_at: '2026-11-03T16:59:59.999Z' });
-		await grantCoordinatorRole(input(renewed));
+		await grantCoordinatorRoles(input(renewed));
 		expect(db[key(EMAIL)].role_grants).toEqual([renewed]);
 		expect(db[key(EMAIL)].roles).toEqual(['shelter:SH001', 'SH001:kitchen_staff']);
 		expect(audits()).toMatchObject([
@@ -273,6 +273,143 @@ describe('coordinator role grants on _users (#955)', () => {
 		]);
 	});
 
+	describe('several roles at once (#1755)', () => {
+		const LATER = '2026-11-03T16:59:59.999Z';
+		const reasons = () => audits().map((a) => [a.reason, (a.context as { role: string }).role]);
+		const userWrites = () =>
+			vi
+				.mocked(couchAdmin.adminRaw)
+				.mock.calls.filter(([path, method]) => path.startsWith('/_users/') && method === 'PUT');
+
+		// `restoreMocks` is off: the spy keeps the calls of earlier tests.
+		beforeEach(() => void vi.mocked(couchAdmin.adminRaw).mockClear());
+
+		it('creates the account with every role, one grant and one audit each', async () => {
+			await grantCoordinatorRoles(input([grant(), grant('pr_staff')]));
+			const doc = db[key(EMAIL)];
+			expect(doc.roles).toEqual(['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff']);
+			expect(doc.role_grants).toEqual([grant(), grant('pr_staff')]);
+			expect(reasons()).toEqual([
+				['role_grant.issued', 'kitchen_staff'],
+				['role_grant.issued', 'pr_staff']
+			]);
+		});
+
+		it('adds one, drops one and keeps one in a single write, auditing only what changed', async () => {
+			const elsewhere = grant('kitchen_staff', { shelter_code: 'SH002' });
+			seed(EMAIL, {
+				roles: [
+					'shelter:SH001',
+					'SH001:registration_staff',
+					'SH001:kitchen_staff',
+					'SH001:facility_staff',
+					'shelter:SH002',
+					'SH002:kitchen_staff'
+				],
+				role_grants: [
+					grant('kitchen_staff', { granted_by: 'other-coord' }),
+					grant('facility_staff'),
+					elsewhere
+				]
+			});
+			await grantCoordinatorRoles(input([grant(), grant('pr_staff')]));
+			const doc = db[key(EMAIL)];
+			expect([...doc.roles].sort()).toEqual(
+				[
+					'shelter:SH001',
+					'SH001:registration_staff',
+					'SH001:kitchen_staff',
+					'SH001:pr_staff',
+					'shelter:SH002',
+					'SH002:kitchen_staff'
+				].sort()
+			);
+			expect(doc.role_grants).toEqual([
+				elsewhere,
+				grant('kitchen_staff', { granted_by: 'other-coord' }),
+				grant('pr_staff')
+			]);
+			expect(userWrites()).toHaveLength(1);
+			// kitchen_staff keeps its expiry, so nothing is written about it.
+			expect(reasons()).toEqual([
+				['role_grant.revoked', 'facility_staff'],
+				['role_grant.issued', 'pr_staff']
+			]);
+		});
+
+		it('gives every ticked role the chosen expiry', async () => {
+			seed(EMAIL, {
+				roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff'],
+				role_grants: [grant(), grant('pr_staff', { expires_at: '2026-11-05T16:59:59.999Z' })]
+			});
+			await grantCoordinatorRoles(
+				input([
+					grant('kitchen_staff', { expires_at: LATER }),
+					grant('pr_staff', { expires_at: LATER })
+				])
+			);
+			expect(db[key(EMAIL)].role_grants?.map((g) => g.expires_at)).toEqual([LATER, LATER]);
+			expect(reasons()).toEqual([
+				['role_grant.renewed', 'kitchen_staff'],
+				['role_grant.shortened', 'pr_staff']
+			]);
+		});
+
+		it('writes nothing when the set and its expiry are what the account already holds', async () => {
+			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [grant()] });
+			await expect(grantCoordinatorRoles(input(grant()))).resolves.toMatchObject({
+				unchanged: true
+			});
+			expect(userWrites()).toEqual([]);
+			expect(written).toEqual([]);
+		});
+
+		it('refuses the whole set when one role is a manager role, and writes nothing', async () => {
+			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'] });
+			await expect(
+				grantCoordinatorRoles(input([grant('pr_staff'), grant()]))
+			).rejects.toMatchObject({ code: 'FORBIDDEN' });
+			expect(userWrites()).toEqual([]);
+			expect(written).toEqual([]);
+		});
+
+		it('takes several back in one write; the shelter scope goes with the last role', async () => {
+			seed(EMAIL, {
+				roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff'],
+				role_grants: [grant(), grant('pr_staff')]
+			});
+			const target = { name: EMAIL, volunteer_id: 'volunteer:V1', shelter_code: 'SH001' };
+			await revokeCoordinatorGrants({
+				...target,
+				roles: ['kitchen_staff', 'pr_staff'],
+				actor: 'staff03'
+			});
+			expect(db[key(EMAIL)]).toMatchObject({ roles: [], role_grants: [] });
+			expect(userWrites()).toHaveLength(1);
+			expect(reasons()).toEqual([
+				['role_grant.revoked', 'kitchen_staff'],
+				['role_grant.revoked', 'pr_staff']
+			]);
+		});
+
+		it('takes nothing back when one of the roles has no grant', async () => {
+			seed(EMAIL, {
+				roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff'],
+				role_grants: [grant()]
+			});
+			await expect(
+				revokeCoordinatorGrants({
+					name: EMAIL,
+					volunteer_id: 'volunteer:V1',
+					shelter_code: 'SH001',
+					roles: ['kitchen_staff', 'pr_staff'],
+					actor: 'staff03'
+				})
+			).rejects.toMatchObject({ code: 'FORBIDDEN' });
+			expect(userWrites()).toEqual([]);
+		});
+	});
+
 	describe('another coordinator and a grant that is not theirs', () => {
 		const mine = (over: Partial<RoleGrant> = {}) => grant('kitchen_staff', over);
 
@@ -280,7 +417,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			const theirs = mine({ granted_by: 'other-coord', granted_at: '2026-10-27T02:00:00.000Z' });
 			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [theirs] });
 			const renewed = mine({ expires_at: '2026-11-03T16:59:59.999Z' });
-			await grantCoordinatorRole(input(renewed));
+			await grantCoordinatorRoles(input(renewed));
 			expect(db[key(EMAIL)].role_grants).toEqual([
 				{ ...renewed, granted_by: 'other-coord', granted_at: theirs.granted_at }
 			]);
@@ -295,13 +432,13 @@ describe('coordinator role grants on _users (#955)', () => {
 				roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 				role_grants: [mine({ granted_by: 'other-coord' })]
 			});
-			await grantCoordinatorRole(input(mine({ expires_at: '2026-11-03T16:59:59.999Z' })));
+			await grantCoordinatorRoles(input(mine({ expires_at: '2026-11-03T16:59:59.999Z' })));
 			written.length = 0;
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			});
 			expect(db[key(EMAIL)].roles).not.toContain('SH001:kitchen_staff');
@@ -318,11 +455,11 @@ describe('coordinator role grants on _users (#955)', () => {
 				roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 				role_grants: [mine({ granted_by: 'other-coord' })]
 			});
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			});
 			expect(db[key(EMAIL)].roles).toEqual([]);
@@ -338,11 +475,11 @@ describe('coordinator role grants on _users (#955)', () => {
 		it('still refuses a revoke of a role a manager gave (403, no write)', async () => {
 			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'] });
 			await expect(
-				revokeCoordinatorGrant({
+				revokeCoordinatorGrants({
 					name: EMAIL,
 					volunteer_id: 'volunteer:V1',
 					shelter_code: 'SH001',
-					role: 'kitchen_staff',
+					roles: ['kitchen_staff'],
 					actor: 'staff03'
 				})
 			).rejects.toMatchObject({ code: 'FORBIDDEN' });
@@ -354,7 +491,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			const theirs = mine({ granted_by: 'other-coord', expires_at: '2026-11-03T16:59:59.999Z' });
 			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [theirs] });
 			const shorter = mine({ expires_at: '2026-10-30T16:59:59.999Z' });
-			await grantCoordinatorRole(input(shorter));
+			await grantCoordinatorRoles(input(shorter));
 			expect(db[key(EMAIL)].role_grants).toEqual([
 				{ ...shorter, granted_by: 'other-coord', granted_at: theirs.granted_at }
 			]);
@@ -376,7 +513,7 @@ describe('coordinator role grants on _users (#955)', () => {
 				roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 				role_grants: [mine({ granted_by: 'other-coord' })]
 			});
-			await grantCoordinatorRole(input(grant('warehouse_staff')));
+			await grantCoordinatorRoles(input(grant('warehouse_staff')));
 			expect(audits()).toMatchObject([
 				{
 					reason: 'role_grant.revoked',
@@ -390,7 +527,7 @@ describe('coordinator role grants on _users (#955)', () => {
 			const own = mine({ expires_at: '2026-11-03T16:59:59.999Z' });
 			seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff'], role_grants: [own] });
 			const shorter = mine({ expires_at: '2026-10-30T16:59:59.999Z' });
-			await grantCoordinatorRole(input(shorter));
+			await grantCoordinatorRoles(input(shorter));
 			expect(db[key(EMAIL)].role_grants).toEqual([shorter]);
 			expect(audits()).toMatchObject([
 				{
@@ -404,17 +541,17 @@ describe('coordinator role grants on _users (#955)', () => {
 	it('finds a legacy mixed-case account by any casing and keeps its stored name', async () => {
 		const LEGACY = 'Vol@Example.com';
 		seed(LEGACY, { roles: [], role_grants: [] });
-		await expect(grantCoordinatorRole(input())).resolves.toMatchObject({
+		await expect(grantCoordinatorRoles(input())).resolves.toMatchObject({
 			created: false,
 			name: LEGACY
 		});
 		expect(db[key(LEGACY)].roles).toEqual(['shelter:SH001', 'SH001:kitchen_staff']);
 		expect(db[key(EMAIL)]).toBeUndefined();
-		await revokeCoordinatorGrant({
+		await revokeCoordinatorGrants({
 			name: EMAIL,
 			volunteer_id: 'volunteer:V1',
 			shelter_code: 'SH001',
-			role: 'kitchen_staff',
+			roles: ['kitchen_staff'],
 			actor: 'staff03'
 		});
 		expect(db[key(LEGACY)].roles).not.toContain('SH001:kitchen_staff');
@@ -423,7 +560,7 @@ describe('coordinator role grants on _users (#955)', () => {
 
 	it('re-grants an account whose roles were revoked by the worker', async () => {
 		seed(EMAIL, { roles: [], role_grants: [] });
-		await grantCoordinatorRole(input());
+		await grantCoordinatorRoles(input());
 		expect(db[key(EMAIL)].roles).toEqual(['shelter:SH001', 'SH001:kitchen_staff']);
 		expect(db[key(EMAIL)].shelter_id).toBe('SH001');
 	});
@@ -431,7 +568,7 @@ describe('coordinator role grants on _users (#955)', () => {
 	it('refuses (403, no write) when a manager already gave the same role (CR-221 A1-2)', async () => {
 		seed(EMAIL, { roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:registration_staff'] });
 		const before = JSON.stringify(db);
-		await expect(grantCoordinatorRole(input())).rejects.toMatchObject({
+		await expect(grantCoordinatorRoles(input())).rejects.toMatchObject({
 			code: 'FORBIDDEN',
 			message: 'ตำแหน่งนี้ผู้จัดการศูนย์ให้ไว้แล้ว'
 		});
@@ -441,7 +578,7 @@ describe('coordinator role grants on _users (#955)', () => {
 
 	it('still grants when a manager gave a role in another shelter only', async () => {
 		seed(EMAIL, { roles: ['shelter:SH002', 'SH002:registration_staff'] });
-		await grantCoordinatorRole(input());
+		await grantCoordinatorRoles(input());
 		expect(db[key(EMAIL)].roles).toEqual([
 			'shelter:SH002',
 			'SH002:registration_staff',
@@ -453,7 +590,7 @@ describe('coordinator role grants on _users (#955)', () => {
 	it('keeps other shelters roles and grants', async () => {
 		const other = grant('kitchen_staff', { shelter_code: 'SH002' });
 		seed(EMAIL, { roles: ['shelter:SH002', 'SH002:kitchen_staff'], role_grants: [other] });
-		await grantCoordinatorRole(input());
+		await grantCoordinatorRoles(input());
 		const doc = db[key(EMAIL)];
 		expect(doc.roles).toEqual([
 			'shelter:SH002',
@@ -480,7 +617,7 @@ describe('coordinator role grants on _users (#955)', () => {
 		const name = (over as { name?: string }).name ?? EMAIL;
 		seed(name, over);
 		const before = JSON.stringify(db);
-		await expect(grantCoordinatorRole(input(grant(), { name }))).rejects.toMatchObject({
+		await expect(grantCoordinatorRoles(input(grant(), { name }))).rejects.toMatchObject({
 			code: 'FORBIDDEN'
 		});
 		expect(JSON.stringify(db)).toBe(before);
@@ -489,14 +626,14 @@ describe('coordinator role grants on _users (#955)', () => {
 
 	it('refuses a volunteer who already has a different account', async () => {
 		seed('first@example.com', { roles: ['shelter:SH001', 'SH001:kitchen_staff'] });
-		await expect(grantCoordinatorRole(input())).rejects.toMatchObject({ code: 'CONFLICT' });
+		await expect(grantCoordinatorRoles(input())).rejects.toMatchObject({ code: 'CONFLICT' });
 		expect(db[key(EMAIL)]).toBeUndefined();
 	});
 
 	it('refuses when the profile is linked to another existing account', async () => {
 		seed('linked@example.com', { volunteer_id: 'volunteer:V1', roles: [] });
 		await expect(
-			grantCoordinatorRole(input(grant(), { linked_user_name: 'linked@example.com' }))
+			grantCoordinatorRoles(input(grant(), { linked_user_name: 'linked@example.com' }))
 		).rejects.toMatchObject({ code: 'CONFLICT' });
 	});
 
@@ -510,16 +647,16 @@ describe('coordinator role grants on _users (#955)', () => {
 				: impl(path, method, body)
 		);
 		await expect(
-			grantCoordinatorRole(
+			grantCoordinatorRoles(
 				input(grant('kitchen_staff', { expires_at: '2026-11-01T16:59:59.999Z' }))
 			)
 		).rejects.toMatchObject({ code: 'CONFLICT' });
 		await expect(
-			revokeCoordinatorGrant({
+			revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			})
 		).rejects.toMatchObject({ code: 'CONFLICT' });
@@ -527,7 +664,7 @@ describe('coordinator role grants on _users (#955)', () => {
 	});
 
 	it('never grants a role outside the coordinator list', async () => {
-		await expect(grantCoordinatorRole(input(grant('kiosk_staff')))).rejects.toMatchObject({
+		await expect(grantCoordinatorRoles(input(grant('kiosk_staff')))).rejects.toMatchObject({
 			code: 'FORBIDDEN'
 		});
 		expect(db[key(EMAIL)]).toBeUndefined();
@@ -1035,11 +1172,11 @@ describe('coordinator role grants on _users (#955)', () => {
 
 	describe('a coordinator revoking a grant (FR-8)', () => {
 		const revoke = (over: Record<string, unknown> = {}) =>
-			revokeCoordinatorGrant({
+			revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03',
 				...over
 			});
@@ -1108,7 +1245,9 @@ describe('coordinator role grants on _users (#955)', () => {
 		});
 
 		it('refuses a role outside the coordinator list', async () => {
-			await expect(revoke({ role: 'kiosk_staff' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+			await expect(revoke({ roles: ['kitchen_staff', 'kiosk_staff'] })).rejects.toMatchObject({
+				code: 'FORBIDDEN'
+			});
 		});
 	});
 	describe('revoke name resolution skips soft-deleted docs (CR-171)', () => {
@@ -1118,11 +1257,11 @@ describe('coordinator role grants on _users (#955)', () => {
 				roles: ['shelter:SH001', 'SH001:kitchen_staff'],
 				role_grants: [grant()]
 			});
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: 'vol@x.test',
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			});
 			expect(db[key('Vol@x.test')].roles).toEqual([]);
@@ -1132,13 +1271,13 @@ describe('coordinator role grants on _users (#955)', () => {
 	describe('edge_shelters on grant / revoke (CR-171 FR-1)', () => {
 		it('grant then revoke on an account with no SH001 keeps SH001 in edge_shelters', async () => {
 			seed(EMAIL, { roles: [], edge_shelters: [] });
-			await grantCoordinatorRole(input());
+			await grantCoordinatorRoles(input());
 			expect(db[key(EMAIL)].edge_shelters).toContain('SH001');
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			});
 			expect(db[key(EMAIL)].roles).toEqual([]);
@@ -1151,11 +1290,11 @@ describe('coordinator role grants on _users (#955)', () => {
 				role_grants: [grant()]
 			});
 			delete db[key(EMAIL)].edge_shelters;
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: EMAIL,
 				volunteer_id: 'volunteer:V1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'staff03'
 			});
 			expect(db[key(EMAIL)].roles).toEqual([]);
@@ -1165,7 +1304,7 @@ describe('coordinator role grants on _users (#955)', () => {
 		it('grant folds existing roles into edge_shelters on a pre-backfill account', async () => {
 			seed(EMAIL, { roles: ['shelter:SH002'] });
 			delete db[key(EMAIL)].edge_shelters;
-			await grantCoordinatorRole(input());
+			await grantCoordinatorRoles(input());
 			expect(db[key(EMAIL)].edge_shelters).toEqual(expect.arrayContaining(['SH002', 'SH001']));
 		});
 	});

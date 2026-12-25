@@ -632,6 +632,11 @@ export type PortalAccessStatus = {
 	/** Display label of the role shown; `null` unless `active`. */
 	role_label: string | null;
 	/**
+	 * Every role held here now, permanent ones first (#1755); empty unless `active`. `role_label`
+	 * and `expires_at` stay one of them, for clients that read only those.
+	 */
+	roles: { role_label: string; expires_at: string | null }[];
+	/**
 	 * `active`: ISO instant the grant ends (`null` for a permanent role). `lapsed`: when access
 	 * here ended (`null` when unknown). `null` for `none`.
 	 */

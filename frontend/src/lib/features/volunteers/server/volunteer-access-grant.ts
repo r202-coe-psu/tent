@@ -3,6 +3,7 @@ import {
 	grantExpiresAt,
 	grantExpiryError,
 	isCoordinatorGrantableRole,
+	type CoordinatorGrantableRole,
 	type RoleGrant
 } from '$lib/auth/role-grants';
 import {
@@ -13,10 +14,10 @@ import {
 } from '$lib/server/couch-admin';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import {
-	grantCoordinatorRole,
+	grantCoordinatorRoles,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
-	revokeCoordinatorGrant,
+	revokeCoordinatorGrants,
 	type ShelterVolunteerAccount
 } from '$lib/server/user-service';
 import { canAccessVolunteerBackoffice } from '$lib/auth/roles';
@@ -27,7 +28,7 @@ import { identityVerificationStatus } from '../domain/verification';
 /** What the coordinator sends to take a grant back. */
 export type CoordinatorRevokeInput = Pick<
 	CoordinatorGrantInput,
-	'shelter_code' | 'volunteer_id' | 'email' | 'role'
+	'shelter_code' | 'volunteer_id' | 'email' | 'role' | 'roles'
 >;
 
 /** What the coordinator sends: everything else is read server-side. */
@@ -36,7 +37,10 @@ export type CoordinatorGrantInput = {
 	volunteer_id: unknown;
 	email: unknown;
 	password: unknown;
-	role: unknown;
+	/** The roles the volunteer holds here after the save (#1755). */
+	roles?: unknown;
+	/** One role, for a client that sends no `roles`. */
+	role?: unknown;
 	/** `YYYY-MM-DD`, Asia/Bangkok. Required: there is no default. */
 	expires_on: unknown;
 };
@@ -61,6 +65,17 @@ type VolunteerDoc = {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const asString = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** `roles` of a request, each once, or its single `role`. One the coordinator may not touch is 403. */
+function requestedRoles(
+	input: Pick<CoordinatorGrantInput, 'role' | 'roles'>,
+	refusal: string
+): CoordinatorGrantableRole[] {
+	const roles: unknown[] = Array.isArray(input.roles) ? input.roles : [input.roles ?? input.role];
+	if (roles.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	if (!roles.every(isCoordinatorGrantableRole)) throw new ServiceError('FORBIDDEN', refusal);
+	return [...new Set(roles)];
+}
 
 async function readVolunteer(shelterCode: string, volunteerId: string): Promise<VolunteerDoc> {
 	const res = await adminRaw(
@@ -148,7 +163,8 @@ async function holdsGrantHere(
  * A `volunteer_coordinator` gives a volunteer system access (#955, #879 item 2). Every rule is
  * enforced here, not in the UI: own shelter only (from the session), the coordinator roles (`COORDINATOR_GRANTABLE_CAPABILITIES`), identity
  * verified in this shelter, and a required expiry within
- * 7 days. Authorization runs first; the existing-account rules run in `grantCoordinatorRole`.
+ * 7 days. `roles` is the whole set after the save and is checked and written once (#1755).
+ * Authorization runs first; the existing-account rules run in `grantCoordinatorRoles`.
  */
 export async function grantVolunteerAccessAsCoordinator(
 	caller: Pick<Caller, 'name' | 'roles'>,
@@ -157,10 +173,7 @@ export async function grantVolunteerAccessAsCoordinator(
 ): Promise<{ created: boolean; unchanged: boolean; name: string }> {
 	const shelterCode = coordinatorShelter(caller, input.shelter_code);
 
-	const role = input.role;
-	if (!isCoordinatorGrantableRole(role)) {
-		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
-	}
+	const roles = requestedRoles(input, 'A coordinator may not grant this role');
 	const expiryError = grantExpiryError(input.expires_on, now);
 	if (expiryError) throw new ServiceError('VALIDATION', expiryError);
 	const email = asString(input.email).toLowerCase();
@@ -191,15 +204,14 @@ export async function grantVolunteerAccessAsCoordinator(
 			'เบอร์โทรศัพท์ในโปรไฟล์ไม่ใช่มือถือ 10 หลัก กรุณาแก้เบอร์ในโปรไฟล์ก่อนออกสิทธิ์'
 		);
 	}
-	const grant: RoleGrant = {
+	const grant: Omit<RoleGrant, 'role'> = {
 		shelter_code: shelterCode,
-		role,
 		expires_at: grantExpiresAt(input.expires_on as string),
 		granted_by: caller.name,
 		granted_at: now.toISOString(),
 		...(verifiedBy ? { verified_by: verifiedBy } : {})
 	};
-	return grantCoordinatorRole({
+	return grantCoordinatorRoles({
 		name: email,
 		password,
 		display_name: `${volunteer.first_name ?? ''} ${volunteer.last_name ?? ''}`.trim() || email,
@@ -207,12 +219,12 @@ export async function grantVolunteerAccessAsCoordinator(
 		phone: phone || null,
 		volunteer_id: volunteerId,
 		linked_user_name: volunteer.user_name ?? null,
-		grant
+		grants: roles.map((role) => ({ ...grant, role }))
 	});
 }
 
 /**
- * A coordinator takes back a coordinator grant in their shelter (CR-221 FR-17), whoever issued it.
+ * A coordinator takes back coordinator grants in their shelter (CR-221 FR-17), whoever issued them.
  * Same caller scope as the grant; the account is named like the grant names it (`email` +
  * `volunteer_id`). A role a manager gave (no grant) is 403 and nothing is written.
  */
@@ -221,20 +233,17 @@ export async function revokeVolunteerAccessAsCoordinator(
 	input: CoordinatorRevokeInput
 ): Promise<void> {
 	const shelterCode = coordinatorShelter(caller, input.shelter_code);
-	const role = input.role;
-	if (!isCoordinatorGrantableRole(role)) {
-		throw new ServiceError('FORBIDDEN', 'A coordinator may not revoke this role');
-	}
+	const roles = requestedRoles(input, 'A coordinator may not revoke this role');
 	const email = asString(input.email).toLowerCase();
 	const volunteerId = asString(input.volunteer_id);
 	if (!email || !volunteerId) {
 		throw new ServiceError('VALIDATION', 'email and volunteer_id are required');
 	}
-	await revokeCoordinatorGrant({
+	await revokeCoordinatorGrants({
 		name: email,
 		volunteer_id: volunteerId,
 		shelter_code: shelterCode,
-		role,
+		roles,
 		actor: caller.name
 	});
 }
