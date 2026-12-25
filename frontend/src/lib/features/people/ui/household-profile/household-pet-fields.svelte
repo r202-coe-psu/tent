@@ -4,6 +4,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import {
@@ -137,7 +138,7 @@
 				</div>
 				{#if group}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<label for={field('count')} class={FIELD_LABEL}>จำนวน (ตัว)</label>
+						<Label for={field('count')} class={FIELD_LABEL}>จำนวน (ตัว)</Label>
 						<Input
 							id={field('count')}
 							type="number"
@@ -156,9 +157,9 @@
 				{/if}
 				{#if pet.species === 'other'}
 					<div class="flex min-w-0 flex-col gap-1.5">
-						<label for={field('species')} class={FIELD_LABEL}>
+						<Label for={field('species')} class="{FIELD_LABEL} gap-1">
 							ชนิดสัตว์ <span class="text-red-700">*</span>
-						</label>
+						</Label>
 						<Input
 							id={field('species')}
 							bind:value={pet.customSpecies}
@@ -177,7 +178,7 @@
 					</div>
 				{/if}
 				<div class="flex min-w-0 flex-col gap-1.5">
-					<label for={field('name')} class={FIELD_LABEL}>ชื่อสัตว์เลี้ยง (ถ้ามี)</label>
+					<Label for={field('name')} class={FIELD_LABEL}>ชื่อสัตว์เลี้ยง (ถ้ามี)</Label>
 					<Input
 						id={field('name')}
 						bind:value={pet.name}
@@ -188,7 +189,7 @@
 				</div>
 			</div>
 			<div class="flex min-w-0 flex-col gap-1.5">
-				<label for={field('details')} class={FIELD_LABEL}>รายละเอียด</label>
+				<Label for={field('details')} class={FIELD_LABEL}>รายละเอียด</Label>
 				<Textarea
 					id={field('details')}
 					rows={2}
@@ -205,9 +206,9 @@
 					{disabled}
 					class="size-6 rounded-md border-[#94A3B8]"
 				/>
-				<label for={field('cage')} class="cursor-pointer py-3 text-base text-[#0F172A]">
+				<Label for={field('cage')} class="cursor-pointer py-3 text-base font-normal text-[#0F172A]">
 					มีกรง สายจูง ตะกร้า
-				</label>
+				</Label>
 			</div>
 		</div>
 	</div>

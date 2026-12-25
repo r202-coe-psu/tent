@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import { Label } from '$lib/components/ui/label/index.js';
 	import { Textarea } from '$lib/components/ui/textarea/index.js';
 	import type { HouseholdAsset } from '../../domain/people';
 	import HouseholdPhoto from './household-photo.svelte';
@@ -42,7 +43,7 @@
 	onSave={save}
 >
 	<div class="flex flex-col gap-1.5">
-		<label for="household-assets-text" class={FIELD_LABEL}>ของมีค่าและสัมภาระ</label>
+		<Label for="household-assets-text" class={FIELD_LABEL}>ของมีค่าและสัมภาระ</Label>
 		<Textarea
 			id="household-assets-text"
 			rows={5}
