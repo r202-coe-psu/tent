@@ -9,8 +9,8 @@
 	interface Props {
 		/** Whole-number quantity as typed; validated by the parent before submit. */
 		value: string;
-		/** Upper bound for the − / + buttons (the in-hand balance). */
-		max: string;
+		/** Upper bound for the − / + buttons (the in-hand balance); `null` = not known, shown as a dash. */
+		max: string | null;
 		id: string;
 		label: string;
 		/** Helper line under the label. */
@@ -33,7 +33,7 @@
 			type="button"
 			variant="outline"
 			class="size-12 shrink-0 rounded-lg"
-			onclick={() => (value = stepQuantity(value, -1, max))}
+			onclick={() => (value = stepQuantity(value, -1, max ?? '0'))}
 			{disabled}
 		>
 			<Minus class="size-5" aria-hidden="true" />
@@ -52,7 +52,7 @@
 			type="button"
 			variant="outline"
 			class="size-12 shrink-0 rounded-lg"
-			onclick={() => (value = stepQuantity(value, 1, max))}
+			onclick={() => (value = stepQuantity(value, 1, max ?? '0'))}
 			{disabled}
 		>
 			<Plus class="size-5" aria-hidden="true" />
@@ -60,7 +60,7 @@
 		</Button>
 		<span class="text-sm text-slate-500">
 			{#if unit}{unit} ·
-			{/if}เหลือ <span class="font-semibold text-slate-700 tabular-nums">{max}</span>
+			{/if}เหลือ <span class="font-semibold text-slate-700 tabular-nums">{max ?? '–'}</span>
 		</span>
 	</div>
 </div>

@@ -8,6 +8,7 @@ import type {
 	DistributionLogListFilter,
 	BulkReturnPoolListFilter
 } from '../../data/food-supplies';
+import type { TicketHistoryQuery } from '../../domain/food-supplies';
 
 export const distributionKeys = {
 	all: ['distribution'] as const,
@@ -27,6 +28,29 @@ export const distributionKeys = {
 	/** Under `logs` so `invalidateDistributionLogs` refreshes it too (#1154). */
 	recipientsLogs: (shelterCode: string, recipientIds: readonly string[]) =>
 		[...distributionKeys.shelter(shelterCode), 'logs', 'recipients', [...recipientIds]] as const,
+	/** Everything the desk reads about one ticket's logs (CR-281); under `logs` like the ones above. */
+	ticketLogs: (shelterCode: string, ticketId: string) =>
+		[...distributionKeys.shelter(shelterCode), 'logs', 'by-ticket', ticketId] as const,
+	ticketItemTotals: (shelterCode: string, ticketId: string) =>
+		[...distributionKeys.ticketLogs(shelterCode, ticketId), 'item-totals'] as const,
+	ticketHistoryCounts: (shelterCode: string, ticketId: string) =>
+		[...distributionKeys.ticketLogs(shelterCode, ticketId), 'counts'] as const,
+	ticketRecipients: (shelterCode: string, ticketId: string) =>
+		[...distributionKeys.ticketLogs(shelterCode, ticketId), 'recipients'] as const,
+	ticketHistoryPages: (
+		shelterCode: string,
+		{
+			ticketId,
+			filter,
+			search
+		}: Omit<TicketHistoryQuery, 'search'> & {
+			/** `'waiting'` while the names of a search text are still being looked up. */
+			search: TicketHistoryQuery['search'] | 'waiting';
+		}
+	) => [...distributionKeys.ticketLogs(shelterCode, ticketId), 'pages', filter, search] as const,
+	/** Not under `logs`: a handout changes no name, so it must not repeat the name searches. */
+	recipientNameSearch: (shelterCode: string, text: string) =>
+		[...distributionKeys.shelter(shelterCode), 'recipient-name-search', text] as const,
 	log: (shelterCode: string, logId: string) =>
 		[...distributionKeys.shelter(shelterCode), 'log', logId] as const,
 	bulkPools: (shelterCode: string, filter?: BulkReturnPoolListFilter) =>

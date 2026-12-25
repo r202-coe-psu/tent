@@ -35,7 +35,7 @@ const ticket = createFlow2RequisitionTicket(
 describe('SuppliesDistributionCard quantity capacity gate', () => {
 	it('evaluates the canonical quantity capacity gate without mounting the Svelte component', () => {
 		const item = ticket.items[0];
-		const capacity = getItemCapacitySummary(ticket._id, item, []);
+		const capacity = getItemCapacitySummary(item, '0');
 		expect(capacity.inHandQty).toBe('1');
 
 		const validQty = validatePositiveQuantity('1');

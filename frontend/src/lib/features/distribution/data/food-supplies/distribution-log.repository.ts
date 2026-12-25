@@ -1,16 +1,31 @@
 import { allDocsByIds, allDocsByType, findDocsPage, getDoc, putDoc } from '$lib/db/couch-db';
+import { queryView } from '$lib/db/couch-view';
 import { now, type AuthorContext } from '$lib/db/model';
 import { parseQty, qtyLte } from '$lib/utils/qty';
 import {
 	assertDistributionLogIssuanceImmutable,
 	assertDistributionLogCanBeVoided,
+	buildTicketHistoryFindBody,
 	createDistributionLog,
+	distributionHistoryRowSchema,
 	distributionLogDocSchema,
+	HISTORY_PAGE_SIZE,
+	readTicketCounts,
+	readTicketItemTotals,
+	TICKET_HISTORY_VIEW,
+	TICKET_ITEM_TOTALS_VIEW,
+	ticketCountsQuery,
+	ticketItemTotalsQuery,
+	ticketRecipientsQuery,
 	type DistributionLog,
 	type DistributionLogInput,
 	type DistributionLogStatus,
 	thailandDayBounds,
-	type ReturnCondition
+	type ReturnCondition,
+	type TicketHistoryCounts,
+	type TicketHistoryPage,
+	type TicketHistoryQuery,
+	type TicketItemTotals
 } from '../../domain/food-supplies';
 import { parseDocsOrSkip, type SkippedDoc } from './parse-or-skip';
 import { NotFoundError, resolveShelterDbName, retryCas } from './shared';
@@ -76,6 +91,24 @@ export interface MutateLogCasOptions {
 	beforeWrite?: (current: DistributionLog) => Promise<void>;
 }
 
+/** What the frontline desk reads about one ticket's logs (CR-281 part A). */
+export interface TicketLogReader {
+	/**
+	 * One page of a ticket's logs, newest first (CR-281): a single `_find` on the ticket index with
+	 * only the fields a history row shows. Without the index CouchDB refuses it and this rejects.
+	 */
+	findTicketHistoryPage(
+		query: TicketHistoryQuery,
+		bookmark?: string | null
+	): Promise<TicketHistoryPage>;
+	/** Chip numbers and handouts of a ticket; rejects when the view is not deployed. */
+	countTicketHistory(ticketId: string): Promise<TicketHistoryCounts>;
+	/** Distinct people a ticket was handed out to; rejects when the view is not deployed. */
+	countTicketRecipients(ticketId: string): Promise<number>;
+	/** Handed-out quantity per item of a ticket; rejects when the view is not deployed. */
+	sumTicketItems(ticketId: string): Promise<TicketItemTotals>;
+}
+
 export interface DistributionLogRepository {
 	create(
 		logInput: DistributionLogInput | DistributionLog,
@@ -134,7 +167,7 @@ export interface DistributionLogRepository {
 	recordVoid(logId: string, ctx: AuthorContext, notes?: string): Promise<DistributionLog>;
 }
 
-export class DistributionLogRemoteRepository implements DistributionLogRepository {
+export class DistributionLogRemoteRepository implements DistributionLogRepository, TicketLogReader {
 	private readonly dbName: string;
 
 	constructor(shelterCodeOrDbName: string) {
@@ -185,6 +218,40 @@ export class DistributionLogRemoteRepository implements DistributionLogRepositor
 			recipient_id: recipientId,
 			status: { $gt: null }
 		});
+	}
+
+	async findTicketHistoryPage(
+		query: TicketHistoryQuery,
+		bookmark?: string | null
+	): Promise<TicketHistoryPage> {
+		const page = await findDocsPage<unknown>(
+			this.dbName,
+			buildTicketHistoryFindBody(query, bookmark)
+		);
+		const rowCount = page.docs.length;
+		return {
+			rows: page.docs.flatMap((doc) => distributionHistoryRowSchema.safeParse(doc).data ?? []),
+			rowCount,
+			// Judged on what CouchDB answered: a dropped row does not make the page the last one.
+			bookmark: rowCount === HISTORY_PAGE_SIZE ? page.bookmark : null
+		};
+	}
+
+	async countTicketHistory(ticketId: string): Promise<TicketHistoryCounts> {
+		return readTicketCounts(
+			await queryView(this.dbName, TICKET_HISTORY_VIEW, ticketCountsQuery(ticketId))
+		);
+	}
+
+	async countTicketRecipients(ticketId: string): Promise<number> {
+		const query = ticketRecipientsQuery(ticketId);
+		return (await queryView(this.dbName, TICKET_HISTORY_VIEW, query)).length;
+	}
+
+	async sumTicketItems(ticketId: string): Promise<TicketItemTotals> {
+		return readTicketItemTotals(
+			await queryView(this.dbName, TICKET_ITEM_TOTALS_VIEW, ticketItemTotalsQuery(ticketId))
+		);
 	}
 
 	/** Reads every page of `_find` for `selector` by bookmark; any failed request rejects. */

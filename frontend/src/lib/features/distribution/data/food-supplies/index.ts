@@ -9,6 +9,7 @@ export {
 	DistributionLogRemoteRepository,
 	type DistributionLogRepository,
 	type DistributionLogListFilter,
+	type TicketLogReader,
 	type RecordReturnInput,
 	type RecordClearInput,
 	type PhysicalReturnReason,

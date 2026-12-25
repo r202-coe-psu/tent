@@ -317,6 +317,24 @@ export const distributionLogDocSchema = z
 	.superRefine(validateDistributionLog);
 export type DistributionLog = BaseDoc & z.infer<typeof distributionLogDocSchema>;
 
+/** One row of the ticket history panel (CR-281): the `TICKET_HISTORY_FIELDS` of a log, no more. */
+export const distributionHistoryRowSchema = z.object({
+	_id: distributionLogIdSchema,
+	item_id: distributionLogFields.item_id,
+	qty: distributionLogFields.qty,
+	recipient_type: distributionLogFields.recipient_type,
+	recipient_id: distributionLogFields.recipient_id,
+	status: distributionLogFields.status,
+	is_returnable: distributionLogFields.is_returnable,
+	is_override: distributionLogFields.is_override,
+	override_reason: distributionLogFields.override_reason,
+	is_expired_warning: distributionLogFields.is_expired_warning,
+	clear_reason: distributionLogFields.clear_reason,
+	bulk_pool_id: distributionLogFields.bulk_pool_id,
+	distributed_at: distributionLogFields.distributed_at
+});
+export type DistributionHistoryRow = z.infer<typeof distributionHistoryRowSchema>;
+
 export const distributionLogInputSchema = z
 	.object({
 		ticket_id: requisitionTicketIdSchema,

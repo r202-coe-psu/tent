@@ -236,7 +236,9 @@ export interface LoanStatusBadgeInfo {
 /**
  * Returns human-readable Thai label and design-system styling for loan logs.
  */
-export function getLoanStatusBadge(log: DistributionLog): LoanStatusBadgeInfo {
+export function getLoanStatusBadge(
+	log: Pick<DistributionLog, 'status' | 'clear_reason' | 'bulk_pool_id'>
+): LoanStatusBadgeInfo {
 	if (log.status === 'active') {
 		return {
 			label: 'กำลังยืม',

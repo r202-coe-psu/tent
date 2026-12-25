@@ -1,12 +1,10 @@
-import { addQty, qtyGt } from '$lib/utils/qty';
+import { addQty, qtyGt, subQty } from '$lib/utils/qty';
 import {
 	formatMasterLabelByCode,
 	resolveMasterCodes,
 	type MasterDataItem
 } from '$lib/features/master-data';
 import {
-	calculateDistributedQtyForTicketItem,
-	calculateInHandQtyForTicketItem,
 	findAllergenConflicts,
 	isDuplicateMealDistributionLog,
 	matchRecipientToMenu,
@@ -64,17 +62,16 @@ export interface ItemCapacitySummary {
 }
 
 /**
- * Computes the capacity summary for a ticket line item based on ticket-scoped logs.
+ * Computes the capacity summary for a ticket line item from how much of it was handed out.
  */
 export function getItemCapacitySummary(
-	ticketId: string,
-	targetItem: Pick<TicketItem, 'item_id' | 'allocated_qty'>,
-	logs: readonly DistributionLog[]
+	targetItem: Pick<TicketItem, 'allocated_qty'>,
+	distributedQty: string
 ): ItemCapacitySummary {
-	const distributedQty = calculateDistributedQtyForTicketItem(ticketId, targetItem.item_id, logs);
-	const inHandQty = calculateInHandQtyForTicketItem(ticketId, targetItem, logs);
+	const allocatedQty = targetItem.allocated_qty || '0';
+	const inHandQty = subQty(allocatedQty, distributedQty);
 	return {
-		allocatedQty: targetItem.allocated_qty || '0',
+		allocatedQty,
 		distributedQty,
 		inHandQty,
 		isExhausted: !qtyGt(inHandQty, '0')
