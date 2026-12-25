@@ -44,6 +44,7 @@ import {
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
 	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+	DISTRIBUTION_LOG_TICKET_MANGO_INDEX,
 	buildValidateDocUpdate,
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
@@ -551,8 +552,8 @@ async function main() {
 					BULK_RETURN_ENTRY_MANGO_INDEXES.length +
 					VOLUNTEER_MANGO_INDEXES.length +
 					// Daily SOP role, the donor photo index, the four donation / ledger indexes of #821, and
-					// the distribution log day + recipient indexes.
-					8;
+					// the distribution log day + recipient + ticket indexes.
+					9;
 				console.log(`    would ensure ${indexCount} shelter Mango indexes`);
 				if (PUBLIC_WRITER_NAME) {
 					console.log(
@@ -593,7 +594,11 @@ async function main() {
 			);
 			const distributionLogIndexResult = await deployMangoIndexes(
 				db,
-				[DISTRIBUTION_LOG_DAY_MANGO_INDEX, DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX],
+				[
+					DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+					DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+					DISTRIBUTION_LOG_TICKET_MANGO_INDEX
+				],
 				false
 			);
 			console.log(

@@ -443,14 +443,21 @@ export const DISTRIBUTION_LOG_DAY_MANGO_INDEX = {
 	type: 'json' as const
 };
 
-/**
- * Mango index for one evacuee's distribution logs (`listByRecipient`, evacuee profile food tab,
- * #1646). Same definition as the `distlog-type-recipient-status-idx` entry of
- * `TICKET_DISTRIBUTION_MANGO_INDEXES`, which no deploy path ever created.
- */
+/** Mango index for one evacuee's distribution logs (`listByRecipient`, evacuee profile food tab, #1646). */
 export const DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX = {
 	index: { fields: ['type', 'recipient_id', 'status'] },
 	name: 'distlog-type-recipient-status-idx',
+	type: 'json' as const
+};
+
+/**
+ * Mango index behind the ticket history panel (CR-281 part A): one ticket's distribution logs,
+ * newest first, paged by bookmark. Filter chips and search text stay in the selector.
+ */
+export const DISTRIBUTION_LOG_TICKET_MANGO_INDEX = {
+	index: { fields: ['type', 'ticket_id', 'distributed_at'] },
+	ddoc: 'distlog-type-ticket-distributed-at-idx',
+	name: 'distlog-type-ticket-distributed-at-idx',
 	type: 'json' as const
 };
 
@@ -464,16 +471,6 @@ export const TICKET_DISTRIBUTION_MANGO_INDEXES = [
 	{
 		index: { fields: ['type', 'status'] },
 		name: 'ticket-type-status-idx',
-		type: 'json' as const
-	},
-	{
-		index: { fields: ['type', 'ticket_id', 'item_id', 'recipient_id', 'status'] },
-		name: 'distlog-type-ticket-item-recipient-status-idx',
-		type: 'json' as const
-	},
-	{
-		index: { fields: ['type', 'recipient_id', 'status'] },
-		name: 'distlog-type-recipient-status-idx',
 		type: 'json' as const
 	},
 	{

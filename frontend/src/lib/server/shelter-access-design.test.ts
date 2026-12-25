@@ -30,6 +30,7 @@ import {
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
 	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+	DISTRIBUTION_LOG_TICKET_MANGO_INDEX,
 	DONATION_PHOTO_ORPHAN_MANGO_INDEX,
 	KIOSK_LOOKUP_MANGO_INDEXES,
 	BULK_RETURN_ENTRY_MANGO_INDEXES,
@@ -39,7 +40,8 @@ import {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	TRANSFER_LEDGER_MANGO_INDEXES,
 	VOLUNTEER_MANGO_INDEXES,
-	VOLUNTEER_MANGO_WARMUP_SELECTORS
+	VOLUNTEER_MANGO_WARMUP_SELECTORS,
+	TICKET_DISTRIBUTION_MANGO_INDEXES
 } from './shelter-access-design';
 
 const validRatios = {
@@ -394,6 +396,7 @@ describe('buildValidateDocUpdate', () => {
 			BULK_RETURN_ENTRY_MANGO_INDEXES,
 			[DISTRIBUTION_LOG_DAY_MANGO_INDEX],
 			[DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX],
+			[DISTRIBUTION_LOG_TICKET_MANGO_INDEX],
 			[DAILY_SOP_ROLE_MANGO_INDEX],
 			[DONATION_RECEIVED_MANGO_INDEX],
 			[DONATION_RECEIVED_PHONE_MANGO_INDEX],
@@ -497,6 +500,23 @@ describe('buildValidateDocUpdate', () => {
 			name: 'distlog-type-recipient-status-idx',
 			type: 'json'
 		});
+	});
+
+	it('indexes the distribution logs of one ticket by time for the history panel (CR-281 part A)', () => {
+		expect(DISTRIBUTION_LOG_TICKET_MANGO_INDEX).toEqual({
+			index: { fields: ['type', 'ticket_id', 'distributed_at'] },
+			ddoc: 'distlog-type-ticket-distributed-at-idx',
+			name: 'distlog-type-ticket-distributed-at-idx',
+			type: 'json'
+		});
+	});
+
+	it('declares no distribution log index in the list no deploy path uses (CR-281 part A)', () => {
+		expect(TICKET_DISTRIBUTION_MANGO_INDEXES.map(({ name }) => name)).toEqual([
+			'ticket-type-status-reqtype-ticketno-idx',
+			'ticket-type-status-idx',
+			'pool-type-itemid-status-idx'
+		]);
 	});
 
 	it('declares the bulk return Mango indexes: entries by pool, moves by target pool (#658)', () => {
