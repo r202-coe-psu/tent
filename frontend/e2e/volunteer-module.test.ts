@@ -9,6 +9,7 @@ import {
 } from './helpers/couch';
 import { injectSession, clearSession } from './helpers/login';
 import { mockJobsSummary } from './helpers/volunteer-portal';
+import { VOLUNTEER_PEOPLE_VIEW, volunteerPeopleView } from './helpers/volunteer-people-view';
 
 /**
  * Volunteer module E2E coverage.
@@ -268,6 +269,11 @@ async function mockVolunteerCouch(
 				doc
 			}));
 			await route.fulfill(json({ rows }));
+			return;
+		}
+
+		if (segments.slice(1).join('/') === VOLUNTEER_PEOPLE_VIEW) {
+			await route.fulfill(json(volunteerPeopleView(docs, requestUrl.searchParams)));
 			return;
 		}
 

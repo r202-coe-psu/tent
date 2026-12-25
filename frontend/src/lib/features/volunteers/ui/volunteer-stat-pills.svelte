@@ -19,14 +19,15 @@
 		ready,
 		selected = $bindable<PeopleStatFilter>('all')
 	}: {
-		total: number;
-		pending: number;
-		ready: number;
+		/** `null` = the count could not be read: shown as "—", never as 0. */
+		total: number | null;
+		pending: number | null;
+		ready: number | null;
 		selected?: PeopleStatFilter;
 	} = $props();
 
 	// Same segmented tabs as a job's applicants list (#1520).
-	const tabs: { key: PeopleStatFilter; label: string; value: number }[] = $derived([
+	const tabs: { key: PeopleStatFilter; label: string; value: number | null }[] = $derived([
 		{ key: 'all', label: 'ทั้งหมด', value: total },
 		{ key: 'pending', label: 'รอตรวจอาสา', value: pending },
 		{ key: 'ready', label: 'พร้อมปฏิบัติงาน', value: ready }
@@ -54,11 +55,11 @@
 			<span
 				class="rounded-full px-1.5 text-xs tabular-nums {selected === tab.key
 					? 'bg-primary/10 text-primary'
-					: tab.key === 'pending' && tab.value > 0
+					: tab.key === 'pending' && (tab.value ?? 0) > 0
 						? 'bg-amber-500 text-white'
 						: 'bg-muted text-muted-foreground'}"
 			>
-				{tab.value} คน
+				{tab.value ?? '—'} คน
 			</span>
 		</button>
 	{/each}

@@ -19,15 +19,24 @@
 	import { identityVerificationStatus } from '../domain/verification';
 	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { Volunteer } from '../domain/volunteer.schema';
+	import type { VolunteerListItem } from '../domain/volunteer-people';
 
 	let {
 		volunteer,
+		full,
+		loadFull,
 		status,
 		shelterLine,
 		hideVerify = false,
 		class: className = ''
 	}: {
-		volunteer: Volunteer;
+		volunteer: Volunteer | VolunteerListItem;
+		/**
+		 * For a host whose row leaves the private fields out: reads the full document before a dialog
+		 * opens (`false` = not read, stay closed) and hands it back in `full`.
+		 */
+		loadFull?: () => Promise<boolean>;
+		full?: Volunteer;
 		status: VolunteerAccessStatus;
 		shelterLine: string;
 		/** The host already offers the identity check (the shift roster's row): leave out the copy. */
@@ -77,8 +86,13 @@
 	let accessOpen = $state(false);
 	let verifyOpen = $state(false);
 
-	function openAccess() {
-		if (needsVerification) {
+	// Without `loadFull` the host passed the whole document already.
+	const dialogVolunteer = $derived(loadFull ? full : (volunteer as Volunteer));
+
+	async function openAccess() {
+		const verifyFirst = needsVerification;
+		if (loadFull && !(await loadFull())) return;
+		if (verifyFirst) {
 			toast.error(VERIFY_FIRST);
 			verifyOpen = true;
 			return;
@@ -143,8 +157,14 @@
 		{/if}
 	</div>
 
-	{#if !managesOnUsersPage && !managerCannotReach && !hidesAccessButton}
-		<VolunteerAccessDialog bind:open={accessOpen} {volunteer} {shelterLine} />
+	{#if dialogVolunteer}
+		{#if !managesOnUsersPage && !managerCannotReach && !hidesAccessButton}
+			<VolunteerAccessDialog bind:open={accessOpen} volunteer={dialogVolunteer} {shelterLine} />
+		{/if}
+		<VolunteerQualificationDialog
+			bind:open={verifyOpen}
+			volunteer={dialogVolunteer}
+			{shelterLine}
+		/>
 	{/if}
-	<VolunteerQualificationDialog bind:open={verifyOpen} {volunteer} {shelterLine} />
 {/if}

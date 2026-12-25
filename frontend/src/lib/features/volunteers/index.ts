@@ -84,6 +84,10 @@ export {
 } from './data/shift-assignment.remote';
 
 export type { VolunteerNameRecord } from './data/volunteer-names.remote';
+export {
+	searchVolunteerIdsByName,
+	VOLUNTEER_NAME_SEARCH_LIMIT
+} from './data/volunteer-people.remote';
 
 // application — query-key factory + every hook
 export * from './application/queries';

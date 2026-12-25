@@ -6,10 +6,9 @@
 	/**
 	 * "People" tab search + filter row (owner-approved mockup, 2026-08-28).
 	 *
-	 * `search`/`skill`/`shiftStatus`/`source` are wired to real data: `search`
-	 * and `source` map onto `VolunteerFilter` (`data/volunteer.repository.ts`)
-	 * and re-query the server; `skill` and `shiftStatus` filter the already-
-	 * fetched list client-side (there is no server-side index for either).
+	 * Every filter is answered by CouchDB (CR-281 part E): `search`, `skill`, `source` and
+	 * `personnelType` by a `_find` for ids, `shiftStatus` and `account` by the volunteer ids of
+	 * today's shifts and of the shelter's accounts (`application/people-queries.svelte.ts`).
 	 *
 	 * The roster only reads the active shelter (remote-first, CONTRIBUTING.md §4), so there is
 	 * no shelter picker; the disabled "ทุกศูนย์พักพิง" placeholder was dropped (#1520).
@@ -18,7 +17,7 @@
 	 * every control is always on screen.
 	 *
 	 * "บุคลากร" (personnel type) filters on `volunteer.personnel_type`
-	 * (CR-095, schema_v 3) client-side, same pattern as `source`.
+	 * (CR-095, schema_v 3), same pattern as `source`.
 	 */
 	import type { Snippet } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
@@ -55,7 +54,7 @@
 	} = $props();
 
 	// Keep the filter value as the Master Data code. Legacy volunteer documents
-	// containing labels are handled by `skillMatches` in `people-tab.svelte`.
+	// containing labels are handled by `skillValues` in `people-tab.svelte`.
 	const skillCatalog = useSkillOptions();
 	const skillOptions = $derived([
 		{ value: '', label: 'ทุกทักษะ' },

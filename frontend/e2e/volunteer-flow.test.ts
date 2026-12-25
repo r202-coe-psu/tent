@@ -2,6 +2,7 @@ import { test, expect, type Page, type Route } from '@playwright/test';
 import { createCouchUser, deleteCouchUser, couchLogin, SM_SH001_ROLES } from './helpers/couch';
 import { injectSession, clearSession } from './helpers/login';
 import { mockJobsSummary } from './helpers/volunteer-portal';
+import { VOLUNTEER_PEOPLE_VIEW, volunteerPeopleView } from './helpers/volunteer-people-view';
 
 /**
  * Full volunteer lifecycle E2E — one continuous flow rather than independent
@@ -241,6 +242,11 @@ async function mockCouch(page: Page, world: World): Promise<{ writes: Record<str
 				doc
 			}));
 			await route.fulfill(json({ rows }));
+			return;
+		}
+
+		if (segments.slice(1).join('/') === VOLUNTEER_PEOPLE_VIEW) {
+			await route.fulfill(json(volunteerPeopleView(world.all(), url.searchParams)));
 			return;
 		}
 
