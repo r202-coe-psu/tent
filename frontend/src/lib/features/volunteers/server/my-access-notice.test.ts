@@ -62,7 +62,7 @@ describe('readMyAccessNotice (#1077)', () => {
 		expect(notice).toMatchObject({ kind: 'ended', shelter_code: 'SH002', reason: 'expired' });
 	});
 
-	it('says none when the audits of every shelter cannot be read (draft CR A3-4)', async () => {
+	it('says none when the audits of every shelter cannot be read (CR-221 A3-4)', async () => {
 		const down = new Error('down');
 		expect(
 			await readMyAccessNotice('vol', {

@@ -1,6 +1,5 @@
 /**
- * Pure planning for the closed-account-roles migration (CR A3-10 of draft-volunteer-access-notice,
- * #1735).
+ * Pure planning for the closed-account-roles migration (CR-221 A3-10, #1735).
  *
  * Closing an account takes its shelter roles and grants with it (A3-7). Accounts closed before that
  * rule still hold theirs; this plans the same change for one `_users` doc, and names the accounts

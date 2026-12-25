@@ -1,7 +1,7 @@
 /**
  * One-off, re-runnable migration: take the shelter roles and grants off accounts that
- * were closed (`active: false`) before closing started to do it (CR A3-10 of
- * draft-volunteer-access-notice; GitHub #1735).
+ * were closed (`active: false`) before closing started to do it (CR-221 A3-10;
+ * GitHub #1735).
  *
  * Usage (from frontend/):
  *   pnpm migrate:closed-account-roles                    # dry-run (default): report only
