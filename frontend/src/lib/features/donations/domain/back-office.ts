@@ -34,6 +34,8 @@ export interface PendingDonationRow {
 	 * forms, never the full value. Absent on the review queue, which shows contact in full (FR-7).
 	 */
 	contact_masked?: boolean;
+	/** `true` when the donation leads to a donor profile (#1749): a donor with a phone number. */
+	has_donor_profile?: boolean;
 	item_count: number;
 	items: Array<{
 		item_id?: string;
