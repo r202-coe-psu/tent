@@ -8,6 +8,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
+	import DonorProfileLink from './donor-profile-link.svelte';
 	import M6ConfirmStatus from './m6-confirm-status.svelte';
 	import M6SourceBadge from './m6-source-badge.svelte';
 	import {
@@ -340,6 +341,7 @@
 					<Eye class="h-4 w-4" />
 					ดูรายละเอียด
 				</Button>
+				<DonorProfileLink {row} class="w-full" />
 			</article>
 		{/each}
 	{/if}
@@ -411,7 +413,8 @@
 							</div>
 						</Table.Cell>
 
-						<Table.Cell class="px-6 py-4 text-right">
+						<Table.Cell class="px-6 py-4 text-right whitespace-nowrap">
+							<DonorProfileLink {row} class="mr-2 h-9 min-h-9 text-xs" />
 							<Button
 								variant="outline"
 								type="button"
