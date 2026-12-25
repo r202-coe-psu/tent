@@ -4,6 +4,7 @@ import {
 	createOrMergeUser,
 	createUser,
 	deleteUser,
+	grantCoordinatorRole,
 	revokeCoordinatorGrant,
 	updateUser,
 	resetUserPasswordByAdmin,
@@ -1616,6 +1617,84 @@ describe('user-service', () => {
 			expect(saved.edge_shelters).toEqual(['SH001']);
 			expect(saved.deleted_at ?? null).toBeNull();
 			expect(saved.deleted_by ?? null).toBeNull();
+		});
+
+		describe('every path that takes a granted role keeps edge_shelters (CR-242 FR-1)', () => {
+			const grant = (role: string) => ({
+				shelter_code: 'SH001',
+				role,
+				expires_at: '2099-12-31T16:59:59.999Z',
+				granted_by: 'coord',
+				granted_at: '2026-11-01T00:00:00.000Z'
+			});
+			/** SH002 is a shelter the account left before: it must survive as well. */
+			const seedGranted = (name: string, extraRoles: string[] = []) => {
+				fakeUsersDb[idOf(name)] = {
+					_id: idOf(name),
+					_rev: '1-a',
+					name,
+					type: 'user',
+					roles: ['shelter:SH001', 'SH001:kitchen_staff', ...extraRoles],
+					role_grants: [grant('kitchen_staff')],
+					edge_shelters: ['SH001', 'SH002'],
+					personnel_type: 'volunteer',
+					volunteer_id: 'vol:1',
+					active: true
+				};
+			};
+
+			it('revokeCoordinatorGrant, when shelter:SH001 goes with the last role', async () => {
+				seedGranted('gr1');
+				await revokeCoordinatorGrant({
+					name: 'gr1',
+					volunteer_id: 'vol:1',
+					shelter_code: 'SH001',
+					role: 'kitchen_staff',
+					actor: 'coord'
+				});
+				const saved = fakeUsersDb[idOf('gr1')];
+				expect(saved.roles).toEqual([]);
+				expect(saved.role_grants).toEqual([]);
+				expect(saved.edge_shelters).toEqual(['SH001', 'SH002']);
+			});
+
+			it('grantCoordinatorRole, when it replaces the grant with another role', async () => {
+				seedGranted('gr2');
+				await grantCoordinatorRole({
+					name: 'gr2',
+					password: 'Password123!',
+					display_name: 'Vol',
+					organization: null,
+					phone: null,
+					volunteer_id: 'vol:1',
+					linked_user_name: null,
+					grant: grant('facility_staff')
+				});
+				const saved = fakeUsersDb[idOf('gr2')];
+				expect(saved.roles).toEqual(['shelter:SH001', 'SH001:facility_staff']);
+				expect(saved.edge_shelters).toEqual(['SH001', 'SH002']);
+			});
+
+			it('updateUser, when the account is taken out of the shelter', async () => {
+				seedGranted('gr3', ['shelter:SH003', 'SH003:kitchen_staff']);
+				await updateUser('gr3', { roles: ['shelter:SH003', 'SH003:kitchen_staff'] }, sa, noCheck);
+				const saved = fakeUsersDb[idOf('gr3')];
+				expect(saved.roles).not.toContain('shelter:SH001');
+				expect(saved.role_grants).toEqual([]);
+				expect(saved.edge_shelters).toEqual(['SH001', 'SH002', 'SH003']);
+			});
+
+			it('deleteUser, whether another shelter remains or not', async () => {
+				seedGranted('gr4', ['shelter:SH003', 'SH003:kitchen_staff']);
+				await deleteUser('gr4', manager('SH001'));
+				expect(fakeUsersDb[idOf('gr4')].roles).not.toContain('shelter:SH001');
+				expect(fakeUsersDb[idOf('gr4')].edge_shelters).toEqual(['SH001', 'SH002', 'SH003']);
+
+				seedGranted('gr5');
+				await deleteUser('gr5', manager('SH001'));
+				expect(fakeUsersDb[idOf('gr5')].roles).toEqual([]);
+				expect(fakeUsersDb[idOf('gr5')].edge_shelters).toEqual(['SH001', 'SH002']);
+			});
 		});
 
 		it('getDisplayNames omits soft-deleted users', async () => {
