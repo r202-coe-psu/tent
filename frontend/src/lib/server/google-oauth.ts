@@ -33,7 +33,7 @@ export interface GoogleIdClaims {
 /** Pure outcome of enrolled-user lookup for mode=login (AC-15). */
 export type GoogleLoginLookup =
 	| { ok: true; name: string; salt: string }
-	| { ok: false; reason: 'google_not_linked' | 'missing_salt' };
+	| { ok: false; reason: 'google_not_linked' | 'account_closed' | 'missing_salt' };
 
 function signingSecret(): string {
 	return (
@@ -248,10 +248,12 @@ export async function mintLoginSession(
 
 /** Decide whether a `_users` doc can mint a Google-login session (Option C). */
 export function resolveGoogleLoginUser(
-	doc: { name: string; salt?: string; deleted_at?: string | null } | null
+	doc: { name: string; salt?: string; active?: boolean; deleted_at?: string | null } | null
 ): GoogleLoginLookup {
 	// CR-171 FR-8 — a soft-deleted account is treated as not linked (its salt is still mintable).
 	if (!doc || doc.deleted_at) return { ok: false, reason: 'google_not_linked' };
+	// CR-221 A3-7 — linked but closed: no session, and no offer to link it again.
+	if (doc.active === false) return { ok: false, reason: 'account_closed' };
 	const salt = typeof doc.salt === 'string' ? doc.salt : '';
 	if (!salt) return { ok: false, reason: 'missing_salt' };
 	return { ok: true, name: doc.name, salt };

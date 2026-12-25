@@ -4,8 +4,10 @@ import {
 	MIGRATION_ACTOR,
 	ambiguousShelters,
 	closedRoleAuditDoc,
+	needsPasswordLock,
 	parseMigrationArgs,
 	planClosedAccountRoles,
+	withLockedPassword,
 	type ClosedAccountDoc
 } from './closed-account-roles';
 
@@ -185,6 +187,34 @@ describe('closedRoleAuditDoc', () => {
 			created_by: MIGRATION_ACTOR,
 			context: { role: 'kitchen_staff', cause: 'account_disabled', actor: MIGRATION_ACTOR }
 		});
+	});
+});
+
+describe('locking the password of a closed account (A3-7)', () => {
+	const closed = { _id: 'org.couchdb.user:a', name: 'a', active: false };
+
+	it('covers every closed account: no roles left, or staff of several shelters', () => {
+		expect(needsPasswordLock(closed)).toBe(true);
+		const several = { ...closed, roles: ['shelter:SH001', 'shelter:SH002', 'SH002:kitchen_staff'] };
+		expect(ambiguousShelters(several)).not.toBeNull();
+		expect(needsPasswordLock(several)).toBe(true);
+	});
+
+	it('leaves an open, a deleted and a replication account alone', () => {
+		expect(needsPasswordLock({ ...closed, active: true })).toBe(false);
+		expect(needsPasswordLock({ ...closed, active: undefined })).toBe(false);
+		expect(needsPasswordLock({ ...closed, deleted_at: '2026-12-01T00:00:00Z' })).toBe(false);
+		expect(needsPasswordLock({ ...closed, roles: ['repl:SH001'] })).toBe(false);
+	});
+
+	it('drops the old salt so open sessions end, and keeps the rest', () => {
+		const doc = { ...closed, salt: 'old', password_sha: 'old', roles: ['SH002:kitchen_staff'] };
+		expect(withLockedPassword(doc, 'random')).toEqual({
+			...closed,
+			roles: ['SH002:kitchen_staff'],
+			password: 'random'
+		});
+		expect(doc.salt).toBe('old');
 	});
 });
 

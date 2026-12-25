@@ -284,21 +284,24 @@ describe('GET /api/v1/auth/oauth/thaid/callback (mode=login, CR-141)', () => {
 		}
 	});
 
-	it('missing salt → still a login error, no pending link', async () => {
-		mockParseThaidOAuthState.mockReturnValue({ mode: 'login', name: '', nonce: 'n' });
-		mockExchangeThaidCode.mockResolvedValue(mockClaims);
-		mockFindUserByThaidSubject.mockResolvedValue({ name: 'x' });
-		mockResolveThaidLoginUser.mockReturnValue({ ok: false, reason: 'missing_salt' });
+	it.each(['missing_salt', 'account_closed'])(
+		'%s → a login error, no pending link',
+		async (reason) => {
+			mockParseThaidOAuthState.mockReturnValue({ mode: 'login', name: '', nonce: 'n' });
+			mockExchangeThaidCode.mockResolvedValue(mockClaims);
+			mockFindUserByThaidSubject.mockResolvedValue({ name: 'x' });
+			mockResolveThaidLoginUser.mockReturnValue({ ok: false, reason });
 
-		try {
-			await GET(loginEvent('s-login') as Parameters<typeof GET>[0]);
-			expect.unreachable('Should have thrown redirect');
-		} catch (e: unknown) {
-			const redir = e as { status: number; location: string };
-			expect(redir.location).toBe('/login?error=thaid_login_failed');
-			expect(mockSetPendingLinkCookie).not.toHaveBeenCalled();
+			try {
+				await GET(loginEvent('s-login') as Parameters<typeof GET>[0]);
+				expect.unreachable('Should have thrown redirect');
+			} catch (e: unknown) {
+				const redir = e as { status: number; location: string };
+				expect(redir.location).toBe('/login?error=thaid_login_failed');
+				expect(mockSetPendingLinkCookie).not.toHaveBeenCalled();
+			}
 		}
-	});
+	);
 
 	it('rejects a login callback without the state cookie with /login?error=invalid_state', async () => {
 		mockParseThaidOAuthState.mockImplementation((raw?: string) =>

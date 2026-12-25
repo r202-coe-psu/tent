@@ -173,7 +173,7 @@ export const GET: RequestHandler = async ({ url, fetch, cookies }) => {
 			const user = await findUserByThaidSubject(claims.sub);
 			const resolved = resolveThaidLoginUser(user);
 			if (!resolved.ok) {
-				if (resolved.reason === 'missing_salt') loginErrorRedirect('thaid_login_failed');
+				if (resolved.reason !== 'thaid_not_linked') loginErrorRedirect('thaid_login_failed');
 				// CR-141 — not linked yet: offer link-on-first-login instead of an error.
 				setPendingLinkCookie(cookies, {
 					provider: 'thaid',

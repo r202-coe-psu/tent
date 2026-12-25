@@ -187,6 +187,28 @@ export function isDeletedUserDoc(doc: { deleted_at?: string | null } | null | un
 	return Boolean(doc?.deleted_at);
 }
 
+/** Closed (`active: false`): the account may not sign in until it is opened again (CR-221 A3-7). */
+function isClosedUserDoc(doc: { active?: boolean } | null | undefined): boolean {
+	return doc?.active === false;
+}
+
+/**
+ * The credential part of a `_users` write that locks the account. CouchDB signs the browser in
+ * itself and does not know `active`, so a closed or deleted account gets a password nobody has.
+ * CouchDB hashes it with a new salt, which also ends every session signed with the old one, and
+ * the change replicates to edge. Opening the account again needs a new password.
+ */
+function withLockedPassword<T extends CouchUserDoc>(doc: T): T & { password: string } {
+	const locked = { ...doc, password: randomBytes(32).toString('hex') } as T & {
+		password: string;
+		password_sha?: string;
+		salt?: string;
+	};
+	delete locked.password_sha;
+	delete locked.salt;
+	return locked;
+}
+
 /**
  * CR-171 FR-1 — `edge_shelters` after a roles change: existing ∪ shelters in the OLD roles ∪ the
  * new roles. Folding in the old roles matters for docs written before the backfill — otherwise the
@@ -305,14 +327,24 @@ export async function getDisplayNames(names: readonly string[]): Promise<Map<str
 
 async function countAppSystemAdmins(): Promise<number> {
 	const docs = await fetchAllUserDocs();
-	return docs.filter((d) => isAppSystemAdmin(d.roles ?? [])).length;
+	return docs.filter((d) => isAppSystemAdmin(d.roles ?? []) && !isClosedUserDoc(d)).length;
 }
 
-async function assertNotLastAppSa(targetRoles: readonly string[]): Promise<void> {
+/** A closed account cannot sign in (CR-221 A3-7), so it is not a system admin the system has left. */
+async function assertNotLastAppSa(target: CouchUserDoc): Promise<void> {
+	if (!isAppSystemAdmin(target.roles ?? []) || isClosedUserDoc(target)) return;
 	const count = await countAppSystemAdmins();
-	if (isLastAppSystemAdmin(targetRoles, count)) {
+	if (isLastAppSystemAdmin(target.roles ?? [], count)) {
 		throw new ServiceError('FORBIDDEN', 'Cannot remove the last system admin');
 	}
+}
+
+/** A new password would let a closed account sign in again: open it first (CR-221 A3-7). */
+function closedAccountPasswordError(): ServiceError {
+	return new ServiceError(
+		'VALIDATION',
+		'บัญชีนี้ถูกปิดใช้งาน ต้องเปิดบัญชีก่อนจึงจะตั้งรหัสผ่านใหม่ได้'
+	);
 }
 
 /** CR-171 FR-6 — CONFLICT for a username reserved by a soft-deleted account. */
@@ -508,7 +540,11 @@ export async function createUser(input: {
 		deleted_by: null,
 		...(role_grants?.length ? { role_grants } : {})
 	};
-	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', newDoc);
+	const res = await adminRaw(
+		`/_users/${userDocId(name)}`,
+		'PUT',
+		active ? newDoc : withLockedPassword(newDoc)
+	);
 	if (res.status === 409) {
 		// CR-171 FR-6 — never overwrite an existing doc. A soft-deleted name stays reserved.
 		const existing = await readUserDocIncludingDeleted(name, 'read user');
@@ -1191,27 +1227,24 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 			return { deleted: false, before: doc, after: updatedDoc as CouchUserDoc };
 		}
 	} else {
-		await assertNotLastAppSa(doc.roles ?? []);
+		await assertNotLastAppSa(doc);
 	}
 
 	// CR-171 FR-3 — never DELETE: a tombstone has no `roles`, so the filtered edge replica would
 	// never receive it. Soft delete keeps `edge_shelters`, so the new revision still replicates.
-	const softDeleted = {
+	const softDeleted = withLockedPassword({
 		...doc,
 		roles: [],
 		shelter_id: null,
 		active: false,
-		password: randomBytes(32).toString('hex'),
 		deleted_at: new Date().toISOString(),
 		deleted_by: caller.name,
 		edge_shelters: nextEdgeShelters(doc, [])
-	} as CouchUserDoc & { password?: string; password_sha?: string };
-	delete softDeleted.password_sha;
-	delete softDeleted.salt;
+	} as CouchUserDoc);
 
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', softDeleted);
 	if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
-	return { deleted: true, before: doc, after: softDeleted as CouchUserDoc };
+	return { deleted: true, before: doc, after: softDeleted };
 }
 
 // ===== Shelter hard delete (CR-277 FR-14 step 1, FR-16) =====
@@ -1373,7 +1406,7 @@ export async function updateUser(
 			const { assertCanGrant } = await import('./couch-admin');
 			assertCanGrant(caller, input.roles);
 			if (isAppSystemAdmin(doc.roles ?? []) && !isAppSystemAdmin(input.roles)) {
-				await assertNotLastAppSa(doc.roles ?? []);
+				await assertNotLastAppSa(doc);
 			}
 			nextRoles = input.roles;
 		}
@@ -1385,6 +1418,7 @@ export async function updateUser(
 	const closesAccount = input.active === false && (doc.active ?? true);
 	const closingShelter = caller.isSA ? undefined : (activeManagerShelter(caller) ?? undefined);
 	if (closesAccount) {
+		await assertNotLastAppSa(doc);
 		nextRoles = caller.isSA
 			? withoutShelterRoles(input.roles ?? doc.roles ?? [])
 			: withoutShelterRoles(doc.roles ?? [], closingShelter);
@@ -1439,7 +1473,7 @@ export async function updateUser(
 		for (const volunteerId of profileIds) await options.verifyVolunteerRoles(shelters, volunteerId);
 	}
 
-	const updatedDoc = {
+	let updatedDoc = {
 		...doc,
 		...(doc.role_grants !== undefined ? { role_grants: roleGrants } : {}),
 		...(input.display_name !== undefined ? { display_name: input.display_name } : {}),
@@ -1467,10 +1501,13 @@ export async function updateUser(
 
 	if (input.password) {
 		const password = validatePassword(input.password);
+		if (isClosedUserDoc(updatedDoc) && !closesAccount) throw closedAccountPasswordError();
 		updatedDoc.password = password;
 		delete updatedDoc.password_sha;
 		delete updatedDoc.salt;
 	}
+	// After the password of the same save, so closing always wins.
+	if (closesAccount) updatedDoc = withLockedPassword(updatedDoc);
 
 	// Permanent roles leave an audit record before giving the role in _users (W1 / fail-closed / retry-safe).
 	await auditPermanentRoles(name, issued, caller.name);
@@ -1692,6 +1729,8 @@ export async function resetUserPasswordByAdmin(
 		doc = await readTargetForCredentialChange(caller, name);
 	}
 
+	if (isClosedUserDoc(doc)) throw closedAccountPasswordError();
+
 	const temporary_password = generateTemporaryPassphrase();
 	const validPassword = validatePassword(temporary_password);
 
@@ -1719,6 +1758,8 @@ export async function getSecurityQuestionChallenge(phoneOrUsername: string): Pro
 	const name = await resolveLoginName(phoneOrUsername);
 	try {
 		const doc = await readUserDoc(name, 'get security question');
+		// Anyone may ask: a closed account answers like one that does not exist (CR-221 A3-7).
+		if (isClosedUserDoc(doc)) return { found: false };
 		if (!doc.security_question?.question_id) {
 			return { found: true, question_id: undefined, question_label: undefined };
 		}
@@ -1747,7 +1788,11 @@ export async function verifySecurityQuestionAndResetPassword(
 	const name = await resolveLoginName(phoneOrUsername);
 	const doc = await readUserDoc(name, 'verify security question');
 
-	if (!doc.security_question || doc.security_question.question_id !== question_id) {
+	if (
+		isClosedUserDoc(doc) ||
+		!doc.security_question ||
+		doc.security_question.question_id !== question_id
+	) {
 		throw new ServiceError('VALIDATION', 'คำถามความปลอดภัยไม่ถูกต้องหรือไม่พบบัญชีนี้');
 	}
 
@@ -1785,6 +1830,7 @@ export async function setupSecurityQuestionAndResetPassword(input: {
 	assertUsersWritable();
 	const { username, new_password, question_id, raw_answer } = input;
 	const doc = await readUserDoc(username, 'setup security question');
+	if (isClosedUserDoc(doc)) throw closedAccountPasswordError();
 
 	const { answer_hash, salt } = hashSecurityAnswer(raw_answer);
 
@@ -2035,7 +2081,7 @@ export async function touchThaidMfaVerified(name: string): Promise<void> {
 
 /** Why a `_users` doc may / may not be linked from `/login/link` (CR-141 FR-16). */
 export type LinkEligibility =
-	'ok' | 'bootstrap' | 'deleted' | 'not_new' | 'has_provider' | 'missing_salt';
+	'ok' | 'bootstrap' | 'deleted' | 'closed' | 'not_new' | 'has_provider' | 'missing_salt';
 
 /**
  * Pure eligibility check for link-on-first-login (CR-141).
@@ -2050,6 +2096,7 @@ export function assessLinkEligibility(
 ): LinkEligibility {
 	if (isProtectedBootstrapAdmin(doc, bootstrapName)) return 'bootstrap';
 	if (isDeletedUserDoc(doc)) return 'deleted'; // CR-171 FR-8
+	if (isClosedUserDoc(doc)) return 'closed'; // CR-221 A3-7
 	if (doc.must_change_password !== true) return 'not_new';
 	if (doc.mfa?.providers?.length) return 'has_provider';
 	if (typeof doc.salt !== 'string' || !doc.salt) return 'missing_salt';

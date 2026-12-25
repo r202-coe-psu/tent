@@ -1,7 +1,7 @@
 /**
- * One-off, re-runnable migration: take the shelter roles and grants off accounts that
- * were closed (`active: false`) before closing started to do it (CR-221 A3-10;
- * GitHub #1735).
+ * One-off, re-runnable migration for accounts closed (`active: false`) before closing did this
+ * itself (CR-221 A3-10; GitHub #1735): replace the password so the account cannot sign in, and take
+ * its shelter roles and grants.
  *
  * Usage (from frontend/):
  *   pnpm migrate:closed-account-roles                    # dry-run (default): report only
@@ -9,10 +9,13 @@
  *
  * Needs: COUCHDB_ADMIN_URL in the environment or frontend/.env
  *
- * Scope (A3-10): every closed volunteer account, and a closed staff account of a single shelter.
+ * Password: every closed account, whatever its roles. It is replaced with a random one, which also
+ * ends open sessions; an account opened again needs a new password (A3-8).
+ *
+ * Roles (A3-10): every closed volunteer account, and a closed staff account of a single shelter.
  * A soft-deleted account is skipped: deleting it took its roles, it cannot be opened from the user
  * page, and the grants left on it are replaced if it is ever restored.
- * A closed staff account that holds or ever held several shelters is listed and never written: a
+ * A closed staff account that holds or ever held several shelters is listed and keeps its roles: a
  * manager's close takes only their own shelter (A3-7) and the account does not say who closed it.
  * A system admin decides those one by one. To take some shelters' roles and keep others, edit the
  * account under system-management. Neither that form nor `PUT /api/v1/users` `roles` can leave an
@@ -25,10 +28,11 @@
  * Each account is re-read and re-planned against its latest `_rev` before it is written, then one
  * `role_grant.revoked` audit (`context.cause: account_disabled`) per role goes to the `shelter_*`
  * database of that shelter. A failed audit write is retried, then reported with its fields so it
- * can be backfilled; the account stays changed. Idempotent: an account with nothing left to take is
- * skipped. Exits non-zero if the users could not be read or a write failed.
+ * can be backfilled; the account stays changed. Safe to run again: roles already taken are not
+ * audited twice, and a closed account only gets another random password. Exits non-zero if the users could not be read or a write failed.
  */
 
+import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -36,8 +40,10 @@ import { ulid } from '$lib/db/ulid';
 import {
 	ambiguousShelters,
 	closedRoleAuditDoc,
+	needsPasswordLock,
 	parseMigrationArgs,
 	planClosedAccountRoles,
+	withLockedPassword,
 	type ClosedAccountDoc
 } from './migrations/closed-account-roles';
 
@@ -136,12 +142,17 @@ async function writeAudit(
 	return false;
 }
 
-const totals = { planned: 0, written: 0, skipped: 0, ambiguous: 0, problems: 0, auditsMissing: 0 };
+const totals = { locked: 0, planned: 0, written: 0, skipped: 0, kept: 0, problems: 0, audits: 0 };
+
+/** The roles to take, or `null` when there are none or a system admin has to decide them. */
+function rolesToTake(doc: ClosedAccountDoc) {
+	return ambiguousShelters(doc) ? null : planClosedAccountRoles(doc);
+}
 
 async function main(): Promise<void> {
 	console.log(
 		WRITE
-			? '— WRITE: taking shelter roles off closed accounts —'
+			? '— WRITE: locking closed accounts and taking their shelter roles —'
 			: '— DRY RUN (report only; nothing is written) —'
 	);
 	const list = await couchReq('GET', '/_users/_all_docs?include_docs=true');
@@ -150,66 +161,66 @@ async function main(): Promise<void> {
 
 	for (const row of rows) {
 		if (row.id.startsWith('_design/') || !row.doc) continue;
-		const plan = planClosedAccountRoles(row.doc);
-		if (!plan) {
+		if (!needsPasswordLock(row.doc)) {
 			totals.skipped += 1;
 			continue;
 		}
-		const shelters = ambiguousShelters(row.doc);
-		if (shelters) {
-			totals.ambiguous += 1;
-			console.log(
-				`${row.doc.name}\n  ! left for a system admin, staff of several shelters: ${shelters.join(' · ')}`
-			);
-			continue;
-		}
 		totals.planned += 1;
-		console.log(
-			`${row.doc.name}\n  ${WRITE ? 'removing' : 'would remove'}: ${plan.removed.join(' · ')}`
-		);
+		console.log(`${row.doc.name}\n  ${WRITE ? 'locking' : 'would lock'} the password`);
+		const shelters = ambiguousShelters(row.doc);
+		const plan = rolesToTake(row.doc);
+		if (shelters) {
+			totals.kept += 1;
+			console.log(
+				`  ! roles left for a system admin, staff of several shelters: ${shelters.join(' · ')}`
+			);
+		} else if (plan) {
+			console.log(`  ${WRITE ? 'removing' : 'would remove'}: ${plan.removed.join(' · ')}`);
+		}
 		if (!WRITE) continue;
 
 		const path = `/_users/${encodeURIComponent(row.id)}`;
 		const latest = await couchReq('GET', path);
-		const fresh =
-			latest.status < 400 ? planClosedAccountRoles(latest.data as ClosedAccountDoc) : null;
 		if (latest.status >= 400) {
 			totals.problems += 1;
 			console.log(`  ✗ could not re-read (${failure(latest)})`);
 			continue;
 		}
-		if (ambiguousShelters(latest.data as ClosedAccountDoc)) {
-			totals.ambiguous += 1;
-			console.log('  ! now holds several shelters; left for a system admin');
+		const doc = latest.data as ClosedAccountDoc;
+		if (!needsPasswordLock(doc)) {
+			console.log('  opened or deleted since read; nothing to write');
 			continue;
 		}
-		if (!fresh) {
-			console.log('  already fixed since read; nothing to write');
-			continue;
-		}
-		const put = await couchReq('PUT', path, fresh.doc);
+		const fresh = rolesToTake(doc);
+		const put = await couchReq(
+			'PUT',
+			path,
+			withLockedPassword(fresh?.doc ?? doc, randomBytes(32).toString('hex'))
+		);
 		if (put.status >= 400) {
 			totals.problems += 1;
 			console.log(`  ✗ write failed (${failure(put)})`);
 			continue;
 		}
-		totals.written += 1;
-		for (const audit of fresh.audits) {
-			if (!(await writeAudit(fresh.doc.name, audit))) {
-				totals.auditsMissing += 1;
+		totals.locked += 1;
+		if (fresh) totals.written += 1;
+		for (const audit of fresh?.audits ?? []) {
+			if (!(await writeAudit(doc.name, audit))) {
+				totals.audits += 1;
 				console.error(
-					`  ✗ audit not written, backfill by hand: ${JSON.stringify({ user: fresh.doc.name, ...audit })}`
+					`  ✗ audit not written, backfill by hand: ${JSON.stringify({ user: doc.name, ...audit })}`
 				);
 			}
 		}
 	}
 
 	console.log(
-		`\n${WRITE ? 'WRITE' : 'DRY-RUN'} — to change ${totals.planned}, written ${totals.written}, ` +
-			`left alone ${totals.skipped}, for a system admin ${totals.ambiguous}, failed ${totals.problems}, audits missing ${totals.auditsMissing}` +
+		`\n${WRITE ? 'WRITE' : 'DRY-RUN'} — closed accounts ${totals.planned}, locked ${totals.locked}, ` +
+			`roles taken ${totals.written}, roles left for a system admin ${totals.kept}, ` +
+			`not closed ${totals.skipped}, failed ${totals.problems}, audits missing ${totals.audits}` +
 			(WRITE ? '' : ' (re-run with --write --confirm)')
 	);
-	if (totals.problems > 0 || totals.auditsMissing > 0) process.exit(1);
+	if (totals.problems > 0 || totals.audits > 0) process.exit(1);
 }
 
 main().catch((e) => {

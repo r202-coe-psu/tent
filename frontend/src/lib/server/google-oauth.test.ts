@@ -87,6 +87,11 @@ describe('google-oauth helpers (CR-124)', () => {
 		expect(
 			resolveGoogleLoginUser({ name: 'alice', salt: 's1', deleted_at: '2026-10-17T00:00:00Z' })
 		).toEqual({ ok: false, reason: 'google_not_linked' });
+		// CR-221 A3-7: a closed account is refused, not offered for linking again.
+		expect(resolveGoogleLoginUser({ name: 'alice', salt: 's1', active: false })).toEqual({
+			ok: false,
+			reason: 'account_closed'
+		});
 		expect(resolveGoogleLoginUser({ name: 'alice', salt: 's1' })).toEqual({
 			ok: true,
 			name: 'alice',

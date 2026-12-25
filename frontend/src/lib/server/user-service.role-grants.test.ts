@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as couchAdmin from './couch-admin';
 import {
 	createOrMergeUser,
+	createUser,
 	deleteUser,
+	getSecurityQuestionChallenge,
 	grantCoordinatorRole,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
+	resetUserPasswordByAdmin,
 	revokeCoordinatorGrant,
+	setupSecurityQuestionAndResetPassword,
 	updateUser,
+	verifySecurityQuestionAndResetPassword,
 	type CouchUserDoc
 } from './user-service';
+import { hashSecurityAnswer } from './security-questions';
 import type { RoleGrant } from '$lib/auth/role-grants';
 
 /** Saves that add no volunteer role never call it; the A1-7 cases pass their own. */
@@ -751,6 +757,119 @@ describe('coordinator role grants on _users (#955)', () => {
 				expect(audits().map((a) => a.db)).toEqual(
 					expect.arrayContaining(['shelter_sh001', 'shelter_sh002'])
 				);
+			});
+
+			describe('a closed account cannot sign in (CR-221 A3-7)', () => {
+				const STAFF = 'staff@example.com';
+				const question = {
+					question_id: 'high_school',
+					...hashSecurityAnswer('โรงเรียน'),
+					set_at: '2026-12-01T00:00:00.000Z'
+				};
+				const seedStaff = (doc: Partial<FakeUserDoc> = {}) =>
+					seed(STAFF, {
+						personnel_type: 'staff',
+						roles: [...granted, 'shelter:SH002', permanent],
+						security_question: question,
+						...doc
+					});
+
+				it('replaces the password, keeping no old hash or salt, whoever closes it', async () => {
+					const passwords = [];
+					for (const caller of [sm, sa]) {
+						seedStaff();
+						await updateUser(STAFF, { active: false }, caller, noCheck);
+						const after = db[key(STAFF)];
+						expect(after.password).toMatch(/^[0-9a-f]{64}$/);
+						expect(after).not.toHaveProperty('salt');
+						passwords.push(after.password);
+					}
+					expect(passwords[0]).not.toBe(passwords[1]);
+				});
+
+				it('wins over a password sent in the same save', async () => {
+					seedStaff();
+					await updateUser(STAFF, { active: false, password: 'Known-Pass-123!' }, sa, noCheck);
+					expect(db[key(STAFF)].password).toMatch(/^[0-9a-f]{64}$/);
+				});
+
+				it('does not touch the password of a save that closes nothing', async () => {
+					seedStaff();
+					await updateUser(STAFF, { active: true, display_name: 'ใหม่' }, sa, noCheck);
+					expect(db[key(STAFF)]).toMatchObject({ salt: 'keep-salt', derived_key: 'keep-me' });
+					expect(db[key(STAFF)]).not.toHaveProperty('password');
+				});
+
+				it('locks an account created closed', async () => {
+					await createUser({
+						name: STAFF,
+						password: 'Known-Pass-123!',
+						display_name: 'เจ้าหน้าที่',
+						roles: [],
+						active: false
+					});
+					expect(db[key(STAFF)].password).toMatch(/^[0-9a-f]{64}$/);
+				});
+
+				it('refuses every way to set a new password while closed, writing nothing', async () => {
+					seedStaff({ active: false });
+					const before = JSON.stringify(db);
+					const attempts = [
+						updateUser(STAFF, { password: 'Known-Pass-123!' }, sa, noCheck),
+						resetUserPasswordByAdmin(STAFF, sa),
+						verifySecurityQuestionAndResetPassword(
+							STAFF,
+							question.question_id,
+							'โรงเรียน',
+							'Known-Pass-123!'
+						),
+						setupSecurityQuestionAndResetPassword({
+							username: STAFF,
+							new_password: 'Known-Pass-123!',
+							question_id: question.question_id,
+							raw_answer: 'โรงเรียน'
+						})
+					];
+					for (const attempt of attempts) {
+						await expect(attempt).rejects.toMatchObject({ code: 'VALIDATION' });
+					}
+					expect(JSON.stringify(db)).toBe(before);
+				});
+
+				it('answers the public forgot-password question like an account that does not exist', async () => {
+					seedStaff({ active: false });
+					expect(await getSecurityQuestionChallenge(STAFF)).toEqual(
+						await getSecurityQuestionChallenge('nobody@example.com')
+					);
+				});
+
+				it('lets the password be set again once the account is open', async () => {
+					seedStaff({ active: false });
+					await updateUser(STAFF, { active: true }, sa, noCheck);
+					await verifySecurityQuestionAndResetPassword(
+						STAFF,
+						question.question_id,
+						'โรงเรียน',
+						'Known-Pass-123!'
+					);
+					expect(db[key(STAFF)].password).toBe('Known-Pass-123!');
+
+					seedStaff({ active: false });
+					await updateUser(STAFF, { active: true, password: 'Known-Pass-123!' }, sa, noCheck);
+					expect(db[key(STAFF)]).toMatchObject({ active: true, password: 'Known-Pass-123!' });
+				});
+
+				it('refuses to close the last system admin who can sign in', async () => {
+					seed('sa01', { personnel_type: 'staff', roles: ['system_admin'] });
+					seed('sa02', { personnel_type: 'staff', roles: ['system_admin'], active: false });
+					await expect(updateUser('sa01', { active: false }, sa, noCheck)).rejects.toMatchObject({
+						code: 'FORBIDDEN'
+					});
+					expect(db[key('sa01')].active).toBe(true);
+					seed('sa02', { personnel_type: 'staff', roles: ['system_admin'] });
+					await updateUser('sa01', { active: false }, sa, noCheck);
+					expect(db[key('sa01')].active).toBe(false);
+				});
 			});
 
 			it('keeps a role that is not a shelter capability on a closed account', async () => {

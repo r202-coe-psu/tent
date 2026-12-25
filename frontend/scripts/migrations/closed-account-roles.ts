@@ -80,6 +80,27 @@ export type ClosedAccountPlan<T extends ClosedAccountDoc> = {
 	removed: string[];
 };
 
+/**
+ * Whether the account must lose its password (CR-221 A3-7): any closed account, whoever closed it.
+ * CouchDB signs the browser in itself and does not know `active`, so one closed by older code still
+ * signs in. The doc does not show that it was locked before; locking it again changes nothing.
+ */
+export function needsPasswordLock(doc: ClosedAccountDoc): boolean {
+	if (doc.active !== false || doc.deleted_at) return false;
+	return !(doc.roles ?? []).some((r) => r.startsWith('repl:'));
+}
+
+/** The doc with a password nobody has. CouchDB hashes it with a new salt, which ends old sessions. */
+export function withLockedPassword<T extends ClosedAccountDoc>(
+	doc: T,
+	password: string
+): T & { password: string } {
+	const locked: T & { password: string } = { ...doc, password };
+	delete (locked as ClosedAccountDoc).password_sha;
+	delete (locked as ClosedAccountDoc).salt;
+	return locked;
+}
+
 /** Every shelter the account holds or ever held, in the order first seen. */
 function shelterCodesOf(doc: ClosedAccountDoc): string[] {
 	const roles = doc.roles ?? [];
