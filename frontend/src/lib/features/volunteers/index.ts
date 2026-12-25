@@ -145,6 +145,8 @@ export { default as WalkInRegistrationDialog } from './ui/walk-in-registration-d
 export { default as JobShiftPicker, type JobShiftSelection } from './ui/job-shift-picker.svelte';
 export { default as JobAssignPage } from './ui/job-assign-page.svelte';
 export { default as AssignRosterRow } from './ui/assign-roster-row.svelte';
+// Fills missing `pending` review entries after a catalog save (CR-281 part E)
+export { default as SkillReviewTopUp } from './ui/skill-review-top-up.svelte';
 export { default as VolunteerSkillMasterPage } from './ui/volunteer-skill-master-page.svelte';
 export { default as VolunteerSkillStats } from './ui/volunteer-skill-stats.svelte';
 export { default as VolunteerSkillTable } from './ui/volunteer-skill-table.svelte';
