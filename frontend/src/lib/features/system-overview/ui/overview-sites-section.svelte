@@ -174,8 +174,8 @@
 								<Table.Cell class="text-sm text-slate-700">
 									{statusLabel(site.operation_status)}
 								</Table.Cell>
-								<Table.Cell class="text-right tabular-nums">{site.present}</Table.Cell>
-								<Table.Cell class="text-right tabular-nums">{site.forecast}</Table.Cell>
+								<Table.Cell class="text-right tabular-nums">{site.present ?? '—'}</Table.Cell>
+								<Table.Cell class="text-right tabular-nums">{site.forecast ?? '—'}</Table.Cell>
 								<Table.Cell class="text-right tabular-nums"
 									>{formatPct(site.present_pct)}</Table.Cell
 								>
@@ -183,10 +183,10 @@
 									>{formatPct(site.forecast_pct)}</Table.Cell
 								>
 								<Table.Cell class="text-right font-semibold text-emerald-700 tabular-nums">
-									{site.checkin}
+									{site.checkin ?? '—'}
 								</Table.Cell>
 								<Table.Cell class="text-right font-semibold text-red-700 tabular-nums">
-									{site.checkout}
+									{site.checkout ?? '—'}
 								</Table.Cell>
 								<Table.Cell>
 									{#if site.has_coords}

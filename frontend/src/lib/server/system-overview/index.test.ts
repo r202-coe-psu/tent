@@ -26,6 +26,7 @@ vi.mock('$lib/features/shelters/server', () => ({
 import {
 	buildBoundEvacueeProfile,
 	buildOverviewDemographics,
+	buildOverviewMovements,
 	buildOverviewOrigin,
 	buildOverviewSites,
 	buildOverviewSummary,
@@ -124,7 +125,8 @@ describe('failed reads are not memoised and offsets are clamped (#1502 review)',
 			}
 			return { status: 200, data: { rows: [] } };
 		});
-		await expect(buildOverviewSites(filters())).rejects.toThrow('503');
+		const first = await buildOverviewSites(filters());
+		expect(first.sites[0].present).toBeNull();
 		const second = await buildOverviewSites(filters());
 		expect(second.sites[0].present).toBe(4);
 	});
@@ -518,10 +520,69 @@ describe('overview counts never turn a failed read into 0 (#1741)', () => {
 		);
 	}
 
-	it.each([404, 500])('rejects the shelter counts when occupancy answers %i', async (status) => {
+	const unreadB = [{ code: 'B', name: 'Shelter B' }];
+
+	it.each([404, 500])('names the unread shelter when occupancy answers %i', async (status) => {
 		occupancyOfB(status);
-		await expect(buildOverviewSummary(filters(), stats, null)).rejects.toThrow(String(status));
-		await expect(buildOverviewSites(filters())).rejects.toThrow(String(status));
+		const summary = await buildOverviewSummary(filters(), stats, null);
+		expect(summary).toMatchObject({
+			unread_shelters: unreadB,
+			pre_registered_at_sites: null,
+			present_total: null,
+			forecast_total: null,
+			avg_present_pct: null,
+			avg_forecast_pct: null,
+			sites_open_with_present: null,
+			checkouts_in_window: null,
+			// From the registry, so still known.
+			sites_total: 2,
+			sites_by_site_kind: { evacuation_center: 2 },
+			sites_by_status: { active: 2 },
+			unassigned_members: 3
+		});
+	});
+
+	it('keeps the rows of the shelters it could read', async () => {
+		occupancyOfB(500);
+		const out = await buildOverviewSites(filters());
+		expect(out.unread_shelters).toEqual(unreadB);
+		expect(out.total).toBe(2);
+		expect(out.sites).toMatchObject([
+			{ shelter_code: 'A', forecast: 4, checkin: 0 },
+			{ shelter_code: 'B', present: null, forecast: null, checkin: null, checkout: null }
+		]);
+	});
+
+	it('keeps an unread shelter listed under a stay filter it may match', async () => {
+		occupancyOfB(500);
+		const out = await buildOverviewSites(filters({ stay_bucket: 'present' }));
+		expect(out.sites.map((s) => s.shelter_code)).toEqual(['B']);
+	});
+
+	it('names a shelter whose read never got an answer', async () => {
+		occupancyOfB(200);
+		const answer = adminRaw.getMockImplementation()!;
+		adminRaw.mockImplementation(async (path: string) => {
+			if (path.includes('/shelter_b/')) throw new TypeError('fetch failed');
+			return answer(path);
+		});
+		const out = await buildOverviewSummary(filters(), stats, null);
+		expect(out.unread_shelters).toEqual(unreadB);
+	});
+
+	it('shows the totals again as soon as the shelter answers', async () => {
+		occupancyOfB(500);
+		await buildOverviewSummary(filters(), stats, null);
+		occupancyOfB(200);
+		const out = await buildOverviewSummary(filters(), stats, null);
+		expect(out.unread_shelters).toEqual([]);
+		expect(out.pre_registered_at_sites).toBe(4);
+	});
+
+	it('still rejects the breakdowns that cannot mark a missing shelter', async () => {
+		occupancyOfB(500);
+		await expect(buildOverviewDemographics(filters())).rejects.toThrow('500');
+		await expect(buildOverviewMovements(filters())).rejects.toThrow('500');
 	});
 
 	it('does not drop the unread shelter from the origin table under a stay filter', async () => {
@@ -538,9 +599,13 @@ describe('overview counts never turn a failed read into 0 (#1741)', () => {
 		expect(out.sites_external).toBe(1);
 	});
 
-	it('rejects when an external shelter fails for another reason', async () => {
+	it('keeps the in-shelter totals when only an external shelter is unread', async () => {
 		occupancyOfB(500, { is_external: true });
-		await expect(buildOverviewSummary(filters(), stats, null)).rejects.toThrow('500');
+		const out = await buildOverviewSummary(filters(), stats, null);
+		expect(out.unread_shelters).toEqual(unreadB);
+		// External shelters are never in these totals (CR-266 FR-7), but they are in this one.
+		expect(out.forecast_total).toBe(4);
+		expect(out.pre_registered_at_sites).toBeNull();
 	});
 
 	it.each([

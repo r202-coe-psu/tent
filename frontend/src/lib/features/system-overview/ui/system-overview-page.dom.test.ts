@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
 	sites: undefined as Props | undefined,
 	demographics: undefined as Props | undefined,
 	failed: false,
-	unassigned: 0 as number | null
+	unassigned: 0 as number | null,
+	unread: [] as { code: string; name: string }[],
+	refetch: vi.fn()
 }));
 
 const idleQuery = {
@@ -24,7 +26,9 @@ const idleQuery = {
 		return mocks.failed;
 	},
 	isPending: false,
-	isPlaceholderData: false
+	isFetching: false,
+	isPlaceholderData: false,
+	refetch: mocks.refetch
 };
 
 vi.mock('../application/queries', () => ({
@@ -33,10 +37,16 @@ vi.mock('../application/queries', () => ({
 		mocks.summaryGetters.push(get);
 		return {
 			get data() {
-				return { requested_with: get(), unassigned_members: mocks.unassigned };
+				return {
+					requested_with: get(),
+					unassigned_members: mocks.unassigned,
+					unread_shelters: mocks.unread
+				};
 			},
 			isError: false,
-			isPending: false
+			isPending: false,
+			isFetching: false,
+			refetch: mocks.refetch
 		};
 	},
 	useOverviewSites: () => idleQuery,
@@ -86,6 +96,8 @@ beforeEach(() => {
 	mocks.phaseStrip = undefined;
 	mocks.failed = false;
 	mocks.unassigned = 0;
+	mocks.unread = [];
+	mocks.refetch.mockClear();
 });
 afterEach(() => {
 	if (instance) unmount(instance);
@@ -143,5 +155,31 @@ describe('system-overview-page failed reads (#1741)', () => {
 		mocks.unassigned = null;
 		await render();
 		expect(alertText()).toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
+	});
+
+	const shelters = (count: number) =>
+		Array.from({ length: count }, (_, i) => ({ code: `SH00${i + 1}`, name: `ศูนย์ ${i + 1}` }));
+
+	it('names the shelter that could not be read', async () => {
+		mocks.unread = shelters(1);
+		await render();
+		expect(alertText()).toContain('ศูนย์ 1 (SH001)');
+		expect(alertText()).not.toContain('และอีก');
+	});
+
+	it('names three shelters at most and counts the rest', async () => {
+		mocks.unread = shelters(5);
+		await render();
+		expect(alertText()).toContain('ศูนย์ 3 (SH003) และอีก 2 แห่ง');
+		expect(alertText()).not.toContain('SH004');
+	});
+
+	it('reads everything again on retry, also when no read was an error', async () => {
+		mocks.unassigned = null;
+		await render();
+		const button = document.querySelector<HTMLButtonElement>('[data-slot="alert"] button');
+		expect(button?.textContent?.trim()).toBe('ลองใหม่');
+		button?.click();
+		expect(mocks.refetch).toHaveBeenCalledTimes(5);
 	});
 });
