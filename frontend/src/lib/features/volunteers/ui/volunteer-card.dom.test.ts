@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
-import type { Volunteer } from '../domain/volunteer.schema';
+import type { VolunteerListItem } from '../domain/volunteer-people';
+import { toast } from 'svelte-sonner';
 import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 import VolunteerCard from './volunteer-card.svelte';
 
@@ -17,12 +18,20 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 	}
 }));
 vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCode: 'SH001' } }));
+const full = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('../application/queries', () => ({
+	fetchVolunteer: full.fetch,
+	useVolunteer: (_id: () => string, enabled: () => boolean) => ({
+		get data() {
+			return enabled() ? { _id: 'volunteer:001', national_id: '1234567890123' } : undefined;
+		}
+	}),
 	useDeactivateVolunteer: () => ({ mutate: vi.fn(), isPending: false }),
 	useReactivateVolunteer: () => ({ mutate: vi.fn(), isPending: false })
 }));
 // The dialogs and the access button have their own tests.
-vi.mock('./volunteer-manage-dialog.svelte', () => ({ default: function Stub() {} }));
+const manageDialog = vi.hoisted(() => vi.fn());
+vi.mock('./volunteer-manage-dialog.svelte', () => ({ default: manageDialog }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-access-actions.svelte', () => ({ default: function Stub() {} }));
 
@@ -40,7 +49,7 @@ const volunteer = {
 	skills: [],
 	identity_verified: true,
 	identity_verification: { status: 'verified' }
-} as unknown as Volunteer;
+} as unknown as VolunteerListItem;
 
 let instance: ReturnType<typeof mount> | null = null;
 
@@ -53,7 +62,7 @@ async function settle() {
 
 async function render(
 	accessStatus: VolunteerAccessStatus,
-	volunteerOverride?: Partial<Volunteer>,
+	volunteerOverride?: Partial<VolunteerListItem>,
 	extra: Record<string, unknown> = {}
 ) {
 	// The row is a <tr>: give it a table to live in.
@@ -201,7 +210,7 @@ describe('VolunteerCard wording (#1571)', () => {
 	const unverified = {
 		identity_verified: false,
 		identity_verification: { status: 'pending' }
-	} as unknown as Partial<Volunteer>;
+	} as unknown as Partial<VolunteerListItem>;
 
 	it('says a verified volunteer can take more shifts (#1520)', async () => {
 		await render({ kind: 'none' }, undefined, { nextShift: null });
@@ -263,5 +272,39 @@ describe('VolunteerCard wording (#1571)', () => {
 		await render({ kind: 'none' });
 		const close = document.body.querySelector('[aria-label="ปิดใช้งานอาสาสมัคร"]');
 		expect(close?.textContent).toContain('ปิดใช้งาน');
+	});
+});
+
+describe('VolunteerCard full document (CR-281 part E)', () => {
+	const openManage = async () => {
+		[...document.body.querySelectorAll('button')]
+			.find((button) => button.textContent?.includes('จัดการข้อมูล'))!
+			.click();
+		await settle();
+	};
+
+	it('reads the full document only when a dialog opens, and hands that one over', async () => {
+		full.fetch.mockResolvedValue({ _id: 'volunteer:001' });
+		await render({ kind: 'none' });
+		expect(full.fetch).not.toHaveBeenCalled();
+		expect(manageDialog).not.toHaveBeenCalled();
+
+		await openManage();
+
+		expect(full.fetch.mock.calls[0][1]).toBe('volunteer:001');
+		const props = manageDialog.mock.calls[0][1];
+		expect(props.volunteer.national_id).toBe('1234567890123');
+		expect(props.open).toBe(true);
+	});
+
+	it.each([
+		['the read fails', () => full.fetch.mockRejectedValue(new Error('เน็ตหลุด')), 'เน็ตหลุด'],
+		['the profile is gone', () => full.fetch.mockResolvedValue(null), 'ไม่พบข้อมูล']
+	])('stays closed and says why when %s', async (_name, arrange, message) => {
+		arrange();
+		await render({ kind: 'none' });
+		await openManage();
+		expect(manageDialog).not.toHaveBeenCalled();
+		expect(vi.mocked(toast.error).mock.calls[0][0]).toContain(message);
 	});
 });

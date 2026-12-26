@@ -142,3 +142,57 @@ async def test_an_edit_naming_nothing_is_dropped_rather_than_polled_forever():
     assert await _apply_update(couch, update) is True  # type: ignore[arg-type]
     couch.put_doc.assert_not_awaited()
     assert update.synced_to_couch is True
+
+
+CATALOG = {
+    "_id": "master_data:volunteer_skills",
+    "items": [
+        {"code": "medical", "label_th": "การแพทย์", "category": "controlled"},
+        {"code": "cooking", "label_th": "ครัว", "category": "operational"},
+    ],
+}
+
+
+def _one_target(skills: list[str]) -> SimpleNamespace:
+    update = _update(
+        targets=[SimpleNamespace(shelter_code="SH001", volunteer_id="volunteer:01A")]
+    )
+    update.skills = skills
+    return update
+
+
+@pytest.mark.asyncio
+async def test_a_controlled_skill_gets_a_pending_review_in_the_same_write():
+    doc = _volunteer("volunteer:01A")
+    doc["skill_verifications"] = {"nursing": {"status": "rejected", "notes": "หมดอายุ"}}
+    couch = _couch({"volunteer:01A": doc, "master_data:volunteer_skills": CATALOG})
+
+    assert await _apply_update(couch, _one_target(["cooking", "medical"])) is True  # type: ignore[arg-type]
+
+    couch.put_doc.assert_awaited_once()
+    written = couch.put_doc.await_args.args[1]
+    assert written["skills"] == ["cooking", "medical"]
+    assert written["skill_verifications"] == {
+        "nursing": {"status": "rejected", "notes": "หมดอายุ"},
+        "medical": {"status": "pending"},
+    }
+    # A conflict is re-read on the next pass, never replayed over a fresh staff review.
+    assert couch.put_doc.await_args.kwargs == {"retry_conflict": False}
+
+
+@pytest.mark.asyncio
+async def test_an_unreadable_catalog_leaves_the_edit_for_the_next_pass():
+    update = _one_target(["medical"])
+    couch = _couch({"volunteer:01A": _volunteer("volunteer:01A")})
+    volunteer = couch.get_doc.side_effect
+
+    def get_doc(database: str, doc_id: str):
+        if database == "registry":
+            raise RuntimeError("registry is down")
+        return volunteer(database, doc_id)
+
+    couch.get_doc.side_effect = get_doc
+
+    assert await _apply_update(couch, update) is False  # type: ignore[arg-type]
+    couch.put_doc.assert_not_awaited()
+    assert update.synced_to_couch is False

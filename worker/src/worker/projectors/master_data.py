@@ -31,7 +31,7 @@ def volunteer_skills_config_id(shelter_code: str | None) -> str:
     )
 
 
-def _is_controlled(item: dict[str, Any]) -> bool:
+def is_controlled_item(item: dict[str, Any]) -> bool:
     # Master data has carried both casings since CR-010; the staff UI writes the
     # lowercase one and seeds still hold the upper.
     return str(item.get("category") or "").lower() == "controlled"
@@ -47,7 +47,7 @@ def project_master_data(doc: dict[str, Any]) -> tuple[str, dict[str, Any] | None
         item
         for item in items
         if isinstance(item, dict)
-        and _is_controlled(item)
+        and is_controlled_item(item)
         and item.get("status") != "inactive"
     ]
     payload = {

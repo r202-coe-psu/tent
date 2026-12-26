@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
+import { SvelteMap } from 'svelte/reactivity';
 import type { Volunteer } from '../domain/volunteer.schema';
 import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 import VolunteerAccessActions from './volunteer-access-actions.svelte';
@@ -16,7 +17,8 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 	}
 }));
 // The dialogs have their own tests; here only whether the button is offered matters.
-vi.mock('./volunteer-access-dialog.svelte', () => ({ default: function Stub() {} }));
+const accessDialog = vi.hoisted(() => vi.fn());
+vi.mock('./volunteer-access-dialog.svelte', () => ({ default: accessDialog }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
@@ -115,5 +117,48 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 	it('asks an unverified profile with no account to be verified first', async () => {
 		await render(COORDINATOR, { kind: 'none' }, unverified);
 		expect(labels()).toContain('ยืนยันตัวตนก่อนออกสิทธิ์');
+	});
+});
+
+describe('VolunteerAccessActions in a paged row (CR-281 part E)', () => {
+	const open = async (loaded: boolean) => {
+		const props = new SvelteMap<string, Volunteer>();
+		mocks.roles = COORDINATOR;
+		const loadFull = vi.fn(async () => {
+			if (loaded) props.set('full', { ...volunteer, national_id: '1234567890123' } as Volunteer);
+			return loaded;
+		});
+		instance = mount(VolunteerAccessActions, {
+			target: document.body,
+			props: {
+				volunteer,
+				status: active,
+				shelterLine: 'SH001',
+				loadFull,
+				get full() {
+					return props.get('full');
+				}
+			}
+		});
+		flushSync();
+		expect(loadFull).not.toHaveBeenCalled();
+		[...document.body.querySelectorAll('button')]
+			.find((el) => el.textContent?.includes('แก้ไขสิทธิ์ใช้งาน'))!
+			.click();
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		flushSync();
+		return loadFull;
+	};
+
+	it('reads the full profile first and gives it to the dialog', async () => {
+		expect(await open(true)).toHaveBeenCalledTimes(1);
+		const props = accessDialog.mock.calls.at(-1)![1];
+		expect(props.volunteer.national_id).toBe('1234567890123');
+		expect(props.open).toBe(true);
+	});
+
+	it('stays closed when the profile could not be read', async () => {
+		await open(false);
+		expect(accessDialog).not.toHaveBeenCalled();
 	});
 });

@@ -9,6 +9,9 @@ one it composed earlier; a conflict simply leaves the row for the next pass.
 Only the fields a volunteer owns are touched. ``identity_verified``, ``status``,
 ``volunteer_code`` and ``personnel_type`` are staff decisions and are never read off the
 buffer — an edit cannot express a change to them even if the row were tampered with.
+
+A controlled skill the volunteer adds gets its ``pending`` review entry in the same write
+(CR-281 part E), so staff see it in "รอตรวจอาสา"; entries that exist are never changed.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from tent_model.volunteer_profile_update_buffer import VolunteerProfileUpdateBuf
 from worker.couch.client import CouchClient
 from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
+from worker.skill_review import read_controlled_skills, with_pending_reviews
 
 logger = logging.getLogger(__name__)
 
@@ -60,10 +64,18 @@ async def _apply_update(
             applied += 1
             continue
 
-        doc["skills"] = list(update.skills)
-        doc["updated_at"] = now
         try:
-            result = await couch.put_doc(database, doc)
+            if update.skills:
+                doc["skill_verifications"] = with_pending_reviews(
+                    update.skills,
+                    doc.get("skill_verifications"),
+                    await read_controlled_skills(couch, target.shelter_code),
+                )
+            doc["skills"] = list(update.skills)
+            doc["updated_at"] = now
+            # A conflict must not be replayed with this body: it would undo a review staff
+            # recorded meanwhile. The next pass re-reads instead.
+            result = await couch.put_doc(database, doc, retry_conflict=False)
         except Exception:
             logger.exception(
                 "Failed to apply profile update %s to %s", update.id, doc["_id"]

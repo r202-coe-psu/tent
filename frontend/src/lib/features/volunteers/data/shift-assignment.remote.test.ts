@@ -8,6 +8,7 @@ vi.mock('$lib/db/repository', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/db/repository')>();
 	return { ...actual, createRemoteRepository: () => memoryRepo };
 });
+vi.mock('./controlled-skills.remote', () => ({ readControlledSkills: async () => [] }));
 vi.mock('$lib/db/shelter', () => ({ getShelterDb: () => 'shelter_sh001' }));
 
 import { clearJobRepositoryCache, createJobRepositoryForTest } from './job.remote';

@@ -9,6 +9,7 @@ import {
 } from './helpers/couch';
 import { injectSession, clearSession } from './helpers/login';
 import { mockJobsSummary } from './helpers/volunteer-portal';
+import { VOLUNTEER_PEOPLE_VIEW, volunteerPeopleView } from './helpers/volunteer-people-view';
 
 /**
  * Volunteer module E2E coverage.
@@ -271,6 +272,11 @@ async function mockVolunteerCouch(
 			return;
 		}
 
+		if (segments.slice(1).join('/') === VOLUNTEER_PEOPLE_VIEW) {
+			await route.fulfill(json(volunteerPeopleView(docs, requestUrl.searchParams)));
+			return;
+		}
+
 		if (segments[1] === '_find') {
 			const body = (route.request().postDataJSON() ?? {}) as {
 				selector?: { type?: string };
@@ -402,6 +408,52 @@ test.describe('Volunteer backoffice module', () => {
 			page.getByLabel('รายชื่อและการอนุมัติ').getByText('รายละเอียด', { exact: true })
 		).toBeVisible();
 		await expect(page.getByLabel('รายชื่อและการอนุมัติ').getByText('อาสา ทดสอบ E2E')).toBeVisible();
+	});
+
+	test('the People tab reads one page of people, without private fields (CR-281 part E)', async ({
+		page
+	}) => {
+		const volunteers = Array.from({ length: 25 }, (_, index) => ({
+			...VOLUNTEER_DOC,
+			_id: `volunteer:01JVOLUNTEERE2E${String(index).padStart(3, '0')}`,
+			first_name: `อาสา${index}`
+		}));
+		await mockVolunteerCouch(page, { volunteers, assignments: [] });
+		await injectSession(page, ACCOUNTS.sm, sessions.sm);
+		const counts: string[] = [];
+		const profileReads: { fields?: string[]; limit?: number }[] = [];
+		page.on('request', (request) => {
+			if (request.url().includes('group_level=1')) counts.push(request.url());
+			if (!request.url().endsWith('/_find')) return;
+			const query = request.postDataJSON();
+			// `first_name` in the fields, or no fields at all, is what carries personal data.
+			const readsPeople = query.selector?.type === 'volunteer' || query.selector?._id;
+			if (readsPeople && (!query.fields || query.fields.includes('first_name'))) {
+				profileReads.push(query);
+			}
+		});
+
+		await page.goto(`${BASE}/back-office/volunteers?tab=people`);
+		const tab = page.getByLabel('รายชื่อและการอนุมัติ');
+		await expect(tab.locator('tbody tr')).toHaveCount(10);
+		await expect(tab.getByText('แสดงคนที่ 1 - 10 จากทั้งหมด 25 คน')).toBeVisible();
+		await page.getByLabel('ไปหน้าถัดไป').click();
+		await expect(tab.getByText('แสดงคนที่ 11 - 20 จากทั้งหมด 25 คน')).toBeVisible();
+
+		expect(counts).toHaveLength(1);
+		expect(profileReads).toHaveLength(2);
+		for (const { fields, limit } of profileReads) {
+			expect(limit).toBeLessThanOrEqual(10);
+			for (const field of [
+				'national_id',
+				'national_id_hash',
+				'phone_hash',
+				'tracking_token',
+				'tracking_token_hash'
+			]) {
+				expect(fields).not.toContain(field);
+			}
+		}
 	});
 
 	test('opens a seeded job detail from the Job Board', async ({ page }) => {
