@@ -16,6 +16,7 @@
 	 * (Cross-shelter transfer was cut by CR-104 AC-104-10 — a volunteer now
 	 * applies directly to any shelter's jobs via the Job Board instead.)
 	 */
+	import AtSign from '@lucide/svelte/icons/at-sign';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import SearchCheck from '@lucide/svelte/icons/search-check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -261,6 +262,19 @@
 							เบอร์ไม่ใช่มือถือ 10 หลัก
 						</Badge>
 					{/if}
+				{/if}
+				{#if accessStatus.kind !== 'none'}
+					<!-- The login of the system account, with the person rather than under the status badges. -->
+					<p
+						class="flex items-start gap-1.5 text-xs text-muted-foreground"
+						data-testid="volunteer-login-name"
+					>
+						<AtSign class="mt-0.5 h-3.5 w-3.5 shrink-0" />
+						<span class="min-w-0 break-all">
+							<span class="sr-only">บัญชีเข้าสู่ระบบ:</span>
+							{accessStatus.loginName}
+						</span>
+					</p>
 				{/if}
 				{#if volunteer.occupation}
 					<p class="flex items-center gap-1.5 text-xs text-muted-foreground">

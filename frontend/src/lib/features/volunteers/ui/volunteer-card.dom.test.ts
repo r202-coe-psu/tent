@@ -186,6 +186,24 @@ describe('VolunteerCard account badge when the role here ended', () => {
 	});
 });
 
+describe('VolunteerCard login name (#1612)', () => {
+	it.each<[string, VolunteerAccessStatus]>([
+		['active', { kind: 'active', loginName: 'vol@example.com', roles: [grantRole] }],
+		['lapsed', { kind: 'lapsed', loginName: 'vol@example.com', lastEnded: null }],
+		['deactivated', { kind: 'deactivated', loginName: 'vol@example.com', roles: [] }]
+	])('shows it once, with the person, for a(n) %s account', async (_kind, status) => {
+		await render(status);
+		const personCell = document.body.querySelector('td')!;
+		expect(personCell.contains(byTestId('volunteer-login-name'))).toBe(true);
+		expect(document.body.textContent!.split('vol@example.com')).toHaveLength(2);
+	});
+
+	it('shows nothing without an account', async () => {
+		await render({ kind: 'none' });
+		expect(byTestId('volunteer-login-name')).toBeNull();
+	});
+});
+
 describe('VolunteerCard occupation display (CR-245)', () => {
 	it('renders occupation when present', async () => {
 		await render({ kind: 'none' }, { occupation: 'พยาบาลวิชาชีพ' });
