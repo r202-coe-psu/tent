@@ -59,7 +59,8 @@ export {
 	getLatestStoredTicket,
 	saveTicketToStorage,
 	removeStoredTicket,
-	clearStoredTickets
+	clearStoredTickets,
+	pruneExpiredTickets
 } from './data/ticket-storage';
 
 // domain

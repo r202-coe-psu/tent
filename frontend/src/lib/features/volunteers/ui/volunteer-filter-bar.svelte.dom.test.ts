@@ -57,9 +57,11 @@ describe('VolunteerFilterBar (#1520)', () => {
 		const bar = document.querySelector('[data-testid="people-toolbar"]')!;
 		expect(bar.getAttribute('role')).toBe('search');
 		expect(bar.querySelector('input[aria-label="ค้นหาอาสา"]')).not.toBeNull();
-		const pickers = [...bar.querySelectorAll('[data-slot="select-trigger"]')].map((t) =>
-			t.getAttribute('aria-label')
-		);
+		// Each picker is named by the visible label above it (#1063).
+		const pickers = [...bar.querySelectorAll('[data-slot="select-trigger"]')].map((t) => {
+			const labelId = t.getAttribute('aria-labelledby')!.split(' ')[0];
+			return document.getElementById(labelId)?.textContent?.trim();
+		});
 		expect(pickers).toEqual(['ทักษะ', 'สถานะกะ', 'แหล่งที่มา', 'บุคลากร', 'บัญชีใช้งานระบบ']);
 		expect(bar.textContent).not.toContain('ทุกศูนย์พักพิง');
 	});

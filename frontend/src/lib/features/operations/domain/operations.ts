@@ -1806,12 +1806,20 @@ export function dispatchTransfer(
 		updated_at: now()
 	};
 
-	const ledgers = transfer.items.map((item) =>
+	// One row per item, summed over its lines (CR-118 FR-17): the stock check and the retry check
+	// both work per item, so a second row for the same item would escape them. Lines of one item
+	// share its catalog unit (`validateTransferUnits`).
+	const totals = new Map<string, { qty: string; unit: string }>();
+	for (const item of transfer.items) {
+		const qty = addQty(totals.get(item.item_id)?.qty ?? '0', qtyAbs(item.qty));
+		totals.set(item.item_id, { qty, unit: item.unit });
+	}
+	const ledgers = [...totals].map(([item_id, { qty, unit }]) =>
 		createStockLedger(
 			{
-				item_id: item.item_id,
-				qty: qtyNeg(qtyAbs(item.qty)), // ensure negative delta for transfer out
-				unit: item.unit,
+				item_id,
+				qty: qtyNeg(qty),
+				unit,
 				reason: 'transfer_out',
 				ref_id: transfer._id,
 				occurred_at: now()
