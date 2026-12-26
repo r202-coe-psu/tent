@@ -31,7 +31,7 @@ vi.mock('../application/volunteer-access', async (importOriginal) => ({
 	...(await importOriginal<typeof import('../application/volunteer-access')>()),
 	grantVolunteerAccessAsCoordinator: mocks.grantLimited,
 	grantVolunteerAccess: mocks.grantFull,
-	revokeVolunteerGrant: mocks.revoke
+	revokeVolunteerGrants: mocks.revoke
 }));
 vi.mock('../application/queries', () => ({
 	volunteerKeys: { all: ['volunteers'] },
@@ -121,10 +121,15 @@ async function fill(input: HTMLInputElement, value: string) {
 	await settle();
 }
 
-const roleRadios = () =>
-	[...document.body.querySelectorAll<HTMLButtonElement>('[role="radio"]')].filter((r) =>
-		r.id.startsWith('volunteer-access-role-')
-	);
+/** The role pickers: checkboxes for a coordinator (#1755), radios for a manager. */
+const roleControls = () =>
+	[
+		...document.body.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="checkbox"]')
+	].filter((r) => r.id.startsWith('volunteer-access-role-'));
+const checkedRoles = () =>
+	roleControls()
+		.filter((r) => r.getAttribute('aria-checked') === 'true')
+		.map((r) => r.id.slice('volunteer-access-role-volunteer:001-'.length));
 
 async function pickRole(role: string) {
 	document.body
@@ -205,7 +210,7 @@ describe('VolunteerAccessDialog for a volunteer_coordinator (#955)', () => {
 			expect.objectContaining({ _id: volunteer._id }),
 			expect.objectContaining({
 				email: 'a@example.com',
-				role: 'registration_staff',
+				roles: ['registration_staff'],
 				expires_on: grantExpiryRange().max
 			})
 		);
@@ -242,10 +247,10 @@ describe('VolunteerAccessDialog for a volunteer_coordinator (#955)', () => {
 	});
 });
 
-describe('VolunteerAccessDialog role radios (#1044, #1072)', () => {
-	it('offers the eleven coordinator roles as radios, none picked', async () => {
+describe('VolunteerAccessDialog role picker (#1044, #1072, #1755)', () => {
+	it('offers a coordinator the eleven roles as checkboxes, none picked', async () => {
 		await render(COORDINATOR);
-		const radios = roleRadios();
+		const radios = roleControls();
 		expect(radios).toHaveLength(11);
 		expect(radios.some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
 		expect(radios.map((r) => r.id)).toContain('volunteer-access-role-volunteer:001-donation_staff');
@@ -254,7 +259,7 @@ describe('VolunteerAccessDialog role radios (#1044, #1072)', () => {
 		);
 	});
 
-	it('starts on the current role when the account already holds a grant here', async () => {
+	it('starts on every current role when the account already holds a grant here', async () => {
 		mocks.grants = {
 			email: 'vol@example.com',
 			grants: [
@@ -263,10 +268,7 @@ describe('VolunteerAccessDialog role radios (#1044, #1072)', () => {
 			]
 		};
 		await render(COORDINATOR, { user_name: 'vol@example.com' });
-		const checked = roleRadios().filter((r) => r.getAttribute('aria-checked') === 'true');
-		expect(checked.map((r) => r.id)).toEqual([
-			'volunteer-access-role-volunteer:001-warehouse_staff'
-		]);
+		expect(checkedRoles()).toEqual(['kitchen_staff', 'warehouse_staff']);
 	});
 
 	it('has an info button per role, named after it, like the users page', async () => {
@@ -280,10 +282,10 @@ describe('VolunteerAccessDialog role radios (#1044, #1072)', () => {
 
 	it('offers a manager every staff role', async () => {
 		await render(MANAGER);
-		expect(roleRadios()).toHaveLength(13);
+		expect(roleControls()).toHaveLength(13);
 	});
 
-	it('refuses to save without a role with a toast and a note under the radios that clears once one is picked', async () => {
+	it('refuses to save without a role with a toast and a note under the roles that clears once one is picked', async () => {
 		await render(COORDINATOR);
 		await fillCredentials();
 		await pickExpiry(grantExpiryRange().max);
@@ -417,7 +419,8 @@ describe('VolunteerAccessDialog says where the account stands (#1044)', () => {
 		mocks.grants = view({ permanent_roles: ['registration_staff'] });
 		await render(COORDINATOR, linked);
 		expect(titleText()).toBe('แก้ไขสิทธิ์');
-		expect(roleRadios().some((r) => r.getAttribute('aria-checked') === 'true')).toBe(false);
+		// The manager's role shows ticked, disabled, and is never sent.
+		expect(checkedRoles()).toEqual(['registration_staff']);
 		expect(document.body.textContent).not.toContain('เดิม:');
 		expect(buttonText('ถอนสิทธิ์')).toBeUndefined();
 		expect(buttonText('บันทึกการแก้ไข')!.disabled).toBe(false);
@@ -428,7 +431,7 @@ describe('VolunteerAccessDialog says where the account stands (#1044)', () => {
 		await settle();
 		expect(mocks.grantLimited).toHaveBeenCalledWith(
 			expect.objectContaining({ _id: volunteer._id }),
-			expect.objectContaining({ role: 'kitchen_staff', account_exists: true })
+			expect.objectContaining({ roles: ['kitchen_staff'], account_exists: true })
 		);
 	});
 
@@ -484,7 +487,7 @@ describe('VolunteerAccessDialog revoking a grant (#955 FR-8)', () => {
 		await settle();
 		expect(mocks.revoke).toHaveBeenCalledWith(expect.objectContaining({ _id: volunteer._id }), {
 			email: 'vol@example.com',
-			role: 'kitchen_staff'
+			roles: ['kitchen_staff']
 		});
 	});
 
@@ -502,7 +505,7 @@ describe('VolunteerAccessDialog revoking a grant (#955 FR-8)', () => {
 		await settle();
 		expect(mocks.revoke).toHaveBeenCalledWith(expect.objectContaining({ _id: volunteer._id }), {
 			email: 'vol@example.com',
-			role: 'kitchen_staff'
+			roles: ['kitchen_staff']
 		});
 	});
 
@@ -523,11 +526,168 @@ describe('VolunteerAccessDialog revoking a grant (#955 FR-8)', () => {
 	});
 });
 
-describe('VolunteerAccessDialog for a shelter manager', () => {
-	it('keeps the full form: no expiry field', async () => {
-		await render(MANAGER);
+describe('VolunteerAccessDialog with several roles (#1755)', () => {
+	const several = {
+		email: 'vol@example.com',
+		has_account: true,
+		grants: [
+			{ role: 'kitchen_staff', expires_at: '2026-11-01T16:59:59.999Z', mine: true },
+			{ role: 'warehouse_staff', expires_at: '2026-11-03T16:59:59.999Z', mine: false }
+		],
+		permanent_roles: ['registration_staff'],
+		last_ended: null
+	};
+	const linked = { user_name: 'vol@example.com' } as Partial<Volunteer>;
+	const changes = () => document.body.querySelector('[data-testid="role-changes"]')?.textContent;
 
+	it('says what a save will add and take back, then sends the ticked set', async () => {
+		mocks.grants = several;
+		await render(COORDINATOR, linked);
+		expect(changes()).toBeUndefined();
+
+		await pickRole('pr_staff');
+		await pickRole('warehouse_staff');
+		expect(changes()).toMatch(/ออกสิทธิ์เพิ่ม: .*ประชาสัมพันธ์/);
+		expect(changes()).toMatch(/ถอนสิทธิ์: .*คลัง/);
+
+		await pickExpiry(grantExpiryRange().max);
+		buttonText('บันทึกการแก้ไข')!.click();
+		await settle();
+		const [, sent] = mocks.grantLimited.mock.calls[0];
+		expect([...sent.roles].sort()).toEqual(['kitchen_staff', 'pr_staff']);
+	});
+
+	it('takes every grant back with one confirmed click, leaving the permanent role', async () => {
+		mocks.grants = several;
+		await render(COORDINATOR, linked);
+		buttonText('ถอนทั้งหมด')!.click();
+		await settle();
+		expect(mocks.revoke).not.toHaveBeenCalled();
+		buttonText('ยืนยันถอนทั้งหมด')!.click();
+		await settle();
+		expect(mocks.revoke).toHaveBeenCalledWith(expect.anything(), {
+			email: 'vol@example.com',
+			roles: ['kitchen_staff', 'warehouse_staff']
+		});
+		// A later save must not issue them again.
+		expect(checkedRoles()).toEqual(['registration_staff']);
+	});
+
+	it('leaves a manager one role at a time', async () => {
+		await render(MANAGER);
+		await pickRole('kitchen_staff');
+		await pickRole('pr_staff');
+		expect(checkedRoles()).toEqual(['pr_staff']);
+	});
+});
+
+describe('VolunteerAccessDialog for a shelter manager', () => {
+	const expiryBox = () =>
+		document.body.querySelector<HTMLButtonElement>('[id^="volunteer-access-has-expiry-volunteer"]');
+	const toggleExpiry = async () => {
+		expiryBox()!.click();
+		await settle();
+	};
+	const SYSTEM_ADMIN = ['system_admin'];
+
+	it('gives the role for good by default: the expiry box is off and shows no picker', async () => {
+		mocks.grantFull.mockResolvedValue({ created: true, roleAdded: false });
+		await render(MANAGER);
+		expect(expiryBox()!.getAttribute('aria-checked')).toBe('false');
 		expect(expiryButton()).toBeNull();
+
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantFull).toHaveBeenCalled();
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['shelter manager', MANAGER],
+		['system admin', SYSTEM_ADMIN]
+	])('lets a %s give several roles until a chosen day', async (_label, roles) => {
+		await render(roles);
+		await pickRole('registration_staff');
+		await toggleExpiry();
+		// The role picked before the box was ticked stays picked.
+		expect(checkedRoles()).toEqual(['registration_staff']);
+		await fillCredentials();
+		await pickRole('kitchen_staff');
+		await pickExpiry(grantExpiryRange().max);
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantLimited).toHaveBeenCalledWith(
+			expect.objectContaining({ _id: volunteer._id }),
+			expect.objectContaining({
+				roles: ['registration_staff', 'kitchen_staff'],
+				expires_on: grantExpiryRange().max,
+				password: '0812345678'
+			})
+		);
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('asks for the day once the box is ticked, and never falls back to a permanent role', async () => {
+		await render(MANAGER);
+		await toggleExpiry();
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(toast.error).toHaveBeenCalledWith('กรุณาเลือกวันหมดอายุ');
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('clears and disables a role that cannot carry an expiry', async () => {
+		await render(MANAGER);
+		await pickRole('volunteer_coordinator');
+		await toggleExpiry();
+
+		const box = roleControls().find((r) => r.id.endsWith('-volunteer_coordinator'))!;
+		expect(box.disabled).toBe(true);
+		expect(checkedRoles()).toEqual([]);
+		expect(document.body.textContent).toContain('บทบาทนี้กำหนดวันหมดอายุไม่ได้');
+	});
+
+	it('starts on the grants the account already holds, so a save never drops one unseen', async () => {
+		mocks.grants = {
+			email: 'vol@example.com',
+			has_account: true,
+			grants: [
+				{
+					role: 'kitchen_staff',
+					expires_at: '2099-01-01T16:59:59.999Z',
+					granted_by: 'coord@example.com',
+					mine: false
+				}
+			],
+			permanent_roles: [],
+			last_ended: null
+		};
+		await render(MANAGER, { user_name: 'vol@example.com' } as Partial<Volunteer>);
+		await toggleExpiry();
+		expect(checkedRoles()).toEqual(['kitchen_staff']);
+	});
+
+	it('goes back to one permanent role when the box is cleared', async () => {
+		await render(MANAGER);
+		await toggleExpiry();
+		await pickRole('registration_staff');
+		await toggleExpiry();
+		expect(expiryButton()).toBeNull();
+		expect(checkedRoles()).toEqual([]);
+	});
+
+	it('is not offered to a coordinator, whose access always ends', async () => {
+		await render(COORDINATOR);
+		expect(expiryBox()).toBeNull();
+		expect(expiryButton()).not.toBeNull();
 	});
 });
 
@@ -671,15 +831,13 @@ describe('VolunteerAccessDialog username and old expiry (CR-221 FR-10, FR-13)', 
 			expect(label?.textContent).toContain('Username เข้าสู่ระบบ');
 		});
 
-		it('saves as an existing account: no password sent or asked for', async () => {
+		// Saving sends the whole set of roles (#1755): it must not drop grants never shown.
+		it('cannot save until the current grants are read', async () => {
 			await render(COORDINATOR, linked);
-			await pickRole('kitchen_staff');
-			await pickExpiry(grantExpiryRange().max);
-			saveButton().click();
-			await settle();
-			expect(mocks.grantLimited).toHaveBeenCalledWith(
-				expect.objectContaining({ _id: volunteer._id }),
-				expect.objectContaining({ email: 'vol@example.com', password: '', account_exists: true })
+			expect(saveButton().disabled).toBe(true);
+			expect(roleControls().every((r) => r.disabled)).toBe(true);
+			expect(document.body.textContent).toContain(
+				failed ? 'อ่านสิทธิ์ปัจจุบันของบัญชีไม่สำเร็จ' : 'กำลังอ่านสิทธิ์ปัจจุบันของบัญชี'
 			);
 		});
 
@@ -716,7 +874,7 @@ describe('VolunteerAccessDialog username and old expiry (CR-221 FR-10, FR-13)', 
 			expect.objectContaining({ _id: volunteer._id }),
 			expect.objectContaining({
 				email: 'vol@example.com',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				expires_on: grantExpiryRange().max,
 				account_exists: true
 			})
@@ -753,7 +911,7 @@ describe('VolunteerAccessDialog username and old expiry (CR-221 FR-10, FR-13)', 
 		expect(toast.error).toHaveBeenCalledWith('กรุณาเลือกวันหมดอายุ');
 	});
 
-	it('shows the latest grant when the account holds several', async () => {
+	it('shows each old expiry with its role when the account holds several', async () => {
 		mocks.grants = view({
 			grants: [
 				{ ...GRANT, role: 'facility_staff', expires_at: '2026-11-01T16:59:59.999Z' },
@@ -762,7 +920,9 @@ describe('VolunteerAccessDialog username and old expiry (CR-221 FR-10, FR-13)', 
 		});
 		await render(COORDINATOR, linked);
 		expect(previousExpiry()).toContain(formatThaiShortDate(GRANT.expires_at));
+		expect(previousExpiry()).toContain('ออกโดย coord01');
 		expect(previousExpiry()).toContain('ออกโดย coord02');
+		expect(previousExpiry()).toContain('เจ้าหน้าที่ครัว');
 	});
 
 	it('shows no old expiry for a lapsed account or a new grant', async () => {

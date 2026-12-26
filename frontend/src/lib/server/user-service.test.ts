@@ -4,7 +4,7 @@ import {
 	createOrMergeUser,
 	createUser,
 	deleteUser,
-	revokeCoordinatorGrant,
+	revokeCoordinatorGrants,
 	updateUser,
 	resetUserPasswordByAdmin,
 	getCurrentUserProfile,
@@ -1636,7 +1636,7 @@ describe('user-service', () => {
 			expect([...names.entries()]).toEqual([['dn-live', 'Live Name']]);
 		});
 
-		it('revokeCoordinatorGrant name lookup (storedUserName) skips a soft-deleted case-variant', async () => {
+		it('revokeCoordinatorGrants name lookup (storedUserName) skips a soft-deleted case-variant', async () => {
 			const grant = {
 				shelter_code: 'SH001',
 				role: 'kitchen_staff',
@@ -1655,11 +1655,11 @@ describe('user-service', () => {
 				role_grants: [grant]
 			});
 
-			await revokeCoordinatorGrant({
+			await revokeCoordinatorGrants({
 				name: 'caseuser',
 				volunteer_id: 'vol:1',
 				shelter_code: 'SH001',
-				role: 'kitchen_staff',
+				roles: ['kitchen_staff'],
 				actor: 'coord'
 			});
 

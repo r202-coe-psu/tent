@@ -724,7 +724,7 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		await expect(page.getByRole('dialog').getByText('กรุณาเลือกตำแหน่งหน้าที่')).toBeVisible();
 		await page
 			.getByRole('dialog')
-			.getByRole('radio', { name: 'เจ้าหน้าที่ลงทะเบียน', exact: true })
+			.getByRole('checkbox', { name: 'เจ้าหน้าที่ลงทะเบียน', exact: true })
 			.check();
 		await page.getByRole('dialog').getByRole('button', { name: 'บันทึกและออกสิทธิ์ใหม่' }).click();
 		await expect(page.getByRole('dialog').getByText('กรุณาเลือกวันหมดอายุ')).toBeVisible();
@@ -757,8 +757,14 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		expect(grants[0].granted_at).toBeTruthy();
 	});
 
-	test('a re-grant with another role replaces it and renews without touching the password', async () => {
-		// One coordinator role per shelter (#1044): kitchen_staff replaces distribution_staff.
+	test('the saved set replaces the grants and renews without touching the password', async () => {
+		// Several roles at once (#1755): one more is added beside the first.
+		const both = await grantRequest({ roles: ['distribution_staff', 'kitchen_staff'] });
+		expect(both.status).toBe(200);
+		const two = await getDocument('_users', `org.couchdb.user:${grantEmail}`);
+		expect(two?.role_grants as unknown[]).toHaveLength(2);
+
+		// A grant left out of the set is taken back.
 		const res = await grantRequest({ role: 'kitchen_staff', password: 'Another-Pass9!' });
 		expect(res.status).toBe(200);
 
@@ -791,7 +797,7 @@ test.describe('Volunteer access: coordinator limits (#955)', { tag: TAGS }, () =
 		await expect(status).toContainText(/เจ้าหน้าที่ครัว ถึง /);
 		await page.getByRole('button', { name: 'แก้ไขสิทธิ์ใช้งาน' }).click();
 		await expect(
-			page.getByRole('dialog').getByRole('radio', { name: 'เจ้าหน้าที่ครัว', exact: true })
+			page.getByRole('dialog').getByRole('checkbox', { name: 'เจ้าหน้าที่ครัว', exact: true })
 		).toBeChecked();
 		await page.keyboard.press('Escape');
 

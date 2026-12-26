@@ -3,7 +3,7 @@ id: CR-221 # renumbered from draft-coordinator-grant-edit-and-roles
 title: ผู้ประสานงานจิตอาสาจัดการบัญชีจิตอาสาได้ครบวงจร — 10 ตำแหน่ง, แก้สิทธิ์, หน้าบัญชีจิตอาสา, พากลับมา, สถานะใน portal และ 1 บัญชีใช้ได้หลายศูนย์
 status: approved
 date: 2026-10-30
-updated: 2026-12-22 # Decision log: VC ออกหลายตำแหน่งต่อศูนย์ (proposed, #1755)
+updated: 2026-12-25 # Decision log: SA / SM ออกสิทธิ์แบบมีวันหมดได้ (proposed) · 2026-12-22 Decision log: VC ออกหลายตำแหน่งต่อศูนย์ (proposed, #1755)
 requested_by: "@mhapong จากการทดสอบ CR-213 บน develop (2026-10-30) — #1044, #1045"
 decided_by: Soravit Sukkarn (Team Lead)
 decision_date: 2026-11-01
@@ -373,3 +373,10 @@ affects:
   - **การแสดงผล:** หน้าบัญชีจิตอาสาแสดงทุกตำแหน่ง · `GET /api/public/v1/volunteer/access-status` คืน `roles[]` พร้อมวันหมดของแต่ละตำแหน่ง และคง `role_label` / `expires_at` (FR-28 / A1-5) ให้ client เก่า
   - **คงเดิม:** ชุด 10 ตำแหน่งที่ VC ออกได้, ต้องยืนยันตัวตนในศูนย์นี้ก่อน, วันหมดไม่เกินสิ้นวันที่ +7 (Asia/Bangkok), audit ต่อ grant, การถอนของ worker, role ถาวรของ SM (A1-2), รูป `_users` / `role_grants[]` · ไม่ bump `schema_v` · ไม่มี migration
   - **เมื่อ approve:** ใส่หมายเหตุที่ FR-4, FR-16, FR-18, A1-1 และ CR-213 ข้อ "1 role ต่อศูนย์" · อัปเดต `api-contract.md` §2.6 และ `role-permission-matrix.md` (แถว VC) · โค้ดแยก PR
+- 2026-12-25 — **เสนอโดย @mhapong · `proposed` รอ Team Lead ยืนยัน:** SA / SM กำหนดวันหมดอายุตอนออกสิทธิ์จากการ์ดจิตอาสาได้ (แก้ A1-4 เฉพาะส่วนนี้ · ต่อจากข้อเสนอ 2026-12-20, โค้ดอยู่ใน PR #1791)
+  - **ปัญหา:** SA / SM ออกสิทธิ์ให้คนที่มาช่วยระยะสั้นได้แต่แบบถาวร ต้องกลับมาถอนเอง
+  - **dialog ของ SA / SM:** เพิ่ม checkbox "กำหนดวันหมดอายุ" · ไม่ติ๊ก (ค่าเริ่มต้น) = role ถาวร 1 ตำแหน่งผ่าน `/api/v1/users` เหมือนเดิม · ติ๊ก = ฟอร์มเดียวกับ VC: เลือกได้หลายตำแหน่ง ต้องเลือกวันหมด
+  - **กติกาของ grant ที่ SA / SM ออก:** เหมือนของ VC ทุกข้อ — วันนี้ถึงสิ้นวันที่ +7 (Asia/Bangkok), เฉพาะ role ที่ VC ออกได้ (`volunteer_coordinator` และ `kiosk_staff` กำหนดวันหมดไม่ได้), ยืนยันตัวตนในศูนย์นี้แล้ว, บัญชีใหม่ต้องเปลี่ยนรหัสผ่านครั้งแรก · `granted_by` = SA / SM ผู้ออก · audit `role_grant.issued` · worker ถอนเมื่อหมดอายุ
+  - **ขอบเขต:** `GET` / `POST` / `DELETE /api/v1/volunteer-access` เปิดให้ SM เฉพาะศูนย์ที่ถือ role และ SA ทุกศูนย์ (SA ต้องส่ง `shelter_code`) · ต้องเปิด `GET` ด้วยเพราะการบันทึกแทนที่ grant ทั้งชุดของศูนย์นั้น ฟอร์มจึงต้องเห็น grant เดิมก่อน
+  - **คงเดิม:** SA / SM จัดการบัญชีที่มีอยู่แล้วที่หน้าบัญชี (FR-9) · VC ต่ออายุ ย่นอายุ หรือถอน grant ที่ SA / SM ออกได้ตาม FR-17 · รูป `_users` / `role_grants[]`, `schema_v`, `tent_guard`, worker · ไม่มี migration
+  - **เมื่อ approve:** อัปเดต `api-contract.md` §2.6 และ `role-permission-matrix.md` (แถว User Management)

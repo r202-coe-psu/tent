@@ -15,6 +15,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Popover from '$lib/components/ui/popover/index.js';
@@ -29,7 +30,12 @@
 		roleOptionLabel,
 		type StaffCapability
 	} from '$lib/auth/roles';
-	import { MAX_GRANT_DAYS, grantExpiryLabel, grantExpiryRange } from '$lib/auth/role-grants';
+	import {
+		MAX_GRANT_DAYS,
+		grantExpiryLabel,
+		grantExpiryRange,
+		isCoordinatorGrantableRole
+	} from '$lib/auth/role-grants';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { formatThaiShortDate } from '$lib/utils/date';
 	import { generateTemporaryPassphrase } from '$lib/auth/passphrase-generator';
@@ -38,14 +44,13 @@
 	import {
 		ROLE_REQUIRED_MESSAGE,
 		accessState,
-		currentGrantRole,
 		VOLUNTEER_ACCESS_PHONE_MESSAGE,
 		accountPhone,
 		coordinatorAccessSchema,
 		grantVolunteerAccess,
 		grantVolunteerAccessAsCoordinator,
 		hasInvalidAccessPhone,
-		revokeVolunteerGrant,
+		revokeVolunteerGrants,
 		volunteerAccessSchema,
 		volunteerPasswordError
 	} from '../application/volunteer-access';
@@ -67,6 +72,7 @@
 	const INACTIVE_PROFILE_MESSAGE = 'เปิดใช้งานอาสาสมัครก่อนจึงจะออกสิทธิ์ได้';
 	/** FR-16: a role a shelter manager gave cannot be changed by a coordinator. */
 	const MANAGER_GIVEN_NOTE = 'ผู้จัดการศูนย์เป็นผู้ให้ แก้ไขได้ที่หน้าผู้ใช้งาน';
+	const NO_EXPIRY_NOTE = 'บทบาทนี้กำหนดวันหมดอายุไม่ได้';
 
 	const queryClient = useQueryClient();
 	let pending = $state(false);
@@ -75,15 +81,24 @@
 	const phoneBlocksAccess = $derived(hasInvalidAccessPhone(volunteer.phone));
 	const fullName = $derived(`${volunteer.first_name} ${volunteer.last_name}`.trim());
 
-	// A coordinator (not SM/SA) grants a limited role with a required expiry (#955); the BFF
-	// enforces the same limits, this only shapes the form.
-	const limited = $derived.by(() => {
+	/** SA and the shelter's manager may give a role for good; a coordinator may not (#955). */
+	const givesPermanent = $derived.by(() => {
 		const roles = authStore.user?.roles ?? [];
-		return !(isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code));
+		return isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code);
 	});
+	/** SA / SM end the access on a chosen day instead of giving the role for good. */
+	let hasExpiry = $state(false);
+	/**
+	 * Roles with a required expiry: always for a coordinator, by the checkbox for SA / SM. The form
+	 * and the rules are then the same whoever grants; the BFF enforces them.
+	 */
+	const timed = $derived(!givesPermanent || hasExpiry);
 	const roleChoices = $derived<readonly StaffCapability[]>(
-		limited ? COORDINATOR_GRANTABLE_CAPABILITIES : STAFF_CAPABILITIES
+		givesPermanent ? STAFF_CAPABILITIES : COORDINATOR_GRANTABLE_CAPABILITIES
 	);
+	/** Only the roles a coordinator may grant can carry an expiry. */
+	const noExpiryRole = (capability: StaffCapability) =>
+		timed && !isCoordinatorGrantableRole(capability);
 	const expiryRange = $derived(grantExpiryRange());
 	// Access is first given, or given again, only once the identity is verified in this shelter
 	// (#1044), whoever grants. Editing or revoking a grant the account already holds stays open
@@ -94,17 +109,17 @@
 	// gave has no grant and is changed on the users page (FR-16).
 	const grantsQuery = useVolunteerGrants(
 		() => volunteer,
-		() => open && limited
+		() => open && timed
 	);
 	const grantedAccount = $derived(grantsQuery.data?.email ?? null);
-	// SM / SA do not read the grants view, so their only sign of an existing account is the
+	// SM / SA giving a permanent role do not read the grants view, so their only sign of an existing account is the
 	// profile's `user_name`; they treat it as existing only while the phone default stands in:
 	// should the account turn out to be gone, it is recreated with that phone password and a
 	// forced change, never an unknown one.
 	const linkedAccountKnown = $derived(Boolean(volunteer.user_name) && loginPhone !== null);
 	const grants = $derived(grantsQuery.data?.grants ?? []);
 	// Where the volunteer stands here (#1044): drives the title, the save label and the note.
-	const standing = $derived(limited ? accessState(grantsQuery.data ?? null) : accessState(null));
+	const standing = $derived(timed ? accessState(grantsQuery.data ?? null) : accessState(null));
 	// Roles a manager gave here: shown but not selectable, and the server refuses a grant of one
 	// (CR-221 A1-2). Any other role may be granted beside them; revoking a grant stays open.
 	const permanentRoles = $derived(standing.kind === 'active' ? standing.permanentRoles : []);
@@ -114,18 +129,23 @@
 	// do, so a linked profile never flashes an editable email and a password; the save path reads
 	// the same value, so it asks for no password then either (the server keeps an existing one).
 	const accountExists = $derived(
-		limited && grantsQuery.data ? standing.kind !== 'none' : linkedAccountKnown
+		timed && grantsQuery.data ? standing.kind !== 'none' : linkedAccountKnown
 	);
-	// CR-221 FR-13: the grant being edited, shown as "เดิม: …" under the expiry picker, which
-	// itself starts empty so the expiry is chosen again on every edit.
-	const currentGrant = $derived(
-		standing.kind === 'active'
-			? ([...grants].sort((a, b) => Date.parse(b.expires_at) - Date.parse(a.expires_at))[0] ?? null)
-			: null
-	);
-	/** Empty until the grantor picks one: no role is preselected (#1072). */
+	/** SM / SA give one permanent role at a time; empty until they pick it: none is preselected (#1072). */
 	let role = $state<StaffCapability | ''>('');
-	const pickedManagerRole = $derived(limited && role !== '' && permanentRoles.includes(role));
+	/**
+	 * With an expiry, every role the volunteer is to hold here after the save (#1755): a new tick issues a grant, clearing one takes it back. It starts on the roles already granted.
+	 */
+	let ticked = $state<StaffCapability[]>([]);
+	/** The volunteer whose current grants `ticked` started from (#1044). */
+	let ticksSeededFor = $state<string | null>(null);
+	// Saving replaces the whole set, so a linked account's grants must be read first: a save made
+	// before that would take back roles this form never showed.
+	const grantsUnread = $derived(
+		timed && Boolean(volunteer.user_name) && ticksSeededFor !== volunteer._id
+	);
+	const added = $derived(ticked.filter((r) => !grants.some((g) => g.role === r)));
+	const removed = $derived(grants.filter((g) => !(ticked as string[]).includes(g.role)));
 	// A closed profile is reopened before it can be given access (CR-221 FR-21, FR-9).
 	const profileClosed = $derived(volunteer.status === 'inactive');
 	const blockedReason = $derived(
@@ -135,8 +155,10 @@
 				? VOLUNTEER_ACCESS_PHONE_MESSAGE
 				: unverifiedHere && grants.length === 0
 					? 'อาสาสมัครยังไม่ยืนยันตัวตนในศูนย์นี้ กรุณายืนยันตัวตนก่อนจึงจะออกสิทธิ์ได้'
-					: pickedManagerRole
-						? MANAGER_GIVEN_NOTE
+					: grantsUnread
+						? grantsQuery.isError
+							? 'อ่านสิทธิ์ปัจจุบันของบัญชีไม่สำเร็จ กรุณาปิดแล้วเปิดหน้าต่างนี้ใหม่'
+							: 'กำลังอ่านสิทธิ์ปัจจุบันของบัญชี กรุณารอสักครู่'
 						: null
 	);
 	// Copy per FR-14.
@@ -157,7 +179,8 @@
 	const lastEndedParts = $derived(
 		standing.kind === 'lapsed' ? accessEndingParts(standing.lastEnded) : null
 	);
-	let confirmRevoke = $state<string | null>(null);
+	/** The roles whose revoke waits for its second click. */
+	let confirmRevoke = $state<readonly string[] | null>(null);
 
 	let expiresOn = $state('');
 	let submitError = $state<string | null>(null);
@@ -169,8 +192,6 @@
 	let passwordError = $state<string | null>(null);
 
 	let lastOpenedId = $state<string | null>(null);
-	/** Editing an account that already holds a grant here starts on its current role (#1044). */
-	let roleSeededFor = $state<string | null>(null);
 	$effect(() => {
 		if (!open) {
 			lastOpenedId = null;
@@ -179,8 +200,10 @@
 		if (lastOpenedId === volunteer._id) return;
 		email = volunteer.user_name ?? volunteer.email ?? '';
 		role = '';
+		hasExpiry = false;
 		roleError = null;
-		roleSeededFor = null;
+		ticked = [];
+		ticksSeededFor = null;
 		password = loginPhone ?? '';
 		expiresOn = '';
 		confirmRevoke = null;
@@ -190,10 +213,32 @@
 		lastOpenedId = volunteer._id;
 	});
 	$effect(() => {
-		if (!open || roleSeededFor === volunteer._id || !grantsQuery.data) return;
-		roleSeededFor = volunteer._id;
-		if (!role) role = currentGrantRole(grants, roleChoices);
+		// A cached answer may be old: wait for the one being fetched.
+		if (!open || ticksSeededFor === volunteer._id || !grantsQuery.data || grantsQuery.isFetching) {
+			return;
+		}
+		ticksSeededFor = volunteer._id;
+		ticked = roleChoices.filter(
+			(r) => !permanentRoles.includes(r) && (ticked.includes(r) || grants.some((g) => g.role === r))
+		);
 	});
+
+	/** The picked role is carried over when it can have an expiry; the rest of the form stays. */
+	function setHasExpiry(next: boolean) {
+		ticked = next && role && isCoordinatorGrantableRole(role) ? [role] : [];
+		hasExpiry = next;
+		role = '';
+		ticksSeededFor = null;
+		expiresOn = '';
+		confirmRevoke = null;
+		roleError = null;
+		submitError = null;
+	}
+
+	function tick(capability: StaffCapability, checked: boolean) {
+		roleError = null;
+		ticked = roleChoices.filter((r) => (r === capability ? checked : ticked.includes(r)));
+	}
 
 	async function submit() {
 		if (pending) return;
@@ -202,14 +247,14 @@
 			toast.error(blockedReason);
 			return;
 		}
-		if (!role) {
+		if (timed ? ticked.length === 0 : !role) {
 			// Every refusal is a toast (it fades) and stays written next to its field until fixed.
 			roleError = ROLE_REQUIRED_MESSAGE;
 			toast.error(ROLE_REQUIRED_MESSAGE);
 			return;
 		}
-		if (limited) {
-			await submitLimited();
+		if (timed) {
+			await submitTimed();
 			return;
 		}
 		const parsed = volunteerAccessSchema.safeParse({ email, password, role });
@@ -245,11 +290,11 @@
 		}
 	}
 
-	async function submitLimited() {
+	async function submitTimed() {
 		const parsed = coordinatorAccessSchema.safeParse({
 			email,
 			password: accountExists ? '' : password,
-			role,
+			roles: ticked,
 			expires_on: expiresOn,
 			account_exists: accountExists
 		});
@@ -269,7 +314,7 @@
 			const until = formatThaiShortDate(parsed.data.expires_on);
 			toast.success(
 				result.unchanged
-					? `บัญชี (${parsed.data.email}) มีสิทธิ์นี้อยู่แล้ว ไม่เปลี่ยนแปลง`
+					? `บัญชี (${parsed.data.email}) มีสิทธิ์และวันหมดอายุนี้อยู่แล้ว ไม่เปลี่ยนแปลง`
 					: result.created
 						? `สร้างบัญชี (${parsed.data.email}) และออกสิทธิ์ถึงสิ้นวันที่ ${until} แล้ว`
 						: `ออกสิทธิ์ให้บัญชี (${parsed.data.email}) ถึงสิ้นวันที่ ${until} แล้ว รหัสผ่านเดิมไม่เปลี่ยนแปลง`
@@ -284,14 +329,16 @@
 		}
 	}
 
-	async function revoke(grantedRole: string) {
+	async function revoke(grantedRoles: readonly string[]) {
 		if (pending || !grantedAccount) return;
 		submitError = null;
 		pending = true;
 		try {
-			await revokeVolunteerGrant(volunteer, { email: grantedAccount, role: grantedRole });
+			await revokeVolunteerGrants(volunteer, { email: grantedAccount, roles: grantedRoles });
+			// Else the next save would issue the role again.
+			ticked = ticked.filter((r) => !grantedRoles.includes(r));
 			toast.success(
-				`ถอนสิทธิ์ ${roleOptionLabel(grantedRole)} จากบัญชี (${grantedAccount}) แล้ว บัญชียังอยู่`
+				`ถอนสิทธิ์ ${grantedRoles.map(roleOptionLabel).join(', ')} จากบัญชี (${grantedAccount}) แล้ว บัญชียังอยู่`
 			);
 			confirmRevoke = null;
 		} catch (err) {
@@ -334,7 +381,8 @@
 					<p class="font-semibold">บัญชี ({grantedAccount}) มีสิทธิ์ในศูนย์นี้อยู่แล้ว</p>
 					<p class="mt-0.5 text-xs">
 						{#if grants.length > 0}
-							เลือกบทบาทและวันหมดอายุใหม่เพื่อแก้ไขหรือต่ออายุ บทบาทที่เลือกจะแทนที่บทบาทเดิม
+							ติ๊กเพิ่มเพื่อออกสิทธิ์ใหม่ เอาติ๊กออกเพื่อถอนสิทธิ์
+							วันหมดอายุที่เลือกจะใช้กับทุกบทบาทที่ติ๊กไว้
 						{:else}
 							เลือกบทบาทและวันหมดอายุเพื่อออกสิทธิ์ชั่วคราวเพิ่มจากสิทธิ์ถาวร
 						{/if}
@@ -395,6 +443,31 @@
 				</div>
 			</div>
 
+			{#if givesPermanent}
+				<div class="space-y-1">
+					<Label
+						for={`volunteer-access-has-expiry-${volunteer._id}`}
+						class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground"
+					>
+						<Checkbox
+							id={`volunteer-access-has-expiry-${volunteer._id}`}
+							bind:checked={() => hasExpiry, setHasExpiry}
+							disabled={pending}
+							aria-describedby={`volunteer-access-has-expiry-hint-${volunteer._id}`}
+						/>
+						กำหนดวันหมดอายุ
+					</Label>
+					<p
+						id={`volunteer-access-has-expiry-hint-${volunteer._id}`}
+						class="text-sm font-normal text-muted-foreground"
+					>
+						{hasExpiry
+							? 'เลือกได้หลายบทบาท ระบบถอนสิทธิ์ให้เองเมื่อหมดอายุ บัญชียังอยู่'
+							: 'ไม่ติ๊ก = สิทธิ์ถาวร ใช้ได้จนกว่าจะมีคนถอน'}
+					</p>
+				</div>
+			{/if}
+
 			<div class="space-y-1.5">
 				<p
 					id={`volunteer-access-role-label-${volunteer._id}`}
@@ -402,15 +475,33 @@
 				>
 					บทบาท/สิทธิ์ใช้งานระบบ <span class="text-destructive">*</span>
 				</p>
-				<RadioGroup.Root
-					bind:value={role}
-					onValueChange={() => (roleError = null)}
-					disabled={pending}
-					aria-labelledby={`volunteer-access-role-label-${volunteer._id}`}
-					aria-invalid={roleError ? true : undefined}
-					aria-describedby={roleError ? `volunteer-access-role-error-${volunteer._id}` : undefined}
-					class="grid grid-cols-1 gap-2 sm:grid-cols-2"
-				>
+				{#if timed}
+					<div
+						role="group"
+						aria-labelledby={`volunteer-access-role-label-${volunteer._id}`}
+						aria-describedby={roleError
+							? `volunteer-access-role-error-${volunteer._id}`
+							: undefined}
+						class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+					>
+						{@render roleOptions()}
+					</div>
+				{:else}
+					<RadioGroup.Root
+						bind:value={role}
+						onValueChange={() => (roleError = null)}
+						disabled={pending}
+						aria-labelledby={`volunteer-access-role-label-${volunteer._id}`}
+						aria-invalid={roleError ? true : undefined}
+						aria-describedby={roleError
+							? `volunteer-access-role-error-${volunteer._id}`
+							: undefined}
+						class="grid grid-cols-1 gap-2 sm:grid-cols-2"
+					>
+						{@render roleOptions()}
+					</RadioGroup.Root>
+				{/if}
+				{#snippet roleOptions()}
 					{#each roleChoices as capability (capability)}
 						<div
 							class="flex min-h-11 items-center gap-1 rounded-xl border border-border bg-background pr-1"
@@ -419,17 +510,33 @@
 								for={`volunteer-access-role-${volunteer._id}-${capability}`}
 								class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-3 py-2 text-sm font-medium text-foreground"
 							>
-								<RadioGroup.Item
-									id={`volunteer-access-role-${volunteer._id}-${capability}`}
-									value={capability}
-									disabled={permanentRoles.includes(capability)}
-								/>
+								{#if timed}
+									<Checkbox
+										id={`volunteer-access-role-${volunteer._id}-${capability}`}
+										bind:checked={
+											() => permanentRoles.includes(capability) || ticked.includes(capability),
+											(checked) => tick(capability, checked)
+										}
+										disabled={pending ||
+											grantsUnread ||
+											permanentRoles.includes(capability) ||
+											noExpiryRole(capability)}
+										aria-invalid={roleError ? true : undefined}
+									/>
+								{:else}
+									<RadioGroup.Item
+										id={`volunteer-access-role-${volunteer._id}-${capability}`}
+										value={capability}
+									/>
+								{/if}
 								<span class="flex min-w-0 flex-col">
 									<span>{roleOptionLabel(capability)}</span>
 									{#if permanentRoles.includes(capability)}
 										<span class="text-xs font-normal text-muted-foreground"
 											>{MANAGER_GIVEN_NOTE}</span
 										>
+									{:else if noExpiryRole(capability)}
+										<span class="text-xs font-normal text-muted-foreground">{NO_EXPIRY_NOTE}</span>
 									{/if}
 								</span>
 							</Label>
@@ -448,7 +555,7 @@
 							</Popover.Root>
 						</div>
 					{/each}
-				</RadioGroup.Root>
+				{/snippet}
 				{#if roleError}
 					<p
 						id={`volunteer-access-role-error-${volunteer._id}`}
@@ -457,8 +564,24 @@
 						{roleError}
 					</p>
 				{/if}
+				{#if grants.length > 0 && !grantsUnread && (added.length > 0 || removed.length > 0)}
+					<div
+						class="rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground"
+						data-testid="role-changes"
+					>
+						<p class="font-semibold">เมื่อบันทึก</p>
+						{#if added.length > 0}
+							<p>ออกสิทธิ์เพิ่ม: {added.map(roleOptionLabel).join(', ')}</p>
+						{/if}
+						{#if removed.length > 0}
+							<p class="text-destructive">
+								ถอนสิทธิ์: {removed.map((g) => roleOptionLabel(g.role)).join(', ')}
+							</p>
+						{/if}
+					</div>
+				{/if}
 				<p class="text-xs font-normal text-muted-foreground">
-					{#if limited}
+					{#if !givesPermanent}
 						* ผู้ประสานงานออกสิทธิ์ได้เฉพาะบทบาทเหล่านี้ ในศูนย์พักพิงนี้ แก้ไข ต่ออายุ ย่นอายุ
 						หรือถอนสิทธิ์ที่ออกให้ในศูนย์นี้ได้ ไม่ว่าใครเป็นผู้ออก (สิทธิ์ที่ผู้จัดการศูนย์ให้
 						ให้ผู้จัดการศูนย์แก้ไข)
@@ -468,7 +591,7 @@
 				</p>
 			</div>
 
-			{#if limited && grantedAccount && grants.length > 0}
+			{#if timed && grantedAccount && grants.length > 0}
 				<div class="space-y-2 rounded-xl border border-border p-4">
 					<p class="text-xs font-bold text-foreground">
 						สิทธิ์ที่ออกให้บัญชี ({grantedAccount}) แล้ว
@@ -482,43 +605,54 @@
 										{grantExpiryLabel(grant)}{grant.mine ? ' · ออกโดยคุณ' : ''}
 									</p>
 								</div>
-								{#if confirmRevoke === grant.role}
-									<div class="flex gap-2">
-										<Button
-											type="button"
-											variant="ghost"
-											size="sm"
-											disabled={pending}
-											onclick={() => (confirmRevoke = null)}>ไม่ถอน</Button
-										>
-										<Button
-											type="button"
-											variant="destructive"
-											size="sm"
-											disabled={pending}
-											onclick={() => revoke(grant.role)}>ยืนยันถอนสิทธิ์</Button
-										>
-									</div>
-								{:else}
-									<Button
-										type="button"
-										variant="outline"
-										size="sm"
-										class="gap-1.5 text-destructive"
-										disabled={pending}
-										onclick={() => (confirmRevoke = grant.role)}
-									>
-										<UserMinus class="size-4" />
-										ถอนสิทธิ์
-									</Button>
-								{/if}
+								{@render revokeButtons([grant.role], 'ถอนสิทธิ์')}
 							</li>
 						{/each}
 					</ul>
+					{#if grants.length > 1}
+						<div class="flex justify-end border-t border-border pt-2">
+							{@render revokeButtons(
+								grants.map((g) => g.role),
+								'ถอนทั้งหมด'
+							)}
+						</div>
+					{/if}
+					{#snippet revokeButtons(roles: readonly string[], label: string)}
+						{#if confirmRevoke?.join() === roles.join()}
+							<div class="flex gap-2">
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									disabled={pending}
+									onclick={() => (confirmRevoke = null)}>ไม่ถอน</Button
+								>
+								<Button
+									type="button"
+									variant="destructive"
+									size="sm"
+									disabled={pending}
+									onclick={() => revoke(roles)}>ยืนยัน{label}</Button
+								>
+							</div>
+						{:else}
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								class="gap-1.5 text-destructive"
+								disabled={pending}
+								onclick={() => (confirmRevoke = roles)}
+							>
+								<UserMinus class="size-4" />
+								{label}
+							</Button>
+						{/if}
+					{/snippet}
 				</div>
 			{/if}
 
-			{#if limited}
+			{#if timed}
 				<div class="space-y-1.5">
 					<label
 						for={`volunteer-access-expiry-${volunteer._id}`}
@@ -537,15 +671,26 @@
 							format={formatThaiShortDate}
 						/>
 					</div>
-					{#if currentGrant}
-						<p class="text-xs font-medium text-foreground" data-testid="previous-expiry">
-							เดิม: {grantExpiryLabel(currentGrant)}{currentGrant.granted_by
-								? ` · ออกโดย ${currentGrant.granted_by}`
-								: ''}
-						</p>
+					<!-- CR-221 FR-13: the grants being edited. The picker itself starts empty, so the expiry
+					     is chosen again on every edit. -->
+					{#if standing.kind === 'active' && grants.length > 0}
+						<div class="text-xs font-medium text-foreground" data-testid="previous-expiry">
+							{#each grants as grant (grant.role)}
+								<p>
+									เดิม: {grants.length > 1
+										? `${roleOptionLabel(grant.role)} `
+										: ''}{grantExpiryLabel(grant)}{grant.granted_by
+										? ` · ออกโดย ${grant.granted_by}`
+										: ''}
+								</p>
+							{/each}
+						</div>
 					{/if}
 					<p class="text-xs font-normal text-muted-foreground">
-						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ
+						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก
+						{givesPermanent
+							? 'ผู้ประสานงานอาสาสมัครต่ออายุให้ได้'
+							: 'ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ'}
 					</p>
 				</div>
 

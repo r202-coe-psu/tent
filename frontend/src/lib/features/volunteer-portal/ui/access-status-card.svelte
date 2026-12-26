@@ -19,16 +19,21 @@
 
 	const t = $derived(accessStatusI18n[languageStore.current]);
 
-	function statusText(row: PortalAccessStatus): string {
+	/** One line per role held here, or the one line that says why there is none. */
+	function statusLines(row: PortalAccessStatus): string[] {
 		const date = row.expires_at ? formatThaiShortDate(row.expires_at) : null;
 		switch (row.status) {
 			case 'active':
-				if (!row.role_label) return t.activeUnlabelled(date);
-				return date ? t.activeUntil(row.role_label, date) : t.activePermanent(row.role_label);
+				if (row.roles.length === 0) return [t.activeUnlabelled(date)];
+				return row.roles.map(({ role_label, expires_at }) =>
+					expires_at
+						? t.activeUntil(role_label, formatThaiShortDate(expires_at))
+						: t.activePermanent(role_label)
+				);
 			case 'lapsed':
-				return t.lapsed(date);
+				return [t.lapsed(date)];
 			default:
-				return t.none;
+				return [t.none];
 		}
 	}
 </script>
@@ -52,9 +57,11 @@
 				{#each rows as row (row.shelter_code)}
 					<li class="space-y-2 rounded-xl border border-border bg-muted/30 p-3.5">
 						<p class="text-sm font-bold text-foreground">{row.shelter_name}</p>
-						<p class="text-sm leading-relaxed text-muted-foreground" data-status={row.status}>
-							{statusText(row)}
-						</p>
+						<div class="text-sm leading-relaxed text-muted-foreground" data-status={row.status}>
+							{#each statusLines(row) as line (line)}
+								<p>{line}</p>
+							{/each}
+						</div>
 						{#if row.status === 'active'}
 							<Button href={resolve('/login')} size="sm" class="min-h-11 w-full">
 								{t.loginButton}

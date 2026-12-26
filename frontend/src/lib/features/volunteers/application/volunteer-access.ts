@@ -202,7 +202,8 @@ export const coordinatorAccessSchema = z
 		email: volunteerAccessSchema.shape.email,
 		/** Not asked for when the account exists (CR-221 FR-10): the server keeps its password. */
 		password: z.string().trim(),
-		role: z.enum(COORDINATOR_GRANTABLE_CAPABILITIES, { message: ROLE_REQUIRED_MESSAGE }),
+		/** Every role the volunteer holds here after the save (#1755). */
+		roles: z.array(z.enum(COORDINATOR_GRANTABLE_CAPABILITIES)).min(1, ROLE_REQUIRED_MESSAGE),
 		/** `YYYY-MM-DD` (Asia/Bangkok), required, no default. */
 		expires_on: z.string().min(1, 'กรุณาเลือกวันหมดอายุ'),
 		/** The linked account already exists (standing `active` / `lapsed`): no password. */
@@ -222,7 +223,7 @@ export async function grantVolunteerAccessAsCoordinator(
 	volunteer: Volunteer,
 	input: z.infer<typeof coordinatorAccessSchema>
 ): Promise<{ created: boolean; unchanged: boolean }> {
-	const { email, password, role, expires_on, account_exists } =
+	const { email, password, roles, expires_on, account_exists } =
 		coordinatorAccessSchema.parse(input);
 	const expiryError = grantExpiryError(expires_on);
 	if (expiryError) throw new Error(expiryError);
@@ -247,7 +248,7 @@ export async function grantVolunteerAccessAsCoordinator(
 			volunteer_id: volunteer._id,
 			email,
 			password,
-			role,
+			roles,
 			expires_on
 		})
 	});
@@ -265,21 +266,6 @@ export type VolunteerGrant = {
 	granted_by?: string;
 	mine: boolean;
 };
-
-/**
- * The role to preselect when the account already holds grants here (#1044): the one that runs
- * longest, i.e. the latest grant, if the caller may still give it. Empty when there is none, so
- * a first grant starts with nothing picked (#1072).
- */
-export function currentGrantRole<R extends string>(
-	grants: readonly Pick<VolunteerGrant, 'role' | 'expires_at'>[],
-	choices: readonly R[]
-): R | '' {
-	const latest = [...grants]
-		.filter((g): g is typeof g & { role: R } => (choices as readonly string[]).includes(g.role))
-		.sort((a, b) => Date.parse(b.expires_at) - Date.parse(a.expires_at))[0];
-	return latest?.role ?? '';
-}
 
 /** How the account's last grant here ended (from the audit), when it holds nothing here now. */
 export type GrantEnding = {
@@ -347,10 +333,10 @@ export async function fetchShelterVolunteerAccounts(
 	return accounts;
 }
 
-/** Take back a grant the caller issued: the role goes, the account and password stay. */
-export async function revokeVolunteerGrant(
+/** Take back coordinator grants here: the roles go, the account and password stay. */
+export async function revokeVolunteerGrants(
 	volunteer: Pick<Volunteer, '_id' | 'shelter_code'>,
-	input: { email: string; role: string }
+	input: { email: string; roles: readonly string[] }
 ): Promise<void> {
 	await serviceFetch<{ ok: true }>('/api/v1/volunteer-access', {
 		method: 'DELETE',
@@ -358,7 +344,7 @@ export async function revokeVolunteerGrant(
 			shelter_code: volunteer.shelter_code,
 			volunteer_id: volunteer._id,
 			email: input.email,
-			role: input.role
+			roles: input.roles
 		})
 	});
 }
