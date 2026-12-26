@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
 	roles: [] as string[],
 	doc: null as unknown as Record<string, unknown>,
 	ledger: [] as Record<string, unknown>[],
+	/** Set to answer an item's ledger pages with this body instead, status 200. */
+	brokenPage: null as null | (() => unknown),
 	actor: null as string | null
 }));
 
@@ -29,6 +31,9 @@ vi.mock('$lib/server/couch-admin', async (importOriginal) => {
 		// Like `_find`: filter, then a page of `limit` rows from the `bookmark` (an offset here).
 		adminRaw: vi.fn(async (_path: string, _method: string, body: FindBody) => {
 			const sel = body.selector;
+			if (state.brokenPage && !('lot.storage_point_id' in sel)) {
+				return { status: 200, data: state.brokenPage() };
+			}
 			const all = (state.ledger as Row[]).filter((r) =>
 				'lot.storage_point_id' in sel
 					? (r.lot as { storage_point_id?: string } | undefined)?.storage_point_id ===
@@ -102,6 +107,7 @@ const subStorage = () =>
 beforeEach(() => {
 	state.roles = WS;
 	state.ledger = [];
+	state.brokenPage = null;
 	state.doc = {
 		_id: 'shelter:SH001',
 		_rev: '1-a',
@@ -291,6 +297,26 @@ describe('DELETE /storage-points/[pointId]', () => {
 		const res = await DELETE(ctx('DELETE', 'SH001', { _rev: '1-a' }, 'P1'));
 		expect(res.status).toBe(409);
 		expect((await res.json()).error.message).toContain('1 ล็อต');
+		expect(subStorage()).toHaveLength(1);
+	});
+
+	it.each([
+		['a full page has no bookmark', (docs: unknown[]) => ({ docs })],
+		['the bookmark stops moving', (docs: unknown[]) => ({ docs, bookmark: 'stuck' })],
+		['a page has no docs', () => ({ error: 'timeout' })],
+		['a page has an unreadable body', () => null]
+	])('keeps the point when the ledger cannot be read in full: %s', async (_case, pageOf) => {
+		state.ledger = [inbound('L1', '5')];
+		// Full pages of stock at another point: the lot at P1 has not been read yet.
+		const elsewhere = Array.from({ length: 1000 }, (_, n) => ({
+			...inbound(`F${n}`, '1'),
+			lot: { storage_point_id: 'P2' }
+		}));
+		state.brokenPage = () => pageOf(elsewhere);
+
+		const res = await DELETE(ctx('DELETE', 'SH001', { _rev: '1-a' }, 'P1'));
+
+		expect(res.status).toBe(500);
 		expect(subStorage()).toHaveLength(1);
 	});
 

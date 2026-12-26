@@ -28,6 +28,7 @@
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import { describeCheckEvent } from '../domain/check-event-source';
 	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
 	import type { Volunteer } from '../domain/volunteer.schema';
@@ -162,25 +163,26 @@
 			</p>
 		</div>
 
-		<div class="flex flex-wrap items-center gap-2 border-b border-border px-6 py-3">
-			<Select.Root type="single" bind:value={volunteerFilter}>
-				<Select.Trigger
-					class="h-9 w-full min-w-0 rounded-xl px-3 sm:w-64"
-					aria-label="กรองอาสาสมัคร"
-				>
-					<span class="truncate">
-						{volunteerFilter
-							? volunteerName(volunteerFilter)
-							: `อาสาสมัครทุกคน (${volunteerOptions.length})`}
-					</span>
-				</Select.Trigger>
-				<Select.Content>
-					<Select.Item value="" label={`อาสาสมัครทุกคน (${volunteerOptions.length})`} />
-					{#each volunteerOptions as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
+		<div class="flex flex-wrap items-end gap-2 border-b border-border px-6 py-3">
+			<FilterField label="อาสาสมัคร" class="w-full sm:w-64">
+				{#snippet children(field)}
+					<Select.Root type="single" bind:value={volunteerFilter}>
+						<Select.Trigger {...field} class="h-9 w-full min-w-0 rounded-xl px-3">
+							<span class="truncate">
+								{volunteerFilter
+									? volunteerName(volunteerFilter)
+									: `อาสาสมัครทุกคน (${volunteerOptions.length})`}
+							</span>
+						</Select.Trigger>
+						<Select.Content>
+							<Select.Item value="" label={`อาสาสมัครทุกคน (${volunteerOptions.length})`} />
+							{#each volunteerOptions as opt (opt.value)}
+								<Select.Item value={opt.value} label={opt.label} />
+							{/each}
+						</Select.Content>
+					</Select.Root>
+				{/snippet}
+			</FilterField>
 
 			<div class="flex flex-wrap items-center gap-1 rounded-xl bg-muted p-1 sm:ml-auto">
 				<Button

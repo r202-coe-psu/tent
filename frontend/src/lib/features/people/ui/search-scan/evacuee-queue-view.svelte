@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FilterField from '$lib/components/filter-field.svelte';
 	import { resolve } from '$app/paths';
 	import { untrack, type Snippet } from 'svelte';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
@@ -528,43 +529,47 @@
 	{#if activeTab === 'all'}
 		<div class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
 			<div
-				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-end sm:justify-between"
 			>
-				<div class="flex w-full flex-wrap items-center gap-3 sm:w-auto">
-					<div class="flex w-full min-w-0 items-center gap-1.5 text-xs text-slate-600 sm:w-auto">
-						<span class="font-medium">{t.statusFilter}</span>
-						<select
-							bind:value={allStatusFilter}
-							class="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:ring-1 focus:ring-primary focus:outline-hidden sm:h-8 sm:flex-none"
-						>
-							<option value="all">{t.allStatuses}</option>
-							<option value={IN_SHELTER_FILTER}>{t.inShelterOption}</option>
-							<option value="pre_registered">{stayStatusLabels.pre_registered}</option>
-							<option value="kiosk_registered">{stayStatusLabels.kiosk_registered}</option>
-							<option value="arriving">{stayStatusLabels.arriving}</option>
-							<option value="active">{stayStatusLabels.active}</option>
-							<option value="room_confirmed">{stayStatusLabels.room_confirmed}</option>
-							<option value="temporary_leave">{stayStatusLabels.temporary_leave}</option>
-							<option value="transferred">{stayStatusLabels.transferred}</option>
-							<option value="checked_out">{stayStatusLabels.checked_out}</option>
-							<option value="deceased">{stayStatusLabels.deceased}</option>
-							<option value="cancelled">{stayStatusLabels.cancelled}</option>
-						</select>
-					</div>
+				<div class="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+					<FilterField label={t.statusFilter} class="w-full sm:w-auto">
+						{#snippet children({ id })}
+							<select
+								{id}
+								bind:value={allStatusFilter}
+								class="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:ring-1 focus:ring-primary focus:outline-hidden sm:h-8"
+							>
+								<option value="all">{t.allStatuses}</option>
+								<option value={IN_SHELTER_FILTER}>{t.inShelterOption}</option>
+								<option value="pre_registered">{stayStatusLabels.pre_registered}</option>
+								<option value="kiosk_registered">{stayStatusLabels.kiosk_registered}</option>
+								<option value="arriving">{stayStatusLabels.arriving}</option>
+								<option value="active">{stayStatusLabels.active}</option>
+								<option value="room_confirmed">{stayStatusLabels.room_confirmed}</option>
+								<option value="temporary_leave">{stayStatusLabels.temporary_leave}</option>
+								<option value="transferred">{stayStatusLabels.transferred}</option>
+								<option value="checked_out">{stayStatusLabels.checked_out}</option>
+								<option value="deceased">{stayStatusLabels.deceased}</option>
+								<option value="cancelled">{stayStatusLabels.cancelled}</option>
+							</select>
+						{/snippet}
+					</FilterField>
 
 					{#if availableZones.length > 0}
-						<div class="flex w-full min-w-0 items-center gap-1.5 text-xs text-slate-600 sm:w-auto">
-							<span class="font-medium">{t.zoneFilter}</span>
-							<select
-								bind:value={allZoneFilter}
-								class="h-10 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:ring-1 focus:ring-primary focus:outline-hidden sm:h-8 sm:flex-none"
-							>
-								<option value="all">{t.allZones}</option>
-								{#each availableZones as z (z)}
-									<option value={z}>{t.zoneName(zoneLabel(z, shelterZones))}</option>
-								{/each}
-							</select>
-						</div>
+						<FilterField label={t.zoneFilter} class="w-full sm:w-auto">
+							{#snippet children({ id })}
+								<select
+									{id}
+									bind:value={allZoneFilter}
+									class="h-10 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-800 focus:ring-1 focus:ring-primary focus:outline-hidden sm:h-8"
+								>
+									<option value="all">{t.allZones}</option>
+									{#each availableZones as z (z)}
+										<option value={z}>{t.zoneName(zoneLabel(z, shelterZones))}</option>
+									{/each}
+								</select>
+							{/snippet}
+						</FilterField>
 					{/if}
 				</div>
 				<span class="text-xs text-slate-500">
@@ -699,8 +704,8 @@
 			<div
 				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
 			>
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-xs font-semibold text-slate-700">{t.channelFilter}</span>
+				<div role="group" aria-label={t.channelFilter} class="flex flex-wrap items-center gap-2">
+					<span class="w-full text-xs font-semibold text-slate-700">{t.channelFilter}</span>
 					<button
 						type="button"
 						onclick={() => (preRegChannelFilter = 'all')}
@@ -909,8 +914,8 @@
 			<div
 				class="flex flex-col gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between"
 			>
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-xs font-semibold text-slate-700">{t.stepFilter}</span>
+				<div role="group" aria-label={t.stepFilter} class="flex flex-wrap items-center gap-2">
+					<span class="w-full text-xs font-semibold text-slate-700">{t.stepFilter}</span>
 					<button
 						type="button"
 						onclick={() => (arrivingSubTab = 'all')}
