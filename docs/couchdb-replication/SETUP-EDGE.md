@@ -5,7 +5,7 @@
 
 > **edge ทำอะไร:** เป็น CouchDB + แอป staff (SPA) ที่ศูนย์ ถือสำเนาข้อมูลของศูนย์ตัวเอง
 > **เป็นฝ่ายเปิด connection ไปหา central** แล้วดึง/ส่งข้อมูลด้วย job ใน `_replicator` — ตอน WAN ขาด staff ยังใช้งานบน LAN ได้
-> ไม่มี FastAPI / MongoDB / worker (public plane อยู่ที่ central เท่านั้น — CR-064 OD-1)
+> ไม่มี FastAPI / MongoDB / sync worker (public plane อยู่ที่ central เท่านั้น — CR-064 OD-1) · `edge-grant-sweep` ใช้ image ของ worker แต่ไม่รัน job ของ worker
 
 > **ก่อนเริ่มต้องได้จาก central 4 ค่า:** `SYNC_URL` · `SHELTER_CODE` (ตัวใหญ่ เช่น `SH001`) · `EDGE_REPL_USER` · `EDGE_REPL_PASSWORD`
 > ผู้ดูแล central เป็นคนสร้างและส่งให้ — วิธีสร้างอยู่ที่ [SETUP-CENTRAL.md "ค่าที่ต้องส่งให้ฝั่ง edge"](SETUP-CENTRAL.md#ค่าที่ต้องส่งให้ฝั่ง-edge)
@@ -296,6 +296,7 @@ curl -s -X PUT -u <staff>:<pw> $EDGE/couch/shelter_sh001/evacuee:01OUTAGE0000000
 | `frontend`                                  | แอป staff ให้ใช้บน LAN ตอน WAN ขาด · ไม่ตั้ง `FASTAPI_INTERNAL_URL`, `EXTERNAL_API_SECRET`, `COUCHDB_PUBLIC_WRITER_URL`, import worker token, OAuth — route ของ public plane จะ fail ตามโหมด degraded แต่แอปยัง start ได้                                |
 | `nginx`                                     | `/couch` + SPA ให้ browser ในศูนย์ · ใช้ `nginx-edge/` แทน `nginx/` เพราะ `nginx/nginx.conf` proxy `/external/` ไป `fastapi:9000` ซึ่งไม่มีที่ edge → nginx **start ไม่ขึ้นทั้งตัว** (`host not found in upstream`) · edge ตอบ `/external/` ด้วย 503 แทน |
 | `edge-watchdog`                             | **เพิ่มใหม่** ตรวจ job ทุก 60 วินาที ถ้า job ค้างอยู่ใน backoff ทั้งที่ central กลับมาแล้ว จะเตะให้เอง (หัวข้อ "Watchdog" ด้านล่าง)                                                                                                                      |
+| `edge-grant-sweep`                          | ถอน role grant ของจิตอาสาที่หมดอายุระหว่าง central ล่ม และล้าง conflict หลัง WAN กลับ (หัวข้อ "`edge-grant-sweep`" ด้านล่าง)                                                                                                                             |
 | ~~mongodb, worker, fastapi, import-worker~~ | ตัดออก — public plane และ import เป็นงานของ central                                                                                                                                                                                                      |
 
 ### `edge-init.sh` ทำ 3 อย่าง (หลังตรวจ credential)
@@ -341,7 +342,7 @@ curl -s -X PUT -u <staff>:<pw> $EDGE/couch/shelter_sh001/evacuee:01OUTAGE0000000
 2. เตรียม **บัญชีสำรอง** (เช่น shelter_manager / ผู้ดูแลเพิ่ม) ที่ activate แล้ว ไว้ใช้เมื่อมีคนลืมรหัสระหว่าง WAN ล่ม
 3. **จำนวนบัญชีสำรองให้ผู้จัดการศูนย์ประเมิน** (A4) ตามจำนวนคนและกะของศูนย์ — ไม่มีค่าตายตัว
 
-เขียน `_users` ตรงที่ edge (Fauxton / admin API / `ensurePublicWriter` / `ensurePrintingService` / seed) ยังข้าม guard ได้ — **ห้ามทำ** (FR-17)
+ข้อยกเว้นรายเดียวคือ service `edge-grant-sweep` (ด้านล่าง) · เขียน `_users` ตรงที่ edge (Fauxton / admin API / `ensurePublicWriter` / `ensurePrintingService` / seed) ยังข้าม guard ได้ — **ห้ามทำ** (FR-17)
 
 ---
 
@@ -474,6 +475,33 @@ edge ใช้ `couchdb-edge-example.ini` (`auth_noop`, ปิด `verify_ssl_ce
 
 **ยังไม่ได้ทดสอบ:** ช่วงขาดนานกว่าหลายนาทีแบบควบคุมเวลา (1 นาที / 10 นาที / 1 ชั่วโมง ตาม README T4), และบน mini PC จริง
 (ตอนนี้ mini PC ใช้ stack เดิมที่ยังไม่มี `edge-watchdog` — `git pull` แล้ว `docker compose -f docker-compose.edge.yml up -d` จะเพิ่มให้)
+
+---
+
+## `edge-grant-sweep` — ถอน grant ที่หมดอายุระหว่าง central ล่ม
+
+role ที่ผู้ประสานงานออกให้จิตอาสามีวันหมด ปกติ worker ที่ central ถอนให้แล้วไหลลง edge · ตอน WAN ล่มการถอนนั้นมาไม่ถึง
+service นี้จึงถอนที่ edge แทน ([CR-242](../changes/01-core/CR-242-edge-role-grant-expiry.md)) ทำงานเองหลัง `up -d` ไม่ต้องสั่ง
+
+| เมื่อ | ทำอะไร |
+| --- | --- |
+| central ตอบ `GET <SYNC_URL>/_up` เป็น JSON `"status":"ok"` | ไม่ถอนอะไร · เริ่มนับเวลาล่มใหม่ |
+| central ไม่ตอบต่อเนื่องครบ `EDGE_GRANT_SWEEP_AFTER` | ถอนเฉพาะ grant ของศูนย์นี้ที่หมดอายุ ใส่ `edge_revoked_at` ใน doc และเขียน audit (`actor: edge-worker`) · ไม่แตะ role ถาวรและศูนย์อื่น |
+| ทุกรอบ | doc ที่ conflict และมี revision ของ central แล้ว → ลบ revision ของ edge ทิ้ง · ก่อนล้าง (ไม่เกิน 1 รอบ) user คนนั้น login ไม่ได้ |
+| นาฬิกา edge ช้ากว่า `granted_at` ล่าสุดของศูนย์ | ไม่ถอนอะไรในรอบนั้น และขึ้น log `Clock ... is behind the latest granted_at` — ตรวจ NTP (ขั้น 4) |
+
+| ตัวแปรใน `.env` | default | ใช้ทำอะไร |
+| --- | --- | --- |
+| `EDGE_GRANT_SWEEP_INTERVAL` | 60 | ตรวจทุกกี่วินาที |
+| `EDGE_GRANT_SWEEP_AFTER` | 900 | central ต้องล่มต่อเนื่องกี่วินาทีจึงเริ่มถอน (restart container = นับใหม่) |
+
+```bash
+docker logs -f tent-edge-grant-sweep-edge
+```
+
+- **edge ที่ติดตั้งไว้แล้ว:** `git pull` แล้ว `docker compose -f docker-compose.edge.yml up -d --build edge-grant-sweep` ตอนที่ยังมี internet
+- **นาฬิกาเร็วเกินไป** guard จับไม่ได้ — grant ถูกถอนก่อนเวลา และจะไม่กลับมาที่ edge จนกว่า central จะแก้บัญชีนั้น · cert ของ `SYNC_URL` ที่ตรวจไม่ผ่าน (self-signed, หมดอายุ) นับเป็น central ล่ม
+- **user ที่ถูกลบจริงที่ central** (`edge-users-clean.sh --apply`) ระหว่างที่ edge ถอน grant ของคนนั้นไว้ จะยังอยู่ที่ edge เพราะ revision ของ edge เป็นตัวเดียวที่เหลือ — ลบที่ edge ด้วยมือ · soft delete จากแอปไม่มีปัญหานี้
 
 ---
 

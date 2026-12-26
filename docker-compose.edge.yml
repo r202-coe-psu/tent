@@ -1,5 +1,6 @@
 # Edge appliance at a shelter (CR-064 OD-1): CouchDB + nginx `/couch` + staff SPA (Node).
 # No FastAPI / MongoDB / sync worker / import worker — the public plane lives on central only.
+# `edge-grant-sweep` uses the worker image but runs none of the worker's jobs (CR-242).
 # Derived from docker-compose.production.yml; per-service rationale: docs/couchdb-replication/SETUP-EDGE.md
 #
 # On the edge server (clone this repo), fill in the copied files, then:
@@ -107,6 +108,32 @@ services:
       - ./scripts/edge-init.sh:/edge-init.sh:ro
       - ./scripts/edge-watchdog.sh:/edge-watchdog.sh:ro
     entrypoint: ["sh", "/edge-watchdog.sh"]
+    restart: unless-stopped
+
+  # Revokes this shelter's expired volunteer role grants in the edge's _users while central is unreachable,
+  # and clears the conflicts that leaves behind once the WAN is back (CR-242). The only writer of _users on
+  # the edge exempt from EDGE_MODE. CouchDB of the edge only: no MongoDB, no central credential.
+  edge-grant-sweep:
+    container_name: tent-edge-grant-sweep-edge
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    command: ["uv", "run", "--project", "worker", "edge-grant-sweep"]
+    # Not edge-init: it fails when central is unreachable, which is when this service is needed
+    depends_on:
+      couchdb:
+        condition: service_healthy
+      couchdb-init:
+        condition: service_completed_successfully
+    environment:
+      COUCHDB_URL: http://couchdb:5984
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+      SHELTER_CODE: ${SHELTER_CODE:?SHELTER_CODE is required}
+      SYNC_URL: ${SYNC_URL:?SYNC_URL is required}
+      EDGE_GRANT_SWEEP_INTERVAL: ${EDGE_GRANT_SWEEP_INTERVAL:-60}
+      EDGE_GRANT_SWEEP_AFTER: ${EDGE_GRANT_SWEEP_AFTER:-900}
+    mem_limit: 256m
     restart: unless-stopped
 
   frontend:

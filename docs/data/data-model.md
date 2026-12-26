@@ -2,7 +2,7 @@
 title: Smart Shelter — Data Model (CouchDB remote-first) v3
 status: draft for review
 created: 2026-06-11
-updated: 2026-12-22
+updated: 2026-12-25
 note: CR-270 Amendment A1 (2026-12-22, #1758) — แถว `referral_close_job` / `shelter_close_job`: ผู้เรียก route ปิดศูนย์คือ `jobs-worker` (Python) แทน `shelter-close-worker` (Node) · ไม่มี `import-worker` แล้ว; ออกแบบใหม่ทั้งหมด — ไม่สืบทอดจาก docs/data v2.0 (retired 2026-06-11); decision sync 2026-06-15 เลือก MongoDB projection สำหรับ public tier และ EOC read-model; decision sync 2026-11-24: เพิ่มแถว view `demographics_by_country_age` / `prereg_by_created` (§4) โดยไม่ต้องมี CR (บันทึก view ที่ #1502 เพิ่ม ไม่เปลี่ยน field/rule/schema_v)
 ---
 
@@ -216,7 +216,9 @@ design doc เดียวกัน deploy พร้อม db provisioning
 
 - Auth = CouchDB `_session` cookie — app login กับ **central** ก่อนเสมอ (ผ่าน proxy `/couch`);
   ถ้า WAN/central เข้าไม่ได้จึง login กับ **edge fallback** ของศูนย์ตน เพราะ `_users` ถูก
-  filtered-replicate ลง edge (เฉพาะ user ที่มี role `shelter:{id}` นั้น) → login ได้แม้ WAN ขาด; ไม่มี JWT layer
+  filtered-replicate ลง edge (เฉพาะ user ที่ `edge_shelters` มี `{id}` หรือมี role `shelter:{id}` นั้น — §1) → login ได้แม้ WAN ขาด; ไม่มี JWT layer
+- role ที่มาจาก grant มีวันหมด (`role_grants`): ปกติ worker ที่ central ถอนแล้วไหลลง edge · central ติดต่อไม่ได้ต่อเนื่อง ≥ 15 นาที
+  service `edge-grant-sweep` บน edge ถอน grant ที่หมดอายุของศูนย์ตัวเองแทน แล้วลบ revision ของตัวเองเมื่อ revision ของ central มาถึง ([CR-242](../changes/01-core/CR-242-edge-role-grant-expiry.md))
 - central และ edge ออก `_session` cookie แยกกันตาม origin/remote; session ของ edge ใช้ได้แค่
   เรียก edge fallback endpoint เท่านั้น และ **ไม่** grant สิทธิ์เรียก `/api/v1/*` หรือ service API ของ central
 - เมื่อ central กลับมา app ต้อง validate/login central session แล้วสลับ active endpoint กลับ central;

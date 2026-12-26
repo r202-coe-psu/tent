@@ -8,8 +8,10 @@ import pytest
 from worker import role_grants
 from worker.role_grants import (
     AUDIT_ATTEMPTS,
+    apply_revocations,
     build_grant_audit,
     expire_role_grants,
+    grants_to_revoke,
     is_identity_verified,
     revoke_expired_grants,
     write_grant_audit,
@@ -96,6 +98,43 @@ def test_never_touches_another_shelters_roles():
     out = revoke_expired_grants(doc, now=NOW)
     assert out["roles"] == ["shelter:SH002", "SH002:kitchen_staff"]
     assert out["shelter_id"] == "SH002"
+
+
+@pytest.mark.parametrize(
+    ("roles", "grants", "left"),
+    [
+        pytest.param(
+            ["shelter:SH001", "SH001:kitchen_staff"],
+            [_grant("kitchen_staff", PAST)],
+            [],
+            id="last role, so shelter:SH001 goes",
+        ),
+        pytest.param(
+            ["shelter:SH001", "SH001:kitchen_staff", "SH001:facility_staff"],
+            [_grant("kitchen_staff", PAST)],
+            ["shelter:SH001", "SH001:facility_staff"],
+            id="another role stays",
+        ),
+        pytest.param(
+            [
+                "shelter:SH001",
+                "SH001:kitchen_staff",
+                "shelter:SH002",
+                "SH002:kitchen_staff",
+            ],
+            [_grant("kitchen_staff", PAST), _grant("kitchen_staff", PAST, "SH002")],
+            [],
+            id="every shelter",
+        ),
+    ],
+)
+def test_revoking_never_shrinks_edge_shelters(roles, grants, left):
+    """CR-242 FR-1/FR-2: ``edge-users-copy`` finds the edges of an account by this field, so
+    without it the very revision that takes ``shelter:SH001`` away would not reach the edge."""
+    doc = {**_user(roles, grants), "edge_shelters": ["SH001", "SH002", "SH009"]}
+    out = apply_revocations(doc, grants_to_revoke(doc, now=NOW))
+    assert out["roles"] == left
+    assert out["edge_shelters"] == ["SH001", "SH002", "SH009"]
 
 
 def test_expiry_instant_itself_is_expired():

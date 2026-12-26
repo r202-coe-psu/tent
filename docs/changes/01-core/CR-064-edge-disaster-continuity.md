@@ -3,7 +3,7 @@ id: CR-064
 title: Edge disaster continuity — network-only LAN cutover + ops status UI (CR-033 follow-up)
 status: approved
 date: 2026-08-12
-updated: 2026-11-11
+updated: 2026-12-25
 requested_by: เจ้าของโครงการ
 decided_by: เจ้าของโครงการ (OD lock; CR approve รอ)
 layer: stable
@@ -46,6 +46,8 @@ staff stack **ยกเว้น FastAPI/Mongo**. ขยาย T-54 เป็น
 | OD-3 | Cutover/cutback **ยอมให้ login ใหม่** (ไม่บังคับ cookie continuity) |
 | OD-4 | Ops UI: (1) central เห็นสถานะ **ต่อ shelter** (2) ที่ศูนย์ staff เห็นสถานะ **WAN** |
 | OD-5 | Track = CR นี้ + ขยาย T-54 + sync Notion |
+
+> **ข้อยกเว้น OD-1:** edge มี container `edge-grant-sweep` เพิ่ม (image ของ worker แต่ไม่รัน job ของ worker และไม่มี MongoDB) — ถอน role grant ที่หมดอายุระหว่าง central ล่ม · [CR-242](CR-242-edge-role-grant-expiry.md)
 
 ## Change
 

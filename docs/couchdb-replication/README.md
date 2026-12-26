@@ -528,6 +528,38 @@ curl -s "$E/_scheduler/docs/_replicator" \
 **ผ่านเมื่อ:** รู้ว่า job ไหนต้องใช้สิทธิ์ระดับไหน และได้ทางเลือกสำหรับ `_users`
 (เช่น แยก credential เฉพาะ job นี้ หรือให้ central เป็นฝ่าย push user ลง edge)
 
+### T12 — grant หมดอายุระหว่าง WAN ขาด ([CR-242](../changes/01-core/CR-242-edge-role-grant-expiry.md) AC-3 / AC-5)
+
+ใช้ edge จริง (`docker-compose.edge.yml`) · ใน `.env` ของ edge ตั้ง `EDGE_GRANT_SWEEP_INTERVAL=5` และ `EDGE_GRANT_SWEEP_AFTER=60` เพื่อไม่ต้องรอ 15 นาที
+แล้ว `docker compose -f docker-compose.edge.yml up -d --build edge-grant-sweep` · `vol_t12` คือบัญชีจิตอาสาทดสอบที่มี role `SH001:kitchen_staff` จาก grant ใบเดียว
+
+```bash
+U="_users/org.couchdb.user:vol_t12"
+login() { curl -s -X POST "$E/_session" -H 'Content-Type: application/json' -d '{"name":"vol_t12","password":"<pw>"}'; echo; }
+
+# 1) ที่ central: ตั้ง expires_at ของ grant เป็นอีก 2 นาทีข้างหน้า แล้วรอให้ลงถึง edge
+curl -s "$C/$U" | python3 -c '
+import json,sys,datetime as d
+u=json.load(sys.stdin); t=d.datetime.now(d.timezone.utc)+d.timedelta(minutes=2)
+u["role_grants"][0]["expires_at"]=t.strftime("%Y-%m-%dT%H:%M:%S.000Z"); print(json.dumps(u))' \
+  | curl -s -X PUT "$C/$U" -H 'Content-Type: application/json' -d @-
+login                                    # roles มี SH001:kitchen_staff
+
+# 2) ตัด WAN (T4) แล้วรอให้ grant หมดอายุและครบ 60 วินาที
+docker logs -f tent-edge-grant-sweep-edge   # Revoked an expired grant: role=kitchen_staff ...
+curl -s "$E/$U?conflicts=true"           # roles ว่าง · มี edge_revoked_at · edge_shelters เท่าเดิม
+login                                    # "roles":[]
+
+# 3) ต่อ WAN กลับ (central ถอน grant เดียวกันแล้วในรอบ retention)
+curl -s "$E/$U?conflicts=true"           # ไม่มี _conflicts และไม่มี edge_revoked_at · _rev ตรงกับ central
+```
+
+**ผ่านเมื่อ:** ขั้น 2 role หายภายใน 1 รอบหลังหมดอายุและครบ 60 วินาที · role ถาวรและ role ของศูนย์อื่นในบัญชีเดียวกันอยู่ครบ ·
+ขั้น 3 `_rev` ที่ edge ตรงกับ central และ login ได้ role ตาม central · audit `role_grant.expired` ที่ `context.actor` = `edge-worker` ขึ้น central
+
+เสร็จแล้วลบ `EDGE_GRANT_SWEEP_*` ออกจาก `.env` แล้ว `docker compose -f docker-compose.edge.yml up -d edge-grant-sweep` —
+ถ้าค้างไว้ WAN กระตุกสั้น ๆ ก็จะถอน grant และเกิด conflict บ่อย
+
 ### 5.5 ข้อจำกัดเรื่อง monitoring (OD-4)
 
 job ทั้งหมดรันที่ edge และ central เรียกเข้าหา edge ไม่ได้เพราะติด NAT ดังนั้น
@@ -618,6 +650,7 @@ docker logs couch-edge 2>&1 | grep -i replicat   # log ฝั่ง replicator
 - **การตัดสินใจ (owner @net-lynx, 2026-10-18):** บล็อกการเขียน `_users` ที่ edge ด้วย flag `EDGE_MODE` (D5) — **edge mode ทำใน PR แยก** · spec: FR-13–FR-17 ใน [CR-171](../changes/01-core/CR-171-users-edge-shelters-soft-delete.md) (amend 2026-11-09, #1179)
 - **ผลที่ตามมา (A3):** login ครั้งแรกที่ edge (`must_change_password`) ถูกบล็อกเหมือนการเขียนอื่น → บัญชีต้อง activate ที่ central ก่อนเปิดศูนย์
 - **ผลที่ตามมา (A4):** ไม่สร้าง user ที่ edge (คง A1 ของ idea doc) → เตรียม spare account ที่ provision + activate ที่ central ล่วงหน้า · ผู้จัดการศูนย์ประมาณจำนวนที่ต้องใช้
+- **ข้อยกเว้นรายเดียว:** service `edge-grant-sweep` เขียน `_users` ที่ edge ได้ (CouchDB ตรงด้วย admin ของ edge ไม่ผ่าน BFF) — ถอน grant ที่หมดอายุระหว่าง central ล่ม แล้วลบ revision ของตัวเองเมื่อ revision ของ central มาถึง จึงไม่ค้าง conflict ([CR-242](../changes/01-core/CR-242-edge-role-grant-expiry.md) FR-11)
 
 **สถานะ A2:** ตัดสินแล้ว — implement ใน PR edge mode (แยกจาก #348)
 
@@ -642,7 +675,8 @@ docker logs couch-edge 2>&1 | grep -i replicat   # log ฝั่ง replicator
 | VDU ที่ central กัน hard delete / `edge_shelters` หดตัว | เลื่อน                              | ทำเมื่อพบการแก้ `_users` นอก `user-service` แม้ครั้งเดียว                                      |
 | สร้าง user ที่ edge ตอน incident                        | เลื่อน                              | ทำเมื่อ incident จริงใช้ spare account หมด · ต้องมี CR แก้ A1                                  |
 | เปลี่ยน OD-6 เป็น replication user ต่อศูนย์             | ~~เลื่อน~~ ทำแล้ว (CR-247 approved) | อยู่ใน [CR-247](../changes/01-core/CR-247-edge-per-shelter-repl-user.md) — approved 2026-11-11 |
-| การถอดสิทธิ์ช่วง WAN ล่มไม่ถึง edge                     | ไม่ทำ                               | ยอมรับเป็นข้อจำกัด                                                                             |
+| grant หมดอายุระหว่าง WAN ล่ม                            | ทำ                                  | service `edge-grant-sweep` บน edge ถอนเมื่อ central ล่มต่อเนื่อง ≥ 15 นาที — [CR-242](../changes/01-core/CR-242-edge-role-grant-expiry.md) |
+| SM / VC ถอดสิทธิ์ด้วยมือระหว่าง WAN ล่ม                 | ไม่ทำ                               | ยอมรับเป็นข้อจำกัด                                                                             |
 | reconcile tombstone ก่อน CR-171                         | ไม่ทำ                               | ยังไม่มี edge ใน prod                                                                          |
 
 ### คำถามเปิด (ต้องให้เจ้าของโครงการตัดสิน ไม่ใช่แค่ config)
