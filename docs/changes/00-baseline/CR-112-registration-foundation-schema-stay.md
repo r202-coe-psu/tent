@@ -3,9 +3,9 @@ id: CR-112
 title: Registration foundation — Evacuee/Household/Pet schema, vulnerable groups, stay room_confirmed, occupancy triple, master seeds
 status: approved
 date: 2026-09-06
-updated: 2026-11-12
+updated: 2026-12-25
 requested_by: เจ้าของโครงการ (grill-with-docs session)
-decided_by: เจ้าของโครงการ
+decided_by: เจ้าของโครงการ · Amendment A1 — approved 2026-12-25 โดย Soravit Sukkarn (Team Lead)
 layer: volatile
 affects:
   - docs/data/schema.md §1.1 evacuee (schema_v 9 → 10)
@@ -173,6 +173,8 @@ checked_out | transferred → active   (re-entry ผ่าน check_in; ไม�
 
 - 2026-09-06 — Q1–Q38 ล็อก; Q39+ sheet=OK (foundation bits: country, VG migrate, bird migrate, kitchen=active only; no-show report deferred)
 - 2026-09-06 — Owner approve: `track=CR file` → **CR-112**; merge delta เข้า `schema.md`
+- 2026-12-22 — Amendment A1 proposed: ครอบครัว `merged` / `cancelled` อ่านอย่างเดียว (รออนุมัติ)
+- 2026-12-25 — Amendment A1 approved โดย Soravit Sukkarn (Team Lead) (review PR #1767)
 
 ## Open / out of scope here
 
@@ -181,6 +183,25 @@ checked_out | transferred → active   (re-entry ผ่าน check_in; ไม�
 - Offline ANON/บัตร merge
 - No-show aging report / SOP
 
+
+## Amendment A1 — ครอบครัว `merged` / `cancelled` อ่านอย่างเดียว (approved 2026-12-25)
+
+> **สถานะ: approved 2026-12-25** — อนุมัติโดย Soravit Sukkarn (Team Lead, review PR #1767) ตัว CR-112 เดิมยัง approved ตามปกติ
+
+**Why:** A2 กำหนดที่มาของ `household.status` แต่ไม่ได้บอกว่าแก้ข้อมูลครอบครัวที่ปิดไปแล้วได้หรือไม่ ผลคือ ถ้าแก้ครอบครัวที่ `merged` (ไม่เหลือสมาชิก) กฎ derive ข้อ 1 จะเขียนทับสถานะเป็น `cancelled` และร่องรอยการรวมหายไป ทั้งที่ schema.md §1.3 ระบุว่า `merged` เป็นสถานะสุดท้าย
+
+| ID | Requirement |
+| --- | --- |
+| A1-1 | ครอบครัวที่ `status` เป็น `merged` หรือ `cancelled` แก้ข้อมูลไม่ได้: ที่อยู่ ผู้ติดต่อหลัก ทรัพย์สิน สัตว์เลี้ยง ยานพาหนะ และหมายเหตุ |
+| A1-2 | เพิ่มสมาชิก หรือรวมครอบครัวเข้า/ออก กับครอบครัวตาม A1-1 ไม่ได้ |
+| A1-3 | บังคับทั้งหน้าจอ (ไม่แสดงปุ่มแก้ไข) และชั้นบันทึก (repository ปฏิเสธพร้อมข้อความ) |
+| A1-4 | การ derive ใหม่จากสมาชิกต้องไม่เขียนทับ `merged` |
+| A1-5 | `cancelled` ยัง derive ใหม่จากสมาชิกได้ตาม A2: ถ้าสมาชิกถูกย้อนสถานะ ครอบครัวกลับมาแก้ได้ |
+| A1-6 | สมาชิกที่ยังผูกกับครอบครัว `cancelled` ย้ายไปครอบครัวอื่นได้ตามเดิม |
+
+**ผลที่ตามมา:** ครอบครัวที่ไม่เหลือสมาชิกจะเป็น `cancelled` ตาม A2 ข้อ 1 จึงถูกล็อก และเพิ่มคนกลับเข้าครอบครัวเดิมไม่ได้ ต้องสร้างครอบครัวใหม่
+
+**Impact:** ไม่มี field ใหม่ ไม่ bump `schema_v` ไม่ต้อง migrate · `docs/data/schema.md` §1.3
 
 ## Appendix A — Implementable contracts
 

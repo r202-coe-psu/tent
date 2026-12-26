@@ -25,6 +25,7 @@
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
 	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
+	import { isHouseholdReadOnly } from '../../domain/people';
 	import EvacueeQrSearchModal from '../search-scan/evacuee-qr-search-modal.svelte';
 
 	export type EvacueeHouseholdEditData = {
@@ -71,6 +72,11 @@
 
 	let householdId = $state(initial.householdId);
 	let setAsHead = $state(initial.setAsHead);
+	/** A closed family takes no changes, so nobody can become its main contact (CR-112 A1). */
+	const canSetHead = $derived.by(() => {
+		const selected = households.find((h) => h._id === householdId);
+		return !!householdId && !(selected && isHouseholdReadOnly(selected.status));
+	});
 	let saving = $state(false);
 	let lastOpenedEvacueeId = $state<string | null>(null);
 	let showQrModal = $state(false);
@@ -208,7 +214,7 @@
 		try {
 			await onSave({
 				householdId: validation.data.householdId || null,
-				setAsHead: !!validation.data.householdId && validation.data.setAsHead
+				setAsHead: canSetHead && validation.data.setAsHead
 			});
 		} finally {
 			saving = false;
@@ -332,11 +338,11 @@
 		<Form.Control>
 			{#snippet children({ props })}
 				<Form.Label
-					class="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-3 text-sm {householdId
+					class="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-3 text-sm {canSetHead
 						? 'text-foreground'
 						: 'cursor-not-allowed text-muted-foreground'}"
 				>
-					<Checkbox {...props} bind:checked={setAsHead} disabled={!householdId} />
+					<Checkbox {...props} bind:checked={setAsHead} disabled={!canSetHead} />
 					{t.setAsHead}
 				</Form.Label>
 			{/snippet}

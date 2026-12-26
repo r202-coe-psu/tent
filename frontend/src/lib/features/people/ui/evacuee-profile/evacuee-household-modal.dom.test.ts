@@ -47,17 +47,23 @@ const loner = { _id: 'evacuee:b', household_id: null } as Evacuee;
 
 let instance: ReturnType<typeof mount> | null = null;
 
-async function open(evacuee: Evacuee, memberCount: number | undefined, language: 'th' | 'en') {
+async function open(
+	evacuee: Evacuee,
+	memberCount: number | undefined,
+	language: 'th' | 'en',
+	family: Household = household,
+	onSave: (data: unknown) => Promise<void> = async () => {}
+) {
 	langState.current = language;
 	instance = mount(EvacueeHouseholdModal, {
 		target: document.body,
 		props: {
 			show: true,
 			evacuee,
-			households: [household],
+			households: [family],
 			memberCount,
 			onClose: () => {},
-			onSave: async () => {}
+			onSave
 		}
 	});
 	flushSync();
@@ -88,5 +94,35 @@ describe('EvacueeHouseholdModal header', () => {
 	it('falls back to the generic description without a household', async () => {
 		const text = await open(loner, undefined, 'th');
 		expect(text).toContain('สมาชิกและหัวหน้าครัวเรือน');
+	});
+});
+
+describe('EvacueeHouseholdModal main contact', () => {
+	const headCheckbox = () => document.body.querySelector<HTMLButtonElement>('[role="checkbox"]')!;
+
+	it('can be set for an open family but not for one that is closed', async () => {
+		await open(member, 1, 'th');
+		expect(headCheckbox().disabled).toBe(false);
+		unmount(instance!);
+		document.body.innerHTML = '';
+
+		await open(member, 1, 'th', { ...household, status: 'cancelled' });
+		expect(headCheckbox().disabled).toBe(true);
+	});
+
+	it('does not ask for a main contact change on a closed family', async () => {
+		const onSave = vi.fn(async () => {});
+		const closed = {
+			...household,
+			status: 'cancelled',
+			head_evacuee_id: member._id
+		} as Household;
+		await open(member, 1, 'th', closed, onSave);
+		[...document.body.querySelectorAll<HTMLButtonElement>('button')]
+			.find((b) => b.textContent?.trim() === 'บันทึก')!
+			.click();
+		await vi.waitFor(() =>
+			expect(onSave).toHaveBeenCalledWith({ householdId: household._id, setAsHead: false })
+		);
 	});
 });

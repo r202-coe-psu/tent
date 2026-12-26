@@ -43,6 +43,7 @@
 		disabled = false,
 		required = false,
 		loadMasterHousingTypes = true,
+		showHousing = true,
 		errors
 	}: {
 		housing_type?: string | null;
@@ -65,6 +66,8 @@
 		 * Option *values* are always CR-112 codes from defaults either way.
 		 */
 		loadMasterHousingTypes?: boolean;
+		/** Turn off where the caller does not save the housing type and landmark. */
+		showHousing?: boolean;
 		errors?: {
 			housing_type?: string;
 			residence_landmark?: string;
@@ -340,62 +343,64 @@
 </script>
 
 <div class="space-y-4">
-	<!-- Housing type + landmark -->
-	<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-		<div class="min-w-0 space-y-1.5">
-			<Label for="housing-type" class="text-xs font-semibold text-foreground">
-				{t.housingTypeLabel}
-			</Label>
-			<Select.Root
-				type="single"
-				bind:value={
-					() => housing_type ?? '',
-					(v) => setHousingTypeFromSelect(v, (next) => (housing_type = next))
-				}
-				{disabled}
-			>
-				<Select.Trigger
-					id="housing-type"
-					class="{selectTriggerClass} {housingTriggerWrapClass}"
-					aria-invalid={!!errors?.housing_type}
-					aria-describedby={errors?.housing_type ? 'housing-type-error' : undefined}
+	{#if showHousing}
+		<!-- Housing type + landmark -->
+		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<div class="min-w-0 space-y-1.5">
+				<Label for="housing-type" class="text-xs font-semibold text-foreground">
+					{t.housingTypeLabel}
+				</Label>
+				<Select.Root
+					type="single"
+					bind:value={
+						() => housing_type ?? '',
+						(v) => setHousingTypeFromSelect(v, (next) => (housing_type = next))
+					}
+					{disabled}
 				>
-					<span class="min-w-0 text-left leading-normal">{housingTypeTriggerLabel}</span>
-				</Select.Trigger>
-				<Select.Content>
-					{#each housingTypeItems as opt (opt.value)}
-						<Select.Item value={opt.value} label={opt.label} />
-					{/each}
-				</Select.Content>
-			</Select.Root>
-			{#if errors?.housing_type}
-				<p id="housing-type-error" class="text-2xs text-destructive">{errors.housing_type}</p>
-			{/if}
-		</div>
+					<Select.Trigger
+						id="housing-type"
+						class="{selectTriggerClass} {housingTriggerWrapClass}"
+						aria-invalid={!!errors?.housing_type}
+						aria-describedby={errors?.housing_type ? 'housing-type-error' : undefined}
+					>
+						<span class="min-w-0 text-left leading-normal">{housingTypeTriggerLabel}</span>
+					</Select.Trigger>
+					<Select.Content>
+						{#each housingTypeItems as opt (opt.value)}
+							<Select.Item value={opt.value} label={opt.label} />
+						{/each}
+					</Select.Content>
+				</Select.Root>
+				{#if errors?.housing_type}
+					<p id="housing-type-error" class="text-2xs text-destructive">{errors.housing_type}</p>
+				{/if}
+			</div>
 
-		<div class="space-y-1.5">
-			<Label for="residence-landmark" class="text-xs font-semibold text-foreground">
-				{landmarkLabel}
-				{#if isHomeless}<span class="font-normal text-muted-foreground"
-						>{t.landmarkRequiredIfNoLocation}</span
-					>{/if}
-			</Label>
-			<Input
-				id="residence-landmark"
-				bind:value={residence_landmark}
-				{disabled}
-				placeholder={landmarkPlaceholder}
-				aria-invalid={!!errors?.residence_landmark}
-				aria-describedby={errors?.residence_landmark ? 'residence-landmark-error' : undefined}
-				class={touchInputClass}
-			/>
-			{#if errors?.residence_landmark}
-				<p id="residence-landmark-error" class="text-2xs text-destructive">
-					{errors.residence_landmark}
-				</p>
-			{/if}
+			<div class="space-y-1.5">
+				<Label for="residence-landmark" class="text-xs font-semibold text-foreground">
+					{landmarkLabel}
+					{#if isHomeless}<span class="font-normal text-muted-foreground"
+							>{t.landmarkRequiredIfNoLocation}</span
+						>{/if}
+				</Label>
+				<Input
+					id="residence-landmark"
+					bind:value={residence_landmark}
+					{disabled}
+					placeholder={landmarkPlaceholder}
+					aria-invalid={!!errors?.residence_landmark}
+					aria-describedby={errors?.residence_landmark ? 'residence-landmark-error' : undefined}
+					class={touchInputClass}
+				/>
+				{#if errors?.residence_landmark}
+					<p id="residence-landmark-error" class="text-2xs text-destructive">
+						{errors.residence_landmark}
+					</p>
+				{/if}
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	{#if showDorm}
 		<!-- CR-148: dorm residence — address_no is composed from these on save -->

@@ -1,7 +1,11 @@
 <script lang="ts">
 	import Package from '@lucide/svelte/icons/package';
-	import { petSpeciesLabel } from '$lib/features/people';
-	import type { Household, PetGroup } from '$lib/features/people';
+	import {
+		isHouseholdReadOnly,
+		petSpeciesLabel,
+		type Household,
+		type PetGroup
+	} from '../../domain/people';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
@@ -19,6 +23,7 @@
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).assetsCard);
 
+	const canEdit = $derived(!!household && !readonly && !isHouseholdReadOnly(household.status));
 	const vehicleLines = $derived(
 		(household?.vehicles ?? []).map((vehicle) =>
 			[t.vehicleTypes[vehicle.type], vehicle.license_plate && t.licensePlate(vehicle.license_plate)]
@@ -44,7 +49,7 @@
 	title={t.title}
 	icon={Package}
 	tab="general"
-	editAria={household && !readonly ? t.editAria : undefined}
+	editAria={canEdit ? t.editAria : undefined}
 	onOpenEdit={onOpenAssetModal}
 >
 	{#if !household}

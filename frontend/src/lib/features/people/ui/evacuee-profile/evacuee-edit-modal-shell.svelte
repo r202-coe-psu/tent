@@ -22,6 +22,7 @@
 		submitDisabled = false,
 		escapeDisabled = false,
 		submitType = 'button',
+		centered = false,
 		titleId,
 		onClose,
 		onSubmit,
@@ -42,6 +43,8 @@
 		escapeDisabled?: boolean;
 		/** `submit` lets a wrapping `<form>` handle the click (keep the shell inside that form). */
 		submitType?: 'button' | 'submit';
+		/** Keep the centred window below 768px too, instead of the full-screen sheet. */
+		centered?: boolean;
 		titleId: string;
 		onClose: () => void;
 		onSubmit?: () => void;
@@ -68,47 +71,59 @@
 >
 	<Dialog.Portal disabled>
 		<!-- <768px: full-screen sheet (MobileEdit); >=768px: centred 640px dialog (EditModal) -->
-		<Dialog.Overlay class="fixed inset-0 z-50 bg-[#F1F5F9] md:bg-slate-900/50" />
+		<Dialog.Overlay
+			class={[
+				'fixed inset-0 z-50',
+				centered ? 'bg-slate-900/50' : 'bg-[#F1F5F9] md:bg-slate-900/50'
+			]}
+		/>
 		<Dialog.Content
 			aria-labelledby={titleId}
 			escapeKeydownBehavior={saving || escapeDisabled ? 'ignore' : 'close'}
 			interactOutsideBehavior="ignore"
-			class="fixed inset-0 z-50 flex min-h-0 w-full flex-col overflow-hidden bg-[#F1F5F9] outline-none md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[92vh] md:w-[calc(100%-3rem)] md:max-w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:bg-white md:shadow-md"
+			class={centered
+				? 'fixed top-1/2 left-1/2 z-50 flex max-h-[92vh] min-h-0 w-[calc(100%-2rem)] max-w-[640px] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-white shadow-md outline-none'
+				: 'fixed inset-0 z-50 flex min-h-0 w-full flex-col overflow-hidden bg-[#F1F5F9] outline-none md:inset-auto md:top-1/2 md:left-1/2 md:max-h-[92vh] md:w-[calc(100%-3rem)] md:max-w-[640px] md:-translate-x-1/2 md:-translate-y-1/2 md:rounded-2xl md:bg-white md:shadow-md'}
 		>
 			<!-- One heading names the dialog at every width; the visible titles below are aria-hidden copies. -->
 			<h2 id={titleId} class="sr-only">{title}</h2>
 
-			<!-- Mobile top bar: cancel · title/desc · save -->
-			<div
-				class="grid min-h-[52px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b border-[#E2E8F0] bg-white px-2 md:hidden"
-			>
-				<button
-					type="button"
-					onclick={onClose}
-					disabled={saving}
-					class="min-h-11 cursor-pointer rounded-md px-2 text-base text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+			{#if !centered}
+				<!-- Mobile top bar: cancel · title/desc · save -->
+				<div
+					class="grid min-h-[52px] shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b border-[#E2E8F0] bg-white px-2 md:hidden"
 				>
-					{cancelLabel}
-				</button>
-				<div class="min-w-0 text-center" aria-hidden="true">
-					<div class="truncate text-base font-bold text-[#0F172A]">{title}</div>
-					{#if description}
-						<div class="truncate text-xs text-[#64748B]">{description}</div>
-					{/if}
+					<button
+						type="button"
+						onclick={onClose}
+						disabled={saving}
+						class="min-h-11 cursor-pointer rounded-md px-2 text-base text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+					>
+						{cancelLabel}
+					</button>
+					<div class="min-w-0 text-center" aria-hidden="true">
+						<div class="truncate text-base font-bold text-[#0F172A]">{title}</div>
+						{#if description}
+							<div class="truncate text-xs text-[#64748B]">{description}</div>
+						{/if}
+					</div>
+					<button
+						type={submitType}
+						onclick={onSubmit}
+						disabled={saving || submitDisabled}
+						class="min-h-11 cursor-pointer justify-self-end rounded-md px-2 text-base font-bold text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+					>
+						{saving ? savingLabel : submitLabel}
+					</button>
 				</div>
-				<button
-					type={submitType}
-					onclick={onSubmit}
-					disabled={saving || submitDisabled}
-					class="min-h-11 cursor-pointer justify-self-end rounded-md px-2 text-base font-bold text-[#0369A1] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-				>
-					{saving ? savingLabel : submitLabel}
-				</button>
-			</div>
+			{/if}
 
 			<!-- Desktop header: icon tile · title/desc · close -->
 			<div
-				class="hidden items-start justify-between gap-3 border-b border-[#E2E8F0] px-5 pt-5 pb-3 md:flex"
+				class={[
+					'items-start justify-between gap-3 border-b border-[#E2E8F0] px-5 pt-5 pb-3',
+					centered ? 'flex' : 'hidden md:flex'
+				]}
 			>
 				<div class="flex min-w-0 items-center gap-3">
 					<span
@@ -137,9 +152,18 @@
 				</button>
 			</div>
 
-			<div class="min-h-0 flex-1 overflow-y-auto max-md:p-4 max-md:pb-10 md:p-5">
+			<div
+				class={[
+					'min-h-0 flex-1 overflow-y-auto',
+					centered ? 'p-5' : 'max-md:p-4 max-md:pb-10 md:p-5'
+				]}
+			>
 				<div
-					class="evacuee-edit-fields max-md:rounded-xl max-md:border max-md:border-[#E2E8F0] max-md:bg-white max-md:p-4"
+					class={[
+						'evacuee-edit-fields',
+						!centered &&
+							'max-md:rounded-xl max-md:border max-md:border-[#E2E8F0] max-md:bg-white max-md:p-4'
+					]}
 				>
 					{@render children()}
 				</div>
@@ -147,7 +171,10 @@
 
 			<!-- Desktop footer -->
 			<div
-				class="hidden justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5 md:flex"
+				class={[
+					'justify-end gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5',
+					centered ? 'flex' : 'hidden md:flex'
+				]}
 			>
 				<button type="button" class={secondaryButton} onclick={onClose} disabled={saving}>
 					{cancelLabel}

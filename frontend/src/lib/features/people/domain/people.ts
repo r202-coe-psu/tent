@@ -235,22 +235,6 @@ export const HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
 };
 
 /**
- * Transitions safe to offer as a free-standing status override in UI.
- * CR-112: Household status is derived from member Evacuee stays (A2) — no
- * independent UI override. Cancel-hold stays on `cancelPreRegistration`.
- */
-export const MANUAL_HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
-	Record<HouseholdStatus, readonly HouseholdStatus[]>
-> = {
-	pre_registered: [],
-	arriving: [],
-	checked_in: [],
-	checked_out: [],
-	cancelled: [],
-	merged: []
-};
-
-/**
  * `shelter_closed` (CR-219 FR-1) is written only by the shelter-close flow — a manual checkout
  * destination picker must not offer it.
  */
@@ -627,6 +611,20 @@ export function isActiveHouseholdStatus(status: HouseholdStatus): boolean {
 	return ACTIVE_HOUSEHOLD_STATUSES.includes(status);
 }
 
+/** Closed families are read-only: `merged` is final, `cancelled` reopens only via its members (CR-112 A1). */
+export function isHouseholdReadOnly(status: HouseholdStatus): boolean {
+	return status === 'merged' || status === 'cancelled';
+}
+
+export function assertHouseholdEditable(household: Pick<Household, 'status'>): void {
+	if (!isHouseholdReadOnly(household.status)) return;
+	throw new Error(
+		household.status === 'merged'
+			? 'ครอบครัวนี้ถูกรวมเข้าครอบครัวอื่นแล้ว จึงเปิดดูได้อย่างเดียว'
+			: 'ครอบครัวนี้ถูกยกเลิกแล้ว จึงเปิดดูได้อย่างเดียว'
+	);
+}
+
 /**
  * Returns a conflict only when assigning an evacuee away from an active household
  * that still has other members. A solo membership can be moved and the repository
@@ -719,6 +717,18 @@ export function deriveHouseholdStatus(memberStayStatuses: readonly StayStatus[])
 		return 'checked_out';
 	}
 	return 'cancelled';
+}
+
+/**
+ * Whether a family is cancelled, and so read-only, once this person leaves it (CR-112 A1): nobody
+ * else is in it, or everyone else is cancelled.
+ */
+export function householdClosesWithout(
+	members: readonly Pick<Evacuee, '_id' | 'current_stay'>[],
+	evacueeId: string
+): boolean {
+	const others = members.filter((m) => m._id !== evacueeId);
+	return deriveHouseholdStatus(others.map((m) => m.current_stay.status)) === 'cancelled';
 }
 
 /**
@@ -2189,6 +2199,32 @@ export function canChangeEvacueeZone(evacuee: Evacuee): boolean {
 	return (ZONE_CHANGE_ELIGIBLE_STATUSES as readonly StayStatus[]).includes(
 		evacuee.current_stay.status
 	);
+}
+
+/** Why a member stays put in a family zone move: their stay status, or already being there. */
+export type ZoneMoveSkipReason = StayStatus | 'same_zone';
+
+export type HouseholdZoneMovePlan = {
+	movers: Evacuee[];
+	skipped: { evacuee: Evacuee; reason: ZoneMoveSkipReason }[];
+};
+
+/** Who a family zone move takes along. Without `zone` yet, only the stay status decides. */
+export function planHouseholdZoneMove(
+	members: readonly Evacuee[],
+	zone?: string
+): HouseholdZoneMovePlan {
+	const plan: HouseholdZoneMovePlan = { movers: [], skipped: [] };
+	for (const evacuee of members) {
+		if (!canChangeEvacueeZone(evacuee)) {
+			plan.skipped.push({ evacuee, reason: evacuee.current_stay.status });
+		} else if (zone && evacuee.current_stay.zone === zone) {
+			plan.skipped.push({ evacuee, reason: 'same_zone' });
+		} else {
+			plan.movers.push(evacuee);
+		}
+	}
+	return plan;
 }
 
 export function canTransferOutEvacuee(evacuee: Evacuee): boolean {
