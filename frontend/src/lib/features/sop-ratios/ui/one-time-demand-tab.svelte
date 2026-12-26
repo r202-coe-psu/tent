@@ -6,6 +6,7 @@
 	import { Badge } from '$lib/components/ui/badge';
 	import { Input } from '$lib/components/ui/input';
 	import { Button } from '$lib/components/ui/button';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import {
 		useItemMasters,
 		useItemCategories,
@@ -17,11 +18,14 @@
 		useLotReservationClaims,
 		projectStockLotBalances
 	} from '$lib/features/operations';
-	import { useItemDistributions } from '$lib/features/distribution';
+	import { useItemDistributionTotals, useItemRecipientsAmong } from '$lib/features/distribution';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { formatQty } from '$lib/utils/qty';
 	import ReceivedByTypeTooltip from './received-by-type-tooltip.svelte';
-	import { useShelterPeopleCounts } from '../application/shelter-people-queries';
+	import {
+		useInShelterEvacueeIds,
+		useShelterPeopleCounts
+	} from '../application/shelter-people-queries';
 	import {
 		buildOneTimeDemandRows,
 		countCurrentRecipients,
@@ -29,6 +33,7 @@
 		coverageBarWidth,
 		formatCoveragePercent,
 		oneTimeItemIds,
+		presentRecipientKeys,
 		sortOneTimeDemandRows,
 		PARTIAL_COVERAGE_PERCENT,
 		type OneTimeDemandRow,
@@ -43,6 +48,7 @@
 	import PackageOpen from '@lucide/svelte/icons/package-open';
 	import Search from '@lucide/svelte/icons/search';
 	import Users from '@lucide/svelte/icons/users';
+	import { toast } from 'svelte-sonner';
 
 	let { shelterCode = '' }: { shelterCode?: string | null } = $props();
 
@@ -57,30 +63,55 @@
 		() => itemMastersQuery.isSuccess
 	);
 	const reservationsQuery = useLotReservationClaims();
-	const recipientsQuery = useItemDistributions(
+	const handedOutQuery = useItemDistributionTotals(
 		() => itemIds,
 		() => itemMastersQuery.isSuccess,
 		() => shelterCode ?? undefined
 	);
 	const peopleQuery = useShelterPeopleCounts(() => shelterCode ?? '');
+	const evacueeIdsQuery = useInShelterEvacueeIds(() => shelterCode ?? '');
+	// Recipient id -> person, for everyone in the shelter now; undefined until they are all known.
+	const presentKeys = $derived.by(() => {
+		// Both are read before the check: a query only reports the fields it was asked for.
+		const counted = peopleQuery.data;
+		const evacueeIds = evacueeIdsQuery.data;
+		if (!counted || !evacueeIds) return undefined;
+		return presentRecipientKeys({
+			evacueeIds,
+			volunteers: counted.volunteersHere,
+			staffNames: counted.staffNames
+		});
+	});
+	const recipientsQuery = useItemRecipientsAmong(
+		() => itemIds,
+		() => [...(presentKeys?.keys() ?? [])],
+		() => itemMastersQuery.isSuccess && presentKeys !== undefined,
+		() => shelterCode ?? undefined
+	);
 
 	const units = $derived(unitsQuery.data ?? []);
 	const people = $derived(peopleQuery.data?.total ?? 0);
 
-	const isLoading = $derived(
-		itemMastersQuery.isLoading ||
-			ledgerQuery.isPending ||
-			reservationsQuery.isLoading ||
-			recipientsQuery.isPending ||
-			peopleQuery.isLoading
-	);
-	const isError = $derived(
-		itemMastersQuery.isError ||
-			ledgerQuery.isError ||
-			reservationsQuery.isError ||
-			recipientsQuery.isError ||
-			peopleQuery.isError
-	);
+	const queries = [
+		itemMastersQuery,
+		ledgerQuery,
+		reservationsQuery,
+		handedOutQuery,
+		peopleQuery,
+		evacueeIdsQuery,
+		recipientsQuery
+	];
+	// `map` reads the field of every query; with `||` the ones after the first true would go
+	// unread, and TanStack never reports a change of a field that was not read.
+	const isError = $derived(queries.map((query) => query.isError).includes(true));
+	const isPending = $derived(queries.map((query) => query.isPending).includes(true));
+	// A query waiting for a failed one stays pending for good, so an error wins over loading.
+	const isLoading = $derived(isPending && !isError);
+
+	const LOAD_ERROR = 'โหลดข้อมูลของแจกครั้งเดียวไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
+	$effect(() => {
+		if (isError) toast.error(LOAD_ERROR);
+	});
 
 	const rows = $derived.by<OneTimeDemandRow[]>(() => {
 		if (isLoading || isError) return [];
@@ -90,10 +121,13 @@
 				people,
 				lots: projectStockLotBalances(ledgerQuery.data ?? []),
 				reservations: reservationsQuery.data ?? [],
-				atCounterByItem: unitsAtCounter(ledgerQuery.data ?? [], recipientsQuery.data ?? []),
+				atCounterByItem: unitsAtCounter(
+					ledgerQuery.data ?? [],
+					Array.from(handedOutQuery.data ?? [], ([item_id, qty]) => ({ item_id, qty }))
+				),
 				receivedByItem: countCurrentRecipients(
 					recipientsQuery.data ?? [],
-					new Map(peopleQuery.data?.recipientKeys ?? [])
+					presentKeys ?? new Map()
 				),
 				now: Date.now()
 			})
@@ -266,11 +300,11 @@
 				<span class="text-sm font-semibold text-slate-700">ประชากรในศูนย์</span>
 				<Users class="h-4 w-4 shrink-0 text-sky-600" aria-hidden="true" />
 			</div>
-			<p class="text-2xl font-bold text-slate-900 tabular-nums xl:text-3xl">
-				{formatQty(people)}
-				<span class="text-sm font-medium text-slate-500">คนทั้งหมด</span>
-			</p>
 			{#if peopleQuery.data}
+				<p class="text-2xl font-bold text-slate-900 tabular-nums xl:text-3xl">
+					{formatQty(people)}
+					<span class="text-sm font-medium text-slate-500">คนทั้งหมด</span>
+				</p>
 				<p class="flex flex-wrap gap-x-2 text-xs text-slate-500">
 					<span class="whitespace-nowrap">
 						ผู้พักพิง <span class="font-semibold tabular-nums"
@@ -288,6 +322,12 @@
 						>
 					</span>
 				</p>
+			{:else if peopleQuery.isError}
+				<p class="text-2xl font-bold text-slate-900 xl:text-3xl" aria-hidden="true">—</p>
+				<p class="text-xs text-red-700">โหลดจำนวนคนไม่สำเร็จ</p>
+			{:else}
+				<Skeleton class="h-8 w-20" />
+				<span class="sr-only">กำลังโหลดจำนวนคน</span>
 			{/if}
 		</div>
 
@@ -326,7 +366,7 @@
 		<Alert.Root variant="destructive" class="border-red-200 px-4 py-3" role="alert">
 			<AlertCircle aria-hidden="true" />
 			<Alert.Description class="text-base">
-				โหลดข้อมูลของแจกครั้งเดียวไม่สำเร็จ กรุณาลองใหม่อีกครั้ง
+				{LOAD_ERROR}
 			</Alert.Description>
 		</Alert.Root>
 	{:else if rows.length === 0}
