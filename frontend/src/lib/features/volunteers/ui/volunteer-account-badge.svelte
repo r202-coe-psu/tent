@@ -31,6 +31,8 @@
 
 	// Badge is a fixed-height, overflow-hidden pill: these may wrap, so they take h-auto.
 	const wrap = 'h-auto max-w-full justify-start gap-1 text-left whitespace-normal';
+	// A badge of several lines is a card, not a pill: the pill's round ends crowd the text.
+	const stacked = `${wrap} flex-col items-start gap-0.5 rounded-lg px-2.5 py-1.5 leading-snug`;
 </script>
 
 <div class="flex flex-wrap items-center gap-1.5" data-testid={testId}>
@@ -108,10 +110,11 @@
 			มีบัญชีแล้ว
 		</Badge>
 		{#each status.roles ?? [] as access (access.role)}
-			<Badge variant="outline" class="{wrap} border-emerald-300 bg-background text-emerald-800">
-				{access.label}
-				<span class="font-normal text-muted-foreground">
-					{access.expiresAt ? `· ถึง ${formatThaiShortDate(access.expiresAt)}` : '· ถาวร'}
+			<!-- Role, then until when, each on its own line rather than wrapping mid-phrase. -->
+			<Badge variant="outline" class="{stacked} border-emerald-300 bg-background text-emerald-800">
+				<span>{access.label}</span>
+				<span class="font-normal whitespace-nowrap text-muted-foreground">
+					{access.expiresAt ? `ถึง ${formatThaiShortDate(access.expiresAt)}` : 'ถาวร'}
 				</span>
 			</Badge>
 		{/each}

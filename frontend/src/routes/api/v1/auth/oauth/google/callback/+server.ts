@@ -88,7 +88,7 @@ export const GET: RequestHandler = async ({ url, fetch, cookies }) => {
 			const user = await findUserByGoogleSubject(claims.sub);
 			const resolved = resolveGoogleLoginUser(user);
 			if (!resolved.ok) {
-				if (resolved.reason === 'missing_salt') loginErrorRedirect('google_login_failed');
+				if (resolved.reason !== 'google_not_linked') loginErrorRedirect('google_login_failed');
 				// CR-141 — not linked yet: offer link-on-first-login instead of an error.
 				setPendingLinkCookie(cookies, {
 					provider: 'google',

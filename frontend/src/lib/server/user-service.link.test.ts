@@ -16,6 +16,7 @@ describe('assessLinkEligibility (CR-141 FR-16)', () => {
 	});
 
 	it('rejects a soft-deleted account (CR-171 FR-8)', () => {
+		expect(assessLinkEligibility({ ...fresh, active: false }, 'admin')).toBe('closed');
 		expect(assessLinkEligibility({ ...fresh, deleted_at: '2026-10-17T00:00:00Z' }, 'admin')).toBe(
 			'deleted'
 		);
