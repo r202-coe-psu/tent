@@ -37,6 +37,7 @@ import Building from '@lucide/svelte/icons/building';
 import UserCog from '@lucide/svelte/icons/user-cog';
 import Database from '@lucide/svelte/icons/database';
 import Warehouse from '@lucide/svelte/icons/warehouse';
+import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Calculator from '@lucide/svelte/icons/calculator';
 import HandHeart from '@lucide/svelte/icons/hand-heart';
 import MapPin from '@lucide/svelte/icons/map-pin';
@@ -286,6 +287,12 @@ export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 				href: resolve('/back-office/kitchen'),
 				icon: ForkSpoon,
 				visibleTo: ({ roles, shelterCode }) => canAccessKitchen(roles, shelterCode)
+			},
+			{
+				label: 'วิเคราะห์ความต้องการ',
+				href: resolve('/back-office/resource-needs'),
+				icon: ChartColumn,
+				visibleTo: ({ roles, shelterCode }) => canViewSupply(roles, shelterCode)
 			}
 		]
 	},

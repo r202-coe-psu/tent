@@ -156,7 +156,15 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 	/** CR-274 §3: the M6 page next to the warehouse — SA, SM, warehouse_staff (not supply_coordinator). */
 	const centralWarehouse = 'สิ่งของจากคลังกลาง';
 	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
-	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', 'คลังสินค้า', 'พารามิเตอร์'];
+	const resourceNeeds = 'วิเคราะห์ความต้องการ';
+	const warehouse = [
+		'คลัง',
+		'บริจาค',
+		'จัดการเบิกจ่ายพัสดุและอาหาร',
+		resourceNeeds,
+		'คลังสินค้า',
+		'พารามิเตอร์'
+	];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
 	const kitchen = 'ครัวและอาหาร';
 	const managerOnly = [
@@ -188,7 +196,7 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		...managerOnly
 	];
 	const withIncidents = (labels: string[]): string[] => {
-		const at = labels.indexOf('ครัวและอาหาร') + 1;
+		const at = labels.indexOf(resourceNeeds) + 1;
 		return [...labels.slice(0, at), incidentLog, auditLog, ...labels.slice(at)];
 	};
 	const scannerDevices = 'จัดการอุปกรณ์';
@@ -207,9 +215,9 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 		expect(visibleLeafLabels(ctx(sh('distribution_staff')))).toEqual(labelsFor());
 	});
 
-	it('donation_staff sees the stock and donation menus only, not distribution or kitchen requisitions (CR-227)', () => {
+	it('donation_staff sees the stock, donation and resource needs menus only, not distribution or kitchen requisitions (CR-227)', () => {
 		expect(visibleLeafLabels(ctx(sh('donation_staff')))).toEqual(
-			labelsFor('คลัง', 'บริจาค', 'คลังสินค้า')
+			labelsFor('คลัง', 'บริจาค', resourceNeeds, 'คลังสินค้า')
 		);
 	});
 
@@ -453,6 +461,15 @@ describe('printer management nav item', () => {
 
 		expect(labels.indexOf('จัดการเครื่องพิมพ์')).toBe(labels.indexOf('จัดการ Kiosk') + 1);
 		expect(printer && !isGroup(printer) && printer.href).toBe('/back-office/printers');
+	});
+});
+
+describe('resource needs nav item (#1765)', () => {
+	it('is the last item of the resource group and opens its own page', () => {
+		const resources = backofficeNavbarGroups.find((g) => g.title === '2. บริหารทรัพยากร');
+		const last = resources?.items.at(-1);
+		expect(last?.label).toBe('วิเคราะห์ความต้องการ');
+		expect(last?.href).toBe('/back-office/resource-needs');
 	});
 });
 

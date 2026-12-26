@@ -75,6 +75,7 @@ const GUARD_OF: Record<string, Guard> = {
 	'/back-office/referrals': requireReferralAccess,
 	'/back-office/onedata/m6': requireCentralWarehouseAccess,
 	'/back-office/supply': requireSupplyView,
+	'/back-office/resource-needs': requireSupplyView,
 	'/back-office/stock-donations': requireDonationAccess,
 	'/back-office/distribution': requireWarehouseAccess,
 	'/back-office/supply?tab=catalog': requireSupplyView,

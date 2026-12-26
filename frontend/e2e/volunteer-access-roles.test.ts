@@ -215,6 +215,7 @@ const MANAGEMENT_PAGES = [
 	'/back-office/volunteers/accounts',
 	'/back-office/referrals',
 	'/back-office/supply',
+	'/back-office/resource-needs',
 	'/back-office/stock-donations',
 	'/back-office/distribution',
 	'/back-office/tickets/kitchen',

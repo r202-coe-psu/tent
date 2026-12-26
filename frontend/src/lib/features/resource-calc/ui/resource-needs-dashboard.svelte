@@ -202,14 +202,8 @@
 </script>
 
 <div class="space-y-4">
-	<!-- Header (same pattern as the food-sphere tab) -->
-	<div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-		<div class="space-y-1">
-			<h2 class="text-lg font-bold text-slate-900 sm:text-xl">วิเคราะห์ความต้องการเสบียง</h2>
-			<p class="max-w-2xl text-sm text-slate-600">
-				ประเมินความต้องการทรัพยากรตามมาตรฐาน Sphere แบบรายวัน — คำนวณจากยอดผู้พักพิงและอัตราส่วน SOP
-			</p>
-		</div>
+	<div class="flex flex-wrap items-center justify-between gap-3">
+		<h2 class="text-lg font-bold text-slate-900 sm:text-xl">ผลวิเคราะห์รายวัน</h2>
 		<CalcStatusBadge {date} />
 	</div>
 
