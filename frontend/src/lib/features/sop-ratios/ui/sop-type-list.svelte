@@ -6,14 +6,12 @@
 
 	let {
 		activeTab = $bindable(),
-		showSphereStandard = true,
 		sphereCount = 20,
 		reqGroupCount,
 		foodSphereCount,
 		replenishmentCount
 	}: {
 		activeTab: SopTabType;
-		showSphereStandard?: boolean;
 		sphereCount?: number;
 		reqGroupCount?: number;
 		foodSphereCount?: number;
@@ -21,18 +19,14 @@
 	} = $props();
 
 	const items = $derived<StaffSideNavItem[]>([
-		...(showSphereStandard
-			? [
-					{
-						id: 'sphere_standard',
-						label: 'ตัวคูณมาตรฐานดำรงชีพ',
-						count: sphereCount,
-						onclick: () => {
-							activeTab = 'sphere_standard';
-						}
-					}
-				]
-			: []),
+		{
+			id: 'sphere_standard',
+			label: 'ตัวคูณมาตรฐานดำรงชีพ',
+			count: sphereCount,
+			onclick: () => {
+				activeTab = 'sphere_standard';
+			}
+		},
 		{
 			id: 'requirement_group',
 			label: 'กลุ่มสำหรับการคำนวณ',

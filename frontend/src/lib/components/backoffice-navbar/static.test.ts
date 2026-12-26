@@ -155,16 +155,8 @@ describe('real backofficeNavbarGroups — visible leaves per role (regression gu
 	const referrals = 'การส่งต่อผู้เข้าพัก';
 	/** CR-274 §3: the M6 page next to the warehouse — SA, SM, warehouse_staff (not supply_coordinator). */
 	const centralWarehouse = 'สิ่งของจากคลังกลาง';
-	/** `พารามิเตอร์` (#845) opens for the same set as the warehouse pages: SA, SM, warehouse_staff, supply_coordinator. */
 	const resourceNeeds = 'วิเคราะห์ความต้องการ';
-	const warehouse = [
-		'คลัง',
-		'บริจาค',
-		'จัดการเบิกจ่ายพัสดุและอาหาร',
-		resourceNeeds,
-		'คลังสินค้า',
-		'พารามิเตอร์'
-	];
+	const warehouse = ['คลัง', 'บริจาค', 'จัดการเบิกจ่ายพัสดุและอาหาร', resourceNeeds, 'คลังสินค้า'];
 	const kitchenTickets = 'เบิกวัตถุดิบครัว';
 	const kitchen = 'ครัวและอาหาร';
 	const managerOnly = [
