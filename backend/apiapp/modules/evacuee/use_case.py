@@ -69,6 +69,10 @@ PUBLIC_SEARCH_VISIBLE_STATUSES = frozenset(
     {"active", "room_confirmed", "temporary_leave", "checked_out"}
 )
 
+#: Public search lists these after everyone still in a shelter (CR-183 FR-A1-3), so people who
+#: left never push a present person past `NAME_RESULT_LIMIT`.
+PUBLIC_SEARCH_LAST_STATUSES = frozenset({"checked_out"})
+
 
 def map_public_status(stay_status: str) -> str:
     return stay_status if stay_status in PUBLIC_STAY_STATUSES else "unknown"
@@ -172,7 +176,9 @@ class EvacueeUseCase:
         Returns people in a shelter or checked out, without their household (CR-183 A1).
         """
         parsed, persons = await self._parse_and_find(
-            raw_query, only_statuses=PUBLIC_SEARCH_VISIBLE_STATUSES
+            raw_query,
+            only_statuses=PUBLIC_SEARCH_VISIBLE_STATUSES,
+            last_statuses=PUBLIC_SEARCH_LAST_STATUSES,
         )
         await self._write_public_audit(
             parsed=parsed,
@@ -197,7 +203,11 @@ class EvacueeUseCase:
         return ExternalSearchResponse(results=results, count=len(results), as_of=datetime.now(UTC))
 
     async def _parse_and_find(
-        self, raw_query: str, *, only_statuses: Collection[str] = ()
+        self,
+        raw_query: str,
+        *,
+        only_statuses: Collection[str] = (),
+        last_statuses: Collection[str] = (),
     ) -> tuple[ParsedSearchQuery, list[PublicPerson]]:
         parsed = parse_search_query(raw_query)
         if parsed is None:
@@ -210,7 +220,9 @@ class EvacueeUseCase:
                     }
                 },
             )
-        return parsed, await self.find_persons(parsed, only_statuses=only_statuses)
+        return parsed, await self.find_persons(
+            parsed, only_statuses=only_statuses, last_statuses=last_statuses
+        )
 
     async def build_results(self, persons: list[PublicPerson]) -> list[SearchResult]:
         """Masked `SearchResult`s for the anonymous public search, in order — no household."""
@@ -317,6 +329,7 @@ class EvacueeUseCase:
         *,
         exclude_statuses: Collection[str] = (),
         only_statuses: Collection[str] = (),
+        last_statuses: Collection[str] = (),
     ) -> list[PublicPerson]:
         """Find up to `NAME_RESULT_LIMIT` people matching a parsed query (shared finder).
 
@@ -326,6 +339,9 @@ class EvacueeUseCase:
         time (CR-166 "sort every case", #736). Callers that must hide a status (EXT-012 drops
         `cancelled`) pass it here rather than filtering the capped list afterwards; the public
         search passes `only_statuses` the same way.
+
+        `last_statuses` only fill the places everyone else leaves free, after them in the list;
+        each group keeps the same sort.
         """
         if parsed.kind == SearchQueryKind.NATIONAL_ID:
             match: dict = {"national_id_hash": national_id_hash(parsed.normalized)}
@@ -342,12 +358,23 @@ class EvacueeUseCase:
         if only_statuses:
             conditions.append({"status": {"$in": list(only_statuses)}})
 
-        return (
-            await PublicPerson.find(*conditions)
-            .sort([("first_name_key", ASCENDING), ("_id", ASCENDING)])
-            .limit(NAME_RESULT_LIMIT)
-            .to_list()
-        )
+        async def find_sorted(*extra: dict, limit: int) -> list[PublicPerson]:
+            return (
+                await PublicPerson.find(*conditions, *extra)
+                .sort([("first_name_key", ASCENDING), ("_id", ASCENDING)])
+                .limit(limit)
+                .to_list()
+            )
+
+        if not last_statuses:
+            return await find_sorted(limit=NAME_RESULT_LIMIT)
+
+        last = list(last_statuses)
+        persons = await find_sorted({"status": {"$nin": last}}, limit=NAME_RESULT_LIMIT)
+        # Mongo reads `limit(0)` as "no limit", so never query for zero places.
+        if free := NAME_RESULT_LIMIT - len(persons):
+            persons += await find_sorted({"status": {"$in": last}}, limit=free)
+        return persons
 
     @staticmethod
     def _name_filter(words: list[str]) -> dict:

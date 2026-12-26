@@ -186,6 +186,8 @@
 							</p>
 							<p class="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
 								<Clock class="h-3 w-3" />
+								<!-- Check-out overwrites `current_stay.since`, so this is then the leave time. -->
+								{#if result.status === 'checked_out'}{t.checkoutTime}{/if}
 								{formatDateTime(result.checked_in_at)}
 							</p>
 							{#if result.status}

@@ -145,6 +145,48 @@ describe('/search consent gate (CR-231)', () => {
 		expect($('details')).toBeNull();
 	});
 
+	it.each([
+		['checked_out', ['ศูนย์ล่าสุดที่เข้าพัก', 'เวลาออกจากศูนย์']],
+		['active', ['อาศัยอยู่ที่ศูนย์พักพิง', 'เวลาลงทะเบียนเข้าพัก']]
+	])('labels the shelter and time for a %s person (CR-183 FR-A1-4)', async (status, labels) => {
+		sessionStorage.setItem(
+			'public-search-consent:v1',
+			JSON.stringify({
+				searcher: { first_name: 'สมชาย', last_name: '', phone: '0812345678' },
+				purpose: 'find_family',
+				consent_accepted: true
+			})
+		);
+		fetchFn.mockImplementation(() =>
+			Promise.resolve({
+				ok: true,
+				status: 200,
+				json: () =>
+					Promise.resolve({
+						results: [
+							{
+								name: 'สมชาย ใจ**',
+								status,
+								shelter_name: 'ศูนย์ทดสอบ',
+								checked_in_at: '2026-12-20T03:00:00Z'
+							}
+						]
+					})
+			})
+		);
+		await render();
+		await search('สมชาย');
+		const all = [
+			'ศูนย์ล่าสุดที่เข้าพัก',
+			'เวลาออกจากศูนย์',
+			'อาศัยอยู่ที่ศูนย์พักพิง',
+			'เวลาลงทะเบียนเข้าพัก'
+		];
+		expect(all.filter((label) => document.body.textContent?.includes(label)).sort()).toEqual(
+			[...labels].sort()
+		);
+	});
+
 	it('cancel closes the dialog, keeps the query and sends nothing', async () => {
 		await render();
 		await search('สมชาย');

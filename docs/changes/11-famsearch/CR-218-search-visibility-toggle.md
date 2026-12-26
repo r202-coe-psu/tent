@@ -3,7 +3,7 @@ id: CR-218
 title: สวิตช์「แสดงในระบบค้นหาญาติ」บนหน้ารายละเอียดผู้เข้าพัก + audit `privacy_change`
 status: approved
 date: 2026-10-31
-updated: 2026-12-23 # 2026-12-23 Amendment A1 proposed (#1092)
+updated: 2026-12-27 # Amendment A1 approved 2026-12-24 (#1092)
 requested_by: owner (สรุป 2026-10-28 บน issue #790)
 decided_by: kong
 layer: volatile
@@ -85,7 +85,7 @@ after: เพิ่ม `privacy_change`
 
 ## Amendment A1 — ศูนย์ปิดแล้ว: ปิดสวิตช์「แสดง」(#1092)
 
-> **สถานะ:** proposed 2026-12-23 · รอ owner approve · เลือกทาง (ก) ของ D-1 · ไม่แก้ worker, CR-183, schema หรือ `schema_v`
+> **สถานะ:** approved 2026-12-24 โดย kong (proposed 2026-12-23) · เลือกทาง (ก) ของ D-1 · ไม่แก้ worker, CR-183, schema หรือ `schema_v`
 
 - **FR-A1-1** — ศูนย์ `operation_status = closed` และผู้เข้าพักถูกซ่อนอยู่ → สวิตช์ต้องกดไม่ได้ และแสดงข้อความ `ศูนย์ปิดแล้ว จึงเปิดแสดงในระบบค้นหาญาติไม่ได้`
 - **FR-A1-2** — ศูนย์ปิดแล้วและผู้เข้าพักแสดงอยู่ → ซ่อนได้ตามเดิม โดย dialog ยืนยันต้องเตือนว่า `ศูนย์ปิดแล้ว ถ้าซ่อนแล้วจะเปิดแสดงกลับไม่ได้จนกว่าจะเปิดศูนย์อีกครั้ง`
@@ -119,6 +119,7 @@ N/A — เพิ่มค่า enum อย่างเดียว ไม่�
 - 2026-11-01 — approved โดย kong พร้อม D-1
 
 - 2026-12-23 — proposed Amendment A1 (#1092): เลือกทาง (ก) ของ D-1
+- 2026-12-24 — **approved** Amendment A1 โดย kong
 
 ### D-1 — ศูนย์ที่ปิดแล้ว ✅
 

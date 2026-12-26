@@ -108,6 +108,33 @@ describe('FamilySearchModal consent gate (CR-231)', () => {
 		});
 	});
 
+	it.each([
+		['checked_out', true],
+		['active', false]
+	])('labels the time of a %s person as the leave time: %s', async (status, labelled) => {
+		fetchFn.mockImplementation(() =>
+			Promise.resolve({
+				ok: true,
+				status: 200,
+				json: () =>
+					Promise.resolve({
+						results: [
+							{
+								name: 'สมชาย ใจ**',
+								status,
+								shelter_name: 'ศูนย์ทดสอบ',
+								checked_in_at: '2026-12-20T03:00:00Z'
+							}
+						]
+					})
+			})
+		);
+		await search('สมชาย');
+		await fillAndConfirm();
+		expect(document.body.textContent).toContain('สมชาย ใจ**');
+		expect(document.body.textContent?.includes('เวลาออกจากศูนย์')).toBe(labelled);
+	});
+
 	it('requires the reason when the purpose is other', async () => {
 		await search('สมชาย');
 		await setValue('#consent-first-name', 'สมชาย');

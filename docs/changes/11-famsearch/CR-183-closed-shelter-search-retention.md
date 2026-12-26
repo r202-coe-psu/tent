@@ -3,7 +3,7 @@ id: CR-183
 title: ศูนย์ปิด — คงข้อมูลคนใน public search ไว้ตามระยะ retention พร้อมระบุ "ศูนย์อพยพปิดแล้ว"
 status: approved
 date: 2026-10-21
-updated: 2026-12-23 # Amendment A1 proposed
+updated: 2026-12-27 # Amendment A1 approved
 requested_by: feedback หน้างาน (ค้นหาคน public ข้อ 1.1.1 / 1.1.2) — GitHub #644, #645
 decided_by: kong
 layer: volatile # rule retention/privacy · FR-7/FR-8 แตะ listener scope ของ sync worker (stable core ตาม CLAUDE.md) — kong ยืนยันขอบเขตนี้แล้ว (D-4, 2026-10-22); ดู Impact
@@ -155,13 +155,17 @@ affects:
 
 ## Amendment A1 — public search แสดงคนที่เช็คเอาต์แล้ว (#1092)
 
-> **สถานะ:** proposed 2026-12-23 · รอ owner approve · แก้ decision sync 2026-11-24 เฉพาะ `checked_out`
+> **สถานะ:** approved โดย kong — FR-A1-1/2 เมื่อ 2026-12-24, FR-A1-3/4 บันทึก 2026-12-27 (proposed 2026-12-23) · แก้ decision sync 2026-11-24 เฉพาะ `checked_out`
 
 - **FR-A1-1** — `POST /public/v1/occupants` ต้องคืนคนที่ `checked_out` และเปิด「แสดงในระบบค้นหาญาติ」(`privacy.search_excluded` ไม่เป็น `true`) ทั้งศูนย์ที่เปิดและปิด เพิ่มจาก `active` / `room_confirmed` / `temporary_leave`
 - **FR-A1-2** — สถานะอื่นยังถูกซ่อน · ไม่คืน `family_members` · ระยะ retention ตาม FR-2 / FR-3 เดิม · `/external/v1/*` ไม่เปลี่ยน
+- **FR-A1-3** — `POST /public/v1/occupants` ต้องเรียงคนที่ยังอยู่ในศูนย์ (`active` / `room_confirmed` / `temporary_leave`) ก่อน `checked_out` และตัด 10 ผลหลังเรียงแล้ว · ภายในแต่ละกลุ่มเรียง `first_name_key, _id` ตามเดิม
+- **FR-A1-4** — ผลค้นหาของคนที่ `checked_out` ต้องไม่บอกว่ายังพักอยู่ และไม่แสดงเวลาออกเป็นเวลาเข้าพัก: หน้า `/search` ใช้ `ศูนย์ล่าสุดที่เข้าพัก` และ `เวลาออกจากศูนย์` · modal หน้าแรกกำกับเวลาด้วย `เวลาออกจากศูนย์` (`checked_in_at` ของคนกลุ่มนี้คือเวลาเช็คเอาต์ เพราะการเช็คเอาต์เขียนทับ `current_stay.since`)
 
 ## Decision log
 
+- 2026-12-27 — เพิ่ม FR-A1-3 / FR-A1-4 จากรีวิว PR #1772 — **approved** โดย kong
+- 2026-12-24 — **approved** Amendment A1 (FR-A1-1 / FR-A1-2) โดย kong
 - 2026-12-23 — proposed Amendment A1
 
 - 2026-10-21 — proposed (จาก #644, #645)

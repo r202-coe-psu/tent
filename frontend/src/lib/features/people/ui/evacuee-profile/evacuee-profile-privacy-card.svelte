@@ -19,6 +19,7 @@
 		profileHref,
 		readonly,
 		shelterStatus,
+		shelterLoadFailed = false,
 		getAuthorContext
 	}: {
 		evacuee: Evacuee;
@@ -27,8 +28,10 @@
 		/** Profile URL of another evacuee, on the same surface as this page. */
 		profileHref: (evacueeId: string) => string;
 		readonly: boolean;
-		/** The shelter's operation status; `undefined` while it loads. */
+		/** The shelter's operation status; `undefined` while it loads or when loading failed. */
 		shelterStatus: string | null | undefined;
+		/** Explains a switch blocked because the shelter could not be read. */
+		shelterLoadFailed?: boolean;
 		getAuthorContext: () => AuthorContext;
 	} = $props();
 
@@ -99,6 +102,8 @@
 	</ConsentRecord>
 	{#if closed && !visible}
 		<p class="mt-3 text-sm text-slate-500">{t.closedShowBlocked}</p>
+	{:else if showBlocked && shelterLoadFailed}
+		<p class="mt-3 text-sm text-slate-500">{t.shelterLoadFailed}</p>
 	{/if}
 </EvacueeProfileCard>
 

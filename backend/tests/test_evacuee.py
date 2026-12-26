@@ -820,6 +820,37 @@ async def test_evacuee_name_search_breaks_first_name_ties_by_id(
     assert await _search_names(client, auth_headers, "สมศรี ใจดี") == expected
 
 
+@pytest.mark.parametrize("present_count", [1, 10])
+async def test_public_search_lists_present_people_before_checked_out(
+    client: AsyncClient,
+    db_client: AsyncMongoClient,
+    settings: Settings,
+    auth_headers: dict[str, str],
+    present_count: int,
+):
+    """CR-183 FR-A1-3: 12 checked-out namesakes registered earlier never hide a present person."""
+    people = [(f"evacuee:a{index:02d}", "checked_out") for index in range(1, 13)]
+    people += [(f"evacuee:b{index:02d}", "active") for index in range(1, present_count + 1)]
+    for person_id, stay_status in people:
+        await _insert_person(
+            db_client,
+            settings,
+            {
+                "_id": person_id,
+                "shelter_code": "SH001",
+                "first_name": "สมชาย",
+                "last_name_masked": person_id[-3:],
+                "search_excluded": False,
+                "status": stay_status,
+                "updated_at": datetime.now(UTC),
+            },
+        )
+
+    expected = [f"สมชาย b{index:02d}" for index in range(1, present_count + 1)]
+    expected += [f"สมชาย a{index:02d}" for index in range(1, 11 - present_count)]
+    assert await _search_names(client, auth_headers, "สมชาย") == expected
+
+
 # ─── ID search is sorted too (#736 decision 5, CR-166 "sort every case") ───────────────────
 #
 # National-ID / passport / phone searches used to return Mongo's natural order, so which 10 of

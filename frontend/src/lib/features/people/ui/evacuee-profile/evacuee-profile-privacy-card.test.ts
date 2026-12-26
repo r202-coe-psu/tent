@@ -56,12 +56,15 @@ function renderCard(
 		searchExcluded = false,
 		consent,
 		householdMembers,
-		shelterStatus = 'open'
+		shelterStatus = 'open',
+		shelterLoadFailed
 	}: {
 		searchExcluded?: boolean;
 		consent?: EvacueeConsent;
 		householdMembers?: Evacuee[];
-		shelterStatus?: string;
+		/** `null` stands for "not loaded": `undefined` would pick the default. */
+		shelterStatus?: string | null;
+		shelterLoadFailed?: boolean;
 	} = {}
 ) {
 	const previous = langState.current;
@@ -73,7 +76,8 @@ function renderCard(
 				householdMembers,
 				profileHref: (id: string) => `/profile/${id}`,
 				readonly: false,
-				shelterStatus,
+				shelterStatus: shelterStatus ?? undefined,
+				shelterLoadFailed,
 				getAuthorContext: () => ({ shelterCode: 'SH001', createdBy: 'staff-1' })
 			}
 		}).body;
@@ -229,6 +233,26 @@ describe('EvacueeProfilePrivacyCard', () => {
 		const body = renderCard('th', { searchExcluded: true, shelterStatus: 'closed' });
 		expect(isDisabled(body)).toBe(true);
 		expect(body).toContain('ศูนย์ปิดแล้ว จึงเปิดแสดงในระบบค้นหาญาติไม่ได้');
+	});
+
+	it('says why showing is blocked when the shelter could not be loaded', () => {
+		const reason = 'โหลดข้อมูลศูนย์ไม่สำเร็จ';
+		const failed = { shelterStatus: null, shelterLoadFailed: true };
+
+		const hidden = renderCard('th', { ...failed, searchExcluded: true });
+		expect(isDisabled(hidden)).toBe(true);
+		expect(hidden).toContain(reason);
+
+		// Still loading: blocked, but nothing has gone wrong yet.
+		const loading = renderCard('th', { shelterStatus: null, searchExcluded: true });
+		expect(isDisabled(loading)).toBe(true);
+		expect(loading).not.toContain(reason);
+
+		// Hiding needs no shelter data; a failed refetch keeps the status already loaded.
+		expect(renderCard('th', failed)).not.toContain(reason);
+		expect(
+			renderCard('th', { searchExcluded: true, shelterStatus: 'open', shelterLoadFailed: true })
+		).not.toContain(reason);
 	});
 
 	it('still allows hiding in a closed shelter, and showing in an open one', () => {

@@ -30,8 +30,10 @@ export const PUBLIC_SEARCH_I18N = {
 		statusMoved: 'ย้ายศูนย์พักพิงแล้ว',
 		statusLeft: 'ออกจากศูนย์แล้ว (กลับบ้าน/ส่งต่อ)',
 		stayingAt: 'อาศัยอยู่ที่ศูนย์พักพิง',
+		lastStayedAt: 'ศูนย์ล่าสุดที่เข้าพัก',
 		origin: 'ภูมิลำเนาเดิม',
 		checkinTime: 'เวลาลงทะเบียนเข้าพัก',
+		checkoutTime: 'เวลาออกจากศูนย์',
 		notSpecifiedTime: 'ไม่ระบุเวลา',
 		shelterClosed: 'ศูนย์พักพิงปิดแล้ว',
 		safeInShelter: 'ปลอดภัยอยู่ในศูนย์',
@@ -101,8 +103,10 @@ export const PUBLIC_SEARCH_I18N = {
 		statusMoved: 'Moved Shelter',
 		statusLeft: 'Left Shelter (Home/Referred)',
 		stayingAt: 'Staying at',
+		lastStayedAt: 'Last stayed at',
 		origin: 'Origin Address',
 		checkinTime: 'Check-in Time',
+		checkoutTime: 'Check-out Time',
 		notSpecifiedTime: 'Time not specified',
 		shelterClosed: 'Shelter closed',
 		safeInShelter: 'Safe in Shelter',
@@ -167,6 +171,7 @@ export const PUBLIC_FAMILY_SEARCH_I18N = {
 		genderUnspecified: 'ไม่ระบุ',
 		noShelter: 'ไม่ระบุศูนย์',
 		noTime: 'ไม่ระบุเวลา',
+		checkoutTime: 'เวลาออกจากศูนย์',
 		timeSuffix: ' น.'
 	},
 	en: {
@@ -193,6 +198,7 @@ export const PUBLIC_FAMILY_SEARCH_I18N = {
 		genderUnspecified: 'Unspecified',
 		noShelter: 'Shelter not specified',
 		noTime: 'Time not specified',
+		checkoutTime: 'Check-out Time',
 		timeSuffix: ''
 	}
 } as const;

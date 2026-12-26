@@ -1134,6 +1134,7 @@
 								profileHref={memberProfileHref}
 								readonly={profileReadonly}
 								shelterStatus={shelterQuery.data && resolveOperationStatus(shelterQuery.data)}
+								shelterLoadFailed={shelterQuery.isError}
 								{getAuthorContext}
 							/>
 						{/if}
