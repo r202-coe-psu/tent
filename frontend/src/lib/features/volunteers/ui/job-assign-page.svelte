@@ -632,7 +632,7 @@
 				<div class="min-w-0 space-y-1.5 md:col-span-2 lg:col-span-1">
 					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Target class="h-3.5 w-3.5 shrink-0" />
-						ตัวกรองความตรงของทักษะ:
+						ตัวกรองความตรงของทักษะ
 					</p>
 					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
 						<Button
@@ -662,7 +662,7 @@
 				<div class="min-w-0 space-y-1.5">
 					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<Timer class="h-3.5 w-3.5 shrink-0" />
-						ตัวกรองความพร้อมในกะ:
+						ตัวกรองความพร้อมในกะ
 					</p>
 					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
 						<Button
@@ -694,7 +694,7 @@
 				<div class="min-w-0 space-y-1.5">
 					<p class="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
 						<ShieldCheck class="h-3.5 w-3.5 shrink-0" />
-						ตัวกรองสิทธิ์/การยืนยันตัวตน:
+						ตัวกรองสิทธิ์/การยืนยันตัวตน
 					</p>
 					<div class="flex w-full min-w-0 flex-wrap gap-1 rounded-xl bg-muted p-1">
 						<Button

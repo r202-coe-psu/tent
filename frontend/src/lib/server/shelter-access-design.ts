@@ -384,7 +384,7 @@ export const PEOPLE_MANGO_INDEXES = [
 
 /**
  * Mango index definitions required by `stock_ledger` `_find` lookups on a *shelter* DB
- * (CR-059 T-13) — `TransferServerRepository.assertSufficientStock`'s `item_id: { $in }`
+ * (CR-059 T-13) — `TransferServerRepository.assertSufficientStock`'s per-item `item_id`
  * balance check and `ledgerAlreadyWritten`'s `ref_id` + `item_id` + `reason` idempotency
  * check. `stock_ledger` is append-only (grows unbounded), so without these, both queries
  * fall back to a full DB scan as a shelter's ledger history grows.
