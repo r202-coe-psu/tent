@@ -168,11 +168,17 @@ async function fetchMovementTotals(
 	return { checkin, checkout };
 }
 
-async function demographicsForShelter(code: string): Promise<{
+function demographicsReadError(code: string, res: { status: number; data: unknown }): ServiceError {
+	return serviceErrorFromCouch(`read demographics of "${code}"`, res.status, res.data);
+}
+
+/** A failed read throws, so its people are never missing from the age / country totals (#1741). */
+async function demographicsForShelter(master: ShelterMaster): Promise<{
 	age_groups: ReturnType<typeof emptyAgeGroups>;
 	countries: Record<string, number>;
 	age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>>;
 }> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const ageGroups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
@@ -203,11 +209,18 @@ async function demographicsForShelter(code: string): Promise<{
 		return { age_groups: ageGroups, countries, age_by_country: ageByCountry };
 	}
 
+	if (crossRes.status !== 404) throw demographicsReadError(code, crossRes);
+
 	// Stale shelter DB (view manifest < v9): independent views, no per-country age cross-tab.
 	const [ageRes, countryRes] = await Promise.all([
 		adminRaw(`/${db}/_design/app/_view/demographics_by_age?group=true`, 'GET'),
 		adminRaw(`/${db}/_design/app/_view/demographics_by_country?group=true`, 'GET')
 	]);
+	for (const res of [ageRes, countryRes]) {
+		// An external shelter is provisioned with no views at all (CR-252 FR-11).
+		if (res.status === 404 && isExternalShelter(master)) continue;
+		if (res.status >= 400) throw demographicsReadError(code, res);
+	}
 	if (ageRes.status < 400) {
 		const rows = (ageRes.data as { rows?: { key: number | null; value: number }[] })?.rows ?? [];
 		for (const row of rows) {
@@ -554,7 +567,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 	const age_groups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
 	const age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>> = {};
-	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master.code)));
+	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master)));
 	for (const part of parts) {
 		for (const key of Object.keys(age_groups) as (keyof typeof age_groups)[]) {
 			age_groups[key] += part.age_groups[key];

@@ -212,6 +212,36 @@ describe('buildOverviewDemographics (#1502)', () => {
 		expect(Object.values(out.age_groups).reduce((a, b) => a + b, 0)).toBe(5);
 		expect(out.age_by_country).toEqual({});
 	});
+
+	/** A answers; every demographics view of B whose name contains `view` answers `status`. */
+	function demographicsOfB(view: string, status: number, b: Record<string, unknown> = {}) {
+		listShelterMasters.mockResolvedValue([master('A', 10), { ...master('B', 10), ...b }]);
+		adminRaw.mockImplementation(async (path: string) => {
+			const crossTab = path.includes('demographics_by_country_age');
+			if (path.includes('/shelter_b/') && path.includes('demographics')) {
+				if (path.includes(view)) return { status, data: null };
+				if (crossTab) return { status: 404, data: null };
+			}
+			const rows = crossTab ? [{ key: ['TH', 1990], value: 3 }] : [];
+			return { status: 200, data: { rows } };
+		});
+	}
+
+	it.each([
+		['the cross-tab view fails', 'demographics_by_country_age', 500],
+		['every view is missing', 'demographics', 404],
+		['the fallback age view fails', 'demographics_by_age', 500],
+		['the fallback country view fails', 'demographics_by_country?', 500]
+	])('rejects instead of leaving a shelter out when %s (#1741)', async (_label, view, status) => {
+		demographicsOfB(view, status);
+		await expect(buildOverviewDemographics(filters())).rejects.toThrow(String(status));
+	});
+
+	it('counts an external shelter without the views as empty', async () => {
+		demographicsOfB('demographics', 404, { is_external: true });
+		const out = await buildOverviewDemographics(filters());
+		expect(out.countries).toEqual({ TH: 3 });
+	});
 });
 
 describe('buildPreRegistrationsList paging (#1502)', () => {
