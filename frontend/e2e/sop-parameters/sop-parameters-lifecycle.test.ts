@@ -57,7 +57,7 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 		await test.step('SA creates a new master profile (saved but not promoted)', async () => {
 			await switchAccount(page, scenario.sa);
 			await page.getByRole('button', { name: 'สร้าง Master Profile', exact: true }).click();
-			const dialog = page.getByRole('dialog');
+			const dialog = page.getByRole('dialog', { name: 'Master SOP Profile ใหม่' });
 			await dialog.getByLabel(/ชื่อ Master Profile/).fill(name);
 			await dialog.getByLabel('ก๊อกน้ำ', { exact: true }).fill('70');
 			await dialog.getByRole('button', { name: 'สร้าง Profile' }).click();
@@ -81,7 +81,7 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 
 		await test.step('Edit form blocks save until a ratio changes and a reason is given', async () => {
 			await page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' }).click();
-			const dialog = page.getByRole('dialog');
+			const dialog = page.getByRole('dialog', { name });
 			const save = dialog.getByRole('button', { name: 'บันทึกเวอร์ชันใหม่' });
 			const reason = dialog.getByLabel(/เหตุผลในการแก้ไข/);
 
@@ -128,7 +128,10 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 			await expect(entries.nth(1)).toContainText(/v1\s*•\s*ปัจจุบัน/);
 			expect(await activeProfileId()).toBe(v1Id);
 
-			await page.getByRole('button', { name: 'Close' }).click();
+			await page
+				.getByRole('dialog', { name: /^ประวัติการแก้ไข/ })
+				.getByRole('button', { name: 'Close' })
+				.click();
 			await expect(ratioRow(page, 'ก๊อกน้ำ')).toContainText('70');
 		});
 	});
@@ -168,7 +171,7 @@ test('Journey B: manager overrides SH001, staff sees it, manager cancels it', as
 
 		await test.step('Manager edits the override into a new version', async () => {
 			await page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' }).click();
-			const dialog = page.getByRole('dialog');
+			const dialog = page.getByRole('dialog', { name: master.name as string });
 			await expect(dialog.getByText('แก้ไข Override SOP Profile')).toBeVisible();
 			await dialog.getByLabel('ก๊อกน้ำ', { exact: true }).fill('60');
 			await dialog.getByLabel(/เหตุผลในการแก้ไข/).fill('E2E ก๊อกน้ำชั่วคราวเพิ่ม');

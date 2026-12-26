@@ -12,7 +12,6 @@ import {
 	seedSecurityQuestion,
 	SA_ROLES,
 	SM_SH001_ROLES,
-	STAFF_SH001_ROLES,
 	type CouchDocument,
 	type TestUser
 } from '../helpers/couch';
@@ -22,8 +21,9 @@ export const SHELTER_CODE = 'SH001';
 export const SHELTER_DB = 'shelter_sh001';
 export const CATALOG_DB = 'catalog';
 export const POINTER_ID = 'sop_profile_active:global';
-export const BACK_OFFICE_SOP_PATH = '/back-office/sop-parameters';
+export const RESOURCE_NEEDS_PATH = '/back-office/resource-needs';
 export const SYSTEM_SOP_PATH = '/system-management/sop-parameters';
+const WAREHOUSE_SH001_ROLES = ['shelter:SH001', 'SH001:warehouse_staff'];
 const SHELTER_STORAGE_KEY = 'tent.activeShelterCode';
 const CLEANUP_PASSES = 3;
 
@@ -67,7 +67,7 @@ export async function createSopScenario(label: string): Promise<SopScenario> {
 		suffix,
 		sa: await createScenarioUser(namespace, 'sa', SA_ROLES),
 		manager: await createScenarioUser(namespace, 'sm', SM_SH001_ROLES),
-		staff: await createScenarioUser(namespace, 'staff', STAFF_SH001_ROLES),
+		staff: await createScenarioUser(namespace, 'staff', WAREHOUSE_SH001_ROLES),
 		pointerSnapshot: await getDocument(CATALOG_DB, POINTER_ID),
 		ownedDocumentIds: new Set()
 	};
@@ -235,7 +235,7 @@ export async function foreignActiveOverrides(scenario: SopScenario): Promise<Cou
 export async function switchAccount(
 	page: Page,
 	user: ScenarioUser,
-	path = BACK_OFFICE_SOP_PATH
+	path = RESOURCE_NEEDS_PATH
 ): Promise<void> {
 	await clearSession(page);
 	await injectSession(page, user, user.session);
@@ -244,6 +244,11 @@ export async function switchAccount(
 		SHELTER_CODE
 	] as const);
 	await page.goto(path);
+	if (path === RESOURCE_NEEDS_PATH) {
+		await page
+			.getByRole('button', { name: /^(ตั้งค่า|ดู)พารามิเตอร์$/ })
+			.click({ timeout: 15_000 });
+	}
 	await expect(page.getByRole('heading', { name: 'ตัวแปรมาตรฐาน Sphere' })).toBeVisible({
 		timeout: 15_000
 	});

@@ -83,7 +83,7 @@ const ROLE_ACCESS: RoleAccess[] = [
 		role: 'registration_staff',
 		portalDepartments: ['registration'],
 		allowed: ['/onsite/people', '/onsite/scan-check-in-out', '/back-office/evacuee-management'],
-		forbidden: ['/back-office/supply', '/back-office/kitchen', '/back-office/sop-parameters']
+		forbidden: ['/back-office/supply', '/back-office/kitchen', '/back-office/resource-needs']
 	},
 	{
 		role: 'triage_staff',
@@ -105,7 +105,7 @@ const ROLE_ACCESS: RoleAccess[] = [
 		role: 'kitchen_staff',
 		portalDepartments: ['kitchen'],
 		allowed: ['/back-office/kitchen', '/back-office/tickets/kitchen'],
-		forbidden: ['/back-office/supply', '/back-office/sop-parameters']
+		forbidden: ['/back-office/supply', '/back-office/resource-needs']
 	},
 	{
 		role: 'supply_coordinator',
@@ -118,8 +118,7 @@ const ROLE_ACCESS: RoleAccess[] = [
 			'/back-office/supply',
 			'/back-office/stock-donations',
 			'/back-office/tickets/kitchen',
-			// #845: the SOP parameters page opens for the warehouse side (read-only for SC, CR-235).
-			'/back-office/sop-parameters'
+			'/back-office/resource-needs'
 		],
 		// M6 D2: supply_coordinator is not warehouse_staff for the central warehouse request.
 		forbidden: ['/back-office/kitchen', '/back-office/onedata/m6'],
@@ -136,7 +135,7 @@ const ROLE_ACCESS: RoleAccess[] = [
 			'/back-office/distribution',
 			'/back-office/tickets/kitchen',
 			'/back-office/onedata/m6',
-			'/back-office/sop-parameters'
+			'/back-office/resource-needs'
 		],
 		forbidden: ['/back-office/kitchen', '/back-office/referrals']
 	},
@@ -145,19 +144,14 @@ const ROLE_ACCESS: RoleAccess[] = [
 		// and transfer stay closed to it (the warehouse side keeps them).
 		role: 'donation_staff',
 		portalDepartments: ['supply'],
-		allowed: ['/back-office/supply', '/back-office/stock-donations'],
-		forbidden: [
-			'/back-office/distribution',
-			'/back-office/tickets/kitchen',
-			'/back-office/kitchen',
-			'/back-office/sop-parameters'
-		]
+		allowed: ['/back-office/supply', '/back-office/stock-donations', '/back-office/resource-needs'],
+		forbidden: ['/back-office/distribution', '/back-office/tickets/kitchen', '/back-office/kitchen']
 	},
 	{
 		role: 'distribution_staff',
 		portalDepartments: ['supply'],
 		allowed: ['/onsite/distribution'],
-		forbidden: ['/back-office/supply', '/back-office/distribution', '/back-office/sop-parameters']
+		forbidden: ['/back-office/supply', '/back-office/distribution', '/back-office/resource-needs']
 	},
 	{
 		role: 'kiosk_staff',
@@ -215,6 +209,7 @@ const MANAGEMENT_PAGES = [
 	'/back-office/volunteers/accounts',
 	'/back-office/referrals',
 	'/back-office/supply',
+	'/back-office/resource-needs',
 	'/back-office/stock-donations',
 	'/back-office/distribution',
 	'/back-office/tickets/kitchen',
@@ -227,9 +222,7 @@ const MANAGEMENT_PAGES = [
 	'/back-office/kiosks',
 	'/back-office/kiosks/banners',
 	'/back-office/printers',
-	'/back-office/master-data',
-	// #845: SA, SM, warehouse_staff and supply_coordinator
-	'/back-office/sop-parameters'
+	'/back-office/master-data'
 ];
 
 /**

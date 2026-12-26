@@ -62,11 +62,17 @@
 <div
 	transition:fly={{ x: 448, duration: 250 }}
 	class="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col bg-white shadow-2xl"
+	role="dialog"
+	aria-modal="true"
+	aria-labelledby="sop-version-history-title"
 >
 	<!-- Header -->
 	<div class="flex items-start justify-between border-b border-black/[0.06] px-6 py-5">
 		<div>
-			<p class="text-2xs font-black tracking-wider text-brand uppercase">
+			<p
+				id="sop-version-history-title"
+				class="text-2xs font-black tracking-wider text-brand uppercase"
+			>
 				ประวัติการแก้ไข {isMaster ? 'Master' : 'Override'}
 			</p>
 			<h3 class="mt-0.5 text-lg font-bold text-slate-900">{profile.name}</h3>
