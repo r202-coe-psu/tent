@@ -3,7 +3,7 @@ id: CR-221 # renumbered from draft-coordinator-grant-edit-and-roles
 title: ผู้ประสานงานจิตอาสาจัดการบัญชีจิตอาสาได้ครบวงจร — 10 ตำแหน่ง, แก้สิทธิ์, หน้าบัญชีจิตอาสา, พากลับมา, สถานะใน portal และ 1 บัญชีใช้ได้หลายศูนย์
 status: approved
 date: 2026-10-30
-updated: 2026-12-25 # Amendment A3 approved (#1077, PR #1612) · 2026-12-22 Decision log: VC ออกหลายตำแหน่งต่อศูนย์ (proposed, #1755)
+updated: 2026-12-26 # 2026-12-26 A3-7 / A3-8 / A3-10 บันทึกกฎรหัสผ่านของบัญชีที่ปิด (รอ Team Lead รับทราบ) · Amendment A3 approved (#1077, PR #1612) · 2026-12-22 Decision log: VC ออกหลายตำแหน่งต่อศูนย์ (proposed, #1755)
 requested_by: "@mhapong จากการทดสอบ CR-213 บน develop (2026-10-30) — #1044, #1045"
 decided_by: Soravit Sukkarn (Team Lead)
 decision_date: 2026-11-01
@@ -22,7 +22,7 @@ affects:
   - frontend/src/lib/features/users (ui/user-form.svelte: ซ่อน / ปิดสวิตช์ `active` สำหรับ SM เมื่อบัญชีเป็นจิตอาสา — FR-23; ฟอร์มนี้เป็น checkbox หลาย role อยู่แล้ว ไม่ต้องแก้ตาม Amendment A1)
   - **Amendment A1:** frontend/src/lib/features/volunteers/ui/volunteer-card.svelte (A1-6 ปุ่มปิดโปรไฟล์ของ VC), frontend/src/lib/server/user-service.ts (`grantCoordinatorRole`: ออก grant ข้าง role ถาวรของ SM ได้; `updateUser` / `createOrMergeUser`: audit `role_grant.permanent_issued` — A1-8), frontend/src/lib/features/volunteers/ui/volunteer-access-dialog.svelte (FR-16 ใหม่, แถว FR-9 บัญชีที่มีแค่ role ถาวร), frontend/src/lib/features/volunteers/application/volunteer-access.ts (A1-4: ตัดเงื่อนไข `existing.roles.length !== 2` ของเส้นทางการ์ดของ SM), frontend/src/routes/api/v1/users/+server.ts (A1-7: `PUT` เรียก `assertVolunteerVerifiedForAccess` เมื่อเพิ่ม role), frontend/src/lib/server/user-service.role-grants.test.ts, volunteer-access-dialog.dom.test.ts, volunteer-access.test.ts
   - **Amendment A1 (เอกสาร):** docs/data/api-contract.md §2.6 (แถว error `403 FORBIDDEN` ของ `POST /api/v1/volunteer-access`: role ซ้ำกับ role ถาวรของ SM; `PUT /api/v1/users` ตรวจการยืนยันตัวตนเมื่อเพิ่ม role — A1-7), docs/data/schema.md §2.12 `audit` (reason ใหม่ `role_grant.permanent_issued` — A1-8; ไม่ bump `schema_v`), docs/changes/06-A-volunteer/CR-213-coordinator-limited-access-grant.md (ใส่หมายเหตุ "แก้โดย CR-221 Amendment A1" ที่ FR-7, FR-10, AC-3, AC-6 และ TL;DR; FR-5 เป็นฐานของ 403 ใน A1-2 ไม่เปลี่ยนข้อความ), docs/prd/role-permission-matrix.md (แถว VC §1 และ User Management), docs/changes/_index.md (แถว CR-213, CR-221)
-  - **Amendment A3:** frontend/src/routes/api/v1/me/access-notice/+server.ts (ใหม่), frontend/src/lib/features/volunteers/server/my-access-notice.ts (ใหม่), frontend/src/lib/features/me/{domain/access-notice.ts, ui/my-access-notice.svelte, application, data}, frontend/src/lib/features/portal/ui/portal-menu.svelte, frontend/src/routes/(protected)/portal/+page.svelte, frontend/src/lib/features/volunteers/domain/volunteer-access-status.ts, ui/volunteer-filter-bar.svelte, ui/people-tab.svelte, frontend/src/lib/features/volunteers/ui/volunteer-account-badge.svelte (A3-6), frontend/src/lib/server/user-service.ts (A3-7: `updateUser` ถอน role / grant เมื่อปิดบัญชี), frontend/src/lib/features/volunteers/ui/volunteer-access-actions.svelte (A3-9), frontend/scripts/ (A3-10 script migration ใหม่), docs/data/api-contract.md (`GET /api/v1/me/access-notice`, `PUT /api/v1/users` field `active`), docs/data/schema.md (§2.12 audit `role_grant.revoked` เพิ่ม `context.cause: account_disabled`)
+  - **Amendment A3:** frontend/src/routes/api/v1/me/access-notice/+server.ts (ใหม่), frontend/src/lib/features/volunteers/server/my-access-notice.ts (ใหม่), frontend/src/lib/features/me/{domain/access-notice.ts, ui/my-access-notice.svelte, application, data}, frontend/src/lib/features/portal/ui/portal-menu.svelte, frontend/src/routes/(protected)/portal/+page.svelte, frontend/src/lib/features/volunteers/domain/volunteer-access-status.ts, ui/volunteer-filter-bar.svelte, ui/people-tab.svelte, frontend/src/lib/features/volunteers/ui/volunteer-account-badge.svelte (A3-6), frontend/src/lib/server/user-service.ts (A3-7: `updateUser` ถอน role / grant เมื่อปิดบัญชี), frontend/src/lib/features/volunteers/ui/volunteer-access-actions.svelte (A3-9), frontend/scripts/ (A3-10 script migration ใหม่), frontend/src/lib/server/{google-oauth.ts, thaid-oauth.ts} + routes/api/v1/auth/oauth/{google,thaid}/callback (A3-7 บัญชีที่ปิดเข้าสู่ระบบไม่ได้), docs/data/api-contract.md (`GET /api/v1/me/access-notice`, `PUT /api/v1/users` field `active`), docs/data/schema.md (§2.12 audit `role_grant.revoked` เพิ่ม `context.cause: account_disabled`)
   - frontend/src/routes/api/v1/volunteer-access/** (เพิ่ม `accounts`), frontend/src/routes/api/public/v1/volunteer/access-status/ (Part C), frontend/src/lib/features/volunteer-portal (Part C)
   - frontend/src/lib/features/volunteers/ui/roster-row.svelte (FR-24, FR-25), ui/job-applicants-tab.svelte + ui/job-applicant-row.svelte (FR-25), ui/volunteer-account-badge.svelte + ui/volunteer-access-actions.svelte (ป้ายและปุ่มที่ใช้ร่วมกัน), frontend/src/routes/(protected)/back-office/volunteers/accounts/
   - frontend/src/lib/components/backoffice-navbar/static.ts (เมนูใหม่ ใช้ `canAccessVolunteerBackoffice` ตาม #1020)
@@ -154,7 +154,7 @@ affects:
 >
 > - **เปลี่ยนอะไร:** บัญชีที่ login ได้แต่ไม่มี role ในศูนย์ใดเลย เห็นข้อความบอกเหตุและผู้ที่ต้องติดต่อที่ `/portal` แทน "ยังไม่มีเมนู…"; ตัวกรองบัญชีในแท็บรายชื่อแยก "มีสิทธิ์" ออกจาก "สิทธิ์หมดอายุหรือไม่มีสิทธิ์"
 > - **ทำไม:** grant หมดอายุหรือถูกเพิกถอนแล้วบัญชียัง login ได้ (CR-213 FR-12) ผู้ใช้เห็นเมนูว่างโดยไม่รู้เหตุ และตัวกรอง "มีบัญชีแล้ว" นับคนที่ใช้ระบบไม่ได้แล้วรวมอยู่ (#1077)
-> - **dev ต้องทำ:** endpoint `GET /api/v1/me/access-notice`, กล่องข้อความที่ `/portal`, ตัวเลือกตัวกรองใหม่, ป้ายตำแหน่งแบบแยกบรรทัด (Amendment A3 ของ CR-221) · ปิดบัญชีแล้วถอนตำแหน่งออกด้วย (SA ปิด = ทุกศูนย์ · SM ปิด = ศูนย์ตัวเอง) พร้อม script ถอนตำแหน่งที่ค้าง (A3-7 ถึง A3-10, #1735)
+> - **dev ต้องทำ:** endpoint `GET /api/v1/me/access-notice`, กล่องข้อความที่ `/portal`, ตัวเลือกตัวกรองใหม่, ป้ายตำแหน่งแบบแยกบรรทัด (Amendment A3 ของ CR-221) · ปิดบัญชีแล้วถอนตำแหน่งออกด้วย (SA ปิด = ทุกศูนย์ · SM ปิด = ศูนย์ตัวเอง) พร้อม script ถอนตำแหน่งที่ค้าง · บัญชีที่ปิดต้องเข้าสู่ระบบไม่ได้ (A3-7 ถึง A3-10, #1735)
 > - **กระทบ schema/scope:** ไม่มี field ใหม่ ไม่ bump `schema_v` อ่าน audit `role_grant.*` ที่มีอยู่แล้ว (CR-213 FR-14)
 
 #### ปัญหาที่พบ
@@ -222,9 +222,11 @@ portal จิตอาสาแสดงสถานะสิทธิ์ต่�
   - audit `role_grant.revoked` หนึ่งรายการต่อ role ต่อศูนย์ `actor` = ผู้ปิดบัญชี `context.cause: account_disabled` รูปแบบเดียวกับ `profile_inactive` ของ worker (FR-20) เขียน audit หลังเขียน `_users` เหมือน revoke ทุกแบบ (`recordRoleGrantAudit` ลองซ้ำ 3 ครั้ง แล้ว log field ไว้ให้ backfill) การถอนสิทธิ์ไม่ถูกย้อนเมื่อ audit ล้ม
   - หน้าแก้ผู้ใช้ไม่มีสวิตช์ปิดบัญชี การปิดทำผ่าน `PUT /api/v1/users` (`active: false`) จึงไม่มีข้อความเตือนในหน้าจอ
   - ขอบเขต: ทุกบัญชีที่ปิดด้วย `active: false` (ผู้ใช้ตัดสิน 2026-12-17 ให้รวมบัญชีเจ้าหน้าที่)
-- **A3-8 เปิดบัญชีกลับไม่คืนตำแหน่ง:** `active` เท็จ → จริง เปลี่ยนแค่ `active` ตำแหน่งที่ถอนไปแล้วไม่ถูกกู้ ต้องออกสิทธิ์ใหม่ตามขั้นตอนปกติ (ยืนยันตัวตนก่อนตาม FR-15)
+  - **ปิดแล้วเข้าสู่ระบบไม่ได้:** การปิด (รวมการสร้างบัญชีแบบ `active: false`) แทนที่รหัสผ่านด้วยค่าสุ่มในการเขียนเดียวกัน session ที่เปิดอยู่ใช้ต่อไม่ได้ และค่านี้ replicate ไป edge (CouchDB รับ login เองโดยไม่ดู `active`)
+  - **ระหว่างปิด:** ตั้งหรือรีเซ็ตรหัสผ่านไม่ได้ (ผู้ดูแลรีเซ็ต, ลืมรหัสผ่าน, ตั้งคำถามความปลอดภัย) · เข้าสู่ระบบและเชื่อมบัญชีผ่าน Google / ThaID ถูกปฏิเสธ · ปิด `system_admin` คนสุดท้ายที่ยังเข้าสู่ระบบได้ไม่ได้
+- **A3-8 เปิดบัญชีกลับไม่คืนตำแหน่ง:** `active` เท็จ → จริง เปลี่ยนแค่ `active` ตำแหน่งที่ถอนไปแล้วไม่ถูกกู้ ต้องออกสิทธิ์ใหม่ตามขั้นตอนปกติ (ยืนยันตัวตนก่อนตาม FR-15) · รหัสผ่านเดิมใช้ไม่ได้ ต้องตั้งรหัสผ่านใหม่พร้อมคำสั่งเปิดหรือหลังเปิด
 - **A3-9 ปุ่มและป้ายของบัญชีที่ถูกปิด (แก้ FR-9):** บัญชีที่ SA ปิดไม่มีตำแหน่งในศูนย์ใด (บัญชีเจ้าหน้าที่ที่ SM ปิดยังมีตำแหน่งของศูนย์อื่น) ป้ายยังเป็น "บัญชีถูกปิดใช้งาน" ปุ่ม "จัดการบัญชีผู้ใช้" เฉพาะ SA ไป `/system-management/users/<ชื่อ>` (ไม่ล็อกศูนย์) เหมือน `lapsed` SM ไม่มีปุ่ม แสดง "ผู้ดูแลระบบเป็นผู้จัดการบัญชีนี้" ตัวกรอง "บัญชีถูกปิดใช้งาน" (A3-5) จึงตรงกับบัญชีที่ถูกปิดทุกบัญชี
-- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-account-roles` (`frontend/scripts/migrate-closed-account-roles.ts`) หา `_users` ที่ `active: false` (ยกเว้นบัญชี replication `repl:SHxxx`) และยังมี role ของศูนย์หรือ `role_grants` (ข้ามบัญชีที่ลบแบบ soft delete คือมี `deleted_at`: การลบถอนตำแหน่งแล้ว เปิดจัดการที่หน้าผู้ใช้ไม่ได้ และ grant ที่ค้างถูกแทนที่เมื่อกู้คืน) แล้วถอนให้เฉพาะบัญชีจิตอาสาทุกบัญชี และบัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์ศูนย์เดียว · บัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์หลายศูนย์ (นับ `edge_shelters` ด้วย) script แสดงรายชื่อและไม่แก้ เพราะข้อมูลบอกไม่ได้ว่า SA หรือ SM เป็นผู้ปิด ให้ SA ตัดสินทีละบัญชี (ถอนบางศูนย์: แก้ที่หน้าผู้ใช้ส่วนกลาง · ถอนทั้งหมด: หน้านั้นและ `PUT` แบบส่ง `roles` เหลือ 0 ศูนย์ไม่ได้ ให้ SA ส่ง `PUT /api/v1/users` `active: true` แล้ว `active: false` ติดกัน การปิดโดย SA ถอนทุกศูนย์พร้อม audit ตาม A3-7 บัญชีเข้าสู่ระบบได้ช่วงสั้น ๆ ระหว่างสองคำสั่ง · คงตำแหน่งไว้: ไม่ต้องทำอะไร) · เขียน audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (บัญชีที่ไม่มีตำแหน่งเหลือถูกข้าม) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
+- **A3-10 migration บัญชีที่ถูกปิดอยู่แล้ว:** script `pnpm migrate:closed-account-roles` (`frontend/scripts/migrate-closed-account-roles.ts`) หา `_users` ที่ `active: false` (ยกเว้นบัญชี replication `repl:SHxxx`) แล้วแทนที่รหัสผ่านของทุกบัญชีตาม A3-7 (แม้ไม่มีตำแหน่งเหลือ และรวมเจ้าหน้าที่หลายศูนย์) · บัญชีที่ยังมี role ของศูนย์หรือ `role_grants` จัดการตำแหน่งต่อ (ข้ามบัญชีที่ลบแบบ soft delete คือมี `deleted_at`: การลบถอนตำแหน่งแล้ว เปิดจัดการที่หน้าผู้ใช้ไม่ได้ และ grant ที่ค้างถูกแทนที่เมื่อกู้คืน): ถอนให้เฉพาะบัญชีจิตอาสาทุกบัญชี และบัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์ศูนย์เดียว · บัญชีเจ้าหน้าที่ที่มีหรือเคยมีสิทธิ์หลายศูนย์ (นับ `edge_shelters` ด้วย) script แสดงรายชื่อและไม่แก้ตำแหน่ง เพราะข้อมูลบอกไม่ได้ว่า SA หรือ SM เป็นผู้ปิด ให้ SA ตัดสินทีละบัญชี (ถอนบางศูนย์: แก้ที่หน้าผู้ใช้ส่วนกลาง · ถอนทั้งหมด: หน้านั้นและ `PUT` แบบส่ง `roles` เหลือ 0 ศูนย์ไม่ได้ ให้ SA ส่ง `PUT /api/v1/users` `active: true` แล้ว `active: false` ติดกัน การปิดโดย SA ถอนทุกศูนย์พร้อม audit ตาม A3-7 บัญชีที่เชื่อม Google / ThaID ไว้เข้าสู่ระบบได้ช่วงสั้น ๆ ระหว่างสองคำสั่ง · คงตำแหน่งไว้: ไม่ต้องทำอะไร) · เขียน audit `context.cause: account_disabled` `actor` = ชื่อ script dry-run เป็นค่าเริ่มต้น เขียนจริงเมื่อใส่ `--write --confirm` เหมือน `pnpm redeploy:access` รันซ้ำได้ (ตำแหน่งที่ถอนแล้วไม่ถูก audit ซ้ำ บัญชีที่ปิดอยู่ได้รหัสสุ่มใหม่) ลำดับ deploy: staging ก่อน production ส่วนกลางก่อน edge รัน script หลัง deploy โค้ดใหม่
 - **ไม่เปลี่ยน:** sweep ของ worker (`role_grants.py`) · กล่องแจ้งเหตุที่ `/portal` (บัญชีที่ถูกปิดล็อกอินไม่ได้อยู่แล้ว) · SM ปิดบัญชีจิตอาสาไม่ได้ (FR-23 เดิม)
 
 ### Why
@@ -244,17 +246,19 @@ portal จิตอาสาแสดงสถานะสิทธิ์ต่�
 - บัญชีที่ SA ระงับ (`_users.active: false`) อยู่ในตัวเลือก "บัญชีถูกปิดใช้งาน" เท่านั้น ไม่อยู่ใน "มีบัญชี มีสิทธิ์ใช้งาน" หรือ "มีบัญชี แต่สิทธิ์หมดอายุหรือไม่มีสิทธิ์" แม้ยังมี role ในศูนย์นี้ (A3-5)
 - ป้ายตำแหน่งในแถวผู้สมัครงานและตารางกะแยกบรรทัดชื่อตำแหน่งกับ "ถึง …" / "ถาวร" (A3-6)
 - SM ปิดบัญชีเจ้าหน้าที่ที่มีตำแหน่งสองศูนย์ เหลือตำแหน่งของอีกศูนย์ครบ และ audit มีเฉพาะศูนย์ของ SM (A3-7)
-- เทสต์: `my-access-notice.test.ts`, `access-notice.test.ts`, `my-access-notice.dom.test.ts`, `routes/api/v1/me/access-notice/server.test.ts`, `volunteer-access-status.test.ts`
+- บัญชีที่ปิดแล้วเข้าสู่ระบบด้วยรหัสผ่านเดิม, Google หรือ ThaID ไม่ได้ และ session ที่เปิดอยู่ใช้ต่อไม่ได้ (A3-7)
+- เปิดบัญชีกลับแล้วรหัสผ่านเดิมยังใช้ไม่ได้จนกว่าจะตั้งใหม่ (A3-8)
+- เทสต์: `my-access-notice.test.ts`, `access-notice.test.ts`, `my-access-notice.dom.test.ts`, `routes/api/v1/me/access-notice/server.test.ts`, `volunteer-access-status.test.ts`, `user-service.role-grants.test.ts`, `closed-account-roles.test.ts`
 
 ### Impact
 
 - **Runtime:** endpoint อ่าน audit ด้วย `_find` บน index เดิม ศูนย์ละ 1 คำขอ เรียกเฉพาะตอน `/portal` ไม่มีเมนู
-- **A3-7 ถึง A3-10:** เปลี่ยนพฤติกรรมของ `updateUser` ตอนปิดบัญชี (ทุกประเภท) และต้องรัน script migration หนึ่งครั้งต่อสภาพแวดล้อม
+- **A3-7 ถึง A3-10:** เปลี่ยนพฤติกรรมของ `updateUser` ตอนปิดบัญชี (ทุกประเภท) และการเข้าสู่ระบบของบัญชีที่ปิด และต้องรัน script migration หนึ่งครั้งต่อสภาพแวดล้อม
 - **ไม่กระทบ:** รูป doc, `schema_v`, `validate_doc_update`, portal จิตอาสาแบบ public
 
 ### Migration
 
-A3-1 ถึง A3-6 ไม่มี (ไม่มี field ใหม่) · A3-10 script ถอนตำแหน่งที่ค้างในบัญชีที่ถูกปิดอยู่แล้ว (บัญชีจิตอาสา และเจ้าหน้าที่ศูนย์เดียว ยกเว้น `repl:SHxxx` และบัญชีที่ลบแล้ว) (ดูรายละเอียดที่ A3-10)
+A3-1 ถึง A3-6 ไม่มี (ไม่มี field ใหม่) · A3-10 script ถอนตำแหน่งที่ค้างในบัญชีที่ถูกปิดอยู่แล้ว (บัญชีจิตอาสา และเจ้าหน้าที่ศูนย์เดียว ยกเว้น `repl:SHxxx` และบัญชีที่ลบแล้ว) และแทนที่รหัสผ่านของบัญชีที่ปิดทุกบัญชี (ดูรายละเอียดที่ A3-10)
 
 ### Decision log
 
@@ -272,6 +276,7 @@ A3-1 ถึง A3-6 ไม่มี (ไม่มี field ใหม่) · A3-1
 - 2026-12-24 — review PR #1612: A3-10 เพิ่มขั้นตอนที่ SA ใช้กับบัญชีที่ script ไม่แก้ · เพิ่ม `GET /api/v1/me/access-notice` และผลของ `active: false` ใน `docs/data/api-contract.md` (บันทึกพฤติกรรมตาม CR นี้ ไม่เปลี่ยนกติกา)
 - 2026-12-25 — ผู้ใช้ตัดสิน (review PR #1612 ทั้ง diff): A3-4 อ่านทะเบียนศูนย์ไม่ได้ตอบ `500` ให้ลองใหม่ แทนการตอบจาก SH001 ศูนย์เดียว · A3-10 script ข้ามบัญชีที่ลบแบบ soft delete
 - 2026-12-25 — **approved โดย kong** (review PR #1612): ย้าย `draft-volunteer-access-notice` มาเป็น Amendment A3 ของ CR นี้ ตามที่ตัดสินไว้เมื่อ 2026-12-16
+- 2026-12-26 — หลัง approve: โค้ดของ #1612 (`b109df8e1`, 2026-12-25) เพิ่มกฎ ปิดบัญชีแล้วแทนที่รหัสผ่าน เปิดกลับต้องตั้งรหัสใหม่ เพราะบัญชีที่ปิดยังเข้าสู่ระบบและใช้ role ของศูนย์อื่นได้ · ผู้ใช้ (@mhapong) เลือกบันทึกใน Decision log นี้ พร้อมปรับ A3-7, A3-8, A3-10 ให้ตรงกับโค้ด · **รอ Team Lead รับทราบ**
 
 ---
 
