@@ -609,6 +609,38 @@ describe('overview counts never turn a failed read into 0 (#1741)', () => {
 		expect(out.pre_registered_at_sites).toBe(4);
 	});
 
+	/** Occupancy answers everywhere; shelter B's movements view answers `status`. */
+	function movementsOfB(status: number, b: Record<string, unknown> = {}) {
+		listShelterMasters.mockResolvedValue([master('A', 10), { ...master('B', 10), ...b }]);
+		adminRaw.mockImplementation(async (path: string) => {
+			if (!path.includes('registrations_by_date_status')) {
+				return { status: 200, data: { rows: [{ key: 'active', value: 5 }] } };
+			}
+			if (path.includes('/shelter_b/')) return { status, data: null };
+			return { status: 200, data: { rows: [{ key: ['2026-12-01', 'checkout'], value: 2 }] } };
+		});
+	}
+
+	it('marks only the movements as unknown when just that read fails', async () => {
+		movementsOfB(500);
+		const { sites, unread_shelters } = await buildOverviewSites(filters());
+		expect(unread_shelters).toEqual([]);
+		expect(sites).toMatchObject([
+			{ shelter_code: 'A', present: 5, checkin: 0, checkout: 2 },
+			{ shelter_code: 'B', present: 5, checkin: null, checkout: null }
+		]);
+		const summary = await buildOverviewSummary(filters(), stats, null);
+		expect(summary.checkouts_in_window).toBeNull();
+		expect(summary.present_total).toBe(10);
+		await expect(buildOverviewMovements(filters())).rejects.toThrow('500');
+	});
+
+	it('counts the movements of an external shelter without the view as 0', async () => {
+		movementsOfB(404, { is_external: true });
+		const { sites } = await buildOverviewSites(filters());
+		expect(sites[1]).toMatchObject({ shelter_code: 'B', checkin: 0, checkout: 0 });
+	});
+
 	it('still rejects the breakdowns that cannot mark a missing shelter', async () => {
 		occupancyOfB(500);
 		await expect(buildOverviewDemographics(filters())).rejects.toThrow('500');

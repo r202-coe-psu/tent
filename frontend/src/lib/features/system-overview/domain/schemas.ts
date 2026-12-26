@@ -217,9 +217,9 @@ export const overviewSiteRowSchema = z.object({
 	pre_registered: z.number().int().nonnegative().nullable(),
 	present_pct: z.number().nullable(),
 	forecast_pct: z.number().nullable(),
-	/** Check-ins in movement_from…movement_to (inclusive). */
+	/** Check-ins in movement_from…movement_to (inclusive); null = could not be read. */
 	checkin: z.number().int().nonnegative().nullable(),
-	/** Check-outs in movement_from…movement_to (inclusive). */
+	/** Check-outs in movement_from…movement_to (inclusive); null = could not be read. */
 	checkout: z.number().int().nonnegative().nullable(),
 	has_coords: z.boolean(),
 	/** CR-252: shelter run in another system. */

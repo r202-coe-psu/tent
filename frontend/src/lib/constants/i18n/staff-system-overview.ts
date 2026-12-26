@@ -12,6 +12,8 @@ const th = {
 	errorBody: 'ไม่สามารถโหลดข้อมูลภาพรวมได้ กรุณาลองใหม่อีกครั้ง',
 	unreadShelters: (names: string, more: number) =>
 		`อ่านยอดผู้เข้าพักไม่ได้: ${names}${more > 0 ? ` และอีก ${more} แห่ง` : ''} จึงยังไม่แสดงยอดรวม กรุณาลองใหม่อีกครั้ง`,
+	unreadMovements: (names: string, more: number) =>
+		`อ่านยอดเข้า–ออกไม่ได้: ${names}${more > 0 ? ` และอีก ${more} แห่ง` : ''} กรุณาลองใหม่อีกครั้ง`,
 	retry: 'ลองใหม่',
 	all: 'ทั้งหมด',
 
@@ -122,6 +124,8 @@ const en: typeof th = {
 	errorBody: 'Could not load the overview. Please try again.',
 	unreadShelters: (names: string, more: number) =>
 		`Could not read occupancy for ${names}${more > 0 ? ` and ${more} more` : ''}, so totals are not shown. Please try again.`,
+	unreadMovements: (names: string, more: number) =>
+		`Could not read check-ins and check-outs for ${names}${more > 0 ? ` and ${more} more` : ''}. Please try again.`,
 	retry: 'Try again',
 	all: 'All',
 

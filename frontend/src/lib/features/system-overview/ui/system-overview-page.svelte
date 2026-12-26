@@ -73,14 +73,27 @@
 			].map((s) => [s.code, `${s.name} (${s.code})`])
 		).values()
 	]);
-	const errorText = $derived(
-		unreadShelters.length > 0
-			? t.unreadShelters(
-					unreadShelters.slice(0, MAX_NAMED_SHELTERS).join(', '),
-					Math.max(0, unreadShelters.length - MAX_NAMED_SHELTERS)
-				)
-			: t.errorBody
+	// Occupancy was read but the movements were not: only the in / out cells of the row are unknown.
+	const unreadMovements = $derived(
+		(sitesQuery.data?.sites ?? [])
+			.filter((s) => s.present !== null && s.checkin === null)
+			.map((s) => `${s.name} (${s.shelter_code})`)
 	);
+	function withNames(message: (names: string, more: number) => string, names: string[]): string {
+		return message(
+			names.slice(0, MAX_NAMED_SHELTERS).join(', '),
+			Math.max(0, names.length - MAX_NAMED_SHELTERS)
+		);
+	}
+	const errorLines = $derived([
+		// An unread shelter also fails the breakdowns, so it already explains `isError`.
+		...(unreadShelters.length > 0
+			? [withNames(t.unreadShelters, unreadShelters)]
+			: isError
+				? [t.errorBody]
+				: []),
+		...(unreadMovements.length > 0 ? [withNames(t.unreadMovements, unreadMovements)] : [])
+	]);
 
 	const queries = [summaryQuery, siteKindSummaryQuery, sitesQuery, originQuery, demographicsQuery];
 	const retrying = $derived(queries.some((q) => q.isFetching));
@@ -96,11 +109,15 @@
 		loading={siteKindSummaryQuery.isPending}
 	/>
 
-	{#if isError || unreadShelters.length > 0}
+	{#if errorLines.length > 0}
 		<Alert variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
 			<AlertCircle class="h-4 w-4" />
 			<AlertTitle>{t.errorTitle}</AlertTitle>
-			<AlertDescription>{errorText}</AlertDescription>
+			<AlertDescription>
+				{#each errorLines as line (line)}
+					<p>{line}</p>
+				{/each}
+			</AlertDescription>
 			<Button
 				variant="outline"
 				class="col-span-full mt-2 h-11 w-full gap-2 text-sm md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0 md:w-auto md:self-center lg:h-9"

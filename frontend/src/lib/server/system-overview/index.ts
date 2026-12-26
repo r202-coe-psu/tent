@@ -133,22 +133,19 @@ async function fetchOccupancyCounts(master: ShelterMaster): Promise<StatusCounts
 	return counts;
 }
 
-function movementTotals(
-	code: string,
-	from: string,
-	to: string
-): Promise<{ checkin: number; checkout: number }> {
-	return memo(`mov:${code}:${from}:${to}`, () => fetchMovementTotals(code, from, to)).catch(() => ({
-		checkin: 0,
-		checkout: 0
-	}));
+type MovementTotals = { checkin: number; checkout: number };
+
+/** Rejects when the read fails; a caller that can go on without it shows null, never 0 (#1741). */
+function movementTotals(master: ShelterMaster, from: string, to: string): Promise<MovementTotals> {
+	return memo(`mov:${master.code}:${from}:${to}`, () => fetchMovementTotals(master, from, to));
 }
 
 async function fetchMovementTotals(
-	code: string,
+	master: ShelterMaster,
 	from: string,
 	to: string
-): Promise<{ checkin: number; checkout: number }> {
+): Promise<MovementTotals> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const SENTINEL = '\ufff0';
 	const viewPath =
@@ -158,7 +155,11 @@ async function fetchMovementTotals(
 	const res = await adminRaw(viewPath, 'GET');
 	let checkin = 0;
 	let checkout = 0;
-	if (res.status >= 400) throw new Error(`movements view ${res.status}`);
+	// An external shelter is provisioned with an empty database and no views (CR-252 FR-11).
+	if (res.status === 404 && isExternalShelter(master)) return { checkin, checkout };
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read movements of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { key: [string, string]; value: number }[] })?.rows ?? [];
 	for (const row of rows) {
 		const series = row.key?.[1];
@@ -455,8 +456,13 @@ export async function buildOverviewSummary(
 		)
 	]);
 	const { from, to } = resolveMovementDateRange(filters);
-	const movements = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
-	const checkouts = movements.reduce((sum, m) => sum + m.checkout, 0);
+	const checkouts =
+		unread.length > 0
+			? null
+			: await Promise.all(sites.map((s) => movementTotals(s.master, from, to))).then(
+					(all) => all.reduce((sum, m) => sum + m.checkout, 0),
+					() => null
+				);
 
 	// CR-266 FR-4: closed / cancelled shelters are not counted in sites_total / per-kind /
 	// external counts (no exception for the status filter); they get their own count (FR-7b).
@@ -508,7 +514,7 @@ export async function buildOverviewSummary(
 		sites_by_status,
 		sites_by_site_kind,
 		sites_external,
-		checkouts_in_window: unread.length === 0 ? checkouts : null,
+		checkouts_in_window: checkouts,
 		sites_closed: registrySites.filter((s) => s.operation_status === 'closed').length,
 		sites_open_with_present: unread.every(isClosedOrCancelled)
 			? sites.filter((s) => !isClosedOrCancelled(s) && s.present > 0).length
@@ -544,11 +550,11 @@ export async function buildOverviewSites(filters: OverviewFilters) {
 	const rows = await Promise.all(
 		pageSites.map(async (s) => {
 			if ('error' in s) return s.row;
-			const movements = await movementTotals(s.master.code, from, to);
+			const movements = await movementTotals(s.master, from, to).catch(() => null);
 			return {
 				...s.row,
-				checkin: movements.checkin,
-				checkout: movements.checkout
+				checkin: movements?.checkin ?? null,
+				checkout: movements?.checkout ?? null
 			} satisfies OverviewSiteRow;
 		})
 	);
@@ -611,7 +617,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 export async function buildOverviewMovements(filters: OverviewFilters) {
 	const sites = await loadSiteMetrics(filters);
 	const { from, to } = resolveMovementDateRange(filters);
-	const parts = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
+	const parts = await Promise.all(sites.map((s) => movementTotals(s.master, from, to)));
 	const usedExplicitRange = Boolean(filters.movement_from || filters.movement_to);
 	return overviewMovementsPayloadSchema.parse({
 		...(usedExplicitRange ? {} : { window: filters.movement_window }),

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
 	failed: false,
 	unassigned: 0 as number | null,
 	unread: [] as { code: string; name: string }[],
+	siteRows: [] as Record<string, unknown>[],
 	refetch: vi.fn()
 }));
 
@@ -49,7 +50,15 @@ vi.mock('../application/queries', () => ({
 			refetch: mocks.refetch
 		};
 	},
-	useOverviewSites: () => idleQuery,
+	useOverviewSites: () => ({
+		...idleQuery,
+		get data() {
+			return mocks.failed ? undefined : { sites: mocks.siteRows };
+		},
+		get isError() {
+			return mocks.failed;
+		}
+	}),
 	useOverviewOrigin: () => idleQuery,
 	useOverviewDemographics: () => idleQuery
 }));
@@ -97,6 +106,7 @@ beforeEach(() => {
 	mocks.failed = false;
 	mocks.unassigned = 0;
 	mocks.unread = [];
+	mocks.siteRows = [];
 	mocks.refetch.mockClear();
 });
 afterEach(() => {
@@ -172,6 +182,17 @@ describe('system-overview-page failed reads (#1741)', () => {
 		await render();
 		expect(alertText()).toContain('ศูนย์ 3 (SH003) และอีก 2 แห่ง');
 		expect(alertText()).not.toContain('SH004');
+	});
+
+	it('names a shelter whose check-ins and check-outs could not be read', async () => {
+		mocks.siteRows = [
+			{ shelter_code: 'SH001', name: 'ศูนย์ 1', present: 5, checkin: 0 },
+			{ shelter_code: 'SH002', name: 'ศูนย์ 2', present: 5, checkin: null }
+		];
+		await render();
+		expect(alertText()).toContain('อ่านยอดเข้า–ออกไม่ได้: ศูนย์ 2 (SH002)');
+		expect(alertText()).not.toContain('ศูนย์ 1');
+		expect(alertText()).not.toContain('ไม่สามารถโหลดข้อมูลภาพรวมได้');
 	});
 
 	it('reads everything again on retry, also when no read was an error', async () => {
