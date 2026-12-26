@@ -43,9 +43,6 @@
 	// In the shelter = active + room_confirmed (draft-in-shelter-headcount).
 	const occupancy = $derived(occupancyQuery.data?.in_shelter ?? 0);
 
-	// The master list shows on-hand quantity; the ledger lives in `operations`, so the page joins them.
-	const balanceQuery = useStockBalance();
-
 	// "จัดการคลัง" (#1186): warehouse side + SM; the server re-checks on every write.
 	const canManageStorage = $derived(canManageStoragePoints(roles, shelterCode));
 
@@ -84,6 +81,9 @@
 				(t !== 'storage' || canManageStorage)
 		) ?? 'inventory'
 	);
+
+	// The balance is summed from the whole ledger, so only the tab that shows it reads it.
+	const balanceQuery = useStockBalance(() => activeTab === 'catalog');
 
 	// Stock lots per storage point, read only while the "จัดการคลัง" tab is open.
 	const storageLedgerQuery = useLedger(() => activeTab === 'storage');

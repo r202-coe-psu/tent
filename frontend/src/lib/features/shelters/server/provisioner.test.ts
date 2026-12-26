@@ -333,5 +333,6 @@ describe('provisionShelter seeding', () => {
 		);
 		expect(result.steps.map((s) => s.step)).toContain('design-dashboard');
 		expect(result.steps.map((s) => s.step)).toContain('volunteer-mango');
+		expect(result.steps.map((s) => s.step)).toContain('stock-ledger-occurred-at-mango');
 	});
 });

@@ -5,17 +5,20 @@ import {
 	type LedgerReason,
 	type StockLedger
 } from '../../domain/operations';
+import type { LedgerMovementCounts } from '../../domain/ledger-query';
 import {
-	buildLedgerRows,
+	ADJUST_REASON_LABELS,
 	dayHeading,
-	filterLedger,
 	groupByDay,
 	ledgerRefHref,
 	ledgerToCsv,
 	LEDGER_CSV_HEADER,
 	ledgerEntryLabel,
-	summarizeRows,
+	resolveLedgerSearch,
+	summaryCards,
+	toDayKey,
 	toLedgerRow,
+	toTime,
 	type LedgerLookup
 } from './ledger-view';
 
@@ -26,8 +29,9 @@ const lookup: LedgerLookup = {
 	refLabel: (refId) => new Map([['donation:DN-0031', 'ผู้บริจาค ร้านป้าแดง']]).get(refId)
 };
 
-// Built from local components so the day keys do not depend on the runner's timezone.
-const at = (day: number, h: number, m = 0) => new Date(2026, 9, day, h, m).toISOString();
+/** A Bangkok wall-clock time of October 2026. */
+const at = (day: number, h: number, m = 0) =>
+	new Date(Date.UTC(2026, 9, day, h - 7, m)).toISOString();
 
 let seq = 0;
 function entry(over: Partial<StockLedger> & Pick<StockLedger, 'reason' | 'qty'>): StockLedger {
@@ -71,7 +75,9 @@ const sent = entry({
 	occurred_at: at(2, 9, 5)
 });
 const yesterday = entry({ reason: 'receive', qty: '5', occurred_at: at(1, 23, 50) });
-const all = [receive, kitchen, adjustOut, sent, yesterday];
+/** Newest first, as the index answers. */
+const all = [receive, adjustOut, sent, kitchen, yesterday];
+const toRows = (entries: StockLedger[]) => entries.map((e) => toLedgerRow(e, lookup));
 
 describe('toLedgerRow', () => {
 	it('keeps a distribute destination out of the storage column', () => {
@@ -90,7 +96,6 @@ describe('toLedgerRow', () => {
 		});
 		const row = toLedgerRow(returned, lookup);
 		expect(row.group).toBe('in');
-		expect(summarizeRows([row]).find((card) => card.group === 'in')?.count).toBe(1);
 	});
 
 	it('resolves lot number, storage point and reference for a receipt', () => {
@@ -173,48 +178,6 @@ describe('ledgerRefHref', () => {
 	});
 });
 
-describe('buildLedgerRows', () => {
-	it('sorts newest first', () => {
-		expect(buildLedgerRows(all, lookup).map((r) => r.time)).toEqual([
-			'10:42',
-			'09:30',
-			'09:05',
-			'08:12',
-			'23:50'
-		]);
-	});
-});
-
-describe('filterLedger', () => {
-	const rows = buildLedgerRows(all, lookup);
-	const open = { from: null, to: null };
-
-	it('filters by inclusive day range', () => {
-		const today = filterLedger(rows, {
-			range: { from: '2026-10-02', to: '2026-10-02' },
-			type: 'all',
-			q: ''
-		});
-		expect(today).toHaveLength(4);
-		expect(today.every((r) => r.dayKey === '2026-10-02')).toBe(true);
-	});
-
-	it('filters by group', () => {
-		expect(filterLedger(rows, { range: open, type: 'transfer', q: '' })).toHaveLength(1);
-		expect(filterLedger(rows, { range: open, type: 'in', q: '' })).toHaveLength(2);
-	});
-
-	it('searches item, reference, destination and author, case-insensitively', () => {
-		const q = (s: string) => filterLedger(rows, { range: open, type: 'all', q: s }).length;
-		expect(q('นม')).toBe(1);
-		expect(q('dn-0031')).toBe(1);
-		expect(q('ป้าแดง')).toBe(1);
-		expect(q('ครัวกลาง')).toBe(1);
-		expect(q('SOMCHAI')).toBe(5);
-		expect(q('ไม่มีแน่นอน')).toBe(0);
-	});
-});
-
 describe('self-purchased receipts (schema_v 7)', () => {
 	const bought = entry({
 		reason: 'adjust',
@@ -230,8 +193,7 @@ describe('self-purchased receipts (schema_v 7)', () => {
 		occurred_at: at(2, 12),
 		lot: { self_purchased: true }
 	});
-	const rows = buildLedgerRows([...all, bought, transferIn], lookup);
-	const open = { from: null, to: null };
+	const rows = toRows([...all, bought, transferIn]);
 
 	it('groups only a flagged receipt as ซื้อเอง; old rows and a stray transfer_in keep their group', () => {
 		expect(rows.filter((r) => r.group === 'self_purchased').map((r) => r.id)).toEqual([bought._id]);
@@ -255,25 +217,11 @@ describe('self-purchased receipts (schema_v 7)', () => {
 		expect(toLedgerRow(found, lookup).group).toBe('adjust');
 		expect(toLedgerRow(found, lookup).reasonLabel).toBe('ปรับปรุงคลัง');
 	});
-
-	it('the ซื้อเอง type filter keeps only those rows', () => {
-		const out = filterLedger(rows, { range: open, type: 'self_purchased', q: '' });
-		expect(out.map((r) => r.id)).toEqual([bought._id]);
-	});
-
-	it('counts a self-purchased row on its own card, not on ปรับยอด', () => {
-		const cards = summarizeRows(rows);
-		const count = (g: string) => cards.find((c) => c.group === g)?.count;
-		expect(count('self_purchased')).toBe(1);
-		expect(count('adjust')).toBe(
-			summarizeRows(buildLedgerRows(all, lookup)).find((c) => c.group === 'adjust')?.count
-		);
-	});
 });
 
 describe('groupByDay', () => {
-	it('splits at local midnight and keeps order', () => {
-		const groups = groupByDay(buildLedgerRows(all, lookup));
+	it('splits at Bangkok midnight and keeps order', () => {
+		const groups = groupByDay(toRows(all));
 		expect(groups.map((g) => [g.dayKey, g.rows.length])).toEqual([
 			['2026-10-02', 4],
 			['2026-10-01', 1]
@@ -285,35 +233,101 @@ describe('groupByDay', () => {
 	});
 });
 
-describe('summarizeRows', () => {
-	it('counts the five cards from the ledger alone', () => {
-		const cards = summarizeRows(buildLedgerRows(all, lookup));
-		expect(cards.map((c) => [c.group, c.count])).toEqual([
-			['in', 2],
-			['out', 1],
-			['adjust', 1],
-			['transfer', 1],
-			['self_purchased', 0]
+describe('Bangkok day and time', () => {
+	it('goes by the Bangkok clock on both sides of its midnight', () => {
+		expect(toDayKey(new Date('2026-12-24T16:59:00.000Z'))).toBe('2026-12-24');
+		expect(toTime(new Date('2026-12-24T16:59:00.000Z'))).toBe('23:59');
+		expect(toDayKey(new Date('2026-12-24T17:00:00.000Z'))).toBe('2026-12-25');
+		expect(toTime(new Date('2026-12-24T17:00:00.000Z'))).toBe('00:00');
+	});
+
+	it('is empty for an unparseable date', () => {
+		expect(toDayKey(new Date('bad'))).toBe('');
+		expect(toTime(new Date('bad'))).toBe('');
+	});
+});
+
+describe('resolveLedgerSearch', () => {
+	const names = {
+		itemNames: { milk: 'นม UHT', water: 'น้ำดื่ม', oil: 'น้ำมันพืช' },
+		points: [
+			{ id: 'sp1', name: 'ชั้น A1' },
+			{ id: 'sp2', name: 'ห้องเย็น' }
+		],
+		donationIds: ['donation:1']
+	};
+
+	it('finds items and storage points by name, any case', () => {
+		expect(resolveLedgerSearch('uht', names).itemIds).toEqual(['milk']);
+		expect(resolveLedgerSearch('น้ำ', names).itemIds).toEqual(['oil', 'water']);
+		expect(resolveLedgerSearch('a1', names).storagePointIds).toEqual(['sp1']);
+	});
+
+	it('finds adjust reasons and document kinds by their Thai label', () => {
+		expect(resolveLedgerSearch(ADJUST_REASON_LABELS.expired, names).adjustReasons).toEqual([
+			'expired'
 		]);
-		expect(cards[0].hint).toBe('รายการ · จาก 1 ใบบริจาค');
-		expect(cards[1].hint).toBe('รายการ · ครัวกลาง 1');
-		expect(cards[3].hint).toBe('ส่งออก 1 · รับเข้า 0');
+		expect(resolveLedgerSearch('ใบบริจาค', names).refPrefixes).toEqual(['donation']);
 	});
 
-	it('counts distinct donation documents once', () => {
-		const second = entry({ reason: 'donation', qty: '8', ref_id: 'donation:DN-0031' });
-		const rows = buildLedgerRows([receive, second], lookup);
-		expect(summarizeRows(rows)[0].hint).toBe('รายการ · จาก 1 ใบบริจาค');
+	it('keeps the donations found by donor name and nothing else for an unknown word', () => {
+		expect(resolveLedgerSearch('zzz', names)).toEqual({
+			text: 'zzz',
+			itemIds: [],
+			storagePointIds: [],
+			adjustReasons: [],
+			refPrefixes: [],
+			donationIds: ['donation:1']
+		});
+	});
+});
+
+describe('summaryCards', () => {
+	const counts: LedgerMovementCounts = {
+		groups: { in: 5, out: 4, adjust: 3, transfer: 2, self_purchased: 1 },
+		adjustReasons: {
+			expired: 0,
+			damaged: 0,
+			count_mismatch: 0,
+			lost: 3,
+			found: 0,
+			merge: 0,
+			other: 0
+		},
+		kitchen: 2,
+		writtenOff: 3,
+		transferOut: 1,
+		transferIn: 1,
+		donations: 2
+	};
+
+	it('shows the five counts and their hints', () => {
+		expect(summaryCards(counts).map((c) => [c.group, c.count, c.hint])).toEqual([
+			['in', 5, 'รายการ · จาก 2 ใบบริจาค'],
+			['out', 4, 'รายการ · ครัวกลาง 2'],
+			['adjust', 3, 'รายการ · ตัดออก 3'],
+			['transfer', 2, 'ส่งออก 1 · รับเข้า 1'],
+			['self_purchased', 1, 'รายการ · ศูนย์ซื้อเอง']
+		]);
 	});
 
-	it('is all zeros for no rows', () => {
-		expect(summarizeRows([]).map((c) => c.count)).toEqual([0, 0, 0, 0, 0]);
+	it('leaves the parts that are zero out of the hint', () => {
+		const none = { ...counts, donations: 0, kitchen: 0, writtenOff: 0 };
+		expect(
+			summaryCards(none)
+				.slice(0, 3)
+				.map((c) => c.hint)
+		).toEqual(['รายการ', 'รายการ', 'รายการ']);
+	});
+
+	it('has no number, not a zero, when the counts could not be read', () => {
+		expect(summaryCards(null).map((c) => [c.count, c.hint])).toEqual(Array(5).fill([null, '']));
 	});
 });
 
 describe('ledgerToCsv', () => {
 	it('writes the header and one CRLF-separated line per row', () => {
-		const csv = ledgerToCsv(buildLedgerRows([receive], lookup));
+		const csv = ledgerToCsv(toRows([receive]));
 		const lines = csv.split('\r\n');
 		expect(lines).toHaveLength(2);
 		expect(lines[0]).toBe(LEDGER_CSV_HEADER.map((h) => `"${h}"`).join(','));
@@ -344,7 +358,7 @@ describe('ledgerToCsv', () => {
 });
 
 describe('dayHeading', () => {
-	const now = new Date(2026, 9, 2, 12, 0);
+	const now = new Date('2026-10-02T12:00:00+07:00');
 
 	it('prefixes today and yesterday', () => {
 		expect(dayHeading('2026-10-02', now)).toMatch(/^วันนี้ · /);

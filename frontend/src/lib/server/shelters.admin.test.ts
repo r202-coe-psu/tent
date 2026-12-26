@@ -11,10 +11,12 @@ import {
 	buildSecurityMutationLock,
 	deployDonationReceivedMangoIndex,
 	deployRoleGrantAuditMangoIndex,
+	deployStockLedgerOccurredAtMangoIndex,
 	deployVolunteerMangoIndexes,
 	findMasterByCode,
 	findMasterByName,
 	listShelterMasters,
+	STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX,
 	updateMaster
 } from './shelters.admin';
 import { registrySheltersPath } from './registry-design';
@@ -186,6 +188,27 @@ describe('deployRoleGrantAuditMangoIndex (CR-221)', () => {
 		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
 		await expect(deployRoleGrantAuditMangoIndex('shelter_sh001')).rejects.toThrow(
 			'role-grant-audit-by-target'
+		);
+	});
+});
+
+describe('deployStockLedgerOccurredAtMangoIndex (CR-281)', () => {
+	beforeEach(() => adminRawMock.mockReset());
+
+	it('posts the movements index to the shelter database', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { result: 'created' } });
+		await deployStockLedgerOccurredAtMangoIndex('shelter_sh001');
+		expect(adminRawMock).toHaveBeenCalledExactlyOnceWith(
+			'/shelter_sh001/_index',
+			'POST',
+			STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX
+		);
+	});
+
+	it('fails, naming the index, when CouchDB refuses it', async () => {
+		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
+		await expect(deployStockLedgerOccurredAtMangoIndex('shelter_sh001')).rejects.toThrow(
+			'stock-ledger-by-occurred-at'
 		);
 	});
 });

@@ -1,8 +1,7 @@
 <script lang="ts">
-	import Download from '@lucide/svelte/icons/download';
+	import type { Snippet } from 'svelte';
 	import Search from '@lucide/svelte/icons/search';
 	import * as Select from '$lib/components/ui/select/index.js';
-	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
 	import {
@@ -11,6 +10,7 @@
 		type LedgerUrlState
 	} from './ledger-url-state';
 	import { adjustReasonSchema } from '../../domain/operations';
+	import { LEDGER_SEARCH_MAX } from '../../domain/ledger-query';
 	import {
 		ADJUST_REASON_LABELS,
 		LEDGER_GROUP_LABELS,
@@ -21,11 +21,14 @@
 	let {
 		state: filter,
 		onchange,
-		onexport
+		searchNote,
+		actions
 	}: {
 		state: LedgerUrlState;
 		onchange: (patch: Partial<LedgerUrlState>) => void;
-		onexport: () => void;
+		/** What the search is doing or left out, under the search box. */
+		searchNote?: Snippet;
+		actions: Snippet;
 	} = $props();
 
 	const RANGES = Object.keys(LEDGER_RANGE_LABELS) as LedgerRangePreset[];
@@ -90,12 +93,18 @@
 			id="ledger-search"
 			type="search"
 			value={text}
+			maxlength={LEDGER_SEARCH_MAX}
 			oninput={(e) => onSearchInput(e.currentTarget.value)}
 			placeholder="ค้นหาสินค้า / ผู้รับ / เลขอ้างอิง"
 			aria-label="ค้นหาสินค้า ผู้รับ หรือเลขอ้างอิง"
 			class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
 		/>
 	</div>
+
+	{#if searchNote}
+		<!-- Right under the box while it has its own row, below the whole row from lg on. -->
+		<div class="basis-full empty:hidden lg:order-last">{@render searchNote()}</div>
+	{/if}
 
 	<div class="flex flex-col gap-1.5">
 		<label for="ledger-range-filter" class={LABEL_CLASS}>ช่วงเวลา</label>
@@ -181,13 +190,5 @@
 		</div>
 	{/if}
 
-	<Button
-		type="button"
-		variant="outline"
-		onclick={onexport}
-		class="ml-auto h-10 gap-2 rounded-lg border-input bg-white px-3.5 text-sm font-semibold text-slate-800 shadow-2xs"
-	>
-		<Download class="h-4 w-4" aria-hidden="true" />
-		ส่งออก CSV
-	</Button>
+	{@render actions()}
 </div>

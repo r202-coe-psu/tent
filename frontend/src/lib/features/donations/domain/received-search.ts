@@ -288,3 +288,21 @@ export function buildReceivedViewQuery(
 	if (after) params.set('startkey_docid', after.docid);
 	return params.toString();
 }
+
+/** Rows per read of {@link buildDonorNameIdsQuery}. */
+export const DONOR_NAME_IDS_PAGE_SIZE = 1000;
+
+/**
+ * `name` — one read of just the `_id`s of the received donations of a donor name (CR-281 part C):
+ * same key and order as {@link buildReceivedViewQuery}, without the documents. `after` is the last
+ * row of the previous read; `skip` steps over it. `q` is a {@link normalizeDonorNameKey}.
+ */
+export function buildDonorNameIdsQuery(q: string, after: { key: unknown; id: string } | null) {
+	return {
+		startkey: after ? after.key : [q, {}],
+		endkey: [q],
+		descending: true,
+		limit: DONOR_NAME_IDS_PAGE_SIZE,
+		...(after ? { startkey_docid: after.id, skip: 1 } : {})
+	};
+}

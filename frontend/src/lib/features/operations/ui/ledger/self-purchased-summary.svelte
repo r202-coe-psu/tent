@@ -4,21 +4,40 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { DateRangePicker } from '$lib/components/ui/date-picker/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
+	import { toast } from 'svelte-sonner';
+	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import { useLedgerByItems, useSelfPurchasedItemIds } from '../../application/queries';
 	import { defaultSelfPurchasedRange, summarizeSelfPurchased } from '../../domain/self-purchased';
-	import type { StockLedger } from '../../domain/operations';
 	import { clampPage, pageSlice } from '../stock/stock-view';
+	import LedgerLoading from './ledger-loading.svelte';
 
 	let {
-		ledger,
 		itemName,
 		unitLabel
 	}: {
-		ledger: readonly StockLedger[];
 		itemName: (itemId: string) => string;
 		unitLabel: (unit: string) => string;
 	} = $props();
 
 	const SUMMARY_PAGE_SIZE = 10;
+	const SECTION = 'self-purchased-summary';
+
+	// Nothing is read until the section is opened; a new date range only recalculates.
+	let opened = $state('');
+	const isOpen = $derived(opened === SECTION);
+	const itemIdsQuery = useSelfPurchasedItemIds(() => isOpen);
+	const historyQuery = useLedgerByItems(
+		() => itemIdsQuery.data ?? [],
+		() => isOpen && !!itemIdsQuery.data
+	);
+	const failed = $derived(
+		itemIdsQuery.isError || itemIdsQuery.data === null || historyQuery.isError
+	);
+	const history = $derived(itemIdsQuery.data ? historyQuery.data : undefined);
+
+	$effect(() => {
+		if (isOpen && failed) toast.error('โหลดสรุปยอดซื้อเองไม่สำเร็จ', { id: 'self-purchased' });
+	});
 
 	const initial = defaultSelfPurchasedRange();
 	let from = $state(initial.from);
@@ -27,7 +46,7 @@
 
 	// An emptied date falls back to the month so far instead of matching nothing.
 	const summary = $derived(
-		summarizeSelfPurchased(ledger, {
+		summarizeSelfPurchased(history ?? [], {
 			from: from || initial.from,
 			to: to || initial.to
 		})
@@ -42,8 +61,12 @@
 	const HEAD_CLASS = 'px-4 py-3 text-sm font-semibold text-slate-600';
 </script>
 
-<Accordion.Root type="single" class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-	<Accordion.Item value="self-purchased-summary" class="border-b-0">
+<Accordion.Root
+	type="single"
+	bind:value={opened}
+	class="rounded-2xl border border-slate-200/80 bg-white shadow-2xs"
+>
+	<Accordion.Item value={SECTION} class="border-b-0">
 		<Accordion.Trigger class="px-3 py-3 hover:no-underline md:px-4">
 			<span class="flex flex-col gap-0.5 text-left">
 				<span class="text-base font-bold text-slate-900">สรุปยอดซื้อเอง</span>
@@ -72,7 +95,20 @@
 				</Field.Field>
 			</div>
 
-			{#if summary.rows.length === 0}
+			{#if failed}
+				<p class="p-6 text-center text-sm font-semibold text-destructive" role="alert">
+					{itemIdsQuery.data === null
+						? 'ข้อมูลสรุปยังไม่พร้อม จึงยังแสดงยอดซื้อเองไม่ได้'
+						: 'โหลดสรุปยอดซื้อเองไม่สำเร็จ ตรวจสอบเครือข่ายแล้วโหลดหน้าใหม่'}
+				</p>
+			{:else if !history}
+				<div class="space-y-2 p-4 pt-0" aria-busy="true">
+					<LedgerLoading />
+					{#each [0, 1, 2] as i (i)}
+						<Skeleton class="h-11 rounded-xl" />
+					{/each}
+				</div>
+			{:else if summary.rows.length === 0}
 				<p class="p-6 text-center text-sm text-slate-600">ไม่มียอดซื้อเองในช่วงที่เลือก</p>
 			{:else}
 				<div class="overflow-x-auto">
