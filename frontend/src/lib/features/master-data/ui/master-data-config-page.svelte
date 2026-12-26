@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
@@ -24,7 +25,9 @@
 		title = 'Master Data',
 		description = 'จัดการรายการมาตรฐานที่ใช้ซ้ำในฟอร์ม · แก้ไขแล้วมีผลทันที',
 		scope = 'global',
-		shelterCode
+		shelterCode,
+		onSaved,
+		notice
 	}: {
 		allowedTypes?: readonly MasterDataType[];
 		basePath?: string;
@@ -32,6 +35,10 @@
 		description?: string;
 		scope?: MasterDataScope;
 		shelterCode?: string | null;
+		/** After every successful save, so a host can follow up in documents this feature does not own. */
+		onSaved?: (type: MasterDataType) => void;
+		/** Shown above the item list of the open type. */
+		notice?: Snippet<[MasterDataType]>;
 	} = $props();
 
 	const resolvedBasePath = $derived(basePath ?? resolve('/back-office/master-data'));
@@ -101,10 +108,14 @@
 		});
 	}
 
+	function save(input: Parameters<typeof putMutation.mutate>[0]) {
+		putMutation.mutate(input, { onSuccess: () => onSaved?.(input.type) });
+	}
+
 	function submitItems(nextItems: readonly MasterDataItem[]) {
 		const local = localOnly(nextItems);
 		const hasLocalDefault = local.some((i) => i.is_default);
-		putMutation.mutate({
+		save({
 			type: activeType,
 			items: local,
 			context: writeContext,
@@ -149,7 +160,7 @@
 			const next = source.shelter_disabled
 				? disabledGlobalCodes.filter((c) => c !== item.code)
 				: [...disabledGlobalCodes, item.code];
-			putMutation.mutate({
+			save({
 				type: activeType,
 				items: localOnly(items),
 				context: writeContext,
@@ -168,7 +179,7 @@
 
 	function handleSetGlobalDefault(item: MasterDataItem) {
 		const local = localOnly(items).map((i) => (i.is_default ? { ...i, is_default: false } : i));
-		putMutation.mutate({
+		save({
 			type: activeType,
 			items: local,
 			context: writeContext,
@@ -198,6 +209,7 @@
 		{#snippet nav()}
 			<MasterDataTypeList {activeType} {counts} {allowedTypes} basePath={resolvedBasePath} />
 		{/snippet}
+		{@render notice?.(activeType)}
 		<MasterDataItemList
 			type={activeType}
 			{items}

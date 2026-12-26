@@ -10,6 +10,7 @@ import {
 	BulkReturnClaimRemoteRepository,
 	type RequisitionTicketRepository,
 	type DistributionLogRepository,
+	type TicketLogReader,
 	type BulkReturnPoolRepository,
 	type BulkReturnClaimRepository
 } from '../../data/food-supplies';
@@ -22,7 +23,7 @@ export function requisitionTicketRepository(
 
 export function distributionLogRepository(
 	shelterCode: string = resolveShelterCode()
-): DistributionLogRepository {
+): DistributionLogRepository & TicketLogReader {
 	return new DistributionLogRemoteRepository(shelterCode);
 }
 

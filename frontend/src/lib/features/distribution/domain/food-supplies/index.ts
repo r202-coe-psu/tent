@@ -32,6 +32,7 @@ export {
 	loanClearReasonSchema,
 	distributionLogInputSchema,
 	distributionLogDocSchema,
+	distributionHistoryRowSchema,
 	DISTRIBUTION_LOG_SCHEMA_V,
 	DISTRIBUTION_LOG_SCHEMA_V_QR_OVERRIDE,
 	recipientQrOverrideSchema,
@@ -50,8 +51,31 @@ export {
 	type ReturnCondition,
 	type LoanClearReason,
 	type DistributionLogInput,
-	type DistributionLog
+	type DistributionLog,
+	type DistributionHistoryRow
 } from './distribution-log';
+
+export {
+	buildTicketHistoryFindBody,
+	HISTORY_PAGE_SIZE,
+	HISTORY_SEARCH_MAX,
+	historySearchText,
+	readTicketCounts,
+	readTicketItemTotals,
+	TICKET_HISTORY_FIELDS,
+	TICKET_HISTORY_INDEX,
+	TICKET_HISTORY_VIEW,
+	TICKET_ITEM_TOTALS_VIEW,
+	ticketCountsQuery,
+	ticketItemTotalsQuery,
+	ticketRecipientsQuery,
+	type HistoryFilter,
+	type TicketHistoryCounts,
+	type TicketHistoryPage,
+	type TicketHistoryQuery,
+	type TicketHistorySearch,
+	type TicketItemTotals
+} from './ticket-history';
 
 export {
 	evaluateHouseholdMealPickup,

@@ -9,15 +9,14 @@
 	 * walk-in registration dialog. `volunteer-card.svelte` (per-row
 	 * `Table.Row`) owns the per-row action dialogs.
 	 *
-	 * Every filter here runs client-side over one unfiltered `useVolunteers()`
-	 * fetch (mirrors `job-board-tab.svelte`'s `useJobs()` + in-memory
-	 * `$derived.by` filtering) rather than round-tripping through
-	 * `VolunteerFilter` per keystroke/toggle.
+	 * The list is paged in CouchDB (CR-281 part E): `usePeoplePage` reads the ids and the ten people
+	 * on screen, never the whole roster, and every tab and chip number comes from one count request.
 	 */
 	import Inbox from '@lucide/svelte/icons/inbox';
 	import UsersRound from '@lucide/svelte/icons/users-round';
 	import Zap from '@lucide/svelte/icons/zap';
 	import { SvelteMap } from 'svelte/reactivity';
+	import { toast } from 'svelte-sonner';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
@@ -35,19 +34,21 @@
 	import WalkInRegistrationDialog from './walk-in-registration-dialog.svelte';
 	import {
 		useShelterVolunteerAccounts,
-		useVolunteers,
 		useTodayAttendance,
 		useShiftAssignmentsWhere,
 		useSkillOptions,
 		todayDateString
 	} from '../application/queries';
+	import {
+		PEOPLE_PAGE_SIZE,
+		usePeoplePage,
+		type PeopleIdFilter
+	} from '../application/people-queries.svelte';
 	import { upcomingShifts, upcomingWindowStart } from '../domain/shift-readiness';
 	import { createMinuteClock } from './minute-clock.svelte';
-	import { hasPendingControlledSkill, identityVerificationStatus } from '../domain/verification';
-	import { skillMatches } from '../domain/skill-catalog';
-	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
-	import { hasVolunteerAccount, volunteerAccessStatus } from '../domain/volunteer-access-status';
-	import type { PersonnelType, Volunteer, VolunteerSource } from '../domain/volunteer.schema';
+	import { cleanSearchText, type PeopleGroup } from '../domain/volunteer-people';
+	import { volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import type { PersonnelType, VolunteerSource } from '../domain/volunteer.schema';
 	import type { ShiftAssignment, ShiftAssignmentStatus } from '../domain/shift-assignment.schema';
 
 	const shelterCode = $derived(shelterStore.selectedShelterCode ?? getShelterCode());
@@ -72,11 +73,9 @@
 	);
 	const accounts = $derived(canReadAccounts ? accountsQuery.data : undefined);
 
-	const volunteersQuery = useVolunteers();
 	const attendanceQuery = useTodayAttendance();
 	const skillCatalog = useSkillOptions();
 
-	const volunteers = $derived(volunteersQuery.data ?? []);
 	const attendanceByVolunteer = $derived.by(() => {
 		const map = new SvelteMap<string, ShiftAssignment>();
 		for (const a of attendanceQuery.data ?? []) {
@@ -96,103 +95,96 @@
 	let personnelTypeFilter = $state<PersonnelType | ''>('');
 	let accountFilter = $state<AccountFilter>('');
 
-	const pendingIdentityCount = $derived(
-		volunteers.filter((v) => identityVerificationStatus(v) !== 'verified').length
-	);
-	const pendingSkillCount = $derived(
-		volunteers.filter((v) => hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues))
-			.length
-	);
-	const pendingCount = $derived(
-		volunteers.filter(
-			(v) =>
-				identityVerificationStatus(v) !== 'verified' ||
-				hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
-		).length
-	);
-	const readyCount = $derived(volunteers.length - pendingCount);
-
-	const filteredVolunteers = $derived.by<Volunteer[]>(() => {
-		let list = volunteers;
-
-		if (statFilter === 'pending')
-			list = list.filter(
-				(v) =>
-					identityVerificationStatus(v) !== 'verified' ||
-					hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
-			);
-		else if (statFilter === 'ready')
-			list = list.filter(
-				(v) =>
-					identityVerificationStatus(v) === 'verified' &&
-					!hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
-			);
-
-		if (statFilter === 'pending' && approvalChip === 'skill_cert') {
-			list = list.filter((v) =>
-				hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
-			);
-		} else if (statFilter === 'pending' && approvalChip === 'identity') {
-			list = list.filter((v) => identityVerificationStatus(v) !== 'verified');
-		} else if (statFilter === 'pending' && approvalChip === 'shift') {
-			// "รอเข้ากะ" is still not a volunteer verification concern.
-			list = [];
-		}
-
-		if (search) list = list.filter((v) => matchesVolunteerSearch(volunteerSearchFields(v), search));
-		if (skillFilter)
-			list = list.filter((v) =>
-				v.skills.some((value) => skillMatches(value, skillFilter, skillCatalog.options))
-			);
-		if (sourceFilter) list = list.filter((v) => v.source === sourceFilter);
-		if (personnelTypeFilter) list = list.filter((v) => v.personnel_type === personnelTypeFilter);
-		if (accountFilter) {
-			const want = accountFilter === 'has_account';
-			list = list.filter((v) => hasVolunteerAccount(volunteerAccessStatus(v, accounts)) === want);
-		}
-		if (shiftStatusFilter) {
-			list = list.filter((v) => attendanceByVolunteer.get(v._id)?.status === shiftStatusFilter);
-		}
-
-		// Whoever staff must check or approve comes first (#1520), closed profiles last; the order
-		// is otherwise kept (stable sort).
-		const rank = (v: Volunteer) =>
-			v.status === 'inactive'
-				? 2
-				: identityVerificationStatus(v) !== 'verified' ||
-					  hasPendingControlledSkill(v, v.skills, skillCatalog.controlledValues)
-					? 0
-					: 1;
-		return [...list].sort((a, b) => rank(a) - rank(b));
-	});
-
-	const PAGE_SIZE = 10;
-	let currentPage = $state(1);
-
+	// Every pause in typing is one search in CouchDB; clearing the box answers at once.
+	const SEARCH_DELAY_MS = 300;
+	let searchText = $state('');
 	$effect(() => {
-		void statFilter;
-		void approvalChip;
-		void search;
-		void skillFilter;
-		void shiftStatusFilter;
-		void sourceFilter;
-		void personnelTypeFilter;
-		void accountFilter;
-		currentPage = 1;
+		const typed = cleanSearchText(search);
+		const timer = setTimeout(() => (searchText = typed), typed ? SEARCH_DELAY_MS : 0);
+		return () => clearTimeout(timer);
 	});
 
-	const totalFiltered = $derived(filteredVolunteers.length);
-	const totalPages = $derived(Math.max(1, Math.ceil(totalFiltered / PAGE_SIZE)));
-	const safePage = $derived(Math.max(1, Math.min(currentPage, totalPages)));
-	const paginatedVolunteers = $derived(
-		filteredVolunteers.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
+	const group = $derived.by<PeopleGroup>(() => {
+		if (statFilter !== 'pending') return statFilter;
+		if (approvalChip === 'identity') return 'pending:identity';
+		if (approvalChip === 'skill_cert') return 'pending:skill';
+		return 'pending';
+	});
+
+	// Legacy profiles hold the skill's label instead of its code.
+	const skillValues = $derived.by(() => {
+		if (!skillFilter) return [];
+		const option = skillCatalog.options.find((o) => o.code === skillFilter);
+		return option ? [option.code, option.label] : [skillFilter];
+	});
+
+	const accountIds = $derived(accounts && new Set(accounts.map((account) => account.volunteer_id)));
+	const accountIdFilter = $derived<PeopleIdFilter>({
+		keep: accountIds && ((id) => accountIds.has(id) === (accountFilter === 'has_account')),
+		error: canReadAccounts ? accountsQuery.error : new Error('ไม่มีสิทธิ์ดูบัญชีผู้ใช้ของอาสา')
+	});
+	const shiftIdFilter = $derived<PeopleIdFilter>({
+		keep: attendanceQuery.data
+			? (id) => attendanceByVolunteer.get(id)?.status === shiftStatusFilter
+			: undefined,
+		error: attendanceQuery.error
+	});
+	const idFilters = $derived([
+		...(accountFilter ? [accountIdFilter] : []),
+		...(shiftStatusFilter ? [shiftIdFilter] : [])
+	]);
+
+	// The page belongs to one shelter, tab and set of filters: change any and it is page 1 again.
+	const scope = $derived(
+		JSON.stringify([
+			shelterCode,
+			group,
+			searchText,
+			skillFilter,
+			shiftStatusFilter,
+			sourceFilter,
+			personnelTypeFilter,
+			accountFilter
+		])
 	);
+	let picked = $state({ scope: '', page: 1 });
+
+	const people = usePeoplePage(() => ({
+		group,
+		docFilter: {
+			search: searchText,
+			skillValues,
+			source: sourceFilter,
+			personnelType: personnelTypeFilter
+		},
+		idFilters,
+		page: picked.scope === scope ? picked.page : 1,
+		scope
+	}));
+
+	const total = $derived(people.total ?? 0);
+	const firstOnPage = $derived((people.page - 1) * PEOPLE_PAGE_SIZE + 1);
+	const lastOnPage = $derived(Math.min(people.page * PEOPLE_PAGE_SIZE, total));
+
+	// Not state: it only remembers which failure was already toasted.
+	let toastedError: unknown = null;
+	$effect(() => {
+		const { error } = people;
+		if (error && error !== toastedError) toast.error(`โหลดรายชื่ออาสาไม่สำเร็จ: ${error.message}`);
+		toastedError = error;
+	});
+
+	function retry() {
+		people.refetch();
+		if (accountFilter && accountsQuery.isError) void accountsQuery.refetch();
+		if (shiftStatusFilter && attendanceQuery.isError) void attendanceQuery.refetch();
+	}
 
 	// The next shift of each person on this page (#1520), read by `volunteer_id` for these ten
 	// only, from shifts starting yesterday on (yesterday: an overnight shift may still be running).
 	const { now } = createMinuteClock();
 	const sinceIso = $derived(upcomingWindowStart(todayDateString(now)));
-	const pageVolunteerIds = $derived(paginatedVolunteers.map((v) => v._id).sort());
+	const pageVolunteerIds = $derived((people.rows ?? []).map((v) => v._id).sort());
 	const upcomingQuery = useShiftAssignmentsWhere(
 		() => ({ volunteerIds: pageVolunteerIds, dutyWindowStart: sinceIso }),
 		() => pageVolunteerIds.length > 0
@@ -229,13 +221,13 @@
 			</Button>
 		</div>
 
-		{#if volunteersQuery.isPending}
+		{#if people.countsPending}
 			<Skeleton class="h-11 w-full rounded-xl" />
 		{:else}
 			<VolunteerStatPills
-				total={volunteers.length}
-				pending={pendingCount}
-				ready={readyCount}
+				total={people.counts?.all ?? null}
+				pending={people.counts?.pending ?? null}
+				ready={people.counts?.ready ?? null}
 				bind:selected={statFilter}
 			/>
 		{/if}
@@ -251,9 +243,9 @@
 			{#snippet leading()}
 				{#if statFilter === 'pending'}
 					<VolunteerApprovalChips
-						countAll={pendingCount}
-						countIdentity={pendingIdentityCount}
-						countSkillCert={pendingSkillCount}
+						countAll={people.counts?.pending ?? null}
+						countIdentity={people.counts?.['pending:identity'] ?? null}
+						countSkillCert={people.counts?.['pending:skill'] ?? null}
 						bind:selected={approvalChip}
 					/>
 				{/if}
@@ -261,27 +253,41 @@
 		</VolunteerFilterBar>
 	</div>
 
-	{#if volunteersQuery.isPending}
-		<div class="space-y-3">
+	{#if people.truncated}
+		<p
+			class="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800"
+			data-testid="people-truncated"
+		>
+			ผลไม่ครบ: อ่านรายชื่อได้สูงสุด {people.cap.toLocaleString('th-TH')} คน กรุณาเพิ่มตัวกรองหรือพิมพ์คำค้นให้เจาะจงขึ้น
+		</p>
+	{/if}
+
+	{#if people.error}
+		<div
+			role="alert"
+			class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+		>
+			<p>โหลดรายชื่ออาสาสมัครไม่สำเร็จ: {people.error.message}</p>
+			<Button size="sm" variant="outline" onclick={retry}>ลองอีกครั้ง</Button>
+		</div>
+	{:else if !people.rows || people.total === undefined}
+		<div class="space-y-3" aria-busy="true" data-testid="people-loading">
+			{#if people.readCount > 0}
+				<p class="text-sm text-muted-foreground" role="status">
+					อ่านแล้ว {people.readCount.toLocaleString('th-TH')} รายการ…
+				</p>
+			{/if}
 			{#each cardSkeletonKeys as key (key)}
 				<Skeleton class="h-36 rounded-2xl" />
 			{/each}
 		</div>
-	{:else if volunteersQuery.isError}
-		<p
-			class="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
-		>
-			โหลดรายชื่ออาสาสมัครไม่สำเร็จ: {volunteersQuery.error instanceof Error
-				? volunteersQuery.error.message
-				: 'เกิดข้อผิดพลาด'}
-		</p>
-	{:else if filteredVolunteers.length === 0}
+	{:else if total === 0}
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"
 		>
 			<Inbox class="h-8 w-8" />
 			<p class="text-sm font-medium">
-				{volunteers.length === 0
+				{people.counts?.all === 0
 					? 'ยังไม่มีอาสาสมัครในศูนย์นี้'
 					: 'ไม่มีรายชื่อที่ตรงกับตัวกรองที่เลือก'}
 			</p>
@@ -309,7 +315,7 @@
 					</Table.Row>
 				</Table.Header>
 				<Table.Body>
-					{#each paginatedVolunteers as volunteer (volunteer._id)}
+					{#each people.rows as volunteer (volunteer._id)}
 						<VolunteerCard
 							{volunteer}
 							skillOptions={skillCatalog.options}
@@ -324,17 +330,23 @@
 				</Table.Body>
 			</Table.Root>
 
-			{#if totalPages > 1}
+			{#if people.unreadable > 0}
+				<p class="border-t border-border p-4 text-xs text-amber-800">
+					มี {people.unreadable} คนในหน้านี้ที่ข้อมูลไม่สมบูรณ์หรือเพิ่งถูกลบ จึงไม่แสดง
+				</p>
+			{/if}
+			{#if total > PEOPLE_PAGE_SIZE}
 				<div
 					class="flex flex-col items-center justify-between gap-3 border-t border-border p-4 sm:flex-row"
 				>
 					<p class="text-xs text-muted-foreground">
-						แสดงคนที่ {(safePage - 1) * PAGE_SIZE + 1} - {Math.min(
-							safePage * PAGE_SIZE,
-							totalFiltered
-						)} จากทั้งหมด {totalFiltered} คน
+						แสดงคนที่ {firstOnPage} - {lastOnPage} จากทั้งหมด {total} คน
 					</p>
-					<PaginationControls bind:page={currentPage} count={totalFiltered} perPage={PAGE_SIZE} />
+					<PaginationControls
+						bind:page={() => people.page, (page) => (picked = { scope, page })}
+						count={total}
+						perPage={PEOPLE_PAGE_SIZE}
+					/>
 				</div>
 			{/if}
 		</div>

@@ -30,6 +30,7 @@ const ok = (data: unknown) => ({
 vi.mock('../../application/queries', () => ({
 	resolveAuthenticatedAuthorContext: () => ({ shelterCode: 'SH001', createdBy: 'staff:desk' }),
 	useDistributionLogs: () => ok([]),
+	useTicketItemTotals: () => ({ ...ok({}), fetchStatus: 'idle' }),
 	useDispatchedLotExpiry: () => ok(null),
 	useRecordFoodDistribution: () => ({
 		mutateAsync: (arg: { input: Record<string, unknown> }) => record.food(arg),

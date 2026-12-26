@@ -63,6 +63,15 @@ export {
 	useReturnOperationState
 } from './query/read-queries';
 
+// One ticket's logs at the frontline desk (CR-281)
+export {
+	useRecipientNameSearch,
+	useTicketHistoryCounts,
+	useTicketHistoryPages,
+	useTicketItemTotals,
+	useTicketRecipientCount
+} from './query/ticket-log-queries';
+
 // Bulk return pool v3 mutations (issue #659)
 export {
 	useOpenBulkReturnPool,

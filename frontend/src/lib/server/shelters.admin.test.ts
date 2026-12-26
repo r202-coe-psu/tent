@@ -9,6 +9,7 @@ vi.mock('./couch-admin', async (importOriginal) => ({
 
 import {
 	buildSecurityMutationLock,
+	deployDistributionLogDayMangoIndex,
 	deployDonationReceivedMangoIndex,
 	deployRoleGrantAuditMangoIndex,
 	deployVolunteerMangoIndexes,
@@ -17,6 +18,11 @@ import {
 	listShelterMasters,
 	updateMaster
 } from './shelters.admin';
+import {
+	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+	DISTRIBUTION_LOG_TICKET_MANGO_INDEX
+} from './shelter-access-design';
 import { registrySheltersPath } from './registry-design';
 
 describe('buildSecurityMutationLock', () => {
@@ -186,6 +192,22 @@ describe('deployRoleGrantAuditMangoIndex (CR-221)', () => {
 		adminRawMock.mockResolvedValue({ status: 500, data: { reason: 'boom' } });
 		await expect(deployRoleGrantAuditMangoIndex('shelter_sh001')).rejects.toThrow(
 			'role-grant-audit-by-target'
+		);
+	});
+});
+
+describe('deployDistributionLogDayMangoIndex', () => {
+	beforeEach(() => adminRawMock.mockReset());
+
+	it('posts the by-day, by-recipient and by-ticket indexes to the shelter database', async () => {
+		adminRawMock.mockResolvedValue({ status: 200, data: { result: 'created' } });
+		await deployDistributionLogDayMangoIndex('shelter_sh001');
+		expect(adminRawMock.mock.calls).toEqual(
+			[
+				DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+				DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+				DISTRIBUTION_LOG_TICKET_MANGO_INDEX
+			].map((index) => ['/shelter_sh001/_index', 'POST', index])
 		);
 	});
 });

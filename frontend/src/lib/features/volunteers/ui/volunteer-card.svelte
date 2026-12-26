@@ -38,7 +38,12 @@
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 	import VolunteerAccessActions from './volunteer-access-actions.svelte';
 	import VolunteerAccountBadge from './volunteer-account-badge.svelte';
-	import { useDeactivateVolunteer, useReactivateVolunteer } from '../application/queries';
+	import {
+		fetchVolunteer,
+		useDeactivateVolunteer,
+		useReactivateVolunteer,
+		useVolunteer
+	} from '../application/queries';
 	import { resolveSkillOption, type SkillOption } from '../domain/skill-catalog';
 	import {
 		hasPendingControlledSkill,
@@ -50,7 +55,8 @@
 		closeProfileBlockedReason,
 		type VolunteerAccessStatus
 	} from '../domain/volunteer-access-status';
-	import type { Volunteer, VolunteerSource } from '../domain/volunteer.schema';
+	import type { VolunteerSource } from '../domain/volunteer.schema';
+	import type { VolunteerListItem } from '../domain/volunteer-people';
 	import { shiftReadiness } from '../domain/shift-readiness';
 	import { formatThaiShortDate, formatThaiTime } from '$lib/utils/date';
 	import type { ShiftAssignment } from '../domain/shift-assignment.schema';
@@ -65,7 +71,8 @@
 		moreShifts = 0,
 		accessStatus = { kind: 'none' }
 	}: {
-		volunteer: Volunteer;
+		/** Without the private fields; the dialogs read the full document when they open. */
+		volunteer: VolunteerListItem;
 		shelterName: string | undefined;
 		shelterType: string | null | undefined;
 		skillOptions?: readonly SkillOption[];
@@ -132,6 +139,35 @@
 	let deleteDialogOpen = $state(false);
 
 	const queryClient = useQueryClient();
+	// The row has no national id, so a dialog reads this one person's document as it opens
+	// (CR-281), and keeps following it so a review shows at once.
+	let fullWanted = $state(false);
+	const fullQuery = useVolunteer(
+		() => volunteer._id,
+		() => fullWanted
+	);
+	const fullVolunteer = $derived(fullWanted ? (fullQuery.data ?? undefined) : undefined);
+	let loadingFull = $state(false);
+
+	async function loadFull(): Promise<boolean> {
+		if (loadingFull) return false;
+		loadingFull = true;
+		try {
+			const found = await fetchVolunteer(queryClient, volunteer._id);
+			if (!found) {
+				toast.error('ไม่พบข้อมูลอาสาสมัครคนนี้แล้ว กรุณาโหลดหน้าใหม่');
+				return false;
+			}
+			fullWanted = true;
+			return true;
+		} catch (error) {
+			toast.error(error instanceof Error ? error.message : 'อ่านข้อมูลอาสาสมัครไม่สำเร็จ');
+			return false;
+		} finally {
+			loadingFull = false;
+		}
+	}
+
 	const deactivateMutation = useDeactivateVolunteer(queryClient);
 	// CR-221 FR-20: closing the profile takes the coordinator grants away (worker sweep, about 5
 	// minutes; reopening before it runs keeps them) but not a role a shelter manager gave.
@@ -144,7 +180,12 @@
 	});
 	const reactivateMutation = useReactivateVolunteer(queryClient);
 
-	function openQualificationAudit(skillCode?: string) {
+	async function openManage() {
+		if (await loadFull()) manageDialogOpen = true;
+	}
+
+	async function openQualificationAudit(skillCode?: string) {
+		if (!(await loadFull())) return;
 		manageDialogOpen = false;
 		qualificationFocusSkillCode = skillCode ?? null;
 		qualificationDialogOpen = true;
@@ -357,6 +398,7 @@
 				<Button
 					size="sm"
 					class="gap-1.5 bg-amber-600 text-white hover:bg-amber-700"
+					disabled={loadingFull}
 					onclick={() =>
 						openQualificationAudit(
 							identityStatus === 'verified' ? (pendingSkillCode ?? undefined) : undefined
@@ -370,7 +412,8 @@
 					size="sm"
 					variant="outline"
 					class="gap-1.5"
-					onclick={() => (manageDialogOpen = true)}
+					disabled={loadingFull}
+					onclick={openManage}
 				>
 					<Pencil class="h-3.5 w-3.5" />
 					จัดการข้อมูล
@@ -381,6 +424,8 @@
 			     button does not repeat it. -->
 			<VolunteerAccessActions
 				{volunteer}
+				full={fullVolunteer}
+				{loadFull}
 				status={accessStatus}
 				{shelterLine}
 				hideVerify={identityStatus !== 'verified'}
@@ -426,19 +471,21 @@
 	</Table.Cell>
 </Table.Row>
 
-<VolunteerManageDialog
-	bind:open={manageDialogOpen}
-	{volunteer}
-	{shelterLine}
-	todayShift={todayAssignment?.shift}
-	onOpenQualificationAudit={openQualificationAudit}
-/>
-<VolunteerQualificationDialog
-	bind:open={qualificationDialogOpen}
-	{volunteer}
-	{shelterLine}
-	focusSkillCode={qualificationFocusSkillCode}
-/>
+{#if fullVolunteer}
+	<VolunteerManageDialog
+		bind:open={manageDialogOpen}
+		volunteer={fullVolunteer}
+		{shelterLine}
+		todayShift={todayAssignment?.shift}
+		onOpenQualificationAudit={openQualificationAudit}
+	/>
+	<VolunteerQualificationDialog
+		bind:open={qualificationDialogOpen}
+		volunteer={fullVolunteer}
+		{shelterLine}
+		focusSkillCode={qualificationFocusSkillCode}
+	/>
+{/if}
 
 <AlertDialog.Root bind:open={deleteDialogOpen}>
 	<AlertDialog.Content>

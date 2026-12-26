@@ -10,12 +10,12 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function render() {
+function render(counts: { countAll: number | null } = { countAll: 4 }) {
 	const state = $state({ selected: 'all' as ApprovalChip });
 	instance = mount(VolunteerApprovalChips, {
 		target: document.body,
 		props: {
-			countAll: 4,
+			countAll: counts.countAll,
 			countIdentity: 4,
 			countSkillCert: 2,
 			get selected() {
@@ -65,5 +65,11 @@ describe('VolunteerApprovalChips (#1520)', () => {
 			'true',
 			'false'
 		]);
+	});
+
+	it('shows an unknown count as a dash, not 0, and keeps the chip usable', () => {
+		render({ countAll: null });
+		expect(text(chips()[0])).toBe('ต้องตรวจทั้งหมด (—)');
+		expect(chips()[0].disabled).toBe(false);
 	});
 });

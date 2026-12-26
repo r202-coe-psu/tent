@@ -89,6 +89,7 @@ const EVENT_LABELS: Record<string, string> = {
 	'role_grant.verification_revoked': 'ถอนสิทธิ์เพราะการยืนยันตัวตนถูกยกเลิก',
 	'role_grant.made_permanent': 'เปลี่ยนเป็นสิทธิ์ถาวร',
 	'role_grant.permanent_issued': 'ให้สิทธิ์ถาวร',
+	'skill_review.removed': 'ลบรายการรอตรวจของทักษะที่เลิกควบคุม',
 	'cross_shelter_verification.search': 'ค้นหาอาสาสมัครข้ามศูนย์',
 	shelter_closed: 'ปรับสถานะของผู้พักพิงเนื่องจากปิดศูนย์',
 	donor_contact_view: 'เปิดดูข้อมูลติดต่อผู้บริจาค'

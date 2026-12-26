@@ -118,7 +118,6 @@ describe('frontline-handover model helpers', () => {
 	});
 
 	describe('getItemCapacitySummary', () => {
-		const ticketId = 'requisition_ticket:01J00000000000000000000001';
 		const item: TicketItem = {
 			item_id: 'item:blanket',
 			item_name: 'ผ้าห่มกันหนาว',
@@ -128,63 +127,22 @@ describe('frontline-handover model helpers', () => {
 		};
 
 		it('computes distributed and remaining in-hand capacity accurately', () => {
-			const mockLogs: DistributionLog[] = [
-				{
-					_id: 'distribution_log:01J00000000000000000000011',
-					_rev: '1-rev',
-					schema_v: 1,
-					type: 'distribution_log',
-					shelter_code: 'SH001',
-					ticket_id: ticketId,
-					item_id: 'item:blanket',
-					qty: '15',
-					recipient_type: 'evacuee',
-					recipient_id: 'evacuee:01J00000000000000000000001',
-					is_returnable: false,
-					status: 'fulfilled',
-					is_override: false,
-					distributed_at: '2026-09-20T05:00:00.000Z',
-					distributed_by: 'staff:test',
-					created_at: '2026-09-20T05:00:00.000Z',
-					created_by: 'staff:test',
-					updated_at: '2026-09-20T05:00:00.000Z'
-				}
-			];
-
-			const summary = getItemCapacitySummary(ticketId, item, mockLogs);
-			expect(summary.allocatedQty).toBe('50');
-			expect(summary.distributedQty).toBe('15');
-			expect(summary.inHandQty).toBe('35');
-			expect(summary.isExhausted).toBe(false);
+			expect(getItemCapacitySummary(item, '15')).toEqual({
+				allocatedQty: '50',
+				distributedQty: '15',
+				inHandQty: '35',
+				isExhausted: false
+			});
 		});
 
-		it('flags isExhausted when inHandQty is 0', () => {
-			const mockLogs: DistributionLog[] = [
-				{
-					_id: 'distribution_log:01J00000000000000000000011',
-					_rev: '1-rev',
-					schema_v: 1,
-					type: 'distribution_log',
-					shelter_code: 'SH001',
-					ticket_id: ticketId,
-					item_id: 'item:blanket',
-					qty: '50',
-					recipient_type: 'evacuee',
-					recipient_id: 'evacuee:01J00000000000000000000001',
-					is_returnable: false,
-					status: 'fulfilled',
-					is_override: false,
-					distributed_at: '2026-09-20T05:00:00.000Z',
-					distributed_by: 'staff:test',
-					created_at: '2026-09-20T05:00:00.000Z',
-					created_by: 'staff:test',
-					updated_at: '2026-09-20T05:00:00.000Z'
-				}
-			];
-
-			const summary = getItemCapacitySummary(ticketId, item, mockLogs);
-			expect(summary.inHandQty).toBe('0');
-			expect(summary.isExhausted).toBe(true);
+		it.each([
+			['50', '0'],
+			['50.5', '-0.5']
+		])('is exhausted when %s of 50 were handed out', (distributedQty, inHandQty) => {
+			expect(getItemCapacitySummary(item, distributedQty)).toMatchObject({
+				inHandQty,
+				isExhausted: true
+			});
 		});
 	});
 

@@ -1,3 +1,14 @@
+/**
+ * CR-281: `qty` (decimal string, up to 4 places) as a whole number of 1/10,000 units, so `_sum`
+ * adds integers and never a float. Read back with `new Decimal(units).div(10000)`. A quantity that
+ * does not parse counts as 0, and the caller still emits its row.
+ */
+const QTY_UNITS_JS = `function qtyUnits(qty) {
+					var m = /^(\\d+)(?:\\.(\\d{1,4}))?$/.exec(String(qty));
+					if (!m) return 0;
+					return parseInt(m[1], 10) * 10000 + parseInt(((m[2] || '') + '0000').slice(0, 4), 10);
+				}`;
+
 export const SHELTER_DASHBOARD_VIEWS = {
 	_id: '_design/app',
 	views: {
@@ -173,6 +184,109 @@ export const SHELTER_DASHBOARD_VIEWS = {
 					{ action: doc.action, occurred_at: doc.occurred_at, actor: actor || null }
 				);
 			}`
+		},
+		// CR-281 (view manifest v15), part A: the numbers of one ticket's distribution history.
+		// Key = [ticket_id, chip], and [ticket_id, 'person', type, id] for a log that still counts.
+		distribution_log_by_ticket: {
+			map: `function (doc) {
+				if (doc.type !== 'distribution_log' || typeof doc.ticket_id !== 'string') return;
+				emit([doc.ticket_id, 'all'], null);
+				if (doc.is_override === true) emit([doc.ticket_id, 'override'], null);
+				if (doc.is_expired_warning === true) emit([doc.ticket_id, 'expired'], null);
+				if (doc.status === 'voided') {
+					emit([doc.ticket_id, 'voided'], null);
+					return;
+				}
+				emit([doc.ticket_id, 'person', doc.recipient_type, doc.recipient_id || doc._id], null);
+			}`,
+			reduce: '_count'
+		},
+		// CR-281 part A: how much of each item a ticket has handed out.
+		distribution_log_by_ticket_item: {
+			map: `function (doc) {
+				${QTY_UNITS_JS}
+				if (doc.type !== 'distribution_log' || doc.status === 'voided') return;
+				if (typeof doc.ticket_id !== 'string' || !doc.ticket_id) return;
+				if (typeof doc.item_id !== 'string' || !doc.item_id) return;
+				emit([doc.ticket_id, doc.item_id], qtyUnits(doc.qty));
+			}`,
+			reduce: '_sum'
+		},
+		// CR-281 part B: hand-outs per item and recipient. A null recipient is one served outside.
+		distribution_log_by_item_recipient: {
+			map: `function (doc) {
+				${QTY_UNITS_JS}
+				if (doc.type !== 'distribution_log' || doc.status === 'voided') return;
+				if (typeof doc.item_id !== 'string' || !doc.item_id) return;
+				var recipient =
+					typeof doc.recipient_id === 'string' && doc.recipient_id ? doc.recipient_id : null;
+				emit([doc.item_id, recipient], [qtyUnits(doc.qty), 1]);
+			}`,
+			reduce: '_sum'
+		},
+		// CR-281 part C: stock movement counts per Bangkok day. The group must match
+		// `toLedgerRow().group` (operations/ui/ledger/ledger-view.ts); views.test.ts compares them.
+		stock_ledger_movements: {
+			map: `function (doc) {
+				if (doc.type !== 'stock_ledger' || !doc.occurred_at) return;
+				var dt = new Date(doc.occurred_at);
+				if (isNaN(dt.getTime())) return;
+				dt.setUTCHours(dt.getUTCHours() + 7);
+				var day = dt.toISOString().slice(0, 10);
+				var groups = {
+					receive: 'in', donation: 'in', distribution_return: 'in',
+					distribute: 'out', requisition: 'out',
+					transfer_out: 'transfer', transfer_in: 'transfer', adjust: 'adjust'
+				};
+				if (!Object.prototype.hasOwnProperty.call(groups, doc.reason)) return;
+				var group = groups[doc.reason];
+				var negative = String(doc.qty).charAt(0) === '-';
+				if (
+					doc.reason === 'adjust' && doc.adjust_reason === 'found' && !negative &&
+					doc.lot && doc.lot.self_purchased === true
+				) group = 'self_purchased';
+				emit([group, '', day], null);
+				if (doc.reason === 'requisition') emit(['out', 'requisition', day], null);
+				if (group === 'transfer') emit(['transfer', doc.reason, day], null);
+				if (doc.reason === 'donation' && doc.ref_id) {
+					emit(['in', 'donation_source', day, doc.ref_id], null);
+				}
+				if (group === 'self_purchased') emit(['self_purchased', 'item', doc.item_id], null);
+				if (group === 'adjust') {
+					if (negative) emit(['adjust', 'written_off', day], null);
+					var known = ['expired', 'damaged', 'count_mismatch', 'lost', 'found', 'merge'];
+					var why = known.indexOf(doc.adjust_reason) === -1 ? 'other' : doc.adjust_reason;
+					emit(['adjust', 'reason:' + why, day], null);
+				}
+			}`,
+			reduce: '_count'
+		},
+		// CR-281 part E: the volunteer list and its tab counts. Keys carry only a group, a rank and
+		// the _id, never anything personal. A skill waits for review while its entry is pending and
+		// the volunteer still lists it.
+		volunteer_people: {
+			map: `function (doc) {
+				if (doc.type !== 'volunteer') return;
+				function norm(code) {
+					return String(code).trim().toLowerCase().normalize('NFC');
+				}
+				var identity = doc.identity_verification && doc.identity_verification.status;
+				if (!identity) identity = doc.identity_verified === true ? 'verified' : 'pending';
+				var identityOpen = identity !== 'verified';
+				var skills = (doc.skills || []).map(norm);
+				var records = doc.skill_verifications || {};
+				var skillOpen = Object.keys(records).some(function (code) {
+					var record = records[code];
+					return !!record && record.status === 'pending' && skills.indexOf(norm(code)) !== -1;
+				});
+				var open = identityOpen || skillOpen;
+				var closed = doc.status === 'inactive' ? 1 : 0;
+				emit(['all', closed ? 2 : open ? 0 : 1, doc._id], null);
+				emit([open ? 'pending' : 'ready', closed, doc._id], null);
+				if (identityOpen) emit(['pending:identity', closed, doc._id], null);
+				if (skillOpen) emit(['pending:skill', closed, doc._id], null);
+			}`,
+			reduce: '_count'
 		}
 	}
 };

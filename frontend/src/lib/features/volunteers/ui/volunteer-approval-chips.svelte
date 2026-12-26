@@ -17,9 +17,10 @@
 		countShift = 0,
 		selected = $bindable<ApprovalChip>('all')
 	}: {
-		countAll: number;
-		countIdentity: number;
-		countSkillCert: number;
+		/** `null` = the count could not be read: shown as "—", never as 0. */
+		countAll: number | null;
+		countIdentity: number | null;
+		countSkillCert: number | null;
 		countShift?: number;
 		selected?: ApprovalChip;
 	} = $props();
@@ -55,7 +56,7 @@
 				: 'border-border bg-background text-muted-foreground hover:text-foreground'}"
 		>
 			{chip.label}
-			<span class="tabular-nums">({chip.value})</span>
+			<span class="tabular-nums">({chip.value ?? '—'})</span>
 		</button>
 	{/each}
 </div>

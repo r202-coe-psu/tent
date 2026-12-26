@@ -10,14 +10,14 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function render(pending: number, selected: PeopleStatFilter = 'all') {
+function render(pending: number | null, selected: PeopleStatFilter = 'all') {
 	const state = $state({ selected });
 	instance = mount(VolunteerStatPills, {
 		target: document.body,
 		props: {
 			total: 22,
 			pending,
-			ready: 22 - pending,
+			ready: pending === null ? null : 22 - pending,
 			get selected() {
 				return state.selected;
 			},
@@ -59,5 +59,10 @@ describe('VolunteerStatPills as tabs (#1520)', () => {
 		document.body.innerHTML = '';
 		render(0);
 		expect(tabs()[1].querySelector('span')?.className).not.toContain('bg-amber-500');
+	});
+
+	it('shows an unknown count as a dash, not 0', () => {
+		render(null);
+		expect(tabs().map(text)).toEqual(['ทั้งหมด 22 คน', 'รอตรวจอาสา — คน', 'พร้อมปฏิบัติงาน — คน']);
 	});
 });

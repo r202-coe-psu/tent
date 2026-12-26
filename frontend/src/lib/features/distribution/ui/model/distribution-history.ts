@@ -1,34 +1,35 @@
-import type { DistributionLog } from '../../domain/food-supplies';
+import { staffRecipientId } from '$lib/features/users';
+import type {
+	DistributionHistoryRow,
+	DistributionRecipientType,
+	HistoryFilter
+} from '../../domain/food-supplies';
 
-export type HistoryFilter = 'all' | 'override' | 'expired' | 'voided';
-
-export const HISTORY_PAGE_SIZE = 20;
-
-export const HISTORY_FILTERS: Record<
-	HistoryFilter,
-	{ label: string; matches: (log: DistributionLog) => boolean }
-> = {
-	all: { label: 'ทั้งหมด', matches: () => true },
-	override: { label: 'กรณีพิเศษ', matches: (log) => log.is_override },
-	expired: { label: 'เกินเวลาปลอดภัย', matches: (log) => log.is_expired_warning === true },
-	voided: { label: 'ยกเลิกแล้ว', matches: (log) => log.status === 'voided' }
+export const HISTORY_FILTER_LABELS: Record<HistoryFilter, string> = {
+	all: 'ทั้งหมด',
+	override: 'กรณีพิเศษ',
+	expired: 'เกินเวลาปลอดภัย',
+	voided: 'ยกเลิกแล้ว'
 };
 
-export const HISTORY_FILTER_ORDER = Object.keys(HISTORY_FILTERS) as HistoryFilter[];
+export const HISTORY_FILTER_ORDER = Object.keys(HISTORY_FILTER_LABELS) as HistoryFilter[];
 
-export function historyRecipientIds(logs: readonly DistributionLog[]): {
-	evacueeIds: string[];
-	volunteerIds: string[];
-} {
-	const idsOf = (type: DistributionLog['recipient_type']) =>
+export function historyRecipientIds(
+	rows: readonly Pick<DistributionHistoryRow, 'recipient_type' | 'recipient_id'>[]
+): { evacueeIds: string[]; volunteerIds: string[]; staffIds: string[] } {
+	const idsOf = (type: DistributionRecipientType) =>
 		[
 			...new Set(
-				logs.flatMap((log) =>
-					log.recipient_type === type && log.recipient_id ? [log.recipient_id] : []
+				rows.flatMap((row) =>
+					row.recipient_type === type && row.recipient_id ? [row.recipient_id] : []
 				)
 			)
 		].sort();
-	return { evacueeIds: idsOf('evacuee'), volunteerIds: idsOf('volunteer') };
+	return {
+		evacueeIds: idsOf('evacuee'),
+		volunteerIds: idsOf('volunteer'),
+		staffIds: idsOf('staff')
+	};
 }
 
 type NamedPerson = {
@@ -48,33 +49,15 @@ export function historyRecipientNames(people: readonly NamedPerson[]): ReadonlyM
 	);
 }
 
-export function summarizeHistory(logs: readonly DistributionLog[]): {
-	rows: number;
-	people: number;
-	counts: Record<HistoryFilter, number>;
-} {
-	const live = logs.filter((log) => log.status !== 'voided');
-	const people = new Set(live.map((log) => `${log.recipient_type}:${log.recipient_id ?? log._id}`));
-	const counts = Object.fromEntries(
-		HISTORY_FILTER_ORDER.map((key) => [key, logs.filter(HISTORY_FILTERS[key].matches).length])
-	) as Record<HistoryFilter, number>;
-	return { rows: live.length, people: people.size, counts };
-}
-
-export function filterHistory(
-	logs: readonly DistributionLog[],
-	options: { filter: HistoryFilter; query: string; names: ReadonlyMap<string, string> }
-): DistributionLog[] {
-	const needle = options.query.trim().toLowerCase();
-	const { matches } = HISTORY_FILTERS[options.filter];
-	return logs
-		.filter((log) => {
-			if (!matches(log)) return false;
-			if (!needle) return true;
-			const id = log.recipient_id ?? '';
-			return [options.names.get(id) ?? '', id, log.override_reason ?? ''].some((text) =>
-				text.toLowerCase().includes(needle)
-			);
-		})
-		.sort((a, b) => b.distributed_at.localeCompare(a.distributed_at));
+/** Recipient ids of the staff whose shown name or username holds `text`. */
+export function staffIdsByName(
+	directory: readonly { name: string; display_name: string | null }[],
+	text: string
+): string[] {
+	const needle = text.toLowerCase();
+	return directory
+		.filter((entry) =>
+			[entry.name, entry.display_name ?? ''].some((name) => name.toLowerCase().includes(needle))
+		)
+		.map((entry) => staffRecipientId(entry.name));
 }

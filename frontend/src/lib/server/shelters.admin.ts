@@ -20,6 +20,7 @@ import {
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
 	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+	DISTRIBUTION_LOG_TICKET_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
@@ -789,10 +790,15 @@ export async function deployDailySopRoleMangoIndexes(db: string): Promise<void> 
 
 /**
  * Idempotent deploy of the `distribution_log` indexes: logs by Thai day (meal coverage report,
- * #1300) and logs by recipient (evacuee profile food tab, #1646).
+ * #1300), logs by recipient (evacuee profile food tab, #1646) and logs of one ticket (history
+ * panel, CR-281).
  */
 export async function deployDistributionLogDayMangoIndex(db: string): Promise<void> {
-	for (const def of [DISTRIBUTION_LOG_DAY_MANGO_INDEX, DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX]) {
+	for (const def of [
+		DISTRIBUTION_LOG_DAY_MANGO_INDEX,
+		DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
+		DISTRIBUTION_LOG_TICKET_MANGO_INDEX
+	]) {
 		const res = await adminRaw(`/${db}/_index`, 'POST', def);
 		if (res.status >= 400) {
 			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};

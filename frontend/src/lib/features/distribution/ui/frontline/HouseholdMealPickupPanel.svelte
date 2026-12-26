@@ -36,7 +36,8 @@
 		meal: MealPeriod;
 		item: TicketItem;
 		menu: ItemMaster | undefined;
-		inHandQty: string;
+		/** `null` = the up-to-date balance is not known, so nothing can be confirmed. */
+		inHandQty: string | null;
 		collectorId: string;
 		/** CR-233 A1: the collector's expired-QR audit dates, recorded on their own log only. */
 		collectorQrOverride?: FoodDistributionInput['recipient_qr_override'];
@@ -139,7 +140,9 @@
 	const missingReason = $derived(
 		selectedRows.some((r) => r.needsOverride && !overrideReasons[key(r.evacueeId)]?.trim())
 	);
-	const withinInHand = $derived(qtyGte(inHandQty, String(selectedRows.length)));
+	const exceedsInHand = $derived(
+		inHandQty !== null && !qtyGte(inHandQty, String(selectedRows.length))
+	);
 	const canSubmit = $derived(
 		canDistribute &&
 			!loading &&
@@ -147,7 +150,8 @@
 			!mutation.isPending &&
 			selectedRows.length > 0 &&
 			!missingReason &&
-			withinInHand
+			inHandQty !== null &&
+			!exceedsInHand
 	);
 
 	function toggle(evacueeId: string, checked: boolean) {
@@ -396,7 +400,7 @@
 		/>
 	</div>
 
-	{#if !withinInHand}
+	{#if exceedsInHand}
 		<p class="text-sm text-red-700" role="alert">จำนวนที่เลือกเกินยอดคงเหลือ ({inHandQty})</p>
 	{/if}
 

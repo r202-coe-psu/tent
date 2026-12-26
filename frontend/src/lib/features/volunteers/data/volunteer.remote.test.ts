@@ -9,6 +9,8 @@ vi.mock('$lib/db/repository', async (importOriginal) => {
 	return { ...actual, createRemoteRepository: () => memoryRepo };
 });
 vi.mock('$lib/db/shelter', () => ({ getShelterDb: () => 'shelter_sh001' }));
+const readControlledSkills = vi.hoisted(() => vi.fn());
+vi.mock('./controlled-skills.remote', () => ({ readControlledSkills }));
 
 import { createVolunteerRepositoryForTest } from './volunteer.remote';
 import type { VolunteerInput } from '../domain/volunteer.schema';
@@ -25,9 +27,12 @@ const baseInput: VolunteerInput = {
 	national_id: null
 };
 
+const MEDICAL = { code: 'medical', aliases: ['medical', 'การแพทย์'] };
+
 describe('VolunteerRemoteRepository', () => {
 	beforeEach(() => {
 		memoryRepo = createInMemoryRepository();
+		readControlledSkills.mockReset().mockResolvedValue([MEDICAL]);
 	});
 
 	it('mints sequential volunteer_code starting at V-001', async () => {
@@ -487,5 +492,77 @@ describe('VolunteerRemoteRepository', () => {
 		const repo = createVolunteerRepositoryForTest('shelter_sh001');
 
 		await expect(repo.deactivate('volunteer:missing')).rejects.toThrow('ไม่พบข้อมูลอาสาสมัคร');
+	});
+
+	describe('pending review entries of controlled skills (CR-281 part E)', () => {
+		it('create() adds a pending entry for a controlled skill in the same write', async () => {
+			const put = vi.spyOn(memoryRepo, 'put');
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const created = await repo.create({ ...baseInput, skills: ['ขับรถ', 'medical'] }, ctx);
+
+			expect(created.skill_verifications).toEqual({ medical: { status: 'pending' } });
+			expect(put).toHaveBeenCalledTimes(1);
+			expect(readControlledSkills).toHaveBeenCalledWith('SH001');
+		});
+
+		it('update() adds the entry for a newly added skill and keeps every other entry', async () => {
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const created = await repo.create({ ...baseInput, skills: ['nursing'] }, ctx);
+			await repo.reviewSkill(created._id, 'nursing', 'rejected', 'manager-1', 'หมดอายุ');
+			const latest = (await repo.get(created._id))!;
+
+			const updated = await repo.update({ ...latest, skills: ['nursing', 'medical'] });
+
+			expect(updated.skill_verifications).toEqual({
+				...latest.skill_verifications,
+				medical: { status: 'pending' }
+			});
+		});
+
+		it('update() from a stale copy does not undo a review made meanwhile', async () => {
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const stale = await repo.create({ ...baseInput, skills: ['medical'] }, ctx);
+			await repo.reviewSkill(stale._id, 'medical', 'verified', 'manager-1');
+
+			const updated = await repo.update({ ...stale, skills: ['medical', 'ขับรถ'] });
+
+			expect(updated.skill_verifications?.medical.status).toBe('verified');
+		});
+
+		it('saves nothing when the catalog cannot be read for a skill change', async () => {
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const created = await repo.create({ ...baseInput, skills: [] }, ctx);
+			readControlledSkills.mockRejectedValue(new Error('อ่านไม่ได้'));
+
+			await expect(repo.update({ ...created, skills: ['medical'] })).rejects.toThrow('อ่านไม่ได้');
+			await expect(
+				repo.create({ ...baseInput, phone: '0899999999', skills: ['medical'] }, ctx)
+			).rejects.toThrow('อ่านไม่ได้');
+			expect((await repo.list()).map((v) => v.skills)).toEqual([[]]);
+		});
+
+		it('update() without a skill change never needs the catalog', async () => {
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const created = await repo.create({ ...baseInput, skills: ['medical'] }, ctx);
+			readControlledSkills.mockRejectedValue(new Error('อ่านไม่ได้'));
+
+			const updated = await repo.update({ ...created, first_name: 'สมหมาย' });
+
+			expect(updated.first_name).toBe('สมหมาย');
+			expect(updated.skill_verifications).toEqual({ medical: { status: 'pending' } });
+		});
+
+		it('reviewSkill() clears the pending entry a legacy profile keeps under the label', async () => {
+			const repo = createVolunteerRepositoryForTest('shelter_sh001');
+			const created = await repo.create({ ...baseInput, skills: ['การแพทย์'] }, ctx);
+			expect(created.skill_verifications).toEqual({ การแพทย์: { status: 'pending' } });
+
+			const reviewed = await repo.reviewSkill(created._id, 'medical', 'verified', 'manager-1');
+			expect(Object.keys(reviewed.skill_verifications ?? {})).toEqual(['medical']);
+
+			// Sent back to be checked again: the list counts the entry named like the stored skill.
+			const reopened = await repo.reviewSkill(created._id, 'medical', 'pending', 'manager-1');
+			expect(reopened.skill_verifications?.['การแพทย์']).toEqual({ status: 'pending' });
+		});
 	});
 });

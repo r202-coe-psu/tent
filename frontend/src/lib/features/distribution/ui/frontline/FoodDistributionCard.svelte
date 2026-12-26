@@ -20,10 +20,15 @@
 		resolveAuthenticatedAuthorContext,
 		useDistributionLogs,
 		useDispatchedLotExpiry,
-		useRecordFoodDistribution
+		useRecordFoodDistribution,
+		useTicketItemTotals
 	} from '../../application/queries';
 	import { canPerformFrontlineDistribution } from '../../application/food-supplies/auth';
-	import { lotExpiryStatus, type RequisitionTicket } from '../../domain/food-supplies';
+	import {
+		lotExpiryStatus,
+		type RequisitionTicket,
+		type TicketItem
+	} from '../../domain/food-supplies';
 	import {
 		checkAllergenAdvisory,
 		checkDuplicateMealAdvisory,
@@ -48,6 +53,7 @@
 	import MealEntitlementWarning from './MealEntitlementWarning.svelte';
 	import InFlightTopUpDialog from './InFlightTopUpDialog.svelte';
 	import HouseholdMealPickupPanel from './HouseholdMealPickupPanel.svelte';
+	import TicketTotalsAlert from './TicketTotalsAlert.svelte';
 
 	interface Props {
 		ticket: RequisitionTicket;
@@ -110,12 +116,17 @@
 			: (ticket.items[0]?.item_id ?? '')
 	);
 
-	// Read queries
-	const ticketLogsQuery = useDistributionLogs(
-		() => ({ ticket_id: ticket._id }),
+	// Handed-out totals of the ticket (CR-281). A failed re-read keeps the old numbers, which may be
+	// out of date, so they are neither shown nor used. Confirming also waits for a re-read under way:
+	// right after a handout the old totals are still here and would let staff give out too much.
+	const totalsQuery = useTicketItemTotals(
+		() => ticket._id,
 		() => shelterCode
 	);
-	const ticketLogs = $derived(ticketLogsQuery.data ?? []);
+	const itemTotals = $derived(totalsQuery.isError ? undefined : totalsQuery.data);
+	const totalsCurrent = $derived(itemTotals !== undefined && totalsQuery.fetchStatus === 'idle');
+	const capacityOf = (item: TicketItem) =>
+		itemTotals ? getItemCapacitySummary(item, itemTotals[item.item_id] ?? '0') : null;
 
 	// Recipient-scoped cross-ticket logs for duplicate meal preflight
 	const recipientLogsQuery = useDistributionLogs(
@@ -132,11 +143,8 @@
 	const selectedItem = $derived(
 		ticket.items.find((i) => i.item_id === selectedItemId) ?? ticket.items[0]
 	);
-	const capacitySummary = $derived(
-		selectedItem
-			? getItemCapacitySummary(ticket._id, selectedItem, ticketLogs)
-			: { allocatedQty: '0', distributedQty: '0', inHandQty: '0', isExhausted: true }
-	);
+	/** `null` = not known: still loading or failed, never "nothing handed out". */
+	const capacitySummary = $derived(selectedItem ? capacityOf(selectedItem) : null);
 
 	// Advisory duplicate preflight
 	const duplicatePreflight = $derived(
@@ -241,10 +249,12 @@
 		if (needsAllergyCheck && allergyQuery.isError) void allergyQuery.refetch();
 	}
 
+	const TOTALS_NOT_CURRENT = 'ยังไม่ทราบยอดคงเหลือล่าสุด กรุณารอสักครู่แล้วกดยืนยันอีกครั้ง';
+
 	const isQtyValid = $derived.by(() => {
 		const res = validatePositiveQuantity(qtyInput);
 		if (!res.isValid || !res.value) return false;
-		return qtyGte(capacitySummary.inHandQty, res.value);
+		return capacitySummary !== null && qtyGte(capacitySummary.inHandQty, res.value);
 	});
 
 	function handleSubmitClick(e: Event) {
@@ -262,6 +272,10 @@
 		}
 		if (!selectedItem) {
 			localSubmitError = 'กรุณาเลือกรายการอาหาร';
+			return;
+		}
+		if (!totalsCurrent) {
+			localSubmitError = TOTALS_NOT_CURRENT;
 			return;
 		}
 		if (!isQtyValid) {
@@ -291,6 +305,10 @@
 		const qtyRes = validatePositiveQuantity(qtyInput);
 		if (!qtyRes.isValid || !qtyRes.value) {
 			localSubmitError = qtyRes.error ?? 'จำนวนต้องเป็นจำนวนเต็มที่ถูกต้อง';
+			return;
+		}
+		if (!totalsCurrent) {
+			localSubmitError = TOTALS_NOT_CURRENT;
 			return;
 		}
 		if (!isQtyValid) {
@@ -368,6 +386,11 @@
 	}
 
 	function handleOverrideConfirm(reason: string) {
+		// Keep the dialog open, or the typed reason would be lost.
+		if (!totalsCurrent) {
+			toast.error(TOTALS_NOT_CURRENT);
+			return;
+		}
 		warningModalOpen = false;
 		executeHandover(true, reason);
 	}
@@ -393,7 +416,7 @@
 		</legend>
 		<div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 			{#each ticket.items as item (item.item_id)}
-				{@const summary = getItemCapacitySummary(ticket._id, item, ticketLogs)}
+				{@const summary = capacityOf(item)}
 				{@const isSelected = selectedItemId === item.item_id}
 				<button
 					type="button"
@@ -408,24 +431,43 @@
 							{item.item_name}
 						</p>
 						<p class="text-xs text-slate-500">
-							จัดสรร: <strong class="text-slate-700">{summary.allocatedQty}</strong> | แจกแล้ว:
-							<strong class="text-slate-700">{summary.distributedQty}</strong>
+							จัดสรร: <strong class="text-slate-700">{item.allocated_qty || '0'}</strong> | แจกแล้ว:
+							<strong class="text-slate-700">{summary?.distributedQty ?? '–'}</strong>
 						</p>
 					</div>
 
 					<div class="ml-3 shrink-0 text-right">
-						<span
-							class="inline-flex items-center rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums {summary.isExhausted
-								? 'bg-red-100 text-red-800'
-								: 'bg-emerald-100 text-emerald-900'}"
-						>
-							{summary.isExhausted ? 'หมดแล้ว' : `เหลือ ${summary.inHandQty}`}
-						</span>
+						{#if summary}
+							<span
+								class="inline-flex items-center rounded-lg px-2.5 py-1 text-sm font-bold tabular-nums {summary.isExhausted
+									? 'bg-red-100 text-red-800'
+									: 'bg-emerald-100 text-emerald-900'}"
+							>
+								{summary.isExhausted ? 'หมดแล้ว' : `เหลือ ${summary.inHandQty}`}
+							</span>
+						{:else if totalsQuery.isError}
+							<span
+								class="inline-flex items-center rounded-lg bg-red-50 px-2.5 py-1 text-sm font-semibold text-red-800"
+							>
+								ไม่ทราบยอด
+							</span>
+						{:else}
+							<span class="inline-flex items-center gap-1.5 text-sm text-slate-500">
+								<Loader class="size-4 animate-spin" aria-hidden="true" /> กำลังโหลดยอด
+							</span>
+						{/if}
 					</div>
 				</button>
 			{/each}
 		</div>
 	</fieldset>
+
+	{#if totalsQuery.isError}
+		<TicketTotalsAlert
+			retrying={totalsQuery.isFetching}
+			onretry={() => void totalsQuery.refetch()}
+		/>
+	{/if}
 
 	<!-- Ready-meal safety clock for the selected item (FR-MQW-06 B) -->
 	{#if expiryStatus?.isExpired}
@@ -472,7 +514,7 @@
 			meal={householdMeal}
 			item={selectedItem}
 			menu={selectedMenu}
-			inHandQty={capacitySummary.inHandQty}
+			inHandQty={totalsCurrent && capacitySummary ? capacitySummary.inHandQty : null}
 			collectorId={householdCollector.collectorId}
 			collectorQrOverride={recipientSelection?.recipientType === 'evacuee'
 				? recipientSelection.qrOverride
@@ -609,8 +651,8 @@
 				hint="แจกหลายกล่องให้คนเดียวได้"
 				unit="ชุด"
 				bind:value={qtyInput}
-				max={capacitySummary.inHandQty}
-				disabled={recordFoodMutation.isPending || capacitySummary.isExhausted}
+				max={capacitySummary?.inHandQty ?? null}
+				disabled={recordFoodMutation.isPending || !capacitySummary || capacitySummary.isExhausted}
 			/>
 
 			<div class="space-y-1.5">
@@ -643,6 +685,8 @@
 			type="button"
 			onclick={handleSubmitClick}
 			disabled={recordFoodMutation.isPending ||
+				!totalsCurrent ||
+				!capacitySummary ||
 				capacitySummary.isExhausted ||
 				preflightLoading ||
 				preflightError ||
@@ -654,7 +698,11 @@
 				<Loader class="size-5 animate-spin" aria-hidden="true" />
 				<span>กำลังบันทึก...</span>
 			{:else}
-				<CheckCircle2 class="size-5" aria-hidden="true" />
+				{#if itemTotals && !totalsCurrent}
+					<Loader class="size-5 animate-spin" aria-hidden="true" />
+				{:else}
+					<CheckCircle2 class="size-5" aria-hidden="true" />
+				{/if}
 				<span>ยืนยันแจก {selectedItem?.item_name ?? ''} {qtyInput} ชุด</span>
 			{/if}
 		</Button>
