@@ -447,6 +447,11 @@ export interface FamilyReportInPayload {
 	householdId: string;
 	/** Explicit opt-in for the kiosk flow when no existing household was selected. */
 	createHousehold?: boolean;
+	/**
+	 * The members are joining this family: its pets, vehicles and assets are kept and `household`
+	 * adds to them. Otherwise `household` is the family's own edited list and replaces them (#1802).
+	 */
+	joinExisting?: boolean;
 	household: UnifiedHouseholdInput;
 	members: UnifiedMemberWithMeta[];
 	ctx: AuthorContext;

@@ -692,23 +692,13 @@ export class PeopleRemoteRepository implements PeopleRepository {
 
 				let updatedHouseholdDoc: Household | null = null;
 				if (hasAppend) {
-					const mergedAssets =
-						appendAssets == null
-							? target.assets
-							: target.assets
-								? {
-										description: [target.assets.description, appendAssets.description]
-											.filter(Boolean)
-											.join('\n')
-											.trim(),
-										image_url: target.assets.image_url ?? appendAssets.image_url ?? null
-									}
-								: appendAssets;
 					updatedHouseholdDoc = touch({
 						...target,
-						pets: [...(target.pets ?? []), ...appendPets],
-						vehicles: [...(target.vehicles ?? []), ...appendVehicles],
-						assets: mergedAssets
+						...appendBelongings(target, {
+							pets: appendPets,
+							vehicles: appendVehicles,
+							assets: appendAssets
+						})
 					});
 				}
 
@@ -1590,6 +1580,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const {
 			householdId,
 			createHousehold = false,
+			joinExisting = false,
 			household: householdInput,
 			members: memberInputs,
 			ctx,
@@ -1640,6 +1631,19 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			member._id ? member._id : makeDocId('evacuee', nextUlid())
 		);
 
+		const existingEvacuees: (Evacuee | null)[] = [];
+		for (const m of memberInputs) {
+			if (!m._id) {
+				existingEvacuees.push(null);
+				continue;
+			}
+			const existing = await this.repo.get<Evacuee>(m._id);
+			if (!existing || !isEvacuee(existing)) {
+				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
+			}
+			existingEvacuees.push(existing);
+		}
+
 		if (!existingHousehold) {
 			const headName = formatPersonName(
 				(memberInputs[0] as unknown as Evacuee) ?? { first_name: 'ผู้พักพิง', last_name: '' }
@@ -1679,6 +1683,26 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			);
 			docsToWrite.push(savedHousehold);
 		} else {
+			const typed: Belongings = {
+				pets: normalizedPets,
+				vehicles: normalizedVehicles,
+				assets: householdInput.assets
+					? {
+							description: householdInput.assets.description ?? '',
+							image_url: householdInput.assets.image_url ?? null
+						}
+					: null
+			};
+			let belongings = typed;
+			if (joinExisting) {
+				const alreadyAdded =
+					existingEvacuees.some((e) => e?.household_id === targetHouseholdId) &&
+					endsWithBelongings(existingHousehold, typed);
+				belongings = appendBelongings(
+					existingHousehold,
+					alreadyAdded ? { pets: [], vehicles: [], assets: null } : typed
+				);
+			}
 			const updatedHouseholdDoc: Household = touch({
 				...existingHousehold,
 				housing_type: householdInput.housing_type ?? null,
@@ -1689,14 +1713,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				district: householdInput.district ?? null,
 				province: householdInput.province ?? null,
 				postal_code: householdInput.postal_code ?? null,
-				pets: normalizedPets,
-				vehicles: normalizedVehicles,
-				assets: householdInput.assets
-					? {
-							description: householdInput.assets.description ?? '',
-							image_url: householdInput.assets.image_url ?? null
-						}
-					: null
+				...belongings
 			});
 			savedHousehold = updatedHouseholdDoc;
 			docsToWrite.push(updatedHouseholdDoc);
@@ -1708,18 +1725,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const allSavedMembers: Evacuee[] = [];
 		const affectedOldHouseholdIds = new Set<string>();
 
-		const existingEvacuees: (Evacuee | null)[] = [];
-		for (const m of memberInputs) {
-			if (!m._id) {
-				existingEvacuees.push(null);
-				continue;
-			}
-			const existing = await this.repo.get<Evacuee>(m._id);
-			if (!existing || !isEvacuee(existing)) {
-				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
-			}
-			existingEvacuees.push(existing);
-		}
 		// FR-41: the stored doc, not the form, decides who already has consent.
 		const consentPlans = planMemberConsents(
 			consent,
@@ -1962,6 +1967,42 @@ function markCompensationResult(err: unknown, complete: boolean): unknown {
 	const tagged = typeof err === 'object' && err !== null ? err : new Error(String(err));
 	incompleteCompensation.add(tagged);
 	return tagged;
+}
+
+type Belongings = Pick<Household, 'pets' | 'vehicles' | 'assets'>;
+
+/** A joined family keeps what it has; the newcomer's rows are added after it. */
+function appendBelongings(current: Belongings, added: Belongings): Belongings {
+	return {
+		pets: [...(current.pets ?? []), ...(added.pets ?? [])],
+		vehicles: [...(current.vehicles ?? []), ...(added.vehicles ?? [])],
+		assets:
+			current.assets && added.assets
+				? {
+						description: [current.assets.description, added.assets.description]
+							.filter(Boolean)
+							.join('\n')
+							.trim(),
+						image_url: current.assets.image_url ?? added.assets.image_url ?? null
+					}
+				: (added.assets ?? current.assets)
+	};
+}
+
+/** True when `added` is already the tail of `current`: an earlier try of the same save got through. */
+function endsWithBelongings(current: Belongings, added: Belongings): boolean {
+	// Stored rows may hold their keys in another order.
+	const text = (row: object) => JSON.stringify(Object.entries(row).sort());
+	const tail = (rows: object[] = [], last: object[] = []) =>
+		last.every((row, i) => {
+			const stored = rows[rows.length - last.length + i];
+			return stored !== undefined && text(stored) === text(row);
+		});
+	return (
+		tail(current.pets, added.pets) &&
+		tail(current.vehicles, added.vehicles) &&
+		(current.assets?.description ?? '').endsWith(added.assets?.description ?? '')
+	);
 }
 
 let singleton: PeopleRepository | null = null;
