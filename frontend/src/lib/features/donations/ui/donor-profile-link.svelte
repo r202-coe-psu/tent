@@ -19,6 +19,6 @@
 		class={cn('min-h-11 gap-1.5 rounded-xl px-3.5 text-sm font-bold', className)}
 	>
 		<UserRound class="size-4" aria-hidden="true" />
-		โปรไฟล์ผู้บริจาค
+		ดูโปรไฟล์
 	</Button>
 {/if}
