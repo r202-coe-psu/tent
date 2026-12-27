@@ -15,7 +15,7 @@ import {
 	ServiceError,
 	serviceOrHttpError
 } from '$lib/server/couch-admin';
-import { fetchDocsStrict, readCurrentDonationPoints } from '$lib/server/donation-docs';
+import { fetchDocsStrict, readStoragePointNames } from '$lib/server/donation-docs';
 import { shelterDb } from '$lib/server/donation-intake';
 import {
 	buildDonationOverview,
@@ -41,7 +41,7 @@ export const GET: RequestHandler = async ({ params, request, url }) => {
 			fetchDocsStrict<PublicDonationDoc>(db, 'donation:'),
 			fetchDocsStrict<DonationCampaign>(db, 'donation_campaign:'),
 			fetchDocsStrict<StockLedger>(db, 'stock_ledger:'),
-			readCurrentDonationPoints(code)
+			readStoragePointNames(code)
 		]);
 
 		const overview = buildDonationOverview({

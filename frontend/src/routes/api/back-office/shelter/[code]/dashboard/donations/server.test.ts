@@ -25,6 +25,7 @@ vi.mock('$lib/server/shelters.admin', async (importOriginal) => ({
 
 const { GET } = await import('./+server');
 const { adminRaw } = await import('$lib/server/couch-admin');
+const { findMasterByCode } = await import('$lib/server/shelters.admin');
 
 const get = (query = 'from=2026-12-05&to=2026-12-11') =>
 	GET({
@@ -81,6 +82,35 @@ describe('GET /api/back-office/shelter/[code]/dashboard/donations', () => {
 			upcoming: [{ ref: 'DN-1', donorPhone: '0812344021' }],
 			statuses: { awaiting: 1 }
 		});
+	});
+
+	it('still names a point that stopped taking donations after the booking', async () => {
+		vi.mocked(findMasterByCode).mockResolvedValueOnce({
+			common_areas: {
+				sub_storage: [{ id: 'A', name: ' โรงยิม ', types: [], accepts_donations: false }]
+			}
+		} as never);
+		couch.reads['donation:'] = [
+			{
+				_id: 'donation:1',
+				type: 'donation',
+				channel: 'public',
+				status: 'verifying',
+				donor: { name: 'ก', phone: '0812344021' },
+				declared_at: '2026-12-10T03:00:00.000Z',
+				items: [
+					{
+						free_text: 'ผ้าห่ม',
+						qty: '3',
+						unit: 'ผืน',
+						review_status: 'approved',
+						drop_off_point_id: 'A'
+					}
+				],
+				logistics: { slot: { date: '2026-12-12', from: '09:00', to: '11:00' } }
+			}
+		];
+		expect(await (await get()).json()).toMatchObject({ upcoming: [{ points: ['โรงยิม'] }] });
 	});
 
 	it('answers a system admin', async () => {

@@ -25,7 +25,7 @@
  * `src/lib/server/**` without an eslint-disable.
  */
 
-export { listDonationPoints } from './domain/storage-points';
+export { listDonationPoints, listStoragePoints } from './domain/storage-points';
 export {
 	buildShelterTombstone,
 	isHardDeleteConfirmed,
