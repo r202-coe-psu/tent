@@ -168,7 +168,10 @@
 				<Statuses counts={overview.statuses} {period} />
 			</div>
 		</div>
-		<SlipDialog slip={opened} today={now} {lineName} onClose={() => (opened = null)} />
+		<!-- Mounted on opening, so it lands after, and in front of, a list popup already open. -->
+		{#if opened}
+			<SlipDialog slip={opened} today={now} {lineName} onClose={() => (opened = null)} />
+		{/if}
 	{:else if query.isError}
 		<Alert variant="destructive" class="border-red-200 bg-red-50">
 			<CircleAlert aria-hidden="true" />

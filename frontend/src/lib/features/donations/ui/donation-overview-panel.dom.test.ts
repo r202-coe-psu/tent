@@ -247,6 +247,17 @@ describe('donation overview tab', () => {
 		expect(text(list)).toContain('ไม่พบใบที่ตรงกับที่ค้นหา');
 	});
 
+	it('puts a slip opened from the list in front of the list', async () => {
+		await show();
+		button('ดูทั้ง 6 ใบ')!.click();
+		button('ดูใบบริจาค', await openDialog(UPCOMING))!.click();
+		await openDialog('ใบบริจาคของ');
+		// Both layers share one z-index, so the later one in the page is the one on top.
+		const layers = [...document.querySelectorAll('[role=dialog]')].map(text);
+		expect(layers).toHaveLength(2);
+		expect(layers[1]).toContain('ใบบริจาคของ');
+	});
+
 	it('keeps the day buttons to one row when bookings span many days', async () => {
 		const at = (n: number) =>
 			slip(`D${n}`, { appointment: { day: `2026-12-${10 + n}`, from: '09:00', to: '17:00' } });
