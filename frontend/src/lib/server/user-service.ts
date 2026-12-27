@@ -632,6 +632,7 @@ export async function createOrMergeUser(
 	} catch (e) {
 		if (!(e instanceof ServiceError) || e.code !== 'CONFLICT' || caller.isSA) throw e;
 		if (e instanceof DeletedNameConflictError) throw e; // reserved name: never merge into a deleted account
+		if (input.active === false) throw e; // a closed account asked for: never add roles to another one
 		const code = activeManagerShelter(caller);
 		if (!code) throw e;
 		const caps = capabilitiesForShelter(input.roles, code);

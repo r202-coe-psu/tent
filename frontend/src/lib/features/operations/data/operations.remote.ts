@@ -1002,7 +1002,7 @@ export class OperationsRemoteRepository implements OperationsRepository {
 		} else if (qtyLte(entry.qty, 0)) {
 			// No lot named (an older caller): the projection takes it from the item's lots in
 			// consumption order, so the item's total is what it has to fit.
-			const balances = usableStockByItem(await this.listLedger());
+			const balances = usableStockByItem(await this.listLedgerByItem(entry.item_id));
 			const currentQty = balances.get(entry.item_id) ?? '0';
 			const requestedQty = qtyAbs(entry.qty);
 

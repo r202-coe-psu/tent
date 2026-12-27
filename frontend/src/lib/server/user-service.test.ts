@@ -1088,6 +1088,25 @@ describe('user-service', () => {
 			expect(doc.display_name).toBe('0820000007');
 		});
 
+		it('never merges a request for a closed account into an existing one', async () => {
+			await seed('0820000009', ['shelter:SH002', 'registration_staff']);
+			await expect(
+				createOrMergeUser(
+					{
+						name: '0820000009',
+						password: 'Password123!',
+						display_name: 'Closed Account',
+						personnel_type: 'staff',
+						roles: ['shelter:SH001', 'triage_staff'],
+						active: false
+					},
+					sm,
+					noCheck
+				)
+			).rejects.toMatchObject({ code: 'CONFLICT' });
+			expect(fakeUsersDb[key('0820000009')].roles).not.toContain('shelter:SH001');
+		});
+
 		it('merges an existing user in the same shelter via createOrMergeUser without overwriting profile', async () => {
 			await seed('0820000008', ['shelter:SH001', 'registration_staff']);
 			const result = await createOrMergeUser(

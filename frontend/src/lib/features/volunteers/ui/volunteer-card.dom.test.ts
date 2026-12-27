@@ -202,6 +202,23 @@ describe('VolunteerCard login name (#1612)', () => {
 		await render({ kind: 'none' });
 		expect(byTestId('volunteer-login-name')).toBeNull();
 	});
+
+	it.each([
+		['the same digits', '0810000002'],
+		['another way of writing the number', '+66 81-000-0002']
+	])('does not repeat the phone when the login is %s', async (_case, loginName) => {
+		await render({ kind: 'active', loginName, roles: [grantRole] }, { phone: '0810000002' });
+		expect(byTestId('volunteer-login-name')).toBeNull();
+		expect(document.body.textContent).toContain('0810000002');
+	});
+
+	it('still shows a phone login that differs from the profile phone', async () => {
+		await render(
+			{ kind: 'active', loginName: '0810000003', roles: [grantRole] },
+			{ phone: '0810000002' }
+		);
+		expect(byTestId('volunteer-login-name')!.textContent).toContain('0810000003');
+	});
 });
 
 describe('VolunteerCard occupation display (CR-245)', () => {

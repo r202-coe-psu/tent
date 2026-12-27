@@ -1164,6 +1164,23 @@ describe('OperationsRemoteRepository', () => {
 			expect(await repo.listLedger()).toHaveLength(0);
 		});
 
+		it('writes off without a lot by reading only the adjusted item', async () => {
+			await repo.receiveStock(
+				{ item_id: 'item:rice', qty: 10, unit: 'kg', source: 'donation', ref_id: DONATION_REF },
+				ctx
+			);
+			const wholeLedger = vi.spyOn(repo, 'listLedger');
+			const writeOff = (qty: string) =>
+				repo.adjustStock(
+					{ item_id: 'item:rice', qty, unit: 'kg', adjust_reason: 'damaged', ref_id: null },
+					ctx
+				);
+
+			await expect(writeOff('-11')).rejects.toThrow('Insufficient stock');
+			await expect(writeOff('-4')).resolves.toMatchObject({ qty: '-4' });
+			expect(wholeLedger).not.toHaveBeenCalled();
+		});
+
 		describe('write-off out of a named lot (#569)', () => {
 			const receiveLot = async (qty: number, zone: string) =>
 				repo.receiveStock(

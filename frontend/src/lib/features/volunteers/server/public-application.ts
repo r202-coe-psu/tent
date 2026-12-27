@@ -223,7 +223,9 @@ async function liveShelterCode(code: string): Promise<string | null> {
  */
 async function findShelterCodeForJob(jobId: string, preferred?: string): Promise<string | null> {
 	if (preferred) return liveShelterCode(preferred.toUpperCase());
-	const registry = await adminRaw(registrySheltersPath(), 'GET');
+	// Registry unreadable: which shelter holds the job is unknown, not "no such job".
+	const registry = await adminRaw(registrySheltersPath(), 'GET').catch(() => null);
+	if (registry?.status !== 200) throw new PublicApplicationError('JOB_NOT_READY', 409);
 	const rows = (registry.data as { rows?: { doc?: { type?: string; code?: string } }[] } | null)
 		?.rows;
 	for (const row of rows ?? []) {
