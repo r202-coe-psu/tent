@@ -307,6 +307,21 @@ describe('job of a deleted shelter', () => {
 		expect(state.put).not.toHaveBeenCalled();
 	});
 
+	it.each([
+		['answers an error', () => state.admin.mockResolvedValue({ status: 500, data: null })],
+		['cannot be reached', () => state.admin.mockRejectedValue(new Error('fetch failed'))]
+	])(
+		'asks to try later when the registry %s and no shelter is named',
+		async (_case, failRegistry) => {
+			failRegistry();
+
+			await expect(
+				preflightPublicVolunteerApplication('job:target', { ...input, shelter_code: undefined })
+			).rejects.toMatchObject({ code: 'JOB_NOT_READY', httpStatus: 409 });
+			expect(state.put).not.toHaveBeenCalled();
+		}
+	);
+
 	it('skips a deleted shelter when the request names no shelter', async () => {
 		const withoutShelter = { ...input, shelter_code: undefined };
 		const registry = (doc: Record<string, unknown>) =>
