@@ -5,6 +5,8 @@ import { InvalidRatioQtyError } from '../domain/qty-input';
 
 const state = vi.hoisted(() => ({
 	error: null as Error | null,
+	canView: false,
+	canEdit: false,
 	build: vi.fn(() => ({
 		groups: [],
 		summary: {
@@ -46,7 +48,8 @@ vi.mock('$lib/stores/shelter.svelte', () => ({ shelterStore: { selectedShelterCo
 vi.mock('$lib/stores/auth.svelte', () => ({ authStore: { user: { roles: [] } } }));
 vi.mock('$lib/states/i18n.svelte', () => ({ langState: { current: 'th' } }));
 vi.mock('$lib/auth/roles', () => ({
-	canEditStockParameters: () => false,
+	canAccessWarehouse: () => state.canView,
+	canEditStockParameters: () => state.canEdit,
 	isSystemAdmin: () => false
 }));
 vi.mock('svelte-sonner', () => ({ toast: { error: vi.fn() } }));
@@ -64,6 +67,8 @@ afterEach(() => {
 	component = undefined;
 	document.body.innerHTML = '';
 	state.error = null;
+	state.canView = false;
+	state.canEdit = false;
 	state.build.mockClear();
 });
 async function render() {
@@ -147,4 +152,18 @@ it('shows and filters the badge for each stock status', async () => {
 				expect(document.querySelector(`[data-testid="doc-badge-${other}"]`)).toBeNull();
 		}
 	}
+});
+
+it.each([
+	{ who: 'an editor', canView: true, canEdit: true, label: 'ตั้งค่าพารามิเตอร์' },
+	{ who: 'supply_coordinator', canView: true, canEdit: false, label: 'ดูพารามิเตอร์' },
+	{ who: 'donation_staff', canView: false, canEdit: false, label: null }
+])('offers $who the parameters button: $label', async ({ canView, canEdit, label }) => {
+	state.canView = canView;
+	state.canEdit = canEdit;
+	await render();
+	const labels = [...document.querySelectorAll('button')]
+		.map((button) => button.textContent?.trim())
+		.filter((text) => text?.includes('พารามิเตอร์'));
+	expect(labels).toEqual(label ? [label] : []);
 });

@@ -19,7 +19,7 @@
 	import { useDashboardDemographics, useDashboardOccupancy } from '$lib/features/dashboard';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { canEditStockParameters, isSystemAdmin } from '$lib/auth/roles';
+	import { canAccessWarehouse, canEditStockParameters, isSystemAdmin } from '$lib/auth/roles';
 	import {
 		buildFoodSphereTable,
 		type FoodSphereTableGroup,
@@ -61,10 +61,11 @@
 
 	const cleanShelterCode = $derived(shelterCode || shelterStore.selectedShelterCode || '');
 
-	// Stock parameter overrides: SA / SM / WH of this shelter (CR-235). Buttons are hidden
-	// otherwise; CouchDB enforces the same rule.
+	// Stock parameters: the warehouse side may view them, supply_coordinator read-only (CR-263).
+	// Editing overrides is SA / SM / WH of this shelter (CR-235); CouchDB enforces the same rule.
 	const roles = $derived(authStore.user?.roles ?? []);
 	const isSA = $derived(isSystemAdmin(roles));
+	const canViewParams = $derived(canAccessWarehouse(roles, cleanShelterCode));
 	const canEditParams = $derived(canEditStockParameters(roles, cleanShelterCode));
 	let paramsSheetOpen = $state(false);
 	let groupSheetOpen = $state(false);
@@ -424,14 +425,14 @@
 	<div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
 		<h2 class="text-lg font-bold text-slate-900 sm:text-xl">วิเคราะห์อาหาร</h2>
 		<div class="flex flex-wrap gap-2 md:justify-end">
-			{#if canEditParams}
+			{#if canViewParams && cleanShelterCode}
 				<Button
 					type="button"
 					class="min-h-11 gap-2 rounded-lg bg-[#0A2647] px-4 text-sm font-semibold text-white hover:bg-[#051930]"
 					onclick={() => (paramsSheetOpen = true)}
 				>
 					<Settings2 class="h-4 w-4" aria-hidden="true" />
-					ตั้งค่าพารามิเตอร์
+					{canEditParams ? 'ตั้งค่าพารามิเตอร์' : 'ดูพารามิเตอร์'}
 				</Button>
 			{/if}
 			<Button
@@ -930,8 +931,15 @@
 		{/if}
 	</div>
 </div>
+{#if canViewParams && cleanShelterCode}
+	<StockParametersSheet
+		bind:open={paramsSheetOpen}
+		shelterCode={cleanShelterCode}
+		{isSA}
+		canEdit={canEditParams}
+	/>
+{/if}
 {#if canEditParams && cleanShelterCode}
-	<StockParametersSheet bind:open={paramsSheetOpen} shelterCode={cleanShelterCode} {isSA} canEdit />
 	<RequirementGroupEditSheet
 		bind:open={groupSheetOpen}
 		shelterCode={cleanShelterCode}

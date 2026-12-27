@@ -8,6 +8,7 @@ vi.mock('$lib/guards/auth', () => ({ requireSupplyView: mocks.requireSupplyView 
 import { load } from './+page';
 import { load as loadSupply } from '../supply/+page';
 import { load as loadResourceDashboard } from '../resource-dashboard/+page';
+import { load as loadSopParameters } from '../sop-parameters/+page';
 
 const openSupply = (search: string) =>
 	loadSupply({
@@ -47,6 +48,13 @@ describe('/back-office/resource-needs (#1765)', () => {
 		await expect(loadResourceDashboard()).rejects.toMatchObject({
 			status: 308,
 			location: '/back-office/resource-needs'
+		});
+	});
+
+	it('sends the old /back-office/sop-parameters links to the food analysis tab', async () => {
+		await expect(loadSopParameters()).rejects.toMatchObject({
+			status: 308,
+			location: '/back-office/supply?tab=food-sphere'
 		});
 	});
 });
