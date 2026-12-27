@@ -204,7 +204,7 @@ describe('removeVolunteerAccount (CR-221 2026-12-23)', () => {
 
 describe('restoreVolunteerWithGrant (CR-221 2026-12-23)', () => {
 	const target = { name: NAME, volunteer_id: VOLUNTEER };
-	const input = { ...target, password: 'Restore-Pass-123', grant: grantIn('SH001') };
+	const input = { ...target, password: 'Restore-Pass-123', grants: [grantIn('SH001')] };
 
 	beforeEach(() => {
 		vi.spyOn(grantAudit, 'recordRoleGrantAudit').mockResolvedValue(undefined as never);
@@ -228,6 +228,20 @@ describe('restoreVolunteerWithGrant (CR-221 2026-12-23)', () => {
 		expect(grantAudit.recordRoleGrantAudit).toHaveBeenLastCalledWith(
 			expect.objectContaining({ reason: 'role_grant.issued' })
 		);
+	});
+
+	it('brings it back with every role granted, each with its own grant', async () => {
+		seed();
+		await remove('VC');
+		const grants = [grantIn('SH001'), { ...grantIn('SH001'), role: 'pr_staff' as const }];
+		await restoreVolunteerWithGrant({ ...input, grants });
+		expect(db[idOf(NAME)].role_grants).toEqual(grants);
+		expect([...(db[idOf(NAME)].roles ?? [])].sort()).toEqual([
+			'SH001:kitchen_staff',
+			'SH001:pr_staff',
+			'shelter:SH001'
+		]);
+		expect(grantAudit.recordRoleGrantAudit).toHaveBeenCalledTimes(2);
 	});
 
 	it.each([

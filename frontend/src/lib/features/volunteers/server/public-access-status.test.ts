@@ -165,7 +165,8 @@ describe('readPublicAccessStatus — status per shelter', () => {
 				shelter_name: 'ศูนย์หลัก',
 				status: 'none',
 				role_label: null,
-				expires_at: null
+				expires_at: null,
+				roles: []
 			}
 		]);
 	});
@@ -208,7 +209,8 @@ describe('readPublicAccessStatus — status per shelter', () => {
 		expect(access[0]).toMatchObject({
 			status: 'lapsed',
 			role_label: null,
-			expires_at: '2026-11-02T16:59:59.999Z'
+			expires_at: '2026-11-02T16:59:59.999Z',
+			roles: []
 		});
 		expect(auditReads()).toBe(0);
 	});
@@ -269,7 +271,8 @@ describe('readPublicAccessStatus — status per shelter', () => {
 			shelter_name: 'ศูนย์หลัก',
 			status: 'lapsed',
 			role_label: null,
-			expires_at: '2026-11-01T17:00:00.000Z'
+			expires_at: '2026-11-01T17:00:00.000Z',
+			roles: []
 		});
 		expect(JSON.stringify(result)).not.toContain(EMAIL_A);
 		expect(JSON.stringify(result)).not.toContain('worker');
@@ -300,7 +303,8 @@ describe('readPublicAccessStatus — status per shelter', () => {
 			shelter_name: 'ศูนย์หลัก',
 			status: 'none',
 			role_label: null,
-			expires_at: null
+			expires_at: null,
+			roles: []
 		});
 		expect(JSON.stringify(suspended)).not.toContain('disabled');
 	});
@@ -392,7 +396,12 @@ describe('accountStanding — only grants still in force count', () => {
 				},
 				NOW
 			)
-		).toEqual({ status: 'lapsed', role_label: null, expires_at: '2026-11-02T16:59:59.999Z' });
+		).toEqual({
+			status: 'lapsed',
+			role_label: null,
+			expires_at: '2026-11-02T16:59:59.999Z',
+			roles: []
+		});
 	});
 
 	it('is active with the live grant when an expired one sits beside it', () => {
@@ -410,8 +419,30 @@ describe('accountStanding — only grants still in force count', () => {
 		).toEqual({
 			status: 'active',
 			role_label: 'เจ้าหน้าที่คลัง',
-			expires_at: '2026-11-05T16:59:59.999Z'
+			expires_at: '2026-11-05T16:59:59.999Z',
+			roles: [{ role_label: 'เจ้าหน้าที่คลัง', expires_at: '2026-11-05T16:59:59.999Z' }]
 		});
+	});
+
+	it('lists every role that counts, permanent first, then the grant ending last (#1755)', () => {
+		const { roles, role_label } = accountStanding(
+			{
+				...base,
+				permanent_roles: ['registration_staff'],
+				grants: [
+					g('kitchen_staff', '2026-11-04T16:59:59.999Z'),
+					g('warehouse_staff', '2026-11-05T16:59:59.999Z'),
+					g('pr_staff', '2026-11-01T16:59:59.999Z')
+				]
+			},
+			NOW
+		);
+		expect(roles).toEqual([
+			{ role_label: 'เจ้าหน้าที่ลงทะเบียน', expires_at: null },
+			{ role_label: 'เจ้าหน้าที่คลัง', expires_at: '2026-11-05T16:59:59.999Z' },
+			{ role_label: 'เจ้าหน้าที่ครัว', expires_at: '2026-11-04T16:59:59.999Z' }
+		]);
+		expect(role_label).toBe('เจ้าหน้าที่ลงทะเบียน');
 	});
 
 	it('is active and permanent when an expired grant sits beside a permanent role', () => {
@@ -424,7 +455,12 @@ describe('accountStanding — only grants still in force count', () => {
 				},
 				NOW
 			)
-		).toEqual({ status: 'active', role_label: 'เจ้าหน้าที่ครัว', expires_at: null });
+		).toEqual({
+			status: 'active',
+			role_label: 'เจ้าหน้าที่ครัว',
+			expires_at: null,
+			roles: [{ role_label: 'เจ้าหน้าที่ครัว', expires_at: null }]
+		});
 	});
 
 	it('counts a grant ending exactly now as ended', () => {
@@ -536,7 +572,7 @@ describe('readPublicAccessStatus — what is read', () => {
 });
 
 describe('readPublicAccessStatus — privacy (CR-221 FR-28)', () => {
-	it('returns exactly the five keys and nothing that names the account', async () => {
+	it('returns exactly the six keys and nothing that names the account', async () => {
 		link('shelter_sh001', 'volunteer:A1', EMAIL_A, {
 			display_name: 'สมชาย ลับ',
 			roles: ['shelter:SH001', 'SH001:kitchen_staff'],
@@ -548,9 +584,10 @@ describe('readPublicAccessStatus — privacy (CR-221 FR-28)', () => {
 		const result = await readPublicAccessStatus(phone, NOW);
 		for (const row of result.access) {
 			expect(Object.keys(row).sort()).toEqual(
-				['expires_at', 'role_label', 'shelter_code', 'shelter_name', 'status'].sort()
+				['expires_at', 'role_label', 'roles', 'shelter_code', 'shelter_name', 'status'].sort()
 			);
 		}
+		expect(Object.keys(result.access[0].roles[0]).sort()).toEqual(['expires_at', 'role_label']);
 		expect(Object.keys(result).sort()).toEqual(['access', 'success']);
 		const text = JSON.stringify(result);
 		for (const secret of [EMAIL_A, EMAIL_B, ISSUER, 'secret', '@', 'สมชาย ลับ', 'granted_by']) {

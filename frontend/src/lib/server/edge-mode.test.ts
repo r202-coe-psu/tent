@@ -10,12 +10,12 @@ import {
 	createOrMergeUser,
 	createUser,
 	deleteUser,
-	grantCoordinatorRole,
+	grantCoordinatorRoles,
 	linkGoogleMfa,
 	linkThaidMfa,
 	resetUserPasswordByAdmin,
 	restoreUser,
-	revokeCoordinatorGrant,
+	revokeCoordinatorGrants,
 	setupSecurityQuestionAndResetPassword,
 	touchGoogleMfaVerified,
 	touchThaidMfaVerified,
@@ -68,9 +68,9 @@ const writers: [string, () => Promise<unknown>][] = [
 	['unlinkGoogleMfa', () => unlinkGoogleMfa('u', caller)],
 	['unlinkThaidMfa', () => unlinkThaidMfa('u', caller)],
 	[
-		'grantCoordinatorRole',
+		'grantCoordinatorRoles',
 		() =>
-			grantCoordinatorRole({
+			grantCoordinatorRoles({
 				name: 'u',
 				password: 'x',
 				display_name: 'U',
@@ -78,21 +78,19 @@ const writers: [string, () => Promise<unknown>][] = [
 				phone: null,
 				volunteer_id: 'v',
 				linked_user_name: null,
-				grant: {
-					shelter_code: 'SH001',
-					role: 'registration_staff',
-					granted_by: 'sa'
-				} as unknown as Parameters<typeof grantCoordinatorRole>[0]['grant']
+				grants: [
+					{ shelter_code: 'SH001', role: 'registration_staff', granted_by: 'sa' }
+				] as unknown as Parameters<typeof grantCoordinatorRoles>[0]['grants']
 			})
 	],
 	[
-		'revokeCoordinatorGrant',
+		'revokeCoordinatorGrants',
 		() =>
-			revokeCoordinatorGrant({
+			revokeCoordinatorGrants({
 				name: 'u',
 				volunteer_id: 'v',
 				shelter_code: 'SH001',
-				role: 'registration_staff',
+				roles: ['registration_staff'],
 				actor: 'sa'
 			})
 	]

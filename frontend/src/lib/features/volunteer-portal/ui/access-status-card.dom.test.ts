@@ -10,6 +10,10 @@ const row = (over: Partial<PortalAccessStatus>): PortalAccessStatus => ({
 	status: 'none',
 	role_label: null,
 	expires_at: null,
+	roles:
+		over.status === 'active' && over.role_label
+			? [{ role_label: over.role_label, expires_at: over.expires_at ?? null }]
+			: [],
 	...over
 });
 
@@ -75,6 +79,24 @@ describe('AccessStatusCard', () => {
 
 		expect(host.textContent).toContain('เจ้าหน้าที่ครัว · หมดอายุสิ้นวันที่ 5/11/2569');
 		expect(loginLink()?.textContent?.trim()).toBe('เข้าสู่ระบบเจ้าหน้าที่');
+	});
+
+	it('gives each role its own line and date (#1755)', () => {
+		render({
+			rows: [
+				row({
+					status: 'active',
+					roles: [
+						{ role_label: 'เจ้าหน้าที่ลงทะเบียน', expires_at: null },
+						{ role_label: 'เจ้าหน้าที่ครัว', expires_at: '2026-11-05T16:59:59.999Z' }
+					]
+				})
+			]
+		});
+
+		expect([...host.querySelectorAll('[data-status] p')].map((p) => p.textContent?.trim())).toEqual(
+			['เจ้าหน้าที่ลงทะเบียน', 'เจ้าหน้าที่ครัว · หมดอายุสิ้นวันที่ 5/11/2569']
+		);
 	});
 
 	it('shows no date for a permanent role but keeps the login button', () => {
