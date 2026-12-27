@@ -24,6 +24,8 @@ import {
 } from '../data/public-tracking';
 import { fetchShelterNeeds } from '../data/public-needs';
 import { fetchDonationSlots } from '../data/public-slots';
+import { fetchDonationOverview } from '../data/donation-overview';
+import type { DayRange, DonationOverview } from '../domain/donation-overview';
 import type { DonationSlotMode } from '$lib/features/operations';
 
 export const donationTrackingKeys = {
@@ -211,4 +213,28 @@ export function useRevealDonorContact() {
 		mutationFn: (ref: string) => fetchDonorContact(ref),
 		retry: false
 	}));
+}
+
+export const donationOverviewKeys = {
+	all: ['donations', 'overview'] as const,
+	range: (shelterCode: string, range: DayRange | null) =>
+		[...donationOverviewKeys.all, shelterCode, range?.from, range?.to] as const
+};
+
+/**
+ * The "ของบริจาค" overview tab. Refetched on document changes (`live.ts`) and, by the panel, when
+ * a window ends. While another range loads, the last answer for the same shelter stays on screen.
+ */
+export function useDonationOverview(shelterCode: () => string, range: () => DayRange | null) {
+	return createQuery(() => {
+		const code = shelterCode();
+		const days = range();
+		return {
+			queryKey: donationOverviewKeys.range(code, days),
+			queryFn: () => fetchDonationOverview(code, days!),
+			enabled: Boolean(code) && days !== null,
+			placeholderData: (previous: DonationOverview | undefined) =>
+				previous?.shelterCode === code ? previous : undefined
+		};
+	});
 }

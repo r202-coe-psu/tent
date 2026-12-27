@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import Gift from '@lucide/svelte/icons/gift';
 	import Users from '@lucide/svelte/icons/users';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import type { LayoutProps } from './$types';
@@ -9,7 +10,8 @@
 
 	const tabs = [
 		{ label: 'ผู้พักพิง', path: '/back-office/overview/evacuees', icon: Users },
-		{ label: 'แจกจ่ายอาหาร', path: '/back-office/overview/food', icon: Utensils }
+		{ label: 'แจกจ่ายอาหาร', path: '/back-office/overview/food', icon: Utensils },
+		{ label: 'ของบริจาค', path: '/back-office/overview/donations', icon: Gift }
 	] as const;
 
 	const isActive = (path: string) => page.url.pathname.replace(/\/$/, '') === path;

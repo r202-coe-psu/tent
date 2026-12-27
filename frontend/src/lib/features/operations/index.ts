@@ -274,6 +274,7 @@ export {
 	summarizeIncoming,
 	INCOMING_ROWS_PER_ITEM,
 	DONATION_NOT_INCOMING_STATUSES,
+	donationLinesToCome,
 	type IncomingItemSummary,
 	type IncomingItemTotal,
 	type IncomingRow,

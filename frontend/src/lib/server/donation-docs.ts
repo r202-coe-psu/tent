@@ -2,7 +2,7 @@ import { adminRaw } from '$lib/server/couch-admin';
 import type { PublicDonationDoc } from '$lib/features/donations';
 import type { DonationCampaign } from '$lib/features/operations';
 import type { StoredDonationPhoto } from '$lib/features/donations/server';
-import { listDonationPoints } from '$lib/features/shelters/server';
+import { listDonationPoints, listStoragePoints } from '$lib/features/shelters/server';
 import { findMasterByCode } from '$lib/server/shelters.admin';
 
 /**
@@ -141,11 +141,19 @@ export async function readCurrentDonationPoints(
 	shelterCode: string
 ): Promise<CurrentDonationPoint[]> {
 	const master = await findMasterByCode(shelterCode);
-	return listDonationPoints(master ?? undefined).map((point) => ({
-		id: point.id,
-		name: point.name.trim()
-	}));
+	return listDonationPoints(master ?? undefined).map(toNamedPoint);
 }
+
+/**
+ * Every storage point of the shelter, to name the point an existing booking goes to: one that
+ * stopped taking donations after the booking is still where the donor will go.
+ */
+export async function readStoragePointNames(shelterCode: string): Promise<CurrentDonationPoint[]> {
+	const master = await findMasterByCode(shelterCode);
+	return listStoragePoints(master ?? undefined).map(toNamedPoint);
+}
+
+const toNamedPoint = ({ id, name }: CurrentDonationPoint) => ({ id, name: name.trim() });
 
 /** The refusal a donor gets once the shelter has started taking the goods in. */
 export const GOODS_IN_STOCK_ERROR = {
