@@ -25,7 +25,7 @@ import {
 import { fetchShelterNeeds } from '../data/public-needs';
 import { fetchDonationSlots } from '../data/public-slots';
 import { fetchDonationOverview } from '../data/donation-overview';
-import type { DayRange } from '../domain/donation-overview';
+import type { DayRange, DonationOverview } from '../domain/donation-overview';
 import type { DonationSlotMode } from '$lib/features/operations';
 
 export const donationTrackingKeys = {
@@ -222,8 +222,8 @@ export const donationOverviewKeys = {
 };
 
 /**
- * The "ของบริจาค" overview tab. Refetched every minute: windows pass and donors book while the
- * page is open, so "overdue" and "today" go stale without anyone touching it.
+ * The "ของบริจาค" overview tab. Refetched on document changes (`live.ts`) and, by the panel, when
+ * a window ends. While another range loads, the last answer for the same shelter stays on screen.
  */
 export function useDonationOverview(shelterCode: () => string, range: () => DayRange | null) {
 	return createQuery(() => {
@@ -233,7 +233,8 @@ export function useDonationOverview(shelterCode: () => string, range: () => DayR
 			queryKey: donationOverviewKeys.range(code, days),
 			queryFn: () => fetchDonationOverview(code, days!),
 			enabled: Boolean(code) && days !== null,
-			refetchInterval: 60_000
+			placeholderData: (previous: DonationOverview | undefined) =>
+				previous?.shelterCode === code ? previous : undefined
 		};
 	});
 }

@@ -5,7 +5,10 @@ import {
 	attendanceOf,
 	buildDonationOverview,
 	dailyReceived,
-	statusCounts
+	nextOverviewChangeAt,
+	statusCounts,
+	type OverviewAppointment,
+	type OverviewSlip
 } from './donation-overview';
 
 /** 11 Dec 2026, 15:00 in Bangkok. */
@@ -445,5 +448,31 @@ describe('buildDonationOverview', () => {
 				items: [{ itemId: 'item:rice', name: undefined, qty: '75', unit: 'kg' }]
 			}
 		]);
+	});
+});
+
+describe('nextOverviewChangeAt', () => {
+	const at = (iso: string) => new Date(iso).getTime();
+	const given = (generatedAt: string, ...appointments: OverviewAppointment[]) =>
+		nextOverviewChangeAt({
+			generatedAt,
+			upcoming: appointments.map((appointment) => ({ appointment }) as OverviewSlip)
+		});
+
+	it('is the first window to end, which need not be the first to start', () => {
+		expect(
+			given(
+				'2026-12-11T08:00:00+07:00',
+				{ day: '2026-12-11', from: '09:00', to: '16:00' },
+				{ day: '2026-12-11', from: '10:00', to: '11:00' }
+			)
+		).toBe(at('2026-12-11T11:00:00+07:00'));
+	});
+
+	it('is the next Bangkok midnight when no window ends before it', () => {
+		expect(
+			given('2026-12-11T18:00:00+07:00', { day: '2026-12-12', from: '09:00', to: '11:00' })
+		).toBe(at('2026-12-12T00:00:00+07:00'));
+		expect(given('2026-12-11T00:00:00+07:00')).toBe(at('2026-12-12T00:00:00+07:00'));
 	});
 });

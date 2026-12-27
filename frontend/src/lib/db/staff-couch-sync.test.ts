@@ -8,6 +8,7 @@ import {
 } from './staff-couch-sync';
 import { startDashboardLiveQuery } from '$lib/features/dashboard';
 import { startDistributionLiveQuery } from '$lib/features/distribution';
+import { startDonationOverviewLiveQuery } from '$lib/features/donations';
 
 const probe = vi.fn();
 const startChangesSubscriberMock = vi.fn((dbNames: string[]) => {
@@ -74,6 +75,10 @@ vi.mock('$lib/features/referrals', () => ({
 
 vi.mock('$lib/features/distribution', () => ({
 	startDistributionLiveQuery: vi.fn(() => ({ stop: vi.fn() }))
+}));
+
+vi.mock('$lib/features/donations', () => ({
+	startDonationOverviewLiveQuery: vi.fn(() => ({ stop: vi.fn() }))
 }));
 
 const queryClient = {} as QueryClient;
@@ -154,6 +159,10 @@ describe('invalidateQueriesAfterReauth', () => {
 
 		expect(invalidateQueries).toHaveBeenCalledTimes(1);
 		expect(invalidateQueries).toHaveBeenCalledWith();
+	});
+
+	it('registers startDonationOverviewLiveQuery so the donations tab follows changes', () => {
+		expect(STAFF_LIVE_QUERY_STARTERS).toContain(startDonationOverviewLiveQuery);
 	});
 
 	it('registers startDashboardLiveQuery so station queue counts refetch on evacuee changes', () => {

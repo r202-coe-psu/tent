@@ -37,7 +37,7 @@
 				id: 'pending',
 				label: 'รอประเมิน',
 				value: pendingReview.count,
-				unit: 'รายการ',
+				unit: 'ใบ',
 				hint: pendingReview.oldestDeclaredAt
 					? `ต้องดู · รอนานสุด ${waitLabel(pendingReview.oldestDeclaredAt, generatedAt)}`
 					: 'ไม่มีใบที่รอ',
@@ -58,7 +58,7 @@
 			{
 				id: 'attendance',
 				label: 'นัดแล้วมาจริง',
-				value: shares ? `${shares.came}%` : '–',
+				value: shares ? `${shares.came}%` : '—',
 				unit: '',
 				hint: shares
 					? `ไม่มาตามนัด ${shares.noShow}% · ยกเลิก ${shares.cancelled}%`

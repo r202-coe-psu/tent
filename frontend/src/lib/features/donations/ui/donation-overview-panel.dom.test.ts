@@ -7,9 +7,13 @@ import type { DonationOverview, OverviewSlip } from '../domain/donation-overview
 vi.setConfig({ testTimeout: 20_000 });
 
 const downloadCsv = vi.hoisted(() => vi.fn());
+const stock = vi.hoisted(() => ({ isLoading: false }));
 vi.mock('$lib/utils/download-csv', () => ({ downloadCsv }));
 vi.mock('$lib/features/operations', () => ({
-	useStockFormItems: () => ({ items: [{ _id: 'item:rice', name: 'ข้าวสาร' }], isLoading: false })
+	useStockFormItems: () => ({
+		items: [{ _id: 'item:rice', name: 'ข้าวสาร' }],
+		isLoading: stock.isLoading
+	})
 }));
 vi.mock('$lib/features/catalog', () => ({
 	useUnitsOfMeasure: () => ({ data: [] }),
@@ -98,6 +102,8 @@ const EMPTY = overview({
 
 let instance: ReturnType<typeof mount> | null = null;
 const fetchMock = vi.fn();
+/** Runs the panel's own minute tick without waiting a minute. */
+let tickToday = () => {};
 
 function render() {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -127,6 +133,12 @@ const button = (label: string, root: ParentNode = document) =>
 const kpi = (id: string) => text(document.querySelector(`[data-kpi="${id}"]`));
 
 beforeEach(() => {
+	stock.isLoading = false;
+	const realSetInterval = globalThis.setInterval;
+	vi.spyOn(globalThis, 'setInterval').mockImplementation(((run: () => void, ms?: number) => {
+		if (ms === 60_000) tickToday = run;
+		return realSetInterval(run, ms);
+	}) as typeof setInterval);
 	vi.useFakeTimers({ now: new Date('2026-12-11T08:00:00.000Z'), toFake: ['Date'] });
 	vi.stubGlobal('fetch', fetchMock);
 });
@@ -137,6 +149,7 @@ afterEach(() => {
 	fetchMock.mockReset();
 	downloadCsv.mockReset();
 	vi.unstubAllGlobals();
+	vi.restoreAllMocks();
 	vi.useRealTimers();
 });
 
@@ -146,7 +159,7 @@ describe('donation overview tab', () => {
 		expect(String(fetchMock.mock.calls[0][0])).toBe(
 			'/api/back-office/shelter/SH001/dashboard/donations?from=2026-12-05&to=2026-12-11'
 		);
-		expect(kpi('pending')).toBe('รอประเมิน 12รายการ ต้องดู · รอนานสุด 3 ชม. 20 น.');
+		expect(kpi('pending')).toBe('รอประเมิน 12ใบ ต้องดู · รอนานสุด 3 ชม. 20 น.');
 		expect(kpi('received')).toBe('รับจริงวันนี้ 28ใบ 41 รายการ จาก 19 ผู้บริจาค');
 		expect(kpi('attendance')).toBe('นัดแล้วมาจริง 76% ไม่มาตามนัด 14% · ยกเลิก 10%');
 		expect(kpi('needs')).toBe('ความต้องการที่ยังขาด 9รายการ ต้องดู · เร่งด่วน 3 รายการ');
@@ -328,10 +341,68 @@ describe('donation overview tab', () => {
 		expect(csv).toContain('ข้าวสาร 80 กก.');
 	});
 
+	it('holds the export back until the item names are in', async () => {
+		stock.isLoading = true;
+		await show();
+		expect(button('ส่งออก CSV')!.disabled).toBe(true);
+	});
+
+	it('reads again by itself once the next window ends', async () => {
+		await show(
+			overview({
+				generatedAt: '2026-12-11T09:59:59.900Z',
+				upcoming: [slip('1', { appointment: { day: '2026-12-11', from: '16:00', to: '17:00' } })]
+			})
+		);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2), 5_000);
+	});
+
+	it('keeps the page and an open list while another range loads, under its own label', async () => {
+		await show();
+		button('ดูทั้ง 6 ใบ')!.click();
+		await openDialog(UPCOMING);
+		fetchMock.mockImplementation(() => new Promise(() => {}));
+		// Midnight passes: the last 7 days are now another range.
+		vi.setSystemTime(new Date('2026-12-11T17:00:30.000Z'));
+		tickToday();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(String(fetchMock.mock.lastCall?.[0])).toContain('from=2026-12-06&to=2026-12-12');
+		});
+		expect(dialog(UPCOMING)).toBeDefined();
+		expect(document.querySelector('[data-kpi]')).not.toBeNull();
+		expect(document.querySelector('[aria-busy=true]')).not.toBeNull();
+		// The old numbers must not stand under the new range's name.
+		expect(text(document.querySelector('[aria-busy=true]'))).not.toContain('7 วันที่ผ่านมา');
+		expect(button('ส่งออก CSV')!.disabled).toBe(true);
+	});
+
+	it('offers a retry when a later read fails, and keeps the last numbers', async () => {
+		await show(
+			overview({
+				generatedAt: '2026-12-11T09:59:59.900Z',
+				upcoming: [slip('1', { appointment: { day: '2026-12-11', from: '16:00', to: '17:00' } })]
+			})
+		);
+		fetchMock.mockImplementation(async () => Response.json({}, { status: 500 }));
+		await vi.waitFor(() => {
+			flushSync();
+			expect(text(document.body)).toContain('อัปเดตข้อมูลไม่สำเร็จ');
+		}, 5_000);
+		expect(document.querySelector('[data-kpi]')).not.toBeNull();
+		fetchMock.mockImplementation(async () => Response.json(overview()));
+		button('ลองอีกครั้ง')!.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(text(document.body)).not.toContain('อัปเดตข้อมูลไม่สำเร็จ');
+		});
+	});
+
 	it('says so in every part that has nothing to show', async () => {
 		await show(EMPTY);
-		expect(kpi('pending')).toBe('รอประเมิน 0รายการ ไม่มีใบที่รอ');
-		expect(kpi('attendance')).toBe('นัดแล้วมาจริง – ยังไม่มีใบที่ถึงกำหนด');
+		expect(kpi('pending')).toBe('รอประเมิน 0ใบ ไม่มีใบที่รอ');
+		expect(kpi('attendance')).toBe('นัดแล้วมาจริง — ยังไม่มีใบที่ถึงกำหนด');
 		for (const message of [
 			'ยังไม่มีนัดส่งที่จะถึง',
 			'ยังไม่มีใบที่ถึงกำหนดในช่วงนี้',

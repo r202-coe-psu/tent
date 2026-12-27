@@ -392,7 +392,9 @@ function openNeedsNow(
 	donations: readonly PublicDonationDoc[],
 	stockLedgers: readonly StockLedger[]
 ): DonationOverview['openNeeds'] {
-	const open = campaigns.map((campaign) => ({
+	// Each campaign sums the whole ledger, so skip the closed ones: none of their needs is open.
+	const active = campaigns.filter((campaign) => campaign.status !== 'closed');
+	const open = active.map((campaign) => ({
 		critical: campaign.urgency === 'critical',
 		count: deriveNeedAvailability(
 			campaign,
@@ -402,6 +404,16 @@ function openNeedsNow(
 	}));
 	const total = (rows: typeof open) => rows.reduce((sum, row) => sum + row.count, 0);
 	return { count: total(open), critical: total(open.filter((row) => row.critical)) };
+}
+
+/** When the answer goes stale with no document changing: a window ends, or the day does. */
+export function nextOverviewChangeAt({
+	generatedAt,
+	upcoming
+}: Pick<DonationOverview, 'generatedAt' | 'upcoming'>): number {
+	const today = bangkokToday(new Date(generatedAt));
+	const midnight = endsAt({ day: today, from: null, to: null });
+	return Math.min(midnight, ...upcoming.map((slip) => endsAt(slip.appointment)));
 }
 
 /** Approved deliveries whose window has not ended, soonest first. */

@@ -289,4 +289,5 @@ export { default as ScanStation } from './ui/scan-station.svelte';
 export { default as CloseM6EmptyDialog } from './ui/close-m6-empty-dialog.svelte';
 export { isPositiveQty } from './domain/positive-qty';
 // "ของบริจาค" tab of the centre overview
+export { startDonationOverviewLiveQuery } from './application/live';
 export { default as DonationOverviewPanel } from './ui/donation-overview-panel.svelte';

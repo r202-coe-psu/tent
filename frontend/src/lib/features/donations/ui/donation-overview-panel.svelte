@@ -13,6 +13,7 @@
 	import { downloadCsv } from '$lib/utils/download-csv';
 	import { useDonationOverview } from '../application/queries';
 	import {
+		nextOverviewChangeAt,
 		OVERVIEW_MAX_DAYS,
 		type DayRange,
 		type DonationOverview,
@@ -31,6 +32,7 @@
 		overviewCsv,
 		overviewCsvFilename,
 		overviewRange,
+		rangeDates,
 		rangeDayCount,
 		rangePhrase,
 		type OverviewPreset
@@ -55,9 +57,19 @@
 	);
 	const overview = $derived(query.data);
 
+	// No document changes when a window ends, so read again then. Counted from the server's clock:
+	// this device's may be off.
+	$effect(() => {
+		if (!overview || query.isPlaceholderData) return;
+		const wait = nextOverviewChangeAt(overview) - Date.parse(overview.generatedAt) + 1_000;
+		const timer = setTimeout(() => query.refetch(), wait);
+		return () => clearTimeout(timer);
+	});
+
 	// Walk-in lines name a catalog item only, and units are stored as codes.
 	const stockItems = useStockFormItems(() => shelterCode);
 	const unitsQuery = useUnitsOfMeasure();
+	const namesLoading = $derived(stockItems.isLoading || unitsQuery.isLoading);
 	const itemNames = $derived(new Map(stockItems.items.map((item) => [item._id, item.name])));
 	const lineName = (line: OverviewLine) =>
 		line.name || (line.itemId && (itemNames.get(line.itemId) ?? line.itemId)) || '-';
@@ -82,6 +94,17 @@
 	}
 </script>
 
+{#snippet retry()}
+	<Button
+		variant="outline"
+		class="h-11 bg-white px-4"
+		disabled={query.isFetching}
+		onclick={() => query.refetch()}
+	>
+		ลองอีกครั้ง
+	</Button>
+{/snippet}
+
 <div class="flex flex-col gap-4 text-slate-700 tabular-nums">
 	<div class="flex justify-end">
 		<div role="group" aria-labelledby="donation-overview-range" class="flex flex-col gap-1.5">
@@ -91,7 +114,10 @@
 				<Button
 					variant="outline"
 					class="h-11 gap-2 rounded-lg border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700"
-					disabled={!overview || overview.exportRows.length === 0}
+					disabled={!overview ||
+						query.isPlaceholderData ||
+						namesLoading ||
+						overview.exportRows.length === 0}
 					onclick={() => overview && exportCsv(overview)}
 				>
 					<Download class="size-4" aria-hidden="true" />
@@ -109,30 +135,38 @@
 		</p>
 	{:else if overview}
 		{@const now = dayOf(overview.generatedAt)}
-		{@const period = rangePhrase(preset, range)}
+		{@const period = query.isPlaceholderData
+			? rangeDates(overview.range)
+			: rangePhrase(preset, range)}
 		{#if query.isError}
 			<Alert class="border-amber-200 bg-amber-50 text-amber-950">
 				<CircleAlert aria-hidden="true" />
-				<AlertDescription class="text-amber-950">
+				<AlertDescription class="flex flex-wrap items-center justify-between gap-3 text-amber-950">
 					อัปเดตข้อมูลไม่สำเร็จ ตัวเลขนี้เป็นข้อมูลเมื่อ {formatThaiTime(overview.generatedAt)} น.
+					{@render retry()}
 				</AlertDescription>
 			</Alert>
 		{/if}
-		<Kpis {overview} />
-		<div class="flex flex-wrap items-stretch gap-4">
-			<Upcoming slips={withUnits(overview.upcoming)} today={now} {lineName} onOpen={openSlip} />
-			<Attendance
-				counts={overview.attendance}
-				{period}
-				overdue={withUnits(overview.overdue)}
-				today={now}
-				{lineName}
-				onOpen={openSlip}
-			/>
-		</div>
-		<div class="flex flex-wrap items-stretch gap-4">
-			<Daily days={overview.daily} today={now} />
-			<Statuses counts={overview.statuses} {period} />
+		<div
+			class={['flex flex-col gap-4', query.isPlaceholderData && 'opacity-60']}
+			aria-busy={query.isPlaceholderData}
+		>
+			<Kpis {overview} />
+			<div class="flex flex-wrap items-stretch gap-4">
+				<Upcoming slips={withUnits(overview.upcoming)} today={now} {lineName} onOpen={openSlip} />
+				<Attendance
+					counts={overview.attendance}
+					{period}
+					overdue={withUnits(overview.overdue)}
+					today={now}
+					{lineName}
+					onOpen={openSlip}
+				/>
+			</div>
+			<div class="flex flex-wrap items-stretch gap-4">
+				<Daily days={overview.daily} today={now} />
+				<Statuses counts={overview.statuses} {period} />
+			</div>
 		</div>
 		<SlipDialog slip={opened} today={now} {lineName} onClose={() => (opened = null)} />
 	{:else if query.isError}
@@ -140,14 +174,7 @@
 			<CircleAlert aria-hidden="true" />
 			<AlertDescription class="flex flex-wrap items-center justify-between gap-3">
 				โหลดข้อมูลของบริจาคไม่สำเร็จ
-				<Button
-					variant="outline"
-					class="h-11 bg-white px-4"
-					disabled={query.isFetching}
-					onclick={() => query.refetch()}
-				>
-					ลองอีกครั้ง
-				</Button>
+				{@render retry()}
 			</AlertDescription>
 		</Alert>
 	{:else}

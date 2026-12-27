@@ -46,7 +46,7 @@ export function overviewRange(
 	return { from: shiftDay(today, 1 - PRESET_DAYS[preset]), to: today };
 }
 
-const rangeDates = ({ from, to }: DayRange) =>
+export const rangeDates = ({ from, to }: DayRange) =>
 	from === to ? withYear(from) : `${withYear(from)} – ${withYear(to)}`;
 
 /** The range inside a sentence: "7 วันที่ผ่านมา", or the dates of a custom one. */
