@@ -33,6 +33,7 @@
 	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { isVolunteerMobile } from '../domain/phone';
+	import { normalizeThaiPhone } from '$lib/db/model';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import VolunteerManageDialog from './volunteer-manage-dialog.svelte';
@@ -83,6 +84,13 @@
 		/** Computed by the tab (`volunteerAccessStatus`) — this row only renders it. */
 		accessStatus?: VolunteerAccessStatus;
 	} = $props();
+
+	// A login that is the profile's own phone is already on the line above it.
+	const loginIsPhone = $derived(
+		accessStatus.kind !== 'none' &&
+			!!volunteer.phone &&
+			normalizeThaiPhone(accessStatus.loginName) === normalizeThaiPhone(volunteer.phone)
+	);
 
 	const SOURCE_LABELS: Record<VolunteerSource, string> = {
 		public_apply: 'สมัครออนไลน์',
@@ -278,7 +286,7 @@
 						</Badge>
 					{/if}
 				{/if}
-				{#if accessStatus.kind !== 'none'}
+				{#if accessStatus.kind !== 'none' && !loginIsPhone}
 					<!-- The login of the system account, with the person rather than under the status badges. -->
 					<p
 						class="flex items-start gap-1.5 text-xs text-muted-foreground"

@@ -47,6 +47,7 @@ interface CreateUserBody {
 	duty_window?: unknown;
 	must_change_password?: unknown;
 	affiliation_tags?: unknown;
+	active?: unknown;
 }
 
 interface UpdateUserBody {
@@ -113,6 +114,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		// CR-141 FR-23 — every provisioned account starts on a temporary password, so its owner
 		// can link Google/ThaID on first login (`/login/link`) and must then pass force-setup.
 		const must_change_password = true;
+		// CR-221 A3-7 — an account may be created closed; it then gets a password nobody knows.
+		const active = body.active === false ? false : undefined;
 
 		if (name.length < 3) throw new ServiceError('VALIDATION', 'name must be at least 3 characters');
 		const validPassword = validateProvisionedPassword(password, {
@@ -144,7 +147,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				volunteer_id,
 				duty_window,
 				must_change_password,
-				affiliation_tags
+				affiliation_tags,
+				active
 			},
 			caller,
 			// A merge into an existing volunteer account checks that account's own profile (A1-7).

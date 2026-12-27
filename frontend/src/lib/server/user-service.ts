@@ -730,6 +730,7 @@ export async function createOrMergeUser(
 	} catch (e) {
 		if (!(e instanceof ServiceError) || e.code !== 'CONFLICT' || caller.isSA) throw e;
 		if (e instanceof DeletedNameConflictError) throw e; // reserved name: never merge into a deleted account
+		if (input.active === false) throw e; // a closed account asked for: never add roles to another one
 		if (e instanceof PhoneConflictError) {
 			// The phone is taken, not the name: only an account of that name can be merged into.
 			await readUserDoc(input.name, 'read user').catch(() => {

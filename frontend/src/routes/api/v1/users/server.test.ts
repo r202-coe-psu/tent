@@ -91,6 +91,25 @@ describe('POST /api/v1/users — CR-141 FR-23', () => {
 	);
 });
 
+describe('POST /api/v1/users with `active` — CR-221 A3-7', () => {
+	const body = {
+		name: '0810000009',
+		password: 'Password123!',
+		display_name: 'Closed Account',
+		roles: []
+	};
+
+	it('creates the account closed when the request says so', async () => {
+		await post({ ...body, active: false });
+		expect(mockCreateOrMergeUser.mock.calls.at(-1)?.[0]).toMatchObject({ active: false });
+	});
+
+	it.each([undefined, true, 'false'])('leaves the account open for active: %s', async (active) => {
+		await post({ ...body, active });
+		expect(mockCreateOrMergeUser.mock.calls.at(-1)?.[0].active).toBeUndefined();
+	});
+});
+
 describe('POST /api/v1/users with volunteer_id — CR-221 FR-3', () => {
 	const body = {
 		name: 'vol@example.com',
