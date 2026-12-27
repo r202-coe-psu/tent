@@ -30,12 +30,18 @@ export const dashboardKeys = {
 		[...dashboardKeys.all, 'stationQueues', shelterCode] as const
 };
 
-export const useDashboardOccupancy = (code: () => string, enabled: () => boolean = () => true) =>
+export const useDashboardOccupancy = (
+	code: () => string,
+	enabled: () => boolean = () => true,
+	/** Polling for a screen left open; `false` = load once, as before. */
+	refetchInterval: number | false = false
+) =>
 	createQuery(() => ({
 		queryKey: dashboardKeys.occupancy(code()),
 		queryFn: () => fetchOccupancy(code()),
 		enabled: !!code() && enabled(),
-		staleTime: DASHBOARD_STALE_TIME
+		staleTime: DASHBOARD_STALE_TIME,
+		refetchInterval
 	}));
 
 export const useDashboardDemographics = (code: () => string) =>

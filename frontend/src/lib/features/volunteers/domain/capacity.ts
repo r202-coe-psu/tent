@@ -9,7 +9,7 @@
 
 import { sameDutyWindow, shiftDutyWindow } from './duty-window';
 import type { JobStatus, JobShift } from './job.schema';
-import type { ShiftAssignment } from './shift-assignment.schema';
+import type { ShiftAssignment, ShiftAssignmentStatus } from './shift-assignment.schema';
 
 export type FillBucket = 'critical' | 'near' | 'met';
 
@@ -106,16 +106,25 @@ export function jobShiftCapacities(
 	});
 }
 
+/** Assignment states that hold a seat on a shift now. */
+export const CONFIRMED_ASSIGNMENT_STATUSES = [
+	'assigned',
+	'standby',
+	'checked_in'
+] as const satisfies readonly ShiftAssignmentStatus[];
+
 /**
  * Count the current confirmed roster for one concrete shift. New assignments use
  * `shift_id`; the duty-window fallback is only for legacy rows during migration.
- * A volunteer is counted once even if duplicate legacy rows exist.
+ * A volunteer is counted once even if duplicate legacy rows exist. `statuses` widens the count,
+ * e.g. to keep people who already finished the shift.
  */
-function confirmedAssignmentsForShift(
+export function confirmedAssignmentsForShift(
 	jobId: string,
 	shift: Pick<JobShift, 'id'> &
 		Partial<Pick<JobShift, 'date' | 'end_date' | 'start_time' | 'end_time'>>,
-	assignments: readonly ShiftAssignment[]
+	assignments: readonly ShiftAssignment[],
+	statuses: readonly ShiftAssignmentStatus[] = CONFIRMED_ASSIGNMENT_STATUSES
 ): number {
 	let window: ReturnType<typeof shiftDutyWindow> | null = null;
 	if (shift.date && shift.end_date && shift.start_time && shift.end_time) {
@@ -135,7 +144,7 @@ function confirmedAssignmentsForShift(
 	for (const assignment of assignments) {
 		if (
 			assignment.job_id !== jobId ||
-			!['assigned', 'standby', 'checked_in'].includes(assignment.status) ||
+			!statuses.includes(assignment.status) ||
 			assignment.dispatch_status === 'dispatched'
 		)
 			continue;
