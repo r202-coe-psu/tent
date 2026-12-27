@@ -3,7 +3,7 @@ import { bangkokToday } from '$lib/utils/date';
 /**
  * When work on the centre overview counts as overdue (CR-267 FR-MCR-87).
  *
- * Team proposal of 2026-12-26, waiting for the PO. This file is the only place the numbers live.
+ * Approved by the PO on 2026-12-28. This file is the only place the numbers live.
  */
 export const MINUTE_MS = 60_000;
 export const HOUR_MS = 60 * MINUTE_MS;
