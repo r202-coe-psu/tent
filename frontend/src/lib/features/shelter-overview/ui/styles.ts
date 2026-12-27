@@ -2,7 +2,9 @@
 export const FOCUS =
 	'focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none';
 
-export const CARD = 'rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs sm:p-5';
+/** A card without its border colour, which follows the card's status ({@link TONE_BORDER}). */
+export const TONED_CARD = 'rounded-xl border bg-white p-4 shadow-2xs sm:p-5';
+export const CARD = `${TONED_CARD} border-slate-200/80`;
 export const SECTION_TITLE = 'text-lg font-semibold text-[#0A2647]';
 export const CARD_TITLE = 'text-sm font-semibold text-slate-700';
 export const TEXT_LINK = `inline-flex min-h-11 items-center gap-1 rounded-md text-sm font-medium text-[#124481] hover:underline ${FOCUS}`;
@@ -17,6 +19,13 @@ export const TONE_BADGE: Record<Tone, string> = {
 	warning: 'border-amber-200 bg-amber-50 text-amber-800',
 	critical: 'border-red-200 bg-red-50 text-red-800',
 	muted: 'border-slate-200 bg-slate-50 text-slate-600'
+};
+/** Only a status that needs a look colours the border; a normal card stays neutral. */
+export const TONE_BORDER: Record<Tone, string> = {
+	ok: 'border-slate-200/80',
+	warning: 'border-amber-200',
+	critical: 'border-red-200',
+	muted: 'border-slate-200/80'
 };
 export const TONE_FILL: Record<Tone, string> = {
 	ok: 'bg-emerald-600',

@@ -29,12 +29,14 @@
 		onshow: (card: StockCardKey) => void;
 	} = $props();
 
-	const LOOK: Record<StockCardKey, { icon: Component; color: string }> = {
-		empty: { icon: PackageX, color: 'text-red-700' },
-		low: { icon: TrendingDown, color: 'text-amber-700' },
-		expired: { icon: CalendarX, color: 'text-red-700' },
-		expiring: { icon: Hourglass, color: 'text-amber-700' },
-		normal: { icon: CircleCheck, color: 'text-emerald-700' }
+	const NEUTRAL = 'border-slate-200/80 bg-white';
+	/** `frame` colours the card once it holds an item; an empty card stays neutral. */
+	const LOOK: Record<StockCardKey, { icon: Component; color: string; frame: string }> = {
+		empty: { icon: PackageX, color: 'text-red-700', frame: 'border-red-200 bg-red-50' },
+		low: { icon: TrendingDown, color: 'text-amber-700', frame: 'border-amber-200 bg-red-50' },
+		expired: { icon: CalendarX, color: 'text-red-700', frame: 'border-red-200 bg-white' },
+		expiring: { icon: Hourglass, color: 'text-amber-700', frame: 'border-orange-200 bg-white' },
+		normal: { icon: CircleCheck, color: 'text-emerald-700', frame: NEUTRAL }
 	};
 </script>
 
@@ -61,7 +63,10 @@
 						type="button"
 						disabled={count === 0}
 						onclick={() => onshow(key)}
-						class="flex min-h-28 flex-col items-start gap-1 rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs enabled:hover:border-slate-300 {CARD_BUTTON}"
+						class="flex min-h-28 flex-col items-start gap-1 rounded-xl border p-4 shadow-2xs enabled:hover:shadow-sm {count >
+						0
+							? look.frame
+							: NEUTRAL} {CARD_BUTTON}"
 					>
 						<span class="flex items-center gap-1.5 text-sm font-semibold text-slate-700">
 							<look.icon
@@ -78,7 +83,7 @@
 							</span>
 							<span class="text-sm text-slate-600">รายการ</span>
 						</span>
-						<span class="text-xs text-slate-500">{STOCK_CARD_TEXT[key].rule}</span>
+						<span class="text-xs text-slate-600">{STOCK_CARD_TEXT[key].rule}</span>
 					</button>
 				{/each}
 			</div>

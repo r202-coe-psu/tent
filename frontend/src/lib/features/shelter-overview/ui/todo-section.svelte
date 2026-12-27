@@ -5,7 +5,7 @@
 	import GroupBar from './group-bar.svelte';
 	import SectionBody from './section-body.svelte';
 	import StatusBadge from './status-badge.svelte';
-	import { CARD, CARD_TITLE, SECTION_TITLE, TEXT_LINK } from './styles';
+	import { CARD_TITLE, SECTION_TITLE, TEXT_LINK, TONE_BORDER, TONED_CARD } from './styles';
 
 	let {
 		areas,
@@ -25,7 +25,13 @@
 	</div>
 	<div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
 		{#each areas as { key, name, state } (key)}
-			<article class="{CARD} flex flex-col">
+			{@const tone =
+				state.status !== 'ready' || state.data.total === 0
+					? 'ok'
+					: state.data.overdue > 0
+						? 'critical'
+						: 'warning'}
+			<article class="{TONED_CARD} {TONE_BORDER[tone]} flex flex-col">
 				<div class="flex min-h-6 flex-wrap items-center justify-between gap-2">
 					<h3 class={CARD_TITLE}>{name}</h3>
 					{#if state.status === 'ready' && state.data.overdue > 0}

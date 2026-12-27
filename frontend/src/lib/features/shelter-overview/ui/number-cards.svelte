@@ -6,7 +6,15 @@
 	import CardHint from './card-hint.svelte';
 	import SectionBody from './section-body.svelte';
 	import StatusBadge from './status-badge.svelte';
-	import { CARD, CARD_TITLE, TEXT_LINK, TONE_FILL, type HintRow, type Tone } from './styles';
+	import {
+		CARD_TITLE,
+		TEXT_LINK,
+		TONE_BORDER,
+		TONE_FILL,
+		TONED_CARD,
+		type HintRow,
+		type Tone
+	} from './styles';
 
 	let { overview, onshowgaps }: { overview: ShelterOverview; onshowgaps: () => void } = $props();
 
@@ -48,6 +56,20 @@
 		]
 	} satisfies Record<string, HintRow[]>;
 	const shortLevel = (short: number) => (short > 0 ? PEOPLE_LEVEL.warning : PEOPLE_LEVEL.normal);
+	/** No level while a card loads, fails or has nothing to judge: no badge, neutral border. */
+	const peopleLevel = $derived(
+		overview.people.status === 'ready' ? PEOPLE_LEVEL[overview.people.data.level] : undefined
+	);
+	const mealLevel = $derived(
+		overview.meal.status === 'ready' && overview.meal.data.kind !== 'none'
+			? shortLevel(overview.meal.data.short)
+			: undefined
+	);
+	const volunteerLevel = $derived(
+		overview.volunteers.status === 'ready' && overview.volunteers.data.need > 0
+			? shortLevel(overview.volunteers.data.short)
+			: undefined
+	);
 	const num = (value: number) => value.toLocaleString('th-TH');
 	const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : 0);
 </script>
@@ -79,12 +101,8 @@
 {/snippet}
 
 <div class="grid gap-3 md:grid-cols-3">
-	<article class="{CARD} relative">
-		{#if overview.people.status === 'ready'}
-			{@render head('ผู้เข้าพัก', PEOPLE_LEVEL[overview.people.data.level])}
-		{:else}
-			{@render head('ผู้เข้าพัก')}
-		{/if}
+	<article class="{TONED_CARD} {TONE_BORDER[peopleLevel?.tone ?? 'ok']} relative">
+		{@render head('ผู้เข้าพัก', peopleLevel)}
 		<SectionBody state={overview.people}>
 			{#snippet children(card)}
 				{@render figure(
@@ -109,12 +127,8 @@
 		{@render hint('ผู้เข้าพัก')}
 	</article>
 
-	<article class="{CARD} relative">
-		{#if overview.meal.status === 'ready' && overview.meal.data.kind !== 'none'}
-			{@render head('มื้ออาหาร', shortLevel(overview.meal.data.short))}
-		{:else}
-			{@render head('มื้ออาหาร')}
-		{/if}
+	<article class="{TONED_CARD} {TONE_BORDER[mealLevel?.tone ?? 'ok']} relative">
+		{@render head('มื้ออาหาร', mealLevel)}
 		<SectionBody state={overview.meal}>
 			{#snippet children(card)}
 				{#if card.kind === 'none'}
@@ -138,12 +152,8 @@
 		{@render hint('มื้ออาหาร')}
 	</article>
 
-	<article class="{CARD} relative">
-		{#if overview.volunteers.status === 'ready' && overview.volunteers.data.need > 0}
-			{@render head('อาสาสมัครวันนี้', shortLevel(overview.volunteers.data.short))}
-		{:else}
-			{@render head('อาสาสมัครวันนี้')}
-		{/if}
+	<article class="{TONED_CARD} {TONE_BORDER[volunteerLevel?.tone ?? 'ok']} relative">
+		{@render head('อาสาสมัครวันนี้', volunteerLevel)}
 		<SectionBody state={overview.volunteers}>
 			{#snippet children(card)}
 				{#if card.need === 0}

@@ -379,4 +379,42 @@ describe('centre overview page (CR-267 §10)', () => {
 		expect(text(dialog())).toContain('TK-NEW');
 		expect(text(dialog())).not.toContain('เฉพาะ');
 	});
+
+	it('colours a card border only when its status needs a look', () => {
+		const review = (hour: string) =>
+			donation(`DN-${hour}`, {
+				status: 'pending_review',
+				declared_at: `${TODAY}T${hour}:00:00+07:00`
+			});
+		setQueries({
+			occupancy: ok(people({ in_shelter: 85 })),
+			donations: ok([review('11')]),
+			itemMasters: ok([master('rice', 'item_category:food')]),
+			ledger: ok([ledgerRow('rice', '10'), ledgerRow('rice', '-10')])
+		});
+		render();
+		const borders = (el: Element) =>
+			['amber', 'red'].filter((c) => el.className.includes(`border-${c}-200`));
+		expect(borders(region('ผู้เข้าพัก'))).toEqual(['amber']);
+		expect(borders(region('มื้ออาหาร'))).toEqual([]);
+		expect(borders(region('ของบริจาค'))).toEqual(['amber']);
+		expect(borders(region('กะงาน'))).toEqual([]);
+		const stock = [...region('อาหาร').querySelectorAll('button')];
+		expect(stock.map((card) => card.className.includes('bg-red-50'))).toEqual([
+			true,
+			false,
+			false,
+			false,
+			false
+		]);
+		if (instance) unmount(instance);
+
+		setQueries({
+			occupancy: ok(people({ in_shelter: 10 })),
+			donations: ok([review('01')])
+		});
+		render();
+		expect(borders(region('ผู้เข้าพัก'))).toEqual([]);
+		expect(borders(region('ของบริจาค'))).toEqual(['red']);
+	});
 });
