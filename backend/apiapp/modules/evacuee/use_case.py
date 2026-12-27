@@ -227,12 +227,17 @@ class EvacueeUseCase:
     async def build_results(self, persons: list[PublicPerson]) -> list[SearchResult]:
         """Masked `SearchResult`s for the anonymous public search, in order — no household."""
         shelters = await self.load_shelters({person.shelter_code for person in persons})
-        return [
-            await self._to_result(
+        results = []
+        for person in persons:
+            result = await self._to_result(
                 person, shelters.get(person.shelter_code), full=False, include_family=False
             )
-            for person in persons
-        ]
+            # Mongo returns naive UTC; without an offset browsers read it as local time (−7h in
+            # Thailand). Public search only: `/external/v1/occupants` keeps its current format.
+            if result.checked_in_at and result.checked_in_at.tzinfo is None:
+                result.checked_in_at = result.checked_in_at.replace(tzinfo=UTC)
+            results.append(result)
+        return results
 
     async def build_external_results(
         self, persons: list[PublicPerson], *, full: bool, include_family: bool = True

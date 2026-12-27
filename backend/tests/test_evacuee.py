@@ -851,6 +851,42 @@ async def test_public_search_lists_present_people_before_checked_out(
     assert await _search_names(client, auth_headers, "สมชาย") == expected
 
 
+async def test_public_search_sends_the_stay_time_with_a_utc_offset(
+    client: AsyncClient,
+    db_client: AsyncMongoClient,
+    settings: Settings,
+    auth_headers: dict[str, str],
+):
+    """Without an offset, browsers read the time as local and show it 7 hours early."""
+    for person_id, since in [
+        ("evacuee:1", datetime(2026, 12, 27, 0, 15, tzinfo=UTC)),
+        ("evacuee:2", None),
+    ]:
+        await _insert_person(
+            db_client,
+            settings,
+            {
+                "_id": person_id,
+                "shelter_code": "SH001",
+                "first_name": "สมหญิง",
+                "last_name_masked": "ใ****",
+                "checked_in_at": since,
+                "search_excluded": False,
+                "status": "checked_out",
+                "updated_at": datetime.now(UTC),
+            },
+        )
+
+    response = await client.post(
+        "/public/v1/occupants",
+        json=public_search_payload("สมหญิง"),
+        headers=auth_headers,
+    )
+    assert response.status_code == 200
+    times = [result["checked_in_at"] for result in response.json()["results"]]
+    assert times == ["2026-12-27T00:15:00Z", None]
+
+
 # ─── ID search is sorted too (#736 decision 5, CR-166 "sort every case") ───────────────────
 #
 # National-ID / passport / phone searches used to return Mongo's natural order, so which 10 of
