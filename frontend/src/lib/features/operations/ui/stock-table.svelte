@@ -14,10 +14,6 @@
 	import { useSupplyItems, useThresholdOverrides } from '$lib/features/supply';
 	import { SUPPLY_CATEGORY_LABELS, type SupplyCategory } from '$lib/features/supply';
 	import {
-		isMergedItem,
-		itemMasterUnit,
-		mergedAliasesByTarget,
-		requiresExpiry,
 		useItemMasters,
 		useItemCategories,
 		formatUnit,
@@ -85,14 +81,11 @@
 	import {
 		dailyConsumption,
 		daysOfCover,
-		deriveStockQtyStatus,
 		everStockedItemIds,
-		groupLotsByItem,
-		resolveReorderThreshold,
-		summarizeItemStock,
-		type ItemStockSummary
+		groupLotsByItem
 	} from '../domain/stock-summary';
 	import { lotStorageKey, lotStorageName } from '../domain/lot-storage';
+	import { stockItemStatus, toStockItems } from '../domain/stock-rows';
 	import { toLotPriorityItems } from '../domain/lot-priority';
 	import { useStoragePoints } from '../application/use-storage-points.svelte';
 	import { qtyGt, addQty } from '$lib/utils/qty';
@@ -225,35 +218,7 @@
 					: 'กรอกจำนวนที่นับได้จริง แล้วระบบจะคำนวณส่วนต่างให้อัตโนมัติ'
 	);
 
-	const items = $derived.by(() => {
-		const supplyItems = (itemsQuery.data ?? []).map((si) => ({
-			...si,
-			target_reserve_days: si.target_reserve_days,
-			consumption_rate: si.consumption_rate,
-			timeframe: si.timeframe
-		}));
-		const itemMasters = itemMastersQuery.data ?? [];
-
-		// A merged-away source holds no stock any more and is hidden (CR-143 FR-F5); its name
-		// stays searchable on the destination.
-		const aliasesByTarget = mergedAliasesByTarget(itemMasters);
-		const mappedItemMasters = itemMasters
-			.filter((im) => !isMergedItem(im))
-			.map((im) => ({
-				_id: im._id,
-				aliases: aliasesByTarget.get(im._id) ?? [],
-				name: im.name,
-				category: im.category || 'other',
-				unit: itemMasterUnit(im),
-				reorder_level: null,
-				perishable: requiresExpiry(im),
-				target_reserve_days: undefined,
-				consumption_rate: undefined,
-				timeframe: undefined
-			}));
-
-		return [...supplyItems, ...mappedItemMasters];
-	});
+	const items = $derived(toStockItems(itemsQuery.data ?? [], itemMastersQuery.data ?? []));
 
 	const balance = $derived.by(() => {
 		if (isSA && showOverall) {
@@ -323,17 +288,6 @@
 	/** Shelf life / storage type per item, for the lot order shown in the detail panel. */
 	const lotPriorityItems = $derived(toLotPriorityItems(itemMastersQuery.data ?? []));
 
-	const stockSummaryByItem = $derived.by(() => {
-		const result = new SvelteMap<string, ItemStockSummary>();
-		for (const [itemId, lots] of viewLotsByItem) {
-			result.set(
-				itemId,
-				summarizeItemStock(lots, undefined, undefined, lotPriorityItems.get(itemId))
-			);
-		}
-		return result;
-	});
-
 	/** Location label: the single storage point, or the first one plus a count. */
 	const locationLabelByItem = $derived.by(() => {
 		const result = new SvelteMap<string, string>();
@@ -397,10 +351,15 @@
 	/** Rows from in-stock data only: urgency, badges, sorting and attention cards read these. */
 	const baseRows = $derived.by<StockDisplayRow[]>(() =>
 		items.map((item) => {
-			const qtyOnHand = balance.get(item._id) ?? '0';
-			const override = overrideByItem.get(item._id);
-			const reorderThreshold = resolveReorderThreshold(occupancy, item, override);
-			const summary = stockSummaryByItem.get(item._id);
+			const status = stockItemStatus(item, {
+				balance,
+				lotsByItem: viewLotsByItem,
+				everStocked,
+				overrideByItem,
+				lotPriorityItems,
+				occupancy
+			});
+			const daily = dailyConsumption(occupancy, item, overrideByItem.get(item._id));
 			const negative = negativeLotSummary(lotsByItem.get(item._id) ?? []);
 			const selfPurchasedQty = sumLotQty(
 				(lotsByItem.get(item._id) ?? []).filter(
@@ -413,25 +372,17 @@
 				category: item.category,
 				categoryLabel: getCategoryLabel(item.category),
 				unitLabel: formatUnit(item.unit, units, langState.current),
-				qtyOnHand,
+				...status,
 				selfPurchasedQty,
 				// "ซื้อเอง" filter: the row prints what was bought; status and cover stay on the full stock.
 				shownQty: urlState.selfPurchased ? selfPurchasedQty : undefined,
-				reorderThreshold,
-				status: deriveStockQtyStatus(qtyOnHand, reorderThreshold),
-				expiryState: summary?.expiryState ?? 'none',
-				earliestExpiry: summary?.earliestExpiry ?? null,
-				storageKeys: summary?.storageKeys ?? [],
-				hasLotExpiry: summary?.hasLotExpiry ?? false,
-				lotCount: summary?.lotCount ?? 0,
 				usableNote: negative
 					? `ใช้ได้ ${negative.usable} (ไม่นับล็อตติดลบ ${negative.negative})`
 					: null,
 				locationLabel: locationLabelByItem.get(item._id) ?? null,
-				coverDays: daysOfCover(qtyOnHand, dailyConsumption(occupancy, item, override)),
-				neverReceived: !everStocked.has(item._id),
+				coverDays: daysOfCover(status.qtyOnHand, daily),
 				hasSelfPurchased: selfPurchasedItemIds.has(item._id),
-				aliases: 'aliases' in item ? item.aliases : []
+				aliases: item.aliases
 			};
 		})
 	);
