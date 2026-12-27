@@ -128,6 +128,28 @@ export function donationIncomingDate(donation: Pick<Donation, 'logistics'>): str
 }
 
 /**
+ * Lines of one booking still on their way, with their place in `items`. The one copy of the rule:
+ * approved (or, on a line from before schema_v 7, the booking is `verifying`), and not recorded by
+ * a drop-off point yet. Does not look at closed statuses — callers leave those bookings out.
+ */
+export function donationLinesToCome<
+	Line extends { review_status?: 'approved' | 'pending' | 'rejected' }
+>(donation: {
+	status: string;
+	items?: readonly Line[];
+	point_receipts?: readonly { line_nos: readonly number[] }[] | null;
+}): { line: Line; lineNo: number }[] {
+	const recorded = new Set((donation.point_receipts ?? []).flatMap((r) => r.line_nos));
+	return (donation.items ?? [])
+		.map((line, lineNo) => ({ line, lineNo }))
+		.filter(
+			({ line, lineNo }) =>
+				!recorded.has(lineNo) &&
+				(line.review_status ? line.review_status === 'approved' : donation.status === 'verifying')
+		);
+}
+
+/**
  * Incoming rows of one donation (FR-1, FR-4, FR-5, FR-6).
  *
  * Only `review_status: 'approved'` lines of a booking not in {@link DONATION_NOT_INCOMING_STATUSES}
@@ -148,13 +170,8 @@ export function deriveDonationIncoming(
 	const date = donationIncomingDate(donation);
 	const overdue = date !== null && date < bangkokToday(now);
 	const ref = donation.booking_ref || donation._id;
-	const recorded = new Set((donation.point_receipts ?? []).flatMap((r) => r.line_nos));
 
-	(donation.items ?? []).forEach((line, index) => {
-		const approved = line.review_status
-			? line.review_status === 'approved'
-			: donation.status === 'verifying';
-		if (!approved || recorded.has(index)) return;
+	donationLinesToCome(donation).forEach(({ line }) => {
 		const base = { ref, doc_id: donation._id, date, overdue, shelter_code: shelterCode };
 		const unmatched = (reason: UnmatchedReason) =>
 			out.unmatched.push({

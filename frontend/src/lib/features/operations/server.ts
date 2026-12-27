@@ -22,6 +22,7 @@ export {
 	canTransitionDonation,
 	DONATION_SCHEMA_V,
 	stockBalance,
+	deriveNeedAvailability,
 	isDonationOutstanding,
 	keyedDonationIds,
 	recordedDonationQty,
@@ -75,6 +76,7 @@ export type {
 	DonationCloseReason,
 	CountedItem,
 	Donation,
+	DonationCampaign,
 	DonationItem,
 	DonationStatus,
 	LedgerReason,
@@ -120,7 +122,8 @@ export {
 	deriveDonationIncoming,
 	deriveTransferIncoming,
 	donationIncomingDate,
-	DONATION_NOT_INCOMING_STATUSES
+	DONATION_NOT_INCOMING_STATUSES,
+	donationLinesToCome
 } from './domain/incoming-stock';
 export type {
 	IncomingRow,
