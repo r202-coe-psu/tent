@@ -35,6 +35,7 @@
 	import Laptop from '@lucide/svelte/icons/laptop';
 	import Monitor from '@lucide/svelte/icons/monitor';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import Accessibility from '@lucide/svelte/icons/accessibility';
 	import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal';
 	import Utensils from '@lucide/svelte/icons/utensils';
@@ -356,6 +357,11 @@
 	let sampleTime = $state('08:30');
 	let sampleRange = $state({ from: '2026-12-01', to: '2026-12-07' });
 	let sampleMeal = $state('normal');
+	let sampleRetrying = $state(false);
+	function retrySample() {
+		sampleRetrying = true;
+		setTimeout(() => (sampleRetrying = false), 1500);
+	}
 	let uploadName = $state('');
 	let uploadError = $state('');
 	let uploadDrag = $state(false);
@@ -625,6 +631,10 @@
   import LoadingScreen from '$lib/components/loading-screen.svelte';
   import AlertCircle from '@lucide/svelte/icons/alert-circle';
   import Inbox from '@lucide/svelte/icons/inbox';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
+
+  // query = createQuery(...) ของหน้านั้น
+  const retrying = $derived(query.isFetching);
 <${'/script'}>
 
 <!-- 1. Empty State Pattern -->
@@ -640,15 +650,23 @@
 <!-- 2. Loading Pattern -->
 <LoadingScreen />
 
-<!-- 3. Error / Recovery Pattern -->
-<Alert.Root variant="destructive" class="content-start border-destructive/40 bg-destructive/5">
-  <AlertCircle />
-  <Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
-  <Alert.Description>
-    <p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
-    <Button variant="outline" class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ลองใหม่อีกครั้ง</Button>
-  </Alert.Description>
-</Alert.Root>`,
+<!-- 3. Load Error Pattern -->
+{#if query.isError}
+  <Alert.Root variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
+    <AlertCircle />
+    <Alert.Title>เกิดข้อผิดพลาด</Alert.Title>
+    <Alert.Description>ไม่สามารถโหลดข้อมูลภาพรวมได้ กรุณาลองใหม่อีกครั้ง</Alert.Description>
+    <Button
+      variant="outline"
+      class="col-span-full mt-2 h-11 w-full gap-2 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0 md:w-auto md:self-center focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"
+      disabled={retrying}
+      onclick={() => query.refetch()}
+    >
+      <RotateCw class={retrying ? 'animate-spin' : ''} aria-hidden="true" />
+      ลองใหม่
+    </Button>
+  </Alert.Root>
+{/if}`,
 
 		responsive: `<script lang="ts">
   import { Button } from '$lib/components/ui/button/index.js';
@@ -1375,7 +1393,7 @@
 				</div>
 			{/if}
 
-			<div class="grid grid-cols-1 gap-6 md:grid-cols-3">
+			<div class="grid grid-cols-1 gap-6 md:grid-cols-2">
 				<!-- 1. Empty State Card -->
 				<div class="flex flex-col gap-3">
 					<div>
@@ -1411,22 +1429,25 @@
 					<LoadingScreen />
 				</div>
 
-				<!-- 3. Error / Recovery State Card -->
-				<div class="flex flex-col gap-3">
+				<!-- 3. Load Error State: full width, as it sits on a real page -->
+				<div class="flex flex-col gap-3 md:col-span-full">
 					<div>
 						<h3 class="text-sm font-bold text-slate-900">โหลดไม่สำเร็จ</h3>
-						<p class="text-sm text-slate-600">บอกว่าอะไรเสีย และมีปุ่มลองใหม่</p>
+						<p class="text-sm text-slate-600">บอกว่าโหลดข้อมูลอะไรไม่ได้ และมีปุ่มลองใหม่</p>
 					</div>
-					<Alert.Root
-						variant="destructive"
-						class="flex-1 content-start border-destructive/40 bg-destructive/5"
-					>
+					<Alert.Root variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
 						<AlertCircle />
-						<Alert.Title>ดึงข้อมูลคลังเสบียงไม่ได้</Alert.Title>
-						<Alert.Description>
-							<p>เชื่อมต่อฐานข้อมูลไม่ได้ ตรวจสอบเน็ตแล้วลองใหม่</p>
-							<Button variant="outline" class="h-11 {FOCUS_RING}">ลองใหม่อีกครั้ง</Button>
-						</Alert.Description>
+						<Alert.Title>เกิดข้อผิดพลาด</Alert.Title>
+						<Alert.Description>ไม่สามารถโหลดข้อมูลภาพรวมได้ กรุณาลองใหม่อีกครั้ง</Alert.Description>
+						<Button
+							variant="outline"
+							class="col-span-full mt-2 h-11 w-full gap-2 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0 md:w-auto md:self-center {FOCUS_RING}"
+							disabled={sampleRetrying}
+							onclick={retrySample}
+						>
+							<RotateCw class={sampleRetrying ? 'animate-spin' : ''} aria-hidden="true" />
+							ลองใหม่
+						</Button>
 					</Alert.Root>
 				</div>
 			</div>
