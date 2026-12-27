@@ -22,7 +22,7 @@ async function settle() {
 }
 
 const confirm = () =>
-	[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'ลบบัญชี')!;
+	[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'ลบสิทธิ์')!;
 
 async function typeReason(value: string) {
 	const field = document.body.querySelector<HTMLTextAreaElement>(

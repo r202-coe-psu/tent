@@ -9,6 +9,7 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
 	import Save from '@lucide/svelte/icons/save';
+	import UserX from '@lucide/svelte/icons/user-x';
 	import UserMinus from '@lucide/svelte/icons/user-minus';
 	import Info from '@lucide/svelte/icons/info';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
@@ -67,11 +68,14 @@
 	let {
 		open = $bindable(false),
 		volunteer,
-		shelterLine
+		shelterLine,
+		ondelete
 	}: {
 		open?: boolean;
 		volunteer: Volunteer;
 		shelterLine: string;
+		/** Set where the account may be deleted from here; the host asks for the reason. */
+		ondelete?: () => void;
 	} = $props();
 
 	/** FR-21 / FR-9: a closed profile is reopened first (card button "เปิดใช้งานอีกครั้ง"). */
@@ -564,8 +568,51 @@
 						class="text-sm font-normal text-muted-foreground"
 					>
 						{hasExpiry
-							? 'ระบบถอนสิทธิ์ให้เองเมื่อหมดอายุ บัญชียังอยู่'
-							: 'ไม่ติ๊ก = สิทธิ์ถาวร ใช้ได้จนกว่าจะมีคนถอน'}
+							? 'ระบบจะถอนสิทธิ์โดยอัตโนมัติเมื่อครบกำหนด โดยบัญชีผู้ใช้ยังคงอยู่'
+							: 'หากไม่เลือก สิทธิ์จะมีผลถาวรจนกว่าจะมีการถอนสิทธิ์'}
+					</p>
+				</div>
+			{/if}
+
+			{#if timed}
+				<div class="space-y-1.5">
+					<label
+						for={`volunteer-access-expiry-${volunteer._id}`}
+						class="block text-xs font-bold text-foreground"
+					>
+						วันหมดอายุของสิทธิ์ <span class="text-destructive">*</span>
+					</label>
+					<div class="sm:max-w-xs">
+						<DatePicker
+							id={`volunteer-access-expiry-${volunteer._id}`}
+							bind:value={expiresOn}
+							min={expiryRange.min}
+							max={expiryRange.max}
+							disabled={pending}
+							placeholder="เลือกวันหมดอายุ"
+							format={formatThaiShortDate}
+						/>
+					</div>
+					<!-- CR-221 FR-13: the grants being edited. The picker itself starts empty, so the expiry
+					     is chosen again on every edit. -->
+					{#if standing.kind === 'active' && grants.length > 0}
+						<div class="text-xs font-medium text-foreground" data-testid="previous-expiry">
+							{#each grants as grant (grant.role)}
+								<p>
+									เดิม: {grants.length > 1
+										? `${roleOptionLabel(grant.role)} `
+										: ''}{grantExpiryLabel(grant)}{grant.granted_by
+										? ` · ออกโดย ${grant.granted_by}`
+										: ''}
+								</p>
+							{/each}
+						</div>
+					{/if}
+					<p class="text-xs font-normal text-muted-foreground">
+						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก
+						{givesPermanent
+							? 'ผู้ประสานงานอาสาสมัครต่ออายุให้ได้'
+							: 'ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ'}
 					</p>
 				</div>
 			{/if}
@@ -730,57 +777,11 @@
 				</div>
 			{/if}
 
-			{#if timed}
-				<div class="space-y-1.5">
-					<label
-						for={`volunteer-access-expiry-${volunteer._id}`}
-						class="block text-xs font-bold text-foreground"
-					>
-						วันหมดอายุของสิทธิ์ <span class="text-destructive">*</span>
-					</label>
-					<div class="sm:max-w-xs">
-						<DatePicker
-							id={`volunteer-access-expiry-${volunteer._id}`}
-							bind:value={expiresOn}
-							min={expiryRange.min}
-							max={expiryRange.max}
-							disabled={pending}
-							placeholder="เลือกวันหมดอายุ"
-							format={formatThaiShortDate}
-						/>
-					</div>
-					<!-- CR-221 FR-13: the grants being edited. The picker itself starts empty, so the expiry
-					     is chosen again on every edit. -->
-					{#if standing.kind === 'active' && grants.length > 0}
-						<div class="text-xs font-medium text-foreground" data-testid="previous-expiry">
-							{#each grants as grant (grant.role)}
-								<p>
-									เดิม: {grants.length > 1
-										? `${roleOptionLabel(grant.role)} `
-										: ''}{grantExpiryLabel(grant)}{grant.granted_by
-										? ` · ออกโดย ${grant.granted_by}`
-										: ''}
-								</p>
-							{/each}
-						</div>
-					{/if}
-					<p class="text-xs font-normal text-muted-foreground">
-						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก
-						{givesPermanent
-							? 'ผู้ประสานงานอาสาสมัครต่ออายุให้ได้'
-							: 'ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ'}
-					</p>
-				</div>
-
-				{#if submitError}
-					<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
-				{/if}
+			{#if submitError && (timed || restoring)}
+				<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
 			{/if}
 			{#if blockedReason}
 				<p role="alert" class="text-sm font-medium text-destructive">{blockedReason}</p>
-			{/if}
-			{#if restoring && !timed && submitError}
-				<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
 			{/if}
 
 			<div class="space-y-3 rounded-xl border border-border p-4">
@@ -942,6 +943,19 @@
 		</div>
 
 		<div class="flex items-center justify-end gap-2 border-t border-border px-6 py-4">
+			{#if ondelete}
+				<!-- Far from "บันทึก", so a save is never one slip from a delete. -->
+				<Button
+					type="button"
+					variant="outline"
+					class="mr-auto gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+					disabled={pending}
+					onclick={ondelete}
+				>
+					<UserX class="h-4 w-4" />
+					ลบสิทธิ์
+				</Button>
+			{/if}
 			<Button type="button" variant="ghost" disabled={pending} onclick={() => (open = false)}
 				>ยกเลิก</Button
 			>

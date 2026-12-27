@@ -79,11 +79,20 @@ async function settle() {
 	flushSync();
 }
 
-async function render(roles: string[], profile: Partial<Volunteer> = {}) {
+async function render(
+	roles: string[],
+	profile: Partial<Volunteer> = {},
+	extra: { ondelete?: () => void } = {}
+) {
 	mocks.roles = roles;
 	instance = mount(VolunteerAccessDialog, {
 		target: document.body,
-		props: { open: true, volunteer: { ...volunteer, ...profile }, shelterLine: 'SH001' }
+		props: {
+			open: true,
+			volunteer: { ...volunteer, ...profile },
+			shelterLine: 'SH001',
+			...extra
+		}
 	});
 	await settle();
 }
@@ -1131,5 +1140,22 @@ describe('VolunteerAccessDialog: a coordinator restores a deleted account (CR-22
 			restore: true
 		});
 		expect(vi.mocked(toast.success).mock.calls[0][0]).toContain('กู้คืนบัญชี');
+	});
+});
+
+describe('VolunteerAccessDialog delete button', () => {
+	const deleteButton = () =>
+		[...document.body.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'ลบสิทธิ์');
+
+	it('hands the delete to the host when it may be done from here', async () => {
+		const ondelete = vi.fn();
+		await render(['shelter:SH001', 'SH001:volunteer_coordinator'], {}, { ondelete });
+		deleteButton()!.click();
+		expect(ondelete).toHaveBeenCalledOnce();
+	});
+
+	it('has no delete button otherwise', async () => {
+		await render(['shelter:SH001', 'SH001:volunteer_coordinator']);
+		expect(deleteButton()).toBeUndefined();
 	});
 });

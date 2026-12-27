@@ -44,7 +44,7 @@
 <AlertDialog.Root bind:open>
 	<AlertDialog.Content>
 		<AlertDialog.Header>
-			<AlertDialog.Title>ลบบัญชีของอาสาสมัคร?</AlertDialog.Title>
+			<AlertDialog.Title>ลบสิทธิ์ของอาสาสมัคร?</AlertDialog.Title>
 			<AlertDialog.Description>
 				<span class="font-semibold break-all text-foreground">{loginName}</span>
 				จะเข้าระบบไม่ได้จนกว่าจะกู้คืนบัญชี ถ้ายังมีสิทธิ์ที่ศูนย์อื่น จะถอนเฉพาะสิทธิ์ของศูนย์นี้ โปรไฟล์อาสาสมัคร
@@ -59,7 +59,7 @@
 				onclick={confirm}
 				disabled={mutation.isPending || reasonInvalid}
 			>
-				{mutation.isPending ? 'กำลังลบ...' : 'ลบบัญชี'}
+				{mutation.isPending ? 'กำลังลบ...' : 'ลบสิทธิ์'}
 			</AlertDialog.Action>
 		</AlertDialog.Footer>
 	</AlertDialog.Content>

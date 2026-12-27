@@ -109,9 +109,19 @@
 			accountRemovalBlockedReason(status, actor) === null
 	);
 
+	// Delete sits inside the access dialog wherever the card can open it, and on the card otherwise.
+	const opensAccessDialog = $derived(
+		!managesOnUsersPage && !managerCannotReach && !hidesAccessButton && !needsVerification
+	);
+
 	let deleteOpen = $state(false);
 	let accessOpen = $state(false);
 	let verifyOpen = $state(false);
+
+	function deleteFromDialog() {
+		accessOpen = false;
+		deleteOpen = true;
+	}
 
 	function openAccess() {
 		if (needsVerification) {
@@ -172,7 +182,7 @@
 				{label}
 			</Button>
 		{/if}
-		{#if canDelete}
+		{#if canDelete && !opensAccessDialog}
 			<Button
 				size="sm"
 				variant="outline"
@@ -180,7 +190,7 @@
 				onclick={() => (deleteOpen = true)}
 			>
 				<UserX class="h-3.5 w-3.5" />
-				ลบบัญชี
+				ลบสิทธิ์
 			</Button>
 		{/if}
 	</div>
@@ -190,7 +200,12 @@
 	{/if}
 
 	{#if !managesOnUsersPage && !managerCannotReach && !hidesAccessButton}
-		<VolunteerAccessDialog bind:open={accessOpen} {volunteer} {shelterLine} />
+		<VolunteerAccessDialog
+			bind:open={accessOpen}
+			{volunteer}
+			{shelterLine}
+			ondelete={canDelete && opensAccessDialog ? deleteFromDialog : undefined}
+		/>
 	{/if}
 	<VolunteerQualificationDialog bind:open={verifyOpen} {volunteer} {shelterLine} />
 {/if}

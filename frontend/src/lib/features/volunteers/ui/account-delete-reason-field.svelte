@@ -7,7 +7,7 @@
 	let {
 		value = $bindable(''),
 		disabled = false,
-		label = 'เหตุผลที่ลบบัญชี'
+		label = 'เหตุผลที่ลบสิทธิ์'
 	}: {
 		value?: string;
 		disabled?: boolean;
