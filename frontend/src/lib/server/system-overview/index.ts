@@ -15,7 +15,7 @@ import {
 	resolveOperationStatus,
 	type ShelterMaster
 } from '$lib/features/shelters/server';
-import { maskNationalId } from '$lib/features/people/domain/people';
+import { isAwaitingReportIn, maskNationalId } from '$lib/features/people/domain/people';
 import {
 	ageBandForBirthYear,
 	emptyAgeGroups,
@@ -220,6 +220,7 @@ type SiteMetric = {
 	present: number;
 	forecast: number;
 	pre_registered: number;
+	reserved: number;
 	capacity: number;
 	operation_status: string;
 	row: OverviewSiteRow;
@@ -242,6 +243,7 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 			const present = presentFromCounts(counts);
 			const forecast = forecastFromCounts(counts);
 			const pre_registered = (counts.pre_registered ?? 0) + (counts.kiosk_registered ?? 0);
+			const reserved = counts.reserved ?? 0;
 			const capacity = master.capacity ?? 0;
 			const operation_status = resolveOperationStatus(master) ?? 'unknown';
 			const row: OverviewSiteRow = {
@@ -272,6 +274,7 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 				present,
 				forecast,
 				pre_registered,
+				reserved,
 				capacity,
 				operation_status,
 				row
@@ -283,6 +286,7 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 		if (filters.stay_bucket === 'present' && site.present <= 0) return false;
 		if (filters.stay_bucket === 'forecast' && site.forecast <= 0) return false;
 		if (filters.stay_bucket === 'pre_registered' && site.pre_registered <= 0) return false;
+		if (filters.stay_bucket === 'reserved' && site.reserved <= 0) return false;
 		if (filters.stay_bucket === 'checked_out' && (site.counts.checked_out ?? 0) <= 0) {
 			return false;
 		}
@@ -401,6 +405,7 @@ export async function buildOverviewSummary(
 	const present_total = counted.reduce((s, x) => s + x.present, 0);
 	const forecast_total = counted.reduce((s, x) => s + x.forecast, 0);
 	const pre_registered_at_sites = sites.reduce((s, x) => s + x.pre_registered, 0);
+	const reserved_at_sites = sites.reduce((s, x) => s + x.reserved, 0);
 	const capacity_total = counted.reduce((s, x) => s + x.capacity, 0);
 
 	const sites_by_status: Record<string, number> = {};
@@ -426,6 +431,7 @@ export async function buildOverviewSummary(
 		unassigned_members: stats?.open_members ?? 0,
 		unassigned_registrations: stats?.open_registrations ?? 0,
 		pre_registered_at_sites,
+		reserved_at_sites,
 		present_total,
 		forecast_total,
 		avg_present_pct: pct(present_total, capacity_total),
@@ -582,7 +588,7 @@ async function findPreRegisteredEvacuees(code: string): Promise<EvacueeDoc[]> {
 		selector: {
 			type: 'evacuee',
 			$or: [
-				{ 'current_stay.status': 'pre_registered' },
+				{ 'current_stay.status': { $in: ['pre_registered', 'reserved'] } },
 				{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
 			]
 		},
@@ -737,6 +743,7 @@ function matchesStayBucket(stayStatus: string, stayBucket?: string): boolean {
 	if (stayBucket === 'forecast') {
 		return [
 			'pre_registered',
+			'reserved',
 			'kiosk_registered',
 			'arriving',
 			'active',
@@ -751,10 +758,16 @@ function matchesStayBucket(stayStatus: string, stayBucket?: string): boolean {
 			stayStatus === 'unassigned'
 		);
 	}
+	if (stayBucket === 'reserved') return stayStatus === 'reserved';
 	if (stayBucket === 'checked_out') {
 		return stayStatus === 'checked_out';
 	}
 	return true;
+}
+
+/** `{status}@{shelter}` for someone not reported in yet; an unknown status reads as pre_registered. */
+function awaitingQueueStatus(stayStatus: string | undefined, shelterCode: string): string {
+	return `${isAwaitingReportIn(stayStatus) ? stayStatus : 'pre_registered'}@${shelterCode}`;
 }
 
 function boundItem(
@@ -764,7 +777,7 @@ function boundItem(
 	stayStatus: string,
 	name: string
 ): PreRegistrationListItem {
-	let queueStatus = `${stayStatus === 'kiosk_registered' ? 'kiosk_registered' : 'pre_registered'}@${master.code}`;
+	let queueStatus = awaitingQueueStatus(stayStatus, master.code);
 	if (stayStatus === 'active') queueStatus = `checked_in@${master.code}`;
 	else if (stayStatus === 'room_confirmed') queueStatus = `room_confirmed@${master.code}`;
 	else if (stayStatus === 'arriving') queueStatus = `arriving@${master.code}`;
@@ -1084,13 +1097,10 @@ export async function buildBoundEvacueeProfile(
 		throw new ServiceError('VALIDATION', 'Evacuee not found');
 	}
 	const ev = res.data as EvacueeDoc;
-	if (
-		ev.current_stay?.status !== 'pre_registered' &&
-		ev.current_stay?.status !== 'kiosk_registered'
-	) {
+	if (!isAwaitingReportIn(ev.current_stay?.status)) {
 		throw new ServiceError(
 			'VALIDATION',
-			'Only pre_registered or kiosk_registered evacuees are available on this surface'
+			'Only pre_registered, reserved or kiosk_registered evacuees are available on this surface'
 		);
 	}
 	const masters = (await listShelterMasters()).map(migrate);
@@ -1126,7 +1136,7 @@ export async function buildBoundEvacueeProfile(
 		age: ev.age ?? null,
 		vulnerable_groups: ev.vulnerable_groups ?? [],
 		special_needs: ev.special_needs ?? [],
-		queue_status: `${ev.current_stay?.status === 'kiosk_registered' ? 'kiosk_registered' : 'pre_registered'}@${shelterCode}`,
+		queue_status: awaitingQueueStatus(ev.current_stay?.status, shelterCode),
 		shelter_code: shelterCode,
 		shelter_name: master?.name ?? shelterCode,
 		shelter_href: `/back-office/overview/evacuees?shelter=${encodeURIComponent(shelterCode)}`,

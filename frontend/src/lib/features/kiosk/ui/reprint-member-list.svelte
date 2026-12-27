@@ -2,6 +2,7 @@
 	import UsersRound from '@lucide/svelte/icons/users-round';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
+	import { isBookedStayStatus } from '$lib/features/people/pure';
 	import type { KioskEvacueeSummary } from '../data/kiosk-check-in.api';
 	import { languageStore } from '$lib/stores/language.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
@@ -42,7 +43,7 @@
 	function statusLabel(member: Pick<KioskEvacueeSummary, 'status' | 'selectable'>): string {
 		const { status } = member;
 		if (!member.selectable) {
-			if (status === 'pre_registered') return t.preRegisteredReason;
+			if (isBookedStayStatus(status)) return t.preRegisteredReason;
 			if (status === 'temporary_leave') return t.temporaryLeaveReason;
 		}
 		if (status === 'arriving') return t.arriving;

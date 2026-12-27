@@ -4,7 +4,7 @@
  * can go live with its master data, users and shelters intact.
  *
  * People (category `people`, shelter_* DBs + central_ops):
- *   - Evacuee already `pre_registered` or `cancelled` → untouched (not in a shelter).
+ *   - Evacuee already `pre_registered`, `reserved` or `cancelled` → untouched (not in a shelter).
  *   - Evacuee that came through a pre-registration channel (`registered_via` ∈ --keep-channels,
  *     default `web,api`) → reset to `current_stay = { status: 'pre_registered', zone: null }`.
  *   - Every other evacuee → deleted together with its `medical` doc and its photo `image`.
@@ -119,7 +119,7 @@ export const CENTRAL_OPS_PREFIXES: Partial<Record<Category, readonly string[]>> 
 };
 
 export const DEFAULT_KEEP_CHANNELS = ['web', 'api'] as const;
-const UNTOUCHED_STAYS: readonly string[] = ['pre_registered', 'cancelled'];
+const UNTOUCHED_STAYS: readonly string[] = ['pre_registered', 'reserved', 'cancelled'];
 /** `shelter_{code}` — excludes service DBs such as `shelter_import_queue`. */
 const SHELTER_DB_PATTERN = /^shelter_[a-z0-9-]+$/;
 /** Hosts that skip `--confirm-host`. Not `couchdb`: staging/production reach Couch by that name. */

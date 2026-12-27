@@ -47,6 +47,13 @@ describe('Instant ThaiID Duplicate Check (#389)', () => {
 	});
 
 	describe('resolveInstantDuplicateAction', () => {
+		it('routes a local reserved hit to report-in flow (CR-283)', () => {
+			expect(
+				resolveInstantDuplicateAction({ source: 'local', id: 'evacuee:r', status: 'reserved' })
+					.actionUrl
+			).toBe('/onsite/people/evacuee:r/report-in');
+		});
+
 		it('routes local pre_registered hit to report-in flow', () => {
 			const action = resolveInstantDuplicateAction({
 				source: 'local',

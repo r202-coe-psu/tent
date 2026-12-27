@@ -16,7 +16,7 @@
  * itself: it creates one `shelter_close_job` with `mode = backfill` per shelter (skipping a
  * shelter that already has an active job) in `central_ops`, prints each `job_id` and returns
  * without waiting (CR-243 FR-31). The `jobs-worker` `shelter-close` job then checks people out
- * (reason `shelter_closed`), cancels `pre_registered`, re-derives households, and writes one
+ * (reason `shelter_closed`), cancels `pre_registered` / `reserved`, re-derives households, and writes one
  * summary audit per shelter (CR-219 FR-30a) with `context = { backfill, shelter_closed_at,
  * checked_out, cancelled, failed, households_repaired }` authored by BACKFILL_CREATED_BY.
  * The registry is NEVER written: the shelter stays `closed` and `closed_at` is untouched

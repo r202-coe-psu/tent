@@ -20,7 +20,13 @@
 		useUpdateEvacuee,
 		zoneLabel
 	} from '../../index';
-	import type { Evacuee, PetGroup, HouseholdVehicle, HouseholdStatus } from '../../domain/people';
+	import {
+		isBookedHouseholdStatus,
+		type Evacuee,
+		type PetGroup,
+		type HouseholdVehicle,
+		type HouseholdStatus
+	} from '../../domain/people';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { useShelter } from '$lib/features/shelters';
@@ -110,6 +116,12 @@
 			colorClass:
 				'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800',
 			dotClass: 'bg-blue-500'
+		},
+		reserved: {
+			label: 'จอง (Reserved)',
+			colorClass:
+				'bg-fuchsia-100 dark:bg-fuchsia-950 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800',
+			dotClass: 'bg-fuchsia-500'
 		},
 		arriving: {
 			label: 'กำลังเดินทาง (Arriving)',
@@ -229,7 +241,7 @@
 	}
 
 	async function cancelPreRegistration() {
-		if (!household || household.status !== 'pre_registered') return;
+		if (!household || !isBookedHouseholdStatus(household.status)) return;
 		if (!window.confirm(`ยืนยันยกเลิกการลงทะเบียนล่วงหน้าของ "${household.label}" หรือไม่?`)) {
 			return;
 		}

@@ -39,7 +39,8 @@ const UNAVAILABLE_REASONS: Record<string, Record<LanguageCode, string>> = {
 		th: 'ออกนอกศูนย์ชั่วคราว — ติดต่อเจ้าหน้าที่',
 		en: 'Temporarily away — please contact staff'
 	},
-	pre_registered: { th: 'ยังไม่ได้รายงานตัว', en: 'Not checked in yet' }
+	pre_registered: { th: 'ยังไม่ได้รายงานตัว', en: 'Not checked in yet' },
+	reserved: { th: 'ยังไม่ได้รายงานตัว', en: 'Not checked in yet' }
 };
 
 const GENERIC_UNAVAILABLE_REASON: Record<LanguageCode, string> = {

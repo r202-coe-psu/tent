@@ -69,6 +69,16 @@ describe('POST /api/public/v1/registrations/status', () => {
 		});
 	});
 
+	it('returns verified: false for a reserved stay (CR-283)', async () => {
+		vi.mocked(adminRaw).mockResolvedValue({
+			status: 200,
+			data: { _id: DOC_ID, type: 'evacuee', current_stay: { status: 'reserved' } }
+		});
+
+		const res = await POST(postEvent({ code: ULID }));
+		expect(await res.json()).toEqual({ success: true, verified: false, status: 'reserved' });
+	});
+
 	it('returns verified: true when stay status is arriving or active (confirmed)', async () => {
 		vi.mocked(adminRaw).mockResolvedValue({
 			status: 200,

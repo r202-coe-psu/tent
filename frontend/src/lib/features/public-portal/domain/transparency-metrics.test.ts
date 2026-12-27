@@ -54,6 +54,15 @@ describe('occupancy triple (CR-112 Forecast / Present / In-zone)', () => {
 		{ key: 'deceased', value: 1 }
 	];
 
+	it('Forecast includes reserved; Present does not (CR-283)', () => {
+		const withReserved = [
+			{ key: 'reserved', value: 3 },
+			{ key: 'active', value: 1 }
+		];
+		expect(sumOccupancyFromStatusRows(withReserved)).toBe(4);
+		expect(sumPresentFromStatusRows(withReserved)).toBe(1);
+	});
+
 	it('Forecast occupancy counts kiosk_registered with pre_registered and present statuses', () => {
 		// 2+4+1+3+4+1 = 15; terminal statuses excluded
 		expect(sumOccupancyFromStatusRows(rows)).toBe(15);

@@ -69,6 +69,7 @@ const th = {
 		select: 'เลือก',
 		statusShort: {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
+			reserved: 'จอง',
 			kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 			active: 'เข้าพักแล้ว',
@@ -191,6 +192,7 @@ const en: typeof th = {
 		select: 'Select',
 		statusShort: {
 			pre_registered: 'Awaiting check-in',
+			reserved: 'Reserved',
 			kiosk_registered: 'At kiosk',
 			arriving: 'Awaiting zone',
 			active: 'Checked in',

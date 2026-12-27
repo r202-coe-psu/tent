@@ -93,7 +93,8 @@
 		formatPersonName,
 		type HousingType,
 		type HouseholdVehicle,
-		type PetGroup
+		type PetGroup,
+		isBookedStayStatus
 	} from '../../domain/people';
 	import {
 		stillInvalidEntries,
@@ -356,7 +357,7 @@
 				// Keep defined — Svelte 5 rejects bind:x={undefined} when $bindable has a fallback.
 				religion_other: m.religion_other ?? null,
 				disability_other_detail: m.disability_other_detail ?? null,
-				reporting_in: m.reporting_in ?? (m.stay_status === 'pre_registered' || !m._id)
+				reporting_in: m.reporting_in ?? (isBookedStayStatus(m.stay_status) || !m._id)
 			}));
 		}
 		return [blankUnifiedMember()];

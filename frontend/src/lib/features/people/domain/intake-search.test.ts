@@ -30,6 +30,7 @@ describe('Station 1 intake search (#251)', () => {
 
 	it('routes pre_registered local hits to Report-in', () => {
 		expect(resolveShelterHitAction('pre_registered')).toBe('report_in');
+		expect(resolveShelterHitAction('reserved')).toBe('report_in');
 	});
 
 	it('shows status for already-active / arriving (and other) local hits — no duplicate create', () => {

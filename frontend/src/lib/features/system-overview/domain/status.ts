@@ -103,6 +103,16 @@ export function getPreRegStatusInfo(
 		};
 	}
 
+	if (raw === 'reserved') {
+		return {
+			label: 'จอง',
+			className: 'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800',
+			dotColor: 'bg-fuchsia-500',
+			isEntered: false,
+			description: 'หน่วยงานจองที่ในศูนย์ไว้แล้ว รอเดินทางมารายงานตัว'
+		};
+	}
+
 	if (raw === 'pre_registered' || hasShelter) {
 		if (hasShelter) {
 			return {

@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 
 BookingStatus = Literal["BOOKED", "CANCELLED", "REJECTED"]
 
+# CR-283 — stays before Station 1 only: what happens after report-in is residency data (EXT-011).
+BookingStayStatus = Literal["reserved", "pre_registered"]
+
 # CR-169 FR-6 — ceiling of one synchronous all-or-nothing request (checked in the use case).
 MAX_PERSONS = 100
 # Hard schema-level bound (ABOVE the use-case cap) so an oversized body is rejected at parse
@@ -76,6 +79,13 @@ class BookingPersonStatus(BaseModel):
     index: int = Field(description="ลำดับใน persons[] ตอนจอง (เริ่ม 0)")
     booking_status: BookingStatus
     reject_reason: str | None = None
+    stay_status: BookingStayStatus | None = Field(
+        default=None,
+        description=(
+            "สถานะการเข้าพักของคนที่ยัง BOOKED และยังไม่มารายงานตัว: reserved (จอง) หรือ pre_registered "
+            "(การจองก่อน CR-283) — null เมื่อระบบยังเขียนไม่เสร็จ, มารายงานตัวแล้ว หรือไม่ใช่ BOOKED"
+        ),
+    )
 
 
 class BookingStatusResult(BaseModel):

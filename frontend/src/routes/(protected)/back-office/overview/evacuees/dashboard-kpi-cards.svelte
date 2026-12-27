@@ -7,6 +7,7 @@
 	import DoorOpen from '@lucide/svelte/icons/door-open';
 	import ArrowRightLeft from '@lucide/svelte/icons/arrow-right-left';
 	import Home from '@lucide/svelte/icons/home';
+	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import ClipboardList from '@lucide/svelte/icons/clipboard-list';
 
 	let { occupancy }: { occupancy: OccupancyPayload } = $props();
@@ -33,6 +34,13 @@
 			value: awaitingCheckIn,
 			icon: Clock,
 			tone: 'text-blue-400'
+		},
+		// Holds a place (CR-283), so it is not merged into the card above.
+		{
+			label: 'จอง (กันที่แล้ว)',
+			value: occupancy.reserved,
+			icon: CalendarCheck,
+			tone: 'text-fuchsia-500'
 		},
 		{
 			label: 'รายงานตัวแล้ว (รอคัดกรอง/จัดที่พัก)',
@@ -62,7 +70,7 @@
 	]);
 </script>
 
-<div class="grid grid-cols-2 gap-3 md:grid-cols-4">
+<div class="grid grid-cols-2 gap-3 md:grid-cols-3">
 	{#each cards as card (card.label)}
 		<div class="min-w-0 rounded-xl border bg-card px-4 py-3 text-card-foreground shadow-sm">
 			<div class="flex items-start justify-between gap-2">

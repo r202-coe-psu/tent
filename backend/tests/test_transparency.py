@@ -76,7 +76,7 @@ async def test_transparency_summary_aggregates_mongo(
         settings,
         code="SH001",
         status="standby",
-        occupancy_by_status={"active": 1, "pre_registered": 1, "kiosk_registered": 1},
+        occupancy_by_status={"active": 1, "reserved": 1, "kiosk_registered": 1},
     )
     await _insert_shelter(
         db_client,

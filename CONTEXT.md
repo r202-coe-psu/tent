@@ -19,7 +19,7 @@ A system-issued identity handle for an Evacuee who has no national ID or passpor
 _Avoid_: Guest ID, temporary ID, other (generic cardType), null identity with no handle.
 
 **Household**:
-A grouping of one or more Evacuees who arrive and are managed together, with a designated Primary Contact (`head_evacuee_id`). It is not the primary carrier of stay/occupancy state — stay truth lives on each Evacuee (and Movements). `household.status` (`pre_registered` | `arriving` | `checked_in` | `checked_out` | `cancelled` | `merged`) is a coarse compatibility value derived from member stays (`merged` is set only by the household-merge flow); it is not a parallel lifecycle to track.
+A grouping of one or more Evacuees who arrive and are managed together, with a designated Primary Contact (`head_evacuee_id`). It is not the primary carrier of stay/occupancy state — stay truth lives on each Evacuee (and Movements). `household.status` (`pre_registered` | `reserved` | `arriving` | `checked_in` | `checked_out` | `cancelled` | `merged`) is a coarse compatibility value derived from member stays (`merged` is set only by the household-merge flow); it is not a parallel lifecycle to track.
 _UI (th)_: ครอบครัว; the `head_evacuee_id` member is ผู้ติดต่อหลัก (Primary Contact) everywhere in the UI.
 _Avoid_: Family, group, tent party, household as the source of stay truth; (th) ครัวเรือน, หัวหน้าครัวเรือน, หัวหน้าครอบครัว.
 
@@ -53,7 +53,7 @@ The UI shows the desk name only, never the number. Docs and code keep "Station N
 _Avoid_: (th) สถานี N in UI copy, โต๊ะ…; implying Station 2 is a mandatory step.
 
 **Report-in**:
-The Station 1 interview that confirms or edits Registration data for an evacuee whose stay status is `pre_registered` (or `kiosk_registered`), then promotes that stay to `arriving`.
+The Station 1 interview that confirms or edits Registration data for an evacuee whose stay status is `pre_registered` or `reserved` (or `kiosk_registered`), then promotes that stay to `arriving`.
 _Avoid_: Check-in, Registration (the broader intake process that also includes walk-in create), one-click status patch.
 
 **Public Pre-registration**:
@@ -142,6 +142,7 @@ The lifecycle of one Evacuee's stay at one Shelter (`evacuee.current_stay.status
 | Code | UI (th) | Meaning | Forecast | Present | In-shelter | In-zone |
 | --- | --- | --- | :-: | :-: | :-: | :-: |
 | `pre_registered` | ลงทะเบียนล่วงหน้า | Booked or rostered for this Shelter; not yet reported in | ✓ | | | |
+| `reserved` | จอง | Booked by a partner agency (EXT-008); holds a real place, not yet reported in | ✓ | | | |
 | `kiosk_registered` | ลงทะเบียนที่ตู้ (รอยืนยัน) | Self-registered at a kiosk; awaits Report-in at Station 1 | ✓ | | | |
 | `arriving` | รายงานตัวแล้ว · รอจัดโซน | Through Station 1 and on site, no Zone yet (see note) | ✓ | | | |
 | `active` | เข้าพักแล้ว | Checked in with a Zone assigned | ✓ | ✓ | ✓ | |
@@ -152,6 +153,7 @@ The lifecycle of one Evacuee's stay at one Shelter (`evacuee.current_stay.status
 | `deceased` | เสียชีวิต | Died | | | | |
 | `cancelled` | ยกเลิกการลงทะเบียนล่วงหน้า | Pre-registration cancelled before arrival | | | | |
 
+- **`reserved`** (จอง): created only by partner bookings (EXT-008); otherwise behaves like `pre_registered` (Report-in at Station 1, cancellable) but also counts in Hold Occupancy ([CR-283](docs/changes/02-people/CR-283-reserved-stay-status.md)). _Avoid_: calling public pre-registrations จอง in staff UI.
 - **`arriving`**: set by Station 1 (walk-in or Report-in) with `zone: null`. If the Shelter enables medical screening the person may pass Station 2 first, but Station 2 is not required and does not change status; only Check-in at Station 3 moves the stay out of `arriving`. _Avoid_: Pending, queued, unregistered, ARRIVED_TRIAGE (stakeholder label only); (th) กำลังเดินทางมา.
 - **`active`**: _Avoid_: Checked-in, resident, admitted, "at bed" (that is `room_confirmed`); (th) อยู่ในศูนย์, เช็คอิน.
 - **`checked_out`**: _Avoid_ (th): ย้ายออก (confuses with `transferred`).
@@ -172,8 +174,12 @@ _Avoid_: Central Pool, `central_pool_registration`, equating with Couch `pre_reg
 _Spec_: [CR-113](docs/changes/00-baseline/CR-113-unassigned-registration-mongo.md) (approved).
 
 **Forecast Occupancy**:
-Headcount of evacuees expected at the shelter for capacity planning: stay ∈ {`pre_registered`, `kiosk_registered`, `arriving`, `active`, `room_confirmed`, `temporary_leave`} on that shelter's Couch SoR. In-shelter public booking holds remain Couch `pre_registered`. Unassigned Registration Mongo documents are excluded until claimed. Excludes `transferred`, `checked_out`, `deceased`, `cancelled`. Spec: [CR-112](docs/changes/00-baseline/CR-112-registration-foundation-schema-stay.md) (approved).
+Headcount of evacuees expected at the shelter for capacity planning: stay ∈ {`pre_registered`, `reserved`, `kiosk_registered`, `arriving`, `active`, `room_confirmed`, `temporary_leave`} on that shelter's Couch SoR. In-shelter public booking holds remain Couch `pre_registered`. Unassigned Registration Mongo documents are excluded until claimed. Excludes `transferred`, `checked_out`, `deceased`, `cancelled`. Spec: [CR-112](docs/changes/00-baseline/CR-112-registration-foundation-schema-stay.md) (approved).
 _Avoid_: Single blended occupancy number, only-active count.
+
+**Hold Occupancy** (กันที่จริง):
+Headcount that takes a real place at the shelter: stay ∈ {`reserved`, `kiosk_registered`, `arriving`, `active`, `room_confirmed`, `temporary_leave`}. Excludes `pre_registered`. Staff available places = capacity − Hold, and the EXT-008 capacity gate uses the same set. Partner fields: `occupancy_reserved` (= Hold) and `capacity_reservable`. Spec: [CR-283](docs/changes/02-people/CR-283-reserved-stay-status.md) (approved).
+_Avoid_: Counting only `reserved` people as Hold; mixing Hold with Forecast.
 
 **Present Occupancy** (actual):
 Headcount confirming the person is still on the shelter's books as present: stay ∈ {`active`, `room_confirmed`, `temporary_leave`}. `temporary_leave` remains Present because return is expected. Distinct from Forecast Occupancy and from In-zone Occupancy.

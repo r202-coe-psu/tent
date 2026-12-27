@@ -16,6 +16,7 @@ OPEN_SHELTER_STATUSES = frozenset({"open", "full"})
 # (active + room_confirmed).
 OCCUPANCY_STATUSES = (
     "pre_registered",
+    "reserved",
     "kiosk_registered",
     "arriving",
     "active",

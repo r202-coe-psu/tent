@@ -87,7 +87,7 @@ describe('createFamilyRegistration with consent', () => {
 		repo = new PeopleRemoteRepository('shelter_sh001');
 	});
 
-	it('writes one consent to every member with giver roles, privacy and schema_v 15', async () => {
+	it('writes one consent to every member with giver roles, privacy and schema_v 16', async () => {
 		const decision = full({ verbal: true });
 		const { members } = await repo.createFamilyRegistration(
 			{ members: [member('พ่อ'), member('ลูก'), member('ยาย')], household },
@@ -99,7 +99,7 @@ describe('createFamilyRegistration with consent', () => {
 
 		const [head, child, gran] = members;
 		expect(members.map((m) => m.consent?.ref)).toEqual([decision.ref, decision.ref, decision.ref]);
-		expect(members.map((m) => m.schema_v)).toEqual([15, 15, 15]);
+		expect(members.map((m) => m.schema_v)).toEqual([16, 16, 16]);
 		expect(members.every((m) => m.privacy.search_excluded === false)).toBe(true);
 		expect(head.consent).toMatchObject({
 			mode: 'full',
@@ -243,7 +243,7 @@ describe('submitFamilyReportIn with consent (FR-41)', () => {
 		const dadAfter = await repo.getEvacuee(dad._id);
 		const momAfter = await repo.getEvacuee(mom._id);
 		expect(dadAfter?.consent).toMatchObject({ ref: decision.ref, given_by: 'self' });
-		expect(dadAfter?.schema_v).toBe(15);
+		expect(dadAfter?.schema_v).toBe(16);
 		expect(dadAfter?.privacy.search_excluded).toBe(false);
 		expect(momAfter?.consent?.ref).toBe(earlier.ref);
 		expect(momAfter?.privacy.search_excluded).toBe(true);
@@ -274,7 +274,7 @@ describe('submitFamilyReportIn with consent (FR-41)', () => {
 			giver_evacuee_id: dad._id
 		});
 		expect(child?.privacy.search_excluded).toBe(true);
-		expect(child?.schema_v).toBe(15);
+		expect(child?.schema_v).toBe(16);
 		expect(await medicalsOf(child!._id)).toHaveLength(1);
 	});
 

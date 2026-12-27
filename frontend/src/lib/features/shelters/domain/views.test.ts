@@ -461,7 +461,7 @@ describe('SHELTER_DASHBOARD_VIEWS Map Functions', () => {
 	});
 
 	it('ships occupancy_by_zone in the view manifest (CR-226)', () => {
-		expect(SHELTER_VIEW_MANIFEST.version).toBe(14);
+		expect(SHELTER_VIEW_MANIFEST.version).toBe(15);
 		expect(Object.keys(SHELTER_VIEW_MANIFEST.views)).toContain('occupancy_by_zone');
 	});
 
@@ -517,9 +517,20 @@ describe('SHELTER_DASHBOARD_VIEWS Map Functions', () => {
 				},
 				mockEmit
 			);
+			// A partner booking (EXT-008): listed by its `reserved` stay, not by its `api` channel.
+			mapFn(
+				{
+					type: 'evacuee',
+					created_at: '2026-01-05',
+					registered_via: 'api',
+					current_stay: { status: 'reserved' }
+				},
+				mockEmit
+			);
 			expect(emitted).toEqual([
 				{ key: '2026-01-02', value: 1 },
-				{ key: '2026-01-03', value: 1 }
+				{ key: '2026-01-03', value: 1 },
+				{ key: '2026-01-05', value: 1 }
 			]);
 		});
 	});

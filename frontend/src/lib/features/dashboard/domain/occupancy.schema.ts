@@ -14,7 +14,7 @@
  * No PII: only aggregate counts leave the server (security-rbac-bestpractices §3).
  */
 import { z } from 'zod';
-import { inShelterFromStatusCounts } from '$lib/features/shared';
+import { holdFromStatusCounts, inShelterFromStatusCounts } from '$lib/features/shared';
 
 /**
  * Shape of one row returned by the occupancy view (?group=true).
@@ -31,6 +31,8 @@ export const OccupancyPayloadSchema = z.object({
 	shelter_code: z.string(),
 	/** Count of evacuees with status = 'pre_registered' (registered, not yet checked in). */
 	pre_registered: z.number().int().nonnegative(),
+	/** Count of evacuees with status = 'reserved' (partner booking holding a place — CR-283). */
+	reserved: z.number().int().nonnegative(),
 	kiosk_registered: z.number().int().nonnegative(),
 	/** Count of evacuees with status = 'arriving' (reported on site, awaiting screening/allocation — CR-106). */
 	arriving: z.number().int().nonnegative(),
@@ -45,6 +47,8 @@ export const OccupancyPayloadSchema = z.object({
 	in_shelter: z.number().int().nonnegative(),
 	/** Count of evacuees with status = 'temporary_leave' (checked in, temporarily away). */
 	temporary_leave: z.number().int().nonnegative(),
+	/** Places taken = reserved + everyone already at the shelter, not pre_registered (CR-283 Hold). */
+	hold: z.number().int().nonnegative(),
 	/** Count of evacuees with status = 'transferred' (moved to another shelter). */
 	transferred: z.number().int().nonnegative(),
 	/** Count of evacuees with status = 'checked_out' (departed / returned home). */
@@ -70,6 +74,7 @@ export function rowsToOccupancyPayload(
 		counts[row.key] = (counts[row.key] ?? 0) + row.value;
 	}
 	const pre_registered = counts['pre_registered'] ?? 0;
+	const reserved = counts['reserved'] ?? 0;
 	const kiosk_registered = counts['kiosk_registered'] ?? 0;
 	const arriving = counts['arriving'] ?? 0;
 	const active = counts['active'] ?? 0;
@@ -81,17 +86,20 @@ export function rowsToOccupancyPayload(
 	return {
 		shelter_code: shelterCode,
 		pre_registered,
+		reserved,
 		kiosk_registered,
 		arriving,
 		active,
 		room_confirmed,
 		in_shelter: inShelterFromStatusCounts(counts),
 		temporary_leave,
+		hold: holdFromStatusCounts(counts),
 		transferred,
 		checked_out,
 		deceased,
 		total:
 			pre_registered +
+			reserved +
 			kiosk_registered +
 			arriving +
 			active +

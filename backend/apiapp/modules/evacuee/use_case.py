@@ -49,6 +49,7 @@ NAME_RESULT_LIMIT = 10
 PUBLIC_STAY_STATUSES = frozenset(
     {
         "pre_registered",
+        "reserved",
         "kiosk_registered",
         "arriving",
         "active",

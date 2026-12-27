@@ -5,6 +5,7 @@
 
 export const PUBLIC_STAY_STATUSES = [
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',
@@ -23,6 +24,7 @@ export type StayStatusTone = 'safe' | 'pending' | 'moved' | 'ended' | 'grave';
 export const PUBLIC_STAY_STATUS_LABELS: Record<'th' | 'en', Record<PublicStayStatus, string>> = {
 	th: {
 		pre_registered: 'ลงทะเบียนล่วงหน้า',
+		reserved: 'จอง',
 		kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 		arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 		active: 'เข้าพักแล้ว',
@@ -36,6 +38,7 @@ export const PUBLIC_STAY_STATUS_LABELS: Record<'th' | 'en', Record<PublicStaySta
 	},
 	en: {
 		pre_registered: 'Pre-registered',
+		reserved: 'Reserved',
 		kiosk_registered: 'Registered at kiosk (pending)',
 		arriving: 'Arriving',
 		active: 'Checked-in',
@@ -54,6 +57,7 @@ const TONES: Record<PublicStayStatus, StayStatusTone> = {
 	room_confirmed: 'safe',
 	in_shelter: 'safe',
 	pre_registered: 'pending',
+	reserved: 'pending',
 	kiosk_registered: 'pending',
 	arriving: 'pending',
 	temporary_leave: 'pending',

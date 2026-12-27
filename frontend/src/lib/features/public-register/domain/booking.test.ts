@@ -233,7 +233,7 @@ describe('toEvacueeInputs → createEvacuee', () => {
 
 		expect(evacuees).toHaveLength(3);
 		for (const e of evacuees) {
-			expect(e.schema_v).toBe(15);
+			expect(e.schema_v).toBe(16);
 			expect(e.registered_via).toBe('web');
 
 			expect(e.current_stay.status).toBe('pre_registered');

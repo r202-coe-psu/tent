@@ -35,6 +35,8 @@ describe('publicStayStatusTone', () => {
 		expect(publicStayStatusTone('active')).toBe('safe');
 		expect(publicStayStatusTone('room_confirmed')).toBe('safe');
 		expect(publicStayStatusTone('pre_registered')).toBe('pending');
+		expect(publicStayStatusTone('reserved')).toBe('pending');
+		expect(publicStayStatusLabel('reserved')).toBe('จอง');
 		expect(publicStayStatusTone('arriving')).toBe('pending');
 	});
 
@@ -54,6 +56,7 @@ describe('isInShelterStatus (CR-112 Present Occupancy)', () => {
 		expect(isInShelterStatus('in_shelter')).toBe(true);
 		expect(isInShelterStatus('arriving')).toBe(false);
 		expect(isInShelterStatus('pre_registered')).toBe(false);
+		expect(isInShelterStatus('reserved')).toBe(false);
 		expect(isInShelterStatus(null)).toBe(false);
 		expect(isInShelterStatus(undefined)).toBe(false);
 	});

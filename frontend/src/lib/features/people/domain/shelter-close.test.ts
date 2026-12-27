@@ -58,7 +58,7 @@ describe('CR-219 FR-2 — statuses in scope', () => {
 			'arriving',
 			'kiosk_registered'
 		]);
-		expect(SHELTER_CLOSE_CANCEL_STATUSES).toEqual(['pre_registered']);
+		expect(SHELTER_CLOSE_CANCEL_STATUSES).toEqual(['pre_registered', 'reserved']);
 	});
 
 	it.each(['transferred', 'checked_out', 'deceased', 'cancelled'] as const)(
@@ -139,6 +139,11 @@ describe('CR-219 FR-4 — buildShelterCloseCheckout', () => {
 });
 
 describe('CR-219 FR-6 — buildShelterCloseCancel', () => {
+	it('cancels reserved the same way (CR-283)', () => {
+		const e = buildShelterCloseCancel(evacueeIn('reserved'), AT);
+		expect(e.current_stay).toMatchObject({ status: 'cancelled', since: AT });
+	});
+
 	it('cancels pre_registered with hold-cancel semantics', () => {
 		const e = buildShelterCloseCancel(evacueeIn('pre_registered'), AT);
 		expect(e.current_stay).toMatchObject({ status: 'cancelled', since: AT });

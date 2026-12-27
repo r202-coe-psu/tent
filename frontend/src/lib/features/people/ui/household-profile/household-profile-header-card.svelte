@@ -1,7 +1,11 @@
 <script lang="ts">
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import GitMerge from '@lucide/svelte/icons/git-merge';
-	import type { Household, HouseholdStatus } from '../../domain/people';
+	import {
+		isBookedHouseholdStatus,
+		type Household,
+		type HouseholdStatus
+	} from '../../domain/people';
 	import { MANUAL_HOUSEHOLD_STATUS_TRANSITIONS } from '../../domain/people';
 
 	let {
@@ -112,7 +116,7 @@
 				ย้ายโซน (Change Zone)
 			</button>
 
-			{#if canCancel && household.status === 'pre_registered'}
+			{#if canCancel && isBookedHouseholdStatus(household.status)}
 				<button
 					type="button"
 					class="inline-flex min-h-11 grow cursor-pointer items-center justify-center rounded-xl border border-destructive bg-transparent px-4 py-2 text-sm font-semibold whitespace-nowrap text-destructive transition-colors hover:bg-destructive/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 @md:grow-0"

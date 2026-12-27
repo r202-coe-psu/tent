@@ -57,6 +57,7 @@
 								active: 'เข้าพักแล้ว',
 								room_confirmed: 'ยืนยันถึงโซนแล้ว',
 								pre_registered: 'ลงทะเบียนล่วงหน้า',
+								reserved: 'จอง',
 								kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 								arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 								temporary_leave: 'ออกชั่วคราว',

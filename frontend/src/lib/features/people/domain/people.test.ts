@@ -48,6 +48,10 @@ import {
 	checkEvacueeHouseholdConflict,
 	assertEvacueeHouseholdAssignment,
 	assertHouseholdStatusTransition,
+	HOUSEHOLD_STATUS_TRANSITIONS,
+	householdStatusSchema,
+	isActiveHouseholdStatus,
+	peopleLabels,
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
 	MANUAL_HOUSEHOLD_STATUS_TRANSITIONS,
@@ -181,6 +185,13 @@ describe('stayStatusSchema and STATUS_LABELS', () => {
 		expect(stayStatusSchema.parse('kiosk_registered')).toBe('kiosk_registered');
 	});
 
+	it('lists reserved (จอง) right after pre_registered for stays and households (CR-283)', () => {
+		expect(stayStatusSchema.options.slice(0, 2)).toEqual(['pre_registered', 'reserved']);
+		expect(householdStatusSchema.options.slice(0, 2)).toEqual(['pre_registered', 'reserved']);
+		expect(STATUS_LABELS.reserved).toBe('จอง');
+		expect(peopleLabels('en').stayStatus.reserved).toBe('Reserved');
+	});
+
 	it('contains arriving, room_confirmed, and checked_out in STATUS_LABELS with Thai labels', () => {
 		expect(STATUS_LABELS.arriving).toBe('รายงานตัวแล้ว · รอจัดโซน');
 		expect(STATUS_LABELS.room_confirmed).toBe('ยืนยันถึงโซนแล้ว');
@@ -205,7 +216,7 @@ describe('vulnerable_groups vs special_needs', () => {
 		);
 		expect(e.vulnerable_groups).toEqual(['wheelchair', 'pregnant']);
 		expect(e.special_needs).toEqual(['ใช้ออกซิเจน']);
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 
 		const bare = createEvacuee(
 			{ first_name: 'A', last_name: 'B', gender: 'other', phone: null },
@@ -281,7 +292,7 @@ describe('Anonymous ID', () => {
 			ctx,
 			null
 		);
-		expect(a.schema_v).toBe(15);
+		expect(a.schema_v).toBe(16);
 		expect(a.person_id?.cardType).toBe('anonymous');
 		expect(isAnonymousId(a.person_id?.number ?? '')).toBe(true);
 		expect(b.person_id?.number).not.toBe(a.person_id?.number);
@@ -353,7 +364,7 @@ describe('createEvacuee', () => {
 		);
 		expect(e._id.startsWith('evacuee:')).toBe(true);
 		expect(e.type).toBe('evacuee');
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 		expect(e.shelter_code).toBe('SH001');
 		expect(e.created_by).toBe('staff1');
 		expect(e.created_at).toBe(e.updated_at);
@@ -378,11 +389,11 @@ describe('createEvacuee', () => {
 			ctx,
 			null
 		);
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 		expect(e.current_stay.status).toBe('arriving');
 	});
 
-	it('creates evacuee from card snapshot with schema_v 15, arriving, and registered_via kiosk', () => {
+	it('creates evacuee from card snapshot with schema_v 16, arriving, and registered_via kiosk', () => {
 		const card = {
 			citizen_id: '1234567890121',
 			title_th: 'นาย',
@@ -398,7 +409,7 @@ describe('createEvacuee', () => {
 		const kioskEv = createDraftEvacueeFromCard(card, ctx, kioskConsent);
 		expect(kioskEv._id.startsWith('evacuee:')).toBe(true);
 		expect(kioskEv.type).toBe('evacuee');
-		expect(kioskEv.schema_v).toBe(15);
+		expect(kioskEv.schema_v).toBe(16);
 		expect(kioskEv.consent).toEqual(kioskConsent.consent);
 		expect(kioskEv.first_name).toBe('สมศักดิ์');
 		expect(kioskEv.last_name).toBe('รักชาติ');
@@ -947,6 +958,15 @@ describe('movement → current_stay', () => {
 				current_stay: { status: 'kiosk_registered', zone: null, since: e.current_stay.since }
 			})
 		).toBe(true);
+		const reserved = {
+			...e,
+			current_stay: { status: 'reserved' as const, zone: null, since: e.current_stay.since }
+		};
+		expect(canCancelEvacueePreRegistration(reserved)).toBe(true);
+		expect(canCheckInEvacuee(reserved)).toBe(true);
+		expect(needsIntakeBeforeStay(reserved)).toBe(true);
+		expect(canScanCheckIn(reserved)).toBe(false);
+		expect(resolveRevertZone({ zone: 'Z1' }, 'reserved')).toBeNull();
 		const hh = createHousehold(
 			{
 				label: 'บ้านทดสอบ',
@@ -960,6 +980,7 @@ describe('movement → current_stay', () => {
 			ctx
 		);
 		expect(canCancelHouseholdPreRegistration(hh)).toBe(true);
+		expect(canCancelHouseholdPreRegistration({ ...hh, status: 'reserved' })).toBe(true);
 		expect(canCancelHouseholdPreRegistration({ ...hh, status: 'checked_in' })).toBe(false);
 	});
 
@@ -1709,7 +1730,7 @@ describe('household housing_type and homeless Residence', () => {
 			},
 			ctx
 		);
-		expect(h.schema_v).toBe(6);
+		expect(h.schema_v).toBe(7);
 		expect(h.housing_type).toBe('owned_house');
 		expect(h.residence_landmark).toBe('ใกล้สะพาน');
 		expect(housingTypeSchema.parse('homeless')).toBe('homeless');
@@ -1787,7 +1808,7 @@ describe('createHousehold', () => {
 
 		expect(h._id.startsWith('household:')).toBe(true);
 		expect(h.type).toBe('household');
-		expect(h.schema_v).toBe(6);
+		expect(h.schema_v).toBe(7);
 		expect(h.status).toBe('arriving');
 		expect(h.checkout_destination).toBeNull();
 		expect(h.shelter_code).toBe('SH001');
@@ -1987,6 +2008,14 @@ describe('household status transitions', () => {
 		expect(() => assertHouseholdStatusTransition('pre_registered', 'cancelled')).not.toThrow();
 	});
 
+	it('gives reserved the pre_registered transitions (CR-283)', () => {
+		expect(HOUSEHOLD_STATUS_TRANSITIONS.reserved).toEqual(
+			HOUSEHOLD_STATUS_TRANSITIONS.pre_registered
+		);
+		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.reserved).toEqual([]);
+		expect(isActiveHouseholdStatus('reserved')).toBe(true);
+	});
+
 	it('restricts the manual (free-form UI) transition table — CR-112 no override', () => {
 		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.pre_registered).toEqual([]);
 		expect(MANUAL_HOUSEHOLD_STATUS_TRANSITIONS.arriving).toEqual([]);
@@ -2014,6 +2043,16 @@ describe('deriveHouseholdStatus (CR-112 A2)', () => {
 		expect(deriveHouseholdStatus(['kiosk_registered', 'cancelled'])).toBe('pre_registered');
 		expect(deriveHouseholdStatus(['checked_out', 'transferred'])).toBe('checked_out');
 		expect(deriveHouseholdStatus(['deceased'])).toBe('checked_out');
+	});
+
+	it('ranks reserved under arriving and over pre_registered (CR-283)', () => {
+		expect(deriveHouseholdStatus(['reserved', 'active'])).toBe('checked_in');
+		expect(deriveHouseholdStatus(['reserved', 'arriving'])).toBe('arriving');
+		expect(deriveHouseholdStatus(['pre_registered', 'reserved', 'kiosk_registered'])).toBe(
+			'reserved'
+		);
+		expect(deriveHouseholdStatus(['reserved', 'cancelled'])).toBe('reserved');
+		expect(deriveHouseholdStatus(['reserved', 'checked_out'])).toBe('reserved');
 	});
 });
 
@@ -2387,7 +2426,7 @@ describe('evacuee booking_ref (CR-169, schema_v 14)', () => {
 	it('keeps booking_ref when given', () => {
 		const e = createEvacuee({ ...base, booking_ref: 'BK-01TEST' }, ctx, null);
 		expect(e.booking_ref).toBe('BK-01TEST');
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 	});
 
 	it('omits the booking_ref key when not given, null, or empty', () => {

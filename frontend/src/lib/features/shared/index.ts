@@ -52,6 +52,7 @@ export {
 	isInShelterStayStatus,
 	type InShelterStatus
 } from './domain/in-shelter';
+export { HOLD_STAY_STATUSES, holdFromStatusCounts, staffAvailablePlaces } from './domain/hold';
 export {
 	presenceOnDay,
 	wasInShelterAllDay,

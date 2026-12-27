@@ -42,6 +42,7 @@ export const stayBucketSchema = z.enum([
 	'present',
 	'forecast',
 	'pre_registered',
+	'reserved',
 	'checked_out'
 ]);
 export type StayBucket = z.infer<typeof stayBucketSchema>;
@@ -154,10 +155,14 @@ export function presentFromCounts(c: Record<string, number>): number {
 	return (c.active ?? 0) + (c.room_confirmed ?? 0) + (c.temporary_leave ?? 0);
 }
 
-/** CR-112 Forecast: Present + pre_registered + arriving */
+/** CR-112 Forecast: Present + pre_registered + reserved + kiosk_registered + arriving */
 export function forecastFromCounts(c: Record<string, number>): number {
 	return (
-		presentFromCounts(c) + (c.pre_registered ?? 0) + (c.kiosk_registered ?? 0) + (c.arriving ?? 0)
+		presentFromCounts(c) +
+		(c.pre_registered ?? 0) +
+		(c.reserved ?? 0) +
+		(c.kiosk_registered ?? 0) +
+		(c.arriving ?? 0)
 	);
 }
 
@@ -175,6 +180,8 @@ export const overviewSummarySchema = z.object({
 	unassigned_members: z.number().int().nonnegative(),
 	unassigned_registrations: z.number().int().nonnegative(),
 	pre_registered_at_sites: z.number().int().nonnegative(),
+	/** Partner bookings (`reserved`) holding a place, not in pre_registered_at_sites (CR-283). */
+	reserved_at_sites: z.number().int().nonnegative(),
 	present_total: z.number().int().nonnegative(),
 	forecast_total: z.number().int().nonnegative(),
 	avg_present_pct: z.number().nullable(),

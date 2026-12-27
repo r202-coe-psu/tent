@@ -134,7 +134,9 @@
 				);
 				const initialStatus = hasCheckedInMember
 					? ('checked_in' as const)
-					: ('pre_registered' as const);
+					: selectedMembers.some((ev) => ev.current_stay?.status === 'reserved')
+						? ('reserved' as const)
+						: ('pre_registered' as const);
 
 				const inputWithStatus = {
 					...input,

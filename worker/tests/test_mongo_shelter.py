@@ -10,9 +10,11 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock
 
-from tent_model import PublicShelter
+import pytest
+from tent_model import ExternalBooking, PublicShelter
 
 from worker.mongo.shelter import apply_shelter_deactivate, refresh_occupancy
+from worker.projectors.occupancy import count_hold
 
 
 async def test_apply_shelter_deactivate_flips_flag_without_deleting_row(
@@ -177,6 +179,8 @@ async def test_refresh_occupancy_counts_every_stay_status_including_search_exclu
     assert reloaded.occupancy_total == 2
     # #1241: per-zone counts include the search-excluded evacuee; no zone = not counted.
     assert reloaded.occupancy_by_zone == {"Z1": {"room_confirmed": 1}}
+    # CR-283: the Hold counts search-excluded people but not `pre_registered`.
+    assert reloaded.occupancy_reserved == 2
 
 
 async def test_refresh_occupancy_no_op_when_shelter_row_missing(db: None) -> None:
@@ -235,3 +239,93 @@ async def test_projected_shelter_status(db: None) -> None:
 
     assert await projected_shelter_status("SH920") == "open"
     assert await projected_shelter_status("SH921") is None
+
+
+async def _booking_row(row_id: str, **over) -> None:
+    now = datetime(2026, 12, 1, tzinfo=UTC)
+    fields = {
+        "id": row_id,
+        "booking_id": row_id,
+        "client_id": "c",
+        "shelter_code": "SH913",
+        "cid_hash": row_id,
+        "state": "written",
+        "evacuee_id": f"evacuee:{row_id}",
+        "created_at": now,
+        "updated_at": now,
+    }
+    await ExternalBooking(**{**fields, **over}).insert()
+
+
+async def test_refresh_occupancy_flags_the_booking_rows_its_hold_accounts_for(
+    db: None,
+) -> None:
+    """CR-283: the EXT-008 gate counts a row until the projected Hold does."""
+    await PublicShelter(
+        id="SH913",
+        shelter_code="SH913",
+        name="ศูนย์ทดสอบ Hold",
+        capacity=100,
+        updated_at=datetime.now(UTC),
+    ).insert()
+    await _booking_row("seen")
+    await _booking_row("pending-in-couch", state="pending")
+    await _booking_row("pending", state="pending")
+    await _booking_row("gone")  # written, evacuee deleted since: holds nothing
+    await _booking_row("elsewhere", shelter_code="SH914")
+
+    async def _docs(_database: str):
+        for ref, status in (("seen", "reserved"), ("pending-in-couch", "reserved")):
+            yield {
+                "_id": f"evacuee:{ref}",
+                "type": "evacuee",
+                "current_stay": {"status": status},
+            }
+        yield {
+            "_id": "evacuee:walk-in",
+            "type": "evacuee",
+            "current_stay": {"status": "arriving"},
+        }
+        # Written while the scan runs, after its page was read: not in this Hold.
+        await _booking_row("mid-scan")
+
+    couch = AsyncMock()
+    couch.database_exists = AsyncMock(return_value=True)
+    couch.iter_all_docs = _docs
+
+    assert await refresh_occupancy(couch, "SH913") is True
+
+    reloaded = await PublicShelter.get("SH913")
+    assert reloaded is not None
+    assert reloaded.occupancy_reserved == 3
+    rows = await ExternalBooking.find_all().to_list()
+    assert {row.id for row in rows if row.hold_projected} == {
+        "seen",
+        "pending-in-couch",
+        "gone",
+    }
+    # The API's cancel-flag marker must not move.
+    assert {row.updated_at.replace(tzinfo=UTC) for row in rows} == {
+        datetime(2026, 12, 1, tzinfo=UTC)
+    }
+
+
+@pytest.mark.parametrize(
+    ("status", "holds"),
+    [
+        ("pre_registered", False),
+        ("reserved", True),
+        ("kiosk_registered", True),
+        ("arriving", True),
+        ("active", True),
+        ("room_confirmed", True),
+        ("temporary_leave", True),
+        ("transferred", False),
+        ("checked_out", False),
+        ("deceased", False),
+        ("cancelled", False),
+    ],
+)
+def test_hold_status_set(status: str, holds: bool) -> None:
+    """CR-283: the same set as `HOLD_STAY_STATUSES` in the staff app (shared/domain/hold.ts)."""
+    assert count_hold({status: 1}) == int(holds)

@@ -4,6 +4,7 @@ import {
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
 	stayStatusSchema,
+	isBookedStayStatus,
 	type CheckoutDestination
 } from '$lib/features/people/domain/people';
 import {
@@ -238,14 +239,14 @@ function responseStatus(error: unknown): number | null {
 }
 
 /**
- * What a household member can be selected for: a check-in (`pre_registered` only, the card / QR /
+ * What a household member can be selected for: a check-in (booked stays only, the card / QR /
  * ThaiD gates) or a QR reprint (arriving / active / room_confirmed only, the phone gate).
  */
 type SelectableFor = 'check_in' | 'reprint';
 
 function isSelectableFor(doc: EvacueeDoc, mode: SelectableFor): boolean {
 	const status = doc.current_stay?.status;
-	return mode === 'reprint' ? isReprintableStatus(status) : status === 'pre_registered';
+	return mode === 'reprint' ? isReprintableStatus(status) : isBookedStayStatus(status);
 }
 
 function toSummary(
@@ -850,7 +851,7 @@ export async function checkInSelectedMembers(
 			results.push({ evacuee_id: evacueeId, status: 'not_eligible' });
 			continue;
 		}
-		if (member.current_stay?.status !== 'pre_registered') {
+		if (!isBookedStayStatus(member.current_stay?.status)) {
 			const stayStatus = member.current_stay?.status ?? 'unknown';
 			results.push({
 				evacuee_id: evacueeId,
@@ -886,7 +887,7 @@ export async function checkInSelectedMembers(
 			});
 		} catch {
 			const latest = await getById(dbName, member._id).catch(() => null);
-			if (latest && latest.current_stay?.status !== 'pre_registered') {
+			if (latest && !isBookedStayStatus(latest.current_stay?.status)) {
 				const stayStatus = latest.current_stay?.status ?? 'unknown';
 				results.push({
 					evacuee_id: evacueeId,

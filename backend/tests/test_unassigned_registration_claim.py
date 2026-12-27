@@ -1216,7 +1216,7 @@ async def test_claim_copies_consent_verbatim_and_hides_basic_from_search(
     assert response.status_code == 200
 
     born = couch_birth.docs_for("SH001")
-    assert born[head_id]["schema_v"] == EVACUEE_SCHEMA_V == 15
+    assert born[head_id]["schema_v"] == EVACUEE_SCHEMA_V == 16
     assert born[head_id]["consent"] == {
         "mode": "full",
         "health": True,
@@ -1254,7 +1254,7 @@ async def test_claim_of_member_queued_without_consent_births_without_consent(
     for evacuee_id in ids:
         assert "consent" not in born[evacuee_id]
         assert born[evacuee_id]["privacy"] == {"search_excluded": False}
-        assert born[evacuee_id]["schema_v"] == 15
+        assert born[evacuee_id]["schema_v"] == 16
 
 
 def test_claim_photo_is_image_schema_v2_without_a_donation_purpose():

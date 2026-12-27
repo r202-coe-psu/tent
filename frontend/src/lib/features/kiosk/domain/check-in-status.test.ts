@@ -13,12 +13,17 @@ describe('isReprintableStatus', () => {
 		expect(isReprintableStatus(status)).toBe(true);
 	});
 
-	it.each(['temporary_leave', 'pre_registered', 'checked_out', 'unknown', null, undefined])(
-		'does not allow a QR reprint for %s',
-		(status) => {
-			expect(isReprintableStatus(status)).toBe(false);
-		}
-	);
+	it.each([
+		'temporary_leave',
+		'pre_registered',
+		'reserved',
+		'checked_out',
+		'unknown',
+		null,
+		undefined
+	])('does not allow a QR reprint for %s', (status) => {
+		expect(isReprintableStatus(status)).toBe(false);
+	});
 
 	it('keeps temporary_leave as already checked in for card check-in', () => {
 		expect(isAlreadyCheckedInStatus('temporary_leave')).toBe(true);
@@ -26,11 +31,14 @@ describe('isReprintableStatus', () => {
 });
 
 describe('reprintUnavailableReason', () => {
-	it('tells a pre-registered member to use the card or ThaiD', () => {
-		expect(reprintUnavailableReason('pre_registered')).toBe(
-			'ยังไม่ได้ลงทะเบียน — ใช้บัตรประชาชนหรือ ThaiD'
-		);
-	});
+	it.each(['pre_registered', 'reserved'])(
+		'tells a %s member to use the card or ThaiD',
+		(status) => {
+			expect(reprintUnavailableReason(status)).toBe(
+				'ยังไม่ได้ลงทะเบียน — ใช้บัตรประชาชนหรือ ThaiD'
+			);
+		}
+	);
 
 	it('tells a member on temporary leave a QR cannot be printed', () => {
 		expect(reprintUnavailableReason('temporary_leave')).toBe(
@@ -45,16 +53,20 @@ describe('reprintUnavailableReason', () => {
 });
 
 describe('isListedHouseholdMember', () => {
-	it.each(['pre_registered', 'arriving', 'active', 'room_confirmed', 'temporary_leave'])(
-		'lists household members with status %s',
-		(status) => {
-			expect(
-				isListedHouseholdMember({
-					current_stay: { status }
-				})
-			).toBe(true);
-		}
-	);
+	it.each([
+		'pre_registered',
+		'reserved',
+		'arriving',
+		'active',
+		'room_confirmed',
+		'temporary_leave'
+	])('lists household members with status %s', (status) => {
+		expect(
+			isListedHouseholdMember({
+				current_stay: { status }
+			})
+		).toBe(true);
+	});
 
 	it.each([
 		'kiosk_registered',

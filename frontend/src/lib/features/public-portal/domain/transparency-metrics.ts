@@ -20,6 +20,7 @@ export type OccupancyTriple = {
  */
 export const FORECAST_OCCUPANCY_STATUSES = [
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',

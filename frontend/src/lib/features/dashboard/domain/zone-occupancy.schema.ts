@@ -6,6 +6,7 @@
  * shelter's `zones[]`. Only aggregate counts leave the server — no PII.
  */
 import { z } from 'zod';
+import { staffAvailablePlaces } from '$lib/features/shared';
 
 export const ZoneStatusCountSchema = z.object({
 	zone: z.string(),
@@ -80,9 +81,10 @@ export function toZoneOccupancies(
 }
 
 export type ZoneOccupancySummary = {
-	/** Open zones only, so present, capacity and available share one base. */
+	/** Open zones only, so present and capacity share one base. */
 	present: number;
 	capacity: number;
+	/** Places staff can still give out = capacity − Hold (CR-283), not capacity − present. */
 	available: number;
 	percent: number;
 	/** `null` when no zone is open: there is no capacity to rate, so the UI shows an empty state. */
@@ -90,7 +92,11 @@ export type ZoneOccupancySummary = {
 	zones: Record<ZoneOccupancyLevel | 'closed', number>;
 };
 
-export function summarizeZoneOccupancy(zones: readonly ZoneOccupancy[]): ZoneOccupancySummary {
+/** `hold` is shelter-wide (`OccupancyPayload.hold`): reserved and arriving people have no zone yet. */
+export function summarizeZoneOccupancy(
+	zones: readonly ZoneOccupancy[],
+	hold: number
+): ZoneOccupancySummary {
 	const tally = { normal: 0, warning: 0, full: 0, closed: 0 };
 	let present = 0;
 	let capacity = 0;
@@ -106,7 +112,7 @@ export function summarizeZoneOccupancy(zones: readonly ZoneOccupancy[]): ZoneOcc
 	return {
 		present,
 		capacity,
-		available: Math.max(0, capacity - present),
+		available: staffAvailablePlaces(capacity, hold),
 		percent: capacity > 0 ? Math.round((present / capacity) * 100) : 0,
 		level: tally.normal + tally.warning + tally.full > 0 ? occupancyLevel(present, capacity) : null,
 		zones: tally

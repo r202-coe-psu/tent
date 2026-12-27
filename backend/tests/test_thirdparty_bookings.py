@@ -2390,7 +2390,14 @@ async def test_status_mapping(
         "location_code": "SH001",
         "booking_status": expected,
         "reject_reason": reject_reason,
-        "persons": [{"index": 0, "booking_status": expected, "reject_reason": reject_reason}],
+        "persons": [
+            {
+                "index": 0,
+                "booking_status": expected,
+                "reject_reason": reject_reason,
+                "stay_status": None,
+            }
+        ],
         "created_at": "2026-08-20T14:30:00+07:00",
         "updated_at": "2026-08-20T14:30:00+07:00",
     }
@@ -2431,7 +2438,7 @@ async def test_group_status_aggregate(
         None if first_rejected is None else f"duplicate-{first_rejected}"
     )
     for person in result["persons"]:
-        assert set(person) == {"index", "booking_status", "reject_reason"}
+        assert set(person) == {"index", "booking_status", "reject_reason", "stay_status"}
     assert str(_cid(0)) not in response.text
     logs = await ThirdPartyAccessLog.find_all().to_list()
     assert [(log.endpoint, log.status) for log in logs] == [("EXT-010", "granted")]

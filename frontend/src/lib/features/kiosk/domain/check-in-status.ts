@@ -1,3 +1,4 @@
+import { isBookedStayStatus } from '$lib/features/people/pure';
 import type { LanguageCode } from '$lib/utils/language';
 
 const ALREADY_CHECKED_IN_STAY_STATUSES = [
@@ -6,8 +7,6 @@ const ALREADY_CHECKED_IN_STAY_STATUSES = [
 	'room_confirmed',
 	'temporary_leave'
 ] as const;
-
-const LISTED_STAY_STATUSES = ['pre_registered', ...ALREADY_CHECKED_IN_STAY_STATUSES] as const;
 
 export function isAlreadyCheckedInStatus(status: string | null | undefined): boolean {
 	return ALREADY_CHECKED_IN_STAY_STATUSES.some((candidate) => candidate === status);
@@ -44,7 +43,7 @@ export function reprintUnavailableReason(
 	status: string | null | undefined,
 	language: LanguageCode = 'th'
 ): string | null {
-	if (status === 'pre_registered') {
+	if (isBookedStayStatus(status)) {
 		return localizeReprintReason(REPRINT_PRE_REGISTERED_REASON, language);
 	}
 	if (status === 'temporary_leave') {
@@ -60,8 +59,7 @@ export function isListedHouseholdMember(doc: {
 }): boolean {
 	const status = doc.current_stay?.status;
 	return (
-		status !== undefined &&
-		LISTED_STAY_STATUSES.some((candidate) => candidate === status) &&
+		(isBookedStayStatus(status) || isAlreadyCheckedInStatus(status)) &&
 		doc.privacy?.search_excluded !== true
 	);
 }

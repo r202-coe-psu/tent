@@ -115,6 +115,7 @@ vi.mock('$lib/features/images', async (importOriginal) => ({
 
 const OVERRIDE_STATUSES = [
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',

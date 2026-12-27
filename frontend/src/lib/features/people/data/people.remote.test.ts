@@ -1580,6 +1580,38 @@ describe('check-in / check-out', () => {
 			});
 		});
 
+		it('cancels reserved and pre_registered members of a reserved household (CR-283)', async () => {
+			const a = await repo.createEvacuee(evInput({ status: 'reserved' }), ctx);
+			const b = await repo.createEvacuee(evInput({ first_name: 'B' }), ctx);
+			const hh = await repo.createHousehold(
+				{
+					label: 'บ้านจอง',
+					head_evacuee_id: a._id,
+					status: 'reserved',
+					municipality_zone: null,
+					community: null,
+					pets: [],
+					vehicles: []
+				},
+				ctx
+			);
+			await repo.updateEvacuee({ ...a, household_id: hh._id });
+			await repo.updateEvacuee({ ...b, household_id: hh._id });
+
+			await repo.cancelPreRegistration(hh._id, ctx);
+
+			expect((await repo.getHousehold(hh._id))?.status).toBe('cancelled');
+			expect((await repo.getEvacuee(a._id))?.current_stay.status).toBe('cancelled');
+			expect((await repo.getEvacuee(b._id))?.current_stay.status).toBe('cancelled');
+			const audit = (await memoryRepo.allByType('audit', isAuditEntry)).find(
+				(entry) => entry.target_id === hh._id && entry.context?.next_status === 'cancelled'
+			);
+			expect(audit?.context).toMatchObject({
+				previous_status: 'reserved',
+				cancelled_member_count: 2
+			});
+		});
+
 		it('throws an error if the household is not in pre_registered status', async () => {
 			const member = await repo.createEvacuee(evInput(), ctx);
 			const hh = await repo.createHousehold(
@@ -1643,6 +1675,60 @@ describe('check-in / check-out', () => {
 			await repo.cancelEvacueePreRegistration(a._id, ctx);
 
 			expect((await repo.getEvacuee(a._id))?.current_stay.status).toBe('cancelled');
+			expect((await repo.getEvacuee(b._id))?.current_stay.status).toBe('pre_registered');
+			expect((await repo.getHousehold(hh._id))?.status).toBe('pre_registered');
+		});
+
+		it('cancels a reserved stay; the household follows only when nobody is left (CR-283)', async () => {
+			const a = await repo.createEvacuee(evInput({ first_name: 'A', status: 'reserved' }), ctx);
+			const b = await repo.createEvacuee(evInput({ first_name: 'B', status: 'reserved' }), ctx);
+			const hh = await repo.createHousehold(
+				{
+					label: 'บ้านจอง',
+					head_evacuee_id: a._id,
+					status: 'reserved',
+					municipality_zone: null,
+					community: null,
+					pets: [],
+					vehicles: []
+				},
+				ctx
+			);
+			await repo.updateEvacuee({ ...a, household_id: hh._id });
+			await repo.updateEvacuee({ ...b, household_id: hh._id });
+
+			await repo.cancelEvacueePreRegistration(a._id, ctx);
+			expect((await repo.getEvacuee(a._id))?.current_stay.status).toBe('cancelled');
+			expect((await repo.getHousehold(hh._id))?.status).toBe('reserved');
+
+			await repo.cancelEvacueePreRegistration(b._id, ctx);
+			expect((await repo.getHousehold(hh._id))?.status).toBe('cancelled');
+			const audit = (await memoryRepo.allByType('audit', isAuditEntry)).find(
+				(entry) => entry.target_id === hh._id && entry.context?.triggered_by_evacuee_id === b._id
+			);
+			expect(audit?.context).toMatchObject({ previous_status: 'reserved' });
+		});
+
+		it('falls back to pre_registered when the last reserved member is cancelled', async () => {
+			const a = await repo.createEvacuee(evInput({ first_name: 'A', status: 'reserved' }), ctx);
+			const b = await repo.createEvacuee(evInput({ first_name: 'B' }), ctx);
+			const hh = await repo.createHousehold(
+				{
+					label: 'บ้านจอง',
+					head_evacuee_id: a._id,
+					status: 'reserved',
+					municipality_zone: null,
+					community: null,
+					pets: [],
+					vehicles: []
+				},
+				ctx
+			);
+			await repo.updateEvacuee({ ...a, household_id: hh._id });
+			await repo.updateEvacuee({ ...b, household_id: hh._id });
+
+			await repo.cancelEvacueePreRegistration(a._id, ctx);
+
 			expect((await repo.getEvacuee(b._id))?.current_stay.status).toBe('pre_registered');
 			expect((await repo.getHousehold(hh._id))?.status).toBe('pre_registered');
 		});
@@ -1730,6 +1816,11 @@ describe('check-in / check-out', () => {
 				ctx
 			);
 
+			const eReserved = await repo.createEvacuee(
+				evInput({ first_name: 'ReservedNoScreen', status: 'reserved' }),
+				ctx
+			);
+
 			// 3. Evacuee arriving WITH screening -> SHOULD be excluded
 			const eArrivingScreened = await repo.createEvacuee(
 				evInput({ first_name: 'ArrivingScreened', status: 'arriving' }),
@@ -1767,6 +1858,7 @@ describe('check-in / check-out', () => {
 
 			expect(pendingIds).toContain(eArriving._id);
 			expect(pendingIds).toContain(ePreReg._id);
+			expect(pendingIds).toContain(eReserved._id);
 			expect(pendingIds).not.toContain(eArrivingScreened._id);
 			expect(pendingIds).not.toContain(eActive._id);
 			expect(pending.some((e) => e.first_name === 'CancelledNoScreen')).toBe(false);
@@ -2110,6 +2202,28 @@ describe('check-in / check-out', () => {
 			expect(fetched?.current_stay.status).toBe('arriving');
 			expect(fetched?.current_stay.zone).toBeNull();
 			expect(await repo.listScreenings()).toHaveLength(0);
+		});
+
+		it('promotes reserved to arriving and its household with it (CR-283)', async () => {
+			const head = await repo.createEvacuee(evInput({ status: 'reserved' }), ctx);
+			const hh = await repo.createHousehold(
+				{
+					label: 'บ้านจอง',
+					head_evacuee_id: head._id,
+					status: 'reserved',
+					municipality_zone: null,
+					community: null,
+					pets: [],
+					vehicles: []
+				},
+				ctx
+			);
+			await repo.updateEvacuee({ ...head, household_id: hh._id });
+
+			const promoted = await repo.promoteReportIn(head._id);
+
+			expect(promoted.current_stay).toMatchObject({ status: 'arriving', zone: null });
+			expect((await repo.getHousehold(hh._id))?.status).toBe('arriving');
 		});
 
 		it('rejects Report-in when stay status is not pre_registered', async () => {

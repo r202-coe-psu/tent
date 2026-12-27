@@ -169,7 +169,7 @@ export async function findShelterResidenceMatches(
 	if (hasRes) {
 		const selector: Record<string, unknown> = {
 			type: 'household',
-			status: { $in: ['pre_registered', 'arriving', 'checked_in'] }
+			status: { $in: ['pre_registered', 'reserved', 'arriving', 'checked_in'] }
 		};
 
 		if (query.housing_type === 'homeless' || !query.address_no?.trim()) {

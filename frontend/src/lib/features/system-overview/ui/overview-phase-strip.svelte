@@ -47,6 +47,12 @@
 						{summary?.pre_registered_at_sites ?? '—'}
 					</span>
 				</div>
+				<div class="flex items-baseline justify-between gap-2">
+					<span class="text-sm text-slate-600">{t.reservedAtShelter}</span>
+					<span class="text-2xl font-bold text-slate-900 tabular-nums">
+						{summary?.reserved_at_sites ?? '—'}
+					</span>
+				</div>
 			</Card.Content>
 		</Card.Root>
 

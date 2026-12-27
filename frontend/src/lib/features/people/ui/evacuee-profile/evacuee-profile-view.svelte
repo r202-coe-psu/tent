@@ -181,6 +181,10 @@
 			colorClass: 'bg-blue-100 text-blue-700 border-blue-200',
 			dotClass: 'bg-blue-500'
 		},
+		reserved: {
+			colorClass: 'bg-fuchsia-100 text-fuchsia-700 border-fuchsia-200',
+			dotClass: 'bg-fuchsia-500'
+		},
 		kiosk_registered: {
 			colorClass: 'bg-amber-50 text-amber-900 border-amber-200',
 			dotClass: 'bg-amber-500'

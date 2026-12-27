@@ -8,6 +8,7 @@
 /** Stay statuses that still hold a Forecast seat (non-cancelled holds). */
 export const ACTIVE_HOLD_STATUSES = [
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',

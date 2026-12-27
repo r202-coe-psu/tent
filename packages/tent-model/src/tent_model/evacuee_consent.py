@@ -22,7 +22,8 @@ from pydantic import (
 	model_validator,
 )
 
-EVACUEE_SCHEMA_V = 15
+# 16: stay status `reserved` (CR-283).
+EVACUEE_SCHEMA_V = 16
 
 # Zod's `iso.datetime({ offset: true })` takes `Z` or `±HH:MM` only; `fromisoformat` also takes
 # the compact `±HHMM`, so the offset is checked on its own to keep both sides in step.

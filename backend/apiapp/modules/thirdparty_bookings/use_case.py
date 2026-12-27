@@ -31,10 +31,12 @@ from tent_model.external_booking import OPEN_BOOKING_STATES, ExternalBooking
 from tent_model.external_booking_idempotency import ExternalBookingIdempotency
 from tent_model.public_person import PublicPerson
 from tent_model.public_shelter import PublicShelter
+from tent_model.stay_status import AWAITING_REPORT_IN_STATUSES, HOLD_OCCUPANCY_STATUSES
 from tent_model.third_party_access_log import ThirdPartyAccessLog
 
 from ...utils.masking import national_id_hash, normalize_phone
 from ...utils.shelter_booking import accepts_booking
+from ...utils.shelter_occupancy import hold_from_status_counts
 from ...utils.thai_id import is_valid_thai_national_id
 from ...utils.ulid import new_ulid
 from ..thirdparty_auth.scopes import ThirdPartyClaims
@@ -51,6 +53,7 @@ from .schemas import (
     BookingStatus,
     BookingStatusEnvelope,
     BookingStatusResult,
+    BookingStayStatus,
 )
 
 ENDPOINT_CREATE = "EXT-008"
@@ -68,10 +71,12 @@ _MAX_IDEMPOTENCY_KEY = 255
 # real rows of its booking_id instead of answering 409 forever.
 _IN_PROGRESS_STALE_SECONDS = 60
 
-# Stay statuses that hold a place at a shelter (FR-17a). Keep in sync with the
+# Stay statuses that make a CID a duplicate at a shelter (FR-17a). Not the capacity Hold
+# (`HOLD_OCCUPANCY_STATUSES`, CR-283), which leaves `pre_registered` out. Keep in sync with the
 # registration gate in `frontend/src/lib/features/public-register/domain/booking-gate.ts`.
 HOLD_STATUSES: tuple[str, ...] = (
     "pre_registered",
+    "reserved",
     "arriving",
     "active",
     "room_confirmed",
@@ -87,6 +92,9 @@ _RETRY_BACKOFF_SECONDS = 0.05  # multiplied by the attempt number
 # CR-169 FR-40: how long a request waits on another request's in-flight cancel flag.
 _FLAG_WAIT_SECONDS = 1.0
 _FLAG_POLL_SECONDS = 0.1
+# CR-283: how long a request waits for a later overlapping one to leave the last places.
+_CAPACITY_WAIT_SECONDS = 1.0
+_CAPACITY_POLL_SECONDS = 0.1
 
 # Messages here must never carry a CID, phone, name or document body: only the booking_id
 # and the exception *type* are logged.
@@ -266,9 +274,10 @@ def _validate_person(raw: BookingPersonInput, prefix: str) -> tuple[_Person, lis
 
 def _stay_allows_cancel(stay: str | None) -> bool:
     """FR-32 — a missing projection (`None`) means the worker's write has not synced yet,
-    so the stay is still `pre_registered`; any other stay status has checked in or moved on.
+    so nobody has reported in; `reserved` (CR-283) and `pre_registered` (bookings before it) are
+    still cancellable; any other stay status has checked in or moved on.
     """
-    return stay is None or stay == "pre_registered"
+    return stay is None or stay in AWAITING_REPORT_IN_STATUSES
 
 
 def _stay_of(
@@ -294,6 +303,108 @@ def _classify_cancel(
         if _stay_allows_cancel(stay):
             return "request"
     return None
+
+
+def _partner_stay(
+    row: ExternalBooking, person_status: dict[str, str], booking_status: BookingStatus
+) -> BookingStayStatus | None:
+    """EXT-010 `stay_status` (CR-283): only the stays before report-in, only while BOOKED."""
+    if booking_status != "BOOKED":
+        return None
+    match _stay_of(row, person_status, row.stay_status):
+        case "reserved":
+            return "reserved"
+        case "pre_registered":
+            return "pre_registered"
+        case _:
+            return None
+
+
+@dataclass(frozen=True)
+class _Load:
+    """How full a shelter is, for the EXT-008 capacity gate (CR-283)."""
+
+    capacity: int
+    hold: int  # projected Hold
+    settled: int  # committed rows the Hold does not account for yet
+    staged_before: int  # other requests' staged rows, booking_id below the caller's
+    staged_after: int  # ... above the caller's
+
+    def fits(self, party: int, *, staged: bool) -> bool:
+        taken = self.hold + self.settled
+        if staged:
+            taken += self.staged_before + self.staged_after
+        return taken + party <= self.capacity
+
+
+async def _read_load(location_code: str, booking_id: str) -> _Load | None:
+    """Read a shelter's load, leaving out the caller's own `booking_id`. None = shelter gone.
+
+    The booking rows are read BEFORE the Hold: the worker saves the Hold first and flags the rows
+    it accounts for (`hold_projected`) after, so a row that moves in between is counted twice for
+    a moment, never missed. A row counts until it is flagged, cancelled or rejected.
+    """
+    collection = ExternalBooking.get_pymongo_collection()
+    open_rows = {
+        "shelter_code": location_code,
+        "state": {"$in": list(OPEN_BOOKING_STATES)},
+        "booking_id": {"$ne": booking_id},
+    }
+    fields = {"booking_id": 1, "committed": 1, "evacuee_id": 1, "stay_status": 1}
+    rows = await collection.find({**open_rows, "hold_projected": {"$ne": True}}, fields).to_list()
+    shelter = await PublicShelter.find_one(PublicShelter.shelter_code == location_code)
+    if shelter is None:
+        return None
+    hold = shelter.occupancy_reserved
+    if hold is None:
+        # Row not re-projected since CR-283, or just re-created for a restored shelter.
+        logger.warning("capacity gate uses the legacy Hold (location_code=%s)", location_code)
+        hold = hold_from_status_counts(shelter)
+        if hold is not None:
+            # The worker copies `stay_status` just before it recounts `occupancy_by_status`.
+            rows = [row for row in rows if row.get("stay_status") is None]
+        else:
+            # No counts at all: any flag belongs to a shelter row that is gone, so every open
+            # booking counts unless its person is projected.
+            rows = await collection.find(open_rows, fields).to_list()
+            people = PublicPerson.get_pymongo_collection()
+            hold = await people.count_documents(
+                {"shelter_code": location_code, "status": {"$in": list(HOLD_OCCUPANCY_STATUSES)}}
+            )
+            ids = [row["evacuee_id"] for row in rows if row.get("evacuee_id")]
+            projected = {
+                doc["_id"] for doc in await people.find({"_id": {"$in": ids}}, {"_id": 1}).to_list()
+            }
+            rows = [row for row in rows if row.get("evacuee_id") not in projected]
+    staged = [row["booking_id"] for row in rows if row.get("committed") is False]
+    return _Load(
+        capacity=shelter.capacity,
+        hold=hold,
+        settled=len(rows) - len(staged),
+        staged_before=sum(1 for other in staged if other < booking_id),
+        staged_after=sum(1 for other in staged if other > booking_id),
+    )
+
+
+async def _staged_group_fits(location_code: str, booking_id: str, party: int) -> bool:
+    """Capacity re-check once this request's rows are staged, before they are committed (CR-283).
+
+    Two overlapping requests each stage first and then look, so at least the later one sees the
+    other and they cannot both take the last places. On a clash over staged rows the lower
+    `booking_id` waits briefly for the other to leave; the higher one gives way.
+    """
+    deadline = asyncio.get_running_loop().time() + _CAPACITY_WAIT_SECONDS
+    while True:
+        load = await _read_load(location_code, booking_id)
+        if load is None:
+            return False
+        if load.fits(party, staged=True):
+            return True
+        if not load.fits(party + load.staged_before, staged=False):
+            return False
+        if asyncio.get_running_loop().time() >= deadline:
+            return False
+        await asyncio.sleep(_CAPACITY_POLL_SECONDS)
 
 
 def _to_milliseconds(value: datetime) -> datetime:
@@ -1183,6 +1294,18 @@ class ThirdPartyBookingsUseCase:
                 detail=f"persons[{index}]",
             )
 
+        async def full() -> HTTPException:
+            return await self._deny(
+                endpoint=endpoint,
+                claims=claims,
+                client_ip=client_ip,
+                status_code=status.HTTP_409_CONFLICT,
+                code="location_full",
+                message="Location does not have enough places left for this booking.",
+                location_code=location_code,
+            )
+
+        may_bypass = _BYPASS_SCOPE in claims.scopes
         now = datetime.now(UTC)
         booking_id = f"BK-{new_ulid()}"
         # #614 — the key is reserved before the duplicate check: a same-key request that overlaps
@@ -1211,6 +1334,14 @@ class ThirdPartyBookingsUseCase:
             for index, cid_hash in enumerate(cid_hashes):
                 if cid_hash in taken:
                     raise await duplicate(index)
+            # CR-283 — capacity gate, after the key and duplicate checks so a replay or a
+            # re-sent booking keeps its own answer when the shelter has filled up since.
+            if not bypass:
+                load = await _read_load(location_code, booking_id)
+                if load is None or not load.fits(len(persons), staged=False):
+                    if not may_bypass:
+                        raise await full()
+                    bypass = True
         except BaseException:
             await _release_key(reserved_id, now, booking_id)
             raise
@@ -1297,6 +1428,19 @@ class ThirdPartyBookingsUseCase:
                     location_code=location_code,
                 )
             raise failure
+
+        # CR-283 — re-check now that this group is staged and other requests can see it.
+        if not may_bypass:
+            try:
+                fits = await _staged_group_fits(location_code, booking_id, len(rows))
+            except BaseException:
+                await _cleanup_staged(collection, staged)
+                await _release_key(reserved_id, now, booking_id)
+                raise
+            if not fits:
+                await _cleanup_staged(collection, staged)
+                await _release_key(reserved_id, now, booking_id)
+                raise await full()
 
         # #614 fence — the key may have been taken over while this attempt was staging rows
         # (stalled past 60 s). Then this attempt must not commit: its rows are removed and the
@@ -2028,6 +2172,11 @@ class ThirdPartyBookingsUseCase:
             ),
             None,
         )
+        evacuee_ids = [row.evacuee_id for row in rows if row.state == "written" and row.evacuee_id]
+        people = (
+            await PublicPerson.find({"_id": {"$in": evacuee_ids}}).to_list() if evacuee_ids else []
+        )
+        person_status = {person.id: person.status for person in people}
         await self._log(
             endpoint=endpoint,
             claims=claims,
@@ -2043,7 +2192,10 @@ class ThirdPartyBookingsUseCase:
                 reject_reason=reject_reason,
                 persons=[
                     BookingPersonStatus(
-                        index=row.person_seq, booking_status=item, reject_reason=row.reject_reason
+                        index=row.person_seq,
+                        booking_status=item,
+                        reject_reason=row.reject_reason,
+                        stay_status=_partner_stay(row, person_status, item),
                     )
                     for row, item in zip(rows, statuses, strict=True)
                 ],

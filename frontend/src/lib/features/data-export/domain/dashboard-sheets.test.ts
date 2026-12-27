@@ -16,6 +16,8 @@ const data = (): DashboardExportData => ({
 	occupancy: {
 		shelter_code: 'SH-001',
 		pre_registered: 10,
+		reserved: 4,
+		hold: 69,
 		kiosk_registered: 5,
 		arriving: 7,
 		active: 20,
@@ -195,6 +197,7 @@ describe('buildDashboardSheets', () => {
 				['ผู้เข้าพักทั้งหมด', 100],
 				['อยู่ในศูนย์พักพิง', 50],
 				['รอเข้าพัก (ลงทะเบียนล่วงหน้า/ที่ตู้)', 15],
+				['จอง (กันที่แล้ว)', 4],
 				['รายงานตัวแล้ว (รอคัดกรอง/จัดที่พัก)', 7],
 				['ออกชั่วคราว', 3],
 				['ย้ายไปศูนย์พักพิงอื่น', 2],

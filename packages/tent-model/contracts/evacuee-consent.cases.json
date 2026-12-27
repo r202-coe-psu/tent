@@ -4,7 +4,7 @@
     "givers": ["self", "guardian", "household_member", "backfill"],
     "channels": ["staff", "kiosk", "web", "backfill"]
   },
-  "schema_v": 15,
+  "schema_v": 16,
   "valid": [
     {
       "name": "full, health, self, staff",

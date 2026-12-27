@@ -229,7 +229,7 @@ export const useCreateEvacuee = () => {
 	}));
 };
 
-/** Station 1 Report-in: promote `pre_registered` → `arriving` (no screening / zone). */
+/** Station 1 Report-in: promote `pre_registered` / `reserved` → `arriving` (no screening / zone). */
 export const usePromoteReportIn = () => {
 	const queryClient = useQueryClient();
 	return createMutation(() => ({

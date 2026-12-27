@@ -30,6 +30,7 @@
 	import { useEvacuees, useHouseholds, useScreenings } from '../../application/queries';
 	import {
 		formatPersonName,
+		isAwaitingReportIn,
 		maskNationalId,
 		matchesEvacueeSearch,
 		zoneLabel
@@ -110,10 +111,7 @@
 
 	// Summary KPI counts
 	const preRegisteredEvacuees = $derived(
-		allEvacuees.filter(
-			(e) =>
-				e.current_stay?.status === 'pre_registered' || e.current_stay?.status === 'kiosk_registered'
-		)
+		allEvacuees.filter((e) => isAwaitingReportIn(e.current_stay?.status))
 	);
 	const arrivingEvacuees = $derived(
 		allEvacuees.filter((e) => e.current_stay?.status === 'arriving')
@@ -542,6 +540,7 @@
 								<option value="all">{t.allStatuses}</option>
 								<option value={IN_SHELTER_FILTER}>{t.inShelterOption}</option>
 								<option value="pre_registered">{stayStatusLabels.pre_registered}</option>
+								<option value="reserved">{stayStatusLabels.reserved}</option>
 								<option value="kiosk_registered">{stayStatusLabels.kiosk_registered}</option>
 								<option value="arriving">{stayStatusLabels.arriving}</option>
 								<option value="active">{stayStatusLabels.active}</option>

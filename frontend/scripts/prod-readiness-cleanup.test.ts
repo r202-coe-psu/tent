@@ -65,6 +65,7 @@ describe('classifyEvacuee', () => {
 		['web', 'pre_registered', 'untouched'],
 		['staff', 'pre_registered', 'untouched'],
 		['kiosk', 'cancelled', 'untouched'],
+		['api', 'reserved', 'untouched'],
 		['staff', 'active', 'delete'],
 		['kiosk', 'kiosk_registered', 'delete'],
 		['backoffice', 'arriving', 'delete'],

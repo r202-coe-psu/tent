@@ -591,6 +591,6 @@ describe('consentVduClause (FR-34)', () => {
 
 describe('EVACUEE_SCHEMA_V', () => {
 	it('is the version that introduced consent', () => {
-		expect(EVACUEE_SCHEMA_V).toBe(15);
+		expect(EVACUEE_SCHEMA_V).toBe(16);
 	});
 });

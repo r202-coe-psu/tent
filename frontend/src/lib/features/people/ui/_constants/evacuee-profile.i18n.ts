@@ -93,6 +93,7 @@ const th = {
 		notes: 'หมายเหตุครัวเรือน',
 		householdStatus: {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
+			reserved: 'จอง',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 			checked_in: 'เช็คอินแล้ว',
 			checked_out: 'ออกจากศูนย์แล้ว',
@@ -269,6 +270,7 @@ const th = {
 				label: 'ลงทะเบียนล่วงหน้า (Pre-registered)',
 				shortLabel: 'ลงทะเบียนล่วงหน้า'
 			},
+			reserved: { label: 'จอง (Reserved)', shortLabel: 'จอง' },
 			kiosk_registered: {
 				label: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 				shortLabel: 'ที่ตู้ (รอยืนยัน)'
@@ -439,6 +441,7 @@ const en: typeof th = {
 		notes: 'Household notes',
 		householdStatus: {
 			pre_registered: 'Pre-registered',
+			reserved: 'Reserved',
 			arriving: 'On the way',
 			checked_in: 'Checked in',
 			checked_out: 'Checked out',
@@ -610,6 +613,7 @@ const en: typeof th = {
 			active: { label: 'Checked in / staying at the shelter', shortLabel: 'Checked in' },
 			room_confirmed: { label: 'Zone arrival confirmed', shortLabel: 'Zone confirmed' },
 			pre_registered: { label: 'Pre-registered', shortLabel: 'Pre-registered' },
+			reserved: { label: 'Reserved', shortLabel: 'Reserved' },
 			kiosk_registered: {
 				label: 'Registered at kiosk (awaiting confirmation)',
 				shortLabel: 'Kiosk (awaiting confirmation)'

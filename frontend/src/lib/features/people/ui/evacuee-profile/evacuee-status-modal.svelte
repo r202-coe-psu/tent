@@ -32,6 +32,7 @@
 	 */
 	const MANUAL_STATUS_OPTIONS: readonly StayStatus[] = [
 		'pre_registered',
+		'reserved',
 		'arriving',
 		'active',
 		'room_confirmed',
@@ -45,6 +46,7 @@
 	 */
 	const OVERRIDE_STATUS_OPTIONS: readonly StayStatus[] = [
 		'pre_registered',
+		'reserved',
 		'kiosk_registered',
 		'arriving',
 		'active',
