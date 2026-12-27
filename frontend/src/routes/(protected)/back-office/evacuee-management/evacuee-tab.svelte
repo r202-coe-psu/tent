@@ -279,7 +279,7 @@
 	});
 </script>
 
-<div class="flex flex-col gap-6 p-4 sm:p-6">
+<div class="flex flex-col gap-6">
 	<!-- Header -->
 	<div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 		<div class="space-y-1">

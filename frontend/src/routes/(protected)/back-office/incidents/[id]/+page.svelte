@@ -3,6 +3,7 @@
 	import { resolve } from '$app/paths';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import BackLink from '$lib/components/back-link.svelte';
+	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import { IncidentDetail, startIncidentLiveQuery } from '$lib/features/incidents';
 	import { getShelterCode } from '$lib/db/shelter';
 
@@ -21,16 +22,16 @@
 	<title>รายละเอียดเหตุการณ์ | SmartShelter Thailand</title>
 </svelte:head>
 
-<div class="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 sm:p-6">
-	<div class="flex flex-wrap items-center justify-between gap-3">
+<StaffPageShell title="รายละเอียดเหตุการณ์" maxWidth="7xl">
+	{#snippet backLink()}
 		<BackLink
 			href={resolve('/back-office/incidents')}
 			label="กลับไปบันทึกเหตุการณ์ประจำวัน"
-			class="shrink-0 rounded-xl"
+			class="-ml-3 rounded-xl"
 		/>
-	</div>
+	{/snippet}
 
 	{#key id}
 		<IncidentDetail {shelterCode} {id} />
 	{/key}
-</div>
+</StaffPageShell>

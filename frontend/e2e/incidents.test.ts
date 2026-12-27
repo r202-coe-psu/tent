@@ -536,7 +536,7 @@ test.describe(
 			const page = await openAs(browser, 'owner');
 			await page.goto('/back-office/incidents');
 			await expect(
-				page.getByRole('heading', { level: 2, name: 'บันทึกเหตุการณ์ประจำวัน' })
+				page.getByRole('heading', { level: 1, name: 'บันทึกเหตุการณ์ประจำวัน' })
 			).toBeVisible({
 				timeout: 30_000
 			});

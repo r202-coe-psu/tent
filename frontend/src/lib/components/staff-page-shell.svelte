@@ -2,12 +2,15 @@
 	import type { Snippet } from 'svelte';
 	import { cn } from '$lib/utils/shadcn.js';
 	import { spatial, typography } from '$lib/tokens';
+	import { usePageHeader } from '$lib/components/page-header-context.svelte';
 
+	// Tables and boards use `full`; forms and detail pages use at most `7xl`. Always left-aligned,
+	// so the title starts at the same place on every staff page.
 	const maxWidthClass = {
 		full: '',
-		'7xl': 'mx-auto max-w-7xl',
-		'6xl': 'mx-auto max-w-6xl',
-		'3xl': 'mx-auto max-w-3xl'
+		'7xl': 'max-w-7xl',
+		'6xl': 'max-w-6xl',
+		'3xl': 'max-w-3xl'
 	} as const;
 
 	let {
@@ -29,6 +32,10 @@
 		actions?: Snippet;
 		children: Snippet;
 	} = $props();
+
+	// The back-office bar also names the page; claiming leaves this title as the only `<h1>`.
+	const pageHeader = usePageHeader();
+	$effect(() => pageHeader?.claimTitle());
 </script>
 
 <main class={cn(spatial.container.staffPage, maxWidthClass[maxWidth], className)}>

@@ -132,7 +132,8 @@ One work domain uses **one** color family, identically on the public site and th
 
 ### 4. 1-Page Spatial Geometry & Radii
 
-- **Page Container**: `mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12 sm:space-y-16`
+- **Page Container** (public pages only): `mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12 sm:space-y-16`
+- **Staff pages**: use `StaffPageShell` (`$lib/components/staff-page-shell.svelte`), not the container above. Tables and boards use full width; forms and detail pages at most `7xl`; always left-aligned (no `mx-auto`). Underline tabs come from `staffTabClass` (`$lib/components/staff-tab-class.ts`).
 - **Section Box**: `rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-10 shadow-2xs space-y-6`
 - **Card Padding**: `p-4 sm:p-5` | **Grid Gutters**: `gap-4 sm:gap-6`
 - **Border Radius**: `rounded-2xl` (16px - Sections/Modals), `rounded-xl` (12px - Cards/Grids), `rounded-lg` (8px - Buttons/Inputs), `rounded-full` (Pills/Badges)
@@ -158,7 +159,7 @@ One work domain uses **one** color family, identically on the public site and th
 - **Mobile (< 640px / sm)**: 1-column vertical stacking (`grid-cols-1`), full-width action buttons (`w-full`), horizontally scrollable tables.
 - **Tablet Portrait (640px - 1024px / md)**: 2-column KPI grids, 2-column intake forms, 48px touch targets, thumb-zone CTAs.
 - **Tablet Landscape (1024px - 1280px / lg)**: **Master-Detail Split View (5:7 ratio)** (`grid grid-cols-12 gap-5`: 5-col master list, 7-col detail inspection), 3-column KPI grids.
-- **Desktop EOC (> 1280px / xl)**: 4-column KPI grids, expansive sidebars, max width `max-w-7xl mx-auto`.
+- **Desktop EOC (> 1280px / xl)**: 4-column KPI grids, expansive sidebars, max width `max-w-7xl mx-auto` (public pages only).
 
 ---
 

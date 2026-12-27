@@ -73,6 +73,7 @@
 
 	const pageTitle = $derived(currentPageNode?.label ?? 'ระบบส่วนหลัง');
 	const PageIcon = $derived(currentPageNode?.icon ?? Building);
+	const titleTag = $derived(pageHeader.titleClaimed ? 'p' : 'h1');
 	const isDailySopPage = $derived(page.url.pathname.startsWith('/back-office/dailysop'));
 
 	/** Offline only — session expiry is the global login modal, never this banner. */
@@ -90,9 +91,10 @@
   - Page header is title-only (h-16 / 4rem). Shelter select lives in the sidebar / Sheet.
   - Status banner appears only when offline (session expiry is the global login modal).
   - Subheaders under this chrome: top-[var(--bo-sticky-top)] (see app.css).
-  - Page padding on children: prefer p-4 sm:p-6; touch targets min-h-11.
+  - Pages wrap in StaffPageShell (side padding matches this header); touch targets min-h-11.
+  - A StaffPageShell title claims the `<h1>`, and this header title then renders as a `<p>`.
 -->
-<div class="flex w-full flex-1 flex-col items-stretch bg-muted/30 text-foreground lg:flex-row">
+<div class="flex w-full flex-1 flex-col items-stretch bg-[#F8FAFC] text-foreground lg:flex-row">
 	<BackofficeNavbar />
 	<div class="flex w-full min-w-0 flex-1 flex-col">
 		<!-- Sticky under mobile hamburger bar (< lg); flush top when sidebar is visible -->
@@ -101,16 +103,22 @@
 		>
 			<div class="flex h-16 min-h-16 items-center gap-2 px-4 sm:px-6">
 				<PageIcon class="size-4 shrink-0 text-primary" />
-				{#if pageHeader.crumb}
-					<h1 class="flex min-w-0 items-center gap-1.5 text-sm font-bold text-foreground">
+				<svelte:element
+					this={titleTag}
+					class={[
+						'text-sm font-bold text-foreground',
+						pageHeader.crumb ? 'flex min-w-0 items-center gap-1.5' : 'truncate'
+					]}
+				>
+					{#if pageHeader.crumb}
 						<span class="truncate sm:shrink-0">{pageTitle}</span>
 						<span class="hidden shrink-0 text-muted-foreground sm:inline" aria-hidden="true">/</span
 						>
 						<span class="hidden truncate sm:inline">{pageHeader.crumb}</span>
-					</h1>
-				{:else}
-					<h1 class="truncate text-sm font-bold text-foreground">{pageTitle}</h1>
-				{/if}
+					{:else}
+						{pageTitle}
+					{/if}
+				</svelte:element>
 			</div>
 
 			{#if showStatusBanner}

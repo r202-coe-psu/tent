@@ -9,8 +9,11 @@ export const spatial = {
 		/**
 		 * Staff / system-management page shell (Master Data density).
 		 * Denser than marketing `page` — use via StaffPageShell, not public portals.
+		 * Side padding equals the back-office header bar's, so title and bar share a left edge.
+		 * Tables and boards use full width, forms and detail pages at most 7xl, always
+		 * left-aligned (no `mx-auto`).
 		 */
-		staffPage: 'w-full min-w-0 space-y-6 px-4 py-8 sm:px-6 lg:px-8',
+		staffPage: 'w-full min-w-0 space-y-6 px-4 py-8 sm:px-6',
 		/**
 		 * Page chrome card (no inner padding) — tables, master-detail splits.
 		 * Left-nav / master-detail pages must use StaffHub (one staffPageCard + flush
