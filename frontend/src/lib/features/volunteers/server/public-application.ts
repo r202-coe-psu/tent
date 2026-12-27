@@ -20,6 +20,7 @@ import {
 } from '$lib/server/couch-public-writer';
 import { shelterDbName } from '$lib/server/shelter-access-design';
 import { adminRaw } from '$lib/server/couch-admin';
+import { findMasterByCode } from '$lib/server/shelters.admin';
 import { registrySheltersPath } from '$lib/server/registry-design';
 import { readEffectiveMasterDoc } from '$lib/server/master-data-server';
 import {
@@ -36,7 +37,7 @@ import {
 	windowsOverlap,
 	type BookingWindow
 } from '$lib/features/volunteer-portal/domain/booking-overlap';
-import { isShelterTombstone } from '$lib/features/shelters/server';
+import { isShelterDeleted } from '$lib/features/shelters/server';
 
 const MAX_QUOTA_RETRIES = 5;
 
@@ -207,15 +208,27 @@ async function readJob(dbName: string, jobId: string): Promise<CouchJob> {
 	return res.data as CouchJob;
 }
 
+async function liveShelterCode(code: string): Promise<string | null> {
+	try {
+		return (await findMasterByCode(code)) ? code : null;
+	} catch {
+		// Registry unreadable: whether the shelter still exists is unknown, so take no application.
+		throw new PublicApplicationError('JOB_NOT_READY', 409);
+	}
+}
+
+/**
+ * The live shelter a job belongs to, or `null`. A deleted shelter (CR-277) counts as no shelter:
+ * its database outlives the soft delete, but no staff would ever see an application left there.
+ */
 async function findShelterCodeForJob(jobId: string, preferred?: string): Promise<string | null> {
-	if (preferred) return preferred.toUpperCase();
+	if (preferred) return liveShelterCode(preferred.toUpperCase());
 	const registry = await adminRaw(registrySheltersPath(), 'GET');
 	const rows = (registry.data as { rows?: { doc?: { type?: string; code?: string } }[] } | null)
 		?.rows;
 	for (const row of rows ?? []) {
-		// CR-277 FR-14: a hard-delete tombstone has no database to look in.
 		const code =
-			row.doc?.type === 'shelter' && !isShelterTombstone(row.doc) ? row.doc.code : undefined;
+			row.doc?.type === 'shelter' && !isShelterDeleted(row.doc) ? row.doc.code : undefined;
 		if (!code) continue;
 		const found = await getAsPublicWriter(shelterDbName(code), jobId);
 		if (found.status === 200) return code.toUpperCase();

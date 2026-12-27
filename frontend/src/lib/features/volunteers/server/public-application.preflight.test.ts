@@ -5,7 +5,8 @@ const state = vi.hoisted(() => ({
 	get: vi.fn(),
 	put: vi.fn(),
 	admin: vi.fn(),
-	master: vi.fn()
+	master: vi.fn(),
+	findMaster: vi.fn()
 }));
 
 vi.mock('$lib/db/hash', () => ({
@@ -24,9 +25,13 @@ vi.mock('$lib/server/couch-public-writer', () => ({
 vi.mock('$lib/server/couch-admin', () => ({ adminRaw: state.admin }));
 vi.mock('$lib/server/master-data-server', () => ({ readEffectiveMasterDoc: state.master }));
 vi.mock('$lib/server/shelter-access-design', () => ({ shelterDbName: () => 'shelter_sh001' }));
+vi.mock('$lib/server/shelters.admin', () => ({
+	findMasterByCode: state.findMaster
+}));
 
 import {
 	applyPublicVolunteerApplication,
+	applyPublicVolunteerApplicationToShifts,
 	preflightPublicVolunteerApplication
 } from './public-application';
 
@@ -113,6 +118,8 @@ beforeEach(() => {
 	state.admin.mockReset();
 	state.master.mockReset();
 	state.master.mockResolvedValue(null);
+	state.findMaster.mockReset();
+	state.findMaster.mockImplementation(async (code: string) => ({ type: 'shelter', code }));
 	jobResponse();
 	volunteersFound([]);
 });
@@ -269,5 +276,50 @@ describe('public_writer refused by CouchDB', () => {
 			code: 'JOB_NOT_READY',
 			httpStatus: 409
 		});
+	});
+});
+
+// #1725: a soft-deleted shelter keeps its database, so its job is still readable there.
+describe('job of a deleted shelter', () => {
+	const calls = [
+		['preflight', (i: typeof input) => preflightPublicVolunteerApplication('job:target', i)],
+		['apply', (i: typeof input) => applyPublicVolunteerApplication('job:target', i)],
+		[
+			'multi-shift apply',
+			(i: typeof input) =>
+				applyPublicVolunteerApplicationToShifts('job:target', i, [{ shift_id: 'shift-morning' }])
+		]
+	] as const;
+
+	it.each(calls)('%s answers JOB_NOT_FOUND and writes nothing', async (_name, call) => {
+		// `findMasterByCode` answers a deleted shelter like a missing one (CR-277 FR-4).
+		state.findMaster.mockResolvedValue(null);
+
+		await expect(call(input)).rejects.toMatchObject({ code: 'JOB_NOT_FOUND', httpStatus: 404 });
+		expect(state.findMaster).toHaveBeenCalledWith('SH001');
+		expect(state.put).not.toHaveBeenCalled();
+	});
+
+	it.each(calls)('%s takes nothing while the registry cannot be read', async (_name, call) => {
+		state.findMaster.mockRejectedValue(new Error('Could not read registry'));
+
+		await expect(call(input)).rejects.toMatchObject({ code: 'JOB_NOT_READY', httpStatus: 409 });
+		expect(state.put).not.toHaveBeenCalled();
+	});
+
+	it('skips a deleted shelter when the request names no shelter', async () => {
+		const withoutShelter = { ...input, shelter_code: undefined };
+		const registry = (doc: Record<string, unknown>) =>
+			state.admin.mockResolvedValue({ status: 200, data: { rows: [{ doc }] } });
+
+		registry({ type: 'shelter', code: 'SH001', deleted_at: '2026-08-30T00:00:00Z' });
+		await expect(
+			preflightPublicVolunteerApplication('job:target', withoutShelter)
+		).rejects.toMatchObject({ code: 'JOB_NOT_FOUND' });
+
+		registry({ type: 'shelter', code: 'SH001', deleted_at: null });
+		await expect(
+			preflightPublicVolunteerApplication('job:target', withoutShelter)
+		).resolves.toMatchObject({ match: 'no_match' });
 	});
 });
