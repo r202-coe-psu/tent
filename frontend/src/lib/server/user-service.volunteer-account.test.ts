@@ -253,6 +253,31 @@ describe('restoreVolunteerWithGrant (CR-221 2026-12-23)', () => {
 		expect(db[idOf(NAME)]).toEqual(doc);
 	});
 
+	it.each([
+		[
+			'a volunteer here',
+			{ roles: ['shelter:SH001', 'SH001:kitchen_staff'] },
+			'บัญชีของ มานี (m01) แล้ว'
+		],
+		['a staff account here', { personnel_type: 'staff' }, 'บัญชีเจ้าหน้าที่ในศูนย์ของคุณแล้ว'],
+		[
+			'an account of another shelter',
+			{ roles: ['shelter:SH002'] },
+			'บัญชีที่อยู่นอกศูนย์ของคุณแล้ว'
+		]
+	] as const)('says whose phone it is to a coordinator: %s', async (_label, over, text) => {
+		seed({ phone: '0821111111' });
+		await remove('VC');
+		seed(
+			{ display_name: 'มานี', volunteer_id: null, phone: '0821111111', ...over } as never,
+			'm01'
+		);
+		const err = await restoreVolunteerWithGrant(input).catch((e: Error) => e);
+		expect(err).toMatchObject({ code: 'CONFLICT', message: expect.stringContaining(text) });
+		if (!text.includes('มานี')) expect((err as Error).message).not.toMatch(/มานี|m01/);
+		expect(db[idOf(NAME)].deleted_at).toBeTruthy();
+	});
+
 	it('tells a coordinator the name and date only (CR-273 FR-24)', async () => {
 		seed();
 		expect(await readDeletedVolunteerAccount({ ...target, shelter_code: 'SH001' })).toBeNull();

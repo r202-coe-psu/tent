@@ -142,6 +142,13 @@ async function pickRole(role: string) {
 	await settle();
 }
 
+const expiryBox = () =>
+	document.body.querySelector<HTMLButtonElement>('[id^="volunteer-access-has-expiry-volunteer"]');
+const tickExpiry = async () => {
+	expiryBox()!.click();
+	await settle();
+};
+
 async function fillCredentials() {
 	await fill(
 		document.body.querySelector<HTMLInputElement>('input[type="email"]')!,
@@ -534,10 +541,74 @@ describe('VolunteerAccessDialog revoking a grant (#955 FR-8)', () => {
 });
 
 describe('VolunteerAccessDialog for a shelter manager', () => {
-	it('keeps the full form: no expiry field', async () => {
-		await render(MANAGER);
+	const SYSTEM_ADMIN = ['system_admin'];
 
+	it('gives the role for good by default: the expiry box is off and shows no picker', async () => {
+		mocks.grantFull.mockResolvedValue({ created: true, roleAdded: false });
+		await render(MANAGER);
+		expect(expiryBox()!.getAttribute('aria-checked')).toBe('false');
 		expect(expiryButton()).toBeNull();
+
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantFull).toHaveBeenCalled();
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		['shelter manager', MANAGER],
+		['system admin', SYSTEM_ADMIN]
+	])('lets a %s end the access on a chosen day', async (_label, roles) => {
+		await render(roles);
+		await tickExpiry();
+		await fillCredentials();
+		await pickRole('registration_staff');
+		await pickExpiry(grantExpiryRange().max);
+		saveButton().click();
+		await settle();
+
+		expect(mocks.grantLimited).toHaveBeenCalledWith(
+			expect.objectContaining({ _id: volunteer._id }),
+			expect.objectContaining({
+				role: 'registration_staff',
+				expires_on: grantExpiryRange().max,
+				password: '0812345678'
+			})
+		);
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('asks for the day once the box is ticked, and never falls back to a permanent role', async () => {
+		await render(MANAGER);
+		await tickExpiry();
+		await fillCredentials();
+		await pickRole('registration_staff');
+		saveButton().click();
+		await settle();
+
+		expect(toast.error).toHaveBeenCalledWith('กรุณาเลือกวันหมดอายุ');
+		expect(mocks.grantLimited).not.toHaveBeenCalled();
+		expect(mocks.grantFull).not.toHaveBeenCalled();
+	});
+
+	it('clears and disables a role that cannot carry an expiry', async () => {
+		await render(MANAGER);
+		await pickRole('volunteer_coordinator');
+		await tickExpiry();
+
+		const radio = roleRadios().find((r) => r.id.endsWith('-volunteer_coordinator'))!;
+		expect(radio.disabled).toBe(true);
+		expect(radio.getAttribute('aria-checked')).toBe('false');
+		expect(document.body.textContent).toContain('บทบาทนี้กำหนดวันหมดอายุไม่ได้');
+	});
+
+	it('is not offered to a coordinator, whose access always ends', async () => {
+		await render(COORDINATOR);
+		expect(expiryBox()).toBeNull();
+		expect(expiryButton()).not.toBeNull();
 	});
 });
 
@@ -856,6 +927,25 @@ describe('VolunteerAccessDialog restores a deleted account (#1681 FR-14–FR-16)
 		);
 		expect(mocks.grantFull).not.toHaveBeenCalled();
 		expect(toast.success).toHaveBeenCalledWith('กู้คืนบัญชี (vol@example.com) และออกสิทธิ์แล้ว');
+	});
+
+	it('restores with an expiry through the timed grant, not as a permanent role', async () => {
+		mocks.deleted = deleted();
+		mocks.grantLimited.mockResolvedValue({ created: false, unchanged: false });
+		await render(MANAGER, linked);
+		await tickExpiry();
+		await pickRole('registration_staff');
+		const { max } = grantExpiryRange();
+		await pickExpiry(max);
+		restoreButton()!.click();
+		await settle();
+		expect(mocks.grantLimited.mock.calls[0][1]).toMatchObject({
+			role: 'registration_staff',
+			expires_on: max,
+			password: '0812345678',
+			restore: true
+		});
+		expect(mocks.restore).not.toHaveBeenCalled();
 	});
 
 	it('keeps the dialog open with the server reason under the button (FR-16)', async () => {

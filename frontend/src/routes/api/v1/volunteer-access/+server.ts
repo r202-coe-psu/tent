@@ -8,7 +8,8 @@ import {
 } from '$lib/features/volunteers/server/volunteer-access-grant';
 
 // Service plane `/api/v1/*` (dev BFF). A volunteer_coordinator gives a volunteer limited,
-// time-boxed system access (#955). The generic `POST /api/v1/users` stays SA/SM only; every
+// time-boxed system access (#955); SA and the shelter's manager may give one too, by POST only
+// (CR-221 decision 2026-12-23). The generic `POST /api/v1/users` stays SA/SM only; every
 // coordinator rule is enforced in `grantVolunteerAccessAsCoordinator` and
 // `revokeVolunteerAccessAsCoordinator`.
 export const prerender = false;

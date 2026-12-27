@@ -422,9 +422,51 @@ function normalizePhone(value: string | null | undefined): string | null {
  * A set phone must be a 10-digit mobile. It signs in (`resolveLoginName`), so it must be unique
  * across `_users.phone` and must not collide with another account's CouchDB `name` (FR-5).
  */
+/** Who is told about a phone conflict, and so whose account it may name. */
+export type PhoneViewer =
+	| { kind: 'admin' }
+	| { kind: 'manager' | 'coordinator'; shelter_code: string }
+	/** The account's own owner editing their profile: never told whose number it is. */
+	| { kind: 'self' };
+
+function phoneViewerOf(caller: Caller): PhoneViewer {
+	if (caller.isSA) return { kind: 'admin' };
+	const code = activeManagerShelter(caller);
+	return code && managerShelterCodes(caller.roles).includes(code)
+		? { kind: 'manager', shelter_code: code }
+		: { kind: 'self' };
+}
+
+/**
+ * The account holding the phone, as `viewer` may see it: a system admin sees any account, a manager
+ * those of their shelter, a coordinator the volunteers of their shelter. Anyone else is only told
+ * where to ask, so the message never reveals an account the viewer cannot already open.
+ */
+function phoneHolderText(holder: CouchUserDoc, viewer: PhoneViewer): string {
+	if (viewer.kind === 'self') return 'บัญชีอื่นแล้ว';
+	const named = `บัญชีของ ${holder.display_name?.trim() || holder.name} (${holder.name}) แล้ว`;
+	if (viewer.kind === 'admin') return named;
+	if (!hasShelterScope(holder.roles ?? [], viewer.shelter_code)) {
+		return 'บัญชีที่อยู่นอกศูนย์ของคุณแล้ว กรุณาติดต่อผู้ดูแลระบบ';
+	}
+	if (viewer.kind === 'coordinator' && holder.personnel_type !== 'volunteer') {
+		return 'บัญชีเจ้าหน้าที่ในศูนย์ของคุณแล้ว กรุณาติดต่อผู้จัดการศูนย์';
+	}
+	return named;
+}
+
+/** CONFLICT for a phone another live account holds, told apart from a username conflict. */
+class PhoneConflictError extends ServiceError {
+	constructor(message: string) {
+		super('CONFLICT', message);
+		this.name = 'PhoneConflictError';
+	}
+}
+
 async function assertPhoneAvailable(
 	phone: string | null,
-	excludeName?: string
+	excludeName: string,
+	viewer: PhoneViewer
 ): Promise<string | null> {
 	const normalized = normalizePhone(phone);
 	if (!normalized) return null;
@@ -434,12 +476,16 @@ async function assertPhoneAvailable(
 
 	const docs = await fetchAllUserDocs();
 	for (const doc of docs) {
-		if (excludeName && doc.name === excludeName) continue;
+		if (doc.name === excludeName) continue;
 		if (doc.name === normalized) {
-			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ชนกับ username ของบัญชีอื่น`);
+			throw new PhoneConflictError(
+				`เบอร์ "${normalized}" ซ้ำกับชื่อผู้ใช้ของ${phoneHolderText(doc, viewer)}`
+			);
 		}
 		if (doc.phone === normalized) {
-			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ถูกใช้โดยบัญชีอื่นแล้ว`);
+			throw new PhoneConflictError(
+				`เบอร์ "${normalized}" ถูกใช้โดย${phoneHolderText(doc, viewer)}`
+			);
 		}
 	}
 	return normalized;
@@ -473,33 +519,36 @@ export async function findUserNameByPhone(phone: string): Promise<string | null>
 }
 
 /** Create a `_users` login. Caller authorization + role validation happen first. */
-export async function createUser(input: {
-	name: string;
-	password: string;
-	display_name: string;
-	roles: string[];
-	personnel_type?: 'staff' | 'volunteer';
-	organization?: string | null;
-	position?: string | null;
-	phone?: string | null;
-	email?: string | null;
-	notes?: string | null;
-	volunteer_id?: string | null;
-	duty_window?: {
-		start_ts: string;
-		end_ts: string;
-	} | null;
-	active?: boolean;
-	must_change_password?: boolean;
-	security_question?: {
-		question_id: string;
-		answer_hash: string;
-		salt: string;
-		set_at: string;
-	} | null;
-	affiliation_tags?: string[];
-	role_grants?: RoleGrant[];
-}): Promise<void> {
+export async function createUser(
+	input: {
+		name: string;
+		password: string;
+		display_name: string;
+		roles: string[];
+		personnel_type?: 'staff' | 'volunteer';
+		organization?: string | null;
+		position?: string | null;
+		phone?: string | null;
+		email?: string | null;
+		notes?: string | null;
+		volunteer_id?: string | null;
+		duty_window?: {
+			start_ts: string;
+			end_ts: string;
+		} | null;
+		active?: boolean;
+		must_change_password?: boolean;
+		security_question?: {
+			question_id: string;
+			answer_hash: string;
+			salt: string;
+			set_at: string;
+		} | null;
+		affiliation_tags?: string[];
+		role_grants?: RoleGrant[];
+	},
+	viewer: PhoneViewer = { kind: 'self' }
+): Promise<void> {
 	assertUsersWritable();
 	const {
 		name,
@@ -528,7 +577,7 @@ export async function createUser(input: {
 		personnelType: personnel_type,
 		mustChangePassword: must_change_password
 	});
-	const normalizedPhone = await assertPhoneAvailable(phone ?? null, name);
+	const normalizedPhone = await assertPhoneAvailable(phone ?? null, name, viewer);
 	const newDoc = {
 		name,
 		password,
@@ -628,7 +677,7 @@ export async function createOrMergeUser(
 	}
 	await assertVolunteerProfileUnlinked(input.name, input.volunteer_id);
 	try {
-		await createUser(input);
+		await createUser(input, phoneViewerOf(caller));
 		if (input.personnel_type === 'volunteer') {
 			try {
 				await auditPermanentRoles(input.name, addedShelterRoles([], input.roles), caller.name);
@@ -644,6 +693,12 @@ export async function createOrMergeUser(
 	} catch (e) {
 		if (!(e instanceof ServiceError) || e.code !== 'CONFLICT' || caller.isSA) throw e;
 		if (e instanceof DeletedNameConflictError) throw e; // reserved name: never merge into a deleted account
+		if (e instanceof PhoneConflictError) {
+			// The phone is taken, not the name: only an account of that name can be merged into.
+			await readUserDoc(input.name, 'read user').catch(() => {
+				throw e;
+			});
+		}
 		const code = activeManagerShelter(caller);
 		if (!code) throw e;
 		const caps = capabilitiesForShelter(input.roles, code);
@@ -733,6 +788,8 @@ export async function grantCoordinatorRole(input: {
 	/** `volunteer.user_name` of the profile, when it is already linked to an account. */
 	linked_user_name: string | null;
 	grant: RoleGrant;
+	/** Who is granting, when not a coordinator (SA / SM giving a timed role). */
+	viewer?: PhoneViewer;
 }): Promise<{ created: boolean; unchanged: boolean; name: string }> {
 	assertUsersWritable();
 	const { volunteer_id, grant } = input;
@@ -763,19 +820,22 @@ export async function grantCoordinatorRole(input: {
 	}
 
 	if (!existing) {
-		await createUser({
-			name,
-			password: input.password,
-			display_name: input.display_name,
-			roles: rolesFromAssignments([{ shelter_code: code, capabilities: [grant.role] }]),
-			personnel_type: 'volunteer',
-			organization: input.organization,
-			phone: input.phone,
-			email: name,
-			volunteer_id,
-			must_change_password: true,
-			role_grants: [grant]
-		});
+		await createUser(
+			{
+				name,
+				password: input.password,
+				display_name: input.display_name,
+				roles: rolesFromAssignments([{ shelter_code: code, capabilities: [grant.role] }]),
+				personnel_type: 'volunteer',
+				organization: input.organization,
+				phone: input.phone,
+				email: name,
+				volunteer_id,
+				must_change_password: true,
+				role_grants: [grant]
+			},
+			input.viewer ?? { kind: 'coordinator', shelter_code: code }
+		);
 		await recordRoleGrantAudit({
 			shelter_code: code,
 			user_name: name,
@@ -1408,6 +1468,8 @@ export async function restoreVolunteerWithGrant(input: {
 	volunteer_id: string;
 	password: string;
 	grant: RoleGrant;
+	/** Who is granting, when not a coordinator (SA / SM giving a timed role). */
+	viewer?: PhoneViewer;
 }): Promise<UserRestoreResult> {
 	assertUsersWritable();
 	const { grant } = input;
@@ -1428,7 +1490,8 @@ export async function restoreVolunteerWithGrant(input: {
 		roles,
 		password: input.password,
 		roleGrants: [grant],
-		actor: grant.granted_by
+		actor: grant.granted_by,
+		viewer: input.viewer ?? { kind: 'coordinator', shelter_code: code }
 	});
 	const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', restored);
 	assertGrantWritten('restore user', res);
@@ -1535,7 +1598,13 @@ export type UserRestoreResult = UserWriteResult & { record: DeletionRecord };
 /** The one write that brings `doc` back: checks the password, phone and profile, then builds it. */
 async function restoredUserDoc(
 	doc: CouchUserDoc,
-	input: { roles: string[]; password: string; roleGrants: RoleGrant[]; actor: string }
+	input: {
+		roles: string[];
+		password: string;
+		roleGrants: RoleGrant[];
+		actor: string;
+		viewer: PhoneViewer;
+	}
 ): Promise<{ restored: CouchUserDoc; record: DeletionRecord }> {
 	const personnelType = doc.personnel_type ?? 'staff';
 	const password = validateProvisionedPassword(input.password, {
@@ -1545,7 +1614,9 @@ async function restoredUserDoc(
 	});
 	// While the account was deleted its phone and profile were free to take (CR-171 FR-7).
 	const phone = normalizePhone(doc.phone);
-	if (phone && PHONE_LOGIN_RE.test(phone)) await assertPhoneAvailable(phone, doc.name);
+	if (phone && PHONE_LOGIN_RE.test(phone)) {
+		await assertPhoneAvailable(phone, doc.name, input.viewer);
+	}
 	await assertVolunteerProfileUnlinked(doc.name, doc.volunteer_id);
 
 	const record: DeletionRecord = {
@@ -1646,7 +1717,8 @@ export async function restoreUser(
 		roles,
 		password: input.password,
 		roleGrants: [],
-		actor: caller.name
+		actor: caller.name,
+		viewer: phoneViewerOf(caller)
 	});
 
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', restored);
@@ -1892,7 +1964,9 @@ export async function updateUser(
 		...(input.personnel_type !== undefined ? { personnel_type: input.personnel_type } : {}),
 		...(input.organization !== undefined ? { organization: input.organization } : {}),
 		...(input.position !== undefined ? { position: input.position } : {}),
-		...(input.phone !== undefined ? { phone: await assertPhoneAvailable(input.phone, name) } : {}),
+		...(input.phone !== undefined
+			? { phone: await assertPhoneAvailable(input.phone, name, phoneViewerOf(caller)) }
+			: {}),
 		...(input.email !== undefined ? { email: input.email } : {}),
 		...(input.notes !== undefined ? { notes: input.notes } : {}),
 		...(input.volunteer_id !== undefined ? { volunteer_id: input.volunteer_id } : {}),
@@ -2050,7 +2124,9 @@ export async function updateOwnProfile(
 		patch.display_name = displayName;
 	}
 	if ('phone' in fields) {
-		patch.phone = await assertPhoneAvailable(normalizeOptionalText(fields.phone), name);
+		patch.phone = await assertPhoneAvailable(normalizeOptionalText(fields.phone), name, {
+			kind: 'self'
+		});
 	}
 	if ('email' in fields) {
 		patch.email = normalizeOptionalText(fields.email);

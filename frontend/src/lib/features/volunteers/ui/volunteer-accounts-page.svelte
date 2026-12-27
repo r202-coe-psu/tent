@@ -107,7 +107,7 @@
 	const isPending = $derived(accountsQuery.isPending || volunteersQuery.isPending);
 	const loadError = $derived(accountsQuery.error ?? volunteersQuery.error);
 
-	/** The roles get their own columns here, so the badge only says whether the account is usable. */
+	/** The roles get their own column here, so the badge only says whether the account is usable. */
 	function badgeStatus(status: VolunteerAccessStatus): VolunteerAccessStatus {
 		return status.kind === 'active' ? { ...status, roles: [] } : status;
 	}
@@ -115,8 +115,6 @@
 	const skeletonKeys = [0, 1, 2, 3, 4];
 	const headClass = 'p-4 text-sm font-bold whitespace-normal text-foreground/70';
 	const cellClass = 'p-4 align-top whitespace-normal';
-	/** One role per line in the three role columns, so a row with several roles lines up. */
-	const lineClass = 'flex min-h-7 flex-wrap items-center gap-1.5 text-sm';
 </script>
 
 <StaffPageShell
@@ -126,7 +124,7 @@
 >
 	{#snippet actions()}
 		<a
-			href={`${resolve('/back-office/volunteers')}?tab=people`}
+			href={resolve('/back-office/volunteers?tab=people')}
 			class="inline-flex min-h-11 items-center rounded-xl border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
 		>
 			ไปที่รายชื่ออาสาสมัคร
@@ -194,15 +192,13 @@
 			</div>
 		{:else}
 			<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-				<Table.Root class="min-w-[60rem]">
+				<Table.Root class="min-w-[52rem]">
 					<Table.Header class="bg-muted/30">
 						<Table.Row class="hover:bg-transparent">
 							<Table.Head class="{headClass} w-[18%]">ชื่อ</Table.Head>
-							<Table.Head class="{headClass} w-[22%]">บัญชี</Table.Head>
-							<Table.Head class="{headClass} w-[16%]">ตำแหน่ง</Table.Head>
-							<Table.Head class="{headClass} w-[13%]">หมดอายุ</Table.Head>
-							<Table.Head class="{headClass} w-[15%]">ออกโดย</Table.Head>
-							<Table.Head class="{headClass} w-[16%]">จัดการ</Table.Head>
+							<Table.Head class="{headClass} w-[24%]">บัญชี</Table.Head>
+							<Table.Head class="{headClass} w-[40%]">ตำแหน่งและวันหมดอายุ</Table.Head>
+							<Table.Head class="{headClass} w-[18%]">จัดการ</Table.Head>
 						</Table.Row>
 					</Table.Header>
 					<Table.Body>
@@ -222,42 +218,44 @@
 								</Table.Cell>
 
 								<Table.Cell class={cellClass}>
-									{#each row.roles as role (role.role)}
-										<p class={lineClass}>{role.label}</p>
+									{#if row.roles.length > 0}
+										<ul
+											class="divide-y divide-border rounded-xl border border-border bg-background"
+										>
+											{#each row.roles as role (role.role)}
+												<li class="space-y-1 px-3 py-2.5 text-sm" data-testid="account-role">
+													<p class="font-semibold text-foreground">{role.label}</p>
+													<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+														{#if role.expiresAt === null}
+															<p>ถาวร (ไม่มีวันหมดอายุ)</p>
+														{:else}
+															<p>
+																<span class="text-muted-foreground">หมดอายุ</span>
+																<span class="tabular-nums"
+																	>{formatThaiShortDate(role.expiresAt)}</span
+																>
+															</p>
+															{#if row.status.kind === 'active' && isEndingSoon(role.expiresAt, now.getTime())}
+																<Badge
+																	variant="outline"
+																	class="gap-1 border-amber-300 bg-amber-50 text-amber-800"
+																>
+																	<Clock class="h-3 w-3" />
+																	ใกล้หมดอายุ
+																</Badge>
+															{/if}
+														{/if}
+														<p class="break-all">
+															<span class="text-muted-foreground">ออกโดย</span>
+															{role.grantedBy ?? MANAGER_ISSUER_LABEL}
+														</p>
+													</div>
+												</li>
+											{/each}
+										</ul>
 									{:else}
-										<p class="{lineClass} text-muted-foreground">—</p>
-									{/each}
-								</Table.Cell>
-
-								<Table.Cell class={cellClass}>
-									{#each row.roles as role (role.role)}
-										<p class={lineClass}>
-											{#if role.expiresAt === null}
-												ถาวร
-											{:else}
-												<span class="tabular-nums">{formatThaiShortDate(role.expiresAt)}</span>
-												{#if row.status.kind === 'active' && isEndingSoon(role.expiresAt, now.getTime())}
-													<Badge
-														variant="outline"
-														class="gap-1 border-amber-300 bg-amber-50 text-amber-800"
-													>
-														<Clock class="h-3 w-3" />
-														ใกล้หมดอายุ
-													</Badge>
-												{/if}
-											{/if}
-										</p>
-									{:else}
-										<p class="{lineClass} text-muted-foreground">—</p>
-									{/each}
-								</Table.Cell>
-
-								<Table.Cell class={cellClass}>
-									{#each row.roles as role (role.role)}
-										<p class="{lineClass} break-all">{role.grantedBy ?? MANAGER_ISSUER_LABEL}</p>
-									{:else}
-										<p class="{lineClass} text-muted-foreground">—</p>
-									{/each}
+										<p class="text-sm text-muted-foreground">—</p>
+									{/if}
 								</Table.Cell>
 
 								<Table.Cell class={cellClass}>

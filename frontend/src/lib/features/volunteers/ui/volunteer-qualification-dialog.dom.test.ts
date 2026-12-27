@@ -134,6 +134,7 @@ describe('VolunteerQualificationDialog — results from other shelters (CR-228)'
 		await settle();
 		expect(mocks.reviewIdentity).toHaveBeenCalledWith({
 			id: 'volunteer:own',
+			shelterCode: 'SH002',
 			status: 'verified',
 			notes: null,
 			acceptedFrom: { shelter_code: 'SH001', verified_at: '2026-10-30T02:00:00.000Z' }
@@ -155,6 +156,7 @@ describe('VolunteerQualificationDialog — results from other shelters (CR-228)'
 		await settle();
 		expect(mocks.reviewSkill).toHaveBeenCalledWith({
 			id: 'volunteer:own',
+			shelterCode: 'SH002',
 			skillCode: MEDICAL,
 			status: 'verified',
 			notes: null,

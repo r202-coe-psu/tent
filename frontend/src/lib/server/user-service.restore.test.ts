@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as couchAdmin from './couch-admin';
 import {
+	createOrMergeUser,
 	createUser,
 	deleteUser,
 	readDeletedUser,
 	readDeletionHistory,
 	restoreUser,
+	updateOwnProfile,
 	type CouchUserDoc
 } from './user-service';
 
@@ -258,6 +260,57 @@ describe('restoreUser (#1681)', () => {
 			restoreUser('r8', { roles: SH001_KITCHEN, password: NEW_PASSWORD }, sa, noCheck)
 		).rejects.toMatchObject({ code: 'CONFLICT' });
 		expect(db[idOf('r8')]).toEqual(before);
+	});
+
+	describe('whose phone it is', () => {
+		const PHONE = '0811111111';
+		const holder = (name: string, roles: string[]) =>
+			createUser({ name, password: 'Password123!', display_name: 'มานี', roles, phone: PHONE });
+		const named = `เบอร์ "${PHONE}" ถูกใช้โดยบัญชีของ มานี (holder) แล้ว`;
+		const outside = `เบอร์ "${PHONE}" ถูกใช้โดยบัญชีที่อยู่นอกศูนย์ของคุณแล้ว กรุณาติดต่อผู้ดูแลระบบ`;
+		const newUser = (name: string) => ({
+			name,
+			password: 'Password123!',
+			display_name: 'N',
+			roles: SH001_KITCHEN,
+			phone: PHONE
+		});
+
+		it.each([
+			['a system admin, any shelter', sa, ['shelter:SH002', 'SH002:kitchen_staff'], named],
+			['a manager, their own shelter', manager('SH001'), SH001_KITCHEN, named],
+			['a manager, another shelter', manager('SH001'), ['shelter:SH002'], outside]
+		])('on restore, to %s', async (_label, caller, roles, message) => {
+			await seedDeleted('p1', { phone: PHONE });
+			await holder('holder', roles);
+			await expect(
+				restoreUser('p1', { roles: SH001_KITCHEN, password: NEW_PASSWORD }, caller, noCheck)
+			).rejects.toMatchObject({ code: 'CONFLICT', message });
+		});
+
+		it('when a manager adds a new user, instead of "not found"', async () => {
+			await holder('holder', SH001_KITCHEN);
+			await expect(
+				createOrMergeUser(newUser('brand-new'), manager('SH001'), noCheck)
+			).rejects.toMatchObject({ code: 'CONFLICT', message: named });
+			expect(db[idOf('brand-new')]).toBeUndefined();
+		});
+
+		it('still merges into an account of that name', async () => {
+			await holder('holder', SH001_KITCHEN);
+			await createUser({ ...newUser('known'), roles: ['shelter:SH002'], phone: null });
+			const res = await createOrMergeUser(newUser('known'), manager('SH001'), noCheck);
+			expect(res.merged).toBe(true);
+		});
+
+		it('names nobody to an account editing its own profile', async () => {
+			await holder('holder', SH001_KITCHEN);
+			await createUser({ ...newUser('me'), phone: null });
+			await expect(updateOwnProfile('me', { phone: PHONE })).rejects.toMatchObject({
+				code: 'CONFLICT',
+				message: `เบอร์ "${PHONE}" ถูกใช้โดยบัญชีอื่นแล้ว`
+			});
+		});
 	});
 
 	it('refuses when the volunteer profile is linked to another live account (FR-5)', async () => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { untrack, type Snippet } from 'svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import * as Form from '$lib/components/ui/form/index.js';
 	import { Combobox } from '$lib/components/ui/combobox/index.js';
@@ -67,7 +67,8 @@
 		allowSystemAdminRole = false,
 		lockedShelterCode = null,
 		pending = false,
-		layout = 'page'
+		layout = 'page',
+		volunteerPicker
 	}: {
 		/** Omit to create a user; pass one to edit it (username becomes read-only). */
 		user?: UserSummary;
@@ -83,6 +84,11 @@
 		pending?: boolean;
 		/** Page lets the document scroll (default). Dialog keeps an inner scroll if reused. */
 		layout?: 'dialog' | 'page';
+		/**
+		 * Create only: shown instead of the typed fields for a volunteer, whose account comes from
+		 * their profile in the shelter (CR-221 decision log 2026-12-23). It saves on its own.
+		 */
+		volunteerPicker?: Snippet;
 	} = $props();
 
 	const shelterLocked = $derived(Boolean(lockedShelterCode));
@@ -226,6 +232,9 @@
 
 	const { form: formData, errors, submitting, reset } = form;
 	const formErrors = $derived($errors._errors ?? []);
+	const picksVolunteer = $derived(
+		!editing && Boolean(volunteerPicker) && $formData.personnel_type === 'volunteer'
+	);
 
 	const isSaRoleSelected = $derived(
 		Boolean($formData.is_system_admin || $formData.capabilities?.includes(SYSTEM_ADMIN))
@@ -518,363 +527,489 @@
 			</div>
 		</fieldset>
 
-		<!-- 2. ข้อมูลติดต่อและโปรไฟล์ -->
-		<div class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-			<h4 class="flex items-center gap-2 text-sm font-bold text-slate-700">
-				<UserCheck class="size-4 text-blue-600" />
-				ข้อมูลบัญชีและประวัติผู้ปฏิบัติงาน
-			</h4>
+		{#if picksVolunteer}
+			{@render volunteerPicker?.()}
+		{:else}
+			<!-- 2. ข้อมูลติดต่อและโปรไฟล์ -->
+			<div class="space-y-4 rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+				<h4 class="flex items-center gap-2 text-sm font-bold text-slate-700">
+					<UserCheck class="size-4 text-blue-600" />
+					ข้อมูลบัญชีและประวัติผู้ปฏิบัติงาน
+				</h4>
 
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-				<!-- Username (CouchDB name) -->
-				<Form.Field {form} name="username">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="font-bold">
-								<span class="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-									<span>Username <span class="text-red-500">*</span></span>
-									{#if editing}
-										<span class="text-xs font-normal text-slate-500">(แก้ไม่ได้)</span>
-									{/if}
-								</span>
-							</Form.Label>
-							<Input
-								{...props}
-								bind:value={$formData.username}
-								class="h-11 bg-white"
-								placeholder="เช่น staff01 หรือ 0812345678"
-								readonly={Boolean(editing)}
-								autocomplete="username"
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-
-				<!-- Phone (optional alternate login) -->
-				<Form.Field {form} name="phone">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="font-bold">
-								<span
-									class="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5"
-								>
-									<span class="inline-flex items-center gap-1">
-										<Phone class="size-3.5 shrink-0" /> เบอร์โทรศัพท์
-									</span>
-									<span class="text-xs font-normal text-slate-500">(ไม่บังคับ — ใช้ login ได้)</span
-									>
-								</span>
-							</Form.Label>
-							<Input
-								{...props}
-								bind:value={() => $formData.phone ?? '', (v) => ($formData.phone = v)}
-								type="tel"
-								maxlength={10}
-								class="h-11 bg-white"
-								placeholder="0812345678"
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-			</div>
-
-			<!-- Display Name -->
-			<Form.Field {form} name="display_name">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label class="font-bold"
-							>ชื่อ-นามสกุล <span class="text-red-500">*</span></Form.Label
-						>
-						<Input
-							{...props}
-							bind:value={$formData.display_name}
-							class="h-11 bg-white"
-							placeholder="นาย สมชาย ใจดี"
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-				<!-- Organization -->
-				<Form.Field {form} name="organization">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="font-bold">
-								<span
-									class="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5"
-								>
-									<span>หน่วยงาน / องค์กรต้นสังกัด</span>
-									<span class="text-xs font-normal text-slate-500">(ไม่บังคับ)</span>
-								</span>
-							</Form.Label>
-							<Input
-								{...props}
-								bind:value={$formData.organization}
-								class="h-11 bg-white"
-								placeholder="เช่น กรมป้องกันและบรรเทาสาธารณภัย, มูลนิธิกระจกเงา"
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-
-				<!-- Position -->
-				<Form.Field {form} name="position">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="font-bold">
-								<span class="inline-flex items-center gap-1">
-									<Briefcase class="size-3.5 shrink-0" /> ตำแหน่ง / วิชาชีพ
-								</span>
-								<span
-									class="mt-0.5 block text-xs font-normal text-slate-500 sm:mt-0 sm:ml-0 sm:inline sm:pl-1.5"
-									>(ไม่บังคับ)</span
-								>
-							</Form.Label>
-							<Input
-								{...props}
-								bind:value={$formData.position}
-								class="h-11 bg-white"
-								placeholder="เช่น พยาบาลวิชาชีพ, เจ้าหน้าที่ป้องกันฯ"
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-			</div>
-
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-				<!-- Email -->
-				<Form.Field {form} name="email">
-					<Form.Control>
-						{#snippet children({ props })}
-							<Form.Label class="font-bold">
-								<span class="inline-flex items-center gap-1">
-									<Mail class="size-3.5 shrink-0" /> อีเมลติดต่อ
-								</span>
-								<span
-									class="mt-0.5 block text-xs font-normal text-slate-500 sm:mt-0 sm:inline sm:pl-1.5"
-									>(ไม่บังคับ)</span
-								>
-							</Form.Label>
-							<Input
-								{...props}
-								type="email"
-								bind:value={$formData.email}
-								class="h-11 bg-white"
-								placeholder="user@example.com"
-							/>
-						{/snippet}
-					</Form.Control>
-					<Form.FieldErrors />
-				</Form.Field>
-
-				{#if !editing}
-					<!-- Password (create only — edit uses admin reset-password flow) -->
-					<Form.Field {form} name="password">
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<!-- Username (CouchDB name) -->
+					<Form.Field {form} name="username">
 						<Form.Control>
 							{#snippet children({ props })}
 								<Form.Label class="font-bold">
-									รหัสผ่าน (Password) <span class="text-red-500">*</span>
+									<span class="inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+										<span>Username <span class="text-red-500">*</span></span>
+										{#if editing}
+											<span class="text-xs font-normal text-slate-500">(แก้ไม่ได้)</span>
+										{/if}
+									</span>
 								</Form.Label>
-								<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
-									<div class="relative min-w-0 flex-1">
-										<Input
-											{...props}
-											type={showPassword ? 'text' : 'password'}
-											bind:value={$formData.password}
-											class="h-11 bg-white pr-10"
-											placeholder="••••••"
-											autocomplete="new-password"
-										/>
-										<Button
-											type="button"
-											variant="ghost"
-											size="icon"
-											class="absolute top-0 right-0 h-full px-3 hover:bg-transparent"
-											aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
-											onclick={() => (showPassword = !showPassword)}
-										>
-											{#if showPassword}
-												<EyeOff class="size-4 text-muted-foreground" />
-											{:else}
-												<Eye class="size-4 text-muted-foreground" />
-											{/if}
-										</Button>
-									</div>
-									<Button
-										type="button"
-										variant="outline"
-										class="h-11 shrink-0 gap-1.5 border-slate-200 sm:px-3"
-										onclick={() => {
-											$formData.password = generateTemporaryPassphrase();
-											showPassword = true;
-										}}
-									>
-										<RefreshCw class="size-4" />
-										สร้างรหัส
-									</Button>
-								</div>
-								{#if $formData.password}
-									<PasswordRuleChecklist password={$formData.password} />
-								{/if}
+								<Input
+									{...props}
+									bind:value={$formData.username}
+									class="h-11 bg-white"
+									placeholder="เช่น staff01 หรือ 0812345678"
+									readonly={Boolean(editing)}
+									autocomplete="username"
+								/>
 							{/snippet}
 						</Form.Control>
 						<Form.FieldErrors />
 					</Form.Field>
-				{/if}
-			</div>
 
-			<!-- Notes -->
-			<Form.Field {form} name="notes">
-				<Form.Control>
-					{#snippet children({ props })}
-						<Form.Label class="flex items-center gap-1 font-bold">
-							<FileText class="size-3.5" /> หมายเหตุเพิ่มเติม
-						</Form.Label>
-						<Input
-							{...props}
-							bind:value={$formData.notes}
-							class="h-11 bg-white"
-							placeholder="บันทึกรายละเอียดเพิ่มเติม..."
-						/>
-					{/snippet}
-				</Form.Control>
-				<Form.FieldErrors />
-			</Form.Field>
-		</div>
+					<!-- Phone (optional alternate login) -->
+					<Form.Field {form} name="phone">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="font-bold">
+									<span
+										class="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5"
+									>
+										<span class="inline-flex items-center gap-1">
+											<Phone class="size-3.5 shrink-0" /> เบอร์โทรศัพท์
+										</span>
+										<span class="text-xs font-normal text-slate-500"
+											>(ไม่บังคับ — ใช้ login ได้)</span
+										>
+									</span>
+								</Form.Label>
+								<Input
+									{...props}
+									bind:value={() => $formData.phone ?? '', (v) => ($formData.phone = v)}
+									type="tel"
+									maxlength={10}
+									class="h-11 bg-white"
+									placeholder="0812345678"
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+				</div>
 
-		<!-- 3. สรุปบทบาท → ศูนย์ → ตำแหน่งหน้าที่ -->
-		<div class="space-y-4">
-			<!-- 3.1 สรุปบทบาท -->
-			<div class="rounded-lg border border-slate-200 bg-slate-50/80 p-3">
-				<div class="mb-2 flex items-baseline justify-between gap-2">
-					<p class="text-xs font-bold tracking-wide text-slate-500 uppercase">สรุปบทบาท</p>
-					{#if isSaRoleSelected}
-						<span class="text-xs text-slate-500">สิทธิ์ส่วนกลางทุกศูนย์</span>
-					{:else if multiShelter}
-						<span class="text-xs text-slate-500">หลายศูนย์ / บทบาทแยกรายศูนย์</span>
-					{:else if boundShelterCode}
-						<span class="truncate text-xs text-slate-500">
-							ในศูนย์ {boundShelter?.name ?? boundShelterCode}
-						</span>
-					{:else}
-						<span class="text-xs text-slate-500">เลือกศูนย์เพื่อกำหนดบทบาท</span>
+				<!-- Display Name -->
+				<Form.Field {form} name="display_name">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class="font-bold"
+								>ชื่อ-นามสกุล <span class="text-red-500">*</span></Form.Label
+							>
+							<Input
+								{...props}
+								bind:value={$formData.display_name}
+								class="h-11 bg-white"
+								placeholder="นาย สมชาย ใจดี"
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<!-- Organization -->
+					<Form.Field {form} name="organization">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="font-bold">
+									<span
+										class="flex flex-col gap-0.5 sm:flex-row sm:flex-wrap sm:items-baseline sm:gap-x-1.5"
+									>
+										<span>หน่วยงาน / องค์กรต้นสังกัด</span>
+										<span class="text-xs font-normal text-slate-500">(ไม่บังคับ)</span>
+									</span>
+								</Form.Label>
+								<Input
+									{...props}
+									bind:value={$formData.organization}
+									class="h-11 bg-white"
+									placeholder="เช่น กรมป้องกันและบรรเทาสาธารณภัย, มูลนิธิกระจกเงา"
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					<!-- Position -->
+					<Form.Field {form} name="position">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="font-bold">
+									<span class="inline-flex items-center gap-1">
+										<Briefcase class="size-3.5 shrink-0" /> ตำแหน่ง / วิชาชีพ
+									</span>
+									<span
+										class="mt-0.5 block text-xs font-normal text-slate-500 sm:mt-0 sm:ml-0 sm:inline sm:pl-1.5"
+										>(ไม่บังคับ)</span
+									>
+								</Form.Label>
+								<Input
+									{...props}
+									bind:value={$formData.position}
+									class="h-11 bg-white"
+									placeholder="เช่น พยาบาลวิชาชีพ, เจ้าหน้าที่ป้องกันฯ"
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+				</div>
+
+				<div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+					<!-- Email -->
+					<Form.Field {form} name="email">
+						<Form.Control>
+							{#snippet children({ props })}
+								<Form.Label class="font-bold">
+									<span class="inline-flex items-center gap-1">
+										<Mail class="size-3.5 shrink-0" /> อีเมลติดต่อ
+									</span>
+									<span
+										class="mt-0.5 block text-xs font-normal text-slate-500 sm:mt-0 sm:inline sm:pl-1.5"
+										>(ไม่บังคับ)</span
+									>
+								</Form.Label>
+								<Input
+									{...props}
+									type="email"
+									bind:value={$formData.email}
+									class="h-11 bg-white"
+									placeholder="user@example.com"
+								/>
+							{/snippet}
+						</Form.Control>
+						<Form.FieldErrors />
+					</Form.Field>
+
+					{#if !editing}
+						<!-- Password (create only — edit uses admin reset-password flow) -->
+						<Form.Field {form} name="password">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class="font-bold">
+										รหัสผ่าน (Password) <span class="text-red-500">*</span>
+									</Form.Label>
+									<div class="flex flex-col gap-2 sm:flex-row sm:items-stretch">
+										<div class="relative min-w-0 flex-1">
+											<Input
+												{...props}
+												type={showPassword ? 'text' : 'password'}
+												bind:value={$formData.password}
+												class="h-11 bg-white pr-10"
+												placeholder="••••••"
+												autocomplete="new-password"
+											/>
+											<Button
+												type="button"
+												variant="ghost"
+												size="icon"
+												class="absolute top-0 right-0 h-full px-3 hover:bg-transparent"
+												aria-label={showPassword ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'}
+												onclick={() => (showPassword = !showPassword)}
+											>
+												{#if showPassword}
+													<EyeOff class="size-4 text-muted-foreground" />
+												{:else}
+													<Eye class="size-4 text-muted-foreground" />
+												{/if}
+											</Button>
+										</div>
+										<Button
+											type="button"
+											variant="outline"
+											class="h-11 shrink-0 gap-1.5 border-slate-200 sm:px-3"
+											onclick={() => {
+												$formData.password = generateTemporaryPassphrase();
+												showPassword = true;
+											}}
+										>
+											<RefreshCw class="size-4" />
+											สร้างรหัส
+										</Button>
+									</div>
+									{#if $formData.password}
+										<PasswordRuleChecklist password={$formData.password} />
+									{/if}
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
 					{/if}
 				</div>
-				{#if selectedRoleChips.length > 0}
-					<div class="flex flex-wrap gap-1.5">
-						{#each selectedRoleChips as chip (chip.id)}
-							<Badge
-								variant={chip.id === SYSTEM_ADMIN ? 'default' : 'secondary'}
-								class={chip.id === SYSTEM_ADMIN
-									? 'h-auto max-w-full rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold whitespace-normal text-white'
-									: 'h-auto max-w-full rounded-md bg-slate-200/80 px-2.5 py-1 text-xs font-semibold whitespace-normal text-slate-800'}
+
+				<!-- Notes -->
+				<Form.Field {form} name="notes">
+					<Form.Control>
+						{#snippet children({ props })}
+							<Form.Label class="flex items-center gap-1 font-bold">
+								<FileText class="size-3.5" /> หมายเหตุเพิ่มเติม
+							</Form.Label>
+							<Input
+								{...props}
+								bind:value={$formData.notes}
+								class="h-11 bg-white"
+								placeholder="บันทึกรายละเอียดเพิ่มเติม..."
+							/>
+						{/snippet}
+					</Form.Control>
+					<Form.FieldErrors />
+				</Form.Field>
+			</div>
+
+			<!-- 3. สรุปบทบาท → ศูนย์ → ตำแหน่งหน้าที่ -->
+			<div class="space-y-4">
+				<!-- 3.1 สรุปบทบาท -->
+				<div class="rounded-lg border border-slate-200 bg-slate-50/80 p-3">
+					<div class="mb-2 flex items-baseline justify-between gap-2">
+						<p class="text-xs font-bold tracking-wide text-slate-500 uppercase">สรุปบทบาท</p>
+						{#if isSaRoleSelected}
+							<span class="text-xs text-slate-500">สิทธิ์ส่วนกลางทุกศูนย์</span>
+						{:else if multiShelter}
+							<span class="text-xs text-slate-500">หลายศูนย์ / บทบาทแยกรายศูนย์</span>
+						{:else if boundShelterCode}
+							<span class="truncate text-xs text-slate-500">
+								ในศูนย์ {boundShelter?.name ?? boundShelterCode}
+							</span>
+						{:else}
+							<span class="text-xs text-slate-500">เลือกศูนย์เพื่อกำหนดบทบาท</span>
+						{/if}
+					</div>
+					{#if selectedRoleChips.length > 0}
+						<div class="flex flex-wrap gap-1.5">
+							{#each selectedRoleChips as chip (chip.id)}
+								<Badge
+									variant={chip.id === SYSTEM_ADMIN ? 'default' : 'secondary'}
+									class={chip.id === SYSTEM_ADMIN
+										? 'h-auto max-w-full rounded-md bg-amber-600 px-2.5 py-1 text-xs font-semibold whitespace-normal text-white'
+										: 'h-auto max-w-full rounded-md bg-slate-200/80 px-2.5 py-1 text-xs font-semibold whitespace-normal text-slate-800'}
+								>
+									{chip.label}
+								</Badge>
+							{/each}
+						</div>
+					{:else}
+						<p class="text-sm text-slate-500">ยังไม่มีตำแหน่งหน้าที่ — เลือกด้านล่าง</p>
+					{/if}
+				</div>
+
+				{#if isSA && allowSystemAdminRole}
+					<div
+						class="rounded-lg border-2 p-3 transition-all {isSaRoleSelected
+							? 'border-amber-500 bg-amber-50/50'
+							: 'border-slate-200 bg-white'}"
+					>
+						<label class="flex cursor-pointer items-start gap-3">
+							<input
+								type="checkbox"
+								class="mt-1 size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+								checked={isSaRoleSelected}
+								onchange={(e) => setSystemAdmin(e.currentTarget.checked)}
+							/>
+							<div>
+								<span class="text-sm font-bold text-slate-900"
+									>{roleDisplayLabel(SYSTEM_ADMIN)}</span
+								>
+								<p class="text-xs text-slate-500">
+									มีสิทธิ์สูงสุดระดับสากล เข้าถึงและจัดการได้ทุกศูนย์พักพิงในระบบ
+								</p>
+							</div>
+						</label>
+					</div>
+				{/if}
+
+				{#if isSaRoleSelected}
+					<div
+						class="flex items-start gap-3 rounded-lg border border-dashed border-input bg-slate-50 p-4"
+					>
+						<ShieldCheck class="mt-0.5 size-5 shrink-0 text-blue-600" />
+						<div>
+							<p class="text-sm font-bold text-slate-800">สิทธิ์ส่วนกลางทุกศูนย์ (System Admin)</p>
+							<p class="text-xs text-slate-500">
+								ผู้ดูแลระบบเข้าถึงได้ทุกศูนย์พักพิงในระบบ จึงไม่ต้องระบุสังกัดศูนย์
+							</p>
+						</div>
+					</div>
+				{:else if multiShelter}
+					<div class="space-y-3">
+						<div
+							class="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white/95 px-1 py-2 backdrop-blur supports-backdrop-filter:bg-white/80"
+						>
+							<p class="text-sm font-bold text-slate-800">
+								ศูนย์พักพิงและตำแหน่งหน้าที่ <span class="text-red-500">*</span>
+							</p>
+							<Button
+								type="button"
+								variant="outline"
+								size="sm"
+								class="h-8"
+								disabled={unusedShelterItems.length === 0 || sheltersQuery.isLoading}
+								onclick={addAssignment}
 							>
-								{chip.label}
-							</Badge>
+								<Plus class="mr-1 size-3.5" /> เพิ่มศูนย์
+							</Button>
+						</div>
+
+						{#if ($formData.assignments ?? []).length === 0}
+							<div
+								class="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center"
+							>
+								<p class="text-sm font-medium text-slate-700">ยังไม่ได้มอบหมายศูนย์</p>
+								<p class="mt-1 text-xs text-slate-500">
+									กด「เพิ่มศูนย์」แล้วเลือกบทบาทแยกรายศูนย์ เช่น ศูนย์ A = ลงทะเบียน, ศูนย์ B =
+									การแพทย์
+								</p>
+							</div>
+						{/if}
+
+						{#each $formData.assignments ?? [] as assignment, index (index)}
+							{@const shelter = (sheltersQuery.data ?? []).find(
+								(s) => s.code === assignment.shelter_code
+							)}
+							{@const isShelterManager = isAssignmentRoleChecked(index, SHELTER_MANAGER)}
+							<div class="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
+								<div class="flex items-start gap-2">
+									<div class="min-w-0 flex-1">
+										<p class="mb-1 text-xs font-bold text-slate-500 uppercase">ศูนย์พักพิง</p>
+										<Combobox
+											items={shelterItems.filter(
+												(s) =>
+													s.value === assignment.shelter_code ||
+													!($formData.assignments ?? []).some(
+														(a, i) => i !== index && a.shelter_code === s.value
+													)
+											)}
+											bind:value={
+												() => assignment.shelter_code, (v) => setAssignmentShelter(index, v)
+											}
+											placeholder="เลือกศูนย์พักพิง"
+											searchPlaceholder="ค้นหาจากชื่อหรือรหัสศูนย์..."
+											emptyText="ไม่พบศูนย์พักพิง"
+											disabled={sheltersQuery.isLoading}
+											class={fieldControlClass}
+										>
+											{#snippet children({ item })}
+												<div class="flex min-w-0 flex-col">
+													<span class="truncate text-sm font-medium">{item.label}</span>
+													<span class="truncate text-xs text-muted-foreground">
+														{item.value}{item.province ? ` · จ.${item.province}` : ''}
+													</span>
+												</div>
+											{/snippet}
+										</Combobox>
+										{#if shelter}
+											<p class="mt-1 truncate text-xs text-muted-foreground">
+												รหัส {shelter.code}{shelter.province ? ` · จ.${shelter.province}` : ''}
+											</p>
+										{/if}
+									</div>
+									<Button
+										type="button"
+										variant="ghost"
+										size="icon"
+										class="mt-5 shrink-0 text-red-500 hover:bg-red-50 hover:text-red-600"
+										onclick={() => requestRemoveAssignment(index)}
+										aria-label="ลบศูนย์นี้"
+									>
+										<Trash2 class="size-4" />
+									</Button>
+								</div>
+
+								<div
+									class="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/30 px-3 py-2"
+								>
+									<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+										<input
+											type="checkbox"
+											class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+											checked={isShelterManager}
+											onchange={(e) =>
+												toggleAssignmentRole(index, SHELTER_MANAGER, e.currentTarget.checked)}
+										/>
+										<span class="text-sm font-semibold text-slate-900"
+											>{roleDisplayLabel(SHELTER_MANAGER)}</span
+										>
+									</label>
+									{@render roleInfoButton(
+										SHELTER_MANAGER_DESCRIPTION,
+										'รายละเอียดผู้จัดการศูนย์พักพิง'
+									)}
+								</div>
+
+								{#if !isShelterManager}
+									<div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
+										{#each ROLE_OPTIONS as role (role.id)}
+											<div
+												class="flex items-center gap-1 rounded-md px-1.5 py-1.5 transition-colors hover:bg-slate-50"
+											>
+												<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
+													<input
+														type="checkbox"
+														class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+														checked={isAssignmentRoleChecked(index, role.id)}
+														onchange={(e) =>
+															toggleAssignmentRole(index, role.id, e.currentTarget.checked)}
+													/>
+													<span class="text-sm text-slate-800">{roleDisplayLabel(role.id)}</span>
+												</label>
+												{@render roleInfoButton(
+													role.description,
+													`รายละเอียด${roleDisplayLabel(role.id)}`
+												)}
+											</div>
+											{#if isAssignmentRoleChecked(index, role.id)}
+												{@render grantNote(assignment.shelter_code, role.id)}
+											{/if}
+										{/each}
+									</div>
+								{/if}
+							</div>
 						{/each}
 					</div>
 				{:else}
-					<p class="text-sm text-slate-500">ยังไม่มีตำแหน่งหน้าที่ — เลือกด้านล่าง</p>
-				{/if}
-			</div>
-
-			{#if isSA && allowSystemAdminRole}
-				<div
-					class="rounded-lg border-2 p-3 transition-all {isSaRoleSelected
-						? 'border-amber-500 bg-amber-50/50'
-						: 'border-slate-200 bg-white'}"
-				>
-					<label class="flex cursor-pointer items-start gap-3">
-						<input
-							type="checkbox"
-							class="mt-1 size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-							checked={isSaRoleSelected}
-							onchange={(e) => setSystemAdmin(e.currentTarget.checked)}
-						/>
+					<!-- Single-shelter (SM / locked) -->
+					{#if shelterLocked || !isSA}
 						<div>
-							<span class="text-sm font-bold text-slate-900">{roleDisplayLabel(SYSTEM_ADMIN)}</span>
-							<p class="text-xs text-slate-500">
-								มีสิทธิ์สูงสุดระดับสากล เข้าถึงและจัดการได้ทุกศูนย์พักพิงในระบบ
-							</p>
-						</div>
-					</label>
-				</div>
-			{/if}
-
-			{#if isSaRoleSelected}
-				<div
-					class="flex items-start gap-3 rounded-lg border border-dashed border-input bg-slate-50 p-4"
-				>
-					<ShieldCheck class="mt-0.5 size-5 shrink-0 text-blue-600" />
-					<div>
-						<p class="text-sm font-bold text-slate-800">สิทธิ์ส่วนกลางทุกศูนย์ (System Admin)</p>
-						<p class="text-xs text-slate-500">
-							ผู้ดูแลระบบเข้าถึงได้ทุกศูนย์พักพิงในระบบ จึงไม่ต้องระบุสังกัดศูนย์
-						</p>
-					</div>
-				</div>
-			{:else if multiShelter}
-				<div class="space-y-3">
-					<div
-						class="sticky top-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-white/95 px-1 py-2 backdrop-blur supports-backdrop-filter:bg-white/80"
-					>
-						<p class="text-sm font-bold text-slate-800">
-							ศูนย์พักพิงและตำแหน่งหน้าที่ <span class="text-red-500">*</span>
-						</p>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							class="h-8"
-							disabled={unusedShelterItems.length === 0 || sheltersQuery.isLoading}
-							onclick={addAssignment}
-						>
-							<Plus class="mr-1 size-3.5" /> เพิ่มศูนย์
-						</Button>
-					</div>
-
-					{#if ($formData.assignments ?? []).length === 0}
-						<div
-							class="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center"
-						>
-							<p class="text-sm font-medium text-slate-700">ยังไม่ได้มอบหมายศูนย์</p>
-							<p class="mt-1 text-xs text-slate-500">
-								กด「เพิ่มศูนย์」แล้วเลือกบทบาทแยกรายศูนย์ เช่น ศูนย์ A = ลงทะเบียน, ศูนย์ B =
-								การแพทย์
-							</p>
-						</div>
-					{/if}
-
-					{#each $formData.assignments ?? [] as assignment, index (index)}
-						{@const shelter = (sheltersQuery.data ?? []).find(
-							(s) => s.code === assignment.shelter_code
-						)}
-						{@const isShelterManager = isAssignmentRoleChecked(index, SHELTER_MANAGER)}
-						<div class="space-y-2.5 rounded-xl border border-slate-200 bg-white p-3 shadow-xs">
-							<div class="flex items-start gap-2">
+							<p class="mb-1 block text-sm font-bold text-slate-800">ศูนย์พักพิงที่สังกัด</p>
+							<div class="flex items-center gap-3 rounded-md border border-input bg-slate-50 p-3">
+								<Building2 class="size-5 shrink-0 text-muted-foreground" />
 								<div class="min-w-0 flex-1">
-									<p class="mb-1 text-xs font-bold text-slate-500 uppercase">ศูนย์พักพิง</p>
+									<p class="truncate text-sm font-medium">
+										{boundShelter?.name ?? boundShelterCode ?? 'ศูนย์ปัจจุบัน'}
+									</p>
+									{#if shelterMeta}
+										<p class="truncate text-xs text-muted-foreground">
+											{shelterMeta}
+										</p>
+									{/if}
+								</div>
+								<Lock class="size-4 text-muted-foreground" />
+							</div>
+						</div>
+					{:else}
+						<Form.Field {form} name="shelter_id">
+							<Form.Control>
+								{#snippet children({ props })}
+									<Form.Label class="font-bold"
+										>ศูนย์พักพิงที่สังกัด <span class="text-red-500">*</span></Form.Label
+									>
 									<Combobox
-										items={shelterItems.filter(
-											(s) =>
-												s.value === assignment.shelter_code ||
-												!($formData.assignments ?? []).some(
-													(a, i) => i !== index && a.shelter_code === s.value
-												)
-										)}
+										items={shelterItems}
 										bind:value={
-											() => assignment.shelter_code, (v) => setAssignmentShelter(index, v)
+											() => $formData.shelter_id ?? '',
+											(v) => ($formData.shelter_id = v || undefined)
 										}
-										placeholder="เลือกศูนย์พักพิง"
+										placeholder={sheltersQuery.isLoading
+											? 'กำลังโหลดรายชื่อศูนย์...'
+											: 'เลือกศูนย์พักพิง'}
 										searchPlaceholder="ค้นหาจากชื่อหรือรหัสศูนย์..."
 										emptyText="ไม่พบศูนย์พักพิง"
 										disabled={sheltersQuery.isLoading}
+										controlProps={props}
 										class={fieldControlClass}
 									>
 										{#snippet children({ item })}
@@ -886,44 +1021,46 @@
 											</div>
 										{/snippet}
 									</Combobox>
-									{#if shelter}
-										<p class="mt-1 truncate text-xs text-muted-foreground">
-											รหัส {shelter.code}{shelter.province ? ` · จ.${shelter.province}` : ''}
-										</p>
-									{/if}
-								</div>
-								<Button
-									type="button"
-									variant="ghost"
-									size="icon"
-									class="mt-5 shrink-0 text-red-500 hover:bg-red-50 hover:text-red-600"
-									onclick={() => requestRemoveAssignment(index)}
-									aria-label="ลบศูนย์นี้"
-								>
-									<Trash2 class="size-4" />
-								</Button>
-							</div>
+								{/snippet}
+							</Form.Control>
+							<Form.FieldErrors />
+						</Form.Field>
+					{/if}
 
+					<div class="space-y-3">
+						<p class="text-sm font-bold text-slate-800">
+							ตำแหน่งหน้าที่ <span class="text-red-500">*</span>
+						</p>
+
+						{#if !dutiesReady}
 							<div
-								class="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/30 px-3 py-2"
+								class="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center"
 							>
-								<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-									<input
-										type="checkbox"
-										class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-										checked={isShelterManager}
-										onchange={(e) =>
-											toggleAssignmentRole(index, SHELTER_MANAGER, e.currentTarget.checked)}
-									/>
-									<span class="text-sm font-semibold text-slate-900"
-										>{roleDisplayLabel(SHELTER_MANAGER)}</span
-									>
-								</label>
-								{@render roleInfoButton(
-									SHELTER_MANAGER_DESCRIPTION,
-									'รายละเอียดผู้จัดการศูนย์พักพิง'
-								)}
+								<p class="text-sm font-medium text-slate-700">เลือกศูนย์พักพิงก่อน</p>
 							</div>
+						{:else}
+							{@const isShelterManager = isRoleChecked(SHELTER_MANAGER)}
+							{#if isSA}
+								<div
+									class="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/30 px-3 py-2"
+								>
+									<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
+										<input
+											type="checkbox"
+											class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+											checked={isShelterManager}
+											onchange={(e) => toggleRole(SHELTER_MANAGER, e.currentTarget.checked)}
+										/>
+										<span class="text-sm font-semibold text-slate-900"
+											>{roleDisplayLabel(SHELTER_MANAGER)}</span
+										>
+									</label>
+									{@render roleInfoButton(
+										SHELTER_MANAGER_DESCRIPTION,
+										'รายละเอียดผู้จัดการศูนย์พักพิง'
+									)}
+								</div>
+							{/if}
 
 							{#if !isShelterManager}
 								<div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
@@ -935,9 +1072,8 @@
 												<input
 													type="checkbox"
 													class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-													checked={isAssignmentRoleChecked(index, role.id)}
-													onchange={(e) =>
-														toggleAssignmentRole(index, role.id, e.currentTarget.checked)}
+													checked={isRoleChecked(role.id)}
+													onchange={(e) => toggleRole(role.id, e.currentTarget.checked)}
 												/>
 												<span class="text-sm text-slate-800">{roleDisplayLabel(role.id)}</span>
 											</label>
@@ -946,153 +1082,38 @@
 												`รายละเอียด${roleDisplayLabel(role.id)}`
 											)}
 										</div>
-										{#if isAssignmentRoleChecked(index, role.id)}
-											{@render grantNote(assignment.shelter_code, role.id)}
+										{#if isRoleChecked(role.id)}
+											{@render grantNote(boundShelterCode, role.id)}
 										{/if}
 									{/each}
 								</div>
 							{/if}
-						</div>
-					{/each}
-				</div>
-			{:else}
-				<!-- Single-shelter (SM / locked) -->
-				{#if shelterLocked || !isSA}
-					<div>
-						<p class="mb-1 block text-sm font-bold text-slate-800">ศูนย์พักพิงที่สังกัด</p>
-						<div class="flex items-center gap-3 rounded-md border border-input bg-slate-50 p-3">
-							<Building2 class="size-5 shrink-0 text-muted-foreground" />
-							<div class="min-w-0 flex-1">
-								<p class="truncate text-sm font-medium">
-									{boundShelter?.name ?? boundShelterCode ?? 'ศูนย์ปัจจุบัน'}
-								</p>
-								{#if shelterMeta}
-									<p class="truncate text-xs text-muted-foreground">
-										{shelterMeta}
-									</p>
-								{/if}
-							</div>
-							<Lock class="size-4 text-muted-foreground" />
-						</div>
+						{/if}
 					</div>
-				{:else}
-					<Form.Field {form} name="shelter_id">
-						<Form.Control>
-							{#snippet children({ props })}
-								<Form.Label class="font-bold"
-									>ศูนย์พักพิงที่สังกัด <span class="text-red-500">*</span></Form.Label
-								>
-								<Combobox
-									items={shelterItems}
-									bind:value={
-										() => $formData.shelter_id ?? '', (v) => ($formData.shelter_id = v || undefined)
-									}
-									placeholder={sheltersQuery.isLoading
-										? 'กำลังโหลดรายชื่อศูนย์...'
-										: 'เลือกศูนย์พักพิง'}
-									searchPlaceholder="ค้นหาจากชื่อหรือรหัสศูนย์..."
-									emptyText="ไม่พบศูนย์พักพิง"
-									disabled={sheltersQuery.isLoading}
-									controlProps={props}
-									class={fieldControlClass}
-								>
-									{#snippet children({ item })}
-										<div class="flex min-w-0 flex-col">
-											<span class="truncate text-sm font-medium">{item.label}</span>
-											<span class="truncate text-xs text-muted-foreground">
-												{item.value}{item.province ? ` · จ.${item.province}` : ''}
-											</span>
-										</div>
-									{/snippet}
-								</Combobox>
-							{/snippet}
-						</Form.Control>
-						<Form.FieldErrors />
-					</Form.Field>
 				{/if}
+			</div>
 
-				<div class="space-y-3">
-					<p class="text-sm font-bold text-slate-800">
-						ตำแหน่งหน้าที่ <span class="text-red-500">*</span>
-					</p>
-
-					{#if !dutiesReady}
-						<div
-							class="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center"
-						>
-							<p class="text-sm font-medium text-slate-700">เลือกศูนย์พักพิงก่อน</p>
-						</div>
-					{:else}
-						{@const isShelterManager = isRoleChecked(SHELTER_MANAGER)}
-						{#if isSA}
-							<div
-								class="flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/30 px-3 py-2"
-							>
-								<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5">
-									<input
-										type="checkbox"
-										class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-										checked={isShelterManager}
-										onchange={(e) => toggleRole(SHELTER_MANAGER, e.currentTarget.checked)}
-									/>
-									<span class="text-sm font-semibold text-slate-900"
-										>{roleDisplayLabel(SHELTER_MANAGER)}</span
-									>
-								</label>
-								{@render roleInfoButton(
-									SHELTER_MANAGER_DESCRIPTION,
-									'รายละเอียดผู้จัดการศูนย์พักพิง'
-								)}
-							</div>
-						{/if}
-
-						{#if !isShelterManager}
-							<div class="grid grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-2">
-								{#each ROLE_OPTIONS as role (role.id)}
-									<div
-										class="flex items-center gap-1 rounded-md px-1.5 py-1.5 transition-colors hover:bg-slate-50"
-									>
-										<label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2">
-											<input
-												type="checkbox"
-												class="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-												checked={isRoleChecked(role.id)}
-												onchange={(e) => toggleRole(role.id, e.currentTarget.checked)}
-											/>
-											<span class="text-sm text-slate-800">{roleDisplayLabel(role.id)}</span>
-										</label>
-										{@render roleInfoButton(
-											role.description,
-											`รายละเอียด${roleDisplayLabel(role.id)}`
-										)}
-									</div>
-									{#if isRoleChecked(role.id)}
-										{@render grantNote(boundShelterCode, role.id)}
-									{/if}
-								{/each}
-							</div>
-						{/if}
-					{/if}
-				</div>
+			<!-- 4. ข้อความแจ้งเตือนความผิดพลาด -->
+			{#if formErrors.length > 0}
+				<Alert.Root variant="destructive">
+					<CircleAlert />
+					<Alert.Description>
+						{#each formErrors as error (error)}
+							<p>{error}</p>
+						{/each}
+					</Alert.Description>
+				</Alert.Root>
 			{/if}
-		</div>
-
-		<!-- 4. ข้อความแจ้งเตือนความผิดพลาด -->
-		{#if formErrors.length > 0}
-			<Alert.Root variant="destructive">
-				<CircleAlert />
-				<Alert.Description>
-					{#each formErrors as error (error)}
-						<p>{error}</p>
-					{/each}
-				</Alert.Description>
-			</Alert.Root>
 		{/if}
 	</div>
 
 	<!-- 5. ปุ่มดำเนินการ (sticky bottom + safe-area offset) -->
 	<div
-		class="sticky bottom-0 z-10 flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-backdrop-filter:bg-background/80 sm:flex-row sm:gap-4 sm:px-6"
+		class={[
+			'flex shrink-0 flex-col-reverse gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur supports-backdrop-filter:bg-background/80 sm:flex-row sm:gap-4 sm:px-6',
+			// The picker's own button sits just above: a pinned bar with only "ยกเลิก" would cover it.
+			!picksVolunteer && 'sticky bottom-0 z-10'
+		]}
 	>
 		{#if oncancel}
 			<Button
@@ -1104,13 +1125,15 @@
 				ยกเลิก
 			</Button>
 		{/if}
-		<Form.Button
-			disabled={$submitting || pending}
-			class="h-11 w-full bg-blue-700 hover:bg-blue-800 sm:flex-1"
-		>
-			<Save class="mr-2 h-4 w-4" />
-			บันทึกข้อมูล
-		</Form.Button>
+		{#if !picksVolunteer}
+			<Form.Button
+				disabled={$submitting || pending}
+				class="h-11 w-full bg-blue-700 hover:bg-blue-800 sm:flex-1"
+			>
+				<Save class="mr-2 h-4 w-4" />
+				บันทึกข้อมูล
+			</Form.Button>
+		{/if}
 	</div>
 </form>
 

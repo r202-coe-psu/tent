@@ -21,7 +21,8 @@ import {
 	restoreVolunteerWithGrant,
 	revokeCoordinatorGrant,
 	type ShelterVolunteerAccount,
-	type VolunteerAccountRemoval
+	type VolunteerAccountRemoval,
+	type PhoneViewer
 } from '$lib/server/user-service';
 import { canAccessVolunteerBackoffice, isShelterManager, isSystemAdmin } from '$lib/auth/roles';
 import { recordAuditedWrites } from '$lib/server/audit-log';
@@ -138,6 +139,20 @@ function coordinatorShelter(caller: Pick<Caller, 'roles'>, requested: unknown): 
 	return code;
 }
 
+/**
+ * The shelter a timed grant is issued in. SA in any shelter and the shelter's own manager may give
+ * one too (CR-221 decision 2026-12-23), under the same roles, identity check and 7-day limit as a
+ * coordinator; they must name the shelter. Everyone else is resolved as a coordinator.
+ */
+function grantShelter(caller: Pick<Caller, 'roles'>, requested: unknown): string {
+	const code = asString(requested);
+	if (isSystemAdmin(caller.roles) || (code && isShelterManager(caller.roles, code))) {
+		if (!code) throw new ServiceError('VALIDATION', 'shelter_code is required');
+		return code;
+	}
+	return coordinatorShelter(caller, requested);
+}
+
 /** The volunteer's own account already holds a coordinator grant in this shelter. */
 async function holdsGrantHere(
 	shelterCode: string,
@@ -156,18 +171,19 @@ async function holdsGrantHere(
  * A `volunteer_coordinator` gives a volunteer system access (#955, #879 item 2). Every rule is
  * enforced here, not in the UI: own shelter only (from the session), the coordinator roles (`COORDINATOR_GRANTABLE_CAPABILITIES`), identity
  * verified in this shelter, and a required expiry within
- * 7 days. Authorization runs first; the existing-account rules run in `grantCoordinatorRole`.
+ * 7 days. SA and the shelter's manager issue a timed grant here too, under the same rules
+ * ({@link grantShelter}); their permanent roles go through `/api/v1/users`. Authorization runs first; the existing-account rules run in `grantCoordinatorRole`.
  */
 export async function grantVolunteerAccessAsCoordinator(
 	caller: Pick<Caller, 'name' | 'roles'>,
 	input: CoordinatorGrantInput,
 	now: Date = new Date()
 ): Promise<{ created: boolean; unchanged: boolean; name: string }> {
-	const shelterCode = coordinatorShelter(caller, input.shelter_code);
+	const shelterCode = grantShelter(caller, input.shelter_code);
 
 	const role = input.role;
 	if (!isCoordinatorGrantableRole(role)) {
-		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
+		throw new ServiceError('FORBIDDEN', 'This role may not be granted with an expiry');
 	}
 	const expiryError = grantExpiryError(input.expires_on, now);
 	if (expiryError) throw new ServiceError('VALIDATION', expiryError);
@@ -207,13 +223,19 @@ export async function grantVolunteerAccessAsCoordinator(
 		granted_at: now.toISOString(),
 		...(verifiedBy ? { verified_by: verifiedBy } : {})
 	};
+	const viewer: PhoneViewer | undefined = isSystemAdmin(caller.roles)
+		? { kind: 'admin' }
+		: isShelterManager(caller.roles, shelterCode)
+			? { kind: 'manager', shelter_code: shelterCode }
+			: undefined;
 	if (input.restore === true) {
 		if (!volunteer.user_name) throw new ServiceError('VALIDATION', 'โปรไฟล์นี้ไม่มีบัญชีให้กู้คืน');
 		const { before, after, record } = await restoreVolunteerWithGrant({
 			name: volunteer.user_name,
 			volunteer_id: volunteerId,
 			password,
-			grant
+			grant,
+			viewer
 		});
 		await recordAuditedWrites(
 			{
@@ -239,7 +261,8 @@ export async function grantVolunteerAccessAsCoordinator(
 		phone: phone || null,
 		volunteer_id: volunteerId,
 		linked_user_name: volunteer.user_name ?? null,
-		grant
+		grant,
+		viewer
 	});
 }
 

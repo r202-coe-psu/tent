@@ -823,25 +823,28 @@ export const useReviewVolunteerIdentity = (queryClient: QueryClient) =>
 	createMutation(() => ({
 		mutationFn: ({
 			id,
+			shelterCode,
 			status,
 			notes,
 			acceptedFrom
 		}: {
 			id: string;
+			/** The profile's shelter; the active one when omitted. */
+			shelterCode?: string;
 			status: VerificationStatus;
 			notes?: string | null;
 			/** Accepting another shelter's result (CR-228 FR-8). */
 			acceptedFrom?: AcceptedFrom;
 		}) =>
-			volunteerRepository().reviewIdentity(
+			volunteerRepositoryFor(shelterCode).reviewIdentity(
 				id,
 				status,
 				authStore.user?.name ?? 'unknown',
 				notes,
 				acceptedFrom
 			),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+		onSuccess: (_result, { shelterCode }) => {
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll(shelterCode) });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
@@ -853,6 +856,7 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 	createMutation(() => ({
 		mutationFn: ({
 			id,
+			shelterCode,
 			skillCode,
 			status,
 			notes,
@@ -860,6 +864,8 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 			acceptedFrom
 		}: {
 			id: string;
+			/** The profile's shelter; the active one when omitted. */
+			shelterCode?: string;
 			skillCode: string;
 			status: VerificationStatus;
 			notes?: string | null;
@@ -867,7 +873,7 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 			/** Accepting another shelter's result (CR-228 FR-10). */
 			acceptedFrom?: AcceptedFrom;
 		}) =>
-			volunteerRepository().reviewSkill(
+			volunteerRepositoryFor(shelterCode).reviewSkill(
 				id,
 				skillCode,
 				status,
@@ -876,8 +882,8 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 				credentialReference,
 				acceptedFrom
 			),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+		onSuccess: (_result, { shelterCode }) => {
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll(shelterCode) });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });

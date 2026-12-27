@@ -15,6 +15,7 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
 	import * as RadioGroup from '$lib/components/ui/radio-group/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import * as Popover from '$lib/components/ui/popover/index.js';
@@ -29,7 +30,12 @@
 		roleOptionLabel,
 		type StaffCapability
 	} from '$lib/auth/roles';
-	import { MAX_GRANT_DAYS, grantExpiryLabel, grantExpiryRange } from '$lib/auth/role-grants';
+	import {
+		MAX_GRANT_DAYS,
+		grantExpiryLabel,
+		grantExpiryRange,
+		isCoordinatorGrantableRole
+	} from '$lib/auth/role-grants';
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { formatThaiDateTime, formatThaiShortDate } from '$lib/utils/date';
 	import { DeletionHistoryList } from '$lib/features/users';
@@ -75,6 +81,8 @@
 	/** FR-16: a role a shelter manager gave cannot be changed by a coordinator. */
 	const MANAGER_GIVEN_NOTE = 'ผู้จัดการศูนย์เป็นผู้ให้ แก้ไขได้ที่หน้าผู้ใช้งาน';
 
+	const NO_EXPIRY_NOTE = 'บทบาทนี้กำหนดวันหมดอายุไม่ได้';
+
 	const queryClient = useQueryClient();
 	let pending = $state(false);
 
@@ -88,6 +96,10 @@
 		const roles = authStore.user?.roles ?? [];
 		return !(isSystemAdmin(roles) || isShelterManager(roles, volunteer.shelter_code));
 	});
+	/** SA / SM may end the access on a chosen day instead of giving the role for good. */
+	let hasExpiry = $state(false);
+	/** A grant with an expiry: always for a coordinator, by the checkbox for SA / SM. */
+	const timed = $derived(limited || hasExpiry);
 	const roleChoices = $derived<readonly StaffCapability[]>(
 		limited ? COORDINATOR_GRANTABLE_CAPABILITIES : STAFF_CAPABILITIES
 	);
@@ -146,6 +158,9 @@
 	);
 	/** Empty until the grantor picks one: no role is preselected (#1072). */
 	let role = $state<StaffCapability | ''>('');
+	/** Roles that cannot carry an expiry: only a coordinator's role list can (the BFF's rule). */
+	const noExpiryRole = (capability: StaffCapability) =>
+		hasExpiry && !isCoordinatorGrantableRole(capability);
 	const pickedManagerRole = $derived(limited && role !== '' && permanentRoles.includes(role));
 	// A closed profile is reopened before it can be given access (CR-221 FR-21, FR-9).
 	const profileClosed = $derived(volunteer.status === 'inactive');
@@ -206,6 +221,7 @@
 		roleSeededFor = null;
 		password = loginPhone ?? '';
 		expiresOn = '';
+		hasExpiry = false;
 		confirmRevoke = null;
 		submitError = null;
 		passwordError = null;
@@ -217,6 +233,13 @@
 		roleSeededFor = volunteer._id;
 		if (!role) role = currentGrantRole(grants, roleChoices);
 	});
+
+	function setHasExpiry(next: boolean) {
+		hasExpiry = next;
+		expiresOn = '';
+		submitError = null;
+		if (role && noExpiryRole(role)) role = '';
+	}
 
 	async function submit() {
 		if (pending) return;
@@ -231,8 +254,8 @@
 			toast.error(ROLE_REQUIRED_MESSAGE);
 			return;
 		}
-		if (limited) {
-			await submitLimited();
+		if (timed) {
+			await submitTimed();
 			return;
 		}
 		if (restoring && deletedAccount) {
@@ -296,21 +319,24 @@
 		}
 	}
 
-	async function submitLimited() {
+	async function submitTimed() {
+		// SA / SM only know the profile's link, so they still send the phone password: should the
+		// account be gone, it is recreated with it (see `linkedAccountKnown`).
+		const keepsPassword = limited && accountExists;
 		const parsed = coordinatorAccessSchema.safeParse({
 			email,
-			password: accountExists ? '' : password,
+			password: keepsPassword ? '' : password,
 			role,
 			expires_on: expiresOn,
-			account_exists: accountExists,
-			restore: coordinatorDeleted !== null
+			account_exists: keepsPassword,
+			restore: restoring
 		});
 		if (!parsed.success) {
 			submitError = parsed.error.issues[0]?.message ?? 'กรุณาตรวจสอบข้อมูล';
 			toast.error(submitError);
 			return;
 		}
-		passwordError = accountExists ? null : volunteerPasswordError(parsed.data.password, loginPhone);
+		passwordError = keepsPassword ? null : volunteerPasswordError(parsed.data.password, loginPhone);
 		if (passwordError) {
 			toast.error(passwordError);
 			return;
@@ -521,7 +547,7 @@
 								<RadioGroup.Item
 									id={`volunteer-access-role-${volunteer._id}-${capability}`}
 									value={capability}
-									disabled={permanentRoles.includes(capability)}
+									disabled={permanentRoles.includes(capability) || noExpiryRole(capability)}
 								/>
 								<span class="flex min-w-0 flex-col">
 									<span>{roleOptionLabel(capability)}</span>
@@ -529,6 +555,8 @@
 										<span class="text-xs font-normal text-muted-foreground"
 											>{MANAGER_GIVEN_NOTE}</span
 										>
+									{:else if noExpiryRole(capability)}
+										<span class="text-xs font-normal text-muted-foreground">{NO_EXPIRY_NOTE}</span>
 									{/if}
 								</span>
 							</Label>
@@ -617,7 +645,33 @@
 				</div>
 			{/if}
 
-			{#if limited}
+			{#if !limited}
+				<div class="space-y-1">
+					<Label
+						for={`volunteer-access-has-expiry-${volunteer._id}`}
+						class="flex min-h-11 cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground"
+					>
+						<Checkbox
+							id={`volunteer-access-has-expiry-${volunteer._id}`}
+							checked={hasExpiry}
+							onCheckedChange={setHasExpiry}
+							disabled={pending}
+							aria-describedby={`volunteer-access-has-expiry-hint-${volunteer._id}`}
+						/>
+						กำหนดวันหมดอายุ
+					</Label>
+					<p
+						id={`volunteer-access-has-expiry-hint-${volunteer._id}`}
+						class="text-xs font-normal text-muted-foreground"
+					>
+						{hasExpiry
+							? 'ระบบถอนบทบาทนี้ให้เองเมื่อหมดอายุ บัญชียังอยู่'
+							: 'ไม่เลือก = สิทธิ์ถาวร ใช้ได้จนกว่าจะมีคนถอน'}
+					</p>
+				</div>
+			{/if}
+
+			{#if timed}
 				<div class="space-y-1.5">
 					<label
 						for={`volunteer-access-expiry-${volunteer._id}`}
@@ -644,7 +698,9 @@
 						</p>
 					{/if}
 					<p class="text-xs font-normal text-muted-foreground">
-						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ
+						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก{limited
+							? ' ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ'
+							: ' ผู้ประสานงานอาสาต่ออายุให้ได้'}
 					</p>
 				</div>
 
@@ -655,7 +711,7 @@
 			{#if blockedReason}
 				<p role="alert" class="text-sm font-medium text-destructive">{blockedReason}</p>
 			{/if}
-			{#if restoring && !limited && submitError}
+			{#if restoring && !timed && submitError}
 				<p role="alert" class="text-sm font-medium text-destructive">{submitError}</p>
 			{/if}
 
