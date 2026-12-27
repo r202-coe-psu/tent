@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import Check from '@lucide/svelte/icons/check';
 	import Globe from '@lucide/svelte/icons/globe';
 	import { resolve } from '$app/paths';
@@ -30,9 +31,11 @@
 		features: PortalFeatures;
 		/** Real signed-in username; keys the remembered department chip. */
 		username: string;
+		/** Shown instead of the plain "no menu" line when there is nothing to show (#1077). */
+		emptyNotice?: Snippet;
 	}
 
-	let { roles, selectedShelterCode, features, username }: Props = $props();
+	let { roles, selectedShelterCode, features, username, emptyNotice }: Props = $props();
 
 	const t = $derived(getTranslation(PORTAL_MENU_I18N, langState.current));
 
@@ -141,6 +144,8 @@
 		{#each views as department (department.id)}
 			<PortalDepartmentSection {department} {selectedShelterCode} />
 		{/each}
+	{:else if emptyNotice}
+		{@render emptyNotice()}
 	{:else}
 		<div
 			class="rounded-xl border border-slate-200/80 bg-white p-6 text-center text-base text-slate-600 shadow-2xs"
