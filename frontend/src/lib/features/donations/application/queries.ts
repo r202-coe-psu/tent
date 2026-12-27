@@ -24,6 +24,8 @@ import {
 } from '../data/public-tracking';
 import { fetchShelterNeeds } from '../data/public-needs';
 import { fetchDonationSlots } from '../data/public-slots';
+import { fetchDonationOverview } from '../data/donation-overview';
+import type { DayRange } from '../domain/donation-overview';
 import type { DonationSlotMode } from '$lib/features/operations';
 
 export const donationTrackingKeys = {
@@ -211,4 +213,27 @@ export function useRevealDonorContact() {
 		mutationFn: (ref: string) => fetchDonorContact(ref),
 		retry: false
 	}));
+}
+
+export const donationOverviewKeys = {
+	all: ['donations', 'overview'] as const,
+	range: (shelterCode: string, range: DayRange | null) =>
+		[...donationOverviewKeys.all, shelterCode, range?.from, range?.to] as const
+};
+
+/**
+ * The "ของบริจาค" overview tab. Refetched every minute: windows pass and donors book while the
+ * page is open, so "overdue" and "today" go stale without anyone touching it.
+ */
+export function useDonationOverview(shelterCode: () => string, range: () => DayRange | null) {
+	return createQuery(() => {
+		const code = shelterCode();
+		const days = range();
+		return {
+			queryKey: donationOverviewKeys.range(code, days),
+			queryFn: () => fetchDonationOverview(code, days!),
+			enabled: Boolean(code) && days !== null,
+			refetchInterval: 60_000
+		};
+	});
 }
