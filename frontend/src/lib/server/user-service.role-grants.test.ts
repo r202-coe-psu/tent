@@ -2,14 +2,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as couchAdmin from './couch-admin';
 import {
 	createOrMergeUser,
+	createUser,
 	deleteUser,
+	getSecurityQuestionChallenge,
 	grantCoordinatorRole,
 	readShelterVolunteerAccounts,
 	readVolunteerAccount,
+	resetUserPasswordByAdmin,
 	revokeCoordinatorGrant,
+	setupSecurityQuestionAndResetPassword,
 	updateUser,
+	verifySecurityQuestionAndResetPassword,
 	type CouchUserDoc
 } from './user-service';
+import { hashSecurityAnswer } from './security-questions';
 import type { RoleGrant } from '$lib/auth/role-grants';
 
 /** Saves that add no volunteer role never call it; the A1-7 cases pass their own. */
@@ -621,9 +627,256 @@ describe('coordinator role grants on _users (#955)', () => {
 			expect(db[key(EMAIL)].display_name).toBe('ใหม่');
 		});
 
-		it('lets a system admin close a volunteer account', async () => {
-			await updateUser(EMAIL, { active: false }, sa, noCheck);
-			expect(db[key(EMAIL)].active).toBe(false);
+		describe('closing an account takes its shelter roles back (CR A3-7, A3-8)', () => {
+			const permanent = 'SH002:medical_staff';
+
+			beforeEach(() =>
+				seed(EMAIL, {
+					roles: [...granted, 'shelter:SH002', permanent, 'some_other_role'],
+					role_grants: [grant(), grant('facility_staff')]
+				})
+			);
+
+			it('lets a system admin close the account and drops every role and grant of every shelter', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				const after = db[key(EMAIL)];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual(['some_other_role']);
+				expect(after.role_grants).toEqual([]);
+				expect(after.shelter_id).toBeNull();
+				// Both shelters stay recorded so the edge replicas learn of the revocation (CR-171).
+				expect(after.edge_shelters).toEqual(expect.arrayContaining(['SH001', 'SH002']));
+			});
+
+			it('writes one role_grant.revoked audit per role, a permanent one too, with the cause', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				const revoked = audits().map((a) => ({
+					db: a.db,
+					reason: a.reason,
+					role: (a.context as { role: string }).role,
+					cause: (a.context as { cause?: string }).cause,
+					actor: (a.context as { actor: string }).actor
+				}));
+				expect(revoked).toHaveLength(3);
+				expect(revoked).toEqual(
+					expect.arrayContaining([
+						{
+							db: 'shelter_sh001',
+							reason: 'role_grant.revoked',
+							role: 'kitchen_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						},
+						{
+							db: 'shelter_sh001',
+							reason: 'role_grant.revoked',
+							role: 'facility_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						},
+						{
+							db: 'shelter_sh002',
+							reason: 'role_grant.revoked',
+							role: 'medical_staff',
+							cause: 'account_disabled',
+							actor: 'sa01'
+						}
+					])
+				);
+			});
+
+			it('drops the roles sent in the same save instead of keeping them', async () => {
+				await updateUser(EMAIL, { active: false, roles: granted }, sa, noCheck);
+				expect(db[key(EMAIL)].roles).toEqual([]);
+			});
+
+			it('does not give the roles back when the account is opened again', async () => {
+				await updateUser(EMAIL, { active: false }, sa, noCheck);
+				written.length = 0;
+				await updateUser(EMAIL, { active: true }, sa, noCheck);
+				expect(db[key(EMAIL)].active).toBe(true);
+				expect(db[key(EMAIL)].roles).toEqual(['some_other_role']);
+				expect(audits()).toEqual([]);
+			});
+
+			it('leaves a save of an account that is already closed alone', async () => {
+				seed(EMAIL, { roles: granted, role_grants: [grant()], active: false });
+				await updateUser(EMAIL, { display_name: 'ใหม่' }, sa, noCheck);
+				expect(db[key(EMAIL)].roles).toEqual(granted);
+				expect(audits()).toEqual([]);
+			});
+
+			it('takes the roles off a closed staff account too, closed by its manager', async () => {
+				seed('staff@example.com', { personnel_type: 'staff', roles: granted });
+				await updateUser('staff@example.com', { active: false }, sm, noCheck);
+				expect(db[key('staff@example.com')].active).toBe(false);
+				expect(db[key('staff@example.com')].roles).toEqual([]);
+				expect(audits().map((a) => (a.context as { cause?: string; actor: string }).actor)).toEqual(
+					['sm01', 'sm01']
+				);
+			});
+
+			it('takes only its own shelter off when a manager closes a staff account', async () => {
+				const other = ['shelter:SH002', 'SH002:medical_staff'];
+				const otherGrant = grant('medical_staff', { shelter_code: 'SH002' });
+				seed('staff@example.com', {
+					personnel_type: 'staff',
+					roles: [...granted, ...other, 'some_other_role'],
+					role_grants: [grant(), otherGrant]
+				});
+				await updateUser('staff@example.com', { active: false }, sm, noCheck);
+				const after = db[key('staff@example.com')];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual([...other, 'some_other_role']);
+				expect(after.role_grants).toEqual([otherGrant]);
+				expect(after.shelter_id).toBe('SH002');
+				expect(after.edge_shelters).toEqual(expect.arrayContaining(['SH001', 'SH002']));
+				expect(audits().map((a) => a.db)).toEqual(['shelter_sh001', 'shelter_sh001']);
+			});
+
+			it('does not let a manager change other shelters through the roles of a closing save', async () => {
+				const other = ['shelter:SH002', 'SH002:medical_staff'];
+				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, ...other] });
+				await updateUser('staff@example.com', { active: false, roles: granted }, sm, noCheck);
+				expect(db[key('staff@example.com')].roles).toEqual(other);
+			});
+
+			it('lets a system admin clear a closed account by reopening and closing it (A3-10)', async () => {
+				seed('staff@example.com', {
+					personnel_type: 'staff',
+					active: false,
+					roles: [...granted, 'shelter:SH002', permanent],
+					role_grants: [grant()]
+				});
+				await updateUser('staff@example.com', { active: true }, sa, noCheck);
+				await updateUser('staff@example.com', { active: false }, sa, noCheck);
+				const after = db[key('staff@example.com')];
+				expect(after.active).toBe(false);
+				expect(after.roles).toEqual([]);
+				expect(after.role_grants).toEqual([]);
+				expect(audits().map((a) => a.db)).toEqual(
+					expect.arrayContaining(['shelter_sh001', 'shelter_sh002'])
+				);
+			});
+
+			describe('a closed account cannot sign in (CR-221 A3-7)', () => {
+				const STAFF = 'staff@example.com';
+				const question = {
+					question_id: 'high_school',
+					...hashSecurityAnswer('โรงเรียน'),
+					set_at: '2026-12-01T00:00:00.000Z'
+				};
+				const seedStaff = (doc: Partial<FakeUserDoc> = {}) =>
+					seed(STAFF, {
+						personnel_type: 'staff',
+						roles: [...granted, 'shelter:SH002', permanent],
+						security_question: question,
+						...doc
+					});
+
+				it('replaces the password, keeping no old hash or salt, whoever closes it', async () => {
+					const passwords = [];
+					for (const caller of [sm, sa]) {
+						seedStaff();
+						await updateUser(STAFF, { active: false }, caller, noCheck);
+						const after = db[key(STAFF)];
+						expect(after.password).toMatch(/^[0-9a-f]{64}$/);
+						expect(after).not.toHaveProperty('salt');
+						passwords.push(after.password);
+					}
+					expect(passwords[0]).not.toBe(passwords[1]);
+				});
+
+				it('wins over a password sent in the same save', async () => {
+					seedStaff();
+					await updateUser(STAFF, { active: false, password: 'Known-Pass-123!' }, sa, noCheck);
+					expect(db[key(STAFF)].password).toMatch(/^[0-9a-f]{64}$/);
+				});
+
+				it('does not touch the password of a save that closes nothing', async () => {
+					seedStaff();
+					await updateUser(STAFF, { active: true, display_name: 'ใหม่' }, sa, noCheck);
+					expect(db[key(STAFF)]).toMatchObject({ salt: 'keep-salt', derived_key: 'keep-me' });
+					expect(db[key(STAFF)]).not.toHaveProperty('password');
+				});
+
+				it('locks an account created closed', async () => {
+					await createUser({
+						name: STAFF,
+						password: 'Known-Pass-123!',
+						display_name: 'เจ้าหน้าที่',
+						roles: [],
+						active: false
+					});
+					expect(db[key(STAFF)].password).toMatch(/^[0-9a-f]{64}$/);
+				});
+
+				it('refuses every way to set a new password while closed, writing nothing', async () => {
+					seedStaff({ active: false });
+					const before = JSON.stringify(db);
+					const attempts = [
+						updateUser(STAFF, { password: 'Known-Pass-123!' }, sa, noCheck),
+						resetUserPasswordByAdmin(STAFF, sa),
+						verifySecurityQuestionAndResetPassword(
+							STAFF,
+							question.question_id,
+							'โรงเรียน',
+							'Known-Pass-123!'
+						),
+						setupSecurityQuestionAndResetPassword({
+							username: STAFF,
+							new_password: 'Known-Pass-123!',
+							question_id: question.question_id,
+							raw_answer: 'โรงเรียน'
+						})
+					];
+					for (const attempt of attempts) {
+						await expect(attempt).rejects.toMatchObject({ code: 'VALIDATION' });
+					}
+					expect(JSON.stringify(db)).toBe(before);
+				});
+
+				it('answers the public forgot-password question like an account that does not exist', async () => {
+					seedStaff({ active: false });
+					expect(await getSecurityQuestionChallenge(STAFF)).toEqual(
+						await getSecurityQuestionChallenge('nobody@example.com')
+					);
+				});
+
+				it('lets the password be set again once the account is open', async () => {
+					seedStaff({ active: false });
+					await updateUser(STAFF, { active: true }, sa, noCheck);
+					await verifySecurityQuestionAndResetPassword(
+						STAFF,
+						question.question_id,
+						'โรงเรียน',
+						'Known-Pass-123!'
+					);
+					expect(db[key(STAFF)].password).toBe('Known-Pass-123!');
+
+					seedStaff({ active: false });
+					await updateUser(STAFF, { active: true, password: 'Known-Pass-123!' }, sa, noCheck);
+					expect(db[key(STAFF)]).toMatchObject({ active: true, password: 'Known-Pass-123!' });
+				});
+
+				it('refuses to close the last system admin who can sign in', async () => {
+					seed('sa01', { personnel_type: 'staff', roles: ['system_admin'] });
+					seed('sa02', { personnel_type: 'staff', roles: ['system_admin'], active: false });
+					await expect(updateUser('sa01', { active: false }, sa, noCheck)).rejects.toMatchObject({
+						code: 'FORBIDDEN'
+					});
+					expect(db[key('sa01')].active).toBe(true);
+					seed('sa02', { personnel_type: 'staff', roles: ['system_admin'] });
+					await updateUser('sa01', { active: false }, sa, noCheck);
+					expect(db[key('sa01')].active).toBe(false);
+				});
+			});
+
+			it('keeps a role that is not a shelter capability on a closed account', async () => {
+				seed('staff@example.com', { personnel_type: 'staff', roles: [...granted, 'SH001:other'] });
+				await updateUser('staff@example.com', { active: false }, sa, noCheck);
+				expect(db[key('staff@example.com')].roles).toEqual(['SH001:other']);
+			});
 		});
 
 		it('leaves a staff account to its manager as before', async () => {

@@ -82,12 +82,11 @@
 					</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
-					<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>
+					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>
 						{t.householdStatus[household.status] ?? household.status}
 					</span>
 					<span
-						class={PROFILE_CHIP_CLASS}
-						style={isHead ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate}
+						class={[PROFILE_CHIP_CLASS, isHead ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate]}
 					>
 						{isHead ? t.roleHead : t.roleMember}
 					</span>

@@ -40,6 +40,8 @@
 		page.url.searchParams.get('tab') === 'history' ? 'history' : 'form'
 	);
 	let ticket = $state<BookingTicketModel | null>(null);
+	// Whether `ticket` was saved on this device; storage can be unavailable.
+	let ticketStored = false;
 
 	let shelters = $state<(PublicShelterCardModel & { available: number | null })[]>([]);
 	let loadError = $state(false);
@@ -180,7 +182,11 @@
 			<TicketHistory
 				onNewBooking={handleNewBooking}
 				onTicketsChange={() => {
-					storedTicketsCount = getStoredTickets().length;
+					const stored = getStoredTickets();
+					storedTicketsCount = stored.length;
+					// A slip removed in the list must not stay on the first tab with the name (#1516).
+					// One that was never saved has no other copy, so it stays on screen.
+					if (ticketStored && !stored.some((s) => s.code === ticket?.code)) ticket = null;
 				}}
 			/>
 		</div>
@@ -227,9 +233,11 @@
 				<BookingForm
 					{shelters}
 					initialShelterCode={data.shelterCode}
-					onbooked={(t) => {
-						ticket = t;
-						storedTicketsCount = getStoredTickets().length;
+					onbooked={(booked) => {
+						const stored = getStoredTickets();
+						ticket = booked;
+						ticketStored = stored.some((s) => s.code === booked.code);
+						storedTicketsCount = stored.length;
 					}}
 				/>
 			{/key}

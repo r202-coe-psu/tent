@@ -46,7 +46,7 @@
 	import { hasPendingControlledSkill, identityVerificationStatus } from '../domain/verification';
 	import { skillMatches } from '../domain/skill-catalog';
 	import { matchesVolunteerSearch, volunteerSearchFields } from '../domain/volunteer-search';
-	import { hasVolunteerAccount, volunteerAccessStatus } from '../domain/volunteer-access-status';
+	import { matchesAccountFilter, volunteerAccessStatus } from '../domain/volunteer-access-status';
 	import type { PersonnelType, Volunteer, VolunteerSource } from '../domain/volunteer.schema';
 	import type { ShiftAssignment, ShiftAssignmentStatus } from '../domain/shift-assignment.schema';
 
@@ -147,8 +147,9 @@
 		if (sourceFilter) list = list.filter((v) => v.source === sourceFilter);
 		if (personnelTypeFilter) list = list.filter((v) => v.personnel_type === personnelTypeFilter);
 		if (accountFilter) {
-			const want = accountFilter === 'has_account';
-			list = list.filter((v) => hasVolunteerAccount(volunteerAccessStatus(v, accounts)) === want);
+			list = list.filter((v) =>
+				matchesAccountFilter(volunteerAccessStatus(v, accounts), accountFilter)
+			);
 		}
 		if (shiftStatusFilter) {
 			list = list.filter((v) => attendanceByVolunteer.get(v._id)?.status === shiftStatusFilter);
@@ -275,6 +276,26 @@
 				? volunteersQuery.error.message
 				: 'เกิดข้อผิดพลาด'}
 		</p>
+	{:else if accountFilter && canReadAccounts && !accounts}
+		<!-- Without the accounts the filter would answer wrongly, so say why there is no list. -->
+		{#if accountsQuery.isError}
+			<div
+				role="alert"
+				class="flex flex-col items-start gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive"
+			>
+				<p>โหลดข้อมูลบัญชีไม่สำเร็จ จึงยังกรองตามบัญชีไม่ได้</p>
+				<Button variant="outline" size="sm" onclick={() => accountsQuery.refetch()}>
+					ลองอีกครั้ง
+				</Button>
+			</div>
+		{:else}
+			<p
+				role="status"
+				class="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground"
+			>
+				กำลังโหลดข้อมูลบัญชี…
+			</p>
+		{/if}
 	{:else if filteredVolunteers.length === 0}
 		<div
 			class="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border py-16 text-center text-muted-foreground"

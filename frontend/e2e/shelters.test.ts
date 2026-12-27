@@ -1096,7 +1096,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 			.filter({ hasText: 'กรุณาระบุชื่อที่จอดรถ' });
 		await nameError.scrollIntoViewIfNeeded();
 		await expect(nameError).toBeVisible();
-		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
+		await expect(page.locator('#tab-service-points')).toHaveAccessibleName(/มีข้อมูลที่ต้องแก้ไข/);
 		expect(getPatchBody()).toBeNull();
 	});
 
@@ -1173,7 +1173,7 @@ test.describe('Shelter Form — parking points (#1352)', () => {
 		const dupError = page.getByTestId('parking-vehicles-0').getByRole('alert');
 		await dupError.scrollIntoViewIfNeeded();
 		await expect(dupError).toHaveText('ประเภทรถซ้ำในจุดเดียวกัน');
-		await expect(page.locator('#tab-service-points')).toContainText('มีข้อมูลที่ต้องแก้ไข');
+		await expect(page.locator('#tab-service-points')).toHaveAccessibleName(/มีข้อมูลที่ต้องแก้ไข/);
 		expect(getPatchBody()).toBeNull();
 	});
 });
@@ -1203,4 +1203,58 @@ test.describe('Shelter Form — Tab navigation', () => {
 		await expect(page.locator('#tab-site')).toBeFocused();
 		await expect(page.locator('#panel-site')).toBeVisible();
 	});
+
+	test('create form on a phone: no tab name is cut off and Save stays reachable', async ({
+		page
+	}) => {
+		await injectSession(page, SA, sessions[SA.name]);
+		await page.setViewportSize({ width: 320, height: 640 });
+		await page.goto('http://localhost:4173/back-office/shelters/create');
+		await expect(page.getByRole('tab')).toHaveCount(5);
+		await expect(page.getByRole('button', { name: 'บันทึกข้อมูล' })).toBeVisible();
+
+		for (const width of [320, 375, 480, 640]) {
+			await page.setViewportSize({ width, height: 640 });
+			const cutOff = await page.getByRole('tab').evaluateAll((tabs) =>
+				tabs
+					.filter((tab) => {
+						const label = tab.querySelector('.truncate')!;
+						return label.scrollWidth > label.clientWidth;
+					})
+					.map((tab) => tab.id)
+			);
+			expect(cutOff, `cut off at ${width}px`).toEqual([]);
+		}
+	});
+
+	for (const area of ['system-management', 'back-office']) {
+		test(`${area}: the pinned title and tabs leave no gap under the top bars`, async ({ page }) => {
+			await injectSession(page, SA, sessions[SA.name]);
+			await page.goto(`/${area}/shelters/create`);
+			await expect(page.getByRole('tab')).toHaveCount(5, { timeout: 15_000 });
+			for (const width of [700, 834, 1023, 1024, 1280]) {
+				await page.setViewportSize({ width, height: 700 });
+				await page.evaluate(() => window.scrollTo(0, 700));
+				// What is painted from the top of the page down to the tabs must all be pinned.
+				await expect
+					.poll(
+						() =>
+							page.evaluate(() => {
+								const x =
+									document.querySelector('#shelter-form')!.getBoundingClientRect().left + 40;
+								const end = document.querySelector('[role="tablist"]')!.getBoundingClientRect().top;
+								const loose: number[] = [];
+								for (let y = 2; y < end; y += 4) {
+									let el = document.elementFromPoint(x, y);
+									while (el && getComputedStyle(el).position !== 'sticky') el = el.parentElement;
+									if (!el) loose.push(y);
+								}
+								return loose;
+							}),
+						{ message: `scrolling content shows through at ${width}px` }
+					)
+					.toEqual([]);
+			}
+		});
+	}
 });

@@ -91,7 +91,6 @@
 		collectMemberRuleIssues,
 		dormFieldsFor,
 		formatPersonName,
-		hasMedicalInput,
 		type HousingType,
 		type HouseholdVehicle,
 		type PetGroup
@@ -387,7 +386,6 @@
 		consentBlock !== null &&
 			members.some((m) => !consent?.consentedKeys?.includes(memberFormKey(m)))
 	);
-	const consentHasMedicalInput = $derived(members.some(hasMedicalInput));
 	let household = $state<UnifiedRegistrationInput['household']>(
 		untrack(() => restoredDraft?.household ?? buildInitialHousehold())
 	);
@@ -447,7 +445,7 @@
 				: null
 	});
 	const acknowledgement = $derived(consentAcknowledgement?.(visibleHousehold));
-	/** FR-11/FR-22: C1 (and the pre-register acknowledgement) must be ticked to submit. */
+	/** FR-11/FR-22: required consents (and the pre-register acknowledgement) must be ticked to submit. */
 	const consentBlocksSubmit = $derived(
 		consentActive &&
 			(!consentBlock!.canConfirm || (acknowledgement !== undefined && !acknowledgement.checked))
@@ -3087,7 +3085,6 @@
 						{#if consentActive && consentBlock}
 							<ConsentBlock
 								block={consentBlock}
-								hasMedicalInput={consentHasMedicalInput}
 								disabled={fieldsLocked}
 								{acknowledgement}
 								needId={consentNeedId}
@@ -3125,7 +3122,11 @@
 							{#if wizardState.step === 'review' && consentBlocksSubmit}
 								<p class="flex items-center gap-1.5 font-semibold text-slate-700" role="status">
 									<CircleAlert class="size-4 shrink-0 text-amber-600" aria-hidden="true" />
-									{tw.consentNeedFirst}
+									{acknowledgement && !acknowledgement.checked
+										? acknowledgement.needMessage
+										: consentBlock?.missing === 'health'
+											? tw.consentNeedHealth
+											: tw.consentNeedFirst}
 								</p>
 							{:else if channel === 'onsite'}
 								<p class="text-slate-500 tabular-nums">{onsiteFooterSummary}</p>
@@ -3335,7 +3336,6 @@
 				{#if consentActive && consentBlock}
 					<ConsentBlock
 						block={consentBlock}
-						hasMedicalInput={consentHasMedicalInput}
 						disabled={fieldsLocked}
 						{acknowledgement}
 						needId={consentNeedId}

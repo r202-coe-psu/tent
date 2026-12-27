@@ -241,6 +241,38 @@
 	--domain-pr-border: #fef08a;
 	--domain-pr-text: #713f12;
 
+	/* Tab colours: tell the tabs of one page apart; not a work domain or a status.
+	   base = accent, tint = panel fill, border = panel edge, soft = idle icon tile. */
+	--tab-sky: #0369a1;
+	--tab-sky-tint: #f0f9ff;
+	--tab-sky-border: #bae6fd;
+	--tab-sky-soft: #e0f2fe;
+
+	--tab-rose: #be123c;
+	--tab-rose-tint: #fff1f2;
+	--tab-rose-border: #fecdd3;
+	--tab-rose-soft: #ffe4e6;
+
+	--tab-teal: #0f766e;
+	--tab-teal-tint: #f0fdfa;
+	--tab-teal-border: #99f6e4;
+	--tab-teal-soft: #ccfbf1;
+
+	--tab-amber: #b45309;
+	--tab-amber-tint: #fffbeb;
+	--tab-amber-border: #fde68a;
+	--tab-amber-soft: #fef3c7;
+
+	--tab-violet: #6d28d9;
+	--tab-violet-tint: #f5f3ff;
+	--tab-violet-border: #ddd6fe;
+	--tab-violet-soft: #ede9fe;
+
+	--tab-slate: #334155;
+	--tab-slate-tint: #f8fafc;
+	--tab-slate-border: #cbd5e1;
+	--tab-slate-soft: #f1f5f9;
+
 	/* Onsite station families — station PAGES only (portal tiles keep the department colour).
 	   Keep in sync with baseStation in $lib/tokens/colors.ts — unit-tested. Never a status colour. */
 	--station-1: #124481;
@@ -468,6 +500,30 @@
 	--color-domain-pr-subtle: var(--domain-pr-subtle);
 	--color-domain-pr-border: var(--domain-pr-border);
 	--color-domain-pr-text: var(--domain-pr-text);
+	--color-tab-sky: var(--tab-sky);
+	--color-tab-sky-tint: var(--tab-sky-tint);
+	--color-tab-sky-border: var(--tab-sky-border);
+	--color-tab-sky-soft: var(--tab-sky-soft);
+	--color-tab-rose: var(--tab-rose);
+	--color-tab-rose-tint: var(--tab-rose-tint);
+	--color-tab-rose-border: var(--tab-rose-border);
+	--color-tab-rose-soft: var(--tab-rose-soft);
+	--color-tab-teal: var(--tab-teal);
+	--color-tab-teal-tint: var(--tab-teal-tint);
+	--color-tab-teal-border: var(--tab-teal-border);
+	--color-tab-teal-soft: var(--tab-teal-soft);
+	--color-tab-amber: var(--tab-amber);
+	--color-tab-amber-tint: var(--tab-amber-tint);
+	--color-tab-amber-border: var(--tab-amber-border);
+	--color-tab-amber-soft: var(--tab-amber-soft);
+	--color-tab-violet: var(--tab-violet);
+	--color-tab-violet-tint: var(--tab-violet-tint);
+	--color-tab-violet-border: var(--tab-violet-border);
+	--color-tab-violet-soft: var(--tab-violet-soft);
+	--color-tab-slate: var(--tab-slate);
+	--color-tab-slate-tint: var(--tab-slate-tint);
+	--color-tab-slate-border: var(--tab-slate-border);
+	--color-tab-slate-soft: var(--tab-slate-soft);
 	--color-station-1: var(--station-1);
 	--color-station-1-strong: var(--station-1-strong);
 	--color-station-1-subtle: var(--station-1-subtle);

@@ -32,7 +32,11 @@
 	const PageIcon = $derived(currentPageNode?.icon ?? Building);
 </script>
 
-<div class="flex w-full flex-1 flex-col items-stretch bg-muted/30 text-foreground lg:flex-row">
+<!-- Below lg the mobile bar covers the page header (both pin at the top), so only its height is
+     taken; the back-office default stacks the two. -->
+<div
+	class="flex w-full flex-1 flex-col items-stretch bg-muted/30 text-foreground max-lg:[--bo-sticky-top:var(--bo-mobile-nav-height)] lg:flex-row"
+>
 	<SystemManagementNavbar />
 	<div class="flex w-full min-w-0 flex-1 flex-col">
 		<header

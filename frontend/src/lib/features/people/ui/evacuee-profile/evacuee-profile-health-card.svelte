@@ -110,7 +110,7 @@
 				{#if allergyLabels.length}
 					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each allergyLabels as label (label)}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.amber}>
+							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.amber]}>
 								<TriangleAlert class="size-3" aria-hidden="true" />
 								{label}
 							</span>
@@ -126,7 +126,7 @@
 				<div class="col-span-full min-w-0">
 					<span class="block text-[13px] font-medium text-[#64748B]">{t.careTrack}</span>
 					<span class="mt-1.5 flex flex-wrap gap-2">
-						<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>{t.fastTrack}</span>
+						<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.rose]}>{t.fastTrack}</span>
 					</span>
 				</div>
 			{/if}
@@ -135,7 +135,7 @@
 					<span class="block text-[13px] font-medium text-[#64748B]">{t.ewar}</span>
 					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each [...new Set(screening!.symptoms)] as sym (sym)}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
+							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.rose]}>
 								{ewarSymptomLabel(sym, langState.current)}
 							</span>
 						{/each}
@@ -176,7 +176,7 @@
 				{#if vulnerableGroupLabels.length > 0}
 					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each vulnerableGroupLabels as label (label)}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.rose}>
+							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.rose]}>
 								{label}
 							</span>
 						{/each}
@@ -192,7 +192,7 @@
 				{#if specialNeeds.length > 0}
 					<span class="mt-1.5 flex flex-wrap gap-2">
 						{#each specialNeeds as need (need)}
-							<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>{need}</span>
+							<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>{need}</span>
 						{/each}
 					</span>
 				{:else}
