@@ -31,7 +31,9 @@ vi.mock('$lib/server/couch-admin', () => ({ adminRaw: state.admin }));
 import {
 	applyPublicScheduleAction,
 	readPublicVolunteerSchedule,
-	releaseJobQuota
+	releaseJobQuota,
+	shelterRefs,
+	shelterRefsStrict
 } from './public-schedule-action';
 
 const volunteer = {
@@ -294,4 +296,18 @@ describe('releaseJobQuota ledger (CR-220)', () => {
 			expect(stored()).toMatchObject({ status, slots_confirmed: 1, slots_remaining: 1 });
 		}
 	);
+});
+
+describe('the shelter registry cannot be read', () => {
+	beforeEach(() => {
+		state.admin.mockResolvedValue({ status: 500, data: { error: 'internal' } });
+	});
+
+	it('leaves the public portal with the seeded SH001', async () => {
+		expect((await shelterRefs()).map((ref) => ref.code)).toEqual(['SH001']);
+	});
+
+	it('is an error for a caller that asks strictly', async () => {
+		await expect(shelterRefsStrict()).rejects.toMatchObject({ code: 'INTERNAL' });
+	});
 });

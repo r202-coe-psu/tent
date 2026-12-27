@@ -243,11 +243,11 @@ describe('executePublicFamilyRegistration (#254)', () => {
 	it('hides members from search when C3 is unticked (FR-30)', async () => {
 		const result = await executePublicFamilyRegistration(sampleInput(), {
 			shelterCode: 'SH001',
-			consent: webConsentBody(2, { health: false, search_visible: false })
+			consent: webConsentBody(2, { search_visible: false })
 		});
 
 		for (const evacuee of result.evacuees) {
-			expect(evacuee.consent).toMatchObject({ mode: 'full', health: false, channel: 'web' });
+			expect(evacuee.consent).toMatchObject({ mode: 'full', health: true, channel: 'web' });
 			expect(evacuee.privacy.search_excluded).toBe(true);
 		}
 	});

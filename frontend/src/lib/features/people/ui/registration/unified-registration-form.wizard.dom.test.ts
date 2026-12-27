@@ -562,3 +562,81 @@ describe('UnifiedRegistrationForm — onsite member editor state', () => {
 		);
 	});
 });
+
+describe('UnifiedRegistrationForm — wizard review footer consent notice (#1644)', () => {
+	it('shows the Group A acknowledgement message before C1/C2 notices when Group A is unticked', async () => {
+		const ackNeed = 'กรุณากดยืนยันการรับทราบเงื่อนไขและมาตรการด้านความปลอดภัยของศูนย์พักพิง';
+		let ackChecked = false;
+		const renderWithAck = () => {
+			instance = mount(UnifiedRegistrationFormHarness, {
+				target: document.body,
+				props: {
+					client: new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+					wizard: true,
+					channel: 'public',
+					includeVehiclesAssets: false,
+					onsubmit: vi.fn(),
+					consent: { channel: 'web', staff: null },
+					consentAcknowledgement: () => ({
+						checked: ackChecked,
+						onchange: (value: boolean) => {
+							ackChecked = value;
+						},
+						text: 'รับทราบและจะปฏิบัติตามกฎความปลอดภัยของศูนย์',
+						needMessage: ackNeed
+					}),
+					initialMembers: [{ ...blankUnifiedMember(), first_name: 'สมหญิง', phone: '0812345678' }],
+					initialHousehold: {
+						address_no: '9/9',
+						subdistrict: 'คอหงส์',
+						district: 'หาดใหญ่',
+						province: 'สงขลา',
+						postal_code: '90110'
+					}
+				}
+			});
+			flushSync();
+		};
+
+		renderWithAck();
+		await walkTo('ตรวจสอบและยืนยัน');
+
+		const footerStatus = () =>
+			document
+				.querySelector('[data-testid="wizard-footer"] [role="status"]')
+				?.textContent?.trim() ?? null;
+		const submit = () =>
+			document.querySelector<HTMLButtonElement>(
+				'[data-testid="wizard-footer"] button[type="submit"]'
+			);
+
+		expect(submit()?.disabled).toBe(true);
+		expect(footerStatus()).toBe(ackNeed);
+
+		// Once Group A is acknowledged, unticking health shows the health notice and unticking main shows the terms notice.
+		unmount(instance!);
+		instance = null;
+		document.body.innerHTML = '';
+		ackChecked = true;
+		renderWithAck();
+		await walkTo('ตรวจสอบและยืนยัน');
+
+		expect(submit()?.disabled).toBe(false);
+		expect(footerStatus()).toBeNull();
+
+		const checkboxes = [
+			...document.querySelectorAll<HTMLButtonElement>('section [role="checkbox"]')
+		];
+		const mainCheckbox = checkboxes[1];
+		const healthCheckbox = checkboxes[2];
+
+		await click(healthCheckbox);
+		expect(submit()?.disabled).toBe(true);
+		expect(footerStatus()).toBe('กรุณายินยอมให้เก็บข้อมูลสุขภาพก่อนบันทึก');
+
+		await click(healthCheckbox);
+		await click(mainCheckbox);
+		expect(submit()?.disabled).toBe(true);
+		expect(footerStatus()).toBe('กรุณายอมรับข้อตกลงและนโยบายความเป็นส่วนตัวก่อนบันทึก');
+	});
+});

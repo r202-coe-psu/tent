@@ -180,8 +180,27 @@ describe('VolunteerCard account badge when the role here ended', () => {
 		expect(badge).toContain('เจ้าหน้าที่คลัง');
 		expect(badge).not.toContain('เคยเป็น');
 		expect(badge).toContain('ถูกถอนเพราะปิดโปรไฟล์');
+		expect(badge).toContain('เมื่อ 2/11/2569');
 		expect(badge).not.toContain('vol@example.com');
 		expect(byTestId('volunteer-account-ended')!.className).toContain('text-red-700');
+	});
+});
+
+describe('VolunteerCard login name (#1612)', () => {
+	it.each<[string, VolunteerAccessStatus]>([
+		['active', { kind: 'active', loginName: 'vol@example.com', roles: [grantRole] }],
+		['lapsed', { kind: 'lapsed', loginName: 'vol@example.com', lastEnded: null }],
+		['deactivated', { kind: 'deactivated', loginName: 'vol@example.com', roles: [] }]
+	])('shows it once, with the person, for a(n) %s account', async (_kind, status) => {
+		await render(status);
+		const personCell = document.body.querySelector('td')!;
+		expect(personCell.contains(byTestId('volunteer-login-name'))).toBe(true);
+		expect(document.body.textContent!.split('vol@example.com')).toHaveLength(2);
+	});
+
+	it('shows nothing without an account', async () => {
+		await render({ kind: 'none' });
+		expect(byTestId('volunteer-login-name')).toBeNull();
 	});
 });
 
