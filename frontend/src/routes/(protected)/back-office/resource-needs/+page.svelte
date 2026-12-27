@@ -34,7 +34,7 @@
 
 <StaffPageShell
 	title="วิเคราะห์ความต้องการ"
-	description="ประเมินความต้องการทรัพยากรตามมาตรฐาน Sphere แบบรายวัน คำนวณจากยอดผู้พักพิงและตัวคูณมาตรฐานดำรงชีพ"
+	description="ดูว่าน้ำ ห้องน้ำ ที่พัก และอาสาสมัครเพียงพอกับจำนวนผู้พักพิงในแต่ละวันหรือไม่"
 	actions={canOpenParameters ? parametersButton : undefined}
 >
 	<ResourceNeedsDashboard />

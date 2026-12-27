@@ -101,6 +101,6 @@ describe('SphereParametersSheet', () => {
 	it('offers the first master profile to a system admin when none exists', async () => {
 		state.masters = [];
 		await render({ isSA: true, canEditOverride: true });
-		expect(button('สร้าง Master Profile แรก')).toBeDefined();
+		expect(button('สร้างชุดค่ามาตรฐานชุดแรก')).toBeDefined();
 	});
 });

@@ -84,8 +84,8 @@
 		<table class="w-full table-fixed text-sm">
 			<thead class="bg-muted/50 text-muted-foreground">
 				<tr>
-					<th class="w-[70%] px-4 py-3 text-left font-semibold">รายการ (Item)</th>
-					<th class="w-[30%] px-4 py-3 text-center font-semibold">ค่ากำหนด (Value)</th>
+					<th class="w-[70%] px-4 py-3 text-left font-semibold">รายการ</th>
+					<th class="w-[30%] px-4 py-3 text-center font-semibold">ค่ากำหนด</th>
 				</tr>
 			</thead>
 			<tbody>

@@ -56,13 +56,13 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 
 		await test.step('SA creates a new master profile (saved but not promoted)', async () => {
 			await switchAccount(page, scenario.sa);
-			await page.getByRole('button', { name: 'สร้าง Master Profile', exact: true }).click();
-			const dialog = page.getByRole('dialog', { name: 'Master SOP Profile ใหม่' });
-			await dialog.getByLabel(/ชื่อ Master Profile/).fill(name);
+			await page.getByRole('button', { name: 'สร้างชุดค่ามาตรฐาน', exact: true }).click();
+			const dialog = page.getByRole('dialog', { name: 'ชุดค่ามาตรฐานใหม่' });
+			await dialog.getByLabel(/ชื่อชุดค่ามาตรฐาน/).fill(name);
 			await dialog.getByLabel('ก๊อกน้ำ', { exact: true }).fill('70');
-			await dialog.getByRole('button', { name: 'สร้าง Profile' }).click();
+			await dialog.getByRole('button', { name: 'สร้างชุดค่ามาตรฐาน' }).click();
 
-			await expect(toast(page, 'สร้าง Master SOP Profile สำเร็จ')).toBeVisible();
+			await expect(toast(page, 'สร้างชุดค่ามาตรฐานสำเร็จ')).toBeVisible();
 			const v1 = await getDocument(CATALOG_DB, v1Id);
 			expect(v1).toMatchObject({ name, slug, version: 1, created_by: scenario.sa.name });
 			expect((v1!.ratios as Record<string, string>).people_per_tap).toBe('70');
@@ -72,9 +72,9 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 		await test.step('SA selects it and sets it as the main master', async () => {
 			await page.locator('#master-profile').selectOption(slug);
 			await expect(ratioRow(page, 'ก๊อกน้ำ')).toContainText('70');
-			await page.getByRole('button', { name: 'ตั้งเป็น Master หลัก' }).click();
+			await page.getByRole('button', { name: 'ตั้งเป็นชุดที่ใช้งาน' }).click();
 
-			await expect(toast(page, 'เปิดใช้งานเวอร์ชัน Master SOP สำเร็จ')).toBeVisible();
+			await expect(toast(page, 'เปิดใช้งานชุดค่ามาตรฐานสำเร็จ')).toBeVisible();
 			await expect(page.getByRole('button', { name: 'กำลังใช้งาน' })).toBeDisabled();
 			expect(await activeProfileId()).toBe(v1Id);
 		});
@@ -97,7 +97,7 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 			await expect(save).toBeEnabled();
 			await save.click();
 
-			await expect(toast(page, 'บันทึกเวอร์ชัน Master SOP สำเร็จ')).toBeVisible();
+			await expect(toast(page, 'บันทึกชุดค่ามาตรฐานสำเร็จ')).toBeVisible();
 			await expect(ratioRow(page, 'ก๊อกน้ำ')).toContainText('120');
 			await expect(page.getByRole('button', { name: 'ประวัติ (2)' })).toBeVisible();
 		});
@@ -124,7 +124,7 @@ test('Journey A: system_admin creates, activates, versions and rolls back a mast
 			await expect(entries.nth(0).getByRole('button', { name: 'เปิดใช้งาน' })).toHaveCount(0);
 
 			await entries.nth(1).getByRole('button', { name: 'เปิดใช้งาน' }).click();
-			await expect(toast(page, 'เปิดใช้งานเวอร์ชัน Master SOP สำเร็จ')).toBeVisible();
+			await expect(toast(page, 'เปิดใช้งานชุดค่ามาตรฐานสำเร็จ')).toBeVisible();
 			await expect(entries.nth(1)).toContainText(/v1\s*•\s*ปัจจุบัน/);
 			expect(await activeProfileId()).toBe(v1Id);
 
@@ -172,12 +172,12 @@ test('Journey B: manager overrides SH001, staff sees it, manager cancels it', as
 		await test.step('Manager edits the override into a new version', async () => {
 			await page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' }).click();
 			const dialog = page.getByRole('dialog', { name: master.name as string });
-			await expect(dialog.getByText('แก้ไข Override SOP Profile')).toBeVisible();
+			await expect(dialog.getByText('แก้ไขค่าปรับแต่งเฉพาะศูนย์')).toBeVisible();
 			await dialog.getByLabel('ก๊อกน้ำ', { exact: true }).fill('60');
 			await dialog.getByLabel(/เหตุผลในการแก้ไข/).fill('E2E ก๊อกน้ำชั่วคราวเพิ่ม');
 			await dialog.getByRole('button', { name: 'บันทึกเวอร์ชันใหม่' }).click();
 
-			await expect(toast(page, 'บันทึกเวอร์ชัน Override SOP สำเร็จ')).toBeVisible();
+			await expect(toast(page, 'บันทึกค่าปรับแต่งเฉพาะศูนย์สำเร็จ')).toBeVisible();
 			await expect(ratioRow(page, 'ก๊อกน้ำ')).toContainText('60');
 			const active = (await overridesOf(scenario.manager.name)).filter((doc) => doc.active);
 			expect(active.map((doc) => doc.version)).toEqual([2]);
@@ -228,7 +228,7 @@ test('Journey C: staff and manager cannot manage master profiles', async ({ page
 			await switchAccount(page, scenario.staff);
 			await expect(ratioTable(page).locator('tbody tr').first()).toBeVisible();
 			await expect(page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' })).toHaveCount(0);
-			await expect(page.getByRole('button', { name: /สร้าง Master Profile/ })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: /สร้างชุดค่ามาตรฐาน/ })).toHaveCount(0);
 		});
 
 		await test.step('Staff can filter the ratio table by label', async () => {
@@ -251,7 +251,7 @@ test('Journey C: staff and manager cannot manage master profiles', async ({ page
 			await switchAccount(page, scenario.manager);
 			await expect(page.locator('#master-profile')).toHaveCount(0);
 			await expect(page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' })).toHaveCount(0);
-			await expect(page.getByRole('button', { name: /สร้าง Master Profile/ })).toHaveCount(0);
+			await expect(page.getByRole('button', { name: /สร้างชุดค่ามาตรฐาน/ })).toHaveCount(0);
 		});
 
 		await test.step('SA on the global baseline page has no shelter context', async () => {
@@ -259,5 +259,50 @@ test('Journey C: staff and manager cannot manage master profiles', async ({ page
 			await expect(page.getByRole('button', { name: '✏ แก้ไขพารามิเตอร์' })).toBeVisible();
 			await expect(page.getByRole('button', { name: 'ปรับแต่งเฉพาะศูนย์' })).toBeDisabled();
 		});
+	});
+});
+
+const historyDrawer = (page: Page) => page.getByRole('dialog', { name: /^ประวัติการแก้ไข/ });
+const historyButton = (page: Page) => page.getByRole('button', { name: /^ประวัติ \(\d+\)$/ });
+const sheetTitle = (page: Page) => page.getByRole('heading', { name: 'ตัวคูณมาตรฐานดำรงชีพ' });
+
+for (const viewport of [
+	{ width: 1280, height: 720 },
+	{ width: 390, height: 844 }
+]) {
+	test(`History opened from a scrolled sheet stays on screen (${viewport.width}px)`, async ({
+		page
+	}) => {
+		test.setTimeout(90_000);
+		await withSopScenario('history', async (scenario) => {
+			await page.setViewportSize(viewport);
+			await switchAccount(page, scenario.manager);
+			await ratioTable(page).locator('tbody tr').last().scrollIntoViewIfNeeded();
+			await historyButton(page).dispatchEvent('click');
+
+			const close = historyDrawer(page).getByRole('button', { name: 'Close' });
+			await expect.poll(async () => (await historyDrawer(page).boundingBox())?.y).toBe(0);
+			await expect(close).toBeInViewport({ ratio: 1 });
+			await close.click();
+			await expect(historyDrawer(page)).toHaveCount(0);
+			await expect(sheetTitle(page)).toBeVisible();
+		});
+	});
+}
+
+test('Closing the sheet from outside forgets the open history', async ({ page }) => {
+	test.setTimeout(90_000);
+	await withSopScenario('history', async (scenario) => {
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await switchAccount(page, scenario.manager);
+		await historyButton(page).click();
+		await expect(historyDrawer(page)).toBeVisible();
+
+		await page.mouse.click(120, 450);
+		await expect(sheetTitle(page)).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'ตั้งค่าพารามิเตอร์' }).click();
+		await expect(sheetTitle(page)).toBeVisible();
+		await expect(historyDrawer(page)).toHaveCount(0);
 	});
 });

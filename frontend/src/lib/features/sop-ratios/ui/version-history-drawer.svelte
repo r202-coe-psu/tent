@@ -73,7 +73,7 @@
 				id="sop-version-history-title"
 				class="text-2xs font-black tracking-wider text-brand uppercase"
 			>
-				ประวัติการแก้ไข {isMaster ? 'Master' : 'Override'}
+				ประวัติการแก้ไข{isMaster ? 'ชุดค่ามาตรฐาน' : 'ค่าปรับแต่งเฉพาะศูนย์'}
 			</p>
 			<h3 class="mt-0.5 text-lg font-bold text-slate-900">{profile.name}</h3>
 		</div>

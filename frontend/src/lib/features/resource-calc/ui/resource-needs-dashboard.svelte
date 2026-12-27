@@ -14,9 +14,14 @@
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import FileDown from '@lucide/svelte/icons/file-down';
 	import Search from '@lucide/svelte/icons/search';
+	import DatePicker from '$lib/components/date-picker.svelte';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { Input } from '$lib/components/ui/input/index.js';
+	import { Label } from '$lib/components/ui/label/index.js';
+	import * as Select from '$lib/components/ui/select/index.js';
 	import { RATIO_LABELS, isVisibleSopRatioKey } from '$lib/features/sop-ratios';
 	import type { SopRatioKey } from '$lib/features/sop-ratios';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import { useDailyCalc } from '../application/use-daily-calc';
 	import { useCalcRange } from '../application/use-calc-range';
 	import {
@@ -27,7 +32,7 @@
 	} from '../domain/dashboard-view';
 	import type { Severity } from '../domain/dashboard-view';
 	import { CATEGORY_LABELS, categoryOf, type ResourceCategory } from './sop-category';
-	import { SEVERITY_LABEL, severityBar } from './severity-style';
+	import { SEVERITY_LABEL } from './severity-style';
 	import CalcStatusBadge from './calc-status-badge.svelte';
 	import ResourceNeedsTable from './resource-needs-table.svelte';
 
@@ -47,10 +52,38 @@
 		return `${dt.getFullYear()}-${mm}-${dd}`;
 	}
 
-	let date = $state(todayLocal());
-	let category = $state<'all' | ResourceCategory>('all');
-	let status = $state<'all' | Severity>('all');
-	let search = $state('');
+	type NeedsFilter = {
+		text: string;
+		category: '' | ResourceCategory;
+		status: '' | Severity;
+		date: string;
+	};
+	const emptyFilter = (): NeedsFilter => ({
+		text: '',
+		category: '',
+		status: '',
+		date: todayLocal()
+	});
+
+	let filter = $state(emptyFilter());
+	let applied = $state(emptyFilter());
+	const date = $derived(applied.date);
+
+	function applyFilter(event: SubmitEvent) {
+		event.preventDefault();
+		applied = { ...filter };
+	}
+
+	function clearFilter() {
+		filter = emptyFilter();
+		applied = emptyFilter();
+	}
+
+	function toggleStatus(next: Severity) {
+		const status = applied.status === next ? '' : next;
+		filter.status = status;
+		applied.status = status;
+	}
 
 	const record = useDailyCalc(() => date);
 	const snapshot = $derived(record.data);
@@ -96,9 +129,9 @@
 	// ─── Filtering ──────────────────────────────────────────────────────────────
 	const filtered = $derived(
 		results.filter((r) => {
-			if (category !== 'all' && categoryOf(r.key) !== category) return false;
-			if (status !== 'all' && rowSeverity(r) !== status) return false;
-			const q = search.trim().toLowerCase();
+			if (applied.category && categoryOf(r.key) !== applied.category) return false;
+			if (applied.status && rowSeverity(r) !== applied.status) return false;
+			const q = applied.text.trim().toLowerCase();
 			if (q && !labelOf(r.key).toLowerCase().includes(q) && !r.key.toLowerCase().includes(q))
 				return false;
 			return true;
@@ -109,17 +142,10 @@
 		sortBySeverity(results.filter((r) => rowSeverity(r) === 'crit')).map((r) => labelOf(r.key))
 	);
 
-	// counts for the filter chips / segments
-	const catCounts = $derived.by(() => {
-		const m = {} as Record<ResourceCategory, number>;
-		for (const r of results) {
-			const c = categoryOf(r.key);
-			m[c] = (m[c] ?? 0) + 1;
-		}
-		return m;
-	});
 	const cats = $derived(
-		(Object.keys(CATEGORY_LABELS) as ResourceCategory[]).filter((c) => (catCounts[c] ?? 0) > 0)
+		(Object.keys(CATEGORY_LABELS) as ResourceCategory[]).filter((c) =>
+			results.some((r) => categoryOf(r.key) === c)
+		)
 	);
 	const sevOrder: Severity[] = ['crit', 'watch', 'ok', 'constraint', 'nodata'];
 
@@ -151,18 +177,16 @@
 			icon: CheckCircle2,
 			iconClass: 'text-emerald-600',
 			numberClass: 'text-emerald-700',
-			hint: `+ รอ sync ${summary.nodata} · มาตรฐาน ${summary.constraint}`
+			hint:
+				summary.nodata > 0 ? `รอข้อมูลอีก ${summary.nodata} รายการ` : 'คงเหลือ 7 วันขึ้นไป / ไม่ขาด'
 		}
 	]);
 
 	const CARD_IDLE = 'border border-slate-200/80 bg-white shadow-2xs';
 	const CARD_SELECTED = 'border-2 border-[#0284C7] bg-sky-50';
 
-	// active/idle classes for a filter chip
-	const chip = (active: boolean) =>
-		active
-			? 'border-[#0284C7] bg-sky-50 text-sky-900'
-			: 'border-slate-200 bg-white text-slate-700 hover:border-slate-300';
+	const FOCUS_RING =
+		'focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2';
 
 	function exportCsv() {
 		if (sorted.length === 0) {
@@ -258,12 +282,12 @@
 				<span class="text-xs text-slate-500">14 วันล่าสุด</span>
 			</div>
 			{#each kpis as k (k.key)}
-				{@const isSelected = status === k.key}
+				{@const isSelected = applied.status === k.key}
 				<button
 					type="button"
 					aria-pressed={isSelected}
 					disabled={!snapshot}
-					onclick={() => (status = isSelected ? 'all' : k.key)}
+					onclick={() => toggleStatus(k.key)}
 					class="flex min-h-[72px] flex-col items-start justify-center gap-0.5 rounded-xl px-3.5 py-2.5 text-left transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60 xl:min-h-28 xl:gap-1 xl:px-4 xl:py-3.5 {isSelected
 						? CARD_SELECTED
 						: `${CARD_IDLE} hover:border-slate-300`}"
@@ -294,121 +318,125 @@
 			</div>
 		{/if}
 
-		<div class="flex flex-col rounded-2xl border border-slate-200/80 bg-white shadow-2xs">
-			<div class="space-y-3 border-b border-slate-200/80 p-3 md:p-4">
-				<div class="flex flex-wrap items-end gap-3">
-					<div class="flex flex-col gap-1.5">
-						<label for="resource-needs-date" class="text-xs font-semibold text-slate-600">
-							วันที่
-						</label>
-						<input
-							id="resource-needs-date"
-							type="date"
-							bind:value={date}
-							class="h-10 rounded-lg border border-input bg-white px-3 text-sm text-slate-900 shadow-2xs"
-						/>
-					</div>
-					<div class="relative min-w-[220px] flex-1">
-						<Search
-							class="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-400"
-							aria-hidden="true"
-						/>
-						<Input
-							type="search"
-							bind:value={search}
-							placeholder="ค้นหารายการ"
-							aria-label="ค้นหารายการความต้องการ"
-							class="h-10 w-full rounded-lg border-input bg-white pl-9 text-sm shadow-2xs placeholder:text-slate-400"
-						/>
-					</div>
-					<button
-						type="button"
-						onclick={exportCsv}
-						disabled={!snapshot}
-						class="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60"
-					>
-						<FileDown class="h-4 w-4" aria-hidden="true" /> ส่งออกรายงาน
-					</button>
-				</div>
-
-				{#if snapshot}
-					<div class="flex flex-wrap items-center gap-1.5" aria-label="กรองหมวดหมู่">
-						<button
-							type="button"
-							aria-pressed={category === 'all'}
-							onclick={() => (category = 'all')}
-							class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors {chip(
-								category === 'all'
-							)}"
-						>
-							ทุกหมวดหมู่
-							<span class="text-xs text-slate-500 tabular-nums">{results.length}</span>
-						</button>
-						{#each cats as c (c)}
-							<button
-								type="button"
-								aria-pressed={category === c}
-								onclick={() => (category = c)}
-								class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors {chip(
-									category === c
-								)}"
-							>
-								{CATEGORY_LABELS[c]}
-								<span class="text-xs text-slate-500 tabular-nums">{catCounts[c]}</span>
-							</button>
-						{/each}
-					</div>
-
-					<div class="flex flex-wrap items-center gap-1.5" aria-label="กรองสถานะ">
-						<button
-							type="button"
-							aria-pressed={status === 'all'}
-							onclick={() => (status = 'all')}
-							class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors {chip(
-								status === 'all'
-							)}"
-						>
-							ทุกสถานะ
-						</button>
-						{#each sevOrder as s (s)}
-							<button
-								type="button"
-								aria-pressed={status === s}
-								onclick={() => (status = s)}
-								class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium transition-colors {chip(
-									status === s
-								)}"
-							>
-								<span class="h-2 w-2 rounded-full {severityBar(s)}" aria-hidden="true"></span>
-								{SEVERITY_LABEL[s]}
-								<span class="text-xs text-slate-500 tabular-nums">{summary[s]}</span>
-							</button>
-						{/each}
-					</div>
-				{/if}
-			</div>
-
-			{#if snapshot}
-				<p
-					class="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-slate-100 px-4 py-2.5 text-sm text-slate-600"
+		<form
+			onsubmit={applyFilter}
+			role="search"
+			aria-label="ค้นหาและกรองรายการความต้องการ"
+			class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs"
+		>
+			<div class="flex flex-col gap-4 xl:flex-row xl:items-end">
+				<div
+					class="grid flex-1 grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_11rem_11rem_11rem]"
 				>
-					<span>
-						กำลังแสดง <strong class="font-semibold text-slate-900 tabular-nums"
-							>{sorted.length}</strong
-						>
-						จาก {results.length} รายการ
-					</span>
-					<span aria-hidden="true" class="text-slate-400">·</span>
-					<span>ผู้พักพิง {nf.format(occupancy)} คน</span>
-					<span aria-hidden="true" class="text-slate-400">·</span>
-					<span>สูตร {snapshot.formula_v} · SOP v{snapshot.sop_profile_version}</span>
-				</p>
+					<div class="min-w-0 space-y-1.5">
+						<Label for="resource-needs-text" class="text-sm font-semibold text-slate-700">
+							คำค้นหา
+						</Label>
+						<div class="relative">
+							<Search
+								class="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+								aria-hidden="true"
+							/>
+							<Input
+								type="search"
+								id="resource-needs-text"
+								bind:value={filter.text}
+								placeholder="ค้นหารายการ"
+								autocomplete="off"
+								class="h-11 pl-9 text-sm {FOCUS_RING}"
+							/>
+						</div>
+					</div>
+					<div class="min-w-0 space-y-1.5">
+						<Label for="resource-needs-category" class="text-sm font-semibold text-slate-700">
+							หมวดหมู่
+						</Label>
+						<Select.Root type="single" bind:value={filter.category}>
+							<Select.Trigger
+								id="resource-needs-category"
+								class="w-full data-[size=default]:h-11 {FOCUS_RING}"
+							>
+								{filter.category ? CATEGORY_LABELS[filter.category] : 'ทุกหมวดหมู่'}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="" label="ทุกหมวดหมู่" />
+								{#each cats as c (c)}
+									<Select.Item value={c} label={CATEGORY_LABELS[c]} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+					<div class="min-w-0 space-y-1.5">
+						<Label for="resource-needs-status" class="text-sm font-semibold text-slate-700">
+							สถานะ
+						</Label>
+						<Select.Root type="single" bind:value={filter.status}>
+							<Select.Trigger
+								id="resource-needs-status"
+								class="w-full data-[size=default]:h-11 {FOCUS_RING}"
+							>
+								{filter.status ? SEVERITY_LABEL[filter.status] : 'ทุกสถานะ'}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Item value="" label="ทุกสถานะ" />
+								{#each sevOrder as s (s)}
+									<Select.Item value={s} label={SEVERITY_LABEL[s]} />
+								{/each}
+							</Select.Content>
+						</Select.Root>
+					</div>
+					<div class="min-w-0 space-y-1.5">
+						<Label for="resource-needs-date" class="text-sm font-semibold text-slate-700">
+							วันที่
+						</Label>
+						<DatePicker
+							id="resource-needs-date"
+							bind:value={() => filter.date, (next) => (filter.date = next || todayLocal())}
+							class="h-11 w-full bg-white text-sm {FOCUS_RING}"
+						/>
+					</div>
+				</div>
+				<div class="flex flex-col gap-2 sm:flex-row-reverse">
+					<Button type="submit" class="h-11 w-full sm:w-auto {FOCUS_RING}">ค้นหา</Button>
+					<Button
+						type="button"
+						variant="outline"
+						class="h-11 w-full sm:w-auto {FOCUS_RING}"
+						onclick={clearFilter}
+					>
+						ล้างตัวกรอง
+					</Button>
+				</div>
+			</div>
+		</form>
+
+		<div
+			class="flex flex-col overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xs"
+		>
+			{#if snapshot}
+				<div
+					class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5"
+				>
+					<p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
+						<span>
+							กำลังแสดง <strong class="font-semibold text-slate-900 tabular-nums"
+								>{sorted.length}</strong
+							>
+							จาก {results.length} รายการ
+						</span>
+						<span aria-hidden="true" class="text-slate-400">·</span>
+						<span>ผู้พักพิง {nf.format(occupancy)} คน</span>
+					</p>
+					<Button variant="outline" class="h-11 px-4 {FOCUS_RING}" onclick={exportCsv}>
+						<FileDown aria-hidden="true" /> ส่งออกรายงาน
+					</Button>
+				</div>
 				<ResourceNeedsTable rows={sorted} />
 			{:else}
 				<div
 					class="flex flex-1 items-center justify-center p-12 text-center text-sm text-slate-500"
 				>
-					ยังไม่มีผลคำนวณสำหรับวันที่ {date} — กดปุ่ม "คำนวณใหม่" ด้านบนเพื่อสร้างสแนปช็อต
+					ยังไม่มีผลคำนวณสำหรับวันที่ {formatThaiShortDate(date)} — กดปุ่ม "คำนวณใหม่" ด้านบนเพื่อเริ่มคำนวณ
 				</div>
 			{/if}
 		</div>

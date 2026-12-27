@@ -116,7 +116,7 @@
 
 	async function setMasterActive() {
 		if (!selectedMaster) {
-			toast.error('ไม่พบ Master Profile ที่เลือก');
+			toast.error('ไม่พบชุดค่ามาตรฐานที่เลือก');
 			return;
 		}
 		if (selectedMaster.active) return;
@@ -134,29 +134,35 @@
 		event.preventDefault();
 		historyProfile = null;
 	}
+
+	function forgetHistoryOnClose(isOpen: boolean) {
+		if (!isOpen) historyProfile = null;
+	}
 </script>
 
-<Sheet.Root bind:open>
+<Sheet.Root bind:open onOpenChange={forgetHistoryOnClose}>
 	<Sheet.Content
 		side="right"
-		class="w-full gap-0 overflow-y-auto p-0 sm:max-w-5xl"
+		class="w-full gap-0 overflow-hidden p-0 sm:max-w-5xl"
 		onEscapeKeydown={closeHistoryBeforeSheet}
 	>
-		<Sheet.Header class="border-b px-4 py-3 pr-12 text-left">
+		<Sheet.Header class="shrink-0 border-b px-4 py-3 pr-12 text-left">
 			<Sheet.Title class="text-base font-semibold">ตัวคูณมาตรฐานดำรงชีพ</Sheet.Title>
 			<Sheet.Description class="text-xs">
-				ตัวแปรมาตรฐาน Sphere และค่าปรับแต่งเฉพาะศูนย์ ค่าที่แก้ไขจะมีผลกับตารางวิเคราะห์หลังกด
-				"คำนวณใหม่"
+				กำหนดว่าผู้พักพิงกี่คนต่อก๊อกน้ำ ห้องน้ำ หรืออาสาสมัคร 1 หน่วย
+				{#if canEditOverride}
+					แก้แล้วต้องกด "คำนวณใหม่" ตารางจึงจะเปลี่ยน
+				{/if}
 			</Sheet.Description>
 		</Sheet.Header>
-		<div class="min-w-0 space-y-4 p-4">
+		<div class="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto p-4">
 			{#if isSA && !masterQuery.isLoading && (masterQuery.data ?? []).length === 0}
 				<div class="rounded-xl border border-dashed p-6 text-center">
-					<p class="font-semibold">ยังไม่มี Master SOP Profile</p>
+					<p class="font-semibold">ยังไม่มีชุดค่ามาตรฐาน</p>
 					<button
 						type="button"
 						class="mt-3 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white"
-						onclick={() => (createMasterOpen = true)}>สร้าง Master Profile แรก</button
+						onclick={() => (createMasterOpen = true)}>สร้างชุดค่ามาตรฐานชุดแรก</button
 					>
 				</div>
 			{/if}
@@ -170,7 +176,7 @@
 				<div class="flex min-w-0 flex-col gap-3">
 					{#if isSA}
 						<div class="flex flex-wrap items-center gap-2">
-							<label for="master-profile" class="text-sm font-semibold">Master Profile</label>
+							<label for="master-profile" class="text-sm font-semibold">ชุดค่ามาตรฐาน</label>
 							<select
 								id="master-profile"
 								value={effectiveSelectedMasterSlug}
@@ -185,7 +191,7 @@
 							</select>
 							<button
 								class="rounded-md border px-3 py-2 text-sm font-semibold"
-								onclick={() => (createMasterOpen = true)}>สร้าง Master Profile</button
+								onclick={() => (createMasterOpen = true)}>สร้างชุดค่ามาตรฐาน</button
 							>
 							{#if selectedMaster}
 								<button
@@ -194,7 +200,7 @@
 									disabled={disabled || selectedMaster.active}
 									onclick={setMasterActive}
 								>
-									{selectedMaster.active ? 'กำลังใช้งาน' : 'ตั้งเป็น Master หลัก'}
+									{selectedMaster.active ? 'กำลังใช้งาน' : 'ตั้งเป็นชุดที่ใช้งาน'}
 								</button>
 							{/if}
 						</div>

@@ -142,11 +142,10 @@
 			<Dialog.Header class="border-b border-black/[0.06] px-6 py-5">
 				<div>
 					<p class="text-2xs font-black tracking-wider text-brand uppercase">
-						{isCreating ? 'สร้าง' : 'แก้ไข'}
-						{isMaster ? 'Master' : 'Override'} SOP Profile
+						{isCreating ? 'สร้าง' : 'แก้ไข'}{isMaster ? 'ชุดค่ามาตรฐาน' : 'ค่าปรับแต่งเฉพาะศูนย์'}
 					</p>
 					<Dialog.Title class="mt-0.5 text-xl font-bold text-slate-900">
-						{isCreating ? 'Master SOP Profile ใหม่' : profile?.name}
+						{isCreating ? 'ชุดค่ามาตรฐานใหม่' : profile?.name}
 					</Dialog.Title>
 				</div></Dialog.Header
 			>
@@ -156,7 +155,7 @@
 				{#if isCreating}
 					<div>
 						<label for="profile-name" class="mb-1.5 block text-xs font-bold text-slate-700">
-							ชื่อ Master Profile <span class="text-red-500">*</span>
+							ชื่อชุดค่ามาตรฐาน <span class="text-red-500">*</span>
 						</label>
 						<input
 							id="profile-name"
@@ -243,7 +242,7 @@
 					class="inline-flex items-center gap-2 rounded-xl bg-brand px-5 py-2 text-sm font-bold text-white shadow-sm transition-colors hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
 				>
 					<Save size={15} />
-					{isSaving ? 'กำลังบันทึก...' : isCreating ? 'สร้าง Profile' : 'บันทึกเวอร์ชันใหม่'}
+					{isSaving ? 'กำลังบันทึก...' : isCreating ? 'สร้างชุดค่ามาตรฐาน' : 'บันทึกเวอร์ชันใหม่'}
 				</button>
 			</Dialog.Footer>
 		</form>
