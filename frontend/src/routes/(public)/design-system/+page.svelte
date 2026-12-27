@@ -635,6 +635,8 @@
 
   // query = createQuery(...) ของหน้านั้น
   const retrying = $derived(query.isFetching);
+  // โหลดครั้งแรกพลาดแล้วกดลองใหม่ isError จะเป็น false ระหว่างโหลด จึงต้องเช็ก isFetched ด้วย
+  const loadFailed = $derived(query.isError || (query.isPending && query.isFetched));
 <${'/script'}>
 
 <!-- 1. Empty State Pattern -->
@@ -651,7 +653,7 @@
 <LoadingScreen />
 
 <!-- 3. Load Error Pattern -->
-{#if query.isError}
+{#if loadFailed}
   <Alert.Root variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
     <AlertCircle />
     <Alert.Title>เกิดข้อผิดพลาด</Alert.Title>
