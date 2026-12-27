@@ -171,12 +171,18 @@ export function pct(numerator: number, denominator: number): number | null {
 	return Math.round((numerator / denominator) * 1000) / 10;
 }
 
+/** A shelter whose occupancy could not be read, so its people are in no total (#1741). */
+export const unreadShelterSchema = z.object({ code: z.string(), name: z.string() });
+export type UnreadShelter = z.infer<typeof unreadShelterSchema>;
+
 export const overviewSummarySchema = z.object({
-	unassigned_members: z.number().int().nonnegative(),
-	unassigned_registrations: z.number().int().nonnegative(),
-	pre_registered_at_sites: z.number().int().nonnegative(),
-	present_total: z.number().int().nonnegative(),
-	forecast_total: z.number().int().nonnegative(),
+	/** null = the unassigned queue could not be read, which is not the same as 0 (#1741). */
+	unassigned_members: z.number().int().nonnegative().nullable(),
+	unassigned_registrations: z.number().int().nonnegative().nullable(),
+	/** null = a shelter this total covers is in `unread_shelters`; a partial sum is not shown. */
+	pre_registered_at_sites: z.number().int().nonnegative().nullable(),
+	present_total: z.number().int().nonnegative().nullable(),
+	forecast_total: z.number().int().nonnegative().nullable(),
 	avg_present_pct: z.number().nullable(),
 	avg_forecast_pct: z.number().nullable(),
 	sites_by_status: z.record(z.string(), z.number().int().nonnegative()),
@@ -184,13 +190,14 @@ export const overviewSummarySchema = z.object({
 	sites_by_site_kind: z.record(z.string(), z.number().int().nonnegative()),
 	/** External shelters (`is_external`) — counted here only, never inside sites_by_site_kind. */
 	sites_external: z.number().int().nonnegative(),
-	checkouts_in_window: z.number().int().nonnegative(),
+	checkouts_in_window: z.number().int().nonnegative().nullable(),
 	sites_closed: z.number().int().nonnegative(),
-	sites_open_with_present: z.number().int().nonnegative(),
+	sites_open_with_present: z.number().int().nonnegative().nullable(),
 	/** CR-266 FR-7b: closed + cancelled shelters (excluded from sites_total). */
 	sites_closed_or_cancelled: z.number().int().nonnegative(),
 	/** CR-266 FR-4: open shelters only (closed / cancelled excluded). */
 	sites_total: z.number().int().nonnegative(),
+	unread_shelters: z.array(unreadShelterSchema),
 	movement_window: movementWindowSchema
 });
 export type OverviewSummary = z.infer<typeof overviewSummarySchema>;
@@ -204,15 +211,16 @@ export const overviewSiteRowSchema = z.object({
 	district: z.string().nullable(),
 	subdistrict: z.string().nullable(),
 	capacity: z.number().int().nonnegative(),
-	present: z.number().int().nonnegative(),
-	forecast: z.number().int().nonnegative(),
-	pre_registered: z.number().int().nonnegative(),
+	/** null (here and below) = the shelter's occupancy could not be read (#1741). */
+	present: z.number().int().nonnegative().nullable(),
+	forecast: z.number().int().nonnegative().nullable(),
+	pre_registered: z.number().int().nonnegative().nullable(),
 	present_pct: z.number().nullable(),
 	forecast_pct: z.number().nullable(),
-	/** Check-ins in movement_from…movement_to (inclusive). */
-	checkin: z.number().int().nonnegative(),
-	/** Check-outs in movement_from…movement_to (inclusive). */
-	checkout: z.number().int().nonnegative(),
+	/** Check-ins in movement_from…movement_to (inclusive); null = could not be read. */
+	checkin: z.number().int().nonnegative().nullable(),
+	/** Check-outs in movement_from…movement_to (inclusive); null = could not be read. */
+	checkout: z.number().int().nonnegative().nullable(),
 	has_coords: z.boolean(),
 	/** CR-252: shelter run in another system. */
 	is_external: z.boolean(),
@@ -228,6 +236,8 @@ export const overviewSitesPayloadSchema = z.object({
 	total: z.number().int().min(0),
 	/** Of `total`, the shelters hidden from the public plane (`public_visible = false`, #1515). */
 	hidden_total: z.number().int().min(0),
+	/** Unread shelters across ALL pages. */
+	unread_shelters: z.array(unreadShelterSchema),
 	limit: z.number().int(),
 	offset: z.number().int()
 });
