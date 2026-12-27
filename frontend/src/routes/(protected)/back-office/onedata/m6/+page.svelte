@@ -78,7 +78,7 @@
 	// asked for `channel=m6` only. The filter rides in `?filter=` like on that page.
 	const queryClient = useQueryClient();
 	const queue = useDonationQueue('m6');
-	const queueRows = $derived(queue.data ?? []);
+	const queueRows = $derived(queue.data?.rows ?? []);
 	const awaitingCount = $derived(
 		queueRows.filter((row) => queueGroupOf(row.status) === 'awaiting').length
 	);
@@ -282,6 +282,7 @@
 				requests={queueRows}
 				loading={queue.isPending}
 				error={queue.error?.message ?? null}
+				unreadableShelters={queue.data?.unreadableShelters}
 				onRetry={() => queue.refetch()}
 				bind:filter={() => queueFilter, setQueueFilter}
 				onViewDetails={openRow}

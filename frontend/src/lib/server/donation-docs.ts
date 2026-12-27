@@ -74,6 +74,35 @@ export async function fetchDocsStrict<T>(dbName: string, prefix: string): Promis
 	return rows.map((r) => r.doc).filter(Boolean);
 }
 
+const STATUS_PAGE_SIZE = 500;
+
+/**
+ * Every donation of one shelter in one status. Reads by the `(type, status)` index every shelter
+ * database has (see `readOpenDonations`), so received donations, which only ever grow, are not
+ * loaded. Fails like {@link fetchDocsStrict}.
+ */
+export async function findDonationsByStatus(
+	dbName: string,
+	status: string
+): Promise<PublicDonationDoc[]> {
+	const docs: PublicDonationDoc[] = [];
+	let bookmark: string | undefined;
+	while (true) {
+		const res = await adminRaw(`/${dbName}/_find`, 'POST', {
+			selector: { type: 'donation', status },
+			limit: STATUS_PAGE_SIZE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status === 404) return [];
+		if (res.status >= 400) throw new CouchReadError(dbName, `donation (${status})`, res.status);
+		const page = (res.data as { docs?: PublicDonationDoc[]; bookmark?: string } | null) ?? {};
+		docs.push(...(page.docs ?? []));
+		const next = page.bookmark;
+		if ((page.docs ?? []).length < STATUS_PAGE_SIZE || !next || next === bookmark) return docs;
+		bookmark = next;
+	}
+}
+
 /**
  * One campaign by `_id`, open or closed. `null` when it is gone or the shelter has no
  * database; any other failure throws {@link CouchReadError}.

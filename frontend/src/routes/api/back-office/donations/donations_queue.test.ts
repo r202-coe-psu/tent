@@ -66,7 +66,13 @@ const sh002 = [
 ];
 
 function mockCouch() {
-	vi.mocked(adminRaw).mockImplementation((path: string, method: string) => {
+	vi.mocked(adminRaw).mockImplementation((path: string, method: string, body?: unknown) => {
+		if (method === 'POST' && path.endsWith('/_find')) {
+			const { status } = (body as { selector: { status: string } }).selector;
+			const rows = path.includes('/shelter_sh001/') ? sh001 : sh002;
+			const docs = rows.map((row) => row.doc).filter((doc) => doc.status === status);
+			return Promise.resolve({ status: 200, data: { docs } });
+		}
 		if (method === 'GET' && path.includes('/registry/')) {
 			return Promise.resolve({
 				status: 200,
@@ -205,6 +211,116 @@ describe('GET /api/back-office/donations (pending intake queue)', () => {
 		const data = await (await GET(event())).json();
 
 		expect(data.donations).toHaveLength(3);
+	});
+
+	describe('with a named shelter', () => {
+		const asAdmin = () =>
+			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+				name: 'admin',
+				roles: ['system_admin'],
+				isSA: true,
+				shelterCode: null
+			});
+		const paths = () => vi.mocked(adminRaw).mock.calls.map((call) => String(call[0]));
+
+		/** Two pages of SH001: the first one full. */
+		function mockPages() {
+			vi.mocked(adminRaw).mockImplementation((path: string, _method: string, body?: unknown) => {
+				if (path.includes('/registry/')) {
+					const rows = ['SH001', 'SH002'].map((code) => ({ id: `shelter:${code}`, doc: { code } }));
+					return Promise.resolve({ status: 200, data: { rows } });
+				}
+				const { bookmark } = body as { bookmark?: string };
+				const docs = bookmark
+					? [sh001[1].doc]
+					: Array.from({ length: 500 }, (_, i) => ({ ...sh001[0].doc, _id: `donation:${i}` }));
+				return Promise.resolve({ status: 200, data: { docs, bookmark: bookmark ? 'end' : 'p2' } });
+			});
+		}
+
+		it('reads only that shelter and that status for a system admin, every page of it', async () => {
+			asAdmin();
+			mockPages();
+
+			const data = await (await GET(event('?status=declared&shelter_code=SH001'))).json();
+
+			expect(data.donations).toHaveLength(501);
+			expect(paths().filter((path) => path.startsWith('/shelter_'))).toEqual([
+				'/shelter_sh001/_find',
+				'/shelter_sh001/_find'
+			]);
+			expect(vi.mocked(adminRaw).mock.calls.at(-1)?.[2]).toMatchObject({
+				selector: { type: 'donation', status: 'declared' }
+			});
+		});
+
+		it('answers 404 to a system admin who names an unknown shelter', async () => {
+			asAdmin();
+			mockPages();
+			expect((await GET(event('?shelter_code=SH999'))).status).toBe(404);
+		});
+
+		it('answers 403 outside the caller scope and reads nothing', async () => {
+			mockPages();
+			expect((await GET(event('?shelter_code=SH002'))).status).toBe(403);
+			expect(paths().some((path) => path.startsWith('/shelter_'))).toBe(false);
+		});
+	});
+
+	it.each(['', '?shelter_code=SH001'])(
+		'answers 502, not an empty list, when CouchDB fails (%s)',
+		async (search) => {
+			vi.mocked(adminRaw).mockResolvedValue({ status: 500, data: { error: 'boom' } });
+
+			const response = await GET(event(search));
+
+			expect(response.status).toBe(502);
+			expect(await response.json()).toMatchObject({ success: false });
+		}
+	);
+
+	describe('when some shelters cannot be read (CR-267 FR-MCR-72)', () => {
+		const failing = (...codes: string[]) => {
+			mockCouch();
+			const read = vi.mocked(adminRaw).getMockImplementation()!;
+			vi.mocked(adminRaw).mockImplementation((path, ...rest) =>
+				codes.some((code) => path.startsWith(`/shelter_${code}/`))
+					? Promise.resolve({ status: 500, data: { error: 'boom' } })
+					: read(path, ...rest)
+			);
+			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+				name: 'admin',
+				roles: ['_admin'],
+				isSA: true,
+				shelterCode: null
+			} as never);
+		};
+
+		it('lists the shelters it could read and names the others', async () => {
+			failing('sh001');
+			const response = await GET(event());
+			expect(response.status).toBe(200);
+			const body = await response.json();
+			expect(body.donations.map((d: { booking_ref: string }) => d.booking_ref)).toEqual([
+				'DN-000004'
+			]);
+			expect(body.unreadable_shelters).toEqual(['SH001']);
+		});
+
+		it('names no shelter when every one was read', async () => {
+			failing();
+			expect((await (await GET(event())).json()).unreadable_shelters).toEqual([]);
+		});
+
+		it('answers 502 when none could be read', async () => {
+			failing('sh001', 'sh002');
+			expect((await GET(event())).status).toBe(502);
+		});
+
+		it('answers 502 when the one named shelter could not be read', async () => {
+			failing('sh001');
+			expect((await GET(event('?shelter_code=SH001'))).status).toBe(502);
+		});
 	});
 
 	it('still reads pending/awaiting statuses through the _all_docs scan, never _find (E8b)', async () => {

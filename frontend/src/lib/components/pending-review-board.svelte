@@ -41,6 +41,7 @@
 		loading = false,
 		filter = $bindable('all'),
 		error = null,
+		unreadableShelters = [],
 		onRetry,
 		actions,
 		received,
@@ -51,6 +52,8 @@
 		loading?: boolean;
 		/** The list could not be loaded — said as such, never as an empty queue. */
 		error?: string | null;
+		/** Shelters missing from `requests` because the server could not read them. */
+		unreadableShelters?: string[];
 		onRetry?: () => void;
 		filter?: DonationQueueFilter;
 		/** Top-right of the list — the scan and walk-in entry points. */
@@ -244,6 +247,20 @@
 		description={copy.description}
 		{actions}
 	/>
+
+	{#if unreadableShelters.length > 0 && filter !== 'received'}
+		<div
+			class="mx-4 mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900"
+			role="alert"
+		>
+			<p>
+				รายการไม่ครบ อ่านข้อมูลของศูนย์ {unreadableShelters.join(', ')} ไม่สำเร็จ
+			</p>
+			{#if onRetry}
+				<Button type="button" variant="outline" class="min-h-11" onclick={onRetry}>ลองใหม่</Button>
+			{/if}
+		</div>
+	{/if}
 
 	<!-- Status filter (#617) -->
 	<div
