@@ -98,3 +98,6 @@ export {
 	shelterAcceptsDonations
 } from './domain/donation-photos';
 export type { DonationPhotoErrorCode, StoredDonationPhoto } from './domain/donation-photos';
+
+// Domain — "ของบริจาค" tab of the centre overview
+export { buildDonationOverview, donationOverviewQuerySchema } from './domain/donation-overview';
