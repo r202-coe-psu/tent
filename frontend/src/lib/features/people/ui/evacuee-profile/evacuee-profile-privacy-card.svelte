@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
+	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { CONSENT_BLOCK_I18N, ConsentRecord } from '$lib/features/consent';
@@ -120,7 +121,12 @@
 			</AlertDialog.Description>
 		</AlertDialog.Header>
 		{#if closed && pending === false}
-			<p class="text-sm font-medium text-slate-900">{t.closedHideWarning}</p>
+			<div
+				class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-900"
+			>
+				<TriangleAlert class="mt-0.5 size-4 shrink-0 text-amber-600" aria-hidden="true" />
+				<p>{t.closedHideWarning}</p>
+			</div>
 		{/if}
 		{#if needsNotice}
 			<div class="space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">

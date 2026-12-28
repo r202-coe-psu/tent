@@ -42,10 +42,6 @@ export const PUBLIC_SEARCH_I18N = {
 			'ไม่พบข้อมูลที่ตรงกับการค้นหา กรุณาตรวจสอบความถูกต้องอีกครั้ง หากจำนามสกุลได้ไม่ครบ ลองค้นด้วยชื่ออย่างเดียว',
 		startSearchTitle: 'เริ่มการค้นหา',
 		startSearchDesc: 'พิมพ์ชื่อ สกุล เบอร์โทรศัพท์ หรือ รหัสบัตรประชาชน เพื่อทำการสืบค้นข้อมูล',
-		prevBtn: 'ก่อนหน้า',
-		nextBtn: 'ถัดไป',
-		page: 'หน้า',
-		of: 'จาก',
 		consentTitle: 'ยืนยันตัวตนก่อนค้นหา',
 		consentDesc:
 			'เพื่อคุ้มครองข้อมูลผู้พักพิง กรุณาระบุข้อมูลของท่านและจุดประสงค์ในการค้นหา ระบบจะบันทึกชื่อ นามสกุล เบอร์โทรศัพท์ จุดประสงค์ และหมายเลข IP ของท่านไว้ตรวจสอบย้อนหลัง โดยเก็บไว้โดยไม่มีกำหนด',
@@ -115,10 +111,6 @@ export const PUBLIC_SEARCH_I18N = {
 			'No data matching the search criteria. Please check again. If you are unsure of the surname, try the first name only.',
 		startSearchTitle: 'Start Searching',
 		startSearchDesc: 'Type name, surname, phone, or ID card to search for information.',
-		prevBtn: 'Previous',
-		nextBtn: 'Next',
-		page: 'Page',
-		of: 'of',
 		consentTitle: 'Confirm before searching',
 		consentDesc:
 			'To protect shelter residents, please tell us who you are and why you are searching. We record your name, phone number, purpose and IP address for after-the-fact audit. This is kept indefinitely.',
