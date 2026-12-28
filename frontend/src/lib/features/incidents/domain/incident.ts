@@ -375,6 +375,15 @@ export function incidentsInvolvingEvacuee(
 
 /** `open` = shift-handover view (anything not closed / cancelled). */
 export type IncidentStatusFilter = 'open' | 'all' | IncidentStatus;
+export const INCIDENT_STATUS_FILTERS: readonly IncidentStatusFilter[] = [
+	'open',
+	'all',
+	...INCIDENT_STATUSES
+];
+
+/** Status filter from a URL value; a missing or unknown value is the default, `open`. */
+export const parseIncidentStatusFilter = (value: string | null): IncidentStatusFilter =>
+	INCIDENT_STATUS_FILTERS.find((filter) => filter === value) ?? 'open';
 
 export interface IncidentFilter {
 	status: IncidentStatusFilter;
