@@ -99,7 +99,9 @@
 			{#if listQuery.isPending && items.length === 0}
 				<Skeleton class="h-48 w-full rounded-xl" />
 			{:else if items.length === 0}
-				<p class="py-8 text-center text-sm text-slate-500">ไม่พบผู้ลงทะเบียน</p>
+				{#if !listQuery.isError}
+					<p class="py-8 text-center text-sm text-slate-500">ไม่พบผู้ลงทะเบียน</p>
+				{/if}
 			{:else}
 				<ul
 					role="list"

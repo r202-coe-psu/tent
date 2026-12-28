@@ -13,13 +13,13 @@ buffer — an edit cannot express a change to them even if the row were tampered
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from datetime import UTC, datetime
 
 from tent_model.volunteer_profile_update_buffer import VolunteerProfileUpdateBuffer
 
 from worker.couch.client import CouchClient
+from worker.inbound.drain import BufferDrain
 from worker.masking import shelter_db_name
 
 logger = logging.getLogger(__name__)
@@ -86,18 +86,18 @@ async def _apply_update(
     return True
 
 
-async def run_volunteer_profile_inbound_loop(
-    couch: CouchClient, *, stop_event: asyncio.Event
-) -> None:
-    while not stop_event.is_set():
-        try:
-            pending = await VolunteerProfileUpdateBuffer.find(
-                VolunteerProfileUpdateBuffer.synced_to_couch == False
-            ).to_list()
-            for update in pending:
-                if stop_event.is_set():
-                    break
-                await _apply_update(couch, update)
-        except Exception:
-            logger.exception("Inbound volunteer profile poll failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+class VolunteerProfileUpdateDrain(BufferDrain[VolunteerProfileUpdateBuffer]):
+    name = "volunteer-profile-updates"
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[VolunteerProfileUpdateBuffer]:
+        return await VolunteerProfileUpdateBuffer.find(
+            VolunteerProfileUpdateBuffer.synced_to_couch == False
+        ).to_list()
+
+    async def apply(self, row: VolunteerProfileUpdateBuffer) -> bool:
+        # Flips ``synced_to_couch`` itself, on the skip paths too.
+        return await _apply_update(self.couch, row)

@@ -19,8 +19,10 @@ from worker.inbound.donation_photos import (
     photos_settled,
     photos_to_keep,
 )
+from worker.inbound.drain import BufferDrain
 from worker.masking import phone_hash, shelter_db_name
 from worker.quota.settle import settle_donation_quota
+from worker.runtime.runner import beat
 from worker.timeutil import iso_utc
 
 logger = logging.getLogger(__name__)
@@ -387,31 +389,39 @@ async def _rebind_photos(couch: CouchClient, donation: DonationBuffer) -> bool:
     return True
 
 
+class DonationDrain(BufferDrain[DonationBuffer]):
+    """New bookings → CouchDB, then a second pass retries photos left unbound."""
+
+    name = "donations"
+
+    @property
+    def poll_seconds(self) -> float:
+        return POLL_INTERVAL_SECONDS
+
+    async def find_pending(self) -> list[DonationBuffer]:
+        return await DonationBuffer.find(
+            DonationBuffer.synced_to_couch == False
+        ).to_list()
+
+    async def apply(self, row: DonationBuffer) -> bool:
+        # Flips ``synced_to_couch`` itself — conditionally, against a donor's race.
+        return await _persist_donation(self.couch, row)
+
+    async def drain_once(self, stop_event: asyncio.Event | None = None) -> None:
+        await self.drain_pending(stop_event)
+        unbound = await DonationBuffer.find(
+            DonationBuffer.synced_to_couch == True,
+            DonationBuffer.photos_linked == False,
+        ).to_list()
+        for donation in unbound:
+            if stop_event is not None and stop_event.is_set():
+                return
+            await _rebind_photos(self.couch, donation)
+            beat()
+
+
 async def run_inbound_once(
     couch: CouchClient, *, stop_event: asyncio.Event | None = None
 ) -> None:
     """One poll: write new bookings to CouchDB, then retry photos left unbound."""
-    pending = await DonationBuffer.find(
-        DonationBuffer.synced_to_couch == False
-    ).to_list()
-    for donation in pending:
-        if stop_event is not None and stop_event.is_set():
-            return
-        await _persist_donation(couch, donation)
-    unbound = await DonationBuffer.find(
-        DonationBuffer.synced_to_couch == True,
-        DonationBuffer.photos_linked == False,
-    ).to_list()
-    for donation in unbound:
-        if stop_event is not None and stop_event.is_set():
-            return
-        await _rebind_photos(couch, donation)
-
-
-async def run_inbound_loop(couch: CouchClient, *, stop_event: asyncio.Event) -> None:
-    while not stop_event.is_set():
-        try:
-            await run_inbound_once(couch, stop_event=stop_event)
-        except Exception:
-            logger.exception("Inbound donation poll failed")
-        await asyncio.sleep(POLL_INTERVAL_SECONDS)
+    await DonationDrain(couch).drain_once(stop_event)

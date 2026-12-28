@@ -390,3 +390,16 @@ export async function checkTicketStatus(code: string): Promise<TicketStatusResul
 		};
 	}
 }
+
+export async function fetchShelterOccupancy(
+	codes: readonly string[]
+): Promise<Record<string, number | null>> {
+	if (codes.length === 0) return {};
+	const params = new URLSearchParams({ codes: codes.join(',') });
+	const res = await publicFetch(`/api/public/v1/shelters/occupancy?${params.toString()}`);
+	if (!res.ok) return {};
+	const data = (await res.json().catch(() => null)) as {
+		occupancy?: Record<string, number | null>;
+	} | null;
+	return data?.occupancy ?? {};
+}

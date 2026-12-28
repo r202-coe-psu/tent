@@ -238,6 +238,15 @@ describe('POST /api/public/v1/unassigned-registrations', () => {
 		expect(fetchMock).not.toHaveBeenCalled();
 	});
 
+	it('422s a decision without health consent and does not forward it', async () => {
+		const fetchMock = vi.fn();
+		vi.stubGlobal('fetch', fetchMock);
+		const res = await POST(event({ ...VALID_BODY, ...webConsentBody(1, { health: false }) }));
+		expect(res.status).toBe(422);
+		expect((await res.json()).error).toBe('INVALID_INPUT');
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
 	it('rejects invalid input', async () => {
 		const res = await POST(event({ ...VALID_BODY, members: [] }));
 		expect(res.status).toBe(422);

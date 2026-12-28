@@ -18,7 +18,6 @@
 	import CheckCheck from '@lucide/svelte/icons/check-check';
 	import ExternalLink from '@lucide/svelte/icons/external-link';
 	import ShieldCheck from '@lucide/svelte/icons/shield-check';
-	import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
 	import { resolve } from '$app/paths';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Checkbox } from '$lib/components/ui/checkbox/index.js';
@@ -30,7 +29,6 @@
 
 	let {
 		block,
-		hasMedicalInput = false,
 		disabled = false,
 		confirm = 'embedded',
 		size = 'default',
@@ -40,7 +38,6 @@
 		onconfirm
 	}: {
 		block: ConsentBlockState;
-		hasMedicalInput?: boolean;
 		disabled?: boolean;
 		/** 'embedded': the host form's submit is the confirm (FR-19). 'standalone': the block renders it. */
 		confirm?: 'embedded' | 'standalone';
@@ -68,7 +65,7 @@
 			optionText: 'text-sm sm:text-base',
 			fullText: 'text-xs sm:text-sm',
 			checkbox: 'size-5',
-			nested: 'ms-8',
+			nested: 'ms-4 sm:ms-8',
 			button: 'min-h-12'
 		},
 		kiosk: {
@@ -95,7 +92,7 @@
 	const ackMissing = $derived(acknowledgement !== undefined && !acknowledgement.checked);
 	const needMessages = $derived([
 		...(ackMissing && acknowledgement ? [acknowledgement.needMessage] : []),
-		...(block.canConfirm ? [] : [copy.needMain])
+		...(block.missing ? [{ main: copy.needMain, health: copy.needHealth }[block.missing]] : [])
 	]);
 
 	function acceptAll() {
@@ -114,18 +111,23 @@
 	checked: boolean,
 	onchange: (value: boolean) => void,
 	text: string,
-	opts: { full?: string; locked?: boolean; nested?: boolean } = {}
+	opts: { full?: string; locked?: boolean; nested?: boolean; required?: boolean } = {}
 )}
 	{@const id = `${uid}-${key}`}
 	{@const isOpen = expanded.includes(key)}
-	<div class={['space-y-1', opts.nested && sz.nested]}>
+	<!-- One card per item: the checkbox row, then its full text toggle inside the same border -->
+	<div
+		class={[
+			'rounded-xl border border-slate-200/80 bg-white p-3.5 transition-colors has-[[data-state=checked]]:border-domain-registration-border has-[[data-state=checked]]:bg-domain-registration-subtle/40',
+			!opts.locked && 'hover:border-domain-registration-border',
+			opts.nested && sz.nested
+		]}
+	>
 		<label
 			for={id}
 			class={[
-				'flex items-start gap-3 rounded-xl border border-slate-200/80 bg-white p-3.5 transition-colors has-[[data-state=checked]]:border-domain-registration-border has-[[data-state=checked]]:bg-domain-registration-subtle/40',
-				opts.locked
-					? 'cursor-not-allowed opacity-60'
-					: 'cursor-pointer hover:border-domain-registration-border',
+				'flex items-start gap-3',
+				opts.locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
 				sz.option
 			]}
 		>
@@ -133,6 +135,7 @@
 				{id}
 				{checked}
 				disabled={disabled || opts.locked}
+				required={opts.required}
 				onCheckedChange={(value) => onchange(value === true)}
 				class={[
 					'mt-0.5 shrink-0 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2',
@@ -140,11 +143,14 @@
 				]}
 			/>
 			<span class={['leading-relaxed text-slate-800', sz.optionText]}>
-				{text}
+				{text}{#if opts.required}<span class="text-destructive" aria-hidden="true"> *</span>{/if}
+				{#if opts.locked}
+					<span class="block text-xs text-slate-500">{copy.lockedHint}</span>
+				{/if}
 			</span>
 		</label>
 		{#if opts.full}
-			<div class="ps-11">
+			<div class="ps-8">
 				<button
 					type="button"
 					class="min-h-8 text-sm font-semibold text-domain-registration-text underline underline-offset-2 hover:text-domain-registration-strong focus-visible:rounded focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
@@ -238,7 +244,8 @@
 				'ack',
 				acknowledgement.checked,
 				acknowledgement.onchange,
-				acknowledgement.text
+				acknowledgement.text,
+				{ required: true }
 			)}
 		</div>
 	{/if}
@@ -246,12 +253,14 @@
 	<div class="space-y-2">
 		<h4 class={['font-semibold text-slate-900', sz.groupHeading]}>{copy.consentHeading}</h4>
 		{@render option('main', block.full, (value) => (block.full = value), copy.main.short, {
-			full: copy.main.full
+			full: copy.main.full,
+			required: true
 		})}
 		{@render option('health', block.health, (value) => (block.health = value), copy.health.short, {
 			full: copy.health.full,
 			locked: !block.full,
-			nested: true
+			nested: true,
+			required: block.caps.healthRequired
 		})}
 		{@render option(
 			'search',
@@ -262,34 +271,22 @@
 		)}
 
 		{#if block.showsVerbal && block.staff}
-			<div class="space-y-2 rounded-xl border border-dashed border-slate-300 p-2">
-				{@render option(
-					'verbal',
-					block.verbal,
-					(value) => (block.verbal = value),
-					copy.verbal.text
-				)}
-				{#if block.verbal}
-					<p class="ms-8 text-sm text-slate-700">
-						<span class="font-semibold">{copy.verbal.staffLabel}:</span>
-						{block.staff.name} <span class="tabular-nums">({block.staff.userId})</span>
-					</p>
-				{/if}
-			</div>
+			{@render option('verbal', block.verbal, (value) => (block.verbal = value), copy.verbal.text)}
+			{#if block.verbal}
+				<p class="ps-11 text-sm text-slate-700">
+					<span class="font-semibold">{copy.verbal.staffLabel}:</span>
+					{block.staff.name} <span class="tabular-nums">({block.staff.userId})</span>
+				</p>
+			{/if}
 		{/if}
 	</div>
 
-	{#if block.discardsMedical(hasMedicalInput)}
-		<p
-			class="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900"
-		>
-			<TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-			{copy.healthDiscardWarning}
-		</p>
-	{/if}
-
 	{#if needMessages.length > 0}
-		<div id={needMessageId} class="space-y-1 text-sm font-semibold text-red-700" aria-live="polite">
+		<div
+			id={needMessageId}
+			class="space-y-1 text-sm font-semibold text-slate-700"
+			aria-live="polite"
+		>
 			{#each needMessages as message (message)}
 				<p>{message}</p>
 			{/each}

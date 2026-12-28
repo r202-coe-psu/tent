@@ -64,6 +64,7 @@ async def _row(**overrides: Any) -> DonationBuffer:
         "tracking_token_hash": f"hash-{n}",
         "status": "pending_review",
         "synced_to_couch": False,
+        # Naive on purpose: what PyMongo hands back without tz_aware.
         "created_at": datetime(2026, 9, 25, 21, 20, 18, 908000),
         "expires_at": datetime(2026, 9, 28, 21, 20, 18, 908000),
     }

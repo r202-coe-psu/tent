@@ -339,6 +339,9 @@ afterEach(() => {
 	localStorage.clear();
 });
 
+const filterLabel = (text: string) =>
+	[...document.body.querySelectorAll('label')].find((l) => l.textContent?.trim() === text);
+
 describe('BulkReturnPoolBoard mount and selection', () => {
 	// Smoke: mount and first paint through the full derived chain (rows -> filter -> view state).
 	// Note: the board catalog declaration-order bug (fixed in #768) is caught by svelte-check,
@@ -520,8 +523,8 @@ describe('BulkReturnPoolBoard filters', () => {
 	it('offers the item filter and, with two storage zones, the storage filter', async () => {
 		await render();
 
-		expect(document.body.querySelector('[aria-label="กรองตามชนิดสินค้า"]')).not.toBeNull();
-		expect(document.body.querySelector('[aria-label="กรองตามที่เก็บ"]')).not.toBeNull();
+		expect(filterLabel('ชนิดสินค้า')).toBeDefined();
+		expect(filterLabel('ที่เก็บ')).toBeDefined();
 	});
 
 	it('hides the storage filter when there are fewer than two storage options', async () => {
@@ -533,7 +536,7 @@ describe('BulkReturnPoolBoard filters', () => {
 		});
 
 		expect(cardNames()).toHaveLength(2);
-		expect(document.body.querySelector('[aria-label="กรองตามที่เก็บ"]')).toBeNull();
+		expect(filterLabel('ที่เก็บ')).toBeUndefined();
 	});
 
 	it('shows the reset button only while a filter is active and clears all filters', async () => {

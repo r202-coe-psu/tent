@@ -219,6 +219,7 @@ async def test_retention_cycle_runs_the_reservation_ttl_sweep(db: None) -> None:
 async def test_role_grant_sweep_runs_when_a_mongo_step_fails(failing: str) -> None:
     """Coordinator access must end on time even while Mongo is down (#955 FR-12)."""
     couch = AsyncMock()
+    couch.get_doc.return_value = None  # no config:app → default retention months
     steps = {
         "reconcile_closed_shelters": AsyncMock(),
         "purge_expired_buffers": AsyncMock(),
@@ -245,6 +246,7 @@ async def test_role_grant_sweep_runs_when_a_mongo_step_fails(failing: str) -> No
 
 async def test_a_failing_role_grant_sweep_does_not_stop_the_cycle(db: None) -> None:
     couch = AsyncMock()
+    couch.get_doc.return_value = None  # no config:app → default retention months
     with (
         patch(
             "worker.retention.job.expire_declared_donations", new_callable=AsyncMock

@@ -64,6 +64,7 @@
 	import { useShelter } from '$lib/features/shelters';
 	import { imageRepository, useSaveImage } from '$lib/features/images';
 	import { now } from '$lib/db/model';
+	import type { CropRect } from '$lib/utils/image-compress';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
@@ -84,7 +85,6 @@
 	import EvacueeStatusModal from './evacuee-status-modal.svelte';
 	import EvacueeQrModal from './evacuee-qr-modal.svelte';
 	import EvacueeQrStaleAlert from './evacuee-qr-stale-alert.svelte';
-	import EvacueeHandoverSlipModal from './evacuee-handover-slip-modal.svelte';
 	import EvacueeAddressModal from './evacuee-address-modal.svelte';
 	import EvacueeAssetsModal from './evacuee-assets-modal.svelte';
 	import { personalAgeToSave, personalPersonIdToSave } from './evacuee-personal-patch';
@@ -125,7 +125,6 @@
 		familyExtra,
 		foodPanel,
 		incidentsPanel,
-		consentExtra,
 		backLink
 	}: {
 		evacueeId: string;
@@ -138,8 +137,6 @@
 		foodPanel?: ProfilePanelSlot;
 		/** Whole content of the "incidents" tab (the tab itself needs `canAccessIncidents`). */
 		incidentsPanel?: ProfilePanelSlot;
-		/** Extra content at the end of the "consent" tab, below the privacy card. */
-		consentExtra?: ProfilePanelSlot;
 		/** Rendered inside the white header band, above the avatar row (route's "back to list" link). */
 		backLink?: Snippet;
 	} = $props();
@@ -473,7 +470,6 @@
 	}
 	let showStatusModal = $state(false);
 	let showQrModal = $state(false);
-	let showHandoverSlip = $state(false);
 	let showAddressModal = $state(false);
 	let showAssetModal = $state(false);
 	let showPersonalModal = $state(false);
@@ -694,8 +690,8 @@
 	}
 
 	/** Header camera button: replace (`file`) or remove (`null`) the profile photo only. */
-	async function savePhoto(file: File | null) {
-		if (!evacuee || savingPhoto) return;
+	async function savePhoto(file: File | null, crop?: CropRect): Promise<boolean> {
+		if (!evacuee || savingPhoto) return false;
 		savingPhoto = true;
 		try {
 			await authStore.ensureInitialized();
@@ -706,7 +702,8 @@
 						saveImageMutation.mutateAsync({
 							file,
 							ctx: getAuthorContext(),
-							caption: formatPersonName(target)
+							caption: formatPersonName(target),
+							opts: { crop }
 						}),
 					patch: (photo) => patchEvacueeMutation.mutateAsync({ id: target._id, patch: { photo } }),
 					// The new image doc is orphaned when the profile patch fails (e.g. a 409).
@@ -716,9 +713,12 @@
 				await patchEvacueeMutation.mutateAsync({ id: evacuee._id, patch: { photo: null } });
 			}
 			toast.success(file ? t.photoSaved : t.photoRemoved);
-			showPhotoModal = false;
+			// Stays open to show the new photo; close when it cannot be reloaded.
+			if (!(await evacueeQuery.refetch()).isSuccess) showPhotoModal = false;
+			return true;
 		} catch (err: unknown) {
 			toast.error(t.photoSaveFailed(errorDetail(err)));
+			return false;
 		} finally {
 			savingPhoto = false;
 		}
@@ -936,7 +936,7 @@
 		/>
 
 		<div
-			class="mx-auto flex w-full max-w-[1280px] min-w-0 flex-col gap-5 px-6 pt-5 pb-16 max-[640px]:px-4 max-[640px]:pt-3 max-[640px]:pb-12"
+			class="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-5 px-4 pt-5 pb-16 max-[640px]:pt-3 max-[640px]:pb-12 sm:px-6 lg:px-8"
 		>
 			{#if qrPrintsQuery.data && screeningsQuery.data}
 				<EvacueeQrStaleAlert
@@ -946,7 +946,7 @@
 				/>
 			{/if}
 
-			<!-- Tabs + panel share the header's width and edges (design: one 1280px column).
+			<!-- Tabs + panel share the header's width and edges (one max-w-7xl column, as on the shelter settings page).
 			     A size container: tab compaction and panel grids follow the space left beside the
 			     back-office sidebar, not the viewport (iPad landscape with the sidebar open). -->
 			<div class="@container min-w-0">
@@ -1128,8 +1128,13 @@
 								{@render emptyPanel()}
 							{/if}
 						{:else}
-							<EvacueeProfilePrivacyCard {evacuee} readonly={profileReadonly} {getAuthorContext} />
-							{@render consentExtra?.({ evacuee })}
+							<EvacueeProfilePrivacyCard
+								{evacuee}
+								{householdMembers}
+								profileHref={memberProfileHref}
+								readonly={profileReadonly}
+								{getAuthorContext}
+							/>
 						{/if}
 					</EvacueeProfileTabPanel>
 				</div>
@@ -1146,7 +1151,6 @@
 			{hasHealthAlert}
 			onOpenZoneModal={() => (showZoneModal = true)}
 			onOpenStatusModal={() => (showStatusModal = true)}
-			onOpenHandoverSlip={() => (showHandoverSlip = true)}
 		/>
 
 		<EvacueePhotoModal
@@ -1155,7 +1159,7 @@
 			photoId={evacuee.photo}
 			saving={savingPhoto}
 			onClose={() => (showPhotoModal = false)}
-			onPick={(file) => savePhoto(file)}
+			onPick={savePhoto}
 			onRemove={() => savePhoto(null)}
 		/>
 	{/if}
@@ -1185,15 +1189,6 @@
 		{/if}
 
 		<EvacueeQrModal show={showQrModal} {evacuee} onClose={() => (showQrModal = false)} />
-
-		{#if showHandoverSlip}
-			<EvacueeHandoverSlipModal
-				show={showHandoverSlip}
-				{evacuee}
-				symptoms={screening?.symptoms ?? []}
-				onClose={() => (showHandoverSlip = false)}
-			/>
-		{/if}
 
 		{#if showAddressModal && household}
 			<EvacueeAddressModal

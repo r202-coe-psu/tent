@@ -1163,7 +1163,7 @@ test.describe('Volunteer end-to-end operational flow', () => {
 		await search.fill('v013');
 		await expect(search).toHaveValue('v013');
 		// A non-search filter is changed too, so the reset below covers every filter, not just search.
-		const shiftFilter = page.getByRole('button', { name: 'กรองตามกะ / วันที่' });
+		const shiftFilter = page.getByRole('button', { name: /^กะ \/ วันที่/ });
 		const shiftDefault = await shiftFilter.innerText();
 		await shiftFilter.click();
 		await page.getByRole('option').nth(1).click();

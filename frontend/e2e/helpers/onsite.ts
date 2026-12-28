@@ -7,6 +7,7 @@ import jsQR from 'jsqr';
 import QRCode from 'qrcode';
 import { type TestUser } from './couch';
 import { injectSession, routeBrowserCouchThroughApp } from './login';
+import { leaveWizardSubpage } from './pre-register';
 import { pinActiveShelter } from './staff-ui';
 
 export const INTAKE_SEARCH_LABEL = 'เลขบัตรประชาชน / หนังสือเดินทาง / ชื่อ-นามสกุล / เบอร์โทร';
@@ -57,9 +58,27 @@ export async function searchStation1(page: Page, query: string): Promise<void> {
 	await (await openStation1(page)).fill(query);
 }
 
+export async function wizardNext(page: Page): Promise<void> {
+	await leaveWizardSubpage(page);
+	await page.getByRole('button', { name: 'ถัดไป', exact: true }).click();
+}
+
+export async function revealMemberIdentity(card: Locator): Promise<void> {
+	const chip = card.getByRole('button', { name: 'เลขบัตร / ปีเกิด / ศาสนา' });
+	if ((await chip.count()) > 0) {
+		if ((await chip.getAttribute('aria-pressed')) === 'false') await chip.click();
+		return;
+	}
+	const fold = card.getByRole('button', { name: /^ข้อมูลเพิ่มเติม/ });
+	if ((await fold.count()) > 0 && (await fold.getAttribute('aria-expanded')) !== 'true') {
+		await fold.click();
+	}
+}
+
 export async function fillMemberCard(page: Page, index: number, m: OnsitePerson): Promise<void> {
 	const card = page.locator(`#unified-member-${index}`);
 	await expect(card).toBeVisible();
+	await revealMemberIdentity(card);
 	await card.locator(`#member-${index}-card-number`).fill(m.nationalId);
 	await card.locator(`#member-${index}-first-name`).fill(m.firstName);
 	await card.locator(`#member-${index}-last-name`).fill(m.lastName);

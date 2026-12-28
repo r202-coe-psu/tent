@@ -5,8 +5,8 @@
  *      `active_job` while a close job is queued / running (CR-243 FR-5).
  * POST /api/back-office/shelter/[code]/close — re-check `confirm_text` (CR-219 FR-8), then create
  *      the close job + lock and answer `202 { job_id }` without touching anyone in the shelter
- *      (CR-243 FR-6); a job already active -> `409 { job_id }` (FR-7). `shelter-close-worker`
- *      does the work through `/api/internal/shelter-close/worker/next`.
+ *      (CR-243 FR-6); a job already active -> `409 { job_id }` (FR-7). The `jobs-worker`
+ *      `shelter-close` job (CR-270 phase 5) does the work through `/api/internal/shelter-close/worker/next`.
  *
  * Both require SA or the shelter manager of this shelter (CR-219 FR-22, D-6).
  */

@@ -4,6 +4,7 @@
 	import History from '@lucide/svelte/icons/history';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button';
 	import {
 		BookingForm,
@@ -35,8 +36,12 @@
 
 	const t = $derived(getTranslation(PUBLIC_PRE_REGISTER_I18N, langState.current));
 
-	let activeTab = $state<'form' | 'history'>('form');
+	let activeTab = $state<'form' | 'history'>(
+		page.url.searchParams.get('tab') === 'history' ? 'history' : 'form'
+	);
 	let ticket = $state<BookingTicketModel | null>(null);
+	// Whether `ticket` was saved on this device; storage can be unavailable.
+	let ticketStored = false;
 
 	let shelters = $state<(PublicShelterCardModel & { available: number | null })[]>([]);
 	let loadError = $state(false);
@@ -177,7 +182,11 @@
 			<TicketHistory
 				onNewBooking={handleNewBooking}
 				onTicketsChange={() => {
-					storedTicketsCount = getStoredTickets().length;
+					const stored = getStoredTickets();
+					storedTicketsCount = stored.length;
+					// A slip removed in the list must not stay on the first tab with the name (#1516).
+					// One that was never saved has no other copy, so it stays on screen.
+					if (ticketStored && !stored.some((s) => s.code === ticket?.code)) ticket = null;
 				}}
 			/>
 		</div>
@@ -224,9 +233,11 @@
 				<BookingForm
 					{shelters}
 					initialShelterCode={data.shelterCode}
-					onbooked={(t) => {
-						ticket = t;
-						storedTicketsCount = getStoredTickets().length;
+					onbooked={(booked) => {
+						const stored = getStoredTickets();
+						ticket = booked;
+						ticketStored = stored.some((s) => s.code === booked.code);
+						storedTicketsCount = stored.length;
 					}}
 				/>
 			{/key}

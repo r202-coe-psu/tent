@@ -42,6 +42,10 @@ const EN_BY_THAI_MESSAGE: Readonly<Record<string, string>> = {
 	// Household address
 	'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล':
 		'Please enter the house number, province, district and subdistrict',
+	กรุณากรอกบ้านเลขที่: 'Please enter the house number',
+	กรุณาเลือกจังหวัด: 'Please choose a province',
+	กรุณาเลือกอำเภอ: 'Please choose a district',
+	กรุณาเลือกตำบล: 'Please choose a subdistrict',
 	ที่พักแบบไร้บ้านเลขที่ต้องมีจุดสังเกตหรือที่ตั้งครบ:
 		'A residence without a house number needs a landmark or a complete location',
 	'ครอบครัวไร้บ้านต้องมีบ้านเลขที่ หรือจุดสังเกต หรือที่อยู่ภูมิศาสตร์ครบ':

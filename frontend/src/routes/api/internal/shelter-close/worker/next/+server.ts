@@ -25,7 +25,8 @@ function hasValidWorkerToken(request: Request, expected: string): boolean {
 
 /**
  * CR-243 FR-11..FR-14: claim or continue one close job, run ONE chunk, persist the cursor.
- * Token-authenticated (no cookie): only the private `shelter-close-worker` service reaches it
+ * Token-authenticated (no cookie): only the private `jobs-worker` service (its `shelter-close`
+ * job, CR-270 phase 5) reaches it
  * (nginx denies `/api/internal/shelter-close/worker/` on the public listener, FR-37).
  * `401` bad / missing token · `204` nothing to do · `200` one chunk processed.
  */

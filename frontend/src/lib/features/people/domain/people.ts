@@ -1712,7 +1712,7 @@ export function refineDormFields(
 }
 
 /** CR-148 FR-08: at most this many animals per household (sum of `count`). */
-export const PETS_MAX_COUNT = 10;
+export const PETS_MAX_COUNT = 5;
 
 export function totalPetCount(pets: readonly { count?: number | string | null }[]): number {
 	return pets.reduce((sum, p) => sum + (Number(p.count) || 0), 0);

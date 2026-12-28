@@ -144,14 +144,40 @@ export const unifiedHouseholdInputSchema = z
 		}
 
 		if (!hasMinimumResidence(residence)) {
-			ctx.addIssue({
-				code: 'custom',
-				path: ['address_no'],
-				message: 'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล'
-			});
+			const missing = missingResidenceFields(residence);
+			const issues = missing.length > 0 ? missing : [RESIDENCE_FALLBACK_ISSUE];
+			for (const issue of issues) {
+				ctx.addIssue({ code: 'custom', path: [issue.field], message: issue.message });
+			}
 		}
 	})
 	.transform((household) => ({ ...household, ...dormFieldsFor(household) }));
+
+type ResidenceIssue = {
+	field: 'address_no' | 'province' | 'district' | 'subdistrict';
+	message: string;
+};
+
+const RESIDENCE_FALLBACK_ISSUE: ResidenceIssue = {
+	field: 'address_no',
+	message: 'กรุณากรอกบ้านเลขที่ จังหวัด อำเภอ และตำบล'
+};
+
+export function missingResidenceFields(residence: ResidenceFields): ResidenceIssue[] {
+	const filled = (value: string | null | undefined) => Boolean(value?.trim());
+	const hasNumber =
+		residence.housing_type === 'apartment_dorm'
+			? filled(residence.address_no) || filled(residence.residence_landmark)
+			: filled(residence.address_no);
+	const issues: ResidenceIssue[] = [];
+	if (!hasNumber) issues.push({ field: 'address_no', message: 'กรุณากรอกบ้านเลขที่' });
+	if (!filled(residence.province)) issues.push({ field: 'province', message: 'กรุณาเลือกจังหวัด' });
+	if (!filled(residence.district)) issues.push({ field: 'district', message: 'กรุณาเลือกอำเภอ' });
+	if (!filled(residence.subdistrict)) {
+		issues.push({ field: 'subdistrict', message: 'กรุณาเลือกตำบล' });
+	}
+	return issues;
+}
 
 /** Equal member card fields — personal + emergency + VG + special needs. */
 export const unifiedMemberInputSchema = evacueeInputSchema
@@ -266,7 +292,41 @@ export function membersMissingPhoneChoice(
 	);
 }
 
-/** 「บันทึกเคสไม่มีบัตร / บุคคลนิรนาม」 — mint ANON-{ulid} without blocking submit. */
+function isFilled(value: unknown): boolean {
+	if (value === null || value === undefined) return false;
+	if (typeof value === 'string') return value.trim() !== '';
+	if (Array.isArray(value)) return value.length > 0;
+	return true;
+}
+
+/** A card the user added but has not typed into yet — safe to drop when they back out. */
+export function isUntouchedMember(member: UnifiedMemberInput): boolean {
+	return !(
+		isFilled(member.first_name) ||
+		isFilled(member.last_name) ||
+		isFilled(member.nickname) ||
+		isFilled(member.gender) ||
+		isFilled(member.preferred_zone) ||
+		(isFilled(member.country) && member.country !== 'THAILAND') ||
+		(isFilled(member.religion) && member.religion !== 'unknown') ||
+		isFilled(member.religion_other) ||
+		member.phone === null ||
+		isFilled(member.phone) ||
+		isFilled(member.person_id?.number) ||
+		isFilled(member.birth_year) ||
+		isFilled(member.age) ||
+		isFilled(member.vulnerable_groups) ||
+		isFilled(member.special_needs) ||
+		isFilled(member.medical_conditions) ||
+		isFilled(member.medical_allergies) ||
+		isFilled(member.medical_medications) ||
+		isFilled(member.photo) ||
+		isFilled(member.emergency_contact?.name) ||
+		isFilled(member.emergency_contact?.phone)
+	);
+}
+
+/** 「ไม่มีบัตร」 — mint ANON-{ulid} without blocking submit. */
 export function applyAnonymousIdToMember(member: UnifiedMemberInput): UnifiedMemberInput {
 	return {
 		...member,

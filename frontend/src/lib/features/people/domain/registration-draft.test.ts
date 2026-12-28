@@ -55,6 +55,21 @@ describe('registration draft (#358)', () => {
 		expect(restored.members[0].photo).toBeNull();
 	});
 
+	it('keeps the wizard step so a reload resumes where the person was', () => {
+		const stored = JSON.parse(
+			JSON.stringify(toRegistrationDraft(household, [member], NOW, 'members'))
+		);
+		expect(stored.step).toBe('members');
+		expect(fromRegistrationDraft(stored, NOW)?.step).toBe('members');
+	});
+
+	it('restores no step when none was saved or the saved one is unknown', () => {
+		const withoutStep = toRegistrationDraft(household, [member], NOW);
+		expect(withoutStep).not.toHaveProperty('step');
+		expect(fromRegistrationDraft(withoutStep, NOW)?.step).toBeNull();
+		expect(fromRegistrationDraft({ ...withoutStep, step: 'done' }, NOW)?.step).toBeNull();
+	});
+
 	it.each([
 		['too old', { v: 1, saved_at: NOW - REGISTRATION_DRAFT_MAX_AGE_MS - 1 }],
 		['from the future', { v: 1, saved_at: NOW + 1 }],

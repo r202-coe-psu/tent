@@ -11,14 +11,18 @@ function decided(gate: ConsentGate) {
 }
 
 describe('ConsentBlockState defaults', () => {
-	it('starts with only C3 ticked for new people (FR-12)', () => {
-		const block = new ConsentBlockState({ channel: 'staff', staff: STAFF });
-		expect([block.full, block.health, block.searchVisible, block.verbal]).toEqual([
-			false,
-			false,
-			true,
-			false
-		]);
+	it.each([
+		['staff', [true, true, true, false]],
+		['web', [true, true, true, false]],
+		['kiosk', [false, false, true, false]]
+	] as const)('on %s starts with [C1, C2, C3, C5] ticked as %j', (channel, expected) => {
+		const block = new ConsentBlockState({ channel, staff: STAFF });
+		expect([block.full, block.health, block.searchVisible, block.verbal]).toEqual(expected);
+	});
+
+	it('keeps someone already visible in search ticked', () => {
+		const block = new ConsentBlockState({ channel: 'staff', initialSearchVisible: true });
+		expect(block.searchVisible).toBe(true);
 	});
 
 	it('keeps an existing opt-out unticked (FR-12)', () => {
@@ -36,15 +40,45 @@ describe('ConsentBlockState defaults', () => {
 describe('ConsentBlockState.confirm', () => {
 	it('refuses to decide while C1 is unticked (FR-11)', () => {
 		const block = new ConsentBlockState({ channel: 'staff', staff: STAFF });
-		block.health = true;
+		block.full = false;
+		expect(block.missing).toBe('main');
 		expect(block.canConfirm).toBe(false);
 		expect(block.confirm(T0)).toEqual({ kind: 'needs-main' });
 	});
 
+	it('asks for C1 first when health is unticked too', () => {
+		const block = new ConsentBlockState({ channel: 'staff' });
+		block.full = false;
+		block.health = false;
+		expect(block.confirm(T0)).toEqual({ kind: 'needs-main' });
+	});
+
+	it.each(['staff', 'web'] as const)(
+		'refuses to decide on %s while health is unticked',
+		(channel) => {
+			const block = new ConsentBlockState({ channel });
+			block.health = false;
+			expect(block.missing).toBe('health');
+			expect(block.canConfirm).toBe(false);
+			expect(block.confirm(T0)).toEqual({ kind: 'needs-health' });
+		}
+	);
+
+	it.each(['staff', 'web'] as const)('decides on %s without touching a tick', (channel) => {
+		const block = new ConsentBlockState({ channel });
+		expect(decided(block.confirm(T0))).toMatchObject({ health: true, search_visible: true });
+	});
+
+	it('decides on kiosk without health consent', () => {
+		const block = new ConsentBlockState({ channel: 'kiosk' });
+		block.full = true;
+		expect(block.missing).toBeNull();
+		expect(decided(block.confirm(T0))).toMatchObject({ health: false });
+	});
+
 	it('decides full with the ticked boxes when C1 is ticked', () => {
 		const block = new ConsentBlockState({ channel: 'staff', staff: STAFF });
-		block.full = true;
-		block.health = true;
+		block.searchVisible = true;
 		block.verbal = true;
 		expect(block.canConfirm).toBe(true);
 		expect(decided(block.confirm(T0))).toMatchObject({
@@ -72,6 +106,8 @@ describe('ConsentBlockState.acceptAll (FR-17)', () => {
 			staff: STAFF,
 			initialSearchVisible: false
 		});
+		block.full = false;
+		block.health = false;
 		block.acceptAll();
 		expect([block.full, block.health, block.searchVisible, block.verbal]).toEqual([
 			true,
@@ -79,17 +115,6 @@ describe('ConsentBlockState.acceptAll (FR-17)', () => {
 			true,
 			false
 		]);
-	});
-});
-
-describe('medical discard warning (FR-16)', () => {
-	it('warns when medical input exists without full + health consent', () => {
-		const block = new ConsentBlockState({ channel: 'staff' });
-		block.health = true;
-		expect(block.discardsMedical(true)).toBe(true);
-		block.full = true;
-		expect(block.discardsMedical(true)).toBe(false);
-		expect(block.discardsMedical(false)).toBe(false);
 	});
 });
 
@@ -107,7 +132,7 @@ describe('consent stamp reuse', () => {
 		const block = new ConsentBlockState({ channel: 'staff' });
 		block.full = true;
 		const first = decided(block.confirm(T0));
-		block.health = true;
+		block.searchVisible = false;
 		const changed = decided(block.confirm(T1));
 		expect(changed.ref).not.toBe(first.ref);
 		expect(changed.given_at).toBe(T1.toISOString());

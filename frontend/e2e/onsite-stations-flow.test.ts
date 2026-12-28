@@ -40,6 +40,7 @@ import {
 	expectStay,
 	fillMemberCard,
 	fillWalkInAddress,
+	wizardNext,
 	finishPrintScreen,
 	evacueeIdsFromSearch,
 	expectPrintScreen,
@@ -191,11 +192,16 @@ test.describe(
 			});
 
 			await test.step('Station 1: register household (2 members)', async () => {
+				await fillMemberCard(desk, 0, head);
+				await wizardNext(desk);
 				await fillWalkInAddress(desk, addressNo, 'หมู่ 1');
 				await expect(desk.locator('#postal_code')).not.toHaveValue('');
-				await fillMemberCard(desk, 0, head);
-				await desk.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+				await wizardNext(desk);
+				await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 				await fillMemberCard(desk, 1, member);
+				await wizardNext(desk);
+				await wizardNext(desk);
+				await wizardNext(desk);
 				await acceptFullConsent(desk);
 				await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 

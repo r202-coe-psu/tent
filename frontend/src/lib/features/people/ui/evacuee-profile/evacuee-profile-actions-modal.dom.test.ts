@@ -14,8 +14,7 @@ async function renderModal(info: typeof statusInfo = statusInfo) {
 	langState.current = 'en';
 	const handlers = {
 		onOpenZoneModal: vi.fn(),
-		onOpenStatusModal: vi.fn(),
-		onOpenHandoverSlip: vi.fn()
+		onOpenStatusModal: vi.fn()
 	};
 	instance = mount(EvacueeProfileActionsModal, {
 		target: document.body,
@@ -40,25 +39,23 @@ afterEach(async () => {
 });
 
 describe('EvacueeProfileActionsModal', () => {
-	it('lists change zone, change status and print slip under Operations', async () => {
+	it('lists change zone and change status under Operations, without a handover slip', async () => {
 		await renderModal();
 
 		expect(document.body.textContent).toContain('Operations');
 		expect(byText('Change zone')).toBeDefined();
 		expect(byText('Change status')).toBeDefined();
-		expect(byText('Print handover slip')).toBeDefined();
+		expect(byText('Print handover slip')).toBeUndefined();
 	});
 
 	it('runs the chosen action', async () => {
-		const { onOpenZoneModal, onOpenStatusModal, onOpenHandoverSlip } = await renderModal();
+		const { onOpenZoneModal, onOpenStatusModal } = await renderModal();
 
 		byText('Change zone')!.click();
 		byText('Change status')!.click();
-		byText('Print handover slip')!.click();
 
 		expect(onOpenZoneModal).toHaveBeenCalledOnce();
 		expect(onOpenStatusModal).toHaveBeenCalledOnce();
-		expect(onOpenHandoverSlip).toHaveBeenCalledOnce();
 	});
 
 	it('colours the change-status button and its dot from the real stay status', async () => {

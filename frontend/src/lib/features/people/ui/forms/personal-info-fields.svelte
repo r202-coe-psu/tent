@@ -68,7 +68,9 @@
 		checkingCardNumber = false,
 		onCardNumberBlur,
 		checkingPhone = false,
-		onPhoneBlur
+		onPhoneBlur,
+		phoneAfterName = false,
+		hideIdentityDetails = false
 	}: {
 		first_name?: string;
 		last_name?: string;
@@ -94,6 +96,9 @@
 		onCardNumberBlur?: (e: FocusEvent) => void;
 		checkingPhone?: boolean;
 		onPhoneBlur?: (e: FocusEvent) => void;
+		/** Render phone right after name + nickname, matching the wizard member editor. */
+		phoneAfterName?: boolean;
+		hideIdentityDetails?: boolean;
 	} = $props();
 
 	const t = $derived(getTranslation(PUBLIC_BOOKING_FORM_I18N, langState.current));
@@ -679,8 +684,6 @@
 			/>
 			{#if phoneHelperText}
 				<p class="text-xs text-muted-foreground">{phoneHelperText}</p>
-			{:else if !no_phone}
-				<p class="text-xs text-muted-foreground">{t.phoneIntlHint}</p>
 			{/if}
 			{#if errors?.phone}
 				<p id={fid('phone-error')} class="text-xs text-destructive">{errors.phone}</p>
@@ -771,25 +774,37 @@
 
 		{@render nicknameCell()}
 
-		<!-- Identity Document -->
-		<div class="grid gap-3 sm:grid-cols-2">
-			{@render cardTypeCell()}
-			{@render cardNumberCell()}
-		</div>
+		{#if phoneAfterName}
+			{@render phoneCell()}
+		{/if}
+
+		{#if !hideIdentityDetails}
+			<!-- Identity Document -->
+			<div class="grid gap-3 sm:grid-cols-2">
+				{@render cardTypeCell()}
+				{@render cardNumberCell()}
+			</div>
+		{/if}
 
 		<!-- Birth Year & Age stack on mobile (M10); Gender full-row ≥44px (M2) -->
 		<div class="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3">
-			{@render birthYearCell()}
-			{@render ageCell()}
+			{#if !hideIdentityDetails}
+				{@render birthYearCell()}
+				{@render ageCell()}
+			{/if}
 			{@render genderCell()}
 		</div>
 
 		<!-- Nationality & Religion -->
 		<div class="grid gap-3 sm:grid-cols-2">
 			{@render countryCell()}
-			{@render religionCell()}
+			{#if !hideIdentityDetails}
+				{@render religionCell()}
+			{/if}
 		</div>
 
-		{@render phoneCell()}
+		{#if !phoneAfterName}
+			{@render phoneCell()}
+		{/if}
 	</div>
 {/if}

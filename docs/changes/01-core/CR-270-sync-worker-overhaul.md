@@ -3,12 +3,13 @@ id: CR-270
 title: Sync-worker overhaul — ลดการสแกนซ้ำ, runtime กลาง, แยก processor, container jobs-worker
 status: approved
 date: 2026-11-30
-updated: 2026-12-07
+updated: 2026-12-22
 requested_by: ทีม (issue #1602 — overhead + ดูแลยากของ sync-worker)
 decided_by: Soravit Sukkarn (Team Lead) — approved 2026-12-07
 layer: stable
 affects:
   - docs/data/couchdb-mongodb-sync.md §3.1 (กลไก projection ต่อ change → coalesce ต่อศูนย์, checkpoint) · §8 (checkpoint, sync worker runtime) — แก้ตาม §5.0 ก่อนโค้ดของ phase 1–2
+  - Amendment A1 (2026-12-22, #1758) — docs/data/data-model.md §2 (แถว `referral_close_job`, `shelter_close_job`) · schema.md §5.4.3 · api-contract.md §2.9.4 · couchdb-mongodb-sync.md §8 (env runtime + feed error)
   - no schema_v bump · no PROJECTION_VERSION bump (Mongo `public_*` และ `_sync_checkpoints` shape คงเดิม)
   - worker/src/worker/** (main.py, couch/processor.py, couch/checkpoint.py, couch/bootstrap.py, listeners/registry.py, mongo/shelter.py, mongo/occupant.py, inbound/*, printing/*) · worker/Dockerfile HEALTHCHECK · worker/tests/**
   - phase 5 (#1641) — docker-compose.yml, .staging, .staging.no-nginx, .production, .production.no-nginx · .env.example · frontend/server/shelter-import-worker.mjs · shelter-close-worker.mjs
@@ -351,6 +352,8 @@ flowchart TB
 | feed stall | 300 วิ | DB ที่ checkpoint lag > 0 และ checkpoint ไม่ขยับนานเกินนี้ = unhealthy · ใช้เวลาแทนจำนวน seq เพราะ bulk import ทำให้ lag พุ่งได้ตามปกติ |
 | checkpoint batch N / T | 100 change / 5 วิ | บันทึก checkpoint เมื่อถึงอย่างใดอย่างหนึ่งก่อน (ภายใต้ FR-1.10) |
 
+ค่าเพิ่มเติมที่ phase 2 อ่านจาก env (ชื่อ env ครบทุกตัว) ดู **Amendment A1** ท้ายเอกสาร
+
 **Acceptance (phase 2)**
 - [ ] AC-2.1 test runner: job crash → restart · heartbeat อัปเดตทุกรอบ · shutdown cancel ครบ
 - [ ] AC-2.2 จำลอง feed ค้าง → `worker-healthcheck` (โปรเซสแยก อ่านจาก `WORKER_HEALTH_DIR`) คืน unhealthy
@@ -501,3 +504,50 @@ N/A — ไม่ bump `schema_v` / `PROJECTION_VERSION` · shape ของ `_sy
 - 2026-12-03 — owner เคาะ D1–D3, D5–D8 (ดู §2)
 - 2026-12-07 — D4: track ด้วย CR ไฟล์ · ย้ายแผนเป็น `docs/changes/draft-sync-worker-overhaul.md` · status `proposed`
 - 2026-12-07 — **approved** โดย Soravit Sukkarn (Team Lead) · รันเลข CR-270 จาก `draft-sync-worker-overhaul` · ย้ายเข้าหมวด 01-core
+- 2026-12-22 — Amendment A1 (review PR #1758, phase 5) — sync spec ใน `docs/data/` กับ `jobs-worker` + บันทึก env ของ runtime ที่ยังไม่อยู่ใน spec + กติกา feed error · track เป็น amendment ใน CR นี้ (owner เลือก) · status ของ amendment: **proposed** รอ approve
+
+## Amendment A1 — 2026-12-22 (review PR #1758 · phase 5 + phase 2 env)
+
+**สถานะ:** proposed · รอ approve · ไม่เปลี่ยนขอบเขต D1–D8 · ไม่ bump `schema_v` / `PROJECTION_VERSION`
+
+**ที่มา:** review ของ PR #1758 (phase 5) พบว่า spec ใน `docs/data/` ยังบรรยาย container Node เดิม และมี env ของ runtime ที่โค้ดอ่านแต่ spec ไม่ได้บันทึก
+
+### A1.1 sync spec กับ phase 5 (FR-5.2, FR-5.4, FR-5.5)
+
+ผู้เรียก internal route ทั้ง 3 ตัวคือ `jobs-worker` (Python, `JobRunner`) · logic ยังอยู่ที่ route ของ SvelteKit (FR-5.3)
+
+| เอกสาร | เดิม | ใหม่ |
+| --- | --- | --- |
+| `data-model.md` §2 แถว `referral_close_job` | แยกจาก Python `sync-worker` และ `import-worker` | แยกจาก Python `sync-worker` และ `jobs-worker` |
+| `data-model.md` §2 แถว `shelter_close_job` | service `shelter-close-worker` (Node) | service `jobs-worker` (Python, job `shelter-close`) |
+| `schema.md` §5.4.3 สถานะ | ประมวลผลโดย `shelter-close-worker` (Node, image เดียวกับ frontend) | `jobs-worker` (job `shelter-close`) เรียก `/api/internal/shelter-close/worker/next` · ประมวลผลที่ route ของ SvelteKit |
+| `api-contract.md` §2.9.4 | sync worker (`worker`, task `print-housekeeping`) | `jobs-worker` (job `print-housekeeping`) |
+
+### A1.2 env ของ runtime (FR-2.4, FR-2.11)
+
+ค่าเริ่มต้นทุกตัวเป็นค่าชั่วคราวตาม FR-2.11 · env ตัวเลขที่ไม่ใช่ตัวเลขบวกจำกัด (รวม `inf`, `nan`, ≤ 0, parse ไม่ได้) → ใช้ค่าเริ่มต้น
+
+| env | ค่าเริ่มต้น | ความหมาย |
+| --- | --- | --- |
+| `WORKER_HEALTH_DIR` | `/tmp/worker-health` | ที่เก็บ heartbeat/progress file (FR-2.3a) |
+| `WORKER_HEARTBEAT_STALE_FACTOR` | 3 | heartbeat staleness = factor × period ของ job |
+| `WORKER_HEARTBEAT_STALE_MIN_SECONDS` | 60 | staleness ขั้นต่ำ |
+| `WORKER_FEED_STALL_SECONDS` | 300 | feed stall (FR-2.11) |
+| `WORKER_CHECKPOINT_BATCH_CHANGES` / `WORKER_CHECKPOINT_BATCH_SECONDS` | 100 / 5 | checkpoint batch N / T (FR-2.5) |
+| `WORKER_FEED_PROGRESS_SECONDS` | 30 | feed ที่ checkpoint ไม่ขยับ ถาม `update_seq` ทุกกี่วิ เพื่อวัด lag |
+| `WORKER_SHUTDOWN_GRACE_SECONDS` | 5 | ตอน shutdown ให้ tick ที่ค้างอยู่จบภายในเวลานี้ แล้ว cancel |
+| `WORKER_BOOTSTRAP_MAX_ATTEMPTS` | 3 | **FR-2.4b** — bootstrap crash ติดกันครบจำนวนนี้ (back-off 5 → 10 วิ) → process exit 1 ให้ Docker restart · กัน bootstrap ที่ไม่มีวันจบแต่ healthcheck ยังผ่าน |
+
+### A1.3 feed error ตอน reconnect (FR-2.3)
+
+- **FR-2.3c** — feed หยุด (ล้างสถานะ feed และ stall clock) เฉพาะเมื่อ CouchDB ตอบ `404` ว่าไม่มี DB
+- `401`, `5xx` หรือ network/Mongo error ระหว่างเตรียม reconnect (ตรวจ DB, อ่าน checkpoint) = feed error → retry ทุก 5 วิ โดย**ไม่**รีเซ็ต stall clock · ค้างเกิน `WORKER_FEED_STALL_SECONDS` จึงนับเป็น stall ตาม FR-2.3b
+
+### A1.4 compose (FR-5.6)
+
+- `jobs-worker` ใน compose ทั้ง 5 ไฟล์รับ `SHELTER_IMPORT_WORKER_POLL_MS` / `SHELTER_IMPORT_WORKER_TIMEOUT_MS` จาก root `.env` (ไม่ตั้ง = ค่าเริ่มต้น 3000 / 120000) ให้ตรงกับที่ `.env.example` บอกไว้
+
+**Acceptance (A1)**
+- [x] AC-A1.1 `grep` `shelter-close-worker` / `import-worker` / `task print-housekeeping` ใน `docs/data/` ไม่พบในความหมายของผู้เรียกปัจจุบัน
+- [x] AC-A1.2 test: `WORKER_*` เป็น `inf`/`nan` → ค่าเริ่มต้น (`worker/tests/test_runtime_runner.py`)
+- [x] AC-A1.3 test: CouchDB error ตอน reconnect ไม่รีเซ็ต stall clock (`worker/tests/test_checkpoint_batch.py`)

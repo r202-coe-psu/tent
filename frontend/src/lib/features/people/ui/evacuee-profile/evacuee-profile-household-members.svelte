@@ -140,8 +140,7 @@
 						<span class="text-[13px] text-[#64748B] tabular-nums">{meta(member)}</span>
 					</span>
 					<span
-						class={PROFILE_CHIP_CLASS}
-						style={isSelf ? PROFILE_CHIP_TONE.sky : PROFILE_CHIP_TONE.slate}
+						class={[PROFILE_CHIP_CLASS, isSelf ? PROFILE_CHIP_TONE.sky : PROFILE_CHIP_TONE.slate]}
 					>
 						{isSelf ? t.thisPersonChip : t.memberChip}
 					</span>
