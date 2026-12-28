@@ -4,6 +4,7 @@
 	import Clock from '@lucide/svelte/icons/clock';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
 	import Button from '$lib/components/ui/button/button.svelte';
+	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import { page } from '$app/state';
 	import { onMount } from 'svelte';
 	import {
@@ -43,7 +44,6 @@
 	let paginatedResults = $derived(
 		results ? results.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage) : null
 	);
-	let totalPages = $derived(results ? Math.ceil(results.length / itemsPerPage) : 0);
 
 	onMount(() => {
 		const q = page.url.searchParams.get('q');
@@ -203,6 +203,8 @@
 
 				<div class="flex flex-col gap-6">
 					{#each paginatedResults ?? [] as person, i (searchResultKey(person, (currentPage - 1) * itemsPerPage + i))}
+						<!-- Check-out overwrites `current_stay.since`, so `checked_in_at` is then the leave time. -->
+						{@const left = person.status === 'checked_out'}
 						<div class="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
 							<!-- Card Header -->
 							<div
@@ -227,7 +229,9 @@
 								<div class="flex gap-3">
 									<MapPin class="mt-0.5 h-5 w-5 text-muted-foreground/80" />
 									<div>
-										<div class="text-xs text-muted-foreground">{t.stayingAt}</div>
+										<div class="text-xs text-muted-foreground">
+											{left ? t.lastStayedAt : t.stayingAt}
+										</div>
 										<div class="flex flex-wrap items-center gap-2">
 											<span class="font-medium text-foreground">{person.shelter_name || '-'}</span>
 											<ShelterClosedBadge shelterStatus={person.shelter_status} />
@@ -242,7 +246,9 @@
 								<div class="flex gap-3">
 									<Clock class="mt-0.5 h-5 w-5 text-muted-foreground/80" />
 									<div>
-										<div class="text-xs text-muted-foreground">{t.checkinTime}</div>
+										<div class="text-xs text-muted-foreground">
+											{left ? t.checkoutTime : t.checkinTime}
+										</div>
 										<div class="font-medium text-foreground">
 											{person.checked_in_at ? formatDateTime(person.checked_in_at) : '-'}
 										</div>
@@ -254,32 +260,14 @@
 				</div>
 
 				<!-- Pagination -->
-				{#if totalPages > 1}
-					<div class="mt-8 flex items-center justify-center gap-4">
-						<Button
-							variant="outline"
-							disabled={currentPage === 1}
-							onclick={() => currentPage--}
-							class="rounded-lg"
-						>
-							{t.prevBtn}
-						</Button>
-						<span class="text-sm font-bold text-muted-foreground">
-							{t.page}
-							{currentPage}
-							{t.of}
-							{totalPages}
-						</span>
-						<Button
-							variant="outline"
-							disabled={currentPage === totalPages}
-							onclick={() => currentPage++}
-							class="rounded-lg"
-						>
-							{t.nextBtn}
-						</Button>
-					</div>
-				{/if}
+				<div class="mt-8">
+					<PaginationControls
+						bind:page={currentPage}
+						count={results.length}
+						perPage={itemsPerPage}
+						class="min-h-11 min-w-10 px-0 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 sm:min-w-11 sm:px-2.5"
+					/>
+				</div>
 			</div>
 		{:else}
 			<div

@@ -30,8 +30,10 @@ export const PUBLIC_SEARCH_I18N = {
 		statusMoved: 'ย้ายศูนย์พักพิงแล้ว',
 		statusLeft: 'ออกจากศูนย์แล้ว (กลับบ้าน/ส่งต่อ)',
 		stayingAt: 'อาศัยอยู่ที่ศูนย์พักพิง',
+		lastStayedAt: 'ศูนย์ล่าสุดที่เข้าพัก',
 		origin: 'ภูมิลำเนาเดิม',
 		checkinTime: 'เวลาลงทะเบียนเข้าพัก',
+		checkoutTime: 'เวลาออกจากศูนย์',
 		notSpecifiedTime: 'ไม่ระบุเวลา',
 		shelterClosed: 'ศูนย์พักพิงปิดแล้ว',
 		safeInShelter: 'ปลอดภัยอยู่ในศูนย์',
@@ -40,10 +42,6 @@ export const PUBLIC_SEARCH_I18N = {
 			'ไม่พบข้อมูลที่ตรงกับการค้นหา กรุณาตรวจสอบความถูกต้องอีกครั้ง หากจำนามสกุลได้ไม่ครบ ลองค้นด้วยชื่ออย่างเดียว',
 		startSearchTitle: 'เริ่มการค้นหา',
 		startSearchDesc: 'พิมพ์ชื่อ สกุล เบอร์โทรศัพท์ หรือ รหัสบัตรประชาชน เพื่อทำการสืบค้นข้อมูล',
-		prevBtn: 'ก่อนหน้า',
-		nextBtn: 'ถัดไป',
-		page: 'หน้า',
-		of: 'จาก',
 		consentTitle: 'ยืนยันตัวตนก่อนค้นหา',
 		consentDesc:
 			'เพื่อคุ้มครองข้อมูลผู้พักพิง กรุณาระบุข้อมูลของท่านและจุดประสงค์ในการค้นหา ระบบจะบันทึกชื่อ นามสกุล เบอร์โทรศัพท์ จุดประสงค์ และหมายเลข IP ของท่านไว้ตรวจสอบย้อนหลัง โดยเก็บไว้โดยไม่มีกำหนด',
@@ -101,8 +99,10 @@ export const PUBLIC_SEARCH_I18N = {
 		statusMoved: 'Moved Shelter',
 		statusLeft: 'Left Shelter (Home/Referred)',
 		stayingAt: 'Staying at',
+		lastStayedAt: 'Last stayed at',
 		origin: 'Origin Address',
 		checkinTime: 'Check-in Time',
+		checkoutTime: 'Check-out Time',
 		notSpecifiedTime: 'Time not specified',
 		shelterClosed: 'Shelter closed',
 		safeInShelter: 'Safe in Shelter',
@@ -111,10 +111,6 @@ export const PUBLIC_SEARCH_I18N = {
 			'No data matching the search criteria. Please check again. If you are unsure of the surname, try the first name only.',
 		startSearchTitle: 'Start Searching',
 		startSearchDesc: 'Type name, surname, phone, or ID card to search for information.',
-		prevBtn: 'Previous',
-		nextBtn: 'Next',
-		page: 'Page',
-		of: 'of',
 		consentTitle: 'Confirm before searching',
 		consentDesc:
 			'To protect shelter residents, please tell us who you are and why you are searching. We record your name, phone number, purpose and IP address for after-the-fact audit. This is kept indefinitely.',
@@ -167,6 +163,7 @@ export const PUBLIC_FAMILY_SEARCH_I18N = {
 		genderUnspecified: 'ไม่ระบุ',
 		noShelter: 'ไม่ระบุศูนย์',
 		noTime: 'ไม่ระบุเวลา',
+		checkoutTime: 'เวลาออกจากศูนย์',
 		timeSuffix: ' น.'
 	},
 	en: {
@@ -193,6 +190,7 @@ export const PUBLIC_FAMILY_SEARCH_I18N = {
 		genderUnspecified: 'Unspecified',
 		noShelter: 'Shelter not specified',
 		noTime: 'Time not specified',
+		checkoutTime: 'Check-out Time',
 		timeSuffix: ''
 	}
 } as const;

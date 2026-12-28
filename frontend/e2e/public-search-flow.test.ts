@@ -217,17 +217,18 @@ test.describe('Public family search: live results', { tag: ['@public', '@critica
 			});
 		}).toPass({ intervals: [2_000], timeout: 60_000 });
 
+		const currentPage = page.locator('[data-slot="pagination-link"][aria-current="page"]');
 		await expect(page.getByRole('heading', { name: PREFIX })).toHaveCount(5);
-		await expect(page.getByText('หน้า 1 จาก 2')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'ก่อนหน้า' })).toBeDisabled();
+		await expect(currentPage).toHaveText('1');
+		await expect(page.getByRole('button', { name: 'ไปหน้าก่อนหน้า' })).toBeDisabled();
 
-		await page.getByRole('button', { name: 'ถัดไป' }).click();
-		await expect(page.getByText('หน้า 2 จาก 2')).toBeVisible();
+		await page.getByRole('button', { name: 'ไปหน้าถัดไป' }).click();
+		await expect(currentPage).toHaveText('2');
 		await expect(page.getByRole('heading', { name: PREFIX })).toHaveCount(1);
-		await expect(page.getByRole('button', { name: 'ถัดไป' })).toBeDisabled();
+		await expect(page.getByRole('button', { name: 'ไปหน้าถัดไป' })).toBeDisabled();
 
-		await page.getByRole('button', { name: 'ก่อนหน้า' }).click();
-		await expect(page.getByText('หน้า 1 จาก 2')).toBeVisible();
+		await page.getByRole('button', { name: 'ไปหน้าก่อนหน้า' }).click();
+		await expect(currentPage).toHaveText('1');
 	});
 
 	test('rejects a short query then recovers with a valid search', async ({ page }) => {

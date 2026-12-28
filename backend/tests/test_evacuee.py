@@ -240,7 +240,6 @@ async def test_public_search_omits_family_members(
         "kiosk_registered",
         "arriving",
         "transferred",
-        "checked_out",
         "deceased",
         "cancelled",
         "teleported",
@@ -255,7 +254,7 @@ async def test_public_search_hides_people_not_in_a_shelter(
 ):
     """Decision sync 2026-11-24: the public search lists only people in a shelter.
 
-    A pre-registered booking, a person still arriving, one who left, and any status the API
+    A pre-registered booking, a person still arriving, one transferred, and any status the API
     has not been taught (`teleported`) all stay out of the anonymous results.
     """
     phone = "0822222222"
@@ -283,8 +282,10 @@ async def test_public_search_hides_people_not_in_a_shelter(
     assert response.json()["count"] == 0
 
 
-@pytest.mark.parametrize("stay_status", ["active", "room_confirmed", "temporary_leave"])
-async def test_public_search_returns_people_in_a_shelter(
+@pytest.mark.parametrize(
+    "stay_status", ["active", "room_confirmed", "temporary_leave", "checked_out"]
+)
+async def test_public_search_returns_visible_stays(
     client: AsyncClient,
     db_client: AsyncMongoClient,
     settings: Settings,
@@ -817,6 +818,73 @@ async def test_evacuee_name_search_breaks_first_name_ties_by_id(
     expected = [f"สมศรี ใจ{index:02d}" for index in range(1, 11)]
     assert await _search_names(client, auth_headers, "สมศรี") == expected
     assert await _search_names(client, auth_headers, "สมศรี ใจดี") == expected
+
+
+@pytest.mark.parametrize("present_count", [1, 10])
+async def test_public_search_lists_present_people_before_checked_out(
+    client: AsyncClient,
+    db_client: AsyncMongoClient,
+    settings: Settings,
+    auth_headers: dict[str, str],
+    present_count: int,
+):
+    """CR-183 FR-A1-3: 12 checked-out namesakes registered earlier never hide a present person."""
+    people = [(f"evacuee:a{index:02d}", "checked_out") for index in range(1, 13)]
+    people += [(f"evacuee:b{index:02d}", "active") for index in range(1, present_count + 1)]
+    for person_id, stay_status in people:
+        await _insert_person(
+            db_client,
+            settings,
+            {
+                "_id": person_id,
+                "shelter_code": "SH001",
+                "first_name": "สมชาย",
+                "last_name_masked": person_id[-3:],
+                "search_excluded": False,
+                "status": stay_status,
+                "updated_at": datetime.now(UTC),
+            },
+        )
+
+    expected = [f"สมชาย b{index:02d}" for index in range(1, present_count + 1)]
+    expected += [f"สมชาย a{index:02d}" for index in range(1, 11 - present_count)]
+    assert await _search_names(client, auth_headers, "สมชาย") == expected
+
+
+async def test_public_search_sends_the_stay_time_with_a_utc_offset(
+    client: AsyncClient,
+    db_client: AsyncMongoClient,
+    settings: Settings,
+    auth_headers: dict[str, str],
+):
+    """Without an offset, browsers read the time as local and show it 7 hours early."""
+    for person_id, since in [
+        ("evacuee:1", datetime(2026, 12, 27, 0, 15, tzinfo=UTC)),
+        ("evacuee:2", None),
+    ]:
+        await _insert_person(
+            db_client,
+            settings,
+            {
+                "_id": person_id,
+                "shelter_code": "SH001",
+                "first_name": "สมหญิง",
+                "last_name_masked": "ใ****",
+                "checked_in_at": since,
+                "search_excluded": False,
+                "status": "checked_out",
+                "updated_at": datetime.now(UTC),
+            },
+        )
+
+    response = await client.post(
+        "/public/v1/occupants",
+        json=public_search_payload("สมหญิง"),
+        headers=auth_headers,
+    )
+    assert response.status_code == 200
+    times = [result["checked_in_at"] for result in response.json()["results"]]
+    assert times == ["2026-12-27T00:15:00Z", None]
 
 
 # ─── ID search is sorted too (#736 decision 5, CR-166 "sort every case") ───────────────────

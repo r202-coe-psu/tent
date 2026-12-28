@@ -55,8 +55,17 @@ function renderCard(
 	{
 		searchExcluded = false,
 		consent,
-		householdMembers
-	}: { searchExcluded?: boolean; consent?: EvacueeConsent; householdMembers?: Evacuee[] } = {}
+		householdMembers,
+		shelterStatus = 'open',
+		shelterLoadFailed
+	}: {
+		searchExcluded?: boolean;
+		consent?: EvacueeConsent;
+		householdMembers?: Evacuee[];
+		/** `null` stands for "not loaded": `undefined` would pick the default. */
+		shelterStatus?: string | null;
+		shelterLoadFailed?: boolean;
+	} = {}
 ) {
 	const previous = langState.current;
 	langState.current = language;
@@ -67,6 +76,8 @@ function renderCard(
 				householdMembers,
 				profileHref: (id: string) => `/profile/${id}`,
 				readonly: false,
+				shelterStatus: shelterStatus ?? undefined,
+				shelterLoadFailed,
 				getAuthorContext: () => ({ shelterCode: 'SH001', createdBy: 'staff-1' })
 			}
 		}).body;
@@ -212,5 +223,40 @@ describe('EvacueeProfilePrivacyCard', () => {
 		expect(choice(html, 'main')).not.toContain('text-emerald-800');
 		expect(choice(html, 'health')).toContain('ไม่ยินยอม (ระบบเติม)');
 		expect(choice(html, 'health')).not.toContain('text-red-800');
+	});
+
+	const switchTag = (body: string) =>
+		body.match(/<button[^>]*aria-label="แสดงในระบบค้นหาญาติ"[^>]*>/)![0];
+	const isDisabled = (body: string) => /\sdisabled(=""|\s|>)/.test(switchTag(body));
+
+	it('blocks showing a hidden person again in a closed shelter (#1092)', () => {
+		const body = renderCard('th', { searchExcluded: true, shelterStatus: 'closed' });
+		expect(isDisabled(body)).toBe(true);
+		expect(body).toContain('ศูนย์ปิดแล้ว จึงเปิดแสดงในระบบค้นหาญาติไม่ได้');
+	});
+
+	it('says why showing is blocked when the shelter could not be loaded', () => {
+		const reason = 'โหลดข้อมูลศูนย์ไม่สำเร็จ';
+		const failed = { shelterStatus: null, shelterLoadFailed: true };
+
+		const hidden = renderCard('th', { ...failed, searchExcluded: true });
+		expect(isDisabled(hidden)).toBe(true);
+		expect(hidden).toContain(reason);
+
+		// Still loading: blocked, but nothing has gone wrong yet.
+		const loading = renderCard('th', { shelterStatus: null, searchExcluded: true });
+		expect(isDisabled(loading)).toBe(true);
+		expect(loading).not.toContain(reason);
+
+		// Hiding needs no shelter data; a failed refetch keeps the status already loaded.
+		expect(renderCard('th', failed)).not.toContain(reason);
+		expect(
+			renderCard('th', { searchExcluded: true, shelterStatus: 'open', shelterLoadFailed: true })
+		).not.toContain(reason);
+	});
+
+	it('still allows hiding in a closed shelter, and showing in an open one', () => {
+		expect(isDisabled(renderCard('th', { shelterStatus: 'closed' }))).toBe(false);
+		expect(isDisabled(renderCard('th', { searchExcluded: true }))).toBe(false);
 	});
 });
