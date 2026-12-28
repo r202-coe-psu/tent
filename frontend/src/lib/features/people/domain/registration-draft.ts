@@ -6,6 +6,7 @@
  * Photos are left out — a photo id or URL without its local preview is not something to restore,
  * and the person attaches it again.
  */
+import { isRegistrationWizardStepId, type RegistrationWizardStepId } from './registration-wizard';
 import {
 	blankUnifiedMember,
 	type UnifiedMemberWithMeta,
@@ -37,6 +38,7 @@ export const DEFAULT_DRAFT_HOUSEHOLD: DraftHousehold = {
 export type RestoredRegistrationDraft = {
 	household: DraftHousehold;
 	members: UnifiedMemberWithMeta[];
+	step: RegistrationWizardStepId | null;
 };
 
 export type RegistrationDraft = {
@@ -44,6 +46,7 @@ export type RegistrationDraft = {
 	saved_at: number;
 	household: DraftHousehold;
 	members: UnifiedMemberWithMeta[];
+	step?: RegistrationWizardStepId;
 };
 
 /** A draft older than this is dropped: the person has long moved on. */
@@ -52,11 +55,13 @@ export const REGISTRATION_DRAFT_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 export function toRegistrationDraft(
 	household: DraftHousehold,
 	members: readonly UnifiedMemberWithMeta[],
-	now: number
+	now: number,
+	step?: RegistrationWizardStepId | null
 ): RegistrationDraft {
 	return {
 		v: 1,
 		saved_at: now,
+		...(step ? { step } : {}),
 		household: {
 			...household,
 			pets: (household.pets ?? []).map((pet) => ({ ...pet, image_url: null })),
@@ -127,7 +132,8 @@ export function fromRegistrationDraft(raw: unknown, now: number): RestoredRegist
 			...blankUnifiedMember(),
 			...(member as Partial<UnifiedMemberWithMeta>),
 			photo: null
-		}))
+		})),
+		step: isRegistrationWizardStepId(raw.step) ? raw.step : null
 	};
 }
 

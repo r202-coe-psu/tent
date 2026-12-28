@@ -17,6 +17,7 @@ import {
 	referralListQuerySchema
 } from '$lib/features/referrals/domain/referral.schema';
 import { redactForScope } from '$lib/features/referrals/domain/referral.redaction';
+import { listReferralTypes } from '$lib/features/referrals/domain/referral.authorization';
 import { adminRaw } from '$lib/server/couch-admin';
 import { isEvacuee } from '$lib/features/people/domain/people';
 
@@ -39,7 +40,8 @@ function parseListQuery(params: URLSearchParams) {
 		'direction',
 		'sort',
 		'evacuee_id',
-		'dispatch_mode'
+		'dispatch_mode',
+		'referral_type'
 	]) {
 		const value = params.get(key);
 		if (value) raw[key] = value;
@@ -58,7 +60,9 @@ function parseListQuery(params: URLSearchParams) {
 /**
  * GET /api/back-office/referral
  * One page of referrals for a shelter: `{ items, bookmark, has_more }`.
- * Params: limit (1–200, default 50), bookmark, status, direction, sort, evacuee_id, dispatch_mode.
+ * Params: limit (1–200, default 50), bookmark, status, direction, sort, evacuee_id, dispatch_mode
+ * (`m5` | `tracking`), referral_type. Types = asked type (default medical-emergency + capacity)
+ * ∩ the caller's role types ∩ medical-emergency when a channel is asked (CR-274 FR-4a).
  */
 export const GET: RequestHandler = async ({ request, url }) => {
 	try {
@@ -71,9 +75,16 @@ export const GET: RequestHandler = async ({ request, url }) => {
 
 		const query = parseListQuery(url.searchParams);
 
+		const { referral_type, ...filter } = query;
+		const types = listReferralTypes({
+			requested: referral_type,
+			allowed: allowedReferralTypes(caller, shelterCode),
+			withChannel: !!filter.dispatch_mode
+		});
+		if (types.length === 0) return json({ items: [], bookmark: null, has_more: false });
+
 		const repo = new CouchDbReferralServerRepository('central_ops', shelterCode);
-		const types = allowedReferralTypes(caller, shelterCode);
-		const page = await repo.listPage(types ? { ...query, referral_types: [...types] } : query);
+		const page = await repo.listPage({ ...filter, referral_types: types });
 
 		return json({
 			items: page.items.map((doc) => redactForScope(doc, BACK_OFFICE_SCOPE)),

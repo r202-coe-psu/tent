@@ -270,7 +270,7 @@
 			<div class="flex items-center gap-2">
 				<Button onclick={() => openCreate('recipe')} class="rounded-full px-5">
 					<Play class="mr-1.5 h-3.5 w-3.5" />
-					เพิ่มสูตรมาตรฐาน (BOM)
+					เพิ่มสูตรมาตรฐาน
 				</Button>
 				<Button variant="outline" onclick={() => openCreate('custom')} class="rounded-full px-4">
 					<FileText class="mr-1.5 h-3.5 w-3.5" />
@@ -424,7 +424,7 @@
 													onclick={() => openTicket(plan)}
 													disabled={isBomSourced(plan) || createTicket.isPending}
 													title={isBomSourced(plan)
-														? 'แผนนี้มีวัตถุดิบจากสูตร BOM ที่ยังไม่เชื่อมกับรายการในคลัง (ชื่อในสูตรกับชื่อในคลังไม่ตรงกัน) เบิกไม่ได้จนกว่าจะแก้ชื่อให้ตรงกัน'
+														? 'แผนนี้มีวัตถุดิบจากสูตรมาตรฐานที่ยังไม่เชื่อมกับรายการในคลัง (ชื่อในสูตรกับชื่อในคลังไม่ตรงกัน) เบิกไม่ได้จนกว่าจะแก้ชื่อให้ตรงกัน'
 														: undefined}
 												>
 													<PackageCheck class="mr-1 h-3.5 w-3.5" />

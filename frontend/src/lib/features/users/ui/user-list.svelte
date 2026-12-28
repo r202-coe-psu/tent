@@ -60,7 +60,7 @@
 							variant="outline"
 							class="h-auto shrink-0 gap-1.5 border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700"
 						>
-							<Users class="size-3.5 shrink-0" /> จิตอาสา
+							<Users class="size-3.5 shrink-0" /> อาสาสมัคร
 						</Badge>
 					{:else}
 						<Badge
@@ -197,7 +197,7 @@
 					>
 					<Table.Head class="py-4 text-left font-bold text-slate-700">ชื่อ-สกุล</Table.Head>
 					<Table.Head class="py-4 text-left font-bold text-slate-700">ประเภท / สังกัด</Table.Head>
-					<Table.Head class="py-4 text-left font-bold text-slate-700">บทบาทในระบบ</Table.Head>
+					<Table.Head class="py-4 text-left font-bold text-slate-700">บทบาท</Table.Head>
 					<Table.Head class="py-4 text-center font-bold text-slate-700">MFA</Table.Head>
 					<Table.Head class="py-4 text-center font-bold text-slate-700">จัดการ</Table.Head>
 				</Table.Row>
@@ -226,7 +226,7 @@
 										variant="outline"
 										class="h-auto gap-1.5 border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs text-emerald-700"
 									>
-										<Users class="size-3.5 shrink-0" /> จิตอาสา
+										<Users class="size-3.5 shrink-0" /> อาสาสมัคร
 									</Badge>
 								{:else}
 									<Badge

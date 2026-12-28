@@ -92,4 +92,65 @@ describe('PublicFooter (#398 Verification)', () => {
 		expect(result.body).toContain('https://facebook.com/smartshelter');
 		expect(result.body).not.toContain('line.me');
 	});
+
+	describe('partner logos (#1730)', () => {
+		const footer_logos = [
+			{
+				id: 'psu',
+				alt_th: 'มหาวิทยาลัยสงขลานครินทร์',
+				alt_en: 'PSU',
+				link_url: '',
+				image_url: '/api/public/v1/config/footer-logos/psu/image',
+				tier: 'primary' as const
+			}
+		];
+
+		it('renders the partner band when showPartners is set', () => {
+			const result = render(PublicFooter, {
+				props: { configData: { footer_logos }, showPartners: true }
+			});
+			expect(result.body).toContain('footer-partners-heading');
+			expect(result.body).toContain('/api/public/v1/config/footer-logos/psu/image');
+		});
+
+		it('puts primary logos in the grid and secondary logos in the strip', () => {
+			const result = render(PublicFooter, {
+				props: {
+					configData: {
+						footer_logos: [
+							...footer_logos,
+							{
+								id: 'ext',
+								alt_th: 'ภาคี',
+								alt_en: '',
+								link_url: '',
+								image_url: '/api/public/v1/config/footer-logos/ext/image',
+								tier: 'secondary' as const
+							}
+						]
+					},
+					showPartners: true
+				}
+			});
+			const strip = result.body.slice(result.body.indexOf('footer-partners-strip'));
+			expect(result.body).toContain('lg:grid-cols-6');
+			expect(result.body).toContain('ผู้ร่วมโครงการ');
+			expect(strip).toContain('footer-logos/ext/image');
+			expect(strip).not.toContain('footer-logos/psu/image');
+		});
+
+		it('renders no strip when every logo is primary', () => {
+			const result = render(PublicFooter, {
+				props: { configData: { footer_logos }, showPartners: true }
+			});
+			expect(result.body).not.toContain('footer-partners-strip');
+			expect(result.body).not.toContain('ผู้ร่วมโครงการ');
+		});
+
+		it('hides the partner band off the home page (default)', () => {
+			const result = render(PublicFooter, { props: { configData: { footer_logos } } });
+			expect(result.body).not.toContain('footer-partners-heading');
+			expect(result.body).not.toContain('footer-logos/psu/image');
+		});
+	});
 });

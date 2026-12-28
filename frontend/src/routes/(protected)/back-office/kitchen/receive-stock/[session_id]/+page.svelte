@@ -247,7 +247,7 @@
 			</Card.Header>
 			<Card.Content class="space-y-4 p-5 text-xs">
 				<div class="rounded-lg border bg-muted/20 p-4">
-					<h4 class="mb-3 text-sm font-bold text-foreground">รายละเอียดผลผลิตจากครัว</h4>
+					<h4 class="mb-3 text-sm font-bold text-foreground">รายละเอียดอาหารที่ครัวทำได้</h4>
 					<div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
 						<div>
 							<p class="text-muted-foreground">เมนู</p>
@@ -272,7 +272,7 @@
 							</p>
 						</div>
 						<div>
-							<p class="text-muted-foreground">แจกจ่ายในศูนย์</p>
+							<p class="text-muted-foreground">เก็บในศูนย์</p>
 							<p class="mt-0.5 font-semibold text-foreground tabular-nums">
 								{activeService.served} จาน
 							</p>
@@ -284,7 +284,7 @@
 							</p>
 						</div>
 						<div>
-							<p class="text-muted-foreground">แจกอาสาสมัคร/เจ้าหน้าที่</p>
+							<p class="text-muted-foreground">แจกเจ้าหน้าที่/อาสาสมัคร</p>
 							<p class="mt-0.5 font-semibold text-foreground tabular-nums">
 								{activeService.external.volunteers} จาน
 							</p>
@@ -423,7 +423,7 @@
 <Dialog.Root bind:open={createItemOpen}>
 	<Dialog.Content class="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
 		<Dialog.Header>
-			<Dialog.Title>สร้างชนิดอาหารปรุงสำเร็จ</Dialog.Title>
+			<Dialog.Title>สร้างเมนูอาหารปรุงสำเร็จ</Dialog.Title>
 			<Dialog.Description>
 				บันทึกแล้วระบบจะเลือกรายการนี้ให้ในแถวที่กำลังกรอกโดยอัตโนมัติ
 			</Dialog.Description>

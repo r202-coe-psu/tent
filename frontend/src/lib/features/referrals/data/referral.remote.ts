@@ -1,6 +1,7 @@
 import { type AuthorContext } from '$lib/db/model';
 import { getShelterCode } from '$lib/db/shelter';
 import {
+	ACTIVE_LOOKUP_MAX_IDS,
 	isReferral,
 	type Referral,
 	type ReferralFilter,
@@ -65,6 +66,7 @@ export class ReferralRemoteRepository implements ReferralRepository {
 			if (filter.direction) qs.append('direction', filter.direction);
 			if (filter.bookmark) qs.append('bookmark', filter.bookmark);
 			if (filter.dispatch_mode) qs.append('dispatch_mode', filter.dispatch_mode);
+			if (filter.referral_type) qs.append('referral_type', filter.referral_type);
 		}
 		const res = await fetch(`/api/back-office/referral?${qs}`, {
 			credentials: 'include',
@@ -146,6 +148,31 @@ export class ReferralRemoteRepository implements ReferralRepository {
 	): Promise<Referral> {
 		// Every transition goes through the BFF (scope checks, state machine, dest-gated accept).
 		return transitionCapacityViaBff(id, to, reason, getShelterCode());
+	}
+
+	async activeReferralEvacueeIds(evacueeIds: readonly string[]): Promise<string[]> {
+		if (evacueeIds.length === 0) return [];
+		const qs = new URLSearchParams({ shelter_code: getShelterCode() });
+		const found: string[] = [];
+		// The BFF rejects more than ACTIVE_LOOKUP_MAX_IDS per request; larger lists go in chunks.
+		for (let i = 0; i < evacueeIds.length; i += ACTIVE_LOOKUP_MAX_IDS) {
+			const res = await fetch(`/api/back-office/referral/active?${qs}`, {
+				method: 'POST',
+				credentials: 'include',
+				headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+				body: JSON.stringify({ evacuee_ids: evacueeIds.slice(i, i + ACTIVE_LOOKUP_MAX_IDS) })
+			});
+			const payload: unknown = await res.json().catch(() => null);
+			const ids =
+				payload && typeof payload === 'object'
+					? (payload as { evacuee_ids?: unknown }).evacuee_ids
+					: undefined;
+			if (!res.ok || !Array.isArray(ids)) {
+				throw new Error(`Active referral lookup failed (${res.status})`);
+			}
+			found.push(...ids.filter((id): id is string => typeof id === 'string'));
+		}
+		return found;
 	}
 
 	async bulkTransition(

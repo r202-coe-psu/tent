@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { toast } from 'svelte-sonner';
 	import { authStore } from '$lib/stores/auth.svelte';
-	import { isSystemAdmin, isShelterManager, isWarehouseStaff } from '$lib/auth/roles';
+	import { isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { langState } from '$lib/states/i18n.svelte';
 
@@ -28,7 +28,7 @@
 		useUpdateRecipe
 	} from '../application/queries';
 	import RecipeForm from './recipe-form.svelte';
-	import { canWriteShelterRecipe } from '../domain/catalog-permissions';
+	import { canManageShelterCatalog, canWriteShelterRecipe } from '../domain/catalog-permissions';
 	import MasterBadge from './master/master-badge.svelte';
 	import MasterFilterBar from './master/master-filter-bar.svelte';
 	import MasterPager from './master/master-pager.svelte';
@@ -59,8 +59,7 @@
 	const shelterCode = $derived(basePath.includes('system-management') ? null : getShelterCode());
 
 	const canWrite = $derived(
-		isSA ||
-			(basePath.includes('back-office') && (isShelterManager(roles) || isWarehouseStaff(roles)))
+		isSA || (basePath.includes('back-office') && canManageShelterCatalog(roles, shelterCode))
 	);
 	const canCreate = $derived(canWriteShelterRecipe(roles, shelterCode));
 
@@ -315,7 +314,7 @@
 							<Table.Row class="text-xs font-semibold text-slate-600">
 								<Table.Head class="px-4 py-3">สูตรอาหาร</Table.Head>
 								<Table.Head class="px-4 py-3">วัตถุดิบ</Table.Head>
-								<Table.Head class="px-4 py-3">ผลิตมาตรฐาน</Table.Head>
+								<Table.Head class="px-4 py-3">ปริมาณที่ได้ต่อสูตร</Table.Head>
 								<Table.Head class="px-4 py-3">ที่มา</Table.Head>
 								<Table.Head class="px-4 py-3">สถานะ</Table.Head>
 								<Table.Head class="w-10 px-3 py-3">
@@ -422,7 +421,7 @@
 
 				<dl class="grid grid-cols-3 gap-2">
 					<div class="rounded-xl border border-slate-200/80 bg-slate-50 p-2.5">
-						<dt class="text-xs text-slate-500">ผลิตมาตรฐาน</dt>
+						<dt class="text-xs text-slate-500">ปริมาณที่ได้ต่อสูตร</dt>
 						<dd class="mt-0.5 text-lg font-bold text-slate-900 tabular-nums">
 							{selected.standard_portions}
 							<span class="text-xs font-normal text-slate-500">ที่</span>
@@ -532,7 +531,7 @@
 					</Button>
 				{/if}
 				<Sheet.Title class="text-xl font-bold text-slate-900">
-					{sheetMode === 'create' ? 'เพิ่มสูตรอาหารมาตรฐาน (BOM)' : 'แก้ไขสูตรอาหารมาตรฐาน (BOM)'}
+					{sheetMode === 'create' ? 'เพิ่มสูตรอาหารมาตรฐาน' : 'แก้ไขสูตรอาหารมาตรฐาน'}
 				</Sheet.Title>
 				<Sheet.Description class="text-sm text-slate-500">
 					{sheetMode === 'edit' ? (selected?.label ?? '') : 'กำหนดวัตถุดิบและยอดผลิตมาตรฐาน'}

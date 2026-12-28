@@ -26,6 +26,7 @@ import {
 	resolveLoginName,
 	findUserNameByPhone,
 	listShelterStaffDirectory,
+	listAuditActors,
 	getDisplayNames
 } from './user-service';
 import type { CouchUserDoc } from './user-service';
@@ -746,6 +747,57 @@ describe('user-service', () => {
 		});
 	});
 
+	describe('listAuditActors', () => {
+		const put = (name: string, extra: Partial<FakeUserDoc>) => {
+			fakeUsersDb[`org.couchdb.user:${name}`] = {
+				_id: `org.couchdb.user:${name}`,
+				_rev: '1-a',
+				name,
+				type: 'user',
+				roles: [],
+				...extra
+			} as FakeUserDoc;
+		};
+		const names = async (scope?: string) => (await listAuditActors(scope)).map((a) => a.name);
+
+		beforeEach(() => {
+			vi.spyOn(couchAdmin, 'bootstrapAdminName').mockReturnValue('root');
+			put('staff', { roles: ['shelter:SH001'], display_name: 'ข', phone: '0800000000' });
+			put('left', { roles: ['shelter:SH001'], active: false, display_name: 'ก' });
+			put('other', { roles: ['shelter:SH002', 'SH002:kitchen_staff'], display_name: 'ค' });
+			put('sa', { roles: ['system_admin'], display_name: 'ง' });
+		});
+
+		it('lists the shelter accounts, inactive ones too, then the system admins', async () => {
+			expect(await names('SH001')).toEqual(['left', 'staff', 'sa', 'root']);
+		});
+
+		it('lists only system admins for the central scope and everyone without a scope', async () => {
+			expect(await names('_central')).toEqual(['sa', 'root']);
+			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
+		});
+
+		it('leaves the technical service accounts out of the unscoped list', async () => {
+			put('public_writer', {});
+			put('printing_service', {});
+			expect(await names()).toEqual(['left', 'staff', 'other', 'sa', 'root']);
+		});
+
+		it('returns names only, never contact details', async () => {
+			expect((await listAuditActors('SH001'))[1]).toEqual({ name: 'staff', display_name: 'ข' });
+		});
+
+		it('keeps only the system admins the shelter log names, when asked to', async () => {
+			const acted = vi.fn(async (admins: readonly string[]) => new Set(admins.slice(0, 1)));
+			expect((await listAuditActors('SH001', acted)).map((a) => a.name)).toEqual([
+				'left',
+				'staff',
+				'sa'
+			]);
+			expect(acted).toHaveBeenCalledWith(['sa', 'root']);
+		});
+	});
+
 	describe('listShelterStaffDirectory (incident handover, IL-P5)', () => {
 		const put = (name: string, extra: Partial<FakeUserDoc>) => {
 			fakeUsersDb[`org.couchdb.user:${name}`] = {
@@ -1229,6 +1281,139 @@ describe('user-service', () => {
 				)
 			).rejects.toMatchObject({ code: 'CONFLICT' });
 			expect(fakeUsersDb[key('vol-b@example.com')]).toBeUndefined();
+		});
+	});
+
+	describe('per-user sign-in actions in the active shelter (CR-276 FR-10/14, #1560)', () => {
+		const inSh002 = {
+			name: 'sm02',
+			roles: ['shelter:SH001', 'SH001:shelter_manager', 'shelter:SH002', 'SH002:shelter_manager'],
+			isSA: false,
+			shelterCode: 'SH002'
+		};
+		const onlySh002 = {
+			name: 'sm-only-02',
+			roles: ['shelter:SH002', 'SH002:shelter_manager'],
+			isSA: false,
+			shelterCode: 'SH002'
+		};
+		const sa = { name: 'admin', roles: ['system_admin'], isSA: true, shelterCode: null };
+		const key = (n: string) => `org.couchdb.user:${n}`;
+		const googleAndThaid = {
+			providers: [
+				{ type: 'google' as const, subject: 'g-1', linked_at: '2026-11-01T00:00:00Z' },
+				{ type: 'thaid' as const, subject: 't-1', linked_at: '2026-11-01T00:00:00Z' }
+			]
+		};
+
+		async function seed(name: string, roles: string[], extra: Partial<FakeUserDoc> = {}) {
+			await createUser({
+				name,
+				password: 'Password123!',
+				display_name: name,
+				personnel_type: 'staff',
+				phone: name,
+				roles
+			});
+			Object.assign(fakeUsersDb[key(name)], { mfa: googleAndThaid, ...extra });
+		}
+
+		const actions = [
+			['reset password', (n: string, c: typeof inSh002) => resetUserPasswordByAdmin(n, c)],
+			['unlink Google MFA', (n: string, c: typeof inSh002) => unlinkGoogleMfa(n, c)],
+			['unlink ThaID MFA', (n: string, c: typeof inSh002) => unlinkThaidMfa(n, c)]
+		] as const;
+
+		it.each(actions)('lets them %s for staff of SH002', async (_label, act) => {
+			await seed('0840000001', ['shelter:SH002', 'SH002:registration_staff']);
+			const before = structuredClone(fakeUsersDb[key('0840000001')]);
+			await act('0840000001', inSh002);
+			expect(fakeUsersDb[key('0840000001')]).not.toEqual(before);
+		});
+
+		it.each(actions)(
+			'answers %s on staff of only SH001 exactly like an unknown account',
+			async (_label, act) => {
+				await seed('0840000002', ['shelter:SH001', 'SH001:registration_staff']);
+				const before = structuredClone(fakeUsersDb[key('0840000002')]);
+
+				const outside = await act('0840000002', inSh002).catch((e: ServiceError) => e);
+				const unknown = await act('0849999999', inSh002).catch((e: ServiceError) => e);
+
+				expect(outside).toBeInstanceOf(ServiceError);
+				expect({ ...(outside as ServiceError) }).toEqual({ ...(unknown as ServiceError) });
+				expect(outside).toMatchObject({ code: 'NOT_FOUND', message: 'ไม่พบผู้ใช้' });
+				expect((outside as ServiceError).message).toBe((unknown as ServiceError).message);
+				expect(fakeUsersDb[key('0840000002')]).toEqual(before);
+			}
+		);
+
+		it.each(actions)('answers %s on the bootstrap admin as not found', async (_label, act) => {
+			// createUser refuses `_admin`, so place the doc directly.
+			await seed('0840000003', ['shelter:SH002', 'SH002:registration_staff']);
+			fakeUsersDb[key('0840000003')].roles.unshift('_admin');
+			await expect(act('0840000003', inSh002)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+		});
+
+		it.each(actions)(
+			'refuses to %s for staff pulled in from a shelter the caller does not manage',
+			async (_label, act) => {
+				await seed('0840000004', [
+					'shelter:SH001',
+					'SH001:registration_staff',
+					'shelter:SH002',
+					'SH002:registration_staff'
+				]);
+				const before = structuredClone(fakeUsersDb[key('0840000004')]);
+				await expect(act('0840000004', onlySh002)).rejects.toMatchObject({ code: 'FORBIDDEN' });
+				expect(fakeUsersDb[key('0840000004')]).toEqual(before);
+
+				// A manager of both shelters may.
+				await act('0840000004', inSh002);
+				expect(fakeUsersDb[key('0840000004')]).not.toEqual(before);
+			}
+		);
+
+		it('keeps answering a system admin 422 for an unknown account', async () => {
+			await expect(resetUserPasswordByAdmin('0849999999', sa)).rejects.toMatchObject({
+				code: 'VALIDATION'
+			});
+		});
+
+		it.each([
+			['password', { password: 'Taken-Over-123!' }],
+			['must_change_password', { must_change_password: true }]
+		])('refuses a manager sending %s on update, with no write', async (_label, input) => {
+			await seed('0840000005', ['shelter:SH002', 'SH002:registration_staff']);
+			const before = structuredClone(fakeUsersDb[key('0840000005')]);
+			await expect(updateUser('0840000005', input, onlySh002, noCheck)).rejects.toMatchObject({
+				code: 'FORBIDDEN'
+			});
+			expect(fakeUsersDb[key('0840000005')]).toEqual(before);
+		});
+
+		it('refuses "pull into my shelter, then set the password" in one update', async () => {
+			await seed('0840000006', ['shelter:SH001', 'SH001:registration_staff']);
+			const before = structuredClone(fakeUsersDb[key('0840000006')]);
+			await expect(
+				updateUser(
+					'0840000006',
+					{
+						roles: ['shelter:SH002', 'SH002:registration_staff'],
+						password: 'Taken-Over-123!'
+					},
+					onlySh002,
+					noCheck
+				)
+			).rejects.toMatchObject({ code: 'FORBIDDEN' });
+			expect(fakeUsersDb[key('0840000006')]).toEqual(before);
+		});
+
+		it('still lets a system admin set a password on update', async () => {
+			await seed('0840000007', ['shelter:SH002', 'SH002:registration_staff']);
+			const before = fakeUsersDb[key('0840000007')].password;
+			await updateUser('0840000007', { password: 'New-Password-123!' }, sa, noCheck);
+			expect(fakeUsersDb[key('0840000007')].password).not.toBe(before);
 		});
 	});
 

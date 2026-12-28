@@ -11,6 +11,9 @@ type TransfersState = {
 	isLoading: boolean;
 	isFetching: boolean;
 	refetch: () => void;
+	hasNextPage?: boolean;
+	isFetchingNextPage?: boolean;
+	fetchNextPage?: () => void;
 };
 const transfers = vi.hoisted(() => ({
 	current: {
@@ -25,14 +28,19 @@ const transfers = vi.hoisted(() => ({
 vi.mock('../application/queries', () => {
 	const mutation = () => ({ mutateAsync: vi.fn(), isPending: false });
 	return {
-		useTransfers: () => transfers.current,
+		// History pages and the pending list read the same fixture rows (#949).
+		useTransferHistory: () => ({
+			...transfers.current,
+			data: transfers.current.data ? { pages: [transfers.current.data] } : undefined
+		}),
+		usePendingTransfers: () => transfers.current,
 		useDispatchTransfer: mutation,
 		useReceiveTransfer: mutation,
 		useCancelTransfer: mutation,
 		useDisputeTransfer: mutation,
 		useResumeTransfer: mutation,
 		useTransferDestinations: () => ({
-			data: [{ code: 'SH002', name: 'ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่' }]
+			data: [{ code: 'SH002', name: 'ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่' }]
 		})
 	};
 });
@@ -44,6 +52,10 @@ vi.mock('$lib/features/catalog', async (importOriginal) => ({
 	useUnitsOfMeasure: () => ({ data: [] })
 }));
 vi.mock('$lib/features/supply', () => ({ useSupplyItems: () => ({ data: [] }) }));
+// CR-277 D-4: every registry name, tombstones included — SH009 was hard-deleted.
+vi.mock('$lib/features/shelters', () => ({
+	useShelterNamesByCode: () => ({ data: { SH002: 'ชื่อจาก registry', SH009: 'ศูนย์ที่ลบถาวร' } })
+}));
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 let instance: ReturnType<typeof mount> | null = null;
@@ -161,7 +173,70 @@ describe('transfer route', () => {
 		});
 
 		const row = document.body.querySelector('tbody tr');
-		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์อพยพสำนักงานเทศบาลนครหาดใหญ่');
+		expect(row?.textContent).toContain('ศูนย์นี้ → ศูนย์พักพิงสำนักงานเทศบาลนครหาดใหญ่');
 		expect(row?.textContent).toContain('SH001 → SH002');
+	});
+
+	it('names a hard-deleted shelter from its tombstone (CR-277 FR-15, D-4)', async () => {
+		await render({
+			data: [
+				{
+					_id: 'stock_transfer:02',
+					type: 'stock_transfer',
+					schema_v: 2,
+					shelter_code: 'SH001',
+					created_at: '2026-08-22T05:00:00.000Z',
+					updated_at: '2026-08-22T05:00:00.000Z',
+					created_by: 'Staff A',
+					from_shelter: 'SH009',
+					to_shelter: 'SH001',
+					items: [{ item_id: 'item:rice', qty: '100', unit: 'kg' }],
+					status: 'requested',
+					timeline: { requested: { at: '2026-08-22T05:00:00.000Z', by: 'Staff A' } }
+				}
+			]
+		});
+
+		const row = document.body.querySelector('tbody tr');
+		expect(row?.textContent).toContain('ศูนย์ที่ลบถาวร → ศูนย์นี้');
+	});
+});
+
+describe('transfer history paging (#949)', () => {
+	const loadMore = () =>
+		[...document.body.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('โหลดเพิ่ม')
+		) as HTMLButtonElement | undefined;
+	const row = {
+		_id: 'stock_transfer:01',
+		type: 'stock_transfer',
+		from_shelter: 'SH001',
+		to_shelter: 'SH002',
+		items: [],
+		status: 'received'
+	};
+
+	it('offers โหลดเพิ่ม while older transfers remain, and fetches the next page', async () => {
+		const fetchNextPage = vi.fn();
+		await render({ data: [row], hasNextPage: true, fetchNextPage });
+
+		loadMore()?.click();
+
+		expect(fetchNextPage).toHaveBeenCalled();
+	});
+
+	it('hides โหลดเพิ่ม once the last page is loaded', async () => {
+		await render({ data: [row], hasNextPage: false });
+
+		expect(loadMore()).toBeUndefined();
+	});
+
+	it('shows a row once when a new transfer pushed it onto the next page too', async () => {
+		// Neither end is this shelter, so the mocked pending cards (same fixture) stay empty.
+		const first = { ...row, from_shelter: 'SH002', to_shelter: 'SH003' };
+		const second = { ...first, _id: 'stock_transfer:02' };
+		await render({ data: [first, second, second] });
+
+		expect(document.body.querySelectorAll('tbody tr')).toHaveLength(2);
 	});
 });

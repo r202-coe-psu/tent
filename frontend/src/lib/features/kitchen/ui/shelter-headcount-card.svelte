@@ -38,7 +38,7 @@
 	const diets = $derived<CountTile[]>([
 		{ key: 'halal', label: 'อาหารฮาลาล', icon: Utensils, count: headcount?.halal },
 		{ key: 'soft_food', label: 'อาหารอ่อน/ผู้สูงอายุ', icon: Soup, count: headcount?.soft_food },
-		{ key: 'infant', label: 'ทารก/เด็กอ่อน', icon: Baby, count: headcount?.infant }
+		{ key: 'infant', label: 'อาหารทารก/เด็กเล็ก', icon: Baby, count: headcount?.infant }
 	]);
 
 	let dietsOpen = $state(true);

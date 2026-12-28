@@ -521,9 +521,9 @@ const SHEET_MAIN: SheetDef = {
 		{
 			header: H.capacity,
 			kind: 'number',
-			required: true,
+			required: false,
 			path: 'capacity',
-			hint: 'ความจุสูงสุด (คน) — จำนวนเต็มมากกว่า 0 (จำเป็น ยกเว้นศูนย์ภายนอก)'
+			hint: 'ความจุสูงสุด (คน) — ใช้เฉพาะศูนย์ภายนอก · ศูนย์อื่นระบบคำนวณจากผลรวมความจุโซนที่เปิด (ไม่มีแถวโซน → โซนปกติ 10 คน)'
 		},
 		{
 			header: H.area_m2,

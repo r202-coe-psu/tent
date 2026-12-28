@@ -73,6 +73,17 @@ describe('JobApplicationRemoteRepository', () => {
 		clearJobRepositoryCache();
 	});
 
+	it('list() reads the applications of a set of jobs, and an empty set reads nothing (#1605)', async () => {
+		const jobs = createJobRepositoryForTest('shelter_sh001');
+		const applications = createJobApplicationRepositoryForTest('shelter_sh001');
+		const job = await jobs.create(jobInput, ctx);
+		await applications.create(applicationInput(job._id), ctx);
+
+		expect(await applications.list({ jobIds: [job._id, 'job:other'] })).toHaveLength(1);
+		expect(await applications.list({ jobIds: ['job:other'] })).toEqual([]);
+		expect(await applications.list({ jobIds: [] })).toEqual([]);
+	});
+
 	it('non-controlled skill resolves to confirmed and consumes one job slot when the job auto-accepts', async () => {
 		const jobs = createJobRepositoryForTest('shelter_sh001');
 		const applications = createJobApplicationRepositoryForTest('shelter_sh001');

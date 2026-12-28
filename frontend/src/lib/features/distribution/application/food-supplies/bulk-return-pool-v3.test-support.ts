@@ -175,6 +175,7 @@ export function createBulkReturnPoolV3Fixture(couch: InMemoryCouch) {
 			get: (id) => logRepo.get(id),
 			getMany: (ids) => logRepo.getMany(ids),
 			listByDistributedRange: (from, to) => logRepo.listByDistributedRange(from, to),
+			listByRecipient: (id) => logRepo.listByRecipient(id),
 			list: async (f) => {
 				const loans = await logRepo.list(f);
 				await afterList();

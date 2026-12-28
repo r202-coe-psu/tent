@@ -455,12 +455,105 @@ describe('CouchDbReferralServerRepository listPage()', () => {
 		expect(body).not.toHaveProperty('skip');
 	});
 
-	it('dispatch_mode m5: adds it to the selector and keeps the outgoing index sort (D17)', async () => {
+	it('dispatch_mode m5: adds it to the selector and keeps the outgoing index sort (CR-274 FR-4a)', async () => {
 		stubFind([]);
 		await repo.listPage({ direction: 'outgoing', dispatch_mode: 'm5' });
 		const body = findBody();
-		expect(body.selector).toEqual({ type: 'referral', shelter_code: 'SH001', dispatch_mode: 'm5' });
+		expect(body.selector).toEqual({
+			type: 'referral',
+			shelter_code: 'SH001',
+			referral_type: { $in: ['medical-emergency'] },
+			dispatch_mode: 'm5'
+		});
 		expect(body.sort).toEqual([{ type: 'desc' }, { shelter_code: 'desc' }, { created_at: 'desc' }]);
+	});
+
+	it('dispatch_mode m5 limits the list to medical-emergency (CR-274 FR-4a)', async () => {
+		stubFind([]);
+		await repo.listPage({ dispatch_mode: 'm5', referral_types: ['medical-emergency', 'capacity'] });
+		expect(findBody().selector).toMatchObject({
+			dispatch_mode: 'm5',
+			referral_type: { $in: ['medical-emergency'] }
+		});
+	});
+
+	describe('dispatch_mode tracking (CR-274 FR-4a, AC-3a)', () => {
+		/** Just enough Mango to check which docs a selector keeps. */
+		type Sel = Record<string, unknown>;
+		const matches = (doc: Record<string, unknown>, sel: Sel): boolean =>
+			Object.entries(sel).every(([key, cond]) => {
+				if (key === '$and') return (cond as Sel[]).every((c) => matches(doc, c));
+				if (key === '$or') return (cond as Sel[]).some((c) => matches(doc, c));
+				if (cond && typeof cond === 'object') {
+					const op = cond as { $in?: unknown[]; $exists?: boolean };
+					if (op.$in) return op.$in.includes(doc[key]);
+					if (op.$exists !== undefined) return key in doc === op.$exists;
+				}
+				return doc[key] === cond;
+			});
+		const base = { type: 'referral', shelter_code: 'SH001' };
+		const docs = {
+			legacyMedical: { ...base, id: 'legacy', referral_type: 'medical-emergency' },
+			trackingMedical: {
+				...base,
+				id: 'tracking',
+				referral_type: 'medical-emergency',
+				dispatch_mode: 'tracking'
+			},
+			m5Medical: { ...base, id: 'm5', referral_type: 'medical-emergency', dispatch_mode: 'm5' },
+			capacity: { ...base, id: 'capacity', referral_type: 'capacity' },
+			resource: { ...base, id: 'resource', referral_type: 'resource' },
+			incomingLegacy: {
+				type: 'referral',
+				shelter_code: 'SH009',
+				to_shelter_code: 'SH001',
+				id: 'incoming',
+				referral_type: 'medical-emergency'
+			},
+			otherShelter: {
+				type: 'referral',
+				shelter_code: 'SH009',
+				id: 'other',
+				referral_type: 'medical-emergency'
+			}
+		};
+		const kept = (sel: Sel) =>
+			Object.values(docs)
+				.filter((d) => matches(d, sel))
+				.map((d) => d.id);
+
+		it('keeps medical-emergency without the field or with tracking — never capacity / resource / m5', async () => {
+			stubFind([]);
+			await repo.listPage({
+				dispatch_mode: 'tracking',
+				referral_types: ['medical-emergency', 'capacity', 'resource']
+			});
+			const selector = findBody().selector as Sel;
+			expect(kept(selector)).toEqual(['legacy', 'tracking', 'incoming']);
+			expect(selector.$and).toHaveLength(2);
+			expect(selector).not.toHaveProperty('$or');
+		});
+
+		it('keeps the shelter field on the index path with a direction', async () => {
+			stubFind([]);
+			await repo.listPage({ direction: 'outgoing', dispatch_mode: 'tracking' });
+			const body = findBody();
+			const selector = body.selector as Sel;
+			expect(selector).toMatchObject({ type: 'referral', shelter_code: 'SH001' });
+			expect(kept(selector)).toEqual(['legacy', 'tracking']);
+			expect(body.sort).toEqual([
+				{ type: 'desc' },
+				{ shelter_code: 'desc' },
+				{ created_at: 'desc' }
+			]);
+		});
+
+		it('answers an empty page without a query when the asked types have no channel', async () => {
+			stubFind([]);
+			const page = await repo.listPage({ dispatch_mode: 'tracking', referral_types: ['capacity'] });
+			expect(page).toEqual({ items: [], bookmark: null, hasMore: false });
+			expect(adminRaw).not.toHaveBeenCalled();
+		});
 	});
 
 	it('incoming: selects on to_shelter_code and sorts asc when created_at_asc', async () => {
@@ -913,5 +1006,61 @@ describe('CR-251 shelter visibility + referral intake — destination intake gat
 			repo.transition('referral:01CAPACITY', 'accepted', 'Staff B', 'late', 'SH002')
 		).rejects.toMatchObject({ status: 422, message: 'Invalid referral transition' });
 		expect(putCalls()).toHaveLength(0);
+	});
+});
+
+describe('CouchDbReferralServerRepository.activeReferralEvacueeIds (#555)', () => {
+	beforeEach(() => vi.clearAllMocks());
+
+	it('asks once with $in over the unique ids and the FR-002 active-status rule', async () => {
+		adminRaw.mockResolvedValue({ status: 200, data: { docs: [{ evacuee_id: 'evacuee:B' }] } });
+		const repo = new CouchDbReferralServerRepository('central_ops', 'SH001');
+
+		const ids = await repo.activeReferralEvacueeIds(['evacuee:A', 'evacuee:B', 'evacuee:A']);
+
+		expect(ids).toEqual(['evacuee:B']);
+		const finds = adminRaw.mock.calls.filter(([path]) => String(path).endsWith('/_find'));
+		expect(finds).toHaveLength(1);
+		expect(finds[0][2]).toMatchObject({
+			selector: {
+				type: 'referral',
+				evacuee_id: { $in: ['evacuee:A', 'evacuee:B'] },
+				status: { $nin: ['closed', 'rejected'] }
+			},
+			fields: ['evacuee_id']
+		});
+	});
+
+	it('makes no request for an empty list', async () => {
+		const repo = new CouchDbReferralServerRepository('central_ops', 'SH001');
+		expect(await repo.activeReferralEvacueeIds([])).toEqual([]);
+		expect(adminRaw).not.toHaveBeenCalled();
+	});
+
+	it('follows the bookmark while pages come back full, keeping input order', async () => {
+		const full = Array.from({ length: 500 }, () => ({ evacuee_id: 'evacuee:C' }));
+		adminRaw.mockImplementation(async (path: string, _m: string, body?: { bookmark?: string }) => {
+			if (!path.endsWith('/_find')) return { status: 200, data: {} };
+			return body?.bookmark === 'bm1'
+				? { status: 200, data: { docs: [{ evacuee_id: 'evacuee:A' }], bookmark: 'bm2' } }
+				: { status: 200, data: { docs: full, bookmark: 'bm1' } };
+		});
+		const repo = new CouchDbReferralServerRepository('central_ops', 'SH001');
+
+		const ids = await repo.activeReferralEvacueeIds(['evacuee:A', 'evacuee:B', 'evacuee:C']);
+
+		expect(ids).toEqual(['evacuee:A', 'evacuee:C']);
+		const finds = adminRaw.mock.calls.filter(([path]) => String(path).endsWith('/_find'));
+		expect(finds).toHaveLength(2);
+	});
+
+	it('throws when CouchDB fails instead of reporting nobody as active', async () => {
+		adminRaw.mockImplementation(async (path: string) =>
+			path.endsWith('/_find') ? { status: 500, data: { error: 'boom' } } : { status: 200, data: {} }
+		);
+		const repo = new CouchDbReferralServerRepository('central_ops', 'SH001');
+		await expect(repo.activeReferralEvacueeIds(['evacuee:A'])).rejects.toBeInstanceOf(
+			CouchDbReferralError
+		);
 	});
 });

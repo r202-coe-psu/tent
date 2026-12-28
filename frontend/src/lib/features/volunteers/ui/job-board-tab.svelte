@@ -7,54 +7,70 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Plus from '@lucide/svelte/icons/plus';
+	import Search from '@lucide/svelte/icons/search';
 	import Inbox from '@lucide/svelte/icons/inbox';
+	import BriefcaseBusiness from '@lucide/svelte/icons/briefcase-business';
 	import { SvelteMap } from 'svelte/reactivity';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Input } from '$lib/components/ui/input/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
 	import JobCapacitySummary from './job-capacity-summary.svelte';
 	import JobFilterChips, { type JobBoardStatusFilter } from './job-filter-chips.svelte';
 	import JobCard from './job-card.svelte';
-	import { useJobs, useJobApplications, useShiftAssignments } from '../application/queries';
+	import {
+		useJobs,
+		useJobApplicationsWhere,
+		useShiftAssignmentsWhere
+	} from '../application/queries';
 	import type { FillBucket } from '../domain/capacity';
 	import { shiftFillRate, bucketFillRate, jobShiftCapacities } from '../domain/capacity';
 	import type { Job } from '../domain/job.schema';
+	import { filterJobsByTitle } from '../domain/job-title-search';
 
 	const jobsQuery = useJobs();
-	const applicationsQuery = useJobApplications();
-	const assignmentsQuery = useShiftAssignments();
-
 	const jobs = $derived(jobsQuery.data ?? []);
-
-	const applicantCounts = $derived.by(() => {
-		const counts = new SvelteMap<string, number>();
-		for (const app of applicationsQuery.data ?? []) {
-			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
-		}
-		return counts;
-	});
-
-	const pendingApplicantCounts = $derived.by(() => {
-		const counts = new SvelteMap<string, number>();
-		for (const app of applicationsQuery.data ?? []) {
-			if (app.status !== 'pending_review') continue;
-			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
-		}
-		return counts;
-	});
 
 	let statusFilter = $state<JobBoardStatusFilter>('all');
 	let excludeClosed = $state(true);
 	let urgentOnly = $state(false);
 	let kpiFilter = $state<FillBucket | null>(null);
 
+	// Title search: the board already holds every job, so it filters them here instead of asking
+	// CouchDB again. The KPI summary keeps counting every job, so it uses `jobs`, not this.
+	let searchText = $state('');
+	const searchTitle = $derived(searchText.trim());
+	const searching = $derived(searchTitle !== '');
+	const titleMatchedJobs = $derived(filterJobsByTitle(jobs, searchTitle));
+
+	/** The board's status chips only; the KPI filter below narrows this further. */
+	const statusFilteredJobs = $derived.by<Job[]>(() => {
+		const base = titleMatchedJobs;
+		if (statusFilter !== 'all') return base.filter((j) => j.status === statusFilter);
+		if (excludeClosed) return base.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
+		return base;
+	});
+
+	/**
+	 * Assignments of the jobs the board can show or count (#1605): every job still running (the
+	 * capacity summary) plus whatever the status chips list. Closed jobs' history stays in the DB
+	 * until a chip asks for it.
+	 */
+	const assignmentJobIds = $derived(
+		[
+			...new Set([
+				...jobs.filter((j) => j.status !== 'closed' && j.status !== 'cancelled').map((j) => j._id),
+				...statusFilteredJobs.map((j) => j._id)
+			])
+		].sort()
+	);
+	const assignmentsQuery = useShiftAssignmentsWhere(
+		() => ({ jobIds: assignmentJobIds }),
+		() => jobsQuery.data !== undefined
+	);
+
 	const filteredJobs = $derived.by<Job[]>(() => {
-		let list = jobs;
-		if (statusFilter !== 'all') {
-			list = list.filter((j) => j.status === statusFilter);
-		} else if (excludeClosed) {
-			list = list.filter((j) => j.status !== 'closed' && j.status !== 'cancelled');
-		}
+		let list = statusFilteredJobs;
 		if (urgentOnly) list = list.filter((j) => j.is_urgent);
 		if (kpiFilter) {
 			// A job qualifies when ANY of its sub-shifts falls in the clicked bucket
@@ -78,6 +94,7 @@
 		void excludeClosed;
 		void urgentOnly;
 		void kpiFilter;
+		void searchTitle;
 		currentPage = 1;
 	});
 
@@ -87,6 +104,29 @@
 	const paginatedJobs = $derived(
 		filteredJobs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE)
 	);
+
+	/** Applicant counts are shown on the cards only, so read the applications of this page. */
+	const applicationsQuery = useJobApplicationsWhere(
+		() => ({ jobIds: paginatedJobs.map((j) => j._id).sort() }),
+		() => jobsQuery.data !== undefined
+	);
+
+	const applicantCounts = $derived.by(() => {
+		const counts = new SvelteMap<string, number>();
+		for (const app of applicationsQuery.data ?? []) {
+			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
+		}
+		return counts;
+	});
+
+	const pendingApplicantCounts = $derived.by(() => {
+		const counts = new SvelteMap<string, number>();
+		for (const app of applicationsQuery.data ?? []) {
+			if (app.status !== 'pending_review') continue;
+			counts.set(app.job_id, (counts.get(app.job_id) ?? 0) + 1);
+		}
+		return counts;
+	});
 
 	function openCreate() {
 		void goto(resolve('/back-office/volunteers/jobs/new'));
@@ -101,6 +141,12 @@
 </script>
 
 <div class="space-y-4">
+	<div class="flex items-center gap-2">
+		<div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+			<BriefcaseBusiness class="h-4.5 w-4.5" />
+		</div>
+		<h2 class="text-base font-bold text-foreground">จัดการงานอาสา</h2>
+	</div>
 	{#if jobsQuery.isPending}
 		<div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 			{#each kpiSkeletonKeys as key (key)}
@@ -116,9 +162,27 @@
 		/>
 	{/if}
 
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
-		<Button onclick={openCreate} class="gap-1.5">
+	<div class="relative max-w-md">
+		<Search
+			class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+		/>
+		<Input
+			type="search"
+			placeholder="ค้นหาชื่องาน"
+			aria-label="ค้นหาชื่องาน"
+			bind:value={searchText}
+			class="h-10 rounded-xl bg-background pl-9 shadow-xs"
+		/>
+	</div>
+
+	<div class="flex flex-wrap items-center gap-3">
+		<div class="min-w-0 flex-1">
+			<JobFilterChips bind:status={statusFilter} bind:excludeClosed bind:urgentOnly />
+		</div>
+		<Button
+			onclick={openCreate}
+			class="gap-1.5 bg-primary-dark text-white hover:bg-primary-dark/90"
+		>
 			<Plus class="h-4 w-4" />
 			ประกาศงานอาสาสมัครใหม่
 		</Button>
@@ -144,7 +208,11 @@
 		>
 			<Inbox class="h-8 w-8" />
 			<p class="text-sm font-medium">
-				{jobs.length === 0 ? 'ยังไม่มีงานอาสาสมัครในศูนย์นี้' : 'ไม่มีงานที่ตรงกับตัวกรองที่เลือก'}
+				{jobs.length === 0
+					? 'ยังไม่มีงานอาสาสมัครในศูนย์นี้'
+					: searching
+						? `ไม่พบงานที่ชื่อตรงกับ “${searchTitle}”`
+						: 'ไม่มีงานที่ตรงกับตัวกรองที่เลือก'}
 			</p>
 			{#if jobs.length === 0}
 				<Button variant="outline" size="sm" onclick={openCreate} class="mt-1">

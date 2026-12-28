@@ -26,12 +26,20 @@
  */
 
 export { listDonationPoints } from './domain/storage-points';
+export {
+	buildShelterTombstone,
+	isHardDeleteConfirmed,
+	type ShelterTombstone
+} from './domain/shelter-delete';
+export { sumOpenZoneCapacity, zoneRuleIssues, makeDefaultZone } from './domain/zone-capacity';
 
 export {
 	migrateShelterV2ToCurrent,
 	SHELTER_MASTER_SCHEMA_V,
 	isShelterBookable,
 	isShelterCancelled,
+	isShelterDeleted,
+	isShelterTombstone,
 	isExternalShelter,
 	UNKNOWN_STATUS_LABEL,
 	externalUrlSchema,

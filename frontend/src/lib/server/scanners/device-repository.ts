@@ -31,6 +31,7 @@ import {
 	type StaffPinSecret,
 	type StaffPinSecretStore
 } from './staff-pin-store';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 export interface CreatedScannerDeviceRecord {
 	device: PersistedScannerDevice;
@@ -166,7 +167,10 @@ export class ScannerDeviceRepository {
 					})
 				}
 			);
-			return result.docs.some((doc) => doc.type === 'shelter' && doc.code === shelterCode);
+			// CR-277: a hard-delete tombstone is not a shelter a device can belong to.
+			return result.docs.some(
+				(doc) => doc.type === 'shelter' && doc.code === shelterCode && !isShelterTombstone(doc)
+			);
 		} catch (error) {
 			return rethrowDependency(error);
 		}

@@ -59,7 +59,7 @@ export function validateShiftEdit(
 		return { endDate, error: 'เวลาสิ้นสุดกะต้องอยู่หลังเวลาเริ่มกะ' };
 	}
 	if (draft.quota < minQuota) {
-		return { endDate, error: `กะนี้มีอาสาถือที่นั่งอยู่แล้ว ${minQuota} คน — ลดต่ำกว่านี้ไม่ได้` };
+		return { endDate, error: `กะนี้มีอาสาอยู่แล้ว ${minQuota} คน — ลดต่ำกว่านี้ไม่ได้` };
 	}
 	if (
 		isDuplicateShift(

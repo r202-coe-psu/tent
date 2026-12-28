@@ -8,6 +8,7 @@
 	import * as Pagination from '$lib/components/ui/pagination/index.js';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Upload from '@lucide/svelte/icons/upload';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Search from '@lucide/svelte/icons/search';
 	import X from '@lucide/svelte/icons/x';
 	import { formatMasterLabel, useMasterData } from '$lib/features/master-data';
@@ -110,6 +111,15 @@
 			class="h-8 gap-1.5 border-slate-200/80 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
 		>
 			<Upload class="size-3.5" /> นำเข้าจาก Excel
+		</Button>
+		<!-- CR-277 FR-19: this page is SA-only (requireAdmin), so the button needs no extra gate. -->
+		<Button
+			variant="outline"
+			size="sm"
+			href={resolve('/system-management/shelters/deleted')}
+			class="h-8 gap-1.5 border-slate-200/80 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+		>
+			<Trash2 class="size-3.5" aria-hidden="true" /> จัดการศูนย์พักพิงที่ถูกลบ
 		</Button>
 		<Button
 			size="sm"

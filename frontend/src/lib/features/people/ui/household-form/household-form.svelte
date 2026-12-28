@@ -5,7 +5,11 @@
 	import { toast } from 'svelte-sonner';
 	import { defaults, superForm } from 'sveltekit-superforms';
 	import { zod4 } from 'sveltekit-superforms/adapters';
-	import { householdInputSchema, formatPersonName } from '../../domain/people';
+	import {
+		householdInputSchema,
+		formatPersonName,
+		HOUSEHOLD_STATUS_LABELS
+	} from '../../domain/people';
 	import type {
 		Household,
 		Evacuee,
@@ -16,13 +20,13 @@
 
 	// Read-only presentation of the household lifecycle status.
 	// Status is not free-editable here — it follows check-in/check-out flows.
-	const STATUS_DISPLAY: Record<HouseholdStatus, { label: string; variant: BadgeVariant }> = {
-		pre_registered: { label: 'ลงทะเบียนล่วงหน้า', variant: 'secondary' },
-		arriving: { label: 'รายงานตัวแล้ว · รอจัดโซน', variant: 'outline' },
-		checked_in: { label: 'เช็คอินแล้ว', variant: 'default' },
-		checked_out: { label: 'ออกจากศูนย์แล้ว', variant: 'secondary' },
-		cancelled: { label: 'ยกเลิก', variant: 'destructive' },
-		merged: { label: 'รวมแล้ว', variant: 'secondary' }
+	const STATUS_VARIANTS: Record<HouseholdStatus, BadgeVariant> = {
+		pre_registered: 'secondary',
+		arriving: 'outline',
+		checked_in: 'default',
+		checked_out: 'secondary',
+		cancelled: 'destructive',
+		merged: 'secondary'
 	};
 	import HouseholdFormHeadSection from './household-form-head-section.svelte';
 	import HouseholdFormMembersSection from './household-form-members-section.svelte';
@@ -309,8 +313,8 @@
 					{#if initialData}
 						<div class="flex items-center gap-1.5">
 							<span class="text-xs text-muted-foreground">สถานะ</span>
-							<Badge variant={STATUS_DISPLAY[initialData.status].variant}>
-								{STATUS_DISPLAY[initialData.status].label}
+							<Badge variant={STATUS_VARIANTS[initialData.status]}>
+								{HOUSEHOLD_STATUS_LABELS[initialData.status]}
 							</Badge>
 						</div>
 					{/if}

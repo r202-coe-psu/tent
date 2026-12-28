@@ -18,7 +18,7 @@ import {
 	type PublicDonationDoc
 } from '$lib/features/donations/server';
 import { canTransitionDonation } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 
 function routeErrorResponse(e: unknown) {
 	const { message, status } = toRouteError(e);
@@ -95,20 +95,19 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		}
 
 		const ctx = { shelterCode: donation.shelter_code, createdBy: caller.name };
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason,
-				context: {
-					booking_ref: donation.booking_ref ?? null,
-					rejected_by: caller.name,
-					reject_reason_code: reasonCode
-				}
-			},
-			ctx
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason,
+			context: {
+				booking_ref: donation.booking_ref ?? null,
+				rejected_by: caller.name,
+				reject_reason_code: reasonCode
+			}
+		});
 
 		const appendRes = await adminRaw(`/${dbName}/_bulk_docs`, 'POST', { docs: [audit] });
 		if (appendRes.status >= 400) {

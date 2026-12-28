@@ -11,7 +11,7 @@
  */
 
 import { z } from 'zod';
-import { shelterCodeSchema } from '$lib/db/model';
+import { SHELTER_CODE_PATTERN, shelterCodeSchema } from '$lib/db/model';
 
 // ---------------------------------------------------------------------------
 // Sub-schemas
@@ -22,6 +22,12 @@ export type ReferralType = z.infer<typeof referralTypeSchema>;
 
 export const referralStatusSchema = z.enum(['draft', 'sent', 'accepted', 'rejected', 'closed']);
 export type ReferralStatus = z.infer<typeof referralStatusSchema>;
+
+/**
+ * Max evacuee ids in one active-referral lookup (#555). The BFF rejects more; the client splits
+ * longer lists into chunks of this size.
+ */
+export const ACTIVE_LOOKUP_MAX_IDS = 200;
 
 export const referralUrgencySchema = z.enum(['normal', 'urgent']);
 export type ReferralUrgency = z.infer<typeof referralUrgencySchema>;
@@ -38,7 +44,7 @@ export type ToOrg = z.infer<typeof toOrgSchema>;
 
 /** Required target external organisation for non-capacity referrals */
 export const requiredToOrgSchema = toOrgSchema.extend({
-	name: z.string().min(1, 'ชื่อหน่วยงานจำเป็นต้องระบุ')
+	name: z.string().trim().min(1, 'กรุณากรอกชื่อหน่วยงานปลายทาง')
 });
 
 // ---------------------------------------------------------------------------
@@ -144,17 +150,14 @@ const referralBaseSchema = z.object({
 	evacuee_summary: evacueeSummarySchema.optional(),
 	reason: z
 		.string()
-		.min(1, 'Reason is required')
-		.max(2000, 'Reason must not exceed 2000 characters'),
-	response_reason: z
-		.string()
-		.max(2000, 'Response reason must not exceed 2000 characters')
-		.optional(),
-	close_reason: z.string().max(2000, 'Close reason must not exceed 2000 characters').optional(),
+		.min(1, 'กรุณากรอกเหตุผลการส่งต่อ')
+		.max(2000, 'เหตุผลต้องไม่เกิน 2000 ตัวอักษร'),
+	response_reason: z.string().max(2000, 'เหตุผลการตอบรับต้องไม่เกิน 2000 ตัวอักษร').optional(),
+	close_reason: z.string().max(2000, 'เหตุผลการปิดต้องไม่เกิน 2000 ตัวอักษร').optional(),
 	urgency: referralUrgencySchema,
 	status: referralStatusSchema,
 	timeline: referralTimelineSchema,
-	notes: z.string().max(2000, 'Notes must not exceed 2000 characters').optional()
+	notes: z.string().max(2000, 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร').optional()
 });
 
 /** Capacity referral: requires to_shelter_code */
@@ -221,30 +224,32 @@ const baseInput = {
 	evacuee_id: z.string().startsWith('evacuee:', 'กรุณาเลือกผู้พักพิง'),
 	reason: z
 		.string()
-		.min(1, 'Reason is required')
-		.max(2000, 'Reason must not exceed 2000 characters'),
+		.trim()
+		.min(1, 'กรุณากรอกเหตุผลการส่งต่อ')
+		.max(2000, 'เหตุผลต้องไม่เกิน 2000 ตัวอักษร'),
 	urgency: referralUrgencySchema,
-	notes: z.string().max(2000, 'Notes must not exceed 2000 characters').optional()
+	notes: z.string().max(2000, 'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร').optional()
 };
 
-export const capacityInputSchema = z
-	.object({
-		...baseInput,
-		referral_type: z.literal('capacity'),
-		to_shelter_code: shelterCodeSchema,
-		to_org: toOrgSchema.optional()
-	})
-	.refine(
-		(data) => {
-			// Runtime check: to_shelter_code must differ from current shelter
-			// Actual validation enforced at server level with shelterCode context
-			return data.to_shelter_code ? data.to_shelter_code.length > 0 : false;
-		},
-		{
-			message: 'ไม่สามารถส่งต่อผู้พักพิงไปยังศูนย์พักพิงเดียวกันได้',
-			path: ['to_shelter_code']
-		}
-	);
+/**
+ * Destination shelter of the create form: one Thai message per case (empty / malformed). The
+ * shared `shelterCodeSchema` words its error in English; the same-shelter rule needs the actor's
+ * shelter, so the BFF enforces it.
+ */
+const destinationShelterCodeSchema = z
+	.string({ error: 'กรุณาเลือกศูนย์ปลายทาง' })
+	.superRefine((code, ctx) => {
+		if (!code) ctx.addIssue({ code: 'custom', message: 'กรุณาเลือกศูนย์ปลายทาง' });
+		else if (!SHELTER_CODE_PATTERN.test(code))
+			ctx.addIssue({ code: 'custom', message: 'รหัสศูนย์ไม่ถูกต้อง' });
+	});
+
+export const capacityInputSchema = z.object({
+	...baseInput,
+	referral_type: z.literal('capacity'),
+	to_shelter_code: destinationShelterCodeSchema,
+	to_org: toOrgSchema.optional()
+});
 
 export const resourceInputSchema = z.object({
 	...baseInput,
@@ -257,7 +262,9 @@ export const medicalInputSchema = z.object({
 	...baseInput,
 	referral_type: z.literal('medical-emergency'),
 	to_shelter_code: z.string().optional(),
-	to_org: requiredToOrgSchema
+	to_org: requiredToOrgSchema.extend({
+		name: z.string().trim().min(1, 'กรุณากรอกชื่อสถานพยาบาลปลายทาง')
+	})
 });
 
 export const rawReferralInputSchema = z.discriminatedUnion('referral_type', [
@@ -293,8 +300,13 @@ export const referralFilterSchema = z.object({
 	bookmark: z.string().max(2000).optional(),
 	/** Server-side role limit (D16): only these referral types. Never from the query string. */
 	referral_types: z.array(referralTypeSchema).optional(),
-	/** `m5` = only batches sent through OneData M5 (the OneData M5 page, D17). */
-	dispatch_mode: z.literal('m5').optional()
+	/** Client → BFF only (`?referral_type=`); the BFF turns it into `referral_types` (CR-274 FR-4a). */
+	referral_type: referralTypeSchema.optional(),
+	/**
+	 * Channel filter (CR-274 FR-4a): `m5` = OneData M5 referrals, `tracking` = referrals with no
+	 * `dispatch_mode` or `tracking`. Either one also limits the list to `medical-emergency`.
+	 */
+	dispatch_mode: dispatchModeSchema.optional()
 });
 
 const DEFAULT_LIST_LIMIT = 50;
@@ -317,7 +329,9 @@ export const referralListQuerySchema = z.object({
 	direction: referralDirectionFilterSchema.optional(),
 	sort: z.enum(['created_at_desc', 'created_at_asc']).optional(),
 	evacuee_id: z.string().optional(),
-	dispatch_mode: z.literal('m5').optional()
+	dispatch_mode: dispatchModeSchema.optional(),
+	/** CR-274 FR-4a: one referral type. Omitted = `medical-emergency` + `capacity` (no `resource`). */
+	referral_type: referralTypeSchema.optional()
 });
 
 export type ReferralDirectionFilter = z.infer<typeof referralDirectionFilterSchema>;

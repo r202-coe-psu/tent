@@ -3,9 +3,9 @@ id: CR-260
 title: Audit log เฟส C — `updated_by` ใน envelope + worker สร้าง audit event จากการเปลี่ยนแปลงของ `shelter_{code}` และ `catalog`
 status: approved
 date: 2026-11-18
-updated: 2026-11-28
+updated: 2026-12-21
 requested_by: Jackyzaz — GitHub EPIC #1357 (เฟส C ต่อจาก CR-259)
-decided_by: PM (approved 2026-11-18 · Open questions ตามข้อเสนอ)
+decided_by: PM (approved 2026-11-18 · Open questions ตามข้อเสนอ) · Amendment A1 — Jackyzaz (team lead, approved 2026-12-21)
 layer: stable + volatile
 related:
   - docs/changes/01-core/CR-259-audit-log.md (เฟส A+B — DB `audit_log`, `audit_event`, API อ่าน, หน้า Audit Log, PR #1453 / #1454)
@@ -119,6 +119,8 @@ migration: >
 | `changes_unknown` | ไม่มี | bool · opt · `true` เมื่ออ่าน rev ก่อนหน้าไม่ได้ |
 | `entity.type` | `shelter`, `user`, `master_data`, `api_key`, `thirdparty_client` + type ของ doc `audit` | + type ใน `AUDITED_TYPES` |
 
+> **แทนที่แล้ว (A1, 2026-12-21):** คอลัมน์ "ไม่เก็บค่า" ในตารางนี้ถูกแทนด้วยกฎใหม่ใน §Amendment A1 · คงไว้เป็นประวัติ
+
 **`AUDITED_TYPES` รอบนี้ + value denylist (§11.2)** — เก็บ `from` / `to` ทุก field ยกเว้นคอลัมน์ขวา (เก็บแค่ `field`) · ห้ามด้วยเหตุข้อมูลส่วนบุคคลและข้อมูลอ่อนไหวตาม PDPA ม.26 (สุขภาพ ความพิการ ศาสนา)
 
 | type | DB | `label` | ไม่เก็บค่า (field เท่านั้น) |
@@ -162,6 +164,47 @@ migration: >
 
 ---
 
+## Amendment A1 — value denylist เหลือเลขบัตร รูป และ credential (approved 2026-12-21 · Jackyzaz)
+
+> **สถานะ:** approved โดย Jackyzaz (team lead) 2026-12-21 · แทนที่ตาราง "value denylist" ใน §Change และ schema.md §11.2
+> **ที่มา:** PR #1733 — แยกที่เก็บ audit ตาม scope · ลบ worker diff · browser / BFF เขียน `audit` เองผ่าน `computeAuditChanges` (ใช้กฎนี้ทั้งสองฝั่ง)
+
+**กฎใหม่** — เก็บ `from` / `to` ทุก field ยกเว้นตารางนี้ (เก็บเป็น `{ field, masked: true }`):
+
+| type | ไม่เก็บค่า (`masked: true`) |
+| --- | --- |
+| ทุก type | credential — ชื่อ field ตรง `password*`, `*_hash`, `*secret*`, `*token*` |
+| `evacuee` | `person_id`, `card_snapshot`, `photo` |
+| `medical` | ทุก field **เมื่อผู้พักเจ้าของ record ไม่มี health consent** · มี consent → เก็บ `from` / `to` |
+| `user` | `security_question`, `mfa` |
+
+ไม่บันทึกแม้ชื่อ field (เหมือนเดิม): `_*`, `type`, `schema_v`, `created_at` / `created_by`, `updated_at` / `updated_by`, field ที่ CouchDB สร้างจากรหัสผ่าน (`salt`, `derived_key`, `iterations`, `pbkdf2_prf`, `password_scheme`, `password_sha`) · ค่าที่ยาวเกิน 2,000 ตัวอักษร (JSON) เก็บแค่ `field`
+
+| type | กฎเดิม (2026-11-28) — ไม่เก็บค่า | A1 |
+| --- | --- | --- |
+| `evacuee` | ชื่อ, `nickname`, `phone`, `age`, `birth_year`, `person_id`, `photo`, `card_snapshot`, `emergency_contact`, `religion`, `religion_other`, `vulnerable_groups`, `disability_other_detail`, `special_needs`, `consent` | เหลือ `person_id`, `card_snapshot`, `photo` |
+| `household` | `label`, `notes`, `vehicles`, `assets`, `community`, `municipality_zone`, `residence_landmark`, ที่อยู่ทั้งชุด, `dorm_*` | เก็บค่าทุก field |
+| `medical` | ทุก field | ตาม health consent ของผู้พัก |
+| credential / `user` | — (allowlist ฝั่ง BFF) | ตามตารางกฎใหม่ |
+
+**ทำไม:** ผู้ตรวจสอบต้องตอบได้ว่าข้อมูลถูกแก้จากอะไรเป็นอะไร · กฎเดิมทำให้ field ส่วนใหญ่ของผู้พักขึ้นแค่ "มีการแก้ไข" (เช่น แก้ `phone` แต่ไม่รู้ว่าเบอร์เดิมคืออะไร) จึงตรวจย้อนหรือแก้ข้อมูลที่ถูกแก้ผิดไม่ได้
+
+**ผลที่รับทราบตอน approve:**
+
+- doc `audit` เป็น append-only (VDU) → ค่าที่เก็บแล้วลบด้วยการเขียนปกติไม่ได้ · ถ้าภายหลังเพิ่ม field ใน denylist มีผลเฉพาะ entry ใหม่
+- `religion`, `vulnerable_groups`, `disability_other_detail`, `special_needs` และ `medical` (เมื่อมี consent) เป็นข้อมูลอ่อนไหวตาม PDPA ม.26 ที่จะอยู่ใน log
+- log ผูกศูนย์อยู่ใน `shelter_{code}` → สมาชิกทุกคนของ DB ศูนย์อ่าน doc `audit` ได้ตรงผ่าน `/couch` (สิทธิ์อ่านราย doc อยู่นอกขอบเขต)
+- `data-model.md` §7 ให้ `audit` เก็บต่อจนจบโครงการเพราะ "ไร้ PII หลัง tombstone" — ไม่จริงแล้วหลัง A1 (ดูงานตามหลัง)
+
+**งานตามหลัง (ยังไม่ทำใน A1):**
+
+- แก้ `docs/features/audit-privacy-rbac-flow-spec.html` (ห้ามเก็บข้อมูลการแพทย์ใน log) ให้ตรงกฎนี้
+- retention: แก้ `data-model.md` §7 แถว audit + แจ้งผู้ตัดสิน CR-194 · ทางเลือก — ให้ job anonymize ของ T-43 เขียนทับค่าใน log ของผู้พักที่ถูก anonymize เป็น `masked`
+- schema.md §11.2 + โค้ด `AUDIT_MASKED_FIELDS` ใน PR #1733
+- DPO / ฝ่ายกฎหมายยังไม่ได้ทบทวนการเก็บข้อมูล ม.26 ใน log
+
+---
+
 ## Why
 
 - browser เขียน `shelter_{code}` และ `catalog` ตรงผ่าน `/couch` (remote-first) ไม่ผ่าน BFF · ถ้าให้แต่ละหน้าเขียน log เอง จะลืมง่ายและ client ข้ามได้ · worker เห็นทุกการเปลี่ยนแปลงจาก `_changes` อยู่แล้ว จึงสร้าง event ได้ครบโดยไม่พึ่ง browser
@@ -182,3 +225,4 @@ migration: >
 - 2026-11-18 — approved โดย PM · Q1–Q4 ตามข้อเสนอ · รันเลข CR-260 (CR-259 อยู่ใน PR #1453)
 - 2026-11-26 — FR-C21 (PM, review PR #1456): ล้มเหลวชั่วคราวค้าง checkpoint แบบ `copy_audit_doc` · 4xx ถาวรไปต่อ · compaction = `changes_unknown`
 - 2026-11-28 — review PR #1456: value allowlist → value denylist ของ `worker_diff` (FR-C17, §Change) และ FR-C22 ต้องกำหนด denylist ก่อนเพิ่ม type · actor ไม่ fallback `created_by` (FR-C16) · FR-C6 → actor ประจำ request + `prepareAdminWrite` (FR-C6a/FR-C6b) · FR-C9 จำกัด DB · FR-C12 ไม่มีเลข version + ยกเว้น allowlist ของ `daily_sop_role_assessment` · เพิ่ม FR-C29 (FastAPI `couch_birth`) · allowlist ของ event ฝั่ง BFF (CR-259 FR-30) ไม่เปลี่ยน
+- 2026-12-21 — Amendment A1 approved โดย Jackyzaz (team lead, PR #1733): value denylist เหลือ `person_id`, `card_snapshot`, `photo` + credential (+ `user.security_question` / `mfa`) · `medical` เก็บค่าเมื่อผู้พักมี health consent · แทนตาราง denylist ใน §Change

@@ -38,6 +38,48 @@ describe('Shared Form Sub-components for Evacuee Intake and Profile (Issue #205)
 	});
 
 	describe('Personal Info Fields (personal-info-fields.svelte)', () => {
+		it('profile variant lays the fields out as a two-column grid in the edit-modal order', () => {
+			const { body } = render(PersonalInfoFields, {
+				props: { first_name: 'มาลี', variant: 'profile' }
+			});
+			expect(body).toContain('data-variant="profile"');
+			expect(body).toContain('md:grid-cols-2');
+			const order = [
+				'id="first-name"',
+				'id="last-name"',
+				'id="nickname"',
+				'id="gender-select"',
+				'id="birth-year"',
+				'id="age"',
+				'id="card-number"',
+				'id="phone"',
+				'id="country"'
+			].map((marker) => body.indexOf(marker));
+			expect(order.every((i) => i >= 0)).toBe(true);
+			expect([...order].sort((a, b) => a - b)).toEqual(order);
+			// Gender is a select here, not the registration radio group.
+			expect(body).not.toContain('value="male" id="gender-male"');
+			expect(body).not.toContain('role="radiogroup"');
+		});
+
+		it('binds every label to a control: card type and religion included', () => {
+			for (const variant of ['profile', 'default'] as const) {
+				const { body } = render(PersonalInfoFields, { props: { first_name: 'มาลี', variant } });
+				const targets = [...body.matchAll(/<label[^>]*\sfor="([^"]+)"/g)].map((m) => m[1]!);
+				expect(targets).toContain('card-type');
+				expect(targets).toContain('religion');
+				for (const target of targets) {
+					expect(body, `${variant}: no control with id="${target}"`).toContain(`id="${target}"`);
+				}
+			}
+		});
+
+		it('default variant keeps the stacked registration layout with the gender radios', () => {
+			const { body } = render(PersonalInfoFields, { props: { first_name: 'มาลี' } });
+			expect(body).not.toContain('data-variant');
+			expect(body).toContain('role="radiogroup"');
+		});
+
 		it('instantiates and renders cleanly with default and bound props', () => {
 			const result = render(PersonalInfoFields, {
 				props: {

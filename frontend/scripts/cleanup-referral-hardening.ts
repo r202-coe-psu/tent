@@ -115,6 +115,8 @@ async function listRegistryShelterCodes(): Promise<string[]> {
 	const codes = new Set<string>();
 	for (const row of rows) {
 		if (!row.id?.startsWith('shelter:') || row.doc?.type !== 'shelter') continue;
+		// CR-277 FR-14: a hard-delete tombstone has no database left.
+		if ('hard_deleted_at' in row.doc && row.doc.hard_deleted_at) continue;
 		const parsed = shelterCodeSchema.safeParse(row.doc.code);
 		if (parsed.success) codes.add(parsed.data);
 	}

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { toast } from 'svelte-sonner';
-	import X from '@lucide/svelte/icons/x';
 	import CheckCircle from '@lucide/svelte/icons/check-circle';
+	import { RadioGroup } from 'bits-ui';
 	import {
 		composeCheckoutReason,
 		resolveStatusChangeAction,
@@ -13,7 +13,10 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_MODALS_I18N } from '../_constants/evacuee-profile-modals.i18n';
-	import ModalEscapeListener from '../shared/modal-escape-listener.svelte';
+	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import { Label } from '$lib/components/ui/label';
+	import { Textarea } from '$lib/components/ui/textarea';
+	import EvacueeEditModalShell from './evacuee-edit-modal-shell.svelte';
 	import CheckoutReasonPresets from '../checkout-reason-presets.svelte';
 	import { CHECKOUT_REASON_I18N } from '../_constants/checkout-reason.i18n';
 
@@ -71,11 +74,13 @@
 	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_MODALS_I18N, langState.current).status);
+	const shellT = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
 
 	// Pending choice + reason reset when this instance mounts (parent remounts on
 	// open / evacuee id change via `{#key}`).
 	let pendingStatus = $state<StayStatus>(untrack(() => evacuee.current_stay.status));
 	let reason = $state('');
+	let reasonError = $state<string | null>(null);
 	let checkoutChoice = $state<CheckoutReasonChoice | null>(null);
 	let checkoutDetail = $state('');
 	let checkoutError = $state<string | null>(null);
@@ -117,6 +122,7 @@
 		checkoutError = null;
 		if (!requiresReason(statusKey)) {
 			reason = '';
+			reasonError = null;
 		}
 	}
 
@@ -139,7 +145,8 @@
 			return;
 		}
 		if (needsReason && !reason.trim()) {
-			toast.error(isRevert ? t.revertReasonRequired : t.leaveReasonRequired);
+			reasonError = isRevert ? t.revertReasonRequired : t.leaveReasonRequired;
+			toast.error(reasonError);
 			return;
 		}
 		saving = true;
@@ -151,101 +158,80 @@
 	}
 </script>
 
-{#if show}
-	<ModalEscapeListener open={show} onEscape={onClose} />
-	<div
-		class="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 backdrop-blur-xs sm:items-center sm:p-4"
-	>
-		<div
-			class="flex max-h-[90dvh] w-full animate-in flex-col rounded-t-3xl border border-border bg-card shadow-xl duration-150 zoom-in-95 fade-in sm:max-h-[calc(100dvh-2rem)] sm:max-w-xl sm:rounded-3xl"
+<EvacueeEditModalShell
+	{show}
+	title={t.title}
+	description={shellT.desc.status}
+	tone="sky"
+	cancelLabel={t.cancel}
+	submitLabel={t.confirm}
+	savingLabel={t.saving}
+	titleId="status-modal-title"
+	{saving}
+	{onClose}
+	onSubmit={handleConfirm}
+	submitDisabled={confirmDisabled}
+>
+	<div class="flex flex-col gap-4">
+		<!-- bits-ui RadioGroup: roving tabindex + arrow-key selection -->
+		<RadioGroup.Root
+			value={pendingStatus}
+			onValueChange={(value) => selectStatus(value as StayStatus)}
+			disabled={saving}
+			aria-label={t.groupAria}
+			class="grid gap-2 md:grid-cols-2"
 		>
-			<div
-				class="flex shrink-0 items-center justify-between border-b border-border px-5 py-3.5 sm:px-6"
-			>
-				<h3 class="text-lg font-bold text-slate-900 dark:text-slate-50">
-					{t.title}
-				</h3>
-				<button
-					type="button"
-					onclick={onClose}
-					disabled={saving}
-					class="cursor-pointer rounded-lg p-1 text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+			{#each selectableOptions as [statusKey, cfg] (statusKey)}
+				<RadioGroup.Item
+					value={statusKey}
+					class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] border px-3 py-2.5 text-left text-base font-semibold transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 {pendingStatus ===
+					statusKey
+						? 'border-[#0369A1] bg-[#F0F9FF] text-[#0369A1]'
+						: 'border-[#CBD5E1] bg-white text-[#0F172A] hover:bg-[#F8FAFC]'}"
 				>
-					<X class="size-5" />
-				</button>
-			</div>
+					<span class="flex min-w-0 items-center gap-2">
+						<span class="size-2 shrink-0 rounded-full {cfg.dotClass}"></span>
+						<span>{cfg.label}</span>
+					</span>
+					{#if pendingStatus === statusKey}
+						<CheckCircle class="size-5 shrink-0" />
+					{/if}
+				</RadioGroup.Item>
+			{/each}
+		</RadioGroup.Root>
 
-			<div class="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6">
-				<div class="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label={t.groupAria}>
-					{#each selectableOptions as [statusKey, cfg] (statusKey)}
-						<button
-							type="button"
-							role="radio"
-							aria-checked={pendingStatus === statusKey}
-							onclick={() => selectStatus(statusKey)}
-							disabled={saving}
-							class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left font-semibold transition-all disabled:cursor-not-allowed disabled:opacity-60 {pendingStatus ===
-							statusKey
-								? 'border-primary bg-primary/5 text-primary'
-								: 'border-border bg-background hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-900'}"
-						>
-							<div class="flex min-w-0 items-center gap-2">
-								<span class="size-2 shrink-0 rounded-full {cfg.dotClass}"></span>
-								<span class="text-sm">{cfg.label}</span>
-							</div>
-							{#if pendingStatus === statusKey}
-								<CheckCircle class="size-5 shrink-0 text-primary" />
-							{/if}
-						</button>
-					{/each}
-				</div>
-
-				{#if isCheckout}
-					<CheckoutReasonPresets
-						bind:choice={checkoutChoice}
-						bind:detail={checkoutDetail}
-						error={checkoutError}
-						idPrefix="evacuee-status-checkout"
-						disabled={saving}
-						onchange={() => (checkoutError = null)}
-					/>
-				{:else if needsReason}
-					<div class="space-y-1.5">
-						<label for="evacuee-status-reason" class="text-xs font-semibold text-foreground">
-							{t.reason} <span class="text-destructive">*</span>
-						</label>
-						<textarea
-							id="evacuee-status-reason"
-							bind:value={reason}
-							disabled={saving}
-							rows={3}
-							placeholder={isRevert ? t.revertReasonPlaceholder : t.reasonPlaceholder}
-							class="w-full resize-y rounded-xl border border-border bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/20 focus-visible:outline-none disabled:opacity-60"
-						></textarea>
-					</div>
+		{#if isCheckout}
+			<CheckoutReasonPresets
+				bind:choice={checkoutChoice}
+				bind:detail={checkoutDetail}
+				error={checkoutError}
+				idPrefix="evacuee-status-checkout"
+				disabled={saving}
+				onchange={() => (checkoutError = null)}
+			/>
+		{:else if needsReason}
+			<div>
+				<Label for="evacuee-status-reason" class="mb-1.5 block">
+					{t.reason} <span class="text-[#DC2626]" aria-hidden="true">*</span>
+				</Label>
+				<Textarea
+					id="evacuee-status-reason"
+					bind:value={reason}
+					disabled={saving}
+					rows={3}
+					aria-required="true"
+					aria-invalid={reasonError ? 'true' : undefined}
+					aria-describedby={reasonError ? 'evacuee-status-reason-error' : undefined}
+					oninput={() => (reasonError = null)}
+					placeholder={isRevert ? t.revertReasonPlaceholder : t.reasonPlaceholder}
+					class="resize-y"
+				/>
+				{#if reasonError}
+					<p id="evacuee-status-reason-error" class="mt-1.5 text-sm text-[#DC2626]">
+						{reasonError}
+					</p>
 				{/if}
 			</div>
-
-			<div
-				class="flex shrink-0 gap-2 border-t border-border px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:justify-end sm:px-6 sm:pb-3"
-			>
-				<button
-					type="button"
-					onclick={onClose}
-					disabled={saving}
-					class="h-11 flex-1 cursor-pointer rounded-xl border border-border bg-background px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:flex-none sm:text-xs dark:text-slate-200"
-				>
-					{t.cancel}
-				</button>
-				<button
-					type="button"
-					onclick={handleConfirm}
-					disabled={confirmDisabled}
-					class="h-11 flex-1 cursor-pointer rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:flex-none sm:text-xs"
-				>
-					{saving ? t.saving : t.confirm}
-				</button>
-			</div>
-		</div>
+		{/if}
 	</div>
-{/if}
+</EvacueeEditModalShell>

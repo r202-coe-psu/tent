@@ -216,7 +216,9 @@
 {#if inline}
 	{@render cameraViewport()}
 	{#if !cameraError}
-		<p class="mb-3 text-center text-2xs text-muted-foreground">{t.cameraScanHint}</p>
+		<p class="mb-3 text-center text-xs font-normal text-muted-foreground">
+			{t.cameraScanHint}
+		</p>
 	{/if}
 	{@render imagePicker()}
 {:else if isOpen}
@@ -241,7 +243,7 @@
 			{@render cameraViewport()}
 
 			{#if !cameraError}
-				<p class="mb-3 text-center text-2xs text-muted-foreground">
+				<p class="mb-3 text-center text-xs font-normal text-muted-foreground">
 					{t.cameraScanHint}
 				</p>
 			{/if}

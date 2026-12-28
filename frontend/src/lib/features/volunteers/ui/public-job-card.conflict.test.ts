@@ -44,7 +44,7 @@ describe('PublicJobCard shift that clashes with a booked shift', () => {
 
 	it('keeps the Thai wording when the language is TH', () => {
 		const body = renderCard('th');
-		expect(body).toContain('เวลาชนกับกะที่จองไว้');
+		expect(body).toContain('เวลาชนกับกะที่สมัครไว้');
 		expect(body).toContain('เวลาชนกับกะนี้');
 		expect(body).toContain('>เวลาชน<');
 	});

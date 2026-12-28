@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isSameDestination, pathnameOf, safeInternalPath } from './back-link';
+import { isSameDestination, nextCameFrom, pathnameOf, safeInternalPath } from './back-link';
 
 describe('pathnameOf', () => {
 	it('keeps a bare path as it is', () => {
@@ -49,6 +49,28 @@ describe('safeInternalPath', () => {
 	it('rejects a path carrying control characters', () => {
 		expect(safeInternalPath('/back\u0000office')).toBeNull();
 		expect(safeInternalPath('/\t/evil.example')).toBeNull();
+	});
+});
+
+describe('nextCameFrom', () => {
+	it('takes the page a navigation came from', () => {
+		expect(nextCameFrom(null, '/back-office/referrals', '/back-office/referrals/new')).toBe(
+			'/back-office/referrals'
+		);
+	});
+
+	it('keeps the earlier page across a query-only navigation on the same path', () => {
+		expect(
+			nextCameFrom(
+				'/back-office/referrals',
+				'/back-office/referrals/new',
+				'/back-office/referrals/new'
+			)
+		).toBe('/back-office/referrals');
+	});
+
+	it('forgets it on a first load with no previous page', () => {
+		expect(nextCameFrom('/back-office/referrals', null, '/back-office/referrals/new')).toBeNull();
 	});
 });
 

@@ -149,19 +149,25 @@ describe('ReferralRemoteRepository — capacity via BFF', () => {
 		expect(page).toEqual({ items: [capacitySent], bookmark: 'bm-2', hasMore: true });
 	});
 
-	it('listPage sends dispatch_mode only when asked (OneData M5 page, D17)', async () => {
+	it('listPage sends dispatch_mode and referral_type only when asked (CR-274 FR-4a)', async () => {
 		fetchMock.mockResolvedValue({
 			ok: true,
 			json: async () => ({ items: [], bookmark: null, has_more: false })
 		});
 
-		await repo.listPage({ direction: 'outgoing', dispatch_mode: 'm5' });
+		await repo.listPage({
+			direction: 'outgoing',
+			dispatch_mode: 'tracking',
+			referral_type: 'resource'
+		});
 		await repo.listPage({ direction: 'outgoing' });
 
 		const first = new URL(fetchMock.mock.calls[0]![0] as string, 'http://x');
 		const second = new URL(fetchMock.mock.calls[1]![0] as string, 'http://x');
-		expect(first.searchParams.get('dispatch_mode')).toBe('m5');
+		expect(first.searchParams.get('dispatch_mode')).toBe('tracking');
+		expect(first.searchParams.get('referral_type')).toBe('resource');
 		expect(second.searchParams.has('dispatch_mode')).toBe(false);
+		expect(second.searchParams.has('referral_type')).toBe(false);
 	});
 
 	it('does not warn when every list row is a valid referral', async () => {
@@ -216,6 +222,57 @@ describe('ReferralRemoteRepository — capacity via BFF', () => {
 		expect(await repo.getBatch('referral:x')).toEqual([]);
 		fetchMock.mockResolvedValueOnce({ ok: false, status: 500, statusText: 'Boom' });
 		await expect(repo.getBatch('referral:x')).rejects.toThrow('Failed to get referral batch');
+	});
+});
+
+describe('ReferralRemoteRepository.activeReferralEvacueeIds (#555)', () => {
+	const fetchMock = vi.fn();
+	const repo = new ReferralRemoteRepository();
+
+	beforeEach(() => {
+		vi.clearAllMocks();
+		vi.stubGlobal('fetch', fetchMock);
+	});
+
+	it('makes no request for an empty list', async () => {
+		await expect(repo.activeReferralEvacueeIds([])).resolves.toEqual([]);
+		expect(fetchMock).not.toHaveBeenCalled();
+	});
+
+	it('POSTs the ids for the active shelter and returns the answer', async () => {
+		fetchMock.mockResolvedValue({ ok: true, json: async () => ({ evacuee_ids: ['evacuee:B'] }) });
+
+		await expect(repo.activeReferralEvacueeIds(['evacuee:A', 'evacuee:B'])).resolves.toEqual([
+			'evacuee:B'
+		]);
+
+		const [url, init] = fetchMock.mock.calls[0];
+		expect(url).toBe('/api/back-office/referral/active?shelter_code=SH001');
+		expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+		expect(JSON.parse(init.body)).toEqual({ evacuee_ids: ['evacuee:A', 'evacuee:B'] });
+	});
+
+	it('splits more than 200 ids into requests of at most 200 and joins the answers', async () => {
+		fetchMock
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ evacuee_ids: ['evacuee:0'] }) })
+			.mockResolvedValueOnce({ ok: true, json: async () => ({ evacuee_ids: ['evacuee:200'] }) });
+		const ids = Array.from({ length: 201 }, (_, i) => `evacuee:${i}`);
+
+		await expect(repo.activeReferralEvacueeIds(ids)).resolves.toEqual(['evacuee:0', 'evacuee:200']);
+
+		expect(fetchMock).toHaveBeenCalledTimes(2);
+		const sizes = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body).evacuee_ids.length);
+		expect(sizes).toEqual([200, 1]);
+	});
+
+	it('throws on an error status', async () => {
+		fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({ error: 'no' }) });
+		await expect(repo.activeReferralEvacueeIds(['evacuee:A'])).rejects.toThrow('(403)');
+	});
+
+	it('throws on a malformed answer instead of reporting nobody as active', async () => {
+		fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ items: [] }) });
+		await expect(repo.activeReferralEvacueeIds(['evacuee:A'])).rejects.toThrow();
 	});
 });
 

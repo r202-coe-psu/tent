@@ -8,6 +8,8 @@ export {
 	resolveOperationStatus,
 	isShelterBookable,
 	isShelterCancelled,
+	isShelterDeleted,
+	isShelterTombstone,
 	isExternalShelter,
 	withoutExternalShelters,
 	UNKNOWN_STATUS_LABEL,
@@ -104,6 +106,14 @@ export {
 	type ShelterMaster
 } from './domain/schema';
 export { filterShelterList, type ShelterListFilter } from './domain/shelter-list-filter';
+export {
+	filterDeletedShelters,
+	isHardDeleteConfirmed,
+	operationStatusLabel,
+	shelterCodeLabel,
+	type DeletedShelterFilter,
+	type ShelterTombstone
+} from './domain/shelter-delete';
 
 export {
 	luggageRuleLabels,
@@ -136,12 +146,16 @@ export {
 } from './domain/storage-points';
 
 export {
-	sumZoneCapacities,
-	capacityAlignment,
-	canSyncCapacityFromZones,
-	type ZoneCapacityLike,
-	type CapacityAlignment
-} from './domain/capacity-guide';
+	DEFAULT_ZONE_NAME,
+	isOpenZone,
+	sumOpenZoneCapacity,
+	sumClosedZoneCapacity,
+	hasDefaultZone,
+	makeDefaultZone,
+	withDefaultZone,
+	canDeleteZone,
+	zoneRuleIssues
+} from './domain/zone-capacity';
 
 export {
 	sumZoneAreas,
@@ -186,7 +200,8 @@ export {
 	reopenZone,
 	getShelterClosePreview,
 	getShelterCloseJob,
-	closeShelter
+	closeShelter,
+	type DeletedShelterSummary
 } from './data/shelters.api';
 export { sheltersRepository, SHELTER_REGISTRY_DB } from './data/shelters.remote';
 export type { ShelterSummary, ShelterBasic } from './data/shelters.repository';
@@ -215,18 +230,28 @@ export {
 	useShelterActiveCloseJob,
 	useShelterCloseJob,
 	announceShelterCloseJob,
-	useCloseShelter
+	useCloseShelter,
+	useDeletedShelters,
+	useDeletedShelterCodes,
+	useSoftDeleteShelter,
+	usePrepareSoftDelete,
+	useRestoreShelter,
+	useHardDeleteShelter,
+	useShelterHardDeletePreview,
+	useShelterNamesByCode
 } from './application/queries';
 
 // UI (public — single page now handles create+edit via isEdit prop)
 export { default as ShelterFormPage } from './ui/shelter-form-page.svelte';
 export { default as ShelterCloseDialog } from './ui/shelter-close-dialog.svelte';
 export { default as ShelterList } from './ui/shelter-list.svelte';
+export { default as DeletedShelterList } from './ui/deleted-shelter-list.svelte';
+export { default as ShelterSoftDeleteDialog } from './ui/shelter-soft-delete-dialog.svelte';
+export { default as ShelterRestoreDialog } from './ui/shelter-restore-dialog.svelte';
+export { default as ShelterHardDeleteDialog } from './ui/shelter-hard-delete-dialog.svelte';
 export { default as BasicInfoSection } from './ui/basic-info-section.svelte';
-export { default as CapacitySection } from './ui/capacity-section.svelte';
-export { default as ZonesFacilitiesSection } from './ui/zones-facilities-section.svelte';
-export { default as CapacityFacilitiesSection } from './ui/zones-facilities-section.svelte';
-export { default as CapacityZoneGuideline } from './ui/capacity-zone-guideline.svelte';
+export { default as ZonesSection } from './ui/zones-section.svelte';
+export { default as SiteFacilitiesSection } from './ui/site-facilities-section.svelte';
 export { default as AreaZoneGuideline } from './ui/area-zone-guideline.svelte';
 export { default as FoodDistributionSection } from './ui/food-distribution-section.svelte';
 export { default as StoragePointsSection } from './ui/storage-points-section.svelte';

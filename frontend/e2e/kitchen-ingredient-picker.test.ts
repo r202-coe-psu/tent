@@ -25,6 +25,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -43,7 +44,6 @@ const KITCHEN: TestUser = {
 const ownedIds = new Set<string>();
 const contexts: BrowserContext[] = [];
 let session = '';
-let recipeId = '';
 let sessionId = '';
 
 function isOwned(doc: CouchDocument): boolean {
@@ -114,7 +114,6 @@ async function seedFixtures(): Promise<void> {
 		]
 	};
 	await putDocument(SHELTER_DB, recipe);
-	recipeId = recipe._id;
 
 	const sessionDoc = {
 		...envelope('meal_session', 1),
@@ -202,11 +201,7 @@ test.describe(
 			await injectSession(page, KITCHEN, session);
 			await page.goto(`/back-office/kitchen/production-board/${encodeURIComponent(sessionId)}`);
 
-			const recipeSelect = page.locator('select').filter({ hasText: '-- เลือกสูตรอาหาร (BOM) --' });
-			await expect(recipeSelect.locator(`option[value="${recipeId}"]`)).toHaveCount(1, {
-				timeout: 20_000
-			});
-			await recipeSelect.selectOption(recipeId);
+			await pickRecipe(page, RECIPE);
 
 			const batchTable = page.getByRole('table').filter({ hasText: ACTIVE_FOOD });
 			await expect(batchTable.getByRole('cell', { name: ACTIVE_FOOD, exact: true })).toBeVisible();

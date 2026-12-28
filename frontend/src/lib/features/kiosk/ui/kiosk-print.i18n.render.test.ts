@@ -60,7 +60,7 @@ describe('KioskPrintQrChooser language', () => {
 		}).body;
 		expect(thai).toMatch(/<h1[^>]*>\s*แสดง QR\s*<\/h1>/);
 		expect(thai).toContain('เลือกประเภทผู้ที่ต้องการแสดง QR');
-		expect(thai).toContain('แสดงบัตร QR จิตอาสาด้วยเบอร์โทร');
+		expect(thai).toContain('แสดงบัตร QR อาสาสมัครด้วยเบอร์โทร');
 		expect(thai).not.toContain('พิมพ์');
 
 		languageStore.setLanguage('en');

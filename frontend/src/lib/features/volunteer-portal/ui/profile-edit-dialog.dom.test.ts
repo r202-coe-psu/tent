@@ -100,7 +100,7 @@ describe('ProfileEditDialog', () => {
 
 	it('keeps the Thai copy and Thai skill names when the language is TH', () => {
 		const text = open('th');
-		expect(text).toContain('แก้ไขโปรไฟล์จิตอาสา');
+		expect(text).toContain('แก้ไขโปรไฟล์อาสาสมัคร');
 		expect(text).toContain('ยังไม่มีรหัสอาสา');
 		expect(text).toContain('อาชีพ: Nurse');
 		expect(text).toContain('ยืนยันตัวตนแล้ว');
@@ -108,7 +108,7 @@ describe('ProfileEditDialog', () => {
 		expect(text).toContain('ทักษะของฉัน');
 		expect(text).toContain('เลือกแล้ว 1 ทักษะ');
 		expect(text).toContain('ทำอาหาร');
-		expect(text).toContain('(ควบคุม)');
+		expect(text).toContain('(ต้องตรวจใบรับรอง)');
 		expect(text).toContain('บันทึกการเปลี่ยนแปลง');
 	});
 

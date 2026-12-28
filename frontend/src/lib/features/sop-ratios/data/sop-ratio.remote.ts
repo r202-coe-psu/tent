@@ -1,8 +1,14 @@
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
-import { getDoc, getDocWithConflicts, putDoc, saveBulkAtomic } from '$lib/db/couch-db';
+import {
+	getDoc,
+	getDocWithConflicts,
+	putDoc,
+	saveBulkAtomic,
+	viewDocsByRanges
+} from '$lib/db/couch-db';
 import { AppError, ConflictError, SopMasterIntegrityError } from '$lib/utils/errors';
 import { touch, type AuthorContext } from '$lib/db/model';
-import { createAuditEntry, type AuditEntry, isAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry, isAuditEntry } from '$lib/features/shared';
 import {
 	createInitialProfile,
 	createNewVersion,
@@ -325,16 +331,15 @@ export class SopMasterRemoteRepository implements SopMasterRepository {
 		);
 
 		if (ctx) {
-			const audit = createAuditEntry(
-				{
-					action: 'manual_adjust',
-					target_type: 'sop_profile',
-					target_id: target._id,
-					reason: `Set version ${target.version} of profile "${target.name}" as active`,
-					context: { previous_pointer: pointer?.active_profile_id ?? null }
-				},
-				{ shelterCode: 'catalog', createdBy: ctx.createdBy }
-			);
+			const audit = buildAuditEntry({
+				actor: ctx.createdBy,
+				shelterCode: 'catalog',
+				action: 'manual_adjust',
+				entityType: 'sop_profile',
+				entityId: target._id,
+				reason: `Set version ${target.version} of profile "${target.name}" as active`,
+				context: { previous_pointer: pointer?.active_profile_id ?? null }
+			});
 			await putDoc(this.dbName, audit);
 		}
 	}
@@ -450,7 +455,12 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 	}
 
 	async listAuditsByTargetIds(ids: string[]): Promise<AuditEntry[]> {
-		return fetchAuditsByTargetIds(this.repo, ids);
+		const docs = await viewDocsByRanges<AuditEntry>(
+			this.dbName,
+			'audit_by_target',
+			ids.map((id) => ({ startkey: ['sop_override', id], endkey: ['sop_override', id, {}] }))
+		);
+		return docs?.filter(isAuditEntry) ?? fetchAuditsByTargetIds(this.repo, ids);
 	}
 
 	async createVersion(
@@ -511,19 +521,18 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 		}
 
 		if (docsToSave.length > 0 && ctx) {
-			const audit = createAuditEntry(
-				{
-					action: 'manual_adjust',
-					target_type: 'sop_override',
-					target_id: target._id,
-					reason: `Set version ${target.version} of override "${target.name}" as active`,
-					context: {
-						deactivated_ids: otherActive.map((p) => p._id),
-						base_profile_id: target.base_profile_id
-					}
-				},
-				ctx
-			);
+			const audit = buildAuditEntry({
+				actor: ctx.createdBy,
+				shelterCode: ctx.shelterCode,
+				action: 'manual_adjust',
+				entityType: 'sop_override',
+				entityId: target._id,
+				reason: `Set version ${target.version} of override "${target.name}" as active`,
+				context: {
+					deactivated_ids: otherActive.map((p) => p._id),
+					base_profile_id: target.base_profile_id
+				}
+			});
 			docsToSave.push(audit);
 		}
 
@@ -547,18 +556,17 @@ export class SopOverrideRemoteRepository implements SopOverrideRepository {
 			];
 
 			if (ctx) {
-				const audit = createAuditEntry(
-					{
-						action: 'manual_adjust',
-						target_type: 'sop_override',
-						target_id: target._id,
-						reason: `Deactivate override "${target.name}"`,
-						context: {
-							base_profile_id: target.base_profile_id
-						}
-					},
-					ctx
-				);
+				const audit = buildAuditEntry({
+					actor: ctx.createdBy,
+					shelterCode: ctx.shelterCode,
+					action: 'manual_adjust',
+					entityType: 'sop_override',
+					entityId: target._id,
+					reason: `Deactivate override "${target.name}"`,
+					context: {
+						base_profile_id: target.base_profile_id
+					}
+				});
 				docsToSave.push(audit);
 			}
 

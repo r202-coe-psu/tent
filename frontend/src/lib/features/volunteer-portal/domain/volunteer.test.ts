@@ -162,8 +162,8 @@ describe('needsDispatchResponse', () => {
 
 describe('shiftStatusLabel', () => {
 	it('maps the CR-092 shift lifecycle to Thai copy', () => {
-		expect(shiftStatusLabel('checked_in')).toBe('ปฏิบัติหน้าที่อยู่');
-		expect(shiftStatusLabel('standby')).toBe('รอสแตนด์บาย');
+		expect(shiftStatusLabel('checked_in')).toBe('กำลังปฏิบัติหน้าที่');
+		expect(shiftStatusLabel('standby')).toBe('รอเข้ากะ');
 	});
 
 	it('treats the schema.md spelling `done` as `completed`', () => {

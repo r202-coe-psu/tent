@@ -12,6 +12,7 @@ import {
 	type PortalFeatures,
 	type PortalItemState
 } from './portal-menu';
+import { portalDepartmentText, portalItemText } from './portal-menu-labels';
 
 const ON: PortalFeatures = { medicalScreening: true };
 const OFF: PortalFeatures = { medicalScreening: false };
@@ -46,7 +47,6 @@ const ORDER = [
 	'volunteer',
 	'security',
 	'management',
-	'onedata',
 	'pr',
 	'central'
 ];
@@ -212,17 +212,16 @@ describe('filterPortalMenu — single-department roles', () => {
 		expect(menu(staff('triage_staff'), OFF)).toEqual([]);
 	});
 
-	it('medical_staff sees Station 2, medical referrals (M5 D8) and OneData M5 (D17)', () => {
+	it('medical_staff sees Station 2 and the one referral tile (M5 D8, CR-274 FR-13)', () => {
 		const views = menu(staff('medical_staff'), ON);
-		expect(deptIds(views)).toEqual(['registration', 'management', 'onedata']);
+		expect(deptIds(views)).toEqual(['registration', 'management']);
 		expect(itemIds(dept(views, 'registration'))).toEqual(['station-2']);
 		expect(itemIds(dept(views, 'management'))).toEqual(['referrals']);
-		expect(itemIds(dept(views, 'onedata'))).toEqual(['onedata-m5']);
 	});
 
 	it('medical_staff keeps only referrals when the flag is off', () => {
 		const views = menu(staff('medical_staff'), OFF);
-		expect(deptIds(views)).toEqual(['management', 'onedata']);
+		expect(deptIds(views)).toEqual(['management']);
 		expect(itemIds(dept(views, 'management'))).toEqual(['referrals']);
 	});
 
@@ -232,7 +231,7 @@ describe('filterPortalMenu — single-department roles', () => {
 		expect(itemIds(views[0])).toEqual(['kitchen-hub', 'kitchen-requisition']);
 	});
 
-	it('supply_coordinator sees the supply department but not OneData M6 (M6 D2)', () => {
+	it('supply_coordinator sees the supply department but not the central warehouse request (M6 D2, CR-274 AC-7)', () => {
 		const views = menu(staff('supply_coordinator'));
 		expect(deptIds(views)).toEqual(['supply']);
 		expect(itemIds(views[0])).toEqual([
@@ -243,22 +242,22 @@ describe('filterPortalMenu — single-department roles', () => {
 		]);
 	});
 
-	it('warehouse_staff sees the supply department and OneData M6 (ready, M6 D2)', () => {
+	it('warehouse_staff sees the central warehouse request inside the supply department (ready, M6 D2, CR-274 FR-7)', () => {
 		const views = menu(staff('warehouse_staff'));
-		expect(deptIds(views)).toEqual(['supply', 'onedata']);
-		expect(itemIds(dept(views, 'onedata'))).toEqual(['onedata-m6']);
+		expect(deptIds(views)).toEqual(['supply']);
 		expect(stateOf(views, 'onedata-m6')).toBe('ready');
 		expect(itemIds(views[0])).toEqual([
 			'warehouse',
 			'stock-donations',
 			'supply-distribution',
-			'supply-kitchen-requisition'
+			'supply-kitchen-requisition',
+			'onedata-m6'
 		]);
 	});
 
-	it('shelter_manager and system_admin see OneData M6; warehouse_staff of another shelter does not', () => {
-		expect(itemIds(dept(menu(staff('shelter_manager')), 'onedata'))).toContain('onedata-m6');
-		expect(itemIds(dept(menu(SA, ON), 'onedata'))).toContain('onedata-m6');
+	it('shelter_manager and system_admin see the central warehouse request; warehouse_staff of another shelter does not', () => {
+		expect(itemIds(dept(menu(staff('shelter_manager')), 'supply'))).toContain('onedata-m6');
+		expect(itemIds(dept(menu(SA, ON), 'supply'))).toContain('onedata-m6');
 		expect(menu(staff('warehouse_staff', 'SH002'))).toEqual([]);
 	});
 
@@ -312,10 +311,10 @@ describe('filterPortalMenu — single-department roles', () => {
 		expect(deptIds(menu(staff('registration_staff')))).not.toContain('pr');
 	});
 
-	it('warehouse_staff is treated as supply_coordinator in the supply department', () => {
-		expect(dept(menu(staff('warehouse_staff')), 'supply')).toEqual(
-			dept(menu(staff('supply_coordinator')), 'supply')
-		);
+	it('warehouse_staff is treated as supply_coordinator in the supply department, plus the M6 tile (M6 D2)', () => {
+		const ws = dept(menu(staff('warehouse_staff')), 'supply');
+		const sc = dept(menu(staff('supply_coordinator')), 'supply');
+		expect(ws?.items.filter((i) => i.item.id !== 'onedata-m6')).toEqual(sc?.items);
 	});
 
 	it('volunteer_coordinator sees only the volunteer department', () => {
@@ -475,7 +474,6 @@ describe('portal department colours', () => {
 			volunteer: 'volunteer',
 			security: 'security',
 			management: 'admin',
-			onedata: 'admin',
 			dailysop: 'admin',
 			pr: 'pr',
 			central: 'admin'
@@ -501,5 +499,30 @@ describe('portal department colours', () => {
 			'--c-border': 'var(--domain-donation-border)',
 			'--c-text': 'var(--domain-donation-text)'
 		});
+	});
+});
+
+describe('menu names are task names, not system codes (CR-274 §5, AC-7)', () => {
+	const SYSTEM_CODE = /M5|M6|OneData/i;
+
+	it('no department or item label (Thai or English) carries M5 / M6 / OneData', () => {
+		for (const department of PORTAL_DEPARTMENTS) {
+			expect(department.label).not.toMatch(SYSTEM_CODE);
+			expect(portalDepartmentText(department, 'en').label).not.toMatch(SYSTEM_CODE);
+			for (const item of department.items) {
+				expect(item.label, item.id).not.toMatch(SYSTEM_CODE);
+				expect(portalItemText(item, 'en').label, item.id).not.toMatch(SYSTEM_CODE);
+			}
+		}
+	});
+
+	it('has no OneData department and no M5 tile; the M6 tile is in supply for warehouse_staff only (FR-7)', () => {
+		expect(PORTAL_DEPARTMENTS.map((d) => d.id)).not.toContain('onedata');
+		const items = PORTAL_DEPARTMENTS.flatMap((d) => d.items.map((i) => [d.id, i] as const));
+		expect(items.some(([, i]) => i.id === 'onedata-m5')).toBe(false);
+		const m6 = items.find(([, i]) => i.id === 'onedata-m6');
+		expect(m6?.[0]).toBe('supply');
+		expect(m6?.[1].roles).toEqual(['warehouse_staff']);
+		expect(items.find(([, i]) => i.id === 'referrals')?.[0]).toBe('management');
 	});
 });

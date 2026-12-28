@@ -50,6 +50,13 @@ function renderCard(language: 'th' | 'en', value: Household | null = household) 
 }
 
 describe('EvacueeProfileAssetsCard', () => {
+	it('offers the edit only while the family is open', () => {
+		expect(renderCard('en')).toContain('aria-haspopup="dialog"');
+		for (const status of ['merged', 'cancelled'] as const) {
+			expect(renderCard('en', { ...household, status })).not.toContain('aria-haspopup="dialog"');
+		}
+	});
+
 	it('shows English labels and no Thai text when the staff language is EN', () => {
 		const body = renderCard('en');
 		expect(body).toContain('Belongings brought');
@@ -68,7 +75,7 @@ describe('EvacueeProfileAssetsCard', () => {
 	it('shows English empty states and no Thai text when the staff language is EN', () => {
 		expect(renderCard('en', null)).toContain('No household data to show belongings for yet');
 		expect(renderCard('en', { ...household, pets: [], vehicles: [], assets: null })).toContain(
-			'No items'
+			'None'
 		);
 	});
 
@@ -84,5 +91,11 @@ describe('EvacueeProfileAssetsCard', () => {
 		expect(body).toContain('มีกรง');
 		expect(body).toContain('สัมภาระ / สิ่งของมีค่า');
 		expect(body).toContain('แก้ไขทรัพย์สิน ยานพาหนะ และสัตว์เลี้ยง');
+	});
+
+	it('stacks the fields on narrow cards and splits them with a container query', () => {
+		const body = renderCard('th');
+		expect(body).toContain('grid-cols-1');
+		expect(body).toContain('@min-[420px]:grid-cols-2');
 	});
 });

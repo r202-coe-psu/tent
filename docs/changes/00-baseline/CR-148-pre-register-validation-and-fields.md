@@ -3,6 +3,7 @@ id: CR-148
 title: Pre-register validation hardening + religion/disability "other" + dorm address fields
 status: done
 date: 2026-10-03
+updated: 2026-12-19
 requested_by: usability test feedback (public pre-register + Station 1 registration)
 decided_by: project owner
 layer: volatile
@@ -68,7 +69,7 @@ affects:
 | FR-10 | FR-09 ใช้กับเบอร์สมาชิก, เบอร์ผู้ติดต่อฉุกเฉิน และเบอร์ค้นหาครอบครัว; ช่องเบอร์ต้องพิมพ์ `+` ได้ |
 | FR-11 | ช่องเบอร์ค้นหาครอบครัว: กรองตัวเลขผ่าน FR-09, แสดง inline error เมื่อไม่ตรง `^0\d{8,9}$` |
 
-**ค่าที่เคาะ (2026-10-03):** `PETS_MAX_COUNT = 10` ตัวต่อครัวเรือน · FR-06 คลาดเคลื่อนได้ **±1 ปี**
+**ค่าที่เคาะ (2026-10-03):** ~~`PETS_MAX_COUNT = 10`~~ → **`PETS_MAX_COUNT = 5`** ตัวต่อครัวเรือน (amend 2026-12-19, ดู Decision log) · FR-06 คลาดเคลื่อนได้ **±1 ปี**
 
 ### B. Field ใหม่ — `evacuee` (schema_v 10 → 11)
 
@@ -136,3 +137,4 @@ affects:
 - 2026-10-03 — proposed (draft; owner เลือก track แบบ CR ไฟล์เดียว รวมทุกข้อ pre-register)
 - 2026-10-03 — approved — `PETS_MAX_COUNT = 10`; อายุ/ปีเกิด ±1; `address_no` = ค่าสรุปหอพัก; รันเลข CR-148 (ข้าม 144–147 ที่ schema.md note อ้างถึงแล้ว)
 - 2026-10-03 — done — frontend (domain/BFF/UI) + FastAPI unassigned registrations + couch_birth; OpenAPI regenerated; tests: frontend `pnpm test`, backend `pytest tests`, worker `pytest`
+- 2026-12-19 — amended (owner, #1659 registration wizard review) — `PETS_MAX_COUNT` 10 → **5** ตัวต่อครัวเรือน ทั้ง frontend และ FastAPI · ครัวเรือนเดิมที่มี 6–10 ตัว **เก็บไว้ตามเดิม** (ไม่ลบ ไม่ migrate) แต่เพิ่มสัตว์ใหม่ไม่ได้จนกว่าจะเหลือไม่ถึง 5 ตัว และการบันทึกที่ส่งสัตว์ทั้งครัวเรือนเกิน 5 ตัวจะถูกปฏิเสธ · ข้อความ UI: 「ศูนย์พักพิงจำกัดสัตว์เลี้ยงสูงสุด 5 ตัวต่อครอบครัว」 · ไม่เปลี่ยน schema_v

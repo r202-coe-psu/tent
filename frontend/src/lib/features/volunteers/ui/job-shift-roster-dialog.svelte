@@ -9,7 +9,7 @@
 	 * output computed once by the parent tab, same as the card it replaces.
 	 */
 	import UserRound from '@lucide/svelte/icons/user-round';
-	import UserMinus from '@lucide/svelte/icons/user-minus';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Clock from '@lucide/svelte/icons/clock';
 	import Phone from '@lucide/svelte/icons/phone';
@@ -32,7 +32,8 @@
 		roster,
 		pending = false,
 		jobTitle = '',
-		onunassign
+		onunassign,
+		oncheckout
 	}: {
 		open?: boolean;
 		shift: JobShift | null;
@@ -41,6 +42,8 @@
 		/** The job's title — a station equal to it is the default, not a real place, so it is hidden. */
 		jobTitle?: string;
 		onunassign: (entry: ShiftRosterEntry) => void;
+		/** Check a closed profile out of a shift it is still checked in to (CR-272 FR-7). */
+		oncheckout: (entry: ShiftRosterEntry) => void;
 	} = $props();
 
 	const crossesMidnight = $derived(!!shift && shift.end_date !== shift.date);
@@ -88,20 +91,42 @@
 								</p>
 								<div class="mt-1 flex flex-wrap items-center gap-1.5">
 									<span
-										class="inline-flex items-center rounded-full border border-border bg-background px-2 py-0.5 text-2xs font-medium text-foreground"
+										class="inline-flex items-center rounded-full border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground"
 									>
 										{SHIFT_ASSIGNMENT_STATUS_LABEL[entry.status]}
 									</span>
+									{#if entry.profileClosed}
+										<span
+											class="inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700"
+											data-testid="roster-profile-closed"
+										>
+											{entry.status === 'checked_in'
+												? 'ปิดใช้งานแล้ว · ยังเช็คอินอยู่'
+												: 'ปิดใช้งานแล้ว · ยังจองที่นั่งอยู่'}
+										</span>
+									{/if}
 									{#if entry.dispatchStatus}
 										<span
-											class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
+											class="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-700"
 										>
 											{DISPATCH_STATUS_LABEL[entry.dispatchStatus]}
 										</span>
 									{/if}
 								</div>
 							</div>
-							{#if entry.status === 'assigned' || entry.status === 'standby'}
+							{#if entry.profileClosed && entry.status === 'checked_in'}
+								<Button
+									size="sm"
+									variant="outline"
+									class="h-7 shrink-0 gap-1 border border-rose-200 bg-rose-50 px-2 text-xs text-rose-700 hover:bg-rose-100 hover:text-rose-800"
+									disabled={pending}
+									aria-label={`เช็คเอาต์ ${entry.volunteerName} ออกจากกะนี้`}
+									onclick={() => oncheckout(entry)}
+								>
+									<LogOut class="h-3.5 w-3.5" />
+									เช็คเอาต์
+								</Button>
+							{:else if entry.status === 'assigned' || entry.status === 'standby'}
 								<Tooltip.Provider>
 									<Tooltip.Root>
 										<Tooltip.Trigger>
@@ -115,7 +140,7 @@
 													aria-label={`ลบ ${entry.volunteerName} ออกจากกะนี้`}
 													onclick={() => onunassign(entry)}
 												>
-													<UserMinus class="h-3.5 w-3.5" />
+													<Trash2 class="h-3.5 w-3.5" />
 												</Button>
 											{/snippet}
 										</Tooltip.Trigger>

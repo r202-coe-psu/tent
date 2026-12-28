@@ -168,6 +168,22 @@ describe('BFF Referral List and Create Endpoints', () => {
 			});
 		});
 
+		it.each(['capacity', 'resource'])(
+			'gives medical_staff an empty list for referral_type=%s (CR-274 FR-4a)',
+			async (type) => {
+				vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
+					name: 'nurse',
+					roles: ['shelter:SH001', 'SH001:medical_staff'],
+					isSA: false,
+					shelterCode: 'SH001'
+				});
+				const res = await GET(createMockEvent({ shelter_code: 'SH001', referral_type: type }));
+				expect(res.status).toBe(200);
+				expect(await res.json()).toEqual({ items: [], bookmark: null, has_more: false });
+				expect(mockListPage).not.toHaveBeenCalled();
+			}
+		);
+
 		it('refuses a medical_staff create of a non-medical referral', async () => {
 			vi.mocked(requireShelterScopeOrSA).mockResolvedValue({
 				name: 'nurse',
@@ -228,7 +244,11 @@ describe('BFF Referral List and Create Endpoints', () => {
 
 			const data = await res.json();
 			expect(data).toEqual({ items: mockReferrals, bookmark: 'bm-1', has_more: true });
-			expect(mockListPage).toHaveBeenCalledWith({ limit: 50, status: 'draft' });
+			expect(mockListPage).toHaveBeenCalledWith({
+				limit: 50,
+				status: 'draft',
+				referral_types: ['medical-emergency', 'capacity']
+			});
 		});
 
 		describe('query params', () => {
@@ -251,7 +271,8 @@ describe('BFF Referral List and Create Endpoints', () => {
 					limit: 50,
 					bookmark: 'abc',
 					direction: 'incoming',
-					sort: 'created_at_asc'
+					sort: 'created_at_asc',
+					referral_types: ['medical-emergency', 'capacity']
 				});
 				expect(await res.json()).toEqual({ items: [], bookmark: null, has_more: false });
 			});
@@ -259,7 +280,10 @@ describe('BFF Referral List and Create Endpoints', () => {
 			it('accepts the limit bounds 1 and 200', async () => {
 				expect((await GET(createMockEvent({ limit: '1' }))).status).toBe(200);
 				expect((await GET(createMockEvent({ limit: '200' }))).status).toBe(200);
-				expect(mockListPage).toHaveBeenLastCalledWith({ limit: 200 });
+				expect(mockListPage).toHaveBeenLastCalledWith({
+					limit: 200,
+					referral_types: ['medical-emergency', 'capacity']
+				});
 			});
 
 			it.each(['0', '201', '-1', '1.5', 'abc'])('rejects limit=%s with 400', async (limit) => {
@@ -281,18 +305,61 @@ describe('BFF Referral List and Create Endpoints', () => {
 				expect((await GET(createMockEvent({ bookmark: 'x'.repeat(2001) }))).status).toBe(400);
 			});
 
-			it('passes dispatch_mode=m5 to the repository (OneData M5 page, D17)', async () => {
+			it('passes dispatch_mode=m5 with medical-emergency only (CR-274 FR-4a)', async () => {
 				const res = await GET(createMockEvent({ dispatch_mode: 'm5', direction: 'outgoing' }));
 				expect(res.status).toBe(200);
-				expect(mockListPage).toHaveBeenLastCalledWith(
-					expect.objectContaining({ dispatch_mode: 'm5', direction: 'outgoing' })
-				);
+				expect(mockListPage).toHaveBeenLastCalledWith({
+					limit: 50,
+					dispatch_mode: 'm5',
+					direction: 'outgoing',
+					referral_types: ['medical-emergency']
+				});
 			});
 
-			it('rejects any dispatch_mode other than m5 with 400', async () => {
-				expect((await GET(createMockEvent({ dispatch_mode: 'tracking' }))).status).toBe(400);
+			it('passes dispatch_mode=tracking with medical-emergency only (CR-274 FR-4a)', async () => {
+				const res = await GET(createMockEvent({ dispatch_mode: 'tracking' }));
+				expect(res.status).toBe(200);
+				expect(mockListPage).toHaveBeenLastCalledWith({
+					limit: 50,
+					dispatch_mode: 'tracking',
+					referral_types: ['medical-emergency']
+				});
+			});
+
+			it.each(['capacity', 'resource', 'medical-emergency'] as const)(
+				'passes referral_type=%s as the only type for SM (CR-274 FR-4a, D-1e)',
+				async (type) => {
+					const res = await GET(createMockEvent({ referral_type: type }));
+					expect(res.status).toBe(200);
+					expect(mockListPage).toHaveBeenLastCalledWith({ limit: 50, referral_types: [type] });
+				}
+			);
+
+			it('answers an empty page without a query when type and channel clash (CR-274 FR-4a)', async () => {
+				const res = await GET(
+					createMockEvent({ referral_type: 'capacity', dispatch_mode: 'tracking' })
+				);
+				expect(res.status).toBe(200);
+				expect(await res.json()).toEqual({ items: [], bookmark: null, has_more: false });
 				expect(mockListPage).not.toHaveBeenCalled();
 			});
+
+			it('leaves resource out of an evacuee lookup that names no type (CR-274 FR-4a)', async () => {
+				await GET(createMockEvent({ evacuee_id: 'evacuee:1' }));
+				expect(mockListPage).toHaveBeenLastCalledWith({
+					limit: 50,
+					evacuee_id: 'evacuee:1',
+					referral_types: ['medical-emergency', 'capacity']
+				});
+			});
+
+			it.each<Record<string, string>>([{ dispatch_mode: 'phone' }, { referral_type: 'bogus' }])(
+				'rejects %o with 400',
+				async (params) => {
+					expect((await GET(createMockEvent(params))).status).toBe(400);
+					expect(mockListPage).not.toHaveBeenCalled();
+				}
+			);
 		});
 	});
 

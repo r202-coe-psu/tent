@@ -107,12 +107,14 @@ test.describe(
 				await expect(evacueeRow).toBeVisible({ timeout: 3_000 });
 			}).toPass({ intervals: [2_000], timeout: 60_000 });
 
-			await evacueeRow.getByRole('button', { name: 'แก้ไข' }).click();
+			await evacueeRow.getByRole('button', { name: 'ดู' }).click();
 			await expect(page).toHaveURL(/\/back-office\/evacuee-management\/edit\/evacuee\//);
+			// The profile header's h1 is the evacuee's name (#1646 dropped the registry page title).
+			// The back-office shell has its own h1, so pick the profile's by the evacuee's name.
 			await expect(
-				page.getByRole('heading', { name: 'ทะเบียนผู้พักพิง (Evacuee Registry)' })
-			).toBeVisible();
-			// Profile view renders name in mobile + desktop rails — assert a visible copy.
+				page.getByRole('heading', { level: 1, name: `${HEAD_FIRST} ${LAST_NAME}` })
+			).toBeVisible({ timeout: 30_000 });
+			await expect(page.getByRole('tab', { name: 'ข้อมูลทั่วไป' })).toBeVisible();
 			await expect(page.getByText(HEAD_FIRST).filter({ visible: true }).first()).toBeVisible();
 			await expect(page.getByText(LAST_NAME).filter({ visible: true }).first()).toBeVisible();
 		});
@@ -202,8 +204,9 @@ test.describe(
 				.filter({ has: page.getByRole('heading', { name: 'ความจุแต่ละโซน' }) });
 
 			await page.goto('/back-office/overview/evacuees');
-			await expect(zoneCard.getByText('ศูนย์นี้ยังไม่มีโซน')).toBeVisible({ timeout: 30_000 });
-			await expect(page.getByRole('heading', { name: 'ภาพรวมความจุ' })).toHaveCount(0);
+			const defaultZone = zoneCard.getByRole('listitem').filter({ hasText: 'โซนปกติ' });
+			await expect(defaultZone).toBeVisible({ timeout: 30_000 });
+			await expect(defaultZone).toContainText('0 / 40 คน');
 
 			await page.goto(`/system-management/shelters/edit/${shelterCode}`);
 			await configureOnsiteShelterViaUi(page, shelterCode!, {
@@ -217,7 +220,7 @@ test.describe(
 			await expect(zoneRow).toContainText('0%');
 
 			await expect(page.getByRole('heading', { name: 'ภาพรวมความจุ' })).toBeVisible();
-			await expect(page.getByRole('img', { name: 'ใช้ความจุไป 0% (0 จาก 20 คน)' })).toBeVisible();
+			await expect(page.getByRole('img', { name: 'ใช้ความจุไป 0% (0 จาก 60 คน)' })).toBeVisible();
 		});
 
 		test('check-in without a zone asks for one in a modal, not window.prompt (#1410)', async ({

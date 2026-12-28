@@ -77,6 +77,31 @@ describe('resolveActiveShelter', () => {
 		).toEqual(settled('SH027'));
 	});
 
+	it('picks no shelter when every shelter in the roles is deleted (CR-277 FR-4)', () => {
+		// The loaded list leaves deleted shelters out, so allowedCodes is empty: the roles fallback
+		// must not hand back the remembered deleted shelter.
+		expect(
+			resolveActiveShelter({
+				...base,
+				current: 'SH001',
+				userShelterCodes: ['SH001', 'SH002'],
+				deletedCodes: ['SH001', 'SH002']
+			})
+		).toEqual(settled(undefined));
+	});
+
+	it('skips a deleted shelter in the roles before the list loads (CR-277 FR-4)', () => {
+		expect(
+			resolveActiveShelter({
+				...base,
+				listLoaded: false,
+				current: 'SH001',
+				userShelterCodes: ['SH001', 'SH027'],
+				deletedCodes: ['SH001']
+			})
+		).toEqual(provisional('SH027'));
+	});
+
 	it('keeps a remembered shelter that the roles allow while the list is still loading', () => {
 		expect(
 			resolveActiveShelter({

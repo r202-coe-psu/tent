@@ -4,6 +4,7 @@ import type { RequestHandler } from './$types';
 import { authorizeTransfer, resolveShelterCode, handleEndpointError } from './_auth';
 import { TransferServerRepository } from '$lib/features/operations/data/transfer.server-repository';
 import {
+	transferFilterSchema,
 	transferInputSchema,
 	transferStatusSchema,
 	TRANSFER_IDS_PER_REQUEST
@@ -11,10 +12,16 @@ import {
 
 export const prerender = false;
 
+/** Absent → `undefined` so the schema default applies; anything else must parse as a number. */
+function numberParam(raw: string | null): number | undefined {
+	return raw === null || raw === '' ? undefined : Number(raw);
+}
+
 /**
  * GET /api/back-office/transfer
  * List transfers for a shelter (source or destination), filter by status. Repeated `id` params
  * read exactly those transfers (ledger ref labels, #811), still scoped to the shelter.
+ * `limit` / `skip` page the list (#949).
  */
 export const GET: RequestHandler = async ({ request, url }) => {
 	try {
@@ -32,8 +39,16 @@ export const GET: RequestHandler = async ({ request, url }) => {
 			return json({ error: `At most ${TRANSFER_IDS_PER_REQUEST} id params` }, { status: 400 });
 		}
 
+		const page = transferFilterSchema.pick({ limit: true, skip: true }).safeParse({
+			limit: numberParam(url.searchParams.get('limit')),
+			skip: numberParam(url.searchParams.get('skip'))
+		});
+		if (!page.success) {
+			return json({ error: 'Invalid limit/skip' }, { status: 400 });
+		}
+
 		const repo = new TransferServerRepository('central_ops', shelterCode);
-		const list = await repo.list(ids.length > 0 ? { status, ids } : { status });
+		const list = await repo.list(ids.length > 0 ? { status, ids } : { status, ...page.data });
 
 		return json(list);
 	} catch (e: unknown) {

@@ -198,6 +198,12 @@ describe('thaid-oauth helpers (CR-ThaID)', () => {
 			).toEqual({ ok: false, reason: 'thaid_not_linked' });
 		});
 
+		it('refuses a closed account, without offering to link it again (CR-221 A3-7)', () => {
+			expect(resolveThaidLoginUser({ name: '0812345678', salt: 'salt123', active: false })).toEqual(
+				{ ok: false, reason: 'account_closed' }
+			);
+		});
+
 		it('rejects unlinked or missing salt users', () => {
 			expect(resolveThaidLoginUser(null)).toEqual({
 				ok: false,

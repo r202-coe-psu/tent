@@ -186,3 +186,126 @@ export function jobShiftQuotaSplits(job: {
 		};
 	});
 }
+
+/** One shift as the job card shows it: when, how full, and how many seats are still empty. */
+export interface ShiftAttentionRow {
+	id: string;
+	date: string;
+	start_time: string;
+	end_time: string;
+	target: number;
+	confirmed: number;
+	/** Empty seats, never below 0 (a shift past its quota is not "negative"). */
+	missing: number;
+	bucket: FillBucket;
+	/** Where the shift sits against today (Bangkok); `null` when no `today` was given. */
+	timing: ShiftTiming | null;
+}
+
+/** A shift on today's date (or running across it), still to come, or over. */
+export type ShiftTiming = 'today' | 'upcoming' | 'past';
+
+const TIMING_ORDER: Record<ShiftTiming, number> = { today: 0, upcoming: 1, past: 2 };
+
+/** `today` is a `YYYY-MM-DD` Bangkok date; a shift crossing midnight is "today" on both days. */
+export function shiftTiming(date: string, endDate: string | undefined, today: string): ShiftTiming {
+	if ((endDate ?? date) < today) return 'past';
+	if (date > today) return 'upcoming';
+	return 'today';
+}
+
+export interface ShiftAttention {
+	/** The shifts worth a look first, at most {@link SHIFT_ATTENTION_LIMIT}. */
+	rows: ShiftAttentionRow[];
+	/** Shifts not listed in `rows`. */
+	hidden: number;
+	/** Every shift of the job. */
+	total: number;
+	/** Shifts per summary bucket; adds up to `total`. */
+	counts: Record<FillBucket, number>;
+	/** Whole-job figures: the sum over every shift. */
+	totalTarget: number;
+	totalConfirmed: number;
+}
+
+/** A job card lists this many shifts, whatever the job has (a batch makes up to 180). */
+export const SHIFT_ATTENTION_LIMIT = 3;
+
+/**
+ * What a job card says about a job's shifts (#1521): capped so the card keeps one height for 4
+ * shifts or 180. Same buckets and rule as the summary bar (CR-094 FR-VOL-09.4, per shift).
+ *
+ * With `today` (the card, #1520): today's shifts first, then the ones to come, then the past —
+ * the card is read to check who is on the current shift — earliest first, the past newest first.
+ * Without it: the emptiest shifts first, so a late shift with nobody on it is not buried.
+ */
+export function jobShiftAttention(
+	shifts: readonly {
+		id: string;
+		date: string;
+		end_date?: string;
+		start_time: string;
+		end_time: string;
+		quota: number;
+		confirmed: number;
+	}[],
+	limit: number = SHIFT_ATTENTION_LIMIT,
+	today?: string
+): ShiftAttention {
+	const rows: ShiftAttentionRow[] = shifts.map((s) => {
+		const rate = shiftFillRate({ target: s.quota, confirmed: s.confirmed });
+		return {
+			id: s.id,
+			date: s.date,
+			start_time: s.start_time,
+			end_time: s.end_time,
+			target: s.quota,
+			confirmed: s.confirmed,
+			missing: Math.max(s.quota - Math.max(s.confirmed, 0), 0),
+			bucket: bucketFillRate(rate),
+			timing: today ? shiftTiming(s.date, s.end_date, today) : null
+		};
+	});
+	const counts: Record<FillBucket, number> = { critical: 0, near: 0, met: 0 };
+	for (const row of rows) counts[row.bucket] += 1;
+	const rateOf = (row: ShiftAttentionRow) =>
+		shiftFillRate({ target: row.target, confirmed: row.confirmed });
+	const byId = (a: ShiftAttentionRow, b: ShiftAttentionRow) =>
+		a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+	const startOf = (r: ShiftAttentionRow) => `${r.date}T${r.start_time}`;
+	const sorted = [...rows].sort((a, b) => {
+		if (a.timing && b.timing) {
+			const group = TIMING_ORDER[a.timing] - TIMING_ORDER[b.timing];
+			if (group !== 0) return group;
+			const order = startOf(a).localeCompare(startOf(b));
+			return (a.timing === 'past' ? -order : order) || byId(a, b);
+		}
+		return rateOf(a) - rateOf(b) || (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || byId(a, b);
+	});
+	const shown = sorted.slice(0, Math.max(limit, 0));
+	return {
+		rows: shown,
+		hidden: rows.length - shown.length,
+		total: rows.length,
+		counts,
+		totalTarget: rows.reduce((sum, r) => sum + r.target, 0),
+		totalConfirmed: rows.reduce((sum, r) => sum + Math.max(r.confirmed, 0), 0)
+	};
+}
+
+/**
+ * The shifts tab's order (#1520): today's and the ones still to come first, earliest first, then
+ * the past ones at the back, newest first. `today` is `YYYY-MM-DD` in Bangkok.
+ */
+export function orderShiftsForDisplay<
+	T extends { date: string; end_date?: string; start_time: string }
+>(shifts: readonly T[], today: string): T[] {
+	const key = (s: T) => `${s.date}T${s.start_time}`;
+	const past = (s: T) => shiftTiming(s.date, s.end_date, today) === 'past';
+	return [...shifts].sort((a, b) => {
+		const pa = past(a);
+		const pb = past(b);
+		if (pa !== pb) return pa ? 1 : -1;
+		return pa ? key(b).localeCompare(key(a)) : key(a).localeCompare(key(b));
+	});
+}

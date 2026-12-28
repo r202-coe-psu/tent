@@ -88,6 +88,7 @@ async function couchReq(
 // it via `tsx scripts/migrate-shelter.ts` (configured in package.json).
 
 import {
+	isShelterTombstone,
 	migrateShelterV2ToCurrent,
 	SHELTER_MASTER_SCHEMA_V
 } from '../src/lib/features/shelters/server';
@@ -138,8 +139,10 @@ async function main() {
 		type?: string;
 	}
 	const rows = (listRes.data as { rows?: Array<{ id: string; doc: DocShape }> })?.rows ?? [];
+	// CR-277 FR-14: never migrate a hard-delete tombstone — it would grow its shelter fields back.
 	const shelterMasters = rows.filter(
-		(r) => r.id.startsWith('shelter:') && r.doc && r.doc.type === 'shelter'
+		(r) =>
+			r.id.startsWith('shelter:') && r.doc && r.doc.type === 'shelter' && !isShelterTombstone(r.doc)
 	);
 
 	console.log(`📋 Found ${shelterMasters.length} shelter master doc(s)`);

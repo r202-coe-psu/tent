@@ -330,7 +330,8 @@ async function mockAuthStatus(
 				must_change_password: false,
 				has_security_question: true,
 				mfa_enrolled: false,
-				pending_mfa: false
+				pending_mfa: false,
+				consent: { agreed: true, agreed_at: '2026-01-01T00:00:00Z', version: '1.0' }
 			})
 		)
 	);
@@ -392,13 +393,13 @@ test.describe('Volunteer backoffice module', () => {
 
 		await page.getByRole('tab', { name: /ตารางกะและเช็คอิน/ }).click();
 		await expect(page).toHaveURL(/\/back-office\/volunteers\?tab=roster$/);
-		await expect(page.getByRole('heading', { name: /ตารางกะและเช็คอินจิตอาสา/ })).toBeVisible();
+		await expect(page.getByRole('heading', { name: /ตารางกะและเช็คอินอาสาสมัคร/ })).toBeVisible();
 		await expect(page.getByLabel('ตารางกะและเช็คอิน').getByText('อาสา ทดสอบ E2E')).toBeVisible();
 
 		await page.getByRole('tab', { name: /รายชื่อและการอนุมัติ/ }).click();
 		await expect(page).toHaveURL(/\/back-office\/volunteers\?tab=people$/);
 		await expect(
-			page.getByLabel('รายชื่อและการอนุมัติ').getByText('ข้อมูลบุคคล (VOLUNTEER INFO)')
+			page.getByLabel('รายชื่อและการอนุมัติ').getByText('รายละเอียด', { exact: true })
 		).toBeVisible();
 		await expect(page.getByLabel('รายชื่อและการอนุมัติ').getByText('อาสา ทดสอบ E2E')).toBeVisible();
 	});
@@ -412,7 +413,33 @@ test.describe('Volunteer backoffice module', () => {
 		await expect(page).toHaveURL(/\/back-office\/volunteers\/jobs\/job%3A01JVOLUNTEERE2EJOB$/);
 		await expect(page.getByRole('heading', { name: JOB_DOC.title })).toBeVisible();
 		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toBeVisible();
-		await expect(page.getByRole('tab', { name: /ผู้สมัคร/ })).toContainText('0');
+		// The "N รออนุมัติ" chip only renders when someone is waiting (#1520).
+		await expect(page.getByRole('tab', { name: /ผู้สมัคร/ })).not.toContainText('รออนุมัติ');
+	});
+
+	test('the job detail keeps its tab in the URL, so back from assign lands on the shift table', async ({
+		page
+	}) => {
+		await mockVolunteerCouch(page);
+		await injectSession(page, ACCOUNTS.sm, sessions.sm);
+		await page.goto(`${BASE}/back-office/volunteers/jobs/job%3A01JVOLUNTEERE2EJOB`);
+
+		await page.getByRole('tab', { name: /กะและตารางกะ/ }).click();
+		await expect(page).toHaveURL(/\?tab=shifts$/);
+
+		await page.reload();
+		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+
+		await page.goto(`${BASE}/back-office/volunteers/jobs/job%3A01JVOLUNTEERE2EJOB/assign`);
+		await page.getByRole('link', { name: /ย้อนกลับไปหน้ารายละเอียดงาน/ }).click();
+		await expect(page).toHaveURL(/\?tab=shifts$/);
+		await expect(page.getByRole('tab', { name: /กะและตารางกะ/ })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
 	});
 
 	test('registration staff cannot enter manager volunteer backoffice routes', async ({ page }) => {
@@ -430,7 +457,7 @@ test.describe('Volunteer backoffice module', () => {
 		await injectSession(page, ACCOUNTS.sm, sessions.sm);
 		await page.goto(`${BASE}/back-office/master-data?type=volunteer_skills`);
 
-		await expect(page.getByRole('heading', { name: 'ทักษะมาตรฐานจิตอาสา' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'ทักษะมาตรฐานอาสาสมัคร' })).toBeVisible();
 		await page.getByRole('button', { name: 'เพิ่มรายการ' }).first().click();
 		await expect(page.getByRole('dialog')).toBeVisible();
 		await expect(page.getByRole('dialog').getByText(/เพิ่มรายการ/)).toBeVisible();

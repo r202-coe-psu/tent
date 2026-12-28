@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { normalizeThaiPhone } from '$lib/db/model';
 import { LOT_NO_PATTERN } from '$lib/features/operations/server';
-import { RECEIVED_PAGE_SIZE } from './donation-queue';
+import {
+	donationChannelSelector,
+	RECEIVED_PAGE_SIZE,
+	type DonationChannelFilter
+} from './donation-queue';
 
 /**
  * Server-side search of the "รับแล้ว" list (#821 FR-8): one search type at a time, every type an
@@ -22,7 +26,9 @@ export const receivedSearchInputSchema = z.object({
 	shelter_code: z.string().trim().min(1).optional(),
 	by: z.enum(RECEIVED_SEARCH_BY),
 	q: z.string().trim().min(1).max(RECEIVED_SEARCH_Q_MAX),
-	cursor: z.string().min(1).max(RECEIVED_SEARCH_CURSOR_MAX).optional()
+	cursor: z.string().min(1).max(RECEIVED_SEARCH_CURSOR_MAX).optional(),
+	/** CR-274 FR-8: checked by `parseDonationChannel` so a value off the allowlist is a 400. */
+	channel: z.string().optional()
 });
 export type ReceivedSearchInput = z.infer<typeof receivedSearchInputSchema>;
 
@@ -226,12 +232,17 @@ export function buildBookingRefFindBody(bookingRef: string) {
 }
 
 /** `phone` — `donor.phone_hash` equality, newest first, paged by the Mango bookmark. */
-export function buildPhoneFindBody(phoneHash: string, bookmark?: string | null) {
+export function buildPhoneFindBody(
+	phoneHash: string,
+	bookmark?: string | null,
+	channel: DonationChannelFilter = 'default'
+) {
 	return {
 		selector: {
 			type: 'donation',
 			status: 'received',
-			'donor.phone_hash': phoneHash
+			'donor.phone_hash': phoneHash,
+			...donationChannelSelector(channel)
 		},
 		sort: [
 			{ type: 'desc' },

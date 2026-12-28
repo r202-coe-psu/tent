@@ -48,7 +48,7 @@ describe('request actor (CR-260 FR-C6)', () => {
 				['/shelter_sh001/_design/access', 'PUT'],
 				['/shelter_sh001/_security', 'PUT'],
 				['/registry/shelter%3A01', 'PUT'],
-				['/audit_log/audit_event%3A01', 'PUT'],
+				['/audit_log/audit%3A01', 'PUT'],
 				['/registry/lock%3A01?rev=1-a', 'DELETE']
 			]) {
 				expect(prepareAdminWrite(path, method, body)).toEqual({ path, method, body });

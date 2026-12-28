@@ -4,6 +4,7 @@ import { listShelterCodes, shelterDb } from '$lib/server/donation-intake';
 import { CATALOG_DB } from '$lib/features/supply/server';
 import type { PackagingSource } from '$lib/features/catalog/server';
 import {
+	DONATION_NOT_INCOMING_STATUSES,
 	deriveDonationIncoming,
 	deriveTransferIncoming,
 	type IncomingCatalog,
@@ -11,6 +12,7 @@ import {
 	type IncomingStockResult,
 	type IncomingTransferDoc
 } from '../domain/incoming-stock';
+import { donationStatusSchema } from '../domain/operations';
 
 /**
  * Server-only read model behind `GET /api/back-office/stock/incoming` (#1153).
@@ -26,6 +28,60 @@ const MAX_TRANSFER_PAGES = 500;
 
 /** Only what the derivation needs — driver name / plate never leave CouchDB. */
 const TRANSFER_FIELDS = ['_id', 'type', 'status', 'to_shelter', 'items', 'timeline'];
+
+/** Page size of the per-shelter donation `_find`; the loop reads every page (#1280). */
+export const INCOMING_DONATION_PAGE_SIZE = 500;
+/** Safety bound on the donation bookmark loop (500 x 200 = 100k open bookings per shelter). */
+const MAX_DONATION_PAGES = 200;
+
+/** Only what the derivation needs — donor identity and vehicle plate never leave CouchDB. */
+const DONATION_FIELDS = [
+	'_id',
+	'type',
+	'kind',
+	'status',
+	'items',
+	'booking_ref',
+	'logistics.slot',
+	'logistics.eta',
+	'point_receipts'
+];
+
+type FindPage<T> = { docs?: T[]; bookmark?: string };
+
+/**
+ * Walks a Mango `_find` bookmark to the end. `null` when the database does not exist (404);
+ * any other failure throws with `status: 502`.
+ */
+async function findAll<T>(
+	db: string,
+	selector: Record<string, unknown>,
+	fields: string[],
+	pageSize: number,
+	maxPages: number,
+	what: string
+): Promise<T[] | null> {
+	const docs: T[] = [];
+	let bookmark: string | undefined;
+	for (let page = 0; page < maxPages; page++) {
+		const res = await adminRaw(`/${db}/_find`, 'POST', {
+			selector,
+			fields,
+			limit: pageSize,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status === 404) return null;
+		if (res.status >= 400) {
+			throw Object.assign(new Error(`Could not read ${what}`), { status: 502 });
+		}
+		const body = (res.data as FindPage<T> | null) ?? {};
+		const batch = body.docs ?? [];
+		docs.push(...batch);
+		if (batch.length < pageSize || !body.bookmark) break;
+		bookmark = body.bookmark;
+	}
+	return docs;
+}
 
 type CatalogDoc = PackagingSource & { _id: string };
 
@@ -71,25 +127,46 @@ export async function readShippedTransfers(
 			}
 		: { type: 'stock_transfer', status: 'shipped' };
 
-	const docs: IncomingTransferDoc[] = [];
-	let bookmark: string | undefined;
-	for (let page = 0; page < MAX_TRANSFER_PAGES; page++) {
-		const res = await adminRaw('/central_ops/_find', 'POST', {
+	const docs =
+		(await findAll<IncomingTransferDoc>(
+			'central_ops',
 			selector,
-			fields: TRANSFER_FIELDS,
-			limit: INCOMING_TRANSFER_PAGE_SIZE,
-			...(bookmark ? { bookmark } : {})
-		});
-		if (res.status >= 400) {
-			throw Object.assign(new Error('Could not read transfers'), { status: 502 });
-		}
-		const body = (res.data as { docs?: IncomingTransferDoc[]; bookmark?: string } | null) ?? {};
-		const batch = body.docs ?? [];
-		docs.push(...batch);
-		if (batch.length < INCOMING_TRANSFER_PAGE_SIZE || !body.bookmark) break;
-		bookmark = body.bookmark;
-	}
+			TRANSFER_FIELDS,
+			INCOMING_TRANSFER_PAGE_SIZE,
+			MAX_TRANSFER_PAGES,
+			'transfers'
+		)) ?? [];
 	return docs.filter((d) => d?.status === 'shipped' && (!toShelter || d.to_shelter === toShelter));
+}
+
+/** Donation statuses that may still be incoming — every status not in the closed list. */
+export const DONATION_OPEN_STATUSES = donationStatusSchema.options.filter(
+	(s) => !DONATION_NOT_INCOMING_STATUSES.includes(s)
+);
+
+/**
+ * The shelter's donations that may still be incoming (#1280). Closed bookings only ever grow, so
+ * they must not be read at all.
+ *
+ * One equality `_find` per open status, served by the shelter DB's generic `(type, status)` index
+ * (`referral-type-status-idx` in `REFERRAL_MANGO_INDEXES`, created with every shelter). A
+ * `$in` / `$nin` on `status` would narrow the index by `type` only and load every donation.
+ * A shelter without a database reads as empty.
+ */
+export async function readOpenDonations(code: string): Promise<IncomingDonationDoc[]> {
+	const perStatus = await Promise.all(
+		DONATION_OPEN_STATUSES.map((status) =>
+			findAll<IncomingDonationDoc & { type?: string }>(
+				shelterDb(code),
+				{ type: 'donation', status },
+				DONATION_FIELDS,
+				INCOMING_DONATION_PAGE_SIZE,
+				MAX_DONATION_PAGES,
+				'donations'
+			)
+		)
+	);
+	return perStatus.flatMap((docs) => docs ?? []).filter((d) => d?.type === 'donation');
 }
 
 /**
@@ -103,22 +180,25 @@ export async function readIncomingStock(
 	const codes = shelterCode ? [shelterCode] : await listShelterCodes();
 	const shared = await readCatalog();
 
-	const result: IncomingStockResult = { rows: [], unmatched: [] };
-	for (const code of codes) {
-		const catalog = await readShelterCatalog(shared, code);
-		const donations = await fetchDocs<IncomingDonationDoc & { type?: string }>(
-			shelterDb(code),
-			'donation:'
-		);
-		for (const d of donations) {
-			if (d?.type !== 'donation') continue;
-			const r = deriveDonationIncoming(d, code, catalog, now);
-			result.rows.push(...r.rows);
-			result.unmatched.push(...r.unmatched);
-		}
-	}
+	const [perShelter, transfers] = await Promise.all([
+		Promise.all(
+			codes.map(async (code) => {
+				const [catalog, donations] = await Promise.all([
+					readShelterCatalog(shared, code),
+					readOpenDonations(code)
+				]);
+				return donations.map((d) => deriveDonationIncoming(d, code, catalog, now));
+			})
+		),
+		readShippedTransfers(shelterCode)
+	]);
 
-	for (const t of await readShippedTransfers(shelterCode)) {
+	const result: IncomingStockResult = { rows: [], unmatched: [] };
+	for (const r of perShelter.flat()) {
+		result.rows.push(...r.rows);
+		result.unmatched.push(...r.unmatched);
+	}
+	for (const t of transfers) {
 		result.rows.push(...deriveTransferIncoming(t));
 	}
 	return result;

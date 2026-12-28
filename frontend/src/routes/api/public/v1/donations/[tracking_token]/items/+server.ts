@@ -21,7 +21,7 @@ import {
 } from '$lib/server/donation-docs';
 import type { DonationCampaign, StockLedger } from '$lib/features/operations';
 import { DONATION_SCHEMA_V } from '$lib/features/operations/server';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
 
 function shelterCodeFromToken(token: string): string | null {
 	const match = token.match(/^TX-([A-Z0-9]+)-/);
@@ -253,21 +253,20 @@ export const PATCH = async ({ params, request }) => {
 		// FR-26 — the lines the campaign rule approved in this edit get the same audit the
 		// worker writes at booking time. After the PUT: no audit for an edit that did not land.
 		if (auto_approved_lines && auto_approved_lines.length > 0) {
-			const audit = createAuditEntry(
-				{
-					action: 'manual_adjust',
-					target_type: 'donation',
-					target_id: latestDoc._id,
-					reason: `อนุมัติรายการในแคมเปญอัตโนมัติหลังผู้บริจาคแก้รายการ (${latestDoc.booking_ref ?? latestDoc._id})`,
-					context: {
-						booking_ref: latestDoc.booking_ref ?? null,
-						approved_by: 'system',
-						rule: 'campaign_line',
-						lines: auto_approved_lines
-					}
-				},
-				{ shelterCode: latestDoc.shelter_code, createdBy: 'system' }
-			);
+			const audit = buildAuditEntry({
+				actor: 'system',
+				shelterCode: latestDoc.shelter_code,
+				action: 'manual_adjust',
+				entityType: 'donation',
+				entityId: latestDoc._id,
+				reason: `อนุมัติรายการในแคมเปญอัตโนมัติหลังผู้บริจาคแก้รายการ (${latestDoc.booking_ref ?? latestDoc._id})`,
+				context: {
+					booking_ref: latestDoc.booking_ref ?? null,
+					approved_by: 'system',
+					rule: 'campaign_line',
+					lines: auto_approved_lines
+				}
+			});
 			// The edit has landed: a lost audit is logged, never turned into an error the
 			// donor retries — a retry would move the quota at FastAPI a second time.
 			try {

@@ -19,7 +19,7 @@ import {
 	type PublicDonationDoc
 } from '$lib/features/donations/server';
 import { canTransitionDonation } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 
 function routeErrorResponse(e: unknown) {
 	const { message, status } = toRouteError(e);
@@ -125,21 +125,20 @@ export const POST: RequestHandler = async ({ params, request }) => {
 
 		// 1) Audit at the origin. Who/when/why lives here, not on the donation doc
 		//    (same split as approve/reject — no duplicated fields).
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason: `ส่งต่อคำขอบริจาคไปยังศูนย์ ${target} (${donation.booking_ref ?? donation._id})`,
-				context: {
-					booking_ref: donation.booking_ref ?? null,
-					redirected_by: caller.name,
-					target_shelter_code: target,
-					note: parsed.data.note ?? null
-				}
-			},
-			{ shelterCode: donation.shelter_code, createdBy: caller.name }
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			actor: caller.name,
+			shelterCode: donation.shelter_code,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason: `ส่งต่อคำขอบริจาคไปยังศูนย์ ${target} (${donation.booking_ref ?? donation._id})`,
+			context: {
+				booking_ref: donation.booking_ref ?? null,
+				redirected_by: caller.name,
+				target_shelter_code: target,
+				note: parsed.data.note ?? null
+			}
+		});
 
 		const auditRes = await adminRaw(`/${dbName}/_bulk_docs`, 'POST', { docs: [audit] });
 		if (auditRes.status >= 400) {

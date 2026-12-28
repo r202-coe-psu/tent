@@ -3,6 +3,8 @@ import {
 	formatThaiDateTime,
 	formatDisplayDateTime,
 	formatThaiTime,
+	formatCompactDateTime,
+	formatThaiLongDateTime,
 	formatThaiShortDate,
 	formatThaiDate,
 	daysBetween,
@@ -70,6 +72,30 @@ describe('date utilities', () => {
 		it('safely falls back to raw string on invalid date formats', () => {
 			const invalid = 'not-a-valid-date';
 			expect(formatThaiTime(invalid)).toBe(invalid);
+		});
+	});
+
+	describe('formatCompactDateTime', () => {
+		it('formats as "D MMM YY · HH:mm" in Bangkok time (2-digit Buddhist year)', () => {
+			// 2026-12-10T09:40Z = 16:40 Bangkok, Buddhist year 2569 -> "69".
+			expect(formatCompactDateTime('2026-12-10T09:40:00.000Z')).toBe('10 ธ.ค. 69 · 16:40');
+		});
+
+		it('falls back to the raw string on an invalid date', () => {
+			expect(formatCompactDateTime('not-a-valid-date')).toBe('not-a-valid-date');
+		});
+	});
+
+	describe('formatThaiLongDateTime', () => {
+		it('spells out the month with the Buddhist year and a Thai time', () => {
+			// 2026-12-18T13:49Z = 20:49 Bangkok, Buddhist year 2569.
+			expect(formatThaiLongDateTime('2026-12-18T13:49:00.000Z')).toBe(
+				'18 ธันวาคม 2569 เวลา 20.49 น.'
+			);
+		});
+
+		it('falls back to the raw string on an invalid date', () => {
+			expect(formatThaiLongDateTime('not-a-valid-date')).toBe('not-a-valid-date');
 		});
 	});
 

@@ -28,7 +28,11 @@
 		item.shelterCode ? `?shelter=${encodeURIComponent(item.shelterCode)}` : ''
 	);
 	const displayStatus = $derived(
-		isEn ? (item.status === 'วิกฤติ' ? 'Critical' : item.status) : item.status
+		isEn
+			? item.status === 'วิกฤต' || item.status === 'วิกฤติ'
+				? 'Critical'
+				: item.status
+			: item.status
 	);
 </script>
 
@@ -106,7 +110,7 @@
 			href={`${resolve('/volunteers/jobs')}${shelterQuery}`}
 			class="flex w-full cursor-pointer items-center justify-center rounded-xl bg-domain-volunteer-strong py-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-domain-volunteer-text sm:rounded-2xl sm:py-4 sm:text-base"
 		>
-			{isEn ? 'Volunteer' : 'สมัครจิตอาสา'}
+			{isEn ? 'Volunteer' : 'สมัครเป็นอาสาสมัคร'}
 		</a>
 	</div>
 </div>

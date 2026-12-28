@@ -7,8 +7,12 @@
 
 <ShelterFormPage
 	id={data.id ?? ''}
-	isEdit={data.mode === 'edit'}
-	basePath={resolve('/system-management/shelters')}
-	backLabel="กลับไปจัดการศูนย์พักพิง"
+	isEdit={data.mode === 'edit' || data.mode === 'view'}
+	deletedView={data.mode === 'view'}
+	allowSoftDelete
+	basePath={data.mode === 'view'
+		? resolve('/system-management/shelters/deleted')
+		: resolve('/system-management/shelters')}
+	backLabel={data.mode === 'view' ? 'กลับไปศูนย์พักพิงที่ถูกลบ' : 'กลับไปจัดการศูนย์พักพิง'}
 	siteKind={data.siteKind}
 />

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import BackLink from './back-link.svelte';
 
-type AfterNavigateArg = { from: { url: URL } | null };
+type AfterNavigateArg = { from: { url: URL } | null; to?: { url: URL } | null };
 
 const env = vi.hoisted(() => ({
 	url: new URL('http://localhost/back-office/tickets/t-1'),
@@ -44,6 +44,14 @@ function arriveFrom(pathname: string | null) {
 	const nav: AfterNavigateArg = {
 		from: pathname === null ? null : { url: new URL(`http://localhost${pathname}`) }
 	};
+	for (const fn of env.callbacks) fn(nav);
+	flushSync();
+}
+
+/** A navigation that stays on the current page and only changes its query. */
+function changeQuery() {
+	const here = new URL(env.url);
+	const nav: AfterNavigateArg = { from: { url: here }, to: { url: here } };
 	for (const fn of env.callbacks) fn(nav);
 	flushSync();
 }
@@ -100,6 +108,26 @@ describe('BackLink', () => {
 		expect(render({ fromParam: false }).getAttribute('href')).toBe('/back-office/tickets/kitchen');
 	});
 
+	it('goes back one step from any in-app page when anyPrevious is on', () => {
+		const link = render({ anyPrevious: true });
+		arriveFrom('/back-office/volunteers/jobs/j-1');
+
+		const event = click(link);
+
+		expect(history.back).toHaveBeenCalledOnce();
+		expect(event.defaultPrevented).toBe(true);
+	});
+
+	it('still follows the link on a direct visit when anyPrevious is on', () => {
+		const link = render({ anyPrevious: true });
+		arriveFrom(null);
+
+		const event = click(link);
+
+		expect(history.back).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+	});
+
 	it('goes back in history when the previous page is the destination, keeping its state', () => {
 		const link = render();
 		arriveFrom('/back-office/tickets/kitchen');
@@ -138,6 +166,30 @@ describe('BackLink', () => {
 
 		expect(history.back).not.toHaveBeenCalled();
 		expect(event.defaultPrevented).toBe(false);
+	});
+
+	it('by default treats a query change on this page as the page it came from', () => {
+		// e.g. shelter tabs push ?tab=, so history.back() would only undo the tab.
+		const link = render();
+		arriveFrom('/back-office/tickets/kitchen');
+		changeQuery();
+
+		const event = click(link);
+
+		expect(history.back).not.toHaveBeenCalled();
+		expect(event.defaultPrevented).toBe(false);
+	});
+
+	it('keeps the original page across query changes when the page opts in', () => {
+		const link = render({ keepOriginAcrossQuery: true });
+		arriveFrom('/back-office/tickets/kitchen');
+		changeQuery();
+		changeQuery();
+
+		const event = click(link);
+
+		expect(history.back).toHaveBeenCalledOnce();
+		expect(event.defaultPrevented).toBe(true);
 	});
 
 	it.each([

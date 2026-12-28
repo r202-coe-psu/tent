@@ -161,7 +161,7 @@ describe('public job board server-side filtering', () => {
 		fetchMock.mockClear();
 
 		const controlled = [...document.body.querySelectorAll('button')].find((b) =>
-			b.textContent?.includes('ทักษะวิชาชีพ')
+			b.textContent?.includes('ต้องมีใบรับรองทักษะ')
 		);
 		controlled?.click();
 		await settle();

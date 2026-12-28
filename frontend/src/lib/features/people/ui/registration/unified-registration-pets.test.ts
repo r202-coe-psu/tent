@@ -3,6 +3,7 @@ import type { PetGroup } from '../../domain/people';
 import {
 	createPetCard,
 	getPetTitle,
+	isUntouchedPet,
 	parseInitialPets,
 	syncPetsToHousehold
 } from './unified-registration-pets';
@@ -145,5 +146,14 @@ describe('getPetTitle', () => {
 		expect(getPetTitle(items[0]!, items, labels)).toBe('สุนัข — ตัวที่ 1');
 		expect(getPetTitle(items[2]!, items, labels)).toBe('สุนัข — ตัวที่ 2');
 		expect(getPetTitle(items[1]!, items, labels)).toBe('กระต่าย — ตัวที่ 1');
+	});
+});
+
+describe('isUntouchedPet', () => {
+	it('is true only until something is filled in', () => {
+		expect(isUntouchedPet(createPetCard('dog', 1))).toBe(true);
+		expect(isUntouchedPet({ ...createPetCard('dog', 1), name: 'ถุงทอง' })).toBe(false);
+		expect(isUntouchedPet({ ...createPetCard('other', 1), customSpecies: 'กระต่าย' })).toBe(false);
+		expect(isUntouchedPet({ ...createPetCard('cat', 1), has_cage: true })).toBe(false);
 	});
 });

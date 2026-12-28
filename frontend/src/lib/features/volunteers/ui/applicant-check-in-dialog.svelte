@@ -60,7 +60,7 @@
 		check_in: {
 			title: 'เช็คอินเข้างาน',
 			description: 'ยืนยันตัวอาสาสมัครด้วยการสแกน QR หรือเช็คอินแทนพร้อมเหตุผล',
-			done: 'เช็คอินเข้างาน',
+			done: 'เช็คอิน',
 			failed: 'เช็คอินไม่สำเร็จ',
 			manualHint: 'สแกนไม่ได้? เช็คอินโดยไม่สแกนต้องระบุเหตุผล',
 			manualLabel: 'เหตุผลที่เช็คอินโดยไม่สแกน',
@@ -70,7 +70,7 @@
 		check_out: {
 			title: 'เช็คเอาต์ออกงาน',
 			description: 'ยืนยันตัวอาสาสมัครด้วยการสแกน QR หรือเช็คเอาต์แทนพร้อมเหตุผล',
-			done: 'เช็คเอาต์ออกงาน',
+			done: 'เช็คเอาต์',
 			failed: 'เช็คเอาต์ไม่สำเร็จ',
 			manualHint: 'สแกนไม่ได้? เช็คเอาต์โดยไม่สแกนต้องระบุเหตุผล',
 			manualLabel: 'เหตุผลที่เช็คเอาต์โดยไม่สแกน',
@@ -156,7 +156,7 @@
 		<Dialog.Header>
 			<Dialog.Title class="flex items-center gap-2">
 				{#if mode === 'check_out'}
-					<LogOut class="h-4.5 w-4.5 text-amber-600" />
+					<LogOut class="h-4.5 w-4.5 text-rose-600" />
 				{:else}
 					<LogIn class="h-4.5 w-4.5 text-emerald-600" />
 				{/if}
@@ -223,7 +223,7 @@
 			</Button>
 			<Button
 				class={mode === 'check_out'
-					? 'gap-1.5 bg-amber-700 text-white hover:bg-amber-800'
+					? 'gap-1.5 border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800'
 					: 'gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700'}
 				disabled={!reason.trim() || busy}
 				onclick={confirmManual}

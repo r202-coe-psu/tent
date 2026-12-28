@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shelterCodeLabel, useShelterNamesByCode } from '$lib/features/shelters';
 	import * as Card from '$lib/components/ui/card/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Badge } from '$lib/components/ui/badge/index.js';
@@ -83,10 +84,15 @@
 		return items.every((r) => r.status === first) ? first : null;
 	});
 
+	// CR-277 FR-15 (D-4): name the shelter a code points at, hard-deleted ones too (tombstone).
+	const shelterNamesQuery = useShelterNamesByCode();
+	const shelterLabel = (code: string | null | undefined) =>
+		shelterCodeLabel(code, shelterNamesQuery.data);
+
 	const destinationLabel = $derived.by(() => {
 		if (!sample) return '—';
 		if (sample.referral_type === 'capacity') {
-			return sample.to_shelter_code ?? '—';
+			return shelterLabel(sample.to_shelter_code) || '—';
 		}
 		return sample.to_org?.name ?? '—';
 	});
@@ -286,7 +292,9 @@
 				class="rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
 				role="status"
 			>
-				คำขอย้ายเข้าจากศูนย์ <span class="font-semibold tabular-nums">{sample.shelter_code}</span>
+				คำขอย้ายเข้าจากศูนย์ <span class="font-semibold tabular-nums"
+					>{shelterLabel(sample.shelter_code)}</span
+				>
 				({incomingSent.length} คน) — ตอบรับแล้วระบบจะย้ายผู้เข้าพักเข้าศูนย์นี้ (occupancy สองฝั่งจะอัปเดตหลังตอบรับเท่านั้น)
 			</div>
 		{/if}
@@ -297,7 +305,7 @@
 				role="status"
 			>
 				รอศูนย์ปลายทาง
-				<span class="font-semibold tabular-nums">{sample.to_shelter_code}</span>
+				<span class="font-semibold tabular-nums">{shelterLabel(sample.to_shelter_code)}</span>
 				ตอบรับหรือปฏิเสธ — การย้ายศูนย์จะเกิดขึ้นเมื่อปลายทางกดตอบรับเท่านั้น
 			</div>
 		{/if}

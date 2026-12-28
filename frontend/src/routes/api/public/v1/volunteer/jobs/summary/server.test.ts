@@ -56,7 +56,7 @@ describe('GET /api/public/v1/volunteer/jobs/summary (CR-265 FR-9)', () => {
 
 	it('counts from CouchDB while FastAPI is down', async () => {
 		adminRaw.mockImplementation(async (path: string) => {
-			if (path === '/registry/_all_docs?include_docs=true') {
+			if (path.startsWith('/registry/_all_docs?')) {
 				return {
 					status: 200,
 					data: {
@@ -86,7 +86,7 @@ describe('GET /api/public/v1/volunteer/jobs/summary (CR-265 FR-9)', () => {
 
 	it('does not count a paused job, like the board it summarises (W-1)', async () => {
 		adminRaw.mockImplementation(async (path: string) => {
-			if (path === '/registry/_all_docs?include_docs=true') {
+			if (path.startsWith('/registry/_all_docs?')) {
 				return {
 					status: 200,
 					data: {

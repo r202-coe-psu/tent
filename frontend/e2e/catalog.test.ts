@@ -189,7 +189,7 @@ test.describe('Master data — categories, units and recipes', () => {
 		});
 		await page.getByRole('button', { name: 'เพิ่มสูตรอาหาร' }).click();
 		await expect(
-			page.getByRole('dialog').getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน (BOM)' })
+			page.getByRole('dialog').getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน' })
 		).toBeVisible();
 	});
 

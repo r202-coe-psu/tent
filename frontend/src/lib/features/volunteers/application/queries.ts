@@ -28,6 +28,8 @@ import {
 } from '$lib/db/subscribe-data-changes';
 import { authStore } from '$lib/stores/auth.svelte';
 import { useMasterData } from '$lib/features/master-data';
+import { applicantSummary } from '../domain/applicant-board';
+import { withdrawFromUpcoming } from './withdraw-volunteer';
 import { bangkokDateString } from '../domain/duty-window';
 import { computeHubMetrics } from '../domain/hub-metrics';
 import { parseVolunteerScanCode } from '../domain/scan-code';
@@ -38,7 +40,11 @@ import {
 } from '../domain/skill-catalog';
 import type { Job, JobInput } from '../domain/job.schema';
 import type { JobApplicationInput, JobApplicationStatus } from '../domain/job-application.schema';
-import type { CheckInMethod, ShiftAssignmentInput } from '../domain/shift-assignment.schema';
+import type {
+	CheckInMethod,
+	ShiftAssignment,
+	ShiftAssignmentInput
+} from '../domain/shift-assignment.schema';
 import type { Volunteer, VolunteerInput } from '../domain/volunteer.schema';
 import type { AcceptedFrom, VerificationStatus } from '../domain/verification';
 import { jobRepository } from '../data/job.remote';
@@ -93,6 +99,23 @@ export const volunteerKeys = {
 	shiftAssignmentsAll: () => [...volunteerKeys.all, 'shiftAssignments', getShelterCode()] as const,
 	shiftAssignmentsList: (filter?: ShiftAssignmentFilter) =>
 		[...volunteerKeys.shiftAssignmentsAll(), 'list', filter] as const,
+	/**
+	 * Everything the job detail applicants tab reads. Invalidated by every write that touches an
+	 * application or an assignment (see `invalidateApplicantBoard`).
+	 */
+	applicantBoardAll: () => [...volunteerKeys.all, 'applicantBoard', getShelterCode()] as const,
+	applicantSummary: (jobId: string) =>
+		[...volunteerKeys.applicantBoardAll(), 'summary', jobId] as const,
+	staffPage: (ids: readonly string[]) =>
+		[...volunteerKeys.applicantBoardAll(), 'staff', ids] as const,
+	pageAssignments: (jobId: string, volunteerIds: readonly string[]) =>
+		[...volunteerKeys.applicantBoardAll(), 'assignments', jobId, volunteerIds] as const,
+	/** One job's assignments, read by `job_id`. Under `shiftAssignmentsAll()`, so writes bust it. */
+	shiftAssignmentsForJob: (jobId: string) =>
+		[...volunteerKeys.shiftAssignmentsAll(), 'job', jobId] as const,
+	/** Only the given shifts of one job (the shifts tab's current page). */
+	shiftAssignmentsForJobShifts: (jobId: string, shiftIds: readonly string[]) =>
+		[...volunteerKeys.shiftAssignmentsAll(), 'job-shifts', jobId, shiftIds] as const,
 	/** Nested under `shiftAssignmentsAll()` so invalidating that key also busts today's attendance. */
 	todayAttendance: (date: string) =>
 		[...volunteerKeys.shiftAssignmentsAll(), 'today', date] as const,
@@ -105,6 +128,9 @@ export const volunteerKeys = {
 	/** Nested under `volunteersAll(shelterCode)` so volunteer mutations also refresh looked-up names. */
 	volunteerNames: (ids: readonly string[], shelterCode?: string) =>
 		[...volunteerKeys.volunteersAll(shelterCode), 'names', ids] as const,
+	/** Nested under `volunteersAll()` so volunteer mutations refetch the rows on screen. */
+	volunteersByIds: (ids: readonly string[]) =>
+		[...volunteerKeys.volunteersAll(), 'by-ids', ids] as const,
 	volunteersDetails: () => [...volunteerKeys.volunteersAll(), 'detail'] as const,
 	volunteerDetail: (id: string) => [...volunteerKeys.volunteersDetails(), id] as const,
 
@@ -137,10 +163,12 @@ export const useHubMetrics = () =>
 		queryKey: volunteerKeys.hubMetrics(),
 		queryFn: async () => {
 			const today = todayDateString();
+			// Only what the counters read (#1605): active volunteers' identity flag, today's
+			// assignments and the applications awaiting review — not every document of each type.
 			const [volunteers, assignments, applications] = await Promise.all([
-				volunteerRepository().list(),
+				volunteerRepository().activeIdentityFlags(),
 				shiftAssignmentRepository().list({ date: today }),
-				jobApplicationRepository().list()
+				jobApplicationRepository().list({ status: 'pending_review' })
 			]);
 			return computeHubMetrics({ volunteers, assignments, applications, today });
 		}
@@ -199,6 +227,21 @@ export const useJobApplications = (filter?: JobApplicationFilter) =>
 		queryFn: () => jobApplicationRepository().list(filter)
 	}));
 
+/** Applications matching a live filter, read in CouchDB (#1605). See `useShiftAssignmentsWhere`. */
+export const useJobApplicationsWhere = (
+	filter: () => JobApplicationFilter,
+	enabled: () => boolean = () => true
+) =>
+	createQuery(() => {
+		const current = filter();
+		return {
+			queryKey: volunteerKeys.jobApplicationsList(current),
+			queryFn: () => jobApplicationRepository().list(current),
+			enabled: enabled(),
+			placeholderData: keepPreviousData
+		};
+	});
+
 export const useJobApplicationByToken = (
 	token: () => string,
 	enabled: () => boolean = () => true
@@ -249,11 +292,92 @@ export async function lookupVolunteerByScanCode(
 	}
 }
 
-export const useShiftAssignments = (filter?: ShiftAssignmentFilter) =>
+/** Assignments of the shifts on screen, from a DB `_find` (re-keys when the page changes). */
+export const useJobShiftAssignments = (jobId: () => string, shiftIds: () => readonly string[]) =>
+	createQuery(() => ({
+		queryKey: volunteerKeys.shiftAssignmentsForJobShifts(jobId(), shiftIds()),
+		queryFn: () => shiftAssignmentRepository().listForJobShifts(jobId(), shiftIds()),
+		enabled: !!jobId() && shiftIds().length > 0
+	}));
+
+/** Every assignment of one job; `enabled` keeps it lazy for the rare delete-overflow case. */
+export const useJobAssignments = (jobId: () => string, enabled: () => boolean = () => true) =>
+	createQuery(() => ({
+		queryKey: volunteerKeys.shiftAssignmentsForJob(jobId()),
+		queryFn: () => shiftAssignmentRepository().listForJob(jobId()),
+		enabled: enabled() && !!jobId()
+	}));
+
+/** Tiles and staff-assigned rows of one job, from slim DB projections (no full documents). */
+export const useApplicantSummary = (jobId: () => string) =>
+	createQuery(() => ({
+		queryKey: volunteerKeys.applicantSummary(jobId()),
+		queryFn: async () => {
+			const [applications, assignments] = await Promise.all([
+				jobApplicationRepository().summaryForJob(jobId()),
+				shiftAssignmentRepository().summaryForJob(jobId())
+			]);
+			return applicantSummary({ jobId: jobId(), applications, assignments });
+		},
+		enabled: !!jobId()
+	}));
+
+/** Full documents of one page of pending applications (the people on it, #1520). */
+export const useApplicationsByIds = (ids: () => readonly string[]) =>
+	createQuery(() => ({
+		queryKey: [...volunteerKeys.applicantBoardAll(), 'applications', ids()] as const,
+		queryFn: () => jobApplicationRepository().getMany(ids()),
+		enabled: ids().length > 0,
+		placeholderData: keepPreviousData
+	}));
+
+/** Full documents of one page of staff-assigned rows. */
+export const useStaffAssignmentPage = (ids: () => readonly string[]) =>
+	createQuery(() => ({
+		queryKey: volunteerKeys.staffPage(ids()),
+		queryFn: () => shiftAssignmentRepository().getMany(ids()),
+		enabled: ids().length > 0
+	}));
+
+/** The assignments of the volunteers on screen, for the check-in actions on their rows. */
+export const useVolunteerPageAssignments = (
+	jobId: () => string,
+	volunteerIds: () => readonly string[]
+) =>
+	createQuery(() => ({
+		queryKey: volunteerKeys.pageAssignments(jobId(), volunteerIds()),
+		queryFn: () => shiftAssignmentRepository().listForJobVolunteers(jobId(), volunteerIds()),
+		enabled: !!jobId() && volunteerIds().length > 0
+	}));
+
+export const useShiftAssignments = (
+	filter?: ShiftAssignmentFilter,
+	enabled: () => boolean = () => true
+) =>
 	createQuery(() => ({
 		queryKey: volunteerKeys.shiftAssignmentsList(filter),
-		queryFn: () => shiftAssignmentRepository().list(filter)
+		queryFn: () => shiftAssignmentRepository().list(filter),
+		enabled: enabled()
 	}));
+
+/**
+ * Assignments matching a live filter, read in CouchDB (#1605). `filter` is a getter, so a filter
+ * built from the jobs or shift on screen re-keys when they change; the previous rows stay visible
+ * while the new ones load. Use it instead of the unfiltered `useShiftAssignments()`.
+ */
+export const useShiftAssignmentsWhere = (
+	filter: () => ShiftAssignmentFilter,
+	enabled: () => boolean = () => true
+) =>
+	createQuery(() => {
+		const current = filter();
+		return {
+			queryKey: volunteerKeys.shiftAssignmentsList(current),
+			queryFn: () => shiftAssignmentRepository().list(current),
+			enabled: enabled(),
+			placeholderData: keepPreviousData
+		};
+	});
 
 /**
  * Roster & attendance for one calendar date — defaults to "today" in
@@ -299,6 +423,37 @@ export const useVolunteerNames = (ids: () => string[], shelterCode: () => string
 		return {
 			queryKey: volunteerKeys.volunteerNames(wanted, code),
 			queryFn: () => getVolunteerNamesByIds(wanted, code),
+			enabled: wanted.length > 0,
+			placeholderData: keepPreviousData
+		};
+	});
+
+/**
+ * Name, nickname, phone and code of the given volunteers (#1520), for a search over a whole job.
+ * Off until `enabled` (something is typed), so an idle tab reads nothing extra.
+ */
+export const useVolunteerSearchFields = (ids: () => readonly string[], enabled: () => boolean) =>
+	createQuery(() => {
+		const wanted = [...new Set(ids())].sort();
+		return {
+			queryKey: [...volunteerKeys.volunteersAll(), 'search-fields', wanted] as const,
+			queryFn: () => volunteerRepository().searchFieldsByIds(wanted),
+			enabled: enabled() && wanted.length > 0,
+			placeholderData: keepPreviousData
+		};
+	});
+
+/**
+ * Full documents of the given volunteers, read by `_id` — for tabs that show only the people on
+ * their rows instead of the whole roster (#1605). Disabled for an empty list; the previous rows
+ * stay visible while a changed id list loads.
+ */
+export const useVolunteersByIds = (ids: () => readonly string[]) =>
+	createQuery(() => {
+		const wanted = [...new Set(ids())].sort();
+		return {
+			queryKey: volunteerKeys.volunteersByIds(wanted),
+			queryFn: () => volunteerRepository().getMany(wanted),
 			enabled: wanted.length > 0,
 			placeholderData: keepPreviousData
 		};
@@ -358,6 +513,7 @@ export const useDispatchVolunteers = (queryClient: QueryClient) =>
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
 	}));
@@ -377,6 +533,7 @@ export const useAssignVolunteers = (queryClient: QueryClient) =>
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
 	}));
@@ -425,6 +582,7 @@ export const useCreateJobApplication = (queryClient: QueryClient) =>
 			jobApplicationRepository().create(input, authorContext(), { controlledSkills }),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
@@ -450,6 +608,7 @@ export const useReviewApplication = (queryClient: QueryClient) =>
 		}) => jobApplicationRepository().review(id, decision, authStore.user?.name ?? 'unknown', notes),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
@@ -465,6 +624,7 @@ export const useCancelApplication = (queryClient: QueryClient) =>
 			jobApplicationRepository().cancel(id, authStore.user?.name ?? 'unknown'),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
@@ -491,6 +651,7 @@ export const useCheckIn = (queryClient: QueryClient) =>
 			shiftAssignmentRepository().checkIn(id, authStore.user?.name ?? 'unknown', method, reason),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
@@ -511,6 +672,23 @@ export const useCheckOut = (queryClient: QueryClient) =>
 			shiftAssignmentRepository().checkOut(id, authStore.user?.name ?? 'unknown', method, reason),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
+		}
+	}));
+
+/**
+ * Closes check-ins left open a day past the shift's end (`closeStaleCheckIns`, draft CR).
+ * Run by the back-office hub when it opens; same fan-out as a check-out when anything closed.
+ */
+export const useCloseStaleCheckIns = (queryClient: QueryClient) =>
+	createMutation(() => ({
+		mutationFn: () => shiftAssignmentRepository().closeStaleCheckIns(),
+		onSuccess: (closed: ShiftAssignment[]) => {
+			if (closed.length === 0) return;
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
@@ -527,6 +705,7 @@ export const useUnassignVolunteer = (queryClient: QueryClient) =>
 		mutationFn: (id: string) => shiftAssignmentRepository().unassign(id),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
@@ -562,13 +741,26 @@ export const useUpdateVolunteer = (queryClient: QueryClient) =>
 		}
 	}));
 
-/** Soft-deactivates a volunteer profile and refreshes roster-derived metrics. */
+/**
+ * Closes a volunteer profile, then takes back every shift of theirs that has not started and
+ * cancels their pending applications (#1520). Returns how many were withdrawn.
+ */
 export const useDeactivateVolunteer = (queryClient: QueryClient) =>
 	createMutation(() => ({
-		mutationFn: (id: string) => volunteerRepository().deactivate(id),
+		mutationFn: async (id: string) => {
+			await volunteerRepository().deactivate(id);
+			return withdrawFromUpcoming(id, authStore.user?.name ?? 'unknown', Date.now(), {
+				assignments: shiftAssignmentRepository(),
+				applications: jobApplicationRepository()
+			});
+		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.shiftAssignmentsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobsAll() });
 		}
 	}));
 
@@ -607,6 +799,7 @@ export const useReviewVolunteerIdentity = (queryClient: QueryClient) =>
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
 	}));
@@ -642,6 +835,7 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
 		}
 	}));
@@ -721,10 +915,18 @@ export function startVolunteersLiveQuery(queryClient: QueryClient): SubscribeDat
 			return [volunteerKeys.jobsAll(), volunteerKeys.hubMetrics()];
 		}
 		if (type === 'job_application') {
-			return [volunteerKeys.jobApplicationsAll(), volunteerKeys.hubMetrics()];
+			return [
+				volunteerKeys.jobApplicationsAll(),
+				volunteerKeys.applicantBoardAll(),
+				volunteerKeys.hubMetrics()
+			];
 		}
 		if (type === 'shift_assignment') {
-			return [volunteerKeys.shiftAssignmentsAll(), volunteerKeys.hubMetrics()];
+			return [
+				volunteerKeys.shiftAssignmentsAll(),
+				volunteerKeys.applicantBoardAll(),
+				volunteerKeys.hubMetrics()
+			];
 		}
 		if (type === 'volunteer') {
 			return [volunteerKeys.volunteersAll(), volunteerKeys.hubMetrics()];

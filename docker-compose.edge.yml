@@ -124,6 +124,7 @@ services:
     environment:
       # adapter-node requires ORIGIN in production
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
+      PUBLIC_PSU_CONSENT_SITE_KEY: ${PUBLIC_PSU_CONSENT_SITE_KEY:-}
       # node:cluster workers for BFF/SPA (clamped to CPUs)
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # CR-171 FR-13: _users replicates central → edge only; BFF rejects every _users write here.

@@ -29,6 +29,7 @@ const row = (over: Partial<OverviewSiteRow>): OverviewSiteRow => ({
 	checkout: 0,
 	has_coords: false,
 	is_external: false,
+	public_visible: true,
 	dashboard_href: '/back-office/evacuee-management?shelter=SH001',
 	...over
 });
@@ -74,8 +75,17 @@ describe('OverviewSitesSection rows', () => {
 			row({ shelter_code: 'SH001', name: 'ในระบบ', is_external: false })
 		]);
 		const text = document.body.textContent ?? '';
-		expect(text.match(/ศูนย์อพยพภายนอก/g)).toHaveLength(1);
+		expect(text.match(/ศูนย์พักพิงภายนอก/g)).toHaveLength(1);
 		expect(text).toContain('SH070');
+	});
+});
+
+describe('OverviewSitesSection unread shelter (#1741)', () => {
+	it('shows dashes, not 0, for the counts it does not have', async () => {
+		const unknown = { present: null, forecast: null, checkin: null, checkout: null };
+		await render([row({ ...unknown, present_pct: null, forecast_pct: null })]);
+		const cells = [...document.querySelectorAll('tbody td')].map((c) => c.textContent?.trim());
+		expect(cells.slice(3, 9)).toEqual(Array(6).fill('—'));
 	});
 });
 

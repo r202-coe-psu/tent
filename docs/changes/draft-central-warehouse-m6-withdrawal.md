@@ -3,6 +3,7 @@ id: draft
 title: คลังกลาง (M6) — หน้าดูคลัง/ขอเบิก/ติดตามสถานะ และรับของเข้าศูนย์ผ่าน donation channel `m6`
 status: proposed
 date: 2026-11-10
+updated: 2026-12-11
 requested_by: project owner
 decided_by: project owner (approve แผน 2026-11-12 · เลข CR ออกหลังทดสอบ)
 layer: stable # เพิ่ม outbound integration plane (ใช้ร่วมกับ draft-referral-m5-hospital-integration) + worker สร้าง donation จากระบบภายนอก — ต้อง review ก่อน
@@ -297,3 +298,4 @@ worker ─► donation channel m6 ที่เพิ่ง received ─► m6_co
 - 2026-11-12 — spike บน M6 staging: AUTH-001/002 (refresh token หมุน), RES-001/002/003 ผ่าน · qty มาเป็น float (`469.0`) · `district` เป็น `null` ได้ · `resource_types` มี `genaral` · ทดสอบ RES-005/006/008 ผ่านหน้าจอจริงบน staging (RES-007 ยังไม่ได้ยิง) · ปิดช่อง D19 ที่การรับทีละจุด: จุดสุดท้ายที่ทำให้ใบ `m6` ถูกปฏิเสธทั้งใบได้ 422 `M6_NOT_REFUSABLE`
 - 2026-11-12 — owner ตัดสิน D19 ใบ `m6` ปฏิเสธ / ส่งต่อ / ไม่รับทุกบรรทัดไม่ได้ (`422 M6_NOT_REFUSABLE`) — ของที่ขาดบันทึกเป็น "รับไม่ครบ" · D20 "ปิดใบ — ไม่ได้รับของ" ได้ผล `received` + `received_summary.nothing_received: true` และ RES-007 note "ไม่ได้รับของ"
 - 2026-11-12 — implement บน branch `feat/m6-central-warehouse` (Mongo models, FastAPI `integrations_m6`, BFF `central-warehouse`, worker loop + expiry + projector, donation v12 + UI, หน้า `/back-office/onedata/m6`) และ sync docs (`schema.md` §2.3 §9.11–9.13, `api-contract.md` §2.10 §2.11 §5.4, ADR-0003, sitemap, role matrix, `04-donation.md`) · เปลี่ยนจากร่าง: error ของ M6 ใช้ code ขึ้นต้น `M6_` ทุกตัว (§6) · ไม่มี outbound infra ร่วมกับ M5 (client แยกเพราะ M6 ใช้ refresh grant) · route status ร่วมอยู่ใน `integrations_m5/router.py` · donation `public` ก็ stamp v12 · worker สร้าง donation ทั้งตอน `in_transit` และ `received` (กรณีพลาดสถานะ `in_transit`) · ยังไม่ได้ `pnpm openapi:update`, ทดสอบ RES-005–008 กับ M6 staging, e2e และเลข CR
+- 2026-12-11 — **D18 superseded บางส่วนโดย [CR-274](09-F-referral/CR-274-referral-menu-by-task.md)** (#1251 แผน A): คง path `/back-office/onedata/m6` และ BFF `/api/back-office/central-warehouse/*` เดิม แต่ย้ายรายการเมนูไปเมนู 2 "บริหารทรัพยากร" ข้างคลัง (และย้ายการ์ดใน Portal ไปฝ่าย `supply` คง `roles: [WH]`), ย้ายการรับของ M6 (`channel: m6`) จากหน้า "บริจาค" มาไว้ในหน้า M6 และจำกัดสิทธิ์รับของ/ปิดใบ M6 เฉพาะ SA, SM, `warehouse_staff` (ไม่รวม `donation_staff`) ทั้ง BFF และ VDU

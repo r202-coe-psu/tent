@@ -43,9 +43,9 @@ describe('EvacueeProfileEmergencyCard', () => {
 	it('shows English labels and no Thai text when the staff language is EN', () => {
 		const body = renderCard('en');
 		expect(body).toContain('Emergency contact');
-		expect(body).toContain('Relative / contact person:');
-		expect(body).toContain('Emergency phone number:');
-		expect(body).toContain('Relationship:');
+		expect(body).toContain('Name');
+		expect(body).toContain('Phone');
+		expect(body).toContain('Relationship');
 		expect(body).toContain('Hans Schmidt');
 		expect(body).toContain('Edit emergency contact');
 		expect(body).not.toMatch(/[฀-๿]/);
@@ -61,9 +61,9 @@ describe('EvacueeProfileEmergencyCard', () => {
 	it('keeps the Thai labels when the staff language is TH', () => {
 		const body = renderCard('th');
 		expect(body).toContain('ข้อมูลติดต่อฉุกเฉิน');
-		expect(body).toContain('ญาติ / ผู้ติดต่อ:');
-		expect(body).toContain('เบอร์โทรศัพท์ฉุกเฉิน:');
-		expect(body).toContain('ความสัมพันธ์:');
+		expect(body).toContain('ชื่อ');
+		expect(body).toContain('เบอร์โทร');
+		expect(body).toContain('ความสัมพันธ์');
 		expect(body).toContain('แก้ไขข้อมูลติดต่อฉุกเฉิน');
 		const empty = renderCard('th', { ...evacuee, emergency_contact: undefined });
 		expect(empty).toContain('ไม่ระบุบุคคล');

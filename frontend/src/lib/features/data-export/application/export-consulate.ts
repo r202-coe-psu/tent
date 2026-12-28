@@ -1,7 +1,7 @@
 import { canAccessManagerPages } from '$lib/auth/roles';
 import type { AuthorContext } from '$lib/db/model';
 import { peopleRepository, type Evacuee } from '$lib/features/people';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 import {
 	buildConsulateRows,
 	CONSULATE_AUDIT_REASON,
@@ -110,16 +110,15 @@ export async function exportConsulateList(
 		])
 	);
 
-	const audit = createAuditEntry(
-		{
-			action: 'export',
-			target_type: 'shelter',
-			target_id: input.shelterCode,
-			reason: CONSULATE_AUDIT_REASON,
-			context: { country, row_count: table.rows.length }
-		},
-		input.author
-	);
+	const audit = buildAuditEntry({
+		actor: input.author.createdBy,
+		shelterCode: input.author.shelterCode,
+		action: 'export',
+		entityType: 'shelter',
+		entityId: input.shelterCode,
+		reason: CONSULATE_AUDIT_REASON,
+		context: { country, row_count: table.rows.length }
+	});
 	await stage('บันทึก audit ไม่สำเร็จ จึงไม่มีการดาวน์โหลดไฟล์', () =>
 		deps.writeAudit(input.shelterCode, audit)
 	);

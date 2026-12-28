@@ -6,6 +6,7 @@ import type {
 	Evacuee,
 	EvacueeInput,
 	Household,
+	HouseholdZoneMovePlan,
 	HouseholdInput,
 	HouseholdStatus,
 	Screening,
@@ -105,6 +106,12 @@ export type MedicalPatch = Partial<
 	Pick<Medical, 'blood_group' | 'conditions' | 'medications' | 'allergies' | 'track' | 'notes'>
 >;
 
+export type HouseholdZoneMoveResult = {
+	moved: Evacuee[];
+	skipped: HouseholdZoneMovePlan['skipped'];
+	failed: { evacuee: Evacuee; error: unknown }[];
+};
+
 /**
  * Persistence contract for the `people` feature. The application layer depends
  * on this interface — never on CouchDB directly — so the store can be swapped
@@ -121,6 +128,12 @@ export interface PeopleRepository {
 	listEvacuees(): Promise<Evacuee[]>;
 	/** Members linked to one household, resolved through the household_id Mango index. */
 	listHouseholdMembers(householdId: string): Promise<Evacuee[]>;
+	/**
+	 * Evacuees whose `emergency_contact.phone` equals `phone` (Mango selector on the
+	 * `evacuee-type-emergency-phone-idx` index). The phone is normalised first; blank → `[]`.
+	 * Includes the evacuee that owns the phone, so callers exclude themselves.
+	 */
+	listByEmergencyContactPhone(phone: string): Promise<Evacuee[]>;
 	/**
 	 * Paginated list of evacuees — optional `search` filters before paging. `sort` defaults to
 	 * newest-registered first (#1061).
@@ -325,6 +338,15 @@ export interface PeopleRepository {
 	 * Requires a non-empty destination zone.
 	 */
 	changeEvacueeZone(evacuee: Evacuee, ctx: AuthorContext, zone: string): Promise<Evacuee>;
+	/**
+	 * Rezone every member who can move, one `zone_change` movement each (CR-106 FR-16). One
+	 * person failing does not stop the others; calling again moves only those still elsewhere.
+	 */
+	changeHouseholdZone(
+		householdId: string,
+		ctx: AuthorContext,
+		zone: string
+	): Promise<HouseholdZoneMoveResult>;
 	/**
 	 * Record any other movement action and apply it to the evacuee's `current_stay`.
 	 * Writes the append-only `movement` doc first, then the updated evacuee — the

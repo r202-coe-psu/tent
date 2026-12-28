@@ -81,3 +81,17 @@ describe('shelter-combobox — CR-251 accepts_referrals filter (FR-16)', () => {
 		expect(options[0]).toContain('ศูนย์ที่เปิดอยู่');
 	});
 });
+
+describe('shelter-combobox — error border', () => {
+	it('keeps the destructive border when the caller passes its own border colour via inputClass', () => {
+		instance = mount(ShelterCombobox, {
+			target: document.body,
+			props: { value: '', error: ['กรุณาเลือกศูนย์ปลายทาง'], inputClass: 'border-[#CBD5E1]' }
+		});
+		flushSync();
+
+		const cls = document.body.querySelector<HTMLInputElement>('input[role="combobox"]')!.className;
+		expect(cls).toContain('border-destructive');
+		expect(cls).not.toContain('border-[#CBD5E1]');
+	});
+});

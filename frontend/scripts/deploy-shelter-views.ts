@@ -42,6 +42,7 @@ import {
 	type ViewLifecycleResult
 } from '$lib/features/shelters/server/view-lifecycle';
 import { shelterDbName } from '$lib/server/shelter-access-design';
+import { isShelterTombstone } from '$lib/features/shelters/server';
 
 function loadDotEnv(): Record<string, string> {
 	const envPath = resolve(process.cwd(), '.env');
@@ -165,7 +166,8 @@ async function listShelters(): Promise<{ code: string; db: string }[]> {
 		const rows = (response.data as { rows?: { id: string; doc?: { code?: string } }[] })?.rows;
 		if (!Array.isArray(rows)) throw new Error('Registry response did not contain rows[]');
 		for (const row of rows) {
-			if (row.id.startsWith('shelter:') && row.doc?.code) {
+			// CR-277 FR-14: a hard-delete tombstone has no database left.
+			if (row.id.startsWith('shelter:') && row.doc?.code && !isShelterTombstone(row.doc)) {
 				shelters.push({ code: row.doc.code, db: shelterDbName(row.doc.code) });
 			}
 		}

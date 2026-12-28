@@ -1,7 +1,12 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { adminRaw } from '$lib/server/couch-admin';
-import { isExternalShelter, isShelterCancelled } from '$lib/features/shelters/server';
+import { registrySheltersPath } from '$lib/server/registry-design';
+import {
+	isExternalShelter,
+	isShelterCancelled,
+	isShelterDeleted
+} from '$lib/features/shelters/server';
 import { authorizeTransfer, handleEndpointError, resolveShelterCode } from '../_auth';
 
 export const prerender = false;
@@ -28,7 +33,7 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		);
 		const own = resolveShelterCode(caller, url.searchParams.get('shelter_code')).toUpperCase();
 
-		const res = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+		const res = await adminRaw(registrySheltersPath(), 'GET');
 		if (res.status >= 400) {
 			return json({ error: 'Could not read the shelter registry' }, { status: 502 });
 		}
@@ -38,7 +43,8 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		for (const { doc } of rows) {
 			if (!doc || doc.type !== 'shelter' || typeof doc.code !== 'string' || !doc.code) continue;
 			const key = doc.code.toUpperCase();
-			if (key === own || byCode.has(key) || isShelterCancelled(doc)) continue;
+			if (key === own || byCode.has(key) || isShelterCancelled(doc) || isShelterDeleted(doc))
+				continue;
 			// CR-252 FR-18: an external shelter holds no stock here, nothing can be sent to it.
 			if (isExternalShelter(doc)) continue;
 			const name = typeof doc.name === 'string' && doc.name.trim() ? doc.name : doc.code;

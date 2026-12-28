@@ -98,6 +98,18 @@ export function formatThaiShortDate(iso: string): string {
 	});
 }
 
+/** แปลง ISO timestamp string → วันที่ภาษาไทยพร้อมปี (เช่น "4 ก.ค. 2569") */
+export function formatThaiMediumDate(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return iso;
+	return date.toLocaleDateString(DISPLAY_LOCALE, {
+		timeZone: DISPLAY_TIME_ZONE,
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric'
+	});
+}
+
 /** แปลง ISO timestamp string → ข้อความวันเวลาภาษาไทย (เช่น "4 ก.ค. 2569, 21:30") */
 export function formatThaiDateTime(iso?: string | null): string {
 	return formatDisplayDateTime(iso, 'th');
@@ -139,6 +151,26 @@ export function formatDisplayDateTime(
 	return `${part('day')}/${part('month')}/${part('year')} ${part('hour')}:${part('minute')}`;
 }
 
+const COMPACT_DATE_TIME = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+	timeZone: DISPLAY_TIME_ZONE,
+	day: 'numeric',
+	month: 'short',
+	year: '2-digit',
+	hour: '2-digit',
+	minute: '2-digit',
+	hourCycle: 'h23'
+});
+
+/** Compact design format "10 ธ.ค. 69 · 16:40" (Buddhist 2-digit year, Bangkok time). */
+export function formatCompactDateTime(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return iso;
+	const parts = COMPACT_DATE_TIME.formatToParts(d);
+	const part = (type: Intl.DateTimeFormatPartTypes) =>
+		parts.find((p) => p.type === type)?.value ?? '';
+	return `${part('day')} ${part('month')} ${part('year')} · ${part('hour')}:${part('minute')}`;
+}
+
 /** แปลง ISO timestamp string → ข้อความเวลาภาษาไทย (เช่น "21:30") */
 export function formatThaiTime(iso?: string | null): string {
 	if (!iso) return '';
@@ -149,4 +181,24 @@ export function formatThaiTime(iso?: string | null): string {
 		hour: '2-digit',
 		minute: '2-digit'
 	});
+}
+
+const LONG_DATE_TIME = new Intl.DateTimeFormat(DISPLAY_LOCALE, {
+	timeZone: DISPLAY_TIME_ZONE,
+	day: 'numeric',
+	month: 'long',
+	year: 'numeric',
+	hour: '2-digit',
+	minute: '2-digit',
+	hourCycle: 'h23'
+});
+
+/** Full Thai date and time "18 ธันวาคม 2569 เวลา 20.49 น." (Buddhist year, Bangkok time). */
+export function formatThaiLongDateTime(iso: string): string {
+	const d = new Date(iso);
+	if (Number.isNaN(d.getTime())) return iso;
+	const parts = LONG_DATE_TIME.formatToParts(d);
+	const part = (type: Intl.DateTimeFormatPartTypes) =>
+		parts.find((p) => p.type === type)?.value ?? '';
+	return `${part('day')} ${part('month')} ${part('year')} เวลา ${part('hour')}.${part('minute')} น.`;
 }

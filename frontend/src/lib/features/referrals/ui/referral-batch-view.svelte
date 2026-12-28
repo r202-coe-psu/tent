@@ -12,9 +12,9 @@
 	import M5BatchPanel from './m5-batch-panel.svelte';
 	import BackLink from '$lib/components/back-link.svelte';
 	import ReferralBatchCards from './referral-batch-cards.svelte';
-	import { ONEDATA_M5_PATH, REFERRALS_PATH } from './referral.ui-helpers';
+	import { REFERRALS_PATH } from './referral.ui-helpers';
 
-	/** Batch page body, shared by the referrals route and the OneData M5 route (D17). */
+	/** Body of the one batch page `/back-office/referrals/[id]/batch` (CR-274 D-3). */
 	let { id }: { id: string } = $props();
 
 	const batchQuery = useReferralBatch(() => id);
@@ -26,11 +26,7 @@
 </script>
 
 <div class="flex flex-wrap items-center gap-3">
-	{#if isM5Batch}
-		<BackLink href={ONEDATA_M5_PATH} label="กลับไป OneData (M5)" />
-	{:else}
-		<BackLink href={REFERRALS_PATH} label="กลับไปรายการส่งต่อ" />
-	{/if}
+	<BackLink href={REFERRALS_PATH} label="กลับไปรายการส่งต่อ" />
 </div>
 
 {#if batchQuery.isError}
@@ -61,7 +57,7 @@
 		</Card.Content>
 	</Card.Root>
 {:else}
-	<div class="mx-auto w-full max-w-5xl space-y-4 pb-6">
+	<div class="mx-auto w-full max-w-4xl space-y-4 pb-6">
 		{#if isM5Batch}
 			<M5BatchPanel {members} />
 		{/if}

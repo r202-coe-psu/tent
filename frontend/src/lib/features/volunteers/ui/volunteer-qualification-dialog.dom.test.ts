@@ -117,7 +117,7 @@ describe('VolunteerQualificationDialog — results from other shelters (CR-228)'
 	it('shows where the identity was verified, without who, and asks for the card first (FR-7, FR-8)', async () => {
 		await render();
 		expect(text()).toContain('ยืนยันตัวตนแล้วที่ ศูนย์กีฬา (SH001) เมื่อ');
-		expect(text()).toContain('ตรวจบัตรประชาชนตัวจริงของจิตอาสาต่อหน้าก่อนกดยืนยัน');
+		expect(text()).toContain('ตรวจบัตรประชาชนตัวจริงของอาสาสมัครต่อหน้าก่อนกดยืนยัน');
 		expect(button('ยืนยันตัวตน (อ้างอิงผลจาก ศูนย์กีฬา (SH001))')).toBeDefined();
 		// Still pending until someone here accepts it.
 		expect(text()).toContain('ยังไม่ได้ตรวจ');
@@ -199,12 +199,12 @@ describe('VolunteerQualificationDialog — results from other shelters (CR-228)'
 			'ค้นผลยืนยันจากศูนย์อื่นไม่สำเร็จ ตรวจและบันทึกผลด้วยตนเองได้ตามปกติ'
 		);
 		expect(button('ยืนยันตัวตน (อ้างอิงผลจาก')).toBeUndefined();
-		expect(button('รับรองคุณสมบัติและทักษะควบคุม')).toBeDefined();
+		expect(button('รับรองคุณสมบัติและใบรับรองทักษะ')).toBeDefined();
 	});
 
 	it('writes the combined submit as a check made here, never as accepted (FR-13, AC-15)', async () => {
 		await render();
-		button('รับรองคุณสมบัติและทักษะควบคุม')!.click();
+		button('รับรองคุณสมบัติและใบรับรองทักษะ')!.click();
 		await settle();
 		expect(mocks.reviewIdentity).toHaveBeenCalledWith(
 			expect.not.objectContaining({ acceptedFrom: expect.anything() })
@@ -234,7 +234,7 @@ describe('VolunteerQualificationDialog — results from other shelters (CR-228)'
 				}
 			}
 		} as Partial<Volunteer>);
-		button('รับรองคุณสมบัติและทักษะควบคุม')!.click();
+		button('รับรองคุณสมบัติและใบรับรองทักษะ')!.click();
 		await settle();
 		expect(mocks.reviewIdentity).toHaveBeenCalledWith(
 			expect.objectContaining({

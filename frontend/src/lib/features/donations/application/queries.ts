@@ -9,6 +9,7 @@ import {
 	fetchDonorContact,
 	fetchReceivedDonationsPage,
 	searchReceivedDonations,
+	type BackOfficeDonationChannel,
 	type ReceivedSearchPage
 } from '../data/back-office-queue';
 import type { ReceivedSearchBy } from '../domain/received-search';
@@ -131,10 +132,11 @@ export const donationQueueKeys = {
 };
 
 /** The back-office "รายการของบริจาค" list (#617) — review and drop-off in one query. */
-export function useDonationQueue() {
+export function useDonationQueue(channel?: BackOfficeDonationChannel) {
 	return createQuery(() => ({
-		queryKey: donationQueueKeys.all,
-		queryFn: fetchDonationQueue
+		// Same prefix for both channels, so invalidating `donationQueueKeys.all` refreshes both.
+		queryKey: [...donationQueueKeys.all, 'open', channel ?? 'default'] as const,
+		queryFn: () => fetchDonationQueue(channel)
 	}));
 }
 
@@ -142,10 +144,14 @@ export function useDonationQueue() {
  * The "รับแล้ว" list (#821) — one shelter, paged by CouchDB bookmark. Only runs while that
  * filter is open; `useDonationQueue` above never reads `received`.
  */
-export function useReceivedDonations(shelterCode: () => string, enabled: () => boolean) {
+export function useReceivedDonations(
+	shelterCode: () => string,
+	enabled: () => boolean,
+	channel?: BackOfficeDonationChannel
+) {
 	return createInfiniteQuery(() => ({
-		queryKey: [...donationQueueKeys.all, 'received', shelterCode()] as const,
-		queryFn: ({ pageParam }) => fetchReceivedDonationsPage(shelterCode(), pageParam),
+		queryKey: [...donationQueueKeys.all, 'received', shelterCode(), channel ?? 'default'] as const,
+		queryFn: ({ pageParam }) => fetchReceivedDonationsPage(shelterCode(), pageParam, channel),
 		initialPageParam: null as string | null,
 		getNextPageParam: (last) => (last.hasMore ? (last.bookmark ?? undefined) : undefined),
 		enabled: enabled()
@@ -163,7 +169,8 @@ export type ReceivedSearchTerm = { by: ReceivedSearchBy; q: string };
  */
 export function useReceivedSearch(
 	shelterCode: () => string,
-	term: () => ReceivedSearchTerm | null
+	term: () => ReceivedSearchTerm | null,
+	channel?: BackOfficeDonationChannel
 ) {
 	return createInfiniteQuery(() => {
 		const current = term();
@@ -172,6 +179,7 @@ export function useReceivedSearch(
 				...donationQueueKeys.all,
 				'received-search',
 				shelterCode(),
+				channel ?? 'default',
 				current?.by ?? '',
 				current?.q ?? ''
 			] as const,
@@ -180,7 +188,8 @@ export function useReceivedSearch(
 					shelterCode: shelterCode(),
 					by: current!.by,
 					q: current!.q,
-					cursor: pageParam
+					cursor: pageParam,
+					channel
 				}),
 			initialPageParam: null as string | null,
 			getNextPageParam: (last: ReceivedSearchPage) =>

@@ -245,3 +245,21 @@ export function shiftKindFor(shift: JobShift): ShiftKind {
 	}
 	return 'custom';
 }
+
+/** `YYYY-MM-DD` of the calendar day before (date-only arithmetic, no time zone involved). */
+function previousDate(date: string): string {
+	const d = new Date(`${date}T00:00:00Z`);
+	d.setUTCDate(d.getUTCDate() - 1);
+	return d.toISOString().slice(0, 10);
+}
+
+/**
+ * The assignment dates the assign page reads for a job's shifts (#1605): each shift's start and
+ * end day, plus the day before, where another job's overnight shift that can still overlap is
+ * filed (assignments are dated by their start day). Sorted, without repeats.
+ */
+export function assignmentDatesForShifts(
+	shifts: readonly Pick<JobShift, 'date' | 'end_date'>[]
+): string[] {
+	return [...new Set(shifts.flatMap((s) => [previousDate(s.date), s.date, s.end_date]))].sort();
+}

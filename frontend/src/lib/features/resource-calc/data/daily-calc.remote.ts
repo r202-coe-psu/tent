@@ -13,7 +13,7 @@
 import { couchDbFetch, getDoc, putDoc } from '$lib/db/couch-db';
 import { getShelterDb } from '$lib/db/shelter';
 import { makeDoc, now, type AuthorContext } from '$lib/db/model';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
 import { calculateResources } from '../domain/calc.formula';
 import { DAILY_CALC_SCHEMA_VERSION, type DailyCalcDoc } from '../domain/calc.schema';
 import { DailyCalcReadError, canonicalDailyCalcDocSchema } from './daily-calc.validation';
@@ -76,28 +76,27 @@ export class DailyCalcRemoteRepository implements DailyCalcRepository {
 		// 4a. Preserve the losing revision into audit:retro_edit BEFORE overwriting, so a
 		//     retroactive recalculation is durable and never silently lossy.
 		if (existing) {
-			const audit = createAuditEntry(
-				{
-					action: 'retro_edit',
-					target_type: 'daily_calc',
-					target_id: existing._id,
-					reason: `Recalculated daily resource snapshot for ${date}`,
-					context: {
-						overwritten_rev: existing._rev ?? null,
-						previous: {
-							formula_v: existing.formula_v,
-							sop_profile_version: existing.sop_profile_version,
-							ratio_source: existing.ratio_source,
-							sop_override_id: existing.sop_override_id,
-							sop_override_version: existing.sop_override_version,
-							occupancy_snapshot: existing.occupancy_snapshot,
-							as_of: existing.as_of,
-							results: existing.results
-						}
+			const audit = buildAuditEntry({
+				actor: ctx.createdBy,
+				shelterCode: ctx.shelterCode,
+				action: 'retro_edit',
+				entityType: 'daily_calc',
+				entityId: existing._id,
+				reason: `Recalculated daily resource snapshot for ${date}`,
+				context: {
+					overwritten_rev: existing._rev ?? null,
+					previous: {
+						formula_v: existing.formula_v,
+						sop_profile_version: existing.sop_profile_version,
+						ratio_source: existing.ratio_source,
+						sop_override_id: existing.sop_override_id,
+						sop_override_version: existing.sop_override_version,
+						occupancy_snapshot: existing.occupancy_snapshot,
+						as_of: existing.as_of,
+						results: existing.results
 					}
-				},
-				ctx
-			);
+				}
+			});
 			await putDoc(this.dbName, audit);
 		}
 

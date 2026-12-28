@@ -45,7 +45,7 @@ export interface ThaidClaims {
 /** Pure outcome of enrolled-user lookup for mode=login. */
 export type ThaidLoginLookup =
 	| { ok: true; name: string; salt: string }
-	| { ok: false; reason: 'thaid_not_linked' | 'missing_salt' };
+	| { ok: false; reason: 'thaid_not_linked' | 'account_closed' | 'missing_salt' };
 
 function signingSecret(): string {
 	return (
@@ -385,10 +385,12 @@ function decodeJwtPayload(jwt: string): Record<string, unknown> {
 
 /** Decide whether a `_users` doc can mint a ThaID-login session. */
 export function resolveThaidLoginUser(
-	doc: { name: string; salt?: string; deleted_at?: string | null } | null
+	doc: { name: string; salt?: string; active?: boolean; deleted_at?: string | null } | null
 ): ThaidLoginLookup {
 	// CR-171 FR-8 — a soft-deleted account is treated as not linked (its salt is still mintable).
 	if (!doc || doc.deleted_at) return { ok: false, reason: 'thaid_not_linked' };
+	// CR-221 A3-7 — linked but closed: no session, and no offer to link it again.
+	if (doc.active === false) return { ok: false, reason: 'account_closed' };
 	const salt = typeof doc.salt === 'string' ? doc.salt : '';
 	if (!salt) return { ok: false, reason: 'missing_salt' };
 	return { ok: true, name: doc.name, salt };

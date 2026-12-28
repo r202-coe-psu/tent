@@ -116,7 +116,6 @@ export {
 	ZONE_CHANGE_ELIGIBLE_STATUSES,
 	ACTIVE_HOUSEHOLD_STATUSES,
 	HOUSEHOLD_STATUS_TRANSITIONS,
-	MANUAL_HOUSEHOLD_STATUS_TRANSITIONS,
 	isActiveHouseholdStatus,
 	checkEvacueeHouseholdConflict,
 	assertEvacueeHouseholdAssignment,
@@ -355,6 +354,33 @@ export {
 export { PUBLIC_PRE_REGISTER_DRAFT_KEY } from './domain/registration-draft';
 
 export {
+	REGISTRATION_WIZARD_STEP_IDS,
+	isRegistrationWizardStepId,
+	registrationWizardSteps,
+	registrationWizardStepIndex,
+	registrationWizardProgress,
+	initialRegistrationWizardState,
+	goToNextRegistrationStep,
+	goToPreviousRegistrationStep,
+	canJumpToRegistrationStep,
+	jumpToRegistrationStep,
+	editRegistrationStepFromReview,
+	registrationStepForEntry,
+	registrationEntriesForStep,
+	registrationEntriesToLeaveStep,
+	registrationStepsWithErrors,
+	countRegistrationFieldsToFix,
+	memberIndexesWithErrors,
+	petIndexesWithErrors,
+	validateShelterChoice,
+	type RegistrationWizardStepId,
+	type RegistrationWizardState,
+	type RegistrationWizardProgress,
+	type ShelterChoice,
+	type ShelterChoiceError
+} from './domain/registration-wizard';
+
+export {
 	defaultBirthCalendar,
 	toDisplayBirthYear,
 	toPersistBirthYearBE,
@@ -402,6 +428,7 @@ export {
 	useHouseholds,
 	useHousehold,
 	useHouseholdMembers,
+	useEvacueesNamingAsEmergencyContact,
 	useHouseholdsPaginated,
 	listMatchingEvacueeIds,
 	listMatchingHouseholdIds,
@@ -449,6 +476,8 @@ export {
 	openEvacueeRow
 } from './ui/search-scan/evacuee-queue-navigation';
 export { default as EvacueeProfileView } from './ui/evacuee-profile/evacuee-profile-view.svelte';
+export { default as EmergencyContactOfList } from './ui/evacuee-profile/relations/emergency-contact-of-list.svelte';
+export { evacueeProfilePath } from './ui/evacuee-profile/evacuee-profile-href';
 export { default as RegistrationShell } from './ui/registration/registration-shell.svelte';
 export { default as EvacueeList } from './ui/search-scan/evacuee-list.svelte';
 export { default as HouseholdForm } from './ui/household-form/household-form.svelte';

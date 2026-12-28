@@ -42,7 +42,7 @@
 
 <svelte:head>
 	<title
-		>{activeTab === 'recipes' ? 'สูตรอาหาร (BOM)' : 'รายการมื้ออาหาร'} · ครัวและอาหาร · SmartShelter</title
+		>{activeTab === 'recipes' ? 'สูตรอาหาร' : 'รายการมื้ออาหาร'} · ครัวและอาหาร · SmartShelter</title
 	>
 </svelte:head>
 
@@ -75,7 +75,7 @@
 				aria-current={activeTab === 'recipes' ? 'page' : undefined}
 				class={tabClass(activeTab === 'recipes')}
 			>
-				สูตรอาหาร (BOM)
+				สูตรอาหาร
 			</button>
 		</nav>
 	</div>

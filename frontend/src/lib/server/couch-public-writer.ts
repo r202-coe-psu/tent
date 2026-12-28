@@ -42,14 +42,15 @@ export async function getAsPublicWriter(
 export async function findAsPublicWriter(
 	dbName: string,
 	selector: Record<string, unknown>,
-	options: { limit?: number; fields?: string[] } = {}
+	options: { limit?: number; fields?: string[]; bookmark?: string } = {}
 ): Promise<{ status: number; data: unknown }> {
 	const writerUrl = env.COUCHDB_PUBLIC_WRITER_URL;
 	const path = `/${dbName}/_find`;
 	const body = {
 		selector,
 		limit: options.limit ?? 100,
-		...(options.fields ? { fields: options.fields } : {})
+		...(options.fields ? { fields: options.fields } : {}),
+		...(options.bookmark ? { bookmark: options.bookmark } : {})
 	};
 	if (writerUrl) {
 		const creds = parseCouchCredentialUrl(writerUrl);
@@ -67,6 +68,36 @@ export async function findAsPublicWriter(
 	}
 	if (!dev) throw new Error('COUCHDB_PUBLIC_WRITER_URL is missing in production');
 	return adminRaw(path, 'POST', body);
+}
+
+/** Page size of {@link findAllAsPublicWriter}. */
+const FIND_ALL_PAGE_SIZE = 200;
+
+/**
+ * Every document matching `selector`, read page by page with the `_find` bookmark (a short page
+ * is the last one), so a reader never silently stops at the first page's limit. A failed page
+ * is returned as-is with whatever was read before it dropped.
+ */
+export async function findAllAsPublicWriter(
+	dbName: string,
+	selector: Record<string, unknown>,
+	options: { fields?: string[] } = {}
+): Promise<{ status: number; docs: unknown[] }> {
+	const docs: unknown[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const page = await findAsPublicWriter(dbName, selector, {
+			...options,
+			limit: FIND_ALL_PAGE_SIZE,
+			bookmark
+		});
+		const data = page.data as { docs?: unknown[]; bookmark?: string } | null;
+		if (page.status >= 400 || !Array.isArray(data?.docs)) return { status: page.status, docs };
+		docs.push(...data.docs);
+		if (data.docs.length < FIND_ALL_PAGE_SIZE || !data.bookmark)
+			return { status: page.status, docs };
+		bookmark = data.bookmark;
+	}
 }
 
 /**

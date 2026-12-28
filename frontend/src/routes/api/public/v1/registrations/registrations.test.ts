@@ -361,7 +361,7 @@ describe('POST /api/public/v1/registrations', () => {
 			const res = await POST(
 				event({
 					...FAMILY,
-					...webConsentBody(3, { health: false, search_visible: false })
+					...webConsentBody(3, { search_visible: false })
 				})
 			);
 			expect(res.status).toBe(201);
@@ -374,9 +374,16 @@ describe('POST /api/public/v1/registrations', () => {
 			]);
 			for (const e of evacuees) {
 				expect(e.schema_v).toBe(15);
-				expect(e.consent).toMatchObject({ mode: 'full', health: false, channel: 'web' });
+				expect(e.consent).toMatchObject({ mode: 'full', health: true, channel: 'web' });
 				expect(e.privacy).toEqual({ search_excluded: true });
 			}
+		});
+
+		it('422s a decision without health consent and writes nothing', async () => {
+			const res = await POST(event({ ...FAMILY, ...webConsentBody(3, { health: false }) }));
+			expect(res.status).toBe(422);
+			expect((await res.json()).error).toBe('INVALID_INPUT');
+			expect(bulkAsPublicWriter).not.toHaveBeenCalled();
 		});
 
 		it('422s a basic-mode decision and writes nothing (D17)', async () => {

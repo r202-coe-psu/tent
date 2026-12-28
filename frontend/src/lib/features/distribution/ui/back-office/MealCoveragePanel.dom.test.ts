@@ -448,6 +448,82 @@ describe('MealCoveragePanel', () => {
 	});
 });
 
+describe('call banner', () => {
+	const onCallBanner = vi.fn();
+	const mountWithCall = () => {
+		cmp = mount(MealCoveragePanel, {
+			target: document.body,
+			props: { shelterCode: 'SH001', onCallBanner }
+		});
+		flushSync();
+		typeDay('2026-11-09');
+	};
+	const createButton = () =>
+		Array.from(document.querySelectorAll('button')).find(
+			(b) => b.textContent?.trim() === 'สร้างประกาศ'
+		) as HTMLButtonElement | undefined;
+
+	beforeEach(() => {
+		onCallBanner.mockReset();
+		env.evacuees.data = [
+			person('evacuee:A', 'สมชาย'),
+			person('evacuee:B', 'สมศรี'),
+			person('evacuee:C', 'กนก'),
+			person('evacuee:D', 'สมหญิง')
+		];
+		// A has 1 meal, B has 2 (complete), C and D have none.
+		env.logs.data = {
+			items: [
+				log('evacuee:A', 'breakfast'),
+				log('evacuee:B', 'breakfast'),
+				log('evacuee:B', 'lunch')
+			],
+			skipped: []
+		};
+	});
+
+	it('shows no create button without onCallBanner', () => {
+		render();
+		expect(createButton()).toBeUndefined();
+	});
+
+	it('keeps the table free of checkboxes: people are picked in the dialog', () => {
+		mountWithCall();
+		expect(document.querySelectorAll('tbody [role="checkbox"]')).toHaveLength(0);
+	});
+
+	it('hands over everyone short of meals with masked names, in table order', () => {
+		mountWithCall();
+		expect(bodyText()).toContain('รับไม่ถึง 2 มื้อ 3 คน');
+		click(createButton());
+		expect(onCallBanner).toHaveBeenCalledOnce();
+		expect(onCallBanner.mock.calls[0][0]).toEqual([
+			{ id: 'evacuee:C', name: 'กนก ใ****' },
+			{ id: 'evacuee:D', name: 'สมหญิง ใ****' },
+			{ id: 'evacuee:A', name: 'สมชาย ใ****' }
+		]);
+	});
+
+	it('ignores the table search: everyone short is handed over', () => {
+		mountWithCall();
+		search('กนก');
+		click(createButton());
+		expect(onCallBanner.mock.calls[0][0]).toHaveLength(3);
+	});
+
+	it('disables the button when everyone has 2 meals', () => {
+		env.logs.data = {
+			items: ['evacuee:A', 'evacuee:B', 'evacuee:C', 'evacuee:D'].flatMap((id) => [
+				log(id, 'breakfast'),
+				log(id, 'lunch')
+			]),
+			skipped: []
+		};
+		mountWithCall();
+		expect(createButton()?.disabled).toBe(true);
+	});
+});
+
 const todayLog = (id: string, meal: string) => ({
 	...log(id, meal),
 	distributed_at: '2026-11-10T01:00:00Z'

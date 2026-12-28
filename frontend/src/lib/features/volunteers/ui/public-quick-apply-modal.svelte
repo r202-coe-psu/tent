@@ -679,7 +679,7 @@
 								aria-modal="true"
 								tabindex="-1"
 							>
-								<h3 class="text-lg font-bold text-foreground">{t.existingTitle}</h3>
+								<h3 class="text-base font-bold text-foreground">{t.existingTitle}</h3>
 								<p class="mt-2 text-sm leading-relaxed text-muted-foreground">
 									{t.existingBody}
 								</p>
@@ -757,7 +757,7 @@
 								aria-labelledby="apply-outcome-title"
 								tabindex="-1"
 							>
-								<h3 id="apply-outcome-title" class="text-lg font-bold text-foreground">
+								<h3 id="apply-outcome-title" class="text-base font-bold text-foreground">
 									{outcome.saved.length > 0 ? t.applyOutcomePartialTitle : t.applyOutcomeNoneTitle}
 								</h3>
 								{#if outcome.saved.length === 0}
@@ -936,7 +936,7 @@
 												placeholder="0812345678"
 												class="w-full rounded-xl border border-border bg-card px-4 py-2.5 text-sm outline-hidden transition-all focus:border-primary focus:ring-1 focus:ring-primary"
 											/>
-											<p class="mt-1 text-3xs text-muted-foreground">
+											<p class="mt-1 text-xs font-normal text-muted-foreground">
 												{t.applyPhoneLimitHint}
 											</p>
 										</div>
@@ -1121,7 +1121,7 @@
 											{activeShift.time ||
 												`${activeShift.start_time} - ${activeShift.end_time}`}{t.timeSuffix}
 										</p>
-										<p class="mt-2 text-2xs text-muted-foreground">
+										<p class="mt-2 text-xs font-normal text-muted-foreground">
 											{t.applyQuotaLabel}: {activeShift.quota}
 											{t.peopleUnit} ({t.confirmedCount}
 											{activeShift.confirmed}
@@ -1140,7 +1140,7 @@
 										<Tag class="h-4 w-4 text-muted-foreground" />
 										{skillsSectionTitle}
 									</h3>
-									<p class="mt-0.5 text-2xs text-muted-foreground">
+									<p class="mt-0.5 text-xs font-normal text-muted-foreground">
 										{t.applyStep3Subtitle}
 									</p>
 								</div>
@@ -1192,7 +1192,7 @@
 
 											{#if isControlled}
 												<span
-													class="rounded-full px-1.5 py-0.5 text-3xs font-black {isSelected
+													class="rounded-full px-1.5 py-0.5 text-xs font-black {isSelected
 														? 'bg-white/20 text-white'
 														: 'bg-warning/20 text-warning-foreground'}"
 												>
@@ -1202,7 +1202,7 @@
 
 											{#if isSuggested && !isSelected}
 												<span
-													class="rounded-full bg-primary/20 px-1.5 py-0.5 text-3xs font-bold text-primary"
+													class="rounded-full bg-primary/20 px-1.5 py-0.5 text-xs font-bold text-primary"
 												>
 													{t.applyMatchesJobBadge}
 												</span>
@@ -1233,7 +1233,7 @@
 								</div>
 							</label>
 							<div
-								class="mt-4 flex items-center justify-between border-t border-border/50 pt-3 text-2xs text-muted-foreground"
+								class="mt-4 flex items-center justify-between border-t border-border/50 pt-3 text-xs font-normal text-muted-foreground"
 							>
 								<div class="flex items-center gap-1.5">
 									<ShieldAlert class="h-3 w-3" />

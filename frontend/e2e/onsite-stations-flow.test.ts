@@ -40,6 +40,7 @@ import {
 	expectStay,
 	fillMemberCard,
 	fillWalkInAddress,
+	wizardNext,
 	finishPrintScreen,
 	evacueeIdsFromSearch,
 	expectPrintScreen,
@@ -65,7 +66,7 @@ test.use({ actionTimeout: 15_000 });
 
 const SHELTER_NAME = `E2E Onsite ${RUN_ID}`;
 const ZONE_NAME = 'โซนทดสอบ E2E';
-const ZONE_CODE = 'Z1';
+const ZONE_CODE = 'Z2';
 const LAST_NAME = `Onsite${RUN_ID}`;
 const HEAD_ID = fictitiousNationalId(Number.parseInt(RUN_ID, 36) % 1e11);
 const MEMBER_ID = fictitiousNationalId((Number.parseInt(RUN_ID, 36) + 3) % 1e11);
@@ -191,11 +192,16 @@ test.describe(
 			});
 
 			await test.step('Station 1: register household (2 members)', async () => {
+				await fillMemberCard(desk, 0, head);
+				await wizardNext(desk);
 				await fillWalkInAddress(desk, addressNo, 'หมู่ 1');
 				await expect(desk.locator('#postal_code')).not.toHaveValue('');
-				await fillMemberCard(desk, 0, head);
-				await desk.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
+				await wizardNext(desk);
+				await desk.getByRole('button', { name: 'เพิ่มสมาชิก', exact: true }).click();
 				await fillMemberCard(desk, 1, member);
+				await wizardNext(desk);
+				await wizardNext(desk);
+				await wizardNext(desk);
 				await acceptFullConsent(desk);
 				await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 

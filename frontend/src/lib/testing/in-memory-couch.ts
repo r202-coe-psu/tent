@@ -166,11 +166,17 @@ export function createInMemoryCouch() {
 				typeof actual === 'string' &&
 				(range.$gte === undefined || actual >= range.$gte) &&
 				(range.$lt === undefined || actual < range.$lt);
+			// `{ $gt: null }` is the Mango "field is present" operand that makes an index usable.
 			const matches = [...store.values()]
 				.filter((doc) =>
-					Object.entries(query.selector).every(([k, v]) =>
-						v && typeof v === 'object' ? inRange(doc[k], v as { $gte?: string }) : doc[k] === v
-					)
+					Object.entries(query.selector).every(([k, v]) => {
+						if (v && typeof v === 'object' && '$gt' in v && v.$gt === null) {
+							return doc[k] !== undefined && doc[k] !== null;
+						}
+						return v && typeof v === 'object'
+							? inRange(doc[k], v as { $gte?: string })
+							: doc[k] === v;
+					})
 				)
 				.sort((a, b) => (a._id < b._id ? -1 : a._id > b._id ? 1 : 0));
 			const offset = query.bookmark ? Number(query.bookmark) : 0;

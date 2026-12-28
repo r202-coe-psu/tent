@@ -114,7 +114,7 @@ export const TIMELINE_ENTRY_TYPE_LABELS: Record<TimelineEntryType, string> = {
 
 // ---------------------------------------------------------------- parties
 
-const optionalText = z.string().trim().max(500).nullish();
+const optionalText = z.string().trim().max(500, 'ข้อความยาวเกิน 500 ตัวอักษร').nullish();
 
 export const complainantSchema = z
 	.object({
@@ -258,14 +258,22 @@ export const incidentCreateSchema = z.object({
 		.trim()
 		.min(1, 'กรุณาระบุหัวข้อเหตุการณ์')
 		.max(INCIDENT_TITLE_MAX, `หัวข้อยาวเกิน ${INCIDENT_TITLE_MAX} ตัวอักษร`),
-	location_detail: z.string().trim().min(1, 'กรุณาระบุจุดเกิดเหตุ').max(200),
+	location_detail: z
+		.string()
+		.trim()
+		.min(1, 'กรุณาระบุจุดเกิดเหตุ')
+		.max(200, 'จุดเกิดเหตุยาวเกิน 200 ตัวอักษร'),
 	category: z.enum(INCIDENT_CATEGORIES, { error: 'กรุณาเลือกหมวดหมู่' }),
 	severity: z.enum(INCIDENT_SEVERITIES, { error: 'กรุณาเลือกระดับความรุนแรง' }),
 	occurred_at: z
 		.string()
 		.min(1, 'กรุณาระบุวันเวลาที่เกิดเหตุ')
 		.refine((v) => !Number.isNaN(Date.parse(v)), 'วันเวลาไม่ถูกต้อง'),
-	description: z.string().trim().min(1, 'กรุณาระบุรายละเอียดเหตุการณ์').max(4000),
+	description: z
+		.string()
+		.trim()
+		.min(1, 'กรุณาระบุรายละเอียดเหตุการณ์')
+		.max(4000, 'รายละเอียดยาวเกิน 4000 ตัวอักษร'),
 	complainant: complainantSchema,
 	respondent: respondentSchema
 });
@@ -329,6 +337,40 @@ export function sortIncidents(items: readonly ShelterIncident[]): ShelterInciden
 			SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] ||
 			b.occurred_at.localeCompare(a.occurred_at)
 	);
+}
+
+export type EvacueeIncidentRole = 'complainant' | 'respondent';
+
+export const EVACUEE_INCIDENT_ROLE_LABELS: Record<EvacueeIncidentRole, string> = {
+	complainant: 'ผู้แจ้ง / ผู้เสียหาย',
+	respondent: 'คู่กรณี'
+};
+
+export interface EvacueeIncidentRow {
+	incident: ShelterIncident;
+	role: EvacueeIncidentRole;
+}
+
+/**
+ * Incidents where `evacueeId` is the evacuee complainant or the known-evacuee respondent,
+ * newest `occurred_at` first. Complainant wins if the same evacuee is on both sides.
+ */
+export function incidentsInvolvingEvacuee(
+	incidents: readonly ShelterIncident[],
+	evacueeId: string
+): EvacueeIncidentRow[] {
+	const rows: EvacueeIncidentRow[] = [];
+	for (const incident of incidents) {
+		if (incident.complainant.type === 'evacuee' && incident.complainant.evacuee_id === evacueeId) {
+			rows.push({ incident, role: 'complainant' });
+		} else if (
+			incident.respondent.status === 'known_evacuee' &&
+			incident.respondent.evacuee_id === evacueeId
+		) {
+			rows.push({ incident, role: 'respondent' });
+		}
+	}
+	return rows.sort((a, b) => b.incident.occurred_at.localeCompare(a.incident.occurred_at));
 }
 
 /** `open` = shift-handover view (anything not closed / cancelled). */

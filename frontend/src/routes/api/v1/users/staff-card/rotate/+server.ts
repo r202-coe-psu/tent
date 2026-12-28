@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { authorizeUserWrite, serviceError, ServiceError } from '$lib/server/couch-admin';
+import { requestedShelterParam } from '$lib/server/requested-shelter';
 import { rotateStaffCard } from '$lib/server/staff-card-service';
 import { readUserDocForLink } from '$lib/server/user-service';
 import { recordAuditedWrites } from '$lib/server/audit-log';
@@ -11,7 +12,10 @@ export const prerender = false;
 /** POST { name } — Admin issues a new permanent QR for a staff member, invalidating the old one */
 export const POST: RequestHandler = async ({ request }) => {
 	try {
-		const caller = await authorizeUserWrite(request.headers.get('cookie'));
+		const caller = await authorizeUserWrite(
+			request.headers.get('cookie'),
+			requestedShelterParam(request)
+		);
 		const body = (await request.json().catch(() => ({}))) as { name?: unknown };
 		const name = typeof body.name === 'string' ? body.name.trim() : '';
 

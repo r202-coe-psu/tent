@@ -160,7 +160,7 @@
 				);
 			}
 			for (const failure of failed) {
-				toast.error(`กะ ${shiftText(failure.application)} ไม่สำเร็จ`, {
+				toast.error(`บันทึกผลกะ ${shiftText(failure.application)} ไม่สำเร็จ`, {
 					description: failure.message
 				});
 			}
@@ -250,7 +250,7 @@
 					<div class="flex items-start gap-2 rounded-lg bg-background p-2">
 						<Info class="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
 						<div class="space-y-0.5">
-							<p class="font-semibold text-foreground">ความเหมาะสมของงาน:</p>
+							<p class="font-semibold text-foreground">ความเหมาะสมของงาน</p>
 							<p class="text-muted-foreground">ผู้อนุมัติเป็นผู้พิจารณา</p>
 						</div>
 					</div>
@@ -287,8 +287,8 @@
 								</ul>
 								{#if missingCertifiedSkill}
 									<p class="text-muted-foreground">
-										ผู้สมัครไม่มีทักษะที่ต้องมีใบรับรองบางข้อ(ยังอนุมัติได้
-										ถ้ารับเข้าเป็นผู้ช่วยงานทั่วไป)
+										ผู้สมัครยังขาดทักษะที่ต้องมีใบรับรองบางข้อ
+										(ยังอนุมัติได้ถ้ารับเป็นผู้ช่วยงานทั่วไป)
 									</p>
 								{/if}
 							</div>
@@ -297,7 +297,7 @@
 				</div>
 				{#if openReasons.length > 0}
 					<div class="text-xs text-muted-foreground">
-						<p>ใบสมัครนี้ต้องมีคนตรวจเพราะ</p>
+						<p>ใบสมัครนี้ต้องตรวจก่อน เพราะ</p>
 						<ul class="mt-0.5 list-disc space-y-0.5 pl-5">
 							{#each openReasons as reason (reason)}
 								<li>{JOB_APPLICATION_REVIEW_REASON_LABEL[reason]}</li>
@@ -315,8 +315,9 @@
 				>
 					<p class="font-semibold">ยังอนุมัติไม่ได้ (ต้องตรวจใบรับรองทักษะก่อน)</p>
 					<p>
-						ผู้สมัครระบุทักษะที่ต้องมีใบรับรอง เช่น การแพทย์ ให้ไปที่แท็บ "รายชื่อและการอนุมัติ"
-						กดปุ่ม "ตรวจสอบ &amp; อนุมัติ" ของผู้สมัครคนนี้ แล้วกลับมาอนุมัติเข้างานอีกครั้ง
+						ผู้สมัครระบุทักษะที่ต้องมีใบรับรอง เช่น การแพทย์ ให้ไปที่หน้า "จัดการอาสาสมัคร" แท็บ
+						"รายชื่อและการอนุมัติ" กดปุ่ม "ตรวจสอบ &amp; อนุมัติ" ของผู้สมัครคนนี้
+						แล้วกลับมาอนุมัติอีกครั้ง
 					</p>
 				</div>
 			{/if}
@@ -326,7 +327,7 @@
 			<div class="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50/60 p-3">
 				<TriangleAlert class="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
 				<p class="text-xs text-rose-900">
-					งานนี้รับคนครบแล้ว(หากต้องการรับเพิ่ม ให้เพิ่มจำนวนคนที่รับหรือเพิ่มกะในแท็บ
+					งานนี้รับคนครบแล้ว (หากต้องการรับเพิ่ม ให้เพิ่มจำนวนคนที่รับหรือเพิ่มกะในแท็บ
 					"กะและตารางกะ")
 				</p>
 			</div>

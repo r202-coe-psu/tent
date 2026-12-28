@@ -20,6 +20,20 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 	return trimmed;
 }
 
+/**
+ * The page the user came from, after one navigation. A navigation that stays on the same path
+ * (a query change: a picked card, a filter, a `replaceState` default) is not "coming from"
+ * somewhere — the page entered before it is kept, so going back still restores it.
+ */
+export function nextCameFrom(
+	previous: string | null,
+	from: string | null | undefined,
+	to: string | null | undefined
+): string | null {
+	if (from && to && from === to) return previous;
+	return from ?? null;
+}
+
 export function isSameDestination(cameFrom: string | null | undefined, destination: string) {
 	if (!cameFrom) return false;
 	return pathnameOf(cameFrom) === pathnameOf(destination);

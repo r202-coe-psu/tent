@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
 	aggregateIncoming,
+	summarizeIncoming,
 	deriveDonationIncoming,
 	deriveTransferIncoming,
 	donationIncomingDate,
@@ -336,5 +337,47 @@ describe('aggregateIncoming', () => {
 		]);
 		expect(out[0].qty).toBe('62.5');
 		expect(out[0].earliest_date).toBe('2026-11-06');
+	});
+});
+
+describe('summarizeIncoming (#1280)', () => {
+	const row = (n: number, over: Partial<IncomingRow> = {}): IncomingRow => ({
+		source: 'donation',
+		ref: `R${String(n).padStart(3, '0')}`,
+		doc_id: `d${n}`,
+		item_id: 'i1',
+		qty: '1',
+		date: `2026-11-${String(1 + (n % 28)).padStart(2, '0')}`,
+		overdue: false,
+		shelter_code: 'SH001',
+		...over
+	});
+
+	it('keeps the first 20 rows but totals, dates and counts every row', () => {
+		const rows = Array.from({ length: 25 }, (_, n) => row(n));
+		const [item] = summarizeIncoming(rows);
+		expect(item.qty).toBe('25');
+		expect(item.row_count).toBe(25);
+		expect(item.rows).toHaveLength(20);
+		expect(item.earliest_date).toBe('2026-11-01');
+		expect(item.rows).toEqual(aggregateIncoming(rows)[0].rows.slice(0, 20));
+	});
+
+	it('sends every row when an item has 20 or fewer', () => {
+		const [item] = summarizeIncoming(Array.from({ length: 20 }, (_, n) => row(n)));
+		expect(item.rows).toHaveLength(20);
+		expect(item.row_count).toBe(20);
+	});
+
+	it('cuts each item on its own', () => {
+		const rows = [
+			...Array.from({ length: 3 }, (_, n) => row(n)),
+			...Array.from({ length: 4 }, (_, n) => row(n, { item_id: 'i2' }))
+		];
+		const out = summarizeIncoming(rows, 2);
+		expect(out.map((t) => [t.item_id, t.rows.length, t.row_count, t.qty])).toEqual([
+			['i1', 2, 3, '3'],
+			['i2', 2, 4, '4']
+		]);
 	});
 });

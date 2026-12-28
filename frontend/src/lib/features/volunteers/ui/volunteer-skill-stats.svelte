@@ -22,7 +22,7 @@
 			</span>
 		</div>
 		<p class="mt-2 text-2xl font-black text-foreground">{totalCount}</p>
-		<p class="mt-0.5 text-3xs text-muted-foreground">รายการใน Master Data</p>
+		<p class="mt-0.5 text-xs font-normal text-muted-foreground">รายการใน Master Data</p>
 	</Card.Root>
 
 	<Card.Root class="rounded-2xl border-border bg-card p-4 shadow-xs">
@@ -33,18 +33,18 @@
 			</span>
 		</div>
 		<p class="mt-2 text-2xl font-black text-success">{operationalCount}</p>
-		<p class="mt-0.5 text-3xs text-muted-foreground">อนุมัติอัตโนมัติ (Auto-Approve)</p>
+		<p class="mt-0.5 text-xs font-normal text-muted-foreground">อนุมัติอัตโนมัติ</p>
 	</Card.Root>
 
 	<Card.Root class="rounded-2xl border-border bg-card p-4 shadow-xs">
 		<div class="flex items-center justify-between text-xs font-medium text-muted-foreground">
-			<span>ทักษะควบคุม</span>
+			<span>ทักษะที่ต้องตรวจใบรับรอง</span>
 			<span class="rounded-full bg-warning/15 p-1 text-warning-foreground">
 				<ShieldAlert class="h-3.5 w-3.5" />
 			</span>
 		</div>
 		<p class="mt-2 text-2xl font-black text-warning-foreground">{controlledCount}</p>
-		<p class="mt-0.5 text-3xs text-muted-foreground">ต้องตรวจสอบคุณสมบัติก่อน</p>
+		<p class="mt-0.5 text-xs font-normal text-muted-foreground">ต้องตรวจสอบคุณสมบัติก่อน</p>
 	</Card.Root>
 
 	<Card.Root class="rounded-2xl border-border bg-card p-4 shadow-xs">
@@ -55,6 +55,6 @@
 			</span>
 		</div>
 		<p class="mt-2 text-2xl font-black text-primary">{activeCount}</p>
-		<p class="mt-0.5 text-3xs text-muted-foreground">พร้อมแสดงในฟอร์มรับสมัคร</p>
+		<p class="mt-0.5 text-xs font-normal text-muted-foreground">พร้อมแสดงในฟอร์มรับสมัคร</p>
 	</Card.Root>
 </div>

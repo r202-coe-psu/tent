@@ -134,7 +134,11 @@ export {
 	type QuickCreateErrors,
 	type ItemMasterInitialValues
 } from './domain/quick-create';
-export { canWriteShelterRecipe, canWriteShelterCatalog } from './domain/catalog-permissions';
+export {
+	canManageShelterCatalog,
+	canWriteShelterRecipe,
+	canWriteShelterCatalog
+} from './domain/catalog-permissions';
 export {
 	customRecipeInput,
 	findRecipeByLabel,

@@ -498,11 +498,11 @@ describe('ShelterFilterPanel — shelter type radio (#1463)', () => {
 	it('offers evacuation / all / external as three radios, "evacuation" chosen by default', async () => {
 		await render({ filters: POS });
 		expect(radios().map((r) => r.getAttribute('aria-label'))).toEqual([
-			'ศูนย์อพยพ',
+			'ศูนย์พักพิง',
 			'ทั้งหมด',
-			'ศูนย์อพยพภายนอก'
+			'ศูนย์พักพิงภายนอก'
 		]);
-		expect(checkedLabels()).toEqual(['ศูนย์อพยพ']);
+		expect(checkedLabels()).toEqual(['ศูนย์พักพิง']);
 		expect(
 			document.body.querySelector('[data-filter="shelter-groups"]')!.getAttribute('data-active')
 		).toBe('false');
@@ -532,14 +532,14 @@ describe('ShelterFilterPanel — shelter type radio (#1463)', () => {
 		const external = { ...POS, show_external: 'on', hide_evacuation: 'on' };
 		env.url = new URL(`http://localhost/shelters?${new URLSearchParams(external)}`);
 		await render({ filters: external });
-		expect(checkedLabels()).toEqual(['ศูนย์อพยพภายนอก']);
+		expect(checkedLabels()).toEqual(['ศูนย์พักพิงภายนอก']);
 	});
 
 	it('reads an old link (hide_external / hide_evacuation alone) as the default', async () => {
 		const filters = { ...POS, hide_evacuation: 'on', hide_external: 'on' };
 		env.url = new URL(`http://localhost/shelters?${new URLSearchParams(filters)}`);
 		await render({ filters });
-		expect(checkedLabels()).toEqual(['ศูนย์อพยพ']);
+		expect(checkedLabels()).toEqual(['ศูนย์พักพิง']);
 	});
 
 	it('writes the pick to the URL: all -> show_external, external -> also hide_evacuation', async () => {

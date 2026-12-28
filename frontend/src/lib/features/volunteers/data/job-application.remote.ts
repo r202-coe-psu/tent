@@ -1,3 +1,4 @@
+import { findAllDocs } from './find-all';
 import { createRemoteRepository, type Repository } from '$lib/db/repository';
 import { getShelterDb } from '$lib/db/shelter';
 import { touch, type AuthorContext } from '$lib/db/model';
@@ -35,6 +36,26 @@ import type { JobApplicationFilter, JobApplicationRepository } from './volunteer
  */
 /** Job statuses that still accept new applications (CR-094 FR-VOL-09.3). */
 const ACCEPTING_APPLICATION_STATUSES: ReadonlySet<string> = new Set(['open']);
+
+/** The fields `applicantSummary` reads — the tiles never need the whole document. */
+const SUMMARY_FIELDS = [
+	'_id',
+	'job_id',
+	'status',
+	'volunteer_id',
+	'shift_id',
+	'created_at',
+	'updated_at',
+	'reviewed_at',
+	'selected_shift.shift_id',
+	'selected_shift.date',
+	'applicant.phone_hash',
+	// Searching the whole job by name or phone (#1520).
+	'applicant.first_name',
+	'applicant.last_name',
+	'applicant.phone'
+];
+const SUMMARY_PAGE_SIZE = 500;
 
 export class JobApplicationRemoteRepository implements JobApplicationRepository {
 	private readonly repo: Repository;
@@ -103,11 +124,44 @@ export class JobApplicationRemoteRepository implements JobApplicationRepository 
 	}
 
 	async list(filter?: JobApplicationFilter): Promise<JobApplication[]> {
-		let all = await this.repo.allByType('job_application', isJobApplication);
-		if (filter?.jobId) all = all.filter((a) => a.job_id === filter.jobId);
-		if (filter?.status) all = all.filter((a) => a.status === filter.status);
-		if (filter?.volunteerId) all = all.filter((a) => a.volunteer_id === filter.volunteerId);
-		return all;
+		if (filter?.jobIds?.length === 0) return [];
+		const selector: Record<string, unknown> = {};
+		if (filter?.jobId) selector.job_id = filter.jobId;
+		if (filter?.jobIds) selector.job_id = { $in: [...new Set(filter.jobIds)] };
+		if (filter?.status) selector.status = filter.status;
+		if (filter?.volunteerId) selector.volunteer_id = filter.volunteerId;
+		if (Object.keys(selector).length === 0) {
+			return this.repo.allByType('job_application', isJobApplication);
+		}
+		// Filtered in CouchDB (#1605) instead of reading every application of the shelter.
+		return findAllDocs(this.repo, { type: 'job_application', ...selector }, (d) =>
+			isJobApplication(d) ? d : null
+		);
+	}
+
+	async summaryForJob(jobId: string): Promise<JobApplication[]> {
+		const out: JobApplication[] = [];
+		let bookmark: string | undefined;
+		for (;;) {
+			const page = await this.repo.findPage<JobApplication>({
+				selector: { type: 'job_application', job_id: jobId },
+				fields: SUMMARY_FIELDS,
+				limit: SUMMARY_PAGE_SIZE,
+				...(bookmark ? { bookmark } : {})
+			});
+			out.push(...page.docs);
+			if (page.docs.length < SUMMARY_PAGE_SIZE || !page.bookmark) return out;
+			bookmark = page.bookmark;
+		}
+	}
+
+	async getMany(ids: readonly string[]): Promise<JobApplication[]> {
+		if (ids.length === 0) return [];
+		const found = await this.repo.find<unknown>({
+			selector: { _id: { $in: [...ids] } },
+			limit: ids.length
+		});
+		return found.filter(isJobApplication);
 	}
 
 	async get(id: string): Promise<JobApplication | null> {

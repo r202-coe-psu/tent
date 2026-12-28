@@ -209,11 +209,11 @@ test.describe(
 			// "Evacuation centres" (in this system) starts chosen, so the URL carries no group flag
 			// (CR-261 decision sync 2026-11-24). The radios are always visible.
 			const group = page.getByTestId('group-radio');
-			await expect(group.getByRole('radio', { name: 'ศูนย์อพยพ', exact: true })).toBeChecked();
+			await expect(group.getByRole('radio', { name: 'ศูนย์พักพิง', exact: true })).toBeChecked();
 			await expect(page).not.toHaveURL(/show_external|hide_/);
 
 			// "External" hides the evacuation centres: this run's list empties (the host house never shows).
-			await group.getByRole('radio', { name: 'ศูนย์อพยพภายนอก' }).click();
+			await group.getByRole('radio', { name: 'ศูนย์พักพิงภายนอก' }).click();
 			await expect(page).toHaveURL(/show_external=on/);
 			await expect(page).toHaveURL(/hide_evacuation=on/);
 			await expect(page.getByRole('heading', { name: MARKER })).toHaveCount(0);
@@ -221,7 +221,7 @@ test.describe(
 			// The choice survives a reload (hydrated from the URL).
 			await page.reload();
 			await expect(
-				page.getByTestId('group-radio').getByRole('radio', { name: 'ศูนย์อพยพภายนอก' })
+				page.getByTestId('group-radio').getByRole('radio', { name: 'ศูนย์พักพิงภายนอก' })
 			).toBeChecked();
 			await expect(page.getByRole('heading', { name: MARKER })).toHaveCount(0);
 

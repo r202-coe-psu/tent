@@ -576,7 +576,7 @@ describe('Back-office GET & POST /api/back-office/donations/[query]', () => {
 				action: 'manual_adjust',
 				target_type: 'donation',
 				target_id: 'donation:123',
-				schema_v: 1,
+				schema_v: 2,
 				created_by: 'admin'
 			});
 			expect(audit.context).toMatchObject({

@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { Select, SelectTrigger, SelectContent, SelectItem } from '$lib/components/ui/select';
 	import Building from '@lucide/svelte/icons/building';
-	import { useShelters } from '$lib/features/shelters';
+	import { useDeletedShelterCodes, useShelters } from '$lib/features/shelters';
 	import {
 		shelterStore,
 		persistSelectedShelter,
@@ -23,6 +23,7 @@
 	let { compact = false, class: className }: Props = $props();
 
 	const sheltersQuery = useShelters();
+	const deletedCodesQuery = useDeletedShelterCodes();
 
 	function shelterLabel(code: string, name: string) {
 		return `${code} — ${name}`;
@@ -67,6 +68,7 @@
 				listLoaded: sheltersQuery.isSuccess,
 				allowedCodes: shelters.map((s) => s.code),
 				userShelterCodes,
+				deletedCodes: deletedCodesQuery.data ?? [],
 				isSystemAdmin: isSA
 			})
 		);
@@ -85,14 +87,14 @@
 	const selectedShelterLabel = $derived(
 		selectedShelter
 			? shelterLabel(selectedShelter.code, selectedShelter.name)
-			: (shelterStore.selectedShelterCode ?? 'เลือกศูนย์อพยพ')
+			: (shelterStore.selectedShelterCode ?? 'เลือกศูนย์พักพิง')
 	);
 </script>
 
 <div class={cn('flex min-w-0 flex-col gap-1.5', className)}>
 	{#if !compact}
 		<span class="px-0.5 text-2xs font-bold tracking-wider text-muted-foreground/70 uppercase">
-			ศูนย์อพยพ
+			ศูนย์พักพิง
 		</span>
 	{/if}
 	<Select
@@ -105,7 +107,7 @@
 				'h-11 min-h-11',
 				compact ? 'w-11 justify-center px-0 [&_svg:last-child]:hidden' : 'w-full'
 			)}
-			aria-label="เลือกศูนย์อพยพ"
+			aria-label="เลือกศูนย์พักพิง"
 			title={compact ? selectedShelterLabel : undefined}
 		>
 			{#if compact}

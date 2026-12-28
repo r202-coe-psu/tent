@@ -228,6 +228,24 @@ describe('createMealService', () => {
 		);
 	});
 
+	it('keeps the kitchen note for the warehouse and drops a blank one (#1168)', () => {
+		const base = {
+			date: '2026-07-15',
+			meal: 'lunch' as const,
+			served: 80,
+			waste: 5,
+			external: { volunteers: 0, outside_evacuees: 0 }
+		};
+		const withNote = createMealService(
+			{ ...base, notes: '  ข้าวสุกครบ แยกกล่องฮาลาล  ' },
+			'RCV-KITCHEN-0001',
+			ctx
+		);
+		expect(withNote.notes).toBe('ข้าวสุกครบ แยกกล่องฮาลาล');
+		const blank = createMealService({ ...base, notes: '   ' }, 'RCV-KITCHEN-0002', ctx);
+		expect(blank).not.toHaveProperty('notes');
+	});
+
 	it('carries actual_yield through when provided (CR-084)', () => {
 		const svc = createMealService(
 			{

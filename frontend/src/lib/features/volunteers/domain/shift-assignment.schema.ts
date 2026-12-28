@@ -165,7 +165,7 @@ const shiftAssignmentDocSchema = z
 			d.check_in_method !== 'manual_override' ||
 			(typeof d.check_in_reason === 'string' && d.check_in_reason.trim().length > 0),
 		{
-			message: 'กรุณาระบุเหตุผลเมื่อเช็คอินแทน (Manual Override)',
+			message: 'กรุณาระบุเหตุผลเมื่อเช็คอินแทน',
 			path: ['check_in_reason']
 		}
 	)
@@ -174,7 +174,7 @@ const shiftAssignmentDocSchema = z
 			d.check_out_method !== 'manual_override' ||
 			(typeof d.check_out_reason === 'string' && d.check_out_reason.trim().length > 0),
 		{
-			message: 'กรุณาระบุเหตุผลเมื่อเช็คเอาต์แทน (Manual Override)',
+			message: 'กรุณาระบุเหตุผลเมื่อเช็คเอาต์แทน',
 			path: ['check_out_reason']
 		}
 	);

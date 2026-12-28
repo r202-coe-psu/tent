@@ -296,7 +296,7 @@ export function closedAtIntakeMessage(bookingRef: string, status: string): strin
 	if (!isTerminalDonationStatus(status)) return null;
 	const head = `ใบจอง ${bookingRef} ${donationStatusLabel(status)}`;
 	if (status === 'received') return `${head} — รับซ้ำไม่ได้`;
-	return `${head} — รับเข้าคลังไม่ได้ ถ้าของอยู่ที่เคาน์เตอร์จริงให้กรอกข้อมูลใหม่ผ่าน "ลงทะเบียน Walk-in"`;
+	return `${head} — รับเข้าคลังไม่ได้ ถ้าของอยู่ที่เคาน์เตอร์จริงให้กรอกข้อมูลใหม่ผ่าน "รับบริจาคหน้าเคาน์เตอร์"`;
 }
 
 /** Normalize BFF / FastAPI tracking payload into a stable UI view. */

@@ -49,6 +49,7 @@ import {
 } from './helpers/couch';
 import { CAN_WRITE, LOCAL_RUN_ID, READ_ONLY_REASON } from './helpers/e2e-env';
 import { injectSession } from './helpers/login';
+import { pickRecipe } from './helpers/kitchen-recipe';
 
 const SHELTER_DB = 'shelter_sh001';
 const CATALOG_DB = 'catalog';
@@ -300,14 +301,11 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 	const card = await findSessionCard(kitchen);
 	await card.getByRole('link', { name: 'เพิ่มเมนูผลิต' }).click();
 	await expect(
-		kitchen.getByRole('heading', { name: 'แผงควบคุมและจัดสรรเครื่องครัวภัยพิบัติ' })
+		kitchen.getByRole('heading', { name: 'ครัวศูนย์พักพิง วางแผนและติดตามมื้ออาหาร' })
 	).toBeVisible({ timeout: 15_000 });
 	await expect(kitchen.getByText(SESSION_NAME)).toBeVisible();
 
-	const recipeSelect = kitchen.locator('select');
-	const option = recipeSelect.locator('option', { hasText: RECIPE });
-	await expect(option).toHaveCount(1, { timeout: 15_000 });
-	await recipeSelect.selectOption((await option.getAttribute('value')) ?? '');
+	await pickRecipe(kitchen, RECIPE);
 	const menuLabel = kitchen.getByPlaceholder(/ข้าวต้มไก่ฮาลาล/);
 	await expect(menuLabel).toHaveValue(RECIPE);
 	await menuLabel.fill(batch.label);
@@ -329,12 +327,12 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 		hasText: '2. คำนวณวัตถุดิบและยอดในคลัง'
 	});
 	const rows = bom.getByRole('row');
-	await expect(rows.filter({ hasText: RICE })).toContainText('พร้อม', { timeout: 15_000 });
-	await expect(rows.filter({ hasText: CHICKEN })).toContainText('ของในคลังไม่พอ');
+	await expect(rows.filter({ hasText: RICE })).toContainText('เพียงพอ', { timeout: 15_000 });
+	await expect(rows.filter({ hasText: CHICKEN })).toContainText(/ขาด \d/);
 
 	// Delete every ingredient the warehouse cannot cover, so the ticket only asks for what's in
 	// stock (the warehouse could also allocate 0 for it, but this journey keeps every line filled).
-	const deleteButtons = rows.filter({ hasText: 'ของในคลังไม่พอ' });
+	const deleteButtons = rows.filter({ hasText: /ขาด \d/ });
 	while ((await deleteButtons.count()) > 0) {
 		await deleteButtons.first().getByRole('button', { name: 'ลบวัตถุดิบนี้' }).click();
 		await expect(deleteButtons.first())
@@ -342,7 +340,7 @@ async function planBatch(kitchen: Page, batch: Batch): Promise<void> {
 			.catch(() => {});
 	}
 	await expect(rows.filter({ hasText: CHICKEN })).toHaveCount(0);
-	await expect(rows.filter({ hasText: RICE })).toContainText('พร้อม');
+	await expect(rows.filter({ hasText: RICE })).toContainText('เพียงพอ');
 
 	await kitchen.getByRole('button', { name: 'สร้างใบเบิกวัตถุดิบ' }).click();
 	await expect(toast(kitchen, /เปิดตั๋วเบิกวัตถุดิบ \S+ แล้ว/).last()).toBeVisible({
@@ -431,7 +429,7 @@ async function receiveIngredients(kitchen: Page, batch: Batch): Promise<void> {
 	});
 	await kitchen.getByRole('button', { name: 'ยืนยันรับวัตถุดิบ', exact: true }).click();
 	await expect(toast(kitchen, /ยืนยันรับวัตถุดิบแล้ว/)).toBeVisible({ timeout: 15_000 });
-	await expect(kitchen.getByText('วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว')).toBeVisible();
+	await expect(kitchen.getByText('วัตถุดิบพร้อมประกอบอาหารแล้ว')).toBeVisible();
 }
 
 /** Kitchen: open the batch from the session card, start cooking and record the yield. */
@@ -442,7 +440,7 @@ async function cookBatch(kitchen: Page, batch: Batch): Promise<void> {
 	await expect(plan).toContainText('วัตถุดิบพร้อมปรุง', { timeout: 15_000 });
 	await plan.getByRole('link', { name: 'จัดการ / สูตร' }).click();
 
-	await expect(kitchen.getByText('วัตถุดิบพร้อมประกอบอาหารเรียบร้อยแล้ว')).toBeVisible({
+	await expect(kitchen.getByText('วัตถุดิบพร้อมประกอบอาหารแล้ว')).toBeVisible({
 		timeout: 15_000
 	});
 	await expect(kitchen.getByText(`ตั๋ว ${batch.ticketNo}: รับวัตถุดิบแล้ว`)).toBeVisible();
@@ -553,15 +551,13 @@ test.describe(
 				await expect(manager.getByRole('heading', { name: 'รายการมื้ออาหาร' })).toBeVisible({
 					timeout: 15_000
 				});
-				await manager.getByRole('button', { name: 'สูตรอาหาร (BOM)' }).click();
+				await manager.getByRole('button', { name: 'สูตรอาหาร' }).click();
 				await expect(manager.getByRole('heading', { name: 'สูตรอาหารมาตรฐาน' })).toBeVisible({
 					timeout: 15_000
 				});
 				await manager.getByRole('button', { name: 'เพิ่มสูตรอาหาร' }).click();
 				const form = manager.getByRole('dialog');
-				await expect(
-					form.getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน (BOM)' })
-				).toBeVisible();
+				await expect(form.getByRole('heading', { name: 'เพิ่มสูตรอาหารมาตรฐาน' })).toBeVisible();
 
 				await form.getByLabel(/ชื่อสูตรอาหาร/).fill(RECIPE);
 				await form.getByRole('button', { name: 'เพิ่มวัตถุดิบ', exact: true }).first().click();
@@ -589,7 +585,7 @@ test.describe(
 				await kitchen.getByRole('button', { name: 'สร้างมื้อใหม่' }).click();
 				const dialog = kitchen.getByRole('dialog', { name: 'สร้างรอบมื้ออาหารใหม่' });
 				await dialog.getByLabel('ชื่อรอบมื้ออาหาร').fill(SESSION_NAME);
-				for (const label of ['เจ้าหน้าที่/อาสา', 'อาหารอ่อน/ผู้สูงอายุ', 'ทารก/เด็กอ่อน']) {
+				for (const label of ['เจ้าหน้าที่/อาสา', 'อาหารอ่อน/ผู้สูงอายุ', 'อาหารทารก/เด็กเล็ก']) {
 					await numberUnder(dialog, label).fill('0');
 				}
 				await numberUnder(dialog, 'อาหารทั่วไป').fill(String(REGULAR_HEADCOUNT));

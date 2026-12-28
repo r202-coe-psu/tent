@@ -1,5 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { referralSchema, referralReadSchema, isReferral } from './referral.schema';
+import {
+	capacityInputSchema,
+	medicalInputSchema,
+	resourceInputSchema,
+	referralSchema,
+	referralReadSchema,
+	isReferral,
+	referralFilterSchema,
+	referralListQuerySchema
+} from './referral.schema';
 
 // Base v1 medical-emergency doc (same shape as the existing fixtures in referral.test.ts)
 const v1Medical = {
@@ -123,5 +132,113 @@ describe('evacuee_summary last_name', () => {
 	it('still requires a first_name', () => {
 		const doc = { ...base, evacuee_summary: { first_name: '', last_name: 'ใจดี' } };
 		expect(isReferral(doc)).toBe(false);
+	});
+});
+
+describe('list filter schemas accept the tracking channel (CR-274 FR-4a, AC-3a)', () => {
+	it.each(['m5', 'tracking'])('referralFilterSchema accepts dispatch_mode %s', (mode) => {
+		expect(referralFilterSchema.parse({ dispatch_mode: mode }).dispatch_mode).toBe(mode);
+	});
+
+	it('referralListQuerySchema accepts dispatch_mode and referral_type and rejects others', () => {
+		expect(
+			referralListQuerySchema.parse({ dispatch_mode: 'tracking', referral_type: 'resource' })
+		).toMatchObject({ dispatch_mode: 'tracking', referral_type: 'resource' });
+		expect(referralListQuerySchema.safeParse({ dispatch_mode: 'phone' }).success).toBe(false);
+		expect(referralListQuerySchema.safeParse({ referral_type: 'bogus' }).success).toBe(false);
+	});
+});
+
+describe('referral input schemas — Thai validation messages (#1646)', () => {
+	const base = { evacuee_id: 'evacuee:01A', reason: '', urgency: 'normal' as const, notes: '' };
+	const messages = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
+		result.error?.issues.map((i) => i.message) ?? [];
+
+	it('reports one Thai message for an empty destination shelter, with no same-shelter text', () => {
+		const result = capacityInputSchema.safeParse({
+			...base,
+			referral_type: 'capacity',
+			to_shelter_code: ''
+		});
+
+		expect(messages(result)).toEqual(['กรุณากรอกเหตุผลการส่งต่อ', 'กรุณาเลือกศูนย์ปลายทาง']);
+	});
+
+	it('reports a Thai format message for a malformed shelter code', () => {
+		const result = capacityInputSchema.safeParse({
+			...base,
+			reason: 'เต็ม',
+			referral_type: 'capacity',
+			to_shelter_code: 'XX1'
+		});
+
+		expect(messages(result)).toEqual(['รหัสศูนย์ไม่ถูกต้อง']);
+	});
+
+	it('accepts widened shelter codes and rejects lowercase ones, like the shared shelter code', () => {
+		const parse = (code: string) =>
+			capacityInputSchema.safeParse({
+				...base,
+				reason: 'เต็ม',
+				referral_type: 'capacity',
+				to_shelter_code: code
+			});
+
+		expect(parse('SH1000').success).toBe(true);
+		expect(messages(parse('sh001'))).toEqual(['รหัสศูนย์ไม่ถูกต้อง']);
+	});
+
+	it('names the missing organisation per type, in Thai', () => {
+		const resource = resourceInputSchema.safeParse({
+			...base,
+			reason: 'x',
+			referral_type: 'resource',
+			to_org: { name: '' }
+		});
+		const medical = medicalInputSchema.safeParse({
+			...base,
+			reason: 'x',
+			referral_type: 'medical-emergency',
+			to_org: { name: '' }
+		});
+
+		expect(messages(resource)).toEqual(['กรุณากรอกชื่อหน่วยงานปลายทาง']);
+		expect(messages(medical)).toEqual(['กรุณากรอกชื่อสถานพยาบาลปลายทาง']);
+	});
+
+	it('treats whitespace-only reason and organisation names as empty', () => {
+		const resource = resourceInputSchema.safeParse({
+			...base,
+			reason: '   ',
+			referral_type: 'resource',
+			to_org: { name: '  ' }
+		});
+		const medical = medicalInputSchema.safeParse({
+			...base,
+			reason: 'x',
+			referral_type: 'medical-emergency',
+			to_org: { name: '  ' }
+		});
+
+		expect(messages(resource)).toEqual([
+			'กรุณากรอกเหตุผลการส่งต่อ',
+			'กรุณากรอกชื่อหน่วยงานปลายทาง'
+		]);
+		expect(messages(medical)).toEqual(['กรุณากรอกชื่อสถานพยาบาลปลายทาง']);
+	});
+
+	it('uses Thai for the length limits', () => {
+		const result = resourceInputSchema.safeParse({
+			...base,
+			reason: 'ก'.repeat(2001),
+			notes: 'ก'.repeat(2001),
+			referral_type: 'resource',
+			to_org: { name: 'หน่วยงาน' }
+		});
+
+		expect(messages(result)).toEqual([
+			'เหตุผลต้องไม่เกิน 2000 ตัวอักษร',
+			'หมายเหตุต้องไม่เกิน 2000 ตัวอักษร'
+		]);
 	});
 });

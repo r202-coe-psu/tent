@@ -14,12 +14,15 @@ import {
 	type PeopleDoc
 } from '$lib/features/people/domain/people';
 import { generatePersonProfile, nextHouseholdSize, type initStagingFaker } from './people-faker';
+import { seedEvacueeId, type SeedIdKind } from './seed-ulid';
 
 export type PeopleBuildConfig = {
 	shelterCode: string;
-	/** Doc id prefix after the type, e.g. `seed-st` or `seed-bulk`. */
+	/** Household / movement id prefix after the type, e.g. `seed-st` or `seed-bulk`. */
 	idPrefix: string;
-	/** Zero-padding of the running evacuee / household number in ids. */
+	/** Reserved ULID window evacuee ids are minted in (#1678): `evacuee:{ULID}`, not prefixed. */
+	idKind: SeedIdKind;
+	/** Zero-padding of the running evacuee / household number in household and movement ids. */
 	padWidth: number;
 	zones: string[];
 	faker: ReturnType<typeof initStagingFaker>;
@@ -60,13 +63,13 @@ function buildStay(
 	zone: string,
 	transferDestCode: string,
 	ctx: AuthorContext,
-	evId: string
+	seq: string
 ): { evacuee: Evacuee; movements: Movement[] } {
 	const movements: Movement[] = [];
 	if (!needsCheckIn(status) && !needsCheckOut(status)) return { evacuee, movements };
 
 	const record = (suffix: string, movement: Movement) => {
-		movements.push({ ...movement, _id: `movement:${evId}-${suffix}` });
+		movements.push({ ...movement, _id: `movement:${seq}-${suffix}` });
 		evacuee = applyMovementToStay(evacuee, movements[movements.length - 1]);
 	};
 
@@ -125,10 +128,12 @@ export function buildPeople(
 	stopAt: number,
 	total: number
 ): PeopleBuildResult {
-	const { faker, idPrefix, padWidth, zones } = config;
+	const { faker, idPrefix, idKind, padWidth, zones } = config;
 	const ctx: AuthorContext = { shelterCode: config.shelterCode, createdBy: 'seed' };
 	const codeSlug = config.shelterCode.toLowerCase();
-	const evIdFor = (i: number) => `${idPrefix}:${codeSlug}:${pad(i, padWidth)}`;
+	// Movement ids keep the readable prefixed sequence; evacuee ids are ULIDs (#1678).
+	const seqFor = (i: number) => `${idPrefix}:${codeSlug}:${pad(i, padWidth)}`;
+	const evacueeIdFor = (i: number) => seedEvacueeId(idKind, config.shelterCode, i);
 	const globalOffset = config.globalOffset ?? 0;
 	const docs: PeopleDoc[] = [];
 
@@ -148,7 +153,7 @@ export function buildPeople(
 					community: head.communityLabel,
 					// housing_type persists stable CR-112 codes (= seed keys), not ULID item codes
 					housing_type: head.housingTypeKey,
-					head_evacuee_id: `evacuee:${evIdFor(personIndex)}`,
+					head_evacuee_id: evacueeIdFor(personIndex),
 					pets:
 						faker.datatype.boolean({ probability: 0.12 }) && config.allowPets
 							? [{ species: faker.helpers.arrayElement(['dog', 'cat'] as const), count: 1 }]
@@ -169,7 +174,6 @@ export function buildPeople(
 		for (let j = 0; j < profiles.length; j++) {
 			const p = profiles[j];
 			const localIdx = personIndex + j;
-			const evId = evIdFor(localIdx);
 			const vg = p.vgKeys.map(config.vulnerableGroupCode);
 			const zone = zones[localIdx % zones.length];
 
@@ -196,10 +200,17 @@ export function buildPeople(
 					ctx,
 					null
 				),
-				_id: `evacuee:${evId}`
+				_id: evacueeIdFor(localIdx)
 			};
 
-			const stay = buildStay(evacuee, p.status, zone, config.transferDestCode, ctx, evId);
+			const stay = buildStay(
+				evacuee,
+				p.status,
+				zone,
+				config.transferDestCode,
+				ctx,
+				seqFor(localIdx)
+			);
 			docs.push(...stay.movements, stay.evacuee);
 		}
 

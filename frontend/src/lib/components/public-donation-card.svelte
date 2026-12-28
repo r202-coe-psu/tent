@@ -24,7 +24,11 @@
 	const targetHref = $derived(item.href || `/donations?shelter=${item.id}`);
 	const isEn = $derived(langState.current === 'en');
 	const displayStatus = $derived(
-		isEn ? (item.status === 'วิกฤติ' ? 'Critical' : item.status) : item.status
+		isEn
+			? item.status === 'วิกฤต' || item.status === 'วิกฤติ'
+				? 'Critical'
+				: item.status
+			: item.status
 	);
 </script>
 

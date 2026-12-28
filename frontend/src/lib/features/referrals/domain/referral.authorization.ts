@@ -126,6 +126,33 @@ export function referralTypesForRoles(
 	return [];
 }
 
+/** Types the referral list shows when no `referral_type` is asked for (CR-274 FR-4a, D-1e). */
+export const DEFAULT_LIST_REFERRAL_TYPES: readonly ReferralType[] = [
+	'medical-emergency',
+	'capacity'
+];
+
+/** Only `medical-emergency` referrals carry a channel (`dispatch_mode`). */
+const CHANNEL_REFERRAL_TYPES: readonly ReferralType[] = ['medical-emergency'];
+
+/**
+ * Referral types one list request may return (CR-274 FR-4a): the requested type (default
+ * {@link DEFAULT_LIST_REFERRAL_TYPES}) intersected with what the role may see (`null` = all), and
+ * with `medical-emergency` when a channel is asked for. `[]` = the answer is an empty list.
+ */
+export function listReferralTypes(input: {
+	requested?: ReferralType;
+	allowed: readonly ReferralType[] | null;
+	withChannel: boolean;
+}): ReferralType[] {
+	const requested = input.requested ? [input.requested] : DEFAULT_LIST_REFERRAL_TYPES;
+	return requested.filter(
+		(type) =>
+			(input.allowed === null || input.allowed.includes(type)) &&
+			(!input.withChannel || CHANNEL_REFERRAL_TYPES.includes(type))
+	);
+}
+
 /** True when the caller may create or act on a referral of `type` in `shelterCode`. */
 export function canManageReferralType(
 	roles: readonly string[],

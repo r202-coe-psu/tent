@@ -63,7 +63,7 @@ def _couch(docs_by_db, *, registry=None, put=None):
         registry if registry is not None else [{"type": "shelter", "code": "SH001"}]
     )
 
-    async def iter_all_docs(database):
+    async def iter_all_docs(database, *, prefix=None):
         rows = registry if database == "registry" else docs_by_db.get(database, [])
         for doc in rows:
             yield doc
@@ -156,7 +156,7 @@ async def test_reads_all_documents_before_writing_any():
     """Writing mid-iteration would shift the _all_docs pages under the sweep."""
     order: list[str] = []
 
-    async def iter_all_docs(database):
+    async def iter_all_docs(database, *, prefix=None):
         if database == "registry":
             yield {"type": "shelter", "code": "SH001"}
             return

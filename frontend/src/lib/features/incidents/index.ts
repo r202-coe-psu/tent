@@ -31,6 +31,8 @@ export {
 	isTerminalStatus,
 	nextIncidentNo,
 	sortIncidents,
+	incidentsInvolvingEvacuee,
+	EVACUEE_INCIDENT_ROLE_LABELS,
 	filterIncidents,
 	INCIDENT_STAFF_CAPABILITIES,
 	countIncidentsByStatus
@@ -48,7 +50,9 @@ export type {
 	IncidentCreateInput,
 	IncidentCreateData,
 	IncidentFilter,
-	IncidentStatusFilter
+	IncidentStatusFilter,
+	EvacueeIncidentRole,
+	EvacueeIncidentRow
 } from './domain/incident';
 export {
 	INCIDENT_TRANSITIONS,
@@ -93,3 +97,4 @@ export type { IncidentAction } from './application/queries';
 export { default as IncidentList } from './ui/incident-list.svelte';
 export { default as IncidentCreateForm } from './ui/incident-create-form.svelte';
 export { default as IncidentDetail } from './ui/incident-detail.svelte';
+export { default as EvacueeIncidentsPanel } from './ui/evacuee-incidents-panel.svelte';

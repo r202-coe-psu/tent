@@ -244,7 +244,9 @@ test.describe('Donation multi drop-off points (CR-206, A2)', { tag: ['@donation'
 		expect(body.status).toBe('verifying');
 		expect(body.items).toEqual([{ drop_off_point_id: GYM.id, review_status: 'approved' }]);
 
-		await expect(page.getByRole('heading', { name: 'สำเร็จ! ตั๋วบริจาคของคุณ' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'สำเร็จ! ใบยืนยันการบริจาคของคุณ' })
+		).toBeVisible();
 		await expect(page.getByTestId('drop-off-group')).toHaveCount(1);
 		await expect(groupOf(page, GYM)).toContainText(needA.name);
 

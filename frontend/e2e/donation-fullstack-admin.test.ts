@@ -20,6 +20,7 @@ import {
 	openBackOffice,
 	openNeed,
 	openSlots,
+	pickTime,
 	provisionShelter,
 	shelterDb,
 	slotRow,
@@ -148,7 +149,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await clearSession(page);
 			// Opening the line proves it is bookable at THIS shelter, not just listed somewhere.
 			await openNeed(page, shelter, CAMPAIGN_ITEM);
-			await expect(page.getByRole('textbox', { name: 'ประเภทสิ่งของ' })).toHaveValue(CAMPAIGN_ITEM);
+			await expect(page.getByRole('textbox', { name: 'ชื่อสิ่งของ' })).toHaveValue(CAMPAIGN_ITEM);
 
 			// ── Edit the target ─────────────────────────────────────────────────────
 			await openBackOffice(page, staff);
@@ -163,16 +164,19 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await expect.poll(async () => Number((await boardLine(request))?.qty_needed), SYNC).toBe(25);
 
 			// ── Hide from the public home ───────────────────────────────────────────
-			await row.getByRole('button', { name: 'กำลังโชว์บนหน้าเว็บ' }).click();
+			const showOnWeb = row.getByRole('switch', { name: 'แสดงบนหน้าเว็บสาธารณะ' });
+			await expect(showOnWeb).toBeChecked();
+			await showOnWeb.click();
 			await expect(page.getByText(`ซ่อน "${CAMPAIGN_ITEM}" จากหน้าแรก`)).toBeVisible();
 			await expect.poll(async () => await boardLine(request), SYNC).toBeUndefined();
 			// …and back, so the cut-off below has a public line to close.
-			await row.getByRole('button', { name: 'ซ่อนจากหน้าเว็บ' }).click();
+			await expect(showOnWeb).not.toBeChecked();
+			await showOnWeb.click();
 			await expect.poll(async () => (await boardLine(request))?.status, SYNC).toBe('open');
 
 			// ── Force cut-off needs a reason ────────────────────────────────────────
-			await row.getByRole('button', { name: 'Force Cut-off' }).click();
-			const dialog = page.getByRole('dialog', { name: 'ปิดรับบริจาคด่วน (Force Cut-off)' });
+			await row.getByRole('button', { name: 'ปิดรับบริจาคด่วน' }).click();
+			const dialog = page.getByRole('dialog', { name: 'ปิดรับบริจาคด่วน' });
 			const confirm = dialog.getByRole('button', { name: 'ยืนยันปิดรับ' });
 			await expect(confirm).toBeDisabled();
 			await dialog.getByRole('textbox', { name: 'เหตุผลการปิดรับ *' }).fill(`คลังเต็ม ${RUN_ID}`);
@@ -185,7 +189,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await expect(cells.nth(4)).toHaveText(/^\s*0\s*กระป๋อง\s*$/);
 
 			// ── Reopen: no reason asked ─────────────────────────────────────────────
-			await row.getByRole('button', { name: 'เปิดรับบริจาค (Restore)' }).click();
+			await row.getByRole('button', { name: 'เปิดรับบริจาคอีกครั้ง' }).click();
 			await expect(page.getByText(`เปิดรับบริจาคสำหรับ "${CAMPAIGN_ITEM}" อีกครั้ง`)).toBeVisible();
 			await expect.poll(async () => (await boardLine(request))?.status, SYNC).toBe('open');
 		});
@@ -352,9 +356,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			const newTo = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
 			const note = `ประตู 2 (e2e ${RUN_ID})`;
 			const dialog = await openEditDialog(page, original);
-			const to = dialog.locator('#edit-slot-to');
-			await to.fill(newTo);
-			await expect(to).toHaveValue(newTo);
+			await pickTime(page, '#edit-slot-to', newTo);
 			const capacity = dialog.locator('#edit-slot-capacity');
 			await capacity.fill('2');
 			await expect(capacity).toHaveValue('2');
@@ -379,8 +381,8 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await expect(edited).toContainText('ไม่จำกัด');
 
 			// Same start again → refused; still one row for it.
-			await page.locator('#slot-from').fill(CAPPED.from);
-			await page.locator('#slot-to').fill(CAPPED.to);
+			await pickTime(page, '#slot-from', CAPPED.from);
+			await pickTime(page, '#slot-to', CAPPED.to);
 			await page.getByRole('button', { name: 'เพิ่มช่วงเวลา' }).click();
 			await expect(page.getByText(`มีช่วงเวลา ${CAPPED.from} ของวันนี้อยู่แล้ว`)).toBeVisible();
 			await expect(edited).toHaveCount(1);
@@ -435,20 +437,23 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			).toHaveCount(5);
 		});
 
-		test('empty add form is refused with the reason, not raw validation JSON', async ({ page }) => {
+		test('invalid add form is refused with the reason, not raw validation JSON', async ({
+			page
+		}) => {
 			await openQueue(page, 'รถศูนย์ไปรับ');
 			const add = page.getByRole('button', { name: 'เพิ่มช่วงเวลา' });
 			const toast = page.locator('[data-sonner-toast]').last();
 
-			await page.locator('#slot-from').fill('');
-			await page.locator('#slot-to').fill('');
+			// The picker cannot be emptied, so the bad input left is an end before the start.
+			await pickTime(page, '#slot-from', '10:00');
+			await pickTime(page, '#slot-to', '09:00');
 			await add.click();
-			await expect(toast).toContainText('เวลาเริ่มต้องเป็นรูปแบบ HH:mm');
+			await expect(toast).toContainText('เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
 			await expect(toast).not.toContainText('[');
 
 			// Times fine, but a truck window needs a trip count.
-			await page.locator('#slot-from').fill('09:00');
-			await page.locator('#slot-to').fill('10:00');
+			await pickTime(page, '#slot-from', '09:00');
+			await pickTime(page, '#slot-to', '10:00');
 			await add.click();
 			await expect(page.getByText('คิวรถไปรับต้องกำหนดจำนวนเที่ยว')).toBeVisible();
 		});
@@ -479,9 +484,9 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 	test.describe('scan station walk-in', () => {
 		test('counter walk-in goes straight to received with a ledger row', async ({ page }) => {
 			await openBackOffice(page, staff);
-			await page.getByRole('button', { name: 'ลงทะเบียน Walk-in' }).click();
+			await page.getByRole('button', { name: 'รับบริจาคหน้าเคาน์เตอร์' }).click();
 			await expect(
-				page.getByRole('heading', { name: 'บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์ (Walk-in Register)' })
+				page.getByRole('heading', { name: 'บันทึกข้อมูลบริจาคหน้าเคาน์เตอร์' })
 			).toBeVisible();
 
 			const save = page.getByRole('button', { name: 'บันทึกและตรวจรับพัสดุ' });

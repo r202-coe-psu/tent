@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js';
 import { isLotExpired, type StockLotBalance } from '$lib/features/operations';
-import { addQty, parseQty, persistQty, qtyGt, qtyGte, subQty } from '$lib/utils/qty';
+import { addQty, parseQty, persistQty, qtyGt, qtyGte, qtyIsZero, subQty } from '$lib/utils/qty';
 
 /**
  * Demand vs stock for one-time items (`distribution_type = one_time`), per CR-236 (#1190). Pure: the people base (`countShelterPeople`, CR-223),
@@ -14,7 +14,8 @@ export interface OneTimeDemandItem {
 	base_unit?: string;
 	unit?: string;
 	distribution_type?: string;
-	qty_per_person?: number | null;
+	/** qty_str (schema_v 7, CR-278) or a number from a doc up to schema_v 6. */
+	qty_per_person?: string | number | null;
 	deactivated?: boolean;
 	merged_into?: string;
 	storage_type?: string;
@@ -110,6 +111,22 @@ export interface BuildOneTimeDemandInput {
 }
 
 const ZERO = '0';
+
+/**
+ * `qty_per_person` as a Decimal, or null when it is not configured: unset, empty, not a number,
+ * or zero in either shape (`0`, `"0"`, `"0.0"`). CR-278 FR-7 — a truthiness check would read the
+ * string `"0"` as set and make the demand 0.
+ */
+function configuredQtyPerPerson(value: OneTimeDemandItem['qty_per_person']): Decimal | null {
+	if (value === undefined || value === null || value === '') return null;
+	try {
+		// FR-8 (CR-236): a number goes in through its string form, never as a float.
+		const qty = parseQty(typeof value === 'number' ? String(value) : value.trim());
+		return qtyIsZero(qty) ? null : qty;
+	} catch {
+		return null;
+	}
+}
 
 function demandStatus(available: string, demand: string): OneTimeDemandStatus {
 	if (qtyGte(available, demand)) return 'enough';
@@ -234,11 +251,10 @@ export function buildOneTimeDemandRows(input: BuildOneTimeDemandInput): OneTimeD
 	}
 
 	return input.items.filter(isActiveOneTime).map((item) => {
-		// FR-2: unset or 0 means "not configured" -> 1. FR-8: number -> Decimal via its string form.
-		const qtyPerPersonMissing = !item.qty_per_person;
-		const perPerson = qtyPerPersonMissing
-			? new Decimal(1)
-			: new Decimal(String(item.qty_per_person));
+		// FR-2: unset or 0 means "not configured" -> 1.
+		const configured = configuredQtyPerPerson(item.qty_per_person);
+		const qtyPerPersonMissing = configured === null;
+		const perPerson = configured ?? new Decimal(1);
 		// Someone who already got a one-time item does not need it again.
 		const receivedBreakdown = input.receivedByItem?.get(item._id) ?? NO_RECEIVED;
 		const received = Math.min(

@@ -2,7 +2,8 @@
  * Mocked staff shell + referral BFF for the @regression referral suites.
  *
  * Nothing here touches CouchDB: the session check and the CouchDB reads the page
- * makes (registry / evacuee lists, _changes) are answered by `page.route`, and the
+ * makes (registry / evacuee lists, evacuee `_find` search, _changes) are answered by
+ * `page.route`, and the
  * `/api/back-office/referral*` BFF is served from an in-test store. Fixtures are
  * schema-valid (`referralReadSchema`), otherwise `list()` silently drops rows.
  */
@@ -131,6 +132,9 @@ export async function mockStaffSession(
 				json: { results: [], last_seq: 'now', pending: 0 }
 			});
 		}
+		if (req.method() === 'POST' && path.endsWith('/_find')) {
+			return route.fulfill({ headers: cors, json: findResponse(req.postDataJSON(), evacuees) });
+		}
 		return route.fulfill({
 			headers: cors,
 			json: couchReadResponse(path, new URL(req.url()).searchParams, evacuees)
@@ -175,6 +179,22 @@ function couchReadResponse(
 	}
 	return { total_rows: 0, offset: 0, rows: [], docs: [] };
 }
+
+/**
+ * Mango `_find` for the evacuee picker's server search (#555). Every evacuee clause gets the
+ * whole roster in one page with no bookmark; the client post-filters by the query, so only
+ * matching names reach the table. Any other `_find` is empty.
+ */
+function findResponse(
+	body: { selector?: { type?: unknown }; limit?: number } | null,
+	evacuees: Record<string, unknown>[]
+): Record<string, unknown> {
+	if (body?.selector?.type !== 'evacuee') return { docs: [] };
+	return { docs: evacuees.slice(0, body.limit ?? evacuees.length) };
+}
+
+/** Referral statuses that no longer block a new referral (FR-002), as in the BFF. */
+const INACTIVE_STATUSES = ['closed', 'rejected'];
 
 /**
  * Mirror of the BFF list contract: filter by direction/status (relative to `shelter_code`),
@@ -227,6 +247,9 @@ let createdCount = 0;
 /** Serve the referral BFF from `store`. Records every non-GET request in `store.writes`. */
 export async function mockReferralApi(page: Page, store: ReferralStore): Promise<void> {
 	page.on('request', (req) => {
+		const { pathname } = new URL(req.url());
+		// The active lookup is a POST only to keep ids out of the URL; it writes nothing.
+		if (pathname === '/api/back-office/referral/active') return;
 		if (req.method() !== 'GET' && req.url().includes('/api/back-office/referral')) {
 			store.writes.push(`${req.method()} ${new URL(req.url()).pathname}`);
 		}
@@ -267,6 +290,16 @@ export async function mockReferralApi(page: Page, store: ReferralStore): Promise
 				if (store.pageFail && new URL(req.url()).searchParams.has('bookmark'))
 					return route.fulfill({ status: 500, json: { error: 'mock page failure' } });
 				return route.fulfill({ json: listPage(store, new URL(req.url()).searchParams) });
+			}
+			if (path === '/api/back-office/referral/active') {
+				if (req.method() !== 'POST') return route.fallback();
+				const { evacuee_ids } = req.postDataJSON() as { evacuee_ids: string[] };
+				const active = new Set(
+					Object.values(store.referrals)
+						.filter((r) => !INACTIVE_STATUSES.includes(r.status))
+						.map((r) => r.evacuee_id)
+				);
+				return route.fulfill({ json: { evacuee_ids: evacuee_ids.filter((id) => active.has(id)) } });
 			}
 			if (path === '/api/back-office/referral/bulk-transition') {
 				if (req.method() !== 'POST') return route.fallback();

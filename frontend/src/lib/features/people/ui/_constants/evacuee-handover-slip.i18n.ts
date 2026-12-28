@@ -1,7 +1,8 @@
 export const EVACUEE_HANDOVER_SLIP_I18N = {
 	th: {
-		title: 'ใบส่งตัวผู้พักพิง (Handover Slip)',
+		title: 'ใบส่งตัวผู้พักพิง',
 		subtitle: 'ส่งต่อจุดคัดกรองสุขภาพ',
+		route: 'จุดลงทะเบียน → จุดคัดกรองสุขภาพ',
 		name: 'ชื่อ-นามสกุล',
 		nickname: 'ชื่อเล่น',
 		idNumber: 'เลขประจำตัวประชาชน / บัตรยืนยันตัวตน',
@@ -9,10 +10,10 @@ export const EVACUEE_HANDOVER_SLIP_I18N = {
 		noPhone: 'ไม่มีเบอร์โทรศัพท์',
 		specialNeeds: 'กลุ่มเปราะบางและความต้องการพิเศษ',
 		noSpecialNeeds: 'ไม่มี',
-		ewarSymptoms: 'อาการเฝ้าระวังที่พบเบื้องต้น (EWAR)',
+		ewarSymptoms: 'อาการเฝ้าระวังที่พบเบื้องต้น',
 		noSymptoms: 'ไม่มีอาการป่วย',
 		status: 'สถานะ',
-		statusArriving: 'รอตรวจคัดกรอง (Arriving)',
+		statusArriving: 'รอตรวจคัดกรอง',
 		scanInstruction: 'เจ้าหน้าที่แพทย์สแกน QR Code นี้เพื่อเปิดหน้าคัดกรองสุขภาพทันที',
 		deepLink: 'ลิงก์ระบบคัดกรอง',
 		print: 'พิมพ์ใบนำทาง',
@@ -24,6 +25,7 @@ export const EVACUEE_HANDOVER_SLIP_I18N = {
 	en: {
 		title: 'Evacuee Handover Slip',
 		subtitle: 'Hand over from the registration desk to the health screening desk',
+		route: 'Registration → Health screening',
 		name: 'Full Name',
 		nickname: 'Nickname',
 		idNumber: 'Citizen ID / Person ID',

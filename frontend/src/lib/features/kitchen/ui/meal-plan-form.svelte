@@ -334,7 +334,7 @@
 		<Dialog.Header>
 			<Dialog.Title>
 				{#if sourceMode === 'recipe'}
-					{isEdit ? 'แก้ไขแผนจากสูตรมาตรฐาน (BOM)' : 'สร้างแผนจากสูตรมาตรฐาน (BOM)'}
+					{isEdit ? 'แก้ไขแผนจากสูตรมาตรฐาน' : 'สร้างแผนจากสูตรมาตรฐาน'}
 				{:else if sourceMode === 'custom'}
 					{isEdit ? 'แก้ไขแผนแบบกำหนดสูตรเอง' : 'สร้างแผนแบบกำหนดสูตรเอง'}
 				{:else}
@@ -344,7 +344,7 @@
 			<Dialog.Description>
 				คำนวณรายการวัตถุดิบอัตโนมัติจากยอดผู้พักพิงจริง ×
 				{#if sourceMode === 'recipe'}
-					สูตรมาตรฐาน (BOM)
+					สูตรมาตรฐาน
 				{:else if sourceMode === 'custom'}
 					วัตถุดิบที่กำหนดเอง
 				{:else}
@@ -472,12 +472,12 @@
 
 			{#if sourceMode === 'recipe' && !isLockedEdit}
 				<div class="space-y-1.5">
-					<Label for="mp-recipe">สูตรมาตรฐาน (จากฐานสูตร BOM)</Label>
+					<Label for="mp-recipe">สูตรมาตรฐาน (จากฐานสูตรอาหาร)</Label>
 					{#if recipes.isPending}
 						<p class="text-xs text-muted-foreground">กำลังโหลดสูตร...</p>
 					{:else if !validRecipes.length}
 						<p class="text-xs text-destructive">
-							ยังไม่มีสูตรในฐานสูตร BOM — สร้างที่หน้า "ฐานสูตร BOM" ก่อน
+							ยังไม่มีสูตรในฐานสูตรอาหาร — สร้างที่หน้า "ฐานสูตรอาหาร" ก่อน
 						</p>
 					{:else}
 						<select

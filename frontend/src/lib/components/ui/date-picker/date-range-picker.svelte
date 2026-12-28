@@ -1,10 +1,11 @@
 <script lang="ts">
 	import CalendarIcon from '@lucide/svelte/icons/calendar';
-	import { DateFormatter, parseDate, type DateValue } from '@internationalized/date';
+	import { parseDate, type DateValue } from '@internationalized/date';
 	import type { DateRange } from 'bits-ui';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { RangeCalendar } from '$lib/components/ui/range-calendar/index.js';
 	import * as Popover from '$lib/components/ui/popover/index.js';
+	import { formatThaiShortDate } from '$lib/utils/date';
 	import { cn } from '$lib/utils/shadcn.js';
 
 	let {
@@ -30,12 +31,6 @@
 		onRangeChange?: (next: { from: string; to: string }) => void;
 	} = $props();
 
-	const df = new DateFormatter('th-TH', {
-		day: 'numeric',
-		month: 'short',
-		year: 'numeric'
-	});
-
 	let open = $state(false);
 	/** In-progress pick (start chosen, end pending). Cleared when props update or popover closes. */
 	let draft = $state<DateRange | undefined>();
@@ -58,10 +53,10 @@
 
 	const label = $derived.by(() => {
 		if (range.start && range.end) {
-			return `${df.format(range.start.toDate('Asia/Bangkok'))} – ${df.format(range.end.toDate('Asia/Bangkok'))}`;
+			return `${formatThaiShortDate(range.start.toString())} – ${formatThaiShortDate(range.end.toString())}`;
 		}
 		if (range.start) {
-			return `${df.format(range.start.toDate('Asia/Bangkok'))} – …`;
+			return `${formatThaiShortDate(range.start.toString())} – …`;
 		}
 		return placeholder;
 	});

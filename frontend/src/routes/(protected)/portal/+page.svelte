@@ -14,7 +14,7 @@
 		isSelectionProvisional
 	} from '$lib/stores/shelter.svelte';
 	import { endpointStore } from '$lib/stores/endpoint.svelte';
-	import { useShelters } from '$lib/features/shelters';
+	import { useDeletedShelterCodes, useShelters } from '$lib/features/shelters';
 	import {
 		isSystemAdmin,
 		roleDisplayLabel,
@@ -30,7 +30,7 @@
 		type PortalFeatures,
 		type PortalPreviewState
 	} from '$lib/features/portal';
-	import { MyCardDialog } from '$lib/features/me';
+	import { MyAccessNotice, MyCardDialog, holdsNoShelterRole } from '$lib/features/me';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
 	import * as Select from '$lib/components/ui/select';
@@ -44,6 +44,7 @@
 	const isSA = $derived(isSystemAdmin(roles));
 	// Query shelters
 	const sheltersQuery = useShelters();
+	const deletedCodesQuery = useDeletedShelterCodes();
 	const userShelterCodes = $derived(shelterCodesFromRoles(roles));
 	const allowedShelters = $derived(
 		sheltersQuery.data?.filter((s) => isSA || userShelterCodes.includes(s.code)) ?? []
@@ -75,6 +76,7 @@
 			listLoaded: sheltersQuery.isSuccess,
 			allowedCodes: allowedShelters.map((s) => s.code),
 			userShelterCodes,
+			deletedCodes: deletedCodesQuery.data ?? [],
 			isSystemAdmin: isSA
 		})
 	);
@@ -124,6 +126,10 @@
 		return labels.length > 0 ? labels : [t.generalUserRole];
 	});
 </script>
+
+{#snippet accessNotice()}
+	<MyAccessNotice />
+{/snippet}
 
 <svelte:head>
 	<title>SmartShelter</title>
@@ -270,6 +276,7 @@
 				selectedShelterCode={selectedCode}
 				features={menu.features}
 				{username}
+				emptyNotice={authStore.user && holdsNoShelterRole(roles) ? accessNotice : undefined}
 			/>
 		</main>
 	</div>

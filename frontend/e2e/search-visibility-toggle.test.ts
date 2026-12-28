@@ -101,7 +101,16 @@ test.describe('Search visibility toggle', { tag: ['@critical'] }, () => {
 
 		const toggle = page.getByRole('switch', { name: 'แสดงในระบบค้นหาญาติ' });
 		const dialog = page.getByRole('alertdialog');
-		await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(memberId)}`);
+		// #1646: the switch lives in the "ความยินยอม" tab of the profile.
+		const openConsentTab = async () => {
+			await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(memberId)}`);
+			// The profile is client-rendered: wait for it before clicking, then confirm the tab took.
+			await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 30_000 });
+			const consentTab = page.getByRole('tab', { name: 'ความยินยอม', exact: true });
+			await consentTab.click();
+			await expect(consentTab).toHaveAttribute('aria-selected', 'true');
+		};
+		await openConsentTab();
 		await expect(toggle).toBeChecked();
 
 		await toggle.click();
@@ -133,7 +142,7 @@ test.describe('Search visibility toggle', { tag: ['@critical'] }, () => {
 		await hit.getByRole('button', { name: 'เพิ่มสมาชิก' }).click();
 		await expect(hit.getByRole('button', { name: 'เพิ่มแล้ว ✓' })).toBeDisabled();
 
-		await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(memberId)}`);
+		await openConsentTab();
 		await expect(toggle).not.toBeChecked();
 		await toggle.click();
 		await dialog.getByRole('button', { name: 'ยืนยัน', exact: true }).click();

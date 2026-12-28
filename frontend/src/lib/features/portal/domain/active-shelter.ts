@@ -17,6 +17,11 @@ export type ResolveActiveShelterInput = {
 	allowedCodes: readonly string[];
 	/** Shelter codes carried by the user's roles (`shelter:{code}`). */
 	userShelterCodes: readonly string[];
+	/**
+	 * Codes of deleted shelters (CR-277 FR-4). A role on a deleted shelter stays until restore or
+	 * hard delete, but it is never a fallback pick. Unknown yet = `[]`.
+	 */
+	deletedCodes?: readonly string[];
 	isSystemAdmin: boolean;
 };
 
@@ -39,9 +44,11 @@ export function resolveActiveShelter({
 	currentProvisional,
 	listLoaded,
 	allowedCodes,
-	userShelterCodes,
+	userShelterCodes: roleCodes,
+	deletedCodes = [],
 	isSystemAdmin
 }: ResolveActiveShelterInput): ActiveShelterChoice {
+	const userShelterCodes = roleCodes.filter((c) => !deletedCodes.includes(c));
 	const remembered = currentProvisional ? undefined : current;
 	if (!isSystemAdmin && userShelterCodes.length === 0) {
 		return { code: undefined, provisional: false };

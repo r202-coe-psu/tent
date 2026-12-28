@@ -132,7 +132,7 @@
 	const typeFilterOptions = [
 		{ value: '', label: 'ทั้งหมด' },
 		{ value: 'staff', label: 'เจ้าหน้าที่' },
-		{ value: 'volunteer', label: 'จิตอาสา' }
+		{ value: 'volunteer', label: 'อาสาสมัคร' }
 	];
 
 	function applyFilters() {
@@ -216,10 +216,10 @@
 		unlinkingMfa = true;
 		try {
 			if (unlinkMfaProvider === 'thaid') {
-				await unlinkThaidMfa(selectedUser.name);
+				await unlinkThaidMfa(selectedUser.name, requestShelter);
 				toast.success(`ถอด ThaID MFA ของ "${selectedUser.name}" แล้ว`);
 			} else {
-				await unlinkGoogleMfa(selectedUser.name);
+				await unlinkGoogleMfa(selectedUser.name, requestShelter);
 				toast.success(`ถอด Google MFA ของ "${selectedUser.name}" แล้ว`);
 			}
 			unlinkMfaDialogOpen = false;
@@ -239,7 +239,7 @@
 		staffCardLoading = true;
 		staffCardDialogOpen = true;
 		try {
-			const card = await getStaffCard(user.name);
+			const card = await getStaffCard(user.name, requestShelter);
 			if (staffCardUser?.name === user.name) staffCard = card;
 		} catch (err) {
 			if (staffCardUser?.name !== user.name) return;
@@ -264,7 +264,7 @@
 		const target = staffCardUser;
 		rotating = true;
 		try {
-			const card = await rotateStaffCard(target.name);
+			const card = await rotateStaffCard(target.name, requestShelter);
 			rotateConfirmOpen = false;
 			if (staffCardUser?.name === target.name) {
 				staffCard = card;
@@ -290,7 +290,7 @@
 		if (!selectedUser) return;
 		resetting = true;
 		try {
-			const res = await adminResetPassword(selectedUser.name);
+			const res = await adminResetPassword(selectedUser.name, requestShelter);
 			temporaryPassword = res.temporary_password;
 			resetDialogOpen = false;
 			resetResultDialogOpen = true;
@@ -380,7 +380,7 @@
 					<Input
 						id="user-query-filter"
 						type="search"
-						placeholder="ชื่อผู้ใช้, เบอร์โทร หรือชื่อ-นามสกุล"
+						placeholder="ชื่อผู้ใช้ เบอร์โทร หรือชื่อ-สกุล"
 						bind:value={queryDraft}
 						class="h-11 min-h-11 rounded-xl border-input bg-background px-3 shadow-xs"
 					/>
@@ -389,13 +389,13 @@
 				{#if !effectiveLock}
 					<div class="w-full min-w-0 space-y-2">
 						<label for="user-shelter-filter" class="text-xs font-semibold text-foreground"
-							>ศูนย์อพยพ</label
+							>ศูนย์พักพิง</label
 						>
 						<Select.Root type="single" bind:value={shelterDraft}>
 							<Select.Trigger
 								id="user-shelter-filter"
 								class="h-11 min-h-11 w-full min-w-0 rounded-xl border-input bg-background px-3 shadow-xs data-[size=default]:h-11"
-								aria-label="ศูนย์อพยพ"
+								aria-label="ศูนย์พักพิง"
 							>
 								<span class="truncate">
 									{shelterFilterOptions.find((option) => option.value === shelterDraft)?.label ??
@@ -496,8 +496,8 @@
 					<UserPlus class="h-6 w-6" />
 				</div>
 				<div class="min-w-0">
-					<h2 class="text-lg font-bold">จัดการผู้ใช้งาน (User Management)</h2>
-					<p class="mt-1 text-sm text-muted-foreground">ค้นหา เพิ่ม และจัดการสิทธิ์บุคลากรในระบบ</p>
+					<h2 class="text-lg font-bold">จัดการผู้ใช้งานและสิทธิ์</h2>
+					<p class="mt-1 text-sm text-muted-foreground">เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน</p>
 				</div>
 			</div>
 
@@ -513,8 +513,8 @@
 	</div>
 {:else}
 	<StaffPageShell
-		title="จัดการผู้ใช้งาน (User Management)"
-		description="ค้นหา เพิ่ม และจัดการสิทธิ์บุคลากรในระบบ"
+		title="จัดการผู้ใช้งานและสิทธิ์"
+		description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน"
 	>
 		{#snippet actions()}
 			<Button

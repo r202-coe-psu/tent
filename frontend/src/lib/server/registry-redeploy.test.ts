@@ -151,4 +151,28 @@ describe('listShelterMasters', () => {
 		}));
 		await expect(listShelterMasters(couchReq)).resolves.toEqual([{ code: 'SH001' }]);
 	});
+
+	it('skips a hard-delete tombstone but keeps a soft-deleted shelter (CR-277 FR-14)', async () => {
+		const couchReq: CouchReq = vi.fn(async () => ({
+			status: 200,
+			data: {
+				rows: [
+					{ id: 'shelter:01', doc: { code: 'SH001' } },
+					{ id: 'shelter:02', doc: { code: 'SH002', deleted_at: '2026-12-10T00:00:00Z' } },
+					{
+						id: 'shelter:03',
+						doc: {
+							code: 'SH003',
+							deleted_at: '2026-12-10T00:00:00Z',
+							hard_deleted_at: '2026-12-11T00:00:00Z'
+						}
+					}
+				]
+			}
+		}));
+		await expect(listShelterMasters(couchReq)).resolves.toEqual([
+			{ code: 'SH001' },
+			{ code: 'SH002' }
+		]);
+	});
 });

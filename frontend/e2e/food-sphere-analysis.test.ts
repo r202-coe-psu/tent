@@ -125,12 +125,13 @@ async function openAnalysis(page: Page, user: TestUser): Promise<void> {
 	await injectSession(page, user, sessions[user.name]);
 	await pinActiveShelter(page, SHELTER);
 	await page.goto(PAGE_PATH);
-	await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible({
+	await expect(page.getByRole('heading', { name: 'วิเคราะห์อาหาร' })).toBeVisible({
 		timeout: 30_000
 	});
-	await expect(
-		page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์เสบียงอาหาร/ })
-	).toHaveCount(0, { timeout: 30_000 });
+	await expect(page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์อาหาร/ })).toHaveCount(
+		0,
+		{ timeout: 30_000 }
+	);
 }
 
 function cardsRegion(page: Page): Locator {
@@ -441,12 +442,13 @@ async function openCudAnalysis(page: Page, user: TestUser): Promise<void> {
 	await injectSession(page, user, cudSessions[user.name]);
 	await pinActiveShelter(page, cudShelter!);
 	await page.goto(PAGE_PATH);
-	await expect(page.getByRole('heading', { name: 'วิเคราะห์เสบียงอาหาร' })).toBeVisible({
+	await expect(page.getByRole('heading', { name: 'วิเคราะห์อาหาร' })).toBeVisible({
 		timeout: 30_000
 	});
-	await expect(
-		page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์เสบียงอาหาร/ })
-	).toHaveCount(0, { timeout: 30_000 });
+	await expect(page.getByRole('status', { name: /กำลังโหลดข้อมูลการวิเคราะห์อาหาร/ })).toHaveCount(
+		0,
+		{ timeout: 30_000 }
+	);
 }
 
 test.describe(

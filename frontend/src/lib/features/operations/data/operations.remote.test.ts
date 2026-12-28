@@ -128,6 +128,13 @@ vi.mock('$lib/db/couch-db', async (importOriginal) => {
 		},
 		putDocStrict: async (_dbName: string, doc: { _id: string; _rev?: string }) =>
 			mockPutDoc(doc, true),
+		// Equality selectors only, which is all the ledger reads use.
+		findDocsPage: async (_dbName: string, query: { selector: Record<string, unknown> }) => ({
+			docs: [...couchDocs.values()].filter((doc) =>
+				Object.entries(query.selector).every(([field, value]) => doc[field] === value)
+			),
+			bookmark: null
+		}),
 		bulkDocs: async (_dbName: string, docs: { _id: string }[]) => {
 			const saved = [];
 			for (const doc of docs) saved.push(mockPutDoc(doc, false));
@@ -1157,6 +1164,23 @@ describe('OperationsRemoteRepository', () => {
 			expect(await repo.listLedger()).toHaveLength(0);
 		});
 
+		it('writes off without a lot by reading only the adjusted item', async () => {
+			await repo.receiveStock(
+				{ item_id: 'item:rice', qty: 10, unit: 'kg', source: 'donation', ref_id: DONATION_REF },
+				ctx
+			);
+			const wholeLedger = vi.spyOn(repo, 'listLedger');
+			const writeOff = (qty: string) =>
+				repo.adjustStock(
+					{ item_id: 'item:rice', qty, unit: 'kg', adjust_reason: 'damaged', ref_id: null },
+					ctx
+				);
+
+			await expect(writeOff('-11')).rejects.toThrow('Insufficient stock');
+			await expect(writeOff('-4')).resolves.toMatchObject({ qty: '-4' });
+			expect(wholeLedger).not.toHaveBeenCalled();
+		});
+
 		describe('write-off out of a named lot (#569)', () => {
 			const receiveLot = async (qty: number, zone: string) =>
 				repo.receiveStock(
@@ -1469,7 +1493,7 @@ describe('OperationsRemoteRepository.mergeItems (CR-143 §F)', () => {
 		expect(stored).toMatchObject({
 			merged_into: 'item_master:B',
 			deactivated: true,
-			schema_v: 6
+			schema_v: 7
 		});
 		// the destination is untouched
 		expect(
@@ -1807,6 +1831,16 @@ describe('OperationsRemoteRepository — transfer via BFF (CR-059 Flow 1 / T-13)
 			expect.stringContaining('shelter_code=SH001'),
 			expect.objectContaining({ credentials: 'include' })
 		);
+	});
+
+	it('sends limit and skip in the query string (#949)', async () => {
+		fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+
+		await repo.listTransfers({ limit: 50, skip: 100 });
+
+		const url = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost');
+		expect(url.searchParams.get('limit')).toBe('50');
+		expect(url.searchParams.get('skip')).toBe('100');
 	});
 
 	it('reads ledger transfer refs by id from the transfer API, not the shelter DB (#811)', async () => {

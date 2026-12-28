@@ -2836,6 +2836,19 @@ describe('batch receive in progress (CR-143 FR-B7 / FR-B9)', () => {
 		expect(reserved.get('item:rice')).toBeUndefined();
 	});
 
+	it('skips non-positive item lines before summing duplicate item_id lines', () => {
+		const donation: Donation = {
+			...threeLineDonation(),
+			items: [
+				{ item_id: 'item:rice', qty: '10', unit: 'kg' },
+				{ item_id: 'item:rice', qty: '-5', unit: 'kg' },
+				{ item_id: 'item:rice', qty: '0', unit: 'kg' }
+			]
+		};
+		const reserved = calculateReserved([donation], []);
+		expect(reserved.get('item:rice')).toBe('10');
+	});
+
 	it('does not touch another donation that shares the item', () => {
 		const other: Donation = { ...threeLineDonation(), _id: 'donation:OTHER' };
 		const reserved = calculateReserved([threeLineDonation(), other], [row('item:rice', '10')]);

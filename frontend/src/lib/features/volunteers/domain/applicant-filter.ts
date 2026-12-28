@@ -14,9 +14,10 @@ import {
 	type ApplicantHistoryEntry
 } from './applicant-board';
 import type { ApplicantGroup } from './applicant-queue';
+import type { JobApplication } from './job-application.schema';
 import type { ShiftAssignment } from './shift-assignment.schema';
 import type { Volunteer } from './volunteer.schema';
-import { matchesVolunteerSearch } from './volunteer-search';
+import { matchesVolunteerSearch, type VolunteerSearchFields } from './volunteer-search';
 
 export type ApplicantStatusFilter = 'all' | 'pending' | 'confirmed' | 'declined' | 'staff';
 export type ApplicantAttendanceFilter =
@@ -146,4 +147,75 @@ export function filterApplicantBoard(
 	);
 
 	return { pending, history };
+}
+
+/**
+ * Every filter of the bar over the whole job (#1520), on the slim summary rows, before any list
+ * is paged: a search or attendance choice finds a match on any page, not just the one on screen.
+ * `people` holds the name / nickname / phone / code of the job's volunteers, read only while
+ * something is searched; an application falls back to the name and phone on it.
+ */
+export function filterJobApplicants(
+	rows: {
+		pending: readonly JobApplication[];
+		reviewed: readonly JobApplication[];
+		staff: readonly ShiftAssignment[];
+		assignments: readonly ShiftAssignment[];
+	},
+	filters: ApplicantFilters,
+	ctx: { people: ReadonlyMap<string, VolunteerSearchFields>; today: string; now: Date }
+): { pending: JobApplication[]; reviewed: JobApplication[]; staff: ShiftAssignment[] } {
+	const query = filters.search.trim();
+	const personOf = (a: JobApplication): VolunteerSearchFields => {
+		const known = a.volunteer_id ? ctx.people.get(a.volunteer_id) : undefined;
+		const applicant = a.applicant ?? ({} as Partial<JobApplication['applicant']>);
+		return {
+			name: `${applicant.first_name ?? ''} ${applicant.last_name ?? ''}`.trim() || known?.name,
+			nickname: known?.nickname ?? null,
+			phone: applicant.phone ?? known?.phone ?? null,
+			code: known?.code ?? null,
+			occupation: known?.occupation ?? null
+		};
+	};
+	const empty: VolunteerSearchFields = { name: null, nickname: null, phone: null, code: null };
+	const shiftOf = (a: JobApplication) => applicationShiftId(a);
+
+	const pending =
+		(filters.status === 'all' || filters.status === 'pending') && filters.attendance === 'all'
+			? rows.pending.filter(
+					(a) =>
+						matchesShift(filters.shift, shiftOf(a), a.selected_shift?.date ?? '') &&
+						matchesVolunteerSearch(personOf(a), query)
+				)
+			: [];
+
+	const reviewedStatusOk = (a: JobApplication) =>
+		filters.status === 'all' ||
+		(filters.status === 'confirmed' && a.status === 'confirmed') ||
+		(filters.status === 'declined' && (a.status === 'rejected' || a.status === 'cancelled'));
+	const reviewedAttendance = (a: JobApplication) => {
+		const state = applicantAttendance(a, rows.assignments, true, ctx.today);
+		return state.kind === 'none' ? null : bucketOf(state.assignment, ctx.now);
+	};
+	const reviewed = rows.reviewed.filter(
+		(a) =>
+			reviewedStatusOk(a) &&
+			matchesShift(filters.shift, shiftOf(a), a.selected_shift?.date ?? '') &&
+			matchesVolunteerSearch(personOf(a), query) &&
+			(filters.attendance === 'all' || reviewedAttendance(a) === filters.attendance)
+	);
+
+	const staffStatusOk = (a: ShiftAssignment) =>
+		filters.status === 'all' ||
+		(filters.status === 'staff' && a.status !== 'cancelled') ||
+		(filters.status === 'declined' && a.status === 'cancelled');
+	const staff = rows.staff.filter(
+		(a) =>
+			staffStatusOk(a) &&
+			matchesShift(filters.shift, a.shift_id, a.date) &&
+			matchesVolunteerSearch(ctx.people.get(a.volunteer_id) ?? empty, query) &&
+			(filters.attendance === 'all' || bucketOf(a, ctx.now) === filters.attendance)
+	);
+
+	return { pending, reviewed, staff };
 }

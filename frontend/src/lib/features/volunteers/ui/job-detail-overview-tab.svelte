@@ -76,7 +76,7 @@
 		<div class="rounded-2xl border border-border bg-card p-4 shadow-xs">
 			<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
 				<FileText class="h-4 w-4 text-primary" />
-				รายละเอียดงานอาสาสมัคร และแนวทางปฏิบัติ (SOP)
+				รายละเอียดงานอาสาสมัคร และแนวทางปฏิบัติ
 			</h3>
 			<p class="mt-3 text-sm leading-relaxed break-words whitespace-pre-line text-muted-foreground">
 				{job.description}
@@ -87,7 +87,7 @@
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h3 class="inline-flex items-center gap-2 text-sm font-bold text-foreground">
 					<Award class="h-4 w-4 text-primary" />
-					ทักษะที่ต้องการเป็นพิเศษ (Volunteer Skill Master List)
+					ทักษะที่ต้องการเป็นพิเศษ
 				</h3>
 				<span class="text-xs text-muted-foreground">{skills.length} ทักษะที่ต้องการ</span>
 			</div>
@@ -104,7 +104,6 @@
 						<div class="min-w-0 rounded-xl border border-border bg-muted/30 p-3">
 							<p class="flex items-start gap-1.5 text-sm font-bold break-words text-foreground">
 								<Target class="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-500" />
-								<span aria-hidden="true">{skill.entry?.icon}</span>
 								<span>{skill.entry?.label}</span>
 							</p>
 							{#if skill.entry}

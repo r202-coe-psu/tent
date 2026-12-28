@@ -1,3 +1,4 @@
+import { qtyStrCoercePositiveSchema } from '$lib/utils/qty';
 import type { ItemCategory, ItemMasterInput, StorageType, TypeClass } from './catalog';
 import { mergeBaseBarcode } from './item-barcode';
 
@@ -66,8 +67,8 @@ export function validateQuickCreate(
 	if (!draft.baseUnit.trim()) errors.baseUnit = 'กรุณาเลือกหน่วยนับเล็กสุด';
 
 	if (hasPack(draft)) {
-		const multiplier = Number(draft.packMultiplier);
-		if (!Number.isFinite(multiplier) || multiplier <= 0) {
+		// CR-278 FR-6: Decimal `qtyGt(…, 0)` through the same schema the save path uses, never `Number()`.
+		if (!qtyStrCoercePositiveSchema.safeParse(draft.packMultiplier ?? '').success) {
 			errors.pack = 'จำนวนต่อแพ็คต้องมากกว่า 0';
 		} else if (draft.packUnit!.trim() === draft.baseUnit.trim()) {
 			errors.pack = 'ขนาดบรรจุต้องเป็นหน่วยอื่นที่ไม่ใช่หน่วยฐาน';

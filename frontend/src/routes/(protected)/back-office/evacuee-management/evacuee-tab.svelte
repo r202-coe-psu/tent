@@ -14,7 +14,8 @@
 	import Users from '@lucide/svelte/icons/users';
 	import Search from '@lucide/svelte/icons/search';
 	import LogIn from '@lucide/svelte/icons/log-in';
-	import Pencil from '@lucide/svelte/icons/pencil';
+	import Eye from '@lucide/svelte/icons/eye';
+	import * as Tooltip from '$lib/components/ui/tooltip/index.js';
 	import UserX from '@lucide/svelte/icons/user-x';
 	import {
 		useEvacueesPaginated,
@@ -568,8 +569,8 @@
 									onclick={() =>
 										goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
 								>
-									<Pencil class="h-3.5 w-3.5" />
-									แก้ไข
+									<Eye class="h-3.5 w-3.5" />
+									ดู
 								</Button>
 							</div>
 						</div>
@@ -580,91 +581,109 @@
 
 		<!-- Desktop table (md+) -->
 		<div class="hidden overflow-x-auto rounded-xl border border-border shadow-sm md:block">
-			<Table.Root>
-				<Table.Header>
-					<Table.Row class="bg-muted/40 hover:bg-muted/40">
-						<Table.Head class="w-12">
-							<Checkbox
-								checked={allPageSelected}
-								indeterminate={somePageSelected}
-								onCheckedChange={toggleSelectPage}
-								aria-label="เลือกทั้งหน้า"
-							/>
-						</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ชื่อ-นามสกุล</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
-						<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
-						<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
-						<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
-					</Table.Row>
-				</Table.Header>
-				<Table.Body>
-					{#each items as e (e._id)}
-						<Table.Row class="transition-colors hover:bg-muted/20">
-							<Table.Cell>
+			<Tooltip.Provider>
+				<Table.Root>
+					<Table.Header>
+						<Table.Row class="bg-muted/40 hover:bg-muted/40">
+							<Table.Head class="w-12">
 								<Checkbox
-									checked={selectedIds.includes(e._id)}
-									onCheckedChange={(checked) => toggleId(e._id, checked)}
-									aria-label={`เลือก ${e.first_name} ${e.last_name}`}
+									checked={allPageSelected}
+									indeterminate={somePageSelected}
+									onCheckedChange={toggleSelectPage}
+									aria-label="เลือกทั้งหน้า"
 								/>
-							</Table.Cell>
-							<Table.Cell class="font-semibold text-foreground">
-								{e.first_name}
-								{e.last_name}
-								{#if e.nickname}
-									<span class="ml-1 text-xs font-normal text-muted-foreground">({e.nickname})</span>
-								{/if}
-							</Table.Cell>
-							<Table.Cell>
-								<div class="flex flex-wrap gap-1">
-									{#each vulnerableGroupChips(e) as chip (chip.code)}
-										<span
-											class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
-											>{chip.label}</span
-										>
-									{:else}
-										<span class="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground"
-											>ทั่วไป</span
-										>
-									{/each}
-								</div>
-							</Table.Cell>
-							<Table.Cell>
-								<span class="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary">
-									{zoneLabel(e.current_stay.zone, shelterQuery.data?.zones ?? [])}
-								</span>
-							</Table.Cell>
-							<Table.Cell class="text-center">
-								<StayStatusBadge status={e.current_stay.status} size="sm" />
-							</Table.Cell>
-							<Table.Cell class="text-center">
-								<div class="flex justify-start gap-1.5">
-									<Button
-										variant="outline"
-										size="sm"
-										onclick={() =>
-											goto(resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`))}
-									>
-										<Pencil class="h-3.5 w-3.5" />
-										แก้ไข
-									</Button>
-									{#if canCheckInEvacuee(e)}
-										<Button
-											variant="outline"
-											size="sm"
-											onclick={() => handleCheckIn(e)}
-											disabled={checkIn.isPending}
-										>
-											<LogIn class="h-3.5 w-3.5" />
-											เช็คอิน
-										</Button>
-									{/if}
-								</div>
-							</Table.Cell>
+							</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ชื่อ-นามสกุล</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ประเภทผู้เข้าพัก</Table.Head>
+							<Table.Head class="font-semibold text-foreground">ZONE จัดสรร</Table.Head>
+							<Table.Head class="text-center font-semibold text-foreground">สถานะ</Table.Head>
+							<Table.Head class="font-semibold text-foreground">จัดการ</Table.Head>
 						</Table.Row>
-					{/each}
-				</Table.Body>
-			</Table.Root>
+					</Table.Header>
+					<Table.Body>
+						{#each items as e (e._id)}
+							<Table.Row class="transition-colors hover:bg-muted/20">
+								<Table.Cell>
+									<Checkbox
+										checked={selectedIds.includes(e._id)}
+										onCheckedChange={(checked) => toggleId(e._id, checked)}
+										aria-label={`เลือก ${e.first_name} ${e.last_name}`}
+									/>
+								</Table.Cell>
+								<Table.Cell class="font-semibold text-foreground">
+									{e.first_name}
+									{e.last_name}
+									{#if e.nickname}
+										<span class="ml-1 text-xs font-normal text-muted-foreground"
+											>({e.nickname})</span
+										>
+									{/if}
+								</Table.Cell>
+								<Table.Cell>
+									<div class="flex flex-wrap gap-1">
+										{#each vulnerableGroupChips(e) as chip (chip.code)}
+											<span
+												class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-700"
+												>{chip.label}</span
+											>
+										{:else}
+											<span
+												class="rounded-full bg-muted px-2.5 py-0.5 text-2xs text-muted-foreground"
+												>ทั่วไป</span
+											>
+										{/each}
+									</div>
+								</Table.Cell>
+								<Table.Cell>
+									<span
+										class="rounded-md bg-primary/10 px-2 py-1 text-xs font-semibold text-primary"
+									>
+										{zoneLabel(e.current_stay.zone, shelterQuery.data?.zones ?? [])}
+									</span>
+								</Table.Cell>
+								<Table.Cell class="text-center">
+									<StayStatusBadge status={e.current_stay.status} size="sm" />
+								</Table.Cell>
+								<Table.Cell class="text-center">
+									<div class="flex items-center justify-start gap-1.5">
+										<Tooltip.Root>
+											<Tooltip.Trigger>
+												{#snippet child({ props })}
+													<Button
+														{...props}
+														size="icon"
+														variant="outline"
+														aria-label="ดู"
+														class="size-8 shrink-0 rounded-full border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 hover:text-sky-800"
+														onclick={() =>
+															goto(
+																resolve(`/back-office/evacuee-management/edit/evacuee/${e._id}`)
+															)}
+													>
+														<Eye class="size-4" aria-hidden="true" />
+													</Button>
+												{/snippet}
+											</Tooltip.Trigger>
+											<Tooltip.Content>ดูข้อมูลผู้พักพิง</Tooltip.Content>
+										</Tooltip.Root>
+										{#if canCheckInEvacuee(e)}
+											<Button
+												variant="outline"
+												size="sm"
+												onclick={() => handleCheckIn(e)}
+												disabled={checkIn.isPending}
+											>
+												<LogIn class="h-3.5 w-3.5" />
+												เช็คอิน
+											</Button>
+										{/if}
+									</div>
+								</Table.Cell>
+							</Table.Row>
+						{/each}
+					</Table.Body>
+				</Table.Root>
+			</Tooltip.Provider>
 		</div>
 
 		<PaginationControls bind:page={currentPage} count={total} perPage={PAGE_SIZE} />

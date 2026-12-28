@@ -72,7 +72,7 @@ describe('AssignRosterRow assign button by identity', () => {
 
 	it('shows a turned-down check in rose, not as waiting', async () => {
 		await render(candidate({ identity_verification: { status: 'rejected' } }));
-		expect(assignButton().textContent?.trim()).toBe('มอบหมาย (ตัวตนไม่ผ่าน)');
+		expect(assignButton().textContent?.trim()).toBe('มอบหมาย (ไม่ผ่านการยืนยันตัวตน)');
 		expect(assignButton().className).toContain('border-rose-300');
 		expect(document.body.textContent).toContain('ไม่ผ่านการยืนยันตัวตน');
 	});

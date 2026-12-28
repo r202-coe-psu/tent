@@ -3,6 +3,12 @@ import { render } from 'svelte/server';
 import type { Referral } from '../domain/referral.schema';
 
 const { useEvacuees } = vi.hoisted(() => ({ useEvacuees: vi.fn(() => ({ data: [] })) }));
+vi.mock('$lib/features/shelters', () => ({
+	// CR-277 D-4: code → registry name (tombstones included).
+	useShelterNamesByCode: () => ({ data: {} }),
+	shelterCodeLabel: (code: string | null | undefined, names: Record<string, string> | undefined) =>
+		!code ? '' : names?.[code] ? `${names[code]} (${code})` : code
+}));
 vi.mock('$lib/features/people', () => ({ useEvacuees }));
 
 vi.mock('$lib/db/shelter', () => ({

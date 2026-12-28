@@ -59,7 +59,8 @@ export {
 	getLatestStoredTicket,
 	saveTicketToStorage,
 	removeStoredTicket,
-	clearStoredTickets
+	clearStoredTickets,
+	pruneExpiredTickets
 } from './data/ticket-storage';
 
 // domain
@@ -93,6 +94,8 @@ export type {
 	PublicBookingLookupInput,
 	PublicBookingMember
 } from './domain/booking';
+
+export { maskedMemberName } from './domain/residence-mask';
 
 export {
 	toUnassignedRegistrationPayload,

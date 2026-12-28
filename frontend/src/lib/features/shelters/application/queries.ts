@@ -24,6 +24,11 @@ import {
 	addStoragePoint,
 	editStoragePoint,
 	deleteStoragePoint,
+	softDeleteShelter,
+	restoreShelter,
+	getShelterHardDeletePreview,
+	hardDeleteShelter,
+	listDeletedShelters,
 	type StoragePointInput
 } from '../data/shelters.api';
 import { listProvinces, listDistricts, listSubdistricts } from '../data/thailand-location.api';
@@ -41,6 +46,14 @@ export const sheltersKeys = {
 	list: () => [...sheltersKeys.all, 'list'] as const,
 	search: () => [...sheltersKeys.all, 'search'] as const,
 	detail: (code: string) => [...sheltersKeys.all, 'detail', code] as const,
+	/** CR-277: the SA's read-only view of a soft-deleted shelter, and the deleted list. */
+	deletedDetail: (code: string) => [...sheltersKeys.all, 'deleted', code] as const,
+	deleted: () => [...sheltersKeys.all, 'deleted'] as const,
+	deletedCodes: () => [...sheltersKeys.all, 'deleted-codes'] as const,
+	/** CR-277 FR-23: accounts a hard delete would take the shelter's roles from. */
+	hardDeletePreview: (code: string) => [...sheltersKeys.all, 'hard-delete-preview', code] as const,
+	/** CR-277 FR-15 (D-4): code → name of every shelter, tombstones included. Display only. */
+	namesByCode: () => [...sheltersKeys.all, 'names-by-code'] as const,
 	actors: (code: string) => [...sheltersKeys.detail(code), 'actors'] as const,
 	storagePoints: (code: string) => [...sheltersKeys.all, 'storage-points', code] as const,
 	closePreview: (code: string) => [...sheltersKeys.all, 'close-preview', code] as const,
@@ -72,11 +85,114 @@ export const useSearchShelters = (opts: ShelterListOptions = {}) =>
 		select: (all: ShelterBasic[]) => (opts.includeExternal ? all : withoutExternalShelters(all))
 	}));
 
-export const useShelter = (code: () => string, enabled: () => boolean = () => true) =>
+export const useShelter = (
+	code: () => string,
+	enabled: () => boolean = () => true,
+	/** CR-277 FR-21: read a soft-deleted shelter (SA view page) through the BFF instead. */
+	includeDeleted: () => boolean = () => false
+) =>
 	createQuery(() => ({
-		queryKey: sheltersKeys.detail(code()),
-		queryFn: () => sheltersRepository().getShelter(code()),
+		queryKey: includeDeleted() ? sheltersKeys.deletedDetail(code()) : sheltersKeys.detail(code()),
+		queryFn: () =>
+			includeDeleted()
+				? getShelter(code(), { includeDeleted: true })
+				: sheltersRepository().getShelter(code()),
 		enabled: !!code() && enabled()
+	}));
+
+/**
+ * CR-277 FR-4: codes of deleted shelters, read from the registry with the user's own session (any
+ * staff member). The active shelter switcher drops them from the role codes.
+ */
+export const useDeletedShelterCodes = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.deletedCodes(),
+		queryFn: () => sheltersRepository().listDeletedShelterCodes()
+	}));
+
+/**
+ * CR-277 FR-23 (lead review on #1719): before "ลบศูนย์" opens anything, read who is still in the
+ * shelter. Anyone left → the page goes straight to its close dialog instead of a delete dialog that
+ * can only say "close it first". Fresh read every time (no cache), like the close preview.
+ */
+export const usePrepareSoftDelete = () =>
+	createMutation(() => ({
+		mutationFn: (code: string) => getShelterClosePreview(code)
+	}));
+
+/** CR-277 FR-20: soft-deleted shelters (SA only), newest deletion first. */
+export const useDeletedShelters = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.deleted(),
+		queryFn: () => listDeletedShelters()
+	}));
+
+/**
+ * CR-277 FR-22..24: soft delete / restore. Both refresh every shelter list (the main list and the
+ * deleted one, FR-24) and the audit log; the caller toasts and navigates (soft delete has a 409
+ * with counts the dialog shows).
+ */
+export const useSoftDeleteShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (code: string) => softDeleteShelter(code),
+		// Mark stale without refetching: the page that deleted it is leaving, and refetching its
+		// detail now would 404 and flash an error. Lists refetch when they mount.
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.all, refetchType: 'none' });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
+
+export const useRestoreShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (code: string) => restoreShelter(code),
+		onSuccess: async () => {
+			await queryClient.invalidateQueries({ queryKey: sheltersKeys.all });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
+
+/** CR-277 FR-23: the hard-delete dialog's user count, read fresh while the dialog is open. */
+export const useShelterHardDeletePreview = (code: () => string, enabled: () => boolean) =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.hardDeletePreview(code()),
+		queryFn: () => getShelterHardDeletePreview(code()),
+		enabled: enabled() && !!code(),
+		staleTime: 0,
+		gcTime: 0
+	}));
+
+/**
+ * CR-277 FR-14, FR-24: hard delete. Refreshes every shelter list (the deleted page drops the row),
+ * the names map (the tombstone keeps the name) and the audit log; the caller toasts.
+ */
+export const useHardDeleteShelter = () => {
+	const queryClient = useQueryClient();
+	return createMutation(() => ({
+		mutationFn: (input: { code: string; confirmCode: string }) =>
+			hardDeleteShelter(input.code, input.confirmCode),
+		// Stale without refetch: the view page of this shelter is leaving and would 404.
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.all, refetchType: 'none' });
+			queryClient.invalidateQueries({ queryKey: sheltersKeys.deleted() });
+			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
+		}
+	}));
+};
+
+/**
+ * CR-277 FR-15 (D-4): code → display name of every shelter in the registry, hard-deleted ones
+ * included. For naming a code an old record quotes — never for a list or picker.
+ */
+export const useShelterNamesByCode = () =>
+	createQuery(() => ({
+		queryKey: sheltersKeys.namesByCode(),
+		queryFn: () => sheltersRepository().listShelterNamesByCode(),
+		staleTime: 5 * 60_000
 	}));
 
 export const useShelterActors = (code: () => string) =>

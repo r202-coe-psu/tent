@@ -452,6 +452,32 @@ export async function findDocs<T>(
 	return (await findDocsPage<T>(dbName, query, init)).docs;
 }
 
+/**
+ * Docs behind several key ranges of one `_design/app` view, in range order. `null` when the
+ * database has no such view (an external shelter, or a design that is not deployed yet).
+ */
+export async function viewDocsByRanges<T>(
+	dbName: string,
+	view: string,
+	ranges: { startkey: unknown; endkey: unknown }[]
+): Promise<T[] | null> {
+	if (ranges.length === 0) return [];
+	try {
+		const res = await couchDbFetch<{ results: { rows: { doc?: T | null }[] }[] }>(
+			dbName,
+			`/_design/app/_view/${view}/queries`,
+			{
+				method: 'POST',
+				body: JSON.stringify({ queries: ranges.map((r) => ({ ...r, include_docs: true })) })
+			}
+		);
+		return res.results.flatMap((r) => r.rows.flatMap((row) => (row.doc ? [row.doc] : [])));
+	} catch (err) {
+		if (err instanceof NotFoundError) return null;
+		throw err;
+	}
+}
+
 export async function bulkDocs<T extends { _id: string; _rev?: string }>(
 	dbName: string,
 	docs: T[],

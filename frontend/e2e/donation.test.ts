@@ -113,7 +113,7 @@ test.describe('Needs board shelter map (#814)', TAGS, () => {
 		await expect(card).toContainText(SH001_NAME);
 		await expect(card).toContainText('ข้าวสาร');
 		await expect(card.getByRole('button', { name: 'ดูความต้องการทั้งหมด' })).toBeVisible();
-		await expect(card.getByRole('button', { name: 'บริจาคสิ่งของอื่นๆ' })).toBeVisible();
+		await expect(card.getByRole('button', { name: 'บริจาคสิ่งของอื่น ๆ' })).toBeVisible();
 		const navigate = card.getByRole('link', { name: 'นำทางด้วย Google Maps' });
 		await expect(navigate).toHaveAttribute('href', DIRECTIONS_HREF);
 		await expect(navigate).toHaveAttribute('target', '_blank');
@@ -375,7 +375,7 @@ test.describe('Public Donation & Queue Booking Wizard (T-60)', TAGS, () => {
 
 		// Step 1: Needs Board — shelter cards first, needs one level in
 		await expect(
-			page.getByRole('heading', { name: /ของที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
+			page.getByRole('heading', { name: /สิ่งของบริจาคที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
 		).toBeVisible();
 		await expect(page.getByText('ศูนย์พักพิง เทศบาลนครหาดใหญ่ (โรงเรียนเทศบาล 2)')).toBeVisible();
 
@@ -410,7 +410,7 @@ test.describe('Public Donation & Queue Booking Wizard (T-60)', TAGS, () => {
 		// The quantity starts at 0 for the donor to fill in; the shortfall is only a hint.
 		const qty = page.locator('input[id^="amount-"]').first();
 		await expect(qty).toHaveValue('0');
-		await expect(page.getByTestId(/^need-shortage-/).first()).toContainText('ยังขาด 50');
+		await expect(page.getByTestId(/^need-shortage-/).first()).toContainText('เปิดรับอีก 50');
 		await qty.fill('12');
 
 		// Click Next to Step 3
@@ -633,9 +633,9 @@ test.describe('Needs board reflects the urgency staff set (not the quantity)', T
 		page
 	}) => {
 		// 700–900 short on every line: under the old quantity rule all three read วิกฤต.
-		await expect(page.getByText('วิกฤต (Critical)')).toHaveCount(1);
-		await expect(page.getByText('สำคัญ (High)')).toHaveCount(1);
-		await expect(page.getByText('ปกติ (Normal)')).toHaveCount(1);
+		await expect(page.getByText('วิกฤต', { exact: true })).toHaveCount(1);
+		await expect(page.getByText('เร่งด่วน', { exact: true })).toHaveCount(1);
+		await expect(page.getByText('ปกติ', { exact: true })).toHaveCount(1);
 	});
 
 	test("`important` from back-office reads as the board's high level", async ({ page }) => {
@@ -646,7 +646,7 @@ test.describe('Needs board reflects the urgency staff set (not the quantity)', T
 			.filter({ hasText: /^ผ้าห่ม/ })
 			.first();
 		await expect(blanket).toBeVisible();
-		await expect(page.getByText('สำคัญ (High)')).toBeVisible();
+		await expect(page.getByText('เร่งด่วน', { exact: true })).toBeVisible();
 	});
 });
 
@@ -691,13 +691,16 @@ test.describe('Board order follows urgency (#814)', TAGS, () => {
 		await expect(page.getByTestId('donation-pin-badge')).toHaveText([/1$/, /2$/, /3$/, /4$/]);
 
 		// The card's status chip names the same level as its pin, high included.
-		await expect(page.getByText('วิกฤต (Critical)')).toHaveCount(1);
-		await expect(page.getByText('สำคัญ (High)')).toHaveCount(2);
-		await expect(page.getByText('เปิดรับบริจาค', { exact: true })).toHaveCount(1);
+		const cards = page.locator('div.group');
+		await expect(cards.getByText('วิกฤต', { exact: true })).toHaveCount(1);
+		await expect(cards.getByText('เร่งด่วน', { exact: true })).toHaveCount(2);
+		await expect(cards.getByText('ปกติ', { exact: true })).toHaveCount(1);
 
 		// Inside a card the most urgent line comes first, even when the API lists it later.
-		const mixed = page.locator('div.group').filter({ hasText: 'ศูนย์ลำดับ สำคัญ ข' });
-		await expect(mixed.getByText(/^\[(สำคัญ|วิกฤต)\]|^[a-e]$/).first()).toHaveText('[สำคัญ] e');
+		const mixed = cards.filter({ hasText: 'ศูนย์ลำดับ สำคัญ ข' });
+		await expect(mixed.getByText(/^\[(เร่งด่วน|วิกฤต)\]|^[a-e]$/).first()).toHaveText(
+			'[เร่งด่วน] e'
+		);
 	});
 });
 
@@ -750,8 +753,8 @@ test.describe('Urgency filter chips', TAGS, () => {
 		await page.getByRole('button', { name: 'ปกติ', exact: true }).click();
 		await expect(shelterCard).toBeVisible();
 
-		// "สำคัญ" matches neither need, so the shelter has nothing left to show.
-		await page.getByRole('button', { name: 'สำคัญ', exact: true }).click();
+		// "เร่งด่วน" matches neither need, so the shelter has nothing left to show.
+		await page.getByRole('button', { name: 'เร่งด่วน', exact: true }).click();
 		await expect(shelterCard).toHaveCount(0);
 	});
 });
@@ -807,7 +810,7 @@ test.describe('Non-secure context (LAN HTTP over an IP)', TAGS, () => {
 		await page.goto('/donations');
 
 		await expect(
-			page.getByRole('heading', { name: /ของที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
+			page.getByRole('heading', { name: /สิ่งของบริจาคที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
 		).toBeVisible();
 		await expect(page.getByText('ศูนย์พักพิงทดสอบ LAN')).toBeVisible();
 		expect(crashes.join('\n')).not.toContain('randomUUID');

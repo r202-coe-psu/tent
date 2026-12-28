@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { authorizeUserWrite, serviceError, ServiceError } from '$lib/server/couch-admin';
+import { requestedShelterParam } from '$lib/server/requested-shelter';
 import { getSession } from '$lib/db/couch';
 import { clearMfaOkCookie } from '$lib/server/google-oauth';
 import { unlinkGoogleMfa } from '$lib/server/user-service';
@@ -28,7 +29,10 @@ export const POST: RequestHandler = async ({ request, fetch, cookies }) => {
 			return json({ ok: true });
 		}
 
-		const caller = await authorizeUserWrite(request.headers.get('cookie'));
+		const caller = await authorizeUserWrite(
+			request.headers.get('cookie'),
+			requestedShelterParam(request)
+		);
 		await unlinkGoogleMfa(targetName, caller);
 		return json({ ok: true });
 	} catch (e) {

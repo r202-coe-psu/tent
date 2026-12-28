@@ -36,7 +36,7 @@ import {
 	type StockLedger,
 	donationShortfall
 } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 import {
 	keyedDonationRowIds,
 	readCurrentDonationPoints,
@@ -684,37 +684,36 @@ export const POST: RequestHandler = async ({ params, request }) => {
 				qty: it.qty,
 				unit: it.unit
 			}));
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason: receipt
-					? `ตรวจรับบริจาคที่ศูนย์ — ${pointLabel(pointId, points)} (${donation.booking_ref ?? donation._id})`
-					: `ตรวจรับบริจาคที่ศูนย์ (${donation.booking_ref ?? donation._id})`,
-				context: {
-					booking_ref: donation.booking_ref ?? null,
-					received_by: caller.name,
-					// FR-MP-22c — which point recorded which lines.
-					...(receipt ? { point_id: pointId, line_nos: lineNos } : {}),
-					declared_items: declaredSnapshot,
-					received_items: receivedSnapshot,
-					has_discrepancy: JSON.stringify(declaredSnapshot) !== JSON.stringify(receivedSnapshot),
-					ledger_ids: ids,
-					lot_nos: ids.map((id) => ledgerAt(id).lot?.lot_no ?? null),
-					rejected_lines: rejections.flatMap((r, lineNo) =>
-						r && inReceipt(lineNo) ? [{ line_no: lineNo, ...r }] : []
-					),
-					free_text_lines_skipped:
-						(countedLines ?? []).filter((_, lineNo) => inReceipt(lineNo)).length -
-						counted.length -
-						rejections.filter((r, lineNo) => r && inReceipt(lineNo)).length
-				}
-			},
-			ctx,
+		const audit: AuditEntry = buildAuditEntry({
 			// One entry per receipt: a retry of the same receipt is not a second event.
-			auditId
-		);
+			id: auditId,
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason: receipt
+				? `ตรวจรับบริจาคที่ศูนย์ — ${pointLabel(pointId, points)} (${donation.booking_ref ?? donation._id})`
+				: `ตรวจรับบริจาคที่ศูนย์ (${donation.booking_ref ?? donation._id})`,
+			context: {
+				booking_ref: donation.booking_ref ?? null,
+				received_by: caller.name,
+				// FR-MP-22c — which point recorded which lines.
+				...(receipt ? { point_id: pointId, line_nos: lineNos } : {}),
+				declared_items: declaredSnapshot,
+				received_items: receivedSnapshot,
+				has_discrepancy: JSON.stringify(declaredSnapshot) !== JSON.stringify(receivedSnapshot),
+				ledger_ids: ids,
+				lot_nos: ids.map((id) => ledgerAt(id).lot?.lot_no ?? null),
+				rejected_lines: rejections.flatMap((r, lineNo) =>
+					r && inReceipt(lineNo) ? [{ line_no: lineNo, ...r }] : []
+				),
+				free_text_lines_skipped:
+					(countedLines ?? []).filter((_, lineNo) => inReceipt(lineNo)).length -
+					counted.length -
+					rejections.filter((r, lineNo) => r && inReceipt(lineNo)).length
+			}
+		});
 
 		// Ledger + audit go in FIRST. If this fails the donation stays `declared`
 		// and staff can key it again — the fixed ids make that retry safe.

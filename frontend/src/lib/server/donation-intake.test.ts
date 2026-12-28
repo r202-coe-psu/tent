@@ -2,14 +2,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
 	assertDonationLedgerRows,
 	authorizeDonation,
+	canHandleM6In,
 	donationScopeCodes,
 	isInCallerScope,
+	listShelterCodes,
+	resolveDonationChannel,
 	resolveDonationWriteShelter,
 	routeErrorResponse
 } from './donation-intake';
 import { error } from '@sveltejs/kit';
 import type { PublicDonationDoc } from '$lib/features/donations';
-import { requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
+import { adminRaw, requireShelterScopeOrSA, type Caller } from '$lib/server/couch-admin';
 import type { StockLedger } from '$lib/features/operations/server';
 
 vi.mock('$lib/server/couch-admin', () => ({
@@ -155,6 +158,68 @@ describe('active-shelter scoping (#477)', () => {
 	});
 });
 
+describe('central-warehouse (m6) donations (CR-274 FR-16, D-2a + decision sync 2026-12-15)', () => {
+	const m6In = (code: string) => ({ shelter_code: code, channel: 'm6' }) as PublicDonationDoc;
+	const walkInIn = (code: string) =>
+		({ shelter_code: code, channel: 'walk_in' }) as PublicDonationDoc;
+	const sh = (...caps: string[]) =>
+		caller(['shelter:SH001', ...caps.map((c) => `SH001:${c}`)], 'SH001');
+
+	it('canHandleM6In admits SM, warehouse_staff and donation_staff of the shelter only', () => {
+		expect(canHandleM6In(['shelter:SH001', 'SH001:shelter_manager'], 'SH001')).toBe(true);
+		expect(canHandleM6In(['shelter:SH001', 'SH001:warehouse_staff'], 'SH001')).toBe(true);
+		expect(canHandleM6In(['shelter:SH001', 'SH001:donation_staff'], 'SH001')).toBe(true);
+		expect(canHandleM6In(['shelter:SH002', 'SH002:donation_staff'], 'SH001')).toBe(false);
+		expect(canHandleM6In(['shelter:SH001', 'SH001:supply_coordinator'], 'SH001')).toBe(false);
+		expect(canHandleM6In(['shelter:SH002', 'SH002:warehouse_staff'], 'SH001')).toBe(false);
+	});
+
+	it('isInCallerScope lets SA / SM / warehouse_staff / donation_staff handle an m6 donation, not supply_coordinator', () => {
+		expect(isInCallerScope(sh('donation_staff'), m6In('SH001'))).toBe(true);
+		expect(isInCallerScope(sh('supply_coordinator'), m6In('SH001'))).toBe(false);
+		expect(isInCallerScope(sh('donation_staff'), m6In('SH002'))).toBe(false);
+		expect(isInCallerScope(sh('warehouse_staff'), m6In('SH001'))).toBe(true);
+		expect(isInCallerScope(sh('shelter_manager'), m6In('SH001'))).toBe(true);
+		expect(isInCallerScope(caller(['system_admin'], null, true), m6In('SH009'))).toBe(true);
+		expect(isInCallerScope(sh('warehouse_staff'), m6In('SH002'))).toBe(false);
+		expect(isInCallerScope(sh('donation_staff'), walkInIn('SH001'))).toBe(true);
+	});
+
+	it('resolveDonationChannel: omitted = default, m6 = m6, anything else a 400', () => {
+		const ws = sh('warehouse_staff');
+		expect(resolveDonationChannel(ws, null, ['SH001'])).toBe('default');
+		expect(resolveDonationChannel(ws, undefined, ['SH001'])).toBe('default');
+		expect(resolveDonationChannel(ws, '', ['SH001'])).toBe('default');
+		expect(resolveDonationChannel(ws, 'm6', ['SH001'])).toBe('m6');
+		for (const bad of ['walk_in', 'M6', 'default', 'online']) {
+			expect(() => resolveDonationChannel(ws, bad, ['SH001'])).toThrow(
+				expect.objectContaining({ status: 400 })
+			);
+		}
+	});
+
+	it('resolveDonationChannel: m6 is a 403 unless the caller handles M6 in every covered shelter', () => {
+		expect(() => resolveDonationChannel(sh('supply_coordinator'), 'm6', ['SH001'])).toThrow(
+			expect.objectContaining({ status: 403 })
+		);
+		expect(resolveDonationChannel(sh('donation_staff'), 'm6', ['SH001'])).toBe('m6');
+		const split = caller(
+			['shelter:SH001', 'shelter:SH002', 'SH001:warehouse_staff', 'SH002:supply_coordinator'],
+			'SH001'
+		);
+		expect(resolveDonationChannel(split, 'm6', ['SH001'])).toBe('m6');
+		expect(() => resolveDonationChannel(split, 'm6', ['SH001', 'SH002'])).toThrow(
+			expect.objectContaining({ status: 403 })
+		);
+		expect(() => resolveDonationChannel(split, 'm6', [])).toThrow(
+			expect.objectContaining({ status: 403 })
+		);
+		// The default list (every channel) stays open to donation_staff.
+		expect(resolveDonationChannel(sh('donation_staff'), null, ['SH001'])).toBe('default');
+		expect(resolveDonationChannel(caller(['system_admin'], null, true), 'm6', [])).toBe('m6');
+	});
+});
+
 describe('routeErrorResponse', () => {
 	it('passes the status and message of a SvelteKit error() through', () => {
 		let thrown: unknown;
@@ -172,5 +237,27 @@ describe('routeErrorResponse', () => {
 	it('keeps a plain Error message as a 500, and hides anything else', () => {
 		expect(routeErrorResponse(new Error('boom'))).toEqual({ status: 500, message: 'boom' });
 		expect(routeErrorResponse('x')).toEqual({ status: 500, message: 'Internal Server Error' });
+	});
+});
+
+describe('listShelterCodes (CR-277 FR-14)', () => {
+	it('skips a hard-delete tombstone, which has no database left', async () => {
+		vi.mocked(adminRaw).mockResolvedValueOnce({
+			status: 200,
+			data: {
+				rows: [
+					{ id: 'shelter:01', doc: { type: 'shelter', code: 'SH001' } },
+					{
+						id: 'shelter:02',
+						doc: { type: 'shelter', code: 'SH002', deleted_at: '2026-12-10T00:00:00Z' }
+					},
+					{
+						id: 'shelter:03',
+						doc: { type: 'shelter', code: 'SH003', hard_deleted_at: '2026-12-11T00:00:00Z' }
+					}
+				]
+			}
+		});
+		await expect(listShelterCodes()).resolves.toEqual(['SH001', 'SH002']);
 	});
 });

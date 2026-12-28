@@ -33,7 +33,10 @@ export const POST: RequestHandler = async ({ request, params }) => {
 			code,
 			zoneCode,
 			status: 'active',
-			reopened_at: result.updatedZone.reopened_at
+			reopened_at: result.updatedZone.reopened_at,
+			rev: result.rev,
+			capacity: result.capacity,
+			zone: result.updatedZone
 		});
 	} catch (e) {
 		return serviceError(e);

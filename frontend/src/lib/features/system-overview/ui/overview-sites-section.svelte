@@ -19,10 +19,12 @@
 	let {
 		sites,
 		total = 0,
+		hiddenTotal = 0,
 		limit = 20,
 		offset = 0,
 		onOffsetChange,
 		loading = false,
+		failed = false,
 		stale = false,
 		movementFrom,
 		movementTo,
@@ -30,10 +32,14 @@
 	}: {
 		sites: OverviewSiteRow[] | undefined;
 		total?: number;
+		/** Of `total`, the shelters hidden from the public plane, across all pages (#1515). */
+		hiddenTotal?: number;
 		limit?: number;
 		offset?: number;
 		onOffsetChange?: (next: number) => void;
 		loading?: boolean;
+		/** The read failed: say so instead of "no data" (#1741). */
+		failed?: boolean;
 		/** Showing the previous query's rows while the next ones load. */
 		stale?: boolean;
 		movementFrom: string; // YYYY-MM-DD
@@ -69,6 +75,12 @@
 			<Card.Description class="text-sm text-slate-500">
 				{t.sitesDescription}
 			</Card.Description>
+			<!-- Not when every row is hidden (e.g. the hidden-only filter): the badges already say it. -->
+			{#if sites && hiddenTotal > 0 && hiddenTotal < total}
+				<p class="mt-1 text-sm text-slate-600" data-testid="hidden-sites-count">
+					{t.hiddenSitesCount(hiddenTotal, total)}
+				</p>
+			{/if}
 		</div>
 		<div class="flex max-w-full min-w-0 flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-3">
 			<Label
@@ -94,7 +106,9 @@
 		{#if loading && !sites}
 			<Skeleton class="h-48 w-full rounded-xl" />
 		{:else if !sites || sites.length === 0}
-			<p class="py-6 text-center text-sm text-slate-500">{t.sitesEmpty}</p>
+			<p class="py-6 text-center text-sm text-slate-500">
+				{failed ? t.errorBody : t.sitesEmpty}
+			</p>
 		{:else}
 			<div
 				class="overflow-x-auto rounded-xl border border-slate-200/80 transition-opacity {stale
@@ -143,6 +157,15 @@
 												{t.externalBadge}
 											</Badge>
 										{/if}
+										{#if !site.public_visible}
+											<Badge
+												variant="outline"
+												class="border-amber-200 bg-amber-50 text-amber-900"
+												data-testid="hidden-site-badge"
+											>
+												{t.hiddenBadge}
+											</Badge>
+										{/if}
 									</div>
 								</Table.Cell>
 								<Table.Cell class="text-sm text-slate-700">
@@ -151,8 +174,8 @@
 								<Table.Cell class="text-sm text-slate-700">
 									{statusLabel(site.operation_status)}
 								</Table.Cell>
-								<Table.Cell class="text-right tabular-nums">{site.present}</Table.Cell>
-								<Table.Cell class="text-right tabular-nums">{site.forecast}</Table.Cell>
+								<Table.Cell class="text-right tabular-nums">{site.present ?? '—'}</Table.Cell>
+								<Table.Cell class="text-right tabular-nums">{site.forecast ?? '—'}</Table.Cell>
 								<Table.Cell class="text-right tabular-nums"
 									>{formatPct(site.present_pct)}</Table.Cell
 								>
@@ -160,10 +183,10 @@
 									>{formatPct(site.forecast_pct)}</Table.Cell
 								>
 								<Table.Cell class="text-right font-semibold text-emerald-700 tabular-nums">
-									{site.checkin}
+									{site.checkin ?? '—'}
 								</Table.Cell>
 								<Table.Cell class="text-right font-semibold text-red-700 tabular-nums">
-									{site.checkout}
+									{site.checkout ?? '—'}
 								</Table.Cell>
 								<Table.Cell>
 									{#if site.has_coords}

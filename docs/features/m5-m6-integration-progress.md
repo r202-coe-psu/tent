@@ -2,7 +2,7 @@
 title: Progress — เชื่อม M5 (ส่งต่อผู้ป่วย) และ M6 (คลังกลาง)
 status: in-progress
 created: 2026-11-10
-updated: 2026-11-12
+updated: 2026-12-21 # 2026-12-21 redirect M5 ตาม FR-6 / D-11 + ชื่อเมนู "สิ่งของจากคลังกลาง" (D-10) · 2026-12-15 # decision sync 2026-12-15 — ใบ M6 แสดงที่ `stock-donations` ด้วย + `donation_staff` รับได้ · 2026-12-14 # CR-274 — D17/D18 superseded บางส่วน · รับของ M6 ย้ายไป `/back-office/onedata/m6`
 track: draft-referral-m5-hospital-integration, draft-central-warehouse-m6-withdrawal
 ---
 
@@ -194,20 +194,20 @@ browser → SvelteKit BFF → FastAPI /v1/integrations/* → M5 / M6
   - ส่งไป M5 (ชุด draft), แจ้งรถออก
   - ถอนทั้งชุด / ถอนแล้วส่งใหม่
 - [x] `medical_staff`: route guard `requireReferralAccess`, เมนู navbar และ portal, เห็นเฉพาะประเภทการแพทย์ในฟอร์ม
-- [x] D17 เมนู OneData Platform
+- [x] D17 เมนู OneData Platform — **superseded บางส่วนโดย [CR-274](../changes/09-F-referral/CR-274-referral-menu-by-task.md) (2026-12-14)**: เมนู/แผนก OneData ถูกลบ · `/back-office/onedata/m5*` เป็น redirect (308) ไป `/back-office/referrals` (`?referral_type=medical-emergency&dispatch_mode=m5` — FR-6 / D-11, `/new?task=hospital&dispatch_mode=m5`, `/{id}/batch` — FR-5) · การส่งผ่าน M5 เลือกเป็นช่องทางในงาน "ส่งผู้ป่วยไปโรงพยาบาล" · รายละเอียดเดิมด้านล่างเป็นประวัติ
   - Portal แผนก `onedata` และ Sidebar กลุ่ม "4. OneData Platform" (ตั้งค่าระบบเลื่อนเป็น 5)
   - หน้า `/back-office/onedata/m5` (รายการ `dispatch_mode=m5`), `/back-office/onedata/m5/new` (`m5-referral-create.svelte`) และ `/back-office/onedata/m5/{id}` (หน้าชุด `referral-batch-view.svelte` ใช้ร่วมกับ `/back-office/referrals/{id}/batch`)
   - ฟอร์มเดิมตัดตัวเลือกโหมด เหลือ tracking + กล่องแนะนำ OneData
   - เมนู M6 เป็น placeholder "เร็วๆ นี้" (แทนด้วยหน้า M6 แล้ว 2026-11-12)
 - [ ] ตรวจหน้าจอจริงใน browser (ตอนนี้ผ่านแค่ type-check + `svelte-autofixer`)
 - [x] health gate ย้ายเป็น feature `integrations` (`useIntegrationStatus('m5' | 'm6')`, `integration-gate-alert.svelte`) ใช้ร่วม M5 / M6
-- [x] `/back-office/onedata/m6` 4 แท็บ (D18)
+- [x] `/back-office/onedata/m6` 4 แท็บ (D18) — CR-274 เพิ่มแท็บที่ 5 "รับของ" (FR-8) และย้ายเมนูเข้า "2. บริหารทรัพยากร → สิ่งของจากคลังกลาง" (FR-7, D-10) · path คงเดิม (D-4)
   - คลังกลาง
   - ค้นหาของ
   - ตะกร้าขอเบิก
   - คำขอของศูนย์
 - [x] เมนู M6 ใน navbar + portal ชี้ `/back-office/onedata/m6` · SA, SM, `warehouse_staff` เท่านั้น (`supply_coordinator` ไม่เห็น — D2) · guard `requireCentralWarehouseAccess`
-- [x] donation UI
+- [x] donation UI — CR-274: การรับของ / ปิดใบ `m6` ย้ายจาก `/back-office/stock-donations` ไปแท็บ "รับของ" ของ `/back-office/onedata/m6` (`channel=m6`) · ~~`stock-donations` ไม่แสดงใบ `m6` · รับได้เฉพาะ SA, SM, `warehouse_staff` (`donation_staff` → `403` + VDU — D-2a, D-2b)~~ decision sync 2026-12-15: `stock-donations` แสดงใบ `m6` ด้วย · `donation_staff` รับได้ที่หน้า "บริจาค" · `supply_coordinator` → `403` + VDU (D-2b) · component รับของย้ายเข้า `$lib/features/donations` (FR-17)
   - แสดงที่มา "คลังกลาง M6 · {คลัง}" (รอประเมิน, กำลังตรวจรับ, รับแล้ว, scan station)
   - แสดงสถานะการยืนยันกับ M6
   - ปุ่ม "ปิดใบ — ไม่ได้รับของ" (`close-m6-empty-dialog.svelte`, D20)
@@ -257,3 +257,4 @@ browser → SvelteKit BFF → FastAPI /v1/integrations/* → M5 / M6
 - 2026-11-12 — spike บน M6 staging: AUTH-001/002 (refresh token หมุน), RES-001/002/003 ผ่าน · qty มาเป็น float (`469.0`) · `district` เป็น `null` ได้ · `resource_types` มี `genaral`
 - 2026-11-12 — owner ตัดสิน D19 (ใบ `m6` ปฏิเสธ / ส่งต่อไม่ได้ — `M6_NOT_REFUSABLE`) และ D20 ("ปิดใบ — ไม่ได้รับของ" → `received` + `nothing_received`, RES-007 note "ไม่ได้รับของ")
 - 2026-11-12 — M6 implement P1–P3 (Mongo models, FastAPI `integrations_m6`, BFF `central-warehouse`, worker loop + expiry + projector, donation v12 + UI, หน้า OneData M6, เมนูตัด `supply_coordinator`) และ docs sync P4 · เหลือ `pnpm openapi:update`, ตรวจใน browser, ทดสอบ RES-005–008 กับ M6 staging, e2e, PR, เลข CR
+- 2026-12-14 — implement CR-274 (#1251): เมนูส่งต่อตามงาน, ลบเมนู OneData, redirect `/back-office/onedata/m5*`, เมนู ~~"ขอของจากคลังกลาง"~~ "สิ่งของจากคลังกลาง" (D-10) + แท็บรับของ M6, donations BFF `channel` + `403` ใบ `m6`, กฎ VDU ใบ `m6` · ยังไม่ตรวจใน browser

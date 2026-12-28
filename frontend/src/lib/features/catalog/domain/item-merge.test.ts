@@ -30,8 +30,7 @@ describe('item_master schema_v (CR-143 §F v5, #607 v6)', () => {
 			{ shelterCode: 'SH001', createdBy: 'staff' },
 			'SH001'
 		);
-		expect(ITEM_MASTER_SCHEMA_V).toBe(6);
-		expect(doc.schema_v).toBe(6);
+		expect(doc.schema_v).toBe(ITEM_MASTER_SCHEMA_V);
 		expect(doc.merged_into).toBeUndefined();
 	});
 });

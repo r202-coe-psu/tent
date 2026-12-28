@@ -1,5 +1,6 @@
 import { sha256Hex } from '$lib/db/hash';
 import { adminRaw } from '$lib/server/couch-admin';
+import { registrySheltersPath } from '$lib/server/registry-design';
 import {
 	getAsPublicWriter,
 	findAsPublicWriter,
@@ -131,7 +132,7 @@ export async function resolveTicket(
 	shelterDbs.set('shelter_sh001', { code: 'SH001', name: 'ศูนย์พักพิงหลัก (SH001)' });
 
 	try {
-		const regRes = await adminRaw('/registry/_all_docs?include_docs=true', 'GET');
+		const regRes = await adminRaw(registrySheltersPath(), 'GET');
 		const rows = (regRes.data as { rows?: { doc?: Doc }[] } | undefined)?.rows;
 		if (regRes.status === 200 && Array.isArray(rows)) {
 			for (const { doc } of rows) {

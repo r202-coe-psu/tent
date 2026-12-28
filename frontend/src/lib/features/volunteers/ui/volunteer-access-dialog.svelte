@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { actorLabel, isSystemActor } from '../domain/actor-label';
 	import { useQueryClient } from '@tanstack/svelte-query';
 	import { toast } from 'svelte-sonner';
 	import Eye from '@lucide/svelte/icons/eye';
@@ -361,7 +362,9 @@
 							{lastEndedParts.how}เมื่อ {formatThaiShortDate(standing.lastEnded.at)}
 							{#if standing.lastEnded.reason === 'revoked' && standing.lastEnded.by}
 								<!-- The sweep revokes as `worker`; staff read that as the system. -->
-								โดย{standing.lastEnded.by === 'worker' ? 'ระบบ' : ` ${standing.lastEnded.by}`}
+								โดย{isSystemActor(standing.lastEnded.by)
+									? actorLabel(standing.lastEnded.by)
+									: ` ${standing.lastEnded.by}`}
 							{/if}
 						</p>
 					{/if}
@@ -371,13 +374,11 @@
 			<div
 				class="space-y-3 rounded-xl border border-domain-volunteer-border bg-domain-volunteer-subtle p-3"
 			>
-				<p class="text-xs font-bold text-domain-volunteer-text">
-					ข้อมูลผู้ใช้งานใหม่ (Auto-filled)
-				</p>
+				<p class="text-xs font-bold text-domain-volunteer-text">ข้อมูลผู้ใช้งานใหม่</p>
 				<div class="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
 					<div>
 						<p class="text-domain-volunteer-text">ชนิดคน:</p>
-						<p class="font-semibold text-foreground">🎫 อาสาสมัคร</p>
+						<p class="font-semibold text-foreground">อาสาสมัคร</p>
 					</div>
 					<div>
 						<p class="text-domain-volunteer-text">ชื่อ-นามสกุล:</p>
@@ -399,7 +400,7 @@
 					id={`volunteer-access-role-label-${volunteer._id}`}
 					class="text-xs font-bold text-foreground"
 				>
-					บทบาท/สิทธิ์ใช้งานระบบ (ROLE ASSIGNMENT) <span class="text-destructive">*</span>
+					บทบาท/สิทธิ์ใช้งานระบบ <span class="text-destructive">*</span>
 				</p>
 				<RadioGroup.Root
 					bind:value={role}
@@ -426,7 +427,7 @@
 								<span class="flex min-w-0 flex-col">
 									<span>{roleOptionLabel(capability)}</span>
 									{#if permanentRoles.includes(capability)}
-										<span class="text-[11px] font-normal text-muted-foreground"
+										<span class="text-xs font-normal text-muted-foreground"
 											>{MANAGER_GIVEN_NOTE}</span
 										>
 									{/if}
@@ -456,7 +457,7 @@
 						{roleError}
 					</p>
 				{/if}
-				<p class="text-[11px] text-muted-foreground">
+				<p class="text-xs font-normal text-muted-foreground">
 					{#if limited}
 						* ผู้ประสานงานออกสิทธิ์ได้เฉพาะบทบาทเหล่านี้ ในศูนย์พักพิงนี้ แก้ไข ต่ออายุ ย่นอายุ
 						หรือถอนสิทธิ์ที่ออกให้ในศูนย์นี้ได้ ไม่ว่าใครเป็นผู้ออก (สิทธิ์ที่ผู้จัดการศูนย์ให้
@@ -543,7 +544,7 @@
 								: ''}
 						</p>
 					{/if}
-					<p class="text-[11px] text-muted-foreground">
+					<p class="text-xs font-normal text-muted-foreground">
 						เลือกได้ตั้งแต่วันนี้ถึง {MAX_GRANT_DAYS} วันข้างหน้า สิทธิ์หมดอายุตอนสิ้นวันที่เลือก ต่ออายุได้ด้วยการออกสิทธิ์ซ้ำ
 					</p>
 				</div>
@@ -559,7 +560,7 @@
 			<div class="space-y-3 rounded-xl border border-border p-4">
 				<p class="flex items-center gap-1.5 text-xs font-bold text-foreground">
 					<Lock class="h-3.5 w-3.5" />
-					กำหนดบัญชีผู้ใช้งานระบบ (AUTHENTICATION &amp; CREDENTIALS)
+					กำหนดบัญชีผู้ใช้งานระบบ
 				</p>
 
 				{#if accountExists}
@@ -593,7 +594,7 @@
 								<Mail class="h-3.5 w-3.5" />
 								อีเมลสำหรับใช้เป็น Username เข้าสู่ระบบ <span class="text-destructive">*</span>
 							</span>
-							<Badge variant="outline" class="border-amber-300 text-[10px] text-amber-700">
+							<Badge variant="outline" class="border-amber-300 text-xs font-normal text-amber-700">
 								กรอกอีเมลเพื่ออัปเดตลงโปรไฟล์อัตโนมัติ
 							</Badge>
 						</div>
@@ -606,9 +607,9 @@
 							class="h-11"
 							placeholder="เช่น volunteer@example.com หรือ volunteer@gmail.com"
 						/>
-						<p class="text-[11px] text-muted-foreground">
+						<p class="text-xs font-normal text-muted-foreground">
 							* เมื่อบันทึก ระบบจะใช้อีเมลนี้เป็น Username เข้าสู่ระบบ
-							และบันทึกอัปเดตลงในโปรไฟล์จิตอาสาให้อัตโนมัติ
+							และบันทึกอัปเดตลงในโปรไฟล์อาสาสมัครให้อัตโนมัติ
 						</p>
 					</div>
 
@@ -681,13 +682,13 @@
 							</p>
 						{/if}
 						{#if loginPhone}
-							<p class="text-[11px] text-muted-foreground">
+							<p class="text-xs font-normal text-muted-foreground">
 								ค่าเริ่มต้นคือเบอร์โทรศัพท์ของอาสาสมัคร
 								และจะบังคับเปลี่ยนรหัสผ่านในการเข้าสู่ระบบครั้งแรก หากเปลี่ยนเป็นรหัสอื่น
 								ต้องมีอย่างน้อย 10 ตัวอักษร พร้อมตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก ตัวเลข และอักขระพิเศษ
 							</p>
 						{:else}
-							<p class="text-[11px] text-muted-foreground">
+							<p class="text-xs font-normal text-muted-foreground">
 								อาสาสมัครไม่มีเบอร์มือถือ 10 หลัก จึงใช้เบอร์เป็นรหัสผ่านเริ่มต้นไม่ได้
 								และบัญชีจะไม่มีเบอร์ กรุณาตั้งรหัสผ่านเองหรือกด "สร้างรหัส" (อย่างน้อย 10 ตัวอักษร
 								พร้อมตัวพิมพ์ใหญ่ ตัวพิมพ์เล็ก ตัวเลข และอักขระพิเศษ)
@@ -695,7 +696,7 @@
 								และเมื่อเข้าสู่ระบบครั้งแรกจะต้องตั้งรหัสผ่านใหม่และคำถามความปลอดภัยเหมือนบัญชีอื่น
 							</p>
 						{/if}
-						<p class="text-[11px] text-muted-foreground">
+						<p class="text-xs font-normal text-muted-foreground">
 							หากสร้างบัญชีแล้วแต่บันทึกโปรไฟล์ไม่สำเร็จ ให้ลองอีกครั้งด้วยอีเมลและบทบาทเดิม
 							ระบบจะผูกบัญชีที่สร้างไว้โดยไม่เปลี่ยนรหัสผ่านเดิม
 						</p>

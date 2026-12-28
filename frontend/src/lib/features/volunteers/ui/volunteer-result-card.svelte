@@ -71,8 +71,8 @@
 
 	const STATUS_LABELS: Record<ShiftAssignmentStatus, string> = {
 		assigned: 'รับกะแล้ว',
-		standby: 'รอสแตนด์บาย',
-		checked_in: 'ปฏิบัติหน้าที่อยู่',
+		standby: 'รอเข้ากะ',
+		checked_in: 'กำลังปฏิบัติหน้าที่',
 		completed: 'เสร็จสิ้นงานอาสาสมัคร',
 		no_show: 'ขาดปฏิบัติงาน',
 		cancelled: 'ยกเลิก'
@@ -140,7 +140,7 @@
 			<div class="flex flex-col items-start gap-3 sm:flex-row sm:justify-between">
 				<div class="flex min-w-0 items-start gap-3">
 					<div
-						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-lg font-bold text-primary"
+						class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-base font-bold text-primary"
 					>
 						{volunteer.first_name.charAt(0)}
 					</div>
@@ -157,7 +157,9 @@
 							{#if volunteer.phone}<span class="whitespace-nowrap">{volunteer.phone}</span>
 							{/if}
 							<span class="whitespace-nowrap">ID: {volunteer.volunteer_code}</span>
-							<span class="font-mono text-[11px] whitespace-nowrap">{ticketCode(volunteer)}</span>
+							<span class="font-mono text-xs font-normal whitespace-nowrap"
+								>{ticketCode(volunteer)}</span
+							>
 						</p>
 					</div>
 				</div>
@@ -211,7 +213,7 @@
 			{#if assignment}
 				<div class="grid grid-cols-1 gap-3 rounded-xl bg-muted/40 p-3 sm:grid-cols-2">
 					<div>
-						<p class="text-[11px] font-semibold text-muted-foreground">
+						<p class="text-xs font-semibold text-muted-foreground">
 							ชื่องานและฝ่ายที่ได้รับมอบหมาย
 						</p>
 						<p class="mt-1 text-sm font-bold text-foreground">
@@ -222,7 +224,7 @@
 						{/if}
 					</div>
 					<div>
-						<p class="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground">
+						<p class="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
 							<Clock class="size-3" />
 							กะเวลาปฏิบัติหน้าที่
 						</p>
@@ -239,13 +241,12 @@
 
 				{#if skills.length > 0}
 					<div>
-						<p class="mb-1.5 text-[11px] font-semibold text-muted-foreground">
-							ทักษะความชำนาญที่ผ่านการรับรอง (SKILLS)
+						<p class="mb-1.5 text-xs font-semibold text-muted-foreground">
+							ทักษะความชำนาญที่ผ่านการรับรอง
 						</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each skills as skill, idx (`${skill.code}-${idx}`)}
-								<Badge variant="outline" class="text-[11px]">
-									{skill.icon}
+								<Badge variant="outline" class="text-xs font-normal">
 									{skill.label}
 								</Badge>
 							{/each}
@@ -339,7 +340,8 @@
 
 				{#if assignment?.status === 'checked_in'}
 					<Button
-						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl bg-destructive py-2 text-sm font-bold whitespace-normal text-white shadow-sm hover:bg-destructive/90"
+						variant="outline"
+						class="h-auto min-h-11 flex-1 gap-1.5 rounded-xl border border-rose-200 bg-rose-50 py-2 text-sm font-bold whitespace-normal text-rose-700 hover:bg-rose-100 hover:text-rose-800"
 						onclick={oncheckout}
 						disabled={checkOutPending}
 					>
@@ -348,7 +350,7 @@
 						{:else}
 							<LogOut class="size-4" />
 						{/if}
-						กดยืนยันเช็คเอาต์ออกงาน (Check-Out)
+						กดยืนยันเช็คเอาต์ออกงาน
 					</Button>
 				{:else if blockedByDispatch}
 					<Button
@@ -429,7 +431,7 @@
 		</Card.Content>
 	</Card.Root>
 {:else}
-	<Card.Root class="border-dashed border-border bg-muted/20">
+	<Card.Root class="border-dashed border-border bg-card">
 		<Card.Content class="flex flex-col items-center gap-2 py-14 text-center">
 			<div
 				class="flex h-16 w-16 items-center justify-center rounded-2xl bg-primary/10 text-primary"

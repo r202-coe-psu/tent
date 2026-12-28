@@ -58,6 +58,11 @@ describe('shelterTypeLabel', () => {
 		expect(shelterTypeLabel('วัด', undefined, 'th')).toBe('วัด');
 	});
 
+	it('translates both the pre-#1717 and the current evacuation-centre term', () => {
+		expect(shelterTypeLabel('ศูนย์อพยพ', undefined, 'en')).toBe('Evacuation Center');
+		expect(shelterTypeLabel('ศูนย์พักพิง', undefined, 'en')).toBe('Evacuation Center');
+	});
+
 	it('hides unknown ULID codes and empty values', () => {
 		expect(shelterTypeLabel('item_missing', {}, 'en')).toBe('');
 		expect(shelterTypeLabel(null, {}, 'th')).toBe('');

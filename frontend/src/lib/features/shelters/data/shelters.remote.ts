@@ -6,6 +6,7 @@ import {
 	shelterCodesFromRoles
 } from '$lib/auth/roles';
 import { authStore } from '$lib/stores/auth.svelte';
+import { shelterStore } from '$lib/stores/shelter.svelte';
 import {
 	EMPTY_ADMISSION_POLICY,
 	EMPTY_LUGGAGE_POLICY,
@@ -14,6 +15,7 @@ import {
 	DEFAULT_SITE_KIND,
 	isShelterAcceptingReferrals,
 	isShelterMasterDoc,
+	isShelterDeleted,
 	migrateShelterV2ToCurrent,
 	type ShelterMaster
 } from '../domain/schema';
@@ -114,6 +116,28 @@ export function visibleSheltersBasic<T extends { code: string }>(
 	return visibleShelters(roles, all);
 }
 
+/**
+ * A registry shelter doc that is not deleted (CR-277 FR-4). Filtered before migrate: a hard-delete
+ * tombstone has only code/name left and must never reach `migrateShelterV2ToCurrent`.
+ */
+function isLiveShelterMasterDoc(d: unknown): d is ShelterMaster {
+	return isShelterMasterDoc(d) && !isShelterDeleted(d);
+}
+
+function isAnyShelterDoc(
+	d: unknown
+): d is { _id: string; type: string; code: string; name?: unknown } {
+	if (typeof d !== 'object' || d === null) return false;
+	const doc = d as Record<string, unknown>;
+	return doc.type === 'shelter' && typeof doc.code === 'string';
+}
+
+function isDeletedShelterDoc(d: unknown): d is { _id: string; type: string; code: string } {
+	if (typeof d !== 'object' || d === null) return false;
+	const doc = d as Record<string, unknown>;
+	return doc.type === 'shelter' && typeof doc.code === 'string' && isShelterDeleted(d);
+}
+
 export class SheltersRemoteRepository implements SheltersRepository {
 	private readonly repo: Repository;
 
@@ -122,19 +146,20 @@ export class SheltersRemoteRepository implements SheltersRepository {
 	}
 
 	async listShelters(): Promise<ShelterSummary[]> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const summaries = masters.map((m) => masterToSummary(migrateShelterV2ToCurrent(m)));
 		return visibleShelters(authStore.user?.roles ?? [], uniqueByShelterCode(summaries));
 	}
 
 	async searchShelters(): Promise<ShelterBasic[]> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const basics = masters.map((m) => masterToBasic(migrateShelterV2ToCurrent(m)));
 		return visibleSheltersBasic(authStore.user?.roles ?? [], uniqueByShelterCode(basics));
 	}
 
 	async getShelter(code: string): Promise<ShelterSummary> {
-		const masters = await this.repo.allByType('shelter', isShelterMasterDoc);
+		// A deleted shelter answers "not found" like a missing one (CR-277 FR-4).
+		const masters = await this.repo.allByType('shelter', isLiveShelterMasterDoc);
 		const match = masters.find((m) => m.code === code);
 		if (!match) {
 			throw new Error(`ไม่พบศูนย์พักพิง ${code}`);
@@ -145,6 +170,24 @@ export class SheltersRemoteRepository implements SheltersRepository {
 			throw new Error('ไม่มีสิทธิ์เข้าถึงศูนย์พักพิงนี้');
 		}
 		return summary;
+	}
+
+	async listDeletedShelterCodes(): Promise<string[]> {
+		// Lenient guard: a tombstone has only code / name left and is not a valid master doc.
+		const deleted = await this.repo.allByType('shelter', isDeletedShelterDoc);
+		const codes = [...new Set(deleted.map((d) => d.code))];
+		shelterStore.deletedCodes = codes;
+		return codes;
+	}
+
+	async listShelterNamesByCode(): Promise<Record<string, string>> {
+		// Lenient guard: tombstones (code + name only) count too — display only (FR-15, D-4).
+		const docs = await this.repo.allByType('shelter', isAnyShelterDoc);
+		const names: Record<string, string> = {};
+		for (const doc of docs) {
+			if (typeof doc.name === 'string' && doc.name) names[doc.code] = doc.name;
+		}
+		return names;
 	}
 }
 

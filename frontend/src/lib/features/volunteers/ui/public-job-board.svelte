@@ -7,6 +7,7 @@
 	import Briefcase from '@lucide/svelte/icons/briefcase';
 	import Tag from '@lucide/svelte/icons/tag';
 	import * as Select from '$lib/components/ui/select/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import * as Pagination from '$lib/components/ui/pagination/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
 	import { fetchVolunteerSkills } from '$lib/features/volunteer-portal/data/volunteer-api';
@@ -529,7 +530,7 @@
 		<div class="mb-6 flex flex-col justify-between gap-4 sm:mb-8 md:flex-row md:items-start">
 			<div>
 				<h2
-					class="flex items-center gap-2.5 text-lg font-black tracking-tight text-primary sm:gap-3 sm:text-xl md:text-2xl"
+					class="flex items-center gap-2.5 text-base font-black tracking-tight text-primary sm:gap-3 sm:text-xl md:text-2xl"
 				>
 					<Briefcase class="h-5 w-5 shrink-0 text-primary sm:h-6 sm:w-6" />
 					<span>{t.jobBoardSectionTitle}</span>
@@ -542,7 +543,7 @@
 					type="text"
 					bind:value={searchQuery}
 					placeholder={t.searchPlaceholder}
-					class="w-full rounded-2xl border border-border/80 bg-white px-4 py-3 pl-10 text-base text-foreground shadow-sm outline-hidden transition-all placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary sm:px-5 sm:py-3.5 sm:pl-11 sm:text-sm"
+					class="w-full rounded-2xl border border-border/80 bg-white px-4 py-3 pl-10 text-base font-normal text-foreground shadow-sm outline-hidden transition-all placeholder:text-muted-foreground/70 focus:border-primary focus:ring-1 focus:ring-primary sm:px-5 sm:py-3.5 sm:pl-11 sm:text-sm"
 				/>
 				<Search
 					class="pointer-events-none absolute top-3.5 left-3.5 h-4.5 w-4.5 text-muted-foreground sm:top-4 sm:left-4"
@@ -553,9 +554,13 @@
 		<!-- Filters Area -->
 		<div class="flex flex-col gap-4 sm:gap-5">
 			<!-- Filter Status Pills -->
-			<div class="flex flex-wrap items-center gap-2 sm:gap-3">
+			<div
+				role="group"
+				aria-label={t.filterLabel}
+				class="flex flex-wrap items-center gap-2 sm:gap-3"
+			>
 				<div
-					class="mr-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:mr-2 sm:text-sm"
+					class="flex w-full items-center gap-1.5 text-xs font-semibold text-muted-foreground sm:text-sm"
 				>
 					<Filter class="h-4 w-4" />
 					<span>{t.filterLabel}</span>
@@ -615,7 +620,7 @@
 						<div class="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">
 							<Tag class="h-3.5 w-3.5 text-primary" />
 							<span>{t.skillsLabel}</span>
-							<span class="text-3xs font-medium text-muted-foreground/70"
+							<span class="text-xs font-medium text-muted-foreground/70"
 								>({availableSkills.length})</span
 							>
 						</div>
@@ -661,37 +666,36 @@
 			{/if}
 
 			<!-- Shelter Selector Dropdown -->
-			<div
-				class="flex flex-col gap-2 border-t border-border/50 pt-1 sm:flex-row sm:items-center sm:gap-3"
-			>
-				<span class="w-auto shrink-0 text-xs font-bold text-muted-foreground sm:w-[60px] sm:text-sm"
-					>{t.shelterLabel}</span
-				>
-				<div class="relative w-full max-w-full sm:max-w-md">
-					<Select.Root type="single" bind:value={selectedShelter}>
-						<Select.Trigger
-							class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-xs font-bold text-foreground sm:h-11 sm:text-sm"
-						>
-							{#if selectedShelter === 'all'}
-								{t.allShelters} ({availableShelters.length})
-							{:else}
-								{availableShelters.find((s) => s.code === selectedShelter)?.name ?? t.selectShelter}
-							{/if}
-						</Select.Trigger>
-						<Select.Content>
-							<Select.Group>
-								<Select.Item value="all" label={`${t.allShelters} (${availableShelters.length})`}>
+			<div class="border-t border-border/50 pt-1">
+				<FilterField label={t.shelterLabel} class="w-full sm:max-w-md">
+					{#snippet children(field)}
+						<Select.Root type="single" bind:value={selectedShelter}>
+							<Select.Trigger
+								{...field}
+								class="h-10 w-full rounded-xl border-border/80 bg-muted/20 text-xs font-bold text-foreground sm:h-11 sm:text-sm"
+							>
+								{#if selectedShelter === 'all'}
 									{t.allShelters} ({availableShelters.length})
-								</Select.Item>
-								{#each availableShelters as shelter (shelter.code)}
-									<Select.Item value={shelter.code} label={shelter.name}>
-										{shelter.name}
+								{:else}
+									{availableShelters.find((s) => s.code === selectedShelter)?.name ??
+										t.selectShelter}
+								{/if}
+							</Select.Trigger>
+							<Select.Content>
+								<Select.Group>
+									<Select.Item value="all" label={`${t.allShelters} (${availableShelters.length})`}>
+										{t.allShelters} ({availableShelters.length})
 									</Select.Item>
-								{/each}
-							</Select.Group>
-						</Select.Content>
-					</Select.Root>
-				</div>
+									{#each availableShelters as shelter (shelter.code)}
+										<Select.Item value={shelter.code} label={shelter.name}>
+											{shelter.name}
+										</Select.Item>
+									{/each}
+								</Select.Group>
+							</Select.Content>
+						</Select.Root>
+					{/snippet}
+				</FilterField>
 			</div>
 		</div>
 	</div>

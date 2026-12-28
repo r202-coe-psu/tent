@@ -1,35 +1,29 @@
 import {
-	buildAuditEvent,
-	chooseAuditView,
-	computeAuditChanges,
-	cursorMatchesRange,
-	cursorWithinQuery,
-	decodeAuditCursor,
-	encodeAuditCursor,
-	matchesAuditQuery,
+	buildBffAuditEntry,
+	userDocForShelterAudit,
 	type AuditEntityType,
-	type AuditEvent,
 	type AuditEventInput,
-	type AuditEventView,
-	type AuditLogPage,
-	type AuditLogQuery
+	type BffAuditEntry
 } from '$lib/features/audit-log/server';
 import { ulid } from '$lib/db/ulid';
-import { adminRaw, ServiceError } from './couch-admin';
-import { AUDIT_LOG_DB, auditLogViewPath } from './audit-log-design';
-import { getDisplayNames } from './user-service';
+import { adminRaw } from './couch-admin';
+import { AUDIT_LOG_DB } from './audit-log-design';
+import { shelterDbName } from './shelter-access-design';
 
 export const AUDIT_LOG_WRITE_ATTEMPTS = 3;
 const AUDIT_RETRYABLE_STATUSES = new Set([408, 429]);
 const RETRY_DELAY_MS = 150;
-const MAX_SCAN_ROUNDS = 5;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function recordAudit(input: AuditEventInput): Promise<boolean> {
-	const now = new Date().toISOString();
-	const doc = buildAuditEvent(input, ulid(), now);
-	const path = `/${AUDIT_LOG_DB}/${encodeURIComponent(doc._id)}`;
+/** Where an event is stored: its shelter's database, or `audit_log` when it has no shelter. */
+function auditDb(shelterCode: string | null): string {
+	return shelterCode ? shelterDbName(shelterCode) : AUDIT_LOG_DB;
+}
+
+/** Writes a built entry; retries with its own `_id`, so the same event is never stored twice. */
+async function writeAuditEntry(doc: BffAuditEntry): Promise<boolean> {
+	const path = `/${auditDb(doc.shelter_code ?? null)}/${encodeURIComponent(doc._id)}`;
 	let lastError: unknown = null;
 	for (let attempt = 1; attempt <= AUDIT_LOG_WRITE_ATTEMPTS; attempt++) {
 		try {
@@ -44,6 +38,10 @@ export async function recordAudit(input: AuditEventInput): Promise<boolean> {
 	}
 	console.error('[audit-log] event not written', { event: doc, error: lastError });
 	return false;
+}
+
+export function recordAudit(input: AuditEventInput): Promise<boolean> {
+	return writeAuditEntry(buildBffAuditEntry(input, ulid()));
 }
 
 export type AuditedWrite = {
@@ -68,20 +66,23 @@ export async function recordAuditedWrites(
 }
 
 export function recordAuditedWrite(write: AuditedWrite): Promise<boolean> {
-	const changes =
-		write.action === 'create' || write.action === 'delete'
-			? undefined
-			: computeAuditChanges(write.entityType, write.before, write.after);
-	if (write.onlyWhenChanged && changes && changes.length === 0) return Promise.resolve(false);
-	return recordAudit({
-		actor: write.actor,
-		action: write.action,
-		event: write.event,
-		entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },
-		shelterCode: write.shelterCode,
-		changes,
-		reason: write.reason ?? null
-	});
+	const forShelter = <T extends object | null>(doc: T): T =>
+		write.entityType === 'user' ? userDocForShelterAudit(doc, write.shelterCode) : doc;
+	const doc = buildBffAuditEntry(
+		{
+			actor: write.actor,
+			action: write.action,
+			event: write.event,
+			entity: { type: write.entityType, id: write.entityId, label: write.label ?? null },
+			shelterCode: write.shelterCode,
+			before: forShelter(write.before ?? null),
+			after: forShelter(write.after ?? null),
+			reason: write.reason ?? null
+		},
+		ulid()
+	);
+	if (write.onlyWhenChanged && doc.changes?.length === 0) return Promise.resolve(false);
+	return writeAuditEntry(doc);
 }
 
 function nameFromProxiedBody(body: unknown): string | null {
@@ -123,78 +124,4 @@ export async function recordProxiedWrite(
 		entityId,
 		label: write.label ?? bodyName
 	});
-}
-
-type ViewRow = { id: string; key: unknown; doc?: AuditEvent | null };
-
-export async function queryAuditLog(query: AuditLogQuery): Promise<AuditLogPage> {
-	const range = chooseAuditView(query);
-	const cursor = decodeAuditCursor(query.cursor);
-	if (query.cursor && !cursor) {
-		throw new ServiceError('VALIDATION', 'cursor is not a valid page marker');
-	}
-	if (cursor && !(cursorMatchesRange(range, cursor) && cursorWithinQuery(query, cursor))) {
-		throw new ServiceError('VALIDATION', 'cursor does not belong to this query');
-	}
-	const batch = Math.min(query.limit * 4, 500);
-	const matched: AuditEvent[] = [];
-	let startkey = cursor ? cursor.key : range.startkey;
-	let startDocId: string | undefined = cursor?.id;
-	let skip = cursor ? 1 : 0;
-	let last: ViewRow | null = null;
-	let exhausted = false;
-
-	for (let round = 0; round < MAX_SCAN_ROUNDS && matched.length < query.limit; round++) {
-		const res = await adminRaw(
-			auditLogViewPath(range.view, {
-				descending: true,
-				include_docs: true,
-				limit: batch,
-				skip: skip || undefined,
-				startkey,
-				endkey: range.endkey,
-				startkey_docid: startDocId
-			}),
-			'GET'
-		);
-		if (res.status === 404) {
-			exhausted = true;
-			break;
-		}
-		if (res.status >= 400) {
-			throw new ServiceError('INTERNAL', `audit_log read failed (${res.status})`);
-		}
-		const rows = ((res.data as { rows?: ViewRow[] } | null)?.rows ?? []).filter(Boolean);
-		let consumed = 0;
-		for (const row of rows) {
-			last = row;
-			consumed += 1;
-			if (row.doc && matchesAuditQuery(row.doc, query)) matched.push(row.doc);
-			if (matched.length >= query.limit) break;
-		}
-		if (rows.length < batch && consumed === rows.length) {
-			exhausted = true;
-			break;
-		}
-		if (!last) break;
-		startkey = last.key;
-		startDocId = last.id;
-		skip = 1;
-	}
-
-	const lastRow = last as ViewRow | null;
-	const nextCursor =
-		!exhausted && lastRow ? encodeAuditCursor({ key: lastRow.key, id: lastRow.id }) : null;
-	const names = await getDisplayNames(matched.map((e) => e.actor?.name ?? '')).catch(
-		() => new Map<string, string>()
-	);
-	const items: AuditEventView[] = matched.map((event) => {
-		const view: AuditEventView & { _rev?: string } = {
-			...event,
-			actor: { ...event.actor, display_name: names.get(event.actor.name) ?? event.actor.name }
-		};
-		delete view._rev;
-		return view;
-	});
-	return { items, next_cursor: nextCursor };
 }

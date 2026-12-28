@@ -6,6 +6,8 @@ export { default as MealServiceForm } from './ui/meal-service-form.svelte';
 export { default as MealServiceSummary } from './ui/meal-service-summary.svelte';
 export { default as MealSessionList } from './ui/MealSessionList.svelte';
 export { default as YieldReceiptLines } from './ui/yield-receipt-lines.svelte';
+export { default as RecipeRecommendationSelect } from './ui/recipe-recommendation-select.svelte';
+export { default as RecipeStockSummary } from './ui/recipe-stock-summary.svelte';
 export { CountInputGuard } from './ui/count-input-guard.svelte';
 export { default as CountFieldError } from './ui/count-field-error.svelte';
 
@@ -44,6 +46,23 @@ export type {
 	GroupProgressItem,
 	SessionGroupProgress
 } from './domain/meal-calc';
+
+// Domain — menu recommendation from stock
+export {
+	assessIngredientLine,
+	recommendRecipes,
+	RECIPE_VERDICTS
+} from './domain/menu-recommendation';
+export type {
+	AssessIngredientLineInput,
+	IngredientLineAssessment,
+	LimitingIngredient,
+	RecipeRecommendation,
+	RecipeRecommendations,
+	RecipeVerdict,
+	RecommendRecipesInput,
+	StockCheckState
+} from './domain/menu-recommendation';
 
 // Application — receive-stock form draft (survives the "create new item" detour)
 export { saveYieldDraft, loadYieldDraft, clearYieldDraft } from './application/yield-draft';

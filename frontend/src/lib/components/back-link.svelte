@@ -4,19 +4,30 @@
 	import { page } from '$app/state';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { cn } from '$lib/utils/shadcn.js';
-	import { isSameDestination, safeInternalPath } from './back-link';
+	import { isSameDestination, nextCameFrom, safeInternalPath } from './back-link';
 
 	let {
 		href,
 		label,
 		restore = true,
 		fromParam = true,
+		keepOriginAcrossQuery = false,
+		anyPrevious = false,
 		class: className
 	}: {
 		href: string;
 		label: string;
 		restore?: boolean;
 		fromParam?: boolean;
+		/**
+		 * Opt-in: a navigation that only changes this page's query keeps the page the user came
+		 * from. Only for pages whose same-path navigations are all `replaceState` (the referral
+		 * create cards) — on a page that pushes them (shelter tabs), history.back() would land on
+		 * the previous query instead of the destination.
+		 */
+		keepOriginAcrossQuery?: boolean;
+		/** Go back one history step whenever the user arrived from inside the app, not only from the destination page. */
+		anyPrevious?: boolean;
 		class?: string;
 	} = $props();
 
@@ -25,11 +36,15 @@
 	);
 
 	let cameFrom = $state<string | null>(null);
-	afterNavigate(({ from }) => {
-		cameFrom = from?.url?.pathname ?? null;
+	afterNavigate(({ from, to }) => {
+		cameFrom = keepOriginAcrossQuery
+			? nextCameFrom(cameFrom, from?.url?.pathname, to?.url?.pathname)
+			: (from?.url?.pathname ?? null);
 	});
 
-	const restoresPreviousPage = $derived(restore && isSameDestination(cameFrom, destination));
+	const restoresPreviousPage = $derived(
+		restore && (anyPrevious ? cameFrom !== null : isSameDestination(cameFrom, destination))
+	);
 
 	function onclick(event: MouseEvent) {
 		if (!restoresPreviousPage) return;

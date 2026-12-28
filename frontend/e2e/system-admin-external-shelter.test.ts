@@ -73,7 +73,7 @@ test.describe(
 			await page.getByRole('textbox', { name: 'ชื่อศูนย์พักพิง *' }).fill(SHELTER_NAME);
 			await page.getByRole('textbox', { name: /ลิงก์ไปยังระบบต้นทาง/ }).fill(EXTERNAL_URL);
 			await page.getByRole('button', { name: 'ประเภทศูนย์ *' }).click();
-			await page.getByRole('option', { name: 'ศูนย์อพยพ', exact: true }).click();
+			await page.getByRole('option', { name: 'ศูนย์พักพิง', exact: true }).click();
 			await page.getByRole('spinbutton', { name: 'ละติจูด (Latitude)' }).fill('7.008');
 			await page.getByRole('spinbutton', { name: 'ลองจิจูด (Longitude)' }).fill('100.503');
 			await page.getByRole('button', { name: 'เลือกจังหวัด...' }).click();
@@ -106,13 +106,16 @@ test.describe(
 			await injectSession(page, admin.user, admin.cookie);
 
 			const capacity = page.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity)' });
-			const save = page.getByRole('button', { name: 'บันทึกข้อมูล' });
+			const name = page.getByRole('textbox', { name: 'ชื่อศูนย์พักพิง *' });
+			const save = page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' });
 			const saved = page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`);
 
-			// 1. The bug: reopen an external shelter that has no capacity and save untouched.
+			// 1. The bug: reopen an external shelter that has no capacity and save another field without touching capacity.
 			await page.goto(`/system-management/shelters/edit/${code}`);
 			await expect(capacity).toBeVisible({ timeout: 30_000 });
 			await expect(capacity).toHaveValue('');
+			await expect(save).toBeDisabled();
+			await name.fill(`${SHELTER_NAME} (แก้ครั้งที่ 1)`);
 			await save.click();
 			await expect(saved).toBeVisible({ timeout: 30_000 });
 
@@ -124,9 +127,11 @@ test.describe(
 			await expect(saved).toBeVisible({ timeout: 30_000 });
 			expect((await registryDoc(code)).capacity).toBe(EDITED_CAPACITY);
 
-			// 3. Reload shows it; saving again keeps the stored value.
+			// 3. Reload shows it; saving another field without touching capacity keeps the stored value.
 			await page.goto(`/system-management/shelters/edit/${code}`);
 			await expect(capacity).toHaveValue(String(EDITED_CAPACITY), { timeout: 30_000 });
+			await expect(save).toBeDisabled();
+			await name.fill(SHELTER_NAME);
 			await save.click();
 			await expect(saved).toBeVisible({ timeout: 30_000 });
 
@@ -169,7 +174,7 @@ test.describe(
 			await injectSession(page, admin.user, admin.cookie);
 
 			const capacity = page.getByRole('spinbutton', { name: 'ความจุสูงสุด (Max Capacity)' });
-			const save = page.getByRole('button', { name: 'บันทึกข้อมูล' });
+			const save = page.getByRole('button', { name: 'บันทึกข้อมูลทั่วไป' });
 			const saved = page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${code} สำเร็จ`);
 
 			await page.goto(`/system-management/shelters/edit/${code}`);

@@ -1,5 +1,5 @@
 import { authStore } from '$lib/stores/auth.svelte';
-import { isSystemAdmin, managerShelterCodes, shelterCodeFromRoles } from '$lib/auth/roles';
+import { isSystemAdmin, managerShelterCodes, shelterCodesFromRoles } from '$lib/auth/roles';
 import { shelterStore } from '$lib/stores/shelter.svelte';
 
 /**
@@ -25,7 +25,8 @@ export function resolveShelterCode(): string | null {
 		return shelterStore.listDefaultCode;
 	}
 	const roles = authStore.user?.roles ?? [];
-	return shelterCodeFromRoles(roles) ?? null;
+	const deleted = shelterStore.deletedCodes;
+	return shelterCodesFromRoles(roles).find((c) => !deleted.includes(c)) ?? null;
 }
 
 /**

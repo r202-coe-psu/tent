@@ -16,7 +16,7 @@ import { ConflictError } from '$lib/utils/errors';
 import type { LanguageCode } from '$lib/utils/language';
 // Deep import on purpose: the `$lib/features/shared` barrel re-exports `.svelte` files, which
 // plain `tsx` cannot load — and `scripts/migrate-closed-shelter-checkout.ts` imports this domain.
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared/domain/audit';
 import {
 	EVACUEE_SCHEMA_V,
 	type EvacueeConsent,
@@ -208,6 +208,15 @@ export const householdStatusSchema = z.enum([
 ]);
 export type HouseholdStatus = z.infer<typeof householdStatusSchema>;
 
+export const HOUSEHOLD_STATUS_LABELS: Record<HouseholdStatus, string> = {
+	pre_registered: 'ลงทะเบียนล่วงหน้า',
+	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
+	checked_in: 'เช็คอินแล้ว',
+	checked_out: 'ออกจากศูนย์แล้ว',
+	cancelled: 'ยกเลิก',
+	merged: 'รวมแล้ว'
+};
+
 export const ACTIVE_HOUSEHOLD_STATUSES: readonly HouseholdStatus[] = [
 	'pre_registered',
 	'arriving',
@@ -220,22 +229,6 @@ export const HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
 	pre_registered: ['arriving', 'checked_in', 'cancelled', 'merged'],
 	arriving: ['checked_in', 'merged'],
 	checked_in: ['checked_out', 'merged'],
-	checked_out: [],
-	cancelled: [],
-	merged: []
-};
-
-/**
- * Transitions safe to offer as a free-standing status override in UI.
- * CR-112: Household status is derived from member Evacuee stays (A2) — no
- * independent UI override. Cancel-hold stays on `cancelPreRegistration`.
- */
-export const MANUAL_HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
-	Record<HouseholdStatus, readonly HouseholdStatus[]>
-> = {
-	pre_registered: [],
-	arriving: [],
-	checked_in: [],
 	checked_out: [],
 	cancelled: [],
 	merged: []
@@ -618,6 +611,20 @@ export function isActiveHouseholdStatus(status: HouseholdStatus): boolean {
 	return ACTIVE_HOUSEHOLD_STATUSES.includes(status);
 }
 
+/** Closed families are read-only: `merged` is final, `cancelled` reopens only via its members (CR-112 A1). */
+export function isHouseholdReadOnly(status: HouseholdStatus): boolean {
+	return status === 'merged' || status === 'cancelled';
+}
+
+export function assertHouseholdEditable(household: Pick<Household, 'status'>): void {
+	if (!isHouseholdReadOnly(household.status)) return;
+	throw new Error(
+		household.status === 'merged'
+			? 'ครอบครัวนี้ถูกรวมเข้าครอบครัวอื่นแล้ว จึงเปิดดูได้อย่างเดียว'
+			: 'ครอบครัวนี้ถูกยกเลิกแล้ว จึงเปิดดูได้อย่างเดียว'
+	);
+}
+
 /**
  * Returns a conflict only when assigning an evacuee away from an active household
  * that still has other members. A solo membership can be moved and the repository
@@ -710,6 +717,18 @@ export function deriveHouseholdStatus(memberStayStatuses: readonly StayStatus[])
 		return 'checked_out';
 	}
 	return 'cancelled';
+}
+
+/**
+ * Whether a family is cancelled, and so read-only, once this person leaves it (CR-112 A1): nobody
+ * else is in it, or everyone else is cancelled.
+ */
+export function householdClosesWithout(
+	members: readonly Pick<Evacuee, '_id' | 'current_stay'>[],
+	evacueeId: string
+): boolean {
+	const others = members.filter((m) => m._id !== evacueeId);
+	return deriveHouseholdStatus(others.map((m) => m.current_stay.status)) === 'cancelled';
 }
 
 /**
@@ -1703,7 +1722,7 @@ export function refineDormFields(
 }
 
 /** CR-148 FR-08: at most this many animals per household (sum of `count`). */
-export const PETS_MAX_COUNT = 10;
+export const PETS_MAX_COUNT = 5;
 
 export function totalPetCount(pets: readonly { count?: number | string | null }[]): number {
 	return pets.reduce((sum, p) => sum + (Number(p.count) || 0), 0);
@@ -2182,6 +2201,32 @@ export function canChangeEvacueeZone(evacuee: Evacuee): boolean {
 	);
 }
 
+/** Why a member stays put in a family zone move: their stay status, or already being there. */
+export type ZoneMoveSkipReason = StayStatus | 'same_zone';
+
+export type HouseholdZoneMovePlan = {
+	movers: Evacuee[];
+	skipped: { evacuee: Evacuee; reason: ZoneMoveSkipReason }[];
+};
+
+/** Who a family zone move takes along. Without `zone` yet, only the stay status decides. */
+export function planHouseholdZoneMove(
+	members: readonly Evacuee[],
+	zone?: string
+): HouseholdZoneMovePlan {
+	const plan: HouseholdZoneMovePlan = { movers: [], skipped: [] };
+	for (const evacuee of members) {
+		if (!canChangeEvacueeZone(evacuee)) {
+			plan.skipped.push({ evacuee, reason: evacuee.current_stay.status });
+		} else if (zone && evacuee.current_stay.zone === zone) {
+			plan.skipped.push({ evacuee, reason: 'same_zone' });
+		} else {
+			plan.movers.push(evacuee);
+		}
+	}
+	return plan;
+}
+
 export function canTransferOutEvacuee(evacuee: Evacuee): boolean {
 	return (TRANSFER_OUT_ELIGIBLE_STATUSES as readonly StayStatus[]).includes(
 		evacuee.current_stay.status
@@ -2607,20 +2652,19 @@ export function buildShelterCloseCancelAudit(
 	ctx: AuthorContext,
 	context: Record<string, unknown> = {}
 ): AuditEntry {
-	return createAuditEntry(
-		{
-			action: 'other',
-			target_type: 'household',
-			target_id: householdId,
-			reason: SHELTER_CLOSED_REASON,
-			context: {
-				cancelled_member_count: evacueeIds.length,
-				evacuee_ids: [...evacueeIds],
-				...context
-			}
-		},
-		ctx
-	);
+	return buildAuditEntry({
+		actor: ctx.createdBy,
+		shelterCode: ctx.shelterCode,
+		action: 'other',
+		entityType: 'household',
+		entityId: householdId,
+		reason: SHELTER_CLOSED_REASON,
+		context: {
+			cancelled_member_count: evacueeIds.length,
+			evacuee_ids: [...evacueeIds],
+			...context
+		}
+	});
 }
 
 // ---------------------------------------------------------------- display helpers

@@ -82,9 +82,16 @@ describe('buildOneTimeDemandRows', () => {
 		expect(row).toMatchObject({ demand: '120', qtyPerPersonMissing: true, status: 'enough' });
 	});
 
-	it('treats qty_per_person 0 as not set', () => {
-		const [row] = build([{ ...net, qty_per_person: 0 }], 120, [lot(net._id, '120')]);
+	it.each([0, '0', '0.0', ''])('treats qty_per_person %j as not set (CR-278 FR-7)', (value) => {
+		const [row] = build([{ ...net, qty_per_person: value }], 120, [lot(net._id, '120')]);
 		expect(row).toMatchObject({ demand: '120', qtyPerPersonMissing: true, status: 'enough' });
+	});
+
+	it('reads a schema_v 7 qty_str the same as a legacy number', () => {
+		const [fromString] = build([{ ...net, qty_per_person: '2' }], 120, [lot(net._id, '300')]);
+		const [fromNumber] = build([{ ...net, qty_per_person: 2 }], 120, [lot(net._id, '300')]);
+		expect(fromString).toMatchObject({ demand: '240', qtyPerPersonMissing: false });
+		expect(fromNumber).toEqual(fromString);
 	});
 
 	it('applies shelf_life_days to lots without an expiry (received 2026-10-01, 30 days)', () => {
@@ -184,8 +191,8 @@ describe('buildOneTimeDemandRows', () => {
 		expect(formatCoveragePercent(row.coverage)).toBe('—');
 	});
 
-	it('keeps decimal quantities exact (no float drift)', () => {
-		const [row] = build([{ ...net, qty_per_person: 0.1 }], 3, [lot(net._id, '0.2')]);
+	it.each([0.1, '0.1'])('keeps decimal quantities exact for %j (no float drift)', (value) => {
+		const [row] = build([{ ...net, qty_per_person: value }], 3, [lot(net._id, '0.2')]);
 		expect(row.demand).toBe('0.3');
 		expect(row.shortfall).toBe('0.1');
 	});

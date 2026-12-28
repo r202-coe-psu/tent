@@ -121,6 +121,26 @@ describe('compressImage', () => {
 		);
 	});
 
+	it('keeps only the crop square, capped at maxPx, and takes the thumbnail from it', async () => {
+		nextImage = { width: 4000, height: 3000, shouldError: false };
+		const crop = { x: 700, y: 200, size: 2000 };
+		const result = await compressImage(fakeFile('a.jpg', 5000), { crop });
+
+		expect([result.width, result.height]).toEqual([1024, 1024]);
+		const source = [700, 200, 2000, 2000, 0, 0];
+		expect(drawImageMock).toHaveBeenNthCalledWith(1, expect.anything(), ...source, 1024, 1024);
+		expect(drawImageMock).toHaveBeenNthCalledWith(2, expect.anything(), ...source, 200, 200);
+	});
+
+	it('does not enlarge a crop smaller than maxPx', async () => {
+		nextImage = { width: 4000, height: 3000, shouldError: false };
+		const result = await compressImage(fakeFile('a.jpg', 5000), {
+			crop: { x: 0, y: 0, size: 300 }
+		});
+
+		expect([result.width, result.height]).toEqual([300, 300]);
+	});
+
 	it('reports originalSize from the input File and compressedSize/thumbnailSize from the encoded blobs', async () => {
 		nextImage = { width: 1024, height: 1024, shouldError: false };
 		const file = fakeFile('a.jpg', 12345);

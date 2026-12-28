@@ -5,9 +5,10 @@ type Doc = Record<string, unknown> & { zones: Zone[] };
 
 const state = vi.hoisted(() => ({
 	doc: null as unknown as Record<string, unknown>,
-	actor: null as string | null,
-	legacyAudit: null as Record<string, unknown> | null
+	actor: null as string | null
 }));
+
+const adminRaw = vi.hoisted(() => vi.fn(async () => ({ status: 201, data: { ok: true } })));
 
 vi.mock('$lib/server/couch-admin', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/server/couch-admin')>();
@@ -19,10 +20,7 @@ vi.mock('$lib/server/couch-admin', async (importOriginal) => {
 			isSA: false,
 			shelterCode: 'SH001'
 		})),
-		adminRaw: vi.fn(async (_path: string, _method: string, body?: unknown) => {
-			state.legacyAudit = body as Record<string, unknown>;
-			return { status: 201, data: { ok: true } };
-		})
+		adminRaw
 	};
 });
 
@@ -70,7 +68,6 @@ const zones = (status: string): Zone[] => [
 beforeEach(() => {
 	vi.clearAllMocks();
 	state.actor = null;
-	state.legacyAudit = null;
 	state.doc = { _id: 'shelter:SH001', _rev: '1-a', name: 'ศูนย์ A', zones: zones('active') };
 });
 
@@ -85,10 +82,10 @@ describe('POST zones/[zoneCode] — CR-259 the actor is the caller, never the bo
 		expect(state.actor).toBe('sm01');
 	});
 
-	it('writes the same actor to the legacy audit doc and the central event', async () => {
+	it('records one shelter event for the caller and no second copy in registry (#1693)', async () => {
 		await CLOSE(closeCtx({ reason: 'น้ำท่วม', closed_by: 'someone-else' }));
 
-		expect((state.legacyAudit?.context as { actor?: string }).actor).toBe('sm01');
+		expect(adminRaw).not.toHaveBeenCalled();
 		expect(recordAuditedWrite).toHaveBeenCalledTimes(1);
 		expect(recordAuditedWrite.mock.calls[0][0]).toMatchObject({
 			actor: 'sm01',

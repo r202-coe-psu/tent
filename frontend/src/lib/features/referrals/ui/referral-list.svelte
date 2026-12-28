@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shelterCodeLabel, useShelterNamesByCode } from '$lib/features/shelters';
 	import { Badge } from '$lib/components/ui/badge/index.js';
 	import * as Table from '$lib/components/ui/table/index.js';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
@@ -18,9 +19,11 @@
 	import Users from '@lucide/svelte/icons/users';
 	import type { Component } from 'svelte';
 	import type {
+		DispatchMode,
 		Referral,
 		ReferralDirectionFilter,
-		ReferralStatus
+		ReferralStatus,
+		ReferralType
 	} from '../domain/referral.schema';
 	import { groupReferralsForList, type ReferralListGroup } from '../domain/referral.batch-group';
 	import { isM5Referral } from '../domain/referral.m5';
@@ -32,10 +35,12 @@
 		getStatusBadgeVariant,
 		getStatusLabel,
 		getUrgencyLabel,
-		oneDataM5BatchPath,
 		referralBatchPath,
 		referralDetailPath,
-		resolveEvacueeName
+		resolveEvacueeName,
+		REFERRAL_LIST_CHANNEL_OPTIONS,
+		referralChannelFilterApplies,
+		type ReferralListOption
 	} from './referral.ui-helpers';
 
 	type StatusTab = 'all' | ReferralStatus;
@@ -58,7 +63,11 @@
 		isNextError = false,
 		onPrev,
 		onNext,
-		showDirection = true
+		referralType = 'all',
+		onReferralTypeChange,
+		typeOptions = [],
+		channel = 'all',
+		onChannelChange
 	}: {
 		referrals: Referral[];
 		/** Server query inputs — the parent owns them (URL) and refetches on change. */
@@ -80,14 +89,21 @@
 		isNextError?: boolean;
 		onPrev?: () => void;
 		onNext?: () => void;
-		/** Hide the outgoing/incoming tabs (OneData M5 sends outgoing only). */
-		showDirection?: boolean;
+		/** Server type filter (CR-274 FR-4); hidden when `typeOptions` is empty (one-type roles). */
+		referralType?: 'all' | ReferralType;
+		onReferralTypeChange?: (next: 'all' | ReferralType) => void;
+		typeOptions?: readonly ReferralListOption<ReferralType>[];
+		/** Server channel filter (`dispatch_mode`), medical-emergency only (CR-274 FR-4a). */
+		channel?: 'all' | DispatchMode;
+		onChannelChange?: (next: 'all' | DispatchMode) => void;
 	} = $props();
 
 	/** Names come from the referral's own `evacuee_summary` snapshot — no evacuee roster is loaded. */
 	function getEvacueeName(referral: Referral): string {
 		return resolveEvacueeName(referral.evacuee_summary);
 	}
+
+	const showChannel = $derived(referralChannelFilterApplies(referralType, typeOptions));
 
 	// Typing updates this immediately; it re-syncs whenever the `search` prop changes (URL back/forward).
 	let searchInput = $derived(search);
@@ -131,11 +147,11 @@
 	};
 
 	/**
-	 * An M5 batch (even of one) opens its OneData batch page, where the send / vehicle-left /
-	 * withdraw panel lives (D17). Other multi-member groups open the batch page, singles the detail.
+	 * An M5 batch (even of one) opens the batch page, where the send / vehicle-left / withdraw
+	 * panel lives (CR-274 FR-5). Other multi-member groups open the batch page, singles the detail.
 	 */
 	function groupHref(group: ReferralListGroup): string {
-		if (isM5Referral(group.sample)) return oneDataM5BatchPath(group.sample._id);
+		if (isM5Referral(group.sample)) return referralBatchPath(group.sample._id);
 		return group.count > 1
 			? referralBatchPath(group.sample._id)
 			: referralDetailPath(group.sample._id);
@@ -155,10 +171,15 @@
 		return getEvacueeName(group.sample);
 	}
 
+	// CR-277 FR-15 (D-4): name the shelter a code points at, hard-deleted ones too (tombstone).
+	const shelterNamesQuery = useShelterNamesByCode();
+	const shelterLabel = (code: string | null | undefined) =>
+		shelterCodeLabel(code, shelterNamesQuery.data);
+
 	/** Outgoing tab shows where it goes; incoming tab shows where it came from. */
 	function counterpartLabel(referral: Referral): string {
-		if (direction === 'incoming') return referral.shelter_code || '-';
-		return referral.to_shelter_code || referral.to_org?.name || '-';
+		if (direction === 'incoming') return shelterLabel(referral.shelter_code) || '-';
+		return shelterLabel(referral.to_shelter_code) || referral.to_org?.name || '-';
 	}
 
 	// Both are off while the next page loads, so a late response cannot land on a page the user left.
@@ -187,6 +208,36 @@
 			หลายสถานะ
 		</Badge>
 	{/if}
+{/snippet}
+
+{#snippet chips(
+	label: string,
+	options: readonly { value: string; label: string }[],
+	current: string,
+	onPick: (value: string) => void
+)}
+	<!-- Type / channel filter (server query, CR-274 FR-4) -->
+	<div role="group" aria-label={label} class="flex flex-wrap gap-1.5">
+		{#each options as option (option.value)}
+			{@const isActive = current === option.value}
+			<button
+				type="button"
+				aria-pressed={isActive}
+				onclick={() => {
+					if (!isActive) onPick(option.value);
+				}}
+				class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-sm transition-colors {rowFocus}
+				{isActive
+					? 'border-primary bg-primary/10 font-semibold text-primary'
+					: 'border-border font-medium text-muted-foreground hover:text-foreground'}"
+			>
+				{#if isActive}
+					<Check class="h-3.5 w-3.5" aria-hidden="true" />
+				{/if}
+				{option.label}
+			</button>
+		{/each}
+	</div>
 {/snippet}
 
 {#snippet badges(group: ReferralListGroup)}
@@ -230,11 +281,11 @@
 	</div>
 
 	<!-- Direction (server query) -->
-	{#if showDirection}
+	<div class="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
 		<div
 			role="tablist"
 			aria-label="ทิศทางการส่งต่อ"
-			class="inline-flex rounded-lg border border-border bg-muted/40 p-0.5"
+			class="inline-flex self-start rounded-lg border border-border bg-muted/40 p-0.5"
 		>
 			{#each directions as d (d.value)}
 				{@const isActive = direction === d.value}
@@ -254,6 +305,19 @@
 				</button>
 			{/each}
 		</div>
+
+		{#if typeOptions.length > 0}
+			{@render chips('กรองตามประเภท', typeOptions, referralType, (v) =>
+				onReferralTypeChange?.(v as 'all' | ReferralType)
+			)}
+		{/if}
+	</div>
+
+	<!-- Channel sits on its own row, only under "ส่งผู้ป่วยไปโรงพยาบาล" (CR-274 FR-4a) -->
+	{#if showChannel}
+		{@render chips('กรองตามช่องทาง', REFERRAL_LIST_CHANNEL_OPTIONS, channel, (v) =>
+			onChannelChange?.(v as 'all' | DispatchMode)
+		)}
 	{/if}
 
 	<!-- Status tabs (server query) -->

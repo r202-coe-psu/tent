@@ -1,5 +1,5 @@
 import type { RoleGrant, RoleGrantAuditReason } from '$lib/auth/role-grants';
-import { ulid } from '$lib/db/ulid';
+import { buildAuditEntry } from '$lib/features/shared/server';
 import { adminRaw } from './couch-admin';
 import { shelterDbName } from './shelter-access-design';
 
@@ -24,6 +24,8 @@ export type RoleGrantAudit = {
 	verified_by?: RoleGrant['verified_by'];
 	/** On a revoke / renew / shorten / replace of an existing grant: who issued it (CR-221 FR-19). */
 	granted_by?: string;
+	/** Why it was revoked when not by hand, e.g. `account_disabled` (CR A3-7); `context.cause`. */
+	cause?: string;
 };
 
 export const AUDIT_WRITE_ATTEMPTS = 3;
@@ -37,7 +39,6 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
  * Returns whether the audit was stored.
  */
 export async function recordRoleGrantAudit(input: RoleGrantAudit): Promise<boolean> {
-	const now = new Date().toISOString();
 	const context = {
 		role: input.role,
 		expires_at: input.expires_at,
@@ -46,24 +47,19 @@ export async function recordRoleGrantAudit(input: RoleGrantAudit): Promise<boole
 			: {}),
 		actor: input.actor,
 		...(input.granted_by ? { granted_by: input.granted_by } : {}),
+		...(input.cause ? { cause: input.cause } : {}),
 		...(input.verified_by ? { verified_by: input.verified_by } : {})
 	};
 	// One `_id` for every attempt: a retry after a write that did land answers 409, not a second audit.
-	const doc = {
-		_id: `audit:${ulid()}`,
-		type: 'audit',
-		schema_v: 1,
-		shelter_code: input.shelter_code,
-		created_at: now,
-		updated_at: now,
-		created_by: input.actor,
+	const doc = buildAuditEntry({
+		actor: input.actor,
+		shelterCode: input.shelter_code,
 		action: 'other',
-		target_type: 'user',
-		target_id: `org.couchdb.user:${input.user_name}`,
+		entityType: 'user',
+		entityId: `org.couchdb.user:${input.user_name}`,
 		reason: input.reason,
-		context,
-		occurred_at: now
-	};
+		context
+	});
 	const path = `/${shelterDbName(input.shelter_code)}/${encodeURIComponent(doc._id)}`;
 	let lastError: unknown = null;
 	for (let attempt = 1; attempt <= AUDIT_WRITE_ATTEMPTS; attempt++) {
@@ -81,7 +77,7 @@ export async function recordRoleGrantAudit(input: RoleGrantAudit): Promise<boole
 		target_id: doc.target_id,
 		reason: input.reason,
 		context,
-		occurred_at: now,
+		occurred_at: doc.occurred_at,
 		error: lastError
 	});
 	return false;

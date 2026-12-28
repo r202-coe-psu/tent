@@ -1,11 +1,12 @@
 import { bulkDocsDetailed } from '$lib/db/couch-db';
 import { paginateItems } from '$lib/db/paginate';
 import { createRemoteRepository, type Repository, type PaginatedResult } from '$lib/db/repository';
-import { makeDocId, now, touch, type AuthorContext } from '$lib/db/model';
+import { makeDocId, normalizeThaiPhone, now, touch, type AuthorContext } from '$lib/db/model';
 import { ulid } from '$lib/db/ulid';
 import type { UlidReservation } from '$lib/db/ulid-reservation';
 import { getShelterDb } from '$lib/db/shelter';
-import { createAuditEntry } from '$lib/features/shared';
+import { buildAuditEntry } from '$lib/features/shared';
+import { createAuditedRepository } from '$lib/features/shared/client';
 import {
 	createEvacuee as buildEvacuee,
 	evacueeInputSchema,
@@ -33,6 +34,8 @@ import {
 	matchesEvacueeSearch,
 	formatPersonName,
 	assertEvacueeHouseholdAssignment,
+	assertHouseholdEditable,
+	planHouseholdZoneMove,
 	assertHouseholdStatusTransition,
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
@@ -88,6 +91,7 @@ import type {
 	EvacueePatch,
 	HouseholdFilters,
 	HouseholdPatch,
+	HouseholdZoneMoveResult,
 	HouseholdSearchLabels,
 	MedicalPatch,
 	PeopleRepository,
@@ -144,11 +148,67 @@ const SEARCH_MAX_PAGE_SIZE = 50;
  * Remote CouchDB repository for the people feature. Writes go to the active
  * central endpoint via cookie-authenticated HTTP PUT.
  */
+/**
+ * Every way a normalised Thai number (`0XXXXXXXXX` mobile, or `0XXXXXXXX` 9-digit landline from
+ * older writers) may have been stored: as is, dashed or spaced (`0XX-XXX-XXXX`; landlines as both
+ * `02-XXX-XXXX` and `0XX-XXX-XXX`), and with the country code (`+66…` / `66…`). Other inputs come
+ * back unchanged.
+ */
+function storedPhoneSpellings(normalized: string): string[] {
+	if (!/^0(\d{8}|\d{9})$/.test(normalized)) return [normalized];
+	const national = normalized.slice(1);
+	const grouped =
+		normalized.length === 10
+			? [[normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)]]
+			: [
+					[normalized.slice(0, 2), normalized.slice(2, 5), normalized.slice(5)],
+					[normalized.slice(0, 3), normalized.slice(3, 6), normalized.slice(6)]
+				];
+	return [
+		normalized,
+		...grouped.flatMap(([a, b, c]) => [
+			`${a}-${b}-${c}`,
+			`${a} ${b} ${c}`,
+			`${a}-${normalized.slice(a.length)}`
+		]),
+		`+66${national}`,
+		`66${national}`
+	];
+}
+
 export class PeopleRemoteRepository implements PeopleRepository {
 	private readonly repo: Repository;
+	/** For a write whose own audit entry already describes it. */
+	private readonly unauditedRepo: Repository;
 
 	constructor(private readonly dbName: string) {
-		this.repo = createRemoteRepository(dbName);
+		this.unauditedRepo = createRemoteRepository(dbName);
+		this.repo = createAuditedRepository(this.unauditedRepo, {
+			types: ['evacuee', 'medical'],
+			// A medical record is listed under its evacuee.
+			contextOf: (doc) => (doc.type === 'medical' ? { evacuee_id: doc.evacuee_id } : undefined),
+			statusOf: (doc) => (doc.current_stay as { status?: string } | undefined)?.status,
+			// Health data is recorded only for an evacuee who consented to it; anything else masks.
+			maskValuesOf: (doc) => this.medicalValuesMasked(doc)
+		});
+	}
+
+	/**
+	 * Whether the values of a `medical` doc's changes stay out of the audit log: unless its
+	 * evacuee gave `consent.health` (missing consent, refusal or an unreadable evacuee all mask).
+	 */
+	private async medicalValuesMasked(doc: {
+		type?: string;
+		evacuee_id?: unknown;
+	}): Promise<boolean> {
+		if (doc.type !== 'medical') return false;
+		if (typeof doc.evacuee_id !== 'string') return true;
+		try {
+			const evacuee = await this.unauditedRepo.get<Evacuee>(doc.evacuee_id);
+			return evacuee?.consent?.health !== true;
+		} catch {
+			return true;
+		}
 	}
 
 	/**
@@ -309,6 +369,21 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	async listHouseholdMembers(householdId: string): Promise<Evacuee[]> {
 		const docs = await this.repo.find<Evacuee>({
 			selector: { type: 'evacuee', household_id: householdId },
+			limit: 10_000
+		});
+		return docs.filter(isEvacuee);
+	}
+
+	async listByEmergencyContactPhone(phone: string): Promise<Evacuee[]> {
+		// Form writes normalise (`emergencyContactRequiredSchema`), but numbers saved by older or
+		// non-form writers keep the typed shape — match every spelling a Thai number was stored in.
+		const normalized = normalizeThaiPhone(phone);
+		if (!normalized) return [];
+		const docs = await this.repo.find<Evacuee>({
+			selector: {
+				type: 'evacuee',
+				'emergency_contact.phone': { $in: storedPhoneSpellings(normalized) }
+			},
 			limit: 10_000
 		});
 		return docs.filter(isEvacuee);
@@ -863,6 +938,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(householdId);
 		if (!latestDoc) return;
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		if (latest.status === 'merged') return;
 		const members = await this.listHouseholdMembers(householdId);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		if (derived === latest.status) return;
@@ -873,6 +949,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(household._id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		assertHouseholdEditable(latest);
 		const members = await this.listHouseholdMembers(household._id);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		const next = { ...household, status: derived, _rev: latest._rev };
@@ -886,6 +963,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(id);
 		if (!latestDoc) throw new Error('ไม่พบข้อมูลครอบครัว');
 		const latest = migrateHouseholdV3ToV4(latestDoc);
+		assertHouseholdEditable(latest);
 		const members = await this.listHouseholdMembers(id);
 		const derived = deriveHouseholdStatus(members.map((m) => m.current_stay.status));
 		// Patch may carry status; derived member stays always win (CR-112 A2).
@@ -1292,6 +1370,32 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		return updated;
 	}
 
+	/** Rezone the members who are staying, one at a time; a failure is reported, not thrown. */
+	async changeHouseholdZone(
+		householdId: string,
+		ctx: AuthorContext,
+		zone: string
+	): Promise<HouseholdZoneMoveResult> {
+		const household = await this.getHousehold(householdId);
+		if (!household) throw new Error('ไม่พบข้อมูลครอบครัว');
+		assertHouseholdEditable(household);
+		const target = zone.trim();
+		if (!target) throw new Error('การเปลี่ยนโซนต้องระบุโซนปลายทาง');
+
+		const members = await this.listHouseholdMembers(householdId);
+		const { movers, skipped } = planHouseholdZoneMove(members, target);
+		const result: HouseholdZoneMoveResult = { moved: [], skipped, failed: [] };
+		// One at a time: every move also refreshes the same household doc.
+		for (const evacuee of movers) {
+			try {
+				result.moved.push(await this.changeEvacueeZone(evacuee, ctx, target));
+			} catch (error) {
+				result.failed.push({ evacuee, error });
+			}
+		}
+		return result;
+	}
+
 	/**
 	 * Manual stay-status override to any other status (CR-262 A1). Appends a `revert_status`
 	 * movement carrying `from_status` / `to_status` / `reason`, then applies it. Zone: cleared for
@@ -1383,27 +1487,34 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			cancelledMembers += 1;
 		}
 
-		const updatedHousehold = touch({
-			...household,
-			status: 'cancelled' as const
-		});
-		await this.repo.put(updatedHousehold);
-
-		const audit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'household',
-				target_id: householdId,
-				reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า',
-				context: {
-					previous_status: household.status,
-					next_status: 'cancelled',
-					member_count: members.length,
-					cancelled_member_count: cancelledMembers
-				}
-			},
-			ctx
+		// Derived, not `cancelled` outright: members past pre-registration keep their stay (CR-112 A2).
+		const status = deriveHouseholdStatus(
+			members.map(({ current_stay }) =>
+				current_stay.status === 'pre_registered' ? 'cancelled' : current_stay.status
+			)
 		);
+		if (cancelledMembers === 0 && status === 'pre_registered') {
+			throw new Error('ไม่มีสมาชิกที่ยกเลิกได้');
+		}
+		await this.repo.put(touch({ ...household, status }));
+
+		const audit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'household',
+			entityId: householdId,
+			reason:
+				status === 'cancelled'
+					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า'
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
+			context: {
+				previous_status: household.status,
+				next_status: status,
+				member_count: members.length,
+				cancelled_member_count: cancelledMembers
+			}
+		});
 		await this.repo.put(audit);
 	}
 
@@ -1417,7 +1528,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		}
 
 		const since = now();
-		await this.repo.put(
+		await this.unauditedRepo.put(
 			touch({
 				...evacuee,
 				current_stay: {
@@ -1428,20 +1539,19 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			})
 		);
 
-		const audit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'evacuee',
-				target_id: evacueeId,
-				reason: 'ยกเลิกการลงทะเบียนล่วงหน้า',
-				context: {
-					previous_status: evacuee.current_stay.status,
-					next_status: 'cancelled',
-					household_id: evacuee.household_id
-				}
-			},
-			ctx
-		);
+		const audit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'evacuee',
+			entityId: evacueeId,
+			reason: 'ยกเลิกการลงทะเบียนล่วงหน้า',
+			context: {
+				previous_status: evacuee.current_stay.status,
+				next_status: 'cancelled',
+				household_id: evacuee.household_id
+			}
+		});
 		await this.repo.put(audit);
 
 		if (!evacuee.household_id) return;
@@ -1458,27 +1568,27 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (stillPreRegistered) return;
 
 		assertHouseholdStatusTransition(household.status, 'cancelled');
-		await this.repo.put(
-			touch({
-				...household,
-				status: 'cancelled' as const
-			})
+		const status = deriveHouseholdStatus(
+			members.map((m) => (m._id === evacueeId ? 'cancelled' : m.current_stay.status))
 		);
+		await this.repo.put(touch({ ...household, status }));
 
-		const householdAudit = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'household',
-				target_id: household._id,
-				reason: 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered',
-				context: {
-					previous_status: 'pre_registered',
-					next_status: 'cancelled',
-					triggered_by_evacuee_id: evacueeId
-				}
-			},
-			ctx
-		);
+		const householdAudit = buildAuditEntry({
+			actor: ctx.createdBy,
+			shelterCode: ctx.shelterCode,
+			action: 'other',
+			entityType: 'household',
+			entityId: household._id,
+			reason:
+				status === 'cancelled'
+					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered'
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
+			context: {
+				previous_status: 'pre_registered',
+				next_status: status,
+				triggered_by_evacuee_id: evacueeId
+			}
+		});
 		await this.repo.put(householdAudit);
 	}
 
@@ -1824,9 +1934,8 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!sourceHh) throw new Error('ไม่พบครอบครัวต้นทาง');
 		const targetHh = await this.getHousehold(targetHouseholdId);
 		if (!targetHh) throw new Error('ไม่พบครอบครัวปลายทาง');
-		if (sourceHh.status === 'merged') {
-			throw new Error('ครอบครัวต้นทางถูกรวมเข้ากับครอบครัวอื่นแล้ว');
-		}
+		assertHouseholdEditable(sourceHh);
+		assertHouseholdEditable(targetHh);
 
 		// 1. Get all members of source household
 		const sourceMembers = await this.listHouseholdMembers(sourceHouseholdId);

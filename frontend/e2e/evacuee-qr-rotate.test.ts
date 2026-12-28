@@ -50,6 +50,7 @@ import {
 	decodeQrImage,
 	fillMemberCard,
 	fillWalkInAddress,
+	wizardNext,
 	finishPrintScreen,
 	fullName,
 	evacueeIdsFromSearch,
@@ -60,7 +61,7 @@ import {
 } from './helpers/onsite';
 import { fictitiousNationalId, fictitiousPhone } from './helpers/pre-register';
 import { purgeCreatedData, recordCreatedShelter, teardownShelter } from './helpers/public-cleanup';
-import { createShelterViaUi } from './helpers/staff-ui';
+import { createShelterViaUi, openShelterTab } from './helpers/staff-ui';
 
 /** Id of this spec's created-data ledger (see helpers/public-cleanup.ts). */
 const LEDGER_SUITE = 'evacuee-qr-rotate';
@@ -184,7 +185,7 @@ async function printViaModal(page: Page): Promise<string> {
 async function openQrModal(page: Page): Promise<void> {
 	await page.goto(`/onsite/people/evacuee-profile-view/${encodeURIComponent(evacueeId)}`);
 	await page
-		.getByRole('button', { name: 'พิมพ์ QR' })
+		.getByRole('button', { name: 'QR ผู้พักพิง' })
 		.filter({ visible: true })
 		.first()
 		.click({ timeout: 30_000 });
@@ -263,11 +264,12 @@ test.describe(
 			recordCreatedShelter(shelterCode, LEDGER_SUITE);
 
 			// The kiosk reprint route is closed unless the shelter turned the phone menu on.
+			await openShelterTab(page, 'features');
 			const phoneMenu = page.locator('#kiosk-phone-check-in');
 			await expect(phoneMenu).toBeVisible({ timeout: 20_000 });
 			if ((await phoneMenu.getAttribute('aria-checked')) !== 'true') await phoneMenu.click();
 			await expect(phoneMenu).toHaveAttribute('aria-checked', 'true');
-			await page.getByRole('button', { name: 'บันทึกข้อมูล' }).first().click();
+			await page.getByRole('button', { name: 'บันทึกการตั้งค่าฟีเจอร์' }).click();
 			await expect(
 				page.getByText(`อัปเดตข้อมูลศูนย์พักพิง ${shelterCode} สำเร็จ`).first()
 			).toBeVisible({ timeout: 20_000 });
@@ -299,9 +301,14 @@ test.describe(
 			await expect(desk.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 				timeout: 20_000
 			});
+			await fillMemberCard(desk, 0, PERSON);
+			await wizardNext(desk);
 			await fillWalkInAddress(desk, `77/${RUN_ID.slice(-4) || '1'}`, 'หมู่ 1');
 			await expect(desk.locator('#postal_code')).not.toHaveValue('');
-			await fillMemberCard(desk, 0, PERSON);
+			await wizardNext(desk);
+			await wizardNext(desk);
+			await wizardNext(desk);
+			await wizardNext(desk);
 			await acceptFullConsent(desk);
 			await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 			const confirmNew = desk.getByRole('alertdialog').getByRole('button', {

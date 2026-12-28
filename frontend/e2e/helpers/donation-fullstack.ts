@@ -276,7 +276,7 @@ export async function catalogItem(name: string): Promise<{ id: string; unit: str
 export async function openShelter(page: Page, shelter: Pick<PublicShelter, 'name'>) {
 	await page.goto('/donations');
 	await expect(
-		page.getByRole('heading', { name: /ของที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
+		page.getByRole('heading', { name: /สิ่งของบริจาคที่ศูนย์พักพิง\s*ต้องการตอนนี้/ })
 	).toBeVisible();
 	// The board lists only the first few shelters (most urgent first) and other suites' E2E
 	// shelters run alongside this one — filter by name so the card is never behind "show more".
@@ -340,7 +340,7 @@ export async function fillBooking(
 
 	if (unsolicited) {
 		await openShelter(page, shelter);
-		await page.getByRole('button', { name: 'บริจาคสิ่งของอื่นๆ' }).click();
+		await page.getByRole('button', { name: 'บริจาคสิ่งของอื่น ๆ' }).click();
 	} else {
 		if (!need) throw new Error('fillBooking needs either `need` or `unsolicited`');
 		await openNeed(page, shelter, need.name, need.drop_off_point_name);
@@ -351,11 +351,11 @@ export async function fillBooking(
 	await page.locator('#donor-name').fill(donorName);
 	await page.locator('#donor-phone').fill(phone);
 	if (unsolicited) {
-		await page.getByRole('textbox', { name: 'ประเภทสิ่งของ' }).fill(unsolicited.itemName);
+		await page.getByRole('textbox', { name: 'ชื่อสิ่งของ' }).fill(unsolicited.itemName);
 		await page.getByRole('button', { name: /^หน่วย/ }).click();
 		await page.getByRole('option', { name: unsolicited.unitLabel, exact: true }).click();
 	} else {
-		await expect(page.getByRole('textbox', { name: 'ประเภทสิ่งของ' })).toHaveValue(need!.name);
+		await expect(page.getByRole('textbox', { name: 'ชื่อสิ่งของ' })).toHaveValue(need!.name);
 	}
 	await page.getByRole('spinbutton', { name: 'ปริมาณ' }).fill(String(opts.qty ?? 1));
 	if (opts.photos?.length) await attachDonorPhotos(page, opts.photos);
@@ -491,7 +491,9 @@ export async function bookAsDonor(page: Page, opts: BookingOptions): Promise<Boo
 			page.getByRole('heading', { name: 'ส่งรายการรอเจ้าหน้าที่ตรวจสอบ' })
 		).toBeVisible();
 	} else {
-		await expect(page.getByRole('heading', { name: 'สำเร็จ! ตั๋วบริจาคของคุณ' })).toBeVisible();
+		await expect(
+			page.getByRole('heading', { name: 'สำเร็จ! ใบยืนยันการบริจาคของคุณ' })
+		).toBeVisible();
 		await expect(page.getByTestId('ticket-qr')).toBeVisible();
 		await expect(page.getByTestId('ticket-box-label-link')).toHaveAttribute(
 			'href',
@@ -735,10 +737,27 @@ export function slotRow(page: Page, w: SlotWindow) {
 		.filter({ hasText: 'จองแล้ว' });
 }
 
+/** Choose `HH:mm` in the shared `TimePicker` behind `trigger` (minutes in steps of 5). */
+export async function pickTime(page: Page, trigger: string, time: string) {
+	const button = page.locator(trigger);
+	const popover = page.locator('[data-slot="popover-content"]');
+	await button.click();
+	for (const [index, part] of time.split(':').entries()) {
+		await popover.locator('[data-slot="select-trigger"]').nth(index).click();
+		await page.getByRole('option', { name: part, exact: true }).click();
+	}
+	await expect(button).toHaveText(time);
+	// A click while the option list is still closing is swallowed and leaves the picker open.
+	await expect(page.locator('[data-slot="select-content"]')).toHaveCount(0);
+	// Toggle shut with the trigger: Escape would also close a dialog the picker sits in.
+	await button.click();
+	await expect(popover).toBeHidden();
+}
+
 /** Add `w` today on the slot screen already open (`openSlots`); returns its list row. */
 export async function addSlotViaUi(page: Page, w: SlotWindow, capacity?: number, note = '') {
-	await page.locator('#slot-from').fill(w.from);
-	await page.locator('#slot-to').fill(w.to);
+	await pickTime(page, '#slot-from', w.from);
+	await pickTime(page, '#slot-to', w.to);
 	if (capacity !== undefined) await page.locator('#slot-capacity').fill(String(capacity));
 	await page.locator('#slot-note').fill(note || `e2e ${RUN_ID}`);
 	await page.getByRole('button', { name: 'เพิ่มช่วงเวลา' }).click();

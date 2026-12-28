@@ -8,7 +8,7 @@ import {
 	isInCallerScope,
 	routeErrorResponse
 } from '$lib/server/donation-intake';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 
 export const prerender = false;
 
@@ -58,15 +58,14 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		}
 
 		const { donation, dbName } = found;
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'other',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason: DONOR_CONTACT_VIEW_REASON
-			},
-			{ shelterCode: donation.shelter_code, createdBy: caller.name }
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			actor: caller.name,
+			shelterCode: donation.shelter_code,
+			action: 'other',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason: DONOR_CONTACT_VIEW_REASON
+		});
 
 		const unavailable = () =>
 			json(

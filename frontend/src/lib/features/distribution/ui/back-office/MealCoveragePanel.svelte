@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ArrowDown from '@lucide/svelte/icons/arrow-down';
 	import CircleAlert from '@lucide/svelte/icons/circle-alert';
 	import CircleCheck from '@lucide/svelte/icons/circle-check';
 	import Info from '@lucide/svelte/icons/info';
@@ -9,8 +10,10 @@
 	import { Alert, AlertDescription } from '$lib/components/ui/alert/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { Skeleton } from '$lib/components/ui/skeleton/index.js';
+	import type { CallBannerCandidate } from '$lib/features/kiosk-banners';
 	import { useMealServiceReceipts, useMealServices } from '$lib/features/kitchen';
 	import { useEvacuees, useMovements, zoneLabel } from '$lib/features/people';
+	import { maskedMemberName } from '$lib/features/public-register';
 	import { useShelter } from '$lib/features/shelters';
 	import { downloadCsv } from '$lib/utils/download-csv';
 	import { useDistributionLogsByRange } from '../../application/queries';
@@ -42,6 +45,7 @@
 		coverageResidents,
 		coverageZones,
 		filterCoverageRows,
+		isShortOfMeals,
 		pageSlice,
 		sortCoverageRows,
 		thaiToday,
@@ -64,9 +68,14 @@
 		shelterCode?: string;
 		/** When set, each name opens that person's record (the host page decides where). */
 		onOpenPerson?: (id: string) => void;
+		/**
+		 * When set, a 「สร้างประกาศ」 button hands the host everyone short of meals (masked names), to
+		 * pick from and announce on a kiosk banner.
+		 */
+		onCallBanner?: (candidates: CallBannerCandidate[]) => void;
 	}
 
-	let { shelterCode, onOpenPerson }: Props = $props();
+	let { shelterCode, onOpenPerson, onCallBanner }: Props = $props();
 
 	const PAGE_SIZE = 20;
 
@@ -190,6 +199,14 @@
 		coverageZones(allRows).map((code) => ({ value: code, label: zoneLabel(code, shelterZones) }))
 	);
 	const paged = $derived(pageSlice(rows, pickedPage, PAGE_SIZE));
+
+	// Names go on a kiosk screen anyone can read: first name and masked surname, as in public search.
+	const callCandidates = $derived<CallBannerCandidate[]>(
+		sortCoverageRows(allRows.filter(isShortOfMeals)).map((r) => ({
+			id: r.id,
+			name: maskedMemberName(r.firstName, r.lastName)
+		}))
+	);
 	const emptyReasons = $derived(
 		coverageEmptyReasons({
 			single,
@@ -217,6 +234,12 @@
 		zone = ALL_ZONES;
 		pickedPage = 1;
 	}
+	let rosterHeading = $state<HTMLElement>();
+	function jumpToRoster() {
+		const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		rosterHeading?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+		rosterHeading?.focus({ preventScroll: true });
+	}
 	function exportCsv() {
 		downloadCsv(
 			coverageCsvFilename(shelterCode ?? 'shelter', logRange.from, logRange.to),
@@ -241,6 +264,12 @@
 			<p class="text-sm text-slate-500">
 				นับจากบันทึกการแจกทุกช่องทาง (สแกน QR, ค้นชื่อ, บุคคลภายนอก)
 			</p>
+			{#if range && !isLoading && !isError}
+				<Button size="sm" class="mt-1 h-11 sm:h-9" onclick={jumpToRoster}>
+					<ArrowDown aria-hidden="true" />
+					ดูรายชื่อผู้พักพิง
+				</Button>
+			{/if}
 		</div>
 		<MealCoverageRangePicker
 			bind:preset={
@@ -360,7 +389,11 @@
 		<MealCoverageOtherRecipientsCard meals={otherRecipients} />
 
 		<div class="space-y-1 pt-2">
-			<h4 class="text-base font-bold text-slate-900 sm:text-lg">
+			<h4
+				bind:this={rosterHeading}
+				tabindex="-1"
+				class="scroll-mt-6 text-base font-bold text-slate-900 focus:outline-none sm:text-lg"
+			>
 				รายชื่อผู้พักพิงและบันทึกรับอาหาร
 			</h4>
 			<p class="text-sm break-words text-slate-500">
@@ -420,6 +453,22 @@
 					pickedPage = 1;
 				}}
 			/>
+			{#if onCallBanner && allRows.length > 0}
+				<div
+					class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50/60 px-4 py-3"
+				>
+					<p class="text-sm text-slate-700">
+						รับไม่ถึง {MIN_MEALS_PER_DAY} มื้อ {callCandidates.length} คน
+					</p>
+					<Button
+						class="h-11 sm:h-10"
+						disabled={callCandidates.length === 0}
+						onclick={() => onCallBanner(callCandidates)}
+					>
+						สร้างประกาศ
+					</Button>
+				</div>
+			{/if}
 			{#if allRows.length === 0}
 				<div class="p-10 text-center">
 					<p class="text-sm font-semibold text-slate-900">ไม่มีผู้พักพิงที่อยู่ในศูนย์ในช่วงนี้</p>

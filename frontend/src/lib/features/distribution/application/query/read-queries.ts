@@ -114,6 +114,25 @@ export const useDistributionLogsByRange = (
 	});
 
 /**
+ * Every distribution log of one recipient (voided included) in the current shelter, plus the docs
+ * that failed to parse (#1646). Meals count by `recipient_id` only, never by who collected.
+ */
+export const useDistributionLogsByRecipient = (
+	recipientId: MaybeGetter<string | undefined>,
+	shelterCodeGetter?: MaybeGetter<string | undefined>,
+	enabled: MaybeGetter<boolean> = true
+) =>
+	createQuery(() => {
+		const shelterCode = resolveShelterCode(toValue(shelterCodeGetter));
+		const id = toValue(recipientId);
+		return {
+			queryKey: distributionKeys.logsByRecipient(shelterCode, id ?? ''),
+			queryFn: () => distributionLogRepository(shelterCode).listByRecipient(id ?? ''),
+			enabled: Boolean(toValue(enabled) && shelterCode && id)
+		};
+	});
+
+/**
  * Recorded allergies per evacuee for the food desk's household list (#1154 R7), keyed by
  * evacuee id; an evacuee without a medical record maps to `[]`.
  */

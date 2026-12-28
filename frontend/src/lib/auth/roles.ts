@@ -141,6 +141,16 @@ export function shelterCodeFromRoles(roles: readonly string[]): string | null {
 	return codes.length > 0 ? codes[0] : null;
 }
 
+/**
+ * `roles` without anything of one shelter: its `shelter:{code}` scope and every `{code}:{capability}`
+ * compound role. Every other role — `system_admin`, other shelters, bare keys — is kept as it was
+ * (CR-277 FR-14 step 1; unlike {@link mergeShelterAssignment}, which rebuilds assignments only).
+ */
+export function rolesWithoutShelter(roles: readonly string[], shelterCode: string): string[] {
+	const scope = shelterScopeRole(shelterCode);
+	return roles.filter((r) => r !== scope && parseCompoundCapability(r)?.code !== shelterCode);
+}
+
 /** True when roles include database access for this shelter (`shelter:{code}`). */
 export function hasShelterScope(roles: readonly string[], shelterCode: string): boolean {
 	return roles.includes(shelterScopeRole(shelterCode));
@@ -412,6 +422,23 @@ export function mergeShelterAssignment(
 		keptAssignments.push({ shelter_code: shelterCode, capabilities: nextCaps });
 	}
 	return rolesFromAssignments(keptAssignments);
+}
+
+/**
+ * The roles left after closing an account (CR A3-7): the scope `shelter:{code}`, the compound
+ * `{code}:{capability}` of a known capability and a legacy bare capability go; roles that belong to
+ * no shelter (e.g. `system_admin`) or that are not a shelter capability (e.g. an edge replication
+ * account's `repl:{code}`) stay. `onlyShelter` limits it to one shelter (a manager closing the
+ * account); bare capabilities still go, or they would start to apply in the one shelter left.
+ */
+export function withoutShelterRoles(roles: readonly string[], onlyShelter?: string): string[] {
+	const taken = (code: string) => onlyShelter === undefined || code === onlyShelter;
+	return roles.filter((r) => {
+		if (isKnownShelterCapability(r)) return false;
+		if (r.startsWith('shelter:')) return !taken(r.slice('shelter:'.length));
+		const compound = parseCompoundCapability(r);
+		return !(compound && isKnownShelterCapability(compound.capability) && taken(compound.code));
+	});
 }
 
 /** True when the role list denotes an SA or the CouchDB server admin (SA-equivalent). */
@@ -743,7 +770,7 @@ const STAFF_CAPABILITY_LABELS: Record<StaffCapability, string> = {
 	kitchen_staff: 'เจ้าหน้าที่ครัว',
 	supply_coordinator: 'ผู้ประสานงานพัสดุและคลัง',
 	warehouse_staff: 'เจ้าหน้าที่คลัง',
-	volunteer_coordinator: 'ผู้ประสานงานจิตอาสา',
+	volunteer_coordinator: 'ผู้ประสานงานอาสาสมัคร',
 	security_officer: 'เจ้าหน้าที่รักษาความปลอดภัย',
 	facility_staff: 'เจ้าหน้าที่ฝ่ายอาคารสถานที่',
 	distribution_staff: 'เจ้าหน้าที่แจกจ่าย',

@@ -244,6 +244,7 @@ export {
 	useRequisitionTickets,
 	useRequisitionTicket,
 	useDistributionLogs,
+	useDistributionLogsByRecipient,
 	useItemDistributions,
 	useDistributionLog,
 	useBulkReturnPools,
@@ -299,10 +300,14 @@ export {
 
 /** Ticket-era Food & Supplies UI components & models (Slice 5.1). */
 export { default as TicketStatusBadge } from './ui/common/TicketStatusBadge.svelte';
+export { default as QtyStepper } from './ui/common/QtyStepper.svelte';
 export { default as TicketManagementPage } from './ui/back-office/TicketManagementPage.svelte';
 export { default as BulkReturnPoolBoard } from './ui/bulk-return/BulkReturnPoolBoard.svelte';
 export { default as TicketTable } from './ui/back-office/TicketTable.svelte';
 export { default as MealCoveragePanel } from './ui/back-office/MealCoveragePanel.svelte';
+/** Food tab of one evacuee's profile: missed-meals banner + per-person history (CR-267 §9, #1646). */
+export { default as EvacueeFoodPanel } from './ui/evacuee/evacuee-food-panel.svelte';
+export { missedMealsToday, type MissedMealsToday } from './domain/food-supplies/missed-meals';
 export { default as TicketFilters } from './ui/back-office/TicketFilters.svelte';
 export { default as CreateTicketDialog } from './ui/back-office/CreateTicketDialog.svelte';
 export { default as CatalogItemPicker } from './ui/back-office/CatalogItemPicker.svelte';

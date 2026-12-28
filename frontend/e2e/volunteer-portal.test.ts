@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { mockJobsSummary } from './helpers/volunteer-portal';
 
 /**
- * Volunteer Access Portal + ตารางทำงานจิตอาสา (CR-092 หน้าจอ 2 + 6).
+ * Volunteer Access Portal + ตารางทำงานอาสาสมัคร (CR-092 หน้าจอ 2 + 6).
  *
  * A volunteer has no account: they sign in with the phone number they applied with, or
  * with their tracking token. These tests cover that entry point, the schedule it opens,
@@ -198,7 +198,7 @@ async function signIn(page: Page, value: string) {
 
 /** Sign in with a ticket code, on the portal's second login tab. */
 async function signInWithToken(page: Page, value: string) {
-	await page.getByRole('button', { name: /สแกน QR ตั๋ว \/ รหัส Token/ }).click();
+	await page.getByRole('button', { name: /สแกน QR ตั๋ว \/ รหัสตั๋ว/ }).click();
 	await page.locator('#volunteer-token-input').fill(value);
 	await page.getByRole('button', { name: 'เข้าสู่ระบบ', exact: true }).click();
 }
@@ -231,7 +231,7 @@ test.describe('Volunteer Access Portal (CR-092 หน้าจอ 6)', () => {
 			await openPortalTab(page);
 			await signIn(page, PHONE);
 
-			const card = page.getByRole('heading', { name: 'บัตรอาสาสมัครอัจฉริยะ (QR Role Card)' });
+			const card = page.getByRole('heading', { name: 'บัตรอาสาสมัคร' });
 			const list = page.getByRole('heading', { name: 'รายการงานอาสาสมัครของฉัน' });
 			await expect(card).toBeVisible();
 			await expect(list).toBeVisible();
@@ -311,7 +311,7 @@ test.describe('Volunteer Access Portal (CR-092 หน้าจอ 6)', () => {
 		await openPortalTab(page);
 		await signInWithToken(page, 'V-1001');
 
-		await expect(page.getByText(/ต้องขึ้นต้นด้วย TKT-VOL-/)).toBeVisible();
+		await expect(page.locator('#volunteer-token-error')).toContainText(/ต้องขึ้นต้นด้วย TKT-VOL-/);
 		await expect(signOutButton(page)).toHaveCount(0);
 	});
 
@@ -901,7 +901,7 @@ test.describe('Booking a mission from the board (CR-092 FR-VOL-02)', () => {
 		await expect(page.getByRole('heading', { name: 'งานนับยอด' })).toBeVisible();
 		// One job came back, yet the pills carry the whole board's figures.
 		await expect(page.getByRole('button', { name: /ใกล้เต็ม.*\(6\)/ })).toBeVisible();
-		await expect(page.getByRole('button', { name: /ทักษะวิชาชีพ\/ควบคุม.*\(9\)/ })).toBeVisible();
+		await expect(page.getByRole('button', { name: /ต้องมีใบรับรองทักษะ.*\(9\)/ })).toBeVisible();
 	});
 
 	test('picking another page takes the reader to its first job', async ({ page }) => {
@@ -1045,7 +1045,9 @@ test.describe('Digital Pass (CR-092 หน้าจอ 2)', () => {
 		);
 		await page.goto(`/volunteer/ticket/${TRACKING_TOKEN}`);
 
-		await expect(page.getByRole('button', { name: /ขอยกเลิกการสมัครล่วงหน้า/ })).toBeVisible();
+		await expect(
+			page.getByRole('button', { name: /ยกเลิกการสมัคร \(คืนที่ว่างให้ผู้อื่น\)/ })
+		).toBeVisible();
 	});
 
 	test('says so when the token does not resolve', async ({ page }) => {

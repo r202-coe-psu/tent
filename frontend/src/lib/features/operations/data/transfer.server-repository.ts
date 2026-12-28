@@ -22,7 +22,8 @@ import {
 	assertActorMayTransition,
 	TransferAuthorizationError
 } from '../domain/transfer.authorization';
-import { qtyAbs, qtyGte } from '$lib/utils/qty';
+import { formatUnit, type UnitOfMeasure } from '$lib/features/catalog/server';
+import { formatQty, qtyAbs, qtyGte } from '$lib/utils/qty';
 
 /**
  * Server-only repository for `stock_transfer` (CR-059 Flow 1 / T-13) — writes
@@ -51,6 +52,11 @@ const HTTP_CREATED = 201;
 const HTTP_NOT_FOUND = 404;
 const HTTP_FORBIDDEN = 403;
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_INTERNAL_ERROR = 500;
+
+const LEDGER_PAGE_SIZE = 1000;
+/** Safety cap per item: 100,000 rows or more block the dispatch instead of being cut short. */
+const LEDGER_MAX_PAGES = 100;
 
 export class TransferServerRepositoryError extends Error {
 	constructor(
@@ -63,12 +69,31 @@ export class TransferServerRepositoryError extends Error {
 	}
 }
 
+/** The stock check could not read the whole ledger, so nothing was dispatched (#1738). */
+function incompleteLedgerError(details?: unknown): TransferServerRepositoryError {
+	return new TransferServerRepositoryError(
+		'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจยอดคงเหลือไม่ได้และยังไม่ได้ส่งมอบ กรุณาแจ้งผู้ดูแลระบบ',
+		HTTP_INTERNAL_ERROR,
+		details
+	);
+}
+
+/** Whether this transfer's ledger row exists is unknown, so writing it is not safe. */
+function ledgerCheckError(details?: unknown): TransferServerRepositoryError {
+	return new TransferServerRepositoryError(
+		'ตรวจไม่ได้ว่าใบโอนนี้บันทึกสต็อกไปแล้วหรือยัง จึงยังไม่ดำเนินการต่อ กรุณาลองใหม่',
+		HTTP_INTERNAL_ERROR,
+		details
+	);
+}
+
 interface MangoFindResponse {
 	// `unknown[]` (not `Record<string, unknown>[]`) — StockTransfer/StockLedger are hand-written
 	// `interface`s, not Zod-inferred type aliases, so `.filter(isX)`'s type-guard narrowing only
 	// type-checks against an `unknown` element type (interfaces aren't implicitly index-signature
 	// compatible the way `type` aliases are).
 	docs: unknown[];
+	bookmark?: string;
 	warning?: string;
 }
 
@@ -139,52 +164,97 @@ export class TransferServerRepository {
 	}
 
 	/** Retry-safety state-check (see file header) — has this transition's ledger entry already
-	 * been written for this transfer? */
+	 * been written for this transfer? Throws when CouchDB does not answer: guessing "no" would
+	 * deduct the same stock twice. */
 	private async ledgerAlreadyWritten(
 		dbName: string,
 		transferId: string,
 		itemId: string,
 		reason: string
 	): Promise<boolean> {
-		const { status, data } = await this.couchPost<MangoFindResponse>(dbName, '/_find', {
-			selector: { type: 'stock_ledger', ref_id: transferId, item_id: itemId, reason },
-			limit: 1,
-			fields: ['_id']
+		const { status, data } = await this.couchPost<Partial<MangoFindResponse> | null>(
+			dbName,
+			'/_find',
+			{
+				selector: { type: 'stock_ledger', ref_id: transferId, item_id: itemId, reason },
+				limit: 1,
+				fields: ['_id']
+			}
+		).catch((e: unknown) => {
+			throw ledgerCheckError(e);
 		});
-		if (status !== HTTP_OK) return false;
-		return (data.docs || []).length > 0;
+		if (status !== HTTP_OK || !Array.isArray(data?.docs)) throw ledgerCheckError(data);
+		return data.docs.length > 0;
+	}
+
+	/** Every ledger row of one item, or a throw: a balance summed from part of the ledger can be
+	 * wrong in either direction (#1738). One equality read per item, because an `$in` cannot
+	 * range-scan `ledger-type-itemid-idx` and would read the shelter's whole ledger. */
+	private async readFullLedger(dbName: string, itemId: string): Promise<StockLedger[]> {
+		const ledger: StockLedger[] = [];
+		let bookmark: string | undefined;
+		for (let page = 0; page < LEDGER_MAX_PAGES; page++) {
+			const { status, data } = await this.couchPost<Partial<MangoFindResponse> | null>(
+				dbName,
+				'/_find',
+				{
+					selector: { type: 'stock_ledger', item_id: itemId },
+					limit: LEDGER_PAGE_SIZE,
+					...(bookmark ? { bookmark } : {})
+				}
+			).catch((e: unknown) => {
+				// `adminRaw` rejects on a timeout or network error.
+				throw incompleteLedgerError(e);
+			});
+			if (status !== HTTP_OK || !Array.isArray(data?.docs)) throw incompleteLedgerError(data);
+			ledger.push(...data.docs.filter(isStockLedger));
+			if (data.docs.length < LEDGER_PAGE_SIZE) return ledger;
+			if (!data.bookmark || data.bookmark === bookmark) break;
+			bookmark = data.bookmark;
+		}
+		throw incompleteLedgerError();
 	}
 
 	/** Mirrors `OperationsRemoteRepository.distributeStock`'s balance check (same non-atomic
 	 * read-then-write caveat), run against the source shelter's own DB via admin access. */
 	private async assertSufficientStock(
 		shelterCode: string,
-		items: { item_id: string; qty: string }[]
+		items: { item_id: string; qty: string; unit: string }[]
 	): Promise<void> {
 		const db = shelterDbName(shelterCode);
-		const itemIds = items.map((i) => i.item_id);
-		const { status, data } = await this.couchPost<MangoFindResponse>(db, '/_find', {
-			selector: { type: 'stock_ledger', item_id: { $in: itemIds } },
-			limit: 10000
-		});
-		if (status !== HTTP_OK) {
-			throw new TransferServerRepositoryError(
-				'Failed to read stock ledger for balance check',
-				status,
-				data
-			);
-		}
-		const ledger = (data.docs || []).filter(isStockLedger);
-		const balances = stockBalance(ledger);
+		// Unique ids: reading an item twice would count its stock twice.
+		const itemIds = [...new Set(items.map((i) => i.item_id))];
+		const ledgers = await Promise.all(itemIds.map((id) => this.readFullLedger(db, id)));
+		const balances = stockBalance(ledgers.flat());
 		for (const item of items) {
 			const currentQty = balances.get(item.item_id) ?? '0';
 			if (!qtyGte(currentQty, item.qty)) {
 				throw new TransferServerRepositoryError(
-					`Insufficient stock for item ${item.item_id} (requested ${item.qty}, have ${currentQty})`,
+					await this.insufficientStockMessage(item, currentQty),
 					HTTP_UNPROCESSABLE
 				);
 			}
 		}
+	}
+
+	/** Names the item and unit for staff; falls back to the raw codes if the catalog is unreadable,
+	 * because the refusal itself must not depend on it. */
+	private async insufficientStockMessage(
+		item: { item_id: string; qty: string; unit: string },
+		currentQty: string
+	): Promise<string> {
+		const unitId = `unit_of_measure:${item.unit}`;
+		const response = await adminRaw('/catalog/_all_docs?include_docs=true', 'POST', {
+			keys: [item.item_id, unitId]
+		}).catch(() => null);
+		const rows =
+			(response?.data as { rows?: { doc?: { _id: string; name?: string } | null }[] } | null)
+				?.rows ?? [];
+		const docs = rows.flatMap((row) => row.doc ?? []);
+		const name = docs.find((doc) => doc._id === item.item_id)?.name || item.item_id;
+		const unitDoc = docs.find((doc) => doc._id === unitId) as UnitOfMeasure | undefined;
+		const unit = formatUnit(item.unit, unitDoc ? [unitDoc] : []);
+		return `${name}มีไม่พอ: ขอโอน ${formatQty(item.qty)} ${unit} คงเหลือ ${formatQty(currentQty)} ${unit}`;
 	}
 
 	private async validateTransferUnits(items: { item_id: string; unit: string }[]): Promise<void> {
@@ -379,7 +449,11 @@ export class TransferServerRepository {
 		if (to === 'shipped' && pendingLedgers.length > 0) {
 			await this.assertSufficientStock(
 				latest.from_shelter,
-				pendingLedgers.map((ledger) => ({ item_id: ledger.item_id, qty: qtyAbs(ledger.qty) }))
+				pendingLedgers.map((ledger) => ({
+					item_id: ledger.item_id,
+					qty: qtyAbs(ledger.qty),
+					unit: ledger.unit
+				}))
 			);
 		}
 

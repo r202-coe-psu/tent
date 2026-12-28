@@ -6,16 +6,18 @@ const listShelterMasters = vi.fn();
 vi.mock('$lib/server/couch-admin', () => ({
 	adminRaw: (...a: unknown[]) => adminRaw(...a),
 	requireShelterScopeOrSA: vi.fn(),
-	ServiceError: class extends Error {}
+	ServiceError: class extends Error {},
+	serviceErrorFromCouch: (action: string, status: number) =>
+		new Error(`Could not ${action}: ${status}`)
 }));
 vi.mock('$lib/server/shelters.admin', () => ({
-	listShelterMasters: () => listShelterMasters(),
+	listShelterMasters: (...a: unknown[]) => listShelterMasters(...a),
 	// Mirrors CR-067: pre-migration masters get evacuation_center.
 	migrate: (m: { site_kind?: string }) => ({ ...m, site_kind: m.site_kind ?? 'evacuation_center' })
 }));
 vi.mock('$lib/server/fastapi', () => ({
 	fastapiBaseUrl: () => 'http://fastapi',
-	unwrapFastapiError: vi.fn()
+	fastapiServiceError: (status: number) => new Error(`FastAPI ${status}`)
 }));
 vi.mock('$lib/features/shelters/server', () => ({
 	resolveOperationStatus: (m: { operation_status?: string }) => m.operation_status ?? null,

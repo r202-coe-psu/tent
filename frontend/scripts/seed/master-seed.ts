@@ -31,7 +31,7 @@ import {
 	isLegacyUnitLabel,
 	type FallbackUnitDef
 } from '$lib/features/catalog/domain/unit-of-measure';
-import { SYSTEM_ITEM_CATEGORIES } from '$lib/features/catalog/domain/catalog';
+import { ITEM_MASTER_SCHEMA_V, SYSTEM_ITEM_CATEGORIES } from '$lib/features/catalog/domain/catalog';
 
 const canonicalUnitCodes = new Set(FALLBACK_UNIT_DEFINITIONS.map((unit) => unit.code));
 const legacySeedBaseUnits = new Set(['kit', 'tent']);
@@ -1424,7 +1424,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				default_inventory_uom: 'bundle',
 				default_issue_uom: 'cloth',
 				returnable: true,
-				qty_per_person: 1,
+				qty_per_person: '1',
 				distribution_type: 'one_time'
 			}
 		},
@@ -1438,7 +1438,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				default_inventory_uom: 'bundle',
 				default_issue_uom: 'cloth',
 				returnable: true,
-				qty_per_person: 1,
+				qty_per_person: '1',
 				distribution_type: 'one_time'
 			}
 		},
@@ -1451,7 +1451,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				default_inventory_uom: 'piece',
 				default_issue_uom: 'piece',
 				returnable: true,
-				qty_per_person: 1,
+				qty_per_person: '1',
 				distribution_type: 'one_time'
 			}
 		},
@@ -1464,7 +1464,7 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				default_inventory_uom: 'cloth',
 				default_issue_uom: 'cloth',
 				returnable: true,
-				qty_per_person: 1,
+				qty_per_person: '1',
 				distribution_type: 'one_time'
 			}
 		},
@@ -1599,7 +1599,8 @@ export async function seedCatalog(): Promise<Map<string, string>> {
 				...preservedEquipmentUoms,
 				...(rev ? { _rev: rev } : {})
 			},
-			4
+			// CR-278: `qty_per_person` is written as a qty_str, so the seed stamps the current shape.
+			ITEM_MASTER_SCHEMA_V
 		);
 		assertItemMasterSeedUomCodes(itemMasterDoc, existingUnitCodes);
 		return itemMasterDoc;

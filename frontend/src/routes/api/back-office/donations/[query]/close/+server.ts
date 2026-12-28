@@ -19,7 +19,7 @@ import {
 	type PublicDonationDoc
 } from '$lib/features/donations/server';
 import { canTransitionDonation, deriveDonationCloseAuditId } from '$lib/features/operations/server';
-import { createAuditEntry, type AuditEntry } from '$lib/features/shared';
+import { buildAuditEntry, type AuditEntry } from '$lib/features/shared';
 
 function routeErrorResponse(e: unknown) {
 	const { message, status } = toRouteError(e);
@@ -129,34 +129,33 @@ export const POST: RequestHandler = async ({ params, request }) => {
 		}
 
 		const recorded = recordedLineNos(donation);
-		const audit: AuditEntry = createAuditEntry(
-			{
-				action: 'manual_adjust',
-				target_type: 'donation',
-				target_id: donation._id,
-				reason: isM6
-					? `ปิดใบรับของจากคลังกลาง M6 (${donation.booking_ref ?? donation._id})`
-					: `ปิดใบบริจาคที่รับไม่ครบทุกจุด (${donation.booking_ref ?? donation._id})`,
-				// No donor PII: the booking ref is the donor-facing handle.
-				context: {
-					booking_ref: donation.booking_ref ?? null,
-					closed_by: caller.name,
-					closed_reason: 'staff_close',
-					status: closed.status,
-					point_receipts: (donation.point_receipts ?? []).map((receipt) => ({
-						point_id: receipt.point_id,
-						line_nos: receipt.line_nos,
-						audit_id: receipt.audit_id
-					})),
-					unrecorded_lines: (donation.items ?? []).flatMap((_, lineNo) =>
-						recorded.has(lineNo) ? [] : [lineNo]
-					),
-					shortfalls: closed.received_summary.shortfalls
-				}
-			},
-			{ shelterCode: donation.shelter_code, createdBy: caller.name },
-			await deriveDonationCloseAuditId(donation._id)
-		);
+		const audit: AuditEntry = buildAuditEntry({
+			id: await deriveDonationCloseAuditId(donation._id),
+			actor: caller.name,
+			shelterCode: donation.shelter_code,
+			action: 'manual_adjust',
+			entityType: 'donation',
+			entityId: donation._id,
+			reason: isM6
+				? `ปิดใบรับของจากคลังกลาง M6 (${donation.booking_ref ?? donation._id})`
+				: `ปิดใบบริจาคที่รับไม่ครบทุกจุด (${donation.booking_ref ?? donation._id})`,
+			// No donor PII: the booking ref is the donor-facing handle.
+			context: {
+				booking_ref: donation.booking_ref ?? null,
+				closed_by: caller.name,
+				closed_reason: 'staff_close',
+				status: closed.status,
+				point_receipts: (donation.point_receipts ?? []).map((receipt) => ({
+					point_id: receipt.point_id,
+					line_nos: receipt.line_nos,
+					audit_id: receipt.audit_id
+				})),
+				unrecorded_lines: (donation.items ?? []).flatMap((_, lineNo) =>
+					recorded.has(lineNo) ? [] : [lineNo]
+				),
+				shortfalls: closed.received_summary.shortfalls
+			}
+		});
 		const updated: PublicDonationDoc = {
 			...donation,
 			...closed,
