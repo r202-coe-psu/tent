@@ -12,7 +12,10 @@ export type ProfileTabId = (typeof PROFILE_TAB_IDS)[number];
 
 export const DEFAULT_PROFILE_TAB: ProfileTabId = 'general';
 
-export const PROFILE_TAB_QUERY_PARAM = 'tab';
+export {
+	serializeTabParam as serializeProfileTab,
+	TAB_QUERY_PARAM as PROFILE_TAB_QUERY_PARAM
+} from '../../profile-tabs/profile-tabs';
 
 export interface ProfileTabVisibility {
 	/** `canAccessIncidents(roles)` — the incidents tab is hidden entirely without it. */
@@ -37,19 +40,4 @@ export function parseProfileTab(
 	visibility: ProfileTabVisibility
 ): ProfileTabId {
 	return isVisibleProfileTab(raw, visibility) ? raw : DEFAULT_PROFILE_TAB;
-}
-
-/**
- * Query string for `search` with the `tab` param set (or removed when `tab` is null); other params
- * are kept. Empty string when nothing is left, otherwise starts with `?`.
- */
-export function serializeProfileTab(
-	search: string | URLSearchParams,
-	tab: ProfileTabId | null
-): string {
-	const params = new URLSearchParams(search);
-	params.delete(PROFILE_TAB_QUERY_PARAM);
-	if (tab !== null) params.set(PROFILE_TAB_QUERY_PARAM, tab);
-	const query = params.toString();
-	return query ? `?${query}` : '';
 }
