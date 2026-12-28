@@ -322,6 +322,7 @@ describe('PeopleRemoteRepository', () => {
 
 		it('merges household section fields without replacing unrelated values', async () => {
 			const household = await repo.createHousehold({ label: 'ครอบครัวหนึ่ง' }, ctx);
+			await repo.createEvacuee(evInput({ household_id: household._id }), ctx);
 
 			await repo.patchHousehold(household._id, { province: 'เชียงใหม่' });
 			await repo.patchHousehold(household._id, { head_evacuee_id: 'evacuee:test' });
@@ -329,6 +330,89 @@ describe('PeopleRemoteRepository', () => {
 			const saved = await repo.getHousehold(household._id);
 			expect(saved?.province).toBe('เชียงใหม่');
 			expect(saved?.head_evacuee_id).toBe('evacuee:test');
+		});
+	});
+
+	describe('closed households are read-only (CR-112 A1)', () => {
+		const input = (label: string) => ({
+			label,
+			head_evacuee_id: null,
+			status: 'pre_registered' as const,
+			municipality_zone: null,
+			community: null,
+			pets: [],
+			vehicles: []
+		});
+
+		/** A family of one, merged into another family. */
+		async function mergedPair() {
+			const source = await repo.createHousehold(input('ต้นทาง'), ctx);
+			const target = await repo.createHousehold(input('ปลายทาง'), ctx);
+			await repo.createEvacuee(evInput({ household_id: source._id }), ctx);
+			await repo.createEvacuee(evInput({ household_id: target._id }), ctx);
+			await repo.mergeHouseholds(source._id, target._id, ctx);
+			return { source: (await repo.getHousehold(source._id))!, target };
+		}
+
+		async function cancelledHousehold() {
+			const household = await repo.createHousehold(input('ยกเลิก'), ctx);
+			const member = await repo.createEvacuee(evInput({ household_id: household._id }), ctx);
+			await repo.cancelPreRegistration(household._id, ctx);
+			return { household: (await repo.getHousehold(household._id))!, member };
+		}
+
+		it('refuses to patch a merged household and keeps it merged', async () => {
+			const { source } = await mergedPair();
+
+			await expect(repo.patchHousehold(source._id, { province: 'สงขลา' })).rejects.toThrow(
+				/เปิดดูได้อย่างเดียว/
+			);
+			expect((await repo.getHousehold(source._id))?.status).toBe('merged');
+		});
+
+		it('refuses to update a cancelled household', async () => {
+			const { household } = await cancelledHousehold();
+
+			await expect(repo.updateHousehold({ ...household, province: 'สงขลา' })).rejects.toThrow(
+				/เปิดดูได้อย่างเดียว/
+			);
+			expect((await repo.getHousehold(household._id))?.province).toBeNull();
+		});
+
+		it('refuses to merge into or out of a closed household and moves nobody', async () => {
+			const { source: merged } = await mergedPair();
+			const { household: cancelled, member } = await cancelledHousehold();
+			const open = await repo.createHousehold(input('เปิดอยู่'), ctx);
+			const guest = await repo.createEvacuee(evInput({ household_id: open._id }), ctx);
+
+			await expect(repo.mergeHouseholds(open._id, merged._id, ctx)).rejects.toThrow();
+			await expect(repo.mergeHouseholds(open._id, cancelled._id, ctx)).rejects.toThrow();
+			await expect(repo.mergeHouseholds(cancelled._id, open._id, ctx)).rejects.toThrow();
+
+			expect((await repo.getEvacuee(guest._id))?.household_id).toBe(open._id);
+			expect((await repo.getEvacuee(member._id))?.household_id).toBe(cancelled._id);
+		});
+
+		it('keeps a merged household merged when a person still linked to it is saved', async () => {
+			const { source } = await mergedPair();
+			const stray = await repo.createEvacuee(evInput(), ctx);
+			await memoryRepo.put({ ...stray, household_id: source._id });
+
+			await repo.patchEvacuee(stray._id, { first_name: 'ชื่อใหม่' });
+
+			expect((await repo.getHousehold(source._id))?.status).toBe('merged');
+		});
+
+		it('reopens a cancelled household when a member stay is reverted, and lets members move out', async () => {
+			const { household, member } = await cancelledHousehold();
+			const other = await repo.createHousehold(input('บ้านใหม่'), ctx);
+			await repo.revertEvacueeStatus(member, ctx, 'pre_registered', 'ยกเลิกผิดคน');
+			expect((await repo.getHousehold(household._id))?.status).toBe('pre_registered');
+			await repo.patchHousehold(household._id, { province: 'สงขลา' });
+
+			const second = await cancelledHousehold();
+			await repo.patchEvacuee(second.member._id, { household_id: other._id });
+			expect((await repo.getEvacuee(second.member._id))?.household_id).toBe(other._id);
 		});
 	});
 
@@ -1523,6 +1607,71 @@ describe('check-in / check-out', () => {
 		});
 	});
 
+	describe('changeHouseholdZone', () => {
+		/** Two people staying in zone-a, one on temporary leave from it. */
+		async function family() {
+			const household = await repo.createHousehold(
+				{ label: 'ครอบครัวทดสอบ', head_evacuee_id: null, status: 'checked_in' },
+				ctx
+			);
+			const add = async (first_name: string) =>
+				repo.checkInEvacuee(
+					await repo.createEvacuee(evInput({ first_name, household_id: household._id }), ctx),
+					ctx,
+					'zone-a'
+				);
+			const one = await add('หนึ่ง');
+			const two = await add('สอง');
+			const away = await repo.recordMovement(await add('สาม'), 'leave_temporary', ctx, {
+				reason: 'ไปโรงพยาบาล'
+			});
+			return { household, one, two, away };
+		}
+		const zoneOf = async (id: string) => (await repo.getEvacuee(id))?.current_stay.zone;
+		const zoneChanges = async () =>
+			(await repo.listMovements()).filter((m) => m.action === 'zone_change');
+
+		it('records one zone_change per person staying and skips the rest', async () => {
+			const { household, one, two, away } = await family();
+
+			const result = await repo.changeHouseholdZone(household._id, ctx, 'zone-b');
+
+			expect(result.moved.map((e) => e._id).sort()).toEqual([one._id, two._id].sort());
+			expect(result.skipped.map((s) => [s.evacuee._id, s.reason])).toEqual([
+				[away._id, 'temporary_leave']
+			]);
+			expect(result.failed).toEqual([]);
+			expect((await zoneChanges()).map((m) => [m.evacuee_id, m.zone]).sort()).toEqual(
+				[
+					[one._id, 'zone-b'],
+					[two._id, 'zone-b']
+				].sort()
+			);
+			expect(await zoneOf(away._id)).toBe(away.current_stay.zone);
+		});
+
+		it('reports who failed, keeps the moves that landed, and a retry moves only the rest', async () => {
+			const { household, one, two } = await family();
+			const realPut = memoryRepo.put.bind(memoryRepo);
+			const put = vi.spyOn(memoryRepo, 'put').mockImplementation((async (doc: never) => {
+				const d = doc as { type: string; evacuee_id?: string };
+				if (d.type === 'movement' && d.evacuee_id === two._id) throw new Error('เครือข่ายขัดข้อง');
+				return realPut(doc);
+			}) as never);
+
+			const partial = await repo.changeHouseholdZone(household._id, ctx, 'zone-b');
+
+			expect(partial.moved.map((e) => e._id)).toEqual([one._id]);
+			expect(partial.failed.map((f) => f.evacuee._id)).toEqual([two._id]);
+			expect([await zoneOf(one._id), await zoneOf(two._id)]).toEqual(['zone-b', 'zone-a']);
+
+			put.mockRestore();
+			const retry = await repo.changeHouseholdZone(household._id, ctx, 'zone-b');
+			expect(retry.moved.map((e) => e._id)).toEqual([two._id]);
+			expect(await zoneChanges()).toHaveLength(2);
+		});
+	});
+
 	describe('cancelPreRegistration', () => {
 		it('cancels the household, cascades member stays to cancelled, and records the actor', async () => {
 			const member = await repo.createEvacuee(evInput(), ctx);
@@ -1578,6 +1727,52 @@ describe('check-in / check-out', () => {
 					cancelled_member_count: 1
 				}
 			});
+		});
+
+		it.each(['whole family', 'one person'] as const)(
+			'does not close the family over members who already left (%s)',
+			async (scope) => {
+				const hh = await repo.createHousehold(
+					{ label: 'บ้านทดสอบ', head_evacuee_id: null, status: 'pre_registered' },
+					ctx
+				);
+				const waiting = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+				const left = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+				await memoryRepo.put({
+					...left,
+					current_stay: { ...left.current_stay, status: 'checked_out' }
+				});
+
+				if (scope === 'whole family') await repo.cancelPreRegistration(hh._id, ctx);
+				else await repo.cancelEvacueePreRegistration(waiting._id, ctx);
+
+				expect((await repo.getEvacuee(waiting._id))?.current_stay.status).toBe('cancelled');
+				expect((await repo.getEvacuee(left._id))?.current_stay.status).toBe('checked_out');
+				expect((await repo.getHousehold(hh._id))?.status).toBe('checked_out');
+			}
+		);
+
+		it.each([
+			['finishes a cancellation that stopped before the family was saved', 'cancelled'],
+			['refuses when it would cancel nobody', 'kiosk_registered']
+		] as const)('%s', async (_title, stay) => {
+			const hh = await repo.createHousehold(
+				{ label: 'บ้านทดสอบ', head_evacuee_id: null, status: 'pre_registered' },
+				ctx
+			);
+			const member = await repo.createEvacuee(evInput({ household_id: hh._id }), ctx);
+			await memoryRepo.put({
+				...member,
+				current_stay: { ...member.current_stay, status: stay }
+			});
+
+			const cancelling = repo.cancelPreRegistration(hh._id, ctx);
+
+			if (stay === 'cancelled') await cancelling;
+			else await expect(cancelling).rejects.toThrow('ไม่มีสมาชิกที่ยกเลิกได้');
+			expect((await repo.getHousehold(hh._id))?.status).toBe(
+				stay === 'cancelled' ? 'cancelled' : 'pre_registered'
+			);
 		});
 
 		it('throws an error if the household is not in pre_registered status', async () => {

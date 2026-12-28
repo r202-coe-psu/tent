@@ -147,6 +147,15 @@ describe('EvacueeProfileHouseholdCard', () => {
 		expect(body).toContain('12 Moo 3 ต.Bang Rak อ.Muang จ.Chiang Mai 50000');
 	});
 
+	it.each(['merged', 'cancelled'] as const)(
+		'offers no address edit on a %s family, but still lets the person change family',
+		(status) => {
+			const body = renderCard('en', { household: { ...household, status } });
+			expect(body).not.toContain('Edit address');
+			expect(body).toContain('Edit household affiliation');
+		}
+	);
+
 	it('leaves the member list to the household members section', () => {
 		const body = renderCard('th');
 		expect(body).not.toContain('รายชื่อสมาชิก');
