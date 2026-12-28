@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/svelte-query';
 import { startCatalogMasterLiveQuery } from '$lib/features/catalog';
 import { startDashboardLiveQuery } from '$lib/features/dashboard';
 import { startDistributionLiveQuery } from '$lib/features/distribution';
+import { startIncidentLiveQuery } from '$lib/features/incidents';
 import { startKitchenLiveQuery } from '$lib/features/kitchen';
 import { startOperationsLiveQuery } from '$lib/features/operations';
 import { startPeopleLiveQuery } from '$lib/features/people';
@@ -45,7 +46,8 @@ export const STAFF_LIVE_QUERY_STARTERS: readonly LiveQueryStarter[] = [
 	startReferralsLiveQuery,
 	startVolunteersLiveQuery,
 	startDistributionLiveQuery,
-	startDashboardLiveQuery
+	startDashboardLiveQuery,
+	startIncidentLiveQuery
 ];
 
 export interface StartStaffCouchSyncOptions {

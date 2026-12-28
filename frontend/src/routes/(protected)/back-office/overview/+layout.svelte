@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import LayoutDashboard from '@lucide/svelte/icons/layout-dashboard';
 	import Users from '@lucide/svelte/icons/users';
 	import Utensils from '@lucide/svelte/icons/utensils';
 	import type { LayoutProps } from './$types';
@@ -8,6 +9,7 @@
 	let { children }: LayoutProps = $props();
 
 	const tabs = [
+		{ label: 'ภาพรวมศูนย์', path: '/back-office/overview', icon: LayoutDashboard },
 		{ label: 'ผู้พักพิง', path: '/back-office/overview/evacuees', icon: Users },
 		{ label: 'แจกจ่ายอาหาร', path: '/back-office/overview/food', icon: Utensils }
 	] as const;

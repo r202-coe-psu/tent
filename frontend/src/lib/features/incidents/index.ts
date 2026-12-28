@@ -34,6 +34,7 @@ export {
 	incidentsInvolvingEvacuee,
 	EVACUEE_INCIDENT_ROLE_LABELS,
 	filterIncidents,
+	parseIncidentStatusFilter,
 	INCIDENT_STAFF_CAPABILITIES,
 	countIncidentsByStatus
 } from './domain/incident';

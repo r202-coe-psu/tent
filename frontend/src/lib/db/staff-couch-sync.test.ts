@@ -8,6 +8,7 @@ import {
 } from './staff-couch-sync';
 import { startDashboardLiveQuery } from '$lib/features/dashboard';
 import { startDistributionLiveQuery } from '$lib/features/distribution';
+import { startIncidentLiveQuery } from '$lib/features/incidents';
 
 const probe = vi.fn();
 const startChangesSubscriberMock = vi.fn((dbNames: string[]) => {
@@ -70,6 +71,10 @@ vi.mock('$lib/features/resource-calc', () => ({
 
 vi.mock('$lib/features/referrals', () => ({
 	startReferralsLiveQuery: vi.fn(() => ({ stop: vi.fn() }))
+}));
+
+vi.mock('$lib/features/incidents', () => ({
+	startIncidentLiveQuery: vi.fn(() => ({ stop: vi.fn() }))
 }));
 
 vi.mock('$lib/features/distribution', () => ({
@@ -154,6 +159,11 @@ describe('invalidateQueriesAfterReauth', () => {
 
 		expect(invalidateQueries).toHaveBeenCalledTimes(1);
 		expect(invalidateQueries).toHaveBeenCalledWith();
+	});
+
+	// Counts on the centre overview go stale if a case changes while another page is open.
+	it('registers startIncidentLiveQuery in the production starter registry', () => {
+		expect(STAFF_LIVE_QUERY_STARTERS).toContain(startIncidentLiveQuery);
 	});
 
 	it('registers startDashboardLiveQuery so station queue counts refetch on evacuee changes', () => {

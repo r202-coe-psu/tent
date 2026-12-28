@@ -18,7 +18,7 @@
 		INCIDENT_SEVERITIES,
 		INCIDENT_SEVERITY_LABELS,
 		INCIDENT_STATUS_LABELS,
-		INCIDENT_STATUSES,
+		INCIDENT_STATUS_FILTERS,
 		countIncidentsByStatus,
 		filterIncidents,
 		incidentTitle,
@@ -35,14 +35,22 @@
 	import IncidentStatusBadge from './incident-status-badge.svelte';
 	import IncidentStatusCards from './incident-status-cards.svelte';
 
-	const { shelterCode }: { shelterCode: string } = $props();
+	const {
+		shelterCode,
+		status,
+		onstatuschange
+	}: {
+		shelterCode: string;
+		/** Owned by the page, which keeps it in the URL. */
+		status: IncidentStatusFilter;
+		onstatuschange: (status: IncidentStatusFilter) => void;
+	} = $props();
 
 	const PAGE_SIZE = 20;
 
 	const incidentsQuery = useIncidents(() => shelterCode);
 	const staffQuery = useShelterStaff(() => shelterCode);
 
-	const STATUS_FILTERS = ['open', 'all', ...INCIDENT_STATUSES] as const;
 	const STATUS_FILTER_LABELS: Record<IncidentStatusFilter, string> = {
 		open: 'ยังไม่ปิด (ส่งเวร)',
 		all: 'ทุกสถานะ',
@@ -51,7 +59,6 @@
 	const SEVERITY_FILTERS = ['all', ...INCIDENT_SEVERITIES] as const;
 	const CATEGORY_FILTERS = ['all', ...INCIDENT_CATEGORIES] as const;
 
-	let status = $state<IncidentStatusFilter>('open');
 	let severity = $state<IncidentSeverity | 'all'>('all');
 	let category = $state<IncidentCategory | 'all'>('all');
 	let mineOnly = $state(false);
@@ -82,7 +89,7 @@
 	const pageItems = $derived(items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
 
 	const toggleStatus = (next: IncidentStatus) => {
-		status = status === next ? 'open' : next;
+		onstatuschange(status === next ? 'open' : next);
 	};
 
 	const assigneeName = (user: string) => staffNames.get(user) ?? user;
@@ -109,8 +116,8 @@
 			{#snippet children(field)}
 				<EnumSelect
 					triggerProps={field}
-					bind:value={status}
-					options={STATUS_FILTERS}
+					bind:value={() => status, onstatuschange}
+					options={INCIDENT_STATUS_FILTERS}
 					labels={STATUS_FILTER_LABELS}
 				/>
 			{/snippet}

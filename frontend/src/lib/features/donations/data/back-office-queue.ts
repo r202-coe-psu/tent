@@ -14,22 +14,37 @@ import type { ReceivedSearchBy } from '../domain/received-search';
  */
 export type BackOfficeDonationChannel = 'm6' | undefined;
 
+export type DonationQueue = {
+	rows: PendingDonationRow[];
+	/** Codes of the shelters the server could not read: their donations are missing from `rows`. */
+	unreadableShelters: string[];
+};
+
 export async function fetchDonationQueue(
-	channel?: BackOfficeDonationChannel
-): Promise<PendingDonationRow[]> {
+	channel?: BackOfficeDonationChannel,
+	/** Read this shelter only; omitted = every shelter the caller may see. */
+	shelterCode?: string
+): Promise<DonationQueue> {
 	const responses = await Promise.all(
 		DONATION_QUEUE_STATUSES.map(async (status) => {
 			const params = new URLSearchParams({ status });
 			if (channel) params.set('channel', channel);
+			if (shelterCode) params.set('shelter_code', shelterCode);
 			const res = await fetch(`/api/back-office/donations?${params}`);
 			const data = await res.json().catch(() => ({ success: false }));
 			if (!res.ok || !data.success) {
 				throw new Error(data.error || `โหลดรายการสถานะ ${status} ไม่สำเร็จ`);
 			}
-			return (data.donations ?? []) as PendingDonationRow[];
+			return {
+				donations: (data.donations ?? []) as PendingDonationRow[],
+				unreadable: (data.unreadable_shelters ?? []) as string[]
+			};
 		})
 	);
-	return mergeQueueResponses(responses);
+	return {
+		rows: mergeQueueResponses(responses.map((response) => response.donations)),
+		unreadableShelters: [...new Set(responses.flatMap((response) => response.unreadable))].sort()
+	};
 }
 
 export type ReceivedDonationsPage = {

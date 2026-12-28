@@ -253,6 +253,7 @@ export {
 	useUpdateDonationItems,
 	donationQueueKeys,
 	useDonationQueue,
+	useShelterDonationQueue,
 	useReceivedDonations,
 	useReceivedSearch,
 	useRevealDonorContact,

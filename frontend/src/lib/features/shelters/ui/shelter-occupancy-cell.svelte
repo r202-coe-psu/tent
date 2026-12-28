@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { useDashboardOccupancy } from '$lib/features/dashboard';
+	import { occupancyLevel, useDashboardOccupancy } from '$lib/features/dashboard';
 
 	let { code, capacity }: { code: string; capacity: number } = $props();
 
@@ -10,15 +10,18 @@
 	const ratio = $derived(capacity > 0 ? active / capacity : 0);
 	const percent = $derived(Math.min(100, Math.round(ratio * 100)));
 
+	// No capacity set is not "full" here: the cell shows 0%.
+	const level = $derived(capacity > 0 ? occupancyLevel(active, capacity) : 'normal');
+
 	const barColor = $derived(
-		ratio >= 1 ? 'bg-red-500' : ratio >= 0.8 ? 'bg-amber-500' : 'bg-emerald-500'
+		{ full: 'bg-red-500', warning: 'bg-amber-500', normal: 'bg-emerald-500' }[level]
 	);
 	const badgeStyle = $derived(
-		ratio >= 1
-			? 'border-red-200 bg-red-50 text-red-900'
-			: ratio >= 0.8
-				? 'border-amber-200 bg-amber-50 text-amber-900'
-				: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+		{
+			full: 'border-red-200 bg-red-50 text-red-900',
+			warning: 'border-amber-200 bg-amber-50 text-amber-900',
+			normal: 'border-emerald-200 bg-emerald-50 text-emerald-900'
+		}[level]
 	);
 </script>
 

@@ -15,7 +15,7 @@ import {
 	shelterDb,
 	toCountedItems
 } from '$lib/server/donation-intake';
-import { fetchDocs } from '$lib/server/donation-docs';
+import { CouchReadError, fetchDocsStrict, findDonationsByStatus } from '$lib/server/donation-docs';
 import { adminRaw, type Caller } from '$lib/server/couch-admin';
 import { toPendingRow, toReceivedRow } from '$lib/server/donation-rows';
 import {
@@ -104,19 +104,42 @@ export const GET: RequestHandler = async ({ request, url }) => {
 		if (status === 'received') return await receivedPage(caller, url);
 
 		// Scope first, then read: a non-SA caller never reaches another shelter's db.
-		const requested = url.searchParams.get('shelter_code');
+		const requested = url.searchParams.get('shelter_code')?.trim() || null;
 		let codes = caller.isSA ? await listShelterCodes() : donationScopeCodes(caller, requested);
+		// A named shelter narrows the read for SA too, instead of reading every shelter.
+		if (caller.isSA && requested) {
+			if (!codes.includes(requested)) {
+				return json({ success: false, error: 'Unknown shelter' }, { status: 404 });
+			}
+			codes = [requested];
+		}
 		// `channel=m6` without a named shelter covers only the shelters the caller handles M6 in;
 		// a named one they do not is a 403 (CR-274 FR-8, FR-16).
 		const rawChannel = url.searchParams.get('channel');
-		if (rawChannel === 'm6' && !caller.isSA && !requested?.trim()) {
+		if (rawChannel === 'm6' && !caller.isSA && !requested) {
 			codes = codes.filter((code) => canHandleM6In(caller.roles, code));
 		}
 		const channel = resolveDonationChannel(caller, rawChannel, codes);
 
 		const rows: PendingDonationRow[] = [];
+		// One shelter that cannot be read must not hide the others, nor go missing unsaid (CR-267).
+		const unreadable: string[] = [];
 		for (const code of codes) {
-			const donations = await fetchDocs<PublicDonationDoc>(shelterDb(code), 'donation:');
+			let donations: PublicDonationDoc[];
+			try {
+				donations = requested
+					? await findDonationsByStatus(shelterDb(code), status)
+					: await fetchDocsStrict<PublicDonationDoc>(shelterDb(code), 'donation:');
+			} catch (e) {
+				unreadable.push(code);
+				if (unreadable.length === codes.length) {
+					// A timeout or a dropped connection is a failed read too, not a server error.
+					throw e instanceof CouchReadError
+						? e
+						: new CouchReadError(shelterDb(code), 'donation:', 0, { cause: e });
+				}
+				continue;
+			}
 			for (const d of donations) {
 				if (d?.type === 'donation' && d.status === status && matchesDonationChannel(d, channel)) {
 					rows.push(toPendingRow(d));
@@ -129,8 +152,12 @@ export const GET: RequestHandler = async ({ request, url }) => {
 			(a.eta ?? a.declared_at ?? '9999-99-99').localeCompare(b.eta ?? b.declared_at ?? '9999-99-99')
 		);
 
-		return json({ success: true, donations: rows });
+		return json({ success: true, donations: rows, unreadable_shelters: unreadable });
 	} catch (e) {
+		// Said as a failure, never as an empty list; CouchDB's own status is not the caller's.
+		if (e instanceof CouchReadError) {
+			return json({ success: false, error: 'Could not read donations' }, { status: 502 });
+		}
 		const { message, status: code } = routeErrorResponse(e);
 		return json({ success: false, error: message }, { status: code });
 	}

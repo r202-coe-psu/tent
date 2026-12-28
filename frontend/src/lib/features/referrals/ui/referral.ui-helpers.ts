@@ -210,7 +210,7 @@ export function isRowActivationKey(event: { key: string; isOwnTarget: boolean })
 export const REFERRALS_PATH = '/back-office/referrals';
 
 /** Detail page of one referral. Ids contain `:`, so they are always encoded. */
-export function referralDetailPath(id: string): string {
+export function referralDetailPath(id: string): `${typeof REFERRALS_PATH}/${string}` {
 	return `${REFERRALS_PATH}/${encodeURIComponent(id)}`;
 }
 

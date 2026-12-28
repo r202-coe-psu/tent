@@ -27,6 +27,43 @@ describe('fetchDonationQueue', () => {
 	});
 });
 
+describe('fetchDonationQueue with shelters that could not be read', () => {
+	it('names each missing shelter once, whichever status missed it', async () => {
+		const missing: Record<string, string[]> = {
+			declared: ['SH002'],
+			verifying: ['SH002', 'SH001']
+		};
+		vi.stubGlobal(
+			'fetch',
+			vi.fn((url: string) => {
+				const status = new URL(url, 'http://x').searchParams.get('status')!;
+				return respond({
+					success: true,
+					donations: [],
+					unreadable_shelters: missing[status] ?? []
+				});
+			})
+		);
+		expect(await fetchDonationQueue()).toEqual({
+			rows: [],
+			unreadableShelters: ['SH001', 'SH002']
+		});
+	});
+});
+
+describe('fetchDonationQueue for one shelter', () => {
+	it('names the shelter in every request', async () => {
+		const fetchMock = vi.fn(() => respond({ success: true, donations: [] }));
+		vi.stubGlobal('fetch', fetchMock);
+
+		await fetchDonationQueue(undefined, 'SH001');
+
+		const urls = (fetchMock.mock.calls as unknown as string[][]).map((c) => c[0]);
+		expect(urls).toHaveLength(3);
+		expect(urls.every((url) => url.endsWith('&shelter_code=SH001'))).toBe(true);
+	});
+});
+
 describe('fetchReceivedDonationsPage', () => {
 	it('E2b: sends status, shelter and bookmark, and returns the next cursor', async () => {
 		const fetchMock = vi.fn(() =>

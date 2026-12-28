@@ -115,9 +115,9 @@ const managerDesk =
 
 export const backofficeNavbarGroups: BackofficeNavbarGroup[] = [
 	{
-		// Centre dashboards (evacuees, food distribution) behind one button — SA + SM of the active
+		// Centre dashboards (summary, evacuees, food distribution) behind one button — SA + SM of the active
 		// shelter, same predicate as `requireManager` on /back-office/overview. Prefix matching in
-		// `activeNavHref` keeps it lit on both /overview/evacuees and /overview/food.
+		// `activeNavHref` keeps it lit on /overview, /overview/evacuees and /overview/food.
 		title: 'ภาพรวม',
 		items: [
 			{

@@ -1,19 +1,30 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { useQueryClient } from '@tanstack/svelte-query';
+	import { page } from '$app/state';
+	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { Button } from '$lib/components/ui/button/index.js';
-	import { IncidentList, startIncidentLiveQuery } from '$lib/features/incidents';
+	import {
+		IncidentList,
+		parseIncidentStatusFilter,
+		type IncidentStatusFilter
+	} from '$lib/features/incidents';
 	import { getShelterCode } from '$lib/db/shelter';
 
-	const queryClient = useQueryClient();
 	const shelterCode = $derived(getShelterCode());
+	// In the URL so other pages can link to one status, and so it survives opening a case and back.
+	const status = $derived(parseIncidentStatusFilter(page.url.searchParams.get('status')));
 
-	// Reactivity comes from the shelter DB changes feed — never poll.
-	$effect(() => {
-		const handle = startIncidentLiveQuery(queryClient);
-		return () => handle.stop();
-	});
+	function setStatus(next: IncidentStatusFilter) {
+		const params = new SvelteURLSearchParams(page.url.searchParams);
+		params.set('status', next);
+		void goto(resolve(`/back-office/incidents?${params}`), {
+			replaceState: true,
+			keepFocus: true,
+			noScroll: true
+		});
+	}
 </script>
 
 <svelte:head>
@@ -42,5 +53,5 @@
 		</Button>
 	</header>
 
-	<IncidentList {shelterCode} />
+	<IncidentList {shelterCode} {status} onstatuschange={setStatus} />
 </div>

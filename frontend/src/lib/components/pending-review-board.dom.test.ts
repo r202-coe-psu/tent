@@ -16,10 +16,14 @@ vi.mock('$lib/db/shelter', () => ({ resolveShelterCode: () => 'SH001' }));
 
 let instance: ReturnType<typeof mount> | null = null;
 
-async function render(requests: PendingDonationRow[] = [], variant?: 'donation' | 'm6') {
+async function render(
+	requests: PendingDonationRow[] = [],
+	variant?: 'donation' | 'm6',
+	extra: { unreadableShelters?: string[]; filter?: 'all' | 'received' } = {}
+) {
 	instance = mount(PendingReviewBoard, {
 		target: document.body,
-		props: { requests, onViewDetails: vi.fn(), variant }
+		props: { requests, onViewDetails: vi.fn(), variant, ...extra }
 	});
 	flushSync();
 	await tick();
@@ -52,6 +56,25 @@ describe('donation list filters (#1058)', () => {
 			expect(trigger.getAttribute('aria-labelledby')).toBe(`${labelEl.id} ${trigger.id}`);
 		}
 	);
+});
+
+describe('shelters that could not be read (CR-267 FR-MCR-72)', () => {
+	const alert = () => document.body.querySelector('[role="alert"]');
+
+	it('names them above the list it could load', async () => {
+		await render([], undefined, { unreadableShelters: ['SH002', 'SH005'] });
+		expect(text(alert()!)).toContain('SH002, SH005');
+	});
+
+	it('says nothing when every shelter was read', async () => {
+		await render();
+		expect(alert()).toBeNull();
+	});
+
+	it('says nothing on the received list, which is read separately', async () => {
+		await render([], undefined, { unreadableShelters: ['SH002'], filter: 'received' });
+		expect(alert()).toBeNull();
+	});
 });
 
 describe('items column', () => {

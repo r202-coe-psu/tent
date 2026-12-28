@@ -48,7 +48,8 @@ export type ZoneOccupancy = {
 	closed: boolean;
 };
 
-function occupancyLevel(count: number, capacity: number): ZoneOccupancyLevel {
+/** The one capacity rule of zones, the shelter list and the centre overview: 80% / 100%. */
+export function occupancyLevel(count: number, capacity: number): ZoneOccupancyLevel {
 	if (capacity <= 0 || count >= capacity) return 'full';
 	return count >= capacity * 0.8 ? 'warning' : 'normal';
 }

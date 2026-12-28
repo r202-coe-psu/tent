@@ -274,6 +274,7 @@ export {
 	summarizeIncoming,
 	INCOMING_ROWS_PER_ITEM,
 	DONATION_NOT_INCOMING_STATUSES,
+	donationLinesToCome,
 	type IncomingItemSummary,
 	type IncomingItemTotal,
 	type IncomingRow,
@@ -341,6 +342,17 @@ export {
 	type RankLotsOptions
 } from './domain/lot-priority';
 export { buildDonationLotRows, lotHistoryQuery, type DonationLotRow } from './domain/donation-lots';
+export {
+	buildStockStatusRows,
+	projectStock,
+	type StockProjection,
+	type StockStatusRow
+} from './domain/stock-rows';
+export {
+	EXPIRING_SOON_DAYS,
+	type StockExpiryState,
+	type StockQtyStatus
+} from './domain/stock-summary';
 export { expiryInstant, isExpiryPassed } from './domain/expiry-instant';
 export {
 	planLotSplit,

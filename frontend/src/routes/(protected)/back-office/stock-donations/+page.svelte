@@ -101,7 +101,7 @@
 	// only signal that something waits for review.
 	const queryClient = useQueryClient();
 	const queue = useDonationQueue();
-	const queueRows = $derived(queue.data ?? []);
+	const queueRows = $derived(queue.data?.rows ?? []);
 	const pendingCount = $derived(
 		queueRows.filter((row) => queueGroupOf(row.status) === 'pending').length
 	);
@@ -377,6 +377,7 @@
 					requests={queueRows}
 					loading={queue.isPending}
 					error={queue.error?.message ?? null}
+					unreadableShelters={queue.data?.unreadableShelters}
 					onRetry={() => queue.refetch()}
 					bind:filter={() => queueFilter, setQueueFilter}
 					onViewDetails={openRow}

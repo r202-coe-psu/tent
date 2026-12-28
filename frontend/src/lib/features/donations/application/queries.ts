@@ -131,12 +131,27 @@ export const donationQueueKeys = {
 	all: ['donations', 'back-office-queue'] as const
 };
 
-/** The back-office "รายการของบริจาค" list (#617) — review and drop-off in one query. */
+/**
+ * The back-office "รายการของบริจาค" list (#617) — review and drop-off in one query, over every
+ * shelter the caller may see. Check `unreadableShelters` before calling the list complete.
+ */
 export function useDonationQueue(channel?: BackOfficeDonationChannel) {
 	return createQuery(() => ({
 		// Same prefix for both channels, so invalidating `donationQueueKeys.all` refreshes both.
-		queryKey: [...donationQueueKeys.all, 'open', channel ?? 'default'] as const,
+		queryKey: [...donationQueueKeys.all, 'open', channel ?? 'default', 'all'] as const,
 		queryFn: () => fetchDonationQueue(channel)
+	}));
+}
+
+/** The open donations of one shelter, polled for a screen left open. */
+export function useShelterDonationQueue(shelterCode: () => string, refetchInterval: number) {
+	return createQuery(() => ({
+		queryKey: [...donationQueueKeys.all, 'open', 'default', shelterCode()] as const,
+		// A single shelter that cannot be read fails the request, so `rows` is never partial here.
+		queryFn: async () => (await fetchDonationQueue(undefined, shelterCode())).rows,
+		// A blank code would read every shelter: wait for it instead.
+		enabled: !!shelterCode(),
+		refetchInterval
 	}));
 }
 
