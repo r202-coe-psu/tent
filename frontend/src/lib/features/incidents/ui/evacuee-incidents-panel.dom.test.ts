@@ -10,13 +10,7 @@ const mocks = vi.hoisted(() => ({
 	roles: [] as string[],
 	incidents: [] as unknown[],
 	list: vi.fn(),
-	create: vi.fn(),
-	subscribe: vi.fn(),
-	stop: vi.fn()
-}));
-
-vi.mock('$lib/db/subscribe-data-changes', () => ({
-	subscribeDataChanges: (...args: unknown[]) => mocks.subscribe(...args)
+	create: vi.fn()
 }));
 
 // SvelteKit's client router is not booted under vitest; superforms ends an invalid SPA submit with it.
@@ -107,8 +101,6 @@ beforeEach(() => {
 	mocks.incidents = [];
 	mocks.list.mockReset().mockImplementation(async () => mocks.incidents);
 	mocks.create.mockReset();
-	mocks.stop.mockReset();
-	mocks.subscribe.mockReset().mockReturnValue({ stop: mocks.stop });
 });
 afterEach(async () => {
 	if (instance) await unmount(instance);
@@ -264,16 +256,6 @@ describe('EvacueeIncidentsPanel', () => {
 		expect(document.body.querySelector('[role="dialog"]')).toBeNull();
 	});
 
-	it('subscribes to the live incident feed while mounted and stops on unmount', async () => {
-		await render();
-		expect(mocks.subscribe).toHaveBeenCalledTimes(1);
-
-		await unmount(instance!);
-		instance = null;
-
-		expect(mocks.stop).toHaveBeenCalledTimes(1);
-	});
-
 	it('renders nothing and reads no incidents for staff without incident access', async () => {
 		mocks.roles = KITCHEN;
 
@@ -281,7 +263,6 @@ describe('EvacueeIncidentsPanel', () => {
 
 		expect(document.body.querySelector('section')).toBeNull();
 		expect(mocks.list).not.toHaveBeenCalled();
-		expect(mocks.subscribe).not.toHaveBeenCalled();
 	});
 
 	it('fails closed for a non-admin with no shelter in scope', async () => {

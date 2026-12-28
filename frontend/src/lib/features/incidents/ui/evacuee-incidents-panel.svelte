@@ -4,7 +4,6 @@
 	import Lock from '@lucide/svelte/icons/lock';
 	import NotebookPen from '@lucide/svelte/icons/notebook-pen';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { useQueryClient } from '@tanstack/svelte-query';
 	import { canAccessIncidents, isSystemAdmin } from '$lib/auth/roles';
 	import { getShelterCode, resolveShelterCode } from '$lib/db/shelter';
 	import { authStore } from '$lib/stores/auth.svelte';
@@ -16,7 +15,7 @@
 		incidentsInvolvingEvacuee
 	} from '../domain/incident';
 	import { canCreateIncident } from '../domain/incident.policy';
-	import { startIncidentLiveQuery, useIncidents } from '../application/queries';
+	import { useIncidents } from '../application/queries';
 	import {
 		SEVERITY_CHIP_STYLE,
 		STATUS_CHIP_STYLE,
@@ -50,7 +49,6 @@
 		return shelterCode !== null && canAccessIncidents(roles, shelterCode);
 	});
 
-	const queryClient = useQueryClient();
 	const incidentsQuery = useIncidents(
 		() => getShelterCode(),
 		() => hasAccess
@@ -60,13 +58,6 @@
 	const canCreate = $derived(canCreateIncident(currentIncidentActor()));
 	let drawerOpen = $state(false);
 	let saving = $state(false);
-
-	// Other staff's incidents arrive through the shelter DB changes feed — never poll.
-	$effect(() => {
-		if (!hasAccess) return;
-		const handle = startIncidentLiveQuery(queryClient);
-		return () => handle.stop();
-	});
 </script>
 
 {#if hasAccess}
