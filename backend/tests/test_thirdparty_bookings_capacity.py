@@ -290,11 +290,30 @@ async def test_status_uses_the_worker_copy_when_the_person_is_not_projected(
     assert person["stay_status"] == "reserved"
 
 
-async def test_status_does_not_disclose_the_stay_after_report_in(client: AsyncClient) -> None:
+@pytest.mark.parametrize("projected", [True, False])
+@pytest.mark.parametrize(
+    ("stay", "shown"),
+    [
+        ("arriving", "arriving"),
+        ("active", "active"),
+        ("room_confirmed", "room_confirmed"),
+        ("temporary_leave", "temporary_leave"),
+        ("transferred", "transferred"),
+        ("checked_out", "checked_out"),
+        ("deceased", "checked_out"),  # a death is not disclosed on this scope
+        ("something_new", None),
+    ],
+)
+async def test_status_shows_the_stay_after_report_in(
+    client: AsyncClient, stay: str, shown: str | None, projected: bool
+) -> None:
     await _booking(state="written", evacuee_id="evacuee:E1")
-    await _person(status="active", person_id="evacuee:E1")
+    if projected:
+        await _person(status=stay, person_id="evacuee:E1")
+    else:
+        await _set_rows({}, {"stay_status": stay})
     [person] = (await client.get(f"{URL}/BK-TEST0001", headers=GRANTED)).json()["result"]["persons"]
-    assert (person["booking_status"], person["stay_status"]) == ("BOOKED", None)
+    assert (person["booking_status"], person["stay_status"]) == ("BOOKED", shown)
 
 
 async def test_reserved_person_is_a_duplicate(client: AsyncClient) -> None:

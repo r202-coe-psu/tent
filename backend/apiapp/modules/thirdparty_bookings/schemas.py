@@ -12,8 +12,18 @@ from pydantic import BaseModel, Field
 
 BookingStatus = Literal["BOOKED", "CANCELLED", "REJECTED"]
 
-# CR-283 — stays before Station 1 only: what happens after report-in is residency data (EXT-011).
-BookingStayStatus = Literal["reserved", "pre_registered"]
+# CR-283 — the EXT-011 `stay_status` values, minus `deceased`: EXT-010 needs only
+# `booking-write`, so a death is reported as `checked_out`.
+BookingStayStatus = Literal[
+    "reserved",
+    "pre_registered",
+    "arriving",
+    "active",
+    "room_confirmed",
+    "temporary_leave",
+    "transferred",
+    "checked_out",
+]
 
 # CR-169 FR-6 — ceiling of one synchronous all-or-nothing request (checked in the use case).
 MAX_PERSONS = 100
@@ -82,8 +92,10 @@ class BookingPersonStatus(BaseModel):
     stay_status: BookingStayStatus | None = Field(
         default=None,
         description=(
-            "สถานะการเข้าพักของคนที่ยัง BOOKED และยังไม่มารายงานตัว: reserved (จอง) หรือ pre_registered "
-            "(การจองก่อน CR-283) — null เมื่อระบบยังเขียนไม่เสร็จ, มารายงานตัวแล้ว หรือไม่ใช่ BOOKED"
+            "สถานะการเข้าพักของคนที่ BOOKED: reserved (จอง), pre_registered (การจองก่อน CR-283), "
+            "arriving (รายงานตัวแล้ว รอจัดโซน), active (เข้าพักแล้ว), room_confirmed (ยืนยันถึงโซนแล้ว), "
+            "temporary_leave (ออกชั่วคราว), transferred (ย้ายศูนย์), checked_out (ออกจากศูนย์แล้ว) "
+            "— null เมื่อระบบยังเขียนไม่เสร็จ หรือไม่ใช่ BOOKED"
         ),
     )
 

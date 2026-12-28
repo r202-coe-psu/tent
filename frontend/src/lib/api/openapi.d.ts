@@ -1851,9 +1851,20 @@ export interface components {
 			reject_reason?: string | null;
 			/**
 			 * Stay Status
-			 * @description สถานะการเข้าพักของคนที่ยัง BOOKED และยังไม่มารายงานตัว: reserved (จอง) หรือ pre_registered (การจองก่อน CR-283) — null เมื่อระบบยังเขียนไม่เสร็จ, มารายงานตัวแล้ว หรือไม่ใช่ BOOKED
+			 * @description สถานะการเข้าพักของคนที่ BOOKED: reserved (จอง), pre_registered (การจองก่อน CR-283), arriving (รายงานตัวแล้ว รอจัดโซน), active (เข้าพักแล้ว), room_confirmed (ยืนยันถึงโซนแล้ว), temporary_leave (ออกชั่วคราว), transferred (ย้ายศูนย์), checked_out (ออกจากศูนย์แล้ว) — null เมื่อระบบยังเขียนไม่เสร็จ หรือไม่ใช่ BOOKED
 			 */
-			stay_status?: ('reserved' | 'pre_registered') | null;
+			stay_status?:
+				| (
+						| 'reserved'
+						| 'pre_registered'
+						| 'arriving'
+						| 'active'
+						| 'room_confirmed'
+						| 'temporary_leave'
+						| 'transferred'
+						| 'checked_out'
+				  )
+				| null;
 		};
 		/** BookingStatusEnvelope */
 		BookingStatusEnvelope: {

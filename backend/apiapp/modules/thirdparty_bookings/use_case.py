@@ -308,14 +308,24 @@ def _classify_cancel(
 def _partner_stay(
     row: ExternalBooking, person_status: dict[str, str], booking_status: BookingStatus
 ) -> BookingStayStatus | None:
-    """EXT-010 `stay_status` (CR-283): only the stays before report-in, only while BOOKED."""
+    """EXT-010 `stay_status` (CR-283): the current stay, only while BOOKED."""
     if booking_status != "BOOKED":
         return None
     match _stay_of(row, person_status, row.stay_status):
-        case "reserved":
-            return "reserved"
-        case "pre_registered":
-            return "pre_registered"
+        case (
+            "reserved"
+            | "pre_registered"
+            | "arriving"
+            | "active"
+            | "room_confirmed"
+            | "temporary_leave"
+            | "transferred"
+            | "checked_out"
+        ) as stay:
+            return stay
+        case "deceased":
+            # Not disclosed to a `booking-write` partner.
+            return "checked_out"
         case _:
             return None
 
