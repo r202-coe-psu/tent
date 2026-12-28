@@ -1,6 +1,7 @@
 import { formatUnit } from '$lib/features/catalog';
 import { buildStockStatusRows, projectStock } from '$lib/features/operations';
 import { donationSlip, incomingDonations, type NamedPoint } from '../domain/donations';
+import { incidentOverview } from '../domain/incidents';
 import { mealCard } from '../domain/meal-card';
 import { occupancyCard } from '../domain/occupancy-card';
 import { shiftStaffing, volunteerCard } from '../domain/shift-staffing';
@@ -165,6 +166,12 @@ export function useShelterOverview(input: {
 		{ key: 'kitchen', name: 'ครัว', state: mapReady(kitchenDocs, (d) => kitchenTodo(d, now)) }
 	]);
 
+	const incidents = $derived(
+		section({ incidents: q.incidents }, ({ incidents }) =>
+			incidentOverview(incidents, q.shelterStaff.data)
+		)
+	);
+
 	/** Incoming quantity by item, for the stock popup. */
 	const incomingStock = $derived(
 		section({ incoming: q.incomingStock }, ({ incoming }) => incomingByItem(incoming))
@@ -202,6 +209,9 @@ export function useShelterOverview(input: {
 		},
 		get donations() {
 			return donations;
+		},
+		get incidents() {
+			return incidents;
 		},
 		get todo() {
 			return todo;

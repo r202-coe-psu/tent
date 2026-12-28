@@ -71,6 +71,22 @@ const donation = (ref: string, over = {}) => ({
 	...over
 });
 
+const incident = (id: string, over = {}) => ({
+	_id: `shelter_incident:${id}`,
+	title: `เหตุ ${id}`,
+	location_detail: 'โซน B เต็นท์ 14',
+	category: 'dispute',
+	severity: 'high',
+	current_status: 'reported',
+	occurred_at: `${TODAY}T03:00:00.000Z`,
+	created_at: `${TODAY}T03:33:00.000Z`,
+	reported_by: 'reporter_x',
+	assigned_to: 'staff_a',
+	complainant: { type: 'external', evacuee_id: null, name_or_detail: 'ผู้แจ้งลับ' },
+	respondent: { status: 'known_external', evacuee_id: null, name_or_detail: 'คู่กรณีลับ' },
+	...over
+});
+
 function setQueries(over: Record<string, FakeQuery> = {}) {
 	mocks.queries = {
 		occupancy: ok(people()),
@@ -92,6 +108,8 @@ function setQueries(over: Record<string, FakeQuery> = {}) {
 		units: ok([]),
 		thresholdOverrides: ok([]),
 		incomingStock: ok({ items: [], unmatched_count: 0 }),
+		incidents: ok([]),
+		shelterStaff: ok([]),
 		...over
 	} satisfies Record<keyof OverviewQueries, FakeQuery>;
 }
@@ -236,7 +254,8 @@ describe('centre overview page (CR-267 §10)', () => {
 		'itemMasters',
 		'itemCategories',
 		'thresholdOverrides',
-		'donations'
+		'donations',
+		'incidents'
 	])('warns when %s keeps its old data after a failed refresh', (key) => {
 		setQueries({ [key]: { ...ok([]), isError: true } });
 		render();
@@ -444,5 +463,76 @@ describe('centre overview page (CR-267 §10)', () => {
 		render();
 		expect(borders(region('ผู้เข้าพัก'))).toEqual([]);
 		expect(borders(region('ของบริจาค'))).toEqual(['red']);
+	});
+
+	describe('incidents (§11)', () => {
+		const section = () => region('เหตุการณ์ในศูนย์');
+		const links = () =>
+			[...section().querySelectorAll('a')].map((a) => [text(a), a.getAttribute('href')]);
+
+		it('sits between food and the to-do section', () => {
+			render();
+			const order = [...document.querySelectorAll('h2')].map((h) => text(h));
+			expect(order.slice(-3)).toEqual(['อาหาร', 'เหตุการณ์ในศูนย์', 'ต้องจัดการ']);
+		});
+
+		it('links every count to the list already filtered by that status', () => {
+			setQueries({
+				incidents: ok([
+					incident('1'),
+					incident('2'),
+					incident('3', { current_status: 'action_in_progress' }),
+					incident('4', { current_status: 'resolved' }),
+					incident('5', { current_status: 'resolved' }),
+					incident('6', { current_status: 'closed' })
+				])
+			});
+			render();
+			expect(text(section())).toContain('ยังไม่ปิด 5 เคส');
+			expect(links().filter(([, href]) => href?.includes('?'))).toEqual([
+				['ยังไม่ดำเนินการ 2 เคส ดูรายการ', '/back-office/incidents?status=reported'],
+				['กำลังดำเนินการ 1 เคส ดูรายการ', '/back-office/incidents?status=action_in_progress'],
+				['จัดการเรียบร้อย 2 เคส ดูรายการ', '/back-office/incidents?status=resolved'],
+				['ดูทั้งหมด 5 รายการ', '/back-office/incidents?status=open']
+			]);
+		});
+
+		it('shows a case with its place, owner, status, open time and a link to its page', () => {
+			setQueries({
+				incidents: ok([incident('1')]),
+				shelterStaff: ok([{ name: 'staff_a', display_name: 'วิชัย น.' }])
+			});
+			render();
+			expect(text(section().querySelector('li'))).toBe(
+				'สูง เหตุ 1 โซน B เต็นท์ 14 · เจ้าของเคส วิชัย น. ยังไม่ดำเนินการ เปิดมาแล้ว 1 ชม. 27 นาที ดูรายละเอียด'
+			);
+			const link = section().querySelector('li a');
+			expect(link?.getAttribute('href')).toBe('/back-office/incidents/shelter_incident%3A1');
+			expect(link?.getAttribute('aria-label')).toBe('ดูรายละเอียด เหตุ 1');
+			expect(section().querySelector('button')).toBeNull();
+			expect(section().innerHTML).not.toMatch(/ลับ|reporter_x/);
+		});
+
+		it('greys out a status with no case, and says when nothing is open', () => {
+			setQueries({ incidents: ok([incident('1', { current_status: 'closed' })]) });
+			render();
+			expect(text(section())).toContain('ยังไม่ดำเนินการ 0 เคส');
+			expect(text(section())).toContain('ไม่มีเหตุการณ์ที่ยังไม่ปิด');
+			expect(links()).toEqual([]);
+		});
+
+		it('says it failed instead of showing 0, and keeps the other sections', () => {
+			setQueries({ incidents: failed() });
+			render();
+			expect(text(section())).toContain('โหลดข้อมูลไม่สำเร็จ');
+			expect(text(section())).not.toMatch(/\d/);
+			expect(text(region('อาหาร'))).not.toContain('โหลดข้อมูลไม่สำเร็จ');
+		});
+
+		it('still shows the cases when the staff names cannot be read', () => {
+			setQueries({ incidents: ok([incident('1')]), shelterStaff: failed() });
+			render();
+			expect(text(section().querySelector('li'))).toContain('เจ้าของเคส staff_a');
+		});
 	});
 });

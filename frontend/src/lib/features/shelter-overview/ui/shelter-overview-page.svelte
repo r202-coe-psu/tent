@@ -4,6 +4,7 @@
 	import type { StockCardKey, StockGroupKey } from '../domain/stock-status';
 	import type { TodoAreaKey } from '../domain/todo';
 	import DonationSlipDialog from './donation-slip-dialog.svelte';
+	import IncidentSection from './incident-section.svelte';
 	import IncomingDonationsCard from './incoming-donations-card.svelte';
 	import NumberCards from './number-cards.svelte';
 	import ShiftGapsDialog from './shift-gaps-dialog.svelte';
@@ -61,6 +62,7 @@
 		thresholdsIncomplete={overview.peopleCountFailed}
 		onshow={(card) => (popup = { kind: 'stock', group: 'food', card })}
 	/>
+	<IncidentSection state={overview.incidents} now={overview.now} />
 	<TodoSection
 		areas={overview.todo}
 		now={overview.now}

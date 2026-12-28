@@ -15,6 +15,7 @@ import {
 	useMealServices,
 	useMealSessions
 } from '$lib/features/kitchen';
+import { useIncidents, useShelterStaff } from '$lib/features/incidents';
 import { useIncomingStock, useLedger } from '$lib/features/operations';
 import { listSentReferrals, referralKeys } from '$lib/features/referrals';
 import { useShelter, useShelterNamesByCode } from '$lib/features/shelters';
@@ -64,7 +65,9 @@ export function useOverviewQueries(input: {
 		itemCategories: useItemCategories(input.shelterCode),
 		units: useUnitsOfMeasure(),
 		thresholdOverrides: useThresholdOverrides(),
-		incomingStock: useIncomingStock(input.withIncomingStock)
+		incomingStock: useIncomingStock(input.withIncomingStock),
+		incidents: useIncidents(input.shelterCode),
+		shelterStaff: useShelterStaff(input.shelterCode)
 	};
 }
 
