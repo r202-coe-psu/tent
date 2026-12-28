@@ -15,6 +15,7 @@
 	import type { ShelterSummary } from '$lib/features/shelters';
 	import type { BookingTicket } from '../application/booking-store.svelte';
 	import { saveTicketToStorage } from '../data/ticket-storage';
+	import TicketRetentionNotice from './ticket-retention-notice.svelte';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { PUBLIC_BOOKING_FORM_I18N, REGISTRATION_WIZARD_I18N } from '$lib/constants/i18n';
@@ -432,6 +433,11 @@
 				onunassigned={useCentralQueue}
 				onclear={clearShelterSelection}
 			/>
+			<!--
+				Before booking: the ticket stays on this device for 30 days only (#1516). Below the
+				choices, so on a phone they are not pushed off the first screen.
+			-->
+			<TicketRetentionNotice class="mt-5" />
 		{/snippet}
 		{#snippet reviewTop()}
 			{#if capacityRefused}

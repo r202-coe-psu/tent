@@ -177,7 +177,7 @@ const FIELD_LABELS: Record<AuditEntityType, Readonly<Record<string, string>>> = 
 	household: {
 		...ADDRESS_FIELD_LABELS,
 		label: 'ชื่อเรียกครอบครัว',
-		head_evacuee_id: 'หัวหน้าครอบครัว',
+		head_evacuee_id: 'ผู้ติดต่อหลัก',
 		status: 'สถานะครัวเรือน',
 		checkout_destination: 'ปลายทางหลังออกจากศูนย์',
 		pets: 'สัตว์เลี้ยง',

@@ -56,7 +56,9 @@ describe('ApplicantsToolbar (#1520)', () => {
 		const bar = document.querySelector('[data-testid="applicants-toolbar"]')!;
 		expect(bar.getAttribute('role')).toBe('search');
 		expect(bar.querySelector('input[aria-label="ค้นหาผู้สมัคร"]')).not.toBeNull();
-		expect(bar.querySelector('[aria-label="กรองตามกะ / วันที่"]')).not.toBeNull();
+		const picker = bar.querySelector('[data-slot="select-trigger"]')!;
+		const labelId = picker.getAttribute('aria-labelledby')!.split(' ')[0]!;
+		expect(document.getElementById(labelId)?.textContent?.trim()).toBe('กะ / วันที่');
 		expect(clearButton()).toBeDefined();
 	});
 

@@ -116,7 +116,6 @@ export {
 	ZONE_CHANGE_ELIGIBLE_STATUSES,
 	ACTIVE_HOUSEHOLD_STATUSES,
 	HOUSEHOLD_STATUS_TRANSITIONS,
-	MANUAL_HOUSEHOLD_STATUS_TRANSITIONS,
 	isActiveHouseholdStatus,
 	checkEvacueeHouseholdConflict,
 	assertEvacueeHouseholdAssignment,

@@ -1711,6 +1711,9 @@ const CLAIMED_TOAST = 'ใบลงทะเบียนได้รับกา
 const QR_ALT_QUEUE = 'QR สำหรับแสดงต่อเจ้าหน้าที่ลงทะเบียนประจำศูนย์';
 const QR_ALT_SHELTER = 'QR สำหรับยืนยันตัวตนที่ประตูศูนย์';
 const FIRST_NAME = 'E2Eสมชาย';
+// The history list no longer shows the booker's name (#1516 C-FR-4): a queue ticket is told apart
+// by this label, a shelter ticket by its shelter name.
+const UNASSIGNED_SLIP_LABEL = 'ไม่ระบุศูนย์พักพิง';
 const MEMBER2_NAME = 'E2Eสมหญิง';
 
 function storedTicketCodes(page: Page): Promise<string[]> {
@@ -1884,7 +1887,7 @@ test.describe(
 			statusCalls.length = 0;
 
 			await page.getByRole('button', { name: /ใบลงทะเบียนของฉัน/ }).click();
-			await expect(page.getByText(`${FIRST_NAME} ${LAST_NAME}`)).toBeVisible();
+			await expect(page.getByText(UNASSIGNED_SLIP_LABEL, { exact: true })).toBeVisible();
 			// the sync really asked the status endpoint, and was told "still waiting"
 			await expect.poll(() => statusCalls.length, { timeout: 15_000 }).toBeGreaterThan(0);
 			expect(statusCalls.at(-1)).toMatchObject({
@@ -1899,13 +1902,13 @@ test.describe(
 			statusCalls.length = 0;
 			await page.reload();
 			await page.getByRole('button', { name: /ใบลงทะเบียนของฉัน/ }).click();
-			await expect(page.getByText(`${FIRST_NAME} ${LAST_NAME}`)).toBeVisible();
+			await expect(page.getByText(UNASSIGNED_SLIP_LABEL, { exact: true })).toBeVisible();
 			await expect.poll(() => statusCalls.length, { timeout: 15_000 }).toBeGreaterThan(0);
 			await expect(claimedToast).toHaveCount(0);
 			expect(await storedTicketCodes(page)).toContain(queueId);
 
 			// the QR is still reachable from the history list
-			await page.getByText(`${FIRST_NAME} ${LAST_NAME}`).click();
+			await page.getByText(UNASSIGNED_SLIP_LABEL, { exact: true }).click();
 			await expect(page.getByAltText(QR_ALT_QUEUE)).toBeVisible();
 			expectHealthy(health);
 		});
@@ -2138,7 +2141,7 @@ test.describe(
 			statusCalls.length = 0;
 			await page.reload();
 			await page.getByRole('button', { name: /ใบลงทะเบียนของฉัน/ }).click();
-			await expect(page.getByText(`${FIRST_NAME} ${LAST_NAME}`)).toBeVisible();
+			await expect(page.getByText(SHELTER_NAME).first()).toBeVisible();
 			await expect.poll(() => statusCalls.length, { timeout: 15_000 }).toBeGreaterThan(0);
 			expect(statusCalls.at(-1)).toMatchObject({
 				status: 200,

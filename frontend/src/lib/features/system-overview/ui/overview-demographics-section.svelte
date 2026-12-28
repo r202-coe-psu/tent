@@ -12,12 +12,15 @@
 		age_groups,
 		countries,
 		age_by_country,
-		loading = false
+		loading = false,
+		failed = false
 	}: {
 		age_groups: OverviewDemographicsPayload['age_groups'] | undefined;
 		countries: OverviewDemographicsPayload['countries'] | undefined;
 		age_by_country: OverviewDemographicsPayload['age_by_country'] | undefined;
 		loading?: boolean;
+		/** The read failed: say so instead of listing every band as 0 (#1741). */
+		failed?: boolean;
 	} = $props();
 
 	const t = $derived(getTranslation(STAFF_SYSTEM_OVERVIEW_I18N, langState.current));
@@ -71,6 +74,8 @@
 	<Card.Content>
 		{#if loading && !age_groups}
 			<Skeleton class="h-40 w-full rounded-xl" />
+		{:else if failed && !age_groups}
+			<p class="py-6 text-center text-sm text-slate-500">{t.errorBody}</p>
 		{:else}
 			<div class="grid gap-6 md:grid-cols-2">
 				<div class="space-y-3">
