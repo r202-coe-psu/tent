@@ -80,7 +80,7 @@ describe('auditMasterType', () => {
 
 describe('evacuee values', () => {
 	it.each([
-		['registered_via', 'api', 'ระบบภายนอก (API)'],
+		['registered_via', 'api', 'จองจาก EOC'],
 		['age', 34, '34 ปี'],
 		['country', 'THAILAND', 'ไทย']
 	])('%s %j reads %s', (field, value, text) => {

@@ -26,6 +26,13 @@ describe('RegisteredViaBadge', () => {
 		expect(result.body).toContain('bg-sky-50');
 	});
 
+	it('renders the EOC booking label when via is api', () => {
+		const result = render(RegisteredViaBadge, {
+			props: { via: 'api' }
+		});
+		expect(result.body).toContain('จองจาก EOC');
+	});
+
 	it('infers kiosk badge when hasCardSnapshot is true even if via is omitted', () => {
 		const result = render(RegisteredViaBadge, {
 			props: { via: null, hasCardSnapshot: true }

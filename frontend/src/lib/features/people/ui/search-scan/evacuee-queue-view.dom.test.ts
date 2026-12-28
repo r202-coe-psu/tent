@@ -140,6 +140,31 @@ describe('EvacueeQueueView mobile cards', () => {
 		expect(cb.onOpenRow).toHaveBeenCalledWith(PRE_REG);
 	});
 
+	it('pre-registered tab: EOC bookings have their own channel filter, apart from other', async () => {
+		data.evacuees = [
+			PRE_REG,
+			{
+				...PRE_REG,
+				_id: 'evacuee:SH001:0011',
+				first_name: 'จองหนึ่ง',
+				registered_via: 'api',
+				current_stay: { status: 'reserved' }
+			},
+			{ ...PRE_REG, _id: 'evacuee:SH001:0012', first_name: 'โต๊ะหนึ่ง', registered_via: 'staff' }
+		];
+		await render({ ...callbacks(), initialTab: 'pre_registered' });
+
+		button(document.body, 'จองจาก EOC (1)')!.click();
+		await settle();
+		expect(cards()).toHaveLength(1);
+		expect(cards()[0].textContent).toContain('จองหนึ่ง');
+
+		button(document.body, 'ช่องทางอื่น (1)')!.click();
+		await settle();
+		expect(cards()).toHaveLength(1);
+		expect(cards()[0].textContent).toContain('โต๊ะหนึ่ง');
+	});
+
 	it('arriving tab with medical on: cards show screening state and the gated actions', async () => {
 		const unscreened = {
 			...PRE_REG,

@@ -210,6 +210,8 @@
 													📥 นำเข้าจากไฟล์
 												{:else if regVia === 'paper'}
 													📝 เอกสารกระดาษ
+												{:else if regVia === 'api'}
+													🏢 จองจาก EOC
 												{:else if evacuee.current_stay.status === 'reserved'}
 													🏢 {STATUS_LABELS.reserved}
 												{:else}

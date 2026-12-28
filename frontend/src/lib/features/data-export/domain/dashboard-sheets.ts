@@ -67,7 +67,7 @@ function kpiRows(o: OccupancyPayload): ExportCell[][] {
 		['ผู้เข้าพักทั้งหมด', o.total],
 		['อยู่ในศูนย์พักพิง', o.in_shelter],
 		['รอเข้าพัก (ลงทะเบียนล่วงหน้า/ที่ตู้)', o.pre_registered + o.kiosk_registered],
-		['จอง (กันที่แล้ว)', o.reserved],
+		['จอง (จาก EOC)', o.reserved],
 		['รายงานตัวแล้ว (รอคัดกรอง/จัดที่พัก)', o.arriving],
 		['ออกชั่วคราว', o.temporary_leave],
 		['ย้ายไปศูนย์พักพิงอื่น', o.transferred],

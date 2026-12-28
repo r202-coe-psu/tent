@@ -1,5 +1,6 @@
 <script module lang="ts">
 	import type { Component } from 'svelte';
+	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import CreditCard from '@lucide/svelte/icons/credit-card';
 	import Globe from '@lucide/svelte/icons/globe';
 	import UserPlus from '@lucide/svelte/icons/user-plus';
@@ -56,6 +57,13 @@
 			badgeClass: 'border-blue-200 bg-blue-50 text-blue-900',
 			iconClass: 'text-blue-700',
 			icon: Laptop
+		},
+		// Partner booking (EXT-008)
+		api: {
+			label: 'จองจาก EOC',
+			badgeClass: 'border-slate-200 bg-slate-50 text-slate-700',
+			iconClass: 'text-slate-600',
+			icon: CalendarCheck
 		}
 	};
 </script>

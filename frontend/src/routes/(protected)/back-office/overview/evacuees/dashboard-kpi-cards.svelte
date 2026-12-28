@@ -37,7 +37,7 @@
 		},
 		// Holds a place (CR-283), so it is not merged into the card above.
 		{
-			label: 'จอง (กันที่แล้ว)',
+			label: 'จอง (จาก EOC)',
 			value: occupancy.reserved,
 			icon: CalendarCheck,
 			tone: 'text-fuchsia-500'
