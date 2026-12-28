@@ -70,13 +70,7 @@ export const PATCH: RequestHandler = async ({ request, params, url }) => {
 				return json(updated);
 			} catch (e: unknown) {
 				const err = e as { status?: number; message?: string };
-				const isConflict =
-					err.status === 409 ||
-					err.message?.includes('409') ||
-					err.message?.includes('conflict') ||
-					err.message?.includes('Conflict');
-
-				if (isConflict) {
+				if (err.status === 409) {
 					lastError = err;
 					await new Promise((resolve) => setTimeout(resolve, 50));
 					continue;

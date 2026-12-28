@@ -58,7 +58,10 @@ export async function readStoragePoints(
 	return { rev: master._rev ?? '', points: migrated.common_areas?.sub_storage ?? [] };
 }
 
-/** Every doc matching `selector`, read page by page with CouchDB's bookmark — no overall cap. */
+/**
+ * Every doc matching `selector`, read page by page with CouchDB's bookmark — no overall cap. Throws
+ * when a page is unreadable or the next one cannot be reached, so a caller never gets a partial list.
+ */
 async function findAll<T>(db: string, selector: object, fields?: string[]): Promise<T[]> {
 	const docs: T[] = [];
 	let bookmark: string | undefined;
@@ -69,16 +72,11 @@ async function findAll<T>(db: string, selector: object, fields?: string[]): Prom
 			limit: LEDGER_PAGE_LIMIT,
 			...(bookmark ? { bookmark } : {})
 		});
-		if (res.status >= 400) {
-			throw new ServiceError('INTERNAL', 'Could not check stock at the storage point');
-		}
 		const page = res.data as { docs?: T[]; bookmark?: string } | null;
-		const pageDocs = page?.docs ?? [];
-		docs.push(...pageDocs);
-		// A short page is the end; a bookmark that does not move would loop forever.
-		if (pageDocs.length < LEDGER_PAGE_LIMIT || !page?.bookmark || page.bookmark === bookmark) {
-			return docs;
-		}
+		if (res.status >= 400 || !Array.isArray(page?.docs)) throw ledgerReadError();
+		docs.push(...page.docs);
+		if (page.docs.length < LEDGER_PAGE_LIMIT) return docs;
+		if (!page.bookmark || page.bookmark === bookmark) throw ledgerReadError();
 		bookmark = page.bookmark;
 	}
 }
@@ -208,6 +206,13 @@ export async function removeStoragePoint(
 		}
 		return points.filter((p) => p.id !== pointId);
 	});
+}
+
+function ledgerReadError(): ServiceError {
+	return new ServiceError(
+		'INTERNAL',
+		'อ่านประวัติสต็อกได้ไม่ครบ จึงตรวจของที่จุดเก็บนี้ไม่ได้ กรุณาลองใหม่'
+	);
 }
 
 function pointNotFound(pointId: string): ServiceError {

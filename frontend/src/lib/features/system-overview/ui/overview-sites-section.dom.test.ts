@@ -80,6 +80,15 @@ describe('OverviewSitesSection rows', () => {
 	});
 });
 
+describe('OverviewSitesSection unread shelter (#1741)', () => {
+	it('shows dashes, not 0, for the counts it does not have', async () => {
+		const unknown = { present: null, forecast: null, checkin: null, checkout: null };
+		await render([row({ ...unknown, present_pct: null, forecast_pct: null })]);
+		const cells = [...document.querySelectorAll('tbody td')].map((c) => c.textContent?.trim());
+		expect(cells.slice(3, 9)).toEqual(Array(6).fill('—'));
+	});
+});
+
 describe('OverviewSitesSection paging', () => {
 	it('shows the range, marks the current page and disables Previous on page 1', async () => {
 		const onChange = await render([row({})], { total: 9, limit: 4, offset: 0 });

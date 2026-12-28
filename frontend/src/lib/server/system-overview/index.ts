@@ -7,9 +7,14 @@
  * Match other back-office routes: domain / `shelters/server` deep paths only.
  */
 /* eslint-disable no-restricted-imports -- server-safe domain imports; barrels pull client UI */
-import { adminRaw, requireShelterScopeOrSA, ServiceError } from '$lib/server/couch-admin';
+import {
+	adminRaw,
+	requireShelterScopeOrSA,
+	ServiceError,
+	serviceErrorFromCouch
+} from '$lib/server/couch-admin';
 import { listShelterMasters, migrate } from '$lib/server/shelters.admin';
-import { fastapiBaseUrl, unwrapFastapiError } from '$lib/server/fastapi';
+import { fastapiBaseUrl, fastapiServiceError } from '$lib/server/fastapi';
 import {
 	isExternalShelter,
 	resolveOperationStatus,
@@ -32,6 +37,7 @@ import {
 	presentFromCounts,
 	type OverviewFilters,
 	type OverviewSiteRow,
+	type UnreadShelter,
 	type OriginBucket,
 	type PreRegistrationListItem,
 	type PreRegistrationProfile,
@@ -106,38 +112,40 @@ export function clearOverviewViewCache(): void {
 	viewCache.clear();
 }
 
-// Loaders THROW on a failed read so memo() drops the entry; callers degrade to "no data"
-// without a transient CouchDB error being cached for the whole TTL.
-function occupancyCounts(code: string): Promise<StatusCounts> {
-	return memo(`occ:${code}`, () => fetchOccupancyCounts(code)).catch(() => ({}));
+// Loaders THROW on a failed read so memo() drops the entry and a transient CouchDB error is not
+// cached for the whole TTL. A failed occupancy read reaches the caller: it must not count as 0 (#1741).
+function occupancyCounts(master: ShelterMaster): Promise<StatusCounts> {
+	return memo(`occ:${master.code}`, () => fetchOccupancyCounts(master));
 }
 
-async function fetchOccupancyCounts(code: string): Promise<StatusCounts> {
+async function fetchOccupancyCounts(master: ShelterMaster): Promise<StatusCounts> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const res = await adminRaw(`/${db}/_design/app/_view/occupancy?group=true`, 'GET');
 	const counts: StatusCounts = {};
-	if (res.status >= 400) throw new Error(`occupancy view ${res.status}`);
+	// An external shelter is provisioned with an empty database and no views (CR-252 FR-11).
+	if (res.status === 404 && isExternalShelter(master)) return counts;
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read occupancy of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { key: string; value: number }[] })?.rows ?? [];
 	for (const row of rows) counts[row.key] = (counts[row.key] ?? 0) + row.value;
 	return counts;
 }
 
-function movementTotals(
-	code: string,
-	from: string,
-	to: string
-): Promise<{ checkin: number; checkout: number }> {
-	return memo(`mov:${code}:${from}:${to}`, () => fetchMovementTotals(code, from, to)).catch(() => ({
-		checkin: 0,
-		checkout: 0
-	}));
+type MovementTotals = { checkin: number; checkout: number };
+
+/** Rejects when the read fails; a caller that can go on without it shows null, never 0 (#1741). */
+function movementTotals(master: ShelterMaster, from: string, to: string): Promise<MovementTotals> {
+	return memo(`mov:${master.code}:${from}:${to}`, () => fetchMovementTotals(master, from, to));
 }
 
 async function fetchMovementTotals(
-	code: string,
+	master: ShelterMaster,
 	from: string,
 	to: string
-): Promise<{ checkin: number; checkout: number }> {
+): Promise<MovementTotals> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const SENTINEL = '\ufff0';
 	const viewPath =
@@ -147,7 +155,11 @@ async function fetchMovementTotals(
 	const res = await adminRaw(viewPath, 'GET');
 	let checkin = 0;
 	let checkout = 0;
-	if (res.status >= 400) throw new Error(`movements view ${res.status}`);
+	// An external shelter is provisioned with an empty database and no views (CR-252 FR-11).
+	if (res.status === 404 && isExternalShelter(master)) return { checkin, checkout };
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read movements of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { key: [string, string]; value: number }[] })?.rows ?? [];
 	for (const row of rows) {
 		const series = row.key?.[1];
@@ -157,11 +169,17 @@ async function fetchMovementTotals(
 	return { checkin, checkout };
 }
 
-async function demographicsForShelter(code: string): Promise<{
+function demographicsReadError(code: string, res: { status: number; data: unknown }): ServiceError {
+	return serviceErrorFromCouch(`read demographics of "${code}"`, res.status, res.data);
+}
+
+/** A failed read throws, so its people are never missing from the age / country totals (#1741). */
+async function demographicsForShelter(master: ShelterMaster): Promise<{
 	age_groups: ReturnType<typeof emptyAgeGroups>;
 	countries: Record<string, number>;
 	age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>>;
 }> {
+	const { code } = master;
 	const db = `shelter_${code.toLowerCase()}`;
 	const ageGroups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
@@ -192,11 +210,18 @@ async function demographicsForShelter(code: string): Promise<{
 		return { age_groups: ageGroups, countries, age_by_country: ageByCountry };
 	}
 
+	if (crossRes.status !== 404) throw demographicsReadError(code, crossRes);
+
 	// Stale shelter DB (view manifest < v9): independent views, no per-country age cross-tab.
 	const [ageRes, countryRes] = await Promise.all([
 		adminRaw(`/${db}/_design/app/_view/demographics_by_age?group=true`, 'GET'),
 		adminRaw(`/${db}/_design/app/_view/demographics_by_country?group=true`, 'GET')
 	]);
+	for (const res of [ageRes, countryRes]) {
+		// An external shelter is provisioned with no views at all (CR-252 FR-11).
+		if (res.status === 404 && isExternalShelter(master)) continue;
+		if (res.status >= 400) throw demographicsReadError(code, res);
+	}
 	if (ageRes.status < 400) {
 		const rows = (ageRes.data as { rows?: { key: number | null; value: number }[] })?.rows ?? [];
 		for (const row of rows) {
@@ -225,7 +250,20 @@ type SiteMetric = {
 	row: OverviewSiteRow;
 };
 
+/** A shelter whose occupancy read failed: only its registry facts are known (#1741). */
+type UnreadSite = Pick<SiteMetric, 'master' | 'operation_status' | 'row'> & { error: unknown };
+
+/** For figures that need every shelter: rejects when any occupancy read failed. */
 async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> {
+	const { sites, unread } = await loadReadableSites(filters);
+	if (unread.length > 0) throw unread[0].error;
+	return sites;
+}
+
+/** Unread shelters come back apart, never as 0. The caller must not sum over them silently. */
+async function loadReadableSites(
+	filters: OverviewFilters
+): Promise<{ sites: SiteMetric[]; unread: UnreadSite[] }> {
 	// Registry may still hold pre-CR-067 masters (no site_kind). Migrate on read
 	// like other back-office routes — raw docs fail overviewSitesPayloadSchema.
 	// The public-visibility filter runs in CouchDB (#1515); the rest still filter here.
@@ -237,14 +275,10 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 		.map(migrate)
 		.filter((m) => matchesShelterGeo(m, filters));
 	const settled = await Promise.all(
-		masters.map(async (master) => {
-			const counts = await occupancyCounts(master.code);
-			const present = presentFromCounts(counts);
-			const forecast = forecastFromCounts(counts);
-			const pre_registered = (counts.pre_registered ?? 0) + (counts.kiosk_registered ?? 0);
+		masters.map(async (master): Promise<SiteMetric | UnreadSite> => {
 			const capacity = master.capacity ?? 0;
 			const operation_status = resolveOperationStatus(master) ?? 'unknown';
-			const row: OverviewSiteRow = {
+			const registryRow = {
 				shelter_code: master.code,
 				name: master.name,
 				site_kind: master.site_kind,
@@ -253,18 +287,40 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 				district: master.district ?? null,
 				subdistrict: master.subdistrict ?? null,
 				capacity,
+				has_coords:
+					typeof master.location?.lat === 'number' && typeof master.location?.lng === 'number',
+				public_visible: master.feature_flags?.public_visible !== false,
+				is_external: isExternalShelter(master),
+				dashboard_href: `/back-office/overview/evacuees?shelter=${encodeURIComponent(master.code)}`
+			};
+			let counts: StatusCounts;
+			try {
+				counts = await occupancyCounts(master);
+			} catch (error) {
+				const row: OverviewSiteRow = {
+					...registryRow,
+					present: null,
+					forecast: null,
+					pre_registered: null,
+					present_pct: null,
+					forecast_pct: null,
+					checkin: null,
+					checkout: null
+				};
+				return { master, operation_status, row, error };
+			}
+			const present = presentFromCounts(counts);
+			const forecast = forecastFromCounts(counts);
+			const pre_registered = (counts.pre_registered ?? 0) + (counts.kiosk_registered ?? 0);
+			const row: OverviewSiteRow = {
+				...registryRow,
 				present,
 				forecast,
 				pre_registered,
 				present_pct: pct(present, capacity),
 				forecast_pct: pct(forecast, capacity),
 				checkin: 0,
-				checkout: 0,
-				has_coords:
-					typeof master.location?.lat === 'number' && typeof master.location?.lng === 'number',
-				public_visible: master.feature_flags?.public_visible !== false,
-				is_external: isExternalShelter(master),
-				dashboard_href: `/back-office/overview/evacuees?shelter=${encodeURIComponent(master.code)}`
+				checkout: 0
 			};
 			return {
 				master,
@@ -275,28 +331,38 @@ async function loadSiteMetrics(filters: OverviewFilters): Promise<SiteMetric[]> 
 				capacity,
 				operation_status,
 				row
-			} satisfies SiteMetric;
+			};
 		})
 	);
 
-	return settled.filter((site) => {
-		if (filters.stay_bucket === 'present' && site.present <= 0) return false;
-		if (filters.stay_bucket === 'forecast' && site.forecast <= 0) return false;
-		if (filters.stay_bucket === 'pre_registered' && site.pre_registered <= 0) return false;
-		if (filters.stay_bucket === 'checked_out' && (site.counts.checked_out ?? 0) <= 0) {
-			return false;
-		}
-		return true;
-	});
+	const unread = settled.filter((site): site is UnreadSite => 'error' in site);
+	const sites = settled
+		.filter((site): site is SiteMetric => !('error' in site))
+		.filter((site) => {
+			if (filters.stay_bucket === 'present' && site.present <= 0) return false;
+			if (filters.stay_bucket === 'forecast' && site.forecast <= 0) return false;
+			if (filters.stay_bucket === 'pre_registered' && site.pre_registered <= 0) return false;
+			if (filters.stay_bucket === 'checked_out' && (site.counts.checked_out ?? 0) <= 0) {
+				return false;
+			}
+			return true;
+		});
+	// Whether an unread shelter matches the stay filter is unknown, so it is kept.
+	return { sites, unread };
+}
+
+function unreadShelters(unread: UnreadSite[]): UnreadShelter[] {
+	return unread.map(({ master }) => ({ code: master.code, name: master.name }));
 }
 
 type FastapiFetch = typeof fetch;
 
+/** GET a FastAPI staff route. Any failure throws, so a caller never reads it as "none" (#1741). */
 async function fastapiJson<T>(
 	fetchFn: FastapiFetch,
 	cookie: string | null,
 	path: string
-): Promise<T | null> {
+): Promise<T> {
 	const url = `${fastapiBaseUrl()}${path}`;
 	let apiRes: Response;
 	try {
@@ -307,12 +373,12 @@ async function fastapiJson<T>(
 			}
 		});
 	} catch {
-		return null;
+		throw new ServiceError('DEPENDENCY_UNAVAILABLE', 'Could not reach FastAPI');
 	}
-	const body = await apiRes.json().catch(() => ({}));
-	if (!apiRes.ok) {
-		unwrapFastapiError(body, 'ONLINE_REQUIRED');
-		return null;
+	const body = await apiRes.json().catch(() => null);
+	if (!apiRes.ok) throw fastapiServiceError(apiRes.status, body);
+	if (body === null) {
+		throw new ServiceError('DEPENDENCY_UNAVAILABLE', 'FastAPI answered without JSON');
 	}
 	return body as T;
 }
@@ -382,29 +448,44 @@ export async function buildOverviewSummary(
 	fetchFn: FastapiFetch,
 	cookie: string | null
 ) {
-	const [sites, stats] = await Promise.all([
-		loadSiteMetrics(filters),
-		fastapiJson<UnassignedStats>(fetchFn, cookie, '/staff/v1/unassigned-registrations/stats')
+	const [{ sites, unread }, stats] = await Promise.all([
+		loadReadableSites(filters),
+		// Unknown, not fatal: the shelter counts in the same summary are still right without it.
+		fastapiJson<UnassignedStats>(fetchFn, cookie, '/staff/v1/unassigned-registrations/stats').catch(
+			() => null
+		)
 	]);
 	const { from, to } = resolveMovementDateRange(filters);
-	const movements = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
-	const checkouts = movements.reduce((sum, m) => sum + m.checkout, 0);
+	const checkouts =
+		unread.length > 0
+			? null
+			: await Promise.all(sites.map((s) => movementTotals(s.master, from, to))).then(
+					(all) => all.reduce((sum, m) => sum + m.checkout, 0),
+					() => null
+				);
 
 	// CR-266 FR-4: closed / cancelled shelters are not counted in sites_total / per-kind /
 	// external counts (no exception for the status filter); they get their own count (FR-7b).
-	const isClosedOrCancelled = (s: SiteMetric) =>
+	const isClosedOrCancelled = (s: { operation_status: string }) =>
 		s.operation_status === 'closed' || s.operation_status === 'cancelled';
-	const activeSites = sites.filter((s) => !isClosedOrCancelled(s));
+	// Counts of shelters come from the registry, so an unread shelter is still counted there.
+	const registrySites = [...sites, ...unread];
+	const activeSites = registrySites.filter((s) => !isClosedOrCancelled(s));
 	// FR-7: "in shelters" figures (present / forecast / capacity %) also skip external shelters
 	// (run in another system; their capacity would skew the percentage divisor).
-	const counted = activeSites.filter((s) => !isExternalShelter(s.master));
-	const present_total = counted.reduce((s, x) => s + x.present, 0);
-	const forecast_total = counted.reduce((s, x) => s + x.forecast, 0);
-	const pre_registered_at_sites = sites.reduce((s, x) => s + x.pre_registered, 0);
+	const isCounted = (s: Pick<SiteMetric, 'master' | 'operation_status'>) =>
+		!isClosedOrCancelled(s) && !isExternalShelter(s.master);
+	const counted = sites.filter(isCounted);
+	// A total that misses a shelter is unknown, not a smaller number (#1741).
+	const countedAllRead = !unread.some(isCounted);
+	const present_total = countedAllRead ? counted.reduce((s, x) => s + x.present, 0) : null;
+	const forecast_total = countedAllRead ? counted.reduce((s, x) => s + x.forecast, 0) : null;
+	const pre_registered_at_sites =
+		unread.length === 0 ? sites.reduce((s, x) => s + x.pre_registered, 0) : null;
 	const capacity_total = counted.reduce((s, x) => s + x.capacity, 0);
 
 	const sites_by_status: Record<string, number> = {};
-	for (const s of sites) {
+	for (const s of registrySites) {
 		sites_by_status[s.operation_status] = (sites_by_status[s.operation_status] ?? 0) + 1;
 	}
 
@@ -423,23 +504,24 @@ export async function buildOverviewSummary(
 	}
 
 	return overviewSummarySchema.parse({
-		unassigned_members: stats?.open_members ?? 0,
-		unassigned_registrations: stats?.open_registrations ?? 0,
+		unassigned_members: stats?.open_members ?? null,
+		unassigned_registrations: stats?.open_registrations ?? null,
 		pre_registered_at_sites,
 		present_total,
 		forecast_total,
-		avg_present_pct: pct(present_total, capacity_total),
-		avg_forecast_pct: pct(forecast_total, capacity_total),
+		avg_present_pct: present_total === null ? null : pct(present_total, capacity_total),
+		avg_forecast_pct: forecast_total === null ? null : pct(forecast_total, capacity_total),
 		sites_by_status,
 		sites_by_site_kind,
 		sites_external,
 		checkouts_in_window: checkouts,
-		sites_closed: sites.filter((s) => s.operation_status === 'closed').length,
-		sites_open_with_present: sites.filter(
-			(s) => s.operation_status !== 'closed' && s.operation_status !== 'cancelled' && s.present > 0
-		).length,
-		sites_closed_or_cancelled: sites.length - activeSites.length,
+		sites_closed: registrySites.filter((s) => s.operation_status === 'closed').length,
+		sites_open_with_present: unread.every(isClosedOrCancelled)
+			? sites.filter((s) => !isClosedOrCancelled(s) && s.present > 0).length
+			: null,
+		sites_closed_or_cancelled: registrySites.length - activeSites.length,
 		sites_total: activeSites.length,
+		unread_shelters: unreadShelters(unread),
 		movement_window: filters.movement_window
 	});
 }
@@ -455,9 +537,9 @@ function clampOffset(total: number, offset: number, limit: number): number {
 export async function buildOverviewSites(filters: OverviewFilters) {
 	// Occupancy is one cheap reduced view per shelter and drives sort + total; the costlier
 	// movements read runs only for the rows on the requested page (#1502).
-	const sites = await loadSiteMetrics(filters);
+	const { sites, unread } = await loadReadableSites(filters);
 	// shelter_code tie-break keeps page boundaries stable when forecast_pct ties (e.g. all -1).
-	const sorted = [...sites].sort(
+	const sorted = [...sites, ...unread].sort(
 		(a, b) =>
 			(b.row.forecast_pct ?? -1) - (a.row.forecast_pct ?? -1) ||
 			(a.master.code < b.master.code ? -1 : a.master.code > b.master.code ? 1 : 0)
@@ -467,11 +549,12 @@ export async function buildOverviewSites(filters: OverviewFilters) {
 	const { from, to } = resolveMovementDateRange(filters);
 	const rows = await Promise.all(
 		pageSites.map(async (s) => {
-			const movements = await movementTotals(s.master.code, from, to);
+			if ('error' in s) return s.row;
+			const movements = await movementTotals(s.master, from, to).catch(() => null);
 			return {
 				...s.row,
-				checkin: movements.checkin,
-				checkout: movements.checkout
+				checkin: movements?.checkin ?? null,
+				checkout: movements?.checkout ?? null
 			} satisfies OverviewSiteRow;
 		})
 	);
@@ -479,6 +562,7 @@ export async function buildOverviewSites(filters: OverviewFilters) {
 		sites: rows,
 		total: sorted.length,
 		hidden_total: sorted.filter((s) => !s.row.public_visible).length,
+		unread_shelters: unreadShelters(unread),
 		limit: filters.limit,
 		offset
 	});
@@ -489,7 +573,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 	const age_groups = emptyAgeGroups();
 	const countries: Record<string, number> = {};
 	const age_by_country: Record<string, ReturnType<typeof emptyAgeGroups>> = {};
-	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master.code)));
+	const parts = await Promise.all(sites.map((s) => demographicsForShelter(s.master)));
 	for (const part of parts) {
 		for (const key of Object.keys(age_groups) as (keyof typeof age_groups)[]) {
 			age_groups[key] += part.age_groups[key];
@@ -533,7 +617,7 @@ export async function buildOverviewDemographics(filters: OverviewFilters) {
 export async function buildOverviewMovements(filters: OverviewFilters) {
 	const sites = await loadSiteMetrics(filters);
 	const { from, to } = resolveMovementDateRange(filters);
-	const parts = await Promise.all(sites.map((s) => movementTotals(s.master.code, from, to)));
+	const parts = await Promise.all(sites.map((s) => movementTotals(s.master, from, to)));
 	const usedExplicitRange = Boolean(filters.movement_from || filters.movement_to);
 	return overviewMovementsPayloadSchema.parse({
 		...(usedExplicitRange ? {} : { window: filters.movement_window }),
@@ -576,38 +660,37 @@ type HouseholdDoc = {
 	address_no?: string | null;
 };
 
+const EVACUEE_FIND_PAGE = 1000;
+
+/** Every matching evacuee, page by page. A failed read throws, so it never counts as 0 (#1741). */
 async function findPreRegisteredEvacuees(code: string): Promise<EvacueeDoc[]> {
 	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: {
-			type: 'evacuee',
-			$or: [
-				{ 'current_stay.status': 'pre_registered' },
-				{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
-			]
-		},
-		limit: 10_000
-	});
-	if (res.status >= 400) return [];
-	return ((res.data as { docs?: EvacueeDoc[] })?.docs ?? []).filter((d) => d.type === 'evacuee');
-}
-
-async function getHouseholdsMap(code: string): Promise<Map<string, HouseholdDoc>> {
-	const map = new Map<string, HouseholdDoc>();
-	const db = `shelter_${code.toLowerCase()}`;
-	const res = await adminRaw(`/${db}/_find`, 'POST', {
-		selector: { type: 'household' },
-		limit: 10_000
-	});
-	if (res.status < 400 && res.data) {
-		const docs = ((res.data as { docs?: HouseholdDoc[] }).docs ?? []).filter(
-			(d) => d.type === 'household' || d._id?.startsWith('household:')
-		);
-		for (const d of docs) {
-			map.set(d._id, d);
+	const evacuees: EvacueeDoc[] = [];
+	let bookmark: string | undefined;
+	for (;;) {
+		const res = await adminRaw(`/${db}/_find`, 'POST', {
+			selector: {
+				type: 'evacuee',
+				$or: [
+					{ 'current_stay.status': 'pre_registered' },
+					{ registered_via: { $in: ['web', 'kiosk', 'backoffice', 'import'] } }
+				]
+			},
+			limit: EVACUEE_FIND_PAGE,
+			...(bookmark ? { bookmark } : {})
+		});
+		if (res.status >= 400) {
+			throw serviceErrorFromCouch(`read pre-registrations of "${code}"`, res.status, res.data);
 		}
+		const page = res.data as { docs?: EvacueeDoc[]; bookmark?: string } | null;
+		const docs = page?.docs ?? [];
+		evacuees.push(...docs);
+		// A short page is the end; a bookmark that does not move would loop forever.
+		if (docs.length < EVACUEE_FIND_PAGE || !page?.bookmark || page.bookmark === bookmark) {
+			return evacuees;
+		}
+		bookmark = page.bookmark;
 	}
-	return map;
 }
 
 /** Fetch households by id in one `_all_docs` call (#1502) instead of one GET per evacuee. */
@@ -620,7 +703,9 @@ async function getHouseholdsByIds(
 	if (keys.length === 0) return map;
 	const db = `shelter_${code.toLowerCase()}`;
 	const res = await adminRaw(`/${db}/_all_docs?include_docs=true`, 'POST', { keys });
-	if (res.status >= 400) return map;
+	if (res.status >= 400) {
+		throw serviceErrorFromCouch(`read households of "${code}"`, res.status, res.data);
+	}
 	const rows = (res.data as { rows?: { doc?: HouseholdDoc | null }[] })?.rows ?? [];
 	for (const row of rows) {
 		if (row.doc && row.doc._id) map.set(row.doc._id, row.doc);
@@ -684,7 +769,7 @@ export async function buildOverviewOrigin(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs}`
 		);
-		for (const item of list?.items ?? []) {
+		for (const item of list.items) {
 			for (let i = 0; i < item.open_member_count; i++) {
 				bump(
 					item.household.province ?? '',
@@ -908,7 +993,7 @@ export async function buildPreRegistrationsList(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs}`
 		);
-		for (const reg of list?.items ?? []) {
+		for (const reg of list.items) {
 			if (filters.household_id && reg.reserved_household_id !== filters.household_id) {
 				continue;
 			}
@@ -977,10 +1062,11 @@ export async function buildPreRegistrationsList(
 
 	if (filters.source !== 'unassigned') {
 		for (const master of filteredMasters) {
-			const [evacuees, hhMap] = await Promise.all([
-				findPreRegisteredEvacuees(master.code),
-				getHouseholdsMap(master.code)
-			]);
+			const evacuees = await findPreRegisteredEvacuees(master.code);
+			const hhMap = await getHouseholdsByIds(
+				master.code,
+				evacuees.map((ev) => ev.household_id ?? '')
+			);
 			for (const ev of evacuees) {
 				const stayStatus = ev.current_stay?.status ?? 'pre_registered';
 				if (!matchesStayBucket(stayStatus, filters.stay_bucket)) {
@@ -1033,9 +1119,6 @@ export async function buildUnassignedProfile(
 		cookie,
 		`/staff/v1/unassigned-registrations/${encodeURIComponent(id)}`
 	);
-	if (!detail) {
-		throw new ServiceError('VALIDATION', 'Unassigned registration not found');
-	}
 	const head = detail.members.find((m) => m.status === 'open') ?? detail.members[0] ?? null;
 	const profile = preRegistrationProfileSchema.parse({
 		source: 'unassigned',
@@ -1095,9 +1178,11 @@ export async function buildBoundEvacueeProfile(
 	}
 	const masters = (await listShelterMasters()).map(migrate);
 	const master = masters.find((m) => m.code === shelterCode);
-	const hh = ev.household_id
-		? ((await getHouseholdsByIds(shelterCode, [ev.household_id])).get(ev.household_id) ?? null)
-		: null;
+	// The profile still opens, without a residence, when the household read fails.
+	const households = await getHouseholdsByIds(shelterCode, [ev.household_id ?? '']).catch(
+		() => new Map<string, HouseholdDoc>()
+	);
+	const hh = ev.household_id ? (households.get(ev.household_id) ?? null) : null;
 	let members: PreRegistrationProfile['members'] = [];
 	if (ev.household_id) {
 		const findRes = await adminRaw(`/${db}/_find`, 'POST', {
@@ -1219,7 +1304,7 @@ export async function searchHouseholds(
 			cookie,
 			`/staff/v1/unassigned-registrations?${qs.toString()}`
 		);
-		for (const reg of list?.items ?? []) {
+		for (const reg of list.items) {
 			if (seenIds.has(reg.reserved_household_id)) continue;
 			seenIds.add(reg.reserved_household_id);
 			const label =
