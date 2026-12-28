@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listPage = vi.hoisted(() => vi.fn());
-vi.mock('$lib/features/referrals', () => ({ referralRepository: () => ({ listPage }) }));
+vi.mock('./referral.remote', () => ({ referralRepository: () => ({ listPage }) }));
 
 import { listSentReferrals } from './sent-referrals';
 

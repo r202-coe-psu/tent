@@ -1,4 +1,5 @@
-import { referralRepository, type Referral } from '$lib/features/referrals';
+import type { Referral } from '../domain/referral.schema';
+import { referralRepository } from './referral.remote';
 
 const REFERRAL_PAGE_SIZE = 200;
 

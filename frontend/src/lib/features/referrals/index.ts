@@ -8,6 +8,7 @@ export * from './domain/referral.m5';
 export * from './application/queries';
 export * from './ui/referral.ui-helpers';
 export * from './data/referral.remote';
+export { listSentReferrals } from './data/sent-referrals';
 export type {
 	ReferralBatchFailure,
 	ReferralBatchResult,

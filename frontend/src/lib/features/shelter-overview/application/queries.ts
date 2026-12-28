@@ -16,14 +16,13 @@ import {
 	useMealSessions
 } from '$lib/features/kitchen';
 import { useIncomingStock, useLedger } from '$lib/features/operations';
-import { referralKeys } from '$lib/features/referrals';
+import { listSentReferrals, referralKeys } from '$lib/features/referrals';
 import { useShelter, useShelterNamesByCode } from '$lib/features/shelters';
 import { useSupplyItems, useThresholdOverrides } from '$lib/features/supply';
 import { useTickets } from '$lib/features/tickets';
 import { useJobs, useShiftAssignmentsWhere } from '$lib/features/volunteers';
 import { assignmentDays } from '../domain/shift-staffing';
 import { MINUTE_MS } from '../domain/thresholds';
-import { listSentReferrals } from './sent-referrals';
 
 /** People counts and donations come from the BFF, which has no live updates (FR-MCR-73). */
 export const OVERVIEW_REFRESH_MS = MINUTE_MS;
