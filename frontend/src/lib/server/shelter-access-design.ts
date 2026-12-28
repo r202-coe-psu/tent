@@ -148,6 +148,19 @@ export const STOCK_LEDGER_LOT_NO_MANGO_INDEX = {
 };
 
 /**
+ * Index behind the stock movements tab (CR-281 part C): `stock_ledger` rows of a date range,
+ * newest first, paged by bookmark. `_id` breaks ties between rows of the same instant so a page
+ * never repeats or skips a row. Kind, adjust reason and search text stay in the selector: none
+ * of them can walk an index.
+ */
+export const STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX = {
+	index: { fields: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }] },
+	ddoc: 'stock-ledger-by-occurred-at',
+	name: 'stock-ledger-by-occurred-at',
+	type: 'json' as const
+};
+
+/**
  * Donor photos no booking has bound yet (CR-175 donor photos FR-16). Partial: a photo
  * leaves the index the moment the worker writes its `donation_id`, so the sweep never
  * re-reads bound photos. CouchDB never picks a partial index on its own, so the worker

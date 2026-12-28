@@ -30,6 +30,7 @@ import {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
+	STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX,
 	TRANSFER_LEDGER_MANGO_INDEXES,
 	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
@@ -66,6 +67,7 @@ export {
 	REQUISITION_TICKET_MANGO_INDEXES,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
+	STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX,
 	TRANSFER_LEDGER_MANGO_INDEXES,
 	VOLUNTEER_MANGO_INDEXES
 } from './shelter-access-design';
@@ -823,5 +825,18 @@ export async function deployDonationReceivedMangoIndex(db: string): Promise<void
 				`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
 			);
 		}
+	}
+}
+
+/** Idempotent deploy of the index the stock movements tab pages by (CR-281 part C). */
+export async function deployStockLedgerOccurredAtMangoIndex(db: string): Promise<void> {
+	const def = STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX;
+	const res = await adminRaw(`/${db}/_index`, 'POST', def);
+	if (res.status >= 400) {
+		const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+		throw new ServiceError(
+			'INTERNAL',
+			`Mango index ${def.name} deploy failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+		);
 	}
 }

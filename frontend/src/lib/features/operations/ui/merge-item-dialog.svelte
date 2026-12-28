@@ -39,7 +39,7 @@
 	const offline = $derived(authStore.needsReauth);
 
 	const itemsQuery = useItemMasters(() => shelterCode);
-	const ledgerQuery = useLedger();
+	const ledgerQuery = useLedger(() => open);
 	const unitsQuery = useUnitsOfMeasure();
 	const mergeMutation = useMergeItems();
 
@@ -169,10 +169,16 @@
 			{:else if source}
 				<div class="space-y-1 rounded-xl border border-slate-200/80 bg-slate-50 p-3 text-sm">
 					<p class="font-semibold text-slate-900">
-						ยอดที่จะย้าย
-						<span class="tabular-nums">{totalQty}</span>
-						{unitLabel(itemMasterUnit(source))} จาก
-						<span class="tabular-nums">{lots.length}</span> ล็อต
+						{#if ledgerQuery.isError}
+							อ่านยอดที่จะย้ายไม่สำเร็จ
+						{:else if ledgerQuery.isLoading}
+							กำลังอ่านยอดที่จะย้าย…
+						{:else}
+							ยอดที่จะย้าย
+							<span class="tabular-nums">{totalQty}</span>
+							{unitLabel(itemMasterUnit(source))} จาก
+							<span class="tabular-nums">{lots.length}</span> ล็อต
+						{/if}
 					</p>
 					<p class="text-slate-600">
 						ล็อตเดิมคงวันหมดอายุและที่จัดเก็บไว้ ประวัติคลังจะบันทึกเป็นรายการปรับยอดเหตุผล

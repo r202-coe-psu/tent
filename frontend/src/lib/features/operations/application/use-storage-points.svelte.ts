@@ -23,6 +23,9 @@ export function useStoragePoints(shelterCode: () => string) {
 		get isLoading() {
 			return shelterQuery.isLoading;
 		},
+		get isError() {
+			return shelterQuery.isError;
+		},
 		/**
 		 * True once the shelter doc has been read (the last successful data is kept through
 		 * a failed refetch), so the points list is authoritative and a missing id can be

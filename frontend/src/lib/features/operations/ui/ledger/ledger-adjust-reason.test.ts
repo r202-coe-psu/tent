@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { StockLedger } from '../../domain/operations';
-import {
-	ADJUST_REASON_LABELS,
-	buildLedgerRows,
-	filterLedger,
-	ledgerToCsv,
-	toLedgerRow,
-	type LedgerLookup
-} from './ledger-view';
+import { ADJUST_REASON_LABELS, ledgerToCsv, toLedgerRow, type LedgerLookup } from './ledger-view';
 import { LEDGER_URL_DEFAULTS, parseLedgerParams, serializeLedgerParams } from './ledger-url-state';
 
 // CR-143 §C FR-C4 / FR-C5 — the movements view shows (and filters by) the adjust reason.
@@ -17,7 +10,7 @@ const lookup: LedgerLookup = {
 	points: []
 };
 
-const at = (day: number, h: number) => new Date(2026, 9, day, h, 0).toISOString();
+const at = (day: number, h: number) => new Date(Date.UTC(2026, 9, day, h - 7)).toISOString();
 
 let seq = 0;
 function entry(over: Partial<StockLedger> & Pick<StockLedger, 'reason' | 'qty'>): StockLedger {
@@ -82,34 +75,9 @@ describe('toLedgerRow adjust reason', () => {
 	});
 
 	it('exports the reason in the CSV reason/destination column', () => {
-		const csv = ledgerToCsv(buildLedgerRows([expired], lookup));
+		const csv = ledgerToCsv([toLedgerRow(expired, lookup)]);
 		expect(csv).toContain(ADJUST_REASON_LABELS.expired);
 		expect(csv).toContain('หมดอายุ 1 ตุลาคม');
-	});
-});
-
-describe('filterLedger by adjust reason (FR-C5)', () => {
-	const rows = buildLedgerRows([expired, lost, legacy, received], lookup);
-	const open = { from: null, to: null };
-
-	it('keeps only rows with the chosen reason', () => {
-		const out = filterLedger(rows, { range: open, type: 'all', q: '', reason: 'expired' });
-		expect(out.map((r) => r.id)).toEqual([expired._id]);
-	});
-
-	it('treats a legacy adjust row as other', () => {
-		const out = filterLedger(rows, { range: open, type: 'all', q: '', reason: 'other' });
-		expect(out.map((r) => r.id)).toEqual([legacy._id]);
-	});
-
-	it('`all` and an omitted reason leave every row', () => {
-		expect(filterLedger(rows, { range: open, type: 'all', q: '', reason: 'all' })).toHaveLength(4);
-		expect(filterLedger(rows, { range: open, type: 'all', q: '' })).toHaveLength(4);
-	});
-
-	it('searches the note text', () => {
-		const out = filterLedger(rows, { range: open, type: 'all', q: '1 ตุลาคม' });
-		expect(out.map((r) => r.id)).toEqual([expired._id]);
 	});
 });
 

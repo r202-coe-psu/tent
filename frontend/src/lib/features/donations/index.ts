@@ -36,6 +36,10 @@ export {
 	m6ConfirmState
 } from './domain/m6';
 export {
+	buildDonorNameIdsQuery,
+	DONATION_RECEIVED_VIEWS,
+	DONOR_NAME_IDS_PAGE_SIZE,
+	normalizeDonorNameKey,
 	RECEIVED_SEARCH_BY,
 	RECEIVED_SEARCH_Q_MAX,
 	type ReceivedSearchBy

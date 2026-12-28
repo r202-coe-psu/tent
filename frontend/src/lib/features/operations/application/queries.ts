@@ -44,6 +44,10 @@ import {
 } from '../domain/transfer-pending';
 import { buildDonationLotRows } from '../domain/donation-lots';
 import { labelledLedgerRefIds, ledgerRefLabels } from '../domain/ledger-ref';
+import { ANY_LEDGER_FILTER, type DayRange, type LedgerFilter } from '../domain/ledger-query';
+import { findDonationsByDonorName } from './ledger-donor-search';
+import { readLedgerForExport } from './ledger-export';
+import { readLedgerPage, type LedgerPage } from './ledger-page';
 import { digestRefIds, resolveLedgerRefLabels, type LedgerRefLabels } from './ledger-ref-labels';
 import { retryUnlessForbidden } from './transfer-retry';
 import { distributeBatch } from './distribute-batch';
@@ -64,6 +68,15 @@ export const operationsKeys = {
 	ledger: () => [...operationsKeys.all, 'ledger', getShelterCode()] as const,
 	donationLots: (donationId: string) =>
 		[...operationsKeys.all, 'donationLots', getShelterCode(), donationId] as const,
+	ledgerPage: (filter: LedgerFilter, page: number) =>
+		[...operationsKeys.ledger(), 'page', ledgerFilterKey(filter), page] as const,
+	ledgerAny: () => [...operationsKeys.ledger(), 'any'] as const,
+	ledgerMovements: (range: DayRange) =>
+		[...operationsKeys.ledger(), 'movements', range.from, range.to] as const,
+	ledgerDonorSearches: () => [...operationsKeys.ledger(), 'donorSearch'] as const,
+	ledgerDonorSearch: (nameKey: string) =>
+		[...operationsKeys.ledgerDonorSearches(), nameKey] as const,
+	selfPurchasedItems: () => [...operationsKeys.ledger(), 'selfPurchasedItems'] as const,
 	byItem: (id: string) => [...operationsKeys.ledger(), id] as const,
 	ledgerRefs: () => [...operationsKeys.all, 'ledgerRefs', getShelterCode()] as const,
 	ledgerRefsFor: (idsDigest: string) => [...operationsKeys.ledgerRefs(), idsDigest] as const,
@@ -81,6 +94,22 @@ export const operationsKeys = {
 	transferDestinations: () =>
 		[...operationsKeys.all, 'transferDestinations', getShelterCode()] as const
 };
+
+/** A filter as one string; the id lists, up to thousands long, by digest. */
+function ledgerFilterKey({ search, ...rest }: LedgerFilter): string {
+	return JSON.stringify([
+		rest.range.from,
+		rest.range.to,
+		rest.type,
+		rest.reason,
+		search && {
+			...search,
+			itemIds: digestRefIds(search.itemIds),
+			storagePointIds: digestRefIds(search.storagePointIds),
+			donationIds: digestRefIds(search.donationIds)
+		}
+	]);
+}
 
 export const useCampaigns = () =>
 	createQuery(() => ({
@@ -210,6 +239,91 @@ export const useLedgerByItems = (
 		};
 	});
 
+/**
+ * One page of the stock movements tab (CR-281 part C). `filter()` is `null` while something the
+ * filter needs is still loading. Page n continues from the cached bookmark of page n − 1.
+ */
+export const useLedgerPage = (
+	filter: () => LedgerFilter | null,
+	page: () => number,
+	pageSize: number
+) => {
+	const queryClient = useQueryClient();
+	return createQuery(() => {
+		const current = filter();
+		const asked = page();
+		return {
+			queryKey: current
+				? operationsKeys.ledgerPage(current, asked)
+				: ([...operationsKeys.ledger(), 'page', 'waiting'] as const),
+			queryFn: () =>
+				readLedgerPage(operationsRepository(), current!, asked, pageSize, (n) => {
+					const before = queryClient.getQueryState<LedgerPage>(
+						operationsKeys.ledgerPage(current!, n)
+					);
+					// Rows moved since an invalidated page was read: its bookmark could step over one.
+					return before?.isInvalidated ? undefined : before?.data;
+				}),
+			enabled: current !== null,
+			notifyOnChangeProps: 'all' as const
+		};
+	});
+};
+
+/** Whether this shelter has any movement at all — tells "nothing yet" from "nothing matches". */
+export const useHasLedger = (enabled: () => boolean) =>
+	createQuery(() => ({
+		queryKey: operationsKeys.ledgerAny(),
+		queryFn: async () =>
+			(await operationsRepository().findLedgerBookmark(ANY_LEDGER_FILTER, 1)).rowCount > 0,
+		enabled: enabled(),
+		notifyOnChangeProps: 'all'
+	}));
+
+/** Card numbers and totals of a date range; `null` data = this shelter's summary view is not ready. */
+export const useLedgerMovementCounts = (range: () => DayRange) =>
+	createQuery(() => {
+		const current = range();
+		return {
+			queryKey: operationsKeys.ledgerMovements(current),
+			queryFn: () => operationsRepository().countLedgerMovements(current),
+			notifyOnChangeProps: 'all' as const
+		};
+	});
+
+/** Donations of a donor name (`''` = no lookup), kept across pages of the same search. */
+export const useLedgerDonorSearch = (
+	nameKey: () => string,
+	onProgress?: (nameKey: string, rowsRead: number) => void
+) =>
+	createQuery(() => {
+		const current = nameKey();
+		return {
+			queryKey: operationsKeys.ledgerDonorSearch(current),
+			queryFn: () =>
+				findDonationsByDonorName(operationsRepository(), current, (rowsRead) =>
+					onProgress?.(current, rowsRead)
+				),
+			enabled: current !== '',
+			notifyOnChangeProps: 'all' as const
+		};
+	});
+
+/** Items that ever had a self-purchased lot; `null` data = the summary view is not ready. */
+export const useSelfPurchasedItemIds = (enabled: () => boolean) =>
+	createQuery(() => ({
+		queryKey: operationsKeys.selfPurchasedItems(),
+		queryFn: () => operationsRepository().listSelfPurchasedItemIds(),
+		enabled: enabled(),
+		notifyOnChangeProps: 'all'
+	}));
+
+/** Every row of a filter for the CSV; read on click and never cached. */
+export const exportLedger = (
+	filter: LedgerFilter,
+	options?: Parameters<typeof readLedgerForExport>[2]
+) => readLedgerForExport(operationsRepository(), filter, options);
+
 export const useLedgerByItem = (itemId: () => string | undefined) =>
 	createQuery(() => ({
 		queryKey: operationsKeys.byItem(itemId() ?? ''),
@@ -268,10 +382,11 @@ export const useLotReservationClaims = () =>
 		queryFn: () => new OperationsRemoteRepository().listLotReservationClaims()
 	}));
 
-export const useStockBalance = () =>
+export const useStockBalance = (enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: operationsKeys.balance(),
-		queryFn: () => operationsRepository().getBalance()
+		queryFn: () => operationsRepository().getBalance(),
+		enabled: enabled()
 	}));
 
 export const useCrossShelterStockBalances = (
@@ -667,7 +782,9 @@ export function startOperationsLiveQuery(queryClient: QueryClient): SubscribeDat
 			return [operationsKeys.lotReservations()];
 		}
 		if (type === 'donation') {
-			return [operationsKeys.donations()];
+			// A receipt writes its ledger rows first and marks the donation received after, so the
+			// donor search is stale until this change, not the ledger one.
+			return [operationsKeys.donations(), operationsKeys.ledgerDonorSearches()];
 		}
 		return [];
 	});

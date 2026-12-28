@@ -1,4 +1,5 @@
 // Domain (public)
+export { SHELTER_VIEW_MANIFEST } from './domain/view-manifest';
 export {
 	operationStatusSchema,
 	siteKindSchema,

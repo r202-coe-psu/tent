@@ -58,6 +58,7 @@ import {
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	shelterDbName,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
+	STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX,
 	TRANSFER_LEDGER_MANGO_INDEXES,
 	VOLUNTEER_MANGO_INDEXES,
 	VOLUNTEER_MANGO_WARMUP_SELECTORS
@@ -395,6 +396,29 @@ async function deployKioskLookupMangoIndexes(
 	return { created, existing };
 }
 
+/** Builds the stock movements index right after it is created, so the first page does not wait. */
+async function warmUpStockLedgerOccurredAtMangoIndex(db: string): Promise<void> {
+	const def = STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX;
+	try {
+		const res = await couchReq('POST', `/${db}/_find`, {
+			selector: { type: 'stock_ledger', occurred_at: { $gt: null } },
+			sort: def.index.fields,
+			use_index: [`_design/${def.ddoc}`, def.name],
+			fields: ['_id'],
+			limit: 1
+		});
+		if (res.status >= 400) {
+			const detail = (res.data as { reason?: string; error?: string } | null) ?? {};
+			console.warn(
+				`    ⚠ stock movements index warm-up failed (${res.status}): ${detail.reason ?? detail.error ?? 'unknown'}`
+			);
+		}
+	} catch (error) {
+		const message = error instanceof Error ? error.message : String(error);
+		console.warn(`    ⚠ stock movements index warm-up failed: ${message}`);
+	}
+}
+
 /**
  * Builds each volunteer index with one `_find` right after it is created, so the first roster or
  * applicant page on a big shelter does not wait for the build (same as the kiosk warm-up, CR-229).
@@ -550,9 +574,10 @@ async function main() {
 					REQUISITION_TICKET_MANGO_INDEXES.length +
 					BULK_RETURN_ENTRY_MANGO_INDEXES.length +
 					VOLUNTEER_MANGO_INDEXES.length +
-					// Daily SOP role, the donor photo index, the four donation / ledger indexes of #821, and
-					// the distribution log day + recipient indexes.
-					8;
+					// Daily SOP role, role-grant audit, the donor photo index, the four donation / ledger
+					// indexes of #821, the distribution log day + recipient indexes, and the ledger
+					// movements index (CR-281).
+					10;
 				console.log(`    would ensure ${indexCount} shelter Mango indexes`);
 				if (PUBLIC_WRITER_NAME) {
 					console.log(
@@ -639,6 +664,15 @@ async function main() {
 			const ledgerIndexResult = await deployMangoIndexes(db, TRANSFER_LEDGER_MANGO_INDEXES, false);
 			console.log(
 				`    ✓ transfer ledger mango indexes (${ledgerIndexResult.created} created, ${ledgerIndexResult.existing} existing)`
+			);
+			const ledgerMovementsIndexResult = await deployMangoIndexes(
+				db,
+				[STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX],
+				false
+			);
+			await warmUpStockLedgerOccurredAtMangoIndex(db);
+			console.log(
+				`    ✓ stock movements mango index (${ledgerMovementsIndexResult.created} created, ${ledgerMovementsIndexResult.existing} existing, warmed up)`
 			);
 			const peopleIndexResult = await deployMangoIndexes(db, PEOPLE_MANGO_INDEXES, false);
 			console.log(

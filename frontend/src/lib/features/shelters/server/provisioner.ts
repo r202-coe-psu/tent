@@ -24,6 +24,7 @@ import {
 	deployKioskLookupMangoIndexes,
 	deployRequisitionTicketMangoIndexes,
 	deployShelterViews,
+	deployStockLedgerOccurredAtMangoIndex,
 	deployTransferLedgerMangoIndexes,
 	deployVolunteerMangoIndexes,
 	findMasterByCode,
@@ -408,6 +409,9 @@ async function provisionShelterUnlocked(
 		await assertActive?.();
 		await deployTransferLedgerMangoIndexes(db);
 		steps.push({ step: 'transfer-ledger-mango', status: 200 });
+		await assertActive?.();
+		await deployStockLedgerOccurredAtMangoIndex(db);
+		steps.push({ step: 'stock-ledger-occurred-at-mango', status: 200 });
 		await assertActive?.();
 		await deployPeopleMangoIndexes(db);
 		steps.push({ step: 'people-mango', status: 200 });

@@ -21,6 +21,32 @@ describe('startOperationsLiveQuery', () => {
 		expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: operationsKeys.lotReservations() });
 	});
 
+	it('refreshes the donor search of the movements tab when a donation changes', () => {
+		const invalidateQueries = vi.fn();
+		handle = startOperationsLiveQuery({ invalidateQueries } as unknown as QueryClient);
+		emitDataChange('shelter_sh001', 'donation', 'donation:a');
+		expect(invalidateQueries).toHaveBeenCalledWith({
+			queryKey: operationsKeys.ledgerDonorSearches()
+		});
+	});
+
+	it('refreshes every movements read when a ledger row changes', () => {
+		const invalidateQueries = vi.fn();
+		handle = startOperationsLiveQuery({ invalidateQueries } as unknown as QueryClient);
+		emitDataChange('shelter_sh001', 'stock_ledger', 'stock_ledger:a');
+		expect(invalidateQueries).toHaveBeenCalledWith({ queryKey: operationsKeys.ledger() });
+		const range = { from: '2026-12-25', to: '2026-12-25' };
+		for (const key of [
+			operationsKeys.ledgerPage({ range, type: 'all', reason: 'all', search: null }, 2),
+			operationsKeys.ledgerMovements(range),
+			operationsKeys.ledgerDonorSearch('ป้าแดง'),
+			operationsKeys.selfPurchasedItems(),
+			operationsKeys.ledgerAny()
+		]) {
+			expect(key.slice(0, operationsKeys.ledger().length)).toEqual(operationsKeys.ledger());
+		}
+	});
+
 	it('ignores changes from another shelter db', () => {
 		const invalidateQueries = vi.fn();
 		handle = startOperationsLiveQuery({ invalidateQueries } as unknown as QueryClient);

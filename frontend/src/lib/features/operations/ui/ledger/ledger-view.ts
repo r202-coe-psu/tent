@@ -1,9 +1,10 @@
-import { qtyGt } from '$lib/utils/qty';
 import { DISPLAY_LOCALE, DISPLAY_TIME_ZONE } from '$lib/utils/date';
 import { lotStorageName, type StoragePointRef } from '../../domain/lot-storage';
-import { shortLedgerRef } from '../../domain/ledger-ref';
+import { ledgerRefPrefixesByLabel, shortLedgerRef } from '../../domain/ledger-ref';
+import type { LedgerGroup, LedgerMovementCounts, LedgerSearch } from '../../domain/ledger-query';
 import { isSelfPurchasedReceipt } from '../../domain/self-purchased';
 import {
+	adjustReasonSchema,
 	BULK_RETURN_POOL_REF_PREFIX,
 	resolveAdjustReason,
 	type AdjustReason,
@@ -11,13 +12,12 @@ import {
 	type StockLedger
 } from '../../domain/operations';
 
-/**
- * The movement kinds the movements tab groups ledger rows into. `self_purchased` is not a
- * reason: it is a manual receipt flagged "ซื้อเอง" (CR-234 FR-9), which would otherwise count
- * as an `adjust`.
- */
-export type LedgerGroup = 'in' | 'out' | 'adjust' | 'transfer' | 'self_purchased';
-export type LedgerTypeFilter = LedgerGroup | 'all';
+export type {
+	DayRange,
+	LedgerGroup,
+	LedgerReasonFilter,
+	LedgerTypeFilter
+} from '../../domain/ledger-query';
 
 export const LEDGER_GROUP_LABELS: Record<LedgerGroup, string> = {
 	in: 'รับเข้า',
@@ -73,15 +73,13 @@ export const ADJUST_REASON_LABELS: Record<AdjustReason, string> = {
 	other: 'อื่น ๆ'
 };
 
-export type LedgerReasonFilter = AdjustReason | 'all';
-
 /** A ledger entry flattened to what the movements tab shows and exports. */
 export interface LedgerRow {
 	id: string;
 	occurredAt: string;
-	/** Local calendar day, `YYYY-MM-DD`. */
+	/** Bangkok calendar day, `YYYY-MM-DD`. */
 	dayKey: string;
-	/** Local time, `HH:mm`. */
+	/** Bangkok time, `HH:mm`. */
 	time: string;
 	group: LedgerGroup;
 	reason: LedgerReason;
@@ -133,16 +131,19 @@ export interface LedgerLookup {
 	refLabel?: (refId: string) => string | undefined;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+const BANGKOK_OFFSET_MS = 7 * 60 * 60 * 1000;
+/** The Bangkok wall clock as an ISO string: the day the date filter and the counts go by. */
+const bangkokIso = (date: Date) =>
+	Number.isNaN(date.getTime()) ? '' : new Date(date.getTime() + BANGKOK_OFFSET_MS).toISOString();
 
-/** `YYYY-MM-DD` of a Date in local time. */
+/** Bangkok `YYYY-MM-DD` of an instant; `''` when it is not a valid date. */
 export function toDayKey(date: Date): string {
-	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+	return bangkokIso(date).slice(0, 10);
 }
 
-/** Local `HH:mm`. */
+/** Bangkok `HH:mm`; `''` when it is not a valid date. */
 export function toTime(date: Date): string {
-	return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+	return bangkokIso(date).slice(11, 16);
 }
 
 export function toLedgerRow(entry: StockLedger, lookup: LedgerLookup): LedgerRow {
@@ -151,7 +152,6 @@ export function toLedgerRow(entry: StockLedger, lookup: LedgerLookup): LedgerRow
 		? 'self_purchased'
 		: LEDGER_GROUP_BY_REASON[entry.reason];
 	const date = new Date(entry.occurred_at);
-	const valid = !Number.isNaN(date.getTime());
 	// A distribute/requisition row keeps its destination in `lot.note`, which
 	// `lotStorageName` would otherwise read as a legacy location.
 	const isOut = group === 'out';
@@ -171,8 +171,8 @@ export function toLedgerRow(entry: StockLedger, lookup: LedgerLookup): LedgerRow
 	return {
 		id: entry._id,
 		occurredAt: entry.occurred_at,
-		dayKey: valid ? toDayKey(date) : '',
-		time: valid ? toTime(date) : '',
+		dayKey: toDayKey(date),
+		time: toTime(date),
 		group,
 		reason: entry.reason,
 		reasonLabel: ledgerEntryLabel(entry),
@@ -190,47 +190,27 @@ export function toLedgerRow(entry: StockLedger, lookup: LedgerLookup): LedgerRow
 	};
 }
 
-/** Newest first; ties fall back to the id so the order is stable. */
-export function buildLedgerRows(
-	entries: readonly StockLedger[],
-	lookup: LedgerLookup
-): LedgerRow[] {
-	return entries
-		.map((e) => toLedgerRow(e, lookup))
-		.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.id.localeCompare(a.id));
+/** What the search has to look up by name, because a ledger row holds only the id. */
+export interface LedgerSearchNames {
+	itemNames: Readonly<Record<string, string>>;
+	points: readonly StoragePointRef[];
+	donationIds: readonly string[];
 }
 
-/** Inclusive local-day bounds; `null` = open on that side. */
-export interface DayRange {
-	from: string | null;
-	to: string | null;
-}
-
-export function filterByRange(rows: readonly LedgerRow[], range: DayRange): LedgerRow[] {
-	return rows.filter(
-		(r) => (!range.from || r.dayKey >= range.from) && (!range.to || r.dayKey <= range.to)
-	);
-}
-
-export interface LedgerFilter {
-	range: DayRange;
-	type: LedgerTypeFilter;
-	q: string;
-	/** Adjust reason (FR-C5); omitted / `all` keeps every row. */
-	reason?: LedgerReasonFilter;
-}
-
-/** Range, type and free-text search (item, reference, destination, lot, place, author). */
-export function filterLedger(rows: readonly LedgerRow[], filter: LedgerFilter): LedgerRow[] {
-	const q = filter.q.trim().toLowerCase();
-	return filterByRange(rows, filter.range).filter((r) => {
-		if (filter.type !== 'all' && r.group !== filter.type) return false;
-		if (filter.reason && filter.reason !== 'all' && r.adjustReason !== filter.reason) return false;
-		if (!q) return true;
-		return [r.itemName, r.refId, r.detail, r.lotNo, r.storage, r.createdBy].some((v) =>
-			v.toLowerCase().includes(q)
-		);
-	});
+/** Turn a search text into the ids, reasons and reference kinds whose Thai name holds it. */
+export function resolveLedgerSearch(text: string, names: LedgerSearchNames): LedgerSearch {
+	const needle = text.toLowerCase();
+	const matches = (label: string) => label.toLowerCase().includes(needle);
+	return {
+		text,
+		itemIds: Object.keys(names.itemNames)
+			.filter((id) => matches(names.itemNames[id]))
+			.sort(),
+		storagePointIds: names.points.filter((point) => matches(point.name)).map((point) => point.id),
+		adjustReasons: adjustReasonSchema.options.filter((r) => matches(ADJUST_REASON_LABELS[r])),
+		refPrefixes: ledgerRefPrefixesByLabel(text),
+		donationIds: names.donationIds
+	};
 }
 
 export interface LedgerDayGroup {
@@ -238,7 +218,7 @@ export interface LedgerDayGroup {
 	rows: LedgerRow[];
 }
 
-/** Group rows (already newest-first) by local day, keeping their order. */
+/** Group rows (already newest-first) by Bangkok day, keeping their order. */
 export function groupByDay(rows: readonly LedgerRow[]): LedgerDayGroup[] {
 	const groups: LedgerDayGroup[] = [];
 	for (const row of rows) {
@@ -252,58 +232,39 @@ export function groupByDay(rows: readonly LedgerRow[]): LedgerDayGroup[] {
 export interface DaySummaryCard {
 	group: LedgerGroup;
 	label: string;
-	count: number;
+	/** `null` = the summary could not be read; shown as "—", never as 0. */
+	count: number | null;
 	hint: string;
 }
 
-/** The four summary cards for a set of rows; hints use only what the ledger itself holds. */
-export function summarizeRows(rows: readonly LedgerRow[]): DaySummaryCard[] {
-	const of = (g: LedgerGroup) => rows.filter((r) => r.group === g);
-	const inRows = of('in');
-	const outRows = of('out');
-	const adjustRows = of('adjust');
-	const transferRows = of('transfer');
-	const selfPurchasedRows = of('self_purchased');
-
-	const sources = new Set(
-		inRows.filter((r) => r.reason === 'donation' && r.refId).map((r) => r.refId)
-	);
-	const kitchen = outRows.filter((r) => r.reason === 'requisition').length;
-	const written = adjustRows.filter((r) => !qtyGt(r.qty, 0)).length;
-	const sent = transferRows.filter((r) => r.reason === 'transfer_out').length;
-	const received = transferRows.filter((r) => r.reason === 'transfer_in').length;
-
+/** The five summary cards of a date range; `null` counts give cards without numbers. */
+export function summaryCards(counts: LedgerMovementCounts | null): DaySummaryCard[] {
+	const card = (
+		group: LedgerGroup,
+		label: string,
+		hint: (counts: LedgerMovementCounts) => string
+	): DaySummaryCard => ({
+		group,
+		label,
+		count: counts?.groups[group] ?? null,
+		hint: counts ? hint(counts) : ''
+	});
 	return [
-		{
-			group: 'in',
-			label: LEDGER_GROUP_LABELS.in,
-			count: inRows.length,
-			hint: sources.size > 0 ? `รายการ · จาก ${sources.size} ใบบริจาค` : 'รายการ'
-		},
-		{
-			group: 'out',
-			label: LEDGER_GROUP_LABELS.out,
-			count: outRows.length,
-			hint: kitchen > 0 ? `รายการ · ครัวกลาง ${kitchen}` : 'รายการ'
-		},
-		{
-			group: 'adjust',
-			label: LEDGER_GROUP_LABELS.adjust,
-			count: adjustRows.length,
-			hint: written > 0 ? `รายการ · ตัดออก ${written}` : 'รายการ'
-		},
-		{
-			group: 'transfer',
-			label: 'โอนย้าย',
-			count: transferRows.length,
-			hint: `ส่งออก ${sent} · รับเข้า ${received}`
-		},
-		{
-			group: 'self_purchased',
-			label: LEDGER_GROUP_LABELS.self_purchased,
-			count: selfPurchasedRows.length,
-			hint: 'รายการ · ศูนย์ซื้อเอง'
-		}
+		card('in', LEDGER_GROUP_LABELS.in, ({ donations }) =>
+			donations > 0 ? `รายการ · จาก ${donations} ใบบริจาค` : 'รายการ'
+		),
+		card('out', LEDGER_GROUP_LABELS.out, ({ kitchen }) =>
+			kitchen > 0 ? `รายการ · ครัวกลาง ${kitchen}` : 'รายการ'
+		),
+		card('adjust', LEDGER_GROUP_LABELS.adjust, ({ writtenOff }) =>
+			writtenOff > 0 ? `รายการ · ตัดออก ${writtenOff}` : 'รายการ'
+		),
+		card(
+			'transfer',
+			'โอนย้าย',
+			({ transferOut, transferIn }) => `ส่งออก ${transferOut} · รับเข้า ${transferIn}`
+		),
+		card('self_purchased', LEDGER_GROUP_LABELS.self_purchased, () => 'รายการ · ศูนย์ซื้อเอง')
 	];
 }
 

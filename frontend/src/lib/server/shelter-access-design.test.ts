@@ -28,6 +28,7 @@ import {
 	DONATION_BOOKING_REF_MANGO_INDEX,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
+	STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX,
 	DISTRIBUTION_LOG_DAY_MANGO_INDEX,
 	DISTRIBUTION_LOG_RECIPIENT_MANGO_INDEX,
 	DONATION_PHOTO_ORPHAN_MANGO_INDEX,
@@ -399,6 +400,7 @@ describe('buildValidateDocUpdate', () => {
 			[DONATION_RECEIVED_PHONE_MANGO_INDEX],
 			[DONATION_BOOKING_REF_MANGO_INDEX],
 			[STOCK_LEDGER_LOT_NO_MANGO_INDEX],
+			[STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX],
 			[DONATION_PHOTO_ORPHAN_MANGO_INDEX],
 			[ROLE_GRANT_AUDIT_MANGO_INDEX],
 			VOLUNTEER_MANGO_INDEXES
@@ -461,6 +463,15 @@ describe('buildValidateDocUpdate', () => {
 			`_design/${STOCK_LEDGER_LOT_NO_MANGO_INDEX.ddoc}`,
 			STOCK_LEDGER_LOT_NO_MANGO_INDEX.name
 		]);
+	});
+
+	it('defines the index the stock movements tab pages by (CR-281 part C)', () => {
+		expect(STOCK_LEDGER_OCCURRED_AT_MANGO_INDEX).toEqual({
+			index: { fields: [{ type: 'desc' }, { occurred_at: 'desc' }, { _id: 'desc' }] },
+			ddoc: 'stock-ledger-by-occurred-at',
+			name: 'stock-ledger-by-occurred-at',
+			type: 'json'
+		});
 	});
 
 	it('indexes the audit docs of one account by reason for the last-grant-ended lookup (CR-221)', () => {
