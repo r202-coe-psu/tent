@@ -21,6 +21,7 @@ export {
 	migrateVulnerableGroupCodes,
 	admissionSupportsVulnerableGroup,
 	isActiveHouseholdStatus,
+	isBookedStayStatus,
 	ACTIVE_HOUSEHOLD_STATUSES,
 	refineMemberRules,
 	memberExtrasFor,

@@ -1410,6 +1410,25 @@ describe('checkInSelectedMembers', () => {
 		expect(body.current_stay).toMatchObject({ status: 'arriving' });
 	});
 
+	it('checks in a reserved EXT-008 member to arriving and keeps booking_ref (CR-283)', async () => {
+		const primary = evacuee(0, {
+			registered_via: 'api',
+			booking_ref: 'BK-01TEST',
+			current_stay: { status: 'reserved' }
+		});
+		setHousehold([primary], primary);
+
+		const results = await checkInSelectedMembers(shelterCode, primary._id, [primary._id]);
+
+		expect(results[0]).toMatchObject({ evacuee_id: primary._id, status: 'checked_in' });
+		const write = mockAdminFetch.mock.calls.find(
+			([path, init]) => init?.method === 'PUT' && path.endsWith(encodeURIComponent(primary._id))
+		);
+		const body = JSON.parse(String(write?.[1]?.body)) as FixtureEvacuee;
+		expect(body.booking_ref).toBe('BK-01TEST');
+		expect(body.current_stay).toMatchObject({ status: 'arriving' });
+	});
+
 	it('returns the label for a reprint of arriving members and none for members past arrival', async () => {
 		const primary = evacuee(0, { current_stay: { status: 'arriving' } });
 		const active = evacuee(1, { current_stay: { status: 'active' } });

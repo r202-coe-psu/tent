@@ -17,6 +17,8 @@ const DATA: DashboardExportData = {
 		total: 10,
 		in_shelter: 5,
 		pre_registered: 1,
+		reserved: 0,
+		hold: 7,
 		kiosk_registered: 1,
 		arriving: 1,
 		temporary_leave: 0,

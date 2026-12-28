@@ -12,7 +12,10 @@ class TransparencySummary(BaseModel):
     shelters_open: int = Field(ge=0, description="status in {open, full}")
     occupancy_total: int | None = Field(
         default=None,
-        description="active + pre_registered + kiosk_registered across projected shelters (CR-070)",
+        description=(
+            "Forecast head-count across projected shelters: pre_registered, reserved, "
+            "kiosk_registered, arriving, active, room_confirmed, temporary_leave (CR-112, CR-283)"
+        ),
     )
     vulnerable_count: int | None = Field(
         default=None,

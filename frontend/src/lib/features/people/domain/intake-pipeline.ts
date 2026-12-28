@@ -2,7 +2,7 @@
  * Pure helpers for Intake Pipeline queues (Station 1 next-queue labels + Station 3 tabs).
  * No I/O — unit-tested.
  */
-import type { Evacuee, Screening, TriageLevel } from './people';
+import { isBookedStayStatus, type Evacuee, type Screening, type TriageLevel } from './people';
 import { isInShelterStayStatus } from '$lib/features/shared';
 import { parsePersonQr } from '$lib/utils/evacuee-qr';
 import type { LanguageCode } from '$lib/utils/language';
@@ -62,14 +62,10 @@ export function nextQueueLabel(
 		return 'พักแล้ว';
 	}
 
-	if (status === 'pre_registered') {
-		return '—';
-	}
-
 	return '—';
 }
 
-const NOT_REPORTED_IN = new Set(['pre_registered', 'kiosk_registered', 'cancelled']);
+const NOT_REPORTED_IN = new Set(['pre_registered', 'reserved', 'kiosk_registered', 'cancelled']);
 
 /**
  * How many intake stations a person has passed, in order: เช็คอิน (1, reported in) → คัดกรอง
@@ -95,7 +91,7 @@ export function intakeStationsPassed(
 
 /**
  * 「พักในศูนย์แล้ว」 on the Station 1 desk: checked in (active) or zone arrival confirmed.
- * Never includes arriving / pre_registered — those are still in the intake pipeline.
+ * Never includes arriving / pre_registered / reserved — those are still in the intake pipeline.
  */
 export function isInShelterStatus(evacuee: Evacuee): boolean {
 	return isInShelterStayStatus(evacuee.current_stay?.status);
@@ -103,8 +99,8 @@ export function isInShelterStatus(evacuee: Evacuee): boolean {
 
 /**
  * Station 2 queue tab classification.
- * - pending (รอตรวจ): arriving/pre_registered with no screening yet
- * - screened (ตรวจแล้ว): has screening and still in the intake pipeline (arriving/pre_registered)
+ * - pending (รอตรวจ): arriving/pre_registered/reserved with no screening yet
+ * - screened (ตรวจแล้ว): has screening and still in the intake pipeline (arriving/pre_registered/reserved)
  * - null: checked-in / left pipeline — cleared from medical waiting queues
  */
 export function classifyScreeningQueueTab(
@@ -112,7 +108,7 @@ export function classifyScreeningQueueTab(
 	screenedEvacueeIds: Set<string>
 ): ScreeningQueueTab | null {
 	const status = evacuee.current_stay?.status;
-	if (status !== 'arriving' && status !== 'pre_registered') {
+	if (status !== 'arriving' && !isBookedStayStatus(status)) {
 		return null;
 	}
 	if (screenedEvacueeIds.has(evacuee._id)) {
@@ -178,7 +174,7 @@ export function classifyZoningQueueTab(
 export interface StationQueueCounts {
 	/** Station 1 has no on-site queue status, so it reports the two not-yet-reported-in states. */
 	station1: {
-		/** Registered ahead online and not yet arrived (`pre_registered`). */
+		/** Booked ahead and not yet arrived (`pre_registered` or `reserved`). */
 		preRegistered: number;
 		/** Registered at a kiosk and waiting for staff to confirm (legacy `kiosk_registered`). */
 		kioskRegistered: number;
@@ -204,7 +200,7 @@ export function countStationQueues(
 	let station3 = 0;
 	for (const evacuee of evacuees) {
 		const status = evacuee.current_stay?.status;
-		if (status === 'pre_registered') station1.preRegistered += 1;
+		if (isBookedStayStatus(status)) station1.preRegistered += 1;
 		if (status === 'kiosk_registered') station1.kioskRegistered += 1;
 		if (
 			opts.enableMedicalScreening &&

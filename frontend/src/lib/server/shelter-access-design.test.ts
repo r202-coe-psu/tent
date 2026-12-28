@@ -2130,6 +2130,7 @@ describe('buildValidateDocUpdate', () => {
 
 			it.each([
 				'pre_registered',
+				'reserved',
 				'kiosk_registered',
 				'arriving',
 				'active',
@@ -2226,6 +2227,7 @@ describe('buildValidateDocUpdate', () => {
 				['room_confirmed', 'active'],
 				['room_confirmed', 'arriving'],
 				['room_confirmed', 'pre_registered'],
+				['room_confirmed', 'reserved'],
 				['active', 'arriving'],
 				['active', 'pre_registered'],
 				['active', 'kiosk_registered'],

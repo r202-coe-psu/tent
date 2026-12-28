@@ -37,7 +37,8 @@ import {
 	type Household,
 	type HouseholdInput,
 	type PetGroup,
-	type StayStatus
+	type StayStatus,
+	isAwaitingReportIn
 } from './people';
 
 /** UI label for members[0] — maps to `head_evacuee_id` without hierarchical wording. */
@@ -573,9 +574,7 @@ export function evacueeToUnifiedMember(
 	targetEvacueeId?: string
 ): UnifiedMemberWithMeta {
 	const isTarget = targetEvacueeId ? evacuee._id === targetEvacueeId : true;
-	const isPreReg =
-		evacuee.current_stay.status === 'pre_registered' ||
-		evacuee.current_stay.status === 'kiosk_registered';
+	const isPreReg = isAwaitingReportIn(evacuee.current_stay.status);
 	return {
 		form_key: evacuee._id,
 		_id: evacuee._id,

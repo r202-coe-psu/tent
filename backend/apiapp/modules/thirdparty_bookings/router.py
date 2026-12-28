@@ -35,7 +35,10 @@ _ERRORS = {code: {"model": BookingErrorResponse} for code in (401, 403, 404, 409
         "with the same key and body returns the original 201 body (same `booking_id`); the same "
         "key with a different body returns 409 `idempotency_key_reused`; a retry while the first "
         "request is still running returns 409 `idempotency_in_progress`. A key whose first "
-        "attempt failed without creating a booking is released, so a retry can proceed."
+        "attempt failed without creating a booking is released, so a retry can proceed. "
+        "Returns 409 `location_full` when the people already holding a place (`occupancy_reserved` "
+        "in EXT-002/003), plus accepted bookings not counted there yet, plus this request's people "
+        "exceed `capacity`; the `booking-bypass` scope skips this check."
     ),
 )
 async def create_booking(

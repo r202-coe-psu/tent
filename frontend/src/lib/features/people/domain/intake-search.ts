@@ -4,10 +4,10 @@
  */
 
 import type { StayStatus } from './people';
-import { isAnonymousId, peopleLabelsByLanguage } from './people';
+import { isAnonymousId, isAwaitingReportIn, peopleLabelsByLanguage } from './people';
 import type { LanguageCode } from '$lib/utils/language';
 
-/** CTA when a local shelter hit is `pre_registered`. */
+/** CTA when a local shelter hit still awaits report-in. */
 export const REPORT_IN_CTA_LABEL = 'รับรายงานตัว (Report-in)';
 
 /** Prominent not-found / walk-in CTA (#251 AC). */
@@ -105,10 +105,10 @@ export type NewRegistrationCtaKind = 'hidden' | 'prominent' | 'outlined_override
 
 /**
  * Local shelter hit → desk action.
- * `pre_registered` opens Report-in; every other stay status is shown to block duplicates.
+ * `pre_registered` / `reserved` / `kiosk_registered` opens Report-in; every other stay status is shown to block duplicates.
  */
 export function resolveShelterHitAction(status: StayStatus): ShelterHitAction {
-	return status === 'pre_registered' || status === 'kiosk_registered' ? 'report_in' : 'show_status';
+	return isAwaitingReportIn(status) ? 'report_in' : 'show_status';
 }
 
 /** Label (Thai by default) for the stay status shown on already-registered hits. */

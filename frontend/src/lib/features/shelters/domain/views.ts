@@ -59,7 +59,7 @@ export const SHELTER_DASHBOARD_VIEWS = {
 				var stay = doc.current_stay || {};
 				var via = doc.registered_via;
 				if (
-					stay.status !== 'pre_registered' &&
+					stay.status !== 'pre_registered' && stay.status !== 'reserved' &&
 					via !== 'web' && via !== 'kiosk' && via !== 'backoffice' && via !== 'import'
 				) return;
 				emit(doc.created_at || stay.since || '', 1);

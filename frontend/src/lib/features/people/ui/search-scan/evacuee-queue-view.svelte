@@ -2,6 +2,7 @@
 	import FilterField from '$lib/components/filter-field.svelte';
 	import { resolve } from '$app/paths';
 	import { untrack, type Snippet } from 'svelte';
+	import CalendarCheck from '@lucide/svelte/icons/calendar-check';
 	import CalendarClock from '@lucide/svelte/icons/calendar-clock';
 	import CheckCircle2 from '@lucide/svelte/icons/check-circle-2';
 	import Clock from '@lucide/svelte/icons/clock';
@@ -30,6 +31,7 @@
 	import { useEvacuees, useHouseholds, useScreenings } from '../../application/queries';
 	import {
 		formatPersonName,
+		isAwaitingReportIn,
 		maskNationalId,
 		matchesEvacueeSearch,
 		zoneLabel
@@ -57,7 +59,7 @@
 
 	type WorkflowTab = 'pre_registered' | 'arriving' | 'all';
 	type ArrivingSubTab = 'all' | 'medical' | 'zoning';
-	type PreRegChannelFilter = 'all' | 'kiosk' | 'web' | 'other';
+	type PreRegChannelFilter = 'all' | 'kiosk' | 'web' | 'api' | 'other';
 
 	let {
 		enableMedical = false,
@@ -110,10 +112,7 @@
 
 	// Summary KPI counts
 	const preRegisteredEvacuees = $derived(
-		allEvacuees.filter(
-			(e) =>
-				e.current_stay?.status === 'pre_registered' || e.current_stay?.status === 'kiosk_registered'
-		)
+		allEvacuees.filter((e) => isAwaitingReportIn(e.current_stay?.status))
 	);
 	const arrivingEvacuees = $derived(
 		allEvacuees.filter((e) => e.current_stay?.status === 'arriving')
@@ -136,9 +135,16 @@
 	const webPreRegCount = $derived(
 		preRegisteredEvacuees.filter((e) => e.registered_via === 'web').length
 	);
+	const apiPreRegCount = $derived(
+		preRegisteredEvacuees.filter((e) => e.registered_via === 'api').length
+	);
 	const otherPreRegCount = $derived(
 		preRegisteredEvacuees.filter(
-			(e) => e.registered_via !== 'kiosk' && !e.card_snapshot && e.registered_via !== 'web'
+			(e) =>
+				e.registered_via !== 'kiosk' &&
+				!e.card_snapshot &&
+				e.registered_via !== 'web' &&
+				e.registered_via !== 'api'
 		).length
 	);
 
@@ -147,9 +153,11 @@
 			if (!matchesEvacueeSearch(e, filterQuery)) return false;
 			const isKiosk = e.registered_via === 'kiosk' || !!e.card_snapshot;
 			const isWeb = e.registered_via === 'web';
+			const isApi = e.registered_via === 'api';
 			if (preRegChannelFilter === 'kiosk') return isKiosk;
 			if (preRegChannelFilter === 'web') return isWeb;
-			if (preRegChannelFilter === 'other') return !isKiosk && !isWeb;
+			if (preRegChannelFilter === 'api') return isApi;
+			if (preRegChannelFilter === 'other') return !isKiosk && !isWeb && !isApi;
 			return true;
 		})
 	);
@@ -542,6 +550,7 @@
 								<option value="all">{t.allStatuses}</option>
 								<option value={IN_SHELTER_FILTER}>{t.inShelterOption}</option>
 								<option value="pre_registered">{stayStatusLabels.pre_registered}</option>
+								<option value="reserved">{stayStatusLabels.reserved}</option>
 								<option value="kiosk_registered">{stayStatusLabels.kiosk_registered}</option>
 								<option value="arriving">{stayStatusLabels.arriving}</option>
 								<option value="active">{stayStatusLabels.active}</option>
@@ -737,6 +746,17 @@
 					>
 						<Globe class="size-3.5 text-sky-700" />
 						<span>{t.channelWeb} ({webPreRegCount})</span>
+					</button>
+					<button
+						type="button"
+						onclick={() => (preRegChannelFilter = 'api')}
+						class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {preRegChannelFilter ===
+						'api'
+							? 'border-slate-400 bg-slate-100 font-bold text-slate-900 shadow-2xs'
+							: 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'}"
+					>
+						<CalendarCheck class="size-3.5 text-slate-600" />
+						<span>{t.channelApi} ({apiPreRegCount})</span>
 					</button>
 					{#if otherPreRegCount > 0}
 						<button

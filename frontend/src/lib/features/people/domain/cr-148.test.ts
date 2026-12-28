@@ -129,7 +129,7 @@ describe('religion / disability other (FR-12 – FR-14)', () => {
 			{ shelterCode: 'SH001', createdBy: 'test' },
 			null
 		);
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 		expect(e.religion_other).toBe('ซิกข์');
 		expect(e.disability_other_detail).toBeNull();
 	});

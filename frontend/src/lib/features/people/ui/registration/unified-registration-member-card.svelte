@@ -47,7 +47,7 @@
 		type UnifiedMemberWithMeta,
 		type UnifiedRegistrationChannel
 	} from '../../domain/unified-registration';
-	import type { Evacuee } from '../../domain/people';
+	import { isBookedStayStatus, type Evacuee } from '../../domain/people';
 	import {
 		isValidThaiIdCandidate,
 		performFederatedDuplicateLookup,
@@ -163,11 +163,11 @@
 
 	const isReportIn = $derived(mode === 'report-in');
 	const isAlreadyReported = $derived(
-		isReportIn && !!member.stay_status && member.stay_status !== 'pre_registered'
+		isReportIn && !!member.stay_status && !isBookedStayStatus(member.stay_status)
 	);
 	const isNewReportInMember = $derived(isReportIn && !member._id);
 	const isToggleableReportIn = $derived(
-		isReportIn && !!member._id && (!member.stay_status || member.stay_status === 'pre_registered')
+		isReportIn && !!member._id && (!member.stay_status || isBookedStayStatus(member.stay_status))
 	);
 	const isReportingInSelected = $derived(member.reporting_in ?? true);
 	/** Lock fields when parent says so, or when this member already reported in. */

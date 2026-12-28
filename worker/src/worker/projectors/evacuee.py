@@ -23,7 +23,7 @@ ProjectionAction = Literal["upsert", "delete"]
 #: stays null so EXT-011 answers 404 instead of a past stay. Mirrors
 #: `NOT_RESIDENT_STAY_STATUSES` in backend thirdparty_residency/residency.py — keep in sync.
 _NOT_CHECKED_IN_STATUSES = frozenset(
-    {"pre_registered", "kiosk_registered", "cancelled"}
+    {"pre_registered", "reserved", "kiosk_registered", "cancelled"}
 )
 
 
@@ -134,7 +134,7 @@ def project_evacuee(
         "address": _project_address(household),
         # These statuses have not completed Station 1 check-in yet. A stale
         # `since` value must not make any of them appear resident externally.
-        # `cancelled` is only reachable from `pre_registered` / `kiosk_registered`
+        # `cancelled` is only reachable from `pre_registered` / `reserved` / `kiosk_registered`
         # (partner EXT-009 cancel, staff cancelPreRegistration), so its `since` is the
         # cancel time, never a check-in time (#710, CR-176).
         "checked_in_at": (

@@ -179,6 +179,9 @@ class PublicShelter(Document):
     # `None` = row not re-projected since this field was added: readers fall back to
     # counting `public_persons` (legacy, misses search-excluded people).
     occupancy_by_status: dict[str, int] | None = None
+    # Hold head-count (`stay_status.HOLD_OCCUPANCY_STATUSES`) over the same evacuees as
+    # `occupancy_by_status`, search-excluded included (CR-283). `None` = not re-projected yet.
+    occupancy_reserved: int | None = None
     # `current_stay.zone` -> `current_stay.status` -> count, over the same evacuees as
     # `occupancy_by_status` (draft-public-zone-occupancy, #1241). The API joins it with
     # `raw_data.zones` and sums the Present statuses per zone. `None` = not re-projected

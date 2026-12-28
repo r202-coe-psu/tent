@@ -69,4 +69,6 @@ per deploy, so batch related projector changes into one bump per release when po
 #: (``items[].review_status: rejected``) in a donation that is still ``verifying``.
 #: 29 — #929: ``public_needs.reserved`` / ``qty_needed`` sum lines of one ``item_id`` before
 #: the received qty is deducted, once.
-PROJECTION_VERSION: int = 29
+#: 30 — CR-283 (#1244): ``public_shelters.occupancy_reserved`` (Hold head-count) and
+#: ``external_bookings.hold_projected`` (row already in that count).
+PROJECTION_VERSION: int = 30

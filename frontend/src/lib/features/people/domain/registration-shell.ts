@@ -361,7 +361,12 @@ export type ResidenceMatchCandidateWithStatus = ResidenceMatchCandidate & {
 	status?: string | null;
 };
 
-const JOINABLE_HOUSEHOLD_STATUSES = new Set(['pre_registered', 'arriving', 'checked_in']);
+const JOINABLE_HOUSEHOLD_STATUSES = new Set([
+	'pre_registered',
+	'reserved',
+	'arriving',
+	'checked_in'
+]);
 
 /** True when a Household is eligible for residence-join on create. */
 export function isJoinableHouseholdStatus(status: string | null | undefined): boolean {

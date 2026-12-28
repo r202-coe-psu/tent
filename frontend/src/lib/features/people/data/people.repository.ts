@@ -256,7 +256,7 @@ export interface PeopleRepository {
 	compensateFailedEvacueeRegistration(evacueeId: string): Promise<void>;
 	/**
 	 * Remove a household created in a failed registration submit when it still
-	 * has no members (arriving / pre_registered only).
+	 * has no members (arriving / pre_registered / reserved only).
 	 */
 	compensateFailedHouseholdCreate(householdId: string): Promise<void>;
 	/** Mint a medical record from input + author context and persist it. */
@@ -291,7 +291,7 @@ export interface PeopleRepository {
 	listScreenings(): Promise<Screening[]>;
 	/** This evacuee's screening records, resolved through the evacuee_id Mango index. */
 	listScreeningsByEvacuee(evacueeId: string): Promise<Screening[]>;
-	/** Evacuees awaiting medical screening in the shelter (arriving or pre_registered without screening doc). */
+	/** Evacuees awaiting medical screening in the shelter (arriving, pre_registered or reserved without screening doc). */
 	getPendingScreeningEvacuees(shelterCode?: string): Promise<Evacuee[]>;
 
 	/**
@@ -362,7 +362,7 @@ export interface PeopleRepository {
 	): Promise<Evacuee>;
 	/**
 	 * Manual stay-status override to any other status via a `revert_status` movement (nonempty
-	 * `reason` required; zone cleared for pre_registered / arriving / cancelled, `opts.zone`
+	 * `reason` required; zone cleared for pre_registered / reserved / arriving / cancelled, `opts.zone`
 	 * required for an in-shelter target when the stay has none). CR-262 A1.
 	 */
 	revertEvacueeStatus(
@@ -374,18 +374,18 @@ export interface PeopleRepository {
 	): Promise<Evacuee>;
 	/**
 	 * Cancel a pre-registered household: set household → `cancelled` and cascade
-	 * member stays that are still `pre_registered` → `cancelled` (CR-070).
+	 * member stays that are still `pre_registered` / `reserved` → `cancelled` (CR-070, CR-283).
 	 * Persists an actor-attributed audit entry.
 	 */
 	cancelPreRegistration(householdId: string, ctx: AuthorContext): Promise<void>;
 	/**
 	 * Cancel a single evacuee's pre-registration stay → `cancelled`.
-	 * If the linked household is still `pre_registered` and no members remain
-	 * with stay `pre_registered`, cancel the household too.
+	 * If the linked household is still booked (`pre_registered` / `reserved`) and no members remain
+	 * in one of those stays, cancel the household too.
 	 */
 	cancelEvacueePreRegistration(evacueeId: string, ctx: AuthorContext): Promise<void>;
 	/**
-	 * Station 1 Report-in: promote `pre_registered` → `arriving` with zone null.
+	 * Station 1 Report-in: promote `pre_registered` / `reserved` → `arriving` with zone null.
 	 * Does not create a screening document and does not assign a zone.
 	 */
 	promoteReportIn(evacueeId: string): Promise<Evacuee>;
@@ -409,7 +409,7 @@ export interface PeopleRepository {
 	/**
 	 * Station 1 Report-in for a family (#249 unified flow):
 	 * Updates existing household, updates existing members, creates any new members,
-	 * and promotes members selected for report-in from `pre_registered` → `arriving`.
+	 * and promotes members selected for report-in from `pre_registered` / `reserved` → `arriving`.
 	 */
 	submitFamilyReportIn(
 		payload: FamilyReportInPayload,

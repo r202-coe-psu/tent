@@ -12,7 +12,7 @@ export type ConsentGiver = (typeof CONSENT_GIVERS)[number];
 export type ConsentChannel = (typeof CONSENT_CHANNELS)[number];
 export type BlockChannel = Exclude<ConsentChannel, 'backfill'>;
 
-export const EVACUEE_SCHEMA_V = 15 as const;
+export const EVACUEE_SCHEMA_V = 16 as const;
 
 export const BACKFILL_NOTICE_VERSION = 'backfill';
 

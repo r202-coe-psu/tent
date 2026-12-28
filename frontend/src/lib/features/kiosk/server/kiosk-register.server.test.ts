@@ -128,7 +128,7 @@ describe('registerKioskWalkIn', () => {
 			privacy: { search_excluded: boolean };
 		}>('evacuee');
 
-		expect(saved.schema_v).toBe(15);
+		expect(saved.schema_v).toBe(16);
 		expect(evacueeConsentSchema.parse(saved.consent)).toMatchObject({
 			ref: decision.ref,
 			given_at: decision.given_at,

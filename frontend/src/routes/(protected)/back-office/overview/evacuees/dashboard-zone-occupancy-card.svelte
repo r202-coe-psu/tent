@@ -4,6 +4,7 @@
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
 	import { Skeleton } from '$lib/components/ui/skeleton';
 	import {
+		useDashboardOccupancy,
 		useDashboardZoneOccupancy,
 		summarizeZoneOccupancy,
 		toZoneOccupancies,
@@ -18,17 +19,19 @@
 	// shelter's zones[] (CR-226). Same thresholds as the shelter-list occupancy cell.
 	const zoneQuery = useDashboardZoneOccupancy(() => shelterCode);
 	const shelterQuery = useShelter(() => shelterCode);
+	// Shelter-wide Hold for the available figure (CR-283); shares the KPI cards' cache entry.
+	const occupancyQuery = useDashboardOccupancy(() => shelterCode);
 
 	const zones = $derived(
 		toZoneOccupancies(zoneQuery.data?.rows ?? [], shelterQuery.data?.zones ?? [])
 	);
-	const summary = $derived(summarizeZoneOccupancy(zones));
+	const summary = $derived(summarizeZoneOccupancy(zones, occupancyQuery.data?.hold ?? 0));
 	// Branch on `status`, not the isPending/isError flags: those alone never re-render this
 	// card once both queries settle, leaving the skeleton up.
 	const status = $derived(
-		zoneQuery.status === 'error' || shelterQuery.status === 'error'
+		[zoneQuery.status, shelterQuery.status, occupancyQuery.status].includes('error')
 			? 'error'
-			: zoneQuery.status === 'pending' || shelterQuery.status === 'pending'
+			: [zoneQuery.status, shelterQuery.status, occupancyQuery.status].includes('pending')
 				? 'pending'
 				: 'success'
 	);

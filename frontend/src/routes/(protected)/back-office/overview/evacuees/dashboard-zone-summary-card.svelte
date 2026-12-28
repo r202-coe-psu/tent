@@ -80,6 +80,7 @@
 					</strong>
 					ที่
 				</p>
+				<p class="text-xs text-muted-foreground">หักผู้ที่จองและผู้ที่อยู่ในศูนย์แล้ว</p>
 				<ul class="space-y-1.5 text-sm">
 					{#each LEGEND as item (item.key)}
 						<li class="flex items-center gap-2">

@@ -197,6 +197,7 @@
 				<Select.Item value="present" label={t.stayBucket.present} />
 				<Select.Item value="forecast" label={t.stayBucket.forecast} />
 				<Select.Item value="pre_registered" label={t.stayBucket.pre_registered} />
+				<Select.Item value="reserved" label={t.stayBucket.reserved} />
 				<Select.Item value="checked_out" label={t.stayBucket.checked_out} />
 			</Select.Content>
 		</Select.Root>

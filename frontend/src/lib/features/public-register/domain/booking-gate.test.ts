@@ -22,6 +22,7 @@ describe('isForecastCapacityExceeded (CR-112)', () => {
 describe('duplicate hold identity (CR-112)', () => {
 	it('treats Forecast stay statuses as active holds', () => {
 		expect(isActiveHoldStatus('pre_registered')).toBe(true);
+		expect(isActiveHoldStatus('reserved')).toBe(true);
 		expect(isActiveHoldStatus('room_confirmed')).toBe(true);
 		expect(isActiveHoldStatus('cancelled')).toBe(false);
 		expect(isActiveHoldStatus('checked_out')).toBe(false);

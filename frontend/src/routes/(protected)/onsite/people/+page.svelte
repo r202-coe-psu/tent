@@ -83,7 +83,7 @@
 		goToEvacueeProfile(evacuee, listOrigin);
 	}
 
-	/** Row click — report-in for `pre_registered`, profile for every other status. */
+	/** Row click — report-in for people awaiting it, profile for every other status. */
 	function handleOpenRow(evacuee: Evacuee) {
 		openEvacueeRow(evacuee, listOrigin);
 	}

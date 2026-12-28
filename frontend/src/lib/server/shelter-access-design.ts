@@ -1602,7 +1602,7 @@ ${consentVduClause()}
     if (typeof newDoc.reason !== 'string' || newDoc.reason.trim().length === 0) {
       throw { forbidden: 'revert_status requires a non-empty reason' };
     }
-    if (['pre_registered', 'kiosk_registered', 'arriving', 'active', 'room_confirmed',
+    if (['pre_registered', 'reserved', 'kiosk_registered', 'arriving', 'active', 'room_confirmed',
          'temporary_leave', 'transferred', 'checked_out', 'deceased', 'cancelled']
         .indexOf(newDoc.to_status) === -1) {
       throw { forbidden: 'revert_status to_status must be a valid stay status' };
@@ -1619,7 +1619,7 @@ ${consentVduClause()}
   // change too — otherwise a stripped write followed by a second write dodges the guard. A delete
   // (compensation of a failed registration) is not a status change.
   if (newDoc.type === 'evacuee' && newDoc._deleted !== true && oldDoc && oldDoc.current_stay) {
-    var stayRank = { pre_registered: 0, kiosk_registered: 0, arriving: 1, active: 2, room_confirmed: 3 };
+    var stayRank = { pre_registered: 0, reserved: 0, kiosk_registered: 0, arriving: 1, active: 2, room_confirmed: 3 };
     var revertOldRank = stayRank.hasOwnProperty(oldDoc.current_stay.status)
       ? stayRank[oldDoc.current_stay.status] : -1;
     var revertNewStatus = newDoc.current_stay ? newDoc.current_stay.status : undefined;

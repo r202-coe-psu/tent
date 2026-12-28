@@ -9,7 +9,12 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Alert from '$lib/components/ui/alert/index.js';
-	import { useSearchEvacuees, STATUS_LABELS, formatPersonName } from '$lib/features/people';
+	import {
+		isAwaitingReportIn,
+		useSearchEvacuees,
+		STATUS_LABELS,
+		formatPersonName
+	} from '$lib/features/people';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { languageStore } from '$lib/stores/language.svelte';
 	import { EVACUEE_SEARCH_I18N } from '../_constants/evacuee-search.i18n';
@@ -129,9 +134,7 @@
 
 				<div class="space-y-2.5">
 					{#each searchResults as evacuee (evacuee._id)}
-						{@const isPreReg =
-							evacuee.current_stay.status === 'pre_registered' ||
-							evacuee.current_stay.status === 'kiosk_registered'}
+						{@const isPreReg = isAwaitingReportIn(evacuee.current_stay.status)}
 						{@const regVia = evacuee.registered_via}
 
 						{#if isPreReg}
@@ -207,6 +210,10 @@
 													📥 นำเข้าจากไฟล์
 												{:else if regVia === 'paper'}
 													📝 เอกสารกระดาษ
+												{:else if regVia === 'api'}
+													🏢 จองจาก EOC
+												{:else if evacuee.current_stay.status === 'reserved'}
+													🏢 {STATUS_LABELS.reserved}
 												{:else}
 													🏢 ลงทะเบียนล่วงหน้า (Staff)
 												{/if}

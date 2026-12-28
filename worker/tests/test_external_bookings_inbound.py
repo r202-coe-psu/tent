@@ -198,10 +198,10 @@ def test_build_household_doc_shape():
     )
     assert doc["_id"] == "household:H1"
     assert doc["type"] == "household"
-    assert doc["schema_v"] == 6
+    assert doc["schema_v"] == 7
     assert doc["label"] == "ครอบครัวสมชาย"
     assert doc["head_evacuee_id"] == "evacuee:E1"
-    assert doc["status"] == "pre_registered"
+    assert doc["status"] == "reserved"
     assert doc["pets"] == []
     assert doc["vehicles"] == []
     assert doc["created_by"] == "partner:M2"
@@ -223,7 +223,7 @@ def test_build_evacuee_doc_shape():
     )
     assert doc["_id"] == "evacuee:E1"
     assert doc["type"] == "evacuee"
-    assert doc["schema_v"] == 15
+    assert doc["schema_v"] == 16
     assert doc["booking_ref"] == "BK-01TEST"
     assert "consent" not in doc
     assert doc["privacy"] == {"search_excluded": False}
@@ -233,7 +233,7 @@ def test_build_evacuee_doc_shape():
     assert doc["country"] == "THAILAND"
     assert doc["household_id"] == "household:H1"
     assert doc["current_stay"] == {
-        "status": "pre_registered",
+        "status": "reserved",
         "zone": None,
         "since": "2026-10-06T00:00:00Z",
     }
@@ -269,7 +269,7 @@ async def test_pending_booking_written_and_pii_cleared(db):
     assert evacuee["_id"] == row["evacuee_id"]
     assert evacuee["gender"] is None
     assert evacuee["registered_via"] == "api"
-    assert evacuee["schema_v"] == 15
+    assert evacuee["schema_v"] == 16
     assert evacuee["booking_ref"] == BOOKING_ID
     assert evacuee["person_id"]["number"] == CID
     assert evacuee["created_by"] == "partner:M2"
@@ -301,7 +301,7 @@ async def test_group_of_three_written_with_shared_booking_ref(db, caplog):
     evacuees = [d for d in docs if d["type"] == "evacuee"]
     assert len(households) == len(evacuees) == 3
     assert {d["booking_ref"] for d in evacuees} == {BOOKING_ID}
-    assert {d["schema_v"] for d in evacuees} == {15}
+    assert {d["schema_v"] for d in evacuees} == {16}
     assert [d["person_id"]["number"] for d in evacuees] == [_cid(0), _cid(1), _cid(2)]
     # 1 person = 1 household (no automatic merge — CR-169 D4).
     assert len({d["household_id"] for d in evacuees}) == 3
@@ -759,7 +759,7 @@ async def test_d4_rejected_row_in_couch_still_proves_the_group_reached_couch(db)
     written = await _row(_row_id(1))
     assert (written["state"], written["reject_reason"]) == ("written", None)
     _assert_pii_cleared(written)
-    assert store["evacuee:E1"]["current_stay"]["status"] == "pre_registered"
+    assert store["evacuee:E1"]["current_stay"]["status"] == "reserved"
     assert _live_holders(store, _cid(0)) == [_evacuee_doc(9, _cid(0))["_id"]]
 
 
@@ -1396,6 +1396,62 @@ async def test_cancel_keeps_household_while_another_member_is_held(db, status):
     ] == ("cancelled")
     row = await _row()
     assert row["state"] == "cancelled"
+
+
+@pytest.mark.parametrize("household_status", ["pre_registered", "reserved"])
+@pytest.mark.parametrize("stay", ["pre_registered", "reserved"])
+async def test_cancel_audits_the_real_previous_status(db, stay, household_status):
+    """CR-283: `reserved` and legacy `pre_registered` bookings both cancel."""
+    booking = await _insert_written()
+    household = {
+        "_id": "household:H1",
+        "status": household_status,
+        "shelter_code": "SH001",
+    }
+    couch = _couch()
+    couch.get_doc = AsyncMock(side_effect=_docs_by_id(_evacuee(stay), household))
+
+    assert await _process_cancel(couch, booking) is True
+
+    puts = {c.args[1]["_id"]: c.args[1] for c in couch.put_doc.await_args_list}
+    assert puts["evacuee:E1"]["current_stay"]["status"] == "cancelled"
+    assert puts["household:H1"]["status"] == "cancelled"
+    previous = {
+        p["target_type"]: p["context"]["previous_status"]
+        for p in puts.values()
+        if p.get("type") == "audit"
+    }
+    assert previous == {"evacuee": stay, "household": household_status}
+    assert (await _row())["state"] == "cancelled"
+
+
+@pytest.mark.parametrize(
+    ("stay", "other"), [("reserved", "pre_registered"), ("pre_registered", "reserved")]
+)
+async def test_cancel_keeps_a_mixed_household_with_a_live_member(db, stay, other):
+    booking = await _insert_written()
+    household = {
+        "_id": "household:H1",
+        "status": "reserved",
+        "shelter_code": "SH001",
+    }
+    couch = _couch()
+    couch.get_doc = AsyncMock(side_effect=_docs_by_id(_evacuee(stay), household))
+    couch.find = AsyncMock(
+        return_value=[
+            {"_id": "evacuee:E1", "current_stay": {"status": stay}},
+            {"_id": "evacuee:E2", "current_stay": {"status": other}},
+        ]
+    )
+
+    assert await _process_cancel(couch, booking) is True
+    puts = {c.args[1]["_id"]: c.args[1] for c in couch.put_doc.await_args_list}
+    assert puts["evacuee:E1"]["current_stay"]["status"] == "cancelled"
+    # Derived again: `reserved` only while a reserved member is left (schema.md §1.3).
+    written = puts.get("household:H1")
+    assert (written or household)["status"] == other
+    household_audits = [p for p in puts.values() if p.get("target_type") == "household"]
+    assert household_audits == []
 
 
 async def test_cancel_audit_failure_is_best_effort_and_still_cancels(db):
@@ -2746,6 +2802,30 @@ async def test_pre_registered_stay_of_a_cancelled_row_is_cancelled_and_stamped(d
     assert row["reconcile_outcome"] == "cancelled"
     assert row["reconciled_at"] is not None
     assert row["state"] == "cancelled"
+
+
+async def test_reconcile_retry_audits_the_reserved_status_it_cancelled(db):
+    """CR-283: the audit write fails after the cancel; the retry still knows the docs were
+    `reserved`, which their cancelled state no longer shows."""
+    await _insert_terminal(0)
+    evacuee, household = _stay_docs(0, status="reserved")
+    couch, store = _stored_couch([evacuee, {**household, "status": "reserved"}])
+    put = couch.put_doc
+
+    async def fail_audits(database, doc):
+        if doc["_id"].startswith("audit:"):
+            raise RuntimeError("boom")
+        return await put(database, doc)
+
+    couch.put_doc = AsyncMock(side_effect=fail_audits)
+    assert await inbound.reconcile_terminal_bookings(couch) == 0
+    assert store["evacuee:E0"]["current_stay"]["status"] == "cancelled"
+
+    couch.put_doc = put
+    assert await inbound.reconcile_terminal_bookings(couch) == 1
+    assert store["household:H0"]["status"] == "cancelled"
+    audits = [store[doc_id] for doc_id in _partner_audits(store)]
+    assert [a["context"]["previous_status"] for a in audits] == ["reserved"] * 2
 
 
 async def test_rejected_row_with_a_reserved_stay_is_reconciled_too(db):

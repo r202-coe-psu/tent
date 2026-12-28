@@ -14,6 +14,7 @@ export const CHIP_TONE_CLASS = {
 	sky: 'border border-sky-200 bg-sky-50 text-sky-700',
 	teal: 'border border-teal-200 bg-teal-50 text-teal-900',
 	green: 'border border-emerald-200 bg-emerald-50 text-emerald-900',
+	fuchsia: 'border border-fuchsia-200 bg-fuchsia-50 text-fuchsia-900',
 	slate: 'border border-slate-200 bg-slate-100 text-slate-600',
 	red: 'border border-red-300 bg-red-50 text-red-700'
 } as const;

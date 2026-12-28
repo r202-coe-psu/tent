@@ -35,7 +35,8 @@
 		type RegistrationConsentConfig,
 		type SaveFailureReport,
 		type UnifiedRegistrationInput,
-		type UnifiedMemberWithMeta
+		type UnifiedMemberWithMeta,
+		isAwaitingReportIn
 	} from '$lib/features/people';
 
 	let { data } = $props();
@@ -119,11 +120,7 @@
 	}
 
 	const alreadyReportedIn = $derived(
-		Boolean(
-			evacuee &&
-			evacuee.current_stay.status !== 'pre_registered' &&
-			evacuee.current_stay.status !== 'kiosk_registered'
-		)
+		Boolean(evacuee && !isAwaitingReportIn(evacuee.current_stay.status))
 	);
 
 	async function handleReportIn(

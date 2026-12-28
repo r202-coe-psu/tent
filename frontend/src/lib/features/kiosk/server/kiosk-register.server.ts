@@ -208,6 +208,7 @@ async function releaseKioskRegistrationLock(
  */
 const PHONE_HOLDING_STATUSES: ReadonlySet<string> = new Set([
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',

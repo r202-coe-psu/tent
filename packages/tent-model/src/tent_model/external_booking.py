@@ -1,7 +1,7 @@
 """Partner booking buffer (M2, CR-154 EXT-008–010; schema.md §9.7).
 
 FastAPI inserts a row per accepted booking; the sync worker inbound loop writes the
-CouchDB `household` + `evacuee` (`pre_registered`, `registered_via: api`) and then
+CouchDB `household` + `evacuee` (`reserved`, `registered_via: api`) and then
 clears the PII fields here. No `schema_v` — Beanie doc, additive fields only.
 """
 
@@ -22,7 +22,7 @@ OPEN_BOOKING_STATES: tuple[str, ...] = ("pending", "written")
 
 # Result of the worker's reconcile pass over a terminal row (#613). `cancelled`: a stay or
 # household reserved by the row was cancelled now (or its missing partner audit was written
-# now); `advanced`: the stay had moved past pre_registered and was left alone; `missing`: no
+# now); `advanced`: the stay had moved past pre_registered / reserved and was left alone; `missing`: no
 # reserved doc exists; `noop`: nothing left to do, including a doc cancelled by someone else
 # (no partner audit is written for it).
 ExternalBookingReconcileOutcome = Literal["cancelled", "advanced", "missing", "noop"]
@@ -41,7 +41,7 @@ class ExternalBooking(Document):
 	# False while the API is still staging the group's rows; workers skip those (FR-32)
 	committed: bool = True
 	# True only when the row was booked under `booking-bypass` against a shelter that failed the
-	# normal rule (#751). Additive: legacy rows lack the key and read as False; no schema_v.
+	# normal rule (#751) or was full (CR-283). Additive: legacy rows lack the key and read as False; no schema_v.
 	bypass: bool = False
 	client_id: str
 	module_name: str | None = None
@@ -72,6 +72,10 @@ class ExternalBooking(Document):
 	# 2026-10-26). EXT-009 falls back to it when the person has no `public_persons` row
 	# (search-excluded). Unset = not seen yet; the worker never moves `updated_at` for it.
 	stay_status: str | None = None
+	# True once the projected `public_shelters.occupancy_reserved` accounts for this row: the
+	# worker sets it after saving a count that saw the row's evacuee (CR-283). Until then the
+	# EXT-008 capacity gate counts the row itself. Never moves `updated_at`.
+	hold_projected: bool = False
 	# Set once the worker's reconcile pass has finished a terminal (`cancelled` / `rejected`)
 	# row against its reserved CouchDB docs (#613). Unset (missing or null) = not yet; a
 	# transient CouchDB error leaves it unset so the next pass retries.
@@ -84,6 +88,10 @@ class ExternalBooking(Document):
 	# other value means someone else (e.g. staff) cancelled it → no partner audit.
 	reconcile_stay_cancelled_at: str | None = None
 	reconcile_household_cancelled_at: str | None = None
+	# Status each doc had before that cancel, for the audit a retry writes (CR-283). Unset on a
+	# row stamped before CR-283 = `pre_registered`.
+	reconcile_stay_previous_status: str | None = None
+	reconcile_household_previous_status: str | None = None
 	created_at: datetime
 	updated_at: datetime
 

@@ -46,7 +46,9 @@
 		type Evacuee,
 		type Household,
 		type PetGroup,
-		type HouseholdVehicle
+		type HouseholdVehicle,
+		isAwaitingReportIn,
+		isBookedHouseholdStatus
 	} from '../../domain/people';
 	import {
 		sectionEVisibility,
@@ -656,7 +658,9 @@
 				...latestHousehold,
 				...residencePatch,
 				...sectionE,
-				status: latestHousehold.status === 'pre_registered' ? 'arriving' : latestHousehold.status
+				status: isBookedHouseholdStatus(latestHousehold.status)
+					? 'arriving'
+					: latestHousehold.status
 			});
 		} else if (householdChoice === 'join' && selectedHousehold) {
 			householdId = selectedHousehold._id;
@@ -674,7 +678,9 @@
 			await updateHouseholdMutation.mutateAsync({
 				...latestHousehold,
 				...sectionE,
-				status: latestHousehold.status === 'pre_registered' ? 'arriving' : latestHousehold.status
+				status: isBookedHouseholdStatus(latestHousehold.status)
+					? 'arriving'
+					: latestHousehold.status
 			});
 		} else if (householdChoice === 'create') {
 			if (!hasMinimumResidence(residenceForm)) {
@@ -806,11 +812,8 @@
 
 			if (mode === 'report-in') {
 				if (!initialEvacuee) throw new Error('ไม่พบข้อมูลผู้พักพิงสำหรับรายงานตัว');
-				if (
-					initialEvacuee.current_stay.status !== 'pre_registered' &&
-					initialEvacuee.current_stay.status !== 'kiosk_registered'
-				) {
-					throw new Error('รายงานตัวได้เฉพาะผู้ที่ลงทะเบียนล่วงหน้า (pre_registered)');
+				if (!isAwaitingReportIn(initialEvacuee.current_stay.status)) {
+					throw new Error('รายงานตัวได้เฉพาะผู้ที่ลงทะเบียนล่วงหน้าหรือจอง');
 				}
 
 				const updatedFields = await updateEvacueeMutation.mutateAsync({

@@ -55,13 +55,29 @@ class LocationItem(BaseModel):
     occupancy_forecast: int | None = Field(
         default=None,
         description=(
-            "Forecast head-count (pre_registered, kiosk_registered, arriving, active, "
+            "Forecast head-count (pre_registered, reserved, kiosk_registered, arriving, active, "
             "room_confirmed, temporary_leave); null until the row is re-projected"
         ),
     )
     capacity_available: int | None = Field(
         default=None,
         description="max(0, capacity - occupancy_forecast); null for external shelters",
+    )
+    # CR-283 — the Hold, which the EXT-008 capacity gate uses.
+    occupancy_reserved: int | None = Field(
+        default=None,
+        description=(
+            "Hold head-count: places actually taken (reserved, kiosk_registered, arriving, active, "
+            "room_confirmed, temporary_leave; not pre_registered); null until the row is "
+            "re-projected"
+        ),
+    )
+    capacity_reservable: int | None = Field(
+        default=None,
+        description=(
+            "Places a partner can still book: max(0, capacity - occupancy_reserved); null for "
+            "external shelters or while occupancy_reserved is null"
+        ),
     )
     parking_vehicle_types: list[str] = Field(
         default_factory=list, description="motorcycle | car | truck | boat"

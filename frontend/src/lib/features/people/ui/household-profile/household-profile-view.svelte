@@ -29,6 +29,8 @@
 	import {
 		deriveHouseholdStatus,
 		householdClosesWithout,
+		isBookedHouseholdStatus,
+		isBookedStayStatus,
 		formatPersonName,
 		isHouseholdReadOnly,
 		movementConflictMessage,
@@ -158,18 +160,19 @@
 	const canSeeChanges = $derived(canAccessInShelter(roles, shelterCode, canAccessManagerPages));
 	/** Cancelling a pre-registration leaves everyone past that stage as they are. */
 	const cancelCount = $derived(
-		members.filter((m) => m.current_stay.status === 'pre_registered').length
+		members.filter((m) => isBookedStayStatus(m.current_stay.status)).length
 	);
 	/** Also true when an earlier cancellation stopped halfway: members done, family still open. */
 	const cancelClosesFamily = $derived(
 		deriveHouseholdStatus(
 			members.map(({ current_stay: { status } }) =>
-				status === 'pre_registered' ? 'cancelled' : status
+				isBookedStayStatus(status) ? 'cancelled' : status
 			)
 		) === 'cancelled'
 	);
 	const canCancel = $derived(
-		household?.status === 'pre_registered' &&
+		!!household &&
+			isBookedHouseholdStatus(household.status) &&
 			(cancelCount > 0 || cancelClosesFamily) &&
 			canAccessInShelter(roles, shelterCode, canCancelHold)
 	);
@@ -732,7 +735,7 @@
 					: 'หากครอบครัวกลับมา ต้องลงทะเบียนใหม่'}
 			{:else}
 				สมาชิกของ <strong class="text-[#0F172A]">{household.label}</strong>
-				ที่ลงทะเบียนล่วงหน้า {cancelCount} คนจะถูกยกเลิก ส่วนคนอื่นยังเหมือนเดิม
+				ที่ลงทะเบียนล่วงหน้าหรือจอง {cancelCount} คนจะถูกยกเลิก ส่วนคนอื่นยังเหมือนเดิม
 			{/if}
 		</HouseholdConfirmDialog>
 	{:else if popup?.kind === 'address'}

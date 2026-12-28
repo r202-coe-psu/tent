@@ -687,7 +687,7 @@ export interface paths {
 		put?: never;
 		/**
 		 * Create Booking
-		 * @description Books one or more persons (`persons[]`, or the legacy single `cid` body) as one group. Optional `Idempotency-Key` header (1–255 characters, kept 24 hours per client): a retry with the same key and body returns the original 201 body (same `booking_id`); the same key with a different body returns 409 `idempotency_key_reused`; a retry while the first request is still running returns 409 `idempotency_in_progress`. A key whose first attempt failed without creating a booking is released, so a retry can proceed.
+		 * @description Books one or more persons (`persons[]`, or the legacy single `cid` body) as one group. Optional `Idempotency-Key` header (1–255 characters, kept 24 hours per client): a retry with the same key and body returns the original 201 body (same `booking_id`); the same key with a different body returns 409 `idempotency_key_reused`; a retry while the first request is still running returns 409 `idempotency_in_progress`. A key whose first attempt failed without creating a booking is released, so a retry can proceed. Returns 409 `location_full` when the people already holding a place (`occupancy_reserved` in EXT-002/003), plus accepted bookings not counted there yet, plus this request's people exceed `capacity`; the `booking-bypass` scope skips this check.
 		 */
 		post: operations['create_booking_external_bookings_post'];
 		delete?: never;
@@ -1849,6 +1849,22 @@ export interface components {
 			booking_status: 'BOOKED' | 'CANCELLED' | 'REJECTED';
 			/** Reject Reason */
 			reject_reason?: string | null;
+			/**
+			 * Stay Status
+			 * @description สถานะการเข้าพักของคนที่ BOOKED: reserved (จอง), pre_registered (การจองก่อน CR-283), arriving (รายงานตัวแล้ว รอจัดโซน), active (เข้าพักแล้ว), room_confirmed (ยืนยันถึงโซนแล้ว), temporary_leave (ออกชั่วคราว), transferred (ย้ายศูนย์), checked_out (ออกจากศูนย์แล้ว) — null เมื่อระบบยังเขียนไม่เสร็จ หรือไม่ใช่ BOOKED
+			 */
+			stay_status?:
+				| (
+						| 'reserved'
+						| 'pre_registered'
+						| 'arriving'
+						| 'active'
+						| 'room_confirmed'
+						| 'temporary_leave'
+						| 'transferred'
+						| 'checked_out'
+				  )
+				| null;
 		};
 		/** BookingStatusEnvelope */
 		BookingStatusEnvelope: {
@@ -2745,7 +2761,7 @@ export interface components {
 			project_level?: string | null;
 			/**
 			 * Occupancy Forecast
-			 * @description Forecast head-count (pre_registered, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
+			 * @description Forecast head-count (pre_registered, reserved, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
 			 */
 			occupancy_forecast?: number | null;
 			/**
@@ -2753,6 +2769,16 @@ export interface components {
 			 * @description max(0, capacity - occupancy_forecast); null for external shelters
 			 */
 			capacity_available?: number | null;
+			/**
+			 * Occupancy Reserved
+			 * @description Hold head-count: places actually taken (reserved, kiosk_registered, arriving, active, room_confirmed, temporary_leave; not pre_registered); null until the row is re-projected
+			 */
+			occupancy_reserved?: number | null;
+			/**
+			 * Capacity Reservable
+			 * @description Places a partner can still book: max(0, capacity - occupancy_reserved); null for external shelters or while occupancy_reserved is null
+			 */
+			capacity_reservable?: number | null;
 			/**
 			 * Parking Vehicle Types
 			 * @description motorcycle | car | truck | boat
@@ -2879,7 +2905,7 @@ export interface components {
 			project_level?: string | null;
 			/**
 			 * Occupancy Forecast
-			 * @description Forecast head-count (pre_registered, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
+			 * @description Forecast head-count (pre_registered, reserved, kiosk_registered, arriving, active, room_confirmed, temporary_leave); null until the row is re-projected
 			 */
 			occupancy_forecast?: number | null;
 			/**
@@ -2887,6 +2913,16 @@ export interface components {
 			 * @description max(0, capacity - occupancy_forecast); null for external shelters
 			 */
 			capacity_available?: number | null;
+			/**
+			 * Occupancy Reserved
+			 * @description Hold head-count: places actually taken (reserved, kiosk_registered, arriving, active, room_confirmed, temporary_leave; not pre_registered); null until the row is re-projected
+			 */
+			occupancy_reserved?: number | null;
+			/**
+			 * Capacity Reservable
+			 * @description Places a partner can still book: max(0, capacity - occupancy_reserved); null for external shelters or while occupancy_reserved is null
+			 */
+			capacity_reservable?: number | null;
 			/**
 			 * Parking Vehicle Types
 			 * @description motorcycle | car | truck | boat
@@ -5176,7 +5212,7 @@ export interface components {
 			shelters_open: number;
 			/**
 			 * Occupancy Total
-			 * @description active + pre_registered + kiosk_registered across projected shelters (CR-070)
+			 * @description Forecast head-count across projected shelters: pre_registered, reserved, kiosk_registered, arriving, active, room_confirmed, temporary_leave (CR-112, CR-283)
 			 */
 			occupancy_total?: number | null;
 			/**

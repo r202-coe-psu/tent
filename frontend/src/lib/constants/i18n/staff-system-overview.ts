@@ -22,6 +22,7 @@ const th = {
 	preRegDescription: 'จำนวนคนที่ลงทะเบียนไว้แล้วแต่ยังไม่เข้าพัก',
 	preRegNoShelter: 'ยังไม่ได้เลือกศูนย์',
 	preRegAtShelter: 'ลงทะเบียนล่วงหน้าที่เลือกศูนย์แล้ว',
+	reservedAtShelter: 'จอง (กันที่ในศูนย์แล้ว)',
 	inShelterTitle: 'อยู่ในศูนย์',
 	inShelterDescription: 'ปัจจุบัน / คาดการณ์ (ไม่รวมศูนย์ที่ปิด ยกเลิก และศูนย์ภายนอก)',
 	current: 'ปัจจุบัน',
@@ -88,6 +89,7 @@ const th = {
 		present: 'อยู่ในศูนย์',
 		forecast: 'คาดการณ์',
 		pre_registered: 'ลงทะเบียนล่วงหน้า',
+		reserved: 'จอง',
 		checked_out: 'ออกจากศูนย์แล้ว'
 	} as Record<string, string>,
 	source: {
@@ -133,6 +135,7 @@ const en: typeof th = {
 	preRegDescription: 'People registered in advance who have not checked in yet',
 	preRegNoShelter: 'No shelter chosen yet',
 	preRegAtShelter: 'Pre-registered with a shelter chosen',
+	reservedAtShelter: 'Reserved (place held)',
 	inShelterTitle: 'In shelters',
 	inShelterDescription: 'Current / forecast (excludes closed, cancelled and external shelters)',
 	current: 'Current',
@@ -197,6 +200,7 @@ const en: typeof th = {
 		present: 'In the shelter',
 		forecast: 'Forecast',
 		pre_registered: 'Pre-registered',
+		reserved: 'Reserved',
 		checked_out: 'Checked out'
 	},
 	source: {

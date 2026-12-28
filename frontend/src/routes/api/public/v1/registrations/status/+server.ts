@@ -2,6 +2,7 @@ import { json } from '@sveltejs/kit';
 import { z } from 'zod';
 import type { RequestHandler } from './$types';
 
+import { isBookedStayStatus } from '$lib/features/people/server';
 import { evacueeIdFromBookingCode } from '$lib/features/public-register/server';
 import { listShelterMasters } from '$lib/server/shelters.admin';
 import { adminRaw } from '$lib/server/couch-admin';
@@ -53,9 +54,9 @@ async function handleStatusCheck(code: string, clientIp: string, fetchFn: typeof
 			if (!doc || doc.type !== 'evacuee') continue;
 
 			const stayStatus = doc.current_stay?.status;
-			// Verified = stay is no longer 'pre_registered' (arriving, active, room_confirmed, etc.)
+			// Verified = reported in: no longer booked or waiting at the kiosk (arriving, active, room_confirmed, etc.)
 			const verified = Boolean(
-				stayStatus && stayStatus !== 'pre_registered' && stayStatus !== 'kiosk_registered'
+				stayStatus && !isBookedStayStatus(stayStatus) && stayStatus !== 'kiosk_registered'
 			);
 
 			return json(

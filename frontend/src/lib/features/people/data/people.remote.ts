@@ -40,6 +40,9 @@ import {
 	assertCheckoutDestination,
 	deriveHouseholdStatus,
 	isActiveHouseholdStatus,
+	isAwaitingReportIn,
+	isBookedHouseholdStatus,
+	isBookedStayStatus,
 	canCancelEvacueePreRegistration,
 	canCancelHouseholdPreRegistration,
 	replacePersonId,
@@ -1135,7 +1138,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const latestDoc = await this.repo.get<Household>(householdId);
 		if (!latestDoc) return;
 		const latest = migrateHouseholdV3ToV4(latestDoc);
-		if (latest.status !== 'arriving' && latest.status !== 'pre_registered') return;
+		if (latest.status !== 'arriving' && !isBookedHouseholdStatus(latest.status)) return;
 		const members = await this.listHouseholdMembers(householdId);
 		if (members.length > 0) return;
 		try {
@@ -1223,7 +1226,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				return false;
 			}
 			const status = e.current_stay?.status;
-			const isPendingStatus = status === 'arriving' || status === 'pre_registered';
+			const isPendingStatus = status === 'arriving' || isBookedStayStatus(status);
 			return isPendingStatus && !screenedIds.has(e._id);
 		});
 	}
@@ -1399,7 +1402,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	/**
 	 * Manual stay-status override to any other status (CR-262 A1). Appends a `revert_status`
 	 * movement carrying `from_status` / `to_status` / `reason`, then applies it. Zone: cleared for
-	 * pre_registered / arriving / cancelled; kept (or `opts.zone`, required when the stay has none)
+	 * pre_registered / reserved / arriving / cancelled; kept (or `opts.zone`, required when the stay has none)
 	 * for active / room_confirmed; kept for the departed targets, like their normal actions.
 	 * Role gating (shelter_manager / system_admin) is a UI concern plus validator rule 2c.
 	 * Like `confirmRoom` / `zone_change` it writes no `station_log` row (only the zoning
@@ -1463,8 +1466,8 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!household) {
 			throw new Error('ไม่พบข้อมูลครอบครัว');
 		}
-		if (household.status !== 'pre_registered') {
-			throw new Error('สามารถยกเลิกได้เฉพาะครอบครัวที่อยู่ในสถานะลงทะเบียนล่วงหน้าเท่านั้น');
+		if (!isBookedHouseholdStatus(household.status)) {
+			throw new Error('สามารถยกเลิกได้เฉพาะครอบครัวที่อยู่ในสถานะลงทะเบียนล่วงหน้าหรือจองเท่านั้น');
 		}
 		assertHouseholdStatusTransition(household.status, 'cancelled');
 
@@ -1473,7 +1476,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		let cancelledMembers = 0;
 
 		for (const member of members) {
-			if (member.current_stay.status !== 'pre_registered') continue;
+			if (!isBookedStayStatus(member.current_stay.status)) continue;
 			await this.repo.put(
 				touch({
 					...member,
@@ -1490,10 +1493,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		// Derived, not `cancelled` outright: members past pre-registration keep their stay (CR-112 A2).
 		const status = deriveHouseholdStatus(
 			members.map(({ current_stay }) =>
-				current_stay.status === 'pre_registered' ? 'cancelled' : current_stay.status
+				isBookedStayStatus(current_stay.status) ? 'cancelled' : current_stay.status
 			)
 		);
-		if (cancelledMembers === 0 && status === 'pre_registered') {
+		if (cancelledMembers === 0 && isBookedHouseholdStatus(status)) {
 			throw new Error('ไม่มีสมาชิกที่ยกเลิกได้');
 		}
 		await this.repo.put(touch({ ...household, status }));
@@ -1507,7 +1510,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			reason:
 				status === 'cancelled'
 					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า'
-					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้าหรือจอง',
 			context: {
 				previous_status: household.status,
 				next_status: status,
@@ -1524,7 +1527,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			throw new Error('ไม่พบข้อมูลผู้พักพิง');
 		}
 		if (!canCancelEvacueePreRegistration(evacuee)) {
-			throw new Error('สามารถยกเลิกได้เฉพาะผู้ที่อยู่ในสถานะลงทะเบียนล่วงหน้าเท่านั้น');
+			throw new Error('สามารถยกเลิกได้เฉพาะผู้ที่อยู่ในสถานะลงทะเบียนล่วงหน้าหรือจองเท่านั้น');
 		}
 
 		const since = now();
@@ -1557,15 +1560,17 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!evacuee.household_id) return;
 
 		const household = await this.getHousehold(evacuee.household_id);
-		if (!household || household.status !== 'pre_registered') return;
+		if (!household || !isBookedHouseholdStatus(household.status)) return;
 
 		const members = await this.listHouseholdMembers(household._id);
-		const stillPreRegistered = members.some(
-			(m) =>
-				m._id !== evacueeId &&
-				(m.current_stay.status === 'pre_registered' || m.current_stay.status === 'kiosk_registered')
+		const stillAwaiting = members.some(
+			(m) => m._id !== evacueeId && isAwaitingReportIn(m.current_stay.status)
 		);
-		if (stillPreRegistered) return;
+		if (stillAwaiting) {
+			// The last `reserved` member may be the one cancelled: fall back to `pre_registered`.
+			if (household.status === 'reserved') await this.refreshDerivedHouseholdStatus(household._id);
+			return;
+		}
 
 		assertHouseholdStatusTransition(household.status, 'cancelled');
 		const status = deriveHouseholdStatus(
@@ -1581,10 +1586,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			entityId: household._id,
 			reason:
 				status === 'cancelled'
-					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered'
-					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้า',
+					? 'ยกเลิกการลงทะเบียนครอบครัวล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered / reserved'
+					: 'ยกเลิกสมาชิกที่ลงทะเบียนล่วงหน้าหรือจอง',
 			context: {
-				previous_status: 'pre_registered',
+				previous_status: household.status,
 				next_status: status,
 				triggered_by_evacuee_id: evacueeId
 			}
@@ -1593,7 +1598,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 	}
 
 	/**
-	 * Station 1 Report-in: promote `pre_registered` → `arriving`, zone null.
+	 * Station 1 Report-in: promote `pre_registered` / `reserved` → `arriving`, zone null.
 	 * Does not create screening or assign a zone (CR-106 FR-03d).
 	 */
 	async promoteReportIn(evacueeId: string): Promise<Evacuee> {
@@ -1601,12 +1606,9 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		if (!latest || !isEvacuee(latest)) {
 			throw new Error('ไม่พบข้อมูลผู้พักพิง');
 		}
-		if (
-			latest.current_stay.status !== 'pre_registered' &&
-			latest.current_stay.status !== 'kiosk_registered'
-		) {
+		if (!isAwaitingReportIn(latest.current_stay.status)) {
 			throw new Error(
-				'รายงานตัวได้เฉพาะผู้ที่ลงทะเบียนล่วงหน้าหรือลงทะเบียนที่ตู้ (pre_registered / kiosk_registered)'
+				'รายงานตัวได้เฉพาะผู้ที่ลงทะเบียนล่วงหน้า จอง หรือลงทะเบียนที่ตู้ (pre_registered / reserved / kiosk_registered)'
 			);
 		}
 		const saved = await this.repo.put(
@@ -1778,11 +1780,7 @@ export class PeopleRemoteRepository implements PeopleRepository {
 				}
 
 				let updatedStay = existingEvacuee.current_stay;
-				if (
-					willReportIn &&
-					(existingEvacuee.current_stay.status === 'pre_registered' ||
-						existingEvacuee.current_stay.status === 'kiosk_registered')
-				) {
+				if (willReportIn && isAwaitingReportIn(existingEvacuee.current_stay.status)) {
 					updatedStay = {
 						status: 'arriving' as const,
 						zone: null,

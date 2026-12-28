@@ -8,15 +8,15 @@ touches CouchDB (FR-54). This loop:
   (FR-21/FR-50; a hit rejects the whole group — unless a crashed earlier attempt already
   wrote part of it, then only the persons whose own CID is duplicated are rejected — and
   their already-written stay is cancelled — and the rest is written), then one ``_bulk_docs`` of a
-  ``household`` + ``evacuee`` per row at ``pre_registered`` (FR-51, evacuee carries
+  ``household`` + ``evacuee`` per row at ``reserved`` (FR-51, CR-283, evacuee carries
   ``booking_ref``), then each row ``written`` and PII cleared (FR-52/FR-34). Any
   failure leaves the affected rows ``pending`` for the next poll.
 * sweeper (FR-33) → drops groups the API never finished committing, so staged PII
   cannot linger after an API crash.
-* ``written`` + ``cancel_requested`` → cancel the pre-registration if the evacuee is
-  still ``pre_registered`` (FR-53), mirroring the staff
-  ``cancelEvacueePreRegistration`` path (stay → ``cancelled`` + ``audit`` doc, and the
-  household → ``cancelled`` once no member is left ``pre_registered``). Staff cancel
+* ``written`` + ``cancel_requested`` → cancel the booking if the evacuee has not reported
+  in yet: ``reserved``, or ``pre_registered`` when written before CR-283 (FR-53),
+  mirroring the staff ``cancelEvacueePreRegistration`` path (stay → ``cancelled`` +
+  ``audit`` doc, and the household → ``cancelled`` once no live member is left). Staff cancel
   writes no ``movement`` doc, so neither does this. A flag that still carries a
   ``cancel_flag_token`` belongs to an EXT-009 request that has not finished and is
   never acted on (see ``revert_abandoned_cancel_flags``).
@@ -33,7 +33,7 @@ Residual case (R5): if the process dies after the ``_bulk_docs`` of a group and 
 then cancels *every* still-``pending`` row of it, no ``pending`` row is left, so the group
 is never due again. The reconcile pass (``reconcile_terminal_bookings``, #613) closes this:
 it reads the reserved ``evacuee_id`` / ``household_id`` of every terminal row directly and
-cancels the stays still ``pre_registered``, so it no longer depends on a ``pending``
+cancels the stays not reported in yet, so it no longer depends on a ``pending``
 sibling. While at least one row of the group is still ``pending``, the next pass also
 cancels the stranded stays (``_cancel_stranded_rows``).
 
@@ -63,6 +63,7 @@ from typing import Any
 
 from tent_model import ExternalBooking
 from tent_model.evacuee_consent import EVACUEE_SCHEMA_V
+from tent_model.stay_status import AWAITING_REPORT_IN_STATUSES
 
 from worker.couch.client import CouchClient
 from worker.inbound.drain import BufferDrain
@@ -131,13 +132,16 @@ LOG_THROTTLE_SECONDS = 60.0
 _MAX_TRACKED_FAILURES = 10_000
 _MAX_BACKOFF_EXPONENT = 16
 
-HOUSEHOLD_SCHEMA_V = 6
+#: 7: household status ``reserved`` (CR-283).
+HOUSEHOLD_SCHEMA_V = 7
 AUDIT_SCHEMA_V = 1
 
-#: Stay statuses that hold a bed (schema.md §1.1 Forecast set) — a CID already in one
-#: of these at the shelter means the booking is a duplicate (FR-50).
+#: Duplicate-CID set: a CID already in one of these stays at the shelter means the booking
+#: is a duplicate (FR-50). Not the capacity Hold (``HOLD_OCCUPANCY_STATUSES``, CR-283),
+#: which leaves ``pre_registered`` out.
 HOLD_STATUSES: tuple[str, ...] = (
     "pre_registered",
+    "reserved",
     "arriving",
     "active",
     "room_confirmed",
@@ -150,7 +154,9 @@ HOLD_STATUSES: tuple[str, ...] = (
 _HOUSEHOLD_LIVE_STATUSES: tuple[str, ...] = (*HOLD_STATUSES, "kiosk_registered")
 
 _CANCEL_REASON = "ยกเลิกการลงทะเบียนล่วงหน้า (partner API)"
-_HOUSEHOLD_CANCEL_REASON = "ยกเลิกการลงทะเบียนครัวเรือนล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered"
+_HOUSEHOLD_CANCEL_REASON = (
+    "ยกเลิกการลงทะเบียนครัวเรือนล่วงหน้า — ไม่มีสมาชิกค้าง pre_registered หรือ reserved"
+)
 
 
 def _now_iso() -> str:
@@ -252,8 +258,7 @@ def build_household_doc(
         "created_by": created_by,
         "label": f"ครอบครัว{first_name}",
         "head_evacuee_id": evacuee_id,
-        # Same literal the staff app and the unassigned-registration birth write.
-        "status": "pre_registered",
+        "status": "reserved",
         "checkout_destination": None,
         "municipality_zone": None,
         "community": None,
@@ -288,7 +293,7 @@ def build_evacuee_doc(
     created_by: str,
     now: str,
 ) -> dict[str, Any]:
-    """Couch ``evacuee`` (schema.md §1.1) at ``pre_registered`` (FR-51), without ``consent``.
+    """Couch ``evacuee`` (schema.md §1.1) at ``reserved`` (FR-51, CR-283), no ``consent``.
 
     ``booking_ref`` is the partner ``booking_id`` shared by every person of one group
     (CR-169 FR-60) — set on every new booking, single-person ones included. Partner
@@ -312,7 +317,7 @@ def build_evacuee_doc(
         "vulnerable_groups": [],
         "special_needs": [],
         "household_id": household_id,
-        "current_stay": {"status": "pre_registered", "zone": None, "since": now},
+        "current_stay": {"status": "reserved", "zone": None, "since": now},
         "privacy": {"search_excluded": False},
         "registered_via": "api",
         "booking_ref": booking_ref,
@@ -364,14 +369,19 @@ def _household_audit_id(household_id: str) -> str:
 
 
 def _stay_audit(
-    booking: ExternalBooking, evacuee_id: str, household_id: str | None, now: str
+    booking: ExternalBooking,
+    evacuee_id: str,
+    household_id: str | None,
+    now: str,
+    *,
+    previous_status: str,
 ) -> dict[str, Any]:
     return build_audit_doc(
         target_type="evacuee",
         target_id=evacuee_id,
         reason=_CANCEL_REASON,
         context={
-            "previous_status": "pre_registered",
+            "previous_status": previous_status,
             "next_status": "cancelled",
             "household_id": household_id,
             "booking_id": booking.booking_id,
@@ -384,14 +394,20 @@ def _stay_audit(
 
 
 def _household_audit(
-    household_id: str, shelter_code: str, evacuee_id: str | None, actor: str, now: str
+    household_id: str,
+    shelter_code: str,
+    evacuee_id: str | None,
+    actor: str,
+    now: str,
+    *,
+    previous_status: str,
 ) -> dict[str, Any]:
     return build_audit_doc(
         target_type="household",
         target_id=household_id,
         reason=_HOUSEHOLD_CANCEL_REASON,
         context={
-            "previous_status": "pre_registered",
+            "previous_status": previous_status,
             "next_status": "cancelled",
             "triggered_by_evacuee_id": evacuee_id,
         },
@@ -676,15 +692,15 @@ async def _cancel_stay(
     strict: bool = False,
     now: str | None = None,
 ) -> str:
-    """Cancel a ``pre_registered`` stay like the staff app does (FR-53).
+    """Cancel a ``pre_registered`` / ``reserved`` stay like the staff app does (FR-53).
 
     Stay → ``cancelled``, then an ``audit`` doc and the household roll-up. The stay is
     written with ``CouchClient.update_doc``: on a ``409`` (staff touched the evacuee in
     the meantime) the doc is re-read and the cancel is only applied if the stay is
-    *still* ``pre_registered``, so a concurrent check-in is never overwritten.
+    *still* one of those, so a concurrent check-in is never overwritten.
 
-    Returns ``_CANCELLED``; ``_CHANGED`` when the evacuee is missing or no longer
-    ``pre_registered`` (nothing written — callers re-evaluate); ``_FAILED`` when the stay
+    Returns ``_CANCELLED``; ``_CHANGED`` when the evacuee is missing or in any other
+    stay (nothing written — callers re-evaluate); ``_FAILED`` when the stay
     could not be written (caller retries).
 
     ``strict=False`` (EXT-009 cancel path): audit + household are best effort — the stay
@@ -699,10 +715,14 @@ async def _cancel_stay(
     stamped in the row's per-doc markers beforehand.
     """
     now = _now_iso() if now is None else now
+    previous_status = ""
 
     async def cancel(evacuee: dict[str, Any]) -> dict[str, Any] | None:
-        if (evacuee.get("current_stay") or {}).get("status") != "pre_registered":
+        nonlocal previous_status
+        status = _stay_status(evacuee)
+        if status not in AWAITING_REPORT_IN_STATUSES:
             return None
+        previous_status = status
         return {
             **evacuee,
             "current_stay": {"status": "cancelled", "zone": None, "since": now},
@@ -724,7 +744,13 @@ async def _cancel_stay(
         await _write_audit_once(
             couch,
             database,
-            _stay_audit(booking, evacuee_id, cancelled.get("household_id"), now),
+            _stay_audit(
+                booking,
+                evacuee_id,
+                cancelled.get("household_id"),
+                now,
+                previous_status=previous_status,
+            ),
         )
         if cancelled.get("household_id"):
             await _cancel_household_if_empty(
@@ -753,7 +779,7 @@ async def _cancel_stay_directly(
     Used for a stranded ``cancelled`` row (`_cancel_stranded_rows`), a row the API
     cancelled while its docs were being written (`_mark_written`) and a row rejected as
     duplicate after its docs had reached CouchDB (`_reject_duplicated_rows`). Only a stay
-    still ``pre_registered`` is touched; a failed write is logged (ids only) and not
+    not reported in yet is touched; a failed write is logged (ids only) and not
     retried here. While a ``pending`` sibling is left the next pass retries it
     (`_cancel_stranded_rows`); with none left nothing would (the #595 residual).
     """
@@ -804,7 +830,7 @@ async def _cancel_stranded_rows(
     ``pending``, so nothing else would ever cancel its stay. The same goes for a row
     rejected as duplicate (D4) whose stay cancel failed. A ``rejected`` row of a group
     that never reached CouchDB has no doc, so the call writes nothing. Only rows with
-    reserved ids qualify, and only a stay still ``pre_registered`` is touched (a stay staff
+    reserved ids qualify, and only a stay not reported in yet is touched (a stay staff
     already checked in is left alone, FR-21 H8). The row keeps its terminal state
     (``cancelled`` / ``rejected``): the partner was told CANCELLED / REJECTED and the stay
     is cancelled right here (`_cancel_stay_directly`). Re-opening it as ``written`` +
@@ -1097,7 +1123,7 @@ async def _reject_duplicated_rows(
     cancelled meanwhile fails the CAS and is dropped from the write; it is terminal either
     way (rejected by us or cancelled by the API) and, with no ``pending`` sibling left,
     nothing else would cancel its stay (`_cancel_stranded_rows` sees the stale in-memory
-    state). The stay cancel is idempotent (only a still ``pre_registered`` stay is
+    state). The stay cancel is idempotent (only a stay not reported in yet is
     touched). If it fails it is logged (ids only); while a ``pending`` sibling is left the
     next pass retries it for the now-``rejected`` row (`_cancel_stranded_rows`), with none
     left nothing does — the #595 residual. Logs ids and counts only.
@@ -1139,27 +1165,37 @@ async def _cancel_household_if_empty(
 ) -> bool:
     """Cancel the household once no member is still held (+ audit).
 
-    The whole precondition (household still ``pre_registered``, no member in a
-    ``_HOUSEHOLD_LIVE_STATUSES`` status; schema.md §1.3 derive rules 2-4 keep a household
+    The whole precondition (household ``pre_registered`` / ``reserved``, no member in a
+    ``_HOUSEHOLD_LIVE_STATUSES`` status; schema.md §1.3 derive rules 2-5 keep a household
     alive, CR-169 decision #613) runs inside ``update_doc``'s mutate, so after a ``409``
     (staff merged/moved members meanwhile) it is evaluated again on the fresh document.
     ``evacuee_id`` is excluded from the member check unless ``exclude_evacuee`` is False
-    (reconcile of a stay that is past ``pre_registered``: that member counts like any
-    other; #683). Returns True when this call cancelled the household. Raises on a
-    CouchDB error.
+    (reconcile of a stay that has already reported in: that member counts like any
+    other; #683). A ``reserved`` household left with only ``pre_registered`` /
+    ``kiosk_registered`` members goes back to ``pre_registered`` (CR-283). Returns True
+    when this call cancelled the household. Raises on a CouchDB error.
     """
 
+    previous_status = ""
+
     async def cancel(household: dict[str, Any]) -> dict[str, Any] | None:
-        if household.get("status") != "pre_registered":
+        nonlocal previous_status
+        status = household.get("status")
+        if status not in AWAITING_REPORT_IN_STATUSES:
             return None
-        if await _household_still_held(
+        previous_status = status
+        held = await _held_member_statuses(
             couch, database, household_id, evacuee_id if exclude_evacuee else None
-        ):
+        )
+        if held:
+            # The last `reserved` member left (schema.md §1.3 derive rules 4-5, CR-283).
+            if status == "reserved" and held <= {"pre_registered", "kiosk_registered"}:
+                return {**household, "status": "pre_registered", "updated_at": now}
             return None
         return {**household, "status": "cancelled", "updated_at": now}
 
     cancelled = await couch.update_doc(database, household_id, cancel)
-    if cancelled is None:
+    if cancelled is None or cancelled.get("status") != "cancelled":
         return False
     await _write_audit_once(
         couch,
@@ -1170,26 +1206,29 @@ async def _cancel_household_if_empty(
             evacuee_id,
             actor,
             now,
+            previous_status=previous_status,
         ),
     )
     return True
 
 
-async def _household_still_held(
+async def _held_member_statuses(
     couch: CouchClient, database: str, household_id: str, evacuee_id: str | None
-) -> bool:
-    """True when a member other than ``evacuee_id`` is in a ``_HOUSEHOLD_LIVE_STATUSES`` stay."""
+) -> set[str]:
+    """``_HOUSEHOLD_LIVE_STATUSES`` stays of the members other than ``evacuee_id``."""
     members = await couch.find(
         database,
         {"type": "evacuee", "household_id": household_id},
         fields=["_id", "current_stay"],
         limit=200,
     )
-    return any(
-        m.get("_id") != evacuee_id
-        and (m.get("current_stay") or {}).get("status") in _HOUSEHOLD_LIVE_STATUSES
+    return {
+        status
         for m in members
-    )
+        if m.get("_id") != evacuee_id
+        and (status := (m.get("current_stay") or {}).get("status"))
+        in _HOUSEHOLD_LIVE_STATUSES
+    }
 
 
 async def _process_cancel(couch: CouchClient, booking: ExternalBooking) -> bool:
@@ -1221,7 +1260,7 @@ async def _process_cancel(couch: CouchClient, booking: ExternalBooking) -> bool:
         return False
 
     status = ((evacuee or {}).get("current_stay") or {}).get("status")
-    if evacuee is None or status not in ("pre_registered", "cancelled"):
+    if evacuee is None or status not in (*AWAITING_REPORT_IN_STATUSES, "cancelled"):
         await _transition(
             booking,
             _CANCEL_DUE,
@@ -1230,7 +1269,7 @@ async def _process_cancel(couch: CouchClient, booking: ExternalBooking) -> bool:
         logger.info("Booking %s not cancellable (stay=%s)", _ref(booking), status)
         return True
 
-    if status == "pre_registered":
+    if status in AWAITING_REPORT_IN_STATUSES:
         outcome = await _cancel_stay(couch, database, booking, booking.evacuee_id)
         if outcome == _FAILED:
             return False
@@ -1298,7 +1337,11 @@ async def _ensure_stay_audit(
         couch,
         database,
         _stay_audit(
-            booking, booking.evacuee_id or "", evacuee.get("household_id"), _now_iso()
+            booking,
+            booking.evacuee_id or "",
+            evacuee.get("household_id"),
+            _now_iso(),
+            previous_status=booking.reconcile_stay_previous_status or "pre_registered",
         ),
     )
 
@@ -1323,12 +1366,20 @@ async def _ensure_household_audit(
             booking.evacuee_id,
             partner_actor(booking.module_name, booking.client_id),
             _now_iso(),
+            previous_status=booking.reconcile_household_previous_status
+            or "pre_registered",
         ),
     )
 
 
 async def _mark_reconcile_cancel(
-    booking: ExternalBooking, *, now: str, stay: bool, household: bool
+    booking: ExternalBooking,
+    *,
+    now: str,
+    stay: bool,
+    household: bool,
+    stay_status: str | None = None,
+    household_status: str | None = None,
 ) -> None:
     """Stamp the per-doc markers with ``now`` before the pass cancels a CouchDB doc (#613 r3).
 
@@ -1337,13 +1388,16 @@ async def _mark_reconcile_cancel(
     is guarded on the state and ``reconciled_at`` observed by the pass; a moved row raises
     `_ReconcileRetry` so nothing is cancelled under a stale view. A Mongo error propagates
     and is retried as transient. A marker left behind by a write that did not happen is
-    harmless: no later cancel by someone else carries the same timestamp.
+    harmless: no later cancel by someone else carries the same timestamp. The statuses are
+    the ones the docs had before the cancel, kept for the audit a retry may have to write.
     """
     changes: dict[str, Any] = {}
     if stay:
         changes["reconcile_stay_cancelled_at"] = now
+        changes["reconcile_stay_previous_status"] = stay_status
     if household:
         changes["reconcile_household_cancelled_at"] = now
+        changes["reconcile_household_previous_status"] = household_status
     stamped = await _transition(
         booking, {"state": booking.state, "reconciled_at": None}, changes
     )
@@ -1357,9 +1411,9 @@ async def _reconcile_row(couch: CouchClient, booking: ExternalBooking) -> str:
     Reads the reserved ``evacuee_id`` / ``household_id`` directly (no Mango for the docs):
 
     * neither doc exists (an absent shelter database also answers 404) → ``missing``;
-    * the stay moved past ``pre_registered`` → ``advanced``; the stay is left alone and
+    * the stay moved past ``pre_registered`` / ``reserved`` → ``advanced``; it is left alone and
       the household is still evaluated below (#683);
-    * a ``pre_registered`` stay → one timestamp ``now`` is stamped on the row as
+    * a ``pre_registered`` / ``reserved`` stay → one timestamp ``now`` is stamped on the row as
       ``reconcile_stay_cancelled_at`` (and ``reconcile_household_cancelled_at`` when the
       row reserved a household, since the roll-up writes the same ``now``), then the stay
       is cancelled through ``_cancel_stay(strict=True, now=now)``; a failed or changed
@@ -1369,16 +1423,16 @@ async def _reconcile_row(couch: CouchClient, booking: ExternalBooking) -> str:
       ``current_stay.since`` equals ``reconcile_stay_cancelled_at`` (an earlier pass
       cancelled it and its audit write failed); any other stamp means someone else (e.g.
       staff) cancelled it → no partner audit;
-    * the household is re-read: still ``pre_registered`` → a fresh ``now`` is stamped as
+    * the household is re-read: ``pre_registered`` / ``reserved`` → a fresh ``now`` is stamped as
       ``reconcile_household_cancelled_at`` first, then it is cancelled by
       ``_cancel_household_if_empty`` with that ``now`` (only once no member is still held,
-      i.e. none in pre_registered / kiosk_registered / arriving / active / room_confirmed /
+      i.e. none in pre_registered / reserved / kiosk_registered / arriving / active / room_confirmed /
       temporary_leave; checked_out, transferred, deceased and cancelled members do not
-      hold it; when the stay itself is past ``pre_registered`` it counts as a member;
+      hold it; when the stay itself has reported in it counts as a member;
       covers a household left behind by a failed roll-up and household-only rows); already ``cancelled`` → its audit is written only when its ``updated_at``
       equals ``reconcile_household_cancelled_at``, as for the stay;
     * anything cancelled or audited in this pass → ``cancelled``; otherwise ``advanced``
-      when the stay was past ``pre_registered`` (household kept, or already cancelled by
+      when the stay had reported in (household kept, or already cancelled by
       someone else), else ``noop``.
 
     Raises on a CouchDB error (the caller leaves the row unreconciled). Logs ids only.
@@ -1398,19 +1452,24 @@ async def _reconcile_row(couch: CouchClient, booking: ExternalBooking) -> str:
         return _RECONCILE_MISSING
 
     status = _stay_status(evacuee)
-    advanced = status not in (None, "pre_registered", "cancelled")
+    advanced = status not in (None, *AWAITING_REPORT_IN_STATUSES, "cancelled")
     if advanced:
         logger.warning(
-            "Booking %s: stay is past pre_registered — left untouched", _ref(booking)
+            "Booking %s: stay already reported in — left untouched", _ref(booking)
         )
 
     cancelled = False
     if advanced:
         pass
-    elif status == "pre_registered":
+    elif status in AWAITING_REPORT_IN_STATUSES:
         now = _now_iso()
         await _mark_reconcile_cancel(
-            booking, now=now, stay=True, household=booking.household_id is not None
+            booking,
+            now=now,
+            stay=True,
+            household=booking.household_id is not None,
+            stay_status=status,
+            household_status=(household or {}).get("status"),
         )
         outcome = await _cancel_stay(
             couch, database, booking, booking.evacuee_id, strict=True, now=now
@@ -1430,10 +1489,14 @@ async def _reconcile_row(couch: CouchClient, booking: ExternalBooking) -> str:
 
     if booking.household_id:
         fresh = await couch.get_doc(database, booking.household_id)
-        if fresh is not None and fresh.get("status") == "pre_registered":
+        if fresh is not None and fresh.get("status") in AWAITING_REPORT_IN_STATUSES:
             now_household = _now_iso()
             await _mark_reconcile_cancel(
-                booking, now=now_household, stay=False, household=True
+                booking,
+                now=now_household,
+                stay=False,
+                household=True,
+                household_status=fresh["status"],
             )
             cancelled |= await _cancel_household_if_empty(
                 couch,

@@ -3,7 +3,7 @@
 Headcount source is `IN_SHELTER_STATUSES` (`active` + `room_confirmed`) — the same
 in-shelter definition the staff app uses (`frontend/.../shared/domain/in-shelter.ts`,
 #593), so partner numbers match the staff dashboard (decision sync 2026-11-02).
-`arriving` / `pre_registered` are not yet checked in and `temporary_leave` is away, so
+`arriving` / `pre_registered` / `reserved` are not yet checked in and `temporary_leave` is away, so
 none of them count here.
 """
 
@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any, TypedDict
+
+from tent_model.stay_status import HOLD_OCCUPANCY_STATUSES
 
 #: Physically in the shelter — mirrors the staff app's `IN_SHELTER_STATUSES`.
 IN_SHELTER_STATUSES = frozenset({"active", "room_confirmed"})
@@ -140,6 +142,11 @@ def count_stay_statuses(evacuee_docs: list[dict[str, Any]]) -> dict[str, int]:
         if isinstance(status, str) and status:
             counts[status] = counts.get(status, 0) + 1
     return counts
+
+
+def count_hold(by_status: dict[str, int]) -> int:
+    """Hold head-count (CR-283) from `count_stay_statuses` output."""
+    return sum(by_status.get(status, 0) for status in HOLD_OCCUPANCY_STATUSES)
 
 
 def count_zone_stay_statuses(

@@ -26,14 +26,14 @@ describe('createEvacuee consent write', () => {
 		const e = createEvacuee(base, ctx, { consent, searchExcluded: true });
 		expect(e.consent).toEqual(consent);
 		expect(e.privacy.search_excluded).toBe(true);
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 	});
 
 	it('keeps channels without the block visible in search and without consent (FR-44)', () => {
 		const e = createEvacuee(base, ctx, null);
 		expect(e).not.toHaveProperty('consent');
 		expect(e.privacy.search_excluded).toBe(false);
-		expect(e.schema_v).toBe(15);
+		expect(e.schema_v).toBe(16);
 	});
 });
 

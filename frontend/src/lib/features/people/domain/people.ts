@@ -173,6 +173,7 @@ export type Religion = z.infer<typeof religionSchema>;
 
 export const stayStatusSchema = z.enum([
 	'pre_registered',
+	'reserved',
 	'kiosk_registered',
 	'arriving',
 	'active',
@@ -187,6 +188,7 @@ export type StayStatus = z.infer<typeof stayStatusSchema>;
 
 export const STATUS_LABELS: Record<StayStatus, string> = {
 	pre_registered: 'ลงทะเบียนล่วงหน้า',
+	reserved: 'จอง',
 	kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 	active: 'เข้าพักแล้ว',
@@ -198,8 +200,27 @@ export const STATUS_LABELS: Record<StayStatus, string> = {
 	cancelled: 'ยกเลิกการลงทะเบียนล่วงหน้า'
 };
 
+/**
+ * Booked ahead and not yet at the shelter: `pre_registered` (public) or `reserved` (partner
+ * booking, EXT-008; holds a real place — CR-283).
+ */
+export const BOOKED_STAY_STATUSES = [
+	'pre_registered',
+	'reserved'
+] as const satisfies readonly StayStatus[];
+
+export function isBookedStayStatus(status: string | null | undefined): boolean {
+	return (BOOKED_STAY_STATUSES as readonly string[]).includes(status ?? '');
+}
+
+/** Station 1 report-in queue: booked ahead, or registered at a kiosk and not confirmed yet. */
+export function isAwaitingReportIn(status: string | null | undefined): boolean {
+	return isBookedStayStatus(status) || status === 'kiosk_registered';
+}
+
 export const householdStatusSchema = z.enum([
 	'pre_registered',
+	'reserved',
 	'arriving',
 	'checked_in',
 	'checked_out',
@@ -210,6 +231,7 @@ export type HouseholdStatus = z.infer<typeof householdStatusSchema>;
 
 export const HOUSEHOLD_STATUS_LABELS: Record<HouseholdStatus, string> = {
 	pre_registered: 'ลงทะเบียนล่วงหน้า',
+	reserved: 'จอง',
 	arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 	checked_in: 'เช็คอินแล้ว',
 	checked_out: 'ออกจากศูนย์แล้ว',
@@ -219,6 +241,7 @@ export const HOUSEHOLD_STATUS_LABELS: Record<HouseholdStatus, string> = {
 
 export const ACTIVE_HOUSEHOLD_STATUSES: readonly HouseholdStatus[] = [
 	'pre_registered',
+	'reserved',
 	'arriving',
 	'checked_in'
 ];
@@ -227,6 +250,7 @@ export const HOUSEHOLD_STATUS_TRANSITIONS: Readonly<
 	Record<HouseholdStatus, readonly HouseholdStatus[]>
 > = {
 	pre_registered: ['arriving', 'checked_in', 'cancelled', 'merged'],
+	reserved: ['arriving', 'checked_in', 'cancelled', 'merged'],
 	arriving: ['checked_in', 'merged'],
 	checked_in: ['checked_out', 'merged'],
 	checked_out: [],
@@ -509,6 +533,7 @@ const peopleLabelsEn: PeopleLabelSet = {
 	gender: { male: 'Male', female: 'Female', other: 'Not specified', unspecified: 'Not specified' },
 	stayStatus: {
 		pre_registered: 'Pre-registered',
+		reserved: 'Reserved',
 		kiosk_registered: 'Registered at kiosk (awaiting confirmation)',
 		arriving: 'Awaiting check-in',
 		active: 'Checked in',
@@ -607,6 +632,11 @@ export type EvacueeHouseholdConflict = {
 	label?: string;
 };
 
+/** Household still booked, nobody reported in yet: the statuses hold-cancel accepts. */
+export function isBookedHouseholdStatus(status: HouseholdStatus): boolean {
+	return status === 'pre_registered' || status === 'reserved';
+}
+
 export function isActiveHouseholdStatus(status: HouseholdStatus): boolean {
 	return ACTIVE_HOUSEHOLD_STATUSES.includes(status);
 }
@@ -703,6 +733,7 @@ export function deriveHouseholdStatus(memberStayStatuses: readonly StayStatus[])
 	const present = new Set<StayStatus>(['active', 'room_confirmed', 'temporary_leave']);
 	if (memberStayStatuses.some((status) => present.has(status))) return 'checked_in';
 	if (memberStayStatuses.some((status) => status === 'arriving')) return 'arriving';
+	if (memberStayStatuses.some((status) => status === 'reserved')) return 'reserved';
 	if (
 		memberStayStatuses.some(
 			(status) => status === 'pre_registered' || status === 'kiosk_registered'
@@ -1744,7 +1775,7 @@ export function createEvacuee(
 	const person_id = resolvePersonIdOnCreate(d.person_id);
 	return makeDoc(
 		'evacuee',
-		EVACUEE_SCHEMA_V, // 15: consent (PDPA block); 14: booking_ref (CR-169); 13: preferred_zone (CR-159); 12: gender nullable + registered_via `api` (CR-154); 11: religion_other + disability_other_detail (CR-148); 10: anonymous cardType + ANON mint (CR-112); 9: arriving (CR-106); 8: draft/card_snapshot (CR-084); 7 = registered_via `web` (CR-070); 6 = stay cancelled (CR-070); 5 = age (CR-057)
+		EVACUEE_SCHEMA_V, // 16: stay status `reserved` (CR-283); 15: consent (PDPA block); 14: booking_ref (CR-169); 13: preferred_zone (CR-159); 12: gender nullable + registered_via `api` (CR-154); 11: religion_other + disability_other_detail (CR-148); 10: anonymous cardType + ANON mint (CR-112); 9: arriving (CR-106); 8: draft/card_snapshot (CR-084); 7 = registered_via `web` (CR-070); 6 = stay cancelled (CR-070); 5 = age (CR-057)
 		{
 			first_name: d.first_name,
 			last_name: d.last_name,
@@ -1891,7 +1922,7 @@ export function createHousehold(input: HouseholdInput, ctx: AuthorContext, id?: 
 	const d = householdInputSchema.parse(input);
 	return makeDoc(
 		'household',
-		6, // schema_v 6: dorm_* (CR-148); 5: housing_type + residence_landmark (CR-112); 4: status, checkout_destination
+		7, // schema_v 7: status `reserved` (CR-283); 6: dorm_* (CR-148); 5: housing_type + residence_landmark (CR-112); 4: status, checkout_destination
 		{
 			label: d.label,
 			head_evacuee_id: d.head_evacuee_id,
@@ -2010,7 +2041,7 @@ export function createScreening(input: ScreeningInput, ctx: AuthorContext): Scre
 
 /** Stay statuses that may receive a scan/check-in (`check_in`) action. */
 export const CHECK_IN_ELIGIBLE_STATUSES = [
-	'pre_registered',
+	...BOOKED_STAY_STATUSES,
 	'arriving',
 	'temporary_leave',
 	'checked_out',
@@ -2040,9 +2071,7 @@ export const SHELTER_CLOSE_CHECKOUT_STATUSES = [
 ] as const satisfies readonly StayStatus[];
 
 /** Stays the shelter-close flow cancels with hold-cancel semantics (CR-219 FR-2, FR-6). */
-export const SHELTER_CLOSE_CANCEL_STATUSES = [
-	'pre_registered'
-] as const satisfies readonly StayStatus[];
+export const SHELTER_CLOSE_CANCEL_STATUSES = BOOKED_STAY_STATUSES satisfies readonly StayStatus[];
 
 /** Every stay a shelter close changes; anything else is left alone (CR-219 FR-12). */
 export const SHELTER_CLOSE_AFFECTED_STATUSES = [
@@ -2094,7 +2123,7 @@ const REVERT_ZONE_REQUIRED_STATUSES: readonly StayStatus[] = ['active', 'room_co
 
 /** Targets of a `revert_status` that take the person out of any zone. */
 const REVERT_ZONE_CLEARED_STATUSES: readonly StayStatus[] = [
-	'pre_registered',
+	...BOOKED_STAY_STATUSES,
 	'kiosk_registered',
 	'arriving',
 	'cancelled'
@@ -2119,8 +2148,8 @@ export function revertNeedsZone(
 }
 
 /**
- * The zone a `revert_status` leaves the evacuee in. `pre_registered` / `kiosk_registered` /
- * `arriving` / `cancelled` clear it; `active` / `room_confirmed` keep the current zone (or the
+ * The zone a `revert_status` leaves the evacuee in. `pre_registered` / `reserved` /
+ * `kiosk_registered` / `arriving` / `cancelled` clear it; `active` / `room_confirmed` keep the current zone (or the
  * `zone` the caller picked) and throw when there is none — an in-shelter stay never has no zone;
  * the other targets keep the current zone, like their normal actions do (`applyMovementToStay`).
  */
@@ -2163,7 +2192,7 @@ export function canCheckInEvacuee(evacuee: Evacuee): boolean {
 
 /**
  * Scan-page check-in is for people coming *back* — they already went through Station 1–3.
- * `pre_registered` / `arriving` have not been screened (Station 2) or zoned (Station 3) yet,
+ * Booked / `arriving` people have not been screened (Station 2) or zoned (Station 3) yet,
  * so a scan must never check them in — not even alongside a family member who has a zone.
  */
 export const SCAN_RETURN_STATUSES = [
@@ -2179,7 +2208,7 @@ export function canScanCheckIn(evacuee: Pick<Evacuee, 'current_stay'>): boolean 
 /** Not through intake yet: must go Station 1 → 2 → 3 before staying in a zone. */
 export function needsIntakeBeforeStay(evacuee: Pick<Evacuee, 'current_stay'>): boolean {
 	return (
-		evacuee.current_stay.status === 'pre_registered' || evacuee.current_stay.status === 'arriving'
+		isBookedStayStatus(evacuee.current_stay.status) || evacuee.current_stay.status === 'arriving'
 	);
 }
 
@@ -2351,15 +2380,12 @@ export function movementConflictMessage(err: unknown, language: LanguageCode = '
 
 /** True when an evacuee stay may be cancelled via the hold-cancel path (D-HOLD-CANCEL). */
 export function canCancelEvacueePreRegistration(evacuee: Evacuee): boolean {
-	return (
-		evacuee.current_stay.status === 'pre_registered' ||
-		evacuee.current_stay.status === 'kiosk_registered'
-	);
+	return isAwaitingReportIn(evacuee.current_stay.status);
 }
 
 /** True when a household may be cancelled via the hold-cancel path (D-HOLD-CANCEL). */
 export function canCancelHouseholdPreRegistration(household: Household): boolean {
-	return household.status === 'pre_registered';
+	return isBookedHouseholdStatus(household.status);
 }
 
 /**
@@ -2614,7 +2640,7 @@ export function buildKioskSelfCheckout(
 }
 
 /**
- * CR-219 FR-6: cancel a `pre_registered` stay with hold-cancel semantics
+ * CR-219 FR-6: cancel a booked (`pre_registered` / `reserved`) stay with hold-cancel semantics
  * (`cancelPreRegistration`) — `status = cancelled`, `since = now`, no movement.
  */
 export function buildShelterCloseCancel(evacuee: Evacuee, since: Timestamp = now()): Evacuee {

@@ -2,6 +2,7 @@ import {
 	isAnonymousId,
 	formatPersonName,
 	STATUS_LABELS,
+	isBookedStayStatus,
 	type Evacuee,
 	type StayStatus
 } from './people';
@@ -73,7 +74,7 @@ export function resolveInstantDuplicateAction(match: {
 	memberIds?: string[];
 }): { actionUrl: InstantDuplicateHref; actionLabel: string } {
 	if (match.source === 'local') {
-		if (match.status === 'pre_registered') {
+		if (isBookedStayStatus(match.status)) {
 			return {
 				actionUrl: `/onsite/people/${match.id}/report-in`,
 				actionLabel: 'ไปที่ข้อมูลเดิม / เช็คอิน'

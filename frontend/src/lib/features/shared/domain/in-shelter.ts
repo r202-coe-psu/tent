@@ -13,7 +13,7 @@
  *
  * Not this definition, on purpose: CR-112's Forecast / Present / In-zone metrics.
  *
- * Deliberately not included: `arriving` / `pre_registered` / `kiosk_registered` (still in
+ * Deliberately not included: `arriving` / `pre_registered` / `reserved` / `kiosk_registered` (still in
  * intake), `temporary_leave` (away — CR-112 "Present" counts it for system overview only),
  * and every departed status.
  */

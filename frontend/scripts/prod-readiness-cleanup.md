@@ -9,7 +9,7 @@ previous one passes every check in [Verify](#verify).
 
 | Area                                                                                        | Action                                                                                                                                        |
 | ------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| Evacuee already `pre_registered` / `cancelled`                                              | untouched                                                                                                                                     |
+| Evacuee already `pre_registered` / `reserved` / `cancelled`                                 | untouched                                                                                                                                     |
 | Evacuee with `registered_via` ∈ `web`, `api` (pre-registration channels; `--keep-channels`) | `current_stay` → `{ status: pre_registered, zone: null, since: <run time> }`                                                                  |
 | Every other evacuee (walk-in: `staff`, `kiosk`, `backoffice`, `import`, `paper`, `app`)     | deleted + its `medical` doc, `evacuee_qr` print log and photo `image`                                                                         |
 | `movement`, `screening`, `station_log`, `people_import_log`                                 | all deleted (check-in and import history). Kept people keep their `evacuee_qr`, so a printed Person QR still scans                            |
@@ -67,7 +67,7 @@ shelter; without `--only` it covers **every** category.
 ### Clear every evacuee in one shelter — `--all-evacuees`
 
 `--all-evacuees` deletes **every** evacuee instead of following the table above: seed or real,
-any `registered_via`, and `pre_registered` / `cancelled` too. Nobody is reset, so every household
+any `registered_via`, and `pre_registered` / `reserved` / `cancelled` too. Nobody is reset, so every household
 goes with them (plus medical, `evacuee_qr`, photos and all check-in history).
 
 Scope is narrow on purpose:
@@ -113,7 +113,7 @@ rows in MongoDB `external_bookings` are **not** deleted, and they break:
   unique index `uniq_open_booking_per_shelter`, so EXT-008 re-booking that CID at that shelter
   returns `409 duplicate_booking` for good. A `pending` row is also written to CouchDB by the worker
   later, which brings a person back into the shelter you just cleaned.
-- EXT-009 (cancel) on a row whose `stay_status` is `pre_registered` (or `null`) returns `200`, then
+- EXT-009 (cancel) on a row whose `stay_status` is `pre_registered` / `reserved` (or `null`) returns `200`, then
   the worker finds no CouchDB evacuee, rejects it as `not_cancellable` and the row flips back to
   `BOOKED` — the slot stays taken.
 

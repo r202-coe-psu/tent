@@ -41,7 +41,8 @@
 		zoneLabel,
 		movementConflictMessage,
 		type Evacuee,
-		type Screening
+		type Screening,
+		isBookedStayStatus
 	} from '$lib/features/people';
 	import { useShelter } from '$lib/features/shelters';
 	import {
@@ -214,12 +215,12 @@
 	const zoneChanged = $derived(!!selectedZone.trim() && selectedZone.trim() !== currentZone);
 	/**
 	 * Intake steps this person has not passed yet. UI guard only (the domain still allows check-in
-	 * from pre_registered) — keeps a scanned QR from skipping report-in or medical screening.
+	 * from a booked stay) — keeps a scanned QR from skipping report-in or medical screening.
 	 */
 	const intakeBlock = $derived.by((): 'not_reported' | 'not_screened' | null => {
 		if (!evacuee || isRezone) return null;
 		const status = evacuee.current_stay.status;
-		if (status === 'pre_registered') return 'not_reported';
+		if (isBookedStayStatus(status)) return 'not_reported';
 		if (status === 'arriving' && enableMedical && !screeningsQuery.isPending && !latestScreening) {
 			return 'not_screened';
 		}

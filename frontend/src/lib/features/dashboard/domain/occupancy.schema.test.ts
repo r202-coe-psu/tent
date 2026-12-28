@@ -47,6 +47,24 @@ describe('rowsToOccupancyPayload', () => {
 		expect(result.total).toBe(354);
 	});
 
+	it('counts reserved on its own, in the total and in Hold; pre_registered is not in Hold (CR-283)', () => {
+		const result = rowsToOccupancyPayload('SH001', [
+			{ key: 'pre_registered', value: 100 },
+			{ key: 'reserved', value: 1 },
+			{ key: 'kiosk_registered', value: 2 },
+			{ key: 'arriving', value: 4 },
+			{ key: 'active', value: 8 },
+			{ key: 'room_confirmed', value: 16 },
+			{ key: 'temporary_leave', value: 32 },
+			{ key: 'checked_out', value: 200 }
+		]);
+		expect(result.reserved).toBe(1);
+		expect(result.pre_registered).toBe(100);
+		expect(result.hold).toBe(63);
+		expect(result.in_shelter).toBe(24);
+		expect(result.total).toBe(363);
+	});
+
 	it('leaves cancelled out of the total', () => {
 		const result = rowsToOccupancyPayload('SH001', [
 			{ key: 'active', value: 3 },
@@ -80,12 +98,14 @@ describe('OccupancyPayloadSchema', () => {
 		const valid = {
 			shelter_code: 'SH001',
 			pre_registered: 5,
+			reserved: 0,
 			kiosk_registered: 0,
 			arriving: 0,
 			active: 10,
 			room_confirmed: 0,
 			in_shelter: 10,
 			temporary_leave: 1,
+			hold: 11,
 			transferred: 2,
 			checked_out: 3,
 			deceased: 1,
@@ -98,12 +118,14 @@ describe('OccupancyPayloadSchema', () => {
 		const invalid = {
 			shelter_code: 'SH001',
 			pre_registered: -1,
+			reserved: 0,
 			kiosk_registered: 0,
 			arriving: 0,
 			active: 0,
 			room_confirmed: 0,
 			in_shelter: 0,
 			temporary_leave: 0,
+			hold: 0,
 			transferred: 0,
 			checked_out: 0,
 			deceased: 0,
@@ -118,12 +140,14 @@ describe('OccupancyPayloadSchema', () => {
 		const withPii = {
 			shelter_code: 'SH001',
 			pre_registered: 1,
+			reserved: 0,
 			kiosk_registered: 0,
 			arriving: 0,
 			active: 0,
 			room_confirmed: 0,
 			in_shelter: 0,
 			temporary_leave: 0,
+			hold: 0,
 			transferred: 0,
 			checked_out: 0,
 			deceased: 0,

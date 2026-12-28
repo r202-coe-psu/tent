@@ -46,6 +46,11 @@
 			colorClass:
 				'bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
 		},
+		reserved: {
+			label: 'จอง',
+			colorClass:
+				'bg-fuchsia-100 dark:bg-fuchsia-950 text-fuchsia-700 dark:text-fuchsia-300 border-fuchsia-200 dark:border-fuchsia-800'
+		},
 		arriving: {
 			label: 'รายงานตัวแล้ว · รอจัดโซน',
 			colorClass:

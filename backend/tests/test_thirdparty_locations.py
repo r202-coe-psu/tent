@@ -659,6 +659,7 @@ async def _insert_profiled(code: str = "SH700", **over) -> PublicShelter:
         "external_url": None,
         "parking_vehicle_types": ["car", "truck"],
         "occupancy_by_status": {"pre_registered": 5, "active": 30, "checked_out": 9},
+        "occupancy_reserved": 30,
         "occupancy_by_zone": {"Z1": {"active": 3, "room_confirmed": 4, "arriving": 7}},
         "profile": _PROFILE,
         # Bogus raw_data — none of it may reach the response for the new keys.
@@ -684,6 +685,8 @@ async def test_list_carries_the_new_summary_keys_but_no_detail_keys(
     assert item["project_level"] == "provincial"
     assert item["occupancy_forecast"] == 35
     assert item["capacity_available"] == 65
+    assert item["occupancy_reserved"] == 30
+    assert item["capacity_reservable"] == 70
     assert item["parking_vehicle_types"] == ["car", "truck"]
     assert item["name_short"] == "รร.ทดสอบ"
     assert item["operating_org"] == "เทศบาลนครหาดใหญ่"
@@ -728,12 +731,16 @@ async def test_detail_reads_the_projected_profile_never_raw_data(
 async def test_detail_of_a_row_not_re_projected_reports_null_and_empty(
     client: AsyncClient, location_read_headers: dict[str, str]
 ) -> None:
-    await _insert_profiled(profile=None, occupancy_by_status=None, occupancy_by_zone=None)
+    await _insert_profiled(
+        profile=None, occupancy_by_status=None, occupancy_reserved=None, occupancy_by_zone=None
+    )
     result = (await client.get("/external/locations/SH700", headers=location_read_headers)).json()[
         "result"
     ]
     assert result["occupancy_forecast"] is None
     assert result["capacity_available"] is None
+    assert result["occupancy_reserved"] is None
+    assert result["capacity_reservable"] is None
     assert result["toilets"] is None
     assert result["risk"] is None
     assert result["central_kitchen"] is None
@@ -745,22 +752,50 @@ async def test_detail_of_a_row_not_re_projected_reports_null_and_empty(
 async def test_capacity_available_never_goes_negative(
     client: AsyncClient, location_read_headers: dict[str, str]
 ) -> None:
-    await _insert_profiled(capacity=10, occupancy_by_status={"active": 25})
+    await _insert_profiled(capacity=10, occupancy_by_status={"active": 25}, occupancy_reserved=25)
     [item] = (await client.get("/external/locations", headers=location_read_headers)).json()[
         "result"
     ]
     assert item["occupancy_forecast"] == 25
     assert item["capacity_available"] == 0
+    assert item["occupancy_reserved"] == 25
+    assert item["capacity_reservable"] == 0
+
+
+async def test_reserved_counts_in_both_the_forecast_and_the_hold(
+    client: AsyncClient, location_read_headers: dict[str, str]
+) -> None:
+    await _insert_profiled(
+        occupancy_by_status={"pre_registered": 5, "reserved": 4, "active": 1}, occupancy_reserved=5
+    )
+    result = (await client.get("/external/locations/SH700", headers=location_read_headers)).json()[
+        "result"
+    ]
+    assert (result["occupancy_forecast"], result["capacity_available"]) == (10, 90)
+    assert (result["occupancy_reserved"], result["capacity_reservable"]) == (5, 95)
+
+
+async def test_deactivated_shelter_reads_no_hold(
+    client: AsyncClient, location_read_headers: dict[str, str]
+) -> None:
+    await _insert_profiled(is_active=False)
+    result = (await client.get("/external/locations/SH700", headers=location_read_headers)).json()[
+        "result"
+    ]
+    assert (result["occupancy_forecast"], result["occupancy_reserved"]) == (0, 0)
 
 
 async def test_external_shelter_has_no_capacity_available(
     client: AsyncClient, location_read_headers: dict[str, str]
 ) -> None:
-    await insert_shelter("SH960", status="unknown", is_external=True)
+    shelter = await insert_shelter("SH960", status="unknown", is_external=True)
+    shelter.occupancy_reserved = 0
+    await shelter.save()
     result = (await client.get("/external/locations/SH960", headers=location_read_headers)).json()[
         "result"
     ]
     assert result["capacity_available"] is None
+    assert result["capacity_reservable"] is None
     assert result["accepts_delivery"] is False
 
 

@@ -1,13 +1,13 @@
 ---
 title: Partner Data API — Location Master (EXT-002 / EXT-003)
 status: active
-version: 3.4
+version: 3.5
 created: 2026-10-21
-updated: 2026-11-27
-note: decision sync 2026-11-27 — Partner API v3.4: EXT-002/003 คืนเฉพาะ `site_kind` `evacuation_center` / `host_house` (`test_center` ไม่ส่ง) + query `site_kind` · decision sync 2026-11-24 — เอกสารส่งมอบ partner (M2 / M6 / M7) ของข้อมูลศูนย์ v3.3 แทน redirect stub เดิม · endpoint อื่น (EXT-001, EXT-004–012) ยังอ้าง api-contract.md §5.3 · ต้นฉบับคำขอ partner (ODT v1.0) ที่ docs/source/B_Data_We_Request_From_Partner_Systems.odt เป็น immutable archive — อย่าแก้
+updated: 2026-12-27
+note: CR-283 (2026-12-27, #1244) — v3.5: EXT-002/003 เพิ่ม `occupancy_reserved`, `capacity_reservable` · EXT-008 ตอบ 409 `location_full` เมื่อศูนย์เต็ม · decision sync 2026-11-27 — Partner API v3.4: EXT-002/003 คืนเฉพาะ `site_kind` `evacuation_center` / `host_house` (`test_center` ไม่ส่ง) + query `site_kind` · decision sync 2026-11-24 — เอกสารส่งมอบ partner (M2 / M6 / M7) ของข้อมูลศูนย์ v3.3 แทน redirect stub เดิม · endpoint อื่น (EXT-001, EXT-004–012) ยังอ้าง api-contract.md §5.3 · ต้นฉบับคำขอ partner (ODT v1.0) ที่ docs/source/B_Data_We_Request_From_Partner_Systems.odt เป็น immutable archive — อย่าแก้
 ---
 
-# Partner Data API — Location Master (EXT-002 / EXT-003) · v3.4
+# Partner Data API — Location Master (EXT-002 / EXT-003) · v3.5
 
 > **สรุป (TL;DR)**
 > - v3.3 ขยายข้อมูลศูนย์ใน `GET /external/locations` (EXT-002) และ `GET /external/locations/{location_code}` (EXT-003) ตามที่ M2/M6/M7 ต้องใช้
@@ -38,6 +38,7 @@ note: decision sync 2026-11-27 — Partner API v3.4: EXT-002/003 คืนเฉ
 ### 1.2 Key ใหม่ (additive)
 
 - **EXT-002 และ EXT-003:** `site_kind`, `project_level`, `occupancy_forecast`, `capacity_available`, `parking_vehicle_types`
+- **EXT-002 และ EXT-003 (v3.5):** `occupancy_reserved`, `capacity_reservable`
 - **EXT-003 เท่านั้น:** `external_url`, `parking_points`, `donation_points`, `area_m2`, `area_type`, `power_source`,
   `water_source`, `communications`, `vhf_channel`, `central_kitchen`, `helipad`, `logistics_area_m2`, `toilets`,
   `showers`, `risk`, `vulnerable_groups`, `pet_policy`, `luggage_policy`, `zones`
@@ -94,8 +95,10 @@ EXT-003 คืนทุก field ของ EXT-002 บวก §4
 | `is_active` | Boolean | บังคับ | `false` = ถูกปิดใช้งานแต่ยังอยู่ในทะเบียน | `true` |
 | `is_external` | Boolean | บังคับ | บริหารในระบบอื่น | `false` |
 | `occupancy_total` | Number | บังคับ | ผู้พักที่อยู่ในศูนย์จริง (`active` + `room_confirmed`) — ความหมายเดิม | `312` |
-| `occupancy_forecast` | Number\|null | ไม่บังคับ | **ใหม่** ยอดคาดการณ์ = อยู่ในศูนย์ + ลงทะเบียนล่วงหน้า + กำลังเดินทางมา + ออกชั่วคราว · `null` ดู §6 | `340` |
-| `capacity_available` | Number\|null | ไม่บังคับ | **ใหม่** `max(0, capacity − occupancy_forecast)` · `null` เมื่อ `is_external` หรือ `occupancy_forecast = null` · ใช้อ้างอิงเท่านั้น (ศูนย์ที่เต็มยังรับจองได้) | `160` |
+| `occupancy_forecast` | Number\|null | ไม่บังคับ | **ใหม่** ยอดคาดการณ์ = อยู่ในศูนย์ + ลงทะเบียนล่วงหน้า + จอง + กำลังเดินทางมา + ออกชั่วคราว · `null` ดู §6 | `340` |
+| `capacity_available` | Number\|null | ไม่บังคับ | **ใหม่** `max(0, capacity − occupancy_forecast)` · `null` เมื่อ `is_external` หรือ `occupancy_forecast = null` · ใช้อ้างอิงเท่านั้น — การรับจองของ EXT-008 ดู `capacity_reservable` | `160` |
+| `occupancy_reserved` | Number\|null | ไม่บังคับ | **ใหม่ (v3.5)** จำนวนที่กันไว้จริง = จอง + คนที่อยู่ในศูนย์แล้ว (รวมออกชั่วคราว) · ไม่รวมลงทะเบียนล่วงหน้า · `null` ดู §6 | `320` |
+| `capacity_reservable` | Number\|null | ไม่บังคับ | **ใหม่ (v3.5)** ที่ที่ยังจองได้ = `max(0, capacity − occupancy_reserved)` · `null` เมื่อ `is_external` หรือ `occupancy_reserved = null` · อาจช้ากว่าการจองล่าสุดเล็กน้อย ดู §6 | `180` |
 | `parking_vehicle_types` | Array\<Text\> | บังคับ | **ใหม่** ประเภทรถที่ศูนย์รับได้ `motorcycle` \| `car` \| `truck` \| `boat` · `[]` = ไม่มีข้อมูลหรือไม่มีที่จอด | `["car","truck"]` |
 | `updated_at` | Timestamp | บังคับ | เวลาที่แถวเปลี่ยนล่าสุด (รวมตอนยอดผู้พักเปลี่ยน) | `2026-11-24T09:15:00+07:00` |
 
@@ -195,6 +198,8 @@ EXT-003 คืนทุก field ของ EXT-002 บวก §4
   "project_level": "provincial",
   "occupancy_forecast": 340,
   "capacity_available": 160,
+  "occupancy_reserved": 320,
+  "capacity_reservable": 180,
   "parking_vehicle_types": ["car", "truck"],
   "updated_at": "2026-11-24T09:15:00+07:00"
 }
@@ -267,6 +272,8 @@ EXT-003 คืนทุก field ของ EXT-002 บวก §4
   `occupancy_forecast` / `capacity_available` / `zones[].present` อาจเป็น `null` ชั่วคราว — client ต้องแสดง "ไม่มีข้อมูล" ไม่ใช่ `0`
 - **ศูนย์ที่บริหารในระบบอื่น (`is_external = true`):** ไม่มีข้อมูล §4 ส่วนใหญ่ (`null` / `[]`), `capacity_available = null`,
   `accepts_delivery = false`, `accepts_booking = false`
+- **จองแล้วได้ `409 location_full` (v3.5):** EXT-008 นับการจองที่เพิ่งส่งเข้ามาด้วย แต่ `capacity_reservable` จะลดลงหลังระบบประมวลผลเสร็จ
+  จึงอาจได้ `409` ทั้งที่ยังเห็นที่ว่างอยู่เล็กน้อย — ให้ยึดคำตอบของ EXT-008 · หลัง deploy v3.5 สอง field ใหม่อาจเป็น `null` ชั่วคราว
 - **`site_kind` และ code ใน enum อื่น (`vulnerable_groups`, `location_subtype`)** มาจาก master data ของ Shelter — เพิ่มได้โดยไม่แจ้งล่วงหน้า
   client ต้องไม่ error เมื่อเจอ code ที่ไม่รู้จัก
 - **`test_center` (ศูนย์ทดสอบ)** ไม่อยู่ใน EXT-002/003 ตั้งแต่ v3.4 (Shelter กรองให้) · EXT-006 (summary) ยังนับรวมตามเดิม

@@ -22,6 +22,7 @@
 	// Status is not free-editable here — it follows check-in/check-out flows.
 	const STATUS_VARIANTS: Record<HouseholdStatus, BadgeVariant> = {
 		pre_registered: 'secondary',
+		reserved: 'secondary',
 		arriving: 'outline',
 		checked_in: 'default',
 		checked_out: 'secondary',

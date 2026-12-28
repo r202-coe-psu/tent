@@ -1031,6 +1031,22 @@ describe('merging and cancelling', () => {
 		);
 	});
 
+	it('shows a reserved family as จอง and cancels it like a pre-registration (CR-283)', async () => {
+		await render({
+			roles: MANAGER,
+			families: [household({ status: 'reserved' })],
+			people: [person('m1', 'สมมุติ', 'reserved'), person('m2', 'มานี', 'pre_registered')]
+		});
+		expect(document.querySelector('header')!.textContent).toContain('จอง');
+		await click('จัดการ', document.querySelector('header')!);
+		expect(button('ยกเลิกการลงทะเบียนล่วงหน้า')!.textContent).toContain('2 คน');
+		await click('ยกเลิกการลงทะเบียนล่วงหน้า');
+		await click('ยกเลิกการลงทะเบียน');
+		expect(mocks.cancel).toHaveBeenCalledWith(
+			expect.objectContaining({ householdId: HOUSEHOLD_ID })
+		);
+	});
+
 	it('counts only the people a cancellation really cancels', async () => {
 		await render({
 			roles: MANAGER,

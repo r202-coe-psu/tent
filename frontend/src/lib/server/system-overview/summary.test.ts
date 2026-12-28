@@ -43,6 +43,39 @@ beforeEach(() => {
 	listShelterMasters.mockReset();
 });
 
+describe('reserved stays (CR-283)', () => {
+	const filters = { movement_window: 'today', source: 'all', limit: 50, offset: 0 };
+
+	beforeEach(() => {
+		listShelterMasters.mockResolvedValue([
+			{ code: 'A', name: 'A', site_kind: 'evacuation_center', capacity: 100 },
+			{ code: 'B', name: 'B', site_kind: 'evacuation_center', capacity: 100 }
+		]);
+		adminRaw.mockImplementation(async (path: string) =>
+			path.startsWith('/shelter_a/') && path.includes('/occupancy?')
+				? occupancy({ pre_registered: 2, reserved: 3, active: 5 })
+				: { status: 200, data: { rows: [] } }
+		);
+	});
+
+	it('counts them apart from pre_registered and inside the forecast', async () => {
+		const out = await buildOverviewSummary(
+			{ ...filters, stay_bucket: 'all' } as never,
+			fetchStats,
+			null
+		);
+		expect(out.reserved_at_sites).toBe(3);
+		expect(out.pre_registered_at_sites).toBe(2);
+		expect(out.present_total).toBe(5);
+		expect(out.forecast_total).toBe(10);
+	});
+
+	it('filters sites by the reserved bucket', async () => {
+		const out = await buildOverviewSites({ ...filters, stay_bucket: 'reserved' } as never);
+		expect(out.sites.map((s) => s.shelter_code)).toEqual(['A']);
+	});
+});
+
 describe('buildOverviewSummary sites_by_site_kind', () => {
 	it('skips closed / cancelled, defaults a missing kind, and sums to sites_total', async () => {
 		listShelterMasters.mockResolvedValue([

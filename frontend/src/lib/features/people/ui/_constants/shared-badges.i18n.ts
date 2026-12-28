@@ -14,7 +14,8 @@ const en: typeof th = {
 		backoffice: 'Backoffice',
 		import: 'File import',
 		paper: 'Paper form',
-		app: 'Application'
+		app: 'Application',
+		api: 'EOC booking'
 	}
 };
 

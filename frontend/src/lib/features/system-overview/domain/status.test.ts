@@ -21,6 +21,13 @@ describe('getPreRegStatusInfo', () => {
 		expect(res.isEntered).toBe(false);
 	});
 
+	it('labels reserved as its own status, not as pre-registered (CR-283)', () => {
+		expect(getPreRegStatusInfo('reserved', 'reserved@SH001', true)).toMatchObject({
+			label: 'จอง',
+			isEntered: false
+		});
+	});
+
 	it('identifies pre_registered with shelter as bound waiting', () => {
 		const res = getPreRegStatusInfo('pre_registered', 'pre_registered@SH001', true);
 		expect(res.label).toBe('รอเข้าศูนย์ (เลือกศูนย์แล้ว)');

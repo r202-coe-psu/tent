@@ -521,7 +521,9 @@ def test_project_evacuee_passport():
     assert payload["national_id_hash"] is None
 
 
-@pytest.mark.parametrize("status", ["pre_registered", "kiosk_registered", "cancelled"])
+@pytest.mark.parametrize(
+    "status", ["pre_registered", "reserved", "kiosk_registered", "cancelled"]
+)
 def test_project_evacuee_pending_registration_has_no_checkin_time(status):
     doc = {
         "_id": "evacuee:pending",

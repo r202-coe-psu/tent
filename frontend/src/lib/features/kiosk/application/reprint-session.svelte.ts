@@ -8,6 +8,7 @@ import {
 	type KioskReprintMember,
 	type KioskReprintResult
 } from '../data/kiosk-check-in.api';
+import { isBookedStayStatus } from '$lib/features/people/pure';
 import { isKioskClosedError } from '../data/kiosk-closed';
 import type { KioskStaffPinResult } from '../data/kiosk-staff-pin.api';
 import { isKioskPhoneSubmittable } from '../domain/phone';
@@ -147,7 +148,7 @@ export class ReprintSession {
 	/** Banner text for a blocked household: pre-registered wording only if everyone is. */
 	get blockedReason(): string {
 		const everyonePreRegistered =
-			this.members.length > 0 && this.members.every((m) => m.status === 'pre_registered');
+			this.members.length > 0 && this.members.every((m) => isBookedStayStatus(m.status));
 		return everyonePreRegistered ? this.messages.blockedPreRegistered : this.messages.blockedNobody;
 	}
 

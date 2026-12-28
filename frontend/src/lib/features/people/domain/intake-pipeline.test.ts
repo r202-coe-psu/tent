@@ -135,6 +135,7 @@ describe('isInShelterStatus', () => {
 		expect(isInShelterStatus(ev({ status: 'arriving' }))).toBe(false);
 		expect(isInShelterStatus(ev({ status: 'arriving', zone: 'Z1' }))).toBe(false);
 		expect(isInShelterStatus(ev({ status: 'pre_registered' }))).toBe(false);
+		expect(isInShelterStatus(ev({ status: 'reserved' }))).toBe(false);
 		expect(isInShelterStatus(ev({ status: 'temporary_leave', zone: 'Z1' }))).toBe(false);
 	});
 });
@@ -259,6 +260,23 @@ describe('countStationQueues (CR-192)', () => {
 			station2: 0,
 			station3: 0
 		});
+	});
+});
+
+describe('reserved in the intake queues (CR-283)', () => {
+	const reserved = ev({ status: 'reserved', id: 'evacuee:r' });
+
+	it('waits at Station 1 and shows as pending screening, like pre_registered', () => {
+		expect(classifyScreeningQueueTab(reserved, new Set())).toBe('pending');
+		expect(countStationQueues([reserved], new Set(), { enableMedicalScreening: true })).toEqual({
+			station1: { preRegistered: 1, kioskRegistered: 0 },
+			station2: 0,
+			station3: 0
+		});
+	});
+
+	it('is never auto-opened at Station 2', () => {
+		expect(nextScreeningQueueEvacuee([reserved], new Set())).toBeNull();
 	});
 });
 
@@ -500,6 +518,7 @@ describe('intakeStationsPassed', () => {
 	it('is 0 before reporting in', () => {
 		expect(intakeStationsPassed(undefined, false)).toBe(0);
 		expect(intakeStationsPassed({ status: 'pre_registered' }, false)).toBe(0);
+		expect(intakeStationsPassed({ status: 'reserved' }, false)).toBe(0);
 		expect(intakeStationsPassed({ status: 'kiosk_registered' }, false)).toBe(0);
 		expect(intakeStationsPassed({ status: 'cancelled' }, true)).toBe(0);
 	});

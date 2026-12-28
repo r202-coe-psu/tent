@@ -11,7 +11,8 @@ export const REGISTERED_VIA_LABELS_TH: Readonly<Record<string, string>> = {
 	backoffice: 'Backoffice',
 	import: 'นำเข้าไฟล์',
 	paper: 'เอกสารกระดาษ',
-	app: 'แอปพลิเคชัน'
+	app: 'แอปพลิเคชัน',
+	api: 'จองจาก EOC'
 };
 
 /** The identity documents (`evacuee.person_id.cardType`). */

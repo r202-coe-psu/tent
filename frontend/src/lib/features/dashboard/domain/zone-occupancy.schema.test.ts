@@ -98,38 +98,47 @@ describe('summarizeZoneOccupancy', () => {
 	) => ({ code, name: code, count, capacity, percent: 0, level, closed });
 
 	it('totals open zones only and tallies zones by level', () => {
-		const summary = summarizeZoneOccupancy([
-			occ('A', 40, 100, 'normal'),
-			occ('B', 50, 50, 'full'),
-			occ('C', 85, 100, 'warning'),
-			occ('D', 5, 30, 'normal', true)
-		]);
+		const summary = summarizeZoneOccupancy(
+			[
+				occ('A', 40, 100, 'normal'),
+				occ('B', 50, 50, 'full'),
+				occ('C', 85, 100, 'warning'),
+				occ('D', 5, 30, 'normal', true)
+			],
+			190
+		);
 		expect(summary).toEqual({
 			present: 175,
 			capacity: 250,
-			available: 75,
+			// capacity − Hold, not capacity − present (CR-283)
+			available: 60,
 			percent: 70,
 			level: 'normal',
 			zones: { normal: 1, warning: 1, full: 1, closed: 1 }
 		});
 	});
 
+	it('leaves a hold with no zone (reserved, arriving) out of present but not out of available', () => {
+		const summary = summarizeZoneOccupancy([occ('A', 0, 10, 'normal')], 10);
+		expect(summary).toMatchObject({ present: 0, percent: 0, level: 'normal', available: 0 });
+	});
+
 	it('never reports negative availability when over capacity', () => {
-		const summary = summarizeZoneOccupancy([occ('A', 120, 100, 'full')]);
+		const summary = summarizeZoneOccupancy([occ('A', 120, 100, 'full')], 130);
 		expect(summary).toMatchObject({ available: 0, percent: 120, level: 'full' });
 	});
 
 	it('uses the same 80% threshold as a single zone', () => {
-		expect(summarizeZoneOccupancy([occ('A', 80, 100, 'warning')]).level).toBe('warning');
+		expect(summarizeZoneOccupancy([occ('A', 80, 100, 'warning')], 80).level).toBe('warning');
 	});
 
 	it('has no level when every zone is closed, so the UI shows an empty state', () => {
-		const summary = summarizeZoneOccupancy([occ('A', 0, 30, 'normal', true)]);
+		const summary = summarizeZoneOccupancy([occ('A', 0, 30, 'normal', true)], 0);
 		expect(summary).toMatchObject({ capacity: 0, percent: 0, level: null });
 		expect(summary.zones.closed).toBe(1);
 	});
 
 	it('has no level when the shelter has no zones', () => {
-		expect(summarizeZoneOccupancy([]).level).toBeNull();
+		expect(summarizeZoneOccupancy([], 0).level).toBeNull();
 	});
 });

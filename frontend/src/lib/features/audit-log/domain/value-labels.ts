@@ -44,10 +44,7 @@ const CODE_LABELS = new Map<string, CodeLabel>(
 		'evacuee.gender': (code: string) => genderLabelTh(code as Gender),
 		'evacuee.religion': fromChoices(RELIGION_CHOICES),
 		'evacuee.special_needs': fromChoices(SPECIAL_NEED_CHOICES),
-		'evacuee.registered_via': fromMap({
-			...REGISTERED_VIA_LABELS_TH,
-			api: 'ระบบภายนอก (API)'
-		}),
+		'evacuee.registered_via': fromMap(REGISTERED_VIA_LABELS_TH),
 		'evacuee.country': (code: string) => getCountryName(code, 'th'),
 		'household.status': fromMap(HOUSEHOLD_STATUS_LABELS),
 		'medical.blood_group': fromMap({ unknown: 'ไม่ทราบ' }),

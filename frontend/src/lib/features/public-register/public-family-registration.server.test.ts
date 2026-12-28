@@ -221,7 +221,7 @@ describe('executePublicFamilyRegistration (#254)', () => {
 		});
 
 		const [head, child] = result.evacuees;
-		expect(head.schema_v).toBe(15);
+		expect(head.schema_v).toBe(16);
 		expect(head.consent).toEqual({
 			mode: 'full',
 			health: true,

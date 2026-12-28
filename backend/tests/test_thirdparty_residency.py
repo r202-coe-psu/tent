@@ -132,6 +132,7 @@ async def test_checked_out_maps_to_checked_out(
     ("status", "checked_in_at"),
     [
         ("pre_registered", datetime(2026, 8, 20, tzinfo=UTC)),
+        ("reserved", datetime(2026, 8, 20, tzinfo=UTC)),
         ("kiosk_registered", datetime(2026, 8, 20, tzinfo=UTC)),
         # #710 — a stale projection row (checked_in_at = cancel time) must still be 404.
         ("cancelled", datetime(2026, 8, 20, tzinfo=UTC)),

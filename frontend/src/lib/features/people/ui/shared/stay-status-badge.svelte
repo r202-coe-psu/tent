@@ -14,6 +14,13 @@
 				'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
 			dotClass: 'bg-blue-500'
 		},
+		// CR-283 leaves the colour open: fuchsia is used by no other stay status.
+		reserved: {
+			label: 'จอง',
+			badgeClass:
+				'border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800 dark:border-fuchsia-800 dark:bg-fuchsia-950/60 dark:text-fuchsia-300',
+			dotClass: 'bg-fuchsia-500'
+		},
 		kiosk_registered: {
 			label: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 			badgeClass: 'border-amber-200 bg-amber-50 text-amber-900',

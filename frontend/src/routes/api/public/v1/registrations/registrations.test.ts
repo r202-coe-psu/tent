@@ -273,7 +273,7 @@ describe('POST /api/public/v1/registrations', () => {
 			const e = evacuees[0];
 
 			expect(e._id).toMatch(/^evacuee:[0-9A-HJKMNP-TV-Z]{26}$/);
-			expect(e.schema_v).toBe(15);
+			expect(e.schema_v).toBe(16);
 			expect(e.shelter_code).toBe('SH001');
 
 			expect(e.created_by).toBe('public');
@@ -373,7 +373,7 @@ describe('POST /api/public/v1/registrations', () => {
 				'household_member'
 			]);
 			for (const e of evacuees) {
-				expect(e.schema_v).toBe(15);
+				expect(e.schema_v).toBe(16);
 				expect(e.consent).toMatchObject({ mode: 'full', health: true, channel: 'web' });
 				expect(e.privacy).toEqual({ search_excluded: true });
 			}

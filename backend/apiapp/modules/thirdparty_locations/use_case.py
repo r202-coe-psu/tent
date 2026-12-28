@@ -10,7 +10,13 @@ from fastapi import HTTPException, status
 from tent_model.public_shelter import PublicShelter
 
 from ...utils.shelter_booking import accepts_booking, accepts_booking_query, accepts_delivery
-from ...utils.shelter_occupancy import capacity_available, occupancy_forecast, zone_present
+from ...utils.shelter_occupancy import (
+    capacity_available,
+    capacity_reservable,
+    occupancy_forecast,
+    occupancy_reserved,
+    zone_present,
+)
 from .dopa_codes import lookup_dopa_codes
 from .schemas import (
     LocationDetailEnvelope,
@@ -102,6 +108,8 @@ def _to_item(doc: PublicShelter) -> LocationItem:
         project_level=doc.project_level,
         occupancy_forecast=occupancy_forecast(doc),
         capacity_available=capacity_available(doc),
+        occupancy_reserved=occupancy_reserved(doc),
+        capacity_reservable=capacity_reservable(doc),
         parking_vehicle_types=doc.parking_vehicle_types,
         updated_at=doc.updated_at,
     )

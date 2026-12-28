@@ -81,6 +81,7 @@ const th = {
 		},
 		status: {
 			pre_registered: 'ลงทะเบียนล่วงหน้า',
+			reserved: 'จอง',
 			kiosk_registered: 'ลงทะเบียนที่ตู้ (รอยืนยัน)',
 			arriving: 'รายงานตัวแล้ว · รอจัดโซน',
 			room_confirmed: 'ยืนยันถึงโซนแล้ว',
@@ -268,6 +269,7 @@ const en: typeof th = {
 		},
 		status: {
 			pre_registered: 'Pre-registered',
+			reserved: 'Reserved',
 			kiosk_registered: 'Registered at kiosk (awaiting confirmation)',
 			arriving: 'Checked in · awaiting screening',
 			room_confirmed: 'Room confirmed',

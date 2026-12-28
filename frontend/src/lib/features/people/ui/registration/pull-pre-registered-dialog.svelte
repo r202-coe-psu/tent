@@ -14,7 +14,8 @@
 		formatPersonName,
 		maskNationalId,
 		matchesEvacueeSearch,
-		type Evacuee
+		type Evacuee,
+		isAwaitingReportIn
 	} from '$lib/features/people';
 	import { formatThaiTime } from '$lib/utils/date';
 	import { langState } from '$lib/states/i18n.svelte';
@@ -22,6 +23,7 @@
 	import { STATION1_REGISTRATION_I18N } from '../_constants/station1-registration.i18n';
 	import EvacueePhoto from '../shared/evacuee-photo.svelte';
 	import RegisteredViaBadge from '../shared/registered-via-badge.svelte';
+	import StayStatusBadge from '../shared/stay-status-badge.svelte';
 
 	let {
 		open = $bindable(false),
@@ -44,10 +46,7 @@
 	const preRegisteredList = $derived.by(() => {
 		const excluded = new Set(excludeIds.filter(Boolean));
 		return allEvacuees.filter(
-			(e) =>
-				(e.current_stay?.status === 'pre_registered' ||
-					e.current_stay?.status === 'kiosk_registered') &&
-				!excluded.has(e._id)
+			(e) => isAwaitingReportIn(e.current_stay?.status) && !excluded.has(e._id)
 		);
 	});
 
@@ -219,6 +218,9 @@
 											hasCardSnapshot={!!evacuee.card_snapshot}
 											size="sm"
 										/>
+										{#if evacuee.current_stay.status === 'reserved'}
+											<StayStatusBadge status="reserved" size="sm" />
+										{/if}
 									</div>
 									<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500">
 										{#if evacuee.person_id?.number}

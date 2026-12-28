@@ -90,7 +90,7 @@
 	const statusLabel = $derived(
 		isUnassigned
 			? t.statusAwaitingShelter
-			: ticket.status === 'pre_registered'
+			: ticket.status === 'pre_registered' || ticket.status === 'reserved'
 				? t.statusPreRegistered
 				: ticket.status === 'active'
 					? t.statusActive

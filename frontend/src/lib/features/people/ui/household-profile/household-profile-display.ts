@@ -18,6 +18,7 @@ type Chip = { label: string; tone: ChipTone };
 
 export const HOUSEHOLD_STATUS_CHIP: Record<HouseholdStatus, Chip> = {
 	pre_registered: { label: 'ลงทะเบียนล่วงหน้า', tone: 'sky' },
+	reserved: { label: 'จอง', tone: 'fuchsia' },
 	arriving: { label: 'รายงานตัวแล้ว · รอจัดโซน', tone: 'amber' },
 	checked_in: { label: 'อยู่ในศูนย์', tone: 'green' },
 	checked_out: { label: 'ออกจากศูนย์แล้ว', tone: 'slate' },
@@ -27,6 +28,7 @@ export const HOUSEHOLD_STATUS_CHIP: Record<HouseholdStatus, Chip> = {
 
 const STAY_TONE: Record<StayStatus, ChipTone> = {
 	pre_registered: 'sky',
+	reserved: 'fuchsia',
 	kiosk_registered: 'sky',
 	arriving: 'amber',
 	active: 'green',
