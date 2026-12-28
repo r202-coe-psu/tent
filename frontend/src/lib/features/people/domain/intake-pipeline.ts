@@ -225,8 +225,21 @@ export function countStationQueues(
 	return { station1, station2: opts.enableMedicalScreening ? station2 : null, station3 };
 }
 
+/** Each evacuee's latest screening (by `screened_at`, else `created_at`). */
+export function latestScreeningByEvacuee<
+	T extends Pick<Screening, 'evacuee_id' | 'screened_at' | 'created_at'>
+>(screenings: readonly T[]): Map<string, T> {
+	const latest = new Map<string, T>();
+	for (const s of screenings) {
+		const prev = latest.get(s.evacuee_id);
+		const at = s.screened_at ?? s.created_at;
+		if (!prev || at > (prev.screened_at ?? prev.created_at)) latest.set(s.evacuee_id, s);
+	}
+	return latest;
+}
+
 /**
- * Triage colour from each evacuee's latest screening (by `screened_at`, else `created_at`).
+ * Triage colour from each evacuee's latest screening.
  * An evacuee whose latest screening has no colour gets no entry — an older colour is never used.
  */
 export function latestTriageByEvacuee(
@@ -235,14 +248,9 @@ export function latestTriageByEvacuee(
 		'evacuee_id' | 'screened_at' | 'created_at' | 'triage_level'
 	>[]
 ): Map<string, TriageLevel> {
-	const latest = new Map<string, (typeof screenings)[number]>();
-	for (const s of screenings) {
-		const prev = latest.get(s.evacuee_id);
-		const at = s.screened_at ?? s.created_at;
-		if (!prev || at > (prev.screened_at ?? prev.created_at)) latest.set(s.evacuee_id, s);
-	}
 	const out = new Map<string, TriageLevel>();
-	for (const [id, s] of latest) if (s.triage_level) out.set(id, s.triage_level);
+	for (const [id, s] of latestScreeningByEvacuee(screenings))
+		if (s.triage_level) out.set(id, s.triage_level);
 	return out;
 }
 

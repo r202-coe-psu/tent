@@ -50,6 +50,13 @@ function renderCard(language: 'th' | 'en', value: Household | null = household) 
 }
 
 describe('EvacueeProfileAssetsCard', () => {
+	it('offers the edit only while the family is open', () => {
+		expect(renderCard('en')).toContain('aria-haspopup="dialog"');
+		for (const status of ['merged', 'cancelled'] as const) {
+			expect(renderCard('en', { ...household, status })).not.toContain('aria-haspopup="dialog"');
+		}
+	});
+
 	it('shows English labels and no Thai text when the staff language is EN', () => {
 		const body = renderCard('en');
 		expect(body).toContain('Belongings brought');

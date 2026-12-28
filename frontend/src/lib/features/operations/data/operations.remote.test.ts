@@ -128,6 +128,13 @@ vi.mock('$lib/db/couch-db', async (importOriginal) => {
 		},
 		putDocStrict: async (_dbName: string, doc: { _id: string; _rev?: string }) =>
 			mockPutDoc(doc, true),
+		// Equality selectors only, which is all the ledger reads use.
+		findDocsPage: async (_dbName: string, query: { selector: Record<string, unknown> }) => ({
+			docs: [...couchDocs.values()].filter((doc) =>
+				Object.entries(query.selector).every(([field, value]) => doc[field] === value)
+			),
+			bookmark: null
+		}),
 		bulkDocs: async (_dbName: string, docs: { _id: string }[]) => {
 			const saved = [];
 			for (const doc of docs) saved.push(mockPutDoc(doc, false));
@@ -1155,6 +1162,23 @@ describe('OperationsRemoteRepository', () => {
 				)
 			).rejects.toThrow();
 			expect(await repo.listLedger()).toHaveLength(0);
+		});
+
+		it('writes off without a lot by reading only the adjusted item', async () => {
+			await repo.receiveStock(
+				{ item_id: 'item:rice', qty: 10, unit: 'kg', source: 'donation', ref_id: DONATION_REF },
+				ctx
+			);
+			const wholeLedger = vi.spyOn(repo, 'listLedger');
+			const writeOff = (qty: string) =>
+				repo.adjustStock(
+					{ item_id: 'item:rice', qty, unit: 'kg', adjust_reason: 'damaged', ref_id: null },
+					ctx
+				);
+
+			await expect(writeOff('-11')).rejects.toThrow('Insufficient stock');
+			await expect(writeOff('-4')).resolves.toMatchObject({ qty: '-4' });
+			expect(wholeLedger).not.toHaveBeenCalled();
 		});
 
 		describe('write-off out of a named lot (#569)', () => {

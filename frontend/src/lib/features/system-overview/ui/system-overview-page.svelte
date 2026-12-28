@@ -3,8 +3,10 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { Alert, AlertDescription, AlertTitle } from '$lib/components/ui/alert';
+	import { Button } from '$lib/components/ui/button';
 	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
 	import AlertCircle from '@lucide/svelte/icons/alert-circle';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
 	import {
 		defaultMovementDateRange,
 		overviewFiltersSchema,
@@ -54,12 +56,51 @@
 
 	const isError = $derived(
 		summaryQuery.isError ||
+			summaryQuery.data?.unassigned_members === null ||
 			siteKindSummaryQuery.isError ||
 			sitesQuery.isError ||
-			sitesQuery.data?.sites.some((site) => site.checkin === null) ||
 			originQuery.isError ||
 			demographicsQuery.isError
 	);
+
+	const MAX_NAMED_SHELTERS = 3;
+	// The two reads can disagree when a shelter fails in between, so name the shelters of both.
+	const unreadShelters = $derived([
+		...new Map(
+			[
+				...(summaryQuery.data?.unread_shelters ?? []),
+				...(sitesQuery.data?.unread_shelters ?? [])
+			].map((s) => [s.code, `${s.name} (${s.code})`])
+		).values()
+	]);
+	// Occupancy was read but the movements were not: only the in / out cells of the row are unknown.
+	const unreadMovements = $derived(
+		(sitesQuery.data?.sites ?? [])
+			.filter((s) => s.present !== null && s.checkin === null)
+			.map((s) => `${s.name} (${s.shelter_code})`)
+	);
+	function withNames(message: (names: string, more: number) => string, names: string[]): string {
+		return message(
+			names.slice(0, MAX_NAMED_SHELTERS).join(', '),
+			Math.max(0, names.length - MAX_NAMED_SHELTERS)
+		);
+	}
+	const errorLines = $derived([
+		// An unread shelter also fails the breakdowns, so it already explains `isError`.
+		...(unreadShelters.length > 0
+			? [withNames(t.unreadShelters, unreadShelters)]
+			: isError
+				? [t.errorBody]
+				: []),
+		...(unreadMovements.length > 0 ? [withNames(t.unreadMovements, unreadMovements)] : [])
+	]);
+
+	const queries = [summaryQuery, siteKindSummaryQuery, sitesQuery, originQuery, demographicsQuery];
+	const retrying = $derived(queries.some((q) => q.isFetching));
+	// All of them: a read that succeeded with an unknown count is not `isError`.
+	function retry() {
+		for (const query of queries) void query.refetch();
+	}
 </script>
 
 <StaffPageShell title={t.pageTitle} description={t.pageDescription}>
@@ -68,11 +109,24 @@
 		loading={siteKindSummaryQuery.isPending}
 	/>
 
-	{#if isError}
-		<Alert variant="destructive">
+	{#if errorLines.length > 0}
+		<Alert variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
 			<AlertCircle class="h-4 w-4" />
 			<AlertTitle>{t.errorTitle}</AlertTitle>
-			<AlertDescription>{t.errorBody}</AlertDescription>
+			<AlertDescription>
+				{#each errorLines as line (line)}
+					<p>{line}</p>
+				{/each}
+			</AlertDescription>
+			<Button
+				variant="outline"
+				class="col-span-full mt-2 h-11 w-full gap-2 text-sm md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0 md:w-auto md:self-center lg:h-9"
+				disabled={retrying}
+				onclick={retry}
+			>
+				<RotateCw class={retrying ? 'animate-spin' : ''} aria-hidden="true" />
+				{t.retry}
+			</Button>
 		</Alert>
 	{/if}
 
@@ -97,6 +151,7 @@
 		offset={sitesQuery.isPlaceholderData ? sitesOffset : (sitesQuery.data?.offset ?? sitesOffset)}
 		onOffsetChange={(next) => (sitesOffset = next)}
 		loading={sitesQuery.isPending}
+		failed={sitesQuery.isError}
 		stale={sitesQuery.isPlaceholderData}
 		movementFrom={filters.movement_from ?? defaultRange.from}
 		movementTo={filters.movement_to ?? defaultRange.to}
@@ -116,6 +171,7 @@
 				: (originQuery.data?.offset ?? originOffset)}
 			onOffsetChange={(next) => (originOffset = next)}
 			loading={originQuery.isPending}
+			failed={originQuery.isError}
 			stale={originQuery.isPlaceholderData}
 		/>
 		<OverviewDemographicsSection

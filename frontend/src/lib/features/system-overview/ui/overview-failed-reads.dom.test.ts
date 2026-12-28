@@ -81,7 +81,7 @@ describe('system overview after a failed read (#1780)', () => {
 		mocks.movement = null;
 		const { cells, alert } = await render();
 		expect(cells.slice(3, 9)).toEqual(['317', '404', '—', '—', '—', '—']);
-		expect(alert).toContain(LOAD_ERROR);
+		expect(alert).toContain('อ่านยอดเข้า–ออกไม่ได้: ศูนย์ 1 (SH001)');
 	});
 
 	it('says the demographics could not be loaded instead of listing age bands as 0', async () => {

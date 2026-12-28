@@ -300,6 +300,7 @@ export {
 
 /** Ticket-era Food & Supplies UI components & models (Slice 5.1). */
 export { default as TicketStatusBadge } from './ui/common/TicketStatusBadge.svelte';
+export { default as QtyStepper } from './ui/common/QtyStepper.svelte';
 export { default as TicketManagementPage } from './ui/back-office/TicketManagementPage.svelte';
 export { default as BulkReturnPoolBoard } from './ui/bulk-return/BulkReturnPoolBoard.svelte';
 export { default as TicketTable } from './ui/back-office/TicketTable.svelte';

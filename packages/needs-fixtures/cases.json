@@ -245,6 +245,76 @@
 			"stock_ledgers": [],
 			"expected_remaining": { "item:rice": 100 },
 			"expected_per_campaign": { "c1": { "item:rice": 100 } }
+		},
+		{
+			"name": "two lines of the same item owe their sum minus what was received",
+			"why": "10 + 5 of rice with 10 already booked (interrupted batch receipt) still owes 5. The received qty is per item, so it comes off the item's total once, not off every line (#929). Target 100: on hand 10 + owed 5 → 85 left.",
+			"campaigns": [{ "_id": "c1", "needs": [{ "item_id": "item:rice", "qty_target": "100" }] }],
+			"donations": [
+				{
+					"_id": "donation:1",
+					"campaign_id": "c1",
+					"status": "verifying",
+					"items": [
+						{ "item_id": "item:rice", "qty": "10" },
+						{ "item_id": "item:rice", "qty": "5" }
+					]
+				}
+			],
+			"stock_ledgers": [
+				{ "item_id": "item:rice", "qty": "10", "reason": "donation", "ref_id": "donation:1" }
+			],
+			"expected_remaining": { "item:rice": 85 },
+			"expected_per_campaign": { "c1": { "item:rice": 85 } }
+		},
+		{
+			"name": "a line staff rejected owes nothing",
+			"why": "a verifying donation keeps its approved lines reserved and releases the rejected ones (#928)",
+			"campaigns": [
+				{
+					"_id": "c1",
+					"needs": [
+						{ "item_id": "item:rice", "qty_target": "100" },
+						{ "item_id": "item:water", "qty_target": "200" }
+					]
+				}
+			],
+			"donations": [
+				{
+					"_id": "d1",
+					"campaign_id": "c1",
+					"status": "verifying",
+					"items": [
+						{ "item_id": "item:rice", "qty": "50", "review_status": "approved" },
+						{ "item_id": "item:water", "qty": "100", "review_status": "rejected" }
+					]
+				}
+			],
+			"stock_ledgers": [],
+			"expected_remaining": { "item:rice": 50, "item:water": 200 },
+			"expected_per_campaign": { "c1": { "item:rice": 50, "item:water": 200 } }
+		},
+		{
+			"name": "a rejected line is left out of a same-item sum",
+			"why": "rice 10 + 5 approved + 7 rejected with 10 already booked still owes 5: rejected lines are skipped before the item's lines are summed (#928, #929). Target 100: on hand 10 + owed 5 → 85 left.",
+			"campaigns": [{ "_id": "c1", "needs": [{ "item_id": "item:rice", "qty_target": "100" }] }],
+			"donations": [
+				{
+					"_id": "donation:1",
+					"campaign_id": "c1",
+					"status": "verifying",
+					"items": [
+						{ "item_id": "item:rice", "qty": "10", "review_status": "approved" },
+						{ "item_id": "item:rice", "qty": "5", "review_status": "approved" },
+						{ "item_id": "item:rice", "qty": "7", "review_status": "rejected" }
+					]
+				}
+			],
+			"stock_ledgers": [
+				{ "item_id": "item:rice", "qty": "10", "reason": "donation", "ref_id": "donation:1" }
+			],
+			"expected_remaining": { "item:rice": 85 },
+			"expected_per_campaign": { "c1": { "item:rice": 85 } }
 		}
 	]
 }

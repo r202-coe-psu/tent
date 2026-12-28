@@ -16,6 +16,7 @@
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
 	import { DatePicker } from '$lib/components/ui/date-picker/index.js';
+	import TimePicker from '$lib/components/time-picker.svelte';
 	import * as Dialog from '$lib/components/ui/dialog/index.js';
 	import * as AlertDialog from '$lib/components/ui/alert-dialog/index.js';
 	import { getShelterCode } from '$lib/db/shelter';
@@ -306,22 +307,18 @@
 			<div class="grid grid-cols-2 gap-3">
 				<div class="space-y-1.5">
 					<Label for="slot-from" class="text-sm font-semibold text-slate-700">เริ่ม</Label>
-					<Input
+					<TimePicker
 						id="slot-from"
-						type="time"
-						step="900"
 						bind:value={newFrom}
-						class="h-10 rounded-lg tabular-nums shadow-2xs"
+						class="!h-10 border-input bg-white tabular-nums shadow-2xs"
 					/>
 				</div>
 				<div class="space-y-1.5">
 					<Label for="slot-to" class="text-sm font-semibold text-slate-700">ถึง</Label>
-					<Input
+					<TimePicker
 						id="slot-to"
-						type="time"
-						step="900"
 						bind:value={newTo}
-						class="h-10 rounded-lg tabular-nums shadow-2xs"
+						class="!h-10 border-input bg-white tabular-nums shadow-2xs"
 					/>
 				</div>
 			</div>
@@ -570,11 +567,10 @@
 		<div class="space-y-4">
 			<div class="space-y-1.5">
 				<Label for="edit-slot-to" class="text-sm font-semibold text-slate-700">ถึง</Label>
-				<Input
+				<TimePicker
 					id="edit-slot-to"
-					type="time"
 					bind:value={editTo}
-					class="h-10 rounded-lg tabular-nums shadow-2xs"
+					class="!h-10 border-input bg-white tabular-nums shadow-2xs"
 				/>
 			</div>
 			<div class="space-y-1.5">
