@@ -307,6 +307,37 @@ describe('GET /api/back-office/donations (pending intake queue)', () => {
 			expect(body.unreadable_shelters).toEqual(['SH001']);
 		});
 
+		const TIMEOUT = () => Promise.reject(new DOMException('timed out', 'TimeoutError'));
+		const CUT_OFF = () => Promise.resolve({ status: 200, data: null });
+		const breaking = (outcome: () => Promise<never> | Promise<unknown>, ...codes: string[]) => {
+			failing();
+			const read = vi.mocked(adminRaw).getMockImplementation()!;
+			vi.mocked(adminRaw).mockImplementation((path, ...rest) =>
+				codes.some((code) => path.startsWith(`/shelter_${code}/`))
+					? (outcome() as ReturnType<typeof adminRaw>)
+					: read(path, ...rest)
+			);
+		};
+
+		describe.each([
+			['times out', TIMEOUT],
+			['is cut off halfway', CUT_OFF]
+		])('when a read %s', (_label, outcome) => {
+			it('still lists the other shelters and names the missing one', async () => {
+				breaking(outcome, 'sh001');
+				const response = await GET(event());
+				expect(response.status).toBe(200);
+				const body = await response.json();
+				expect(body.donations).toHaveLength(1);
+				expect(body.unreadable_shelters).toEqual(['SH001']);
+			});
+
+			it.each(['', '?shelter_code=SH001'])('answers 502 when nothing was read (%s)', async (q) => {
+				breaking(outcome, 'sh001', 'sh002');
+				expect((await GET(event(q))).status).toBe(502);
+			});
+		});
+
 		it('names no shelter when every one was read', async () => {
 			failing();
 			expect((await (await GET(event())).json()).unreadable_shelters).toEqual([]);

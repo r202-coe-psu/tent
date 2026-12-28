@@ -131,9 +131,13 @@ export const GET: RequestHandler = async ({ request, url }) => {
 					? await findDonationsByStatus(shelterDb(code), status)
 					: await fetchDocsStrict<PublicDonationDoc>(shelterDb(code), 'donation:');
 			} catch (e) {
-				if (!(e instanceof CouchReadError)) throw e;
 				unreadable.push(code);
-				if (unreadable.length === codes.length) throw e;
+				if (unreadable.length === codes.length) {
+					// A timeout or a dropped connection is a failed read too, not a server error.
+					throw e instanceof CouchReadError
+						? e
+						: new CouchReadError(shelterDb(code), 'donation:', 0, { cause: e });
+				}
 				continue;
 			}
 			for (const d of donations) {

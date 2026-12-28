@@ -26,8 +26,8 @@ export async function fetchDocs<T>(dbName: string, prefix: string): Promise<T[]>
 /** A CouchDB read that failed for a reason other than "database does not exist". */
 export class CouchReadError extends Error {
 	readonly status: number;
-	constructor(dbName: string, prefix: string, status: number) {
-		super(`CouchDB read failed (${status}) for ${dbName}/${prefix}`);
+	constructor(dbName: string, prefix: string, status: number, options?: ErrorOptions) {
+		super(`CouchDB read failed (${status}) for ${dbName}/${prefix}`, options);
 		this.name = 'CouchReadError';
 		this.status = status;
 	}
@@ -69,7 +69,8 @@ export async function fetchDocsStrict<T>(dbName: string, prefix: string): Promis
 		'GET'
 	);
 	if (res.status === 404) return [];
-	if (res.status >= 400) throw new CouchReadError(dbName, prefix, res.status);
+	// `adminRaw` gives `null` for a body cut off halfway: a failed read, not an empty database.
+	if (res.status >= 400 || res.data === null) throw new CouchReadError(dbName, prefix, res.status);
 	const rows = (res.data as { rows?: { doc: T }[] })?.rows ?? [];
 	return rows.map((r) => r.doc).filter(Boolean);
 }
@@ -94,8 +95,10 @@ export async function findDonationsByStatus(
 			...(bookmark ? { bookmark } : {})
 		});
 		if (res.status === 404) return [];
-		if (res.status >= 400) throw new CouchReadError(dbName, `donation (${status})`, res.status);
-		const page = (res.data as { docs?: PublicDonationDoc[]; bookmark?: string } | null) ?? {};
+		if (res.status >= 400 || res.data === null) {
+			throw new CouchReadError(dbName, `donation (${status})`, res.status);
+		}
+		const page = res.data as { docs?: PublicDonationDoc[]; bookmark?: string };
 		docs.push(...(page.docs ?? []));
 		const next = page.bookmark;
 		if ((page.docs ?? []).length < STATUS_PAGE_SIZE || !next || next === bookmark) return docs;
