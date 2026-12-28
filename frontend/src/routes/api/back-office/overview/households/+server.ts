@@ -15,7 +15,8 @@ export const GET: RequestHandler = async ({ request, url, fetch }) => {
 		const shelterCode = url.searchParams.get('shelter_code');
 		const q = url.searchParams.get('q');
 		const limitRaw = url.searchParams.get('limit');
-		const limit = limitRaw ? Math.min(Math.max(1, parseInt(limitRaw, 10)), 100) : 20;
+		// `|| 20`: a `limit` that is not a number would reach CouchDB as null and fail the search.
+		const limit = Math.min(Math.max(1, parseInt(limitRaw ?? '', 10) || 20), 100);
 
 		const items = await searchHouseholds(
 			{

@@ -421,35 +421,154 @@ type UnassignedList = {
 	offset: number;
 };
 
-/** FastAPI caps `limit` on the unassigned list at 200 (#1705). */
-const UNASSIGNED_PAGE_SIZE = 200;
-/** Stop after this many pages (10,000 households) so a bad `total` cannot loop forever. */
-const UNASSIGNED_MAX_PAGES = 50;
+type UnassignedMemberRows = {
+	items: Array<{
+		registration_id: string;
+		reserved_household_id: string;
+		registered_via: string;
+		created_at: string;
+		province?: string | null;
+		district?: string | null;
+		subdistrict?: string | null;
+		household_label?: string | null;
+		head_first_name: string;
+		head_last_name: string;
+		reserved_evacuee_id: string;
+		first_name: string;
+		last_name: string;
+		country: string;
+		birth_year?: number | null;
+		age?: number | null;
+	}>;
+	total: number;
+};
+type UnassignedResidenceCounts = {
+	items: Array<{
+		province?: string | null;
+		district?: string | null;
+		subdistrict?: string | null;
+		open_members: number;
+	}>;
+};
+
+/** The residence and text filters both unassigned reads take. */
+function unassignedParams(filters: OverviewFilters): URLSearchParams {
+	const qs = new URLSearchParams();
+	if (filters.residence_province) qs.set('province', filters.residence_province);
+	if (filters.residence_district) qs.set('district', filters.residence_district);
+	if (filters.residence_subdistrict) qs.set('subdistrict', filters.residence_subdistrict);
+	if (filters.q) qs.set('q', filters.q);
+	return qs;
+}
+
+/** `age_band` as the Buddhist-era birth years FastAPI filters on; mirrors `ageBandForBirthYear`. */
+export function birthYearParams(
+	band: NonNullable<OverviewFilters['age_band']>,
+	currentYear = new Date().getFullYear()
+): Record<string, string> {
+	const now = currentYear + 543;
+	const between = (youngest: number, oldest: number) => ({
+		birth_year_from: String(now - oldest),
+		birth_year_to: String(now - youngest)
+	});
+	switch (band) {
+		case '<1':
+			return between(0, 0);
+		case '1-5':
+			return between(1, 5);
+		case '6-11':
+			return between(6, 11);
+		case '12-19':
+			return between(12, 19);
+		case '20-59':
+			return between(20, 59);
+		case '60+':
+			return { birth_year_to: String(now - 60) };
+		default:
+			return { birth_year_from: String(now + 1), include_missing_birth_year: 'true' };
+	}
+}
+
+function unassignedListItem(row: UnassignedMemberRows['items'][number]): PreRegistrationListItem {
+	return {
+		id: `unassigned:${row.registration_id}:${row.reserved_evacuee_id}`,
+		source: 'unassigned',
+		display_name: displayName(row.first_name, row.last_name),
+		household_id: row.reserved_household_id,
+		household_name:
+			row.household_label?.trim() ||
+			`ครอบครัว ${displayName(row.head_first_name, row.head_last_name)}`,
+		province: row.province ?? null,
+		district: row.district ?? null,
+		subdistrict: row.subdistrict ?? null,
+		country: row.country ?? null,
+		birth_year: row.birth_year ?? null,
+		age: row.age ?? null,
+		age_band: ageBandForBirthYear(row.birth_year ?? null),
+		queue_status: 'unassigned',
+		stay_status: 'unassigned',
+		registered_via: row.registered_via ?? 'web',
+		shelter_code: null,
+		shelter_name: null,
+		registered_at: row.created_at,
+		profile_href: `/system-management/pre-registrations/unassigned/${encodeURIComponent(row.registration_id)}`,
+		registration_id: row.registration_id,
+		evacuee_id: row.reserved_evacuee_id
+	};
+}
+
+type UnassignedWindow = {
+	/** Unassigned rows that can appear on the page, newest first. */
+	rows: PreRegistrationListItem[];
+	total: number;
+	/** Newer unassigned rows left unread because they all sit above the page. */
+	skipped: number;
+	/** The requested offset, pulled back to the last page when it is past the end. */
+	offset: number;
+};
 
 /**
- * Every unassigned registration matching `params`, read page by page. The overview counts and
- * lists them in full, so one page would drop every household past the 200th (#1705). A failed
- * page fails the whole read: a partial list would pass for the real count (#1741).
+ * The slice of the unassigned queue the requested page needs when `boundCount` sheltered rows
+ * are sorted in with it. FastAPI cuts it in the database, so the whole queue is never read
+ * (#1815). A failed read throws: a partial list would pass for the real count (#1741).
  */
-async function fetchAllUnassigned(
+async function unassignedWindow(
+	filters: OverviewFilters,
 	fetchFn: FastapiFetch,
 	cookie: string | null,
-	params: URLSearchParams
-): Promise<UnassignedList['items']> {
-	const items: UnassignedList['items'] = [];
-	for (let page = 0; page < UNASSIGNED_MAX_PAGES; page++) {
-		const qs = new URLSearchParams(params);
-		qs.set('limit', String(UNASSIGNED_PAGE_SIZE));
-		qs.set('offset', String(page * UNASSIGNED_PAGE_SIZE));
-		const list = await fastapiJson<UnassignedList>(
+	boundCount: number
+): Promise<UnassignedWindow> {
+	const wanted =
+		filters.source !== 'bound' &&
+		!filters.shelter_code &&
+		matchesStayBucket('unassigned', filters.stay_bucket);
+	if (!wanted) {
+		const offset = clampOffset(boundCount, filters.offset, filters.limit);
+		return { rows: [], total: 0, skipped: 0, offset };
+	}
+
+	const read = async (offset: number): Promise<UnassignedWindow> => {
+		// At most `boundCount` sheltered rows can push an unassigned row down the merged list.
+		const skipped = Math.max(0, offset - boundCount);
+		const qs = unassignedParams(filters);
+		if (filters.household_id) qs.set('household_id', filters.household_id);
+		if (filters.country) qs.set('country', filters.country);
+		if (filters.age_band) {
+			for (const [k, v] of Object.entries(birthYearParams(filters.age_band))) qs.set(k, v);
+		}
+		qs.set('offset', String(skipped));
+		qs.set('limit', String(offset + filters.limit - skipped));
+		const res = await fastapiJson<UnassignedMemberRows>(
 			fetchFn,
 			cookie,
-			`/staff/v1/unassigned-registrations?${qs}`
+			`/staff/v1/unassigned-registrations/members?${qs}`
 		);
-		items.push(...list.items);
-		if (list.items.length < UNASSIGNED_PAGE_SIZE || items.length >= list.total) break;
-	}
-	return items;
+		return { rows: res.items.map(unassignedListItem), total: res.total, skipped, offset };
+	};
+
+	const first = await read(filters.offset);
+	const offset = clampOffset(boundCount + first.total, filters.offset, filters.limit);
+	return offset === filters.offset ? first : read(offset);
 }
 
 type UnassignedDetail = {
@@ -772,38 +891,38 @@ export async function buildOverviewOrigin(
 		province: string,
 		district: string | null,
 		subdistrict: string | null,
-		shelterCode: string | null
+		shelterCode: string | null,
+		people = 1
 	) => {
 		const key = `${province}|${district ?? ''}|${subdistrict ?? ''}|${shelterCode ?? ''}`;
 		const existing = bucketMap.get(key);
-		if (existing) existing.count += 1;
+		if (existing) existing.count += people;
 		else
 			bucketMap.set(key, {
 				province: province || 'ไม่ระบุ',
 				district,
 				subdistrict,
 				shelter_code: shelterCode,
-				count: 1
+				count: people
 			});
 	};
 
 	// Unassigned registrations have no shelter, so none can be hidden from or shown on public.
 	const publicVisibilityFiltered = filters.public_visibility && filters.public_visibility !== 'all';
 	if (filters.source !== 'bound' && !publicVisibilityFiltered) {
-		const qs = new URLSearchParams();
-		if (filters.residence_province) qs.set('province', filters.residence_province);
-		if (filters.residence_district) qs.set('district', filters.residence_district);
-		if (filters.residence_subdistrict) qs.set('subdistrict', filters.residence_subdistrict);
-		if (filters.q) qs.set('q', filters.q);
-		for (const item of await fetchAllUnassigned(fetchFn, cookie, qs)) {
-			for (let i = 0; i < item.open_member_count; i++) {
-				bump(
-					item.household.province ?? '',
-					item.household.district ?? null,
-					item.household.subdistrict ?? null,
-					null
-				);
-			}
+		const counts = await fastapiJson<UnassignedResidenceCounts>(
+			fetchFn,
+			cookie,
+			`/staff/v1/unassigned-registrations/residence-counts?${unassignedParams(filters)}`
+		);
+		for (const row of counts.items) {
+			bump(
+				row.province ?? '',
+				row.district ?? null,
+				row.subdistrict ?? null,
+				null,
+				row.open_members
+			);
 		}
 	}
 
@@ -914,10 +1033,18 @@ function boundItem(
  * Only valid when no filter needs per-row data the view does not carry. Returns null when a
  * shelter DB lacks the view (stale manifest) so the caller falls back to the full scan.
  */
+/**
+ * By instant, not by text: FastAPI leaves the fraction off a whole second, and `…00Z` sorts
+ * above `…00.500Z` as a string, which would reorder the queue against the database's own order.
+ */
+function newestFirst(a: string, b: string): number {
+	return (Date.parse(b) || 0) - (Date.parse(a) || 0);
+}
+
 async function boundPageFromView(
 	masters: ShelterMaster[],
 	filters: OverviewFilters,
-	unassigned: PreRegistrationListItem[]
+	unassignedFor: (boundCount: number) => Promise<UnassignedWindow>
 ): Promise<{ items: PreRegistrationListItem[]; total: number; offset: number } | null> {
 	const want = filters.offset + filters.limit;
 	const parts = await Promise.all(
@@ -939,6 +1066,8 @@ async function boundPageFromView(
 	if (parts.some((p) => p === null)) return null;
 	const ok = parts as { master: ShelterMaster; docs: EvacueeDoc[]; count: number }[];
 
+	const boundCount = ok.reduce((sum, p) => sum + p.count, 0);
+	const unassigned = await unassignedFor(boundCount);
 	type Candidate = {
 		at: string;
 		unassigned?: PreRegistrationListItem;
@@ -946,7 +1075,7 @@ async function boundPageFromView(
 		ev?: EvacueeDoc;
 	};
 	const candidates: Candidate[] = [
-		...unassigned.map((u) => ({ at: u.registered_at ?? '', unassigned: u })),
+		...unassigned.rows.map((u) => ({ at: u.registered_at ?? '', unassigned: u })),
 		...ok.flatMap((p) =>
 			p.docs.map((ev) => ({
 				at: ev.created_at ?? ev.current_stay?.since ?? '',
@@ -955,11 +1084,11 @@ async function boundPageFromView(
 			}))
 		)
 	];
-	candidates.sort((a, b) => b.at.localeCompare(a.at));
-	const total = unassigned.length + ok.reduce((sum, p) => sum + p.count, 0);
+	candidates.sort((a, b) => newestFirst(a.at, b.at));
+	const total = unassigned.total + boundCount;
 	// Clamping only ever lowers the offset, so the `want` docs fetched above still cover the page.
-	const offset = clampOffset(total, filters.offset, filters.limit);
-	const page = candidates.slice(offset, offset + filters.limit);
+	const { offset, skipped } = unassigned;
+	const page = candidates.slice(offset - skipped, offset - skipped + filters.limit);
 
 	const idsByShelter = new Map<string, string[]>();
 	for (const c of page) {
@@ -1001,60 +1130,8 @@ export async function buildPreRegistrationsList(
 	const masters = (await listShelterMasters()).map(migrate);
 	const filteredMasters = masters.filter((m) => matchesShelterGeo(m, filters));
 
-	if (
-		filters.source !== 'bound' &&
-		!filters.shelter_code &&
-		matchesStayBucket('unassigned', filters.stay_bucket)
-	) {
-		const qs = new URLSearchParams();
-		if (filters.residence_province) qs.set('province', filters.residence_province);
-		if (filters.residence_district) qs.set('district', filters.residence_district);
-		if (filters.residence_subdistrict) qs.set('subdistrict', filters.residence_subdistrict);
-		if (filters.q) qs.set('q', filters.q);
-		for (const reg of await fetchAllUnassigned(fetchFn, cookie, qs)) {
-			if (filters.household_id && reg.reserved_household_id !== filters.household_id) {
-				continue;
-			}
-			const hhLabel =
-				reg.household.label?.trim() ||
-				(reg.open_members[0]
-					? `ครอบครัว ${displayName(reg.open_members[0].first_name, reg.open_members[0].last_name)}`
-					: 'ครอบครัวไม่ระบุชื่อ');
-			for (const member of reg.open_members) {
-				const band = ageBandForBirthYear(member.birth_year ?? null);
-				if (filters.age_band && band !== filters.age_band) continue;
-				if (
-					filters.country &&
-					(member.country || '').toUpperCase() !== filters.country.toUpperCase()
-				) {
-					continue;
-				}
-				items.push({
-					id: `unassigned:${reg.id}:${member.reserved_evacuee_id}`,
-					source: 'unassigned',
-					display_name: displayName(member.first_name, member.last_name),
-					household_id: reg.reserved_household_id,
-					household_name: hhLabel,
-					province: reg.household.province ?? null,
-					district: reg.household.district ?? null,
-					subdistrict: reg.household.subdistrict ?? null,
-					country: member.country ?? null,
-					birth_year: member.birth_year ?? null,
-					age: member.age ?? null,
-					age_band: band,
-					queue_status: 'unassigned',
-					stay_status: 'unassigned',
-					registered_via: reg.registered_via ?? 'web',
-					shelter_code: null,
-					shelter_name: null,
-					registered_at: reg.created_at,
-					profile_href: `/system-management/pre-registrations/unassigned/${encodeURIComponent(reg.id)}`,
-					registration_id: reg.id,
-					evacuee_id: member.reserved_evacuee_id
-				});
-			}
-		}
-	}
+	const unassignedFor = (boundCount: number) =>
+		unassignedWindow(filters, fetchFn, cookie, boundCount);
 
 	const fastPathOk =
 		filters.source !== 'unassigned' &&
@@ -1067,7 +1144,7 @@ export async function buildPreRegistrationsList(
 		!filters.residence_district &&
 		!filters.residence_subdistrict;
 	if (fastPathOk) {
-		const fast = await boundPageFromView(filteredMasters, filters, items);
+		const fast = await boundPageFromView(filteredMasters, filters, unassignedFor);
 		if (fast) {
 			return preRegistrationsListPayloadSchema.parse({
 				items: fast.items,
@@ -1115,10 +1192,13 @@ export async function buildPreRegistrationsList(
 		}
 	}
 
-	items.sort((a, b) => (b.registered_at ?? '').localeCompare(a.registered_at ?? ''));
-	const total = items.length;
-	const offset = clampOffset(total, filters.offset, filters.limit);
-	const page = items.slice(offset, offset + filters.limit);
+	const unassigned = await unassignedFor(items.length);
+	const total = items.length + unassigned.total;
+	const merged = [...unassigned.rows, ...items].sort((a, b) =>
+		newestFirst(a.registered_at ?? '', b.registered_at ?? '')
+	);
+	const { offset, skipped } = unassigned;
+	const page = merged.slice(offset - skipped, offset - skipped + filters.limit);
 	return preRegistrationsListPayloadSchema.parse({
 		items: page,
 		total,
@@ -1256,6 +1336,35 @@ export interface SearchHouseholdsOptions {
 	limit?: number;
 }
 
+const HOUSEHOLD_SEARCH_FIELDS = [
+	'label',
+	'province',
+	'district',
+	'subdistrict',
+	'address_no',
+	'_id'
+] as const;
+
+/**
+ * Households whose label, address or id holds every word of `q`. CouchDB does the filtering
+ * (#1814): filtering after a read with a `limit` left out every household past that limit.
+ */
+function householdSelector(q: string): Record<string, unknown> {
+	const words = q.split(/\s+/).filter(Boolean);
+	const selector: Record<string, unknown> = {
+		type: 'household',
+		// Scan the household docs only, not every evacuee and movement in the shelter.
+		_id: { $gt: 'household:', $lt: 'household:\ufff0' }
+	};
+	if (words.length > 0) {
+		selector.$and = words.map((word) => {
+			const $regex = `(?i)${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`;
+			return { $or: HOUSEHOLD_SEARCH_FIELDS.map((field) => ({ [field]: { $regex } })) };
+		});
+	}
+	return selector;
+}
+
 export async function searchHouseholds(
 	options: SearchHouseholdsOptions,
 	fetchFn: FastapiFetch,
@@ -1271,10 +1380,9 @@ export async function searchHouseholds(
 			throw new ServiceError('VALIDATION', 'shelter_code is required when scope is shelter');
 		}
 		const db = `shelter_${shelterCode.toLowerCase()}`;
-		const selector: Record<string, unknown> = { type: 'household' };
 		const res = await adminRaw(`/${db}/_find`, 'POST', {
-			selector,
-			limit: 200
+			selector: householdSelector(trimmedQ),
+			limit
 		});
 		if (res.status < 400 && res.data) {
 			const docs = ((res.data as { docs?: HouseholdDoc[] }).docs ?? []).filter(
@@ -1282,16 +1390,6 @@ export async function searchHouseholds(
 			);
 			for (const d of docs) {
 				const label = d.label?.trim() || 'ครอบครัวไม่ระบุชื่อ';
-				const addr = [d.province, d.district, d.subdistrict, d.address_no]
-					.filter(Boolean)
-					.join(' ');
-				if (trimmedQ) {
-					const match =
-						label.toLowerCase().includes(trimmedQ) ||
-						addr.toLowerCase().includes(trimmedQ) ||
-						d._id.toLowerCase().includes(trimmedQ);
-					if (!match) continue;
-				}
 				results.push({
 					id: d._id,
 					label,
@@ -1358,8 +1456,8 @@ export async function searchHouseholds(
 		const shelterPromises = masters.map(async (m) => {
 			const db = `shelter_${m.code.toLowerCase()}`;
 			const res = await adminRaw(`/${db}/_find`, 'POST', {
-				selector: { type: 'household' },
-				limit: 100
+				selector: householdSelector(trimmedQ),
+				limit
 			});
 			if (res.status >= 400 || !res.data) return [];
 			const docs = ((res.data as { docs?: HouseholdDoc[] }).docs ?? []).filter(
@@ -1373,16 +1471,6 @@ export async function searchHouseholds(
 			for (const { doc: d, shelterCode: code, shelterName: name } of items) {
 				if (seenIds.has(d._id)) continue;
 				const label = d.label?.trim() || 'ครอบครัวไม่ระบุชื่อ';
-				const addr = [d.province, d.district, d.subdistrict, d.address_no]
-					.filter(Boolean)
-					.join(' ');
-				if (trimmedQ) {
-					const match =
-						label.toLowerCase().includes(trimmedQ) ||
-						addr.toLowerCase().includes(trimmedQ) ||
-						d._id.toLowerCase().includes(trimmedQ);
-					if (!match) continue;
-				}
 				seenIds.add(d._id);
 				results.push({
 					id: d._id,

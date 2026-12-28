@@ -34,6 +34,7 @@ from .schemas import (
     UnassignedKioskPrepareResponse,
     UnassignedKioskRevertRequest,
     UnassignedKioskRevertResponse,
+    UnassignedMemberRowsResponse,
     UnassignedPhotoUploadResponse,
     UnassignedRegistrationClaimRequest,
     UnassignedRegistrationClaimResponse,
@@ -45,6 +46,7 @@ from .schemas import (
     UnassignedRegistrationSearchResponse,
     UnassignedRegistrationStatsResponse,
     UnassignedRegistrationStatusResponse,
+    UnassignedResidenceCountsResponse,
     UnassignedResidenceMatchRequest,
     UnassignedResidenceMatchResponse,
 )
@@ -279,6 +281,68 @@ async def unassigned_registration_stats(
     """SA-only open-queue counts for system overview KPIs."""
     response.headers["Cache-Control"] = "no-store"
     return await use_case.stats()
+
+
+@staff_router.get(
+    "/members",
+    response_model=UnassignedMemberRowsResponse,
+)
+async def list_unassigned_members(
+    response: Response,
+    q: str = Query(default=""),
+    province: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    subdistrict: str | None = Query(default=None),
+    household_id: str | None = Query(default=None),
+    country: str | None = Query(default=None),
+    birth_year_from: int | None = Query(default=None),
+    birth_year_to: int | None = Query(default=None),
+    include_missing_birth_year: bool = Query(default=False),
+    # High ceiling: merged with sheltered people, a deep page needs every row above it.
+    limit: int = Query(default=20, ge=1, le=100_000),
+    offset: int = Query(default=0, ge=0),
+    _session: StaffSession = Depends(require_system_admin),  # noqa: B008
+    use_case: UnassignedRegistrationsUseCase = Depends(  # noqa: B008
+        get_unassigned_registrations_use_case
+    ),
+) -> UnassignedMemberRowsResponse:
+    """SA-only page of open members for the system overview list."""
+    response.headers["Cache-Control"] = "no-store"
+    return await use_case.list_open_members(
+        q=q,
+        province=province,
+        district=district,
+        subdistrict=subdistrict,
+        household_id=household_id,
+        country=country,
+        birth_year_from=birth_year_from,
+        birth_year_to=birth_year_to,
+        include_missing_birth_year=include_missing_birth_year,
+        limit=limit,
+        offset=offset,
+    )
+
+
+@staff_router.get(
+    "/residence-counts",
+    response_model=UnassignedResidenceCountsResponse,
+)
+async def count_unassigned_by_residence(
+    response: Response,
+    q: str = Query(default=""),
+    province: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    subdistrict: str | None = Query(default=None),
+    _session: StaffSession = Depends(require_system_admin),  # noqa: B008
+    use_case: UnassignedRegistrationsUseCase = Depends(  # noqa: B008
+        get_unassigned_registrations_use_case
+    ),
+) -> UnassignedResidenceCountsResponse:
+    """SA-only open members per residence area for the system overview table."""
+    response.headers["Cache-Control"] = "no-store"
+    return await use_case.count_by_residence(
+        q=q, province=province, district=district, subdistrict=subdistrict
+    )
 
 
 @staff_router.get(

@@ -64,6 +64,8 @@ from .schemas import (
     UnassignedKioskPrepareResponse,
     UnassignedKioskRevertRequest,
     UnassignedKioskRevertResponse,
+    UnassignedMemberRow,
+    UnassignedMemberRowsResponse,
     UnassignedRegistrationClaimRequest,
     UnassignedRegistrationClaimResponse,
     UnassignedRegistrationCreateRequest,
@@ -76,6 +78,8 @@ from .schemas import (
     UnassignedRegistrationSearchResponse,
     UnassignedRegistrationStatsResponse,
     UnassignedRegistrationStatusResponse,
+    UnassignedResidenceCount,
+    UnassignedResidenceCountsResponse,
     UnassignedResidenceMatchHit,
     UnassignedResidenceMatchRequest,
     UnassignedResidenceMatchResponse,
@@ -667,13 +671,12 @@ class UnassignedRegistrationsUseCase:
     async def stats(self) -> UnassignedRegistrationStatsResponse:
         """Open-queue headcounts for SA overview KPIs."""
         try:
-            docs = await UnassignedRegistration.find({"status": "open"}).to_list()
+            registrations, members = await _queue_totals({"status": "open"})
         except (PyMongoError, ConnectionError, TimeoutError, OSError) as exc:
             raise _mongo_unavailable("stats") from exc
-        open_members = sum(1 for doc in docs for m in doc.members if m.status == "open")
         return UnassignedRegistrationStatsResponse(
-            open_registrations=len(docs),
-            open_members=open_members,
+            open_registrations=registrations,
+            open_members=members,
         )
 
     async def list_open(
@@ -687,46 +690,129 @@ class UnassignedRegistrationsUseCase:
         offset: int = 0,
     ) -> UnassignedRegistrationListResponse:
         """Paginated open Unassigned Registrations for SA overview (PII — SA gate)."""
+        match = _open_queue_filter(q, province, district, subdistrict)
         try:
             docs = (
-                await UnassignedRegistration.find({"status": "open"}).sort("-created_at").to_list()
+                await UnassignedRegistration.find(match)
+                .sort([("created_at", -1), ("_id", -1)])
+                .skip(offset)
+                .limit(limit)
+                .to_list()
             )
+            total, open_member_count = await _queue_totals(match)
         except (PyMongoError, ConnectionError, TimeoutError, OSError) as exc:
             raise _mongo_unavailable("list") from exc
 
-        query = q.strip()
-        filtered: list[UnassignedRegistration] = []
-        for doc in docs:
-            hh = doc.household
-            if province and (hh.province or "").strip() != province.strip():
-                continue
-            if district and (hh.district or "").strip() != district.strip():
-                continue
-            if subdistrict and (hh.subdistrict or "").strip() != subdistrict.strip():
-                continue
-            open_members = [m for m in doc.members if m.status == "open"]
-            open_pet_rows = _open_pets(doc)
-            if not open_members and not open_pet_rows:
-                continue
-            if query:
-                if not (
-                    _identity_keys_match(doc, query)
-                    or doc.id == query
-                    or any(_member_matches_query(m, query) for m in open_members)
-                ):
-                    continue
-            filtered.append(doc)
-
-        total = len(filtered)
-        open_member_count = sum(1 for doc in filtered for m in doc.members if m.status == "open")
-        page = filtered[offset : offset + limit]
-        items = [_list_item(doc) for doc in page]
         return UnassignedRegistrationListResponse(
-            items=items,
+            items=[_list_item(doc) for doc in docs],
             total=total,
             open_member_count=open_member_count,
             limit=limit,
             offset=offset,
+        )
+
+    async def list_open_members(
+        self,
+        *,
+        q: str = "",
+        province: str | None = None,
+        district: str | None = None,
+        subdistrict: str | None = None,
+        household_id: str | None = None,
+        country: str | None = None,
+        birth_year_from: int | None = None,
+        birth_year_to: int | None = None,
+        include_missing_birth_year: bool = False,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> UnassignedMemberRowsResponse:
+        """One page of open members, newest registration first, cut by the database (#1815)."""
+        match = _open_queue_filter(q, province, district, subdistrict)
+        if household_id:
+            match["$and"].append({"reserved_household_id": household_id})
+
+        member_match: dict = {"members.status": "open"}
+        if country:
+            member_match["members.country"] = {
+                "$regex": f"^{_escape_regex(country)}$",
+                "$options": "i",
+            }
+        year: dict = {}
+        if birth_year_from is not None:
+            year["$gte"] = birth_year_from
+        if birth_year_to is not None:
+            year["$lte"] = birth_year_to
+        if year:
+            born = {"members.birth_year": year}
+            member_match.update(
+                {"$or": [born, {"members.birth_year": None}]}
+                if include_missing_birth_year
+                else born
+            )
+
+        # The household label falls back to the first open member, filtered out or not.
+        head = {"$arrayElemAt": [_OPEN_MEMBERS, 0]}
+        members = [{"$unwind": "$members"}, {"$match": member_match}]
+        try:
+            collection = UnassignedRegistration.get_pymongo_collection()
+            page = await collection.aggregate(
+                [
+                    {"$match": match},
+                    {"$sort": {"created_at": -1, "_id": -1}},
+                    {"$set": {"head": head}},
+                    *members,
+                    {"$skip": offset},
+                    {"$limit": limit},
+                ]
+            )
+            rows = await page.to_list()
+            counted = await collection.aggregate([{"$match": match}, *members, {"$count": "total"}])
+            totals = await counted.to_list()
+        except (PyMongoError, ConnectionError, TimeoutError, OSError) as exc:
+            raise _mongo_unavailable("list_members") from exc
+
+        return UnassignedMemberRowsResponse(
+            items=[_member_row(row) for row in rows],
+            total=totals[0]["total"] if totals else 0,
+            limit=limit,
+            offset=offset,
+        )
+
+    async def count_by_residence(
+        self,
+        *,
+        q: str = "",
+        province: str | None = None,
+        district: str | None = None,
+        subdistrict: str | None = None,
+    ) -> UnassignedResidenceCountsResponse:
+        """Open members per province / district / subdistrict for the overview table (#1815)."""
+        try:
+            cursor = await UnassignedRegistration.get_pymongo_collection().aggregate(
+                [
+                    {"$match": _open_queue_filter(q, province, district, subdistrict)},
+                    {
+                        "$group": {
+                            "_id": {
+                                "province": "$household.province",
+                                "district": "$household.district",
+                                "subdistrict": "$household.subdistrict",
+                            },
+                            "open_members": {"$sum": {"$size": _OPEN_MEMBERS}},
+                        }
+                    },
+                    {"$match": {"open_members": {"$gt": 0}}},
+                ]
+            )
+            rows = await cursor.to_list()
+        except (PyMongoError, ConnectionError, TimeoutError, OSError) as exc:
+            raise _mongo_unavailable("count_by_residence") from exc
+
+        return UnassignedResidenceCountsResponse(
+            items=[
+                UnassignedResidenceCount(**row["_id"], open_members=row["open_members"])
+                for row in rows
+            ]
         )
 
     async def get_detail(self, registration_id: str) -> UnassignedRegistrationDetailResponse:
@@ -1796,6 +1882,97 @@ def _mongo_unavailable(action: str) -> HTTPException:
 
 def _escape_regex(value: str) -> str:
     return re.escape(value)
+
+
+_OPEN_MEMBERS = {"$filter": {"input": "$members", "cond": {"$eq": ["$$this.status", "open"]}}}
+
+
+def _open_queue_filter(
+    q: str, province: str | None, district: str | None, subdistrict: str | None
+) -> dict:
+    """Mongo filter for the overview's open queue: an open member or pet, residence and text."""
+    conditions: list[dict] = [
+        {"status": "open"},
+        {
+            "$or": [
+                {"members.status": "open"},
+                # A legacy pet row without a status counts as open.
+                {"household.pets": {"$elemMatch": {"status": {"$in": ["open", None]}}}},
+            ]
+        },
+    ]
+    residence = {"province": province, "district": district, "subdistrict": subdistrict}
+    for field, value in residence.items():
+        if value:
+            pattern = rf"^\s*{_escape_regex(value.strip())}\s*$"
+            conditions.append({f"household.{field}": {"$regex": pattern}})
+
+    query = q.strip()
+    if query:
+        compact = re.sub(r"[\s\-]+", "", query)
+        # The typed digits in order, whatever separators a stored number keeps between them.
+        digits = r"\D*".join(re.sub(r"\D", "", compact))
+        name = {"$regex": _escape_regex(query), "$options": "i"}
+        member: list[dict] = [
+            {"first_name": name},
+            {"last_name": name},
+            {"person_id.number": {"$regex": _escape_regex(compact), "$options": "i"}},
+        ]
+        if digits:
+            member += [{"phone": {"$regex": digits}}, {"person_id.number": {"$regex": digits}}]
+        hits: list[dict] = [
+            {"_id": query},
+            {"members": {"$elemMatch": {"status": "open", "$or": member}}},
+        ]
+        phone = normalize_phone(compact) if compact else ""
+        if phone:
+            hits.append({"open_phones": phone})
+        if compact.isdigit() and len(compact) == 13:
+            hits.append({"open_person_id_numbers": normalize_national_id(compact)})
+        conditions.append({"$or": hits})
+    return {"$and": conditions}
+
+
+async def _queue_totals(match: dict) -> tuple[int, int]:
+    """Registrations and open members under `match`, counted without loading them."""
+    cursor = await UnassignedRegistration.get_pymongo_collection().aggregate(
+        [
+            {"$match": match},
+            {
+                "$group": {
+                    "_id": None,
+                    "registrations": {"$sum": 1},
+                    "members": {"$sum": {"$size": _OPEN_MEMBERS}},
+                }
+            },
+        ]
+    )
+    rows = await cursor.to_list()
+    return (rows[0]["registrations"], rows[0]["members"]) if rows else (0, 0)
+
+
+def _member_row(row: dict) -> UnassignedMemberRow:
+    household = row.get("household") or {}
+    member = row["members"]
+    head = row.get("head") or member
+    return UnassignedMemberRow(
+        registration_id=row["_id"],
+        reserved_household_id=row["reserved_household_id"],
+        registered_via=row["registered_via"],
+        created_at=utc_z_isoformat(row["created_at"]),
+        province=household.get("province"),
+        district=household.get("district"),
+        subdistrict=household.get("subdistrict"),
+        household_label=household.get("label"),
+        head_first_name=head.get("first_name", ""),
+        head_last_name=head.get("last_name") or "",
+        reserved_evacuee_id=member["reserved_evacuee_id"],
+        first_name=member["first_name"],
+        last_name=member.get("last_name") or "",
+        country=member.get("country") or "THAILAND",
+        birth_year=member.get("birth_year"),
+        age=member.get("age"),
+    )
 
 
 def _open_member_search_filter(query: str) -> dict:
