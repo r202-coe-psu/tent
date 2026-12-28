@@ -2,7 +2,7 @@
  * Read query hooks for Distribution entities and live calculations.
  */
 
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, hashKey } from '@tanstack/svelte-query';
 import { distributionKeys } from './keys';
 import {
 	type MaybeGetter,
@@ -32,7 +32,11 @@ import {
 	type BulkReturnPoolOverviewQuery
 } from '../food-supplies/bulk-return-pool-v3-read';
 import { listBulkReturnPoolMissedLoanRefs } from '../food-supplies/bulk-return-pool-v3-missed-loans';
-import { listItemDistributions } from '../../data/food-supplies/item-distributions';
+import {
+	getItemDistributionTotals,
+	listItemRecipientsAmong,
+	type ItemRecipient
+} from '../../data/food-supplies/item-distributions';
 import type {
 	RequisitionTicketListFilter,
 	DistributionLogListFilter,
@@ -474,26 +478,53 @@ export const useReturnOperationState = (
 	});
 
 /**
- * The non-voided `distribution_log` rows of `itemIds`. Reads every `distribution_log` of the shelter, so
- * it is deliberately NOT under the `logs` prefix: the live query would refetch it on each
- * distribution. It reloads when the tab opens or the stale time passes; a reload refreshes it sooner.
+ * Units of each of `itemIds` handed out in the shelter. Deliberately NOT under the `logs` prefix:
+ * the page is not live (CR-236), and the live query would refetch it on each distribution. It
+ * reloads when the tab opens or the stale time passes.
  */
-export function useItemDistributions(
+export function useItemDistributionTotals(
 	itemIds: MaybeGetter<readonly string[]>,
 	enabled: MaybeGetter<boolean> = true,
 	shelterCode?: MaybeGetter<string | undefined>
 ) {
 	return createQuery(() => {
-		const ids = toValue(itemIds);
+		const ids = [...toValue(itemIds)].sort();
 		const code = resolveShelterCode(toValue(shelterCode ?? undefined));
 		return {
-			queryKey: [
-				...distributionKeys.shelter(code),
-				'item-distributions',
-				[...ids].sort().join(',')
-			] as const,
-			queryFn: () => listItemDistributions(code, ids),
+			queryKey: distributionKeys.itemTotals(code, ids),
+			queryFn: () => getItemDistributionTotals(code, ids),
 			enabled: toValue(enabled)
+		};
+	});
+}
+
+/**
+ * Who among `recipientIds` received each of `itemIds`. Not live, like
+ * {@link useItemDistributionTotals}. When only the people change (someone checks in), the last
+ * answer stays up until the new one arrives; another shelter or item list starts from loading.
+ */
+export function useItemRecipientsAmong(
+	itemIds: MaybeGetter<readonly string[]>,
+	recipientIds: MaybeGetter<readonly string[]>,
+	enabled: MaybeGetter<boolean> = true,
+	shelterCode?: MaybeGetter<string | undefined>
+) {
+	return createQuery(() => {
+		const ids = [...toValue(itemIds)].sort();
+		const people = [...toValue(recipientIds)].sort();
+		const code = resolveShelterCode(toValue(shelterCode ?? undefined));
+		const sameItems = hashKey(distributionKeys.itemRecipientsAll(code, ids));
+		return {
+			queryKey: distributionKeys.itemRecipients(code, ids, people),
+			queryFn: () => listItemRecipientsAmong(code, ids, people),
+			enabled: toValue(enabled),
+			placeholderData: (
+				previous: ItemRecipient[] | undefined,
+				previousQuery: { queryKey: readonly unknown[] } | undefined
+			) =>
+				previousQuery && hashKey(previousQuery.queryKey.slice(0, -1)) === sameItems
+					? previous
+					: undefined
 		};
 	});
 }

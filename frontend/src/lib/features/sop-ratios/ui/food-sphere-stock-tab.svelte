@@ -2,6 +2,7 @@
 	import { SvelteSet, SvelteMap } from 'svelte/reactivity';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import { Button } from '$lib/components/ui/button/index.js';
+	import { Skeleton } from '$lib/components/ui/skeleton';
 	import { useItemMasters, formatUnit, useUnitsOfMeasure } from '$lib/features/catalog';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { useSupplyItems } from '$lib/features/supply';
@@ -98,6 +99,17 @@
 	const volunteerCount = $derived(peopleQuery.data?.volunteers ?? 0);
 	const effectiveOccupancy = $derived(evacueeCount + staffCount + volunteerCount);
 	const peopleBaseFailed = $derived(peopleQuery.isError);
+	const evacueesUnknown = $derived(!peopleQuery.data && occupancy <= 0 && !occupancyQuery.data);
+	// Both sources read the same view. With neither, the table would size every need for 0 people.
+	const evacueesFailed = $derived.by(() => {
+		// Read both every time: TanStack never reports a change of a field that was not read.
+		const failures = [peopleQuery.isError, occupancyQuery.isError];
+		return evacueesUnknown && !failures.includes(false);
+	});
+	// The evacuees are known, the staff and volunteers are not.
+	const peopleBaseLow = $derived(peopleBaseFailed && !evacueesUnknown);
+	const PEOPLE_BASE_WARNING =
+		'โหลดจำนวนเจ้าหน้าที่และอาสาสมัครไม่สำเร็จ ฐานคำนวณนี้ต่ำกว่าความเป็นจริง';
 
 	const isLoading = $derived(
 		itemMastersQuery.isLoading ||
@@ -106,7 +118,8 @@
 			ledgerQuery.isLoading ||
 			standardsQuery.isLoading ||
 			reqGroupsQuery.isLoading ||
-			policiesQuery.isLoading
+			policiesQuery.isLoading ||
+			(evacueesUnknown && !evacueesFailed)
 	);
 
 	// ─── Filters & Search State ───────────────────────────────────────────────
@@ -177,6 +190,12 @@
 		return Array.from(map.values());
 	});
 
+	class PeopleUnavailableError extends Error {
+		constructor() {
+			super('โหลดจำนวนคนในศูนย์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+		}
+	}
+
 	// Build raw table calculation
 	const tableData = $derived.by(() => {
 		const balance = balanceQuery.data ?? new Map<string, string>();
@@ -190,6 +209,7 @@
 		try {
 			if (standardsQuery.error instanceof InvalidRatioQtyError) throw standardsQuery.error;
 			if (reqGroupsQuery.error instanceof InvalidRatioQtyError) throw reqGroupsQuery.error;
+			if (evacueesFailed) throw new PeopleUnavailableError();
 			return {
 				error: null as string | null,
 				...buildFoodSphereTable({
@@ -203,10 +223,16 @@
 				})
 			};
 		} catch (e) {
-			if (!(e instanceof InvalidStockQtyError) && !(e instanceof InvalidRatioQtyError)) throw e;
+			if (
+				!(e instanceof InvalidStockQtyError) &&
+				!(e instanceof InvalidRatioQtyError) &&
+				!(e instanceof PeopleUnavailableError)
+			) {
+				throw e;
+			}
 			return {
 				error:
-					e instanceof InvalidRatioQtyError
+					e instanceof InvalidRatioQtyError || e instanceof PeopleUnavailableError
 						? e.message
 						: `ข้อมูลสต็อกของ ${allItems.find((i) => i._id === e.itemId)?.name ?? e.itemId} อ่านค่าไม่ได้`,
 				groups: [] as FoodSphereTableGroup[],
@@ -225,7 +251,7 @@
 	// Toast once per distinct error message, not on every recompute.
 	let lastErrorShown: string | null = null;
 	$effect(() => {
-		const message = tableData.error;
+		const message = tableData.error ?? (peopleBaseLow ? PEOPLE_BASE_WARNING : null);
 		if (message !== lastErrorShown) {
 			lastErrorShown = message;
 			if (message) toast.error(message);
@@ -473,9 +499,13 @@
 						<span class="text-sm font-semibold text-slate-700">{card.label}</span>
 						<card.icon class="h-4 w-4 shrink-0 {card.iconClass}" aria-hidden="true" />
 					</span>
-					<span class="text-2xl font-bold tabular-nums xl:text-3xl {card.numberClass}">
-						{card.count}
-					</span>
+					{#if isLoading}
+						<Skeleton class="h-8 w-10" />
+					{:else}
+						<span class="text-2xl font-bold tabular-nums xl:text-3xl {card.numberClass}">
+							{card.count}
+						</span>
+					{/if}
 					<span class="text-xs text-slate-500">{card.hint}</span>
 				</button>
 			{/each}
@@ -574,9 +604,9 @@
 					<span aria-hidden="true" class="text-slate-400">·</span>
 					{@render peopleTotal()}
 				{/if}
-				{#if peopleBaseFailed}
+				{#if peopleBaseLow}
 					<span class="font-semibold text-red-700">
-						· โหลดจำนวนเจ้าหน้าที่และอาสาสมัครไม่สำเร็จ ฐานคำนวณนี้ต่ำกว่าความเป็นจริง
+						· {PEOPLE_BASE_WARNING}
 					</span>
 				{/if}
 			</p>

@@ -8,6 +8,7 @@ import {
 	parseQty,
 	persistQty,
 	qtyAbs,
+	qtyFromUnits,
 	qtyGte,
 	qtyGt,
 	qtyNeg,
@@ -32,6 +33,20 @@ describe('persistQty / parseQty', () => {
 	it('emits compact strings without forced padding', () => {
 		expect(persistQty('15')).toBe('15');
 		expect(persistQty('7.5')).toBe('7.5');
+	});
+});
+
+describe('qtyFromUnits (CR-281)', () => {
+	it('turns a whole number of 1/10,000 units back into a qty string', () => {
+		expect(qtyFromUnits(125000)).toBe('12.5');
+		expect(qtyFromUnits(1)).toBe('0.0001');
+		expect(qtyFromUnits(0)).toBe('0');
+		// 0.1 + 0.2 summed by the view as integers.
+		expect(qtyFromUnits(1000 + 2000)).toBe('0.3');
+	});
+
+	it('stays exact at the size the CR allows (~9 × 10^11 units per item)', () => {
+		expect(qtyFromUnits(9_007_199_254_740_991)).toBe('900719925474.0991');
 	});
 });
 

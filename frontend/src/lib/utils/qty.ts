@@ -56,6 +56,14 @@ export function parseQtyInputStrict(raw: string): string | null {
 	return value.toFixed();
 }
 
+/**
+ * A quantity a CouchDB view summed as a whole number of 1/10,000 units (CR-281), back to a
+ * persist string: `125000` → `"12.5"`.
+ */
+export function qtyFromUnits(units: number): string {
+	return persistQty(parseQty(units).div(10 ** QTY_DECIMALS));
+}
+
 /** Round to qty scale and return persist string. */
 export function roundQty(value: QtyValue): string {
 	return persistQty(value);

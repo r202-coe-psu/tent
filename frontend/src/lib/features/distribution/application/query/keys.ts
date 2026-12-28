@@ -27,6 +27,17 @@ export const distributionKeys = {
 	/** Under `logs` so `invalidateDistributionLogs` refreshes it too (#1154). */
 	recipientsLogs: (shelterCode: string, recipientIds: readonly string[]) =>
 		[...distributionKeys.shelter(shelterCode), 'logs', 'recipients', [...recipientIds]] as const,
+	/** NOT under `logs`: the one-time item tab is not live (CR-236). */
+	itemTotals: (shelterCode: string, itemIds: readonly string[]) =>
+		[...distributionKeys.shelter(shelterCode), 'item-totals', [...itemIds]] as const,
+	/** Every recipient set of one item list. NOT under `logs`, like `itemTotals`. */
+	itemRecipientsAll: (shelterCode: string, itemIds: readonly string[]) =>
+		[...distributionKeys.shelter(shelterCode), 'item-recipients', [...itemIds]] as const,
+	itemRecipients: (
+		shelterCode: string,
+		itemIds: readonly string[],
+		recipientIds: readonly string[]
+	) => [...distributionKeys.itemRecipientsAll(shelterCode, itemIds), [...recipientIds]] as const,
 	log: (shelterCode: string, logId: string) =>
 		[...distributionKeys.shelter(shelterCode), 'log', logId] as const,
 	bulkPools: (shelterCode: string, filter?: BulkReturnPoolListFilter) =>

@@ -461,7 +461,7 @@ describe('SHELTER_DASHBOARD_VIEWS Map Functions', () => {
 	});
 
 	it('ships occupancy_by_zone in the view manifest (CR-226)', () => {
-		expect(SHELTER_VIEW_MANIFEST.version).toBe(14);
+		expect(SHELTER_VIEW_MANIFEST.version).toBe(15);
 		expect(Object.keys(SHELTER_VIEW_MANIFEST.views)).toContain('occupancy_by_zone');
 	});
 

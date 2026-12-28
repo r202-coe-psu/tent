@@ -393,6 +393,7 @@ export {
 export type { PeopleRepository, EvacueeFilters, HouseholdFilters } from './data/people.repository';
 export { peopleRepository, isRegistrationCompensationIncomplete } from './data/people.remote';
 export type { EvacueeNameRecord } from './data/evacuee-names.remote';
+export { countInShelterEvacuees, listInShelterEvacueeIds } from './data/in-shelter.remote';
 export { getShelterCode, getShelterDb } from '$lib/db/shelter';
 
 // Application — TanStack Query hooks + changes-feed live-query wiring
