@@ -31,7 +31,7 @@ interface QueryLike<T> {
 
 /**
  * Combine the queries one section needs. Data already on screen stays when a later refresh fails;
- * the header tells how old it is.
+ * `refreshFailed` then warns that it may be old.
  */
 function section<Q extends Record<string, QueryLike<unknown>>, T>(
 	queries: Q,
@@ -170,8 +170,10 @@ export function useShelterOverview(input: {
 		section({ incoming: q.incomingStock }, ({ incoming }) => incomingByItem(incoming))
 	);
 
-	const polled = $derived([q.occupancy, q.donations]);
-	const refreshFailed = $derived(polled.some((query) => query.isError && query.data !== undefined));
+	/** Something on screen is old: a query that had loaded failed to refresh (FR-MCR-73). */
+	const refreshFailed = $derived(
+		Object.values(q).some((query) => query.isError && query.data !== undefined)
+	);
 
 	return {
 		get now() {

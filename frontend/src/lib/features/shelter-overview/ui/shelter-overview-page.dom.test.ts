@@ -222,6 +222,34 @@ describe('centre overview page (CR-267 §10)', () => {
 		);
 	});
 
+	it.each([
+		'mealSessions',
+		'mealPlans',
+		'mealServices',
+		'mealReceipts',
+		'jobs',
+		'assignments',
+		'tickets',
+		'referrals',
+		'ledger',
+		'supplyItems',
+		'itemMasters',
+		'itemCategories',
+		'thresholdOverrides',
+		'donations'
+	])('warns when %s keeps its old data after a failed refresh', (key) => {
+		setQueries({ [key]: { ...ok([]), isError: true } });
+		render();
+		expect(text(document.querySelector('[role="status"]'))).toContain('กำลังแสดงข้อมูลเดิม');
+		expect(text(document.body)).not.toContain('โหลดข้อมูลไม่สำเร็จ');
+	});
+
+	it('leaves a section that never loaded to say so itself', () => {
+		setQueries({ tickets: failed() });
+		render();
+		expect(document.querySelector('[role="status"]')).toBeNull();
+	});
+
 	it('lists the short shifts in a read-only popup that links to the assignment page', async () => {
 		setQueries({
 			jobs: ok([{ _id: 'job:J1', title: 'ครัวกลาง', status: 'open', shifts: [shift()] }])
