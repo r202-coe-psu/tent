@@ -1,7 +1,11 @@
 <script lang="ts">
+	import AlertCircle from '@lucide/svelte/icons/alert-circle';
 	import House from '@lucide/svelte/icons/house';
 	import HouseHeart from '@lucide/svelte/icons/house-heart';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import RotateCw from '@lucide/svelte/icons/rotate-cw';
+	import * as Alert from '$lib/components/ui/alert/index.js';
+	import { Button } from '$lib/components/ui/button/index.js';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import {
@@ -19,6 +23,8 @@
 		evacuee,
 		household,
 		members,
+		retrying = false,
+		onRetry,
 		zones,
 		readonly,
 		memberHref,
@@ -28,6 +34,9 @@
 		household: Household | null;
 		/** Every member of the household (head included), already sorted; undefined = the read failed. */
 		members: Evacuee[] | undefined;
+		/** A retry of the failed read is running. */
+		retrying?: boolean;
+		onRetry: () => void;
 		zones: { code: string; name?: string }[] | undefined;
 		readonly: boolean;
 		/** Profile URL of one member (route-specific). */
@@ -123,7 +132,20 @@
 		</div>
 
 		{#if !members}
-			<p role="alert" class="m-0 text-sm text-[#B91C1C]">{t.membersFailed}</p>
+			<Alert.Root variant="destructive" class="md:has-[>svg]:grid-cols-[auto_1fr_auto]">
+				<AlertCircle />
+				<Alert.Title>{t.errorTitle}</Alert.Title>
+				<Alert.Description>{t.membersFailed}</Alert.Description>
+				<Button
+					variant="outline"
+					class="col-span-full mt-2 h-11 w-full gap-2 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:mt-0 md:w-auto md:self-center"
+					disabled={retrying}
+					onclick={onRetry}
+				>
+					<RotateCw class={retrying ? 'animate-spin' : ''} aria-hidden="true" />
+					{t.retry}
+				</Button>
+			</Alert.Root>
 		{/if}
 
 		<ul class="m-0 flex list-none flex-col gap-2 p-0">

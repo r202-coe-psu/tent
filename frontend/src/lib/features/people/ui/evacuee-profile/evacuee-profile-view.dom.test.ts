@@ -391,6 +391,34 @@ describe('EvacueeProfileView household members (#1780)', () => {
 		expect(text).not.toContain('0 members');
 	});
 
+	const retryButton = () =>
+		[...document.body.querySelectorAll<HTMLButtonElement>('[role="alert"] button')].find((b) =>
+			b.textContent?.includes('Retry')
+		);
+
+	it('loads the members again when Retry is pressed', async () => {
+		const refetch = vi.fn();
+		await openFamilyTab({ data: undefined, isError: true, isFetched: true, refetch });
+		expect(retryButton()?.disabled).toBe(false);
+		retryButton()!.click();
+		expect(refetch).toHaveBeenCalledOnce();
+	});
+
+	it('keeps the page and the error box while a failed first load is retried', async () => {
+		// TanStack puts a query with no data back to pending on refetch, so isError is false here.
+		const text = await openFamilyTab({
+			data: undefined,
+			isError: false,
+			isPending: true,
+			isLoading: true,
+			isFetching: true,
+			isFetched: true
+		});
+		expect(text).toContain('Could not load the member list');
+		expect(text).not.toContain('0 members');
+		expect(retryButton()?.disabled).toBe(true);
+	});
+
 	it('keeps the members already loaded when only a refresh failed', async () => {
 		const text = await openFamilyTab({ data: [evacuee], isError: true });
 		expect(text).toContain('1 members');

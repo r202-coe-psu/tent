@@ -51,7 +51,8 @@ function renderMembers(
 				zones: [{ code: 'B-12', name: 'อาคาร B ห้อง 12' }],
 				readonly: over.readonly ?? false,
 				memberHref: (id: string) => `/people/${encodeURIComponent(id)}`,
-				onOpenEdit: () => {}
+				onOpenEdit: () => {},
+				onRetry: () => {}
 			}
 		}).body;
 	} finally {
