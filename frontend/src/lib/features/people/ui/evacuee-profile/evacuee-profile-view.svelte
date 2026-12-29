@@ -340,6 +340,12 @@
 			(screening !== null && screening.symptoms.length > 0) ||
 			medical?.track === 'fast_track'
 	);
+	// Retrying a failed first load puts the query back to pending, so isError alone would drop the failure.
+	const householdMembersFailed = $derived(
+		!householdMembersQuery.data &&
+			(householdMembersQuery.isError ||
+				(householdMembersQuery.isPending && householdMembersQuery.isFetched))
+	);
 	const householdMembers = $derived.by(() => {
 		if (!evacuee?.household_id || !householdMembersQuery.data) return [];
 		const headId = household?.head_evacuee_id ?? null;
@@ -418,7 +424,7 @@
 	const isLoading = $derived(
 		evacueeQuery.isLoading ||
 			householdQuery.isLoading ||
-			householdMembersQuery.isLoading ||
+			(householdMembersQuery.isLoading && !householdMembersFailed) ||
 			medicalQuery.isLoading ||
 			screeningsQuery.isLoading ||
 			movementsQuery.isLoading ||
@@ -1100,7 +1106,9 @@
 								<EvacueeProfileHouseholdMembers
 									{evacuee}
 									{household}
-									members={householdMembers}
+									members={householdMembersFailed ? undefined : householdMembers}
+									retrying={householdMembersQuery.isFetching}
+									onRetry={() => householdMembersQuery.refetch()}
 									zones={shelterZones}
 									readonly={profileReadonly}
 									memberHref={memberProfileHref}
@@ -1242,7 +1250,7 @@
 				show={showHouseholdModal}
 				{evacuee}
 				households={householdsQuery.data ?? []}
-				memberCount={householdMembers.length}
+				memberCount={householdMembersFailed ? undefined : householdMembers.length}
 				onClose={() => (showHouseholdModal = false)}
 				onSave={saveHousehold}
 			/>
