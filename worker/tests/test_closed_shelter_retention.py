@@ -281,6 +281,12 @@ async def test_retention_cycle_reads_the_months_from_registry_config(db: None) -
         "retention_months_after_close": 1200,
     }
 
+    async def no_users(_database: str):
+        return
+        yield
+
+    couch.iter_all_docs = no_users  # role-grant sweep: empty ``_users``
+
     with (
         patch("worker.retention.job.expire_declared_donations", new_callable=AsyncMock),
         patch(

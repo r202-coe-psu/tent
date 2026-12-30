@@ -19,7 +19,10 @@ export interface ConsentBlockOptions {
 	initialSearchVisible?: boolean;
 }
 
-export type ConsentGate = { kind: 'decided'; decision: ConsentDecision } | { kind: 'needs-main' };
+export type ConsentMissing = 'main' | 'health';
+
+export type ConsentGate =
+	{ kind: 'decided'; decision: ConsentDecision } | { kind: `needs-${ConsentMissing}` };
 
 export class ConsentBlockState {
 	readonly channel: BlockChannel;
@@ -38,16 +41,24 @@ export class ConsentBlockState {
 		this.channel = options.channel;
 		this.caps = SURFACE_CAPS[options.channel];
 		this.staff = options.staff ?? null;
-		this.searchVisible = options.initialSearchVisible ?? true;
+		this.full = this.caps.defaults.full;
+		this.health = this.caps.defaults.health;
+		this.searchVisible = options.initialSearchVisible ?? this.caps.defaults.searchVisible;
 	}
 
 	get showsVerbal(): boolean {
 		return this.caps.verbal && this.staff !== null;
 	}
 
-	/** FR-11: C1 is required on every channel. */
+	/** The first required consent still unticked. C1 comes first because it locks the others. */
+	get missing(): ConsentMissing | null {
+		if (!this.full) return 'main';
+		if (this.caps.healthRequired && !this.health) return 'health';
+		return null;
+	}
+
 	get canConfirm(): boolean {
-		return this.full;
+		return this.missing === null;
 	}
 
 	/** FR-17: ticks C1–C3; never C5, which only staff can attest. */
@@ -57,12 +68,9 @@ export class ConsentBlockState {
 		this.searchVisible = true;
 	}
 
-	discardsMedical(hasMedicalInput: boolean): boolean {
-		return hasMedicalInput && !(this.full && this.health);
-	}
-
 	confirm(now?: Date): ConsentGate {
-		if (!this.full) return { kind: 'needs-main' };
+		const missing = this.missing;
+		if (missing) return { kind: `needs-${missing}` };
 		const choice = {
 			mode: 'full' as const,
 			health: this.health,

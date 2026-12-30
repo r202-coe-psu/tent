@@ -17,18 +17,24 @@
 	<title>{t.documentTitle}</title>
 </svelte:head>
 
-<EvacueeProfilePage evacueeId={data.id}>
-	{#snippet backLink()}
-		<button
-			type="button"
-			onclick={() => {
-				const from = page.url.searchParams.get('from');
-				goto(resolve((from?.trim() || '/onsite/people') as '/onsite/people'));
-			}}
-			class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
-		>
-			<ArrowLeft class="size-4" />
-			<span>{t.back}</span>
-		</button>
-	{/snippet}
-</EvacueeProfilePage>
+<!-- ShelterNavbar is 52px whatever the root font size, but the layout variable counts it as 3.25rem. -->
+<div
+	class="contents"
+	style="--profile-sticky-top: calc(var(--registration-sticky-top) - 3.25rem + 52px)"
+>
+	<EvacueeProfilePage evacueeId={data.id}>
+		{#snippet backLink()}
+			<button
+				type="button"
+				onclick={() => {
+					const from = page.url.searchParams.get('from');
+					goto(resolve((from?.trim() || '/onsite/people') as '/onsite/people'));
+				}}
+				class="inline-flex min-h-11 cursor-pointer items-center gap-1 self-start text-sm font-medium text-[#475569] transition-colors hover:text-[#0F172A]"
+			>
+				<ArrowLeft class="size-4" />
+				<span>{t.back}</span>
+			</button>
+		{/snippet}
+	</EvacueeProfilePage>
+</div>

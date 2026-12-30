@@ -12,7 +12,7 @@
 	import AuditZoneValue from './audit-zone-value.svelte';
 	import AuditImageValue from './audit-image-value.svelte';
 	import AuditMasterValue from './audit-master-value.svelte';
-	import { reasonOf } from './audit-event-view';
+	import { reasonOf, type AuditValueNamer } from './audit-event-view';
 
 	const VALUE_CLASS = 'px-2.5 py-2.5 align-top wrap-anywhere sm:px-4';
 
@@ -22,16 +22,19 @@
 	const isImageId = (value: unknown): value is string =>
 		typeof value === 'string' && value.startsWith('image:');
 
-	let { item }: { item: AuditEventView } = $props();
+	let { item, valueText }: { item: AuditEventView; valueText?: AuditValueNamer } = $props();
 </script>
 
 {#snippet changeValue(field: string, value: unknown)}
 	{@const masterType = auditMasterType(item.entity.type, field)}
+	{@const named = isEmpty(value) ? null : (valueText?.(field, value) ?? null)}
 	{@const nullText = auditNullText(item.entity.type, field)}
 	{#if isEmpty(value) && nullText}
 		{nullText}
 	{:else if isEmpty(value)}
 		<span class="font-normal text-slate-500">ไม่มีข้อมูล</span>
+	{:else if named !== null}
+		{named}
 	{:else if isImageId(value)}
 		<AuditImageValue imageId={value} shelterCode={item.shelter_code} />
 	{:else if auditIsZoneField(item.entity.type, field)}

@@ -1,5 +1,8 @@
 import type { AuditEventView } from '../domain/audit-query';
 
+/** Page-supplied text for one changed value; `null` falls back to the audit log's own text. */
+export type AuditValueNamer = (field: string, value: unknown) => string | null;
+
 /** `_id` is unique per database only, and a page mixes several. */
 export const keyOf = (item: AuditEventView) => `${item.shelter_code ?? ''}|${item._id}`;
 

@@ -255,7 +255,7 @@ describe('ShelterFormPage — five tabs, each saved on its own', () => {
 	it('shows one back link on a phone: the menu has its own, the page one is desktop-only', () => {
 		const pageBack = document.body.querySelector('[data-testid="shelter-page-back"]')!;
 		expect(pageBack.classList.contains('hidden')).toBe(true);
-		expect(pageBack.classList.contains('md:block')).toBe(true);
+		expect(pageBack.classList.contains('min-[641px]:block')).toBe(true);
 		const menu = document.body.querySelector('[data-testid="shelter-mobile-menu"]')!;
 		expect(menu.querySelectorAll('a').length).toBeGreaterThan(0);
 	});

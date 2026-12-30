@@ -8,14 +8,22 @@
 	import type { AuditEventView } from '../domain/audit-query';
 	import { auditEntityLabel, auditEventLabel } from '../domain/labels';
 	import AuditEventDetails from './audit-event-details.svelte';
-	import { actorLabel, shortIdOf } from './audit-event-view';
+	import { actorLabel, shortIdOf, type AuditValueNamer } from './audit-event-view';
 
 	/** `icon` is the round eye button of the table; it needs a `Tooltip.Provider` above it. */
 	let {
 		item,
 		class: className = '',
-		variant = 'text'
-	}: { item: AuditEventView; class?: string; variant?: 'text' | 'icon' } = $props();
+		variant = 'text',
+		hideEntity = false,
+		valueText
+	}: {
+		item: AuditEventView;
+		class?: string;
+		variant?: 'text' | 'icon';
+		hideEntity?: boolean;
+		valueText?: AuditValueNamer;
+	} = $props();
 </script>
 
 <Dialog.Root>
@@ -62,17 +70,19 @@
 				{auditEventLabel(item.event)}
 			</Dialog.Title>
 			<Dialog.Description class="space-y-0.5 wrap-anywhere text-slate-600">
-				<span class="block">
-					{auditEntityLabel(item.entity.type)}: {item.entity.label ?? item.entity.id}
-					{#if shortIdOf(item)}(รหัส {shortIdOf(item)}){/if}
-				</span>
+				{#if !hideEntity}
+					<span class="block">
+						{auditEntityLabel(item.entity.type)}: {item.entity.label ?? item.entity.id}
+						{#if shortIdOf(item)}(รหัส {shortIdOf(item)}){/if}
+					</span>
+				{/if}
 				<span class="block tabular-nums">
 					โดย {actorLabel(item)} เมื่อ {formatThaiDateTime(item.occurred_at)}
 				</span>
 			</Dialog.Description>
 		</Dialog.Header>
 		<div class="space-y-3 overflow-y-auto text-sm">
-			<AuditEventDetails {item} />
+			<AuditEventDetails {item} {valueText} />
 		</div>
 		<Dialog.Footer>
 			<Dialog.Close>

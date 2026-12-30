@@ -116,12 +116,13 @@ export function saveRegistrationDraft(
 	key: string,
 	household: RegistrationDraft['household'],
 	members: RegistrationDraft['members'],
-	now = Date.now()
+	now = Date.now(),
+	step?: RegistrationDraft['step'] | null
 ): void {
 	try {
 		sessionStorage.setItem(
 			PREFIX + key,
-			JSON.stringify(toRegistrationDraft(household, members, now))
+			JSON.stringify(toRegistrationDraft(household, members, now, step))
 		);
 	} catch {
 		// Quota or blocked storage: no draft this time.

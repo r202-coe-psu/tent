@@ -20,6 +20,7 @@ import {
 	openBackOffice,
 	openNeed,
 	openSlots,
+	pickTime,
 	provisionShelter,
 	shelterDb,
 	slotRow,
@@ -355,9 +356,7 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			const newTo = `${String(Math.floor(endMin / 60)).padStart(2, '0')}:${String(endMin % 60).padStart(2, '0')}`;
 			const note = `ประตู 2 (e2e ${RUN_ID})`;
 			const dialog = await openEditDialog(page, original);
-			const to = dialog.locator('#edit-slot-to');
-			await to.fill(newTo);
-			await expect(to).toHaveValue(newTo);
+			await pickTime(page, '#edit-slot-to', newTo);
 			const capacity = dialog.locator('#edit-slot-capacity');
 			await capacity.fill('2');
 			await expect(capacity).toHaveValue('2');
@@ -382,8 +381,8 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			await expect(edited).toContainText('ไม่จำกัด');
 
 			// Same start again → refused; still one row for it.
-			await page.locator('#slot-from').fill(CAPPED.from);
-			await page.locator('#slot-to').fill(CAPPED.to);
+			await pickTime(page, '#slot-from', CAPPED.from);
+			await pickTime(page, '#slot-to', CAPPED.to);
 			await page.getByRole('button', { name: 'เพิ่มช่วงเวลา' }).click();
 			await expect(page.getByText(`มีช่วงเวลา ${CAPPED.from} ของวันนี้อยู่แล้ว`)).toBeVisible();
 			await expect(edited).toHaveCount(1);
@@ -438,20 +437,23 @@ test.describe('Donation full-stack: back office', { tag: ['@critical', '@donatio
 			).toHaveCount(5);
 		});
 
-		test('empty add form is refused with the reason, not raw validation JSON', async ({ page }) => {
+		test('invalid add form is refused with the reason, not raw validation JSON', async ({
+			page
+		}) => {
 			await openQueue(page, 'รถศูนย์ไปรับ');
 			const add = page.getByRole('button', { name: 'เพิ่มช่วงเวลา' });
 			const toast = page.locator('[data-sonner-toast]').last();
 
-			await page.locator('#slot-from').fill('');
-			await page.locator('#slot-to').fill('');
+			// The picker cannot be emptied, so the bad input left is an end before the start.
+			await pickTime(page, '#slot-from', '10:00');
+			await pickTime(page, '#slot-to', '09:00');
 			await add.click();
-			await expect(toast).toContainText('เวลาเริ่มต้องเป็นรูปแบบ HH:mm');
+			await expect(toast).toContainText('เวลาสิ้นสุดต้องหลังเวลาเริ่ม');
 			await expect(toast).not.toContainText('[');
 
 			// Times fine, but a truck window needs a trip count.
-			await page.locator('#slot-from').fill('09:00');
-			await page.locator('#slot-to').fill('10:00');
+			await pickTime(page, '#slot-from', '09:00');
+			await pickTime(page, '#slot-to', '10:00');
 			await add.click();
 			await expect(page.getByText('คิวรถไปรับต้องกำหนดจำนวนเที่ยว')).toBeVisible();
 		});

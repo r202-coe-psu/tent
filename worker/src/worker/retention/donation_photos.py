@@ -16,6 +16,7 @@ from datetime import datetime, timedelta
 from worker.couch.bootstrap import list_all_shelter_codes
 from worker.couch.client import CouchClient
 from worker.masking import shelter_db_name
+from worker.runtime.runner import beat
 from worker.timeutil import iso_utc
 
 logger = logging.getLogger(__name__)
@@ -67,6 +68,7 @@ async def sweep_shelter_orphan_photos(
 async def sweep_orphan_donation_photos(couch: CouchClient, *, now: datetime) -> int:
     total = 0
     for code in await list_all_shelter_codes(couch):
+        beat()  # per shelter: a full sweep of every shelter DB is long (FR-2.3b)
         database = shelter_db_name(code)
         if not await couch.database_exists(database):
             continue

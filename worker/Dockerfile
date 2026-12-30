@@ -19,6 +19,8 @@ COPY worker /app/worker
 RUN uv sync --project worker --no-dev \
 	&& chown -R app:app /app
 
+ENV UV_NO_SYNC=1
+
 USER app
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=2 \

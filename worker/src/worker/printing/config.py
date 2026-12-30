@@ -1,6 +1,6 @@
 """Print housekeeping settings read from the environment (CR-222 FR-17).
 
-Kept free of ``httpx`` so the container healthcheck stays a light process.
+Kept free of ``httpx``.
 """
 
 from __future__ import annotations

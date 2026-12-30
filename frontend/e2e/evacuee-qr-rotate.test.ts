@@ -50,6 +50,7 @@ import {
 	decodeQrImage,
 	fillMemberCard,
 	fillWalkInAddress,
+	wizardNext,
 	finishPrintScreen,
 	fullName,
 	evacueeIdsFromSearch,
@@ -300,9 +301,14 @@ test.describe(
 			await expect(desk.getByRole('heading', { name: 'ลงทะเบียนครอบครัว' })).toBeVisible({
 				timeout: 20_000
 			});
+			await fillMemberCard(desk, 0, PERSON);
+			await wizardNext(desk);
 			await fillWalkInAddress(desk, `77/${RUN_ID.slice(-4) || '1'}`, 'หมู่ 1');
 			await expect(desk.locator('#postal_code')).not.toHaveValue('');
-			await fillMemberCard(desk, 0, PERSON);
+			await wizardNext(desk);
+			await wizardNext(desk);
+			await wizardNext(desk);
+			await wizardNext(desk);
 			await acceptFullConsent(desk);
 			await desk.getByRole('button', { name: 'บันทึกลงทะเบียนทั้งครอบครัว' }).last().click();
 			const confirmNew = desk.getByRole('alertdialog').getByRole('button', {

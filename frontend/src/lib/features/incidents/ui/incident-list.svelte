@@ -2,6 +2,7 @@
 	import * as Table from '$lib/components/ui/table/index.js';
 	import { Switch } from '$lib/components/ui/switch/index.js';
 	import { Label } from '$lib/components/ui/label/index.js';
+	import FilterField from '$lib/components/filter-field.svelte';
 	import { Input } from '$lib/components/ui/input/index.js';
 	import Search from '@lucide/svelte/icons/search';
 	import PaginationControls from '$lib/components/pagination-controls.svelte';
@@ -104,26 +105,36 @@
 	</div>
 
 	<div class="grid w-full grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-		<div class="space-y-2">
-			<span class="text-xs font-semibold text-foreground">สถานะ</span>
-			<EnumSelect bind:value={status} options={STATUS_FILTERS} labels={STATUS_FILTER_LABELS} />
-		</div>
-		<div class="space-y-2">
-			<span class="text-xs font-semibold text-foreground">ความรุนแรง</span>
-			<EnumSelect
-				bind:value={severity}
-				options={SEVERITY_FILTERS}
-				labels={{ all: 'ทุกระดับ', ...INCIDENT_SEVERITY_LABELS }}
-			/>
-		</div>
-		<div class="space-y-2">
-			<span class="text-xs font-semibold text-foreground">หมวดหมู่</span>
-			<EnumSelect
-				bind:value={category}
-				options={CATEGORY_FILTERS}
-				labels={{ all: 'ทุกหมวดหมู่', ...INCIDENT_CATEGORY_LABELS }}
-			/>
-		</div>
+		<FilterField label="สถานะ">
+			{#snippet children(field)}
+				<EnumSelect
+					triggerProps={field}
+					bind:value={status}
+					options={STATUS_FILTERS}
+					labels={STATUS_FILTER_LABELS}
+				/>
+			{/snippet}
+		</FilterField>
+		<FilterField label="ความรุนแรง">
+			{#snippet children(field)}
+				<EnumSelect
+					triggerProps={field}
+					bind:value={severity}
+					options={SEVERITY_FILTERS}
+					labels={{ all: 'ทุกระดับ', ...INCIDENT_SEVERITY_LABELS }}
+				/>
+			{/snippet}
+		</FilterField>
+		<FilterField label="หมวดหมู่">
+			{#snippet children(field)}
+				<EnumSelect
+					triggerProps={field}
+					bind:value={category}
+					options={CATEGORY_FILTERS}
+					labels={{ all: 'ทุกหมวดหมู่', ...INCIDENT_CATEGORY_LABELS }}
+				/>
+			{/snippet}
+		</FilterField>
 		<div class="flex min-h-11 items-center gap-3 self-end">
 			<Switch id="incident-mine-only" bind:checked={mineOnly} />
 			<Label for="incident-mine-only" class="text-sm font-semibold text-foreground">

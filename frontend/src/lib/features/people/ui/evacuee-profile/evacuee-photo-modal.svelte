@@ -6,7 +6,9 @@
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
+	import type { CropRect } from '$lib/utils/image-compress';
 	import EvacueeDialogFrame from './evacuee-dialog-frame.svelte';
+	import EvacueePhotoCropper from './evacuee-photo-cropper.svelte';
 	import { PROFILE_PHOTO_TYPES, profilePhotoProblem } from './evacuee-photo-file';
 	import EvacueeProfileAvatar from './evacuee-profile-avatar.svelte';
 
@@ -24,19 +26,24 @@
 		photoId: string | null | undefined;
 		saving: boolean;
 		onClose: () => void;
-		onPick: (file: File) => void;
-		onRemove: () => void;
+		/** Both resolve to whether the change was saved; the modal stays open either way. */
+		onPick: (file: File, crop: CropRect) => Promise<boolean>;
+		onRemove: () => Promise<boolean>;
 	} = $props();
 
 	const t = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).photoModal);
 	const shell = $derived(getTranslation(EVACUEE_PROFILE_I18N, langState.current).editShell);
 
-	let uploadInput: HTMLInputElement | null = null;
+	let uploadInput = $state<HTMLInputElement | null>(null);
 	/** Removing a photo is destructive: the first click only asks, the second one removes. */
 	let confirmingRemove = $state(false);
+	/** Chosen file waiting to be cropped. */
+	let cropFile = $state.raw<File | null>(null);
 
 	$effect(() => {
-		if (!show) confirmingRemove = false;
+		if (show) return;
+		confirmingRemove = false;
+		cropFile = null;
 	});
 
 	function picked(event: Event & { currentTarget: HTMLInputElement }) {
@@ -48,7 +55,15 @@
 			toast.error(problem === 'type' ? t.badType : t.tooLarge);
 			return;
 		}
-		onPick(file);
+		cropFile = file;
+	}
+
+	async function saveCrop(crop: CropRect) {
+		if (cropFile && (await onPick(cropFile, crop))) cropFile = null;
+	}
+
+	async function remove() {
+		if (await onRemove()) confirmingRemove = false;
 	}
 
 	const actionButton =
@@ -80,79 +95,92 @@
 			</button>
 		</div>
 
-		<div class="flex justify-center py-2">
-			<EvacueeProfileAvatar {photoId} {name} size={160} radius={20} fontSize={64} />
-		</div>
-
-		<p class="text-center text-sm text-[#64748B]">{t.hint}</p>
-
-		<input
-			bind:this={uploadInput}
-			type="file"
-			accept={PROFILE_PHOTO_TYPES.join(',')}
-			class="sr-only"
-			tabindex="-1"
-			onchange={picked}
-		/>
-
-		{#if saving}
-			<p
-				role="status"
-				class="flex items-center justify-center gap-2 text-sm font-semibold text-[#0A2647]"
-			>
-				<LoaderCircle class="size-4 animate-spin" />
-				{t.saving}
-			</p>
-		{/if}
-
-		{#if confirmingRemove}
-			<div
-				role="alertdialog"
-				aria-label={t.removeConfirm}
-				class="flex flex-col gap-2 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-3"
-			>
-				<p class="text-sm font-semibold text-[#991B1B]">{t.removeConfirm}</p>
-				<div class="flex flex-col gap-2 min-[641px]:flex-row-reverse">
-					<button
-						type="button"
-						disabled={saving}
-						onclick={onRemove}
-						class="{actionButton} border-[#B91C1C] bg-[#B91C1C] text-white"
-					>
-						{t.removeConfirmYes}
-					</button>
-					<button
-						type="button"
-						disabled={saving}
-						onclick={() => (confirmingRemove = false)}
-						class="{actionButton} border-[#CBD5E1] bg-white text-[#0F172A]"
-					>
-						{t.removeCancel}
-					</button>
-				</div>
-			</div>
+		{#if cropFile}
+			<EvacueePhotoCropper
+				file={cropFile}
+				{saving}
+				onCancel={() => (cropFile = null)}
+				onConfirm={saveCrop}
+				onUnreadable={() => {
+					cropFile = null;
+					toast.error(t.unreadable);
+				}}
+			/>
 		{:else}
-			<div class="flex flex-col gap-2">
-				<button
-					type="button"
-					disabled={saving}
-					onclick={() => uploadInput?.click()}
-					class="{actionButton} border-[#0A2647] bg-[#0A2647] text-white"
+			<div class="flex justify-center py-2">
+				<EvacueeProfileAvatar {photoId} {name} size={160} radius={20} fontSize={64} />
+			</div>
+
+			<p class="text-center text-sm text-[#64748B]">{t.hint}</p>
+
+			<input
+				bind:this={uploadInput}
+				type="file"
+				accept={PROFILE_PHOTO_TYPES.join(',')}
+				class="sr-only"
+				tabindex="-1"
+				onchange={picked}
+			/>
+
+			{#if saving}
+				<p
+					role="status"
+					class="flex items-center justify-center gap-2 text-sm font-semibold text-[#0A2647]"
 				>
-					<ImageUp class="size-[18px]" />
-					{t.upload}
-				</button>
-				{#if photoId}
+					<LoaderCircle class="size-4 animate-spin" />
+					{t.saving}
+				</p>
+			{/if}
+
+			{#if confirmingRemove}
+				<div
+					role="alertdialog"
+					aria-label={t.removeConfirm}
+					class="flex flex-col gap-2 rounded-[10px] border border-[#FECACA] bg-[#FEF2F2] p-3"
+				>
+					<p class="text-sm font-semibold text-[#991B1B]">{t.removeConfirm}</p>
+					<div class="flex flex-col gap-2 min-[641px]:flex-row-reverse">
+						<button
+							type="button"
+							disabled={saving}
+							onclick={remove}
+							class="{actionButton} border-[#B91C1C] bg-[#B91C1C] text-white"
+						>
+							{t.removeConfirmYes}
+						</button>
+						<button
+							type="button"
+							disabled={saving}
+							onclick={() => (confirmingRemove = false)}
+							class="{actionButton} border-[#CBD5E1] bg-white text-[#0F172A]"
+						>
+							{t.removeCancel}
+						</button>
+					</div>
+				</div>
+			{:else}
+				<div class="flex flex-col gap-2">
 					<button
 						type="button"
 						disabled={saving}
-						onclick={() => (confirmingRemove = true)}
-						class="{actionButton} border-transparent bg-transparent text-[#B91C1C]"
+						onclick={() => uploadInput?.click()}
+						class="{actionButton} border-primary bg-primary text-primary-foreground hover:bg-primary/90"
 					>
-						{t.remove}
+						<ImageUp class="size-[18px]" />
+						{t.upload}
 					</button>
-				{/if}
-			</div>
+					{#if photoId}
+						<button
+							type="button"
+							disabled={saving}
+							onclick={() => (confirmingRemove = true)}
+							class="{actionButton} border-transparent bg-transparent text-[#B91C1C]"
+						>
+							{t.remove}
+						</button>
+					{/if}
+				</div>
+			{/if}
 		{/if}
 	</div>
 </EvacueeDialogFrame>

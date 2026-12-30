@@ -3,7 +3,7 @@
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import { useMasterData, formatMasterLabel } from '$lib/features/master-data';
-	import type { Evacuee, Household } from '$lib/features/people';
+	import { isHouseholdReadOnly, type Evacuee, type Household } from '../../domain/people';
 	import { getTranslation } from '$lib/utils/i18n';
 	import { langState } from '$lib/states/i18n.svelte';
 	import { EVACUEE_PROFILE_I18N } from '../_constants/evacuee-profile.i18n';
@@ -82,12 +82,11 @@
 					</span>
 				</div>
 				<div class="flex flex-wrap items-center gap-1.5">
-					<span class={PROFILE_CHIP_CLASS} style={PROFILE_CHIP_TONE.sky}>
+					<span class={[PROFILE_CHIP_CLASS, PROFILE_CHIP_TONE.sky]}>
 						{t.householdStatus[household.status] ?? household.status}
 					</span>
 					<span
-						class={PROFILE_CHIP_CLASS}
-						style={isHead ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate}
+						class={[PROFILE_CHIP_CLASS, isHead ? PROFILE_CHIP_TONE.green : PROFILE_CHIP_TONE.slate]}
 					>
 						{isHead ? t.roleHead : t.roleMember}
 					</span>
@@ -129,7 +128,7 @@
 			<div class="flex min-w-0 flex-col gap-2 border-t border-[#E2E8F0] pt-3">
 				<div class="flex items-center justify-between gap-2">
 					<span class="text-[13px] font-medium text-[#64748B]">{t.address}</span>
-					{#if !readonly}
+					{#if !readonly && !isHouseholdReadOnly(household.status)}
 						<button
 							type="button"
 							onclick={onOpenAddressModal}

@@ -1,7 +1,8 @@
 /**
- * Ingress / config guard for the shelter-close-worker (CR-243 FR-34..FR-38, AC-9, AC-10): reads
+ * Ingress / config guard for the shelter-close worker (CR-243 FR-34..FR-38, AC-9, AC-10): reads
  * the compose files, both .env.example files, nginx.conf and package.json from disk, the same
- * way `ingress-security.test.ts` does for the import worker.
+ * way `ingress-security.test.ts` does for the import worker. Since CR-270 phase 5 the close loop
+ * runs in the Python `jobs-worker` service (FR-5.4, FR-5.6); the Node script stays until AC-5.1.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -51,23 +52,25 @@ const VARS = [
 ];
 
 describe('compose files (FR-34, FR-35, AC-10)', () => {
-	it.each(WORKER_COMPOSE)('%s has a shelter-close-worker service like import-worker', (file) => {
-		const worker = service(file, 'shelter-close-worker');
-		expect(worker, `${file} must define shelter-close-worker`).not.toBeNull();
-		expect(worker).toContain('command: ["pnpm", "shelter-close-worker"]');
+	it.each(WORKER_COMPOSE)('%s runs the close loop in jobs-worker (CR-270 FR-5.6)', (file) => {
+		const worker = service(file, 'jobs-worker');
+		expect(worker, `${file} must define jobs-worker`).not.toBeNull();
+		expect(worker).toContain('command: ["uv", "run", "--project", "worker", "jobs-worker"]');
+		expect(worker).toContain('dockerfile: worker/Dockerfile');
 		expect(worker).toContain('restart: unless-stopped');
-		expect(worker).toMatch(/healthcheck:\s*\n\s+disable: true/);
 		// FR-35: the token is mandatory — compose refuses to start without it.
 		expect(worker).toContain(
 			'SHELTER_CLOSE_WORKER_TOKEN: ${SHELTER_CLOSE_WORKER_TOKEN:?SHELTER_CLOSE_WORKER_TOKEN is required}'
 		);
-		expect(service(file, 'import-worker'), 'sibling import-worker still present').not.toBeNull();
+		// FR-5.4: the Node timer containers are gone.
+		expect(service(file, 'shelter-close-worker')).toBeNull();
+		expect(service(file, 'import-worker')).toBeNull();
 	});
 
 	it.each(WORKER_COMPOSE)(
 		'%s: the worker env keeps CHUNK_BUDGET < TIMEOUT < LEASE < STALE (FR-16)',
 		(file) => {
-			const worker = service(file, 'shelter-close-worker')!;
+			const worker = service(file, 'jobs-worker')!;
 			const num = (key: string) =>
 				Number(new RegExp(`${key}: \\$\\{${key}:-(\\d+)\\}`).exec(worker)?.[1]);
 			const cfg = {
@@ -82,11 +85,10 @@ describe('compose files (FR-34, FR-35, AC-10)', () => {
 	);
 
 	it.each(WORKER_COMPOSE.filter((f) => f !== 'docker-compose.yml'))(
-		'%s: worker reaches the frontend over the compose network, same image',
+		'%s: worker reaches the frontend over the compose network',
 		(file) => {
-			const worker = service(file, 'shelter-close-worker')!;
+			const worker = service(file, 'jobs-worker')!;
 			expect(worker).toContain('SHELTER_CLOSE_WORKER_URL: http://frontend:3000');
-			expect(worker).toMatch(/image: tent\/frontend:latest/);
 			expect(worker).toMatch(/depends_on:\s*\n\s+frontend:\s*\n\s+condition: service_healthy/);
 		}
 	);
@@ -108,9 +110,10 @@ describe('compose files (FR-34, FR-35, AC-10)', () => {
 		}
 	);
 
-	it.each(WITHOUT_WORKER)('%s does not get the worker (it has no import-worker either)', (file) => {
+	it.each(WITHOUT_WORKER)('%s does not get the worker (CR-270 FR-5.8)', (file) => {
 		expect(service(file, 'import-worker')).toBeNull();
 		expect(service(file, 'shelter-close-worker')).toBeNull();
+		expect(service(file, 'jobs-worker')).toBeNull();
 	});
 });
 
@@ -173,7 +176,7 @@ describe('nginx + package.json (FR-37, FR-38)', () => {
 		);
 	});
 
-	it('has the pnpm script', () => {
+	it('keeps the pnpm script until AC-5.1 passes on staging (CR-270 §7)', () => {
 		const pkg = JSON.parse(read('frontend/package.json')) as { scripts: Record<string, string> };
 		expect(pkg.scripts['shelter-close-worker']).toBe('node server/shelter-close-worker.mjs');
 		expect(pkg.scripts['import-worker']).toBe('node server/shelter-import-worker.mjs');

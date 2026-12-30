@@ -5,6 +5,7 @@ import {
 	applyAnonymousIdToMember,
 	blankUnifiedMember,
 	membersMissingPhoneChoice,
+	isUntouchedMember,
 	memberCardLabel,
 	parseUnifiedRegistration,
 	planFamilyRegistration,
@@ -13,6 +14,7 @@ import {
 	evacueeToUnifiedMember,
 	unifiedMemberInputSchema,
 	unifiedRegistrationInputSchema,
+	missingResidenceFields,
 	type UnifiedRegistrationInput
 } from './unified-registration';
 
@@ -222,6 +224,20 @@ describe('unified registration — mononym and anonymous ID', () => {
 
 	it('blankUnifiedMember opens the phone field ready to type (not "no phone")', () => {
 		expect(blankUnifiedMember().phone).toBe('');
+	});
+
+	it('isUntouchedMember is true only for a card nobody has typed into', () => {
+		expect(isUntouchedMember(blankUnifiedMember())).toBe(true);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), first_name: 'ก' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), phone: null })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), vulnerable_groups: ['pregnant'] })).toBe(
+			false
+		);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), first_name: '   ' })).toBe(true);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), gender: 'female' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), preferred_zone: 'Z1' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), country: 'MYANMAR' })).toBe(false);
+		expect(isUntouchedMember({ ...blankUnifiedMember(), religion: 'muslim' })).toBe(false);
 	});
 
 	it('membersMissingPhoneChoice flags blank phones but not "no phone" (null) or filled ones', () => {
@@ -592,5 +608,39 @@ describe('unified registration — collectMemberRuleIssues (one-pass validation)
 			})
 		]);
 		expect(issues).toEqual([]);
+	});
+});
+
+describe('missingResidenceFields', () => {
+	const residence = {
+		housing_type: 'owned_house',
+		residence_landmark: null,
+		address_no: '12',
+		village_no: '',
+		subdistrict: 'คอหงส์',
+		district: 'หาดใหญ่',
+		province: 'สงขลา',
+		postal_code: '90110'
+	};
+
+	it('names nothing when the address is complete', () => {
+		expect(missingResidenceFields(residence)).toEqual([]);
+	});
+
+	it('names each missing field', () => {
+		expect(
+			missingResidenceFields({ ...residence, address_no: ' ', province: '' }).map((i) => i.field)
+		).toEqual(['address_no', 'province']);
+	});
+
+	it('lets a dormitory use its landmark instead of a house number', () => {
+		expect(
+			missingResidenceFields({
+				...residence,
+				housing_type: 'apartment_dorm',
+				address_no: '',
+				residence_landmark: 'หอพักสุขใจ'
+			})
+		).toEqual([]);
 	});
 });

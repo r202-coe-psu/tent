@@ -343,6 +343,23 @@ One work domain uses **one** color family, identically on the public site and th
 
 ---
 
+### 5. Filter Select: label above, value only
+
+Every filter has a visible noun label above the control, and the trigger shows only the value (no `name: ` prefix, #1063). Use `$lib/components/filter-field.svelte` and spread its snippet argument on the trigger; on a native `<select>` pass only `id`. Bottom-align (`items-end`) a row that mixes it with unlabelled controls.
+
+```svelte
+<FilterField label="สถานะ" class="sm:w-48">
+	{#snippet children(field)}
+		<Select.Root type="single" bind:value={status}>
+			<Select.Trigger {...field} class="w-full">{statusLabel}</Select.Trigger>
+			<Select.Content>...</Select.Content>
+		</Select.Root>
+	{/snippet}
+</FilterField>
+```
+
+---
+
 ## 📋 PRE-FLIGHT COMPONENT REVIEW CHECKLIST FOR AI AGENTS
 
 Before completing any UI change in this workspace, verify:

@@ -34,6 +34,10 @@ const th = {
 			'กรอกข้อมูลครอบครัวร่วมด้านบน แล้วเพิ่มสมาชิกทีละคนด้านล่าง — คนที่ 1 คือผู้ติดต่อหลักของครอบครัวที่ศูนย์จะประสานงานด้วย',
 		noShelterAlert: 'ยังไม่ได้เลือกศูนย์พักพิง — เลือกศูนย์จากแถบด้านบนก่อนลงทะเบียน',
 		saveInto: 'บันทึกเข้าศูนย์',
+		stationName: 'จุดที่ 1 ฝ่ายทะเบียน',
+		formOpenedAt: (time: string) => `เปิดฟอร์ม ${time}`,
+		readerWaiting: 'รอเสียบบัตร',
+		readerReading: 'กำลังอ่านบัตร…',
 		possibleDuplicates: 'พบข้อมูลที่อาจซ้ำของ:'
 	},
 	reportIn: {
@@ -164,6 +168,10 @@ const en: typeof th = {
 			'Fill in the shared family details above, then add members one by one below — member 1 is the family’s primary contact whom the shelter will coordinate with',
 		noShelterAlert: 'No shelter selected — choose a shelter from the top bar before registering',
 		saveInto: 'Saving into shelter',
+		stationName: 'Station 1 · Registration',
+		formOpenedAt: (time: string) => `Form opened ${time}`,
+		readerWaiting: 'Waiting for a card',
+		readerReading: 'Reading card…',
 		possibleDuplicates: 'Possible duplicates of:'
 	},
 	reportIn: {

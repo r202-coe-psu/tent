@@ -115,29 +115,29 @@ describe('countPetGroups', () => {
 
 describe('petsOverCapForConfirm (CR-148 cap stays enforced across both sources)', () => {
 	it('adds the household, the claim and the form together', () => {
-		const result = petsOverCapForConfirm([{ species: 'dog', count: 2 }], 3, [
+		const result = petsOverCapForConfirm([{ species: 'dog', count: 2 }], 2, [
 			{ species: 'cat', count: 1 }
 		]);
 
-		expect(result.total).toBe(6);
+		expect(result.total).toBe(5);
 		expect(result.over).toBe(0);
 	});
 
 	it('allows exactly the cap', () => {
-		expect(petsOverCapForConfirm([], 10, []).over).toBe(0);
+		expect(petsOverCapForConfirm([], 5, []).over).toBe(0);
 	});
 
 	it('reports how many animals are over the cap', () => {
-		const result = petsOverCapForConfirm([], 8, [{ species: 'cat', count: 5 }]);
+		const result = petsOverCapForConfirm([], 4, [{ species: 'cat', count: 4 }]);
 
-		expect(result.total).toBe(13);
-		expect(result.cap).toBe(10);
+		expect(result.total).toBe(8);
+		expect(result.cap).toBe(5);
 		expect(result.over).toBe(3);
 	});
 
 	it('catches an overflow that neither side would catch on its own', () => {
-		expect(petsOverCapForConfirm([], 9, [{ species: 'cat', count: 1 }]).over).toBe(0);
-		expect(petsOverCapForConfirm([], 9, [{ species: 'cat', count: 2 }]).over).toBe(1);
+		expect(petsOverCapForConfirm([], 4, [{ species: 'cat', count: 1 }]).over).toBe(0);
+		expect(petsOverCapForConfirm([], 4, [{ species: 'cat', count: 2 }]).over).toBe(1);
 	});
 
 	it('ignores a negative claim count', () => {
@@ -145,7 +145,7 @@ describe('petsOverCapForConfirm (CR-148 cap stays enforced across both sources)'
 	});
 
 	it('is empty-safe', () => {
-		expect(petsOverCapForConfirm(null, 0, null)).toEqual({ total: 0, over: 0, cap: 10 });
+		expect(petsOverCapForConfirm(null, 0, null)).toEqual({ total: 0, over: 0, cap: 5 });
 	});
 });
 
@@ -153,23 +153,23 @@ describe('petsOverCapAfterClaim (the snapshot is what actually gets written)', (
 	it('passes the rows claim wrote plus the rows staff typed when they fit', () => {
 		expect(
 			petsOverCapAfterClaim(
-				petsForReportIn([{ species: 'dog', count: 6 }], [{ species: 'cat', count: 4 }])
+				petsForReportIn([{ species: 'dog', count: 3 }], [{ species: 'cat', count: 2 }])
 			).over
 		).toBe(0);
 	});
 
 	it('catches a claim that wrote more than the form could predict', () => {
 		const check = petsOverCapAfterClaim(
-			petsForReportIn([{ species: 'dog', count: 9 }], [{ species: 'cat', count: 3 }])
+			petsForReportIn([{ species: 'dog', count: 4 }], [{ species: 'cat', count: 3 }])
 		);
 
-		expect(check.total).toBe(12);
+		expect(check.total).toBe(7);
 		expect(check.over).toBe(2);
-		expect(check.cap).toBe(10);
+		expect(check.cap).toBe(5);
 	});
 
 	it('is empty-safe', () => {
-		expect(petsOverCapAfterClaim(null)).toEqual({ total: 0, over: 0, cap: 10 });
-		expect(petsOverCapAfterClaim([])).toEqual({ total: 0, over: 0, cap: 10 });
+		expect(petsOverCapAfterClaim(null)).toEqual({ total: 0, over: 0, cap: 5 });
+		expect(petsOverCapAfterClaim([])).toEqual({ total: 0, over: 0, cap: 5 });
 	});
 });

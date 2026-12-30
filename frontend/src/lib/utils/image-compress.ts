@@ -6,7 +6,16 @@
  * Also produces a square-cropped thumbnail at `thumbPx` (default 200).
  */
 
+/** Square region of the source image, in its natural pixels. */
+export interface CropRect {
+	x: number;
+	y: number;
+	size: number;
+}
+
 export interface CompressOptions {
+	/** Keep only this square of the source, before resizing. Default: the whole image. */
+	crop?: CropRect;
 	/** Max width or height in pixels (aspect-ratio preserved). Default: 1024 */
 	maxPx?: number;
 	/** Thumbnail size (square crop). Default: 200 */
@@ -72,13 +81,16 @@ export async function compressImage(
 	file: File,
 	opts: CompressOptions = {}
 ): Promise<CompressResult> {
-	const { maxPx = 1024, thumbPx = 200, quality = 0.82, mimeType = 'image/webp' } = opts;
+	const { crop, maxPx = 1024, thumbPx = 200, quality = 0.82, mimeType = 'image/webp' } = opts;
 
 	const img = await loadImage(file);
 
 	// --- Full-size (aspect-ratio preserving resize) ---
-	let w = img.naturalWidth;
-	let h = img.naturalHeight;
+	const source = crop
+		? { x: crop.x, y: crop.y, width: crop.size, height: crop.size }
+		: { x: 0, y: 0, width: img.naturalWidth, height: img.naturalHeight };
+	let w = source.width;
+	let h = source.height;
 
 	if (w > maxPx || h > maxPx) {
 		if (w >= h) {
@@ -94,7 +106,7 @@ export async function compressImage(
 	fullCanvas.width = w;
 	fullCanvas.height = h;
 	const fullCtx = fullCanvas.getContext('2d')!;
-	fullCtx.drawImage(img, 0, 0, w, h);
+	fullCtx.drawImage(img, source.x, source.y, source.width, source.height, 0, 0, w, h);
 	const fullBlob = await canvasToBlob(fullCanvas, mimeType, quality);
 
 	// --- Thumbnail (center square crop) ---
@@ -103,10 +115,10 @@ export async function compressImage(
 	thumbCanvas.height = thumbPx;
 	const thumbCtx = thumbCanvas.getContext('2d')!;
 
-	// Center-crop: take the largest square from center of original image
-	const srcSize = Math.min(img.naturalWidth, img.naturalHeight);
-	const srcX = (img.naturalWidth - srcSize) / 2;
-	const srcY = (img.naturalHeight - srcSize) / 2;
+	// Center-crop: take the largest square from the centre of the source region
+	const srcSize = Math.min(source.width, source.height);
+	const srcX = source.x + (source.width - srcSize) / 2;
+	const srcY = source.y + (source.height - srcSize) / 2;
 	thumbCtx.drawImage(img, srcX, srcY, srcSize, srcSize, 0, 0, thumbPx, thumbPx);
 	const thumbBlob = await canvasToBlob(thumbCanvas, mimeType, quality);
 

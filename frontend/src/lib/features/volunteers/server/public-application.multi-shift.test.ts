@@ -47,6 +47,9 @@ vi.mock('$lib/server/master-data-server', () => ({
 	readEffectiveMasterDoc: vi.fn(async () => null)
 }));
 vi.mock('$lib/server/shelter-access-design', () => ({ shelterDbName: () => 'shelter_sh001' }));
+vi.mock('$lib/server/shelters.admin', () => ({
+	findMasterByCode: vi.fn(async (code: string) => ({ type: 'shelter', code }))
+}));
 
 import { applyPublicVolunteerApplicationToShifts } from './public-application';
 
