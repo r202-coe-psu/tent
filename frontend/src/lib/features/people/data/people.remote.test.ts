@@ -2626,8 +2626,10 @@ describe('submitFamilyReportIn', () => {
 				ctx
 			);
 			const newcomer = await repo.createEvacuee(evInput({ first_name: 'มานี' }), ctx);
+			const ids = new UlidReservation();
 			const join = (typed: Partial<UnifiedHouseholdInput> = {}) =>
 				repo.submitFamilyReportIn({
+					ids,
 					householdId: household._id,
 					joinExisting: true,
 					household: { ...address, pets: [], vehicles: [], assets: null, ...typed },
@@ -2658,6 +2660,27 @@ describe('submitFamilyReportIn', () => {
 			expect(household.pets).toEqual([dogs, { species: 'cat', count: 1 }]);
 			expect(household.vehicles).toEqual([car, { type: 'motorcycle', license_plate: null }]);
 			expect(household.assets?.description).toBe('ทองคำ 1 บาท\nโน้ตบุ๊ก');
+		});
+
+		it('adds what was typed once when the first try saved the family but not the member', async () => {
+			const { newcomer, join } = await familyAndNewcomer();
+			const typed = { pets: [{ species: 'cat' as const, count: 1 }] };
+			const bulkDocs = memoryRepo.bulkDocs.bind(memoryRepo);
+			vi.spyOn(memoryRepo, 'bulkDocs').mockImplementationOnce(async (docs) => {
+				await bulkDocs(docs.filter((d) => d._id.startsWith('household:')));
+				throw new Error('member rejected');
+			});
+			await expect(join(typed)).rejects.toThrow('member rejected');
+			const { household } = await join(typed);
+			expect(household.pets).toEqual([dogs, { species: 'cat', count: 1 }]);
+			expect((await repo.getEvacuee(newcomer._id))?.household_id).toBe(household._id);
+		});
+
+		it('still adds an identical row when the first try saved nothing', async () => {
+			const { join } = await familyAndNewcomer();
+			vi.spyOn(memoryRepo, 'bulkDocs').mockRejectedValueOnce(new Error('offline'));
+			await expect(join({ pets: [dogs] })).rejects.toThrow('offline');
+			expect((await join({ pets: [dogs] })).household.pets).toEqual([dogs, dogs]);
 		});
 
 		it('adds a row identical to one the family already has', async () => {

@@ -1631,19 +1631,6 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			member._id ? member._id : makeDocId('evacuee', nextUlid())
 		);
 
-		const existingEvacuees: (Evacuee | null)[] = [];
-		for (const m of memberInputs) {
-			if (!m._id) {
-				existingEvacuees.push(null);
-				continue;
-			}
-			const existing = await this.repo.get<Evacuee>(m._id);
-			if (!existing || !isEvacuee(existing)) {
-				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
-			}
-			existingEvacuees.push(existing);
-		}
-
 		if (!existingHousehold) {
 			const headName = formatPersonName(
 				(memberInputs[0] as unknown as Evacuee) ?? { first_name: 'ผู้พักพิง', last_name: '' }
@@ -1695,9 +1682,10 @@ export class PeopleRemoteRepository implements PeopleRepository {
 			};
 			let belongings = typed;
 			if (joinExisting) {
+				const firstTryRev = (ids && joinFirstTryRev.get(ids)) ?? existingHousehold._rev;
+				if (ids && firstTryRev) joinFirstTryRev.set(ids, firstTryRev);
 				const alreadyAdded =
-					existingEvacuees.some((e) => e?.household_id === targetHouseholdId) &&
-					endsWithBelongings(existingHousehold, typed);
+					existingHousehold._rev !== firstTryRev && endsWithBelongings(existingHousehold, typed);
 				belongings = appendBelongings(
 					existingHousehold,
 					alreadyAdded ? { pets: [], vehicles: [], assets: null } : typed
@@ -1725,6 +1713,18 @@ export class PeopleRemoteRepository implements PeopleRepository {
 		const allSavedMembers: Evacuee[] = [];
 		const affectedOldHouseholdIds = new Set<string>();
 
+		const existingEvacuees: (Evacuee | null)[] = [];
+		for (const m of memberInputs) {
+			if (!m._id) {
+				existingEvacuees.push(null);
+				continue;
+			}
+			const existing = await this.repo.get<Evacuee>(m._id);
+			if (!existing || !isEvacuee(existing)) {
+				throw new Error(`ไม่พบข้อมูลผู้พักพิงรหัส ${m._id}`);
+			}
+			existingEvacuees.push(existing);
+		}
 		// FR-41: the stored doc, not the form, decides who already has consent.
 		const consentPlans = planMemberConsents(
 			consent,
@@ -1968,6 +1968,9 @@ function markCompensationResult(err: unknown, complete: boolean): unknown {
 	incompleteCompensation.add(tagged);
 	return tagged;
 }
+
+/** Household `_rev` seen by the first try of a join, so a retry can tell its rows were saved. */
+const joinFirstTryRev = new WeakMap<UlidReservation, string>();
 
 type Belongings = Pick<Household, 'pets' | 'vehicles' | 'assets'>;
 
