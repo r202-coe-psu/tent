@@ -1,11 +1,11 @@
 ---
-id: draft
+id: CR-284
 title: เพดานสัตว์เลี้ยงต่อครัวเรือน (ค่าเริ่มต้น 5 ตัว) แต่ละศูนย์ปรับได้
-status: proposed
+status: approved
 date: 2026-12-23
-updated: 2026-12-28
+updated: 2026-12-30
 requested_by: Verse1402 (#1647) · ปรับ requirement โดย Jackyzaz (reviewer, 2026-12-24)
-decided_by: # รอผู้อนุมัติ
+decided_by: Soravit Sukkarn (Team Lead)
 layer: volatile
 affects:
   - docs/data/schema.md §3.1 shelter — `admission_policy.pet_policy.max_per_family`
@@ -24,7 +24,7 @@ affects:
   - frontend/src/routes/(protected)/onsite/{unassigned/[id]/report-in,people/new,people/[id]/report-in}/+page.svelte
 ---
 
-# เพดานสัตว์เลี้ยงต่อครัวเรือน
+# CR-284 — เพดานสัตว์เลี้ยงต่อครัวเรือน
 
 > **สรุป (TL;DR):**
 >
@@ -113,3 +113,4 @@ affects:
 - 2026-12-23 — proposed (Verse1402, #1647) เป็นโควตาต่อคน · เลือก track เป็น CR ไฟล์
 - 2026-12-24 — Jackyzaz (reviewer) เปลี่ยนจากต่อคนเป็นต่อครัวเรือน: ค่าเริ่มต้น 5 ตัว ศูนย์ปรับได้ สัตว์ผูกที่ครัวเรือนเหมือนเดิม
 - 2026-12-28 — Jackyzaz ตอบคำถามเปิดทั้ง 4 ข้อ: (1) ขั้นต่ำ 1 ไม่จำกัดเพดานบน, (2) บล็อกเจ้าหน้าที่เมื่อเกินเพดาน, (3) `shelter_manager` และ `system_admin` เพียงพอ, (4) การเข้าร่วมครัวเรือนข้ามศูนย์อยู่นอกขอบเขต CR นี้
+- 2026-12-30 — approved โดย Soravit Sukkarn (Team Lead) · รันเลขเป็น CR-284 (หมวด 02-people)
