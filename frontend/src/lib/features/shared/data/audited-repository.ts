@@ -16,6 +16,8 @@ export type AuditedRepositoryOptions = {
 	types: readonly string[];
 	/** Extra `context` of an entry, e.g. the owner of a child record. */
 	contextOf?: (doc: StoredDoc) => Record<string, unknown> | undefined;
+	/** Why the write was made, when the user had to say. */
+	reasonOf?: (doc: StoredDoc) => string | undefined;
 	/** Value whose change makes an update a `status_change`; defaults to `doc.status`. */
 	statusOf?: (doc: StoredDoc) => unknown;
 	/**
@@ -135,6 +137,7 @@ export function createAuditedRepository(
 				actor: authStore.user?.name ?? 'unknown',
 				shelterCode: doc.shelter_code ?? getShelterCode(),
 				context: options.contextOf?.(doc),
+				reason: options.reasonOf?.(doc),
 				source: 'browser',
 				actorKind: 'user'
 			});

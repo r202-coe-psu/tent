@@ -187,6 +187,34 @@ describe('VolunteerAccountsPage (CR-221 FR-8)', () => {
 		expect(text).toContain('ผู้จัดการศูนย์');
 	});
 
+	it('keeps each role together with its own expiry and issuer', async () => {
+		mocks.accounts = {
+			...mocks.accounts,
+			data: [
+				account({
+					permanent_roles: ['medical_staff'],
+					grants: [
+						{ role: 'kitchen_staff', expires_at: inHours(72), granted_by: 'coord@example.com' }
+					]
+				})
+			]
+		};
+		await render();
+		const roles = [...rowOf('สมชาย ใจดี').querySelectorAll('[data-testid="account-role"]')].map(
+			(r) => r.textContent ?? ''
+		);
+		const medical = roles.find((r) => r.includes('การแพทย์')) ?? '';
+		const kitchen = roles.find((r) => r.includes('ครัว')) ?? '';
+
+		expect(roles).toHaveLength(2);
+		expect(medical).toContain('ถาวร');
+		expect(medical).toContain('ผู้จัดการศูนย์');
+		expect(medical).not.toContain('coord@example.com');
+		expect(kitchen).toContain('หมดอายุ');
+		expect(kitchen).toContain('coord@example.com');
+		expect(kitchen).not.toContain('ถาวร');
+	});
+
 	it('marks a grant ending within a day, and only that one', async () => {
 		await render();
 		expect(rowOf('กนกวรรณ แสนสุข').textContent).toContain('ใกล้หมดอายุ');

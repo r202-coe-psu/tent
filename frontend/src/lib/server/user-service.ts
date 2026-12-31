@@ -17,6 +17,7 @@ import {
 	hasShelterScope,
 	isAppSystemAdmin,
 	isLastAppSystemAdmin,
+	isStaffOnly,
 	isSystemAdmin,
 	mergeEdgeShelters,
 	managerShelterCodes,
@@ -26,6 +27,7 @@ import {
 	rolesWithoutShelter,
 	shelterCodeFromRoles,
 	shelterCodesFromRoles,
+	shelterScopeRole,
 	withoutShelterRoles
 } from '$lib/auth/roles';
 import { normalizeThaiPhone, THAI_MOBILE_PHONE_MESSAGE } from '$lib/db/model';
@@ -49,7 +51,11 @@ import {
 import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
-import { CURRENT_CONSENT_VERSION, type UserConsentStatus } from '$lib/features/users';
+import {
+	CURRENT_CONSENT_VERSION,
+	deleteReasonError,
+	type UserConsentStatus
+} from '$lib/features/users';
 import { buildAuditEntry } from '$lib/features/shared';
 
 /**
@@ -178,8 +184,47 @@ export interface CouchUserDoc {
 	deleted_at?: string | null;
 	/** CR-171 — `_users` name of whoever soft-deleted the account. */
 	deleted_by?: string | null;
+	/** #1681 FR-19 — why the account was closed; null for accounts closed before it was asked. */
+	deleted_reason?: string | null;
+	/** #1681 FR-21 — every earlier close and restore (append-only, guard v4). */
+	deletion_history?: DeletionRecord[];
 	/** PDPA & Non-disclosure agreement consent status (issue #1246). */
 	consent?: UserConsentStatus | null;
+}
+
+/** One closed-then-restored round of an account (#1681 FR-21). */
+export type DeletionRecord = {
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_reason: string | null;
+	restored_at: string;
+	restored_by: string;
+};
+
+/** A {@link DeletionRecord} with the display names of who closed and who restored it. */
+export type DeletionRecordView = DeletionRecord & {
+	deleted_by_display_name: string | null;
+	restored_by_display_name: string | null;
+};
+
+/** A soft-deleted account as the restore banner shows it (#1681 FR-8): no other PII. */
+export type DeletedUserInfo = {
+	name: string;
+	display_name: string | null;
+	personnel_type: 'staff' | 'volunteer';
+	volunteer_id: string | null;
+	deleted_at: string;
+	deleted_by: string | null;
+	deleted_by_display_name: string | null;
+	deleted_reason: string | null;
+	deletion_history: DeletionRecordView[];
+};
+
+/** The trimmed delete reason, or VALIDATION when missing or out of bounds (#1681 FR-17). */
+export function normalizeDeleteReason(value: unknown): string {
+	const error = deleteReasonError(value);
+	if (error) throw new ServiceError('VALIDATION', error);
+	return (value as string).trim();
 }
 
 /** CR-171 FR-5 — a soft-deleted account is not a user for any management / login path. */
@@ -350,7 +395,11 @@ function closedAccountPasswordError(): ServiceError {
 /** CR-171 FR-6 — CONFLICT for a username reserved by a soft-deleted account. */
 class DeletedNameConflictError extends ServiceError {
 	constructor() {
-		super('CONFLICT', 'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว กรุณาใช้ชื่ออื่น');
+		// #1681 FR-10 — the name stays reserved; the way back is restoring the account.
+		super(
+			'CONFLICT',
+			'ชื่อผู้ใช้นี้เคยถูกใช้และถูกลบไปแล้ว ให้ผู้ดูแลระบบหรือผู้จัดการศูนย์กู้คืนบัญชี หรือใช้ชื่ออื่น'
+		);
 		this.name = 'DeletedNameConflictError';
 	}
 }
@@ -406,9 +455,51 @@ function normalizePhone(value: string | null | undefined): string | null {
  * A set phone must be a 10-digit mobile. It signs in (`resolveLoginName`), so it must be unique
  * across `_users.phone` and must not collide with another account's CouchDB `name` (FR-5).
  */
+/** Who is told about a phone conflict, and so whose account it may name. */
+export type PhoneViewer =
+	| { kind: 'admin' }
+	| { kind: 'manager' | 'coordinator'; shelter_code: string }
+	/** The account's own owner editing their profile: never told whose number it is. */
+	| { kind: 'self' };
+
+function phoneViewerOf(caller: Caller): PhoneViewer {
+	if (caller.isSA) return { kind: 'admin' };
+	const code = activeManagerShelter(caller);
+	return code && managerShelterCodes(caller.roles).includes(code)
+		? { kind: 'manager', shelter_code: code }
+		: { kind: 'self' };
+}
+
+/**
+ * The account holding the phone, as `viewer` may see it: a system admin sees any account, a manager
+ * those of their shelter, a coordinator the volunteers of their shelter. Anyone else is only told
+ * where to ask, so the message never reveals an account the viewer cannot already open.
+ */
+function phoneHolderText(holder: CouchUserDoc, viewer: PhoneViewer): string {
+	if (viewer.kind === 'self') return 'บัญชีอื่นแล้ว';
+	const named = `บัญชีของ ${holder.display_name?.trim() || holder.name} (${holder.name}) แล้ว`;
+	if (viewer.kind === 'admin') return named;
+	if (!hasShelterScope(holder.roles ?? [], viewer.shelter_code)) {
+		return 'บัญชีที่อยู่นอกศูนย์ของคุณแล้ว กรุณาติดต่อผู้ดูแลระบบ';
+	}
+	if (viewer.kind === 'coordinator' && holder.personnel_type !== 'volunteer') {
+		return 'บัญชีเจ้าหน้าที่ในศูนย์ของคุณแล้ว กรุณาติดต่อผู้จัดการศูนย์';
+	}
+	return named;
+}
+
+/** CONFLICT for a phone another live account holds, told apart from a username conflict. */
+class PhoneConflictError extends ServiceError {
+	constructor(message: string) {
+		super('CONFLICT', message);
+		this.name = 'PhoneConflictError';
+	}
+}
+
 async function assertPhoneAvailable(
 	phone: string | null,
-	excludeName?: string
+	excludeName: string,
+	viewer: PhoneViewer
 ): Promise<string | null> {
 	const normalized = normalizePhone(phone);
 	if (!normalized) return null;
@@ -418,12 +509,16 @@ async function assertPhoneAvailable(
 
 	const docs = await fetchAllUserDocs();
 	for (const doc of docs) {
-		if (excludeName && doc.name === excludeName) continue;
+		if (doc.name === excludeName) continue;
 		if (doc.name === normalized) {
-			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ชนกับ username ของบัญชีอื่น`);
+			throw new PhoneConflictError(
+				`เบอร์ "${normalized}" ซ้ำกับชื่อผู้ใช้ของ${phoneHolderText(doc, viewer)}`
+			);
 		}
 		if (doc.phone === normalized) {
-			throw new ServiceError('CONFLICT', `เบอร์ "${normalized}" ถูกใช้โดยบัญชีอื่นแล้ว`);
+			throw new PhoneConflictError(
+				`เบอร์ "${normalized}" ถูกใช้โดย${phoneHolderText(doc, viewer)}`
+			);
 		}
 	}
 	return normalized;
@@ -457,33 +552,36 @@ export async function findUserNameByPhone(phone: string): Promise<string | null>
 }
 
 /** Create a `_users` login. Caller authorization + role validation happen first. */
-export async function createUser(input: {
-	name: string;
-	password: string;
-	display_name: string;
-	roles: string[];
-	personnel_type?: 'staff' | 'volunteer';
-	organization?: string | null;
-	position?: string | null;
-	phone?: string | null;
-	email?: string | null;
-	notes?: string | null;
-	volunteer_id?: string | null;
-	duty_window?: {
-		start_ts: string;
-		end_ts: string;
-	} | null;
-	active?: boolean;
-	must_change_password?: boolean;
-	security_question?: {
-		question_id: string;
-		answer_hash: string;
-		salt: string;
-		set_at: string;
-	} | null;
-	affiliation_tags?: string[];
-	role_grants?: RoleGrant[];
-}): Promise<void> {
+export async function createUser(
+	input: {
+		name: string;
+		password: string;
+		display_name: string;
+		roles: string[];
+		personnel_type?: 'staff' | 'volunteer';
+		organization?: string | null;
+		position?: string | null;
+		phone?: string | null;
+		email?: string | null;
+		notes?: string | null;
+		volunteer_id?: string | null;
+		duty_window?: {
+			start_ts: string;
+			end_ts: string;
+		} | null;
+		active?: boolean;
+		must_change_password?: boolean;
+		security_question?: {
+			question_id: string;
+			answer_hash: string;
+			salt: string;
+			set_at: string;
+		} | null;
+		affiliation_tags?: string[];
+		role_grants?: RoleGrant[];
+	},
+	viewer: PhoneViewer = { kind: 'self' }
+): Promise<void> {
 	assertUsersWritable();
 	const {
 		name,
@@ -512,7 +610,7 @@ export async function createUser(input: {
 		personnelType: personnel_type,
 		mustChangePassword: must_change_password
 	});
-	const normalizedPhone = await assertPhoneAvailable(phone ?? null, name);
+	const normalizedPhone = await assertPhoneAvailable(phone ?? null, name, viewer);
 	const newDoc = {
 		name,
 		password,
@@ -616,7 +714,7 @@ export async function createOrMergeUser(
 	}
 	await assertVolunteerProfileUnlinked(input.name, input.volunteer_id);
 	try {
-		await createUser(input);
+		await createUser(input, phoneViewerOf(caller));
 		if (input.personnel_type === 'volunteer') {
 			try {
 				await auditPermanentRoles(input.name, addedShelterRoles([], input.roles), caller.name);
@@ -632,6 +730,13 @@ export async function createOrMergeUser(
 	} catch (e) {
 		if (!(e instanceof ServiceError) || e.code !== 'CONFLICT' || caller.isSA) throw e;
 		if (e instanceof DeletedNameConflictError) throw e; // reserved name: never merge into a deleted account
+		if (input.active === false) throw e; // a closed account asked for: never add roles to another one
+		if (e instanceof PhoneConflictError) {
+			// The phone is taken, not the name: only an account of that name can be merged into.
+			await readUserDoc(input.name, 'read user').catch(() => {
+				throw e;
+			});
+		}
 		const code = activeManagerShelter(caller);
 		if (!code) throw e;
 		const caps = capabilitiesForShelter(input.roles, code);
@@ -703,15 +808,17 @@ function assertGrantableTarget(existing: CouchUserDoc, volunteerId: string, acto
 }
 
 /**
- * Give a volunteer one time-limited staff role on their account (#955). Creates the account on
- * first grant; on a re-grant it renews or shortens the grant of the same role, or replaces the
- * coordinator grants in this shelter with the new role (#1044), and never touches the password.
- * A role the account already holds without a grant (given by a shelter manager) is left alone.
+ * Set the time-limited staff roles a volunteer holds in one shelter (#955, #1755): `grants` is the
+ * whole set after the save, one per role, all of one shelter, issuer and expiry. In one `_users`
+ * write a new role is issued, a role already granted is renewed or shortened (or left as it is when
+ * its expiry is the same), and a coordinator grant here that is not in the set is revoked. Creates
+ * the account on first grant and never touches an existing password. A role the account holds
+ * without a grant (given by a shelter manager) is left alone.
  * Who may grant, and what, is decided by the caller except the target-account rules, which are
- * enforced here before any write. The audit is written after the `_users` write succeeds
- * (FR-14).
+ * enforced here before any write. The audits, one per grant that changed, are written after the
+ * `_users` write succeeds (FR-14).
  */
-export async function grantCoordinatorRole(input: {
+export async function grantCoordinatorRoles(input: {
 	name: string;
 	password: string;
 	display_name: string;
@@ -720,13 +827,16 @@ export async function grantCoordinatorRole(input: {
 	volunteer_id: string;
 	/** `volunteer.user_name` of the profile, when it is already linked to an account. */
 	linked_user_name: string | null;
-	grant: RoleGrant;
+	grants: readonly RoleGrant[];
+	/** Who is granting, when not a coordinator (SA / SM giving a timed role). */
+	viewer?: PhoneViewer;
 }): Promise<{ created: boolean; unchanged: boolean; name: string }> {
 	assertUsersWritable();
-	const { volunteer_id, grant } = input;
-	const code = grant.shelter_code;
-	const actor = grant.granted_by;
-	if (!isCoordinatorGrantableRole(grant.role)) {
+	const { volunteer_id, grants } = input;
+	if (grants.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	const { shelter_code: code, granted_by: actor } = grants[0];
+	const requested = grants.map((g) => g.role);
+	if (!requested.every(isCoordinatorGrantableRole)) {
 		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
 	}
 	const docs = await fetchAllUserDocs();
@@ -751,81 +861,91 @@ export async function grantCoordinatorRole(input: {
 	}
 
 	if (!existing) {
-		await createUser({
-			name,
-			password: input.password,
-			display_name: input.display_name,
-			roles: rolesFromAssignments([{ shelter_code: code, capabilities: [grant.role] }]),
-			personnel_type: 'volunteer',
-			organization: input.organization,
-			phone: input.phone,
-			email: name,
-			volunteer_id,
-			must_change_password: true,
-			role_grants: [grant]
-		});
-		await recordRoleGrantAudit({
-			shelter_code: code,
-			user_name: name,
-			reason: 'role_grant.issued',
-			role: grant.role,
-			expires_at: grant.expires_at,
-			actor,
-			verified_by: grant.verified_by
-		});
+		await createUser(
+			{
+				name,
+				password: input.password,
+				display_name: input.display_name,
+				roles: rolesFromAssignments([{ shelter_code: code, capabilities: requested }]),
+				personnel_type: 'volunteer',
+				organization: input.organization,
+				phone: input.phone,
+				email: name,
+				volunteer_id,
+				must_change_password: true,
+				role_grants: [...grants]
+			},
+			input.viewer ?? { kind: 'coordinator', shelter_code: code }
+		);
+		for (const grant of grants) {
+			await recordRoleGrantAudit({
+				shelter_code: code,
+				user_name: name,
+				reason: 'role_grant.issued',
+				role: grant.role,
+				expires_at: grant.expires_at,
+				actor,
+				verified_by: grant.verified_by
+			});
+		}
 		return { created: true, unchanged: false, name };
 	}
 
 	const roles = existing.roles ?? [];
-	const previous = grantFor(existing.role_grants, code, grant.role);
-	const hasRole = hasCapabilityInShelter(roles, code, grant.role);
+	const holds = (role: string) => hasCapabilityInShelter(roles, code, role);
+	const previousOf = (role: string) => grantFor(existing.role_grants, code, role);
 	// A role a manager gave here (no grant) stays the manager's (CR-221 A1-2): a grant of the same
 	// role would share its compound role, and its expiry would take the permanent role with it.
 	// Other roles may still be granted beside it.
-	if (hasRole && previous === null) {
+	if (requested.some((role) => holds(role) && previousOf(role) === null)) {
 		throw new ServiceError('FORBIDDEN', 'ตำแหน่งนี้ผู้จัดการศูนย์ให้ไว้แล้ว');
 	}
-	// Any coordinator of the shelter may renew or shorten any grant here (CR-221 FR-17); the issuer
-	// stays on the grant and the audit records the caller as `actor`.
-	const shortened =
-		previous !== null && Date.parse(grant.expires_at) < Date.parse(previous.expires_at);
-	// A volunteer holds one coordinator grant per shelter (CR-221 FR-18, A1-1): picking another
-	// role replaces the coordinator grants here in this same write, so the shelter scope never
-	// lapses in between. Roles a manager gave (no grant) stay as they are.
-	const replaced = (existing.role_grants ?? []).filter(
-		(g) => g.shelter_code === code && g.role !== grant.role
+	// Any coordinator of the shelter may renew, shorten or drop any grant here (CR-221 FR-17); the
+	// issuer stays on the grant and the audit records the caller as `actor`. One write for the whole
+	// set, so the shelter scope never lapses in between. Roles a manager gave stay as they are.
+	const here = (existing.role_grants ?? []).filter((g) => g.shelter_code === code);
+	const kept = new Set<string>(requested);
+	const dropped = here.filter((g) => !kept.has(g.role));
+	const changed = grants.filter(
+		(g) => !holds(g.role) || Date.parse(previousOf(g.role)!.expires_at) !== Date.parse(g.expires_at)
 	);
-	const replacedRoles = new Set(replaced.map((g) => g.role));
-	const keptCapabilities = capabilitiesForShelter(roles, code).filter(
-		(cap) => !replacedRoles.has(cap)
-	);
+	if (dropped.length === 0 && changed.length === 0) {
+		return { created: false, unchanged: true, name };
+	}
+	const droppedRoles = new Set(dropped.map((g) => g.role));
 	const nextRoles =
-		hasRole && replaced.length === 0
+		dropped.length === 0 && requested.every(holds)
 			? roles
 			: mergeShelterAssignment(roles, code, [
-					...keptCapabilities.filter((cap) => cap !== grant.role),
-					grant.role
+					...capabilitiesForShelter(roles, code).filter(
+						(cap) => !droppedRoles.has(cap) && !kept.has(cap)
+					),
+					...requested
 				]);
-	// Editing a grant needs no new identity check (CR-221 FR-3), so `grant` may carry none: the
-	// grant keeps the verification it was issued under.
-	const inheritedVerification = previous?.verified_by ?? replaced[0]?.verified_by;
-	const base = {
-		...grant,
-		...(grant.verified_by || !inheritedVerification ? {} : { verified_by: inheritedVerification })
-	};
-	const role_grants = [
-		...(existing.role_grants ?? []).filter((g) => g.shelter_code !== code),
-		previous ? { ...base, granted_by: previous.granted_by, granted_at: previous.granted_at } : base
-	];
+	// Editing a grant needs no new identity check (CR-221 FR-3), so a grant may carry none: it
+	// keeps the verification it, or the grants already here, were issued under.
+	const inherited = here.find((g) => g.verified_by)?.verified_by;
+	const nextGrants = grants.map((grant): RoleGrant => {
+		const previous = previousOf(grant.role);
+		const verified_by = grant.verified_by ?? previous?.verified_by ?? inherited;
+		return {
+			...grant,
+			...(previous ? { granted_by: previous.granted_by, granted_at: previous.granted_at } : {}),
+			...(verified_by ? { verified_by } : {})
+		};
+	});
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
 		...existing,
 		roles: nextRoles,
 		shelter_id: shelterCodeFromRoles(nextRoles),
-		role_grants,
+		role_grants: [
+			...(existing.role_grants ?? []).filter((g) => g.shelter_code !== code),
+			...nextGrants
+		],
 		edge_shelters: nextEdgeShelters(existing, nextRoles) // CR-171 FR-1
 	});
 	assertGrantWritten('grant volunteer role', res);
-	for (const old of replaced) {
+	for (const old of dropped) {
 		await recordRoleGrantAudit({
 			shelter_code: code,
 			user_name: name,
@@ -836,50 +956,58 @@ export async function grantCoordinatorRole(input: {
 			granted_by: old.granted_by
 		});
 	}
-	await recordRoleGrantAudit({
-		shelter_code: code,
-		user_name: name,
-		reason: !previous
-			? 'role_grant.issued'
-			: shortened
-				? 'role_grant.shortened'
-				: 'role_grant.renewed',
-		role: grant.role,
-		expires_at: grant.expires_at,
-		...(previous ? { previous_expires_at: previous.expires_at } : {}),
-		actor,
-		...(previous ? { granted_by: previous.granted_by } : {}),
-		verified_by: base.verified_by
-	});
+	for (const { role, expires_at } of changed) {
+		const previous = previousOf(role);
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: !previous
+				? 'role_grant.issued'
+				: Date.parse(expires_at) < Date.parse(previous.expires_at)
+					? 'role_grant.shortened'
+					: 'role_grant.renewed',
+			role,
+			expires_at,
+			...(previous ? { previous_expires_at: previous.expires_at } : {}),
+			actor,
+			...(previous ? { granted_by: previous.granted_by } : {}),
+			verified_by: nextGrants.find((g) => g.role === role)?.verified_by
+		});
+	}
 	return { created: false, unchanged: false, name };
 }
 
 /**
- * A coordinator takes back any coordinator grant in their shelter (CR-221 FR-17), not only one
- * they issued: the role and its grant go, and the shelter scope with the last role there, as the
- * worker sweep does for an expiry. A role without a grant (given by a manager) is 403 and stays.
+ * A coordinator takes back coordinator grants in their shelter (CR-221 FR-17), not only ones
+ * they issued, in one `_users` write: each role and its grant go, and the shelter scope with the
+ * last role there, as the worker sweep does for an expiry. Any role without a grant (given by a
+ * manager) is 403 and nothing is written.
  * The audit records the caller as `actor` and the original issuer as `granted_by`. The account
  * and password stay.
  */
-export async function revokeCoordinatorGrant(input: {
+export async function revokeCoordinatorGrants(input: {
 	name: string;
 	volunteer_id: string;
 	shelter_code: string;
-	role: string;
+	roles: readonly string[];
 	actor: string;
 }): Promise<void> {
 	assertUsersWritable();
-	const { volunteer_id, shelter_code: code, role, actor } = input;
-	if (!isCoordinatorGrantableRole(role)) {
+	const { volunteer_id, shelter_code: code, roles, actor } = input;
+	if (roles.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	if (!roles.every(isCoordinatorGrantableRole)) {
 		throw new ServiceError('FORBIDDEN', 'A coordinator may not revoke this role');
 	}
 	const doc = await readUserDoc(await storedUserName(input.name), 'read user');
 	const name = doc.name;
-	const grant = grantFor(doc.role_grants, code, role);
-	if (doc.volunteer_id !== volunteer_id || !grant) {
+	const revoked = roles.flatMap((role) => grantFor(doc.role_grants, code, role) ?? []);
+	if (doc.volunteer_id !== volunteer_id || revoked.length !== roles.length) {
 		throw new ServiceError('FORBIDDEN', 'ไม่พบสิทธิ์ที่ผู้ประสานงานถอนได้ในศูนย์นี้');
 	}
-	const next = withoutGrantedRole(doc.roles ?? [], doc.role_grants, code, role);
+	const next = revoked.reduce(
+		(left, grant) => withoutGrantedRole(left.roles, left.role_grants, code, grant.role),
+		{ roles: doc.roles ?? [], role_grants: doc.role_grants ?? [] }
+	);
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', {
 		...doc,
 		roles: next.roles,
@@ -888,15 +1016,17 @@ export async function revokeCoordinatorGrant(input: {
 		edge_shelters: nextEdgeShelters(doc, next.roles) // CR-171 FR-1
 	});
 	assertGrantWritten('revoke volunteer role', res);
-	await recordRoleGrantAudit({
-		shelter_code: code,
-		user_name: name,
-		reason: 'role_grant.revoked',
-		role,
-		expires_at: grant.expires_at,
-		actor,
-		granted_by: grant.granted_by
-	});
+	for (const grant of revoked) {
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: name,
+			reason: 'role_grant.revoked',
+			role: grant.role,
+			expires_at: grant.expires_at,
+			actor,
+			granted_by: grant.granted_by
+		});
+	}
 }
 
 /**
@@ -1196,9 +1326,31 @@ async function readTargetForCredentialChange(caller: Caller, name: string): Prom
 	return doc;
 }
 
-/** Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain. */
-export async function deleteUser(name: string, caller: Caller): Promise<UserDeleteResult> {
+/** `doc` as a soft delete leaves it: no roles, an unknown password, who closed it and why. */
+function softDeletedDoc(doc: CouchUserDoc, actor: string, reason: string): CouchUserDoc {
+	return withLockedPassword({
+		...doc,
+		roles: [],
+		shelter_id: null,
+		active: false,
+		deleted_at: new Date().toISOString(),
+		deleted_by: actor,
+		deleted_reason: reason,
+		edge_shelters: nextEdgeShelters(doc, [])
+	} as CouchUserDoc);
+}
+
+/**
+ * Delete a user. A manager strips own-shelter assignment; full delete only if no shelters remain.
+ * `reason` is required (#1681 FR-17) and kept on the soft-deleted doc (FR-19).
+ */
+export async function deleteUser(
+	name: string,
+	caller: Caller,
+	reason: string
+): Promise<UserDeleteResult> {
 	assertUsersWritable();
+	const deletedReason = normalizeDeleteReason(reason);
 	const doc = await readUserDoc(name, 'read user');
 
 	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
@@ -1232,19 +1384,415 @@ export async function deleteUser(name: string, caller: Caller): Promise<UserDele
 
 	// CR-171 FR-3 — never DELETE: a tombstone has no `roles`, so the filtered edge replica would
 	// never receive it. Soft delete keeps `edge_shelters`, so the new revision still replicates.
-	const softDeleted = withLockedPassword({
-		...doc,
-		roles: [],
-		shelter_id: null,
-		active: false,
-		deleted_at: new Date().toISOString(),
-		deleted_by: caller.name,
-		edge_shelters: nextEdgeShelters(doc, [])
-	} as CouchUserDoc);
+	const softDeleted = softDeletedDoc(doc, caller.name, deletedReason);
 
 	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', softDeleted);
 	if (res.status >= 400) throw serviceErrorFromCouch('delete user', res.status, res.data);
 	return { deleted: true, before: doc, after: softDeleted };
+}
+
+export type VolunteerAccountRemoval = UserWriteResult & {
+	/**
+	 * `deleted`: soft-deleted. `removed_here`: this shelter's roles are gone, the account lives on in
+	 * other shelters. `suspended`: left as the admin suspended it. `none`: no such account.
+	 */
+	outcome: 'deleted' | 'removed_here' | 'suspended' | 'none';
+};
+
+/**
+ * Take a volunteer's account out of one shelter (CR-221 decision log 2026-12-23): the roles held
+ * there go, permanent ones included, with their grants; an account left with no shelter is
+ * soft-deleted. The same for SA, SM and VC, so another shelter never loses the person. Only the
+ * profile's own volunteer account counts: anything else its `user_name` names is `none`, so a
+ * staff account is never touched and a retry succeeds. Who may act in the shelter is checked by
+ * the caller; `asCoordinator` adds the limits of a volunteer coordinator.
+ */
+export async function removeVolunteerAccount(input: {
+	name: string;
+	volunteer_id: string;
+	shelter_code: string;
+	reason: unknown;
+	actor: string;
+	actorIsSA: boolean;
+	asCoordinator: boolean;
+	/** Closing the profile: a suspended account does not stop a coordinator, it is left as it is. */
+	closingProfile: boolean;
+}): Promise<VolunteerAccountRemoval> {
+	const { shelter_code: code, actor } = input;
+	const none: VolunteerAccountRemoval = { outcome: 'none', before: null, after: null };
+	const got = await adminRaw(`/_users/${userDocId(input.name)}`, 'GET');
+	if (got.status === 404) return none;
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (
+		isDeletedUserDoc(doc) ||
+		isReplUserDoc(doc) ||
+		doc.personnel_type !== 'volunteer' ||
+		doc.volunteer_id !== input.volunteer_id
+	) {
+		return none;
+	}
+
+	const roles = doc.roles ?? [];
+	if (doc.name === actor) {
+		throw new ServiceError('FORBIDDEN', 'ลบบัญชีของตัวเองไม่ได้');
+	}
+	const managerHere = hasCapabilityInShelter(roles, code, SHELTER_MANAGER);
+	if (
+		isProtectedBootstrapAdmin(doc, bootstrapAdminName()) ||
+		isSystemAdmin(roles) ||
+		(managerHere && !input.actorIsSA) ||
+		(input.asCoordinator && hasCapabilityInShelter(roles, code, VOLUNTEER_COORDINATOR))
+	) {
+		throw new ServiceError('FORBIDDEN', 'บัญชีนี้ต้องให้ผู้ดูแลระบบหรือผู้จัดการศูนย์จัดการ');
+	}
+	// CR-221 FR-23: a restore makes the account active again, so a coordinator who could delete a
+	// suspended account could also lift the suspension.
+	if (input.asCoordinator && doc.active === false) {
+		if (input.closingProfile) return { outcome: 'suspended', before: doc, after: doc };
+		throw new ServiceError('FORBIDDEN', 'บัญชีถูกระงับโดยผู้ดูแลระบบ ลบไม่ได้');
+	}
+
+	assertUsersWritable();
+	const reason = normalizeDeleteReason(input.reason);
+	const remaining = mergeShelterAssignment(roles, code, []);
+	const deleted = shelterCodesFromRoles(remaining).length === 0;
+	const finalRoles = deleted ? [] : remaining;
+	const grants = deleted ? [] : pruneRoleGrants(doc.role_grants, finalRoles);
+	const next: CouchUserDoc = {
+		...(deleted
+			? softDeletedDoc(doc, actor, reason)
+			: {
+					...doc,
+					roles: finalRoles,
+					shelter_id: shelterCodeFromRoles(finalRoles),
+					edge_shelters: nextEdgeShelters(doc, finalRoles)
+				}),
+		...(doc.role_grants !== undefined ? { role_grants: grants } : {})
+	};
+	// Nothing held here and still used elsewhere: there is nothing to take.
+	if (!deleted && !holdsShelter(doc, code)) {
+		return { outcome: 'removed_here', before: doc, after: doc };
+	}
+	const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', next);
+	assertGrantWritten('remove volunteer account', res);
+	await auditDroppedGrants(doc.name, doc.role_grants, grants, finalRoles, [], actor);
+	return { outcome: deleted ? 'deleted' : 'removed_here', before: doc, after: next };
+}
+
+/**
+ * The volunteer's own deleted account, when it once held a role in this shelter. Its name and date
+ * only: a coordinator is not told who closed it or why (CR-273 FR-24).
+ */
+export async function readDeletedVolunteerAccount(input: {
+	name: string;
+	volunteer_id: string;
+	shelter_code: string;
+}): Promise<{ name: string; deleted_at: string } | null> {
+	const got = await adminRaw(`/_users/${userDocId(input.name)}`, 'GET');
+	if (got.status === 404) return null;
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	return isRestorableByCoordinator(doc, input)
+		? { name: doc.name, deleted_at: doc.deleted_at as string }
+		: null;
+}
+
+function isRestorableByCoordinator(
+	doc: CouchUserDoc,
+	input: { volunteer_id: string; shelter_code: string }
+): boolean {
+	return (
+		isDeletedUserDoc(doc) &&
+		!isReplUserDoc(doc) &&
+		!isProtectedBootstrapAdmin(doc, bootstrapAdminName()) &&
+		doc.personnel_type === 'volunteer' &&
+		doc.volunteer_id === input.volunteer_id &&
+		(doc.edge_shelters ?? []).includes(input.shelter_code)
+	);
+}
+
+/**
+ * A coordinator restores the volunteer's deleted account under its own name with time-limited
+ * roles only (CR-221 decision log 2026-12-23): never a permanent one. `grants` is one per role,
+ * all of one shelter, issuer and expiry. The caller has checked the role,
+ * the expiry, the open profile and its identity in this shelter.
+ */
+export async function restoreVolunteerWithGrant(input: {
+	name: string;
+	volunteer_id: string;
+	password: string;
+	grants: readonly RoleGrant[];
+	/** Who is granting, when not a coordinator (SA / SM giving a timed role). */
+	viewer?: PhoneViewer;
+}): Promise<UserRestoreResult> {
+	assertUsersWritable();
+	const { grants } = input;
+	if (grants.length === 0) throw new ServiceError('VALIDATION', 'roles is required');
+	const { shelter_code: code, granted_by: actor } = grants[0];
+	const requested = grants.map((g) => g.role);
+	if (!requested.every(isCoordinatorGrantableRole)) {
+		throw new ServiceError('FORBIDDEN', 'A coordinator may not grant this role');
+	}
+	const got = await adminRaw(`/_users/${userDocId(input.name)}`, 'GET');
+	if (got.status === 404) throw new ServiceError('NOT_FOUND', MANAGED_TARGET_NOT_FOUND);
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (!isRestorableByCoordinator(doc, { volunteer_id: input.volunteer_id, shelter_code: code })) {
+		if (!isDeletedUserDoc(doc)) throw new ServiceError('CONFLICT', 'บัญชีนี้ยังใช้งานอยู่');
+		throw new ServiceError('FORBIDDEN', 'กู้คืนได้เฉพาะบัญชีอาสาสมัครที่เคยอยู่ศูนย์ของคุณ');
+	}
+	const roles = rolesFromAssignments([{ shelter_code: code, capabilities: requested }]);
+	const { restored, record } = await restoredUserDoc(doc, {
+		roles,
+		password: input.password,
+		roleGrants: [...grants],
+		actor,
+		viewer: input.viewer ?? { kind: 'coordinator', shelter_code: code }
+	});
+	const res = await adminRaw(`/_users/${userDocId(doc.name)}`, 'PUT', restored);
+	assertGrantWritten('restore user', res);
+	for (const grant of grants) {
+		await recordRoleGrantAudit({
+			shelter_code: code,
+			user_name: doc.name,
+			reason: 'role_grant.issued',
+			role: grant.role,
+			expires_at: grant.expires_at,
+			actor,
+			verified_by: grant.verified_by
+		});
+	}
+	return { before: doc, after: restored, record };
+}
+
+/**
+ * The shelter a manager restores in (#1681 FR-1): the one they work in, when the deleted account
+ * once held a role there (`edge_shelters`). `null` = out of scope. A system admin needs none.
+ */
+function managerRestoreShelter(caller: Caller, doc: CouchUserDoc): string | null {
+	const code = activeManagerShelter(caller);
+	if (!code || !managerShelterCodes(caller.roles).includes(code)) return null;
+	return (doc.edge_shelters ?? []).includes(code) ? code : null;
+}
+
+/** May `caller` see the close / restore history of the live account `doc` (#1681 FR-24)? */
+function mayReadDeletionHistory(caller: Caller, doc: CouchUserDoc): boolean {
+	if (caller.isSA) return true;
+	const code = activeManagerShelter(caller);
+	return Boolean(
+		code &&
+		managerShelterCodes(caller.roles).includes(code) &&
+		hasShelterScope(doc.roles ?? [], code)
+	);
+}
+
+/** History newest first, with who closed and who restored each round by display name. */
+async function deletionHistoryView(
+	history: readonly DeletionRecord[] | undefined
+): Promise<DeletionRecordView[]> {
+	const records = [...(history ?? [])];
+	if (records.length === 0) return [];
+	const names = await getDisplayNames(
+		records.flatMap((r) => [r.deleted_by ?? '', r.restored_by]).filter(Boolean)
+	);
+	// Append-only, so the stored order is oldest first.
+	return records.reverse().map((r) => ({
+		...r,
+		deleted_by_display_name: (r.deleted_by && names.get(r.deleted_by)) || null,
+		restored_by_display_name: names.get(r.restored_by) ?? null
+	}));
+}
+
+/**
+ * The soft-deleted account `name`, as a restore banner shows it (#1681 FR-8). `null` when there is
+ * no such doc, it is live, or the caller may not restore it: a manager out of scope is not told
+ * that a deleted account exists.
+ */
+export async function readDeletedUser(
+	name: string,
+	caller: Caller
+): Promise<DeletedUserInfo | null> {
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	if (got.status === 404) return null;
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (!isDeletedUserDoc(doc) || isReplUserDoc(doc)) return null;
+	if (isProtectedBootstrapAdmin(doc, bootstrapAdminName())) return null;
+	if (!caller.isSA && !managerRestoreShelter(caller, doc)) return null;
+	const names = doc.deleted_by ? await getDisplayNames([doc.deleted_by]) : new Map();
+	return {
+		name: doc.name,
+		display_name: doc.display_name ?? null,
+		personnel_type: doc.personnel_type ?? 'staff',
+		volunteer_id: doc.volunteer_id ?? null,
+		deleted_at: doc.deleted_at as string,
+		deleted_by: doc.deleted_by ?? null,
+		deleted_by_display_name: (doc.deleted_by && names.get(doc.deleted_by)) || null,
+		deleted_reason: doc.deleted_reason ?? null,
+		deletion_history: await deletionHistoryView(doc.deletion_history)
+	};
+}
+
+/**
+ * The close / restore history of the live account `name` (#1681 FR-23, FR-24): a system admin, or
+ * the manager of a shelter the account holds a role in. Anyone else → FORBIDDEN.
+ */
+export async function readDeletionHistory(
+	name: string,
+	caller: Caller
+): Promise<DeletionRecordView[]> {
+	const doc = await readUserDoc(name, 'read user');
+	if (
+		isProtectedBootstrapAdmin(doc, bootstrapAdminName()) ||
+		!mayReadDeletionHistory(caller, doc)
+	) {
+		throw new ServiceError('FORBIDDEN', 'ไม่มีสิทธิ์ดูประวัติการปิดบัญชีนี้');
+	}
+	return deletionHistoryView(doc.deletion_history);
+}
+
+export type UserRestoreResult = UserWriteResult & { record: DeletionRecord };
+
+/** The one write that brings `doc` back: checks the password, phone and profile, then builds it. */
+async function restoredUserDoc(
+	doc: CouchUserDoc,
+	input: {
+		roles: string[];
+		password: string;
+		roleGrants: RoleGrant[];
+		actor: string;
+		viewer: PhoneViewer;
+	}
+): Promise<{ restored: CouchUserDoc; record: DeletionRecord }> {
+	const personnelType = doc.personnel_type ?? 'staff';
+	const password = validateProvisionedPassword(input.password, {
+		phone: doc.phone,
+		personnelType,
+		mustChangePassword: true
+	});
+	// While the account was deleted its phone and profile were free to take (CR-171 FR-7).
+	const phone = normalizePhone(doc.phone);
+	if (phone && PHONE_LOGIN_RE.test(phone)) {
+		await assertPhoneAvailable(phone, doc.name, input.viewer);
+	}
+	await assertVolunteerProfileUnlinked(doc.name, doc.volunteer_id);
+
+	const record: DeletionRecord = {
+		deleted_at: doc.deleted_at as string,
+		deleted_by: doc.deleted_by ?? null,
+		deleted_reason: doc.deleted_reason ?? null,
+		restored_at: new Date().toISOString(),
+		restored_by: input.actor
+	};
+	const restored = {
+		...doc,
+		roles: input.roles,
+		shelter_id: shelterCodeFromRoles(input.roles),
+		edge_shelters: nextEdgeShelters(doc, input.roles),
+		active: true,
+		password,
+		must_change_password: true,
+		security_question: null,
+		// OD-3 — the Google / ThaID subject may have been linked to another account meanwhile.
+		mfa: null,
+		// Old grants would expire (and revoke) the roles given now.
+		...(doc.role_grants !== undefined || input.roleGrants.length > 0
+			? { role_grants: input.roleGrants }
+			: {}),
+		...(doc.volunteer_id || personnelType === 'volunteer'
+			? {}
+			: { staff_token_hash: await mintStaffTokenHash() }),
+		deleted_at: null,
+		deleted_by: null,
+		deleted_reason: null,
+		deletion_history: [...(doc.deletion_history ?? []), record]
+	} as CouchUserDoc & { password?: string; password_sha?: string; derived_key?: string };
+	delete restored.password_sha;
+	delete restored.derived_key;
+	delete restored.salt;
+	return { restored, record };
+}
+
+/**
+ * Restore a soft-deleted account under its own name (#1681, amends CR-171 FR-6): one PUT that
+ * moves the close into `deletion_history`, gives `roles`, sets a new password that must be changed
+ * on first login and clears MFA. A system admin restores any account; a manager only one that was
+ * in their shelter, with roles of that shelter only (FR-1, FR-3).
+ */
+export async function restoreUser(
+	name: string,
+	input: { roles: readonly string[]; password: string },
+	caller: Caller,
+	options: VolunteerRoleOptions
+): Promise<UserRestoreResult> {
+	assertUsersWritable();
+	const got = await adminRaw(`/_users/${userDocId(name)}`, 'GET');
+	if (got.status === 404) throw new ServiceError('NOT_FOUND', `User "${name}" not found`);
+	if (got.status >= 400) throw serviceErrorFromCouch('read user', got.status, got.data);
+	const doc = got.data as CouchUserDoc;
+	if (isReplUserDoc(doc) || isProtectedBootstrapAdmin(doc, bootstrapAdminName())) {
+		throw new ServiceError('FORBIDDEN', 'Cannot restore this account');
+	}
+	if (!isDeletedUserDoc(doc)) throw new ServiceError('CONFLICT', 'บัญชีนี้ยังใช้งานอยู่');
+
+	const roles = [...input.roles];
+	if (roles.length === 0) {
+		throw new ServiceError('VALIDATION', 'กรุณาเลือกสิทธิ์อย่างน้อยหนึ่งศูนย์ก่อนกู้คืนบัญชี');
+	}
+	if (!caller.isSA) {
+		const code = managerRestoreShelter(caller, doc);
+		if (!code) throw new ServiceError('FORBIDDEN', 'กู้คืนได้เฉพาะบัญชีที่เคยอยู่ศูนย์ของคุณ');
+		const ownShelterOnly = roles.every(
+			(r) => r === shelterScopeRole(code) || parseCompoundCapability(r)?.code === code
+		);
+		if (!ownShelterOnly || !roles.includes(shelterScopeRole(code)) || !isStaffOnly(roles)) {
+			throw new ServiceError('FORBIDDEN', `ให้สิทธิ์ได้เฉพาะบทบาทเจ้าหน้าที่ของศูนย์ ${code}`);
+		}
+	}
+
+	const personnelType = doc.personnel_type ?? 'staff';
+	const issued = personnelType === 'volunteer' ? addedShelterRoles([], roles) : [];
+	if (personnelType === 'volunteer') {
+		for (const code of shelterCodesFromRoles(roles)) {
+			if (capabilitiesForShelter(roles, code).length === 0) {
+				throw new ServiceError(
+					'VALIDATION',
+					`บัญชีจิตอาสาไม่สามารถถือสิทธิ์ประจำศูนย์ ${code} โดยไม่มีบทบาทหน้าที่ได้`
+				);
+			}
+		}
+		if (issued.length > 0) {
+			if (!doc.volunteer_id) {
+				throw new ServiceError('VALIDATION', 'อาสาสมัครต้องยืนยันตัวตนก่อนจึงจะออกสิทธิ์ได้');
+			}
+			await options.verifyVolunteerRoles(
+				[...new Set(issued.map((r) => r.shelter_code))],
+				doc.volunteer_id
+			);
+		}
+	}
+	const { restored, record } = await restoredUserDoc(doc, {
+		roles,
+		password: input.password,
+		roleGrants: [],
+		actor: caller.name,
+		viewer: phoneViewerOf(caller)
+	});
+
+	const res = await adminRaw(`/_users/${userDocId(name)}`, 'PUT', restored);
+	assertGrantWritten('restore user', res);
+	if (issued.length > 0) {
+		try {
+			await auditPermanentRoles(name, issued, caller.name);
+		} catch (auditErr) {
+			// Fail-closed (FR-7): never leave a restored account whose roles were not audited.
+			const latest = await readUserDoc(name, 'rollback unaudited restore');
+			await adminRaw(`/_users/${userDocId(name)}`, 'PUT', { ...doc, _rev: latest._rev });
+			throw auditErr;
+		}
+	}
+	return { before: doc, after: restored, record };
 }
 
 // ===== Shelter hard delete (CR-277 FR-14 step 1, FR-16) =====
@@ -1487,7 +2035,9 @@ export async function updateUser(
 		...(input.personnel_type !== undefined ? { personnel_type: input.personnel_type } : {}),
 		...(input.organization !== undefined ? { organization: input.organization } : {}),
 		...(input.position !== undefined ? { position: input.position } : {}),
-		...(input.phone !== undefined ? { phone: await assertPhoneAvailable(input.phone, name) } : {}),
+		...(input.phone !== undefined
+			? { phone: await assertPhoneAvailable(input.phone, name, phoneViewerOf(caller)) }
+			: {}),
 		...(input.email !== undefined ? { email: input.email } : {}),
 		...(input.notes !== undefined ? { notes: input.notes } : {}),
 		...(input.volunteer_id !== undefined ? { volunteer_id: input.volunteer_id } : {}),
@@ -1686,7 +2236,9 @@ export async function updateOwnProfile(
 		patch.display_name = displayName;
 	}
 	if ('phone' in fields) {
-		patch.phone = await assertPhoneAvailable(normalizeOptionalText(fields.phone), name);
+		patch.phone = await assertPhoneAvailable(normalizeOptionalText(fields.phone), name, {
+			kind: 'self'
+		});
 	}
 	if ('email' in fields) {
 		patch.email = normalizeOptionalText(fields.email);

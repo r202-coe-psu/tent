@@ -17,8 +17,8 @@ import type { ResolvedIdentity } from './public-schedule-action';
  * The portal's "สิทธิ์ใช้งานระบบ" card (CR-221 FR-26 to FR-28): per shelter where the credential
  * opens a volunteer profile, whether the volunteer has staff-system access there.
  *
- * Anyone who knows a phone number can call this, so a row carries the status, the role label and
- * one date and nothing else (FR-28) — never the username (an email), the issuer or any other field
+ * Anyone who knows a phone number can call this, so a row carries the status, the role labels
+ * with their dates and nothing else (FR-28) — never the username (an email), the issuer or any other field
  * of the account. A suspended account answers exactly like "no account" (Amendment A2): a caller
  * who only knows the number must not learn that an admin suspended it.
  */
@@ -29,11 +29,16 @@ const STATUS_RANK: Record<PortalAccessStatusCode, number> = {
 	none: 0
 };
 
-type Standing = Pick<PortalAccessStatus, 'status' | 'role_label' | 'expires_at'>;
+type Standing = Pick<PortalAccessStatus, 'status' | 'role_label' | 'expires_at' | 'roles'>;
 
 type Grant = ShelterVolunteerAccount['grants'][number];
 
-const NO_ACCESS: Standing = { status: 'none', role_label: null, expires_at: null };
+const NO_ACCESS: Standing = {
+	status: 'none',
+	role_label: null,
+	expires_at: null,
+	roles: []
+};
 
 const endsLater = (a: Grant, b: Grant) => Date.parse(a.expires_at) > Date.parse(b.expires_at);
 
@@ -43,33 +48,29 @@ const endsLater = (a: Grant, b: Grant) => Date.parse(a.expires_at) > Date.parse(
  * - A suspended account (`_users.active === false`) is `none`, whatever roles it still holds.
  * - A grant whose `expires_at` has passed does not count, even if the worker has not swept it yet:
  *   the account is then `lapsed`, dated by that grant.
- * - Several roles: a permanent role (given by the shelter manager) wins over any grant, the first
+ * - `roles` lists every one that counts. `role_label` / `expires_at` name one of them: a permanent role (given by the shelter manager) wins over any grant, the first
  *   by role code when there are several; among live grants the one ending last wins.
  * - `lapsed` without a grant left on the doc has no date yet; the caller fills it from the audit.
  */
 export function accountStanding(account: ShelterVolunteerAccount, now: number): Standing {
 	if (!account.active) return NO_ACCESS;
-	const [permanent] = [...account.permanent_roles].sort();
-	if (permanent) {
-		return { status: 'active', role_label: roleOptionLabel(permanent), expires_at: null };
-	}
-	const live = account.grants.filter((grant) => Date.parse(grant.expires_at) > now);
-	const latestLive = live.reduce<Grant | null>(
-		(best, grant) => (best === null || endsLater(grant, best) ? grant : best),
-		null
-	);
-	if (latestLive) {
-		return {
-			status: 'active',
-			role_label: roleOptionLabel(latestLive.role),
-			expires_at: latestLive.expires_at
-		};
-	}
+	const roles = [
+		...[...account.permanent_roles].sort().map((role) => ({ role, expires_at: null })),
+		...account.grants
+			.filter((grant) => Date.parse(grant.expires_at) > now)
+			.sort((a, b) => Date.parse(b.expires_at) - Date.parse(a.expires_at))
+	].map(({ role, expires_at }) => ({ role_label: roleOptionLabel(role), expires_at }));
+	if (roles.length > 0) return { status: 'active', ...roles[0], roles };
 	const latestEnded = account.grants.reduce<Grant | null>(
 		(best, grant) => (best === null || endsLater(grant, best) ? grant : best),
 		null
 	);
-	return { status: 'lapsed', role_label: null, expires_at: latestEnded?.expires_at ?? null };
+	return {
+		status: 'lapsed',
+		role_label: null,
+		expires_at: latestEnded?.expires_at ?? null,
+		roles: []
+	};
 }
 
 async function shelterStatus(identity: ResolvedIdentity, now: number): Promise<PortalAccessStatus> {
@@ -123,7 +124,8 @@ async function shelterStatus(identity: ResolvedIdentity, now: number): Promise<P
 		shelter_name: ref.name,
 		status: standing.status,
 		role_label: standing.role_label,
-		expires_at: standing.expires_at
+		expires_at: standing.expires_at,
+		roles: standing.roles
 	};
 }
 

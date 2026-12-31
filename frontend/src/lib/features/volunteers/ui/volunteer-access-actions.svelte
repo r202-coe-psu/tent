@@ -6,6 +6,7 @@
 	 * it in `volunteer-access-dialog.svelte`. Access is given only to a volunteer whose identity
 	 * is verified in this shelter: before that the button opens the identity check instead.
 	 */
+	import UserX from '@lucide/svelte/icons/user-x';
 	import KeyRound from '@lucide/svelte/icons/key-round';
 	import SearchCheck from '@lucide/svelte/icons/search-check';
 	import UserPen from '@lucide/svelte/icons/user-pen';
@@ -17,7 +18,12 @@
 	import VolunteerAccessDialog from './volunteer-access-dialog.svelte';
 	import VolunteerQualificationDialog from './volunteer-qualification-dialog.svelte';
 	import { identityVerificationStatus } from '../domain/verification';
-	import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
+	import VolunteerAccountDeleteDialog from './volunteer-account-delete-dialog.svelte';
+	import {
+		accountRemovalBlockedReason,
+		removesAccount,
+		type VolunteerAccessStatus
+	} from '../domain/volunteer-access-status';
 	import type { Volunteer } from '../domain/volunteer.schema';
 
 	let {
@@ -25,6 +31,7 @@
 		status,
 		shelterLine,
 		hideVerify = false,
+		allowDelete = false,
 		class: className = ''
 	}: {
 		volunteer: Volunteer;
@@ -32,6 +39,8 @@
 		shelterLine: string;
 		/** The host already offers the identity check (the shift roster's row): leave out the copy. */
 		hideVerify?: boolean;
+		/** Offer to delete the account too (the people tab). */
+		allowDelete?: boolean;
 		class?: string;
 	} = $props();
 
@@ -89,8 +98,30 @@
 	// Only giving access needs the identity check; editing or revoking an existing role does not.
 	const needsVerification = $derived(!verified && status.kind !== 'active');
 
+	const actor = $derived({
+		name: authStore.user?.name ?? '',
+		isSA: isSystemAdmin(roles),
+		isManager
+	});
+	const canDelete = $derived(
+		allowDelete &&
+			removesAccount(status, actor) &&
+			accountRemovalBlockedReason(status, actor) === null
+	);
+
+	// Delete sits inside the access dialog wherever the card can open it, and on the card otherwise.
+	const opensAccessDialog = $derived(
+		!managesOnUsersPage && !managerCannotReach && !hidesAccessButton && !needsVerification
+	);
+
+	let deleteOpen = $state(false);
 	let accessOpen = $state(false);
 	let verifyOpen = $state(false);
+
+	function deleteFromDialog() {
+		accessOpen = false;
+		deleteOpen = true;
+	}
 
 	function openAccess() {
 		if (needsVerification) {
@@ -151,10 +182,30 @@
 				{label}
 			</Button>
 		{/if}
+		{#if canDelete && !opensAccessDialog}
+			<Button
+				size="sm"
+				variant="outline"
+				class="w-full gap-1.5 border-rose-200 text-rose-600 hover:bg-rose-50"
+				onclick={() => (deleteOpen = true)}
+			>
+				<UserX class="h-3.5 w-3.5" />
+				ลบสิทธิ์
+			</Button>
+		{/if}
 	</div>
 
+	{#if status.kind !== 'none' && canDelete}
+		<VolunteerAccountDeleteDialog bind:open={deleteOpen} {volunteer} loginName={status.loginName} />
+	{/if}
+
 	{#if !managesOnUsersPage && !managerCannotReach && !hidesAccessButton}
-		<VolunteerAccessDialog bind:open={accessOpen} {volunteer} {shelterLine} />
+		<VolunteerAccessDialog
+			bind:open={accessOpen}
+			{volunteer}
+			{shelterLine}
+			ondelete={canDelete && opensAccessDialog ? deleteFromDialog : undefined}
+		/>
 	{/if}
 	<VolunteerQualificationDialog bind:open={verifyOpen} {volunteer} {shelterLine} />
 {/if}

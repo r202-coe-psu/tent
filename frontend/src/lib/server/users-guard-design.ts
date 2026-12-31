@@ -27,11 +27,14 @@ export const USERS_GUARDED_FIELDS = [
 	'edge_shelters',
 	'deleted_at',
 	'deleted_by',
+	// #1681 FR-22 — why an account was closed and its close / restore history.
+	'deleted_reason',
+	'deletion_history',
 	'consent'
 ] as const;
 
 /** Bump when the validation changes so a deployer can tell a stale design doc from a current one. */
-export const USERS_GUARD_DESIGN_VERSION = 3;
+export const USERS_GUARD_DESIGN_VERSION = 4;
 
 export interface UsersGuardDesignDoc {
 	_id: string;

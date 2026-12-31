@@ -66,13 +66,18 @@ describe('POST /api/v1/volunteer-access (#955)', () => {
 			role: 'kitchen_staff',
 			expires_on: '2026-10-31'
 		};
-		const res = await post({ ...body, roles: ['system_admin'], granted_by: 'forged' });
+		const res = await post({ ...body, granted_by: 'forged' });
 		expect(res.status).toBe(200);
 		expect(await res.json()).toEqual({ ok: true, created: true, unchanged: false });
 		expect(grant).toHaveBeenCalledWith(
 			{ name: 'staff03', roles: ['shelter:SH001', 'SH001:volunteer_coordinator'] },
 			body
 		);
+	});
+
+	it('passes the list of roles through (#1755)', async () => {
+		await post({ shelter_code: 'SH001', roles: ['kitchen_staff', 'pr_staff'] });
+		expect(grant.mock.calls[0][1].roles).toEqual(['kitchen_staff', 'pr_staff']);
 	});
 
 	it('answers 401 without a session and never reaches the policy', async () => {

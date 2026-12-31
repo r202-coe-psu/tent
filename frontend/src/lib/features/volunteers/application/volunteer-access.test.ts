@@ -24,7 +24,6 @@ vi.mock('../data/volunteer.remote', () => ({
 import {
 	accessState,
 	accountPhone,
-	currentGrantRole,
 	grantVolunteerAccess,
 	grantVolunteerAccessAsCoordinator,
 	hasInvalidAccessPhone,
@@ -58,11 +57,11 @@ const MANAGER = ['shelter:SH001', 'SH001:shelter_manager'];
 const input = {
 	email: 'helper@example.com',
 	password: 'Valid-Pass123',
-	role: 'registration_staff' as const
+	roles: ['registration_staff' as const]
 };
 const account: UserSummary = {
 	name: input.email,
-	roles: ['shelter:SH001', `SH001:${input.role}`],
+	roles: ['shelter:SH001', `SH001:${input.roles[0]}`],
 	personnel_type: 'volunteer',
 	volunteer_id: volunteer._id,
 	active: true,
@@ -141,7 +140,7 @@ describe('grantVolunteerAccess', () => {
 				password: input.password,
 				display_name: 'อาสา ทดสอบ',
 				personnel_type: 'volunteer',
-				roles: ['shelter:SH001', `SH001:${input.role}`],
+				roles: ['shelter:SH001', `SH001:${input.roles[0]}`],
 				volunteer_id: volunteer._id,
 				phone: volunteer.phone,
 				must_change_password: false
@@ -182,13 +181,40 @@ describe('grantVolunteerAccess', () => {
 		);
 	});
 
+	it('creates the account with every picked role, one of each', async () => {
+		await grantVolunteerAccess(
+			volunteer,
+			{ ...input, roles: ['kitchen_staff', 'pr_staff', 'kitchen_staff'] },
+			MANAGER
+		);
+		expect(mocks.createUser).toHaveBeenCalledWith(
+			expect.objectContaining({
+				roles: ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff']
+			}),
+			'SH001'
+		);
+	});
+
+	it('retries a failed link only for exactly the picked roles', async () => {
+		const held = ['shelter:SH001', 'SH001:kitchen_staff', 'SH001:pr_staff'];
+		mocks.listUsers.mockResolvedValue([{ ...account, roles: held }]);
+		await expect(
+			grantVolunteerAccess(volunteer, { ...input, roles: ['pr_staff', 'kitchen_staff'] }, MANAGER)
+		).resolves.toEqual({ created: false, roleAdded: false });
+		await expect(
+			grantVolunteerAccess(volunteer, { ...input, roles: ['kitchen_staff'] }, MANAGER)
+		).rejects.toThrow(/จัดการผ่านหน้าผู้ใช้งาน/);
+		expect(mocks.createUser).not.toHaveBeenCalled();
+		expect(mocks.updateUser).not.toHaveBeenCalled();
+	});
+
 	it('allows the volunteer phone as a forced first-login password', async () => {
 		await grantVolunteerAccess(
 			volunteer,
 			{
 				email: input.email,
 				password: volunteer.phone!,
-				role: input.role
+				roles: input.roles
 			},
 			MANAGER
 		);
@@ -242,10 +268,10 @@ describe('grantVolunteerAccess', () => {
 	it.each([
 		{ ...input, email: 'bad' },
 		{ ...input, password: '0000000000' },
-		{ ...input, role: 'system_admin' }
+		{ ...input, roles: ['system_admin'] }
 	])('rejects invalid credentials/roles before writing: %j', async (invalid) => {
 		await expect(
-			grantVolunteerAccess(volunteer, invalid as typeof input, MANAGER)
+			grantVolunteerAccess(volunteer, invalid as unknown as typeof input, MANAGER)
 		).rejects.toThrow();
 		expect(mocks.createUser).not.toHaveBeenCalled();
 		expect(mocks.update).not.toHaveBeenCalled();
@@ -269,9 +295,9 @@ describe('grantVolunteerAccess', () => {
 		{ ...account, active: false },
 		{ ...account, roles: ['shelter:SH001', 'SH001:warehouse_staff'] },
 		{ ...account, roles: ['shelter:SH001', 'warehouse_staff'] },
-		{ ...account, roles: ['shelter:SH001', `SH001:${input.role}`, 'SH001:warehouse_staff'] },
-		{ ...account, roles: ['shelter:SH001', input.role, 'SH001:warehouse_staff'] },
-		{ ...account, roles: ['shelter:SH001', `SH001:${input.role}`, input.role] },
+		{ ...account, roles: ['shelter:SH001', `SH001:${input.roles[0]}`, 'SH001:warehouse_staff'] },
+		{ ...account, roles: ['shelter:SH001', input.roles[0], 'SH001:warehouse_staff'] },
+		{ ...account, roles: ['shelter:SH001', `SH001:${input.roles[0]}`, input.roles[0]] },
 		{ ...account, roles: ['shelter:SH001', 'system_admin'] },
 		{ ...account, roles: ['shelter:SH001', '_admin'] },
 		{ ...account, name: 'another@example.com' }
@@ -294,7 +320,7 @@ describe('grantVolunteerAccess', () => {
 			expect(mocks.updateUser).toHaveBeenCalledWith(
 				input.email,
 				{
-					roles: ['shelter:SH001', `SH001:${input.role}`]
+					roles: ['shelter:SH001', `SH001:${input.roles[0]}`]
 				},
 				'SH001'
 			);
@@ -310,7 +336,12 @@ describe('grantVolunteerAccess', () => {
 			expect(mocks.updateUser).toHaveBeenCalledWith(
 				input.email,
 				{
-					roles: ['shelter:SH002', 'SH002:kitchen_staff', 'shelter:SH001', `SH001:${input.role}`]
+					roles: [
+						'shelter:SH002',
+						'SH002:kitchen_staff',
+						'shelter:SH001',
+						`SH001:${input.roles[0]}`
+					]
 				},
 				'SH001'
 			);
@@ -335,7 +366,7 @@ describe('grantVolunteerAccess', () => {
 		});
 
 		it('adds beside a legacy flat role of another shelter', async () => {
-			mocks.listUsers.mockResolvedValue([{ ...account, roles: ['shelter:SH002', input.role] }]);
+			mocks.listUsers.mockResolvedValue([{ ...account, roles: ['shelter:SH002', input.roles[0]] }]);
 			await expect(grantVolunteerAccess(volunteer, input, MANAGER)).resolves.toEqual({
 				created: false,
 				roleAdded: true
@@ -365,8 +396,8 @@ describe('grantVolunteerAccess', () => {
 	});
 
 	it.each([
-		{ label: 'compound', roles: ['shelter:SH001', `SH001:${input.role}`] },
-		{ label: 'legacy flat', roles: ['shelter:SH001', input.role] }
+		{ label: 'compound', roles: ['shelter:SH001', `SH001:${input.roles[0]}`] },
+		{ label: 'legacy flat', roles: ['shelter:SH001', input.roles[0]] }
 	])('relinks an existing $label account without recreating it', async ({ roles }) => {
 		mocks.listUsers.mockResolvedValue([{ ...account, roles }]);
 		await expect(grantVolunteerAccess(volunteer, input, MANAGER)).resolves.toEqual({
@@ -404,7 +435,12 @@ describe('grantVolunteerAccess', () => {
 
 describe('grantVolunteerAccessAsCoordinator (#955)', () => {
 	const { min, max } = grantExpiryRange();
-	const coordinatorInput = { ...input, expires_on: max };
+	const coordinatorInput = {
+		email: input.email,
+		password: input.password,
+		roles: ['registration_staff' as const, 'kitchen_staff' as const],
+		expires_on: max
+	};
 
 	beforeEach(() => {
 		mocks.serviceFetch.mockResolvedValue({ ok: true, created: true, unchanged: false });
@@ -422,7 +458,7 @@ describe('grantVolunteerAccessAsCoordinator (#955)', () => {
 				volunteer_id: volunteer._id,
 				email: input.email,
 				password: input.password,
-				role: input.role,
+				roles: coordinatorInput.roles,
 				expires_on: max
 			})
 		});
@@ -451,7 +487,7 @@ describe('grantVolunteerAccessAsCoordinator (#955)', () => {
 			volunteer_id: volunteer._id,
 			email: input.email,
 			password: '',
-			role: input.role,
+			roles: coordinatorInput.roles,
 			expires_on: max
 		});
 	});
@@ -478,7 +514,8 @@ describe('grantVolunteerAccessAsCoordinator (#955)', () => {
 		['no expiry', { expires_on: '' }],
 		['an expiry past the 7-day ceiling', { expires_on: '2999-01-01' }],
 		['an expiry in the past', { expires_on: '2000-01-01' }],
-		['a role the coordinator may not grant', { role: 'kiosk_staff' }],
+		['a role the coordinator may not grant', { roles: ['kitchen_staff', 'kiosk_staff'] }],
+		['no role', { roles: [] }],
 		['a bad email', { email: 'bad' }],
 		['a weak password', { password: '0000000000' }]
 	])('rejects %s before calling the BFF', async (_label, over) => {
@@ -512,32 +549,6 @@ describe('grantVolunteerAccessAsCoordinator (#955)', () => {
 		mocks.get.mockResolvedValue(null);
 		await expect(grantVolunteerAccessAsCoordinator(volunteer, coordinatorInput)).rejects.toThrow();
 		expect(mocks.serviceFetch).not.toHaveBeenCalled();
-	});
-});
-
-describe('currentGrantRole (#1044)', () => {
-	const choices = ['kitchen_staff', 'warehouse_staff', 'registration_staff'] as const;
-
-	it('is empty without grants, so nothing is preselected (#1072)', () => {
-		expect(currentGrantRole([], choices)).toBe('');
-	});
-
-	it('picks the grant that runs longest', () => {
-		expect(
-			currentGrantRole(
-				[
-					{ role: 'kitchen_staff', expires_at: '2026-11-01T16:59:59.999Z' },
-					{ role: 'warehouse_staff', expires_at: '2026-11-03T16:59:59.999Z' }
-				],
-				choices
-			)
-		).toBe('warehouse_staff');
-	});
-
-	it('skips a role the caller may not give', () => {
-		expect(
-			currentGrantRole([{ role: 'kiosk_staff', expires_at: '2026-11-03T16:59:59.999Z' }], choices)
-		).toBe('');
 	});
 });
 

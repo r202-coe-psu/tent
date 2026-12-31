@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -25,11 +26,14 @@
 	let {
 		lockedShelterCode,
 		allowSystemAdminRole = false,
-		backHref
+		backHref,
+		volunteerPicker
 	}: {
 		lockedShelterCode?: string;
 		allowSystemAdminRole?: boolean;
 		backHref: string;
+		/** Picks a volunteer profile for a volunteer account; `users` cannot import `volunteers`. */
+		volunteerPicker?: Snippet<[{ lockedShelterCode?: string }]>;
 	} = $props();
 
 	const roles = $derived(authStore.user?.roles ?? []);
@@ -148,6 +152,10 @@
 	}
 </script>
 
+{#snippet pickVolunteer()}
+	{@render volunteerPicker?.({ lockedShelterCode: effectiveLock })}
+{/snippet}
+
 <svelte:head>
 	<title>เพิ่มผู้ใช้ใหม่ — SmartShelter</title>
 </svelte:head>
@@ -181,6 +189,7 @@
 			lockedShelterCode={effectiveLock ?? null}
 			pending={createMutation.isPending}
 			layout="page"
+			volunteerPicker={volunteerPicker ? pickVolunteer : undefined}
 		/>
 	</div>
 </div>

@@ -13,7 +13,14 @@ import {
 	shelterScopeRole
 } from '$lib/auth/roles';
 import { normalizeThaiPhone } from '$lib/db/model';
-import { createUser, listUsers, updateUser } from '$lib/features/users';
+import {
+	createUser,
+	listUsers,
+	readDeletedUser,
+	restoreUser,
+	updateUser,
+	type DeletedUserInfo
+} from '$lib/features/users';
 import { volunteerRepositoryFor } from '../data/volunteer.remote';
 import type { VolunteerRepository } from '../data/volunteer.repository';
 import { isVolunteerMobile } from '../domain/phone';
@@ -27,7 +34,8 @@ export const ROLE_REQUIRED_MESSAGE = 'กรุณาเลือกตำแห
 export const volunteerAccessSchema = z.object({
 	email: z.string().trim().toLowerCase().email('กรุณากรอกอีเมลให้ถูกต้อง'),
 	password: z.string().trim().min(1, 'กรุณากำหนดรหัสผ่าน'),
-	role: z.enum(STAFF_CAPABILITIES, { message: ROLE_REQUIRED_MESSAGE })
+	/** Every role given in this shelter. */
+	roles: z.array(z.enum(STAFF_CAPABILITIES)).min(1, ROLE_REQUIRED_MESSAGE)
 });
 
 /** Thrown/shown when the profile phone is filled but not a 10-digit mobile (CR-210, #951). */
@@ -58,7 +66,7 @@ export function volunteerPasswordError(password: string, loginPhone: string | nu
 
 /**
  * Create credentials first, then link the latest profile; an exact existing link is retryable.
- * The volunteer's own account with roles in other shelters only gets this shelter's role beside
+ * The volunteer's own account with roles in other shelters only gets this shelter's roles beside
  * them (CR-221 A1-4); one that already holds a role here is managed on the users page.
  */
 export async function grantVolunteerAccess(
@@ -67,7 +75,8 @@ export async function grantVolunteerAccess(
 	/** The caller's session roles: a system admin's save replaces roles, a manager's merges them. */
 	callerRoles: readonly string[]
 ): Promise<{ created: boolean; roleAdded: boolean }> {
-	const { email, password, role } = volunteerAccessSchema.parse(input);
+	const { email, password, roles } = volunteerAccessSchema.parse(input);
+	const picked = [...new Set(roles)];
 	// Unknown caller = unknown save shape, and the wrong one would drop other shelters' roles.
 	if (callerRoles.length === 0)
 		throw new Error('ไม่พบสิทธิ์ของผู้ใช้ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง');
@@ -106,21 +115,26 @@ export async function grantVolunteerAccess(
 		throw new Error('โปรไฟล์อาสาสมัครผูกกับบัญชีอื่นแล้ว กรุณาจัดการผ่านหน้าผู้ใช้งาน');
 	}
 	// This shelter's roles, compound or legacy flat (issued before CR-093). Only none (add one) or
-	// exactly the picked one, held in one form (a retry whose link failed), is handled here.
+	// exactly the picked ones, each held in one form (a retry whose link failed), is handled here.
 	const rolesHere = existing ? capabilitiesForShelter(existing.roles, volunteer.shelter_code) : [];
 	const pickedEntries = existing
-		? existing.roles.filter(
-				(r) => r === compoundCapabilityRole(volunteer.shelter_code, role) || r === role
+		? existing.roles.filter((r) =>
+				picked.some(
+					(role) => r === compoundCapabilityRole(volunteer.shelter_code, role) || r === role
+				)
 			).length
 		: 0;
+	const sameAsPicked =
+		rolesHere.length === picked.length &&
+		picked.every((role) => rolesHere.includes(role)) &&
+		pickedEntries === picked.length;
 	if (
 		existing &&
 		(existing.volunteer_id !== volunteer._id ||
 			existing.personnel_type !== 'volunteer' ||
 			existing.active === false ||
 			isSystemAdmin(existing.roles) ||
-			(rolesHere.length > 0 &&
-				(rolesHere.length !== 1 || rolesHere[0] !== role || pickedEntries !== 1)))
+			(rolesHere.length > 0 && !sameAsPicked))
 	) {
 		throw new Error('อีเมลนี้มีบัญชีอยู่แล้วหรือสิทธิ์ไม่ตรงกัน กรุณาจัดการผ่านหน้าผู้ใช้งาน');
 	}
@@ -133,8 +147,8 @@ export async function grantVolunteerAccess(
 			existing.name,
 			{
 				roles: isSystemAdmin(callerRoles)
-					? mergeShelterAssignment(existing.roles, volunteer.shelter_code, [role])
-					: rolesFromAssignments([{ shelter_code: volunteer.shelter_code, capabilities: [role] }])
+					? mergeShelterAssignment(existing.roles, volunteer.shelter_code, picked)
+					: rolesFromAssignments([{ shelter_code: volunteer.shelter_code, capabilities: picked }])
 			},
 			volunteer.shelter_code
 		);
@@ -146,7 +160,7 @@ export async function grantVolunteerAccess(
 				password,
 				display_name: `${profile.first_name} ${profile.last_name}`.trim(),
 				roles: rolesFromAssignments([
-					{ shelter_code: volunteer.shelter_code, capabilities: [role] }
+					{ shelter_code: volunteer.shelter_code, capabilities: picked }
 				]),
 				personnel_type: 'volunteer',
 				organization: profile.organization ?? null,
@@ -158,7 +172,7 @@ export async function grantVolunteerAccess(
 			volunteer.shelter_code
 		);
 		// A manager does not list accounts outside their shelter: an existing one is found by the
-		// server, which adds this shelter's role and keeps the password (A1-4).
+		// server, which adds this shelter's roles and keeps the password (A1-4).
 		if (result.merged) {
 			created = false;
 			roleAdded = true;
@@ -166,6 +180,53 @@ export async function grantVolunteerAccess(
 	}
 	await linkVolunteerProfile(repository, volunteer, profile, accountName, created);
 	return { created, roleAdded };
+}
+
+/** The deleted account `volunteer.user_name` names, if the caller may restore it (#1681 FR-14). */
+export async function fetchDeletedVolunteerAccount(
+	volunteer: Pick<Volunteer, 'user_name' | 'shelter_code'>
+): Promise<DeletedUserInfo | null> {
+	if (!volunteer.user_name) return null;
+	return readDeletedUser(volunteer.user_name, volunteer.shelter_code);
+}
+
+/** True when `deleted` is this volunteer's own account, so the dialog offers to restore it. */
+export function isRestorableVolunteerAccount(
+	deleted: DeletedUserInfo | null | undefined,
+	volunteer: Pick<Volunteer, '_id'>
+): deleted is DeletedUserInfo {
+	return Boolean(
+		deleted && deleted.personnel_type === 'volunteer' && deleted.volunteer_id === volunteer._id
+	);
+}
+
+/**
+ * Restore the volunteer's deleted account under its own name with the picked roles in this shelter
+ * (#1681 FR-14). The profile already names the account, so nothing is relinked; the password is a
+ * new start the volunteer must change on first login.
+ */
+export async function restoreVolunteerAccess(
+	volunteer: Volunteer,
+	deleted: DeletedUserInfo,
+	input: { password: string; roles: readonly (typeof STAFF_CAPABILITIES)[number][] }
+): Promise<void> {
+	if (!isRestorableVolunteerAccount(deleted, volunteer)) {
+		throw new Error('บัญชีที่ถูกลบไม่ใช่บัญชีของอาสาสมัครนี้ กรุณาจัดการผ่านหน้าผู้ใช้งาน');
+	}
+	if (hasInvalidAccessPhone(volunteer.phone)) throw new Error(VOLUNTEER_ACCESS_PHONE_MESSAGE);
+	const password = input.password.trim();
+	const passwordError = volunteerPasswordError(password, accountPhone(volunteer.phone));
+	if (passwordError) throw new Error(passwordError);
+	await restoreUser(
+		{
+			name: deleted.name,
+			roles: rolesFromAssignments([
+				{ shelter_code: volunteer.shelter_code, capabilities: [...input.roles] }
+			]),
+			password
+		},
+		volunteer.shelter_code
+	);
 }
 
 /** Point the volunteer profile at the account. Retryable: the account is already provisioned. */
@@ -202,11 +263,14 @@ export const coordinatorAccessSchema = z
 		email: volunteerAccessSchema.shape.email,
 		/** Not asked for when the account exists (CR-221 FR-10): the server keeps its password. */
 		password: z.string().trim(),
-		role: z.enum(COORDINATOR_GRANTABLE_CAPABILITIES, { message: ROLE_REQUIRED_MESSAGE }),
+		/** Every role the volunteer holds here after the save (#1755). */
+		roles: z.array(z.enum(COORDINATOR_GRANTABLE_CAPABILITIES)).min(1, ROLE_REQUIRED_MESSAGE),
 		/** `YYYY-MM-DD` (Asia/Bangkok), required, no default. */
 		expires_on: z.string().min(1, 'กรุณาเลือกวันหมดอายุ'),
 		/** The linked account already exists (standing `active` / `lapsed`): no password. */
-		account_exists: z.boolean().optional()
+		account_exists: z.boolean().optional(),
+		/** Bring back the profile's deleted account with this grant; asks for a new password. */
+		restore: z.boolean().optional()
 	})
 	.superRefine((value, ctx) => {
 		if (!value.account_exists && value.password === '') {
@@ -222,7 +286,7 @@ export async function grantVolunteerAccessAsCoordinator(
 	volunteer: Volunteer,
 	input: z.infer<typeof coordinatorAccessSchema>
 ): Promise<{ created: boolean; unchanged: boolean }> {
-	const { email, password, role, expires_on, account_exists } =
+	const { email, password, roles, expires_on, account_exists, restore } =
 		coordinatorAccessSchema.parse(input);
 	const expiryError = grantExpiryError(expires_on);
 	if (expiryError) throw new Error(expiryError);
@@ -247,8 +311,9 @@ export async function grantVolunteerAccessAsCoordinator(
 			volunteer_id: volunteer._id,
 			email,
 			password,
-			role,
-			expires_on
+			roles,
+			expires_on,
+			...(restore ? { restore } : {})
 		})
 	});
 	await linkVolunteerProfile(repository, volunteer, profile, result.name ?? email, result.created);
@@ -265,21 +330,6 @@ export type VolunteerGrant = {
 	granted_by?: string;
 	mine: boolean;
 };
-
-/**
- * The role to preselect when the account already holds grants here (#1044): the one that runs
- * longest, i.e. the latest grant, if the caller may still give it. Empty when there is none, so
- * a first grant starts with nothing picked (#1072).
- */
-export function currentGrantRole<R extends string>(
-	grants: readonly Pick<VolunteerGrant, 'role' | 'expires_at'>[],
-	choices: readonly R[]
-): R | '' {
-	const latest = [...grants]
-		.filter((g): g is typeof g & { role: R } => (choices as readonly string[]).includes(g.role))
-		.sort((a, b) => Date.parse(b.expires_at) - Date.parse(a.expires_at))[0];
-	return latest?.role ?? '';
-}
 
 /** How the account's last grant here ended (from the audit), when it holds nothing here now. */
 export type GrantEnding = {
@@ -298,6 +348,8 @@ export type VolunteerAccessView = {
 	grants: VolunteerGrant[];
 	permanent_roles: string[];
 	last_ended: GrantEnding | null;
+	/** The profile's own account when it was deleted: the coordinator may restore it. */
+	deleted_account?: { name: string; deleted_at: string } | null;
 };
 
 /** The account the volunteer profile is linked to, as the coordinator sees it. */
@@ -308,10 +360,9 @@ export async function fetchVolunteerGrants(
 		shelter_code: volunteer.shelter_code,
 		volunteer_id: volunteer._id
 	});
-	const { email, has_account, grants, permanent_roles, last_ended } = await serviceFetch<
-		{ ok: true } & VolunteerAccessView
-	>(`/api/v1/volunteer-access?${query}`);
-	return { email, has_account, grants, permanent_roles, last_ended };
+	const { email, has_account, grants, permanent_roles, last_ended, deleted_account } =
+		await serviceFetch<{ ok: true } & VolunteerAccessView>(`/api/v1/volunteer-access?${query}`);
+	return { email, has_account, grants, permanent_roles, last_ended, deleted_account };
 }
 
 /**
@@ -347,10 +398,10 @@ export async function fetchShelterVolunteerAccounts(
 	return accounts;
 }
 
-/** Take back a grant the caller issued: the role goes, the account and password stay. */
-export async function revokeVolunteerGrant(
+/** Take back coordinator grants here: the roles go, the account and password stay. */
+export async function revokeVolunteerGrants(
 	volunteer: Pick<Volunteer, '_id' | 'shelter_code'>,
-	input: { email: string; role: string }
+	input: { email: string; roles: readonly string[] }
 ): Promise<void> {
 	await serviceFetch<{ ok: true }>('/api/v1/volunteer-access', {
 		method: 'DELETE',
@@ -358,9 +409,50 @@ export async function revokeVolunteerGrant(
 			shelter_code: volunteer.shelter_code,
 			volunteer_id: volunteer._id,
 			email: input.email,
-			role: input.role
+			roles: input.roles
 		})
 	});
+}
+
+/** What became of the account: see `removeVolunteerAccount` on the server. */
+export type AccountRemovalOutcome = 'deleted' | 'removed_here' | 'suspended' | 'none';
+
+/**
+ * Delete the account behind the profile: this shelter's roles go, and the account with them unless
+ * it is used in another shelter. SA, SM and VC (CR-221 decision log 2026-12-23).
+ */
+export async function deleteVolunteerAccount(
+	volunteer: Pick<Volunteer, '_id' | 'shelter_code'>,
+	reason: string,
+	options: { closingProfile?: boolean } = {}
+): Promise<AccountRemovalOutcome> {
+	const { outcome } = await serviceFetch<{ ok: true; outcome: AccountRemovalOutcome }>(
+		'/api/v1/volunteer-access/account',
+		{
+			method: 'DELETE',
+			body: JSON.stringify({
+				shelter_code: volunteer.shelter_code,
+				volunteer_id: volunteer._id,
+				reason: reason.trim(),
+				...(options.closingProfile ? { closing_profile: true } : {})
+			})
+		}
+	);
+	return outcome;
+}
+
+/** How the result of a delete reads in a toast; null when there was nothing to delete. */
+export function accountRemovalLabel(outcome: AccountRemovalOutcome): string | null {
+	switch (outcome) {
+		case 'deleted':
+			return 'ลบบัญชีแล้ว';
+		case 'removed_here':
+			return 'ถอนสิทธิ์ของศูนย์นี้แล้ว บัญชียังใช้ที่ศูนย์อื่นอยู่';
+		case 'suspended':
+			return 'บัญชียังถูกระงับโดยผู้ดูแลระบบ';
+		case 'none':
+			return null;
+	}
 }
 
 /**

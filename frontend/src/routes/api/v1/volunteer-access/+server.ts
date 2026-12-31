@@ -8,8 +8,10 @@ import {
 } from '$lib/features/volunteers/server/volunteer-access-grant';
 
 // Service plane `/api/v1/*` (dev BFF). A volunteer_coordinator gives a volunteer limited,
-// time-boxed system access (#955). The generic `POST /api/v1/users` stays SA/SM only; every
-// coordinator rule is enforced in `grantVolunteerAccessAsCoordinator` and
+// time-boxed system access (#955); SA and the shelter's manager may give one too, by POST (CR-221
+// decision 2026-12-23), and read or take it back (2026-12-25). Their permanent roles go through
+// `POST /api/v1/users` (SA/SM only). Every grant rule is enforced in
+// `grantVolunteerAccessAsCoordinator` and
 // `revokeVolunteerAccessAsCoordinator`.
 export const prerender = false;
 
@@ -32,9 +34,11 @@ export const GET: RequestHandler = async ({ request, url }) => {
 };
 
 /**
- * POST — grant `role` until the end of `expires_on` to a volunteer of the coordinator's shelter.
- * Posting again renews it, or shortens it (an earlier `expires_on`), for any grant in the shelter
- * (CR-221 FR-17); another role replaces the shelter's grants.
+ * POST — grant `roles[]` (or a single `role`) until the end of `expires_on` to a volunteer of the
+ * caller's shelter. The set is what the volunteer holds here after the save: posting a granted
+ * role again renews it, or shortens it (an earlier `expires_on`), for any grant in the shelter
+ * (CR-221 FR-17), and a grant left out is taken back. `restore: true`
+ * brings back the volunteer's own deleted account with these grants.
  */
 export const POST: RequestHandler = async ({ request }) => {
 	try {
@@ -49,7 +53,9 @@ export const POST: RequestHandler = async ({ request }) => {
 				email: body.email,
 				password: body.password,
 				role: body.role,
-				expires_on: body.expires_on
+				roles: body.roles,
+				expires_on: body.expires_on,
+				...(body.restore === true ? { restore: true } : {})
 			}
 		);
 		return json({ ok: true, ...result });
@@ -58,7 +64,7 @@ export const POST: RequestHandler = async ({ request }) => {
 	}
 };
 
-/** DELETE — take back any coordinator grant in the shelter (FR-17): the role goes, the account and password stay. */
+/** DELETE — take back coordinator grants in the shelter, `role` or `roles[]` (FR-17): the account and password stay. */
 export const DELETE: RequestHandler = async ({ request }) => {
 	try {
 		const { name, roles } = await readSessionUserCtx(request.headers.get('cookie'));
@@ -70,7 +76,8 @@ export const DELETE: RequestHandler = async ({ request }) => {
 				shelter_code: body.shelter_code,
 				volunteer_id: body.volunteer_id,
 				email: body.email,
-				role: body.role
+				role: body.role,
+				roles: body.roles
 			}
 		);
 		return json({ ok: true });

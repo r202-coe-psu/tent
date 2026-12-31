@@ -7,7 +7,13 @@ import {
 	ServiceError
 } from '$lib/server/couch-admin';
 import { requestedShelterParam } from '$lib/server/requested-shelter';
-import { createOrMergeUser, deleteUser, listUsers, updateUser } from '$lib/server/user-service';
+import {
+	createOrMergeUser,
+	deleteUser,
+	listUsers,
+	normalizeDeleteReason,
+	updateUser
+} from '$lib/server/user-service';
 import { recordAuditedWrites } from '$lib/server/audit-log';
 import { assertUsersWritable } from '$lib/server/edge-mode';
 import {
@@ -41,6 +47,7 @@ interface CreateUserBody {
 	duty_window?: unknown;
 	must_change_password?: unknown;
 	affiliation_tags?: unknown;
+	active?: unknown;
 }
 
 interface UpdateUserBody {
@@ -107,6 +114,8 @@ export const POST: RequestHandler = async ({ request }) => {
 		// CR-141 FR-23 — every provisioned account starts on a temporary password, so its owner
 		// can link Google/ThaID on first login (`/login/link`) and must then pass force-setup.
 		const must_change_password = true;
+		// CR-221 A3-7 — an account may be created closed; it then gets a password nobody knows.
+		const active = body.active === false ? false : undefined;
 
 		if (name.length < 3) throw new ServiceError('VALIDATION', 'name must be at least 3 characters');
 		const validPassword = validateProvisionedPassword(password, {
@@ -138,7 +147,8 @@ export const POST: RequestHandler = async ({ request }) => {
 				volunteer_id,
 				duty_window,
 				must_change_password,
-				affiliation_tags
+				affiliation_tags,
+				active
 			},
 			caller,
 			// A merge into an existing volunteer account checks that account's own profile (A1-7).
@@ -288,7 +298,10 @@ export const GET: RequestHandler = async ({ request }) => {
 	}
 };
 
-/** DELETE ?name= — remove a user (SM scoped to own shelter). */
+/**
+ * DELETE ?name= with body `{ reason }` — remove a user (SM scoped to own shelter). The reason is
+ * required and sent in the body, not the URL, so proxies do not log it (#1681 FR-17).
+ */
 export const DELETE: RequestHandler = async ({ request, url }) => {
 	try {
 		const caller = await authorizeUserWrite(
@@ -297,8 +310,10 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 		);
 		const name = url.searchParams.get('name');
 		if (!name) throw new ServiceError('VALIDATION', 'name is required');
+		const body = (await request.json().catch(() => ({}))) as { reason?: unknown };
+		const reason = normalizeDeleteReason(body.reason);
 		assertUsersWritable();
-		const { deleted: removed, before, after } = await deleteUser(name, caller);
+		const { deleted: removed, before, after } = await deleteUser(name, caller, reason);
 		await recordAuditedWrites(
 			removed
 				? {
@@ -307,7 +322,8 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 						action: 'delete',
 						entityType: 'user',
 						entityId: name,
-						label: before?.display_name ?? null
+						label: before?.display_name ?? null,
+						reason
 					}
 				: {
 						actor: caller.name,
@@ -317,7 +333,8 @@ export const DELETE: RequestHandler = async ({ request, url }) => {
 						entityId: name,
 						label: after?.display_name ?? before?.display_name ?? null,
 						before: before,
-						after: after
+						after: after,
+						reason
 					},
 			removed
 				? auditShelterCodesFromRoles(before?.roles)

@@ -50,7 +50,12 @@ export {
 	type StaffCardForPrint,
 	type AuthStatus,
 	type OwnProfileUpdateInput,
-	type OwnProfileUpdateResult
+	type OwnProfileUpdateResult,
+	readDeletedUser,
+	restoreUser,
+	readDeletionHistory,
+	type DeletedUserInfo,
+	type DeletionRecordView
 } from './data/users.api';
 export { listShelterStaff, type StaffDirectoryEntry } from './data/staff-directory.api';
 export {
@@ -59,8 +64,11 @@ export {
 	useDeleteUser,
 	useUpdateUser,
 	useShelterStaffDirectory,
+	useDeletionHistory,
 	shelterStaffDirectoryKeys
 } from './application/queries';
+export { DELETE_REASON_MIN, DELETE_REASON_MAX, deleteReasonError } from './domain/delete-reason';
+export { default as DeletionHistoryList } from './ui/deletion-history-list.svelte';
 export { default as UserForm } from './ui/user-form.svelte';
 export { default as StaffCardView } from './ui/staff-card-view.svelte';
 export { default as UserList } from './ui/user-list.svelte';

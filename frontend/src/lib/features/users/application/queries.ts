@@ -1,11 +1,18 @@
 import { createMutation, createQuery, useQueryClient } from '@tanstack/svelte-query';
-import { createUser, deleteUser, listUsers, updateUser } from '../data/users.api';
+import {
+	createUser,
+	deleteUser,
+	listUsers,
+	readDeletionHistory,
+	updateUser
+} from '../data/users.api';
 import { listShelterStaff } from '../data/staff-directory.api';
 import { auditLogKeys } from '$lib/features/audit-log';
 
 export const usersKeys = {
 	all: ['users'] as const,
-	list: (shelterCode?: string | null) => [...usersKeys.all, 'list', shelterCode ?? null] as const
+	list: (shelterCode?: string | null) => [...usersKeys.all, 'list', shelterCode ?? null] as const,
+	deletionHistory: (name: string) => [...usersKeys.all, 'deletion-history', name] as const
 };
 
 export const shelterStaffDirectoryKeys = {
@@ -107,11 +114,23 @@ export const useUpdateUser = () => {
 export const useDeleteUser = () => {
 	const queryClient = useQueryClient();
 	return createMutation(() => ({
-		mutationFn: (input: { name: string; shelterCode?: string | null }) =>
-			deleteUser(input.name, input.shelterCode),
+		mutationFn: (input: { name: string; reason: string; shelterCode?: string | null }) =>
+			deleteUser(input.name, input.reason, input.shelterCode),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: auditLogKeys.all });
 			return queryClient.invalidateQueries({ queryKey: usersKeys.all });
 		}
 	}));
 };
+
+/** The close / restore history of a live account (#1681 FR-23); SA or its shelter's manager. */
+export const useDeletionHistory = (
+	name: () => string,
+	shelterCode: () => string | null | undefined,
+	enabled: () => boolean
+) =>
+	createQuery(() => ({
+		queryKey: usersKeys.deletionHistory(name()),
+		queryFn: () => readDeletionHistory(name(), shelterCode()),
+		enabled: enabled()
+	}));

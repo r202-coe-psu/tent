@@ -26,6 +26,7 @@ import {
 	subscribeDataChanges,
 	type SubscribeDataChangesHandle
 } from '$lib/db/subscribe-data-changes';
+import { deleteReasonError } from '$lib/features/users';
 import { authStore } from '$lib/stores/auth.svelte';
 import { useMasterData } from '$lib/features/master-data';
 import { applicantSummary } from '../domain/applicant-board';
@@ -53,7 +54,9 @@ import { shiftAssignmentRepository } from '../data/shift-assignment.remote';
 import { volunteerRepository, volunteerRepositoryFor } from '../data/volunteer.remote';
 import { getVolunteerNamesByIds, uniqueVolunteerIds } from '../data/volunteer-names.remote';
 import {
+	deleteVolunteerAccount,
 	fetchCrossShelterVerifications,
+	fetchDeletedVolunteerAccount,
 	fetchShelterVolunteerAccounts,
 	fetchVolunteerGrants
 } from './volunteer-access';
@@ -194,6 +197,20 @@ export const useVolunteerGrants = (
 		queryKey: volunteerKeys.grants(volunteer().shelter_code, volunteer()._id),
 		queryFn: () => fetchVolunteerGrants(volunteer()),
 		enabled: enabled()
+	}));
+
+/**
+ * The deleted account the profile's `user_name` still names, when the caller (SA / SM) may restore
+ * it (#1681 FR-14); `null` otherwise. Keyed under `users` so a save's refresh reads it again.
+ */
+export const useDeletedVolunteerAccount = (
+	volunteer: () => Pick<Volunteer, 'user_name' | 'shelter_code'>,
+	enabled: () => boolean
+) =>
+	createQuery(() => ({
+		queryKey: ['users', 'deleted', volunteer().shelter_code, volunteer().user_name ?? ''] as const,
+		queryFn: () => fetchDeletedVolunteerAccount(volunteer()),
+		enabled: enabled() && Boolean(volunteer().user_name)
 	}));
 
 /** Other shelters' in-person results for this profile (CR-228). Not retried: a 503 hides the panel. */
@@ -741,19 +758,46 @@ export const useUpdateVolunteer = (queryClient: QueryClient) =>
 		}
 	}));
 
+/** Deletes the account behind a volunteer profile; the profile stays open. */
+export const useDeleteVolunteerAccount = (queryClient: QueryClient) =>
+	createMutation(() => ({
+		mutationFn: ({ volunteer, reason }: { volunteer: Volunteer; reason: string }) =>
+			deleteVolunteerAccount(volunteer, reason),
+		onSettled: () => refreshAccounts(queryClient)
+	}));
+
+/** Every place a volunteer's account shows: the volunteer pages and the users pages. */
+function refreshAccounts(queryClient: QueryClient): void {
+	queryClient.invalidateQueries({ queryKey: [...volunteerKeys.all, 'accounts'] });
+	queryClient.invalidateQueries({ queryKey: [...volunteerKeys.all, 'grants'] });
+	queryClient.invalidateQueries({ queryKey: ['users'] });
+}
+
 /**
- * Closes a volunteer profile, then takes back every shift of theirs that has not started and
- * cancels their pending applications (#1520). Returns how many were withdrawn.
+ * Closes a volunteer profile: its account goes first (CR-221 decision log 2026-12-23), so a refused
+ * delete leaves the profile open and a retry finishes the rest. Then it takes back every shift of
+ * theirs that has not started and cancels their pending applications (#1520). Returns how many
+ * were withdrawn and what became of the account.
  */
 export const useDeactivateVolunteer = (queryClient: QueryClient) =>
 	createMutation(() => ({
-		mutationFn: async (id: string) => {
-			await volunteerRepository().deactivate(id);
-			return withdrawFromUpcoming(id, authStore.user?.name ?? 'unknown', Date.now(), {
-				assignments: shiftAssignmentRepository(),
-				applications: jobApplicationRepository()
-			});
+		mutationFn: async ({ volunteer, reason }: { volunteer: Volunteer; reason: string }) => {
+			const reasonError = deleteReasonError(reason);
+			if (reasonError) throw new Error(reasonError);
+			const account = volunteer.user_name
+				? await deleteVolunteerAccount(volunteer, reason, { closingProfile: true })
+				: 'none';
+			await volunteerRepository().deactivate(volunteer._id, reason);
+			const withdrawn = await withdrawFromUpcoming(
+				volunteer._id,
+				authStore.user?.name ?? 'unknown',
+				Date.now(),
+				{ assignments: shiftAssignmentRepository(), applications: jobApplicationRepository() }
+			);
+			return { ...withdrawn, account };
 		},
+		// Also after a failure: the account may be gone while the profile is still open.
+		onSettled: () => refreshAccounts(queryClient),
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
@@ -779,25 +823,28 @@ export const useReviewVolunteerIdentity = (queryClient: QueryClient) =>
 	createMutation(() => ({
 		mutationFn: ({
 			id,
+			shelterCode,
 			status,
 			notes,
 			acceptedFrom
 		}: {
 			id: string;
+			/** The profile's shelter; the active one when omitted. */
+			shelterCode?: string;
 			status: VerificationStatus;
 			notes?: string | null;
 			/** Accepting another shelter's result (CR-228 FR-8). */
 			acceptedFrom?: AcceptedFrom;
 		}) =>
-			volunteerRepository().reviewIdentity(
+			volunteerRepositoryFor(shelterCode).reviewIdentity(
 				id,
 				status,
 				authStore.user?.name ?? 'unknown',
 				notes,
 				acceptedFrom
 			),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+		onSuccess: (_result, { shelterCode }) => {
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll(shelterCode) });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });
@@ -809,6 +856,7 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 	createMutation(() => ({
 		mutationFn: ({
 			id,
+			shelterCode,
 			skillCode,
 			status,
 			notes,
@@ -816,6 +864,8 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 			acceptedFrom
 		}: {
 			id: string;
+			/** The profile's shelter; the active one when omitted. */
+			shelterCode?: string;
 			skillCode: string;
 			status: VerificationStatus;
 			notes?: string | null;
@@ -823,7 +873,7 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 			/** Accepting another shelter's result (CR-228 FR-10). */
 			acceptedFrom?: AcceptedFrom;
 		}) =>
-			volunteerRepository().reviewSkill(
+			volunteerRepositoryFor(shelterCode).reviewSkill(
 				id,
 				skillCode,
 				status,
@@ -832,8 +882,8 @@ export const useReviewVolunteerSkill = (queryClient: QueryClient) =>
 				credentialReference,
 				acceptedFrom
 			),
-		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll() });
+		onSuccess: (_result, { shelterCode }) => {
+			queryClient.invalidateQueries({ queryKey: volunteerKeys.volunteersAll(shelterCode) });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.jobApplicationsAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.applicantBoardAll() });
 			queryClient.invalidateQueries({ queryKey: volunteerKeys.hubMetrics() });

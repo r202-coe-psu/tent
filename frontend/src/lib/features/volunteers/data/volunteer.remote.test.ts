@@ -8,9 +8,13 @@ vi.mock('$lib/db/repository', async (importOriginal) => {
 	const actual = await importOriginal<typeof import('$lib/db/repository')>();
 	return { ...actual, createRemoteRepository: () => memoryRepo };
 });
-vi.mock('$lib/db/shelter', () => ({ getShelterDb: () => 'shelter_sh001' }));
+vi.mock('$lib/db/shelter', () => ({
+	getShelterDb: () => 'shelter_sh001',
+	getShelterCode: () => 'SH001'
+}));
 
 import { createVolunteerRepositoryForTest } from './volunteer.remote';
+import { isAuditEntry, type AuditEntry } from '$lib/features/shared';
 import type { VolunteerInput } from '../domain/volunteer.schema';
 import { VolunteerPhoneTakenError } from '../domain/phone-errors';
 
@@ -456,7 +460,7 @@ describe('VolunteerRemoteRepository', () => {
 		const repo = createVolunteerRepositoryForTest('shelter_sh001');
 		const created = await repo.create(baseInput, ctx);
 
-		const deactivated = await repo.deactivate(created._id);
+		const deactivated = await repo.deactivate(created._id, 'จบภารกิจแล้ว');
 
 		expect(deactivated.status).toBe('inactive');
 		expect(deactivated._rev).not.toBe(created._rev);
@@ -466,10 +470,30 @@ describe('VolunteerRemoteRepository', () => {
 		});
 	});
 
+	it('deactivate() logs who closed the profile and why', async () => {
+		const repo = createVolunteerRepositoryForTest('shelter_sh001');
+		const created = await repo.create(baseInput, ctx);
+
+		await repo.deactivate(created._id, ' จบภารกิจแล้ว ');
+
+		const entries = (
+			await memoryRepo.allByType('audit', (d): d is AuditEntry => isAuditEntry(d))
+		).filter((e) => e.target_id === created._id);
+		expect(entries).toHaveLength(1);
+		expect(entries[0]).toMatchObject({
+			action: 'status_change',
+			event: 'volunteer.status_changed',
+			target_type: 'volunteer',
+			shelter_code: 'SH001',
+			reason: 'จบภารกิจแล้ว'
+		});
+		expect(entries[0].changes).toEqual([{ field: 'status', from: 'active', to: 'inactive' }]);
+	});
+
 	it('reactivate() marks an inactive volunteer active again', async () => {
 		const repo = createVolunteerRepositoryForTest('shelter_sh001');
 		const created = await repo.create(baseInput, ctx);
-		await repo.deactivate(created._id);
+		await repo.deactivate(created._id, 'จบภารกิจแล้ว');
 
 		const reactivated = await repo.reactivate(created._id);
 
@@ -486,6 +510,8 @@ describe('VolunteerRemoteRepository', () => {
 	it('deactivate() throws for a document that does not exist', async () => {
 		const repo = createVolunteerRepositoryForTest('shelter_sh001');
 
-		await expect(repo.deactivate('volunteer:missing')).rejects.toThrow('ไม่พบข้อมูลอาสาสมัคร');
+		await expect(repo.deactivate('volunteer:missing', 'จบภารกิจแล้ว')).rejects.toThrow(
+			'ไม่พบข้อมูลอาสาสมัคร'
+		);
 	});
 });

@@ -72,6 +72,12 @@ vi.mock('../data/volunteer.remote', () => ({
 	}
 }));
 
+const deleteAccount = vi.fn();
+vi.mock('./volunteer-access', async (importOriginal) => ({
+	...(await importOriginal<typeof import('./volunteer-access')>()),
+	deleteVolunteerAccount: (...args: unknown[]) => deleteAccount(...args)
+}));
+
 const computeHubMetrics = vi.fn<(input: unknown) => Record<string, number>>(() => ({
 	ready: 0,
 	assigned: 0,
@@ -353,9 +359,13 @@ describe('mutation invalidation map', () => {
 				shiftAssignmentRepo.list.mockResolvedValue([]);
 				jobApplicationRepo.list.mockResolvedValue([]);
 			},
-			run: (qc) => useDeactivateVolunteer(qc).mutate('volunteer:1'),
+			run: (qc) =>
+				useDeactivateVolunteer(qc).mutate({
+					volunteer: { _id: 'volunteer:1' } as never,
+					reason: 'จบภารกิจแล้ว'
+				}),
 			afterRun: () => {
-				expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1');
+				expect(volunteerRepo.deactivate).toHaveBeenCalledWith('volunteer:1', 'จบภารกิจแล้ว');
 				expect(shiftAssignmentRepo.list).toHaveBeenCalledWith({ volunteerId: 'volunteer:1' });
 			},
 			keys: () => [
@@ -567,5 +577,48 @@ describe('useSetVolunteerAccountLink', () => {
 		});
 
 		expect(volunteerRepo.update).not.toHaveBeenCalled();
+	});
+});
+
+describe('useDeactivateVolunteer deletes the account first (CR-221 2026-12-23)', () => {
+	const qc = { invalidateQueries: vi.fn() } as unknown as QueryClient;
+	const close = () =>
+		(useDeactivateVolunteer(qc) as unknown as { mutate: (v: unknown) => Promise<unknown> }).mutate({
+			volunteer,
+			reason: 'จบภารกิจแล้ว'
+		});
+	const volunteer = { _id: 'volunteer:1', shelter_code: 'SH001', user_name: 'vol@example.com' };
+
+	beforeEach(() => {
+		deleteAccount.mockReset();
+		volunteerRepo.deactivate.mockReset().mockResolvedValue({ status: 'inactive' });
+		shiftAssignmentRepo.list.mockResolvedValue([]);
+		jobApplicationRepo.list.mockResolvedValue([]);
+	});
+
+	it('then closes the profile and reports what became of the account', async () => {
+		deleteAccount.mockResolvedValue('deleted');
+		expect(await close()).toMatchObject({ account: 'deleted' });
+		expect(deleteAccount).toHaveBeenCalledWith(volunteer, 'จบภารกิจแล้ว', {
+			closingProfile: true
+		});
+		expect(deleteAccount.mock.invocationCallOrder[0]).toBeLessThan(
+			volunteerRepo.deactivate.mock.invocationCallOrder[0]
+		);
+	});
+
+	it('touches nothing without a reason, even when there is no account', async () => {
+		const run = (
+			useDeactivateVolunteer(qc) as unknown as { mutate: (v: unknown) => Promise<unknown> }
+		).mutate({ volunteer: { ...volunteer, user_name: null }, reason: '  ' });
+		await expect(run).rejects.toThrow('กรุณาระบุเหตุผล');
+		expect(deleteAccount).not.toHaveBeenCalled();
+		expect(volunteerRepo.deactivate).not.toHaveBeenCalled();
+	});
+
+	it('leaves the profile open when the delete is refused', async () => {
+		deleteAccount.mockRejectedValue(new Error('refused'));
+		await expect(close()).rejects.toThrow('refused');
+		expect(volunteerRepo.deactivate).not.toHaveBeenCalled();
 	});
 });

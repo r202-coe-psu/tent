@@ -5,7 +5,10 @@ import type { Volunteer } from '../domain/volunteer.schema';
 import type { VolunteerAccessStatus } from '../domain/volunteer-access-status';
 import VolunteerAccessActions from './volunteer-access-actions.svelte';
 
-const mocks = vi.hoisted(() => ({ roles: [] as string[] }));
+const mocks = vi.hoisted(() => ({
+	roles: [] as string[],
+	dialog: {} as { ondelete?: () => void }
+}));
 
 vi.mock('svelte-sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('$lib/stores/auth.svelte', () => ({
@@ -16,7 +19,12 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 	}
 }));
 // The dialogs have their own tests; here only whether the button is offered matters.
-vi.mock('./volunteer-access-dialog.svelte', () => ({ default: function Stub() {} }));
+vi.mock('./volunteer-access-dialog.svelte', () => ({
+	default: function Stub(_anchor: unknown, props: { ondelete?: () => void }) {
+		mocks.dialog = props;
+	}
+}));
+vi.mock('./volunteer-account-delete-dialog.svelte', () => ({ default: function Stub() {} }));
 vi.mock('./volunteer-qualification-dialog.svelte', () => ({ default: function Stub() {} }));
 
 const COORDINATOR = ['shelter:SH001', 'SH001:volunteer_coordinator'];
@@ -41,12 +49,13 @@ let instance: ReturnType<typeof mount> | null = null;
 async function render(
 	roles: string[],
 	status: VolunteerAccessStatus,
-	profile: Partial<Volunteer> = {}
+	profile: Partial<Volunteer> = {},
+	extra: Record<string, unknown> = {}
 ) {
 	mocks.roles = roles;
 	instance = mount(VolunteerAccessActions, {
 		target: document.body,
-		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001' }
+		props: { volunteer: { ...volunteer, ...profile }, status, shelterLine: 'SH001', ...extra }
 	});
 	await tick();
 	flushSync();
@@ -62,7 +71,10 @@ const suspended: VolunteerAccessStatus = {
 	roles: []
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+	vi.clearAllMocks();
+	mocks.dialog = {};
+});
 afterEach(async () => {
 	if (instance) await unmount(instance);
 	instance = null;
@@ -137,5 +149,57 @@ describe('VolunteerAccessActions (CR-221 FR-9)', () => {
 	it('asks an unverified profile with no account to be verified first', async () => {
 		await render(COORDINATOR, { kind: 'none' }, unverified);
 		expect(labels()).toContain('ยืนยันตัวตนก่อนออกสิทธิ์');
+	});
+});
+
+describe('VolunteerAccessActions delete button (CR-221 2026-12-23)', () => {
+	const allowDelete = { allowDelete: true };
+
+	it.each([
+		['SA', ['system_admin']],
+		['SM', MANAGER],
+		['VC', COORDINATOR]
+	])('offers it to %s, also on a closed profile', async (_who, roles) => {
+		await render(roles, active, { status: 'inactive' } as Partial<Volunteer>, allowDelete);
+		expect(labels()).toContain('ลบสิทธิ์');
+	});
+
+	it('moves into the access dialog for a coordinator who can open it', async () => {
+		await render(COORDINATOR, active, {}, allowDelete);
+		expect(labels()).not.toContain('ลบสิทธิ์');
+		expect(mocks.dialog.ondelete).toBeTypeOf('function');
+	});
+
+	it('stays on the card for a manager, who edits access on the users page', async () => {
+		await render(MANAGER, active, {}, allowDelete);
+		expect(labels()).toContain('ลบสิทธิ์');
+		expect(mocks.dialog.ondelete).toBeUndefined();
+	});
+
+	it('stays on the card when the button opens the identity check instead', async () => {
+		const lapsed: VolunteerAccessStatus = {
+			kind: 'lapsed',
+			loginName: 'vol@example.com',
+			lastEnded: null
+		};
+		await render(COORDINATOR, lapsed, unverified, allowDelete);
+		expect(labels()).toContain('ลบสิทธิ์');
+		expect(mocks.dialog.ondelete).toBeUndefined();
+	});
+
+	it('is left out where the host does not ask for it, and without an account', async () => {
+		await render(MANAGER, active);
+		expect(labels()).not.toContain('ลบสิทธิ์');
+		await unmount(instance!);
+		await render(MANAGER, { kind: 'none' }, {}, allowDelete);
+		expect(labels()).not.toContain('ลบสิทธิ์');
+	});
+
+	it('is not offered to a coordinator for a suspended account, nor to other staff', async () => {
+		await render(COORDINATOR, suspended, {}, allowDelete);
+		expect(labels()).not.toContain('ลบสิทธิ์');
+		await unmount(instance!);
+		await render(['shelter:SH001', 'SH001:kitchen_staff'], active, {}, allowDelete);
+		expect(labels()).not.toContain('ลบสิทธิ์');
 	});
 });

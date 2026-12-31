@@ -132,3 +132,17 @@ describe('UserForm coordinator grants (#955)', () => {
 		expect(body).not.toContain('ไม่มีวันหมด');
 	});
 });
+
+describe('UserForm volunteer picker (CR-221 2026-12-23)', () => {
+	it('starts on staff with the typed fields and the save button', () => {
+		const body = render(UserForm, {
+			props: {
+				onsubmit: () => {},
+				lockedShelterCode: 'SH001',
+				volunteerPicker: (() => {}) as never
+			}
+		}).body;
+		expect(body).toContain('ข้อมูลบัญชีและประวัติผู้ปฏิบัติงาน');
+		expect(body).toContain('บันทึกข้อมูล');
+	});
+});

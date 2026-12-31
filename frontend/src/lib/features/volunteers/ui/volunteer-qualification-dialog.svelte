@@ -160,6 +160,7 @@
 		try {
 			await identityReviewMutation.mutateAsync({
 				id: volunteer._id,
+				shelterCode: volunteer.shelter_code,
 				status: 'verified',
 				notes: null,
 				acceptedFrom: {
@@ -183,6 +184,7 @@
 		try {
 			await skillReviewMutation.mutateAsync({
 				id: volunteer._id,
+				shelterCode: volunteer.shelter_code,
 				skillCode: skill.code,
 				status: 'verified',
 				notes: null,
@@ -257,6 +259,7 @@
 			// CouchDB revision, so parallel writes could race on the same volunteer.
 			await identityReviewMutation.mutateAsync({
 				id: volunteer._id,
+				shelterCode: volunteer.shelter_code,
 				status: identityStatusNext,
 				notes: reviewNotes,
 				...(preservedIdentityAcceptedFrom ? { acceptedFrom: preservedIdentityAcceptedFrom } : {})
@@ -268,6 +271,7 @@
 
 				await skillReviewMutation.mutateAsync({
 					id: volunteer._id,
+					shelterCode: volunteer.shelter_code,
 					skillCode: skill.code,
 					status: skillStatus,
 					notes: reviewNotes,
