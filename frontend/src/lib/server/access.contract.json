@@ -1,0 +1,1158 @@
+{
+	"read": {
+		"shelter_sh003": {
+			"401": "anonymous",
+			"403": "other_manager no_roles",
+			"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+		},
+		"shelter_sh002": {
+			"401": "anonymous",
+			"403": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only legacy_warehouse no_roles",
+			"ok": "system_admin two_shelters legacy_warehouse_two_shelters other_manager"
+		},
+		"registry": {
+			"401": "anonymous",
+			"403": "no_roles",
+			"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+		},
+		"catalog": {
+			"401": "anonymous",
+			"403": "no_roles",
+			"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+		},
+		"central_ops": {
+			"401": "anonymous",
+			"403": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager no_roles"
+		},
+		"audit_log": {
+			"401": "anonymous",
+			"403": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager no_roles",
+			"ok": "system_admin"
+		},
+		"scanner_secrets": {
+			"401": "anonymous",
+			"403": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager no_roles"
+		},
+		"thailand_locations": {
+			"401": "anonymous",
+			"403": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager no_roles"
+		}
+	},
+	"write": {
+		"evacuee": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"evacuee: stay set back": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"Reverting current_stay.status requires shelter_manager or system_admin": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"household": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"medical": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"screening": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only screening documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only screening documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"movement": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only movement documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only movement documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"movement: revert_status": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"revert_status requires shelter_manager or system_admin": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only movement documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only movement documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"image": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"people_import_log": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only people_import_log documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only people_import_log documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"station_log": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only station_log documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only station_log documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"evacuee_qr": {
+			"create": {
+				"403": "other_manager no_roles",
+				"evacuee_qr is written by the server only": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"evacuee_qr is written by the server only": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"evacuee_qr is written by the server only": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"referral": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"audit": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only audit documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only audit documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation: received set back": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot revert donation status back to declared": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation: from the central warehouse": {
+			"create": {
+				"403": "other_manager no_roles",
+				"Central warehouse (m6) donations are created by the server only": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff donation_staff shelter_manager legacy_warehouse",
+				"Only shelter managers, warehouse or donation staff of this shelter can handle central warehouse (m6) donations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Central warehouse (m6) donations cannot be deleted": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation_campaign": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation_slot": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"donation_redirect": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: receive": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: donation": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff donation_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: returned loan": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: issued directly": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters",
+				"Only warehouse staff, shelter manager, or system admin can write direct distribute stock ledger": "supply_coordinator"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: issued by ticket": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: adjust": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_ledger: merge": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff or managers can write stock ledger": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters",
+				"Only warehouse staff, shelter manager, or system admin can write merge stock ledger": "supply_coordinator"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only stock_ledger documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"lot_counter": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff donation_staff shelter_manager legacy_warehouse",
+				"Only stock-receiving staff can write lot_counter": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff donation_staff shelter_manager legacy_warehouse",
+				"Only stock-receiving staff can write lot_counter": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete lot_counter documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"stock_lot_reservation": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, shelter manager, or system admin can manage stock lot reservations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, shelter manager, or system admin can manage stock lot reservations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"item_category": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"item_category: protected": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete system protected category: item_category:{id}": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"item_master": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"item_master: merged away": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, shelter manager, or system admin can merge items": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"replenishment_policy": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			}
+		},
+		"requirement_group": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			}
+		},
+		"food_sphere_standard": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers or warehouse staff of this shelter can write replenishment_policy, requirement_group and food_sphere_standard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			}
+		},
+		"recipe": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin kitchen_staff supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers, warehouse, supply or kitchen staff of this shelter can write recipe": "registration_staff triage_staff medical_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin kitchen_staff supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers, warehouse, supply or kitchen staff of this shelter can write recipe": "registration_staff triage_staff medical_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin kitchen_staff supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers, warehouse, supply or kitchen staff of this shelter can write recipe": "registration_staff triage_staff medical_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			}
+		},
+		"meal_session": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"meal_plan": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"kitchen_counter": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"kitchen_requisition": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only kitchen_requisition documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"kitchen_requisition: approved": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update finalized kitchen_requisition documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only kitchen_requisition documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"meal_service": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only meal_service documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only meal_service documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"meal_service_receipt": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only meal_service_receipt documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only meal_service_receipt documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"requisition_ticket: kitchen": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin kitchen_staff",
+				"Only kitchen staff or system admin can open a requisition_ticket": "registration_staff triage_staff medical_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinator, shelter manager or system admin can approve a requisition_ticket": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"requisition_ticket: supplies": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, shelter managers, or system admins can create requisition_tickets": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, shelter managers, or system admins can approve requisition_tickets": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_log": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only frontline distribution staff can create distribution logs": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only frontline distribution staff can void distribution logs": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete distribution_log documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"loan_return_reservation": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Role cannot manage loan return reservations in PHYSICAL mode": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Role cannot manage loan return reservations in PHYSICAL mode": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete loan_return_reservation documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_pool": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, shelter managers, or system admins can write bulk return pools": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, shelter managers, or system admins can write bulk return pools": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete bulk_return_pool documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_claim": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff supply_coordinator distribution_staff shelter_manager two_shelters",
+				"Only registration staff, distribution staff, supply coordinator, shelter manager, or system admin can manage bulk return claims": "triage_staff medical_staff kitchen_staff warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff supply_coordinator distribution_staff shelter_manager two_shelters",
+				"Only registration staff, distribution staff, supply coordinator, shelter manager, or system admin can manage bulk return claims": "triage_staff medical_staff kitchen_staff warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete bulk_return_claim documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_entry": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, distribution staff, shelter managers, or system admins can record bulk return entries": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only bulk_return_entry documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only bulk_return_entry documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_entry_move": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, distribution staff, shelter managers, or system admins can move bulk return entries": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only bulk_return_entry_move documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only bulk_return_entry_move documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_entry_void": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin supply_coordinator warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Only warehouse staff, supply coordinators, distribution staff, shelter managers, or system admins can void bulk return entries": "registration_staff triage_staff medical_staff kitchen_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only bulk_return_entry_void documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only bulk_return_entry_void documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"bulk_return_loan_reopen": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse",
+				"Only shelter managers, warehouse staff or system admins can reopen bulk return loans": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only bulk_return_loan_reopen documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only bulk_return_loan_reopen documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_request": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can create distribution requests": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only authorized request editors can edit pending distribution requests": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_batch": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff legacy_warehouse",
+				"Only warehouse staff or system admin can manage distribution batches": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff legacy_warehouse",
+				"Only warehouse staff or system admin can manage distribution batches": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_issue": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can write distribution issues": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only distribution_issue documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only distribution_issue documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_issue_idempotency": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can manage issue idempotency": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Cannot update append-only distribution_issue_idempotency documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only distribution_issue_idempotency documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_issue_capacity": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can manage issue capacity": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can manage issue capacity": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only distribution_issue_capacity documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_issue_gate": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin warehouse_staff distribution_staff shelter_manager legacy_warehouse",
+				"Only issue staff can manage open issue gate claims": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only issue staff can manage open issue gate claims": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only distribution_issue_gate documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"distribution_one_time_guard": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can manage one-time guard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin distribution_staff shelter_manager",
+				"Only distribution staff, shelter manager, or system admin can manage one-time guard": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete append-only distribution_one_time_guard documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"volunteer": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"job": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"job_application": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"shift_assignment": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"daily_calc": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"sop_override": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"Only shelter managers of this shelter can write sop_override": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"Only shelter managers of this shelter can write sop_override": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"Only shelter managers of this shelter can write sop_override": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"simulation": {
+			"create": {
+				"403": "other_manager no_roles",
+				"simulation result is required": "system_admin shelter_manager",
+				"Only shelter managers or system admins can save simulations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"Saved simulations are immutable": "system_admin shelter_manager",
+				"Only shelter managers or system admins can save simulations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin shelter_manager",
+				"Only shelter managers or system admins can delete simulations": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"shelter_readiness_assessment": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"shelter_incident": {
+			"create": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin security_officer shelter_manager",
+				"Only security officers or shelter managers of this shelter can write shelter_incident": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin security_officer shelter_manager",
+				"Only security officers or shelter managers of this shelter can write shelter_incident": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator facility_staff distribution_staff donation_staff kiosk_staff pr_staff scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"Cannot delete shelter_incident documents": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"not_a_known_type": {
+			"create": {
+				"403": "other_manager no_roles",
+				"doc type not allowed yet: not_a_known_type": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"update": {
+				"403": "other_manager no_roles",
+				"doc type not allowed yet: not_a_known_type": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			},
+			"delete": {
+				"403": "other_manager no_roles",
+				"ok": "system_admin registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters"
+			}
+		},
+		"catalog item_master: central": {
+			"create": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			},
+			"update": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			},
+			"delete": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			}
+		},
+		"catalog item_master: of the shelter": {
+			"create": {
+				"403": "no_roles",
+				"ok": "system_admin warehouse_staff donation_staff shelter_manager legacy_warehouse legacy_warehouse_two_shelters",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters other_manager"
+			},
+			"update": {
+				"403": "no_roles",
+				"ok": "system_admin warehouse_staff donation_staff shelter_manager legacy_warehouse legacy_warehouse_two_shelters",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters other_manager"
+			},
+			"delete": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"shelter_code is immutable": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			}
+		},
+		"catalog recipe: of the shelter": {
+			"create": {
+				"403": "no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse legacy_warehouse_two_shelters",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters other_manager",
+				"donation_staff can only write item_master in catalog": "donation_staff"
+			},
+			"update": {
+				"403": "no_roles",
+				"ok": "system_admin warehouse_staff shelter_manager legacy_warehouse legacy_warehouse_two_shelters",
+				"Only System Admins can write to global catalog documents, and only authorized shelter staff can write local documents.": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator volunteer_coordinator security_officer facility_staff distribution_staff kiosk_staff pr_staff scope_only two_shelters other_manager",
+				"donation_staff can only write item_master in catalog": "donation_staff"
+			},
+			"delete": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"shelter_code is immutable": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			}
+		},
+		"registry shelter": {
+			"create": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only system administrators can write registry documents": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			},
+			"update": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only system administrators can write registry documents": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			},
+			"delete": {
+				"403": "no_roles",
+				"ok": "system_admin",
+				"Only system administrators can write registry documents": "registration_staff triage_staff medical_staff kitchen_staff supply_coordinator warehouse_staff volunteer_coordinator security_officer facility_staff distribution_staff donation_staff kiosk_staff pr_staff shelter_manager scope_only two_shelters legacy_warehouse legacy_warehouse_two_shelters other_manager"
+			}
+		}
+	}
+}

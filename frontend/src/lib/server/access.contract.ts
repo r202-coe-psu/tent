@@ -1,0 +1,149 @@
+import { readFileSync, writeFileSync } from 'node:fs';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { putDocStrict } from '$lib/db/couch-db';
+import { createRemoteRepository } from '$lib/db/repository';
+import { OTHER, RULES, RULES_ACCOUNTS } from '$lib/testing/contract/accounts';
+import { couchAdmin } from '$lib/testing/contract/couch';
+import { signIn, signOut } from '$lib/testing/contract/session';
+import { CouchAuthError, CouchDocumentPolicyError } from '$lib/utils/errors';
+import { ACCESS_CASES, NOT_COVERED, type AccessCase } from './access.contract-cases';
+import { buildValidateDocUpdate } from './shelter-access-design';
+
+/**
+ * Who may do what, as the database decides it today: every account tries every write in
+ * {@link ACCESS_CASES} and every database. The answers are kept in `access.contract.json`, so a
+ * new path that lets one more account in, or keeps one out, shows up as a diff of that file.
+ *
+ * After an intended change: `UPDATE_ACCESS=1 pnpm test:contract src/lib/server`, then review the diff.
+ */
+const FILE = new URL('./access.contract.json', import.meta.url);
+const UPDATE = process.env.UPDATE_ACCESS === '1';
+const ANONYMOUS = 'anonymous';
+const ULID = /[0-9A-HJKMNP-TV-Z]{26}/g;
+
+/** Answer (`ok` or the reason given for refusing) → the accounts that got it, space-separated. */
+type Answers = Record<string, string>;
+type Operation = 'create' | 'update' | 'delete';
+type Recorded = { read: Record<string, Answers>; write: Record<string, Record<string, Answers>> };
+
+const recorded = JSON.parse(readFileSync(FILE, 'utf8')) as Recorded;
+const actual: Recorded = { read: {}, write: {} };
+const expected = UPDATE ? actual : recorded;
+
+const DATABASES = [
+	RULES.db,
+	OTHER.db,
+	'registry',
+	'catalog',
+	'central_ops',
+	'audit_log',
+	'scanner_secrets',
+	'thailand_locations'
+];
+const OPERATIONS: readonly Operation[] = ['create', 'update', 'delete'];
+
+async function answer(attempt: () => Promise<unknown>): Promise<string> {
+	try {
+		await attempt();
+		return 'ok';
+	} catch (err) {
+		if (err instanceof CouchDocumentPolicyError) return String(err.reason).replace(ULID, '{id}');
+		if (err instanceof CouchAuthError) return String(err.status);
+		throw err;
+	}
+}
+
+function note(answers: Answers, given: string, account: string): void {
+	answers[given] = given in answers ? `${answers[given]} ${account}` : account;
+}
+
+/** The document an account finds when it edits or deletes: written by the admin, by someone else. */
+const targets = new Map<string, Record<string, unknown> & { _id: string }>();
+const key = (name: string, op: Operation, account: string) => `${name}|${op}|${account}`;
+
+async function arrangeTargets(): Promise<void> {
+	const byDb = new Map<string, { key: string; doc: Record<string, unknown> & { _id: string } }[]>();
+	for (const { name, db = RULES.db, doc, existing } of ACCESS_CASES) {
+		for (const { name: account } of RULES_ACCOUNTS) {
+			for (const op of ['update', 'delete'] as const) {
+				const row = { key: key(name, op, account), doc: { ...doc('someone_else'), ...existing } };
+				byDb.set(db, [...(byDb.get(db) ?? []), row]);
+			}
+		}
+	}
+	for (const [db, rows] of byDb) {
+		const { data } = await couchAdmin<{ rev?: string; reason?: string }[]>(
+			'POST',
+			`/${db}/_bulk_docs`,
+			{ docs: rows.map((row) => row.doc) }
+		);
+		data.forEach(({ rev, reason }, i) => {
+			if (!rev) throw new Error(`Cannot arrange ${rows[i].key}: ${reason}`);
+			targets.set(rows[i].key, { ...rows[i].doc, _rev: rev });
+		});
+	}
+}
+
+async function attemptWrite(
+	{ name, db = RULES.db, doc, change = {} }: AccessCase,
+	op: Operation,
+	account: string
+): Promise<string> {
+	if (op === 'create') return answer(() => putDocStrict(db, doc(account)));
+	const target = targets.get(key(name, op, account))!;
+	if (op === 'delete') return answer(() => createRemoteRepository(db).remove(target));
+	const changed = typeof change === 'function' ? change(account) : change;
+	return answer(() =>
+		putDocStrict(db, { ...target, updated_at: new Date().toISOString(), ...changed })
+	);
+}
+
+beforeAll(async () => {
+	await arrangeTargets();
+	for (const db of DATABASES) actual.read[db] = {};
+	for (const { name } of ACCESS_CASES) actual.write[name] = { create: {}, update: {}, delete: {} };
+
+	for (const account of [...RULES_ACCOUNTS, null]) {
+		await (account ? signIn(account) : signOut());
+		const who = account?.name ?? ANONYMOUS;
+		const reads = await Promise.all(
+			DATABASES.map((db) => answer(() => createRemoteRepository(db).get('nothing:here')))
+		);
+		reads.forEach((given, i) => note(actual.read[DATABASES[i]], given, who));
+		if (!account) break;
+
+		for (const op of OPERATIONS) {
+			const given = await Promise.all(ACCESS_CASES.map((c) => attemptWrite(c, op, who)));
+			given.forEach((g, i) => note(actual.write[ACCESS_CASES[i].name][op], g, who));
+		}
+	}
+	if (UPDATE) writeFileSync(FILE, `${JSON.stringify(actual, null, '\t')}\n`);
+});
+
+describe('who can read a database', () => {
+	it.each(DATABASES)('%s', (db) => {
+		expect(actual.read[db]).toEqual(expected.read[db]);
+	});
+});
+
+describe('who can create, change and delete', () => {
+	it.each(ACCESS_CASES.map((c) => c.name))('%s', (name) => {
+		expect(actual.write[name]).toEqual(expected.write[name]);
+	});
+});
+
+describe('what this file proves', () => {
+	it('has a case for every document type a shelter database accepts, but those named', () => {
+		const list = /var allowed = \[([^\]]+)\]/.exec(buildValidateDocUpdate(RULES.code))![1];
+		const types = [...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+		const covered = new Set(ACCESS_CASES.filter((c) => !c.db).map((c) => c.doc('x').type));
+		expect(types.filter((type) => !covered.has(type))).toEqual(NOT_COVERED);
+	});
+
+	it('gets a yes from somebody for every create, except where nobody may', () => {
+		const refusedToAll = ACCESS_CASES.filter((c) => !actual.write[c.name].create.ok);
+		expect(refusedToAll.map((c) => c.name)).toEqual(
+			ACCESS_CASES.filter((c) => c.nobodyCreates).map((c) => c.name)
+		);
+	});
+});
