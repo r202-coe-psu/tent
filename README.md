@@ -43,15 +43,23 @@ GIS, Model 3 ระดับ, SOP, ข้อเสนอเชิงนโยบ
 ระยะ prototype — domain และ data layer ของ Smart Shelter เริ่มเป็นรูปเป็นร่างใน
 `frontend/src/lib/features/` (people, operations, users, …) บน architecture ดังนี้:
 
-**Topology (central-first + LAN fallback):**
+**Topology**
 
 ```
-Browser  ──HTTP──>  Node (/api/couch)  ──>  FastAPI staff  ──>  central (CouchDB 3.5)
-   │                                                              │ (LAN failover)
-   └─────HTTP (LAN)───────────────────────────────────────────>  edge (CouchDB @ศูนย์)
+CENTRAL
+  เจ้าหน้าที่ ──> Node ──> FastAPI staff ──> CouchDB ──(sync worker)──> MongoDB
+                   └── งานที่ยังไม่ย้าย: Node ──> CouchDB                  ▲
+  ประชาชน ────> Node ──> FastAPI public ──────────────────────────────────┤
+  หน่วยงานภายนอก ─────> FastAPI public ───────────────────────────────────┘
+
+EDGE (เครื่องที่ศูนย์ ใช้งานต่อได้ตอนเน็ตขาด)
+  เจ้าหน้าที่ ──> Node ──> FastAPI staff ──> CouchDB <──(replication)──> CouchDB ของ central
 ```
 
-App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTTP โดยใช้ Session Cookie (ไร้ PouchDB / Local DB บนอุปกรณ์)
+- App เป็น Remote-first: ใช้ session cookie ของ CouchDB ไม่มี PouchDB และไม่เก็บฐานข้อมูลบนอุปกรณ์
+- FastAPI เป็น image เดียว เลือกหน้าที่ด้วย `API_ROLE=staff|public` และชนิดเครื่องด้วย `DEPLOY_PROFILE=central|edge`
+- Edge ไม่มี MongoDB, worker และ FastAPI `public` · วิธีติดตั้ง: [SETUP-EDGE](docs/couchdb-replication/SETUP-EDGE.md)
+- กำลังย้ายงานที่ต่อฐานข้อมูลจาก Node ไป FastAPI ทีละกลุ่ม: [แผน](docs/plans/fastapi-gateway/README.md)
 
 สิ่งที่มีในโค้ดตอนนี้:
 
@@ -59,7 +67,7 @@ App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTT
   (`features/people`, `features/operations`)
 - **Role-based access** — CouchDB `_session`; roles: `system_admin` | `shelter:{code}` + function roles
 - **Remote-first** — เรียก CouchDB ผ่าน `/api/couch` ของ Node ซึ่งส่งต่อไป FastAPI `staff` (same-origin, first-party cookie)
-- **Admin ops** — dev-server API routes (`/api/register`, `/api/admin/users`) ถือ admin credentials ฝั่ง server
+- **งานที่ต้องใช้สิทธิ์ admin** — Node `/api/*` ถือรหัส CouchDB ฝั่ง server (ของเดิม ห้ามเพิ่ม จะย้ายไป FastAPI `staff`)
 
 > demo เก่า (shelter A/B/C) ถูกย้ายไป `demo/` แล้ว — ไม่ได้ build ใน production
 
@@ -67,40 +75,55 @@ App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTT
 
 - **Frontend**: SvelteKit 2 + Svelte 5 (runes) + TypeScript, Tailwind CSS v4, shadcn-svelte
 - **Data**: client-side ล้วน — TanStack Query + Remote CouchDB client (`$lib/db/`)
-- **Backend**: CouchDB 3.5 (cookie session auth ผ่าน `/api/couch` ของ Node → FastAPI `staff`)
+- **Backend**: FastAPI (Python 3.14) สอง role · `staff` คุยกับ CouchDB 3.5 · `public` อ่าน MongoDB 8
+- **Worker**: Python · คัดลอกข้อมูลจาก CouchDB ไป MongoDB (`worker`) และงานเบื้องหลัง (`jobs-worker`)
 - **Deploy**: SPA/PWA เสิร์ฟด้วย Node server (`adapter-node`, `ssr = false`) — Node รัน `/api/*` server endpoints ด้วย
 
 ## เริ่มต้นใช้งาน
 
-```bash
-# 0. Git hooks (repo root — ครั้งแรกหลัง clone)
-pnpm install          # ติดตั้ง lefthook + register pre-commit hook
+ต้องมี: Docker, Node.js 24 และ pnpm (`corepack enable`) · ต้องมี [uv](https://docs.astral.sh/uv/) ด้วย
+ถ้าจะ commit หรือรัน FastAPI / worker นอก Docker
 
-# 1. ยก CouchDB, Worker, FastAPI (:9000) และ FastAPI staff (:9002) ขึ้น (ต้องมี .env — copy จาก .env.example)
-#    เจ้าหน้าที่ login ผ่าน FastAPI staff ถ้าไม่ได้รัน จะ login ไม่ได้ และ log ของ pnpm dev จะบอกสาเหตุ
+```bash
+# 1. ที่ repo root: git hooks และค่าตั้ง
+pnpm install
 cp .env.example .env
 cp couchdb-session-example.ini couchdb-session.ini
+cp frontend/.env.example frontend/.env
+
+# 2. บริการหลังบ้าน (ครั้งแรก build image ของ FastAPI และ worker)
 docker compose up -d
 
-# 2. seed CouchDB (จาก frontend/)
+# 3. ข้อมูลตัวอย่าง และหน้าเว็บ
 cd frontend
 pnpm install
 pnpm seed
-
-# 3. Sync worker — bootstrap + continuous _changes (เลือกอย่างใดอย่างหนึ่ง)
-# ผ่าน Docker (รันอัตโนมัติเมื่อ docker compose up)
-# หรือ local debug:
-cd ..
-uv sync --project worker
-uv run --project worker sync-worker
-# re-sync ทั้งก้อน: uv run --project worker sync-worker --bootstrap
-
-# 4. ดู MongoDB ด้วย Compass: mongodb://localhost:27017/tentdb
-#    collections: public_shelters, public_persons, _sync_checkpoints
-
-# 5. frontend dev server
-cd frontend
+pnpm db:sync      # สร้างฐานที่เหลือ (audit log, งานข้ามศูนย์) ถ้าไม่ทำ เข้าระบบครั้งแรกไม่ผ่าน
 pnpm dev          # http://localhost:5173
+```
+
+เข้าระบบเจ้าหน้าที่ที่ <http://localhost:5173/admin-login> ด้วยบัญชีตัวอย่าง `sa01` (ผู้ดูแลระบบ) หรือ `staff01`
+รหัสผ่านคือ `SEED_STAFF_PASSWORD` ใน [`frontend/scripts/seed/users.ts`](frontend/scripts/seed/users.ts)
+· ครั้งแรกต้องกดยอมรับข้อตกลงก่อน · หน้า `/login` ไม่มีช่องรหัสผ่าน เพราะข้อมูลตัวอย่างปิดไว้
+
+บริการที่ `docker compose up -d` เปิด:
+
+| Service         | พอร์ต | หน้าที่                                                                                   |
+| --------------- | ----- | ----------------------------------------------------------------------------------------- |
+| `couchdb`       | 5984  | ฐานข้อมูลหลัก (Fauxton: <http://localhost:5984/_utils>)                                   |
+| `mongodb`       | 27017 | ข้อมูลสำหรับหน้าสาธารณะ (`mongodb://localhost:27017/tentdb`)                              |
+| `worker`        | —     | คัดลอกจาก CouchDB ไป MongoDB ต่อเนื่อง                                                    |
+| `jobs-worker`   | —     | งานเบื้องหลัง เช่น นำเข้าศูนย์ ปิดศูนย์                                                   |
+| `fastapi`       | 9000  | role `public`: หน้าสาธารณะและหน่วยงานภายนอก                                               |
+| `fastapi-staff` | 9002  | role `staff`: ทุกคำขอของเจ้าหน้าที่ไป CouchDB · **ถ้าไม่ได้รัน เจ้าหน้าที่ login ไม่ได้** |
+
+แก้โค้ด FastAPI หรือ worker ให้หยุด container ตัวนั้น แล้วรันเองที่ repo root:
+
+```bash
+uv sync --all-packages
+docker compose stop fastapi-staff && ./backend/scripts/run-dev-staff     # :9002
+docker compose stop fastapi && ./backend/scripts/run-dev                 # :9000
+docker compose stop worker && uv run --project worker sync-worker        # --bootstrap = คัดลอกใหม่ทั้งหมด
 ```
 
 ## การตรวจคุณภาพโค้ด (Quality Gate: pre-commit & pre-push)
@@ -204,8 +227,8 @@ docker compose -f docker-compose.staging.no-nginx.yml up -d --build
 docker compose -f docker-compose.production.no-nginx.yml up -d --build
 ```
 
-Services: CouchDB, frontend, MongoDB, sync worker, FastAPI (`127.0.0.1:9000`), FastAPI `staff` (ไม่เปิดพอร์ต).
-Host nginx ต้องส่ง `/couch/` ผ่านแอป: [SETUP-CENTRAL ขั้น 6](docs/couchdb-replication/SETUP-CENTRAL.md).
+Services: CouchDB, frontend, MongoDB, sync worker, jobs worker, FastAPI `public` (`127.0.0.1:9000`), FastAPI `staff` (ไม่เปิดพอร์ต).
+เครื่องที่ศูนย์ใช้ `docker-compose.edge.yml` แทน: [SETUP-EDGE](docs/couchdb-replication/SETUP-EDGE.md).
 ตั้ง `DATABASE_URI` / `SECRET_KEY` / `EXTERNAL_API_SECRET` ใน `.env` บน server
 (ค่าเดียวสำหรับ worker + FastAPI).
 
@@ -214,24 +237,16 @@ Volume dirs:
 - staging: `/mnt/tent-data/couchdb/data`, `/mnt/tent-data/mongodb/data`
 - production: `../deployment/tent/data` (Couch), `../deployment/tent/mongodb/data` (Mongo)
 
-Host nginx ต้อง proxy `/public-api/` ไป FastAPI (strip prefix → `/public/v1/*`;
-อย่า proxy ทั้ง `/public` — SPA อยู่ที่ SvelteKit). Compose stack ที่ใช้ `nginx/` ใน repo
-ทำให้อยู่แล้ว; ถ้า host nginx แยก ให้ mirror:
+Host nginx ต้องมีเส้นทางเหล่านี้ นอกนั้นส่งไปที่ `frontend` ทั้งหมด:
 
-```nginx
-location /public-api/ {
-    rewrite ^/public-api/(.*)$ /$1 break;
-    proxy_pass http://127.0.0.1:9000;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-    proxy_set_header X-Forwarded-Proto $scheme;
-}
-```
+- `/couch/` → ผ่านแอป ไม่ต่อ CouchDB ตรง: [SETUP-CENTRAL ขั้น 6](docs/couchdb-replication/SETUP-CENTRAL.md)
+- `/external/` → FastAPI `public` (`127.0.0.1:9000`) สำหรับหน่วยงานภายนอก
+- `/sync/` → CouchDB สำหรับเครื่อง edge: [SETUP-CENTRAL ขั้น 4B](docs/couchdb-replication/SETUP-CENTRAL.md)
+- `/api/internal/` → ปิดจากภายนอก (worker เรียกภายใน Docker เท่านั้น)
 
-ตัวอย่างเต็มสำหรับ compose-nginx อยู่ที่ [`nginx/nginx.conf`](nginx/nginx.conf)
-(`docker-compose.staging.yml` / `docker-compose.production.yml` — proxy ไป `http://fastapi:9000`)
+**ห้ามเปิดทางจาก browser ไป FastAPI ตรง** (CR-063): หน้าสาธารณะเรียก `/api/public/v1/*` ของ Node
+ตัวอย่างเต็มอยู่ที่ [`nginx/nginx.conf`](nginx/nginx.conf) ซึ่ง `docker-compose.staging.yml` และ
+`docker-compose.production.yml` ใช้
 
 ### Discord notifications (CI/CD)
 

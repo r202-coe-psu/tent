@@ -22,46 +22,27 @@ Node server รัน `/api/*` `+server.ts` endpoints (admin, register) ใน p
 Feature-sliced layering ใต้ `src/lib/features/<name>/` แยกเป็น `domain/` `data/` `application/` `ui/`.
 Route หรือ feature อื่น import ได้แค่ผ่าน barrel (`$lib/features/<name>`) — reach เข้า layer ภายในเป็น ESLint error.
 
-## Prerequisites
+## เริ่มต้น
 
-- **Node.js** 20+
-- **pnpm** (ผ่าน corepack: `corepack enable`)
-- **Docker** + Docker Compose (สำหรับ CouchDB backend)
+ทำตาม [README ที่ repo root](../README.md#เริ่มต้นใช้งาน): เปิด CouchDB กับ FastAPI, ใส่ข้อมูลตัวอย่าง แล้ว `pnpm dev`
+ต้องใช้ **Node.js 24** และ **pnpm** (`corepack enable`)
 
-## Setup
+ค่าใน `frontend/.env` ที่ต้องรู้ (ทั้งหมดอยู่ใน `.env.example`):
 
-```bash
-# 1. ติดตั้ง deps (รันจาก frontend/)
-pnpm install
-
-# 2. สร้าง .env จาก template
-cp .env.example .env
-```
-
-`.env` keys:
-
-| Key                  | ค่า default             | คำอธิบาย                                                            |
-| -------------------- | ----------------------- | ------------------------------------------------------------------- |
-| `PUBLIC_APP_TITLE`   | `Tent`                  | ชื่อแอป                                                             |
-| `PUBLIC_COUCHDB_URL` | `http://localhost:5984` | CouchDB base URL (ห้ามใส่ credentials — ค่านี้ bundle เข้า browser) |
-| `PUBLIC_COUCH_PROXY` | `/api/couch`            | path ของ CouchDB บน origin เดียวกับแอป (session cookie ทำงานได้)    |
-
-## รัน Development
-
-```bash
-# 1. start CouchDB, FastAPI และ FastAPI staff (รันจาก repo root)
-cd ..
-cp .env.example .env          # ตั้ง COUCHDB_USER / COUCHDB_PASSWORD
-docker compose up -d
-cd frontend
-
-# 2. start dev server
-pnpm dev
-```
+| Key                    | ค่า default             | คำอธิบาย                                                                                |
+| ---------------------- | ----------------------- | --------------------------------------------------------------------------------------- |
+| `PUBLIC_COUCH_PROXY`   | `/api/couch`            | path ของ CouchDB บน origin เดียวกับแอป (session cookie ทำงานได้)                        |
+| `PUBLIC_COUCHDB_URL`   | `http://localhost:5984` | CouchDB base URL · ห้ามใส่รหัส เพราะค่านี้อยู่ใน bundle ของ browser                     |
+| `FASTAPI_STAFF_URL`    | `http://localhost:9002` | FastAPI role `staff` ที่ Node ส่งคำขอของเจ้าหน้าที่ไปให้                                |
+| `FASTAPI_INTERNAL_URL` | `http://localhost:9000` | FastAPI role `public` ของหน้าสาธารณะ                                                    |
+| `EXTERNAL_API_SECRET`  | —                       | Bearer ที่ Node ใช้เรียก FastAPI `public` · ต้องตรงกับ `.env` ที่ repo root             |
+| `DEPLOY_PROFILE`       | `central`               | `central` \| `edge` · server ที่ build แล้วไม่เริ่มทำงานถ้าว่างหรือผิด                  |
+| `MODULE_ROUTES`        | (ว่าง)                  | ให้กลุ่มกลับไปใช้เส้นเดิม เช่น `couch=legacy,incidents=legacy` = ไม่ใช้ FastAPI `staff` |
+| `COUCHDB_ADMIN_URL`    | —                       | รหัส admin ของ route เดิมใน Node · โค้ดใหม่ห้ามใช้                                      |
 
 - Dev server: http://localhost:5173
 - CouchDB: http://localhost:5984 (Fauxton UI: http://localhost:5984/\_utils)
-- FastAPI staff: http://localhost:9002 — ต้องรันอยู่จึงจะ login ได้ (`docker compose up -d fastapi-staff` หรือ `backend/scripts/run-dev-staff`) · ตั้ง `MODULE_ROUTES=couch=legacy` ใน `frontend/.env` ถ้าจะทำงานโดยไม่ใช้
+- FastAPI staff: http://localhost:9002 — ต้องรันอยู่จึงจะ login ได้ (`docker compose up -d fastapi-staff` หรือ `backend/scripts/run-dev-staff`)
 - `/api/couch/*` ส่งต่อโดย `src/hooks.server.ts` · `.env` เก่าที่ยังเป็น `PUBLIC_COUCH_PROXY=/couch` ใช้ต่อได้ เพราะ Vite ยัง proxy `/couch/*` ไป `PUBLIC_COUCHDB_URL`
 
 > Docker: `pnpm dev` bind `0.0.0.0` อยู่แล้ว
@@ -71,7 +52,7 @@ pnpm dev
 | Command               | ทำอะไร                                        |
 | --------------------- | --------------------------------------------- |
 | `pnpm dev`            | Vite dev server (port 5173)                   |
-| `pnpm build`          | Build production (static output)              |
+| `pnpm build`          | Build production (Node server ใน `build/`)    |
 | `pnpm preview`        | Preview build ที่ build แล้ว                  |
 | `pnpm check`          | `svelte-check` type-check — รันเองก่อนเปิด PR |
 | `pnpm lint`           | `prettier --check` + `eslint`                 |
@@ -103,7 +84,7 @@ src/
 ## Testing
 
 - **Unit** (Vitest): test อยู่ติดกับ code (`*.test.ts`), environment `node`
-- **E2E** (Playwright): อยู่ใน `e2e/`, `e2e/mock-api.js` เป็น mock backend, ยิงไป built preview (`localhost:4173`)
+- **E2E** (Playwright): อยู่ใน `e2e/`, `e2e/mock-api.js` เป็น mock backend, ยิงไป `vite preview` (`localhost:4173`) · `E2E_SERVER=node` ใช้ server แบบเดียวกับ production แทน ([e2e/README.md §7](e2e/README.md#7-running-locally))
 
 ## Conventions
 

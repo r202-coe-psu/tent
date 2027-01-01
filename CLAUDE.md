@@ -16,19 +16,19 @@ Branch `refactor/architecture` is moving every database access behind FastAPI. P
 Public target: browser → Node → FastAPI `public` → MongoDB. Part of the public routes already work
 this way; the rest still use CouchDB credentials in Node.
 
-**Step A so far:** FastAPI starts as one of two roles (`API_ROLE`, `DEPLOY_PROFILE`,
-`MODULES_OFF`), and compose runs the second one as `fastapi-staff` (`backend/scripts/run-dev-staff`
-on :9002). Every module with a `router.py` must be listed in `backend/apiapp/core/modules.py` or
-FastAPI does not start. Role `staff` serves `/v1/health` and `/api/couch`, the CouchDB gateway: it
-forwards only the requests in `backend/apiapp/modules/couch_gateway/allowlist.py`, with the user's
-`AuthSession` cookie and the client's IP (CouchDB locks accounts per user + IP). Node serves
-`/api/couch` too: `hooks.server.ts` forwards the groups that `MODULE_ROUTES` sets to `fastapi`
-(`frontend/src/lib/server/gateway/`), and the others stay on their Node route. `couch` is `fastapi`
-by default, so **staff login needs FastAPI `staff` running**. To go back, set
-`MODULE_ROUTES=couch=legacy`: `routes/api/couch/[...path]` then sends it straight to CouchDB with the
-same allowlist. A new kind of CouchDB request from the browser needs a row in both allowlists
-(`allowlist.py`, `gateway/couch-allowlist.ts`) and in
-`backend/tests/fixtures/couch_gateway_cases.json`.
+**Step A is built** (the host nginx of staging and production is still to change, see below).
+FastAPI starts as one of two roles (`API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`), and compose runs
+the second one as `fastapi-staff` (`backend/scripts/run-dev-staff` on :9002). Every module with a
+`router.py` must be listed in `backend/apiapp/core/modules.py` or FastAPI does not start. Role
+`staff` serves `/v1/health` and `/api/couch`, the CouchDB gateway: it forwards only the requests in
+`backend/apiapp/modules/couch_gateway/allowlist.py`, with the user's `AuthSession` cookie and the
+client's IP (CouchDB locks accounts per user + IP). Node serves `/api/couch` too: `hooks.server.ts`
+forwards the groups that `MODULE_ROUTES` sets to `fastapi` (`frontend/src/lib/server/gateway/`), and
+the others stay on their Node route. `couch` is `fastapi` by default, so **staff login needs FastAPI
+`staff` running**. To go back, set `MODULE_ROUTES=couch=legacy,incidents=legacy`:
+`routes/api/couch/[...path]` then sends it straight to CouchDB with the same allowlist. A new kind
+of CouchDB request from the browser needs a row in both allowlists (`allowlist.py`,
+`gateway/couch-allowlist.ts`) and in `backend/tests/fixtures/couch_gateway_cases.json`.
 
 `GET /api/v1/modules` (role `staff`, needs a session; Node only forwards it) says which modules this
 deployment offers, by `DEPLOY_PROFILE` and `MODULES_OFF`. The web app hides the `/portal` and
@@ -36,6 +36,10 @@ back-office menu entries of a module that is off, and its pages show "ไม่�
 page → module map is `MODULE_OF_PAGE` in `frontend/src/lib/features/deploy-modules/`. It is display
 only: without an answer everything is shown, and FastAPI is what refuses. The `/system-management`
 menu does not read it yet.
+
+Node reads `DEPLOY_PROFILE` too: `isEdgeMode()` is true for `DEPLOY_PROFILE=edge` or `EDGE_MODE=true`,
+and a built server does not start when `DEPLOY_PROFILE` is empty (unless `EDGE_MODE=true`) or unknown.
+`vite preview` has no `event.platform.req`; `E2E_SERVER=node pnpm test:e2e` tests the real server.
 
 The web app uses `/api/couch` (`PUBLIC_COUCH_PROXY`). Both nginx files send `/couch/` there too, for
 tabs opened before the switch. Staging and production run a host nginx that is not in this repo:
@@ -51,8 +55,8 @@ the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
 
 **Not built yet:** every module except `health`, `couch_gateway`, `module_status` and `incidents` is
 `public` and answers `403 MODULE_DISABLED` on role `staff`. Most staff features (people, stock, …)
-have no module, so nothing can turn them off. `/api/couch` still accepts writes of documents whose
-group moved to FastAPI. Node does not read `DEPLOY_PROFILE`. Do not call these as if they worked.
+have no module, so nothing can turn them off, on an edge either. `/api/couch` still accepts writes of
+documents whose group moved to FastAPI. Do not call these as if they worked.
 The rest of this file describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
@@ -154,6 +158,7 @@ Dockerfile). Don't add npm/yarn lockfiles.
 ```
 docker compose up -d          # CouchDB + MongoDB + sync worker + FastAPI :9000 + FastAPI staff :9002
 # frontend/: pnpm seed        # optional — staging profile (~1k people); or pnpm seed:master for platform init only
+# frontend/: pnpm db:sync     # after a seed: creates central_ops/audit_log, without them the first login stops at /consent
 uv run --project worker sync-worker [--bootstrap]   # if debugging worker locally
 cd backend && ./scripts/run-dev                     # FastAPI :9000, if debugging it locally
 cd backend && ./scripts/run-dev-staff               # FastAPI staff :9002, same; staff login needs one of them

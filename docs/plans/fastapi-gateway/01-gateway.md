@@ -154,18 +154,18 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ทำท้ายขั้น เพราะชื่อ service, พอร์ต และคำสั่งเพิ่งนิ่งตอนนี้
 
-- [ ] `README.md`: แผนภาพ topology, tech stack, รายชื่อ service, วิธีรัน `fastapi-staff` · ลบคำแนะนำให้ nginx proxy `/public-api/` ซึ่งขัดกับ CR-063 อยู่ก่อนแล้ว
-- [ ] `frontend/README.md`: `PUBLIC_COUCH_PROXY` และเส้นทาง `/couch` · `backend/README.md`: สอง role และทะเบียนโมดูล
-- [ ] `CLAUDE.md`: คำสั่งรัน และย้ายสิ่งที่เสร็จแล้วจาก "เป้าหมาย" เป็น "ใช้ได้แล้ว"
+- [x] `README.md`: แผนภาพ topology, tech stack, รายชื่อ service, วิธีรัน `fastapi-staff` · ลบคำแนะนำให้ nginx proxy `/public-api/` ซึ่งขัดกับ CR-063 อยู่ก่อนแล้ว
+- [x] `frontend/README.md`: `PUBLIC_COUCH_PROXY` และเส้นทาง `/couch` · `backend/README.md`: สอง role และทะเบียนโมดูล
+- [x] `CLAUDE.md`: คำสั่งรัน และย้ายสิ่งที่เสร็จแล้วจาก "เป้าหมาย" เป็น "ใช้ได้แล้ว"
 
 ## จบขั้น A เมื่อ
 
-- [ ] คนที่เพิ่ง clone ทำตาม `README.md` แล้วเปิดหน้าเจ้าหน้าที่ผ่าน `fastapi-staff` ได้
-- [ ] `pnpm test:contract` ผ่านทั้งเส้นเดิม, ผ่าน FastAPI ตรง และผ่าน Node
+- [x] คนที่เพิ่ง clone ทำตาม `README.md` แล้วเปิดหน้าเจ้าหน้าที่ผ่าน `fastapi-staff` ได้
+- [x] `pnpm test:contract` ผ่านทั้งเส้นเดิม, ผ่าน FastAPI ตรง และผ่าน Node
 - [ ] DevTools ของหน้าเจ้าหน้าที่ไม่มีคำขอไป `/couch/` และ `/couch/_utils` เข้าไม่ได้จากภายนอก
-- [ ] `central` และ `edge` เริ่มทำงานได้ด้วย compose ของตัวเอง และ edge ไม่มี MongoDB
-- [ ] สลับ `MODULE_ROUTES=couch=legacy` แล้ว restart ใช้งานต่อได้
-- [ ] `pnpm test`, `pnpm check` และ pytest ผ่าน
+- [x] `central` และ `edge` เริ่มทำงานได้ด้วย compose ของตัวเอง และ edge ไม่มี MongoDB
+- [x] สลับ `MODULE_ROUTES=couch=legacy` แล้ว restart ใช้งานต่อได้
+- [x] `pnpm test`, `pnpm check` และ pytest ผ่าน
 
 ## ถอยกลับ
 
@@ -293,3 +293,8 @@ _(ผลวัดโหลด, แบบของ incidents)_
   - เครื่องพิมพ์, บริจาคของ, จิตอาสา, นำเข้า/ปิดศูนย์, audit log และเมนู `/system-management` ยังแสดงที่ edge
 - 1.8: สร้าง container ใหม่ด้วย `up -d` แล้วต้อง `restart nginx` ด้วย ไม่อย่างนั้น nginx ชี้ที่อยู่เดิมและตอบ 502
 - 1.8: `.dockerignore` เดิมกันแค่ `.env` ที่ root ทำให้ `backend/.env` ติดเข้าไปใน image · แก้เป็น `**/.env` แล้ว image ที่ build ก่อนหน้านี้บนเครื่องที่มีไฟล์นี้ควร build ใหม่
+- 1.9: ทำตาม README ใน clone ใหม่แล้วติดสองจุด: (1) `frontend/.env.example` ใส่ key ของ reCAPTCHA มาให้ แต่ไม่มีไฟล์ service account ทำให้ `pnpm dev` ล้มตอน login จึงเปลี่ยนเป็นค่าว่าง (2) `pnpm seed` ไม่สร้าง `central_ops` ทำให้กดยอมรับข้อตกลงไม่ผ่าน จึงเพิ่ม `pnpm db:sync` ใน README
+- 1.9: `E2E_SERVER=node pnpm test:e2e` ใช้ `node build` แทน `vite preview` (ค่าเริ่มต้นเดิม) เพราะ `vite preview` ไม่มี `platform.req` จึงไม่เห็น 500 แบบที่แก้ไปใน 3b8741e8f5
+- 1.9: ยังมีไฟล์ที่อ้าง `/public-api` ซึ่งขัดกับ CR-063: e2e ของ Partner API และ pre-register, `scripts/smoke_test_partner_api.py` · ยังไม่แก้ เพราะ nginx ของ host บน staging ยังเปิดเส้นนี้อยู่
+- 1.9: **ตรวจจบขั้น A (2 ม.ค. 2570):** Vitest 21,198 · pytest 1,840 · `pnpm check` 0 error · contract บน server ที่ build แล้ว: Node เส้นเดิม 209, Node ค่าเริ่มต้น 275, `MODULE_ROUTES=couch=legacy` อย่างเดียว 275, FastAPI ตรง 275 · การลองใน clone ใหม่แก้ README ไปพร้อมกัน ยังไม่ได้ทำซ้ำจากศูนย์ด้วยฉบับสุดท้าย · central / edge ลองบนเครื่องเดียว
+- 1.9: รัน `node build` โดยไม่มี nginx ต้อง build ด้วย `PUBLIC_COUCH_PROXY=/api/couch` · ถ้า `frontend/.env` ยังเป็น `/couch` route ที่ตรวจ session เช่น `/api/v1/auth/me` จะตอบ 500 (compose ทุกไฟล์ตั้ง `/api/couch` ให้แล้ว)

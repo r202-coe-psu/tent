@@ -1,3 +1,4 @@
 #!/usr/bin/env sh
 
-LOGGING_LEVEL=20 APP_ENV=prod API_ROLE="${API_ROLE:-public}" DEPLOY_PROFILE="${DEPLOY_PROFILE:-central}" uv run --project backend fastapi run apiapp/main.py --port 9000
+cd "$(dirname "$0")/.." || exit 1
+LOGGING_LEVEL=20 APP_ENV=prod API_ROLE="${API_ROLE:-public}" DEPLOY_PROFILE="${DEPLOY_PROFILE:-central}" uv run fastapi run apiapp/main.py --port 9000

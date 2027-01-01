@@ -5,18 +5,17 @@
 ## การรันแอป
 
 ```bash
-# Development mode พร้อม auto-reload
+# role public :9000 พร้อม auto-reload
 ./scripts/run-dev
 
-# Production mode
+# role staff :9002 พร้อม auto-reload
+./scripts/run-dev-staff
+
+# Production mode :9000 (เลือก role ด้วย API_ROLE, ไม่ตั้ง = public)
 ./scripts/run-prod
-
-# Worker process
-./scripts/run-worker
-
-# Controller process
-./scripts/run-controller
 ```
+
+เรียกจากโฟลเดอร์ไหนก็ได้ · ค่าที่ต้องตั้ง: [backend/README.md](../README.md#เริ่มต้นใช้งาน)
 
 ## การสร้าง Module
 
@@ -76,7 +75,7 @@ uv run forge generate products
 
    หาก module ใหม่ต้องถูก init พร้อมฐานข้อมูล ให้เพิ่ม Document Model ในจุดที่ระบบ init Beanie ใช้งานอยู่ เช่น `apiapp/infrastructure/database.py`
 
-3. **Router จะถูก auto-discover โดยอัตโนมัติ**
+3. **เพิ่มโมดูลใน `MODULES` ของ `apiapp/core/modules.py`** ไม่เช่นนั้น FastAPI ไม่เริ่มทำงาน · ตัว router ระบบหาเจอเอง
 
 ## ข้อกำหนด
 

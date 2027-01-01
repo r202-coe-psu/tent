@@ -1,124 +1,83 @@
-# 🚀 FastAPI Clean Architecture Starter
+# Backend — FastAPI
 
-โปรเจกต์ FastAPI ที่ใช้ Clean Architecture และ Domain-Driven Design (DDD) patterns พร้อมด้วย MongoDB (Beanie) และระบบ Modular ที่ง่ายต่อการขยาย
+Image เดียว รันได้สองหน้าที่ เลือกด้วย `API_ROLE`:
 
-## ✨ คุณสมบัติเด่น
+| Role     | คุยกับ  | ใครเรียก                                                                     | พอร์ตตอน dev |
+| -------- | ------- | ---------------------------------------------------------------------------- | ------------ |
+| `public` | MongoDB | หน้าสาธารณะ (ผ่าน Node) และหน่วยงานภายนอก (`/external/v1/*`)                 | 9000         |
+| `staff`  | CouchDB | เจ้าหน้าที่ (ผ่าน Node) ใช้ cookie `AuthSession` ของแต่ละคน ไม่ถือรหัส admin | 9002         |
 
-- 🏗️ **Clean Architecture** - แยกชั้นงานอย่างชัดเจน ง่ายต่อการดูแลรักษา
-- 🔐 **ระบบ Authentication** - JWT Token และ Role-based Authorization
-- 🗄️ **MongoDB + Beanie** - NoSQL Database ที่ใช้งานง่าย
-- ⚡ **Auto Router Discovery** - ระบบค้นหา Router อัตโนมัติ
-- 🛠️ **Development Tools** - CLI สำหรับสร้าง Module ใหม่
-- 📝 **Type Safety** - TypeScript-like typing ใน Python
-- 🧪 **Testing Ready** - โครงสร้างพร้อมสำหรับการทดสอบ
+Browser ไม่เรียก FastAPI ตรงทั้งสอง role (CR-063) · แผนการย้ายงานเข้ามา:
+[docs/plans/fastapi-gateway](../docs/plans/fastapi-gateway/README.md)
 
-## 📁 โครงสร้างโปรเจกต์
+## ทะเบียนโมดูล
 
-```
-fastapi-beanie-starter/
-├── .env                      # ตัวแปรสิ่งแวดล้อม (Database URL, Secret Keys)
-├── .env.sample              # ตัวอย่างไฟล์ Environment Variables
-├── .gitignore               # ไฟล์ที่ไม่ต้องเก็บใน Git
-├── pyproject.toml           # การจัดการ Dependencies และ Workspace (PEP 621 / uv)
-├── README.md                # คู่มือการใช้งาน (ไฟล์นี้)
-│
-├── .github/                 # GitHub Configuration
-│   └── instructions/
-│       └── fastapi.instructions.md  # คู่มือการพัฒนา FastAPI
-│
-├── apiapp/                 # โฟลเดอร์หลักของแอปพลิเคชัน
-│   ├── __init__.py
-│   ├── main.py              # จุดเริ่มต้นแอปพลิเคชัน
-│   ├── run.py               # Script สำหรับรันเซิร์ฟเวอร์
-│   │
-│   ├── cmd/                 # Command Line Interface Components
-│   │   └── __init__.py
-│   │
-│   │   ├── __init__.py
-│   │   ├── base_schemas.py     # Base Pydantic Schemas
-│   │   ├── base_use_case.py    # Base Use Case Pattern (CRUD & DB)
-│   │   ├── config.py           # การตั้งค่าแอปพลิเคชัน
-│   │   ├── exceptions.py       # Custom Exceptions
-│   │   ├── http_error.py       # HTTP Error Handling
-│   │   ├── router.py           # Base Router Configuration
-│   │   ├── security.py         # JWT, Password Hashing
-│   │   ├── validation_error.py # Validation Error Handling
-│   │
-│   ├── infrastructure/      # ชั้น Infrastructure และ External Services
-│   │   ├── __init__.py
-│   │   ├── database.py      # การเชื่อมต่อ MongoDB
-│   │   └── gridfs.py        # การจัดเก็บไฟล์
-│   │
-│   ├── middlewares/         # FastAPI Middlewares
-│   │   ├── __init__.py
-│   │   ├── base.py          # จัดการ Middlewares ทั้งหมด
-│   │   ├── cors.py          # CORS และการบีบอัด
-│   │   ├── security.py      # กรอง User Agent
-│   │   └── timing.py        # วัดประสิทธิภาพ
-│   │
-│   ├── utils/               # Utility Functions
-│   │   ├── __init__.py
-│   │   ├── logging.py       # การจัดการ Log
-│   │   └── request_logs.py  # Log การ Request
-│   │
-│   └── modules/             # Feature Modules (Clean Architecture)
-│       ├── __init__.py
-│       ├── auth/            # โมดูลการเข้าสู่ระบบ
-│       │   ├── __init__.py
-│       │   └── schemas.py   # Pydantic Schemas สำหรับ Auth
-│       │
-│       ├── examples/        # โมดูลตัวอย่าง (สำหรับการทดสอบ)
-│       │
-│       ├── health/          # โมดูลตรวจสอบสถานะระบบ
-│       │   ├── __init__.py
-│       │   ├── router.py    # Health Check Endpoints
-│       │   └── schemas.py   # Health Check Schemas
-│       │
-│       └── user/            # โมดูลจัดการผู้ใช้
-│           ├── __init__.py
-│           ├── model.py     # User Database Model
-│           ├── router.py     # API Endpoints สำหรับ User
-│           ├── schemas.py    # Pydantic Schemas สำหรับ User
-│           └── use_case.py   # Business Logic สำหรับ User
-│
-├── cli/                     # CLI Tools สำหรับ Development
-│   ├── __init__.py
-│   ├── main.py              # CLI Entry Point
-│   ├── create_module.py     # Module Generator
-│   ├── README.md            # คู่มือ CLI
-│       ├── __init__.py.j2
-│       ├── model.py.j2
-│       ├── router.py.j2
-│       ├── schemas.py.j2
-│       └── use_case.py.j2
-│
-├── docs/                    # Documentation
-│   └── usecase-pattern.md   # คู่มือ Use Case Pattern
-│
-└── scripts/                 # Development Scripts (deprecated - ใช้ CLI แทน)
-    ├── init-admin           # สร้าง Admin User แรก
-    ├── run-dev              # รันในโหมด Development
-    ├── run-prod             # รันในโหมด Production
-    └── README.md            # คู่มือ Scripts
+`apiapp/core/modules.py` คือรายชื่อโมดูลทั้งหมด แต่ละตัวบอกว่าอยู่ role ไหน เปิดที่ `central` / `edge` หรือไม่
+และอ่านอย่างเดียวที่ edge หรือไม่
+
+- **โมดูลที่มี `router.py` ต้องอยู่ในทะเบียน ไม่เช่นนั้น FastAPI ไม่เริ่มทำงาน** ส่วนตัว router ระบบหาเจอเอง ไม่ต้องแก้ `main.py`
+- โมดูลที่ไม่อยู่ใน role / profile นี้ หรือถูกปิด ตอบ `403 MODULE_DISABLED`
+- role `staff` บอกสถานะทุกโมดูลที่ `GET /api/v1/modules` (ต้อง login)
+
+| ตัวแปร           | ค่า                                   | ถ้าว่าง                         |
+| ---------------- | ------------------------------------- | ------------------------------- |
+| `API_ROLE`       | `staff` \| `public`                   | `public` · production ไม่เริ่ม  |
+| `DEPLOY_PROFILE` | `central` \| `edge`                   | `central` · production ไม่เริ่ม |
+| `MODULES_OFF`    | ชื่อโมดูล คั่นด้วย comma              | ไม่ปิดอะไร                      |
+| `MODULE_ROUTES`  | `<กลุ่ม>=legacy` \| `<กลุ่ม>=fastapi` | ค่าใน `GROUP_DEFAULTS`          |
+
+อ่านครั้งเดียวตอนเริ่ม แก้แล้วต้องเริ่มใหม่ · ค่าที่ไม่รู้จัก → ไม่เริ่มทำงาน · `MODULE_ROUTES` ต้องเท่ากับของ `frontend`
+
+## เริ่มต้นใช้งาน
+
+วิธีปกติคือ `docker compose up -d` ที่ repo root ([README](../README.md)) ซึ่งเปิดทั้งสอง role ให้แล้ว
+
+รันเองเพื่อ debug (ต้องมี [uv](https://docs.astral.sh/uv/) ซึ่งติดตั้ง Python 3.14 ให้):
+
+```bash
+# ที่ repo root
+uv sync --all-packages
+docker compose stop fastapi fastapi-staff     # คืนพอร์ต 9000 และ 9002
+
+./backend/scripts/run-dev          # role public :9000 (auto-reload)
+./backend/scripts/run-dev-staff    # role staff  :9002 (auto-reload)
 ```
 
-## 💡 หลักการสำคัญ
+เรียกจากโฟลเดอร์ไหนก็ได้ · `run-dev` ต้องตั้ง `DATABASE_URI`, `SECRET_KEY`, `EXTERNAL_API_SECRET` เอง
+ใน `backend/.env` (`APP_ENV=dev` อ่านไฟล์นี้) เช่น `DATABASE_URI=mongodb://localhost:27017/tentdb`
+ค่า `EXTERNAL_API_SECRET` ต้องตรงกับ `frontend/.env` · `run-dev-staff` ไม่ต้องตั้งอะไร
 
-### 🎯 Clean Architecture
+- API docs: <http://localhost:9000/docs> (ปิดใน production)
+- ตรวจว่ารันอยู่: `GET /v1/health`
+
+## เพิ่มโมดูล
+
+```bash
+uv run forge generate products     # สร้าง apiapp/modules/products/
+```
+
+1. เพิ่มโมดูลใน `MODULES` ของ `apiapp/core/modules.py`
+2. โมดูล role `public`: เพิ่ม Document Model ใน `apiapp/infrastructure/database.py` · template ของ `forge` ใช้ MongoDB จึงใช้กับ role `staff` ไม่ได้ ให้ดู `apiapp/modules/incidents/` เป็นแบบ
+3. Endpoint ใหม่ของหน้าเว็บอยู่ใต้ `/api/v1/` และตั้งชื่อตามงาน ไม่ใช่ตามเอกสารในฐานข้อมูล
+4. role `staff` รันหลาย worker ห้ามเก็บสถานะในหน่วยความจำของ process
+
+## หลักการสำคัญ
+
+### Clean Architecture
 
 - **Modules** ขึ้นอยู่กับ **Core** (import จาก `apiapp.core.*`)
 - **Core** ไม่ขึ้นอยู่กับ **Modules**
 - **Models** อยู่ภายใน module ของตัวเองเพื่อความเป็นระเบียบ
 - **Use Case** จัดการ Business Logic และการเชื่อมต่อ Data Access ในตัว
 
-### 🔄 Dependency Injection
+### Dependency Injection
 
 - ใช้ FastAPI's `Depends()` สำหรับ dependencies ทั้งหมด
 - สร้าง dependency providers ใน `modules/{feature}/use_case.py`
 - Inject use cases และ services ผ่าน dependencies
 - ไม่สร้าง object ของ Use Case/Service โดยตรงใน routers
 
-### 📦 โครงสร้าง Module
+### โครงสร้าง Module
 
 แต่ละ feature module ต้องมีโครงสร้างตามนี้:
 
@@ -131,183 +90,9 @@ modules/{feature}/
 └── router.py       # API endpoints
 ```
 
-## 🚀 เริ่มต้นใช้งาน
+## คู่มือการพัฒนา
 
-### 📋 ความต้องการของระบบ
-
-- Python 3.14+
-- uv (สำหรับจัดการ workspace และ dependencies)
-- MongoDB (Local หรือ Cloud)
-
-### ⚙️ การติดตั้ง
-
-1. **Clone โปรเจกต์**
-
-   ```bash
-   git clone <project-url>
-   cd tent
-   ```
-
-2. **ติดตั้ง Dependencies ด้วย uv**
-
-   ```bash
-   # ติดตั้ง uv (ถ้ายังไม่มี)
-   curl -LsSf https://astral.sh/uv/install.sh | sh
-
-   # ติดตั้ง dependencies ทั้งหมดใน workspace
-   uv sync
-   ```
-
-3. **ตั้งค่า Environment Variables**
-
-   ```bash
-   # คัดลอกไฟล์ .env.sample
-   cp .env.sample .env
-
-   # แก้ไขไฟล์ .env ตามการตั้งค่าของคุณ
-   nano .env
-   ```
-
-   ตัวอย่างไฟล์ `.env`:
-
-   ```env
-   # Database
-   DATABASE_URL=mongodb://localhost:27017/fastapi_starter
-
-   # Security
-   SECRET_KEY=your-super-secret-key-here
-   ACCESS_TOKEN_EXPIRE_MINUTES=30
-
-   # Environment
-   ENVIRONMENT=development
-   DEBUG=true
-   ```
-
-4. **รันแอปพลิเคชัน**
-
-   ```bash
-   # ต้องมั่นใจว่า Activate venv แล้ว (source venv/bin/activate)
-   
-   # โหมด Development (auto-reload)
-   ./scripts/run-dev
-
-   # role staff ที่พอร์ต 9002 (เจ้าหน้าที่ login ผ่านตัวนี้)
-   ./scripts/run-dev-staff
-   
-   # โหมด Production
-   ./scripts/run-prod
-   ```
-
-5. **เข้าถึง API Documentation**
-   - Swagger UI: http://localhost:9000/docs
-   - ReDoc: http://localhost:9000/redoc
-
-### 🎯 Quick Start - สร้าง API แรกของคุณ
-
-1. **สร้าง Module ใหม่ด้วย CLI**
-
-   ```bash
-   # สร้าง products module แบบ interactive
-   uv run forge generate products
-
-   # หรือสร้างโดยระบุชื่อ
-   uv run forge generate products
-   ```
-
-2. **ไฟล์ที่สร้างขึ้น**
-
-   - `modules/products/model.py` - กำหนด Beanie Document Model
-   - `modules/products/schemas.py` - กำหนดรูปแบบข้อมูล
-   - `modules/products/use_case.py` - ใส่ Business Logic และเข้าถึงข้อมูลผ่าน Beanie Document
-   - `modules/products/router.py` - สร้าง API Endpoints
-
-3. **ระบบจะค้นหา Router อัตโนมัติ** - ไม่ต้องไปแก้ไขไฟล์ main.py
-
-## 📖 ตัวอย่างการใช้งาน
-
-### 🔐 Authentication
-
-```python
-# เข้าสู่ระบบ
-POST / v1 / auth / login
-{"email": "user@example.com", "password": "password123"}
-
-# สมัครสมาชิก
-POST / v1 / auth / register
-{"email": "newuser@example.com", "password": "password123", "full_name": "ชื่อผู้ใช้"}
-```
-
-### 👤 User Management
-
-```python
-# ดูข้อมูลผู้ใช้
-GET /v1/users/me
-Authorization: Bearer <your-token>
-
-# อัพเดทข้อมูล
-PUT /v1/users/me
-{
-  "full_name": "ชื่อใหม่",
-  "bio": "แนะนำตัว"
-}
-```
-
-### ❤️ Health Check
-
-```python
-# ตรวจสอบสถานะระบบ
-GET / v1 / health
-```
-
-## 🛠️ Development Tools
-
-### 🏗️ CLI - Module Generator
-
-เครื่องมือ CLI ที่ทรงพลังสำหรับสร้าง FastAPI modules ใหม่ตามโครงสร้าง Clean Architecture:
-
-```bash
-# สร้าง module ใหม่ 
-uv run forge generate products
-
-# สร้างแบบ force overwrite
-uv run forge generate products --overwrite
-
-# ดู help
-uv run forge --help
-```
-
-**คุณสมบัติของ CLI:**
-
-- ✅ **Auto Code Generation** - สร้างไฟล์ตาม Clean Architecture pattern
-- ✅ **Interactive Mode** - ใช้งานง่ายด้วย prompt
-- ✅ **Dry Run Mode** - ดูผลลัพธ์ก่อนสร้างไฟล์จริง
-- ✅ **Force Overwrite** - เขียนทับไฟล์เดิมได้
-- ✅ **Module Listing** - ดู modules ที่มีอยู่
-- ✅ **Type Hints** - สร้าง code พร้อม type annotations
-
-รายละเอียดเพิ่มเติม: [cli/README.md](cli/README.md)
-
-### 🔧 Development Scripts (แนะนำสำหรับการรันเซิร์ฟเวอร์)
-
-```bash
-# ต้องมั่นใจว่า Activate venv แล้ว
-# source .venv/bin/activate
-
-# รันในโหมด Development (auto-reload)
-./scripts/run-dev
-
-# รันในโหมด Production
-./scripts/run-prod
-
-# สร้าง Admin User แรก
-./scripts/init-admin
-```
-
-> 💡 **แนะนำ**: ใช้ Shell Scripts (`./scripts/run-dev`) เป็นหลักในการรันระบบ เพื่อความเสถียรของ Environment
-
-## 📚 คู่มือการพัฒนา
-
-### 🎨 การเขียน Code
+### การเขียน Code
 
 1. **ใช้ Double Quotes** เป็นหลัก
 
@@ -334,7 +119,7 @@ uv run forge --help
        return current_user
    ```
 
-### 🚫 สิ่งที่ควรหลีกเลี่ยง
+### สิ่งที่ควรหลีกเลี่ยง
 
 1. **ไม่ควร import model โดยตรงใน router**
 
@@ -364,56 +149,9 @@ uv run forge --help
        return await user_use_case.create_user(data)
    ```
 
-## 🧪 การทดสอบ
+## การทดสอบ
 
 ```bash
-# รัน unit tests
-uv run pytest
-
-# รัน tests พร้อม coverage
-uv run pytest --cov=apiapp
+cd backend
+uv run pytest tests
 ```
-
-## 📝 การ Deploy
-
-### 🐳 Docker
-
-```bash
-# Build image
-docker build -t fastapi-app .
-
-# Run container
-docker run -p 9000:9000 fastapi-app
-```
-
-### ☁️ Cloud Deployment
-
-โปรเจกต์นี้พร้อมสำหรับ deploy ไปยัง:
-
-- **Heroku** - ใช้ไฟล์ `Procfile`
-- **Railway** - Auto-detect Python
-- **DigitalOcean App Platform** - ใช้ไฟล์ `.do/app.yaml`
-- **AWS Lambda** - ด้วย Mangum adapter
-
-## 🤝 การมีส่วนร่วม
-
-1. Fork โปรเจกต์
-2. สร้าง feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit การเปลี่ยนแปลง (`git commit -m 'Add amazing feature'`) — *ห้าม commit แบบ `--no-verify` (ต้องผ่าน lint & format)*
-4. Push ไปยัง branch (`git push origin feature/amazing-feature`) — *ห้าม push แบบ `--no-verify` (ต้องผ่าน tests)*
-5. เปิด Pull Request
-
-## 📄 License
-
-โปรเจกต์นี้อยู่ภายใต้ MIT License - ดูรายละเอียดในไฟล์ [LICENSE](LICENSE)
-
-## 🙋‍♂️ ต้องการความช่วยเหลือ?
-
-- 📖 อ่านคู่มือเต็ม: [.github/instructions/fastapi.instructions.md](.github/instructions/fastapi.instructions.md)
-- 🛠️ คู่มือ CLI: [cli/README.md](cli/README.md)
-- 🐛 รายงานปัญหา: [GitHub Issues](https://github.com/your-org/fastapi-beanie-starter/issues)
-- 💬 หารือ: [GitHub Discussions](https://github.com/your-org/fastapi-beanie-starter/discussions)
-
----
-
-⭐ ถ้าโปรเจกต์นี้มีประโยชน์ กรุณา Star ให้ด้วยนะ!
