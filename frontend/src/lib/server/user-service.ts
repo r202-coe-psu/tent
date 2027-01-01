@@ -44,8 +44,10 @@ import { validatePassword, validateProvisionedPassword } from '$lib/server/passw
 import {
 	hashSecurityAnswer,
 	verifySecurityAnswer,
-	getSecurityQuestionLabel
+	getSecurityQuestionLabel,
+	isActiveSecurityQuestion
 } from '$lib/server/security-questions';
+import { clearResetAttempts, reserveResetAttempt } from '$lib/server/security-reset-attempts';
 import { generateTemporaryPassphrase } from '$lib/server/passphrase-generator';
 import { mintStaffTokenHash } from '$lib/server/staff-card-token';
 import { isValidStaffTokenHash } from '$lib/features/users/server';
@@ -245,6 +247,16 @@ export function getThaidMfa(doc: CouchUserDoc): MfaProvider | null {
 	return providers.find((p) => p.type === 'thaid') ?? null;
 }
 
+/**
+ * Whether the account can skip the security-question setup gate. A retired question (#1801) counts
+ * as not set, except at the edge: `_users` is read-only there, so `/force-setup` could never be
+ * completed and the account would be shut out. Self-service reset is refused at the edge anyway.
+ */
+export function hasUsableSecurityQuestion(doc: CouchUserDoc | null): boolean {
+	if (!doc?.security_question?.answer_hash) return false;
+	return isActiveSecurityQuestion(doc.security_question.question_id) || isEdgeMode();
+}
+
 function toSummary(doc: CouchUserDoc): UserSummary {
 	const google = getGoogleMfa(doc);
 	const thaid = getThaidMfa(doc);
@@ -263,7 +275,7 @@ function toSummary(doc: CouchUserDoc): UserSummary {
 		duty_window: doc.duty_window ?? null,
 		active: doc.active ?? true,
 		must_change_password: doc.must_change_password ?? false,
-		has_security_question: Boolean(doc.security_question?.answer_hash),
+		has_security_question: hasUsableSecurityQuestion(doc),
 		has_staff_card: isValidStaffTokenHash(doc.staff_token_hash),
 		affiliation_tags: doc.affiliation_tags ?? [],
 		role_grants: doc.role_grants ?? [],
@@ -1760,13 +1772,15 @@ export async function getSecurityQuestionChallenge(phoneOrUsername: string): Pro
 		const doc = await readUserDoc(name, 'get security question');
 		// Anyone may ask: a closed account answers like one that does not exist (CR-221 A3-7).
 		if (isClosedUserDoc(doc)) return { found: false };
-		if (!doc.security_question?.question_id) {
+		// A retired question answers like one that was never set (#1801).
+		const question_id = doc.security_question?.question_id;
+		if (!question_id || !isActiveSecurityQuestion(question_id)) {
 			return { found: true, question_id: undefined, question_label: undefined };
 		}
-		const label = getSecurityQuestionLabel(doc.security_question.question_id);
+		const label = getSecurityQuestionLabel(question_id);
 		return {
 			found: true,
-			question_id: doc.security_question.question_id,
+			question_id,
 			question_label: label ?? undefined
 		};
 	} catch (e) {
@@ -1791,11 +1805,17 @@ export async function verifySecurityQuestionAndResetPassword(
 	if (
 		isClosedUserDoc(doc) ||
 		!doc.security_question ||
-		doc.security_question.question_id !== question_id
+		doc.security_question.question_id !== question_id ||
+		!isActiveSecurityQuestion(question_id)
 	) {
 		throw new ServiceError('VALIDATION', 'คำถามความปลอดภัยไม่ถูกต้องหรือไม่พบบัญชีนี้');
 	}
 
+	// Before the answer: a refused password must not reveal that the answer was right, nor use up
+	// an attempt.
+	const validPassword = validatePassword(newPassword);
+
+	await reserveResetAttempt(doc.name);
 	const isValid = verifySecurityAnswer(
 		rawAnswer,
 		doc.security_question.salt,
@@ -1805,8 +1825,10 @@ export async function verifySecurityQuestionAndResetPassword(
 	if (!isValid) {
 		throw new ServiceError('VALIDATION', 'คำตอบความปลอดภัยไม่ถูกต้อง');
 	}
+	// Before the save: a right answer is never an attempt to hold against the account, even when
+	// the write below fails and the user has to retry.
+	await clearResetAttempts(doc.name);
 
-	const validPassword = validatePassword(newPassword);
 	const updatedDoc = {
 		...doc,
 		password: validPassword,
@@ -1829,6 +1851,9 @@ export async function setupSecurityQuestionAndResetPassword(input: {
 }): Promise<void> {
 	assertUsersWritable();
 	const { username, new_password, question_id, raw_answer } = input;
+	if (!isActiveSecurityQuestion(question_id)) {
+		throw new ServiceError('VALIDATION', 'กรุณาเลือกคำถามความปลอดภัยที่ถูกต้อง');
+	}
 	const doc = await readUserDoc(username, 'setup security question');
 	if (isClosedUserDoc(doc)) throw closedAccountPasswordError();
 

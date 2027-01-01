@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as couchAdmin from './couch-admin';
 import {
 	createOrMergeUser,
@@ -9,6 +9,7 @@ import {
 	resetUserPasswordByAdmin,
 	getCurrentUserProfile,
 	getSecurityQuestionChallenge,
+	hasUsableSecurityQuestion,
 	verifySecurityQuestionAndResetPassword,
 	setupSecurityQuestionAndResetPassword,
 	linkGoogleMfa,
@@ -32,6 +33,8 @@ import {
 import type { CouchUserDoc } from './user-service';
 import { hashSecurityAnswer } from './security-questions';
 import { ServiceError } from './couch-admin';
+import { SECURITY_RESET_LOCK_MS, securityResetAttemptId } from './security-reset-attempts';
+import { FakeCouchServer } from './test-support/fake-couch-multi-db';
 
 /** Saves that add no volunteer role never call it; the A1-7 cases pass their own. */
 const noCheck = { verifyVolunteerRoles: async () => {} };
@@ -41,11 +44,15 @@ type FakeUserDoc = CouchUserDoc & { password?: string };
 
 describe('user-service', () => {
 	let fakeUsersDb: Record<string, FakeUserDoc>;
+	/** Every database but `_users`. */
+	let couch: FakeCouchServer;
 
 	beforeEach(() => {
 		fakeUsersDb = {};
+		couch = new FakeCouchServer();
 		vi.spyOn(couchAdmin, 'adminRaw').mockImplementation(async (path, method = 'GET', body) => {
 			const cleanPath = path.split('?')[0];
+			if (cleanPath.startsWith('/central_ops')) return couch.req(method, path, body);
 
 			if (method === 'GET' && cleanPath === '/_users/_all_docs') {
 				const rows = Object.values(fakeUsersDb).map((doc) => ({
@@ -448,7 +455,7 @@ describe('user-service', () => {
 			phone: '0877776666',
 			roles: ['shelter:SH001', 'registration_staff'],
 			security_question: {
-				question_id: 'birth_province',
+				question_id: 'first_pet',
 				answer_hash,
 				salt,
 				set_at: new Date().toISOString()
@@ -457,11 +464,11 @@ describe('user-service', () => {
 
 		const challenge = await getSecurityQuestionChallenge('0877776666');
 		expect(challenge.found).toBe(true);
-		expect(challenge.question_id).toBe('birth_province');
+		expect(challenge.question_id).toBe('first_pet');
 
 		await verifySecurityQuestionAndResetPassword(
 			'0877776666',
-			'birth_province',
+			'first_pet',
 			'แม่น้ำเจ้าพระยา',
 			'NewPassword1!'
 		);
@@ -482,7 +489,7 @@ describe('user-service', () => {
 		await setupSecurityQuestionAndResetPassword({
 			username: '0855554444',
 			new_password: 'PermanentPass123!',
-			question_id: 'birth_province',
+			question_id: 'first_pet',
 			raw_answer: 'เชียงใหม่'
 		});
 
@@ -490,7 +497,130 @@ describe('user-service', () => {
 		expect(updated.password).toBe('PermanentPass123!');
 		expect(updated.must_change_password).toBe(false);
 		expect(updated.security_question).toBeDefined();
-		expect(updated.security_question?.question_id).toBe('birth_province');
+		expect(updated.security_question?.question_id).toBe('first_pet');
+	});
+
+	describe('security question reset: retired question and lockout (#1801)', () => {
+		const NAME = '0866665555';
+		const ANSWER = 'ข้าวปั้น';
+		const NEW_PASSWORD = 'BrandNewPass123!';
+		const usersKey = (name: string) => `org.couchdb.user:${name}`;
+		const counter = (name = NAME) => couch.get('central_ops', securityResetAttemptId(name));
+		const reset = (answer: string, name = NAME, password = NEW_PASSWORD, question = 'first_pet') =>
+			verifySecurityQuestionAndResetPassword(name, question, answer, password);
+
+		async function seedAccount(name = NAME, question_id = 'first_pet') {
+			await createUser({
+				name,
+				password: 'InitialPassword1!',
+				display_name: 'ทดสอบ',
+				personnel_type: 'staff',
+				organization: 'ปภ.',
+				phone: name,
+				roles: ['shelter:SH001', 'registration_staff'],
+				security_question: {
+					question_id,
+					...hashSecurityAnswer(ANSWER),
+					set_at: '2026-12-01T00:00:00.000Z'
+				}
+			});
+		}
+
+		afterEach(() => vi.useRealTimers());
+
+		it('treats an account that stored birth_province as having no question', async () => {
+			await seedAccount(NAME, 'birth_province');
+			expect(await getSecurityQuestionChallenge(NAME)).toEqual({ found: true });
+			expect(hasUsableSecurityQuestion(fakeUsersDb[usersKey(NAME)])).toBe(false);
+
+			await expect(reset(ANSWER, NAME, NEW_PASSWORD, 'birth_province')).rejects.toMatchObject({
+				code: 'VALIDATION'
+			});
+			expect(fakeUsersDb[usersKey(NAME)].password).toBe('InitialPassword1!');
+			expect(counter()).toBeUndefined();
+		});
+
+		it('refuses to set birth_province again', async () => {
+			await seedAccount();
+			await expect(
+				setupSecurityQuestionAndResetPassword({
+					username: NAME,
+					question_id: 'birth_province',
+					raw_answer: 'สงขลา'
+				})
+			).rejects.toMatchObject({ code: 'VALIDATION' });
+			expect(fakeUsersDb[usersKey(NAME)].security_question?.question_id).toBe('first_pet');
+		});
+
+		it('locks after 5 wrong answers, refuses the right one, and opens again later', async () => {
+			vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-01T00:00:00.000Z') });
+			await seedAccount();
+			const before = JSON.stringify(fakeUsersDb);
+			for (let i = 0; i < 5; i++) {
+				await expect(reset('ผิด')).rejects.toMatchObject({ code: 'VALIDATION' });
+			}
+			await expect(reset(ANSWER)).rejects.toMatchObject({ code: 'TOO_MANY_ATTEMPTS' });
+			// The login password and every other field stay as they were.
+			expect(JSON.stringify(fakeUsersDb)).toBe(before);
+
+			vi.setSystemTime(Date.now() + SECURITY_RESET_LOCK_MS);
+			await reset(ANSWER);
+			expect(fakeUsersDb[usersKey(NAME)].password).toBe(NEW_PASSWORD);
+			expect(counter()).toBeUndefined();
+		});
+
+		it('does not hold a right answer against the account when saving the password fails', async () => {
+			await seedAccount();
+			for (let i = 0; i < 4; i++) {
+				await expect(reset('ผิด')).rejects.toMatchObject({ code: 'VALIDATION' });
+			}
+			const adminRaw = vi.mocked(couchAdmin.adminRaw);
+			const working = adminRaw.getMockImplementation()!;
+			adminRaw.mockImplementation(async (path, method, body) =>
+				method === 'PUT' && path.startsWith('/_users/')
+					? { status: 500, data: { error: 'internal' } }
+					: working(path, method, body)
+			);
+			await expect(reset(ANSWER)).rejects.toMatchObject({ code: 'INTERNAL' });
+
+			adminRaw.mockImplementation(working);
+			await reset(ANSWER);
+			expect(fakeUsersDb[usersKey(NAME)].password).toBe(NEW_PASSWORD);
+		});
+
+		it('counts by account, whichever identifier was typed', async () => {
+			await seedAccount();
+			await seedAccount('0866664444');
+			fakeUsersDb[usersKey(NAME)].phone = '0899990000';
+			for (const id of [NAME, '0899990000', NAME, '0899990000', NAME]) {
+				await expect(reset('ผิด', id)).rejects.toMatchObject({ code: 'VALIDATION' });
+			}
+			await expect(reset(ANSWER, '0899990000')).rejects.toMatchObject({
+				code: 'TOO_MANY_ATTEMPTS'
+			});
+			await reset(ANSWER, '0866664444');
+			expect(fakeUsersDb[usersKey('0866664444')].password).toBe(NEW_PASSWORD);
+		});
+
+		it('checks at most 5 answers when requests arrive together', async () => {
+			await seedAccount();
+			const results = await Promise.allSettled(Array.from({ length: 20 }, () => reset('ผิด')));
+			const codes = results.map((r) => (r as PromiseRejectedResult).reason.code);
+			expect(codes.filter((c) => c === 'VALIDATION')).toHaveLength(5);
+			expect(codes.filter((c) => c === 'TOO_MANY_ATTEMPTS')).toHaveLength(15);
+		});
+
+		it('refuses a weak password before the answer, without using an attempt', async () => {
+			await seedAccount();
+			const errorOf = (answer: string) => reset(answer, NAME, 'weak').catch((e) => e.message);
+			expect(await errorOf(ANSWER)).toBe(await errorOf('ผิด'));
+			expect(counter()).toBeUndefined();
+		});
+
+		it('leaves no counter for an unknown account', async () => {
+			await expect(reset('ผิด', '0800000000')).rejects.toMatchObject({ code: 'VALIDATION' });
+			expect(couch.dbs.size).toBe(0);
+		});
 	});
 
 	describe('Google MFA (CR-124)', () => {

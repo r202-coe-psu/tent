@@ -56,7 +56,11 @@ const writers: [string, () => Promise<unknown>][] = [
 	[
 		'setupSecurityQuestionAndResetPassword',
 		() =>
-			setupSecurityQuestionAndResetPassword({ username: 'u', question_id: 'q', raw_answer: 'a' })
+			setupSecurityQuestionAndResetPassword({
+				username: 'u',
+				question_id: 'high_school',
+				raw_answer: 'a'
+			})
 	],
 	['linkGoogleMfa', () => linkGoogleMfa('u', { subject: 's' })],
 	['linkThaidMfa', () => linkThaidMfa('u', { subject: 's' })],

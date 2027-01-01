@@ -35,6 +35,7 @@ describe('/api/v1/auth/me +server', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		delete mockEnv.MFA_STEPUP_ENABLED;
+		delete mockEnv.EDGE_MODE;
 	});
 
 	it('returns 401 when unauthenticated', async () => {
@@ -102,6 +103,32 @@ describe('/api/v1/auth/me +server', () => {
 		expect(data.name).toBe('0812345678');
 		expect(data.has_security_question).toBe(false);
 		expect(data.must_change_password).toBe(true);
+	});
+
+	it.each([
+		['first_pet', undefined, true],
+		['birth_province', undefined, false],
+		// `_users` is read-only at the edge, so the setup page could never be completed there.
+		['birth_province', 'true', true]
+	])('question %s with EDGE_MODE=%s → has_security_question %s', async (id, edge, expected) => {
+		mockEnv.EDGE_MODE = edge;
+		mockGetSession.mockResolvedValueOnce({ name: 'staff01', roles: ['shelter:SH001'] });
+		mockAdminRaw.mockResolvedValueOnce({
+			status: 200,
+			data: {
+				_id: 'org.couchdb.user:staff01',
+				name: 'staff01',
+				roles: ['shelter:SH001'],
+				security_question: { question_id: id, answer_hash: 'h', salt: 's', set_at: '2026-12-01' }
+			}
+		});
+
+		const res = await GET({
+			fetch: vi.fn(),
+			cookies: { get: vi.fn() }
+		} as unknown as RequestEvent);
+
+		expect((await res.json()).has_security_question).toBe(expected);
 	});
 
 	describe('step-up MFA flag', () => {

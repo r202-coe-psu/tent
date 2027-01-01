@@ -21,12 +21,7 @@ interface SeedUserConfig {
 	email: string | null;
 	shelter_id: string | null;
 	question_id:
-		| 'high_school'
-		| 'birth_province'
-		| 'first_pet'
-		| 'primary_school'
-		| 'favorite_teacher'
-		| 'first_workplace';
+		'high_school' | 'first_pet' | 'primary_school' | 'favorite_teacher' | 'first_workplace';
 	raw_answer: string;
 }
 
@@ -41,8 +36,8 @@ const SEED_USERS: SeedUserConfig[] = [
 		phone: '0800000001',
 		email: 'sa01@smart-shelter.org',
 		shelter_id: null,
-		question_id: 'birth_province',
-		raw_answer: 'กรุงเทพมหานคร'
+		question_id: 'first_pet',
+		raw_answer: 'ข้าวปั้น'
 	},
 	{
 		name: 'staff01',

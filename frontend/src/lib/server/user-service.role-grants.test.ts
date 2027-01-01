@@ -84,6 +84,12 @@ describe('coordinator role grants on _users (#955)', () => {
 		vi.spyOn(couchAdmin, 'bootstrapAdminName').mockReturnValue('admin');
 		vi.spyOn(couchAdmin, 'adminRaw').mockImplementation(async (path, method = 'GET', body) => {
 			const clean = path.split('?')[0];
+			// Reset attempt counter (#1801): none stored, every write accepted.
+			if (clean.startsWith('/central_ops/')) {
+				return method === 'GET'
+					? { status: 404, data: { error: 'not_found', reason: 'missing' } }
+					: { status: 201, data: { ok: true } };
+			}
 			if (!clean.startsWith('/_users/')) {
 				written.push([clean.split('/')[1], body as Record<string, unknown>]);
 				return { status: 201, data: { ok: true } };

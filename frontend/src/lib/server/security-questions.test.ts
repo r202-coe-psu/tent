@@ -4,15 +4,15 @@ import {
 	verifySecurityAnswer,
 	normalizeSecurityAnswer,
 	getSecurityQuestionLabel,
+	isActiveSecurityQuestion,
 	SECURITY_QUESTIONS
 } from './security-questions';
 
 describe('security-questions', () => {
-	it('contains 6 standard questions', () => {
-		expect(SECURITY_QUESTIONS).toHaveLength(6);
+	it('contains 5 standard questions, without the retired birth_province', () => {
+		expect(SECURITY_QUESTIONS).toHaveLength(5);
 		expect(SECURITY_QUESTIONS.map((q) => q.id)).toEqual([
 			'high_school',
-			'birth_province',
 			'first_pet',
 			'primary_school',
 			'favorite_teacher',
@@ -23,6 +23,12 @@ describe('security-questions', () => {
 	it('returns the correct label for a valid question id', () => {
 		expect(getSecurityQuestionLabel('high_school')).toBe('โรงเรียนมัธยมที่คุณเคยศึกษาคือที่ใด?');
 		expect(getSecurityQuestionLabel('unknown_id')).toBeNull();
+	});
+
+	it('accepts only ids still in the catalog', () => {
+		expect(isActiveSecurityQuestion('high_school')).toBe(true);
+		expect(isActiveSecurityQuestion('birth_province')).toBe(false);
+		expect(isActiveSecurityQuestion('')).toBe(false);
 	});
 
 	it('normalizes answers by trimming and lowercasing', () => {
