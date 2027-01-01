@@ -146,8 +146,8 @@
 
 		try {
 			const members = meta?.allMembers ?? (input.members as UnifiedMemberWithMeta[]);
-			const targetHouseholdId =
-				evacuee?.household_id || household?._id || input.join_household_id || '';
+			const ownHouseholdId = evacuee?.household_id || household?._id;
+			const targetHouseholdId = ownHouseholdId || input.join_household_id || '';
 			const createHousehold = !targetHouseholdId;
 			const reservationKey = JSON.stringify({
 				householdId: targetHouseholdId,
@@ -163,6 +163,7 @@
 			const result = await submitReportIn.mutateAsync({
 				householdId: targetHouseholdId,
 				createHousehold,
+				joinExisting: !ownHouseholdId && !createHousehold,
 				household: input.household,
 				members,
 				ctx,

@@ -37,6 +37,7 @@ import {
 	type CardSnapshot,
 	type EvacueeConsentWrite
 } from '../domain/people';
+import type { UnifiedHouseholdInput } from '../domain/unified-registration';
 
 const kioskConsent: EvacueeConsentWrite = {
 	consent: {
@@ -2791,6 +2792,96 @@ describe('submitFamilyReportIn', () => {
 		expect(await memoryRepo.allByType('household', isStoredDoc)).toHaveLength(1);
 		expect(await memoryRepo.allByType('evacuee', isStoredDoc)).toHaveLength(1);
 		expect(await memoryRepo.allByType('medical', isStoredDoc)).toHaveLength(1);
+	});
+
+	describe('joining an existing family (#1802)', () => {
+		const address = {
+			housing_type: 'owned_house' as const,
+			address_no: '9',
+			subdistrict: 'คอหงส์',
+			district: 'หาดใหญ่',
+			province: 'สงขลา'
+		};
+		const dogs = { species: 'dog' as const, count: 2 };
+		const car = { type: 'car' as const, license_plate: 'กข 1234' };
+
+		async function familyAndNewcomer() {
+			const { household } = await repo.createFamilyRegistration(
+				{
+					members: [
+						{ first_name: 'สมชาย', last_name: 'ใจดี', gender: 'male', phone: '0812345678' }
+					],
+					household: {
+						...address,
+						pets: [dogs],
+						vehicles: [car],
+						assets: { description: 'ทองคำ 1 บาท', image_url: null }
+					}
+				},
+				ctx
+			);
+			const newcomer = await repo.createEvacuee(evInput({ first_name: 'มานี' }), ctx);
+			const ids = new UlidReservation();
+			const join = (typed: Partial<UnifiedHouseholdInput> = {}) =>
+				repo.submitFamilyReportIn({
+					ids,
+					householdId: household._id,
+					joinExisting: true,
+					household: { ...address, pets: [], vehicles: [], assets: null, ...typed },
+					members: [{ ...evInput({ first_name: 'มานี' }), _id: newcomer._id, reporting_in: true }],
+					ctx
+				});
+			return { newcomer, join };
+		}
+
+		it('keeps the family pets, vehicles and assets when nothing is typed', async () => {
+			const { newcomer, join } = await familyAndNewcomer();
+			const { household } = await join();
+			expect(household.pets).toEqual([dogs]);
+			expect(household.vehicles).toEqual([car]);
+			expect(household.assets?.description).toBe('ทองคำ 1 บาท');
+			expect((await repo.getEvacuee(newcomer._id))?.household_id).toBe(household._id);
+		});
+
+		it('adds what was typed, once, even when the save is retried', async () => {
+			const { join } = await familyAndNewcomer();
+			const typed = {
+				pets: [{ species: 'cat' as const, count: 1 }],
+				vehicles: [{ type: 'motorcycle' as const, license_plate: null }],
+				assets: { description: 'โน้ตบุ๊ก', image_url: null }
+			};
+			await join(typed);
+			const { household } = await join(typed);
+			expect(household.pets).toEqual([dogs, { species: 'cat', count: 1 }]);
+			expect(household.vehicles).toEqual([car, { type: 'motorcycle', license_plate: null }]);
+			expect(household.assets?.description).toBe('ทองคำ 1 บาท\nโน้ตบุ๊ก');
+		});
+
+		it('adds what was typed once when the first try saved the family but not the member', async () => {
+			const { newcomer, join } = await familyAndNewcomer();
+			const typed = { pets: [{ species: 'cat' as const, count: 1 }] };
+			const bulkDocs = memoryRepo.bulkDocs.bind(memoryRepo);
+			vi.spyOn(memoryRepo, 'bulkDocs').mockImplementationOnce(async (docs) => {
+				await bulkDocs(docs.filter((d) => d._id.startsWith('household:')));
+				throw new Error('member rejected');
+			});
+			await expect(join(typed)).rejects.toThrow('member rejected');
+			const { household } = await join(typed);
+			expect(household.pets).toEqual([dogs, { species: 'cat', count: 1 }]);
+			expect((await repo.getEvacuee(newcomer._id))?.household_id).toBe(household._id);
+		});
+
+		it('still adds an identical row when the first try saved nothing', async () => {
+			const { join } = await familyAndNewcomer();
+			vi.spyOn(memoryRepo, 'bulkDocs').mockRejectedValueOnce(new Error('offline'));
+			await expect(join({ pets: [dogs] })).rejects.toThrow('offline');
+			expect((await join({ pets: [dogs] })).household.pets).toEqual([dogs, dogs]);
+		});
+
+		it('adds a row identical to one the family already has', async () => {
+			const { join } = await familyAndNewcomer();
+			expect((await join({ pets: [dogs] })).household.pets).toEqual([dogs, dogs]);
+		});
 	});
 
 	it('updates household, updates member details, and promotes checked members to arriving', async () => {
