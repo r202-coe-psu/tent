@@ -51,6 +51,9 @@ export default defineConfig({
 			timeout: 60_000,
 			env: {
 				COUCHDB_ADMIN_URL: process.env.COUCHDB_ADMIN_URL ?? 'http://admin:password@localhost:5984',
+				// Staff login goes through FastAPI staff (backend/scripts/run-dev-staff, or the dev compose
+				// file). MODULE_ROUTES=couch=legacy runs the suite without it.
+				FASTAPI_STAFF_URL: process.env.FASTAPI_STAFF_URL ?? 'http://localhost:9002',
 				SECRET_RECAPTCHA_KEY: process.env.SECRET_RECAPTCHA_KEY ?? 'e2e-recaptcha-secret',
 				// Public shelter bookings write as the limited `public_writer` user (production mode
 				// has no admin fallback) — pre-register W5 needs it, see .env.example.

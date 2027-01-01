@@ -5,7 +5,7 @@
 		"`defaults` is the route of each group that the variable does not name."
 	],
 	"defaults": {
-		"couch": "legacy",
+		"couch": "fastapi",
 		"incidents": "legacy"
 	},
 	"valid": [

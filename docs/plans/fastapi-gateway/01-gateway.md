@@ -122,11 +122,11 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.5 เปลี่ยนที่อยู่ในหน้าเว็บ (FR-1)
 
-- [ ] `PUBLIC_COUCH_PROXY=/api/couch` ใน compose ทุกไฟล์, `Dockerfile.prod`, `frontend/.env.example` · ต้อง build image ใหม่
-- [ ] nginx ทั้ง central และ edge: `location /couch/` ชี้ไป `http://frontend:3000/api/couch/` เพื่อให้แท็บที่เปิดค้างด้วยโค้ดเก่ายังใช้ได้ (ปิดจริงในขั้น 04)
-- [ ] `_utils` ถูกปิดในจุดนี้ · แก้ `couch-ingress.test.ts` จาก `it.fails` เป็น `it` และตรวจให้ตรงกับวิธีที่ใช้ปิด
-- [ ] เครื่องที่ไม่ใช้ nginx ใน compose ต้องแก้ nginx ของ host เอง → เพิ่มใน `docs/couchdb-replication/SETUP-CENTRAL.md`
-- [ ] e2e: จุดที่เขียน URL `/couch` จริงมีราว 11 ไฟล์ (ที่เหลือเป็น import `helpers/couch`) → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts` · `mock-couch.ts` ดัก `/api/**` ทั้งหมด ต้องยกเว้น `/api/couch`
+- [x] `PUBLIC_COUCH_PROXY=/api/couch` ใน compose ทุกไฟล์, `Dockerfile.prod`, `frontend/.env.example` · ต้อง build image ใหม่
+- [x] nginx ทั้ง central และ edge: `location /couch/` ชี้ไป `http://frontend:3000/api/couch/` เพื่อให้แท็บที่เปิดค้างด้วยโค้ดเก่ายังใช้ได้ (ปิดจริงในขั้น 04)
+- [x] `_utils` ถูกปิดในจุดนี้ · แก้ `couch-ingress.test.ts` จาก `it.fails` เป็น `it` และตรวจให้ตรงกับวิธีที่ใช้ปิด
+- [x] เครื่องที่ไม่ใช้ nginx ใน compose ต้องแก้ nginx ของ host เอง → เพิ่มใน `docs/couchdb-replication/SETUP-CENTRAL.md`
+- [x] e2e: จุดที่เขียน URL `/couch` จริงมีราว 11 ไฟล์ (ที่เหลือเป็น import `helpers/couch`) → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts` · `mock-couch.ts` ดัก `/api/**` ทั้งหมด ต้องยกเว้น `/api/couch`
 - [ ] **งานของ devops (นอก repo):** แก้ nginx ของ host บน staging และ production ตาม [SETUP-CENTRAL ขั้น 6](../../couchdb-replication/SETUP-CENTRAL.md) หลัง deploy แอปรุ่นนี้ · จนกว่าจะทำ `/couch/_utils` และ CouchDB ยังเปิดจากภายนอก และเทสต์ใน repo ตรวจแทนไม่ได้
 
 ### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
@@ -243,5 +243,11 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.5: เทสต์ที่ parse URL ของ CouchDB ต้องใส่ base เอง เพราะ `COUCH_URL` ใน `.env.test` เป็น path (`/api/couch`) ไม่ใช่ URL เต็ม · e2e ใช้ `COUCH_PATH` / `BROWSER_COUCH` จาก `e2e/helpers/couch.ts`
 - 1.5: เวลา e2e ทั้งชุด (943 ข้อ, 1 worker, เครื่องเดียวกัน): ผ่าน `fastapi` 48.0 นาที · ผ่าน `legacy` 43.8 นาที · ต่างกันราว 10% แต่รันอย่างละรอบเดียว และชุด `fastapi` มี 3 ข้อที่ล้มแล้วรอจนหมดเวลา จึงใช้เป็นค่าประมาณเท่านั้น
 - 1.5: e2e ที่ล้ม 58 ข้อเป็นชุดเดียวกันทั้งโค้ดก่อนแก้, `legacy` และ `fastapi` → ไม่ได้เกิดจากงานนี้
+  - สภาพเครื่องทดสอบ 12 ข้อ: `login` 3 (seed ปิดช่องรหัสผ่าน) · แผนที่ `donation` 6 และ `public-parking-pins` 3 (Chromium แบบ headless ไม่มี WebGL)
+  - บัญชีทดสอบค้างที่หน้า NDA หรือหน้าตั้งค่าครั้งแรก 27 ข้อ: `users/ui-crud` 12, `sop-simulation` 9, `session-expired-modal` 6
+  - เทสต์น่าจะเก่ากว่ากติกา (CR-093) 3 ข้อ: `users/access-control` · ยังไม่ยืนยัน
+  - **ยังไม่รู้สาเหตุ 16 ข้อ อาจเป็นบั๊กจริง:** `public-pre-register-flow` 8, `catalog` 2, `referrals` 2, และอย่างละ 1 ใน `back-office-people-import`, `shelter-import`, `sop-parameters-lifecycle`, `stock-cycle-count`
 - 1.5: `_changes` ตอบ header ทันทีเมื่อผ่านเส้นทางจริง ตัวส่งต่อใน e2e แบบเดิมกักไว้ 5 วินาที เทสต์ที่พึ่งจังหวะเดิมจึงล้ม (T4-9) แม้ใช้โค้ดก่อนแก้ที่ build ด้วย `/couch`
 - 1.5: ช่องค้นหาผู้รับที่โต๊ะแจกค้างที่ "กำลังค้นหา..." ถ้ารายชื่อจิตอาสามาถึงก่อนผู้พักพิง เป็นบั๊กเดิมที่เห็นชัดขึ้นเมื่อคำขอช้าลง แก้แล้วใน `RecipientSearchPicker.svelte` · สาเหตุ: TanStack แจ้งเฉพาะ field ที่ถูกอ่าน และ `a.isPending || b.isPending` ไม่อ่านตัวหลังเมื่อตัวแรกเป็นจริง · มีรูปแบบนี้อีกราว 40 จุดที่ยังไม่ได้ตรวจทีละจุด ใครย้ายกลุ่มไหนให้ดูจุดนี้ด้วย
+- 1.5: `couch` เป็น `fastapi` โดยค่าเริ่มต้นแล้ว เครื่อง dev ต้องรัน `fastapi-staff` จึงจะ login ได้ · `pnpm dev` ใช้ `http://localhost:9002` เองถ้าไม่ตั้ง `FASTAPI_STAFF_URL` ส่วน server ที่ build แล้วยังไม่เริ่มทำงานถ้าไม่มีค่า
+- 1.5: `frontend` รอ `fastapi-staff` แค่ `service_started` ไม่ใช่ `service_healthy` เพราะถ้า FastAPI staff เสีย Compose จะไม่เริ่ม `frontend` ทำให้หน้าสาธารณะล่มไปด้วย และถอยกลับด้วย `MODULE_ROUTES=couch=legacy` ไม่ได้

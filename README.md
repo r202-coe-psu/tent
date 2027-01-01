@@ -46,9 +46,9 @@ GIS, Model 3 ระดับ, SOP, ข้อเสนอเชิงนโยบ
 **Topology (central-first + LAN fallback):**
 
 ```
-Browser  ──HTTP──>  Node (/api/couch)  ──>  central (CouchDB 3.5)
-   │                                          │ (LAN failover)
-   └─────HTTP (LAN)───────────────────────>  edge (CouchDB @ศูนย์)
+Browser  ──HTTP──>  Node (/api/couch)  ──>  FastAPI staff  ──>  central (CouchDB 3.5)
+   │                                                              │ (LAN failover)
+   └─────HTTP (LAN)───────────────────────────────────────────>  edge (CouchDB @ศูนย์)
 ```
 
 App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTTP โดยใช้ Session Cookie (ไร้ PouchDB / Local DB บนอุปกรณ์)
@@ -58,7 +58,7 @@ App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTT
 - **Domain model** — evacuee, household, medical, movement, stock, donation, donation campaign
   (`features/people`, `features/operations`)
 - **Role-based access** — CouchDB `_session`; roles: `system_admin` | `shelter:{code}` + function roles
-- **Remote-first** — เรียก CouchDB ผ่าน `/api/couch` ของ Node (same-origin, first-party cookie)
+- **Remote-first** — เรียก CouchDB ผ่าน `/api/couch` ของ Node ซึ่งส่งต่อไป FastAPI `staff` (same-origin, first-party cookie)
 - **Admin ops** — dev-server API routes (`/api/register`, `/api/admin/users`) ถือ admin credentials ฝั่ง server
 
 > demo เก่า (shelter A/B/C) ถูกย้ายไป `demo/` แล้ว — ไม่ได้ build ใน production
@@ -67,7 +67,7 @@ App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTT
 
 - **Frontend**: SvelteKit 2 + Svelte 5 (runes) + TypeScript, Tailwind CSS v4, shadcn-svelte
 - **Data**: client-side ล้วน — TanStack Query + Remote CouchDB client (`$lib/db/`)
-- **Backend**: CouchDB 3.5 (cookie session auth ผ่าน `/api/couch` ของ Node)
+- **Backend**: CouchDB 3.5 (cookie session auth ผ่าน `/api/couch` ของ Node → FastAPI `staff`)
 - **Deploy**: SPA/PWA เสิร์ฟด้วย Node server (`adapter-node`, `ssr = false`) — Node รัน `/api/*` server endpoints ด้วย
 
 ## เริ่มต้นใช้งาน
@@ -76,7 +76,8 @@ App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTT
 # 0. Git hooks (repo root — ครั้งแรกหลัง clone)
 pnpm install          # ติดตั้ง lefthook + register pre-commit hook
 
-# 1. ยก CouchDB และ Worker ขึ้น (ต้องมี .env — copy จาก .env.example)
+# 1. ยก CouchDB, Worker, FastAPI (:9000) และ FastAPI staff (:9002) ขึ้น (ต้องมี .env — copy จาก .env.example)
+#    เจ้าหน้าที่ login ผ่าน FastAPI staff ถ้าไม่ได้รัน จะ login ไม่ได้ และ log ของ pnpm dev จะบอกสาเหตุ
 cp .env.example .env
 cp couchdb-session-example.ini couchdb-session.ini
 docker compose up -d
@@ -203,7 +204,8 @@ docker compose -f docker-compose.staging.no-nginx.yml up -d --build
 docker compose -f docker-compose.production.no-nginx.yml up -d --build
 ```
 
-Services: CouchDB, frontend, MongoDB, sync worker, FastAPI (`127.0.0.1:9000`).
+Services: CouchDB, frontend, MongoDB, sync worker, FastAPI (`127.0.0.1:9000`), FastAPI `staff` (ไม่เปิดพอร์ต).
+Host nginx ต้องส่ง `/couch/` ผ่านแอป: [SETUP-CENTRAL ขั้น 6](docs/couchdb-replication/SETUP-CENTRAL.md).
 ตั้ง `DATABASE_URI` / `SECRET_KEY` / `EXTERNAL_API_SECRET` ใน `.env` บน server
 (ค่าเดียวสำหรับ worker + FastAPI).
 

@@ -1,3 +1,4 @@
+import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 
 /**
@@ -9,7 +10,7 @@ import { env } from '$env/dynamic/private';
 const ROUTES = ['legacy', 'fastapi'] as const;
 export type Route = (typeof ROUTES)[number];
 
-const GROUP_DEFAULTS = { couch: 'legacy', incidents: 'legacy' } as const satisfies Record<
+const GROUP_DEFAULTS = { couch: 'fastapi', incidents: 'legacy' } as const satisfies Record<
 	string,
 	Route
 >;
@@ -62,10 +63,13 @@ export function groupOf(path: string): Group | null {
 	return null;
 }
 
-/** FastAPI `staff`, as scheme, host and port. */
+/** Where `backend/scripts/run-dev-staff` and the dev compose file serve FastAPI `staff`. */
+const DEV_STAFF_URL = 'http://localhost:9002';
+
+/** FastAPI `staff`, as scheme, host and port. Only `pnpm dev` may leave it unset. */
 export function fastapiStaffUrl(): URL {
 	const problem = 'FASTAPI_STAFF_URL must be http(s)://host[:port] with no credential or path';
-	const url = URL.parse((env.FASTAPI_STAFF_URL ?? '').trim());
+	const url = URL.parse(env.FASTAPI_STAFF_URL?.trim() || (dev ? DEV_STAFF_URL : ''));
 	if (!url || !/^https?:$/.test(url.protocol)) throw new Error(problem);
 	if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
 		throw new Error(problem);

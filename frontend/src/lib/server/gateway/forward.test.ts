@@ -3,7 +3,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeService, startFront } from '$lib/server/test-support/gateway-harness';
 
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+const app = vi.hoisted(() => ({ dev: false }));
 vi.mock('$env/dynamic/private', () => ({ env }));
+vi.mock('$app/environment', () => app);
 
 import { forwardToFastapi, isInternalPath } from './forward';
 
@@ -329,6 +331,19 @@ describe('when something breaks', () => {
 		expect(Object.keys(body)).toEqual(['error', 'reason']);
 		expect(body.error).toBe('service_unavailable');
 		expect(warn.mock.calls).toEqual([['[gateway] couch: fastapi-staff failed (ECONNREFUSED)']]);
+		warn.mockRestore();
+	});
+
+	it('tells a developer how to start FastAPI staff', async () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		app.dev = true;
+		env.FASTAPI_STAFF_URL = 'http://127.0.0.1:1';
+		await (await start()).send('GET', '/api/couch/_session');
+		app.dev = false;
+
+		expect(warn.mock.calls).toEqual([
+			[expect.stringMatching(/fastapi-staff failed \(ECONNREFUSED\).*run-dev-staff/)]
+		]);
 		warn.mockRestore();
 	});
 

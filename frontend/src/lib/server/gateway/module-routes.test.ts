@@ -2,9 +2,17 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+const app = vi.hoisted(() => ({ dev: false }));
 vi.mock('$env/dynamic/private', () => ({ env }));
+vi.mock('$app/environment', () => app);
 
-import { checkModuleRoutes, groupOf, parseModuleRoutes, routeOf } from './module-routes';
+import {
+	checkModuleRoutes,
+	fastapiStaffUrl,
+	groupOf,
+	parseModuleRoutes,
+	routeOf
+} from './module-routes';
 
 /** Shared with `backend/tests/test_module_registry.py`. */
 const CASES = JSON.parse(
@@ -21,6 +29,7 @@ const CASES = JSON.parse(
 beforeEach(() => {
 	env.MODULE_ROUTES = undefined;
 	env.FASTAPI_STAFF_URL = undefined;
+	app.dev = false;
 });
 
 describe('MODULE_ROUTES', () => {
@@ -50,6 +59,20 @@ describe('checkModuleRoutes', () => {
 		expect(checkModuleRoutes).toThrow('FASTAPI_STAFF_URL');
 		env.FASTAPI_STAFF_URL = 'http://fastapi-staff:9000';
 		expect(checkModuleRoutes).not.toThrow();
+	});
+
+	it('stops a built server that has no FASTAPI_STAFF_URL, by default too', () => {
+		expect(checkModuleRoutes).toThrow('FASTAPI_STAFF_URL');
+		env.FASTAPI_STAFF_URL = ' ';
+		expect(checkModuleRoutes).toThrow('FASTAPI_STAFF_URL');
+	});
+
+	it('uses the port of run-dev-staff in `pnpm dev`', () => {
+		app.dev = true;
+		expect(checkModuleRoutes).not.toThrow();
+		expect(fastapiStaffUrl().origin).toBe('http://localhost:9002');
+		env.FASTAPI_STAFF_URL = 'http://fastapi-staff:9000';
+		expect(fastapiStaffUrl().origin).toBe('http://fastapi-staff:9000');
 	});
 
 	it.each([

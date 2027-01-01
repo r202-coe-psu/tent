@@ -1,7 +1,7 @@
 # CouchDB Lab — Frontend
 
 SPA/PWA frontend สำหรับ **Tent** (`เต็นท์`) เสิร์ฟด้วย Node server. สร้างจาก template **sveltekitten**
-คุยกับ **CouchDB 3.5** ด้วย cookie-based session auth ผ่าน `/api/couch` ของ Node (same-origin).
+คุยกับ **CouchDB 3.5** ด้วย cookie-based session auth ผ่าน `/api/couch` ของ Node (same-origin) ซึ่งส่งต่อไป FastAPI `staff`.
 
 ## Stack
 
@@ -49,7 +49,7 @@ cp .env.example .env
 ## รัน Development
 
 ```bash
-# 1. start CouchDB backend (รันจาก repo root)
+# 1. start CouchDB, FastAPI และ FastAPI staff (รันจาก repo root)
 cd ..
 cp .env.example .env          # ตั้ง COUCHDB_USER / COUCHDB_PASSWORD
 docker compose up -d
@@ -61,7 +61,8 @@ pnpm dev
 
 - Dev server: http://localhost:5173
 - CouchDB: http://localhost:5984 (Fauxton UI: http://localhost:5984/\_utils)
-- `/api/couch/*` ตอบโดย SvelteKit เอง (`src/routes/api/couch/`) · `.env` เก่าที่ยังเป็น `PUBLIC_COUCH_PROXY=/couch` ใช้ต่อได้ เพราะ Vite ยัง proxy `/couch/*` ไป `PUBLIC_COUCHDB_URL`
+- FastAPI staff: http://localhost:9002 — ต้องรันอยู่จึงจะ login ได้ (`docker compose up -d fastapi-staff` หรือ `backend/scripts/run-dev-staff`) · ตั้ง `MODULE_ROUTES=couch=legacy` ใน `frontend/.env` ถ้าจะทำงานโดยไม่ใช้
+- `/api/couch/*` ส่งต่อโดย `src/hooks.server.ts` · `.env` เก่าที่ยังเป็น `PUBLIC_COUCH_PROXY=/couch` ใช้ต่อได้ เพราะ Vite ยัง proxy `/couch/*` ไป `PUBLIC_COUCHDB_URL`
 
 > Docker: `pnpm dev` bind `0.0.0.0` อยู่แล้ว
 

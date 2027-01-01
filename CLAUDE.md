@@ -10,8 +10,8 @@ Branch `refactor/architecture` is moving every database access behind FastAPI. P
 
 | | Staff path | Node holds CouchDB credentials |
 | --- | --- | --- |
-| **Works today** | browser → Node `/api/couch` → CouchDB; some features → Node `/api/*` → CouchDB | yes |
-| **Target — not built yet** | browser → Node (forwards only) → FastAPI `staff` → CouchDB | no |
+| **Works today** | browser → Node `/api/couch` (forwards only) → FastAPI `staff` → CouchDB; some features → Node `/api/*` → CouchDB | yes |
+| **Target — not built yet** | the same path for everything, with task endpoints under `/api/v1/` | no |
 
 Public target: browser → Node → FastAPI `public` → MongoDB. Part of the public routes already work
 this way; the rest still use CouchDB credentials in Node.
@@ -23,10 +23,12 @@ FastAPI does not start. Role `staff` serves `/v1/health` and `/api/couch`, the C
 forwards only the requests in `backend/apiapp/modules/couch_gateway/allowlist.py`, with the user's
 `AuthSession` cookie and the client's IP (CouchDB locks accounts per user + IP). Node serves
 `/api/couch` too: `hooks.server.ts` forwards the groups that `MODULE_ROUTES` sets to `fastapi`
-(`frontend/src/lib/server/gateway/`), and the others stay on their Node route. `couch` is `legacy`
-by default: `routes/api/couch/[...path]` sends it straight to CouchDB with the same allowlist. A new
-kind of CouchDB request from the browser needs a row in both allowlists (`allowlist.py`,
-`gateway/couch-allowlist.ts`) and in `backend/tests/fixtures/couch_gateway_cases.json`.
+(`frontend/src/lib/server/gateway/`), and the others stay on their Node route. `couch` is `fastapi`
+by default, so **staff login needs FastAPI `staff` running**. To go back, set
+`MODULE_ROUTES=couch=legacy`: `routes/api/couch/[...path]` then sends it straight to CouchDB with the
+same allowlist. A new kind of CouchDB request from the browser needs a row in both allowlists
+(`allowlist.py`, `gateway/couch-allowlist.ts`) and in
+`backend/tests/fixtures/couch_gateway_cases.json`.
 
 The web app uses `/api/couch` (`PUBLIC_COUCH_PROXY`). Both nginx files send `/couch/` there too, for
 tabs opened before the switch. Staging and production run a host nginx that is not in this repo:
@@ -65,10 +67,10 @@ repo-root `demo/` (see `demo/README.md`).
 
 | Plane | Who | Path | Store |
 | --- | --- | --- | --- |
-| Staff (sync) | logged-in UI | Node `/api/couch` → CouchDB (target: Node → FastAPI `staff`) | CouchDB SoR |
+| Staff (sync) | logged-in UI | Node `/api/couch` → FastAPI `staff` → CouchDB | CouchDB SoR |
 | Public | anonymous SPA `/` (`/shelters`, …) | Node `/api/public/v1/*` → FastAPI `/public/v1/*` | MongoDB `public_*` (via sync worker) |
 
-Staff CouchDB is reached with cookie `_session` through Node (`PUBLIC_COUCH_PROXY=/api/couch`).
+Staff CouchDB is reached with cookie `_session` through Node and FastAPI `staff` (`PUBLIC_COUCH_PROXY=/api/couch`).
 Public FastAPI is reached from the SPA only via **SvelteKit BFF** `/api/public/v1/*`
 (Bearer `EXTERNAL_API_SECRET`; CR-063). External agencies use `/external/v1/*` + managed
 `X-API-Key`. FastAPI route paths remain `/public/v1/*` on the service itself.
@@ -135,10 +137,11 @@ Dockerfile). Don't add npm/yarn lockfiles.
 ### Infra + public plane (repo root / `backend/` / `worker/`)
 
 ```
-docker compose up -d          # CouchDB + MongoDB + sync worker
+docker compose up -d          # CouchDB + MongoDB + sync worker + FastAPI :9000 + FastAPI staff :9002
 # frontend/: pnpm seed        # optional — staging profile (~1k people); or pnpm seed:master for platform init only
 uv run --project worker sync-worker [--bootstrap]   # if debugging worker locally
-cd backend && ./scripts/run-dev                     # FastAPI :9000
+cd backend && ./scripts/run-dev                     # FastAPI :9000, if debugging it locally
+cd backend && ./scripts/run-dev-staff               # FastAPI staff :9002, same; staff login needs one of them
 cd frontend && pnpm dev                             # Vite :5173 + proxies
 ```
 
@@ -194,8 +197,8 @@ file — `@tailwindcss/vite`). UI is shadcn-svelte over `bits-ui` primitives in
 ### Remote-first data & auth — do not bypass (CONTRIBUTING.md §4)
 
 - **The app is remote-first**: today the browser talks to CouchDB over HTTP through the same-origin
-  `/api/couch` of Node (dev and deployed alike), using the user's login cookie; the target path is
-  Node → FastAPI `staff` with the same cookie. There is **no PouchDB** and **no local database**
+  `/api/couch` of Node (dev and deployed alike), which forwards to FastAPI `staff` with the user's
+  login cookie. There is **no PouchDB** and **no local database**
   on the device.
 - **Writes go to the active endpoint directly** (no local write queue, no PouchDB). Priority:
   1. **Central CouchDB** (normal; WAN reachable; via `/api/couch`)

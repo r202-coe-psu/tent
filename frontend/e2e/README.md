@@ -199,13 +199,16 @@ Reference implementation: `public-pre-register-flow.test.ts` + `helpers/pre-regi
 ## 7. Running locally
 
 ```bash
-docker compose up -d            # CouchDB, MongoDB, sync worker, FastAPI (:9000)
+docker compose up -d            # CouchDB, MongoDB, sync worker, FastAPI (:9000), FastAPI staff (:9002)
 cd frontend
 pnpm test:e2e                                 # full local suite (build + preview + mock-api)
 pnpm test:e2e:pre-register                    # pilot feature suites (live + mocked)
 pnpm test:e2e:pre-register:smoke              # pre-register, read-only only
 pnpm test:e2e:regression                      # mocked suites only
 ```
+
+Staff login goes through FastAPI `staff` (`FASTAPI_STAFF_URL`, default `http://localhost:9002`);
+`MODULE_ROUTES=couch=legacy pnpm test:e2e` runs the same suite without it.
 
 Live suites also need platform init (`pnpm seed:master`, `pnpm db:sync`); see each file's header.
 

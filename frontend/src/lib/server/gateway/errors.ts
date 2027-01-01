@@ -1,3 +1,4 @@
+import { dev } from '$app/environment';
 import { json } from '@sveltejs/kit';
 import type { Group } from './module-routes';
 import { UpstreamError, type UpstreamFailure } from './upstream';
@@ -23,11 +24,19 @@ const FAILURES: Record<UpstreamFailure, [status: number, code: string, reason: s
 	client_gone: [499, 'client_closed_request', 'The client left']
 };
 
+const DEV_HINTS: Record<string, string> = {
+	'fastapi-staff':
+		'; is it running? Start it with `docker compose up -d fastapi-staff` or `backend/scripts/run-dev-staff`'
+};
+
 /** The answer for a request that `sendUpstream` could not complete. */
 export function failureResponse(group: Group, service: string, error: unknown): Response {
 	const { failure, code } =
 		error instanceof UpstreamError ? error : new UpstreamError('unreachable', 'UNKNOWN');
 	// Group and error code only: no path, query, header or body.
-	if (failure === 'unreachable') console.warn(`[gateway] ${group}: ${service} failed (${code})`);
+	if (failure === 'unreachable') {
+		const hint = dev ? (DEV_HINTS[service] ?? '') : '';
+		console.warn(`[gateway] ${group}: ${service} failed (${code})${hint}`);
+	}
 	return gatewayError(group, ...FAILURES[failure]);
 }

@@ -51,6 +51,11 @@ coding details beyond this doc live in `CONVENTIONS.md`.
 | Pre-commit hook (dry run) | `pnpm exec lefthook run pre-commit` (from repo root)          |
 
 The CouchDB + MongoDB + sync worker stack runs via the repo-root `docker compose up` (CouchDB 3.5).
+It also starts FastAPI (`:9000`) and FastAPI `staff` (`:9002`). **Staff login goes through FastAPI
+`staff`**: without it the login page cannot reach the server, and the `pnpm dev` log says
+`[gateway] couch: fastapi-staff failed (ECONNREFUSED)`. Start it with
+`docker compose up -d fastapi-staff` (repo root) or `backend/scripts/run-dev-staff`.
+
 Copy `.env.example` to `.env` first. The frontend also needs `frontend/.env` (copy
 `frontend/.env.example`) — include `PUBLIC_FASTAPI_PROXY=http://localhost:9000` for Vite
 proxies and `FASTAPI_INTERNAL_URL` + `EXTERNAL_API_SECRET` for the BFF → FastAPI donation path.
@@ -117,12 +122,13 @@ Never bypass the hooks (`--no-verify`, `LEFTHOOK=0`) — see the Strict Rule in 
 ### Mental model (read this first)
 
 The app is **remote-first**: today the browser talks to CouchDB over HTTP through the same-origin
-`/api/couch` of the Node server, using the user's login cookie. There is **no PouchDB** and **no
-local database** on the device.
+`/api/couch` of the Node server, which forwards to FastAPI `staff` with the user's login cookie.
+There is **no PouchDB** and **no local database** on the device.
 
 ```
-Today:   Browser  →  Node /api/couch  →  CouchDB central   (normal path)
-Target:  Browser  →  Node (forwards only)  →  FastAPI staff  →  CouchDB   (not built yet)
+Today:   Browser  →  Node /api/couch (forwards only)  →  FastAPI staff  →  CouchDB central
+         some features  →  Node /api/* with the admin credential  →  CouchDB
+Target:  Browser  →  Node (forwards only)  →  FastAPI staff /api/v1/*  →  CouchDB   (not built yet)
 ```
 
 The move to the target path is in progress: see the
@@ -308,7 +314,7 @@ database access, no CouchDB admin credential (only exception: the temporary `leg
 | Public data from MongoDB (§4.2)                     | FastAPI module + forwarding `src/routes/api/public/v1/**/+server.ts`     | `/api/public/v1/occupants` |
 | CouchDB views, or ops beyond the user's own session | FastAPI `staff` — **not built yet: stop and ask**                        | shelter provisioning       |
 
-`$lib/db/` goes to Node `/api/couch` with the session cookie today and will go through Node → FastAPI `staff`.
+`$lib/db/` goes to Node `/api/couch` with the session cookie, and from there to FastAPI `staff`.
 
 **Simple rule:** if a normal logged-in shelter user can do it in the UI, implement it in
 `*.remote.ts` through `$lib/db/`, so the path can be switched in one place. Existing `+server.ts`

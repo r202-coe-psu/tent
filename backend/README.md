@@ -190,6 +190,9 @@ modules/{feature}/
    
    # โหมด Development (auto-reload)
    ./scripts/run-dev
+
+   # role staff ที่พอร์ต 9002 (เจ้าหน้าที่ login ผ่านตัวนี้)
+   ./scripts/run-dev-staff
    
    # โหมด Production
    ./scripts/run-prod

@@ -163,8 +163,9 @@ def test_module_routes_means_the_same_as_in_node() -> None:
             resolve_flags(make_settings(MODULE_ROUTES=value))
 
 
-def test_every_group_starts_as_legacy() -> None:
-    assert set(GROUP_DEFAULTS.values()) == {"legacy"}
+def test_only_couch_has_moved_to_fastapi() -> None:
+    moved = {group for group, route in GROUP_DEFAULTS.items() if route == "fastapi"}
+    assert moved == {"couch"}
 
 
 # --- registry ------------------------------------------------------------------------------
