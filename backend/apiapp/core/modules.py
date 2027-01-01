@@ -52,6 +52,7 @@ MODULES: tuple[Module, ...] = (
         frozenset(PROFILES),
         group="couch",
     ),
+    Module("module_status", frozenset({"staff"}), ("/api/v1/modules",), frozenset(PROFILES)),
     _public("announcements", "/public/v1/announcements"),
     _public("api_keys", "/v1/admin/api-keys"),
     _public("auth", "/v1/auth"),
@@ -91,16 +92,17 @@ class DeployFlags:
     modules_off: frozenset[str] = frozenset()
     routes: Mapping[str, str] = field(default_factory=lambda: dict(GROUP_DEFAULTS))
 
-    def status(self, module: Module) -> ModuleStatus:
-        if (
-            self.role not in module.roles
-            or self.profile not in module.profiles
-            or module.name in self.modules_off
-        ):
+    def offered(self, module: Module) -> ModuleStatus:
+        """What this deployment does with a module, in whichever of its processes it runs."""
+        if self.profile not in module.profiles or module.name in self.modules_off:
             return "off"
         if module.edge_readonly and self.profile == "edge":
             return "readonly"
         return "on"
+
+    def status(self, module: Module) -> ModuleStatus:
+        """What this process does with a module: a module of the other role is off here."""
+        return self.offered(module) if self.role in module.roles else "off"
 
 
 def _one_of(values: Iterable[str]) -> str:

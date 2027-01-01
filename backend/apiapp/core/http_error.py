@@ -4,6 +4,8 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, Response
 
 _M2_PREFIX = "/external/v1"
+# Answer `{ "error": { code, message } }`; `/api/v1` by api-contract §2.
+_ERROR_OBJECT_PREFIXES = (_M2_PREFIX, "/api/v1/")
 
 
 def _is_partner_path(path: str) -> bool:
@@ -31,7 +33,7 @@ async def http_error_handler(request: Request, exc: HTTPException) -> JSONRespon
     # Keep the exception's headers (e.g. `WWW-Authenticate: Bearer` on 401), as Starlette's
     # default handler does.
     headers = exc.headers
-    if path.startswith(_M2_PREFIX):
+    if path.startswith(_ERROR_OBJECT_PREFIXES):
         if isinstance(exc.detail, dict) and "error" in exc.detail:
             return JSONResponse(exc.detail, status_code=exc.status_code, headers=headers)
         return JSONResponse(

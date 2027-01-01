@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 from .allowlist import Kind, classify
+from .session import auth_session
 from .upstream import CouchUpstream
 
 PREFIX = "/api/couch"
@@ -57,18 +58,6 @@ def _error(status: int, error: str, reason: str) -> JSONResponse:
     (``isCouchDocumentPolicyForbidden``) and shows ``reason`` to the user.
     """
     return JSONResponse({"error": error, "reason": reason}, status_code=status)
-
-
-def _auth_session(headers: list[tuple[bytes, bytes]]) -> bytes | None:
-    """The ``AuthSession=...`` pair of the request, or ``None`` when absent or empty."""
-    for name, value in headers:
-        if name != b"cookie":
-            continue
-        for pair in value.split(b";"):
-            key, _, session = pair.strip().partition(b"=")
-            if key == b"AuthSession" and session:
-                return b"AuthSession=" + session
-    return None
 
 
 def _client_address(headers: list[tuple[bytes, bytes]]) -> bytes | None:
@@ -126,7 +115,7 @@ class CouchGateway:
         prefix = f"{scope['app'].state.settings.API_PREFIX}{PREFIX}".encode()
         raw_path: bytes = scope.get("raw_path") or b""
         path = raw_path.removeprefix(prefix) if raw_path.startswith(prefix) else b""
-        cookie = _auth_session(scope["headers"])
+        cookie = auth_session(scope["headers"])
 
         kind = classify(scope["method"], path, scope["query_string"])
         if kind is None:

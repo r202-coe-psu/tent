@@ -1,0 +1,74 @@
+{
+	"central": {
+		"profile": "central",
+		"modules": {
+			"health": "on",
+			"couch_gateway": "on",
+			"module_status": "on",
+			"announcements": "on",
+			"api_keys": "on",
+			"auth": "on",
+			"config": "on",
+			"donations": "on",
+			"evacuee": "on",
+			"external": "on",
+			"integrations_m5": "on",
+			"integrations_m6": "on",
+			"needs": "on",
+			"shelter": "on",
+			"thirdparty_auth": "on",
+			"thirdparty_bookings": "on",
+			"thirdparty_clients_admin": "on",
+			"thirdparty_locations": "on",
+			"thirdparty_occupancy": "on",
+			"thirdparty_occupants": "on",
+			"thirdparty_person_search": "on",
+			"thirdparty_residency": "on",
+			"thirdparty_stock": "on",
+			"thirdparty_summary": "on",
+			"transparency": "on",
+			"unassigned_registrations": "on",
+			"volunteers": "on"
+		},
+		"routes": {
+			"couch": "fastapi",
+			"incidents": "legacy"
+		}
+	},
+	"edge": {
+		"profile": "edge",
+		"modules": {
+			"health": "on",
+			"couch_gateway": "on",
+			"module_status": "on",
+			"announcements": "off",
+			"api_keys": "off",
+			"auth": "off",
+			"config": "off",
+			"donations": "off",
+			"evacuee": "off",
+			"external": "off",
+			"integrations_m5": "off",
+			"integrations_m6": "off",
+			"needs": "off",
+			"shelter": "off",
+			"thirdparty_auth": "off",
+			"thirdparty_bookings": "off",
+			"thirdparty_clients_admin": "off",
+			"thirdparty_locations": "off",
+			"thirdparty_occupancy": "off",
+			"thirdparty_occupants": "off",
+			"thirdparty_person_search": "off",
+			"thirdparty_residency": "off",
+			"thirdparty_stock": "off",
+			"thirdparty_summary": "off",
+			"transparency": "off",
+			"unassigned_registrations": "off",
+			"volunteers": "off"
+		},
+		"routes": {
+			"couch": "fastapi",
+			"incidents": "legacy"
+		}
+	}
+}

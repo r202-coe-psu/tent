@@ -78,7 +78,7 @@ def concrete(path: str) -> str:
 
 def error_code(path: str, body: dict) -> str | None:
     """The error code, read from the envelope that `http_error.py` documents for this path."""
-    if path.startswith("/external/v1"):
+    if path.startswith(("/external/v1", "/api/v1/")):
         return body["error"]["code"]
     if path.startswith("/external"):
         assert body["status"] == 403
@@ -211,11 +211,11 @@ async def test_modules_served_by_role_and_profile(role: str, profile: str) -> No
             create_app(settings)
         return
 
-    # Spelled out instead of read from the registry: the CouchDB gateway is staff, health is
-    # both, and every other module of today is public, on central.
+    # Spelled out instead of read from the registry: the CouchDB gateway and the module status are
+    # staff, health is both, and every other module of today is public, on central.
     all_paths = module_paths()
-    staff = {"health", "couch_gateway"}
-    served = set(all_paths) - {"couch_gateway"} if role == "public" else staff
+    staff = {"health", "couch_gateway", "module_status"}
+    served = set(all_paths) - {"couch_gateway", "module_status"} if role == "public" else staff
     app = routed_app(settings)
 
     # The gateway forwards what CouchDB answers, so it has no schema of its own.
@@ -224,6 +224,7 @@ async def test_modules_served_by_role_and_profile(role: str, profile: str) -> No
 
     disabled = set().union(*(paths for name, paths in all_paths.items() if name not in served))
     assert ("/api/couch" in disabled) == (role == "public")
+    assert ("/api/v1/modules" in disabled) == (role == "public")
     assert ("/public/v1/shelters" in disabled) == (role == "staff")
     async with app_client(app) as client:
         assert (await client.get("/v1/health")).json() == {"status": "ok"}
