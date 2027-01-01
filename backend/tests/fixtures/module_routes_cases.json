@@ -1,0 +1,55 @@
+{
+	"about": [
+		"What MODULE_ROUTES means (FR-14). FastAPI and Node each parse it, and must agree.",
+		"Read by backend/tests/test_module_registry.py and frontend/src/lib/server/gateway/module-routes.test.ts.",
+		"`defaults` is the route of each group that the variable does not name."
+	],
+	"defaults": {
+		"couch": "legacy",
+		"incidents": "legacy"
+	},
+	"valid": [
+		{
+			"value": "",
+			"routes": {}
+		},
+		{
+			"value": " , ,",
+			"routes": {}
+		},
+		{
+			"value": "couch=fastapi",
+			"routes": {
+				"couch": "fastapi"
+			}
+		},
+		{
+			"value": "couch=legacy",
+			"routes": {
+				"couch": "legacy"
+			}
+		},
+		{
+			"value": " couch = fastapi , incidents=fastapi,",
+			"routes": {
+				"couch": "fastapi",
+				"incidents": "fastapi"
+			}
+		}
+	],
+	"invalid": [
+		"couch",
+		"couch=",
+		"couch=node",
+		"couch=FastAPI",
+		"couch=fastapi=legacy",
+		"Couch=fastapi",
+		"=fastapi",
+		"nope=legacy",
+		"internal=fastapi",
+		"toString=fastapi",
+		"couch=fastapi;incidents=fastapi",
+		"couch=legacy,couch=fastapi",
+		"couch=fastapi,couch=fastapi"
+	]
+}

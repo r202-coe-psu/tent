@@ -1,4 +1,5 @@
 import { ServiceError, centralCouchBase } from './couch-admin';
+import { authSessionOf } from './session-auth';
 
 /**
  * Server-only CouchDB client that acts as the *caller*, not as an admin.
@@ -22,18 +23,6 @@ export class CouchUserError extends ServiceError {
 		super(code, message);
 		this.name = 'CouchUserError';
 	}
-}
-
-/** The `AuthSession` value from a `Cookie` header, or `null` when absent/empty. */
-function authSessionOf(cookieHeader: string | null): string | null {
-	for (const part of (cookieHeader ?? '').split(';')) {
-		const eq = part.indexOf('=');
-		if (eq === -1) continue;
-		if (part.slice(0, eq).trim() !== 'AuthSession') continue;
-		const value = part.slice(eq + 1).trim();
-		return value || null;
-	}
-	return null;
 }
 
 /**

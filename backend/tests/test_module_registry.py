@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
@@ -39,6 +40,10 @@ from apiapp.run import create_app
 from apiapp.utils.logging import hide_query_strings
 
 BACKEND_DIR = Path(__file__).parent.parent
+# Also read by the Vitest of the Node side: both parse MODULE_ROUTES and must agree.
+ROUTES_CASES = json.loads(
+    (Path(__file__).parent / "fixtures" / "module_routes_cases.json").read_text()
+)
 METHODS = ("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 
 
@@ -146,6 +151,16 @@ def test_lists_allow_spaces_and_trailing_commas() -> None:
 
     assert flags.modules_off == {"shelter", "volunteers"}
     assert flags.routes == {**GROUP_DEFAULTS, "couch": "fastapi"}
+
+
+def test_module_routes_means_the_same_as_in_node() -> None:
+    assert GROUP_DEFAULTS == ROUTES_CASES["defaults"]
+    for case in ROUTES_CASES["valid"]:
+        routes = resolve_flags(make_settings(MODULE_ROUTES=case["value"])).routes
+        assert routes == {**GROUP_DEFAULTS, **case["routes"]}, case["value"]
+    for value in ROUTES_CASES["invalid"]:
+        with pytest.raises(FlagError, match="MODULE_ROUTES"):
+            resolve_flags(make_settings(MODULE_ROUTES=value))
 
 
 def test_every_group_starts_as_legacy() -> None:

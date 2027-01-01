@@ -113,12 +113,12 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.4 Node ส่งต่อ (FR-2, 14)
 
-- [ ] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ตัด `Origin` ขาไปและ `Access-Control-*` ขากลับ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
-- [ ] `forward.ts` เติม `SameSite=Lax` ให้ cookie `AuthSession` ขากลับ และ `Secure` เมื่อ `ORIGIN` เป็น https · cookie ที่ CouchDB ออกตอน login ด้วยรหัสผ่านมีแค่ `HttpOnly` ส่วน login ด้วย Google/ThaID มีครบแล้ว (`setAuthSessionCookie`) · คง `Max-Age` เดิมจาก CouchDB
-- [ ] `frontend/src/lib/server/gateway/module-routes.ts` (ใหม่): อ่าน `MODULE_ROUTES` จาก `$env/dynamic/private` และจับคู่ path กับกลุ่ม
-- [ ] `frontend/src/hooks.server.ts`: กลุ่มที่เป็น `fastapi` → ส่งต่อ ไม่เข้า `+server.ts`
-- [ ] ห้ามส่งต่อ `/api/internal/*` จากภายนอกทุกกรณี · nginx ของ edge วันนี้กันไว้แค่เส้นนำเข้าศูนย์
-- [ ] `frontend/src/routes/api/couch/[...path]/+server.ts`: เส้น `legacy` ของกลุ่ม `couch` ส่งตรงไป CouchDB ด้วย cookie ของผู้ใช้ ใช้ allowlist เดียวกัน
+- [x] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ตัด `Origin` ขาไปและ `Access-Control-*` ขากลับ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
+- [x] `forward.ts` เติม `SameSite=Lax` ให้ cookie `AuthSession` ขากลับ และ `Secure` เมื่อ `ORIGIN` เป็น https · cookie ที่ CouchDB ออกตอน login ด้วยรหัสผ่านมีแค่ `HttpOnly` ส่วน login ด้วย Google/ThaID มีครบแล้ว (`setAuthSessionCookie`) · คง `Max-Age` เดิมจาก CouchDB
+- [x] `frontend/src/lib/server/gateway/module-routes.ts` (ใหม่): อ่าน `MODULE_ROUTES` จาก `$env/dynamic/private` และจับคู่ path กับกลุ่ม
+- [x] `frontend/src/hooks.server.ts`: กลุ่มที่เป็น `fastapi` → ส่งต่อ ไม่เข้า `+server.ts`
+- [x] ห้ามส่งต่อ `/api/internal/*` จากภายนอกทุกกรณี · nginx ของ edge วันนี้กันไว้แค่เส้นนำเข้าศูนย์
+- [x] `frontend/src/routes/api/couch/[...path]/+server.ts`: เส้น `legacy` ของกลุ่ม `couch` ส่งตรงไป CouchDB ด้วย cookie ของผู้ใช้ ใช้ allowlist เดียวกัน
 
 ### 1.5 เปลี่ยนที่อยู่ในหน้าเว็บ (FR-1)
 
@@ -208,3 +208,21 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.3: middleware สองตัวเปลี่ยนเป็น ASGI ตรง เพราะแบบเดิมปิดคำตอบที่ CouchDB ส่งมาขาดครึ่งให้ดูเหมือนครบ
 - 1.3: `COUCHDB_URL` ของ role `staff` ที่มีรหัสหรือ path → ไม่เริ่มทำงาน · `_changes` รับเฉพาะ 4 พารามิเตอร์ที่หน้าเว็บส่ง และ `timeout` ไม่เกิน 30 วินาที
 - 1.3: CouchDB ล็อกบัญชี 5 นาทีเมื่อรหัสผิด 5 ครั้งโดยนับตามชื่อ + IP จาก `X-Forwarded-For` · gateway ตัด header นี้ ทุกคนจึงเป็น IP เดียวกัน และใครก็ล็อกบัญชีคนอื่นได้ → **เจ้าของโครงการเลือกให้ส่ง IP จริงต่อ (2027-01-01)** ทำใน 1.4: Node ส่ง `X-Real-IP` จาก `getClientAddress` และ gateway ส่งต่อ CouchDB เป็น `X-Forwarded-For` ค่าเดียว ไม่รับค่าที่ browser ใส่มาเอง
+- 1.4: Node ส่งต่อด้วย `node:http` ไม่ใช่ `fetch` เพราะ `fetch` แก้ path (`..`, `%2e%2e`) และแตกไฟล์บีบอัดเอง · path ดิบได้จาก `event.platform.req.url` ซึ่งมีเฉพาะ adapter-node ส่วน `vite dev` / `vite preview` ใช้ URL ที่ถูก normalize แล้ว · ไม่จำกัดจำนวน connection, ปิดตัวที่ว่างเกิน 3 วินาที (uvicorn ปิดที่ 5) และไม่ยิงซ้ำเอง
+- 1.4: `MODULE_ROUTES` ผิด หรือมีกลุ่มเป็น `fastapi` แต่ไม่มี `FASTAPI_STAFF_URL` → Node ไม่เริ่มทำงาน · `server/cluster.mjs` ออกทันทีถ้า worker ตัวแรกเริ่มไม่ได้ (เดิมสร้าง worker ใหม่วนไม่จบ) · ค่าเริ่มต้นและรูปแบบตรวจด้วย `backend/tests/fixtures/module_routes_cases.json` ชุดเดียวทั้งสองฝั่ง
+- 1.4: กลุ่มใหม่ต้องเพิ่ม path ใน `GROUP_PREFIXES` ของ `gateway/module-routes.ts` · `incidents` ยังไม่มี path (ข้อ 1.7) · error ของกลุ่มอื่นนอกจาก `couch` ใช้รูป `{ error: { code, message } }`
+- 1.4: allowlist ของเส้น `legacy` เป็นสำเนาใน `gateway/couch-allowlist.ts` แก้ฝั่งเดียวไม่ได้ · path ที่ encode ผิด (`%zz`, `%FF`) SvelteKit ตอบ 400 ก่อนถึง route จึงไม่ใช่ 401/403 แบบ FastAPI
+- 1.4: edge ไม่เคยตั้ง `ADDRESS_HEADER` ทุกคนจึงเป็น IP ของ nginx → เพิ่มใน `docker-compose.edge.yml` ให้เหมือน central · ถ้ามี proxy อื่นอยู่หน้า nginx ต้องเพิ่ม `XFF_DEPTH` ไม่อย่างนั้นการล็อกบัญชีจะนับรวมทุกคนอีก
+- 1.4: ทดสอบกับ CouchDB 3.5 จริงทั้งสองเส้น: รหัสผิด 5 ครั้งจาก IP A แล้ว A ถูกล็อก ส่วน B ยัง login ได้ · ปิด browser แล้ว long-poll ที่ CouchDB จบใน 0.3 วินาที · `pnpm test:contract` ผ่าน Node 147/147 ทั้ง `legacy` และ `fastapi`
+- 1.4: วัดโหลดผ่าน Node 1 process (เครื่องและวิธีเดียวกับ 1.3: 500 หน้าจอ × 3 long-poll + 100 คำขอ/วินาที) เป็นมิลลิวินาทีของคำขอปกติ
+
+  | เส้นทาง                          | p50     | p95    | p99       | error | CPU ของ Node | RAM ของ Node |
+  | -------------------------------- | ------- | ------ | --------- | ----- | ------------ | ------------ |
+  | `legacy` (3 รอบ)                 | 9.5–9.8 | 21–23  | 25–29     | 0     | 47%          | 473–491 MB   |
+  | `fastapi` (5 รอบ)                | 13–28   | 31–396 | 265–1,154 | 0     | 37–48%       | 476–524 MB   |
+  | FastAPI ตรง ไม่ผ่าน Node (9 รอบ) | 11–15   | 25–360 | 35–685    | 0–3*  | —            | —            |
+
+  \* `ECONNRESET` ที่ตัวยิง ผ่าน Node ไม่พบ · ไม่ได้นับอีกรอบของ `fastapi` ที่ p95 4,077 เพราะมี Vitest และ ESLint รันพร้อมกัน (ยังไม่ได้พิสูจน์ว่าเป็นสาเหตุ)
+
+  - **หางที่ยาวมาจาก FastAPI 1 worker ไม่ใช่ Node:** ยิงสองทางพร้อมกันสองรอบ ได้ p95 316/463 ผ่าน Node กับ 285/369 ตรง และ p99 724/737 กับ 730/737 · โค้ดก่อนข้อ 1.4 ก็แกว่ง (p99 35–633)
+  - วันที่วัด 1.3 ได้ p99 21 และ CPU ของ worker 55% ครั้งนี้ 63–79% แปลว่า 500 หน้าจอใกล้เพดานของ 1 worker บนเครื่องนี้แล้ว ต้องวัดซ้ำบนเครื่องจริงก่อนสลับหน้าเว็บ

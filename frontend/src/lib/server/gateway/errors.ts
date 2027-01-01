@@ -1,0 +1,33 @@
+import { json } from '@sveltejs/kit';
+import type { Group } from './module-routes';
+import { UpstreamError, type UpstreamFailure } from './upstream';
+
+/**
+ * An error of the gateway itself, in the shape the callers of a group read: CouchDB's own for
+ * `couch`, the envelope of api-contract §2 for every other group.
+ *
+ * For `couch`, `code` must not be "forbidden": the browser reads that as a rule about the document
+ * (`isCouchDocumentPolicyForbidden`) and shows the reason to the user.
+ */
+export function gatewayError(group: Group, status: number, code: string, reason: string): Response {
+	return group === 'couch'
+		? json({ error: code, reason }, { status })
+		: json({ error: { code: code.toUpperCase(), message: reason } }, { status });
+}
+
+const FAILURES: Record<UpstreamFailure, [status: number, code: string, reason: string]> = {
+	unreachable: [503, 'service_unavailable', 'The service cannot be reached'],
+	too_large: [413, 'too_large', 'The request body is larger than 10 MB'],
+	untyped_body: [415, 'unsupported_media_type', 'A request body needs a Content-Type'],
+	// Nobody reads it.
+	client_gone: [499, 'client_closed_request', 'The client left']
+};
+
+/** The answer for a request that `sendUpstream` could not complete. */
+export function failureResponse(group: Group, service: string, error: unknown): Response {
+	const { failure, code } =
+		error instanceof UpstreamError ? error : new UpstreamError('unreachable', 'UNKNOWN');
+	// Group and error code only: no path, query, header or body.
+	if (failure === 'unreachable') console.warn(`[gateway] ${group}: ${service} failed (${code})`);
+	return gatewayError(group, ...FAILURES[failure]);
+}

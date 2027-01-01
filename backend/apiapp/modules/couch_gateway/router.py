@@ -5,6 +5,7 @@ CouchDB stays the judge of who may do what. This module only narrows what can be
 It never logs a body, a query string or a header.
 """
 
+import ipaddress
 from collections.abc import AsyncIterator
 
 import anyio
@@ -68,6 +69,22 @@ def _auth_session(headers: list[tuple[bytes, bytes]]) -> bytes | None:
             if key == b"AuthSession" and session:
                 return b"AuthSession=" + session
     return None
+
+
+def _client_address(headers: list[tuple[bytes, bytes]]) -> bytes | None:
+    """The browser's IP address as Node reports it, or ``None`` when it is missing or not one.
+
+    CouchDB locks an account after five wrong passwords, counted per user name and address. Without
+    the address everybody shares one, and anyone can lock anyone out.
+    """
+    values = [value for name, value in headers if name == b"x-real-ip"]
+    # A zone ("%eth0") may hold any character, so an address with one is not passed on.
+    if len(values) != 1 or b"%" in values[0]:
+        return None
+    try:
+        return str(ipaddress.ip_address(values[0].decode("latin-1").strip())).encode()
+    except ValueError:
+        return None
 
 
 def _response_headers(headers: list[tuple[bytes, bytes]]) -> list[tuple[bytes, bytes]]:
@@ -151,6 +168,8 @@ class CouchGateway:
         headers = [(name, value) for name, value in scope["headers"] if name in _REQUEST_HEADERS]
         if cookie:
             headers.append((b"cookie", cookie))
+        if address := _client_address(scope["headers"]):
+            headers.append((b"x-forwarded-for", address))
 
         body = None
         if scope["method"] != "GET":

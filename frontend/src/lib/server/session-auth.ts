@@ -23,6 +23,18 @@ export function centralCouchBase(): string {
 	return `${match[1]}${match[2]}`.replace(/\/$/, '');
 }
 
+/** The `AuthSession` value from a `Cookie` header, or `null` when absent/empty. */
+export function authSessionOf(cookieHeader: string | null): string | null {
+	for (const part of (cookieHeader ?? '').split(';')) {
+		const eq = part.indexOf('=');
+		if (eq === -1) continue;
+		if (part.slice(0, eq).trim() !== 'AuthSession') continue;
+		const value = part.slice(eq + 1).trim();
+		return value || null;
+	}
+	return null;
+}
+
 export type ServiceErrorCode =
 	| 'UNAUTHENTICATED'
 	| 'FORBIDDEN'

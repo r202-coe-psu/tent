@@ -274,6 +274,39 @@ async def test_only_the_session_cookie_and_needed_headers_go_out(gateway: Gatewa
     assert received.body == b'{"_id":"a"}'
 
 
+@pytest.mark.parametrize("address", ["203.0.113.7", "2001:db8::7", "::ffff:203.0.113.7"])
+async def test_couchdb_gets_the_address_node_reports_and_no_other(
+    gateway: Gateway, address: str
+) -> None:
+    spoofed = ("X-Forwarded-For: 1.2.3.4", "Forwarded: for=1.2.3.4", "X-Forwarded-For: 5.6.7.8")
+    await gateway.request("POST", "/_session", f"X-Real-IP: {address}", *spoofed, body=b"{}")
+
+    headers = gateway.couch.received[0].headers
+    assert [value for name, value in headers if name == "x-forwarded-for"] == [address]
+    assert not {"x-real-ip", "forwarded"} & {name for name, _ in headers}
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        [],
+        ["X-Real-IP: "],
+        ["X-Real-IP: unknown"],
+        ["X-Real-IP: 203.0.113.7, 1.2.3.4"],
+        ["X-Real-IP: 203.0.113.7:443"],
+        ["X-Real-IP: 203.0.113.07"],
+        ["X-Real-IP: fe80::1%a, 1.2.3.4"],
+        ["X-Real-IP: 203.0.113.7", "X-Real-IP: 1.2.3.4"],
+    ],
+)
+async def test_no_address_goes_out_when_node_reports_no_valid_one(
+    gateway: Gateway, lines: list[str]
+) -> None:
+    await gateway.request("POST", "/_session", *lines, "X-Forwarded-For: 1.2.3.4", body=b"{}")
+
+    assert "x-forwarded-for" not in dict(gateway.couch.received[0].headers)
+
+
 async def test_nothing_is_added_to_an_anonymous_request(gateway: Gateway) -> None:
     await gateway.request("GET", "/_session")
 

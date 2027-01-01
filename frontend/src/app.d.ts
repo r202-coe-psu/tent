@@ -14,7 +14,10 @@ declare global {
 			/** Call-to-meet banner text from the food dashboard; kept out of the URL (names). */
 			bannerPrefill?: import('$lib/features/kiosk-banners').CallBannerPrefill;
 		}
-		// interface Platform {}
+		/** Filled by adapter-node. `event.platform` is undefined under `vite dev` and `vite preview`. */
+		interface Platform {
+			req: import('node:http').IncomingMessage;
+		}
 	}
 	interface Window {
 		grecaptcha?: {
