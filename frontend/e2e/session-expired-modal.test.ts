@@ -11,9 +11,8 @@
  * restored after a post-login detour (MFA / force-setup).
  */
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { appBaseUrl } from './helpers/e2e-env';
+import { BROWSER_COUCH, couchPathOf } from './helpers/couch';
 
-const COUCH = 'http://localhost:5984';
 const USER = { name: 'e2e-session-user', roles: ['system_admin'] };
 const PASSWORD = 'Correct-Horse-1!';
 
@@ -38,13 +37,6 @@ const json = (route: Route, status: number, body: unknown, headers: Record<strin
 	});
 
 async function installFakeBackend(page: Page): Promise<FakeBackend> {
-	const appBase = appBaseUrl();
-	const cors = {
-		'access-control-allow-origin': appBase,
-		'access-control-allow-credentials': 'true',
-		'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-		'access-control-allow-headers': 'Content-Type, Accept'
-	};
 	let dataMode: Mode = 'ok';
 	let sessionValid = true;
 	let pendingMfa = false;
@@ -68,17 +60,11 @@ async function installFakeBackend(page: Page): Promise<FakeBackend> {
 	);
 	await page.route('**/api/v1/auth/mfa**', (r) => json(r, 200, { ok: true }));
 
-	// CouchDB (cross-origin in the test build): answer preflights, then the fake.
-	// The app reaches CouchDB either directly (PUBLIC_COUCHDB_URL) or through the same-origin
-	// proxy (PUBLIC_COUCH_PROXY=/couch, the default in .env). Intercept both.
-	const isCouchRequest = (url: URL) =>
-		url.href.startsWith(`${COUCH}/`) || url.pathname.startsWith('/couch/');
-	await page.route(isCouchRequest, async (route) => {
+	// CouchDB, through the app
+	await page.route(BROWSER_COUCH, async (route) => {
 		const req = route.request();
-		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-		const url = new URL(req.url());
-		const path = url.pathname.replace(/^\/couch(?=\/)/, '');
-		const reply = (status: number, body: unknown) => json(route, status, body, cors);
+		const path = couchPathOf(req.url()) ?? '';
+		const reply = (status: number, body: unknown) => json(route, status, body);
 
 		if (path === '/_session') {
 			if (req.method() === 'POST') {

@@ -33,43 +33,6 @@ test.describe('Login', () => {
 		await expect(page.getByRole('button', { name: 'Login' })).toBeVisible();
 	});
 
-	/**
-	 * Simulates the production reverse-proxy (Nginx) behavior in Playwright.
-	 * intercepts `**\/_session`, forwards to CouchDB, and maps the cross-origin
-	 * `Set-Cookie` into the local Playwright context.
-	 */
-	async function mockProxy(page: Page) {
-		await page.route('**/_session', async (route) => {
-			if (route.request().method() === 'POST') {
-				const body = route.request().postDataJSON();
-				const res = await fetch('http://localhost:5984/_session', {
-					method: 'POST',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify(body)
-				});
-				const data = await res.json();
-				if (res.ok) {
-					const cookieStr = res.headers.get('set-cookie') || '';
-					const match = cookieStr.match(/AuthSession=([^;]+)/);
-					if (match) {
-						await page
-							.context()
-							.addCookies([
-								{ name: 'AuthSession', value: match[1], domain: 'localhost', path: '/' }
-							]);
-					}
-				}
-				await route.fulfill({
-					status: res.status,
-					contentType: 'application/json',
-					body: JSON.stringify(data)
-				});
-			} else {
-				await route.continue();
-			}
-		});
-	}
-
 	/** Bypass reCAPTCHA Enterprise when PUBLIC_RECAPTCHA_SITE_KEY is set. */
 	async function mockLoginCaptcha(page: Page) {
 		await page.addInitScript(() => {
@@ -89,7 +52,6 @@ test.describe('Login', () => {
 	}
 
 	test('redirects to /portal on valid credentials', async ({ page }) => {
-		await mockProxy(page);
 		await mockLoginCaptcha(page);
 		await page.goto('/login');
 		await page.getByLabel('Username').fill(VALID.username);
@@ -101,7 +63,6 @@ test.describe('Login', () => {
 	});
 
 	test('shows an inline Thai alert on invalid credentials', async ({ page }) => {
-		await mockProxy(page);
 		await mockLoginCaptcha(page);
 		await page.goto('/login');
 		await page.getByLabel('Username').fill(INVALID.username);

@@ -5,7 +5,7 @@
  * stream + poll fallback (the phone "finishing" the scan). The `isThaidRegistrationEnabled`
  * mock mode cannot be used — `vite preview` is a production build, so `dev = false`.
  * Tags: `@onsite` + `@critical`. Local only (writes): `docker compose up -d`, `pnpm seed:master`,
- * build with `PUBLIC_COUCH_PROXY=/couch`, then
+ * `pnpm exec vite build --mode test`, then
  *   PLAYWRIGHT_TEST_BASE_URL=http://localhost:4191 pnpm exec playwright test \
  *     e2e/onsite-thaid-registration.test.ts
  */

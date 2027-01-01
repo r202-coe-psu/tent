@@ -8,6 +8,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import { couchPathOf } from './couch';
 
 /** A `shelter:SH001` role resolves to this CouchDB database (db/shelter.ts). */
 export const SHELTER_DB = 'shelter_sh001';
@@ -245,6 +246,11 @@ export async function mockCouchRoutes(
 	// never run if we registered a blanket /api/** last).
 	await page.route('/api/**', async (route) => {
 		const url = route.request().url();
+		// CouchDB requests belong to the mocks above, and to the real one where they have no answer.
+		if (couchPathOf(url) !== null) {
+			await route.fallback();
+			return;
+		}
 		// Auth status (first-login gate, MFA) comes from the real BFF: callers create real
 		// CouchDB users and seed their security question, so a stub would only hide the gate.
 		if (url.includes('/api/v1/auth/me')) {

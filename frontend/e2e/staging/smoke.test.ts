@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Response } from '@playwright/test';
+import { COUCH_PATH } from '../helpers/couch';
 
 const LOGIN_PATH = '/login';
 // CR-141: the password form is hidden on /login unless config:app.password_login_enabled is on.
@@ -116,7 +117,7 @@ test.describe('Staging smoke', { tag: ['@smoke', '@release'] }, () => {
 		page.on('response', (response) => {
 			const request = response.request();
 			const path = new URL(response.url()).pathname;
-			if (request.method() === 'POST' && path === '/couch/_session') {
+			if (request.method() === 'POST' && path === `${COUCH_PATH}/_session`) {
 				sessionResponse = response;
 			}
 			if (request.method() === 'GET' && path === '/api/v1/auth/me') {
@@ -131,7 +132,7 @@ test.describe('Staging smoke', { tag: ['@smoke', '@release'] }, () => {
 
 		await expect
 			.poll(() => sessionResponse?.status(), {
-				message: 'Expected a successful real POST /couch/_session request'
+				message: `Expected a successful real POST ${COUCH_PATH}/_session request`
 			})
 			.toBe(200);
 		await expect

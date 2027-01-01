@@ -1,7 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import {
-	APP_BASE_URL,
-	COUCH_BASE,
+	COUCH_PATH,
 	createCouchUser,
 	deleteCouchUser,
 	couchLogin,
@@ -128,27 +127,11 @@ async function seedLedger(row: {
 }
 
 /**
- * Serve SH001's real master doc with this run's storage points. Registered after
- * {@link routeBrowserCouchThroughApp}, so it wins for `registry/_all_docs` only.
+ * Serve SH001's real master doc with this run's storage points.
  */
 async function withStoragePoints(page: Page): Promise<void> {
-	await page.route(`${COUCH_BASE}/registry/_all_docs*`, async (route) => {
-		const request = route.request();
-		const target = new URL(request.url());
-		const corsHeaders = {
-			'access-control-allow-origin': new URL(APP_BASE_URL).origin,
-			'access-control-allow-credentials': 'true',
-			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-			'access-control-allow-headers':
-				request.headers()['access-control-request-headers'] ?? 'Content-Type, Accept'
-		};
-		if (request.method() === 'OPTIONS') {
-			await route.fulfill({ status: 204, headers: corsHeaders });
-			return;
-		}
-		const response = await route
-			.fetch({ url: `${APP_BASE_URL}/couch${target.pathname}${target.search}` })
-			.catch(() => null);
+	await page.route(`**${COUCH_PATH}/registry/_all_docs*`, async (route) => {
+		const response = await route.fetch().catch(() => null);
 		if (!response) return;
 		const body = (await response.json()) as {
 			rows?: { doc?: Record<string, unknown> & { code?: string; type?: string } }[];
@@ -159,9 +142,7 @@ async function withStoragePoints(page: Page): Promise<void> {
 				row.doc.common_areas = { ...commonAreas, sub_storage: [POINT_FOOD, POINT_MEDS] };
 			}
 		}
-		await route
-			.fulfill({ response, json: body, headers: { ...response.headers(), ...corsHeaders } })
-			.catch(() => undefined);
+		await route.fulfill({ response, json: body }).catch(() => undefined);
 	});
 }
 

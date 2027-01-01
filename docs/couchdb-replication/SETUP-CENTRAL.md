@@ -17,7 +17,7 @@
 | central คือ             | laptop / mini PC ที่รัน dev stack (`docker-compose.yml`)           | server ที่ deploy ด้วย `docker-compose.{staging,production}[.no-nginx].yml` |
 | edge เข้าถึงด้วย        | `http://<IP ของ central>:5984` ตรง ๆ                               | `https://<domain>/sync` ผ่าน nginx เดิมของแอป                               |
 | ต้องมี DNS / cert เพิ่ม | ไม่ต้อง                                                            | ไม่ต้อง (ใช้ domain และ cert ของแอปที่มีอยู่)                               |
-| ต้องทำขั้น              | 1 → 2 → 3 → 4A → 5                                                 | 1 → 2 → 3 → 4B → 5                                                          |
+| ต้องทำขั้น              | 1 → 2 → 3 → 4A → 5                                                 | 1 → 2 → 3 → 4B → 5 · และขั้น 6 (ทำครั้งเดียว แม้ยังไม่มี edge)              |
 | ความเสี่ยง              | รหัสผ่านและข้อมูลวิ่งแบบไม่เข้ารหัส ใช้ได้เฉพาะ LAN ที่เชื่อถือได้ | —                                                                           |
 
 ค่าตัวอย่างในคู่มือ: ศูนย์ `SH001` (DB `shelter_sh001`) · เปลี่ยนเป็นศูนย์ที่ใช้จริงได้
@@ -214,13 +214,13 @@ edge ยิงหา central ที่ path `/sync` บน domain เดีย�
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-| #   | บรรทัด                               | ทำไม / ถ้าไม่ใส่จะเกิดอะไร                                                                                                                |
-| --- | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `client_max_body_size 64M`           | replicator ส่ง `_bulk_docs` ทีละ 500 doc ค่าที่เล็กไป → `413` แล้ว job `crashing` (ค่า 10M ของแอปไม่พอ จึงตั้งเฉพาะ location นี้)         |
-| 2   | `proxy_pass …:5984/` **มี `/` ท้าย** | ตัด prefix `/sync` ออกก่อนส่งให้ CouchDB (เหมือน `/couch/` ของแอป) ทดสอบแล้วว่า doc id ที่มี `/` (`a%2Fb`) และ `_design/…` replicate ผ่าน |
-| 3   | ปิด `/sync/_utils`                   | replication ไม่ใช้ Fauxton ไม่ต้องเปิดเป็นช่องทางเพิ่ม                                                                                    |
-| 4   | `proxy_buffering off`                | `_changes` แบบ continuous ต้องส่งต่อทันที ถ้า buffer ข้อมูลจะมาช้าหรือค้าง                                                                |
-| 5   | `proxy_read_timeout 300s`            | default 60s สั้นไปสำหรับ request ที่ค้างรอ `_changes`                                                                                     |
+| #   | บรรทัด                               | ทำไม / ถ้าไม่ใส่จะเกิดอะไร                                                                                                        |
+| --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `client_max_body_size 64M`           | replicator ส่ง `_bulk_docs` ทีละ 500 doc ค่าที่เล็กไป → `413` แล้ว job `crashing` (ค่า 10M ของแอปไม่พอ จึงตั้งเฉพาะ location นี้) |
+| 2   | `proxy_pass …:5984/` **มี `/` ท้าย** | ตัด prefix `/sync` ออกก่อนส่งให้ CouchDB ทดสอบแล้วว่า doc id ที่มี `/` (`a%2Fb`) และ `_design/…` replicate ผ่าน                   |
+| 3   | ปิด `/sync/_utils`                   | replication ไม่ใช้ Fauxton ไม่ต้องเปิดเป็นช่องทางเพิ่ม                                                                            |
+| 4   | `proxy_buffering off`                | `_changes` แบบ continuous ต้องส่งต่อทันที ถ้า buffer ข้อมูลจะมาช้าหรือค้าง                                                        |
+| 5   | `proxy_read_timeout 300s`            | default 60s สั้นไปสำหรับ request ที่ค้างรอ `_changes`                                                                             |
 
 ค่า 1, 4, 5 ต้องตั้ง **ทุกชั้นที่ผ่าน** (host nginx และ nginx ใน compose ถ้ามีทั้งคู่) ชั้นไหนเล็กกว่าจะเป็นตัวจำกัด
 
@@ -252,6 +252,127 @@ curl -s -u '<EDGE_REPL_USER>:<EDGE_REPL_PASSWORD>' <SYNC_URL>/edge_users_sh001
 ```
 
 ผ่านทั้ง 3 ข้อ = central พร้อม
+
+---
+
+## ขั้น 6 — จริง: ให้ host nginx ส่ง `/couch/` ผ่านแอป (ทำครั้งเดียว)
+
+**ใครทำ:** ทีม devops ที่ดูแล nginx บนเครื่อง staging และ production · **ไม่เกี่ยวกับ** เครื่องที่ใช้ nginx ใน compose (`nginx/nginx.conf`, `nginx-edge/default.conf` แก้ใน repo แล้ว)
+
+**ทำไม:** เดิม `location /couch/` ส่งตรงเข้า CouchDB ใครก็ได้จากอินเทอร์เน็ตจึงเปิดหน้า admin (`/couch/_utils/`) และเรียกทุก API ของ CouchDB ได้ถ้ามีรหัส · แอปรุ่นใหม่เรียก CouchDB ผ่าน `/api/couch` ของ Node ซึ่งรับเฉพาะคำขอที่หน้าเว็บใช้จริง
+
+> **จนกว่าจะทำขั้นนี้เสร็จ หน้า `_utils` และ CouchDB ยังเปิดจากภายนอกบน staging และ production** แม้ deploy แอปรุ่นใหม่แล้ว · เทสต์ใน repo ตรวจแทนไม่ได้ เพราะไฟล์ nginx ของเครื่องไม่อยู่ใน repo
+> หลังทำเสร็จ `/sync/` ยังเข้า CouchDB ตรงได้ด้วยรหัส เพราะ edge ต้องใช้ (จะจำกัดผู้ใช้ใน [04-cutover.md](../plans/fastapi-gateway/04-cutover.md) ข้อ 4.3)
+
+### ลำดับ — ห้ามสลับ
+
+1. **ย้ายงานที่ใช้รหัส admin ผ่าน `/couch` ไป `/sync` ก่อน** เพราะหลังแก้ nginx `/couch/` ไม่รับรหัสแบบ Basic แล้ว (ต้องมี `location /sync/` จากขั้น 4B)
+   - Jenkins credential `tent-staging-e2e-env`: `COUCHDB_ADMIN_URL` และ `COUCHDB_PUBLIC_WRITER_URL` เปลี่ยนท้าย URL จาก `/couch` เป็น `/sync`
+   - Jenkins credential `tent-staging-couch-admin-url` (job ลบข้อมูล e2e ค้าง): เปลี่ยนแบบเดียวกัน
+   - สคริปต์หรือเครื่องมืออื่นที่ยิง `https://<domain>/couch` ด้วยรหัส เช่น `scripts/dump-couchdb.sh`
+2. **Deploy แอปรุ่นที่มี `/api/couch`** แล้วตรวจว่าตอบ (แอปใช้งานได้ทันทีโดยยังไม่แก้ nginx เพราะ `/api/couch` เข้า `location /` อยู่แล้ว · แท็บที่เปิดค้างยังใช้ `/couch/` เดิม)
+   ```bash
+   curl -s https://<domain>/api/couch/_up       # {"seeds":{},"status":"ok"}
+   ```
+   ถ้าไม่ได้ข้อความนี้ **หยุด** อย่าเพิ่งแก้ nginx
+3. **แก้ nginx** ตามหัวข้อถัดไป
+
+ถ้าแก้ nginx ก่อน deploy `/couch/` จะชี้ไปที่ path ที่แอปยังไม่มี เจ้าหน้าที่ทุกคน login และใช้งานไม่ได้
+
+### แก้ไฟล์
+
+สำรองไฟล์ไว้**นอก** `/etc/nginx` (ไฟล์สำรองใน `sites-enabled` จะถูกโหลดไปด้วย)
+
+```bash
+sudo nginx -T 2>/dev/null | grep -nE 'configuration file|server_name|location|proxy_pass'   # หาไฟล์ที่มี location /couch/
+sudo cp /etc/nginx/sites-available/<ไฟล์ของแอป> ~/tent-nginx.before-api-couch
+```
+
+ใน server block ของ domain แอป **ลบ** `location /couch/` เดิมทั้งก้อน แล้วใส่แทน (เปลี่ยน `3000` ถ้า `.env` ของเครื่องตั้ง `FRONTEND_PORT` ไว้):
+
+```nginx
+    location ^~ /couch/_utils { return 404; }                               # (1)
+
+    location ^~ /couch/ {                                                   # (2)
+        proxy_pass http://127.0.0.1:3000/api/couch/;                        # (3)
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;        # (4)
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location ^~ /api/internal/ { return 404; }                              # (5)
+```
+
+แล้วตรวจว่า `location /` เดิมมีอย่างน้อยเท่านี้ (ถ้ามีบรรทัดอื่นอยู่แล้วให้คงไว้):
+
+```nginx
+    location / {
+        proxy_pass http://127.0.0.1:3000;                                   # (6)
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;        # (4)
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+```
+
+| #   | บรรทัด                                    | ทำไม / ถ้าไม่ใส่จะเกิดอะไร                                                                                                                                                                                                             |
+| --- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | ปิด `/couch/_utils`                       | หน้า admin ของ CouchDB · แอปเองก็ปฏิเสธ path นี้อยู่แล้ว บรรทัดนี้ปิดตั้งแต่ชั้นนอก                                                                                                                                                    |
+| 2   | `/couch/` ยังอยู่                         | แท็บที่เปิดค้างด้วยโค้ดเก่ายังใช้ได้ จะปิดจริงใน 04-cutover ข้อ 4.3                                                                                                                                                                    |
+| 3   | `…:3000/api/couch/` **มี `/` ท้าย**       | เปลี่ยน prefix `/couch/` เป็น `/api/couch/` · เอกสารที่ `_id` มี `/` หรือ `+` ใช้ผ่าน path นี้ไม่ได้ (nginx ถอดรหัส path) เดิมก็ใช้ไม่ได้เหมือนกัน · ผ่าน `/api/couch` ใช้ได้                                                          |
+| 4   | `X-Forwarded-For`                         | CouchDB ล็อกบัญชี 5 นาทีเมื่อรหัสผิด 5 ครั้ง นับตามชื่อ + IP · ถ้าไม่ส่ง ทุกคนเป็น IP เดียวกัน และใครก็ทำให้บัญชีคนอื่นถูกล็อกได้ · แอปอ่านค่า**ขวาสุด** ถ้ามี proxy อีกชั้นระหว่าง nginx ตัวนี้กับแอป ต้องเพิ่ม `XFF_DEPTH` ใน `.env` |
+| 5   | ปิด `/api/internal/` ทั้ง prefix          | ผู้เรียกมีแค่ `jobs-worker` ซึ่งเรียก `http://frontend:3000` ในเครือข่ายของ compose ไม่ผ่าน nginx · ปิดทั้ง prefix เพื่อให้ route ใหม่ใต้ path นี้ถูกปิดด้วย (`nginx/nginx.conf` ใน repo ปิดทีละเส้น ครอบคลุมเส้นที่มีวันนี้เท่ากัน)   |
+| 6   | `location /` **ไม่มี** `/` หรือ path ท้าย | nginx จะส่ง path ตามที่ browser ส่งมาทุกตัวอักษร · ถ้ามี `/` ท้าย เอกสารที่ `_id` มี `/` หรือ `+` จะเปิดไม่ได้                                                                                                                         |
+
+**ห้ามแก้:**
+
+- `location /sync/` และ `location ^~ /sync/_utils` (ขั้น 4B)
+- staging: `include` ของ `cloudflare-realip.conf` ([CR-188](../changes/01-core/CR-188-rate-limit-to-nginx.md) ตาราง A) · ถ้าหายไป `$remote_addr` จะเป็น `127.0.0.1` ทุกคน และข้อ 4 จะไม่มีผล
+- `client_max_body_size` ของ server block ต้องไม่ต่ำกว่า `10M` (รูปถ่ายผ่านทางนี้) และ rate limit ของ CR-188
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### ตรวจจากภายนอก
+
+```bash
+D=https://<domain>
+for p in couch/_utils/ couch/_up api/couch/_up couch/_all_dbs api/couch/_all_dbs sync/_up sync/_utils/ api/internal/printers/housekeeping api/health; do
+  curl -s -o /dev/null -w "%{http_code} $p\n" "$D/$p"
+done
+curl -s $D/couch/_all_dbs
+```
+
+| path                                   | ต้องได้ | ถ้าไม่ตรง                                                                      |
+| -------------------------------------- | ------- | ------------------------------------------------------------------------------ |
+| `couch/_utils/`                        | `404`   | `200` = ยังเป็น block เดิม หรือแก้ผิด server block                             |
+| `couch/_up`, `api/couch/_up`           | `200`   | `404` = แอปยังเป็นรุ่นเก่า หรือ `proxy_pass` ไม่มี `/` ท้าย · `502` = port ผิด |
+| `couch/_all_dbs`, `api/couch/_all_dbs` | `401`   | ดูข้อความบรรทัดสุดท้าย                                                         |
+| `sync/_up`                             | `200`   | `location /sync/` หายไป → คืนจากไฟล์สำรอง                                      |
+| `sync/_utils/`                         | `404`   | เหมือนกัน                                                                      |
+| `api/internal/printers/housekeeping`   | `404`   | `405` / `401` / `503` = ยังถึงแอป ตรวจบรรทัด (5)                               |
+| `api/health`                           | `200`   | `location /` ผิด                                                               |
+
+คำสั่งสุดท้ายต้องได้ `{"error":"unauthorized","reason":"You are not signed in"}` ซึ่งเป็นข้อความของแอป · ถ้าได้ `You are not a server admin.` แปลว่ายังถึง CouchDB ตรง
+
+จากนั้น:
+
+- [ ] login ด้วยบัญชีเจ้าหน้าที่จริงหนึ่งบัญชี เปิดหน้าหลังบ้าน และดูใน DevTools → Network ว่าคำขอไป `/api/couch/…` ได้ `200`
+- [ ] `sudo tail /var/log/nginx/access.log` เห็น IP ของผู้ใช้จริง ไม่ใช่ `127.0.0.1`
+- [ ] job ของ edge ยัง `running`: `scripts/central-repl-user.sh <CODE> --status` ของทุกศูนย์ที่มี edge ([งานประจำ](#งานประจำของ-central--ตรวจ---status-ทุกวัน))
+
+### ถอยกลับ
+
+```bash
+sudo cp ~/tent-nginx.before-api-couch /etc/nginx/sites-available/<ไฟล์ของแอป>
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+แอปรุ่นใหม่ใช้ได้กับ nginx ทั้งสองแบบ จึงถอย nginx อย่างเดียวได้ (`_utils` กลับมาเปิด) · **ถ้าจะถอยแอปไปรุ่นที่ไม่มี `/api/couch` ต้องคืน nginx ก่อน** ไม่อย่างนั้น `/couch/` จะชี้ไป path ที่ไม่มี
 
 ---
 
@@ -390,7 +511,7 @@ done
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | service `couchdb` ใน compose     | ไม่ต้องเปิด port เพิ่ม (จริง: เข้าทาง nginx · lab: dev stack เปิดอยู่แล้ว)                                                                     |
 | `couchdb-session.ini` / `secret` | edge ใช้ `secret` ของตัวเอง → cookie ข้ามฝั่งไม่ได้ ต้อง login ใหม่ตอน cutover (OD-3)                                                          |
-| `/couch` ของแอป                  | แอปใช้ตามเดิม ไม่เกี่ยวกับ `/sync`                                                                                                             |
+| `/couch` ของแอป                  | ไม่เกี่ยวกับ `/sync` · host nginx ของ staging / production ต้องแก้ครั้งเดียวตามขั้น 6                                                          |
 | frontend / fastapi / sync-worker | replication คือ CouchDB คุยกับ CouchDB แอปไม่เกี่ยว (ยกเว้น service `edge-users-copy` ที่เพิ่มบน central — ขั้น 3.4)                           |
 | job replication ของ edge         | อยู่ที่ edge ทั้งหมด (ที่ central มีแค่ service `edge-users-copy` กับ DB `edge_users_<code>` ที่ `central-repl-user.sh` สร้างให้)              |
 | staff user                       | user ที่มี role `shelter:SH001` (หรือ `edge_shelters` มี SH001) ถูก `edge-users-copy` คัดลอกไป `edge_users_sh001` แล้ว edge ดึงลง `_users` เอง |

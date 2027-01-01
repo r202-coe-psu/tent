@@ -46,19 +46,19 @@ GIS, Model 3 ระดับ, SOP, ข้อเสนอเชิงนโยบ
 **Topology (central-first + LAN fallback):**
 
 ```
-Browser  ──HTTP (/couch)──>  central (CouchDB 3.5)
-   │                           │ (LAN failover)
-   └─────HTTP (LAN)────────>  edge (CouchDB @ศูนย์)
+Browser  ──HTTP──>  Node (/api/couch)  ──>  central (CouchDB 3.5)
+   │                                          │ (LAN failover)
+   └─────HTTP (LAN)───────────────────────>  edge (CouchDB @ศูนย์)
 ```
 
-App เป็น Remote-first ยิงตรงหา CouchDB Server ผ่าน HTTP โดยใช้ Session Cookie (ไร้ PouchDB / Local DB บนอุปกรณ์)
+App เป็น Remote-first คุยกับ CouchDB Server ผ่าน HTTP โดยใช้ Session Cookie (ไร้ PouchDB / Local DB บนอุปกรณ์)
 
 สิ่งที่มีในโค้ดตอนนี้:
 
 - **Domain model** — evacuee, household, medical, movement, stock, donation, donation campaign
   (`features/people`, `features/operations`)
 - **Role-based access** — CouchDB `_session`; roles: `system_admin` | `shelter:{code}` + function roles
-- **Remote-first** — ยิงตรงหา CouchDB ผ่าน `/couch` proxy (same-origin, first-party cookie)
+- **Remote-first** — เรียก CouchDB ผ่าน `/api/couch` ของ Node (same-origin, first-party cookie)
 - **Admin ops** — dev-server API routes (`/api/register`, `/api/admin/users`) ถือ admin credentials ฝั่ง server
 
 > demo เก่า (shelter A/B/C) ถูกย้ายไป `demo/` แล้ว — ไม่ได้ build ใน production
@@ -66,8 +66,8 @@ App เป็น Remote-first ยิงตรงหา CouchDB Server ผ่า�
 ## Tech stack (ย่อ)
 
 - **Frontend**: SvelteKit 2 + Svelte 5 (runes) + TypeScript, Tailwind CSS v4, shadcn-svelte
-- **Data**: client-side ล้วน — TanStack Query + Remote CouchDB client ยิงตรงหา CouchDB 3.5
-- **Backend**: CouchDB 3.5 ตรงจาก browser (cookie session auth ผ่าน dev proxy `/couch`)
+- **Data**: client-side ล้วน — TanStack Query + Remote CouchDB client (`$lib/db/`)
+- **Backend**: CouchDB 3.5 (cookie session auth ผ่าน `/api/couch` ของ Node)
 - **Deploy**: SPA/PWA เสิร์ฟด้วย Node server (`adapter-node`, `ssr = false`) — Node รัน `/api/*` server endpoints ด้วย
 
 ## เริ่มต้นใช้งาน

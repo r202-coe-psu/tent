@@ -26,8 +26,8 @@
  * After each toggle change the run waits SYNC_WORKER_DELAY_MS (default 10 s, E2E_SYNC_DELAY_MS).
  *
  * Needs: the stack up (`docker compose up -d`) with FastAPI built from this checkout
- * (`docker compose build fastapi`), seeded SH001, and a same-origin-proxy build
- * (`PUBLIC_COUCH_PROXY=/couch pnpm exec vite build --mode test`). Start the preview yourself
+ * (`docker compose build fastapi`), seeded SH001, and a test build
+ * (`pnpm exec vite build --mode test`). Start the preview yourself
  * (pnpm 12: Playwright can't stop the server it spawns and hangs), then run:
  *   SECRET_RECAPTCHA_KEY=e2e-recaptcha-secret COUCHDB_ADMIN_URL=http://admin:password@localhost:5984 \
  *     pnpm preview &

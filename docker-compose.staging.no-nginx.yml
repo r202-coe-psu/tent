@@ -177,15 +177,15 @@ services:
       args:
         PUBLIC_APP_TITLE: ${PUBLIC_APP_TITLE:-Tent}
         PUBLIC_COUCHDB_URL: ${PUBLIC_ORIGIN:-http://localhost}
-        PUBLIC_COUCH_PROXY: /couch
+        PUBLIC_COUCH_PROXY: /api/couch
         PUBLIC_RECAPTCHA_SITE_KEY: ${PUBLIC_RECAPTCHA_SITE_KEY}
     ports:
       - "${FRONTEND_BIND_IP:-127.0.0.1}:${FRONTEND_PORT:-3000}:3000"
     environment:
       # adapter-node requires ORIGIN in production
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
-      # Same as nginx client_max_body_size: images reach CouchDB through Node once `/couch` moves to
-      # `/api/couch`; kiosk banner uploads are JSON base64. adapter-node default is 512K
+      # Same as nginx client_max_body_size: images go to CouchDB through Node (`/api/couch`), and kiosk
+      # banner uploads are JSON base64. adapter-node default is 512K
       BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-10M}
       # Client IP for getClientAddress (reCAPTCHA remote IP, logs, X-Real-IP sent to
       # FastAPI for audit): the reverse proxy in front (container nginx, or host nginx in

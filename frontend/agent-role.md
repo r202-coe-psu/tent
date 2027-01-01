@@ -25,10 +25,10 @@ Auth is **CouchDB `_session` cookie** — no JWT, no access-token.
 
 **Active endpoint (central-only in this phase):**
 
-1. **Central CouchDB** (via `/couch` proxy)
+1. **Central CouchDB** (via Node `/api/couch`)
 2. Edge failover and local-only queue are deferred follow-up work
 
-**Login:** `POST /couch/_session` against central. Edge fallback is out of scope for the current implementation.
+**Login:** `POST /api/couch/_session` against central. Edge fallback is out of scope for the current implementation.
 
 ## What You Can Do
 

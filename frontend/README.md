@@ -1,7 +1,7 @@
 # CouchDB Lab — Frontend
 
 SPA/PWA frontend สำหรับ **Tent** (`เต็นท์`) เสิร์ฟด้วย Node server. สร้างจาก template **sveltekitten**
-คุยกับ **CouchDB 3.5** ตรงจาก browser ด้วย cookie-based session auth ผ่าน same-origin dev proxy.
+คุยกับ **CouchDB 3.5** ด้วย cookie-based session auth ผ่าน `/api/couch` ของ Node (same-origin).
 
 ## Stack
 
@@ -10,7 +10,7 @@ SPA/PWA frontend สำหรับ **Tent** (`เต็นท์`) เสิร
 - UI: **shadcn-svelte** บน **bits-ui** primitives (`src/lib/components/ui/`)
 - Forms: **Superforms** + **Zod** (`zod4Client`)
 - Data fetching: **TanStack Query** (`@tanstack/svelte-query`) — client-side ล้วน
-- Remote DB: **CouchDB 3.5** ผ่าน `couch-db.ts` + cookie session (`/couch` proxy)
+- Remote DB: **CouchDB 3.5** ผ่าน `couch-db.ts` + cookie session (`/api/couch`)
 - Toast: **svelte-sonner** (feedback ทาง toast เท่านั้น)
 
 ### Architecture
@@ -40,11 +40,11 @@ cp .env.example .env
 
 `.env` keys:
 
-| Key                  | ค่า default             | คำอธิบาย                                                                   |
-| -------------------- | ----------------------- | -------------------------------------------------------------------------- |
-| `PUBLIC_APP_TITLE`   | `Tent`                  | ชื่อแอป                                                                    |
-| `PUBLIC_COUCHDB_URL` | `http://localhost:5984` | CouchDB base URL (ห้ามใส่ credentials — ค่านี้ bundle เข้า browser)        |
-| `PUBLIC_COUCH_PROXY` | `/couch`                | Vite dev proxy path ให้ CouchDB อยู่ same-origin (session cookie ทำงานได้) |
+| Key                  | ค่า default             | คำอธิบาย                                                            |
+| -------------------- | ----------------------- | ------------------------------------------------------------------- |
+| `PUBLIC_APP_TITLE`   | `Tent`                  | ชื่อแอป                                                             |
+| `PUBLIC_COUCHDB_URL` | `http://localhost:5984` | CouchDB base URL (ห้ามใส่ credentials — ค่านี้ bundle เข้า browser) |
+| `PUBLIC_COUCH_PROXY` | `/api/couch`            | path ของ CouchDB บน origin เดียวกับแอป (session cookie ทำงานได้)    |
 
 ## รัน Development
 
@@ -61,7 +61,7 @@ pnpm dev
 
 - Dev server: http://localhost:5173
 - CouchDB: http://localhost:5984 (Fauxton UI: http://localhost:5984/\_utils)
-- คำขอที่ `/couch/*` ถูก proxy ไป `PUBLIC_COUCHDB_URL` (ดู `vite.config.ts`) เพื่อให้ same-origin
+- `/api/couch/*` ตอบโดย SvelteKit เอง (`src/routes/api/couch/`) · `.env` เก่าที่ยังเป็น `PUBLIC_COUCH_PROXY=/couch` ใช้ต่อได้ เพราะ Vite ยัง proxy `/couch/*` ไป `PUBLIC_COUCHDB_URL`
 
 > Docker: `pnpm dev` bind `0.0.0.0` อยู่แล้ว
 

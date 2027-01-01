@@ -591,9 +591,11 @@ assertion green; `--list` shows every touched test with exactly one layer tag; a
   needed on a writable run); schedule the janitor job. (`tent-github-status-token` is no longer
   needed; decision 2026-10-09.)
 - **Staging reachability (verified 2026-10-10):** the Jenkins container reaches CouchDB only via
-  the app host's `/couch` proxy (`COUCHDB_ADMIN_URL=https://…@shelter.importstar.dev/couch`;
-  `routeBrowserCouchThroughApp` skips same-origin `/couch`) and FastAPI's staff routes only via
-  the host nginx's `/public-api/` (`E2E_FASTAPI_URL`). Without `E2E_FASTAPI_URL` every
+  the host nginx. Use `/sync` (`COUCHDB_ADMIN_URL=https://…@shelter.importstar.dev/sync`): once
+  `/couch` goes to the app
+  ([SETUP-CENTRAL step 6](../../docs/couchdb-replication/SETUP-CENTRAL.md)) it refuses this
+  password. FastAPI's staff routes are reachable only via the host nginx's `/public-api/`
+  (`E2E_FASTAPI_URL`). Without `E2E_FASTAPI_URL` every
   pre-register live-write group skips rather than leak central-queue documents. That
   `/public-api/` location predates CR-063 — if it is removed, give the e2e runner another route
   to FastAPI first. `Dockerfile.e2e-staging`'s image tag must equal the locked

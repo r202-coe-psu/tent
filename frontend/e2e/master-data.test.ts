@@ -23,7 +23,7 @@ import {
 	SA_ROLES,
 	STAFF_SH001_ROLES
 } from './helpers/couch';
-import { injectSession, clearSession, routeBrowserCouchThroughApp } from './helpers/login';
+import { injectSession, clearSession } from './helpers/login';
 
 const BASE = 'http://localhost:4173';
 const API_PATTERN = '**/api/back-office/master-data**';
@@ -161,11 +161,6 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
 	await deleteCouchUser(SA.name);
 	await deleteCouchUser(STAFF.name);
-});
-
-// Back-office pages read the shelter list from CouchDB; the test build calls it cross-origin.
-test.beforeEach(async ({ page }) => {
-	await routeBrowserCouchThroughApp(page);
 });
 
 test.afterEach(async ({ page }) => {

@@ -1,5 +1,11 @@
 import { test, expect, type Page, type Route } from '@playwright/test';
-import { createCouchUser, deleteCouchUser, couchLogin, SM_SH001_ROLES } from './helpers/couch';
+import {
+	couchLogin,
+	couchPathOf,
+	createCouchUser,
+	deleteCouchUser,
+	SM_SH001_ROLES
+} from './helpers/couch';
 import { injectSession, clearSession } from './helpers/login';
 import { mockJobsSummary } from './helpers/volunteer-portal';
 
@@ -217,13 +223,7 @@ async function mockCouch(page: Page, world: World): Promise<{ writes: Record<str
 	let rev = 1;
 
 	await page.route('**/*', async (route: Route) => {
-		const url = new URL(route.request().url());
-		// The app reaches CouchDB through the same-origin proxy (PUBLIC_COUCH_PROXY=/couch,
-		// the default in .env) or directly — strip the proxy prefix so both match.
-		const segments = url.pathname
-			.replace(/^\/couch(?=\/)/, '')
-			.split('/')
-			.filter(Boolean);
+		const segments = (couchPathOf(route.request().url()) ?? '').split('/').filter(Boolean);
 		const dbName = segments[0];
 		if (dbName !== 'registry' && !dbName?.startsWith('shelter_')) {
 			await route.fallback();

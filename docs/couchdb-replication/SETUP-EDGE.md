@@ -50,7 +50,7 @@ cd tent
 | ไฟล์                                                         | หน้าที่                                                                     |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------- |
 | [`docker-compose.edge.yml`](../../docker-compose.edge.yml)   | stack ของ edge: `couchdb`, `couchdb-init`, `edge-init`, `frontend`, `nginx` |
-| [`nginx-edge/default.conf`](../../nginx-edge/default.conf)   | nginx ของ edge: `/couch` + SPA                                              |
+| [`nginx-edge/default.conf`](../../nginx-edge/default.conf)   | nginx ของ edge: SPA + `/couch`                                              |
 | [`couchdb-edge-example.ini`](../../couchdb-edge-example.ini) | config CouchDB ของ edge (copy เป็น `couchdb-edge.ini`)                      |
 | [`.env.edge.example`](../../.env.edge.example)               | ตัวอย่าง env (copy เป็น `.env`)                                             |
 | [`scripts/edge-init.sh`](../../scripts/edge-init.sh)         | สร้าง DB, `_security`, guard และ replication job                            |
@@ -194,13 +194,14 @@ curl -s $E/_scheduler/docs/_replicator \
 | --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 1 job ทั้ง 5          | คำสั่ง `_scheduler/docs/_replicator` ด้านบน: `registry_pull`, `catalog_pull`, `sh001_pull`, `sh001_push`, `users_sh001_pull`                                                                                   | ทั้ง 5 เป็น `running`                                     |
 | 2 sync central → edge | เขียน doc ที่ central: `curl -X PUT $C/shelter_sh001/evacuee:01EDGETEST0000000000001 -d '{"type":"evacuee"}'` แล้ว `curl -s -o /dev/null -w '%{http_code}\n' $E/shelter_sh001/evacuee:01EDGETEST0000000000001` | `200` ภายในไม่กี่วินาที                                   |
-| 3 sync edge → central | เขียนที่ edge ผ่าน nginx: `curl -X PUT -u <staff>:<pw> $EDGE/couch/shelter_sh001/evacuee:01EDGETEST0000000000002 -d '{"type":"evacuee"}'` แล้วอ่านจาก central                                                  | `200` ที่ central                                         |
+| 3 sync edge → central | เขียนที่ edge ผ่าน nginx: `curl -X PUT -b staff.jar -H 'Content-Type: application/json' $EDGE/api/couch/shelter_sh001/evacuee:01EDGETEST0000000000002 -d '{"type":"evacuee"}'` แล้วอ่านจาก central             | `200` ที่ central                                         |
 | 4 filtered `_users`   | `curl -s -o /dev/null -w '%{http_code}\n' $E/_users/org.couchdb.user:<staff ของศูนย์อื่น>`                                                                                                                     | `404` (ไม่ถูกส่งมา)                                       |
-| 5 login ที่ edge      | `curl -s -X POST $EDGE/couch/_session -H 'Content-Type: application/json' -d '{"name":"<staff>","password":"<pw>"}'`                                                                                           | `{"ok":true,...}`                                         |
-| 6 guard read-only     | `curl -s -X PUT -u <staff>:<pw> $EDGE/couch/registry/x -d '{}'`                                                                                                                                                | `forbidden` / `read-only replica on edge`                 |
+| 5 login ที่ edge      | `curl -s -c staff.jar -X POST $EDGE/api/couch/_session -H 'Content-Type: application/json' -d '{"name":"<staff>","password":"<pw>"}'`                                                                          | `{"ok":true,...}`                                         |
+| 6 guard read-only     | `curl -s -X PUT -b staff.jar -H 'Content-Type: application/json' $EDGE/api/couch/registry/x -d '{}'`                                                                                                           | `forbidden` / `read-only replica on edge`                 |
 | 7 public plane ปิด    | `curl -s $EDGE/external/v1/x` และ `curl -s $EDGE/api/health`                                                                                                                                                   | `503` edge-only mode · `{"ok":true,"service":"frontend"}` |
 
 - `$C` = URL ของ central ที่เขียน `shelter_sh001` ได้ (ผู้ดูแล central ทำข้อ 2 ให้ หรือเขียนผ่านแอปที่ central)
+- **ทำข้อ 5 ก่อนข้อ 3 และ 6** เพราะ `$EDGE/api/couch` รับเฉพาะ cookie จากการ login (`staff.jar`) ไม่รับ `-u <user>:<รหัส>` · เสร็จแล้วลบ `staff.jar`
 - `<staff>` = staff ของศูนย์นี้ที่มีอยู่แล้วที่ central (เช่น `staff01` ใน dev seed) ซึ่งถูก sync ลงมาตาม job `users_<code>_pull` · ต้อง activate ที่ central แล้ว (ดู "บัญชีสำรอง")
 - **ยังไม่ได้ทดสอบ:** เปิดหน้าแอปผ่าน browser ที่ `$EDGE` (ทดสอบด้วย curl เท่านั้น) และการต่อข้ามเครื่องจริงผ่าน LAN — ผลที่ผ่านมาทดสอบแบบจำลองบนเครื่องเดียวด้วยไฟล์ชุดนี้
 
@@ -244,7 +245,7 @@ curl -s $E/_scheduler/docs/_replicator \
 
 1. รอให้ `users_<code>_pull` ส่ง staff ถึง edge แล้ว (`curl -s -o /dev/null -w '%{http_code}\n' $E/_users/org.couchdb.user:<staff>` = `200`)
 2. ตัด WAN (ขั้น 8: `docker compose stop couchdb` ที่ central หรือถอดสาย)
-3. login ที่ edge: `curl -s -X POST $EDGE/couch/_session -H 'Content-Type: application/json' -d '{"name":"<staff>","password":"<pw>"}'` และเปิดแอปที่ `$EDGE` ด้วย browser → `{"ok":true,...}` และเข้าแอปได้
+3. login ที่ edge: `curl -s -c staff.jar -X POST $EDGE/api/couch/_session -H 'Content-Type: application/json' -d '{"name":"<staff>","password":"<pw>"}'` และเปิดแอปที่ `$EDGE` ด้วย browser → `{"ok":true,...}` และเข้าแอปได้
 
 **AC-8 — user ที่ถูกถอดสิทธิ์ใช้งานที่ edge ไม่ได้**
 
@@ -266,7 +267,8 @@ curl -s $E/_scheduler/docs/_replicator \
 ```bash
 # บน central: ปิด CouchDB    →  docker compose stop couchdb
 # บน edge: เขียนระหว่าง central ล่ม (ยังเขียนได้ ผ่าน nginx ของ edge)
-curl -s -X PUT -u <staff>:<pw> $EDGE/couch/shelter_sh001/evacuee:01OUTAGE0000000000001 -d '{"type":"evacuee"}'
+curl -s -c staff.jar -X POST $EDGE/api/couch/_session -H 'Content-Type: application/json' -d '{"name":"<staff>","password":"<pw>"}'
+curl -s -X PUT -b staff.jar -H 'Content-Type: application/json' $EDGE/api/couch/shelter_sh001/evacuee:01OUTAGE0000000000001 -d '{"type":"evacuee"}'
 # บน edge: job ต้องเป็น crashing (ต่อ central ไม่ได้)
 # บน central: เปิดกลับ       →  docker compose start couchdb
 # รอ job กลับมา แล้วอ่านจาก central: curl -s $C/shelter_sh001/evacuee:01OUTAGE0000000000001
@@ -288,15 +290,15 @@ curl -s -X PUT -u <staff>:<pw> $EDGE/couch/shelter_sh001/evacuee:01OUTAGE0000000
 
 ตั้งต้นจาก `docker-compose.production.yml` แล้วตัดส่วนที่ edge ไม่มีออกตาม OD-1
 
-| service                                     | ทำไม                                                                                                                                                                                                                                                     |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `couchdb` (`tent-couchdb-edge`)             | ตัวเก็บข้อมูลที่ศูนย์ + ที่อยู่ของ replication job · port bind `127.0.0.1` เท่านั้น staff เข้าผ่าน nginx                                                                                                                                                 |
-| `couchdb-init`                              | สร้าง `_users`, `_replicator` (single node) — เหมือน production                                                                                                                                                                                          |
-| `edge-init`                                 | **เพิ่มใหม่** รัน `scripts/edge-init.sh` (ด้านล่าง)                                                                                                                                                                                                      |
-| `frontend`                                  | แอป staff ให้ใช้บน LAN ตอน WAN ขาด · ไม่ตั้ง `FASTAPI_INTERNAL_URL`, `EXTERNAL_API_SECRET`, `COUCHDB_PUBLIC_WRITER_URL`, import worker token, OAuth — route ของ public plane จะ fail ตามโหมด degraded แต่แอปยัง start ได้                                |
-| `nginx`                                     | `/couch` + SPA ให้ browser ในศูนย์ · ใช้ `nginx-edge/` แทน `nginx/` เพราะ `nginx/nginx.conf` proxy `/external/` ไป `fastapi:9000` ซึ่งไม่มีที่ edge → nginx **start ไม่ขึ้นทั้งตัว** (`host not found in upstream`) · edge ตอบ `/external/` ด้วย 503 แทน |
-| `edge-watchdog`                             | **เพิ่มใหม่** ตรวจ job ทุก 60 วินาที ถ้า job ค้างอยู่ใน backoff ทั้งที่ central กลับมาแล้ว จะเตะให้เอง (หัวข้อ "Watchdog" ด้านล่าง)                                                                                                                      |
-| ~~mongodb, worker, fastapi, import-worker~~ | ตัดออก — public plane และ import เป็นงานของ central                                                                                                                                                                                                      |
+| service                                     | ทำไม                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `couchdb` (`tent-couchdb-edge`)             | ตัวเก็บข้อมูลที่ศูนย์ + ที่อยู่ของ replication job · port bind `127.0.0.1` เท่านั้น staff เข้าผ่าน nginx                                                                                                                                                                                           |
+| `couchdb-init`                              | สร้าง `_users`, `_replicator` (single node) — เหมือน production                                                                                                                                                                                                                                    |
+| `edge-init`                                 | **เพิ่มใหม่** รัน `scripts/edge-init.sh` (ด้านล่าง)                                                                                                                                                                                                                                                |
+| `frontend`                                  | แอป staff ให้ใช้บน LAN ตอน WAN ขาด · ไม่ตั้ง `FASTAPI_INTERNAL_URL`, `EXTERNAL_API_SECRET`, `COUCHDB_PUBLIC_WRITER_URL`, import worker token, OAuth — route ของ public plane จะ fail ตามโหมด degraded แต่แอปยัง start ได้                                                                          |
+| `nginx`                                     | SPA ให้ browser ในศูนย์ · `/couch/` (แท็บเก่า) ส่งต่อไป `/api/couch/` ของแอป · ใช้ `nginx-edge/` แทน `nginx/` เพราะ `nginx/nginx.conf` proxy `/external/` ไป `fastapi:9000` ซึ่งไม่มีที่ edge → nginx **start ไม่ขึ้นทั้งตัว** (`host not found in upstream`) · edge ตอบ `/external/` ด้วย 503 แทน |
+| `edge-watchdog`                             | **เพิ่มใหม่** ตรวจ job ทุก 60 วินาที ถ้า job ค้างอยู่ใน backoff ทั้งที่ central กลับมาแล้ว จะเตะให้เอง (หัวข้อ "Watchdog" ด้านล่าง)                                                                                                                                                                |
+| ~~mongodb, worker, fastapi, import-worker~~ | ตัดออก — public plane และ import เป็นงานของ central                                                                                                                                                                                                                                                |
 
 ### `edge-init.sh` ทำ 3 อย่าง (หลังตรวจ credential)
 

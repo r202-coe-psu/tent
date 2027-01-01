@@ -7,11 +7,10 @@
  */
 
 import type { Page } from '@playwright/test';
-import { COUCH_BASE, couchReq } from './couch';
+import { COUCH_BASE, COUCH_PATH, couchReq } from './couch';
 import { expectActiveShelter } from './staff-ui';
 
-/** The `pnpm preview` server playwright.config.ts starts (its `baseURL`). */
-export const APP_BASE_URL = 'http://localhost:4173';
+export { routeBrowserCouchThroughApp as routeCouchThroughApp } from './couch';
 
 export const SHELTER_CODE = 'SH001';
 export const SHELTER_DB = 'shelter_sh001';
@@ -22,45 +21,14 @@ export type CouchDoc = Record<string, unknown> & { _id: string; _rev: string };
 // ─── Transport ─────────────────────────────────────────────────────────────────
 
 /**
- * The `test`-mode build points the browser straight at CouchDB (`COUCH_BASE`), which
- * has no CORS locally. Re-send those calls through the preview server's same-origin
- * `/couch` proxy (the `daily-sop.test.ts` pattern) — the data still comes from the real DB.
- */
-export async function routeCouchThroughApp(page: Page): Promise<void> {
-	await page.route(`${COUCH_BASE}/**`, async (route) => {
-		const request = route.request();
-		const origin = new URL(request.url());
-		const corsHeaders = {
-			'access-control-allow-origin': APP_BASE_URL,
-			'access-control-allow-credentials': 'true',
-			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-			'access-control-allow-headers':
-				request.headers()['access-control-request-headers'] ?? 'Content-Type, Accept'
-		};
-		if (request.method() === 'OPTIONS') {
-			await route.fulfill({ status: 204, headers: corsHeaders });
-			return;
-		}
-		try {
-			const response = await route.fetch({
-				url: `${APP_BASE_URL}/couch${origin.pathname}${origin.search}`
-			});
-			await route.fulfill({ response, headers: { ...response.headers(), ...corsHeaders } });
-		} catch {
-			// The page closed mid-request (e.g. a long-poll `_changes` at test end).
-		}
-	});
-}
-
-/**
  * Answer every document write (PUT `/<db>/<docid>` or POST `/<db>/_bulk_docs`) with
  * 409 Conflict — deterministic concurrency fault injection. Reads and `_find`/`_changes`
- * still reach the real DB. Registered after `routeCouchThroughApp`, so it wins.
+ * still reach the real DB. The route registered last wins.
  * Returns the number of writes it refused so far.
  */
 export async function conflictOnDocWrites(page: Page, db = SHELTER_DB): Promise<() => number> {
 	let refused = 0;
-	await page.route(`${COUCH_BASE}/${db}/**`, async (route) => {
+	await page.route(`**${COUCH_PATH}/${db}/**`, async (route) => {
 		const request = route.request();
 		const last = new URL(request.url()).pathname.split('/').filter(Boolean).at(-1) ?? '';
 		const isDocPut = request.method() === 'PUT' && !last.startsWith('_');
@@ -73,10 +41,6 @@ export async function conflictOnDocWrites(page: Page, db = SHELTER_DB): Promise<
 		await route.fulfill({
 			status: 409,
 			contentType: 'application/json',
-			headers: {
-				'access-control-allow-origin': APP_BASE_URL,
-				'access-control-allow-credentials': 'true'
-			},
 			body: JSON.stringify({ error: 'conflict', reason: 'Document update conflict.' })
 		});
 	});

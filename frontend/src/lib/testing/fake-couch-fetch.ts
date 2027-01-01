@@ -1,3 +1,5 @@
+import { COUCH_URL } from '$lib/db/couch';
+
 /**
  * A `fetch` stand-in that answers like CouchDB, so a test can run the real `$lib/db/couch-db`
  * (and with it `stampWriter`) end to end instead of mocking that module away. Supports what the
@@ -37,11 +39,9 @@ export function createFakeCouchFetch() {
 	}
 
 	async function fetchImpl(input: string | URL | Request, init: RequestInit = {}) {
-		const url = new URL(String(input instanceof Request ? input.url : input), 'http://fake');
-		const [dbName, ...rest] = url.pathname
-			.split('/')
-			.filter(Boolean)
-			.filter((part) => part !== 'couch');
+		const called = String(input instanceof Request ? input.url : input);
+		const url = new URL(called.replace(COUCH_URL, ''), 'http://fake');
+		const [dbName, ...rest] = url.pathname.split('/').filter(Boolean);
 		const tail = decodeURIComponent(rest.join('/'));
 		const method = (init.method ?? 'GET').toUpperCase();
 		const body = typeof init.body === 'string' ? JSON.parse(init.body) : null;

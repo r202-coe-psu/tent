@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { COUCH_URL } from './couch';
 import { createRemoteRepository, type Repository } from './repository';
 import { makeDoc, type AuthorContext, type BaseDoc } from './model';
 
@@ -19,7 +20,7 @@ function newNote(body: string): Note {
 const store = new Map<string, Map<string, unknown>>();
 
 function couchApiPath(url: string): string {
-	return url.replace(/^https?:\/\/[^/]+/, '').replace(/^\/couch/, '');
+	return url.startsWith(COUCH_URL) ? url.slice(COUCH_URL.length) : url;
 }
 
 function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {

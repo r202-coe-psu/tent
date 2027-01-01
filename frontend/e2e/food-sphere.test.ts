@@ -16,6 +16,7 @@ import {
 	createCouchUser,
 	deleteCouchUser,
 	couchLogin,
+	couchPathOf,
 	seedSecurityQuestion,
 	SA_ROLES,
 	STAFF_SH001_ROLES
@@ -193,7 +194,7 @@ type PolicyDoc = {
 
 // ─── Mock ────────────────────────────────────────────────────────────────────
 /**
- * Intercepts CouchDB direct calls (/catalog/, /shelter_[id]/) and
+ * Intercepts the browser's CouchDB calls (/catalog/, /shelter_[id]/) and
  * /api/back-office/sop-parameters/* to serve from in-memory stores.
  */
 async function mockSopApi(
@@ -212,9 +213,9 @@ async function mockSopApi(
 	const reqGroups: ReqGroupDoc[] = seed.reqGroups ? [...seed.reqGroups] : [];
 	const policies: PolicyDoc[] = seed.policies ? [...seed.policies] : [];
 
-	// Intercept CouchDB direct calls for catalog and shelter DBs
+	// CouchDB calls for catalog and shelter DBs
 	await page.route(
-		/^(http:\/\/localhost:5984\/(catalog|shelter_[^/]+)|\/couch\/(catalog|shelter_[^/]+))(\/.*)?$/,
+		(url) => /^\/(catalog|shelter_[^/]+)(\/|$)/.test(couchPathOf(url) ?? ''),
 		async (route: Route) => {
 			const req = route.request();
 			const url = new URL(req.url());

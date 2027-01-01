@@ -47,8 +47,7 @@
  * Also checked along the way: step 1 is keyboard-operable (P1), and the staff
  * wizard never calls the public plane `/api/public/*` (P3).
  *
- * Browser → CouchDB goes through `routeCouchThroughApp` (helpers/households.ts) —
- * a transport workaround for missing CORS; the data still comes from the real DB.
+ * Browser → CouchDB goes through the app (`/api/couch`), so the data comes from the real DB.
  * Zone names come from the seeded SH001 registry doc, never hardcoded.
  *
  * Clean-up (afterAll): every doc in `shelter_sh001` created by the test

@@ -24,7 +24,7 @@
  * Teardown: ledger (`recordCreatedShelter`) + `teardownShelter` + user delete.
  *
  * Tags: `@back-office` + `@critical`. Local: `docker compose up -d`, `pnpm seed:master`, then
- *   pnpm exec vite build --mode test   (PUBLIC_COUCH_PROXY=/couch)
+ *   pnpm exec vite build --mode test
  *   pnpm exec playwright test e2e/household-profile-tabs.test.ts
  */
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';

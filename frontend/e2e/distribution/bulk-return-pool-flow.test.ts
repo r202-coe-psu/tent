@@ -12,7 +12,7 @@
  */
 
 import type { Route } from '@playwright/test';
-import { COUCH_BASE, putDocument } from '../helpers/couch';
+import { BROWSER_COUCH, putDocument } from '../helpers/couch';
 import { injectSession } from '../helpers/login';
 import { expect, test } from './fixtures';
 import {
@@ -987,7 +987,7 @@ test.describe('Bulk return pool v3 — lifecycle (BRP-F)', { tag: DESK_TAGS }, (
 			}
 			await route.fallback();
 		};
-		await page.route(`${COUCH_BASE}/**`, loanReadDown);
+		await page.route(BROWSER_COUCH, loanReadDown);
 
 		const board = new BulkReturnPoolBoard(page);
 		await board.gotoBackOffice();
@@ -1013,7 +1013,7 @@ test.describe('Bulk return pool v3 — lifecycle (BRP-F)', { tag: DESK_TAGS }, (
 		await needsAttentionSwitch.click();
 		await expect(needsAttentionSwitch).toHaveAttribute('aria-checked', 'false');
 
-		await page.unroute(`${COUCH_BASE}/**`, loanReadDown);
+		await page.unroute(BROWSER_COUCH, loanReadDown);
 		await banner.getByRole('button', { name: 'ลองใหม่' }).click();
 		await expect(banner).toHaveCount(0);
 		await expect(board.card(name).getByTestId('bulk-return-card-loan-unknown-hint')).toHaveCount(0);

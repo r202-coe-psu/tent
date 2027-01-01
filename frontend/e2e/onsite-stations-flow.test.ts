@@ -13,7 +13,7 @@
  * Tags: `@onsite` + `@critical` + `@release`. Runs locally or on a remote target
  * with `ALLOW_REMOTE_WRITES=true` (staging); read-only remote otherwise.
  *
- * Local: `docker compose up -d`, `pnpm seed:master`, build with `PUBLIC_COUCH_PROXY=/couch`,
+ * Local: `docker compose up -d`, `pnpm seed:master`, `pnpm exec vite build --mode test`,
  * then preview on a free port (not :5173) and:
  *   PLAYWRIGHT_TEST_BASE_URL=http://localhost:4191 pnpm exec playwright test \
  *     e2e/onsite-stations-flow.test.ts --grep @release

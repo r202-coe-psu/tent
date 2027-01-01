@@ -1,16 +1,12 @@
 import { PUBLIC_COUCHDB_URL, PUBLIC_COUCH_PROXY } from '$env/static/public';
 
 /**
- * Base URL for all cookie-authenticated CouchDB requests.
+ * Base URL for all cookie-authenticated CouchDB requests, fixed when the app is built.
  *
- * When PUBLIC_COUCH_PROXY is set (e.g. "/couch"), the Vite dev-server proxy
- * routes requests through the same origin, so the AuthSession cookie is
- * treated as first-party and sent correctly by the browser.
- *
- * When empty (production / tests), falls back to PUBLIC_COUCHDB_URL — which
- * carries NO credentials; a reverse-proxy (nginx etc.) must then handle CORS
- * and cookie forwarding. Admin credentials live only in COUCHDB_ADMIN_URL
- * (server-side, see $lib/server/couch-admin).
+ * PUBLIC_COUCH_PROXY is `/api/couch`, which Node serves: same origin, so the AuthSession cookie is
+ * first-party. When it is empty (contract suites), this is PUBLIC_COUCHDB_URL, which carries NO
+ * credentials; whatever answers there must then handle CORS and the cookie. Admin credentials live
+ * only in COUCHDB_ADMIN_URL (server-side, see $lib/server/couch-admin).
  */
 export const COUCH_URL = PUBLIC_COUCH_PROXY || PUBLIC_COUCHDB_URL;
 

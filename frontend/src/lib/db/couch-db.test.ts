@@ -33,7 +33,7 @@ const store = new Map<string, unknown>();
 
 function mockFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
 	const urlStr = typeof input === 'string' ? input : input.toString();
-	const url = new URL(urlStr);
+	const url = new URL(urlStr, 'http://app.test');
 	const method = init?.method ?? 'GET';
 	const idMatch = url.pathname.match(/\/testdb\/([^/?]+)/);
 	const id = idMatch ? decodeURIComponent(idMatch[1]) : '';
@@ -202,7 +202,7 @@ describe('allDocsByTypePage / countDocsByType', () => {
 		expect(page1.items.map((d) => d._id)).toEqual(['evacuee:04', 'evacuee:03']);
 		expect(page1.nextCursor).toBe('evacuee:03');
 
-		const firstUrl = new URL(String(fetchSpy.mock.calls[0][0]));
+		const firstUrl = new URL(String(fetchSpy.mock.calls[0][0]), 'http://app.test');
 		expect(firstUrl.searchParams.get('descending')).toBe('true');
 		expect(JSON.parse(firstUrl.searchParams.get('startkey')!)).toBe('evacuee:\ufff0');
 		expect(JSON.parse(firstUrl.searchParams.get('endkey')!)).toBe('evacuee:');
@@ -231,7 +231,7 @@ describe('allDocsByTypePage / countDocsByType', () => {
 
 		expect(await countDocsByType('testdb', 'evacuee')).toBe(4);
 
-		const calledUrl = new URL(String(fetchSpy.mock.calls[0][0]));
+		const calledUrl = new URL(String(fetchSpy.mock.calls[0][0]), 'http://app.test');
 		expect(calledUrl.searchParams.get('include_docs')).toBe('false');
 	});
 
@@ -244,7 +244,7 @@ describe('allDocsByTypePage / countDocsByType', () => {
 			afterId: 'evacuee:02'
 		});
 
-		const calledUrl = new URL(String(fetchSpy.mock.calls[0][0]));
+		const calledUrl = new URL(String(fetchSpy.mock.calls[0][0]), 'http://app.test');
 		expect(calledUrl.searchParams.get('startkey_docid')).toBe('evacuee:02');
 		expect(calledUrl.searchParams.get('skip')).toBe('1');
 		expect(calledUrl.searchParams.get('limit')).toBe('3');
@@ -353,7 +353,7 @@ describe('couch-db', () => {
 
 		expect(fetchSpy).toHaveBeenCalledTimes(1);
 		const calledUrlStr = String(fetchSpy.mock.calls[0][0]);
-		const calledUrl = new URL(calledUrlStr);
+		const calledUrl = new URL(calledUrlStr, 'http://app.test');
 		expect(calledUrl.searchParams.get('conflicts')).toBe('true');
 		expect(calledUrl.pathname).toContain('sop_profile_active%3Aglobal');
 	});
@@ -388,7 +388,7 @@ describe('couch-db', () => {
 		expect(res).not.toBeNull();
 
 		const calledUrlStr = String(fetchSpy.mock.calls[0][0]);
-		const calledUrl = new URL(calledUrlStr);
+		const calledUrl = new URL(calledUrlStr, 'http://app.test');
 		expect(calledUrl.searchParams.has('conflicts')).toBe(false);
 		expect((res as { _conflicts?: unknown })._conflicts).toBeUndefined();
 	});

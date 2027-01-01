@@ -4,7 +4,7 @@ import { lotSeedFindBody, parseLotSeedMax } from '../domain/operations';
 import type { LotCounterConnector, LotCounterRecord } from './lot-reservation';
 
 /**
- * Connector over the staff session path (`/couch` proxy, user cookie) — used by the kitchen and
+ * Connector over the staff session path (`$lib/db`, user cookie) — used by the kitchen and
  * stock-page repositories. VDU decides who may write the counter (FR-13).
  */
 export function createSessionLotCounterConnector(dbName: string): LotCounterConnector {

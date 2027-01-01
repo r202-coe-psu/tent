@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test';
 import {
 	createCouchUser,
 	deleteCouchUser,
+	COUCH_PATH,
 	couchLogin,
 	putDocument,
 	allDocuments,
@@ -441,7 +442,7 @@ test.describe('Stock Inventory & Warehouse Operations (/back-office/supply)', ()
 		await page.addInitScript(() => localStorage.removeItem('tent.activeShelterCode'));
 		let releaseShelters!: () => void;
 		const sheltersHeld = new Promise<void>((resolve) => (releaseShelters = resolve));
-		await page.route(/\/couch\/registry\//, async (route) => {
+		await page.route(`**${COUCH_PATH}/registry/**`, async (route) => {
 			await sheltersHeld;
 			await route.fallback();
 		});

@@ -20,7 +20,7 @@ from .allowlist import Kind, classify
 from .upstream import CouchUpstream
 
 PREFIX = "/api/couch"
-# The same 10M nginx accepts in front of `/couch/` and of Node.
+# The same 10M nginx accepts in front of Node.
 MAX_BODY_BYTES = 10 * 1024 * 1024
 
 _REQUEST_HEADERS = {b"accept", b"accept-encoding", b"content-type", b"if-match", b"if-none-match"}

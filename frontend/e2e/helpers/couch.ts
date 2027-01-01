@@ -202,36 +202,47 @@ export function shelterManagerRoles(shelterCode: string): string[] {
 export const APP_BASE_URL = process.env.PLAYWRIGHT_TEST_BASE_URL ?? 'http://localhost:4173';
 
 /**
- * Route browser requests aimed at CouchDB through the application's /couch proxy,
- * adding CORS headers so cookie-authenticated requests succeed when the test build
- * leaves PUBLIC_COUCH_PROXY empty.
+ * Where the app's browser code reaches CouchDB: `PUBLIC_COUCH_PROXY` of the build under test
+ * (`.env.test`, `Dockerfile.prod`). Node serves it. The only place in `e2e/` that names it.
+ */
+export const COUCH_PATH = '/api/couch';
+
+/** `page.route` / `page.unroute` glob of every CouchDB request the browser makes. */
+export const BROWSER_COUCH = `**${COUCH_PATH}/**`;
+
+/** The CouchDB path of a browser request (`/<db>/<doc>`), or null when it is another request. */
+export function couchPathOf(url: string | URL): string | null {
+	const { pathname } = new URL(url);
+	return pathname.startsWith(`${COUCH_PATH}/`) ? pathname.slice(COUCH_PATH.length) : null;
+}
+
+/**
+ * For a build with an empty PUBLIC_COUCH_PROXY only: its browser code calls `COUCH_BASE` directly,
+ * which has no CORS, so those requests are sent through the app. The build the suites use calls
+ * `COUCH_PATH` by itself and this matches nothing. Call before the first navigation.
  */
 export async function routeBrowserCouchThroughApp(page: Page): Promise<void> {
 	await page.route(`${COUCH_BASE}/**`, async (route) => {
 		const request = route.request();
-		const origin = new URL(request.url());
-		const allowOrigin = new URL(APP_BASE_URL).origin;
 		const corsHeaders = {
-			'access-control-allow-origin': allowOrigin,
+			'access-control-allow-origin': new URL(APP_BASE_URL).origin,
 			'access-control-allow-credentials': 'true',
 			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
 			'access-control-allow-headers':
 				request.headers()['access-control-request-headers'] ?? 'Content-Type, Accept',
 			'access-control-expose-headers': 'ETag, Location, Content-Type'
 		};
-
 		if (request.method() === 'OPTIONS') {
 			await route.fulfill({ status: 204, headers: corsHeaders });
 			return;
 		}
-
-		const response = await route.fetch({
-			url: `${APP_BASE_URL}/couch${origin.pathname}${origin.search}`
-		});
-		await route.fulfill({
-			response,
-			headers: { ...response.headers(), ...corsHeaders }
-		});
+		const url = `${APP_BASE_URL}${COUCH_PATH}${request.url().slice(COUCH_BASE.length)}`;
+		const response = await route.fetch({ url }).catch(() => null);
+		// The page navigated or closed mid-request (a `_changes` long-poll): nobody waits for it.
+		if (!response) return;
+		await route
+			.fulfill({ response, headers: { ...response.headers(), ...corsHeaders } })
+			.catch(() => undefined);
 	});
 }
 

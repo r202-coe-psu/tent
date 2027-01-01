@@ -6,7 +6,7 @@
 
 import type { Page, Route } from '@playwright/test';
 import { subQty } from '../../src/lib/utils/qty';
-import { COUCH_BASE } from '../helpers/couch';
+import { BROWSER_COUCH, couchPathOf } from '../helpers/couch';
 import { injectSession } from '../helpers/login';
 import { expect, test } from './fixtures';
 import { expectTicketLogs, expectTicketStatus, ledgerRows } from './checks';
@@ -265,10 +265,8 @@ test.describe('Tab 4 — loan return counter (plan §4.6)', { tag: DESK_TAGS }, 
 		const { desk, item, logId } = await issueLoan(page, scenario, '2');
 
 		// Central drops: every app → CouchDB request fails, so the desk marks itself disconnected.
-		// The browser requests COUCH_BASE directly (the `/couch` hop happens inside the helper's
-		// route.fetch), so abort there; a later route runs before the helper's.
 		const centralDown = (route: Route) => route.abort('internetdisconnected');
-		await page.route(`${COUCH_BASE}/**`, centralDown);
+		await page.route(BROWSER_COUCH, centralDown);
 		await desk.loanCard(item.name).getByRole('button', { name: 'รับคืนจากผู้ยืม' }).click();
 		const dialog = page.getByRole('dialog', { name: /ตรวจรับคืนพัสดุเข้าคลัง/ });
 		await dialog.getByLabel(/จำนวนที่ตรวจรับคืนครั้งนี้/).fill('2');
@@ -290,7 +288,7 @@ test.describe('Tab 4 — loan return counter (plan §4.6)', { tag: DESK_TAGS }, 
 
 		// Back online: the live `_changes` poll reconnects the desk without a reload (the
 		// banner's retry button sits under the dialog's overlay).
-		await page.unroute(`${COUCH_BASE}/**`, centralDown); // keep the helper's own route
+		await page.unroute(BROWSER_COUCH, centralDown);
 		await expect(page.getByText('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้', { exact: false })).toBeHidden({
 			timeout: 20_000
 		});
@@ -322,6 +320,14 @@ test.describe('Tab 4 — loan return counter (plan §4.6)', { tag: DESK_TAGS }, 
 					return;
 				}
 				await route.fallback();
+			}
+		);
+		// A `_changes` poll marks the app connected as soon as its headers arrive, which would hide
+		// the banner asserted below. Leave new polls waiting until the reload cancels them.
+		await page.route(
+			(url) => couchPathOf(url)?.endsWith('/_changes') ?? false,
+			async (route) => {
+				if (!failLogWrites) await route.fallback();
 			}
 		);
 		await desk.loanCard(item.name).getByRole('button', { name: 'รับคืนจากผู้ยืม' }).click();

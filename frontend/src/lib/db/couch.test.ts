@@ -28,10 +28,10 @@ afterEach(() => {
 });
 
 describe('COUCH_URL', () => {
-	it('strips embedded credentials', () => {
+	it('is the path the app serves, without credentials', () => {
 		expect(COUCH_URL).not.toContain('admin:password@');
 		expect(COUCH_URL).not.toContain('@');
-		expect(COUCH_URL).toMatch(/^https?:\/\/[^@]+$/);
+		expect(COUCH_URL).toBe('/api/couch');
 	});
 });
 

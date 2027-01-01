@@ -76,6 +76,9 @@ export default defineConfig(({ mode }) => {
 		server: {
 			allowedHosts: ['host.docker.internal'],
 			proxy: {
+				// For a `.env` from before plan item 1.5 (PUBLIC_COUCH_PROXY=/couch) and the scripts that
+				// name this path. The app uses `/api/couch`, which SvelteKit answers itself: a proxy for it
+				// here would skip the gateway. Goes away with nginx's `/couch/` (plan item 4.3).
 				'/couch': {
 					target: couchTarget,
 					changeOrigin: true,

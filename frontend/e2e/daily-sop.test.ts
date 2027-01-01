@@ -1,39 +1,16 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
+	BROWSER_COUCH,
 	couchLogin,
 	couchReq,
-	COUCH_BASE,
+	routeBrowserCouchThroughApp,
 	SA_ROLES,
 	SM_SH001_ROLES,
 	type TestUser
 } from './helpers/couch';
 import { clearSession, injectSession } from './helpers/login';
 
-const APP_BASE_URL = 'http://localhost:4173';
-const APP_COUCH_PATTERN = `${APP_BASE_URL}/couch/**`;
 const SHELTER_DB = 'shelter_sh001';
-
-async function routeBrowserCouchThroughApp(page: Page): Promise<void> {
-	await page.route(`${COUCH_BASE}/**`, async (route) => {
-		const request = route.request();
-		const origin = new URL(request.url());
-		const corsHeaders = {
-			'access-control-allow-origin': APP_BASE_URL,
-			'access-control-allow-credentials': 'true',
-			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-			'access-control-allow-headers':
-				request.headers()['access-control-request-headers'] ?? 'Content-Type, Accept'
-		};
-		if (request.method() === 'OPTIONS') {
-			await route.fulfill({ status: 204, headers: corsHeaders });
-			return;
-		}
-		const response = await route.fetch({
-			url: `${APP_BASE_URL}/couch${origin.pathname}${origin.search}`
-		});
-		await route.fulfill({ response, headers: { ...response.headers(), ...corsHeaders } });
-	});
-}
 
 function todayIso(): string {
 	const parts = new Intl.DateTimeFormat('en-CA', {
@@ -162,12 +139,12 @@ test.describe('Daily SOP — Design workflow', { tag: '@quarantine' }, () => {
 		await page.getByRole('button', { name: /1\. ระบบลงทะเบียนผู้พักพิง/ }).click();
 		await page.getByTestId('status-select').first().selectOption('Pass');
 
-		await page.route(APP_COUCH_PATTERN, (route) => route.abort('internetdisconnected'));
+		await page.route(BROWSER_COUCH, (route) => route.abort('internetdisconnected'));
 		await page.getByRole('button', { name: 'ตรวจสอบการเชื่อมต่อและซิงค์ข้อมูลอีกครั้ง' }).click();
 		await expect(page.getByText('ออฟไลน์', { exact: true })).toBeVisible();
 		await expect(page.getByText('LOCAL OFFLINE MODE ACTIVE')).toBeVisible();
 
-		await page.unroute(APP_COUCH_PATTERN);
+		await page.unroute(BROWSER_COUCH);
 		await page.getByRole('button', { name: 'ตรวจสอบการเชื่อมต่อและซิงค์ข้อมูลอีกครั้ง' }).click();
 		await expect(page.getByText('Online', { exact: true })).toBeVisible();
 		await expect(page.getByTestId('status-select').first()).toHaveValue('Pass');

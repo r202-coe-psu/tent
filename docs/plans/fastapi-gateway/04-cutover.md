@@ -40,6 +40,8 @@ updated: 2027-01-01
 
 - [ ] nginx ทั้ง central และ edge: `location ^~ /couch/ { return 404; }` · ก่อนปิดให้ดู log ว่าไม่มีแท็บเก่าเรียกแล้ว
 - [ ] `/sync/` รับเฉพาะผู้ใช้ที่ขึ้นต้นด้วย `repl_` (ดูจาก `$remote_user` ของ Basic auth) และไม่ส่ง `Cookie` ต่อไป CouchDB
+- [ ] ก่อนคุม `/sync/` ต้องหาทางอื่นให้ staging e2e และ job ลบข้อมูลค้างของ Jenkins ซึ่งใช้รหัส admin ผ่าน `/sync/` ตั้งแต่ข้อ 1.5
+- [ ] ลบ proxy `/couch` ใน `frontend/vite.config.ts`
 - [ ] ยกเว้น `GET /sync/_up` เพราะ `scripts/edge-watchdog.sh` เรียกโดยไม่ส่งรหัส
 - [ ] ตรวจทุก job ของ edge ด้วย `scripts/edge-init.sh` และดูว่าสถานะ replication เป็น `running`
 - [ ] เครื่องที่ใช้ nginx ของ host: แก้ขั้นตอนใน `SETUP-CENTRAL.md`

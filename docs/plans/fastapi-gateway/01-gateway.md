@@ -127,6 +127,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 - [ ] `_utils` ถูกปิดในจุดนี้ · แก้ `couch-ingress.test.ts` จาก `it.fails` เป็น `it` และตรวจให้ตรงกับวิธีที่ใช้ปิด
 - [ ] เครื่องที่ไม่ใช้ nginx ใน compose ต้องแก้ nginx ของ host เอง → เพิ่มใน `docs/couchdb-replication/SETUP-CENTRAL.md`
 - [ ] e2e: จุดที่เขียน URL `/couch` จริงมีราว 11 ไฟล์ (ที่เหลือเป็น import `helpers/couch`) → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts` · `mock-couch.ts` ดัก `/api/**` ทั้งหมด ต้องยกเว้น `/api/couch`
+- [ ] **งานของ devops (นอก repo):** แก้ nginx ของ host บน staging และ production ตาม [SETUP-CENTRAL ขั้น 6](../../couchdb-replication/SETUP-CENTRAL.md) หลัง deploy แอปรุ่นนี้ · จนกว่าจะทำ `/couch/_utils` และ CouchDB ยังเปิดจากภายนอก และเทสต์ใน repo ตรวจแทนไม่ได้
 
 ### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
 
@@ -235,3 +236,12 @@ _(ผลวัดโหลด, แบบของ incidents)_
   | มีการเขียน `registry` 2 ครั้งในช่วงวัด | 625 · 3,418 · 2,269      | 102 · 370 · 433          |
   - ตัวเลข 1 worker ของข้อ 1.3 (p95 18.7) เป็นรอบที่โชคดี ใช้ตัดสินใจไม่ได้ → **เจ้าของโครงการเลือก 2 worker บน central (2027-01-01)** · RAM เพิ่มราว 200 MB
   - ผลข้างเคียง: role `staff` ห้ามเก็บสถานะในหน่วยความจำของ process ตั้งแต่ตอนนี้ ดู [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
+
+- 1.5: nginx ใช้ `proxy_pass http://frontend:3000/api/couch/;` ซึ่งถอดรหัส path ก่อนส่งต่อ เอกสารที่ `_id` มี `/` หรือ `+` จึงใช้ผ่าน `/couch/` ไม่ได้ · config เดิมก็ไม่ได้เหมือนกัน (วัดกับ nginx จริงทั้งสองแบบ) และ `/api/couch` ใช้ได้ จึงไม่ทำ config ให้ซับซ้อนเพื่อแท็บเก่า
+- 1.5: `/couch/` ไม่รับรหัสแบบ Basic แล้ว (gateway ตัด `Authorization`) → งานที่ใช้รหัส admin ต้องไปทาง `/sync/` · staging e2e และ job ลบข้อมูลค้างของ Jenkins ต้องเปลี่ยน URL **ก่อน** devops แก้ nginx
+- 1.5: เก็บ proxy `/couch` ของ Vite ไว้ให้ `frontend/.env` เก่าที่ยังเป็น `PUBLIC_COUCH_PROXY=/couch` ใช้ต่อได้ ลบพร้อมข้อ 4.3
+- 1.5: เทสต์ที่ parse URL ของ CouchDB ต้องใส่ base เอง เพราะ `COUCH_URL` ใน `.env.test` เป็น path (`/api/couch`) ไม่ใช่ URL เต็ม · e2e ใช้ `COUCH_PATH` / `BROWSER_COUCH` จาก `e2e/helpers/couch.ts`
+- 1.5: เวลา e2e ทั้งชุด (943 ข้อ, 1 worker, เครื่องเดียวกัน): ผ่าน `fastapi` 48.0 นาที · ผ่าน `legacy` 43.8 นาที · ต่างกันราว 10% แต่รันอย่างละรอบเดียว และชุด `fastapi` มี 3 ข้อที่ล้มแล้วรอจนหมดเวลา จึงใช้เป็นค่าประมาณเท่านั้น
+- 1.5: e2e ที่ล้ม 58 ข้อเป็นชุดเดียวกันทั้งโค้ดก่อนแก้, `legacy` และ `fastapi` → ไม่ได้เกิดจากงานนี้
+- 1.5: `_changes` ตอบ header ทันทีเมื่อผ่านเส้นทางจริง ตัวส่งต่อใน e2e แบบเดิมกักไว้ 5 วินาที เทสต์ที่พึ่งจังหวะเดิมจึงล้ม (T4-9) แม้ใช้โค้ดก่อนแก้ที่ build ด้วย `/couch`
+- 1.5: ช่องค้นหาผู้รับที่โต๊ะแจกค้างที่ "กำลังค้นหา..." ถ้ารายชื่อจิตอาสามาถึงก่อนผู้พักพิง เป็นบั๊กเดิมที่เห็นชัดขึ้นเมื่อคำขอช้าลง แก้แล้วใน `RecipientSearchPicker.svelte` · สาเหตุ: TanStack แจ้งเฉพาะ field ที่ถูกอ่าน และ `a.isPending || b.isPending` ไม่อ่านตัวหลังเมื่อตัวแรกเป็นจริง · มีรูปแบบนี้อีกราว 40 จุดที่ยังไม่ได้ตรวจทีละจุด ใครย้ายกลุ่มไหนให้ดูจุดนี้ด้วย

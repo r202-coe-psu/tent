@@ -20,6 +20,7 @@ import {
 	deleteCouchUser,
 	couchLogin,
 	COUCH_AUTH,
+	COUCH_BASE,
 	SA_ROLES,
 	SM_SH001_ROLES,
 	STAFF_SH001_ROLES
@@ -220,7 +221,7 @@ test.describe('User Management UI — Delete Flow (real BFF)', () => {
 		// Verify user is actually gone from CouchDB
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(victim)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(victim)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(404);
@@ -264,7 +265,7 @@ test.describe('User Management UI — Delete Flow (real BFF)', () => {
 
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(victim)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(victim)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(404);
@@ -318,7 +319,7 @@ test.describe('User Management UI — Edit Flow (real BFF)', () => {
 		// Verify change in CouchDB
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(target)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(target)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);
@@ -363,7 +364,7 @@ test.describe('User Management UI — Edit Flow (real BFF)', () => {
 
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(target)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(target)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);
@@ -409,7 +410,7 @@ test.describe('User Management UI — Create Flow (real BFF)', () => {
 		// Verify user is actually created in CouchDB
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);
@@ -445,7 +446,7 @@ test.describe('User Management UI — Create Flow (real BFF)', () => {
 
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);
@@ -482,7 +483,7 @@ test.describe('User Management UI — EOC route', () => {
 
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);
@@ -528,7 +529,7 @@ test.describe('User Management UI — Shelter edit (locked)', () => {
 
 		const auth = COUCH_AUTH;
 		const check = await fetch(
-			`http://localhost:5984/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
+			`${COUCH_BASE}/_users/org.couchdb.user:${encodeURIComponent(newUsername)}`,
 			{ headers: { Authorization: auth } }
 		);
 		expect(check.status).toBe(200);

@@ -21,7 +21,7 @@
  * the shelter DB, registry row and users are gone.
  *
  * Tags: `@onsite` + `@critical`. Local: `docker compose up -d`, `pnpm seed:master`, then
- *   pnpm exec vite build --mode test   (PUBLIC_COUCH_PROXY=/couch)
+ *   pnpm exec vite build --mode test
  *   pnpm exec playwright test e2e/evacuee-profile-tabs.test.ts
  */
 import {
@@ -34,6 +34,7 @@ import {
 } from '@playwright/test';
 import {
 	bootstrapAdminSession,
+	COUCH_PATH,
 	couchLogin,
 	couchReq,
 	createCouchUser,
@@ -646,7 +647,7 @@ test.describe('Evacuee profile tabs (own E2E shelter)', { tag: ['@critical', '@o
 				const bitmap = await createImageBitmap(await (await fetch(url)).blob());
 				return [bitmap.width, bitmap.height];
 			},
-			`/couch/${shelterDb()}/${encodeURIComponent(photoId)}/thumb`
+			`${COUCH_PATH}/${shelterDb()}/${encodeURIComponent(photoId)}/thumb`
 		);
 		expect(thumb).toEqual([200, 200]);
 

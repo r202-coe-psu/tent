@@ -329,6 +329,22 @@ async function expectOnHand(page: Page, name: string, qty: number): Promise<void
 	);
 }
 
+/**
+ * Save the open receipt and wait until it is stored. The form empties on submit, and again once the
+ * save succeeds, which clears whatever was typed in between. The toast alone cannot tell: the one of
+ * the receipt before may still be showing.
+ */
+async function saveReceipt(page: Page, sheet: Locator): Promise<void> {
+	const stored = page.waitForResponse(
+		(res) =>
+			res.request().method() !== 'GET' && /\/(stock_ledger(:|%3A)|_bulk_docs)/.test(res.url())
+	);
+	await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
+	await stored;
+	await expect(toast(page, 'กำลังบันทึก...')).toHaveCount(0);
+	await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+}
+
 /** Receive `qty` of a brand-new shelter item, created from the receive form's item picker. */
 async function receiveNewItem(
 	page: Page,
@@ -345,8 +361,7 @@ async function receiveNewItem(
 	await expect(create).toBeHidden();
 	await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill(item.qty);
 	await sheet.getByRole('button', { name: /^7 วัน/ }).click();
-	await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-	await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+	await saveReceipt(page, sheet);
 }
 
 /** `count` active evacuees in `code` — the occupancy the analysis tabs compute from. */
@@ -534,8 +549,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 				sheet.getByRole('button', { name: /สถานที่จัดเก็บ/ }),
 				new RegExp(escapeRegExp(waterShelf))
 			);
-			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+			await saveReceipt(page, sheet);
 
 			await sheet.getByRole('radio', { name: /บริจาคหน้างาน/ }).click();
 			await sheet.locator('#walkin-donor-name').fill(donor);
@@ -544,8 +558,7 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('30');
 			await sheet.getByRole('button', { name: /^6 เดือน/ }).click();
-			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+			await saveReceipt(page, sheet);
 			await closeSheet(page, sheet);
 
 			await expectOnHand(page, WATER, 150);
@@ -828,18 +841,15 @@ test.describe('Supply module journeys', { tag: ['@critical', '@supply'] }, () =>
 			await chooseUnit(page, sheet, 'ขวด');
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('600');
 			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
-			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+			await saveReceipt(page, sheet);
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), rice);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('20');
 			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
-			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+			await saveReceipt(page, sheet);
 			await pickItem(page, sheet.getByPlaceholder('ค้นหา…'), salt);
 			await sheet.getByRole('spinbutton', { name: /จำนวน/ }).fill('200');
 			await sheet.getByRole('button', { name: /^1 ปี/ }).click();
-			await sheet.getByRole('button', { name: 'บันทึกแล้วรับชิ้นถัดไป' }).click();
-			await expect(toast(page, 'รับเข้าแล้ว').last()).toBeVisible();
+			await saveReceipt(page, sheet);
 			await closeSheet(page, sheet);
 			await expectOnHand(page, WATER, 600);
 			await expectOnHand(page, rice, 20);

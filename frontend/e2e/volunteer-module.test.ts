@@ -3,6 +3,7 @@ import {
 	createCouchUser,
 	deleteCouchUser,
 	couchLogin,
+	couchPathOf,
 	SA_ROLES,
 	SM_SH001_ROLES,
 	STAFF_SH001_ROLES
@@ -242,14 +243,7 @@ async function mockVolunteerCouch(
 	const writes: Record<string, unknown>[] = [];
 
 	await page.route('**/*', async (route) => {
-		const requestUrl = new URL(route.request().url());
-		// The app reaches CouchDB through the same-origin proxy (PUBLIC_COUCH_PROXY=/couch,
-		// the default in .env) or directly — strip the proxy prefix so both match. Without it
-		// every request fell through to the real dev CouchDB and the board showed its jobs.
-		const segments = requestUrl.pathname
-			.replace(/^\/couch(?=\/)/, '')
-			.split('/')
-			.filter(Boolean);
+		const segments = (couchPathOf(route.request().url()) ?? '').split('/').filter(Boolean);
 		const dbName = segments[0];
 		if (dbName !== 'registry' && !dbName?.startsWith('shelter_')) {
 			await route.fallback();

@@ -4,7 +4,7 @@
 # OUT_DIR outside the repo; never commit them. Load them with restore-couchdb-to-local.sh.
 #
 # Usage:
-#   PROD_URL=https://prod-host/couch PROD_USER=readonly PROD_PASS=... \
+#   PROD_URL=https://prod-host/sync PROD_USER=readonly PROD_PASS=... \
 #     ./scripts/dump-couchdb.sh [out_dir]      # default: ~/couchdb-dumps
 #
 # Notes:
@@ -13,7 +13,7 @@
 #   - Credentials are URL-encoded, so special characters in passwords are safe.
 set -euo pipefail
 
-: "${PROD_URL:?}" # e.g. https://prod-host/couch
+: "${PROD_URL:?}" # e.g. https://prod-host/sync
 : "${PROD_USER:?}"
 : "${PROD_PASS:?}"
 OUT_DIR="${1:-$HOME/couchdb-dumps}"

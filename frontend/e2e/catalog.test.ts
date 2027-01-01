@@ -1,10 +1,10 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import {
 	createCouchUser,
 	deleteCouchUser,
 	couchLogin,
 	couchReq,
-	COUCH_BASE,
+	routeBrowserCouchThroughApp,
 	SA_ROLES,
 	SM_SH001_ROLES,
 	STAFF_SH001_ROLES
@@ -33,31 +33,6 @@ const SA = {
 };
 
 const sessions: Record<string, string> = {};
-
-const APP_BASE_URL = 'http://localhost:4173';
-
-/** The browser talks to CouchDB directly; send it through the app's same-origin proxy. */
-async function routeBrowserCouchThroughApp(page: Page): Promise<void> {
-	await page.route(`${COUCH_BASE}/**`, async (route) => {
-		const request = route.request();
-		const origin = new URL(request.url());
-		const corsHeaders = {
-			'access-control-allow-origin': APP_BASE_URL,
-			'access-control-allow-credentials': 'true',
-			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-			'access-control-allow-headers':
-				request.headers()['access-control-request-headers'] ?? 'Content-Type, Accept'
-		};
-		if (request.method() === 'OPTIONS') {
-			await route.fulfill({ status: 204, headers: corsHeaders });
-			return;
-		}
-		const response = await route.fetch({
-			url: `${APP_BASE_URL}/couch${origin.pathname}${origin.search}`
-		});
-		await route.fulfill({ response, headers: { ...response.headers(), ...corsHeaders } });
-	});
-}
 
 /** Master data lives in the "สินค้า" tab of the shelter supply page. */
 const CATALOG_URL = '/back-office/supply?tab=catalog';

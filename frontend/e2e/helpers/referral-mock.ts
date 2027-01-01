@@ -8,8 +8,7 @@
  * schema-valid (`referralReadSchema`), otherwise `list()` silently drops rows.
  */
 import type { Page, Route } from '@playwright/test';
-import { COUCH_BASE } from './couch';
-import { appBaseUrl } from './e2e-env';
+import { BROWSER_COUCH, couchPathOf } from './couch';
 
 export const MOCK_SHELTER = 'SH001';
 export const MOCK_DEST = 'SH002';
@@ -91,7 +90,6 @@ export async function mockStaffSession(
 	evacuees: Record<string, unknown>[] = []
 ): Promise<void> {
 	const roles = [`shelter:${shelter}`, 'shelter_manager'];
-	const appBase = appBaseUrl();
 	await page.route(
 		(url) => url.pathname === '/api/v1/auth/me',
 		(route) =>
@@ -108,19 +106,11 @@ export async function mockStaffSession(
 				}
 			})
 	);
-	await page.route(`${COUCH_BASE}/**`, async (route: Route) => {
+	await page.route(BROWSER_COUCH, async (route: Route) => {
 		const req = route.request();
-		const cors = {
-			'access-control-allow-origin': appBase,
-			'access-control-allow-credentials': 'true',
-			'access-control-allow-methods': 'GET, HEAD, POST, PUT, DELETE, OPTIONS',
-			'access-control-allow-headers': 'Content-Type, Accept'
-		};
-		if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-		const path = new URL(req.url()).pathname;
+		const path = couchPathOf(req.url()) ?? '';
 		if (path === '/_session') {
 			return route.fulfill({
-				headers: cors,
 				json: { ok: true, userCtx: { name: MOCK_USER, roles }, info: {} }
 			});
 		}
@@ -128,15 +118,13 @@ export async function mockStaffSession(
 			// Long-poll: hold the request open like CouchDB does, instead of spinning.
 			await new Promise((resolve) => setTimeout(resolve, 5000));
 			return route.fulfill({
-				headers: cors,
 				json: { results: [], last_seq: 'now', pending: 0 }
 			});
 		}
 		if (req.method() === 'POST' && path.endsWith('/_find')) {
-			return route.fulfill({ headers: cors, json: findResponse(req.postDataJSON(), evacuees) });
+			return route.fulfill({ json: findResponse(req.postDataJSON(), evacuees) });
 		}
 		return route.fulfill({
-			headers: cors,
 			json: couchReadResponse(path, new URL(req.url()).searchParams, evacuees)
 		});
 	});

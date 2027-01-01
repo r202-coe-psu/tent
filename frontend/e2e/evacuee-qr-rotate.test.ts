@@ -27,7 +27,7 @@
  * `ALLOW_REMOTE_WRITES=true`; skipped (read-only) otherwise.
  *
  * Local: `docker compose up -d`, `pnpm seed:master`, then
- *   PUBLIC_COUCH_PROXY=/couch pnpm exec vite build --mode test
+ *   pnpm exec vite build --mode test
  *   PLAYWRIGHT_TEST_BASE_URL=http://localhost:4191 pnpm exec playwright test e2e/evacuee-qr-rotate.test.ts
  */
 import { test, expect, type Browser, type Page } from '@playwright/test';

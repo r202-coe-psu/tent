@@ -117,11 +117,11 @@ Never bypass the hooks (`--no-verify`, `LEFTHOOK=0`) — see the Strict Rule in 
 ### Mental model (read this first)
 
 The app is **remote-first**: today the browser talks to CouchDB over HTTP through the same-origin
-`/couch` proxy, using the user's login cookie. There is **no PouchDB** and **no local database** on
-the device.
+`/api/couch` of the Node server, using the user's login cookie. There is **no PouchDB** and **no
+local database** on the device.
 
 ```
-Today:   Browser  →  /couch  →  CouchDB central   (normal path)
+Today:   Browser  →  Node /api/couch  →  CouchDB central   (normal path)
 Target:  Browser  →  Node (forwards only)  →  FastAPI staff  →  CouchDB   (not built yet)
 ```
 
@@ -308,7 +308,7 @@ database access, no CouchDB admin credential (only exception: the temporary `leg
 | Public data from MongoDB (§4.2)                     | FastAPI module + forwarding `src/routes/api/public/v1/**/+server.ts`     | `/api/public/v1/occupants` |
 | CouchDB views, or ops beyond the user's own session | FastAPI `staff` — **not built yet: stop and ask**                        | shelter provisioning       |
 
-`$lib/db/` goes to `/couch` with the session cookie today and will go through Node → FastAPI `staff`.
+`$lib/db/` goes to Node `/api/couch` with the session cookie today and will go through Node → FastAPI `staff`.
 
 **Simple rule:** if a normal logged-in shelter user can do it in the UI, implement it in
 `*.remote.ts` through `$lib/db/`, so the path can be switched in one place. Existing `+server.ts`
@@ -322,7 +322,7 @@ copy them as a pattern.
 สถาปัตยกรรมเป็น **remote-first**. Treat these as load-bearing:
 
 - **Writes go to the active endpoint directly** (no local write queue, no PouchDB). Priority:
-  central CouchDB first (via `/couch` proxy), edge CouchDB on LAN only when WAN/central is
+  central CouchDB first (via `/api/couch`), edge CouchDB on LAN only when WAN/central is
   unreachable.
 - **Disconnected = status-only.** If both central and edge are unreachable, there is no read-only
   local cache. HTTP retries automatically 3 times, then `endpointStore` marks `disconnected` and
@@ -368,7 +368,7 @@ CouchDB _changes (longpoll)  →  eventChannel.emit()  →  subscribeDataChanges
 ```
 
 1. `(protected)/+layout.svelte` calls `startStaffCouchSync(queryClient)` — probe + one long-poll
-   per database + feature live queries. Public SPA routes never open `/couch`.
+   per database + feature live queries. Public SPA routes never open `/api/couch`.
 2. Each feature exports `startXxxLiveQuery(queryClient)` that calls `subscribeDataChanges` and
    maps `docType` → TanStack Query keys to invalidate. Register it on `STAFF_LIVE_QUERY_STARTERS`.
 3. After your own mutation succeeds, the invalidation from step 2 also covers your UI — you do
@@ -381,7 +381,7 @@ feature with live lists.
 
 Public SPA routes at `/` (family search, shelter directory, …; legacy `/public/*` redirects) are **not** CouchDB session
 traffic. Staff CouchDB `_changes` / live-query subscribers start only via `startStaffCouchSync`
-from `(protected)/+layout.svelte` so a leftover staff session never opens `/couch` on public pages.
+from `(protected)/+layout.svelte` so a leftover staff session never opens `/api/couch` on public pages.
 Contract: [`docs/data/api-contract.md`](../docs/data/api-contract.md) §5 +
 [`docs/data/couchdb-mongodb-sync.md`](../docs/data/couchdb-mongodb-sync.md).
 
@@ -437,8 +437,8 @@ Coding patterns (client wrappers, mappers, query keys): **`CONVENTIONS.md` §12*
 - The `src/routes/api/**` `+server.ts` endpoints run on the Node server in **both dev and production**
   (existing ones hold the admin secret; new ones only forward). They are marked `prerender = false`
   so they stay dynamic. See §3.3 for when you actually need one.
-- Keep CouchDB same-origin in dev via the Vite `/couch` proxy (`PUBLIC_COUCH_PROXY`) so the session
-  cookie is first-party — don't hardcode absolute CouchDB URLs in feature code.
+- Keep CouchDB same-origin (`PUBLIC_COUCH_PROXY=/api/couch`, served by Node) so the session cookie is
+  first-party — don't hardcode absolute CouchDB URLs in feature code.
 - Public FastAPI is **BFF-only** (CR-063): browser → `/api/public/v1/*` → FastAPI with
   `FASTAPI_INTERNAL_URL` + `EXTERNAL_API_SECRET`. Don't hardcode `http://localhost:9000`
   in feature code. External agencies use `/external/v1` + API key.
