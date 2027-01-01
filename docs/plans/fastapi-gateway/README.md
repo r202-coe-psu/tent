@@ -86,12 +86,13 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 4. **หนึ่งข้อในเช็กลิสต์ = หนึ่ง commit ขึ้นไป** และโค้ดเดิมยังอยู่จนถึงขั้น 04
 5. **ปิดไว้ก่อน:** โค้ดใหม่เริ่มด้วยค่า `legacy` แล้วเปลี่ยนค่าเริ่มต้นเป็น `fastapi` ใน commit แยก
 6. ห้ามข้าม hook (`--no-verify`, `LEFTHOOK=0`) และห้ามปิดเทสต์เพื่อให้ผ่าน
+7. **จบแต่ละขั้นให้อัปเดต `CLAUDE.md`** ว่าอะไรใช้ได้แล้ว · ห้ามเขียนสิ่งที่ยังไม่เสร็จเหมือนใช้ได้แล้ว
 
 ## ขั้น 0 — ก่อนเขียนโค้ด
 
 - [ ] เจ้าของโครงการอนุมัติ CR → รันเลขจาก `docs/changes/_index.md` บน `develop` → ย้ายไฟล์ไป `docs/changes/01-core/CR-NNN-<slug>.md` → `status: approved` → เพิ่มแถวใน `_index.md` → แก้ลิงก์ใน ADR-0004 และแผนชุดนี้
 - [ ] ADR-0004 เปลี่ยนเป็น `accepted`
-- [ ] แก้ spec ที่ขัดกันตามรายการ `affects` ของ CR ก่อนโค้ด: `api-contract.md` §1 §2 §6, `data-model.md` §1 §6, `CLAUDE.md`, `frontend/CONTRIBUTING.md` §3 §4, `frontend/CONVENTIONS.md`
+- [ ] แก้ spec ที่ขัดกันตามรายการ `affects` ของ CR ก่อนโค้ด: `api-contract.md` §1 §2 §6, `data-model.md` §1 §6 · คู่มือ (`CLAUDE.md`, `CONTRIBUTING.md`, `CONVENTIONS.md`) แก้ในข้อ 1.0
 - [ ] อายุ session 24 → 8 ชั่วโมง (`28800`): `couchdb-session-example.ini`, `couchdb-edge-example.ini`, `AUTH_SESSION_MAX_AGE_SEC` ใน `frontend/src/lib/server/google-oauth.ts` · ไฟล์จริงบนเครื่อง (`couchdb-session.ini`, `couchdb-edge.ini`) ไม่อยู่ใน repo ต้องแก้เองแล้ว restart CouchDB
 - [ ] อัปเดต Vite ใน `frontend/` จาก 8.1.0 เป็น 8.1.7 ขึ้นไป (CVE-2026-140097 กระทบ dev server ที่เปิดออกเครือข่าย และ `pnpm dev` ใช้ `--host 0.0.0.0`) ระหว่างยังไม่อัปเดตให้รัน `pnpm exec vite dev`
 
@@ -115,7 +116,7 @@ cd frontend && pnpm exec svelte-kit sync && pnpm test:contract
 
 คำสั่งเริ่มงานสำหรับ Claude ในเครื่อง
 
-> อ่าน `docs/plans/fastapi-gateway/README.md` และ `01-gateway.md` แล้วทำข้อ 1.1 ให้ผ่านเกณฑ์ของข้อนั้น commit แล้วหยุดให้ตรวจ
+> อ่าน `docs/plans/fastapi-gateway/README.md` และ `01-gateway.md` แล้วทำข้อ 1.0 ให้ผ่านเกณฑ์ของข้อนั้น commit แล้วหยุดให้ตรวจ
 
 ## สิ่งที่ตัดสินใจแล้ว
 

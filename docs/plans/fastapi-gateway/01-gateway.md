@@ -29,6 +29,15 @@ updated: 2027-01-01
 
 ## งาน
 
+### 1.0 ปรับ `CLAUDE.md` ก่อนเขียนโค้ด
+
+Claude อ่านไฟล์นี้ทุก session และกติกาเดิมขัดกับแผน ถ้าไม่แก้ก่อน งานขั้นนี้จะถูกเขียนตามสถาปัตยกรรมเก่า
+
+- [ ] เพิ่มหัวข้อ "กำลังย้ายสถาปัตยกรรม" ไว้ต้นไฟล์: เส้นทางเป้าหมาย, ลิงก์แผนและ CR, ขั้นที่ทำอยู่ · เขียนแยกให้ชัดว่าอะไรใช้ได้แล้ว อะไรยังเป็นเป้าหมาย
+- [ ] กติกาสำหรับโค้ดใหม่: route ใน Node ใช้ส่งต่ออย่างเดียว ห้ามเพิ่มโค้ดที่ใช้รหัส admin ใน `frontend/src/lib/server` หรือ `routes/api` · ระบุว่าข้อนี้ชนะ skill เดิมที่ยังสอนให้ใช้ `couch-admin.ts` (แก้ skill ในข้อ 4.6)
+- [ ] แก้ข้อที่ขัด: ตาราง "Two data planes", "No browser → FastAPI gateway", "browser talks to CouchDB directly", "Admin credentials … `src/routes/api/**`"
+- [ ] `frontend/CONTRIBUTING.md` §3 §4 และ `frontend/CONVENTIONS.md` ให้ตรงกัน เพราะ `CLAUDE.md` ระบุว่าสองไฟล์นี้ชนะเมื่อขัดกัน
+
 ### 1.1 Role, profile และทะเบียนโมดูล (FR-3, 4, 9–12)
 
 - [ ] `core/config.py`: เพิ่ม `API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`, `MODULE_ROUTES`
@@ -139,8 +148,17 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 - [ ] ตัด WAN แล้วทดสอบ: login, ลงทะเบียน, จัดโซน, แจกจ่าย, ครัว, kiosk ทำได้เท่าเดิม · ต่อ WAN แล้วข้อมูลขึ้น central ครบ
 - [ ] `docs/couchdb-replication/SETUP-EDGE.md`: เพิ่ม `fastapi-staff` และค่าใหม่ใน `.env`
 
+### 1.9 ปรับ README ตามของที่รันได้จริง
+
+ทำท้ายขั้น เพราะชื่อ service, พอร์ต และคำสั่งเพิ่งนิ่งตอนนี้
+
+- [ ] `README.md`: แผนภาพ topology, tech stack, รายชื่อ service, วิธีรัน `fastapi-staff` · ลบคำแนะนำให้ nginx proxy `/public-api/` ซึ่งขัดกับ CR-063 อยู่ก่อนแล้ว
+- [ ] `frontend/README.md`: `PUBLIC_COUCH_PROXY` และเส้นทาง `/couch` · `backend/README.md`: สอง role และทะเบียนโมดูล
+- [ ] `CLAUDE.md`: คำสั่งรัน และย้ายสิ่งที่เสร็จแล้วจาก "เป้าหมาย" เป็น "ใช้ได้แล้ว"
+
 ## จบขั้น A เมื่อ
 
+- [ ] คนที่เพิ่ง clone ทำตาม `README.md` แล้วเปิดหน้าเจ้าหน้าที่ผ่าน `fastapi-staff` ได้
 - [ ] `pnpm test:contract` ผ่านทั้งเส้นเดิม, ผ่าน FastAPI ตรง และผ่าน Node
 - [ ] DevTools ของหน้าเจ้าหน้าที่ไม่มีคำขอไป `/couch/` และ `/couch/_utils` เข้าไม่ได้จากภายนอก
 - [ ] `central` และ `edge` เริ่มทำงานได้ด้วย compose ของตัวเอง และ edge ไม่มี MongoDB

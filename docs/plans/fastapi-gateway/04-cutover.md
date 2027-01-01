@@ -58,7 +58,8 @@ updated: 2027-01-01
 
 ### 4.6 เอกสาร
 
-- [ ] `SETUP-EDGE.md`, `SETUP-CENTRAL.md`, `data-model.md` §1, `api-contract.md` §1, `security-rbac-bestpractices` และ `couchdb-bestpractices` skill, `CLAUDE.md`
+- [ ] `SETUP-EDGE.md`, `SETUP-CENTRAL.md`, `data-model.md` §1, `api-contract.md` §1, skill 4 ตัวใน `frontend/.agents/skills/` (และต้นฉบับใน `docs/skills/`) ที่อ้าง `couch-admin.ts` หรือเรียก `/couch` (`couchdb-bestpractices`, `security-rbac-bestpractices`, `project-structure-architecture`, `pr-code-review`)
+- [ ] `CLAUDE.md` และ README ทุกไฟล์: เอาข้อความของ route เดิมใน Node ออก · หัวข้อ "กำลังย้ายสถาปัตยกรรม" เหลือเฉพาะขั้น C
 
 ## ตรวจรับ (ตรงกับ Acceptance ข้อ 2–6 ของ CR)
 
