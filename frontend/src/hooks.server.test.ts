@@ -9,7 +9,11 @@ const publicEnv = vi.hoisted(() => ({
 vi.mock('$env/dynamic/public', () => ({ env: publicEnv }));
 
 const privateEnv = vi.hoisted(
-	() => ({ MODULE_ROUTES: 'couch=legacy,incidents=legacy' }) as Record<string, string | undefined>
+	() =>
+		({ MODULE_ROUTES: 'couch=legacy,incidents=legacy', DEPLOY_PROFILE: 'central' }) as Record<
+			string,
+			string | undefined
+		>
 );
 vi.mock('$env/dynamic/private', () => ({ env: privateEnv }));
 
@@ -41,6 +45,14 @@ describe('hooks.server', () => {
 		});
 
 		expect(response.headers.get('Permissions-Policy')).toBe('geolocation=(self)');
+	});
+
+	it('stops the server when DEPLOY_PROFILE is wrong', async () => {
+		vi.resetModules();
+		privateEnv.DEPLOY_PROFILE = 'egde';
+		await expect(import('./hooks.server')).rejects.toThrow('DEPLOY_PROFILE');
+		privateEnv.DEPLOY_PROFILE = 'central';
+		vi.resetModules();
 	});
 
 	describe('MODULE_ROUTES', () => {

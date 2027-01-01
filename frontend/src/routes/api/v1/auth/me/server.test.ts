@@ -36,6 +36,7 @@ describe('/api/v1/auth/me +server', () => {
 		vi.clearAllMocks();
 		delete mockEnv.MFA_STEPUP_ENABLED;
 		delete mockEnv.EDGE_MODE;
+		delete mockEnv.DEPLOY_PROFILE;
 	});
 
 	it('returns 401 when unauthenticated', async () => {
@@ -106,12 +107,14 @@ describe('/api/v1/auth/me +server', () => {
 	});
 
 	it.each([
-		['first_pet', undefined, true],
-		['birth_province', undefined, false],
+		['first_pet', {}, true],
+		['birth_province', {}, false],
+		['birth_province', { DEPLOY_PROFILE: 'central' }, false],
 		// `_users` is read-only at the edge, so the setup page could never be completed there.
-		['birth_province', 'true', true]
-	])('question %s with EDGE_MODE=%s → has_security_question %s', async (id, edge, expected) => {
-		mockEnv.EDGE_MODE = edge;
+		['birth_province', { EDGE_MODE: 'true' }, true],
+		['birth_province', { DEPLOY_PROFILE: 'edge' }, true]
+	])('question %s with env %j → has_security_question %s', async (id, edgeEnv, expected) => {
+		Object.assign(mockEnv, edgeEnv);
 		mockGetSession.mockResolvedValueOnce({ name: 'staff01', roles: ['shelter:SH001'] });
 		mockAdminRaw.mockResolvedValueOnce({
 			status: 200,

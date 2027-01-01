@@ -1,7 +1,7 @@
-# Env
-.env
-.env.*
-!.env.example
+# Env, in every folder: FastAPI reads backend/.env* by itself, so a copied one would configure the container
+**/.env
+**/.env.*
+!**/.env.example
 
 # Deployment data
 deployment/

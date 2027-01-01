@@ -145,10 +145,10 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.8 Edge (FR-17–19, 23)
 
-- [ ] `isEdgeMode()` อ่าน `DEPLOY_PROFILE=edge` ก่อน แล้วค่อย `EDGE_MODE` · เทสต์เดิมของ CR-171 ต้องผ่านทั้งสองแบบ
+- [x] `isEdgeMode()` อ่าน `DEPLOY_PROFILE=edge` ก่อน แล้วค่อย `EDGE_MODE` · เทสต์เดิมของ CR-171 ต้องผ่านทั้งสองแบบ
 - [ ] ตรวจตารางโมดูลใน CR กับการใช้งานจริงที่เครื่อง edge ทดสอบ แล้วแก้ทะเบียนกับ CR ให้ตรงกัน
 - [ ] ตัด WAN แล้วทดสอบ: login, ลงทะเบียน, จัดโซน, แจกจ่าย, ครัว, kiosk ทำได้เท่าเดิม · ต่อ WAN แล้วข้อมูลขึ้น central ครบ
-- [ ] `docs/couchdb-replication/SETUP-EDGE.md`: เพิ่ม `fastapi-staff` และค่าใหม่ใน `.env`
+- [x] `docs/couchdb-replication/SETUP-EDGE.md`: เพิ่ม `fastapi-staff` และค่าใหม่ใน `.env`
 
 ### 1.9 ปรับ README ตามของที่รันได้จริง
 
@@ -283,3 +283,13 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.7: คำตอบใต้ `/api/v1/` ไม่ส่ง `Set-Cookie` ต่ออายุ session ของ CouchDB ต่อ วันนี้ `_changes` บน `/api/couch` ต่ออายุให้ ต้องแก้ก่อนลบ `/api/couch` ในขั้นสุดท้าย
 - 1.7: 404, 405 และ 422 ที่ FastAPI ตอบเองใต้ `/api/v1/` ใช้รูป `{ error: { code, message } }` แล้ว path อื่นเหมือนเดิม · ส่วน 500 ที่ไม่ได้ดักไว้ยังเป็นข้อความเปล่า หน้าเว็บอ่านเป็น "ต่อไม่ได้"
 - 1.7: `incidents` เป็น `fastapi` โดยค่าเริ่มต้นแล้ว · server ที่ตั้งแค่ `MODULE_ROUTES=couch=legacy` จึงยังต้องมี `FASTAPI_STAFF_URL` ไม่อย่างนั้นไม่เริ่มทำงาน ถ้าจะไม่ใช้ FastAPI `staff` เลยต้องใส่ `couch=legacy,incidents=legacy`
+- 1.8: `isEdgeMode()` เป็นจริงเมื่อ `DEPLOY_PROFILE=edge` **หรือ** `EDGE_MODE=true` สองค่าขัดกันถือว่าเป็น edge เพราะปฏิเสธการแก้บัญชีผู้ใช้เห็นทันที แต่ถ้าเขียนที่ edge บัญชีจะชนกันจน login ไม่ได้ · server ที่ build แล้วไม่เริ่มทำงานเมื่อ `DEPLOY_PROFILE` ว่างหรือสะกดผิด (ว่างได้ถ้ามี `EDGE_MODE=true`) จึงกระทบ `vite preview` และ `node build` ที่รันเองด้วย
+- 1.8: **ตัด WAN แบบจำลอง** (central + edge ด้วย compose จริงสองชุดบนเครื่องเดียว): login, ลงทะเบียน, จัดโซน, แจกจ่าย, ครัว, แจ้งเหตุ และ route ของ kiosk (ยกเว้น PIN เจ้าหน้าที่) ใช้ได้ · ต่อ WAN แล้ว 83 เอกสารขึ้น central ใน 6 วินาที revision ตรงกัน · ยังไม่ได้ทดสอบ: เครื่อง edge จริง, ตู้ kiosk จริง, เครื่องอ่านบัตร, ThaID, เครื่องพิมพ์
+- 1.8: บั๊กเดิมที่เจอ: ช่องค้นหาที่จุดลงทะเบียน (Station 1) หมุนไม่หยุดเมื่อคิวจาก central เรียกไม่ได้ ที่ edge จึงลงทะเบียนไม่ได้ แก้แล้วใน `station1-intake-search.svelte` เป็นรูปแบบ `a.isFetching || b.isFetching` เดียวกับข้อ 1.5
+- 1.8: ทะเบียนตรงกับตารางใน CR แล้ว แต่หลายงานที่ CR ให้เป็น central เท่านั้นไม่มีโมดูล จึงยังเปิดใช้ได้ที่ edge · **รอเจ้าของงานตัดสิน:**
+  - ส่งต่อผู้ป่วยและย้ายศูนย์: เปิดหน้าแล้ว edge สร้าง `central_ops` ของตัวเอง ซึ่งไม่ขึ้น central
+  - แก้ข้อมูลศูนย์และประกาศ: CR ให้อ่านอย่างเดียว แต่ route ใน Node ใช้รหัส admin จึงเขียนได้ และไม่ขึ้น central
+  - kiosk: edge เขียนเวลาใช้งานล่าสุดลง `registry` ทำให้ปิดตู้ที่ central แล้ว edge ยังใช้ได้ · PIN เจ้าหน้าที่ใช้ไม่ได้ เพราะ `scanner_secrets` ไม่ถูกส่งลงมา
+  - เครื่องพิมพ์, บริจาคของ, จิตอาสา, นำเข้า/ปิดศูนย์, audit log และเมนู `/system-management` ยังแสดงที่ edge
+- 1.8: สร้าง container ใหม่ด้วย `up -d` แล้วต้อง `restart nginx` ด้วย ไม่อย่างนั้น nginx ชี้ที่อยู่เดิมและตอบ 502
+- 1.8: `.dockerignore` เดิมกันแค่ `.env` ที่ root ทำให้ `backend/.env` ติดเข้าไปใน image · แก้เป็น `**/.env` แล้ว image ที่ build ก่อนหน้านี้บนเครื่องที่มีไฟล์นี้ควร build ใหม่

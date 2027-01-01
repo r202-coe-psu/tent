@@ -21,12 +21,13 @@ function post() {
 	return POST({ request } as Parameters<typeof POST>[0]);
 }
 
-describe('POST /api/v1/users — EDGE_MODE (CR-171 FR-13)', () => {
+describe('POST /api/v1/users — edge mode (CR-171 FR-13)', () => {
 	let adminRaw: ReturnType<typeof vi.spyOn>;
 
 	beforeEach(() => {
 		vi.restoreAllMocks();
 		delete env.EDGE_MODE;
+		delete env.DEPLOY_PROFILE;
 		env.COUCHDB_ADMIN_URL = 'http://admin:pw@couchdb:5984';
 		vi.spyOn(couchAdmin, 'authorizeUserWrite').mockResolvedValue({
 			name: 'sa',
@@ -38,15 +39,21 @@ describe('POST /api/v1/users — EDGE_MODE (CR-171 FR-13)', () => {
 			.mockResolvedValue({ status: 404, data: { error: 'not_found' } });
 	});
 
-	it('answers 403 with the read-only message and writes nothing when on', async () => {
-		env.EDGE_MODE = 'true';
-		const res = await post();
-		expect(res.status).toBe(403);
-		expect(await res.json()).toMatchObject({
-			error: { code: 'FORBIDDEN', message: EDGE_USERS_READONLY_MESSAGE }
-		});
-		expect(adminRaw).not.toHaveBeenCalled();
-	});
+	it.each([
+		['EDGE_MODE', 'true'],
+		['DEPLOY_PROFILE', 'edge']
+	])(
+		'answers 403 with the read-only message and writes nothing with %s=%s',
+		async (name, value) => {
+			env[name] = value;
+			const res = await post();
+			expect(res.status).toBe(403);
+			expect(await res.json()).toMatchObject({
+				error: { code: 'FORBIDDEN', message: EDGE_USERS_READONLY_MESSAGE }
+			});
+			expect(adminRaw).not.toHaveBeenCalled();
+		}
+	);
 
 	it('does not answer the read-only 403 when off (central)', async () => {
 		const res = await post();

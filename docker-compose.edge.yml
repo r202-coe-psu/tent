@@ -164,7 +164,8 @@ services:
       # node:cluster workers for BFF/SPA (clamped to CPUs)
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # CR-171 FR-13: _users replicates central → edge only; BFF rejects every _users write here.
-      # Central leaves EDGE_MODE unset (= off). Do not make this configurable per edge.
+      # DEPLOY_PROFILE=edge below says the same; either one is enough (edge-mode.ts). Do not make these
+      # configurable per edge.
       EDGE_MODE: 'true'
       # Staff calls (FastAPI role staff) and the migration flags; MODULE_ROUTES must equal the value
       # fastapi-staff gets

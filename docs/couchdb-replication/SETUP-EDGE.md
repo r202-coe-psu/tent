@@ -3,15 +3,15 @@
 คู่มือนี้ใช้กับ **เครื่อง edge เท่านั้น** (mini PC ที่ศูนย์) ทำตามขั้น 1 → 8 ตามลำดับ และตรวจให้ผ่านก่อนไปขั้นถัดไป ·
 หลักการและเหตุผลของการออกแบบอยู่ที่ [README.md §2](README.md)
 
-> **edge ทำอะไร:** เป็น CouchDB + แอป staff (SPA) ที่ศูนย์ ถือสำเนาข้อมูลของศูนย์ตัวเอง
+> **edge ทำอะไร:** เป็น CouchDB + แอป staff (Node) + FastAPI role `staff` ที่ศูนย์ ถือสำเนาข้อมูลของศูนย์ตัวเอง
 > **เป็นฝ่ายเปิด connection ไปหา central** แล้วดึง/ส่งข้อมูลด้วย job ใน `_replicator` — ตอน WAN ขาด staff ยังใช้งานบน LAN ได้
-> ไม่มี FastAPI / MongoDB / worker (public plane อยู่ที่ central เท่านั้น — CR-064 OD-1)
+> ไม่มี FastAPI role `public` / MongoDB / worker (public plane อยู่ที่ central เท่านั้น — CR-064 OD-1)
 
 > **ก่อนเริ่มต้องได้จาก central 4 ค่า:** `SYNC_URL` · `SHELTER_CODE` (ตัวใหญ่ เช่น `SH001`) · `EDGE_REPL_USER` · `EDGE_REPL_PASSWORD`
 > ผู้ดูแล central เป็นคนสร้างและส่งให้ — วิธีสร้างอยู่ที่ [SETUP-CENTRAL.md "ค่าที่ต้องส่งให้ฝั่ง edge"](SETUP-CENTRAL.md#ค่าที่ต้องส่งให้ฝั่ง-edge)
 > `EDGE_REPL_*` เป็นบัญชีของศูนย์นี้เท่านั้น **ไม่ใช่ central admin** (รหัสแสดงครั้งเดียว ถ้าหายต้องขอชุดใหม่)
 >
-> **เครื่อง edge ต้องมี:** Docker + Docker Compose, git, curl, python3 (`docker compose version`) · internet (build frontend ครั้งแรก + pull image) ·
+> **เครื่อง edge ต้องมี:** Docker + Docker Compose, git, curl, python3 (`docker compose version`) · internet (build image ครั้งแรก + pull image) ·
 > port `80` ว่าง (หรือเลือก port อื่นใน `EDGE_HTTP_PORT` — `ss -ltn | grep ':80 '`)
 
 ตัวอย่างในคู่มือใช้ศูนย์ `SH001` (DB `shelter_sh001`, job `sh001_pull`) — **เปลี่ยนเป็นรหัสศูนย์จริงทุกจุด**
@@ -47,13 +47,13 @@ cd tent
 
 **เพื่ออะไร:** ได้ compose, nginx, config และสคริปต์ที่ edge ใช้ (อยู่ที่ root ของ repo):
 
-| ไฟล์                                                         | หน้าที่                                                                     |
-| ------------------------------------------------------------ | --------------------------------------------------------------------------- |
-| [`docker-compose.edge.yml`](../../docker-compose.edge.yml)   | stack ของ edge: `couchdb`, `couchdb-init`, `edge-init`, `frontend`, `nginx` |
-| [`nginx-edge/default.conf`](../../nginx-edge/default.conf)   | nginx ของ edge: SPA + `/couch`                                              |
-| [`couchdb-edge-example.ini`](../../couchdb-edge-example.ini) | config CouchDB ของ edge (copy เป็น `couchdb-edge.ini`)                      |
-| [`.env.edge.example`](../../.env.edge.example)               | ตัวอย่าง env (copy เป็น `.env`)                                             |
-| [`scripts/edge-init.sh`](../../scripts/edge-init.sh)         | สร้าง DB, `_security`, guard และ replication job                            |
+| ไฟล์                                                         | หน้าที่                                                                                                       |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| [`docker-compose.edge.yml`](../../docker-compose.edge.yml)   | stack ของ edge: `couchdb`, `couchdb-init`, `edge-init`, `edge-watchdog`, `fastapi-staff`, `frontend`, `nginx` |
+| [`nginx-edge/default.conf`](../../nginx-edge/default.conf)   | nginx ของ edge: ส่งทุกอย่างให้ Node · ปิด `/couch/_utils`                                                     |
+| [`couchdb-edge-example.ini`](../../couchdb-edge-example.ini) | config CouchDB ของ edge (copy เป็น `couchdb-edge.ini`)                                                        |
+| [`.env.edge.example`](../../.env.edge.example)               | ตัวอย่าง env (copy เป็น `.env`)                                                                               |
+| [`scripts/edge-init.sh`](../../scripts/edge-init.sh)         | สร้าง DB, `_security`, guard และ replication job                                                              |
 
 **ตรวจว่าผ่าน:** `ls docker-compose.edge.yml .env.edge.example couchdb-edge-example.ini` เจอครบทั้ง 3 ไฟล์
 
@@ -109,21 +109,34 @@ grep -c 'CENTRAL_REPL' .env                                                     
 timedatectl    # ต้องเห็น System clock synchronized: yes และ NTP service: active
 ```
 
-| ตัวแปร                                  | Lab (ตัวอย่าง)                                | จริง                        | ใช้ทำอะไร                                                                                                                                                                                                                                                                                                   |
-| --------------------------------------- | --------------------------------------------- | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `COUCHDB_USER` / `COUCHDB_PASSWORD`     | `admin` / รหัสใหม่                            | เหมือนกัน                   | admin ของ CouchDB ที่ edge — **คนละรหัสกับ central**                                                                                                                                                                                                                                                        |
-| `SHELTER_CODE`                          | `SH001`                                       | รหัสศูนย์นี้                | กำหนด DB `shelter_<code>`, role `shelter:<CODE>`, ชื่อ job · **ตรวจให้ถูก** ต้องตรงกับศูนย์ที่ `EDGE_REPL_USER` ถูกสร้างให้ (role `repl:<CODE>`) — ไม่ตรง `edge-init` จะ `FAILED`                                                                                                                           |
-| `SYNC_URL`                              | `http://172.30.91.220:5984`                   | `https://<domain>/sync`     | ที่อยู่ central · แบบจริงเป็น path บน domain ของแอป ตอน cutover (LAN DNS ชี้ domain แอปมาที่ edge) job จะล้มจนกว่า cutback ดู "ตอน cutover / cutback"                                                                                                                                                       |
-| `EDGE_REPL_USER` / `EDGE_REPL_PASSWORD` | `repl_sh001_<8 ตัว hex>` / รหัสที่สคริปต์แสดง | เหมือนกัน                   | ใช้กับ**ทุก job** ฝั่ง central (`registry`, `catalog`, `shelter_*`, `edge_users_<code>`) · **ห้ามใส่ central admin และห้ามใส่บัญชีล็อกอินแอป** (`edge-init` เช็ก `_session`: ต้องมี role `repl:<CODE>` และไม่เป็น `_admin` ไม่ผ่าน = `FAILED`) · ตัวแปรเดิม `CENTRAL_REPL_*` เลิกใช้แล้ว ให้ลบออกจาก `.env` |
-| `PUBLIC_ORIGIN`                         | `http://<IP ของ edge>`                        | domain แอป (เหมือน central) | URL ที่ browser เปิด · ฝังตอน build frontend                                                                                                                                                                                                                                                                |
-| `EDGE_LAN_IP`                           | `<IP ของ edge ใน LAN>`                        | เหมือนกัน                   | IP ที่ nginx ของ edge รับ — ไม่ใช้ `0.0.0.0` เพื่อไม่เปิดออก WAN                                                                                                                                                                                                                                            |
-| `EDGE_HTTP_PORT`                        | `80`                                          | `80`                        | port ของ nginx                                                                                                                                                                                                                                                                                              |
-| `EDGE_COUCHDB_PORT`                     | (ไม่ต้องใส่ = 5984)                           | เหมือนกัน                   | admin port ของ CouchDB — bind `127.0.0.1` เท่านั้น                                                                                                                                                                                                                                                          |
-| `FRONTEND_IMAGE`                        | (ว่าง = build เอง)                            | ถ้ามี image แล้วใส่ชื่อ     | ข้ามการ build frontend                                                                                                                                                                                                                                                                                      |
+| ตัวแปร                                      | Lab (ตัวอย่าง)                                | จริง                                         | ใช้ทำอะไร                                                                                                                                                                                                                                                                                                   |
+| ------------------------------------------- | --------------------------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `COUCHDB_USER` / `COUCHDB_PASSWORD`         | `admin` / รหัสใหม่                            | เหมือนกัน                                    | admin ของ CouchDB ที่ edge — **คนละรหัสกับ central**                                                                                                                                                                                                                                                        |
+| `SHELTER_CODE`                              | `SH001`                                       | รหัสศูนย์นี้                                 | กำหนด DB `shelter_<code>`, role `shelter:<CODE>`, ชื่อ job · **ตรวจให้ถูก** ต้องตรงกับศูนย์ที่ `EDGE_REPL_USER` ถูกสร้างให้ (role `repl:<CODE>`) — ไม่ตรง `edge-init` จะ `FAILED`                                                                                                                           |
+| `SYNC_URL`                                  | `http://172.30.91.220:5984`                   | `https://<domain>/sync`                      | ที่อยู่ central · แบบจริงเป็น path บน domain ของแอป ตอน cutover (LAN DNS ชี้ domain แอปมาที่ edge) job จะล้มจนกว่า cutback ดู "ตอน cutover / cutback"                                                                                                                                                       |
+| `EDGE_REPL_USER` / `EDGE_REPL_PASSWORD`     | `repl_sh001_<8 ตัว hex>` / รหัสที่สคริปต์แสดง | เหมือนกัน                                    | ใช้กับ**ทุก job** ฝั่ง central (`registry`, `catalog`, `shelter_*`, `edge_users_<code>`) · **ห้ามใส่ central admin และห้ามใส่บัญชีล็อกอินแอป** (`edge-init` เช็ก `_session`: ต้องมี role `repl:<CODE>` และไม่เป็น `_admin` ไม่ผ่าน = `FAILED`) · ตัวแปรเดิม `CENTRAL_REPL_*` เลิกใช้แล้ว ให้ลบออกจาก `.env` |
+| `PUBLIC_ORIGIN`                             | `http://<IP ของ edge>`                        | domain แอป (เหมือน central)                  | URL ที่ browser เปิด · ฝังตอน build frontend                                                                                                                                                                                                                                                                |
+| `EDGE_LAN_IP`                               | `<IP ของ edge ใน LAN>`                        | เหมือนกัน                                    | IP ที่ nginx ของ edge รับ — ไม่ใช้ `0.0.0.0` เพื่อไม่เปิดออก WAN                                                                                                                                                                                                                                            |
+| `EDGE_HTTP_PORT`                            | `80`                                          | `80`                                         | port ของ nginx                                                                                                                                                                                                                                                                                              |
+| `EDGE_COUCHDB_PORT`                         | (ไม่ต้องใส่ = 5984)                           | เหมือนกัน                                    | admin port ของ CouchDB — bind `127.0.0.1` เท่านั้น                                                                                                                                                                                                                                                          |
+| `FRONTEND_IMAGE`                            | (ว่าง = build เอง)                            | ถ้ามี image แล้วใส่ชื่อ                      | ข้ามการ build frontend                                                                                                                                                                                                                                                                                      |
+| `BACKEND_IMAGE`                             | (ว่าง = build เอง)                            | ถ้ามี image แล้วใส่ชื่อ                      | image ของ `fastapi-staff` · ว่าง = build จาก `backend/` จึงต้องมีโค้ดทั้ง repo บนเครื่องนี้                                                                                                                                                                                                                 |
+| `MODULES_OFF`                               | (ว่าง)                                        | เหมือนกัน                                    | ปิดโมดูลเพิ่ม คั่นด้วย comma (รายชื่อ: `backend/apiapp/core/modules.py`)                                                                                                                                                                                                                                    |
+| `MODULE_ROUTES`                             | (ว่าง)                                        | เหมือนกัน                                    | ถอยกลับเส้นเดิมเมื่อ `fastapi-staff` มีปัญหา ดู "ถอยกลับจาก `fastapi-staff`"                                                                                                                                                                                                                                |
+| `XFF_DEPTH`                                 | (ไม่ต้องใส่ = 1)                              | `1` + จำนวน proxy ที่อยู่หน้า nginx ของ edge | ให้ CouchDB เห็น IP จริงของแต่ละเครื่อง · ตั้งต่ำไป ทุกเครื่องจะถูกนับเป็น IP เดียว คนหนึ่งกรอกรหัสผิดหลายครั้ง คนอื่นที่ใช้บัญชีเดียวกันจะถูกล็อกด้วย                                                                                                                                                      |
+| `FASTAPI_STAFF_WORKERS` / `WEB_CONCURRENCY` | (ไม่ต้องใส่ = 1 / 2)                          | ตามจำนวน CPU                                 | จำนวน process ของ `fastapi-staff` / `frontend`                                                                                                                                                                                                                                                              |
+| `BODY_SIZE_LIMIT`                           | (ไม่ต้องใส่ = `10M`)                          | เหมือนกัน                                    | ขนาด request สูงสุดที่ `frontend` รับ · เพิ่มแล้วต้องเพิ่ม `client_max_body_size` ใน `nginx-edge/` ด้วย                                                                                                                                                                                                     |
 
 - รหัสผ่านที่ตั้งเอง (`COUCHDB_PASSWORD`) **ห้ามมี** `"` `\` `@` `:` `/` `#` `%` `?` หรือช่องว่าง เพราะถูกใส่ลงใน URL และ JSON ตรง ๆ (`edge-init.sh` ประกอบเอง) · แนะนำสร้างด้วย `openssl rand -hex 24` · `EDGE_REPL_PASSWORD` ที่ central สร้างให้ (hex) ใช้ได้เลย
 - `.env` และ `couchdb-edge.ini` อยู่ใน `.gitignore` แล้ว — อย่า commit
 - `PUBLIC_ORIGIN` ฝังตอน build ถ้าเปลี่ยนภายหลังต้อง build frontend ใหม่
+- `API_ROLE=staff`, `DEPLOY_PROFILE=edge` และ `EDGE_MODE=true` ตั้งใน `docker-compose.edge.yml` แล้ว ไม่ต้องใส่ใน `.env`
+- แก้ `.env` หลังเปิด stack แล้ว ใช้ `up -d` (`restart` ไม่อ่านค่าใหม่) และตามด้วย `restart nginx` เพราะ nginx จำที่อยู่ของ container เดิม ไม่งั้นได้ `502`:
+
+  ```bash
+  docker compose -f docker-compose.edge.yml up -d
+  docker compose -f docker-compose.edge.yml restart nginx
+  ```
 
 ---
 
@@ -136,9 +149,9 @@ docker compose -f docker-compose.edge.yml up -d --build
 docker logs tent-edge-init-edge
 ```
 
-build frontend ครั้งแรกใช้เวลาหลายนาที
+build image `frontend` และ `fastapi-staff` ครั้งแรกใช้เวลาหลายนาที · ถ้าตั้งทั้ง `FRONTEND_IMAGE` และ `BACKEND_IMAGE` ให้ตัด `--build` ออก
 
-**เพื่ออะไร:** เปิด CouchDB + แอป + nginx + watchdog และให้ `edge-init` สร้าง DB, `_security`, guard และ replication job ให้เอง
+**เพื่ออะไร:** เปิด CouchDB + `fastapi-staff` + แอป + nginx + watchdog และให้ `edge-init` สร้าง DB, `_security`, guard และ replication job ให้เอง
 (`edge-init` ตรวจ credential กับ central ก่อน ถ้าไม่ผ่านจะหยุดและไม่สร้าง job — รายละเอียดที่ "`edge-init.sh` ทำ 3 อย่าง")
 
 **ตรวจว่าผ่าน:** ทุกบรรทัดใน log ของ `edge-init` เป็น `ok` หรือ `exists` ไม่มี `FAILED` และ `docker compose -f docker-compose.edge.yml ps` ไม่มี container ที่ restart วน
@@ -203,7 +216,7 @@ curl -s $E/_scheduler/docs/_replicator \
 - `$C` = URL ของ central ที่เขียน `shelter_sh001` ได้ (ผู้ดูแล central ทำข้อ 2 ให้ หรือเขียนผ่านแอปที่ central)
 - **ทำข้อ 5 ก่อนข้อ 3 และ 6** เพราะ `$EDGE/api/couch` รับเฉพาะ cookie จากการ login (`staff.jar`) ไม่รับ `-u <user>:<รหัส>` · เสร็จแล้วลบ `staff.jar`
 - `<staff>` = staff ของศูนย์นี้ที่มีอยู่แล้วที่ central (เช่น `staff01` ใน dev seed) ซึ่งถูก sync ลงมาตาม job `users_<code>_pull` · ต้อง activate ที่ central แล้ว (ดู "บัญชีสำรอง")
-- **ยังไม่ได้ทดสอบ:** เปิดหน้าแอปผ่าน browser ที่ `$EDGE` (ทดสอบด้วย curl เท่านั้น) และการต่อข้ามเครื่องจริงผ่าน LAN — ผลที่ผ่านมาทดสอบแบบจำลองบนเครื่องเดียวด้วยไฟล์ชุดนี้
+- **ทดสอบแล้ว (2 ม.ค. 2570) บนเครื่องเดียวด้วย docker:** เปิดแอปผ่าน browser ที่ `$EDGE` ตอนตัด WAN แล้ว login, ลงทะเบียน, จัดโซน, แจกของ, ครัว และแจ้งเหตุได้ พอต่อ WAN ข้อมูลขึ้น central ครบ · **ยังไม่ได้ทดสอบ:** เครื่อง edge จริงผ่าน LAN, ตู้ kiosk จริง, เครื่องอ่านบัตร และเครื่องพิมพ์
 
 📖 [`/_scheduler/docs`](https://docs.couchdb.org/en/stable/api/server/common.html#scheduler-docs) ·
 [`/_session`](https://docs.couchdb.org/en/stable/api/server/authn.html#cookie-authentication)
@@ -290,15 +303,36 @@ curl -s -X PUT -b staff.jar -H 'Content-Type: application/json' $EDGE/api/couch/
 
 ตั้งต้นจาก `docker-compose.production.yml` แล้วตัดส่วนที่ edge ไม่มีออกตาม OD-1
 
-| service                                     | ทำไม                                                                                                                                                                                                                                                                                               |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `couchdb` (`tent-couchdb-edge`)             | ตัวเก็บข้อมูลที่ศูนย์ + ที่อยู่ของ replication job · port bind `127.0.0.1` เท่านั้น staff เข้าผ่าน nginx                                                                                                                                                                                           |
-| `couchdb-init`                              | สร้าง `_users`, `_replicator` (single node) — เหมือน production                                                                                                                                                                                                                                    |
-| `edge-init`                                 | **เพิ่มใหม่** รัน `scripts/edge-init.sh` (ด้านล่าง)                                                                                                                                                                                                                                                |
-| `frontend`                                  | แอป staff ให้ใช้บน LAN ตอน WAN ขาด · ไม่ตั้ง `FASTAPI_INTERNAL_URL`, `EXTERNAL_API_SECRET`, `COUCHDB_PUBLIC_WRITER_URL`, import worker token, OAuth — route ของ public plane จะ fail ตามโหมด degraded แต่แอปยัง start ได้                                                                          |
-| `nginx`                                     | SPA ให้ browser ในศูนย์ · `/couch/` (แท็บเก่า) ส่งต่อไป `/api/couch/` ของแอป · ใช้ `nginx-edge/` แทน `nginx/` เพราะ `nginx/nginx.conf` proxy `/external/` ไป `fastapi:9000` ซึ่งไม่มีที่ edge → nginx **start ไม่ขึ้นทั้งตัว** (`host not found in upstream`) · edge ตอบ `/external/` ด้วย 503 แทน |
-| `edge-watchdog`                             | **เพิ่มใหม่** ตรวจ job ทุก 60 วินาที ถ้า job ค้างอยู่ใน backoff ทั้งที่ central กลับมาแล้ว จะเตะให้เอง (หัวข้อ "Watchdog" ด้านล่าง)                                                                                                                                                                |
-| ~~mongodb, worker, fastapi, import-worker~~ | ตัดออก — public plane และ import เป็นงานของ central                                                                                                                                                                                                                                                |
+| service                                                     | ทำไม                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `couchdb` (`tent-couchdb-edge`)                             | ตัวเก็บข้อมูลที่ศูนย์ + ที่อยู่ของ replication job · port bind `127.0.0.1` เท่านั้น staff เข้าผ่าน nginx                                                                                                                                                                                           |
+| `couchdb-init`                                              | สร้าง `_users`, `_replicator` (single node) — เหมือน production                                                                                                                                                                                                                                    |
+| `edge-init`                                                 | **เพิ่มใหม่** รัน `scripts/edge-init.sh` (ด้านล่าง)                                                                                                                                                                                                                                                |
+| `fastapi-staff`                                             | FastAPI role `staff` ที่แอปใช้อ่าน/เขียน CouchDB ด้วย cookie ของผู้ใช้เอง ไม่ถือรหัส admin · ไม่เปิด port และไม่มี route ใน nginx มีแค่ `frontend` ที่เรียก · **ไม่ทำงาน = staff login ไม่ได้**                                                                                                    |
+| `frontend`                                                  | แอป staff ให้ใช้บน LAN ตอน WAN ขาด · ไม่ตั้ง `FASTAPI_INTERNAL_URL`, `EXTERNAL_API_SECRET`, `COUCHDB_PUBLIC_WRITER_URL`, import worker token, OAuth — route ของ public plane จะ fail ตามโหมด degraded แต่แอปยัง start ได้                                                                          |
+| `nginx`                                                     | SPA ให้ browser ในศูนย์ · `/couch/` (แท็บเก่า) ส่งต่อไป `/api/couch/` ของแอป · ใช้ `nginx-edge/` แทน `nginx/` เพราะ `nginx/nginx.conf` proxy `/external/` ไป `fastapi:9000` ซึ่งไม่มีที่ edge → nginx **start ไม่ขึ้นทั้งตัว** (`host not found in upstream`) · edge ตอบ `/external/` ด้วย 503 แทน |
+| `edge-watchdog`                                             | **เพิ่มใหม่** ตรวจ job ทุก 60 วินาที ถ้า job ค้างอยู่ใน backoff ทั้งที่ central กลับมาแล้ว จะเตะให้เอง (หัวข้อ "Watchdog" ด้านล่าง)                                                                                                                                                                |
+| ~~mongodb, worker, fastapi (role `public`), import-worker~~ | ตัดออก — public plane และ import เป็นงานของ central                                                                                                                                                                                                                                                |
+
+### ถอยกลับจาก `fastapi-staff`
+
+ถ้า `fastapi-staff` มีปัญหา ให้แอปคุยกับ CouchDB โดยตรงแบบเดิมได้: ใส่ `MODULE_ROUTES=couch=legacy,incidents=legacy` ใน `.env` แล้ว
+
+```bash
+docker compose -f docker-compose.edge.yml up -d
+docker compose -f docker-compose.edge.yml restart nginx
+```
+
+กลับมาใช้ตามปกติ: ลบค่าออกแล้วรันสองบรรทัดเดิม
+
+### สิ่งที่ edge ยังทำไม่ได้
+
+พบตอนจำลองตัด WAN (2 ม.ค. 2570) ยังไม่มีข้อสรุปว่าจะแก้อย่างไร:
+
+- **PIN เจ้าหน้าที่ของ kiosk ใช้ไม่ได้ที่ edge** เพราะรหัสเก็บใน `scanner_secrets` ซึ่งไม่ถูก sync ลงมา
+- **ปิดตู้ kiosk ที่ central อาจไม่มีผลที่ edge** เพราะ edge เขียนเวลาใช้งานล่าสุดทับเอกสารเดียวกัน
+- **แก้ข้อมูลศูนย์และประกาศที่ edge ไม่ขึ้น central** ให้แก้ที่ central เท่านั้น
+- **ส่งต่อผู้ป่วยและย้ายศูนย์ที่บันทึกที่ edge ไม่ขึ้น central** ให้ทำที่ central เท่านั้น
 
 ### `edge-init.sh` ทำ 3 อย่าง (หลังตรวจ credential)
 
@@ -328,12 +362,13 @@ curl -s -X PUT -b staff.jar -H 'Content-Type: application/json' $EDGE/api/couch/
 ส่วนนี้บอกว่า frontend ของ edge ห้ามแก้บัญชีอะไรบ้าง และต้องเตรียมอะไรก่อนเปิดศูนย์
 
 `_users` ไหล central → edge ทางเดียว ถ้าแก้ที่ edge doc จะ conflict กับ revision ที่ pull มาทีหลัง แล้ว user คนนั้น login ไม่ได้
-`docker-compose.edge.yml` จึงตั้ง `EDGE_MODE=true` ให้ frontend ของ edge (central ไม่ตั้ง = ปิด · ไม่ต้องใส่ใน `.env`) เมื่อเปิด:
+`docker-compose.edge.yml` จึงตั้ง `DEPLOY_PROFILE=edge` และ `EDGE_MODE=true` ให้ frontend ของ edge (central ใช้ `DEPLOY_PROFILE=central` · ไม่ต้องใส่ใน `.env`)
+แค่ค่าใดค่าหนึ่งบอกว่าเป็น edge ก็ถือว่าเป็น edge · `DEPLOY_PROFILE` ว่างหรือสะกดผิด แอปจะไม่เริ่มทำงาน เมื่อเป็น edge:
 
 - **ปฏิเสธ** (403 "แก้ไขบัญชีได้เฉพาะที่ระบบกลาง" และไม่เขียน doc): users CRUD / reset password / rotate staff card, `PATCH auth/me`,
   forgot-password, force-setup, link/unlink Google·ThaID, volunteer-access — รายการเต็มที่ [CR-171 FR-15](../changes/01-core/CR-171-users-edge-shelters-soft-delete.md)
 - **ทำงานปกติ:** login (ชื่อ/เบอร์/OAuth), `GET auth/me`, mfa clear/skip, อ่านทุกอย่าง · OAuth login ข้ามการเขียน `verified_at` (FR-14)
-- `EDGE_MODE` ตั้งใน compose แล้ว แต่ guard เป็นโค้ดใหม่ ต้อง **build image frontend ใหม่** หลัง `git pull` (`docker compose -f docker-compose.edge.yml up -d --build frontend` · ถ้าใช้ `FRONTEND_IMAGE` ให้ pull image ที่ build จากโค้ดนี้) ไม่งั้นยังรันโค้ดเก่าที่ไม่มี guard · ตรวจ: แก้ profile ที่ edge ต้องถูกปฏิเสธ
+- ค่าตั้งใน compose แล้ว แต่ guard เป็นโค้ดใหม่ ต้อง **build image frontend ใหม่** หลัง `git pull` (`docker compose -f docker-compose.edge.yml up -d --build frontend` · ถ้าใช้ `FRONTEND_IMAGE` ให้ pull image ที่ build จากโค้ดนี้) ไม่งั้นยังรันโค้ดเก่าที่ไม่มี guard · ตรวจ: แก้ profile ที่ edge ต้องถูกปฏิเสธ
 
 ### บัญชีสำรอง (ต้องเตรียมก่อนเปิดศูนย์)
 
@@ -502,6 +537,8 @@ edge ใช้ `couchdb-edge-example.ini` (`auth_noop`, ปิด `verify_ssl_ce
 | `edge-init` ขึ้น `FAILED  อ่าน GET / ของ central ... ไม่ได้`                                                                    | ต่อ central ไม่ได้, `SYNC_URL` ผิด หรือ `EDGE_REPL_*` ผิด / ถูกล็อกเอาต์                                                                                                                                                                                                                                                              | ขั้น 1 · `.env` ขั้น 4 · แก้แล้วรัน `edge-init` ซ้ำ                                                                                                                                                     |
 | list job ว่างหลัง `up`                                                                                                          | replicator ยังไม่หยิบ job                                                                                                                                                                                                                                                                                                             | รอ ~30 วินาที                                                                                                                                                                                           |
 | CouchDB ไม่ start / mount error                                                                                                 | ไม่มีไฟล์ `couchdb-edge.ini` (Docker สร้างเป็นโฟลเดอร์)                                                                                                                                                                                                                                                                               | ขั้น 3 แล้ว `docker compose -f docker-compose.edge.yml up -d --force-recreate`                                                                                                                          |
+| login ไม่ได้ หรือหน้าเจ้าหน้าที่ขึ้น `503 service_unavailable`                                                                  | `fastapi-staff` ไม่ทำงาน                                                                                                                                                                                                                                                                                                              | `docker logs tent-fastapi-staff-edge` · ค่า `MODULES_OFF` / `MODULE_ROUTES` ผิดจะบอกใน log · ใช้งานต่อชั่วคราว: "ถอยกลับจาก `fastapi-staff`"                                                            |
+| `502` หลัง `up -d`                                                                                                              | nginx ยังชี้ที่อยู่เดิมของ `frontend`                                                                                                                                                                                                                                                                                                 | `docker compose -f docker-compose.edge.yml restart nginx`                                                                                                                                               |
 | nginx edge ไม่ start: `host not found in upstream "fastapi"`                                                                    | mount `nginx/` ของ central แทน `nginx-edge/`                                                                                                                                                                                                                                                                                          | ใช้ `docker-compose.edge.yml` ตัวจริง                                                                                                                                                                   |
 | `doc_write_failures` เพิ่มใน `_active_tasks`                                                                                    | VDU ฝั่ง target ปฏิเสธ (`edge_readonly` กัน user ที่ไม่ใช่ admin)                                                                                                                                                                                                                                                                     | ตรวจว่า `COUCHDB_USER` เป็น admin                                                                                                                                                                       |
 
@@ -547,11 +584,11 @@ sudo rm -rf ../deployment/tent-edge
 
 เอกสารที่เกี่ยวข้อง
 
-| เอกสาร                                                                                                                                                            | ใช้ดูอะไร                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| [`docs/changes/01-core/CR-064-edge-disaster-continuity.md`](../changes/01-core/CR-064-edge-disaster-continuity.md)                                                | OD-1 (edge ไม่มี FastAPI/Mongo), OD-2 (cutover ที่ DNS), OD-3 (login ใหม่) |
-| [`docs/data/data-model.md` §1, §5, §6, §7](../data/data-model.md)                                                                                                 | topology, conflict, `_security` / VDU, การ wipe edge                       |
-| [`docs/features/edge-disaster-continuity-idea.md` §7](../features/edge-disaster-continuity-idea.md)                                                               | gap checklist                                                              |
-| [README.md](README.md)                                                                                                                                            | test T1–T11 (WAN ขาด, conflict, backlog, นาฬิกา)                           |
-| [Replication protocol](https://docs.couchdb.org/en/stable/replication/protocol.html) · [Conflicts](https://docs.couchdb.org/en/stable/replication/conflicts.html) | หลักการ replication และ conflict                                           |
-| [`[replicator]`](https://docs.couchdb.org/en/stable/config/replicator.html) · [`[chttpd_auth]`](https://docs.couchdb.org/en/stable/config/auth.html)              | config ใน `couchdb-edge.ini`                                               |
+| เอกสาร                                                                                                                                                            | ใช้ดูอะไร                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| [`docs/changes/01-core/CR-064-edge-disaster-continuity.md`](../changes/01-core/CR-064-edge-disaster-continuity.md)                                                | OD-1 (edge ไม่มี public plane), OD-2 (cutover ที่ DNS), OD-3 (login ใหม่) |
+| [`docs/data/data-model.md` §1, §5, §6, §7](../data/data-model.md)                                                                                                 | topology, conflict, `_security` / VDU, การ wipe edge                      |
+| [`docs/features/edge-disaster-continuity-idea.md` §7](../features/edge-disaster-continuity-idea.md)                                                               | gap checklist                                                             |
+| [README.md](README.md)                                                                                                                                            | test T1–T11 (WAN ขาด, conflict, backlog, นาฬิกา)                          |
+| [Replication protocol](https://docs.couchdb.org/en/stable/replication/protocol.html) · [Conflicts](https://docs.couchdb.org/en/stable/replication/conflicts.html) | หลักการ replication และ conflict                                          |
+| [`[replicator]`](https://docs.couchdb.org/en/stable/config/replicator.html) · [`[chttpd_auth]`](https://docs.couchdb.org/en/stable/config/auth.html)              | config ใน `couchdb-edge.ini`                                              |

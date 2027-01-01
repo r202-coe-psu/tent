@@ -1,12 +1,16 @@
 import type { Handle } from '@sveltejs/kit';
 import { building } from '$app/environment';
 import { env } from '$env/dynamic/public';
+import { checkDeployProfile } from '$lib/server/edge-mode';
 import { forwardToFastapi } from '$lib/server/gateway/forward';
 import { checkModuleRoutes } from '$lib/server/gateway/module-routes';
 import { runWithActorScope } from '$lib/server/request-actor';
 
 // The build loads this file too, without the variables of the server it will run on.
-if (!building) checkModuleRoutes();
+if (!building) {
+	checkModuleRoutes();
+	checkDeployProfile();
+}
 
 /** Placeholder in src/app.html for the PSU cookie-consent site key. */
 const PSU_CONSENT_KEY_PLACEHOLDER = '%psu.consent.key%';
