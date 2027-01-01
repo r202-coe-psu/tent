@@ -10,10 +10,11 @@ from loguru import logger
 
 from .core import http_error, validation_error
 from .core.config import Settings, get_settings
-from .core.modules import check_registered, resolve_flags
+from .core.modules import FlagError, check_registered, resolve_flags
 from .core.router import init_routers
 from .infrastructure.database import close_beanie, init_beanie
 from .middlewares.base import init_all_middlewares
+from .modules.couch_gateway.upstream import CouchUpstream, parse_couch_url
 from .utils.logging import hide_query_strings
 
 MODULES_DIR = Path(__file__).resolve().parent / "modules"
@@ -44,8 +45,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # while a failing lifespan makes it restart its workers forever.
     check_registered(MODULES_DIR)
     flags = resolve_flags(settings)
-    settings.configure_logging()
-    hide_query_strings(flags.role == "staff")
+    is_staff = flags.role == "staff"
+    couch_url = None
+    if is_staff:
+        try:
+            couch_url = parse_couch_url(settings.COUCHDB_URL)
+        except ValueError as error:
+            raise FlagError(str(error)) from None
+    # Staff requests carry sessions and personal data: no query strings in the access log, and no
+    # variable values in tracebacks.
+    settings.configure_logging(show_values=not is_staff)
+    hide_query_strings(is_staff)
 
     # Debug: print settings and which fields came from environment
     def _mask_sensitive(key: str, value: object) -> str:
@@ -79,6 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app = FastAPI(lifespan=lifespan, **settings.fastapi_kwargs)
     app.state.settings = settings
     app.state.flags = flags
+    app.state.couch_url = couch_url
     app.add_exception_handler(HTTPException, http_error.http_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error.http422_error_handler)
     app.add_exception_handler(Exception, http_error.unhandled_error_handler)
@@ -95,6 +106,8 @@ async def lifespan(app: FastAPI):
     uses_mongo = flags.role == "public"
     if uses_mongo:
         await init_beanie(settings)
+    else:
+        app.state.couch_upstream = CouchUpstream(app.state.couch_url)
     init_routers(app, settings, flags)
     use_route_names_as_operation_ids(app)
     add_pagination(app)
@@ -103,6 +116,8 @@ async def lifespan(app: FastAPI):
     finally:
         if uses_mongo:
             await close_beanie()
+        else:
+            await app.state.couch_upstream.aclose()
 
 
 def use_route_names_as_operation_ids(app: FastAPI) -> None:

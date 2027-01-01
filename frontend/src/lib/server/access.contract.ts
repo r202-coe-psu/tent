@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { COUCH_URL } from '$lib/db/couch';
 import { putDocStrict } from '$lib/db/couch-db';
 import { createRemoteRepository } from '$lib/db/repository';
 import { OTHER, RULES, RULES_ACCOUNTS } from '$lib/testing/contract/accounts';
@@ -15,9 +16,13 @@ import { buildValidateDocUpdate } from './shelter-access-design';
  * new path that lets one more account in, or keeps one out, shows up as a diff of that file.
  *
  * After an intended change: `UPDATE_ACCESS=1 pnpm test:contract src/lib/server`, then review the diff.
+ * Only without `CONTRACT_APP_URL`: the file records CouchDB itself, not a service in front of it.
  */
 const FILE = new URL('./access.contract.json', import.meta.url);
 const UPDATE = process.env.UPDATE_ACCESS === '1';
+if (UPDATE && process.env.CONTRACT_APP_URL) {
+	throw new Error('UPDATE_ACCESS=1 records CouchDB itself: unset CONTRACT_APP_URL');
+}
 const ANONYMOUS = 'anonymous';
 const ULID = /[0-9A-HJKMNP-TV-Z]{26}/g;
 
@@ -28,7 +33,21 @@ type Recorded = { read: Record<string, Answers>; write: Record<string, Record<st
 
 const recorded = JSON.parse(readFileSync(FILE, 'utf8')) as Recorded;
 const actual: Recorded = { read: {}, write: {} };
-const expected = UPDATE ? actual : recorded;
+const expected = UPDATE ? actual : throughGateway(recorded);
+
+/**
+ * `/api/couch` (the FastAPI gateway) does not open `audit_log`: the browser never reads it, so the
+ * one account CouchDB lets in is refused before CouchDB is asked. Nothing else may differ.
+ */
+function throughGateway(direct: Recorded): Recorded {
+	if (!new URL(COUCH_URL).pathname.startsWith('/api/couch')) return direct;
+	const { ok, 403: refused, ...rest } = direct.read.audit_log;
+	if (ok !== 'system_admin') throw new Error('audit_log is no longer read by system_admin only');
+	return {
+		...direct,
+		read: { ...direct.read, audit_log: { ...rest, 403: `${ok} ${refused}` } }
+	};
+}
 
 const DATABASES = [
 	RULES.db,

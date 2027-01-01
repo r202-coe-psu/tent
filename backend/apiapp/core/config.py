@@ -112,8 +112,11 @@ class Settings(BaseSettings):
             "version": self.VERSION,
         }
 
-    def configure_logging(self) -> None:
-        """Configure application logging"""
+    def configure_logging(self, *, show_values: bool = True) -> None:
+        """Configure application logging
+
+        ``show_values`` lets loguru print the value of every variable in a traceback.
+        """
         logging.getLogger().handlers = [InterceptHandler()]
         # The root logger stays at WARNING, which dropped every stdlib `logger.info` in the
         # app before it reached loguru. Lower only our own tree so libraries stay quiet.
@@ -122,7 +125,9 @@ class Settings(BaseSettings):
             logging_logger = logging.getLogger(logger_name)
             logging_logger.handlers = [InterceptHandler(level=self.LOGGING_LEVEL)]
 
-        logger.configure(handlers=[{"sink": sys.stderr, "level": self.LOGGING_LEVEL}])
+        logger.configure(
+            handlers=[{"sink": sys.stderr, "level": self.LOGGING_LEVEL, "diagnose": show_values}]
+        )
 
 
 @lru_cache

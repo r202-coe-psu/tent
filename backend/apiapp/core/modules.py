@@ -45,6 +45,13 @@ def _public(name: str, *prefixes: str) -> Module:
 
 MODULES: tuple[Module, ...] = (
     Module("health", frozenset(ROLES), ("/v1/health",), frozenset(PROFILES)),
+    Module(
+        "couch_gateway",
+        frozenset({"staff"}),
+        ("/api/couch",),
+        frozenset(PROFILES),
+        group="couch",
+    ),
     _public("announcements", "/public/v1/announcements"),
     _public("api_keys", "/v1/admin/api-keys"),
     _public("auth", "/v1/auth"),

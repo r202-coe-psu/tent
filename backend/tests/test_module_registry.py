@@ -195,16 +195,20 @@ async def test_modules_served_by_role_and_profile(role: str, profile: str) -> No
             create_app(settings)
         return
 
-    # Spelled out instead of read from the registry: every module of today is public, on
-    # central, except health.
+    # Spelled out instead of read from the registry: the CouchDB gateway is staff, health is
+    # both, and every other module of today is public, on central.
     all_paths = module_paths()
-    served = set(all_paths) if role == "public" else {"health"}
+    staff = {"health", "couch_gateway"}
+    served = set(all_paths) - {"couch_gateway"} if role == "public" else staff
     app = routed_app(settings)
 
-    assert set(app.openapi()["paths"]) == set().union(*(all_paths[name] for name in served))
+    # The gateway forwards what CouchDB answers, so it has no schema of its own.
+    documented = served - {"couch_gateway"}
+    assert set(app.openapi()["paths"]) == set().union(*(all_paths[name] for name in documented))
 
     disabled = set().union(*(paths for name, paths in all_paths.items() if name not in served))
-    assert bool(disabled) == (role == "staff")
+    assert ("/api/couch" in disabled) == (role == "public")
+    assert ("/public/v1/shelters" in disabled) == (role == "staff")
     async with app_client(app) as client:
         assert (await client.get("/v1/health")).json() == {"status": "ok"}
         for path in map(concrete, disabled):

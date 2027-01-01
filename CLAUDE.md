@@ -19,13 +19,16 @@ this way; the rest still use CouchDB credentials in Node.
 **Step A so far:** FastAPI starts as one of two roles (`API_ROLE`, `DEPLOY_PROFILE`,
 `MODULES_OFF`), and compose runs the second one as `fastapi-staff` (`backend/scripts/run-dev-staff`
 on :9002). Every module with a `router.py` must be listed in `backend/apiapp/core/modules.py` or
-FastAPI does not start.
+FastAPI does not start. Role `staff` serves `/v1/health` and `/api/couch`, the CouchDB gateway: it
+forwards only the requests in `backend/apiapp/modules/couch_gateway/allowlist.py`, with the user's
+`AuthSession` cookie and nothing else. A new kind of CouchDB request from the browser needs a row
+there and in `backend/tests/fixtures/couch_gateway_cases.json`.
 
-**Not built yet:** role `staff` serves only `/v1/health` (every module of today is `public` and
-answers `403 MODULE_DISABLED` there); no `/api/couch`, `/api/modules` or forwarding in Node. FastAPI
-validates `MODULE_ROUTES`, but nothing acts on it, and Node does not read `MODULE_ROUTES`,
-`DEPLOY_PROFILE` or `FASTAPI_STAFF_URL`. Do not call these as if they worked. The rest of this file
-describes today unless it says "target".
+**Not built yet:** nothing calls `/api/couch` yet; the browser still uses `/couch`. Every other
+module is `public` and answers `403 MODULE_DISABLED` on role `staff`. No `/api/modules` and no
+forwarding in Node. FastAPI validates `MODULE_ROUTES`, but nothing acts on it, and Node does not
+read `MODULE_ROUTES`, `DEPLOY_PROFILE` or `FASTAPI_STAFF_URL`. Do not call these as if they worked.
+The rest of this file describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
 fixed in plan item 4.5):
