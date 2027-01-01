@@ -158,8 +158,8 @@ services:
       MODULES_OFF: ${MODULES_OFF:-}
       MODULE_ROUTES: ${MODULE_ROUTES:-}
       COUCHDB_URL: http://couchdb:5984
-      # Fixed at 1: later steps keep state in process memory (03-other-routes.md)
-      FASTAPI_WORKERS: 1
+      # Workers share no memory, so nothing may keep state in the process (03-other-routes.md)
+      FASTAPI_WORKERS: ${FASTAPI_STAFF_WORKERS:-2}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/v1/health', timeout=3)"]
       interval: 10s
