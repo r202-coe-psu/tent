@@ -96,7 +96,9 @@
 	const poolHits = $derived(poolSearch.data?.results ?? []);
 	const localFetching = $derived(!!debouncedQuery && localSearch.isFetching);
 	const poolFetching = $derived(!!debouncedQuery && poolSearch.isFetching);
-	const isSearching = $derived(localFetching || poolFetching);
+	// Read both every time: a query reports a change only in a field that was read before. With `||`
+	// a pool that failed during the local search was never reported, and the spinner never stopped.
+	const isSearching = $derived([localFetching, poolFetching].includes(true));
 	const hasSearched = $derived(!!debouncedQuery && !localFetching && !poolFetching);
 	const poolError = $derived(hasSearched && poolSearch.isError);
 	const federatedHits = $derived(hasFederatedIntakeHits(localHits.length, poolHits.length));
