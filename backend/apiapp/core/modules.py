@@ -19,7 +19,7 @@ ModuleStatus = Literal["on", "readonly", "off"]
 
 # Migration groups accepted by MODULE_ROUTES and the route each one takes when the variable
 # does not name it (FR-14). A group is added here by the plan item that starts moving it.
-GROUP_DEFAULTS: Mapping[str, str] = {"couch": "fastapi", "incidents": "legacy"}
+GROUP_DEFAULTS: Mapping[str, str] = {"couch": "fastapi", "incidents": "fastapi"}
 
 
 class FlagError(ValueError):

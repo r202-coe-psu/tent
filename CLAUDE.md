@@ -45,8 +45,9 @@ reaches CouchDB directly, `_utils` included.
 `incidents` is the pilot for the other features: `/api/v1/incidents` on role `staff`
 (`backend/apiapp/modules/incidents/`) reads and writes CouchDB with the user's own session. The web
 app asks `GET /api/v1/modules` which path each group takes (`routeOfGroup`) and picks the adapter.
-The default of `incidents` is still `legacy`: the browser writes through `/api/couch`. Copy this
-module for the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
+`incidents` is `fastapi` by default; `MODULE_ROUTES=incidents=legacy` goes back to writing through
+`/api/couch`, and so does the web app when it cannot read `/api/v1/modules`. Copy this module for
+the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
 
 **Not built yet:** every module except `health`, `couch_gateway`, `module_status` and `incidents` is
 `public` and answers `403 MODULE_DISABLED` on role `staff`. Most staff features (people, stock, …)

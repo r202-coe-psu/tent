@@ -137,11 +137,11 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.7 นำร่องด้วย `incidents`
 
-- [ ] `backend/apiapp/core/access.py` (ใหม่): แปลงเฉพาะฟังก์ชันที่ใช้จาก `frontend/src/lib/auth/roles.ts` · ห้ามใช้ `_is_shelter_manager` / `_has_registration_staff` ใน `staff_session.py` กับงานใหม่ เพราะสองตัวนี้ยอมรับ role ของศูนย์อื่น
-- [ ] `backend/apiapp/modules/incidents/` (ใหม่): อ่าน สร้าง แก้ ด้วย session ของผู้ใช้ · กติกาจาก `features/incidents/domain/` (เลขที่รายวัน, การเปลี่ยนสถานะ, เขียนซ้ำเมื่อชน)
-- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/v1/incidents` เลือกตาม `routes.incidents` · `IncidentRepository.update` รับ callback ส่งผ่าน HTTP ไม่ได้ จึงเพิ่ม method ที่รับ `IncidentAction` ให้ทั้งสอง adapter
-- [ ] `scripts/test-contract.sh`: เพิ่ม `CONTRACT_API_URL` ให้ `incident.contract.ts` รันได้ทั้งสอง adapter
-- [ ] บันทึกสิ่งที่เรียนรู้ไว้ท้ายไฟล์นี้ ใช้เป็นแบบให้ขั้น C
+- [x] `backend/apiapp/core/access.py` (ใหม่): แปลงเฉพาะฟังก์ชันที่ใช้จาก `frontend/src/lib/auth/roles.ts` · ห้ามใช้ `_is_shelter_manager` / `_has_registration_staff` ใน `staff_session.py` กับงานใหม่ เพราะสองตัวนี้ยอมรับ role ของศูนย์อื่น
+- [x] `backend/apiapp/modules/incidents/` (ใหม่): อ่าน สร้าง แก้ ด้วย session ของผู้ใช้ · กติกาจาก `features/incidents/domain/` (เลขที่รายวัน, การเปลี่ยนสถานะ, เขียนซ้ำเมื่อชน)
+- [x] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/v1/incidents` เลือกตาม `routes.incidents` · `IncidentRepository.update` รับ callback ส่งผ่าน HTTP ไม่ได้ จึงเพิ่ม method ที่รับ `IncidentAction` ให้ทั้งสอง adapter
+- [x] `scripts/test-contract.sh`: เพิ่ม `CONTRACT_API_URL` ให้ `incident.contract.ts` รันได้ทั้งสอง adapter
+- [x] บันทึกสิ่งที่เรียนรู้ไว้ท้ายไฟล์นี้ ใช้เป็นแบบให้ขั้น C
 
 ### 1.8 Edge (FR-17–19, 23)
 
@@ -215,6 +215,7 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.4: allowlist ของเส้น `legacy` เป็นสำเนาใน `gateway/couch-allowlist.ts` แก้ฝั่งเดียวไม่ได้ · path ที่ encode ผิด (`%zz`, `%FF`) SvelteKit ตอบ 400 ก่อนถึง route จึงไม่ใช่ 401/403 แบบ FastAPI
 - 1.4: edge ไม่เคยตั้ง `ADDRESS_HEADER` ทุกคนจึงเป็น IP ของ nginx → เพิ่มใน `docker-compose.edge.yml` ให้เหมือน central · ถ้ามี proxy อื่นอยู่หน้า nginx ต้องเพิ่ม `XFF_DEPTH` ไม่อย่างนั้นการล็อกบัญชีจะนับรวมทุกคนอีก
 - 1.4: ทดสอบกับ CouchDB 3.5 จริงทั้งสองเส้น: รหัสผิด 5 ครั้งจาก IP A แล้ว A ถูกล็อก ส่วน B ยัง login ได้ · ปิด browser แล้ว long-poll ที่ CouchDB จบใน 0.3 วินาที · `pnpm test:contract` ผ่าน Node 147/147 ทั้ง `legacy` และ `fastapi`
+- 1.4: **บั๊กที่เจอตอนทำ 1.7 แก้แล้ว:** route ใน Node ที่เรียก `fetch('/api/couch/_session')` เอง (`/api/v1/auth/me`, consent, MFA, Google / ThaID) ตอบ 500 บน server ที่ build แล้ว เพราะ `event.platform` ของคำขอภายในยังเป็นคำขอของ browser → ใช้ `isSubRequest` ใน `rawTarget` · e2e จับไม่ได้เพราะรันบน `vite preview` ซึ่งไม่มี `platform` ชุดเต็มตอนจบขั้น A จึงต้องรันกับ `node build` ด้วย
 - 1.4: วัดโหลดผ่าน Node 1 process (เครื่องและวิธีเดียวกับ 1.3: 500 หน้าจอ × 3 long-poll + 100 คำขอ/วินาที) เป็นมิลลิวินาทีของคำขอปกติ
 
   | เส้นทาง                          | p50     | p95    | p99       | error | CPU ของ Node | RAM ของ Node |
@@ -281,3 +282,4 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.7: `/api/couch` ยังเขียน `shelter_incident` ได้ กติกาใน Python จึงยังข้ามได้ (เหลือ `validate_doc_update` กันไว้) จนกว่าจะปิดทางลัดตาม FR-25
 - 1.7: คำตอบใต้ `/api/v1/` ไม่ส่ง `Set-Cookie` ต่ออายุ session ของ CouchDB ต่อ วันนี้ `_changes` บน `/api/couch` ต่ออายุให้ ต้องแก้ก่อนลบ `/api/couch` ในขั้นสุดท้าย
 - 1.7: 404, 405 และ 422 ที่ FastAPI ตอบเองใต้ `/api/v1/` ใช้รูป `{ error: { code, message } }` แล้ว path อื่นเหมือนเดิม · ส่วน 500 ที่ไม่ได้ดักไว้ยังเป็นข้อความเปล่า หน้าเว็บอ่านเป็น "ต่อไม่ได้"
+- 1.7: `incidents` เป็น `fastapi` โดยค่าเริ่มต้นแล้ว · server ที่ตั้งแค่ `MODULE_ROUTES=couch=legacy` จึงยังต้องมี `FASTAPI_STAFF_URL` ไม่อย่างนั้นไม่เริ่มทำงาน ถ้าจะไม่ใช้ FastAPI `staff` เลยต้องใส่ `couch=legacy,incidents=legacy`

@@ -9,7 +9,7 @@ const publicEnv = vi.hoisted(() => ({
 vi.mock('$env/dynamic/public', () => ({ env: publicEnv }));
 
 const privateEnv = vi.hoisted(
-	() => ({ MODULE_ROUTES: 'couch=legacy' }) as Record<string, string | undefined>
+	() => ({ MODULE_ROUTES: 'couch=legacy,incidents=legacy' }) as Record<string, string | undefined>
 );
 vi.mock('$env/dynamic/private', () => ({ env: privateEnv }));
 
@@ -48,7 +48,7 @@ describe('hooks.server', () => {
 			vi.resetModules();
 			privateEnv.MODULE_ROUTES = 'couch=node';
 			await expect(import('./hooks.server')).rejects.toThrow('MODULE_ROUTES');
-			privateEnv.MODULE_ROUTES = 'couch=legacy';
+			privateEnv.MODULE_ROUTES = 'couch=legacy,incidents=legacy';
 			vi.resetModules();
 		});
 
@@ -68,7 +68,7 @@ describe('hooks.server', () => {
 
 			expect(resolve).toHaveBeenCalledTimes(1);
 			expect(fastapi.received.map((request) => request.target)).toEqual(['/api/couch/_up?a=1']);
-			privateEnv.MODULE_ROUTES = 'couch=legacy';
+			privateEnv.MODULE_ROUTES = 'couch=legacy,incidents=legacy';
 		});
 	});
 

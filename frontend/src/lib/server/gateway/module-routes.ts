@@ -10,7 +10,7 @@ import { env } from '$env/dynamic/private';
 const ROUTES = ['legacy', 'fastapi'] as const;
 export type Route = (typeof ROUTES)[number];
 
-const GROUP_DEFAULTS = { couch: 'fastapi', incidents: 'legacy' } as const satisfies Record<
+const GROUP_DEFAULTS = { couch: 'fastapi', incidents: 'fastapi' } as const satisfies Record<
 	string,
 	Route
 >;

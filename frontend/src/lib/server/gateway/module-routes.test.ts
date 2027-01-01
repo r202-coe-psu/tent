@@ -53,9 +53,9 @@ describe('checkModuleRoutes', () => {
 	});
 
 	it('needs FASTAPI_STAFF_URL only once a group runs in FastAPI', () => {
-		env.MODULE_ROUTES = 'couch=legacy';
+		env.MODULE_ROUTES = 'couch=legacy,incidents=legacy';
 		expect(checkModuleRoutes).not.toThrow();
-		env.MODULE_ROUTES = 'couch=fastapi';
+		env.MODULE_ROUTES = 'couch=legacy';
 		expect(checkModuleRoutes).toThrow('FASTAPI_STAFF_URL');
 		env.FASTAPI_STAFF_URL = 'http://fastapi-staff:9000';
 		expect(checkModuleRoutes).not.toThrow();
