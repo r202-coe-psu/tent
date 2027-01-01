@@ -54,9 +54,12 @@ export class UpstreamError extends Error {
 /**
  * Path and query of a request exactly as they arrived. Without adapter-node (`vite dev`) only the
  * normalised URL is left; that is then also what the service judges and runs.
+ *
+ * When one of our own routes calls `fetch('/api/couch/…')`, `platform` still holds the browser's
+ * request, which is for another path.
  */
 export function rawTarget(event: RequestEvent): string {
-	const raw = event.platform?.req.url;
+	const raw = event.isSubRequest ? undefined : event.platform?.req.url;
 	if (raw !== undefined) return raw;
 	const { pathname, search } = new URL(event.request.url);
 	return pathname + search;
