@@ -135,11 +135,20 @@ if (workers === 1) {
 		}
 	});
 
+	// A worker that stops before any of them could serve has a wrong setting (MODULE_ROUTES, the port):
+	// another one would stop too, so exit and let the log and the container's restart show it.
+	let hasServed = false;
+	cluster.on('listening', () => (hasServed = true));
+
 	cluster.on('exit', (worker, code, signal) => {
 		for (const { device, turn } of staffPinTurns.dropOwner(worker.id)) {
 			grantStaffPinTurn(device, turn);
 		}
 		if (shuttingDown) return;
+		if (!hasServed) {
+			console.error(`[cluster] worker ${worker.process.pid} could not start (${signal || code})`);
+			process.exit(1);
+		}
 		console.warn(`[cluster] worker ${worker.process.pid} exited (${signal || code}); restarting`);
 		cluster.fork();
 	});
