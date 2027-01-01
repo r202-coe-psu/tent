@@ -120,6 +120,9 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: dev
+      API_ROLE: public
+      DEPLOY_PROFILE: central
+      MODULES_OFF: ${MODULES_OFF:-}
       DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
       SECRET_KEY: ${SECRET_KEY:-dev-secret-key}
       EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET:-dev-external-secret}
@@ -136,6 +139,38 @@ services:
       - "9000:9000"
     volumes:
       - ./backend/apiapp:/app/backend/apiapp
+    restart: unless-stopped
+
+  # Staff plane (docs/plans/fastapi-gateway): same image as `fastapi`, CouchDB only. No MongoDB, no
+  # secrets, and no credential in COUCHDB_URL: it acts with the session cookie of each user.
+  fastapi-staff:
+    container_name: tent-fastapi-staff
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      APP_ENV: dev
+      API_ROLE: staff
+      DEPLOY_PROFILE: central
+      MODULES_OFF: ${MODULES_OFF:-}
+      MODULE_ROUTES: ${MODULE_ROUTES:-}
+      COUCHDB_URL: http://couchdb:5984
+      # Fixed at 1: later steps keep state in process memory (03-other-routes.md)
+      FASTAPI_WORKERS: 1
+    # Loopback only, for `pnpm dev` on the host (9001 belongs to frontend/e2e/mock-api.js)
+    ports:
+      - "127.0.0.1:9002:9000"
+    volumes:
+      - ./backend/apiapp:/app/backend/apiapp
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     restart: unless-stopped
 
   jobs-worker:

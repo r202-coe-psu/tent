@@ -1,5 +1,6 @@
-# Edge appliance at a shelter (CR-064 OD-1): CouchDB + nginx `/couch` + staff SPA (Node).
-# No FastAPI / MongoDB / sync worker / import worker — the public plane lives on central only.
+# Edge appliance at a shelter (CR-064 OD-1): CouchDB + nginx `/couch` + staff SPA (Node) + FastAPI
+# role `staff` (built from backend/Dockerfile; docs/plans/fastapi-gateway).
+# No FastAPI role `public` / MongoDB / sync worker / import worker — the public plane lives on central only.
 # Derived from docker-compose.production.yml; per-service rationale: docs/couchdb-replication/SETUP-EDGE.md
 #
 # On the edge server (clone this repo), fill in the copied files, then:
@@ -109,6 +110,35 @@ services:
     entrypoint: ["sh", "/edge-watchdog.sh"]
     restart: unless-stopped
 
+  # Staff plane (docs/plans/fastapi-gateway): the backend image, CouchDB only. No MongoDB, no
+  # secrets, and no credential in COUCHDB_URL: it acts with the session cookie of each user.
+  # No host port and no nginx location — only `frontend` calls it.
+  fastapi-staff:
+    container_name: tent-fastapi-staff-edge
+    image: ${BACKEND_IMAGE:-tent/backend:latest}
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      APP_ENV: prod
+      API_ROLE: staff
+      DEPLOY_PROFILE: edge
+      MODULES_OFF: ${MODULES_OFF:-}
+      MODULE_ROUTES: ${MODULE_ROUTES:-}
+      COUCHDB_URL: http://couchdb:5984
+      # Fixed at 1: later steps keep state in process memory (03-other-routes.md)
+      FASTAPI_WORKERS: 1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+    restart: unless-stopped
+
   frontend:
     container_name: tent-frontend-edge
     image: ${FRONTEND_IMAGE:-tent/frontend:latest}
@@ -125,11 +155,18 @@ services:
       # adapter-node requires ORIGIN in production
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
       PUBLIC_PSU_CONSENT_SITE_KEY: ${PUBLIC_PSU_CONSENT_SITE_KEY:-}
+      # Same as nginx client_max_body_size; adapter-node default is 512K
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-10M}
       # node:cluster workers for BFF/SPA (clamped to CPUs)
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
       # CR-171 FR-13: _users replicates central → edge only; BFF rejects every _users write here.
       # Central leaves EDGE_MODE unset (= off). Do not make this configurable per edge.
       EDGE_MODE: 'true'
+      # Staff calls (FastAPI role staff) and the migration flags; MODULE_ROUTES must equal the value
+      # fastapi-staff gets
+      FASTAPI_STAFF_URL: http://fastapi-staff:9000
+      DEPLOY_PROFILE: edge
+      MODULE_ROUTES: ${MODULE_ROUTES:-}
       # Server-only — never bundled into the browser; points at this edge's CouchDB
       COUCHDB_ADMIN_URL: http://${COUCHDB_USER}:${COUCHDB_PASSWORD}@couchdb:5984
       # No FASTAPI_INTERNAL_URL / EXTERNAL_API_SECRET / COUCHDB_PUBLIC_WRITER_URL /
@@ -140,6 +177,9 @@ services:
         condition: service_healthy
       couchdb-init:
         condition: service_completed_successfully
+      # Started, not healthy: while every group is `legacy` the app works without it
+      fastapi-staff:
+        condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 10s

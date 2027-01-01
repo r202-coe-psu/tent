@@ -16,9 +16,16 @@ Branch `refactor/architecture` is moving every database access behind FastAPI. P
 Public target: browser → Node → FastAPI `public` → MongoDB. Part of the public routes already work
 this way; the rest still use CouchDB credentials in Node.
 
-**None of step A exists yet:** no `/api/couch`, `fastapi-staff` service, `API_ROLE`,
-`DEPLOY_PROFILE`, `MODULES_OFF` or `MODULE_ROUTES`. Do not call or configure them as if they did.
-The rest of this file describes today unless it says "target".
+**Step A so far:** FastAPI starts as one of two roles (`API_ROLE`, `DEPLOY_PROFILE`,
+`MODULES_OFF`), and compose runs the second one as `fastapi-staff` (`backend/scripts/run-dev-staff`
+on :9002). Every module with a `router.py` must be listed in `backend/apiapp/core/modules.py` or
+FastAPI does not start.
+
+**Not built yet:** role `staff` serves only `/v1/health` (every module of today is `public` and
+answers `403 MODULE_DISABLED` there); no `/api/couch`, `/api/modules` or forwarding in Node. FastAPI
+validates `MODULE_ROUTES`, but nothing acts on it, and Node does not read `MODULE_ROUTES`,
+`DEPLOY_PROFILE` or `FASTAPI_STAFF_URL`. Do not call these as if they worked. The rest of this file
+describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
 fixed in plan item 4.5):

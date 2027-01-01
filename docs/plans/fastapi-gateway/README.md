@@ -75,6 +75,8 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 | `MODULES_OFF`    | รายชื่อโมดูลคั่นด้วย comma                      | ถาวร     | FastAPI                     |
 | `MODULE_ROUTES`  | `<กลุ่ม>=legacy` หรือ `=fastapi` คั่นด้วย comma | ชั่วคราว | FastAPI, Node (ค่าเดียวกัน) |
 
+คำว่า restart ในแผนชุดนี้หมายถึง `docker compose up -d <service>` เพราะ `docker compose restart` ไม่อ่านค่าใหม่จาก `.env`
+
 `MODULE_ROUTES` สลับได้สองแบบตามที่อยู่ของโค้ดเดิม
 
 - **กลุ่ม route** (`accounts`, `people`, `donations`, …): สลับที่ `hooks.server.ts` ของ Node

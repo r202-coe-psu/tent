@@ -40,8 +40,8 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
 
 ### 1.1 Role, profile และทะเบียนโมดูล (FR-3, 4, 9–12)
 
-- [ ] `core/config.py`: เพิ่ม `API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`, `MODULE_ROUTES`
-- [ ] `core/modules.py` (ใหม่): ทะเบียนโมดูลชุดเดียว
+- [x] `core/config.py`: เพิ่ม `API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`, `MODULE_ROUTES`
+- [x] `core/modules.py` (ใหม่): ทะเบียนโมดูลชุดเดียว
   ```python
   @dataclass(frozen=True)
   class Module:
@@ -51,23 +51,23 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
       edge_readonly: bool = False
       group: str | None = None           # กลุ่มย้ายของ MODULE_ROUTES
   ```
-- [ ] `core/router.py`: โหลดเฉพาะโมดูลที่ role และ profile อนุญาต · โมดูลใน `modules/` ที่ไม่มีในทะเบียน → ไม่เริ่มทำงาน
-- [ ] โมดูลที่ไม่ได้โหลดต้องตอบ `403 MODULE_DISABLED` ไม่ใช่ 404 → ลงทะเบียน handler สั้น ๆ ตาม path จริงใน `router.routes` ของโมดูลที่ปิด ต่อท้าย router ที่เปิด · ห้ามใช้ prefix เพราะ `thirdparty_*` ใช้ `/external` ร่วมกัน และ `volunteers` ใช้ `/public/v1`
-- [ ] `run.py`: role `staff` ข้าม `init_beanie` / `close_beanie`, ไม่เปิด CORS (วันนี้ `*` พร้อม credentials), ไม่ใส่ GZip และไม่เขียน query string ลง access log · `/v1/health` ต้องตอบได้ทั้งสอง role (Dockerfile ใช้ path นี้)
-- [ ] ค่าผิดใน production → ไม่เริ่มทำงาน: ค่าว่าง, ค่าที่ไม่รู้จัก, `edge` + `public`
-- [ ] โมดูลเดิมทั้งหมดเป็น role `public` รวม `/staff/v1/unassigned-registrations` เพราะข้อมูลอยู่ใน MongoDB · role `public` ยังเรียก `/_session` ของ CouchDB เพื่อตรวจ cookie ได้เหมือนเดิม โดยไม่มีรหัส
-- [ ] `backend/scripts/run-dev-staff`: role `staff` ที่พอร์ต 9002 (9001 เป็นของ `frontend/e2e/mock-api.js`)
+- [x] `core/router.py`: โหลดเฉพาะโมดูลที่ role และ profile อนุญาต · โมดูลใน `modules/` ที่ไม่มีในทะเบียน → ไม่เริ่มทำงาน
+- [x] โมดูลที่ไม่ได้โหลดต้องตอบ `403 MODULE_DISABLED` ไม่ใช่ 404 → ลงทะเบียน handler สั้น ๆ ตาม path จริงใน `router.routes` ของโมดูลที่ปิด ต่อท้าย router ที่เปิด · ห้ามใช้ prefix เพราะ `thirdparty_*` ใช้ `/external` ร่วมกัน และ `volunteers` ใช้ `/public/v1`
+- [x] `run.py`: role `staff` ข้าม `init_beanie` / `close_beanie`, ไม่เปิด CORS (วันนี้ `*` พร้อม credentials), ไม่ใส่ GZip และไม่เขียน query string ลง access log · `/v1/health` ต้องตอบได้ทั้งสอง role (Dockerfile ใช้ path นี้)
+- [x] ค่าผิดใน production → ไม่เริ่มทำงาน: ค่าว่าง, ค่าที่ไม่รู้จัก, `edge` + `public`
+- [x] โมดูลเดิมทั้งหมดเป็น role `public` รวม `/staff/v1/unassigned-registrations` เพราะข้อมูลอยู่ใน MongoDB · role `public` ยังเรียก `/_session` ของ CouchDB เพื่อตรวจ cookie ได้เหมือนเดิม โดยไม่มีรหัส
+- [x] `backend/scripts/run-dev-staff`: role `staff` ที่พอร์ต 9002 (9001 เป็นของ `frontend/e2e/mock-api.js`)
 
 **เทสต์:** `backend/tests/test_module_registry.py` (ใหม่) ครบทุกคู่ role × profile · `test_router_discovery.py` (แก้) · รัน role `staff` โดยไม่มี MongoDB
 
 ### 1.2 Compose (FR-17)
 
-- [ ] ไฟล์ที่ต้องแก้: `docker-compose.yml`, `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
-- [ ] service `fastapi` เดิม → `API_ROLE=public` คงชื่อไว้เพราะ nginx และ worker อ้างถึง
-- [ ] เพิ่ม `fastapi-staff` → `API_ROLE=staff` ที่ central และ edge · ห้ามมี location ใน nginx ที่ชี้มาที่ service นี้
-- [ ] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
-- [ ] `frontend`: ตั้ง `BODY_SIZE_LIMIT=10M` ทุกไฟล์ — วันนี้รูปผ่าน `/couch/` ที่ nginx รับได้ 10M แต่ Node ที่ central รับ 4M และที่ edge ไม่ได้ตั้งค่า (adapter-node ใช้ 512K)
-- [ ] `fastapi-staff` เริ่มด้วย 1 worker — ดูเหตุผลใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
+- [x] ไฟล์ที่ต้องแก้: `docker-compose.yml`, `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
+- [x] service `fastapi` เดิม → `API_ROLE=public` คงชื่อไว้เพราะ nginx และ worker อ้างถึง
+- [x] เพิ่ม `fastapi-staff` → `API_ROLE=staff` ที่ central และ edge · ห้ามมี location ใน nginx ที่ชี้มาที่ service นี้
+- [x] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
+- [x] `frontend`: ตั้ง `BODY_SIZE_LIMIT=10M` ทุกไฟล์ — วันนี้รูปผ่าน `/couch/` ที่ nginx รับได้ 10M แต่ Node ที่ central รับ 4M และที่ edge ไม่ได้ตั้งค่า (adapter-node ใช้ 512K)
+- [x] `fastapi-staff` เริ่มด้วย 1 worker — ดูเหตุผลใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
 
 ### 1.3 Gateway ไป CouchDB (FR-5, 7, 25)
 
@@ -182,3 +182,8 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - กติกา "Node ส่งต่ออย่างเดียว" มีข้อยกเว้นเดียวคือเส้น `legacy` ของข้อ 1.4 (เขียนไว้ใน `CLAUDE.md`)
 - `CLAUDE.md` มีรายการ "ยังไม่มี" ต้องอัปเดตทุกข้อที่ทำเสร็จ ไม่รอถึง 1.9
 - `sop-ratio.remote.ts` เรียก view จาก browser อยู่แล้ว (allowlist เปิดไว้) ทั้งที่ CONTRIBUTING ห้าม ยังไม่แก้เอกสารข้อนี้
+- 1.1: ค่าผิดของ flag หยุดตั้งแต่สร้างแอป ไม่ใช่ใน lifespan เพราะ `fastapi run --workers N` จะ restart worker วนไม่จบ · กลุ่มที่ `MODULE_ROUTES` รู้จักอยู่ใน `GROUP_DEFAULTS` ของ `core/modules.py` (วันนี้ `couch`, `incidents`) ขั้นถัดไปต้องเพิ่มกลุ่มของตัวเองที่นี่
+- 1.1: โมดูล `edge_readonly` ที่ได้ body ผิดรูปแบบตอบ 422 ก่อน 403 ยังไม่มีโมดูลไหนใช้
+- 1.2: เปลี่ยน flag ต้องใช้ `docker compose up -d` เพราะ `docker compose restart` ไม่อ่านค่าใหม่
+- 1.2: เครื่องที่ `.env` ตั้ง `BODY_SIZE_LIMIT=4M` ไว้เองจะยังเป็น 4M ต้องลบหรือแก้ตอน deploy · edge ที่ดึง frontend image สำเร็จรูปจะ build backend เองถ้าไม่ตั้ง `BACKEND_IMAGE`
+- `scripts/run-dev` และ `run-prod` ใช้ `--project backend` ซึ่ง uv 0.13.10 หา path ไม่เจอ เป็นมาก่อนงานนี้ ต้องแก้ใน 1.9 เพราะ README สั่งให้ใช้

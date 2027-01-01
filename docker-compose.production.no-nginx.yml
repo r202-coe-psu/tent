@@ -122,6 +122,9 @@ services:
         condition: service_healthy
     environment:
       APP_ENV: prod
+      API_ROLE: public
+      DEPLOY_PROFILE: central
+      MODULES_OFF: ${MODULES_OFF:-}
       DATABASE_URI: ${DATABASE_URI:-mongodb://mongodb:27017/tentdb}
       SECRET_KEY: ${SECRET_KEY}
       EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET}
@@ -135,6 +138,34 @@ services:
       THIRDPARTY_SECRET_SALT: ${THIRDPARTY_SECRET_SALT}
       COUCHDB_URL: ${COUCHDB_URL:-http://couchdb:5984}
       FASTAPI_WORKERS: ${FASTAPI_WORKERS:-4}
+    restart: unless-stopped
+
+  # Staff plane (docs/plans/fastapi-gateway): same image as `fastapi`, CouchDB only. No MongoDB, no
+  # secrets, and no credential in COUCHDB_URL: it acts with the session cookie of each user.
+  # No host port and no nginx location — only `frontend` calls it.
+  fastapi-staff:
+    container_name: tent-fastapi-staff-production
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      APP_ENV: prod
+      API_ROLE: staff
+      DEPLOY_PROFILE: central
+      MODULES_OFF: ${MODULES_OFF:-}
+      MODULE_ROUTES: ${MODULE_ROUTES:-}
+      COUCHDB_URL: http://couchdb:5984
+      # Fixed at 1: later steps keep state in process memory (03-other-routes.md)
+      FASTAPI_WORKERS: 1
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/v1/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     restart: unless-stopped
 
   frontend:
@@ -153,8 +184,9 @@ services:
     environment:
       # adapter-node requires ORIGIN in production
       ORIGIN: ${PUBLIC_ORIGIN:-http://localhost}
-      # Kiosk banner uploads are JSON base64 (2 MB image ≈ 2.7 MB body); adapter-node default is 512K
-      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-4M}
+      # Same as nginx client_max_body_size: images reach CouchDB through Node once `/couch` moves to
+      # `/api/couch`; kiosk banner uploads are JSON base64. adapter-node default is 512K
+      BODY_SIZE_LIMIT: ${BODY_SIZE_LIMIT:-10M}
       # Client IP for getClientAddress (reCAPTCHA remote IP, logs, X-Real-IP sent to
       # FastAPI for audit): the reverse proxy in front (container nginx, or host nginx in
       # the no-nginx variants) appends $remote_addr to X-Forwarded-For, so depth 1 = the
@@ -182,6 +214,11 @@ services:
       # BFF donations/needs → FastAPI on the compose network (not localhost)
       FASTAPI_INTERNAL_URL: http://fastapi:9000
       EXTERNAL_API_SECRET: ${EXTERNAL_API_SECRET}
+      # Staff calls (FastAPI role staff) and the migration flags; MODULE_ROUTES must equal the value
+      # fastapi-staff gets
+      FASTAPI_STAFF_URL: http://fastapi-staff:9000
+      DEPLOY_PROFILE: central
+      MODULE_ROUTES: ${MODULE_ROUTES:-}
       # Site key also at runtime for $env/dynamic/public; secret is verify-only
       PUBLIC_RECAPTCHA_SITE_KEY: ${PUBLIC_RECAPTCHA_SITE_KEY}
       PUBLIC_PSU_CONSENT_SITE_KEY: ${PUBLIC_PSU_CONSENT_SITE_KEY:-}
@@ -206,6 +243,9 @@ services:
       couchdb-init:
         condition: service_completed_successfully
       fastapi:
+        condition: service_started
+      # Started, not healthy: while every group is `legacy` the app works without it
+      fastapi-staff:
         condition: service_started
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
