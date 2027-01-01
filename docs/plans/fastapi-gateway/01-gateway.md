@@ -298,3 +298,5 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.9: ยังมีไฟล์ที่อ้าง `/public-api` ซึ่งขัดกับ CR-063: e2e ของ Partner API และ pre-register, `scripts/smoke_test_partner_api.py` · ยังไม่แก้ เพราะ nginx ของ host บน staging ยังเปิดเส้นนี้อยู่
 - 1.9: **ตรวจจบขั้น A (2 ม.ค. 2570):** Vitest 21,198 · pytest 1,840 · `pnpm check` 0 error · contract บน server ที่ build แล้ว: Node เส้นเดิม 209, Node ค่าเริ่มต้น 275, `MODULE_ROUTES=couch=legacy` อย่างเดียว 275, FastAPI ตรง 275 · การลองใน clone ใหม่แก้ README ไปพร้อมกัน ยังไม่ได้ทำซ้ำจากศูนย์ด้วยฉบับสุดท้าย · central / edge ลองบนเครื่องเดียว
 - 1.9: รัน `node build` โดยไม่มี nginx ต้อง build ด้วย `PUBLIC_COUCH_PROXY=/api/couch` · ถ้า `frontend/.env` ยังเป็น `/couch` route ที่ตรวจ session เช่น `/api/v1/auth/me` จะตอบ 500 (compose ทุกไฟล์ตั้ง `/api/couch` ให้แล้ว)
+- 1.9: **e2e ชุดเต็มบน server ที่ build แล้ว (`E2E_SERVER=node`, ค่าเริ่มต้น `fastapi`):** ผ่าน 879, ไม่ผ่าน 57, ข้าม 7 ใน 45 นาที · ทั้ง 57 อยู่ในรายการ 58 ข้อที่ไม่ผ่านบนเส้นเดิมเหมือนกัน (ข้อ 1.5) ไม่มีข้อใหม่
+- **ค้างก่อนถือว่าขั้น A จบจริง:** devops แก้ nginx ของ host (1.5), ทดสอบเครื่อง edge จริง และเจ้าของงานตัดสินเรื่องใน 1.8
