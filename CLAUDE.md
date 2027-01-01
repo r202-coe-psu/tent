@@ -2,6 +2,36 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Architecture migration in progress — read before writing code
+
+Branch `refactor/architecture` is moving every database access behind FastAPI. Plan:
+`docs/plans/fastapi-gateway/README.md` · rules (FR-1..25):
+`docs/changes/draft-fastapi-gateway-architecture.md` · current step: **A** (`01-gateway.md`).
+
+| | Staff path | Node holds CouchDB credentials |
+| --- | --- | --- |
+| **Works today** | browser → `/couch` → CouchDB; some features → Node `/api/*` → CouchDB | yes |
+| **Target — not built yet** | browser → Node (forwards only) → FastAPI `staff` → CouchDB | no |
+
+Public target: browser → Node → FastAPI `public` → MongoDB. Part of the public routes already work
+this way; the rest still use CouchDB credentials in Node.
+
+**None of step A exists yet:** no `/api/couch`, `fastapi-staff` service, `API_ROLE`,
+`DEPLOY_PROFILE`, `MODULES_OFF` or `MODULE_ROUTES`. Do not call or configure them as if they did.
+The rest of this file describes today unless it says "target".
+
+**Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
+fixed in plan item 4.5):
+
+- New Node routes (`frontend/src/routes/api/**`) only forward to FastAPI: no business rules, no
+  database access. Only exception: the temporary `legacy` route of plan item 1.4, which forwards to
+  CouchDB with the user's own cookie.
+- Do not add code that uses the CouchDB admin credential (`couch-admin.ts`, `adminRaw`,
+  `COUCHDB_ADMIN_URL`) in `frontend/src/lib/server`, `frontend/src/routes/api` or any other Node
+  code. Work that needs it belongs in FastAPI `staff`; until that exists, stop and ask.
+- Browser code reaches CouchDB only through `$lib/db/`, so the path can be switched in one place.
+- Existing code stays, and may be fixed, until the plan migrates its group.
+
 ## Project State
 
 This repo (`tent`, app title **"CouchDB Lab"**) is a **remote-first CouchDB** staff app plus a
@@ -10,12 +40,12 @@ layered feature set (`login`, `me`, `users`, `people`, `operations`, `public-por
 `$lib/db/` CouchDB layer, and Node `/api/*` BFF routes. Quarantined template demos sit under
 repo-root `demo/` (see `demo/README.md`).
 
-**Two data planes:**
+**Two data planes (today):**
 
 | Plane | Who | Path | Store |
 | --- | --- | --- | --- |
-| Staff (sync) | logged-in UI | `/couch` → CouchDB | CouchDB SoR |
-| Public | anonymous SPA `/` (`/shelters`, …) | `/public/v1/*` → FastAPI | MongoDB `public_*` (via sync worker) |
+| Staff (sync) | logged-in UI | `/couch` → CouchDB (target: Node → FastAPI `staff`) | CouchDB SoR |
+| Public | anonymous SPA `/` (`/shelters`, …) | Node `/api/public/v1/*` → FastAPI `/public/v1/*` | MongoDB `public_*` (via sync worker) |
 
 Staff CouchDB is reached with cookie `_session` via same-origin proxy (`PUBLIC_COUCH_PROXY=/couch`).
 Public FastAPI is reached from the SPA only via **SvelteKit BFF** `/api/public/v1/*`
@@ -114,11 +144,12 @@ Full workflow: **`frontend/CONTRIBUTING.md` §4.2** + coding patterns **`fronten
    `openapi.d.ts`.
 4. **Wire UI** via BFF `/api/public/v1/*` and `$lib/features/public-portal/` barrel only —
    never raw untyped `fetch` past the BFF for routes already on FastAPI; never `serviceFetch` for public plane.
-5. **No browser → FastAPI gateway**: do not proxy `/public-api` to FastAPI (CR-063). SPA `/public`
-   and staff `/api` stay on SvelteKit. External `/external/` may be proxied by nginx to FastAPI.
+5. **The browser never reaches FastAPI directly** — it always goes through Node: do not proxy
+   `/public-api` to FastAPI (CR-063), and the target staff path follows the same rule. Only external
+   `/external/` may be proxied by nginx to FastAPI.
 
 ```
-staff → CouchDB → worker → MongoDB → FastAPI :9000
+staff → CouchDB → worker → MongoDB → FastAPI :9000        (today)
                                       ↑
                     public SPA (/api/public/* BFF + Bearer)
                     external (/external/v1/* + X-API-Key)
@@ -129,10 +160,10 @@ staff → CouchDB → worker → MongoDB → FastAPI :9000
 **SPA/PWA on Node** — `@sveltejs/adapter-node` (`ssr = false`). The app stays a
 client-rendered SPA/PWA but is served by a Node server, which also runs the `/api/*`
 **server endpoints** (`+server.ts` under `src/routes/api/` — admin, register) in production;
-those hold the admin secret and are marked `prerender = false`. **No server-side data
-loading**: no `+page.server.ts`, no `+layout.server.ts`, no server `load`. All page data
-fetching is client-side via **TanStack Query** (`@tanstack/svelte-query`), wired through
-`QueryClientProvider` in the root layout.
+existing ones hold the admin secret (new ones only forward) and are marked `prerender = false`.
+**No server-side data loading**: no `+page.server.ts`, no `+layout.server.ts`, no server `load`.
+All page data fetching is client-side via **TanStack Query** (`@tanstack/svelte-query`), wired
+through `QueryClientProvider` in the root layout.
 
 **Stack**: SvelteKit 2 + Svelte 5 (runes only) + Vite + TypeScript + Tailwind CSS v4 (no config
 file — `@tailwindcss/vite`). UI is shadcn-svelte over `bits-ui` primitives in
@@ -141,9 +172,10 @@ file — `@tailwindcss/vite`). UI is shadcn-svelte over `bits-ui` primitives in
 
 ### Remote-first data & auth — do not bypass (CONTRIBUTING.md §4)
 
-- **The app is remote-first**: the browser talks to CouchDB directly over HTTP (via the `/couch`
-  dev proxy), using the user's login cookie. There is **no PouchDB** and **no local database** on
-  the device.
+- **The app is remote-first**: today the browser talks to CouchDB over HTTP through the same-origin
+  `/couch` proxy (Vite in dev, nginx when deployed), using the user's login cookie; the target path
+  is Node → FastAPI `staff` with the same cookie. There is **no PouchDB** and **no local database**
+  on the device.
 - **Writes go to the active endpoint directly** (no local write queue, no PouchDB). Priority:
   1. **Central CouchDB** (normal; WAN reachable; via `/couch` proxy)
   2. **Edge CouchDB on LAN** — fallback only when WAN/central is unreachable; edge is a
@@ -154,10 +186,10 @@ file — `@tailwindcss/vite`). UI is shadcn-svelte over `bits-ui` primitives in
   `authStore` (`src/lib/stores/auth.svelte.ts`).
 - Use the guards in **`$lib/guards/auth.ts`** (`requireAuth`, `requireAdmin`, `redirectIfAuthenticated`)
   from route `+layout.ts`/`+page.ts` `load` functions. Don't roll your own redirect logic.
-- **Admin credentials (`COUCHDB_ADMIN_URL`) are server-only** — usable only in dev-server API routes
-  under `src/routes/api/**` and `$lib/server/couch-admin.ts`. Those API routes exist **only on the
-  dev server** and are absent from the static prod build; client features must not depend on them.
-  Never import server code into client bundles; never put credentials behind a `PUBLIC_` env var.
+- **Admin credentials (`COUCHDB_ADMIN_URL`) are server-only and closed to new code.** Existing Node
+  code (`src/routes/api/**`, `$lib/server/`) keeps using them until its group is migrated; do not add
+  more. Those API routes run on the Node server in **both dev and production**. Never import server
+  code into client bundles; never put credentials behind a `PUBLIC_` env var.
 - Keep CouchDB same-origin in dev via the Vite `/couch` proxy (`PUBLIC_COUCH_PROXY`) so the session
   cookie is first-party — don't hardcode absolute CouchDB URLs in feature code.
 - **Public plane** reads Mongo via FastAPI — use `$lib/api/public-client.ts` +

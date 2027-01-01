@@ -2,7 +2,7 @@
 title: Contributing — frontend
 status: active
 created: 2026-06-10
-updated: 2026-11-27
+updated: 2027-01-01
 note: decision sync 2026-10-10 — §4 session expiry — 401 = session expired → `needsReauth` + global non-dismissable login modal; 403 or BFF 401 → `needsReauth` only when `GET /_session` confirms anonymous, otherwise treat as permission denied (no modal); network errors = offline banner only (replaces "on 401/403 set needsReauth")
 ---
 
@@ -116,13 +116,19 @@ Never bypass the hooks (`--no-verify`, `LEFTHOOK=0`) — see the Strict Rule in 
 
 ### Mental model (read this first)
 
-The app is **remote-first**: the browser talks to CouchDB directly over HTTP (via the `/couch`
-dev proxy), using the user's login cookie. There is **no PouchDB** and **no local database** on
+The app is **remote-first**: today the browser talks to CouchDB over HTTP through the same-origin
+`/couch` proxy, using the user's login cookie. There is **no PouchDB** and **no local database** on
 the device.
 
 ```
-Browser  →  /couch  →  CouchDB central   (normal path)
+Today:   Browser  →  /couch  →  CouchDB central   (normal path)
+Target:  Browser  →  Node (forwards only)  →  FastAPI staff  →  CouchDB   (not built yet)
 ```
+
+The move to the target path is in progress: see the
+[plan](../docs/plans/fastapi-gateway/README.md) and the
+[draft CR](../docs/changes/draft-fastapi-gateway-architecture.md). Until a group is migrated, its
+existing code stays as it is. New code follows §3.3.
 
 If the network is down, the app shows a disconnected banner — it does **not** fall back to
 reading cached data offline.
@@ -292,18 +298,22 @@ do not start CouchDB `_changes` or live-query subscribers from public routes.
 
 ### 3.3 Do I need `+server.ts`?
 
-Most features do **not**. Use this table:
+Most features do **not**. New `+server.ts` routes only **forward** to FastAPI: no business rules, no
+database access, no CouchDB admin credential (only exception: the temporary `legacy` route of
+[plan item 1.4](../docs/plans/fastapi-gateway/01-gateway.md)). Use this table for new code:
 
-| Your task                                        | Where to put it                                                     | Example                      |
-| ------------------------------------------------ | ------------------------------------------------------------------- | ---------------------------- |
-| Normal CRUD (evacuees, stock, kitchen, …)        | `features/<name>/data/<name>.remote.ts`                             | `people.remote.ts`           |
-| CouchDB views (`_design/app/_view/*`)            | `src/routes/api/**/+server.ts` (server-side only)                   | back-office dashboard routes |
-| Admin-only ops needing `COUCHDB_ADMIN_URL`       | `src/routes/api/**/+server.ts`                                      | shelter provisioning         |
-| User is logged in and works inside their shelter | **No `+server.ts` needed** — browser → `/couch` with session cookie |
+| Your task                                           | Where to put it                                                          | Example                    |
+| --------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------- |
+| Logged-in user's work inside their shelter (CRUD)   | `features/<name>/data/<name>.remote.ts` via `$lib/db/` — no `+server.ts` | `people.remote.ts`         |
+| Public data from MongoDB (§4.2)                     | FastAPI module + forwarding `src/routes/api/public/v1/**/+server.ts`     | `/api/public/v1/occupants` |
+| CouchDB views, or ops beyond the user's own session | FastAPI `staff` — **not built yet: stop and ask**                        | shelter provisioning       |
+
+`$lib/db/` goes to `/couch` with the session cookie today and will go through Node → FastAPI `staff`.
 
 **Simple rule:** if a normal logged-in shelter user can do it in the UI, implement it in
-`*.remote.ts`. Only create a `+server.ts` route when you need server secrets or CouchDB views
-that must not be called from the browser.
+`*.remote.ts` through `$lib/db/`, so the path can be switched in one place. Existing `+server.ts`
+routes that use the admin credential stay, and may be fixed, until their group is migrated — do not
+copy them as a pattern.
 
 ---
 
@@ -332,9 +342,10 @@ that must not be called from the browser.
   logout/redirect loop.
 - Use the guards in `$lib/guards/auth.ts` (`requireAuth`, `requireAdmin`, `redirectIfAuthenticated`)
   from route `+layout.ts`/`+page.ts` `load` functions. Don't roll your own redirect logic.
-- **Admin credentials (`COUCHDB_ADMIN_URL`) are server-only.** They may only be used in
-  `src/routes/api/**` and `$lib/server/couch-admin.ts`. Never import server code into client
-  bundles, and never put credentials behind a `PUBLIC_` env var.
+- **Admin credentials (`COUCHDB_ADMIN_URL`) are server-only and closed to new code.** Existing Node
+  code (`src/routes/api/**`, `$lib/server/`) keeps using them until its group is migrated; do not
+  add more (§3.3). Never import server code into client bundles, and never put credentials behind a
+  `PUBLIC_` env var.
 - **Transactional quantities** (stock, donation items, requisition, recipe qty, UOM multiplier, …)
   must go through `$lib/utils/qty` and persist as `qty_str` (decimal string, ≤4 fractional digits).
   Details and do/don’t examples: `CONVENTIONS.md` §6 (CR-038).
@@ -375,7 +386,7 @@ Contract: [`docs/data/api-contract.md`](../docs/data/api-contract.md) §5 +
 [`docs/data/couchdb-mongodb-sync.md`](../docs/data/couchdb-mongodb-sync.md).
 
 ```
-staff UI  →  CouchDB (SoR)
+staff UI  →  CouchDB (SoR)          (today; target in §3)
                 ↓ sync worker (CDC)
              MongoDB public_* collections
                 ↓
@@ -424,8 +435,8 @@ Coding patterns (client wrappers, mappers, query keys): **`CONVENTIONS.md` §12*
   loading**: no `+page.server.ts`, no `+layout.server.ts`, no server `load`. All page data fetching is
   client-side via TanStack Query hooks in the application layer.
 - The `src/routes/api/**` `+server.ts` endpoints run on the Node server in **both dev and production**
-  (they hold the admin secret). They are marked `prerender = false` so they stay dynamic. See §3.3
-  for when you actually need one.
+  (existing ones hold the admin secret; new ones only forward). They are marked `prerender = false`
+  so they stay dynamic. See §3.3 for when you actually need one.
 - Keep CouchDB same-origin in dev via the Vite `/couch` proxy (`PUBLIC_COUCH_PROXY`) so the session
   cookie is first-party — don't hardcode absolute CouchDB URLs in feature code.
 - Public FastAPI is **BFF-only** (CR-063): browser → `/api/public/v1/*` → FastAPI with

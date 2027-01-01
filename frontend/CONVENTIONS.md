@@ -348,7 +348,9 @@ Value: `1` for count, numeric field for sum, `null` for map-only views.
 For transactional stock balances prefer **client** Decimal sum of `qty_str` (CR-038 / §6) over
 relying on CouchDB `_sum` of floats for correctness.
 
-Views are called **server-side only** from `+server.ts` via `adminRaw`. Never call `_design/app/_view/*` from the browser.
+Views are called **server-side only**. Existing callers use `adminRaw` from Node until their group is
+migrated; do not add new ones — new view reads belong in FastAPI `staff`, which is not built yet
+(`CONTRIBUTING.md` §3.3). Never call `_design/app/_view/*` from the browser.
 
 ---
 
@@ -708,7 +710,8 @@ Test descriptions should read as specifications:
 
 ## 12. Public plane (BFF ↔ FastAPI)
 
-Staff features talk to CouchDB (remote-first). The **public plane** talks to FastAPI only via
+Staff features talk to CouchDB (remote-first) today and are moving behind Node → FastAPI `staff`
+(not built yet; `CONTRIBUTING.md` §3). The **public plane** talks to FastAPI only via
 same-origin SvelteKit BFF `/api/public/v1/*` (Bearer `EXTERNAL_API_SECRET`). End-to-end local
 stack and “do not bypass” rules: **`CONTRIBUTING.md` §4.2** (CR-063).
 
@@ -772,4 +775,4 @@ export async function familySearch(query: string, consent: SearchConsent) {
 
 ---
 
-_Last updated: 2026-10-09_
+_Last updated: 2027-01-01_
