@@ -13,8 +13,8 @@ export const MFA_OK_COOKIE = 'mfa_ok';
 export const OAUTH_STATE_COOKIE = 'oauth_google_state';
 export const AUTH_SESSION_COOKIE = 'AuthSession';
 
-/** Align with couchdb-session.ini `timeout = 86400` when readable; else 24h. */
-export const AUTH_SESSION_MAX_AGE_SEC = 86_400;
+/** 8 hours — keep equal to `[chttpd_auth] timeout` in the CouchDB ini files (api-contract.md §1.1). */
+export const AUTH_SESSION_MAX_AGE_SEC = 28_800;
 
 export type GoogleOAuthMode = 'link' | 'stepup' | 'login';
 

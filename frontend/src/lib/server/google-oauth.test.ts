@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import type { Cookies } from '@sveltejs/kit';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({
@@ -16,7 +18,8 @@ import {
 	parseOAuthState,
 	mintAuthSessionCookie,
 	mapCouchHashAlgorithm,
-	resolveGoogleLoginUser
+	resolveGoogleLoginUser,
+	setAuthSessionCookie
 } from './google-oauth';
 
 describe('google-oauth helpers (CR-124)', () => {
@@ -77,6 +80,20 @@ describe('google-oauth helpers (CR-124)', () => {
 		const sha1Value = mintAuthSessionCookie('alice', 'usersalt', 'couchsecret', 'sha', 0x64f0a1b2);
 		expect(sha1Value).toBe('YWxpY2U6NjRmMGExYjI6PmlovyEOmjHCjwKrkj4VL9ZMHRw');
 	});
+
+	it.each(['couchdb-session-example.ini', 'couchdb-edge-example.ini'])(
+		'keeps the AuthSession cookie for as long as the session timeout in %s',
+		(file) => {
+			const ini = readFileSync(new URL(`../../../../${file}`, import.meta.url), 'utf8');
+			const timeout = Number(/^timeout = (\d+)$/m.exec(ini)?.[1]);
+			const set = vi.fn();
+
+			setAuthSessionCookie({ set } as unknown as Cookies, 'value');
+
+			expect(timeout).toBe(28_800);
+			expect(set.mock.calls[0][2]).toMatchObject({ maxAge: timeout });
+		}
+	);
 
 	it('resolveGoogleLoginUser covers enrolled / not-linked / missing salt (login branches)', () => {
 		expect(resolveGoogleLoginUser(null)).toEqual({ ok: false, reason: 'google_not_linked' });
