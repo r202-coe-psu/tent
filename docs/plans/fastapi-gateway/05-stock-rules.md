@@ -2,7 +2,7 @@
 title: ขั้น C — กติกาที่รันใน browser
 status: ยังไม่เริ่ม
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # ขั้น C — กติกาที่รันใน browser
@@ -12,21 +12,23 @@ updated: 2027-01-01
 > - **ได้อะไร:** กติกาคลัง ครัว แจกจ่าย และงานอื่นบังคับที่ FastAPI ไม่ใช่ใน browser
 > - **ทำไม:** หลังขั้น B คนที่มีบัญชีและเรียก API ตรงยังข้ามกติกาใน browser ได้ เหลือแค่กฎสิทธิ์ของ CouchDB กันไว้
 > - **กลุ่มคลังต้องสลับพร้อมกัน** เพราะเขียนบัญชีคลัง (stock ledger) ร่วมกัน
-> - **FR:** 2, 7, 14, 19, 25
+> - **รายชื่อ endpoint:** [api-design.md](api-design.md)
+> - **FR:** 2, 7, 14, 19, 25, 26
 
 ## ลำดับกลุ่ม
 
-| #   | กลุ่ม             | ฟีเจอร์ (`frontend/src/lib/features/`)                                 | บรรทัดเดิม adapter / domain |
-| --- | ----------------- | ---------------------------------------------------------------------- | --------------------------- |
-| 1   | `stock`           | `distribution`, `operations`, `kitchen`, `catalog`, `tickets`          | 5,689 / 16,168              |
-| 2   | `people-rules`    | `people`, `people-import`, `images`                                    | 2,325 / 9,296               |
-| 3   | `planning`        | `sop-ratios`, `daily-sop`, `resource-calc`, `sop-simulation`, `supply` | 1,694 / 5,418               |
-| 4   | `volunteer-rules` | `volunteers`                                                           | 1,528 / 5,495               |
-| 5   | `reads`           | `shelters`, `referrals`, `kiosk-banners` ส่วนที่ browser อ่านตรง       | 777 / 5,565                 |
+| #   | กลุ่ม               | ฟีเจอร์ (`frontend/src/lib/features/`)                                 | บรรทัดเดิม adapter / domain |
+| --- | ------------------- | ---------------------------------------------------------------------- | --------------------------- |
+| 1   | `stock`             | `distribution`, `operations`, `kitchen`, `catalog`, `tickets`          | 5,689 / 16,168              |
+| 2   | `people-rules`      | `people`, `people-import`, `images`                                    | 2,325 / 9,296               |
+| 3   | `planning`          | `sop-ratios`, `daily-sop`, `resource-calc`, `sop-simulation`, `supply` | 1,694 / 5,418               |
+| 4   | `volunteer-rules`   | `volunteers`                                                           | 1,528 / 5,495               |
+| 5   | `reads`             | `shelters`, `referrals`, `kiosk-banners` ส่วนที่ browser อ่านตรง       | 777 / 5,565                 |
+| 6   | `readiness-exports` | `shelter-readiness`, `data-export`                                     | ยังไม่ได้นับ                |
 
 domain หลายส่วนเป็นการแสดงผลและตรวจฟอร์ม ซึ่งอยู่ใน browser ต่อไป ย้ายเฉพาะกติกาที่ต้องบังคับ
 
-- [ ] 1 `stock` · [ ] 2 `people-rules` · [ ] 3 `planning` · [ ] 4 `volunteer-rules` · [ ] 5 `reads`
+- [ ] 1 `stock` · [ ] 2 `people-rules` · [ ] 3 `planning` · [ ] 4 `volunteer-rules` · [ ] 5 `reads` · [ ] 6 `readiness-exports`
 
 ## แบบที่ใช้กับทุกกลุ่ม
 
@@ -37,7 +39,7 @@ domain หลายส่วนเป็นการแสดงผลและ�
    | `people`, `incidents`, `operations`, `volunteers` | `distribution`, `kitchen`, `catalog`, `tickets`, `sop-ratios`, `daily-sop`, `resource-calc`, `images`, `people-import` |
 
 2. แยกกติกาเป็นสองพวก: **ต้องบังคับ** (ย้ายไป Python) และ **ช่วยผู้ใช้** (อยู่ใน browser)
-3. สร้าง endpoint ตาม **งาน** ไม่ใช่ตามเอกสาร เช่น "แจกของตามใบเบิก" หนึ่งคำขอ แทนการให้ browser เขียนหลายเอกสารเอง
+3. สร้าง endpoint ตาม **งาน** ไม่ใช่ตามเอกสาร ใช้ชื่อจาก [api-design.md](api-design.md) และเขียนข้อมูลเข้า-ออก สิทธิ์ และ error ของกลุ่มก่อนเขียนโค้ด เช่น "แจกของตามใบเบิก" หนึ่งคำขอ แทนการให้ browser เขียนหลายเอกสารเอง
 4. ใช้เคสเทสต์ชุดเดียวกันทั้ง TypeScript และ Python ผ่านไฟล์ JSON ใน `packages/` (แบบเดียวกับ `donation-close-fixtures`)
 5. เพิ่ม adapter ที่เรียก FastAPI โดยใช้ repository interface เดิม หน้าจอไม่ต้องแก้ เลือกด้วย `routes.<กลุ่ม>` จาก `/api/v1/modules`
 6. เปิดใช้กับศูนย์ทดสอบ แล้วเปลี่ยนค่าเริ่มต้นเป็น `fastapi`
