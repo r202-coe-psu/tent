@@ -29,6 +29,8 @@ export type ServiceErrorCode =
 	| 'NOT_FOUND'
 	| 'VALIDATION'
 	| 'CONFLICT'
+	/** The account used up its attempts and is paused for a while (#1801). */
+	| 'TOO_MANY_ATTEMPTS'
 	| 'INTERNAL'
 	/** A store the answer depends on (registry, a shelter DB) could not be read (api-contract §2). */
 	| 'DEPENDENCY_UNAVAILABLE';
@@ -39,6 +41,7 @@ const STATUS_BY_CODE: Record<ServiceErrorCode, number> = {
 	NOT_FOUND: 404,
 	VALIDATION: 422,
 	CONFLICT: 409,
+	TOO_MANY_ATTEMPTS: 429,
 	INTERNAL: 500,
 	DEPENDENCY_UNAVAILABLE: 503
 };

@@ -3,7 +3,7 @@ id: CR-188
 title: ย้าย rate limit ทั้งหมดออกจาก application layer ไปที่ nginx (`limit_req`) + บังคับ real client IP ทุก environment
 status: approved
 date: 2026-10-23
-updated: 2026-10-23
+updated: 2027-01-01
 requested_by: Soravit (issue #627); ทดสอบใช้งานจริง ~10 คนติด 429; เป้าหมายผู้ใช้พร้อมกันหลักพัน
 decided_by: เจ้าของโครงการ — approved 2026-10-23 ("เอา rate limit ทุกอย่างออก ดักที่ nginx อย่างเดียว")
 layer: volatile
@@ -180,3 +180,5 @@ N/A — ไม่มี persisted doc เปลี่ยนรูป, ไม่ 
   dtac / ISP อื่นในไทยเข้าไม่ได้" → ใช้เพดานสูงพอสำหรับ CGNAT แทนการยกเว้น IP ไทย (ยังกันการยิงถล่มจาก IP เดียวได้).
   เทียบค่าเดิม: public_write ×33, public_read ×8, auth ×83, kiosk ×33, external ×17. ผลข้างเคียงที่รับทราบ: zone `auth` กันเดารหัสผ่านต่อ IP
   ได้น้อยลง — เหลือ captcha + CouchDB `_session`
+- 2027-01-01 — decision sync (#1801, CR-105 Amendment A1 — approved): การกู้รหัสผ่านด้วยคำถามความปลอดภัยพักต่อ**บัญชี**เมื่อตอบผิด 5 ครั้ง
+  (ตัวนับใน CouchDB `central_ops`) · ไม่ขัดกับ CR นี้ เพราะไม่ใช่ rate limit ต่อ IP, ใช้ร่วมกันทุก process และ nginx นับต่อบัญชีไม่ได้ · limit ต่อ IP ยังอยู่ที่ nginx อย่างเดียว

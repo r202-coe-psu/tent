@@ -4,7 +4,7 @@ title: User Management Redesign, Phone Username, Security Questions Self-Service
 status: done
 layer: stable + volatile
 created: 2026-09-01
-updated: 2026-09-01
+updated: 2027-01-01 # Amendment A1 approved — เลิกใช้ `birth_province` + พักการ reset เมื่อตอบผิดครบกำหนด (#1801)
 affects:
   - docs/data/schema.md §6
   - docs/data/password-policy.md
@@ -12,6 +12,8 @@ affects:
   - frontend/src/lib/auth/roles.ts
   - frontend/src/lib/auth/security-questions.ts
   - frontend/src/lib/server/security-questions.ts
+  - frontend/src/lib/server/security-reset-attempts.ts (A1)
+  - docs/data/schema.md §5.4.5 (A1)
   - frontend/src/lib/server/passphrase-generator.ts
   - frontend/src/lib/server/user-service.ts
   - frontend/src/lib/features/users/
@@ -60,6 +62,7 @@ affects:
 
 ### 2.3 Security Questions Self-Service Recovery
 - **FR-05 (6 Standard Questions Catalog):** กำหนดชุดคำถามความปลอดภัย 6 ข้อมาตรฐาน:
+  > **A1 (approved 2027-01-01, #1801):** เลิกใช้ข้อ 2 `birth_province` เหลือ 5 ข้อ — ดู §Amendment A1
   1. `high_school`: โรงเรียนมัธยมที่คุณเคยศึกษาคือที่ใด?
   2. `birth_province`: จังหวัดที่คุณเกิดคือจังหวัดใด?
   3. `first_pet`: สัตว์เลี้ยงตัวแรกของคุณชื่ออะไร?
@@ -91,6 +94,47 @@ affects:
 - [x] **AC-05:** ผู้ใช้เดิมล็อกอินด้วยรหัสผ่านเดิมได้ในวัน Deploy และถูกส่งไปหน้า `/force-setup` เพื่อบันทึกคำถามความปลอดภัยโดยไม่ต้องเปลี่ยนรหัสผ่านเดิม
 - [x] **AC-06:** สคริปต์ `scripts/seed.ts` มีข้อมูลผู้ใช้ตัวอย่างครบถ้วนตาม Schema ใหม่ และสามารถรันซ้ำได้โดยไม่เกิด Conflict
 - [x] **AC-07:** การทดสอบ Unit Test และ TypeScript Check ผ่าน 100%
+
+---
+
+## Amendment A1 — เลิกใช้คำถามจังหวัดที่เกิด และพักการ reset เมื่อตอบผิดครบกำหนด (approved 2027-01-01 · net-lynx · #1801)
+
+> **สถานะ:** approved โดย net-lynx 2027-01-01 · แทนที่รายการคำถามใน FR-05 และเพิ่มกติกาใน FR-07 / FR-10
+> **ที่มา:** #1801 (ต่อจาก #670) · วิธี track = amend CR เดิม ตามที่เจ้าของงานเลือก 2027-01-01
+
+**ทำไม:** ตอบคำถามถูกแล้วตั้งรหัสใหม่ได้ทันที แต่ `birth_province` มีคำตอบที่เป็นไปได้เพียง 77 จังหวัด และหลัง CR-188
+ไม่มีตัวนับต่อบัญชีเหลืออยู่ จึงเดาจนยึดบัญชีได้ ต้องปิดทั้งสองช่องพร้อมกัน
+
+### คำถาม
+
+- **A1-1** เลิกใช้ `birth_province` เหลือ 5 คำถาม: `high_school`, `first_pet`, `primary_school`, `favorite_teacher`, `first_workplace`
+- **A1-2** server รับเฉพาะคำถามที่ยังอยู่ในรายการ ทั้งตอนตั้ง (`/force-setup`) และตอน reset แม้บัญชีจะเคยบันทึก `birth_province` ไว้
+  · `GET /api/v1/auth/forgot-password` ตอบเหมือนบัญชีที่ยังไม่ได้ตั้งคำถาม
+- **A1-3** บัญชีที่บันทึก `birth_province` ไว้ได้ `has_security_question: false` → ไป `/force-setup` เมื่อเข้าใช้งานครั้งถัดไป (ไม่บังคับเปลี่ยนรหัสผ่าน)
+- **A1-4** ยกเว้นเครื่อง edge (`EDGE_MODE=true`): ยังได้ `has_security_question: true` เพราะ `_users` ที่ edge อ่านอย่างเดียว
+  (CR-171 FR-13) ผู้ใช้จะติดที่ `/force-setup` · การ reset ด้วยคำถามที่ edge ถูกปฏิเสธอยู่แล้ว · บังคับตั้งใหม่เมื่อเข้าผ่านระบบกลาง
+
+### จำนวนครั้งที่ตอบผิด
+
+- **A1-5** ตอบผิด 5 ครั้ง → พักการ reset ของบัญชีนั้น 15 นาที · ระหว่างพักตอบ `429 TOO_MANY_ATTEMPTS` แม้คำตอบถูก และไม่ต่อเวลาพัก
+- **A1-6** นับตามบัญชี (`_users.name`) ไม่นับตาม IP และไม่แยกตามเบอร์/username ที่กรอก · ไม่กระทบ login
+- **A1-7** นับครั้ง**ก่อน**ตรวจคำตอบ ด้วยการเขียนแบบ CAS เพื่อให้ request พร้อมกันตรวจคำตอบเกิน 5 ครั้งไม่ได้ · บันทึกตัวนับไม่ได้ = ปฏิเสธการ reset
+- **A1-8** ล้างตัวนับทันทีที่ตอบถูก แม้บันทึกรหัสใหม่ไม่สำเร็จ · เริ่มนับใหม่เมื่อพ้นเวลาพัก หรือไม่มีการตอบเกิน 15 นาที
+- **A1-9** ตรวจ password policy ของรหัสใหม่ก่อนตรวจคำตอบ: รหัสไม่ผ่านเกณฑ์ต้องไม่บอกใบ้ว่าคำตอบถูก และไม่เสียจำนวนครั้ง
+- **A1-10** ตัวนับเก็บใน `central_ops` เป็น `security_reset_attempt` (schema.md §5.4.5) ไม่เก็บใน `_users` เพราะทุกครั้งที่ตอบผิดจะเกิด
+  revision ที่คัดลอกไป `edge_users_<code>`
+
+### Acceptance
+
+- [x] **AC-A1-1** `/force-setup` ไม่มีคำถามจังหวัดที่เกิด และ API ไม่รับ `birth_province`
+- [x] **AC-A1-2** บัญชีที่บันทึก `birth_province` ไว้ reset ด้วยคำถามเดิมไม่ได้แม้คำตอบถูก และถูกพาไปตั้งคำถามใหม่หลัง login
+- [x] **AC-A1-3** ตอบผิดครบ 5 ครั้งแล้ว ครั้งถัดไปได้ `429` แม้คำตอบถูก และใช้ได้อีกครั้งเมื่อพ้นเวลาพัก
+- [x] **AC-A1-4** ระหว่างพักยัง login ด้วยรหัสเดิมได้ และบัญชีอื่นจาก IP เดียวกันไม่ถูกกระทบ
+
+**Migration:** ไม่มี — ไม่แก้ doc เดิมใน `_users` และไม่ bump `schema_v` · `security_reset_attempt` เป็น doc type ใหม่ สร้างเมื่อมีการตอบครั้งแรก
+
+**ความเสี่ยงที่รับไว้:** ผู้อื่นตอบผิดแทนเพื่อพักการ reset ของบัญชีได้ (login ไม่กระทบ และผู้จัดการศูนย์ออกรหัสผ่านชั่วคราวให้ได้) ·
+ยังเดาได้สูงสุดราว 480 ครั้ง/วัน/บัญชี
 
 ---
 

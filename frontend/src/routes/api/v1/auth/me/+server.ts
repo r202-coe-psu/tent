@@ -16,6 +16,7 @@ import {
 import {
 	getGoogleMfa,
 	getThaidMfa,
+	hasUsableSecurityQuestion,
 	updateOwnProfile,
 	type CouchUserDoc,
 	type OwnProfileFields
@@ -43,7 +44,7 @@ function profilePayload(
 		display_name: doc?.display_name ?? name,
 		roles: doc?.roles ?? roles,
 		must_change_password: isBootstrap ? false : Boolean(doc?.must_change_password),
-		has_security_question: isBootstrap ? true : Boolean(doc?.security_question?.answer_hash),
+		has_security_question: isBootstrap ? true : hasUsableSecurityQuestion(doc),
 		mfa_enrolled: mfa.mfa_enrolled,
 		pending_mfa: mfa.pending_mfa,
 		mfa_providers: details.mfaProviders,
