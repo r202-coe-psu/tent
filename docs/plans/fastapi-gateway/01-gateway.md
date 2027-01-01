@@ -105,6 +105,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 ### 1.4 Node ส่งต่อ (FR-2, 14)
 
 - [ ] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
+- [ ] `forward.ts` เติม `SameSite=Lax` ให้ cookie `AuthSession` ขากลับ และ `Secure` เมื่อ `ORIGIN` เป็น https · cookie ที่ CouchDB ออกตอน login ด้วยรหัสผ่านมีแค่ `HttpOnly` ส่วน login ด้วย Google/ThaID มีครบแล้ว (`setAuthSessionCookie`) · คง `Max-Age` เดิมจาก CouchDB
 - [ ] `frontend/src/lib/server/gateway/module-routes.ts` (ใหม่): อ่าน `MODULE_ROUTES` จาก `$env/dynamic/private` และจับคู่ path กับกลุ่ม
 - [ ] `frontend/src/hooks.server.ts`: กลุ่มที่เป็น `fastapi` → ส่งต่อ ไม่เข้า `+server.ts`
 - [ ] ห้ามส่งต่อ `/api/internal/*` จากภายนอกทุกกรณี · nginx ของ edge วันนี้กันไว้แค่เส้นนำเข้าศูนย์

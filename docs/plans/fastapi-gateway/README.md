@@ -60,6 +60,7 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 ใช้งาน  browser ส่ง cookie → Node → FastAPI staff ถาม CouchDB ว่าเป็นใครและมี role อะไร → ทำงานด้วย cookie ใบเดียวกัน
 ```
 
+- CouchDB ต่ออายุ cookie ให้ระหว่างใช้งาน · หน้าที่เปิดค้างไว้เรียกข้อมูลสดทุก 5 วินาที จึงไม่หมดอายุจนกว่าจะปิดหน้าหรือหลุดจากระบบเกิน 8 ชั่วโมง (เป็นแบบนี้อยู่แล้ววันนี้)
 - ห้าม Node และ FastAPI เก็บ, cache หรือ log ค่า cookie และห้าม cache role ข้ามคำขอ เพราะการถอนสิทธิ์จะไม่มีผลทันที
 - FastAPI ตรวจ session ที่ฟังก์ชันเดียว ถ้าวันหลังเปลี่ยนเป็น JWT จะแก้ที่เดียว
 
@@ -91,6 +92,7 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 - [ ] เจ้าของโครงการอนุมัติ CR → รันเลขจาก `docs/changes/_index.md` บน `develop` → ย้ายไฟล์ไป `docs/changes/01-core/CR-NNN-<slug>.md` → `status: approved` → เพิ่มแถวใน `_index.md` → แก้ลิงก์ใน ADR-0004 และแผนชุดนี้
 - [ ] ADR-0004 เปลี่ยนเป็น `accepted`
 - [ ] แก้ spec ที่ขัดกันตามรายการ `affects` ของ CR ก่อนโค้ด: `api-contract.md` §1 §2 §6, `data-model.md` §1 §6, `CLAUDE.md`, `frontend/CONTRIBUTING.md` §3 §4, `frontend/CONVENTIONS.md`
+- [ ] อายุ session 24 → 8 ชั่วโมง (`28800`): `couchdb-session-example.ini`, `couchdb-edge-example.ini`, `AUTH_SESSION_MAX_AGE_SEC` ใน `frontend/src/lib/server/google-oauth.ts` · ไฟล์จริงบนเครื่อง (`couchdb-session.ini`, `couchdb-edge.ini`) ไม่อยู่ใน repo ต้องแก้เองแล้ว restart CouchDB
 - [ ] อัปเดต Vite ใน `frontend/` จาก 8.1.0 เป็น 8.1.7 ขึ้นไป (CVE-2026-140097 กระทบ dev server ที่เปิดออกเครือข่าย และ `pnpm dev` ใช้ `--host 0.0.0.0`) ระหว่างยังไม่อัปเดตให้รัน `pnpm exec vite dev`
 
 ## เริ่มในเครื่อง
@@ -121,17 +123,12 @@ cd frontend && pnpm exec svelte-kit sync && pnpm test:contract
 | -------------------- | ------------------------------------------------------------------------ |
 | เปลี่ยน flag         | ต้อง restart ไม่มีหน้าจอเปิดปิด                                          |
 | Login เจ้าหน้าที่    | session ของ CouchDB เหมือนเดิม ไม่ใช้ JWT                                |
+| อายุ session         | 8 ชั่วโมงนับจากคำขอล่าสุด ตาม `api-contract.md` §1.1                     |
 | ข้อมูลใน `_users`    | คงเดิม ไม่แยกข้อมูลส่วนตัวออกในรอบนี้                                    |
 | Kiosk                | พฤติกรรมเดิมทุกข้อ ไม่เพิ่มอะไร                                          |
 | เส้นทาง `legacy`     | ลบได้ทันทีเมื่อทดสอบผ่านครบ เพดาน 30 วัน                                 |
 | จองล่วงหน้าและบริจาค | ทำงานแบบเดิม ไม่เปลี่ยนที่เก็บข้อมูล                                     |
 | นอกขอบเขต            | ย้ายอาสาสมัครไป MongoDB, Redis, ปรับสิทธิ์ข้อมูลสุขภาพ, ลบข้อมูลตามกำหนด |
-
-## สิ่งที่ยังไม่ได้ตัดสินใจ
-
-| เรื่อง       | ตัวเลือก                                                                                                                                                |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| อายุ session | `api-contract.md` §1.1 เขียน 8 ชั่วโมง แต่ `couchdb-session-example.ini` และ `couchdb-edge-example.ini` ตั้ง 24 ชั่วโมง · ระหว่างรอ ไม่แตะค่าที่ใช้อยู่ |
 
 ## สิ่งที่ยังไม่ได้พิสูจน์
 
