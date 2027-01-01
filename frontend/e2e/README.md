@@ -10,7 +10,7 @@
 | Item                           | Today                                                                                                                                                                                                                                   |
 | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Playwright                     | 1.64, Chromium only                                                                                                                                                                                                                     |
-| `playwright.config.ts`         | local: `vite preview` (:4173) + `e2e/mock-api.js` (:9001); `grepInvert: /@quarantine/`                                                                                                                                                  |
+| `playwright.config.ts`         | local: `vite preview` (:4173; `E2E_SERVER=node` runs `node build` instead) + `e2e/mock-api.js` (:9001); `grepInvert: /@quarantine/`                                                                                                     |
 | `playwright.staging.config.ts` | remote: `grep: /@critical\|@smoke/`, `grepInvert: /@quarantine/`, workers=1, `globalTimeout` 2 h                                                                                                                                        |
 | `playwright.prod.config.ts`    | remote read-only: `grep: /@prod/`, `globalTimeout` 2 min                                                                                                                                                                                |
 | `playwright.public.config.ts`  | remote read-only public suites (incl. pre-register) — **not wired to any job**                                                                                                                                                          |
@@ -208,7 +208,11 @@ pnpm test:e2e:regression                      # mocked suites only
 ```
 
 Staff login goes through FastAPI `staff` (`FASTAPI_STAFF_URL`, default `http://localhost:9002`);
-`MODULE_ROUTES=couch=legacy pnpm test:e2e` runs the same suite without it.
+`MODULE_ROUTES=couch=legacy,incidents=legacy pnpm test:e2e` runs the same suite without it.
+
+`E2E_SERVER=node pnpm test:e2e` tests the server that production runs (`node build`, adapter-node) in
+place of `vite preview`. Use it when you change a Node route or `hooks.server.ts`: `vite preview` gives
+no `event.platform.req`, so a fault in code that reads it does not show there.
 
 Live suites also need platform init (`pnpm seed:master`, `pnpm db:sync`); see each file's header.
 
