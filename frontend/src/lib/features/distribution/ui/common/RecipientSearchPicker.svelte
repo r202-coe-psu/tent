@@ -96,9 +96,13 @@
 	// does). Not fetched at all where a caller turns volunteers off.
 	const volunteersQuery = useVolunteers({ status: 'active' }, undefined, () => allowVolunteer);
 	// A disabled volunteer query is `isPending` forever too — gate it the same way.
-	const isSearching = $derived(
-		searchEnabled && (evacueeSearchQuery.isPending || (allowVolunteer && volunteersQuery.isPending))
-	);
+	// Read both flags on every run: TanStack reports only changes of fields that were read, so a
+	// short-circuited `||` misses volunteers that arrive first and the spinner never stops.
+	const isSearching = $derived.by(() => {
+		const evacueesPending = evacueeSearchQuery.isPending;
+		const volunteersPending = allowVolunteer && volunteersQuery.isPending;
+		return searchEnabled && (evacueesPending || volunteersPending);
+	});
 	const volunteerSearchFailed = $derived(
 		allowVolunteer && searchEnabled && volunteersQuery.isError
 	);
