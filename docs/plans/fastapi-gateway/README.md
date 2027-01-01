@@ -24,7 +24,7 @@ branch: refactor/architecture
 
 | ขั้น            | ไฟล์                                           | งาน                                                   | ผลที่ได้                             | สถานะ       |
 | --------------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------ | ----------- |
-| 0               | README นี้                                     | อัปเดต Vite, อายุ session 8 ชั่วโมง                   | เริ่มเขียนโค้ดได้                    | ยังไม่เริ่ม |
+| 0               | README นี้                                     | อัปเดต Vite, ล็อก Node, session 8 ชม.                 | เริ่มเขียนโค้ดได้                    | เสร็จ       |
 | A               | [01-gateway.md](01-gateway.md)                 | FastAPI สอง role, flag, profile edge, gateway, นำร่อง | browser ไม่ต่อ CouchDB ตรง           | ยังไม่เริ่ม |
 | B               | [02-people-accounts.md](02-people-accounts.md) | บัญชี และผู้พักพิง (56 route)                         | ข้อมูลอ่อนไหวออกจาก Node             | ยังไม่เริ่ม |
 | B               | [03-other-routes.md](03-other-routes.md)       | route ที่เหลือใน Node (165 route)                     | ไม่มี route ไหนใช้รหัส admin ใน Node | ยังไม่เริ่ม |
@@ -93,8 +93,15 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 
 ## ขั้น 0 — ก่อนเขียนโค้ด
 
-- [ ] อายุ session 24 → 8 ชั่วโมง (`28800`): `couchdb-session-example.ini`, `couchdb-edge-example.ini`, `AUTH_SESSION_MAX_AGE_SEC` ใน `frontend/src/lib/server/google-oauth.ts` · ไฟล์จริงบนเครื่อง (`couchdb-session.ini`, `couchdb-edge.ini`) ไม่อยู่ใน repo ต้องแก้เองแล้ว restart CouchDB
-- [ ] อัปเดต Vite ใน `frontend/` จาก 8.1.0 เป็น 8.1.7 ขึ้นไป (CVE-2026-140097 กระทบ dev server ที่เปิดออกเครือข่าย และ `pnpm dev` ใช้ `--host 0.0.0.0`) ระหว่างยังไม่อัปเดตให้รัน `pnpm exec vite dev`
+- [x] อายุ session 24 → 8 ชั่วโมง (`28800`): `couchdb-session-example.ini`, `couchdb-edge-example.ini`, `AUTH_SESSION_MAX_AGE_SEC` ใน `frontend/src/lib/server/google-oauth.ts` · ไฟล์จริงบนเครื่อง (`couchdb-session.ini`, `couchdb-edge.ini`) ไม่อยู่ใน repo ต้องแก้เองแล้ว restart CouchDB (server ดูที่ "ปิดงาน")
+- [x] อัปเดต Vite ใน `frontend/` จาก 8.1.0 เป็น 8.1.7 ขึ้นไป (CVE-2026-140097 กระทบ dev server ที่เปิดออกเครือข่าย และ `pnpm dev` ใช้ `--host 0.0.0.0`) ระหว่างยังไม่อัปเดตให้รัน `pnpm exec vite dev`
+- [x] ล็อก Node ที่ 24.24.0 (แพตช์ความปลอดภัย ธ.ค. 2026, รองรับถึง เม.ย. 2028): `.nvmrc`, `frontend/Dockerfile`, `frontend/Dockerfile.prod`, `docker-compose.seed.yml` · Node ออกแพตช์ใหม่ต้องปรับเลขเอง
+
+### บันทึกระหว่างทำ
+
+- เพิ่มข้อล็อก Node จากผลเช็ค CVE ไม่มีในแผนเดิม
+- `pnpm test` ตก 1 ตัวตั้งแต่ขึ้นปี 2027 ไม่เกี่ยวกับขั้นนี้: `kiosk-banner-order-list.dom.test.ts` ใช้วันที่ปี 2026 แต่หน้าจอเติมปีให้วันที่ของปีอื่น ต้องแก้ก่อนปิดงาน
+- `pnpm lint` ทั้ง repo หน่วยความจำไม่พอที่ค่าเริ่มต้นของ Node (2 GB) จึงแบ่งไฟล์รันเป็นชุด
 
 ## ปิดงาน — ก่อน merge
 
@@ -103,6 +110,7 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 - [ ] ดึง `develop` ล่าสุดเข้ามา แล้วรัน `pnpm test`, `pnpm check`, `pnpm test:contract`, pytest และ e2e ให้ผ่าน
 - [ ] ตรวจ CR ฉบับร่างให้ตรงกับที่ทำจริง → เจ้าของโครงการอนุมัติ → รันเลขจาก `docs/changes/_index.md` บน `develop` → ย้ายไฟล์ไป `docs/changes/01-core/CR-NNN-<slug>.md` → เพิ่มแถวใน `_index.md` → แก้ลิงก์ใน ADR-0004, `CLAUDE.md` และแผนชุดนี้
 - [ ] ADR-0004 เปลี่ยนเป็น `accepted`
+- [ ] ตั้ง `timeout = 28800` ใน `couchdb-session.ini` ของ staging และ production และ `couchdb-edge.ini` ของ edge ทุกเครื่อง แล้ว restart CouchDB (เจ้าของโครงการทำ)
 - [ ] แก้ spec ตามรายการ `affects` ของ CR: `api-contract.md` §1 §2 §6, `data-model.md` §1 §6, `docs/task-breakdown/`
 - [ ] เปิด PR เดียวที่มีทั้งโค้ด, CR และ spec · โค้ดเดิมยังอยู่ใน PR นี้
 
@@ -112,6 +120,7 @@ login   browser → Node → FastAPI staff → CouchDB ตรวจรหัส�
 
 ```sh
 git fetch origin && git switch refactor/architecture && git pull
+nvm install                                     # Node ตาม .nvmrc
 pnpm install && (cd frontend && pnpm install)   # root = git hooks, frontend = แอป
 docker compose up -d                            # CouchDB, MongoDB, worker
 (cd backend && ./scripts/run-dev)               # FastAPI :9000
