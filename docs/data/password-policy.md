@@ -2,7 +2,7 @@
 title: Password Policy
 status: active
 created: 2026-07-01
-updated: 2027-01-01 # CR-105 A1 (proposed): เลิกใช้ `birth_province` + พักการ reset เมื่อตอบผิดครบกำหนด · 2026-12-12 CR-276: SM รีเซ็ตรหัสผ่านได้เฉพาะศูนย์ที่ทำงานอยู่ + ดูแลทุกศูนย์ของผู้ใช้ · 2026-09-01 CR-105: Memorable Temporary Passphrase & Security Questions Policy
+updated: 2027-01-01 # CR-105 A1: เลิกใช้ `birth_province` + พักการ reset เมื่อตอบผิดครบกำหนด · 2026-12-12 CR-276: SM รีเซ็ตรหัสผ่านได้เฉพาะศูนย์ที่ทำงานอยู่ + ดูแลทุกศูนย์ของผู้ใช้ · 2026-09-01 CR-105: Memorable Temporary Passphrase & Security Questions Policy
 note: นโยบายการตั้งรหัสผ่านสำหรับระบบ Smart Shelter
 ---
 
@@ -76,4 +76,4 @@ note: นโยบายการตั้งรหัสผ่านสำห�
 | 2026-07-01 | 1.0 | กำหนดมาตรฐานความยาว 10 ตัวอักษร, พิมพ์ใหญ่, พิมพ์เล็ก, ตัวเลข และอักขระพิเศษ | [CR-027](../changes/01-core/CR-027-user-schema-update-and-password-policy.md) | Soravit Sukkarn |
 | 2026-09-01 | 2.0 | เพิ่มมาตรฐาน Memorable Temporary Passphrase (Admin OTP) และนโยบายคำถามความปลอดภัยสำหรับ Self-Service Recovery | [CR-105](../changes/01-core/CR-105-user-form-redesign-security-questions-and-passphrase-reset.md) | Project Owner |
 | 2026-12-12 | 2.1 | §2 ข้อ 5: ขอบเขตการรีเซ็ตรหัสผ่านของผู้จัดการศูนย์ (ศูนย์ที่ทำงานอยู่, ดูแลทุกศูนย์ของผู้ใช้, `404` นอกศูนย์, ห้ามตั้งรหัสผ่านผ่าน `PUT`) | [CR-276](../changes/01-core/CR-276-user-write-active-shelter.md) | Soravit Sukkarn |
-| 2027-01-01 | 2.2 | §3: เลิกใช้คำถาม `birth_province` (เหลือ 5 ข้อ) และพักการกู้รหัสผ่าน 15 นาทีเมื่อตอบผิด 5 ครั้งต่อบัญชี (#1801) | [CR-105](../changes/01-core/CR-105-user-form-redesign-security-questions-and-passphrase-reset.md) Amendment A1 | รอ approve |
+| 2027-01-01 | 2.2 | §3: เลิกใช้คำถาม `birth_province` (เหลือ 5 ข้อ) และพักการกู้รหัสผ่าน 15 นาทีเมื่อตอบผิด 5 ครั้งต่อบัญชี (#1801) | [CR-105](../changes/01-core/CR-105-user-form-redesign-security-questions-and-passphrase-reset.md) Amendment A1 | net-lynx |

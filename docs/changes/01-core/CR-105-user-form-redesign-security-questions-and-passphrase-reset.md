@@ -4,7 +4,7 @@ title: User Management Redesign, Phone Username, Security Questions Self-Service
 status: done
 layer: stable + volatile
 created: 2026-09-01
-updated: 2027-01-01 # Amendment A1 proposed — เลิกใช้ `birth_province` + พักการ reset เมื่อตอบผิดครบกำหนด (#1801)
+updated: 2027-01-01 # Amendment A1 approved — เลิกใช้ `birth_province` + พักการ reset เมื่อตอบผิดครบกำหนด (#1801)
 affects:
   - docs/data/schema.md §6
   - docs/data/password-policy.md
@@ -62,7 +62,7 @@ affects:
 
 ### 2.3 Security Questions Self-Service Recovery
 - **FR-05 (6 Standard Questions Catalog):** กำหนดชุดคำถามความปลอดภัย 6 ข้อมาตรฐาน:
-  > **A1 (proposed 2027-01-01, #1801):** เลิกใช้ข้อ 2 `birth_province` เหลือ 5 ข้อ — ดู §Amendment A1
+  > **A1 (approved 2027-01-01, #1801):** เลิกใช้ข้อ 2 `birth_province` เหลือ 5 ข้อ — ดู §Amendment A1
   1. `high_school`: โรงเรียนมัธยมที่คุณเคยศึกษาคือที่ใด?
   2. `birth_province`: จังหวัดที่คุณเกิดคือจังหวัดใด?
   3. `first_pet`: สัตว์เลี้ยงตัวแรกของคุณชื่ออะไร?
@@ -97,9 +97,9 @@ affects:
 
 ---
 
-## Amendment A1 — เลิกใช้คำถามจังหวัดที่เกิด และพักการ reset เมื่อตอบผิดครบกำหนด (proposed 2027-01-01 · #1801)
+## Amendment A1 — เลิกใช้คำถามจังหวัดที่เกิด และพักการ reset เมื่อตอบผิดครบกำหนด (approved 2027-01-01 · net-lynx · #1801)
 
-> **สถานะ:** proposed — รอเจ้าของโครงการ approve ใน PR · แทนที่รายการคำถามใน FR-05 และเพิ่มกติกาใน FR-07 / FR-10
+> **สถานะ:** approved โดย net-lynx 2027-01-01 · แทนที่รายการคำถามใน FR-05 และเพิ่มกติกาใน FR-07 / FR-10
 > **ที่มา:** #1801 (ต่อจาก #670) · วิธี track = amend CR เดิม ตามที่เจ้าของงานเลือก 2027-01-01
 
 **ทำไม:** ตอบคำถามถูกแล้วตั้งรหัสใหม่ได้ทันที แต่ `birth_province` มีคำตอบที่เป็นไปได้เพียง 77 จังหวัด และหลัง CR-188

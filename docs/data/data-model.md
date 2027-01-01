@@ -3,7 +3,7 @@ title: Smart Shelter — Data Model (CouchDB remote-first) v3
 status: draft for review
 created: 2026-06-11
 updated: 2027-01-01
-note: CR-105 Amendment A1 (proposed 2027-01-01, #1801) — `security_reset_attempt` ใน `central_ops` · CR-270 Amendment A1 (2026-12-22, #1758) — แถว `referral_close_job` / `shelter_close_job`: ผู้เรียก route ปิดศูนย์คือ `jobs-worker` (Python) แทน `shelter-close-worker` (Node) · ไม่มี `import-worker` แล้ว; ออกแบบใหม่ทั้งหมด — ไม่สืบทอดจาก docs/data v2.0 (retired 2026-06-11); decision sync 2026-06-15 เลือก MongoDB projection สำหรับ public tier และ EOC read-model; decision sync 2026-11-24: เพิ่มแถว view `demographics_by_country_age` / `prereg_by_created` (§4) โดยไม่ต้องมี CR (บันทึก view ที่ #1502 เพิ่ม ไม่เปลี่ยน field/rule/schema_v)
+note: CR-105 Amendment A1 (approved 2027-01-01 โดย net-lynx, #1801) — `security_reset_attempt` ใน `central_ops` · CR-270 Amendment A1 (2026-12-22, #1758) — แถว `referral_close_job` / `shelter_close_job`: ผู้เรียก route ปิดศูนย์คือ `jobs-worker` (Python) แทน `shelter-close-worker` (Node) · ไม่มี `import-worker` แล้ว; ออกแบบใหม่ทั้งหมด — ไม่สืบทอดจาก docs/data v2.0 (retired 2026-06-11); decision sync 2026-06-15 เลือก MongoDB projection สำหรับ public tier และ EOC read-model; decision sync 2026-11-24: เพิ่มแถว view `demographics_by_country_age` / `prereg_by_created` (§4) โดยไม่ต้องมี CR (บันทึก view ที่ #1502 เพิ่ม ไม่เปลี่ยน field/rule/schema_v)
 ---
 
 # Smart Shelter — Data Model v3 (CouchDB remote-first)

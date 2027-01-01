@@ -180,5 +180,5 @@ N/A — ไม่มี persisted doc เปลี่ยนรูป, ไม่ 
   dtac / ISP อื่นในไทยเข้าไม่ได้" → ใช้เพดานสูงพอสำหรับ CGNAT แทนการยกเว้น IP ไทย (ยังกันการยิงถล่มจาก IP เดียวได้).
   เทียบค่าเดิม: public_write ×33, public_read ×8, auth ×83, kiosk ×33, external ×17. ผลข้างเคียงที่รับทราบ: zone `auth` กันเดารหัสผ่านต่อ IP
   ได้น้อยลง — เหลือ captcha + CouchDB `_session`
-- 2027-01-01 — decision sync (#1801, CR-105 Amendment A1 — proposed): การกู้รหัสผ่านด้วยคำถามความปลอดภัยพักต่อ**บัญชี**เมื่อตอบผิด 5 ครั้ง
+- 2027-01-01 — decision sync (#1801, CR-105 Amendment A1 — approved): การกู้รหัสผ่านด้วยคำถามความปลอดภัยพักต่อ**บัญชี**เมื่อตอบผิด 5 ครั้ง
   (ตัวนับใน CouchDB `central_ops`) · ไม่ขัดกับ CR นี้ เพราะไม่ใช่ rate limit ต่อ IP, ใช้ร่วมกันทุก process และ nginx นับต่อบัญชีไม่ได้ · limit ต่อ IP ยังอยู่ที่ nginx อย่างเดียว
