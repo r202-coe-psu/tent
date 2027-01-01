@@ -23,3 +23,32 @@ class InterceptHandler(logging.Handler):
             level,
             record.getMessage(),
         )
+
+
+class _QueryStringFilter(logging.Filter):
+    """Cut ``?...`` from the request paths uvicorn passes as log arguments."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple):
+            record.args = tuple(
+                arg.partition("?")[0] if isinstance(arg, str) and arg.startswith("/") else arg
+                for arg in record.args
+            )
+        return True
+
+
+_query_string_filter = _QueryStringFilter()
+
+
+def hide_query_strings(hide: bool) -> None:
+    """Keep query strings out of uvicorn's request logs, or let them through again.
+
+    Set on the loggers, not on a handler: uvicorn replaces the handlers after the app is
+    imported. ``uvicorn.error`` is included because WebSocket handshakes are logged there.
+    """
+    for name in ("uvicorn.access", "uvicorn.error"):
+        target = logging.getLogger(name)
+        if hide:
+            target.addFilter(_query_string_filter)
+        else:
+            target.removeFilter(_query_string_filter)

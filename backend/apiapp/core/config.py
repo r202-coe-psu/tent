@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     TITLE: str = "CouchDB Lab Public API"
     VERSION: str = "0.1.0"
 
+    # Deploy flags, validated by `core/modules.py` at app creation (FR-9..11, FR-14).
+    API_ROLE: str = ""  # staff | public
+    DEPLOY_PROFILE: str = ""  # central | edge
+    MODULES_OFF: str = ""  # comma-separated module names
+    MODULE_ROUTES: str = ""  # comma-separated <group>=legacy|fastapi
+
     DATABASE_URI: str = ""
     EXTERNAL_API_SECRET: str = ""
     # Central CouchDB base URL for verifying staff AuthSession cookies (`/staff/v1/*`).

@@ -9,13 +9,17 @@ from fastapi_pagination import add_pagination
 from loguru import logger
 
 from .core import http_error, validation_error
-from .core.config import get_settings
+from .core.config import Settings, get_settings
+from .core.modules import check_registered, resolve_flags
 from .core.router import init_routers
 from .infrastructure.database import close_beanie, init_beanie
 from .middlewares.base import init_all_middlewares
+from .utils.logging import hide_query_strings
+
+MODULES_DIR = Path(__file__).resolve().parent / "modules"
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
     # Get project root directory (go up 2 levels from run.py)
     project_root = Path(__file__).resolve().parent.parent
 
@@ -35,8 +39,13 @@ def create_app() -> FastAPI:
     logger.debug(f"Loading env from: {env_path}")
     logger.debug(f"APP_ENV: {os.getenv('APP_ENV')}")
 
-    settings = get_settings()
+    settings = settings or get_settings()
+    # Checked here, not in the lifespan: a failing import stops `fastapi run --workers N`,
+    # while a failing lifespan makes it restart its workers forever.
+    check_registered(MODULES_DIR)
+    flags = resolve_flags(settings)
     settings.configure_logging()
+    hide_query_strings(flags.role == "staff")
 
     # Debug: print settings and which fields came from environment
     def _mask_sensitive(key: str, value: object) -> str:
@@ -68,10 +77,12 @@ def create_app() -> FastAPI:
         logger.debug("No fields loaded from env")
 
     app = FastAPI(lifespan=lifespan, **settings.fastapi_kwargs)
+    app.state.settings = settings
+    app.state.flags = flags
     app.add_exception_handler(HTTPException, http_error.http_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error.http422_error_handler)
     app.add_exception_handler(Exception, http_error.unhandled_error_handler)
-    init_all_middlewares(app, settings=settings)
+    init_all_middlewares(app, settings=settings, flags=flags)
     app.router.lifespan_context = lifespan
 
     return app
@@ -79,15 +90,19 @@ def create_app() -> FastAPI:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    settings = get_settings()
-    await init_beanie(settings)  # เปิด comment นี้ด้วย
-    init_routers(app, settings)
+    settings = app.state.settings
+    flags = app.state.flags
+    uses_mongo = flags.role == "public"
+    if uses_mongo:
+        await init_beanie(settings)
+    init_routers(app, settings, flags)
     use_route_names_as_operation_ids(app)
     add_pagination(app)
     try:
         yield
     finally:
-        await close_beanie()
+        if uses_mongo:
+            await close_beanie()
 
 
 def use_route_names_as_operation_ids(app: FastAPI) -> None:
