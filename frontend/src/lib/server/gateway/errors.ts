@@ -3,15 +3,18 @@ import { json } from '@sveltejs/kit';
 import type { Group } from './module-routes';
 import { UpstreamError, type UpstreamFailure } from './upstream';
 
+/** What a forwarded request is for: a migration group, or an endpoint that exists only in FastAPI. */
+export type Area = Group | 'modules';
+
 /**
  * An error of the gateway itself, in the shape the callers of a group read: CouchDB's own for
- * `couch`, the envelope of api-contract §2 for every other group.
+ * `couch`, the envelope of api-contract §2 for everything else.
  *
  * For `couch`, `code` must not be "forbidden": the browser reads that as a rule about the document
  * (`isCouchDocumentPolicyForbidden`) and shows the reason to the user.
  */
-export function gatewayError(group: Group, status: number, code: string, reason: string): Response {
-	return group === 'couch'
+export function gatewayError(area: Area, status: number, code: string, reason: string): Response {
+	return area === 'couch'
 		? json({ error: code, reason }, { status })
 		: json({ error: { code: code.toUpperCase(), message: reason } }, { status });
 }
@@ -30,13 +33,13 @@ const DEV_HINTS: Record<string, string> = {
 };
 
 /** The answer for a request that `sendUpstream` could not complete. */
-export function failureResponse(group: Group, service: string, error: unknown): Response {
+export function failureResponse(area: Area, service: string, error: unknown): Response {
 	const { failure, code } =
 		error instanceof UpstreamError ? error : new UpstreamError('unreachable', 'UNKNOWN');
-	// Group and error code only: no path, query, header or body.
+	// Area and error code only: no path, query, header or body.
 	if (failure === 'unreachable') {
 		const hint = dev ? (DEV_HINTS[service] ?? '') : '';
-		console.warn(`[gateway] ${group}: ${service} failed (${code})${hint}`);
+		console.warn(`[gateway] ${area}: ${service} failed (${code})${hint}`);
 	}
-	return gatewayError(group, ...FAILURES[failure]);
+	return gatewayError(area, ...FAILURES[failure]);
 }

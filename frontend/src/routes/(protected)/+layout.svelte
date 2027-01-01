@@ -11,6 +11,7 @@
 	import { resolve } from '$app/paths';
 	import { LANDING_ROUTE } from '$lib/guards/auth';
 	import { discardReturnPath, isUserSwitch, takeReturnPath } from '$lib/auth/session-expiry';
+	import { ModuleOffPage, isPageOffered, useModuleStatus } from '$lib/features/deploy-modules';
 	import { SessionExpiredModal } from '$lib/features/login';
 	import BackofficeNavbar from '$lib/components/backoffice-navbar.svelte';
 	import {
@@ -34,9 +35,16 @@
 		)
 	);
 
+	/** This deployment has the module of this page off: the page is left out, its own chrome too. */
+	const moduleStatusQuery = useModuleStatus();
+	const moduleOff = $derived(!isPageOffered(page.url.pathname, moduleStatusQuery.data));
+
 	/** `/back-office`, `/system-management` and `/onsite` bring their own top bar. */
 	const hasAppBar = $derived(
-		!['/back-office', '/system-management', '/onsite'].some((p) => page.url.pathname.startsWith(p))
+		moduleOff ||
+			!['/back-office', '/system-management', '/onsite'].some((p) =>
+				page.url.pathname.startsWith(p)
+			)
 	);
 	/** The sidebar's phone bar, above the app bar on `/portal` and `/me` below `lg`. */
 	const staffMobileBar = $derived(staffSidebar && showsStaffMobileBar(page.url.pathname));
@@ -141,7 +149,11 @@
 				</header>
 			{/if}
 			<main class="flex min-w-0 flex-1 flex-col">
-				{@render children()}
+				{#if moduleOff}
+					<ModuleOffPage />
+				{:else}
+					{@render children()}
+				{/if}
 			</main>
 		</div>
 	</div>

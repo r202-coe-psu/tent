@@ -1,7 +1,7 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import type { OutgoingHttpHeaders } from 'node:http';
-import { failureResponse, gatewayError } from './errors';
-import { fastapiStaffUrl, groupOf, routeOf, type Group } from './module-routes';
+import { failureResponse, gatewayError, type Area } from './errors';
+import { fastapiStaffUrl, groupOf, routeOf } from './module-routes';
 import {
 	clientAddress,
 	connectionHeaders,
@@ -59,7 +59,12 @@ function requestHeaders(event: RequestEvent): OutgoingHttpHeaders {
 	return headers;
 }
 
-async function forward(event: RequestEvent, group: Group, target: string): Promise<Response> {
+/** Send the request to FastAPI `staff` at `target`, a path with its query, whatever `MODULE_ROUTES` says. */
+export async function forwardToStaff(
+	event: RequestEvent,
+	area: Area,
+	target: string
+): Promise<Response> {
 	try {
 		return await sendUpstream(event, {
 			base: fastapiStaffUrl(),
@@ -67,7 +72,7 @@ async function forward(event: RequestEvent, group: Group, target: string): Promi
 			headers: requestHeaders(event)
 		});
 	} catch (error) {
-		return failureResponse(group, 'fastapi-staff', error);
+		return failureResponse(area, 'fastapi-staff', error);
 	}
 }
 
@@ -84,5 +89,5 @@ export function forwardToFastapi(event: RequestEvent): Promise<Response> | null 
 		void discardBody(event.request.body);
 		return Promise.resolve(gatewayError(served, 404, 'not_found', 'No such path'));
 	}
-	return forward(event, group, target);
+	return forwardToStaff(event, group, target);
 }

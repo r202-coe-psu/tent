@@ -18,6 +18,7 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { formatRoleList } from '$lib/auth/roles';
+	import { useModuleStatus } from '$lib/features/deploy-modules';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import {
 		backofficeNavbarGroups,
@@ -41,7 +42,12 @@
 	let mobileMenuOpen = $state(false);
 
 	const roles = $derived(authStore.user?.roles ?? []);
-	const navContext = $derived({ roles, shelterCode: shelterStore.selectedShelterCode });
+	const moduleStatusQuery = useModuleStatus();
+	const navContext = $derived({
+		roles,
+		shelterCode: shelterStore.selectedShelterCode,
+		moduleStatus: moduleStatusQuery.data
+	});
 
 	function setCollapsed(next: boolean) {
 		collapsed = next;

@@ -30,15 +30,23 @@ same allowlist. A new kind of CouchDB request from the browser needs a row in bo
 (`allowlist.py`, `gateway/couch-allowlist.ts`) and in
 `backend/tests/fixtures/couch_gateway_cases.json`.
 
+`GET /api/v1/modules` (role `staff`, needs a session; Node only forwards it) says which modules this
+deployment offers, by `DEPLOY_PROFILE` and `MODULES_OFF`. The web app hides the `/portal` and
+back-office menu entries of a module that is off, and its pages show "ไม่เปิดใช้ที่เครื่องนี้". The
+page → module map is `MODULE_OF_PAGE` in `frontend/src/lib/features/deploy-modules/`. It is display
+only: without an answer everything is shown, and FastAPI is what refuses. The `/system-management`
+menu does not read it yet.
+
 The web app uses `/api/couch` (`PUBLIC_COUCH_PROXY`). Both nginx files send `/couch/` there too, for
 tabs opened before the switch. Staging and production run a host nginx that is not in this repo:
 until devops changes it (`docs/couchdb-replication/SETUP-CENTRAL.md` step 6), `/couch/` there still
 reaches CouchDB directly, `_utils` included.
 
-**Not built yet:** every other module is `public` and answers `403 MODULE_DISABLED` on role
-`staff`. No `/api/v1/modules`. Group `incidents` of `MODULE_ROUTES` has no paths, so setting it
-changes nothing, and Node does not read `DEPLOY_PROFILE`. Do not call these as if they worked.
-The rest of this file describes today unless it says "target".
+**Not built yet:** every other module is `public` and answers `403 MODULE_DISABLED` on role `staff`.
+Most staff features (people, stock, …) have no module, so nothing can turn them off. The web app
+does not read `routes` of `/api/v1/modules`. Group `incidents` of `MODULE_ROUTES` has no paths, so
+setting it changes nothing, and Node does not read `DEPLOY_PROFILE`. Do not call these as if they
+worked. The rest of this file describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
 fixed in plan item 4.5):

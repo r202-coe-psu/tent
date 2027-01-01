@@ -1,6 +1,7 @@
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
 import type { Icon } from '@lucide/svelte';
+import { isPageOffered, type ModuleStatus } from '$lib/features/deploy-modules';
 import {
 	canManageBanners,
 	canManageScanners,
@@ -79,10 +80,13 @@ export type NavVisibilityContext = {
 	roles: readonly string[];
 	/** Active shelter — scopes `requiresManager` to a manager of this shelter. */
 	shelterCode?: string | null;
+	/** Modules this deployment offers. Absent while unknown: nothing is hidden then. */
+	moduleStatus?: ModuleStatus;
 };
 
 /**
- * Whether the signed-in user sees a nav node. `visibleTo` wins; a group also needs at least one
+ * Whether the signed-in user sees a nav node. A page of a module this deployment has off is hidden
+ * from everyone. Otherwise `visibleTo` wins; a group also needs at least one
  * visible child (no empty parents); otherwise `requiresAdmin` / `requiresManager` apply. A
  * kiosk_staff-only or pr_staff-only user of the active shelter sees only leaves whose `visibleTo`
  * admits them (FR-SBO-29): device management admits scanner managers of the active shelter, banner
@@ -91,6 +95,7 @@ export type NavVisibilityContext = {
 export function canSeeNavNode(node: BackofficeNavbarNode, input: NavVisibilityContext): boolean {
 	// Same shelter fallback as the route guards (`activeShelterCode` in guards/auth.ts).
 	const ctx = { ...input, shelterCode: input.shelterCode ?? shelterCodeFromRoles(input.roles) };
+	if (node.href && !isPageOffered(node.href, ctx.moduleStatus)) return false;
 	if (node.visibleTo) return node.visibleTo(ctx);
 	if (!isGroup(node) && isKioskStaffOnly(ctx.roles, ctx.shelterCode)) return false;
 	const isSA = isSystemAdmin(ctx.roles);

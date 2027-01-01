@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import Users from '@lucide/svelte/icons/users';
+import type { ModuleStatus } from '$lib/features/deploy-modules';
+import { MODULE_STATUS_ANSWERS, centralWithout } from '$lib/testing/module-status-answers';
 import {
 	navPathFor,
 	activeNavHref,
@@ -522,5 +524,58 @@ describe('menu names are task names, not system codes (CR-274 §5, AC-7)', () =>
 		const hrefs = navLeafHrefs(backofficeNavbarGroups);
 		expect(hrefs).toContain('/back-office/onedata/m6');
 		expect(hrefs.some((h) => h.startsWith('/back-office/onedata/m5'))).toBe(false);
+	});
+});
+
+describe('canSeeNavNode — modules of this deployment', () => {
+	const STAFF = ['shelter_manager', 'registration_staff', 'triage_staff', 'medical_staff'].concat(
+		['kitchen_staff', 'supply_coordinator', 'warehouse_staff', 'volunteer_coordinator'],
+		['security_officer', 'facility_staff', 'distribution_staff', 'donation_staff'],
+		['kiosk_staff', 'pr_staff']
+	);
+	const EVERY_USER = [
+		['system_admin'],
+		...STAFF.map((capability) => ['shelter:SH001', `SH001:${capability}`])
+	];
+	const M6 = 'สิ่งของจากคลังกลาง';
+
+	function labels(roles: string[], moduleStatus?: ModuleStatus): string[] {
+		const visible = (nodes: BackofficeNavbarNode[]): string[] =>
+			nodes
+				.filter((node) => canSeeNavNode(node, { ...ctx(roles), moduleStatus }))
+				.flatMap((node) => [node.label, ...(isGroup(node) ? visible(node.children) : [])]);
+		return visible(backofficeNavbarGroups.flatMap((group) => group.items));
+	}
+
+	it('changes no menu of any role on central with the default flags', () => {
+		for (const roles of EVERY_USER) {
+			expect(labels(roles, MODULE_STATUS_ANSWERS.central), roles.join()).toEqual(labels(roles));
+		}
+	});
+
+	it('hides only the central warehouse on edge', () => {
+		for (const roles of EVERY_USER) {
+			const expected = labels(roles).filter((label) => label !== M6);
+			expect(labels(roles, MODULE_STATUS_ANSWERS.edge), roles.join()).toEqual(expected);
+		}
+		expect(labels(['system_admin'])).toContain(M6);
+	});
+
+	it('hides a group when the pages of all its children are off', () => {
+		const child = leaf({ href: '/back-office/onedata/m6' as never });
+		const group: BackofficeNavbarNode = {
+			label: 'กลุ่ม',
+			href: null,
+			icon: Users,
+			children: [child]
+		};
+
+		expect(canSeeNavNode(group, ctx(['system_admin']))).toBe(true);
+		expect(
+			canSeeNavNode(group, {
+				...ctx(['system_admin']),
+				moduleStatus: centralWithout('integrations_m6')
+			})
+		).toBe(false);
 	});
 });

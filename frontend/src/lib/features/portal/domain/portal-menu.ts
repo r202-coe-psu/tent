@@ -11,13 +11,15 @@
  *    shelter (`hasCapabilityInShelter`); `warehouse_staff` counts as `supply_coordinator` (not the reverse).
  *  - unknown / empty roles see nothing.
  * Items gated by a shelter feature flag (`requires`) additionally follow {@link PortalFeatures}
- * for everyone, SA/SM included. A department with no visible item is not rendered at all.
+ * for everyone, SA/SM included, and an item whose page belongs to a module this deployment has off
+ * is hidden from everyone. A department with no visible item is not rendered at all.
  *
  * Colour: each department carries one work-domain colour family (`domain`); its items inherit it
  * and carry no colour of their own (see {@link portalDepartmentCssVars}).
  */
 import type { Pathname } from '$app/types';
 import { assessableRoles } from '$lib/features/daily-sop';
+import { isPageOffered, type ModuleStatus } from '$lib/features/deploy-modules';
 import { domainVar, type DomainId } from '$lib/tokens';
 import {
 	hasCapabilityInShelter,
@@ -594,19 +596,24 @@ export type FilterPortalMenuInput = {
 	roles: readonly string[];
 	shelterCode: string | null | undefined;
 	features: PortalFeatures;
+	/** Absent while unknown: nothing is hidden then. */
+	moduleStatus?: ModuleStatus;
 };
 
 /** Ordered departments with only the items the user may see (empty departments are dropped). */
 export function filterPortalMenu({
 	roles,
 	shelterCode,
-	features
+	features,
+	moduleStatus
 }: FilterPortalMenuInput): PortalDepartmentView[] {
 	const views: PortalDepartmentView[] = [];
 	for (const department of PORTAL_DEPARTMENTS) {
 		const items: PortalVisibleItem[] = [];
 		for (const item of department.items) {
 			if (!isPortalItemVisible(item, roles, shelterCode)) continue;
+			const href = resolvePortalHref(item, shelterCode);
+			if (href !== null && !isPageOffered(href, moduleStatus)) continue;
 			const state = itemState(item, features);
 			if (state !== null) items.push({ item, state });
 		}

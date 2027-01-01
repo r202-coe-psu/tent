@@ -1,4 +1,6 @@
 import { describe, it, expect } from 'vitest';
+import type { ModuleStatus } from '$lib/features/deploy-modules';
+import { MODULE_STATUS_ANSWERS, centralWithout } from '$lib/testing/module-status-answers';
 import { DOMAIN_IDS } from '$lib/tokens';
 import {
 	PORTAL_DEPARTMENTS,
@@ -524,5 +526,34 @@ describe('menu names are task names, not system codes (CR-274 §5, AC-7)', () =>
 		expect(m6?.[0]).toBe('supply');
 		expect(m6?.[1].roles).toEqual(['warehouse_staff']);
 		expect(items.find(([, i]) => i.id === 'referrals')?.[0]).toBe('management');
+	});
+});
+
+describe('filterPortalMenu — modules of this deployment', () => {
+	const CAPABILITIES = [
+		'shelter_manager',
+		...new Set(PORTAL_DEPARTMENTS.flatMap((d) => d.items).flatMap((item) => item.roles))
+	];
+	const EVERY_USER = [SA, [], ...CAPABILITIES.map((capability) => staff(capability))];
+	const all = (roles: string[], moduleStatus?: ModuleStatus) =>
+		filterPortalMenu({ roles, shelterCode: 'SH001', features: ON, moduleStatus });
+	const ids = (views: PortalDepartmentView[]) => views.flatMap((v) => itemIds(v));
+
+	it('changes no menu of any role on central with the default flags', () => {
+		for (const roles of EVERY_USER) {
+			expect(all(roles, MODULE_STATUS_ANSWERS.central), roles.join()).toEqual(all(roles));
+		}
+	});
+
+	it('hides only the central warehouse on edge', () => {
+		for (const roles of EVERY_USER) {
+			const expected = ids(all(roles)).filter((id) => id !== 'onedata-m6');
+			expect(ids(all(roles, MODULE_STATUS_ANSWERS.edge)), roles.join()).toEqual(expected);
+		}
+		expect(ids(all(staff('warehouse_staff')))).toContain('onedata-m6');
+	});
+
+	it('hides it from a system admin too when MODULES_OFF names it', () => {
+		expect(ids(all(SA, centralWithout('integrations_m6')))).not.toContain('onedata-m6');
 	});
 });

@@ -10,6 +10,7 @@
 		portalDepartmentCssVars,
 		type PortalFeatures
 	} from '../domain/portal-menu';
+	import type { ModuleStatus } from '$lib/features/deploy-modules';
 	import { portalDepartmentText, portalPublicLinkLabel } from '../domain/portal-menu-labels';
 	import {
 		PORTAL_DEPARTMENT_ALL,
@@ -29,17 +30,22 @@
 		roles: readonly string[];
 		selectedShelterCode: string | null | undefined;
 		features: PortalFeatures;
+		/** Modules this deployment offers; absent while unknown. */
+		moduleStatus?: ModuleStatus;
 		/** Real signed-in username; keys the remembered department chip. */
 		username: string;
 		/** Shown instead of the plain "no menu" line when there is nothing to show (#1077). */
 		emptyNotice?: Snippet;
 	}
 
-	let { roles, selectedShelterCode, features, username, emptyNotice }: Props = $props();
+	let { roles, selectedShelterCode, features, moduleStatus, username, emptyNotice }: Props =
+		$props();
 
 	const t = $derived(getTranslation(PORTAL_MENU_I18N, langState.current));
 
-	const views = $derived(filterPortalMenu({ roles, shelterCode: selectedShelterCode, features }));
+	const views = $derived(
+		filterPortalMenu({ roles, shelterCode: selectedShelterCode, features, moduleStatus })
+	);
 	const mode = $derived(portalLayoutMode(views));
 	const showPublicLink = $derived(canSeePortalPublicLink(roles));
 

@@ -30,6 +30,7 @@
 		type PortalFeatures,
 		type PortalPreviewState
 	} from '$lib/features/portal';
+	import { useModuleStatus } from '$lib/features/deploy-modules';
 	import { MyAccessNotice, MyCardDialog, holdsNoShelterRole } from '$lib/features/me';
 	import { Badge } from '$lib/components/ui/badge';
 	import { Button } from '$lib/components/ui/button';
@@ -45,6 +46,7 @@
 	// Query shelters
 	const sheltersQuery = useShelters();
 	const deletedCodesQuery = useDeletedShelterCodes();
+	const moduleStatusQuery = useModuleStatus();
 	const userShelterCodes = $derived(shelterCodesFromRoles(roles));
 	const allowedShelters = $derived(
 		sheltersQuery.data?.filter((s) => isSA || userShelterCodes.includes(s.code)) ?? []
@@ -275,6 +277,7 @@
 				roles={menu.roles}
 				selectedShelterCode={selectedCode}
 				features={menu.features}
+				moduleStatus={moduleStatusQuery.data}
 				{username}
 				emptyNotice={authStore.user && holdsNoShelterRole(roles) ? accessNotice : undefined}
 			/>

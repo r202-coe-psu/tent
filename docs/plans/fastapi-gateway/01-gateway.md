@@ -2,7 +2,7 @@
 title: ขั้น A — ตัวกลาง, flag และ profile edge
 status: กำลังทำ
 created: 2027-01-01
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # ขั้น A — ตัวกลาง, flag และ profile edge
@@ -131,9 +131,9 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
 
-- [ ] FastAPI `GET /api/v1/modules` → `{ profile, modules: { <ชื่อ>: "on" | "readonly" | "off" }, routes: { <กลุ่ม>: "legacy" | "fastapi" } }` · ต้องมี session
-- [ ] ซ่อนเมนูจากค่านี้: `frontend/src/lib/features/portal/domain/portal-menu.ts`, `frontend/src/lib/components/backoffice-navbar/static.ts`
-- [ ] เข้า URL ของโมดูลที่ปิดโดยตรง → แสดงหน้า "ไม่เปิดใช้ที่เครื่องนี้" ไม่ใช่หน้า error
+- [x] FastAPI `GET /api/v1/modules` → `{ profile, modules: { <ชื่อ>: "on" | "readonly" | "off" }, routes: { <กลุ่ม>: "legacy" | "fastapi" } }` · ต้องมี session
+- [x] ซ่อนเมนูจากค่านี้: `frontend/src/lib/features/portal/domain/portal-menu.ts`, `frontend/src/lib/components/backoffice-navbar/static.ts`
+- [x] เข้า URL ของโมดูลที่ปิดโดยตรง → แสดงหน้า "ไม่เปิดใช้ที่เครื่องนี้" ไม่ใช่หน้า error
 
 ### 1.7 นำร่องด้วย `incidents`
 
@@ -251,3 +251,9 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.5: ช่องค้นหาผู้รับที่โต๊ะแจกค้างที่ "กำลังค้นหา..." ถ้ารายชื่อจิตอาสามาถึงก่อนผู้พักพิง เป็นบั๊กเดิมที่เห็นชัดขึ้นเมื่อคำขอช้าลง แก้แล้วใน `RecipientSearchPicker.svelte` · สาเหตุ: TanStack แจ้งเฉพาะ field ที่ถูกอ่าน และ `a.isPending || b.isPending` ไม่อ่านตัวหลังเมื่อตัวแรกเป็นจริง · มีรูปแบบนี้อีกราว 40 จุดที่ยังไม่ได้ตรวจทีละจุด ใครย้ายกลุ่มไหนให้ดูจุดนี้ด้วย
 - 1.5: `couch` เป็น `fastapi` โดยค่าเริ่มต้นแล้ว เครื่อง dev ต้องรัน `fastapi-staff` จึงจะ login ได้ · `pnpm dev` ใช้ `http://localhost:9002` เองถ้าไม่ตั้ง `FASTAPI_STAFF_URL` ส่วน server ที่ build แล้วยังไม่เริ่มทำงานถ้าไม่มีค่า
 - 1.5: `frontend` รอ `fastapi-staff` แค่ `service_started` ไม่ใช่ `service_healthy` เพราะถ้า FastAPI staff เสีย Compose จะไม่เริ่ม `frontend` ทำให้หน้าสาธารณะล่มไปด้วย และถอยกลับด้วย `MODULE_ROUTES=couch=legacy` ไม่ได้
+- 1.6: `GET /api/v1/modules` บอกว่า "ชุดติดตั้งนี้มีโมดูลไหน" จาก profile และ `MODULES_OFF` ไม่ใช่ "process นี้ให้บริการโมดูลไหน" เพราะ role `staff` ปิดโมดูล `public` ทุกตัวในตัวเอง (`DeployFlags.offered` กับ `status`) · `MODULES_OFF` ของ `fastapi` และ `fastapi-staff` จึงต้องเป็นค่าเดียวกัน (compose ใช้ตัวแปรเดียวกันแล้ว)
+- 1.6: หน้าไหนขึ้นกับโมดูลไหนอยู่ที่ `MODULE_OF_PAGE` ใน `features/deploy-modules/domain/module-status.ts` ที่เดียว ใช้ทั้งเมนูและ URL ตรง · ใส่เฉพาะหน้าที่ใช้ไม่ได้เลยถ้าไม่มีโมดูล วันนี้มี 4 หน้า และเป็นเมนูใน `/portal` กับแถบข้างหลังบ้านแค่ "สิ่งของจากคลังกลาง" · ข้อ 1.7 เพิ่ม `'/back-office/incidents': 'incidents'`
+- 1.6: ไม่ผูก "บริจาค" กับโมดูล `donations` และ "การส่งต่อ" กับ `integrations_m5` เพราะหน้าบริจาคของเจ้าหน้าที่ใช้ CouchDB ผ่าน Node ทั้งหมด และการส่งต่อแบบไม่ผ่าน M5 ยังใช้ได้ · เมนูที่ตาราง CR ให้เป็น central เท่านั้นแต่ยังไม่มีโมดูล (เช่น ส่งต่อผู้ป่วย) จึงยังแสดงที่ edge ต้องดูตอนตรวจตารางในข้อ 1.8
+- 1.6: สถานะของ M6 (`/v1/integrations/status`) อยู่ในโมดูล `integrations_m5` ปิด M5 อย่างเดียวจะทำให้หน้า M6 ขึ้นว่าเชื่อมต่อระบบกลางไม่ได้ด้วย
+- 1.6: ระหว่างรอคำตอบหรือเรียกไม่ได้ หน้าเว็บแสดงเมนูครบเหมือนเดิม และ 401/503 ของเส้นนี้ไม่เปิดหน้าต่าง login · error ใต้ `/api/v1/` ของ FastAPI ใช้รูป `{ error: { code, message } }` ตั้งแต่ข้อนี้
+- 1.6: เมนู `/system-management` ยังไม่อ่านสถานะโมดูล (แผนระบุแค่สองไฟล์) หน้า "API Keys" ที่ edge จึงยังมีลิงก์ แต่เปิดแล้วเจอหน้า "ไม่เปิดใช้ที่เครื่องนี้"
