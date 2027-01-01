@@ -19,7 +19,7 @@
 # Runs the host's already-installed tsx (frontend/node_modules). Needs `pnpm install`
 # and `svelte-kit sync` on the host once so node_modules and .svelte-kit/tsconfig.json exist.
 x-node-seed: &node-seed
-  image: node:24-slim
+  image: node:24.24.0-slim
   working_dir: /app
   entrypoint: ["node_modules/.bin/tsx", "--tsconfig", ".svelte-kit/tsconfig.json"]
   volumes:

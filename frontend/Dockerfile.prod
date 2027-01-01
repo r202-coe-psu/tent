@@ -1,4 +1,4 @@
-FROM node:24-slim AS builder
+FROM node:24.24.0-slim AS builder
 WORKDIR /app
 
 RUN corepack enable && corepack prepare pnpm@11.9.0 --activate
@@ -21,7 +21,7 @@ RUN PUBLIC_APP_TITLE=$PUBLIC_APP_TITLE \
 
 # ---
 
-FROM node:24-slim AS runner
+FROM node:24.24.0-slim AS runner
 WORKDIR /app
 
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
