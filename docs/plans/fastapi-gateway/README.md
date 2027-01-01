@@ -25,7 +25,7 @@ branch: refactor/architecture
 | ขั้น            | ไฟล์                                           | งาน                                                   | ผลที่ได้                             | สถานะ       |
 | --------------- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------ | ----------- |
 | 0               | README นี้                                     | อัปเดต Vite, ล็อก Node, session 8 ชม.                 | เริ่มเขียนโค้ดได้                    | เสร็จ       |
-| A               | [01-gateway.md](01-gateway.md)                 | FastAPI สอง role, flag, profile edge, gateway, นำร่อง | browser ไม่ต่อ CouchDB ตรง           | ยังไม่เริ่ม |
+| A               | [01-gateway.md](01-gateway.md)                 | FastAPI สอง role, flag, profile edge, gateway, นำร่อง | browser ไม่ต่อ CouchDB ตรง           | กำลังทำ     |
 | B               | [02-people-accounts.md](02-people-accounts.md) | บัญชี และผู้พักพิง (56 route)                         | ข้อมูลอ่อนไหวออกจาก Node             | ยังไม่เริ่ม |
 | B               | [03-other-routes.md](03-other-routes.md)       | route ที่เหลือใน Node (165 route)                     | ไม่มี route ไหนใช้รหัส admin ใน Node | ยังไม่เริ่ม |
 | B               | [04-cutover.md](04-cutover.md)                 | ลบรหัสจาก Node, แยกเครือข่าย, ปิด `/couch/`           | Node ไม่มีทางถึงฐานข้อมูล            | ยังไม่เริ่ม |
@@ -49,7 +49,7 @@ edge replicator ──→ nginx /sync/ ────→ CouchDB central          
 | Service (compose) | `API_ROLE` | ถือรหัส             | อยู่ที่       | พอร์ตในเครื่อง dev |
 | ----------------- | ---------- | ------------------- | ------------- | ------------------ |
 | `fastapi` (เดิม)  | `public`   | MongoDB, M5/M6      | central       | 9000               |
-| `fastapi-staff`   | `staff`    | CouchDB             | central, edge | 9001               |
+| `fastapi-staff`   | `staff`    | CouchDB             | central, edge | 9002               |
 | `frontend`        | —          | ไม่มี (หลังขั้น 04) | central, edge | 5173               |
 
 ## Session ของเจ้าหน้าที่

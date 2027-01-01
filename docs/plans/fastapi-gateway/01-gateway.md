@@ -1,6 +1,6 @@
 ---
 title: ขั้น A — ตัวกลาง, flag และ profile edge
-status: ยังไม่เริ่ม
+status: กำลังทำ
 created: 2027-01-01
 updated: 2027-01-01
 ---
@@ -33,10 +33,10 @@ updated: 2027-01-01
 
 Claude อ่านไฟล์นี้ทุก session และกติกาเดิมขัดกับแผน ถ้าไม่แก้ก่อน งานขั้นนี้จะถูกเขียนตามสถาปัตยกรรมเก่า
 
-- [ ] เพิ่มหัวข้อ "กำลังย้ายสถาปัตยกรรม" ไว้ต้นไฟล์: เส้นทางเป้าหมาย, ลิงก์แผนและ CR ฉบับร่าง, ขั้นที่ทำอยู่ · เขียนแยกให้ชัดว่าอะไรใช้ได้แล้ว อะไรยังเป็นเป้าหมาย
-- [ ] กติกาสำหรับโค้ดใหม่: route ใน Node ใช้ส่งต่ออย่างเดียว ห้ามเพิ่มโค้ดที่ใช้รหัส admin ใน `frontend/src/lib/server` หรือ `routes/api` · ระบุว่าข้อนี้ชนะ skill เดิมที่ยังสอนให้ใช้ `couch-admin.ts` (แก้ skill ในข้อ 4.5)
-- [ ] แก้ข้อที่ขัด: ตาราง "Two data planes", "No browser → FastAPI gateway", "browser talks to CouchDB directly", "Admin credentials … `src/routes/api/**`"
-- [ ] `frontend/CONTRIBUTING.md` §3 §4 และ `frontend/CONVENTIONS.md` ให้ตรงกัน เพราะ `CLAUDE.md` ระบุว่าสองไฟล์นี้ชนะเมื่อขัดกัน
+- [x] เพิ่มหัวข้อ "กำลังย้ายสถาปัตยกรรม" ไว้ต้นไฟล์: เส้นทางเป้าหมาย, ลิงก์แผนและ CR ฉบับร่าง, ขั้นที่ทำอยู่ · เขียนแยกให้ชัดว่าอะไรใช้ได้แล้ว อะไรยังเป็นเป้าหมาย
+- [x] กติกาสำหรับโค้ดใหม่: route ใน Node ใช้ส่งต่ออย่างเดียว ห้ามเพิ่มโค้ดที่ใช้รหัส admin ใน `frontend/src/lib/server` หรือ `routes/api` · ระบุว่าข้อนี้ชนะ skill เดิมที่ยังสอนให้ใช้ `couch-admin.ts` (แก้ skill ในข้อ 4.5)
+- [x] แก้ข้อที่ขัด: ตาราง "Two data planes", "No browser → FastAPI gateway", "browser talks to CouchDB directly", "Admin credentials … `src/routes/api/**`"
+- [x] `frontend/CONTRIBUTING.md` §3 §4 และ `frontend/CONVENTIONS.md` ให้ตรงกัน เพราะ `CLAUDE.md` ระบุว่าสองไฟล์นี้ชนะเมื่อขัดกัน
 
 ### 1.1 Role, profile และทะเบียนโมดูล (FR-3, 4, 9–12)
 
@@ -46,24 +46,23 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
   @dataclass(frozen=True)
   class Module:
       name: str
-      role: Literal["staff", "public"]
-      prefixes: tuple[str, ...]          # path ที่โมดูลนี้ดูแล
+      roles: frozenset[str]              # {"staff"}, {"public"} · health อยู่ทั้งสอง role
       profiles: frozenset[str]           # {"central"}, {"central", "edge"}
       edge_readonly: bool = False
       group: str | None = None           # กลุ่มย้ายของ MODULE_ROUTES
   ```
 - [ ] `core/router.py`: โหลดเฉพาะโมดูลที่ role และ profile อนุญาต · โมดูลใน `modules/` ที่ไม่มีในทะเบียน → ไม่เริ่มทำงาน
-- [ ] โมดูลที่ไม่ได้โหลดต้องตอบ `403 MODULE_DISABLED` ไม่ใช่ 404 → ลงทะเบียน handler สั้น ๆ ตาม `prefixes`
-- [ ] `run.py`: role `staff` ข้าม `init_beanie` / `close_beanie` · `/v1/health` ต้องตอบได้ทั้งสอง role (Dockerfile ใช้ path นี้)
+- [ ] โมดูลที่ไม่ได้โหลดต้องตอบ `403 MODULE_DISABLED` ไม่ใช่ 404 → ลงทะเบียน handler สั้น ๆ ตาม path จริงใน `router.routes` ของโมดูลที่ปิด ต่อท้าย router ที่เปิด · ห้ามใช้ prefix เพราะ `thirdparty_*` ใช้ `/external` ร่วมกัน และ `volunteers` ใช้ `/public/v1`
+- [ ] `run.py`: role `staff` ข้าม `init_beanie` / `close_beanie`, ไม่เปิด CORS (วันนี้ `*` พร้อม credentials), ไม่ใส่ GZip และไม่เขียน query string ลง access log · `/v1/health` ต้องตอบได้ทั้งสอง role (Dockerfile ใช้ path นี้)
 - [ ] ค่าผิดใน production → ไม่เริ่มทำงาน: ค่าว่าง, ค่าที่ไม่รู้จัก, `edge` + `public`
 - [ ] โมดูลเดิมทั้งหมดเป็น role `public` รวม `/staff/v1/unassigned-registrations` เพราะข้อมูลอยู่ใน MongoDB · role `public` ยังเรียก `/_session` ของ CouchDB เพื่อตรวจ cookie ได้เหมือนเดิม โดยไม่มีรหัส
-- [ ] `backend/scripts/run-dev-staff`: role `staff` ที่พอร์ต 9001
+- [ ] `backend/scripts/run-dev-staff`: role `staff` ที่พอร์ต 9002 (9001 เป็นของ `frontend/e2e/mock-api.js`)
 
 **เทสต์:** `backend/tests/test_module_registry.py` (ใหม่) ครบทุกคู่ role × profile · `test_router_discovery.py` (แก้) · รัน role `staff` โดยไม่มี MongoDB
 
 ### 1.2 Compose (FR-17)
 
-- [ ] ไฟล์ที่ต้องแก้: `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
+- [ ] ไฟล์ที่ต้องแก้: `docker-compose.yml`, `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
 - [ ] service `fastapi` เดิม → `API_ROLE=public` คงชื่อไว้เพราะ nginx และ worker อ้างถึง
 - [ ] เพิ่ม `fastapi-staff` → `API_ROLE=staff` ที่ central และ edge · ห้ามมี location ใน nginx ที่ชี้มาที่ service นี้
 - [ ] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
@@ -90,11 +89,13 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
 
 จุดที่พลาดง่าย
 
-- **Path:** ใช้ `raw_path` ห้าม decode แล้วประกอบใหม่ เพราะ `_id` มี `:` ที่ถูก encode
+- **Path:** ใช้ `raw_path` ห้าม decode แล้วประกอบใหม่ เพราะ `_id` มี `:` ที่ถูก encode · การตรวจ allowlist ใช้ path ที่ decode หนึ่งครั้ง และปฏิเสธ id ที่ decode แล้วขึ้นต้นด้วย `_` (`_design%2Faccess`, `%5Fsecurity`) · รับทั้ง `:` และ `%3A`
 - **Cookie ขากลับ:** ส่ง `Set-Cookie` กลับทุกคำขอ ไม่ใช่แค่ `/_session` เพราะ CouchDB ต่ออายุ session ระหว่างใช้งาน
 - **Header ขาไป:** ตัด `Authorization`, `X-Auth-CouchDB-*`, cookie ตัวอื่น และ hop-by-hop
 - **Header ขากลับ:** ตัด `Content-Encoding` และ `Content-Length` ถ้า client แตกไฟล์ให้แล้ว
 - **Error:** ส่ง status และ body ของ CouchDB กลับเหมือนเดิม หน้าเว็บแยก 401 / 403 / 409 จาก `reason`
+- **ปฏิเสธนอกรายการ:** ไม่มี `AuthSession` ตอบ 401, มีแล้วตอบ 403 ตามที่ contract บันทึกไว้ · body ห้ามใช้ `error: "forbidden"` เพราะหน้าเว็บจะอ่านเป็นกติกาเอกสาร
+- **Connection:** httpx จำกัด 100 ต่อ client ต้องแยก client ของ `_changes` ออกจากคำขอปกติ (แบบ `worker/src/worker/couch/client.py`)
 - **Timeout:** long-poll ใช้ 5 วินาที ตั้งเวลารอของ gateway ให้ยาวกว่า และยกเลิกคำขอไป CouchDB เมื่อ browser หลุด
 - **Log:** ห้ามเขียน body และ query string ลง log
 
@@ -104,15 +105,15 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
 # CouchDB ชั่วคราวของชุดเทสต์อยู่ที่ 15984 ให้ gateway ชี้ไปที่นั่น
 (cd backend && COUCHDB_URL=http://localhost:15984 ./scripts/run-dev-staff)
 # อีก terminal
-cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contract
+cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contract
 ```
 
-- ผลที่ต่างได้มีอย่างเดียว: `audit_log` และ `thailand_locations` ใน `access.contract.json` เพราะ gateway ไม่เปิดให้ (browser ไม่ได้อ่านสองฐานนี้ตรง)
+- ผลที่ต่างได้มีช่องเดียวใน `access.contract.json`: `system_admin` อ่าน `audit_log` ไม่ได้ เพราะ gateway ไม่เปิดให้ (browser ไม่ได้อ่านฐานนี้ตรง)
 - วัดโหลดกับ 1 worker: เริ่มที่ 500 หน้าจอ × 3 long-poll (ปรับตามจำนวนผู้ใช้จริง) แล้วบันทึกค่า p95 ไว้ในไฟล์นี้
 
 ### 1.4 Node ส่งต่อ (FR-2, 14)
 
-- [ ] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
+- [ ] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ตัด `Origin` ขาไปและ `Access-Control-*` ขากลับ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
 - [ ] `forward.ts` เติม `SameSite=Lax` ให้ cookie `AuthSession` ขากลับ และ `Secure` เมื่อ `ORIGIN` เป็น https · cookie ที่ CouchDB ออกตอน login ด้วยรหัสผ่านมีแค่ `HttpOnly` ส่วน login ด้วย Google/ThaID มีครบแล้ว (`setAuthSessionCookie`) · คง `Max-Age` เดิมจาก CouchDB
 - [ ] `frontend/src/lib/server/gateway/module-routes.ts` (ใหม่): อ่าน `MODULE_ROUTES` จาก `$env/dynamic/private` และจับคู่ path กับกลุ่ม
 - [ ] `frontend/src/hooks.server.ts`: กลุ่มที่เป็น `fastapi` → ส่งต่อ ไม่เข้า `+server.ts`
@@ -125,7 +126,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 - [ ] nginx ทั้ง central และ edge: `location /couch/` ชี้ไป `http://frontend:3000/api/couch/` เพื่อให้แท็บที่เปิดค้างด้วยโค้ดเก่ายังใช้ได้ (ปิดจริงในขั้น 04)
 - [ ] `_utils` ถูกปิดในจุดนี้ · แก้ `couch-ingress.test.ts` จาก `it.fails` เป็น `it` และตรวจให้ตรงกับวิธีที่ใช้ปิด
 - [ ] เครื่องที่ไม่ใช้ nginx ใน compose ต้องแก้ nginx ของ host เอง → เพิ่มใน `docs/couchdb-replication/SETUP-CENTRAL.md`
-- [ ] e2e 92 ไฟล์อ้าง `/couch` → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts`
+- [ ] e2e: จุดที่เขียน URL `/couch` จริงมีราว 11 ไฟล์ (ที่เหลือเป็น import `helpers/couch`) → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts` · `mock-couch.ts` ดัก `/api/**` ทั้งหมด ต้องยกเว้น `/api/couch`
 
 ### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
 
@@ -137,7 +138,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 
 - [ ] `backend/apiapp/core/access.py` (ใหม่): แปลงเฉพาะฟังก์ชันที่ใช้จาก `frontend/src/lib/auth/roles.ts` · ห้ามใช้ `_is_shelter_manager` / `_has_registration_staff` ใน `staff_session.py` กับงานใหม่ เพราะสองตัวนี้ยอมรับ role ของศูนย์อื่น
 - [ ] `backend/apiapp/modules/incidents/` (ใหม่): อ่าน สร้าง แก้ ด้วย session ของผู้ใช้ · กติกาจาก `features/incidents/domain/` (เลขที่รายวัน, การเปลี่ยนสถานะ, เขียนซ้ำเมื่อชน)
-- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/incidents` ใช้ `IncidentRepository` เดิม และเลือกตาม `routes.incidents`
+- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/incidents` เลือกตาม `routes.incidents` · `IncidentRepository.update` รับ callback ส่งผ่าน HTTP ไม่ได้ จึงเพิ่ม method ที่รับ `IncidentAction` ให้ทั้งสอง adapter
 - [ ] `scripts/test-contract.sh`: เพิ่ม `CONTRACT_API_URL` ให้ `incident.contract.ts` รันได้ทั้งสอง adapter
 - [ ] บันทึกสิ่งที่เรียนรู้ไว้ท้ายไฟล์นี้ ใช้เป็นแบบให้ขั้น C
 
@@ -175,4 +176,9 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 
 ## บันทึกระหว่างทำ
 
-_(ผลวัดโหลด, สิ่งที่ต่างจากแผน, แบบของ incidents)_
+_(ผลวัดโหลด, แบบของ incidents)_
+
+- ก่อนเขียนโค้ด เทียบแผนกับโค้ดจริงแล้วแก้ในหัวข้อด้านบน: พอร์ต dev 9002, `roles` แทน `role`, handler ตาม path จริง, CORS/GZip/log ของ role `staff`, connection pool, 401 ของผู้ไม่ login, ขอบเขต e2e, เพิ่ม `docker-compose.yml` ใน 1.2
+- กติกา "Node ส่งต่ออย่างเดียว" มีข้อยกเว้นเดียวคือเส้น `legacy` ของข้อ 1.4 (เขียนไว้ใน `CLAUDE.md`)
+- `CLAUDE.md` มีรายการ "ยังไม่มี" ต้องอัปเดตทุกข้อที่ทำเสร็จ ไม่รอถึง 1.9
+- `sop-ratio.remote.ts` เรียก view จาก browser อยู่แล้ว (allowlist เปิดไว้) ทั้งที่ CONTRIBUTING ห้าม ยังไม่แก้เอกสารข้อนี้
