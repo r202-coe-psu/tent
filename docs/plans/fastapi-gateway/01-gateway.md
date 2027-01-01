@@ -67,7 +67,7 @@ Claude อ่านไฟล์นี้ทุก session และกติก�
 - [x] เพิ่ม `fastapi-staff` → `API_ROLE=staff` ที่ central และ edge · ห้ามมี location ใน nginx ที่ชี้มาที่ service นี้
 - [x] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
 - [x] `frontend`: ตั้ง `BODY_SIZE_LIMIT=10M` ทุกไฟล์ — วันนี้รูปผ่าน `/couch/` ที่ nginx รับได้ 10M แต่ Node ที่ central รับ 4M และที่ edge ไม่ได้ตั้งค่า (adapter-node ใช้ 512K)
-- [x] `fastapi-staff` เริ่มด้วย 1 worker — ดูเหตุผลใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
+- [x] `fastapi-staff` ใช้ 2 worker บน central และ 1 บน edge (`FASTAPI_STAFF_WORKERS`) — ผลวัดอยู่ท้ายไฟล์ ข้อจำกัดอยู่ใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
 
 ### 1.3 Gateway ไป CouchDB (FR-5, 7, 25)
 
@@ -130,7 +130,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 ### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
 
-- [ ] FastAPI `GET /api/modules` → `{ profile, modules: { <ชื่อ>: "on" | "readonly" | "off" }, routes: { <กลุ่ม>: "legacy" | "fastapi" } }` · ต้องมี session
+- [ ] FastAPI `GET /api/v1/modules` → `{ profile, modules: { <ชื่อ>: "on" | "readonly" | "off" }, routes: { <กลุ่ม>: "legacy" | "fastapi" } }` · ต้องมี session
 - [ ] ซ่อนเมนูจากค่านี้: `frontend/src/lib/features/portal/domain/portal-menu.ts`, `frontend/src/lib/components/backoffice-navbar/static.ts`
 - [ ] เข้า URL ของโมดูลที่ปิดโดยตรง → แสดงหน้า "ไม่เปิดใช้ที่เครื่องนี้" ไม่ใช่หน้า error
 
@@ -138,7 +138,7 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 
 - [ ] `backend/apiapp/core/access.py` (ใหม่): แปลงเฉพาะฟังก์ชันที่ใช้จาก `frontend/src/lib/auth/roles.ts` · ห้ามใช้ `_is_shelter_manager` / `_has_registration_staff` ใน `staff_session.py` กับงานใหม่ เพราะสองตัวนี้ยอมรับ role ของศูนย์อื่น
 - [ ] `backend/apiapp/modules/incidents/` (ใหม่): อ่าน สร้าง แก้ ด้วย session ของผู้ใช้ · กติกาจาก `features/incidents/domain/` (เลขที่รายวัน, การเปลี่ยนสถานะ, เขียนซ้ำเมื่อชน)
-- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/incidents` เลือกตาม `routes.incidents` · `IncidentRepository.update` รับ callback ส่งผ่าน HTTP ไม่ได้ จึงเพิ่ม method ที่รับ `IncidentAction` ให้ทั้งสอง adapter
+- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/v1/incidents` เลือกตาม `routes.incidents` · `IncidentRepository.update` รับ callback ส่งผ่าน HTTP ไม่ได้ จึงเพิ่ม method ที่รับ `IncidentAction` ให้ทั้งสอง adapter
 - [ ] `scripts/test-contract.sh`: เพิ่ม `CONTRACT_API_URL` ให้ `incident.contract.ts` รันได้ทั้งสอง adapter
 - [ ] บันทึกสิ่งที่เรียนรู้ไว้ท้ายไฟล์นี้ ใช้เป็นแบบให้ขั้น C
 
@@ -201,7 +201,7 @@ _(ผลวัดโหลด, แบบของ incidents)_
   \* วัดหลังทดสอบโหลดเกินใน process เดียวกัน · \*\* `ECONNRESET` ที่ตัวยิง ไม่มี error ฝั่ง gateway น่าจะเป็น connection ที่ว่างครบ 5 วินาทีแล้ว uvicorn ปิด ข้อ 1.4 ต้องให้ Node ปิดก่อน
 
   - **1 worker พอสำหรับงานปกติ แต่ไม่พอเมื่อมีการเขียน `registry` หรือ `catalog`** เพราะปลุก 500 หน้าจอพร้อมกัน คำขออื่นรอราว 1.3 วินาที และหลังจากนั้น long-poll น่าจะหมดเวลาพร้อมกันทุก 5 วินาทีต่อไป (ยังไม่ได้วัดแยก) (ตรงไป CouchDB กรณีเดียวกัน p95 17.8, p99 40.3)
-  - ทางเลือกที่วัดแล้วกับกรณี `registry`: 2 worker p95 20.1, p99 147 · เปลี่ยน httpx เป็น aiohttp (dependency ใหม่) p95 60.7, p99 238, CPU ตอนปกติ 40% · gateway ไม่เก็บสถานะในหน่วยความจำ จึงเพิ่ม worker ได้ตั้งแต่ตอนนี้ → **เจ้าของโครงการเลือก 1 worker ตามแผนเดิม (2027-01-01)** โดยรับว่าคำขออื่นอาจช้าราว 1 วินาทีเมื่อมีการเขียน `registry`
+  - ทางเลือกที่วัดแล้วกับกรณี `registry`: 2 worker p95 20.1, p99 147 · เปลี่ยน httpx เป็น aiohttp (dependency ใหม่) p95 60.7, p99 238, CPU ตอนปกติ 40% · gateway ไม่เก็บสถานะในหน่วยความจำ จึงเพิ่ม worker ได้ตั้งแต่ตอนนี้ → เจ้าของโครงการเลือก 1 worker จากตัวเลขชุดนี้ แล้วเปลี่ยนเป็น 2 เมื่อวัดซ้ำในข้อ 1.4 (ดูด้านล่าง)
   - เพดานของ 1 worker: 700 หน้าจอ p95 478 · 1,000 หน้าจอ + 300 คำขอ/วินาที รอหลายวินาที แต่กลับมาปกติเมื่อโหลดลด
 
 - 1.3: httpx หนึ่ง transport ต่อหลาย connection ใช้ไม่ได้ที่ขนาดนี้ (p95 2,720 ที่ 500 หน้าจอ) และหลังโหลดเกินแล้วค้างถาวร จึงใช้ transport ละ 1 connection ดู `couch_gateway/upstream.py`
@@ -226,3 +226,12 @@ _(ผลวัดโหลด, แบบของ incidents)_
 
   - **หางที่ยาวมาจาก FastAPI 1 worker ไม่ใช่ Node:** ยิงสองทางพร้อมกันสองรอบ ได้ p95 316/463 ผ่าน Node กับ 285/369 ตรง และ p99 724/737 กับ 730/737 · โค้ดก่อนข้อ 1.4 ก็แกว่ง (p99 35–633)
   - วันที่วัด 1.3 ได้ p99 21 และ CPU ของ worker 55% ครั้งนี้ 63–79% แปลว่า 500 หน้าจอใกล้เพดานของ 1 worker บนเครื่องนี้แล้ว ต้องวัดซ้ำบนเครื่องจริงก่อนสลับหน้าเว็บ
+
+- 1.4: **วัด 1 เทียบ 2 worker สลับกันอย่างละ 3 รอบ** (ผ่าน Node 1 process, 500 หน้าจอ × 3 long-poll + 100 คำขอ/วินาที, ช่วงละ 16 วินาที, ไม่มีงานอื่นรัน) เป็นมิลลิวินาทีของคำขอปกติ
+
+  | กรณี                                   | 1 worker (p95 ของ 3 รอบ) | 2 worker (p95 ของ 3 รอบ) |
+  | -------------------------------------- | ------------------------ | ------------------------ |
+  | ใช้งานปกติ                             | 22 · 12,423 · 2,757      | 22 · 41 · 51             |
+  | มีการเขียน `registry` 2 ครั้งในช่วงวัด | 625 · 3,418 · 2,269      | 102 · 370 · 433          |
+  - ตัวเลข 1 worker ของข้อ 1.3 (p95 18.7) เป็นรอบที่โชคดี ใช้ตัดสินใจไม่ได้ → **เจ้าของโครงการเลือก 2 worker บน central (2027-01-01)** · RAM เพิ่มราว 200 MB
+  - ผลข้างเคียง: role `staff` ห้ามเก็บสถานะในหน่วยความจำของ process ตั้งแต่ตอนนี้ ดู [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)

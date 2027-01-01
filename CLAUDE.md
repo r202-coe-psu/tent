@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Architecture migration in progress — read before writing code
 
 Branch `refactor/architecture` is moving every database access behind FastAPI. Plan:
-`docs/plans/fastapi-gateway/README.md` · rules (FR-1..25):
+`docs/plans/fastapi-gateway/README.md` · rules (FR-1..27):
 `docs/changes/draft-fastapi-gateway-architecture.md` · current step: **A** (`01-gateway.md`).
 
 | | Staff path | Node holds CouchDB credentials |
@@ -29,7 +29,7 @@ kind of CouchDB request from the browser needs a row in both allowlists (`allowl
 `gateway/couch-allowlist.ts`) and in `backend/tests/fixtures/couch_gateway_cases.json`.
 
 **Not built yet:** nothing calls `/api/couch` yet; the browser still uses `/couch`. Every other
-module is `public` and answers `403 MODULE_DISABLED` on role `staff`. No `/api/modules`. Group
+module is `public` and answers `403 MODULE_DISABLED` on role `staff`. No `/api/v1/modules`. Group
 `incidents` of `MODULE_ROUTES` has no paths, so setting it changes nothing, and Node does not read
 `DEPLOY_PROFILE`. Do not call these as if they worked.
 The rest of this file describes today unless it says "target".
@@ -44,6 +44,9 @@ fixed in plan item 4.5):
   `COUCHDB_ADMIN_URL`) in `frontend/src/lib/server`, `frontend/src/routes/api` or any other Node
   code. Work that needs it belongs in FastAPI `staff`; until that exists, stop and ask.
 - Browser code reaches CouchDB only through `$lib/db/`, so the path can be switched in one place.
+- New FastAPI endpoints for the web app go under `/api/v1/` and are named after the task, not the
+  document. `/api/couch` is temporary and is deleted in the last step: no new feature may use it.
+- FastAPI `staff` runs more than one worker: keep no state in process memory.
 - Existing code stays, and may be fixed, until the plan migrates its group.
 
 ## Project State

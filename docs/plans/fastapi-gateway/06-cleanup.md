@@ -36,10 +36,20 @@ updated: 2027-01-01
 
 ### 6.3 Flag ชั่วคราว
 
-- [ ] ลบ `MODULE_ROUTES`, `routes` ใน `/api/modules`, `EDGE_MODE` และ `docker-compose.rollback.yml`
+- [ ] ลบ `MODULE_ROUTES`, `routes` ใน `/api/v1/modules`, `EDGE_MODE` และ `docker-compose.rollback.yml`
 - [ ] คงไว้: `API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`
 
-### 6.4 เอกสาร
+### 6.4 ลบ `/api/couch` (FR-27)
+
+ทำหลัง 6.2 และต้องเปิดใช้ endpoint ใหม่ครบก่อนลบ · ยังไม่ได้ประเมินเวลา ให้ประเมินเมื่อจบขั้น C ซึ่งจะรู้ว่าเหลือการอ่านอะไรบ้าง
+
+- [ ] สำรวจคำขอที่ยังไปที่ `/api/couch` แล้วย้ายการอ่านแต่ละตัวไป endpoint ตามงาน
+- [ ] `_session` (login, logout, ใครกำลังใช้งาน) → `/api/v1/auth/...`
+- [ ] `_changes` → `/api/v1/events` ส่งเฉพาะสัญญาณที่ผู้ใช้มีสิทธิ์เห็น และคงพฤติกรรมตาม FR-7
+- [ ] `_up` → health check ของแอป
+- [ ] ลบโมดูล `couch_gateway`, allowlist ทั้งสองฝั่ง และ route ใน Node
+
+### 6.5 เอกสาร
 
 - [ ] `CLAUDE.md`: ลบหัวข้อ "กำลังย้ายสถาปัตยกรรม" เหลือแต่สถาปัตยกรรมปัจจุบัน
 - [ ] CR เป็น `status: done` ทั้งในไฟล์และ `_index.md`
@@ -47,6 +57,7 @@ updated: 2027-01-01
 ## จบเมื่อ
 
 - [ ] `pnpm test`, `pnpm check`, `pnpm test:contract`, pytest และ e2e ผ่าน · เทสต์ที่ลบได้มีแค่ของโค้ดที่ถูกลบ และต้องมีเทสต์ฝั่ง FastAPI ครอบพฤติกรรมเดียวกันแล้ว
+- [ ] ค้น `/api/couch` ใน `frontend/src` ไม่เจอ และเรียกแล้วได้ 404
 - [ ] ค้น `MODULE_ROUTES` และ `legacy` ของเส้นทางใน repo ไม่เจอ (ยกเว้นเอกสารย้อนหลัง)
 
 ## ถอยกลับ
