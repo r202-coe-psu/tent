@@ -76,6 +76,7 @@ done
 ```
 
 - [ ] login ของเจ้าหน้าที่ผ่าน `/sync/_session` ไม่ได้ ทั้งแบบ cookie และ Basic
+- [ ] compose ของ production และ staging ไม่มี `ports:` ที่ `mongodb`
 - [ ] container `fastapi` (public) ไม่มีรหัส CouchDB · `fastapi-staff` ไม่มี `DATABASE_URI`
 - [ ] ส่ง `EXTERNAL_API_SECRET` โดยไม่มี session → อ่านข้อมูลเจ้าหน้าที่ไม่ได้
 - [ ] ปิดโมดูลด้วย `MODULES_OFF` แล้วเรียก API ตรง → `403 MODULE_DISABLED`

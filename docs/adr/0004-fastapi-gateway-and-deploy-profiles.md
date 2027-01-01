@@ -11,7 +11,7 @@ Today three things can reach CouchDB for staff work: the browser (through `/couc
 
 - The Node process faces the internet **and** holds the CouchDB server-admin password, at central and on every edge. 187 of 222 BFF routes can use that password.
 - `/couch/` is open to every client, including `/couch/_utils`.
-- MongoDB has no password in the production compose file and shares one network with Node, while its projections hold personal data in plain text (CR-257).
+- MongoDB publishes no port in production, but it has no password and shares one network with Node, while its projections hold personal data in plain text (CR-257).
 - Business rules run in the browser and in Node, so there is no single place to authorise, log or switch off a feature.
 
 Stakeholders also have more confidence in Python than in Node for the process that holds the data.
@@ -24,7 +24,7 @@ Stakeholders also have more confidence in Python than in Node for the process th
 4. **FastAPI verifies the user, not Node.** The staff role checks the session with CouchDB on every request and does user work with that user's session, so `validate_doc_update` stays the last gate. A shared secret from Node never grants access to staff data.
 5. **A deploy profile says what a machine is.** `DEPLOY_PROFILE=central|edge` decides which modules load. Edge runs Node, the staff role and CouchDB; it has no MongoDB and no public role.
 6. **Three separate switches.** The profile (permanent), modules on/off (permanent) and the migration route `legacy|fastapi` (temporary). The profile always wins, FastAPI enforces, and the UI only hides. All are environment values; a change needs a restart.
-7. **Networks are separated.** Node can reach FastAPI only. MongoDB gets a password.
+7. **Networks are separated.** Node can reach FastAPI only. MongoDB publishes no port in production and stays without a password, so this separation is what keeps Node away from it.
 
 ## Considered options
 

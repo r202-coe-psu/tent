@@ -11,7 +11,7 @@ updated: 2027-01-01
 >
 > - **ได้อะไร:** หน้าเว็บเลิกต่อ CouchDB ตรง ทุกคำขอผ่าน Node → FastAPI `staff`
 > - **แก้น้อย:** browser เรียก CouchDB ผ่านโค้ดกลาง 3 ไฟล์ จึงไม่ต้องแก้ทีละฟีเจอร์
-> - **FR:** 1–5, 7, 9–19, 23, 25 และรหัส MongoDB ของ FR-20
+> - **FR:** 1–5, 7, 9–19, 23, 25
 
 อ่าน [README](README.md) ก่อน โดยเฉพาะ "กติกาที่ใช้ทุกขั้น"
 
@@ -52,7 +52,7 @@ updated: 2027-01-01
 
 **เทสต์:** `backend/tests/test_module_registry.py` (ใหม่) ครบทุกคู่ role × profile · `test_router_discovery.py` (แก้) · รัน role `staff` โดยไม่มี MongoDB
 
-### 1.2 Compose และรหัส MongoDB (FR-17, 20)
+### 1.2 Compose (FR-17)
 
 - [ ] ไฟล์ที่ต้องแก้: `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
 - [ ] service `fastapi` เดิม → `API_ROLE=public` คงชื่อไว้เพราะ nginx และ worker อ้างถึง
@@ -60,7 +60,6 @@ updated: 2027-01-01
 - [ ] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
 - [ ] `frontend`: ตั้ง `BODY_SIZE_LIMIT=10M` ทุกไฟล์ — วันนี้รูปผ่าน `/couch/` ที่ nginx รับได้ 10M แต่ Node ที่ central รับ 4M และที่ edge ไม่ได้ตั้งค่า (adapter-node ใช้ 512K)
 - [ ] `fastapi-staff` เริ่มด้วย 1 worker — ดูเหตุผลใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
-- [ ] MongoDB: สร้างผู้ใช้แยกสำหรับ `fastapi` และ `worker` แล้วเปิด `--auth` · `MONGO_INITDB_ROOT_*` มีผลเฉพาะ data directory ที่ว่าง เครื่องที่มีข้อมูลแล้วต้องสร้างผู้ใช้ด้วย `mongosh` ก่อนเปิด `--auth` · เขียนขั้นตอนไว้ในไฟล์ setup
 
 ### 1.3 Gateway ไป CouchDB (FR-5, 7, 25)
 
