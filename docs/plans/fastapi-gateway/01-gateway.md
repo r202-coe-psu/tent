@@ -1,0 +1,160 @@
+---
+title: ขั้น A — ตัวกลาง, flag และ profile edge
+status: ยังไม่เริ่ม
+created: 2027-01-01
+updated: 2027-01-01
+---
+
+# ขั้น A — ตัวกลาง, flag และ profile edge
+
+> **สรุป (TL;DR)**
+>
+> - **ได้อะไร:** หน้าเว็บเลิกต่อ CouchDB ตรง ทุกคำขอผ่าน Node → FastAPI `staff`
+> - **แก้น้อย:** browser เรียก CouchDB ผ่านโค้ดกลาง 3 ไฟล์ จึงไม่ต้องแก้ทีละฟีเจอร์
+> - **FR:** 1–5, 7, 9–19, 23, 25 และรหัส MongoDB ของ FR-20
+
+อ่าน [README](README.md) ก่อน โดยเฉพาะ "กติกาที่ใช้ทุกขั้น"
+
+## ของเดิมที่ต้องรู้
+
+| เรื่อง                   | ที่อยู่                                                                                       |
+| ------------------------ | --------------------------------------------------------------------------------------------- |
+| FastAPI เริ่มทำงาน       | `backend/apiapp/run.py` — `lifespan` เรียก `init_beanie` เสมอ จึงเริ่มโดยไม่มี MongoDB ไม่ได้ |
+| โหลด router              | `backend/apiapp/core/router.py` — โหลดทุก `modules/*/router.py` เปิดปิดไม่ได้                 |
+| ตรวจ session เจ้าหน้าที่ | `backend/apiapp/core/staff_session.py`                                                        |
+| Browser → CouchDB        | `frontend/src/lib/db/{couch.ts,couch-db.ts,changes-subscriber.ts}` ใช้ `COUCH_URL`            |
+| ที่มาของ `COUCH_URL`     | `PUBLIC_COUCH_PROXY` เป็นค่า **ตอน build** เปลี่ยนด้วย restart ไม่ได้                         |
+| ตัวอย่างทำงานแทนผู้ใช้   | `frontend/src/lib/server/couch-as-user.ts` (ส่งเฉพาะ `AuthSession`)                           |
+| สวิตช์ edge เดิม         | `frontend/src/lib/server/edge-mode.ts`                                                        |
+
+## งาน
+
+### 1.1 Role, profile และทะเบียนโมดูล (FR-3, 4, 9–12)
+
+- [ ] `core/config.py`: เพิ่ม `API_ROLE`, `DEPLOY_PROFILE`, `MODULES_OFF`, `MODULE_ROUTES`
+- [ ] `core/modules.py` (ใหม่): ทะเบียนโมดูลชุดเดียว
+  ```python
+  @dataclass(frozen=True)
+  class Module:
+      name: str
+      role: Literal["staff", "public"]
+      prefixes: tuple[str, ...]          # path ที่โมดูลนี้ดูแล
+      profiles: frozenset[str]           # {"central"}, {"central", "edge"}
+      edge_readonly: bool = False
+      group: str | None = None           # กลุ่มย้ายของ MODULE_ROUTES
+  ```
+- [ ] `core/router.py`: โหลดเฉพาะโมดูลที่ role และ profile อนุญาต · โมดูลใน `modules/` ที่ไม่มีในทะเบียน → ไม่เริ่มทำงาน
+- [ ] โมดูลที่ไม่ได้โหลดต้องตอบ `403 MODULE_DISABLED` ไม่ใช่ 404 → ลงทะเบียน handler สั้น ๆ ตาม `prefixes`
+- [ ] `run.py`: role `staff` ข้าม `init_beanie` / `close_beanie` · `/v1/health` ต้องตอบได้ทั้งสอง role (Dockerfile ใช้ path นี้)
+- [ ] ค่าผิดใน production → ไม่เริ่มทำงาน: ค่าว่าง, ค่าที่ไม่รู้จัก, `edge` + `public`
+- [ ] โมดูลเดิมทั้งหมดเป็น role `public` รวม `/staff/v1/unassigned-registrations` เพราะข้อมูลอยู่ใน MongoDB · role `public` ยังเรียก `/_session` ของ CouchDB เพื่อตรวจ cookie ได้เหมือนเดิม โดยไม่มีรหัส
+- [ ] `backend/scripts/run-dev-staff`: role `staff` ที่พอร์ต 9001
+
+**เทสต์:** `backend/tests/test_module_registry.py` (ใหม่) ครบทุกคู่ role × profile · `test_router_discovery.py` (แก้) · รัน role `staff` โดยไม่มี MongoDB
+
+### 1.2 Compose และรหัส MongoDB (FR-17, 20)
+
+- [ ] ไฟล์ที่ต้องแก้: `docker-compose.{production,production.no-nginx,staging,staging.no-nginx,edge}.yml`, `.env.example`, `.env.edge.example`
+- [ ] service `fastapi` เดิม → `API_ROLE=public` คงชื่อไว้เพราะ nginx และ worker อ้างถึง
+- [ ] เพิ่ม `fastapi-staff` → `API_ROLE=staff` ที่ central และ edge · ห้ามมี location ใน nginx ที่ชี้มาที่ service นี้
+- [ ] `frontend`: เพิ่ม `FASTAPI_STAFF_URL`, `DEPLOY_PROFILE`, `MODULE_ROUTES`
+- [ ] `frontend`: ตั้ง `BODY_SIZE_LIMIT=10M` ทุกไฟล์ — วันนี้รูปผ่าน `/couch/` ที่ nginx รับได้ 10M แต่ Node ที่ central รับ 4M และที่ edge ไม่ได้ตั้งค่า (adapter-node ใช้ 512K)
+- [ ] `fastapi-staff` เริ่มด้วย 1 worker — ดูเหตุผลใน [03-other-routes.md](03-other-routes.md#สถานะที่อยู่ในหน่วยความจำของ-node)
+- [ ] MongoDB: สร้างผู้ใช้แยกสำหรับ `fastapi` และ `worker` แล้วเปิด `--auth` · `MONGO_INITDB_ROOT_*` มีผลเฉพาะ data directory ที่ว่าง เครื่องที่มีข้อมูลแล้วต้องสร้างผู้ใช้ด้วย `mongosh` ก่อนเปิด `--auth` · เขียนขั้นตอนไว้ในไฟล์ setup
+
+### 1.3 Gateway ไป CouchDB (FR-5, 7, 25)
+
+- [ ] `backend/apiapp/modules/couch_gateway/` (ใหม่) ที่ path `/api/couch` · ส่งต่อด้วย `AuthSession` ของผู้ใช้เท่านั้น ไม่แนบรหัสใด ๆ
+- [ ] รับเฉพาะรายการนี้ (สำรวจจากโค้ดที่ browser เรียกจริง) นอกนั้นตอบ 403
+
+  | Method            | Path                                     |
+  | ----------------- | ---------------------------------------- |
+  | GET               | `/_up`                                   |
+  | GET, POST, DELETE | `/_session`                              |
+  | GET, PUT, DELETE  | `/{db}/{doc_id}`                         |
+  | GET, PUT          | `/{db}/{doc_id}/{attachment}`            |
+  | GET, POST         | `/{db}/_all_docs`                        |
+  | POST              | `/{db}/_find`, `/{db}/_bulk_docs`        |
+  | POST              | `/{db}/_design/app/_view/{view}/queries` |
+  | GET               | `/{db}/_changes` (เฉพาะ `feed=longpoll`) |
+
+- [ ] ฐานข้อมูลที่รับ: `registry`, `catalog` และ `shelter_<รหัสศูนย์>` · ต้องกัน `shelter_import_audit` ซึ่งขึ้นต้นเหมือนกันแต่เป็นฐานข้อมูลส่วนกลาง
+
+จุดที่พลาดง่าย
+
+- **Path:** ใช้ `raw_path` ห้าม decode แล้วประกอบใหม่ เพราะ `_id` มี `:` ที่ถูก encode
+- **Cookie ขากลับ:** ส่ง `Set-Cookie` กลับทุกคำขอ ไม่ใช่แค่ `/_session` เพราะ CouchDB ต่ออายุ session ระหว่างใช้งาน
+- **Header ขาไป:** ตัด `Authorization`, `X-Auth-CouchDB-*`, cookie ตัวอื่น และ hop-by-hop
+- **Header ขากลับ:** ตัด `Content-Encoding` และ `Content-Length` ถ้า client แตกไฟล์ให้แล้ว
+- **Error:** ส่ง status และ body ของ CouchDB กลับเหมือนเดิม หน้าเว็บแยก 401 / 403 / 409 จาก `reason`
+- **Timeout:** long-poll ใช้ 5 วินาที ตั้งเวลารอของ gateway ให้ยาวกว่า และยกเลิกคำขอไป CouchDB เมื่อ browser หลุด
+- **Log:** ห้ามเขียน body และ query string ลง log
+
+**เทสต์:** pytest ของ allowlist ทุกแถวและทุกทางที่ต้องถูกปฏิเสธ (`_utils`, `_users`, `_all_dbs`, `_node`, `_replicator`, `..`, path ที่ encode ซ้อน) แล้วรันชุด contract ผ่าน gateway
+
+```sh
+# CouchDB ชั่วคราวของชุดเทสต์อยู่ที่ 15984 ให้ gateway ชี้ไปที่นั่น
+(cd backend && COUCHDB_URL=http://localhost:15984 ./scripts/run-dev-staff)
+# อีก terminal
+cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contract
+```
+
+- ผลที่ต่างได้มีอย่างเดียว: `audit_log` และ `thailand_locations` ใน `access.contract.json` เพราะ gateway ไม่เปิดให้ (browser ไม่ได้อ่านสองฐานนี้ตรง)
+- วัดโหลดกับ 1 worker: เริ่มที่ 500 หน้าจอ × 3 long-poll (ปรับตามจำนวนผู้ใช้จริง) แล้วบันทึกค่า p95 ไว้ในไฟล์นี้
+
+### 1.4 Node ส่งต่อ (FR-2, 14)
+
+- [ ] `frontend/src/lib/server/gateway/forward.ts` (ใหม่): ส่งคำขอไป FastAPI โดยคง path เดิม · ส่ง cookie, body แบบ stream และ IP ของผู้ใช้ · ส่ง `Set-Cookie` กลับครบทุกตัว (`getSetCookie()`)
+- [ ] `frontend/src/lib/server/gateway/module-routes.ts` (ใหม่): อ่าน `MODULE_ROUTES` จาก `$env/dynamic/private` และจับคู่ path กับกลุ่ม
+- [ ] `frontend/src/hooks.server.ts`: กลุ่มที่เป็น `fastapi` → ส่งต่อ ไม่เข้า `+server.ts`
+- [ ] ห้ามส่งต่อ `/api/internal/*` จากภายนอกทุกกรณี · nginx ของ edge วันนี้กันไว้แค่เส้นนำเข้าศูนย์
+- [ ] `frontend/src/routes/api/couch/[...path]/+server.ts`: เส้น `legacy` ของกลุ่ม `couch` ส่งตรงไป CouchDB ด้วย cookie ของผู้ใช้ ใช้ allowlist เดียวกัน
+
+### 1.5 เปลี่ยนที่อยู่ในหน้าเว็บ (FR-1)
+
+- [ ] `PUBLIC_COUCH_PROXY=/api/couch` ใน compose ทุกไฟล์, `Dockerfile.prod`, `frontend/.env.example` · ต้อง build image ใหม่
+- [ ] nginx ทั้ง central และ edge: `location /couch/` ชี้ไป `http://frontend:3000/api/couch/` เพื่อให้แท็บที่เปิดค้างด้วยโค้ดเก่ายังใช้ได้ (ปิดจริงในขั้น 04)
+- [ ] `_utils` ถูกปิดในจุดนี้ · แก้ `couch-ingress.test.ts` จาก `it.fails` เป็น `it` และตรวจให้ตรงกับวิธีที่ใช้ปิด
+- [ ] เครื่องที่ไม่ใช้ nginx ใน compose ต้องแก้ nginx ของ host เอง → เพิ่มใน `docs/couchdb-replication/SETUP-CENTRAL.md`
+- [ ] e2e 92 ไฟล์อ้าง `/couch` → รวมเป็นค่าเดียวใน `e2e/helpers/couch.ts`
+
+### 1.6 สถานะโมดูลบนหน้าเว็บ (FR-13)
+
+- [ ] FastAPI `GET /api/modules` → `{ profile, modules: { <ชื่อ>: "on" | "readonly" | "off" }, routes: { <กลุ่ม>: "legacy" | "fastapi" } }` · ต้องมี session
+- [ ] ซ่อนเมนูจากค่านี้: `frontend/src/lib/features/portal/domain/portal-menu.ts`, `frontend/src/lib/components/backoffice-navbar/static.ts`
+- [ ] เข้า URL ของโมดูลที่ปิดโดยตรง → แสดงหน้า "ไม่เปิดใช้ที่เครื่องนี้" ไม่ใช่หน้า error
+
+### 1.7 นำร่องด้วย `incidents`
+
+- [ ] `backend/apiapp/core/access.py` (ใหม่): แปลงเฉพาะฟังก์ชันที่ใช้จาก `frontend/src/lib/auth/roles.ts` · ห้ามใช้ `_is_shelter_manager` / `_has_registration_staff` ใน `staff_session.py` กับงานใหม่ เพราะสองตัวนี้ยอมรับ role ของศูนย์อื่น
+- [ ] `backend/apiapp/modules/incidents/` (ใหม่): อ่าน สร้าง แก้ ด้วย session ของผู้ใช้ · กติกาจาก `features/incidents/domain/` (เลขที่รายวัน, การเปลี่ยนสถานะ, เขียนซ้ำเมื่อชน)
+- [ ] `frontend/src/lib/features/incidents/data/`: adapter ใหม่ที่เรียก `/api/incidents` ใช้ `IncidentRepository` เดิม และเลือกตาม `routes.incidents`
+- [ ] `scripts/test-contract.sh`: เพิ่ม `CONTRACT_API_URL` ให้ `incident.contract.ts` รันได้ทั้งสอง adapter
+- [ ] บันทึกสิ่งที่เรียนรู้ไว้ท้ายไฟล์นี้ ใช้เป็นแบบให้ขั้น C
+
+### 1.8 Edge (FR-17–19, 23)
+
+- [ ] `isEdgeMode()` อ่าน `DEPLOY_PROFILE=edge` ก่อน แล้วค่อย `EDGE_MODE` · เทสต์เดิมของ CR-171 ต้องผ่านทั้งสองแบบ
+- [ ] ตรวจตารางโมดูลใน CR กับการใช้งานจริงที่เครื่อง edge ทดสอบ แล้วแก้ทะเบียนกับ CR ให้ตรงกัน
+- [ ] ตัด WAN แล้วทดสอบ: login, ลงทะเบียน, จัดโซน, แจกจ่าย, ครัว, kiosk ทำได้เท่าเดิม · ต่อ WAN แล้วข้อมูลขึ้น central ครบ
+- [ ] `docs/couchdb-replication/SETUP-EDGE.md`: เพิ่ม `fastapi-staff` และค่าใหม่ใน `.env`
+
+## จบขั้น A เมื่อ
+
+- [ ] `pnpm test:contract` ผ่านทั้งเส้นเดิม, ผ่าน FastAPI ตรง และผ่าน Node
+- [ ] DevTools ของหน้าเจ้าหน้าที่ไม่มีคำขอไป `/couch/` และ `/couch/_utils` เข้าไม่ได้จากภายนอก
+- [ ] `central` และ `edge` เริ่มทำงานได้ด้วย compose ของตัวเอง และ edge ไม่มี MongoDB
+- [ ] สลับ `MODULE_ROUTES=couch=legacy` แล้ว restart ใช้งานต่อได้
+- [ ] `pnpm test`, `pnpm check` และ pytest ผ่าน
+
+## ถอยกลับ
+
+| อาการ                     | ทำ                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| Gateway มีปัญหา           | `MODULE_ROUTES=couch=legacy` ที่ `frontend` แล้ว restart                         |
+| `incidents` มีปัญหา       | `MODULE_ROUTES=incidents=legacy` ที่ `fastapi-staff` และ `frontend` แล้ว restart |
+| Node ส่งต่อไม่ได้ทั้งระบบ | คืน `location /couch/` เดิมใน nginx และใช้ image เก่า                            |
+
+## บันทึกระหว่างทำ
+
+_(ผลวัดโหลด, สิ่งที่ต่างจากแผน, แบบของ incidents)_

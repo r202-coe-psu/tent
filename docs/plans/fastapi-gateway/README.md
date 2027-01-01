@@ -1,0 +1,121 @@
+---
+title: แผนย้ายไป FastAPI เป็นตัวกลาง
+status: ready — รออนุมัติ CR
+created: 2027-01-01
+updated: 2027-01-01
+branch: refactor/architecture
+---
+
+# แผนย้ายไป FastAPI เป็นตัวกลาง
+
+> **สรุป (TL;DR)**
+>
+> - **เป้าหมาย:** browser → Node (ส่งต่อ) → FastAPI → ฐานข้อมูล โดย Node ไม่ถือรหัสฐานข้อมูล
+> - **วิธี:** ย้ายเส้นทางก่อน แปลงกติกาทีหลัง ทุกขั้นถอยกลับได้ด้วย flag
+> - **ลำดับ:** A ตัวกลางและ flag → B โค้ดที่ใช้รหัส admin ใน Node → C กติกาที่รันใน browser
+> - **เริ่มที่:** [ขั้น 0](#ขั้น-0--ก่อนเขียนโค้ด) แล้วต่อด้วย [01-gateway.md](01-gateway.md)
+
+- **ต้องได้อะไร (กติกาทั้งหมด):** [CR ฉบับร่าง](../../changes/draft-fastapi-gateway-architecture.md) — แผนชุดนี้อ้างเลข FR เท่านั้น ถ้าขัดกันให้ยึด CR
+- **ทำไม:** [ADR-0004](../../adr/0004-fastapi-gateway-and-deploy-profiles.md)
+
+## สถานะ
+
+อัปเดตตารางนี้ทุกครั้งที่จบขั้น
+
+| ขั้น | ไฟล์                                           | งาน                                                   | ผลที่ได้                             | สถานะ       |
+| ---- | ---------------------------------------------- | ----------------------------------------------------- | ------------------------------------ | ----------- |
+| 0    | README นี้                                     | อนุมัติ CR, แก้ spec, อัปเดต Vite                     | เริ่มเขียนโค้ดได้                    | ยังไม่เริ่ม |
+| A    | [01-gateway.md](01-gateway.md)                 | FastAPI สอง role, flag, profile edge, gateway, นำร่อง | browser ไม่ต่อ CouchDB ตรง           | ยังไม่เริ่ม |
+| B    | [02-people-accounts.md](02-people-accounts.md) | บัญชี และผู้พักพิง (56 route)                         | ข้อมูลอ่อนไหวออกจาก Node             | ยังไม่เริ่ม |
+| B    | [03-other-routes.md](03-other-routes.md)       | route ที่เหลือใน Node (165 route)                     | ไม่มี route ไหนใช้รหัส admin ใน Node | ยังไม่เริ่ม |
+| B    | [04-cutover.md](04-cutover.md)                 | ลบรหัสจาก Node, แยกเครือข่าย, ปิด `/couch/`           | Node ไม่มีทางถึงฐานข้อมูล            | ยังไม่เริ่ม |
+| C    | [05-stock-rules.md](05-stock-rules.md)         | กติกาคลัง ครัว แจกจ่าย และที่เหลือใน browser          | กติกาอยู่ที่ FastAPI ที่เดียว        | ยังไม่เริ่ม |
+
+- เวลาเขียนโค้ดของ Claude โดยประมาณ: A 5–6 ชม. · B 21–28 ชม. · C 22–28 ชม. (ไม่รวมเวลาคนรีวิวและทดสอบ)
+- เป้าหมายรอบแรก: A และ B ขึ้น staging · production รอทดสอบกับเครื่อง edge จริงอย่างน้อยหนึ่งเครื่อง
+
+## ภาพรวม
+
+```
+เจ้าหน้าที่  browser → nginx → Node → FastAPI staff  → CouchDB      (central และ edge)
+สาธารณะ     browser → nginx → Node → FastAPI public → MongoDB      (central)
+partner               nginx ────────→ FastAPI public → MongoDB      (central)
+worker ──────────────────────────────→ CouchDB, MongoDB             (เส้นเดิม)
+edge replicator ──→ nginx /sync/ ────→ CouchDB central              (เส้นเดิม)
+```
+
+| Service (compose) | `API_ROLE` | ถือรหัส             | อยู่ที่       | พอร์ตในเครื่อง dev |
+| ----------------- | ---------- | ------------------- | ------------- | ------------------ |
+| `fastapi` (เดิม)  | `public`   | MongoDB, M5/M6      | central       | 9000               |
+| `fastapi-staff`   | `staff`    | CouchDB             | central, edge | 9001               |
+| `frontend`        | —          | ไม่มี (หลังขั้น 04) | central, edge | 5173               |
+
+## Flag
+
+| ตัวแปร           | ค่า                                             | อายุ     | ใครอ่าน                     |
+| ---------------- | ----------------------------------------------- | -------- | --------------------------- |
+| `API_ROLE`       | `staff` \| `public`                             | ถาวร     | FastAPI                     |
+| `DEPLOY_PROFILE` | `central` \| `edge`                             | ถาวร     | FastAPI, Node               |
+| `MODULES_OFF`    | รายชื่อโมดูลคั่นด้วย comma                      | ถาวร     | FastAPI                     |
+| `MODULE_ROUTES`  | `<กลุ่ม>=legacy` หรือ `=fastapi` คั่นด้วย comma | ชั่วคราว | FastAPI, Node (ค่าเดียวกัน) |
+
+`MODULE_ROUTES` สลับได้สองแบบตามที่อยู่ของโค้ดเดิม
+
+- **กลุ่ม route** (`accounts`, `people`, `donations`, …): สลับที่ `hooks.server.ts` ของ Node
+- **กลุ่ม browser** (`incidents`, `stock`, …): หน้าเว็บอ่านจาก `GET /api/modules` แล้วเลือก adapter
+
+## กติกาที่ใช้ทุกขั้น
+
+1. **เขียน contract test จากของเดิมก่อนย้าย** แล้วรันชุดเดียวกันกับเส้นทางใหม่ ผลต้องเท่ากัน
+2. **คงสิทธิ์เดิมทุกข้อ** การทำให้แคบลงหรือกว้างขึ้นเป็น CR แยก
+3. **ห้ามเปลี่ยนรูปแบบเอกสารของกลุ่มที่กำลังย้าย** ไม่อย่างนั้นถอยกลับไม่ได้
+4. **หนึ่งข้อในเช็กลิสต์ = หนึ่ง commit ขึ้นไป** และโค้ดเดิมยังอยู่จนถึงขั้น 04
+5. **ปิดไว้ก่อน:** โค้ดใหม่เริ่มด้วยค่า `legacy` แล้วเปลี่ยนค่าเริ่มต้นเป็น `fastapi` ใน commit แยก
+6. ห้ามข้าม hook (`--no-verify`, `LEFTHOOK=0`) และห้ามปิดเทสต์เพื่อให้ผ่าน
+
+## ขั้น 0 — ก่อนเขียนโค้ด
+
+- [ ] เจ้าของโครงการอนุมัติ CR → รันเลขจาก `docs/changes/_index.md` บน `develop` → ย้ายไฟล์ไป `docs/changes/01-core/CR-NNN-<slug>.md` → `status: approved` → เพิ่มแถวใน `_index.md` → แก้ลิงก์ใน ADR-0004 และแผนชุดนี้
+- [ ] ADR-0004 เปลี่ยนเป็น `accepted`
+- [ ] แก้ spec ที่ขัดกันตามรายการ `affects` ของ CR ก่อนโค้ด: `api-contract.md` §1 §2 §6, `data-model.md` §1 §6, `CLAUDE.md`, `frontend/CONTRIBUTING.md` §3 §4, `frontend/CONVENTIONS.md`
+- [ ] อัปเดต Vite ใน `frontend/` จาก 8.1.0 เป็น 8.1.7 ขึ้นไป (CVE-2026-140097 กระทบ dev server ที่เปิดออกเครือข่าย และ `pnpm dev` ใช้ `--host 0.0.0.0`) ระหว่างยังไม่อัปเดตให้รัน `pnpm exec vite dev`
+
+## เริ่มในเครื่อง
+
+ครั้งแรกให้สร้าง `.env` และ `frontend/.env` จากไฟล์ `.example` ตาม `CLAUDE.md`
+
+```sh
+git fetch origin && git switch refactor/architecture && git pull
+pnpm install && (cd frontend && pnpm install)   # root = git hooks, frontend = แอป
+docker compose up -d                            # CouchDB, MongoDB, worker
+(cd backend && ./scripts/run-dev)               # FastAPI :9000
+(cd frontend && pnpm dev)
+```
+
+ตรวจว่าเครื่องพร้อมด้วย contract test ของเส้นทางเดิม (ต้องมี Docker สคริปต์เปิด CouchDB ชั่วคราวที่พอร์ต 15984 เอง)
+
+```sh
+cd frontend && pnpm exec svelte-kit sync && pnpm test:contract
+```
+
+คำสั่งเริ่มงานสำหรับ Claude ในเครื่อง
+
+> อ่าน `docs/plans/fastapi-gateway/README.md` และ `01-gateway.md` แล้วทำข้อ 1.1 ให้ผ่านเกณฑ์ของข้อนั้น commit แล้วหยุดให้ตรวจ
+
+## สิ่งที่ตัดสินใจแล้ว
+
+| เรื่อง               | ข้อสรุป                                                                  |
+| -------------------- | ------------------------------------------------------------------------ |
+| เปลี่ยน flag         | ต้อง restart ไม่มีหน้าจอเปิดปิด                                          |
+| Kiosk                | พฤติกรรมเดิมทุกข้อ ไม่เพิ่มอะไร                                          |
+| เส้นทาง `legacy`     | ลบได้ทันทีเมื่อทดสอบผ่านครบ เพดาน 30 วัน                                 |
+| จองล่วงหน้าและบริจาค | ทำงานแบบเดิม ไม่เปลี่ยนที่เก็บข้อมูล                                     |
+| นอกขอบเขต            | ย้ายอาสาสมัครไป MongoDB, Redis, ปรับสิทธิ์ข้อมูลสุขภาพ, ลบข้อมูลตามกำหนด |
+
+## สิ่งที่ยังไม่ได้พิสูจน์
+
+| เรื่อง                                                        | พิสูจน์ที่ขั้น |
+| ------------------------------------------------------------- | -------------- |
+| FastAPI หนึ่ง process รับ long-poll ของเจ้าหน้าที่ทั้งระบบไหว | 1.3            |
+| บัญชีบริการที่ไม่ใช่ server admin อ่านเขียน `_users` ได้ครบ   | 2.1            |
+| รายการโมดูลที่ edge ต้องเปิด (ตารางใน CR เป็นร่างแรก)         | 1.8            |

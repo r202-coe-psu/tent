@@ -18,7 +18,7 @@ Stakeholders also have more confidence in Python than in Node for the process th
 
 ## Decision
 
-1. **FastAPI is the only application path to a database.** Browsers and Node never talk to CouchDB or MongoDB. The Python workers and the edge replicator keep their own direct access.
+1. **FastAPI is the only application path to a database.** Browsers and Node never talk to CouchDB or MongoDB. Screens that still read and write documents themselves do so through a narrow FastAPI gateway until their rules have moved. The Python workers and the edge replicator keep their own direct access.
 2. **Node is a proxy.** It serves the SPA and forwards requests with the user's own cookie. It holds no database credential and no business rule.
 3. **One codebase, two roles.** The same image runs as `API_ROLE=staff` (CouchDB) or `API_ROLE=public` (MongoDB, partners, outbound M5/M6). One container never holds the credentials of both. The public role therefore still satisfies ADR-0002: it holds no CouchDB credential.
 4. **FastAPI verifies the user, not Node.** The staff role checks the session with CouchDB on every request and does user work with that user's session, so `validate_doc_update` stays the last gate. A shared secret from Node never grants access to staff data.
@@ -36,7 +36,8 @@ Stakeholders also have more confidence in Python than in Node for the process th
 ## Consequences
 
 - Staff rules move from TypeScript to Python: about 77,000 lines to write and review, tests included (estimate).
-- **The security gain arrives at the end.** Until the last migration group has left `legacy`, `/couch/` stays open and Node keeps the admin password. Migration switches therefore need an end date.
+- **The security gain arrives in steps.** Routing through the gateway closes direct CouchDB access first; Node gives up the admin password once all its routes have moved; rules that run in the browser can be bypassed by a signed-in user until they have moved too. Migration switches therefore need an end date.
+- Anonymous writes that must land in CouchDB (shelter booking, donations, volunteers) go to the staff role with the limited `public_writer` account, because the public role holds no CouchDB credential.
 - A compromised Node can still act as any user whose session passes through it during the attack, including an administrator. Shorter sessions, step-up MFA and audit logs limit this; the gateway does not remove it.
 - Closing `/couch/` is not enough: `/sync/` proxies the same CouchDB for edge replication and must accept replication accounts only.
 - FastAPI must start without MongoDB in the staff role. Today it cannot.
