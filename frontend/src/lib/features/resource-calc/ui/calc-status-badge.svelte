@@ -47,7 +47,12 @@
 	{:else}
 		<Badge variant="outline">ยังไม่เคยคำนวณ</Badge>
 	{/if}
-	<Button variant="outline" size="sm" onclick={handleRecalculate} disabled={runCalc.isPending}>
+	<Button
+		variant="outline"
+		class="h-11 px-3 font-semibold focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 sm:px-4"
+		onclick={handleRecalculate}
+		disabled={runCalc.isPending}
+	>
 		{runCalc.isPending ? 'กำลังคำนวณ...' : 'คำนวณใหม่'}
 	</Button>
 </div>

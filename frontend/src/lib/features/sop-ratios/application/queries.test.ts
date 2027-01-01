@@ -120,7 +120,7 @@ describe('SOP Ratios Application Hooks', () => {
 			});
 
 			// Verify toast notification succeeded
-			expect(toast.success).toHaveBeenCalledWith('บันทึกเวอร์ชัน Override SOP สำเร็จ');
+			expect(toast.success).toHaveBeenCalledWith('บันทึกค่าปรับแต่งเฉพาะศูนย์สำเร็จ');
 		});
 
 		it('should block execution and throw error when shelterCode does not match TEST_SHELTER_CODE', async () => {
@@ -142,7 +142,7 @@ describe('SOP Ratios Application Hooks', () => {
 
 			// Verify toast notification failed or was called with error (via onError)
 			expect(toast.error).toHaveBeenCalledWith(
-				'ไม่สามารถบันทึก Override SOP ได้ — กรุณาลองใหม่อีกครั้ง'
+				'ไม่สามารถบันทึกค่าปรับแต่งเฉพาะศูนย์ได้ — กรุณาลองใหม่อีกครั้ง'
 			);
 		});
 
@@ -216,7 +216,7 @@ describe('SOP Ratios Application Hooks', () => {
 			expect(mockInvalidateQueries).toHaveBeenCalledWith({
 				queryKey: sopRatioKeys.all
 			});
-			expect(toast.success).toHaveBeenCalledWith('บันทึกเวอร์ชัน Master SOP สำเร็จ');
+			expect(toast.success).toHaveBeenCalledWith('บันทึกชุดค่ามาตรฐานสำเร็จ');
 		});
 
 		it('should short-circuit and return early if changes are identical to prev ratios', async () => {

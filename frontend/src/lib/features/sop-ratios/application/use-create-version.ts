@@ -57,7 +57,7 @@ export interface CreateInitialMasterInput {
 
 function requireSystemAdmin(): void {
 	if (!isSystemAdmin(authStore.user?.roles ?? [])) {
-		throw new Error('เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการ Master SOP Profile ได้');
+		throw new Error('เฉพาะผู้ดูแลระบบเท่านั้นที่จัดการชุดค่ามาตรฐานได้');
 	}
 }
 
@@ -85,10 +85,10 @@ export function useCreateInitialMaster() {
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-			toast.success('สร้าง Master SOP Profile สำเร็จ');
+			toast.success('สร้างชุดค่ามาตรฐานสำเร็จ');
 		},
 		onError: (error: unknown) => {
-			toast.error(error instanceof Error ? error.message : 'ไม่สามารถสร้าง Master SOP Profile ได้');
+			toast.error(error instanceof Error ? error.message : 'ไม่สามารถสร้างชุดค่ามาตรฐานได้');
 		}
 	}));
 }
@@ -138,11 +138,11 @@ export function useCreateMasterVersion() {
 		onSuccess: () => {
 			// Invalidate all sop_ratios queries so active ratio + history drawer refetch.
 			queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-			toast.success('บันทึกเวอร์ชัน Master SOP สำเร็จ');
+			toast.success('บันทึกชุดค่ามาตรฐานสำเร็จ');
 		},
 
 		onError: () => {
-			toast.error('ไม่สามารถบันทึก Master SOP ได้ — กรุณาลองใหม่อีกครั้ง');
+			toast.error('ไม่สามารถบันทึกชุดค่ามาตรฐานได้ — กรุณาลองใหม่อีกครั้ง');
 		}
 	}));
 }
@@ -202,11 +202,11 @@ export function useCreateOverrideVersion(shelterCode?: string | (() => string)) 
 
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-				toast.success('บันทึกเวอร์ชัน Override SOP สำเร็จ');
+				toast.success('บันทึกค่าปรับแต่งเฉพาะศูนย์สำเร็จ');
 			},
 
 			onError: () => {
-				toast.error('ไม่สามารถบันทึก Override SOP ได้ — กรุณาลองใหม่อีกครั้ง');
+				toast.error('ไม่สามารถบันทึกค่าปรับแต่งเฉพาะศูนย์ได้ — กรุณาลองใหม่อีกครั้ง');
 			}
 		};
 	});
@@ -253,10 +253,10 @@ export function useSetMasterActive() {
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-			toast.success('เปิดใช้งานเวอร์ชัน Master SOP สำเร็จ');
+			toast.success('เปิดใช้งานชุดค่ามาตรฐานสำเร็จ');
 		},
 		onError: () => {
-			toast.error('ไม่สามารถเปิดใช้งาน Master SOP ได้');
+			toast.error('ไม่สามารถเปิดใช้งานชุดค่ามาตรฐานได้');
 		}
 	}));
 }
@@ -271,10 +271,10 @@ export function useDeactivateMaster() {
 		},
 		onSuccess: () => {
 			queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-			toast.success('ปิดใช้งาน Master SOP สำเร็จ');
+			toast.success('ปิดใช้งานชุดค่ามาตรฐานสำเร็จ');
 		},
 		onError: (error: unknown) => {
-			toast.error(error instanceof Error ? error.message : 'ไม่สามารถปิดใช้งาน Master SOP ได้');
+			toast.error(error instanceof Error ? error.message : 'ไม่สามารถปิดใช้งานชุดค่ามาตรฐานได้');
 		}
 	}));
 }
@@ -294,10 +294,10 @@ export function useSetOverrideActive(shelterCode?: string | (() => string)) {
 			},
 			onSuccess: () => {
 				queryClient.invalidateQueries({ queryKey: sopRatioKeys.all });
-				toast.success('เปิดใช้งานเวอร์ชัน Override SOP สำเร็จ');
+				toast.success('เปิดใช้งานค่าปรับแต่งเฉพาะศูนย์สำเร็จ');
 			},
 			onError: () => {
-				toast.error('ไม่สามารถเปิดใช้งาน Override SOP ได้');
+				toast.error('ไม่สามารถเปิดใช้งานค่าปรับแต่งเฉพาะศูนย์ได้');
 			}
 		};
 	});

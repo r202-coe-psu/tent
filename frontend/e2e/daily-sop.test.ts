@@ -119,11 +119,11 @@ test.describe('Daily SOP — Design workflow', { tag: '@quarantine' }, () => {
 		}
 	});
 
-	test('Resource Dashboard is served from the supply page sphere tab', async ({ page }) => {
+	test('Old supply sphere tab link opens the resource needs page', async ({ page }) => {
 		await injectSession(page, admin, adminSession);
 		await page.goto('/back-office/supply?tab=sphere');
-		await expect(page).toHaveURL(/\/back-office\/supply\?tab=sphere/);
-		await expect(page.getByRole('heading', { name: 'วิเคราะห์ความต้องการเสบียง' })).toBeVisible();
+		await expect(page).toHaveURL(/\/back-office\/resource-needs$/);
+		await expect(page.getByRole('heading', { name: 'วิเคราะห์ความต้องการ' })).toBeVisible();
 	});
 
 	test('History shows seeded records and the approved 11 June snapshot', async ({ page }) => {

@@ -17,7 +17,6 @@
 	import { authStore } from '$lib/stores/auth.svelte';
 	import { endpointStore } from '$lib/stores/endpoint.svelte';
 	import AlertTriangle from '@lucide/svelte/icons/alert-triangle';
-	import { ResourceNeedsDashboard } from '$lib/features/resource-calc';
 	import { FoodSphereStockTab, OneTimeDemandTab } from '$lib/features/sop-ratios/components';
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { canChangeStock, canManageStoragePoints, shelterCodeFromRoles } from '$lib/auth/roles';
@@ -67,7 +66,6 @@
 	// Reached by link, not by tab: their `?tab=` URLs keep working.
 	const SECONDARY_TABS = [
 		{ key: 'catalog', label: 'สินค้า' },
-		{ key: 'sphere', label: 'วิเคราะห์ความต้องการ' },
 		{ key: 'food-sphere', label: 'วิเคราะห์อาหาร' },
 		{ key: 'one-time', label: 'วิเคราะห์สิ่งของ' }
 	] as const;
@@ -233,10 +231,6 @@
 				stockByItemId={balanceQuery.data}
 				onmerge={startMerge}
 			/>
-		</div>
-	{:else if activeTab === 'sphere'}
-		<div class="animate-in duration-300 fade-in slide-in-from-bottom-2">
-			<ResourceNeedsDashboard />
 		</div>
 	{:else if activeTab === 'food-sphere'}
 		<div class="animate-in duration-300 fade-in slide-in-from-bottom-2">

@@ -76,7 +76,7 @@
 
 	async function setMasterActive() {
 		if (!selectedMaster) {
-			toast.error('ไม่พบ Master Profile ที่เลือก');
+			toast.error('ไม่พบชุดค่ามาตรฐานที่เลือก');
 			return;
 		}
 		if (selectedMaster.active) return;
@@ -116,10 +116,10 @@
 >
 	{#if !masterQuery.isLoading && (masterQuery.data ?? []).length === 0 && activeTab === 'sphere_standard'}
 		<div class="rounded-xl border border-dashed border-slate-200 p-6 text-center">
-			<p class="font-semibold text-slate-900">ยังไม่มี Master SOP Profile</p>
+			<p class="font-semibold text-slate-900">ยังไม่มีชุดค่ามาตรฐาน</p>
 			<button
 				class="btn-primary-brand mt-3 rounded-lg px-4 py-2 text-sm font-semibold"
-				onclick={() => (createMasterOpen = true)}>สร้าง Master Profile แรก</button
+				onclick={() => (createMasterOpen = true)}>สร้างชุดค่ามาตรฐานชุดแรก</button
 			>
 		</div>
 	{/if}
@@ -154,7 +154,7 @@
 						<!-- Master Profile selector & actions (SA always) -->
 						<div class="flex flex-wrap items-center gap-2">
 							<label for="master-profile-sm" class="text-sm font-semibold text-slate-900"
-								>Master Profile</label
+								>ชุดค่ามาตรฐาน</label
 							>
 							<select
 								id="master-profile-sm"
@@ -170,7 +170,7 @@
 							</select>
 							<button
 								class="rounded-md border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-								onclick={() => (createMasterOpen = true)}>สร้าง Master Profile</button
+								onclick={() => (createMasterOpen = true)}>สร้างชุดค่ามาตรฐาน</button
 							>
 							{#if selectedMaster}
 								<button
@@ -179,7 +179,7 @@
 									disabled={disabled || selectedMaster.active}
 									onclick={setMasterActive}
 								>
-									{selectedMaster.active ? 'กำลังใช้งาน' : 'ตั้งเป็น Master หลัก'}
+									{selectedMaster.active ? 'กำลังใช้งาน' : 'ตั้งเป็นชุดที่ใช้งาน'}
 								</button>
 							{/if}
 						</div>

@@ -23,7 +23,9 @@
 <Sheet.Root bind:open>
 	<Sheet.Content side="right" class="w-full gap-0 overflow-y-auto p-0 sm:max-w-5xl">
 		<Sheet.Header class="border-b px-4 py-3 pr-12 text-left">
-			<Sheet.Title class="text-base font-semibold">ตั้งค่าพารามิเตอร์สต็อกของศูนย์</Sheet.Title>
+			<Sheet.Title class="text-base font-semibold">
+				{canEdit ? 'ตั้งค่าพารามิเตอร์สต็อกของศูนย์' : 'พารามิเตอร์สต็อกของศูนย์'}
+			</Sheet.Title>
 			<Sheet.Description class="text-xs">
 				นโยบายการเติมสต็อก กลุ่มสำหรับการคำนวณ และพารามิเตอร์อ้างอิงอาหารของศูนย์นี้
 			</Sheet.Description>

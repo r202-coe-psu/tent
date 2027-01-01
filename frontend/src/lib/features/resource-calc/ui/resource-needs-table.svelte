@@ -72,7 +72,7 @@
 						{#if r.have != null}
 							<span class="text-sm text-slate-900 tabular-nums">{fmtQty(r.have)}</span>
 						{:else}
-							<span class="text-xs text-muted-foreground">รอสต็อก</span>
+							<span class="text-xs text-muted-foreground">ยังไม่มีข้อมูล</span>
 						{/if}
 					</Table.Cell>
 

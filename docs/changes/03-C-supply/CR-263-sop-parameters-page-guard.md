@@ -3,7 +3,7 @@ id: CR-263
 title: เพิ่ม role guard หน้า /back-office/sop-parameters (SA / SM / WS เข้าและทำได้, SC ดูอย่างเดียว, role อื่นเข้าไม่ได้) — Daily SOP คงเดิม
 status: approved
 date: 2026-11-16
-updated: 2026-11-22
+updated: 2026-12-28
 requested_by: "PO (Fishcanwalk) — คำตัดสินสิทธิ์ 2 หน้าที่เหลือ บน GitHub #845 (2026-11-16)"
 decided_by: kong
 layer: volatile
@@ -88,3 +88,4 @@ N/A — ไม่เปลี่ยนรูป doc ที่ persist, ไม่
 - 2026-11-16 — proposed (ร่าง CR ตาม R1 ของ #845) · ค้างยืนยันว่า "ทำได้ทุกอย่าง" ของ SA/SM/WS = สิทธิ์ระดับหน้า (ถ้าต้องการให้ WS แก้ master หรือ `sop_override` ได้ ต้องเปิด CR แยกเพราะแก้ `validate_doc_update`)
 - 2026-11-22 — approved (kong) → รันเลข CR-263 · ข้อ FR-4 (สิทธิ์ระดับหน้า ไม่ขยายสิทธิ์แก้) ใช้ตามที่ร่างไว้; ถ้าต้องการให้ WS แก้ master / `sop_override` ได้ เปิด CR แยก
 - 2026-11-22 — เคาะ (kong, 2026-11-22) — `warehouse_staff` แก้ `sop_override` ได้ (master ยัง SA เท่านั้น) · **ไม่อยู่ในขอบเขต CR-263** (FR-4 คงเดิม = สิทธิ์ระดับหน้า) — track เป็น decision sync note ใน [CR-235](CR-235-warehouse-stock-parameter-access.md) Decision log; โค้ดแก้ `validate_doc_update` แยก PR
+- 2026-12-28 — decision sync (kong, 2026-12-28; ที่มา #1765 / PR #1799) — ลบหน้า `/back-office/sop-parameters` และเมนู "พารามิเตอร์": 3 หมวดสต็อก (นโยบายการเติมสต็อก, กลุ่มสำหรับการคำนวณ, พารามิเตอร์อ้างอิงอาหาร) ย้ายไปดูที่ คลัง > วิเคราะห์อาหาร (`/back-office/supply?tab=food-sphere`) ส่วนตัวคูณมาตรฐานดำรงชีพย้ายไป `/back-office/resource-needs` · สิทธิ์ดูและแก้ของแต่ละ role ใน 3 หมวดสต็อกคงเดิม (SC ดูอย่างเดียว) · ลิงก์เก่า redirect ไปแท็บวิเคราะห์อาหาร · FR-1 ถึง FR-3 และ AC-1 ถึง AC-5 ที่อ้างหน้าหรือเมนูเดิม ให้อ่านตามตำแหน่งใหม่นี้

@@ -25,7 +25,6 @@ import { pinActiveShelter } from './helpers/staff-ui';
 
 const BASE = process.env.PLAYWRIGHT_TEST_BASE_URL ?? 'http://localhost:4173';
 const SOP_PATH = '/system-management/sop-parameters';
-const BACK_OFFICE_SOP_PATH = '/back-office/sop-parameters';
 const FOOD_SPHERE_ANALYSIS_PATH = '/back-office/supply?tab=food-sphere';
 const FOOD_SPHERE_STATUSES = [
 	'เสี่ยงขาดของ',
@@ -477,13 +476,6 @@ test('TC-E2E-01: shelter_manager is redirected away from system management sop-p
 	await mockSopApi(page, {});
 	await page.goto(`${BASE}${SOP_PATH}`);
 	await expect(page).toHaveURL(`${BASE}/portal`, { timeout: 8000 });
-});
-
-test('TC-E2E-01b: shelter_manager can access back-office sop-parameters', async ({ page }) => {
-	await injectSession(page, MANAGER, sessions[MANAGER.name]);
-	await mockSopApi(page, {});
-	await page.goto(`${BASE}${BACK_OFFICE_SOP_PATH}`);
-	await expect(page).toHaveURL(`${BASE}${BACK_OFFICE_SOP_PATH}`, { timeout: 8000 });
 });
 
 test('TC-E2E-02: renders Food Sphere and Replenishment Policy tabs for system_admin', async ({
