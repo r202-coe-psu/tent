@@ -106,7 +106,7 @@ Node หลาย worker คุยกันผ่าน `frontend/server/cluster
 
 ## ถอยกลับ
 
-`MODULE_ROUTES=<กลุ่ม>=legacy` ที่ `frontend` และ `fastapi-staff` แล้ว restart · ทำได้จนถึงก่อนขั้น 04 · กลุ่ม `jobs` ให้คืนค่า URL ของ `jobs-worker`
+`MODULE_ROUTES=<กลุ่ม>=legacy` ที่ `frontend` และ `fastapi-staff` แล้ว restart · หลังขั้น 04 ต้องเปิด `docker-compose.rollback.yml` ด้วย · ทำได้จนถึงก่อนขั้น 06 · กลุ่ม `jobs` ให้คืนค่า URL ของ `jobs-worker`
 
 ## บันทึกระหว่างทำ
 

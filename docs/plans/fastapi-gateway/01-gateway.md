@@ -34,7 +34,7 @@ updated: 2027-01-01
 Claude อ่านไฟล์นี้ทุก session และกติกาเดิมขัดกับแผน ถ้าไม่แก้ก่อน งานขั้นนี้จะถูกเขียนตามสถาปัตยกรรมเก่า
 
 - [ ] เพิ่มหัวข้อ "กำลังย้ายสถาปัตยกรรม" ไว้ต้นไฟล์: เส้นทางเป้าหมาย, ลิงก์แผนและ CR ฉบับร่าง, ขั้นที่ทำอยู่ · เขียนแยกให้ชัดว่าอะไรใช้ได้แล้ว อะไรยังเป็นเป้าหมาย
-- [ ] กติกาสำหรับโค้ดใหม่: route ใน Node ใช้ส่งต่ออย่างเดียว ห้ามเพิ่มโค้ดที่ใช้รหัส admin ใน `frontend/src/lib/server` หรือ `routes/api` · ระบุว่าข้อนี้ชนะ skill เดิมที่ยังสอนให้ใช้ `couch-admin.ts` (แก้ skill ในข้อ 4.6)
+- [ ] กติกาสำหรับโค้ดใหม่: route ใน Node ใช้ส่งต่ออย่างเดียว ห้ามเพิ่มโค้ดที่ใช้รหัส admin ใน `frontend/src/lib/server` หรือ `routes/api` · ระบุว่าข้อนี้ชนะ skill เดิมที่ยังสอนให้ใช้ `couch-admin.ts` (แก้ skill ในข้อ 4.5)
 - [ ] แก้ข้อที่ขัด: ตาราง "Two data planes", "No browser → FastAPI gateway", "browser talks to CouchDB directly", "Admin credentials … `src/routes/api/**`"
 - [ ] `frontend/CONTRIBUTING.md` §3 §4 และ `frontend/CONVENTIONS.md` ให้ตรงกัน เพราะ `CLAUDE.md` ระบุว่าสองไฟล์นี้ชนะเมื่อขัดกัน
 
@@ -167,11 +167,11 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9001/api/couch pnpm test:contra
 
 ## ถอยกลับ
 
-| อาการ                     | ทำ                                                                               |
-| ------------------------- | -------------------------------------------------------------------------------- |
-| Gateway มีปัญหา           | `MODULE_ROUTES=couch=legacy` ที่ `frontend` แล้ว restart                         |
-| `incidents` มีปัญหา       | `MODULE_ROUTES=incidents=legacy` ที่ `fastapi-staff` และ `frontend` แล้ว restart |
-| Node ส่งต่อไม่ได้ทั้งระบบ | คืน `location /couch/` เดิมใน nginx และใช้ image เก่า                            |
+| อาการ                     | ทำ                                                                                                             |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Gateway มีปัญหา           | `MODULE_ROUTES=couch=legacy` ที่ `frontend` แล้ว restart (หลังขั้น 04 เปิด `docker-compose.rollback.yml` ด้วย) |
+| `incidents` มีปัญหา       | `MODULE_ROUTES=incidents=legacy` ที่ `fastapi-staff` และ `frontend` แล้ว restart                               |
+| Node ส่งต่อไม่ได้ทั้งระบบ | คืน `location /couch/` เดิมใน nginx และใช้ image เก่า                                                          |
 
 ## บันทึกระหว่างทำ
 

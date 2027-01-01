@@ -11,8 +11,8 @@ updated: 2027-01-01
 >
 > - **ได้อะไร:** Node ไม่มีรหัสฐานข้อมูลและไม่มีทางเครือข่ายไปถึงฐานข้อมูล
 > - **เริ่มได้เมื่อ:** ขั้น A และ B1–B2 จบ และทุกกลุ่ม route เป็น `fastapi`
-> - **หลังข้อ 4.4 ถอยกลับด้วย flag ไม่ได้** ต้องใช้ image เก่า
-> - **FR:** 1, 2, 14, 18, 20–22
+> - **โค้ดเดิมยังเก็บไว้** จนกว่า production จะใช้งานได้จริง แล้วลบใน [06-cleanup.md](06-cleanup.md)
+> - **FR:** 1, 2, 20–22
 
 ทำบน staging ครบทุกข้อก่อน แล้วค่อยทำซ้ำที่ production และ edge
 
@@ -33,6 +33,7 @@ updated: 2027-01-01
   | `data`  | `couchdb`, `mongodb`, `fastapi`, `fastapi-staff`, worker ทั้งหมด, `nginx` (เพื่อ `/sync/`) |
 
 - [ ] `frontend` อยู่ใน `web` อย่างเดียว และตัด `depends_on: couchdb`
+- [ ] เพิ่ม `docker-compose.rollback.yml` ที่คืนรหัสและ network `data` ให้ `frontend` · ถ้าไม่มีไฟล์นี้ โค้ดเดิมใน Node จะทำงานไม่ได้แม้สลับ flag กลับ · ทดสอบสลับไปกลับบน staging หนึ่งรอบ
 - [ ] ไฟล์ `*.no-nginx.yml` เปิดพอร์ตของ CouchDB และ FastAPI ที่ `127.0.0.1` ให้ nginx ของ host · ห้ามเปิดพอร์ตของ `fastapi-staff`
 
 ### 4.3 ปิด `/couch/` และคุม `/sync/` (FR-21, 22)
@@ -43,23 +44,16 @@ updated: 2027-01-01
 - [ ] ตรวจทุก job ของ edge ด้วย `scripts/edge-init.sh` และดูว่าสถานะ replication เป็น `running`
 - [ ] เครื่องที่ใช้ nginx ของ host: แก้ขั้นตอนใน `SETUP-CENTRAL.md`
 
-### 4.4 ลบโค้ดเส้นทางเดิม (FR-14, 18)
-
-- [ ] ลบ `+server.ts` ของกลุ่มที่ย้ายแล้ว และโค้ดใน `frontend/src/lib/server`, `frontend/src/lib/features/*/server*` ที่ไม่มีใครใช้
-- [ ] **เก็บไว้:** ไฟล์ที่ `frontend/scripts/` ใช้ เช่น `shelter-access-design.ts`, `registry-redeploy.ts`, `central-db-security.ts`, `couch-credentials.ts` · สคริปต์ชุดนี้คนดูแลรันมือด้วยรหัส admin ไม่ได้อยู่ใน container ของ Node
-- [ ] ลบ `MODULE_ROUTES` ของกลุ่ม route และ `EDGE_MODE` · คงส่วนของกลุ่ม browser ไว้จนจบขั้น C
-- [ ] เพิ่ม ESLint rule ห้ามใช้ `COUCHDB_` ใน `frontend/src/**` และห้าม `routes/api/**` import โค้ดที่ใช้รหัส admin
-
-### 4.5 เปลี่ยนรหัสที่ Node เคยถือ
+### 4.4 เปลี่ยนรหัสที่ Node เคยถือ
 
 - [ ] CouchDB server admin ทั้ง central และ edge, `public_writer`, `printing_service`, token ของ worker, `EXTERNAL_API_SECRET`
 - [ ] ก่อนเปลี่ยน `EXTERNAL_API_SECRET` ต้องแจ้งเวลา เพราะ cookie `mfa_ok` และ URL รูป banner ที่เซ็นไว้จะใช้ไม่ได้
 - [ ] รหัส `repl_*` ของ edge ไม่ต้องเปลี่ยน (Node ไม่เคยถือ)
 
-### 4.6 เอกสาร
+### 4.5 เอกสาร
 
 - [ ] `SETUP-EDGE.md`, `SETUP-CENTRAL.md`, `data-model.md` §1, `api-contract.md` §1, skill 4 ตัวใน `frontend/.agents/skills/` (และต้นฉบับใน `docs/skills/`) ที่อ้าง `couch-admin.ts` หรือเรียก `/couch` (`couchdb-bestpractices`, `security-rbac-bestpractices`, `project-structure-architecture`, `pr-code-review`)
-- [ ] `CLAUDE.md` และ README ทุกไฟล์: เอาข้อความของ route เดิมใน Node ออก · หัวข้อ "กำลังย้ายสถาปัตยกรรม" เหลือเฉพาะขั้น C
+- [ ] `CLAUDE.md` และ README ทุกไฟล์: ระบุว่า route เดิมใน Node เก็บไว้ถอยกลับเท่านั้น ห้ามแก้หรือเรียกใช้เพิ่ม
 
 ## ตรวจรับ (ตรงกับ Acceptance ข้อ 2–6 ของ CR)
 
@@ -85,9 +79,10 @@ done
 
 ## ถอยกลับ
 
-| ก่อนข้อ 4.4                                 | หลังข้อ 4.4                                                                        |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- |
-| คืน env และ network แล้วใช้ `MODULE_ROUTES` | ใช้ image ก่อนหน้า พร้อม compose, nginx และรหัสชุดก่อนหน้า · ข้อมูลไม่ต้องแปลงกลับ |
+| เมื่อ       | ทำ                                                                                                                                                           |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| ก่อนขั้น 06 | เปิด `docker-compose.rollback.yml`, ตั้ง `MODULE_ROUTES=<กลุ่ม>=legacy` แล้ว restart · เมื่อกลับมาใช้ `fastapi` ให้ปิดไฟล์นี้และเปลี่ยนรหัสตามข้อ 4.4 อีกรอบ |
+| หลังขั้น 06 | ใช้ image และ compose ก่อนหน้า · ข้อมูลไม่ต้องแปลงกลับ                                                                                                       |
 
 ## บันทึกระหว่างทำ
 

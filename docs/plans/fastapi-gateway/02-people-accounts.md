@@ -23,7 +23,7 @@ updated: 2027-01-01
 3. เลือกตัวตนที่ใช้กับ CouchDB ตามลำดับ: session ของผู้ใช้ → บัญชีบริการจำกัดสิทธิ์ → server admin (เฉพาะงานที่ FR-6 อนุญาต)
 4. รันชุด contract เดียวกันกับเส้นใหม่ ผลต้องเท่ากัน
 5. เปลี่ยนค่าเริ่มต้นของกลุ่มเป็น `fastapi` ใน commit แยก แล้วลองถอยกลับหนึ่งครั้ง
-6. ยังไม่ลบโค้ดเดิม (ลบในขั้น 04)
+6. ยังไม่ลบโค้ดเดิม (ลบในขั้น 06)
 
 ## 2.1 เครื่องมือกลาง
 
@@ -82,7 +82,7 @@ updated: 2027-01-01
 
 ## ถอยกลับ
 
-`MODULE_ROUTES=accounts=legacy,people=legacy` ที่ `frontend` และ `fastapi-staff` แล้ว restart · ทำได้จนถึงก่อนขั้น 04
+`MODULE_ROUTES=accounts=legacy,people=legacy` ที่ `frontend` และ `fastapi-staff` แล้ว restart · หลังขั้น 04 ต้องเปิด `docker-compose.rollback.yml` ด้วย · ทำได้จนถึงก่อนขั้น 06
 
 ## บันทึกระหว่างทำ
 
