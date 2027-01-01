@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, tick, unmount } from 'svelte';
 import type { KioskBannerSummary } from '../data/kiosk-banner.repository';
 import Harness from './__fixtures__/order-list-harness.svelte';
@@ -43,7 +43,13 @@ function render(initial: KioskBannerSummary[], disabled = false, withRowActions 
 const rows = () => [...document.body.querySelectorAll<HTMLLIElement>('ol > li')];
 const order = () => document.body.querySelector('[data-testid="order"]')?.textContent;
 
+// The row shows the year only for dates outside the current one.
+beforeEach(() => {
+	vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+});
+
 afterEach(() => {
+	vi.useRealTimers();
 	if (instance) unmount(instance);
 	instance = null;
 	document.body.innerHTML = '';
