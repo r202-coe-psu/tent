@@ -1,0 +1,605 @@
+{
+	"about": [
+		"The incident rules, as cases that TypeScript and Python must both pass.",
+		"Read by frontend/src/lib/features/incidents/domain/incident.parity.test.ts, backend/tests/test_incidents.py and, for `permissions`, incident.contract.ts against a real CouchDB."
+	],
+	"permissions": {
+		"about": [
+			"What each account may do in shelter SH001. `own`: the incident is assigned to the account; `other`: to somebody else.",
+			"Every incident starts as reported with an unknown respondent, where no action is refused for its state. `cancel` is the action `status` to `cancelled`."
+		],
+		"accounts": [
+			{
+				"name": "inc_officer",
+				"roles": ["shelter:SH001", "SH001:security_officer"],
+				"read": true,
+				"create": true,
+				"own": ["note", "status", "reassign", "identify"],
+				"other": ["note"]
+			},
+			{
+				"name": "inc_manager",
+				"roles": ["shelter:SH001", "SH001:shelter_manager"],
+				"read": true,
+				"create": true,
+				"own": ["note", "status", "cancel", "reassign", "identify"],
+				"other": ["note", "status", "cancel", "reassign", "identify"]
+			},
+			{
+				"name": "inc_admin",
+				"roles": ["system_admin"],
+				"read": true,
+				"create": true,
+				"own": ["note", "status", "cancel", "reassign", "identify"],
+				"other": ["note", "status", "cancel", "reassign", "identify"]
+			},
+			{
+				"name": "inc_bare_officer",
+				"why": "An account from before CR-093: a bare role counts while there is one shelter.",
+				"roles": ["shelter:SH001", "security_officer"],
+				"read": true,
+				"create": true,
+				"own": ["note", "status", "reassign", "identify"],
+				"other": ["note"]
+			},
+			{
+				"name": "inc_bare_manager",
+				"roles": ["shelter:SH001", "shelter_manager"],
+				"read": true,
+				"create": true,
+				"own": ["note", "status", "cancel", "reassign", "identify"],
+				"other": ["note", "status", "cancel", "reassign", "identify"]
+			},
+			{
+				"name": "inc_bare_two_shelters",
+				"why": "With two shelters a bare role says nothing about either.",
+				"roles": ["shelter:SH001", "shelter:SH002", "shelter_manager"],
+				"read": true,
+				"create": false,
+				"own": [],
+				"other": []
+			},
+			{
+				"name": "inc_manager_elsewhere",
+				"why": "Registration desk here, manager in the other shelter.",
+				"roles": [
+					"shelter:SH001",
+					"SH001:registration_staff",
+					"shelter:SH002",
+					"SH002:shelter_manager"
+				],
+				"read": true,
+				"create": false,
+				"own": [],
+				"other": []
+			},
+			{
+				"name": "inc_kitchen",
+				"why": "Every member of the shelter can read its database; the screens show it to incident staff only.",
+				"roles": ["shelter:SH001", "SH001:kitchen_staff"],
+				"read": true,
+				"create": false,
+				"own": [],
+				"other": []
+			},
+			{
+				"name": "inc_other_officer",
+				"roles": ["shelter:SH002", "SH002:security_officer"],
+				"read": false,
+				"create": false,
+				"own": [],
+				"other": []
+			},
+			{
+				"name": "inc_other_manager",
+				"roles": ["shelter:SH002", "SH002:shelter_manager"],
+				"read": false,
+				"create": false,
+				"own": [],
+				"other": []
+			},
+			{
+				"name": "inc_no_roles",
+				"roles": [],
+				"read": false,
+				"create": false,
+				"own": [],
+				"other": []
+			}
+		]
+	},
+	"transitions": {
+		"reported": ["action_in_progress", "cancelled"],
+		"action_in_progress": ["resolved", "cancelled"],
+		"resolved": ["closed", "action_in_progress"],
+		"closed": [],
+		"cancelled": []
+	},
+	"numbers": [
+		{
+			"existing": [],
+			"at": "2026-09-22T13:00:00.000Z",
+			"next": "INC-20260922-001"
+		},
+		{
+			"why": "The day is Bangkok's: 17:00 UTC is midnight there.",
+			"existing": ["INC-20260922-007"],
+			"at": "2026-09-22T17:00:00.000Z",
+			"next": "INC-20260923-001"
+		},
+		{
+			"existing": ["INC-20260922-007"],
+			"at": "2026-09-22T16:59:59.999Z",
+			"next": "INC-20260922-008"
+		},
+		{
+			"why": "The highest counts, not the last, and other shapes are not numbers.",
+			"existing": [
+				"INC-20260922-003",
+				"INC-20260922-012",
+				"INC-20260922-005",
+				"INC-20260921-900",
+				"INC-20260922-99",
+				"XINC-20260922-500",
+				"INC-20260922-500\n",
+				"INC-20260922-๕๐๐",
+				""
+			],
+			"at": "2026-09-22T01:00:00.000Z",
+			"next": "INC-20260922-013"
+		},
+		{
+			"existing": ["INC-20260922-999"],
+			"at": "2026-09-22T01:00:00.000Z",
+			"next": "INC-20260922-1000"
+		}
+	],
+	"create": {
+		"about": [
+			"`input` is laid over `base`. `stored` is what the document holds for those fields, `message` why it is refused.",
+			"`repeat` makes a text of `times` characters, so that a limit stays readable."
+		],
+		"base": {
+			"title": "ชายชุดดำขโมยรองเท้า",
+			"location_detail": "โซนเต็นท์ชาย แถว 3",
+			"category": "theft_property_damage",
+			"severity": "medium",
+			"occurred_at": "2026-09-22T13:00:00.000Z",
+			"description": "รองเท้าหาย",
+			"complainant": { "type": "anonymous" },
+			"respondent": { "status": "none" }
+		},
+		"accepted": [
+			{
+				"input": {},
+				"stored": {
+					"title": "ชายชุดดำขโมยรองเท้า",
+					"location_detail": "โซนเต็นท์ชาย แถว 3",
+					"category": "theft_property_damage",
+					"severity": "medium",
+					"occurred_at": "2026-09-22T13:00:00.000Z",
+					"description": "รองเท้าหาย",
+					"attachments": [],
+					"current_status": "reported",
+					"timeline": [],
+					"complainant": {
+						"type": "anonymous",
+						"evacuee_id": null,
+						"name_or_detail": null
+					},
+					"respondent": {
+						"status": "none",
+						"evacuee_id": null,
+						"name_or_detail": null,
+						"unknown_description": null
+					}
+				}
+			},
+			{
+				"why": "Spaces as JavaScript trims them, the byte order mark and the Thai keyboard's no-break space included.",
+				"input": {
+					"title": "\ufeff\u00a0 หัวข้อ \u2003\n",
+					"description": "\tบรรทัด 1\nบรรทัด 2 "
+				},
+				"stored": { "title": "หัวข้อ", "description": "บรรทัด 1\nบรรทัด 2" }
+			},
+			{
+				"why": "A character JavaScript does not count as a space stays.",
+				"input": { "title": "\u0085ก\u001f" },
+				"stored": { "title": "\u0085ก\u001f" }
+			},
+			{
+				"input": { "occurred_at": "2026-09-22T20:00:00+07:00" },
+				"stored": { "occurred_at": "2026-09-22T13:00:00.000Z" }
+			},
+			{
+				"why": "Milliseconds are cut, not rounded.",
+				"input": { "occurred_at": "2026-09-22T13:00:00.123999Z" },
+				"stored": { "occurred_at": "2026-09-22T13:00:00.123Z" }
+			},
+			{
+				"input": { "title": { "repeat": "ก", "times": 120 } },
+				"stored": { "title": { "repeat": "ก", "times": 120 } }
+			},
+			{
+				"why": "The limit counts as JavaScript and CouchDB do: an emoji is two.",
+				"input": { "title": { "repeat": "🔥", "times": 60 } },
+				"stored": { "title": { "repeat": "🔥", "times": 60 } }
+			},
+			{
+				"why": "Fields that do not belong to the chosen type are dropped.",
+				"input": {
+					"complainant": {
+						"type": "anonymous",
+						"evacuee_id": "evacuee:01A",
+						"name_or_detail": "ก"
+					},
+					"respondent": {
+						"status": "none",
+						"evacuee_id": "evacuee:01A",
+						"name_or_detail": "ก",
+						"unknown_description": "เสื้อแดง"
+					}
+				},
+				"stored": {
+					"complainant": {
+						"type": "anonymous",
+						"evacuee_id": null,
+						"name_or_detail": null
+					},
+					"respondent": {
+						"status": "none",
+						"evacuee_id": null,
+						"name_or_detail": null,
+						"unknown_description": null
+					}
+				}
+			},
+			{
+				"input": {
+					"complainant": {
+						"type": "evacuee",
+						"evacuee_id": " evacuee:01A ",
+						"name_or_detail": " "
+					},
+					"respondent": {
+						"status": "known_evacuee",
+						"evacuee_id": "evacuee:01B",
+						"name_or_detail": "ก",
+						"unknown_description": " เสื้อแดง "
+					}
+				},
+				"stored": {
+					"complainant": {
+						"type": "evacuee",
+						"evacuee_id": "evacuee:01A",
+						"name_or_detail": null
+					},
+					"respondent": {
+						"status": "known_evacuee",
+						"evacuee_id": "evacuee:01B",
+						"name_or_detail": null,
+						"unknown_description": "เสื้อแดง"
+					}
+				}
+			},
+			{
+				"input": {
+					"complainant": { "type": "shelter_property" },
+					"respondent": {
+						"status": "known_external",
+						"name_or_detail": " นายดำ "
+					}
+				},
+				"stored": {
+					"complainant": {
+						"type": "shelter_property",
+						"evacuee_id": null,
+						"name_or_detail": null
+					},
+					"respondent": {
+						"status": "known_external",
+						"evacuee_id": null,
+						"name_or_detail": "นายดำ",
+						"unknown_description": null
+					}
+				}
+			}
+		],
+		"refused": [
+			{
+				"input": { "title": " \ufeff" },
+				"message": "กรุณาระบุหัวข้อเหตุการณ์"
+			},
+			{ "input": { "title": null }, "message": "กรุณาระบุหัวข้อเหตุการณ์" },
+			{
+				"input": { "title": { "repeat": "ก", "times": 121 } },
+				"message": "หัวข้อยาวเกิน 120 ตัวอักษร"
+			},
+			{
+				"input": { "title": { "repeat": "🔥", "times": 61 } },
+				"message": "หัวข้อยาวเกิน 120 ตัวอักษร"
+			},
+			{ "input": { "location_detail": "" }, "message": "กรุณาระบุจุดเกิดเหตุ" },
+			{
+				"input": { "location_detail": { "repeat": "ก", "times": 201 } },
+				"message": "จุดเกิดเหตุยาวเกิน 200 ตัวอักษร"
+			},
+			{ "input": { "category": "fire" }, "message": "กรุณาเลือกหมวดหมู่" },
+			{ "input": { "severity": null }, "message": "กรุณาเลือกระดับความรุนแรง" },
+			{
+				"input": { "occurred_at": "" },
+				"message": "กรุณาระบุวันเวลาที่เกิดเหตุ"
+			},
+			{
+				"input": { "occurred_at": "เมื่อวาน" },
+				"message": "วันเวลาไม่ถูกต้อง"
+			},
+			{
+				"input": { "occurred_at": "2026-13-22T13:00:00Z" },
+				"message": "วันเวลาไม่ถูกต้อง"
+			},
+			{
+				"input": { "description": "\n" },
+				"message": "กรุณาระบุรายละเอียดเหตุการณ์"
+			},
+			{
+				"input": { "description": { "repeat": "ก", "times": 4001 } },
+				"message": "รายละเอียดยาวเกิน 4000 ตัวอักษร"
+			},
+			{
+				"input": { "complainant": { "type": "alien" } },
+				"message": "กรุณาเลือกฝั่งผู้แจ้ง / ผู้เสียหาย"
+			},
+			{
+				"input": { "complainant": { "type": "evacuee", "evacuee_id": " " } },
+				"message": "กรุณาเลือกผู้เข้าพัก"
+			},
+			{
+				"input": { "complainant": { "type": "staff", "name_or_detail": null } },
+				"message": "กรุณาระบุชื่อ"
+			},
+			{
+				"input": { "complainant": { "type": "external" } },
+				"message": "กรุณาระบุชื่อ"
+			},
+			{
+				"input": {
+					"complainant": {
+						"type": "staff",
+						"name_or_detail": { "repeat": "ก", "times": 501 }
+					}
+				},
+				"message": "ข้อความยาวเกิน 500 ตัวอักษร"
+			},
+			{
+				"input": { "respondent": { "status": "alien" } },
+				"message": "กรุณาเลือกสถานะคู่กรณี"
+			},
+			{
+				"input": { "respondent": { "status": "known_evacuee" } },
+				"message": "กรุณาเลือกผู้เข้าพัก"
+			},
+			{
+				"input": {
+					"respondent": { "status": "known_external", "name_or_detail": "" }
+				},
+				"message": "กรุณาระบุชื่อ / ข้อมูลติดต่อ"
+			}
+		]
+	},
+	"actions": {
+		"about": [
+			"Each action runs on the incident of `base`, with `state` laid over it, as `by` (default: inc_officer, its assignee).",
+			"`entry` is the timeline entry added besides its timestamp and actor, `changes` the other fields that changed, `message` why it is refused. Nothing else may change."
+		],
+		"base": {
+			"assigned_to": "inc_officer",
+			"current_status": "reported",
+			"respondent": {
+				"status": "unknown",
+				"evacuee_id": null,
+				"name_or_detail": null,
+				"unknown_description": "ชายเสื้อแดง"
+			}
+		},
+		"accepted": [
+			{
+				"action": {
+					"action": "status",
+					"to": "action_in_progress",
+					"note": " รับเรื่อง "
+				},
+				"entry": {
+					"type": "status_change",
+					"details": "รับเรื่อง",
+					"from_status": "reported",
+					"to_status": "action_in_progress"
+				},
+				"changes": { "current_status": "action_in_progress" }
+			},
+			{
+				"by": "inc_manager",
+				"action": { "action": "status", "to": "cancelled", "note": "แจ้งซ้ำ" },
+				"entry": {
+					"type": "status_change",
+					"details": "แจ้งซ้ำ",
+					"from_status": "reported",
+					"to_status": "cancelled"
+				},
+				"changes": { "current_status": "cancelled" }
+			},
+			{
+				"why": "The assignee may close a case of any severity (CR-155 D3).",
+				"state": { "current_status": "resolved", "severity": "critical" },
+				"action": { "action": "status", "to": "closed", "note": "จบ" },
+				"entry": {
+					"type": "status_change",
+					"details": "จบ",
+					"from_status": "resolved",
+					"to_status": "closed"
+				},
+				"changes": { "current_status": "closed" }
+			},
+			{
+				"action": {
+					"action": "reassign",
+					"to": " inc_manager ",
+					"note": "ส่งเวร"
+				},
+				"entry": {
+					"type": "reassignment",
+					"details": "ส่งเวร",
+					"from_assignee": "inc_officer",
+					"to_assignee": "inc_manager"
+				},
+				"changes": { "assigned_to": "inc_manager" }
+			},
+			{
+				"action": {
+					"action": "note",
+					"note": { "repeat": "ก", "times": 2000 }
+				},
+				"entry": {
+					"type": "add_note",
+					"details": { "repeat": "ก", "times": 2000 }
+				},
+				"changes": {}
+			},
+			{
+				"why": "The first description stays as evidence.",
+				"action": {
+					"action": "identify",
+					"respondent": {
+						"status": "known_external",
+						"evacuee_id": "evacuee:01A",
+						"name_or_detail": " นายดำ "
+					},
+					"note": "พยานยืนยัน"
+				},
+				"entry": { "type": "identify_respondent", "details": "พยานยืนยัน" },
+				"changes": {
+					"respondent": {
+						"status": "known_external",
+						"evacuee_id": null,
+						"name_or_detail": "นายดำ",
+						"unknown_description": "ชายเสื้อแดง"
+					}
+				}
+			}
+		],
+		"refused": [
+			{
+				"status": 409,
+				"action": { "action": "status", "to": "closed", "note": "จบ" },
+				"message": "ไม่สามารถเปลี่ยนสถานะจาก \"รับแจ้งเหตุ\" เป็น \"ปิดเคส\" ได้"
+			},
+			{
+				"status": 409,
+				"action": { "action": "status", "to": "reported", "note": "ซ้ำ" },
+				"message": "ไม่สามารถเปลี่ยนสถานะจาก \"รับแจ้งเหตุ\" เป็น \"รับแจ้งเหตุ\" ได้"
+			},
+			{
+				"status": 403,
+				"action": { "action": "status", "to": "cancelled", "note": "ซ้ำ" },
+				"message": "ไม่สามารถเปลี่ยนสถานะจาก \"รับแจ้งเหตุ\" เป็น \"ยกเลิก\" ได้"
+			},
+			{
+				"status": 422,
+				"action": {
+					"action": "status",
+					"to": "action_in_progress",
+					"note": " "
+				},
+				"message": "กรุณาระบุเหตุผล / สิ่งที่ได้ดำเนินการ"
+			},
+			{
+				"status": 422,
+				"action": {
+					"action": "note",
+					"note": { "repeat": "ก", "times": 2001 }
+				},
+				"message": "ข้อความยาวเกิน 2000 ตัวอักษร"
+			},
+			{
+				"status": 409,
+				"state": { "current_status": "closed" },
+				"action": { "action": "note", "note": "สาย" },
+				"message": "ไม่สามารถเพิ่มบันทึกในเคสนี้ได้"
+			},
+			{
+				"status": 409,
+				"by": "inc_manager",
+				"state": { "current_status": "cancelled" },
+				"action": {
+					"action": "reassign",
+					"to": "inc_manager",
+					"note": "ส่งเวร"
+				},
+				"message": "เฉพาะเจ้าของเคสหรือผู้จัดการศูนย์เท่านั้นที่ส่งต่อเคสได้"
+			},
+			{
+				"status": 403,
+				"state": { "assigned_to": "inc_manager" },
+				"action": {
+					"action": "reassign",
+					"to": "inc_officer",
+					"note": "ขอรับเคส"
+				},
+				"message": "เฉพาะเจ้าของเคสหรือผู้จัดการศูนย์เท่านั้นที่ส่งต่อเคสได้"
+			},
+			{
+				"status": 422,
+				"action": { "action": "reassign", "to": " ", "note": "ส่งเวร" },
+				"message": "กรุณาเลือกผู้รับผิดชอบคนใหม่"
+			},
+			{
+				"status": 422,
+				"action": {
+					"action": "reassign",
+					"to": "inc_officer",
+					"note": "ส่งเวร"
+				},
+				"message": "ผู้รับผิดชอบคนใหม่ต้องไม่ใช่คนเดิม"
+			},
+			{
+				"status": 409,
+				"state": {
+					"respondent": {
+						"status": "none",
+						"evacuee_id": null,
+						"name_or_detail": null,
+						"unknown_description": null
+					}
+				},
+				"action": {
+					"action": "identify",
+					"respondent": {
+						"status": "known_external",
+						"name_or_detail": "นายดำ"
+					},
+					"note": "พยานยืนยัน"
+				},
+				"message": "ระบุคู่กรณีได้เฉพาะเคสที่ยังไม่ทราบตัวตน โดยเจ้าของเคสหรือผู้จัดการ"
+			},
+			{
+				"status": 422,
+				"action": {
+					"action": "identify",
+					"respondent": { "status": "known_evacuee", "evacuee_id": null },
+					"note": "พยานยืนยัน"
+				},
+				"message": "กรุณาเลือกผู้เข้าพัก"
+			},
+			{
+				"status": 422,
+				"action": {
+					"action": "identify",
+					"respondent": { "status": "known_external", "name_or_detail": " " },
+					"note": "พยานยืนยัน"
+				},
+				"message": "กรุณาระบุชื่อ / ข้อมูลติดต่อ"
+			}
+		]
+	}
+}

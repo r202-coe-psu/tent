@@ -193,3 +193,36 @@ export function identifyRespondent(
 		{ respondent: next }
 	);
 }
+
+/** One discriminated input for every timeline-producing action on an existing record. */
+export type IncidentAction =
+	| { kind: 'status'; to: IncidentStatus; note: string }
+	| { kind: 'reassign'; to: string; note: string }
+	| { kind: 'note'; note: string }
+	| {
+			kind: 'identify';
+			respondent: {
+				status: 'known_evacuee' | 'known_external';
+				evacuee_id?: string | null;
+				name_or_detail?: string | null;
+			};
+			note: string;
+	  };
+
+/** Apply an {@link IncidentAction} as a pure domain operation. */
+export function applyIncidentAction(
+	current: ShelterIncident,
+	action: IncidentAction,
+	actor: IncidentActor
+): ShelterIncident {
+	switch (action.kind) {
+		case 'status':
+			return changeIncidentStatus(current, action.to, action.note, actor);
+		case 'reassign':
+			return reassignIncident(current, action.to, action.note, actor);
+		case 'note':
+			return addIncidentNote(current, action.note, actor);
+		case 'identify':
+			return identifyRespondent(current, action.respondent, action.note, actor);
+	}
+}

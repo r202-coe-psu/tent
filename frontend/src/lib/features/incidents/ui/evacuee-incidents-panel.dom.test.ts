@@ -31,7 +31,8 @@ vi.mock('$lib/stores/auth.svelte', () => ({
 		}
 	}
 }));
-vi.mock('../data/incident.remote', () => ({
+vi.mock('$lib/features/deploy-modules', () => ({ routeOfGroup: async () => 'legacy' }));
+vi.mock('../data/incident.adapter', () => ({
 	incidentRepository: () => ({ list: mocks.list, create: mocks.create })
 }));
 vi.mock('$lib/features/people', () => ({

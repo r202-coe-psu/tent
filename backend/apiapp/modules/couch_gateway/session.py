@@ -1,6 +1,7 @@
 """Who sent a request: CouchDB decides, from the ``AuthSession`` cookie and nothing else."""
 
 import json
+from dataclasses import dataclass
 from http import HTTPStatus
 
 import anyio
@@ -25,11 +26,20 @@ def auth_session(headers: list[tuple[bytes, bytes]]) -> bytes | None:
     return None
 
 
+@dataclass(frozen=True)
+class CouchSession:
+    """The signed-in user of one request, as CouchDB named them. Never kept longer than that."""
+
+    name: str
+    roles: tuple[str, ...]
+    cookie: bytes
+
+
 def _error(status: HTTPStatus, code: str, message: str) -> HTTPException:
     return HTTPException(status, {"error": {"code": code, "message": message}})
 
 
-async def require_couch_session(request: Request) -> None:
+async def require_couch_session(request: Request) -> CouchSession:
     """Dependency for role ``staff``: 401 unless CouchDB names the user of this session.
 
     Asked again for every request, so a sign-out counts at once and no process keeps a role.
@@ -57,9 +67,11 @@ async def require_couch_session(request: Request) -> None:
     if 400 <= response.status_code < 500:
         raise signed_out
     try:
-        name = json.loads(body)["userCtx"]["name"]
+        user = json.loads(body)["userCtx"]
+        name, roles = user["name"], tuple(user["roles"])
     except ValueError, KeyError, TypeError:
         logger.warning(f"CouchDB answered a session check with {response.status_code}")
         raise unavailable from None
     if not name:
         raise signed_out
+    return CouchSession(name, roles, cookie)

@@ -4,6 +4,8 @@ import { MODULE_OF_PAGE, isPageOffered, moduleStatusSchema } from './module-stat
 
 const M6 = '/back-office/onedata/m6';
 const PAGES = Object.entries(MODULE_OF_PAGE);
+/** The pages a centre has too. */
+const EDGE_PAGES = ['/back-office/incidents'];
 
 describe('MODULE_OF_PAGE', () => {
 	it.each(PAGES)('%s names a module FastAPI knows (%s)', (_, module) => {
@@ -12,9 +14,16 @@ describe('MODULE_OF_PAGE', () => {
 });
 
 describe('isPageOffered', () => {
-	it.each(PAGES)('%s is offered on central, off on edge', (page) => {
-		expect(isPageOffered(page, MODULE_STATUS_ANSWERS.central)).toBe(true);
-		expect(isPageOffered(page, MODULE_STATUS_ANSWERS.edge)).toBe(false);
+	it.each(PAGES)(
+		'%s is offered on central, and on edge only if it is a page of a centre',
+		(page) => {
+			expect(isPageOffered(page, MODULE_STATUS_ANSWERS.central)).toBe(true);
+			expect(isPageOffered(page, MODULE_STATUS_ANSWERS.edge)).toBe(EDGE_PAGES.includes(page));
+		}
+	);
+
+	it.each(PAGES)('%s is off where its module (%s) is', (page, module) => {
+		expect(isPageOffered(page, centralWithout(module))).toBe(false);
 	});
 
 	it('follows the module of the page and no other', () => {

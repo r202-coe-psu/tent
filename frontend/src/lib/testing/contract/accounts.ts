@@ -1,4 +1,5 @@
 import { STAFF_CAPABILITIES, SHELTER_MANAGER } from '$lib/auth/roles';
+import { INCIDENT_CASES } from '$lib/testing/incident-cases';
 
 /**
  * Shelters and accounts the contract suites work with. `prepare.ts` makes them with the code that
@@ -68,7 +69,12 @@ export const RULES_ACCOUNTS: readonly ContractAccount[] = [
 	account('no_roles')
 ];
 
+/** The accounts of the incident permission table, in {@link HOME} and {@link OTHER}. */
+export const INCIDENT_ACCOUNTS: readonly ContractAccount[] =
+	INCIDENT_CASES.permissions.accounts.map(({ name, roles }) => account(name, ...roles));
+
 export const ACCOUNTS: readonly ContractAccount[] = [
 	...Object.values(homeStaff),
+	...INCIDENT_ACCOUNTS,
 	...RULES_ACCOUNTS
 ];

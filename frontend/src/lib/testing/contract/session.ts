@@ -10,6 +10,17 @@ import { CONTRACT_PASSWORD, type ContractAccount } from './accounts';
 let cookie: string | null = null;
 const nodeFetch = globalThis.fetch;
 
+/**
+ * Where the app serves `/api/v1`, for the adapters that call FastAPI. Empty: only the cases that
+ * reach CouchDB run.
+ */
+export const CONTRACT_API_URL = process.env.CONTRACT_API_URL ?? '';
+/** `fetch` as a page of that app has it: a path is enough. */
+export const appFetch: typeof fetch = (path, init) => fetch(`${CONTRACT_API_URL}${path}`, init);
+
+const keepsCookie = (url: string) =>
+	url.startsWith(COUCH_URL) || (!!CONTRACT_API_URL && url.startsWith(CONTRACT_API_URL));
+
 function urlOf(input: Parameters<typeof fetch>[0]): string {
 	return input instanceof Request ? input.url : String(input);
 }
@@ -20,7 +31,7 @@ export function installCookieJar(): void {
 			init?.headers ?? (input instanceof Request ? input.headers : undefined)
 		);
 		// The server's own calls carry a credential; CouchDB would let the cookie win over it.
-		if (!urlOf(input).startsWith(COUCH_URL) || headers.has('Authorization')) {
+		if (!keepsCookie(urlOf(input)) || headers.has('Authorization')) {
 			return nodeFetch(input, init);
 		}
 		if (cookie) headers.set('Cookie', cookie);

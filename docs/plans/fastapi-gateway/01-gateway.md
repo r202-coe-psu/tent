@@ -211,7 +211,7 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.3: CouchDB ล็อกบัญชี 5 นาทีเมื่อรหัสผิด 5 ครั้งโดยนับตามชื่อ + IP จาก `X-Forwarded-For` · gateway ตัด header นี้ ทุกคนจึงเป็น IP เดียวกัน และใครก็ล็อกบัญชีคนอื่นได้ → **เจ้าของโครงการเลือกให้ส่ง IP จริงต่อ (2027-01-01)** ทำใน 1.4: Node ส่ง `X-Real-IP` จาก `getClientAddress` และ gateway ส่งต่อ CouchDB เป็น `X-Forwarded-For` ค่าเดียว ไม่รับค่าที่ browser ใส่มาเอง
 - 1.4: Node ส่งต่อด้วย `node:http` ไม่ใช่ `fetch` เพราะ `fetch` แก้ path (`..`, `%2e%2e`) และแตกไฟล์บีบอัดเอง · path ดิบได้จาก `event.platform.req.url` ซึ่งมีเฉพาะ adapter-node ส่วน `vite dev` / `vite preview` ใช้ URL ที่ถูก normalize แล้ว · ไม่จำกัดจำนวน connection, ปิดตัวที่ว่างเกิน 3 วินาที (uvicorn ปิดที่ 5) และไม่ยิงซ้ำเอง
 - 1.4: `MODULE_ROUTES` ผิด หรือมีกลุ่มเป็น `fastapi` แต่ไม่มี `FASTAPI_STAFF_URL` → Node ไม่เริ่มทำงาน · `server/cluster.mjs` ออกทันทีถ้า worker ตัวแรกเริ่มไม่ได้ (เดิมสร้าง worker ใหม่วนไม่จบ) · ค่าเริ่มต้นและรูปแบบตรวจด้วย `backend/tests/fixtures/module_routes_cases.json` ชุดเดียวทั้งสองฝั่ง
-- 1.4: กลุ่มใหม่ต้องเพิ่ม path ใน `GROUP_PREFIXES` ของ `gateway/module-routes.ts` · `incidents` ยังไม่มี path (ข้อ 1.7) · error ของกลุ่มอื่นนอกจาก `couch` ใช้รูป `{ error: { code, message } }`
+- 1.4: กลุ่มใหม่ต้องเพิ่ม path ใน `GROUP_PREFIXES` ของ `gateway/module-routes.ts` · `incidents` ได้ path ในข้อ 1.7 · error ของกลุ่มอื่นนอกจาก `couch` ใช้รูป `{ error: { code, message } }`
 - 1.4: allowlist ของเส้น `legacy` เป็นสำเนาใน `gateway/couch-allowlist.ts` แก้ฝั่งเดียวไม่ได้ · path ที่ encode ผิด (`%zz`, `%FF`) SvelteKit ตอบ 400 ก่อนถึง route จึงไม่ใช่ 401/403 แบบ FastAPI
 - 1.4: edge ไม่เคยตั้ง `ADDRESS_HEADER` ทุกคนจึงเป็น IP ของ nginx → เพิ่มใน `docker-compose.edge.yml` ให้เหมือน central · ถ้ามี proxy อื่นอยู่หน้า nginx ต้องเพิ่ม `XFF_DEPTH` ไม่อย่างนั้นการล็อกบัญชีจะนับรวมทุกคนอีก
 - 1.4: ทดสอบกับ CouchDB 3.5 จริงทั้งสองเส้น: รหัสผิด 5 ครั้งจาก IP A แล้ว A ถูกล็อก ส่วน B ยัง login ได้ · ปิด browser แล้ว long-poll ที่ CouchDB จบใน 0.3 วินาที · `pnpm test:contract` ผ่าน Node 147/147 ทั้ง `legacy` และ `fastapi`
@@ -252,8 +252,32 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.5: `couch` เป็น `fastapi` โดยค่าเริ่มต้นแล้ว เครื่อง dev ต้องรัน `fastapi-staff` จึงจะ login ได้ · `pnpm dev` ใช้ `http://localhost:9002` เองถ้าไม่ตั้ง `FASTAPI_STAFF_URL` ส่วน server ที่ build แล้วยังไม่เริ่มทำงานถ้าไม่มีค่า
 - 1.5: `frontend` รอ `fastapi-staff` แค่ `service_started` ไม่ใช่ `service_healthy` เพราะถ้า FastAPI staff เสีย Compose จะไม่เริ่ม `frontend` ทำให้หน้าสาธารณะล่มไปด้วย และถอยกลับด้วย `MODULE_ROUTES=couch=legacy` ไม่ได้
 - 1.6: `GET /api/v1/modules` บอกว่า "ชุดติดตั้งนี้มีโมดูลไหน" จาก profile และ `MODULES_OFF` ไม่ใช่ "process นี้ให้บริการโมดูลไหน" เพราะ role `staff` ปิดโมดูล `public` ทุกตัวในตัวเอง (`DeployFlags.offered` กับ `status`) · `MODULES_OFF` ของ `fastapi` และ `fastapi-staff` จึงต้องเป็นค่าเดียวกัน (compose ใช้ตัวแปรเดียวกันแล้ว)
-- 1.6: หน้าไหนขึ้นกับโมดูลไหนอยู่ที่ `MODULE_OF_PAGE` ใน `features/deploy-modules/domain/module-status.ts` ที่เดียว ใช้ทั้งเมนูและ URL ตรง · ใส่เฉพาะหน้าที่ใช้ไม่ได้เลยถ้าไม่มีโมดูล วันนี้มี 4 หน้า และเป็นเมนูใน `/portal` กับแถบข้างหลังบ้านแค่ "สิ่งของจากคลังกลาง" · ข้อ 1.7 เพิ่ม `'/back-office/incidents': 'incidents'`
+- 1.6: หน้าไหนขึ้นกับโมดูลไหนอยู่ที่ `MODULE_OF_PAGE` ใน `features/deploy-modules/domain/module-status.ts` ที่เดียว ใช้ทั้งเมนูและ URL ตรง · ใส่เฉพาะหน้าที่ใช้ไม่ได้เลยถ้าไม่มีโมดูล ตอนนั้นมี 4 หน้า และเป็นเมนูใน `/portal` กับแถบข้างหลังบ้านแค่ "สิ่งของจากคลังกลาง" · ข้อ 1.7 เพิ่มหน้าที่ 5 (`/back-office/incidents`) และหน้านี้เปิดที่ edge ด้วย
 - 1.6: ไม่ผูก "บริจาค" กับโมดูล `donations` และ "การส่งต่อ" กับ `integrations_m5` เพราะหน้าบริจาคของเจ้าหน้าที่ใช้ CouchDB ผ่าน Node ทั้งหมด และการส่งต่อแบบไม่ผ่าน M5 ยังใช้ได้ · เมนูที่ตาราง CR ให้เป็น central เท่านั้นแต่ยังไม่มีโมดูล (เช่น ส่งต่อผู้ป่วย) จึงยังแสดงที่ edge ต้องดูตอนตรวจตารางในข้อ 1.8
 - 1.6: สถานะของ M6 (`/v1/integrations/status`) อยู่ในโมดูล `integrations_m5` ปิด M5 อย่างเดียวจะทำให้หน้า M6 ขึ้นว่าเชื่อมต่อระบบกลางไม่ได้ด้วย
 - 1.6: ระหว่างรอคำตอบหรือเรียกไม่ได้ หน้าเว็บแสดงเมนูครบเหมือนเดิม และ 401/503 ของเส้นนี้ไม่เปิดหน้าต่าง login · error ใต้ `/api/v1/` ของ FastAPI ใช้รูป `{ error: { code, message } }` ตั้งแต่ข้อนี้
 - 1.6: เมนู `/system-management` ยังไม่อ่านสถานะโมดูล (แผนระบุแค่สองไฟล์) หน้า "API Keys" ที่ edge จึงยังมีลิงก์ แต่เปิดแล้วเจอหน้า "ไม่เปิดใช้ที่เครื่องนี้"
+- 1.7: **แบบสำหรับขั้น C — ไฟล์ของหนึ่งกลุ่ม** (สัญญาอยู่ใน [api-design.md](api-design.md#สัญญาของ-incidents))
+
+  | ไฟล์                                                                       | หน้าที่                                                                         |
+  | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+  | `packages/<กลุ่ม>-fixtures/cases.json`                                     | เคสของกติกาและตารางสิทธิ์ ทั้ง TypeScript, Python และ contract อ่านไฟล์เดียวกัน |
+  | `backend/apiapp/modules/<กลุ่ม>/schemas.py`                                | ข้อมูลเข้า = Zod schema เดิม ข้อความไทยเดิม                                     |
+  | `.../rules.py`                                                             | กติกาและสิทธิ์ ไม่มี I/O                                                        |
+  | `.../use_case.py`                                                          | อ่าน ตรวจ เขียน และลองใหม่เมื่อชน                                               |
+  | `.../router.py`                                                            | endpoint · ไม่ใส่ response model และ log เฉพาะชื่อคำสั่ง                        |
+  | `frontend/.../data/<ชื่อ>.api.ts`                                          | adapter ใหม่ เรียกผ่าน `$lib/api/staff.ts`                                      |
+  | `frontend/.../data/<ชื่อ>.adapter.ts`                                      | เลือก adapter จาก route                                                         |
+  | ลงทะเบียน: `core/modules.py`, `GROUP_PREFIXES`, `MODULE_OF_PAGE`, fixtures | `GROUP_PREFIXES` รับกลุ่มละหนึ่ง path กลุ่มที่มีหลาย path ต้องขยายก่อน          |
+
+  ของกลางที่ใช้ซ้ำได้เลย: `core/access.py` (เพิ่มฟังก์ชันเมื่อต้องใช้), `core/web_values.py` (ตัดช่องว่าง นับความยาว และเวลาแบบ JavaScript), `couch_gateway/database.py` (`ShelterDatabase`: อ่าน เขียน ประทับ `updated_by` ด้วย session ของผู้ใช้), `tests/couch_store.py` (CouchDB จำลอง)
+
+- 1.7: **ลำดับงาน:** สัญญา → เคส JSON ที่ผ่านกับ domain เดิม → เปลี่ยน method ที่รับ callback เป็นคำสั่ง → contract ผ่านบนเส้นเดิม → Python → adapter ใหม่ → contract ผ่านทั้งสองเส้น (`CONTRACT_API_URL`) → ดูใน browser จริง → เปลี่ยนค่าเริ่มต้นเป็น patch แยก
+- 1.7: **ระหว่างรอ `GET /api/v1/modules`** คำขอของกลุ่มรอคำตอบก่อน · ได้คำตอบแล้วใช้ค่านั้น · **เรียกไม่ได้ = `legacy`** เพราะการถอยกลับต้องใช้ได้ตอน FastAPI ล่ม และสองเส้นเขียนเอกสารเหมือนกัน · เลือกครั้งเดียวต่อหนึ่งคำสั่ง จึงไม่เขียนสองเส้น · กลุ่มที่ปิดทางลัด (FR-25) แล้วต้องเปลี่ยนข้อนี้ เพราะ `legacy` จะเขียนไม่ได้
+- 1.7: หน้าเว็บยิงซ้ำเองเฉพาะการอ่านและการสร้าง (มี `id` จาก client) ไม่ยิงคำสั่งซ้ำ เพราะคำตอบที่หายไม่ได้แปลว่าไม่ได้เขียน · เส้นเดิมยิงซ้ำทุกคำขอ จึงได้บันทึก (`note`) ซ้ำได้เมื่อคำตอบแรกหาย
+- 1.7: **สิทธิ์สามแหล่งไม่ตรงกันสองจุด** คงสิ่งที่ผู้ใช้ทำได้จริงวันนี้: (1) CouchDB ให้ทุกคนในศูนย์อ่านได้ แต่หน้าจอแสดงให้เฉพาะเจ้าหน้าที่เหตุการณ์ → API อ่านได้เท่า CouchDB (2) ผู้รับผิดชอบที่ไม่มี role เหตุการณ์: หน้าเว็บแสดงปุ่ม แต่ CouchDB ปฏิเสธ → API ปฏิเสธด้วยข้อความไทย
+- 1.7: ยากกว่าที่คิด: เปรียบเทียบสิทธิ์สามแหล่งและเลือกว่าอะไรคือ 403, 409 หรือ 422 (เดิมเป็น error ชนิดเดียว) · รายละเอียดที่ JavaScript กับ Python ต่างกัน (`trim()`, `.length` ของ emoji, เวลา 3 หลัก) · ส่วนที่ง่ายกว่าที่คิด: adapter ใหม่ เพราะหน้าจอไม่ต้องแก้เลย
+- 1.7: เวลาและเลขที่มาจากนาฬิกาของ server แล้ว ไม่ใช่ของเครื่องผู้ใช้ · สร้างพร้อมกันสองคำขอยังได้เลขที่ซ้ำกันได้เหมือนเดิม แต่ช่วงที่ชนสั้นลง
+- 1.7: `/api/couch` ยังเขียน `shelter_incident` ได้ กติกาใน Python จึงยังข้ามได้ (เหลือ `validate_doc_update` กันไว้) จนกว่าจะปิดทางลัดตาม FR-25
+- 1.7: คำตอบใต้ `/api/v1/` ไม่ส่ง `Set-Cookie` ต่ออายุ session ของ CouchDB ต่อ วันนี้ `_changes` บน `/api/couch` ต่ออายุให้ ต้องแก้ก่อนลบ `/api/couch` ในขั้นสุดท้าย
+- 1.7: 404, 405 และ 422 ที่ FastAPI ตอบเองใต้ `/api/v1/` ใช้รูป `{ error: { code, message } }` แล้ว path อื่นเหมือนเดิม · ส่วน 500 ที่ไม่ได้ดักไว้ยังเป็นข้อความเปล่า หน้าเว็บอ่านเป็น "ต่อไม่ได้"

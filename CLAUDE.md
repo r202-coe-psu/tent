@@ -42,11 +42,17 @@ tabs opened before the switch. Staging and production run a host nginx that is n
 until devops changes it (`docs/couchdb-replication/SETUP-CENTRAL.md` step 6), `/couch/` there still
 reaches CouchDB directly, `_utils` included.
 
-**Not built yet:** every other module is `public` and answers `403 MODULE_DISABLED` on role `staff`.
-Most staff features (people, stock, …) have no module, so nothing can turn them off. The web app
-does not read `routes` of `/api/v1/modules`. Group `incidents` of `MODULE_ROUTES` has no paths, so
-setting it changes nothing, and Node does not read `DEPLOY_PROFILE`. Do not call these as if they
-worked. The rest of this file describes today unless it says "target".
+`incidents` is the pilot for the other features: `/api/v1/incidents` on role `staff`
+(`backend/apiapp/modules/incidents/`) reads and writes CouchDB with the user's own session. The web
+app asks `GET /api/v1/modules` which path each group takes (`routeOfGroup`) and picks the adapter.
+The default of `incidents` is still `legacy`: the browser writes through `/api/couch`. Copy this
+module for the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
+
+**Not built yet:** every module except `health`, `couch_gateway`, `module_status` and `incidents` is
+`public` and answers `403 MODULE_DISABLED` on role `staff`. Most staff features (people, stock, …)
+have no module, so nothing can turn them off. `/api/couch` still accepts writes of documents whose
+group moved to FastAPI. Node does not read `DEPLOY_PROFILE`. Do not call these as if they worked.
+The rest of this file describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are
 fixed in plan item 4.5):

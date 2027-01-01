@@ -67,6 +67,7 @@ export {
 	isIncidentOwner,
 	isShelterStaff
 } from './domain/incident.policy';
+export type { IncidentAction } from './domain/incident.operations';
 export type { IncidentActor } from './domain/incident.policy';
 export {
 	createIncident,
@@ -74,6 +75,7 @@ export {
 	reassignIncident,
 	addIncidentNote,
 	identifyRespondent,
+	applyIncidentAction,
 	IncidentRuleError
 } from './domain/incident.operations';
 
@@ -88,10 +90,8 @@ export {
 	useShelterStaff,
 	useCreateIncident,
 	useIncidentAction,
-	applyIncidentAction,
 	startIncidentLiveQuery
 } from './application/queries';
-export type { IncidentAction } from './application/queries';
 
 // UI
 export { default as IncidentList } from './ui/incident-list.svelte';

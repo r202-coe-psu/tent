@@ -53,6 +53,13 @@ MODULES: tuple[Module, ...] = (
         group="couch",
     ),
     Module("module_status", frozenset({"staff"}), ("/api/v1/modules",), frozenset(PROFILES)),
+    Module(
+        "incidents",
+        frozenset({"staff"}),
+        ("/api/v1/incidents",),
+        frozenset(PROFILES),
+        group="incidents",
+    ),
     _public("announcements", "/public/v1/announcements"),
     _public("api_keys", "/v1/admin/api-keys"),
     _public("auth", "/v1/auth"),

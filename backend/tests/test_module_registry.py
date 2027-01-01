@@ -211,11 +211,11 @@ async def test_modules_served_by_role_and_profile(role: str, profile: str) -> No
             create_app(settings)
         return
 
-    # Spelled out instead of read from the registry: the CouchDB gateway and the module status are
-    # staff, health is both, and every other module of today is public, on central.
+    # Spelled out instead of read from the registry: these are staff, health is both, and every
+    # other module of today is public, on central.
     all_paths = module_paths()
-    staff = {"health", "couch_gateway", "module_status"}
-    served = set(all_paths) - {"couch_gateway", "module_status"} if role == "public" else staff
+    staff = {"couch_gateway", "module_status", "incidents"}
+    served = set(all_paths) - staff if role == "public" else staff | {"health"}
     app = routed_app(settings)
 
     # The gateway forwards what CouchDB answers, so it has no schema of its own.

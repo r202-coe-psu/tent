@@ -9,21 +9,14 @@ import {
 	subscribeDataChanges,
 	type SubscribeDataChangesHandle
 } from '$lib/db/subscribe-data-changes';
-import {
-	INCIDENT_DOC_TYPE,
-	type IncidentCreateData,
-	type IncidentStatus,
-	type ShelterIncident
-} from '../domain/incident';
-import {
-	addIncidentNote,
-	changeIncidentStatus,
-	identifyRespondent,
-	reassignIncident
-} from '../domain/incident.operations';
+import { INCIDENT_DOC_TYPE, type IncidentCreateData } from '../domain/incident';
+import type { IncidentAction } from '../domain/incident.operations';
 import type { IncidentActor } from '../domain/incident.policy';
-import { incidentRepository } from '../data/incident.remote';
+import { incidentRepository } from '../data/incident.adapter';
+import { routeOfGroup } from '$lib/features/deploy-modules';
 import { listShelterStaff } from '$lib/features/users';
+
+export type { IncidentAction };
 
 export const incidentKeys = {
 	all: ['incidents'] as const,
@@ -41,19 +34,26 @@ export const shelterStaffKeys = {
 		['shelter-staff', shelterCode, capabilities?.join(',') ?? 'all'] as const
 };
 
+/** One adapter per call, chosen before its first request, so no action is written over two paths. */
+const incidentsOf = async (queryClient: QueryClient, shelterCode: string) =>
+	incidentRepository(await routeOfGroup(queryClient, 'incidents'), shelterCode);
+
 export const useIncidents = (shelterCode: () => string, enabled: () => boolean = () => true) =>
 	createQuery(() => ({
 		queryKey: incidentKeys.list(shelterCode()),
-		queryFn: () => incidentRepository().list(),
+		queryFn: async ({ client }) => (await incidentsOf(client, shelterCode())).list(),
 		enabled: enabled()
 	}));
 
 export const useIncident = (shelterCode: () => string, id: () => string) =>
-	createQuery(() => ({
-		queryKey: incidentKeys.detail(shelterCode(), id()),
-		queryFn: () => incidentRepository().get(id()),
-		enabled: !!id()
-	}));
+	createQuery(() => {
+		const incidentId = id();
+		return {
+			queryKey: incidentKeys.detail(shelterCode(), incidentId),
+			queryFn: async ({ client }) => (await incidentsOf(client, shelterCode())).get(incidentId),
+			enabled: !!incidentId
+		};
+	});
 
 export const useShelterStaff = (shelterCode: () => string, capabilities?: readonly string[]) =>
 	createQuery(() => ({
@@ -65,49 +65,16 @@ export const useShelterStaff = (shelterCode: () => string, capabilities?: readon
 export const useCreateIncident = () => {
 	const queryClient = useQueryClient();
 	return createMutation(() => ({
-		mutationFn: ({ data, actor }: { data: IncidentCreateData; actor: IncidentActor }) =>
-			incidentRepository().create(data, actor),
+		mutationFn: async ({ data, actor }: { data: IncidentCreateData; actor: IncidentActor }) =>
+			(await incidentsOf(queryClient, actor.shelterCode)).create(data, actor),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: incidentKeys.all })
 	}));
 };
 
-/** One discriminated input for every timeline-producing action on an existing record. */
-export type IncidentAction =
-	| { kind: 'status'; to: IncidentStatus; note: string }
-	| { kind: 'reassign'; to: string; note: string }
-	| { kind: 'note'; note: string }
-	| {
-			kind: 'identify';
-			respondent: {
-				status: 'known_evacuee' | 'known_external';
-				evacuee_id?: string | null;
-				name_or_detail?: string | null;
-			};
-			note: string;
-	  };
-
-/** Apply an {@link IncidentAction} as a pure domain operation. */
-export function applyIncidentAction(
-	current: ShelterIncident,
-	action: IncidentAction,
-	actor: IncidentActor
-): ShelterIncident {
-	switch (action.kind) {
-		case 'status':
-			return changeIncidentStatus(current, action.to, action.note, actor);
-		case 'reassign':
-			return reassignIncident(current, action.to, action.note, actor);
-		case 'note':
-			return addIncidentNote(current, action.note, actor);
-		case 'identify':
-			return identifyRespondent(current, action.respondent, action.note, actor);
-	}
-}
-
 export const useIncidentAction = () => {
 	const queryClient = useQueryClient();
 	return createMutation(() => ({
-		mutationFn: ({
+		mutationFn: async ({
 			id,
 			action,
 			actor
@@ -115,7 +82,7 @@ export const useIncidentAction = () => {
 			id: string;
 			action: IncidentAction;
 			actor: IncidentActor;
-		}) => incidentRepository().update(id, (current) => applyIncidentAction(current, action, actor)),
+		}) => (await incidentsOf(queryClient, actor.shelterCode)).act(id, action, actor),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: incidentKeys.all })
 	}));
 };

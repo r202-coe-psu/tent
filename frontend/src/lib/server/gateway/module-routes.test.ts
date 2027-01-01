@@ -95,6 +95,11 @@ describe('groupOf', () => {
 		(path) => expect(groupOf(path)).toBe('couch')
 	);
 
+	it.each(['/api/v1/incidents', '/api/v1/incidents/shelter_incident%3A01A/actions'])(
+		'%s is incidents',
+		(path) => expect(groupOf(path)).toBe('incidents')
+	);
+
 	it.each(['/api/couchdb', '/API/couch/_up', '/api/%63ouch/_up', '//api/couch/_up', '/api/v1/me'])(
 		'%s is in no group',
 		(path) => expect(groupOf(path)).toBeNull()

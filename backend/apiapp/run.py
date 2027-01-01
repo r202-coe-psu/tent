@@ -7,6 +7,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import HTTPException, RequestValidationError
 from fastapi_pagination import add_pagination
 from loguru import logger
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .core import http_error, validation_error
 from .core.config import Settings, get_settings
@@ -91,6 +92,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.flags = flags
     app.state.couch_url = couch_url
     app.add_exception_handler(HTTPException, http_error.http_error_handler)
+    app.add_exception_handler(StarletteHTTPException, http_error.routing_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error.http422_error_handler)
     app.add_exception_handler(Exception, http_error.unhandled_error_handler)
     init_all_middlewares(app, settings=settings, flags=flags)

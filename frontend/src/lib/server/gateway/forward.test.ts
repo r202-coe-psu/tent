@@ -46,6 +46,21 @@ describe('which requests go to FastAPI', () => {
 		expect(fastapi.received).toHaveLength(1);
 	});
 
+	it('each group by its own route', async () => {
+		const front = await start({ routeId: null });
+		const path = '/api/v1/incidents/shelter_incident%3A01A/actions?shelter_code=SH001';
+		const act = () => front.send('POST', path, { ...JSON_BODY, cookie: 'AuthSession=abc' }, '{}');
+
+		env.MODULE_ROUTES = 'incidents=legacy';
+		expect((await act()).status).toBe(418);
+		env.MODULE_ROUTES = 'incidents=fastapi,couch=legacy';
+		expect((await act()).status).toBe(200);
+		expect((await front.send('GET', '/api/couch/_session')).status).toBe(418);
+		expect(fastapi.received).toMatchObject([
+			{ target: path, body: '{}', headers: { cookie: 'AuthSession=abc' } }
+		]);
+	});
+
 	it.each([
 		'/api/couch/registry/../_users/x',
 		'/api/couch/registry/%2e%2E/_users',

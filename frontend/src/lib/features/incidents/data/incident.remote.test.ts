@@ -26,8 +26,7 @@ const data = incidentCreateSchema.parse({
 
 describe('IncidentRemoteRepository', () => {
 	it('numbers records sequentially within the day', async () => {
-		const repo = new IncidentRemoteRepository(() => mem);
-		const mem = createInMemoryRepository();
+		const repo = new IncidentRemoteRepository(createInMemoryRepository());
 		const a = await repo.create(data, ACTOR);
 		const b = await repo.create(data, ACTOR);
 		expect(a.incident_no).toMatch(/^INC-\d{8}-001$/);
@@ -51,14 +50,16 @@ describe('IncidentRemoteRepository', () => {
 				return mem.put(doc);
 			}
 		};
-		const repo = new IncidentRemoteRepository(() => flaky);
+		const repo = new IncidentRemoteRepository(flaky);
 		const created = await repo.create(data, ACTOR);
-		const updated = await repo.update(created._id, (c) => addIncidentNote(c, 'mine', ACTOR));
+		const updated = await repo.act(created._id, { kind: 'note', note: 'mine' }, ACTOR);
 		expect(updated.timeline.map((t) => t.details)).toEqual(['concurrent', 'mine']);
 	});
 
 	it('throws when the record does not exist', async () => {
-		const repo = new IncidentRemoteRepository(() => createInMemoryRepository());
-		await expect(repo.update('shelter_incident:missing', (c) => c)).rejects.toThrow('ไม่พบ');
+		const repo = new IncidentRemoteRepository(createInMemoryRepository());
+		await expect(
+			repo.act('shelter_incident:missing', { kind: 'note', note: 'x' }, ACTOR)
+		).rejects.toThrow('ไม่พบ');
 	});
 });

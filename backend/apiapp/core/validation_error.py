@@ -7,12 +7,30 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse
 from starlette.status import HTTP_422_UNPROCESSABLE_CONTENT
 
+from .http_error import is_api_v1
+
 
 async def http422_error_handler(
     request: Request,
     exc: RequestValidationError | ValidationError,
 ) -> JSONResponse:
     path = request.url.path
+    if is_api_v1(path):
+        # Only where and why: an error also holds the value it is about, which may be personal.
+        fields = {
+            ".".join(str(part) for part in error["loc"][1:]) or str(error["loc"][0]): error["msg"]
+            for error in reversed(exc.errors())
+        }
+        return JSONResponse(
+            {
+                "error": {
+                    "code": "VALIDATION",
+                    "message": exc.errors()[0]["msg"],
+                    "fields": fields,
+                }
+            },
+            status_code=HTTP_422_UNPROCESSABLE_CONTENT,
+        )
     if path.startswith("/external/v1"):
         messages = [
             f"{'.'.join(str(loc) for loc in err.get('loc', []))}: {err.get('msg', '')}"

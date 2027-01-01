@@ -14,6 +14,7 @@ export const moduleStatusSchema = z.object({
 	routes: z.record(z.string(), z.enum(['legacy', 'fastapi']))
 });
 export type ModuleStatus = z.infer<typeof moduleStatusSchema>;
+export type GroupRoute = ModuleStatus['routes'][string];
 
 type StaffPath<Id extends string = RouteId> = Id extends `/(protected)${infer Path}` ? Path : never;
 
@@ -24,6 +25,7 @@ type StaffPath<Id extends string = RouteId> = Id extends `/(protected)${infer Pa
  * Leave a page out when some of it works without the module, and when it has no module yet.
  */
 export const MODULE_OF_PAGE = {
+	'/back-office/incidents': 'incidents',
 	'/back-office/onedata/m6': 'integrations_m6',
 	'/onsite/unassigned': 'unassigned_registrations',
 	'/system-management/api-keys': 'thirdparty_clients_admin',

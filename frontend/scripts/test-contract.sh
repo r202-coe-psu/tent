@@ -6,6 +6,9 @@
 #   CONTRACT_APP_URL=http://localhost:9100/couch pnpm test:contract
 #                                            the same cases through a service in front of CouchDB;
 #                                            point that service at http://localhost:15984
+#   CONTRACT_API_URL=http://localhost:9100 pnpm test:contract incident.contract
+#                                            features with an adapter for FastAPI run their cases a
+#                                            second time through /api/v1 of that service
 #
 # A new, empty CouchDB container is started for the run and removed afterwards. Nothing here reads
 # or writes the CouchDB of your `.env`.
@@ -19,6 +22,9 @@ base="127.0.0.1:$port"
 export COUCHDB_ADMIN_URL="http://admin:contract@$base"
 export PUBLIC_COUCHDB_URL="${CONTRACT_APP_URL:-http://$base}"
 export PUBLIC_COUCH_PROXY=
+# One slash too many would be another path to FastAPI.
+export CONTRACT_API_URL="${CONTRACT_API_URL:-}"
+CONTRACT_API_URL="${CONTRACT_API_URL%/}"
 
 docker run --detach --rm --name "$name" --publish "$base:5984" \
 	--env COUCHDB_USER=admin --env COUCHDB_PASSWORD=contract couchdb:3.5 >/dev/null

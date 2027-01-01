@@ -16,8 +16,11 @@ const GROUP_DEFAULTS = { couch: 'fastapi', incidents: 'legacy' } as const satisf
 >;
 export type Group = keyof typeof GROUP_DEFAULTS;
 
-/** The paths of each group. `incidents` gets its own with its FastAPI module (plan item 1.7). */
-const GROUP_PREFIXES: Partial<Record<Group, string>> = { couch: '/api/couch' };
+/** The path of each group, as its module has it in `backend/apiapp/core/modules.py`. */
+const GROUP_PREFIXES: Record<Group, string> = {
+	couch: '/api/couch',
+	incidents: '/api/v1/incidents'
+};
 
 const isGroup = (name: string): name is Group => Object.hasOwn(GROUP_DEFAULTS, name);
 const isRoute = (name: string): name is Route => (ROUTES as readonly string[]).includes(name);

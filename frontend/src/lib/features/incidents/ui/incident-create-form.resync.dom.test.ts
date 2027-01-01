@@ -15,7 +15,8 @@ vi.mock('$app/forms', async (importActual) => ({
 vi.mock('$lib/stores/auth.svelte', () => ({
 	authStore: { user: { name: 'staff_a', roles: ['shelter:SH001', 'SH001:security_officer'] } }
 }));
-vi.mock('../data/incident.remote', () => ({
+vi.mock('$lib/features/deploy-modules', () => ({ routeOfGroup: async () => 'legacy' }));
+vi.mock('../data/incident.adapter', () => ({
 	incidentRepository: () => ({ list: async () => [], create: mocks.create })
 }));
 vi.mock('$lib/features/people', () => ({
