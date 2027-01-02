@@ -68,6 +68,12 @@ class Actor:
         return self.is_manager or (self.is_staff and incident["assigned_to"] == self.name)
 
 
+def require_read(actor: Actor) -> None:
+    """Incident staff only (CR-155 IL-P1). CouchDB itself lets everyone of the shelter read."""
+    if not actor.is_staff:
+        raise NoPermission("เฉพาะเจ้าหน้าที่รักษาความปลอดภัยและผู้จัดการศูนย์เท่านั้นที่ดูบันทึกเหตุการณ์ได้")
+
+
 def next_number(existing: Iterable[Any], at: datetime) -> str:
     """``INC-YYYYMMDD-NNN``, one past the highest of the Bangkok day of ``at``.
 

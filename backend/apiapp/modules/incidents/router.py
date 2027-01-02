@@ -12,7 +12,7 @@ from loguru import logger
 
 from ..couch_gateway.database import ShelterCode, ShelterDatabase, SignedIn
 from . import use_case
-from .rules import Actor
+from .rules import Actor, require_read
 from .schemas import IncidentAction, IncidentCreate
 
 router = APIRouter(prefix="/api/v1/incidents", tags=["Incidents"])
@@ -26,7 +26,8 @@ CurrentActor = Annotated[Actor, Depends(_actor)]
 
 
 @router.get("", summary="Incidents of a shelter")
-async def list_incidents(database: ShelterDatabase) -> dict[str, Any]:
+async def list_incidents(database: ShelterDatabase, actor: CurrentActor) -> dict[str, Any]:
+    require_read(actor)
     return {"items": await use_case.list_incidents(database)}
 
 
@@ -38,7 +39,10 @@ async def create_incident(
 
 
 @router.get("/{incident_id}", summary="One incident")
-async def get_incident(database: ShelterDatabase, incident_id: str) -> dict[str, Any]:
+async def get_incident(
+    database: ShelterDatabase, actor: CurrentActor, incident_id: str
+) -> dict[str, Any]:
+    require_read(actor)
     return await use_case.get_incident(database, incident_id)
 
 

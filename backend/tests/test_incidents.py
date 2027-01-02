@@ -178,7 +178,7 @@ async def test_permissions(account: dict) -> None:
         arrange(couch)
         for path in (PATH, f"{PATH}/{OLD_ID}"):
             response = await client.get(path, params=HERE, headers=COOKIE)
-            assert response.status_code == (200 if account["read"] else 403), path
+            assert response.status_code == (200 if account["create"] else 403), path
         created = await post(client, report())
         assert created.status_code == (201 if account["create"] else 403)
 

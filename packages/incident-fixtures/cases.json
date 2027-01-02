@@ -6,7 +6,8 @@
 	"permissions": {
 		"about": [
 			"What each account may do in shelter SH001. `own`: the incident is assigned to the account; `other`: to somebody else.",
-			"Every incident starts as reported with an unknown respondent, where no action is refused for its state. `cancel` is the action `status` to `cancelled`."
+			"Every incident starts as reported with an unknown respondent, where no action is refused for its state. `cancel` is the action `status` to `cancelled`.",
+			"`read` is what CouchDB allows, so also /api/couch. /api/v1/incidents shows incidents only to those who may `create` one (CR-155 IL-P1)."
 		],
 		"accounts": [
 			{
@@ -75,7 +76,7 @@
 			},
 			{
 				"name": "inc_kitchen",
-				"why": "Every member of the shelter can read its database; the screens show it to incident staff only.",
+				"why": "Every member of the shelter can read its database; the screens and /api/v1 show it to incident staff only.",
 				"roles": ["shelter:SH001", "SH001:kitchen_staff"],
 				"read": true,
 				"create": false,
