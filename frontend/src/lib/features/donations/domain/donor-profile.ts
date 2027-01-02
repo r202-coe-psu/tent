@@ -85,11 +85,18 @@ export function hasDonorProfile(d: PublicDonationDoc): boolean {
 }
 
 type ItemRef = { item_id?: string; free_text?: string };
+/** One line as the counter or a drop-off point recorded it. */
+type LineResult = ItemRef & { qty: string; unit?: string; rejected?: boolean };
 
 const UNNAMED_ITEM = 'ไม่ระบุ';
-const lineKey = (it: ItemRef) => it.item_id ?? it.free_text ?? '';
 
-/** The lines of a donation with what became of each, at the counted quantity once received. */
+/**
+ * The lines of a donation with what became of each, at the counted quantity once received.
+ *
+ * A result belongs to a declared line by POSITION, never by item: one donation may list the same
+ * item twice. `received_summary.items[]` holds one entry per declared line in order (then any line
+ * counted off the ticket); a point receipt names its line in `line_no`.
+ */
 function slipLines(d: PublicDonationDoc, itemName: (id: string) => string | undefined) {
 	const declared = d.items ?? [];
 	const group = donorSlipGroup(d.status);
@@ -101,19 +108,27 @@ function slipLines(d: PublicDonationDoc, itemName: (id: string) => string | unde
 		unit,
 		outcome
 	});
+	const resultLine = (it: LineResult, said: ItemRef & { qty?: string; unit?: string } = {}) => {
+		const ref = { item_id: it.item_id, free_text: it.free_text ?? said.free_text };
+		// A line turned away is recorded at 0: what was refused is what the donor offered.
+		return it.rejected
+			? line(ref, said.qty ?? it.qty, said.unit ?? it.unit ?? '', 'refused')
+			: line(ref, it.qty, it.unit ?? said.unit ?? '', 'received');
+	};
 
 	const counted = d.received_summary?.items;
 	if (group === 'received' && Array.isArray(counted)) {
-		const byKey = new Map(declared.map((it) => [lineKey(it), it]));
-		return counted.map((it) => {
-			const said = byKey.get(lineKey(it));
-			// A line turned away is recorded at 0: what was refused is what the donor offered.
-			const qty = it.rejected ? (said?.qty ?? it.qty) : it.qty;
-			const ref = { item_id: it.item_id, free_text: it.free_text ?? said?.free_text };
-			return line(ref, qty, it.unit ?? said?.unit ?? '', it.rejected ? 'refused' : 'received');
-		});
+		return counted.map((it, lineNo) => resultLine(it, declared[lineNo]));
 	}
-	return declared.map((it) => {
+	// Still open, but a drop-off point may already have put its lines in stock (CR-206).
+	const recorded = new Map(
+		group === 'waiting'
+			? (d.point_receipts ?? []).flatMap((r) => r.items ?? []).map((it) => [it.line_no, it])
+			: []
+	);
+	return declared.map((it, lineNo) => {
+		const result = recorded.get(lineNo);
+		if (result) return resultLine(result, it);
 		const outcome =
 			group === 'closed' ? null : it.review_status === 'rejected' ? ('refused' as const) : group;
 		return line(it, it.qty, it.unit, outcome);
@@ -248,6 +263,14 @@ export function donorSlipItems(
 	return (
 		slip.lines.map((l) => `${l.name} ${formatQty(l.qty)} ${unitLabel(l.unit)}`).join(', ') || '—'
 	);
+}
+
+/** Only what is still to come: a drop-off point may already hold the rest of the slip. */
+export function waitingSlipItems(
+	slip: Pick<DonorSlip, 'lines'>,
+	unitLabel: (unit: string) => string
+): string {
+	return donorSlipItems({ lines: slip.lines.filter((l) => l.outcome === 'waiting') }, unitLabel);
 }
 
 export interface DonorSlipFilter {

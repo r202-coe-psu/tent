@@ -66,6 +66,16 @@ describe('DonorProfileView (#1749)', () => {
 		expect(page()).toContain('และอีก 7 ใบ');
 	});
 
+	it('lists only what is still to come on an arriving slip', () => {
+		const lines: DonorSlip['lines'] = [
+			{ name: 'ข้าวสาร', qty: '10', unit: 'กก.', outcome: 'waiting' },
+			{ name: 'สบู่', qty: '5', unit: 'ก้อน', outcome: 'received' }
+		];
+		show([slip(1, { lines }), slip(2, { lines })]);
+		expect(page()).toContain('ข้าวสาร 10 กก.');
+		expect(page()).not.toContain('สบู่');
+	});
+
 	it('"ดูทั้งหมด" opens the history on the waiting slips', () => {
 		show([slip(1), slip(2), slip(3, { status: 'received' })]);
 		press('button', 'ดูทั้งหมด');

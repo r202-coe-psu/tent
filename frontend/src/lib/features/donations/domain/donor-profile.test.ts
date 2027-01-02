@@ -12,7 +12,8 @@ import {
 	incomingDonorSlips,
 	isDonorSlipOverdue,
 	toDonorProfile,
-	totalDonorItems
+	totalDonorItems,
+	waitingSlipItems
 } from './donor-profile';
 
 const doc = (id: string, over: Record<string, unknown> = {}): PublicDonationDoc =>
@@ -99,6 +100,71 @@ describe('toDonorProfile', () => {
 			{ item_id: 'item_master:soap', name: 'สบู่', qty: '38', unit: 'bar', outcome: 'received' },
 			{ name: 'ยา', qty: '10', unit: 'box', outcome: 'refused' }
 		]);
+	});
+});
+
+describe('two lines of the same item (PR #1794 review)', () => {
+	const rice = (qty: string, over: object = {}) => ({
+		free_text: 'ข้าวสาร',
+		qty,
+		unit: 'kg',
+		...over
+	});
+	const refusedLine = rice('0', { rejected: true });
+	const twoLines = (over: object) => slips(doc('1', { items: [rice('10'), rice('5')], ...over }));
+	const receipt = (line_no: number, line: object) => ({
+		point_id: `p${line_no}`,
+		line_nos: [line_no],
+		items: [{ line_no, ...line }]
+	});
+	const totals = (list: ReturnType<typeof slips>) =>
+		totalDonorItems(list, EMPTY_ITEM_FILTER, 'item').map(({ received, waiting, refused }) => ({
+			received,
+			waiting,
+			refused
+		}));
+
+	it('counts what a drop-off point received while the slip is still open', () => {
+		const list = twoLines({ point_receipts: [receipt(1, rice('5'))] });
+		expect(totals(list)).toEqual([{ received: '5', waiting: '10', refused: '0' }]);
+		expect(waitingSlipItems(list[0], (u) => u)).toBe('ข้าวสาร 10 kg');
+		// The slip itself is open until every line has a result.
+		expect(countDonorSlips(list)).toMatchObject({ waiting: 1, received: 0 });
+	});
+
+	it('counts what a drop-off point turned away at the quantity offered', () => {
+		const list = twoLines({ point_receipts: [receipt(0, refusedLine)] });
+		expect(totals(list)).toEqual([{ received: '0', waiting: '5', refused: '10' }]);
+	});
+
+	it('adds up the receipts of several points, and leaves no remainder of a short count', () => {
+		const list = slips(
+			doc('1', {
+				items: [rice('10'), rice('5'), rice('2')],
+				point_receipts: [receipt(1, rice('4')), receipt(0, refusedLine)]
+			})
+		);
+		expect(totals(list)).toEqual([{ received: '4', waiting: '2', refused: '10' }]);
+	});
+
+	it.each([
+		['first', [refusedLine, rice('5')], { received: '5', waiting: '0', refused: '10' }],
+		['last', [rice('10'), refusedLine], { received: '10', waiting: '0', refused: '5' }]
+	])('takes the refused quantity from the %s line itself once closed', (_, items, expected) => {
+		expect(totals(twoLines({ status: 'received', received_summary: { items } }))).toEqual([
+			expected
+		]);
+	});
+
+	it("keeps the donor's words for a line staff matched, and a line counted off the ticket", () => {
+		const soap = { item_id: 'item_master:soap', qty: '5', unit: 'kg' };
+		const [open] = twoLines({ point_receipts: [receipt(1, soap)] });
+		expect(open.lines[1]).toMatchObject({ name: 'ข้าวสาร', outcome: 'received' });
+		const [closed] = twoLines({
+			status: 'received',
+			received_summary: { items: [rice('10'), rice('5'), soap] }
+		});
+		expect(closed.lines[2]).toMatchObject({ name: 'สบู่', qty: '5', outcome: 'received' });
 	});
 });
 

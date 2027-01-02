@@ -98,7 +98,8 @@ export async function readDonorProfileNames(
 	const idsByShelter = new Map<string, Set<string>>();
 	for (const d of donations) {
 		const ids = idsByShelter.get(d.shelter_code) ?? new Set<string>();
-		for (const it of [...(d.items ?? []), ...(d.received_summary?.items ?? [])]) {
+		const recorded = (d.point_receipts ?? []).flatMap((r) => r.items ?? []);
+		for (const it of [...(d.items ?? []), ...recorded, ...(d.received_summary?.items ?? [])]) {
 			if (it.item_id && !it.free_text) ids.add(it.item_id);
 		}
 		idsByShelter.set(d.shelter_code, ids);

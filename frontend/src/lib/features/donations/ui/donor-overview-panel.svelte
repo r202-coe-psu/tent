@@ -11,11 +11,11 @@
 		countDonorSlips,
 		donorNames,
 		donorPlates,
-		donorSlipItems,
 		donorSlipLabel,
 		formatDonorPhone,
 		incomingDonorSlips,
 		isDonorSlipOverdue,
+		waitingSlipItems,
 		type CountedValue,
 		type DonorProfile,
 		type DonorSlip
@@ -150,7 +150,7 @@
 						{@render overdue(next)}
 					</h3>
 					<dl class="divide-y divide-tab-amber-border/60">
-						{@render field('รายการ', [donorSlipItems(next, unitLabel)])}
+						{@render field('รายการ', [waitingSlipItems(next, unitLabel)])}
 						{@render field('ศูนย์', [next.shelter_name])}
 						{#if next.delivery_method}
 							{@render field('วิธีส่ง', [deliveryMethodLabel(next.delivery_method)])}
@@ -174,7 +174,7 @@
 									</p>
 									<p class="mt-0.5 break-words">
 										{[
-											donorSlipItems(slip, unitLabel),
+											waitingSlipItems(slip, unitLabel),
 											slip.shelter_name,
 											slip.delivery_method && deliveryMethodLabel(slip.delivery_method)
 										]

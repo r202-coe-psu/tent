@@ -123,6 +123,18 @@ describe('POST /api/back-office/donations/[query]/donor-profile (#1749)', () => 
 		});
 	});
 
+	it('names an item only a drop-off point receipt refers to', async () => {
+		const matched = { line_no: 0, item_id: 'item_master:matched', qty: '1', unit: 'kg' };
+		mockCouch([
+			donation('1', 'SH001', {
+				status: 'verifying',
+				point_receipts: [{ point_id: 'p1', line_nos: [0], items: [matched] }]
+			})
+		]);
+		const { profile } = await (await post()).json();
+		expect(profile.slips[0].lines).toMatchObject([{ name: 'ข้าวสาร', outcome: 'received' }]);
+	});
+
 	it('never reads or shows a shelter outside the caller scope (AC-2)', async () => {
 		mockCouch([donation('1', 'SH001'), donation('2', 'SH002')]);
 		const { profile } = await (await post()).json();
