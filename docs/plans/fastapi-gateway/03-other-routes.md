@@ -67,7 +67,7 @@ Node หลาย worker คุยกันผ่าน `frontend/server/cluster
 | Session สแกน ThaID (kiosk, ลงทะเบียน, login) | `thaid-scan-session.ts` (Map + EventEmitter)                   | สแกนแล้วหน้าจอไม่รู้  |
 | Cache ภาพรวมระบบ, รอบทำความสะอาดงานพิมพ์     | `system-overview/index.ts`, `print-housekeeping.server.ts`     | ทำซ้ำได้ แต่ไม่ผิด    |
 
-- **ข้อสรุป:** `fastapi-staff` บน central ใช้ **2 worker** เพราะ 1 worker รับ long-poll ไม่ไหว (ผลวัดใน [01-gateway.md](01-gateway.md)) → สองรายการแรกต้องมีที่เก็บร่วม **ก่อน** ย้ายกลุ่ม `kiosk` และ ThaID · ใช้ที่เก็บแบบไหนต้องถามเจ้าของโครงการ
+- **ข้อสรุป:** `fastapi-staff` บน central ใช้ **2 worker** เพราะ 1 worker รับ long-poll ไม่ไหว (ผลวัดใน [01-gateway.md](01-gateway.md)) → สองรายการแรกต้องมีที่เก็บร่วม **ก่อน** ย้ายกลุ่ม `kiosk` และ ThaID · **ใช้ Redis** (FR-28, เจ้าของโครงการเลือก 2027-01-02): ปิดการเขียนลงดิสก์, ทุก key มีเวลาหมดอายุ, ต่อได้เฉพาะ `fastapi-staff`
 - Lock อื่น (`shelter-name-lock.ts`, `security-mutation-lock.ts`) เป็นเอกสารใน CouchDB อยู่แล้ว ย้ายได้ตามปกติ
 
 ## จุดระวังรายกลุ่ม
