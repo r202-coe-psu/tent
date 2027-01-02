@@ -1169,6 +1169,46 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/staff/v1/unassigned-registrations/members': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List Unassigned Members
+		 * @description SA-only page of open members for the system overview list.
+		 */
+		get: operations['list_unassigned_members_staff_v1_unassigned_registrations_members_get'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/staff/v1/unassigned-registrations/residence-counts': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Count Unassigned By Residence
+		 * @description SA-only open members per residence area for the system overview table.
+		 */
+		get: operations['count_unassigned_by_residence_staff_v1_unassigned_registrations_residence_counts_get'];
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/staff/v1/unassigned-registrations': {
 		parameters: {
 			query?: never;
@@ -5326,6 +5366,58 @@ export interface components {
 			reverted_pets?: string[];
 		};
 		/**
+		 * UnassignedMemberRow
+		 * @description One open member of the queue, as the SA pre-registration list shows them — no contact PII.
+		 */
+		UnassignedMemberRow: {
+			/** Registration Id */
+			registration_id: string;
+			/** Reserved Household Id */
+			reserved_household_id: string;
+			/**
+			 * Registered Via
+			 * @enum {string}
+			 */
+			registered_via: 'web' | 'staff';
+			/** Created At */
+			created_at: string;
+			/** Province */
+			province?: string | null;
+			/** District */
+			district?: string | null;
+			/** Subdistrict */
+			subdistrict?: string | null;
+			/** Household Label */
+			household_label?: string | null;
+			/** Head First Name */
+			head_first_name: string;
+			/** Head Last Name */
+			head_last_name: string;
+			/** Reserved Evacuee Id */
+			reserved_evacuee_id: string;
+			/** First Name */
+			first_name: string;
+			/** Last Name */
+			last_name: string;
+			/** Country */
+			country: string;
+			/** Birth Year */
+			birth_year?: number | null;
+			/** Age */
+			age?: number | null;
+		};
+		/** UnassignedMemberRowsResponse */
+		UnassignedMemberRowsResponse: {
+			/** Items */
+			items: components['schemas']['UnassignedMemberRow'][];
+			/** Total */
+			total: number;
+			/** Limit */
+			limit: number;
+			/** Offset */
+			offset: number;
+		};
+		/**
 		 * UnassignedPhotoUploadResponse
 		 * @description Response from POST /public/v1/unassigned-registrations/photos.
 		 */
@@ -5596,6 +5688,22 @@ export interface components {
 			members_claimed: number;
 			/** Claimed */
 			claimed: boolean;
+		};
+		/** UnassignedResidenceCount */
+		UnassignedResidenceCount: {
+			/** Province */
+			province?: string | null;
+			/** District */
+			district?: string | null;
+			/** Subdistrict */
+			subdistrict?: string | null;
+			/** Open Members */
+			open_members: number;
+		};
+		/** UnassignedResidenceCountsResponse */
+		UnassignedResidenceCountsResponse: {
+			/** Items */
+			items: components['schemas']['UnassignedResidenceCount'][];
 		};
 		/** UnassignedResidenceMatchHit */
 		UnassignedResidenceMatchHit: {
@@ -8334,6 +8442,89 @@ export interface operations {
 				};
 				content: {
 					'application/json': components['schemas']['UnassignedRegistrationStatsResponse'];
+				};
+			};
+			/** @description Validation Error */
+			422: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['HTTPValidationError'];
+				};
+			};
+		};
+	};
+	list_unassigned_members_staff_v1_unassigned_registrations_members_get: {
+		parameters: {
+			query?: {
+				q?: string;
+				province?: string | null;
+				district?: string | null;
+				subdistrict?: string | null;
+				household_id?: string | null;
+				country?: string | null;
+				birth_year_from?: number | null;
+				birth_year_to?: number | null;
+				include_missing_birth_year?: boolean;
+				limit?: number;
+				offset?: number;
+			};
+			header?: {
+				Cookie?: string | null;
+			};
+			path?: never;
+			cookie?: {
+				AuthSession?: string | null;
+			};
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Successful Response */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['UnassignedMemberRowsResponse'];
+				};
+			};
+			/** @description Validation Error */
+			422: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['HTTPValidationError'];
+				};
+			};
+		};
+	};
+	count_unassigned_by_residence_staff_v1_unassigned_registrations_residence_counts_get: {
+		parameters: {
+			query?: {
+				q?: string;
+				province?: string | null;
+				district?: string | null;
+				subdistrict?: string | null;
+			};
+			header?: {
+				Cookie?: string | null;
+			};
+			path?: never;
+			cookie?: {
+				AuthSession?: string | null;
+			};
+		};
+		requestBody?: never;
+		responses: {
+			/** @description Successful Response */
+			200: {
+				headers: {
+					[name: string]: unknown;
+				};
+				content: {
+					'application/json': components['schemas']['UnassignedResidenceCountsResponse'];
 				};
 			};
 			/** @description Validation Error */

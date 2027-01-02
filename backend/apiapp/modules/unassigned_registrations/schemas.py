@@ -428,6 +428,45 @@ class UnassignedRegistrationListResponse(BaseModel):
     offset: int
 
 
+class UnassignedMemberRow(BaseModel):
+    """One open member of the queue, as the SA pre-registration list shows them — no contact PII."""
+
+    registration_id: str
+    reserved_household_id: str
+    registered_via: Literal["web", "staff"]
+    created_at: str
+    province: str | None = None
+    district: str | None = None
+    subdistrict: str | None = None
+    household_label: str | None = None
+    head_first_name: str
+    head_last_name: str
+    reserved_evacuee_id: str
+    first_name: str
+    last_name: str
+    country: str
+    birth_year: int | None = None
+    age: int | None = None
+
+
+class UnassignedMemberRowsResponse(BaseModel):
+    items: list[UnassignedMemberRow]
+    total: int
+    limit: int
+    offset: int
+
+
+class UnassignedResidenceCount(BaseModel):
+    province: str | None = None
+    district: str | None = None
+    subdistrict: str | None = None
+    open_members: int
+
+
+class UnassignedResidenceCountsResponse(BaseModel):
+    items: list[UnassignedResidenceCount]
+
+
 class UnassignedRegistrationDetailResponse(BaseModel):
     id: str
     schema_v: int

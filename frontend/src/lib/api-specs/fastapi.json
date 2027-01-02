@@ -2850,6 +2850,203 @@
 				}
 			}
 		},
+		"/staff/v1/unassigned-registrations/members": {
+			"get": {
+				"tags": ["Unassigned Registrations (Staff)"],
+				"summary": "List Unassigned Members",
+				"description": "SA-only page of open members for the system overview list.",
+				"operationId": "list_unassigned_members_staff_v1_unassigned_registrations_members_get",
+				"parameters": [
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "string", "default": "", "title": "Q" }
+					},
+					{
+						"name": "province",
+						"in": "query",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Province" }
+					},
+					{
+						"name": "district",
+						"in": "query",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "District" }
+					},
+					{
+						"name": "subdistrict",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Subdistrict"
+						}
+					},
+					{
+						"name": "household_id",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Household Id"
+						}
+					},
+					{
+						"name": "country",
+						"in": "query",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Country" }
+					},
+					{
+						"name": "birth_year_from",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "integer" }, { "type": "null" }],
+							"title": "Birth Year From"
+						}
+					},
+					{
+						"name": "birth_year_to",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "integer" }, { "type": "null" }],
+							"title": "Birth Year To"
+						}
+					},
+					{
+						"name": "include_missing_birth_year",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "boolean", "default": false, "title": "Include Missing Birth Year" }
+					},
+					{
+						"name": "limit",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"type": "integer",
+							"maximum": 100000,
+							"minimum": 1,
+							"default": 20,
+							"title": "Limit"
+						}
+					},
+					{
+						"name": "offset",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "integer", "minimum": 0, "default": 0, "title": "Offset" }
+					},
+					{
+						"name": "Cookie",
+						"in": "header",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Cookie" }
+					},
+					{
+						"name": "AuthSession",
+						"in": "cookie",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authsession"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/UnassignedMemberRowsResponse" }
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
+		"/staff/v1/unassigned-registrations/residence-counts": {
+			"get": {
+				"tags": ["Unassigned Registrations (Staff)"],
+				"summary": "Count Unassigned By Residence",
+				"description": "SA-only open members per residence area for the system overview table.",
+				"operationId": "count_unassigned_by_residence_staff_v1_unassigned_registrations_residence_counts_get",
+				"parameters": [
+					{
+						"name": "q",
+						"in": "query",
+						"required": false,
+						"schema": { "type": "string", "default": "", "title": "Q" }
+					},
+					{
+						"name": "province",
+						"in": "query",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Province" }
+					},
+					{
+						"name": "district",
+						"in": "query",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "District" }
+					},
+					{
+						"name": "subdistrict",
+						"in": "query",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Subdistrict"
+						}
+					},
+					{
+						"name": "Cookie",
+						"in": "header",
+						"required": false,
+						"schema": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Cookie" }
+					},
+					{
+						"name": "AuthSession",
+						"in": "cookie",
+						"required": false,
+						"schema": {
+							"anyOf": [{ "type": "string" }, { "type": "null" }],
+							"title": "Authsession"
+						}
+					}
+				],
+				"responses": {
+					"200": {
+						"description": "Successful Response",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/UnassignedResidenceCountsResponse" }
+							}
+						}
+					},
+					"422": {
+						"description": "Validation Error",
+						"content": {
+							"application/json": {
+								"schema": { "$ref": "#/components/schemas/HTTPValidationError" }
+							}
+						}
+					}
+				}
+			}
+		},
 		"/staff/v1/unassigned-registrations": {
 			"get": {
 				"tags": ["Unassigned Registrations (Staff)"],
@@ -8090,6 +8287,69 @@
 				"required": ["reverted"],
 				"title": "UnassignedKioskRevertResponse"
 			},
+			"UnassignedMemberRow": {
+				"properties": {
+					"registration_id": { "type": "string", "title": "Registration Id" },
+					"reserved_household_id": { "type": "string", "title": "Reserved Household Id" },
+					"registered_via": {
+						"type": "string",
+						"enum": ["web", "staff"],
+						"title": "Registered Via"
+					},
+					"created_at": { "type": "string", "title": "Created At" },
+					"province": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Province" },
+					"district": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "District" },
+					"subdistrict": {
+						"anyOf": [{ "type": "string" }, { "type": "null" }],
+						"title": "Subdistrict"
+					},
+					"household_label": {
+						"anyOf": [{ "type": "string" }, { "type": "null" }],
+						"title": "Household Label"
+					},
+					"head_first_name": { "type": "string", "title": "Head First Name" },
+					"head_last_name": { "type": "string", "title": "Head Last Name" },
+					"reserved_evacuee_id": { "type": "string", "title": "Reserved Evacuee Id" },
+					"first_name": { "type": "string", "title": "First Name" },
+					"last_name": { "type": "string", "title": "Last Name" },
+					"country": { "type": "string", "title": "Country" },
+					"birth_year": {
+						"anyOf": [{ "type": "integer" }, { "type": "null" }],
+						"title": "Birth Year"
+					},
+					"age": { "anyOf": [{ "type": "integer" }, { "type": "null" }], "title": "Age" }
+				},
+				"type": "object",
+				"required": [
+					"registration_id",
+					"reserved_household_id",
+					"registered_via",
+					"created_at",
+					"head_first_name",
+					"head_last_name",
+					"reserved_evacuee_id",
+					"first_name",
+					"last_name",
+					"country"
+				],
+				"title": "UnassignedMemberRow",
+				"description": "One open member of the queue, as the SA pre-registration list shows them — no contact PII."
+			},
+			"UnassignedMemberRowsResponse": {
+				"properties": {
+					"items": {
+						"items": { "$ref": "#/components/schemas/UnassignedMemberRow" },
+						"type": "array",
+						"title": "Items"
+					},
+					"total": { "type": "integer", "title": "Total" },
+					"limit": { "type": "integer", "title": "Limit" },
+					"offset": { "type": "integer", "title": "Offset" }
+				},
+				"type": "object",
+				"required": ["items", "total", "limit", "offset"],
+				"title": "UnassignedMemberRowsResponse"
+			},
 			"UnassignedPhotoUploadResponse": {
 				"properties": {
 					"success": { "type": "boolean", "title": "Success", "default": true },
@@ -8465,6 +8725,32 @@
 				"required": ["id", "status", "members_total", "members_claimed", "claimed"],
 				"title": "UnassignedRegistrationStatusResponse",
 				"description": "Status-only projection for the public BFF ticket sync — no PII (names, ids, phones)."
+			},
+			"UnassignedResidenceCount": {
+				"properties": {
+					"province": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "Province" },
+					"district": { "anyOf": [{ "type": "string" }, { "type": "null" }], "title": "District" },
+					"subdistrict": {
+						"anyOf": [{ "type": "string" }, { "type": "null" }],
+						"title": "Subdistrict"
+					},
+					"open_members": { "type": "integer", "title": "Open Members" }
+				},
+				"type": "object",
+				"required": ["open_members"],
+				"title": "UnassignedResidenceCount"
+			},
+			"UnassignedResidenceCountsResponse": {
+				"properties": {
+					"items": {
+						"items": { "$ref": "#/components/schemas/UnassignedResidenceCount" },
+						"type": "array",
+						"title": "Items"
+					}
+				},
+				"type": "object",
+				"required": ["items"],
+				"title": "UnassignedResidenceCountsResponse"
 			},
 			"UnassignedResidenceMatchHit": {
 				"properties": {

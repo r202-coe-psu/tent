@@ -31,8 +31,11 @@ import {
 	buildOverviewSites,
 	buildOverviewSummary,
 	buildPreRegistrationsList,
-	clearOverviewViewCache
+	clearOverviewViewCache,
+	searchHouseholds,
+	birthYearParams
 } from './index';
+import { ageBandForBirthYear } from '$lib/features/system-overview/domain';
 
 const master = (code: string, capacity: number) => ({
 	code,
@@ -329,6 +332,171 @@ describe('buildPreRegistrationsList paging (#1502)', () => {
 	});
 });
 
+describe('the unassigned queue is counted and paged by FastAPI (#1705, #1815)', () => {
+	const TOTAL = 250;
+	// One open member each, newest first: row n was registered n minutes before row 0.
+	const at = (minutesAgo: number) =>
+		new Date(Date.UTC(2026, 11, 1, 12) - minutesAgo * 60_000).toISOString();
+	const row = (n: number) => ({
+		registration_id: `reg-${n}`,
+		reserved_household_id: `household:${n}`,
+		registered_via: 'web',
+		created_at: at(n * 2),
+		province: 'สงขลา',
+		head_first_name: `ชื่อ${n}`,
+		head_last_name: 'ทดสอบ',
+		reserved_evacuee_id: `evacuee:${n}`,
+		first_name: `ชื่อ${n}`,
+		last_name: 'ทดสอบ',
+		country: 'THAILAND'
+	});
+	const calls: URL[] = [];
+	const api = (async (input: RequestInfo | URL) => {
+		const url = new URL(String(input));
+		calls.push(url);
+		if (url.pathname.endsWith('/residence-counts')) {
+			return new Response(JSON.stringify({ items: [{ province: 'สงขลา', open_members: TOTAL }] }));
+		}
+		const offset = Number(url.searchParams.get('offset'));
+		const end = Math.min(offset + Number(url.searchParams.get('limit')), TOTAL);
+		const items = Array.from({ length: Math.max(end - offset, 0) }, (_, i) => row(offset + i));
+		return new Response(JSON.stringify({ items, total: TOTAL }));
+	}) as unknown as typeof fetch;
+	const asked = () => calls.map((u) => [u.searchParams.get('offset'), u.searchParams.get('limit')]);
+
+	beforeEach(() => {
+		calls.length = 0;
+		listShelterMasters.mockResolvedValue([]);
+	});
+
+	it('fills the origin table from one count read', async () => {
+		const out = await buildOverviewOrigin(filters({ source: 'unassigned' }), api, null);
+
+		expect(out.buckets.map((b) => b.count)).toEqual([TOTAL]);
+		expect(calls.map((u) => u.pathname)).toEqual([
+			'/staff/v1/unassigned-registrations/residence-counts'
+		]);
+	});
+
+	it('reads only the rows of the requested page', async () => {
+		const out = await buildPreRegistrationsList(
+			filters({ source: 'unassigned', limit: 20, offset: 240 }),
+			api,
+			null
+		);
+
+		expect(out.total).toBe(TOTAL);
+		expect(out.items.map((i) => i.registration_id)).toEqual(
+			Array.from({ length: 10 }, (_, i) => `reg-${240 + i}`)
+		);
+		expect(asked()).toEqual([['240', '20']]);
+	});
+
+	it('pulls an offset past the end back to the last page', async () => {
+		const out = await buildPreRegistrationsList(
+			filters({ source: 'unassigned', limit: 20, offset: 400 }),
+			api,
+			null
+		);
+
+		expect(out.offset).toBe(240);
+		expect(out.items).toHaveLength(10);
+		expect(asked()).toEqual([
+			['400', '20'],
+			['240', '20']
+		]);
+	});
+
+	it('matches a full merge with sheltered rows on every page', async () => {
+		listShelterMasters.mockResolvedValue([master('A', 10)]);
+		// Newer than everything, in the middle, and older than everything.
+		const bound = [-1, 21, 22, 23, 499, 1000].map((minutesAgo, i) => ({
+			_id: `bound-${i}`,
+			type: 'evacuee',
+			created_at: at(minutesAgo),
+			current_stay: { status: 'pre_registered' }
+		}));
+		route({
+			'prereg_by_created?reduce=false': (p) => ({
+				rows: bound
+					.slice(0, Number(new URL(p, 'http://c').searchParams.get('limit')))
+					.map((doc) => ({ doc }))
+			}),
+			'/_view/prereg_by_created': () => ({ rows: [{ value: bound.length }] })
+		});
+		const everything = [
+			...Array.from({ length: TOTAL }, (_, n) => ({ id: `evacuee:${n}`, at: at(n * 2) })),
+			...bound.map((d) => ({ id: d._id, at: d.created_at }))
+		]
+			.sort((a, b) => b.at.localeCompare(a.at))
+			.map((e) => e.id);
+
+		for (let offset = 0; offset < everything.length; offset += 5) {
+			const out = await buildPreRegistrationsList(filters({ limit: 5, offset }), api, null);
+			expect(out.total).toBe(everything.length);
+			expect(out.items.map((i) => i.evacuee_id)).toEqual(everything.slice(offset, offset + 5));
+		}
+	});
+
+	it('keeps the database order within one second', async () => {
+		const sameSecond = (async () =>
+			new Response(
+				JSON.stringify({
+					items: [
+						{ ...row(1), created_at: '2026-12-01T10:00:00.500000Z' },
+						{ ...row(2), created_at: '2026-12-01T10:00:00Z' }
+					],
+					total: 2
+				})
+			)) as unknown as typeof fetch;
+
+		const out = await buildPreRegistrationsList(
+			filters({ source: 'unassigned' }),
+			sameSecond,
+			null
+		);
+
+		expect(out.items.map((i) => i.registration_id)).toEqual(['reg-1', 'reg-2']);
+	});
+
+	it('hands the list filters to FastAPI', async () => {
+		await buildPreRegistrationsList(
+			filters({
+				source: 'unassigned',
+				household_id: 'household:7',
+				country: 'MYANMAR',
+				age_band: '60+',
+				q: 'ก'
+			}),
+			api,
+			null
+		);
+
+		expect(Object.fromEntries(calls[0].searchParams)).toMatchObject({
+			household_id: 'household:7',
+			country: 'MYANMAR',
+			birth_year_to: String(new Date().getFullYear() + 543 - 60),
+			q: 'ก'
+		});
+	});
+
+	it('turns every age band into the birth years the band function puts in it', () => {
+		const bands = ['<1', '1-5', '6-11', '12-19', '20-59', '60+', 'unknown'] as const;
+		const now = new Date().getFullYear() + 543;
+		for (const year of [null, ...Array.from({ length: 140 }, (_, i) => now + 3 - i)]) {
+			const matching = bands.filter((band) => {
+				const p = birthYearParams(band);
+				if (year === null) return p.include_missing_birth_year === 'true';
+				return (
+					year >= Number(p.birth_year_from ?? -Infinity) &&
+					year <= Number(p.birth_year_to ?? Infinity)
+				);
+			});
+			expect([year, matching]).toEqual([year, [ageBandForBirthYear(year)]]);
+		}
+	});
+});
+
 describe('buildOverviewSites — hidden shelters (#1515)', () => {
 	const seed = () => {
 		const all: (ReturnType<typeof master> & { feature_flags?: { public_visible: boolean } })[] = [
@@ -411,10 +579,7 @@ describe('buildOverviewOrigin — source shelter (#1515)', () => {
 
 	it('lists registrants that have not chosen a shelter with no shelter code', async () => {
 		const fetchFn = unassignedFetch([
-			{
-				household: { province: 'ยะลา', district: 'เมือง', subdistrict: 'สะเตง' },
-				open_member_count: 3
-			}
+			{ province: 'ยะลา', district: 'เมือง', subdistrict: 'สะเตง', open_members: 3 }
 		]);
 		const { buckets } = await buildOverviewOrigin(filters({ source: 'unassigned' }), fetchFn, null);
 		expect(buckets).toEqual([
@@ -423,7 +588,7 @@ describe('buildOverviewOrigin — source shelter (#1515)', () => {
 	});
 
 	it('leaves the unassigned queue out when filtering by public visibility', async () => {
-		const fetchFn = unassignedFetch([{ household: { province: 'ยะลา' }, open_member_count: 3 }]);
+		const fetchFn = unassignedFetch([{ province: 'ยะลา', open_members: 3 }]);
 		const { buckets } = await buildOverviewOrigin(
 			filters({ source: 'unassigned', public_visibility: 'hidden' }),
 			fetchFn,
@@ -435,7 +600,7 @@ describe('buildOverviewOrigin — source shelter (#1515)', () => {
 
 	it('returns one page of rows and the total across all pages', async () => {
 		const fetchFn = unassignedFetch(
-			['ก', 'ข', 'ค'].map((province, i) => ({ household: { province }, open_member_count: i + 1 }))
+			['ก', 'ข', 'ค'].map((province, i) => ({ province, open_members: i + 1 }))
 		);
 		const out = await buildOverviewOrigin(
 			filters({ source: 'unassigned', limit: 2, offset: 2 }),
@@ -685,5 +850,44 @@ describe('overview counts never turn a failed read into 0 (#1741)', () => {
 		expect(summary.unassigned_members).toBeNull();
 		expect(summary.unassigned_registrations).toBeNull();
 		expect(summary.pre_registered_at_sites).toBe(4);
+	});
+});
+
+describe('searchHouseholds (#1814)', () => {
+	const household = { _id: 'household:901', type: 'household', label: 'ครอบครัว ใจดี' };
+	const findBodies = () =>
+		adminRaw.mock.calls
+			.filter(([p]) => String(p).includes('/_find'))
+			.map(([, , body]) => body as { selector: Record<string, unknown>; limit: number });
+
+	it('has CouchDB filter before the limit, in one shelter', async () => {
+		route({ '/_find': () => ({ docs: [household] }) });
+
+		const results = await searchHouseholds(
+			{ scope: 'shelter', shelterCode: 'SH001', q: ' ใจดี (A.1) ' },
+			fetch,
+			null
+		);
+
+		expect(results.map((r) => r.id)).toEqual(['household:901']);
+		const [body] = findBodies();
+		expect(body.limit).toBe(20);
+		const words = body.selector.$and as { $or: Record<string, { $regex: string }>[] }[];
+		expect(words.map((w) => w.$or[0].label.$regex)).toEqual(['(?i)ใจดี', '(?i)\\(a\\.1\\)']);
+	});
+
+	it('sends the same filter to every shelter', async () => {
+		listShelterMasters.mockResolvedValue([master('SH001', 10), master('SH002', 10)]);
+		route({ '/_find': () => ({ docs: [] }) });
+		const fetchFn = vi.fn(async () => new Response(JSON.stringify({ items: [], total: 0 })));
+
+		await searchHouseholds({ q: 'ใจดี', limit: 5 }, fetchFn, null);
+
+		const bodies = findBodies();
+		expect(bodies).toHaveLength(2);
+		for (const body of bodies) {
+			expect(body.limit).toBe(5);
+			expect(body.selector.$and).toHaveLength(1);
+		}
 	});
 });
