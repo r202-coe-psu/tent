@@ -22,6 +22,7 @@
 	import { shelterStore } from '$lib/stores/shelter.svelte';
 	import { canChangeStock, canManageStoragePoints, shelterCodeFromRoles } from '$lib/auth/roles';
 	import { useDashboardOccupancy } from '$lib/features/dashboard';
+	import { useModuleStatus } from '$lib/features/deploy-modules';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -39,6 +40,11 @@
 	// donation_staff sees this page read-only (CR-227): no transfer tab, no pending-transfer query.
 	const canChange = $derived(canChangeStock(roles, shelterCode));
 
+	// Transfers live at central only (FR-29): an edge has neither the tab nor its queries, which
+	// therefore wait for the answer.
+	const moduleStatusQuery = useModuleStatus();
+	const canTransfer = $derived(canChange && moduleStatusQuery.data?.profile !== 'edge');
+
 	const occupancyQuery = useDashboardOccupancy(() => shelterCode);
 	// In the shelter = active + room_confirmed (draft-in-shelter-headcount).
 	const occupancy = $derived(occupancyQuery.data?.in_shelter ?? 0);
@@ -49,7 +55,9 @@
 	// "จัดการคลัง" (#1186): warehouse side + SM; the server re-checks on every write.
 	const canManageStorage = $derived(canManageStoragePoints(roles, shelterCode));
 
-	const pendingTransfers = usePendingTransferCount(() => canChange);
+	const pendingTransfers = usePendingTransferCount(
+		() => canTransfer && !moduleStatusQuery.isPending
+	);
 	const pendingCount = $derived(pendingTransfers.data ?? 0);
 
 	const catalogBasePath = resolve('/back-office/catalog');
@@ -80,7 +88,7 @@
 		KNOWN_TABS.find(
 			(t) =>
 				t === page.url.searchParams.get('tab') &&
-				(t !== 'transfer' || canChange) &&
+				(t !== 'transfer' || canTransfer) &&
 				(t !== 'storage' || canManageStorage)
 		) ?? 'inventory'
 	);
@@ -171,7 +179,7 @@
 			>
 				ประวัติคลัง
 			</button>
-			{#if canChange}
+			{#if canTransfer}
 				<button
 					type="button"
 					onclick={() => setTab('transfer')}
@@ -254,7 +262,7 @@
 				stockedLotCount={(pointId) => countLotsHoldingStock(pointId, storageLots)}
 			/>
 		</div>
-	{:else if activeTab === 'transfer'}
+	{:else if activeTab === 'transfer' && !moduleStatusQuery.isPending}
 		<div class="animate-in duration-300 fade-in slide-in-from-bottom-2">
 			<TransferTab />
 		</div>

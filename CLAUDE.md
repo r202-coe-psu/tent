@@ -39,6 +39,11 @@ menu does not read it yet.
 
 Node reads `DEPLOY_PROFILE` too: `isEdgeMode()` is true for `DEPLOY_PROFILE=edge` or `EDGE_MODE=true`,
 and a built server does not start when `DEPLOY_PROFILE` is empty (unless `EDGE_MODE=true`) or unknown.
+An edge refuses the work of central before any Node route runs: the routes are listed in
+`frontend/src/lib/server/gateway/central-only.ts`, the pages in `CENTRAL_ONLY_PAGES` of
+`deploy-modules`. A new route or page that writes `registry`, `catalog`, `central_ops` or
+`printing_*` needs a row there.
+
 `vite preview` has no `event.platform.req`; `E2E_SERVER=node pnpm test:e2e` tests the real server.
 
 The web app uses `/api/couch` (`PUBLIC_COUCH_PROXY`). Both nginx files send `/couch/` there too, for
@@ -50,13 +55,15 @@ reaches CouchDB directly, `_utils` included.
 (`backend/apiapp/modules/incidents/`) reads and writes CouchDB with the user's own session. The web
 app asks `GET /api/v1/modules` which path each group takes (`routeOfGroup`) and picks the adapter.
 `incidents` is `fastapi` by default; `MODULE_ROUTES=incidents=legacy` goes back to writing through
-`/api/couch`, and so does the web app when it cannot read `/api/v1/modules`. Copy this module for
-the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
+`/api/couch`, and so does the web app when it cannot read `/api/v1/modules`. While the group is on
+`fastapi`, `/api/couch` refuses writes of its documents (`403 moved_to_api`): a group that moves adds
+its types to `doc_types` (`core/modules.py`) and `GROUP_DOC_TYPES` (`gateway/module-routes.ts`).
+Copy this module for the next feature; the steps are in the `1.7` notes of `01-gateway.md`.
 
 **Not built yet:** every module except `health`, `couch_gateway`, `module_status` and `incidents` is
 `public` and answers `403 MODULE_DISABLED` on role `staff`. Most staff features (people, stock, …)
-have no module, so nothing can turn them off, on an edge either. `/api/couch` still accepts writes of
-documents whose group moved to FastAPI. Do not call these as if they worked.
+have no module, so nothing can turn them off. Reading incidents through `/api/couch` is still open to
+everyone of the shelter. Do not call these as if they worked.
 The rest of this file describes today unless it says "target".
 
 **Rules for new code** (they beat any skill that still teaches `couch-admin.ts`; those skills are

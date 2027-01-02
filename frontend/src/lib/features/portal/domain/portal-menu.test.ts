@@ -545,12 +545,14 @@ describe('filterPortalMenu — modules of this deployment', () => {
 		}
 	});
 
-	it('hides only the central warehouse on edge', () => {
+	it('hides only the work of central on edge', () => {
+		const CENTRAL = ['onedata-m6', 'referrals', 'system-management'];
 		for (const roles of EVERY_USER) {
-			const expected = ids(all(roles)).filter((id) => id !== 'onedata-m6');
+			const expected = ids(all(roles)).filter((id) => !CENTRAL.includes(id));
 			expect(ids(all(roles, MODULE_STATUS_ANSWERS.edge)), roles.join()).toEqual(expected);
 		}
 		expect(ids(all(staff('warehouse_staff')))).toContain('onedata-m6');
+		expect(ids(all(SA))).toEqual(expect.arrayContaining(CENTRAL));
 	});
 
 	it('hides it from a system admin too when MODULES_OFF names it', () => {

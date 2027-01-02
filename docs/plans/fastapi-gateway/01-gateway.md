@@ -150,6 +150,13 @@ cd frontend && CONTRACT_APP_URL=http://localhost:9002/api/couch pnpm test:contra
 - [ ] ตัด WAN แล้วทดสอบ: login, ลงทะเบียน, จัดโซน, แจกจ่าย, ครัว, kiosk ทำได้เท่าเดิม · ต่อ WAN แล้วข้อมูลขึ้น central ครบ
 - [x] `docs/couchdb-replication/SETUP-EDGE.md`: เพิ่ม `fastapi-staff` และค่าใหม่ใน `.env`
 
+### 1.10 ปิดช่องที่ค้างจากขั้น A (เจ้าของโครงการตัดสิน 2027-01-02)
+
+- [x] Edge ปฏิเสธงานของ central ที่ server และซ่อนเมนู (FR-29)
+- [x] Edge ไม่เขียนทะเบียนตู้ kiosk (FR-30)
+- [x] `/api/v1/incidents` ให้เฉพาะเจ้าหน้าที่เหตุการณ์อ่าน (CR-155 IL-P1)
+- [x] `/api/couch` ไม่รับการเขียน `shelter_incident` เมื่อ `incidents=fastapi` ทั้งที่ FastAPI และเส้น `legacy` ใน Node (FR-25)
+
 ### 1.9 ปรับ README ตามของที่รันได้จริง
 
 ทำท้ายขั้น เพราะชื่อ service, พอร์ต และคำสั่งเพิ่งนิ่งตอนนี้
@@ -298,5 +305,11 @@ _(ผลวัดโหลด, แบบของ incidents)_
 - 1.9: ยังมีไฟล์ที่อ้าง `/public-api` ซึ่งขัดกับ CR-063: e2e ของ Partner API และ pre-register, `scripts/smoke_test_partner_api.py` · ยังไม่แก้ เพราะ nginx ของ host บน staging ยังเปิดเส้นนี้อยู่
 - 1.9: **ตรวจจบขั้น A (2 ม.ค. 2570):** Vitest 21,198 · pytest 1,840 · `pnpm check` 0 error · contract บน server ที่ build แล้ว: Node เส้นเดิม 209, Node ค่าเริ่มต้น 275, `MODULE_ROUTES=couch=legacy` อย่างเดียว 275, FastAPI ตรง 275 · การลองใน clone ใหม่แก้ README ไปพร้อมกัน ยังไม่ได้ทำซ้ำจากศูนย์ด้วยฉบับสุดท้าย · central / edge ลองบนเครื่องเดียว
 - 1.9: รัน `node build` โดยไม่มี nginx ต้อง build ด้วย `PUBLIC_COUCH_PROXY=/api/couch` · ถ้า `frontend/.env` ยังเป็น `/couch` route ที่ตรวจ session เช่น `/api/v1/auth/me` จะตอบ 500 (compose ทุกไฟล์ตั้ง `/api/couch` ให้แล้ว)
-- 1.9: **e2e ชุดเต็มบน server ที่ build แล้ว (`E2E_SERVER=node`, ค่าเริ่มต้น `fastapi`):** ผ่าน 879, ไม่ผ่าน 57, ข้าม 7 ใน 45 นาที · ทั้ง 57 อยู่ในรายการ 58 ข้อที่ไม่ผ่านบนเส้นเดิมเหมือนกัน (ข้อ 1.5) ไม่มีข้อใหม่
-- **ค้างก่อนถือว่าขั้น A จบจริง:** devops แก้ nginx ของ host (1.5), ทดสอบเครื่อง edge จริง และเจ้าของงานตัดสินเรื่องใน 1.8
+- 1.9: **e2e ชุดเต็มบน server ที่ build แล้ว (`E2E_SERVER=node`, ค่าเริ่มต้น `fastapi`):** ผ่าน 879, ไม่ผ่าน 57, ข้าม 4, ไม่ได้รัน 3 ใน 45 นาที · ทั้ง 57 อยู่ในรายการ 58 ข้อที่ไม่ผ่านบนเส้นเดิมเหมือนกัน (ข้อ 1.5) ไม่มีข้อใหม่
+- **ค้างก่อนถือว่าขั้น A จบจริง:** devops แก้ nginx ของ host (1.5) และทดสอบเครื่อง edge จริง (1.8)
+- 1.10: **edge:** รายการอยู่ที่เดียวใน `frontend/src/lib/server/gateway/central-only.ts` เรียกจาก `hooks.server.ts` ก่อน route ทุกตัว · นอกจากรายการที่ตกลงกัน เพิ่มเครื่องพิมพ์ QR, แบนเนอร์และทะเบียนตู้ kiosk, master data และ `app-config` เพราะเขียนลงฐานที่ไม่ขึ้น central เหมือนกัน · route ที่ย้ายไป FastAPI ในขั้นถัดไปต้องเอาออกจากรายการนี้ แล้วใช้ `profiles`/`edge_readonly` ใน `core/modules.py` แทน
+- 1.10: **หน้าเว็บที่ edge** ซ่อนเมนูส่งต่อ, เครื่องพิมพ์, ตั้งค่าระบบส่วนกลาง, แท็บโอนย้ายในคลัง และกล่องส่งต่อในหน้าโปรไฟล์ผู้พักพิง · หน้าที่อ่านได้อย่างเดียวยังมีปุ่มบันทึก กดแล้วขึ้น "แก้ไขได้เฉพาะที่ระบบกลาง"
+- 1.10: **การเขียนเหตุการณ์ผ่าน `/api/couch`** ตอบ `403 moved_to_api` ดูจากต้น `_id` (และ `type` ใน `_bulk_docs`) · ชนิดเอกสารของแต่ละกลุ่มอยู่ที่ `doc_types` ใน `core/modules.py` และ `GROUP_DOC_TYPES` ใน `gateway/module-routes.ts` ขั้นถัดไปเพิ่มของกลุ่มตัวเองทั้งสองที่ · เคสร่วมคือ `moved` ใน `couch_gateway_cases.json`
+- 1.10: เมื่ออ่าน `/api/v1/modules` ไม่ได้ หน้าเว็บจะเลือกเส้น `legacy` ถ้า server เป็น `fastapi` การบันทึกครั้งนั้นได้ 403 ไม่ได้เขียนข้ามกติกา และลองใหม่ได้เมื่ออ่านสถานะได้
+- 1.10: contract กับ CouchDB จริง: `incident.contract` ตรง 66, FastAPI ตรงแบบ `incidents=legacy` 209, แบบค่าเริ่มต้น 209 · `incident.contract` รันเส้นเดียวต่อรอบแล้ว (เดิมรันสองเส้น จึงเป็น 275) เพราะ server ที่ `incidents=fastapi` ไม่รับเส้นเดิม
+- 1.10: e2e บน server ที่ build แล้ว (`edge-deployment`, `incidents`, `referrals`, `evacuee-profile-tabs`, `donation-staff`, `stock-incoming`): ไม่ผ่าน 2 ข้อของ `referrals` (#575) ซึ่งไม่ผ่านบนเส้นเดิมอยู่แล้ว · e2e ชุดเต็มยังไม่ได้รันซ้ำหลังข้อ 1.10 · ยังไม่ได้ลองบน stack edge ที่ sync กับ central จริง

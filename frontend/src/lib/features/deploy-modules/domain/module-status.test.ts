@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { MODULE_STATUS_ANSWERS, centralWithout } from '$lib/testing/module-status-answers';
-import { MODULE_OF_PAGE, isPageOffered, moduleStatusSchema } from './module-status';
+import {
+	CENTRAL_ONLY_PAGES,
+	MODULE_OF_PAGE,
+	isPageOffered,
+	moduleStatusSchema
+} from './module-status';
 
 const M6 = '/back-office/onedata/m6';
 const PAGES = Object.entries(MODULE_OF_PAGE);
@@ -37,11 +42,19 @@ describe('isPageOffered', () => {
 		expect(isPageOffered(`${M6}?tab=cart`, status)).toBe(false);
 		expect(isPageOffered('/onsite/unassigned/abc/report-in', status)).toBe(false);
 		expect(isPageOffered(`${M6}x`, status)).toBe(true);
-		expect(isPageOffered('/system-management/pre-registrations', status)).toBe(true);
+		expect(isPageOffered('/back-office/referralsx', status)).toBe(true);
+	});
+
+	it.each(CENTRAL_ONLY_PAGES)('%s is offered on central only', (page) => {
+		for (const href of [page, `${page}/new`, `${page}?from=x`]) {
+			expect(isPageOffered(href, MODULE_STATUS_ANSWERS.central), href).toBe(true);
+			expect(isPageOffered(href, MODULE_STATUS_ANSWERS.edge), href).toBe(false);
+			expect(isPageOffered(href, undefined), href).toBe(true);
+		}
 	});
 
 	it('offers a page with no module, whatever is off', () => {
-		for (const page of ['/portal', '/back-office/stock-donations', '/back-office/referrals']) {
+		for (const page of ['/portal', '/back-office/stock-donations', '/back-office/volunteers']) {
 			expect(isPageOffered(page, MODULE_STATUS_ANSWERS.edge), page).toBe(true);
 		}
 	});

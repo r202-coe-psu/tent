@@ -553,12 +553,13 @@ describe('canSeeNavNode — modules of this deployment', () => {
 		}
 	});
 
-	it('hides only the central warehouse on edge', () => {
+	it('hides only the work of central on edge', () => {
+		const CENTRAL = [M6, 'การส่งต่อผู้เข้าพัก', 'จัดการเครื่องพิมพ์'];
 		for (const roles of EVERY_USER) {
-			const expected = labels(roles).filter((label) => label !== M6);
+			const expected = labels(roles).filter((label) => !CENTRAL.includes(label));
 			expect(labels(roles, MODULE_STATUS_ANSWERS.edge), roles.join()).toEqual(expected);
 		}
-		expect(labels(['system_admin'])).toContain(M6);
+		expect(labels(['system_admin'])).toEqual(expect.arrayContaining(CENTRAL));
 	});
 
 	it('hides a group when the pages of all its children are off', () => {

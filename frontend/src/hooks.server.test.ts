@@ -55,6 +55,20 @@ describe('hooks.server', () => {
 		vi.resetModules();
 	});
 
+	it('refuses the work of central at an edge, before any route runs', async () => {
+		privateEnv.DEPLOY_PROFILE = 'edge';
+		const { handle } = await import('./hooks.server');
+		const resolve = vi.fn();
+		const request = new Request('http://localhost/api/back-office/transfer', { method: 'POST' });
+		const route = { id: '/api/back-office/transfer' };
+
+		const response = await handle({ event: { request, route } as never, resolve });
+
+		expect(response.status).toBe(403);
+		expect(resolve).not.toHaveBeenCalled();
+		privateEnv.DEPLOY_PROFILE = 'central';
+	});
+
 	describe('MODULE_ROUTES', () => {
 		it('stops the server when it is wrong', async () => {
 			vi.resetModules();

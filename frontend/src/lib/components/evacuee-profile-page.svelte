@@ -2,6 +2,7 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { isPageOffered, useModuleStatus } from '$lib/features/deploy-modules';
 	import { EvacueeFoodPanel } from '$lib/features/distribution';
 	import { EvacueeIncidentsPanel } from '$lib/features/incidents';
 	import {
@@ -23,17 +24,25 @@
 		backLink?: Snippet;
 	} = $props();
 
+	const moduleStatusQuery = useModuleStatus();
+	// An edge has no referrals to show or start (FR-29).
+	const referralsOffered = $derived(
+		isPageOffered('/back-office/referrals', moduleStatusQuery.data)
+	);
+
 	const fullName = (e: { first_name?: string; last_name?: string }) =>
 		[e.first_name, e.last_name].filter(Boolean).join(' ');
 </script>
 
 <EvacueeProfileView {evacueeId} {backLink}>
 	{#snippet generalExtra({ evacuee })}
-		<EvacueeReferralsPanel
-			evacueeId={evacuee._id}
-			evacueeName={fullName(evacuee)}
-			shelterCode={getShelterCode()}
-		/>
+		{#if referralsOffered}
+			<EvacueeReferralsPanel
+				evacueeId={evacuee._id}
+				evacueeName={fullName(evacuee)}
+				shelterCode={getShelterCode()}
+			/>
+		{/if}
 	{/snippet}
 	{#snippet familyExtra({ evacuee })}
 		<EmergencyContactOfList {evacuee} {profileHref} />

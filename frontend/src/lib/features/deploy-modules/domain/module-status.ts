@@ -1,8 +1,8 @@
 /**
- * Which pages belong to a FastAPI module, and whether this deployment offers them (FR-13).
+ * Which pages this deployment offers: by their FastAPI module (FR-13), and by profile (FR-29).
  *
- * Only for what to show. FastAPI refuses the requests of a disabled module by itself, and until its
- * answer is known every page counts as offered.
+ * Only for what to show. The server refuses the requests by itself, and until its answer is known
+ * every page counts as offered.
  */
 import type { RouteId } from '$app/types';
 import { z } from 'zod';
@@ -32,11 +32,23 @@ export const MODULE_OF_PAGE = {
 	'/system-management/pre-registrations/unassigned': 'unassigned_registrations'
 } as const satisfies Partial<Record<StaffPath, string>>;
 
-/** False only when this deployment is known to have the module of this page off. */
+/**
+ * Pages of work that only central does, the pages below them included (FR-29). They have no module
+ * yet; Node refuses their requests at an edge (`$lib/server/gateway/central-only.ts`).
+ */
+export const CENTRAL_ONLY_PAGES = [
+	'/back-office/printers',
+	'/back-office/referrals',
+	'/system-management'
+] as const satisfies StaffPath[];
+
+/** False only when this deployment is known not to offer this page. */
 export function isPageOffered(href: string, status: ModuleStatus | undefined): boolean {
 	const [path] = href.split('?');
+	const isBelow = (page: string) => path === page || path.startsWith(`${page}/`);
+	if (status?.profile === 'edge' && CENTRAL_ONLY_PAGES.some(isBelow)) return false;
 	for (const [page, module] of Object.entries(MODULE_OF_PAGE)) {
-		if (path === page || path.startsWith(`${page}/`)) return status?.modules[module] !== 'off';
+		if (isBelow(page)) return status?.modules[module] !== 'off';
 	}
 	return true;
 }

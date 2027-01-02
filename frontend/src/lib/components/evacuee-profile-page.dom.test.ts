@@ -5,6 +5,7 @@ import { page } from '$app/state';
 import { langState } from '$lib/states/i18n.svelte';
 import { shelterStore } from '$lib/stores/shelter.svelte';
 import type { Evacuee, Household } from '$lib/features/people';
+import { MODULE_STATUS_ANSWERS } from '$lib/testing/module-status-answers';
 import EvacueeProfilePage from './evacuee-profile-page.svelte';
 
 const mockAuth = vi.hoisted(() => ({
@@ -124,6 +125,15 @@ vi.mock('$lib/features/images', async (importOriginal) => ({
 	useSaveImage: mutation
 }));
 
+const deployment = vi.hoisted(() => ({ status: undefined as unknown }));
+vi.mock('$lib/features/deploy-modules', async (importOriginal) => ({
+	...(await importOriginal<typeof import('$lib/features/deploy-modules')>()),
+	useModuleStatus: () => query(deployment.status)
+}));
+vi.mock('$lib/features/referrals', async () => ({
+	EvacueeReferralsPanel: (await import('./__fixtures__/referrals-panel-stub.svelte')).default
+}));
+
 let instance: ReturnType<typeof mount> | null = null;
 
 async function settle() {
@@ -132,15 +142,16 @@ async function settle() {
 	flushSync();
 }
 
-async function openFamilyTab() {
+async function openTab(tab: string) {
 	langState.current = 'en';
 	mockAuth.user = { name: 'staff-1', roles: ['shelter:SH002', 'SH002:shelter_manager'] };
 	shelterStore.selectedShelterCode = 'SH002';
-	page.url = new URL('http://localhost/?tab=family') as unknown as typeof page.url;
+	page.url = new URL(`http://localhost/?tab=${tab}`) as unknown as typeof page.url;
 	instance = mount(EvacueeProfilePage, { target: document.body, props: { evacueeId: me._id } });
 	await settle();
 	return document.body.querySelector('[role="tabpanel"]')!;
 }
+const openFamilyTab = () => openTab('family');
 
 afterEach(async () => {
 	if (instance) unmount(instance);
@@ -152,6 +163,15 @@ afterEach(async () => {
 	langState.current = 'th';
 	page.url = new URL('http://localhost/') as unknown as typeof page.url;
 	vi.clearAllMocks();
+});
+
+describe('EvacueeProfilePage general tab', () => {
+	it.each(['central', 'edge'] as const)('shows referrals on central only (%s)', async (profile) => {
+		deployment.status = MODULE_STATUS_ANSWERS[profile];
+		const panel = await openTab('general');
+		expect(panel.textContent).toContain('Anna');
+		expect(!!panel.querySelector('[data-testid="referrals-panel"]')).toBe(profile === 'central');
+	});
 });
 
 describe('EvacueeProfilePage family tab', () => {
