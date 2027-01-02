@@ -3,10 +3,17 @@ import type { OutgoingHttpHeaders } from 'node:http';
 import type { RequestEvent } from '@sveltejs/kit';
 import { isCouchRequestAllowed } from '$lib/server/gateway/couch-allowlist';
 import { failureResponse, gatewayError } from '$lib/server/gateway/errors';
+import { movedDocTypes } from '$lib/server/gateway/module-routes';
+import {
+	bulkWritesMovedDocument,
+	isBulkWrite,
+	writesMovedDocument
+} from '$lib/server/gateway/moved-writes';
 import {
 	clientAddress,
 	discardBody,
 	rawTarget,
+	readBody,
 	sendUpstream,
 	splitTarget
 } from '$lib/server/gateway/upstream';
@@ -63,13 +70,38 @@ export const fallback: RequestHandler = async (event) => {
 			: gatewayError('couch', 401, 'unauthorized', 'You are not signed in');
 	}
 
+	const refusal = () =>
+		gatewayError(
+			'couch',
+			403,
+			'moved_to_api',
+			'Documents of this type are written through /api/v1 only'
+		);
+	const moved = movedDocTypes();
+	if (writesMovedDocument(event.request.method, path, moved)) {
+		void discardBody(event.request.body);
+		return refusal();
+	}
+
 	const { base, prefix } = couchUrl();
 	try {
+		let wholeBody: Uint8Array | undefined;
+		if (moved.size && isBulkWrite(path) && event.request.body) {
+			wholeBody = await readBody(event.request.body, MAX_BODY_BYTES);
+			let refused: boolean;
+			try {
+				refused = bulkWritesMovedDocument(wholeBody, moved);
+			} catch {
+				return gatewayError('couch', 400, 'bad_request', 'The request body is not valid');
+			}
+			if (refused) return refusal();
+		}
 		return await sendUpstream(event, {
 			base,
 			target: prefix + below,
 			headers: requestHeaders(event, session),
 			maxBodyBytes: MAX_BODY_BYTES,
+			wholeBody,
 			// CouchDB builds it from the host it was called by, which is internal. No caller reads it.
 			dropResponseHeaders: ['location']
 		});

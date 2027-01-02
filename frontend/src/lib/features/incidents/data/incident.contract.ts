@@ -38,12 +38,15 @@ const arrange = (state: Partial<ShelterIncident> = {}) =>
 	});
 const stored = (id: string) => storedDoc<ShelterIncident>(HOME.db, id);
 
-const ADAPTERS: Record<string, IncidentRepository> = {
-	CouchDB: incidentRepository('legacy', HOME.code),
-	...(CONTRACT_API_URL && { FastAPI: new IncidentApiRepository(HOME.code, appFetch) })
-};
+/**
+ * One path per run, as in a deployment: a service that has `incidents` in FastAPI does not take
+ * their documents through `/api/couch` (FR-25).
+ */
+const [path, repo]: [string, IncidentRepository] = CONTRACT_API_URL
+	? ['FastAPI', new IncidentApiRepository(HOME.code, appFetch)]
+	: ['CouchDB', incidentRepository('legacy', HOME.code)];
 
-describe.each(Object.entries(ADAPTERS))('incidents through %s', (_, repo) => {
+describe(`incidents through ${path}`, () => {
 	let officer: IncidentActor;
 
 	beforeEach(async () => {
@@ -155,12 +158,15 @@ describe.each(Object.entries(ADAPTERS))('incidents through %s', (_, repo) => {
 				}
 			);
 
-		it(`may ${row.read ? '' : 'not '}read and ${row.create ? '' : 'not '}create`, async () => {
+		// CouchDB lets everyone of the shelter read, FastAPI only incident staff (CR-155 IL-P1).
+		const reads = CONTRACT_API_URL ? row.create : row.read;
+
+		it(`may ${reads ? '' : 'not '}read and ${row.create ? '' : 'not '}create`, async () => {
 			const { _id } = await arrange();
 			const who = await as(row.name);
 
-			expect(await allowed(repo.list())).toBe(row.read);
-			expect(await allowed(repo.get(_id))).toBe(row.read);
+			expect(await allowed(repo.list())).toBe(reads);
+			expect(await allowed(repo.get(_id))).toBe(reads);
 			expect(await allowed(repo.create(report(), who))).toBe(row.create);
 		});
 

@@ -12,13 +12,19 @@ interface Case {
 	path: string;
 }
 
+interface MovedCase extends Case {
+	refused: boolean;
+	why: string;
+	body?: string;
+}
+
 /** Shared with `backend/tests/test_couch_gateway.py`, which runs them through FastAPI's gateway. */
 const CASES = JSON.parse(
 	readFileSync(
 		new URL('../../../../../../backend/tests/fixtures/couch_gateway_cases.json', import.meta.url),
 		'utf8'
 	)
-) as { allow: Case[]; deny: Case[] };
+) as { allow: Case[]; deny: Case[]; moved: MovedCase[] };
 
 const SESSION = { cookie: 'AuthSession=abc_-9' };
 const JSON_BODY = { 'content-type': 'application/json' };
@@ -33,6 +39,7 @@ beforeEach(async () => {
 	couch = await FakeService.start();
 	env.COUCHDB_ADMIN_URL = couch.url.replace('://', '://admin:hunter2@');
 	env.ORIGIN = 'https://app.example';
+	env.MODULE_ROUTES = 'couch=legacy';
 });
 
 it('is the only handler, never prerendered, and keeps a trailing slash', () => {
@@ -82,6 +89,45 @@ describe('the shared allowlist cases', () => {
 			expect(couch.received).toEqual([]);
 		}
 	);
+});
+
+describe('documents of a group that runs in FastAPI', () => {
+	const bodyOf = ({ method, body }: MovedCase) =>
+		method === 'GET' || method === 'DELETE' ? '' : (body ?? '{}');
+	const send = async (row: MovedCase) => {
+		const body = bodyOf(row);
+		const headers = { ...SESSION, ...(body && JSON_BODY) };
+		return (await start()).send(row.method, `/api/couch${row.path}`, headers, body || undefined);
+	};
+
+	it.each(CASES.moved)('$method $path: $why', async (row) => {
+		const reply = await send(row);
+
+		expect(reply.status).toBe(row.refused ? 403 : 200);
+		if (row.refused) expect(JSON.parse(String(reply.body)).error).toBe('moved_to_api');
+		expect(couch.received.map(({ body }) => String(body))).toEqual(
+			row.refused ? [] : [bodyOf(row)]
+		);
+	});
+
+	it('are written again once the group is back on its old path', async () => {
+		env.MODULE_ROUTES = 'incidents=legacy';
+		for (const row of CASES.moved) expect((await send(row)).status, row.why).toBe(200);
+	});
+
+	it.each(['{', '[]', '{}', '{"docs":1}', '{"docs":[null]}', '\u00ff'])(
+		'refuses the bulk body %s, which it cannot judge',
+		async (body) => {
+			const row = { ...CASES.moved[0], method: 'POST', path: '/shelter_sh001/_bulk_docs', body };
+			expect((await send(row)).status).toBe(400);
+			expect(couch.received).toEqual([]);
+		}
+	);
+
+	it('still counts the bytes of a bulk write', async () => {
+		const row = { ...CASES.moved[0], method: 'POST', path: '/shelter_sh001/_bulk_docs' };
+		expect((await send({ ...row, body: 'x'.repeat(TEN_MB + 1) })).status).toBe(413);
+	});
 });
 
 describe('towards CouchDB', () => {

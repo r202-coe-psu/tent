@@ -273,5 +273,22 @@
 		{"method": "GET", "path": "/registry/_bulk_docs", "why": "method not in the table"},
 		{"method": "PUT", "path": "/registry/_bulk_docs", "why": "method not in the table"},
 		{"method": "HEAD", "path": "/registry/_changes?feed=longpoll&since=now&include_docs=true&timeout=5000", "why": "method not in the table"}
+	],
+	"moved": [
+		{"method": "PUT", "path": "/shelter_sh001/shelter_incident%3A01K0000000000000000000000A", "refused": true, "why": "new or changed incident"},
+		{"method": "PUT", "path": "/shelter_sh001/shelter_incident:01K0000000000000000000000A", "refused": true, "why": "raw colon"},
+		{"method": "PUT", "path": "/shelter_sh001/%73helter_incident%3A01K0000000000000000000000A", "refused": true, "why": "an escaped letter is the same id"},
+		{"method": "DELETE", "path": "/shelter_sh001/shelter_incident%3A01K0000000000000000000000A?rev=1-a", "refused": true, "why": "delete"},
+		{"method": "PUT", "path": "/shelter_sh001/shelter_incident%3A01K0000000000000000000000A/photo.jpg", "refused": true, "why": "attachment"},
+		{"method": "GET", "path": "/shelter_sh001/shelter_incident%3A01K0000000000000000000000A", "refused": false, "why": "reading stays open until /api/couch goes"},
+		{"method": "PUT", "path": "/shelter_sh001/evacuee%3A01K0000000000000000000000A", "refused": false, "why": "another type"},
+		{"method": "PUT", "path": "/shelter_sh001/shelter_incidents%3A1", "refused": false, "why": "another type with the same start"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": true, "why": "one incident among others", "body": "{\"docs\": [{\"_id\": \"evacuee:01K0000000000000000000000A\", \"type\": \"evacuee\"}, {\"_id\": \"shelter_incident:01K0000000000000000000000A\", \"type\": \"shelter_incident\"}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": true, "why": "delete in bulk", "body": "{\"docs\": [{\"_id\": \"shelter_incident:01K0000000000000000000000A\", \"_rev\": \"1-a\", \"_deleted\": true}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": true, "why": "escaped in the JSON", "body": "{\"docs\":[{\"_id\":\"\\u0073helter_incident:01K0000000000000000000000A\"}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": true, "why": "the last of two equal names counts", "body": "{\"docs\":[{\"_id\":\"evacuee:1\",\"_id\":\"shelter_incident:1\"}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": true, "why": "no id, CouchDB would make one", "body": "{\"docs\": [{\"type\": \"shelter_incident\"}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_bulk_docs", "refused": false, "why": "no incident in it, though one is named", "body": "{\"docs\": [{\"_id\": \"evacuee:01K0000000000000000000000A\", \"type\": \"evacuee\", \"note\": \"shelter_incident:1\"}]}"},
+		{"method": "POST", "path": "/shelter_sh001/_all_docs", "refused": false, "why": "reading by key", "body": "{\"keys\": [\"shelter_incident:01K0000000000000000000000A\"]}"}
 	]
 }

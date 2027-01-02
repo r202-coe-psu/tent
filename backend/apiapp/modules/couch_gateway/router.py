@@ -17,6 +17,7 @@ from starlette.responses import JSONResponse
 from starlette.types import Receive, Scope, Send
 
 from .allowlist import Kind, classify
+from .moved import bulk_writes_moved_document, is_bulk_write, writes_moved_document
 from .session import auth_session
 from .upstream import CouchUpstream
 
@@ -108,6 +109,10 @@ async def _limited_body(receive: Receive) -> AsyncIterator[bytes]:
             return
 
 
+async def _once(body: bytes) -> AsyncIterator[bytes]:
+    yield body
+
+
 class CouchGateway:
     """An ASGI object, so every method reaches it and nothing buffers or reshapes its answers."""
 
@@ -125,6 +130,11 @@ class CouchGateway:
                 else _error(401, "unauthorized", "You are not signed in")
             )
             await denied(scope, receive, send)
+            return
+
+        moved = scope["app"].state.flags.moved_doc_types
+        if writes_moved_document(scope["method"], path, moved):
+            await self._moved(scope, receive, send)
             return
 
         if scope["method"] != "GET":
@@ -172,6 +182,26 @@ class CouchGateway:
             elif b"transfer-encoding" in received:
                 body = _limited_body(receive)
 
+        moved = scope["app"].state.flags.moved_doc_types
+        if body and moved and is_bulk_write(path):
+            # Read first: which documents it writes is only known from the whole body.
+            try:
+                whole = b"".join([chunk async for chunk in body])
+                refused = bulk_writes_moved_document(whole, moved)
+            except _ClientGone:
+                return
+            except _BodyTooLarge:
+                await self._too_large(scope, receive, send)
+                return
+            except ValueError:
+                invalid = _error(400, "bad_request", "The request body is not valid")
+                await invalid(scope, receive, send)
+                return
+            if refused:
+                await self._moved(scope, receive, send)
+                return
+            body = _once(whole)
+
         query = scope["query_string"]
         target = path + b"?" + query if query else path
         started = False
@@ -202,6 +232,13 @@ class CouchGateway:
                 await unreachable(scope, receive, send)
             return
         await send({"type": "http.response.body", "body": b"", "more_body": False})
+
+    @staticmethod
+    async def _moved(scope: Scope, receive: Receive, send: Send) -> None:
+        response = _error(
+            403, "moved_to_api", "Documents of this type are written through /api/v1 only"
+        )
+        await response(scope, receive, send)
 
     @staticmethod
     async def _too_large(scope: Scope, receive: Receive, send: Send) -> None:

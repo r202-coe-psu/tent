@@ -132,6 +132,31 @@ export async function discardBody(body: ReadableStream<Uint8Array> | null): Prom
 	}
 }
 
+/** All of a request's body. Rejects as `sendUpstream` does when it is too large or cut off. */
+export async function readBody(
+	body: ReadableStream<Uint8Array>,
+	maxBytes: number
+): Promise<Uint8Array> {
+	const chunks: Uint8Array[] = [];
+	let size = 0;
+	try {
+		// To the end even when it is too large, see `discardBody`.
+		for await (const chunk of body) {
+			size += chunk.byteLength;
+			if (size <= maxBytes) chunks.push(chunk);
+			else chunks.length = 0;
+		}
+	} catch (error) {
+		throw new UpstreamError(isOverServerLimit(error) ? 'too_large' : 'client_gone');
+	}
+	if (size > maxBytes) throw new UpstreamError('too_large');
+	return Buffer.concat(chunks);
+}
+
+/** adapter-node's BODY_SIZE_LIMIT; any other error of a body is the browser leaving. */
+const isOverServerLimit = (error: unknown): boolean =>
+	(error as { status?: unknown } | null)?.status === 413;
+
 interface UpstreamRequest {
 	/** Scheme, host and port. */
 	base: URL;
@@ -142,14 +167,24 @@ interface UpstreamRequest {
 	maxBodyBytes?: number;
 	/** More answer headers to drop, lowercase. */
 	dropResponseHeaders?: readonly string[];
+	/** The request's body, when the caller has read it already. */
+	wholeBody?: Uint8Array;
 }
 
 /** Send the request of `event` on and give back the answer, both streamed. Never retries. */
 export function sendUpstream(
 	event: RequestEvent,
-	{ base, target, headers, maxBodyBytes = Infinity, dropResponseHeaders = [] }: UpstreamRequest
+	{
+		base,
+		target,
+		headers,
+		maxBodyBytes = Infinity,
+		dropResponseHeaders = [],
+		wholeBody
+	}: UpstreamRequest
 ): Promise<Response> {
-	const { method, body, headers: received, signal } = event.request;
+	const { method, headers: received, signal } = event.request;
+	const body = wholeBody ? null : event.request.body;
 	const reads = method === 'GET' || method === 'HEAD';
 	const length = received.get('content-length');
 	const chunked = received.has('transfer-encoding');
@@ -160,11 +195,12 @@ export function sendUpstream(
 	}
 	// SvelteKit hands over no body without a Content-Type. Sending the request on without it would be
 	// a different request.
-	if (!reads && !body && (chunked || Number(length) > 0)) {
+	if (!reads && !body && !wholeBody && (chunked || Number(length) > 0)) {
 		return Promise.reject(new UpstreamError('untyped_body'));
 	}
 	// Chunked when the length is not known, or Node would leave the body of a DELETE unframed.
-	if (body && length !== null && !chunked) headers['content-length'] = length;
+	if (wholeBody) headers['content-length'] = wholeBody.byteLength;
+	else if (body && length !== null && !chunked) headers['content-length'] = length;
 	else if (body) headers['transfer-encoding'] = 'chunked';
 
 	return new Promise((resolve, reject) => {
@@ -216,7 +252,7 @@ export function sendUpstream(
 		}
 
 		if (body) void pump(body);
-		else upstream.end();
+		else upstream.end(wholeBody);
 
 		async function pump(source: ReadableStream<Uint8Array>): Promise<void> {
 			let size = 0;
@@ -239,9 +275,7 @@ export function sendUpstream(
 				// Only now: a body that was cut off must not look complete to the service.
 				if (!upstream.destroyed) upstream.end();
 			} catch (error) {
-				// 413 is adapter-node's BODY_SIZE_LIMIT; anything else is the browser leaving.
-				const tooLarge = (error as { status?: unknown } | null)?.status === 413;
-				abandon(tooLarge ? 'too_large' : 'client_gone');
+				abandon(isOverServerLimit(error) ? 'too_large' : 'client_gone');
 			}
 		}
 	});

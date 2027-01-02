@@ -5,7 +5,7 @@ import { putDocStrict } from '$lib/db/couch-db';
 import { createRemoteRepository } from '$lib/db/repository';
 import { OTHER, RULES, RULES_ACCOUNTS } from '$lib/testing/contract/accounts';
 import { couchAdmin } from '$lib/testing/contract/couch';
-import { signIn, signOut } from '$lib/testing/contract/session';
+import { CONTRACT_API_URL, signIn, signOut } from '$lib/testing/contract/session';
 import { CouchAuthError, CouchDocumentPolicyError } from '$lib/utils/errors';
 import { ACCESS_CASES, NOT_COVERED, type AccessCase } from './access.contract-cases';
 import { buildValidateDocUpdate } from './shelter-access-design';
@@ -145,9 +145,15 @@ describe('who can read a database', () => {
 	});
 });
 
+/** A service that has `incidents` in FastAPI writes them there only (FR-25, `incident.contract.ts`). */
+const MOVED = CONTRACT_API_URL ? ['shelter_incident'] : [];
+
 describe('who can create, change and delete', () => {
 	it.each(ACCESS_CASES.map((c) => c.name))('%s', (name) => {
-		expect(actual.write[name]).toEqual(expected.write[name]);
+		if (!MOVED.includes(name)) return expect(actual.write[name]).toEqual(expected.write[name]);
+		for (const answers of Object.values(actual.write[name])) {
+			expect(Object.keys(answers)).toEqual(['403']);
+		}
 	});
 });
 
@@ -162,7 +168,7 @@ describe('what this file proves', () => {
 	it('gets a yes from somebody for every create, except where nobody may', () => {
 		const refusedToAll = ACCESS_CASES.filter((c) => !actual.write[c.name].create.ok);
 		expect(refusedToAll.map((c) => c.name)).toEqual(
-			ACCESS_CASES.filter((c) => c.nobodyCreates).map((c) => c.name)
+			ACCESS_CASES.filter((c) => c.nobodyCreates || MOVED.includes(c.name)).map((c) => c.name)
 		);
 	});
 });

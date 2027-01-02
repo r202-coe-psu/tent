@@ -56,6 +56,18 @@ export function routeOf(group: Group): Route {
 }
 
 /**
+ * The document types of each group, as its module has them. While the group runs in FastAPI,
+ * `/api/couch` does not write them (FR-25).
+ */
+const GROUP_DOC_TYPES: Partial<Record<Group, string[]>> = { incidents: ['shelter_incident'] };
+
+export function movedDocTypes(): ReadonlySet<string> {
+	const routes = parseModuleRoutes(env.MODULE_ROUTES ?? '');
+	const groups = Object.entries(GROUP_DOC_TYPES) as [Group, string[]][];
+	return new Set(groups.flatMap(([group, types]) => (routes[group] === 'fastapi' ? types : [])));
+}
+
+/**
  * The group a path belongs to, compared as written: FastAPI does not match `/API/couch` or
  * `/api/%63ouch` either.
  */

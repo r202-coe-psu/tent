@@ -6,6 +6,7 @@ the app refuses to start otherwise (FR-10). Flags are read once at startup (FR-1
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cached_property
 from pathlib import Path
 from typing import Literal
 
@@ -36,6 +37,9 @@ class Module:
     profiles: frozenset[str]
     edge_readonly: bool = False
     group: str | None = None
+    # Document types whose rules this module holds. While its group runs here, nothing else may
+    # write them (FR-25).
+    doc_types: tuple[str, ...] = ()
 
 
 def _public(name: str, *prefixes: str) -> Module:
@@ -59,6 +63,7 @@ MODULES: tuple[Module, ...] = (
         ("/api/v1/incidents",),
         frozenset(PROFILES),
         group="incidents",
+        doc_types=("shelter_incident",),
     ),
     _public("announcements", "/public/v1/announcements"),
     _public("api_keys", "/v1/admin/api-keys"),
@@ -98,6 +103,16 @@ class DeployFlags:
     profile: str
     modules_off: frozenset[str] = frozenset()
     routes: Mapping[str, str] = field(default_factory=lambda: dict(GROUP_DEFAULTS))
+
+    @cached_property
+    def moved_doc_types(self) -> frozenset[str]:
+        """Document types that only their module may write here (FR-25)."""
+        return frozenset(
+            doc_type
+            for module in MODULES
+            if module.group and self.routes[module.group] == "fastapi"
+            for doc_type in module.doc_types
+        )
 
     def offered(self, module: Module) -> ModuleStatus:
         """What this deployment does with a module, in whichever of its processes it runs."""

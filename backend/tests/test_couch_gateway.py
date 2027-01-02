@@ -22,7 +22,7 @@ from apiapp.modules.couch_gateway.router import MAX_BODY_BYTES
 from apiapp.run import create_app
 
 CASES = json.loads((Path(__file__).parent / "fixtures" / "couch_gateway_cases.json").read_text())
-ALLOW, DENY = CASES["allow"], CASES["deny"]
+ALLOW, DENY, MOVED = CASES["allow"], CASES["deny"], CASES["moved"]
 COOKIE = "Cookie: AuthSession=c2VjcmV0c2Vzc2lvbg"
 POLL = "/registry/_changes?feed=longpoll&since=now&timeout=5000"
 OK = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 11\r\n\r\n" + (
@@ -541,6 +541,54 @@ async def test_an_overload_ends_when_the_load_ends(
         gateway.couch.answer = OK
         replies = await asyncio.gather(*(gateway.request("GET", "/_up") for _ in range(100)))
         assert {reply.status for reply in replies} == {200}
+
+
+# --- documents whose group runs in FastAPI -------------------------------------------------
+
+
+async def send_moved(gateway: Gateway, case: dict) -> Reply:
+    body = b"" if case["method"] == "GET" else case.get("body", "{}").encode()
+    return await gateway.request(case["method"], case["path"], COOKIE, body=body)
+
+
+@pytest.mark.parametrize("case", MOVED, ids=lambda case: case["why"])
+async def test_documents_of_a_moved_group_are_not_written(gateway: Gateway, case: dict) -> None:
+    reply = await send_moved(gateway, case)
+
+    assert reply.status == (403 if case["refused"] else 200)
+    if case["refused"]:
+        assert json.loads(reply.body)["error"] == "moved_to_api"
+        assert gateway.couch.received == []
+    elif case["method"] != "GET":
+        assert gateway.couch.received[0].body == case.get("body", "{}").encode()
+
+
+async def test_a_group_back_on_its_old_path_is_written_through_the_gateway() -> None:
+    async with running_gateway(FakeCouch(), MODULE_ROUTES="incidents=legacy") as gateway:
+        for case in MOVED:
+            assert (await send_moved(gateway, case)).status == 200, case["why"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [b"{", b"[]", b"{}", b'{"docs":1}', b'{"docs":[null]}', b"\xff", b"[" * 200_000],
+    ids=["cut off", "a list", "no docs", "no list", "no document", "no UTF-8", "too deep"],
+)
+async def test_a_bulk_write_that_cannot_be_judged_is_refused(gateway: Gateway, body: bytes) -> None:
+    reply = await gateway.request("POST", "/shelter_sh001/_bulk_docs", COOKIE, body=body)
+
+    assert reply.status == 400
+    assert gateway.couch.received == []
+
+
+async def test_a_bulk_write_over_10_mb_is_refused(gateway: Gateway) -> None:
+    size = MAX_BODY_BYTES + 1
+    body = b"%x\r\n" % size + b"x" * size + b"\r\n0\r\n\r\n"
+    headers = (COOKIE, "Transfer-Encoding: chunked")
+    reply = await gateway.request("POST", "/shelter_sh001/_bulk_docs", *headers, body=body)
+
+    assert reply.status == 413
+    assert gateway.couch.received == []
 
 
 # --- logs and lifetime ---------------------------------------------------------------------

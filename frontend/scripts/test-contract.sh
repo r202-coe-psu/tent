@@ -6,9 +6,10 @@
 #   CONTRACT_APP_URL=http://localhost:9100/couch pnpm test:contract
 #                                            the same cases through a service in front of CouchDB;
 #                                            point that service at http://localhost:15984
+#                                            (incident.contract: with MODULE_ROUTES=incidents=legacy)
 #   CONTRACT_API_URL=http://localhost:9100 pnpm test:contract incident.contract
-#                                            features with an adapter for FastAPI run their cases a
-#                                            second time through /api/v1 of that service
+#                                            features with an adapter for FastAPI run their cases
+#                                            through /api/v1 of that service instead
 #
 # A new, empty CouchDB container is started for the run and removed afterwards. Nothing here reads
 # or writes the CouchDB of your `.env`.
