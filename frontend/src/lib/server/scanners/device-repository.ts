@@ -1,4 +1,5 @@
 import { adminFetch, adminRaw } from '$lib/server/couch-admin';
+import { isEdgeMode } from '$lib/server/edge-mode';
 import { now, type Timestamp } from '$lib/db/model';
 // eslint-disable-next-line no-restricted-imports -- server-safe domain schema; feature barrel pulls client UI/query code
 import {
@@ -379,7 +380,12 @@ export class ScannerDeviceRepository {
 		}
 	}
 
+	/**
+	 * Does nothing at an edge (FR-30). `registry` only flows central → edge: a write here makes a
+	 * second branch of the document, and then a device that central disables stays active at the edge.
+	 */
 	async updateDeviceLastSeen(id: string): Promise<void> {
+		if (isEdgeMode()) return;
 		const current = await this.getDeviceById(id);
 		const updated: PersistedScannerDevice = {
 			...current,

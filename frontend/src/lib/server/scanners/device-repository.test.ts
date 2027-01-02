@@ -1,4 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const env = vi.hoisted(() => ({}) as Record<string, string | undefined>);
+vi.mock('$env/dynamic/private', () => ({ env }));
 
 import { adminFetch, adminRaw } from '$lib/server/couch-admin';
 import {
@@ -668,6 +671,31 @@ describe('ScannerDeviceRepository', () => {
 			);
 			expect(logged).not.toContain(v2Doc.secret_hash);
 			info.mockRestore();
+		});
+	});
+
+	describe('updateDeviceLastSeen', () => {
+		afterEach(() => {
+			env.DEPLOY_PROFILE = undefined;
+		});
+
+		it('writes the time at central', async () => {
+			vi.mocked(adminRaw).mockResolvedValue({ ok: true, status: 200, data: v2Doc } as never);
+			vi.mocked(adminFetch).mockResolvedValue({ ...v2Doc } as never);
+
+			await repository.updateDeviceLastSeen(v2Doc._id);
+
+			const put = vi.mocked(adminFetch).mock.calls.find(([, init]) => init?.method === 'PUT')!;
+			expect(JSON.parse(String(put[1]!.body)).last_seen_at).toEqual(expect.any(String));
+		});
+
+		it('leaves the document alone at an edge, where central owns it', async () => {
+			env.DEPLOY_PROFILE = 'edge';
+
+			await repository.updateDeviceLastSeen(v2Doc._id);
+
+			expect(adminFetch).not.toHaveBeenCalled();
+			expect(adminRaw).not.toHaveBeenCalled();
 		});
 	});
 
