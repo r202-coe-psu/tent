@@ -48,6 +48,7 @@ coding details beyond this doc live in `CONVENTIONS.md`.
 | Unit tests (watch)        | `pnpm test:watch`                                             |
 | E2E (Playwright)          | `pnpm test:e2e`                                               |
 | Regenerate OpenAPI types  | `pnpm openapi:update` (requires FastAPI on `:9000`; see §4.2) |
+| Unit tests before a push  | `pnpm verify` (from repo root, after you commit)              |
 | Pre-commit hook (dry run) | `pnpm exec lefthook run pre-commit` (from repo root)          |
 
 The CouchDB + MongoDB + sync worker stack runs via the repo-root `docker compose up` (CouchDB 3.5).
@@ -66,13 +67,19 @@ proxies and `FASTAPI_INTERNAL_URL` + `EXTERNAL_API_SECRET` for the BFF → FastA
 
 - **pre-commit** (staged files only): `prettier --write` + `eslint --fix` on staged
   `frontend/` files; fixes are re-staged automatically.
-- **pre-push** (sequential): every job takes its file list from
+- **`pnpm verify`** (repo root, run it yourself after you commit and before you push): the unit
+  tests, one suite after another. They are not in the push itself because git opens the SSH
+  connection first and GitHub drops it while a hook runs for minutes (exit 141, or no error at
+  all). Every suite takes its file list from
   [`scripts/hooks/own-push-files.sh`](../scripts/hooks/own-push-files.sh) — the files changed by
   the branch's own commits since its last push (`@{push}`, or `origin/<branch>` when no upstream
   is set; `TEST_CHANGED_BASE=<ref>` overrides). Commits already on `origin/develop` are left
   out, so merging develop into a branch does not re-test develop's changes; files edited while
-  resolving a merge conflict still count. A job is skipped when none of those files is in its
+  resolving a merge conflict still count. A suite is skipped when none of those files is in its
   tree.
+  - A pass is recorded in `.git/verified-trees` for the exact content of the commit. The next run
+    tests only what changed since, so running it after each commit is cheap. Rewording a commit
+    keeps the record. Uncommitted changes, or files edited while it runs, give no record.
   - `pnpm test:changed` (`scripts/test-changed.sh`) runs `vitest related` on the listed
     `frontend/` files — only the test files whose import graph reaches them. The whole suite
     runs instead when a non-test file was deleted or renamed (Vitest cannot find its importers),
@@ -80,16 +87,15 @@ proxies and `FASTAPI_INTERNAL_URL` + `EXTERNAL_API_SECRET` for the BFF → FastA
     `svelte.config.js`, `src/lib/testing/**` or `src/app.css` (mirrors `forceRerunTriggers` in
     `vite.config.ts`). Keep `origin/develop` fetched — a stale ref only widens the selection.
   - Even a small selection spends about a minute while Vitest builds the import graph.
-  - If a push still drops with exit 141 while hooks run, the SSH connection to GitHub timed out;
-    add `ServerAliveInterval 30` and `ServerAliveCountMax 40` under `Host github.com` in
-    `~/.ssh/config`.
-- **Full unit suite** is manual: run `pnpm test` before opening a PR. The scoped hook misses
+- **pre-push** runs no test: it refuses a commit that `pnpm verify` has not passed, and names the
+  missing suites. Commits that change no tested file (docs only) pass without it.
+- **Full unit suite** is manual: run `pnpm test` before opening a PR. `pnpm verify` misses
   tests that read a file from disk instead of importing it, and Jenkins does not run the unit
   suites (it runs deploy + Playwright e2e on `staging`/`main` only — see `ci/README.md`).
 - **Type-check** is manual: run `pnpm check` (`svelte-check`) before opening a PR.
 
 Hooks register automatically via the root `prepare` script when you `pnpm install` at the repo
-root. Backend/worker get the equivalent `ruff` (pre-commit) and `pytest` (pre-push) jobs.
+root. Backend/worker get the equivalent `ruff` (pre-commit) and `pytest` (`pnpm verify`) jobs.
 
 **Strict Rule — No Verification Bypass:** Do **NOT** use `git commit --no-verify`, `git push --no-verify`, or `LEFTHOOK=0` under any circumstances (ห้าม commit หรือ push แบบ no-verify โดยเด็ดขาด). Hook gates (lint and tests) must pass before code is committed or pushed. Run `pnpm check` and `pnpm test` before a PR. If a check fails, fix the code.
 
@@ -97,14 +103,14 @@ root. Backend/worker get the equivalent `ruff` (pre-commit) and `pytest` (pre-pu
 
 A change is not ready until **all** of these hold:
 
-**Enforced by Lefthook (§1) — do not re-run tests by hand before each push:**
+**Enforced by Lefthook (§1):**
 
 1. Lint/format clean — Prettier (tabs, single quotes, no trailing comma, printWidth 100) + ESLint
    (pre-commit).
-2. Affected unit tests green — `pnpm test:changed` (pre-push).
+2. Affected unit tests green — `pnpm verify` at the repo root (pre-push checks that it passed).
 
-While developing, run only the tests for what you changed (`pnpm vitest run <file>`); the
-pre-push hook runs the tests your branch can affect. A green push means items 1–2 are met.
+While developing, run only the tests for what you changed (`pnpm vitest run <file>`);
+`pnpm verify` runs the tests your branch can affect. A green push means items 1–2 are met.
 
 **Not hooked — your responsibility (reviewers check these):**
 
@@ -465,7 +471,7 @@ Coding patterns (client wrappers, mappers, query keys): **`CONVENTIONS.md` §12*
 - Vitest's fs module cache (`experimental.fsModuleCache`) persists transforms in
   `node_modules/.experimental-vitest-cache`. Delete that directory if results look stale.
   Set `VITEST_NO_FS_CACHE=1` to disable it for one run (the CLI flag `--experimental.fsModuleCache=false`
-  does not work with `projects`). Pre-push runs `pnpm test:changed` with the cache left on.
+  does not work with `projects`). `pnpm verify` runs `pnpm test:changed` with the cache left on.
 - E2E is **Playwright** in `e2e/`; `pnpm test:e2e` builds in `test` mode first. `e2e/mock-api.js`
   stands in for the backend during those runs.
 

@@ -1,5 +1,6 @@
 #!/bin/sh
-# Pre-push unit tests (lefthook `frontend-test`). Runs only the Vitest files whose import graph
+# Unit tests before a push (the frontend part of `pnpm verify` at the repo root, which also sets
+# VERIFY_DONE to skip what already passed). Runs only the Vitest files whose import graph
 # reaches a frontend file changed by this branch's own commits since its last push. Commits
 # already on origin/develop are left out, so merging develop does not re-test develop
 # (../../scripts/hooks/own-push-files.sh; TEST_CHANGED_BASE overrides the base).

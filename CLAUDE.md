@@ -141,15 +141,17 @@ Dockerfile). Don't add npm/yarn lockfiles.
 
 **Definition of done (see CONTRIBUTING.md §2):**
 
-- **Lint and unit tests are enforced by Lefthook** — pre-commit runs Prettier + ESLint on
-  staged files; pre-push runs `pnpm test:changed` — only the Vitest files whose import graph
-  reaches a file changed by the branch's own commits since its last push, leaving out commits
-  already on `origin/develop` so merging develop in does not re-test it
-  (`scripts/hooks/own-push-files.sh`; config/lockfile/setup changes re-run everything) —
-  and pytest for backend/worker when those commits touch those trees. Do **not** re-run tests by hand before
-  each push; while developing run only the tests you touched (`pnpm vitest run <file>`).
+- **Lint and unit tests are enforced by Lefthook** — pre-commit runs Prettier + ESLint on staged
+  files. **Before a push, commit, then run `pnpm verify` at the repo root** (minutes: run it in the
+  background and do not edit files meanwhile). It runs pytest for backend/worker and
+  `pnpm test:changed` for the frontend, each only when the branch's own commits since its last push
+  touch that tree, and only what an earlier `pnpm verify` did not cover
+  (`scripts/hooks/verify.sh`, `own-push-files.sh`; config/lockfile/setup changes re-run everything).
+  The pre-push hook runs no test: it refuses code that `pnpm verify` has not passed. Do **not**
+  re-run tests by hand as well; while developing run only the tests you touched
+  (`pnpm vitest run <file>`).
 - **Not hooked — you must ensure:** the full `pnpm test` and `pnpm check` (`svelte-check`) once
-  before a PR (Jenkins runs only deploy + e2e on `staging`/`main`, never the unit suites; the scoped hook can miss tests that read files from disk), new domain/data
+  before a PR (Jenkins runs only deploy + e2e on `staging`/`main`, never the unit suites; `pnpm verify` can miss tests that read files from disk), new domain/data
   logic ships with tests, and every `.svelte` file you touched is run through **`svelte-autofixer`**
   (Svelte MCP) until clean.
 

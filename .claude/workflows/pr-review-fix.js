@@ -227,7 +227,7 @@ pass=true only if everything that ran is green.`, { label: `test r${round}`, pha
 let push = null
 if (commits.length) {
   phase('Push')
-  push = await agent(`Push branch ${ctx.branch} for PR #${PR}: first, if the PR touches frontend/, run the full \`pnpm test\` from frontend/ (the pre-push hook only runs the vitest files affected vs origin/develop, and Jenkins runs only e2e after deploy, never vitest) — if it fails, do not push; return pushed=false with the failing output tail. Then \`git push\` (the lefthook pre-push runs pytest for touched backend/worker trees and \`pnpm test:changed\` — let it run, it can take several minutes). ${RULES} If the hook fails, do not retry with any bypass; return pushed=false and the failing output tail.`, { label: 'push', phase: 'Push', model: 'haiku', schema: PUSH_SCHEMA })
+  push = await agent(`Push branch ${ctx.branch} for PR #${PR}: first, if the PR touches frontend/, run the full \`pnpm test\` from frontend/ (\`pnpm verify\` only runs the vitest files the branch's own commits affect, and Jenkins runs only e2e after deploy, never vitest) — if it fails, do not push; return pushed=false with the failing output tail. Then run \`pnpm verify\` at the repo root (pytest for touched backend/worker trees and \`pnpm test:changed\`; it can take several minutes) and, when it passes, \`git push\` (the lefthook pre-push refuses a commit that \`pnpm verify\` has not passed). ${RULES} If verify or the hook fails, do not retry with any bypass; return pushed=false and the failing output tail.`, { label: 'push', phase: 'Push', model: 'haiku', schema: PUSH_SCHEMA })
   if (!push || !push.pushed) status = 'push_failed'
 }
 

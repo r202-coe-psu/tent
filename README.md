@@ -131,7 +131,17 @@ docker compose stop worker && uv run --project worker sync-worker        # --boo
 repo root ใช้ **[Lefthook](https://github.com/evilmartians/lefthook)** เป็น quality gate ก่อน commit และ push:
 
 - **pre-commit:** ตรวจ format และ lint (frontend, backend, worker)
-- **pre-push:** ตรวจ unit tests (frontend Vitest, backend และ worker pytest)
+- **pre-push:** ไม่รันเทสต์ แค่ตรวจว่า commit ที่กำลัง push ผ่าน `pnpm verify` แล้ว ถ้ายังไม่ผ่านจะไม่ให้ push
+
+**ก่อน push ให้รัน unit tests แยกต่างหาก** (frontend Vitest, backend และ worker pytest เฉพาะส่วนที่แก้):
+
+```bash
+git commit ...
+pnpm verify          # ที่ repo root · ทำงานอย่างอื่นรอได้ แต่อย่าแก้ไฟล์จนกว่าจะเสร็จ
+git push             # ใช้เวลาไม่กี่วินาที
+```
+
+`pnpm verify` จดผลไว้ในเครื่อง ครั้งต่อไปจึงรันเฉพาะส่วนที่แก้เพิ่ม · แก้เฉพาะเอกสารไม่ต้องรัน · แยกออกจาก push เพราะ GitHub ตัดการเชื่อมต่อเมื่อ hook รันนานหลายนาที
 
 > ⚠️ **ข้อตกลงสำคัญ (Strict Rule):**
 > **ห้าม commit หรือ push โดยใช้ `--no-verify` (หรือ `LEFTHOOK=0`) โดยเด็ดขาด**
@@ -140,7 +150,7 @@ repo root ใช้ **[Lefthook](https://github.com/evilmartians/lefthook)** เ
 ```bash
 # ทดสอบ hook ด้วยตนเอง
 pnpm exec lefthook run pre-commit
-pnpm exec lefthook run pre-push
+pnpm exec lefthook run pre-push   # ตรวจ commit ปัจจุบันว่า push ได้หรือยัง
 ```
 
 ตั้งค่าอยู่ใน [`lefthook.yml`](lefthook.yml) ที่ repo root — ต้อง `pnpm install` ที่ root
