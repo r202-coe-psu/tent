@@ -1,5 +1,6 @@
 import type { PendingDonationRow, PublicDonationDoc } from '$lib/features/donations/server';
 import {
+	hasDonorProfile,
 	isM6Donation,
 	maskDonorEmail,
 	maskDonorName,
@@ -42,6 +43,7 @@ export function toPendingRow(d: PublicDonationDoc): PendingDonationRow {
 		donor_name: d.donor?.name ?? '',
 		donor_phone: d.donor?.phone ?? null,
 		donor_email: d.donor?.email ?? null,
+		has_donor_profile: hasDonorProfile(d),
 		item_count: items.length,
 		items: items.map((it) => ({
 			item_id: it.item_id,

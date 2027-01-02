@@ -2,6 +2,7 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { SOP_RATIO_KEYS, SOP_RATIO_KIND } from '$lib/features/sop-ratios/server';
 import {
 	buildBookingRefFindBody,
+	buildDonorPhoneFindBody,
 	buildLotLedgerFindBody,
 	buildPhoneFindBody,
 	buildReceivedFindBody
@@ -25,6 +26,7 @@ import {
 	DAILY_SOP_ROLE_MANGO_INDEX,
 	DONATION_RECEIVED_MANGO_INDEX,
 	DONATION_RECEIVED_PHONE_MANGO_INDEX,
+	DONATION_DONOR_PHONE_MANGO_INDEX,
 	DONATION_BOOKING_REF_MANGO_INDEX,
 	ROLE_GRANT_AUDIT_MANGO_INDEX,
 	STOCK_LEDGER_LOT_NO_MANGO_INDEX,
@@ -397,6 +399,7 @@ describe('buildValidateDocUpdate', () => {
 			[DAILY_SOP_ROLE_MANGO_INDEX],
 			[DONATION_RECEIVED_MANGO_INDEX],
 			[DONATION_RECEIVED_PHONE_MANGO_INDEX],
+			[DONATION_DONOR_PHONE_MANGO_INDEX],
 			[DONATION_BOOKING_REF_MANGO_INDEX],
 			[STOCK_LEDGER_LOT_NO_MANGO_INDEX],
 			[DONATION_PHOTO_ORPHAN_MANGO_INDEX],
@@ -446,6 +449,16 @@ describe('buildValidateDocUpdate', () => {
 		expect(buildPhoneFindBody('h').use_index).toEqual([
 			`_design/${DONATION_RECEIVED_PHONE_MANGO_INDEX.ddoc}`,
 			DONATION_RECEIVED_PHONE_MANGO_INDEX.name
+		]);
+		expect(DONATION_DONOR_PHONE_MANGO_INDEX).toEqual({
+			index: { fields: ['type', 'donor.phone_hash'] },
+			ddoc: 'donation-donor-phone',
+			name: 'donation-donor-phone',
+			type: 'json'
+		});
+		expect(buildDonorPhoneFindBody('h').use_index).toEqual([
+			`_design/${DONATION_DONOR_PHONE_MANGO_INDEX.ddoc}`,
+			DONATION_DONOR_PHONE_MANGO_INDEX.name
 		]);
 		expect(DONATION_BOOKING_REF_MANGO_INDEX).toEqual({
 			index: { fields: ['type', 'booking_ref'] },

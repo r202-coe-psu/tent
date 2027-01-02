@@ -13,6 +13,7 @@
 	import type { Snippet } from 'svelte';
 	import {
 		DONATION_QUEUE_FILTERS,
+		DonorProfileLink,
 		donationActionRef,
 		donationRefLabel,
 		donationStatusLabel,
@@ -405,6 +406,7 @@
 							<SlidersHorizontal class="h-4 w-4" />
 							จัดการ
 						</Button>
+						<DonorProfileLink row={req} class="w-full" />
 					</article>
 				{/each}
 			{/if}
@@ -505,7 +507,8 @@
 								</Table.Cell>
 
 								<!-- Action Button -->
-								<Table.Cell class="px-4 py-3 text-right">
+								<Table.Cell class="px-4 py-3 text-right whitespace-nowrap">
+									<DonorProfileLink row={req} class="mr-2 h-9 min-h-9 text-xs" />
 									<Button
 										variant="outline"
 										type="button"

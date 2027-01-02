@@ -37,6 +37,7 @@
 		type PendingDonationRow,
 		type RejectDonationInput,
 		DonationPhotoStrip,
+		DonorProfileLink,
 		currentLinePoint,
 		linePointLabel,
 		namesDropOffPoints,
@@ -434,6 +435,7 @@
 									{revealMutation.isPending ? 'กำลังโหลด...' : 'แสดงข้อมูลติดต่อ'}
 								</Button>
 							{/if}
+							<DonorProfileLink row={request} />
 						{/if}
 					</div>
 				</div>

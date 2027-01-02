@@ -7,6 +7,7 @@ import {
 import {
 	fetchDonationQueue,
 	fetchDonorContact,
+	fetchDonorProfile,
 	fetchReceivedDonationsPage,
 	searchReceivedDonations,
 	type BackOfficeDonationChannel,
@@ -210,5 +211,22 @@ export function useRevealDonorContact() {
 	return createMutation(() => ({
 		mutationFn: (ref: string) => fetchDonorContact(ref),
 		retry: false
+	}));
+}
+
+/**
+ * The donor behind one donation (#1749). Each read writes audit rows, so it runs once per opened
+ * page: no refetch on focus or reconnect, no silent retry, and nothing kept once the page closes.
+ */
+export function useDonorProfile(ref: () => string) {
+	return createQuery(() => ({
+		queryKey: ['donations', 'donor-profile', ref()] as const,
+		queryFn: () => fetchDonorProfile(ref()),
+		enabled: Boolean(ref()),
+		staleTime: Infinity,
+		gcTime: 0,
+		retry: false,
+		refetchOnWindowFocus: false,
+		refetchOnReconnect: false
 	}));
 }

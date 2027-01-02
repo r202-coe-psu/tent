@@ -26,6 +26,10 @@ export type { ReceiveDonationInput } from './domain/public-donation';
 export type { PendingDonationRow, WalkInIntakeInput } from './domain/back-office';
 export { walkInIntakeInputSchema, donationActionRef, donationRefLabel } from './domain/back-office';
 export { maskDonorName, maskDonorPhone, maskDonorEmail } from './domain/donor-contact';
+// Donor profile (#1749)
+export type { DonorProfile } from './domain/donor-profile';
+export { default as DonorProfileView } from './ui/donor-profile-view.svelte';
+export { default as DonorProfileLink } from './ui/donor-profile-link.svelte';
 // Domain — central-warehouse (M6) donations
 export type { M6Summary, M6ConfirmState } from './domain/m6';
 export {
