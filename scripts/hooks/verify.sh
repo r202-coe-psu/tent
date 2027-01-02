@@ -70,7 +70,7 @@ if ! git diff --quiet HEAD --; then
 	exit 1
 fi
 # The tests see these files, the push does not carry them.
-untracked=$(git ls-files --others --exclude-standard --directory)
+untracked=$(git ls-files --others --exclude-standard --directory --no-empty-directory)
 if [ -n "$untracked" ]; then
 	echo 'verify: WARNING, not in any commit (git add them if the code needs them):'
 	printf '%s\n' "$untracked" | sed 's/^/  /'
