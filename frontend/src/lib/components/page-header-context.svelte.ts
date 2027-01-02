@@ -9,6 +9,28 @@ const PAGE_HEADER_KEY = Symbol('page-header');
 export class PageHeaderState {
 	/** The record shown below the section, e.g. a shelter's name; `null` = section title only. */
 	crumb = $state<string | null>(null);
+
+	// A plain count mirrored into state, not a `$state` counter: an effect teardown reads a signal's
+	// value from before the current update, so its release would undo a claim made in that update.
+	#titleClaims = 0;
+	#titleClaimed = $state(false);
+
+	/** A page renders its own `<h1>`, so the layout must not render a second one. */
+	get titleClaimed(): boolean {
+		return this.#titleClaimed;
+	}
+
+	/**
+	 * Claim the page title and return the release, for use as an `$effect` cleanup. Counted,
+	 * because on navigation the old page's release and the new page's claim can run in either
+	 * order.
+	 */
+	claimTitle(): () => void {
+		this.#titleClaimed = ++this.#titleClaims > 0;
+		return () => {
+			this.#titleClaimed = --this.#titleClaims > 0;
+		};
+	}
 }
 
 /** Called by a shell layout (e.g. the back-office one) during its setup. */

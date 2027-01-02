@@ -27,6 +27,8 @@
 	import { resolve } from '$app/paths';
 	import { getShelterCode } from '$lib/db/shelter';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
+	import StaffPageShell from '$lib/components/staff-page-shell.svelte';
+	import { staffTabClass as tabClass } from '$lib/components/staff-tab-class';
 
 	/** Network offline only — session expiry is the global login modal. */
 	const isOffline = $derived(endpointStore.status === 'disconnected');
@@ -109,15 +111,6 @@
 		});
 	}
 
-	function tabClass(active: boolean) {
-		return [
-			'-mb-px inline-flex min-h-11 shrink-0 items-center gap-2 border-b-[3px] px-3.5 text-base transition-colors focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none md:px-4',
-			active
-				? 'border-[#0A2647] font-bold text-[#0A2647]'
-				: 'border-transparent font-semibold text-slate-600 hover:text-slate-900'
-		].join(' ');
-	}
-
 	function secondaryClass(active: boolean) {
 		return [
 			'inline-flex min-h-11 shrink-0 items-center rounded px-1 text-sm font-semibold whitespace-nowrap focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:outline-none',
@@ -130,7 +123,7 @@
 	<title>คลังของศูนย์ · SmartShelter</title>
 </svelte:head>
 
-<div class="flex w-full flex-1 flex-col gap-4 bg-[#F8FAFC] p-3.5 sm:gap-6 sm:p-6">
+<StaffPageShell title="คลังของศูนย์" description="ยอดคงเหลือและเคลื่อนไหวสต็อกของศูนย์นี้">
 	{#if isOffline}
 		<div
 			class="flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-950 shadow-2xs"
@@ -142,11 +135,6 @@
 			</div>
 		</div>
 	{/if}
-
-	<header class="space-y-1">
-		<h1 class="text-2xl font-bold tracking-tight text-[#0A2647] sm:text-3xl">คลังของศูนย์</h1>
-		<p class="text-base text-slate-600 sm:text-lg">ยอดคงเหลือและเคลื่อนไหวสต็อกของศูนย์นี้</p>
-	</header>
 
 	<div
 		class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-b border-slate-200"
@@ -259,6 +247,6 @@
 			<TransferTab />
 		</div>
 	{/if}
-</div>
+</StaffPageShell>
 
 <MergeItemDialog bind:open={mergeOpen} source={mergeSource} />

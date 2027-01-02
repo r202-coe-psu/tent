@@ -711,7 +711,8 @@
 <!-- Button moves down 1px while pressed (built into Button) -->
 <Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2">ลองกดดู</Button>`,
 
-		spatial: `<!-- Page Container: max-w-7xl, px-4 sm:px-6 lg:px-8, py-10 sm:py-16 -->
+		spatial: `<!-- Page Container (หน้าสาธารณะ): max-w-7xl, px-4 sm:px-6 lg:px-8, py-10 sm:py-16 -->
+<!-- หน้าเจ้าหน้าที่ไม่ใช้กล่องนี้ ให้ใช้ StaffPageShell (ดูหัวข้อ 14) -->
 <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-10 sm:py-16 space-y-12 sm:space-y-16">
   <!-- Section: rounded-2xl, p-6 sm:p-10, border border-slate-200/80, shadow-2xs -->
   <section class="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-10 shadow-2xs space-y-6">
@@ -1189,6 +1190,7 @@
 </header>
 
 <!-- หัวหน้าเพจ แบบที่ 2: หน้าหลังบ้านอื่น -->
+<!-- ตารางและกระดาน: เต็มความกว้าง (ค่าปกติ) / ฟอร์มและหน้ารายละเอียด: maxWidth="7xl" -->
 <StaffPageShell title="จัดการผู้ใช้งานและสิทธิ์" description="เพิ่ม แก้ไข และกำหนดสิทธิ์ผู้ใช้งาน">
   {#snippet actions()}
     <Button class="h-11 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2"><Plus /> เพิ่มผู้ใช้ใหม่</Button>
@@ -1196,7 +1198,7 @@
   <!-- เนื้อหาหน้า -->
 </StaffPageShell>
 
-<!-- แท็บ -->
+<!-- แท็บ (ถ้าเป็นปุ่มธรรมดา ใช้ class={staffTabClass(active)} จาก $lib/components/staff-tab-class) -->
 <Tabs.Root value="overview">
   <Tabs.List class="h-auto w-full justify-start gap-1 overflow-x-auto rounded-none border-b border-border bg-transparent p-0">
     <Tabs.Trigger value="overview" class="h-auto flex-none gap-1.5 rounded-none border-0 border-b-2 border-transparent bg-transparent px-3 pb-2.5 text-sm font-medium text-muted-foreground data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:font-bold data-[state=active]:text-foreground data-[state=active]:shadow-none focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:ring-offset-2 focus-visible:ring-inset">ภาพรวม</Tabs.Trigger>
@@ -3472,6 +3474,10 @@
 				</div>
 				<div class="space-y-2">
 					<h3 class="text-sm font-bold text-slate-900">แบบที่ 2 หน้าหลังบ้านอื่น</h3>
+					<p class="text-sm text-slate-600">
+						ตารางและกระดานใช้เต็มความกว้าง ฟอร์มและหน้ารายละเอียดกว้างไม่เกิน 7xl ชิดซ้ายเสมอ
+						ชื่อหน้าจึงเริ่มที่ตำแหน่งซ้ายเดียวกันทุกหน้า
+					</p>
 					<div class="rounded-xl border border-slate-200/80 bg-[#F8FAFC]">
 						<StaffPageShell
 							title="จัดการผู้ใช้งานและสิทธิ์"

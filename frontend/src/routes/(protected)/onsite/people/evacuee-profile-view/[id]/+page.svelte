@@ -20,7 +20,7 @@
 <!-- ShelterNavbar is 52px whatever the root font size, but the layout variable counts it as 3.25rem. -->
 <div
 	class="contents"
-	style="--profile-sticky-top: calc(var(--registration-sticky-top) - 3.25rem + 52px)"
+	style="--profile-sticky-top: calc(var(--registration-sticky-top) + var(--onsite-navbar-delta))"
 >
 	<EvacueeProfilePage evacueeId={data.id}>
 		{#snippet backLink()}
