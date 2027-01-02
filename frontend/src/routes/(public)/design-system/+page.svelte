@@ -507,6 +507,42 @@
 			qty: 950,
 			status: 'COMPLETED',
 			at: '2026-12-01'
+		},
+		{
+			no: 'REQ-0004',
+			by: 'สมชาย ใจดี',
+			type: 'supplies',
+			place: 'จุดปฐมพยาบาล',
+			qty: 15,
+			status: 'COMPLETED',
+			at: '2026-11-30'
+		},
+		{
+			no: 'REQ-0003',
+			by: 'วิภา แสงทอง',
+			type: 'food',
+			place: 'โรงอาหาร',
+			qty: 800,
+			status: 'COMPLETED',
+			at: '2026-11-30'
+		},
+		{
+			no: 'REQ-0002',
+			by: 'อนันต์ ศรีสุข',
+			type: 'supplies',
+			place: 'อาคาร 2',
+			qty: 75,
+			status: 'CANCELLED',
+			at: '2026-11-29'
+		},
+		{
+			no: 'REQ-0001',
+			by: 'มาลี พูนผล',
+			type: 'food',
+			place: 'อาคาร 1',
+			qty: 220,
+			status: 'COMPLETED',
+			at: '2026-11-29'
 		}
 	] as const;
 	const ticketTypes = [
@@ -545,7 +581,7 @@
 			);
 		})
 	);
-	const TICKET_PAGE_SIZE = 5;
+	const TICKET_PAGE_SIZE = 10;
 	let ticketPage = $state(1);
 	const ticketStart = $derived((ticketPage - 1) * TICKET_PAGE_SIZE);
 	const ticketShown = $derived(ticketFound.slice(ticketStart, ticketStart + TICKET_PAGE_SIZE));
@@ -937,6 +973,7 @@
   import { formatThaiShortDate } from '$lib/utils/date';
 
   // tickets = ข้อมูลจาก query ของหน้า, statuses / types / places = [{ value, label }]
+  // มาตรฐาน: 10 รายการต่อหน้า
   const PAGE_SIZE = 10;
   const EMPTY = { text: '', status: '', from: '', to: '' };
   let filter = $state({ ...EMPTY });
@@ -2951,7 +2988,7 @@
 					<p class="mt-0.5 text-xs text-slate-500">
 						ค้นหาและตัวกรองอยู่กล่องบน ตารางอยู่กล่องล่าง ทุกคอลัมน์ชิดซ้าย
 						ปุ่มสลับมุมมองอยู่มุมขวาบน แถวเดียวกับชื่อรายการ ใช้จัดกลุ่มรายการชุดเดิมใหม่
-						กดแล้วเปลี่ยนทันที
+						กดแล้วเปลี่ยนทันที รายการที่แบ่งหน้าแสดงหน้าละ 10 รายการ
 					</p>
 				</div>
 				<div class="flex items-center gap-2">

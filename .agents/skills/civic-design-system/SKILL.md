@@ -360,6 +360,22 @@ Every filter has a visible noun label above the control, and the trigger shows o
 
 ---
 
+### 6. Pagination: 10 items per page
+
+Every paginated table or list shows **10 items per page**. Use `$lib/components/pagination-controls.svelte` and slice the rows with the same constant you pass as `perPage`, so the page count always matches the rows. This is a display rule: it does not apply to batch sizes for fetching data (`FIND_PAGE_SIZE` and similar).
+
+```svelte
+<script lang="ts">
+	const PAGE_SIZE = 10;
+	let page = $state(1);
+	const rows = $derived(found.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+</script>
+
+<PaginationControls bind:page count={found.length} perPage={PAGE_SIZE} />
+```
+
+---
+
 ## 📋 PRE-FLIGHT COMPONENT REVIEW CHECKLIST FOR AI AGENTS
 
 Before completing any UI change in this workspace, verify:
@@ -369,6 +385,7 @@ Before completing any UI change in this workspace, verify:
 - [ ] **Shadows**: Are shadows subtle (`shadow-2xs` or `shadow-xs`), never heavy (`shadow-lg`/`xl`)?
 - [ ] **Typography & Fonts**: Are headings using exact tokens (`h1` to `h4`), 100% unified `IBM Plex Sans Thai` with `tabular-nums` for numbers (`font-mono` reserved only for actual `<pre>`/`<code>` technical snippets), and no arbitrary `text-[10px]` classes?
 - [ ] **Form Standards**: Are all form controls built with official `shadcn-svelte` components (`$lib/components/ui/*`) and Svelte 5 runes (`$state`, `bind:value`, `bind:checked`)?
+- [ ] **Pagination**: Do paginated tables and lists show 10 items per page, with the same constant used for slicing and `perPage`?
 - [ ] **Touch Targets**: Are buttons/inputs at least 44px (mobile) and 48px (field tablet)?
 - [ ] **A11y**: Are labels paired with inputs (`for` / `id`), focus rings visible, and icons accompanied by text or `sr-only`?
 - [ ] **Svelte 5**: Are state runes used (`$state`, `$derived`, `$props`) instead of legacy Svelte 4 syntax?
